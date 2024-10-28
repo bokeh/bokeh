@@ -1566,4 +1566,5 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
     // TODO temporarily remove CanvasPanel views to reduce baseline noise
     return super.serializable_children().filter((view) => view.model instanceof Frame || !(view.model instanceof CanvasPanel))
   }
+
 }
