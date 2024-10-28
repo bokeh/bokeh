@@ -13,6 +13,7 @@ import {FactorRange} from "../ranges/factor_range"
 import {trace_polar_frame} from "../renderers/polar"
 import {connect_range_signals} from "./range_manager"
 import {RangesUpdate} from "core/bokeh_events"
+import type {PanDirection} from "core/enums"
 import type {BBox} from "core/util/bbox"
 import type {Context2d} from "core/util/canvas"
 
@@ -102,5 +103,39 @@ export class PolarPlotView extends PlotView {
     ctx.clip()
     ctx.beginPath()
     trace_polar_frame(ctx, this.polar_transform)
+  }
+
+  pan_by(direction: PanDirection, factor: number = 0.1): void {
+    const polar = this.polar_transform
+    if (!polar.is_valid || polar.radius == 0) {
+      return
+    }
+
+    const {x, y} = (() => {
+      switch (direction) {
+        case "left":
+        case "west":
+          return {x: -1, y: 0}
+        case "right":
+        case "east":
+          return {x: +1, y: 0}
+        case "up":
+        case "north":
+          return {x: 0, y: -1}
+        case "down":
+        case "south":
+          return {x: 0, y: +1}
+      }
+    })()
+
+    // panning moves the view, so the viewport moves in the opposite direction
+    const {bbox} = this.frame
+    const viewport = this.polar_viewport
+    this.set_polar_viewport({
+      ...viewport,
+      x: viewport.x - x*factor*bbox.width,
+      y: viewport.y - y*factor*bbox.height,
+    })
+    this.state.push("pan", {polar_viewport: {...this.polar_viewport}})
   }
 }
