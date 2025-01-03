@@ -35,7 +35,7 @@ export namespace CustomJS {
 
 export interface CustomJS extends CustomJS.Attrs {}
 
-export class CustomJS extends Callback {
+export class CustomJS<_Args extends unknown[] = [], Ret = unknown> extends Callback {
   declare properties: CustomJS.Props
 
   static {
@@ -108,21 +108,21 @@ export class CustomJS extends Callback {
     return this._state
   }
 
-  async execute(obj: Model, data: KV = {}): Promise<unknown> {
+  async execute(obj: Model, data: KV = {}): Promise<Ret> {
     const {func, module} = await this.state()
     const context = {index}
     try {
       if (module) {
-        return await func(to_object(this.args), obj, data, context)
+        return await func(to_object(this.args), obj, data, context) as Ret
       } else {
-        return await func.call(obj, obj, data, context)
+        return await func.call(obj, obj, data, context) as Ret
       }
     } catch (error) {
       throw this._explain(error, obj)
     }
   }
 
-  execute_sync(obj: Model, data: KV = {}): unknown {
+  execute_sync(obj: Model, data: KV = {}): Ret {
     if (this._state == null) {
       throw new Error(`${this.type} needs to be compiled first`)
     }
@@ -142,9 +142,9 @@ export class CustomJS extends Callback {
     if (result instanceof Promise) {
       return result.catch((error: unknown) => {
         throw this._explain(error, obj)
-      })
+      }) as Ret
     } else {
-      return result
+      return result as Ret
     }
   }
 
