@@ -6390,6 +6390,7 @@
     reset_policy: "standard",
     hold_render: false,
     attribution: [],
+    key_bindings: [],
   },
   PolarPlot: {
     __extends__: "Plot",
@@ -8275,6 +8276,19 @@
   },
   Notifications: {
     __extends__: "UIElement",
+  },
+  KeyBinding: {
+    __extends__: "Model",
+    key: {
+      type: "symbol",
+      name: "unset",
+    },
+    when: null,
+    action: {
+      type: "symbol",
+      name: "unset",
+    },
+    priority: 0,
   },
   Panel: {
     __extends__: "Pane",
