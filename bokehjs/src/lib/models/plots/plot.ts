@@ -33,6 +33,7 @@ import type {ToolLike} from "../tools/tool_proxy"
 import {Tool} from "../tools/tool"
 import "../tools/aliases"
 import {StyledElement} from "../ui/styled_element"
+import {KeyBinding} from "../ui/key_binding"
 
 import type {PlotView} from "./plot_canvas"
 export {PlotView} from "./plot_canvas"
@@ -88,6 +89,8 @@ export namespace Plot {
     hold_render: p.Property<boolean>
 
     attribution: p.Property<(string | HTML)[]>
+
+    key_bindings: p.Property<KeyBinding[]>
   } & Mixins
 
   export type Mixins =
@@ -175,6 +178,8 @@ export abstract class Plot extends LayoutDOM {
       hold_render:       [ Bool, false ],
 
       attribution:       [ List(Or(Str, Ref(HTML))), [] ],
+
+      key_bindings:      [ List(Ref(KeyBinding)), [] ],
     }))
 
     this.override<Plot.Props>({
