@@ -1590,19 +1590,13 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
     return super.serializable_children().filter((view) => view.model instanceof Frame || !(view.model instanceof CanvasPanel))
   }
 
-  show_bindings(): void {
-    for (const {keys, cmd} of this.canvas.ui_event_bus.key_bindings) {
-      console.log(`${keys.join(" ")} ${cmd != null ? `:${cmd}` : "<none>"}`)
-    }
-  }
-
   key_bindings(): KeyBinding[] {
-    const bindings: KeyBinding[] = [
-      {keys: ["H"], cmd: ":help", action: () => this.show_bindings()},
-    ]
-    for (const {key, when, action, priority} of this.model.key_bindings) {
+    const bindings: KeyBinding[] = [ ]
+    for (const {description, key, command, when, action, priority} of this.model.key_bindings) {
       bindings.push({
+        description,
         keys: isArray(key) ? key : [key],
+        command: command ?? undefined,
         when: when ?? undefined,
         action,
         priority,
