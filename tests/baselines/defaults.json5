@@ -7896,6 +7896,24 @@
       name: "unset",
     },
   },
+  KeyBinding: {
+    __extends__: "Model",
+    description: {
+      type: "symbol",
+      name: "unset",
+    },
+    key: {
+      type: "symbol",
+      name: "unset",
+    },
+    command: null,
+    when: null,
+    action: {
+      type: "symbol",
+      name: "unset",
+    },
+    priority: 0,
+  },
   DividerItem: {
     __extends__: "Model",
   },
@@ -7920,24 +7938,6 @@
   },
   Notifications: {
     __extends__: "UIElement",
-  },
-  KeyBinding: {
-    __extends__: "Model",
-    description: {
-      type: "symbol",
-      name: "unset",
-    },
-    key: {
-      type: "symbol",
-      name: "unset",
-    },
-    command: null,
-    when: null,
-    action: {
-      type: "symbol",
-      name: "unset",
-    },
-    priority: 0,
   },
   Panel: {
     __extends__: "Pane",
