@@ -160,6 +160,7 @@
       attributes: {},
     },
     color_scheme: "system",
+    key_bindings: [],
   },
   DataModel: {
     __extends__: "Model",
@@ -8038,7 +8039,7 @@
       type: "symbol",
       name: "unset",
     },
-    key: {
+    keys: {
       type: "symbol",
       name: "unset",
     },
