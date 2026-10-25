@@ -275,6 +275,14 @@ def test_gridplot_invalid_ncols(ncols) -> None:
     with pytest.raises(ValueError, match="ncols must be a positive integer"):
         gridplot([Spacer()], ncols=ncols)
 
+def test_group_tools_with_labels() -> None:
+    first = PanTool(label="Drag")
+    second = PanTool(label="Drag")
+    other = PanTool(label="Move")
+    drag, move = group_tools([first, second, other])
+    assert isinstance(drag, ToolProxy) and drag.tools == [first, second]
+    assert isinstance(move, ToolProxy) and move.tools == [other]
+
 def test_group_tools() -> None:
     pan0 = PanTool(dimensions="both")
     pan1 = PanTool(dimensions="both")

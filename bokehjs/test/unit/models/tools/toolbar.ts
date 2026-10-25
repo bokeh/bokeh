@@ -1,6 +1,6 @@
-import {expect, expect_instanceof} from "#framework/assertions"
+import {expect, expect_instanceof, expect_not_null} from "#framework/assertions"
 import {fig, display} from "#framework/layouts"
-import {mouse_enter, mouse_leave} from "#framework/interactive"
+import {mouse_enter, mouse_leave, show_context_menu} from "#framework/interactive"
 
 import {Toolbar} from "@bokehjs/models/tools/toolbar"
 import {ToolGroup} from "@bokehjs/models/tools/tool_group"
@@ -9,11 +9,33 @@ import {SelectTool} from "@bokehjs/models/tools/gestures/select_tool"
 import {PanTool} from "@bokehjs/models/tools/gestures/pan_tool"
 import {TapTool} from "@bokehjs/models/tools/gestures/tap_tool"
 import {build_view} from "@bokehjs/core/build_views"
-import {gridplot} from "@bokehjs/api/gridplot"
+import {ContextMenu} from "@bokehjs/core/util/menus"
+import {gridplot, group_tools} from "@bokehjs/api/gridplot"
 import {ExamineTool, Plot, CustomAction, Legend, LegendItem, CustomJS, Range1d} from "@bokehjs/models"
 import * as tb_css from "@bokehjs/styles/tool_button.css"
 
 describe("Toolbar", () => {
+
+  it("resolves a merged tool's current label when rendering a context menu", () => {
+    const first = new PanTool({label: "Drag"})
+    const second = new PanTool({label: "Drag"})
+    const [proxy] = group_tools([first, second])
+    const menu = new ContextMenu([proxy.menu_item()], {target: document.body})
+    try {
+      menu.render()
+      expect(menu.shadow_el.lastElementChild?.textContent).to.be.equal("Drag")
+      first.label = null
+      menu.render()
+      const entry = menu.shadow_el.lastElementChild
+      expect_instanceof(entry, HTMLElement)
+      expect(entry.textContent).to.be.equal("Pan")
+      entry.click()
+      expect(first.active).to.be.true
+      expect(second.active).to.be.true
+    } finally {
+      menu.remove()
+    }
+  })
 
   describe("_active_change method", () => {
     let pan_1: PanTool
@@ -375,6 +397,40 @@ describe("ToolbarView", () => {
     })
   })
 
+  it("should update context menu when tools' labels change (issue #15553)", async () => {
+    const pan = new PanTool()
+    const action = new CustomAction({label: "My Action"})
+
+    const p = fig([300, 300], {tools: [pan, action], toolbar_location: "right"})
+    const {view} = await display(p)
+
+    async function context_menu_labels(): Promise<(string | null)[]> {
+      const menu_view = show_context_menu(view, 50, 50)
+      await view.ready
+
+      expect_not_null(menu_view)
+      expect(menu_view.is_open).to.be.true
+
+      const labels = menu_view.item_entries.map(({label_el}) => label_el.textContent)
+      menu_view.hide()
+      return labels
+    }
+
+    expect(await context_menu_labels()).to.be.equal(["Pan", "My Action"])
+
+    pan.label = "Drag"
+    action.label = "Other Action"
+    await view.ready
+
+    expect(await context_menu_labels()).to.be.equal(["Drag", "Other Action"])
+
+    pan.label = null
+    action.label = null
+    await view.ready
+
+    expect(await context_menu_labels()).to.be.equal(["Pan", "Custom Action"])
+  })
+
   describe("visible attribute of tools in toolbar", () => {
 
     it("should have correct visibility status of tools", () => {
@@ -465,6 +521,36 @@ describe("ToolbarView", () => {
   })
 
   describe("should support tool grouping", () => {
+    it("keeps individual menu labels and updates the shared button tooltip", async () => {
+      const first = new HoverTool({label: "Read X"})
+      const second = new HoverTool({label: "Read Y"})
+      const p = fig([300, 300], {tools: [first, second], toolbar_location: "right"})
+      const {view} = await display(p)
+      const toolbar = view.owner.get_one(p.toolbar)
+      const [button] = toolbar.tool_button_views
+      expect(toolbar.tool_button_views.length).to.be.equal(1)
+      expect_instanceof(button.model.tool, ToolGroup)
+      expect(button.model.tool.tool_name).to.be.equal("Hover")
+      expect(button.model.tool.computed_name).to.be.equal("Read X")
+      expect(button.el.title).to.be.equal("Read X\nRead Y")
+
+      second.label = "Read Z"
+      await view.ready
+      const menu = show_context_menu(view, 50, 50)
+      expect_not_null(menu)
+      expect(menu.item_entries.map(({label_el}) => label_el.textContent)).to.be.equal(["Read X", "Read Z"])
+      menu.hide()
+      expect(button.el.title).to.be.equal("Read X\nRead Z")
+
+      first.label = null
+      second.description = "Inspect values"
+      await view.ready
+      expect(button.el.title).to.be.equal("Hover\nInspect values")
+      button.tap()
+      expect(first.active).to.be.false
+      expect(second.active).to.be.false
+    })
+
     it("and should group tools when Toolbar.group == true", async () => {
       const pan0 = new PanTool()
       const pan1 = new PanTool()

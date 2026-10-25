@@ -201,6 +201,12 @@ class Tool(Model):
     will be used (may depend on tool's configuration).
     """)
 
+    label = Nullable(String, help="""
+    A short name for the tool in the plot's context menu. If unset, the
+    menu shows the tool's default name. Tools that generate a tooltip
+    from their name also use this label.
+    """)
+
     description = Nullable(String, help="""
     A string describing the purpose of this tool. If not defined, an auto-generated
     description will be used. This description will be typically presented in the

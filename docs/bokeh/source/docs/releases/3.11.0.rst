@@ -10,6 +10,9 @@ Plotting
   ``ScaledTicker``, ``ScaledTickFormatter`` and ``SITickFormatter``.
   Keep the original data and hover values while displaying scaled labels
   (:bokeh-pull:`15513`).
+* Set a tool's ``label`` to customize its name in the plot's context menu.
+  For example, ``PanTool(label="Drag")`` also uses "Drag" as its tooltip
+  (:bokeh-pull:`15558`).
 * Attach structured metadata to any model with ``user_data``. It accepts a
   ``DataModel`` instance and can be used alongside ``tags`` (:bokeh-pull:`15891`,
   :bokeh-pull:`15911`).

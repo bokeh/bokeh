@@ -148,15 +148,24 @@ toolbar, which then shows only the Bokeh logo.
 
 .. _ug_interaction_tools_customize_tools_icon:
 
-Customizing tools icon
-----------------------
-You can change the :ref:`bokeh.models.tools` tooltip by passing it to
-the ``description`` keyword using the ``add_tools()`` method of a plot or any
-of it's instances like |figure|.
+Customizing tool labels, tooltips and icons
+-------------------------------------------
+
+Set a tool's ``label`` to change its name in the plot's context menu.
+Use ``description`` to set the tooltip independently.
 
 .. code-block:: python
 
-    plot.add_tools(BoxSelectTool(description="My tool"))
+    from bokeh.models import CustomAction, PanTool
+    from bokeh.plotting import figure
+
+    plot = figure(tools=[])
+    plot.add_tools(PanTool(label="Drag", dimensions="width"),
+                   CustomAction(label="Export", description="Download the data"))
+
+The pan tool generates the tooltip "Drag (x-axis)" from its label and
+dimensions. The custom action uses "Download the data" as its tooltip.
+Set ``label=None`` to restore the tool's default name.
 
 It's also possible to change a tool icon using the ``icon`` keyword.
 
