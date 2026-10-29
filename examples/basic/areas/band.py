@@ -4,15 +4,15 @@ through noisy scatter data.
 .. bokeh-example-metadata::
     :title: Add a shaded band
     :keywords: figure, scatter, line, band, layout
-    :apis: bokeh.models.Band, bokeh.models.ColumnDataSource, bokeh.plotting.figure, bokeh.io.show
-    :refs: :ref:`ug_basic_annotations_bands`
-    :gallery: A band annotation around a trend line in a scatter plot.
+    :apis: bokeh.plotting.figure.band, bokeh.models.ColumnDataSource, bokeh.plotting.figure, bokeh.io.show
+    :refs: :ref:`ug_basic_areas_bands`
+    :gallery: A band around a trend line in a scatter plot.
 
 '''
 import numpy as np
 import pandas as pd
 
-from bokeh.models import Band, ColumnDataSource
+from bokeh.models import ColumnDataSource
 from bokeh.plotting import figure, show
 
 # Create some random data
@@ -38,8 +38,7 @@ p.scatter(x="x", y="y", color="blue", marker="dot", size=10, alpha=0.4, source=s
 
 p.line("x", "y_mean", line_dash=(10, 7), line_width=2, source=source)
 
-band = Band(base="x", lower="lower", upper="upper", source=source,
-            fill_alpha=0.3, fill_color="yellow", line_color="black")
-p.add_layout(band)
+p.band(base="x", lower="lower", upper="upper", source=source,
+       fill_alpha=0.3, fill_color="yellow", line_color="black")
 
 show(p)

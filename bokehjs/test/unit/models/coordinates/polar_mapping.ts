@@ -8,7 +8,7 @@ import {isFunction} from "@bokehjs/core/util/types"
 import {MenuItem} from "@bokehjs/models/ui/menus/menu_item"
 import {Label} from "@bokehjs/models/annotations/label"
 import {Span} from "@bokehjs/models/annotations/span"
-import {Band} from "@bokehjs/models/annotations/band"
+import {Annotation, AnnotationView} from "@bokehjs/models/annotations/annotation"
 import {Slope} from "@bokehjs/models/annotations/slope"
 import {MultiLine} from "@bokehjs/models/glyphs/multi_line"
 import {Patch} from "@bokehjs/models/glyphs/patch"
@@ -16,6 +16,8 @@ import {Line} from "@bokehjs/models/glyphs/line"
 import {RadialAxis} from "@bokehjs/models/axes/radial_axis"
 import {AngularAxis} from "@bokehjs/models/axes/angular_axis"
 import {logger} from "@bokehjs/core/logging"
+import {CoordinateUnits} from "@bokehjs/core/enums"
+import * as p from "@bokehjs/core/properties"
 import * as Events from "@bokehjs/core/bokeh_events"
 import type {TapEvent} from "@bokehjs/core/ui_events"
 import {actions, xy} from "#framework/interactive"
@@ -65,6 +67,36 @@ import {PolarGrid} from "@bokehjs/models/grids/polar_grid"
 import {FixedTicker} from "@bokehjs/models/tickers/fixed_ticker"
 
 const {cos, PI, round, sin, sqrt} = Math
+
+class SpecAnnotationView extends AnnotationView {
+  declare model: SpecAnnotation
+
+  protected _paint(): void {}
+}
+
+namespace SpecAnnotation {
+  export type Attrs = p.AttrsOf<Props>
+  export type Props = Annotation.Props & {
+    base: p.XCoordinateSpec
+    base_units: p.Property<CoordinateUnits>
+  }
+}
+
+interface SpecAnnotation extends SpecAnnotation.Attrs {}
+
+class SpecAnnotation extends Annotation {
+  declare properties: SpecAnnotation.Props
+  declare __view_type__: SpecAnnotationView
+
+  static {
+    this.prototype.default_view = SpecAnnotationView
+
+    this.define<SpecAnnotation.Props>({
+      base:       [ p.XCoordinateSpec, {field: "base"} ],
+      base_units: [ CoordinateUnits, "data" ],
+    })
+  }
+}
 
 type PolarOptions = Pick<PolarPlot.Attrs, "radial_range" | "angular_range" | "coordinate_system">
 
@@ -455,16 +487,12 @@ describe("PolarMapping", () => {
   })
 
   it("preserves screen units on coordinate specifications", async () => {
-    const spec = (field: string, units: "screen" | "data") => ({field, units})
-    const band = Band.create({
-      base: spec("base", "screen"), lower: spec("lower", "screen"), upper: spec("upper", "screen"),
-      source: ColumnDataSource.create({data: {base: [20, 30], lower: [40, 40], upper: [60, 60]}}),
-    })
+    const annotation = SpecAnnotation.create({base: {value: 20}, base_units: "screen"})
     const {plot} = scatter_models()
-    plot.add_renderers(band)
+    plot.add_renderers(annotation)
     const {view} = await display(plot)
-    expect(() => band.base = spec("base", "data")).to.throw(Error, "base in data units is not supported by PolarMapping")
-    band.base = spec("base", "screen")
+    expect(() => annotation.base_units = "data").to.throw(Error, "base in data units is not supported by PolarMapping")
+    annotation.base_units = "screen"
     await view.ready
   })
 

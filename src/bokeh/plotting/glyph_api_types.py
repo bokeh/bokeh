@@ -95,6 +95,7 @@ __all__ = (
     "AnnularWedgeArgs",
     "AnnulusArgs",
     "ArcArgs",
+    "BandArgs",
     "BezierArgs",
     "BlockArgs",
     "CircleArgs",
@@ -362,6 +363,13 @@ class ArcArgs(GlyphArgs, LineVisuals, total=False):
     # end_angle: AngleArg
     end_angle_units: AngleUnits
     # direction: Direction
+
+class BandArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total=False):
+    # dimension: DimensionType
+    # lower: PositionArg
+    # upper: PositionArg
+    # base: PositionArg
+    pass
 
 class BezierArgs(GlyphArgs, LineVisuals, total=False):
     hit_dilation: NonNegative[float]
