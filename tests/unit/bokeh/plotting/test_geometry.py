@@ -166,7 +166,7 @@ def test_geometry_reference_example_binds_geometry(monkeypatch) -> None:
     repo = Path(__file__).resolve().parents[4]
     runpy.run_path(str(repo / "examples/reference/models/Geometry.py"))
     [plot] = plots
-    [renderer] = plot.renderers
+    [renderer, _labels] = plot.renderers
     assert renderer.glyph.geometry == "geometry"
     assert isinstance(renderer.data_source, GeometryDataSource)
     assert {geometry["type"] for geometry in renderer.data_source.geometries} == {

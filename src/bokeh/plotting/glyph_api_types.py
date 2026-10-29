@@ -511,7 +511,7 @@ class MarkerArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total=False)
 class TextArgs(GlyphArgs, TextVisuals, BackgroundFillVisuals, BackgroundHatchVisuals, BorderLineVisuals, total=False):
     # x: PositionArg
     # y: PositionArg
-    # text: StringArg
+    # text: NullStringArg
     # angle: AngleArg
     angle_units: AngleUnits
     # x_offset: FloatArg

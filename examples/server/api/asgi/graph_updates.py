@@ -21,7 +21,6 @@ from bokeh.models import (
     GraphDataSource,
     GraphRenderer,
     HoverTool,
-    LabelSet,
     MultiLine,
     NodesAndLinkedEdges,
     Scatter,
@@ -82,10 +81,11 @@ def modify_document(doc: Document) -> None:
     plot.axis.visible = False
     plot.grid.visible = False
     plot.renderers.append(graph)
-    plot.add_layout(LabelSet(
+    plot.text(
         x="x", y="y", text="label", source=nodes,
         text_align="center", text_baseline="middle", text_color="white", text_font_style="bold",
-    ))
+        nonselection_text_alpha=1,
+    )
     tap = TapTool(renderers=[graph])
     plot.add_tools(tap, HoverTool(renderers=[graph], tooltips=[("node", "@index")]))
     plot.toolbar.active_tap = tap

@@ -12,7 +12,6 @@ from bokeh.models import (
     Ellipse,
     GraphDataSource,
     GraphRenderer,
-    LabelSet,
     MultiLine,
     StaticLayoutProvider,
 )
@@ -42,11 +41,6 @@ source = GraphDataSource(
 graph = GraphRenderer(data_source=source, layout_provider=StaticLayoutProvider(graph_layout=positions))
 graph.node_renderer.glyph = Ellipse(width=1.4, height=0.48, fill_color="color", line_color="white", line_width=2)
 graph.edge_renderer.glyph = MultiLine(line_color="#94a3b8", line_width=2)
-labels = LabelSet(
-    x="x", y="y", text="index", source=source.nodes,
-    text_color="white", text_align="center", text_baseline="middle",
-    text_font_size="12px", text_font_style="bold",
-)
 
 p = figure(
     title="Neighborhood bike network", width=640, height=350,
@@ -56,5 +50,9 @@ p = figure(
 p.axis.visible = False
 p.grid.visible = False
 p.renderers.append(graph)
-p.add_layout(labels)
+p.text(
+    x="x", y="y", text="index", source=source.nodes,
+    text_color="white", text_align="center", text_baseline="middle",
+    text_font_size="12px", text_font_style="bold",
+)
 show(p)

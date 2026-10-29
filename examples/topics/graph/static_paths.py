@@ -12,7 +12,6 @@ from bokeh.models import (
     ColumnDataSource,
     GraphDataSource,
     GraphRenderer,
-    LabelSet,
     MultiLine,
     Scatter,
     StaticLayoutProvider,
@@ -66,9 +65,9 @@ labels = ColumnDataSource(dict(
     name=list(positions),
     offset=[-22 if name in {"Central", "Gardens"} else 20 for name in positions],
 ))
-plot.add_layout(LabelSet(
+plot.text(
     x="x", y="y", text="name", source=labels, y_offset="offset",
     text_align="center", text_baseline="middle", text_color="#17324d", text_font_size="12px",
-))
+)
 
 show(plot)

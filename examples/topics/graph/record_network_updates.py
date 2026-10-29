@@ -14,7 +14,6 @@ from bokeh.models import (
     Div,
     GraphDataSource,
     GraphRenderer,
-    LabelSet,
     RadioButtonGroup,
     RecordDataSource,
     StaticLayoutProvider,
@@ -59,10 +58,10 @@ plot = figure(
 plot.axis.visible = False
 plot.grid.visible = False
 plot.renderers.append(graph)
-plot.add_layout(LabelSet(
+plot.text(
     x="x", y="y", text="index", source=nodes, y_offset=17,
     text_align="center", text_color="#17324d", text_font_size="13px",
-))
+)
 
 header = Div(width=640, text="""
 <h2 style="margin: 0 0 0.35em">A coastal monitoring network</h2>
