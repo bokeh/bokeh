@@ -7,7 +7,7 @@ import {isVectorized} from "../core/vectorization"
 import {isArrayableOf, isNumber, isPlainObject, isString} from "../core/util/types"
 import {keys} from "../core/util/object"
 import type {VectorSpec, ScalarSpec, ColorSpec, UnitsSpec, Property} from "../core/properties"
-import type {Dimension, RenderLevel} from "../core/enums"
+import type {AutoRanging, Dimension, RenderLevel} from "../core/enums"
 import {is_NDArray} from "core/util/ndarray"
 import type * as nd from "core/util/ndarray"
 
@@ -179,6 +179,7 @@ export type AuxGlyph = {
   level: RenderLevel
   name: string
   visible: boolean
+  auto_ranging: AutoRanging
   x_range_name: string
   y_range_name: string
   coordinates: CoordinateMapping | null
