@@ -1,0 +1,1 @@
+* **FEAT** Added ``figure`` methods to plot geographic features using Cartopy

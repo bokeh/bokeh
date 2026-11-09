@@ -1,0 +1,1 @@
+* **FEAT** Connect change signal in IconView

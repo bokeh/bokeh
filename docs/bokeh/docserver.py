@@ -28,6 +28,7 @@ Guide:
 
 """
 
+import re
 import threading
 import time
 import webbrowser
@@ -53,6 +54,7 @@ def root():
     return redirect("en/latest/index.html")
 
 
+@app.route("/switcher.json")
 @app.route("/en/switcher.json")
 def switcher():
     return flask.send_from_directory(SPHINX_TOP, "switcher.json")
@@ -63,6 +65,26 @@ def docs(filename):
     if filename.endswith("/"):
         filename += "index.html"
     return flask.send_from_directory(SPHINX_TOP / "build" / "html", filename)
+
+
+@app.route("/migration-guide/", defaults={"filename": ""})
+@app.route("/migration-guide/<path:filename>")
+def migration_guide(filename):
+    if not filename or filename.endswith("/"):
+        filename += "index.html"
+    elif re.fullmatch(r"\d+\.\d+", filename):
+        return redirect(flask.request.path + "/")
+    return flask.send_from_directory(SPHINX_TOP / "build" / "migration-guide", filename)
+
+
+@app.route("/releases/", defaults={"series": ""})
+@app.route("/releases/<path:series>")
+def release_pages(series):
+    if not series:
+        return redirect("/en/latest/docs/releases.html")
+    if series.rstrip("/") == "archive":
+        return redirect("/en/latest/docs/releases/archive.html")
+    return redirect(f"/en/latest/docs/releases/{series.rstrip('/')}/index.html")
 
 
 def open_browser():

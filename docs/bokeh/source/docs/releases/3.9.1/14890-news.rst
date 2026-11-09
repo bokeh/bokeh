@@ -1,0 +1,1 @@
+* **BUG** Fixed ``line_dash`` property ambiguity for all glyph types

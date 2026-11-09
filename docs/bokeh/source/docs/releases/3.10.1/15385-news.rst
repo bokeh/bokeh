@@ -1,0 +1,1 @@
+* **BUG** Avoid shared mutable defaults in ``grid()``

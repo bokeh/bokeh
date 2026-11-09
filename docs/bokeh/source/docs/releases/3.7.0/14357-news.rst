@@ -1,0 +1,1 @@
+* **FEAT** Added support for ``html_id`` and ``html_attributes`` properties to UI components

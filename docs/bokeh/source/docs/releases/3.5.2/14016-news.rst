@@ -1,0 +1,1 @@
+* **BUG** Fixed a bug in masking indices with secondary ranges in ``Patches`` and ``MultiPolygons`` glyphs

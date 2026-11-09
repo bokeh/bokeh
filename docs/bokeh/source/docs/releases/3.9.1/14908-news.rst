@@ -1,0 +1,1 @@
+* **BUG** Fixed serialization of ``NaT`` and related cases

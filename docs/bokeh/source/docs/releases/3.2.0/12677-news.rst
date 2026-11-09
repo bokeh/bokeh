@@ -1,0 +1,1 @@
+* **FEAT** Added support for ``HSpan``, ``VSpan``, ``HStrip`` and ``VStrip`` glyphs

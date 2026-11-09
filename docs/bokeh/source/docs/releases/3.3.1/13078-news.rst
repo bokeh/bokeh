@@ -1,0 +1,1 @@
+* **BUG** Fix spinner precision in some cases

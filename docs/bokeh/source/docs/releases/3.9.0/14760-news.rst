@@ -1,0 +1,1 @@
+* **FEAT** Added initial support for allowing virtual DOM with Preact in bokehjs' components

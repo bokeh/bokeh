@@ -1,0 +1,1 @@
+* **BUG** Auth login/logout URLs fixed to respect server prefix

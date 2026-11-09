@@ -1,0 +1,1 @@
+* **FEAT** ``BOKEH_DEV=true`` now defaults to server development resources

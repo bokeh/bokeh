@@ -1,0 +1,2 @@
+* **BUG** Fix event subscriptions for callbacks registered after a model is added to
+  a document.

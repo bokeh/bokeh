@@ -1,0 +1,1 @@
+* **FEAT** Upgraded ``flatbush`` to the most recent version

@@ -1,0 +1,1 @@
+* **FEAT** Keep WebGL marker updates correct across data and selection changes

@@ -1,0 +1,1 @@
+* **BUG** Fix categorical group label centering when orientation is 0.0

@@ -1,0 +1,1 @@
+* **FEAT** Added support for CSS variable based styling to plot renderers

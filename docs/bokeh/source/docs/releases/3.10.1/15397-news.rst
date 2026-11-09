@@ -1,0 +1,1 @@
+* **FEAT** Return the requested number of colors from ``diverging_palette()``

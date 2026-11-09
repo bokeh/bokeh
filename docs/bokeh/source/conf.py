@@ -20,6 +20,8 @@ from sphinx.util import logging
 from bokeh import __version__
 from bokeh.settings import settings
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 # -- Project configuration -----------------------------------------------------
 
 author = "Bokeh Contributors"
@@ -35,7 +37,7 @@ release = version = settings.docs_version() or __version__
 
 add_module_names = False
 
-exclude_patterns = ["docs/includes/*", "docs/releases/*"]
+exclude_patterns = ["docs/includes/*", "docs/releases/[0-9]*.[0-9]*.[0-9]*/**"]
 
 extensions = [
     "sphinxext.opengraph",
@@ -63,7 +65,7 @@ extensions = [
     "bokeh.sphinxext._internal.bokeh_palette",
     "bokeh.sphinxext._internal.bokeh_palette_group",
     "bokeh.sphinxext._internal.bokeh_prop",
-    "bokeh.sphinxext._internal.bokeh_releases",
+    "release_pages",
     "bokeh.sphinxext._internal.bokeh_roles",
     "bokeh.sphinxext._internal.bokeh_sampledata_xref",
     "bokeh.sphinxext._internal.bokeh_settings",
@@ -229,7 +231,7 @@ html_sidebars = {
     "dev_guide/**": ["search-field.html", "sidebar-nav-bs.html"],
     "first_steps/**": ["search-field.html", "sidebar-nav-bs.html"],
     "reference/**": ["search-field.html", "sidebar-nav-bs.html"],
-    "releases/**": ["search-field.html", "sidebar-nav-bs.html"],
+    "docs/releases*": ["search-field.html", "sidebar-nav-bs.html"],
     "user_guide/**": ["search-field.html", "sidebar-nav-bs.html"],
 }
 

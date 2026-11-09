@@ -1,0 +1,1 @@
+* **FEAT** Clamp ``RangeSlider`` values when bounds change.

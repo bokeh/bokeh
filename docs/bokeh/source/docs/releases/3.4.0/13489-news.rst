@@ -1,0 +1,1 @@
+* **FEAT** Added support for ``CategoricalSlider`` widget

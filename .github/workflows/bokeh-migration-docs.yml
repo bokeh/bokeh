@@ -1,0 +1,124 @@
+name: Bokeh migration guide
+
+on:
+  pull_request:
+    paths:
+      - 'docs/bokeh/source/docs/releases/**'
+      - 'docs/bokeh/migration/**'
+      - 'docs/bokeh/source/_templates/**'
+      - 'docs/bokeh/source/_static/custom.css'
+      - 'docs/bokeh/switcher.json'
+      - 'docs/bokeh/build_migration.py'
+      - 'docs/bokeh/check_release_fragments.py'
+      - 'docs/bokeh/release_pages.py'
+      - '.github/workflows/bokeh-migration-docs.yml'
+      - 'pixi.toml'
+      - 'pixi.lock'
+  push:
+    branches: [branch-4.0]
+    paths:
+      - 'docs/bokeh/source/docs/releases/**/upgrade.rst'
+      - 'docs/bokeh/source/docs/releases/**/*-migration.rst'
+      - 'docs/bokeh/source/docs/releases/**/migration-topics/**'
+      - 'docs/bokeh/migration/**'
+      - 'docs/bokeh/source/_templates/**'
+      - 'docs/bokeh/source/_static/custom.css'
+      - 'docs/bokeh/switcher.json'
+      - 'docs/bokeh/build_migration.py'
+      - 'docs/bokeh/release_pages.py'
+      - '.github/workflows/bokeh-migration-docs.yml'
+      - 'pixi.toml'
+      - 'pixi.lock'
+  workflow_run:
+    workflows: ["Release - Deploy"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      release_version:
+        description: Exact stable version to include during release deployment
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+
+      - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.83.0
+        with:
+          pixi-version: v0.83.0
+          environments: docs-py315
+          activate-environment: docs-py315
+          locked: true
+
+      - name: Check PR release fragments
+        if: github.event_name == 'pull_request'
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: python docs/bokeh/check_release_fragments.py --pr "$PR_NUMBER" --base HEAD^1
+
+      - name: Fetch release tags
+        if: github.event_name != 'pull_request'
+        run: git fetch --tags origin
+
+      - name: Build migration guide
+        env:
+          RELEASE_VERSION: ${{ inputs.release_version }}
+          DEPLOYMENT_TITLE: ${{ github.event.workflow_run.display_title }}
+        run: |
+          args=()
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            args+=(--preview)
+          elif [[ -n "$RELEASE_VERSION" ]]; then
+            args+=(--release-version "$RELEASE_VERSION")
+          elif [[ "$DEPLOYMENT_TITLE" =~ ^Release\ -\ Deploy\ ([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            args+=(--release-version "${BASH_REMATCH[1]}")
+          fi
+          python docs/bokeh/build_migration.py "${args[@]}"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: migration-guide
+          path: docs/bokeh/build/migration-guide/
+          if-no-files-found: error
+
+  publish:
+    if: >-
+      github.repository == 'bokeh/bokeh' &&
+      github.ref == 'refs/heads/branch-4.0' &&
+      github.event_name != 'pull_request' &&
+      vars.ENABLE_MIGRATION_DOCS_PUBLISH == 'true'
+    needs: build
+    runs-on: ubuntu-24.04
+    environment: publish-migration-docs
+    concurrency:
+      group: publish-migration-docs
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: migration-guide
+          path: migration-guide/
+
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ vars.AWS_MIGRATION_DOCS_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - name: Publish migration guide
+        run: |
+          aws s3 sync migration-guide/ s3://docs.bokeh.org/migration-guide/ --delete --only-show-errors
+          aws cloudfront create-invalidation --distribution-id E2OC6Q27H5UQ63 --paths '/migration-guide*'

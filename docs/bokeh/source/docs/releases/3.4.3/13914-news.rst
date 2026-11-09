@@ -1,0 +1,1 @@
+* **TASK** Improved type hints of ``gridplot()``

@@ -1,0 +1,1 @@
+* **FEAT** Improved support for styling in ``DataTable`` cell formatters

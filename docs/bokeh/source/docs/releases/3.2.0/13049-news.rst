@@ -1,0 +1,2 @@
+* **FEAT** Added support for zoom of individual axes to ``WheelZoomTool``, ``ZoomInTool``
+  and ``ZoomOutTool``

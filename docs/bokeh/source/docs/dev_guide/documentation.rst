@@ -730,13 +730,78 @@ For example:
         defaults to all renderers on a plot.
         """)
 
-.. note::
-  :ref:`Release Notes <releases>` are generally handled by the Bokeh core team as part of
-  Bokeh's `release management`_. Each release should add a new file under
-  ``docs/bokeh/source/docs/releases`` that briefly describes the changes in the
-  release, including any migration notes. The filename should be
-  ``<version>.rst``, for example ``docs/bokeh/source/docs/releases/0.12.7.rst``.The
-  Sphinx build will automatically add this content to the list of all releases.
+Release notes and migration guides
+----------------------------------
+
+Put entries under ``docs/bokeh/source/docs/releases/<version>/`` for the exact
+release that will ship the change. The docs build groups minor and patch
+releases on their major release page. Move an unreleased entry if its target
+version changes.
+
+If you do not know the PR number yet, open the PR as a draft and then add
+the entries in a follow-up commit to the same PR. CI checks new numbered
+filenames against the PR number. When editing an existing entry, keep its
+original number.
+
+* Add ``<PR>-news.rst`` for a user-visible change, recognizable bug fix, or
+  support change. Start with ``* **BUG**`` for a fix, ``* **FEAT**`` for a new
+  capability or improvement, or ``* **TASK**`` for maintenance and support
+  changes. Indent wrapped lines by two spaces and keep the entry to one
+  bullet with no blank lines. Name the API or workflow and describe what
+  users will see. Numbered news
+  entries and migration recipes link to their PR automatically. In release
+  notes, use explicit ``:bokeh-pull:`` links in summaries or to cite another PR.
+* Add ``<PR>-migration.rst`` when an upgrade may require users to change code,
+  dependencies, configuration, or deployment. Start with a title underlined
+  with ``~``. Describe who is affected, how to recognize affected code, and what
+  to do. Include before-and-after examples when they clarify the instructions.
+* Use ``migration-topics/<topic>.rst`` for a recipe shared by several PRs. Use a
+  lowercase, hyphenated topic name. Keep published recipe filenames stable.
+* Use optional ``summary.rst`` for the release overview and multi-PR bullets.
+  The build displays PR bullets under Features, Bugs, and Tasks rubrics.
+  If the summary already lists changes, the PR entries follow under
+  Additional changes. Use ``upgrade.rst`` for
+  upgrade prerequisites or an ordered checklist. Within ``upgrade.rst``, use
+  ``~`` for headings and ``^`` for subheadings.
+
+A news entry links to the same-version recipe with the same PR number when one
+exists. To link to a shared recipe or to another version, put an override such
+as ``12438 = "4.0.0/custom-extensions"`` in that version's ``links.toml``.
+
+When a PR supersedes earlier work in an unreleased version, update the existing
+entries in that PR. During release preparation, review the assembled notes and
+check the migration instructions against the release candidate.
+
+To preview the release notes and migration guide together, run from the
+repository root:
+
+.. code-block:: sh
+
+    make -C docs/bokeh html migration serve
+
+The local viewer serves the release landing page at ``/releases/`` and the
+migration guide at ``/migration-guide/``. To build only the migration guide, use
+``make -C docs/bokeh migration``.
+
+The migration workflow gets published release versions from the public Bokeh
+sitemap index. During release deployment, dispatch the workflow with the exact
+stable version so the guide can go live before the release notes that link to
+it. To correct an existing recipe, edit it on the guide's publishing branch.
+The workflow publishes the guide independently of the full docs. A successful
+release deployment also triggers a guide build. If an exact-version directory
+is absent from the publishing branch, the build reads migration recipes from
+the matching release tag. To correct a recipe imported from a tag, copy that
+version's migration sources to the publishing branch and edit them there.
+
+During a stable release build, the release tooling copies missing version
+directories and SRI manifests from older stable tags into the staging
+commit. This picks up maintenance releases made on older branches.
+Corrections already present on the release branch take precedence.
+
+The full docs build also uses the sitemap to select historical releases. To
+build against a local copy of the index, set ``BOKEH_RELEASE_SITEMAP`` to its
+path.
+
 
 .. _open documentation issues: https://github.com/bokeh/bokeh/issues?q=is%3Aopen+is%3Aissue+label%3A%22tag%3A+component%3A+docs%22
 .. _Google developer documentation style guide: https://developers.google.com/style

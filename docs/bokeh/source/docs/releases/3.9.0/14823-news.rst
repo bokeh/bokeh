@@ -1,0 +1,1 @@
+* **FEAT** Allowed to disabled layout linking in ``Tabs`` and made this the default behavior

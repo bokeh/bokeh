@@ -1,0 +1,1 @@
+* **FEAT** Added support for math text glyphs (``TeXGlyph`` and ``MathMLGlyph``)

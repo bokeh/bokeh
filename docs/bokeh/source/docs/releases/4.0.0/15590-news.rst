@@ -1,0 +1,3 @@
+* **FEAT** Added immediate, throttled, debounced, and committed-only delivery policies
+  to ``Model.on_change()`` and ``Model.js_on_change()``. These policies
+  replace slider and spinner ``value_throttled`` callbacks.

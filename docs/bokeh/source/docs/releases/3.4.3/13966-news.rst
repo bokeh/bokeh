@@ -1,0 +1,1 @@
+* **BUG** Fixed indexing of categories in ``CategoricalSlider`` widget

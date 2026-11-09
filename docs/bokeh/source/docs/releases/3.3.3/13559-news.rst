@@ -1,0 +1,1 @@
+* **BUG** Fixed support for global/local imported stylesheets

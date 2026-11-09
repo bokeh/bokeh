@@ -1,0 +1,1 @@
+* **FEAT** Hide attribution for invisible tile renderers

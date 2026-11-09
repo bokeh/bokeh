@@ -1,0 +1,1 @@
+* **FEAT** Verify websocket token before payload parsing

@@ -1,0 +1,1 @@
+* **BUG** Restored dependencies of bokehjs' ``@bokeh/bokehjs`` meta package

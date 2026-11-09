@@ -1,0 +1,1 @@
+* **FEAT** Updated the location of ``*.d.ts`` files in ``package.json``
