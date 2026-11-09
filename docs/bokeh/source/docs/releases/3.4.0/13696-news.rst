@@ -1,1 +1,1 @@
-* **FEAT** Unified handling of plain objects and ``Map`` objects in bokehjs' APIs
+* **BUG** Unified handling of plain objects and ``Map`` objects in bokehjs' APIs

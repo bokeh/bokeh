@@ -1,0 +1,1 @@
+* **BUG** SVG export no longer flips images

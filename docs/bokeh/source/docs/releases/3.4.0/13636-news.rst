@@ -1,1 +1,1 @@
-* **FEAT** Made all Bokeh generated DOM elements to have unique and CSS-safe identifiers
+* **TASK** Made all Bokeh generated DOM elements to have unique and CSS-safe identifiers

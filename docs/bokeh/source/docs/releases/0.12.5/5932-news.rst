@@ -1,0 +1,1 @@
+* **BUG** Themes now work with ``components`` and in Jupyter notebooks

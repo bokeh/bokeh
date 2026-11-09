@@ -1,0 +1,1 @@
+* **FEAT** Added the ``FileInput`` widget.

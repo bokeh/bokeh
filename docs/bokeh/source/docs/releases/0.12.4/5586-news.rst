@@ -1,0 +1,1 @@
+* **FEAT** Support for read-only (client-side) properties, e.g. plot inner dimensions

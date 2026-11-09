@@ -1,1 +1,1 @@
-* **FEAT** Optimize serialization of NumPy string object arrays.
+* **TASK** Optimize serialization of NumPy string object arrays.

@@ -1,1 +1,1 @@
-* **FEAT** Reflect scientific notation change in axis view
+* **BUG** Reflect scientific notation change in axis view

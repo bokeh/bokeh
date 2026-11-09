@@ -1,1 +1,1 @@
-* **FEAT** Support legend grouping for values that cannot be ordered.
+* **BUG** Support legend grouping for values that cannot be ordered.

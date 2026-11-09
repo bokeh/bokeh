@@ -1,1 +1,1 @@
-* **FEAT** Improved corner case handling in datetime formatter
+* **BUG** Improved corner case handling in datetime formatter

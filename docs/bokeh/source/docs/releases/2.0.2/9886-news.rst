@@ -1,0 +1,1 @@
+* **BUG** BoxAnnotation ignores `fill_color=None`

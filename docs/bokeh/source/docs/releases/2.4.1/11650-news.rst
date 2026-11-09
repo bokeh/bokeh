@@ -1,0 +1,1 @@
+* **BUG** Using band_hatch_pattern with images doesn't work

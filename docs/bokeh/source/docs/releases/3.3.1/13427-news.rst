@@ -1,1 +1,1 @@
-* **FEAT** Connect change signal in IconView
+* **BUG** Connect change signal in IconView

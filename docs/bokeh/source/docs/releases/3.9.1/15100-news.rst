@@ -1,1 +1,1 @@
-* **FEAT** Added missing reference documentation entries for ``figure.tex()`` and ``figure.mathml()``
+* **TASK** Added missing reference documentation entries for ``figure.tex()`` and ``figure.mathml()``

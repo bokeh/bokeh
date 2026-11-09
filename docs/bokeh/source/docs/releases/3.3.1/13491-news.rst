@@ -1,1 +1,1 @@
-* **FEAT** Replace Stamen* tiles with Stadia.Stamen*
+* **TASK** Replace Stamen* tiles with Stadia.Stamen*

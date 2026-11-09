@@ -1,0 +1,1 @@
+* **BUG** Log axis figures don't render if they're not visible at start

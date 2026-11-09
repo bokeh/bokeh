@@ -1,0 +1,2 @@
+* **FEAT** ``DataModel`` base class to define custom "properties-only" Bokeh subclasses
+  added

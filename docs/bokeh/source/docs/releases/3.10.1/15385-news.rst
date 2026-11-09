@@ -1,1 +1,1 @@
-* **BUG** Avoid shared mutable defaults in ``grid()``
+* **TASK** Avoid shared mutable defaults in ``grid()``

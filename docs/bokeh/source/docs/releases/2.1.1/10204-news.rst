@@ -1,0 +1,1 @@
+* **BUG** Typed arrays not returned to Bokeh server as lists

@@ -1,0 +1,1 @@
+* **FEAT** Colormapping of 3D stacked image arrays

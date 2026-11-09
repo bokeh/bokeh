@@ -1,0 +1,1 @@
+* **FEAT** Support multiple marker types in WebGL scatter

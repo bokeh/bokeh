@@ -1,1 +1,1 @@
-* **FEAT** Support missing iterable kinds for BooleanFilter
+* **BUG** Support missing iterable kinds for BooleanFilter

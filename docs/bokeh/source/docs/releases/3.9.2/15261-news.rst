@@ -1,1 +1,1 @@
-* **BUG** Fix and improve faces server example
+* **TASK** Fix and improve faces server example

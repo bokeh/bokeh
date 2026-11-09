@@ -1,1 +1,1 @@
-* **BUG** Misc docs and logging fixes
+* **TASK** Misc docs and logging fixes

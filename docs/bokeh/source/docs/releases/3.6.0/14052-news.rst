@@ -1,1 +1,1 @@
-* **FEAT** Improved stylesheet management in ``PaletteSelect`` widget
+* **TASK** Improved stylesheet management in ``PaletteSelect`` widget

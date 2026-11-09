@@ -1,0 +1,1 @@
+* **BUG** ``MultiLine`` hover fixed

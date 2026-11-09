@@ -1,0 +1,1 @@
+* **BUG** Dropdown menu is hidden in multi choice

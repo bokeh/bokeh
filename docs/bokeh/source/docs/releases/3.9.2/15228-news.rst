@@ -1,1 +1,1 @@
-* **FEAT** Normalize zero-ish mercator ticks
+* **BUG** Normalize zero-ish mercator ticks

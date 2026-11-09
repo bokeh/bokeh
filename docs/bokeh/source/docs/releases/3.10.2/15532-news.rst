@@ -1,1 +1,1 @@
-* **FEAT** Follow fragment links inside ``Div`` text.
+* **BUG** Follow fragment links inside ``Div`` text.

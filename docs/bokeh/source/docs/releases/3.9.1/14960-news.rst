@@ -1,1 +1,1 @@
-* **FEAT** Added support for running unittest in parallel
+* **TASK** Added support for running unittest in parallel

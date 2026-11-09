@@ -1,1 +1,1 @@
-* **FEAT** Support ISO date coordinates in range transforms.
+* **BUG** Support ISO date coordinates in range transforms.

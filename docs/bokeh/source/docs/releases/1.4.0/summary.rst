@@ -5,9 +5,5 @@ end of support for Python 2.7 and Python 3.5 and earlier.
 
 This release includes several important fixes and features:
 
-* Complete new site design for documentation, including search  :bokeh-issue:`8209`
-* Jupyterlab ipywidgets integrations  :bokeh-issue:`9137`
-* Security related improvements to the Bokeh server   :bokeh-issue:`9139`, :bokeh-issue:`9140`
-* New integration added for Django Channels   :bokeh-issue:`9009`
-* Precompiled Bokeh extensions   :bokeh-issue:`9196`
-* Legend improvements  :bokeh-issue:`9135`,  :bokeh-issue:`9144`
+* Security related improvements to the Bokeh server   (:bokeh-pull:`9158`, :bokeh-pull:`9190`)
+* Legend improvements  (:bokeh-pull:`9235`,  :bokeh-pull:`9250`)

@@ -1,1 +1,1 @@
-* **FEAT** Reduced compression level of binary data to improve performance
+* **BUG** Reduced compression level of binary data to improve performance

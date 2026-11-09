@@ -1,0 +1,1 @@
+* **BUG** bokeh init creates a package.json which refers to the deprecated Bokeh JS node package

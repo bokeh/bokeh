@@ -1,1 +1,1 @@
-* **BUG** Fixed bad code block directives in documentation
+* **TASK** Fixed bad code block directives in documentation

@@ -1,1 +1,1 @@
-* **FEAT** Improved determination of WebSocket protocol in ``<iframe>`` embedding
+* **BUG** Improved determination of WebSocket protocol in ``<iframe>`` embedding

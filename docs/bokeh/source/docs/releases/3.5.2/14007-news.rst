@@ -1,1 +1,1 @@
-* **BUG** Fixed an issue with numpy 2.0 and streaming ndarrays
+* **TASK** Fixed an issue with numpy 2.0 and streaming ndarrays

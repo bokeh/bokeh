@@ -1,1 +1,1 @@
-* **FEAT** Use sufficient numeric precision in WebGL shaders
+* **BUG** Use sufficient numeric precision in WebGL shaders

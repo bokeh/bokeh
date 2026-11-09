@@ -1,1 +1,1 @@
-* **FEAT** Added support for ``BoxAnnotation`` movement/resize limits
+* **BUG** Added support for ``BoxAnnotation`` movement/resize limits

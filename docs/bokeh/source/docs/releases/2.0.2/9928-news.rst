@@ -1,0 +1,1 @@
+* **BUG** Make `add_layout` update a figure

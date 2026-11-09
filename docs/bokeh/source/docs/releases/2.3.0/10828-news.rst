@@ -1,0 +1,1 @@
+* **FEAT** Enabled multi-line axis and tick labels and display log-axis exponents as superscripts.

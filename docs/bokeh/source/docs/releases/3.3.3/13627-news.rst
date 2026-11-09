@@ -1,1 +1,1 @@
-* **FEAT** Improved performance of drawing irregular round rectangles
+* **TASK** Improved performance of drawing irregular round rectangles

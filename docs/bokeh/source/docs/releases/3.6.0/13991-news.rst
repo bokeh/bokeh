@@ -1,1 +1,1 @@
-* **BUG** Improved session expiry error message
+* **TASK** Improved session expiry error message

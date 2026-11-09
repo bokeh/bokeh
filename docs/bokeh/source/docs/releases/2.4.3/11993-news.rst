@@ -1,0 +1,1 @@
+* **TASK** Add sphinx_copybutton

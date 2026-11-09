@@ -1,1 +1,1 @@
-* **FEAT** Allowed values of any type in ``GroupFilter.group`` and improved equality checking
+* **BUG** Allowed values of any type in ``GroupFilter.group`` and improved equality checking

@@ -1,0 +1,1 @@
+* **TASK** Ensure auth hooks apply to Websocket upgrade in addition to HTTPS connection

@@ -1,10 +1,6 @@
 Bokeh Version ``0.12.7`` (Aug 2017) is an incremental update that adds a few
 important features and fixes several bugs. Some of the highlights include:
 
-* Support graphs/trees/networks (:bokeh-issue:`187`) including configurable
-  and extendable policies for highlighting and selection.
-* Filterable/Sliceable CDS views (:bokeh-issue:`4070`)
-* Pass HTTP request args to embedded sessions (:bokeh-issue:`5992`)
 * New :class:`~bokeh.models.expressions.Expression` models for client-side
   computations, including :class:`~bokeh.models.expressions.Stack`, for
   stacking CDS columns.

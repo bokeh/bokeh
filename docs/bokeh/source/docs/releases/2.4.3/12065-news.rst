@@ -1,0 +1,1 @@
+* **BUG** Correctly render straight WebGL lines with bevel joins

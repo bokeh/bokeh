@@ -1,0 +1,1 @@
+* **BUG** Fixed deserialization errors when changing DataTable columns with CustomJS and when plotting graphs.

@@ -1,0 +1,1 @@
+* **TASK** Switched to Chrome headless for CI image tests, will support better WebGL testing

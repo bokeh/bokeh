@@ -1,1 +1,1 @@
-* **FEAT** Improved handling of ``touch-action`` based on active tools and their supported events
+* **BUG** Improved handling of ``touch-action`` based on active tools and their supported events

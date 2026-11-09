@@ -1,0 +1,1 @@
+* **FEAT** Categorical tick labels at all levels can be rotated

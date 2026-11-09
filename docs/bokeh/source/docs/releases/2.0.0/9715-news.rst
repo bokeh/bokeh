@@ -1,0 +1,1 @@
+* **TASK** Reference documentation show inherited properties on all Bokeh models

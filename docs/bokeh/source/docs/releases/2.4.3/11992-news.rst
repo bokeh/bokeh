@@ -1,0 +1,1 @@
+* **FEAT** Add hover tooltip support for Patch, HArea, and VArea

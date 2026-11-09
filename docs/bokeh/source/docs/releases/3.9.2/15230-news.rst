@@ -1,1 +1,1 @@
-* **FEAT** Apply themes in ``json_item()``
+* **BUG** Apply themes in ``json_item()``
