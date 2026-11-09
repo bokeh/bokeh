@@ -1,0 +1,1 @@
+* **FEAT** Enabled RUF001 to lint confusable characters

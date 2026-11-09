@@ -1,0 +1,1 @@
+* **FEAT** Reflect scientific notation change in axis view

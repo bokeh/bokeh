@@ -1,0 +1,1 @@
+* **FEAT** Added logic for inverted color mapping using ``LogColorMapper``

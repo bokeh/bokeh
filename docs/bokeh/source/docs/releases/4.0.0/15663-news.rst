@@ -1,0 +1,6 @@
+* **FEAT** Added :class:`~bokeh.models.IndexedStackColorMapper` for ``ImageStack``
+  glyphs. It maps the 2D array selected by ``index`` with a
+  ``slice_color_mapper`` and caches scan results per array. Set
+  ``scan_together=True`` to scan the whole stack as one data set.
+  Palette properties moved from ``ColorMapper`` to
+  :class:`~bokeh.models.PaletteMixin`.

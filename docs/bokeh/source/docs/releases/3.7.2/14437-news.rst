@@ -1,0 +1,1 @@
+* **BUG** Fixed a regression in application of layout styles during updates

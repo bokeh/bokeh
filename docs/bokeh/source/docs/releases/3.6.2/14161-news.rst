@@ -1,0 +1,1 @@
+* **BUG** Fixed search box in the documentation

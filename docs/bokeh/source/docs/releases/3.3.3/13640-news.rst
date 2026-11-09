@@ -1,0 +1,1 @@
+* **BUG** Fixed rendering of rounded rectangles in SVG backend

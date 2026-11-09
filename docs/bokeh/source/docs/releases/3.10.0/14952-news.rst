@@ -1,0 +1,2 @@
+* **BUG** Fixed canvas rendering of ``Wedge`` and ``AnnularWedge`` glyph property
+  overrides

@@ -1,0 +1,1 @@
+* **FEAT** Added support for custom marker definitions to ``Scatter`` glyph

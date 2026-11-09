@@ -1,0 +1,1 @@
+* **FEAT** Improved ``PanTool``'s cursor and state management handling

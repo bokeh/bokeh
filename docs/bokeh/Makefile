@@ -21,7 +21,7 @@ _pixi:
 
 else
 
-.PHONY: help clean html reference reference-check reference-clean serve
+.PHONY: help clean html reference reference-check reference-clean serve migration
 
 help:
 	@echo "Please use 'make <target>' where <target> is one of"
@@ -31,6 +31,7 @@ help:
 	@echo "  reference        to regenerate the bokeh.models API reference"
 	@echo "  reference-check  to check that the generated API reference is current"
 	@echo "  reference-clean  to remove generated API reference sources"
+	@echo "  migration        to build the migration guide preview"
 	@echo "  serve            to serve the generated HTML and open a browser"
 
 # The Markdown pages and llms.txt take a second, non-parallel Sphinx build.
@@ -69,6 +70,9 @@ html: reference-check
 	&& (cp -r ../../src/bokeh/server/static $(BUILDDIR)/html/ || true) \
 	&& echo \
 	&& echo "Build finished in $$(($$(date +%s)-start)) seconds. The HTML pages are in $(BUILDDIR)/html."
+
+migration:
+	python build_migration.py --preview
 
 serve:
 	python docserver.py

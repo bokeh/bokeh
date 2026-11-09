@@ -1,0 +1,1 @@
+* **FEAT** Added support for WebGL rendering of ``Annulus``, ``Wedge`` and ``AnnularWedge``

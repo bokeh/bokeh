@@ -685,3 +685,44 @@ def test_update_hash_manifest_tracks_new_file(config: Config) -> None:
     assert system.commands == ["python -m tools.sri 4.0.0"]
     assert system.directories == []
     assert config.new == {"src/bokeh/_sri/4.0.0.json"}
+
+
+def test_carry_forward_release_files(
+    config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    root = Path("docs/bokeh/source/docs/releases")
+    manifest_dir = Path("src/bokeh/_sri")
+    manifest_dir.mkdir(parents=True)
+    existing = manifest_dir / "3.9.0.json"
+    existing.write_text('{"existing": "hash"}\n')
+    corrected = root / "3.9.0/upgrade.rst"
+    corrected.parent.mkdir(parents=True)
+    corrected.write_text("A correction made on this branch.\n")
+    manifest = manifest_dir / "3.10.2.json"
+    news = root / "3.10.2/12345-news.rst"
+    recipe = root / "3.10.2/migration-topics/extensions.rst"
+    legacy = root / "2.4.0.rst"
+    summary = root / "2.4.0/summary.rst"
+    system = RecordingSystem(outputs={
+        "git tag": "4.1.0\n4.0.0\n4.0.0rc1\n3.10.2\n3.9.0\n2.4.0\n",
+        f"git ls-tree -r --name-only -z 3.10.2 -- {manifest}": f"{manifest}\0",
+        f"git show 3.10.2:{manifest}": '{"published": "hash"}\n',
+        f"git ls-tree -r --name-only -z 3.10.2 -- {root}/3.10.2 {root}/3.10.2.rst": f"{news}\0{recipe}\0",
+        f"git show 3.10.2:{news}": "* New entry.\n",
+        f"git show 3.10.2:{recipe}": "Update extensions\n~~~~~~~~~~~~~~~~~\n\nRebuild them.\n",
+        f"git ls-tree -r --name-only -z 2.4.0 -- {root}/2.4.0 {legacy}": f"{legacy}\0",
+        f"git show 2.4.0:{legacy}": ".. _release-2-4-0:\n\n2.4.0\n=====\n\nChanges\n-------\n\n* Historical entry.\n",
+    })
+
+    result = build.carry_forward_release_files(config, system)
+
+    assert result.kind is ActionResult.PASS
+    assert config.new == {str(path) for path in (manifest, news, recipe, summary)}
+    assert manifest.read_text() == '{"published": "hash"}\n'
+    assert news.read_text() == "* New entry.\n"
+    assert recipe.read_text().endswith("Rebuild them.\n")
+    assert summary.read_text() == "Changes\n~~~~~~~\n\n* Historical entry.\n"
+    assert existing.read_text() == '{"existing": "hash"}\n'
+    assert corrected.read_text() == "A correction made on this branch.\n"
+    assert not any(" 3.9.0 " in command or " 4." in command for command in system.commands)

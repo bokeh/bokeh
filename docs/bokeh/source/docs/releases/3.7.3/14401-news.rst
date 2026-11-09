@@ -1,0 +1,1 @@
+* **BUG** Fixed type declarations of ``Figure``'s properties

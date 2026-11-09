@@ -1,0 +1,1 @@
+* **FEAT** Added support for ``Axis.axis_label_orientation`` property

@@ -1,0 +1,4 @@
+* **FEAT** Added vectorized arrows and renderer-owned path decorations, including
+  named placement with ``PathDecoration`` and repeated fractional placement
+  with ``PathMarkings``. This replaces the ``Arrow`` annotation and renames
+  ``GlyphRenderer.add_decoration()`` to ``add_path_decoration()``.

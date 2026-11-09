@@ -1,0 +1,1 @@
+* **BUG** Fix WebGL patch ring accumulation

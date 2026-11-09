@@ -1,0 +1,2 @@
+* **TASK** Improved tile rendering robustness, including zoom limits, retina pixel
+  ratios, request caching, renderer cleanup, and undistorted ranges

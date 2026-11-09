@@ -1,0 +1,1 @@
+* **BUG** Fixed initial render ignoring explicit bounds on ``FactorRange``

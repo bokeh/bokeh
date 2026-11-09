@@ -69,13 +69,18 @@ def check_repo_is_bokeh(config: Config, system: System) -> ActionReturn:
 
 @skip_for_prerelease
 def check_release_notes_present(config: Config, system: System) -> ActionReturn:
+    root = Path("docs/bokeh/source/docs/releases")
+    version = config.version
+    source = root / version
+    legacy = root / f"{version}.rst"
     try:
-        if os.path.exists(Path(f"docs/bokeh/source/docs/releases/{config.version}.rst")):
-            return PASSED(f"Release notes file '{config.version}.rst' exists")
-        else:
-            return FAILED(f"Release notes file '{config.version}.rst' does NOT exist")
-    except RuntimeError as e:
-        return FAILED("Could not check presence of release notes file", details=e.args)
+        if (source / "summary.rst").is_file() or any(source.glob("*-news.rst")):
+            return PASSED(f"Release notes for {version} exist in '{source}'")
+        if os.path.exists(legacy):
+            return PASSED(f"Release notes file '{legacy.name}' exists")
+        return FAILED(f"Release notes for {version} are missing from '{source}' and '{legacy.name}'")
+    except OSError as error:
+        return FAILED("Could not check presence of release notes", details=error.args)
 
 
 def check_checkout_on_base_branch(config: Config, system: System) -> ActionReturn:

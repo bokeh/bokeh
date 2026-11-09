@@ -1,0 +1,2 @@
+* **FEAT** Added support for configuring ``TapTool`` with key modifiers. Also allowed reporting key
+  modifiers in ``TapTool``'s callbacks and pointer event (e.g. ``Tap``) callbacks

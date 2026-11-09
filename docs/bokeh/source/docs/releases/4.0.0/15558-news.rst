@@ -1,0 +1,3 @@
+* **FEAT** Added the ``label`` property to :class:`~bokeh.models.Tool` to customize
+  the tool name displayed in the interface, such as in a plot's context
+  menu.

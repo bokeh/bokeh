@@ -13,6 +13,7 @@ from .build import (
     build_jupyter,
     build_npm_packages,
     build_pip_packages,
+    carry_forward_release_files,
     dev_install_bokehjs,
     install_bokehjs,
     npm_install,
@@ -89,6 +90,7 @@ BUILD_CHECKS: StepListType = (
 BUILD_ARTIFACT_STEPS: StepListType = (
     clean_repo,
     checkout_staging_branch,
+    carry_forward_release_files,
     update_bokehjs_versions,
     update_jupyter_version,
     update_changelog,

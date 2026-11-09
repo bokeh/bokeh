@@ -1,0 +1,1 @@
+* **TASK** Removed the BokehJS ``Bokeh.Charts`` API, including ``pie()`` and ``bar()``.

@@ -1,0 +1,1 @@
+* **BUG** Improved session expiry error message

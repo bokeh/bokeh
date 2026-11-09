@@ -1,0 +1,1 @@
+* **BUG** Upgraded mypy to version 1.7 and fixed type issues

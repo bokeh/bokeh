@@ -1,0 +1,1 @@
+* **FEAT** Added support for non-visual glyph data property overrides

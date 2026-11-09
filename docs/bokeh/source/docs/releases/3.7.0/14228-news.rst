@@ -1,0 +1,1 @@
+* **FEAT** Added support for tool context menus on plots and figures (by default)

@@ -13,12 +13,13 @@ import json
 import re
 from os import getenv
 from pathlib import Path
+from shlex import quote
 from typing import Any, Callable
 
 from packaging.version import Version as V
 
 from .action import FAILED, PASSED, ActionReturn
-from .config import ANY_VERSION, Config
+from .config import ANY_VERSION, FULL_VERSION, Config
 from .git import get_tags
 from .npm import NPM_PACKAGES
 from .system import System
@@ -30,6 +31,7 @@ __all__ = (
     "build_conda_package",
     "build_docs",
     "build_pip_packages",
+    "carry_forward_release_files",
     "dev_install_bokehjs",
     "install_bokehjs",
     "npm_install",
@@ -387,6 +389,64 @@ def update_changelog(config: Config, system: System) -> ActionReturn:
         return FAILED("CHANGELOG update failed", details=e.args)
 
 
+def _tagged_files(system: System, tag: str, *paths: str) -> list[str]:
+    pathspec = " ".join(quote(path) for path in paths)
+    output = system.run(f"git ls-tree -r --name-only -z {tag} -- {pathspec}", capture_stdout_only=True)
+    return output.rstrip("\0").split("\0") if output else []
+
+
+def _read_tagged_file(system: System, tag: str, path: str) -> str:
+    return system.run(f"git show {quote(f'{tag}:{path}')}", capture_stdout_only=True)
+
+
+def _legacy_release_summary(tag: str, content: str) -> str:
+    header = rf"\A\.\. _release-[^\n]+:\n\s*{re.escape(tag)}\n=+\n+"
+    body, count = re.subn(header, "", content)
+    if count != 1:
+        raise ValueError(f"Unexpected release notes heading for {tag}")
+    body = re.sub(r"^-{3,}$", lambda match: "~" * len(match[0]), body, flags=re.MULTILINE)
+    return body.rstrip() + "\n"
+
+
+@skip_for_prerelease
+def carry_forward_release_files(config: Config, system: System) -> ActionReturn:
+    """ Carry forward missing release files from older stable tags. """
+    manifest_dir = Path("src/bokeh/_sri")
+    release_dir = Path("docs/bokeh/source/docs/releases")
+    try:
+        current = V(config.version)
+        missing: dict[Path, str] = {}
+        for tag in get_tags(config, system):
+            if not FULL_VERSION.fullmatch(tag) or V(tag) >= current:
+                continue
+            manifest = manifest_dir / f"{tag}.json"
+            if not manifest.exists():
+                for candidate in (manifest.as_posix(), f"bokeh/_sri/{tag}.json"):
+                    if _tagged_files(system, tag, candidate):
+                        missing[manifest] = _read_tagged_file(system, tag, candidate)
+                        break
+
+            directory = release_dir / tag
+            if directory.exists():
+                continue
+            legacy = (release_dir / f"{tag}.rst").as_posix()
+            tagged = _tagged_files(system, tag, directory.as_posix(), legacy)
+            fragments = [path for path in tagged if path != legacy]
+            for path in fragments:
+                missing[Path(path)] = _read_tagged_file(system, tag, path)
+            if not fragments and legacy in tagged:
+                content = _read_tagged_file(system, tag, legacy)
+                missing[directory / "summary.rst"] = _legacy_release_summary(tag, content)
+
+        for path, content in missing.items():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(content, encoding="utf-8")
+            config.add_new(path.as_posix())
+        return PASSED(f"Carried forward {len(missing)} files from older releases")
+    except (OSError, RuntimeError, ValueError) as error:
+        return FAILED("Could not carry forward older release files", details=error.args)
+
+
 @skip_for_prerelease
 def update_hash_manifest(config: Config, system: System) -> ActionReturn:
     try:
@@ -395,6 +455,7 @@ def update_hash_manifest(config: Config, system: System) -> ActionReturn:
         return PASSED("Updated SRI hash manifest")
     except RuntimeError as e:
         return FAILED("SRI hash manifest update failed", details=e.args)
+
 
 def verify_pip_install_from_sdist(config: Config, system: System) -> ActionReturn:
     try:

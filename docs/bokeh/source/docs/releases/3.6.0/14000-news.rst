@@ -1,0 +1,1 @@
+* **FEAT** Improved respect for ``maintain_focus = True`` when zooming

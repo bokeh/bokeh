@@ -1,0 +1,1 @@
+* **BUG** Fixed handling of nanoseconds pre epoch precision

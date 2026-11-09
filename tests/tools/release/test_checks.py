@@ -290,20 +290,31 @@ def test_check_docs_version_config_reports_file_errors(
 
 
 @pytest.mark.parametrize(
-    ("exists", "expected"),
-    [(True, ActionResult.PASS), (False, ActionResult.FAIL)],
+    ("filename", "expected"),
+    [
+        ("4.0.0/summary.rst", ActionResult.PASS),
+        ("4.0.0/12345-news.rst", ActionResult.PASS),
+        ("4.0.0/12345-migration.rst", ActionResult.FAIL),
+        ("4.0.0.rst", ActionResult.PASS),
+        (None, ActionResult.FAIL),
+    ],
 )
 def test_check_release_notes_present(
     monkeypatch: pytest.MonkeyPatch,
-    exists: bool,
+    tmp_path: Path,
+    filename: str | None,
     expected: ActionResult,
 ) -> None:
-    monkeypatch.setattr(checks.os.path, "exists", lambda path: exists)
+    monkeypatch.chdir(tmp_path)
+    if filename is not None:
+        path = Path("docs/bokeh/source/docs/releases") / filename
+        path.parent.mkdir(parents=True)
+        path.touch()
 
     result = checks.check_release_notes_present(Config("4.0.0"), RecordingSystem())
 
     assert result.kind is expected
-    assert "4.0.0.rst" in result.message
+    assert "4.0.0" in result.message
 
 
 @pytest.mark.parametrize(

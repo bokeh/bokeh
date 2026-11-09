@@ -1,0 +1,1 @@
+* **TASK** Official support for Python 3.8 was removed
