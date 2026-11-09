@@ -1,1 +1,1 @@
-* **FEAT** Accept sequence stackers in line stacks
+* **TASK** Accept sequence stackers in line stacks

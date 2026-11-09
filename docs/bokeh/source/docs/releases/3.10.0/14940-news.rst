@@ -1,0 +1,1 @@
+* **FEAT** Added Playwright as an alternative backend for exporting plots to PNG and SVG

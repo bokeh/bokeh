@@ -1,1 +1,1 @@
-* **BUG** Restored support for browsers that don't implement ``OffscreenCanvas``
+* **TASK** Restored support for browsers that don't implement ``OffscreenCanvas``

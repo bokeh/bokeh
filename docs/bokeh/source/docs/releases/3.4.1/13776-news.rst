@@ -1,1 +1,1 @@
-* **FEAT** Enabled documentation build on Windows
+* **BUG** Enabled documentation build on Windows

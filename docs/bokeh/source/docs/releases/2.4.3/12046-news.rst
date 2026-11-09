@@ -1,0 +1,1 @@
+* **TASK** WebGL typescript refactor and add quad glyph

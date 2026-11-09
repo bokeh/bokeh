@@ -1,1 +1,1 @@
-* **FEAT** Added support for dual canvas and DOM rendering to ``Legend`` annotation
+* **BUG** Added support for dual canvas and DOM rendering to ``Legend`` annotation

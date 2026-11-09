@@ -1,0 +1,2 @@
+* **FEAT** Support graphs/trees/networks  including configurable
+  and extendable policies for highlighting and selection.

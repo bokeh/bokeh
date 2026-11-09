@@ -1,1 +1,1 @@
-* **FEAT** Updated links to sponsor page
+* **TASK** Updated links to sponsor page

@@ -1,1 +1,1 @@
-* **FEAT** Exclude dynamically generated application modules when bundling extensions.
+* **BUG** Exclude dynamically generated application modules when bundling extensions.

@@ -1,0 +1,1 @@
+* **BUG** Recognized CSS rgb(a) strings for colors

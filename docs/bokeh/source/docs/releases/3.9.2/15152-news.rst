@@ -1,1 +1,1 @@
-* **FEAT** Use correct types with ``@pytest.mark.parametrize()``
+* **BUG** Use correct types with ``@pytest.mark.parametrize()``

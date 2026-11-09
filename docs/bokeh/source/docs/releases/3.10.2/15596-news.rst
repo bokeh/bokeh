@@ -1,0 +1,1 @@
+* **BUG** Updated data sources and examples for pandas 3.1. Fixed a hang when plot readiness checks ran while paint requests were queued.

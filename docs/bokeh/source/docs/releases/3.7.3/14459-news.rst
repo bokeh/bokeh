@@ -1,1 +1,1 @@
-* **FEAT** Allowed to update child views without removing their elements
+* **BUG** Allowed to update child views without removing their elements

@@ -12,8 +12,3 @@ Bokeh version ``3.10.2`` is a patch release that fixes bugs and regressions.
   and avoid Node.js subprocess deprecation warnings (:bokeh-pull:`15557`).
 * Improve documentation homepage metadata and release canonical URLs
   (:bokeh-pull:`15582`, :bokeh-pull:`15584`).
-* Support pandas 3.1 without deprecated in-place DataFrame operations in
-  ``ColumnDataSource`` and the Gapminder and Weather examples
-  (:bokeh-pull:`15596`).
-* Prevent plot readiness from hanging when paint requests arrive on a busy
-  event loop (:bokeh-pull:`15596`).

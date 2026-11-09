@@ -1,0 +1,1 @@
+* **FEAT** Slider `callback_policy` now works for Bokeh Apps

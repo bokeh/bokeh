@@ -3,9 +3,6 @@ addresses the layout system. More than 50 layout-related issues were closed,
 addressing bugs, missing features, and performance. Other topics of this
 release included:
 
-* Hover tool fixes and features :bokeh-issue:`8742`, :bokeh-issue:`8668`, :bokeh-issue:`7991`
-* Widget improvements :bokeh-issue:`7665`, :bokeh-issue:`8717`, :bokeh-issue:`6822`, :bokeh-issue:`6333`
-* Sphinx extensions more generally usable :bokeh-issue:`5955`
-* Notebook integration work :bokeh-issue:`8583`, :bokeh-issue:`8681`, :bokeh-issue:`8681`, :bokeh-issue:`8733`
-* Live BokehJS examples added to docs :bokeh-issue:`8692`
-* Improved DataTable performance :bokeh-issue:`8227`
+* Hover tool fixes and features (:bokeh-pull:`8755`, :bokeh-pull:`8773`, :bokeh-pull:`8718`)
+* Widget improvements (:bokeh-issue:`7665`, :bokeh-pull:`8722`, :bokeh-pull:`8085`, :bokeh-issue:`6333`)
+* Notebook integration work (:bokeh-pull:`8584`, :bokeh-pull:`8682`, :bokeh-pull:`8734`)

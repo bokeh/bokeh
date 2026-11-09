@@ -1,0 +1,1 @@
+* **FEAT** Support full text search for MultiChoice and auto complete input

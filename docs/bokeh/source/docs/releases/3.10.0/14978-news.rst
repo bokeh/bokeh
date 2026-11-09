@@ -1,0 +1,2 @@
+* **FEAT** Added ``CustomJS.from_template()`` for constructing callbacks with Python
+  template strings

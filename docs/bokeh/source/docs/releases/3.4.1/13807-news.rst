@@ -1,1 +1,1 @@
-* **FEAT** Allowed to update the order of ``LayoutDOM.children``
+* **BUG** Allowed to update the order of ``LayoutDOM.children``

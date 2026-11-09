@@ -1,1 +1,1 @@
-* **FEAT** Made projection computations in glyphs aware of inherited properties
+* **BUG** Made projection computations in glyphs aware of inherited properties

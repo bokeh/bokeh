@@ -1,31 +1,15 @@
 Bokeh Version ``2.3.0`` (February 2021) is a new minor-release level that
 brings many updates. Some of the new feature work includes:
 
-* Multi-line axis and tick labels are now possible (:bokeh-issue:`8169`)
-* Log axes display using superscripts (:bokeh-issue:`8954`)
-* ``DataModel`` base class to define custom "properties-only" Bokeh subclasses
-  added (:bokeh-issue:`3674`)
 * Colorbar supports "eqhist" and categorical color mappings
-  (:bokeh-issue:`5618`,  :bokeh-issue:`10493`)
-* "Edges Only" inspection policy added for graphs (:bokeh-issue:`10637`)
-* Hatch patterns can be used with all fill-able glyphs and annotations
-  (:bokeh-issue:`10824`)
-* New "star" markers added (:bokeh-issue:`10836`)
-* Arrowheads and line-dash patterns can be vectorized
-  (:bokeh-issue:`6835`, :bokeh-issue:`10203`)
-* Tornado websocket compression options added (:bokeh-issue:`10798`)
+  (:bokeh-pull:`10779`,  :bokeh-pull:`10493`)
 
 Important bug-fixes include:
 
-* A major bug with datetime precision causing several regressions was fixed
-  (:bokeh-issue:`10738`)
-* SVG export no longer flips images (:bokeh-issue:`10725`)
 * ``LabelSet`` and ``Whisker`` now work for categorical ranges
-  (:bokeh-issue:`10454`, :bokeh-issue:`10575`)
-* ``MultiLine`` hover fixed (:bokeh-issue:`10458`)
+  (:bokeh-pull:`10455`, :bokeh-pull:`10577`)
 * ``MultiChoice`` and ``MulitSelect`` disabling now works
-  (:bokeh-issue:`10452`, :bokeh-issue:`10507`)
-* Date sliders can use a ``TickFormatter`` (:bokeh-issue:`10458`)
+  (:bokeh-pull:`10456`, :bokeh-pull:`10517`)
 
 The documentation has also received renewed attention:
 

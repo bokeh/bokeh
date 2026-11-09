@@ -1,1 +1,1 @@
-* **FEAT** Redesigned ``Tooltip`` CSS to allow more robust positioning
+* **BUG** Redesigned ``Tooltip`` CSS to allow more robust positioning

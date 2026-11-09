@@ -1,1 +1,1 @@
-* **FEAT** Rebuild submenu views when menu items change
+* **BUG** Rebuild submenu views when menu items change

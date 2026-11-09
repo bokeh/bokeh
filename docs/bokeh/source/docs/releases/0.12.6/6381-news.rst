@@ -1,0 +1,1 @@
+* **FEAT** New annotations ``Band`` and ``Whisker`` for displaying error estimates

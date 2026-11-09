@@ -1,0 +1,1 @@
+* **FEAT** Level-of-Detail works with linked plots

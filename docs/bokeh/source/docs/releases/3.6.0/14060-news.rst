@@ -1,1 +1,1 @@
-* **FEAT** Added new ``rc`` conda channel for bokeh's release candidate packages
+* **TASK** Added new ``rc`` conda channel for bokeh's release candidate packages

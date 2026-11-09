@@ -1,1 +1,1 @@
-* **FEAT** Use native GitHub issue types in milestone checks.
+* **TASK** Use native GitHub issue types in milestone checks.

@@ -1,1 +1,1 @@
-* **TASK** Improved type hints of ``gridplot()``
+* **BUG** Improved type hints of ``gridplot()``

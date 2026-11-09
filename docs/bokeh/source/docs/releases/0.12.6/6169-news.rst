@@ -1,0 +1,1 @@
+* **BUG** Hover hit-testing extended to segments and all markers

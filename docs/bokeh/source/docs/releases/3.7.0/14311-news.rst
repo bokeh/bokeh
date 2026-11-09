@@ -1,1 +1,1 @@
-* **FEAT** Added support for hatch visuals everywhere fill visuals are supported
+* **BUG** Added support for hatch visuals everywhere fill visuals are supported

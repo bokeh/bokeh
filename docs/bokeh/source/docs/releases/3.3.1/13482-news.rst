@@ -1,1 +1,1 @@
-* **FEAT** Render WebGL markers that have only one of width and height zero
+* **BUG** Render WebGL markers that have only one of width and height zero

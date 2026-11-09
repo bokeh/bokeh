@@ -1,0 +1,1 @@
+* **FEAT** Added XOR and inversion modes for point selections. ``TapTool`` now defaults to XOR so tapping again deselects a point.

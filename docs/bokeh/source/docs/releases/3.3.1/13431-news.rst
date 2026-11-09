@@ -1,1 +1,1 @@
-* **FEAT** Resolve tooltip positioning issue with contain: strict
+* **BUG** Resolve tooltip positioning issue with contain: strict

@@ -1,1 +1,1 @@
-* **FEAT** Allowed ``DataRange1d`` to respect ``min_interval`` and ``max_interval``
+* **BUG** Allowed ``DataRange1d`` to respect ``min_interval`` and ``max_interval``

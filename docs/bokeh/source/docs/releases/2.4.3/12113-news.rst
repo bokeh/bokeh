@@ -1,0 +1,1 @@
+* **TASK** Use channel instead of explicit version for GMap API

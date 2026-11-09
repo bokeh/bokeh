@@ -1,1 +1,1 @@
-* **FEAT** Added `"toggle"` select mode and made it the default in `TapTool`
+* **BUG** Added `"toggle"` select mode and made it the default in `TapTool`

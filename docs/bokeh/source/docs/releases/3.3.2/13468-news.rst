@@ -1,1 +1,1 @@
-* **FEAT** Reverted changes to default values of ``BoxAnnotation.{left,right,top,bottom}``
+* **BUG** Reverted changes to default values of ``BoxAnnotation.{left,right,top,bottom}``
