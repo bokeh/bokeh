@@ -6,7 +6,7 @@
 
 from typing import Literal, Sequence, Unpack
 
-from ..._specs import NullStringSpec, NumberSpec
+from ..._specs import NullableSpec, NumberSpec
 from ..._types import Color
 from ...core.enums import AnchorType, TextOrientationType
 from ...core.property_mixins import TextProps, TextPropsInit
@@ -38,7 +38,7 @@ class AttachedLabelsOptions(_RowAttachmentOptions, TextPropsInit, total=False):
     padding: float
 
 class _AttachedLabelsInit(AttachedLabelsOptions, total=False):
-    text: NullStringSpec
+    text: NullableSpec[str]
 
 class AttachedLabels(RowAttachment, TextProps):
     def __init__(self, **kwargs: Unpack[_AttachedLabelsInit]) -> None: ...
@@ -46,7 +46,7 @@ class AttachedLabels(RowAttachment, TextProps):
     orientation: TextOrientationType = ...
     keep_upright: bool = ...
 
-    text: NullStringSpec = ...
+    text: NullableSpec[str] = ...
     x_offset: NumberSpec = ...
     y_offset: NumberSpec = ...
     normal_offset: NumberSpec = ...
