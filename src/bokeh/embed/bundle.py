@@ -293,7 +293,8 @@ def _bundle_extensions(objs: set[HasProps] | None, resources: Resources) -> list
         module = __import__(name)
         if module.__file__ is None:
             continue
-        this_file = Path(module.__file__).absolute()
+        # Tornado checks real paths, including files symlinked into package caches.
+        this_file = Path(module.__file__).resolve()
         base_dir = this_file.parent
         dist_dir = base_dir / "dist"
 
