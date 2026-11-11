@@ -87,6 +87,7 @@ type StringArray = npt.NDArray[np.str_]
 
 type DataSpec[T] = Vectorized[T]
 type DataSpecWithUnits[T, U] = Vectorized[T, U]
+type NullableSpec[T, U = Never] = Vectorized[T | None, U]
 
 # Value is invariant, so concrete typed mappings need their own arms.
 type _TypedGeometryValue = (
