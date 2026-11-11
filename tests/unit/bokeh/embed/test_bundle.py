@@ -328,8 +328,9 @@ class Test__use_mathjax:
 #-----------------------------------------------------------------------------
 
 
+@pytest.mark.parametrize("symlink", [False, True])
 def test_bundle_extensions_skips_dynamically_created_application_modules(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, symlink: bool,
 ) -> None:
     app_name = "bokeh_app_0123456789abcdef0123456789abcdef"
     extension_name = "application_extension"
@@ -342,6 +343,17 @@ def test_bundle_extensions_skips_dynamically_created_application_modules(
     artifact.write_text("globalThis.extension = true")
     module = ModuleType(extension_name)
     module.__file__ = str(base_dir / "__init__.py")
+    if symlink:
+        link = tmp_path / "site-packages" / extension_name
+        link.mkdir(parents=True)
+        (base_dir / "__init__.py").touch()
+        try:
+            (link / "__init__.py").symlink_to(base_dir / "__init__.py")
+        except OSError as exc:
+            if getattr(exc, "winerror", None) == 1314:
+                pytest.skip("Creating symlinks requires additional privileges on Windows")
+            raise
+        module.__file__ = str(link / "__init__.py")
     monkeypatch.setitem(sys.modules, extension_name, module)
 
     class ApplicationModel:
@@ -357,4 +369,4 @@ def test_bundle_extensions_skips_dynamically_created_application_modules(
     monkeypatch.setattr(beb, "extension_dirs", {})
     [bundle] = beb._bundle_extensions(None, Resources(mode="server"))
     assert bundle.artifact_path == artifact
-    assert extension_name in beb.extension_dirs
+    assert beb.extension_dirs[extension_name] == dist_dir.resolve()
