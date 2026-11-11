@@ -327,7 +327,7 @@ export class AttachedLabelsView extends RowAttachmentView {
 
 export namespace AttachedLabels {
   export type Props = RowAttachment.Props & TextVector & {
-    text: p.NullStringSpec
+    text: p.VectorSpec<string | null>
     x_offset: SignedOffsetSpec
     y_offset: SignedOffsetSpec
     normal_offset: SignedOffsetSpec
@@ -352,7 +352,7 @@ export class AttachedLabels extends RowAttachment {
     this.prototype.default_view = AttachedLabelsView
     this.mixins<TextVector>(TextVector)
     this.define<AttachedLabels.Props>(({Alpha, Bool, Color, Float, NonNegative, Nullable}) => ({
-      text: [p.NullStringSpec, null],
+      text: [p.Nullable(p.StringSpec), null],
       x_offset: [SignedOffsetSpec, 0],
       y_offset: [SignedOffsetSpec, 0],
       normal_offset: [SignedOffsetSpec, 0],
