@@ -914,6 +914,7 @@ describe("Bug", () => {
             context_menu: null,
           },
           color_scheme: "system",
+          key_bindings: [],
         },
         roots: [{
           $type: "ModelWithUnsetReadonly",
