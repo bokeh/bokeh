@@ -30,7 +30,7 @@ def slider():
 
     source = ColumnDataSource(data=dict(x=x, y=y))
 
-    plot = figure(y_range=(-10, 10), tools='', toolbar_location=None,
+    plot = figure(y_range=(-10, 10), tools=None,
                   title="Sliders example")
     plot.line('x', 'y', source=source, line_width=3, line_alpha=0.6)
 

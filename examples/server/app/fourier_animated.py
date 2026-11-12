@@ -52,7 +52,7 @@ items_source.data.update(update_term_data(0))
 
 terms_plot = figure(title="First four square-wave harmonics, individually",
                     height=400, width=820, x_range=(-2.5, xend), y_range=(-2.5, 2.5),
-                    tools="", toolbar_location=None)
+                    tools=None)
 
 terms_plot.circle(0, 0, radius=A, color=palette, line_width=2, line_dash=dashing, fill_color=None)
 
@@ -72,7 +72,7 @@ terms_plot.legend.orientation = "horizontal"
 
 sum_plot = figure(title="First four square-wave harmonics, summed",
                   height=400, width=820, x_range=(-2.5, xend), y_range=(-2.5, 2.5),
-                  tools="", toolbar_location=None)
+                  tools=None)
 
 sum_plot.line("x", "y", color="orange", line_width=2, source=lines_source)
 
