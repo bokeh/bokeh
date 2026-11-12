@@ -280,7 +280,6 @@ task("scripts:bundle", [passthrough("scripts:compile")], async () => {
       "tslib",
       "preact",
       "preact/hooks",
-      "preact/compat",
       "preact/jsx-runtime",
       "@preact/signals",
       "@preact/signals-core",
