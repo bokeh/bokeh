@@ -334,3 +334,60 @@ ellipse shapes.
 .. |varea_stack|       replace:: :func:`~bokeh.plotting.figure.varea_stack`
 .. |vbar|              replace:: :func:`~bokeh.plotting.figure.vbar`
 .. |vstrip|            replace:: :func:`~bokeh.plotting.figure.vstrip`
+
+.. _ug_basic_areas_meshes:
+
+Meshes with shared vertices
+---------------------------
+
+Use :class:`~bokeh.models.MeshDataSource` when adjacent cells share vertices.
+The source stores coordinates once in ``vertices`` and connectivity with
+per-cell attributes in ``cells``. :meth:`~bokeh.plotting.figure.polygons`
+constructs cell polygons in the browser. Standalone HTML and server documents
+serialize the shared coordinates and connectivity without expanding them into
+repeated polygon coordinates.
+
+.. bokeh-plot:: __REPO__/examples/topics/mesh/mesh.py
+    :source-position: above
+
+The names ``geometry``, ``xs``, ``ys`` and ``zs`` are virtual fields on the mesh.
+Read cell columns with those names through ``mesh.cells``.
+
+Cells can be triangles, quadrilaterals, or a mixture of polygon sizes. Supply
+connectivity as a two-dimensional NumPy integer array or a list of index
+sequences. A flat sequence defines one cell. Mapping inputs retain per-cell
+fields for colors, hover, and filters. Selections refer to cell rows and share
+the ``cells`` source's selection by default. Render nodes separately with
+``p.scatter("x", "y", source=mesh.vertices)``.
+
+To reference stable node IDs instead of row positions, set
+``vertex_id_field``. IDs may be strings or JavaScript-safe integers. The raw
+connectivity stays unchanged when vertex rows are reordered. Dataframes
+supported by ``ColumnDataSource`` can be passed directly to either child.
+Use ``x_field``, ``y_field``, and ``connectivity_field`` for custom column names.
+
+.. bokeh-plot:: __REPO__/examples/topics/mesh/dataframe_mesh.py
+    :source-position: above
+
+Patch, stream, or replace data on the child sources to update a mesh. For
+example, ``mesh.vertices.patch({"x": [(4, 1.25)]})`` moves one shared vertex
+and repaints every dependent cell on Canvas and WebGL. Coordinated ID and
+connectivity changes must be sent in one document patch. Use
+``doc.hold("combine")`` before making the related changes and ``doc.unhold()``
+afterward. A callback alone does not combine separate source events into one
+patch. The completed update must contain valid references. See ``examples/server/app/mesh_updates.py``.
+
+The ordinary field and expression API also works. For example, use
+``gather(mesh.vertices, "temperature", indices="vertices")`` to access nodal
+values from cell connectivity. The mesh resolves IDs only when the gather
+target is its own vertex source.
+
+For independently arriving updates, set ``invalid_references="omit"`` on the
+mesh to leave cells with unresolved IDs or out-of-bounds positional references
+empty. Their row indices, attributes, selection and raw connectivity remain
+intact. Cells render again when their references become valid. The default
+``"error"`` policy reports invalid references. Duplicate IDs and malformed
+reference types are errors under either policy.
+
+The finite-element example at ``examples/topics/mesh/finite_element_mesh.py``
+colors a plate around a cutout using per-cell stress values.

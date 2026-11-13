@@ -18,6 +18,7 @@ from typing import (
     overload,
 )
 
+import numpy as np
 import numpy.typing as npt
 
 if TYPE_CHECKING:
@@ -44,6 +45,7 @@ __all__ = (
     "GraphDataSource",
     "IndexedDataSource",
     "IndexedSubset",
+    "MeshDataSource",
     "RecordDataSource",
     "ServerSentDataSource",
     "WebDataSource",
@@ -191,6 +193,40 @@ class GraphDataSource(DataSource):
 
     nodes: IndexedDataSource = ...
     edges: IndexedDataSource = ...
+
+type MeshVertices = IndexedDataSource | Mapping[str, Sequence[Any]] | Sequence[Sequence[float]] | npt.NDArray[Any] | pd.DataFrame
+type MeshVertexID = int | np.integer[Any] | str
+type MeshConnectivity = Sequence[MeshVertexID] | npt.NDArray[Any]
+type MeshCellRecord = Mapping[str, Any] | tuple[MeshConnectivity, Mapping[str, Any]]
+type MeshCells = (
+    IndexedDataSource | Mapping[str, Sequence[Any]] | Sequence[MeshVertexID] |
+    Sequence[MeshConnectivity | MeshCellRecord] | npt.NDArray[Any] | pd.DataFrame
+)
+
+class _MeshDataSourceInit(_IndexedDataSourceInit, total=False):
+    vertices: MeshVertices
+    cells: MeshCells
+    connectivity_field: str
+    vertex_id_field: str | None
+    invalid_references: Literal["error", "omit"]
+    x_field: str
+    y_field: str
+    z_field: str
+
+class MeshDataSource(IndexedDataSource):
+    def __init__(self, **kwargs: Unpack[_MeshDataSourceInit]) -> None: ...
+
+    vertices: IndexedDataSource = ...
+    cells: IndexedDataSource = ...
+    connectivity_field: str = ...
+    vertex_id_field: str | None = ...
+    invalid_references: Literal["error", "omit"] = ...
+    x_field: str = ...
+    y_field: str = ...
+    z_field: str = ...
+
+    @property
+    def length(self) -> int: ...
 
 class _IndexedSubsetInit(_ModelInit, total=False):
     filter: Filter
