@@ -278,6 +278,9 @@ export abstract class GlyphBuilder {
     const visible = attrs.visible
     delete attrs.visible
 
+    const muted = attrs.muted
+    delete attrs.muted
+
     const auto_ranging = attrs.auto_ranging
     delete attrs.auto_ranging
 
@@ -349,6 +352,7 @@ export abstract class GlyphBuilder {
       name,
       level,
       visible,
+      muted,
       auto_ranging,
       x_range_name,
       y_range_name,
