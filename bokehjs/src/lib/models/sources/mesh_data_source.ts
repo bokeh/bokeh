@@ -1,0 +1,397 @@
+import {construct} from "core/has_props"
+import type {HasProps, HasPropsClass, ModelAttrs} from "core/has_props"
+import type * as p from "core/properties"
+import type {Arrayable, Attrs, Data} from "core/types"
+import type {NDArray} from "core/util/ndarray"
+import {get_array_item, get_row, is_NDArray} from "core/util/ndarray"
+import {every} from "core/util/arrayable"
+import {isArrayable, isArrayableOf, isInteger, isNumber, isPlainObject} from "core/util/types"
+import type {Index} from "core/util/templating"
+import {gather_values} from "../expressions/indexed_lookup"
+import {ColumnarDataSource} from "./columnar_data_source"
+import {ColumnDataSource} from "./column_data_source"
+import {IndexedDataSource} from "./indexed_data_source"
+
+export namespace MeshDataSource {
+  export type Attrs = p.AttrsOf<Props>
+
+  export type Columns = {[key: string]: Arrayable | undefined}
+  export type VertexID = string | number
+  export type CellRecord = {[key: string]: unknown}
+  export type CellWithAttrs = [Arrayable<VertexID>, CellRecord]
+  export type Vertices = IndexedDataSource | Columns | Arrayable<Arrayable<number>> | NDArray
+  export type Cells = IndexedDataSource | Columns | Arrayable<Arrayable<VertexID> | CellRecord | CellWithAttrs> | Arrayable<VertexID>
+  export type Init = Omit<Partial<Attrs>, "vertices" | "cells"> & {vertices?: Vertices, cells?: Cells}
+
+  export type Props = IndexedDataSource.Props & {
+    vertices: p.Property<IndexedDataSource>
+    cells: p.Property<IndexedDataSource>
+    connectivity_field: p.Property<string>
+    vertex_id_field: p.Property<string | null>
+    invalid_references: p.Property<"error" | "omit">
+    x_field: p.Property<string>
+    y_field: p.Property<string>
+    z_field: p.Property<string>
+  }
+}
+
+export interface MeshDataSource extends MeshDataSource.Attrs {}
+
+function columns_source(columns: MeshDataSource.Columns): ColumnDataSource {
+  const data: Data = {}
+  for (const [field, values] of Object.entries(columns)) {
+    if (values == null) {
+      throw new Error(`mesh field '${field}' has an invalid value`)
+    }
+    data[field] = values
+  }
+  return ColumnDataSource.create({data})
+}
+
+function vertex_source(vertices: MeshDataSource.Vertices, vertex_id_field: string | null): IndexedDataSource {
+  if (vertices instanceof IndexedDataSource) {
+    return vertices
+  }
+  if (isPlainObject(vertices) && !is_NDArray(vertices)) {
+    return columns_source(vertices as MeshDataSource.Columns)
+  }
+
+  const rows: Arrayable<unknown> = (() => {
+    if (is_NDArray(vertices)) {
+      if (vertices.dimension != 2 || ![2, 3].includes(vertices.shape[1])) {
+        throw new Error("mesh vertices must be an (n, 2) or (n, 3) array")
+      }
+      return Array.from({length: vertices.shape[0]}, (_, row) => get_row(vertices, row))
+    }
+    return vertices
+  })()
+
+  const x: number[] = []
+  const y: number[] = []
+  const z: number[] = []
+  let dimension: number | null = is_NDArray(vertices) ? vertices.shape[1] : null
+  for (const vertex of rows) {
+    if (!isArrayable(vertex)) {
+      throw new Error("mesh vertices must contain coordinate sequences")
+    }
+    if (vertex.length != 2 && vertex.length != 3) {
+      throw new Error("mesh vertices must have two or three coordinates")
+    }
+    if (dimension != null && dimension != vertex.length) {
+      throw new Error("mesh vertices must have a consistent coordinate dimension")
+    }
+    if (!isArrayableOf(vertex, isNumber)) {
+      throw new Error("mesh vertex coordinates must be numbers")
+    }
+    dimension = vertex.length
+    x.push(vertex[0])
+    y.push(vertex[1])
+    if (vertex.length == 3) {
+      z.push(vertex[2])
+    }
+  }
+  const data: Data = dimension == 3 ? {x, y, z} : {x, y}
+  if (rows.length == 0 && vertex_id_field != null) {
+    data[vertex_id_field] = []
+  }
+  return ColumnDataSource.create({data})
+}
+
+function is_vertex_id(value: unknown): value is MeshDataSource.VertexID {
+  return typeof value == "string" || Number.isSafeInteger(value)
+}
+
+function cell_source(cells: MeshDataSource.Cells, connectivity_field: string, by_id: boolean): IndexedDataSource {
+  if (cells instanceof IndexedDataSource) {
+    return cells
+  }
+  if (isPlainObject(cells) && !is_NDArray(cells)) {
+    return columns_source(cells as MeshDataSource.Columns)
+  }
+
+  const valid_reference = by_id ? is_vertex_id : isInteger
+  const invalid_reference = by_id ? "mesh connectivity must contain sequences of string or safe integer vertex IDs"
+    : "mesh connectivity must contain sequences of integer vertex indices"
+  const checked_cell = (cell: unknown): Arrayable<MeshDataSource.VertexID> => {
+    if (!isArrayable(cell) || (is_NDArray(cell) && cell.dimension != 1) || !every(cell, valid_reference)) {
+      throw new Error(invalid_reference)
+    }
+    return cell as Arrayable<MeshDataSource.VertexID>
+  }
+  let connectivity: Arrayable<unknown>
+  if (is_NDArray(cells)) {
+    if (cells.dimension != 1 && cells.dimension != 2) {
+      throw new Error("dense mesh connectivity must be a one- or two-dimensional array")
+    }
+    const [rows] = cells.shape
+    if (cells.dimension == 2) {
+      connectivity = Array.from({length: rows}, (_, row) => get_row(cells, row))
+    } else {
+      connectivity = rows == 0 ? [] : [cells]
+    }
+  } else {
+    const items = Array.from(cells as Arrayable<unknown>)
+    const is_record = (cell: unknown): boolean => {
+      return isPlainObject(cell) || (
+        isArrayable(cell) && cell.length == 2 && isArrayable(cell[0]) && isPlainObject(cell[1])
+      )
+    }
+    if (items.some(is_record)) {
+      if (!items.every(is_record)) {
+        throw new Error("mesh cells cannot mix connectivity sequences and cell records")
+      }
+
+      const records = items.map((cell) => {
+        if (isPlainObject(cell)) {
+          if (!(connectivity_field in cell)) {
+            throw new Error(`mesh cell records must define the '${connectivity_field}' connectivity field`)
+          }
+          return {...cell}
+        }
+
+        const [indices, attrs] = cell as MeshDataSource.CellWithAttrs
+        if (connectivity_field in attrs) {
+          throw new Error(`mesh cell attributes cannot contain the reserved '${connectivity_field}' field`)
+        }
+        return {[connectivity_field]: indices, ...attrs}
+      })
+      const fields = new Set(records.flatMap((record) => Object.keys(record)))
+      const data: Data = {}
+      for (const field of fields) {
+        data[field] = records.map((record) => record[field] ?? null)
+      }
+      data[connectivity_field] = Array.from(data[connectivity_field], (cell) => Array.from(checked_cell(cell)))
+      return ColumnDataSource.create({data})
+    }
+
+    connectivity = items.length != 0 && items.every(valid_reference) ? [cells] : items
+  }
+  return ColumnDataSource.create({data: {[connectivity_field]: Array.from(connectivity, checked_cell)}})
+}
+
+/** A cell-indexed source containing shared vertices and mesh connectivity. */
+export class MeshDataSource extends IndexedDataSource {
+  declare properties: MeshDataSource.Props
+
+  private _derived = new Map<string, Arrayable>()
+  private _resolved_indices: Arrayable | null = null
+
+  static override create<T extends MeshDataSource>(
+    this: HasPropsClass<T>, attrs?: MeshDataSource.Init,
+  ): T
+  static override create<T extends HasProps>(
+    this: HasPropsClass<T>, attrs?: ModelAttrs<T>,
+  ): T
+  static override create<T extends HasProps>(
+    this: HasPropsClass<T>, attrs: MeshDataSource.Init | ModelAttrs<T> = {},
+  ): T {
+    return construct(this, attrs as Attrs)
+  }
+
+  protected constructor(attrs: MeshDataSource.Init = {}) {
+    const {
+      vertices: raw_vertices, cells: raw_cells, connectivity_field = "vertices", vertex_id_field = null, ...rest
+    } = attrs
+    const default_vertices = vertex_id_field == null ? {x: [], y: []} : {x: [], y: [], [vertex_id_field]: []}
+    const vertices = vertex_source(raw_vertices ?? default_vertices, vertex_id_field)
+    const cells = cell_source(raw_cells ?? {[connectivity_field]: []}, connectivity_field, vertex_id_field != null)
+    const selected = rest.selected ?? cells.selected
+    const selection_policy = rest.selection_policy ?? cells.selection_policy
+    super({...rest, connectivity_field, vertex_id_field, vertices, cells, selected, selection_policy})
+  }
+
+  static {
+    this.define<MeshDataSource.Props>(({Ref, Str, Nullable, Enum}) => ({
+      vertices:           [ Ref(IndexedDataSource), () => ColumnDataSource.create({data: {x: [], y: []}}), {readonly: true} ],
+      cells:              [ Ref(IndexedDataSource), () => ColumnDataSource.create({data: {vertices: []}}), {readonly: true} ],
+      connectivity_field: [ Str, "vertices" ],
+      vertex_id_field:    [ Nullable(Str), null ],
+      invalid_references: [ Enum("error", "omit"), "error" ],
+      x_field:            [ Str, "x" ],
+      y_field:            [ Str, "y" ],
+      z_field:            [ Str, "z" ],
+    }))
+  }
+
+  override connect_signals(): void {
+    super.connect_signals()
+    this.on_change([
+      this.properties.connectivity_field,
+      this.properties.vertex_id_field,
+      this.properties.invalid_references,
+      this.properties.x_field,
+      this.properties.y_field,
+      this.properties.z_field,
+    ], () => this._invalidate())
+    for (const source of [this.vertices, this.cells]) {
+      // Respect sources that report record changes exclusively through data_changed.
+      if (!(source instanceof ColumnarDataSource) && source.data_change_signals.includes(source.change)) {
+        this.connect(source.change, () => {
+          this._invalidate()
+          this.data_changed.emit({structural: true})
+        })
+      }
+    }
+    this.connect(this.vertices.data_changed, (change) => {
+      this._invalidate()
+      this.data_changed.emit({structural: change.structural})
+    })
+    this.connect(this.cells.data_changed, (change) => {
+      this._invalidate()
+      this.data_changed.emit({indices: change.indices, structural: change.structural})
+    })
+  }
+
+  get_length(): number | null {
+    return this.cells.get_length()
+  }
+
+  private _invalidate(): void {
+    this._clear_watchers()
+    this._derived.clear()
+    this._resolved_indices = null
+  }
+
+  override get_index_field(name: string, target: IndexedDataSource): Arrayable | null {
+    if (name != this.connectivity_field || target != this.vertices) {
+      return super.get_index_field(name, target)
+    }
+    if (this._resolved_indices != null) {
+      return this._resolved_indices
+    }
+    const indices = this.cells.get_field(name)
+    if (indices == null) {
+      return null
+    }
+    if (is_NDArray(indices) && indices.dimension != 1 && indices.dimension != 2) {
+      throw new Error("mesh connectivity must contain one-dimensional sequences")
+    }
+    const length = is_NDArray(indices) ? indices.shape[0] : indices.length
+    const cells = Array.from({length}, (_, i) => {
+      const cell = get_array_item(indices, i)
+      if (!isArrayable(cell) || (is_NDArray(cell) && cell.dimension != 1)) {
+        throw new Error("mesh connectivity must contain sequences of vertex IDs or indices")
+      }
+      return cell
+    })
+    if (this.vertex_id_field == null) {
+      const vertex_length = this.vertices.get_length()
+      const resolved = cells.map((cell) => {
+        const row = Array.from(cell, (index) => {
+          if (!isInteger(index)) {
+            throw new Error("mesh connectivity indices must be integers")
+          }
+          return index
+        })
+        const missing = row.find((index) => index < 0 || (vertex_length != null && index >= vertex_length))
+        if (missing != null && this.invalid_references == "error") {
+          throw new Error(`mesh connectivity index ${missing} is out of bounds`)
+        }
+        return missing != null ? [] : row
+      })
+      this._resolved_indices = resolved
+      return this._resolved_indices
+    }
+    const ids = this.vertices.get_field(this.vertex_id_field)
+    if (ids == null) {
+      throw new Error(`unknown vertex ID field '${this.vertex_id_field}'`)
+    }
+    const rows = new Map<MeshDataSource.VertexID, number>()
+    for (let i = 0; i < ids.length; i++) {
+      const id = ids[i]
+      if (!is_vertex_id(id)) {
+        throw new Error("mesh vertex IDs must be strings or integers in the JavaScript safe integer range")
+      }
+      if (rows.has(id)) {
+        throw new Error(`duplicate mesh vertex ID '${id}' at row ${i}`)
+      }
+      rows.set(id, i)
+    }
+    this._resolved_indices = cells.map((cell, i) => {
+      const resolved = Array.from(cell, (id) => {
+        if (!is_vertex_id(id)) {
+          throw new Error("mesh vertex IDs must be strings or integers in the JavaScript safe integer range")
+        }
+        const index = rows.get(id)
+        if (index == null && this.invalid_references == "error") {
+          throw new Error(`unknown mesh vertex ID '${id}' in cell ${i}`)
+        }
+        return index
+      })
+      // An unresolved reference omits the entire cell without changing its row index.
+      return resolved.every((index) => index !== undefined) ? resolved : []
+    })
+    return this._resolved_indices
+  }
+
+  private _coordinate_field(name: "xs" | "ys" | "zs"): Arrayable | null {
+    const cached = this._derived.get(name)
+    if (cached != null) {
+      return cached
+    }
+    const field = name == "xs" ? this.x_field : name == "ys" ? this.y_field : this.z_field
+    const values = this.vertices.get_field(field)
+    if (values == null) {
+      if (name != "zs") {
+        throw new Error(`unknown mesh coordinate field '${field}'`)
+      }
+      return null
+    }
+    const indices = this.get_index_field(this.connectivity_field, this.vertices)
+    if (indices == null) {
+      throw new Error(`unknown connectivity field '${this.connectivity_field}' in ${this.cells}`)
+    }
+    const result = gather_values(values, indices)
+    this._derived.set(name, result)
+    return result
+  }
+
+  private _geometry_field(): Arrayable {
+    const cached = this._derived.get("geometry")
+    if (cached != null) {
+      return cached
+    }
+    const xs = this._coordinate_field("xs") ?? []
+    const ys = this._coordinate_field("ys") ?? []
+    const zs = this._coordinate_field("zs")
+    const result = Array.from({length: Math.min(xs.length, ys.length)}, (_, i) => {
+      const cell_xs = xs[i] as Arrayable<number>
+      const cell_ys = ys[i] as Arrayable<number>
+      const cell_zs = zs?.[i] as Arrayable<number> | undefined
+      const ring = Array.from({length: Math.min(cell_xs.length, cell_ys.length)}, (_, j) =>
+        cell_zs == null ? [cell_xs[j], cell_ys[j]] : [cell_xs[j], cell_ys[j], cell_zs[j]],
+      )
+      return {type: "Polygon", coordinates: [ring]}
+    }) as Arrayable
+    this._derived.set("geometry", result)
+    return result
+  }
+
+  get_field(name: string): Arrayable | null {
+    if (name == "geometry") {
+      return this._geometry_field()
+    }
+    if (name == "xs" || name == "ys" || name == "zs") {
+      return this._coordinate_field(name)
+    }
+    return this.cells.get_field(name)
+  }
+
+  get_record(index: Index): {[key: string]: unknown} {
+    const i = isNumber(index) ? index : index.index
+    const result = {...this.cells.get_record(index)}
+    result.geometry = this._geometry_field()[i]
+    for (const name of ["xs", "ys", "zs"] as const) {
+      const values = this._coordinate_field(name)
+      if (values != null) {
+        result[name] = values[i]
+      }
+    }
+    return result
+  }
+
+  fields(): string[] {
+    const coordinate_fields = this.vertices.get_field(this.z_field) == null ? ["xs", "ys"] : ["xs", "ys", "zs"]
+    return [...new Set([...this.cells.fields(), "geometry", ...coordinate_fields])]
+  }
+}

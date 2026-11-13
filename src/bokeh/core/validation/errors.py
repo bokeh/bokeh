@@ -102,6 +102,8 @@ validation checks.
 
 1034 *(LIGHT_DARK_WITHOUT_ICONS_AND_LABELS)*
     A ``LightDark`` control (other than ``"switch"``) must show icons, labels or both.
+1035 *(MALFORMED_MESH_SOURCE)*
+    Mesh coordinates or connectivity are malformed.
 
 9999 *(EXT)*
     Indicates that a custom error check has failed.
@@ -258,6 +260,10 @@ LIGHT_DARK_WITHOUT_ICONS_AND_LABELS = Error(
     1034,
     "LIGHT_DARK_WITHOUT_ICONS_AND_LABELS",
     "LightDark control must show icons, labels or both")
+MALFORMED_MESH_SOURCE = Error(
+    1035,
+    "MALFORMED_MESH_SOURCE",
+    "Mesh coordinates or connectivity are malformed")
 EXT = Error(
     9999,
     "EXT",
