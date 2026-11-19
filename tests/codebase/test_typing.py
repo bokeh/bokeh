@@ -28,6 +28,7 @@ from tests.support.util.project import TOP_PATH
     "glyph_coordinates",
     "property_descriptors",
     "property_types",
+    "property_dataspecs",
     "model_axes",
     "model_sources",
     "layouts",

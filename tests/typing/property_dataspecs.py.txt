@@ -1,0 +1,155 @@
+# Copyright (c) Anaconda, Inc., and Bokeh Contributors.
+# All rights reserved. The full license is in the file LICENSE.txt.
+
+# Value types of data spec properties.
+
+from datetime import datetime, timedelta
+from typing import Any, Literal, assert_type
+
+from bokeh._specs import (
+    AngleVal,
+    ColorVal,
+    CoordinateVal,
+    DistanceVal,
+    HatchPatternVal,
+    NullDistanceVal,
+    NumberVal,
+    SizeVal,
+    SpecInput,
+    SpecValue,
+    TextAlignVal,
+)
+from bokeh.core.enums import AngleUnitsType, CoordinateUnitsType, SpatialUnitsType
+from bokeh.core.has_props import HasProps
+from bokeh.core.property.dataspec import (
+    AlphaSpec,
+    AngleSpec,
+    BoolSpec,
+    ColorSpec,
+    CoordinateSpec,
+    DataSpec,
+    DistanceSpec,
+    HatchPatternSpec,
+    IntSpec,
+    NullDistanceSpec,
+    NullStringSpec,
+    NumberSpec,
+    SizeSpec,
+    StringSpec,
+    TextAlignSpec,
+)
+from bokeh.core.property.descriptors import DataSpecPropertyDescriptor
+from bokeh.core.property.primitive import Float, String
+from bokeh.core.property.vectorization import Expr, Field, Value, expr, field, value
+from bokeh.models.expressions import Stack
+from bokeh.models.transforms import Jitter
+
+
+class Specs(HasProps):
+    bool_spec = BoolSpec(default=True)
+    int_spec = IntSpec(default=0)
+    number_spec = NumberSpec(default=field("x"))
+    alpha_spec = AlphaSpec()
+    string_spec = StringSpec(default=value("label"))
+    null_string_spec = NullStringSpec()
+    text_align_spec = TextAlignSpec(default="left")
+    hatch_pattern_spec = HatchPatternSpec(default=None)
+    color_spec = ColorSpec(default="red")
+    size_spec = SizeSpec(default=4)
+    angle_spec = AngleSpec(default=0)
+    coordinate_spec = CoordinateSpec(default=field("y"))
+    distance_spec = DistanceSpec(default=1)
+    null_distance_spec = NullDistanceSpec()
+    float_spec = DataSpec(Float, default=0.0)
+    str_spec = DataSpec(String, default="field")
+
+
+specs = Specs()
+
+# Values are literal values, field names, and Value, Field and Expr instances.
+assert_type(specs.bool_spec, str | bool | Value[bool] | Field | Expr)
+assert_type(specs.int_spec, str | int | Value[int] | Field | Expr)
+assert_type(specs.number_spec, SpecValue[float, NumberVal])
+assert_type(specs.alpha_spec, SpecValue[float])
+assert_type(specs.string_spec, SpecValue[str])
+assert_type(specs.null_string_spec, SpecValue[str | None])
+# Literal values of string enums are subsumed by field names.
+assert_type(specs.text_align_spec, str | Value[TextAlignVal] | Field | Expr)
+assert_type(specs.hatch_pattern_spec, str | None | Value[HatchPatternVal] | Field | Expr)
+assert_type(specs.color_spec, SpecValue[ColorVal])
+assert_type(specs.size_spec, SpecValue[float, SizeVal])
+assert_type(specs.angle_spec, SpecValue[AngleVal])
+assert_type(specs.coordinate_spec, SpecValue[float, CoordinateVal])
+assert_type(specs.distance_spec, SpecValue[float, DistanceVal])
+assert_type(specs.null_distance_spec, SpecValue[float | None, NullDistanceVal])
+assert_type(specs.float_spec, SpecValue[float])
+assert_type(specs.str_spec, SpecValue[str])
+
+# Class attribute access gives data spec descriptors.
+assert_type(Specs.number_spec, DataSpecPropertyDescriptor[SpecValue[float, NumberVal], SpecInput[NumberVal]])
+assert_type(Specs.angle_spec, DataSpecPropertyDescriptor[SpecValue[AngleVal], SpecInput[AngleVal, AngleUnitsType]])
+
+# Literal values, field names, vectorized values, dicts and expressions can be assigned.
+#
+# KNOWN GAP: pyright doesn't infer types of dict literals from the value type of a
+# descriptor's __set__(), so assigned dicts aren't recognized as ValueDict, FieldDict
+# and ExprDict, and value(1) is inferred as Value[int], which isn't Value[float].
+# Use field() and expr(), annotated dicts and values, or literal values instead.
+specs.number_spec = 1
+specs.number_spec = 1.5
+specs.number_spec = datetime(2026, 1, 1)
+specs.number_spec = timedelta(days=1)
+specs.number_spec = "x"
+specs.number_spec = value(1)  # KNOWN GAP # pyright: reportAttributeAccessIssue
+specs.number_spec = field("x", transform=Jitter())
+specs.number_spec = expr(Stack(fields=["a", "b"]))
+specs.number_spec = Stack(fields=["a", "b"])
+specs.number_spec = {"value": 1}  # KNOWN GAP # pyright: reportAttributeAccessIssue
+specs.number_spec = {"field": "x", "transform": Jitter()}  # KNOWN GAP # pyright: reportAttributeAccessIssue
+specs.number_spec = {"expr": Stack(fields=["a", "b"])}  # KNOWN GAP # pyright: reportAttributeAccessIssue
+specs.string_spec = value("label")
+specs.null_string_spec = None
+specs.text_align_spec = "center"
+specs.text_align_spec = {"value": "right"}  # KNOWN GAP # pyright: reportAttributeAccessIssue
+specs.hatch_pattern_spec = None
+specs.hatch_pattern_spec = "."
+specs.color_spec = "#ff0000"
+specs.color_spec = (255, 0, 0)
+specs.color_spec = (255, 0, 0, 0.5)
+specs.color_spec = None
+specs.null_distance_spec = None
+
+# Units can be given only to data specs with units.
+specs.angle_spec = {"value": 90, "units": "deg"}  # KNOWN GAP # pyright: reportAttributeAccessIssue
+specs.coordinate_spec = {"field": "y", "units": "screen"}  # KNOWN GAP # pyright: reportAttributeAccessIssue
+specs.distance_spec = {"value": 1, "units": "data"}  # KNOWN GAP # pyright: reportAttributeAccessIssue
+specs.null_distance_spec = {"value": None, "units": "screen"}  # KNOWN GAP # pyright: reportAttributeAccessIssue
+
+# Invalid values are rejected.
+specs.number_spec = [1, 2]  # mypy: assignment; pyright: reportAttributeAccessIssue
+specs.number_spec = {"value": 1, "units": "deg"}  # mypy: assignment; pyright: reportAttributeAccessIssue
+specs.text_align_spec = {"value": "middle"}  # mypy: assignment; pyright: reportAttributeAccessIssue
+specs.angle_spec = {"value": 90, "units": "data"}  # mypy: assignment; pyright: reportAttributeAccessIssue
+specs.color_spec = 1  # mypy: assignment; pyright: reportAttributeAccessIssue
+specs.null_string_spec = 1  # mypy: assignment; pyright: reportAttributeAccessIssue
+specs.distance_spec = None  # mypy: assignment; pyright: reportAttributeAccessIssue
+
+# Defaults are checked against assignable values.
+class InvalidDefaults(HasProps):
+    angle_spec = AngleSpec(default={"value": 0, "units": "screen"})  # mypy: call-overload; pyright: reportArgumentType
+    size_spec = SizeSpec(default=[1])  # mypy: call-overload; pyright: reportCallIssue,reportArgumentType
+    color_spec = ColorSpec(default=1)  # mypy: arg-type; pyright: reportArgumentType
+    text_align_spec = TextAlignSpec(default={"value": "middle"})  # mypy: arg-type; pyright: reportArgumentType
+    # KNOWN GAP: an invalid default of a generic data spec falls through to the overload
+    # for subclasses, which infers type parameters from the default (see NumberSpec.__init__).
+    number_spec = NumberSpec(default=[1])  # KNOWN GAP
+    distance_spec = DistanceSpec(default=[1])  # KNOWN GAP
+
+def units(angle: AngleUnitsType, coordinate: CoordinateUnitsType, spatial: SpatialUnitsType) -> None:
+    specs.angle_spec = {"value": 1, "units": angle}  # KNOWN GAP # pyright: reportAttributeAccessIssue
+    specs.coordinate_spec = {"value": 1, "units": coordinate}  # KNOWN GAP # pyright: reportAttributeAccessIssue
+    specs.distance_spec = {"value": 1, "units": spatial}  # KNOWN GAP # pyright: reportAttributeAccessIssue
+
+def literals(align: Literal["left", "right"], other: Any) -> None:
+    specs.text_align_spec = align
+    specs.text_align_spec = other
