@@ -60,10 +60,33 @@ from .models import (
 )
 
 if TYPE_CHECKING:
-    from .core.enums import LocationType, SizingModeType
-    from .core.property.singletons import UndefinedType
+    from typing import Mapping, TypedDict
 
-    type ToolbarOptions = Literal["logo", "autohide", "active_drag", "active_inspect", "active_scroll", "active_tap", "active_multi"]
+    from .core.enums import (
+        AutoType,
+        LocationType,
+        SizingModeType,
+        ToolNameType,
+    )
+    from .core.property.singletons import UndefinedType
+    from .models.tools import (
+        Drag,
+        GestureTool,
+        InspectTool,
+        Scroll,
+        Tap,
+    )
+
+    class ToolbarOptions(TypedDict, total=False):
+        logo: Literal["normal", "grey"] | None
+        autohide: bool
+        group: bool
+        group_types: list[ToolNameType]
+        active_drag: AutoType | Drag | ToolProxy | None
+        active_inspect: AutoType | InspectTool | ToolProxy | Sequence[InspectTool] | None
+        active_scroll: AutoType | Scroll | ToolProxy | None
+        active_tap: AutoType | Tap | ToolProxy | None
+        active_multi: AutoType | GestureTool | ToolProxy | None
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -199,7 +222,7 @@ def gridplot(
     ncols: int,
     width: int | None = None,
     height: int | None = None,
-    toolbar_options: dict[ToolbarOptions, Any] | None = None,
+    toolbar_options: ToolbarOptions | None = None,
     merge_tools: bool = True,
 ) -> GridPlot:
     ...
@@ -214,7 +237,7 @@ def gridplot(
     ncols: None = None,
     width: int | None = None,
     height: int | None = None,
-    toolbar_options: dict[ToolbarOptions, Any] | None = None,
+    toolbar_options: ToolbarOptions | None = None,
     merge_tools: bool = True,
 ) -> GridPlot:
     ...
@@ -228,7 +251,7 @@ def gridplot(
     ncols: int | None = None,
     width: int | None = None,
     height: int | None = None,
-    toolbar_options: dict[ToolbarOptions, Any] | None = None,
+    toolbar_options: Mapping[str, Any] | None = None,
     merge_tools: bool = True,
 ) -> GridPlot:
     ''' Create a grid of plots rendered on separate canvases.
@@ -261,10 +284,11 @@ def gridplot(
 
         height (int, optional): The height you would like all your plots to be.
 
-        toolbar_options (dict, optional) : A dictionary of options that will be
-            used to construct the grid's toolbar (an instance of
-            :class:`~bokeh.models.Toolbar`). If none is supplied,
-            Toolbar's defaults will be used.
+        toolbar_options (dict, optional): Set ``logo``, ``autohide``, ``group``,
+            ``group_types`` and ``active_*`` properties on the grid's
+            :class:`~bokeh.models.Toolbar`. Explicit options take precedence
+            over values merged from child toolbars. By default, the grid
+            groups hover tool buttons. Other keys are ignored.
 
         merge_tools (``True``, ``False``): Combine tools from all child plots into
             a single toolbar.
@@ -278,9 +302,9 @@ def gridplot(
         >>> gridplot([plot_1, plot_2, plot_3, plot_4], ncols=2, width=200, height=100)
         >>> gridplot(
                 children=[[plot_1, plot_2], [None, plot_3]],
-                toolbar_location='right'
+                toolbar_location='right',
                 sizing_mode='fixed',
-                toolbar_options=dict(logo='gray')
+                toolbar_options={"logo": "grey", "group_types": ["pan", "hover"]},
             )
 
     '''
@@ -362,7 +386,7 @@ def gridplot(
     active_taps = [ map_to_proxy(toolbar.active_tap) for toolbar in toolbars ]
     active_multis = [ map_to_proxy(toolbar.active_multi) for toolbar in toolbars ]
 
-    def assert_unique[V](values: list[V], name: ToolbarOptions) -> V | UndefinedType:
+    def assert_unique[V](values: list[V], name: str) -> V | UndefinedType:
         if name in toolbar_options:
             return toolbar_options[name]
         n = len(set(values))
@@ -386,6 +410,8 @@ def gridplot(
         tools=tools,
         logo=logo,
         autohide=autohide,
+        group=toolbar_options.get("group", Undefined),
+        group_types=toolbar_options.get("group_types", Undefined),
         active_drag=active_drag,
         active_inspect=active_inspect,
         active_scroll=active_scroll,

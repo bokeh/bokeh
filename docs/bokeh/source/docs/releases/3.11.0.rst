@@ -13,6 +13,8 @@ Plotting
 * Set a tool's ``label`` to customize its name in the plot's context menu.
   For example, ``PanTool(label="Drag")`` also uses "Drag" as its tooltip
   (:bokeh-pull:`15558`).
+* Configure button grouping on the shared ``gridplot()`` toolbar with
+  ``group`` and ``group_types`` in ``toolbar_options`` (:bokeh-pull:`15770`).
 * Attach structured metadata to any model with ``user_data``. It accepts a
   ``DataModel`` instance and can be used alongside ``tags`` (:bokeh-pull:`15891`,
   :bokeh-pull:`15911`).
