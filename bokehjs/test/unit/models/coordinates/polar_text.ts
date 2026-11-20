@@ -3,6 +3,7 @@ import {display} from "#framework/layouts"
 import {polar_figure} from "@bokehjs/api/polar_figure"
 import {figure} from "@bokehjs/api/figure"
 import {uses_data_coordinates} from "@bokehjs/models/annotations/annotation"
+import {Node} from "@bokehjs/models/coordinates/node"
 import {Label} from "@bokehjs/models/annotations/label"
 import {LabelSet} from "@bokehjs/models/annotations/label_set"
 import {ColumnDataSource} from "@bokehjs/models/sources/column_data_source"
@@ -61,11 +62,26 @@ describe("Polar text and labels", () => {
       label.setv({x: 7, y: 180})
       await view.ready
       check()
-      expect(() => uses_data_coordinates(lv.coordinates, "data", "screen")).to.throw(Error, "both")
-      expect(uses_data_coordinates(lv.coordinates, "screen", "canvas")).to.be.false
+      expect(uses_data_coordinates("screen", "canvas")).to.be.false
       const transform = lv.coordinates
       transform.x_source.setv({end: 20})
       await view.ready
+      check()
+      label.y_units = "screen"
+      labels.y_units = "screen"
+      await view.ready
+      expect(lv.is_renderable).to.be.false
+      expect(lsv.is_renderable).to.be.false
+      expect(Number.isNaN(lv.origin.sx)).to.be.true
+      label.y_units = "data"
+      labels.y_units = "data"
+      label.x = Node.create({target: "frame", symbol: "left"})
+      await view.ready
+      expect(lv.is_renderable).to.be.false
+      expect(lsv.is_renderable).to.be.true
+      label.x = 7
+      await view.ready
+      expect(lv.is_renderable).to.be.true
       check()
     })
   }

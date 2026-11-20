@@ -152,3 +152,14 @@ def test_polar_labels_reject_mixed_data_and_screen_units(label_type) -> None:
     plot = polar_figure()
     plot.add_layout(cls(x=1, y=1, x_units="data", y_units="screen"))
     assert "both x_units and y_units" in plot._check_polar_renderers()[0].extra
+
+
+@pytest.mark.parametrize("dimension", ["x", "y"])
+def test_polar_labels_reject_coordinate_positions(dimension) -> None:
+    from bokeh.models import Label, Node
+
+    plot = polar_figure()
+    label = Label(x=1, y=1)
+    setattr(label, dimension, Node(target="frame", symbol="left"))
+    plot.add_layout(label)
+    assert "numeric radius and angle" in plot._check_polar_renderers()[0].extra

@@ -1,4 +1,4 @@
-import {uses_data_coordinates} from "./annotation"
+import {label_coordinate_error, uses_data_coordinates} from "./annotation"
 import {TextAnnotation, TextAnnotationView} from "./text_annotation"
 import {compute_angle, invert_angle, atan2} from "core/util/math"
 import type {CoordinateMapper} from "core/util/bbox"
@@ -12,6 +12,7 @@ import {rotate_around} from "core/util/affine"
 import type {XY, SXY} from "core/util/bbox"
 import {TextAnchor} from "../common/kinds"
 import * as resolve from "../common/resolve"
+import {isNumber} from "core/util/types"
 import {Coordinate} from "../coordinates/coordinate"
 
 const {PI} = Math
@@ -34,6 +35,13 @@ function xy<T>(x: T, y: T): XY<T> {
 export class LabelView extends TextAnnotationView implements Pannable {
   declare model: Label
   declare visuals: Label.Visuals
+
+  protected override get data_error(): string | null {
+    const {x, y, x_units, y_units} = this.model
+    return label_coordinate_error(this.coordinates, x_units, y_units) ??
+      (!this.coordinates.is_separable && x_units == "data" && (x instanceof Coordinate || y instanceof Coordinate)
+        ? "Polar data labels require numeric radius and angle positions" : null)
+  }
 
   override get uses_plot_coordinate_system(): boolean {
     return true
@@ -74,11 +82,11 @@ export class LabelView extends TextAnnotationView implements Pannable {
 
   get origin(): SXY {
     const {x, y, x_offset, y_offset, x_units, y_units} = this.model
-    const data_position = uses_data_coordinates(this.coordinates, x_units, y_units)
-    if (!this.coordinates.is_separable && data_position && (x instanceof Coordinate || y instanceof Coordinate)) {
-      throw new Error("Polar data labels require numeric radius and angle positions")
+    const data_position = uses_data_coordinates(x_units, y_units)
+    if (!this.has_valid_data) {
+      return {sx: NaN, sy: NaN}
     }
-    if (data_position && typeof x == "number" && typeof y == "number") {
+    if (data_position && isNumber(x) && isNumber(y)) {
       const [sx, sy] = this.coordinates.compute(x, y)
       return {sx: sx + x_offset, sy: sy - y_offset}
     }
