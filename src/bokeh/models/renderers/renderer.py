@@ -29,7 +29,7 @@ from ...core.property.nullable import Nullable
 from ...core.property.override import Override
 from ...core.property.primitive import Bool, String
 from ...model import Model
-from ..coordinates import CoordinateMapping
+from ..coordinates import CoordinateContext
 from ..ui.ui_element import StyledElement
 
 #-----------------------------------------------------------------------------
@@ -75,7 +75,7 @@ class Renderer(StyledElement):
     Is the renderer visible.
     """)
 
-    coordinates = Nullable(Instance(CoordinateMapping))
+    coordinates = Nullable(Instance(CoordinateContext))
 
     x_range_name = String("default", help="""
     A particular (named) x-range to use for computing screen locations when

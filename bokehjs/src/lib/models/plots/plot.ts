@@ -37,7 +37,7 @@ import {StyledElement} from "../ui/styled_element"
 import type {PlotView} from "./plot_canvas"
 export {PlotView} from "./plot_canvas"
 import type {PlotMapping} from "../coordinates/plot_mapping"
-import type {CoordinateMapping} from "../coordinates/coordinate_mapping"
+import type {CoordinateContext} from "../coordinates/coordinate_context"
 
 export namespace Plot {
   export type Attrs = p.AttrsOf<Props>
@@ -211,11 +211,11 @@ export abstract class Plot extends LayoutDOM {
     this.renderers = [...this.renderers, ...renderers]
   }
 
-  coordinates_error(_coordinates: CoordinateMapping | null): string | null {
+  coordinates_error(_coordinates: CoordinateContext | null): string | null {
     return null
   }
 
-  glyph_error(glyph: Glyph, coordinates: CoordinateMapping | null = null): string | null {
+  glyph_error(glyph: Glyph, coordinates: CoordinateContext | null = null): string | null {
     const mapping = coordinates?.get_mapping(this.coordinate_system) ?? this.coordinate_system
     return this.coordinates_error(coordinates) ?? glyph.coordinate_error(mapping)
   }

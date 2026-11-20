@@ -38,6 +38,7 @@ from ..core.enums import (
     PaletteType as Palette,
     VerticalLocationType as VerticalLocation,
 )
+from ..models.coordinates import PolarMapping
 from ..models.dom import Template
 from ..models.glyphs import (
     HArea,
@@ -49,7 +50,7 @@ from ..models.glyphs import (
 )
 from ..models.graphs import LayoutProvider
 from ..models.plots import XYPlot, _XYPlotInit
-from ..models.ranges import Range
+from ..models.ranges import Range, Range1d
 from ..models.renderers import ContourRenderer, GlyphRenderer, GraphRenderer
 from ..models.scales import Scale
 from ..models.sources import GraphEdges, GraphNodes
@@ -65,6 +66,7 @@ from ..util.datatypes import SequenceLike
 from ._geo_feature import GeoMultiPolygonsArgs
 from .glyph_api import GlyphAPI
 from .glyph_api_types import LineArgs, MultiLineArgs
+from ._polar_figure import PolarGlyphAPI
 
 type EagerDataFrame = IntoDataFrame
 type EagerSeries = IntoSeries
@@ -117,6 +119,11 @@ class figure(XYPlot, GlyphAPI):
         x_target: Range,
         y_target: Range,
     ) -> GlyphAPI: ...
+
+    def polar_subplot(self, *, x_target: Range, y_target: Range,
+                      radial_range: Range1d | tuple[float, float] = ...,
+                      angular_range: Range1d | tuple[float, float] = ...,
+                      coordinate_system: PolarMapping = ...) -> PolarGlyphAPI: ...
 
     def hexbin(self,
         x: npt.NDArray[np.floating],

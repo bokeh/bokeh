@@ -8,7 +8,7 @@ import type {Dimension, RenderLevel} from "../core/enums"
 import {is_NDArray} from "core/util/ndarray"
 import type * as nd from "core/util/ndarray"
 
-import type {Glyph, GlyphRenderer, IndexedDataSource, ColumnarDataSource, ColumnDataSource, IndexedSubset, CoordinateMapping} from "./models"
+import type {Glyph, GlyphRenderer, IndexedDataSource, ColumnarDataSource, ColumnDataSource, IndexedSubset, CoordinateContext} from "./models"
 
 import type {GlyphRendererWithSource} from "../models/renderers/glyph_renderer"
 
@@ -175,7 +175,7 @@ export type AuxGlyph = {
   visible: boolean
   x_range_name: string
   y_range_name: string
-  coordinates: CoordinateMapping | null
+  coordinates: CoordinateContext | null
 }
 
 export type ArgsOf<P> = {[K in keyof P]:

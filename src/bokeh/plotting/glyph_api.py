@@ -45,7 +45,7 @@ if TYPE_CHECKING:
         StringArg,
     )
     from ..core.enums import DimensionType, DirectionType as Direction
-    from ..models.coordinates import CoordinateMapping
+    from ..models.coordinates import CoordinateContext
     from ..models.graphics import Marking
     from ..models.plots import Plot
     from ..models.renderers import GlyphRenderer
@@ -135,10 +135,10 @@ class GlyphAPI:
         return self._parent
 
     @property
-    def coordinates(self) -> CoordinateMapping | None:
+    def coordinates(self) -> CoordinateContext | None:
         return self._coordinates
 
-    def __init__(self, parent: Plot | None = None, coordinates: CoordinateMapping | None = None) -> None:
+    def __init__(self, parent: Plot | None = None, coordinates: CoordinateContext | None = None) -> None:
         self._parent = parent
         self._coordinates = coordinates
 

@@ -646,6 +646,31 @@ export abstract class GlyphView extends DOMComponentView {
 
   protected _mask_data?(): Indices
 
+  protected _map_coupled<Data>(x: keyof Data & string, y: keyof Data & string, sx: keyof Data & string, sy: keyof Data & string): void {
+    const {base_glyph} = this
+    if (base_glyph != null && this._is_inherited(x) && this._is_inherited(y)) {
+      this._inherit_from<Data>(sx, base_glyph)
+      this._inherit_from<Data>(sy, base_glyph)
+      return
+    }
+    const xs = this[x as keyof this] as Arrayable<number> | RaggedArray
+    const ys = this[y as keyof this] as Arrayable<number> | RaggedArray
+    const [sxs, sys] = (() => {
+      if (xs instanceof RaggedArray && ys instanceof RaggedArray) {
+        if (xs.data.length == ys.data.length && is_equal(xs.offsets, ys.offsets)) {
+          const [sx, sy] = this.renderer.coordinates.map_to_screen(xs.data, ys.data)
+          return [new RaggedArray(xs.offsets, sx), new RaggedArray(xs.offsets, sy)]
+        }
+        const pairs = Array.from({length: xs.length}, (_, i) => this.renderer.coordinates.map_to_screen(xs.get(i), ys.get(i)))
+        return [RaggedArray.from(pairs.map(([sx]) => sx), ScreenArray), RaggedArray.from(pairs.map(([, sy]) => sy), ScreenArray)]
+      }
+      assert(!(xs instanceof RaggedArray) && !(ys instanceof RaggedArray))
+      return this.renderer.coordinates.map_to_screen(xs, ys)
+    })()
+    this._define_attr<Data>(sx, sxs)
+    this._define_attr<Data>(sy, sys)
+  }
+
   map_data(): void {
     if (this.renderer.coordinates.is_separable) {
       const {x_scale, y_scale} = this.renderer.coordinates

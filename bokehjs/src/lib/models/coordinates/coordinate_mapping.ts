@@ -1,6 +1,6 @@
 import {compose_scale} from "../scales/util"
 import type {PlotMapping} from "./plot_mapping"
-import {Model} from "../../model"
+import {CoordinateContext} from "./coordinate_context"
 import {Scale} from "../scales/scale"
 import {LinearScale} from "../scales/linear_scale"
 import {Range} from "../ranges/range"
@@ -15,19 +15,17 @@ export type CoordinateFrame = Pick<CartesianFrameView, "bbox" | "x_scale" | "y_s
 export namespace CoordinateMapping {
   export type Attrs = p.AttrsOf<Props>
 
-  export type Props = Model.Props & {
+  export type Props = CoordinateContext.Props & {
     x_source: p.Property<Range>
     y_source: p.Property<Range>
     x_scale: p.Property<Scale>
     y_scale: p.Property<Scale>
-    x_target: p.Property<Range>
-    y_target: p.Property<Range>
   }
 }
 
 export interface CoordinateMapping extends CoordinateMapping.Attrs {}
 
-export class CoordinateMapping extends Model {
+export class CoordinateMapping extends CoordinateContext {
   declare properties: CoordinateMapping.Props
 
   get_mapping(parent: PlotMapping): PlotMapping {
@@ -40,16 +38,21 @@ export class CoordinateMapping extends Model {
       y_source: [ Ref(Range), () => DataRange1d.create() ],
       x_scale: [ Ref(Scale), () => LinearScale.create() ],
       y_scale: [ Ref(Scale), () => LinearScale.create() ],
-      x_target: [ Ref(Range) ],
-      y_target: [ Ref(Range) ],
     }))
   }
 
-  get ranges(): readonly [Range, Range] {
+  override connect_signals(): void {
+    super.connect_signals()
+    for (const property of [this.properties.x_source, this.properties.y_source]) {
+      this.on_transitive_change(property, () => this.source_change.emit())
+    }
+  }
+
+  override get ranges(): readonly [Range, Range] {
     return [this.x_source, this.y_source]
   }
 
-  get_transform(frame: CartesianFrameView): CoordinateTransform {
+  override get_transform(frame: CoordinateFrame): CoordinateTransform {
     const xscale = compose_scale(this.x_scale, this.x_source, this.x_target, frame.x_scale)
     const yscale = compose_scale(this.y_scale, this.y_source, this.y_target, frame.y_scale)
 

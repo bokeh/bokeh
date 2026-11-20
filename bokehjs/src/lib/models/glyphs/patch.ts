@@ -24,6 +24,10 @@ export class PatchView extends XYGlyphView {
     return PatchGL
   }
 
+  protected override _compute_can_use_webgl(): boolean {
+    return this.renderer.coordinates.is_separable
+  }
+
   protected _paint(ctx: Context2d, indices: Int32Array, data?: Partial<Patch.Data>): void {
     const {sx, sy} = {...this, ...data}
 
@@ -119,6 +123,10 @@ export interface Patch extends Patch.Attrs {}
 export class Patch extends XYGlyph {
   declare properties: Patch.Props
   declare __view_type__: PatchView
+
+  override coordinate_error(): string | null {
+    return null
+  }
 
   static {
     this.prototype.default_view = PatchView

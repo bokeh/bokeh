@@ -2,6 +2,8 @@ import {Coordinate} from "../coordinates/coordinate"
 import {CompositeRenderer, CompositeRendererView} from "../renderers/composite_renderer"
 import type {Size} from "core/layout"
 import type {BBox} from "core/util/bbox"
+import type {CoordinateUnits} from "core/enums"
+import type {CoordinateTransform} from "../coordinates/coordinate_transform"
 import * as p from "core/properties"
 
 const {round} = Math
@@ -93,4 +95,12 @@ export abstract class Annotation extends CompositeRenderer {
       level: "annotation",
     })
   }
+}
+
+/** Coupled data positions require both coordinates, while screen positions remain independent. */
+export function uses_data_coordinates(coordinates: CoordinateTransform, x_units: CoordinateUnits, y_units: CoordinateUnits): boolean {
+  if (!coordinates.is_separable && (x_units == "data") != (y_units == "data")) {
+    throw new Error("Polar labels require both x_units and y_units to be data, or neither")
+  }
+  return x_units == "data" && y_units == "data"
 }

@@ -23,8 +23,6 @@ log = logging.getLogger(__name__)
 #-----------------------------------------------------------------------------
 
 from contextlib import contextmanager
-from math import isfinite, pi
-from numbers import Real
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -77,7 +75,7 @@ from ..core.validation.warnings import MISSING_RENDERERS
 from ..model import Model
 from .annotations import Annotation, Legend, Title
 from .axes import AngularAxis, Axis, PolarAxis, RadialAxis
-from .coordinates import CartesianMapping, CoordinateMapping, PlotMapping, PolarMapping
+from .coordinates import CartesianMapping, CoordinateContext, PlotMapping, PolarMapping, mapping_json_guard, mapping_theme_guard, polar_range_error
 from .dom import HTML
 from .glyph import Glyph
 from .grids import Grid, PolarGrid
@@ -155,21 +153,28 @@ class Plot(LayoutDOM):
 
     coordinate_system: PlotMapping
 
-    def _coordinates_error(self, coordinates: CoordinateMapping | None) -> str | None:
+    def _coordinates_error(self, coordinates: CoordinateContext | None) -> str | None:
         return None
 
+    def _iter_renderers(self) -> Generator[Renderer]:
+        pending = [*self.renderers, *self.center, *self.above, *self.below, *self.left, *self.right]
+        seen: set[Model] = set()
+        while pending:
+            renderer = pending.pop()
+            if renderer in seen:
+                continue
+            seen.add(renderer)
+            if isinstance(renderer, Renderer):
+                yield renderer
+            if isinstance(renderer, CompositeRenderer):
+                pending.extend(renderer.renderers)
+
     def apply_theme(self, property_values: dict[str, Any]) -> None:
-        if "coordinate_system" in property_values:
-            raise RuntimeError("Plot.coordinate_system is a readonly property. Set it during construction")
+        mapping_theme_guard(property_values, "Plot")
         super().apply_theme(property_values)
 
     def _set_from_json(self, name: str, value: Any, *, setter: Setter | None = None) -> None:
-        # Deserialization binds the initial mapper before its default is read.
-        # Later protocol patches must respect the construction-time choice.
-        if name == "coordinate_system" and any(name in values for values in (
-            self._property_values, self._materialized_defaults, self._materialized_themed_defaults,
-        )):
-            raise RuntimeError("Plot.coordinate_system is a readonly property. Set it during construction")
+        mapping_json_guard(self, name, "Plot")
         super()._set_from_json(name, value, setter=setter)
 
     def select(self, *args, **kwargs) -> Many[Model]:
@@ -735,20 +740,7 @@ class PolarPlot(Plot):
     Bokeh property changes.
     """
 
-    def _iter_renderers(self) -> Generator[Renderer]:
-        pending = [*self.renderers, *self.center, *self.above, *self.below, *self.left, *self.right]
-        seen: set[Model] = set()
-        while pending:
-            renderer = pending.pop()
-            if renderer in seen:
-                continue
-            seen.add(renderer)
-            if isinstance(renderer, Renderer):
-                yield renderer
-            if isinstance(renderer, CompositeRenderer):
-                pending.extend(renderer.renderers)
-
-    def _coordinates_error(self, coordinates: CoordinateMapping | None) -> str | None:
+    def _coordinates_error(self, coordinates: CoordinateContext | None) -> str | None:
         return "Subplots and renderer-level coordinate systems require a Cartesian parent plot" if coordinates is not None else None
 
     @error(INVALID_PROPERTY_VALUE)
@@ -857,28 +849,7 @@ class PolarPlot(Plot):
 
     @error(INVALID_PROPERTY_VALUE)
     def _check_polar_ranges(self) -> str | None:
-        r, a = self.radial_range, self.angular_range
-        if isinstance(a, FactorRange):
-            if not a.factors or not all(isinstance(factor, str) for factor in a.factors):
-                return f"PolarPlot angular factors must be nonempty and flat [{self}]"
-            values = (r.start, r.end)
-        else:
-            values = (r.start, r.end, a.start, a.end)
-        if not all(isinstance(value, Real) for value in values):
-            return f"PolarPlot range limits must be numeric [{self}]"
-        if not all(isfinite(value) for value in values):
-            return f"PolarPlot range limits must be finite [{self}]"
-        r0, r1 = r.start, r.end
-        if r0 < 0 or r1 <= r0:
-            return f"PolarPlot radial limits must be nonnegative and increasing [{self}]"
-        if isinstance(a, FactorRange):
-            return None
-        a0, a1 = a.start, a.end
-        period = dict(deg=360, rad=2*pi, grad=400, turn=1)[self.coordinate_system.angle_units]
-        if not 0 < a1 - a0 <= period*(1 + 1e-10):
-            return (f"PolarPlot angular limits must increase and span at most one revolution in angle_units. "
-                    f"Set angular_range explicitly when changing angle_units [{self}]")
-        return None
+        return polar_range_error(self.radial_range, self.angular_range, self.coordinate_system, "PolarPlot")
 
 
 class XYPlot(Plot):

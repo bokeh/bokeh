@@ -58,7 +58,7 @@ if TYPE_CHECKING:
     )
     from ..models.annotations import Legend
     from ..models.callbacks import CustomJS
-    from ..models.coordinates import CoordinateMapping
+    from ..models.coordinates import CoordinateContext
     from ..models.sources import DataDictLike, IndexedDataSource, IndexedSubset
     from ..models.textures import Texture
 
@@ -303,7 +303,7 @@ class AuxGlyphArgs(TypedDict, total=False):
     name: str | None
 
     # Renderer
-    coordinates: CoordinateMapping | None
+    coordinates: CoordinateContext | None
     x_range_name: str
     y_range_name: str
     level: RendererLevel

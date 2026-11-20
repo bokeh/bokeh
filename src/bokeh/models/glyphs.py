@@ -129,6 +129,7 @@ __all__ = (
     'MultiLine',
     'MultiPolygons',
     'Ngon',
+    'PolarSector',
     'Patch',
     'Patches',
     'Quad',
@@ -1165,6 +1166,26 @@ class Ngon(RadialGlyph):
     hatch_props = Include(HatchProps, help="""
     The {prop} values for the n-gons.
     """)
+
+class PolarSector(Glyph, LineGlyph, FillGlyph, HatchGlyph):
+    """An annular sector in a plot with a ``PolarMapping``.
+
+    Bounds use the mapping's radial and angular units. Angular bounds must
+    increase and span at most one turn. Radii must be nonnegative and increase.
+    Cells are clipped to the visible radial and angular ranges.
+    """
+
+    _args = ('inner_radius', 'outer_radius', 'start_angle', 'end_angle')
+
+    inner_radius = NumberSpec(default=0, help="Inner radial bound in data units.")
+    outer_radius = NumberSpec(default=field("outer_radius"), help="Outer radial bound in data units.")
+    start_angle = NumberSpec(default=field("start_angle"), help="Starting unwrapped angular bound in the mapping's units.")
+    end_angle = NumberSpec(default=field("end_angle"), help="Ending unwrapped angular bound in the mapping's units.")
+
+    line_props = Include(LineProps, help="The {prop} values for the cell outlines.")
+    fill_props = Include(FillProps, help="The {prop} values for the cell interiors.")
+    hatch_props = Include(HatchProps, help="The {prop} values for the cell hatching.")
+
 
 class Patch(ConnectedXYGlyph, LineGlyph, FillGlyph, HatchGlyph):
     ''' Render a single patch.

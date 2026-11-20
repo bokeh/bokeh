@@ -2422,8 +2422,19 @@
   CartesianMapping: {
     __extends__: "PlotMapping",
   },
-  CoordinateMapping: {
+  CoordinateContext: {
     __extends__: "Model",
+    x_target: {
+      type: "symbol",
+      name: "unset",
+    },
+    y_target: {
+      type: "symbol",
+      name: "unset",
+    },
+  },
+  CoordinateMapping: {
+    __extends__: "CoordinateContext",
     x_source: {
       type: "object",
       name: "DataRange1d",
@@ -2444,14 +2455,6 @@
       name: "LinearScale",
       attributes: {},
     },
-    x_target: {
-      type: "symbol",
-      name: "unset",
-    },
-    y_target: {
-      type: "symbol",
-      name: "unset",
-    },
   },
   PlotMapping: {
     __extends__: "Model",
@@ -2462,6 +2465,26 @@
     zero_angle: "east",
     direction: "anticlock",
     padding: 40,
+  },
+  PolarSubplot: {
+    __extends__: "CoordinateContext",
+    coordinate_system: {
+      type: "object",
+      name: "PolarMapping",
+      attributes: {},
+    },
+    radial_range: {
+      type: "object",
+      name: "Range1d",
+      attributes: {},
+    },
+    angular_range: {
+      type: "object",
+      name: "Range1d",
+      attributes: {
+        end: 360,
+      },
+    },
   },
   GlobalImportedStyleSheet: {
     __extends__: "ImportedStyleSheet",
@@ -4583,6 +4606,89 @@
     ys: {
       type: "field",
       field: "ys",
+    },
+    line_color: {
+      type: "value",
+      value: "black",
+    },
+    line_alpha: {
+      type: "value",
+      value: 1.0,
+    },
+    line_width: {
+      type: "value",
+      value: 1,
+    },
+    line_join: {
+      type: "value",
+      value: "bevel",
+    },
+    line_cap: {
+      type: "value",
+      value: "butt",
+    },
+    line_dash: {
+      type: "value",
+      value: "solid",
+    },
+    line_dash_offset: {
+      type: "value",
+      value: 0,
+    },
+    fill_color: {
+      type: "value",
+      value: "gray",
+    },
+    fill_alpha: {
+      type: "value",
+      value: 1.0,
+    },
+    hatch_color: {
+      type: "value",
+      value: "black",
+    },
+    hatch_alpha: {
+      type: "value",
+      value: 1.0,
+    },
+    hatch_scale: {
+      type: "value",
+      value: 12.0,
+    },
+    hatch_pattern: {
+      type: "value",
+      value: null,
+    },
+    hatch_weight: {
+      type: "value",
+      value: 1.0,
+    },
+    hatch_extra: {
+      type: "map",
+    },
+  },
+  PolarSector: {
+    __extends__: [
+      "Glyph",
+      "LineGlyph",
+      "FillGlyph",
+      "HatchGlyph",
+    ],
+    inner_radius: {
+      type: "value",
+      value: 0,
+    },
+    outer_radius: {
+      type: "field",
+      field: "outer_radius",
+    },
+    start_angle: {
+      type: "field",
+      field: "start_angle",
+    },
+    end_angle: {
+      type: "field",
+      field: "end_angle",
     },
     line_color: {
       type: "value",

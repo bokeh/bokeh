@@ -1,3 +1,4 @@
+import {uses_data_coordinates} from "./annotation"
 import {TextAnnotation, TextAnnotationView} from "./text_annotation"
 import {compute_angle, invert_angle, atan2} from "core/util/math"
 import type {CoordinateMapper} from "core/util/bbox"
@@ -34,6 +35,10 @@ export class LabelView extends TextAnnotationView implements Pannable {
   declare model: Label
   declare visuals: Label.Visuals
 
+  override get uses_plot_coordinate_system(): boolean {
+    return true
+  }
+
   get mappers(): XY<CoordinateMapper> {
     function mapper(units: CoordinateUnits, scale: CoordinateMapper, view: CoordinateMapper, canvas: CoordinateMapper) {
       switch (units) {
@@ -68,8 +73,16 @@ export class LabelView extends TextAnnotationView implements Pannable {
   }
 
   get origin(): SXY {
+    const {x, y, x_offset, y_offset, x_units, y_units} = this.model
+    const data_position = uses_data_coordinates(this.coordinates, x_units, y_units)
+    if (!this.coordinates.is_separable && data_position && (x instanceof Coordinate || y instanceof Coordinate)) {
+      throw new Error("Polar data labels require numeric radius and angle positions")
+    }
+    if (data_position && typeof x == "number" && typeof y == "number") {
+      const [sx, sy] = this.coordinates.compute(x, y)
+      return {sx: sx + x_offset, sy: sy - y_offset}
+    }
     const {mappers} = this
-    const {x, y, x_offset, y_offset} = this.model
 
     const compute = (dim: "x" | "y", value: number | Coordinate, mapper: CoordinateMapper): number => {
       return value instanceof Coordinate ? this.resolve_as_scalar(value, dim) : mapper.compute(value)

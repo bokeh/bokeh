@@ -49,7 +49,7 @@ export abstract class DataRendererView extends RendererView implements AutoRange
   }
 
   override paint(ctx: Context2d): void {
-    const polar = this.plot_view.polar_transform
+    const polar = this.polar_transform
     if (polar == null) {
       super.paint(ctx)
       return

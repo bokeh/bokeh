@@ -3,6 +3,7 @@ import {AngularAxis} from "../models/axes/angular_axis"
 import {construct} from "../core/has_props"
 import type {HasProps, HasPropsClass, ModelAttrs} from "../core/has_props"
 import type {Attrs} from "../core/types"
+import {PolarGlyphAPI, add_polar_guides} from "./polar_glyph_api"
 import {extend} from "../core/class"
 import {isArray, isPlainObject, isString} from "../core/util/types"
 import {PolarFigure as BasePolarFigure} from "../models/plots/polar_figure"
@@ -27,7 +28,6 @@ import {many} from "../core/collections"
 import type {ModelSelector} from "../model"
 
 type ActiveTools = Pick<Figure.Attrs, "active_drag" | "active_inspect" | "active_scroll" | "active_tap" | "active_multi">
-type PolarScatterArgs = ScatterArgs & {radius: MarkerArgs["x"], theta: MarkerArgs["y"]}
 
 /* oxlint-disable bokeh/model-structure */
 export namespace PolarFigure {
@@ -39,11 +39,7 @@ export namespace PolarFigure {
   }
 }
 
-export interface PolarFigure extends GlyphBuilderAPI {
-  scatter(): GlyphRendererWithSource<Scatter, ColumnDataSource>
-  scatter<Source extends GlyphSource = ColumnDataSource>(args: GlyphOptions<PolarScatterArgs, Source>): GlyphRendererWithSource<Scatter, SourceOf<Source>>
-  scatter<Source extends GlyphSource = ColumnDataSource>(radius: MarkerArgs["x"], theta: MarkerArgs["y"], args?: GlyphOptions<ScatterArgs, Source>): GlyphRendererWithSource<Scatter, SourceOf<Source>>
-}
+export interface PolarFigure extends GlyphBuilderAPI, PolarGlyphAPI {}
 
 export class PolarFigure extends BasePolarFigure {
 /* oxlint-enable bokeh/model-structure */
@@ -104,7 +100,7 @@ export class PolarFigure extends BasePolarFigure {
   }
 
   static {
-    extend(this, GlyphBuilder)
+    extend(this, GlyphBuilder, PolarGlyphAPI)
   }
 
   static override create<T extends PolarFigure>(this: HasPropsClass<T>, attrs?: Partial<PolarFigure.Attrs>): T
@@ -128,42 +124,9 @@ export class PolarFigure extends BasePolarFigure {
     this._active = {active_drag, active_inspect, active_scroll, active_tap, active_multi}
   }
 
-  scatter(...args: unknown[]): GlyphRenderer<Scatter> {
-    const positional = args.length > 1
-    const options = positional ? args[2] : args[0]
-    if (!isPlainObject(options)) {
-      return this._build_glyph(Scatter, "scatter", ["x", "y"], args)
-    }
-    const attrs = {...options}
-    if ("radius" in attrs || "theta" in attrs) {
-      if (positional || "x" in attrs || "y" in attrs) {
-        throw new Error("Use either radius and theta or x and y for polar coordinates")
-      }
-      if (!("radius" in attrs && "theta" in attrs)) {
-        throw new Error("Polar scatter requires radius and theta together")
-      }
-      attrs.x = attrs.radius
-      attrs.y = attrs.theta
-      delete attrs.radius
-      delete attrs.theta
-    }
-    const normalized = positional ? [args[0], args[1], attrs] : [attrs]
-    return this._build_glyph(Scatter, "scatter", ["x", "y"], normalized)
-  }
-
   override initialize(): void {
     super.initialize()
-    for (const axis of [RadialAxis.create(), AngularAxis.create()]) {
-      if (axis instanceof AngularAxis) {
-        if (this.angular_range instanceof FactorRange) {
-          axis.ticker = CategoricalTicker.create()
-          axis.formatter = CategoricalTickFormatter.create()
-        } else if (this.coordinate_system.angle_units == "deg") {
-          axis.ticker = AdaptiveTicker.create({mantissas: [1, 1.5, 3, 4.5]})
-        }
-      }
-      this.add_renderers(PolarGrid.create({axis}), axis)
-    }
+    add_polar_guides(this, this.coordinate_system)
     const tools = isString(this._tools) ? this._tools.split(",").map((name) => name.trim()).filter((name) => name != "") : this._tools ?? []
     const tool_map = new Map<string, Tool>()
     const computed = tools.map((tool) => {

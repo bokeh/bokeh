@@ -1,3 +1,4 @@
+import {uses_data_coordinates} from "./annotation"
 import {DataAnnotation, DataAnnotationView} from "./data_annotation"
 import * as mixins from "core/property_mixins"
 import type * as visuals from "core/visuals"
@@ -13,6 +14,10 @@ export class LabelSetView extends DataAnnotationView {
   declare model: LabelSet
   declare visuals: LabelSet.Visuals
 
+  override get uses_plot_coordinate_system(): boolean {
+    return true
+  }
+
   protected _x: FloatArray
   protected _y: FloatArray
   protected sx: ScreenArray
@@ -23,6 +28,10 @@ export class LabelSetView extends DataAnnotationView {
   protected y_offset: p.Uniform<number>
 
   map_data(): void {
+    if (uses_data_coordinates(this.coordinates, this.model.x_units, this.model.y_units)) {
+      [this.sx, this.sy] = this.coordinates.map_to_screen(this._x, this._y)
+      return
+    }
     const {x_scale, y_scale} = this.coordinates
     const panel = this.layout ?? this.plot_view.frame
 

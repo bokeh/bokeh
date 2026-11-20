@@ -1,3 +1,4 @@
+import type {BBox} from "core/util/bbox"
 import type {SpatialIndex} from "core/util/spatial"
 import type {PointGeometry, RectGeometry, SpanGeometry} from "core/geometry"
 import {LineVector} from "core/property_mixins"
@@ -8,7 +9,7 @@ import * as p from "core/properties"
 import {minmax2} from "core/util/arrayable"
 import type {Context2d} from "core/util/canvas"
 import {Glyph, GlyphView, SupportsPathMarking} from "./glyph"
-import {generic_line_vector_legend, line_interpolation} from "./utils"
+import {generic_line_vector_legend, line_interpolation, clip_path_to_sector} from "./utils"
 import {Selection} from "../selections/selection"
 import type {MultiLineGL} from "./webgl/multi_line"
 
@@ -27,6 +28,16 @@ export class MultiLineView extends GlyphView {
   /** @internal */
   declare glglyph?: MultiLineGL
 
+  override get bbox(): BBox | undefined {
+    return this.renderer.coordinates.is_separable ? super.bbox : this.renderer.plot_view.frame.bbox
+  }
+
+  protected override _map_data(): void {
+    if (!this.renderer.coordinates.is_separable) {
+      this._map_coupled<MultiLine.Data>("xs", "ys", "sxs", "sys")
+    }
+  }
+
   override async load_glglyph() {
     const {MultiLineGL} = await import("./webgl/multi_line")
     return MultiLineGL
@@ -36,7 +47,7 @@ export class MultiLineView extends GlyphView {
     // Path markings are painted on the canvas. Until the WebGL path can shorten
     // its line geometry to matching start and end insets, keep both the shaft
     // and its path_markings on the same backend.
-    return this.model.path_markings.length == 0
+    return this.renderer.coordinates.is_separable && this.model.path_markings.length == 0
   }
 
   protected override _project_data(): void {
@@ -161,7 +172,7 @@ export class MultiLineView extends GlyphView {
       }
 
       const {start, end} = this._path_marking_insets(i)
-      const visible = trim_path(segments, start, end)
+      const visible = clip_path_to_sector(trim_path(segments, start, end), this.renderer.coordinates)
       const points = new Set(span_path_indices(visible, geometry.direction, val))
 
       for (const path_marking of this.path_markings.values()) {
@@ -190,15 +201,13 @@ export class MultiLineView extends GlyphView {
       }
 
       const {start, end} = this._path_marking_insets(i)
-      const visible = trim_path(segments, start, end)
+      const visible = clip_path_to_sector(trim_path(segments, start, end), this.renderer.coordinates)
       const points = new Set<number>()
 
       for (const segment of visible) {
-        if (hittest.segment_intersects_rect(
-          {x: segment.sx0, y: segment.sy0},
-          {x: segment.sx1, y: segment.sy1},
-          geometry,
-        )) {
+        const p0 = {x: segment.sx0, y: segment.sy0}
+        const p1 = {x: segment.sx1, y: segment.sy1}
+        if (hittest.segment_intersects_rect(p0, p1, geometry)) {
           points.add(segment.index)
         }
       }
@@ -260,6 +269,10 @@ export interface MultiLine extends MultiLine.Attrs {}
 export class MultiLine extends Glyph {
   declare properties: MultiLine.Props
   declare __view_type__: MultiLineView
+
+  override coordinate_error(): string | null {
+    return null
+  }
 
   static {
     this.prototype.default_view = MultiLineView

@@ -396,7 +396,6 @@ export class HoverToolView extends InspectToolView {
     }
 
     const {sx, sy} = geometry
-    const {x_scale: xscale, y_scale: yscale} = renderer_view.coordinates
     const [x, y] = renderer_view.coordinates.invert(sx, sy)
 
     const {glyph} = renderer_view
@@ -440,16 +439,16 @@ export class HoverToolView extends InspectToolView {
           switch (line_policy) {
             case "interp": {
               const [snap_x, snap_y] = glyph.get_interpolation_hit(i, geometry)
-              const snap_sxy = [xscale.compute(snap_x), yscale.compute(snap_y)]
+              const snap_sxy = renderer_view.coordinates.compute(snap_x, snap_y)
               return [[snap_x, snap_y], snap_sxy, i]
             }
             case "prev": {
               const [snap_sxy, ii] = _line_hit(glyph.sx, glyph.sy, i)
-              return [[x[i+1], y[i+1]], snap_sxy, ii]
+              return [[x[ii], y[ii]], snap_sxy, ii]
             }
             case "next": {
               const [snap_sxy, ii] = _line_hit(glyph.sx, glyph.sy, i+1)
-              return [[x[i+1], y[i+1]], snap_sxy, ii]
+              return [[x[ii], y[ii]], snap_sxy, ii]
             }
             case "nearest": {
               const [snap_sxy, ii] = _nearest_line_hit(i, geometry, glyph.sx, glyph.sy)
@@ -495,17 +494,17 @@ export class HoverToolView extends InspectToolView {
             const [[snap_x, snap_y], [snap_sx, snap_sy], jj] = (() => {
               if (line_policy == "interp") {
                 const [snap_x, snap_y] = glyph.get_interpolation_hit(i, j, geometry)
-                const snap_sxy = [xscale.compute(snap_x), yscale.compute(snap_y)]
+                const snap_sxy = renderer_view.coordinates.compute(snap_x, snap_y)
                 return [[snap_x, snap_y], snap_sxy, j]
               }
               const [xs, ys] = [glyph.xs.get(i), glyph.ys.get(i)]
               if (line_policy == "prev") {
                 const [snap_sxy, jj] = _line_hit(glyph.sxs.get(i), glyph.sys.get(i), j)
-                return [[xs[j], ys[j]], snap_sxy, jj]
+                return [[xs[jj], ys[jj]], snap_sxy, jj]
               }
               if (line_policy=="next") {
                 const [snap_sxy, jj] = _line_hit(glyph.sxs.get(i), glyph.sys.get(i), j+1)
-                return [[xs[j], ys[j]], snap_sxy, jj]
+                return [[xs[jj], ys[jj]], snap_sxy, jj]
               }
               if (line_policy == "nearest") {
                 const [snap_sxy, jj] = _nearest_line_hit(j, geometry, glyph.sxs.get(i), glyph.sys.get(i))

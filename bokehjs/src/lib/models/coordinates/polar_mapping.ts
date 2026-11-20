@@ -1,3 +1,5 @@
+import {check_2_segments_intersect} from "core/hittest"
+import type {Point} from "core/hittest"
 import {logger} from "core/logging"
 import {PlotMapping} from "./plot_mapping"
 import {CoordinateTransform} from "./coordinate_transform"
@@ -156,6 +158,36 @@ export class PolarCoordinateTransform extends CoordinateTransform {
     }
     const [, theta] = this.invert(sx, sy)
     return this.full_circle || isNaN(theta) || theta <= this.source.angular_range.end
+  }
+
+  clip_to_sector(p0: Point, p1: Point): [Point, Point][] {
+    if (this.full_circle) {
+      return [[p0, p1]]
+    }
+    const dx = p1.x - p0.x
+    const dy = p1.y - p0.y
+    const [cx, cy] = this.center
+    const cuts = [0, 1]
+    const {start, end} = this.source.angular_range
+    for (const angle of [start, end]) {
+      const [sx, sy] = this.position(this.radius, angle)
+      const intersection = check_2_segments_intersect(p0.x, p0.y, p1.x, p1.y, cx, cy, sx, sy, true)
+      if (intersection.hit) {
+        cuts.push(Math.abs(dx) >= Math.abs(dy) ? (intersection.x! - p0.x)/dx : (intersection.y! - p0.y)/dy)
+      }
+    }
+    cuts.sort((a, b) => a - b)
+    const point = (t: number): Point => ({x: p0.x + t*dx, y: p0.y + t*dy})
+    const visible: [Point, Point][] = []
+    for (let i = 1; i < cuts.length; i++) {
+      const a = cuts[i - 1]
+      const b = cuts[i]
+      const midpoint = point((a + b)/2)
+      if (b > a && this.contains(midpoint.x, midpoint.y)) {
+        visible.push([point(a), point(b)])
+      }
+    }
+    return visible
   }
 
   override map_to_screen(rs: Arrayable<number>, angles: Arrayable<number>): [ScreenArray, ScreenArray] {

@@ -1,4 +1,4 @@
-import type {CoordinateMapping} from "../coordinates/coordinate_mapping"
+import type {CoordinateContext} from "../coordinates/coordinate_context"
 import {Plot} from "./plot"
 import {PolarPlotView} from "./polar_plot_canvas"
 import {PolarMapping} from "../coordinates/polar_mapping"
@@ -22,7 +22,7 @@ export class PolarPlot extends Plot {
   declare __view_type__: PolarPlotView
   declare coordinate_system: PolarMapping
 
-  override coordinates_error(coordinates: CoordinateMapping | null): string | null {
+  override coordinates_error(coordinates: CoordinateContext | null): string | null {
     return coordinates != null ? "Subplots and renderer-level coordinate systems require a Cartesian parent plot" : null
   }
 

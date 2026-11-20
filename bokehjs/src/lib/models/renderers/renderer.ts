@@ -8,7 +8,7 @@ import {isNumber} from "core/util/types"
 import type {CanvasLayer, Context2d} from "core/util/canvas"
 import type {Plot, PlotView} from "../plots/plot"
 import type {CanvasView} from "../canvas/canvas"
-import {CoordinateMapping} from "../coordinates/coordinate_mapping"
+import {CoordinateContext} from "../coordinates/coordinate_context"
 import type {CoordinateTransform} from "../coordinates/coordinate_transform"
 import type {PlotMapping} from "../coordinates/plot_mapping"
 import type {Node} from "../coordinates/node"
@@ -116,6 +116,23 @@ export abstract class RendererView extends StyledElementView implements visuals.
       this.plot_view.invalidate_dataranges = true
       this.request_paint()
     })
+    this.on_transitive_change(this.model.properties.coordinates, () => this.request_paint(), {
+      signals: (obj) => obj instanceof CoordinateContext ? [obj.source_change] : [],
+      on_replace: null,
+    })
+    for (const dimension of ["x", "y"] as const) {
+      this.on_transitive_change(this.model.properties.coordinates, () => {
+        const {coordinates} = this.model
+        const ranges = this.plot_view.frame[`${dimension}_ranges`]
+        if (coordinates != null && ![...ranges.values()].includes(coordinates[`${dimension}_target`])) {
+          this.plot_view.invalidate_dataranges = true
+        }
+        this.request_paint()
+      }, {
+        signals: (obj) => obj instanceof CoordinateContext ? [obj[`${dimension}_target_change`]] : [],
+        on_replace: null,
+      })
+    }
     const {x_range_name, y_range_name} = this.model.properties
     this.on_change([x_range_name, y_range_name], () => delete this._coordinates)
     this.connect(this.plot_view.frame.model.change, () => delete this._coordinates)
@@ -334,7 +351,7 @@ export namespace Renderer {
     visible: p.Property<boolean>
     x_range_name: p.Property<string>
     y_range_name: p.Property<string>
-    coordinates: p.Property<CoordinateMapping | null>
+    coordinates: p.Property<CoordinateContext | null>
     propagate_hover: p.Property<boolean>
     context_menu: p.Property<Menu | null>
   }
@@ -355,7 +372,7 @@ export abstract class Renderer extends StyledElement {
       visible:      [ Bool, true ],
       x_range_name: [ Str, "default" ],
       y_range_name: [ Str, "default" ],
-      coordinates:  [ Nullable(Ref(CoordinateMapping)), null ],
+      coordinates:  [ Nullable(Ref(CoordinateContext)), null ],
       propagate_hover: [ Bool, false ],
       context_menu: [ Nullable(Ref(Menu)), null ],
     }))

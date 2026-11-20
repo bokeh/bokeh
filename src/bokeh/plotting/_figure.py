@@ -50,6 +50,7 @@ from ..models import (
     GraphRenderer,
     LayoutProvider,
     Range,
+    Range1d,
     Scale,
     XYPlot,
 )
@@ -226,6 +227,23 @@ class figure(XYPlot, GlyphAPI):
             attrs["y_scale"] = y_scale
         coordinates = CoordinateMapping(**attrs)
         return GlyphAPI(self, coordinates)
+
+    def polar_subplot(self, *, x_target: Range, y_target: Range, **kwargs: Any):
+        """ Embed lightweight polar ranges inside this Cartesian plot.
+
+        Configure the local radial and angular ranges here. The mapping holds
+        only angle and padding settings. Parent tools move the target rectangle.
+        """
+        from ..models.coordinates import PolarSubplot
+        from ._polar_figure import PolarGlyphAPI, process_polar_guides
+
+        for name in ("radial_range", "angular_range"):
+            value = kwargs.get(name)
+            if isinstance(value, (tuple, list)):
+                kwargs[name] = Range1d(*value)
+        context = PolarSubplot(x_target=x_target, y_target=y_target, **kwargs)
+        process_polar_guides(self, context.coordinate_system, context)
+        return PolarGlyphAPI(self, context)
 
     def hexbin(self, x, y, size, orientation="pointytop", palette="Viridis256", line_color=None, fill_color=None, aspect_scale=1, **kwargs):
         ''' Perform a simple equal-weight hexagonal binning.

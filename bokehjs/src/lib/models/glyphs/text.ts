@@ -533,6 +533,10 @@ export class Text extends XYGlyph {
   declare properties: Text.Props
   declare __view_type__: TextView
 
+  override coordinate_error(): string | null {
+    return null
+  }
+
   static {
     this.prototype.default_view = TextView
 

@@ -1,3 +1,5 @@
+import {PolarGlyphAPI, add_polar_guides} from "./polar_glyph_api"
+import {PolarSubplot} from "../models/coordinates/polar_subplot"
 import type {GlyphBuilderAPI} from "./glyph_builder"
 import {GlyphBuilder} from "./glyph_builder"
 import {construct} from "../core/has_props"
@@ -91,6 +93,17 @@ export class SubFigure extends GlyphAPI {
     overrides?: object, alias?: readonly [from: string, to: string]): GlyphRenderer<G> {
     const {coordinates} = this
     return this.parent._glyph(cls, method, positional, args, {coordinates, ...overrides}, alias)
+  }
+}
+
+export class PolarSubFigure extends PolarGlyphAPI {
+  constructor(readonly coordinates: PolarSubplot, readonly parent: Figure) {
+    super()
+  }
+
+  _build_glyph<G extends Glyph>(cls: HasPropsFactory<G>, method: string, positional: NamesOf<G>, args: unknown[],
+    overrides?: object, alias?: readonly [from: string, to: string]): GlyphRenderer<G> {
+    return this.parent._glyph(cls, method, positional, args, {coordinates: this.coordinates, ...overrides}, alias)
   }
 }
 
@@ -335,6 +348,12 @@ export class Figure extends BaseFigure {
   subplot(coordinates: ICoordinateMapping): SubFigure {
     const mapping = CoordinateMapping.create(coordinates)
     return new SubFigure(mapping, this)
+  }
+
+  polar_subplot(attrs: Pick<PolarSubplot.Attrs, "x_target" | "y_target"> & Partial<PolarSubplot.Attrs>): PolarSubFigure {
+    const context = PolarSubplot.create(attrs)
+    add_polar_guides(this, context.coordinate_system, context)
+    return new PolarSubFigure(context, this)
   }
 
   static _get_range(range?: Range | [number, number] | ArrayLike<string>): Range {

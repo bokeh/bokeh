@@ -136,7 +136,9 @@ New features
 
 * Added ``PolarPlot`` and ``polar_figure`` for native polar plotting with
   plot-owned radial and angular ranges, ``PolarMapping`` configuration, polar
-  guides, scatter markers, and local view navigation. The polar plotting API
+  guides, scatter markers, lines, filled patches, trajectories, annular sectors,
+  native polar subplots, text glyphs, data-positioned labels, and local view
+  navigation. The polar plotting API
   exposes supported glyph methods while preserving range property callbacks,
   linking, and serialization. See :ref:`ug_topics_polar` for supported interactions.
 
@@ -160,6 +162,11 @@ Removals
   the plot's ranges and scales, including replacements assigned later.
   Renderer ``coordinates`` still uses ``CoordinateMapping`` for embedded
   Cartesian subplots.
+  ``figure.polar_subplot`` adds lightweight ``PolarSubplot`` source owners
+  with real radial and angular range properties. Mapping configurations remain
+  range-free and fixed at construction. Parent auto-ranging now uses subplot
+  target rectangles instead of local source data. Shared source ranges
+  auto-range over the union of their associated renderers.
   Changing the set of source range objects starts a fresh interaction undo/redo
   history. Updating the bounds of existing ranges keeps that history.
 * Removed ``setter`` from public document, model, source, and protocol patch
@@ -522,6 +529,11 @@ Bug fixes
   objects themselves (:bokeh-issue:`15875`).
 * Fixed ``Patches`` hit testing and hover anchoring for separated and nested
   subpaths, and compositing of translucent polygon outlines.
+* Rectangle selection of line segments includes crossings through selection-box
+  corners and segments tangent to the boundary.
+* The ``prev`` and ``next`` hover policies report coordinates of the endpoint
+  used to position the tooltip.
+
 * Fixed property validation and warning suppression leaking between concurrent sessions (:bokeh-pull:`15548`).
 * ``ColumnDataSource.stream()`` now accepts any mapping of columns, e.g. a
   ``dict[str, list[int]]``, which type checkers previously rejected because

@@ -2,7 +2,7 @@ import {SupportsPathMarking} from "./glyph"
 import {path_segments, trim_path, trace_path, paint_path_markings, hit_path_marking,
         span_path_indices, path_marking_hits_span} from "./marked_path"
 import {XYGlyph, XYGlyphView} from "./xy_glyph"
-import {generic_line_scalar_legend, line_interpolation} from "./utils"
+import {generic_line_scalar_legend, line_interpolation, clip_path_to_sector} from "./utils"
 import type {PointGeometry, SpanGeometry} from "core/geometry"
 import type {Arrayable, Rect} from "core/types"
 import type * as p from "core/properties"
@@ -28,7 +28,7 @@ export class LineView extends XYGlyphView {
   }
 
   protected override _compute_can_use_webgl(): boolean {
-    return this.model.path_markings.length == 0
+    return this.renderer.coordinates.is_separable && this.model.path_markings.length == 0
   }
 
   protected _paint(ctx: Context2d, indices: Int32Array, data?: Partial<Line.Data>): void {
@@ -162,12 +162,13 @@ export class LineView extends XYGlyphView {
   protected override _hit_span(geometry: SpanGeometry): Selection {
     const {sx, sy} = geometry
 
-    if (this.path_markings.size != 0) {
+    if (!this.renderer.coordinates.is_separable || this.path_markings.size != 0) {
       const segments = path_segments(this.sx, this.sy)
       const {start, end} = this._path_marking_insets(0)
       const {direction} = geometry
       const value = direction == "h" ? sx : sy
-      const indices = new Set(span_path_indices(trim_path(segments, start, end), direction, value))
+      const visible = clip_path_to_sector(trim_path(segments, start, end), this.renderer.coordinates)
+      const indices = new Set(span_path_indices(visible, direction, value))
       for (const path_marking of this.path_markings.values()) {
         const index = path_marking_hits_span(path_marking, 0, segments, direction, value)
         if (index != null) {
@@ -238,6 +239,10 @@ export interface Line extends Line.Attrs {}
 export class Line extends XYGlyph {
   declare properties: Line.Props
   declare __view_type__: LineView
+
+  override coordinate_error(): string | null {
+    return null
+  }
 
   static {
     this.prototype.default_view = LineView

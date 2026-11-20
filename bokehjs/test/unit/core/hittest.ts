@@ -25,6 +25,12 @@ describe("hittest module", () => {
         expect(hittest.segment_intersects_rect({x: -5, y: 15}, {x: 15, y: 15}, rect)).to.be.false
       })
 
+      it("should include corner crossings and tangencies", () => {
+        expect(hittest.segment_intersects_rect({x: -5, y: -5}, {x: 15, y: 15}, rect)).to.be.true
+        expect(hittest.segment_intersects_rect({x: -5, y: 5}, {x: 5, y: -5}, rect)).to.be.true
+        expect(hittest.segment_intersects_rect({x: -5, y: 0}, {x: 15, y: 0}, rect)).to.be.true
+      })
+
       it("should handle zero-length segments inside and outside the rectangle", () => {
         expect(hittest.segment_intersects_rect({x: 5, y: 5}, {x: 5, y: 5}, rect)).to.be.true
         expect(hittest.segment_intersects_rect({x: 15, y: 15}, {x: 15, y: 15}, rect)).to.be.false

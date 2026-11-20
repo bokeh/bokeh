@@ -10,7 +10,7 @@ from typing import Unpack
 
 from ...core.enums import RenderLevelType as RenderLevel
 from ...model.model import Model, _ModelInit
-from ..coordinates import CoordinateMapping
+from ..coordinates import CoordinateContext
 from ..dom import DOMNode
 from ..ui.menus import Menu
 from ..ui.ui_element import StyledElement, UIElement, _StyledElementInit
@@ -26,7 +26,7 @@ class RendererGroup(Model):
 class _RendererInit(_StyledElementInit, total=False):
     level: RenderLevel
     visible: bool
-    coordinates: CoordinateMapping | None
+    coordinates: CoordinateContext | None
     x_range_name: str
     y_range_name: str
     group: RendererGroup | None
@@ -39,7 +39,7 @@ class Renderer(StyledElement):
 
     level: RenderLevel = ...
     visible: bool = ...
-    coordinates: CoordinateMapping | None = ...
+    coordinates: CoordinateContext | None = ...
     x_range_name: str = ...
     y_range_name: str = ...
     group: RendererGroup | None = ...
