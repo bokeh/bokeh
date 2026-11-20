@@ -94,6 +94,7 @@ if TYPE_CHECKING:
     from ..application.application import SessionContext, SessionDestroyedCallback
     from ..core.has_props import HasProps, Setter
     from ..core.query import SelectorType
+    from ..core.serialization import DecompressionBudget
     from ..core.types import ID
     from ..events import Event
     from ..model import Model
@@ -530,8 +531,9 @@ class Document:
         '''
         self._apply_json_patch(patch_json)
 
-    def _apply_json_patch(self, patch_json: PatchJson | Serialized[PatchJson], *, setter: Setter | None = None) -> None:
-        deserializer = Deserializer(list(self.models), setter=setter)
+    def _apply_json_patch(self, patch_json: PatchJson | Serialized[PatchJson], *, setter: Setter | None = None,
+            decompression_budget: DecompressionBudget | None = None) -> None:
+        deserializer = Deserializer(list(self.models), setter=setter, decompression_budget=decompression_budget)
 
         try:
             patch: PatchJson = deserializer.deserialize(patch_json)
@@ -583,11 +585,15 @@ side of a communications channel while it was being removed on the other end.\
         gc.collect()
 
     @classmethod
-    def from_json(cls, doc_json: DocJson | Serialized[DocJson]) -> Document:
+    def from_json(cls, doc_json: DocJson | Serialized[DocJson], *,
+            decompression_budget: DecompressionBudget | None = None) -> Document:
         ''' Load a document from JSON.
 
         doc_json (JSON-data) :
             A JSON-encoded document to create a new Document from.
+
+        decompression_budget (DecompressionBudget or None, optional) :
+            Resource accounting for incoming server messages.
 
         Returns:
             Document :
@@ -599,7 +605,7 @@ side of a communications channel while it was being removed on the other end.\
         else:
             doc_json["defs"] = []
 
-        deserializer = Deserializer()
+        deserializer = Deserializer(decompression_budget=decompression_budget)
         doc_struct = deserializer.deserialize(doc_json)
 
         config = doc_struct["config"]
@@ -818,18 +824,22 @@ side of a communications channel while it was being removed on the other end.\
         '''
         self.callbacks.remove_session_callback(callback_obj)
 
-    def replace_with_json(self, json: DocJson | Serialized[DocJson]) -> None:
+    def replace_with_json(self, json: DocJson | Serialized[DocJson], *,
+            decompression_budget: DecompressionBudget | None = None) -> None:
         ''' Overwrite everything in this document with the JSON-encoded
         document.
 
         json (JSON-data) :
             A JSON-encoded document to overwrite this one.
 
+        decompression_budget (DecompressionBudget or None, optional) :
+            Resource accounting for incoming server messages.
+
         Returns:
             None
 
         '''
-        replacement = self.from_json(json)
+        replacement = self.from_json(json, decompression_budget=decompression_budget)
         replacement._destructively_move(self)
 
     def select(self, selector: SelectorType) -> Iterable[Model]:

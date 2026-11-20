@@ -27,6 +27,7 @@ from pathlib import Path
 from queue import Empty, Queue
 from threading import Thread
 from typing import IO
+from unittest.mock import patch
 from urllib.request import urlopen
 
 import pytest
@@ -117,6 +118,14 @@ def test_name() -> None:
 
 def test_help() -> None:
     assert bcss.Serve.help == "Run a Bokeh server hosting one or more applications"
+
+def test_decompression_option_passed_to_server() -> None:
+    parser = argparse.ArgumentParser()
+    command = bcss.Serve(parser=parser)
+    args = parser.parse_args(["--max-decompressed-bytes", "12345"])
+    with patch("bokeh.server.server.Server") as server:
+        command.invoke(args)
+    assert server.call_args.kwargs["max_decompressed_bytes"] == 12345
 
 def test_args() -> None:
     from bokeh.util.strings import nice_join
@@ -394,6 +403,15 @@ def test_args() -> None:
             help    = "Set the Tornado websocket_max_message_size value "
                       "(default: 20MB)",
             default = 20*1024*1024,
+            type    = int,
+        )),
+
+        ('--max-decompressed-bytes', Argument(
+            metavar = 'BYTES',
+            action  = 'store',
+            help    = "Maximum aggregate expanded inline bytes per incoming "
+                      "document message (default: 64 MiB)",
+            default = 64*1024*1024,
             type    = int,
         )),
 

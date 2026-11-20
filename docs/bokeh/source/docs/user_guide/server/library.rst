@@ -3,6 +3,35 @@
 Bokeh server APIs
 =================
 
+.. _ug_server_decompressed_bytes:
+
+Limiting incoming compressed data
+---------------------------------
+
+Incoming ``PATCH-DOC`` and ``PUSH-DOC`` messages have a 64 MiB aggregate
+limit on expanded inline byte values. Bokeh rejects excess output during
+decompression. A separate WebSocket wire-message limit applies to compressed
+data. Set the ASGI wire limit on the ASGI server.
+
+Repeated requests are limited to 64 MiB/s per session and 256 MiB/s per
+server instance. These rates count estimated compressed input plus expanded
+output, including malformed input. Session allowances survive reconnects.
+Bursts allow ``max(2 * max_decompressed_bytes, 64 MiB)`` per session and
+``max(4 * max_decompressed_bytes, 256 MiB)`` per server instance.
+Concurrent expanded data is capped at four times the message limit per
+instance. Each worker process has independent budgets.
+
+For larger incoming documents, set a higher ``max_decompressed_bytes`` value
+in bytes. The sustained rates stay fixed. The ``max_decompressed_bytes``
+keyword works on
+:class:`~bokeh.server.server.Server`,
+:class:`~bokeh.server.tornado.BokehTornado`, and
+:class:`~bokeh.server.asgi.BokehASGI`.
+
+These limits exclude raw binary buffers, total process memory, and data
+retained in document models. An exact-fit message may be rejected if no rate
+or concurrent allowance remains for the end-of-stream check.
+
 ASGI applications
 -----------------
 

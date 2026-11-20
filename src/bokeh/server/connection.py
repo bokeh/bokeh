@@ -22,9 +22,12 @@ log = logging.getLogger(__name__)
 
 from typing import TYPE_CHECKING, Any, Awaitable
 
+# Bokeh imports
+from ..core.serialization import DeserializationLimitError
 from ..protocol import error, ok
 from ..protocol.exceptions import ProtocolError
 from ..protocol.message import Message
+from .limits import DecompressionLimiter, DecompressionResourceError
 
 if TYPE_CHECKING:
     from .session import ServerSession
@@ -38,6 +41,8 @@ __all__ = (
     'ServerConnection',
 )
 
+_DEFAULT_DECOMPRESSION_LIMITER = DecompressionLimiter()
+
 #-----------------------------------------------------------------------------
 # General API
 #-----------------------------------------------------------------------------
@@ -49,10 +54,16 @@ class ServerConnection:
 
     _session: ServerSession | None
 
-    def __init__(self, transport: WebSocketTransport, session: ServerSession) -> None:
+    def __init__(self, transport: WebSocketTransport, session: ServerSession, *,
+            decompression_limiter: DecompressionLimiter | None = None) -> None:
         self._transport = transport
         self._session = session
+        self._decompression_limiter = decompression_limiter if decompression_limiter is not None else _DEFAULT_DECOMPRESSION_LIMITER
         self._session.subscribe(self)
+
+    @property
+    def decompression_limiter(self) -> DecompressionLimiter:
+        return self._decompression_limiter
 
     @property
     def session(self) -> ServerSession:
@@ -85,6 +96,12 @@ class ServerConnection:
                 return await self.session._handle_patch(message, self)
             else:
                 return self.ok(message)
+        except DecompressionResourceError:
+            log.warning("Rejected %s message: decompression rate or capacity limit exceeded", message.msgtype)
+            return self.error(message, "Decompression rate or capacity limit exceeded")
+        except DeserializationLimitError:
+            log.warning("Rejected %s message: maximum decompressed byte limit exceeded", message.msgtype)
+            return self.error(message, "Maximum decompressed byte limit exceeded")
         except Exception:
             log.exception("error handling %s message", message.msgtype)
             return self.error(message, f"Error handling {message.msgtype} message")

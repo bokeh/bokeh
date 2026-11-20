@@ -29,6 +29,7 @@ from bokeh.document import without_document_lock
 from bokeh.events import ConnectionLost
 from bokeh.io import curdoc
 from bokeh.models import Slider
+from bokeh.server.limits import DecompressionLimiter
 
 # Module under test
 import bokeh.server.contexts as bsc # isort:skip
@@ -691,11 +692,12 @@ curdoc().template_variables["thread_id"] = get_ident()
         slider.on_change("value", model_callback)
         session.document.on_change(document_callback)
 
-        def apply_patch(message, doc, *, setter):
+        def apply_patch(message, doc, *, setter, decompression_budget):
             nonlocal apply_thread
             apply_thread = get_ident()
             assert doc is session.document
             assert setter.session is session
+            assert decompression_budget is not None
             slider.value = 1
 
         monkeypatch.setattr("bokeh.server.session.apply_patch_with_origin", apply_patch)
@@ -704,6 +706,8 @@ curdoc().template_variables["thread_id"] = get_ident()
             pass
 
         class Connection:
+            decompression_limiter = DecompressionLimiter(max_decompressed_bytes=1024)
+
             def ok(self, message):
                 assert get_ident() == loop_thread
                 return "ok"

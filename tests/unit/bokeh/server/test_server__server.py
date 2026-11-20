@@ -149,6 +149,11 @@ class HookTestHandler(Handler):
 # General API
 #-----------------------------------------------------------------------------
 
+def test_decompression_option_reaches_tornado(ManagedServerLoop: MSL) -> None:
+    with ManagedServerLoop(Application(), address="127.0.0.1", max_decompressed_bytes=1024) as server:
+        limiter = server._tornado._decompression_limiter
+        assert limiter._max_decompressed_bytes == 1024
+
 @pytest.mark.parametrize("raise_in_context", [False, True])
 @pytest.mark.free_threading
 async def test_managed_server_loop_finishes_shutdown(
