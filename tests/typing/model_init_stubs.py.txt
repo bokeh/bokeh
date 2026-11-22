@@ -1,0 +1,29 @@
+# Copyright (c) Anaconda, Inc., and Bokeh Contributors.
+# All rights reserved. The full license is in the file LICENSE.txt.
+
+# Generated constructors of models (see tools/codegen/inits.py).
+
+from typing import assert_type
+
+from bokeh.inits import CompositeScaleInit, LinearScaleInit, ScaleInit
+from bokeh.models.scales import CategoricalScale, CompositeScale, LinearScale, LogScale, Scale
+
+# Constructors accept properties of models and their bases.
+assert_type(LinearScale(), LinearScale)
+assert_type(LinearScale(name="x", tags=["a", 1]), LinearScale)
+assert_type(CompositeScale(source_scale=LinearScale(), target_scale=LogScale()), CompositeScale)
+
+# Typed dicts can be used to pass properties.
+kwargs: CompositeScaleInit = {"source_scale": LinearScale(), "target_scale": CategoricalScale(), "name": "y"}
+CompositeScale(**kwargs)
+base_kwargs: ScaleInit = {"name": "x"}
+LinearScale(**base_kwargs)
+LinearScale(**LinearScaleInit(syncable=False))
+
+# Unknown properties and invalid values are rejected.
+LinearScale(source_scale=LinearScale())  # mypy: call-arg; pyright: reportCallIssue
+CompositeScale(source_scale=1)  # mypy: arg-type; pyright: reportArgumentType
+LinearScale(name=1)  # mypy: arg-type; pyright: reportArgumentType
+
+# Abstract models can't be constructed (only mypy checks abstract methods without ABCMeta).
+Scale()  # mypy: abstract

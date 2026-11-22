@@ -29,6 +29,8 @@ from tests.support.util.project import TOP_PATH
     "property_descriptors",
     "property_types",
     "property_dataspecs",
+    "model_init_types",
+    "model_init_stubs",
     "model_axes",
     "model_sources",
     "layouts",

@@ -74,7 +74,7 @@ __all__ = (
 #-----------------------------------------------------------------------------
 
 
-class GlyphRenderer(DataRenderer):
+class GlyphRenderer[GlyphType: Glyph](DataRenderer):
     '''
 
     '''

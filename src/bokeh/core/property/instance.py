@@ -58,6 +58,9 @@ class Object[T: object](Property[T, T]):
     """
 
     _instance_type: type[T] | Callable[[], type[T]] | str
+    # Whether the instance type was given by name. Such properties can't be typed
+    # statically, because ``_instance_type`` is resolved lazily (used by tools/codegen).
+    _instance_type_by_name: bool
 
     def __init__(self, instance_type: type[T] | Callable[[], type[T]] | str, default: Init[T] = Undefined, help: str | None = None):
         if not (isinstance(instance_type, (type, str)) or callable(instance_type)):
@@ -67,6 +70,7 @@ class Object[T: object](Property[T, T]):
             self._assert_type(instance_type)
 
         self._instance_type = instance_type
+        self._instance_type_by_name = isinstance(instance_type, str)
 
         super().__init__(default=default, help=help)
 
