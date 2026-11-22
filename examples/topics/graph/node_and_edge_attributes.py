@@ -38,7 +38,7 @@ p = figure(
     x_axis_location=None, y_axis_location=None, tools="", toolbar_location=None,
     background_fill_color="#f8fafc", outline_line_color=None,
 )
-p.grid.visible = False
+p.grids.visible = False
 p.add_tools(HoverTool(renderers=[graph], tooltips=[("Member", "@index"), ("Club", "@club")]))
 p.renderers.append(graph)
 

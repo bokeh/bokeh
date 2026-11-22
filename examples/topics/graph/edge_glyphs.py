@@ -42,8 +42,8 @@ for glyph_type in (Segment, Bezier):
     p = figure(width=340, height=300, x_range=(-0.5, 2.5), y_range=(-1, 2),
                title=glyph_type.__name__, tools="tap,reset", toolbar_location="above",
                background_fill_color="#f8fafc", outline_line_color=None)
-    p.axis.visible = False
-    p.grid.visible = False
+    p.axes.visible = False
+    p.grids.visible = False
     p.toolbar.logo = None
     p.renderers.append(graph)
     plots.append(p)
