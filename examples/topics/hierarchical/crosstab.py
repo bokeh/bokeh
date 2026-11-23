@@ -27,10 +27,10 @@ p = figure(y_range=cats, x_range=(-0.55, 1.02), height=400, width=700, tools=Non
            x_axis_location=None, outline_line_color=None)
 p.grids.grid_line_color = None
 p.yaxis.fixed_location = 0
-p.axes.major_tick_line_color = None
-p.axes.major_label_text_color = None
-p.axes.axis_line_color = "#4a4a4a"
-p.axes.axis_line_width = 6
+p.yaxis.major_tick_line_color = None
+p.yaxis.major_label_text_color = None
+p.yaxis.axis_line_color = "#4a4a4a"
+p.yaxis.axis_line_width = 6
 
 source.data["color"] = [ "#dadada","#dadada", "#4a4a4a", "#dadada"]
 for y in cats:

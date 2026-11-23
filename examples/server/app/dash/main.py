@@ -60,7 +60,7 @@ range_rool.overlay.fill_alpha = 0.2
 select.line('date', 'close', source=source)
 select.add_tools(range_rool)
 select.background_fill_color = "#f5f5f5"
-select.grids.grid_line_color = "white"
+select.xgrid.grid_line_color = "white"
 select.x_range.range_padding = 0.01
 
 layout = column(p, select, sizing_mode="stretch_both", name="line")
