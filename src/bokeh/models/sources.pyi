@@ -194,12 +194,12 @@ class GraphDataSource(DataSource):
     nodes: IndexedDataSource = ...
     edges: IndexedDataSource = ...
 
-type MeshVertices = IndexedDataSource | Mapping[str, Sequence[Any]] | Sequence[Sequence[float]] | npt.NDArray[Any] | pd.DataFrame
+type MeshVertices = IndexedDataSource | DataDictArg | Sequence[Sequence[float]] | npt.NDArray[Any] | pd.DataFrame
 type MeshVertexID = int | np.integer[Any] | str
 type MeshConnectivity = Sequence[MeshVertexID] | npt.NDArray[Any]
 type MeshCellRecord = Mapping[str, Any] | tuple[MeshConnectivity, Mapping[str, Any]]
 type MeshCells = (
-    IndexedDataSource | Mapping[str, Sequence[Any]] | Sequence[MeshVertexID] |
+    IndexedDataSource | DataDictArg | Sequence[MeshVertexID] |
     Sequence[MeshConnectivity | MeshCellRecord] | npt.NDArray[Any] | pd.DataFrame
 )
 

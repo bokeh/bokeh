@@ -1991,11 +1991,12 @@ class MeshDataSource(IndexedDataSource):
     the default ``None``, connectivity uses positional row indices.
 
     IDs are validated on construction and by Bokeh's document validation.
-    Updates to the child sources may temporarily be inconsistent. Hold the
-    document with ``doc.hold("combine")`` before changing an ID and its cell
-    references, then call ``doc.unhold()`` to send them in one document patch.
-    With the default ``invalid_references="error"`` policy, separate patches
-    may expose invalid references and fail a render pass.
+    The server sends child-source changes in separate patches, including held
+    updates. With the default ``invalid_references="error"`` policy, invalid
+    intermediate references fail a render pass. For coordinated ID changes,
+    add new vertices first, update cell references, then remove old vertices.
+    Use ``invalid_references="omit"`` to leave unresolved cells empty until
+    their references become valid.
 
     BokehJS exposes a virtual ``geometry`` field containing Polygon geometries,
     as well as virtual ``xs``, ``ys``, and (when present) ``zs`` fields. These
@@ -2082,6 +2083,8 @@ class MeshDataSource(IndexedDataSource):
 
     @property
     def length(self) -> int:
+        if isinstance(self.cells, RecordDataSource):
+            return len(self.cells.records)
         return getattr(self.cells, "length", 0)
 
 

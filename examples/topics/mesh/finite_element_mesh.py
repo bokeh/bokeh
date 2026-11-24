@@ -2,6 +2,7 @@
 
 .. bokeh-example-metadata::
     :apis: bokeh.models.MeshDataSource, bokeh.plotting.figure.polygons
+    :refs: :ref:`ug_basic_areas_meshes`
     :keywords: mesh, finite element, polygon
 '''
 from math import atan2, cos, hypot, sin, tau
