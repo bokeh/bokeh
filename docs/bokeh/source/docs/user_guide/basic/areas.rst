@@ -372,11 +372,11 @@ Use ``x_field``, ``y_field``, and ``connectivity_field`` for custom column names
 
 Patch, stream, or replace data on the child sources to update a mesh. For
 example, ``mesh.vertices.patch({"x": [(4, 1.25)]})`` moves one shared vertex
-and repaints every dependent cell on Canvas and WebGL. Coordinated ID and
-connectivity changes must be sent in one document patch. Use
-``doc.hold("combine")`` before making the related changes and ``doc.unhold()``
-afterward. A callback alone does not combine separate source events into one
-patch. The completed update must contain valid references. See ``examples/server/app/mesh_updates.py``.
+and repaints every dependent cell on Canvas and WebGL. The server sends
+child-source changes in separate patches, including held updates. With the
+default ``"error"`` policy, invalid intermediate references fail a render pass.
+For coordinated ID changes, add new vertices first, update cell references,
+then remove old vertices. See ``examples/server/app/mesh_updates.py``.
 
 The ordinary field and expression API also works. For example, use
 ``gather(mesh.vertices, "temperature", indices="vertices")`` to access nodal

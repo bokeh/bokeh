@@ -233,6 +233,13 @@ class TestMeshDataSource:
         with pytest.raises(ValueError, match="indices must be integers"):
             bms.MeshDataSource(vertices=[[0, 0]], cells=[[0.5]])
 
+    def test_length_tracks_record_cells(self) -> None:
+        cells = bms.RecordDataSource(records=[dict(vertices=[0]), dict(vertices=[1])])
+        mesh = bms.MeshDataSource(vertices=[[0, 0], [1, 1]], cells=cells)
+        assert mesh.length == 2
+        cells.records = []
+        assert mesh.length == 0
+
     def test_rejects_invalid_vertices(self) -> None:
         with pytest.raises(ValueError, match=r"mesh vertices must be an \(n, 2\) or \(n, 3\) array"):
             bms.MeshDataSource(vertices=[0, 1], cells=[])

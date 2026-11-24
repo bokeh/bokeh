@@ -78,6 +78,10 @@ describe("Mesh rendering", () => {
       vertices.patch({x: [[3, -0.5]]})
       await view.ready
       expect(glyph.screen_rings(0)[0][4]).to.be.similar(rv.xscale.compute(-0.5), 1e-4)
+      vertices.get<number>("x")[3] = -0.75
+      vertices.change.emit() // Vertex edit tools publish their in-place moves this way.
+      await view.ready
+      expect(glyph.screen_rings(0)[0][4]).to.be.similar(rv.xscale.compute(-0.75), 1e-4)
       cells.stream({vertices: [[10, 20, 40]], value: [3], color: ["purple"]})
       renderer.view.filter = IndexFilter.create({indices: [2]})
       await view.ready

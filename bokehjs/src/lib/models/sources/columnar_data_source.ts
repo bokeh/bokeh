@@ -117,6 +117,11 @@ export abstract class ColumnarDataSource extends IndexedDataSource {
     this.connect(this.properties.data.change, data_changed)
     this.connect(this.streaming, data_changed)
     this.connect(this.patching, (indices) => this.data_changed.emit({indices, structural: false}))
+    this.connect(this.change, () => {
+      if (!this._setting_properties) {
+        data_changed()
+      }
+    })
   }
 
   override stream_to(prop: p.Property<Data>, new_data: Data, rollover?: number, options: {sync?: boolean} = {}): void {

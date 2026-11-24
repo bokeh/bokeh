@@ -7,13 +7,16 @@
 from collections.abc import Mapping, Sequence
 from typing import Any, assert_type
 
+import numpy as np
+import pandas as pd
+
 from bokeh.models.glyphs import MultiScatter
 from bokeh.models.layouts import Column, Row
 from bokeh.models.plots import XYPlot
 from bokeh.models.ranges import Range1d
 from bokeh.models.renderers import GlyphRenderer
 from bokeh.models.renderers.tile_renderer import TileRenderer
-from bokeh.models.sources import ColumnDataSource, GeometryDataSource
+from bokeh.models.sources import ColumnDataSource, GeometryDataSource, MeshDataSource
 from bokeh.models.tools import PanTool, Toolbar
 from bokeh.plotting import figure
 
@@ -28,6 +31,9 @@ float_data: Mapping[str, list[float]] = {"x": [1.0, 2.0]}
 source.stream(float_data)
 
 source.stream({"x": 1})  # mypy: dict-item; pyright: reportArgumentType
+
+MeshDataSource(vertices={"x": np.array([0, 1]), "y": pd.Series([0, 1])},
+               cells={"vertices": [[0, 1]], "value": np.array([5])})
 
 # Containers accept containers of subtypes.
 rows: list[Row] = [Row()]
