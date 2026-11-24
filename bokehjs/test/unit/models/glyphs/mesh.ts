@@ -19,6 +19,18 @@ function mesh(by_id = true) {
   })
 }
 
+function rename_vertex(doc: Document, source: MeshDataSource) {
+  const copy = Document.from_json(doc.to_json())
+  const other = copy.get_model_by_id(source.id) as MeshDataSource
+  const events: Parameters<Document["create_json_patch"]>[0] = []
+  copy.on_change((event) => events.push(event))
+  const vertices = other.vertices as ColumnDataSource
+  const cells = other.cells as ColumnDataSource
+  vertices.patch({id: [[0, 100]], x: [[0, -0.5]]})
+  cells.patch({vertices: [[0, [100, 20, 30]], [1, [100, 30, 40]]]})
+  return {copy, events}
+}
+
 describe("Mesh rendering", () => {
   it("resolves connectivity only for its vertex target", () => {
     const source = mesh()
@@ -82,14 +94,7 @@ describe("Mesh rendering", () => {
       const renderer = plot.polygons({source})
       const {view} = await display(plot)
       const doc = plot.document!
-      const copy = Document.from_json(doc.to_json())
-      const other = copy.get_model_by_id(source.id) as MeshDataSource
-      const events: Parameters<Document["create_json_patch"]>[0] = []
-      copy.on_change((event) => events.push(event))
-      const vertices = other.vertices as ColumnDataSource
-      const cells = other.cells as ColumnDataSource
-      vertices.patch({id: [[0, 100]], x: [[0, -0.5]]})
-      cells.patch({vertices: [[0, [100, 20, 30]], [1, [100, 30, 40]]]})
+      const {copy, events} = rename_vertex(doc, source)
       doc.apply_json_patch(copy.create_json_patch([events[0]]))
       const error = await view.ready.then(() => null, (error: unknown) => error)
       expect(error).to.be.instanceof(Error)
@@ -137,14 +142,7 @@ describe("Mesh rendering", () => {
       const renderer = plot.polygons({source})
       const {view} = await display(plot)
       const doc = plot.document!
-      const copy = Document.from_json(doc.to_json())
-      const other = copy.get_model_by_id(source.id) as MeshDataSource
-      const events: Parameters<Document["create_json_patch"]>[0] = []
-      copy.on_change((event) => events.push(event))
-      const other_vertices = other.vertices as ColumnDataSource
-      const other_cells = other.cells as ColumnDataSource
-      other_vertices.patch({id: [[0, 100]], x: [[0, -0.5]]})
-      other_cells.patch({vertices: [[0, [100, 20, 30]], [1, [100, 30, 40]]]})
+      const {copy, events} = rename_vertex(doc, source)
       doc.apply_json_patch(copy.create_json_patch(events))
       await view.ready
       const glyph = view.owner.get_one(renderer).glyph as PolygonsView

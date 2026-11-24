@@ -350,8 +350,9 @@ repeated polygon coordinates.
 .. bokeh-plot:: __REPO__/examples/topics/mesh/mesh.py
     :source-position: above
 
-The names ``geometry``, ``xs``, ``ys`` and ``zs`` are virtual fields on the mesh.
-Read cell columns with those names through ``mesh.cells``.
+The mesh reserves ``geometry``, ``xs``, ``ys`` and ``zs`` for virtual fields.
+The virtual ``zs`` field is available when the vertex source has a z column.
+Read cell columns with reserved names through ``mesh.cells``.
 
 Cells can be triangles, quadrilaterals, or a mixture of polygon sizes. Supply
 connectivity as a two-dimensional NumPy integer array or a list of index

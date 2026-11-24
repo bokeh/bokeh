@@ -3,8 +3,6 @@ import pytest
 
 import bokeh.models.sources as bms
 
-pd = pytest.importorskip("pandas")
-
 
 class _StorageNeutralSource(bms.IndexedDataSource):
     """Exercise non-columnar children without registering a public model."""
@@ -89,9 +87,9 @@ class TestMeshDataSource:
         }
         assert source.length == 2
 
-    @pytest.mark.skipif(pd is None, reason="requires pandas")
     @pytest.mark.parametrize("by_id", [False, True])
     def test_accepts_dataframes_with_custom_field_names(self, by_id: bool) -> None:
+        pd = pytest.importorskip("pandas")
         vertices = pd.DataFrame({
             "Node Index": [10, 20, 30, 40],
             "X": [0.0, 1.0, 1.0, 0.0],
@@ -168,8 +166,8 @@ class TestMeshDataSource:
         with pytest.raises(ValueError, match="mesh connectivity"):
             bms.MeshDataSource(vertices=[[0, 0], [1, 0], [0, 1]], cells=[cell])
 
-    @pytest.mark.skipif(pd is None, reason="requires pandas")
     def test_uses_named_dataframe_index_as_vertex_ids(self) -> None:
+        pd = pytest.importorskip("pandas")
         vertices = pd.DataFrame({"X": [0, 2, 1], "Y": [0, 0, 1]}, index=pd.Index([10, 20, 30], name="Node Index"))
         mesh = bms.MeshDataSource(
             vertices=vertices, cells=[[30, 10, 20]], vertex_id_field="Node Index", x_field="X", y_field="Y",

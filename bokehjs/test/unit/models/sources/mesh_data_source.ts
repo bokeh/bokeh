@@ -116,6 +116,17 @@ describe("MeshDataSource", () => {
     expect(lookup.v_compute(mesh)).to.be.equal([[20, 30], [30, 50]])
   })
 
+  it("rejects a vertex ID column replaced by a shaped array", () => {
+    const vertices = ColumnDataSource.create({data: {id: [11, 12, 13], x: [0, 1, 1], y: [0, 0, 1]}})
+    const mesh = MeshDataSource.create({vertices, cells: [[11, 12, 13]], vertex_id_field: "id", invalid_references: "omit"})
+    const resolve = () => mesh.get_index_field("vertices", vertices)
+    expect(resolve()).to.be.equal([[0, 1, 2]])
+
+    const id = ndarray(new Int32Array([10, 11, 12, 13, 14, 15]), {shape: [3, 2]})
+    vertices.data = {...vertices.data, id}
+    expect(resolve).to.throw(Error, "vertex ID field 'id' must be one-dimensional")
+  })
+
   it("preserves IDs and resolves updates received through document patches", () => {
     const mesh = MeshDataSource.create({
       vertices: {id: [10, 20, 30], x: [0, 2, 1], y: [0, 0, 1]},
@@ -280,6 +291,22 @@ describe("MeshDataSource", () => {
       ys: [0, 2, 2],
       zs: [1, 3, 4],
     })
+  })
+
+  it("reserves zs even when the vertex source has no z field", () => {
+    const vertices = ColumnDataSource.create({data: {x: [0, 1, 1], y: [0, 0, 1]}})
+    const mesh = MeshDataSource.create({vertices, cells: {vertices: [[0, 1, 2]], zs: [42]}})
+
+    expect(mesh.fields().includes("zs")).to.be.false
+    expect(mesh.get_field("zs")).to.be.null
+    expect(Object.hasOwn(mesh.get_record(0), "zs")).to.be.false
+    expect(mesh.get("geometry")).to.be.equal([{type: "Polygon", coordinates: [[[0, 0], [1, 0], [1, 1]]]}])
+
+    vertices.data = {...vertices.data, z: [5, 6, 7]}
+    expect(mesh.fields().includes("zs")).to.be.true
+    expect(mesh.get_field("zs")).to.be.equal([[5, 6, 7]])
+    expect(mesh.get_record(0).zs).to.be.equal([5, 6, 7])
+    expect(mesh.cells.get("zs")).to.be.equal([42])
   })
 
   it("accepts cell records", () => {
