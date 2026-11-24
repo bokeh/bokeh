@@ -13,6 +13,17 @@ import {sorted} from "@bokehjs/core/util/array"
 
 describe("column_data_source module", () => {
 
+  it("emits one data change for a replacement or an explicit in-place edit", () => {
+    const source = ColumnDataSource.create({data: {x: [1]}})
+    const changes: unknown[] = []
+    source.data_changed.connect((change) => changes.push(change))
+    source.data = {x: [2]}
+    expect(changes).to.be.equal([{structural: true}])
+    source.data.x[0] = 3
+    source.change.emit()
+    expect(changes).to.be.equal([{structural: true}, {structural: true}])
+  })
+
   describe("get_row", () => {
     it("should unpack shaped columns independently on first access and cache their rows", () => {
       const first = new ObjectNDArray([0, 1, 2, 3], [2, 2])
