@@ -19,6 +19,7 @@ log = logging.getLogger(__name__)
 #-----------------------------------------------------------------------------
 
 # Standard library imports
+from typing import Any
 
 # Bokeh imports
 from ..types import FactorSeqType, FactorType
@@ -58,6 +59,12 @@ class FactorSeq(SingleParameterizedProperty[FactorSeqType]):
     def __init__(self, default: Init[FactorSeqType] = Intrinsic, *, help: str | None = None) -> None:
         type_param = Either(Seq(L1Factor), Seq(L2Factor), Seq(L3Factor))
         super().__init__(type_param, default=default, help=help)
+
+    def transform(self, value: Any) -> FactorSeqType:
+        value = super().transform(value)
+        if isinstance(value, (list, tuple)) and any(isinstance(factor, list) for factor in value):
+            return [tuple(factor) if isinstance(factor, list) else factor for factor in value]
+        return value
 
 #-----------------------------------------------------------------------------
 # Dev API
