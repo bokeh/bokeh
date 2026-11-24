@@ -10,7 +10,7 @@ import {logger} from "core/logging"
 import type {Dict} from "core/types"
 import {isFunction} from "core/util/types"
 import type {ViewManager} from "core/view_manager"
-import {index} from "embed/standalone"
+import {index} from "embed/views_index"
 
 type KV = {[key: string]: unknown}
 type Context = {index: ViewManager}
@@ -153,7 +153,7 @@ export class CustomJS extends Callback {
    * when assigning `div.txt = "..."` instead of `div.text = "..."`. The error
    * doesn't tell which object refused the attribute, so this is only a hint.
    */
-  protected _explain(error: unknown, obj: Model): unknown {
+  protected _explain(error: unknown, obj: unknown): unknown {
     if (!(error instanceof TypeError) || !/not extensible/i.test(error.message)) {
       return error
     }
