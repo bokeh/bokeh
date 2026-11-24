@@ -2,9 +2,9 @@ import {construct} from "core/has_props"
 import type {HasProps, HasPropsClass, ModelAttrs} from "core/has_props"
 import type * as p from "core/properties"
 import type {Arrayable, Attrs, Data} from "core/types"
+import {zip} from "core/util/array"
 import type {NDArray} from "core/util/ndarray"
 import {get_array_item, get_row, is_NDArray} from "core/util/ndarray"
-import {every} from "core/util/arrayable"
 import {isArrayable, isArrayableOf, isInteger, isNumber, isPlainObject} from "core/util/types"
 import type {Index} from "core/util/templating"
 import {gather_values} from "../expressions/indexed_lookup"
@@ -36,6 +36,9 @@ export namespace MeshDataSource {
 }
 
 export interface MeshDataSource extends MeshDataSource.Attrs {}
+
+const coordinate_fields = ["xs", "ys", "zs"] as const
+type CoordinateField = typeof coordinate_fields[number]
 
 function columns_source(columns: MeshDataSource.Columns): ColumnDataSource {
   const data: Data = {}
@@ -109,14 +112,14 @@ function cell_source(cells: MeshDataSource.Cells, connectivity_field: string, by
     return columns_source(cells as MeshDataSource.Columns)
   }
 
-  const valid_reference = by_id ? is_vertex_id : isInteger
+  const valid_reference: (value: unknown) => value is MeshDataSource.VertexID = by_id ? is_vertex_id : isInteger
   const invalid_reference = by_id ? "mesh connectivity must contain sequences of string or safe integer vertex IDs"
     : "mesh connectivity must contain sequences of integer vertex indices"
   const checked_cell = (cell: unknown): Arrayable<MeshDataSource.VertexID> => {
-    if (!isArrayable(cell) || (is_NDArray(cell) && cell.dimension != 1) || !every(cell, valid_reference)) {
+    if ((is_NDArray(cell) && cell.dimension != 1) || !isArrayableOf(cell, valid_reference)) {
       throw new Error(invalid_reference)
     }
-    return cell as Arrayable<MeshDataSource.VertexID>
+    return cell
   }
   let connectivity: Arrayable<unknown>
   if (is_NDArray(cells)) {
@@ -173,7 +176,8 @@ function cell_source(cells: MeshDataSource.Cells, connectivity_field: string, by
 export class MeshDataSource extends IndexedDataSource {
   declare properties: MeshDataSource.Props
 
-  private _derived = new Map<string, Arrayable>()
+  private _coordinates: Partial<Record<CoordinateField, unknown[][]>> = {}
+  private _geometry: Arrayable | null = null
   private _resolved_indices: Arrayable | null = null
 
   static override create<T extends MeshDataSource>(
@@ -247,8 +251,8 @@ export class MeshDataSource extends IndexedDataSource {
   }
 
   private _invalidate(): void {
-    this._clear_watchers()
-    this._derived.clear()
+    this._coordinates = {}
+    this._geometry = null
     this._resolved_indices = null
   }
 
@@ -292,9 +296,13 @@ export class MeshDataSource extends IndexedDataSource {
       this._resolved_indices = resolved
       return this._resolved_indices
     }
-    const ids = this.vertices.get_field(this.vertex_id_field)
+    const id_field = this.vertex_id_field
+    const ids = this.vertices.get_field(id_field)
     if (ids == null) {
-      throw new Error(`unknown vertex ID field '${this.vertex_id_field}'`)
+      throw new Error(`unknown vertex ID field '${id_field}'`)
+    }
+    if (is_NDArray(ids) && ids.dimension != 1) {
+      throw new Error(`mesh vertex ID field '${id_field}' must be one-dimensional`)
     }
     const rows = new Map<MeshDataSource.VertexID, number>()
     for (let i = 0; i < ids.length; i++) {
@@ -324,8 +332,8 @@ export class MeshDataSource extends IndexedDataSource {
     return this._resolved_indices
   }
 
-  private _coordinate_field(name: "xs" | "ys" | "zs"): Arrayable | null {
-    const cached = this._derived.get(name)
+  private _coordinate_field(name: CoordinateField): unknown[][] | null {
+    const cached = this._coordinates[name]
     if (cached != null) {
       return cached
     }
@@ -341,49 +349,47 @@ export class MeshDataSource extends IndexedDataSource {
     if (indices == null) {
       throw new Error(`unknown connectivity field '${this.connectivity_field}' in ${this.cells}`)
     }
-    const result = gather_values(values, indices)
-    this._derived.set(name, result)
+    // Resolved indices contain one sequence per cell, so gather returns one row per cell.
+    const result = gather_values(values, indices) as unknown[][]
+    this._coordinates[name] = result
     return result
   }
 
   private _geometry_field(): Arrayable {
-    const cached = this._derived.get("geometry")
-    if (cached != null) {
-      return cached
+    if (this._geometry != null) {
+      return this._geometry
     }
     const xs = this._coordinate_field("xs") ?? []
     const ys = this._coordinate_field("ys") ?? []
     const zs = this._coordinate_field("zs")
-    const result = Array.from({length: Math.min(xs.length, ys.length)}, (_, i) => {
-      const cell_xs = xs[i] as Arrayable<number>
-      const cell_ys = ys[i] as Arrayable<number>
-      const cell_zs = zs?.[i] as Arrayable<number> | undefined
-      const ring = Array.from({length: Math.min(cell_xs.length, cell_ys.length)}, (_, j) =>
-        cell_zs == null ? [cell_xs[j], cell_ys[j]] : [cell_xs[j], cell_ys[j], cell_zs[j]],
-      )
+    this._geometry = Array.from({length: Math.min(xs.length, ys.length)}, (_, i) => {
+      // Each axis was gathered with the same connectivity, so the rows have equal lengths.
+      const cell_xs = xs[i]
+      const cell_ys = ys[i]
+      const cell_zs = zs?.[i]
+      const ring = cell_zs == null ? zip(cell_xs, cell_ys) : zip(cell_xs, cell_ys, cell_zs)
       return {type: "Polygon", coordinates: [ring]}
-    }) as Arrayable
-    this._derived.set("geometry", result)
-    return result
+    })
+    return this._geometry
   }
 
   get_field(name: string): Arrayable | null {
     if (name == "geometry") {
       return this._geometry_field()
     }
-    if (name == "xs" || name == "ys" || name == "zs") {
-      return this._coordinate_field(name)
-    }
-    return this.cells.get_field(name)
+    const coordinate = coordinate_fields.find((field) => field == name)
+    return coordinate != null ? this._coordinate_field(coordinate) : this.cells.get_field(name)
   }
 
   get_record(index: Index): {[key: string]: unknown} {
     const i = isNumber(index) ? index : index.index
     const result = {...this.cells.get_record(index)}
     result.geometry = this._geometry_field()[i]
-    for (const name of ["xs", "ys", "zs"] as const) {
+    for (const name of coordinate_fields) {
       const values = this._coordinate_field(name)
-      if (values != null) {
+      if (values == null) {
+        delete result[name]
+      } else {
         result[name] = values[i]
       }
     }
@@ -391,7 +397,10 @@ export class MeshDataSource extends IndexedDataSource {
   }
 
   fields(): string[] {
-    const coordinate_fields = this.vertices.get_field(this.z_field) == null ? ["xs", "ys"] : ["xs", "ys", "zs"]
-    return [...new Set([...this.cells.fields(), "geometry", ...coordinate_fields])]
+    const fields = new Set([...this.cells.fields(), "geometry", ...coordinate_fields])
+    if (this.vertices.get_field(this.z_field) == null) {
+      fields.delete("zs")
+    }
+    return [...fields]
   }
 }

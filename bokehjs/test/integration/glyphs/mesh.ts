@@ -38,8 +38,9 @@ describe("Polygons and mesh", () => {
     const webgl = panel("webgl", "WebGL")
     const {view} = await display(row([canvas.plot, webgl.plot]))
     const renderer = view.owner.get_one(canvas.renderer)
-    const sx = renderer.xscale.compute(13)
-    const sy = renderer.yscale.compute(2)
+    const [cell_x, cell_y] = [13, 2] // Inside the first mesh triangle.
+    const sx = renderer.xscale.compute(cell_x)
+    const sy = renderer.yscale.compute(cell_y)
     mesh.selection_manager.select([renderer], {type: "point", sx, sy}, true)
     await view.ready
     expect(mesh.cells.selected.indices).to.be.equal([0])
