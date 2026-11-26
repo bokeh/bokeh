@@ -79,15 +79,21 @@ export type KeySequence = Infer<typeof KeySequence>
  * optionally with arguments, or with an ad-hoc `action`. If both are given,
  * `action` takes precedence and `command` is only informative.
  */
+/**
+ * The owner of a key binding (e.g. a plot, a tool or a document). Callbacks
+ * (`when` and `action`) are executed with the origin as their object.
+ */
+export type KeyBindingOrigin = Document | Model
+
 export type InternalKeyBinding = {
   description?: string | null
   keys: KeySequence
   command?: string | null
   args?: GivenArgs | null
-  when?: SyncExecutableLike<Model, [], boolean> | null
-  action?: ExecutableLike<Model, [], void> | null
+  when?: SyncExecutableLike<KeyBindingOrigin, [], boolean> | null
+  action?: ExecutableLike<KeyBindingOrigin, [], void> | null
   priority?: number | null
-  origin: Document | Model
+  origin: KeyBindingOrigin
 }
 
 export type KeyModifiers = {

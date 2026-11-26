@@ -244,6 +244,29 @@ describe("ui_event_bus module", () => {
       expect(calls).to.be.equal(["enabled"])
     })
 
+    it("should execute 'when' and 'action' with the binding's origin as the object", async () => {
+      const objects: unknown[] = []
+      const plot = XYPlot.create({
+        x_range: Range1d.create({start: 0, end: 10}),
+        y_range: Range1d.create({start: 0, end: 10}),
+      })
+      plot.key_bindings = [
+        KeyBinding.create({
+          keys: "x",
+          when: (obj) => { objects.push(obj); return true },
+          action: CustomJS.create({args: {objects}, code: "objects.push(cb_obj)"}),
+        }),
+      ]
+      const {view} = await display(plot)
+      ui_event_bus = view.canvas_view.ui_event_bus
+
+      key("x")
+      await wait_for_commands()
+      expect(objects.length).to.be.equal(2)
+      expect(objects[0]).to.be.identical(plot)
+      expect(objects[1]).to.be.identical(plot)
+    })
+
     it("should support any Callback as an action", async () => {
       const plot = XYPlot.create({
         x_range: Range1d.create({start: 0, end: 10}),

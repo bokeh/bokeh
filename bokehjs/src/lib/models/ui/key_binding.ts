@@ -1,10 +1,9 @@
 import {Model} from "../../model"
-import type {Document} from "document"
 import {Callback} from "../callbacks/callback"
 import {CustomJS} from "../callbacks/customjs"
 import type {ExecutableLike, SyncExecutableLike} from "core/util/callbacks"
 import {KeyCombination, KeySequence} from "core/keyboard"
-import type {InternalKeyBinding} from "core/keyboard"
+import type {InternalKeyBinding, KeyBindingOrigin} from "core/keyboard"
 import type {Dict} from "core/types"
 import {isArray} from "core/util/types"
 import type * as p from "core/properties"
@@ -17,8 +16,8 @@ export namespace KeyBinding {
     keys: p.Property<KeyCombination | KeySequence>
     command: p.Property<string | null>
     args: p.Property<Dict<unknown>>
-    when: p.Property<SyncExecutableLike<Model, [], boolean> | null>
-    action: p.Property<ExecutableLike<Model, [], void> | null>
+    when: p.Property<SyncExecutableLike<KeyBindingOrigin, [], boolean> | null>
+    action: p.Property<ExecutableLike<KeyBindingOrigin, [], void> | null>
     priority: p.Property<number>
   }
 }
@@ -55,7 +54,7 @@ export class KeyBinding extends Model {
     }
   }
 
-  to_internal(origin: Document | Model): InternalKeyBinding {
+  to_internal(origin: KeyBindingOrigin): InternalKeyBinding {
     const {description, keys, command, args, when, action, priority} = this
     return {
       description,

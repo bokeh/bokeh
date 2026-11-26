@@ -17,7 +17,6 @@ import {execute, execute_sync} from "./util/callbacks"
 import type {InternalKeyBinding} from "./keyboard"
 import {CommandRegistry} from "./commands"
 import type {GivenArgs} from "./commands"
-import type {Model} from "../model"
 
 import type {TapEvent, PanEvent, PinchEvent, RotateEvent, MoveEvent, KeyModifiers} from "./ui_gestures"
 export type {TapEvent, PanEvent, PinchEvent, RotateEvent, MoveEvent, KeyModifiers} from "./ui_gestures"
@@ -204,8 +203,11 @@ export class UIEventBus {
     this.hit_area.removeEventListener("contextmenu", this.on_context_menu)
     this.hit_area.removeEventListener("wheel", this.on_mouse_wheel)
 
-    document.removeEventListener("keydown", this.on_key_down)
-    document.removeEventListener("keyup", this.on_key_up)
+    this.hit_area.removeEventListener("focus", this.on_focus)
+    this.hit_area.removeEventListener("blur", this.on_blur)
+
+    this.hit_area.removeEventListener("keydown", this.on_key_down)
+    this.hit_area.removeEventListener("keyup", this.on_key_up)
   }
 
   protected readonly _tools: ViewStorage<ToolLike<Tool>> = new Map()
@@ -862,7 +864,6 @@ export class UIEventBus {
 
   on_key_up(event: KeyboardEvent): void {
     const ev = this._key_event(event)
-    const target = this.canvas_view.model
 
     // NOTE: keyup event triggered unconditionally
     this.trigger(this.keyup, ev)
@@ -971,8 +972,8 @@ export class UIEventBus {
       } else {
         for (const binding of prioritized(collected)) {
           if (binding.keys.length-1 == i) {
-            if (this._is_binding_enabled(binding, target)) {
-              this._execute_binding(binding, target)
+            if (this._is_binding_enabled(binding)) {
+              this._execute_binding(binding)
               break
             }
           }
@@ -986,19 +987,19 @@ export class UIEventBus {
     this.commands.try_execute(name, args, (error) => this.notifications.emit(error.message))
   }
 
-  protected _is_binding_enabled(binding: InternalKeyBinding, target: Model): boolean {
-    const {when, action, command} = binding
-    if (when != null && !execute_sync(when, target)) {
+  protected _is_binding_enabled(binding: InternalKeyBinding): boolean {
+    const {when, action, command, origin} = binding
+    if (when != null && !execute_sync(when, origin)) {
       return false
     }
     // bindings referencing commands are only enabled when the command is available
     return action != null || command == null || this.commands.is_enabled(command)
   }
 
-  protected _execute_binding(binding: InternalKeyBinding, target: Model): void {
-    const {action, command, args} = binding
+  protected _execute_binding(binding: InternalKeyBinding): void {
+    const {action, command, args, origin} = binding
     if (action != null) {
-      void execute(action, target)
+      void execute(action, origin)
     } else if (command != null) {
       this._execute_command(command, args ?? {})
     }
