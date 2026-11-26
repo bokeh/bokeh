@@ -5,7 +5,6 @@ import {HasProps} from "core/has_props"
 import {unzip} from "core/util/array"
 import {use_strict} from "core/util/string"
 
-import type {Model} from "../../model"
 import {logger} from "core/logging"
 import type {Dict} from "core/types"
 import {isFunction} from "core/util/types"
@@ -19,8 +18,8 @@ const utils = {delay}
 
 type Context = {index: ViewManager, utils: typeof utils}
 
-type ESFunc = (args: KV, obj: Model, data: KV, context: Context) => Promise<unknown> | unknown
-type JSFunc = (this: Model, obj: Model, data: KV, context: Context) => Promise<unknown> | unknown
+type ESFunc = (args: KV, obj: unknown, data: KV, context: Context) => Promise<unknown> | unknown
+type JSFunc = (this: unknown, obj: unknown, data: KV, context: Context) => Promise<unknown> | unknown
 
 type ESState = {func: ESFunc, module: true}
 type JSState = {func: JSFunc, module: false}
@@ -112,7 +111,7 @@ export class CustomJS<_Args extends unknown[] = [], Ret = unknown> extends Callb
     return this._state
   }
 
-  async execute(obj: Model, data: KV = {}): Promise<Ret> {
+  async execute(obj: unknown, data: KV = {}): Promise<Ret> {
     const {func, module} = await this.state()
     const context = {index, utils}
     try {
@@ -126,7 +125,7 @@ export class CustomJS<_Args extends unknown[] = [], Ret = unknown> extends Callb
     }
   }
 
-  execute_sync(obj: Model, data: KV = {}): Ret {
+  execute_sync(obj: unknown, data: KV = {}): Ret {
     if (this._state == null) {
       throw new Error(`${this.type} needs to be compiled first`)
     }
