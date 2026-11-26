@@ -5,9 +5,11 @@ import type {InternalKeyBinding} from "core/keyboard"
 import type {Command, GivenArgs} from "core/commands"
 import {entries} from "core/util/object"
 import {parse, is_upper_like} from "core/keyboard"
+import {ValuePrinter} from "./printers"
 
 import * as key_css from "styles/keyboard_shortcuts.css"
 import * as icons_css from "styles/icons.css"
+import * as pretty_css from "styles/pretty.css"
 
 import {render, Component} from "preact"
 import type {VNode} from "preact"
@@ -42,6 +44,7 @@ class KeyboardShortcutsPanel extends Component<KeyboardShortcutsProps> {
       return ""
     }
 
+    const printer = new ValuePrinter()
     const elements = bindings.map((binding) => {
       const {keys, command, args, origin} = binding
       const description = describe(binding)
@@ -72,7 +75,7 @@ class KeyboardShortcutsPanel extends Component<KeyboardShortcutsProps> {
           <td class={key_css.description}>{description}</td>
           <td class={key_css.key_sequence}>{seq}</td>
           <td class={key_css.command}>{command != null ? format_command(command, args) : ""}</td>
-          <td class={key_css.origin}>{origin.toString()}</td>
+          <td class={key_css.origin}>{printer.to_html(origin)}</td>
         </tr>
       )
     })
@@ -95,7 +98,7 @@ export class KeyboardShortcutsView extends UIElementView {
   declare model: KeyboardShortcuts
 
   override stylesheets(): StyleSheetLike[] {
-    return [...super.stylesheets(), key_css.default, icons_css.default]
+    return [...super.stylesheets(), key_css.default, icons_css.default, pretty_css.default]
   }
 
   override render(): void {
