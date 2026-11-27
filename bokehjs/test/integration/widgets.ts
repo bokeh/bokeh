@@ -691,7 +691,7 @@ describe("Widgets", () => {
         column([light_dark, w0, w1, w2, w3, w4, w5, w6]),
         column([w5, w6, w7, w8, w9, w10, w11, w12]),
       ]
-      const layout = Row.create({children: w_columns, stylesheets: [":host { background-color: var(--background-color); }"]})
+      const layout = Row.create({children: w_columns})
       await display(layout, [540, 350])
     })
 

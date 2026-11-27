@@ -107,8 +107,5 @@ example = column(
     empty_example,
     spacing=24,
     sizing_mode="stretch_width",
-    stylesheets=["""
-        :host { background-color: var(--background-color); }
-    """],
 )
 show(example)
