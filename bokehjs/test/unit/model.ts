@@ -2,7 +2,7 @@ import {expect} from "#framework/assertions"
 import * as sinon from "sinon"
 
 import {CustomJS} from "@bokehjs/models/callbacks/customjs"
-import {Model} from "@bokehjs/model"
+import {DataModel, Model} from "@bokehjs/model"
 import type {CallbackPolicy} from "@bokehjs/model"
 import type * as p from "@bokehjs/core/properties"
 import {delay} from "@bokehjs/core/util/defer"
@@ -78,6 +78,20 @@ describe("Model objects", () => {
 
     it("should have empty tags", () => {
       expect(m.tags).to.be.equal([])
+    })
+
+    it("includes user_data in its references", () => {
+      class Params extends DataModel {}
+
+      const m = Some0Model.create()
+      expect(m.user_data).to.be.null
+
+      const params = Params.create()
+      m.user_data = params
+      expect(m.references().has(params)).to.be.true
+
+      m.user_data = null
+      expect(m.references().has(params)).to.be.false
     })
 
     it("should have empty _js_property_callbacks", () => {

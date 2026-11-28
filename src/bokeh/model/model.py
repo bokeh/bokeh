@@ -401,6 +401,11 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
 
     """)
 
+    user_data = Nullable(Instance("bokeh.model.DataModel"), help="""
+    Optional user-supplied data associated with this model. The data model
+    travels with this model when it is included in a document.
+    """)
+
     _js_event_callbacks = Dict(String, List(Instance("bokeh.models.callbacks.Callback")))
 
     _js_property_callbacks = Dict(String, List(Instance("bokeh.models.callbacks.Callback")))

@@ -231,6 +231,7 @@ describe("document/defs module", () => {
         "_subscribed_changes",
         "_subscribed_events",
         "syncable",
+        "user_data",
       ]
 
       const cds_props = [

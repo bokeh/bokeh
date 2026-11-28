@@ -8,6 +8,9 @@ Bokeh version ``4.0.0`` is a major milestone of the Bokeh project.
 New features
 ------------
 
+* Added ``Model.user_data`` to attach an optional user-defined
+  :class:`~bokeh.model.DataModel` to any model and include it in the model's
+  document. This also works for plots displayed with ``show(plot)``.
 * Added explicit immediate delivery and configurable throttling, debouncing,
   and committed-only delivery to ``Model.on_change()`` and
   ``Model.js_on_change()`` callbacks.

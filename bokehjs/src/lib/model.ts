@@ -51,6 +51,7 @@ export namespace Model {
 
   export type Props = HasProps.Props & {
     tags: p.Property<unknown[]>
+    user_data: p.Property<DataModel | null>
     name: p.Property<string | null>
     syncable: p.Property<boolean>
   } & Internal
@@ -326,3 +327,7 @@ export abstract class Model extends HasProps {
 }
 
 export abstract class DataModel extends Model {}
+
+Model.define<Model.Props>(({Nullable, Ref}) => ({
+  user_data: [ Nullable(Ref(DataModel)), null ],
+}))
