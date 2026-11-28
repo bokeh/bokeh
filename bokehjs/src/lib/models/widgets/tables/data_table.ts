@@ -416,7 +416,7 @@ export class DataTableView extends WidgetView {
     const pinning: NonNullable<GridOption<Column<Item>>["pinning"]> = {}
 
     if (frozen_columns != null && frozen_columns > 0) {
-      pinning.columns = {left: frozen_columns}
+      pinning.columns = {left: frozen_columns - 1}
     }
 
     if (frozen_rows != null && frozen_rows !== 0) {
