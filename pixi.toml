@@ -345,6 +345,7 @@ test-docs = "pytest tests/docs"
 verify-types = "python tools/ci/verify_types.py"
 test = "pytest"
 build-docs = "bash tools/ci/build_docs.sh"
+build-docs-with-markdown = "bash tools/ci/build_docs.sh all"
 install-browser = "python -m playwright install --only-shell chromium"
 # Squash-merge a PR (number, URL or branch; default: the current branch).
 merge = "python tools/scripts/squash_merge.py"
