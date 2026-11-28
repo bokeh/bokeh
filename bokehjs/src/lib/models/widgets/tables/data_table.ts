@@ -28,12 +28,6 @@ import type {PatchSet} from "core/patching"
 
 import tables_css, * as tables from "styles/widgets/tables.css"
 import slickgrid_css from "styles/widgets/slickgrid.css"
-import Sortable from "sortablejs"
-
-// Explicitly attach it to the window so SlickGrid can see it
-if (typeof window != "undefined") {
-  (window as any).Sortable = Sortable
-}
 
 export const AutosizeModes = {
   fit_columns: "FCV" as const,
@@ -405,13 +399,22 @@ export class DataTableView extends WidgetView {
       }
     }
 
-    let frozen_row = -1
-    let frozen_bottom = false
+    this.data = new TableDataProvider(this.model.source, this.model.view)
+
     const {frozen_rows, frozen_columns} = this.model
-    const frozen_column = frozen_columns == null ? -1 : frozen_columns-1
-    if (frozen_rows != null) {
-      frozen_bottom = frozen_rows < 0
-      frozen_row = Math.abs(frozen_rows)
+
+    const pinning: NonNullable<GridOption<Column<Item>>["pinning"]> = {}
+
+    if (frozen_columns != null && frozen_columns > 0) {
+      pinning.columns = {left: frozen_columns}
+    }
+
+    if (frozen_rows != null && frozen_rows !== 0) {
+      const n = Math.abs(frozen_rows)
+      const len = this.data.getLength()
+      pinning.rows = frozen_rows > 0
+        ? {top: range(0, Math.min(n, len))}
+        : {bottom: range(Math.max(0, len - n), len)}
     }
 
     const options: GridOption<Column<Item>> = {
@@ -423,9 +426,7 @@ export class DataTableView extends WidgetView {
       autoEdit: this.model.auto_edit,
       autoHeight: false,
       rowHeight: this.model.row_height,
-      frozenColumn: frozen_column,
-      frozenRow: frozen_row,
-      frozenBottom: frozen_bottom,
+      pinning,
       explicitInitialization: false,
       multiSelect: this.model.multi_selectable,
       shadowRoot: this.shadow_el,
@@ -433,7 +434,6 @@ export class DataTableView extends WidgetView {
       viewportSwitchToScrollModeWidthPercent: 100,
     }
 
-    this.data = new TableDataProvider(this.model.source, this.model.view)
     this.grid = new SlickGrid(this.wrapper_el, this.data, columns, options)
 
     if (this.autosize == AutosizeModes.fit_viewport) {
