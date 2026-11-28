@@ -150,6 +150,15 @@ Removals
   Cartesian subplots.
   Changing the set of source range objects starts a fresh interaction undo/redo
   history. Updating the bounds of existing ranges keeps that history.
+* Removed ``setter`` from public document, model, source, and protocol patch
+  methods. Property changes no longer invoke overrides of ``Model.trigger()``.
+  Incoming patches no longer invoke overrides of ``Document.apply_json_patch()``,
+  ``Document.add_root()``, ``Document.remove_root()``, ``Document.set_title()``,
+  ``HasProps.set_from_json()``, or data source ``stream()``, ``patch()``, and
+  ``replace()`` methods. Use ``Model.on_change()`` to observe property changes.
+  Integrations that need to identify their own incoming patches can pass a
+  ``Setter()`` to ``Document._apply_json_patch()`` and compare
+  the resulting event's ``setter`` with the same instance to suppress echoes.
 
 * Removed support for Python 3.12. Bokeh now requires Python 3.13 or newer.
 

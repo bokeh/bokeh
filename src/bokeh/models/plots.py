@@ -100,8 +100,8 @@ from .ui import StyledElement
 if TYPE_CHECKING:
     import xyzservices
 
-    from ..core.has_props import Setter
     from ..core.types import ID
+    from ..document.origin import Setter
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -146,14 +146,14 @@ class Plot(LayoutDOM):
             raise RuntimeError("Plot.coordinate_system is a readonly property. Set it during construction")
         super().apply_theme(property_values)
 
-    def set_from_json(self, name: str, value: Any, *, setter: Setter | None = None) -> None:
+    def _set_from_json(self, name: str, value: Any, *, setter: Setter | None = None) -> None:
         # Deserialization binds the initial mapper before its default is read.
         # Later protocol patches must respect the construction-time choice.
         if name == "coordinate_system" and any(name in values for values in (
             self._property_values, self._materialized_defaults, self._materialized_themed_defaults,
         )):
             raise RuntimeError("Plot.coordinate_system is a readonly property. Set it during construction")
-        super().set_from_json(name, value, setter=setter)
+        super()._set_from_json(name, value, setter=setter)
 
     def select(self, *args, **kwargs) -> Many[Model]:
         ''' Query this object and all of its references for objects that
