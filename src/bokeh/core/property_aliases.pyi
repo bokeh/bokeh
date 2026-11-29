@@ -79,7 +79,13 @@ class TextAnchor(Property[TextAnchorType]): ...
 type BorderRadiusType = PixelsType | tuple[PixelsType, PixelsType, PixelsType, PixelsType] | Corners[PixelsType]
 class BorderRadius(Property[BorderRadiusType]): ...
 
-type PaddingType = PixelsType | tuple[PixelsType, PixelsType] | XY[PixelsType] | tuple[PixelsType, PixelsType, PixelsType, PixelsType] | Corners[PixelsType]
+type PaddingType = (
+    PixelsType |
+    tuple[PixelsType, PixelsType] |
+    XY[PixelsType] |
+    tuple[PixelsType, PixelsType, PixelsType, PixelsType] |
+    LRTB[PixelsType]
+)
 class Padding(Property[PaddingType]): ...
 
 type GridSpacingType = PixelsType | tuple[PixelsType, PixelsType]

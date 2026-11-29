@@ -71,9 +71,8 @@ grid(p1)  # mypy: call-overload; pyright: reportCallIssue,reportArgumentType
 
 # GridPlot accepts its own properties.
 GridPlot(children=[(p1, 0, 0), (p2, 0, 1, 1, 1)], toolbar_location=None)
-
-# KNOWN GAP: aliased properties, like spacing, are declared with property types instead of value types in stubs.
-GridPlot(spacing=5)  # KNOWN GAP # mypy: arg-type; pyright: reportArgumentType
+GridPlot(spacing=5, rows="auto", cols=["1fr", "2fr"])
+GridPlot(spacing=(5, 10))
 GridPlot(children=[(p1, 0)])  # mypy: list-item; pyright: reportArgumentType
 GridPlot(x_range=None)  # mypy: call-arg; pyright: reportCallIssue
 

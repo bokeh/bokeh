@@ -31,11 +31,10 @@ from ..core.enums import (
     TeXDisplayType as TeXDisplay,
 )
 from ..core.property_aliases import (
-    Anchor,
-    BorderRadius,
-    BorderRadiusType,
-    Padding,
-    TextAnchor,
+    AnchorType as Anchor,
+    BorderRadiusType as BorderRadius,
+    PaddingType as Padding,
+    TextAnchorType as TextAnchor,
 )
 from ..core.property_mixins import (
     BackgroundFillProps,
@@ -499,7 +498,7 @@ class _RectInit(_XYGlyphInit, _LinePropsInit, _FillPropsInit, _HatchPropsInit, t
     width: DistanceSpec
     height: DistanceSpec
     angle: AngleSpec
-    border_radius: BorderRadiusType
+    border_radius: BorderRadius
     dilate: bool
 
 class Rect(XYGlyph, LineProps, FillProps, HatchProps):
@@ -510,7 +509,7 @@ class Rect(XYGlyph, LineProps, FillProps, HatchProps):
     width: DistanceSpec = ...
     height: DistanceSpec = ...
     angle: AngleSpec = ...
-    border_radius: BorderRadiusType = ...
+    border_radius: BorderRadius = ...
     dilate: bool = ...
 
 class _ScatterInit(_MarkerInit, total=False):

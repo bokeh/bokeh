@@ -14,6 +14,7 @@ from .._types import Datetime, TextLike
 from ..core.enums import (
     AlignType as Align,
     AutoType as Auto,
+    AxisLabelStandoffModeType as AxisLabelStandoffMode,
     LabelOrientationType as LabelOrientation,
 )
 from ..core.property_aliases import (
@@ -104,6 +105,7 @@ class _AxisInit(_GuideRendererInit, _AxisLabelTextInit, _AxisLabelBackgroundFill
     formatter: TickFormatter
     axis_label: TextLike | None
     axis_label_standoff: int
+    axis_label_standoff_mode: AxisLabelStandoffMode
     axis_label_orientation: LabelOrientation | float
     axis_label_align: Align
     axis_label_padding: Padding
@@ -136,6 +138,7 @@ class Axis(GuideRenderer, AxisLabelText, AxisLabelBackgroundFill, AxisLabelBackg
     formatter: TickFormatter = ...
     axis_label: TextLike | None = ...
     axis_label_standoff: int = ...
+    axis_label_standoff_mode: AxisLabelStandoffMode = ...
     axis_label_orientation: LabelOrientation | float = ...
     axis_label_align: Align = ...
     axis_label_padding: Padding = ...
