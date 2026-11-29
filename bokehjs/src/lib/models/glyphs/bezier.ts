@@ -71,7 +71,7 @@ export class BezierView extends GlyphView {
 
       if (this.path_markings.size != 0) {
         const segments = cubic_path(sx0_i, sy0_i, scx0_i, scy0_i, scx1_i, scy1_i, sx1_i, sy1_i)
-        const {start, end} = this._path_marking_insets(i)
+        const {start, end} = this._path_marking_insets(i, segments)
         if (this.visuals.line.doit) {
           ctx.beginPath()
           trace_path(ctx, trim_path(segments, start, end))
@@ -100,7 +100,7 @@ export class BezierView extends GlyphView {
     const hit_dilation = this.model.hit_dilation
     for (let i = 0; i < this.data_size; i++) {
       const segments = this.screen_path(i)
-      const {start, end} = this._path_marking_insets(i)
+      const {start, end} = this._path_marking_insets(i, segments)
       const threshold = path_hit_threshold(this.line_width.get(i), hit_dilation)
       const shaft = trim_path(segments, start, end).some(segment => dist_to_segment(point,
         {x: segment.sx0, y: segment.sy0}, {x: segment.sx1, y: segment.sy1}) < threshold)
@@ -117,7 +117,7 @@ export class BezierView extends GlyphView {
     const indices: number[] = []
     for (let i = 0; i < this.data_size; i++) {
       const segments = this.screen_path(i)
-      const {start, end} = this._path_marking_insets(i)
+      const {start, end} = this._path_marking_insets(i, segments)
       if (span_path_indices(trim_path(segments, start, end), geometry.direction, value).length != 0 ||
           [...this.path_markings.values()].some(path_marking => path_marking_hits_span(path_marking, i, segments, geometry.direction, value) != null)) {
         indices.push(i)
@@ -130,7 +130,7 @@ export class BezierView extends GlyphView {
     const indices: number[] = []
     for (let i = 0; i < this.data_size; i++) {
       const segments = this.screen_path(i)
-      const {start, end} = this._path_marking_insets(i)
+      const {start, end} = this._path_marking_insets(i, segments)
       if (trim_path(segments, start, end).some(segment => segment_intersects_rect(
         {x: segment.sx0, y: segment.sy0}, {x: segment.sx1, y: segment.sy1}, geometry)) ||
           [...this.path_markings.values()].some(path_marking => path_marking_hits_rect(path_marking, i, segments, geometry) != null)) {

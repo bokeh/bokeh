@@ -79,38 +79,40 @@ def get_graph_kwargs(node_source: GraphNodes, edge_source: GraphEdges, **kwargs:
             kwargs["node_marker"] = marker
 
     ## node stuff
-    node_visuals = pop_visuals(marker_type, kwargs, prefix="node_")
+    node_visuals = pop_visuals(marker_type, kwargs, prefix="node_", use_model_defaults=True)
 
     if any(x.startswith('node_selection_') for x in kwargs):
-        snode_visuals = pop_visuals(marker_type, kwargs, prefix="node_selection_", defaults=node_visuals)
+        snode_visuals = pop_visuals(marker_type, kwargs, prefix="node_selection_", defaults=node_visuals, use_model_defaults=True)
     else:
         snode_visuals = None
 
     if any(x.startswith('node_hover_') for x in kwargs):
-        hnode_visuals = pop_visuals(marker_type, kwargs, prefix="node_hover_", defaults=node_visuals)
+        hnode_visuals = pop_visuals(marker_type, kwargs, prefix="node_hover_", defaults=node_visuals, use_model_defaults=True)
     else:
         hnode_visuals = None
 
-    mnode_visuals = pop_visuals(marker_type, kwargs, prefix="node_muted_", defaults=node_visuals, override_defaults={'alpha':0.2})
+    mnode_visuals = pop_visuals(marker_type, kwargs, prefix="node_muted_", defaults=node_visuals,
+                               override_defaults={'alpha':0.2}, use_model_defaults=True)
 
-    nsnode_visuals = pop_visuals(marker_type, kwargs, prefix="node_nonselection_", defaults=node_visuals)
+    nsnode_visuals = pop_visuals(marker_type, kwargs, prefix="node_nonselection_", defaults=node_visuals, use_model_defaults=True)
 
     ## edge stuff
-    edge_visuals = pop_visuals(MultiLine, kwargs, prefix="edge_")
+    edge_visuals = pop_visuals(MultiLine, kwargs, prefix="edge_", use_model_defaults=True)
 
     if any(x.startswith('edge_selection_') for x in kwargs):
-        sedge_visuals = pop_visuals(MultiLine, kwargs, prefix="edge_selection_", defaults=edge_visuals)
+        sedge_visuals = pop_visuals(MultiLine, kwargs, prefix="edge_selection_", defaults=edge_visuals, use_model_defaults=True)
     else:
         sedge_visuals = None
 
     if any(x.startswith('edge_hover_') for x in kwargs):
-        hedge_visuals = pop_visuals(MultiLine, kwargs, prefix="edge_hover_", defaults=edge_visuals)
+        hedge_visuals = pop_visuals(MultiLine, kwargs, prefix="edge_hover_", defaults=edge_visuals, use_model_defaults=True)
     else:
         hedge_visuals = None
 
-    medge_visuals = pop_visuals(MultiLine, kwargs, prefix="edge_muted_", defaults=edge_visuals, override_defaults={'alpha':0.2})
+    medge_visuals = pop_visuals(MultiLine, kwargs, prefix="edge_muted_", defaults=edge_visuals,
+                               override_defaults={'alpha':0.2}, use_model_defaults=True)
 
-    nsedge_visuals = pop_visuals(MultiLine, kwargs, prefix="edge_nonselection_", defaults=edge_visuals)
+    nsedge_visuals = pop_visuals(MultiLine, kwargs, prefix="edge_nonselection_", defaults=edge_visuals, use_model_defaults=True)
 
     ## node stuff
     node_kwargs = _prefixed_kwargs(marker_type, kwargs, "node_")

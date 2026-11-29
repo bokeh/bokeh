@@ -32,6 +32,7 @@ import type {GlyphRendererView} from "../renderers/glyph_renderer"
 import type {IndexedDataSource} from "../sources/indexed_data_source"
 import {PathPlacement} from "../graphics/path_placement"
 import {Float, List, NonNegative, Ref} from "core/kinds"
+import type {PathSegment} from "./marked_path"
 import type {BaseGLGlyph, BaseGLGlyphConstructor} from "./webgl/base"
 
 const {abs, ceil, max} = Math
@@ -107,12 +108,12 @@ export abstract class GlyphView extends DOMComponentView {
     await build_views(this.path_markings, models, {parent: this})
   }
 
-  protected _path_marking_insets(i: number): {start: number, end: number} {
+  protected _path_marking_insets(i: number, segments?: PathSegment[]): {start: number, end: number} {
     let start = 0
     let end = 0
 
     for (const path_marking of this.path_markings.values()) {
-      const inset = path_marking.shaft_inset(i)
+      const inset = path_marking.shaft_inset(i, segments)
       if (path_marking.node == "start") {
         start = max(start, inset)
       } else if (path_marking.node == "end") {
