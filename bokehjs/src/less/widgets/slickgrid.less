@@ -25,9 +25,15 @@
   background-image: none;
 }
 
+// Only the bare selector sets the border, so slickgrid's own two-class rule
+// (`.slick-header-column.slick-state-default`, silver separator) still wins,
+// as `.ui-state-default` did in v5.
+.slick-header-column {
+  border-right: var(--border-width) var(--border-style) transparent;
+}
+
 .slick-header-column,
 .slick-header-column.slick-state-default {
-  border-right: var(--border-width) var(--border-style) transparent;
   background-color: var(--background-color);
   background-image: none;
 }
