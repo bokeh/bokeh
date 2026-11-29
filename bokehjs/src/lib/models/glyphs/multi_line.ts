@@ -79,7 +79,7 @@ export class MultiLineView extends GlyphView {
 
     for (const i of indices) {
       const segments = path_segments(sxs.get(i), sys.get(i))
-      paint_line_path(ctx, this.visuals.line, i, segments, this.path_markings.values(), this._path_marking_insets(i))
+      paint_line_path(ctx, this.visuals.line, i, segments, this.path_markings.values(), this._path_marking_insets(i, segments))
     }
   }
 
@@ -99,8 +99,9 @@ export class MultiLineView extends GlyphView {
     const hits: Map<number, number[]> = new Map()
     for (let i = 0, end = this.sxs.length; i < end; i++) {
       const threshold = min(shortest, path_hit_threshold(this.line_width.get(i), hit_dilation))
-      const hit = hit_line_path(point, i, this.screen_path(i), threshold, hit_dilation,
-        this.path_markings.values(), this._path_marking_insets(i))
+      const segments = this.screen_path(i)
+      const hit = hit_line_path(point, i, segments, threshold, hit_dilation,
+        this.path_markings.values(), this._path_marking_insets(i, segments))
       if (hit != null) {
         shortest = hit.distance
         hits.set(i, [hit.index])
@@ -123,7 +124,7 @@ export class MultiLineView extends GlyphView {
         continue
       }
 
-      const {start, end} = this._path_marking_insets(i)
+      const {start, end} = this._path_marking_insets(i, segments)
       const visible = trim_path(segments, start, end)
       const points = new Set(span_path_indices(visible, geometry.direction, val))
 
@@ -152,7 +153,7 @@ export class MultiLineView extends GlyphView {
         continue
       }
 
-      const {start, end} = this._path_marking_insets(i)
+      const {start, end} = this._path_marking_insets(i, segments)
       const visible = trim_path(segments, start, end)
       const points = new Set<number>()
 

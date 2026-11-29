@@ -86,27 +86,30 @@ The following example supplies explicit quadratic Bézier paths between nodes:
 Directed edges
 --------------
 
-Add arrowheads to a graph's ``MultiLine`` edge renderer with
-:meth:`~bokeh.models.GlyphRenderer.add_path_marking`:
+Set ``directed=True`` when constructing a ``GraphRenderer`` or calling
+``figure.graph()``. ``from_networkx()`` infers this setting from a NetworkX
+``DiGraph``. Directed edges get arrowheads and are trimmed at the boundaries
+of circular ``Scatter`` or ``Circle`` nodes. This includes node sizes supplied
+from source fields and ``Circle`` radii in data units. Trimming is resolved in
+screen space as the graph is drawn, so size changes and zoom do not require
+updates to the edge source.
+
+Use ``node_`` and ``edge_`` keyword arguments with ``from_networkx()`` to
+style its glyphs. Other keyword arguments still go to the layout function.
+For conflicting names, pass layout arguments in ``layout_kwargs``. A regular
+NetworkX ``Graph`` remains undirected unless ``directed=True`` is supplied.
 
 .. code-block:: python
 
-    graph.edge_renderer.add_path_marking(
-        NormalHead(size=12),
-        at="end", inset="end_inset",
-    )
+    graph = p.graph(nodes, edges, layout, directed=True, node_size="size")
 
-Store ``end_inset`` in the edge data source. For circular ``Scatter`` nodes,
-set each edge's inset to half its target node's screen-pixel ``size`` plus
-the desired gap. If node sizes change, update these edge values as well.
-Path markings do not automatically look up the target node's geometry.
-Arrowheads follow the final tangent of sampled edge paths, and the shaft
-stops behind each head. Other node shapes require their own boundary-distance
-calculation.
+The default arrowhead inherits the active edge line color and alpha, including
+selection and hover states. Noncircular node glyphs still get arrowheads, but
+their edges are not trimmed. For custom arrowheads or node shapes, use
+:meth:`~bokeh.models.GlyphRenderer.add_path_marking` with explicit insets.
 
-This example uses a client-side callback to keep arrow tips outside resizing
-nodes, including on curved feedback edges. It also uses state-specific markings
-to match the selected and nonselected edge visuals:
+This example changes node sizes with a client-side callback. The arrow tips
+follow the node boundaries, including on curved feedback edges:
 
 .. bokeh-plot:: __REPO__/examples/topics/graph/directed_graph.py
     :source-position: above

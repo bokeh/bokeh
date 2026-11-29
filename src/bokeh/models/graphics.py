@@ -95,6 +95,11 @@ class PathPlacement(Model):
     This can be a fixed value or a field in the glyph renderer's data source.
     """)
 
+    node_boundary = Enum("none", "start", "end", default="none", help="""
+    Resolve a graph edge endpoint from the rendered node boundary. Other path
+    renderers ignore this setting.
+    """)
+
     angle = AngleSpec(default=0, help="""
     Counterclockwise rotation from the direction selected by angle_reference.
     A source field can supply a different angle for each path.
