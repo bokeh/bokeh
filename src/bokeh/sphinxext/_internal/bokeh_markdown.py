@@ -65,6 +65,11 @@ __all__ = (
 #: builder name first, and by builder format second.
 MARKDOWN_FORMAT = "markdown"
 
+# The priority for a "build-finished" handler that has to run before those of
+# sphinx_llm, which have the priorities 100 and 101. Sphinx calls handlers with
+# a lower priority first; the default is 500.
+PRIORITY_BEFORE_SPHINX_LLM = 50
+
 # -----------------------------------------------------------------------------
 # General API
 # -----------------------------------------------------------------------------
@@ -114,17 +119,13 @@ def setup(app: Any) -> SphinxParallelSpec:
         app.add_node(node, override=True, **{MARKDOWN_FORMAT: handlers})
 
     app.connect("build-finished", _fail_on_warnings)
-    app.connect("build-finished", _exclude_pages_without_sitemap_entry, priority=_BEFORE_SPHINX_LLM)
+    app.connect("build-finished", _exclude_pages_without_sitemap_entry, priority=PRIORITY_BEFORE_SPHINX_LLM)
 
     return PARALLEL_SAFE
 
 # -----------------------------------------------------------------------------
 # Private API
 # -----------------------------------------------------------------------------
-
-
-# sphinx_llm writes llms.txt in a "build-finished" handler with priority 101
-_BEFORE_SPHINX_LLM = 50
 
 
 def _exclude_pages_without_sitemap_entry(app: Any, exception: Exception | None) -> None:

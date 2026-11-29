@@ -133,6 +133,10 @@ __all__ = (
     "setup",
 )
 
+#: provides the ``bokeh-tree`` role
+BOKEH_ROLES = "bokeh.sphinxext._internal.bokeh_roles"
+
+
 class _PlotTiming(NamedTuple):
     total: float
     evaluate: float
@@ -148,10 +152,6 @@ class _PlotSphinxSpec(SphinxParallelSpec):
 # -----------------------------------------------------------------------------
 # General API
 # -----------------------------------------------------------------------------
-
-#: provides the ``bokeh-tree`` role
-_BOKEH_ROLES = "bokeh.sphinxext._internal.bokeh_roles"
-
 
 class autoload_script(nodes.General, nodes.Element):
 
@@ -258,7 +258,7 @@ class BokehPlotDirective(BokehDirective):
         set_source_info(self, only)
 
         repo_path = _repo_path(path) if self.arguments else None
-        if repo_path is not None and _BOKEH_ROLES in self.env.config.extensions:
+        if repo_path is not None and BOKEH_ROLES in self.env.config.extensions:
             text = f"The plot at this position is not part of this Markdown page. Its source code is :bokeh-tree:`{repo_path}`."
             only += self.parse(text, "<bokeh-content>")
         else:

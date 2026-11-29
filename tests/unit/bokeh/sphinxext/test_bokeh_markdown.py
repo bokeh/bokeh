@@ -13,7 +13,8 @@ from docutils.utils import new_document
 from sphinx.application import Sphinx
 from sphinx.environment import CONFIG_OK
 
-from bokeh.palettes import Blues8, viridis
+import bokeh.palettes
+from bokeh.palettes import Blues8, Category20_20, viridis
 from bokeh.sphinxext._internal.bokeh_dataframe import _dataframe_markdown
 from bokeh.sphinxext._internal.bokeh_markdown import (
     _fail_on_warnings,
@@ -73,7 +74,9 @@ def test_release_template_links_to_the_sri_hashes() -> None:
 
 @pytest.mark.parametrize("palette, expected", [
     (Blues8, ", ".join(f"`{color}`" for color in Blues8)),
-    # long palettes are abbreviated
+    # the middle colors of a categorical palette can not be derived from the others
+    (Category20_20, ", ".join(f"`{color}`" for color in Category20_20)),
+    # only the large palettes are abbreviated
     (viridis(256), "`#440154`, `#440255`, `#440357`, ..., `#F8E621`, `#FAE622`, `#FDE724` (256 colors)"),
 ])
 def test_palette_markdown(palette: tuple[str, ...], expected: str) -> None:
@@ -90,13 +93,32 @@ def test_dataframe_markdown_is_a_pipe_table() -> None:
     ]
 
 
-def test_palette_group_markdown_lists_displayed_sizes() -> None:
+def test_palette_group_markdown_lists_all_sizes() -> None:
     lines = _palette_group_markdown("mpl").split("\n")
     [viridis_line] = [line for line in lines if line.startswith("* **Viridis**")]
-    # the 256 color variant is not displayed, same as in HTML
-    assert "(sizes: 3, 4, 5, 6, 7, 8, 9, 10, 11)" in viridis_line
-    assert "256" not in viridis_line
+    # the 256 color variant is named, so that a reader knows that it exists
+    assert "(sizes: 3, 4, 5, 6, 7, 8, 9, 10, 11, 256)" in viridis_line
+    # the colors are those of the largest small size
     assert "Viridis11: `#440154`" in viridis_line
+    assert "Viridis256:" not in viridis_line
+
+
+def test_palette_group_markdown_lists_a_palette_with_only_large_sizes(monkeypatch: pytest.MonkeyPatch) -> None:
+    group = {"Huge": {256: viridis(256), 512: viridis(256) * 2}, "Tiny": {3: viridis(3)}}
+    monkeypatch.setattr(bokeh.palettes, "made_up_group", group, raising=False)
+    assert _palette_group_markdown("made_up_group").split("\n") == [
+        "* **Huge** (sizes: 256, 512).",
+        # there is no bokeh.palettes.Tiny3, so the name is how to get it from the group
+        "* **Tiny** (sizes: 3). made_up_group['Tiny'][3]: `#440154`, `#208F8C`, `#FDE724`",
+    ]
+
+
+@pytest.mark.parametrize("group", ["bokeh", "brewer", "colorblind", "d3", "mpl", "tol"])
+def test_palette_group_markdown_uses_the_names_in_bokeh_palettes(group: str) -> None:
+    # not all names are the name of the palette followed by the size, e.g. Category20_20
+    for line in _palette_group_markdown(group).split("\n"):
+        name, colors = line.split("). ")[1].split(": ")
+        assert ", ".join(f"`{color}`" for color in getattr(bokeh.palettes, name)) == colors
 
 
 def test_plots_and_their_targets_are_removed_from_markdown() -> None:

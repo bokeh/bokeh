@@ -48,6 +48,7 @@ import bokeh.palettes as bp
 
 from . import PARALLEL_SAFE, SphinxParallelSpec
 from .bokeh_markdown import MARKDOWN_FORMAT
+from .bokeh_palette import SMALL_PALETTE_LIMIT
 from .templates import PALETTE_GROUP_DETAIL
 
 # -----------------------------------------------------------------------------
@@ -81,8 +82,7 @@ class bokeh_palette_group(nodes.General, nodes.Element):
         names = sorted(group)
         for name in names:
             palettes = group[name]
-            # arbitrary cutoff here, idea is to not show large (e.g. 256 length) palettes
-            numbers = [x for x in sorted(palettes) if x < 30]
+            numbers = [x for x in sorted(palettes) if x < SMALL_PALETTE_LIMIT]
             html = PALETTE_GROUP_DETAIL.render(name=name, numbers=numbers, palettes=palettes)
             visitor.body.append(html)
         visitor.body.append("</div></div>")
@@ -128,18 +128,34 @@ def _palette_group(group_name: str) -> dict[str, dict[int, Any]]:
     return group
 
 
+def _palette_name(group_name: str, name: str, size: int) -> str:
+    # The name under which bokeh.palettes has this palette, for a reader to
+    # copy. Most names are the name of the palette followed by the size, like
+    # "Viridis11". Some have an underscore in between, like "Category20_20".
+    palette = _palette_group(group_name)[name][size]
+    for candidate in (f"{name}{size}", f"{name}_{size}"):
+        if getattr(bp, candidate, None) is palette:
+            return candidate
+    return f"{group_name}[{name!r}][{size}]"
+
+
 def _palette_group_markdown(group_name: str) -> str:
-    # One line per palette, with the colors of its largest displayed size.
-    # Smaller sizes of a palette are listed by size only.
+    # One line per palette. The line lists all sizes of the palette, including
+    # the large ones that the HTML version leaves out. A reader of the HTML page
+    # sees the large palettes elsewhere on the page, but an agent that reads only
+    # this line would conclude that the palette has no large sizes.
+    #
+    # The colors are those of the largest small size. A palette that has only
+    # large sizes is listed without colors, so that no palette is missing.
     lines = []
     for name, palettes in sorted(_palette_group(group_name).items()):
-        # same cutoff as the HTML version, to not show large (e.g. 256 length) palettes
-        numbers = [x for x in sorted(palettes) if x < 30]
-        if not numbers:
-            continue
-        sizes = ", ".join(str(number) for number in numbers)
-        colors = ", ".join(f"`{color}`" for color in palettes[numbers[-1]])
-        lines.append(f"* **{name}** (sizes: {sizes}). {name}{numbers[-1]}: {colors}")
+        sizes = ", ".join(str(number) for number in sorted(palettes))
+        line = f"* **{name}** (sizes: {sizes})."
+        small = [x for x in sorted(palettes) if x < SMALL_PALETTE_LIMIT]
+        if small:
+            colors = ", ".join(f"`{color}`" for color in palettes[small[-1]])
+            line += f" {_palette_name(group_name, name, small[-1])}: {colors}"
+        lines.append(line)
     return "\n".join(lines)
 
 # -----------------------------------------------------------------------------
