@@ -3,7 +3,6 @@ from __future__ import annotations
 import re
 from io import StringIO
 from pathlib import Path
-from textwrap import dedent
 from types import SimpleNamespace
 
 import pandas as pd
@@ -30,10 +29,152 @@ from bokeh.sphinxext.bokeh_plot import (
 )
 
 # a 1x1 pixel image
-_PNG = bytes.fromhex(
+PNG = bytes.fromhex(
     "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489"
     "0000000d49444154789c6360000002000001e221bc330000000049454e44ae426082",
 )
+
+# the sources of test_markdown_build_of_html_only_content
+HTML_ONLY_CONF_PY = """
+extensions = [
+    "sphinx_markdown_builder",
+    "bokeh.sphinxext.bokeh_plot",
+    "bokeh.sphinxext._internal.bokeh_markdown",
+    "bokeh.sphinxext._internal.bokeh_palette",
+    "bokeh.sphinxext._internal.bokeh_palette_group",
+    "bokeh.sphinxext._internal.bokehjs_content",
+    "bokeh.sphinxext._internal.bokeh_color",
+    "bokeh.sphinxext._internal.bokeh_roles",
+]
+version = "4.0.0"
+"""
+
+HTML_ONLY_INDEX_RST = """
+.. meta::
+    :description: Not part of the page
+
+Title
+=====
+
+.. toctree::
+
+    sub/page
+
+.. an author comment
+
+The :abbr:`API (application programming interface)` reference.
+
+.. raw:: html
+
+    <div class="html-only"></div>
+
+.. hlist::
+    :columns: 2
+
+    * first
+    * second
+
+Blues: :bokeh-palette:`Blues3`
+
+.. bokeh-palette-group:: tol
+
+.. bokeh-color:: aliceblue
+
+.. bokeh-plot::
+
+    from bokeh.plotting import figure, show
+
+    p = figure()
+    p.line([1, 2], [3, 4])
+    show(p)
+
+.. bokehjs-content::
+    :disable_codepen: true
+
+    const plot = Bokeh.Plotting.figure()
+
+A plot from a file, without its source:
+
+.. bokeh-plot:: __REPO__/examples/basic/lines/line_steps.py
+    :source-position: none
+
+A plot without its source:
+
+.. bokeh-plot::
+    :source-position: none
+
+    from bokeh.plotting import figure, show
+
+    hidden = figure()
+    hidden.scatter([1, 2], [3, 4])
+    show(hidden)
+
+.. raw:: markdown
+
+    [written for Markdown](https://example.org)
+"""
+
+HTML_ONLY_PAGE_RST = """
+Page
+====
+
+.. image:: /pics/dot.png
+    :alt: a dot
+
+.. image:: https://example.org/remote.png
+    :alt: remote
+"""
+
+# the sources of test_html_and_markdown_pages_are_published_together
+PUBLISHED_CONF_PY = """
+project = "Test"
+extensions = [
+    "sphinx_llm.txt",
+    "bokeh.sphinxext.bokeh_plot",
+    "bokeh.sphinxext._internal.bokeh_markdown",
+]
+llms_txt_build_parallel = False
+llms_txt_nested_enabled = False
+llms_txt_suffix_mode = "replace"
+"""
+
+PUBLISHED_INDEX_RST = """
+Title
+=====
+
+.. toctree::
+
+    sub/page
+"""
+
+PUBLISHED_MOVED_RST = """
+:orphan:
+:no-sitemap:
+
+Moved
+=====
+
+This page has moved.
+"""
+
+PUBLISHED_PAGE_RST = """
+Page
+====
+
+Back to :doc:`the start </index>`.
+
+.. image:: /pics/dot.png
+    :alt: a dot
+
+.. bokeh-plot::
+    :source-position: none
+
+    from bokeh.plotting import figure, show
+
+    hidden = figure()
+    hidden.scatter([1, 2], [3, 4])
+    show(hidden)
+"""
 
 
 def _build_markdown(source: Path, tmp_path: Path) -> list[str]:
@@ -163,96 +304,12 @@ def test_markdown_build_of_html_only_content(tmp_path: Path, monkeypatch: pytest
 
     source = tmp_path / "source"
     source.mkdir()
-    (source / "conf.py").write_text(dedent("""
-        extensions = [
-            "sphinx_markdown_builder",
-            "bokeh.sphinxext.bokeh_plot",
-            "bokeh.sphinxext._internal.bokeh_markdown",
-            "bokeh.sphinxext._internal.bokeh_palette",
-            "bokeh.sphinxext._internal.bokeh_palette_group",
-            "bokeh.sphinxext._internal.bokehjs_content",
-            "bokeh.sphinxext._internal.bokeh_color",
-            "bokeh.sphinxext._internal.bokeh_roles",
-        ]
-        version = "4.0.0"
-    """))
-    (source / "index.rst").write_text(dedent("""
-        .. meta::
-            :description: Not part of the page
-
-        Title
-        =====
-
-        .. toctree::
-
-            sub/page
-
-        .. an author comment
-
-        The :abbr:`API (application programming interface)` reference.
-
-        .. raw:: html
-
-            <div class="html-only"></div>
-
-        .. hlist::
-            :columns: 2
-
-            * first
-            * second
-
-        Blues: :bokeh-palette:`Blues3`
-
-        .. bokeh-palette-group:: tol
-
-        .. bokeh-color:: aliceblue
-
-        .. bokeh-plot::
-
-            from bokeh.plotting import figure, show
-
-            p = figure()
-            p.line([1, 2], [3, 4])
-            show(p)
-
-        .. bokehjs-content::
-            :disable_codepen: true
-
-            const plot = Bokeh.Plotting.figure()
-
-        A plot from a file, without its source:
-
-        .. bokeh-plot:: __REPO__/examples/basic/lines/line_steps.py
-            :source-position: none
-
-        A plot without its source:
-
-        .. bokeh-plot::
-            :source-position: none
-
-            from bokeh.plotting import figure, show
-
-            hidden = figure()
-            hidden.scatter([1, 2], [3, 4])
-            show(hidden)
-
-        .. raw:: markdown
-
-            [written for Markdown](https://example.org)
-    """))
+    (source / "conf.py").write_text(HTML_ONLY_CONF_PY)
+    (source / "index.rst").write_text(HTML_ONLY_INDEX_RST)
     (source / "pics").mkdir()
-    (source / "pics" / "dot.png").write_bytes(_PNG)
+    (source / "pics" / "dot.png").write_bytes(PNG)
     (source / "sub").mkdir()
-    (source / "sub" / "page.rst").write_text(dedent("""
-        Page
-        ====
-
-        .. image:: /pics/dot.png
-            :alt: a dot
-
-        .. image:: https://example.org/remote.png
-            :alt: remote
-    """))
+    (source / "sub" / "page.rst").write_text(HTML_ONLY_PAGE_RST)
 
     assert _build_markdown(source, tmp_path) == []
 
@@ -288,54 +345,12 @@ def test_html_and_markdown_pages_are_published_together(tmp_path: Path) -> None:
 
     source = tmp_path / "source"
     (source / "pics").mkdir(parents=True)
-    (source / "pics" / "dot.png").write_bytes(_PNG)
+    (source / "pics" / "dot.png").write_bytes(PNG)
     (source / "sub").mkdir()
-    (source / "conf.py").write_text(dedent("""
-        project = "Test"
-        extensions = [
-            "sphinx_llm.txt",
-            "bokeh.sphinxext.bokeh_plot",
-            "bokeh.sphinxext._internal.bokeh_markdown",
-        ]
-        llms_txt_build_parallel = False
-        llms_txt_nested_enabled = False
-        llms_txt_suffix_mode = "replace"
-    """))
-    (source / "index.rst").write_text(dedent("""
-        Title
-        =====
-
-        .. toctree::
-
-            sub/page
-    """))
-    (source / "sub" / "moved.rst").write_text(dedent("""
-        :orphan:
-        :no-sitemap:
-
-        Moved
-        =====
-
-        This page has moved.
-    """))
-    (source / "sub" / "page.rst").write_text(dedent("""
-        Page
-        ====
-
-        Back to :doc:`the start </index>`.
-
-        .. image:: /pics/dot.png
-            :alt: a dot
-
-        .. bokeh-plot::
-            :source-position: none
-
-            from bokeh.plotting import figure, show
-
-            hidden = figure()
-            hidden.scatter([1, 2], [3, 4])
-            show(hidden)
-    """))
+    (source / "conf.py").write_text(PUBLISHED_CONF_PY)
+    (source / "index.rst").write_text(PUBLISHED_INDEX_RST)
+    (source / "sub" / "moved.rst").write_text(PUBLISHED_MOVED_RST)
+    (source / "sub" / "page.rst").write_text(PUBLISHED_PAGE_RST)
 
     out = tmp_path / "out"
     warnings = StringIO()
