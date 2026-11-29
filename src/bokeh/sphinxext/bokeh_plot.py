@@ -431,7 +431,7 @@ def env_merge_info(app: Any, env: Any, docnames: list[str], other: Any) -> None:
 def setup(app: Any) -> _PlotSphinxSpec:
     """ Required Sphinx extension setup function. """
     app.add_directive("bokeh-plot", BokehPlotDirective)
-    app.add_node(autoload_script, html=autoload_script.html, **{MARKDOWN_FORMAT: autoload_script.markdown})
+    app.add_node(autoload_script, html=autoload_script.html, markdown=autoload_script.markdown)
     app.connect("builder-inited", builder_inited)
     app.connect("doctree-resolved", add_page_resources)
     app.connect("build-finished", build_finished)

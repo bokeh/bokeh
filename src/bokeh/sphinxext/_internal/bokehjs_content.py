@@ -60,7 +60,7 @@ from sphinx.util.nodes import set_source_info
 from bokeh.embed.resources import ResourceRequirements
 
 from . import PARALLEL_SAFE, SphinxParallelSpec
-from .bokeh_markdown import MARKDOWN_FORMAT, markdown_pass
+from .bokeh_markdown import markdown_pass
 from .templates import (
     BJS_CODEPEN_INIT,
     BJS_EPILOGUE,
@@ -252,7 +252,7 @@ class BokehJSContent(CodeBlock):
 
 def setup(app: Any) -> SphinxParallelSpec:
     """ Required Sphinx extension setup function. """
-    app.add_node(bokehjs_content, html=bokehjs_content.html, **{MARKDOWN_FORMAT: bokehjs_content.markdown})
+    app.add_node(bokehjs_content, html=bokehjs_content.html, markdown=bokehjs_content.markdown)
     app.add_directive("bokehjs-content", BokehJSContent)
 
     return PARALLEL_SAFE

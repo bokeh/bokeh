@@ -62,7 +62,9 @@ __all__ = (
 )
 
 #: The ``format`` of every Markdown builder. Sphinx looks up node handlers by
-#: builder name first, and by builder format second.
+#: builder name first, and by builder format second. This is why a call to
+#: ``app.add_node`` registers the Markdown handlers of a node with the keyword
+#: ``markdown``.
 MARKDOWN_FORMAT = "markdown"
 
 # The priority for a "build-finished" handler that has to run before those of
@@ -116,7 +118,7 @@ def setup(app: Any) -> SphinxParallelSpec:
     # Standard nodes are already registered with docutils, so override=True
     # only silences the "already registered" warning. HTML output is unchanged.
     for node, handlers in _STANDARD_NODE_HANDLERS.items():
-        app.add_node(node, override=True, **{MARKDOWN_FORMAT: handlers})
+        app.add_node(node, override=True, markdown=handlers)
 
     app.connect("build-finished", _fail_on_warnings)
     app.connect("build-finished", _exclude_pages_without_sitemap_entry, priority=PRIORITY_BEFORE_SPHINX_LLM)

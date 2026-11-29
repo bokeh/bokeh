@@ -47,7 +47,6 @@ from sphinx.errors import SphinxError
 import bokeh.palettes as bp
 
 from . import PARALLEL_SAFE, SphinxParallelSpec
-from .bokeh_markdown import MARKDOWN_FORMAT
 from .bokeh_palette import SMALL_PALETTE_LIMIT
 from .templates import PALETTE_GROUP_DETAIL
 
@@ -111,7 +110,7 @@ class BokehPaletteGroupDirective(Directive):
 
 def setup(app: Any) -> SphinxParallelSpec:
     """ Required Sphinx extension setup function. """
-    app.add_node(bokeh_palette_group, html=bokeh_palette_group.html, **{MARKDOWN_FORMAT: bokeh_palette_group.markdown})
+    app.add_node(bokeh_palette_group, html=bokeh_palette_group.html, markdown=bokeh_palette_group.markdown)
     app.add_directive("bokeh-palette-group", BokehPaletteGroupDirective)
 
     return PARALLEL_SAFE
