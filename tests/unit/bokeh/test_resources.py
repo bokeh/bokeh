@@ -33,6 +33,18 @@ def test_public_resource_configuration() -> None:
     assert resources.INLINE == "inline"
 
 
+@pytest.mark.parametrize(("root_url", "expected"), [
+    ("", "static/js/bokeh.min.js"),
+    ("/", "/static/js/bokeh.min.js"),
+    ("/prefix", "/prefix/static/js/bokeh.min.js"),
+    (None, f"{resources.DEFAULT_SERVER_HTTP_URL}static/js/bokeh.min.js"),
+])
+def test_server_resource_root_url(root_url: str | None, expected: str) -> None:
+    resolved = resources.Resources(mode="server", root_url=root_url).resolve(ResourceRequirements(("bokeh/core",)))
+
+    assert [asset.url for asset in resolved.assets] == [expected]
+
+
 def test_cdn_version_defaults_to_payload_version(
     monkeypatch: pytest.MonkeyPatch, cdn_version_setting: PrioritizedSetting[str | None],
 ) -> None:
