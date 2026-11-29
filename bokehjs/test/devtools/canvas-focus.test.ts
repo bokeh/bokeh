@@ -48,6 +48,10 @@ void test("plot focus outline distinguishes pointer and keyboard input", async (
     assert.equal(await matches(second, ":focus-visible"), false)
     assert.equal((await outline(second)).outlineStyle, "none")
 
+    await page.keyboard.press("ArrowRight")
+    assert.equal(await matches(second, ":focus-visible"), true)
+    await assert_outline(second)
+
     await page.locator("#before").focus()
     await page.keyboard.press("Tab")
     assert.equal(await matches(first, ":focus-visible"), true)
