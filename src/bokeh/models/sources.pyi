@@ -38,6 +38,9 @@ __all__ = (
     "ColumnDataSource",
     "DataSource",
     "GeoJSONDataSource",
+    "GeometryDataSource",
+
+    "GraphDataSource",
     "IndexedDataSource",
     "IndexedSubset",
     "RecordDataSource",
@@ -135,6 +138,52 @@ class ColumnDataSource(ColumnarDataSource):
     def stream(self, new_data: DataDictArg, rollover: int | None = ...) -> None: ...
 
     def patch(self, patches: Patches, setter: Setter | None = ...) -> None: ...
+
+Geometry = dict[str, Any]
+GeometryData = DataDict
+
+class _GeometryDataSourceInit(_IndexedDataSourceInit, total=False):
+    geometries: Sequence[Geometry | None]
+    data: GeometryData
+    crs: str | None
+
+class GeometryDataSource(IndexedDataSource):
+    @overload
+    def __init__(self, **kwargs: Unpack[_GeometryDataSourceInit]) -> None: ...
+    @overload
+    def __init__(self, data: Any, /, **kwargs: Unpack[_GeometryDataSourceInit]) -> None: ...
+
+    geometries: Sequence[Geometry | None] = ...
+    data: GeometryData = ...
+    crs: str | None = ...
+
+    @classmethod
+    def from_xy(cls, x: Sequence[Any] | npt.NDArray[Any], y: Sequence[Any] | npt.NDArray[Any], *, data: Mapping[str, Any] | None = ...) -> GeometryDataSource: ...
+
+    @property
+    def column_names(self) -> list[str]: ...
+
+    @property
+    def length(self) -> int: ...
+
+    def add(self, data: Sequence[Any] | npt.NDArray[Any], name: str) -> str: ...
+
+type GraphNodes = IndexedDataSource | DataDictLike | Mapping[Any, Any] | Sequence[Any]
+type GraphEdges = IndexedDataSource | DataDictLike | Mapping[str, Sequence[Any]] | Sequence[Any]
+
+class _GraphDataSourceInit(_DataSourceInit, total=False):
+    graph: Any
+    nodes: GraphNodes | None
+    edges: GraphEdges | None
+
+class GraphDataSource(DataSource):
+    @overload
+    def __init__(self, **kwargs: Unpack[_GraphDataSourceInit]) -> None: ...
+    @overload
+    def __init__(self, graph: Any, /, **kwargs: Unpack[_GraphDataSourceInit]) -> None: ...
+
+    nodes: IndexedDataSource = ...
+    edges: IndexedDataSource = ...
 
 class _IndexedSubsetInit(_ModelInit, total=False):
     filter: Filter

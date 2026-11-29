@@ -6,7 +6,7 @@ import {DelayedInternalProvider} from "#framework/util"
 import {PlotActions, actions, xy, tap, press, mouse_enter, mouse_down, mouse_click, show_context_menu} from "#framework/interactive"
 import {async_trap} from "#framework/util"
 
-import type {ArrowHead, Image, Line, UIElement} from "@bokehjs/models"
+import type {ArrowHead, Image, Line, UIElement, Plot} from "@bokehjs/models"
 import {
   NormalHead, OpenHead,
   BoxAnnotation, LabelSet, ColorBar, Slope, Span,
@@ -17,7 +17,6 @@ import {
   Circle, Quad, MultiLine, Scatter, Text,
   StaticLayoutProvider, NodesAndLinkedEdges,
   LinearColorMapper, CategoricalColorMapper,
-  Plot,
   TeX,
   Toolbar, ToolProxy,
   PanTool, PolySelectTool, LassoSelectTool, HoverTool, ZoomInTool, ZoomOutTool, RangeTool,
@@ -26,6 +25,7 @@ import {
   ImageURLTexture,
   Row, Column, Spacer,
   Pane,
+  Drawer,
   Tabs, TabPanel,
   BasicTicker, FixedTicker, MercatorTicker, MercatorTickFormatter, ContinuousTicker, BasicTickFormatter,
   Jitter,
@@ -35,6 +35,7 @@ import {
   Node, Indexed,
   Dialog,
   Legend, LegendItem, ScaleBar, SizeBar,
+  XYPlot,
 } from "@bokehjs/models"
 
 import {
@@ -43,7 +44,7 @@ import {
 
 import {
   Button, Dropdown, Toggle, Select, MultiSelect, MultiChoice, RadioGroup, RadioButtonGroup,
-  Div, TextInput, DatePicker, AutocompleteInput, Switch, DateRangePicker, DatetimePicker, RangeSlider,
+  Div, TextInput, DatePicker, AutocompleteInput, Switch, DateRangePicker, DatetimePicker, Slider, RangeSlider,
 } from "@bokehjs/models/widgets"
 
 import {DataTable, TableColumn, DateFormatter, NumberFormatter} from "@bokehjs/models/widgets/tables"
@@ -1048,7 +1049,7 @@ describe("Bug", () => {
       const x_range = Range1d.create({start: -1, end: 3})
       const y_range = Range1d.create({start: -1, end: 3})
 
-      const p = Plot.create({
+      const p = XYPlot.create({
         width: 200, height: 200,
         x_range, y_range,
         title: null, toolbar_location: null,
@@ -2410,7 +2411,7 @@ describe("Bug", () => {
   })
 
   describe("in issue #12479", () => {
-    function plot(a: number, b: number, color: Color, plot_args?: Partial<Plot.Attrs>) {
+    function plot(a: number, b: number, color: Color, plot_args?: Partial<XYPlot.Attrs>) {
       const p = fig([200, 200], plot_args)
       p.add_layout(LinearAxis.create(), "above")
       p.add_layout(LinearAxis.create(), "right")
@@ -5815,6 +5816,20 @@ describe("Bug", () => {
       }
 
       await display(row([plot("canvas"), plot("svg"), plot("webgl")]))
+    })
+  })
+
+  describe("in issue #15797", () => {
+    it("allows for slider's handles to bleed through overlapping UI components", async () => {
+      const slider_size = ":host { --default-size: 180px; }"
+      const slider = Slider.create({start: 0, end: 10, value: 3, title: "Slider", stylesheets: [slider_size]})
+      const range_slider = RangeSlider.create({start: 0, end: 10, value: [2, 8], title: "Range", stylesheets: [slider_size]})
+      const drawer = Drawer.create({location: "left", open: true, size: "100px"})
+      const pane = Pane.create({
+        elements: [slider, range_slider, drawer],
+        stylesheets: [":host { width: 200px; height: 200px; }"],
+      })
+      await display(pane, [250, 250])
     })
   })
 })

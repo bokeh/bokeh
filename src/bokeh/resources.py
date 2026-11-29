@@ -195,7 +195,7 @@ class Resources:
             object.__setattr__(self, "root_dir", Path(self.root_dir))
         if self.base_dir is not None and not isinstance(self.base_dir, Path):
             object.__setattr__(self, "base_dir", Path(self.base_dir))
-        if self.root_url is not None and not self.root_url.endswith("/"):
+        if self.root_url and not self.root_url.endswith("/"):
             object.__setattr__(self, "root_url", f"{self.root_url}/")
 
     @classmethod
@@ -427,7 +427,7 @@ class Resources:
             return files, [], hashes
         if mode == "server":
             urls = _get_server_urls(
-                self.root_url or DEFAULT_SERVER_HTTP_URL,
+                self.root_url if self.root_url is not None else DEFAULT_SERVER_HTTP_URL,
                 self.minified,
                 self.path_versioner,
             )

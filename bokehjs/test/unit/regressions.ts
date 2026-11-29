@@ -3,10 +3,11 @@ import pixelmatch from "pixelmatch"
 
 import {expect, expect_instanceof, expect_not_null} from "#framework/assertions"
 import {display, fig, row} from "#framework/layouts"
+import {expect_pixel} from "#framework/pixels"
 import {restorable} from "#framework/util"
 import {PlotActions, actions, xy, line, tap, mouse_click, scroll_up, scroll_down, show_context_menu} from "#framework/interactive"
 import {convert_to_uint32_palette} from "@bokehjs/models/mappers/color_mapper"
-import type {PlotView} from "@bokehjs/models/plots/plot"
+import type {XYPlotView} from "@bokehjs/models/plots/xy_plot_canvas"
 import type {ViewOf} from "@bokehjs/core/build_views"
 import {build_view} from "@bokehjs/core/build_views"
 
@@ -43,7 +44,6 @@ import {
   PanTool,
   Pane,
   Patches,
-  Plot,
   Range1d,
   RangeTool,
   Rect,
@@ -57,6 +57,7 @@ import {
   Toolbar,
   WMTSTileSource,
   WheelZoomTool,
+  XYPlot,
 } from "@bokehjs/models"
 import {MenuView} from "@bokehjs/models/ui/menus/menu"
 
@@ -104,6 +105,7 @@ import {DTINDEX_NAME} from "@bokehjs/models/widgets/tables/definitions"
 import {Spinner} from "@bokehjs/models/widgets"
 
 import * as slider_css from "@bokehjs/styles/widgets/sliders.css"
+import type {FigureView} from "@bokehjs/models/plots/figure"
 
 class QualifiedModelView extends UIElementView {
   declare model: QualifiedModel
@@ -323,7 +325,7 @@ describe("Bug", () => {
       const doc_json: DocJson = {
         defs: [],
         roots: [{
-          $type: "Plot",
+          $type: "XYPlot",
           $id: "1002",
           renderers: [{
             $type: "GlyphRenderer",
@@ -748,7 +750,7 @@ describe("Bug", () => {
 
   describe("in issue #12078", () => {
     it("doesn't allow to correctly hit test Marker and Scatter glyphs", async () => {
-      const p = Plot.create()
+      const p = XYPlot.create()
       const source = ColumnDataSource.create({
         data: {
           x: [0, 1, 3, 4],
@@ -812,7 +814,7 @@ describe("Bug", () => {
 
   describe("in issue #13217", () => {
     it("doesn't allow to bind this in non-module CustomJS", async () => {
-      const obj = Plot.create()
+      const obj = XYPlot.create()
       const cb = CustomJS.create({args: {arg0: "abc"}, code: "return [this, arg0, cb_obj, cb_data.data0]"})
       const result = await cb.execute(obj, {data0: 123})
       expect(result).to.be.equal([obj, "abc", obj, 123])
@@ -1878,7 +1880,7 @@ describe("Bug", () => {
     it("doesn't allow render a plot with Patches glyph and an empty data source", async () => {
       const data_source = ColumnDataSource.create({data: {}})
 
-      const plot = Plot.create()
+      const plot = XYPlot.create()
       const glyph = Patches.create({xs: {field: "xs"}, ys: {field: "ys"}})
       const renderer = GlyphRenderer.create({data_source, glyph})
       plot.renderers.push(renderer)
@@ -2036,11 +2038,11 @@ ${view.host_selector} {
   })
 
   describe("in issue #14869", () => {
-    function get_cursor(plot_view: PlotView): string {
+    function get_cursor(plot_view: XYPlotView): string {
       return getComputedStyle(plot_view.canvas_view.events_el).cursor
     }
 
-    async function has_cursor_at(plot_view: PlotView, point: XY, cursor: string) {
+    async function has_cursor_at(plot_view: XYPlotView, point: XY, cursor: string) {
       const ac = actions(plot_view, {units: "data"})
       await ac.hover(point)
       expect(get_cursor(plot_view)).to.be.equal(cursor)
@@ -2084,7 +2086,7 @@ ${view.host_selector} {
 
   describe("in issue #15080", () => {
     it("doesn't allow to change frame width, height and align of a Plot", async () => {
-      const p = Plot.create({frame_width: 100, frame_height: 200})
+      const p = XYPlot.create({frame_width: 100, frame_height: 200})
       const {view} = await display(p, [300, 300])
 
       expect(view.frame.bbox.width).to.be.equal(100)
@@ -2216,7 +2218,7 @@ ${view.host_selector} {
       return {p, r2, source}
     }
 
-    async function toggle_line2(view: PlotView, legend: Legend): Promise<void> {
+    async function toggle_line2(view: XYPlotView, legend: Legend): Promise<void> {
       const legend_view = view.views.get_one(legend)
       await tap(legend_view.shadow_el.querySelectorAll(".bk-item")[1])
       await view.ready
@@ -2327,17 +2329,17 @@ ${view.host_selector} {
       return {view, plots, views, canvas: webgl.canvas}
     }
 
-    function paint(plot_view: PlotView): void {
+    function paint(plot_view: XYPlotView): void {
       plot_view.invalidate_painters()
       plot_view.paint()
     }
 
-    function pixels(plot_view: PlotView): Uint8Array {
+    function pixels(plot_view: XYPlotView): Uint8Array {
       const {ctx, canvas: {width, height}} = plot_view.canvas_view.primary
       return new Uint8Array(ctx.getImageData(0, 0, width, height).data.buffer)
     }
 
-    function expect_pixels(plot_view: PlotView, expected: Uint8Array): void {
+    function expect_pixels(plot_view: XYPlotView, expected: Uint8Array): void {
       const actual = pixels(plot_view)
       const {width, height} = plot_view.canvas_view.primary.canvas
       expect(actual.length).to.be.equal(expected.length)
@@ -2709,6 +2711,114 @@ ${view.host_selector} {
           {kind: "ModelChanged", model: {id: glyph.id}, attr: "fill_color", new: {type: "value", value: "#CC79A7"}},
         ],
       })
+    })
+  })
+
+  describe("in issue #14957", () => {
+    // The image is 2x2 with the values [[0, 1], [2, 3]] (the first row at the bottom, the
+    // default origin), covering [0, 2] x [0, 2]. The color mapper uses a two color palette,
+    // so value 0 gets the first color and value 3 the last one.
+    type Point = [number, number]
+    type RGBA = [number, number, number, number]
+
+    const bottom_left: Point = [0.5, 0.5]
+    const top_right: Point = [1.5, 1.5]
+
+    const black: RGBA = [0, 0, 0, 255]
+    const white: RGBA = [255, 255, 255, 255]
+    const red: RGBA = [255, 0, 0, 255]
+    const blue: RGBA = [0, 0, 255, 255]
+    const green: RGBA = [0, 255, 0, 255]
+    const magenta: RGBA = [255, 0, 255, 255]
+
+    function make_image(max: number = 3) {
+      return ndarray([0, 1, 2, max], {dtype: "float32", shape: [2, 2]})
+    }
+
+    function make_plot() {
+      const source = ColumnDataSource.create({data: {image: [make_image()]}})
+      const color_mapper = LinearColorMapper.create({palette: ["#000000", "#ffffff"]})
+
+      const plot = fig([200, 200], {
+        x_range: Range1d.create({start: 0, end: 2}),
+        y_range: Range1d.create({start: 0, end: 2}),
+        x_axis_type: null, y_axis_type: null,
+        background_fill_color: "white", outline_line_color: null,
+      })
+      const renderer = plot.image({image: {field: "image"}, x: 0, y: 0, dw: 2, dh: 2, source, color_mapper})
+      return {plot, renderer, source, color_mapper}
+    }
+
+    function expect_colors(view: FigureView, bottom_left_color: RGBA, top_right_color: RGBA): void {
+      expect_pixel(view, bottom_left, bottom_left_color)
+      expect_pixel(view, top_right, top_right_color)
+    }
+
+    it("renders an image with its initial color mapper", async () => {
+      const {plot} = make_plot()
+      const {view} = await display(plot)
+      expect_colors(view, black, white)
+    })
+
+    it("repaints an image when the palette of its color mapper changes", async () => {
+      const {plot, color_mapper} = make_plot()
+      const {view} = await display(plot)
+      expect_colors(view, black, white)
+
+      color_mapper.palette = ["#ff0000", "#0000ff"]
+      await view.ready
+      expect_colors(view, red, blue)
+    })
+
+    it("doesn't keep the old colors when the color mapper of an image is replaced", async () => {
+      const {plot, renderer} = make_plot()
+      const {view} = await display(plot)
+      expect_colors(view, black, white)
+
+      renderer.glyph.color_mapper = LinearColorMapper.create({palette: ["#ff0000", "#0000ff"]})
+      await view.ready
+      expect_colors(view, red, blue)
+    })
+
+    it("doesn't ignore changes to a replaced color mapper of an image", async () => {
+      const {plot, renderer} = make_plot()
+      const {view} = await display(plot)
+
+      const color_mapper = LinearColorMapper.create({palette: ["#ff0000", "#0000ff"]})
+      renderer.glyph.color_mapper = color_mapper
+      await view.ready
+      expect_colors(view, red, blue)
+
+      color_mapper.palette = ["#00ff00", "#ff00ff"]
+      await view.ready
+      expect_colors(view, green, magenta)
+    })
+
+    it("doesn't revert to the old colors when the data changes after the color mapper was replaced", async () => {
+      const {plot, renderer, source} = make_plot()
+      const {view} = await display(plot)
+
+      renderer.glyph.color_mapper = LinearColorMapper.create({palette: ["#ff0000", "#0000ff"]})
+      await view.ready
+      expect_colors(view, red, blue)
+
+      // different values, because an update to equal data wouldn't change anything
+      source.data = {image: [make_image(4)]}
+      await view.ready
+      expect_colors(view, red, blue)
+    })
+
+    it("supports replacing the color mapper of an image more than once", async () => {
+      const {plot, renderer} = make_plot()
+      const {view} = await display(plot)
+
+      renderer.glyph.color_mapper = LinearColorMapper.create({palette: ["#ff0000", "#0000ff"]})
+      await view.ready
+      expect_colors(view, red, blue)
+
+      renderer.glyph.color_mapper = LinearColorMapper.create({palette: ["#00ff00", "#ff00ff"]})
+      await view.ready
+      expect_colors(view, green, magenta)
     })
   })
 })
