@@ -49,7 +49,7 @@ def _with(sections: list[Any], slug: str, *names: str) -> list[Any]:
     return [replace(section, classes=(*section.classes, *names)) if section.slug == slug else section for section in sections]
 
 def _section_by_name(api_reference: ModuleType, sections: list[Any]) -> dict[str, str]:
-    return {ref.name: ref.section for ref in api_reference._load_public_classes(sections)}
+    return {ref.name: ref.section for ref in api_reference._load_public_api(sections)}
 
 #-----------------------------------------------------------------------------
 # Tests
@@ -90,10 +90,37 @@ def test_unassignable_class_reports_how_to_fix(api_reference: ModuleType) -> Non
         f"add a section with slug 'glyph' or list 'Glyph' under an existing section in {REGISTRY}"
     )
     with pytest.raises(RuntimeError, match=re.escape(message)):
-        api_reference._load_public_classes(sections)
+        api_reference._load_public_api(sections)
 
 def test_stale_registered_class_reports_how_to_fix(api_reference: ModuleType) -> None:
     sections = _with(api_reference._load_sections(), "glyphs", "NotAModel")
     message = f"unknown registered classes: NotAModel; remove them from {REGISTRY}"
     with pytest.raises(RuntimeError, match=re.escape(message)):
-        api_reference._load_public_classes(sections)
+        api_reference._load_public_api(sections)
+
+def test_exported_function_is_documented(api_reference: ModuleType) -> None:
+    refs = api_reference._load_public_api()
+    ref, = [ref for ref in refs if ref.name == "RELATIVE_DATETIME_CONTEXT"]
+    assert ref.is_function
+    assert ref.section == "formatters"
+    section, = [section for section in api_reference._load_sections() if section.slug == ref.section]
+    contents = api_reference._render_section_page(section, [ref])
+    assert ".. autofunction:: bokeh.models.RELATIVE_DATETIME_CONTEXT" in contents
+    assert f'id="{ref.module}.{ref.name}"' in contents
+    assert ":class:`~bokeh.models.RELATIVE_DATETIME_CONTEXT`" not in contents
+    assert ":class:`~bokeh.models.RELATIVE_DATETIME_CONTEXT`" not in api_reference._render_class_index(refs)
+    assert ref.docname not in {path.relative_to(api_reference.REPO_ROOT).with_suffix("").as_posix() for path in api_reference._expected_files()}
+
+def test_new_exported_function_needs_no_registry_entry(api_reference: ModuleType, monkeypatch: pytest.MonkeyPatch) -> None:
+    def factory() -> None:
+        pass
+
+    factory.__module__ = "bokeh.models.formatters"
+    monkeypatch.setattr(models, "NewFactory", factory, raising=False)
+    monkeypatch.setattr(models, "__all__", (*models.__all__, "NewFactory"))
+    refs = api_reference._load_public_api()
+    ref, = [ref for ref in refs if ref.name == "NewFactory"]
+    assert ref.is_function
+    assert ref.section == "formatters"
+    section, = [section for section in api_reference._load_sections() if section.slug == ref.section]
+    assert ".. autofunction:: bokeh.models.NewFactory" in api_reference._render_section_page(section, [ref])
