@@ -26,10 +26,11 @@ from .._specs import (
     LineJoinArg,
     MarkerArg,
     NullDistanceArg,
-    Number1dArg,
     Number3dArg,
     NumberArg,
     OutlineShapeNameArg,
+    Position1dArg,
+    PositionArg,
     SizeArg,
     StringArg,
     TextAlignArg,
@@ -193,8 +194,8 @@ class GlyphArgs(AuxGlyphArgs, AuxVisuals, total=False):
     pass
 
 class AnnularWedgeArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total=False):
-    # x: NumberArg
-    # y: NumberArg
+    # x: PositionArg
+    # y: PositionArg
     # inner_radius: DistanceArg
     inner_radius_units: SpatialUnits
     # outer_radius: DistanceArg
@@ -206,16 +207,16 @@ class AnnularWedgeArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total=
     # direction: Direction
 
 class AnnulusArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total=False):
-    # x: NumberArg
-    # y: NumberArg
+    # x: PositionArg
+    # y: PositionArg
     # inner_radius: DistanceArg
     inner_radius_units: SpatialUnits
     # outer_radius: DistanceArg
     outer_radius_units: SpatialUnits
 
 class ArcArgs(GlyphArgs, LineVisuals, total=False):
-    # x: NumberArg
-    # y: NumberArg
+    # x: PositionArg
+    # y: PositionArg
     # radius: DistanceArg
     radius_units: SpatialUnits
     # start_angle: AngleArg
@@ -225,35 +226,35 @@ class ArcArgs(GlyphArgs, LineVisuals, total=False):
     # direction: Direction
 
 class BezierArgs(GlyphArgs, LineVisuals, total=False):
-    # x0: NumberArg
-    # y0: NumberArg
-    # x1: NumberArg
-    # y1: NumberArg
-    # cx0: NumberArg
-    # cy0: NumberArg
-    # cx1: NumberArg
-    # cy1: NumberArg
+    # x0: PositionArg
+    # y0: PositionArg
+    # x1: PositionArg
+    # y1: PositionArg
+    # cx0: PositionArg
+    # cy0: PositionArg
+    # cx1: PositionArg
+    # cy1: PositionArg
     pass
 
 class BlockArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total=False):
-    # x: NumberArg
-    # y: NumberArg
+    # x: PositionArg
+    # y: PositionArg
     # width: DistanceArg
     width_units: SpatialUnits
     # height: DistanceArg
     height_units: SpatialUnits
 
 class CircleArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total=False):
-    # x: NumberArg
-    # y: NumberArg
+    # x: PositionArg
+    # y: PositionArg
     # radius: DistanceArg
     radius_units: SpatialUnits
     radius_dimension: RadiusDimension
     hit_dilation: NonNegative[float]
 
 class EllipseArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total=False):
-    # x: NumberArg
-    # y: NumberArg
+    # x: PositionArg
+    # y: PositionArg
     # width: DistanceArg
     width_units: SpatialUnits
     # height: DistanceArg
@@ -262,31 +263,31 @@ class EllipseArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total=False
     angel_units: AngleUnits
 
 class HAreaArgs(GlyphArgs, FillVisuals, HatchVisuals, total=False):
-    # x1: NumberArg
-    # x2: NumberArg
-    # y: NumberArg
+    # x1: PositionArg
+    # x2: PositionArg
+    # y: PositionArg
     pass
 
 class HAreaStepArgs(GlyphArgs, FillVisuals, HatchVisuals, total=False):
-    # x1: NumberArg
-    # x2: NumberArg
-    # y: NumberArg
+    # x1: PositionArg
+    # x2: PositionArg
+    # y: PositionArg
     step_mode: StepMode
 
 class HBarArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total=False):
-    # y: NumberArg
+    # y: PositionArg
     # height: DistanceArg
     height_units: SpatialUnits
-    # left: NumberArg
-    # right: NumberArg
+    # left: PositionArg
+    # right: PositionArg
 
 class HSpanArgs(GlyphArgs, LineVisuals, total=False):
-    # y: NumberArg
+    # y: PositionArg
     pass
 
 class HStripArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total=False):
-    # y0: NumberArg
-    # y1: NumberArg
+    # y0: PositionArg
+    # y1: PositionArg
     pass
 
 class HexTileArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total=False):
@@ -299,8 +300,8 @@ class HexTileArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total=False
 
 class ImageArgs(GlyphArgs, total=False):
     # image: Image2dArg
-    # x: NumberArg
-    # y: NumberArg
+    # x: PositionArg
+    # y: PositionArg
     # dw: DistanceArg
     # dh: DistanceArg
     # dilate: bool
@@ -308,8 +309,8 @@ class ImageArgs(GlyphArgs, total=False):
 
 class ImageRGBAArgs(GlyphArgs, total=False):
     # image: Image2dArg
-    # x: NumberArg
-    # y: NumberArg
+    # x: PositionArg
+    # y: PositionArg
     # dw: DistanceArg
     # dh: DistanceArg
     # dilate: bool
@@ -317,8 +318,8 @@ class ImageRGBAArgs(GlyphArgs, total=False):
 
 class ImageStackArgs(GlyphArgs, total=False):
     # image: Image3dArg
-    # x: NumberArg
-    # y: NumberArg
+    # x: PositionArg
+    # y: PositionArg
     # dw: DistanceArg
     # dh: DistanceArg
     # dilate: bool
@@ -326,8 +327,8 @@ class ImageStackArgs(GlyphArgs, total=False):
 
 class ImageURLArgs(GlyphArgs, total=False):
     # url: StringArg
-    # x: NumberArg
-    # y: NumberArg
+    # x: PositionArg
+    # y: PositionArg
     # w: NullDistanceArg
     w_units: SpatialUnits
     # h: NullDistanceArg
@@ -341,13 +342,13 @@ class ImageURLArgs(GlyphArgs, total=False):
     retry_timeout: int
 
 class LineArgs(GlyphArgs, LineVisuals, total=False):
-    # x: NumberArg
-    # y: NumberArg
+    # x: PositionArg
+    # y: PositionArg
     pass
 
 class MarkerArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total=False):
-    # x: NumberArg
-    # y: NumberArg
+    # x: PositionArg
+    # y: PositionArg
     # size: SizeArg
     # angle: AngleArg
     hit_dilation: NonNegative[float]
@@ -356,8 +357,8 @@ class MathMLArgs(GlyphArgs, TextVisuals, total=False):
     pass
 
 class MultiLineArgs(GlyphArgs, LineVisuals, total=False):
-    # xs: Number1dArg
-    # ys: Number1dArg
+    # xs: Position1dArg
+    # ys: Position1dArg
     pass
 
 class MultiPolygonsArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total=False):
@@ -366,8 +367,8 @@ class MultiPolygonsArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total
     pass
 
 class NgonArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total=False):
-    # x: NumberArg
-    # y: NumberArg
+    # x: PositionArg
+    # y: PositionArg
     # radius: DistanceArg
     radius_units: SpatialUnits
     # angle: AngleArg
@@ -376,42 +377,42 @@ class NgonArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total=False):
     radius_dimension: RadiusDimension
 
 class PatchArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total=False):
-    # x: NumberArg
-    # y: NumberArg
+    # x: PositionArg
+    # y: PositionArg
     pass
 
 class PatchesArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total=False):
-    # xs: Number1dArg
-    # ys: Number1dArg
+    # xs: Position1dArg
+    # ys: Position1dArg
     pass
 
 class QuadArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total=False):
-    # left: NumberArg
-    # right: NumberArg
-    # bottom: NumberArg
-    # top: NumberArg
+    # left: PositionArg
+    # right: PositionArg
+    # bottom: PositionArg
+    # top: PositionArg
     pass
 
 class QuadraticArgs(GlyphArgs, LineVisuals, total=False):
-    # x0: NumberArg
-    # y0: NumberArg
-    # x1: NumberArg
-    # y1: NumberArg
-    # cx: NumberArg
-    # cy: NumberArg
+    # x0: PositionArg
+    # y0: PositionArg
+    # x1: PositionArg
+    # y1: PositionArg
+    # cx: PositionArg
+    # cy: PositionArg
     pass
 
 class RayArgs(GlyphArgs, LineVisuals, total=False):
-    # x: NumberArg
-    # y: NumberArg
+    # x: PositionArg
+    # y: PositionArg
     # length: DistanceArg
     length_units: SpatialUnits
     # angle: AngleArg
     angle_units: AngleUnits
 
 class RectArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total=False):
-    # x: NumberArg
-    # y: NumberArg
+    # x: PositionArg
+    # y: PositionArg
     # width: DistanceArg
     width_units: SpatialUnits
     # height: DistanceArg
@@ -426,15 +427,15 @@ class ScatterArgs(MarkerArgs, total=False):
     defs: dict[str, CustomJS]
 
 class SegmentArgs(GlyphArgs, LineVisuals, total=False):
-    # x0: NumberArg
-    # y0: NumberArg
-    # x1: NumberArg
-    # y1: NumberArg
+    # x0: PositionArg
+    # y0: PositionArg
+    # x1: PositionArg
+    # y1: PositionArg
     pass
 
 class StepArgs(GlyphArgs, LineVisuals, total=False):
-    # x: NumberArg
-    # y: NumberArg
+    # x: PositionArg
+    # y: PositionArg
     mode: StepMode
 
 class TeXArgs(GlyphArgs, TextVisuals, total=False):
@@ -442,8 +443,8 @@ class TeXArgs(GlyphArgs, TextVisuals, total=False):
     display: TeXDisplay
 
 class TextArgs(GlyphArgs, TextVisuals, total=False):
-    # x: NumberArg
-    # y: NumberArg
+    # x: PositionArg
+    # y: PositionArg
     # text: StringArg
     # angle: AngleArg
     angle_units: AngleUnits
@@ -455,36 +456,36 @@ class TextArgs(GlyphArgs, TextVisuals, total=False):
     outline_shape: OutlineShapeNameArg
 
 class VAreaArgs(GlyphArgs, FillVisuals, HatchVisuals, total=False):
-    # x: NumberArg
-    # y1: NumberArg
-    # y2: NumberArg
+    # x: PositionArg
+    # y1: PositionArg
+    # y2: PositionArg
     pass
 
 class VAreaStepArgs(GlyphArgs, FillVisuals, HatchVisuals, total=False):
-    # x: NumberArg
-    # y1: NumberArg
-    # y2: NumberArg
+    # x: PositionArg
+    # y1: PositionArg
+    # y2: PositionArg
     step_mode: StepMode
 
 class VBarArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total=False):
-    # x: NumberArg
+    # x: PositionArg
     # width: DistanceArg
     width_units: SpatialUnits
-    # bottom: NumberArg
-    # top: NumberArg
+    # bottom: PositionArg
+    # top: PositionArg
 
 class VSpanArgs(GlyphArgs, LineVisuals, total=False):
-    # x: NumberArg
+    # x: PositionArg
     pass
 
 class VStripArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total=False):
-    # x0: NumberArg
-    # x1: NumberArg
+    # x0: PositionArg
+    # x1: PositionArg
     pass
 
 class WedgeArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total=False):
-    # x: NumberArg
-    # y: NumberArg
+    # x: PositionArg
+    # y: PositionArg
     # radius: DistanceArg
     radius_units: SpatialUnits
     # start_angle: AngleArg
@@ -504,8 +505,8 @@ class GlyphAPI:
     def __init__(self, parent: Plot | None = None, coordinates: CoordinateMapping | None = None) -> None: ...
 
     def annular_wedge(self,
-        x: NumberArg = ...,
-        y: NumberArg = ...,
+        x: PositionArg = ...,
+        y: PositionArg = ...,
         inner_radius: DistanceArg = ...,
         outer_radius: DistanceArg = ...,
         start_angle: AngleArg = ...,
@@ -515,16 +516,16 @@ class GlyphAPI:
     ) -> GlyphRenderer[glyphs.AnnularWedge]: ...
 
     def annulus(self,
-        x: NumberArg = ...,
-        y: NumberArg = ...,
+        x: PositionArg = ...,
+        y: PositionArg = ...,
         inner_radius: DistanceArg = ...,
         outer_radius: DistanceArg = ...,
         **kwargs: Unpack[AnnulusArgs],
     ) -> GlyphRenderer[glyphs.Annulus]: ...
 
     def arc(self,
-        x: NumberArg = ...,
-        y: NumberArg = ...,
+        x: PositionArg = ...,
+        y: PositionArg = ...,
         radius: DistanceArg = ...,
         start_angle: AngleArg = ...,
         end_angle: AngleArg = ...,
@@ -533,68 +534,68 @@ class GlyphAPI:
     ) -> GlyphRenderer[glyphs.Arc]: ...
 
     def bezier(self,
-        x0: NumberArg = ...,
-        y0: NumberArg = ...,
-        x1: NumberArg = ...,
-        y1: NumberArg = ...,
-        cx0: NumberArg = ...,
-        cy0: NumberArg = ...,
-        cx1: NumberArg = ...,
-        cy1: NumberArg = ...,
+        x0: PositionArg = ...,
+        y0: PositionArg = ...,
+        x1: PositionArg = ...,
+        y1: PositionArg = ...,
+        cx0: PositionArg = ...,
+        cy0: PositionArg = ...,
+        cx1: PositionArg = ...,
+        cy1: PositionArg = ...,
         **kwargs: Unpack[BezierArgs],
     ) -> GlyphRenderer[glyphs.Bezier]: ...
 
     def circle(self,
-        x: NumberArg = ...,
-        y: NumberArg = ...,
+        x: PositionArg = ...,
+        y: PositionArg = ...,
         radius: DistanceArg = ...,
         **kwargs: Unpack[CircleArgs],
     ) -> GlyphRenderer[glyphs.Circle]: ...
 
     def block(self,
-        x: NumberArg = ...,
-        y: NumberArg = ...,
+        x: PositionArg = ...,
+        y: PositionArg = ...,
         width: DistanceArg = ...,
         height: DistanceArg = ...,
         **kwargs: Unpack[BlockArgs],
     ) -> GlyphRenderer[glyphs.Block]: ...
 
     def harea(self,
-        x1: NumberArg = ...,
-        x2: NumberArg = ...,
-        y: NumberArg = ...,
+        x1: PositionArg = ...,
+        x2: PositionArg = ...,
+        y: PositionArg = ...,
         **kwargs: Unpack[HAreaArgs],
     ) -> GlyphRenderer[glyphs.HArea]: ...
 
     def harea_step(self,
-        x1: NumberArg = ...,
-        x2: NumberArg = ...,
-        y: NumberArg = ...,
+        x1: PositionArg = ...,
+        x2: PositionArg = ...,
+        y: PositionArg = ...,
         **kwargs: Unpack[HAreaStepArgs],
     ) -> GlyphRenderer[glyphs.HAreaStep]: ...
 
     def hbar(self,
-        y: NumberArg = ...,
+        y: PositionArg = ...,
         height: DistanceArg = ...,
-        right: NumberArg = ...,
-        left: NumberArg = ...,
+        right: PositionArg = ...,
+        left: PositionArg = ...,
         **kwargs: Unpack[HBarArgs],
     ) -> GlyphRenderer[glyphs.HBar]: ...
 
     def hspan(self,
-        y: NumberArg = ...,
+        y: PositionArg = ...,
         **kwargs: Unpack[HSpanArgs],
     ) -> GlyphRenderer[glyphs.HSpan]: ...
 
     def hstrip(self,
-        y0: NumberArg = ...,
-        y1: NumberArg = ...,
+        y0: PositionArg = ...,
+        y1: PositionArg = ...,
         **kwargs: Unpack[HStripArgs],
     ) -> GlyphRenderer[glyphs.HStrip]: ...
 
     def ellipse(self,
-        x: NumberArg = ...,
-        y: NumberArg = ...,
+        x: PositionArg = ...,
+        y: PositionArg = ...,
         width: DistanceArg = ...,
         height: DistanceArg = ...,
         angle: AngleArg = ...,
@@ -609,8 +610,8 @@ class GlyphAPI:
 
     def image(self,
         image: Image2dArg = ...,
-        x: NumberArg = ...,
-        y: NumberArg = ...,
+        x: PositionArg = ...,
+        y: PositionArg = ...,
         dw: DistanceArg = ...,
         dh: DistanceArg = ...,
         dilate: bool = ...,
@@ -619,8 +620,8 @@ class GlyphAPI:
 
     def image_rgba(self,
         image: Image2dArg = ...,
-        x: NumberArg = ...,
-        y: NumberArg = ...,
+        x: PositionArg = ...,
+        y: PositionArg = ...,
         dw: DistanceArg = ...,
         dh: DistanceArg = ...,
         dilate: bool = ...,
@@ -629,8 +630,8 @@ class GlyphAPI:
 
     def image_stack(self,
         image: Image3dArg = ...,
-        x: NumberArg = ...,
-        y: NumberArg = ...,
+        x: PositionArg = ...,
+        y: PositionArg = ...,
         dw: DistanceArg = ...,
         dh: DistanceArg = ...,
         dilate: bool = ...,
@@ -639,8 +640,8 @@ class GlyphAPI:
 
     def image_url(self,
         url: StringArg = ...,
-        x: NumberArg = ...,
-        y: NumberArg = ...,
+        x: PositionArg = ...,
+        y: PositionArg = ...,
         w: NullDistanceArg = ...,
         h: NullDistanceArg = ...,
         angle: AngleArg = ...,
@@ -649,14 +650,14 @@ class GlyphAPI:
     ) -> GlyphRenderer[glyphs.ImageURL]: ...
 
     def line(self,
-        x: NumberArg = ...,
-        y: NumberArg = ...,
+        x: PositionArg = ...,
+        y: PositionArg = ...,
         **kwargs: Unpack[LineArgs],
     ) -> GlyphRenderer[glyphs.Line]: ...
 
     def mathml(self,
-        x: NumberArg = ...,
-        y: NumberArg = ...,
+        x: PositionArg = ...,
+        y: PositionArg = ...,
         text: StringArg = ...,
         angle: AngleArg = ...,
         x_offset: FloatArg = ...,
@@ -665,8 +666,8 @@ class GlyphAPI:
     ) -> GlyphRenderer[glyphs.MathMLGlyph]: ...
 
     def multi_line(self,
-        xs: Number1dArg = ...,
-        ys: Number1dArg = ...,
+        xs: Position1dArg = ...,
+        ys: Position1dArg = ...,
         **kwargs: Unpack[MultiLineArgs],
     ) -> GlyphRenderer[glyphs.MultiLine]: ...
 
@@ -677,53 +678,53 @@ class GlyphAPI:
     ) -> GlyphRenderer[glyphs.MultiPolygons]: ...
 
     def ngon(self,
-        x: NumberArg = ...,
-        y: NumberArg = ...,
+        x: PositionArg = ...,
+        y: PositionArg = ...,
         radius: DistanceArg = ...,
         **kwargs: Unpack[NgonArgs],
     ) -> GlyphRenderer[glyphs.Ngon]: ...
 
     def patch(self,
-        x: NumberArg = ...,
-        y: NumberArg = ...,
+        x: PositionArg = ...,
+        y: PositionArg = ...,
         **kwargs: Unpack[PatchArgs],
     ) -> GlyphRenderer[glyphs.Patch]: ...
 
     def patches(self,
-        xs: Number1dArg = ...,
-        ys: Number1dArg = ...,
+        xs: Position1dArg = ...,
+        ys: Position1dArg = ...,
         **kwargs: Unpack[PatchesArgs],
     ) -> GlyphRenderer[glyphs.Patches]: ...
 
     def quad(self,
-        left: NumberArg = ...,
-        right: NumberArg = ...,
-        top: NumberArg = ...,
-        bottom: NumberArg = ...,
+        left: PositionArg = ...,
+        right: PositionArg = ...,
+        top: PositionArg = ...,
+        bottom: PositionArg = ...,
         **kwargs: Unpack[QuadArgs],
     ) -> GlyphRenderer[glyphs.Quad]: ...
 
     def quadratic(self,
-        x0: NumberArg = ...,
-        y0: NumberArg = ...,
-        x1: NumberArg = ...,
-        y1: NumberArg = ...,
-        cx: NumberArg = ...,
-        cy: NumberArg = ...,
+        x0: PositionArg = ...,
+        y0: PositionArg = ...,
+        x1: PositionArg = ...,
+        y1: PositionArg = ...,
+        cx: PositionArg = ...,
+        cy: PositionArg = ...,
         **kwargs: Unpack[QuadraticArgs],
     ) -> GlyphRenderer[glyphs.Quadratic]: ...
 
     def ray(self,
-        x: NumberArg = ...,
-        y: NumberArg = ...,
+        x: PositionArg = ...,
+        y: PositionArg = ...,
         length: DistanceArg = ...,
         angle: AngleArg = ...,
         **kwargs: Unpack[RayArgs],
     ) -> GlyphRenderer[glyphs.Ray]: ...
 
     def rect(self,
-        x: NumberArg = ...,
-        y: NumberArg = ...,
+        x: PositionArg = ...,
+        y: PositionArg = ...,
         width: DistanceArg = ...,
         height: DistanceArg = ...,
         angle: AngleArg = ...,
@@ -732,22 +733,22 @@ class GlyphAPI:
     ) -> GlyphRenderer[glyphs.Rect]: ...
 
     def step(self,
-        x: NumberArg = ...,
-        y: NumberArg = ...,
+        x: PositionArg = ...,
+        y: PositionArg = ...,
         **kwargs: Unpack[StepArgs],
     ) -> GlyphRenderer[glyphs.Step]: ...
 
     def segment(self,
-        x0: NumberArg = ...,
-        y0: NumberArg = ...,
-        x1: NumberArg = ...,
-        y1: NumberArg = ...,
+        x0: PositionArg = ...,
+        y0: PositionArg = ...,
+        x1: PositionArg = ...,
+        y1: PositionArg = ...,
         **kwargs: Unpack[SegmentArgs],
     ) -> GlyphRenderer[glyphs.Segment]: ...
 
     def tex(self,
-        x: NumberArg = ...,
-        y: NumberArg = ...,
+        x: PositionArg = ...,
+        y: PositionArg = ...,
         text: StringArg = ...,
         angle: AngleArg = ...,
         x_offset: FloatArg = ...,
@@ -756,8 +757,8 @@ class GlyphAPI:
     ) -> GlyphRenderer[glyphs.TeXGlyph]: ...
 
     def text(self,
-        x: NumberArg = ...,
-        y: NumberArg = ...,
+        x: PositionArg = ...,
+        y: PositionArg = ...,
         text: StringArg = ...,
         angle: AngleArg = ...,
         x_offset: FloatArg = ...,
@@ -766,41 +767,41 @@ class GlyphAPI:
     ) -> GlyphRenderer[glyphs.Text]: ...
 
     def varea(self,
-        x: NumberArg = ...,
-        y1: NumberArg = ...,
-        y2: NumberArg = ...,
+        x: PositionArg = ...,
+        y1: PositionArg = ...,
+        y2: PositionArg = ...,
         **kwargs: Unpack[VAreaArgs],
     ) -> GlyphRenderer[glyphs.VArea]: ...
 
     def varea_step(self,
-        x: NumberArg = ...,
-        y1: NumberArg = ...,
-        y2: NumberArg = ...,
+        x: PositionArg = ...,
+        y1: PositionArg = ...,
+        y2: PositionArg = ...,
         **kwargs: Unpack[VAreaStepArgs],
     ) -> GlyphRenderer[glyphs.VAreaStep]: ...
 
     def vbar(self,
-        x: NumberArg = ...,
+        x: PositionArg = ...,
         width: DistanceArg = ...,
-        top: NumberArg = ...,
-        bottom: NumberArg = ...,
+        top: PositionArg = ...,
+        bottom: PositionArg = ...,
         **kwargs: Unpack[VBarArgs],
     ) -> GlyphRenderer[glyphs.VBar]: ...
 
     def vspan(self,
-        x: NumberArg = ...,
+        x: PositionArg = ...,
         **kwargs: Unpack[VSpanArgs],
     ) -> GlyphRenderer[glyphs.VSpan]: ...
 
     def vstrip(self,
-        x0: NumberArg = ...,
-        x1: NumberArg = ...,
+        x0: PositionArg = ...,
+        x1: PositionArg = ...,
         **kwargs: Unpack[VStripArgs],
     ) -> GlyphRenderer[glyphs.VStrip]: ...
 
     def wedge(self,
-        x: NumberArg = ...,
-        y: NumberArg = ...,
+        x: PositionArg = ...,
+        y: PositionArg = ...,
         radius: DistanceArg = ...,
         start_angle: AngleArg = ...,
         end_angle: AngleArg = ...,
@@ -809,8 +810,8 @@ class GlyphAPI:
     ) -> GlyphRenderer[glyphs.Wedge]: ...
 
     def scatter(self,
-        x: NumberArg = ...,
-        y: NumberArg = ...,
+        x: PositionArg = ...,
+        y: PositionArg = ...,
         size: SizeArg = ...,
         angle: AngleArg = ...,
         marker: MarkerArg = ...,
@@ -820,216 +821,216 @@ class GlyphAPI:
     # Markers
 
     def asterisk(self,
-        x: NumberArg = ...,
-        y: NumberArg = ...,
+        x: PositionArg = ...,
+        y: PositionArg = ...,
         size: SizeArg = ...,
         angle: AngleArg = ...,
         **kwargs: Unpack[MarkerArgs],
     ) -> GlyphRenderer[glyphs.Marker]: ...
 
     def circle_cross(self,
-        x: NumberArg = ...,
-        y: NumberArg = ...,
+        x: PositionArg = ...,
+        y: PositionArg = ...,
         size: SizeArg = ...,
         angle: AngleArg = ...,
         **kwargs: Unpack[MarkerArgs],
     ) -> GlyphRenderer[glyphs.Marker]: ...
 
     def circle_dot(self,
-        x: NumberArg = ...,
-        y: NumberArg = ...,
+        x: PositionArg = ...,
+        y: PositionArg = ...,
         size: SizeArg = ...,
         angle: AngleArg = ...,
         **kwargs: Unpack[MarkerArgs],
     ) -> GlyphRenderer[glyphs.Marker]: ...
 
     def circle_x(self,
-        x: NumberArg = ...,
-        y: NumberArg = ...,
+        x: PositionArg = ...,
+        y: PositionArg = ...,
         size: SizeArg = ...,
         angle: AngleArg = ...,
         **kwargs: Unpack[MarkerArgs],
     ) -> GlyphRenderer[glyphs.Marker]: ...
 
     def circle_y(self,
-        x: NumberArg = ...,
-        y: NumberArg = ...,
+        x: PositionArg = ...,
+        y: PositionArg = ...,
         size: SizeArg = ...,
         angle: AngleArg = ...,
         **kwargs: Unpack[MarkerArgs],
     ) -> GlyphRenderer[glyphs.Marker]: ...
 
     def cross(self,
-        x: NumberArg = ...,
-        y: NumberArg = ...,
+        x: PositionArg = ...,
+        y: PositionArg = ...,
         size: SizeArg = ...,
         angle: AngleArg = ...,
         **kwargs: Unpack[MarkerArgs],
     ) -> GlyphRenderer[glyphs.Marker]: ...
 
     def dash(self,
-        x: NumberArg = ...,
-        y: NumberArg = ...,
+        x: PositionArg = ...,
+        y: PositionArg = ...,
         size: SizeArg = ...,
         angle: AngleArg = ...,
         **kwargs: Unpack[MarkerArgs],
     ) -> GlyphRenderer[glyphs.Marker]: ...
 
     def diamond(self,
-        x: NumberArg = ...,
-        y: NumberArg = ...,
+        x: PositionArg = ...,
+        y: PositionArg = ...,
         size: SizeArg = ...,
         angle: AngleArg = ...,
         **kwargs: Unpack[MarkerArgs],
     ) -> GlyphRenderer[glyphs.Marker]: ...
 
     def diamond_cross(self,
-        x: NumberArg = ...,
-        y: NumberArg = ...,
+        x: PositionArg = ...,
+        y: PositionArg = ...,
         size: SizeArg = ...,
         angle: AngleArg = ...,
         **kwargs: Unpack[MarkerArgs],
     ) -> GlyphRenderer[glyphs.Marker]: ...
 
     def diamond_dot(self,
-        x: NumberArg = ...,
-        y: NumberArg = ...,
+        x: PositionArg = ...,
+        y: PositionArg = ...,
         size: SizeArg = ...,
         angle: AngleArg = ...,
         **kwargs: Unpack[MarkerArgs],
     ) -> GlyphRenderer[glyphs.Marker]: ...
 
     def dot(self,
-        x: NumberArg = ...,
-        y: NumberArg = ...,
+        x: PositionArg = ...,
+        y: PositionArg = ...,
         size: SizeArg = ...,
         angle: AngleArg = ...,
         **kwargs: Unpack[MarkerArgs],
     ) -> GlyphRenderer[glyphs.Marker]: ...
 
     def hex(self,
-        x: NumberArg = ...,
-        y: NumberArg = ...,
+        x: PositionArg = ...,
+        y: PositionArg = ...,
         size: SizeArg = ...,
         angle: AngleArg = ...,
         **kwargs: Unpack[MarkerArgs],
     ) -> GlyphRenderer[glyphs.Marker]: ...
 
     def hex_dot(self,
-        x: NumberArg = ...,
-        y: NumberArg = ...,
+        x: PositionArg = ...,
+        y: PositionArg = ...,
         size: SizeArg = ...,
         angle: AngleArg = ...,
         **kwargs: Unpack[MarkerArgs],
     ) -> GlyphRenderer[glyphs.Marker]: ...
 
     def inverted_triangle(self,
-        x: NumberArg = ...,
-        y: NumberArg = ...,
+        x: PositionArg = ...,
+        y: PositionArg = ...,
         size: SizeArg = ...,
         angle: AngleArg = ...,
         **kwargs: Unpack[MarkerArgs],
     ) -> GlyphRenderer[glyphs.Marker]: ...
 
     def plus(self,
-        x: NumberArg = ...,
-        y: NumberArg = ...,
+        x: PositionArg = ...,
+        y: PositionArg = ...,
         size: SizeArg = ...,
         angle: AngleArg = ...,
         **kwargs: Unpack[MarkerArgs],
     ) -> GlyphRenderer[glyphs.Marker]: ...
 
     def square(self,
-        x: NumberArg = ...,
-        y: NumberArg = ...,
+        x: PositionArg = ...,
+        y: PositionArg = ...,
         size: SizeArg = ...,
         angle: AngleArg = ...,
         **kwargs: Unpack[MarkerArgs],
     ) -> GlyphRenderer[glyphs.Marker]: ...
 
     def square_cross(self,
-        x: NumberArg = ...,
-        y: NumberArg = ...,
+        x: PositionArg = ...,
+        y: PositionArg = ...,
         size: SizeArg = ...,
         angle: AngleArg = ...,
         **kwargs: Unpack[MarkerArgs],
     ) -> GlyphRenderer[glyphs.Marker]: ...
 
     def square_dot(self,
-        x: NumberArg = ...,
-        y: NumberArg = ...,
+        x: PositionArg = ...,
+        y: PositionArg = ...,
         size: SizeArg = ...,
         angle: AngleArg = ...,
         **kwargs: Unpack[MarkerArgs],
     ) -> GlyphRenderer[glyphs.Marker]: ...
 
     def square_pin(self,
-        x: NumberArg = ...,
-        y: NumberArg = ...,
+        x: PositionArg = ...,
+        y: PositionArg = ...,
         size: SizeArg = ...,
         angle: AngleArg = ...,
         **kwargs: Unpack[MarkerArgs],
     ) -> GlyphRenderer[glyphs.Marker]: ...
 
     def square_x(self,
-        x: NumberArg = ...,
-        y: NumberArg = ...,
+        x: PositionArg = ...,
+        y: PositionArg = ...,
         size: SizeArg = ...,
         angle: AngleArg = ...,
         **kwargs: Unpack[MarkerArgs],
     ) -> GlyphRenderer[glyphs.Marker]: ...
 
     def star(self,
-        x: NumberArg = ...,
-        y: NumberArg = ...,
+        x: PositionArg = ...,
+        y: PositionArg = ...,
         size: SizeArg = ...,
         angle: AngleArg = ...,
         **kwargs: Unpack[MarkerArgs],
     ) -> GlyphRenderer[glyphs.Marker]: ...
 
     def star_dot(self,
-        x: NumberArg = ...,
-        y: NumberArg = ...,
+        x: PositionArg = ...,
+        y: PositionArg = ...,
         size: SizeArg = ...,
         angle: AngleArg = ...,
         **kwargs: Unpack[MarkerArgs],
     ) -> GlyphRenderer[glyphs.Marker]: ...
 
     def triangle(self,
-        x: NumberArg = ...,
-        y: NumberArg = ...,
+        x: PositionArg = ...,
+        y: PositionArg = ...,
         size: SizeArg = ...,
         angle: AngleArg = ...,
         **kwargs: Unpack[MarkerArgs],
     ) -> GlyphRenderer[glyphs.Marker]: ...
 
     def triangle_dot(self,
-        x: NumberArg = ...,
-        y: NumberArg = ...,
+        x: PositionArg = ...,
+        y: PositionArg = ...,
         size: SizeArg = ...,
         angle: AngleArg = ...,
         **kwargs: Unpack[MarkerArgs],
     ) -> GlyphRenderer[glyphs.Marker]: ...
 
     def triangle_pin(self,
-        x: NumberArg = ...,
-        y: NumberArg = ...,
+        x: PositionArg = ...,
+        y: PositionArg = ...,
         size: SizeArg = ...,
         angle: AngleArg = ...,
         **kwargs: Unpack[MarkerArgs],
     ) -> GlyphRenderer[glyphs.Marker]: ...
 
     def x(self,
-        x: NumberArg = ...,
-        y: NumberArg = ...,
+        x: PositionArg = ...,
+        y: PositionArg = ...,
         size: SizeArg = ...,
         angle: AngleArg = ...,
         **kwargs: Unpack[MarkerArgs],
     ) -> GlyphRenderer[glyphs.Marker]: ...
 
     def y(self,
-        x: NumberArg = ...,
-        y: NumberArg = ...,
+        x: PositionArg = ...,
+        y: PositionArg = ...,
         size: SizeArg = ...,
         angle: AngleArg = ...,
         **kwargs: Unpack[MarkerArgs],
