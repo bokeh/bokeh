@@ -415,8 +415,9 @@ export abstract class AxisView extends GuideRendererView {
     this._geometry = empty_geometry()
     this._draw_background(ctx, extents)
     this._draw_rule(ctx, extents)
-    this._draw_major_ticks(ctx, extents, tick_coords)
+    // minor ticks include locations of major ticks, so paint them first
     this._draw_minor_ticks(ctx, extents, tick_coords)
+    this._draw_major_ticks(ctx, extents, tick_coords)
     this._draw_major_labels(ctx, extents, tick_coords)
     this._draw_axis_label(ctx, extents, tick_coords)
   }
