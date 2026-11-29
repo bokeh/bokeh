@@ -1,5 +1,6 @@
 import type {PointGeometry, SpanGeometry} from "core/geometry"
 import * as hittest from "core/hittest"
+import * as uniforms from "core/uniforms"
 import * as p from "core/properties"
 import {LineVector} from "core/property_mixins"
 import type * as visuals from "core/visuals"
@@ -144,21 +145,21 @@ export class SegmentView extends GlyphView {
     const {sx, sy} = geometry
     const point = {x: sx, y: sy}
 
-    const lw_voffset = 2 // FIXME: Use maximum of segments line_width/2 instead of magic constant 2
-
     const candidates = (() => {
       // Markings can extend beyond the shaft's data-space bounding box.
       if (this.path_markings.size != 0) {
         return Indices.all_set(this.data_size)
       }
-      const [x0, x1] = this.renderer.xscale.r_invert(sx-lw_voffset, sx+lw_voffset)
-      const [y0, y1] = this.renderer.yscale.r_invert(sy-lw_voffset, sy+lw_voffset)
+      // Query wide enough for the widest line to be hit.
+      const threshold = hittest.line_threshold(uniforms.max(this.line_width))
+      const [x0, x1] = this.renderer.xscale.r_invert(sx - threshold, sx + threshold)
+      const [y0, y1] = this.renderer.yscale.r_invert(sy - threshold, sy + threshold)
       return this.index.indices({x0, y0, x1, y1})
     })()
     const indices = []
 
     for (const i of candidates) {
-      const threshold2 = Math.max(2, this.line_width.get(i)/2)**2
+      const threshold2 = hittest.line_threshold(this.line_width.get(i))**2
       const [p0, p1] = this._visible_segment(i)
       const dist2 = hittest.dist_to_segment_squared(point, p0, p1)
       if (dist2 < threshold2 || this._hit_path_marking(point, i)) {
@@ -185,7 +186,7 @@ export class SegmentView extends GlyphView {
       const [p0, p1] = this._visible_segment(i)
       const v0 = geometry.direction == "h" ? p0.x : p0.y
       const v1 = geometry.direction == "h" ? p1.x : p1.y
-      const threshold = 1.5 + this.line_width.get(i)/2
+      const threshold = hittest.line_threshold(this.line_width.get(i))
       if ((Math.min(v0, v1) <= val && val <= Math.max(v0, v1)) ||
           (v0 == v1 && Math.abs(v0 - val) <= threshold)) {
         indices.push(i)

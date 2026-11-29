@@ -104,7 +104,7 @@ export class MultiLineView extends GlyphView {
 
     const hits: Map<number, number[]> = new Map()
     for (let i = 0, end = this.sxs.length; i < end; i++) {
-      const threshold = Math.max(2, this.line_width.get(i)/2)
+      const threshold = hittest.line_threshold(this.line_width.get(i))
 
       const sxsi = this.sxs.get(i)
       const sysi = this.sys.get(i)

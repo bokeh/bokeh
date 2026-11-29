@@ -2,7 +2,7 @@ import {cubic_path, trim_path, trace_path, paint_path_markings, hit_path_marking
         span_path_indices, path_marking_hits_span, path_marking_hits_rect} from "./marked_path"
 import type {PointGeometry, SpanGeometry, RectGeometry} from "core/geometry"
 import type {PathSegment} from "./marked_path"
-import {dist_to_segment, segment_intersects_rect} from "core/hittest"
+import {dist_to_segment, line_threshold, segment_intersects_rect} from "core/hittest"
 import {Selection} from "../selections/selection"
 import {LineVector} from "core/property_mixins"
 import type * as visuals from "core/visuals"
@@ -99,7 +99,7 @@ export class BezierView extends GlyphView {
     for (let i = 0; i < this.data_size; i++) {
       const segments = this._screen_path(i)
       const {start, end} = this._path_marking_insets(i)
-      const threshold = Math.max(2, this.line_width.get(i)/2)
+      const threshold = line_threshold(this.line_width.get(i))
       const shaft = trim_path(segments, start, end).some(segment => dist_to_segment(point,
         {x: segment.sx0, y: segment.sy0}, {x: segment.sx1, y: segment.sy1}) < threshold)
       const marking = [...this.path_markings.values()].some(path_marking => hit_path_marking(point, path_marking, i, segments) != null)

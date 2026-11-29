@@ -186,7 +186,7 @@ export class StepView extends XYGlyphView {
   protected override _hit_point(geometry: PointGeometry): Selection {
     const result = Selection.create()
     const point = {x: geometry.sx, y: geometry.sy}
-    const threshold = Math.max(2, this.line_width.value / 2)
+    const threshold = hittest.line_threshold(this.line_width.value)
     const mode = this.model.mode
     const n = Math.min(this.sx.length, this.sy.length)
 

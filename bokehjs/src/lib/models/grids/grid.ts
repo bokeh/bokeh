@@ -1,6 +1,6 @@
 import {Axis} from "../axes"
 import {AxisView} from "../axes/axis"
-import {GuideRenderer, GuideRendererView, line_threshold} from "../renderers/guide_renderer"
+import {GuideRenderer, GuideRendererView} from "../renderers/guide_renderer"
 import type {TickKind} from "../renderers/guide_renderer"
 import type {Range} from "../ranges/range"
 import {Ticker} from "../tickers/ticker"
@@ -10,6 +10,7 @@ import type * as p from "core/properties"
 import type {Context2d} from "core/util/canvas"
 import {isArray} from "core/util/types"
 import {BBox} from "core/util/bbox"
+import {line_threshold} from "core/hittest"
 
 /**
  * Screen positions of grid lines along the grid's dimension, and their lines.

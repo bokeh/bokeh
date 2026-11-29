@@ -137,13 +137,6 @@ export abstract class GuideRendererView extends RendererView implements Moveable
   }
 }
 
-/**
- * Distance threshold for hit testing lines, the same as for line glyphs.
- */
-export function line_threshold(line_width: number): number {
-  return Math.max(2, line_width/2)
-}
-
 export namespace GuideRenderer {
   export type Attrs = p.AttrsOf<Props>
 
