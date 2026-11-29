@@ -44,6 +44,13 @@ def test_ticker_accepts_axis() -> None:
     g.axis = LinearAxis()
     assert isinstance(g.axis, LinearAxis)
 
+def test_hover_visuals_are_disabled_by_default() -> None:
+    g = bmg.Grid()
+    assert g.hover_grid_line_color is None
+    assert g.hover_minor_grid_line_color is None
+    assert g.hover_band_fill_color is None
+    assert g.hover_band_hatch_pattern is None
+
 #-----------------------------------------------------------------------------
 # Dev API
 #-----------------------------------------------------------------------------

@@ -1,6 +1,6 @@
 import {expect} from "#framework/assertions"
 import {fig, display} from "#framework/layouts"
-import {PlotActions, xy} from "#framework/interactive"
+import {PlotActions, actions, xy} from "#framework/interactive"
 
 import {LinearAxis} from "@bokehjs/models/axes/linear_axis"
 import {BasicTicker} from "@bokehjs/models/tickers/basic_ticker"
@@ -10,6 +10,7 @@ import {ScaledTickFormatter} from "@bokehjs/models/formatters/scaled_tick_format
 import {SITickFormatter} from "@bokehjs/models/formatters/si_tick_formatter"
 import {SingleIntervalTicker} from "@bokehjs/models/tickers/single_interval_ticker"
 import {XYPlot} from "@bokehjs/models/plots/xy_plot"
+import {Grid} from "@bokehjs/models/grids/grid"
 import {FactorRange} from "@bokehjs/models/ranges/factor_range"
 import {Range1d} from "@bokehjs/models/ranges/range1d"
 import {CategoricalScale} from "@bokehjs/models/scales/categorical_scale"
@@ -452,5 +453,125 @@ describe("AxisView", () => {
   it("_tick_extent should return the major_tick_out property", async () => {
     const {axis, axis_view} = await build()
     expect(axis_view._tick_extent()).to.be.equal(axis.major_tick_out)
+  })
+})
+
+describe("Axis and Grid hover", () => {
+
+  // Screen coordinates are computed in single precision.
+  const rounded = ({major, minor}: {major: number[], minor: number[]}) => ({
+    major: major.map((s) => Math.round(s)),
+    minor: minor.map((s) => Math.round(s)),
+  })
+
+  type XAxisAttrs = Partial<LinearAxis.Attrs>
+  type XGridAttrs = Partial<Grid.Attrs>
+
+  async function build(xaxis_attrs: XAxisAttrs = {}, xgrid_attrs: XGridAttrs = {}) {
+    const plot = XYPlot.create({
+      x_range: Range1d.create({start: 0, end: 10}),
+      y_range: Range1d.create({start: 0, end: 10}),
+      width: 300,
+      height: 300,
+      toolbar: Toolbar.create(),
+    })
+    const ticker = () => SingleIntervalTicker.create({interval: 2})
+    const xaxis = LinearAxis.create({ticker: ticker(), ...xaxis_attrs})
+    const yaxis = LinearAxis.create({ticker: ticker()})
+    const xgrid = Grid.create({dimension: 0, axis: xaxis, ...xgrid_attrs})
+    const ygrid = Grid.create({dimension: 1, axis: yaxis})
+    plot.add_layout(xaxis, "below")
+    plot.add_layout(yaxis, "left")
+    plot.add_layout(xgrid, "center")
+    plot.add_layout(ygrid, "center")
+
+    const {view} = await display(plot)
+    const sx = (x: number) => view.frame.x_scale.compute(x)
+    const sy = (y: number) => view.frame.y_scale.compute(y)
+
+    return {
+      view, sx, sy,
+      xaxis: view.owner.get_one(xaxis),
+      yaxis: view.owner.get_one(yaxis),
+      xgrid: view.owner.get_one(xgrid),
+      ygrid: view.owner.get_one(ygrid),
+    }
+  }
+
+  it("should support fixed_location axes having a bbox", async () => {
+    const {view, sy, xaxis} = await build({fixed_location: 5})
+    const {bbox} = xaxis
+    expect(bbox.left).to.be.equal(view.frame.bbox.left)
+    expect(bbox.right).to.be.equal(view.frame.bbox.right)
+    expect(bbox.top).to.be.equal(Math.round(sy(5)))
+    expect(bbox.height).to.be.above(0)
+
+    const {hcenter: sx, vcenter} = bbox
+    expect(xaxis.interactive_hit(sx, vcenter)).to.be.true
+    expect(xaxis.on_hit(sx, vcenter)).to.be.true
+  })
+
+  it("should suppress axis labels of fixed_location axes", async () => {
+    const {xaxis: fixed} = await build({fixed_location: 5, axis_label: "label"})
+    expect(fixed.extents.axis_label).to.be.equal(0)
+    const {xaxis: unfixed} = await build({axis_label: "label"})
+    expect(unfixed.extents.axis_label).to.be.above(0)
+  })
+
+  it("should include label padding in extents", async () => {
+    const {xaxis: unpadded} = await build()
+    const padding = {left: 1, right: 1, top: 2, bottom: 3}
+    const {xaxis: padded} = await build({major_label_padding: padding})
+    expect(padded.extents.tick_label).to.be.equal(unpadded.extents.tick_label + 5)
+  })
+
+  it("should not be hoverable without any hover visuals", async () => {
+    const {sx, sy, xaxis, xgrid} = await build()
+    expect(xgrid.is_hoverable).to.be.false
+    expect(xgrid.interactive_hit(sx(4), sy(5))).to.be.false
+    expect(xaxis.is_hoverable).to.be.false
+  })
+
+  it("should hover major ticks and labels together with grid lines", async () => {
+    const {view, sx, xaxis, yaxis, xgrid, ygrid} = await build({hover_major_label_text_color: "red"})
+    expect(xgrid.is_hoverable).to.be.true
+    expect(ygrid.is_hoverable).to.be.false
+
+    await actions(view).hover(xy(4, 5))
+    expect(rounded(xgrid.hovered_ticks)).to.be.equal({major: [Math.round(sx(4))], minor: []})
+    expect(rounded(xaxis.hovered_ticks)).to.be.equal({major: [Math.round(sx(4))], minor: []})
+    expect(yaxis.hovered_ticks).to.be.equal({major: [], minor: []})
+    expect(ygrid.hovered_ticks).to.be.equal({major: [], minor: []})
+
+    await actions(view).hover(xy(5, 5))
+    expect(xgrid.hovered_ticks).to.be.equal({major: [], minor: []})
+    expect(xaxis.hovered_ticks).to.be.equal({major: [], minor: []})
+  })
+
+  it("should hover grid lines together with major tick labels", async () => {
+    const {view, sx, xaxis, xgrid} = await build({}, {hover_grid_line_color: "red"})
+    const {major_tick_out, major_label_standoff} = xaxis.model
+    const label_sy = xaxis.bbox.top + major_tick_out + major_label_standoff + 5
+
+    await actions(view, {units: "screen"}).hover(xy(sx(6), label_sy))
+    expect(rounded(xaxis.hovered_ticks)).to.be.equal({major: [Math.round(sx(6))], minor: []})
+    expect(rounded(xgrid.hovered_ticks)).to.be.equal({major: [Math.round(sx(6))], minor: []})
+  })
+
+  it("should hover the axis rule", async () => {
+    const {view, xaxis} = await build({hover_axis_line_color: "red"})
+    await actions(view).hover(xy(5, 0))
+    expect(xaxis.hovered).to.be.equal({rule: true, background: false, axis_label: false})
+    expect(xaxis.hovered_ticks).to.be.equal({major: [], minor: []})
+  })
+
+  it("should hover grid bands", async () => {
+    const {view, xgrid} = await build({}, {hover_band_fill_color: "red"})
+    await actions(view).hover(xy(3, 5))
+    expect(xgrid.hovered_band).to.be.equal(0)
+    await actions(view).hover(xy(5, 5))
+    expect(xgrid.hovered_band).to.be.null
+    await actions(view).hover(xy(7, 5))
+    expect(xgrid.hovered_band).to.be.equal(1)
   })
 })

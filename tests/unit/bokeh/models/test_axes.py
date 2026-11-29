@@ -79,6 +79,38 @@ def test_axis_label_accepts_string_with_dollar_signs() -> None:
     assert isinstance(a.axis_label, PlainText)
     assert a.axis_label.text == r"$\sin(x+6)$"
 
+def test_label_box_visuals_are_disabled_by_default() -> None:
+    a = bma.LinearAxis()
+    for prefix in ["major_label_", "axis_label_"]:
+        assert getattr(a, f"{prefix}padding") == 0
+        assert getattr(a, f"{prefix}border_radius") == 0
+        assert getattr(a, f"{prefix}background_fill_color") is None
+        assert getattr(a, f"{prefix}background_hatch_pattern") is None
+        assert getattr(a, f"{prefix}border_line_color") is None
+
+def test_hover_visuals_are_disabled_by_default() -> None:
+    a = bma.LinearAxis()
+    for name in [
+        "hover_axis_line_color",
+        "hover_major_tick_line_color",
+        "hover_minor_tick_line_color",
+        "hover_major_label_text_color",
+        "hover_major_label_background_fill_color",
+        "hover_major_label_border_line_color",
+        "hover_axis_label_text_color",
+        "hover_axis_label_background_fill_color",
+        "hover_axis_label_border_line_color",
+        "hover_background_fill_color",
+    ]:
+        assert getattr(a, name) is None, name
+
+def test_hover_label_text_defaults_match_regular_visuals() -> None:
+    a = bma.LinearAxis()
+    for prefix in ["major_label_", "axis_label_"]:
+        for name in ["font_size", "font_style", "align", "baseline"]:
+            hover = getattr(a, f"hover_{prefix}text_{name}")
+            assert hover == getattr(a, f"{prefix}text_{name}"), f"{prefix}{name}"
+
 #-----------------------------------------------------------------------------
 # Dev API
 #-----------------------------------------------------------------------------

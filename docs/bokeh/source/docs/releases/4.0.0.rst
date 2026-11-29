@@ -77,6 +77,17 @@ New features
   by ``GraphRenderer``. It accepts column mappings, graph records, and
   NetworkX graphs. Supply custom node and edge renderers when constructing
   the graph renderer, and update their data through the paired sources.
+* Added label boxes to axes. Major tick labels and axis labels support
+  ``*_background_fill_*``, ``*_background_hatch_*``, ``*_border_line_*``,
+  ``*_padding`` and ``*_border_radius``, like ``Label`` and ``Text``.
+* Added hover visuals to :class:`~bokeh.models.Axis` and
+  :class:`~bokeh.models.Grid`, e.g. ``hover_major_label_text_color`` or
+  ``hover_grid_line_color``. Like line glyphs, rules, ticks and grid lines are
+  hovered over when the pointer is within a few pixels of them, and labels,
+  grid bands and axis backgrounds when the pointer is over them. Major ticks,
+  their labels and grid lines at the same location are hovered over together,
+  across all axes and grids along the same dimension and using the same
+  ranges (:bokeh-issue:`15872`).
 
 Removals
 --------
@@ -397,3 +408,6 @@ Bug fixes
   restored to its state from before the drag instead.
 * Fixed a ``Dialog`` becoming unmovable after the browser cancelled the
   pointer while moving or resizing it.
+* Fixed ``background_fill_*`` and ``background_hatch_*`` of axes with
+  ``fixed_location`` having no effect, and such axes not reporting
+  ``AxisClick`` events (:bokeh-issue:`15871`).
