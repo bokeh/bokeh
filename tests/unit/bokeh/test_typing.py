@@ -30,6 +30,7 @@ import pytest ; pytest
 #-----------------------------------------------------------------------------
 
 # Standard library imports
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Literal, assert_type
 
 if TYPE_CHECKING:
@@ -38,8 +39,10 @@ if TYPE_CHECKING:
     import pandas as pd
 
 # Bokeh imports
+from bokeh.core.properties import field
 from bokeh.document import Document
 from bokeh.io import curdoc
+from bokeh.models import FactorRange
 from bokeh.models.annotations import LegendItem
 from bokeh.plotting import figure
 
@@ -53,6 +56,31 @@ from bokeh.plotting import figure
 
 def mypy_test_curdoc() -> None:
     assert_type(curdoc(), Document)
+
+def mypy_test_glyph_coordinates(labels: npt.NDArray[np.str_]) -> None:
+    p = figure(x_range=FactorRange(factors=["A", "B"]))
+    p.segment(x0=["A", "B"], y0=[1, 2], x1=["A", "B"], y1=[3, 4])
+    p.scatter(x=labels, y=[1, 2])
+    p.multi_line(xs=[labels], ys=[[1, 2]])
+
+    pairs = [("2025", "Q1"), ("2025", "Q2")]
+    triples = [("2025", "Q1", "Jan"), ("2025", "Q1", "Feb")]
+    p = figure(x_range=FactorRange(factors=pairs), y_range=FactorRange(factors=triples))
+    p.scatter(x=pairs, y=triples)
+    p.square(x=pairs, y=triples)
+    p.segment(x0=pairs, y0=triples, x1=pairs, y1=triples)
+    p.multi_line(xs=[pairs], ys=[triples])
+    p.patches(xs=[pairs], ys=[triples])
+
+    p = figure()
+    p.scatter(x=[datetime(2025, 1, 1)], y=[timedelta(hours=1)])
+    p.scatter(x="x", y=field("y"), source={"x": [1], "y": [2]})
+
+    # Strict mypy reports unused ignores if these invalid arguments start passing.
+    four_levels = [("a", "b", "c", "d")]
+    p.scatter(x=four_levels, y=[1])  # type: ignore[arg-type]
+    p.hex_tile(q=[0, 1], r=[0, 1], scale=pairs)  # type: ignore[arg-type]
+    p.text(x="x", y="y", text="labels", text_line_height=triples)  # type: ignore[arg-type]
 
 def mypy_test_figure_list_attr_splat() -> None:
     p = figure()
