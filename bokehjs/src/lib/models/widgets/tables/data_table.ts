@@ -1,4 +1,7 @@
-import {SlickGrid, SlickCellExternalCopyManager, SlickRowSelectionModel, SlickCheckboxSelectColumn} from "slickgrid"
+import {
+  SlickGrid, SlickCellExternalCopyManager, SlickRowSelectionModel,
+  SlickCheckboxSelectColumn, RowSelectionMode,
+} from "slickgrid"
 import type {
   SlickDataView, Column, ItemMetadata, GridOption, ColumnSort, OnSelectedRowsChangedEventArgs,
   MultiColumnSort, SingleColumnSort, SlickEventData,
@@ -354,6 +357,7 @@ export class DataTableView extends WidgetView {
       name: this.model.index_header,
       field: DTINDEX_NAME,
       width: this.model.index_width,
+      autoSize: {rowSelectionMode: RowSelectionMode.AllRows},
       behavior: "select",
       cannotTriggerInsert: true,
       resizable: false,
