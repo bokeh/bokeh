@@ -14,6 +14,9 @@ import {generic_line_vector_legend} from "./utils"
 import type {PathPlacementView} from "../graphics/path_placement"
 import {Selection} from "../selections/selection"
 
+import {path_segments} from "./marked_path"
+import type {PathSegment} from "./marked_path"
+
 export interface SegmentView extends Segment.Data {}
 
 export class SegmentView extends GlyphView {
@@ -36,6 +39,10 @@ export class SegmentView extends GlyphView {
       const y1_i = y1[i]
       index.add_rect(min(x0_i, x1_i), min(y0_i, y1_i), max(x0_i, x1_i), max(y0_i, y1_i))
     }
+  }
+
+  screen_path(i: number): PathSegment[] {
+    return path_segments([this.sx0[i], this.sx1[i]], [this.sy0[i], this.sy1[i]])
   }
 
   protected _paint(ctx: Context2d, indices: Int32Array, data?: Partial<Segment.Data>): void {

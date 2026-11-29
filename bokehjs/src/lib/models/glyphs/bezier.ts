@@ -88,7 +88,7 @@ export class BezierView extends GlyphView {
     }
   }
 
-  protected _screen_path(i: number): PathSegment[] {
+  screen_path(i: number): PathSegment[] {
     return cubic_path(this.sx0[i], this.sy0[i], this.scx0[i], this.scy0[i],
       this.scx1[i], this.scy1[i], this.sx1[i], this.sy1[i])
   }
@@ -97,7 +97,7 @@ export class BezierView extends GlyphView {
     const point = {x: geometry.sx, y: geometry.sy}
     const indices: number[] = []
     for (let i = 0; i < this.data_size; i++) {
-      const segments = this._screen_path(i)
+      const segments = this.screen_path(i)
       const {start, end} = this._path_marking_insets(i)
       const threshold = line_threshold(this.line_width.get(i))
       const shaft = trim_path(segments, start, end).some(segment => dist_to_segment(point,
@@ -114,7 +114,7 @@ export class BezierView extends GlyphView {
     const value = geometry.direction == "h" ? geometry.sx : geometry.sy
     const indices: number[] = []
     for (let i = 0; i < this.data_size; i++) {
-      const segments = this._screen_path(i)
+      const segments = this.screen_path(i)
       const {start, end} = this._path_marking_insets(i)
       if (span_path_indices(trim_path(segments, start, end), geometry.direction, value).length != 0 ||
           [...this.path_markings.values()].some(path_marking => path_marking_hits_span(path_marking, i, segments, geometry.direction, value) != null)) {
@@ -127,7 +127,7 @@ export class BezierView extends GlyphView {
   protected override _hit_rect(geometry: RectGeometry): Selection {
     const indices: number[] = []
     for (let i = 0; i < this.data_size; i++) {
-      const segments = this._screen_path(i)
+      const segments = this.screen_path(i)
       const {start, end} = this._path_marking_insets(i)
       if (trim_path(segments, start, end).some(segment => segment_intersects_rect(
         {x: segment.sx0, y: segment.sy0}, {x: segment.sx1, y: segment.sy1}, geometry)) ||

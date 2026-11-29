@@ -1,0 +1,180 @@
+import * as sinon from "sinon"
+
+import {expect} from "#framework/assertions"
+import {display, fig} from "#framework/layouts"
+import {restorable} from "#framework/util"
+
+import {figure} from "@bokehjs/api/plotting"
+import {TextBox} from "@bokehjs/core/graphics"
+import {IndexedSubset, ColumnDataSource, GlyphRenderer, IndexFilter, Range1d, VBar} from "@bokehjs/models"
+
+describe("Attached labels", () => {
+  it("uses the plot's computed font size for relative text sizes", async () => {
+    const plot = figure({width: 300, height: 200})
+    const points = plot.scatter([0], [0])
+    points.add_labels({value: "Relative size"}, {text_font_size: "2em"})
+    const {view} = await display(plot)
+    view.el.style.fontSize = "20px"
+    using paint = restorable(sinon.stub(TextBox.prototype, "paint"))
+    view.export("png")
+    const box = paint.firstCall.thisValue as TextBox
+    expect(box.base_font_size).to.be.equal(20)
+    expect(box.font.includes("40px")).to.be.true
+  })
+
+  it("rejects an unsupported host before attaching", () => {
+    const spans = figure().hspan([1])
+    // @ts-expect-error A span has no row attachment anchors.
+    expect(() => spans.add_labels("name")).to.throw(Error, /add_labels.*HSpan/)
+    expect(spans.attachments).to.be.equal([])
+  })
+
+  it("rejects unsupported anchors without removing existing attachments", () => {
+    const points = figure().scatter([0], [1])
+    const labels = points.add_labels("name", {at: "center_center"})
+    expect(() => points.add_labels("name", {at: "top_right"}))
+      .to.throw(Error, /add_labels\(\) does not support at="top_right" for Scatter/)
+    expect(points.attachments).to.be.equal([labels])
+  })
+
+  it("follows source patches, filter changes and attachment updates", async () => {
+    const data_source = ColumnDataSource.create({data: {
+      x: [1, 2, 3], top: [2, 4, 5], total: ["Two", "Four", "Five"],
+    }})
+    const filter = IndexFilter.create({indices: [0, 2]})
+    const bars = GlyphRenderer.create<GlyphRenderer<VBar>>({
+      glyph: VBar.create({width: 0.5}), data_source, view: IndexedSubset.create({filter}),
+    })
+    const labels = bars.add_labels("total", {at: "end", y_offset: 6})
+    bars.add_labels({value: "Peak"}, {rows: [2], at: "end"})
+    const plot = fig([300, 220], {
+      x_axis_type: null, y_axis_type: null, renderers: [bars],
+      x_range: Range1d.create({start: 0, end: 4}), y_range: Range1d.create({start: 0, end: 8}),
+    })
+    using paint = restorable(sinon.stub(TextBox.prototype, "paint"))
+    const {view} = await display(plot)
+    const render = () => {
+      paint.resetHistory()
+      view.export("png")
+      return paint.thisValues as TextBox[]
+    }
+    expect(render().map((box) => box.text)).to.be.equal(["Two", "Five", "Peak"])
+
+    data_source.patch({top: [[2, 6]], total: [[2, "Six"]]})
+    filter.indices = [2]
+    labels.y_offset = 9
+    await view.ready
+    const updated = render()
+    expect(updated.map((box) => box.text)).to.be.equal(["Six", "Peak"])
+    expect(updated[0].position.sy).to.be.equal(view.frame.y_scale.compute(6) - 9)
+
+    filter.indices = [1]
+    await view.ready
+    expect(render().map((box) => box.text)).to.be.equal(["Four"])
+  })
+
+  for (const method of ["scatter", "line", "step", "patch"] as const) {
+    it(`applies row selection to ${method} labels with and without a glyph selection`, async () => {
+      const plot = figure({width: 300, height: 200, x_axis_type: null, y_axis_type: null})
+      const x = [0, 1, 2]
+      const y = [0, 1, 0]
+      const renderer = (() => {
+        switch (method) {
+          case "scatter": return plot.scatter(x, y)
+          case "line": return plot.line(x, y)
+          case "step": return plot.step(x, y, "before")
+          case "patch": return plot.patch(x, y)
+        }
+      })()
+      renderer.add_labels({value: "selected"}, {rows: [1]})
+      using paint = restorable(sinon.stub(TextBox.prototype, "paint"))
+      const {view} = await display(plot)
+      const render = () => {
+        paint.resetHistory()
+        view.export("png")
+        return paint.thisValues.map((box: TextBox) => box.text)
+      }
+      expect(render()).to.be.equal(["selected"])
+      renderer.data_source.selected.indices = [0]
+      await view.ready
+      expect(render()).to.be.equal(["selected"])
+      renderer.data_source.selected.indices = [1]
+      await view.ready
+      expect(render()).to.be.equal(["selected"])
+    })
+  }
+
+  it("keeps named labels on zero-length segments", async () => {
+    const plot = figure({width: 300, height: 200, x_axis_type: null, y_axis_type: null})
+    const segments = plot.segment([0], [0], [0], [0])
+    segments.add_labels({value: "point"}, {at: "middle"})
+    using paint = restorable(sinon.stub(TextBox.prototype, "paint"))
+    const {view} = await display(plot)
+    paint.resetHistory()
+    view.export("png")
+    expect(paint.thisValues.map((box: TextBox) => box.text)).to.be.equal(["point"])
+  })
+
+  it("culls distant labels before painting with default rows", async () => {
+    const count = 2000
+    const x = Array.from({length: count}, (_, i) => i)
+    const source = ColumnDataSource.create({data: {x, y: x.map(() => 5), labels: x.map((i) => i + 1)}})
+    const plot = fig([200, 200], {
+      min_border: 0, x_axis_type: null, y_axis_type: null,
+      x_range: Range1d.create({start: -0.25, end: 9.75}), y_range: Range1d.create({start: 0, end: 10}),
+    })
+    const points = plot.scatter({field: "x"}, {field: "y"}, {size: 4, source})
+    points.add_labels("labels")
+    const {view} = await display(plot)
+    using paint = restorable(sinon.stub(TextBox.prototype, "paint"))
+
+    view.export("png")
+
+    expect(paint.callCount >= 10 && paint.callCount <= 12).to.be.true
+    expect((paint.firstCall.thisValue as TextBox).text).to.be.equal("1")
+    expect(points.view.masked?.count).to.be.equal(10)
+  })
+
+  it("retains long labels reaching the frame", async () => {
+    const plot = fig([200, 200], {
+      min_border: 0, x_axis_type: null, y_axis_type: null,
+      x_range: Range1d.create({start: 0, end: 10}), y_range: Range1d.create({start: 0, end: 10}),
+    })
+    const points = plot.scatter([-4, -3, -4], [3, 5, 7], {size: 4})
+    const long_label = "Long label ".repeat(6)
+    points.add_labels({value: long_label}, {rows: [0], text_align: "left"})
+    const {view} = await display(plot)
+    using paint = restorable(sinon.spy(TextBox.prototype, "paint"))
+
+    view.export("png")
+
+    expect(paint.thisValues.map((box: TextBox) => box.text)).to.be.equal([long_label])
+    expect(points.view.masked?.count).to.be.equal(0)
+  })
+
+  it("paints an offset label from an offscreen row until its source row is filtered", async () => {
+    const plot = fig([200, 200], {
+      min_border: 0, x_axis_type: null, y_axis_type: null,
+      x_range: Range1d.create({start: 0, end: 10}), y_range: Range1d.create({start: 0, end: 10}),
+    })
+    const filter = IndexFilter.create({indices: [1, 2]})
+    const points = plot.scatter([8, -0.75, 5], [5, 5, 5], {size: 4, view: IndexedSubset.create({filter})})
+    points.add_labels({value: "offscreen"}, {rows: [1], x_offset: 50, y_offset: 0})
+    using paint = restorable(sinon.stub(TextBox.prototype, "paint"))
+    const {view} = await display(plot)
+    const render = () => {
+      paint.resetHistory()
+      view.export("png")
+      return paint.thisValues as TextBox[]
+    }
+
+    const boxes = render()
+    expect(boxes.map((box) => box.text)).to.be.equal(["offscreen"])
+    expect(boxes[0].position.sx > view.frame.bbox.left).to.be.true
+    expect(points.view.masked?.ones()).to.be.equal(Int32Array.of(1))
+
+    filter.indices = [2]
+    await view.ready
+    expect(render()).to.be.equal([])
+  })
+})

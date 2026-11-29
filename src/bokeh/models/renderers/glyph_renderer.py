@@ -29,6 +29,7 @@ import numpy as np
 
 from bokeh.core.property.vectorization import Field
 
+from ...core.enums import Anchor
 from ...core.property.auto import Auto
 from ...core.property.container import List
 from ...core.property.either import Either
@@ -43,7 +44,8 @@ from ...core.validation.errors import (
     INDEXEDSUBSET_FILTERS_WITH_CONNECTED,
 )
 from ..filters import AllIndices
-from ..glyph import ConnectedXYGlyph, Glyph, SupportsPathMarking
+from ..glyph import ConnectedXYGlyph, Glyph, SupportsPathMarking, XYGlyph
+from ..glyphs import Bezier, HBar, LRTBGlyph, MultiLine, Segment, VBar
 from ..graphics import Marking, PathPlacement
 from ..sources import (
     ColumnDataSource,
@@ -52,6 +54,7 @@ from ..sources import (
     WebDataSource,
 )
 from ._glyph_attachment import GlyphAttachment
+from .attached_labels import AttachedLabels, RowAttachment
 from .renderer import DataRenderer
 
 if TYPE_CHECKING:
@@ -230,6 +233,37 @@ class GlyphRenderer(DataRenderer):
 
         marking = auto_arrowhead() if head == "auto" else head
         return self.add_path_marking(marking, at=at, angle=angle, angle_reference=angle_reference)
+
+    def add_labels(self, text: Any, **kwargs: Any) -> AttachedLabels:
+        """ Attach text from a source column or a literal wrapped in ``value()``.
+
+        Use ``rows`` to limit labels to particular source rows and ``at`` to
+        choose a host anchor. Offsets are measured in screen pixels. See
+        :ref:`ug_basic_annotations_attached_options` for the complete options
+        table, including normal offsets and path rotation, and
+        :ref:`ug_topics_graph_edge_labels` for graph label examples.
+        """
+        labels = AttachedLabels(text=text, **kwargs)
+        self._add_row_attachment("add_labels", labels)
+        return labels
+
+    def _add_row_attachment(self, operation: str, attachment: RowAttachment) -> None:
+        glyph = self.glyph
+        glyph_name = type(glyph).__name__
+        if not isinstance(glyph, (LRTBGlyph, XYGlyph, MultiLine, Segment, Bezier)):
+            raise ValueError(f"{operation}() does not support {glyph_name}.")
+
+        allowed: tuple[str, ...] = ("auto", "middle", *Anchor) if isinstance(glyph, LRTBGlyph) else (
+            "auto", "middle", "center", "center_center",
+        )
+        if isinstance(glyph, (HBar, VBar, MultiLine, Segment, Bezier)):
+            allowed += ("start", "end")
+
+        fractional = isinstance(attachment.at, (int, float)) and not isinstance(attachment.at, bool)
+        if not (fractional and isinstance(glyph, (MultiLine, Segment, Bezier))) and attachment.at not in allowed:
+            raise ValueError(f"{operation}() does not support at={attachment.at!r} for {glyph_name}.")
+
+        self.attachments.append(attachment)
 
     def _add_path_marking(self, path_marking: PathPlacement, *,
             selection_marking: Marking | Literal["auto"] | None = "auto",

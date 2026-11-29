@@ -10,6 +10,9 @@ export type HAlign = Infer<typeof HAlign>
 export const VAlign = Enum("top", "center", "bottom")
 export type VAlign = Infer<typeof VAlign>
 
+export type TextBoxVAlign = VAlign | "baseline"
+export type TextBoxAlign = HAlign | "auto" | "justify"
+
 export const Anchor = Enum(
   "top_left",    "top_center",    "top_right",
   "center_left", "center_center", "center_right",
@@ -214,6 +217,9 @@ export type TapGesture = Infer<typeof TapGesture>
 
 export const TextAlign = Enum("left", "right", "center")
 export type TextAlign = Infer<typeof TextAlign>
+
+export const TextOrientation = Enum("screen", "path")
+export type TextOrientation = Infer<typeof TextOrientation>
 
 export const TextBaseline = Enum("top", "middle", "bottom", "alphabetic", "hanging", "ideographic")
 export type TextBaseline = Infer<typeof TextBaseline>

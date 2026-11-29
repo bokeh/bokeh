@@ -16,6 +16,11 @@ export abstract class GlyphAttachmentView extends DOMComponentView {
   declare model: GlyphAttachment
   declare readonly parent: GlyphRendererView
 
+  override async lazy_initialize(): Promise<void> {
+    await super.lazy_initialize()
+    this.mark_finished()
+  }
+
   get canvas() {
     return this.parent.canvas
   }

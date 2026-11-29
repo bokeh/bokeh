@@ -35,6 +35,9 @@ New features
   the name of a tool displayed in the user interface, e.g. in a plot's context
   menu (:bokeh-issue:`15553`).
 * Redesigned slider widgets for better visual appeal and easier theming (:bokeh-pull:`13551`)
+* Added ``GlyphRenderer.add_labels()`` for text that follows the renderer's
+  glyphs, including graph node and edge label helpers with optional upright path rotation
+  and offsets along the local edge normal.
 * Added :class:`~bokeh.models.IndexedStackColorMapper` for ``ImageStack``
   glyphs. It color maps the 2D array selected by ``index`` with a
   ``slice_color_mapper``, scanning just that array or, with

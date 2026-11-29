@@ -22,7 +22,7 @@ log = logging.getLogger(__name__)
 #-----------------------------------------------------------------------------
 
 # Standard library imports
-from typing import Any
+from typing import TYPE_CHECKING, Any, Unpack
 
 # Bokeh imports
 from ...core.property.instance import Instance, InstanceDefault
@@ -44,8 +44,13 @@ from ..sources import (
     _default_graph_edges,
     _default_graph_nodes,
 )
+from .attached_labels import AttachedLabels
 from .glyph_renderer import GlyphRenderer
 from .renderer import DataRenderer
+
+if TYPE_CHECKING:
+    from ..._specs import VectorLike
+    from .attached_labels import AttachedLabelsOptions
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -72,6 +77,31 @@ class GraphRenderer(DataRenderer):
     their data sources are bound to ``data_source.nodes`` and
     ``data_source.edges`` respectively.
     '''
+
+    def add_node_labels(self, text: str | VectorLike[str | None] | None, **kwargs: Unpack[AttachedLabelsOptions]) -> AttachedLabels:
+        """Attach labels from the node source to the node glyphs.
+
+        Labels follow node positions and accept the same offsets and styles as
+        :meth:`~bokeh.models.GlyphRenderer.add_labels`. See
+        :ref:`ug_basic_annotations_attached_options` for all options and
+        :ref:`ug_topics_graph_edge_labels` for graph examples.
+        """
+        return self.node_renderer.add_labels(text, **kwargs)
+
+    def add_edge_labels(self, text: str | VectorLike[str | None] | None, **kwargs: Unpack[AttachedLabelsOptions]) -> AttachedLabels:
+        """Attach labels from the edge source at a named or fractional path position.
+
+        Fractions measure distance along the mapped screen path. Labels default
+        to the middle of the edge and stay horizontal unless orientation="path"
+        is requested. Offsets and styles are the same as for
+        :meth:`~bokeh.models.GlyphRenderer.add_labels`. See
+        :ref:`ug_basic_annotations_attached_options` for all options and
+        :ref:`ug_topics_graph_edge_labels` for path placement examples.
+        """
+        if not isinstance(self.edge_renderer.glyph, (MultiLine, Segment, Bezier)):
+            raise ValueError("add_edge_labels() requires MultiLine, Segment or Bezier edges")
+        kwargs.setdefault("at", "middle")
+        return self.edge_renderer.add_labels(text, **kwargs)
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         data_source = kwargs.get("data_source")

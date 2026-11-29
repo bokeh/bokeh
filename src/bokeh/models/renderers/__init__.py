@@ -24,6 +24,7 @@ log = logging.getLogger(__name__)
 from typing import Any
 
 from . import (
+    attached_labels,
     contour_renderer,
     glyph_renderer,
     graph_renderer,
@@ -31,6 +32,7 @@ from . import (
     tile_renderer,
 )
 from ._glyph_attachment import ContourLabels as ContourLabels
+from .attached_labels import *
 from .contour_renderer import *
 from .glyph_renderer import *
 from .graph_renderer import *
@@ -47,6 +49,7 @@ def _all(module: Any) -> tuple[str, ...]:
 
 __all__ = (
     "ContourLabels",
+    *_all(attached_labels),
     *_all(contour_renderer),
     *_all(glyph_renderer),
     *_all(graph_renderer),
