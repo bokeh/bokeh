@@ -156,7 +156,10 @@ export type PositionedPathMarking = {
 }
 
 export function position_path_marking(path_marking: PathPlacementView, i: number, segments: PathSegment[], total_length: number, placement = path_marking.placements(i)[0]): PositionedPathMarking {
-  const inset = path_marking.inset.get(i)
+  const inset = path_marking.inset_for(i, segments)
+  if (!isFinite(inset)) {
+    return {path_marking, index: segments[0].index, sx: NaN, sy: NaN, angle: NaN, placement}
+  }
   const distance = max(0, min(total_length,
     isNumber(placement) ? placement*total_length :
       placement == "start" ? inset : placement == "middle" ? total_length/2 : total_length - inset))

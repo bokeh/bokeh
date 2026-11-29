@@ -672,7 +672,8 @@ class figure(XYPlot, GlyphAPI):
         '''
         return self._line_stack(stackers, "y", **kw)
 
-    def graph(self, node_source: GraphNodes, edge_source: GraphEdges, layout_provider: LayoutProvider, **kwargs):
+    def graph(self, node_source: GraphNodes, edge_source: GraphEdges, layout_provider: LayoutProvider, *,
+            directed: bool = False, edge_gap: float = 0, **kwargs):
         ''' Creates a network graph using the given node, edge and layout provider.
 
         Args:
@@ -685,11 +686,18 @@ class figure(XYPlot, GlyphAPI):
             layout_provider (:class:`~bokeh.models.graphs.LayoutProvider`) : a ``LayoutProvider`` instance to
                 provide the graph coordinates in Cartesian space.
 
+            directed : Add arrowheads. Edges are trimmed for circular ``Scatter``
+                and ``Circle`` nodes, including vectorized sizes and data-unit radii.
+                Other node shapes still get arrowheads, but their edges are not trimmed.
+
+            edge_gap : Gap in screen pixels for trimmed edge ends.
+
             **kwargs: |line properties| and |fill properties|
 
         '''
         kw = get_graph_kwargs(node_source, edge_source, **kwargs)
-        graph_renderer = GraphRenderer(layout_provider=layout_provider, **kw)
+        graph_renderer = GraphRenderer(layout_provider=layout_provider, directed=directed,
+                                       edge_gap=edge_gap, **kw)
         self.renderers.append(graph_renderer)
         return graph_renderer
 

@@ -22,10 +22,12 @@ log = logging.getLogger(__name__)
 #-----------------------------------------------------------------------------
 
 # Standard library imports
+from math import isfinite
 from typing import TYPE_CHECKING, Any, Unpack
 
 # Bokeh imports
 from ...core.property.instance import Instance, InstanceDefault
+from ...core.property.primitive import Bool
 from ...core.property.readonly import Readonly
 from ...core.validation import error
 from ...core.validation.errors import INVALID_PROPERTY_VALUE, MALFORMED_GRAPH_SOURCE
@@ -104,6 +106,8 @@ class GraphRenderer(DataRenderer):
         return self.edge_renderer.add_labels(text, **kwargs)
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
+        node_size = kwargs.pop("node_size", None)
+        edge_gap = kwargs.pop("edge_gap", 0)
         data_source = kwargs.get("data_source")
         node_renderer = kwargs.get("node_renderer")
         edge_renderer = kwargs.get("edge_renderer")
@@ -125,6 +129,35 @@ class GraphRenderer(DataRenderer):
 
         kwargs.update(data_source=data_source, node_renderer=node_renderer, edge_renderer=edge_renderer)
         super().__init__(*args, **kwargs)
+        if node_size is not None:
+            if not isinstance(self.node_renderer.glyph, Scatter):
+                raise ValueError("node_size requires a Scatter node glyph")
+            self.node_renderer.glyph.size = node_size
+        if self.directed:
+            self.add_directed_edges(gap=edge_gap)
+
+    def add_directed_edges(self, *, gap: float = 0) -> None:
+        """Add directed edge heads and trim supported node boundaries."""
+        from ..annotations.arrows import NormalHead
+        from ..graphics import ScatterMarking
+
+        if not isfinite(gap) or gap < 0:
+            raise ValueError("gap must be nonnegative")
+
+        edge = self.edge_renderer
+        if any(marking.node_boundary != "none" for marking in edge.glyph.path_markings):
+            raise ValueError("directed edge markings are already configured")
+        start = edge.add_path_marking(ScatterMarking(size=0), at="start", inset=gap)
+        start.node_boundary = "start"
+        end = edge.add_path_marking(NormalHead(size=12, line_color=None,
+            inherit_visuals=["fill_color", "fill_alpha"]), at="end",
+            inset=gap)
+        end.node_boundary = "end"
+        self.directed = True
+
+    directed = Bool(default=False, help="""
+    Add arrowheads and trim edges at supported node boundaries.
+    """)
 
     @error(MALFORMED_GRAPH_SOURCE)
     def _check_malformed_graph_source(self):

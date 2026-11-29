@@ -34,6 +34,7 @@ from bokeh.models import (
     ResetTool,
     Scatter,
     Stack,
+    StaticLayoutProvider,
     Title,
 )
 
@@ -86,6 +87,42 @@ class Test_figure:
     def test_quiver_rejects_mismatched_vectors(self) -> None:
         with pytest.raises(ValueError, match="equally sized one-dimensional arrays"):
             bpf.figure().quiver([1], [2], [3, 4], [5])
+    def test_directed_record_graph(self) -> None:
+        p = bpf.figure()
+        graph = p.graph(["a", "b"], [("a", "b")],
+                        StaticLayoutProvider(graph_layout={"a": (0, 0), "b": (1, 0)}),
+                        directed=True, node_size=32, edge_gap=2)
+        assert graph in p.renderers
+        assert [marking.node_boundary for marking in graph.edge_renderer.glyph.path_markings] == ["start", "end"]
+        assert [marking.inset for marking in graph.edge_renderer.glyph.path_markings] == [2, 2]
+
+    def test_directed_graph_with_non_circular_nodes_is_untrimmed(self) -> None:
+        p = bpf.figure()
+        graph = p.graph(["a", "b"], [("a", "b")],
+                        StaticLayoutProvider(graph_layout={"a": (0, 0), "b": (1, 0)}),
+                        directed=True, node_marker="square", node_size=32)
+        markings = graph.edge_renderer.glyph.path_markings
+        assert [marking.node_boundary for marking in markings] == ["start", "end"]
+
+    def test_directed_graph_with_node_size_field(self) -> None:
+        p = bpf.figure()
+        graph = p.graph(dict(index=["a", "b"], size=[20, 40]), dict(start=["a"], end=["b"]),
+                        StaticLayoutProvider(graph_layout={"a": (0, 0), "b": (1, 0)}),
+                        directed=True, node_size="size")
+        assert graph.node_renderer.glyph.size == "size"
+        assert graph.directed is True
+
+    def test_graph_preserves_model_visual_defaults(self) -> None:
+        p = bpf.figure()
+        layout = StaticLayoutProvider(graph_layout={"a": (0, 0), "b": (1, 0)})
+        graph = p.graph(["a", "b"], [("a", "b")], layout, directed=True)
+        assert "fill_color" not in graph.node_renderer.glyph._property_values
+        assert "line_color" not in graph.edge_renderer.glyph._property_values
+
+        styled = p.graph(["a", "b"], [("a", "b")], layout,
+                         node_fill_color="red", edge_line_color="blue")
+        assert styled.node_renderer.glyph.fill_color == "red"
+        assert styled.edge_renderer.glyph.line_color == "blue"
 
     def test_init(self) -> None:
         f0 = bpf.figure(x_axis_type="linear")

@@ -54,6 +54,40 @@ def test_from_networkx_method_with_kwargs(nx) -> None:
     assert set(gl.keys()) == {0, 1, 2, 3}
     assert_allclose(gl[0], np.array([2.0, 0.0]), atol=1e-7)
 
+def test_from_networkx_infers_directed_edges(nx) -> None:
+    positions = {"a": (0, 0), "b": (1, 0)}
+    directed = bpg.from_networkx(nx.DiGraph([("a", "b")]), positions, node_size=32, edge_gap=2)
+    undirected = bpg.from_networkx(nx.Graph([("a", "b")]), positions)
+
+    assert directed.node_renderer.glyph.size == 32
+    assert [marking.node_boundary for marking in directed.edge_renderer.glyph.path_markings] == ["start", "end"]
+    assert [marking.inset for marking in directed.edge_renderer.glyph.path_markings] == [2, 2]
+    assert undirected.edge_renderer.glyph.path_markings == []
+
+def test_from_networkx_direction_override(nx) -> None:
+    positions = {"a": (0, 0), "b": (1, 0)}
+    graph = bpg.from_networkx(nx.DiGraph([("a", "b")]), positions, directed=False)
+    assert graph.edge_renderer.glyph.path_markings == []
+
+def test_from_networkx_node_size_field(nx) -> None:
+    network = nx.DiGraph()
+    network.add_nodes_from([("a", {"size": 20}), ("b", {"size": 40})])
+    network.add_edge("a", "b")
+    graph = bpg.from_networkx(network, {"a": (0, 0), "b": (1, 0)}, node_size="size")
+    assert graph.node_renderer.glyph.size == "size"
+    assert graph.node_renderer.data_source.data["size"] == [20, 40]
+
+def test_from_networkx_accepts_graph_styles_and_layout_options(nx) -> None:
+    network = nx.DiGraph([("a", "b")])
+    graph = bpg.from_networkx(network, nx.circular_layout, scale=2,
+                              node_fill_color="red", edge_line_color="blue",
+                              node_selection_fill_color="orange")
+    assert graph.node_renderer.glyph.fill_color == "red"
+    assert graph.edge_renderer.glyph.line_color == "blue"
+    assert graph.node_renderer.selection_glyph.fill_color == "orange"
+    assert "line_color" not in graph.node_renderer.glyph._property_values
+    assert_allclose(graph.layout_provider.graph_layout["a"], np.array([2.0, 0.0]), atol=1e-7)
+
 
 def test_from_networkx_with_scalar_attributes(nx) -> None:
     G = nx.Graph()
