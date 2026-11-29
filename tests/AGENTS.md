@@ -27,8 +27,10 @@ Which suite covers what, and how to run it: "Local testing" in `docs/bokeh/sourc
 These points come up most often in reviews.
 
 - A test for a bug fix fails without the fix. Run it against the unfixed code and see it fail, on an assertion, before you say it covers the bug. For visual tests, see [bokehjs/AGENTS.md](../bokehjs/AGENTS.md).
-- One behavior per test. Do not mix cases that pass with cases that raise, and do not use `if` in a test body.
-- Cover the same behavior for several inputs, such as a list and a NumPy array, with `@pytest.mark.parametrize`. Do not copy the test body.
+- One behavior per test. Do not mix cases that pass with cases that raise, and do not use `if` or a loop over cases in a test body.
+- This applies when you extend an existing test too. Do not append cases to a test that already checks several things. Split it first, at least into one test for the cases that pass and one for the cases that raise, then add your cases.
+- Cover the same behavior for several inputs, such as a list and a NumPy array, with `@pytest.mark.parametrize`. Do not copy the test body. When the cases need different setup, write separate small tests instead.
+- Name a test after the behavior it checks, such as `test_patch_bad_simple_indices`, so that the name stays accurate for everything in the body.
 - Before you add a test, check whether an existing test already covers the behavior. Do not duplicate it.
 - Cover the edge cases of the change, such as empty input, `None`, NaN, and negative indices.
 - Mention the issue number in the name of a regression test or in a comment.
