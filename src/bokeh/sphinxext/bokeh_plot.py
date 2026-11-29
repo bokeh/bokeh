@@ -362,6 +362,11 @@ def builder_inited(app: Any) -> None:
 
 
 def add_page_resources(app: Any, doctree: nodes.document, docname: str) -> None:
+    # The Markdown build does not read the sources again. It reuses the doctrees
+    # of the HTML build, so no plot is evaluated a second time. This is also why
+    # the bokeh-plot directive can not leave the plots out for Markdown: when it
+    # runs, there is only the HTML build. The plots are removed here instead,
+    # from the copy of the doctree that the Markdown build writes.
     if is_markdown_build(app):
         _remove_plots(doctree)
     if app.builder.format != "html":
