@@ -427,7 +427,7 @@ export abstract class HasProps extends Signalable() implements Equatable, Printa
     const attributes: {[key: string]: AnyVal} = {}
     for (const prop of this) {
       const has_retained_ref = (() => {
-        if (!serializer.compact || !prop.may_have_refs || prop.is_unset) {
+        if (serializer.include_defaults || prop.dirty || !prop.syncable || !prop.may_have_refs || prop.is_unset) {
           return false
         }
         let retained = false

@@ -221,6 +221,10 @@ describe("BoxAnnotation", () => {
       await ac.emit([pointerup])
       expect(lrtb()).to.be.equal(initial)
 
+      // Hit-testing uses the geometry of the latest paint, i.e. what the user sees,
+      // thus wait for the restored box to be painted before dragging it again.
+      await ac.target.ready
+
       await ac.pan(xy(0.5, 0.5), xy(0.7, 0.3))
       expect(lrtb()).to.be.similar({left: 0.6, right: 0.8, top: 0.4, bottom: 0.2})
     })
