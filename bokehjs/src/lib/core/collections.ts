@@ -1,6 +1,7 @@
 import type {HasProps} from "./has_props"
 import type {Property} from "./properties"
 import {logger} from "./logging"
+import {isObject, isString} from "./util/types"
 
 type PropsOf<T extends HasProps> = {
   [K in keyof T["properties"]]: T["properties"][K] extends Property<infer P> ? P : never
@@ -17,7 +18,7 @@ function is_index(attr: string): boolean {
 }
 
 function as_object(item: unknown): object {
-  if ((typeof item == "object" && item != null) || typeof item == "function") {
+  if (isObject(item)) {
     return item
   } else {
     throw new TypeError("Many collection items must be objects to forward attributes")
@@ -41,7 +42,7 @@ function _many(items: unknown[]): unknown {
 
   return new Proxy(items, {
     get(target, attr, receiver) {
-      if (typeof attr != "string" || attr in target) {
+      if (!isString(attr) || attr in target) {
         return Reflect.get(target, attr, receiver)
       }
       if (target.length == 0) {
@@ -55,7 +56,7 @@ function _many(items: unknown[]): unknown {
       }
     },
     set(target, attr, value, receiver) {
-      if (typeof attr != "string" || attr in target || is_index(attr)) {
+      if (!isString(attr) || attr in target || is_index(attr)) {
         return Reflect.set(target, attr, value, receiver)
       }
       if (target.length == 0) {

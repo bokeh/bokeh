@@ -7,7 +7,7 @@ import {VectorSpec, UnitsSpec} from "../core/properties"
 import type {Many} from "../core/collections"
 import {many} from "../core/collections"
 import {extend} from "../core/class"
-import type {Location} from "../core/enums"
+import type {Location, Side} from "../core/enums"
 import {is_equal, Comparator} from "../core/util/eq"
 import {includes, uniq_sorted, zip} from "../core/util/array"
 import {clone, keys, entries, is_empty, dict} from "../core/util/object"
@@ -141,7 +141,7 @@ export class Figure extends BaseFigure {
     return first
   }
 
-  protected _axes(...sides: ("above" | "below" | "left" | "right")[]): Many<Axis> {
+  protected _axes(...sides: Side[]): Many<Axis> {
     return many(sides.flatMap((side) => this[side]).filter((renderer) => renderer instanceof Axis))
   }
 
