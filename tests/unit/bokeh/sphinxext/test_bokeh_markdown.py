@@ -62,16 +62,12 @@ def test_only_markdown_builds_fail_on_warnings(builder: SimpleNamespace | None, 
     assert app.statuscode == statuscode
 
 
-def test_release_template_has_a_markdown_table() -> None:
-    rendered = RELEASE_DETAIL.render(version="3.0.0", table=[("bokeh-3.0.0.js", "abc"), ("bokeh-3.0.0.min.js", "def")])
-    assert rendered.rstrip().endswith(
-        "    .. raw:: markdown\n\n"
-        "        | Filename | Hash |\n"
-        "        | --- | --- |\n"
-        "        | `bokeh-3.0.0.js` | `abc` |\n"
-        "        | `bokeh-3.0.0.min.js` | `def` |",
-    )
-    assert "raw:: markdown" not in RELEASE_DETAIL.render(version="3.0.0", table=[])
+def test_release_template_links_to_the_sri_hashes() -> None:
+    # a link instead of a table of hashes, which is the same in HTML and Markdown
+    rendered = RELEASE_DETAIL.render(version="3.0.0", has_sri=True)
+    assert ":bokeh-tree:`src/bokeh/_sri/3.0.0.json`" in rendered
+    assert "raw::" not in rendered
+    assert "_sri" not in RELEASE_DETAIL.render(version="3.0.0", has_sri=False)
 
 
 @pytest.mark.parametrize("palette, expected", [

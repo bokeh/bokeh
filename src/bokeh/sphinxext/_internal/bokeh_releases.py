@@ -77,15 +77,16 @@ class BokehReleases(BokehDirective):
 
         for version in versions:
             try:
-                hashes = get_sri_hashes_for_version(version)
-                table = sorted(hashes.items())
+                get_sri_hashes_for_version(version)
+                has_sri = True
             except ValueError:
                 if version == __version__:
                     raise RuntimeError(f"Missing SRI Hash for full release version {version!r}")
-                table = []
-            rst.append(RELEASE_DETAIL.render(version=version, table=table))
+                has_sri = False
+            rst.append(RELEASE_DETAIL.render(version=version, has_sri=has_sri))
 
-        return self.parse("\n".join(rst), "<bokeh-releases>")
+        # a blank line, so that one release does not continue the last paragraph of another
+        return self.parse("\n\n".join(rst), "<bokeh-releases>")
 
 
 def setup(app: Any) -> SphinxParallelSpec:
