@@ -121,8 +121,11 @@ llms_txt_description = (
     "This index lists the Markdown version of the Bokeh documentation."
 )
 
-# These pages still have a Markdown version. They are left out of llms.txt to
-# keep the index small. The pages that are listed link to them.
+# These pages still have a Markdown version. They are left out of llms.txt
+# because an agent that reads the index loads all of it into its context. With
+# all pages, the index is about 150 KB instead of 33 KB, which costs an agent
+# more than four times as many tokens. The pages that are listed link to the
+# pages that are left out.
 llms_txt_exclude = [
     "docs/examples/**",              # one page per example, linked from docs/examples
     "docs/reference/models/*/*/**",  # one page per model, linked from docs/reference/models/*
