@@ -11,6 +11,7 @@ import pytest
 from docutils import nodes
 from docutils.utils import new_document
 from sphinx.application import Sphinx
+from sphinx.environment import CONFIG_OK
 
 from bokeh.palettes import Blues8, viridis
 from bokeh.sphinxext._internal.bokeh_dataframe import _dataframe_markdown
@@ -286,6 +287,15 @@ def test_html_and_markdown_pages_are_published_together(tmp_path: Path) -> None:
 
             sub/page
     """))
+    (source / "sub" / "moved.rst").write_text(dedent("""
+        :orphan:
+        :no-sitemap:
+
+        Moved
+        =====
+
+        This page has moved.
+    """))
     (source / "sub" / "page.rst").write_text(dedent("""
         Page
         ====
@@ -311,7 +321,15 @@ def test_html_and_markdown_pages_are_published_together(tmp_path: Path) -> None:
     app.build()
     assert [line for line in warnings.getvalue().splitlines() if "is already registered" not in line] == []
 
-    assert (out / "llms.txt").is_file()
+    # a page that opts out of the sitemap has a Markdown version, but is not listed
+    index = (out / "llms.txt").read_text()
+    assert "(sub/page.md)" in index
+    assert (out / "sub" / "moved.md").is_file()
+    assert "moved" not in index
+    # leaving out that page must not make the next build read all sources again
+    again = Sphinx(str(source), str(source), str(out), str(tmp_path / "doctrees"), "html", status=None, warning=StringIO())
+    assert again.env.config_status == CONFIG_OK
+
     html = (out / "sub" / "page.html").read_text()
     assert 'type="text/markdown" href="page.md"' in html
     # the stand-in for the source of the plot is only for Markdown

@@ -432,7 +432,8 @@ includes:
   `llms.txt convention <https://llmstxt.org/>`_. It lists the Markdown pages
   with a short description of each page. Pages for individual models and
   examples are left out to keep the index small. They are linked from the
-  pages that are listed.
+  pages that are listed. A page with the ``:no-sitemap:`` field is also left
+  out.
 
 Each HTML page also links to its Markdown version with a
 ``<link rel="alternate" type="text/markdown">`` tag.

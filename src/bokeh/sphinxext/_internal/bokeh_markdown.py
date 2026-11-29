@@ -20,6 +20,10 @@ fails the documentation build.
 It also provides helpers for Bokeh's own directives and roles to supply a
 Markdown alternative next to content that only makes sense in HTML.
 
+A page that sets the ``no-sitemap`` metadata field is left out of ``llms.txt``,
+in the same way that ``bokeh_sitemap`` leaves it out of the sitemap. The page
+still gets a Markdown version.
+
 """
 
 # -----------------------------------------------------------------------------
@@ -110,12 +114,30 @@ def setup(app: Any) -> SphinxParallelSpec:
         app.add_node(node, override=True, **{MARKDOWN_FORMAT: handlers})
 
     app.connect("build-finished", _fail_on_warnings)
+    app.connect("build-finished", _exclude_pages_without_sitemap_entry, priority=_BEFORE_SPHINX_LLM)
 
     return PARALLEL_SAFE
 
 # -----------------------------------------------------------------------------
 # Private API
 # -----------------------------------------------------------------------------
+
+
+# sphinx_llm writes llms.txt in a "build-finished" handler with priority 101
+_BEFORE_SPHINX_LLM = 50
+
+
+def _exclude_pages_without_sitemap_entry(app: Any, exception: Exception | None) -> None:
+    # A page that opts out of the sitemap is also left out of llms.txt.
+    #
+    # This runs at the end of the build and not earlier, because Sphinx saves
+    # the configuration together with the environment once it has read the
+    # sources. A value that differs from conf.py at that point makes the next
+    # build read all sources again.
+    if exception is not None or not hasattr(app.config, "llms_txt_exclude"):
+        return
+    unlisted = sorted(docname for docname, metadata in app.env.metadata.items() if "no-sitemap" in metadata)
+    app.config.llms_txt_exclude = [*app.config.llms_txt_exclude, *unlisted]
 
 
 def _fail_on_warnings(app: Any, exception: Exception | None) -> None:
