@@ -108,13 +108,7 @@ function box_bounds(box: LabelBox): BBox {
   if (box.angle == 0) {
     return box.bbox
   }
-  const {p0, p1, p2, p3} = rotation(box).apply_rect(box.bbox.rect)
-  const xs = [p0.x, p1.x, p2.x, p3.x]
-  const ys = [p0.y, p1.y, p2.y, p3.y]
-  return BBox.from_lrtb({
-    left: Math.min(...xs), right: Math.max(...xs),
-    top: Math.min(...ys), bottom: Math.max(...ys),
-  })
+  return BBox.from_rect(rotation(box).apply_rect(box.bbox.rect))
 }
 
 function box_contains(box: LabelBox, sx: number, sy: number): boolean {

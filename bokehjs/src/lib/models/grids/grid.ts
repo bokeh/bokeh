@@ -64,10 +64,7 @@ export class GridView extends GuideRendererView {
 
       const [sx0, sy0] = this.coordinates.map_to_screen(xs[i],   ys[i])
       const [sx1, sy1] = this.coordinates.map_to_screen(xs[i+1], ys[i+1])
-      bands.push(BBox.from_lrtb({
-        left: Math.min(sx0[0], sx1[1]), right: Math.max(sx0[0], sx1[1]),
-        top: Math.min(sy0[0], sy1[1]), bottom: Math.max(sy0[0], sy1[1]),
-      }))
+      bands.push(BBox.from_rect({x0: sx0[0], y0: sy0[0], x1: sx1[1], y1: sy1[1]}))
     }
     return bands
   }
