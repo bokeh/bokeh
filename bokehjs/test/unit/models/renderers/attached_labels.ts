@@ -222,6 +222,61 @@ describe("Attached labels", () => {
     expect(points.view.masked?.count).to.be.equal(10)
   })
 
+  it("reuses exact offscreen measurements beyond the former text-cache limit while panning", async () => {
+    const count = 200_000
+    const source = ColumnDataSource.create({data: {
+      x: Array.from({length: count}, (_, i) => i + 1000),
+      y: Array(count).fill(5), label: Array.from({length: count}, (_, i) => `Row ${i}`),
+    }})
+    const plot = figure({width: 200, height: 200, x_range: [0, 10], y_range: [0, 10],
+                         x_axis_type: null, y_axis_type: null})
+    plot.scatter({field: "x"}, {field: "y"}, {source}).add_labels("label")
+    using measure = restorable(sinon.spy(TextBox, "text_reach"))
+    const {view} = await display(plot)
+    await document.fonts.ready
+    view.export("png")
+    expect(measure.callCount >= count).to.be.true
+    measure.resetHistory()
+    const range = plot.x_range as Range1d
+    range.setv({start: 1, end: 11})
+    await view.ready
+    view.export("png")
+    expect(measure.callCount).to.be.equal(0)
+    measure.resetHistory()
+    source.data = {...source.data, label: Array(count).fill("Repeated")}
+    await view.ready
+    view.export("png")
+    expect(measure.callCount).to.be.equal(1)
+  })
+
+  it("invalidates row measurements for text, font, source and transform updates", async () => {
+    const source = ColumnDataSource.create({data: {x: [-100], y: [5], label: ["Short"]}})
+    const plot = figure({width: 200, height: 200, x_range: [0, 10], y_range: [0, 10],
+                         x_axis_type: null, y_axis_type: null})
+    const points = plot.scatter({field: "x"}, {field: "y"}, {source})
+    const labels = points.add_labels("label")
+    const {view} = await display(plot)
+    using measure = restorable(sinon.spy(TextBox, "text_reach"))
+    const check = async (update: () => void) => {
+      measure.resetHistory()
+      update()
+      await view.ready
+      view.export("png")
+      expect(measure.callCount > 0).to.be.true
+      measure.resetHistory()
+      view.export("png")
+      expect(measure.callCount).to.be.equal(0)
+    }
+    await check(() => source.patch({label: [[0, "A much longer label"]]}))
+    await check(() => { labels.text_font_size = "24px" })
+    const replacement = ColumnDataSource.create({data: {x: [-100], y: [5], label: ["Replacement"]}})
+    await check(() => { points.data_source = replacement })
+    await check(() => replacement.stream({x: [-200], y: [5], label: ["Streamed"]}))
+    await check(() => { view.el.style.fontSize = "20px" })
+    await check(() => labels.transformchange.emit())
+    await check(() => labels.exprchange.emit())
+  })
+
   it("retains long labels reaching the frame", async () => {
     const plot = fig([200, 200], {
       min_border: 0, x_axis_type: null, y_axis_type: null,

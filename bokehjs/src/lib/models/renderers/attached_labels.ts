@@ -41,10 +41,42 @@ export class AttachedLabelsView extends RowAttachmentView {
   private _text: visuals.TextVector
   private _fonts_ready?: Promise<FontFaceSet>
   private readonly _extents = new Map<string, {font: string, line_height: number, reach: Size}>()
+  // Exact row measurements cost 16 bytes per source row and survive pan/zoom repaints.
+  private _widths = new Float64Array(0)
+  private _heights = new Float64Array(0)
+  private _base_font_size?: number
 
   override initialize(): void {
     super.initialize()
     this._text = new visuals.TextVector(this)
+  }
+
+  private _clear_extents(): void {
+    this._extents.clear()
+    this._widths = new Float64Array(0)
+    this._heights = new Float64Array(0)
+  }
+
+  override connect_signals(): void {
+    super.connect_signals()
+    const clear = () => this._clear_extents()
+    this.connect(this.model.change, clear)
+    this.connect(this.model.transformchange, clear)
+    this.connect(this.model.exprchange, clear)
+
+    let source = this.parent.model.data_source
+    const connect = () => {
+      this.connect(source.change, clear)
+      this.connect(source.data_changed, clear)
+    }
+    connect()
+    this.on_change(this.parent.model.properties.data_source, () => {
+      this.disconnect(source.change, clear)
+      this.disconnect(source.data_changed, clear)
+      source = this.parent.model.data_source
+      clear()
+      connect()
+    })
   }
 
   override prepare_attachment(glyph: GlyphView, indices: Int32Array): PreparedAttachment | null {
@@ -69,6 +101,15 @@ export class AttachedLabelsView extends RowAttachmentView {
   }
 
   private _text_reach(label: string, row: number, base_font_size: number, font_requests: Set<string>): Size {
+    if (this._widths.length == 0) {
+      const length = this.parent.model.data_source.length
+      this._widths = new Float64Array(length).fill(NaN)
+      this._heights = new Float64Array(length)
+    }
+    const width = this._widths[row]
+    if (!Number.isNaN(width)) {
+      return {width, height: this._heights[row]}
+    }
     const style = this._text
     const font = TextBox.font_value(style.text_font_style.get(row), style.text_font_size.get(row), style.text_font.get(row), 1, base_font_size)
     const line_height = style.text_line_height.get(row)
@@ -77,14 +118,16 @@ export class AttachedLabelsView extends RowAttachmentView {
       font_requests.add(font)
     }
     const cached = this._extents.get(label)
-    if (cached?.font == font && cached.line_height == line_height) {
-      return cached.reach
+    const reach = cached?.font == font && cached.line_height == line_height
+      ? cached.reach : TextBox.text_reach(label, font, line_height)
+    if (document.fonts.status == "loaded") {
+      if (this._extents.size < 32_768) {
+        this._extents.set(label, {font, line_height, reach})
+      }
+      this._widths[row] = reach.width
+      this._heights[row] = reach.height
     }
-    const extent = {font, line_height, reach: TextBox.text_reach(label, font, line_height)}
-    if (this._extents.size < 32_768 && document.fonts.status == "loaded") {
-      this._extents.set(label, extent)
-    }
-    return extent.reach
+    return reach
   }
 
   private _is_culled(label: string, row: number, sx: number, sy: number, auto: boolean,
@@ -128,8 +171,9 @@ export class AttachedLabelsView extends RowAttachmentView {
     const base_font_size = plot_view.base_font_size ?? TextBox.default_base_font_size
     const bounds = this.canvas.bbox
     const fonts_ready = document.fonts.ready
-    if (fonts_ready != this._fonts_ready) {
-      this._extents.clear()
+    if (fonts_ready != this._fonts_ready || base_font_size != this._base_font_size) {
+      this._clear_extents()
+      this._base_font_size = base_font_size
       this._fonts_ready = fonts_ready
     }
     const culling: LabelCulling = {bounds, base_font_size, font_requests: new Set()}
