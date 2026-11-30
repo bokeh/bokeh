@@ -18,6 +18,7 @@ import {Legend} from "../models/annotations/legend"
 import {HoverTool} from "../models/tools/inspectors/hover_tool"
 import {LegendItem} from "../models/annotations/legend_item"
 import type {NamesOf, AuxGlyph} from "./glyph_api"
+import {GlyphSourcePlan} from "./glyph_api"
 
 const _default_color = "#1f77b4"
 const _default_alpha = 1.0
@@ -239,15 +240,14 @@ export abstract class GlyphBuilder {
 
     const source = (() => {
       const {source} = attrs
-      if (source == null) {
-        return ColumnDataSource.create()
-      } else if (source instanceof IndexedDataSource) {
+      if (source instanceof GlyphSourcePlan || source instanceof IndexedDataSource) {
         return source
-      } else {
-        return ColumnDataSource.create({data: source})
       }
+      return source == null ? ColumnDataSource.create() : ColumnDataSource.create({data: source})
     })()
-    const data = source instanceof ColumnarDataSource ? clone(source.data) : {}
+    const data = source instanceof GlyphSourcePlan ? source.data
+      : source instanceof ColumnarDataSource ? clone(source.data) : {}
+    const initial_columns = keys(data).length
     delete attrs.source
 
     const {view} = attrs
@@ -318,14 +318,20 @@ export abstract class GlyphBuilder {
       throw new Error(problem)
     }
 
-    if (source instanceof ColumnarDataSource) {
-      source.data = data
-    } else if (data_dict.size != 0) {
-      throw new Error("literal arrays require a ColumnDataSource, use fields with an indexed source")
-    }
+    const data_source = (() => {
+      if (source instanceof GlyphSourcePlan) {
+        return source.finish(data, data_dict.size - initial_columns)
+      }
+      if (source instanceof ColumnarDataSource) {
+        source.data = data
+      } else if (data_dict.size != 0) {
+        throw new Error("literal arrays require a ColumnDataSource, use fields with an indexed source")
+      }
+      return source
+    })()
 
     const glyph_renderer = GlyphRenderer.create({
-      data_source:        source,
+      data_source,
       view,
       glyph,
       nonselection_glyph: nglyph,

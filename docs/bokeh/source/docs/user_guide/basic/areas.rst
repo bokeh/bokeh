@@ -116,66 +116,155 @@ for ``NaN`` values.
 .. bokeh-plot:: __REPO__/examples/basic/areas/patch_missing_points.py
     :source-position: above
 
-.. warning::
-    Bokeh doesn't currently support hit testing on patch objects with ``NaN``
-    values.
+For |patches|, a non-finite coordinate on either axis separates subpaths.
+Point selection and hover use the same subpaths as rendering. Box and lasso
+selection consider the finite vertices in each source row.
 
-Polygons
+.. _ug_basic_areas_multipolygons:
+
+Multi-polygons
+--------------
+
+The |multi_polygons| method accepts separate nested ``xs`` and ``ys``
+coordinates. Each source row contains a list of polygon parts. Each part
+contains an exterior ring followed by any holes. The following example draws
+two disconnected parts as one feature, with two holes in the first part.
+
+.. bokeh-plot:: __REPO__/examples/basic/areas/multi_polygons.py
+    :source-position: above
+
+``MultiPolygons`` remains available for nested coordinate arrays and field
+bindings on a ``ColumnDataSource``. For Polygon and MultiPolygon geometry
+mappings, use the :ref:`Geometry <ug_basic_areas_polygons>` API below.
+
+.. _ug_basic_areas_polygons:
+
+Geometry
 --------
 
-The |multi_polygons| glyph uses nesting to accept a variety of information
-relevant to polygons. The method duplicates the functionality of |patches| but
-you can also use it to render holes inside polygons.
-
-.. note::
-    Unlike many other glyph methods, |multi_polygons| accepts a triple-nested
-    lists of ``x`` and ``y`` positions for the exterior and holes composing
-    each polygon. The |multi_polygons| method also expects a scalar value or a
-    list of scalars for each item for parameters such as color, alpha, and line
-    width. You can similarly use a ``ColumnDataSource`` consisting of a triple-
-    nested list of point coordinates and a list of scalars, with the top-level
-    list of point coordinates being of equal length with the list of scalars.
+Use the |geometry| glyph method to draw points, lines, polygons and mixed
+collections. Multipart features retain one source row. For polygons, the
+geometry describes exterior rings, holes, and separate parts. Each feature occupies
+one source row with its own visual properties and selection index.
 
 Simple polygon
 ~~~~~~~~~~~~~~
 
-The following example generates a single polygon from a triple-nested list of
-one-dimensional sequences of ``x`` and ``y`` points using the |multi_polygons|
-glyph method.
+Convert literal ``x`` and ``y`` coordinates with ``GeometryDataSource.from_xy()``.
 
-.. bokeh-plot:: __REPO__/examples/basic/areas/multipolygon_simple.py
+.. bokeh-plot:: __REPO__/examples/basic/areas/geometry_from_xy.py
     :source-position: above
 
 Polygon with holes
 ~~~~~~~~~~~~~~~~~~
 
-The following example generates a single polygon with holes from three
-sequences of ``x`` and ``y`` points. The first sequence represents
-the exterior of the polygon and the following sequences represent the holes.
+A ``Polygon`` geometry holds a list of rings. Each ring contains paired
+coordinates. The first ring is the exterior, and subsequent rings are holes.
 
-.. bokeh-plot:: __REPO__/examples/basic/areas/multipolygon_with_holes.py
+.. bokeh-plot:: __REPO__/examples/basic/areas/geometry_with_holes.py
     :source-position: above
 
 Multi-polygon with separate parts
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-A single polygon concept can comprise multiple polygon geometries. The
-following example generates a multi-polygon glyph from several sequences of
-``x`` and ``y`` points. Each item in the sequence represents a part of the
-glyph.
+A ``MultiPolygon`` geometry holds a list of polygon parts. Each part
+contains its own exterior ring and any holes.
 
-.. bokeh-plot:: __REPO__/examples/basic/areas/multipolygon_with_separate_parts.py
+.. bokeh-plot:: __REPO__/examples/basic/areas/geometry_with_separate_parts.py
     :source-position: above
 
-Multiple multi-polygons
+Feature attributes and selection
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Each ``Polygon`` or ``MultiPolygon`` occupies one row in a
+``GeometryDataSource``. Attribute columns supply per-feature colors and hover
+values. Selecting either disconnected part of a feature selects the same row.
+
+Hover over the habitat areas to inspect their attributes. Use tap, box, or
+lasso selection to select features. Interior holes remain unfilled and do not
+respond to hover or tap.
+
+.. bokeh-plot:: __REPO__/examples/basic/areas/geometry_polygons.py
+    :source-position: above
+
+Geometry fields
+~~~~~~~~~~~~~~~
+
+Literal geometry supplied to ``figure.geometry()`` creates a
+:class:`~bokeh.models.GeometryDataSource` with one feature per row. You can
+also bind ``geometry`` to a field on an existing source.
+
+Use a ``Polygon`` or ``MultiPolygon`` mapping for each feature.
+``GeometryDataSource`` also accepts Shapely geometries and GeoPandas objects
+through their ``__geo_interface__``. You can pass the results of Shapely
+operations such as ``buffer()`` and ``difference()`` directly, preserving
+holes and disconnected parts. See the
+:ref:`Shapely service areas example <example_shapely_service_areas_topics/geo>`.
+
+With an explicit source, use field bindings or scalar visual values.
+``figure.geometry()`` leaves that source unchanged. Literal geometry and
+visual arrays supplied without a source are collected before constructing
+the new source.
+
+To convert literal coordinate sequences, call
+:meth:`~bokeh.models.GeometryDataSource.from_xy`. Use |patches| to bind
+separate coordinate fields or expressions.
+
+Low-level ``Geometry`` models take an explicit field binding, for example
+``p.add_glyph(source, Geometry(geometry="geometry"))``. The
+``figure.geometry()`` method supplies that binding when given a source
+and no geometry argument.
+
+Mixed geometry features
 ~~~~~~~~~~~~~~~~~~~~~~~
 
-The top-level of nesting separates each multi-polygon from the rest. You can
-think of each multi-polygon as a row in the data source, potentially with a
-corresponding label or color.
+Use the typed helpers in :mod:`bokeh.geometry` to construct these mappings
+without writing their ``type`` or ``coordinates`` keys. For example::
 
-.. bokeh-plot:: __REPO__/examples/basic/areas/multipolygons.py
+    from bokeh.geometry import multi_line_string
+
+    routes = multi_line_string([[[3, 1], [4, 2]], [[5, 3], [6, 4]]])
+    p.geometry([routes])
+
+The helpers return ordinary GeoJSON dictionaries. ``TypedDict`` schemas also
+provide editor completion and static checking for manually written mappings.
+They do not perform topology validation or close rings.
+
+A single |geometry| renderer accepts ``Point``, ``MultiPoint``, ``LineString``,
+``MultiLineString``, ``Polygon``, ``MultiPolygon`` and ``GeometryCollection``
+values. Points use ``marker``, ``size`` and ``angle``. Lines use line visual
+properties. Polygons and markers also use fill and hatch properties. Visual
+columns, hover attributes and selection indices belong to feature rows.
+
+A ``GeometryCollection`` in a source row shares that row across every member,
+even when it mixes geometry types. Literal collections passed to
+``figure.geometry()`` also retain one feature row, including collections
+inside GeoJSON Features. In the survey below, tapping any part of
+the survey station selects the entire station. Each group of sensors and each
+pair of islands also shares a feature row.
+
+.. bokeh-plot:: __REPO__/examples/topics/geo/mixed_geometry.py
     :source-position: above
+
+Filtering geometry families
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Use ``geometry_types`` to enable the ``"point"``, ``"line"`` and ``"polygon"``
+families. Each includes its single and multipart forms. The
+:class:`~bokeh.core.enums.GeometryFamily` enumeration exposes these names::
+
+    from bokeh.core.enums import GeometryFamily
+
+    renderer = p.geometry(source=source,
+                          geometry_types=[GeometryFamily.point, GeometryFamily.polygon])
+
+String values such as ``geometry_types=["point", "polygon"]`` are also accepted.
+
+This hides all lines, including line members of mixed collections. Hidden
+members do not contribute to bounds, hover, or selection tests. Other members
+retain their original feature row and selection index. An empty list hides
+all geometry. Change ``renderer.glyph.geometry_types`` to update the filter.
+Use ``IndexedSubset`` to filter feature rows independently.
 
 Strips
 ~~~~~~
@@ -210,6 +299,7 @@ ellipse shapes.
 .. |multi_polygons|    replace:: :func:`~bokeh.plotting.figure.multi_polygons`
 .. |patch|             replace:: :func:`~bokeh.plotting.figure.patch`
 .. |patches|           replace:: :func:`~bokeh.plotting.figure.patches`
+.. |geometry|          replace:: :func:`~bokeh.plotting.figure.geometry`
 .. |quad|              replace:: :func:`~bokeh.plotting.figure.quad`
 .. |rect|              replace:: :func:`~bokeh.plotting.figure.rect`
 .. |varea|             replace:: :func:`~bokeh.plotting.figure.varea`

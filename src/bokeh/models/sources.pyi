@@ -144,6 +144,9 @@ Geometry = dict[str, Any]
 type _GeometryInput = Mapping[str, Any] | SupportsGeoInterface
 GeometryData = DataDict
 
+def geometry_records(value: Any, *, expand_collections: bool = ...) -> tuple[list[dict[str, Any] | None], DataDict]: ...
+def geometry_input_crs(value: Any) -> str | None: ...
+
 class _GeometryDataSourceInit(_IndexedDataSourceInit, total=False):
     geometries: Sequence[_GeometryInput | None]
     data: GeometryData

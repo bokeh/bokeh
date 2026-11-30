@@ -93,20 +93,26 @@ GeoJSON data
 ------------
 
 `GeoJSON`_ is a popular open standard for representing geographical features
-with JSON. It describes points, lines, and polygons (called Patches in Bokeh) as a
-collection of features. Each feature can also have a set of properties.
+with JSON. It describes points, lines, and polygons as a collection of
+features. Each feature can also have a set of properties.
 
-Bokeh's ``GeoJSONDataSource`` can be used almost seamlessly in place of Bokeh's
-``ColumnDataSource``. For example:
+Use :class:`~bokeh.models.GeometryDataSource` to ingest GeoJSON and
+:meth:`~bokeh.plotting.figure.geometry` to draw its geometry. Each feature
+occupies one source row, with properties available for visual mappings, hover,
+and selection. Polygon holes and multipart features retain their structure.
 
 .. bokeh-plot:: __REPO__/examples/topics/geo/geojson_source.py
     :source-position: above
 
-.. warning::
-    Bokeh converts the GeoJSON coordinates into columns called
-    ``x`` and ``y`` or ``xs`` and ``ys`` (depending on whether the features are Points,
-    Lines, MultiLines, Polygons, or MultiPolygons). *Properties with clashing names
-    will be overridden when the GeoJSON is converted and should be avoided*.
+``GeometryDataSource`` also accepts Shapely geometries and GeoPandas objects.
+For example, the ``records()`` functions in the ``us_states`` and
+``us_counties`` sampledata modules provide Shapely boundaries ready to pass to
+``figure.geometry()``. See :ref:`ug_basic_areas_polygons` for polygon examples.
+
+The existing :class:`~bokeh.models.GeoJSONDataSource` remains available for
+coordinate-column workflows. It converts geometry to ``x`` and ``y`` or
+``xs`` and ``ys`` columns. Properties with those names are overwritten during
+that conversion.
 
 .. _ug_topics_geo_projections:
 
