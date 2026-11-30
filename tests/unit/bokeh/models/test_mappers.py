@@ -18,7 +18,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from bokeh.core.validation import check_integrity, process_validation_issues
-from bokeh.palettes import Spectral6
+from bokeh.palettes import Category20b_3, Category20c_20, Spectral6
 
 from _util_models import check_properties_existence
 
@@ -173,6 +173,14 @@ class Test_PaletteMixin:
     def test_palette_by_name(self) -> None:
         mapper = bmm.LinearColorMapper("Spectral6")
         assert list(mapper.palette) == list(Spectral6)
+
+    @pytest.mark.parametrize(("name", "palette"), [
+        ("Category20b_3", Category20b_3),
+        ("Category20c_20", Category20c_20),
+    ])
+    def test_category20_palette_by_name(self, name: str, palette: tuple[str, ...]) -> None:
+        mapper = bmm.LinearColorMapper(name)
+        assert list(mapper.palette) == list(palette)
 
     @pytest.mark.parametrize("cls", [
         bmm.ColorMapper,
