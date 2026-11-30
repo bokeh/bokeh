@@ -137,6 +137,14 @@ llms_txt_nested_enabled = False
 # Publish page.md next to page.html, without an additional page.html.md
 llms_txt_suffix_mode = "replace"
 
+# Write an anchor before each section and each API object, such as
+# <a id="bokeh.plotting.figure.line"></a>. The links between Markdown pages
+# have the same fragments as in HTML, for example
+# figure.md#bokeh.plotting.figure.line. Without the anchors, nothing in the
+# target Markdown page marks the place that such a link points to.
+markdown_anchor_sections = True
+markdown_anchor_signatures = True
+
 # One line per paragraph
 markdown_flavor = "github"
 
