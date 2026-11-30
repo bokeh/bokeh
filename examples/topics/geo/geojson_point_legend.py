@@ -2,13 +2,19 @@
 
 .. bokeh-example-metadata::
     :sampledata: us_states
-    :apis: bokeh.models.GeometryDataSource, bokeh.plotting.figure, bokeh.plotting.show
-    :keywords: geojson, scatter, legend
+    :apis: bokeh.models.GeometryDataSource, bokeh.plotting.figure.geometry, bokeh.plotting.show
+    :keywords: geojson, geometry, legend
 '''
 
-from bokeh.models import GeometryDataSource, HoverTool
+from bokeh.models import (
+    BoxSelectTool,
+    GeometryDataSource,
+    HoverTool,
+    LassoSelectTool,
+    TapTool,
+)
 from bokeh.plotting import figure, show
-from bokeh.sampledata.us_states import data as states
+from bokeh.sampledata.us_states import records
 from bokeh.transform import factor_cmap, factor_mark
 
 # Approximate summit coordinates for selected Cascade volcanoes.
@@ -41,24 +47,25 @@ source = GeometryDataSource(geojson)
 p = figure(
     title="Volcanoes of the Cascade Range",
     width=640, height=650, x_range=(-126, -116), y_range=(39.5, 50),
-    tools="pan,wheel_zoom,reset,save",
+    tools="pan,wheel_zoom,tap,box_select,lasso_select,reset,save",
     background_fill_color="#e6f0f4",
 )
-p.axis.visible = False
-p.grid.visible = False
-p.patches(
-    [states[code]["lons"] for code in ("WA", "OR", "CA", "NV", "ID")],
-    [states[code]["lats"] for code in ("WA", "OR", "CA", "NV", "ID")],
+p.axes.visible = False
+p.grids.visible = False
+p.geometry(
+    [state["geometry"] for state in records() if state["code"] in ("WA", "OR", "CA", "NV", "ID")],
     fill_color="#f9f6ed", line_color="#aeb9bc",
 )
 state_names = ["Washington", "Oregon", "California"]
-points = p.scatter(
-    x="x", y="y", source=source, size=15,
+points = p.geometry(
+    source=source, size=15,
     legend_field="state", line_color="#ffffff",
     marker=factor_mark("state", ["triangle", "circle", "square"], state_names),
     fill_color=factor_cmap("state", ["#ae472e", "#7256a0", "#19806d"], state_names),
 )
 p.add_tools(HoverTool(renderers=[points], tooltips=[("Volcano", "@name"), ("State", "@state")]))
+for tool in p.select(type=(TapTool, BoxSelectTool, LassoSelectTool)):
+    tool.renderers = [points]
 p.legend.title = "State"
 p.legend.location = "bottom_left"
 

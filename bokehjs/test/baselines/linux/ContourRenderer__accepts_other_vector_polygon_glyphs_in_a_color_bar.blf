@@ -1,0 +1,8 @@
+Figure bbox=[0, 0, 300, 250]
+  Canvas bbox=[0, 0, 300, 250]
+  CartesianFrame bbox=[5, 5, 227, 240]
+  LinearAxis bbox=[5, 245, 227, 0]
+  LinearAxis bbox=[5, 5, 0, 240]
+  ContourColorBar bbox=[232, 5, 68, 240]
+    LinearAxis bbox=[267, 15, 23, 220]
+    Title bbox=[242, 15, 0, 220]

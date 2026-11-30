@@ -1,6 +1,4 @@
 import {BaseColorBar, BaseColorBarView} from "./base_color_bar"
-import type {MultiLineView} from "../glyphs/multi_line"
-import type {MultiPolygonsView} from "../glyphs/multi_polygons"
 import type {Range} from "../ranges"
 import {Range1d} from "../ranges"
 import type {GlyphRendererView} from "../renderers/glyph_renderer"
@@ -11,6 +9,7 @@ import type * as p from "core/properties"
 import {assert} from "core/util/assert"
 import type {BBox} from "core/util/bbox"
 import type {Context2d} from "core/util/canvas"
+import {FillVector, HatchVector, LineVector} from "core/visuals"
 
 export class ContourColorBarView extends BaseColorBarView {
   declare model: ContourColorBar
@@ -51,9 +50,11 @@ export class ContourColorBarView extends BaseColorBarView {
     }
     const scaled_levels = scale.v_compute(levels)
 
-    const multi_polygons = this._fill_view.glyph as MultiPolygonsView
-    const nfill = multi_polygons.data_size
+    const polygons = this._fill_view.glyph
+    const nfill = polygons.data_size
     if (nfill > 0) {
+      assert("fill" in polygons.visuals && polygons.visuals.fill instanceof FillVector &&
+             "hatch" in polygons.visuals && polygons.visuals.hatch instanceof HatchVector, "Expected vector fill and hatch visuals")
       assert(levels.length == nfill+1, "Inconsistent number of filled contour levels")
       ctx.save()
       for (let i = 0; i < nfill; i++) {
@@ -65,15 +66,16 @@ export class ContourColorBarView extends BaseColorBarView {
         } else {
           ctx.rect(level, bbox.top, size, bbox.height)
         }
-        multi_polygons.visuals.fill.apply(ctx, i)
-        multi_polygons.visuals.hatch.apply(ctx, i)
+        polygons.visuals.fill.apply(ctx, i)
+        polygons.visuals.hatch.apply(ctx, i)
       }
       ctx.restore()
     }
 
-    const multi_line = this._line_view.glyph as MultiLineView
+    const multi_line = this._line_view.glyph
     const nline = multi_line.data_size
     if (nline > 0) {
+      assert("line" in multi_line.visuals && multi_line.visuals.line instanceof LineVector, "Expected vector line visuals")
       assert(levels.length == nline, "Inconsistent number of line contour levels")
       ctx.save()
       for (let i = 0; i < nline; i++) {

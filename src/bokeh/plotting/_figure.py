@@ -109,6 +109,7 @@ class figure(XYPlot, GlyphAPI):
         * :func:`~bokeh.plotting.figure.circle`
         * :func:`~bokeh.plotting.figure.contour`
         * :func:`~bokeh.plotting.figure.ellipse`
+        * :func:`~bokeh.plotting.figure.geometry`
         * :func:`~bokeh.plotting.figure.harea`
         * :func:`~bokeh.plotting.figure.harea_step`
         * :func:`~bokeh.plotting.figure.hbar`
@@ -815,7 +816,7 @@ class figure(XYPlot, GlyphAPI):
 
         .. note::
             This functions allows all parameters and keyword arguments defined by the
-            :func:`~bokeh.plotting.figure.multi_polygons` function.
+            :func:`~bokeh.plotting.figure.geometry` function.
 
         Example:
 
@@ -850,7 +851,7 @@ class figure(XYPlot, GlyphAPI):
 
         .. note::
             This functions allows all parameters and keyword arguments defined by the
-            :func:`~bokeh.plotting.figure.multi_polygons` function.
+            :func:`~bokeh.plotting.figure.geometry` function.
 
         Example:
 
@@ -885,7 +886,7 @@ class figure(XYPlot, GlyphAPI):
 
         .. note::
             This functions allows all parameters and keyword arguments defined by the
-            :func:`~bokeh.plotting.figure.multi_polygons` function.
+            :func:`~bokeh.plotting.figure.geometry` function.
 
         Example:
 
@@ -1013,7 +1014,7 @@ class figure(XYPlot, GlyphAPI):
 
         .. note::
             This functions allows all parameters and keyword arguments defined by the
-            :func:`~bokeh.plotting.figure.multi_polygons` function.
+            :func:`~bokeh.plotting.figure.geometry` function.
 
         Example:
 

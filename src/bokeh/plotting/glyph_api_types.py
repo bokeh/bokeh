@@ -20,11 +20,13 @@ log = logging.getLogger(__name__)
 # Imports
 #-----------------------------------------------------------------------------
 
+from collections.abc import Sequence
 from typing import TYPE_CHECKING, TypedDict
 
 if TYPE_CHECKING:
     from .._specs import (
         AlphaArg,
+        AngleArg,
         ColorArg,
         DashPatternArg,
         FloatArg,
@@ -34,8 +36,10 @@ if TYPE_CHECKING:
         IntArg,
         LineCapArg,
         LineJoinArg,
+        MarkerArg,
         NumberArg,
         OutlineShapeNameArg,
+        SizeArg,
         StringArg,
         TextAlignArg,
         TextAnchorArg,
@@ -45,6 +49,7 @@ if TYPE_CHECKING:
     from ..core.enums import (
         AnchorType as Anchor,
         AngleUnitsType as AngleUnits,
+        GeometryFamilyType as GeometryFamily,
         PaletteType as Palette,
         RadiusDimensionType as RadiusDimension,
         RenderLevelType as RendererLevel,
@@ -93,6 +98,7 @@ __all__ = (
     "BlockArgs",
     "CircleArgs",
     "EllipseArgs",
+    "GeometryArgs",
     "HAreaArgs",
     "HAreaStepArgs",
     "HBarArgs",
@@ -391,6 +397,14 @@ class EllipseArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total=False
     height_units: SpatialUnits
     # angle: AngleArg
     angle_units: AngleUnits
+
+class GeometryArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total=False):
+    geometry_types: Sequence[GeometryFamily]
+    size: SizeArg
+    angle: AngleArg
+    angle_units: AngleUnits
+    marker: MarkerArg
+    defs: dict[str, CustomJS]
 
 class HAreaArgs(GlyphArgs, FillVisuals, HatchVisuals, total=False):
     # x1: PositionArg
