@@ -352,3 +352,66 @@ export function path_marking_hits_rect(path_marking: PathPlacementView, i: numbe
   }
   return null
 }
+
+// Whether any segment of a path, or any of a row's path markings, is hit.
+// These loop directly and return on the first hit, so that hit testing
+// doesn't allocate callbacks per row.
+
+export function path_hits_point(segments: PathSegment[], point: ScreenPoint, threshold: number): boolean {
+  for (const {sx0, sy0, sx1, sy1} of segments) {
+    if (hittest.dist_to_segment(point, {x: sx0, y: sy0}, {x: sx1, y: sy1}) < threshold) {
+      return true
+    }
+  }
+  return false
+}
+
+export function path_hits_span(segments: PathSegment[], direction: "h" | "v", value: number): boolean {
+  for (const {sx0, sy0, sx1, sy1} of segments) {
+    const a = direction == "h" ? sx0 : sy0
+    const b = direction == "h" ? sx1 : sy1
+    if (Math.min(a, b) <= value && value <= Math.max(a, b)) {
+      return true
+    }
+  }
+  return false
+}
+
+export function path_hits_rect(segments: PathSegment[], rect: RectGeometry): boolean {
+  for (const {sx0, sy0, sx1, sy1} of segments) {
+    if (hittest.segment_intersects_rect({x: sx0, y: sy0}, {x: sx1, y: sy1}, rect)) {
+      return true
+    }
+  }
+  return false
+}
+
+export function path_markings_hit_point(path_markings: Iterable<PathPlacementView>, i: number,
+    segments: PathSegment[], point: ScreenPoint): boolean {
+  for (const path_marking of path_markings) {
+    if (hit_path_marking(point, path_marking, i, segments) != null) {
+      return true
+    }
+  }
+  return false
+}
+
+export function path_markings_hit_span(path_markings: Iterable<PathPlacementView>, i: number,
+    segments: PathSegment[], direction: "h" | "v", value: number): boolean {
+  for (const path_marking of path_markings) {
+    if (path_marking_hits_span(path_marking, i, segments, direction, value) != null) {
+      return true
+    }
+  }
+  return false
+}
+
+export function path_markings_hit_rect(path_markings: Iterable<PathPlacementView>, i: number,
+    segments: PathSegment[], rect: RectGeometry): boolean {
+  for (const path_marking of path_markings) {
+    if (path_marking_hits_rect(path_marking, i, segments, rect) != null) {
+      return true
+    }
+  }
+  return false
+}

@@ -10,15 +10,16 @@ import * as p from "core/properties"
 import type {Context2d} from "core/util/canvas"
 import type {SpatialIndex} from "core/util/spatial"
 import type {PointGeometry, SpanGeometry, RectGeometry} from "core/geometry"
-import {dist_to_segment, segment_intersects_rect} from "core/hittest"
 import type {PathSegment} from "./marked_path"
 import {
   path_segments,
   trim_path,
-  hit_path_marking,
-  span_path_indices,
-  path_marking_hits_span,
-  path_marking_hits_rect,
+  path_hits_point,
+  path_hits_span,
+  path_hits_rect,
+  path_markings_hit_point,
+  path_markings_hit_span,
+  path_markings_hit_rect,
 } from "./marked_path"
 import {Selection} from "../selections/selection"
 import {arc_sweep} from "core/util/math"
@@ -56,14 +57,14 @@ export class ArcView extends XYGlyphView {
 
   protected override _hit_point(geometry: PointGeometry): Selection {
     const point = {x: geometry.sx, y: geometry.sy}
+    const markings = [...this.path_markings.values()]
     const indices: number[] = []
     for (let i = 0; i < this.data_size; i++) {
       const segments = this.screen_path(i)
       const {start, end} = this._path_marking_insets(i)
+      const shaft = trim_path(segments, start, end)
       const threshold = max(2, this.line_width.get(i)/2)
-      if (trim_path(segments, start, end).some(({sx0, sy0, sx1, sy1}) => dist_to_segment(point, {x: sx0, y: sy0}, {x: sx1, y: sy1}) < threshold)) {
-        indices.push(i)
-      } else if ([...this.path_markings.values()].some((path_marking) => hit_path_marking(point, path_marking, i, segments) != null)) {
+      if (path_hits_point(shaft, point, threshold) || path_markings_hit_point(markings, i, segments, point)) {
         indices.push(i)
       }
     }
@@ -71,14 +72,15 @@ export class ArcView extends XYGlyphView {
   }
 
   protected override _hit_span(geometry: SpanGeometry): Selection {
-    const value = geometry.direction == "h" ? geometry.sx : geometry.sy
+    const {direction} = geometry
+    const value = direction == "h" ? geometry.sx : geometry.sy
+    const markings = [...this.path_markings.values()]
     const indices: number[] = []
     for (let i = 0; i < this.data_size; i++) {
       const segments = this.screen_path(i)
       const {start, end} = this._path_marking_insets(i)
-      if (span_path_indices(trim_path(segments, start, end), geometry.direction, value).length != 0) {
-        indices.push(i)
-      } else if ([...this.path_markings.values()].some((path_marking) => path_marking_hits_span(path_marking, i, segments, geometry.direction, value) != null)) {
+      const shaft = trim_path(segments, start, end)
+      if (path_hits_span(shaft, direction, value) || path_markings_hit_span(markings, i, segments, direction, value)) {
         indices.push(i)
       }
     }
@@ -86,13 +88,13 @@ export class ArcView extends XYGlyphView {
   }
 
   protected override _hit_rect(geometry: RectGeometry): Selection {
+    const markings = [...this.path_markings.values()]
     const indices: number[] = []
     for (let i = 0; i < this.data_size; i++) {
       const segments = this.screen_path(i)
       const {start, end} = this._path_marking_insets(i)
-      if (trim_path(segments, start, end).some(({sx0, sy0, sx1, sy1}) => segment_intersects_rect({x: sx0, y: sy0}, {x: sx1, y: sy1}, geometry))) {
-        indices.push(i)
-      } else if ([...this.path_markings.values()].some((path_marking) => path_marking_hits_rect(path_marking, i, segments, geometry) != null)) {
+      const shaft = trim_path(segments, start, end)
+      if (path_hits_rect(shaft, geometry) || path_markings_hit_rect(markings, i, segments, geometry)) {
         indices.push(i)
       }
     }
