@@ -9,12 +9,95 @@ import {Direction} from "core/enums"
 import * as p from "core/properties"
 import type {Context2d} from "core/util/canvas"
 import type {SpatialIndex} from "core/util/spatial"
+import type {PointGeometry, SpanGeometry, RectGeometry} from "core/geometry"
+import {dist_to_segment, segment_intersects_rect} from "core/hittest"
+import type {PathSegment} from "./marked_path"
+import {
+  path_segments, trim_path, hit_path_marking, span_path_indices, path_marking_hits_span, path_marking_hits_rect,
+} from "./marked_path"
+import {Selection} from "../selections/selection"
+
+function arc_sweep(start: number, end: number, anticlock: boolean): number {
+  const delta = end - start
+  const tau = 2*Math.PI
+  return anticlock
+    ? delta <= -tau ? -tau : -((-delta%tau + tau)%tau)
+    : delta >= tau ? tau : (delta%tau + tau)%tau
+}
 
 export interface ArcView extends Arc.Data {}
 
 export class ArcView extends XYGlyphView {
   declare model: Arc
   declare visuals: Arc.Visuals
+
+  /** Flatten in screen space, staying within 0.25px of the arc. */
+  screen_path(i: number): PathSegment[] {
+    const sx = this.sx[i]
+    const sy = this.sy[i]
+    const radius = this.sradius[i]
+    const start = this.start_angle.get(i)
+    const end = this.end_angle.get(i)
+    if (!(radius > 0) || !isFinite(sx + sy + radius + start + end)) {
+      return []
+    }
+    const sweep = arc_sweep(start, end, this.model.direction == "anticlock")
+    const step = radius <= 0.25 ? Math.PI/2 : 2*Math.acos(1 - 0.25/radius)
+    const n = Math.min(Math.max(1, Math.ceil(Math.abs(sweep)/step)), 4096)
+    const xs: number[] = []
+    const ys: number[] = []
+    for (let k = 0; k <= n; k++) {
+      const angle = start + sweep*k/n
+      xs.push(sx + radius*Math.cos(angle))
+      ys.push(sy + radius*Math.sin(angle))
+    }
+    return path_segments(xs, ys)
+  }
+
+  protected override _hit_point(geometry: PointGeometry): Selection {
+    const point = {x: geometry.sx, y: geometry.sy}
+    const indices: number[] = []
+    for (let i = 0; i < this.data_size; i++) {
+      const segments = this.screen_path(i)
+      const {start, end} = this._path_marking_insets(i)
+      const threshold = Math.max(2, this.line_width.get(i)/2)
+      const shaft = trim_path(segments, start, end).some((segment) => dist_to_segment(point,
+        {x: segment.sx0, y: segment.sy0}, {x: segment.sx1, y: segment.sy1}) < threshold)
+      const marking = [...this.path_markings.values()].some((path_marking) => hit_path_marking(point, path_marking, i, segments) != null)
+      if (shaft || marking) {
+        indices.push(i)
+      }
+    }
+    return Selection.create({indices})
+  }
+
+  protected override _hit_span(geometry: SpanGeometry): Selection {
+    const value = geometry.direction == "h" ? geometry.sx : geometry.sy
+    const indices: number[] = []
+    for (let i = 0; i < this.data_size; i++) {
+      const segments = this.screen_path(i)
+      const {start, end} = this._path_marking_insets(i)
+      if (span_path_indices(trim_path(segments, start, end), geometry.direction, value).length != 0 ||
+          [...this.path_markings.values()].some((path_marking) => path_marking_hits_span(path_marking, i, segments, geometry.direction, value) != null)) {
+        indices.push(i)
+      }
+    }
+    return Selection.create({indices})
+  }
+
+  protected override _hit_rect(geometry: RectGeometry): Selection {
+    const indices: number[] = []
+    for (let i = 0; i < this.data_size; i++) {
+      const segments = this.screen_path(i)
+      const {start, end} = this._path_marking_insets(i)
+      if (trim_path(segments, start, end).some((segment) => segment_intersects_rect(
+        {x: segment.sx0, y: segment.sy0}, {x: segment.sx1, y: segment.sy1}, geometry)) ||
+          [...this.path_markings.values()].some((path_marking) => path_marking_hits_rect(path_marking, i, segments, geometry) != null)) {
+        indices.push(i)
+      }
+    }
+    return Selection.create({indices})
+  }
 
   protected override _index_data(index: SpatialIndex): void {
     if (this.model.properties.radius.units == "screen") {
@@ -60,11 +143,7 @@ export class ArcView extends XYGlyphView {
         continue
       }
 
-      const raw_delta = end_angle_i - start_angle_i
-      const tau = 2*Math.PI
-      const delta = anticlock
-        ? raw_delta <= -tau ? -tau : -((-raw_delta%tau + tau)%tau)
-        : raw_delta >= tau ? tau : (raw_delta%tau + tau)%tau
+      const delta = arc_sweep(start_angle_i, end_angle_i, anticlock)
       const length = Math.abs(delta*sradius_i)
       const direction = anticlock ? -1 : 1
       const {start, end} = this._path_marking_insets(i)
