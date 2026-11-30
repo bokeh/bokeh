@@ -881,7 +881,6 @@ describe("Bug", () => {
         config: {
           $type: "DocumentConfig",
           $id: doc.config.id,
-          tags: [],
           name: null,
           _js_property_callbacks: {type: "map"},
           _js_property_callback_policies: {type: "map"},
@@ -895,7 +894,6 @@ describe("Bug", () => {
           notifications: {
             $type: "Notifications",
             $id: doc.config.notifications!.id,
-            tags: [],
             name: null,
             _js_property_callbacks: {type: "map"},
             _js_property_callback_policies: {type: "map"},
@@ -918,7 +916,6 @@ describe("Bug", () => {
         roots: [{
           $type: "ModelWithUnsetReadonly",
           $id: obj.id,
-          tags: [],
           name: null,
           _js_property_callbacks: {type: "map"},
           _js_property_callback_policies: {type: "map"},

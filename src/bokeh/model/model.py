@@ -42,7 +42,6 @@ from typing import (
 
 from ..core.has_props import HasProps, _default_resolver, abstract
 from ..core.property._sphinx import type_link
-from ..core.property.any import AnyRef
 from ..core.property.container import (
     Dict,
     List,
@@ -373,30 +372,6 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
     .. note::
         No uniqueness guarantees or other conditions are enforced on any names
         that are provided, nor is the name used directly by Bokeh for any
-        reason.
-
-    """)
-
-    tags = List(AnyRef, help="""
-    An optional list of arbitrary, user-supplied values to attach to this
-    model.
-
-    This data can be useful when querying the document to retrieve specific
-    Bokeh models:
-
-    .. code:: python
-
-        >>> r = plot.scatter([1,2,3], [4,5,6])
-        >>> r.tags = ["foo", 10]
-        >>> plot.select(tags=['foo', 10])
-        [GlyphRenderer(id='1de4c3df-a83d-480a-899b-fb263d3d5dd9', ...)]
-
-    Or simply a convenient way to attach any necessary metadata to a model
-    that can be accessed by ``CustomJS`` callbacks, etc.
-
-    .. note::
-        No uniqueness guarantees or other conditions are enforced on any tags
-        that are provided, nor are the tags used directly by Bokeh for any
         reason.
 
     """)

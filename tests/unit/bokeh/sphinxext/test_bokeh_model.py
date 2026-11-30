@@ -101,7 +101,7 @@ class _IncludeChild(_IncludeBase):
 def test_model_members_separate_properties_and_methods() -> None:
     properties, python_properties, methods = _model_members(Filter)
 
-    assert properties == ["name", "syncable", "tags", "user_data"]
+    assert properties == ["name", "syncable", "user_data"]
     assert python_properties == ["document"]
     assert "apply_theme" in methods
     assert "properties_with_values" in methods
@@ -120,10 +120,9 @@ def test_model_members_handle_inheritance_and_method_kinds() -> None:
 
 
 def test_model_members_support_global_exclusions() -> None:
-    properties, _, _ = _model_members(Filter, excluded_members={"name", "tags"})
+    properties, _, _ = _model_members(Filter, excluded_members={"name"})
 
     assert "name" not in properties
-    assert "tags" not in properties
     assert "_js_event_callbacks" not in properties
 
 
@@ -202,7 +201,7 @@ def test_model_detail_includes_property_index() -> None:
         module_name="bokeh.models",
         name="Filter",
         property_details=[],
-        property_names=["name", "syncable", "tags", "document"],
+        property_names=["name", "syncable", "user_data", "document"],
         python_properties=[],
     )
 

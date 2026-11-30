@@ -78,12 +78,8 @@ def large_plot():
     source = ColumnDataSource(data=dict(x=[0, 1], y=[0, 1]))
 
     xdr = Range1d(start=0, end=1)
-    xdr.tags.append("foo")
-    xdr.tags.append("bar")
 
     ydr = Range1d(start=10, end=20)
-    ydr.tags.append("foo")
-    ydr.tags.append(11)
 
     plot = XYPlot(x_range=xdr, y_range=ydr)
 
@@ -120,39 +116,6 @@ def test_type() -> None:
         res = list(q.find(plot.references(), dict(type=typ)))
         assert len(res) == count
         assert all(isinstance(x, typ) for x in res)
-
-def test_tags_with_scalar() -> None:
-    cases = {
-        11: 1,
-        12: 0,
-    }
-
-    for tag, count in cases.items():
-        res = list(q.find(plot.references(), dict(tags=tag)))
-        assert len(res) == count
-
-def test_tags_with_string() -> None:
-    cases = {
-        "foo": 2,
-        "bar": 1,
-    }
-
-    for tag, count in cases.items():
-        res = list(q.find(plot.references(), dict(tags=tag)))
-        assert len(res) == count
-
-def test_tags_with_seq() -> None:
-    cases = {
-        "foo": 2,
-        "bar": 1,
-    }
-
-    for tag, count in cases.items():
-        res = list(q.find(plot.references(), dict(tags=[tag])))
-        assert len(res) == count
-
-    res = list(q.find(plot.references(), dict(tags=list(cases.keys()))))
-    assert len(res) == 2
 
 def test_name() -> None:
     cases = {
@@ -208,29 +171,7 @@ def test_disjuction() -> None:
     )
     assert len(res) == 4
 
-    res = list(
-        q.find(plot.references(),
-        {q.OR: [dict(type=Axis), dict(tags="foo"), dict(name="myscatter")]}),
-    )
-    assert len(res) == 6
-
-    res = list(
-        q.find(plot.references(),
-        {q.OR: [dict(type=Axis), dict(tags="foo"), dict(name="myscatter"), dict(name="bad")]}),
-    )
-    assert len(res) == 6
-
 def test_conjunction() -> None:
-    res = list(
-        q.find(plot.references(), dict(type=Axis, tags="foo")),
-    )
-    assert len(res) == 0
-
-    res = list(
-        q.find(plot.references(), dict(type=Range1d, tags="foo")),
-    )
-    assert len(res) == 2
-
     res = list(
         q.find(plot.references(), dict(type=GlyphRenderer, name="myscatter")),
     )
