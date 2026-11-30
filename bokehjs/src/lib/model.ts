@@ -324,8 +324,10 @@ export abstract class Model extends HasProps {
   }
 }
 
-export abstract class DataModel extends Model {}
-
-Model.define<Model.Props>(({Nullable, Ref}) => ({
-  user_data: [ Nullable(Ref(DataModel)), null ],
-}))
+export abstract class DataModel extends Model {
+  static {
+    Model.define<Model.Props>(({Nullable, Ref}) => ({
+      user_data: [ Nullable(Ref(DataModel)), null ],
+    }))
+  }
+}
