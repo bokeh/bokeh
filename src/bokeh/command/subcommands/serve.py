@@ -429,7 +429,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 from tornado.autoreload import watch
 
 from bokeh.application import Application
-from bokeh.resources import DEFAULT_SERVER_PORT
+from bokeh.resources import DEFAULT_SERVER_PORT, is_ipv6_address
 from bokeh.server.auth_provider import AuthModule, NullAuth
 from bokeh.server.tornado import (
     DEFAULT_SESSION_TOKEN_EXPIRATION,
@@ -969,8 +969,7 @@ class Serve(Subcommand):
                 address_string = 'localhost'
                 if server.address is not None and server.address != '':
                     address_string = server.address
-                # IPv6 literals must be enclosed in brackets in URLs
-                if ":" in address_string and not address_string.startswith("["):
+                if is_ipv6_address(address_string):
                     address_string = f"[{address_string}]"
 
                 if server_kwargs['ssl_certfile'] and (server_kwargs['ssl_certfile'].endswith('.pem') or server_kwargs['ssl_keyfile']):

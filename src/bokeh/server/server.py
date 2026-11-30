@@ -60,7 +60,7 @@ from .. import __version__
 from ..core.property.container import List
 from ..core.property.nullable import Nullable
 from ..core.property.primitive import Bool, Int, String
-from ..resources import DEFAULT_SERVER_PORT, server_url
+from ..resources import DEFAULT_SERVER_PORT, is_ipv6_address, server_url
 from ..server.auth_provider import AuthModule, AuthProvider, NullAuth
 from ..settings import settings
 from ..util.options import Options
@@ -340,8 +340,7 @@ class BaseServer:
         address_string = 'localhost'
         if self.address is not None and self.address != '':
             address_string = self.address
-        # IPv6 literals must be enclosed in brackets in URLs
-        if ":" in address_string and not address_string.startswith("["):
+        if is_ipv6_address(address_string):
             address_string = f"[{address_string}]"
         protocol = "https" if self._http.ssl_options is not None else "http"
         url = f"{protocol}://{address_string}:{self.port}{self.prefix}{app_path}"
