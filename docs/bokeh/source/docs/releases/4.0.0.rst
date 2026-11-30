@@ -78,6 +78,26 @@ New features
 Removals
 --------
 
+* ``Plot`` is now an abstract shared base. Replace direct ``Plot(...)``
+  construction with :class:`~bokeh.models.XYPlot`. Custom Cartesian
+  plot subclasses should inherit from ``XYPlot`` in Python and
+  BokehJS. Custom Cartesian views should extend ``XYPlotView`` instead of
+  ``PlotView``, which now provides the shared plot-view contract.
+  ``figure`` remains a subclass of ``Plot`` through ``XYPlot``.
+  Ranges, scales, named extra ranges and scales, windowed autoranging, and
+  data aspect configuration belong to ``XYPlot``. Their property
+  callbacks, links, sharing, and serialization remain available.
+
+  Each Cartesian plot has a required
+  :class:`~bokeh.models.CartesianMapping` in ``coordinate_system``. Set this
+  property during construction. Its default is a fresh mapper for each plot.
+  The mapper has no ranges, scales, or plot reference. Runtime transforms use
+  the plot's ranges and scales, including replacements assigned later.
+  Renderer ``coordinates`` still uses ``CoordinateMapping`` for embedded
+  Cartesian subplots.
+  Changing the set of source range objects starts a fresh interaction undo/redo
+  history. Updating the bounds of existing ranges keeps that history.
+
 * Removed support for Python 3.12. Bokeh now requires Python 3.13 or newer.
 
 * Replaced ``serverdir()`` and ``bokehjsdir()`` with ``server_path()`` and
@@ -205,6 +225,18 @@ API changes
   ``[8, 2, 8]`` yields ``[2, 8]``. Applications that use a selection
   callback to track click order should record that order separately
   (:bokeh-pull:`15575`).
+* Singular plot convenience properties such as ``xaxis``, ``grid``, ``legend``,
+  and ``hover`` now return the first matching object in Python and BokehJS.
+  They raise ``LookupError`` in Python or throw an ``Error`` in BokehJS when
+  there is no match. The new plural properties ``axes``, ``xaxes``, ``yaxes``,
+  ``grids``, ``xgrids``, ``ygrids``, ``legends``, and ``hovers`` return a
+  documented, typed :class:`~bokeh.core.collections.Many`. Use the plural
+  properties for attribute broadcasting and collection operations, or convert
+  them to an ordinary list with ``list(plot.xaxes)`` in Python or an array with
+  ``[...figure.xaxes]`` in BokehJS. Use ``plot.xaxes.first`` when the absence of
+  an x-axis is expected. For example, replace the broadcast
+  ``plot.axis.visible = False`` with ``plot.axes.visible = False``, and replace
+  ``plot.xaxis[0]`` with ``plot.xaxis``.
 
 * Generic property base classes and ``Value`` now default their type parameter
   to ``Any`` when it is omitted. Explicit type arguments and constructor
@@ -348,6 +380,8 @@ Bug fixes
 * Fixed ``figure.graph()`` dropping ``node_`` and ``edge_`` prefixed glyph properties
   whose names start with any of the prefix's letters (e.g. ``node_name``), and applying
   unprefixed arguments (e.g. ``tags``) to both node and edge glyphs.
+* Python type checkers now accept hierarchical factor sequences and NumPy
+  string arrays as glyph coordinates (:bokeh-issue:`15746`).
 * Fixed ``BoxAnnotation`` and ``Dialog`` ignoring a dimension's movement
   limits when only one of them was set (e.g. only ``left_limit``). Data-space
   limits of ``BoxAnnotation`` bound data values, so on a reversed range

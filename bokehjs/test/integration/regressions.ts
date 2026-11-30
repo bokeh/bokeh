@@ -6,7 +6,7 @@ import {DelayedInternalProvider} from "#framework/util"
 import {PlotActions, actions, xy, tap, press, mouse_enter, mouse_down, mouse_click, show_context_menu} from "#framework/interactive"
 import {async_trap} from "#framework/util"
 
-import type {ArrowHead, Image, Line, UIElement} from "@bokehjs/models"
+import type {ArrowHead, Image, Line, UIElement, Plot} from "@bokehjs/models"
 import {
   NormalHead, OpenHead,
   BoxAnnotation, LabelSet, ColorBar, Slope, Span,
@@ -17,7 +17,6 @@ import {
   Circle, Quad, MultiLine, Scatter, Text,
   StaticLayoutProvider, NodesAndLinkedEdges,
   LinearColorMapper, CategoricalColorMapper,
-  Plot,
   TeX,
   Toolbar, ToolProxy,
   PanTool, PolySelectTool, LassoSelectTool, HoverTool, ZoomInTool, ZoomOutTool, RangeTool,
@@ -36,6 +35,7 @@ import {
   Node, Indexed,
   Dialog,
   Legend, LegendItem, ScaleBar, SizeBar,
+  XYPlot,
 } from "@bokehjs/models"
 
 import {
@@ -359,10 +359,9 @@ describe("Bug", () => {
         height: 0.8,
       })
 
-      for (const axis of p.yaxis) {
-        if (axis instanceof CategoricalAxis) {
-          axis.subgroup_label_orientation = 0
-        }
+      const {yaxis} = p
+      if (yaxis instanceof CategoricalAxis) {
+        yaxis.subgroup_label_orientation = 0
       }
 
       await display(p)
@@ -1049,7 +1048,7 @@ describe("Bug", () => {
       const x_range = Range1d.create({start: -1, end: 3})
       const y_range = Range1d.create({start: -1, end: 3})
 
-      const p = Plot.create({
+      const p = XYPlot.create({
         width: 200, height: 200,
         x_range, y_range,
         title: null, toolbar_location: null,
@@ -1085,10 +1084,10 @@ describe("Bug", () => {
       p.add_layout(LinearAxis.create({major_label_text_color: null}), "right")
       p.add_layout(LinearAxis.create({major_label_text_color: null}), "above")
 
-      p.axis.major_tick_in = 10
-      p.axis.major_tick_out = 0
-      p.axis.minor_tick_in = 5
-      p.axis.minor_tick_out = 0
+      p.axes.major_tick_in = 10
+      p.axes.major_tick_out = 0
+      p.axes.minor_tick_in = 5
+      p.axes.minor_tick_out = 0
 
       await display(p)
     })
@@ -1844,7 +1843,7 @@ describe("Bug", () => {
   describe("in issue #12058", () => {
     it("renders gaps in straight bevel-joined webgl lines", async () => {
       const p = fig([150, 150], {output_backend: "webgl", x_range: [0, 2.4], y_range: [0, 2.4]})
-      p.grid.visible = false
+      p.grids.visible = false
       p.line([0, 1, 2, 2, 2], [2, 2, 2, 1, 0], {line_width: 30, line_join: "bevel"})
       await display(p)
     })
@@ -2411,14 +2410,14 @@ describe("Bug", () => {
   })
 
   describe("in issue #12479", () => {
-    function plot(a: number, b: number, color: Color, plot_args?: Partial<Plot.Attrs>) {
+    function plot(a: number, b: number, color: Color, plot_args?: Partial<XYPlot.Attrs>) {
       const p = fig([200, 200], plot_args)
       p.add_layout(LinearAxis.create(), "above")
       p.add_layout(LinearAxis.create(), "right")
-      p.xaxis.each((axis) => (axis.formatter as BasicTickFormatter).use_scientific = false)
-      p.yaxis.each((axis) => (axis.formatter as BasicTickFormatter).use_scientific = false)
-      p.xaxis.major_label_orientation = "vertical"
-      p.yaxis.major_label_orientation = "horizontal"
+      p.xaxes.forEach((axis) => (axis.formatter as BasicTickFormatter).use_scientific = false)
+      p.yaxes.forEach((axis) => (axis.formatter as BasicTickFormatter).use_scientific = false)
+      p.xaxes.major_label_orientation = "vertical"
+      p.yaxes.major_label_orientation = "horizontal"
       const xs = [1, 2, 3].map((c) => c*a)
       const ys = [1, 2, 3].map((c) => c*b)
       p.scatter(xs, ys, {size: 10, color})
@@ -4915,10 +4914,9 @@ describe("Bug", () => {
     it("doesn't show updates to num_minor_ticks", async () => {
       const p = fig([200, 200], {x_range: [0, 5], y_range: [0, 5]})
       const {view} = await display(p)
-      for (const axis of p.yaxis) {
-        assert(axis.ticker instanceof ContinuousTicker)
-        axis.ticker.num_minor_ticks = 0
-      }
+      const {ticker} = p.yaxis
+      assert(ticker instanceof ContinuousTicker)
+      ticker.num_minor_ticks = 0
       await view.ready
     })
   })
@@ -4928,14 +4926,12 @@ describe("Bug", () => {
       const p = figure({x_range: [0, 1e-5], y_range: [0, 1e-5], width: 350, height: 350})
       p.line({x: [0, 1e-5], y: [0, 1e-5], color: "black", line_width: 4})
       const {view} = await display(p)
-      for (const axis of p.xaxis) {
-        assert(axis.formatter instanceof BasicTickFormatter)
-        axis.formatter.use_scientific = false
-      }
-      for (const axis of p.yaxis) {
-        assert(axis.formatter instanceof BasicTickFormatter)
-        axis.formatter.use_scientific = false
-      }
+      const x_formatter = p.xaxis.formatter
+      const y_formatter = p.yaxis.formatter
+      assert(x_formatter instanceof BasicTickFormatter)
+      assert(y_formatter instanceof BasicTickFormatter)
+      x_formatter.use_scientific = false
+      y_formatter.use_scientific = false
       await view.ready
     })
 
@@ -4943,23 +4939,15 @@ describe("Bug", () => {
       const p = figure({x_range: [0, 1e-5], y_range: [0, 1e-5], width: 350, height: 350})
       p.line({x: [0, 1e-5], y: [0, 1e-5], color: "black", line_width: 4})
       const {view} = await display(p)
-      for (const axis of p.xaxis) {
-        assert(axis.formatter instanceof BasicTickFormatter)
-        axis.formatter.use_scientific = false
-      }
-      for (const axis of p.yaxis) {
-        assert(axis.formatter instanceof BasicTickFormatter)
-        axis.formatter.use_scientific = false
-      }
+      const x_formatter = p.xaxis.formatter
+      const y_formatter = p.yaxis.formatter
+      assert(x_formatter instanceof BasicTickFormatter)
+      assert(y_formatter instanceof BasicTickFormatter)
+      x_formatter.use_scientific = false
+      y_formatter.use_scientific = false
       await view.ready
-      for (const axis of p.xaxis) {
-        assert(axis.formatter instanceof BasicTickFormatter)
-        axis.formatter.use_scientific = true
-      }
-      for (const axis of p.yaxis) {
-        assert(axis.formatter instanceof BasicTickFormatter)
-        axis.formatter.use_scientific = true
-      }
+      x_formatter.use_scientific = true
+      y_formatter.use_scientific = true
       await view.ready
     })
   })
