@@ -132,15 +132,20 @@ export abstract class EditToolView extends GestureToolView<XYPlotView> {
       return
     }
     const [bx, by] = this._basepoint
+    // Apply the movement in screen space, so that it is correct for
+    // non-linear (e.g. log) scales, where a constant data-space delta does
+    // not correspond to a constant on-screen displacement.
+    const [dsx, dsy] = [ev.sx - bx, ev.sy - by]
     for (const renderer of renderers) {
-      const basepoint = this._map_drag(bx, by, renderer)
-      const point = this._map_drag(ev.sx, ev.sy, renderer)
-      if (point == null || basepoint == null) {
+      // Skip if the pointer is outside of the frame
+      if (this._map_drag(ev.sx, ev.sy, renderer) == null) {
         continue
       }
-      const [x, y] = point
-      const [px, py] = basepoint
-      const [dx, dy] = [x-px, y-py]
+      const renderer_view = this.plot_view.views.find_one(renderer)
+      if (renderer_view == null) {
+        continue
+      }
+      const {x_scale, y_scale} = renderer_view.coordinates
       // Type once dataspecs are typed
       const {glyph} = renderer
       const cds = this._data_source(renderer)
@@ -150,11 +155,11 @@ export abstract class EditToolView extends GestureToolView<XYPlotView> {
       for (const index of cds.selected.indices) {
         if (xkey != null && (dim == "width" || dim == "both")) {
           const column = (data.get(xkey) ?? []) as number[]
-          column[index] += dx
+          column[index] = x_scale.invert(x_scale.compute(column[index]) + dsx)
         }
         if (ykey != null && (dim == "height" || dim == "both")) {
           const column = (data.get(ykey) ?? []) as number[]
-          column[index] += dy
+          column[index] = y_scale.invert(y_scale.compute(column[index]) + dsy)
         }
       }
       cds.change.emit()
