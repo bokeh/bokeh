@@ -16,14 +16,7 @@ import {
   path_segments, trim_path, hit_path_marking, span_path_indices, path_marking_hits_span, path_marking_hits_rect,
 } from "./marked_path"
 import {Selection} from "../selections/selection"
-
-function arc_sweep(start: number, end: number, anticlock: boolean): number {
-  const delta = end - start
-  const tau = 2*Math.PI
-  return anticlock
-    ? delta <= -tau ? -tau : -((-delta%tau + tau)%tau)
-    : delta >= tau ? tau : (delta%tau + tau)%tau
-}
+import {arc_sweep} from "core/util/math"
 
 export interface ArcView extends Arc.Data {}
 
