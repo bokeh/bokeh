@@ -16,14 +16,14 @@ place labels at its glyphs. A string selects a column from the renderer's data
 source. Wrap literal text in ``value()``. The method accepts standard text
 styles and returns a model you can update.
 
-By default, labels use the value end of a bar, the midpoint of a segment or
-multi-line, or the position of the source row. On Line, Step, and Patch
+By default, labels use the value end of a bar, the midpoint of a path,
+or the position of the source row. On Line, Step, and Patch
 glyphs, each row corresponds to a vertex. Set ``at`` to choose a different
 anchor, such as ``"top_right"`` on a bar or ``"end"`` on a segment. Segments,
-multi-lines and Bézier curves also accept a fraction between 0 and 1,
+multi-lines, arcs and Bézier curves also accept a fraction between 0 and 1,
 measured along the mapped screen path. Use
 ``x_offset`` and ``y_offset`` to position text in
-screen pixels, positive to the right and up. For segment, multi-line and Bézier
+screen pixels, positive to the right and up. For segment, multi-line, arc and Bézier
 paths, ``normal_offset`` moves text perpendicular to the local path direction.
 ``rows`` selects source row
 indices. Filtering the renderer also hides the corresponding labels. The helper
@@ -74,10 +74,10 @@ later.
       - Screen-pixel offset, positive up.
     * - ``normal_offset``
       - ``0``
-      - Screen-pixel offset perpendicular to a Segment, MultiLine or Bézier path. Positive is left of the directed path from start to end, negative is right. Added to x/y offsets and ignored on other glyphs.
+      - Screen-pixel offset perpendicular to a Segment, MultiLine, Arc or Bézier path. Positive is left of the directed path from start to end, negative is right. Added to x/y offsets and ignored on other glyphs.
     * - ``orientation``
       - ``"screen"``
-      - ``"screen"`` keeps text horizontal. ``"path"`` follows the local tangent on Segment, MultiLine and Bézier paths. Other glyphs remain horizontal.
+      - ``"screen"`` keeps text horizontal. ``"path"`` follows the local tangent on Segment, MultiLine, Arc and Bézier paths. Other glyphs remain horizontal.
     * - ``keep_upright``
       - ``True``
       - Flip path-oriented text when necessary to avoid upside-down labels. Does not change the normal-offset direction.
@@ -139,11 +139,20 @@ column names from literals.
 
 Bars and quads accept side and corner anchors, such as ``"top"``,
 ``"center_left"`` and ``"top_right"``. Bars also accept ``"start"``,
-``"middle"`` and ``"end"``. Segment, MultiLine and Bézier paths accept those
+``"middle"`` and ``"end"``. Segment, MultiLine, Arc and Bézier paths accept those
 three positions or a fraction from 0 to 1 measured along the mapped screen
 path, rather than the Bézier parameter. ``add_edge_labels()`` defaults to
-``at="middle"``. XY glyphs use their source row position and accept
+``at="middle"``. Other XY glyphs use their source row position and accept
 ``"auto"``, ``"middle"``, ``"center"`` and ``"center_center"``.
+
+Arc placement follows the rendered sweep, including its direction and wrapping
+across a full turn. Fractions measure distance along the circular arc, and
+``"auto"`` places the label at its midpoint. For example:
+
+.. code-block:: python
+
+    arcs = p.arc(x=0, y=0, radius=1, start_angle=0, end_angle=1.5)
+    arcs.add_labels(value("Angle"), at="middle", orientation="path", normal_offset=12)
 
 Normal offsets follow the directed tangent independently of text rotation.
 With centered text anchors, they measure distance to the label center, not

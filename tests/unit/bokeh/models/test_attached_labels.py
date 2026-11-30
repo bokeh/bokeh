@@ -96,3 +96,13 @@ def test_graph_node_labels_use_node_renderer() -> None:
     assert labels.rows == [0]
     assert labels.at == "auto"
     assert labels.y_offset == 18
+
+
+@pytest.mark.parametrize("at", ["auto", "start", "middle", "end", 0, 0.25, 1])
+def test_arc_label_placement(at) -> None:
+    arcs = figure().arc(x=[0], y=[0], radius=1, start_angle=0, end_angle=1)
+    labels = arcs.add_labels(value("angle"), at=at, orientation="path", normal_offset=8)
+    assert arcs.attachments == [labels]
+    assert labels.at == at
+    assert labels.orientation == "path"
+    assert labels.normal_offset == 8

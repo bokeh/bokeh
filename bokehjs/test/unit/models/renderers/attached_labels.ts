@@ -5,6 +5,8 @@ import {display, fig} from "#framework/layouts"
 import {restorable} from "#framework/util"
 
 import {figure} from "@bokehjs/api/plotting"
+import type {ArcView} from "@bokehjs/models/glyphs/arc"
+import {upright_angle} from "@bokehjs/models/renderers/label_layout"
 import {TextBox} from "@bokehjs/core/graphics"
 import {IndexedSubset, ColumnDataSource, GlyphRenderer, IndexFilter, Range1d, VBar} from "@bokehjs/models"
 
@@ -113,6 +115,39 @@ describe("Attached labels", () => {
     paint.resetHistory()
     view.export("png")
     expect(paint.thisValues.map((box: TextBox) => box.text)).to.be.equal(["point"])
+  })
+
+  it("updates arc labels with the mapped radius, tangent and source-row offsets", async () => {
+    const source = ColumnDataSource.create({data: {
+      x: [0, 1], y: [0, 1], radius: [20, 40], start: [0, 0], end: [1, 2], gap: [5, 12],
+    }})
+    const filter = IndexFilter.create({indices: [1]})
+    const plot = figure({width: 300, height: 300, x_range: [-2, 3], y_range: [-2, 3], x_axis_type: null, y_axis_type: null})
+    const arcs = plot.arc({field: "x"}, {field: "y"}, {field: "radius", units: "screen"},
+      {field: "start"}, {field: "end"}, {source, view: IndexedSubset.create({filter})})
+    arcs.add_labels({value: "angle"}, {at: 0.25, orientation: "path", normal_offset: {field: "gap"}})
+    using paint = restorable(sinon.stub(TextBox.prototype, "paint"))
+    const {view} = await display(plot)
+    const check = (row: number) => {
+      paint.resetHistory()
+      view.export("png")
+      expect(paint.callCount).to.be.equal(1)
+      const box = paint.firstCall.thisValue as TextBox
+      const glyph = view.owner.get_one(arcs).glyph as ArcView
+      const anchor = glyph.point_on_path(0, 0.25)!
+      const gap = source.get_array<number>("gap")[row]
+      expect(Math.abs(box.position.sx - anchor.x - gap*Math.sin(anchor.angle)) < 1e-9).to.be.true
+      expect(Math.abs(box.position.sy - anchor.y + gap*Math.cos(anchor.angle)) < 1e-9).to.be.true
+      expect(box.angle).to.be.equal(upright_angle(anchor.angle))
+      expect(Math.abs(box.angle!) <= Math.PI/2).to.be.true
+    }
+    check(1)
+    source.patch({radius: [[1, 60]], end: [[1, 5]], gap: [[1, 18]]})
+    await view.ready
+    check(1)
+    filter.indices = [0]
+    await view.ready
+    check(0)
   })
 
   it("culls distant labels before painting with default rows", async () => {

@@ -6,6 +6,7 @@ import {LRTB, LRTBView} from "../glyphs/lrtb"
 import {XYGlyph, XYGlyphView} from "../glyphs/xy_glyph"
 import {Segment, SegmentView} from "../glyphs/segment"
 import {MultiLine, MultiLineView} from "../glyphs/multi_line"
+import {Arc, ArcView} from "../glyphs/arc"
 import {Bezier, BezierView} from "../glyphs/bezier"
 import {path_length, point_on_path} from "../glyphs/marked_path"
 import type {Glyph, GlyphView} from "../glyphs/glyph"
@@ -23,8 +24,9 @@ export function attachment_anchor(glyph: Glyph, at: AttachmentAnchor): ResolvedA
   if (!supports_attachments(glyph)) {
     return null
   }
+  const path = glyph instanceof Segment || glyph instanceof MultiLine || glyph instanceof Bezier || glyph instanceof Arc
   if (typeof at == "number") {
-    return Number.isFinite(at) && at >= 0 && at <= 1 && (glyph instanceof Segment || glyph instanceof MultiLine || glyph instanceof Bezier) ? at : null
+    return Number.isFinite(at) && at >= 0 && at <= 1 && path ? at : null
   }
   const bar = glyph instanceof HBar || glyph instanceof VBar
   switch (at) {
@@ -36,7 +38,7 @@ export function attachment_anchor(glyph: Glyph, at: AttachmentAnchor): ResolvedA
       return "center"
     case "start":
     case "end":
-      return bar || glyph instanceof Segment || glyph instanceof MultiLine || glyph instanceof Bezier ? at : null
+      return bar || path ? at : null
     default:
       if (!(glyph instanceof LRTB)) {
         return null
@@ -58,6 +60,10 @@ export function resolve_anchor(glyph: GlyphView, i: number, at: ResolvedAnchor):
     }
     if (glyph instanceof VBarView && (at == "start" || at == "end")) {
       return {x: glyph.sx[i], y: at == "start" ? glyph.sbottom[i] : glyph.stop[i]}
+    }
+    if (glyph instanceof ArcView) {
+      const fraction = typeof at == "number" ? at : at == "start" ? 0 : at == "end" ? 1 : 0.5
+      return glyph.point_on_path(i, fraction)
     }
     if (glyph instanceof SegmentView || glyph instanceof MultiLineView || glyph instanceof BezierView) {
       const path = glyph.screen_path(i)
