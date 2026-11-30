@@ -10,16 +10,16 @@ import * as p from "core/properties"
 import type {Context2d} from "core/util/canvas"
 import type {SpatialIndex} from "core/util/spatial"
 import type {PointGeometry, SpanGeometry, RectGeometry} from "core/geometry"
-import type {PathSegment} from "./marked_path"
+import type {PathSegment, PositionedPathMarking} from "./marked_path"
 import {
   path_segments,
   trim_path,
   path_hits_point,
   path_hits_span,
   path_hits_rect,
-  path_markings_hit_point,
-  path_markings_hit_span,
-  path_markings_hit_rect,
+  markings_hit_point,
+  markings_hit_span,
+  markings_hit_rect,
 } from "./marked_path"
 import {Selection} from "../selections/selection"
 import {arc_sweep} from "core/util/math"
@@ -55,16 +55,35 @@ export class ArcView extends XYGlyphView {
     return path_segments(xs, ys)
   }
 
+  /**
+   * Path markings of row `i`, positioned the same way for painting and hit
+   * testing, i.e. on the exact arc and not on its flattened path.
+   */
+  protected _row_path_markings(i: number): PositionedPathMarking[] {
+    if (this.path_markings.size == 0) {
+      return []
+    }
+    const sx = this.sx[i]
+    const sy = this.sy[i]
+    const sradius = this.sradius[i]
+    const start_angle = this.start_angle.get(i)
+    const end_angle = this.end_angle.get(i)
+    if (!isFinite(sx + sy + sradius + start_angle + end_angle)) {
+      return []
+    }
+    const anticlock = this.model.direction == "anticlock"
+    const sweep = arc_sweep(start_angle, end_angle, anticlock)
+    return this._position_path_markings(i, sx, sy, sradius, start_angle, sweep, anticlock)
+  }
+
   protected override _hit_point(geometry: PointGeometry): Selection {
     const point = {x: geometry.sx, y: geometry.sy}
-    const markings = [...this.path_markings.values()]
     const indices: number[] = []
     for (let i = 0; i < this.data_size; i++) {
-      const segments = this.screen_path(i)
       const {start, end} = this._path_marking_insets(i)
-      const shaft = trim_path(segments, start, end)
+      const shaft = trim_path(this.screen_path(i), start, end)
       const threshold = max(2, this.line_width.get(i)/2)
-      if (path_hits_point(shaft, point, threshold) || path_markings_hit_point(markings, i, segments, point)) {
+      if (path_hits_point(shaft, point, threshold) || markings_hit_point(this._row_path_markings(i), i, point)) {
         indices.push(i)
       }
     }
@@ -74,13 +93,11 @@ export class ArcView extends XYGlyphView {
   protected override _hit_span(geometry: SpanGeometry): Selection {
     const {direction} = geometry
     const value = direction == "h" ? geometry.sx : geometry.sy
-    const markings = [...this.path_markings.values()]
     const indices: number[] = []
     for (let i = 0; i < this.data_size; i++) {
-      const segments = this.screen_path(i)
       const {start, end} = this._path_marking_insets(i)
-      const shaft = trim_path(segments, start, end)
-      if (path_hits_span(shaft, direction, value) || path_markings_hit_span(markings, i, segments, direction, value)) {
+      const shaft = trim_path(this.screen_path(i), start, end)
+      if (path_hits_span(shaft, direction, value) || markings_hit_span(this._row_path_markings(i), i, direction, value)) {
         indices.push(i)
       }
     }
@@ -88,13 +105,11 @@ export class ArcView extends XYGlyphView {
   }
 
   protected override _hit_rect(geometry: RectGeometry): Selection {
-    const markings = [...this.path_markings.values()]
     const indices: number[] = []
     for (let i = 0; i < this.data_size; i++) {
-      const segments = this.screen_path(i)
       const {start, end} = this._path_marking_insets(i)
-      const shaft = trim_path(segments, start, end)
-      if (path_hits_rect(shaft, geometry) || path_markings_hit_rect(markings, i, segments, geometry)) {
+      const shaft = trim_path(this.screen_path(i), start, end)
+      if (path_hits_rect(shaft, geometry) || markings_hit_rect(this._row_path_markings(i), i, geometry)) {
         indices.push(i)
       }
     }
@@ -169,7 +184,19 @@ export class ArcView extends XYGlyphView {
 
   protected _render_path_markings(ctx: Context2d, i: number, sx: number, sy: number, sradius: number,
       start_angle: number, sweep: number, anticlock: boolean): void {
+    for (const positioned of this._position_path_markings(i, sx, sy, sradius, start_angle, sweep, anticlock)) {
+      ctx.save()
+      ctx.translate(positioned.sx, positioned.sy)
+      ctx.rotate(positioned.angle)
+      positioned.path_marking.marking.paint(ctx, i)
+      ctx.restore()
+    }
+  }
+
+  protected _position_path_markings(i: number, sx: number, sy: number, sradius: number,
+      start_angle: number, sweep: number, anticlock: boolean): PositionedPathMarking[] {
     const direction = anticlock ? -1 : 1
+    const result: PositionedPathMarking[] = []
 
     for (const path_marking of this.path_markings.values()) {
       for (const placement of path_marking.placements(i)) {
@@ -201,13 +228,18 @@ export class ArcView extends XYGlyphView {
         if (!isFinite(orientation)) {
           continue
         }
-        ctx.save()
-        ctx.translate(sradius*cos(angle) + sx, sradius*sin(angle) + sy)
-        ctx.rotate(orientation)
-        path_marking.marking.paint(ctx, i)
-        ctx.restore()
+        result.push({
+          path_marking,
+          index: i,
+          sx: sradius*cos(angle) + sx,
+          sy: sradius*sin(angle) + sy,
+          angle: orientation,
+          placement,
+        })
       }
     }
+
+    return result
   }
 
   override draw_legend_for_index(ctx: Context2d, bbox: Rect, index: number): void {
