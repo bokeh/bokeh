@@ -287,8 +287,8 @@ describe("core/kinds module", () => {
     expect(k.Ref(BitSet).may_have_refs()).to.be.equal(false)
   })
 
-  it("should resolve a deferred Ref kind", () => {
-    const tp = k.Ref({resolve: () => SomeModel})
+  it("should resolve a LazyRef kind", () => {
+    const tp = k.LazyRef(() => SomeModel)
     expect(`${tp}`).to.be.equal("Ref(SomeModel)")
     expect(tp.valid(SomeModel.create())).to.be.true
     expect(tp.valid(OtherModel.create())).to.be.false

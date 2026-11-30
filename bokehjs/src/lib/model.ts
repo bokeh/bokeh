@@ -94,9 +94,9 @@ export abstract class Model extends HasProps {
   }
 
   static {
-    this.define<Model.Props>(({Any, Bool, Dict, List, Nullable, Ref, Set, Str}) => ({
+    this.define<Model.Props>(({Any, Bool, Dict, LazyRef, List, Nullable, Set, Str}) => ({
       // DataModel is declared below, so resolve its constructor when needed.
-      user_data:                      [ Nullable(Ref({resolve: () => DataModel})), null ],
+      user_data:                      [ Nullable(LazyRef(() => DataModel)), null ],
       name:                           [ Nullable(Str), null ],
       _js_property_callbacks:         [ Dict(List(Any /*TODO*/)), {} ],
       _js_property_callback_policies: [ JSCallbackPolicies, {} ],
