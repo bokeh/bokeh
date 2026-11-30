@@ -127,6 +127,7 @@ class GraphRenderer(DataRenderer):
         elif edge_renderer.data_source is not data_source.edges:
             raise ValueError("GraphRenderer edge_renderer and data_source must use the same edge source")
 
+        kwargs.setdefault("directed", data_source.directed)
         kwargs.update(data_source=data_source, node_renderer=node_renderer, edge_renderer=edge_renderer)
         super().__init__(*args, **kwargs)
         if node_size is not None:

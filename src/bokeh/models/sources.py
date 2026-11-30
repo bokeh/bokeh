@@ -1751,7 +1751,11 @@ class GraphDataSource(DataSource):
     and edge records may use ``source`` and ``target``. These names fill in
     missing ``index``, ``start``, and ``end`` fields. When the canonical field is
     already present, the alias remains an ordinary attribute. A NetworkX-like
-    graph can be passed as the sole positional argument.
+    graph can be passed as the sole positional argument. Use
+    :meth:`from_networkx` or :meth:`from_records` to make the input format
+    explicit. NetworkX direction is inferred, and directed graphs may be
+    rendered as undirected. For node and edge records, set ``directed=True``
+    explicitly when appropriate.
 
     Node identifiers must be unique when Bokeh converts node data into a
     ``ColumnDataSource``. For an existing ``IndexedDataSource``, topology
@@ -1772,6 +1776,10 @@ class GraphDataSource(DataSource):
             if raw_nodes is not None or raw_edges is not None:
                 raise ValueError("provide either a graph or explicit nodes and edges, not both")
             nodes, edges = _graph_sources(graph)
+            graph_directed = bool(graph.is_directed()) if callable(getattr(graph, "is_directed", None)) else False
+            if kwargs.get("directed") is True:
+                raise ValueError("directed=True cannot be specified for graph input")
+            kwargs.setdefault("directed", graph_directed)
         else:
             nodes = _default_graph_nodes() if raw_nodes is None else _node_source(raw_nodes)
             edges = _default_graph_edges() if raw_edges is None else _edge_source(raw_edges)
@@ -1781,12 +1789,26 @@ class GraphDataSource(DataSource):
         kwargs.update(nodes=nodes, edges=edges)
         super().__init__(**kwargs)
 
+    @classmethod
+    def from_networkx(cls, graph: Any, *, directed: Literal[False, "auto"] = "auto") -> Self:
+        """Convert a NetworkX graph, optionally hiding its direction."""
+        return cls(graph, **({} if directed == "auto" else {"directed": directed}))
+
+    @classmethod
+    def from_records(cls, nodes: Any, edges: Any, *, directed: bool = False) -> Self:
+        """Convert node and edge records into a graph data source."""
+        return cls(nodes=nodes, edges=edges, directed=directed)
+
     nodes = Readonly(Instance(IndexedDataSource), default=_default_graph_nodes, help="""
     The indexed data source containing node records.
     """)
 
     edges = Readonly(Instance(IndexedDataSource), default=_default_graph_edges, help="""
     The indexed data source containing edge records.
+    """)
+
+    directed = Readonly(Bool, default=False, help="""
+    Whether edges have a direction. Inferred from NetworkX graphs when available.
     """)
 
 class IndexedSubset(Model):

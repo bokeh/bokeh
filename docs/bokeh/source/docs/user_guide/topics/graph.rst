@@ -86,22 +86,34 @@ The following example supplies explicit quadratic Bézier paths between nodes:
 Directed edges
 --------------
 
-Set ``directed=True`` when constructing a ``GraphRenderer`` or calling
-``figure.graph()``. ``from_networkx()`` infers this setting from a NetworkX
-``DiGraph``. Directed edges get arrowheads and are trimmed at the boundaries
+Construct a :class:`~bokeh.models.GraphDataSource` with ``from_networkx()``
+or ``from_records()``, then pass it to ``figure.graph()``. The returned
+renderer is already attached to the plot. Direction is inferred when the source
+is constructed from NetworkX. For records, set ``directed=True`` on the source.
+Directed edges get arrowheads and are trimmed at the boundaries
 of circular ``Scatter`` or ``Circle`` nodes. This includes node sizes supplied
 from source fields and ``Circle`` radii in data units. Trimming is resolved in
 screen space as the graph is drawn, so size changes and zoom do not require
 updates to the edge source.
 
-Use ``node_`` and ``edge_`` keyword arguments with ``from_networkx()`` to
-style its glyphs. Other keyword arguments still go to the layout function.
-For conflicting names, pass layout arguments in ``layout_kwargs``. A regular
-NetworkX ``Graph`` remains undirected unless ``directed=True`` is supplied.
+Use ``node_`` and ``edge_`` keyword arguments to style glyphs. Compute layouts
+separately, then pass positions or a layout provider as ``layout``. A NetworkX
+``DiGraph`` may be rendered without direction by passing ``directed=False`` to
+``from_networkx()``. A regular NetworkX ``Graph`` is always undirected.
+``from_networkx()`` remains available when you need a renderer without
+attaching it to a plot.
 
 .. code-block:: python
 
-    graph = p.graph(nodes, edges, layout, directed=True, node_size="size")
+    source = GraphDataSource.from_networkx(network)
+    graph = p.graph(source, layout=nx.spring_layout(network), node_size="size", edge_gap=2)
+
+For node and edge records:
+
+.. code-block:: python
+
+    source = GraphDataSource.from_records(nodes, edges, directed=True)
+    graph = p.graph(source, layout=positions, node_size="size")
 
 The default arrowhead inherits the active edge line color and alpha, including
 selection and hover states. Noncircular node glyphs still get arrowheads, but

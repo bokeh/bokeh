@@ -15,6 +15,7 @@ from collections import Counter
 from bokeh.layouts import column
 from bokeh.models import (
     Div,
+    GraphDataSource,
     HoverTool,
     NodesAndLinkedEdges,
     StaticLayoutProvider,
@@ -60,7 +61,8 @@ p.patches(
 )
 
 graph = p.graph(
-    nodes, edges, layout, selection_policy=NodesAndLinkedEdges(),
+    GraphDataSource.from_records(nodes, edges), layout=layout,
+    selection_policy=NodesAndLinkedEdges(),
     node_size=6, node_fill_color="#334155", node_fill_alpha=0.63, node_line_color=None,
     node_nonselection_fill_alpha=0.37,
     edge_line_color="#2563eb", edge_line_width=1.2, edge_line_alpha=0,

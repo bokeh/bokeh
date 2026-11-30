@@ -121,6 +121,14 @@ class TestGraphRenderer:
         assert renderer.node_renderer.data_source is nodes
         assert renderer.edge_renderer.data_source is edges
 
+    def test_infers_direction_from_graph_data_source(self) -> None:
+        source = GraphDataSource.from_records(["a", "b"], [("a", "b")], directed=True)
+        renderer = bmr.GraphRenderer(data_source=source)
+
+        assert renderer.directed is True
+        assert [marking.node_boundary for marking in renderer.edge_renderer.glyph.path_markings] == ["start", "end"]
+        assert bmr.GraphRenderer(data_source=source, directed=False).directed is False
+
     @pytest.mark.parametrize("compact", [False, True])
     def test_serializes_coupled_graph_properties(self, compact: bool, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv("BOKEH_SERIALIZE_INCLUDE_DEFAULTS", "false")

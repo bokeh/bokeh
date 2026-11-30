@@ -68,6 +68,8 @@ def test_from_networkx_direction_override(nx) -> None:
     positions = {"a": (0, 0), "b": (1, 0)}
     graph = bpg.from_networkx(nx.DiGraph([("a", "b")]), positions, directed=False)
     assert graph.edge_renderer.glyph.path_markings == []
+    with pytest.raises(ValueError, match="directed=True cannot be specified"):
+        bpg.from_networkx(nx.Graph([("a", "b")]), positions, directed=True)
 
 def test_from_networkx_node_size_field(nx) -> None:
     network = nx.DiGraph()
@@ -76,6 +78,11 @@ def test_from_networkx_node_size_field(nx) -> None:
     graph = bpg.from_networkx(network, {"a": (0, 0), "b": (1, 0)}, node_size="size")
     assert graph.node_renderer.glyph.size == "size"
     assert graph.node_renderer.data_source.data["size"] == [20, 40]
+
+def test_from_networkx_rejects_node_size_for_circle(nx) -> None:
+    with pytest.raises(ValueError, match="node_size requires a Scatter"):
+        bpg.from_networkx(nx.DiGraph([("a", "b")]), {"a": (0, 0), "b": (1, 0)},
+                          node_radius=0.2, node_size=20)
 
 def test_from_networkx_accepts_graph_styles_and_layout_options(nx) -> None:
     network = nx.DiGraph([("a", "b")])
