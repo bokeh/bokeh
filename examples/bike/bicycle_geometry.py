@@ -534,8 +534,14 @@ def build(g: Geometry, show_values: bool = True) -> Drawing:
     # Guides of different parameters along the same ``line`` start at the same
     # point and only differ in length, so only the longest one that's turned on
     # is drawn, instead of overlapping dashes.
-    arrows: Columns = dict(x0=[], y0=[], x1=[], y1=[], color=[], params=[])
-    labels: Columns = dict(x=[], y=[], text=[], value_text=[], angle=[], color=[], align=[], params=[])
+    # Arrows carry their labels: along the arrow (``text``) or horizontally
+    # beside it (``side_text``), each also with only the value (``value_text``).
+    # Offsets are in mm here, and converted to screen pixels in ``make_plot()``.
+    arrows: Columns = dict(
+        x0=[], y0=[], x1=[], y1=[], color=[], params=[],
+        text=[], value_text=[], side_text=[], side_value_text=[],
+        normal_offset=[], x_offset=[], y_offset=[],
+    )
     guides: Columns = dict(xs=[], ys=[], params=[], line=[], length=[])
     table: Columns = dict(key=[], name=[], value=[], color=[])
 
@@ -553,18 +559,6 @@ def build(g: Geometry, show_values: bool = True) -> Drawing:
         table["value"].append(value if show_values else "—")
         table["color"].append(color)
 
-    def label(pos: Point, text: str, value_text: str, key: str,
-              color: str = DIM_COLOR, angle: float = 0.0, align: str = "center") -> None:
-        """ Label with the parameter's name and value (``text``), or only its value (``value_text``). """
-        labels["params"].append([key])
-        labels["x"].append(pos.x)
-        labels["y"].append(pos.y)
-        labels["text"].append(text)
-        labels["value_text"].append(value_text)
-        labels["angle"].append(angle)
-        labels["color"].append(color)
-        labels["align"].append(align)
-
     def dim(name: str, key: str, p0: Point, p1: Point, label_offset: float = 14, at: Point | None = None) -> None:
         """ Dimension arrow from ``p0`` to ``p1``, labeled along the arrow or, if
         ``at`` is given, horizontally to the right of that point. """
@@ -580,15 +574,21 @@ def build(g: Geometry, show_values: bool = True) -> Drawing:
         table_row(key, name, f"{'≈ ' if is_derived else ''}{value:g} mm", color)
         value_text = f"{'≈ ' if is_derived else ''}{value:g}" if show_values else name.upper()
         text = f"{name.upper()} {value_text}" if show_values else value_text
-        if at is not None:
-            label(at, text, value_text, key, color, align="left")
-            return
-        angle = atan2(p1.y - p0.y, p1.x - p0.x)
-        if angle > radians(90) or angle <= radians(-90):  # keep text upright
-            angle -= radians(180)
+        texts = [text, value_text]
         mid = Point((p0.x + p1.x)/2, (p0.y + p1.y)/2)
-        pos = add(mid, Point(-sin(angle), cos(angle)), label_offset)
-        label(pos, text, value_text, key, color, angle)
+        if at is not None:
+            path_texts, side_texts = ["", ""], texts
+            normal, offset = 0.0, Point(at.x - mid.x, at.y - mid.y)
+        else:
+            # ``label_offset`` is above upright text, which is flipped when the arrow points left.
+            flipped = abs(atan2(p1.y - p0.y, p1.x - p0.x)) > pi/2
+            path_texts, side_texts = texts, ["", ""]
+            normal, offset = -label_offset if flipped else label_offset, Point(0, 0)
+        for name, item in zip(["text", "value_text", "side_text", "side_value_text"], [*path_texts, *side_texts]):
+            arrows[name].append(item)
+        arrows["normal_offset"].append(normal)
+        arrows["x_offset"].append(offset.x)
+        arrows["y_offset"].append(offset.y)
 
     def parallel(p0: Point, p1: Point, normal: Point, d: float) -> tuple[Point, Point]:
         return add(p0, normal, d), add(p1, normal, d)
@@ -677,25 +677,30 @@ def build(g: Geometry, show_values: bool = True) -> Drawing:
     # --- angles --------------------------------------------------------------
     head_center = add(ht_top, u, (g.stack - drop)/sin(hta))
     seat_center = add(bb, st, drop/sin(sta))
+    # Arcs carry their labels, at their middle. The head angle's label is just
+    # outside its arc (to the right of the arc, which runs counterclockwise).
+    # The seat angle's goes over the seat tube, above the BB, as the seat tube
+    # dimensions cross its arc. Offsets are in mm, as for the arrows.
     arcs: Columns = dict(
-        x=[head_center.x, seat_center.x],
-        y=[head_center.y, seat_center.y],
-        radius=[ARC_RADIUS, ARC_RADIUS],
-        start_angle=[pi - hta, pi - sta],
-        end_angle=[pi, pi],
-        params=[["head_tube_angle"], ["seat_tube_angle"]],
+        x=[], y=[], radius=[], start_angle=[], end_angle=[], params=[],
+        text=[], value_text=[], align=[], normal_offset=[], x_offset=[], y_offset=[],
     )
-    # The seat angle's label goes over the seat tube, above the BB, as the seat
-    # tube dimensions cross its arc.
-    head_mid = pi - hta/2
+    seat_mid = add(seat_center, Point(cos(pi - sta/2), sin(pi - sta/2)), ARC_RADIUS)
     seat_at = add(add(add(seat_center, st, 30/sin(sta)), st_n, 22), Point(-1, 0), 58)
-    for name, key, pos, align, value in [
-        ("Head angle", "head_tube_angle", add(head_center, Point(cos(head_mid), sin(head_mid)), 150), "center", g.head_tube_angle),
-        ("Seat angle", "seat_tube_angle", seat_at, "left", g.seat_tube_angle),
+    for name, key, center, angle, value, align, normal, offset in [
+        ("Head angle", "head_tube_angle", head_center, hta, g.head_tube_angle, "center", -40.0, Point(0, 0)),
+        ("Seat angle", "seat_tube_angle", seat_center, sta, g.seat_tube_angle, "left", 0.0,
+         Point(seat_at.x - seat_mid.x, seat_at.y - seat_mid.y)),
     ]:
         value_text = f"{value:g}°" if show_values else name.upper()
         text = f"{name.upper()}\n{value_text}" if show_values else value_text
-        label(pos, text, value_text, key, align=align)
+        for field, item in [
+            ("x", center.x), ("y", center.y), ("radius", ARC_RADIUS),
+            ("start_angle", pi - angle), ("end_angle", pi), ("params", [key]),
+            ("text", text), ("value_text", value_text), ("align", align),
+            ("normal_offset", normal), ("x_offset", offset.x), ("y_offset", offset.y),
+        ]:
+            arcs[field].append(item)
         table_row(key, name, f"{value:g}°")
 
     # The ground, wide enough to span the plot.
@@ -706,7 +711,7 @@ def build(g: Geometry, show_values: bool = True) -> Drawing:
 
     return dict(
         wheels=wheels, joints=joints, frame=frame, parts=parts, ground=ground_band,
-        arrows=arrows, labels=labels, guides=guides, arcs=arcs, table=table,
+        arrows=arrows, guides=guides, arcs=arcs, table=table,
     )
 
 
@@ -764,8 +769,9 @@ def make_plot() -> Column:
         w = d["wheels"]
         xs += [x + s*r for x, r in zip(w["x"], w["outer_radius"]) for s in (-1, 1)]
         ys += [y + s*r for y, r in zip(w["y"], w["outer_radius"]) for s in (-1, 1)]
-        xs += d["labels"]["x"]
-        ys += d["labels"]["y"] + d["ground"]["bottom"]
+        a = d["arrows"]
+        xs += a["x0"] + a["x1"] + [x + dx for x, dx in zip(a["x0"], a["x_offset"])]
+        ys += a["y0"] + a["y1"] + d["ground"]["bottom"]
         for key in ("frame", "parts", "guides"):
             xs += [x for line in d[key]["xs"] for x in line]
             ys += [y for line in d[key]["ys"] for y in line]
@@ -773,6 +779,14 @@ def make_plot() -> Column:
     y0, y1 = min(ys) - 30, max(ys) + 30
     frame_width = 1100
     frame_height = int(frame_width*(y1 - y0)/(x1 - x0))
+
+    # Labels are offset from their arrows and arcs in screen pixels, so they keep
+    # their distance when zooming. Use the initial scale.
+    px_per_mm = frame_width/(x1 - x0)
+    for d in [generic, *drawings.values()]:
+        for key in ("arrows", "arcs"):
+            for name in ("normal_offset", "x_offset", "y_offset"):
+                d[key][name] = [px_per_mm*v for v in d[key][name]]
 
     title = "Bicycle geometry (select a bike to see its values)"
     sources = {key: ColumnDataSource({**value}) for key, value in generic.items()}
@@ -807,33 +821,36 @@ def make_plot() -> Column:
              fill_color="fill_color", line_color="line_color", line_width=1.5)
     p.multi_line("xs", "ys", source=sources["guides"], line_color=DIM_COLOR, line_alpha=0.7,
                  line_dash=[4, 4], line_width=1)
-    arcs = p.arc("x", "y", radius="radius", start_angle="start_angle", end_angle="end_angle",
-          source=sources["arcs"], line_color=DIM_COLOR, line_width=1.5, hover_line_color=HOVER_COLOR)
-    # Arcs can't be hit tested, so invisible wedges along them take the hover;
-    # they share the arcs' source, so hovering them highlights the arcs too.
-    arc_hits = p.annular_wedge("x", "y", inner_radius=ARC_RADIUS - 15, outer_radius=ARC_RADIUS + 15,
-                               start_angle="start_angle", end_angle="end_angle", source=sources["arcs"],
-                               fill_alpha=0, line_alpha=0, hover_fill_alpha=0, hover_line_alpha=0)
+
+    arc_coords = dict(x="x", y="y", radius="radius", start_angle="start_angle", end_angle="end_angle",
+                      source=sources["arcs"])
+    arcs = p.arc(**arc_coords, line_color=DIM_COLOR, line_width=1.5, hover_line_color=HOVER_COLOR)
 
     def head() -> ArrowHead:
         return NormalHead(size=7, inherit_visuals=["line_color", "fill_color"])
 
-    arcs.add_path_marking(head(), at="start")
-    arcs.add_path_marking(head(), at="end")
+    arrows = p.segment("x0", "y0", "x1", "y1", source=sources["arrows"],
+                       line_color="color", line_width=1.5, hover_line_color=HOVER_COLOR)
+    for renderer in (arcs, arrows):
+        renderer.add_path_marking(head(), at="start")
+        renderer.add_path_marking(head(), at="end")
+    label_style = dict(
+        text_color="color", text_font_size="11px", text_font_style="bold", padding=2,
+        background_fill_color="white", background_fill_alpha=0.85,
+    )
+    arrows.add_labels("text", at="middle", orientation="path", normal_offset="normal_offset", **label_style)
+    arrows.add_labels("side_text", at="middle", x_offset="x_offset", y_offset="y_offset",
+                      text_align="left", **label_style)
+    # Labels are drawn with their glyph, so the angle labels go on invisible
+    # arcs over the arrows, and the arcs stay under the arrows' labels.
+    arc_labels = p.arc(**arc_coords, line_alpha=0)
+    arc_labels.add_labels("text", at="middle", normal_offset="normal_offset", x_offset="x_offset", y_offset="y_offset",
+                          text_align="align", **{**label_style, "text_color": DIM_COLOR})
 
-    arrows = p.arrow("x0", "y0", "x1", "y1", source=sources["arrows"], start=head(), end=head(),
-                     line_color="color", line_width=1.5, hover_line_color=HOVER_COLOR)
-    labels = p.text("x", "y", text="text", angle="angle", source=sources["labels"],
-                    text_color="color", text_align="align", text_baseline="middle",
-                    text_font_size="11px", text_font_style="bold", padding=2,
-                    background_fill_color="white", background_fill_alpha=0.85,
-                    hover_text_color=HOVER_COLOR,
-                    level="annotation")  # same level as the arrows, drawn over them
-
-    # Hovering an arrow, arc or label highlights it, together with all other
-    # arrows, arcs and labels of the same parameter.
+    # Hovering an arrow or arc highlights it, together with all other arrows
+    # and arcs of the same parameter.
     highlight = CustomJS(
-        args=dict(renderers=[arrows, labels, arc_hits]),
+        args=dict(renderers=[arrows, arcs]),
         code="""
         const {geometry} = cb_data
         const sources = renderers.map((r) => r.data_source)
@@ -848,7 +865,7 @@ def make_plot() -> Column:
         }
         """,
     )
-    p.add_tools(HoverTool(renderers=[arrows, labels, arc_hits], tooltips=None, callback=highlight))
+    p.add_tools(HoverTool(renderers=[arrows, arcs], tooltips=None, callback=highlight))
 
     # No bike is selected by default; the brand's empty value stands for "none".
     none: list[str | tuple[str, str]] = [("", "None")]
@@ -932,8 +949,12 @@ def make_plot() -> Column:
                     shown = [...longest.values()]
                 }
                 const columns = {...data}
-                if (key == "labels" && values_only) {
-                    columns.text = data.value_text
+                if (values_only) {
+                    for (const name of ["text", "side_text"]) {
+                        if (name in data) {
+                            columns[name] = data[name.replace("text", "value_text")]
+                        }
+                    }
                 }
                 source.data = Object.fromEntries(Object.entries(columns).map(([name, column]) => [name, shown.map((i) => column[i])]))
             }
