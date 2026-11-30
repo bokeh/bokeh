@@ -672,12 +672,13 @@ export abstract class AxisView extends GuideRendererView {
 
     const style = this.axis_label_style
     axis_label_graphics.angle = this.panel.get_label_angle_heuristic(orient)
-    axis_label_graphics.base_font_size = this.plot_view.base_font_size
 
-    // reserve space for the larger of regular and hover text
+    // reserve space for the larger of regular and hover text; visuals are set
+    // before base font size, the same order as when painting
     const texts = [style.visuals.text, ...enabled_texts(style)]
     const extent = Math.max(...texts.map((text) => {
       axis_label_graphics.visuals = text.values()
+      axis_label_graphics.base_font_size = this.plot_view.base_font_size
       const size = padded_size(axis_label_graphics, style.padding)
       return this.dimension == 0 ? size.height : size.width
     }))
@@ -964,11 +965,12 @@ export abstract class AxisView extends GuideRendererView {
 
     const angle = this.panel.get_label_angle_heuristic(orient)
     labels.angle = angle
-    labels.base_font_size = this.plot_view.base_font_size
 
-    // reserve space for the larger of regular and hover text
+    // reserve space for the larger of regular and hover text; visuals are set
+    // before base font size, the same order as when painting
     const max_size = (text: visuals.Text): Size => {
       labels.visuals = text.values()
+      labels.base_font_size = this.plot_view.base_font_size
       const {padding} = style
       if (!has_padding(padding)) {
         return labels.max_size()
