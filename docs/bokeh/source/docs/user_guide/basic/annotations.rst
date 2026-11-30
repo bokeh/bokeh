@@ -154,6 +154,12 @@ across a full turn. Fractions measure distance along the circular arc, and
     arcs = p.arc(x=0, y=0, radius=1, start_angle=0, end_angle=1.5)
     arcs.add_labels(value("Angle"), at="middle", orientation="path", normal_offset=12)
 
+The following example groups the placement controls beside the arc. Toggle
+``Follow arc direction`` to compare horizontal and path-aligned text.
+
+.. bokeh-plot:: __REPO__/examples/basic/annotations/arc_labels.py
+    :source-position: above
+
 Normal offsets follow the directed tangent independently of text rotation.
 With centered text anchors, they measure distance to the label center, not
 minimum clearance between the text box and the curve. See
