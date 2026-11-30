@@ -54,7 +54,7 @@ BACKGROUND_HATCH = [f"background_{name}" for name in HATCH]
 ANGLE = ["angle", "angle_units"]
 
 PROPS = [
-    "name", "tags", "_js_property_callbacks", "_js_property_callback_policies",
+    "name", "user_data", "_js_property_callbacks", "_js_property_callback_policies",
     "_js_event_callbacks", "_subscribed_events", "_subscribed_changes", "syncable",
 ]
 

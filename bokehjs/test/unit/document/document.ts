@@ -820,7 +820,6 @@ describe("Document", () => {
 
     // be sure defaults were NOT included
     const attrs0 = parsed.roots[0]
-    expect("tags" in attrs0).to.be.false
     expect("foo" in attrs0).to.be.false
     expect("child" in attrs0).to.be.false
     // this should be included, non-default
@@ -829,7 +828,6 @@ describe("Document", () => {
     // double-check different results if we do include_defaults
     const parsed_with_defaults = JSON.parse(d.to_json_string(true))
     const attrs1 = parsed_with_defaults.roots[0]
-    //expect('tags' in attrs1).to.be.true
     expect("foo" in attrs1).to.be.true
     expect("child" in attrs1).to.be.true
     expect("name" in attrs1).to.be.true

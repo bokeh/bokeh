@@ -89,7 +89,7 @@ describe("Bug", () => {
       const column = view.model
       expect_instanceof(column, Column)
 
-      const [holder] = column.tags
+      const holder = column.user_data
       expect_instanceof(holder, DataModel)
       expect(holder.type).to.be.equal("builtins.Holder")
       expect(holder.property("child").get_value()).to.be.identical(column.children[0])

@@ -3,7 +3,7 @@
     $type: "DocumentConfig",
     $id: "p1016",
     name: null,
-    tags: [],
+    user_data: null,
     _js_event_callbacks: {
       type: "map",
     },
@@ -26,7 +26,7 @@
       $type: "Notifications",
       $id: "p1017",
       name: null,
-      tags: [],
+      user_data: null,
       _js_event_callbacks: {
         type: "map",
       },
@@ -65,7 +65,7 @@
       $type: "XYPlot",
       $id: "p1014",
       name: null,
-      tags: [],
+      user_data: null,
       _js_event_callbacks: {
         type: "map",
       },
@@ -116,7 +116,7 @@
         $type: "Title",
         $id: "p1018",
         name: null,
-        tags: [],
+        user_data: null,
         _js_event_callbacks: {
           type: "map",
         },
@@ -203,7 +203,7 @@
           $type: "GlyphRenderer",
           $id: "p1008",
           name: null,
-          tags: [],
+          user_data: null,
           _js_event_callbacks: {
             type: "map",
           },
@@ -245,7 +245,7 @@
             $type: "ColumnDataSource",
             $id: "p1007",
             name: null,
-            tags: [],
+            user_data: null,
             _js_event_callbacks: {
               type: "map",
             },
@@ -266,7 +266,7 @@
               $type: "Selection",
               $id: "p1026",
               name: null,
-              tags: [],
+              user_data: null,
               _js_event_callbacks: {
                 type: "map",
               },
@@ -294,7 +294,7 @@
               $type: "UnionRenderers",
               $id: "p1027",
               name: null,
-              tags: [],
+              user_data: null,
               _js_event_callbacks: {
                 type: "map",
               },
@@ -323,7 +323,7 @@
             $type: "IndexedSubset",
             $id: "p1024",
             name: null,
-            tags: [],
+            user_data: null,
             _js_event_callbacks: {
               type: "map",
             },
@@ -344,7 +344,7 @@
               $type: "AllIndices",
               $id: "p1028",
               name: null,
-              tags: [],
+              user_data: null,
               _js_event_callbacks: {
                 type: "map",
               },
@@ -367,7 +367,7 @@
             $type: "Rect",
             $id: "p1006",
             name: null,
-            tags: [],
+            user_data: null,
             _js_event_callbacks: {
               type: "map",
             },
@@ -476,7 +476,7 @@
           $type: "GlyphRenderer",
           $id: "p1013",
           name: null,
-          tags: [],
+          user_data: null,
           _js_event_callbacks: {
             type: "map",
           },
@@ -518,7 +518,7 @@
             $type: "ColumnDataSource",
             $id: "p1011",
             name: null,
-            tags: [],
+            user_data: null,
             _js_event_callbacks: {
               type: "map",
             },
@@ -539,7 +539,7 @@
               $type: "Selection",
               $id: "p1010",
               name: null,
-              tags: [],
+              user_data: null,
               _js_event_callbacks: {
                 type: "map",
               },
@@ -567,7 +567,7 @@
               $type: "UnionRenderers",
               $id: "p1029",
               name: null,
-              tags: [],
+              user_data: null,
               _js_event_callbacks: {
                 type: "map",
               },
@@ -596,7 +596,7 @@
             $type: "IndexedSubset",
             $id: "p1025",
             name: null,
-            tags: [],
+            user_data: null,
             _js_event_callbacks: {
               type: "map",
             },
@@ -617,7 +617,7 @@
               $type: "AllIndices",
               $id: "p1030",
               name: null,
-              tags: [],
+              user_data: null,
               _js_event_callbacks: {
                 type: "map",
               },
@@ -641,7 +641,7 @@
             $id: "p1009",
             path_markings: [],
             name: null,
-            tags: [],
+            user_data: null,
             _js_event_callbacks: {
               type: "map",
             },
@@ -714,7 +714,7 @@
         $type: "Toolbar",
         $id: "p1019",
         name: null,
-        tags: [],
+        user_data: null,
         _js_event_callbacks: {
           type: "map",
         },
@@ -813,7 +813,7 @@
         $type: "CartesianMapping",
         $id: "p1015",
         name: null,
-        tags: [],
+        user_data: null,
         _js_event_callbacks: {
           type: "map",
         },
@@ -835,7 +835,7 @@
         $type: "DataRange1d",
         $id: "p1020",
         name: null,
-        tags: [],
+        user_data: null,
         _js_event_callbacks: {
           type: "map",
         },
@@ -876,7 +876,7 @@
         $type: "DataRange1d",
         $id: "p1021",
         name: null,
-        tags: [],
+        user_data: null,
         _js_event_callbacks: {
           type: "map",
         },
@@ -917,7 +917,7 @@
         $type: "LinearScale",
         $id: "p1022",
         name: null,
-        tags: [],
+        user_data: null,
         _js_event_callbacks: {
           type: "map",
         },
@@ -939,7 +939,7 @@
         $type: "LinearScale",
         $id: "p1023",
         name: null,
-        tags: [],
+        user_data: null,
         _js_event_callbacks: {
           type: "map",
         },

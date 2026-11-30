@@ -116,9 +116,6 @@ describe("document/defs module", () => {
           {name: "prop5", kind: "Str", default: "abc"},
           {name: "prop6", kind: "Null", default: null},
         ],
-        overrides: [
-          {name: "tags", default: ["some", "default", "tags"]},
-        ],
       }, {
         type: "model",
         name: "some.Some1",
@@ -223,7 +220,7 @@ describe("document/defs module", () => {
       expect(some4).to.be.instanceof(Some3)
 
       const model_props = [
-        "tags",
+        "user_data",
         "name",
         "_js_property_callbacks",
         "_js_property_callback_policies",
@@ -270,8 +267,6 @@ describe("document/defs module", () => {
       expect(some0.prop5).to.be.equal("abc")
       expect(some0.prop6).to.be.equal(null)
 
-      expect(some0.tags).to.be.equal(["some", "default", "tags"])
-
       expect(some1.prop0).to.be.equal("foo")
       expect(`${some1.properties.prop0.kind}`).to.be.equal("Regex((?P<word>foo))")
       expect(Some1.create({prop0: "doesn't match"}).prop0).to.be.equal("doesn't match")
@@ -285,8 +280,6 @@ describe("document/defs module", () => {
       expect(some1.prop7).to.be.equal({a: 0, b: 1, c: 2})
       expect(some1.prop8).to.be.structurally.equal(new Map([[["a", "a"], 0], [["b"], 1]]))
       expect(some1.prop9).to.be.equal("enum2")
-
-      expect(some1.tags).to.be.equal([])
 
       expect(some2.prop0).to.be.equal("foo")
       expect(some2.prop1).to.be.equal(null)

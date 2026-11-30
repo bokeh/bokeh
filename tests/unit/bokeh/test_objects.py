@@ -20,6 +20,7 @@ import pytest
 from bokeh.core.properties import (
     Any,
     Dict,
+    Float,
     Instance,
     Int,
     List,
@@ -28,7 +29,7 @@ from bokeh.core.properties import (
 )
 from bokeh.core.property.wrappers import PropertyValueDict, PropertyValueList
 from bokeh.core.types import ID
-from bokeh.model import Model
+from bokeh.model import DataModel, Model
 
 # Module under test
 
@@ -39,6 +40,21 @@ from bokeh.model import Model
 #-----------------------------------------------------------------------------
 # General API
 #-----------------------------------------------------------------------------
+
+def test_user_data_references_data_model() -> None:
+    class Params(DataModel):
+        value = Float(default=1)
+
+    model = Model()
+    assert model.user_data is None
+
+    params = Params()
+    model.user_data = params
+    assert params in model.references()
+
+    model.user_data = None
+    assert params not in model.references()
+
 
 def large_plot(n: int) -> tuple[Model, set[Model]]:
     from bokeh.models import (
@@ -178,7 +194,7 @@ class TestModel:
 
         assert set(obj.properties()) == {
             "name",
-            "tags",
+            "user_data",
             "_js_property_callbacks",
             "_js_property_callback_policies",
             "_js_event_callbacks",
@@ -189,7 +205,7 @@ class TestModel:
         }
         assert obj.properties_with_values(include_defaults=True) == dict(
             name=None,
-            tags=[],
+            user_data=None,
             _js_property_callbacks={},
             _js_property_callback_policies={},
             _js_event_callbacks={},

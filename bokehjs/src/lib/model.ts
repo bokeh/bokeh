@@ -50,7 +50,7 @@ export namespace Model {
   export type Attrs = p.AttrsOf<Props>
 
   export type Props = HasProps.Props & {
-    tags: p.Property<unknown[]>
+    user_data: p.Property<DataModel | null>
     name: p.Property<string | null>
     syncable: p.Property<boolean>
   } & Internal
@@ -94,8 +94,9 @@ export abstract class Model extends HasProps {
   }
 
   static {
-    this.define<Model.Props>(({Any, Unknown, Bool, Dict, List, Nullable, Set, Str}) => ({
-      tags:                           [ List(Unknown), [] ],
+    this.define<Model.Props>(({Any, Bool, Dict, LazyRef, List, Nullable, Set, Str}) => ({
+      // DataModel is declared below, so resolve its constructor when needed.
+      user_data:                      [ Nullable(LazyRef(() => DataModel)), null ],
       name:                           [ Nullable(Str), null ],
       _js_property_callbacks:         [ Dict(List(Any /*TODO*/)), {} ],
       _js_property_callback_policies: [ JSCallbackPolicies, {} ],

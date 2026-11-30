@@ -881,7 +881,6 @@ describe("Bug", () => {
         config: {
           $type: "DocumentConfig",
           $id: doc.config.id,
-          tags: [],
           name: null,
           _js_property_callbacks: {type: "map"},
           _js_property_callback_policies: {type: "map"},
@@ -889,12 +888,12 @@ describe("Bug", () => {
           _subscribed_changes: {type: "map"},
           _subscribed_events: {type: "set"},
           syncable: true,
+          user_data: null,
           reconnect_session: true,
           notify_connection_status: true,
           notifications: {
             $type: "Notifications",
             $id: doc.config.notifications!.id,
-            tags: [],
             name: null,
             _js_property_callbacks: {type: "map"},
             _js_property_callback_policies: {type: "map"},
@@ -902,6 +901,7 @@ describe("Bug", () => {
             _subscribed_changes: {type: "map"},
             _subscribed_events: {type: "set"},
             syncable: true,
+            user_data: null,
             html_attributes: {type: "map"},
             html_id: null,
             css_classes: [],
@@ -916,7 +916,6 @@ describe("Bug", () => {
         roots: [{
           $type: "ModelWithUnsetReadonly",
           $id: obj.id,
-          tags: [],
           name: null,
           _js_property_callbacks: {type: "map"},
           _js_property_callback_policies: {type: "map"},
@@ -924,6 +923,7 @@ describe("Bug", () => {
           _subscribed_changes: {type: "map"},
           _subscribed_events: {type: "set"},
           syncable: true,
+          user_data: null,
         }],
       })
     })
