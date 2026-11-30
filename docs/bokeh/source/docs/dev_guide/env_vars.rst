@@ -1,6 +1,7 @@
 .. _devguide_envvars:
 
 :orphan:
+:no-sitemap:
 
 Environment variables (moved)
 =============================
