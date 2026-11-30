@@ -1,7 +1,7 @@
 .. _bokeh.command.subcommands.init:
 
-static
-~~~~~~
+init
+~~~~
 
 .. automodule:: bokeh.command.subcommands.init
     :members:
