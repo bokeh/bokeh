@@ -55,6 +55,15 @@ export abstract class RendererView extends StyledElementView implements visuals.
     return [...super._children_views(), this._context_menu]
   }
 
+  invalidate_coordinates(): void {
+    delete this._coordinates
+    for (const child of this._children_views()) {
+      if (child instanceof RendererView) {
+        child.invalidate_coordinates()
+      }
+    }
+  }
+
   protected _coordinates?: CoordinateTransform
   get coordinates(): CoordinateTransform {
     const {_coordinates} = this
@@ -68,6 +77,7 @@ export abstract class RendererView extends StyledElementView implements visuals.
   private _custom_coordinates: CoordinateTransform | null = null
   set coordinates(custom_coordinates: CoordinateTransform | null) {
     this._custom_coordinates = custom_coordinates
+    delete this._coordinates
   }
 
   override initialize(): void {
@@ -93,6 +103,11 @@ export abstract class RendererView extends StyledElementView implements visuals.
       })
     }
 
+    this.on_transitive_change(this.model.properties.coordinates, () => {
+      this.invalidate_coordinates()
+      this.plot_view.invalidate_dataranges = true
+      this.request_paint()
+    })
     const {x_range_name, y_range_name} = this.model.properties
     this.on_change([x_range_name, y_range_name], () => delete this._coordinates)
     this.connect(this.plot_view.frame.model.change, () => delete this._coordinates)

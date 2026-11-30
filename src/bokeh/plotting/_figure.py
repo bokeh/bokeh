@@ -215,7 +215,15 @@ class figure(XYPlot, GlyphAPI):
         x_target: Range, y_target: Range,
     ) -> GlyphAPI:
         """ Create a new sub-coordinate system and expose a plotting API. """
-        coordinates = CoordinateMapping(x_source=cast(Range, x_source), y_source=cast(Range, y_source), x_target=x_target, y_target=y_target)
+        attrs = dict(x_target=x_target, y_target=y_target)
+        optional_attrs = dict(
+            x_source=x_source,
+            y_source=y_source,
+            x_scale=x_scale,
+            y_scale=y_scale,
+        )
+        attrs.update({name: value for name, value in optional_attrs.items() if value is not None})
+        coordinates = CoordinateMapping(**attrs)
         return GlyphAPI(self, coordinates)
 
     def hexbin(self, x, y, size, orientation="pointytop", palette="Viridis256", line_color=None, fill_color=None, aspect_scale=1, **kwargs):
