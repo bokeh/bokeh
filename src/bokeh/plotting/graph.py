@@ -25,10 +25,9 @@ from typing import (
     Mapping,
 )
 
-from ..models.graphs import StaticLayoutProvider
 from ..models.renderers import GraphRenderer
 from ..models.sources import GraphDataSource
-from ._graph import get_graph_kwargs
+from ._graph import make_graph_renderer
 
 if TYPE_CHECKING:
     import networkx as nx
@@ -51,7 +50,7 @@ __all__ = (
 #-----------------------------------------------------------------------------
 
 def from_networkx(graph: nx.Graph[Any], layout_function: LayoutFunction, *,
-        directed: bool | Literal["auto"] = "auto", node_size: Any = None,
+        directed: Literal[False, "auto"] = "auto", node_size: Any = None,
         edge_gap: float = 0, layout_kwargs: Mapping[str, Any] | None = None,
         **kwargs: Any) -> GraphRenderer:
         '''
@@ -59,8 +58,9 @@ def from_networkx(graph: nx.Graph[Any], layout_function: LayoutFunction, *,
         layout function. ``node_`` and ``edge_`` keyword arguments style the
         graph. Other keyword arguments are passed to the layout function.
         ``layout_kwargs`` can supply additional layout arguments.
-        Directed edges are inferred from the NetworkX graph
-        unless explicitly overridden. Edges are trimmed for circular nodes,
+        Directed edges are inferred from the NetworkX graph. A directed graph
+        can be rendered without arrowheads using ``directed=False``. Undirected
+        graphs cannot be made directed. Edges are trimmed for circular nodes,
         including vectorized sizes. Other nodes get arrowheads without trimming.
         ``node_size`` may be a fixed screen-pixel size or a node attribute name.
 
@@ -88,14 +88,10 @@ def from_networkx(graph: nx.Graph[Any], layout_function: LayoutFunction, *,
 
         '''
 
-        if directed != "auto" and not isinstance(directed, bool):
-            raise ValueError("directed must be a boolean or 'auto'")
-        source = GraphDataSource(graph)
+        source = GraphDataSource.from_networkx(graph, directed=directed)
         style_kwargs = {key: kwargs.pop(key) for key in list(kwargs) if key.startswith(("node_", "edge_"))}
-        graph_kwargs = get_graph_kwargs(source.nodes, source.edges, **style_kwargs) if style_kwargs else {"data_source": source}
-        graph_renderer = GraphRenderer(**graph_kwargs,
-            directed=graph.is_directed() if directed == "auto" else directed,
-            node_size=node_size, edge_gap=edge_gap)
+        if node_size is not None:
+            style_kwargs["node_size"] = node_size
 
         if callable(layout_function):
             graph_layout = layout_function(graph, **{**kwargs, **(layout_kwargs or {})})
@@ -109,9 +105,7 @@ def from_networkx(graph: nx.Graph[Any], layout_function: LayoutFunction, *,
                 warn("Node keys in 'layout_function' don't match node keys in the graph. "
                      "These nodes may not be displayed correctly.")
 
-        graph_renderer.layout_provider = StaticLayoutProvider(graph_layout=dict(graph_layout))
-
-        return graph_renderer
+        return make_graph_renderer(source, graph_layout, edge_gap=edge_gap, **style_kwargs)
 
 #-----------------------------------------------------------------------------
 # Dev API

@@ -18,18 +18,18 @@ log = logging.getLogger(__name__)
 #-----------------------------------------------------------------------------
 
 # Standard library imports
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Mapping
 
 # Bokeh imports
 from ..core.property.vectorization import Field, Value, field
 from ..models.glyphs import Circle, MultiLine, Scatter
-from ..models.renderers import GlyphRenderer
+from ..models.graphs import LayoutProvider, StaticLayoutProvider
+from ..models.renderers import GlyphRenderer, GraphRenderer
 from ..models.sources import ColumnDataSource, GraphDataSource
 from ._renderer import make_glyph, pop_visuals
 
 if TYPE_CHECKING:
     from ..models.glyph import Glyph
-    from ..models.sources import GraphEdges, GraphNodes
     from ._renderer import Attrs
 
 #-----------------------------------------------------------------------------
@@ -38,6 +38,7 @@ if TYPE_CHECKING:
 
 __all__ = (
     'get_graph_kwargs',
+    'make_graph_renderer',
 )
 
 RENDERER_ARGS = ['name', 'level', 'visible', 'x_range_name', 'y_range_name',
@@ -51,8 +52,13 @@ RENDERER_ARGS = ['name', 'level', 'visible', 'x_range_name', 'y_range_name',
 # Dev API
 #-----------------------------------------------------------------------------
 
-def get_graph_kwargs(node_source: GraphNodes, edge_source: GraphEdges, **kwargs: Any) -> dict[str, Any]:
-    data_source = GraphDataSource(nodes=node_source, edges=edge_source)
+def make_graph_renderer(data_source: GraphDataSource, layout: LayoutProvider | Mapping[Any, Any], *,
+                        edge_gap: float = 0, **kwargs: Any) -> GraphRenderer:
+    layout_provider = layout if isinstance(layout, LayoutProvider) else StaticLayoutProvider(graph_layout=dict(layout))
+    graph_kwargs = get_graph_kwargs(data_source, **kwargs)
+    return GraphRenderer(layout_provider=layout_provider, edge_gap=edge_gap, **graph_kwargs)
+
+def get_graph_kwargs(data_source: GraphDataSource, **kwargs: Any) -> dict[str, Any]:
     node_source = data_source.nodes
     edge_source = data_source.edges
 
@@ -72,6 +78,8 @@ def get_graph_kwargs(node_source: GraphNodes, edge_source: GraphEdges, **kwargs:
 
         if marker_value is None or marker_value == "circle":
             if "node_radius" in kwargs:
+                if "node_size" in kwargs:
+                    raise ValueError("node_size requires a Scatter node glyph")
                 marker_type = Circle
             else:
                 marker_type = Scatter

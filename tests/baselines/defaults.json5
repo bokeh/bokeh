@@ -6822,6 +6822,7 @@
         },
       },
     },
+    directed: false,
   },
   IndexedDataSource: {
     __extends__: "DataSource",
