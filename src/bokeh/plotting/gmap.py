@@ -29,7 +29,7 @@ from ..models import (
 )
 from ._figure import CartesianFigureOptions
 from ._plot import _get_num_minor_ticks
-from ._tools import process_active_tools, process_tools_arg
+from ._tools import configure_tools
 from .glyph_api import GlyphAPI
 
 #-----------------------------------------------------------------------------
@@ -90,17 +90,7 @@ class GMap(GMapPlot, GlyphAPI):
             yt.num_minor_ticks = _get_num_minor_ticks(LinearAxis, opts.y_minor_ticks)
             self.add_layout(LinearAxis(formatter=yf, ticker=yt, axis_label=opts.y_axis_label), opts.y_axis_location)
 
-        tool_objs, tool_map = process_tools_arg(self, opts.tools, opts.tooltips)
-        self.add_tools(*tool_objs)
-        process_active_tools(
-            self.toolbar,
-            tool_map,
-            opts.active_drag,
-            opts.active_inspect,
-            opts.active_scroll,
-            opts.active_tap,
-            opts.active_multi,
-        )
+        configure_tools(self, opts)
 
     @property
     def plot(self) -> GMap:

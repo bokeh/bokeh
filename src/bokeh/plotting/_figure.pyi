@@ -98,8 +98,6 @@ type RangeLike = (
 
 type AxisType = Auto | Literal["linear", "log", "datetime", "timedelta", "mercator"] | None
 
-DEFAULT_TOOLS: str
-
 class FigureOptions(CartesianFigureOptions, total=False):
     # Widening XYPlot's ``Range`` is safe, because these options are only consumed.
     x_range: RangeLike  # type: ignore[misc]

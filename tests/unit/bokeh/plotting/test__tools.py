@@ -13,6 +13,10 @@ from __future__ import annotations
 #-----------------------------------------------------------------------------
 # Imports
 #-----------------------------------------------------------------------------
+import pytest
+
+from bokeh.models import GMapOptions, HoverTool
+from bokeh.plotting import figure, gmap
 
 # Module under test
 import bokeh.plotting._tools as _tools # isort:skip
@@ -32,6 +36,48 @@ import bokeh.plotting._tools as _tools # isort:skip
 #-----------------------------------------------------------------------------
 # Private API
 #-----------------------------------------------------------------------------
+
+def test_explicit_hover_tooltips_are_preserved() -> None:
+    explicit = HoverTool(tooltips=[("custom", "@value")])
+    plot = figure(tools=[explicit, "hover"])
+    assert explicit.tooltips == [("custom", "@value")]
+    hovers = list(plot.select(HoverTool))
+    assert len(hovers) == 2
+    generated, = [tool for tool in hovers if tool is not explicit]
+    expected = HoverTool().tooltips
+    assert generated.tooltips == expected
+
+@pytest.mark.parametrize("tools", [None, "", "pan"])
+def test_explicit_tools_do_not_add_hover(tools) -> None:
+    assert not list(figure(tools=tools).select(HoverTool))
+
+@pytest.mark.parametrize("tools", [None, "hover", "explicit"])
+def test_configured_tooltips_override_defaults(tools) -> None:
+    if tools == "explicit":
+        tools = [HoverTool(tooltips=[("original", "@original")])]
+    tooltips = [("custom", "@value")]
+    plot = figure(tools=tools, tooltips=tooltips)
+    assert plot.select_one(HoverTool).tooltips == tooltips
+
+def test_configured_active_tools() -> None:
+    plot = figure(tools="pan,wheel_zoom", active_drag="pan", active_scroll="wheel_zoom", active_inspect=None)
+    assert plot.toolbar.active_drag is plot.tools[0]
+    assert plot.toolbar.active_scroll is plot.tools[1]
+    assert plot.toolbar.active_inspect is None
+
+def test_empty_active_inspect_is_rejected() -> None:
+    with pytest.raises(ValueError, match="Got unknown '' for 'active_inspect'"):
+        figure(active_inspect="")
+
+def test_active_inspect_sequence() -> None:
+    hover = HoverTool()
+    plot = figure(tools=[hover], active_inspect=(hover,))
+    assert list(plot.toolbar.active_inspect) == [hover]
+
+def test_gmap_configures_tools() -> None:
+    plot = gmap("unused", GMapOptions(), tools="wheel_zoom,hover", active_scroll="wheel_zoom", tooltips=[("value", "@value")])
+    assert plot.toolbar.active_scroll is plot.tools[0]
+    assert plot.select_one(HoverTool).tooltips == [("value", "@value")]
 
 def test__collect_repeated_tools() -> None:
     def count_repeated(tools: str) -> int:

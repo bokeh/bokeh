@@ -29,12 +29,19 @@ from typing import (
     cast,
 )
 
+from ..core.property.auto import Auto as AutoProperty
+from ..core.property.container import List, Seq, Tuple
+from ..core.property.either import Either
+from ..core.property.instance import Instance
+from ..core.property.nullable import Nullable
+from ..core.property.primitive import String
 from ..models import (
     HoverTool,
     Plot,
     Tool,
     Toolbar,
 )
+from ..models.dom import Template
 from ..models.tools import (
     Drag,
     GestureTool,
@@ -42,12 +49,15 @@ from ..models.tools import (
     Scroll,
     Tap,
 )
+from ..util.options import Options
 
 #-----------------------------------------------------------------------------
 # Globals and constants
 #-----------------------------------------------------------------------------
 
 __all__ = (
+    'BaseFigureOptions',
+    'configure_tools',
     'process_active_tools',
     'process_tools_arg',
 )
@@ -60,13 +70,72 @@ __all__ = (
 # Dev API
 #-----------------------------------------------------------------------------
 
+#: A default set of tools configured if no configuration is provided
+DEFAULT_TOOLS = "pan,wheel_zoom,auto_box_zoom,save,reset,help"
+
+# This class itself is intentionally undocumented (it is used to generate
+# documentation elsewhere)
+class BaseFigureOptions(Options):
+
+    tools = Nullable(Either(String, Seq(Either(String, Instance(Tool)))), default=DEFAULT_TOOLS, help="""
+    Tools the plot should start with.
+
+    Use ``None`` to create a plot without any tools and without the toolbar.
+    This is equivalent to ``tools=[]`` combined with ``toolbar_location=None``,
+    unless ``toolbar_location`` is given explicitly.
+    """)
+
+    active_drag = Nullable(Either(AutoProperty, String, Instance(Drag)), default="auto", help="""
+    Which drag tool should initially be active.
+    """)
+
+    active_inspect = Nullable(Either(AutoProperty, String, Instance(InspectTool), Seq(Instance(InspectTool))), default="auto", help="""
+    Which drag tool should initially be active.
+    """)
+
+    active_scroll = Nullable(Either(AutoProperty, String, Instance(Scroll)), default="auto", help="""
+    Which scroll tool should initially be active.
+    """)
+
+    active_tap = Nullable(Either(AutoProperty, String, Instance(Tap)), default="auto", help="""
+    Which tap tool should initially be active.
+    """)
+
+    active_multi = Nullable(Either(AutoProperty, String, Instance(GestureTool)), default="auto", help="""
+    Specify an active multi-gesture tool, for instance an edit tool.
+    """)
+
+    tooltips = Nullable(Either(Instance(Template), String, List(Tuple(String, String))), help="""
+    An optional argument to configure tooltips for the Figure. This argument
+    accepts the same values as the ``HoverTool.tooltips`` property. If a hover
+    tool is specified in the ``tools`` argument, this value will override that
+    hover tools ``tooltips`` value. If no hover tool is specified in the
+    ``tools`` argument, then passing tooltips here will cause one to be created
+    and added.
+    """)
+
 # TODO: str should be literal union of e.g. pan | xpan | ypan
 type Auto = Literal["auto"]
 type ActiveDrag = Drag | Auto | str | None
-type ActiveInspect = list[InspectTool] | InspectTool | Auto | str | None
+type ActiveInspect = Sequence[InspectTool] | InspectTool | Auto | str | None
 type ActiveScroll = Scroll | Auto | str | None
 type ActiveTap = Tap | Auto | str | None
 type ActiveMulti = GestureTool | Auto | str | None
+
+def configure_tools(plot: Plot, opts: BaseFigureOptions, *, default_tooltips: list[tuple[str, str]] | None = None) -> None:
+    """ Configure figure tools and active gestures, preserving supplied hover tools. """
+    tool_objs, tool_map = process_tools_arg(plot, opts.tools, opts.tooltips)
+    if opts.tooltips is None and default_tooltips is not None:
+        explicit = [] if isinstance(opts.tools, str) else opts.tools or []
+        for tool in tool_objs:
+            if isinstance(tool, HoverTool) and tool not in explicit:
+                tool.tooltips = default_tooltips
+    plot.add_tools(*tool_objs)
+    process_active_tools(
+        plot.toolbar, tool_map,
+        opts.active_drag, opts.active_inspect, opts.active_scroll,
+        opts.active_tap, opts.active_multi,
+    )
 
 def process_active_tools(toolbar: Toolbar, tool_map: dict[str, Tool],
         active_drag: ActiveDrag, active_inspect: ActiveInspect, active_scroll: ActiveScroll,
@@ -96,7 +165,7 @@ def process_active_tools(toolbar: Toolbar, tool_map: dict[str, Tool],
         raise ValueError(f"Got unknown {active_drag!r} for 'active_drag', which was not a string supplied in 'tools' argument")
 
     if active_inspect in ["auto", None] or isinstance(active_inspect, Tool) or \
-            (isinstance(active_inspect, list) and all(isinstance(t, Tool) for t in active_inspect)):
+            (isinstance(active_inspect, Sequence) and not isinstance(active_inspect, str) and all(isinstance(t, Tool) for t in active_inspect)):
         toolbar.active_inspect = cast(Any, active_inspect)
     elif isinstance(active_inspect, str) and active_inspect in tool_map:
         toolbar.active_inspect = cast(Any, tool_map[active_inspect])
@@ -125,7 +194,7 @@ def process_active_tools(toolbar: Toolbar, tool_map: dict[str, Tool],
         raise ValueError(f"Got unknown {active_multi!r} for 'active_multi', which was not a string supplied in 'tools' argument")
 
 def process_tools_arg(plot: Plot, tools: str | Sequence[Tool | str] | None,
-        tooltips: str | list[tuple[str, str]] | None = None) -> tuple[list[Tool], dict[str, Tool]]:
+        tooltips: Template | str | list[tuple[str, str]] | None = None) -> tuple[list[Tool], dict[str, Tool]]:
     """ Adds tools to the plot object
 
     Args:

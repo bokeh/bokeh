@@ -52,7 +52,7 @@ __all__ = (
 
 from ._figure import figure
 from ._figure import markers
-from ._figure import DEFAULT_TOOLS
+from ._tools import DEFAULT_TOOLS
 
 from .gmap import GMap
 from .gmap import gmap
