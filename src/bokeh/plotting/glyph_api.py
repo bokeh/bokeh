@@ -32,6 +32,7 @@ if TYPE_CHECKING:
         AngleArg,
         DistanceArg,
         FloatArg,
+        GeometryArg,
         Image2dArg,
         Image3dArg,
         MarkerArg,
@@ -57,6 +58,7 @@ if TYPE_CHECKING:
         BlockArgs,
         CircleArgs,
         EllipseArgs,
+        GeometryArgs,
         HAreaArgs,
         HAreaStepArgs,
         HBarArgs,
@@ -126,6 +128,16 @@ def _resolve_marker_shortcut(kwargs: dict[str, Any]) -> None:
     marker = kwargs.get("marker")
     if isinstance(marker, str) and marker in MARKER_SHORTCUTS:
         kwargs["marker"] = MARKER_SHORTCUTS[marker]
+
+
+def _prepare_geometry(kwargs: dict[str, Any]) -> None:
+    geometry = kwargs.get("geometry")
+    if isinstance(geometry, dict) and len(geometry.keys() - {"transform"}) == 1:
+        spec_type = next((spec for spec in ("value", "field", "expr") if spec in geometry), None)
+        if spec_type is not None:
+            geometry = kwargs["geometry"] = glyphs.Geometry.lookup("geometry").property.transform(geometry)
+    if geometry is None:
+        kwargs["geometry"] = "geometry"
 
 class GlyphAPI:
     """ Convenience API for bundling glyph renderers. """
@@ -403,6 +415,18 @@ Examples:
         show(plot)
 
 """
+        raise NotImplementedError
+
+    @glyph_method(glyphs.Geometry, preprocess=_prepare_geometry, parameter_defaults={"geometry": "geometry"})
+    def geometry(self,
+        geometry: GeometryArg = "geometry",
+        **kwargs: Unpack[GeometryArgs],
+    ) -> GlyphRenderer[glyphs.Geometry]:
+        """ Render point, line, polygon and mixed collection features.
+
+        Supply GeoJSON geometry values through ``geometry``, or bind
+        ``geometry`` to an existing source field.
+        """
         raise NotImplementedError
 
     @glyph_method(glyphs.HArea)

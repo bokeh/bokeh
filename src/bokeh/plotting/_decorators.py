@@ -44,16 +44,21 @@ __all__ = (
 
 type GlyphPreprocessor = Callable[[dict[str, Any]], None]
 
-def glyph_method[F: Callable[..., Any]](glyphclass: Any, *, preprocess: GlyphPreprocessor | None = None) -> Callable[[F], F]:
+def glyph_method[F: Callable[..., Any]](glyphclass: Any, *, preprocess: GlyphPreprocessor | None = None,
+                                       parameter_defaults: dict[str, Any] | None = None) -> Callable[[F], F]:
     ''' Replace a method with one that creates a renderer for ``glyphclass``.
 
-    The decorated method only provides the typed signature and extra docs;
-    its body is never called. ``preprocess``, if given, can adjust the keyword
+    The decorated method only provides the typed signature and extra docs.
+    Its body is never called. ``preprocess``, if given, can adjust the keyword
     arguments (including positional arguments mapped to their names) before
     the renderer is created.
     '''
     def decorator(func: F) -> F:
         parameters = cast(list[ParameterSpec], glyphclass.parameters())
+        if parameter_defaults is not None:
+            parameters = [(param.replace(default=parameter_defaults[param.name]), typ, doc)
+                          if param.name in parameter_defaults else (param, typ, doc)
+                          for param, typ, doc in parameters]
 
         sigparams = [Parameter("self", Parameter.POSITIONAL_OR_KEYWORD)] + [x[0] for x in parameters] + [Parameter("kwargs", Parameter.VAR_KEYWORD)]
 

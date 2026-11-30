@@ -20,6 +20,8 @@ empty_source.stream(point([3, 4]))
 source.replace({"geometries": shapes, "data": {}})
 source.stream({"geometries": [point([3, 4])], "data": {}})
 source.patch({"geometry": [(0, point([5, 6]))]})
+figure().geometry(source=source)
+figure().geometry(shapes)
 
 bad_key: Point = {"type": "Point", "coordiantes": [1, 2]}  # mypy: typeddict-item,typeddict-unknown-key | pyright: reportAssignmentType
 bad_type: Point = {"type": "Piont", "coordinates": [1, 2]}  # mypy: typeddict-item | pyright: reportAssignmentType
@@ -30,9 +32,11 @@ multi_line_string("abc")  # mypy: arg-type | pyright: reportArgumentType
 polygon("abc")  # mypy: arg-type | pyright: reportArgumentType
 Geometry(geometry=value(point([1, 2])))
 figure().add_glyph(source, Geometry(geometry="geometry"))
+figure().geometry(value(point([1, 2])))
 
 coords = np.array([[0, 0], [1, 1]])
 source = GeometryDataSource(geometries=[multi_line_string([coords])])
+figure().geometry(source=source)
 
 
 class GeoObject:
@@ -41,11 +45,15 @@ class GeoObject:
         return point([1, 2])
 
 
+figure().geometry(GeoObject())
+figure().geometry([GeoObject()])
 source = GeometryDataSource(geometries=[GeoObject()])
 source.geometries = [GeoObject()]
 
 assert_type(source.geometries, Sequence[dict[str, Any] | None])
 
+figure().geometry(shapes, geometry_types=["point", "polygon"])
+figure().geometry(shapes, hit_dilation=2)  # mypy: call-arg | pyright: reportCallIssue
 Geometry(geometry_types=[])
 Geometry(geometry_types=["MultiPolygon"])  # mypy: list-item | pyright: reportArgumentType
 

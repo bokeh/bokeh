@@ -1,12 +1,26 @@
 import {display, fig} from "#framework/layouts"
 
-import {ContourColorBar, GlyphRenderer, MultiLine, MultiPolygons, PrintfTickFormatter} from "@bokehjs/models"
+import {ContourColorBar, GlyphRenderer, MultiLine, MultiPolygons, Patches, Geometry, PrintfTickFormatter} from "@bokehjs/models"
 import {ContourRenderer} from "@bokehjs/models/renderers/contour_renderer"
 import {ColumnDataSource} from "@bokehjs/models/sources/column_data_source"
 
 const {cos, PI, sin} = Math
 
 describe("ContourRenderer", () => {
+
+  it("accepts other vector polygon glyphs in a color bar", async () => {
+    const fill_renderer = GlyphRenderer.create({
+      glyph: Patches.create({fill_color: "red"}),
+      data_source: ColumnDataSource.create({data: {xs: [[0, 1, 0]], ys: [[0, 0, 1]]}}),
+    })
+    const line_renderer = GlyphRenderer.create({
+      glyph: MultiLine.create(),
+      data_source: ColumnDataSource.create({data: {xs: [[], []], ys: [[], []]}}),
+    })
+    const p = fig([300, 250])
+    p.add_layout(ContourColorBar.create({fill_renderer, line_renderer, levels: [0, 1]}), "right")
+    await display(p)
+  })
 
   it("should support line fill and hatch properties", async () => {
     // Data obtained from calling
@@ -28,15 +42,18 @@ describe("ContourRenderer", () => {
     })
 
     const fill_source = ColumnDataSource.create({data: {
-      xs: [[[[0, 1, 1.5, 1, 0.5, 0, 0]]], [[[0.5, 1, 1.5, 2, 2, 1, 0.5]]]],
-      ys: [[[[0, 0, 0, 0.5, 1, 1, 0]]], [[[1, 0.5, 0, 0, 1, 1, 1]]]],
+      geometry: [
+        {type: "MultiPolygon", coordinates: [[[[0, 0], [1, 0], [1.5, 0], [1, 0.5], [0.5, 1], [0, 1], [0, 0]]]]},
+        {type: "MultiPolygon", coordinates: [[[[0.5, 1], [1, 0.5], [1.5, 0], [2, 0], [2, 1], [1, 1], [0.5, 1]]]]},
+      ],
       lower_levels: [-0.5,  1.5],
       upper_levels: [1.5, 3.5],
       fill_color: ["red", "yellow"],
       hatch_pattern: ["", "/"],
     }})
     const fill_renderer = GlyphRenderer.create({
-      glyph: MultiPolygons.create({
+      glyph: Geometry.create({
+        geometry: {field: "geometry"},
         fill_color: {field: "fill_color"}, fill_alpha: 0.5, line_width: 0,
         hatch_pattern: {field: "hatch_pattern"}, hatch_alpha: 0.7,
       }),

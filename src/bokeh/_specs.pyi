@@ -50,6 +50,7 @@ from .geometry import (
     MultiPolygon,
     Point,
     Polygon,
+    SupportsGeoInterface,
 )
 from .models.expressions import Expression
 from .models.transforms import Transform
@@ -94,6 +95,7 @@ type _TypedGeometryValue = (
     Value[Polygon] | Value[MultiPolygon] | Value[GeometryCollection]
 )
 type GeometrySpec = DataSpec[Mapping[str, object] | None] | Value[dict[str, Any]] | _TypedGeometryValue
+type GeometryArg = GeometrySpec | SupportsGeoInterface | Mapping[str, Any] | Sequence[Mapping[str, object] | SupportsGeoInterface | None]
 
 type IntVal = int
 type IntSpec = DataSpec[IntVal]

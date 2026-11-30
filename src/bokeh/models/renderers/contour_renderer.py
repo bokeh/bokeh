@@ -26,15 +26,19 @@ from typing import TYPE_CHECKING, Sequence, Unpack
 from ...core.property.container import Seq
 from ...core.property.instance import Instance
 from ...core.property.numeric import Float
+from ...core.property.vectorization import Field
+from ...util.polygons import multi_polygon_geometry
+from ..glyphs import Geometry
 from ._glyph_attachment import ContourLabels
 from .glyph_renderer import GlyphRenderer
 from .renderer import DataRenderer
 
 if TYPE_CHECKING:
     from ..._specs import NullStringSpec
-    from ...plotting.contour import ContourData
+    from ...plotting.contour import ContourData, FillData
     from ..annotations import ContourColorBar
     from ..formatters import TickFormatter
+    from ..sources import DataDict
     from ._glyph_attachment import _ContourLabelStyle
 
 #-----------------------------------------------------------------------------
@@ -48,6 +52,11 @@ __all__ = (
 #-----------------------------------------------------------------------------
 # General API
 #-----------------------------------------------------------------------------
+
+def _with_style_columns(columns: DataDict, old_columns: DataDict, excluded: tuple[str, ...] = ()) -> DataDict:
+    """Keep styling columns while replacing coordinates and level values."""
+    return {name: values for name, values in old_columns.items() if name not in excluded} | columns
+
 
 class ContourRenderer(DataRenderer):
     ''' Renderer for contour plots composed of filled polygons and/or lines.
@@ -75,29 +84,26 @@ class ContourRenderer(DataRenderer):
         is returned from :func:`~bokeh.plotting.contour.contour_data`.
 
         '''
-        if data.fill_data:
-            # Convert dataclass to dict to add new fields and put into CDS.
-            fill_data = data.fill_data.asdict()
-            # Copy fill and hatch properties from old to new data source
-            old_fill_data = self.fill_renderer.data_source.data
-            for name in old_fill_data.keys():
-                if name not in ("xs", "ys", "lower_levels", "upper_levels"):
-                    fill_data[name] = old_fill_data[name]
-            self.fill_renderer.data_source.data = fill_data
-        else:
-            self.fill_renderer.data_source.data = dict(xs=[], ys=[], lower_levels=[], upper_levels=[])
+        self.fill_renderer.data_source.data = self._fill_columns(data.fill_data)
+        line_columns: DataDict = data.line_data.asdict() if data.line_data is not None else dict(xs=[], ys=[], levels=[])
+        if data.line_data is not None:
+            line_columns = _with_style_columns(line_columns, self.line_renderer.data_source.data)
+        self.line_renderer.data_source.data = line_columns
 
-        if data.line_data:
-            # Convert dataclass to dict to add new fields and put into CDS.
-            line_data = data.line_data.asdict()
-            # Copy line properties from old to new data source
-            old_line_data = self.line_renderer.data_source.data
-            for name in old_line_data.keys():
-                if name not in ("xs", "ys", "levels"):
-                    line_data[name] = old_line_data[name]
-            self.line_renderer.data_source.data = line_data
-        else:
-            self.line_renderer.data_source.data = dict(xs=[], ys=[], levels=[])
+    def _fill_columns(self, data: FillData | None) -> DataDict:
+        glyph = self.fill_renderer.glyph
+        spec = glyph.lookup("geometry").get_value(glyph) if isinstance(glyph, Geometry) else None
+        field = spec.field if isinstance(spec, Field) else None
+        columns: DataDict = data.asdict() if data is not None else dict(xs=[], ys=[], lower_levels=[], upper_levels=[])
+        if field is not None:
+            columns[field] = [] if data is None else [
+                multi_polygon_geometry(xs, ys) for xs, ys in zip(data.xs, data.ys, strict=True)
+            ]
+        if data is None:
+            return columns
+        # A custom binding replaces the default geometry column.
+        excluded = ("geometry",) if field is not None else ()
+        return _with_style_columns(columns, self.fill_renderer.data_source.data, excluded)
 
     def add_labels(
         self,
