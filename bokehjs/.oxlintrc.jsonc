@@ -21,7 +21,7 @@
     {
       "files": ["**/*.ts", "**/*.tsx"],
       "plugins": ["typescript", "import"],
-      "jsPlugins": ["@stylistic/eslint-plugin"],
+      "jsPlugins": ["@stylistic/eslint-plugin", "./make/lint/plugin.mjs"],
       "rules": {
         // Stylistic rules (ESLint JS plugin)
         "@stylistic/block-spacing": ["error", "always"],
@@ -153,6 +153,9 @@
           "allowDefaultCaseForExhaustiveSwitch": true,
           "considerDefaultExhaustiveForUnions": true
         }],
+
+        // BokehJS rules (local JS plugin)
+        "bokeh/math-destructuring": "error",
 
         // Import rules
         "import/consistent-type-specifier-style": ["error", "prefer-top-level"],
