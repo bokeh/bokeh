@@ -215,14 +215,15 @@ class figure(XYPlot, GlyphAPI):
         x_target: Range, y_target: Range,
     ) -> GlyphAPI:
         """ Create a new sub-coordinate system and expose a plotting API. """
-        attrs = dict(x_target=x_target, y_target=y_target)
-        optional_attrs = dict(
-            x_source=x_source,
-            y_source=y_source,
-            x_scale=x_scale,
-            y_scale=y_scale,
-        )
-        attrs.update({name: value for name, value in optional_attrs.items() if value is not None})
+        attrs: dict[str, Any] = dict(x_target=x_target, y_target=y_target)
+        if x_source is not None:
+            attrs["x_source"] = x_source
+        if y_source is not None:
+            attrs["y_source"] = y_source
+        if x_scale is not None:
+            attrs["x_scale"] = x_scale
+        if y_scale is not None:
+            attrs["y_scale"] = y_scale
         coordinates = CoordinateMapping(**attrs)
         return GlyphAPI(self, coordinates)
 
