@@ -13,10 +13,17 @@ import type {PointGeometry, SpanGeometry, RectGeometry} from "core/geometry"
 import {dist_to_segment, segment_intersects_rect} from "core/hittest"
 import type {PathSegment} from "./marked_path"
 import {
-  path_segments, trim_path, hit_path_marking, span_path_indices, path_marking_hits_span, path_marking_hits_rect,
+  path_segments,
+  trim_path,
+  hit_path_marking,
+  span_path_indices,
+  path_marking_hits_span,
+  path_marking_hits_rect,
 } from "./marked_path"
 import {Selection} from "../selections/selection"
 import {arc_sweep} from "core/util/math"
+
+const {PI, abs, acos, atan2, ceil, cos, hypot, max, min, sin} = Math
 
 export interface ArcView extends Arc.Data {}
 
@@ -35,14 +42,14 @@ export class ArcView extends XYGlyphView {
       return []
     }
     const sweep = arc_sweep(start, end, this.model.direction == "anticlock")
-    const step = radius <= 0.25 ? Math.PI/2 : 2*Math.acos(1 - 0.25/radius)
-    const n = Math.min(Math.max(1, Math.ceil(Math.abs(sweep)/step)), 4096)
+    const step = radius <= 0.25 ? PI/2 : 2*acos(1 - 0.25/radius)
+    const n = min(max(1, ceil(abs(sweep)/step)), 4096)
     const xs: number[] = []
     const ys: number[] = []
     for (let k = 0; k <= n; k++) {
       const angle = start + sweep*k/n
-      xs.push(sx + radius*Math.cos(angle))
-      ys.push(sy + radius*Math.sin(angle))
+      xs.push(sx + radius*cos(angle))
+      ys.push(sy + radius*sin(angle))
     }
     return path_segments(xs, ys)
   }
@@ -53,11 +60,10 @@ export class ArcView extends XYGlyphView {
     for (let i = 0; i < this.data_size; i++) {
       const segments = this.screen_path(i)
       const {start, end} = this._path_marking_insets(i)
-      const threshold = Math.max(2, this.line_width.get(i)/2)
-      const shaft = trim_path(segments, start, end).some((segment) => dist_to_segment(point,
-        {x: segment.sx0, y: segment.sy0}, {x: segment.sx1, y: segment.sy1}) < threshold)
-      const marking = [...this.path_markings.values()].some((path_marking) => hit_path_marking(point, path_marking, i, segments) != null)
-      if (shaft || marking) {
+      const threshold = max(2, this.line_width.get(i)/2)
+      if (trim_path(segments, start, end).some(({sx0, sy0, sx1, sy1}) => dist_to_segment(point, {x: sx0, y: sy0}, {x: sx1, y: sy1}) < threshold)) {
+        indices.push(i)
+      } else if ([...this.path_markings.values()].some((path_marking) => hit_path_marking(point, path_marking, i, segments) != null)) {
         indices.push(i)
       }
     }
@@ -70,8 +76,9 @@ export class ArcView extends XYGlyphView {
     for (let i = 0; i < this.data_size; i++) {
       const segments = this.screen_path(i)
       const {start, end} = this._path_marking_insets(i)
-      if (span_path_indices(trim_path(segments, start, end), geometry.direction, value).length != 0 ||
-          [...this.path_markings.values()].some((path_marking) => path_marking_hits_span(path_marking, i, segments, geometry.direction, value) != null)) {
+      if (span_path_indices(trim_path(segments, start, end), geometry.direction, value).length != 0) {
+        indices.push(i)
+      } else if ([...this.path_markings.values()].some((path_marking) => path_marking_hits_span(path_marking, i, segments, geometry.direction, value) != null)) {
         indices.push(i)
       }
     }
@@ -83,9 +90,9 @@ export class ArcView extends XYGlyphView {
     for (let i = 0; i < this.data_size; i++) {
       const segments = this.screen_path(i)
       const {start, end} = this._path_marking_insets(i)
-      if (trim_path(segments, start, end).some((segment) => segment_intersects_rect(
-        {x: segment.sx0, y: segment.sy0}, {x: segment.sx1, y: segment.sy1}, geometry)) ||
-          [...this.path_markings.values()].some((path_marking) => path_marking_hits_rect(path_marking, i, segments, geometry) != null)) {
+      if (trim_path(segments, start, end).some(({sx0, sy0, sx1, sy1}) => segment_intersects_rect({x: sx0, y: sy0}, {x: sx1, y: sy1}, geometry))) {
+        indices.push(i)
+      } else if ([...this.path_markings.values()].some((path_marking) => path_marking_hits_rect(path_marking, i, segments, geometry) != null)) {
         indices.push(i)
       }
     }
@@ -137,11 +144,11 @@ export class ArcView extends XYGlyphView {
       }
 
       const delta = arc_sweep(start_angle_i, end_angle_i, anticlock)
-      const length = Math.abs(delta*sradius_i)
+      const length = abs(delta*sradius_i)
       const direction = anticlock ? -1 : 1
       const {start, end} = this._path_marking_insets(i)
-      const line_start = Math.min(start, length)
-      const line_end = Math.max(line_start, length - Math.min(end, length))
+      const line_start = min(start, length)
+      const line_end = max(line_start, length - min(end, length))
 
       if (this.visuals.line.doit && line_start < line_end) {
         ctx.beginPath()
@@ -160,7 +167,6 @@ export class ArcView extends XYGlyphView {
 
   protected _render_path_markings(ctx: Context2d, i: number, sx: number, sy: number, sradius: number,
       start_angle: number, sweep: number, anticlock: boolean): void {
-    const {sin, cos, PI} = Math
     const direction = anticlock ? -1 : 1
 
     for (const path_marking of this.path_markings.values()) {
@@ -172,14 +178,14 @@ export class ArcView extends XYGlyphView {
           const fraction = typeof placement == "number" ? placement : 0.5
           angle = start_angle + fraction*sweep
           rotation = angle + (anticlock ? 0 : PI)
-          const distance = fraction*Math.abs(sweep*sradius)
-          const lookback = Math.min(Math.max(0, path_marking.marking.line_extent(i)), distance)
+          const distance = fraction*abs(sweep*sradius)
+          const lookback = min(max(0, path_marking.marking.line_extent(i)), distance)
           if (sradius > 0 && lookback > 0) {
             const rear_angle = angle - direction*lookback/sradius
             const dx = cos(angle) - cos(rear_angle)
             const dy = sin(angle) - sin(rear_angle)
-            if (Math.hypot(dx, dy) > 1e-12) {
-              rotation = Math.atan2(dy, dx) + PI/2
+            if (hypot(dx, dy) > 1e-12) {
+              rotation = atan2(dy, dx) + PI/2
             }
           }
         } else {
