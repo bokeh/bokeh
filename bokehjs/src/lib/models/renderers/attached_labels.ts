@@ -2,6 +2,8 @@ import {RowAttachment, RowAttachmentView} from "./row_attachment"
 import {attachment_anchor, resolve_anchor} from "./attachment_anchor"
 import {paint_label, upright_angle} from "./label_layout"
 import type {PreparedAttachment} from "./glyph_attachment"
+import {HBarView} from "../glyphs/hbar"
+import {VBarView} from "../glyphs/vbar"
 import type {GlyphView} from "../glyphs/glyph"
 import type {Color, Size} from "core/types"
 import type {BBox, XY} from "core/util/bbox"
@@ -17,8 +19,15 @@ type LabelCulling = {
   font_requests: Set<string>
 }
 
-function position_label(box: TextBox, anchor: XY, center: XY, padding: number): void {
-  const direction = {x: Math.sign(anchor.x - center.x), y: Math.sign(anchor.y - center.y)}
+function position_label(box: TextBox, anchor: XY, start: XY, glyph: HBarView | VBarView, padding: number): void {
+  const vertical = glyph instanceof VBarView
+  const scale = vertical ? glyph.renderer.yscale : glyph.renderer.xscale
+  const {source_range, target_range} = scale
+  const delta = vertical ? anchor.y - start.y : anchor.x - start.x
+  // A zero-length bar uses the positive value direction, including on reversed axes.
+  const positive = source_range.is_reversed == target_range.is_reversed ? 1 : -1
+  const sign = delta == 0 ? positive : Math.sign(delta)
+  const direction = vertical ? {x: 0, y: sign} : {x: sign, y: 0}
   const {p0, p2} = box.rect(padding + 2)
   box.position = {
     sx: anchor.x + (direction.x > 0 ? anchor.x - p0.x : direction.x < 0 ? anchor.x - p2.x : 0),
@@ -158,9 +167,9 @@ export class AttachedLabelsView extends RowAttachmentView {
       box.position = {sx, sy}
       box.angle = angle
       box.visuals = style.values(row)
-      if (auto) {
-        const center = resolve_anchor(glyph, i, "center") ?? anchor
-        position_label(box, anchor, center, padding)
+      if (auto && (glyph instanceof HBarView || glyph instanceof VBarView)) {
+        const start = resolve_anchor(glyph, i, "start") ?? anchor
+        position_label(box, anchor, start, glyph, padding)
       }
       placed.push(box)
     }

@@ -6,6 +6,7 @@ import {restorable} from "#framework/util"
 
 import {figure} from "@bokehjs/api/plotting"
 import type {ArcView} from "@bokehjs/models/glyphs/arc"
+import {resolve_anchor} from "@bokehjs/models/renderers/attachment_anchor"
 import {upright_angle} from "@bokehjs/models/renderers/label_layout"
 import {TextBox} from "@bokehjs/core/graphics"
 import {IndexedSubset, ColumnDataSource, GlyphRenderer, IndexFilter, Range1d, VBar} from "@bokehjs/models"
@@ -103,6 +104,57 @@ describe("Attached labels", () => {
       renderer.data_source.selected.indices = [1]
       await view.ready
       expect(render()).to.be.equal(["selected"])
+    })
+  }
+
+  for (const vertical of [true, false]) {
+    for (const reversed of [false, true]) {
+      it(`places auto labels only along the value axis of ${vertical ? "vertical" : "horizontal"} bars (reversed=${reversed})`, async () => {
+        const coordinate = [0.01, 0.333333, 0.99]
+        const values = [2, -2, 0]
+        const value_range: [number, number] = reversed ? [4, -4] : [-4, 4]
+        const plot = figure({width: 300, height: 250, x_axis_type: null, y_axis_type: null,
+                             x_range: vertical ? [0, 1] : value_range, y_range: vertical ? value_range : [0, 1]})
+        const bars = vertical
+          ? plot.vbar({x: coordinate, top: values, bottom: 0, width: 0.6})
+          : plot.hbar({y: coordinate, right: values, left: 0, height: 0.6})
+        bars.add_labels({value: "total"})
+        using paint = restorable(sinon.stub(TextBox.prototype, "paint"))
+        const {view} = await display(plot)
+        paint.resetHistory()
+        view.export("png")
+        const boxes = paint.thisValues as TextBox[]
+        expect(boxes.length).to.be.equal(3)
+        const glyph = view.owner.get_one(bars).glyph
+        for (const [i, box] of boxes.entries()) {
+          const anchor = resolve_anchor(glyph, i, "end")!
+          const transverse = vertical ? box.position.sx - anchor.x : box.position.sy - anchor.y
+          expect(transverse).to.be.equal(0)
+          const displacement = vertical ? box.position.sy - anchor.y : box.position.sx - anchor.x
+          const direction = (vertical ? -1 : 1)*(reversed ? -1 : 1)*(values[i] < 0 ? -1 : 1)
+          expect(displacement*direction > 0).to.be.true
+        }
+      })
+    }
+
+    it(`uses unclamped endpoints of ${vertical ? "vertical" : "horizontal"} bars`, async () => {
+      const plot = figure({width: 300, height: 250, x_axis_type: null, y_axis_type: null,
+                           x_range: [0, 10], y_range: [0, 10]})
+      const bars = vertical
+        ? plot.vbar({x: [5], top: [50], bottom: -50, width: 1})
+        : plot.hbar({y: [5], right: [50], left: -50, height: 1})
+      bars.add_labels({value: "offscreen"})
+      using paint = restorable(sinon.stub(TextBox.prototype, "paint"))
+      const {view} = await display(plot)
+      const glyph = view.owner.get_one(bars).glyph
+      const scale = vertical ? view.frame.y_scale : view.frame.x_scale
+      for (const [at, value] of [["start", -50], ["end", 50]] as const) {
+        const anchor = resolve_anchor(glyph, 0, at)!
+        expect(vertical ? anchor.y : anchor.x).to.be.equal(scale.compute(value))
+      }
+      paint.resetHistory()
+      view.export("png")
+      expect(paint.callCount).to.be.equal(0)
     })
   }
 

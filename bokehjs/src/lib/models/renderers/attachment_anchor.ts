@@ -55,11 +55,14 @@ export function attachment_anchor(glyph: Glyph, at: AttachmentAnchor): ResolvedA
 
 export function resolve_anchor(glyph: GlyphView, i: number, at: ResolvedAnchor): (XY & {angle?: number}) | null {
   const point = (() => {
+    // Rectangle edges are clamped for painting. Keep labels at the actual value endpoints.
     if (glyph instanceof HBarView && (at == "start" || at == "end")) {
-      return {x: at == "start" ? glyph.sleft[i] : glyph.sright[i], y: glyph.sy[i]}
+      const x = glyph.renderer.xscale.compute(at == "start" ? glyph.left[i] : glyph.right[i])
+      return {x, y: glyph.sy[i]}
     }
     if (glyph instanceof VBarView && (at == "start" || at == "end")) {
-      return {x: glyph.sx[i], y: at == "start" ? glyph.sbottom[i] : glyph.stop[i]}
+      const y = glyph.renderer.yscale.compute(at == "start" ? glyph.bottom[i] : glyph.top[i])
+      return {x: glyph.sx[i], y}
     }
     if (glyph instanceof ArcView) {
       const fraction = typeof at == "number" ? at : at == "start" ? 0 : at == "end" ? 1 : 0.5
