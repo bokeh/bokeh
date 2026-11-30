@@ -1,5 +1,5 @@
 import type {Arrayable} from "core/types"
-import type {RectGeometry} from "core/geometry"
+import type {RectGeometry, SpanDirection} from "core/geometry"
 import type {Context2d} from "core/util/canvas"
 import * as hittest from "core/hittest"
 import {atan2} from "core/util/math"
@@ -309,7 +309,7 @@ export function cubic_path(x0: number, y0: number, cx0: number, cy0: number,
   return path_segments(xs, ys)
 }
 
-export function span_path_indices(segments: PathSegment[], direction: "h" | "v", value: number): number[] {
+export function span_path_indices(segments: PathSegment[], direction: SpanDirection, value: number): number[] {
   return segments.filter(segment => {
     const a = direction == "h" ? segment.sx0 : segment.sy0
     const b = direction == "h" ? segment.sx1 : segment.sy1
@@ -317,7 +317,7 @@ export function span_path_indices(segments: PathSegment[], direction: "h" | "v",
   }).map(segment => segment.index)
 }
 
-export function path_marking_hits_span(path_marking: PathPlacementView, i: number, segments: PathSegment[], direction: "h" | "v", value: number): number | null {
+export function path_marking_hits_span(path_marking: PathPlacementView, i: number, segments: PathSegment[], direction: SpanDirection, value: number): number | null {
   if (segments.length == 0) {
     return null
   }
@@ -366,7 +366,7 @@ export function path_hits_point(segments: PathSegment[], point: ScreenPoint, thr
   return false
 }
 
-export function path_hits_span(segments: PathSegment[], direction: "h" | "v", value: number): boolean {
+export function path_hits_span(segments: PathSegment[], direction: SpanDirection, value: number): boolean {
   for (const {sx0, sy0, sx1, sy1} of segments) {
     const a = direction == "h" ? sx0 : sy0
     const b = direction == "h" ? sx1 : sy1
@@ -397,7 +397,7 @@ export function path_markings_hit_point(path_markings: Iterable<PathPlacementVie
 }
 
 export function path_markings_hit_span(path_markings: Iterable<PathPlacementView>, i: number,
-    segments: PathSegment[], direction: "h" | "v", value: number): boolean {
+    segments: PathSegment[], direction: SpanDirection, value: number): boolean {
   for (const path_marking of path_markings) {
     if (path_marking_hits_span(path_marking, i, segments, direction, value) != null) {
       return true
