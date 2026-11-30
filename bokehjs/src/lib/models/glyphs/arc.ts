@@ -129,9 +129,9 @@ export class ArcView extends XYGlyphView {
     const angle = start + fraction*arc_sweep(start, end, anticlock)
     const direction = anticlock ? -1 : 1
     return {
-      x: x + radius*Math.cos(angle),
-      y: y + radius*Math.sin(angle),
-      angle: Math.atan2(direction*Math.cos(angle), -direction*Math.sin(angle)),
+      x: x + radius*cos(angle),
+      y: y + radius*sin(angle),
+      angle: atan2(direction*cos(angle), -direction*sin(angle)),
     }
   }
 

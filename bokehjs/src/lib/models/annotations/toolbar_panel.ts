@@ -8,6 +8,8 @@ import {SideLayout} from "core/layout/side_panel"
 import type * as p from "core/properties"
 import * as logos from "styles/logo.css"
 
+const {max} = Math
+
 const default_button_size = 30
 const default_logo_length = 25
 
@@ -120,7 +122,7 @@ export class ToolbarPanelView extends AnnotationView {
 
     return {
       width: tools.length*length + logo_length + 15, // TODO: approximate, use a proper layout instead.
-      height: Math.max(button_thickness, logo_thickness),
+      height: max(button_thickness, logo_thickness),
     }
   }
 

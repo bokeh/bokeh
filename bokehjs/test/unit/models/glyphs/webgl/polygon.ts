@@ -6,6 +6,8 @@ import {
 } from "@bokehjs/models/glyphs/webgl/polygon"
 import {libtess, with_upstream_mesh_operations} from "@bokehjs/models/glyphs/webgl/tessellator"
 
+const {abs, cos, floor, fround, imul, max, min, PI, sin, sqrt} = Math
+
 describe("polygon topology helpers", () => {
   it("should gather indexed coordinate pairs in order", () => {
     expect(coordinates([2, 0, 2], [10, 11, 20, 21, 30, 31])).to.be.equal([30, 31, 10, 11, 30, 31])
@@ -58,9 +60,9 @@ describe("polygon topology helpers", () => {
         (ring[2*j] - ring[2*i])*(ring[2*k + 1] - ring[2*i + 1]) -
         (ring[2*j + 1] - ring[2*i + 1])*(ring[2*k] - ring[2*i])
       const on_segment = (i: number, j: number, k: number) =>
-        ring[2*k] >= Math.min(ring[2*i], ring[2*j]) && ring[2*k] <= Math.max(ring[2*i], ring[2*j]) &&
-        ring[2*k + 1] >= Math.min(ring[2*i + 1], ring[2*j + 1]) &&
-        ring[2*k + 1] <= Math.max(ring[2*i + 1], ring[2*j + 1])
+        ring[2*k] >= min(ring[2*i], ring[2*j]) && ring[2*k] <= max(ring[2*i], ring[2*j]) &&
+        ring[2*k + 1] >= min(ring[2*i + 1], ring[2*j + 1]) &&
+        ring[2*k + 1] <= max(ring[2*i + 1], ring[2*j + 1])
       const abc = cross(a, b, c), abd = cross(a, b, d)
       const cda = cross(c, d, a), cdb = cross(c, d, b)
       return abc*abd < 0 && cda*cdb < 0 || abc == 0 && on_segment(a, b, c) ||
@@ -69,8 +71,8 @@ describe("polygon topology helpers", () => {
     }
 
     for (let iteration = 0; iteration < 500; iteration++) {
-      const n = 3 + Math.floor(22*random())
-      const ring = Array.from({length: 2*n}, () => Math.floor(1000*random()))
+      const n = 3 + floor(22*random())
+      const ring = Array.from({length: 2*n}, () => floor(1000*random()))
       let simple = true
       for (let i = 0; i < n && simple; i++) {
         const i1 = (i + 1) % n
@@ -96,8 +98,8 @@ describe("polygon topology helpers", () => {
     expect(is_affine_remap(vertical, [8, 10, 9, 7, 8, 4])).to.be.equal(false)
 
     const data = [0, 0, 0.3, 0.7, 1.1, -0.2, 3.7, 2.4]
-    const float32_source = data.map((v, i) => Math.fround((i % 2 == 0 ? 17 : -23) + 31*v))
-    const float32_mapped = data.map((v, i) => Math.fround((i % 2 == 0 ? -11 : 29) + 19*v))
+    const float32_source = data.map((v, i) => fround((i % 2 == 0 ? 17 : -23) + 31*v))
+    const float32_mapped = data.map((v, i) => fround((i % 2 == 0 ? -11 : 29) + 19*v))
     expect(is_affine_remap(float32_source, float32_mapped)).to.be.equal(true)
   })
 
@@ -108,7 +110,7 @@ function area(geometries: SkirtGeometry[]): number {
   for (const {positions, indices} of geometries) {
     for (let i = 0; i < indices.length; i += 3) {
       const a = 2*indices[i], b = 2*indices[i + 1], c = 2*indices[i + 2]
-      area += Math.abs((positions[b] - positions[a])*(positions[c + 1] - positions[a + 1]) -
+      area += abs((positions[b] - positions[a])*(positions[c + 1] - positions[a + 1]) -
                       (positions[c] - positions[a])*(positions[b + 1] - positions[a + 1])) / 2
     }
   }
@@ -123,7 +125,7 @@ function covers(geometries: SkirtGeometry[], x: number, y: number): boolean {
       const bx = positions[b], by = positions[b + 1]
       const cx = positions[c], cy = positions[c + 1]
       const det = (bx - ax)*(cy - ay) - (cx - ax)*(by - ay)
-      if (Math.abs(det) < 1e-12) {
+      if (abs(det) < 1e-12) {
         continue
       }
       const u = ((x - ax)*(cy - ay) - (cx - ax)*(y - ay)) / det
@@ -149,8 +151,8 @@ function random_generator(seed: number): () => number {
   return () => {
     seed |= 0
     seed = seed + 0x6D2B79F5 | 0
-    let value = Math.imul(seed ^ seed >>> 15, 1 | seed)
-    value = value + Math.imul(value ^ value >>> 7, 61 | value) ^ value
+    let value = imul(seed ^ seed >>> 15, 1 | seed)
+    value = value + imul(value ^ value >>> 7, 61 | value) ^ value
     return ((value ^ value >>> 14) >>> 0) / 4294967296
   }
 }
@@ -168,14 +170,14 @@ describe("PolygonTopology", () => {
   it("should fill every lobe of a sine curve crossing its baseline (issue #15453)", () => {
     const n = 500
     const xs = Array.from({length: n + 1}, (_, i) => 10*i/n)
-    const ys = xs.map(Math.sin)
+    const ys = xs.map(sin)
     const ring = xs.flatMap((x) => [x, 0])
     for (let i = n; i >= 0; i--) {
       ring.push(xs[i], ys[i])
     }
     let expected_area = 0
     for (let i = 1; i <= n; i++) {
-      const a = Math.abs(ys[i - 1]), b = Math.abs(ys[i])
+      const a = abs(ys[i - 1]), b = abs(ys[i])
       const height = ys[i - 1]*ys[i] < 0 ? (a*a + b*b)/(a + b) : a + b
       expected_area += (xs[i] - xs[i - 1])*height/2
     }
@@ -183,8 +185,8 @@ describe("PolygonTopology", () => {
     const geometries = triangulate([ring])
     expect(area(geometries)).to.be.similar(expected_area, 1e-6)
     for (const x of [1, 4, 7, 9.9]) {
-      expect(covers(geometries, x, Math.sin(x)/2)).to.be.equal(true)
-      expect(covers(geometries, x, -Math.sin(x)/2)).to.be.equal(false)
+      expect(covers(geometries, x, sin(x)/2)).to.be.equal(true)
+      expect(covers(geometries, x, -sin(x)/2)).to.be.equal(false)
     }
   })
 
@@ -237,7 +239,7 @@ describe("PolygonTopology", () => {
       const rings: number[][] = []
       const nrings = iteration % 4 == 0 ? 2 : 1
       for (let r = 0; r < nrings; r++) {
-        const n = 3 + Math.floor(17*random())
+        const n = 3 + floor(17*random())
         const ring: number[] = []
         for (let i = 0; i < n; i++) {
           ring.push(100*random() + 10*r, 100*random() + 10*r)
@@ -375,19 +377,19 @@ describe("PolygonTopology", () => {
       }
       const a: Point = [x0 + (x1 - x0)/3, y0 + (y1 - y0)/3]
       const b: Point = [x0 + 2*(x1 - x0)/3, y0 + 2*(y1 - y0)/3]
-      const tip: Point = [(a[0] + b[0])/2 + Math.sqrt(3)*(y0 - y1)/6,
-                          (a[1] + b[1])/2 + Math.sqrt(3)*(x1 - x0)/6]
+      const tip: Point = [(a[0] + b[0])/2 + sqrt(3)*(y0 - y1)/6,
+                          (a[1] + b[1])/2 + sqrt(3)*(x1 - x0)/6]
       koch([x0, y0], a, depth - 1)
       koch(a, tip, depth - 1)
       koch(tip, b, depth - 1)
       koch(b, [x1, y1], depth - 1)
     }
     const vertices = Array.from({length: 3}, (_, i): Point =>
-      [200*Math.cos(Math.PI/2 + i*2*Math.PI/3), 200*Math.sin(Math.PI/2 + i*2*Math.PI/3)])
+      [200*cos(PI/2 + i*2*PI/3), 200*sin(PI/2 + i*2*PI/3)])
     for (let i = 0; i < vertices.length; i++) {
       koch(vertices[i], vertices[(i + 1) % vertices.length], 5)
     }
-    const ring = points.flatMap(([x, y]) => [Math.fround(260 + x), Math.fround(260 - y)])
+    const ring = points.flatMap(([x, y]) => [fround(260 + x), fround(260 - y)])
 
     // Count work instead of timing it: the upstream mesh operations perform
     // over a million face assignments for these 3,072 vertices.
@@ -421,9 +423,9 @@ describe("PolygonTopology", () => {
     const n = 4096
     const ring: number[] = []
     for (let i = 0; i < n; i++) {
-      const angle = 2*Math.PI*i/n
+      const angle = 2*PI*i/n
       const radius = i % 2 == 0 ? 200 : 40
-      ring.push(260 + radius*Math.cos(angle), 260 + radius*Math.sin(angle))
+      ring.push(260 + radius*cos(angle), 260 + radius*sin(angle))
     }
     const topology = new PolygonTopology([ring])
     const geometry = topology.geometries([ring], 0)[0]

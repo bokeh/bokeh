@@ -20,6 +20,8 @@ import type {GraphicsBox} from "@bokehjs/core/graphics"
 import {InlineBox, TextBox} from "@bokehjs/core/graphics"
 import {MathTextBox, TeXView, TeX} from "@bokehjs/models/text/math_text"
 
+const {PI, round} = Math
+
 function text_of(box: GraphicsBox): string {
   if (box instanceof TextBox) {
     return box.text
@@ -63,10 +65,10 @@ describe("Axis", () => {
 
   it("should provide its ticker to a ScaledTickFormatter", async () => {
     const plot = XYPlot.create({
-      x_range: Range1d.create({start: -Math.PI, end: Math.PI}),
+      x_range: Range1d.create({start: -PI, end: PI}),
       y_range: Range1d.create({start: 0, end: 1}),
     })
-    const ticker = ScaledTicker.create({scale: Math.PI})
+    const ticker = ScaledTicker.create({scale: PI})
     const formatter = ScaledTickFormatter.create({
       unit: "π",
       unit_style: "symbolic",
@@ -78,17 +80,17 @@ describe("Axis", () => {
     const axis_view = plot_view.owner.get_one(axis)
 
     expect(formatter.ticker).to.be.null
-    expect(formatter.doFormat([-Math.PI, 0, Math.PI/2, Math.PI], axis_view)).to.be.equal(["−π", "0", "π/2", "π"])
-    const labels = axis_view.compute_labels([-Math.PI, 0, Math.PI/2, Math.PI])
+    expect(formatter.doFormat([-PI, 0, PI/2, PI], axis_view)).to.be.equal(["−π", "0", "π/2", "π"])
+    const labels = axis_view.compute_labels([-PI, 0, PI/2, PI])
     expect(labels.items.map(text_of)).to.be.equal(["−π", "0", "π/2", "π"])
   })
 
   it("should render text-like units from a ScaledTickFormatter", async () => {
     const plot = XYPlot.create({
-      x_range: Range1d.create({start: -Math.PI, end: Math.PI}),
+      x_range: Range1d.create({start: -PI, end: PI}),
       y_range: Range1d.create({start: 0, end: 1}),
     })
-    const ticker = ScaledTicker.create({scale: Math.PI})
+    const ticker = ScaledTicker.create({scale: PI})
     const formatter = ScaledTickFormatter.create({
       unit: "$$\\pi$$",
       unit_style: "symbolic",
@@ -100,7 +102,7 @@ describe("Axis", () => {
     const {view: plot_view} = await display(plot)
     const axis_view = plot_view.owner.get_one(axis)
 
-    const ticks = [-2*Math.PI, -Math.PI, 0, Math.PI/2, Math.PI, 2*Math.PI]
+    const ticks = [-2*PI, -PI, 0, PI/2, PI, 2*PI]
     axis_view.compute_labels(ticks)
     await axis_view.ready
     const labels = axis_view.compute_labels(ticks)
@@ -145,23 +147,23 @@ describe("Axis", () => {
 
   it("should render a shared TeX ScaledTickFormatter on two axes", async () => {
     const plot = XYPlot.create({
-      x_range: Range1d.create({start: -Math.PI, end: Math.PI}),
-      y_range: Range1d.create({start: -Math.PI, end: Math.PI}),
+      x_range: Range1d.create({start: -PI, end: PI}),
+      y_range: Range1d.create({start: -PI, end: PI}),
     })
     const formatter = ScaledTickFormatter.create({
       unit: "$$\\pi$$",
       unit_style: "symbolic",
       use_fractions: true,
     })
-    const x_axis = LinearAxis.create({ticker: ScaledTicker.create({scale: Math.PI}), formatter})
-    const y_axis = LinearAxis.create({ticker: ScaledTicker.create({scale: Math.PI/2}), formatter})
+    const x_axis = LinearAxis.create({ticker: ScaledTicker.create({scale: PI}), formatter})
+    const y_axis = LinearAxis.create({ticker: ScaledTicker.create({scale: PI/2}), formatter})
     plot.add_layout(x_axis, "below")
     plot.add_layout(y_axis, "left")
     const {view: plot_view} = await display(plot)
     const x_axis_view = plot_view.owner.get_one(x_axis)
     const y_axis_view = plot_view.owner.get_one(y_axis)
 
-    const ticks = [-Math.PI, 0, Math.PI/2, Math.PI]
+    const ticks = [-PI, 0, PI/2, PI]
     x_axis_view.compute_labels(ticks)
     y_axis_view.compute_labels(ticks)
     await Promise.all([x_axis_view.ready, y_axis_view.ready])
@@ -460,8 +462,8 @@ describe("Axis and Grid hover", () => {
 
   // Screen coordinates are computed in single precision.
   const rounded = ({major, minor}: {major: number[], minor: number[]}) => ({
-    major: major.map((s) => Math.round(s)),
-    minor: minor.map((s) => Math.round(s)),
+    major: major.map((s) => round(s)),
+    minor: minor.map((s) => round(s)),
   })
 
   type XAxisAttrs = Partial<LinearAxis.Attrs>
@@ -503,7 +505,7 @@ describe("Axis and Grid hover", () => {
     const {bbox} = xaxis
     expect(bbox.left).to.be.equal(view.frame.bbox.left)
     expect(bbox.right).to.be.equal(view.frame.bbox.right)
-    expect(bbox.top).to.be.equal(Math.round(sy(5)))
+    expect(bbox.top).to.be.equal(round(sy(5)))
     expect(bbox.height).to.be.above(0)
 
     const {hcenter: sx, vcenter} = bbox
@@ -538,8 +540,8 @@ describe("Axis and Grid hover", () => {
     expect(ygrid.is_hoverable).to.be.false
 
     await actions(view).hover(xy(4, 5))
-    expect(rounded(xgrid.hovered_ticks)).to.be.equal({major: [Math.round(sx(4))], minor: []})
-    expect(rounded(xaxis.hovered_ticks)).to.be.equal({major: [Math.round(sx(4))], minor: []})
+    expect(rounded(xgrid.hovered_ticks)).to.be.equal({major: [round(sx(4))], minor: []})
+    expect(rounded(xaxis.hovered_ticks)).to.be.equal({major: [round(sx(4))], minor: []})
     expect(yaxis.hovered_ticks).to.be.equal({major: [], minor: []})
     expect(ygrid.hovered_ticks).to.be.equal({major: [], minor: []})
 
@@ -554,8 +556,8 @@ describe("Axis and Grid hover", () => {
     const label_sy = xaxis.bbox.top + major_tick_out + major_label_standoff + 5
 
     await actions(view, {units: "screen"}).hover(xy(sx(6), label_sy))
-    expect(rounded(xaxis.hovered_ticks)).to.be.equal({major: [Math.round(sx(6))], minor: []})
-    expect(rounded(xgrid.hovered_ticks)).to.be.equal({major: [Math.round(sx(6))], minor: []})
+    expect(rounded(xaxis.hovered_ticks)).to.be.equal({major: [round(sx(6))], minor: []})
+    expect(rounded(xgrid.hovered_ticks)).to.be.equal({major: [round(sx(6))], minor: []})
   })
 
   it("should measure hovered major labels with hover text visuals", async () => {
@@ -572,7 +574,7 @@ describe("Axis and Grid hover", () => {
     const {major_tick_out, major_label_standoff} = xaxis.model
     const label_top = xaxis.bbox.top + major_tick_out + major_label_standoff
     const outside = xy(sx(6), label_top + 30)
-    const hovered = {major: [Math.round(sx(6))], minor: []}
+    const hovered = {major: [round(sx(6))], minor: []}
     const unhovered = {major: [], minor: []}
 
     await actions(view, {units: "screen"}).hover(outside)
@@ -593,7 +595,7 @@ describe("Axis and Grid hover", () => {
     const label_sy = xaxis.bbox.top + major_tick_out + major_label_standoff + 5
 
     await actions(view, {units: "screen"}).hover(xy(sx(6), label_sy))
-    expect(rounded(xaxis.hovered_ticks)).to.be.equal({major: [Math.round(sx(6))], minor: []})
+    expect(rounded(xaxis.hovered_ticks)).to.be.equal({major: [round(sx(6))], minor: []})
   })
 
   it("should hover the axis rule", async () => {

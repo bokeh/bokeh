@@ -3,10 +3,12 @@ import {LatLon} from "core/enums"
 import type * as p from "core/properties"
 import {wgs84_mercator} from "core/util/projections"
 
+const {abs} = Math
+
 const zero_threshold = 1e-12 // degrees; about 0.1 micrometers at the equator
 
 function normalize_zeroish(value: number): number {
-  return Math.abs(value) < zero_threshold ? 0 : value
+  return abs(value) < zero_threshold ? 0 : value
 }
 
 export namespace MercatorTickFormatter {

@@ -11,6 +11,8 @@ import {Kind, Arrayable, Int, Mapping} from "core/kinds"
 import {isArrayable} from "core/util/types"
 import type {OpaqueIndices, OpaqueMultiIndices} from "./selection"
 
+const {ceil, clz32} = Math
+
 const MAX_INDEX = 2147483647
 // Require a useful saving after accounting for bitmap metadata.
 const SAVING_MARGIN = 64
@@ -165,7 +167,7 @@ function pack(values: number[]): [Descriptor, Uint8Array] {
   const count = values.length
   const origin = count != 0 ? values[0] : 0
   const span = count != 0 ? values[count - 1] - origin + 1 : 0
-  const bytes = Math.ceil(span/8)
+  const bytes = ceil(span/8)
   if (count != 0 && bytes + SAVING_MARGIN < count*4) {
     const data = new Uint8Array(bytes)
     if (count == span) {
@@ -227,7 +229,7 @@ function unpack(meta: {mode: unknown, count: unknown, origin?: unknown, span?: u
   }
   const origin = integer(meta.origin, "origin")
   const span = integer(meta.span, "span", MAX_INDEX + 1)
-  if (span == 0 || count == 0 || count > span || origin + span - 1 > MAX_INDEX || data.length != Math.ceil(span/8)) {
+  if (span == 0 || count == 0 || count > span || origin + span - 1 > MAX_INDEX || data.length != ceil(span/8)) {
     throw new Error("invalid selection bitmap bounds")
   }
   if (span%8 != 0 && data[data.length - 1] >>> (span%8) != 0) {
@@ -255,7 +257,7 @@ function unpack(meta: {mode: unknown, count: unknown, origin?: unknown, span?: u
       if (values.length == count) {
         throw new Error("selection bitmap cardinality mismatch")
       }
-      values.push(origin + i*8 + 31 - Math.clz32(word & -word))
+      values.push(origin + i*8 + 31 - clz32(word & -word))
       word &= word - 1
     }
   }
@@ -285,7 +287,7 @@ function decode(rep: IndicesRep | MultiIndicesRep, deserializer: Deserializer): 
     integer(key, "multiline key")
     const offset = integer(meta.offset, "offset", data.length)
     const length = integer(meta.length, "length", data.length)
-    if (key <= previous || offset != Math.ceil(end/4)*4 || offset + length > data.length) {
+    if (key <= previous || offset != ceil(end/4)*4 || offset + length > data.length) {
       throw new Error("invalid selection row bounds or order")
     }
     for (let i = end; i < offset; i++) {

@@ -68,7 +68,7 @@ import * as plots_css from "styles/plots.css"
 import * as canvas_css from "styles/canvas.css"
 import * as attribution_css from "styles/attribution.css"
 
-const {max} = Math
+const {max, round} = Math
 
 type Panels = (Axis | Annotation | Annotation[] | StyledElement)[]
 type LayoutPanels = {
@@ -1079,10 +1079,10 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
     }
 
     this.model.setv({
-      inner_width: Math.round(this.frame.bbox.width),
-      inner_height: Math.round(this.frame.bbox.height),
-      outer_width: Math.round(this.bbox.width),
-      outer_height: Math.round(this.bbox.height),
+      inner_width: round(this.frame.bbox.width),
+      inner_height: round(this.frame.bbox.height),
+      outer_width: round(this.bbox.width),
+      outer_height: round(this.bbox.height),
     }, {no_change: true})
 
     this._after_coordinate_layout()

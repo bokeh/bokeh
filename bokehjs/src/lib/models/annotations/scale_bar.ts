@@ -37,7 +37,7 @@ import {AutoAnchor} from "../common/kinds"
 import * as resolve from "../common/resolve"
 import {Factor} from "../ranges/factor_range"
 
-const {round} = Math
+const {round, abs, floor, max, min} = Math
 
 const Position = Or(enums.Anchor, Tuple(Or(Float, Factor, HAlign), Or(Float, Factor, VAlign)))
 type Position = Infer<typeof Position>
@@ -131,19 +131,19 @@ export class ScaleBarView extends AnnotationView {
     let lower = state?.lower ?? -1
     let upper = state?.upper ?? Infinity
     if (measured <= allocated) {
-      upper = Math.min(upper, allocated)
+      upper = min(upper, allocated)
       if (upper <= lower) {
         lower = -1
       }
     } else {
-      lower = Math.max(lower, allocated)
+      lower = max(lower, allocated)
       if (lower >= upper) {
         upper = Infinity
       }
     }
 
-    const size = upper == Infinity ? Math.max(allocated, Math.min(measured, available))
-      : upper - lower <= 1 ? upper : Math.floor((lower + upper)/2)
+    const size = upper == Infinity ? max(allocated, min(measured, available))
+      : upper - lower <= 1 ? upper : floor((lower + upper)/2)
     this._panel_reservation = {available, range_span, lower, upper, size}
   }
 
@@ -285,7 +285,7 @@ export class ScaleBarView extends AnnotationView {
           const scale = this.horizontal ? this.coordinates.x_scale : this.coordinates.y_scale
           assert(scale instanceof LinearScale || scale instanceof CategoricalScale)
           const [sv0, sv1] = scale.r_compute(0, bar_length)
-          return frame_span > 0 ? Math.abs(sv1 - sv0)/frame_span : 0
+          return frame_span > 0 ? abs(sv1 - sv0)/frame_span : 0
         }
         case "percent": {
           return clamp(bar_length, 0.0, 1.0)

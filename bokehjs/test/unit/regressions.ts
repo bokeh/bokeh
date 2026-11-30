@@ -107,6 +107,8 @@ import {Spinner} from "@bokehjs/models/widgets"
 import * as slider_css from "@bokehjs/styles/widgets/sliders.css"
 import type {FigureView} from "@bokehjs/models/plots/figure"
 
+const {ceil, cos, floor, max, min, round, sin} = Math
+
 class QualifiedModelView extends UIElementView {
   declare model: QualifiedModel
 }
@@ -150,7 +152,6 @@ function scalar_image(N: number = 100) {
   const x = linspace(0, 10, N)
   const y = linspace(0, 10, N)
   const d = new Float64Array(N*N)
-  const {sin, cos} = Math
   for (let i = 0; i < N; i++) {
     for (let j = 0; j < N; j++) {
       d[i*N + j] = sin(x[i])*cos(y[j])
@@ -2206,7 +2207,7 @@ ${view.host_selector} {
 
   describe("in issue #15345", () => {
     const x = range(0, 100)
-    const y1 = x.map((xi) => Math.sin(xi/5)*10)
+    const y1 = x.map((xi) => sin(xi/5)*10)
     const y2 = y1.map((yi) => yi + 5)
 
     function plot(y_range?: DataRange1d) {
@@ -2243,10 +2244,10 @@ ${view.host_selector} {
       await actions(view).scroll_up(xy(50, 0), 2)
       await view.ready
 
-      const i = Math.floor(x_range.start)
-      const j = Math.ceil(x_range.end)
+      const i = floor(x_range.start)
+      const j = ceil(x_range.end)
       const visible = [...y1.slice(i, j), ...y2.slice(i, j)]
-      const expected: [number, number] = [Math.min(...visible) - 1, Math.max(...visible) + 1]
+      const expected: [number, number] = [min(...visible) - 1, max(...visible) + 1]
       expect(y_range.interval).to.be.equal(expected)
 
       await toggle_line2(view, legend)
@@ -2266,12 +2267,12 @@ ${view.host_selector} {
       await actions(view).scroll_up(xy(50, 0), 2)
       await view.ready
 
-      const both: [number, number] = [Math.min(...y1), Math.max(...y2)]
+      const both: [number, number] = [min(...y1), max(...y2)]
       expect(y_range.interval).to.be.similar(both)
 
       await toggle_line2(view, legend)
       expect(r2.visible).to.be.false
-      expect(y_range.interval).to.be.similar([Math.min(...y1), Math.max(...y1)])
+      expect(y_range.interval).to.be.similar([min(...y1), max(...y1)])
 
       await toggle_line2(view, legend)
       expect(r2.visible).to.be.true
@@ -2516,7 +2517,7 @@ ${view.host_selector} {
       expect(pos_gl.isContextLost()).to.be.false
 
       const pos_ctx = pos_view.canvas_view.primary.ctx
-      const outline_y = Math.round(10 + 0.9 * (max_size + 1004))
+      const outline_y = round(10 + 0.9 * (max_size + 1004))
       const pos_img = pos_ctx.getImageData(20, outline_y - 5, 10, 10).data
       expect(count_red_dominant(pos_img)).to.be.above(0)
 
@@ -2590,7 +2591,7 @@ ${view.host_selector} {
         expect(assignments[0].prop).to.be.equal("height")
         expect(assignments[1].prop).to.be.equal("width")
 
-        const max_area = Math.max(tall_w * tall_h, wide_w * wide_h)
+        const max_area = max(tall_w * tall_h, wide_w * wide_h)
         for (const a of assignments) {
           const area = a.prop === "width" ? a.value * a.other_before : a.other_before * a.value
           expect(area <= max_area).to.be.true

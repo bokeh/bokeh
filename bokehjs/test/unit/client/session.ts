@@ -18,6 +18,8 @@ import type {Model, CallbackPolicy} from "@bokehjs/model"
 import {Message} from "@bokehjs/protocol/message"
 import {delay} from "@bokehjs/core/util/defer"
 
+const {max} = Math
+
 class FakeConnection {
   readonly id = "test"
   readonly messages: Message<Patch>[] = []
@@ -50,7 +52,7 @@ class TestRecordSource extends RecordDataSource {
 
   override _apply_columns_streamed({attr, data, rollover}: Decoded.ColumnsStreamed): void {
     const records = [...this.records, ...data as RecordDataSource["records"]]
-    const start = Math.max(0, records.length - (rollover ?? records.length))
+    const start = max(0, records.length - (rollover ?? records.length))
     const retained = records.slice(start)
     this._publish(retained, new ColumnsStreamedEvent(this.document!, this, attr, data, rollover))
   }

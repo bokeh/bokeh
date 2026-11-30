@@ -12,6 +12,8 @@ import {isArray} from "core/util/types"
 import {BBox} from "core/util/bbox"
 import {line_threshold} from "core/hittest"
 
+const {abs, max, min, round} = Math
+
 /**
  * Screen positions of grid lines along the grid's dimension, and their lines.
  */
@@ -76,7 +78,7 @@ export class GridView extends GuideRendererView {
     const coords: [number[], number[]][] = []
     for (let i = 0; i < xs.length; i++) {
       const [sx, sy] = this.coordinates.map_to_screen(xs[i], ys[i])
-      coords.push([[...sx].map(Math.round), [...sy].map(Math.round)])
+      coords.push([[...sx].map(round), [...sy].map(round)])
       positions.push(this.guide_dimension == 0 ? sx[0] : sy[0])
     }
     return {positions, coords}
@@ -160,9 +162,9 @@ export class GridView extends GuideRendererView {
     for (let i = 0; i < lines.positions.length; i++) {
       const [line_sx, line_sy] = lines.coords[i]
       const [line_along, line_across] = this.guide_dimension == 0 ? [line_sx, line_sy] : [line_sy, line_sx]
-      const start = Math.min(...line_across)
-      const end = Math.max(...line_across)
-      if (Math.abs(along - line_along[0]) <= threshold && start <= across && across <= end) {
+      const start = min(...line_across)
+      const end = max(...line_across)
+      if (abs(along - line_along[0]) <= threshold && start <= across && across <= end) {
         hit.push(lines.positions[i])
       }
     }
@@ -229,8 +231,8 @@ export class GridView extends GuideRendererView {
     let start: number
     let end: number
     if (isArray(user_bounds)) {
-      start = Math.min(user_bounds[0], user_bounds[1])
-      end = Math.max(user_bounds[0], user_bounds[1])
+      start = min(user_bounds[0], user_bounds[1])
+      end = max(user_bounds[0], user_bounds[1])
 
       if (start < range_bounds[0]) {
         start = range_bounds[0]

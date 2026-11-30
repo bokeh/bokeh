@@ -9,6 +9,8 @@ import {min} from "core/util/arrayable"
 import {assert} from "core/util/assert"
 import {byte, decode_rgba, encode_rgba} from "core/util/color"
 
+const {max} = Math
+
 export namespace WeightedStackColorMapper {
   export type Attrs = p.AttrsOf<Props>
 
@@ -139,7 +141,7 @@ export class WeightedStackColorMapper extends StackColorMapper {
       for (let icol = 0; icol < ncolor; icol++) {
         const index = i*ncolor + icol
         // If baseline non-zero, subtract it and clip to zero. Datashader only clips non-integers.
-        const val = baseline == 0 ? data[index] : Math.max(data[index] - baseline, 0)
+        const val = baseline == 0 ? data[index] : max(data[index] - baseline, 0)
         weights[icol] = val
         if (!isNaN(val)) {
           if (isNaN(total)) {

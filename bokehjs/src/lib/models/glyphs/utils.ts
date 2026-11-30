@@ -5,6 +5,8 @@ import type {PointGeometry, SpanGeometry} from "core/geometry"
 import * as hittest from "core/hittest"
 import type {GlyphRendererView} from "../renderers/glyph_renderer"
 
+const {abs, max, min} = Math
+
 export function generic_line_scalar_legend(visuals: {line: v.LineScalar},
     ctx: Context2d, {x0, x1, y0, y1}: Rect): void {
   ctx.save()
@@ -27,9 +29,9 @@ export function generic_line_vector_legend(visuals: {line: v.LineVector},
 
 export function generic_area_scalar_legend(visuals: {line?: v.LineScalar, fill: v.FillScalar, hatch?: v.HatchScalar},
     ctx: Context2d, {x0, x1, y0, y1}: Rect): void {
-  const w = Math.abs(x1 - x0)
+  const w = abs(x1 - x0)
   const dw = w*0.1
-  const h = Math.abs(y1 - y0)
+  const h = abs(y1 - y0)
   const dh = h*0.1
 
   const sx0 = x0 + dw
@@ -48,9 +50,9 @@ export function generic_area_scalar_legend(visuals: {line?: v.LineScalar, fill: 
 
 export function generic_area_vector_legend(visuals: {line?: v.LineVector, fill: v.FillVector, hatch?: v.HatchVector},
     ctx: Context2d, {x0, x1, y0, y1}: Rect, i: number): void {
-  const w = Math.abs(x1 - x0)
+  const w = abs(x1 - x0)
   const dw = w*0.1
-  const h = Math.abs(y1 - y0)
+  const h = abs(y1 - y0)
   const dh = h*0.1
 
   const sx0 = x0 + dw
@@ -83,10 +85,10 @@ export function line_interpolation(renderer: GlyphRendererView, geometry: PointG
     // The +/- adjustments here are to handle cases such as purely horizontal or vertical lines
     if (geometry.direction == "v") {
       [y0, y1] = renderer.yscale.r_invert(sy, sy)
-      ;[x0, x1] = [Math.min(x2-1, x3-1), Math.max(x2+1, x3+1)]
+      ;[x0, x1] = [min(x2-1, x3-1), max(x2+1, x3+1)]
     } else {
       [x0, x1] = renderer.xscale.r_invert(sx, sx)
-      ;[y0, y1] = [Math.min(y2-1, y3-1), Math.max(y2+1, y3+1)]
+      ;[y0, y1] = [min(y2-1, y3-1), max(y2+1, y3+1)]
     }
   }
 

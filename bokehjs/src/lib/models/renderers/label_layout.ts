@@ -4,8 +4,10 @@ import {trace_rect} from "core/util/canvas"
 import type {Context2d} from "core/util/canvas"
 import {color2css} from "core/util/color"
 
+const {PI} = Math
+
 export function upright_angle(angle: number): number {
-  return angle > Math.PI/2 ? angle - Math.PI : angle < -Math.PI/2 ? angle + Math.PI : angle
+  return angle > PI/2 ? angle - PI : angle < -PI/2 ? angle + PI : angle
 }
 
 export function paint_label(ctx: Context2d, box: TextBox, color: Color | null, alpha: number, padding: number): void {

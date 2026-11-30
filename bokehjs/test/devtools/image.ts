@@ -1,6 +1,8 @@
 import {PNG} from "pngjs"
 import pixelmatch from "pixelmatch"
 
+const {max, min} = Math
+
 export type ImageDiff = {pixels: number, percent: number, diff: Buffer}
 
 function encode(r: number, g: number, b: number, a: number = 1.0): number {
@@ -19,8 +21,8 @@ function resize_image(image: PNG, width: number, height: number): PNG {
 
   resized_array.fill(encode(255, 255, 255))
 
-  const min_width = Math.min(image.width, width)
-  const min_height = Math.min(image.height, height)
+  const min_width = min(image.width, width)
+  const min_height = min(image.height, height)
   for (let i = 0; i < min_height; i++) {
     const data = image_array.subarray(i*image.width, i*image.width + min_width)
     resized_array.set(data, i*resized.width)
@@ -37,8 +39,8 @@ export function diff_image(existing: Buffer, current: Buffer): ImageDiff | null 
                     existing_img.height == current_img.height
 
   if (!same_dims) {
-    const new_width = Math.max(existing_img.width, current_img.width)
-    const new_height = Math.max(existing_img.height, current_img.height)
+    const new_width = max(existing_img.width, current_img.width)
+    const new_height = max(existing_img.height, current_img.height)
     existing_img = resize_image(existing_img, new_width, new_height)
     current_img = resize_image(current_img, new_width, new_height)
   }

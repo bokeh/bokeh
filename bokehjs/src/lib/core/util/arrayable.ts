@@ -494,7 +494,7 @@ export function left_edge_index(point: number, intervals: Arrayable<number>): nu
   let leftEdgeIndex = 0
   let rightEdgeIndex = intervals.length - 1
   while (rightEdgeIndex - leftEdgeIndex != 1) {
-    const indexOfNumberToCompare = leftEdgeIndex + Math.floor((rightEdgeIndex - leftEdgeIndex)/2)
+    const indexOfNumberToCompare = leftEdgeIndex + floor((rightEdgeIndex - leftEdgeIndex)/2)
     if (point >= intervals[indexOfNumberToCompare]) {
       leftEdgeIndex = indexOfNumberToCompare
     } else {

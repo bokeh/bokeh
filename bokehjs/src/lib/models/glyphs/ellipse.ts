@@ -8,6 +8,8 @@ import type {Context2d} from "core/util/canvas"
 import {Selection} from "../selections/selection"
 import * as p from "core/properties"
 
+const {abs, min, PI} = Math
+
 export interface EllipseView extends Ellipse.Data {}
 
 export class EllipseView extends CenterRotatableView  {
@@ -55,7 +57,7 @@ export class EllipseView extends CenterRotatableView  {
       }
 
       ctx.beginPath()
-      ctx.ellipse(sx_i, sy_i, swidth_i/2, sheight_i/2, angle_i, 0, 2*Math.PI)
+      ctx.ellipse(sx_i, sy_i, swidth_i/2, sheight_i/2, angle_i, 0, 2*PI)
 
       this.visuals.fill.apply(ctx, i)
       this.visuals.hatch.apply(ctx, i)
@@ -110,7 +112,7 @@ export class EllipseView extends CenterRotatableView  {
     sy[index] = (y0 + y1)/2
 
     const scale = this.swidth[index] / this.sheight[index]
-    const d = Math.min(Math.abs(x1 - x0), Math.abs(y1 - y0))*0.8
+    const d = min(abs(x1 - x0), abs(y1 - y0))*0.8
 
     const swidth: number[] = new Array(n)
     const sheight: number[] = new Array(n)

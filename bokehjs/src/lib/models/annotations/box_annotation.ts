@@ -46,7 +46,7 @@ type DragSnapshot = {
 
 export const EDGE_TOLERANCE = 2.5
 
-const {abs} = Math
+const {abs, max} = Math
 
 export namespace BoxInteractionHandles {
   export type Attrs = p.AttrsOf<Props>
@@ -455,7 +455,7 @@ export class BoxAnnotationView extends AnnotationView implements Pannable, Pinch
 
   private _hit_test(sx: number, sy: number): Box.HitTarget | null {
     const {left, right, bottom, top} = this.bbox
-    const tolerance = Math.max(EDGE_TOLERANCE, this.model.line_width/2)
+    const tolerance = max(EDGE_TOLERANCE, this.model.line_width/2)
 
     const dl = abs(left - sx)
     const dr = abs(right - sx)

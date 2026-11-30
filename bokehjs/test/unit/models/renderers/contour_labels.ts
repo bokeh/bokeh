@@ -11,9 +11,11 @@ import {ColumnDataSource, ContourRenderer, GlyphRenderer, IndexedSubset, IndexFi
 import type {OutputBackend} from "@bokehjs/core/enums"
 import {Range1d} from "@bokehjs/models/ranges/range1d"
 
+const {round} = Math
+
 function pixel(layer: CanvasLayer, sx: number, sy: number): number[] {
   const {ctx, pixel_ratio} = layer
-  return [...ctx.getImageData(Math.round(sx*pixel_ratio), Math.round(sy*pixel_ratio), 1, 1).data]
+  return [...ctx.getImageData(round(sx*pixel_ratio), round(sy*pixel_ratio), 1, 1).data]
 }
 
 function contours(output_backend: OutputBackend = "canvas") {
@@ -145,7 +147,7 @@ describe("Contour labels", () => {
     expect(boxes.map((box) => box.text)).to.be.equal(["1.23"])
     const {sx, sy} = boxes[0].position
     expect(view.frame.bbox.contains(sx, sy)).to.be.true
-    expect(Math.round(sx)).to.be.equal(Math.round(view.frame.x_scale.compute(505)))
+    expect(round(sx)).to.be.equal(round(view.frame.x_scale.compute(505)))
   })
 
   it("labels visible paths separately and skips overlapping labels", async () => {

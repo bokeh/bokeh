@@ -32,6 +32,8 @@ import {Indices} from "@bokehjs/core/types"
 import type {GlyphView} from "@bokehjs/models/glyphs/glyph"
 import {GlyphAttachment, GlyphAttachmentView} from "@bokehjs/models/renderers/glyph_attachment"
 
+const {round} = Math
+
 function mkrenderer(glyph: Scatter): GlyphRendererWithSource<Scatter, ColumnDataSource> {
   const data_source = ColumnDataSource.create({
     data: {
@@ -247,7 +249,7 @@ describe("GlyphRendererView", () => {
       const glyphs = renderers.map((renderer) => view.owner.get_one(renderer).glyph as ScatterView)
       const {ctx, pixel_ratio} = view.canvas_view.primary
       const pixel = (glyph: ScatterView, index: number) => [...ctx.getImageData(
-        Math.round(glyph.sx[index]*pixel_ratio), Math.round(glyph.sy[index]*pixel_ratio), 1, 1,
+        round(glyph.sx[index]*pixel_ratio), round(glyph.sy[index]*pixel_ratio), 1, 1,
       ).data]
       expect([...glyphs[0].mask_data().ones()]).to.be.equal([0])
       expect([...glyphs[1].mask_data().ones()]).to.be.equal([1])
@@ -318,8 +320,8 @@ describe("GlyphRendererView", () => {
     const settle = async () => bounded(view.ready)
     const pixel = (glyph: ScatterView, index: number) => {
       const {ctx, pixel_ratio} = view.canvas_view.primary
-      const x = Math.round(glyph.sx[index]*pixel_ratio)
-      const y = Math.round(glyph.sy[index]*pixel_ratio)
+      const x = round(glyph.sx[index]*pixel_ratio)
+      const y = round(glyph.sy[index]*pixel_ratio)
       return [...ctx.getImageData(x, y, 1, 1).data]
     }
     return {view, paints, settle, pixel, dispose}

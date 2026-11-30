@@ -2,6 +2,8 @@ import {expect} from "#framework/assertions"
 
 import * as hittest from "@bokehjs/core/hittest"
 
+const {PI} = Math
+
 describe("hittest module", () => {
 
   for (const [sx0, sy0, sx1, sy1] of [[0, 0, 10, 10], [10, 10, 0, 0]]) {
@@ -51,7 +53,7 @@ describe("hittest module", () => {
 
     it("should return true if (x,y) point is inside an ellipse", () => {
       expect(hittest.point_in_ellipse(2, 1, 0, 1.5, 1, 1, 1)).to.be.true
-      expect(hittest.point_in_ellipse(2, 1, Math.PI/4, 1.5, 1, 1, 1)).to.be.true
+      expect(hittest.point_in_ellipse(2, 1, PI/4, 1.5, 1, 1, 1)).to.be.true
     })
 
     it("should return false if (x,y) point is on the edge of an ellipse", () => {

@@ -9,6 +9,8 @@ import {Bezier} from "@bokehjs/models/glyphs/bezier"
 import {NormalHead} from "@bokehjs/models/annotations/arrow_head"
 import {PathPlacement} from "@bokehjs/models/graphics/path_placement"
 
+const {abs, atan2, hypot, PI} = Math
+
 // Exercise each glyph's paint entry point, rather than only the shared path helpers.
 describe("Endpoint markings", () => {
   for (const at of ["end", 1] as const) {
@@ -28,8 +30,8 @@ describe("Endpoint markings", () => {
       ;(view as any)._paint(ctx, [0], {sxs: {get: () => sx}, sys: {get: () => sy}})
       sinon.assert.calledOnce(paint)
       sinon.assert.calledOnceWithExactly(translate, 100, 10)
-      const path_angle = at === "end" ? Math.PI/4 : Math.atan2(10, 40 - Math.hypot(10, 10))
-      expect(Math.abs(rotate.firstCall.args[0] - (path_angle + Math.PI/2)) < 1e-9).to.be.true
+      const path_angle = at === "end" ? PI/4 : atan2(10, 40 - hypot(10, 10))
+      expect(abs(rotate.firstCall.args[0] - (path_angle + PI/2)) < 1e-9).to.be.true
       if (at === "end") {
         expect(line.getCalls().some(call => call.calledWithExactly(100, 10))).to.be.false
       } else {
@@ -63,7 +65,7 @@ describe("Endpoint markings", () => {
           : {sx0: [0], sy0: [0], sx1: [100], sy1: [0], scx0: [25], scy0: [0], scx1: [75], scy1: [0]}
         ;(view as any)._paint(ctx, glyph instanceof Line ? [0, 1] : [0], data)
         sinon.assert.calledWithExactly(translate, 100*fraction, 0)
-        sinon.assert.calledWithExactly(rotate, Math.PI/2)
+        sinon.assert.calledWithExactly(rotate, PI/2)
         expect(move.firstCall.args).to.be.equal([0, 0])
         expect(line.firstCall.args).to.be.equal([100, 0])
       })
@@ -118,12 +120,12 @@ describe("Endpoint markings", () => {
           const endpoint = placement == "start" ? [0, 0] : polyline ? [100, 30] : [80, 60]
           const sign = placement == "start" ? 1 : -1
           sinon.assert.calledOnceWithExactly(translate, endpoint[0] + sign*inset*ux, endpoint[1] + sign*inset*uy)
-          const angle = Math.atan2(uy, ux) + Math.PI/2 + (placement == "start" ? Math.PI : 0)
+          const angle = atan2(uy, ux) + PI/2 + (placement == "start" ? PI : 0)
           sinon.assert.calledOnceWithExactly(rotate, angle)
           sinon.assert.calledOnceWithExactly(paint, ctx, i)
           const shaft_endpoint = placement == "start" ? move.firstCall.args : line.lastCall.args
-          expect(Math.abs(shaft_endpoint[0] - (endpoint[0] + sign*rear*ux)) < 1e-9).to.be.true
-          expect(Math.abs(shaft_endpoint[1] - (endpoint[1] + sign*rear*uy)) < 1e-9).to.be.true
+          expect(abs(shaft_endpoint[0] - (endpoint[0] + sign*rear*ux)) < 1e-9).to.be.true
+          expect(abs(shaft_endpoint[1] - (endpoint[1] + sign*rear*uy)) < 1e-9).to.be.true
         }
       })
     }
@@ -151,8 +153,8 @@ describe("Endpoint markings", () => {
       // Adaptive subdivision approximates the analytic horizontal start and
       // vertical end tangents to within three degrees for this curve.
       // The endpoint chord would be diagonal (45 degrees away).
-      const expected_angle = placement == "start" ? 3*Math.PI/2 : Math.PI
-      expect(Math.abs(rotate.firstCall.args[0] - expected_angle) < Math.PI/60).to.be.true
+      const expected_angle = placement == "start" ? 3*PI/2 : PI
+      expect(abs(rotate.firstCall.args[0] - expected_angle) < PI/60).to.be.true
     })
   }
 })

@@ -11,6 +11,8 @@ import * as bbox from "core/util/bbox"
 import type {PlotView} from "../plots/plot"
 import {compute_renderers} from "../util"
 
+const {abs, log10, max, min} = Math
+
 export const auto_ranged = Symbol("auto_ranged")
 
 export interface AutoRanged {
@@ -132,11 +134,11 @@ export class DataRange1d extends DataRange {
   }
 
   get min(): number {
-    return Math.min(this.start, this.end)
+    return min(this.start, this.end)
   }
 
   get max(): number {
-    return Math.max(this.start, this.end)
+    return max(this.start, this.end)
   }
 
   computed_renderers(): Renderer[] {
@@ -243,16 +245,16 @@ export class DataRange1d extends DataRange {
       let center, span: number
       if (max == min) {
         span = this.default_span + 0.001
-        center = Math.log10(min)
+        center = log10(min)
       } else {
         let log_min, log_max: number
         if (this.range_padding_units == "percent") {
-          log_min = Math.log10(min)
-          log_max = Math.log10(max)
+          log_min = log10(min)
+          log_max = log10(max)
           span = (log_max - log_min)*(1 + range_padding)
         } else {
-          log_min = Math.log10(min - range_padding)
-          log_max = Math.log10(max + range_padding)
+          log_min = log10(min - range_padding)
+          log_max = log10(max + range_padding)
           span = log_max - log_min
         }
         center = (log_min + log_max) / 2.0
@@ -284,7 +286,7 @@ export class DataRange1d extends DataRange {
     }
 
     const follow_interval = this.follow_interval
-    if (follow_interval != null && Math.abs(start - end) > follow_interval) {
+    if (follow_interval != null && abs(start - end) > follow_interval) {
       if (this.follow == "start") {
         end = start + follow_sign*follow_interval
       } else if (this.follow == "end") {

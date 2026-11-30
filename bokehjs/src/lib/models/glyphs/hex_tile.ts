@@ -14,6 +14,8 @@ import {generic_area_vector_legend} from "./utils"
 import {Selection} from "../selections/selection"
 import type {HexTileGL} from "./webgl/hex_tile"
 
+const {abs, sqrt} = Math
+
 export type Vertices = [number, number, number, number, number, number]
 
 export interface HexTileView extends HexTile.Data {}
@@ -44,7 +46,7 @@ export class HexTileView extends GlyphView {
     const x = new Float64Array(n)
     const y = new Float64Array(n)
 
-    const sqrt3 = Math.sqrt(3)
+    const sqrt3 = sqrt(3)
     if (orientation == "pointytop") {
       for (let i = 0; i < n; i++) {
         const q_i = q.get(i)
@@ -71,7 +73,7 @@ export class HexTileView extends GlyphView {
 
   protected _index_data(index: SpatialIndex): void {
     let ysize = this.model.size
-    let xsize = Math.sqrt(3)*ysize/2
+    let xsize = sqrt(3)*ysize/2
 
     if (this.model.orientation == "flattop") {
       [xsize, ysize] = [ysize, xsize]
@@ -114,8 +116,8 @@ export class HexTileView extends GlyphView {
       const rscale = this.renderer.yscale
       const hscale = this.renderer.xscale
 
-      const r = Math.abs(rscale.compute(0) - rscale.compute(size))                               // assumes linear scale
-      const h = Math.sqrt(3)/2*Math.abs(hscale.compute(0) - hscale.compute(size)) / aspect_scale // assumes linear scale
+      const r = abs(rscale.compute(0) - rscale.compute(size))                               // assumes linear scale
+      const h = sqrt(3)/2*abs(hscale.compute(0) - hscale.compute(size)) / aspect_scale // assumes linear scale
       const r2 = r/2.0
 
       const svx: Vertices = [0, -h,  -h,   0,  h,  h ]
@@ -126,8 +128,8 @@ export class HexTileView extends GlyphView {
       const rscale = this.renderer.xscale
       const hscale = this.renderer.yscale
 
-      const r = Math.abs(rscale.compute(0) - rscale.compute(size))                               // assumes linear scale
-      const h = Math.sqrt(3)/2*Math.abs(hscale.compute(0) - hscale.compute(size)) * aspect_scale // assumes linear scale
+      const r = abs(rscale.compute(0) - rscale.compute(size))                               // assumes linear scale
+      const h = sqrt(3)/2*abs(hscale.compute(0) - hscale.compute(size)) * aspect_scale // assumes linear scale
       const r2 = r/2.0
 
       const svx: Vertices = [r,  r2, -r2, -r, -r2, r2]

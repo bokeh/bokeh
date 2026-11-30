@@ -3,6 +3,8 @@ import {SXSYGlyphGL} from "./sxsy"
 import type {GLMarkerType} from "./types"
 import type {HexTileView} from "../hex_tile"
 
+const {PI, sqrt} = Math
+
 export class HexTileGL extends SXSYGlyphGL {
   constructor(regl_wrapper: ReglWrapper, override readonly glyph: HexTileView) {
     super(regl_wrapper, glyph)
@@ -18,13 +20,13 @@ export class HexTileGL extends SXSYGlyphGL {
     let width: number
     let height: number
     if (this.glyph.model.orientation == "pointytop") {
-      this._angles.set_from_scalar(0.5*Math.PI)
+      this._angles.set_from_scalar(0.5*PI)
       width = this.glyph.svy[0]*2
-      height = this.glyph.svx[4]*4/Math.sqrt(3)
+      height = this.glyph.svx[4]*4/sqrt(3)
     } else {
       this._angles.set_from_scalar(0)
       width = this.glyph.svx[0]*2
-      height = this.glyph.svy[4]*4/Math.sqrt(3)
+      height = this.glyph.svy[4]*4/sqrt(3)
     }
 
     const {scale} = this.glyph

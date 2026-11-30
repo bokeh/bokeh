@@ -17,6 +17,8 @@ import {Selection} from "../selections/selection"
 import {path_segments} from "./marked_path"
 import type {PathSegment} from "./marked_path"
 
+const {abs, cos, hypot, max, min, PI, sin} = Math
+
 export interface SegmentView extends Segment.Data {}
 
 export class SegmentView extends GlyphView {
@@ -29,7 +31,6 @@ export class SegmentView extends GlyphView {
   }
 
   protected _index_data(index: SpatialIndex): void {
-    const {min, max} = Math
     const {x0, x1, y0, y1, data_size} = this
 
     for (let i = 0; i < data_size; i++) {
@@ -58,12 +59,12 @@ export class SegmentView extends GlyphView {
         continue
       }
 
-      const length = Math.hypot(sx1_i - sx0_i, sy1_i - sy0_i)
+      const length = hypot(sx1_i - sx0_i, sy1_i - sy0_i)
       const ux = length == 0 ? 0 : (sx1_i - sx0_i)/length
       const uy = length == 0 ? 0 : (sy1_i - sy0_i)/length
       const {start, end} = this._path_marking_insets(i)
-      const line_start = Math.min(start, length)
-      const line_end = Math.max(line_start, length - Math.min(end, length))
+      const line_start = min(start, length)
+      const line_end = max(line_start, length - min(end, length))
 
       if (this.visuals.line.doit && line_start < line_end) {
         ctx.beginPath()
@@ -94,9 +95,9 @@ export class SegmentView extends GlyphView {
 
   protected _position_path_marking(path_marking: PathPlacementView, i: number,
       sx0: number, sy0: number, sx1: number, sy1: number, placement = path_marking.placements(i)[0]): {sx: number, sy: number, angle: number} {
-    const tangent = atan2([sx0, sy0], [sx1, sy1]) + Math.PI/2
-    const angle = path_marking.resolve_angle(i, tangent + (placement == "start" ? Math.PI : 0), tangent)
-    const length = Math.hypot(sx1 - sx0, sy1 - sy0)
+    const tangent = atan2([sx0, sy0], [sx1, sy1]) + PI/2
+    const angle = path_marking.resolve_angle(i, tangent + (placement == "start" ? PI : 0), tangent)
+    const length = hypot(sx1 - sx0, sy1 - sy0)
     const ux = length == 0 ? 0 : (sx1 - sx0)/length
     const uy = length == 0 ? 0 : (sy1 - sy0)/length
     const inset = path_marking.inset.get(i)
@@ -115,12 +116,12 @@ export class SegmentView extends GlyphView {
     const sy0 = this.sy0[i]
     const sx1 = this.sx1[i]
     const sy1 = this.sy1[i]
-    const length = Math.hypot(sx1 - sx0, sy1 - sy0)
+    const length = hypot(sx1 - sx0, sy1 - sy0)
     const ux = length == 0 ? 0 : (sx1 - sx0)/length
     const uy = length == 0 ? 0 : (sy1 - sy0)/length
     const {start, end} = this._path_marking_insets(i)
-    const line_start = Math.min(start, length)
-    const line_end = Math.max(line_start, length - Math.min(end, length))
+    const line_start = min(start, length)
+    const line_end = max(line_start, length - min(end, length))
     return [
       {x: sx0 + line_start*ux, y: sy0 + line_start*uy},
       {x: sx0 + line_end*ux, y: sy0 + line_end*uy},
@@ -128,7 +129,6 @@ export class SegmentView extends GlyphView {
   }
 
   protected _hit_path_marking(point: {x: number, y: number}, i: number): boolean {
-    const {cos, sin} = Math
     const sx0 = this.sx0[i]
     const sy0 = this.sy0[i]
     const sx1 = this.sx1[i]
@@ -194,8 +194,8 @@ export class SegmentView extends GlyphView {
       const v0 = geometry.direction == "h" ? p0.x : p0.y
       const v1 = geometry.direction == "h" ? p1.x : p1.y
       const threshold = hittest.line_threshold(this.line_width.get(i))
-      if ((Math.min(v0, v1) <= val && val <= Math.max(v0, v1)) ||
-          (v0 == v1 && Math.abs(v0 - val) <= threshold)) {
+      if ((min(v0, v1) <= val && val <= max(v0, v1)) ||
+          (v0 == v1 && abs(v0 - val) <= threshold)) {
         indices.push(i)
       }
     }

@@ -11,6 +11,8 @@ import {upright_angle} from "@bokehjs/models/renderers/label_layout"
 import {TextBox} from "@bokehjs/core/graphics"
 import {IndexedSubset, ColumnDataSource, GlyphRenderer, IndexFilter, Range1d, VBar} from "@bokehjs/models"
 
+const {abs, cos, PI, sin} = Math
+
 describe("Attached labels", () => {
   it("uses the plot's computed font size for relative text sizes", async () => {
     const plot = figure({width: 300, height: 200})
@@ -188,10 +190,10 @@ describe("Attached labels", () => {
       const glyph = view.owner.get_one(arcs).glyph as ArcView
       const anchor = glyph.point_on_path(0, 0.25)!
       const gap = source.get_array<number>("gap")[row]
-      expect(Math.abs(box.position.sx - anchor.x - gap*Math.sin(anchor.angle)) < 1e-9).to.be.true
-      expect(Math.abs(box.position.sy - anchor.y + gap*Math.cos(anchor.angle)) < 1e-9).to.be.true
+      expect(abs(box.position.sx - anchor.x - gap*sin(anchor.angle)) < 1e-9).to.be.true
+      expect(abs(box.position.sy - anchor.y + gap*cos(anchor.angle)) < 1e-9).to.be.true
       expect(box.angle).to.be.equal(upright_angle(anchor.angle))
-      expect(Math.abs(box.angle!) <= Math.PI/2).to.be.true
+      expect(abs(box.angle!) <= PI/2).to.be.true
     }
     check(1)
     source.patch({radius: [[1, 60]], end: [[1, 5]], gap: [[1, 18]]})

@@ -32,7 +32,7 @@ import {PathPlacement} from "../graphics/path_placement"
 import {List, Ref} from "core/kinds"
 import type {BaseGLGlyph, BaseGLGlyphConstructor} from "./webgl/base"
 
-const {abs, ceil} = Math
+const {abs, ceil, max} = Math
 
 export const inherit = Symbol("inherit")
 
@@ -112,9 +112,9 @@ export abstract class GlyphView extends DOMComponentView {
     for (const path_marking of this.path_markings.values()) {
       const inset = path_marking.shaft_inset(i)
       if (path_marking.node == "start") {
-        start = Math.max(start, inset)
+        start = max(start, inset)
       } else if (path_marking.node == "end") {
-        end = Math.max(end, inset)
+        end = max(end, inset)
       }
     }
 

@@ -9,6 +9,8 @@ import {StepMode} from "core/enums"
 import {flip_step_mode} from "core/util/flip_step_mode"
 import {Selection} from "../selections/selection"
 
+const {max, min} = Math
+
 export interface HAreaStepView extends HAreaStep.Data {}
 
 export class HAreaStepView extends AreaView {
@@ -16,7 +18,6 @@ export class HAreaStepView extends AreaView {
   declare visuals: HAreaStep.Visuals
 
   protected _index_data(index: SpatialIndex): void {
-    const {min, max} = Math
     const {x1, x2, y} = this
 
     for (let i = 0; i < this.data_size; i++) {

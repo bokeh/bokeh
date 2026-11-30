@@ -13,6 +13,8 @@ import * as visuals from "core/visuals"
 import * as p from "core/properties"
 import {TextOrientation} from "core/enums"
 
+const {abs, cos, hypot, max, sin} = Math
+
 type LabelCulling = {
   bounds: BBox
   base_font_size: number
@@ -135,17 +137,17 @@ export class AttachedLabelsView extends RowAttachmentView {
     const {model, _text: style} = this
     const {bounds: {left, right, top, bottom}, base_font_size, font_requests} = culling
     const {padding} = model
-    const x_distance = Math.max(sx - right, left - sx)
-    const y_distance = Math.max(sy - bottom, top - sy)
+    const x_distance = max(sx - right, left - sx)
+    const y_distance = max(sy - bottom, top - sy)
     if (x_distance > 0 || y_distance > 0) {
       const reach = this._text_reach(label, row, base_font_size, font_requests)
-      const width = model.orientation == "path" ? Math.hypot(reach.width, reach.height) : reach.width
+      const width = model.orientation == "path" ? hypot(reach.width, reach.height) : reach.width
       const height = model.orientation == "path" ? width : reach.height
       // Auto placement can shift by one box size.
       // The default miter limit lets strokes reach five line widths beyond their paths.
-      const stroke = 5*Math.max(1, Math.abs(style.text_outline_width.get(row)))
-      const x_reach = width + Math.max(padding, stroke) + (auto ? width + padding + 2 : 0)
-      const y_reach = height + Math.max(padding, stroke) + (auto ? height + padding + 2 : 0)
+      const stroke = 5*max(1, abs(style.text_outline_width.get(row)))
+      const x_reach = width + max(padding, stroke) + (auto ? width + padding + 2 : 0)
+      const y_reach = height + max(padding, stroke) + (auto ? height + padding + 2 : 0)
       if (x_distance > x_reach || y_distance > y_reach) {
         return true
       }
@@ -196,8 +198,8 @@ export class AttachedLabelsView extends RowAttachmentView {
         continue
       }
       const tangent = anchor.angle ?? 0
-      const sx = anchor.x + dx + normal*Math.sin(tangent)
-      const sy = anchor.y - dy - normal*Math.cos(tangent)
+      const sx = anchor.x + dx + normal*sin(tangent)
+      const sy = anchor.y - dy - normal*cos(tangent)
       const auto = model.at == "auto" && at != "center" && dx == 0 && dy == 0
       if (this._is_culled(label, row, sx, sy, auto, culling)) {
         continue

@@ -11,6 +11,8 @@ import {AffineTransform} from "./util/affine"
 import {color2css} from "./util/color"
 import type * as visuals from "./visuals"
 
+const {abs, cos, round, sin} = Math
+
 // Defer canvas setup so importing this module doesn't require a DOM.
 let _text_ctx: CanvasRenderingContext2D | null = null
 let _current_font = ""
@@ -97,12 +99,12 @@ export abstract class GraphicsBox {
     if (angle == null || angle == 0) {
       return {width, height}
     } else {
-      const c = Math.cos(Math.abs(angle))
-      const s = Math.sin(Math.abs(angle))
+      const c = cos(abs(angle))
+      const s = sin(abs(angle))
 
       return {
-        width: Math.abs(width*c + height*s),
-        height: Math.abs(width*s + height*c),
+        width: abs(width*c + height*s),
+        height: abs(width*s + height*c),
       }
     }
   }
@@ -130,7 +132,6 @@ export abstract class GraphicsBox {
     ctx.strokeStyle = "red"
     ctx.lineWidth = 1
     ctx.beginPath()
-    const {round} = Math
     ctx.moveTo(round(p0.x), round(p0.y))
     ctx.lineTo(round(p1.x), round(p1.y))
     ctx.lineTo(round(p2.x), round(p2.y))
@@ -146,7 +147,6 @@ export abstract class GraphicsBox {
     ctx.strokeStyle = "blue"
     ctx.lineWidth = 1
     ctx.beginPath()
-    const {round} = Math
     ctx.moveTo(round(x), round(y))
     ctx.lineTo(round(x), round(y + height))
     ctx.lineTo(round(x + width), round(y + height))
@@ -196,7 +196,7 @@ export class TextBox extends GraphicsBox {
       ink_height = Math.max(ink_height, ink.actualBoundingBoxAscent, ink.actualBoundingBoxDescent)
     }
     const height = Math.max(metrics.height, metrics.cap_height)
-    const spacing = Math.abs(line_height - 1)*metrics.height
+    const spacing = abs(line_height - 1)*metrics.height
     return {width: advance + overhang, height: height + (lines.length - 1)*(height + spacing) + ink_height}
   }
 

@@ -3,6 +3,8 @@ import {join, normalize} from "node:path"
 
 import chalk from "chalk"
 
+const {max, round} = Math
+
 const build_dir = normalize(`${import.meta.dirname}/../..`) // build/test/codebase -> build
 
 const LIMITS = new Map([
@@ -16,8 +18,8 @@ const LIMITS = new Map([
   ["js/bokeh-embed-bootstrap.min.js",   3],
 ])
 
-const n = Math.max(...[...LIMITS.keys()].map((l) => l.length))
-const k = Math.max(...[...LIMITS.values()].map((s) => `${s}`.length))
+const n = max(...[...LIMITS.keys()].map((l) => l.length))
+const k = max(...[...LIMITS.values()].map((s) => `${s}`.length))
 
 function pad(value: unknown): string {
   const str = `${value}`
@@ -37,7 +39,7 @@ for (const [filename, limit] of LIMITS) {
   const prefix = ok ? chalk.green("\u2713") : chalk.red("\u2717")
   const op = ok ? "<=" : "> "
   const padding = " ".repeat(n - filename.length + 1)
-  const size = stats != null ? Math.round(stats.size/1024) : "???"
+  const size = stats != null ? round(stats.size/1024) : "???"
 
   console.log(` ${prefix} ${chalk.gray(filename)}${padding}${chalk.magenta(pad(size))} kB ${op} ${pad(limit)} kB`)
 }

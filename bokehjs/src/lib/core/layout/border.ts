@@ -4,6 +4,8 @@ import {Layoutable} from "./layoutable"
 import type {LRTB} from "../util/bbox"
 import {BBox} from "../util/bbox"
 
+const {max} = Math
+
 export class BorderLayout extends Layoutable {
   override *[Symbol.iterator]() {
     yield this.top_panel
@@ -43,16 +45,16 @@ export class BorderLayout extends Layoutable {
     })
 
     const left_hint = this.left_panel.measure({width: 0, height: viewport.height})
-    const left = Math.max(Math.max(left_hint.width, this.min_border.left) + this.padding.left, this.align_border.left)
+    const left = max(max(left_hint.width, this.min_border.left) + this.padding.left, this.align_border.left)
 
     const right_hint = this.right_panel.measure({width: 0, height: viewport.height})
-    const right = Math.max(Math.max(right_hint.width, this.min_border.right) + this.padding.right, this.align_border.right)
+    const right = max(max(right_hint.width, this.min_border.right) + this.padding.right, this.align_border.right)
 
     const top_hint = this.top_panel.measure({width: viewport.width, height: 0})
-    const top = Math.max(Math.max(top_hint.height, this.min_border.top) + this.padding.top, this.align_border.top)
+    const top = max(max(top_hint.height, this.min_border.top) + this.padding.top, this.align_border.top)
 
     const bottom_hint = this.bottom_panel.measure({width: viewport.width, height: 0})
-    const bottom = Math.max(Math.max(bottom_hint.height, this.min_border.bottom) + this.padding.bottom, this.align_border.bottom)
+    const bottom = max(max(bottom_hint.height, this.min_border.bottom) + this.padding.bottom, this.align_border.bottom)
 
     const center_viewport = new Sizeable(viewport).shrink_by({left, right, top, bottom})
     const center = this.center_panel.measure(center_viewport)

@@ -47,7 +47,7 @@ export const LabelOverrides =
   )
 export type LabelOverrides = Infer<typeof LabelOverrides>
 
-const {abs} = Math
+const {abs, cos, max, min, round, sin} = Math
 
 export type Extents = {
   tick: number
@@ -200,11 +200,11 @@ function padded_size(label: GraphicsBox, padding: LRTB<number>): Size {
   if (angle == null || angle == 0) {
     return {width, height}
   } else {
-    const c = Math.cos(Math.abs(angle))
-    const s = Math.sin(Math.abs(angle))
+    const c = cos(abs(angle))
+    const s = sin(abs(angle))
     return {
-      width: Math.abs(width*c + height*s),
-      height: Math.abs(width*s + height*c),
+      width: abs(width*c + height*s),
+      height: abs(width*s + height*c),
     }
   }
 }
@@ -271,7 +271,7 @@ export abstract class AxisView extends GuideRendererView {
       return this.layout.bbox
     } else if (this.is_renderable) {
       const {extents} = this
-      const depth = Math.round(extents.tick + extents.tick_label + extents.axis_label)
+      const depth = round(extents.tick + extents.tick_label + extents.axis_label)
 
       let {sx0, sy0, sx1, sy1} = this.rule_scoords
       const {dimension, face} = this
@@ -394,7 +394,7 @@ export abstract class AxisView extends GuideRendererView {
     const {visible, fixed_location} = this.model
     if (visible && fixed_location == null && this.is_renderable) {
       const {extents} = this
-      const height = Math.round(extents.tick + extents.tick_label + extents.axis_label)
+      const height = round(extents.tick + extents.tick_label + extents.axis_label)
       return {width: 0, height}
     } else {
       return {width: 0, height: 0}
@@ -676,7 +676,7 @@ export abstract class AxisView extends GuideRendererView {
     // reserve space for the larger of regular and hover text; visuals are set
     // before base font size, the same order as when painting
     const texts = [style.visuals.text, ...enabled_texts(style)]
-    const extent = Math.max(...texts.map((text) => {
+    const extent = max(...texts.map((text) => {
       axis_label_graphics.visuals = text.values()
       axis_label_graphics.base_font_size = this.plot_view.base_font_size
       const size = padded_size(axis_label_graphics, style.padding)
@@ -778,10 +778,10 @@ export abstract class AxisView extends GuideRendererView {
 
     const ticks: TickGeometry = {positions: [], coords: []}
     for (let i = 0; i < sxs.length; i++) {
-      const sx0 = Math.round(sxs[i] + nxout)
-      const sy0 = Math.round(sys[i] + nyout)
-      const sx1 = Math.round(sxs[i] + nxin)
-      const sy1 = Math.round(sys[i] + nyin)
+      const sx0 = round(sxs[i] + nxout)
+      const sy0 = round(sys[i] + nyout)
+      const sx1 = round(sxs[i] + nxin)
+      const sy1 = round(sys[i] + nyin)
       ticks.positions.push(this.dimension == 0 ? sxs[i] : sys[i])
       ticks.coords.push([sx0, sy0, sx1, sy1])
     }
@@ -931,7 +931,7 @@ export abstract class AxisView extends GuideRendererView {
   /*protected*/ _tick_extent(): number {
     const {major, minor} = this.tick_coords
     const i = this.dimension
-    return Math.max(
+    return max(
       major[i].length == 0 ? 0 : this.model.major_tick_out,
       minor[i].length == 0 ? 0 : this.model.minor_tick_out,
     )
@@ -979,12 +979,12 @@ export abstract class AxisView extends GuideRendererView {
       let height = 0
       for (const label of labels.items) {
         const size = padded_size(label, padding)
-        width = Math.max(width, size.width)
-        height = Math.max(height, size.height)
+        width = max(width, size.width)
+        height = max(height, size.height)
       }
       return {width, height}
     }
-    const extent = Math.max(...texts.map((text) => {
+    const extent = max(...texts.map((text) => {
       const size = max_size(text)
       return this.dimension == 0 ? size.height : size.width
     }))
@@ -1173,7 +1173,6 @@ export abstract class AxisView extends GuideRendererView {
       const [user_start, user_end] = user_bounds
       const [range_start, range_end] = range_bounds
 
-      const {min, max} = Math
       if (abs(user_start - user_end) > abs(range_start - range_end)) {
         start = max(min(user_start, user_end), range_start)
         end = min(max(user_start, user_end), range_end)
@@ -1196,8 +1195,8 @@ export abstract class AxisView extends GuideRendererView {
     const ys: number[] = new Array(2)
     const coords: Coords = [xs, ys]
 
-    coords[i][0] = Math.max(start, range.min)
-    coords[i][1] = Math.min(end, range.max)
+    coords[i][0] = max(start, range.min)
+    coords[i][1] = min(end, range.max)
     if (coords[i][0] > coords[i][1]) {
       coords[i][0] = coords[i][1] = NaN
     }
@@ -1211,10 +1210,10 @@ export abstract class AxisView extends GuideRendererView {
   get rule_scoords(): {sx0: number, sy0: number, sx1: number, sy1: number} {
     const [[sx0, sx1], [sy0, sy1]] = this.scoords(this.rule_coords)
     return {
-      sx0: Math.round(sx0),
-      sy0: Math.round(sy0),
-      sx1: Math.round(sx1),
-      sy1: Math.round(sy1),
+      sx0: round(sx0),
+      sy0: round(sy0),
+      sx1: round(sx1),
+      sy1: round(sy1),
     }
   }
 

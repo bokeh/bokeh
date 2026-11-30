@@ -13,6 +13,8 @@ import {ColorMapper} from "../../mappers/color_mapper"
 import {unreachable} from "core/util/assert"
 import {datetime} from "core/util/templating"
 
+const {abs, ceil, floor, round} = Math
+
 export namespace CellFormatter {
   export type Attrs = p.AttrsOf<Props>
 
@@ -193,7 +195,7 @@ export class ScientificFormatter extends StringFormatter {
   }
 
   override doFormat(row: any, cell: any, value: any, columnDef: any, dataContext: any): string {
-    const need_sci = Math.abs(value) <= this.scientific_limit_low || Math.abs(value) >= this.scientific_limit_high
+    const need_sci = abs(value) <= this.scientific_limit_low || abs(value) >= this.scientific_limit_high
     let precision = this.precision
 
     // toExponential does not handle precision values < 0 correctly
@@ -251,9 +253,9 @@ export class NumberFormatter extends StringFormatter {
     const {format, language, nan_format, null_format} = this
     const rounding = (() => {
       switch (this.rounding) {
-        case "round": case "nearest":   return Math.round
-        case "floor": case "rounddown": return Math.floor
-        case "ceil":  case "roundup":   return Math.ceil
+        case "round": case "nearest":   return round
+        case "floor": case "rounddown": return floor
+        case "ceil":  case "roundup":   return ceil
       }
     })()
     if (Number.isNaN(value)) {

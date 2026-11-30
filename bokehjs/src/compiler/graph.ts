@@ -1,3 +1,5 @@
+const {min} = Math
+
 export type Graph<T> = Map<T, T[]>
 
 /**
@@ -36,13 +38,13 @@ export function strongly_connected_components<T>(graph: Graph<T>): T[][] {
           on_stack.add(neighbor)
           work.push({node: neighbor, next: 0})
         } else if (on_stack.has(neighbor)) {
-          lowlink.set(frame.node, Math.min(lowlink.get(frame.node)!, index.get(neighbor)!))
+          lowlink.set(frame.node, min(lowlink.get(frame.node)!, index.get(neighbor)!))
         }
       } else {
         work.pop()
         if (work.length != 0) {
           const parent = work[work.length - 1].node
-          lowlink.set(parent, Math.min(lowlink.get(parent)!, lowlink.get(frame.node)!))
+          lowlink.set(parent, min(lowlink.get(parent)!, lowlink.get(frame.node)!))
         }
         if (lowlink.get(frame.node) == index.get(frame.node)) {
           const component: T[] = []

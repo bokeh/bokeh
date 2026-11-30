@@ -6,6 +6,8 @@ import * as hittest from "core/hittest"
 import * as p from "core/properties"
 import {Selection} from "../selections/selection"
 
+const {max, min} = Math
+
 export interface HAreaView extends HArea.Data {}
 
 export class HAreaView extends AreaView {
@@ -13,7 +15,6 @@ export class HAreaView extends AreaView {
   declare visuals: HArea.Visuals
 
   protected _index_data(index: SpatialIndex): void {
-    const {min, max} = Math
     const {data_size} = this
 
     for (let i = 0; i < data_size; i++) {

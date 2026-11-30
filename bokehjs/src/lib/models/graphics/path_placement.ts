@@ -12,6 +12,8 @@ import type {Arrayable, Indices} from "core/types"
 import {isArrayable} from "core/util/types"
 import type {IndexedDataSource} from "../sources/indexed_data_source"
 
+const {max, PI} = Math
+
 export class PathPlacementView extends View {
   declare model: PathPlacement
   visuals: visuals.Visuals
@@ -27,8 +29,8 @@ export class PathPlacementView extends View {
     const offset = this.angle.get(i)
     switch (this.model.angle_reference) {
       case "auto": return automatic + offset
-      case "left": return tangent - Math.PI/2 + offset
-      case "right": return tangent + Math.PI/2 + offset
+      case "left": return tangent - PI/2 + offset
+      case "right": return tangent + PI/2 + offset
       case "screen": return offset
     }
   }
@@ -41,7 +43,7 @@ export class PathPlacementView extends View {
    */
   shaft_inset(i: number): number {
     return this.model.angle_reference == "auto" && this.angle.get(i) == 0
-      ? Math.max(0, this.inset.get(i) + this.marking.line_extent(i))
+      ? max(0, this.inset.get(i) + this.marking.line_extent(i))
       : 0
   }
 

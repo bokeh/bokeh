@@ -3,6 +3,8 @@ import type {LRTBRect} from "./lrtb"
 import {ScreenArray} from "core/types"
 import * as p from "core/properties"
 
+const {max, min} = Math
+
 export interface VBarView extends VBar.Data {}
 
 export class VBarView extends LRTBView {
@@ -23,8 +25,8 @@ export class VBarView extends LRTBView {
 
     const l = x_i - half_width_i
     const r = x_i + half_width_i
-    const t = Math.max(top_i, bottom_i)
-    const b = Math.min(top_i, bottom_i)
+    const t = max(top_i, bottom_i)
+    const b = min(top_i, bottom_i)
 
     return {l, r, t, b}
   }

@@ -17,6 +17,8 @@ import type {Floating} from "core/util/math"
 import {float, is_Floating} from "core/util/math"
 import * as math from "core/util/math"
 
+const {PI} = Math
+
 export type Numerical<T = number> = number | Floating | Arrayable<T>
 
 export function is_Numerical(x: unknown): x is Numerical {
@@ -24,7 +26,7 @@ export function is_Numerical(x: unknown): x is Numerical {
 }
 
 export namespace np {
-  export const pi: number = Math.PI
+  export const pi: number = PI
 
   export function arange(start: number, end?: number, step: number = 1): NDArrayType<number> {
     const array = range(start, end, step)

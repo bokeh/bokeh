@@ -2,6 +2,8 @@ import type {RectGeometry} from "./geometry"
 import type {Arrayable} from "./types"
 import type {Selection} from "../models/selections/selection"
 
+const {cos, max, min, sin, sqrt} = Math
+
 export type HitTestResult = Selection | null
 
 export function point_in_poly(x: number, y: number, px: Arrayable<number>, py: Arrayable<number>): boolean {
@@ -26,9 +28,9 @@ export function point_in_poly(x: number, y: number, px: Arrayable<number>, py: A
 }
 
 export function point_in_ellipse(x: number, y: number, angle: number, b: number, a: number, x0: number, y0: number): boolean {
-  const A = ((Math.cos(angle) / a) ** 2 + (Math.sin(angle) / b) ** 2)
-  const B = 2 * Math.cos(angle) * Math.sin(angle) * ((1 / a) ** 2 - (1 / b) ** 2)
-  const C = ((Math.cos(angle) / b) ** 2 + (Math.sin(angle) / a) ** 2)
+  const A = ((cos(angle) / a) ** 2 + (sin(angle) / b) ** 2)
+  const B = 2 * cos(angle) * sin(angle) * ((1 / a) ** 2 - (1 / b) ** 2)
+  const C = ((cos(angle) / b) ** 2 + (sin(angle) / a) ** 2)
   const eqn = A * (x - x0) ** 2 + B * (x - x0) * (y - y0) + C * (y - y0) ** 2
   const inside = eqn <= 1
   return inside
@@ -40,7 +42,6 @@ export type Point = {
 }
 
 export function point_in_rect({x, y}: Point, geometry: RectGeometry): boolean {
-  const {min, max} = Math
   return min(geometry.sx0, geometry.sx1) <= x && x <= max(geometry.sx0, geometry.sx1) &&
     min(geometry.sy0, geometry.sy1) <= y && y <= max(geometry.sy0, geometry.sy1)
 }
@@ -50,7 +51,6 @@ export function segment_intersects_rect(p0: Point, p1: Point, geometry: RectGeom
     return true
   }
 
-  const {min, max} = Math
   const x0 = min(geometry.sx0, geometry.sx1)
   const x1 = max(geometry.sx0, geometry.sx1)
   const y0 = min(geometry.sy0, geometry.sy1)
@@ -83,7 +83,7 @@ export function dist_to_segment_squared(p: Point, v: Point, w: Point): number {
 }
 
 export function dist_to_segment(p: Point, v: Point, w: Point): number {
-  return Math.sqrt(dist_to_segment_squared(p, v, w))
+  return sqrt(dist_to_segment_squared(p, v, w))
 }
 
 /**
@@ -91,7 +91,7 @@ export function dist_to_segment(p: Point, v: Point, w: Point): number {
  * are hit within at least 2 pixels.
  */
 export function line_threshold(line_width: number): number {
-  return Math.max(2, line_width/2)
+  return max(2, line_width/2)
 }
 
 export type SegmentIntersection = {

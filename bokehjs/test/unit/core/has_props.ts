@@ -12,6 +12,8 @@ import type * as p from "@bokehjs/core/properties"
 import {keys} from "@bokehjs/core/util/object"
 import {LegendItem} from "@bokehjs/models"
 
+const {round} = Math
+
 class EmptyModel extends HasProps {}
 
 namespace TestModel {
@@ -216,7 +218,7 @@ describe("core/has_props module", () => {
     class Rounded extends Kind<number> {
       override coerce(value: number): number {
         coercions++
-        return Math.round(value)
+        return round(value)
       }
       valid(value: unknown): value is number {
         return typeof value == "number" && Number.isInteger(value)
@@ -244,7 +246,7 @@ describe("core/has_props module", () => {
       const previous = coercions
       model.setv({rounded: value}, options)
       expect(coercions).to.be.equal(previous + 1)
-      expect(model.properties.rounded.get_value()).to.be.equal(Math.round(value))
+      expect(model.properties.rounded.get_value()).to.be.equal(round(value))
       expect(changes).to.be.equal(expected_changes)
     }
   })

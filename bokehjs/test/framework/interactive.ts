@@ -9,6 +9,8 @@ import type {KeyModifiers} from "@bokehjs/core/ui_events"
 import {UIGestures} from "@bokehjs/core/ui_gestures"
 import {isString} from "@bokehjs/core/util/types"
 
+const {cos, PI, sin} = Math
+
 export type Point = {x: number, y: number}
 export type XY = Point
 
@@ -326,8 +328,8 @@ export class PlotActions {
       }
       case "circle": {
         const {xy: {x, y}, r} = path
-        for (const t of linspace(0, 2*Math.PI, n)) {
-          yield [x + Math.cos(t)*r, y + Math.sin(t)*r]
+        for (const t of linspace(0, 2*PI, n)) {
+          yield [x + cos(t)*r, y + sin(t)*r]
         }
         break
       }

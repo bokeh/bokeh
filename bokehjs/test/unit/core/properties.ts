@@ -14,6 +14,8 @@ import {Transform} from  "@bokehjs/models/transforms/transform"
 import {Expression} from  "@bokehjs/models/expressions/expression"
 import {BitSet} from "@bokehjs/core/util/bitset"
 
+const {PI} = Math
+
 class TestTransform extends Transform {
   compute(x: number): number {
     return x+1
@@ -425,10 +427,10 @@ describe("properties module", () => {
       it("should convert degrees to -1 * radians", () => {
         const obj = Some.create({angle_spec: {value: 10, units: "deg"}})
         const prop = obj.properties.angle_spec
-        expect(prop.materialize(-180)).to.be.equal(Math.PI)
+        expect(prop.materialize(-180)).to.be.equal(PI)
         expect(prop.materialize(0)).to.be.equal(-0)
-        expect(prop.materialize(180)).to.be.equal(-Math.PI)
-        expect(prop.v_materialize([-180, 0, 180])).to.be.equal(new Float32Array([Math.PI, -0, -Math.PI]))
+        expect(prop.materialize(180)).to.be.equal(-PI)
+        expect(prop.v_materialize([-180, 0, 180])).to.be.equal(new Float32Array([PI, -0, -PI]))
       })
     })
   })

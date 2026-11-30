@@ -18,6 +18,8 @@ import {BBoxTileSource} from "@bokehjs/models/tiles/bbox_tile_source"
 import * as tile_utils from "@bokehjs/models/tiles/tile_utils"
 import type {Extent} from "@bokehjs/models/tiles/tile_utils"
 
+const {abs} = Math
+
 describe("projection utilities", () => {
 
   it("should convert lat/lng to meters", () => {
@@ -545,7 +547,7 @@ describe("tile renderer", () => {
     const {width, height} = view.frame.bbox
     const x_resolution = (x_range.end - x_range.start)/width
     const y_resolution = (y_range.end - y_range.start)/height
-    return Math.abs(x_resolution/y_resolution - 1)
+    return abs(x_resolution/y_resolution - 1)
   }
 
   it("should draw tiles at a single resolution in both axes", async () => {

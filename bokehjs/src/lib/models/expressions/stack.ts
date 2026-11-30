@@ -3,6 +3,8 @@ import {Expression} from "./expression"
 import type {Arrayable} from "core/types"
 import type * as p from "core/properties"
 
+const {min} = Math
+
 export namespace Stack {
   export type Attrs = p.AttrsOf<Props>
 
@@ -28,7 +30,7 @@ export class Stack extends Expression {
     for (const f of this.fields) {
       const column = source.get_field(f)
       if (column != null) {
-        const k = Math.min(n, column.length)
+        const k = min(n, column.length)
         for (let i = 0; i < k; i++) {
           result[i] += column[i] as number
         }

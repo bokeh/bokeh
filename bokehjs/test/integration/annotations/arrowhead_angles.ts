@@ -2,6 +2,8 @@ import {display, fig, row} from "#framework/layouts"
 import {NormalHead, OpenHead, TeeHead, VeeHead} from "@bokehjs/models"
 import type {OutputBackend} from "@bokehjs/core/enums"
 
+const {PI} = Math
+
 describe("Arrowhead angle overrides", () => {
   for (const Head of [NormalHead, OpenHead, TeeHead, VeeHead]) {
     it(`should keep a fixed screen orientation for ${Head.name}`, async () => {
@@ -31,7 +33,7 @@ describe("Arrowhead angle overrides", () => {
       const p = fig([300, 220], {
         x_range: [0, 3], y_range: [0, 3], output_backend,
       })
-      for (const [x, angle] of [[1, 0], [2, -Math.PI/2]]) {
+      for (const [x, angle] of [[1, 0], [2, -PI/2]]) {
         const renderer = p.segment({x0: x, y0: 1.5, x1: x, y1: 1.5, line_alpha: 0, level: "annotation"})
         renderer.add_path_marking(TeeHead.create({size: 30, line_width: 3}), {at: "end", angle, angle_reference: "screen"})
       }

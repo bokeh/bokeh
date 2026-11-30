@@ -17,6 +17,8 @@ import type {SkirtGeometry, RingLineData} from "core/util/polygon"
 import type {PolygonTopology} from "./polygon"
 import {try_create_polygon_topology} from "./polygon"
 
+const {min} = Math
+
 type PolygonData = {
   // Per-polygon line data: each polygon has an array of ring outlines
   line_rings: RingLineData[][]
@@ -212,7 +214,7 @@ export class PatchesGL extends BaseGLGlyph {
         let dash_tex_info: Float32Buffer | undefined
         let dash_scale: Float32Buffer | undefined
         let dash_offset: Float32Buffer | undefined
-        const dash_i = Math.min(i, this._dash_tex.length - 1)
+        const dash_i = min(i, this._dash_tex.length - 1)
         if (this._is_dashed && this._dash_tex[dash_i] != null) {
           dash_tex_info = this._dash_tex_info!.extract_at(i, 4, this._draw_dti ??= new Float32Buffer(this.regl_wrapper, 4))
           dash_scale = this._dash_scale!.extract_at(i, 1, this._draw_ds ??= new Float32Buffer(this.regl_wrapper))
