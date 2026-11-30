@@ -558,6 +558,44 @@ describe("Axis and Grid hover", () => {
     expect(rounded(xgrid.hovered_ticks)).to.be.equal({major: [Math.round(sx(6))], minor: []})
   })
 
+  it("should measure hovered major labels with hover text visuals", async () => {
+    const {view, sx, xaxis} = await build({
+      major_label_text_font_size: "10px",
+      hover_major_label_text_font_size: "40px",
+      hover_major_label_text_color: "red",
+      major_label_padding: 2,
+    })
+    const {xaxis: large} = await build({major_label_text_font_size: "40px", major_label_padding: 2})
+    expect(xaxis.extents.tick_label).to.be.equal(large.extents.tick_label)
+
+    // inside of the box of a hovered 40px label, but outside of a 10px one
+    const {major_tick_out, major_label_standoff} = xaxis.model
+    const label_top = xaxis.bbox.top + major_tick_out + major_label_standoff
+    const outside = xy(sx(6), label_top + 30)
+    const hovered = {major: [Math.round(sx(6))], minor: []}
+    const unhovered = {major: [], minor: []}
+
+    await actions(view, {units: "screen"}).hover(outside)
+    expect(rounded(xaxis.hovered_ticks)).to.be.equal(unhovered)
+
+    await actions(view, {units: "screen"}).hover(xy(sx(6), label_top + 5))
+    expect(rounded(xaxis.hovered_ticks)).to.be.equal(hovered)
+
+    await actions(view, {units: "screen"}).hover(outside)
+    expect(rounded(xaxis.hovered_ticks)).to.be.equal(hovered)
+  })
+
+  it("should support major labels that are visible only when hovered", async () => {
+    const {view, sx, xaxis} = await build({major_label_text_color: null, hover_major_label_text_color: "red"})
+    expect(xaxis.extents.tick_label).to.be.above(0)
+
+    const {major_tick_out, major_label_standoff} = xaxis.model
+    const label_sy = xaxis.bbox.top + major_tick_out + major_label_standoff + 5
+
+    await actions(view, {units: "screen"}).hover(xy(sx(6), label_sy))
+    expect(rounded(xaxis.hovered_ticks)).to.be.equal({major: [Math.round(sx(6))], minor: []})
+  })
+
   it("should hover the axis rule", async () => {
     const {view, xaxis} = await build({hover_axis_line_color: "red"})
     await actions(view).hover(xy(5, 0))

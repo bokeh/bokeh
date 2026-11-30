@@ -161,6 +161,26 @@ function apply_padding(label: GraphicsBox, padding: LRTB<number>): void {
   label.position = {...label.position, sx: sx + rdx, sy: sy + rdy}
 }
 
+/**
+ * Text visuals of a label, given whether it is hovered over. A label whose
+ * regular text is disabled is measured with its hover text (if enabled), so
+ * that its box exists (and can be hovered over), even though it is not shown.
+ */
+function label_text(style: LabelStyle, hovered: boolean): visuals.Text {
+  const {text} = style.visuals
+  const hover_text = style.hover_visuals?.text
+  return hover_text != null && hover_text.doit && (hovered || !text.doit) ? hover_text : text
+}
+
+/**
+ * Text visuals of labels that are enabled, i.e. the regular one and/or the hover one.
+ */
+function enabled_texts(style: LabelStyle): visuals.Text[] {
+  const {text} = style.visuals
+  const hover_text = style.hover_visuals?.text
+  return [text, hover_text].filter((v): v is visuals.Text => v != null && v.doit)
+}
+
 function label_box(label: GraphicsBox, padding: LRTB<number>): LabelBox {
   const {p0, p2} = label._rect()
   const {left, right, top, bottom} = padding
@@ -587,9 +607,17 @@ export abstract class AxisView extends GuideRendererView {
 
   /**
    * Paint a label and its box, using hover visuals where enabled if ``hovered``.
+   * Returns the box, measured with the text visuals the label is shown with.
    */
-  protected _paint_label(ctx: Context2d, label: GraphicsBox, box: LabelBox, style: LabelStyle, hovered: boolean): void {
+  protected _paint_label(ctx: Context2d, label: GraphicsBox, style: LabelStyle, hovered: boolean): LabelBox {
     const {visuals, hover_visuals} = style
+
+    const base_text = label_text(style, false)
+    const measure_text = label_text(style, hovered)
+    if (measure_text != base_text) {
+      label.visuals = measure_text.values()
+    }
+    const box = label_box(label, style.padding)
 
     const pick = <T extends visuals.VisualProperties>(normal: T, hover?: T): T => {
       return hovered && hover != null && hover.doit ? hover : normal
@@ -615,14 +643,14 @@ export abstract class AxisView extends GuideRendererView {
     }
 
     if (text.doit) {
-      if (text != visuals.text) {
-        label.visuals = text.values()
-      }
       label.paint(ctx)
-      if (text != visuals.text) {
-        label.visuals = visuals.text.values()
-      }
     }
+
+    if (measure_text != base_text) {
+      label.visuals = base_text.values()
+    }
+
+    return box
   }
 
   /**
@@ -642,12 +670,17 @@ export abstract class AxisView extends GuideRendererView {
     const padding = 3
     const orient = this.model.axis_label_orientation
 
-    axis_label_graphics.visuals = this.visuals.axis_label_text.values()
+    const style = this.axis_label_style
     axis_label_graphics.angle = this.panel.get_label_angle_heuristic(orient)
     axis_label_graphics.base_font_size = this.plot_view.base_font_size
 
-    const size = padded_size(axis_label_graphics, this.axis_label_style.padding)
-    const extent = this.dimension == 0 ? size.height : size.width
+    // reserve space for the larger of regular and hover text
+    const texts = [style.visuals.text, ...enabled_texts(style)]
+    const extent = Math.max(...texts.map((text) => {
+      axis_label_graphics.visuals = text.values()
+      const size = padded_size(axis_label_graphics, style.padding)
+      return this.dimension == 0 ? size.height : size.width
+    }))
     const standoff_offset = (() => {
       switch (this.model.axis_label_standoff_mode) {
         case "tick_labels":
@@ -724,17 +757,14 @@ export abstract class AxisView extends GuideRendererView {
     const style = this.axis_label_style
     const axis_label_graphics = this._axis_label_view.graphics()
 
-    axis_label_graphics.visuals = style.visuals.text.values()
+    axis_label_graphics.visuals = label_text(style, false).values()
     axis_label_graphics.angle = this.panel.get_label_angle_heuristic(orient)
     axis_label_graphics.base_font_size = this.plot_view.base_font_size
     axis_label_graphics.position = position
     axis_label_graphics.align = align
 
     apply_padding(axis_label_graphics, style.padding)
-    const box = label_box(axis_label_graphics, style.padding)
-    this._geometry.axis_label = box
-
-    this._paint_label(ctx, axis_label_graphics, box, style, this._hover.axis_label)
+    this._geometry.axis_label = this._paint_label(ctx, axis_label_graphics, style, this._hover.axis_label)
   }
 
   protected _draw_ticks(ctx: Context2d, coords: Coords, tin: number, tout: number, visuals: visuals.Line,
@@ -789,8 +819,7 @@ export abstract class AxisView extends GuideRendererView {
       ctx: Context2d, labels: GraphicsBoxes, coords: Coords,
       orient: Orient | number, standoff: number, style: LabelStyle,
   ): void {
-    const visuals = style.visuals.text
-    if (!visuals.doit || labels.length == 0) {
+    if (enabled_texts(style).length == 0 || labels.length == 0) {
       return
     }
 
@@ -804,7 +833,7 @@ export abstract class AxisView extends GuideRendererView {
     const {vertical_align, align} = this.panel.get_label_text_heuristics(orient)
     const angle = this.panel.get_label_angle_heuristic(orient)
 
-    labels.visuals = visuals.values()
+    labels.visuals = label_text(style, false).values()
     labels.angle = angle
     labels.base_font_size = this.plot_view.base_font_size
 
@@ -887,14 +916,12 @@ export abstract class AxisView extends GuideRendererView {
 
     const is_major = style.hover_visuals != null
     for (const i of selected) {
-      const label = items[i]
-      const box = label_box(label, style.padding)
       const position = this.dimension == 0 ? sxs[i] : sys[i]
+      const hovered = is_major && this._is_tick_hovered("major", position)
+      const box = this._paint_label(ctx, items[i], style, hovered)
       if (is_major) {
         this._geometry.major_labels.push({position, box})
       }
-      const hovered = is_major && this._is_tick_hovered("major", position)
-      this._paint_label(ctx, label, box, style, hovered)
     }
   }
 
@@ -930,17 +957,18 @@ export abstract class AxisView extends GuideRendererView {
   }
 
   protected _oriented_labels_extent(labels: GraphicsBoxes, orient: Orient | number, standoff: number, style: LabelStyle): number {
-    const visuals = style.visuals.text
-    if (labels.length == 0 || !visuals.doit) {
+    const texts = enabled_texts(style)
+    if (labels.length == 0 || texts.length == 0) {
       return 0
     }
 
     const angle = this.panel.get_label_angle_heuristic(orient)
-    labels.visuals = visuals.values()
     labels.angle = angle
     labels.base_font_size = this.plot_view.base_font_size
 
-    const size = (() => {
+    // reserve space for the larger of regular and hover text
+    const max_size = (text: visuals.Text): Size => {
+      labels.visuals = text.values()
       const {padding} = style
       if (!has_padding(padding)) {
         return labels.max_size()
@@ -953,8 +981,11 @@ export abstract class AxisView extends GuideRendererView {
         height = Math.max(height, size.height)
       }
       return {width, height}
-    })()
-    const extent = this.dimension == 0 ? size.height : size.width
+    }
+    const extent = Math.max(...texts.map((text) => {
+      const size = max_size(text)
+      return this.dimension == 0 ? size.height : size.width
+    }))
     const padding = 3
     return extent > 0 ? standoff + extent + padding : 0
   }
