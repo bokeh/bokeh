@@ -696,6 +696,23 @@ describe("core/has_props module", () => {
     })
   })
 
+  for (const kind of ["property", "model"] as const) {
+    it(`should recover change notifications after a ${kind} listener throws`, () => {
+      const obj = SubclassWithProps.create()
+      const signal = kind == "property" ? obj.properties.foo.change : obj.change
+      const reject = () => { throw new Error("rejected change") }
+      signal.connect(reject)
+      expect(() => { obj.foo = 1 }).to.throw(Error, "rejected change")
+      signal.disconnect(reject)
+
+      let changes = 0
+      obj.change.connect(() => changes++)
+      obj.foo = 2
+      obj.foo = 3
+      expect(changes).to.be.equal(2)
+    })
+  }
+
   describe("property signals", () => {
     it("should follow updates of plain properties", () => {
       const obj = SubclassWithProps.create({foo: 1})
