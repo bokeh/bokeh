@@ -149,7 +149,7 @@ export function is_geometry_records(value: unknown): value is GeometryRecords {
   return isArray(geometries) && isDict(data)
 }
 
-function coordinate_paths(geometry: GeometryValue): Position[][] {
+export function coordinate_paths(geometry: GeometryValue): Position[][] {
   if (geometry == null) {
     return []
   }

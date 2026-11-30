@@ -9,29 +9,52 @@ const {abs, max, min, sign, sqrt} = Math
  *  smoothstep fade range equals the skirt geometry extent. */
 export const POLYGON_AA_WIDTH = 0.75
 
-/** Split x/y coordinate arrays on non-finite values into rings (sub-paths).
- *  Each ring is a flat array of interleaved [x0, y0, x1, y1, ...] values. */
-export function split_rings(sx: Arrayable<number>, sy: Arrayable<number>): number[][] {
+/** Yield the half-open bounds of contiguous finite screen coordinates. */
+export function* ring_ranges(sx: Arrayable<number>, sy: Arrayable<number>): Iterable<[number, number]> {
   const n = min(sx.length, sy.length)
-  const rings: number[][] = []
-  let current_ring: number[] = []
-
+  let start = 0
   for (let i = 0; i < n; i++) {
-    const x = sx[i]
-    const y = sy[i]
-    if (!isFinite(x + y)) {
-      if (current_ring.length > 0) {
-        rings.push(current_ring)
-        current_ring = []
+    if (!isFinite(sx[i] + sy[i])) {
+      if (i > start) {
+        yield [start, i]
       }
-    } else {
-      current_ring.push(x, y)
+      start = i + 1
     }
   }
-  if (current_ring.length > 0) {
-    rings.push(current_ring)
+  if (n > start) {
+    yield [start, n]
   }
+}
 
+/** Vertex-average hover anchor, rather than an area-weighted centroid. */
+export function ring_center(x: Arrayable<number>, y: Arrayable<number>): [number, number] {
+  const length = min(x.length, y.length)
+  const closed = length > 1 && x[0] == x[length-1] && y[0] == y[length-1]
+  const n = length - Number(closed)
+  let sx = 0, sy = 0
+  for (let i = 0; i < n; i++) {
+    sx += x[i]
+    sy += y[i]
+  }
+  return [sx/n, sy/n]
+}
+
+/** Interleave paired axes without allocating intermediate coordinate tuples. */
+export function interleave_coordinates(x: Arrayable<number>, y: Arrayable<number>,
+    start: number = 0, end: number = min(x.length, y.length)): number[] {
+  const result: number[] = []
+  for (let i = start; i < end; i++) {
+    result.push(x[i], y[i])
+  }
+  return result
+}
+
+/** Split x/y coordinates into rings of interleaved x/y pairs. */
+export function split_rings(sx: Arrayable<number>, sy: Arrayable<number>): number[][] {
+  const rings: number[][] = []
+  for (const [start, end] of ring_ranges(sx, sy)) {
+    rings.push(interleave_coordinates(sx, sy, start, end))
+  }
   return rings
 }
 

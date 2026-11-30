@@ -1,10 +1,46 @@
-import type {RectGeometry} from "./geometry"
+import type {HitTestPoly, HitTestRect, RectGeometry} from "./geometry"
 import type {Arrayable} from "./types"
 import type {Selection} from "../models/selections/selection"
 
 const {cos, max, min, sin, sqrt} = Math
 
 export type HitTestResult = Selection | null
+
+export function rect_to_poly({sx0, sx1, sy0, sy1, greedy}: HitTestRect): HitTestPoly {
+  return {type: "poly", sx: [sx0, sx1, sx1, sx0], sy: [sy0, sy0, sy1, sy1], greedy}
+}
+
+export function hit_test_polygon_vertices(
+  candidates: Iterable<number>,
+  {sx, sy, greedy=false}: HitTestPoly,
+  rings: (i: number) => Iterable<{x: Arrayable<number>, y: Arrayable<number>}>,
+): number[] {
+  const indices: number[] = []
+
+  for (const i of candidates) {
+    let has_vertices = false
+    let hit = !greedy
+    outer: for (const {x, y} of rings(i)) {
+      const n = min(x.length, y.length)
+      for (let j = 0; j < n; j++) {
+        if (!isFinite(x[j] + y[j])) {
+          continue
+        }
+        has_vertices = true
+        const inside = point_in_poly(x[j], y[j], sx, sy)
+        if (inside == greedy) {
+          hit = greedy
+          break outer
+        }
+      }
+    }
+    if (has_vertices && hit) {
+      indices.push(i)
+    }
+  }
+
+  return indices
+}
 
 export function point_in_poly(x: number, y: number, px: Arrayable<number>, py: Arrayable<number>): boolean {
   let inside = false
@@ -65,21 +101,18 @@ export function dist_2_pts(p0: Point, p1: Point): number {
   return (p0.x - p1.x)**2 + (p0.y - p1.y)**2
 }
 
-export function dist_to_segment_squared(p: Point, v: Point, w: Point): number {
+/** Closest screen-space point on a segment, including its endpoints. */
+export function closest_point_on_segment(p: Point, v: Point, w: Point): Point {
   const l2 = dist_2_pts(v, w)
   if (l2 == 0) {
-    return dist_2_pts(p, v)
+    return v
   }
-  const t = ((p.x - v.x) * (w.x - v.x) + (p.y - v.y) * (w.y - v.y)) / l2
-  if (t < 0) {
-    return dist_2_pts(p, v)
-  }
-  if (t > 1) {
-    return dist_2_pts(p, w)
-  }
+  const t = max(0, min(1, ((p.x - v.x)*(w.x - v.x) + (p.y - v.y)*(w.y - v.y))/l2))
+  return {x: v.x + t*(w.x - v.x), y: v.y + t*(w.y - v.y)}
+}
 
-  const q = {x: v.x + t * (w.x - v.x), y: v.y + t * (w.y - v.y)}
-  return dist_2_pts(p, q)
+export function dist_to_segment_squared(p: Point, v: Point, w: Point): number {
+  return dist_2_pts(p, closest_point_on_segment(p, v, w))
 }
 
 export function dist_to_segment(p: Point, v: Point, w: Point): number {

@@ -692,7 +692,7 @@ function parse_date_string(value: string): number | null {
   return date.valueOf()
 }
 
-function convert_date_strings(array: Arrayable<unknown>, depth: number): Arrayable<unknown> {
+export function convert_date_strings(array: Arrayable<unknown>, depth: number): Arrayable<unknown> {
   if (depth == 0 && isTypedArray(array)) {
     return array
   }

@@ -363,7 +363,7 @@ export abstract class GlyphView extends DOMComponentView {
 
   protected _project_data(): void {}
 
-  private *_iter_visuals(): Generator<p.VectorSpec<unknown> | p.ScalarSpec<unknown>> {
+  protected *_iter_visuals(): Generator<p.VectorSpec<unknown> | p.ScalarSpec<unknown>> {
     for (const visual of this.visuals) {
       for (const prop of visual) {
         if (prop instanceof p.VectorSpec || prop instanceof p.ScalarSpec) {

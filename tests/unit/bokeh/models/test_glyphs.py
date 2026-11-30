@@ -369,6 +369,17 @@ def test_MultiLine() -> None:
     ], LINE, ["path_markings"])
 
 
+def test_Geometry() -> None:
+    glyph = m.Geometry()
+    assert glyph.geometry.value is None
+    check_line_properties(glyph)
+    check_fill_properties(glyph)
+    check_hatch_properties(glyph)
+    check_properties_existence(glyph, [
+        "geometry", "geometry_types", "size", "angle", "angle_units", "marker", "defs",
+    ], FILL, HATCH, LINE)
+
+
 def test_MultiPolygons() -> None:
     glyph = m.MultiPolygons()
     assert glyph.xs == field("xs")

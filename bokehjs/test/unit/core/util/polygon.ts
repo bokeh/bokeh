@@ -569,3 +569,11 @@ describe("polygon_utils", () => {
     })
   })
 })
+
+describe("ring hover anchors", () => {
+  it("counts the closing vertex once for closed GeoJSON rings", async () => {
+    const {ring_center} = await import("@bokehjs/core/util/polygon")
+    expect(ring_center([0, 4, 4, 0], [0, 0, 4, 4])).to.be.equal([2, 2])
+    expect(ring_center([0, 4, 4, 0, 0], [0, 0, 4, 4, 0])).to.be.equal([2, 2])
+  })
+})

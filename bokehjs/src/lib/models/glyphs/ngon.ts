@@ -1,7 +1,7 @@
 import {RadialGlyph, RadialGlyphView} from "./radial_glyph"
 import type {PointGeometry, PolyGeometry, RectGeometry, SpanGeometry} from "core/geometry"
 import {minmax2} from "core/util/arrayable"
-import {edge_intersection, point_in_poly, vertex_overlap} from "core/hittest"
+import {edge_intersection, point_in_poly, rect_to_poly, vertex_overlap} from "core/hittest"
 import * as p from "core/properties"
 import type {Arrayable} from "core/types"
 import type {Context2d} from "core/util/canvas"
@@ -148,10 +148,7 @@ export class NgonView extends RadialGlyphView {
   }
 
   protected override _hit_rect(geometry: RectGeometry): Selection {
-    const {sx0, sx1, sy0, sy1} = geometry
-    const sxs = [sx0, sx1, sx1, sx0]
-    const sys = [sy0, sy0, sy1, sy1]
-    return this._hit_poly({type: "poly", sx: sxs, sy: sys})
+    return this._hit_poly(rect_to_poly(geometry))
   }
 }
 

@@ -78,6 +78,9 @@ export type FlowMode = Infer<typeof FlowMode>
 export const FontStyle = Enum("normal", "italic", "bold", "bold italic")
 export type FontStyle = Infer<typeof FontStyle>
 
+export const GeometryFamily = Enum("point", "line", "polygon")
+export type GeometryFamily = Infer<typeof GeometryFamily>
+
 export const HatchPatternType = Enum(
   "blank", "dot", "ring", "horizontal_line", "vertical_line", "cross", "horizontal_dash",
   "vertical_dash", "spiral", "right_diagonal_line", "left_diagonal_line", "diagonal_cross",

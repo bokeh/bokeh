@@ -4,6 +4,7 @@ import {marker_funcs} from "./defs"
 import type {VectorVisuals} from "./defs"
 import type {Rect, KeyVal} from "core/types"
 import * as p from "core/properties"
+import * as k from "core/kinds"
 import * as u from "core/uniforms"
 import type {Context2d} from "core/util/canvas"
 import type {MultiMarkerGL} from "./webgl/multi_marker"
@@ -34,11 +35,7 @@ export class ScatterView extends MarkerView {
   }
 
   protected async _update_defs(): Promise<void> {
-    for (const cb of dict(this.model.defs).values()) {
-      if (cb instanceof CustomJS) {
-        await cb.compile()
-      }
-    }
+    await compile_custom_marker_defs(this.model.defs)
   }
 
   override connect_signals(): void {
@@ -114,12 +111,27 @@ export class ScatterView extends MarkerView {
 
 type CustomMarkerDef = SyncExecutableLike<Scatter, [{ctx: Context2d, i: number, r: number, visuals: VectorVisuals}], void | Path2D>
 
+export type CustomMarkerDefs = {
+  defs: p.Property<KeyVal<p.ExtMarkerType, CustomMarkerDef | CustomJS>>
+}
+
+export const CustomMarkerDefs: p.DefineOf<CustomMarkerDefs> = {
+  defs: [ k.KeyVal(p.ExtMarkerType, k.Or(k.Func(), k.Ref(CustomJS)) as any), {} ],
+}
+
+export async function compile_custom_marker_defs(defs: p.AttrsOf<CustomMarkerDefs>["defs"]): Promise<void> {
+  for (const definition of dict(defs).values()) {
+    if (definition instanceof CustomJS) {
+      await definition.compile()
+    }
+  }
+}
+
 export namespace Scatter {
   export type Attrs = p.AttrsOf<Props>
 
-  export type Props = Marker.Props & {
+  export type Props = Marker.Props & CustomMarkerDefs & {
     marker: p.MarkerSpec
-    defs: p.Property<KeyVal<p.ExtMarkerType, CustomMarkerDef | CustomJS>>
   }
 
   export type Visuals = Marker.Visuals
@@ -135,9 +147,9 @@ export class Scatter extends Marker {
 
   static {
     this.prototype.default_view = ScatterView
-    this.define<Scatter.Props>(({KeyVal, Or, Func, Ref}) => ({
+    this.define<Scatter.Props>({
       marker: [ p.MarkerSpec, {value: "circle"} ],
-      defs: [ KeyVal(p.ExtMarkerType, Or(Func(), Ref(CustomJS)) as any), {} ],
-    }))
+      ...CustomMarkerDefs,
+    })
   }
 }

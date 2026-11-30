@@ -157,6 +157,7 @@ describe("default model resolver", () => {
       "GMapOptions",
       "GMapPlot",
       "GeoJSONDataSource",
+      "Geometry",
       "GeometryDataSource",
       "GestureTool",
       "GlobalImportedStyleSheet",
