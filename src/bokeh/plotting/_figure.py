@@ -69,7 +69,7 @@ from ._plot import get_range, get_scale, process_axis_and_grid
 from ._stack import double_stack, single_stack
 from ._tools import process_active_tools, process_tools_arg
 from .contour import from_contour
-from .glyph_api import _MARKER_SHORTCUTS, GlyphAPI
+from .glyph_api import MARKER_SHORTCUTS, GlyphAPI
 
 if TYPE_CHECKING:
     from numpy.typing import ArrayLike
@@ -1053,7 +1053,7 @@ def markers() -> None:
     '''
     print("Available markers: \n\n - " + "\n - ".join(map(str, MarkerType)))
     print()
-    print("Shortcuts: \n\n" + "\n".join(f" {short!r}: {name}" for (short, name) in _MARKER_SHORTCUTS.items()))
+    print("Shortcuts: \n\n" + "\n".join(f" {short!r}: {name}" for (short, name) in MARKER_SHORTCUTS.items()))
 
 #-----------------------------------------------------------------------------
 # Dev API
@@ -1069,30 +1069,6 @@ class BaseFigureOptions(Options):
     Use ``None`` to create a plot without any tools and without the toolbar.
     This is equivalent to ``tools=[]`` combined with ``toolbar_location=None``,
     unless ``toolbar_location`` is given explicitly.
-    """)
-
-    x_minor_ticks = Either(Auto, Int, default="auto", help="""
-    Number of minor ticks between adjacent x-axis major ticks.
-    """)
-
-    y_minor_ticks = Either(Auto, Int, default="auto", help="""
-    Number of minor ticks between adjacent y-axis major ticks.
-    """)
-
-    x_axis_location = Nullable(Enum(VerticalLocation), default="below", help="""
-    Where the x-axis should be located.
-    """)
-
-    y_axis_location = Nullable(Enum(HorizontalLocation), default="left", help="""
-    Where the y-axis should be located.
-    """)
-
-    x_axis_label = Nullable(TextLike, default="", help="""
-    A label for the x-axis.
-    """)
-
-    y_axis_label = Nullable(TextLike, default="", help="""
-    A label for the y-axis.
     """)
 
     active_drag = Nullable(Either(Auto, String, Instance(Drag)), default="auto", help="""
@@ -1124,6 +1100,33 @@ class BaseFigureOptions(Options):
     and added.
     """)
 
+class CartesianFigureOptions(BaseFigureOptions):
+
+    x_minor_ticks = Either(Auto, Int, default="auto", help="""
+    Number of minor ticks between adjacent x-axis major ticks.
+    """)
+
+    y_minor_ticks = Either(Auto, Int, default="auto", help="""
+    Number of minor ticks between adjacent y-axis major ticks.
+    """)
+
+    x_axis_location = Nullable(Enum(VerticalLocation), default="below", help="""
+    Where the x-axis should be located.
+    """)
+
+    y_axis_location = Nullable(Enum(HorizontalLocation), default="left", help="""
+    Where the y-axis should be located.
+    """)
+
+    x_axis_label = Nullable(TextLike, default="", help="""
+    A label for the x-axis.
+    """)
+
+    y_axis_label = Nullable(TextLike, default="", help="""
+    A label for the y-axis.
+    """)
+
+
 RangeLike = Either(
     Instance(Range),
     Tuple(Float, Float),
@@ -1136,7 +1139,7 @@ RangeLike = Either(
 
 AxisInit = Nullable(Either(Auto, Enum(AxisType)))
 
-class FigureOptions(BaseFigureOptions):
+class FigureOptions(CartesianFigureOptions):
 
     x_range = RangeLike(default=InstanceDefault(DataRange1d), help="""
     Customize the x-range of the plot.

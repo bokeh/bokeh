@@ -47,6 +47,37 @@ export const LabelOverrides =
   )
 export type LabelOverrides = Infer<typeof LabelOverrides>
 
+type LabelViews = Map<string | number, BaseTextView>
+
+export async function init_label_overrides(parent: GuideRendererView, views: LabelViews, overrides: LabelOverrides): Promise<void> {
+  for (const view of views.values()) {
+    view.remove()
+  }
+  views.clear()
+  for (const [label, label_text] of dict(overrides)) {
+    const _label_text = isString(label_text) ? parse_delimited_string(label_text) : label_text
+    views.set(label, await build_view(_label_text, {parent}))
+  }
+}
+
+export function apply_label_overrides(ticks: number[], labels: GraphicsBox[], views: LabelViews): void {
+  const visited = new Set()
+  for (let i = 0; i < ticks.length; i++) {
+    const override = views.get(ticks[i])
+    if (override != null) {
+      visited.add(override)
+      labels[i] = override.graphics()
+    }
+  }
+
+  // XXX: make sure unused overrides don't prevent document idle
+  for (const label_view of views.values()) {
+    if (!visited.has(label_view)) {
+      (label_view as any)._has_finished = true
+    }
+  }
+}
+
 const {abs, cos, max, min, round, PI, sin} = Math
 
 export type Extents = {
@@ -322,10 +353,7 @@ export abstract class AxisView extends GuideRendererView {
   }
 
   protected async _init_major_labels(): Promise<void> {
-    for (const [label, label_text] of dict(this.model.major_label_overrides)) {
-      const _label_text = isString(label_text) ? parse_delimited_string(label_text) : label_text
-      this._major_label_views.set(label, await build_view(_label_text, {parent: this}))
-    }
+    await init_label_overrides(this, this._major_label_views, this.model.major_label_overrides)
   }
 
   protected _build_formatter_text_view(text: BaseText): Promise<BaseTextView> {
@@ -453,10 +481,6 @@ export abstract class AxisView extends GuideRendererView {
     })
 
     this.on_change(major_label_overrides, async () => {
-      for (const label_view of this._major_label_views.values()) {
-        label_view.remove()
-      }
-      this._major_label_views.clear()
       await this._init_major_labels()
     })
 
@@ -1113,23 +1137,7 @@ export abstract class AxisView extends GuideRendererView {
         this._formatter_text_views.delete(text)
       }
     }
-    const {_major_label_views} = this
-
-    const visited = new Set()
-    for (let i = 0; i < ticks.length; i++) {
-      const override = _major_label_views.get(ticks[i])
-      if (override != null) {
-        visited.add(override)
-        labels[i] = override.graphics()
-      }
-    }
-
-    // XXX: make sure unused overrides don't prevent document idle
-    for (const label_view of this._major_label_views.values()) {
-      if (!visited.has(label_view)) {
-        (label_view as any)._has_finished = true
-      }
-    }
+    apply_label_overrides(ticks, labels, this._major_label_views)
 
     return new GraphicsBoxes(labels)
   }

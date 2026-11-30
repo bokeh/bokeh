@@ -212,13 +212,14 @@ class Plot(LayoutDOM):
         # Want to pass selector that is a dictionary
         return Many(find(self.references(), selector))
 
-    def _axis(self, *sides: PlaceType) -> Many[Axis]:
-        return Many(
+    def _guides[T: Renderer](self, cls: type[T], *names: str) -> Many[T]:
+        """Collect owned guides in layout order without following model references."""
+        return Many(dict.fromkeys(
             obj
-            for side in sides
-            for obj in getattr(self, side, [])
-            if isinstance(obj, Axis)
-        )
+            for name in names or ("renderers", "above", "below", "left", "right", "center")
+            for obj in getattr(self, name)
+            if isinstance(obj, cls)
+        ))
 
     def _first[T](self, objects: Many[T], description: str, plural_accessor: str) -> T:
         first = objects.first
@@ -227,57 +228,6 @@ class Plot(LayoutDOM):
                 f"This plot has no {description}. Use plot.{plural_accessor} to access the collection, including when it is empty.",
             )
         return first
-
-    @property
-    def xaxis(self) -> Axis:
-        ''' The first :class:`~bokeh.models.axes.Axis` object for the x dimension.
-
-        Raises:
-            LookupError: if this plot has no x-axis. Use :attr:`xaxes` for optional access.
-
-        '''
-        return self._first(self.xaxes, "x-axis", "xaxes")
-
-    @property
-    def xaxes(self) -> Many[Axis]:
-        ''' Collection of :class:`~bokeh.models.axes.Axis` objects for the x dimension.
-
-        '''
-        return self._axis("above", "below")
-
-    @property
-    def yaxis(self) -> Axis:
-        ''' The first :class:`~bokeh.models.axes.Axis` object for the y dimension.
-
-        Raises:
-            LookupError: if this plot has no y-axis. Use :attr:`yaxes` for optional access.
-
-        '''
-        return self._first(self.yaxes, "y-axis", "yaxes")
-
-    @property
-    def yaxes(self) -> Many[Axis]:
-        ''' Collection of :class:`~bokeh.models.axes.Axis` objects for the y dimension.
-
-        '''
-        return self._axis("left", "right")
-
-    @property
-    def axis(self) -> Axis:
-        ''' The first :class:`~bokeh.models.axes.Axis` object.
-
-        Raises:
-            LookupError: if this plot has no axes. Use :attr:`axes` for optional access.
-
-        '''
-        return self._first(self.axes, "axis", "axes")
-
-    @property
-    def axes(self) -> Many[Axis]:
-        ''' Collection of all :class:`~bokeh.models.axes.Axis` objects.
-
-        '''
-        return self._axis("above", "below", "left", "right")
 
     @property
     def legend(self) -> Legend:
@@ -317,65 +267,6 @@ class Plot(LayoutDOM):
 
         '''
         return Many(obj for obj in self.tools if isinstance(obj, HoverTool))
-
-    def _grids(self, *dimensions: Literal[0, 1]) -> Many[Grid]:
-        return Many(
-            obj
-            for dimension in dimensions
-            for obj in self.center
-            if isinstance(obj, Grid) and obj.dimension == dimension
-        )
-
-    @property
-    def xgrid(self) -> Grid:
-        ''' The first :class:`~bokeh.models.grids.Grid` object for the x dimension.
-
-        Raises:
-            LookupError: if this plot has no x-grid. Use :attr:`xgrids` for optional access.
-
-        '''
-        return self._first(self.xgrids, "x-grid", "xgrids")
-
-    @property
-    def xgrids(self) -> Many[Grid]:
-        ''' Collection of :class:`~bokeh.models.grids.Grid` objects for the x dimension.
-
-        '''
-        return self._grids(0)
-
-    @property
-    def ygrid(self) -> Grid:
-        ''' The first :class:`~bokeh.models.grids.Grid` object for the y dimension.
-
-        Raises:
-            LookupError: if this plot has no y-grid. Use :attr:`ygrids` for optional access.
-
-        '''
-        return self._first(self.ygrids, "y-grid", "ygrids")
-
-    @property
-    def ygrids(self) -> Many[Grid]:
-        ''' Collection of :class:`~bokeh.models.grids.Grid` objects for the y dimension.
-
-        '''
-        return self._grids(1)
-
-    @property
-    def grid(self) -> Grid:
-        ''' The first :class:`~bokeh.models.grids.Grid` object.
-
-        Raises:
-            LookupError: if this plot has no grids. Use :attr:`grids` for optional access.
-
-        '''
-        return self._first(self.grids, "grid", "grids")
-
-    @property
-    def grids(self) -> Many[Grid]:
-        ''' Collection of all :class:`~bokeh.models.grids.Grid` objects.
-
-        '''
-        return self._grids(0, 1)
 
     @property
     def tools(self) -> list[Tool | ToolProxy]:
@@ -822,6 +713,119 @@ class XYPlot(Plot):
     Use this model for low-level Cartesian plotting, or use
     :class:`~bokeh.plotting.figure` for the plotting API.
     """
+
+    def _axis(self, *sides: PlaceType) -> Many[Axis]:
+        return self._guides(Axis, *sides)
+
+    @property
+    def xaxis(self) -> Axis:
+        ''' The first :class:`~bokeh.models.axes.Axis` object for the x dimension.
+
+        Raises:
+            LookupError: if this plot has no x-axis. Use :attr:`xaxes` for optional access.
+
+        '''
+        return self._first(self.xaxes, "x-axis", "xaxes")
+
+    @property
+    def xaxes(self) -> Many[Axis]:
+        ''' Collection of :class:`~bokeh.models.axes.Axis` objects for the x dimension.
+
+        '''
+        return self._axis("above", "below")
+
+    @property
+    def yaxis(self) -> Axis:
+        ''' The first :class:`~bokeh.models.axes.Axis` object for the y dimension.
+
+        Raises:
+            LookupError: if this plot has no y-axis. Use :attr:`yaxes` for optional access.
+
+        '''
+        return self._first(self.yaxes, "y-axis", "yaxes")
+
+    @property
+    def yaxes(self) -> Many[Axis]:
+        ''' Collection of :class:`~bokeh.models.axes.Axis` objects for the y dimension.
+
+        '''
+        return self._axis("left", "right")
+
+    @property
+    def axis(self) -> Axis:
+        ''' The first :class:`~bokeh.models.axes.Axis` object.
+
+        Raises:
+            LookupError: if this plot has no axes. Use :attr:`axes` for optional access.
+
+        '''
+        return self._first(self.axes, "axis", "axes")
+
+    @property
+    def axes(self) -> Many[Axis]:
+        ''' Collection of all :class:`~bokeh.models.axes.Axis` objects.
+
+        '''
+        return self._axis("above", "below", "left", "right")
+
+    def _grids(self, *dimensions: Literal[0, 1]) -> Many[Grid]:
+        return Many(
+            obj
+            for dimension in dimensions
+            for obj in self._guides(Grid, "center")
+            if obj.dimension == dimension
+        )
+
+    @property
+    def xgrid(self) -> Grid:
+        ''' The first :class:`~bokeh.models.grids.Grid` object for the x dimension.
+
+        Raises:
+            LookupError: if this plot has no x-grid. Use :attr:`xgrids` for optional access.
+
+        '''
+        return self._first(self.xgrids, "x-grid", "xgrids")
+
+    @property
+    def xgrids(self) -> Many[Grid]:
+        ''' Collection of :class:`~bokeh.models.grids.Grid` objects for the x dimension.
+
+        '''
+        return self._grids(0)
+
+    @property
+    def ygrid(self) -> Grid:
+        ''' The first :class:`~bokeh.models.grids.Grid` object for the y dimension.
+
+        Raises:
+            LookupError: if this plot has no y-grid. Use :attr:`ygrids` for optional access.
+
+        '''
+        return self._first(self.ygrids, "y-grid", "ygrids")
+
+    @property
+    def ygrids(self) -> Many[Grid]:
+        ''' Collection of :class:`~bokeh.models.grids.Grid` objects for the y dimension.
+
+        '''
+        return self._grids(1)
+
+    @property
+    def grid(self) -> Grid:
+        ''' The first :class:`~bokeh.models.grids.Grid` object.
+
+        Raises:
+            LookupError: if this plot has no grids. Use :attr:`grids` for optional access.
+
+        '''
+        return self._first(self.grids, "grid", "grids")
+
+    @property
+    def grids(self) -> Many[Grid]:
+        ''' Collection of all :class:`~bokeh.models.grids.Grid` objects.
+
+        '''
+        return self._grids(0, 1)
 
     def add_tile(self, tile_source: TileSource | xyzservices.TileProvider | str, retina: bool = False, **kwargs: Any) -> TileRenderer:
         ''' Adds new ``TileRenderer`` into ``Plot.renderers``

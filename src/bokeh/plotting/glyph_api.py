@@ -107,7 +107,7 @@ __all__ = (
 # Dev API
 #-----------------------------------------------------------------------------
 
-_MARKER_SHORTCUTS = {
+MARKER_SHORTCUTS = {
     "*"  : "asterisk",
     "+"  : "cross",
     "o"  : "circle",
@@ -124,8 +124,8 @@ _MARKER_SHORTCUTS = {
 
 def _resolve_marker_shortcut(kwargs: dict[str, Any]) -> None:
     marker = kwargs.get("marker")
-    if isinstance(marker, str) and marker in _MARKER_SHORTCUTS:
-        kwargs["marker"] = _MARKER_SHORTCUTS[marker]
+    if isinstance(marker, str) and marker in MARKER_SHORTCUTS:
+        kwargs["marker"] = MARKER_SHORTCUTS[marker]
 
 class GlyphAPI:
     """ Convenience API for bundling glyph renderers. """

@@ -257,10 +257,10 @@ export type VSpanArgs         = GlyphArgs<VSpan.Props>         & AuxLine
 export type VStripArgs        = GlyphArgs<VStrip.Props>        & AuxLine & AuxFill & AuxHatch
 export type WedgeArgs         = GlyphArgs<Wedge.Props>         & AuxLine & AuxFill & AuxHatch
 
-type GlyphSource = AuxGlyph["source"]
-type SourceOf<Source extends GlyphSource> = Source extends IndexedDataSource ? Source : ColumnDataSource
+export type GlyphSource = AuxGlyph["source"]
+export type SourceOf<Source extends GlyphSource> = Source extends IndexedDataSource ? Source : ColumnDataSource
 
-type GlyphOptions<Args, Source extends GlyphSource> = Partial<Args> & {
+export type GlyphOptions<Args, Source extends GlyphSource> = Partial<Args> & {
   source?: Source
 }
 

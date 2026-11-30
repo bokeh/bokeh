@@ -596,6 +596,16 @@ class TestPlotPluralAccessors:
         assert len(plot.axes) == 2
         assert len(plot.grids) == 2
 
+    def test_axes_and_grids_only_include_owned_guides(self) -> None:
+        plot = figure()
+        foreign = figure()
+        plot.js_on_change("title", CustomJS(args=dict(foreign=foreign), code=""))
+
+        assert list(plot.axes) == [plot.xaxis, plot.yaxis]
+        assert list(plot.grids) == [plot.xgrid, plot.ygrid]
+        assert foreign.xaxis not in plot.axes
+        assert foreign.xgrid not in plot.grids
+
     def test_select_returns_many(self) -> None:
         plot = figure()
 

@@ -27,7 +27,7 @@ from ..models import (
     MercatorTickFormatter,
     Range1d,
 )
-from ._figure import BaseFigureOptions
+from ._figure import CartesianFigureOptions
 from ._plot import _get_num_minor_ticks
 from ._tools import process_active_tools, process_tools_arg
 from .glyph_api import GlyphAPI
@@ -137,7 +137,7 @@ def gmap(google_api_key: str, map_options: GMapOptions, **kwargs: Any) -> GMap:
 # Dev API
 #-----------------------------------------------------------------------------
 
-class GMapFigureOptions(BaseFigureOptions):
+class GMapFigureOptions(CartesianFigureOptions):
     pass
 
 #-----------------------------------------------------------------------------
