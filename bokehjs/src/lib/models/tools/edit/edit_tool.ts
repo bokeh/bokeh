@@ -132,15 +132,17 @@ export abstract class EditToolView extends GestureToolView<XYPlotView> {
       return
     }
     const [bx, by] = this._basepoint
+    // Clamp the pointer to the frame. Otherwise the base point would keep
+    // following the cursor outside of the frame while the points stay put,
+    // leaving them permanently offset from the cursor once it comes back.
+    const {x0, x1, y0, y1} = this.plot_view.frame.bbox
+    const sx = Math.min(Math.max(ev.sx, x0), x1)
+    const sy = Math.min(Math.max(ev.sy, y0), y1)
     // Apply the movement in screen space, so that it is correct for
     // non-linear (e.g. log) scales, where a constant data-space delta does
     // not correspond to a constant on-screen displacement.
-    const [dsx, dsy] = [ev.sx - bx, ev.sy - by]
+    const [dsx, dsy] = [sx - bx, sy - by]
     for (const renderer of renderers) {
-      // Skip if the pointer is outside of the frame
-      if (this._map_drag(ev.sx, ev.sy, renderer) == null) {
-        continue
-      }
       const renderer_view = this.plot_view.views.find_one(renderer)
       if (renderer_view == null) {
         continue
@@ -164,7 +166,7 @@ export abstract class EditToolView extends GestureToolView<XYPlotView> {
       }
       cds.change.emit()
     }
-    this._basepoint = [ev.sx, ev.sy]
+    this._basepoint = [sx, sy]
   }
 
   _pad_empty_columns(cds: ColumnarDataSource, coord_columns: (string | null)[]): void {
