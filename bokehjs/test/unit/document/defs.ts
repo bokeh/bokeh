@@ -220,6 +220,7 @@ describe("document/defs module", () => {
       expect(some4).to.be.instanceof(Some3)
 
       const model_props = [
+        "user_data",
         "name",
         "_js_property_callbacks",
         "_js_property_callback_policies",
@@ -227,7 +228,6 @@ describe("document/defs module", () => {
         "_subscribed_changes",
         "_subscribed_events",
         "syncable",
-        "user_data",
       ]
 
       const cds_props = [

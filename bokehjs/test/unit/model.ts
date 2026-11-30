@@ -81,6 +81,7 @@ describe("Model objects", () => {
 
       const m = Some0Model.create()
       expect(m.user_data).to.be.null
+      expect(() => m.setv({user_data: Some0Model.create() as any})).to.throw()
 
       const params = Params.create()
       m.user_data = params
