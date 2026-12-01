@@ -4,7 +4,7 @@ import pixelmatch from "pixelmatch"
 import {expect, expect_instanceof, expect_not_null} from "#framework/assertions"
 import {display, fig, row} from "#framework/layouts"
 import {expect_pixel} from "#framework/pixels"
-import {restorable} from "#framework/util"
+import {restorable, spy_instance} from "#framework/util"
 import {PlotActions, actions, xy, line, tap, mouse_click, scroll_up, scroll_down, show_context_menu} from "#framework/interactive"
 import {convert_to_uint32_palette} from "@bokehjs/models/mappers/color_mapper"
 import type {XYPlotView} from "@bokehjs/models/plots/xy_plot_canvas"
@@ -844,13 +844,9 @@ describe("Bug", () => {
         renderers: [osm],
       })
 
-      const spy = sinon.spy(osm_source, "get_tiles_by_extent")
-      try {
-        await display(p, [250, 250], box(200, 200))
-        expect(spy.called).to.be.false
-      } finally {
-        spy.restore()
-      }
+      using spy = spy_instance(osm_source, "get_tiles_by_extent")
+      await display(p, [250, 250], box(200, 200))
+      expect(spy.called).to.be.false
     })
   })
 

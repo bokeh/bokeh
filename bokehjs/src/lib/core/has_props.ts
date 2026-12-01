@@ -962,6 +962,10 @@ function instantiate<T extends HasProps>(cls: HasPropsClass<T>, attrs: AttrsLike
   try {
     const instance = Reflect.construct(cls, [attrs]) as T
     assert(instance instanceof HasProps)
+    // Don't allow adding attributes that aren't properties or fields of models, which
+    // usually are mistakes, e.g. `div.txt = "..."` instead of `div.text = "..."`, that
+    // would be silently ignored otherwise. Use `Model.user_data` to store custom data.
+    Object.preventExtensions(instance)
     return instance
   } finally {
     const popped = construction_stack.pop()

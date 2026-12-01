@@ -1,6 +1,6 @@
 import {expect} from "#framework/assertions"
-import * as sinon from "sinon"
 
+import {Callback} from "@bokehjs/models/callbacks/callback"
 import {CustomJS} from "@bokehjs/models/callbacks/customjs"
 import {DataModel, Model} from "@bokehjs/model"
 import type {CallbackPolicy} from "@bokehjs/model"
@@ -67,6 +67,19 @@ class Some1Model extends Model {
   }
 }
 
+/**
+ * Records executions, because models don't allow stubbing methods of instances.
+ */
+class RecordingCallback extends Callback {
+  calls: number = 0
+  on_execute: (model: Some0Model) => void = () => {}
+
+  override async execute(cb_obj: unknown): Promise<void> {
+    this.calls += 1
+    this.on_execute(cb_obj as Some0Model)
+  }
+}
+
 describe("Model objects", () => {
 
   describe("default creation", () => {
@@ -115,14 +128,9 @@ describe("Model objects", () => {
     })
 
     it("should execute on property changes", () => {
-      // unfortunately spy does not seem to have per-instance
-      // resolution. This is the best test I could make work.
-
       const cb1 = CustomJS.create({code: ""})
       const cb2 = CustomJS.create({code: ""})
-      const cb3 = CustomJS.create({code: ""})
-
-      const spy = sinon.spy(cb3, "execute")
+      const cb3 = RecordingCallback.create()
 
       const m = Some0Model.create({
         _js_property_callbacks: {
@@ -132,21 +140,17 @@ describe("Model objects", () => {
       })
 
       // check the correct number of calls for m.foo change
-      expect(spy.called).to.be.false
+      expect(cb3.calls).to.be.equal(0)
       m.foo = true
-      expect(spy.callCount).to.be.equal(0)
+      expect(cb3.calls).to.be.equal(0)
 
       // check the correct number of calls for m.bar change
-      spy.resetHistory()
-      expect(spy.called).to.be.false
       m.bar = "test"
-      expect(spy.callCount).to.be.equal(1)
+      expect(cb3.calls).to.be.equal(1)
 
       // check the correct number of calls for m.baz change
-      spy.resetHistory()
-      expect(spy.called).to.be.false
       m.baz = 10
-      expect(spy.callCount).to.be.equal(0)
+      expect(cb3.calls).to.be.equal(1)
     })
 
     it("should retain serialized callbacks in the document model graph", () => {
@@ -160,11 +164,11 @@ describe("Model objects", () => {
     })
 
     it("should throttle with leading and trailing callbacks", async () => {
-      const callback = CustomJS.create({code: ""})
+      const callback = RecordingCallback.create()
       const values: number[] = []
-      sinon.stub(callback, "execute").callsFake(async (model) => {
-        values.push((model as Some0Model).baz)
-      })
+      callback.on_execute = (model) => {
+        values.push(model.baz)
+      }
       const _js_property_callback_policies = new Map([
         ["change:baz", new Map([[callback.id, [["throttle", 40] as CallbackPolicy]]])],
       ])
@@ -183,11 +187,11 @@ describe("Model objects", () => {
     })
 
     it("should debounce callbacks until changes settle", async () => {
-      const callback = CustomJS.create({code: ""})
+      const callback = RecordingCallback.create()
       const values: number[] = []
-      sinon.stub(callback, "execute").callsFake(async (model) => {
-        values.push((model as Some0Model).baz)
-      })
+      callback.on_execute = (model) => {
+        values.push(model.baz)
+      }
       const _js_property_callback_policies = new Map([
         ["change:baz", new Map([[callback.id, [["debounce", 40] as CallbackPolicy]]])],
       ])
@@ -206,11 +210,11 @@ describe("Model objects", () => {
     })
 
     it("should defer committed callbacks during an interaction", () => {
-      const callback = CustomJS.create({code: ""})
+      const callback = RecordingCallback.create()
       const values: number[] = []
-      sinon.stub(callback, "execute").callsFake(async (model) => {
-        values.push((model as Some0Model).baz)
-      })
+      callback.on_execute = (model) => {
+        values.push(model.baz)
+      }
       const _js_property_callback_policies = new Map([
         ["change:baz", new Map([[callback.id, [["committed", null] as CallbackPolicy]]])],
       ])
@@ -231,16 +235,16 @@ describe("Model objects", () => {
     })
 
     it("should preserve pending callbacks when an unrelated registration is removed", async () => {
-      const committed = CustomJS.create({code: ""})
-      const unrelated = CustomJS.create({code: ""})
+      const committed = RecordingCallback.create()
+      const unrelated = RecordingCallback.create()
       const values: number[] = []
       const unrelated_values: boolean[] = []
-      sinon.stub(committed, "execute").callsFake(async (model) => {
-        values.push((model as Some0Model).baz)
-      })
-      sinon.stub(unrelated, "execute").callsFake(async (model) => {
-        unrelated_values.push((model as Some0Model).foo)
-      })
+      committed.on_execute = (model) => {
+        values.push(model.baz)
+      }
+      unrelated.on_execute = (model) => {
+        unrelated_values.push(model.foo)
+      }
       const m = Some0Model.create({
         _js_property_callback_policies: new Map([
           ["change:baz", new Map([[committed.id, [["committed", null] as CallbackPolicy]]])],
@@ -271,11 +275,11 @@ describe("Model objects", () => {
     })
 
     it("should flush only the removed interval of the same policy kind", () => {
-      const callback = CustomJS.create({code: ""})
+      const callback = RecordingCallback.create()
       const values: number[] = []
-      sinon.stub(callback, "execute").callsFake(async (model) => {
-        values.push((model as Some0Model).baz)
-      })
+      callback.on_execute = (model) => {
+        values.push(model.baz)
+      }
       const m = Some0Model.create({
         _js_property_callback_policies: new Map([[
           "change:baz",
@@ -299,15 +303,15 @@ describe("Model objects", () => {
     })
 
     it("should flush only committed callbacks when an interaction finishes", async () => {
-      const debounced = CustomJS.create({code: ""})
-      const committed = CustomJS.create({code: ""})
+      const debounced = RecordingCallback.create()
+      const committed = RecordingCallback.create()
       const values: string[] = []
-      sinon.stub(debounced, "execute").callsFake(async (model) => {
-        values.push(`debounced:${(model as Some0Model).baz}`)
-      })
-      sinon.stub(committed, "execute").callsFake(async (model) => {
-        values.push(`committed:${(model as Some0Model).baz}`)
-      })
+      debounced.on_execute = (model) => {
+        values.push(`debounced:${model.baz}`)
+      }
+      committed.on_execute = (model) => {
+        values.push(`committed:${model.baz}`)
+      }
       const _js_property_callback_policies = new Map([
         ["change:baz", new Map([
           [debounced.id, [["debounce", 40] as CallbackPolicy]],
@@ -348,15 +352,15 @@ describe("Model objects", () => {
     })
 
     it("should apply different policies to callbacks on the same property", () => {
-      const immediate = CustomJS.create({code: ""})
-      const committed = CustomJS.create({code: ""})
+      const immediate = RecordingCallback.create()
+      const committed = RecordingCallback.create()
       const values: string[] = []
-      sinon.stub(immediate, "execute").callsFake(async (model) => {
-        values.push(`immediate:${(model as Some0Model).baz}`)
-      })
-      sinon.stub(committed, "execute").callsFake(async (model) => {
-        values.push(`committed:${(model as Some0Model).baz}`)
-      })
+      immediate.on_execute = (model) => {
+        values.push(`immediate:${model.baz}`)
+      }
+      committed.on_execute = (model) => {
+        values.push(`committed:${model.baz}`)
+      }
       const _js_property_callback_policies = new Map([
         ["change:baz", new Map([[committed.id, [["committed", null] as CallbackPolicy]]])],
       ])
@@ -376,11 +380,11 @@ describe("Model objects", () => {
     })
 
     it("should apply different policies to the same callback", () => {
-      const callback = CustomJS.create({code: ""})
+      const callback = RecordingCallback.create()
       const values: number[] = []
-      sinon.stub(callback, "execute").callsFake(async (model) => {
-        values.push((model as Some0Model).baz)
-      })
+      callback.on_execute = (model) => {
+        values.push(model.baz)
+      }
       const _js_property_callback_policies = new Map([
         ["change:baz", new Map([[callback.id, [
           ["immediate", null] as CallbackPolicy,
@@ -403,11 +407,11 @@ describe("Model objects", () => {
     })
 
     it("should flush a pending callback when its policy is removed", () => {
-      const callback = CustomJS.create({code: ""})
+      const callback = RecordingCallback.create()
       const values: number[] = []
-      sinon.stub(callback, "execute").callsFake(async (model) => {
-        values.push((model as Some0Model).baz)
-      })
+      callback.on_execute = (model) => {
+        values.push(model.baz)
+      }
       const _js_property_callback_policies = new Map([
         ["change:baz", new Map([[callback.id, [["debounce", 1000] as CallbackPolicy]]])],
       ])
@@ -423,11 +427,11 @@ describe("Model objects", () => {
     })
 
     it("should debounce server-originated changes as well", async () => {
-      const callback = CustomJS.create({code: ""})
+      const callback = RecordingCallback.create()
       const values: number[] = []
-      sinon.stub(callback, "execute").callsFake(async (model) => {
-        values.push((model as Some0Model).baz)
-      })
+      callback.on_execute = (model) => {
+        values.push(model.baz)
+      }
       const _js_property_callback_policies = new Map([
         ["change:baz", new Map([[callback.id, [["debounce", 40] as CallbackPolicy]]])],
       ])
