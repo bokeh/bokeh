@@ -141,6 +141,20 @@ describe("CustomJS", () => {
       expect(() => cb.execute_sync(rng)).to.throw(TypeError, /'strat' isn't a property of Range1d\(/)
     })
 
+    it("should explain failures to add attributes to models in promises returned from execute_sync()", async () => {
+      const rng = Range1d.create()
+      const cb = CustomJS.create({code: "return (async () => { cb_obj.strat = 10 })()"})
+      await cb.compile()
+      const result = cb.execute_sync(rng)
+      expect_instanceof(result, Promise)
+      const error = await rejection(result)
+      expect_instanceof(error, TypeError)
+      expect(error.message).to.be.equal(
+        `Cannot add property strat, object is not extensible in ${cb}. Note that models don't allow adding attributes ` +
+        `that aren't their properties (e.g. 'strat' isn't a property of ${rng}), use Model.user_data to store custom data.`,
+      )
+    })
+
     it("should not change other errors", async () => {
       // All models passed to the callback have the property, so it's not about them.
       const frozen = Object.freeze({})

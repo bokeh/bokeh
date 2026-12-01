@@ -132,14 +132,23 @@ export class CustomJS extends Callback {
     }
     const {func, module} = this._state
     const context = {index}
-    try {
-      if (module) {
-        return func(to_object(this.args), obj, data, context)
-      } else {
-        return func.call(obj, obj, data, context)
+    const result = (() => {
+      try {
+        if (module) {
+          return func(to_object(this.args), obj, data, context)
+        } else {
+          return func.call(obj, obj, data, context)
+        }
+      } catch (error) {
+        throw this._explain(error, obj)
       }
-    } catch (error) {
-      throw this._explain(error, obj)
+    })()
+    if (result instanceof Promise) {
+      return result.catch((error: unknown) => {
+        throw this._explain(error, obj)
+      })
+    } else {
+      return result
     }
   }
 
