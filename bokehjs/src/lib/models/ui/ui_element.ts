@@ -36,12 +36,7 @@ export abstract class UIElementView extends StyledElementView {
    * to. This skips views that only host this view, like renderers or tools.
    */
   get ui_parent(): UIElementView | null {
-    for (let view = this.parent; view != null; view = view.parent) {
-      if (view instanceof UIElementView) {
-        return view
-      }
-    }
-    return null
+    return this.nearest_parent((view) => view instanceof UIElementView)
   }
 
   protected readonly display = new InlineStyleSheet("", "display")
