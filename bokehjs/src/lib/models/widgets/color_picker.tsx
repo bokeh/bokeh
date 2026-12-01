@@ -13,7 +13,7 @@ export class ColorPickerView extends InputWidgetView {
 
   override component(): VNode {
     const {name, color} = this.values
-    const {disabled} = this.signals
+    const disabled = this.is_disabled.value
     const InputLayout = this._input_layout
     return (
       <InputLayout>

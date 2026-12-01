@@ -2,6 +2,7 @@ import {expect} from "#framework/assertions"
 import {display} from "#framework/layouts"
 
 import {UIElement, UIElementView} from "@bokehjs/models/ui/ui_element"
+import {Column} from "@bokehjs/models/layouts/column"
 import type * as p from "@bokehjs/core/properties"
 
 class EffectProbeView extends UIElementView {
@@ -67,6 +68,25 @@ describe("DOMView", () => {
       probe.value = 2
       expect(view.runs).to.be.equal([1])
       expect(view.cleanups).to.be.equal([1])
+    })
+  })
+
+  describe("should support is_disabled", () => {
+    it("which is false by default", async () => {
+      const probe = EffectProbe.create()
+      const {view} = await display(probe, null)
+      expect(view.is_disabled.value).to.be.false
+    })
+
+    it("which follows the nearest DOM view ancestor", async () => {
+      const probe = EffectProbe.create()
+      const column = Column.create({children: [probe], disabled: true})
+      const {view} = await display(column, null)
+      const probe_view = view.owner.get_one(probe)
+      expect(probe_view.is_disabled.value).to.be.true
+
+      column.disabled = false
+      expect(probe_view.is_disabled.value).to.be.false
     })
   })
 })

@@ -10,13 +10,20 @@ export abstract class WidgetView extends LayoutDOMView {
   declare readonly signals: p.SignalsOf<Widget.Props>
   declare readonly values: Widget.Attrs
 
-  protected *disabled_controls(): Iterable<HTMLElement & {disabled: boolean}> {}
+  /**
+   * Controls (not rendered with virtual DOM) to be disabled when this view is
+   * disabled (see `is_disabled`). Controls that weren't rendered yet are skipped.
+   */
+  protected *disabled_controls(): Iterable<(HTMLElement & {disabled: boolean}) | undefined> {}
 
   override connect_signals(): void {
     super.connect_signals()
-    this.connect(this.disabled, (disabled) => {
+    this.effect(() => {
+      const disabled = this.is_disabled.value
       for (const el of this.disabled_controls()) {
-        toggle_attribute(el, "disabled", disabled)
+        if (el != null) {
+          toggle_attribute(el, "disabled", disabled)
+        }
       }
     })
   }

@@ -31,7 +31,8 @@ export class ProgressView extends IndicatorView {
   }
 
   override component(): VNode {
-    const {mode, label, reversed, orientation, disabled, label_location, description} = this.signals
+    const {mode, label, reversed, orientation, label_location, description} = this.signals
+    const disabled = this.is_disabled.value
 
     const {min, max, value} = this.values
 
@@ -40,7 +41,7 @@ export class ProgressView extends IndicatorView {
     const percent = index/total*100
     const indeterminate = mode.value == "indeterminate" || !isFinite(percent)
 
-    const disabled_cls = disabled.value ? progress_css.disabled : null
+    const disabled_cls = disabled ? progress_css.disabled : null
     const reversed_cls = reversed.value ? progress_css.reversed : null
     const horizontal_cls = orientation.value == "horizontal" ? progress_css.horizontal : null
     const vertical_cls = orientation.value == "vertical" ? progress_css.vertical : null

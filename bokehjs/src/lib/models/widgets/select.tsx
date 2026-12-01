@@ -95,7 +95,7 @@ export class SelectView extends InputWidgetView {
 
   override component(): VNode {
     const {name} = this.values
-    const {disabled} = this.signals
+    const disabled = this.is_disabled.value
     const {selected_value} = this
 
     const InputLayout = this._input_layout

@@ -13,7 +13,8 @@ import core_css from "styles/core.css"
 
 import type {VNode, ContainerNode} from "preact"
 import {render, h} from "preact"
-import {effect} from "@preact/signals"
+import type {ReadonlySignal} from "@preact/signals"
+import {effect, computed} from "@preact/signals"
 
 export const bokeh_element = Symbol("bokeh_element")
 
@@ -53,6 +54,34 @@ export abstract class DOMView extends View {
     this.el.remove()
     super.remove()
   }
+
+  /**
+   * Whether this view is disabled by itself, regardless of its ancestors,
+   * e.g. by its model's `disabled` property. Subclasses define what it means
+   * for them. It's evaluated within `is_disabled`, so it should be based on
+   * signals (e.g. `this.values`) to keep `is_disabled` up to date.
+   */
+  protected get is_self_disabled(): boolean {
+    return false
+  }
+
+  /**
+   * Whether the nearest DOM view ancestor (e.g. a `GroupBox`) is disabled.
+   * Like `is_self_disabled`, it's tracked when evaluated within an effect.
+   */
+  protected get is_parent_disabled(): boolean {
+    const parent = this.nearest_parent((view) => view instanceof DOMView)
+    return parent?.is_disabled.value ?? false
+  }
+
+  /**
+   * Whether this view is disabled, either by itself (see `is_self_disabled`)
+   * or because its nearest DOM view ancestor is disabled (see `is_parent_disabled`).
+   * Views should render their disabled state based on this.
+   */
+  readonly is_disabled: ReadonlySignal<boolean> = computed((): boolean => {
+    return this.is_self_disabled || this.is_parent_disabled
+  })
 
   private readonly _effect_disposers: (() => void)[] = []
 

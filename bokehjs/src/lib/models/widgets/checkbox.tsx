@@ -17,7 +17,8 @@ export class CheckboxView extends ToggleInputView {
   }
 
   override component(): VNode {
-    const {label, disabled} = this.signals
+    const {label} = this.signals
+    const disabled = this.is_disabled.value
     const {active} = this.values
     const active_value = active ?? false
     const aria_checked = active_value ? "true" : "false"

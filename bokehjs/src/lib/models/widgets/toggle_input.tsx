@@ -15,7 +15,8 @@ export abstract class ToggleInputView extends WidgetView {
   }
 
   protected _toggle_active(): void {
-    const {active, disabled, tri_state} = this.model
+    const {active, tri_state} = this.model
+    const disabled = this.is_disabled.peek()
     const is_indeterminate = active === null
     const new_active = active != null ? !active : true
     if (!is_indeterminate) {

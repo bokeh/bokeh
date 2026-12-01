@@ -49,7 +49,8 @@ export class NumericInputView extends InputWidgetView {
   protected _buttons?(): VNode
 
   override component(): VNode {
-    const {disabled, placeholder} = this.signals
+    const {placeholder} = this.signals
+    const disabled = this.is_disabled.value
     const {name, mode} = this.values
     const {format_value} = this
 

@@ -22,7 +22,8 @@ export abstract class ToggleButtonGroupView extends OrientedControlView {
   readonly active_indices: ReadonlySignal<Set<number>>
 
   override component(): VNode {
-    const {orientation, labels, button_type, disabled} = this.signals
+    const {orientation, labels, button_type} = this.signals
+    const disabled = this.is_disabled.value
 
     const buttons = labels.value.map((label, i) => {
       return (

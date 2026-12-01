@@ -1,0 +1,50 @@
+import {expect} from "#framework/assertions"
+import {display} from "#framework/layouts"
+
+import {Column} from "@bokehjs/models/layouts/column"
+import {Row} from "@bokehjs/models/layouts/row"
+import {GroupBox} from "@bokehjs/models/layouts/group_box"
+import {Button} from "@bokehjs/models/widgets/button"
+
+describe("LayoutDOMView", () => {
+  describe("should support is_disabled", () => {
+    it("which follows own disabled property and all ancestors", async () => {
+      const button = Button.create({label: "Button"})
+      const row = Row.create({children: [button]})
+      const group_box = GroupBox.create({child: Column.create({children: [row]}), checkable: true})
+      const {view} = await display(group_box, [300, 200])
+
+      const row_view = view.owner.get_one(row)
+      const button_view = view.owner.get_one(button)
+      expect(button_view.is_disabled.value).to.be.false
+      expect(button_view.button_el.disabled).to.be.false
+
+      group_box.disabled = true
+      expect(row_view.is_disabled.value).to.be.true
+      expect(button_view.is_disabled.value).to.be.true
+      expect(button_view.button_el.disabled).to.be.true
+
+      // own disabled state doesn't override ancestors' state
+      row.disabled = false
+      expect(button_view.is_disabled.value).to.be.true
+
+      group_box.disabled = false
+      expect(button_view.is_disabled.value).to.be.false
+      expect(button_view.button_el.disabled).to.be.false
+
+      button.disabled = true
+      expect(button_view.is_disabled.value).to.be.true
+      expect(row_view.is_disabled.value).to.be.false
+    })
+
+    it("which is initially true when an ancestor is disabled", async () => {
+      const button = Button.create({label: "Button"})
+      const column = Column.create({children: [Row.create({children: [button]})], disabled: true})
+      const {view} = await display(column, [300, 200])
+
+      const button_view = view.owner.get_one(button)
+      expect(button_view.is_disabled.value).to.be.true
+      expect(button_view.button_el.disabled).to.be.true
+    })
+  })
+})

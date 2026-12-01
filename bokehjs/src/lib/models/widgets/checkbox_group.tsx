@@ -15,7 +15,8 @@ export class CheckboxGroupView extends ToggleInputGroupView {
   }
 
   override component(): VNode {
-    const {labels, disabled, inline} = this.signals
+    const {labels, inline} = this.signals
+    const disabled = this.is_disabled.value
     const inline_cls = inline.value ? inputs_css.inline : null
 
     const {indices} = this

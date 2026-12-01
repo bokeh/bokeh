@@ -11,7 +11,8 @@ export class RadioGroupView extends ToggleInputGroupView {
   declare readonly values: RadioGroup.Attrs
 
   override component(): VNode {
-    const {labels, active, disabled, inline} = this.signals
+    const {labels, active, inline} = this.signals
+    const disabled = this.is_disabled.value
     const inline_cls = inline.value ? inputs_css.inline : null
 
     const name = unique_id()

@@ -114,7 +114,7 @@ export class MultiChoiceView extends InputWidgetView {
     super.connect_signals()
 
     this.effect(() => {
-      if (this.signals.disabled.value) {
+      if (this.is_disabled.value) {
         this._open.value = false
       }
     })
@@ -126,7 +126,7 @@ export class MultiChoiceView extends InputWidgetView {
 
   override component(): VNode {
     const {value, solid, delete_button, placeholder} = this.values
-    const disabled = this.signals.disabled.value
+    const disabled = this.is_disabled.value
     const labels = this._labels.value
     const fill = solid ? multi_choice_css.solid : multi_choice_css.light
 
@@ -237,7 +237,7 @@ export class MultiChoiceView extends InputWidgetView {
 
   @bind
   show_menu(): void {
-    if (!this.model.disabled && !this._open.peek()) {
+    if (!this.is_disabled.peek() && !this._open.peek()) {
       this._open.value = true
       this._active_index.value = 0
     }
@@ -276,7 +276,7 @@ export class MultiChoiceView extends InputWidgetView {
   @bind
   protected _box_mouse_down(event: TargetedMouseEvent<HTMLDivElement>): void {
     const search_el = this._search_ref.current
-    if (search_el == null || this.model.disabled) {
+    if (search_el == null || this.is_disabled.peek()) {
       return
     }
     if (event.target !== search_el) {

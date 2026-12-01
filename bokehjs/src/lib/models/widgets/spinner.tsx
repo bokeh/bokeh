@@ -56,7 +56,7 @@ export class SpinnerView extends NumericInputView {
   private readonly _interval: number = 200
 
   protected override _buttons(): VNode {
-    const {disabled} = this.signals
+    const disabled = this.is_disabled.value
     return (
       <>
         <button

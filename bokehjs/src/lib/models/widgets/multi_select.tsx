@@ -11,7 +11,8 @@ export class MultiSelectView extends InputWidgetView {
 
   override component(): VNode {
     const {name, options} = this.values
-    const {disabled, size} = this.signals
+    const {size} = this.signals
+    const disabled = this.is_disabled.value
 
     const selection = new Set(this.values.value)
     const children = options.map((option) => {

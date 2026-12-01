@@ -8,6 +8,7 @@ import {
 } from "@bokehjs/models/widgets"
 import type {InputWidget} from "@bokehjs/models/widgets/input_widget"
 import {HTML} from "@bokehjs/models/dom/html"
+import {Column} from "@bokehjs/models/layouts/column"
 import {Tooltip} from "@bokehjs/models/ui/tooltip"
 import type {TooltipView} from "@bokehjs/models/ui/tooltip"
 import type {HasProps} from "@bokehjs/core/has_props"
@@ -79,6 +80,32 @@ describe("InputWidgetView", () => {
         const input = view.shadow_el.getElementById(label.htmlFor)
         expect_not_null(input)
         expect(["INPUT", "SELECT", "TEXTAREA"].includes(input.tagName)).to.be.true
+      })
+
+      it("should be disabled when any of its ancestors is disabled", async () => {
+        const widget = create({})
+        const inner = Column.create({children: [widget]})
+        const outer = Column.create({children: [inner], disabled: true})
+        const {view} = await display(outer, [400, 200])
+        const widget_view = view.owner.get_one(widget)
+        const input_el = () => widget_view.shadow_el.getElementById("input") as HTMLInputElement | null
+
+        expect(widget_view.is_disabled.value).to.be.true
+        expect(input_el()?.disabled).to.be.true
+
+        outer.disabled = false
+        await view.ready
+        expect(widget_view.is_disabled.value).to.be.false
+        expect(input_el()?.disabled).to.be.false
+
+        inner.disabled = true
+        await view.ready
+        expect(input_el()?.disabled).to.be.true
+
+        widget.disabled = true
+        inner.disabled = false
+        await view.ready
+        expect(input_el()?.disabled).to.be.true
       })
 
       it("should render prefix and suffix and update them", async () => {

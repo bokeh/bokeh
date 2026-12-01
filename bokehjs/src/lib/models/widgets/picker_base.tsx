@@ -59,9 +59,9 @@ export abstract class PickerBaseView extends InputWidgetView {
   override connect_signals(): void {
     super.connect_signals()
 
-    const {inline, disabled} = this.model.properties
+    const {inline} = this.model.properties
     this.connect(inline.change, () => this.picker.set("inline", this.model.inline))
-    this.connect(disabled.change, () => this._update_disabled())
+    this.effect(() => this._update_disabled(this.is_disabled.value))
   }
 
   @bind
@@ -125,14 +125,13 @@ export abstract class PickerBaseView extends InputWidgetView {
       type: "text",
       id: this.input_id,
       class: inputs_css.input,
-      disabled: this.model.disabled,
+      disabled: this.is_disabled.peek(),
     })
     host.append(input_el)
     this._picker = flatpickr(input_el, this.flatpickr_options)
   }
 
-  protected _update_disabled(): void {
-    const {disabled} = this.model
+  protected _update_disabled(disabled: boolean): void {
     const picker = this._picker
     if (picker != null) {
       picker.input.disabled = disabled

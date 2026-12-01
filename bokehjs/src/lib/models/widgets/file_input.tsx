@@ -70,7 +70,8 @@ export class FileInputView extends InputWidgetView {
 
   override component(): VNode {
     const {name} = this.values
-    const {disabled, multiple, directory} = this.signals
+    const {multiple, directory} = this.signals
+    const disabled = this.is_disabled.value
     const accept = this.computed_accept
 
     const InputLayout = this._input_layout

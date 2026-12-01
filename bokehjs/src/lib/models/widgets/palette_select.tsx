@@ -121,7 +121,7 @@ export class PaletteSelectView extends InputWidgetView {
   }
 
   override component(): VNode {
-    const {disabled} = this.values
+    const disabled = this.is_disabled.value
     const InputLayout = this._input_layout
     return (
       <InputLayout after={this._pane()}>
@@ -224,7 +224,7 @@ export class PaletteSelectView extends InputWidgetView {
   }
 
   toggle(): void {
-    if (!this.model.disabled) {
+    if (!this.is_disabled.peek()) {
       this._open.value = !this._open.peek()
     }
   }

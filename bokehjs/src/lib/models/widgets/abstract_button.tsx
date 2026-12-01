@@ -84,7 +84,7 @@ export abstract class AbstractButtonView extends WidgetView {
   _render_button(...children: (string | ChildNode | null | undefined)[]): HTMLButtonElement {
     return button({
       type: "button",
-      disabled: this.model.disabled,
+      disabled: this.is_disabled.peek(),
       class: [buttons.btn, buttons[`btn_${this.model.button_type}` as const]],
     }, ...children)
   }
