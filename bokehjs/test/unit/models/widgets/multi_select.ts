@@ -1,7 +1,7 @@
 import {expect} from "#framework/assertions"
 import {display} from "#framework/layouts"
 
-import {MultiSelect} from "@bokehjs/models/widgets/multiselect"
+import {MultiSelect} from "@bokehjs/models/widgets/multi_select"
 
 describe("MultiSelect", () => {
 
