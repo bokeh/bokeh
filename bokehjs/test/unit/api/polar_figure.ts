@@ -1,0 +1,124 @@
+import {polar_figure} from "@bokehjs/api/polar_figure"
+import {expect} from "#framework/assertions"
+import {display} from "#framework/layouts"
+import {CustomJS} from "@bokehjs/models/callbacks/customjs"
+import {PolarGrid} from "@bokehjs/models/grids/polar_grid"
+import {HoverTool} from "@bokehjs/models/tools/inspectors/hover_tool"
+import {Range1d} from "@bokehjs/models/ranges/range1d"
+import {PolarMapping} from "@bokehjs/models/coordinates/polar_mapping"
+import type {PolarPlot} from "@bokehjs/models/plots/polar_plot"
+import {AngularAxis} from "@bokehjs/models/axes/angular_axis"
+import {polar_ticks} from "@bokehjs/models/axes/polar_axis"
+import {CoordinateMapping} from "@bokehjs/models/coordinates/coordinate_mapping"
+import {Scatter} from "@bokehjs/models/glyphs/scatter"
+
+type PolarOptions = Pick<PolarPlot.Attrs, "radial_range" | "angular_range" | "coordinate_system">
+
+function polar_options(attrs: Partial<PolarMapping.Attrs> & Partial<PolarOptions> = {}): PolarOptions {
+  const {radial_range = Range1d.create({start: 0, end: 10}),
+         angular_range = Range1d.create({start: 0, end: 360}), ...settings} = attrs
+  return {radial_range, angular_range, coordinate_system: PolarMapping.create(settings)}
+}
+
+describe("polar_figure()", () => {
+  it("rejects foreign renderer coordinates at the figure API boundary", () => {
+    const p = polar_figure({radial_range: [0, 10], tools: []})
+    const coordinates = CoordinateMapping.create({
+      x_source: Range1d.create({start: 0, end: 1}),
+      y_source: Range1d.create({start: 0, end: 1}),
+      x_target: Range1d.create({start: 0, end: 1}),
+      y_target: Range1d.create({start: 0, end: 1}),
+    })
+    expect(() => p.add_glyph(Scatter.create(), undefined, {coordinates})).to.throw(Error, "require a Cartesian parent")
+    expect(() => p.scatter([0.5], [0.5], {coordinates})).to.throw(Error, "require a Cartesian parent")
+  })
+
+  it("normalizes polar keyword coordinates without confusing marker rotation", () => {
+    const p = polar_figure({radial_range: [0, 10], tools: []})
+    const r = p.scatter({radius: [1, 2], theta: [0, 90], angle: 0.5})
+    expect(r.data_source.get_field("x")).to.be.equal([1, 2])
+    expect(r.data_source.get_field("y")).to.be.equal([0, 90])
+    expect(r.glyph.angle).to.be.equal({value: 0.5})
+    const rotated = p.scatter({radius: [1, 2], theta: [0, 90], angle: [0.25, 0.5]})
+    expect(rotated.data_source.get_field("y")).to.be.equal([0, 90])
+    expect(rotated.data_source.get_field("angle")).to.be.equal([0.25, 0.5])
+    expect(rotated.glyph.angle).to.be.equal({field: "angle"})
+    const options = {angle: 0.25}
+    expect(p.scatter([1], [90], options).glyph.angle).to.be.equal({value: 0.25})
+    expect(options).to.be.equal({angle: 0.25})
+    expect(() => p.scatter({radius: [1]})).to.throw(Error, "together")
+    expect(p.scatter({x: [1], y: [90], angle: 0.5}).glyph.angle).to.be.equal({value: 0.5})
+    expect(() => p.scatter({theta: [90]})).to.throw(Error, "together")
+    expect(() => p.scatter({radius: [1], theta: [90], x: [1], y: [90]})).to.throw(Error, "either")
+  })
+
+  it("styles rings and spokes with singular and plural grid accessors", () => {
+    const p = polar_figure({tools: []})
+    const radial = p.radial_grid
+    const angular = p.angular_grid
+    expect(radial.axis.dimension).to.be.equal("radial")
+    expect(angular.axis.dimension).to.be.equal("angular")
+    p.radial_grid.grid_line_color = "navy"
+    p.angular_grid.grid_line_alpha = 0.3
+    expect(radial.grid_line_color).to.be.equal("navy")
+    expect(radial.grid_line_alpha).to.be.equal(1)
+    expect(angular.grid_line_color).to.be.equal("#e5e5e5")
+    expect(angular.grid_line_alpha).to.be.equal(0.3)
+    const extra = PolarGrid.create({axis: radial.axis})
+    p.add_layout(extra)
+    expect([...p.radial_grids]).to.be.equal([radial, extra])
+    p.radial_grids.grid_line_color = "purple"
+    expect(extra.grid_line_color).to.be.equal("purple")
+    expect(radial.grid_line_color).to.be.equal("purple")
+    expect(angular.grid_line_color).to.be.equal("#e5e5e5")
+    p.renderers = []
+    p.center = []
+    expect(p.radial_grids.length).to.be.equal(0)
+    expect(() => p.radial_grid).to.throw(Error, "radial_grids")
+  })
+
+  it("collects owned polar guides in order without following callbacks", () => {
+    const p = polar_figure({tools: []})
+    const other = polar_figure({tools: []})
+    const radial = p.radial_grid
+    const angular = p.angular_grid
+    p._js_property_callbacks = {"change:width": [CustomJS.create({args: {other}, code: ""})]}
+    expect(p.select(PolarGrid).length).to.be.equal(4)
+    expect([...p.grids]).to.be.equal([radial, angular])
+    expect([...p.axes]).to.be.equal([radial.axis, angular.axis])
+    expect(p.axis).to.be.identical(radial.axis)
+    p.grids.grid_line_alpha = 0.25
+    expect(other.grids.every((grid) => grid.grid_line_alpha == 1)).to.be.true
+  })
+
+  it("accepts named active tools and an empty tool list", () => {
+    const p = polar_figure({tools: " pan, hover ", active_drag: "pan", active_inspect: "hover"})
+    expect(p.toolbar.active_drag == p.toolbar.tools[0]).to.be.true
+    expect(p.toolbar.active_inspect == p.toolbar.tools[1]).to.be.true
+    expect(polar_figure({tools: ""}).toolbar.tools).to.be.equal([])
+  })
+
+  it("rejects unsupported glyphs and tools before a JavaScript figure paints", () => {
+    const mapping = polar_options({radial_range: Range1d.create({start: 0, end: 10})})
+    const p = polar_figure({...mapping, tools: []})
+    expect("segment" in p).to.be.false
+    for (const tool of ["box_zoom", "zoom_in", "zoom_out", "xpan", "ypan", "xwheel_zoom", "ywheel_zoom", "xwheel_pan", "ywheel_pan"] as const) {
+      expect(() => polar_figure({...mapping, tools: [tool]})).to.throw(Error)
+    }
+  })
+
+  it("uses radius and theta labels in JavaScript default hover tooltips", () => {
+    const p = polar_figure({...polar_options({radial_range: Range1d.create({start: 0, end: 10})})})
+    const hover = p.toolbar.tools.find((tool) => tool instanceof HoverTool) as HoverTool
+    expect(hover.tooltips).to.be.equal([["radius", "$x"], ["theta", "$y"]])
+  })
+
+  it("uses 45-degree ticks on a default full-circle figure", async () => {
+    const p = polar_figure({...polar_options({radial_range: Range1d.create({start: 0, end: 10})}),
+                            width: 300, height: 300})
+    const {view} = await display(p)
+    const axis = p.renderers.find((r): r is AngularAxis => r instanceof AngularAxis)!
+    expect(polar_ticks(axis, view.polar_transform)).to.be.equal([0, 45, 90, 135, 180, 225, 270, 315])
+  })
+
+})
