@@ -37,25 +37,6 @@ export class NumericInputView extends InputWidgetView {
     this._disposers.push(effect(() => {
       this.old_value = this.format_value
     }))
-
-    this.connect(this.model.properties.low.change, () => {
-      const {value, low, high} = this.model
-      if (low != null && high != null) {
-        assert(low <= high, "Invalid bounds, low must be inferior to high")
-      }
-      if (value != null && low != null && value < low) {
-        this.model.value = low
-      }
-    })
-    this.connect(this.model.properties.high.change, () => {
-      const {value, low, high} = this.model
-      if (low != null && high != null) {
-        assert(high >= low, "Invalid bounds, high must be superior to low")
-      }
-      if (value != null && high != null && value > high) {
-        this.model.value = high
-      }
-    })
   }
 
   private _format_value = computed<string>(() => {
@@ -179,6 +160,31 @@ export class NumericInput extends InputWidget {
       low:         [ Nullable(Float), null ],
       high:        [ Nullable(Float), null ],
     }))
+  }
+
+  override connect_signals(): void {
+    super.connect_signals()
+
+    // Keep the value within the new bounds. This is done by the model and not
+    // its views, so that it doesn't depend on the model being displayed.
+    this.connect(this.properties.low.change, () => {
+      const {value, low, high} = this
+      if (low != null && high != null) {
+        assert(low <= high, "Invalid bounds, low must be inferior to high")
+      }
+      if (value != null && low != null && value < low) {
+        this.value = low
+      }
+    })
+    this.connect(this.properties.high.change, () => {
+      const {value, low, high} = this
+      if (low != null && high != null) {
+        assert(high >= low, "Invalid bounds, high must be superior to low")
+      }
+      if (value != null && high != null && value > high) {
+        this.value = high
+      }
+    })
   }
 
   protected _formatter(value: number, format: string | TickFormatter): string {
