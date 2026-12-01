@@ -1,5 +1,7 @@
 // Custom oxlint (ESLint compatible) rules for BokehJS.
 
+import path from "node:path"
+
 /**
  * Enforce `const {min, max, ...} = Math` at module level, instead of
  * `Math.min()`, `Math.max()`, etc., and instead of destructuring `Math`
@@ -242,11 +244,270 @@ const math_destructuring = {
   },
 }
 
+/**
+ * Enforce BokehJS' type queries from `core/util/types` (`isNumber()`,
+ * `isString()`, etc.), instead of `typeof value == "number"`, etc.
+ *
+ * `typeof value == "object"` is reported as well, suggesting `isPlainObject()`
+ * when the same check excludes arrays (e.g. `!Array.isArray(value)`), or
+ * `isObject()` otherwise. This isn't fixable, because neither is an exact
+ * equivalent (`typeof null == "object"` and `isObject()` accepts functions),
+ * so the intent needs to be decided case by case.
+ *
+ * `typeof` checks for `"undefined"` and `"bigint"` are allowed, as well as
+ * `typeof` of possibly undeclared globals (e.g. `typeof require == "function"`),
+ * where calling a function would throw.
+ *
+ * The fix is applied to the whole file at once, adding missing imports
+ * and skipping names that resolve to other bindings.
+ */
+const type_queries = {
+  meta: {
+    type: "suggestion",
+    fixable: "code",
+    messages: {
+      typeof: "Use `{{query}}()` from `core/util/types` instead of `typeof ... {{operator}} \"{{type}}\"`.",
+      object: "Use `{{query}}()` from `core/util/types` instead of `typeof ... {{operator}} \"object\"`{{reason}}.",
+    },
+    schema: [],
+  },
+  create(context) {
+    const {sourceCode} = context
+
+    const queries = new Map([
+      ["boolean", "isBoolean"],
+      ["number", "isNumber"],
+      ["string", "isString"],
+      ["symbol", "isSymbol"],
+      ["function", "isFunction"],
+    ])
+
+    const filename = context.physicalFilename ?? context.filename
+    const is_test = /(^|\/)test\//.test(filename)
+
+    const is_types_module = (source) => {
+      if (source.startsWith(".")) {
+        return path.resolve(path.dirname(filename), source).endsWith(`${path.sep}src${path.sep}lib${path.sep}core${path.sep}util${path.sep}types`)
+      } else {
+        return source == "core/util/types" || source == "@bokehjs/core/util/types"
+      }
+    }
+
+    const find_ref = (id) => {
+      for (let scope = sourceCode.getScope(id); scope != null; scope = scope.upper) {
+        const ref = scope.references.find((ref) => ref.identifier == id)
+        if (ref != null) {
+          return ref
+        }
+      }
+      return null
+    }
+
+    const is_ambient = (def) => {
+      for (let node = def.node; node != null; node = node.parent) {
+        if (node.declare === true) {
+          return true
+        }
+      }
+      return false
+    }
+
+    // Would evaluating `id` throw, if the global it refers to doesn't exist at runtime?
+    const is_maybe_undeclared = (id) => {
+      const variable = find_ref(id)?.resolved
+      return variable == null || variable.defs.length == 0 || variable.defs.every(is_ambient)
+    }
+
+    // Does `name` at `node` refer to the type query imported from `core/util/types` (or nothing)?
+    const resolves_to_query = (node, name) => {
+      for (let scope = sourceCode.getScope(node); scope != null; scope = scope.upper) {
+        const variable = scope.set.get(name)
+        if (variable != null && variable.defs.length != 0) {
+          return variable.defs.every((def) => def.type == "ImportBinding" && is_types_module(def.parent.source.value) &&
+            def.node.type == "ImportSpecifier" && (def.node.imported.name ?? def.node.imported.value) == name)
+        }
+      }
+      return true
+    }
+
+    const unparen = (expr) => {
+      while (expr.type == "ParenthesizedExpression" || expr.type == "TSNonNullExpression") {
+        expr = expr.expression
+      }
+      return expr
+    }
+
+    const same = (a, b) => sourceCode.getText(unparen(a)) == sourceCode.getText(unparen(b))
+
+    // Operands of the `&&` (or `||` if negated) chain that `node` belongs to.
+    const chain_operands = (node, negated) => {
+      const op = negated ? "||" : "&&"
+      let top = node
+      while (unparen_parent(top)?.type == "LogicalExpression" && unparen_parent(top).operator == op) {
+        top = unparen_parent(top)
+      }
+      const operands = []
+      const collect = (expr) => {
+        expr = unparen(expr)
+        if (expr.type == "LogicalExpression" && expr.operator == op) {
+          collect(expr.left)
+          collect(expr.right)
+        } else {
+          operands.push(expr)
+        }
+      }
+      collect(top)
+      return operands
+    }
+
+    function unparen_parent(node) {
+      let {parent} = node
+      while (parent?.type == "ParenthesizedExpression") {
+        parent = parent.parent
+      }
+      return parent
+    }
+
+    // `Array.isArray(arg)` or `isArray(arg)`, possibly prefixed with `!`.
+    const is_array_check = (expr, arg, negated) => {
+      expr = unparen(expr)
+      if (negated) {
+        if (expr.type != "UnaryExpression" || expr.operator != "!") {
+          return false
+        }
+        expr = unparen(expr.argument)
+      }
+      if (expr.type != "CallExpression" || expr.arguments.length != 1 || !same(expr.arguments[0], arg)) {
+        return false
+      }
+      const {callee} = expr
+      return (callee.type == "Identifier" && callee.name == "isArray") ||
+        (callee.type == "MemberExpression" && !callee.computed && callee.object.type == "Identifier" &&
+         callee.object.name == "Array" && callee.property.name == "isArray")
+    }
+
+    // `arg != null` (or `arg == null` if negated), also with `!==`/`===` and `null` on either side.
+    const is_null_check = (expr, arg, negated) => {
+      expr = unparen(expr)
+      if (expr.type != "BinaryExpression" || !(negated ? ["==", "==="] : ["!=", "!=="]).includes(expr.operator)) {
+        return false
+      }
+      const is_null = (e) => e.type == "Literal" && e.value === null && e.raw == "null"
+      return (is_null(expr.right) && same(expr.left, arg)) || (is_null(expr.left) && same(expr.right, arg))
+    }
+
+    const problems = []
+
+    return {
+      BinaryExpression(node) {
+        const {operator, left, right} = node
+        if (!["==", "===", "!=", "!=="].includes(operator)) {
+          return
+        }
+
+        const is_typeof = (expr) => expr.type == "UnaryExpression" && expr.operator == "typeof"
+        const is_literal = (expr) => expr.type == "Literal" && typeof expr.value == "string"
+
+        const [unary, literal] = is_typeof(left) && is_literal(right) ? [left, right] : (is_typeof(right) && is_literal(left) ? [right, left] : [])
+        if (unary == null) {
+          return
+        }
+
+        const type = literal.value
+        const query = queries.get(type)
+        if (query == null && type != "object") {
+          return
+        }
+
+        const {argument} = unary
+        if (argument.type == "Identifier" && is_maybe_undeclared(argument)) {
+          return
+        }
+
+        const negated = operator.startsWith("!")
+
+        if (type == "object") {
+          const operands = chain_operands(node, negated)
+          const plain = operands.some((expr) => is_array_check(expr, argument, !negated))
+          const null_checked = operands.some((expr) => is_null_check(expr, argument, negated))
+          const reason = plain ? " (arrays are excluded)" : (null_checked ? "" : " (note that `typeof null == \"object\"`)")
+          problems.push({node, messageId: "object", query: plain ? "isPlainObject" : "isObject", type, operator, reason, fixable: false})
+          return
+        }
+
+        const fixable = resolves_to_query(node, query)
+        problems.push({node, query, type, operator, negated, argument, fixable})
+      },
+      "Program:exit"(program) {
+        if (problems.length == 0) {
+          return
+        }
+
+        const fixable = problems.filter((problem) => problem.fixable)
+        const imports = program.body.filter((node) => node.type == "ImportDeclaration")
+        const types_import = imports.find((node) => node.importKind != "type" && is_types_module(node.source.value) &&
+          node.specifiers.every((spec) => spec.type == "ImportSpecifier"))
+        const imported = new Set(types_import?.specifiers.map((spec) => spec.imported.name ?? spec.imported.value) ?? [])
+        const required = [...new Set(fixable.map((problem) => problem.query))].filter((query) => !imported.has(query))
+
+        const fixer_fn = (fixer) => {
+          const result = []
+
+          for (const {node, query, negated, argument} of fixable) {
+            const arg = sourceCode.getText(argument)
+            result.push(fixer.replaceText(node, `${negated ? "!" : ""}${query}(${arg})`))
+          }
+
+          if (required.length != 0) {
+            if (types_import != null) {
+              const {specifiers} = types_import
+              const names = [...specifiers.map((spec) => sourceCode.getText(spec)), ...required]
+              const first = specifiers.at(0)
+              const last = specifiers.at(-1)
+              const {text} = sourceCode
+              const open = text.lastIndexOf("{", first?.range[0] ?? types_import.source.range[0])
+              const close = text.indexOf("}", last?.range[1] ?? open)
+              const multiline = text.slice(open, close).includes("\n")
+              const list = multiline ? `{\n${names.map((name) => `  ${name},\n`).join("")}}` : `{${names.join(", ")}}`
+              result.push(fixer.replaceTextRange([open, close + 1], list))
+            } else {
+              const prefix = is_test ? "@bokehjs/" : ""
+              const names = required.sort((a, b) => a.localeCompare(b, "en", {sensitivity: "base"}))
+              const stmt = `import {${names.join(", ")}} from "${prefix}core/util/types"`
+              const last_import = imports.at(-1)
+              if (last_import != null) {
+                result.push(fixer.insertTextAfter(last_import, `\n${stmt}`))
+              } else {
+                result.push(fixer.insertTextBefore(program.body[0], `${stmt}\n\n`))
+              }
+            }
+          }
+
+          return result
+        }
+
+        // Attach the (whole file) fix to the first fixable problem only.
+        let fix_used = false
+        for (const problem of problems) {
+          const {node, messageId = "typeof", query, type, operator, reason} = problem
+          let fix = undefined
+          if (problem.fixable && !fix_used) {
+            fix_used = true
+            fix = fixer_fn
+          }
+          context.report({node, messageId, data: {query, type, operator, reason}, fix})
+        }
+      },
+    }
+  },
+}
+
 export default {
   meta: {
     name: "bokeh",
   },
   rules: {
     "math-destructuring": math_destructuring,
+    "type-queries": type_queries,
   },
 }
