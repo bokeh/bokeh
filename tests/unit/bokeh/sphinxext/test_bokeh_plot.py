@@ -90,10 +90,20 @@ value: Sequence[int] = []
 assert __debug__
 show(Div(text="example"))
 """
-    root, description = _evaluate_source(source, "example.py", SimpleNamespace(docname="example"))
+    [root], description = _evaluate_source(source, "example.py", SimpleNamespace(docname="example"))
     assert isinstance(root, Div)
     assert root.text == "example"
     assert description == docstring
+
+
+def test_example_multiple_roots() -> None:
+    source = """
+from bokeh.models import Div
+from bokeh.io import show
+show([Div(text="a", height=10), Div(text="b", height=20)])
+"""
+    roots, _ = _evaluate_source(source, "example.py", SimpleNamespace(docname="example"))
+    assert [root.text for root in roots] == ["a", "b"]
 
 
 def test_page_resources_union_includes_custom_assets_once() -> None:
