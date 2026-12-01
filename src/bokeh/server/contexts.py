@@ -35,7 +35,7 @@ from typing import (
 
 from ..application.application import ServerContext, SessionContext
 from ..document import Document
-from ..protocol.exceptions import ProtocolError, SessionReconstructionError
+from ..protocol.exceptions import ProtocolError
 from ..util.asyncio import Loop
 from ..util.serialization import session_model_ids
 from ..util.token import get_token_payload
@@ -293,7 +293,7 @@ class ApplicationContext:
             reconstruct = reconstruct and self._client_session_reconstruction
             permit = self._reconstruction_limiter.acquire() if reconstruct else None
             if reconstruct and permit is None:
-                raise SessionReconstructionError("busy", "This server is at its concurrent reconstruction limit")
+                reconstruct = False
             pending = self._pending_sessions[session_id] = asyncio.create_task(
                 self._create_session(session_id, request, token, reconstruct=reconstruct, reconstruction_permit=permit),
             )
@@ -520,8 +520,8 @@ class _RequestProxy:
             self._arguments = dict(request.arguments)
         else:
             self._arguments = {}
-        if 'bokeh-session-id' in self._arguments:
-            del self._arguments['bokeh-session-id']
+        for internal_argument in ('bokeh-session-id', 'bokeh-reconnect'):
+            self._arguments.pop(internal_argument, None)
 
         if cookies is not None:
             self._cookies = cookies

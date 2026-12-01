@@ -19,7 +19,6 @@ from bokeh.application import Application
 from bokeh.application.handlers.function import FunctionHandler
 from bokeh.io import curdoc
 from bokeh.models import Div
-from bokeh.protocol.exceptions import SessionReconstructionError
 from bokeh.server.core import BokehServerCore, SessionError
 from bokeh.server.request import Cookie, Headers, ServerRequest
 from bokeh.util.asyncio import _AsyncPeriodic
@@ -476,18 +475,17 @@ async def test_reconstruction_admission_limit_is_shared_across_applications() ->
     await core.start()
     try:
         first = await core.applications["/first"].create_session_if_needed("first", reconstruct=True)
-        with pytest.raises(SessionReconstructionError) as error:
-            await core.applications["/second"].create_session_if_needed("second", reconstruct=True)
-        assert error.value.code == "busy"
+        second = await core.applications["/second"].create_session_if_needed("second", reconstruct=True)
+        assert not second.reconstruction_in_progress
 
         first_connection = cast(Any, object())
         assert first.claim_reconstruction(first_connection)
         first.unsubscribe(first_connection)
-        second = await core.applications["/second"].create_session_if_needed("second", reconstruct=True)
-        assert second.reconstruction_pending
+        third = await core.applications["/second"].create_session_if_needed("third", reconstruct=True)
+        assert third.reconstruction_pending
         second_connection = cast(Any, object())
-        assert second.claim_reconstruction(second_connection)
-        second.unsubscribe(second_connection)
+        assert third.claim_reconstruction(second_connection)
+        third.unsubscribe(second_connection)
     finally:
         await core.stop()
 

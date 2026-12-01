@@ -1950,6 +1950,37 @@ async def test_websocket_reconnect_to_existing_session_does_not_reconstruct() ->
         await app.core.stop()
 
 
+async def test_websocket_reconstruction_limit_falls_back_to_fresh_session() -> None:
+    app = BokehASGI(Application(), client_session_reconstruction=True, session_reconstruction_max_concurrent=1)
+    await app.core.start()
+    context = app.core.applications["/"]
+    first = await context.create_session_if_needed("first", reconstruct=True)
+    assert first.reconstruction_pending
+    token = generate_jwt_token(cast(ID, "second"), expiration=300)
+    incoming = deque([{"type": "websocket.connect"}, {"type": "websocket.disconnect", "code": 1000}])
+    sent: list[dict[str, Any]] = []
+
+    async def receive() -> dict[str, Any]:
+        return incoming.popleft()
+
+    async def send(event: dict[str, Any]) -> None:
+        sent.append(event)
+
+    try:
+        await app({
+            "type": "websocket", "asgi": {"version": "3.0"}, "scheme": "ws",
+            "path": "/ws", "root_path": "", "query_string": b"bokeh-reconnect=true",
+            "headers": [(b"host", b"localhost")], "subprotocols": ["bokeh", token],
+        }, receive, send)
+        assert sent[0] == {"type": "websocket.accept", "subprotocol": "bokeh"}
+        [ack] = [json.loads(event["text"]) for event in sent if event["type"] == "websocket.send"]
+        assert ack["header"]["msgtype"] == "ACK"
+        assert ack["content"] == {}
+        assert not context.get_session("second").reconstruction_in_progress
+    finally:
+        await app.core.stop()
+
+
 async def test_websocket_pull_document_sends_ordered_binary_buffers() -> None:
     def modify_document(doc: Document) -> None:
         doc.add_root(ColumnDataSource(data={
