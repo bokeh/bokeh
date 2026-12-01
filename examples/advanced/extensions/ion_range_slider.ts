@@ -4,8 +4,7 @@ import * as p from "core/properties"
 // HTML construction and manipulation functions
 import {input, empty, StyleSheetLike, ImportedStyleSheet} from "core/dom"
 
-// Virtual DOM (preact) components provided by BokehJS
-import {UIComponent} from "core/vdom"
+// Virtual DOM (preact) types provided by BokehJS
 import type {VNode} from "core/vdom"
 
 // CSS classes of input widgets, e.g. `inputs_css.input == "bk-input"`
@@ -67,19 +66,16 @@ export class IonRangeSliderView extends InputWidgetView {
   }
 
   // Describes the contents of the widget, which BokehJS (re-)renders whenever any
-  // of the properties used here (e.g. `range`) change.
+  // of the properties used here (e.g. `range`) change. `_input_layout` renders
+  // the title and a box around the input, like in other input widgets, followed
+  // by `after` (here the slider).
   override component(): VNode {
-    const Title = this._title_el
+    const InputLayout = this._input_layout
     const {range} = this.values
     const value = range != null ? `${range[0]} - ${range[1]}` : ""
-    return h(UIComponent, {parent: this.resolved_props},
-      h(Title, null),
-      h("div", {class: inputs_css.outer, style: {marginBottom: "5px"}},
-        h("div", {class: inputs_css.inner},
-          h("input", {type: "text", class: inputs_css.input, readonly: true, value}),
-        ),
-      ),
-      h("div", {ref: this._slider_host_ref, style: {width: "100%"}}),
+    const slider = h("div", {ref: this._slider_host_ref, style: {width: "100%", marginTop: "5px"}})
+    return h(InputLayout, {after: slider},
+      h("input", {type: "text", class: inputs_css.input, readonly: true, value}),
     )
   }
 
