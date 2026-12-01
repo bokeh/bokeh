@@ -24,7 +24,7 @@ type NativeNode = globalThis.Node
 import * as tooltips_css from "styles/tooltips.css"
 import * as icons_css from "styles/icons.css"
 
-import {signal, computed, effect} from "@preact/signals"
+import {signal, computed} from "@preact/signals"
 
 // TODO add support for anchor positioning and remove observers and wheel event listeners
 // const has_anchor_positioning = CSS.supports("top", "anchor(top)")
@@ -68,9 +68,6 @@ export class TooltipView extends UIElementView {
         return document.body
       }
     })()
-
-    this._observer.disconnect()
-    this._observer.observe(ell)
 
     return ell
   })
@@ -132,7 +129,7 @@ export class TooltipView extends UIElementView {
       this._reposition()
     })
 
-    effect(() => {
+    this.effect(() => {
       void this._build_content()
     })
   }
@@ -143,6 +140,7 @@ export class TooltipView extends UIElementView {
       delete this._scroll_listener
     }
     this._observer.disconnect()
+    this._observed_target = null
     super.disconnect_signals()
   }
 
@@ -206,8 +204,23 @@ export class TooltipView extends UIElementView {
     return {v, h}
   }
 
+  /**
+   * The target currently observed for resizes, if any.
+   */
+  protected _observed_target: Element | null = null
+
   protected _reposition(): void {
     const target = this.target.value
+
+    // Reposition when the target is resized. Target is resolved lazily (here),
+    // because e.g. a target's view may not exist yet when signals are connected.
+    if (target !== this._observed_target) {
+      if (this._observed_target != null) {
+        this._observer.unobserve(this._observed_target)
+      }
+      this._observer.observe(target)
+      this._observed_target = target
+    }
     const target_el = (() => {
       return target.shadowRoot ?? target
     })()

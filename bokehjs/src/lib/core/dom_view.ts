@@ -5,6 +5,7 @@ import {InlineStyleSheet} from "./stylesheets"
 import {create_element, empty} from "./dom"
 import {isString} from "./util/types"
 import {assert} from "./util/assert"
+import {clear} from "./util/array"
 import type {BBox} from "./util/bbox"
 import {create_root_fragment} from "./vdom"
 import vars_css from "styles/vars.css"
@@ -12,6 +13,7 @@ import core_css from "styles/core.css"
 
 import type {VNode, ContainerNode} from "preact"
 import {render, h} from "preact"
+import {effect} from "@preact/signals"
 
 export const bokeh_element = Symbol("bokeh_element")
 
@@ -50,6 +52,29 @@ export abstract class DOMView extends View {
   override remove(): void {
     this.el.remove()
     super.remove()
+  }
+
+  private readonly _effect_disposers: (() => void)[] = []
+
+  /**
+   * Runs `fn` immediately and then whenever any (preact) signal it reads
+   * changes, until signals of this view are disconnected (e.g. when this
+   * view is removed). `fn` may return a cleanup function, which runs before
+   * each subsequent run and on disposal.
+   *
+   * Use it in `connect_signals()` instead of preact's `effect()`, which
+   * would keep running (and keep this view alive) after removal.
+   */
+  protected effect(fn: () => void | (() => void)): void {
+    this._effect_disposers.push(effect(fn))
+  }
+
+  override disconnect_signals(): void {
+    for (const dispose of this._effect_disposers) {
+      dispose()
+    }
+    clear(this._effect_disposers)
+    super.disconnect_signals()
   }
 
   stylesheets(): StyleSheetLike[] {

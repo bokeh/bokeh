@@ -12,7 +12,7 @@ import * as inputs_css from "styles/widgets/inputs.css"
 
 import type {TargetedKeyboardEvent, TargetedWheelEvent, TargetedFocusEvent} from "preact"
 import {createRef} from "preact"
-import {computed, effect} from "@preact/signals"
+import {computed} from "@preact/signals"
 
 const int_regex = /^[-+]?\d*$/
 const float_regex = /^[-+]?\d*\.?\d*(?:(?:\d|\d.)[eE][-+]?)*\d*$/
@@ -33,9 +33,9 @@ export class NumericInputView extends InputWidgetView {
     super.connect_signals()
 
     // Rendering resets the input's text to the formatted value, so keep track of it.
-    this._disposers.push(effect(() => {
+    this.effect(() => {
       this.old_value = this.format_value
-    }))
+    })
   }
 
   private _format_value = computed<string>(() => {

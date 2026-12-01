@@ -15,7 +15,7 @@ import {InputWidget, InputWidgetView} from "./input_widget"
 
 import type {TargetedKeyboardEvent, TargetedMouseEvent} from "preact"
 import {createRef} from "preact"
-import {signal, computed, effect} from "@preact/signals"
+import {signal, computed} from "@preact/signals"
 
 export type ChoiceOption = {
   readonly value: string
@@ -113,13 +113,11 @@ export class MultiChoiceView extends InputWidgetView {
   override connect_signals(): void {
     super.connect_signals()
 
-    this._disposers.push(
-      effect(() => {
-        if (this.signals.disabled.value) {
-          this._open.value = false
-        }
-      }),
-    )
+    this.effect(() => {
+      if (this.signals.disabled.value) {
+        this._open.value = false
+      }
+    })
   }
 
   override stylesheets(): StyleSheetLike[] {

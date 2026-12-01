@@ -15,7 +15,7 @@ import {server_event, ModelEvent} from "core/bokeh_events"
 import * as inputs_css from "styles/widgets/inputs.css"
 
 import type {ComponentChildren, Ref} from "preact"
-import {signal, effect} from "@preact/signals"
+import {signal} from "@preact/signals"
 
 @server_event("clear_input")
 export class ClearInput extends ModelEvent {
@@ -68,11 +68,6 @@ export abstract class InputWidgetView extends WidgetView {
   private _built_title: InputWidget.Attrs["title"] | undefined = undefined
   private _built_description: InputWidget.Attrs["description"] | undefined = undefined
 
-  /**
-   * Disposers of effects set up in `connect_signals()`, run in `disconnect_signals()`.
-   */
-  protected readonly _disposers: (() => void)[] = []
-
   override async lazy_initialize(): Promise<void> {
     await super.lazy_initialize()
 
@@ -83,35 +78,36 @@ export abstract class InputWidgetView extends WidgetView {
   override connect_signals(): void {
     super.connect_signals()
 
-    this._disposers.push(
-      effect(() => {
-        const {title} = this.values
-        if (title !== this._built_title) {
-          this.schedule(() => this._build_title(title))
-        }
-      }),
-      effect(() => {
-        const {description} = this.values
-        if (description !== this._built_description) {
-          this.schedule(() => this._build_description(description))
-        }
-      }),
-      effect(() => {
-        // Let description's tooltip point at the icon, unless it was given an explicit target.
-        const description = this.computed_description.value
-        if (description instanceof View) {
-          const auto = description.signals.target.value == "auto"
-          description.target_override.value = auto ? this._description_el.value : null
-        }
-      }),
-      effect(() => {
-        // Unpin when the tooltip was closed by other means (e.g. its close button).
-        const description = this.computed_description.value
-        if (description instanceof View && !description.values.visible) {
-          this._description_pinned.value = false
-        }
-      }),
-    )
+    this.effect(() => {
+      const {title} = this.values
+      if (title !== this._built_title) {
+        this.schedule(() => this._build_title(title))
+      }
+    })
+
+    this.effect(() => {
+      const {description} = this.values
+      if (description !== this._built_description) {
+        this.schedule(() => this._build_description(description))
+      }
+    })
+
+    this.effect(() => {
+      // Let description's tooltip point at the icon, unless it was given an explicit target.
+      const description = this.computed_description.value
+      if (description instanceof View) {
+        const auto = description.signals.target.value == "auto"
+        description.target_override.value = auto ? this._description_el.value : null
+      }
+    })
+
+    this.effect(() => {
+      // Unpin when the tooltip was closed by other means (e.g. its close button).
+      const description = this.computed_description.value
+      if (description instanceof View && !description.values.visible) {
+        this._description_pinned.value = false
+      }
+    })
 
     document.addEventListener("mousedown", (event) => {
       const description = this.computed_description.peek()
@@ -133,13 +129,6 @@ export abstract class InputWidgetView extends WidgetView {
         this._toggle_description(false, true)
       }
     }, {signal: this.abort_signal})
-  }
-
-  override disconnect_signals(): void {
-    for (const dispose of this._disposers.splice(0)) {
-      dispose()
-    }
-    super.disconnect_signals()
   }
 
   override stylesheets(): StyleSheetLike[] {
