@@ -1,7 +1,11 @@
-import {expect} from "#framework/assertions"
+import {expect, expect_not_null} from "#framework/assertions"
+import {mouse_click} from "#framework/interactive"
 import {display} from "#framework/layouts"
 
+import * as sinon from "sinon"
 import {FileInput, FileInputChange} from "@bokehjs/models/widgets"
+import {accepts} from "@bokehjs/models/widgets/file_input"
+import type {FileInputView} from "@bokehjs/models/widgets/file_input"
 import type {MessageSent, Patch} from "@bokehjs/document"
 import {zip} from "@bokehjs/core/util/array"
 
@@ -76,7 +80,7 @@ describe("FileInputView", () => {
     await view.load_files(files)
     expect(file_input.filename).to.be.equal("foo.txt")
 
-    const input_el = view.shadow_el.querySelector("input")!
+    const input_el = view.shadow_el.querySelector<HTMLInputElement>("input[type=file]")!
     const dt = new DataTransfer()
     dt.items.add(file)
     input_el.files = dt.files
@@ -176,5 +180,159 @@ describe("FileInputView", () => {
     expect(event.value).to.be.equal(btoa("foo bar"))
     expect(event.filename).to.be.equal("foo.txt")
     expect(event.mime_type).to.be.equal("text/plain")
+  })
+
+  function text_of(view: FileInputView): {text: string, title: string | null, empty: boolean} {
+    const value_el = view.shadow_el.querySelector<HTMLInputElement>(".bk-value")
+    expect_not_null(value_el)
+    const file_el = view.shadow_el.querySelector(".bk-file")
+    expect_not_null(file_el)
+    const empty = value_el.value == ""
+    return {text: empty ? value_el.placeholder : value_el.value, title: file_el.getAttribute("title"), empty}
+  }
+
+  function file_list(...files: File[]): FileList {
+    const dt = new DataTransfer()
+    for (const file of files) {
+      dt.items.add(file)
+    }
+    return dt.files
+  }
+
+  it("should show a placeholder depending on multiple and directory", async () => {
+    const model = FileInput.create()
+    const {view} = await display(model, null)
+    expect(text_of(view)).to.be.equal({text: "Choose a file\u2026", title: null, empty: true})
+
+    model.multiple = true
+    await view.ready
+    expect(text_of(view).text).to.be.equal("Choose files\u2026")
+
+    model.directory = true
+    await view.ready
+    expect(text_of(view).text).to.be.equal("Choose a directory\u2026")
+  })
+
+  it("should show names of loaded files", async () => {
+    const model = FileInput.create({multiple: true})
+    const {view} = await display(model, null)
+
+    await view.load_files(file_list(new File(["foo"], "foo.txt")))
+    await view.ready
+    expect(text_of(view)).to.be.equal({text: "foo.txt", title: "foo.txt", empty: false})
+
+    await view.load_files(file_list(new File(["foo"], "foo.txt"), new File(["bar"], "bar.txt")))
+    await view.ready
+    expect(text_of(view)).to.be.equal({text: "2 files", title: "foo.txt\nbar.txt", empty: false})
+  })
+
+  it("should show the name of a loaded directory", async () => {
+    const model = FileInput.create({directory: true})
+    const {view} = await display(model, null)
+
+    const file = new File(["foo"], "foo.txt")
+    Object.defineProperty(file, "webkitRelativePath", {value: "subdir/foo.txt"})
+    await view.load_files(file_list(file))
+    await view.ready
+    expect(text_of(view)).to.be.equal({text: "subdir (1 file)", title: "subdir/foo.txt", empty: false})
+  })
+
+  it("should clear loaded files with the clear button", async () => {
+    const model = FileInput.create()
+    const {view} = await display(model, null)
+    expect(view.shadow_el.querySelector(".bk-clear")).to.be.null
+
+    await view.load_files(file_list(new File(["foo"], "foo.txt")))
+    await view.ready
+    const clear_el = view.shadow_el.querySelector(".bk-clear")
+    expect_not_null(clear_el)
+
+    const input_el = view.shadow_el.querySelector<HTMLInputElement>("input[type=file]")!
+    const open = sinon.stub(input_el, "click")
+    try {
+      await mouse_click(clear_el)
+    } finally {
+      open.restore()
+    }
+    await view.ready
+    expect(open.called).to.be.false
+    expect(model.filename).to.be.equal("")
+    expect(text_of(view).empty).to.be.true
+  })
+
+  it("should open the file picker when the box is clicked", async () => {
+    const model = FileInput.create()
+    const {view} = await display(model, null)
+
+    const input_el = view.shadow_el.querySelector<HTMLInputElement>("input[type=file]")!
+    const open = sinon.stub(input_el, "click")
+    try {
+      const value_el = view.shadow_el.querySelector(".bk-value")
+      expect_not_null(value_el)
+      await mouse_click(value_el)
+      expect(open.calledOnce).to.be.true
+
+      model.disabled = true
+      await view.ready
+      await mouse_click(value_el)
+      expect(open.calledOnce).to.be.true
+    } finally {
+      open.restore()
+    }
+  })
+
+  it("should support accept specifiers", () => {
+    const csv = new File([""], "data.CSV", {type: "text/csv"})
+    const png = new File([""], "image.png", {type: "image/png"})
+    expect(accepts(csv, "")).to.be.true
+    expect(accepts(csv, ".csv")).to.be.true
+    expect(accepts(csv, ".json, .csv")).to.be.true
+    expect(accepts(csv, ".json")).to.be.false
+    expect(accepts(png, "image/*")).to.be.true
+    expect(accepts(csv, "image/*")).to.be.false
+    expect(accepts(png, "image/png")).to.be.true
+    expect(accepts(png, "image/jpeg")).to.be.false
+  })
+
+  it("should load dropped files matching accept", async () => {
+    const model = FileInput.create({accept: ".txt", multiple: true})
+    const {view} = await display(model, null)
+
+    await view.drop_files(file_list(new File(["foo"], "foo.txt"), new File(["bar"], "bar.csv"), new File(["baz"], "baz.txt")))
+    expect(model.filename).to.be.equal(["foo.txt", "baz.txt"])
+    expect(view.shadow_el.querySelector<HTMLInputElement>("input[type=file]")!.files?.length).to.be.equal(2)
+  })
+
+  it("should load only the first dropped file when multiple=false", async () => {
+    const model = FileInput.create()
+    const {view} = await display(model, null)
+
+    await view.drop_files(file_list(new File(["foo"], "foo.txt"), new File(["bar"], "bar.txt")))
+    expect(model.filename).to.be.equal("foo.txt")
+  })
+
+  it("should ignore dropped files not matching accept", async () => {
+    const model = FileInput.create({accept: ".txt"})
+    const {view} = await display(model, null)
+
+    await view.drop_files(file_list(new File(["bar"], "bar.csv")))
+    expect(model.properties.filename.is_unset).to.be.true
+  })
+
+  it("should highlight the box while files are dragged over it", async () => {
+    const model = FileInput.create()
+    const {view} = await display(model, null)
+    const file_el = view.shadow_el.querySelector(".bk-file")
+    expect_not_null(file_el)
+
+    const dataTransfer = new DataTransfer()
+    dataTransfer.items.add(new File(["foo"], "foo.txt"))
+    file_el.dispatchEvent(new DragEvent("dragenter", {dataTransfer, bubbles: true, cancelable: true}))
+    await view.ready
+    expect(file_el.classList.contains("bk-dragging")).to.be.true
+
+    file_el.dispatchEvent(new DragEvent("dragleave", {dataTransfer, bubbles: true}))
+    await view.ready
+    expect(file_el.classList.contains("bk-dragging")).to.be.false
   })
 })

@@ -100,19 +100,6 @@
   pointer-events: none;
 }
 
-input[type=file].bk-input {
-  // align the button with input's edge
-  padding-left: 0;
-}
-input[type=file]::file-selector-button {
-  // needed to override user-agent's defaults
-  // button styling is done in buttons.less
-  box-sizing: inherit;
-  font-family: inherit;
-  font-size: inherit;
-  line-height: inherit;
-}
-
 input[type=color].bk-input {
   // the native swatch is sized by the element, so it collapses with `height: max-content`;
   // use one line of text, to match the height of text inputs

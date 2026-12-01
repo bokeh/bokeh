@@ -1,6 +1,7 @@
 import {InputWidget, InputWidgetView, ClearInput} from "./input_widget"
 import type {StyleSheetLike} from "core/dom"
 import type {VNode} from "core/vdom"
+import {cls} from "core/vdom"
 import {bind} from "core/class"
 import {isString} from "core/util/types"
 import * as p from "core/properties"
@@ -8,11 +9,11 @@ import {PropertyBundleEvent} from "core/bokeh_events"
 import {event} from "core/bokeh_events"
 
 import * as inputs_css from "styles/widgets/inputs.css"
-import * as buttons_css from "styles/buttons.css"
+import * as file_input_css from "styles/widgets/file_input.css"
 
-import type {TargetedEvent} from "preact"
+import type {TargetedEvent, TargetedDragEvent, TargetedMouseEvent} from "preact"
 import {createRef} from "preact"
-import {computed} from "@preact/signals"
+import {signal, computed} from "@preact/signals"
 
 declare module "preact" {
   namespace JSX {
@@ -20,6 +21,28 @@ declare module "preact" {
       webkitdirectory?: preact.Signalish<boolean>
     }
   }
+}
+
+/**
+ * Whether a file matches the given `accept` specifiers, i.e. file extensions
+ * (e.g. `.csv`), wildcard media types (e.g. `image/*`) or media types.
+ */
+export function accepts(file: File, accept: string): boolean {
+  const specifiers = accept.split(",").map((s) => s.trim().toLowerCase()).filter((s) => s != "")
+  if (specifiers.length == 0) {
+    return true
+  }
+  const name = file.name.toLowerCase()
+  const type = file.type.toLowerCase()
+  return specifiers.some((specifier) => {
+    if (specifier.startsWith(".")) {
+      return name.endsWith(specifier)
+    } else if (specifier.endsWith("/*")) {
+      return type.startsWith(specifier.slice(0, -1))
+    } else {
+      return type == specifier
+    }
+  })
 }
 
 @event("file_input_change")
@@ -42,25 +65,41 @@ export class FileInputView extends InputWidgetView {
 
   protected readonly input_ref = createRef<HTMLInputElement>()
 
+  /**
+   * Names of the loaded files, shown in the box. `filename` property is
+   * read-only and initially unset, so it's tracked here.
+   */
+  protected readonly _filenames = signal<string[]>([])
+
+  /**
+   * Whether files are being dragged over the box.
+   */
+  protected readonly _dragging = signal<boolean>(false)
+
   override connect_signals(): void {
     super.connect_signals()
-
-    this.model.on_event(ClearInput, () => {
-      this.model.setv({
-        value:     "", // p.unset,
-        mime_type: "", // p.unset,
-        filename:  "", // p.unset,
-      })
-      this.model.trigger_event(new FileInputChange({value: "", filename: "", mime_type: ""}))
-      const input_el = this.input_ref.current
-      if (input_el != null) {
-        input_el.value = ""
-      }
-    })
+    this.model.on_event(ClearInput, () => this.clear())
   }
 
   override stylesheets(): StyleSheetLike[] {
-    return [...super.stylesheets(), buttons_css.default]
+    return [...super.stylesheets(), file_input_css.default]
+  }
+
+  /**
+   * Clears the loaded files.
+   */
+  clear(): void {
+    this.model.setv({
+      value:     "", // p.unset,
+      mime_type: "", // p.unset,
+      filename:  "", // p.unset,
+    })
+    this.model.trigger_event(new FileInputChange({value: "", filename: "", mime_type: ""}))
+    this._filenames.value = []
+    const input_el = this.input_ref.current
+    if (input_el != null) {
+      input_el.value = ""
+    }
   }
 
   readonly computed_accept = computed(() => {
@@ -68,28 +107,147 @@ export class FileInputView extends InputWidgetView {
     return isString(accept) ? accept : accept.join(",")
   })
 
+  /**
+   * The text shown in the box, i.e. the chosen file(s) or a placeholder.
+   */
+  readonly computed_text = computed<{text: string, title?: string, empty: boolean}>(() => {
+    const filenames = this._filenames.value
+    const {multiple, directory} = this.values
+    if (filenames.length == 0) {
+      const text = directory ? "Choose a directory\u2026" : multiple ? "Choose files\u2026" : "Choose a file\u2026"
+      return {text, empty: true}
+    } else if (filenames.length == 1 && !directory) {
+      return {text: filenames[0], title: filenames[0], empty: false}
+    } else {
+      const n = `${filenames.length} ${filenames.length == 1 ? "file" : "files"}`
+      const dir = directory ? filenames[0].split("/")[0] : ""
+      const text = dir != "" ? `${dir} (${n})` : n
+      return {text, title: filenames.join("\n"), empty: false}
+    }
+  })
+
   override component(): VNode {
     const {name} = this.values
     const {multiple, directory} = this.signals
     const disabled = this.is_disabled.value
     const accept = this.computed_accept
+    const {text, title, empty} = this.computed_text.value
 
     const InputLayout = this._input_layout
     return (
       <InputLayout>
-        <input
-          ref={this.input_ref}
-          type="file"
-          id={this.input_id}
-          class={inputs_css.input}
-          name={name ?? undefined}
-          disabled={disabled}
-          multiple={multiple}
-          accept={accept}
-          webkitdirectory={directory}
-          onChange={this._on_change}/>
+        <div
+          class={cls(file_input_css.file, this._dragging.value ? file_input_css.dragging : null)}
+          title={title}
+          onClick={this._click}
+          onDragEnter={this._drag_over}
+          onDragOver={this._drag_over}
+          onDragLeave={this._drag_leave}
+          onDrop={this._drop}
+        >
+          <input
+            ref={this.input_ref}
+            type="file"
+            id={this.input_id}
+            class={cls(inputs_css.input, file_input_css.native)}
+            name={name ?? undefined}
+            disabled={disabled}
+            multiple={multiple}
+            accept={accept}
+            webkitdirectory={directory}
+            onChange={this._on_change}/>
+          {/* a read-only text input, to look exactly like other text inputs */}
+          <input
+            type="text"
+            class={file_input_css.value}
+            readonly={true}
+            tabIndex={-1}
+            aria-hidden="true"
+            value={empty ? "" : text}
+            placeholder={empty ? text : undefined}
+          />
+          {!empty ? <button type="button" class={file_input_css.clear} aria-label="Clear" tabIndex={-1} disabled={disabled}/> : null}
+          <span class={file_input_css.icon}/>
+        </div>
       </InputLayout>
     )
+  }
+
+  /**
+   * Clicking anywhere in the box opens the file picker, except for the clear button.
+   */
+  @bind
+  protected _click(event: TargetedMouseEvent<HTMLDivElement>): void {
+    const input_el = this.input_ref.current
+    if (input_el == null || this.is_disabled.peek() || event.target === input_el) {
+      return
+    }
+    if (event.target instanceof Element && event.target.closest(`.${file_input_css.clear}`) != null) {
+      this.clear()
+    } else {
+      input_el.click()
+    }
+  }
+
+  /**
+   * Whether dropping files is supported. Dropped directories can't be read
+   * like picked ones, so directories can only be picked.
+   */
+  protected get _can_drop(): boolean {
+    return !this.is_disabled.peek() && !this.model.directory
+  }
+
+  @bind
+  protected _drag_over(event: TargetedDragEvent<HTMLDivElement>): void {
+    const has_files = event.dataTransfer?.types.includes("Files") ?? false
+    if (has_files && this._can_drop) {
+      event.preventDefault()
+      if (event.dataTransfer != null) {
+        event.dataTransfer.dropEffect = "copy"
+      }
+      this._dragging.value = true
+    }
+  }
+
+  @bind
+  protected _drag_leave(event: TargetedDragEvent<HTMLDivElement>): void {
+    // ignore moving between the box's children
+    if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) {
+      this._dragging.value = false
+    }
+  }
+
+  @bind
+  protected _drop(event: TargetedDragEvent<HTMLDivElement>): void {
+    this._dragging.value = false
+    const files = event.dataTransfer?.files
+    if (files == null || !this._can_drop) {
+      return
+    }
+    event.preventDefault()
+    void this.drop_files(files)
+  }
+
+  /**
+   * Loads dropped files, like the file picker would, i.e. only files matching
+   * `accept`, and only the first one unless `multiple` is set.
+   */
+  async drop_files(files: FileList): Promise<void> {
+    const accept = this.computed_accept.peek()
+    const accepted = [...files].filter((file) => accepts(file, accept))
+    const chosen = this.model.multiple ? accepted : accepted.slice(0, 1)
+    if (chosen.length == 0) {
+      return
+    }
+    const transfer = new DataTransfer()
+    for (const file of chosen) {
+      transfer.items.add(file)
+    }
+    const input_el = this.input_ref.current
+    if (input_el != null) {
+      input_el.files = transfer.files // keep the native input in sync, e.g. for forms
+    }
+    await this.load_files(transfer.files)
   }
 
   @bind
@@ -140,6 +298,7 @@ export class FileInputView extends InputWidgetView {
 
     this.model.setv({value, filename, mime_type})
     this.model.trigger_event(new FileInputChange({value, filename, mime_type}))
+    this._filenames.value = filenames
   }
 
   protected _read_file(file: File): Promise<string> {

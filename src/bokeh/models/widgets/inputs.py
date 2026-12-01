@@ -130,6 +130,10 @@ class ClearInput(ModelEvent):
 class FileInput(InputWidget):
     ''' Present a file-chooser dialog to users and return the contents of the
     selected files.
+
+    Files can also be dropped onto the widget, in which case only files
+    matching ``accept`` are loaded (and only the first one, unless ``multiple``
+    is set). Directories can only be chosen with the file-chooser dialog.
     '''
 
     value = Readonly(Either(String, List(String)), help='''
