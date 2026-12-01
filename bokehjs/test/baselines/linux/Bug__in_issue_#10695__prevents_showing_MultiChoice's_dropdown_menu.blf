@@ -1,4 +1,4 @@
-Column bbox=[0, 0, 310, 187]
-  MultiChoice bbox=[5, 5, 203, 29]
-  Button bbox=[5, 44, 71, 28]
-  DataTable bbox=[5, 82, 300, 100]
+Column bbox=[0, 0, 310, 189]
+  MultiChoice bbox=[5, 5, 203, 31]
+  Button bbox=[5, 46, 71, 28]
+  DataTable bbox=[5, 84, 300, 100]
