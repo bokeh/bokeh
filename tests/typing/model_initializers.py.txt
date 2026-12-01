@@ -96,3 +96,11 @@ assert_type(Drawer(size="10em"), Drawer)
 Label(padding="2px")  # mypy: arg-type; pyright: reportArgumentType
 Label(padding={"top_left": 2})  # mypy: arg-type; pyright: reportArgumentType
 Label(anchor="invalid")  # mypy: arg-type; pyright: reportArgumentType
+
+# HTML takes contents either positionally or as the html keyword.
+from bokeh.models.dom import HTML, Span
+from bokeh.models.widgets.markups import Div
+assert_type(HTML("<b>bold</b>"), HTML)
+assert_type(HTML("<b>bold</b>", Span(), Div(), refs=["x"]), HTML)
+assert_type(HTML(html="<b>bold</b>", refs=[Div()]), HTML)
+assert_type(HTML(html=["text", Span()]), HTML)
