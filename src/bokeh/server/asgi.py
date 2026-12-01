@@ -568,14 +568,18 @@ class BokehASGI:
                 reconstruct=self._core.client_session_reconstruction and reconnect,
             )
             reconstructing = session.reconstruction_in_progress
+            connection = self._core.new_connection(transport, session, subscribe_session=not reconstructing)
+            if reconstructing and not session.claim_reconstruction(connection):
+                if session.abandon_unstarted_reconstruction():
+                    reconstructing = False
+                    connection.subscribe_session()
+                else:
+                    raise ProtocolError("Another client is reconstructing this session")
             receiver = Receiver(
                 max_reconstruction_bytes=self._core.session_reconstruction_max_bytes,
                 reconstruction_timeout_seconds=self._core.session_reconstruction_timeout_seconds,
                 expect_reconstruction=reconstructing,
             )
-            connection = self._core.new_connection(transport, session, subscribe_session=not reconstructing)
-            if reconstructing and not session.claim_reconstruction(connection):
-                raise ProtocolError("Another client is reconstructing this session")
             await transport.send_message(ack(
                 session_reconstruction=reconstructing,
                 reconstruction_signature=session.reconstruction_signature if reconstructing else None,

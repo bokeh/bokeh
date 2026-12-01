@@ -96,7 +96,8 @@ reconnecting clients whose session is missing. The browser then uploads its
 document state, including binary data. If the state is unavailable or does not
 match the new application document, the browser loads the new server document.
 The same fallback applies when the server's concurrent reconstruction limit is
-reached.
+reached. If an application callback fails during restoration, the browser
+reconnects and requests a fresh document without repeating the failed upload.
 Edits made during the upload are replayed after it completes. Applications can
 check ``curdoc().session_context.reconstructing`` while building the new
 session. The browser's ``ClientReconnected`` event reports whether restoration

@@ -218,6 +218,7 @@ class ServerSession:
         self._reconstruction_pending = reconstruction_pending
         self._reconstruction_confirmation_pending = False
         self._reconstruction_restored = False
+        self._reconstruction_snapshot_attempted = False
         self._reconstruction_signature_cache: str | None = None
         self._reconstruction_connection: ServerConnection | None = None
         self._reconstruction_max_models = reconstruction_max_models
@@ -362,6 +363,19 @@ class ServerSession:
         with self._connections_lock:
             return self._reconstruction_connection is connection
 
+    def abandon_unstarted_reconstruction(self) -> bool:
+        with self._connections_lock:
+            if not self._reconstruction_pending or self._reconstruction_connection is not None \
+                    or self._reconstruction_snapshot_attempted:
+                return False
+            self._reconstruction_pending = False
+            self._release_reconstruction_claim_locked()
+        session_context = self.document.session_context
+        if session_context is not None and hasattr(session_context, "_reconstructing"):
+            cast(Any, session_context)._reconstructing = False
+        self._start_session_callbacks()
+        return True
+
     def _start_reconstruction_timeout(self, connection: ServerConnection) -> None:
         try:
             loop = asyncio.get_running_loop()
@@ -502,6 +516,7 @@ class ServerSession:
             raise SessionReconstructionError("not_pending", "This session is not waiting for reconstruction")
 
         log.debug(f"reconstructing doc for session {self.id!r}")
+        self._reconstruction_snapshot_attempted = True
         try:
             await self._run_in_executor(
                 reconstruct_document,

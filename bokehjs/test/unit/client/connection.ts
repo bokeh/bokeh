@@ -343,6 +343,38 @@ describe("ClientSession", () => {
     }
   })
 
+  it("should decline once after an application reconstruction error", async () => {
+    class InspectingConnection extends ClientConnection {
+      readonly requests: string[] = []
+
+      override async send_with_reply<T>(message: Message<unknown>): Promise<Message<T>> {
+        if (message.msgtype() == "RECONSTRUCT-DOC" || message.msgtype() == "RECONSTRUCT-DECLINE") {
+          this.requests.push(message.msgtype())
+        }
+        return await super.send_with_reply<T>(message)
+      }
+    }
+
+    const connection = new InspectingConnection(url, token(), "bokeh-test-session-reconstruction=application-error")
+    const session = await connection.connect()
+    try {
+      session.document.add_root(Range1d.create({start: 123}))
+      let reconnected: ClientReconnected | null = null
+      session.document.on_event(ClientReconnected, (_, event) => reconnected = event)
+      assert(connection.socket != null)
+      connection.socket.close()
+
+      await poll(() => reconnected != null, 100, 6000)
+      expect(connection.requests).to.be.equal(["RECONSTRUCT-DOC", "RECONSTRUCT-DECLINE"])
+      const event = reconnected as ClientReconnected | null
+      expect(event?.reconstructed).to.be.false
+      expect(event?.reconstruction_reason).to.be.equal("application_error")
+      expect(session.document.roots().length).to.be.equal(0)
+    } finally {
+      session.close()
+    }
+  })
+
   it("should include default-valued properties in a reconstruction snapshot", async () => {
     let snapshot: any = null
     class InspectingConnection extends ClientConnection {
