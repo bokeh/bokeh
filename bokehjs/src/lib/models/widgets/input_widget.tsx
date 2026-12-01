@@ -7,7 +7,6 @@ import type {ViewOf} from "core/build_views"
 import {View} from "core/view"
 import type {ChildView} from "core/view"
 import type * as p from "core/properties"
-import type * as kinds from "core/kinds"
 import {bind} from "core/class"
 import {isString} from "core/util/types"
 import type {VNode} from "core/vdom"
@@ -221,16 +220,17 @@ export abstract class InputWidgetView extends WidgetView {
    * Lays out an input widget: its title (with description's icon), followed by
    * a box with an optional prefix and suffix around the inner element(s) given
    * as `children`, followed by any `after` children (e.g. drop-down panes).
+   * Prefix and suffix default to model's `prefix` and `suffix` properties.
    *
    * Use it as a component in `component()`, e.g.:
    * ```
    * const InputLayout = this._input_layout
-   * return <InputLayout prefix={prefix} suffix={suffix}><input .../></InputLayout>
+   * return <InputLayout><input .../></InputLayout>
    * ```
    */
   @bind
   protected _input_layout(props: InputLayoutProps): VNode {
-    const {prefix=null, suffix=null, outer_ref, inner_ref, after, children} = props
+    const {prefix=this.values.prefix, suffix=this.values.suffix, outer_ref, inner_ref, after, children} = props
     const Title = this._title_el
     return (
       <UIComponent parent={this.resolved_props}>
@@ -297,31 +297,10 @@ export abstract class InputWidgetView extends WidgetView {
   change_input(): void {}
 }
 
-/**
- * Common properties of input widgets that allow a prefix and a suffix,
- * i.e. `PrefixSuffixCommon` mixin in Python. Render them by passing them
- * to `InputWidgetView._input_layout()`.
- */
-export namespace PrefixSuffixCommon {
-  export type Attrs = p.AttrsOf<Props>
-
-  export type Props = {
-    prefix: p.Property<string | null>
-    suffix: p.Property<string | null>
-  }
-
-  export function define({Str, Nullable}: typeof kinds): p.DefineOf<Props> {
-    return {
-      prefix: [ Nullable(Str), null ],
-      suffix: [ Nullable(Str), null ],
-    }
-  }
-}
-
 export type InputLayoutProps = {
-  /** Text shown before the inner element(s), if any. */
+  /** Text shown before the inner element(s), if any. Defaults to model's `prefix`. */
   prefix?: string | null
-  /** Text shown after the inner element(s), if any. */
+  /** Text shown after the inner element(s), if any. Defaults to model's `suffix`. */
   suffix?: string | null
   /** A ref to the box around prefix, suffix and the inner element(s). */
   outer_ref?: Ref<HTMLDivElement>
@@ -347,6 +326,8 @@ export namespace InputWidget {
   export type Props = Widget.Props & {
     title: p.Property<string | HTML>
     description: p.Property<string | Tooltip | null>
+    prefix: p.Property<string | null>
+    suffix: p.Property<string | null>
   }
 }
 
@@ -360,6 +341,8 @@ export abstract class InputWidget extends Widget {
     this.define<InputWidget.Props>(({Str, Nullable, Or, Ref}) => ({
       title: [ Or(Str, Ref(HTML)), "" ],
       description: [ Nullable(Or(Str, Ref(Tooltip))), null ],
+      prefix: [ Nullable(Str), null ],
+      suffix: [ Nullable(Str), null ],
     }))
   }
 }

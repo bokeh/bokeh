@@ -24,7 +24,7 @@ log = logging.getLogger(__name__)
 
 from math import inf
 
-from ...core.has_props import HasProps, abstract
+from ...core.has_props import abstract
 from ...core.property.any import AnyRef
 from ...core.property.auto import Auto
 from ...core.property.color import Color, ColorHex
@@ -97,18 +97,20 @@ class InputWidget(Widget):
     Either a plain text or a tooltip with a rich HTML description of the function of this widget.
     """)
 
-@abstract
-class PrefixSuffixCommon(HasProps):
-    """ Common properties for input widgets that allow a prefix and a suffix. """
-
     prefix = Nullable(String, help="""
     An optional string prefix to display before the input. This is useful to
     indicate e.g. a variable the entered value will be assigned to.
+
+    .. note::
+        This isn't supported by ``MultiChoice`` yet.
     """)
 
     suffix = Nullable(String, help="""
     An optional string suffix to display after the input. This is useful to
     indicate e.g. the units of measurement of the entered value.
+
+    .. note::
+        This isn't supported by ``MultiChoice`` yet.
     """)
 
 #-----------------------------------------------------------------------------
@@ -236,7 +238,7 @@ class FileInput(InputWidget):
         if doc is not None:
             doc.callbacks.send_event(ClearInput(self))
 
-class NumericInput(InputWidget, PrefixSuffixCommon):
+class NumericInput(InputWidget):
     ''' Numeric input widget.
 
     '''
@@ -371,7 +373,7 @@ class TextLikeInput(InputWidget):
     Max count of characters in field
     """)
 
-class TextInput(TextLikeInput, PrefixSuffixCommon):
+class TextInput(TextLikeInput):
     ''' Single-line input widget.
 
     '''
@@ -442,7 +444,7 @@ OptionsGroups = Dict(String, Options)
 
 NotSelected = "" # TODO symbol
 
-class Select(InputWidget, PrefixSuffixCommon):
+class Select(InputWidget):
     ''' Single-select widget.
 
     '''
@@ -536,7 +538,7 @@ class ColorPicker(InputWidget):
     The initial color of the picked color (named or hexadecimal)
     """)
 
-class PaletteSelect(InputWidget, PrefixSuffixCommon):
+class PaletteSelect(InputWidget):
     ''' Color palette select widget.
 
     '''

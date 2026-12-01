@@ -11,7 +11,7 @@ import {cycle} from "core/util/math"
 import {linspace} from "core/util/array"
 import {assert} from "core/util/assert"
 
-import {InputWidget, InputWidgetView, PrefixSuffixCommon} from "./input_widget"
+import {InputWidget, InputWidgetView} from "./input_widget"
 import * as inputs_css from "styles/widgets/inputs.css"
 import * as palette_select_css from "styles/widgets/palette_select.css"
 import * as icons_css from "styles/icons.css"
@@ -121,10 +121,10 @@ export class PaletteSelectView extends InputWidgetView {
   }
 
   override component(): VNode {
-    const {disabled, prefix, suffix} = this.values
+    const {disabled} = this.values
     const InputLayout = this._input_layout
     return (
-      <InputLayout prefix={prefix} suffix={suffix} after={this._pane()}>
+      <InputLayout after={this._pane()}>
         <div
           ref={this._input_ref}
           id={this.input_id}
@@ -238,7 +238,7 @@ export class PaletteSelectView extends InputWidgetView {
 export namespace PaletteSelect {
   export type Attrs = p.AttrsOf<Props>
 
-  export type Props = InputWidget.Props & PrefixSuffixCommon.Props & {
+  export type Props = InputWidget.Props & {
     value: p.Property<string>
     items: p.Property<Item[]>
     ncols: p.Property<number>
@@ -256,7 +256,6 @@ export class PaletteSelect extends InputWidget {
   static {
     this.prototype.default_view = PaletteSelectView
 
-    this.define<PrefixSuffixCommon.Props>(PrefixSuffixCommon.define)
     this.define<PaletteSelect.Props>(({Int, Str, List, NonNegative, Positive, Or, Auto}) => ({
       value: [ Str ],
       items: [ List(Item) ],

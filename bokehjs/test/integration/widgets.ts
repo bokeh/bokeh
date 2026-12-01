@@ -404,18 +404,24 @@ describe("Widgets", () => {
     const widgets: [string, (attrs: Attrs) => InputWidget][] = [
       ["PasswordInput", (attrs) => PasswordInput.create({value: "foo", ...attrs})],
       ["AutocompleteInput", (attrs) => AutocompleteInput.create({placeholder: "Enter value ...", completions: ["aaa", "aab"], ...attrs})],
+      ["TextAreaInput", (attrs) => TextAreaInput.create({placeholder: "Enter text ...", cols: 20, rows: 3, ...attrs})],
       ["NumericInput", (attrs) => NumericInput.create({value: 10, ...attrs})],
       ["Spinner", (attrs) => Spinner.create({value: 10, ...attrs})],
       ["Select", (attrs) => Select.create({options: ["Option 1", "Option 2"], value: "Option 1", ...attrs})],
+      ["MultiSelect", (attrs) => MultiSelect.create({options: ["Option 1", "Option 2", "Option 3"], value: ["Option 2"], size: 3, ...attrs})],
+      ["ColorPicker", (attrs) => ColorPicker.create({color: "orange", ...attrs})],
+      ["FileInput", (attrs) => FileInput.create({accept: ".csv", ...attrs})],
       ["PaletteSelect", (attrs) => {
         return PaletteSelect.create({value: "Accent", items: [["Accent", palettes.Accent8]], ...attrs})
       }],
       ...picker_widgets,
     ]
 
-    const viewport: [number, number] = [400, 100]
+    // multi-line widgets need more room
+    const tall = new Set(["TextAreaInput", "MultiSelect"])
 
     for (const [name, create] of widgets) {
+      const viewport: [number, number] = [400, tall.has(name) ? 150 : 100]
       describe(`in ${name}`, () => {
         it("with prefix", async () => {
           await display(create({prefix: "T"}), viewport)

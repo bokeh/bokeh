@@ -1,4 +1,4 @@
-import {InputWidget, InputWidgetView, PrefixSuffixCommon} from "./input_widget"
+import {InputWidget, InputWidgetView} from "./input_widget"
 import type {VNode} from "core/vdom"
 import {isString, isArray} from "core/util/types"
 import {entries} from "core/util/object"
@@ -94,13 +94,13 @@ export class SelectView extends InputWidgetView {
   }
 
   override component(): VNode {
-    const {name, prefix, suffix} = this.values
+    const {name} = this.values
     const {disabled} = this.signals
     const {selected_value} = this
 
     const InputLayout = this._input_layout
     return (
-      <InputLayout prefix={prefix} suffix={suffix}>
+      <InputLayout>
         <select
           id={this.input_id}
           class={inputs_css.input}
@@ -133,7 +133,7 @@ export class SelectView extends InputWidgetView {
 export namespace Select {
   export type Attrs = p.AttrsOf<Props>
 
-  export type Props = InputWidget.Props & PrefixSuffixCommon.Props & {
+  export type Props = InputWidget.Props & {
     value: p.Property<Value>
     options: p.Property<Options | OptionsGroups>
   }
@@ -148,7 +148,6 @@ export class Select extends InputWidget {
   static {
     this.prototype.default_view = SelectView
 
-    this.define<PrefixSuffixCommon.Props>(PrefixSuffixCommon.define)
     this.define<Select.Props>(() => {
       return {
         value:   [ Value, NotSelected ],

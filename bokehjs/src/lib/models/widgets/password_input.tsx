@@ -26,11 +26,11 @@ export class PasswordInputView extends TextInputView {
 
   override component(): VNode {
     const {disabled, value, placeholder} = this.signals
-    const {max_length, prefix, suffix} = this.values
+    const {max_length} = this.values
     const unprotected = this.unprotected.value
     const InputLayout = this._input_layout
     return (
-      <InputLayout prefix={prefix} suffix={suffix}>
+      <InputLayout>
         <input
           type={unprotected ? "text" : "password"}
           id={this.input_id}

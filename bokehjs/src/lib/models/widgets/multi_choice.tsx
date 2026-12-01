@@ -121,6 +121,8 @@ export class MultiChoiceView extends InputWidgetView {
     }
   }
 
+  // Choices.js renders its own box, so this doesn't use `_input_layout()`, and
+  // `prefix` and `suffix` aren't supported until MultiChoice is redesigned.
   override component(): VNode {
     const Title = this._title_el
     return (

@@ -1,7 +1,7 @@
 import flatpickr from "flatpickr"
 import type {FlatpickrInstance, FlatpickrOptions} from "../../external/flatpickr"
 
-import {InputWidget, InputWidgetView, PrefixSuffixCommon} from "./input_widget"
+import {InputWidget, InputWidgetView} from "./input_widget"
 import type {StyleSheetLike} from "core/dom"
 import {input, empty} from "core/dom"
 import type {VNode} from "core/vdom"
@@ -77,12 +77,9 @@ export abstract class PickerBaseView extends InputWidgetView {
   }
 
   override component(): VNode {
-    const {prefix, suffix} = this.values
     const InputLayout = this._input_layout
     return (
       <InputLayout
-        prefix={prefix}
-        suffix={suffix}
         outer_ref={this._outer_ref}
         inner_ref={this._input_host_ref}
         after={<div ref={this._calendar_host_ref}/>}
@@ -243,7 +240,7 @@ export abstract class PickerBaseView extends InputWidgetView {
 export namespace PickerBase {
   export type Attrs = p.AttrsOf<Props>
 
-  export type Props = InputWidget.Props & PrefixSuffixCommon.Props & {
+  export type Props = InputWidget.Props & {
     position: p.Property<CalendarPosition>
     inline:   p.Property<boolean>
   }
@@ -256,7 +253,6 @@ export abstract class PickerBase extends InputWidget {
   declare __view_type__: PickerBaseView
 
   static {
-    this.define<PrefixSuffixCommon.Props>(PrefixSuffixCommon.define)
     this.define<PickerBase.Props>(({Bool}) => {
       return {
         position: [ CalendarPosition, "auto" ],

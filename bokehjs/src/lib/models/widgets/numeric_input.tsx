@@ -1,6 +1,6 @@
 import * as numbro from "@bokeh/numbro"
 
-import {InputWidgetView, InputWidget, PrefixSuffixCommon} from "./input_widget"
+import {InputWidgetView, InputWidget} from "./input_widget"
 import {TickFormatter} from "../formatters/tick_formatter"
 import type {VNode} from "core/vdom"
 import {ValueSubmit} from "core/bokeh_events"
@@ -50,7 +50,7 @@ export class NumericInputView extends InputWidgetView {
 
   override component(): VNode {
     const {disabled, placeholder} = this.signals
-    const {prefix, suffix, name, mode} = this.values
+    const {name, mode} = this.values
     const {format_value} = this
 
     const input_filter = (() => {
@@ -60,7 +60,7 @@ export class NumericInputView extends InputWidgetView {
 
     const InputLayout = this._input_layout
     return (
-      <InputLayout prefix={prefix} suffix={suffix}>
+      <InputLayout>
         <input
           ref={this.input_ref}
           type="text"
@@ -129,7 +129,7 @@ export class NumericInputView extends InputWidgetView {
 export namespace NumericInput {
   export type Attrs = p.AttrsOf<Props>
 
-  export type Props = InputWidget.Props & PrefixSuffixCommon.Props & {
+  export type Props = InputWidget.Props & {
     value: p.Property<number | null>
     placeholder: p.Property<string>
     mode: p.Property<"int" | "float">
@@ -148,7 +148,6 @@ export class NumericInput extends InputWidget {
   static {
     this.prototype.default_view = NumericInputView
 
-    this.define<PrefixSuffixCommon.Props>(PrefixSuffixCommon.define)
     this.define<NumericInput.Props>(({Float, Str, Enum, Ref, Or, Nullable}) => ({
       value:       [ Nullable(Float), null ],
       placeholder: [ Str, "" ],

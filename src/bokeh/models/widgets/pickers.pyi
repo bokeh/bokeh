@@ -16,18 +16,13 @@ from ..._types import (
 )
 from ...core.enums import CalendarPositionType as CalendarPosition
 from ...core.has_props import HasProps
-from .inputs import (
-    InputWidget,
-    PrefixSuffixCommon,
-    _InputWidgetInit,
-    _PrefixSuffixCommonInit,
-)
+from .inputs import InputWidget, _InputWidgetInit
 
-class _PickerBaseInit(_InputWidgetInit, _PrefixSuffixCommonInit, total=False):
+class _PickerBaseInit(_InputWidgetInit, total=False):
     position: CalendarPosition
     inline: bool
 
-class PickerBase(InputWidget, PrefixSuffixCommon):
+class PickerBase(InputWidget):
     @abstractmethod
     def __init__(self, **kwargs: Unpack[_PickerBaseInit]) -> None: ...
 

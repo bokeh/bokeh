@@ -37,11 +37,11 @@ export class AutocompleteInputView extends TextInputView {
 
   override component(): VNode {
     const {disabled, value, placeholder} = this.signals
-    const {max_length, prefix, suffix} = this.values
+    const {max_length} = this.values
     const InputLayout = this._input_layout
     const Menu = this._menu
     return (
-      <InputLayout prefix={prefix} suffix={suffix} after={<Menu/>}>
+      <InputLayout after={<Menu/>}>
         <input
           ref={this.input_ref}
           type="text"

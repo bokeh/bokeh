@@ -7870,6 +7870,8 @@
     __extends__: "Widget",
     title: "",
     description: null,
+    prefix: null,
+    suffix: null,
   },
   LightDark: {
     __extends__: "Switch",
@@ -7897,10 +7899,7 @@
     size: 4,
   },
   NumericInput: {
-    __extends__: [
-      "InputWidget",
-      "PrefixSuffixCommon",
-    ],
+    __extends__: "InputWidget",
     value: null,
     low: null,
     high: null,
@@ -7909,10 +7908,7 @@
     format: null,
   },
   PaletteSelect: {
-    __extends__: [
-      "InputWidget",
-      "PrefixSuffixCommon",
-    ],
+    __extends__: "InputWidget",
     value: {
       type: "symbol",
       name: "unset",
@@ -7928,15 +7924,8 @@
   PasswordInput: {
     __extends__: "TextInput",
   },
-  PrefixSuffixCommon: {
-    prefix: null,
-    suffix: null,
-  },
   Select: {
-    __extends__: [
-      "InputWidget",
-      "PrefixSuffixCommon",
-    ],
+    __extends__: "InputWidget",
     options: [],
     value: "",
   },
@@ -7960,10 +7949,7 @@
     rows: 2,
   },
   TextInput: {
-    __extends__: [
-      "TextLikeInput",
-      "PrefixSuffixCommon",
-    ],
+    __extends__: "TextLikeInput",
   },
   TextLikeInput: {
     __extends__: "InputWidget",
@@ -8054,10 +8040,7 @@
     separator: ", ",
   },
   PickerBase: {
-    __extends__: [
-      "InputWidget",
-      "PrefixSuffixCommon",
-    ],
+    __extends__: "InputWidget",
     position: "auto",
     inline: false,
   },

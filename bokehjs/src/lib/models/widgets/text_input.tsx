@@ -1,5 +1,4 @@
 import {TextLikeInput, TextLikeInputView} from "./text_like_input"
-import {PrefixSuffixCommon} from "./input_widget"
 import type {VNode} from "core/vdom"
 import type * as p from "core/properties"
 import {ValueSubmit} from "core/bokeh_events"
@@ -15,10 +14,10 @@ export class TextInputView extends TextLikeInputView {
 
   override component(): VNode {
     const {disabled, value, placeholder} = this.signals
-    const {max_length, prefix, suffix} = this.values
+    const {max_length} = this.values
     const InputLayout = this._input_layout
     return (
-      <InputLayout prefix={prefix} suffix={suffix}>
+      <InputLayout>
         <input
           type="text"
           id={this.input_id}
@@ -46,7 +45,7 @@ export class TextInputView extends TextLikeInputView {
 export namespace TextInput {
   export type Attrs = p.AttrsOf<Props>
 
-  export type Props = TextLikeInput.Props & PrefixSuffixCommon.Props
+  export type Props = TextLikeInput.Props
 }
 
 export interface TextInput extends TextInput.Attrs {}
@@ -57,7 +56,5 @@ export class TextInput extends TextLikeInput {
 
   static {
     this.prototype.default_view = TextInputView
-
-    this.define<PrefixSuffixCommon.Props>(PrefixSuffixCommon.define)
   }
 }

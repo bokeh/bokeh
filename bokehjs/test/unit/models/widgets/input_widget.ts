@@ -79,6 +79,19 @@ describe("InputWidgetView", () => {
         expect_not_null(input)
         expect(["INPUT", "SELECT", "TEXTAREA"].includes(input.tagName)).to.be.true
       })
+
+      it("should render prefix and suffix and update them", async () => {
+        const widget = create({prefix: "pre", suffix: "suf"})
+        const {view} = await display(widget, [400, 200])
+        const text_of = (cls: string) => view.shadow_el.querySelector(`.${cls}`)?.textContent ?? null
+        expect(text_of("bk-prefix")).to.be.equal("pre")
+        expect(text_of("bk-suffix")).to.be.equal("suf")
+
+        widget.setv({prefix: null, suffix: "other"})
+        await view.ready
+        expect(text_of("bk-prefix")).to.be.null
+        expect(text_of("bk-suffix")).to.be.equal("other")
+      })
     })
   }
 
