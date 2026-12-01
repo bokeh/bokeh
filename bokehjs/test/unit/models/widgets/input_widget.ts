@@ -179,4 +179,30 @@ describe("InputWidgetView", () => {
     expect_not_null(other_desc_el)
     expect((other_view as TooltipView).target.value).to.be.identical(other_desc_el)
   })
+
+  it("should respect an explicit target of a Tooltip description", async () => {
+    const description = Tooltip.create({content: "description", position: "right"})
+    const input = TextInput.create({title: "title", description})
+    const {view} = await display(input, [400, 200])
+
+    const description_view = child_view_of(view, description) as TooltipView | null
+    expect_not_null(description_view)
+    const {desc_el} = view
+    expect_not_null(desc_el)
+    expect(description_view.target.value).to.be.identical(desc_el)
+
+    const target = document.createElement("div")
+    document.body.append(target)
+    try {
+      description.target = target
+      await view.ready
+      expect(description_view.target.value).to.be.identical(target)
+
+      description.target = "auto"
+      await view.ready
+      expect(description_view.target.value).to.be.identical(desc_el)
+    } finally {
+      target.remove()
+    }
+  })
 })

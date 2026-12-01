@@ -16,7 +16,6 @@ import {server_event, ModelEvent} from "core/bokeh_events"
 import * as inputs_css from "styles/widgets/inputs.css"
 
 import type {ComponentChildren, Ref} from "preact"
-import {createRef} from "preact"
 import {signal, effect} from "@preact/signals"
 
 @server_event("clear_input")
@@ -58,19 +57,22 @@ export abstract class InputWidgetView extends WidgetView {
    */
   protected readonly _description_pinned = signal<boolean>(false)
 
-  protected readonly _description_el = createRef<HTMLDivElement>()
-
   /**
-   * The element hosting description's icon, if any.
+   * The element hosting description's icon, if any. Set by preact when the icon is (un)mounted.
    */
+  protected readonly _description_el = signal<HTMLDivElement | null>(null)
+
   get desc_el(): HTMLElement | null {
-    return this._description_el.current
+    return this._description_el.peek()
   }
 
   private _built_title: InputWidget.Attrs["title"] | undefined = undefined
   private _built_description: InputWidget.Attrs["description"] | undefined = undefined
 
-  private readonly _disposers: (() => void)[] = []
+  /**
+   * Disposers of effects set up in `connect_signals()`, run in `disconnect_signals()`.
+   */
+  protected readonly _disposers: (() => void)[] = []
 
   override async lazy_initialize(): Promise<void> {
     await super.lazy_initialize()
@@ -96,6 +98,14 @@ export abstract class InputWidgetView extends WidgetView {
         }
       }),
       effect(() => {
+        // Let description's tooltip point at the icon, unless it was given an explicit target.
+        const description = this.computed_description.value
+        if (description instanceof View) {
+          const auto = description.signals.target.value == "auto"
+          description.target_override.value = auto ? this._description_el.value : null
+        }
+      }),
+      effect(() => {
         // Unpin when the tooltip was closed by other means (e.g. its close button).
         const description = this.computed_description.value
         if (description instanceof View && !description.values.visible) {
@@ -108,7 +118,7 @@ export abstract class InputWidgetView extends WidgetView {
       const description = this.computed_description.peek()
       if (description instanceof View) {
         const path = event.composedPath()
-        const description_el = this._description_el.current
+        const description_el = this._description_el.peek()
         if (path.includes(description.el)) {
           return
         } else if (description_el != null && path.includes(description_el)) {
@@ -166,11 +176,7 @@ export abstract class InputWidgetView extends WidgetView {
 
   @bind
   protected _description_ref(el: HTMLDivElement | null): void {
-    this._description_el.current = el
-    const description = this.computed_description.peek()
-    if (description instanceof View && description.model.target == "auto") {
-      description.target_override.value = el
-    }
+    this._description_el.value = el
   }
 
   protected _description_icon(): VNode | null {

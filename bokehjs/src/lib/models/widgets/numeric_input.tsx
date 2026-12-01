@@ -11,7 +11,7 @@ import * as inputs_css from "styles/widgets/inputs.css"
 
 import type {TargetedKeyboardEvent, TargetedWheelEvent, TargetedFocusEvent} from "preact"
 import {createRef} from "preact"
-import {computed} from "@preact/signals"
+import {computed, effect} from "@preact/signals"
 
 const {max, min} = Math
 
@@ -23,12 +23,20 @@ export class NumericInputView extends InputWidgetView {
   declare readonly signals: p.SignalsOf<NumericInput.Props>
   declare readonly values: NumericInput.Attrs
 
-  protected old_value: string
+  /**
+   * The last valid text of the input, to restore when an invalid character is entered.
+   */
+  protected old_value: string = ""
 
   protected readonly input_ref = createRef<HTMLInputElement>()
 
   override connect_signals(): void {
     super.connect_signals()
+
+    // Rendering resets the input's text to the formatted value, so keep track of it.
+    this._disposers.push(effect(() => {
+      this.old_value = this.format_value
+    }))
 
     this.connect(this.model.properties.low.change, () => {
       const {value, low, high} = this.model
@@ -69,8 +77,6 @@ export class NumericInputView extends InputWidgetView {
       const regex = mode == "int" ? int_regex : float_regex
       return (value: string) => regex.test(value)
     })()
-
-    this.old_value = this.format_value
 
     const InputLayout = this._input_layout
     return (
