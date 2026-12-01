@@ -60,7 +60,7 @@ from bokeh.server.request import ServerRequest
 from bokeh.server.views.static_handler import StaticHandler
 from bokeh.settings import settings
 from bokeh.util.compiler import JavaScript
-from bokeh.util.token import generate_jwt_token, get_token_payload
+from bokeh.util.token import generate_jwt_token, get_session_id, get_token_payload
 
 
 async def http_request(
@@ -656,6 +656,69 @@ async def test_embed_bootstrap_and_static_routes() -> None:
         assert b"mount_embed_declaration" in response_body(minified_embed_bootstrap)
         assert response_status(traversal) == 404
     finally:
+        await app.core.stop()
+
+
+async def test_embed_bootstrap_renews_expired_page_token(monkeypatch: pytest.MonkeyPatch) -> None:
+    issued_at = 1_000
+    monkeypatch.setattr("bokeh.util.token.calendar.timegm", lambda *_: issued_at)
+    expired_token = generate_jwt_token(
+        cast(ID, "session"), expiration=1,
+        extra_payload={"arguments": {"foo": [b"10"]}},
+    )
+    expiry = get_token_payload(expired_token)["session_expiry"]
+
+    app = BokehASGI(Application(), client_session_reconstruction=True, session_token_expiration=1)
+    try:
+        monkeypatch.setattr("bokeh.util.token.calendar.timegm", lambda *_: expiry)
+        response = await http_request(app, "/embed.json", headers=[
+            (b"bokeh-token", expired_token.encode()),
+        ])
+    finally:
+        await app.core.stop()
+
+    assert response_status(response) == 200
+    renewed_token = json.loads(response_body(response))["token"]
+    payload = get_token_payload(renewed_token)
+    assert get_session_id(renewed_token) == "session"
+    assert payload["session_expiry"] == expiry + 1
+    assert payload["arguments"] == {"foo": [b"10"]}
+
+
+async def test_websocket_periodically_rotates_reconstruction_token() -> None:
+    app = BokehASGI(Application(), client_session_reconstruction=True, session_token_expiration=1)
+    original = generate_jwt_token(cast(ID, "session"), expiration=1)
+    incoming: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
+    await incoming.put({"type": "websocket.connect"})
+    rotated = asyncio.Event()
+    sent: list[dict[str, Any]] = []
+
+    async def receive() -> dict[str, Any]:
+        return await incoming.get()
+
+    async def send(event: dict[str, Any]) -> None:
+        sent.append(event)
+        if event["type"] == "websocket.send" and json.loads(event["text"])["header"]["msgtype"] == "SESSION-TOKEN":
+            rotated.set()
+
+    task = asyncio.create_task(app({
+        "type": "websocket", "asgi": {"version": "3.0", "spec_version": "2.4"},
+        "scheme": "ws", "path": "/ws", "root_path": "", "query_string": b"",
+        "headers": [(b"host", b"localhost")], "subprotocols": ["bokeh", original],
+    }, receive, send))
+    try:
+        await asyncio.wait_for(rotated.wait(), 2)
+        tokens = [
+            envelope["content"]["token"]
+            for event in sent if event["type"] == "websocket.send"
+            if (envelope := json.loads(event["text"]))["header"]["msgtype"] == "SESSION-TOKEN"
+        ]
+        assert tokens
+        assert get_session_id(tokens[-1]) == "session"
+        assert app.core.get_sessions("/")[0].token == tokens[-1]
+    finally:
+        await incoming.put({"type": "websocket.disconnect", "code": 1000})
+        await asyncio.wait_for(task, 2)
         await app.core.stop()
 
 
@@ -2019,7 +2082,9 @@ async def test_websocket_reconnect_to_existing_session_does_not_reconstruct() ->
             for event in sent
             if event["type"] == "websocket.send"
         ]
-        assert ack_envelope["content"] == {"reconstruction_enabled": True}
+        assert set(ack_envelope["content"]) == {"session_token", "reconstruction_enabled"}
+        assert ack_envelope["content"]["reconstruction_enabled"] is True
+        assert get_session_id(ack_envelope["content"]["session_token"]) == "session"
     finally:
         await app.core.stop()
 
@@ -2049,7 +2114,10 @@ async def test_websocket_reconstruction_limit_falls_back_to_fresh_session() -> N
         assert sent[0] == {"type": "websocket.accept", "subprotocol": "bokeh"}
         [ack] = [json.loads(event["text"]) for event in sent if event["type"] == "websocket.send"]
         assert ack["header"]["msgtype"] == "ACK"
-        assert ack["content"] == {"reconstruction_enabled": True, "reconstruction_code": "resource_limit"}
+        assert set(ack["content"]) == {"session_token", "reconstruction_enabled", "reconstruction_code"}
+        assert ack["content"]["reconstruction_code"] == "resource_limit"
+        assert ack["content"]["reconstruction_enabled"] is True
+        assert get_session_id(ack["content"]["session_token"]) == "second"
         assert not context.get_session("second").reconstruction_in_progress
     finally:
         await app.core.stop()
@@ -2096,7 +2164,10 @@ async def test_websocket_reclaim_limit_falls_back_before_snapshot() -> None:
                 if (message := receiver.consume(event.get("bytes", event.get("text")))) is not None:
                     messages.append(message)
         assert [message.msgtype for message in messages] == ["ACK", "PULL-DOC-REPLY"]
-        assert messages[0].content == {"reconstruction_enabled": True, "reconstruction_code": "resource_limit"}
+        assert set(messages[0].content) == {"session_token", "reconstruction_enabled", "reconstruction_code"}
+        assert messages[0].content["reconstruction_code"] == "resource_limit"
+        assert messages[0].content["reconstruction_enabled"] is True
+        assert get_session_id(messages[0].content["session_token"]) == "first"
         assert not first.reconstruction_in_progress
         assert first._session_callbacks_started
         assert not first.document.session_context.reconstructing

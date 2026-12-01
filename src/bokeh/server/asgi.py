@@ -16,6 +16,7 @@ import html
 import json
 import logging
 import mimetypes
+import random
 import re
 import zlib
 from dataclasses import replace
@@ -35,7 +36,7 @@ from ..embed.resources import (
     server_extension_model_types,
     server_extension_resources,
 )
-from ..protocol import ack
+from ..protocol import ack, session_token as session_token_message
 from ..protocol.exceptions import MessageSizeError, ProtocolError
 from ..protocol.message import Message
 from ..protocol.receiver import Receiver
@@ -422,10 +423,15 @@ class BokehASGI:
                 extra_headers=response_headers,
             )
             return
+        if self._core.client_session_reconstruction:
+            token = self._core.renew_session_token(session.token)
+            session.update_token(token)
+        else:
+            token = session.token
         body = json.dumps({
             "schema": "bokeh.embed-server/v1",
             "bokeh_version": __version__,
-            "token": session.token,
+            "token": token,
             "requires": extensions.requirements.to_dict(),
             "resources": {
                 "mode": "resolved",
@@ -563,11 +569,14 @@ class BokehASGI:
             transport.closed = True
             return
         connection: ServerConnection | None = None
+        token_refresh_task: asyncio.Task[None] | None = None
         try:
             session_id = get_session_id(token)
             reconnect = request.arguments.get("bokeh-reconnect", [b""])[-1] == b"true"
             reconstruct = self._core.client_session_reconstruction and reconnect
             missing = reconstruct and not context.has_session(session_id)
+            if self._core.client_session_reconstruction:
+                token = self._core.renew_session_token(token)
             session = await self._core.create_session_if_needed(
                 context,
                 session_id,
@@ -575,6 +584,8 @@ class BokehASGI:
                 token,
                 reconstruct=reconstruct,
             )
+            if self._core.client_session_reconstruction:
+                session.update_token(token)
             reconstructing = session.reconstruction_in_progress
             limited = missing and not reconstructing
             connection = self._core.new_connection(transport, session, subscribe_session=not reconstructing)
@@ -591,12 +602,15 @@ class BokehASGI:
                 expect_reconstruction=reconstructing,
             )
             await transport.send_message(ack(
+                session_token=token if self._core.client_session_reconstruction else None,
                 session_reconstruction=reconstructing,
                 reconstruction_enabled=self._core.client_session_reconstruction,
                 reconstruction_code="resource_limit" if limited else None,
                 reconstruction_max_bytes=self._core.session_reconstruction_max_bytes if reconstructing else None,
                 reconstruction_max_models=self._core.session_reconstruction_max_models if reconstructing else None,
             ))
+            if self._core.client_session_reconstruction:
+                token_refresh_task = asyncio.create_task(self._refresh_session_token(connection, transport, token))
             while True:
                 remaining = session.reconstruction_remaining_seconds
                 try:
@@ -628,11 +642,28 @@ class BokehASGI:
             log.exception("Bokeh websocket internal error")
             await transport.close(1011, "Bokeh server internal error")
         finally:
+            if token_refresh_task is not None:
+                token_refresh_task.cancel()
+                try:
+                    await token_refresh_task
+                except asyncio.CancelledError:
+                    pass
             transport.closed = True
             if connection is not None and getattr(connection, "_session", None) is not None:
                 if connection.subscribed:
                     connection.session.notify_connection_lost()
                 self._core.client_lost(connection)
+
+    async def _refresh_session_token(self, connection: ServerConnection,
+            transport: _ASGIWebSocketTransport, token: str) -> None:
+        while connection.attached:
+            delay = max(0.1, self._core.session_token_expiration * random.uniform(0.35, 0.45))
+            await asyncio.sleep(delay)
+            if not connection.attached:
+                return
+            token = self._core.renew_session_token(token)
+            connection.session.update_token(token)
+            await transport.send_message(session_token_message(token))
 
     def _request(self, scope: Scope) -> ServerRequest:
         header_values: dict[str, str] = {}

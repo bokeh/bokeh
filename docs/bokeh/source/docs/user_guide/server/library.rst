@@ -140,6 +140,9 @@ widgets can restore their values to the wrong widgets.
 Applications can check ``curdoc().session_context.reconstructing`` while
 building the new session. The browser's ``ClientReconnected`` event reports whether restoration
 was attempted and whether it succeeded.
+The ASGI frontend renews embed tokens when a page remounts and refreshes the
+token of an open connection before it expires. This lets a long-lived page
+reconnect with a valid session token after a process restart.
 
 This is single-client recovery within an ASGI deployment. It does not restore
 server-side Python state or coordinate multiple clients across workers. Keep

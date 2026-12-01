@@ -68,6 +68,7 @@ __all__ = (
     "BokehServerCore",
     "SessionError",
     "create_session",
+    "renew_session_token",
 )
 
 
@@ -156,6 +157,16 @@ async def create_session(config: SessionConfig, context: ApplicationContext, req
     except TokenDecodeError as error:
         raise SessionError(403, "Invalid token or session ID") from error
     return await context.create_session_if_needed(session_id, request, token)
+
+
+def renew_session_token(config: SessionConfig, token: str) -> str:
+    '''Issue a fresh token for the same session and request metadata.'''
+    payload = get_token_payload(token)
+    payload.pop("session_expiry", None)
+    return generate_jwt_token(
+        get_session_id(token), secret_key=config.secret_key, signed=config.sign_sessions,
+        expiration=config.session_token_expiration, extra_payload=payload,
+    )
 
 
 @dataclass(frozen=True)
@@ -379,6 +390,9 @@ class BokehServerCore(SessionConfig):
     @property
     def session_token_expiration(self) -> int:
         return self._session_token_expiration
+
+    def renew_session_token(self, token: str) -> str:
+        return renew_session_token(self, token)
 
     @property
     def client_session_reconstruction(self) -> bool:

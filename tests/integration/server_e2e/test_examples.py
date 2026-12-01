@@ -23,6 +23,8 @@ from urllib.request import urlopen
 
 import pytest
 
+from bokeh.util.token import get_token_payload
+
 playwright = pytest.importorskip("playwright.sync_api")
 
 
@@ -200,6 +202,158 @@ def test_graph_updates_stream_and_replace_topology(browser: Any) -> None:
             assert errors == []
         finally:
             page.close()
+
+
+@pytest.mark.parametrize("interrupt_replacement", [False, True])
+def test_asgi_reconstructs_after_process_restart(
+    browser: Any, tmp_path: Path, interrupt_replacement: bool,
+) -> None:
+    application = tmp_path / "reconstruction_app.py"
+    application.write_text('''import os
+import time
+from pathlib import Path
+import numpy as np
+from bokeh.document import Document
+from bokeh.embed import embed
+from bokeh.models import ColumnDataSource, Div, Slider
+from bokeh.plotting import figure
+from bokeh.server.asgi import BokehASGI
+
+marker = Path(os.environ["RECONSTRUCTION_MARKER"])
+
+def modify(doc: Document) -> None:
+    if doc.session_context and doc.session_context.reconstructing:
+        embed(Div(text="Unrelated standalone preview"))
+    slider = Slider(name="state", start=0, end=100, value=10)
+    status = Div(name="status", text=f"pid={os.getpid()};value=10;reconstructing=False")
+    def changed(attr: str, old: int, new: int) -> None:
+        reconstructing = bool(doc.session_context and doc.session_context.reconstructing)
+        if reconstructing and os.environ.get("BLOCK_RECONSTRUCTION") == "1":
+            marker.touch()
+            time.sleep(30)
+        status.text = f"pid={os.getpid()};value={new};reconstructing={reconstructing}"
+    slider.on_change("value", changed)
+    source = ColumnDataSource(name="points", data=dict(x=[1, 2, 3], y=np.array([1., 7., 4.])))
+    plot = figure()
+    plot.line("x", "y", source=source)
+    plot.scatter("x", "y", source=source)
+    doc.add_root(plot)
+    doc.add_root(slider)
+    doc.add_root(status)
+
+application = BokehASGI(modify, client_session_reconstruction=True)
+''')
+    port = _unused_port()
+    url = f"http://127.0.0.1:{port}/"
+    marker = tmp_path / "reconstruction-started"
+    processes: list[subprocess.Popen[bytes]] = []
+
+    def start(*, block: bool = False) -> subprocess.Popen[bytes]:
+        log = (tmp_path / f"server-{len(processes)}.log").open("wb")
+        env = {**os.environ, "BOKEH_DEV": "true", "RECONSTRUCTION_MARKER": str(marker)}
+        if block:
+            env["BLOCK_RECONSTRUCTION"] = "1"
+        process = subprocess.Popen([
+            sys.executable, "-m", "uvicorn", "reconstruction_app:application",
+            "--app-dir", str(tmp_path), "--host", "127.0.0.1", "--port", str(port),
+        ], cwd=tmp_path, env=env, stdout=log, stderr=subprocess.STDOUT)
+        log.close()
+        processes.append(process)
+        _wait_for_http(url, process)
+        return process
+
+    page = browser.new_page()
+    errors = _page_errors(page)
+    try:
+        first = start()
+        response = page.goto(url, wait_until="domcontentloaded")
+        assert response is not None and response.ok
+        _wait_for_document(page)
+        origin = page.evaluate("performance.timeOrigin")
+        page.evaluate("Bokeh.documents[0].get_model_by_name('state').value = 42")
+        page.wait_for_function("() => Bokeh.documents[0].get_model_by_name('status').text.includes('value=42;reconstructing=False')")
+        old_id = page.evaluate("Bokeh.documents[0].get_model_by_name('state').id")
+        # In-place writes leave the only copy of this change in the browser.
+        page.evaluate("Bokeh.documents[0].get_model_by_name('points').data.y[1] = 8")
+        _stop_process(first)
+        page.wait_for_function("id => Bokeh.index[id]?.el.inert", arg=old_id)
+        page.evaluate("Bokeh.documents[0].get_model_by_name('points').data.y[1] = 9")
+        page.evaluate("Bokeh.documents[0].get_model_by_name('state').value = 44")
+
+        if interrupt_replacement:
+            interrupted = start(block=True)
+            deadline = time.monotonic() + 30
+            while not marker.exists() and time.monotonic() < deadline:
+                time.sleep(0.05)
+            assert marker.exists()
+            _stop_process(interrupted)
+
+        final = start()
+        page.wait_for_function("() => Bokeh.documents[0].get_model_by_name('status').text.includes('value=42;reconstructing=True')", timeout=30_000)
+        assert page.evaluate("performance.timeOrigin") == origin
+        new_id = page.evaluate("Bokeh.documents[0].get_model_by_name('state').id")
+        assert new_id != old_id
+        page.wait_for_function("id => Bokeh.index[id]?.el.inert === false", arg=new_id)
+        assert page.evaluate("Bokeh.documents[0].get_model_by_name('state').value") == 42
+        assert page.evaluate("Bokeh.documents[0].get_model_by_name('points').data.y[1]") == 8
+        page.evaluate("Bokeh.documents[0].get_model_by_name('state').value = 43")
+        page.wait_for_function("() => Bokeh.documents[0].get_model_by_name('status').text.includes('value=43;reconstructing=False')")
+        assert final.pid != first.pid
+        assert errors == []
+    finally:
+        page.close()
+        for process in processes:
+            if process.poll() is None:
+                _stop_process(process)
+
+
+def test_asgi_remounts_after_embed_token_expires(browser: Any, tmp_path: Path) -> None:
+    (tmp_path / "expiring_app.py").write_text('''from bokeh.models import Div
+from bokeh.server.asgi import BokehASGI
+
+def modify(doc):
+    doc.add_root(Div(name="ready", text="Restored page loaded"))
+
+application = BokehASGI(modify, client_session_reconstruction=True, session_token_expiration=2)
+''')
+    port = _unused_port()
+    url = f"http://127.0.0.1:{port}/"
+    with (tmp_path / "server.log").open("wb") as log:
+        process = subprocess.Popen([
+            sys.executable, "-m", "uvicorn", "expiring_app:application",
+            "--app-dir", str(tmp_path), "--host", "127.0.0.1", "--port", str(port),
+        ], cwd=tmp_path, env={**os.environ, "BOKEH_DEV": "true"}, stdout=log, stderr=subprocess.STDOUT)
+        page = browser.new_page()
+        errors = _page_errors(page)
+        try:
+            _wait_for_http(url, process)
+            response = page.goto(url, wait_until="domcontentloaded")
+            assert response is not None and response.ok
+            _wait_for_document(page)
+            expired_token = page.evaluate("""() => {
+                const script = document.querySelector('script[type="application/vnd.bokeh.embed+json"]')
+                return JSON.parse(script.textContent).source.token
+            }""")
+            expiry = get_token_payload(expired_token)["session_expiry"]
+            page.evaluate("""async () => {
+                await document.querySelector('[data-bokeh-document-target]').bokehMount.dispose()
+            }""")
+            while time.time() <= expiry:
+                time.sleep(0.05)
+            with page.expect_response(lambda result: result.url.endswith("/embed.json")) as info:
+                state = page.evaluate("""async () => {
+                    const script = [...document.scripts].find((script) => script.textContent.includes('mount_embed_declaration'))
+                    return (await Bokeh.mount_embed_declaration(script)).state
+                }""")
+            assert state == "ready"
+            renewed = info.value.json()["token"]
+            assert get_token_payload(renewed)["session_expiry"] > expiry
+            _wait_for_document(page)
+            page.get_by_text("Restored page loaded", exact=True).wait_for(timeout=5_000)
+            assert errors == []
+        finally:
+            page.close()
+            _stop_process(process)
 
 
 @pytest.mark.parametrize("initially_empty", [False, True])

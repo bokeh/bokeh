@@ -82,6 +82,10 @@ class ServerConnection:
     def subscribed(self) -> bool:
         return self._subscribed
 
+    @property
+    def attached(self) -> bool:
+        return self._session is not None
+
     def detach_session(self) -> None:
         """Allow the session to be discarded and don't get change notifications from it anymore"""
         if self._session is not None:

@@ -24,6 +24,7 @@ export type MessageResolver = (m: Message<unknown>) => void
 export type PendingReply = {resolve: MessageResolver, reject: Rejecter}
 
 type Ack = {
+  session_token?: unknown
   session_reconstruction?: unknown
   reconstruction_enabled?: unknown
   reconstruction_code?: unknown
@@ -80,6 +81,7 @@ export class ClientConnection {
   protected _decline_next_reconstruction: string | null = null
   protected _uploading = false
   protected _awaiting_completion = false
+  protected _token: string
 
   protected _capture_snapshot(): void {
     const session = this.session
@@ -110,10 +112,15 @@ export class ClientConnection {
   protected _receiver: Receiver = new Receiver()
 
   constructor(readonly url: string = DEFAULT_SERVER_WEBSOCKET_URL,
-              readonly token: string = DEFAULT_TOKEN,
+              token: string = DEFAULT_TOKEN,
               readonly args_string: string | null = null) {
+    this._token = token
     this.id = parse_token(token).session_id.split(".")[0]
     logger.debug(`Creating websocket ${this._number} to '${this.url}' session '${this.id}'`)
+  }
+
+  get token(): string {
+    return this._token
   }
 
   async reconnect(): Promise<void> {
@@ -149,7 +156,7 @@ export class ClientConnection {
         versioned_url.searchParams.set("bokeh-reconnect", "true")
       }
 
-      this.socket = new WebSocket(versioned_url, ["bokeh", this.token])
+      this.socket = new WebSocket(versioned_url, ["bokeh", this._token])
 
       let reject_connection!: Rejecter
       const connected = new Promise<ClientSession>((resolve, reject) => {
@@ -487,6 +494,9 @@ export class ClientConnection {
 
       const content = message.content as Ack
       this._reconstruction_enabled = content.reconstruction_enabled === true
+      if (isString(content.session_token)) {
+        this._token = content.session_token
+      }
       if (content.session_reconstruction === true) {
         void this._reconstruct_session_doc(content, resolve, reject)
       } else {
@@ -502,6 +512,15 @@ export class ClientConnection {
   }
 
   protected _steady_state_handler(message: Message<unknown>): void {
+    if (message.msgtype() == "SESSION-TOKEN") {
+      const content = message.content as {token?: unknown}
+      if (isString(content.token)) {
+        this._token = content.token
+      } else {
+        this._close_bad_protocol("SESSION-TOKEN did not contain a token")
+      }
+      return
+    }
     const reqid = message.reqid()
     if (reqid != null) {
       const pr = this._pending_replies.get(reqid)
