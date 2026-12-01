@@ -140,17 +140,16 @@ select.bk-input {
   padding: var(--padding-vertical) var(--padding-horizontal);
 }
 
-select:not([multiple]):not([size]) {
-  &.bk-input {
-    height: auto;
-    appearance: none;
-    -webkit-appearance: none;
-    background-image: var(--bokeh-icon-caret-down);
-    background-position: right 0.5em center;
-    background-size: 12px;
-    background-repeat: no-repeat;
-    padding-right: calc(var(--padding-horizontal) + 8px);
-  }
+// keep specificity low (like `select.bk-input:not([multiple])`), so that users can override it
+select.bk-input:not([multiple], [size]) {
+  height: auto;
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: var(--bokeh-icon-caret-down);
+  background-position: right 0.5em center;
+  background-size: 12px;
+  background-repeat: no-repeat;
+  padding-right: calc(var(--padding-horizontal) + 8px);
 }
 
 option {
