@@ -88,6 +88,7 @@ class ServerSession {
 }
 
 const sessions: Map<ID, ServerSession> = new Map()
+const failed_reconstructions: Set<ID> = new Set()
 
 wss.on("connection", (ws, req: Request) => {
   ws.binaryType = "arraybuffer"
@@ -151,6 +152,14 @@ wss.on("connection", (ws, req: Request) => {
               session.buffers,
             )
           case "RECONSTRUCT-DOC":
+            if (reconstruction_mode == "application-error" && !failed_reconstructions.has(session.id)) {
+              failed_reconstructions.add(session.id)
+              return Message.create("ERROR", {
+                text: "Application callback failed",
+                reconstruction_code: "application_error",
+                reconstruction_fallback: false,
+              })
+            }
             session.document_json = (msg.content as PullDoc).doc
             session.buffers = msg.buffers
             return Message.create("OK", {})

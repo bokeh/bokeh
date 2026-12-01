@@ -11,6 +11,8 @@ import type {ID} from "core/types"
 import {Buffer as SerializationBuffer} from "core/serialization/buffer"
 import {isNumber, isString} from "core/util/types"
 
+const {min} = Math
+
 export const DEFAULT_SERVER_WEBSOCKET_URL = "ws://localhost:5006/ws"
 export const DEFAULT_TOKEN = "eyJzZXNzaW9uX2lkIjogImRlZmF1bHQifQ"
 
@@ -81,6 +83,7 @@ export class ClientConnection {
   protected _reconstruction_patches: Message<Patch>[] = []
   protected _reconstruction_patch_bytes = 0
   protected _reconstruction_journal_overflow = false
+  protected _decline_next_reconstruction = false
 
   queue_reconstruction_patch(message: Message<Patch>): boolean {
     if (!this._reconstructing) {
@@ -381,7 +384,7 @@ export class ClientConnection {
     const compare_ids = (left: string, right: string): number => {
       const lhs = [...left]
       const rhs = [...right]
-      for (let i = 0; i < Math.min(lhs.length, rhs.length); i++) {
+      for (let i = 0; i < min(lhs.length, rhs.length); i++) {
         const difference = lhs[i].codePointAt(0)! - rhs[i].codePointAt(0)!
         if (difference != 0) {
           return difference
@@ -458,6 +461,11 @@ export class ClientConnection {
         this._last_reconnect_reconstruction_reason = reason
         await this._repull_session_doc_then(resolve, reject, finish)
       }
+      if (this._decline_next_reconstruction) {
+        await decline("application_error")
+        this._decline_next_reconstruction = false
+        return
+      }
       if (document == null) {
         await decline("client_state_unavailable")
         return
@@ -493,6 +501,9 @@ export class ClientConnection {
       }
       await this._repull_session_doc_then(resolve, reject, finish)
     } catch (error) {
+      if (error instanceof ServerReplyError && error.reply.content.reconstruction_code == "application_error") {
+        this._decline_next_reconstruction = true
+      }
       this._reconstructing = false
       this._clear_reconstruction_journal()
       if (this.socket?.readyState == WebSocket.OPEN) {
@@ -573,6 +584,7 @@ export class ClientConnection {
       if (content.session_reconstruction === true) {
         void this._reconstruct_session_doc(content, resolve, reject)
       } else {
+        this._decline_next_reconstruction = false
         // Reload any sessions
         void this._repull_session_doc(resolve, reject)
       }
