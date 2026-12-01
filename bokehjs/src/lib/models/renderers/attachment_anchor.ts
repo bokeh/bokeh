@@ -1,0 +1,99 @@
+import type {AttachmentAnchor} from "../common/kinds"
+import {isNumber} from "core/util/types"
+import type {XY} from "core/util/bbox"
+import {HBar, HBarView} from "../glyphs/hbar"
+import {VBar, VBarView} from "../glyphs/vbar"
+import {LRTB, LRTBView} from "../glyphs/lrtb"
+import {XYGlyph, XYGlyphView} from "../glyphs/xy_glyph"
+import {Segment, SegmentView} from "../glyphs/segment"
+import {MultiLine, MultiLineView} from "../glyphs/multi_line"
+import {Arc, ArcView} from "../glyphs/arc"
+import {Bezier, BezierView} from "../glyphs/bezier"
+import {path_length, point_on_path} from "../glyphs/marked_path"
+import type {Glyph, GlyphView} from "../glyphs/glyph"
+
+const row_attachment_hosts = [LRTB, XYGlyph, Segment, MultiLine, Bezier] as const
+export type RowAttachmentHost = (typeof row_attachment_hosts)[number]["prototype"]
+
+export function supports_attachments(glyph: Glyph): glyph is RowAttachmentHost {
+  return row_attachment_hosts.some((host) => glyph instanceof host)
+}
+
+type ResolvedAnchor = Exclude<AttachmentAnchor, "auto" | "middle">
+
+export function attachment_anchor(glyph: Glyph, at: AttachmentAnchor): ResolvedAnchor | null {
+  if (!supports_attachments(glyph)) {
+    return null
+  }
+  const path = glyph instanceof Segment || glyph instanceof MultiLine || glyph instanceof Bezier || glyph instanceof Arc
+  if (isNumber(at)) {
+    return Number.isFinite(at) && at >= 0 && at <= 1 && path ? at : null
+  }
+  const bar = glyph instanceof HBar || glyph instanceof VBar
+  switch (at) {
+    case "auto":
+      return bar ? "end" : "center"
+    case "middle":
+    case "center_center":
+    case "center":
+      return "center"
+    case "start":
+    case "end":
+      return bar || path ? at : null
+    default:
+      if (!(glyph instanceof LRTB)) {
+        return null
+      }
+      switch (at) {
+        case "top_center": return "top"
+        case "bottom_center": return "bottom"
+        case "center_left": return "left"
+        case "center_right": return "right"
+        default: return at
+      }
+  }
+}
+
+export function resolve_anchor(glyph: GlyphView, i: number, at: ResolvedAnchor): (XY & {angle?: number}) | null {
+  const point = (() => {
+    // Rectangle edges are clamped for painting. Keep labels at the actual value endpoints.
+    if (glyph instanceof HBarView && (at == "start" || at == "end")) {
+      const x = glyph.renderer.xscale.compute(at == "start" ? glyph.left[i] : glyph.right[i])
+      return {x, y: glyph.sy[i]}
+    }
+    if (glyph instanceof VBarView && (at == "start" || at == "end")) {
+      const y = glyph.renderer.yscale.compute(at == "start" ? glyph.bottom[i] : glyph.top[i])
+      return {x: glyph.sx[i], y}
+    }
+    if (glyph instanceof ArcView) {
+      const fraction = isNumber(at) ? at : at == "start" ? 0 : at == "end" ? 1 : 0.5
+      return glyph.point_on_path(i, fraction)
+    }
+    if (glyph instanceof SegmentView || glyph instanceof MultiLineView || glyph instanceof BezierView) {
+      const path = glyph.screen_path(i)
+      if (path.length == 0) {
+        if (glyph instanceof SegmentView && !isNumber(at)) {
+          const [x, y] = glyph.scenterxy(i)
+          return {x, y, angle: 0}
+        }
+        return null
+      }
+      const distance = at == "start" ? 0 : path_length(path)*(isNumber(at) ? at : at == "end" ? 1 : 0.5)
+      const {sx, sy, angle} = point_on_path(path, distance)
+      if (glyph instanceof BezierView) {
+        const endpoint = at == "start" || at === 0 ? "start" : at == "end" || at === 1 ? "end" : null
+        if (endpoint != null) {
+          const dx = endpoint == "start" ? glyph.scx0[i] - glyph.sx0[i] : glyph.sx1[i] - glyph.scx1[i]
+          const dy = endpoint == "start" ? glyph.scy0[i] - glyph.sy0[i] : glyph.sy1[i] - glyph.scy1[i]
+          return {x: sx, y: sy, angle: dx == 0 && dy == 0 ? angle : Math.atan2(dy, dx)}
+        }
+      }
+      return {x: sx, y: sy, angle}
+    }
+    if (glyph instanceof LRTBView || glyph instanceof XYGlyphView) {
+      return isNumber(at) || at == "start" || at == "end" ? null : glyph.get_anchor_point(at, i, [NaN, NaN])
+    }
+    return null
+  })()
+  return point != null && Number.isFinite(point.x + point.y) ? point : null
+}

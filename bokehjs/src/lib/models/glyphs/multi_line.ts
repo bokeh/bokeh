@@ -16,6 +16,7 @@ import {
   path_segments, trim_path, trace_path, paint_path_markings, hit_path_marking,
   span_path_indices, path_marking_hits_span, path_marking_hits_rect,
 } from "./marked_path"
+import type {PathSegment} from "./marked_path"
 
 export interface MultiLineView extends MultiLine.Data {}
 
@@ -64,6 +65,10 @@ export class MultiLineView extends GlyphView {
         this._render_path_markings(ctx, i, sxs.get(i), sys.get(i))
       }
     }
+  }
+
+  screen_path(i: number): PathSegment[] {
+    return path_segments(this.sxs.get(i), this.sys.get(i))
   }
 
   protected _paint(ctx: Context2d, indices: Int32Array, data?: Partial<MultiLine.Data>): void {
@@ -150,7 +155,7 @@ export class MultiLineView extends GlyphView {
 
     const hits: Map<number, number[]> = new Map()
     for (let i = 0, end = this.sxs.length; i < end; i++) {
-      const segments = path_segments(this.sxs.get(i), this.sys.get(i))
+      const segments = this.screen_path(i)
       if (segments.length == 0) {
         continue
       }
@@ -179,7 +184,7 @@ export class MultiLineView extends GlyphView {
   protected override _hit_rect(geometry: RectGeometry): Selection {
     const hits: Map<number, number[]> = new Map()
     for (let i = 0, end = this.sxs.length; i < end; i++) {
-      const segments = path_segments(this.sxs.get(i), this.sys.get(i))
+      const segments = this.screen_path(i)
       if (segments.length == 0) {
         continue
       }

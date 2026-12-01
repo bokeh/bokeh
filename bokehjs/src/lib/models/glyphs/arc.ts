@@ -116,6 +116,25 @@ export class ArcView extends XYGlyphView {
     return Selection.create({indices})
   }
 
+  point_on_path(i: number, fraction: number): {x: number, y: number, angle: number} | null {
+    const radius = this.sradius[i]
+    const start = this.start_angle.get(i)
+    const end = this.end_angle.get(i)
+    const x = this.sx[i]
+    const y = this.sy[i]
+    if (radius < 0 || !isFinite(x + y + radius + start + end)) {
+      return null
+    }
+    const anticlock = this.model.direction == "anticlock"
+    const angle = start + fraction*arc_sweep(start, end, anticlock)
+    const direction = anticlock ? -1 : 1
+    return {
+      x: x + radius*Math.cos(angle),
+      y: y + radius*Math.sin(angle),
+      angle: Math.atan2(direction*Math.cos(angle), -direction*Math.sin(angle)),
+    }
+  }
+
   protected override _index_data(index: SpatialIndex): void {
     if (this.model.properties.radius.units == "screen") {
       super._index_data(index)

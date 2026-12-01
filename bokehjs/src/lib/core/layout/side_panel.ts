@@ -2,7 +2,7 @@ import type {Size} from "./types"
 import {Sizeable} from "./types"
 import {ContentLayoutable} from "./layoutable"
 
-import type {Side, Face, Orientation} from "../enums"
+import type {Side, Face, Orientation, HAlign, TextBoxVAlign} from "../enums"
 import {isString} from "../util/types"
 
 // This table lays out the rules for configuring the baseline, alignment, etc. of
@@ -65,10 +65,7 @@ const _angle_lookup: {[key in Side]: {[key in Orient]: number}} = {
   },
 }
 
-type VerticalAlign = "top" | "center" | "baseline" | "bottom"
-type Align = "left" | "center" | "right"
-
-const _vertical_align_lookup: {[key in Side]: {[key in Orient]: VerticalAlign}} = {
+const _vertical_align_lookup: {[key in Side]: {[key in Orient]: TextBoxVAlign}} = {
   above: {
     parallel: "bottom",
     normal: "center",
@@ -95,7 +92,7 @@ const _vertical_align_lookup: {[key in Side]: {[key in Orient]: VerticalAlign}} 
   },
 }
 
-const _align_lookup: {[key in Side]: {[key in Orient]: Align}} = {
+const _align_lookup: {[key in Side]: {[key in Orient]: HAlign}} = {
   above: {
     parallel: "center",
     normal: "left",
@@ -122,14 +119,14 @@ const _align_lookup: {[key in Side]: {[key in Orient]: Align}} = {
   },
 }
 
-const _align_lookup_negative: {[key in Side]: Align} = {
+const _align_lookup_negative: {[key in Side]: HAlign} = {
   above: "right",
   below: "left",
   left: "right",
   right: "left",
 }
 
-const _align_lookup_positive: {[key in Side]: Align} = {
+const _align_lookup_positive: {[key in Side]: HAlign} = {
   above: "left",
   below: "right",
   left: "right",
@@ -189,7 +186,7 @@ export class SidePanel {
     }
   }
 
-  get_label_text_heuristics(orient: Orient | number): {vertical_align: VerticalAlign, align: Align} {
+  get_label_text_heuristics(orient: Orient | number): {vertical_align: TextBoxVAlign, align: HAlign} {
     const side = this.face_adjusted_side
 
     if (isString(orient)) {

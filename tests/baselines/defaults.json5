@@ -6083,6 +6083,51 @@
   GlyphAttachment: {
     __extends__: "Model",
   },
+  AttachedLabels: {
+    __extends__: [
+      "RowAttachment",
+      "TextProps",
+    ],
+    text_font_size: {
+      type: "value",
+      value: "10pt",
+    },
+    text_align: {
+      type: "value",
+      value: "center",
+    },
+    text_baseline: {
+      type: "value",
+      value: "middle",
+    },
+    orientation: "screen",
+    keep_upright: true,
+    text: {
+      type: "value",
+      value: null,
+    },
+    x_offset: {
+      type: "value",
+      value: 0,
+    },
+    y_offset: {
+      type: "value",
+      value: 0,
+    },
+    normal_offset: {
+      type: "value",
+      value: 0,
+    },
+    background_fill_color: null,
+    background_fill_alpha: 1,
+    padding: 3,
+  },
+  RowAttachment: {
+    __extends__: "GlyphAttachment",
+    rows: null,
+    visible: true,
+    at: "auto",
+  },
   ContourRenderer: {
     __extends__: "DataRenderer",
     line_renderer: {

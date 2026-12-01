@@ -6,6 +6,9 @@ import {Arc} from "@bokehjs/models/glyphs/arc"
 import {PathPlacement} from "@bokehjs/models/graphics/path_placement"
 import {NormalHead} from "@bokehjs/models/annotations/arrow_head"
 
+import {isNumber} from "@bokehjs/core/util/types"
+import {attachment_anchor, resolve_anchor} from "@bokehjs/models/renderers/attachment_anchor"
+
 const pi = Math.PI
 
 describe("Arc path_markings", () => {
@@ -229,4 +232,43 @@ describe("Arc hit testing", () => {
       }
     })
   }
+})
+
+describe("Arc attached label anchors", () => {
+  for (const [direction, start, end, sweep] of [
+    ["clock", 0, pi/2, pi/2],
+    ["anticlock", 0, -pi/2, -pi/2],
+    ["clock", 3*pi/2, pi/2, pi],
+    ["anticlock", pi/2, 3*pi/2, -pi],
+    ["clock", 0, 5*pi/2, 2*pi],
+    ["anticlock", 0, -5*pi/2, -2*pi],
+    ["clock", 0, 0, 0],
+  ] as const) {
+    it(`resolves named and fractional anchors on ${direction} arc from ${start} to ${end}`, async () => {
+      const glyph = Arc.create({direction, radius: {value: 40, units: "screen"}})
+      // AngleSpec maps positive data angles to negative screen angles.
+      const view = await create_glyph_view(glyph, {x: [0], y: [0], start_angle: [-start], end_angle: [-end]})
+      for (const at of ["auto", "start", "middle", "center", "end", 0, 0.25, 0.5, 0.75, 1] as const) {
+        const anchor = attachment_anchor(glyph, at)!
+        const point = resolve_anchor(view, 0, anchor)!
+        const fraction = isNumber(at) ? at : at == "start" ? 0 : at == "end" ? 1 : 0.5
+        const angle = start + fraction*sweep
+        expect(Math.abs(point.x - (view.sx[0] + 40*Math.cos(angle))) < 1e-5).to.be.true
+        expect(Math.abs(point.y - (view.sy[0] + 40*Math.sin(angle))) < 1e-5).to.be.true
+        const tangent = angle + (direction == "anticlock" ? -pi/2 : pi/2)
+        expect(Math.abs(Math.cos(point.angle!) - Math.cos(tangent)) < 1e-5).to.be.true
+        expect(Math.abs(Math.sin(point.angle!) - Math.sin(tangent)) < 1e-5).to.be.true
+      }
+    })
+  }
+
+  it("omits invalid arc geometry", async () => {
+    const glyph = Arc.create({radius: {field: "radius", units: "screen"}, line_color: null})
+    const view = await create_glyph_view(glyph, {
+      x: [0, 0, 0], y: [0, 0, 0], radius: [-1, NaN, 10], start_angle: [0, 0, NaN], end_angle: [1, 1, 1],
+    })
+    for (const i of [0, 1, 2]) {
+      expect(resolve_anchor(view, i, "center")).to.be.null
+    }
+  })
 })

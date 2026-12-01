@@ -1,5 +1,8 @@
+import {TextBox} from "@bokehjs/core/graphics"
+import {IndexedSubset} from "@bokehjs/models/sources/indexed_subset"
+import {IndexFilter} from "@bokehjs/models/filters/index_filter"
 import {expect} from "#framework/assertions"
-import {display} from "#framework/layouts"
+import {display, fig} from "#framework/layouts"
 
 import {ColumnDataSource} from "@bokehjs/models/sources/column_data_source"
 import type {GraphRendererView} from "@bokehjs/models/renderers/graph_renderer"
@@ -15,6 +18,7 @@ import {Bezier} from "@bokehjs/models/glyphs/bezier"
 import {Scatter, MultiLine} from "@bokehjs/models/glyphs"
 import {ScatterView} from "@bokehjs/models/glyphs/scatter"
 import {XYPlot} from "@bokehjs/models/plots"
+import {Range1d} from "@bokehjs/models/ranges/range1d"
 import {Document} from "@bokehjs/document"
 import {ModelChangedEvent, ColumnsPatchedEvent} from "@bokehjs/document/events"
 import {assert} from "@bokehjs/core/util/assert"
@@ -302,5 +306,163 @@ describe("alternate graph edges", () => {
     const layout = StaticLayoutProvider.create({graph_layout: new Map([[0, [0, 0]], [1, [1, 1]]])})
     const source = ColumnDataSource.create({data: {start: [0], end: [1], cx0: [0.3]}})
     expect(() => layout.get_edge_control_coordinates(source)).to.throw(Error)
+  })
+})
+
+for (const edge of [MultiLine.create(), Segment.create(), Bezier.create()]) {
+  describe(`Graph edge labels on ${edge.type}`, () => {
+    it("keeps source-backed offsets normal to the edge as its geometry changes", async () => {
+      const {test_graph: graph, test_layout_provider: layout, test_graph_view: graph_view} = await create_graph_document(edge)
+      const source = graph.data_source.edges as ColumnDataSource
+      source.data = {
+        ...source.data, gap: [18, 24, 24, 24],
+        cx0: [2.6, 2, 2, 2], cy0: [1.1, 1, 1, 1],
+        cx1: [2.7, 2, 2, 2], cy1: [1.8, 1, 1, 1],
+      }
+      const labels = graph.add_edge_labels({value: "normal"}, {rows: [0], at: 0.4, orientation: "path"})
+      await graph_view.ready
+      using paint = restorable(sinon.stub(TextBox.prototype, "paint"))
+      const render = () => {
+        paint.resetHistory()
+        graph_view.plot_view.export("png")
+        return paint.thisValues[0] as TextBox
+      }
+      const check_gap = async (gap: number) => {
+        labels.normal_offset = {value: 0}
+        await graph_view.ready
+        const base = render()
+        labels.normal_offset = {field: "gap"}
+        await graph_view.ready
+        const shifted = render()
+        const dx = shifted.position.sx - base.position.sx
+        const dy = shifted.position.sy - base.position.sy
+        expect(Math.abs(Math.hypot(dx, dy) - Math.abs(gap)) < 0.01).to.be.true
+        expect(Math.abs(dx*Math.cos(base.angle!) + dy*Math.sin(base.angle!)) < 0.01).to.be.true
+        labels.keep_upright = false
+        await graph_view.ready
+        const directed = render()
+        expect(directed.position).to.be.equal(shifted.position)
+        expect(Math.abs(dx*Math.sin(directed.angle!) - dy*Math.cos(directed.angle!) - gap) < 0.01).to.be.true
+        labels.orientation = "screen"
+        await graph_view.ready
+        expect(render().position).to.be.equal(shifted.position)
+        labels.orientation = "path"
+        labels.keep_upright = true
+      }
+      await check_gap(18)
+      source.patch({gap: [[0, -26]], cy0: [[0, 2.5]]})
+      layout.graph_layout = new Map([[4, [2.4, 1.8]], [5, [2.1, 1.1]], [6, [3, 1]], [7, [3, 2]]])
+      await graph_view.ready
+      await check_gap(-26)
+    })
+
+    it("follows layout, source and placement changes", async () => {
+      const {test_graph: graph, test_layout_provider: layout, test_graph_view: graph_view} = await create_graph_document(edge)
+      const source = graph.data_source.edges as ColumnDataSource
+      source.data = {...source.data, weight: ["a", "b", "c", "d"]}
+      const labels = graph.add_edge_labels("weight", {rows: [0], at: 0.25, y_offset: 6})
+      await graph_view.ready
+      using paint = restorable(sinon.stub(TextBox.prototype, "paint"))
+      const render = () => {
+        paint.resetHistory()
+        graph_view.plot_view.export("png")
+        return paint.thisValues as TextBox[]
+      }
+      const initial = render()[0]
+      expect(initial.text).to.be.equal("a")
+      source.patch({weight: [[0, "changed"]]})
+      layout.graph_layout = new Map([[4, [2.1, 1.1]], [5, [2.4, 1.8]], [6, [3, 1]], [7, [3, 2]]])
+      await graph_view.ready
+      const updated = render()[0]
+      expect(updated.text).to.be.equal("changed")
+      expect(updated.position).to.not.be.equal(initial.position)
+      expect(updated.angle).to.be.equal(0)
+      labels.orientation = "path"
+      await graph_view.ready
+      const rotated = render()[0]
+      expect(Math.abs(rotated.angle!) > 0.1 && Math.abs(rotated.angle!) <= Math.PI/2).to.be.true
+      layout.graph_layout = new Map([[4, [2.4, 1.8]], [5, [2.1, 1.1]], [6, [3, 1]], [7, [3, 2]]])
+      await graph_view.ready
+      const upright = render()[0].angle!
+      expect(Math.abs(upright) <= Math.PI/2).to.be.true
+      labels.keep_upright = false
+      await graph_view.ready
+      expect(Math.abs(Math.abs(render()[0].angle! - upright) - Math.PI) < 0.01).to.be.true
+      labels.keep_upright = true
+      labels.at = "end"
+      await graph_view.ready
+      expect(render()[0].position).to.not.be.equal(updated.position)
+      if (edge instanceof Bezier) {
+        source.data = {
+          ...source.data,
+          cx0: [2.8, 2, 2, 2], cy0: [1.8, 1, 1, 1],
+          cx1: [2.1, 2, 2, 2], cy1: [1.5, 1, 1, 1],
+        }
+        labels.at = "start"
+        await graph_view.ready
+        expect(Math.abs(render()[0].angle!) < 0.01).to.be.true
+        labels.at = "end"
+        await graph_view.ready
+        expect(Math.abs(Math.abs(render()[0].angle!) - Math.PI/2) < 0.01).to.be.true
+      }
+      graph.edge_renderer.view = IndexedSubset.create({filter: IndexFilter.create({indices: [1]})})
+      await graph_view.ready
+      expect(render()).to.be.equal([])
+    })
+  })
+}
+
+describe("Graph edge labels", () => {
+  it("retains labels in the canvas border when the graph paints unclipped", async () => {
+    const graph = GraphRenderer.create({
+      level: "annotation",
+      data_source: GraphDataSource.create({
+        nodes: ColumnDataSource.create({data: {index: [0, 1]}}),
+        edges: ColumnDataSource.create({data: {start: [0], end: [1]}}),
+      }),
+      layout_provider: StaticLayoutProvider.create({graph_layout: new Map([[0, [-0.27, 0.5]], [1, [-0.23, 0.5]]])}),
+    })
+    graph.add_edge_labels({value: "border"}, {text_font_size: "10px"})
+    const plot = fig([400, 200], {
+      min_border: 80, x_axis_type: null, y_axis_type: null, renderers: [graph],
+      x_range: Range1d.create({start: 0, end: 1}), y_range: Range1d.create({start: 0, end: 1}),
+    })
+    using paint = restorable(sinon.stub(TextBox.prototype, "paint"))
+    const {view} = await display(plot)
+    paint.resetHistory()
+    view.export("png")
+    const boxes = paint.thisValues as TextBox[]
+    expect(boxes.map((box) => box.text)).to.be.equal(["border"])
+    expect(boxes[0].position.sx < view.frame.bbox.left).to.be.true
+    expect(boxes[0].position.sx > view.canvas.bbox.left).to.be.true
+  })
+})
+
+describe("Graph node labels", () => {
+  it("follows the node source, layout, and view", async () => {
+    const {test_graph: graph, test_layout_provider: layout, test_graph_view: graph_view} = await create_graph_document()
+    const source = graph.data_source.nodes as ColumnDataSource
+    source.data = {...source.data, name: ["A", "B", "C", "D"]}
+    const labels = graph.add_node_labels("name", {rows: [1], y_offset: 12})
+    expect(graph.node_renderer.attachments).to.be.equal([labels])
+    expect(graph.edge_renderer.attachments).to.be.equal([])
+    await graph_view.ready
+    using paint = restorable(sinon.stub(TextBox.prototype, "paint"))
+    const render = () => {
+      paint.resetHistory()
+      graph_view.plot_view.export("png")
+      return paint.thisValues as TextBox[]
+    }
+    const initial = render()[0]
+    expect(initial.text).to.be.equal("B")
+    source.patch({name: [[1, "moved"]]})
+    layout.graph_layout = new Map([[4, [2, 1]], [5, [2.4, 1.8]], [6, [3, 1]], [7, [3, 2]]])
+    await graph_view.ready
+    const updated = render()[0]
+    expect(updated.text).to.be.equal("moved")
+    expect(updated.position).to.not.be.equal(initial.position)
+    graph.node_renderer.view = IndexedSubset.create({filter: IndexFilter.create({indices: [0]})})
+    await graph_view.ready
+    expect(render()).to.be.equal([])
   })
 })

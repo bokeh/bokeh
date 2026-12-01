@@ -1,4 +1,5 @@
 import type * as p from "core/properties"
+import type {HAlign, TextBoxVAlign, TextBoxAlign} from "core/enums"
 import type * as visuals from "core/visuals"
 import {to_object} from "core/util/object"
 import {isNumber} from "core/util/types"
@@ -39,16 +40,16 @@ export abstract class MathTextView extends BaseTextView implements GraphicsBox {
   // Align does nothing, needed to maintain compatibility with TextBox,
   // to align you need to use TeX Macros.
   // http://docs.mathjax.org/en/latest/input/tex/macros/index.html?highlight=align
-  align: "auto" | "left" | "center" | "right" | "justify" = "left"
+  align: TextBoxAlign = "left"
   // Same for infer_text_height
   infer_text_height(): TextHeightMetric {
     return "ascent_descent"
   }
 
-  _x_anchor: "left" | "center" | "right" = "left"
-  _y_anchor: "top"  | "center" | "baseline" | "bottom" = "center"
+  _x_anchor: HAlign = "left"
+  _y_anchor: TextBoxVAlign = "center"
 
-  _base_font_size: number = 13 // the same as :host's font-size (13px)
+  _base_font_size: number = GraphicsBox.default_base_font_size
 
   set base_font_size(v: number | null | undefined) {
     if (v != null) {

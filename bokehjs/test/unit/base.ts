@@ -33,6 +33,7 @@ describe("default model resolver", () => {
       "AreaVisuals",
       "ArrowHead",
       "Ascii",
+      "AttachedLabels",
       "AutocompleteInput",
       "Axis",
       "BBoxTileSource",

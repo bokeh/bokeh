@@ -98,6 +98,7 @@ ALL = (
     'TeXDisplay',
     'TextAlign',
     'TextBaseline',
+    'TextOrientation',
     'TextureRepetition',
     'TimedeltaResolutionType',
     'ToolIcon',

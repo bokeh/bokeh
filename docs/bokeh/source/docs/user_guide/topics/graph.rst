@@ -183,3 +183,43 @@ inspect their attributes:
 
 .. bokeh-plot:: __REPO__/examples/topics/graph/node_and_edge_attributes.py
     :source-position: above
+
+.. _ug_topics_graph_edge_labels:
+
+Node and edge labels
+--------------------
+
+Call :meth:`~bokeh.models.GraphRenderer.add_node_labels` to label nodes from
+an attribute in the node source. This delegates to
+``graph.node_renderer.add_labels()`` and follows node positions as the layout
+changes. For example::
+
+    graph.add_node_labels("name", y_offset=18)
+
+Call ``graph.add_edge_labels("weight")`` to label edges from a column in the
+edge source. The helper returns an ``AttachedLabels`` model. Text remains
+horizontal and defaults to the midpoint measured along the mapped screen
+path, so labels follow source and layout changes. ``at`` also accepts
+``"start"``, ``"end"``, or a fraction between 0 and 1. MultiLine, Segment,
+and Bezier edge glyphs support these locations. Set ``normal_offset=18`` to
+move a label's anchor 18 screen pixels perpendicular to the edge. The direction
+follows the local tangent as the path changes, so you don't need to tune
+``x_offset`` and ``y_offset`` for different slopes. Positive values move to the
+left of the directed edge from start to end. Negative values move to its right.
+Like the other offsets, ``normal_offset`` also accepts a source column name.
+Each call places one label per eligible edge. Call the helper again for
+additional locations.
+
+Set ``orientation="path"`` to rotate labels along the local edge direction,
+including on Bézier curves. ``keep_upright=True`` flips text that would
+otherwise be upside down. Set it to ``False`` to follow the directed tangent.
+The normal offset uses the directed tangent even when text is kept upright.
+``x_offset`` and ``y_offset`` still apply in screen pixels, positive right and
+up, and are added to the normal offset. With the default centered text anchors,
+``normal_offset`` measures distance to the label center, not the edge of its box.
+
+See :ref:`ug_basic_annotations_attached_options` for the shared options table,
+including row selection, text styles, backgrounds and visibility.
+
+.. bokeh-plot:: __REPO__/examples/topics/graph/edge_labels.py
+    :source-position: above
