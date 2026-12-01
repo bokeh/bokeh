@@ -1,0 +1,448 @@
+import {expect} from "#framework/assertions"
+import {display} from "#framework/layouts"
+
+import {VirtualTable, VirtualColumn} from "@bokehjs/models/widgets/virtual_table"
+import type {VirtualTableView} from "@bokehjs/models/widgets/virtual_table"
+import {ColumnDataSource} from "@bokehjs/models/sources/column_data_source"
+import {CustomJSHover} from "@bokehjs/models/tools/inspectors/customjs_hover"
+import {range} from "@bokehjs/core/util/array"
+import {defer} from "@bokehjs/core/util/defer"
+
+function make_table(n: number, attrs: Partial<VirtualTable.Attrs> = {}): VirtualTable {
+  const source = ColumnDataSource.create({
+    data: {
+      name: range(0, n).map((i) => `item ${i}`),
+      value: range(0, n).map((i) => (i*7) % n),
+    },
+  })
+  const columns = [
+    VirtualColumn.create({field: "name", title: "Name"}),
+    VirtualColumn.create({field: "value", title: "Value", width: 80}),
+  ]
+  return VirtualTable.create({source, columns, width: 300, height: 200, ...attrs})
+}
+
+async function render(table: VirtualTable): Promise<VirtualTableView> {
+  const {view} = await display(table, [400, 300])
+  await defer()
+  return view
+}
+
+function query<T extends Element = HTMLElement>(view: VirtualTableView, selector: string): T[] {
+  return [...view.shadow_el.querySelectorAll<T>(selector)]
+}
+
+function viewport(view: VirtualTableView): HTMLElement {
+  const [el] = query(view, ".bk-viewport")
+  return el
+}
+
+function rows(view: VirtualTableView): HTMLElement[] {
+  return query(view, ".bk-row")
+}
+
+function texts(view: VirtualTableView, col: number): string[] {
+  return rows(view).map((row) => row.querySelectorAll(".bk-cell")[col].textContent)
+}
+
+type Modifiers = {shiftKey?: boolean, ctrlKey?: boolean}
+
+function click(el: Element, modifiers: Modifiers = {}): void {
+  el.dispatchEvent(new MouseEvent("click", {bubbles: true, composed: true, ...modifiers}))
+}
+
+function dblclick(el: Element): void {
+  el.dispatchEvent(new MouseEvent("dblclick", {bubbles: true, composed: true}))
+}
+
+function key(el: Element, key: string, modifiers: Modifiers = {}): void {
+  el.dispatchEvent(new KeyboardEvent("keydown", {key, bubbles: true, composed: true, cancelable: true, ...modifiers}))
+}
+
+async function scroll_to(view: VirtualTableView, top: number): Promise<void> {
+  const el = viewport(view)
+  el.scrollTop = top
+  el.dispatchEvent(new Event("scroll"))
+  await defer()
+}
+
+describe("VirtualTable", () => {
+
+  describe("should render rows", () => {
+
+    it("only near the viewport", async () => {
+      const view = await render(make_table(100_000))
+      const n = rows(view).length
+      expect(n).to.be.above(0)
+      expect(n).to.be.below(40)
+      expect(texts(view, 0)[0]).to.be.equal("item 0")
+    })
+
+    it("after scrolling", async () => {
+      const view = await render(make_table(100_000))
+      await scroll_to(view, 50_000*25)
+      const names = texts(view, 0)
+      expect(names.length).to.be.below(40)
+      expect(names.includes("item 50000")).to.be.true
+      expect(names.includes("item 0")).to.be.false
+    })
+
+    it("with the full scroll height", async () => {
+      const view = await render(make_table(1000, {row_height: 20}))
+      const header_height = 20
+      expect(viewport(view).scrollHeight).to.be.equal(1000*20 + header_height)
+    })
+
+    it("after streaming", async () => {
+      const table = make_table(3)
+      const view = await render(table)
+      table.source.stream({name: ["item 3"], value: [100]})
+      await defer()
+      expect(texts(view, 0)).to.be.equal(["item 0", "item 1", "item 2", "item 3"])
+    })
+
+    it("without hidden columns", async () => {
+      const table = make_table(3)
+      const view = await render(table)
+      expect(rows(view)[0].querySelectorAll(".bk-cell").length).to.be.equal(2)
+      table.columns[0].visible = false
+      await defer()
+      expect(texts(view, 0)).to.be.equal(["0", "1", "2"])
+    })
+
+    it("with an index column", async () => {
+      const view = await render(make_table(3, {show_index: true}))
+      expect(texts(view, 0)).to.be.equal(["0", "1", "2"])
+      expect(texts(view, 1)).to.be.equal(["item 0", "item 1", "item 2"])
+    })
+  })
+
+  describe("should support selection", () => {
+
+    it("not with click, but with ctrl + click and shift + click", async () => {
+      const table = make_table(10)
+      const view = await render(table)
+
+      click(rows(view)[2])
+      expect(table.source.selected.indices).to.be.equal([])
+      await defer()
+      expect(rows(view)[2].classList.contains("bk-active")).to.be.true
+
+      click(rows(view)[2], {ctrlKey: true})
+      expect(table.source.selected.indices).to.be.equal([2])
+
+      click(rows(view)[4], {shiftKey: true})
+      expect(table.source.selected.indices).to.be.equal([2, 3, 4])
+
+      click(rows(view)[8], {ctrlKey: true})
+      click(rows(view)[9], {shiftKey: true})
+      expect(table.source.selected.indices).to.be.equal([2, 3, 4, 8, 9])
+
+      click(rows(view)[3], {ctrlKey: true})
+      expect(table.source.selected.indices).to.be.equal([2, 4, 8, 9])
+    })
+
+    it("with click when select_on_activate", async () => {
+      const table = make_table(10, {select_on_activate: true})
+      const view = await render(table)
+
+      click(rows(view)[2])
+      expect(table.source.selected.indices).to.be.equal([2])
+
+      click(rows(view)[6], {shiftKey: true})
+      expect(table.source.selected.indices).to.be.equal([2, 3, 4, 5, 6])
+
+      click(rows(view)[4], {ctrlKey: true})
+      expect(table.source.selected.indices).to.be.equal([2, 3, 5, 6])
+
+      click(rows(view)[8], {ctrlKey: true})
+      expect(table.source.selected.indices).to.be.equal([2, 3, 5, 6, 8])
+
+      // ctrl + click moves the anchor of shift + click
+      click(rows(view)[9], {shiftKey: true})
+      expect(table.source.selected.indices).to.be.equal([8, 9])
+    })
+
+    it("of a single row when not multi_selectable", async () => {
+      const table = make_table(10, {multi_selectable: false})
+      const view = await render(table)
+      click(rows(view)[2], {ctrlKey: true})
+      click(rows(view)[5], {ctrlKey: true})
+      expect(table.source.selected.indices).to.be.equal([5])
+      click(rows(view)[7], {shiftKey: true})
+      expect(table.source.selected.indices).to.be.equal([7])
+    })
+
+    it("not when not selectable", async () => {
+      const table = make_table(10, {selectable: false})
+      const view = await render(table)
+      click(rows(view)[2], {ctrlKey: true})
+      key(viewport(view), " ")
+      expect(table.source.selected.indices).to.be.equal([])
+    })
+
+    it("with checkboxes", async () => {
+      const table = make_table(5, {selectable: "checkbox"})
+      const view = await render(table)
+
+      const checkbox = (row: number) => rows(view)[row].querySelector<HTMLInputElement>("input[type=checkbox]")!
+      click(checkbox(1))
+      click(checkbox(3))
+      expect(table.source.selected.indices).to.be.equal([1, 3])
+      await defer()
+      expect(checkbox(1).checked).to.be.true
+      expect(checkbox(2).checked).to.be.false
+
+      const [all] = query<HTMLInputElement>(view, ".bk-header input[type=checkbox]")
+      expect(all.indeterminate).to.be.true
+      click(all)
+      expect(table.source.selected.indices).to.be.equal([0, 1, 2, 3, 4])
+      click(all)
+      expect(table.source.selected.indices).to.be.equal([])
+    })
+
+    it("with checkboxes that don't take focus", async () => {
+      const table = make_table(5, {selectable: "checkbox"})
+      const view = await render(table)
+
+      const checkboxes = query<HTMLInputElement>(view, "input[type=checkbox]")
+      expect(checkboxes.length).to.be.equal(6)
+      expect(checkboxes.every((checkbox) => checkbox.tabIndex == -1)).to.be.true
+
+      const checkbox = rows(view)[1].querySelector<HTMLInputElement>("input[type=checkbox]")!
+      const mousedown = new MouseEvent("mousedown", {bubbles: true, composed: true, cancelable: true})
+      checkbox.dispatchEvent(mousedown)
+      expect(mousedown.defaultPrevented).to.be.true
+      expect(view.shadow_el.activeElement).to.be.equal(viewport(view))
+    })
+
+    it("not with navigation keys, but with space and enter", async () => {
+      const table = make_table(10)
+      const view = await render(table)
+      const el = viewport(view)
+
+      key(el, "ArrowDown")
+      key(el, "ArrowDown")
+      key(el, "PageDown")
+      key(el, "Home")
+      expect(table.source.selected.indices).to.be.equal([])
+
+      key(el, " ")
+      expect(table.source.selected.indices).to.be.equal([0])
+      key(el, "ArrowDown")
+      key(el, "ArrowDown")
+      key(el, "Enter")
+      expect(table.source.selected.indices).to.be.equal([0, 2])
+      key(el, "ArrowDown")
+      key(el, "ArrowDown")
+      key(el, " ", {shiftKey: true})
+      expect(table.source.selected.indices).to.be.equal([0, 2, 3, 4])
+      key(el, "Enter")
+      expect(table.source.selected.indices).to.be.equal([0, 2, 3])
+    })
+
+    it("with navigation keys when select_on_activate", async () => {
+      const table = make_table(10, {select_on_activate: true})
+      const view = await render(table)
+      const el = viewport(view)
+
+      key(el, "ArrowDown")
+      expect(table.source.selected.indices).to.be.equal([0])
+      key(el, "ArrowDown")
+      key(el, "ArrowDown", {shiftKey: true})
+      key(el, "ArrowDown", {shiftKey: true})
+      expect(table.source.selected.indices).to.be.equal([1, 2, 3])
+      key(el, "End")
+      expect(table.source.selected.indices).to.be.equal([9])
+    })
+
+    it("and scroll to a selection made elsewhere", async () => {
+      const table = make_table(1000)
+      const view = await render(table)
+      table.source.selected.indices = [500]
+      await defer()
+      expect(texts(view, 0).includes("item 500")).to.be.true
+      expect(viewport(view).scrollTop).to.be.above(0)
+    })
+
+    it("and not scroll when scroll_to_selection is false", async () => {
+      const table = make_table(1000, {scroll_to_selection: false})
+      const view = await render(table)
+      table.source.selected.indices = [500]
+      await defer()
+      expect(viewport(view).scrollTop).to.be.equal(0)
+    })
+  })
+
+  describe("should support sorting", () => {
+
+    it("by clicking column titles", async () => {
+      const table = make_table(5)
+      const view = await render(table)
+      const value_header = () => query(view, ".bk-header-cell")[1]
+
+      expect(texts(view, 1)).to.be.equal(["0", "2", "4", "1", "3"])
+      click(value_header())
+      await defer()
+      expect(texts(view, 1)).to.be.equal(["0", "1", "2", "3", "4"])
+      expect(value_header().getAttribute("aria-sort")).to.be.equal("ascending")
+      click(value_header())
+      await defer()
+      expect(texts(view, 1)).to.be.equal(["4", "3", "2", "1", "0"])
+      click(value_header())
+      await defer()
+      expect(texts(view, 1)).to.be.equal(["0", "2", "4", "1", "3"])
+    })
+
+    it("and select data indices of sorted rows", async () => {
+      const table = make_table(5)
+      const view = await render(table)
+      click(query(view, ".bk-header-cell")[1])
+      await defer()
+      click(rows(view).find((row) => row.textContent.includes("item 1"))!, {ctrlKey: true})
+      click(rows(view).find((row) => row.textContent.includes("item 4"))!, {shiftKey: true})
+      // displayed by value: 0 (item 0), 1 (item 3), 2 (item 1), 3 (item 4), 4 (item 2)
+      expect(table.source.selected.indices).to.be.equal([1, 4])
+    })
+
+    it("not when not sortable", async () => {
+      const table = make_table(5, {sortable: false})
+      const view = await render(table)
+      click(query(view, ".bk-header-cell")[1])
+      await defer()
+      expect(texts(view, 1)).to.be.equal(["0", "2", "4", "1", "3"])
+    })
+  })
+
+  describe("should support editing", () => {
+
+    async function edit(view: VirtualTableView, row: number, col: number): Promise<HTMLInputElement | null> {
+      dblclick(rows(view)[row].querySelectorAll(".bk-cell")[col])
+      await defer()
+      return view.shadow_el.querySelector<HTMLInputElement>(".bk-cell-editor")
+    }
+
+    it("of strings", async () => {
+      const table = make_table(3, {editable: true})
+      const view = await render(table)
+      const input = await edit(view, 1, 0)
+      expect(input).to.not.be.null
+      input!.value = "edited"
+      key(input!, "Enter")
+      await defer()
+      expect(table.source.get_column("name")).to.be.equal(["item 0", "edited", "item 2"])
+      expect(view.shadow_el.querySelector(".bk-cell-editor")).to.be.null
+    })
+
+    it("of numbers", async () => {
+      const table = make_table(3, {editable: true})
+      const view = await render(table)
+      const input = await edit(view, 1, 1)
+      input!.value = "12.5"
+      key(input!, "Enter")
+      expect(table.source.get_column("value")).to.be.equal([0, 12.5, 2])
+
+      const input2 = await edit(view, 2, 1)
+      input2!.value = "not a number"
+      key(input2!, "Enter")
+      expect(table.source.get_column("value")).to.be.equal([0, 12.5, 2])
+    })
+
+    it("and cancel with escape", async () => {
+      const table = make_table(3, {editable: true})
+      const view = await render(table)
+      const input = await edit(view, 1, 0)
+      input!.value = "edited"
+      key(input!, "Escape")
+      await defer()
+      expect(table.source.get_column("name")).to.be.equal(["item 0", "item 1", "item 2"])
+      expect(view.shadow_el.querySelector(".bk-cell-editor")).to.be.null
+    })
+
+    it("not when not editable", async () => {
+      const table = make_table(3, {editable: false})
+      const view = await render(table)
+      expect(await edit(view, 1, 0)).to.be.null
+    })
+
+    it("not of columns that aren't editable", async () => {
+      const table = make_table(3, {editable: true})
+      table.columns[0].editable = false
+      const view = await render(table)
+      expect(await edit(view, 1, 0)).to.be.null
+      expect(await edit(view, 1, 1)).to.not.be.null
+    })
+  })
+
+  describe("should format values", () => {
+
+    async function render_column(values: unknown[], attrs: Partial<VirtualColumn.Attrs>, table_attrs: Partial<VirtualTable.Attrs> = {}) {
+      const source = ColumnDataSource.create({data: {value: values}})
+      const columns = [VirtualColumn.create({field: "value", ...attrs})]
+      const table = VirtualTable.create({source, columns, width: 300, height: 200, ...table_attrs})
+      return {table, view: await render(table)}
+    }
+
+    it("as they are without a format", async () => {
+      const {view} = await render_column([1234.5, "a", null, NaN, true], {})
+      expect(texts(view, 0)).to.be.equal(["1234.5", "a", "", "NaN", "true"])
+    })
+
+    it("with numeral formatter", async () => {
+      const {view} = await render_column([1234.5, -2, null], {format: "0,0.00"})
+      expect(texts(view, 0)).to.be.equal(["1,234.50", "-2.00", ""])
+    })
+
+    it("with printf formatter", async () => {
+      const {view} = await render_column([1234.5, 0.000123], {format: "%.2e", formatter: "printf"})
+      expect(texts(view, 0)).to.be.equal(["1.23e+3", "1.23e-4"])
+    })
+
+    it("with datetime formatter", async () => {
+      const values = [Date.UTC(2026, 0, 2), Date.UTC(2026, 11, 31, 13, 45)]
+      const {view} = await render_column(values, {format: "%Y-%m-%d %H:%M", formatter: "datetime"})
+      expect(texts(view, 0)).to.be.equal(["2026-01-02 00:00", "2026-12-31 13:45"])
+    })
+
+    it("with CustomJSHover formatter, also without a format", async () => {
+      const formatter = () => CustomJSHover.create({code: "return value + format + '#' + special_vars.index"})
+      const {view: view0} = await render_column([1, 2], {formatter: formatter()})
+      expect(texts(view0, 0)).to.be.equal(["1#0", "2#1"])
+      const {view: view1} = await render_column([1, 2], {formatter: formatter(), format: "!"})
+      expect(texts(view1, 0)).to.be.equal(["1!#0", "2!#1"])
+    })
+
+    it("as they are when formatting fails", async () => {
+      const {view} = await render_column([1.5], {format: "%y", formatter: "printf"})
+      expect(texts(view, 0)).to.be.equal(["1.5"])
+    })
+
+    it("but sort by unformatted values", async () => {
+      const {view} = await render_column([10, 9, 100], {format: "%d units", formatter: "printf"})
+      click(query(view, ".bk-header-cell")[0])
+      await defer()
+      expect(texts(view, 0)).to.be.equal(["9 units", "10 units", "100 units"])
+    })
+
+    it("but edit unformatted values", async () => {
+      const {table, view} = await render_column([1234.5], {format: "0,0.00"}, {editable: true})
+      dblclick(rows(view)[0].querySelector(".bk-cell")!)
+      await defer()
+      const input = view.shadow_el.querySelector<HTMLInputElement>(".bk-cell-editor")!
+      expect(input.value).to.be.equal("1234.5")
+      input.value = "2000"
+      key(input, "Enter")
+      await defer()
+      expect(table.source.get_column("value")).to.be.equal([2000])
+      expect(texts(view, 0)).to.be.equal(["2,000.00"])
+    })
+  })
+
+  it("should support per-row text colors", async () => {
+    const source = ColumnDataSource.create({data: {name: ["a", "b"], color: ["red", "blue"]}})
+    const columns = [VirtualColumn.create({field: "name", text_color: {field: "color"}})]
+    const view = await render(VirtualTable.create({source, columns, width: 300, height: 200}))
+    const colors = rows(view).map((row) => row.querySelector<HTMLElement>(".bk-cell")!.style.color)
+    expect(colors).to.be.equal(["red", "blue"])
+  })
+})

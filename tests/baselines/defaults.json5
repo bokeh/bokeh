@@ -8365,6 +8365,65 @@
   TimeEditor: {
     __extends__: "CellEditor",
   },
+  VirtualColumn: {
+    __extends__: "Model",
+    field: {
+      type: "symbol",
+      name: "unset",
+    },
+    title: null,
+    width: null,
+    align: "left",
+    text_color: {
+      type: "value",
+      value: null,
+    },
+    background_color: {
+      type: "value",
+      value: null,
+    },
+    format: null,
+    formatter: "numeral",
+    sortable: true,
+    editable: true,
+    visible: true,
+  },
+  VirtualTable: {
+    __extends__: "Widget",
+    width: 600,
+    height: 400,
+    source: {
+      type: "object",
+      name: "ColumnDataSource",
+      attributes: {
+        selected: {
+          type: "object",
+          name: "Selection",
+          attributes: {},
+        },
+        selection_policy: {
+          type: "object",
+          name: "UnionRenderers",
+          attributes: {},
+        },
+        data: {
+          type: "map",
+        },
+      },
+    },
+    columns: [],
+    selectable: true,
+    multi_selectable: true,
+    select_on_activate: false,
+    sortable: true,
+    editable: false,
+    show_header: true,
+    show_index: false,
+    index_header: "#",
+    index_width: null,
+    row_height: 25,
+    scroll_to_selection: true,
+  },
   Widget: {
     __extends__: "LayoutDOM",
     margin: 5,
