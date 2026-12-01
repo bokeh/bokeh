@@ -341,6 +341,12 @@ API changes
   the Python API. Numeric limits are no longer allowed, because dialogs have
   no coordinate system to interpret them in.
 
+* ``small_palettes`` no longer contains the 256-color variants of any palette
+  group. Previously only the continuous color maps had them removed, so groups
+  such as ``Blues``, ``Greens``, ``Oranges``, ``Purples`` and ``Reds`` still
+  exposed their 256-color palettes there. Use ``all_palettes`` to access every
+  palette size (:bokeh-issue:`15875`).
+
 * In BokehJS, the ``pan`` signal of ``BoxAnnotation``, ``Span``, ``Label``
   and ``PolyAnnotation`` can report a new ``"pan:cancel"`` phase. A cancelled
   drag (e.g. with Escape) ends with ``"pan:cancel"`` instead of ``"pan:end"``,
@@ -351,6 +357,10 @@ API changes
 Bug fixes
 ---------
 
+* Fixed ``bokeh.palettes.__palettes__`` listing invalid names for palette
+  groups whose names end in a digit, e.g. ``Category203`` instead of
+  ``Category20_3``. The exported names are now recovered from the palette
+  objects themselves (:bokeh-issue:`15875`).
 * Fixed property validation and warning suppression leaking between concurrent sessions (:bokeh-pull:`15548`).
 * ``ColumnDataSource.stream()`` now accepts any mapping of columns, e.g. a
   ``dict[str, list[int]]``, which type checkers previously rejected because
