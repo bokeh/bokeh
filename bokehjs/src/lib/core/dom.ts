@@ -639,8 +639,9 @@ type UIKeys = "Escape"
 export type ArrowKeys = "ArrowLeft" | "ArrowRight" | "ArrowUp" | "ArrowDown"
 type NavigationKeys = "Home" | "End" | "PageUp" | "PageDown" | ArrowKeys
 type EditingKeys = "Backspace" | "Delete"
+type FunctionKeys = "F1" | "F2" | "F3" | "F4" | "F5" | "F6" | "F7" | "F8" | "F9" | "F10" | "F11" | "F12"
 
-export type Keys = WhitespaceKeys | UIKeys | NavigationKeys | EditingKeys
+export type Keys = WhitespaceKeys | UIKeys | NavigationKeys | EditingKeys | FunctionKeys
 
 export enum MouseButton {
   None = 0b0,
