@@ -13,10 +13,9 @@ import {Glyph, GlyphView, SupportsPathMarking} from "./glyph"
 import {generic_line_vector_legend} from "./utils"
 import type {PathPlacementView} from "../graphics/path_placement"
 import {path_segments} from "./marked_path"
+import type {PathSegment} from "./marked_path"
 import {Selection} from "../selections/selection"
 import {isNumber} from "core/util/types"
-
-import type {PathSegment} from "./marked_path"
 
 const {abs, cos, hypot, max, min, PI, sin} = Math
 
