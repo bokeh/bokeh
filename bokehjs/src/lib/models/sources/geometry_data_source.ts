@@ -111,7 +111,7 @@ function vertex_patch(geometry: GeometryValue, path: (number | Slice)[], value: 
   }
   let ring = materialize(geometry.coordinates, (value) => geometry.coordinates = value as never)
   for (const index of path.slice(0, -1)) {
-    if (!isArray(ring) || typeof index != "number" || !Number.isInteger(index) || index < 0 || index >= ring.length) {
+    if (!isArray(ring) || !isNumber(index) || !Number.isInteger(index) || index < 0 || index >= ring.length) {
       throw new Error("out-of-bounds geometry part or ring index")
     }
     const parent = ring
@@ -244,7 +244,7 @@ function geometry_from_xy(xs: Arrayable, ys: Arrayable): Geometry {
 }
 
 export function is_coordinate_sequence(value: unknown): value is Arrayable {
-  return isArrayable(value) && (value.length == 0 || typeof value[0] != "string")
+  return isArrayable(value) && (value.length == 0 || !isString(value[0]))
 }
 
 export function coordinate_nesting(xs: Arrayable, ys: Arrayable): boolean {
@@ -252,7 +252,7 @@ export function coordinate_nesting(xs: Arrayable, ys: Arrayable): boolean {
   const y = ys[0]
   const nested_x = is_coordinate_sequence(x)
   const nested_y = is_coordinate_sequence(y)
-  const categorical_row = (value: unknown): boolean => isArray(value) && value.length > 0 && value.every((item) => typeof item == "string")
+  const categorical_row = (value: unknown): boolean => isArray(value) && value.length > 0 && value.every((item) => isString(item))
   if (nested_x && categorical_row(y) || nested_y && categorical_row(x) || categorical_row(x) && categorical_row(y)) {
     return true
   }
@@ -316,7 +316,7 @@ function geometry_value(value: unknown): GeometryValue {
 export function geojson_to_geometry_records(
   geojson: GeometryInput,
 ): GeometryRecords {
-  if (typeof geojson == "string") {
+  if (isString(geojson)) {
     geojson = JSON.parse(geojson) as Exclude<GeometryInput, string>
   }
   if (is_geometry_records(geojson)) {
@@ -420,7 +420,7 @@ export class GeometryDataSource extends IndexedDataSource {
 
   protected constructor(attrs: Partial<GeometryDataSource.Attrs> | GeometryInput | Map<string, unknown> = {}) {
     const input = attrs instanceof Map ? Object.fromEntries(attrs) as Partial<GeometryDataSource.Attrs> : attrs
-    if (typeof input == "string" || isArray(input) || ("type" in input || "geometry" in input)) {
+    if (isString(input) || isArray(input) || ("type" in input || "geometry" in input)) {
       super(geojson_to_geometry_records(input))
     } else {
       const options = input as Partial<GeometryDataSource.Attrs>
@@ -614,7 +614,7 @@ export class GeometryDataSource extends IndexedDataSource {
         for (const [index, value] of changes) {
           if (isArray(index)) {
             const [feature, ...path] = index
-            if (field != "geometry" || typeof feature != "number" || !Number.isInteger(feature) || feature < 0 || feature >= this.length) {
+            if (field != "geometry" || !isNumber(feature) || !Number.isInteger(feature) || feature < 0 || feature >= this.length) {
               throw new Error("vertex patches require a valid geometry feature index")
             }
             undo.push(vertex_patch(geometries[feature], path, value))

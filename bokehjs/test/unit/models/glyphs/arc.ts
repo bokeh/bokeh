@@ -26,7 +26,7 @@ describe("Arc path_markings", () => {
   ] as const) {
     for (const placement of [0, 0.25, 0.5, 0.75, 1, "middle"] as const) {
       it(`should place ${placement} on ${direction} arc from ${start} to ${end}`, async () => {
-        const path_marking = typeof placement == "number"
+        const path_marking = isNumber(placement)
           ? PathPlacement.create({positions: [placement], marking: NormalHead.create({size: 20})})
           : PathPlacement.create({positions: placement, marking: NormalHead.create({size: 20}), inset: 999})
         const glyph = Arc.create({direction, path_markings: [path_marking]})

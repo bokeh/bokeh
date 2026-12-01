@@ -8,6 +8,7 @@ import {MultiLine} from "@bokehjs/models/glyphs/multi_line"
 import {Arc} from "@bokehjs/models/glyphs/arc"
 import {PathPlacement} from "@bokehjs/models/graphics/path_placement"
 import {hit_path_marking, path_segments, position_path_marking} from "@bokehjs/models/glyphs/marked_path"
+import {isNumber} from "@bokehjs/core/util/types"
 
 const {abs, PI} = Math
 
@@ -44,7 +45,7 @@ describe("Arrowhead angle overrides", () => {
       it(`should paint the fixed angle at the ${node} of ${name}`, async () => {
         const marking = NormalHead.create()
         const path_marking = PathPlacement.create({
-          positions: typeof node == "number" ? [node] : node, marking, angle_reference: "screen", angle: 0.3,
+          positions: isNumber(node) ? [node] : node, marking, angle_reference: "screen", angle: 0.3,
         })
         const glyph = create(path_marking)
         const data = glyph instanceof Segment ? {x0: [0], y0: [0], x1: [100], y1: [0]}

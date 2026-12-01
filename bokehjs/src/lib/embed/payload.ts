@@ -4,7 +4,7 @@ import {Document} from "../document"
 import type {DocJson} from "../document"
 import type {HasProps} from "../core/has_props"
 import type {ModelResolver} from "../core/resolvers"
-import {isPlainObject} from "../core/util/types"
+import {isPlainObject, isString, isBoolean, isNumber} from "../core/util/types"
 
 import type {ResourceAsset, ResourceComponent, ResourcePolicy, ResourceRequirements} from "./resources"
 import {ResourceError, resource_loader} from "./resources"
@@ -94,7 +94,7 @@ function as_record(value: unknown, context: string): {[key: string]: unknown} {
 }
 
 function as_string(value: unknown, context: string): string {
-  if (typeof value != "string" || value.length == 0) {
+  if (!isString(value) || value.length == 0) {
     throw new EmbedError("schema", `${context} must be a non-empty string`)
   }
   return value
@@ -109,10 +109,10 @@ function reject_unknown_fields(value: {[key: string]: unknown}, allowed: readonl
 }
 
 function validate_json_value(value: unknown, context: string, ancestors: Set<object> = new Set()): void {
-  if (value == null || typeof value == "boolean" || typeof value == "string") {
+  if (value == null || isBoolean(value) || isString(value)) {
     return
   }
-  if (typeof value == "number") {
+  if (isNumber(value)) {
     if (!Number.isFinite(value)) {
       throw new EmbedError("schema", `${context} must be finite`)
     }
@@ -160,7 +160,7 @@ function validate_resource_requirements(value: unknown, context: string): Resour
   const requires = as_record(value, context)
   reject_unknown_fields(requires, ["components", "extensions"], "embed resource requirements")
   if (!Array.isArray(requires.components) || requires.components.some((component) =>
-    typeof component != "string" || !resource_components.has(component as ResourceComponent))) {
+    !isString(component) || !resource_components.has(component as ResourceComponent))) {
     throw new EmbedError("schema", "payload.requires.components contains an unknown resource component")
   }
   if (new Set(requires.components).size != requires.components.length) {
@@ -186,14 +186,14 @@ function validate_resource_requirements(value: unknown, context: string): Resour
       if (resource.kind != "script" && resource.kind != "style") {
         throw new EmbedError("schema", "embed extension resource kind must be 'script' or 'style'")
       }
-      const locators = [resource.url, resource.content, resource.package].filter((item) => typeof item == "string")
+      const locators = [resource.url, resource.content, resource.package].filter((item) => isString(item))
       if (locators.length != 1 || [resource.url, resource.content, resource.package].some((item) =>
-        item != null && typeof item != "string")) {
+        item != null && !isString(item))) {
         throw new EmbedError(
           "schema", "embed extension resources need exactly one of 'url', 'content', or 'package'",
         )
       }
-      if (typeof resource.package == "string" && resource.package.length == 0) {
+      if (isString(resource.package) && resource.package.length == 0) {
         throw new EmbedError("schema", "embed extension resource package must be a non-empty string")
       }
       if ("nonce" in resource) {
@@ -204,11 +204,11 @@ function validate_resource_requirements(value: unknown, context: string): Resour
         "embed extension resource",
       )
       for (const field of ["integrity", "crossorigin"] as const) {
-        if (resource[field] != null && typeof resource[field] != "string") {
+        if (resource[field] != null && !isString(resource[field])) {
           throw new EmbedError("schema", `embed extension resource ${field} must be a string`)
         }
       }
-      if (resource.module != null && typeof resource.module != "boolean") {
+      if (resource.module != null && !isBoolean(resource.module)) {
         throw new EmbedError("schema", "embed extension resource module must be a boolean")
       }
       if (resource.kind == "style" && resource.module == true) {
@@ -235,21 +235,21 @@ function validate_resolved_assets(value: unknown): ResourceAsset[] {
     if (resource.kind != "script" && resource.kind != "style") {
       throw new EmbedError("schema", "Bokeh server bootstrap resource kind must be 'script' or 'style'")
     }
-    if ((typeof resource.url == "string") == (typeof resource.content == "string") ||
-        [resource.url, resource.content].some((item) => item != null && typeof item != "string")) {
+    if ((isString(resource.url)) == (isString(resource.content)) ||
+        [resource.url, resource.content].some((item) => item != null && !isString(item))) {
       throw new EmbedError("schema", "Bokeh server bootstrap resources need exactly one of 'url' or 'content'")
     }
     for (const field of ["integrity", "crossorigin", "nonce"] as const) {
-      if (resource[field] != null && typeof resource[field] != "string") {
+      if (resource[field] != null && !isString(resource[field])) {
         throw new EmbedError("schema", `Bokeh server bootstrap resource ${field} must be a string`)
       }
     }
-    if (resource.module != null && typeof resource.module != "boolean") {
+    if (resource.module != null && !isBoolean(resource.module)) {
       throw new EmbedError("schema", "Bokeh server bootstrap resource module must be a boolean")
     }
     if (resource.content_sha256 != null && (
-      typeof resource.content_sha256 != "string" || !/^[0-9a-f]{64}$/.test(resource.content_sha256) ||
-      typeof resource.content != "string"
+      !isString(resource.content_sha256) || !/^[0-9a-f]{64}$/.test(resource.content_sha256) ||
+      !isString(resource.content)
     )) {
       throw new EmbedError(
         "schema", "Bokeh server bootstrap resource content_sha256 requires inline content and 64 lowercase hex digits",
@@ -312,7 +312,7 @@ export function validate_embed_payload(value: unknown): EmbedPayload {
     for (const field of ["arguments", "headers"] as const) {
       if (source[field] != null) {
         const entries = Object.entries(as_record(source[field], `server embed source.${field}`))
-        if (entries.some(([, item]) => typeof item != "string")) {
+        if (entries.some(([, item]) => !isString(item))) {
           throw new EmbedError("schema", `server embed source.${field} values must be strings`)
         }
       }
@@ -325,7 +325,7 @@ export function validate_embed_payload(value: unknown): EmbedPayload {
     if (source.session_id != null && source.token != null) {
       throw new EmbedError("schema", "server embed source accepts either session_id or token, not both")
     }
-    if (source.relative_urls != null && typeof source.relative_urls != "boolean") {
+    if (source.relative_urls != null && !isBoolean(source.relative_urls)) {
       throw new EmbedError("schema", "server embed source.relative_urls must be a boolean")
     }
   }
@@ -490,8 +490,8 @@ async function prepare_server(payload: EmbedPayload, initial_policy: ResourcePol
     } else if (source.session_id != null) {
       headers.set("Bokeh-Session-Id", source.session_id)
     }
-    const requested_policy = typeof policy == "string" ? {mode: policy} : policy
-    const host_assets = typeof policy == "string" ? undefined : policy.assets
+    const requested_policy = isString(policy) ? {mode: policy} : policy
+    const host_assets = isString(policy) ? undefined : policy.assets
     const requested_mode = host_assets != null
       ? "none"
       : requested_policy.mode == "auto"
@@ -554,7 +554,7 @@ async function prepare_server(payload: EmbedPayload, initial_policy: ResourcePol
       ? app.href
       : new URL(validate_server_url(resources.root_url), app).href
     const asset_base = resources.root_url == null ? app : `${resource_root_url.replace(/\/$/, "")}/`
-    const host_policy = typeof policy == "string" ? undefined : policy
+    const host_policy = isString(policy) ? undefined : policy
     const resolved_policy: ResourcePolicy = {
       mode: "resolved",
       override_version: host_policy?.override_version,
@@ -572,7 +572,7 @@ async function prepare_server(payload: EmbedPayload, initial_policy: ResourcePol
     }
     try {
       // Bootstrap owns the live document's version and public server asset prefix.
-      const component_policy = typeof initial_policy == "string" ? {mode: initial_policy} : initial_policy
+      const component_policy = isString(initial_policy) ? {mode: initial_policy} : initial_policy
       const component_mode = component_policy.assets == null &&
           (component_policy.mode == "relative" || component_policy.mode == "absolute")
         ? "server" : component_policy.mode

@@ -6,13 +6,14 @@ import {create_glyph_view} from "./_util"
 import {Line} from "@bokehjs/models/glyphs/line"
 import {PathPlacement} from "@bokehjs/models/graphics/path_placement"
 import {NormalHead} from "@bokehjs/models/annotations/arrow_head"
+import {isNumber} from "@bokehjs/core/util/types"
 
 const {abs, PI} = Math
 
 describe("decorated path geometry", () => {
   for (const placement of [0.5, "middle", "end"] as const) {
     it(`should use chord alignment only for fractional and middle placement at ${placement}`, async () => {
-      const model = typeof placement == "number"
+      const model = isNumber(placement)
         ? PathPlacement.create({positions: [placement], marking: NormalHead.create({size: 20})})
         : PathPlacement.create({positions: placement, marking: NormalHead.create({size: 20})})
       const view = await create_glyph_view(Line.create({path_markings: [model]}), {x: [0, 40, 40], y: [0, 0, 60]})

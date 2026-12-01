@@ -11,6 +11,7 @@ import {default_resolver} from "@bokehjs/base"
 import type * as p from "@bokehjs/core/properties"
 import {keys} from "@bokehjs/core/util/object"
 import {LegendItem} from "@bokehjs/models"
+import {isNumber} from "@bokehjs/core/util/types"
 
 const {round} = Math
 
@@ -221,7 +222,7 @@ describe("core/has_props module", () => {
         return round(value)
       }
       valid(value: unknown): value is number {
-        return typeof value == "number" && Number.isInteger(value)
+        return isNumber(value) && Number.isInteger(value)
       }
       may_have_refs(): boolean {
         return false

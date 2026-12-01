@@ -5,6 +5,7 @@ import * as hittest from "core/hittest"
 import {atan2} from "core/util/math"
 import type {PathPlacementView} from "../graphics/path_placement"
 import type {MarkingGeometry} from "../graphics/marking"
+import {isNumber} from "core/util/types"
 
 const {cos, hypot, max, min, PI, sin} = Math
 
@@ -157,11 +158,11 @@ export type PositionedPathMarking = {
 export function position_path_marking(path_marking: PathPlacementView, i: number, segments: PathSegment[], total_length: number, placement = path_marking.placements(i)[0]): PositionedPathMarking {
   const inset = path_marking.inset.get(i)
   const distance = max(0, min(total_length,
-    typeof placement == "number" ? placement*total_length :
+    isNumber(placement) ? placement*total_length :
       placement == "start" ? inset : placement == "middle" ? total_length/2 : total_length - inset))
   const path_node = point_on_path(segments, distance)
   let path_angle = path_node.angle
-  if (placement == "middle" || typeof placement == "number") {
+  if (placement == "middle" || isNumber(placement)) {
     // Keep the chord within the tip's finite subpath, without spanning NaN gaps.
     let subpath_start = 0
     let subpath_index = 0

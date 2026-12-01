@@ -9,7 +9,7 @@ import type * as visuals from "core/visuals"
 import {AngleReference} from "core/enums"
 import * as p from "core/properties"
 import type {Arrayable, Indices} from "core/types"
-import {isArrayable} from "core/util/types"
+import {isArrayable, isString, isNumber} from "core/util/types"
 import type {IndexedDataSource} from "../sources/indexed_data_source"
 
 const {max, PI} = Math
@@ -49,7 +49,7 @@ export class PathPlacementView extends View {
 
   get node(): PathNode | null {
     const spec = this.model.properties.positions.get_value()
-    return "value" in spec && typeof spec.value == "string" ? spec.value : null
+    return "value" in spec && isString(spec.value) ? spec.value : null
   }
 
   placements(i: number): (PathNode | number)[] {
@@ -135,7 +135,7 @@ function is_path_node(value: unknown): value is PathNode {
 }
 
 function valid_positions(value: unknown): value is Arrayable<number> {
-  return isArrayable(value) && Array.from(value).every(fraction => typeof fraction == "number" && Number.isFinite(fraction) && fraction >= 0 && fraction <= 1)
+  return isArrayable(value) && Array.from(value).every(fraction => isNumber(fraction) && Number.isFinite(fraction) && fraction >= 0 && fraction <= 1)
 }
 
 class PositionsSpec extends p.DataSpec<PathNode | Arrayable<number>> {

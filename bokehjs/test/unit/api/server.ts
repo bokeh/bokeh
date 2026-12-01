@@ -13,6 +13,7 @@ import {resource_loader} from "@bokehjs/embed/resources"
 import {XYPlot} from "@bokehjs/models/plots/xy_plot"
 import {Div, DivView} from "@bokehjs/models/widgets/div"
 import {version as js_version} from "@bokehjs/version"
+import {isObject} from "@bokehjs/core/util/types"
 
 const token = btoa(JSON.stringify({session_id: "server-document-test"}))
 
@@ -359,7 +360,7 @@ describe("server_document()", () => {
         expect(headers.get("Bokeh-Resource-Mode")).to.be.equal("server")
         expect(headers.get("Bokeh-Resource-Minified")).to.be.equal("false")
         const component_policy = ensure.firstCall.args[1]
-        expect_condition(typeof component_policy == "object", "expected a structured component resource policy")
+        expect_condition(isObject(component_policy), "expected a structured component resource policy")
         expect(component_policy.mode).to.be.equal(prepared === true ? "none" : "server")
         if (prepared !== true) {
           expect(component_policy.root_url).to.be.equal("https://assets.example.test/runtime")

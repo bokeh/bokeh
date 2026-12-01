@@ -1,5 +1,6 @@
 import type {Document, Patch} from "document"
 import type {ID} from "core/types"
+import {isNumber} from "core/util/types"
 
 export type NotebookPatch = {
   /** Discriminator for incremental document updates. */
@@ -58,7 +59,7 @@ export function create_notebook_patch_receiver(document: Document, initial_revis
     }
     const envelope = message as Partial<NotebookPatch>
     const next_revision = envelope.revision
-    if (envelope.kind != "patch" || typeof next_revision != "number" || !Number.isSafeInteger(next_revision) ||
+    if (envelope.kind != "patch" || !isNumber(next_revision) || !Number.isSafeInteger(next_revision) ||
         next_revision < 1 || envelope.content == null) {
       throw new NotebookPatchError("invalid", "the notebook transport received an invalid patch envelope")
     }

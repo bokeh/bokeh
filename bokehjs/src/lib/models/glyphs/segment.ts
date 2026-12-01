@@ -13,6 +13,7 @@ import {Glyph, GlyphView, SupportsPathMarking} from "./glyph"
 import {generic_line_vector_legend} from "./utils"
 import type {PathPlacementView} from "../graphics/path_placement"
 import {Selection} from "../selections/selection"
+import {isNumber} from "core/util/types"
 
 import {path_segments} from "./marked_path"
 import type {PathSegment} from "./marked_path"
@@ -101,7 +102,7 @@ export class SegmentView extends GlyphView {
     const ux = length == 0 ? 0 : (sx1 - sx0)/length
     const uy = length == 0 ? 0 : (sy1 - sy0)/length
     const inset = path_marking.inset.get(i)
-    if (typeof placement == "number") {
+    if (isNumber(placement)) {
       return {sx: sx0 + placement*(sx1 - sx0), sy: sy0 + placement*(sy1 - sy0), angle}
     }
     switch (placement) {

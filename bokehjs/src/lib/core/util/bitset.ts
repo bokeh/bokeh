@@ -4,6 +4,7 @@ import type {Arrayable, ArrayableNew} from "../types"
 import {assert} from "./assert"
 import {has_refs} from "core/util/refs"
 import {logger} from "core/logging"
+import {isNumber} from "core/util/types"
 
 const {ceil, imul} = Math
 
@@ -19,7 +20,7 @@ export class BitSet implements Equatable {
 
   constructor(readonly size: number, init: Uint32Array | 1 | 0 = 0) {
     this._nwords = ceil(size/BitSet._word_length)
-    if (typeof init == "number") {
+    if (isNumber(init)) {
       this._array = new Uint32Array(this._nwords)
       if (init == 1) {
         this._array.fill(0xffffffff)

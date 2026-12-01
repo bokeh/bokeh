@@ -8,7 +8,7 @@ import {serialize} from "core/serialization"
 import type {Serializable, Serializer, BytesRep} from "core/serialization"
 import {Deserializer} from "core/serialization/deserializer"
 import {Kind, Arrayable, Int, Mapping} from "core/kinds"
-import {isArrayable} from "core/util/types"
+import {isArrayable, isNumber} from "core/util/types"
 import type {OpaqueIndices, OpaqueMultiIndices} from "./selection"
 
 const {ceil, clz32} = Math
@@ -40,7 +40,7 @@ export function normalize_indices(values: unknown): number[] {
   const count = values.length
   const origin = values[0]
   const last = values[count - 1]
-  if (count > 0 && typeof origin == "number" && Number.isInteger(origin) && origin >= 0 && last === origin + count - 1 && last <= MAX_INDEX) {
+  if (count > 0 && isNumber(origin) && Number.isInteger(origin) && origin >= 0 && last === origin + count - 1 && last <= MAX_INDEX) {
     let dense = true
     for (let i = 1; i < count - 1; i++) {
       if (values[i] !== origin + i) {
@@ -56,7 +56,7 @@ export function normalize_indices(values: unknown): number[] {
   let previous = -1
   for (let i = 0; i < values.length; i++) {
     const value = values[i]
-    if (typeof value != "number" || !Number.isInteger(value) || value < 0 || value > MAX_INDEX) {
+    if (!isNumber(value) || !Number.isInteger(value) || value < 0 || value > MAX_INDEX) {
       throw new Error("selection indices must be nonnegative int32 integers")
     }
     if (value <= previous) {
@@ -200,7 +200,7 @@ function encode_indices(value: number[], serializer: Serializer): unknown {
 }
 
 function integer(value: unknown, name: string, max: number = MAX_INDEX): number {
-  if (typeof value != "number" || !Number.isSafeInteger(value) || value < 0 || value > max) {
+  if (!isNumber(value) || !Number.isSafeInteger(value) || value < 0 || value > max) {
     throw new Error(`invalid selection ${name}`)
   }
   return value
