@@ -24,9 +24,14 @@ def test_cartesian_plot_owns_sources() -> None:
 
 def test_legacy_subplot_options_and_serialization() -> None:
     plot = figure()
-    scale = LogScale()
-    subplot = plot.subplot(x_source=Range1d(1, 100), x_scale=scale, x_target=Range1d(0, 1), y_target=Range1d(0, 1))
-    assert subplot.coordinates.x_scale is scale
+    x_source, y_source = Range1d(1, 100), Range1d(1, 10)
+    x_scale, y_scale = LogScale(), LogScale()
+    subplot = plot.subplot(x_source=x_source, y_source=y_source, x_scale=x_scale, y_scale=y_scale,
+                           x_target=Range1d(0, 1), y_target=Range1d(0, 1))
+    assert subplot.coordinates.x_source is x_source
+    assert subplot.coordinates.y_source is y_source
+    assert subplot.coordinates.x_scale is x_scale
+    assert subplot.coordinates.y_scale is y_scale
     renderer = subplot.scatter([2], [3])
     assert isinstance(renderer.coordinates, CoordinateMapping)
     document = Document()

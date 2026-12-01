@@ -47,6 +47,20 @@ def test_explicit_hover_tooltips_are_preserved() -> None:
     expected = HoverTool().tooltips
     assert generated.tooltips == expected
 
+@pytest.mark.parametrize("tools", ["hover", ["hover"]])
+def test_default_tooltips_for_generated_hover(tools) -> None:
+    plot = figure(tools="")
+    tooltips = [("radius", "$x"), ("theta", "$y")]
+    _tools.configure_tools(plot, _tools.BaseFigureOptions(dict(tools=tools)), default_tooltips=tooltips)
+    assert plot.select_one(HoverTool).tooltips == tooltips
+
+def test_default_tooltips_preserve_explicit_hover() -> None:
+    hover = HoverTool(tooltips=[("custom", "@value")])
+    plot = figure(tools="")
+    _tools.configure_tools(plot, _tools.BaseFigureOptions(dict(tools=[hover])), default_tooltips=[("radius", "$x")])
+    assert plot.select_one(HoverTool) is hover
+    assert hover.tooltips == [("custom", "@value")]
+
 @pytest.mark.parametrize("tools", [None, "", "pan"])
 def test_explicit_tools_do_not_add_hover(tools) -> None:
     assert not list(figure(tools=tools).select(HoverTool))
