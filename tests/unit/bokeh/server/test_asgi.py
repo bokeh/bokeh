@@ -44,7 +44,8 @@ from bokeh.models import (
     Slider,
 )
 from bokeh.models.ui.notifications import Notifications
-from bokeh.protocol import pull_doc_req
+from bokeh.plotting import figure
+from bokeh.protocol import pull_doc_req, reconstruct_complete, reconstruct_doc
 from bokeh.protocol.message import Message
 from bokeh.protocol.receiver import Receiver
 from bokeh.server import _static, asgi
@@ -1764,6 +1765,187 @@ async def test_websocket_handles_pull_document_round_trip() -> None:
             if (value := json.loads(event["text"])) and "header" in value
         ]
         assert message_types == ["ACK", "PULL-DOC-REPLY"]
+        ack_event = next(
+            json.loads(event["text"])
+            for event in sent
+            if event["type"] == "websocket.send"
+        )
+        assert ack_event["content"] == {}
+    finally:
+        await app.core.stop()
+
+async def test_websocket_reconstructs_client_state_on_a_fresh_server() -> None:
+    def modify_document(doc: Document) -> None:
+        doc.add_root(Div(text="fresh"))
+
+    token = generate_jwt_token(cast(ID, "session"), expiration=300)
+    source = BokehASGI(
+        Application(FunctionHandler(modify_document)),
+        client_session_reconstruction=True,
+    )
+    await source.core.start()
+    source_session = await source.core.applications["/"].create_session_if_needed("session")
+    def update_source() -> None:
+        cast(Div, source_session.document.roots[0]).text = "client state"
+        source_session.document.title = "Reconstructed"
+    await source_session.with_document_locked(update_source)
+    snapshot = reconstruct_doc(source_session.document)
+    await source.core.stop()
+
+    target = BokehASGI(
+        Application(FunctionHandler(modify_document)),
+        client_session_reconstruction=True,
+    )
+    incoming: deque[dict[str, Any]] = deque([{"type": "websocket.connect"}])
+    for message in (snapshot, pull_doc_req(), reconstruct_complete()):
+        for fragment, binary in message.fragments():
+            incoming.append({"type": "websocket.receive", "bytes" if binary else "text": fragment})
+    incoming.append({"type": "websocket.disconnect", "code": 1000})
+    sent: list[dict[str, Any]] = []
+
+    async def receive() -> dict[str, Any]:
+        return incoming.popleft()
+
+    async def send(event: dict[str, Any]) -> None:
+        sent.append(event)
+
+    try:
+        await target(
+            {
+                "type": "websocket",
+                "asgi": {"version": "3.0", "spec_version": "2.3"},
+                "scheme": "ws",
+                "path": "/ws",
+                "root_path": "",
+                "query_string": b"bokeh-reconnect=true",
+                "headers": [(b"host", b"localhost"), (b"origin", b"http://localhost")],
+                "client": ("127.0.0.1", 1234),
+                "subprotocols": ["bokeh", token],
+            },
+            receive,
+            send,
+        )
+
+        receiver = Receiver()
+        messages: list[Message[Any]] = []
+        for event in sent:
+            if event["type"] != "websocket.send":
+                continue
+            fragment = event.get("bytes", event.get("text"))
+            if (message := receiver.consume(fragment)) is not None:
+                messages.append(message)
+
+        assert [message.msgtype for message in messages] == [
+            "ACK", "OK", "PULL-DOC-REPLY", "OK",
+        ]
+        assert messages[0].content["session_reconstruction"] is True
+        session = target.core.get_sessions("/")[0]
+        assert cast(Div, session.document.roots[0]).text == "client state"
+        assert session.document.title == "Reconstructed"
+        assert not session.reconstruction_in_progress
+        assert session._session_callbacks_started
+    finally:
+        await target.core.stop()
+
+
+async def test_websocket_reconstructs_full_plot_with_binary_source() -> None:
+    def modify_document(doc: Document) -> None:
+        source = ColumnDataSource(data={"x": np.array([1.0, 2.0]), "y": np.array([3.0, 4.0])})
+        plot = figure(title="Fresh plot")
+        plot.scatter("x", "y", source=source)
+        doc.add_root(plot)
+
+    token = generate_jwt_token(cast(ID, "plot-session"), expiration=300)
+    source = BokehASGI(Application(FunctionHandler(modify_document)), client_session_reconstruction=True)
+    await source.core.start()
+    source_session = await source.core.applications["/"].create_session_if_needed("plot-session")
+
+    def update_source() -> None:
+        plot = source_session.document.roots[0]
+        plot.title.text = "Restored plot"
+        renderer = plot.renderers[0]
+        renderer.data_source.data = {"x": np.array([10.0, 20.0]), "y": np.array([30.0, 40.0])}
+
+    await source_session.with_document_locked(update_source)
+    snapshot = reconstruct_doc(source_session.document)
+    assert snapshot.buffers
+    await source.core.stop()
+
+    target = BokehASGI(Application(FunctionHandler(modify_document)), client_session_reconstruction=True)
+    incoming: deque[dict[str, Any]] = deque([{"type": "websocket.connect"}])
+    for message in (snapshot, pull_doc_req(), reconstruct_complete()):
+        for fragment, binary in message.fragments():
+            incoming.append({"type": "websocket.receive", "bytes" if binary else "text": fragment})
+    incoming.append({"type": "websocket.disconnect", "code": 1000})
+    sent: list[dict[str, Any]] = []
+
+    async def receive() -> dict[str, Any]:
+        return incoming.popleft()
+
+    async def send(event: dict[str, Any]) -> None:
+        sent.append(event)
+
+    try:
+        await target({
+            "type": "websocket", "asgi": {"version": "3.0", "spec_version": "2.3"},
+            "scheme": "ws", "path": "/ws", "root_path": "", "query_string": b"bokeh-reconnect=true",
+            "headers": [(b"host", b"localhost")], "subprotocols": ["bokeh", token],
+        }, receive, send)
+
+        receiver = Receiver()
+        replies = []
+        for event in sent:
+            if event["type"] == "websocket.send":
+                if (reply := receiver.consume(event.get("bytes", event.get("text")))) is not None:
+                    replies.append(reply)
+        assert [reply.msgtype for reply in replies] == ["ACK", "OK", "PULL-DOC-REPLY", "OK"]
+        restored = target.core.get_sessions("/")[0].document.roots[0]
+        assert restored.title.text == "Restored plot"
+        data = restored.renderers[0].data_source.data
+        assert np.array_equal(data["x"], [10.0, 20.0])
+        assert np.array_equal(data["y"], [30.0, 40.0])
+    finally:
+        await target.core.stop()
+
+async def test_websocket_reconnect_to_existing_session_does_not_reconstruct() -> None:
+    app = BokehASGI(Application(), client_session_reconstruction=True)
+    token = generate_jwt_token(cast(ID, "session"), expiration=300)
+    await app.core.start()
+    await app.core.applications["/"].create_session_if_needed("session")
+    incoming = deque([
+        {"type": "websocket.connect"},
+        {"type": "websocket.disconnect", "code": 1000},
+    ])
+    sent: list[dict[str, Any]] = []
+
+    async def receive() -> dict[str, Any]:
+        return incoming.popleft()
+
+    async def send(event: dict[str, Any]) -> None:
+        sent.append(event)
+
+    try:
+        await app(
+            {
+                "type": "websocket",
+                "asgi": {"version": "3.0"},
+                "scheme": "ws",
+                "path": "/ws",
+                "root_path": "",
+                "query_string": b"bokeh-reconnect=true",
+                "headers": [(b"host", b"localhost")],
+                "subprotocols": ["bokeh", token],
+            },
+            receive,
+            send,
+        )
+
+        [ack_envelope] = [
+            json.loads(event["text"])
+            for event in sent
+            if event["type"] == "websocket.send"
+        ]
+        assert ack_envelope["content"] == {}
     finally:
         await app.core.stop()
 
@@ -2080,7 +2262,11 @@ async def test_websocket_send_oserror_is_treated_as_disconnect() -> None:
 
 
 async def test_websocket_disconnect_after_core_stop_does_not_reuse_detached_session() -> None:
-    app = BokehASGI(Application())
+    app = BokehASGI(
+        Application(),
+        client_session_reconstruction=True,
+        session_token_expiration=1,
+    )
     token = generate_jwt_token(cast(ID, "session"), expiration=300)
     incoming: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
     await incoming.put({"type": "websocket.connect"})
@@ -2113,5 +2299,98 @@ async def test_websocket_disconnect_after_core_stop_does_not_reuse_detached_sess
     await app.core.stop()
     assert getattr(connection, "_session") is None
     assert not app.core._clients
+    await asyncio.sleep(0.5)
     await incoming.put({"type": "websocket.disconnect", "code": 1001})
     await asyncio.wait_for(task, 1)
+
+
+async def test_websocket_reconstruction_rejects_aggregate_snapshot_over_limit() -> None:
+    app = BokehASGI(
+        Application(),
+        client_session_reconstruction=True,
+        session_reconstruction_max_bytes=1,
+    )
+    token = generate_jwt_token(cast(ID, "session"), expiration=300)
+    snapshot = reconstruct_doc(Document())
+    incoming: deque[dict[str, Any]] = deque([{"type": "websocket.connect"}])
+    for fragment, binary in snapshot.fragments():
+        incoming.append({"type": "websocket.receive", "bytes" if binary else "text": fragment})
+    sent: list[dict[str, Any]] = []
+
+    async def receive() -> dict[str, Any]:
+        return incoming.popleft()
+
+    async def send(event: dict[str, Any]) -> None:
+        sent.append(event)
+
+    await app.core.start()
+    try:
+        await app(
+            {
+                "type": "websocket",
+                "asgi": {"version": "3.0", "spec_version": "2.3"},
+                "scheme": "ws",
+                "path": "/ws",
+                "root_path": "",
+                "query_string": b"bokeh-reconnect=true",
+                "headers": [(b"host", b"localhost")],
+                "subprotocols": ["bokeh", token],
+            },
+            receive,
+            send,
+        )
+
+        assert any(event.get("code") == 1009 for event in sent if event["type"] == "websocket.close")
+        session = app.core.get_sessions("/")[0]
+        assert not session.expiration_blocked
+        assert session.reconstruction_pending
+        assert not app.core._clients
+    finally:
+        await app.core.stop()
+
+
+async def test_websocket_reconstruction_timeout_releases_unsubscribed_claim() -> None:
+    app = BokehASGI(
+        Application(),
+        client_session_reconstruction=True,
+        session_reconstruction_timeout_seconds=0.01,
+    )
+    token = generate_jwt_token(cast(ID, "session"), expiration=300)
+    first = True
+    never = asyncio.Event()
+    sent: list[dict[str, Any]] = []
+
+    async def receive() -> dict[str, Any]:
+        nonlocal first
+        if first:
+            first = False
+            return {"type": "websocket.connect"}
+        await never.wait()
+        raise AssertionError("unreachable")
+
+    async def send(event: dict[str, Any]) -> None:
+        sent.append(event)
+
+    await app.core.start()
+    try:
+        await asyncio.wait_for(app(
+            {
+                "type": "websocket",
+                "asgi": {"version": "3.0", "spec_version": "2.3"},
+                "scheme": "ws",
+                "path": "/ws",
+                "root_path": "",
+                "query_string": b"bokeh-reconnect=true",
+                "headers": [(b"host", b"localhost")],
+                "subprotocols": ["bokeh", token],
+            },
+            receive,
+            send,
+        ), 1)
+
+        assert any(event.get("code") == 4000 for event in sent if event["type"] == "websocket.close")
+        session = app.core.get_sessions("/")[0]
+        assert not session.expiration_blocked
+        assert not app.core._clients
+    finally:
+        await app.core.stop()

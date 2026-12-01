@@ -21,7 +21,9 @@ log = logging.getLogger(__name__)
 #-----------------------------------------------------------------------------
 
 import asyncio
+import threading
 import weakref
+from contextlib import nullcontext
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -33,8 +35,9 @@ from typing import (
 
 from ..application.application import ServerContext, SessionContext
 from ..document import Document
-from ..protocol.exceptions import ProtocolError
+from ..protocol.exceptions import ProtocolError, SessionReconstructionError
 from ..util.asyncio import Loop
+from ..util.serialization import session_model_ids
 from ..util.token import get_token_payload
 from .session import ServerSession
 
@@ -67,6 +70,42 @@ __all__ = (
 # Dev API
 #-----------------------------------------------------------------------------
 
+class ReconstructionPermit:
+    def __init__(self, limiter: ReconstructionLimiter) -> None:
+        self._limiter = limiter
+        self._released = False
+
+    def release(self) -> None:
+        if not self._released:
+            self._released = True
+            self._limiter._release()
+
+class ReconstructionLimiter:
+    '''A process-local admission limit held for the full reconstruction lifecycle.'''
+
+    def __init__(self, limit: int) -> None:
+        self._limit = limit
+        self._active = 0
+        self._lock = threading.Lock()
+
+    @property
+    def active(self) -> int:
+        with self._lock:
+            return self._active
+
+    def acquire(self) -> ReconstructionPermit | None:
+        with self._lock:
+            if self._active >= self._limit:
+                return None
+            self._active += 1
+        return ReconstructionPermit(self)
+
+    def _release(self) -> None:
+        with self._lock:
+            if self._active <= 0:
+                raise RuntimeError("mismatched reconstruction admission permit")
+            self._active -= 1
+
 class BokehServerContext(ServerContext):
     def __init__(self, application_context: ApplicationContext) -> None:
         self._application_context = weakref.ref(application_context)
@@ -89,9 +128,10 @@ class BokehSessionContext(SessionContext):
     _session: ServerSession | None
     _request: _RequestProxy | None
     _token: str | None
+    _reconstructing: bool
 
     def __init__(self, session_id: ID, server_context: ServerContext,
-            document: Document, logout_url: str | None = None) -> None:
+            document: Document, logout_url: str | None = None, *, reconstructing: bool = False) -> None:
         self._document = document
         self._session = None
         self._logout_url = logout_url
@@ -99,6 +139,7 @@ class BokehSessionContext(SessionContext):
         # request arguments used to instantiate this session
         self._request = None
         self._token = None
+        self._reconstructing = reconstructing
 
     def _set_session(self, session: ServerSession) -> None:
         self._session = session
@@ -140,6 +181,11 @@ class BokehSessionContext(SessionContext):
     def session(self) -> ServerSession | None:
         return self._session
 
+    @property
+    def reconstructing(self) -> bool:
+        '''Whether this session is waiting for a client-state reconstruction.'''
+        return self._reconstructing
+
 
 class ApplicationContext:
     ''' Server-side holder for ``bokeh.application.Application`` plus any associated data.
@@ -154,10 +200,21 @@ class ApplicationContext:
     _server_context: BokehServerContext
 
     def __init__(self, application: Application, io_loop: Loop | None = None,
-            url: str | None = None, logout_url: str | None = None, executor: _ServerExecutor | None = None):
+            url: str | None = None, logout_url: str | None = None, executor: _ServerExecutor | None = None,
+            client_session_reconstruction: bool = False,
+            session_reconstruction_max_models: int = 100_000,
+            session_reconstruction_timeout_seconds: float = 30.0,
+            session_reconstruction_max_concurrent: int = 10,
+            reconstruction_limiter: ReconstructionLimiter | None = None):
         self._application = application
         self._loop = io_loop
         self._executor = executor
+        self._client_session_reconstruction = client_session_reconstruction
+        self._session_reconstruction_max_models = session_reconstruction_max_models
+        self._session_reconstruction_timeout_seconds = session_reconstruction_timeout_seconds
+        self._reconstruction_limiter = reconstruction_limiter or ReconstructionLimiter(
+            session_reconstruction_max_concurrent,
+        )
         self._sessions = {}
         self._pending_sessions = {}
         self._session_contexts = {}
@@ -209,32 +266,54 @@ class ApplicationContext:
             log.error(f"Error in server unloaded hook {e!r}", exc_info=True)
 
     async def create_session_if_needed(self, session_id: ID, request: RequestLike | None = None,
-            token: str | None = None) -> ServerSession:
+            token: str | None = None, *, reconstruct: bool = False) -> ServerSession:
         # this is because empty session_ids would be "falsey" and
         # potentially open up a way for clients to confuse us
         if len(session_id) == 0:
             raise ProtocolError("Session ID must not be empty")
 
         if session_id in self._sessions:
-            return self._sessions[session_id]
+            session = self._sessions[session_id]
+            replace_failed_reconstruction = (
+                reconstruct
+                and self._client_session_reconstruction
+                and session.reconstruction_in_progress
+                and session.expiration_requested
+                and session.connection_count == 0
+                and not session.expiration_blocked
+            )
+            if not replace_failed_reconstruction:
+                return session
+            await self._discard_session(session, lambda candidate: candidate is session)
+            if self._sessions.get(session_id) is session:
+                return session
 
         pending = self._pending_sessions.get(session_id)
         if pending is None:
+            reconstruct = reconstruct and self._client_session_reconstruction
+            permit = self._reconstruction_limiter.acquire() if reconstruct else None
+            if reconstruct and permit is None:
+                raise SessionReconstructionError("busy", "This server is at its concurrent reconstruction limit")
             pending = self._pending_sessions[session_id] = asyncio.create_task(
-                self._create_session(session_id, request, token),
+                self._create_session(session_id, request, token, reconstruct=reconstruct, reconstruction_permit=permit),
             )
-            pending.add_done_callback(lambda task: self._session_creation_done(session_id, task))
+            pending.add_done_callback(lambda task: self._session_creation_done(session_id, task, permit))
 
         # Session initialization belongs to the application context, not to
         # whichever HTTP or websocket request happened to start it. A dropped
         # request must not cancel work that other waiters may still need.
         return await asyncio.shield(pending)
 
-    def _session_creation_done(self, session_id: ID, task: asyncio.Task[ServerSession]) -> None:
+    def _session_creation_done(self, session_id: ID, task: asyncio.Task[ServerSession],
+            permit: ReconstructionPermit | None = None) -> None:
         if self._pending_sessions.get(session_id) is task:
             del self._pending_sessions[session_id]
-
-        if not task.cancelled() and (exception := task.exception()) is not None:
+        if task.cancelled():
+            if permit is not None:
+                permit.release()
+        elif (exception := task.exception()) is not None:
+            if permit is not None:
+                permit.release()
             log.error("Failed to create session %r: %s", session_id, exception, exc_info=exception)
 
     def _cancel_pending_sessions(self) -> tuple[asyncio.Task[ServerSession], ...]:
@@ -270,13 +349,27 @@ class ApplicationContext:
             raise
 
     async def _create_session(self, session_id: ID, request: RequestLike | None = None,
-            token: str | None = None) -> ServerSession:
+            token: str | None = None, *, reconstruct: bool = False,
+            reconstruction_permit: ReconstructionPermit | None = None) -> ServerSession:
+        id_scope = session_model_ids(session_id) if self._client_session_reconstruction else nullcontext()
+        with id_scope:
+            return await self._create_session_with_model_ids(
+                session_id, request, token,
+                reconstruct=reconstruct,
+                reconstruction_permit=reconstruction_permit,
+            )
+
+    async def _create_session_with_model_ids(self, session_id: ID, request: RequestLike | None = None,
+            token: str | None = None, *, reconstruct: bool = False,
+            reconstruction_permit: ReconstructionPermit | None = None) -> ServerSession:
+        reconstruct = reconstruct and self._client_session_reconstruction
         doc = Document()
 
         session_context = BokehSessionContext(session_id,
                                               self.server_context,
                                               doc,
-                                              logout_url=self._logout_url)
+                                              logout_url=self._logout_url,
+                                              reconstructing=reconstruct)
         if request is not None:
             payload = get_token_payload(token) if token else {}
             if ('cookies' in payload and 'headers' in payload
@@ -306,7 +399,18 @@ class ApplicationContext:
         await self._initialize_document_async(doc)
 
         io_loop = self._loop or asyncio.get_running_loop()
-        session = ServerSession(session_id, doc, io_loop=io_loop, token=token, executor=self._executor)
+        session = ServerSession(
+            session_id,
+            doc,
+            io_loop=io_loop,
+            token=token,
+            executor=self._executor,
+            reconstruction_pending=reconstruct,
+            reconstruction_max_models=self._session_reconstruction_max_models,
+            reconstruction_timeout_seconds=self._session_reconstruction_timeout_seconds,
+            reconstruction_limiter=self._reconstruction_limiter,
+            reconstruction_permit=reconstruction_permit,
+        )
         self._sessions[session_id] = session
         session_context._set_session(session)
         self._session_contexts[session_id] = session_context

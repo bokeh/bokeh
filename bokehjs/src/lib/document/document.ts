@@ -234,12 +234,16 @@ export class Document implements Equatable {
   protected _destroyed: boolean = false
 
   private _config?: DocumentConfig
+  private _color_scheme_config: DocumentConfig | null = null
+  private _on_color_scheme_change: (() => void) | null = null
   get config(): DocumentConfig {
     assert(this._config != null, "configuration is missing")
     return this._config
   }
   set config(config: DocumentConfig) {
+    this._disconnect_color_scheme()
     this.freeze_all_models(() => this._config = config)
+    this._connect_color_scheme(config)
   }
 
   constructor(options: DocumentOptions = {}) {
@@ -272,13 +276,28 @@ export class Document implements Equatable {
     this._on_system_scheme_change = () => this.set_color_scheme(this.config.color_scheme)
     this.config = DocumentConfig.create()
     this._system_scheme.addEventListener("change", this._on_system_scheme_change)
-    this.config.on_change(this.config.properties.color_scheme, this._on_system_scheme_change)
     this.on_event("document_ready", this._on_system_scheme_change)
     this.on_change((event: DocumentChangedEvent) => {
       if (event instanceof RootAddedEvent) {
         this._on_system_scheme_change()
       }
     })
+  }
+
+  private _connect_color_scheme(config: DocumentConfig): void {
+    const callback = () => this.set_color_scheme(config.color_scheme)
+    config.on_change(config.properties.color_scheme, callback)
+    this._color_scheme_config = config
+    this._on_color_scheme_change = callback
+  }
+
+  private _disconnect_color_scheme(): void {
+    if (this._color_scheme_config != null && this._on_color_scheme_change != null) {
+      const {color_scheme} = this._color_scheme_config.properties
+      this._color_scheme_config.disconnect(color_scheme.change, this._on_color_scheme_change)
+      this._color_scheme_config = null
+      this._on_color_scheme_change = null
+    }
   }
 
   [equals](that: this, _cmp: Comparator): boolean {
@@ -371,6 +390,7 @@ export class Document implements Equatable {
       while (this._roots.length > 0) {
         this.remove_root(this._roots[0], {sync})
       }
+      this._disconnect_color_scheme()
       this._config = undefined
     } finally {
       this._pop_all_models_freeze()
@@ -435,14 +455,12 @@ export class Document implements Equatable {
     }
 
     dest_doc.config = config
-    config.disconnect(config.properties.color_scheme.change, this._on_system_scheme_change)
-    config.on_change(config.properties.color_scheme, dest_doc._on_system_scheme_change)
 
     for (const root of roots) {
-      dest_doc.add_root(root)
+      dest_doc.add_root(root, {sync: false})
     }
 
-    dest_doc.set_title(this._title)
+    dest_doc.set_title(this._title, {sync: false})
     dest_doc.set_color_scheme(dest_doc.config.color_scheme)
   }
 
@@ -793,7 +811,6 @@ export class Document implements Equatable {
         if (config != null) {
           doc.config = config
           doc.set_color_scheme(config.color_scheme)
-          config.on_change(config.properties.color_scheme, doc._on_system_scheme_change)
         }
 
         const roots = deserializer.decode(doc_json.roots, buffers) as Model[]
@@ -832,7 +849,11 @@ export class Document implements Equatable {
 
   replace_with_json(json: DocJson, buffers: Map<ID, ArrayBuffer> = new Map()): void {
     const replacement = Document.from_json(json, {buffers})
-    replacement.destructively_move(this)
+    try {
+      replacement.destructively_move(this)
+    } finally {
+      replacement.destroy()
+    }
   }
 
   create_json_patch(events: DocumentChangedEvent[]): Patch {

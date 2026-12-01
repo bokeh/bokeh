@@ -258,8 +258,17 @@ export class ConnectionLost extends ConnectionEvent {
  */
 export class ClientReconnected extends ConnectionEvent {
 
+  constructor(readonly reconstructed: boolean = false, readonly reconstruction_attempted: boolean = reconstructed,
+      readonly reconstruction_reason: string | null = null) {
+    super()
+  }
+
   protected get event_values(): Attrs {
-    return {}
+    return {
+      reconstructed: this.reconstructed,
+      reconstruction_attempted: this.reconstruction_attempted,
+      reconstruction_reason: this.reconstruction_reason,
+    }
   }
 
   static {
