@@ -10,7 +10,7 @@ import {assert} from "core/util/assert"
 import type * as p from "core/properties"
 import * as inputs_css from "styles/widgets/inputs.css"
 
-import type {TargetedKeyboardEvent, TargetedWheelEvent} from "preact"
+import type {TargetedKeyboardEvent, TargetedWheelEvent, TargetedFocusEvent} from "preact"
 import {createRef} from "preact"
 import {computed} from "@preact/signals"
 
@@ -94,7 +94,7 @@ export class NumericInputView extends InputWidgetView {
               onWheel={(event) => this._wheel(event)}
               onChange={(event) => this.change_value(event.currentTarget)}
               onInput={(event) => this.filter_value(event.currentTarget, input_filter)}
-              onFocusOut={(event) => event.currentTarget.value = this.format_value}
+              onFocusOut={(event) => this._focus_out(event)}
             />
             {this._buttons != null ? <div class={inputs_css.buttons}>{this._buttons()}</div> : null}
           </div>
@@ -107,6 +107,10 @@ export class NumericInputView extends InputWidgetView {
   protected _key_down(_event: TargetedKeyboardEvent<HTMLInputElement>): void {}
 
   protected _wheel(_event: TargetedWheelEvent<HTMLInputElement>): void {}
+
+  protected _focus_out(event: TargetedFocusEvent<HTMLInputElement>): void {
+    event.currentTarget.value = this.format_value
+  }
 
   protected _key_up(event: TargetedKeyboardEvent<HTMLInputElement>): void {
     if (event.key == "Enter" && !event.shiftKey && !event.ctrlKey && !event.altKey) {

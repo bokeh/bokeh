@@ -1018,6 +1018,7 @@ describe("Bug", () => {
       const ev2 = new MouseEvent("mouseup")
       button.dispatchEvent(ev)
       button.dispatchEvent(ev2)
+      await view.ready
       expect(input.value).to.be.equal("1.3")
     })
   })

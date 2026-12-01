@@ -4,7 +4,7 @@ import {cls} from "core/vdom"
 import type {Keys} from "core/dom"
 import type * as p from "core/properties"
 
-import type {TargetedKeyboardEvent, TargetedWheelEvent} from "preact"
+import type {TargetedKeyboardEvent, TargetedWheelEvent, TargetedFocusEvent} from "preact"
 import {computed} from "@preact/signals"
 
 import * as inputs_css from "styles/widgets/inputs.css"
@@ -173,6 +173,11 @@ export class SpinnerView extends NumericInputView {
       this._begin_value_change()
       this.increment(step)
     }
+  }
+
+  protected override _focus_out(event: TargetedFocusEvent<HTMLInputElement>): void {
+    super._focus_out(event)
+    this._commit_value()
   }
 
   protected override _key_up(event: TargetedKeyboardEvent<HTMLInputElement>): void {
