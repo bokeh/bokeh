@@ -236,6 +236,19 @@ describe("core/util/bitset module", () => {
   })
 
   describe("BitSet count", () => {
+    it("should fill and clear every bit and update the cached count", () => {
+      for (const size of [0, 1, 31, 32, 33, 39, 64, 65]) {
+        const bits = new BitSet(size)
+        expect(bits.count).to.be.equal(0)
+        bits.fill(true)
+        expect([...bits]).to.be.equal(range(size))
+        expect(bits.count).to.be.equal(size)
+        bits.fill(false)
+        expect([...bits]).to.be.equal([])
+        expect(bits.count).to.be.equal(0)
+      }
+    })
+
     it("should handle sizes around word boundaries", () => {
       for (const size of [0, 1, 31, 32, 33, 63, 64, 65, 100]) {
         expect(BitSet.all_unset(size).count).to.be.equal(0)

@@ -68,6 +68,7 @@ describe("core/util/spatial module", () => {
           expect([...index.indices(rect)]).to.be.equal(range(size))
           expect([...index.indices({x0: size, y0: size, x1: -1, y1: -1})]).to.be.equal(range(size))
           expect([...index.indices({x0: 0, y0: 0, x1: 0, y1: 0})]).to.be.equal([0])
+          expect([...index.indices({x0: 0, y0: 0, x1: 16, y1: 16})]).to.be.equal(range(size).slice(0, 17))
           expect([...index.indices(bbox.empty())]).to.be.equal([])
         })
       }

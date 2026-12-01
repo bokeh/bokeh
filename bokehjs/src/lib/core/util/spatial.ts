@@ -4,7 +4,7 @@ import {empty} from "./bbox"
 
 const {ceil, max, min} = Math
 
-type LeafFn = (index: number, x0: number, y0: number, x1: number, y1: number) => boolean
+type LeafFn = (index: number, x0: number, y0: number, x1: number, y1: number) => void
 
 /*
  Algorithm (ported from https://github.com/rawrunprotected/hilbert_curves & https://github.com/becheran/fast-hilbert)
@@ -266,22 +266,8 @@ export class SpatialIndex {
 
   indices(rect: Rect): Indices {
     const {x0, y0, x1, y1} = this._normalize(rect)
-    const {_bboxes, n_items} = this
-    // Skip the tree walk when the query contains the entire index.
-    if (n_items != 0 && this._coordinate_index_position == _bboxes.length) {
-      // Use stored bounds so Float32 rounding agrees with the normal search.
-      const root = _bboxes.length - this.factor_bbox
-      const minX = _bboxes[root], minY = _bboxes[root + 1], maxX = _bboxes[root + 2], maxY = _bboxes[root + 3]
-      // Match the tree walk's whole-root selection, including empty leaf entries.
-      if (minX <= maxX && minY <= maxY && x0 <= minX && y0 <= minY && x1 >= maxX && y1 >= maxY) {
-        return Indices.all_set(n_items)
-      }
-    }
     const result = new Indices(this.n_items)
-    this._search(x0, y0, x1, y1, (index) => {
-      result.set_unchecked(index)
-      return false
-    })
+    this._search(x0, y0, x1, y1, (index) => result.set_unchecked(index), () => result.fill(true))
     return result
   }
 
@@ -301,7 +287,6 @@ export class SpatialIndex {
       if (node_y1 <= y1 && node_y1 > result.y1) {
         result.y1 = node_y1
       }
-      return false
     })
     return result
   }
@@ -312,6 +297,7 @@ export class SpatialIndex {
     maxX: number,
     maxY: number,
     leaf_fn: LeafFn,
+    all_fn?: () => void,
   ): void {
     const {_coordinate_index_position, _bboxes, n_items} = this
     if (n_items === 0) {
@@ -324,7 +310,7 @@ export class SpatialIndex {
 
     const node_index = _bboxes.length - this.factor_bbox
 
-    this._search_recursive(minX, minY, maxX, maxY, node_index, leaf_fn)
+    this._search_recursive(minX, minY, maxX, maxY, node_index, leaf_fn, all_fn)
   }
 
   private _search_recursive(
@@ -334,6 +320,7 @@ export class SpatialIndex {
     maxY: number,
     node_index: number,
     leaf_fn: LeafFn,
+    all_fn?: () => void,
   ): void {
 
     const {n_items, node_size, _bboxes, _indices, _tree_level_bounds} = this
@@ -364,6 +351,10 @@ export class SpatialIndex {
       if (node_index >= n_items * this.factor_bbox) {
         // check if node bbox is completely inside query bbox
         if (minX <= x0 && minY <= y0 && maxX >= x1 && maxY >= y1) {
+          // Only the root receives this callback, to avoid visiting every leaf.
+          if (all_fn != null) {
+            return all_fn()
+          }
           this._addAllLeavesOfNode(pos, leaf_fn)
         } else {
           this._search_recursive(minX, minY, maxX, maxY, index, leaf_fn)

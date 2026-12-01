@@ -23,7 +23,7 @@ export class BitSet implements Equatable {
     if (isNumber(init)) {
       this._array = new Uint32Array(this._nwords)
       if (init == 1) {
-        this._array.fill(0xffffffff)
+        this.fill(true)
       }
     } else {
       assert(init.length == this._nwords, "Initializer size mismatch")
@@ -226,6 +226,11 @@ export class BitSet implements Equatable {
     for (let i = 0; i < this._nwords; i++) {
       this._array[i] = ~this._array[i] >>> 0
     }
+  }
+
+  fill(value: boolean): void {
+    this._count = null
+    this._array.fill(value ? 0xffffffff : 0)
   }
 
   add(other: BitSet): void {
