@@ -953,7 +953,7 @@ export class GlyphRenderer<
 
   add_labels(this: RowAttachmentRenderer, text: AttachedLabels["text"],
       options: Partial<Omit<AttachedLabels.Attrs, "text">> = {}): AttachedLabels {
-    const labels = AttachedLabels.create({...options, text: typeof text == "string" ? {field: text} : text})
+    const labels = AttachedLabels.create({...options, text: isString(text) ? {field: text} : text})
     return this._add_row_attachment("add_labels", labels)
   }
 

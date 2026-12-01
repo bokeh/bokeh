@@ -6,6 +6,7 @@ import {Arc} from "@bokehjs/models/glyphs/arc"
 import {PathPlacement} from "@bokehjs/models/graphics/path_placement"
 import {NormalHead} from "@bokehjs/models/annotations/arrow_head"
 
+import {isNumber} from "@bokehjs/core/util/types"
 import {attachment_anchor, resolve_anchor} from "@bokehjs/models/renderers/attachment_anchor"
 
 const pi = Math.PI
@@ -250,7 +251,7 @@ describe("Arc attached label anchors", () => {
       for (const at of ["auto", "start", "middle", "center", "end", 0, 0.25, 0.5, 0.75, 1] as const) {
         const anchor = attachment_anchor(glyph, at)!
         const point = resolve_anchor(view, 0, anchor)!
-        const fraction = typeof at == "number" ? at : at == "start" ? 0 : at == "end" ? 1 : 0.5
+        const fraction = isNumber(at) ? at : at == "start" ? 0 : at == "end" ? 1 : 0.5
         const angle = start + fraction*sweep
         expect(Math.abs(point.x - (view.sx[0] + 40*Math.cos(angle))) < 1e-5).to.be.true
         expect(Math.abs(point.y - (view.sy[0] + 40*Math.sin(angle))) < 1e-5).to.be.true

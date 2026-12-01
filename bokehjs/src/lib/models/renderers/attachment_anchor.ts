@@ -1,4 +1,5 @@
 import type {AttachmentAnchor} from "../common/kinds"
+import {isNumber} from "core/util/types"
 import type {XY} from "core/util/bbox"
 import {HBar, HBarView} from "../glyphs/hbar"
 import {VBar, VBarView} from "../glyphs/vbar"
@@ -25,7 +26,7 @@ export function attachment_anchor(glyph: Glyph, at: AttachmentAnchor): ResolvedA
     return null
   }
   const path = glyph instanceof Segment || glyph instanceof MultiLine || glyph instanceof Bezier || glyph instanceof Arc
-  if (typeof at == "number") {
+  if (isNumber(at)) {
     return Number.isFinite(at) && at >= 0 && at <= 1 && path ? at : null
   }
   const bar = glyph instanceof HBar || glyph instanceof VBar
@@ -65,19 +66,19 @@ export function resolve_anchor(glyph: GlyphView, i: number, at: ResolvedAnchor):
       return {x: glyph.sx[i], y}
     }
     if (glyph instanceof ArcView) {
-      const fraction = typeof at == "number" ? at : at == "start" ? 0 : at == "end" ? 1 : 0.5
+      const fraction = isNumber(at) ? at : at == "start" ? 0 : at == "end" ? 1 : 0.5
       return glyph.point_on_path(i, fraction)
     }
     if (glyph instanceof SegmentView || glyph instanceof MultiLineView || glyph instanceof BezierView) {
       const path = glyph.screen_path(i)
       if (path.length == 0) {
-        if (glyph instanceof SegmentView && typeof at != "number") {
+        if (glyph instanceof SegmentView && !isNumber(at)) {
           const [x, y] = glyph.scenterxy(i)
           return {x, y, angle: 0}
         }
         return null
       }
-      const distance = at == "start" ? 0 : path_length(path)*(typeof at == "number" ? at : at == "end" ? 1 : 0.5)
+      const distance = at == "start" ? 0 : path_length(path)*(isNumber(at) ? at : at == "end" ? 1 : 0.5)
       const {sx, sy, angle} = point_on_path(path, distance)
       if (glyph instanceof BezierView) {
         const endpoint = at == "start" || at === 0 ? "start" : at == "end" || at === 1 ? "end" : null
@@ -90,7 +91,7 @@ export function resolve_anchor(glyph: GlyphView, i: number, at: ResolvedAnchor):
       return {x: sx, y: sy, angle}
     }
     if (glyph instanceof LRTBView || glyph instanceof XYGlyphView) {
-      return typeof at == "number" || at == "start" || at == "end" ? null : glyph.get_anchor_point(at, i, [NaN, NaN])
+      return isNumber(at) || at == "start" || at == "end" ? null : glyph.get_anchor_point(at, i, [NaN, NaN])
     }
     return null
   })()
