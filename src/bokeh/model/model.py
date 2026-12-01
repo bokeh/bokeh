@@ -425,7 +425,7 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
 
     _subscribed_events = Set(String)
 
-    _subscribed_changes: dict[str, list[tuple[str, float | None]]] = Dict(
+    _subscribed_changes = Dict(
         String,
         List(
             Either(
@@ -435,7 +435,7 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
         ),
     ).asserts(_validate_subscribed_changes, "invalid subscribed change policy")
 
-    syncable: bool = Bool(default=True, help="""
+    syncable = Bool(default=True, help="""
     Indicates whether this model should be synchronized back to a Bokeh server when
     updated in a web browser. Setting to ``False`` may be useful to reduce network
     traffic when dealing with frequently updated objects whose updated values we
@@ -834,7 +834,7 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
 
     def _update_subscribed_changes(self, attr: str) -> None:
         changes = {name: list(policies) for name, policies in self._subscribed_changes.items()}
-        policies: list[tuple[str, float | None]] = []
+        policies: list[tuple[str, None] | tuple[str, float]] = []
         for _, policy in self._callback_policies.get(attr, []):
             if policy not in policies:
                 policies.append(policy)
