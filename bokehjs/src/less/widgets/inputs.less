@@ -44,6 +44,9 @@
   position: relative;
   flex: 1;
   min-width: 0;
+  // one line of text, like prefix and suffix, so that all boxes have the same
+  // height (with or without prefix and suffix) and follow theme's metrics
+  min-height: calc(var(--line-height-computed) + 2*var(--padding-vertical));
 
   display: flex;
   flex-direction: row;
