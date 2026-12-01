@@ -35,6 +35,24 @@ export function angle_between(mid: number, lhs: number, rhs: number, anticlock: 
   return !anticlock ? cond : !cond
 }
 
+/**
+ * Signed angle that an arc sweeps from `start` to `end` (screen angles, in
+ * radians) going in its direction, the same way as `ctx.arc()` draws it.
+ *
+ * Clockwise sweeps are positive and anticlockwise ones are negative, at most
+ * a full turn. A difference of a full turn or more in the arc's direction is
+ * a full circle. Any other difference is taken modulo a full turn, so going
+ * "backwards" sweeps the rest of the circle, e.g. clockwise from 0 to -pi/2
+ * is 3*pi/2, and equal angles sweep nothing.
+ */
+export function arc_sweep(start: number, end: number, anticlock: boolean): number {
+  const delta = end - start
+  const tau = 2*PI
+  return anticlock
+    ? delta <= -tau ? -tau : -((-delta%tau + tau)%tau)
+    : delta >= tau ? tau : (delta%tau + tau)%tau
+}
+
 export function randomIn(min: number, max?: number): number {
   if (max == null) {
     max = min

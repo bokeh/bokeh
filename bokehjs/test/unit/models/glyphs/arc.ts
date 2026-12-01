@@ -117,3 +117,116 @@ describe("Arc bounds", () => {
     expect(view.bounds()).to.be.equal({x0: 1, y0: 10, x1: 30, y1: 80})
   })
 })
+
+describe("Arc hit testing", () => {
+  // Data angles 0 to pi/2 are screen angles 0 to -pi/2. Anticlockwise, that's
+  // the upper right quarter on screen; clockwise, it's the other three quarters.
+  async function arc_view(direction: "clock" | "anticlock", path_markings: PathPlacement[] = []) {
+    const glyph = Arc.create({direction, radius: {value: 40, units: "screen"}, line_width: 2, path_markings})
+    const view = await create_glyph_view(glyph, {x: [0], y: [0], start_angle: [0], end_angle: [pi/2]})
+    const at = (angle: number, radius: number = 40) => ({
+      sx: view.sx[0] + radius*Math.cos(angle),
+      sy: view.sy[0] + radius*Math.sin(angle),
+    })
+    return {view, at}
+  }
+
+  for (const [direction, inside, outside] of [
+    ["anticlock", -pi/4, 3*pi/4],
+    ["clock", 3*pi/4, -pi/4],
+  ] as const) {
+    it(`should hit points along the ${direction} arc only`, async () => {
+      const {view, at} = await arc_view(direction)
+      expect(view.hit_test({type: "point", ...at(inside)})?.indices).to.be.equal([0])
+      expect(view.hit_test({type: "point", ...at(inside, 41.5)})?.indices).to.be.equal([0])
+      expect(view.hit_test({type: "point", ...at(inside, 45)})?.indices).to.be.equal([])
+      expect(view.hit_test({type: "point", ...at(outside)})?.indices).to.be.equal([])
+      expect(view.hit_test({type: "point", sx: view.sx[0], sy: view.sy[0]})?.indices).to.be.equal([])
+    })
+
+    it(`should hit spans and rects crossing the ${direction} arc only`, async () => {
+      const {view, at} = await arc_view(direction)
+      const hit = at(inside)
+      const miss = at(outside)
+      expect(view.hit_test({type: "span", direction: "h", ...hit})?.indices).to.be.equal([0])
+      expect(view.hit_test({type: "span", direction: "v", ...hit})?.indices).to.be.equal([0])
+      expect(view.hit_test({type: "rect", sx0: hit.sx - 3, sx1: hit.sx + 3, sy0: hit.sy - 3, sy1: hit.sy + 3})?.indices).to.be.equal([0])
+      expect(view.hit_test({type: "rect", sx0: miss.sx - 3, sx1: miss.sx + 3, sy0: miss.sy - 3, sy1: miss.sy + 3})?.indices).to.be.equal([])
+    })
+  }
+
+  it("should not hit an empty, zero or invalid arc", async () => {
+    const glyph = Arc.create({radius: {field: "radius", units: "screen"}})
+    const view = await create_glyph_view(glyph, {
+      x: [0, 0, 0], y: [0, 0, 0], radius: [0, NaN, 40], start_angle: [0, 0, NaN], end_angle: [1, 1, 1],
+    })
+    expect(view.hit_test({type: "point", sx: view.sx[0], sy: view.sy[0]})?.indices).to.be.equal([])
+    expect(view.hit_test({type: "rect", sx0: -1000, sx1: 1000, sy0: -1000, sy1: 1000})?.indices).to.be.equal([])
+  })
+
+  it("should hit markings, and not the gap or the shaft they inset", async () => {
+    // The head's tip is inset 15px from the end, and its 20px body trims the
+    // shaft back to 35px from the end. At radius 40, d px back from the end is
+    // at angle -pi/2 + d/40.
+    const head = PathPlacement.create({positions: "end", inset: 15, marking: NormalHead.create({size: 20})})
+    const {view, at} = await arc_view("anticlock", [head])
+    const back = (d: number, radius: number = 40) => at(-pi/2 + d/40, radius)
+    expect(view.hit_test({type: "point", ...back(5)})?.indices).to.be.equal([])       // gap before the end
+    expect(view.hit_test({type: "point", ...back(25)})?.indices).to.be.equal([0])     // head
+    expect(view.hit_test({type: "point", ...back(25, 53)})?.indices).to.be.equal([])  // beside the head
+    expect(view.hit_test({type: "point", ...back(34, 47)})?.indices).to.be.equal([0]) // head's base
+    expect(view.hit_test({type: "point", ...back(60)})?.indices).to.be.equal([0])     // shaft
+    expect(view.hit_test({type: "span", direction: "h", ...back(5)})?.indices).to.be.equal([])
+    expect(view.hit_test({type: "span", direction: "h", ...back(25)})?.indices).to.be.equal([0])
+  })
+
+  // Maps local points of the marking painted for row 0 to screen points, so
+  // hit testing can be checked against what is actually painted.
+  function painted_marking(view: Awaited<ReturnType<typeof create_glyph_view>>) {
+    const ctx = view.canvas.create_layer().ctx
+    using translate = restorable(sinon.spy(ctx, "translate"))
+    using rotate = restorable(sinon.spy(ctx, "rotate"))
+    ;(view as any)._paint(ctx, [0])
+    expect(translate.callCount).to.be.equal(1)
+    const [tx, ty] = translate.firstCall.args
+    const [angle] = rotate.firstCall.args
+    const c = Math.cos(angle)
+    const s = Math.sin(angle)
+    return (x: number, y: number) => ({sx: tx + c*x - s*y, sy: ty + s*x + c*y})
+  }
+
+  // A NormalHead of size 20 has its tip at the local origin and its body along
+  // +y, 7px either side of the axis at 14px from the tip. Its hit area extends
+  // 2px beyond its outline.
+  for (const direction of ["clock", "anticlock"] as const) {
+    it(`should hit an end marking of a ${direction} arc with equal angles`, async () => {
+      const head = PathPlacement.create({positions: "end", marking: NormalHead.create({size: 20})})
+      const glyph = Arc.create({direction, radius: {value: 40, units: "screen"}, path_markings: [head]})
+      const view = await create_glyph_view(glyph, {x: [0], y: [0], start_angle: [1], end_angle: [1]})
+      const local = painted_marking(view)
+      expect(view.hit_test({type: "point", ...local(0, 14)})?.indices).to.be.equal([0])
+      expect(view.hit_test({type: "point", ...local(11, 14)})?.indices).to.be.equal([])
+      expect(view.hit_test({type: "span", direction: "h", ...local(0, 14)})?.indices).to.be.equal([0])
+      const {sx, sy} = local(0, 14)
+      expect(view.hit_test({type: "rect", sx0: sx - 1, sx1: sx + 1, sy0: sy - 1, sy1: sy + 1})?.indices).to.be.equal([0])
+    })
+
+    it(`should hit markings of a tiny ${direction} arc where they are painted`, async () => {
+      // A flattened quarter arc of radius 1px is a single chord, which is 45deg
+      // off the arc's end tangent, so markings must not be placed along it.
+      const markings = ["start", "end"] as const
+      for (const positions of markings) {
+        const head = PathPlacement.create({positions, marking: NormalHead.create({size: 20})})
+        const glyph = Arc.create({direction, radius: {value: 1, units: "screen"}, path_markings: [head]})
+        const view = await create_glyph_view(glyph, {x: [0], y: [0], start_angle: [0], end_angle: [pi/2]})
+        const local = painted_marking(view)
+        for (const x of [-6.5, 0, 6.5]) {
+          expect(view.hit_test({type: "point", ...local(x, 14)})?.indices).to.be.equal([0])
+        }
+        for (const x of [-11, 11]) {
+          expect(view.hit_test({type: "point", ...local(x, 14)})?.indices).to.be.equal([])
+        }
+      }
+    })
+  }
+})

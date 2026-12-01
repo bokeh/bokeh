@@ -1,5 +1,5 @@
 import type {Arrayable} from "core/types"
-import type {RectGeometry} from "core/geometry"
+import type {RectGeometry, SpanDirection} from "core/geometry"
 import type {Context2d} from "core/util/canvas"
 import * as hittest from "core/hittest"
 import {atan2} from "core/util/math"
@@ -267,15 +267,40 @@ export function hit_path_marking(point: ScreenPoint, path_marking: PathPlacement
   const length = path_length(segments)
   for (const placement of path_marking.placements(i)) {
     const positioned = position_path_marking(path_marking, i, segments, length, placement)
-    const dx = point.x - positioned.sx
-    const dy = point.y - positioned.sy
-    const c = Math.cos(positioned.angle)
-    const s = Math.sin(positioned.angle)
-    if (path_marking.marking.contains(c*dx + s*dy, -s*dx + c*dy, i)) {
+    if (marking_hits_point(positioned, i, point)) {
       return positioned.index
     }
   }
   return null
+}
+
+// Hit testing of a marking already positioned on a path, so that glyphs that
+// position markings themselves (e.g. along exact arcs) hit what they paint.
+
+export function marking_hits_point(positioned: PositionedPathMarking, i: number, point: ScreenPoint): boolean {
+  const dx = point.x - positioned.sx
+  const dy = point.y - positioned.sy
+  const c = Math.cos(positioned.angle)
+  const s = Math.sin(positioned.angle)
+  return positioned.path_marking.marking.contains(c*dx + s*dy, -s*dx + c*dy, i)
+}
+
+export function marking_hits_span(positioned: PositionedPathMarking, i: number, direction: SpanDirection, value: number): boolean {
+  const geometry = positioned.path_marking.marking.hit_geometry(i)
+  if (geometry == null) {
+    return false
+  }
+  const marking = transform_marking_geometry(geometry, positioned)
+  const values = direction == "h" ? marking.x : marking.y
+  return Math.min(...values) <= value && value <= Math.max(...values)
+}
+
+export function marking_hits_rect(positioned: PositionedPathMarking, i: number, rect: RectGeometry): boolean {
+  const geometry = positioned.path_marking.marking.hit_geometry(i)
+  if (geometry == null) {
+    return false
+  }
+  return marking_intersects_rect(transform_marking_geometry(geometry, positioned), rect)
 }
 
 /** Subdivide in screen space until both controls lie within 0.25px of the chord. */
@@ -309,7 +334,7 @@ export function cubic_path(x0: number, y0: number, cx0: number, cy0: number,
   return path_segments(xs, ys)
 }
 
-export function span_path_indices(segments: PathSegment[], direction: "h" | "v", value: number): number[] {
+export function span_path_indices(segments: PathSegment[], direction: SpanDirection, value: number): number[] {
   return segments.filter(segment => {
     const a = direction == "h" ? segment.sx0 : segment.sy0
     const b = direction == "h" ? segment.sx1 : segment.sy1
@@ -317,19 +342,14 @@ export function span_path_indices(segments: PathSegment[], direction: "h" | "v",
   }).map(segment => segment.index)
 }
 
-export function path_marking_hits_span(path_marking: PathPlacementView, i: number, segments: PathSegment[], direction: "h" | "v", value: number): number | null {
+export function path_marking_hits_span(path_marking: PathPlacementView, i: number, segments: PathSegment[], direction: SpanDirection, value: number): number | null {
   if (segments.length == 0) {
     return null
   }
-  const geometry = path_marking.marking.hit_geometry(i)
-  if (geometry == null) {
-    return null
-  }
+  const length = path_length(segments)
   for (const placement of path_marking.placements(i)) {
-    const positioned = position_path_marking(path_marking, i, segments, path_length(segments), placement)
-    const marking = transform_marking_geometry(geometry, positioned)
-    const values = direction == "h" ? marking.x : marking.y
-    if (Math.min(...values) <= value && value <= Math.max(...values)) {
+    const positioned = position_path_marking(path_marking, i, segments, length, placement)
+    if (marking_hits_span(positioned, i, direction, value)) {
       return positioned.index
     }
   }
@@ -340,15 +360,72 @@ export function path_marking_hits_rect(path_marking: PathPlacementView, i: numbe
   if (segments.length == 0) {
     return null
   }
-  const geometry = path_marking.marking.hit_geometry(i)
-  if (geometry == null) {
-    return null
-  }
+  const length = path_length(segments)
   for (const placement of path_marking.placements(i)) {
-    const positioned = position_path_marking(path_marking, i, segments, path_length(segments), placement)
-    if (marking_intersects_rect(transform_marking_geometry(geometry, positioned), rect)) {
+    const positioned = position_path_marking(path_marking, i, segments, length, placement)
+    if (marking_hits_rect(positioned, i, rect)) {
       return positioned.index
     }
   }
   return null
+}
+
+// Whether any segment of a path, or any of a row's positioned markings, is
+// hit. These loop directly and return on the first hit, so that hit testing
+// doesn't allocate callbacks per row.
+
+export function path_hits_point(segments: PathSegment[], point: ScreenPoint, threshold: number): boolean {
+  for (const {sx0, sy0, sx1, sy1} of segments) {
+    if (hittest.dist_to_segment(point, {x: sx0, y: sy0}, {x: sx1, y: sy1}) < threshold) {
+      return true
+    }
+  }
+  return false
+}
+
+export function path_hits_span(segments: PathSegment[], direction: SpanDirection, value: number): boolean {
+  for (const {sx0, sy0, sx1, sy1} of segments) {
+    const a = direction == "h" ? sx0 : sy0
+    const b = direction == "h" ? sx1 : sy1
+    if (Math.min(a, b) <= value && value <= Math.max(a, b)) {
+      return true
+    }
+  }
+  return false
+}
+
+export function path_hits_rect(segments: PathSegment[], rect: RectGeometry): boolean {
+  for (const {sx0, sy0, sx1, sy1} of segments) {
+    if (hittest.segment_intersects_rect({x: sx0, y: sy0}, {x: sx1, y: sy1}, rect)) {
+      return true
+    }
+  }
+  return false
+}
+
+export function markings_hit_point(markings: PositionedPathMarking[], i: number, point: ScreenPoint): boolean {
+  for (const positioned of markings) {
+    if (marking_hits_point(positioned, i, point)) {
+      return true
+    }
+  }
+  return false
+}
+
+export function markings_hit_span(markings: PositionedPathMarking[], i: number, direction: SpanDirection, value: number): boolean {
+  for (const positioned of markings) {
+    if (marking_hits_span(positioned, i, direction, value)) {
+      return true
+    }
+  }
+  return false
+}
+
+export function markings_hit_rect(markings: PositionedPathMarking[], i: number, rect: RectGeometry): boolean {
+  for (const positioned of markings) {
+    if (marking_hits_rect(positioned, i, rect)) {
+      return true
+    }
+  }
+  return false
 }
