@@ -1,9 +1,8 @@
 import * as numbro from "@bokeh/numbro"
 
-import {InputWidgetView, InputWidget, PrefixSuffixCommon, Prefix, Suffix} from "./input_widget"
+import {InputWidgetView, InputWidget, PrefixSuffixCommon} from "./input_widget"
 import {TickFormatter} from "../formatters/tick_formatter"
 import type {VNode} from "core/vdom"
-import {UIComponent} from "core/vdom"
 import {ValueSubmit} from "core/bokeh_events"
 import {isString} from "core/util/types"
 import {assert} from "core/util/assert"
@@ -73,34 +72,27 @@ export class NumericInputView extends InputWidgetView {
 
     this.old_value = this.format_value
 
-    const Title = this._title_el
+    const InputLayout = this._input_layout
     return (
-      <UIComponent parent={this.resolved_props}>
-        <Title></Title>
-        <div class={inputs_css.outer}>
-          <Prefix text={prefix}/>
-          <div class={inputs_css.inner}>
-            <input
-              ref={this.input_ref}
-              type="text"
-              id={this.input_id}
-              class={inputs_css.input}
-              name={name ?? undefined}
-              disabled={disabled}
-              value={format_value}
-              placeholder={placeholder}
-              onKeyDown={(event) => this._key_down(event)}
-              onKeyUp={(event) => this._key_up(event)}
-              onWheel={(event) => this._wheel(event)}
-              onChange={(event) => this.change_value(event.currentTarget)}
-              onInput={(event) => this.filter_value(event.currentTarget, input_filter)}
-              onFocusOut={(event) => this._focus_out(event)}
-            />
-            {this._buttons != null ? <div class={inputs_css.buttons}>{this._buttons()}</div> : null}
-          </div>
-          <Suffix text={suffix}/>
-        </div>
-      </UIComponent>
+      <InputLayout prefix={prefix} suffix={suffix}>
+        <input
+          ref={this.input_ref}
+          type="text"
+          id={this.input_id}
+          class={inputs_css.input}
+          name={name ?? undefined}
+          disabled={disabled}
+          value={format_value}
+          placeholder={placeholder}
+          onKeyDown={(event) => this._key_down(event)}
+          onKeyUp={(event) => this._key_up(event)}
+          onWheel={(event) => this._wheel(event)}
+          onChange={(event) => this.change_value(event.currentTarget)}
+          onInput={(event) => this.filter_value(event.currentTarget, input_filter)}
+          onFocusOut={(event) => this._focus_out(event)}
+        />
+        {this._buttons != null ? <div class={inputs_css.buttons}>{this._buttons()}</div> : null}
+      </InputLayout>
     )
   }
 

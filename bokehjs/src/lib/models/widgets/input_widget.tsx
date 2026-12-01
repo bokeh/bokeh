@@ -11,10 +11,11 @@ import type * as kinds from "core/kinds"
 import {bind} from "core/class"
 import {isString} from "core/util/types"
 import type {VNode} from "core/vdom"
-import {ViewSlot, cls} from "core/vdom"
+import {ViewSlot, UIComponent, cls} from "core/vdom"
 import {server_event, ModelEvent} from "core/bokeh_events"
 import * as inputs_css from "styles/widgets/inputs.css"
 
+import type {ComponentChildren, Ref} from "preact"
 import {createRef} from "preact"
 import {signal, effect} from "@preact/signals"
 
@@ -210,6 +211,34 @@ export abstract class InputWidgetView extends WidgetView {
     }
   }
 
+  /**
+   * Lays out an input widget: its title (with description's icon), followed by
+   * a box with an optional prefix and suffix around the inner element(s) given
+   * as `children`, followed by any `after` children (e.g. drop-down panes).
+   *
+   * Use it as a component in `component()`, e.g.:
+   * ```
+   * const InputLayout = this._input_layout
+   * return <InputLayout prefix={prefix} suffix={suffix}><input .../></InputLayout>
+   * ```
+   */
+  @bind
+  protected _input_layout(props: InputLayoutProps): VNode {
+    const {prefix=null, suffix=null, outer_ref, inner_ref, after, children} = props
+    const Title = this._title_el
+    return (
+      <UIComponent parent={this.resolved_props}>
+        <Title/>
+        <div ref={outer_ref} class={inputs_css.outer}>
+          <Prefix text={prefix}/>
+          <div ref={inner_ref} class={inputs_css.inner}>{children}</div>
+          <Suffix text={suffix}/>
+        </div>
+        {after}
+      </UIComponent>
+    )
+  }
+
   protected async _build_title(title: InputWidget.Attrs["title"]): Promise<void> {
     this._built_title = title
     const computed_title = await (async () => {
@@ -264,8 +293,8 @@ export abstract class InputWidgetView extends WidgetView {
 
 /**
  * Common properties of input widgets that allow a prefix and a suffix,
- * i.e. `PrefixSuffixCommon` mixin in Python. Render them with `<Prefix>`
- * and `<Suffix>` components, around the inner element of an input.
+ * i.e. `PrefixSuffixCommon` mixin in Python. Render them by passing them
+ * to `InputWidgetView._input_layout()`.
  */
 export namespace PrefixSuffixCommon {
   export type Attrs = p.AttrsOf<Props>
@@ -281,6 +310,21 @@ export namespace PrefixSuffixCommon {
       suffix: [ Nullable(Str), null ],
     }
   }
+}
+
+export type InputLayoutProps = {
+  /** Text shown before the inner element(s), if any. */
+  prefix?: string | null
+  /** Text shown after the inner element(s), if any. */
+  suffix?: string | null
+  /** A ref to the box around prefix, suffix and the inner element(s). */
+  outer_ref?: Ref<HTMLDivElement>
+  /** A ref to the element hosting the inner element(s). */
+  inner_ref?: Ref<HTMLDivElement>
+  /** Children rendered after the box, e.g. drop-down panes. */
+  after?: ComponentChildren
+  /** The inner element(s), usually an `<input>` or a `<select>`. */
+  children?: ComponentChildren
 }
 
 export function Prefix({text}: {text: string | null}): VNode | null {

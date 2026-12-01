@@ -1,6 +1,5 @@
 import {TextLikeInput, TextLikeInputView} from "./text_like_input"
 import type {VNode} from "core/vdom"
-import {UIComponent} from "core/vdom"
 import type * as p from "core/properties"
 import {InlineStyleSheet} from "core/dom"
 import * as inputs_css from "styles/widgets/inputs.css"
@@ -52,28 +51,23 @@ export class TextAreaInputView extends TextLikeInputView {
   override component(): VNode {
     const {disabled, value, placeholder, rows, cols} = this.signals
     const {max_length} = this.values
-    const Title = this._title_el
+    const InputLayout = this._input_layout
     return (
-      <UIComponent parent={this.resolved_props}>
-        <Title></Title>
-        <div class={inputs_css.outer}>
-          <div class={inputs_css.inner}>
-            <textarea
-              ref={this._textarea_ref}
-              id={this.input_id}
-              class={inputs_css.input}
-              disabled={disabled}
-              value={value}
-              placeholder={placeholder}
-              maxLength={max_length ?? undefined}
-              rows={rows}
-              cols={cols}
-              onChange={(event) => this.model.value = event.currentTarget.value}
-              onInput={(event) => this.model.value_input = event.currentTarget.value}
-            />
-          </div>
-        </div>
-      </UIComponent>
+      <InputLayout>
+        <textarea
+          ref={this._textarea_ref}
+          id={this.input_id}
+          class={inputs_css.input}
+          disabled={disabled}
+          value={value}
+          placeholder={placeholder}
+          maxLength={max_length ?? undefined}
+          rows={rows}
+          cols={cols}
+          onChange={(event) => this.model.value = event.currentTarget.value}
+          onInput={(event) => this.model.value_input = event.currentTarget.value}
+        />
+      </InputLayout>
     )
   }
 }

@@ -1,8 +1,6 @@
 import {TextInput, TextInputView} from "./text_input"
-import {Prefix, Suffix} from "./input_widget"
 import type {StyleSheetLike} from "core/stylesheets"
 import type {VNode} from "core/vdom"
-import {UIComponent} from "core/vdom"
 import type * as p from "core/properties"
 import {bind} from "core/class"
 import * as password_input_css from "styles/widgets/password_input.css"
@@ -30,32 +28,25 @@ export class PasswordInputView extends TextInputView {
     const {disabled, value, placeholder} = this.signals
     const {max_length, prefix, suffix} = this.values
     const unprotected = this.unprotected.value
-    const Title = this._title_el
+    const InputLayout = this._input_layout
     return (
-      <UIComponent parent={this.resolved_props}>
-        <Title></Title>
-        <div class={inputs_css.outer}>
-          <Prefix text={prefix}/>
-          <div class={inputs_css.inner}>
-            <input
-              type={unprotected ? "text" : "password"}
-              id={this.input_id}
-              class={inputs_css.input}
-              disabled={disabled}
-              value={value}
-              placeholder={placeholder}
-              maxLength={max_length ?? undefined}
-              onKeyUp={this._key_up}
-              onChange={(event) => this.model.value = event.currentTarget.value}
-              onInput={(event) => this.model.value_input = event.currentTarget.value}
-            />
-            <button type="button" class={password_input_css.toggle} disabled={disabled} onClick={this._toggle_click}>
-              <div class={password_input_css.icon}></div>
-            </button>
-          </div>
-          <Suffix text={suffix}/>
-        </div>
-      </UIComponent>
+      <InputLayout prefix={prefix} suffix={suffix}>
+        <input
+          type={unprotected ? "text" : "password"}
+          id={this.input_id}
+          class={inputs_css.input}
+          disabled={disabled}
+          value={value}
+          placeholder={placeholder}
+          maxLength={max_length ?? undefined}
+          onKeyUp={this._key_up}
+          onChange={(event) => this.model.value = event.currentTarget.value}
+          onInput={(event) => this.model.value_input = event.currentTarget.value}
+        />
+        <button type="button" class={password_input_css.toggle} disabled={disabled} onClick={this._toggle_click}>
+          <div class={password_input_css.icon}></div>
+        </button>
+      </InputLayout>
     )
   }
 }

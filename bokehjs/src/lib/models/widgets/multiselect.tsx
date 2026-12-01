@@ -1,6 +1,5 @@
 import {InputWidget, InputWidgetView} from "./input_widget"
 import type {VNode} from "core/vdom"
-import {UIComponent} from "core/vdom"
 import type * as p from "core/properties"
 import {isString} from "core/util/types"
 import * as inputs_css from "styles/widgets/inputs.css"
@@ -27,26 +26,21 @@ export class MultiSelectView extends InputWidgetView {
       return <option value={value} selected={selected}>{label}</option>
     })
 
-    const Title = this._title_el
+    const InputLayout = this._input_layout
     return (
-      <UIComponent parent={this.resolved_props}>
-        <Title></Title>
-        <div class={inputs_css.outer}>
-          <div class={inputs_css.inner}>
-            <select
-              multiple={true}
-              id={this.input_id}
-              class={inputs_css.input}
-              name={name ?? undefined}
-              disabled={disabled}
-              size={size}
-              onChange={() => this.change_input()}
-            >
-              {children}
-            </select>
-          </div>
-        </div>
-      </UIComponent>
+      <InputLayout>
+        <select
+          multiple={true}
+          id={this.input_id}
+          class={inputs_css.input}
+          name={name ?? undefined}
+          disabled={disabled}
+          size={size}
+          onChange={() => this.change_input()}
+        >
+          {children}
+        </select>
+      </InputLayout>
     )
   }
 

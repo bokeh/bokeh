@@ -1,6 +1,5 @@
 import {InputWidget, InputWidgetView} from "models/widgets/input_widget"
 import type {VNode} from "core/vdom"
-import {UIComponent} from "core/vdom"
 import type {Color} from "core/types"
 import type * as p from "core/properties"
 import {color2hexrgb} from "core/util/color"
@@ -15,23 +14,18 @@ export class ColorPickerView extends InputWidgetView {
   override component(): VNode {
     const {name, color} = this.values
     const {disabled} = this.signals
-    const Title = this._title_el
+    const InputLayout = this._input_layout
     return (
-      <UIComponent parent={this.resolved_props}>
-        <Title></Title>
-        <div class={inputs_css.outer}>
-          <div class={inputs_css.inner}>
-            <input
-              type="color"
-              id={this.input_id}
-              class={inputs_css.input}
-              name={name ?? undefined}
-              disabled={disabled}
-              value={color2hexrgb(color)}
-              onChange={(event) => this.model.color = event.currentTarget.value}/>
-          </div>
-        </div>
-      </UIComponent>
+      <InputLayout>
+        <input
+          type="color"
+          id={this.input_id}
+          class={inputs_css.input}
+          name={name ?? undefined}
+          disabled={disabled}
+          value={color2hexrgb(color)}
+          onChange={(event) => this.model.color = event.currentTarget.value}/>
+      </InputLayout>
     )
   }
 }

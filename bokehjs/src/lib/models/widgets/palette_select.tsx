@@ -1,7 +1,7 @@
 import type {StyleSheetLike, Keys} from "core/dom"
 import {px} from "core/dom"
 import type {VNode} from "core/vdom"
-import {UIComponent, cls} from "core/vdom"
+import {cls} from "core/vdom"
 import {DropPane} from "core/util/panes"
 import type * as p from "core/properties"
 import {bind} from "core/class"
@@ -11,7 +11,7 @@ import {cycle} from "core/util/math"
 import {linspace} from "core/util/array"
 import {assert} from "core/util/assert"
 
-import {InputWidget, InputWidgetView, PrefixSuffixCommon, Prefix, Suffix} from "./input_widget"
+import {InputWidget, InputWidgetView, PrefixSuffixCommon} from "./input_widget"
 import * as inputs_css from "styles/widgets/inputs.css"
 import * as palette_select_css from "styles/widgets/palette_select.css"
 import * as icons_css from "styles/icons.css"
@@ -122,32 +122,24 @@ export class PaletteSelectView extends InputWidgetView {
 
   override component(): VNode {
     const {disabled, prefix, suffix} = this.values
-    const Title = this._title_el
+    const InputLayout = this._input_layout
     return (
-      <UIComponent parent={this.resolved_props}>
-        <Title></Title>
-        <div class={inputs_css.outer}>
-          <Prefix text={prefix}/>
-          <div class={inputs_css.inner}>
-            <div
-              ref={this._input_ref}
-              id={this.input_id}
-              class={cls(inputs_css.input, palette_select_css.value_input, disabled ? inputs_css.disabled : null)}
-              tabIndex={disabled ? undefined : 0}
-              onPointerUp={this._input_pointer_up}
-              onKeyUp={this._input_key_up}
-              onKeyDown={this._input_key_down}
-            >
-              <div class={cls(palette_select_css.value, palette_select_css.entry)}>
-                {this._render_value()}
-              </div>
-              <div class={palette_select_css.chevron}/>
-            </div>
+      <InputLayout prefix={prefix} suffix={suffix} after={this._pane()}>
+        <div
+          ref={this._input_ref}
+          id={this.input_id}
+          class={cls(inputs_css.input, palette_select_css.value_input, disabled ? inputs_css.disabled : null)}
+          tabIndex={disabled ? undefined : 0}
+          onPointerUp={this._input_pointer_up}
+          onKeyUp={this._input_key_up}
+          onKeyDown={this._input_key_down}
+        >
+          <div class={cls(palette_select_css.value, palette_select_css.entry)}>
+            {this._render_value()}
           </div>
-          <Suffix text={suffix}/>
+          <div class={palette_select_css.chevron}/>
         </div>
-        {this._pane()}
-      </UIComponent>
+      </InputLayout>
     )
   }
 

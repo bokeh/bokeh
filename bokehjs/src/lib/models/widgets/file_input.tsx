@@ -1,7 +1,6 @@
 import {InputWidget, InputWidgetView, ClearInput} from "./input_widget"
 import type {StyleSheetLike} from "core/dom"
 import type {VNode} from "core/vdom"
-import {UIComponent} from "core/vdom"
 import {bind} from "core/class"
 import {isString} from "core/util/types"
 import * as p from "core/properties"
@@ -74,26 +73,21 @@ export class FileInputView extends InputWidgetView {
     const {disabled, multiple, directory} = this.signals
     const accept = this.computed_accept
 
-    const Title = this._title_el
+    const InputLayout = this._input_layout
     return (
-      <UIComponent parent={this.resolved_props}>
-        <Title></Title>
-        <div class={inputs_css.outer}>
-          <div class={inputs_css.inner}>
-            <input
-              ref={this.input_ref}
-              type="file"
-              id={this.input_id}
-              class={inputs_css.input}
-              name={name ?? undefined}
-              disabled={disabled}
-              multiple={multiple}
-              accept={accept}
-              webkitdirectory={directory}
-              onChange={this._on_change}/>
-          </div>
-        </div>
-      </UIComponent>
+      <InputLayout>
+        <input
+          ref={this.input_ref}
+          type="file"
+          id={this.input_id}
+          class={inputs_css.input}
+          name={name ?? undefined}
+          disabled={disabled}
+          multiple={multiple}
+          accept={accept}
+          webkitdirectory={directory}
+          onChange={this._on_change}/>
+      </InputLayout>
     )
   }
 

@@ -1,7 +1,6 @@
 import {TextInput, TextInputView} from "./text_input"
-import {Prefix, Suffix} from "./input_widget"
 import type {VNode} from "core/vdom"
-import {UIComponent, cls} from "core/vdom"
+import {cls} from "core/vdom"
 import type {StyleSheetLike} from "core/stylesheets"
 import type * as p from "core/properties"
 import {bind} from "core/class"
@@ -39,33 +38,25 @@ export class AutocompleteInputView extends TextInputView {
   override component(): VNode {
     const {disabled, value, placeholder} = this.signals
     const {max_length, prefix, suffix} = this.values
-    const Title = this._title_el
+    const InputLayout = this._input_layout
     const Menu = this._menu
     return (
-      <UIComponent parent={this.resolved_props}>
-        <Title></Title>
-        <div class={inputs_css.outer}>
-          <Prefix text={prefix}/>
-          <div class={inputs_css.inner}>
-            <input
-              ref={this.input_ref}
-              type="text"
-              id={this.input_id}
-              class={inputs_css.input}
-              disabled={disabled}
-              value={value}
-              placeholder={placeholder}
-              maxLength={max_length ?? undefined}
-              onKeyUp={this._key_up}
-              onFocusIn={this._focus_in}
-              onChange={this._change}
-              onInput={(event) => this.model.value_input = event.currentTarget.value}
-            />
-          </div>
-          <Suffix text={suffix}/>
-        </div>
-        <Menu/>
-      </UIComponent>
+      <InputLayout prefix={prefix} suffix={suffix} after={<Menu/>}>
+        <input
+          ref={this.input_ref}
+          type="text"
+          id={this.input_id}
+          class={inputs_css.input}
+          disabled={disabled}
+          value={value}
+          placeholder={placeholder}
+          maxLength={max_length ?? undefined}
+          onKeyUp={this._key_up}
+          onFocusIn={this._focus_in}
+          onChange={this._change}
+          onInput={(event) => this.model.value_input = event.currentTarget.value}
+        />
+      </InputLayout>
     )
   }
 

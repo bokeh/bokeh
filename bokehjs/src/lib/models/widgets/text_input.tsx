@@ -1,7 +1,6 @@
 import {TextLikeInput, TextLikeInputView} from "./text_like_input"
-import {PrefixSuffixCommon, Prefix, Suffix} from "./input_widget"
+import {PrefixSuffixCommon} from "./input_widget"
 import type {VNode} from "core/vdom"
-import {UIComponent} from "core/vdom"
 import type * as p from "core/properties"
 import {ValueSubmit} from "core/bokeh_events"
 import {bind} from "core/class"
@@ -17,29 +16,22 @@ export class TextInputView extends TextLikeInputView {
   override component(): VNode {
     const {disabled, value, placeholder} = this.signals
     const {max_length, prefix, suffix} = this.values
-    const Title = this._title_el
+    const InputLayout = this._input_layout
     return (
-      <UIComponent parent={this.resolved_props}>
-        <Title></Title>
-        <div class={inputs_css.outer}>
-          <Prefix text={prefix}/>
-          <div class={inputs_css.inner}>
-            <input
-              type="text"
-              id={this.input_id}
-              class={inputs_css.input}
-              disabled={disabled}
-              value={value}
-              placeholder={placeholder}
-              maxLength={max_length ?? undefined}
-              onKeyUp={this._key_up}
-              onChange={(event) => this.model.value = event.currentTarget.value}
-              onInput={(event) => this.model.value_input = event.currentTarget.value}
-            />
-          </div>
-          <Suffix text={suffix}/>
-        </div>
-      </UIComponent>
+      <InputLayout prefix={prefix} suffix={suffix}>
+        <input
+          type="text"
+          id={this.input_id}
+          class={inputs_css.input}
+          disabled={disabled}
+          value={value}
+          placeholder={placeholder}
+          maxLength={max_length ?? undefined}
+          onKeyUp={this._key_up}
+          onChange={(event) => this.model.value = event.currentTarget.value}
+          onInput={(event) => this.model.value_input = event.currentTarget.value}
+        />
+      </InputLayout>
     )
   }
 

@@ -1,11 +1,10 @@
 import flatpickr from "flatpickr"
 import type {FlatpickrInstance, FlatpickrOptions} from "../../external/flatpickr"
 
-import {InputWidget, InputWidgetView, PrefixSuffixCommon, Prefix, Suffix} from "./input_widget"
+import {InputWidget, InputWidgetView, PrefixSuffixCommon} from "./input_widget"
 import type {StyleSheetLike} from "core/dom"
 import {input, empty} from "core/dom"
 import type {VNode} from "core/vdom"
-import {UIComponent} from "core/vdom"
 import {bind} from "core/class"
 import {CalendarPosition} from "core/enums"
 import {bounding_box} from "core/dom"
@@ -79,17 +78,15 @@ export abstract class PickerBaseView extends InputWidgetView {
 
   override component(): VNode {
     const {prefix, suffix} = this.values
-    const Title = this._title_el
+    const InputLayout = this._input_layout
     return (
-      <UIComponent parent={this.resolved_props}>
-        <Title></Title>
-        <div ref={this._outer_ref} class={inputs_css.outer}>
-          <Prefix text={prefix}/>
-          <div class={inputs_css.inner} ref={this._input_host_ref}/>
-          <Suffix text={suffix}/>
-        </div>
-        <div ref={this._calendar_host_ref}/>
-      </UIComponent>
+      <InputLayout
+        prefix={prefix}
+        suffix={suffix}
+        outer_ref={this._outer_ref}
+        inner_ref={this._input_host_ref}
+        after={<div ref={this._calendar_host_ref}/>}
+      />
     )
   }
 

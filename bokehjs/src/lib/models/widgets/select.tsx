@@ -1,6 +1,5 @@
-import {InputWidget, InputWidgetView, PrefixSuffixCommon, Prefix, Suffix} from "./input_widget"
+import {InputWidget, InputWidgetView, PrefixSuffixCommon} from "./input_widget"
 import type {VNode} from "core/vdom"
-import {UIComponent} from "core/vdom"
 import {isString, isArray} from "core/util/types"
 import {entries} from "core/util/object"
 import {Unknown, Str, List, Tuple, Or, Dict} from "core/kinds"
@@ -99,27 +98,20 @@ export class SelectView extends InputWidgetView {
     const {disabled} = this.signals
     const {selected_value} = this
 
-    const Title = this._title_el
+    const InputLayout = this._input_layout
     return (
-      <UIComponent parent={this.resolved_props}>
-        <Title></Title>
-        <div class={inputs_css.outer}>
-          <Prefix text={prefix}/>
-          <div class={inputs_css.inner}>
-            <select
-              id={this.input_id}
-              class={inputs_css.input}
-              name={name ?? undefined}
-              disabled={disabled}
-              value={selected_value}
-              onChange={() => this.change_input()}
-            >
-              {this._build_options_or_optgroups()}
-            </select>
-          </div>
-          <Suffix text={suffix}/>
-        </div>
-      </UIComponent>
+      <InputLayout prefix={prefix} suffix={suffix}>
+        <select
+          id={this.input_id}
+          class={inputs_css.input}
+          name={name ?? undefined}
+          disabled={disabled}
+          value={selected_value}
+          onChange={() => this.change_input()}
+        >
+          {this._build_options_or_optgroups()}
+        </select>
+      </InputLayout>
     )
   }
 
