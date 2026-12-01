@@ -107,7 +107,7 @@ export class SelectView extends InputWidgetView {
           name={name ?? undefined}
           disabled={disabled}
           value={selected_value}
-          onChange={() => this.change_input()}
+          onChange={(event) => this.change_value(event.currentTarget)}
         >
           {this._build_options_or_optgroups()}
         </select>
@@ -115,8 +115,8 @@ export class SelectView extends InputWidgetView {
     )
   }
 
-  override change_input(): void {
-    const selected_label = this.shadow_el.querySelector("select")!.value
+  change_value(select_el: HTMLSelectElement): void {
+    const selected_label = select_el.value
     const found = [...this.known_values].find(([_, label]) => selected_label == label)
     const value = (() => {
       if (found == null) {
@@ -127,7 +127,6 @@ export class SelectView extends InputWidgetView {
       }
     })()
     this.model.value = value
-    super.change_input()
   }
 }
 

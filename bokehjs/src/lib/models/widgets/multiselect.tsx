@@ -36,7 +36,7 @@ export class MultiSelectView extends InputWidgetView {
           name={name ?? undefined}
           disabled={disabled}
           size={size}
-          onChange={() => this.change_input()}
+          onChange={(event) => this.change_value(event.currentTarget)}
         >
           {children}
         </select>
@@ -44,16 +44,8 @@ export class MultiSelectView extends InputWidgetView {
     )
   }
 
-  override change_input(): void {
-    const values = []
-    for (const el of this.shadow_el.querySelectorAll("option")) {
-      if (el.selected) {
-        values.push(el.value)
-      }
-    }
-
-    this.model.value = values
-    super.change_input()
+  change_value(select_el: HTMLSelectElement): void {
+    this.model.value = [...select_el.selectedOptions].map((option) => option.value)
   }
 }
 
