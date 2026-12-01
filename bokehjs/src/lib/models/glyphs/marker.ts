@@ -1,5 +1,6 @@
 import type {RenderOne} from "./defs"
 import {XYGlyph, XYGlyphView} from "./xy_glyph"
+import {data_space_masks} from "./glyph"
 import type {PointGeometry, SpanGeometry, RectGeometry, PolyGeometry} from "core/geometry"
 import {LineVector, FillVector, HatchVector} from "core/property_mixins"
 import type * as visuals from "core/visuals"
@@ -15,6 +16,11 @@ const {abs, min} = Math
 export interface MarkerView extends Marker.Data {}
 
 export abstract class MarkerView extends XYGlyphView {
+  static {
+    // Register this exact method once so custom overrides still require mapping first.
+    data_space_masks.add(this.prototype._mask_data)
+  }
+
   declare model: Marker
   declare visuals: Marker.Visuals
 

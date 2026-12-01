@@ -266,6 +266,17 @@ export class SpatialIndex {
 
   indices(rect: Rect): Indices {
     const {x0, y0, x1, y1} = this._normalize(rect)
+    const {_bboxes, n_items} = this
+    // Skip the tree walk when the query contains the entire index.
+    if (n_items != 0 && this._coordinate_index_position == _bboxes.length) {
+      // Use stored bounds so Float32 rounding agrees with the normal search.
+      const root = _bboxes.length - this.factor_bbox
+      const minX = _bboxes[root], minY = _bboxes[root + 1], maxX = _bboxes[root + 2], maxY = _bboxes[root + 3]
+      // Match the tree walk's whole-root selection, including empty leaf entries.
+      if (minX <= maxX && minY <= maxY && x0 <= minX && y0 <= minY && x1 >= maxX && y1 >= maxY) {
+        return Indices.all_set(n_items)
+      }
+    }
     const result = new Indices(this.n_items)
     this._search(x0, y0, x1, y1, (index) => {
       result.set_unchecked(index)

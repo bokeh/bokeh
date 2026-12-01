@@ -30,6 +30,11 @@ export abstract class Scale<T = number> extends Transform<T, number> {
 
   abstract get s_invert(): (sx: number) => number
 
+  override connect_signals(): void {
+    super.connect_signals()
+    this.connect(this.change, this._clear_watchers)
+  }
+
   compute(x: T): number {
     return this.s_compute(x)
   }

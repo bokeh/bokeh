@@ -549,6 +549,41 @@ work with ``schedule()``.
     which tracks an already started promise. Prefer ``schedule()``, which
     also handles synchronous failures and provides the abort signal.
 
+Glyph coordinate mapping
+~~~~~~~~~~~~~~~~~~~~~~~~
+
+Glyph renderers reuse screen coordinates while their prepared data, coordinate
+transform, and frame geometry remain unchanged. Hover and selection paints can
+reuse this mapping. Data and visual preparation invalidate it, including work
+performed by asynchronous glyph hooks. Prepare derived glyph data inside
+``_set_data()``, ``_set_lazy_data()``, or the visual preparation hooks so this
+invalidation covers the work.
+
+Mask-triggered visual preparation also invalidates mapping. Each paint
+publishes its mask and applies any required synchronous visual hooks before
+mapping screen coordinates, so geometry changes from these hooks are included.
+Built-in masks use prepared data and current scales. Custom mask implementations
+receive freshly mapped screen arrays before masking. They map again when mask
+notifications prepare visuals, which may change geometry. Custom coordinate
+transforms also map before masking, because a mask may use their screen arrays.
+With custom transforms, scales, or ranges, both passes can run on every paint
+to cover untracked dependencies.
+Asynchronous visual hooks keep mapping invalid while their queued pass is
+active and invalidate it when the pass
+completes, including on failure. Mask-only passes do not request another paint,
+because renderers sharing an ``IndexedSubset`` can publish different masks.
+
+Renderers sharing an ``IndexedSubset`` retain visuals prepared for their own
+masks. Publishing another renderer's mask does not reprepare their visuals.
+Explicit mask notifications still prepare every renderer's visuals.
+
+The renderer checks changes to both built-in scales, their source and target ranges,
+and the nested scales of composite and interpolation mappings. Every dependency
+is checked before combining the results, because each check consumes that
+renderer's change notification. Custom scales and ranges continue to map on
+every paint, because they can have additional dependencies. Explicit
+``change.emit()`` notifications from scales and ranges also invalidate mapping.
+
 Supporting committed property callbacks
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

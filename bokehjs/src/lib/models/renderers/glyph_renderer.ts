@@ -9,8 +9,7 @@ import {HAreaStepView} from "../glyphs/harea_step"
 import {HAreaView} from "../glyphs/harea"
 import {VAreaStepView} from "../glyphs/varea_step"
 import {VAreaView} from "../glyphs/varea"
-import type {GlyphView} from "../glyphs/glyph"
-import {Glyph, supports_path_marking} from "../glyphs/glyph"
+import {Glyph, GlyphView, supports_path_marking} from "../glyphs/glyph"
 import type {SupportsPathMarking} from "../glyphs/glyph"
 import {IndexedDataSource} from "../sources/indexed_data_source"
 import type {IndexedSubsetView} from "../sources/indexed_subset"
@@ -46,6 +45,24 @@ import {isField} from "core/vectorization"
 import type {Field, Vector} from "core/vectorization"
 import type {OpaqueIndices, OpaqueMultiIndices, ImageIndex} from "../selections/selection"
 import {BitSet} from "core/util/bitset"
+import {CoordinateTransform} from "../coordinates/coordinate_mapping"
+import {CompositeScale} from "../scales/composite_scale"
+import {LinearInterpolationScale} from "../scales/linear_interpolation_scale"
+import {LinearScale} from "../scales/linear_scale"
+import {LogScale} from "../scales/log_scale"
+import {CategoricalScale} from "../scales/categorical_scale"
+import {Range1d} from "../ranges/range1d"
+import {DataRange1d} from "../ranges/data_range1d"
+
+const mapping_scale_types = new Set<object>([LinearScale, LogScale, CategoricalScale, CompositeScale, LinearInterpolationScale])
+const mapping_range_types = new Set<object>([Range1d, DataRange1d, FactorRange])
+const publishing_masks = new Map<IndexedSubset, Set<GlyphRendererView>>()
+
+// Look up each view when its turn is reached, so changes during earlier
+// awaits are visible instead of using a snapshot of all views.
+// Keep the optional hover entry because awaiting an absent view still
+// yields to the microtask queue, preserving preparation sequencing.
+const glyph_states = ["glyph", "decimated_glyph", "selection_glyph", "nonselection_glyph", "hover_glyph", "muted_glyph"] as const
 
 type Defaults = {
   fill: {fill_alpha?: number, fill_color?: Color}
@@ -147,6 +164,14 @@ export class GlyphRendererView extends DataRendererView {
   protected decimated: Indices
 
   protected last_dtrender: number
+
+  private _data_updates: number = 0
+  private _mapping_revision: number = 0
+  private _visual_mask?: Indices | null
+  private _mapped?: {
+    coordinates: CoordinateTransform
+    frame: BBox
+  }
 
   get data_source(): p.Property<IndexedDataSource> {
     return this.model.properties.data_source
@@ -361,6 +386,13 @@ export class GlyphRendererView extends DataRendererView {
       if (this.subset_view.model != this.model.view) {
         return
       }
+      // Even another renderer's mask can affect a suspended lazy hook.
+      this._mapping_revision++
+      const publishing = publishing_masks.get(this.model.view)
+      if (publishing != null && !publishing.has(this)) {
+        publishing.add(this)
+        return
+      }
       return this._update_masked_visuals()
     }, {signals: () => [this.model.view.properties.masked.change]})
     this.connect(this.model.properties.view.change, async () => {
@@ -393,9 +425,28 @@ export class GlyphRendererView extends DataRendererView {
     this.connect(exprchange, update)
   }
 
+  private _publish_mask(masked: Indices): void {
+    const {view} = this.model
+    const publishing = publishing_masks.get(view)
+    publishing_masks.set(view, new Set())
+    try {
+      view.masked = masked
+    } finally {
+      if (publishing == null) {
+        publishing_masks.delete(view)
+      } else {
+        publishing_masks.set(view, publishing)
+      }
+    }
+  }
+
   _update_masked_indices(): Indices {
     const masked = this.glyph.mask_data()
-    this.model.view.masked = masked
+    this._publish_mask(masked)
+    // Other renderers sharing the subset retain visuals prepared for their own masks.
+    if (!is_equal(this._visual_mask, this.model.view.masked)) {
+      this._update_masked_visuals()
+    }
     return masked
   }
 
@@ -427,7 +478,11 @@ export class GlyphRendererView extends DataRendererView {
       this._applying_visuals = false
     }
     // Serialize asynchronous visual hooks with other passes. A pending pass already runs them.
-    this._enqueue_update({data: false, visuals: false, paint: false})
+    if (this._has_lazy_visuals) {
+      // An active pass may invalidate the visuals above as it settles. Prepare them again in
+      // the follow-up pass so it starts with a valid mask snapshot.
+      this._enqueue_update({data: false, visuals: this._active_update != null, paint: false})
+    }
   }
 
   /** Queue data preparation. Like `request_paint()`, renderer state becomes current through `ready`. */
@@ -488,34 +543,71 @@ export class GlyphRendererView extends DataRendererView {
     this._data_update_complete = pass.catch(() => {})
   }
 
+  private _begin_data_update(): void {
+    this._data_updates++
+    this._mapping_revision++
+    this._mapped = undefined
+    this._visual_mask = undefined
+  }
+
+  private _end_data_update(): void {
+    this._data_updates--
+    // Preparation may have changed arrays even if a later hook failed.
+    this._mapped = undefined
+    this._visual_mask = undefined
+  }
+
+  /** @internal */
+  async with_data_update<T>(fn: () => Promise<T>): Promise<T> {
+    // Renderer and individual glyph preparation can overlap. Cache only after all scopes exit.
+    this._begin_data_update()
+    try {
+      return await fn()
+    } finally {
+      this._end_data_update()
+    }
+  }
+
   // in case of partial updates like patching, the list of indices that actually
   // changed may be passed as the "indices" parameter to afford any optional optimizations
   // Internal preparation. Runtime callers must use update_data().
   async _set_data(indices?: number[]): Promise<void> {
-    const source = this.model.data_source
+    const prepared = await this.with_data_update(async () => {
+      const source = this.model.data_source
 
-    this.all_indices = this.model.view.indices
-    const {all_indices} = this
+      this.all_indices = this.model.view.indices
+      const {all_indices} = this
 
-    await this.glyph.set_data(source, all_indices, indices)
-    await this.decimated_glyph.set_data(source, all_indices, indices)
-    await this.selection_glyph.set_data(source, all_indices, indices)
-    await this.nonselection_glyph.set_data(source, all_indices, indices)
-    await this.hover_glyph?.set_data(source, all_indices, indices)
-    await this.muted_glyph.set_data(source, all_indices, indices)
+      for (const name of glyph_states) {
+        await this[name]?.set_data(source, all_indices, indices)
+      }
 
-    await this._set_visuals()
+      // Built-in masks need only prepared data. Publish before preparing mask-dependent visuals.
+      if (this.coordinates.constructor == CoordinateTransform && !this.glyph.needs_mapping_for_mask) {
+        this._publish_mask(this.glyph.mask_data())
+      }
+      await this._set_visuals()
 
-    this._update_masked_indices()
+      // Visual hooks may change the mask. Custom masks also need visuals prepared first.
+      this._update_masked_indices()
 
-    const {lod_factor} = this.plot_model
-    const n = this.all_indices.count
-    this.decimated = new Indices(n)
-    for (let i = 0; i < n; i += lod_factor) {
-      this.decimated.set(i)
+      const {lod_factor} = this.plot_model
+      const n = this.all_indices.count
+      this.decimated = new Indices(n)
+      for (let i = 0; i < n; i += lod_factor) {
+        this.decimated.set(i)
+      }
+
+      this.plot_view.invalidate_dataranges = true
+      return {masked: this._visual_mask, revision: this._mapping_revision}
+    })
+    this._restore_visual_mask(prepared.masked, prepared.revision)
+  }
+
+  private _restore_visual_mask(masked: Indices | null | undefined, revision: number): void {
+    if (revision == this._mapping_revision && is_equal(masked, this.model.view.masked)) {
+      this._visual_mask = masked
     }
-
-    this.plot_view.invalidate_dataranges = true
   }
 
   // Internal preparation. Runtime callers must use update_visuals().
@@ -526,44 +618,96 @@ export class GlyphRendererView extends DataRendererView {
 
   // Update visuals of all glyph states synchronously, so they can be applied during painting.
   private _apply_visuals(): void {
-    const source = this.model.data_source
-    const {all_indices} = this
+    this._begin_data_update()
+    const revision = this._mapping_revision
+    const masked = this.model.view.masked?.clone() ?? null
+    try {
+      const source = this.model.data_source
+      const {all_indices} = this
 
-    this.glyph.set_visuals(source, all_indices)
-    this.glyph.after_visuals()
+      for (const name of glyph_states) {
+        this[name]?.set_visuals(source, all_indices)
+        this[name]?.after_visuals()
+      }
+    } finally {
+      this._end_data_update()
+      // A failed hook is retried by the next update, rather than by every repaint.
+      this._restore_visual_mask(masked, revision)
+    }
+  }
 
-    this.decimated_glyph.set_visuals(source, all_indices)
-    this.decimated_glyph.after_visuals()
-
-    this.selection_glyph.set_visuals(source, all_indices)
-    this.selection_glyph.after_visuals()
-
-    this.nonselection_glyph.set_visuals(source, all_indices)
-    this.nonselection_glyph.after_visuals()
-
-    this.hover_glyph?.set_visuals(source, all_indices)
-    this.hover_glyph?.after_visuals()
-
-    this.muted_glyph.set_visuals(source, all_indices)
-    this.muted_glyph.after_visuals()
+  private get _has_lazy_visuals(): boolean {
+    return glyph_states.some((name) => {
+      const glyph = this[name]
+      return glyph != null && glyph.after_lazy_visuals != GlyphView.prototype.after_lazy_visuals
+    })
   }
 
   private async _after_lazy_visuals(): Promise<void> {
-    await this.glyph.after_lazy_visuals()
-    await this.decimated_glyph.after_lazy_visuals()
-    await this.selection_glyph.after_lazy_visuals()
-    await this.nonselection_glyph.after_lazy_visuals()
-    await this.hover_glyph?.after_lazy_visuals()
-    await this.muted_glyph.after_lazy_visuals()
+    const masked = this._visual_mask
+    let revision: number | undefined
+    try {
+      await this.with_data_update(async () => {
+        if (masked !== undefined && is_equal(masked, this.model.view.masked)) {
+          revision = this._mapping_revision
+          // Synchronous visuals remain current while mapping is invalid during the lazy scope.
+          this._visual_mask = masked
+        }
+        for (const name of glyph_states) {
+          await this[name]?.after_lazy_visuals()
+        }
+      })
+    } finally {
+      if (revision != null) {
+        this._restore_visual_mask(masked, revision)
+      }
+    }
+  }
+
+  private _mapping_changed(coordinates: CoordinateTransform): boolean {
+    // Custom transforms may change independently of their scales and ranges.
+    let changed = coordinates.constructor != CoordinateTransform
+    const scales = new Set(coordinates.scales)
+    for (const scale of scales) {
+      // Consume every dependency, even when another has already changed.
+      const scale_changed = scale.changed_for(this)
+      const source_changed = scale.source_range.changed_for(this)
+      const target_changed = scale.target_range.changed_for(this)
+      changed = scale_changed || source_changed || target_changed || changed
+      // Extensions can have dependencies outside the built-in graph. Preserve their uncached behavior.
+      changed ||= !mapping_scale_types.has(scale.constructor) ||
+        !mapping_range_types.has(scale.source_range.constructor) || !mapping_range_types.has(scale.target_range.constructor)
+      if (scale instanceof CompositeScale) {
+        scales.add(scale.source_scale)
+        scales.add(scale.target_scale)
+      } else if (scale instanceof LinearInterpolationScale) {
+        scales.add(scale.linear_scale)
+      }
+    }
+    return changed
   }
 
   map_data(): void {
-    this.glyph.map_data()
-    this.decimated_glyph.map_data()
-    this.selection_glyph.map_data()
-    this.nonselection_glyph.map_data()
-    this.hover_glyph?.map_data()
-    this.muted_glyph.map_data()
+    const mapped = this._mapped
+    const revision = this._mapping_revision
+    // A failed dependency check must not leave a previously valid cache behind.
+    this._mapped = undefined
+    const {coordinates} = this
+    const {bbox} = this.plot_view.frame
+    const changed = this._mapping_changed(coordinates)
+    if (this._data_updates == 0 && this._mapping_revision == revision && mapped != null && mapped.coordinates == coordinates &&
+        mapped.frame.equals(bbox) && !changed) {
+      this._mapped = mapped
+      return
+    }
+
+    for (const name of glyph_states) {
+      this[name]?.map_data()
+    }
+
+    if (this._data_updates == 0 && this._mapping_revision == revision) {
+      this._mapped = {coordinates, frame: bbox}
+    }
   }
 
   override get bbox(): BBox {
@@ -631,16 +775,17 @@ export class GlyphRendererView extends DataRendererView {
   protected _paint(ctx: Context2d): void {
     const {has_webgl} = this
 
-    this.map_data()
-
-    // The glyph's bbox may depend on mapped data, which `paint()` didn't have
-    // available when it positioned this renderer, so update it again.
-    this.update_position()
-
+    if (this.coordinates.constructor != CoordinateTransform || this.glyph.needs_mapping_for_mask) {
+      this.map_data()
+    }
     // Partition the union of paint candidates by state, then apply each mask in that pass.
     // Keep the viewport mask published on the IndexedSubset independent of attachments.
     const all_indices = this.model.view.indices_array
     const masked = this._update_masked_indices()
+    // Publishing the mask can synchronously prepare geometry through visual hooks.
+    this.map_data()
+    // The glyph's bbox may depend on mapped data, so position it after mapping.
+    this.update_position()
     let candidates = masked
     let attachment_masks: Map<GlyphAttachmentView, Indices> | undefined
     for (const attachment of this._attachments.values()) {

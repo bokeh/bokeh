@@ -263,7 +263,7 @@ describe("Scatter", () => {
 
     it("should materialize date coordinates after source updates", async () => {
       const renderer_view = await create_glyph_renderer_view(glyph, {x: [0, 1], y: [0, 1]})
-      const glyph_view = renderer_view.glyph as ScatterView
+      const glyph_view = renderer_view.glyph
       const source = renderer_view.model.data_source
       expect_instanceof(source, ColumnDataSource)
       const expect_dates = (values: number[]) => expect([...glyph_view.x]).to.be.equal(values)

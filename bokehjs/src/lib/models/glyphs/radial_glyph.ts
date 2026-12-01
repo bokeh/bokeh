@@ -1,5 +1,5 @@
 import {XYGlyph, XYGlyphView} from "./xy_glyph"
-import {inherit} from "./glyph"
+import {inherit, data_space_masks} from "./glyph"
 import {LineVector, FillVector, HatchVector} from "core/property_mixins"
 import type * as visuals from "core/visuals"
 import type {Rect, Indices} from "core/types"
@@ -16,6 +16,11 @@ const {abs, min} = Math
 export interface RadialGlyphView extends RadialGlyph.Data {}
 
 export abstract class RadialGlyphView extends XYGlyphView {
+  static {
+    // Register this exact method once so custom overrides still require mapping first.
+    data_space_masks.add(this.prototype._mask_data)
+  }
+
   declare model: RadialGlyph
   declare visuals: RadialGlyph.Visuals
 

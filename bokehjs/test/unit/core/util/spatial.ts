@@ -7,6 +7,13 @@ import {range} from "@bokehjs/core/util/array"
 describe("core/util/spatial module", () => {
 
   describe("empty SpatialIndex", () => {
+    it("should return empty selections", () => {
+      const index = new SpatialIndex(0)
+      index.finish()
+      expect([...index.indices(bbox.full())]).to.be.equal([])
+      expect([...index.indices(bbox.empty())]).to.be.equal([])
+    })
+
     it("should support bounds()", () => {
       const index = new SpatialIndex(0)
       index.finish()
@@ -19,6 +26,134 @@ describe("core/util/spatial module", () => {
       expect(index.bounds(bbox.x_range(-1.5, 2.8))).to.be.equal(bbox.empty())
       expect(index.bounds(bbox.y_range(-1.5, 2.8))).to.be.equal(bbox.empty())
       expect(index.bounds({x0: -10, y0: 2.3, x1: 1000.2, y1: 100})).to.be.equal(bbox.empty())
+    })
+  })
+
+  describe("full coverage queries", () => {
+    for (const node_size of [0, 2, 3, 16, 64]) {
+      it(`should select every rectangle with node_size=${node_size}`, () => {
+        const index = new SpatialIndex(33, node_size)
+        for (let i = 0; i < 33; i++) {
+          index.add_rect(i, i, i + 0.5, i + 1)
+        }
+        index.finish()
+        const selected = index.indices({x0: 0, y0: 0, x1: 33, y1: 33})
+        expect([...selected]).to.be.equal(range(33))
+        expect(selected.count).to.be.equal(33)
+      })
+    }
+
+    it("should preserve whole-root selections with finite and empty entries", () => {
+      const index = new SpatialIndex(3)
+      index.add_point(0, 0)
+      index.add_empty()
+      index.add_point(NaN, NaN)
+      index.finish()
+      // A containing query already includes every row without testing individual leaves.
+      expect([...index.indices(bbox.full())]).to.be.equal([0, 1, 2])
+    })
+
+    for (const ArrayType of [Float64Array, Float32Array]) {
+      for (const size of [1, 16, 17, 257, 20_000]) {
+        it(`should return independent selections for ${size} points stored in ${ArrayType.name}`, () => {
+          const index = new SpatialIndex(size, 16, ArrayType)
+          for (let i = 0; i < size; i++) {
+            index.add_point(i, i)
+          }
+          index.finish()
+          const rect = {x0: -1, y0: -1, x1: size, y1: size}
+          const selected = index.indices(rect)
+          expect([...selected]).to.be.equal(range(size))
+          selected.unset(0)
+          expect([...index.indices(rect)]).to.be.equal(range(size))
+          expect([...index.indices({x0: size, y0: size, x1: -1, y1: -1})]).to.be.equal(range(size))
+          expect([...index.indices({x0: 0, y0: 0, x1: 0, y1: 0})]).to.be.equal([0])
+          expect([...index.indices(bbox.empty())]).to.be.equal([])
+        })
+      }
+    }
+
+    for (const size of [1, 17]) {
+      it(`should preserve searches over ${size} empty entries`, () => {
+        const index = new SpatialIndex(size)
+        for (let i = 0; i < size; i++) {
+          index.add_empty()
+        }
+        index.finish()
+        expect([...index.indices({x0: -1, y0: -1, x1: 1, y1: 1})]).to.be.equal([])
+      })
+
+      it(`should preserve searches over ${size} NaN entries`, () => {
+        const index = new SpatialIndex(size)
+        for (let i = 0; i < size; i++) {
+          index.add_point(NaN, 0)
+        }
+        index.finish()
+        expect([...index.indices({x0: -1, y0: -1, x1: 1, y1: 1})]).to.be.equal([])
+      })
+
+      it(`should preserve searches over ${size} Infinity entries`, () => {
+        const index = new SpatialIndex(size)
+        for (let i = 0; i < size; i++) {
+          index.add_point(Infinity, 0)
+        }
+        index.finish()
+        expect([...index.indices({x0: -1, y0: -1, x1: 1, y1: 1})]).to.be.equal([])
+      })
+
+      it(`should preserve searches over ${size} inverted entries`, () => {
+        const index = new SpatialIndex(size)
+        for (let i = 0; i < size; i++) {
+          index.add_rect(2, 2, -2, -2)
+        }
+        index.finish()
+        expect([...index.indices({x0: -1, y0: -1, x1: 1, y1: 1})]).to.be.equal([])
+      })
+
+      it(`should use stored bounds for ${size} rounded Float32 points`, () => {
+        const index = new SpatialIndex(size, 16, Float32Array)
+        const x = 1 + 2**-25
+        for (let i = 0; i < size; i++) {
+          index.add_point(x, 0)
+        }
+        index.finish()
+        expect([...index.indices({x0: x, y0: 0, x1: x, y1: 0})]).to.be.equal([])
+        expect([...index.indices({x0: 1, y0: 0, x1: 1, y1: 0})]).to.be.equal(range(size))
+      })
+
+      it(`should reject queries before finishing an index of ${size} points`, () => {
+        const index = new SpatialIndex(size)
+        expect(() => index.indices(bbox.full())).to.throw(Error, "Data is not yet indexed - call finish().")
+        for (let i = 0; i < size; i++) {
+          index.add_point(i, i)
+        }
+        expect(() => index.indices(bbox.full())).to.throw(Error, "Data is not yet indexed - call finish().")
+      })
+    }
+
+    it("should preserve searches when integer coordinates wrap", () => {
+      const index = new SpatialIndex(2, 16, Int8Array)
+      index.add_point(130, 0)
+      index.add_point(-120, 0)
+      index.finish()
+      expect([...index.indices({x0: -125, y0: 0, x1: -121, y1: 0})]).to.be.equal([])
+      expect([...index.indices({x0: -128, y0: 0, x1: 127, y1: 0})]).to.be.equal([0, 1])
+    })
+
+    it("should preserve searches when Float32 coordinates overflow", () => {
+      const index = new SpatialIndex(1, 16, Float32Array)
+      index.add_point(Number.MAX_VALUE, 0)
+      index.finish()
+      expect([...index.indices({x0: 0, y0: 0, x1: Number.MAX_VALUE, y1: 0})]).to.be.equal([])
+      expect([...index.indices(bbox.full())]).to.be.equal([0])
+    })
+
+    it("should support large finite rectangles", () => {
+      const index = new SpatialIndex(1)
+      const m = Number.MAX_VALUE
+      index.add_rect(-m, -m, m, m)
+      index.finish()
+      expect([...index.indices({x0: -m, y0: -m, x1: m, y1: m})]).to.be.equal([0])
     })
   })
 

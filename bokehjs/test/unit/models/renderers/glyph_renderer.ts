@@ -6,19 +6,20 @@ import * as sinon from "sinon"
 import {expect} from "#framework/assertions"
 import {display} from "#framework/layouts"
 import {restorable} from "#framework/util"
+import {pixels} from "#framework/pixels"
 import {PlotActions, xy} from "#framework/interactive"
 
 import {ColumnDataSource} from "@bokehjs/models/sources/column_data_source"
 import type {GlyphRendererWithSource} from "@bokehjs/models/renderers/glyph_renderer"
 import {GlyphRenderer, GlyphRendererView} from "@bokehjs/models/renderers/glyph_renderer"
-import {Arc, Circle, MultiLine, Rect, Scatter, Segment} from "@bokehjs/models/glyphs"
+import {Arc, Circle, MultiLine, Rect, Scatter, Segment, Ray} from "@bokehjs/models/glyphs"
 import {NormalHead, OpenHead} from "@bokehjs/models/annotations/arrow_head"
 import {build_view} from "@bokehjs/core/build_views"
 import {XYPlot} from "@bokehjs/models/plots"
 import {FactorRange, Range1d} from "@bokehjs/models/ranges"
-import {CategoricalScale} from "@bokehjs/models/scales"
+import {CategoricalScale, LogScale} from "@bokehjs/models/scales"
 import {IndexFilter} from "@bokehjs/models/filters/index_filter"
-import type {ScatterView} from "@bokehjs/models/glyphs/scatter"
+import {ScatterView} from "@bokehjs/models/glyphs/scatter"
 import {CustomJSTransform} from "@bokehjs/models/transforms/customjs_transform"
 import {Text, TextView} from "@bokehjs/models/glyphs/text"
 import {defer, delay} from "@bokehjs/core/util/defer"
@@ -29,8 +30,17 @@ import {figure, show} from "@bokehjs/api/plotting"
 import {IndexedSubset} from "@bokehjs/models/sources/indexed_subset"
 import {XYPlotView} from "@bokehjs/models/plots/xy_plot_canvas"
 import {Indices} from "@bokehjs/core/types"
-import type {GlyphView} from "@bokehjs/models/glyphs/glyph"
+import type {Arrayable, ScreenArray} from "@bokehjs/core/types"
+import {GlyphView} from "@bokehjs/models/glyphs/glyph"
 import {GlyphAttachment, GlyphAttachmentView} from "@bokehjs/models/renderers/glyph_attachment"
+
+import {CoordinateMapping, CoordinateTransform} from "@bokehjs/models/coordinates/coordinate_mapping"
+import {LinearScale} from "@bokehjs/models/scales/linear_scale"
+import {CompositeScale} from "@bokehjs/models/scales/composite_scale"
+import {LinearInterpolationScale} from "@bokehjs/models/scales/linear_interpolation_scale"
+import {create_glyph_renderer_view} from "../glyphs/_util"
+import type {Options} from "../glyphs/_util"
+import {require_glglyph} from "#framework/webgl"
 
 const {round} = Math
 
@@ -179,6 +189,805 @@ describe("GlyphRenderer", () => {
 })
 
 describe("GlyphRendererView", () => {
+  describe("mapping invalidation", () => {
+    async function make_view(options?: Options) {
+      return create_glyph_renderer_view(Scatter.create(), {x: [10, 20], y: [30, 40]}, options)
+    }
+
+    function mask_screen_points(glyph: ScatterView): Indices {
+      const indices = new Indices(glyph.data_size)
+      const {left, right} = glyph.renderer.plot_view.frame.bbox
+      for (let i = 0; i < glyph.data_size; i++) {
+        if (left <= glyph.sx[i] && glyph.sx[i] <= right) {
+          indices.set(i)
+        }
+      }
+      return indices
+    }
+
+    async function make_shared_views() {
+      const source = ColumnDataSource.create({data: {x: [0, 10], x2: [10, 0], y: [0, 0]}})
+      const shared = IndexedSubset.create()
+      const renderers = ["x", "x2"].map((field) => GlyphRenderer.create({
+        glyph: Scatter.create({x: {field}, size: 20}), data_source: source, view: shared,
+      }))
+      const {view: plot_view} = await display(XYPlot.create({
+        width: 200, height: 200, renderers,
+        x_range: Range1d.create({start: -1, end: 1}), y_range: Range1d.create({start: -1, end: 1}),
+      }))
+      const views = renderers.map((renderer) => plot_view.owner.get_one(renderer))
+      return {source, shared, views, plot_view}
+    }
+
+    it("should prepare visuals and lazy hooks once per glyph state during initialization", async () => {
+      using visuals = restorable(sinon.spy(ScatterView.prototype, "set_visuals"))
+      using lazy = restorable(sinon.stub(ScatterView.prototype, "after_lazy_visuals").resolves())
+      const view = await make_view()
+      const glyph_count = view._children_views().filter((child) => child instanceof GlyphView).length
+      expect(visuals.callCount).to.be.equal(glyph_count)
+      expect(lazy.callCount).to.be.equal(glyph_count)
+    })
+
+    it("should prepare visuals before evaluating a custom mask during initialization", async () => {
+      const prepared = new WeakSet<ScatterView>()
+      using _visuals = restorable(sinon.stub(ScatterView.prototype, "after_visuals").callsFake(function(this: ScatterView) {
+        prepared.add(this)
+      }))
+      using _mask = restorable(sinon.stub(ScatterView.prototype, "mask_data").callsFake(function(this: ScatterView) {
+        expect(prepared.has(this)).to.be.true
+        return Indices.all_set(this.data_size)
+      }))
+      await make_view()
+    })
+
+    it("should reuse mapping for selection after a viewport mask change", async () => {
+      const view = await make_view()
+      view.xscale.source_range.start = 15
+      await view.plot_view.ready
+      using maps = restorable(sinon.spy(view.glyph, "map_data"))
+      view.model.data_source.selected.indices = [1]
+      await view.plot_view.ready
+      expect(maps.callCount).to.be.equal(0)
+    })
+
+    it("should reuse mapping after a custom lazy visual hook has settled", async () => {
+      const view = await make_view()
+      using hook = restorable(sinon.stub(view.glyph, "after_lazy_visuals").resolves())
+      view.model.view.properties.masked.change.emit()
+      await view.ready
+      expect(hook.callCount).to.be.equal(1)
+      view.map_data()
+      using maps = restorable(sinon.spy(view.glyph, "map_data"))
+      view.model.data_source.selected.indices = [0]
+      await view.plot_view.ready
+      expect(maps.callCount).to.be.equal(0)
+    })
+
+    it("should preserve each shared subset renderer's mapping across selection", async () => {
+      const {source, views: [first, second], plot_view} = await make_shared_views()
+      using first_maps = restorable(sinon.spy(first.glyph, "map_data"))
+      using second_maps = restorable(sinon.spy(second.glyph, "map_data"))
+      for (const index of [0, 1]) {
+        source.selected.indices = [index]
+        await plot_view.ready
+        expect(first_maps.callCount).to.be.equal(0)
+        expect(second_maps.callCount).to.be.equal(0)
+      }
+    })
+
+    it("should retain visuals prepared by a data pass for the following paint", async () => {
+      const view = await make_view()
+      using visuals = restorable(sinon.spy(view.glyph, "set_visuals"))
+      const source = view.model.data_source as ColumnDataSource
+      source.patch({x: [[0, 11]]})
+      await view.plot_view.ready
+      expect(visuals.callCount).to.be.equal(1)
+      view.paint(view.layer.ctx)
+      expect(visuals.callCount).to.be.equal(1)
+    })
+
+    it("should preserve explicit reentrant mask notifications during publication", async () => {
+      const {shared, views: [first, second]} = await make_shared_views()
+      const glyph = first.glyph as ScatterView
+      let offset = 0
+      using _hook = restorable(sinon.stub(glyph, "after_visuals").callsFake(() => glyph.x[0] = offset))
+      shared.masked = first.glyph.mask_data()
+      await first.ready
+      second._update_masked_indices()
+      let notified = false
+      const notify = () => {
+        if (!notified && shared.masked?.get(0) == true) {
+          notified = true
+          offset = 0.5
+          shared.properties.masked.change.emit()
+        }
+      }
+      shared.properties.masked.change.connect(notify)
+      try {
+        first.paint(first.layer.ctx)
+        expect(glyph.x[0]).to.be.equal(0.5)
+        expect(glyph.sx[0]).to.be.equal(first.xscale.compute(0.5))
+      } finally {
+        shared.properties.masked.change.disconnect(notify)
+      }
+    })
+
+    it("should invalidate a synchronous mask snapshot across another renderer's mask round trip", async () => {
+      const {shared, views: [first, second]} = await make_shared_views()
+      const glyph = first.glyph as ScatterView
+      shared.masked = second.glyph.mask_data()
+      await first.ready
+      await second.ready
+      let publish = true
+      using _visuals = restorable(sinon.stub(glyph, "after_visuals").callsFake(() => {
+        if (publish) {
+          publish = false
+          second._update_masked_indices()
+          glyph.x[0] = shared.masked?.get(0) == true ? 0 : 0.5
+          using _mask = restorable(sinon.stub(second.glyph, "mask_data").callsFake(() => first.glyph.mask_data()))
+          second._update_masked_indices()
+        } else {
+          glyph.x[0] = shared.masked?.get(0) == true ? 0 : 0.5
+        }
+      }))
+      shared.masked = first.glyph.mask_data()
+      await first.ready
+      first.paint(first.layer.ctx)
+      expect(glyph.x[0]).to.be.equal(0)
+      expect(glyph.sx[0]).to.be.equal(first.xscale.compute(0))
+    })
+
+    it("should invalidate a lazy mask snapshot across another renderer's mask round trip", async () => {
+      const {shared, views: [first, second]} = await make_shared_views()
+      const glyph = first.glyph as ScatterView
+      let start!: () => void, read!: () => void, release_read!: () => void, release_finish!: () => void
+      const started = new Promise<void>((resolve) => start = resolve)
+      const did_read = new Promise<void>((resolve) => read = resolve)
+      const read_gate = new Promise<void>((resolve) => release_read = resolve)
+      const finish_gate = new Promise<void>((resolve) => release_finish = resolve)
+      using _visuals = restorable(sinon.stub(glyph, "after_visuals").callsFake(() => glyph.x[0] = shared.masked?.get(0) == true ? 0 : 0.5))
+      using _lazy = restorable(sinon.stub(glyph, "after_lazy_visuals").callsFake(async () => {
+        start()
+        await read_gate
+        glyph.x[0] = shared.masked?.get(0) == true ? 0 : 0.5
+        read()
+        await finish_gate
+      }))
+      shared.masked = first.glyph.mask_data()
+      shared.properties.masked.change.emit()
+      await started
+      try {
+        second._update_masked_indices()
+        release_read()
+        await did_read
+        using _mask = restorable(sinon.stub(second.glyph, "mask_data").callsFake(() => first.glyph.mask_data()))
+        second._update_masked_indices()
+        release_finish()
+        await first.ready
+        first.paint(first.layer.ctx)
+        expect(glyph.x[0]).to.be.equal(0)
+        expect(glyph.sx[0]).to.be.equal(first.xscale.compute(0))
+      } finally {
+        release_read()
+        release_finish()
+        await first.ready.catch(() => {})
+      }
+    })
+
+    it("should retry failed visual preparation only after another update", async () => {
+      const view = await make_view()
+      const error = new Error("visual preparation failed")
+      using _log = restorable(sinon.stub(logger, "error"))
+      using hook = restorable(sinon.stub(view.glyph, "after_visuals").throws(error))
+      view.update_visuals()
+      expect(await view.ready.catch((error: unknown) => error)).to.be.identical(error)
+      view.paint(view.layer.ctx)
+      await view.ready.catch(() => {})
+      expect(hook.callCount).to.be.equal(1)
+      view.update_visuals()
+      await view.ready.catch(() => {})
+      expect(hook.callCount).to.be.equal(2)
+    })
+
+    it("should retry failed lazy visual preparation only after another update", async () => {
+      const view = await make_view()
+      const error = new Error("lazy visual preparation failed")
+      using log = restorable(sinon.stub(logger, "error"))
+      using hook = restorable(sinon.stub(view.glyph, "after_lazy_visuals").rejects(error))
+      using visuals = restorable(sinon.spy(view.glyph, "set_visuals"))
+      view.update_visuals()
+      expect(await view.ready.catch((error: unknown) => error)).to.be.identical(error)
+      for (let i = 0; i < 2; i++) {
+        view.paint(view.layer.ctx)
+        await view.ready.catch(() => {})
+      }
+      expect(hook.callCount).to.be.equal(1)
+      expect(visuals.callCount).to.be.equal(1)
+      expect(log.callCount).to.be.equal(1)
+      view.update_visuals()
+      await view.ready.catch(() => {})
+      expect(hook.callCount).to.be.equal(2)
+    })
+
+    it("should retain synchronous visuals while a lazy pass is active with the same mask", async () => {
+      const view = await make_view()
+      let release!: () => void, start!: () => void
+      const gate = new Promise<void>((resolve) => release = resolve)
+      const started = new Promise<void>((resolve) => start = resolve)
+      using hook = restorable(sinon.stub(view.glyph, "after_lazy_visuals").callsFake(async () => {
+        start()
+        await gate
+      }))
+      using visuals = restorable(sinon.spy(view.glyph, "set_visuals"))
+      view.update_visuals()
+      await started
+      try {
+        view.paint(view.layer.ctx)
+        view.paint(view.layer.ctx)
+        expect(visuals.callCount).to.be.equal(1)
+      } finally {
+        release()
+        await view.ready
+      }
+      expect(hook.callCount).to.be.equal(1)
+      view.map_data()
+      using maps = restorable(sinon.spy(view.glyph, "map_data"))
+      view.paint(view.layer.ctx)
+      expect(maps.callCount).to.be.equal(0)
+    })
+
+    it("should prepare a queued lazy pass after the viewport mask changes during its predecessor", async () => {
+      const view = await make_view()
+      let release_first!: () => void, release_second!: () => void, start_first!: () => void, start_second!: () => void
+      const first_gate = new Promise<void>((resolve) => release_first = resolve)
+      const second_gate = new Promise<void>((resolve) => release_second = resolve)
+      const first_started = new Promise<void>((resolve) => start_first = resolve)
+      const second_started = new Promise<void>((resolve) => start_second = resolve)
+      using hook = restorable(sinon.stub(view.glyph, "after_lazy_visuals").callsFake(async () => {
+        if (hook.callCount == 1) {
+          start_first()
+          await first_gate
+        } else if (hook.callCount == 2) {
+          start_second()
+          await second_gate
+        }
+      }))
+      using visuals = restorable(sinon.spy(view.glyph, "set_visuals"))
+      view.update_visuals()
+      await first_started
+      try {
+        view.xscale.source_range.start = 15
+        view.paint(view.layer.ctx)
+        release_first()
+        await second_started
+        const prepared = visuals.callCount
+        view.paint(view.layer.ctx)
+        view.paint(view.layer.ctx)
+        expect(visuals.callCount).to.be.equal(prepared)
+      } finally {
+        release_first()
+        release_second()
+        await view.ready
+      }
+      expect(hook.callCount).to.be.equal(2)
+    })
+
+    it("should remap custom scales with additional range dependencies", async () => {
+      class OffsetScale extends LinearScale {
+        declare properties: LinearScale["properties"] & {offset: p.Property<Range1d>}
+        declare offset: Range1d
+
+        static {
+          this.define<{offset: p.Property<Range1d>}>(({Ref}) => ({offset: [Ref(Range1d)]}))
+        }
+
+        override get s_compute(): (x: number) => number {
+          const compute = super.s_compute
+          const offset = this.offset.start
+          return (x) => compute(x) + offset
+        }
+      }
+      const view = await make_view()
+      const scale = OffsetScale.create({
+        source_range: view.xscale.source_range, target_range: view.xscale.target_range,
+        offset: Range1d.create({start: 0, end: 1}),
+      })
+      const coordinates = new CoordinateTransform(scale, view.yscale)
+      using _coordinates = restorable(sinon.stub(view, "coordinates").get(() => coordinates))
+      view.map_data()
+      scale.offset.start = 10
+      view.map_data()
+      expect(view.glyph.sx).to.be.equal(scale.v_compute([10, 20]))
+    })
+
+    it("should map custom coordinate transforms before masks that read screen arrays", async () => {
+      class CameraTransform extends CoordinateTransform {
+        offset: number = 0
+
+        override map_to_screen(xs: Arrayable<number>, ys: Arrayable<number>): [ScreenArray, ScreenArray] {
+          const [sx, sy] = super.map_to_screen(xs, ys)
+          return [sx.map((x) => x + this.offset), sy]
+        }
+      }
+      const view = await make_view({
+        x_range: Range1d.create({start: 15, end: 100}),
+      })
+      const glyph = view.glyph
+      const coordinates = new CameraTransform(view.xscale, view.yscale)
+      using _coordinates = restorable(sinon.stub(view, "coordinates").get(() => coordinates))
+      const target = glyph as unknown as {_map_data(): void, _mask_data(): Indices, needs_mapping_for_mask: boolean}
+      using _map = restorable(sinon.stub(target, "_map_data").callsFake(() => {
+        const [sx, sy] = coordinates.map_to_screen(glyph.x, glyph.y)
+        for (let i = 0; i < glyph.data_size; i++) {
+          glyph.sx[i] = sx[i]
+          glyph.sy[i] = sy[i]
+        }
+      }))
+      using _mask = restorable(sinon.stub(target, "_mask_data").callsFake(() => mask_screen_points(glyph)))
+      // Coupled mappings can make a built-in mask depend on screen arrays.
+      using _needs_mapping = restorable(sinon.stub(target, "needs_mapping_for_mask").get(() => false))
+      view.paint(view.layer.ctx)
+      expect([...view.model.view.masked!.ones()]).to.be.equal([1])
+      coordinates.offset = 20
+      view.paint(view.layer.ctx)
+      expect([...view.model.view.masked!.ones()]).to.be.equal([0, 1])
+      expect(glyph.sx).to.be.equal(coordinates.map_to_screen(glyph.x, glyph.y)[0])
+    })
+
+    for (const method of ["mask_data", "_mask_data"] as const) {
+      it(`should map before a custom ${method} that reads screen arrays`, async () => {
+        const view = await make_view({
+          x_range: Range1d.create({start: 15, end: 100}),
+        })
+        const glyph = view.glyph
+        const target = glyph as unknown as {mask_data(): Indices, _mask_data(): Indices}
+        using _mask = restorable(sinon.stub(target, method).callsFake(() => mask_screen_points(glyph)))
+        view.xscale.source_range.start = 0
+        await view.plot_view.ready
+        expect([...view.model.view.masked!.ones()]).to.be.equal([0, 1])
+      })
+    }
+
+    it("should honor synchronous preparation during dependency checks", async () => {
+      const view = await make_view()
+      const glyph = view.glyph
+      using _visuals = restorable(sinon.stub(glyph, "after_visuals").callsFake(() => glyph.x[0] = 50))
+      const changed_for = view.yscale.changed_for.bind(view.yscale)
+      let publish = true
+      using _scale = restorable(sinon.stub(view.yscale, "changed_for").callsFake((consumer) => {
+        if (publish) {
+          publish = false
+          view.model.view.masked = null
+        }
+        return changed_for(consumer)
+      }))
+      view.map_data()
+      expect(glyph.sx).to.be.equal(view.xscale.v_compute([50, 20]))
+    })
+
+    it("should track shared scales and ranges independently for each renderer", async () => {
+      const first = await make_view()
+      const second = await make_view()
+      const scale = first.xscale.clone()
+      const coordinates = new CoordinateTransform(scale, scale)
+      using _first = restorable(sinon.stub(first, "coordinates").get(() => coordinates))
+      using _second = restorable(sinon.stub(second, "coordinates").get(() => coordinates))
+      first.map_data()
+      second.map_data()
+      using first_maps = restorable(sinon.spy(first.glyph, "map_data"))
+      using second_maps = restorable(sinon.spy(second.glyph, "map_data"))
+      const mutations = [
+        () => scale.source_range.start = -10,
+        () => scale.target_range.end = 400,
+        () => scale.source_range = Range1d.create({start: -20, end: 100}),
+        () => scale.target_range = Range1d.create({start: 0, end: 300}),
+        () => scale.source_range.setv({end: 200}, {silent: true}),
+        () => {
+          scale.source_range.start = -30
+          scale.target_range.end = 500
+        },
+      ]
+      for (const mutate of mutations) {
+        first_maps.resetHistory()
+        second_maps.resetHistory()
+        mutate()
+        for (const view of [first, second]) {
+          view.map_data()
+          const glyph = view.glyph
+          expect(glyph.sx).to.be.equal(scale.v_compute([10, 20]))
+          expect(glyph.sy).to.be.equal(scale.v_compute([30, 40]))
+          view.map_data()
+        }
+        expect(first_maps.callCount).to.be.equal(1)
+        expect(second_maps.callCount).to.be.equal(1)
+      }
+    })
+
+    it("should remap after an explicit range change notification", async () => {
+      const view = await make_view()
+      const range = view.xscale.source_range as Range1d
+      using maps = restorable(sinon.spy(view.glyph, "map_data"))
+      range.properties.start.set_value(-100)
+      range.change.emit()
+      view.map_data()
+      expect(view.glyph.sx).to.be.equal(view.xscale.v_compute([10, 20]))
+      view.map_data()
+      expect(maps.callCount).to.be.equal(1)
+    })
+
+    it("should track recursively nested composite scales and replaced children", async () => {
+      const view = await make_view()
+      const source = view.xscale.clone()
+      const target = view.xscale.clone()
+      const inner = CompositeScale.create({
+        source_scale: source, target_scale: target,
+        source_range: source.source_range, target_range: target.target_range,
+      })
+      const scale = CompositeScale.create({
+        source_scale: inner, target_scale: view.xscale,
+        source_range: inner.source_range, target_range: view.xscale.target_range,
+      })
+      const coordinates = new CoordinateTransform(scale, view.yscale)
+      using _coordinates = restorable(sinon.stub(view, "coordinates").get(() => coordinates))
+      view.map_data()
+      using maps = restorable(sinon.spy(view.glyph, "map_data"))
+      const mutations = [
+        () => source.target_range.end = 50,
+        () => target.source_range.start = -10,
+        () => inner.source_scale = LinearScale.create({
+          source_range: Range1d.create({start: 0, end: 100}),
+          target_range: Range1d.create({start: 0, end: 100}),
+        }),
+        () => inner.source_scale.source_range.end = 200,
+        () => inner.target_scale = source,
+      ]
+      for (const mutate of mutations) {
+        maps.resetHistory()
+        mutate()
+        view.map_data()
+        expect(view.glyph.sx).to.be.equal(scale.v_compute([10, 20]))
+        view.map_data()
+        expect(maps.callCount).to.be.equal(1)
+      }
+    })
+
+    it("should track interpolation bins, explicit notifications, and the internal scale", async () => {
+      const view = await create_glyph_renderer_view(Scatter.create(), {x: [1, 5], y: [30, 40]})
+      const scale = LinearInterpolationScale.create({
+        binning: [0, 1, 10],
+        source_range: Range1d.create({start: 0, end: 10}),
+        target_range: Range1d.create({start: 0, end: 100}),
+      })
+      const coordinates = new CoordinateTransform(scale, view.yscale)
+      using _coordinates = restorable(sinon.stub(view, "coordinates").get(() => coordinates))
+      view.map_data()
+      using maps = restorable(sinon.spy(view.glyph, "map_data"))
+      const mutations = [
+        () => scale.binning = [0, 5, 10],
+        () => {
+          scale.binning[1] = 2
+          scale.change.emit()
+        },
+        () => scale.linear_scale = LinearScale.create({
+          source_range: Range1d.create({start: 0, end: 10}),
+          target_range: Range1d.create({start: 0, end: 200}),
+        }),
+        () => scale.linear_scale.source_range.end = 20,
+        () => scale.linear_scale.target_range.end = 300,
+      ]
+      for (const mutate of mutations) {
+        maps.resetHistory()
+        mutate()
+        view.map_data()
+        expect(view.glyph.sx).to.be.equal(scale.v_compute([1, 5]))
+        view.map_data()
+        expect(maps.callCount).to.be.equal(1)
+      }
+    })
+
+    it("should remap while asynchronous data preparation is in flight", async () => {
+      const view = await make_view()
+      const glyph = view.glyph
+      const source = view.model.data_source as ColumnDataSource
+      let release!: () => void
+      let started!: () => void
+      const gate = new Promise<void>((resolve) => release = resolve)
+      const active = new Promise<void>((resolve) => started = resolve)
+      const set_data = view.decimated_glyph.set_data.bind(view.decimated_glyph)
+      using _stub = restorable(sinon.stub(view.decimated_glyph, "set_data").callsFake(async (...args) => {
+        await set_data(...args)
+        started()
+        await gate
+      }))
+      source.get_array<number>("x")[0] = 50
+      const update = view._set_data()
+      await active
+      try {
+        view.map_data()
+        expect(glyph.sx).to.be.equal(view.xscale.v_compute([50, 20]))
+        // A lazy hook may change derived coordinates again before it settles.
+        glyph.x[0] = 60
+        view.map_data()
+        expect(glyph.sx).to.be.equal(view.xscale.v_compute([60, 20]))
+      } finally {
+        release()
+        await update
+      }
+    })
+
+    it("should invalidate a partially prepared batch if preparation fails", async () => {
+      const view = await make_view()
+      const glyph = view.glyph
+      const source = view.model.data_source as ColumnDataSource
+      using _stub = restorable(sinon.stub(view.decimated_glyph, "set_data").rejects(new Error("preparation failed")))
+      source.get_array<number>("x")[0] = 50
+      const failure = await view._set_data().then(() => null, (error: unknown) => error)
+      expect(failure).to.be.instanceof(Error)
+      view.map_data()
+      expect(glyph.sx).to.be.equal(view.xscale.v_compute([50, 20]))
+    })
+
+    it("should invalidate mapping after preparing an individual glyph", async () => {
+      const view = await make_view()
+      const source = view.model.data_source as ColumnDataSource
+      source.get_array<number>("x")[0] = 50
+      await view.glyph.set_data(source, view.model.view.indices)
+      view.map_data()
+      expect(view.glyph.sx).to.be.equal(view.xscale.v_compute([50, 20]))
+    })
+
+    it("should remap derived coordinates after standalone visual preparation", async () => {
+      const view = await make_view()
+      const glyph = view.glyph
+      using _stub = restorable(sinon.stub(glyph, "after_visuals").callsFake(() => glyph.x[0] = 50))
+      view.update_visuals()
+      await view.ready
+      view.map_data()
+      expect(glyph.sx).to.be.equal(view.xscale.v_compute([50, 20]))
+    })
+
+    it("should retry if checking mapping dependencies fails", async () => {
+      const view = await make_view()
+      view.xscale.source_range.setv({start: -100}, {silent: true})
+      const changed_for = view.yscale.changed_for.bind(view.yscale)
+      using _stub = restorable(sinon.stub(view.yscale, "changed_for").callsFake(changed_for).onFirstCall().throws(new Error("invalid scale")))
+      expect(() => view.map_data()).to.throw(Error, "invalid scale")
+      view.map_data()
+      expect(view.glyph.sx).to.be.equal(view.xscale.v_compute([10, 20]))
+    })
+
+    for (const output_backend of ["canvas", "webgl"] as const) {
+      it(`should keep independent ${output_backend} glyph states current across selection, range, and data changes`, async () => {
+        const state_glyph = () => Scatter.create({x: {field: "x2"}, y: {field: "y"}, size: 20})
+        const source = ColumnDataSource.create({data: {x: [10, 20], x2: [30, 40], y: [50, 60]}})
+        const renderer = GlyphRenderer.create({
+          data_source: source, glyph: Scatter.create({size: 20}),
+          selection_glyph: state_glyph(), hover_glyph: state_glyph(), muted_glyph: state_glyph(),
+        })
+        const x_range = Range1d.create({start: 0, end: 100})
+        const plot = XYPlot.create({
+          width: 200, height: 200, output_backend, renderers: [renderer], x_range,
+          y_range: Range1d.create({start: 0, end: 100}),
+        })
+        const {view: plot_view} = await display(plot)
+        const view = plot_view.owner.get_one(renderer)
+        const glyphs = [view.glyph, view.selection_glyph, view.hover_glyph!, view.muted_glyph] as Scatter["__view_type__"][]
+        if (output_backend == "webgl") {
+          for (const glyph of glyphs) {
+            require_glglyph(glyph)
+          }
+        }
+        using spy = restorable(sinon.spy(view.glyph, "map_data"))
+        const check = (x: number[], x2: number[]) => {
+          view.map_data()
+          for (const glyph of glyphs) {
+            expect(glyph.sx).to.be.equal(view.xscale.v_compute(glyph == view.glyph ? x : x2))
+          }
+        }
+        source.selected.indices = [0]
+        await plot_view.ready
+        renderer.muted = true
+        await plot_view.ready
+        check([10, 20], [30, 40])
+        expect(spy.callCount).to.be.equal(0)
+        x_range.end = 200
+        await plot_view.ready
+        check([10, 20], [30, 40])
+        expect(spy.callCount).to.be.equal(1)
+        spy.resetHistory()
+        source.patch({x: [[0, 50]], x2: [[0, 60]]})
+        await plot_view.ready
+        check([50, 20], [60, 40])
+        expect(spy.callCount).to.be.equal(1)
+        spy.resetHistory()
+        renderer.data_source = ColumnDataSource.create({data: {x: [70], x2: [80], y: [90]}})
+        await plot_view.ready
+        check([70], [80])
+        expect(spy.callCount).to.be.equal(1)
+      })
+    }
+
+    it("should reuse screen coordinates on repaints and selection changes", async () => {
+      const view = await make_view()
+      using spy = restorable(sinon.spy(view.glyph, "map_data"))
+      const {sx, sy} = view.glyph
+
+      view.paint(view.layer.ctx)
+      view.model.data_source.selected.indices = [0]
+      await view.plot_view.ready
+      view.paint(view.layer.ctx)
+
+      expect(spy.callCount).to.be.equal(0)
+      expect(view.glyph.sx).to.be.identical(sx)
+      expect(view.glyph.sy).to.be.identical(sy)
+    })
+
+    it("should reuse independently mapped hover coordinates when inspection changes", async () => {
+      const glyph = Scatter.create()
+      const hover_glyph = Scatter.create({x: {field: "y"}})
+      const renderer = mkrenderer(glyph)
+      renderer.hover_glyph = hover_glyph
+      const plot = XYPlot.create({width: 200, height: 200, renderers: [renderer]})
+      const {view: plot_view} = await display(plot)
+      const view = plot_view.owner.get_one(renderer)
+      assert(view.hover_glyph instanceof ScatterView)
+      using spy = restorable(sinon.spy(view.hover_glyph, "map_data"))
+      renderer.data_source.inspected.indices = [0]
+      renderer.data_source.inspect.emit([renderer, {geometry: {type: "point", sx: 10, sy: 10}}])
+      await plot_view.ready
+      expect(spy.callCount).to.be.equal(0)
+      const hover = view.hover_glyph
+      expect(hover.sx).to.be.equal(view.xscale.v_compute([1, 2, 3, 4]))
+    })
+
+    it("should remap both axes once after simultaneous range changes", async () => {
+      const view = await make_view()
+      using spy = restorable(sinon.spy(view.glyph, "map_data"))
+      view.xscale.source_range.setv({start: 100, end: 0})
+      view.yscale.source_range.setv({start: -100, end: 100})
+      await view.plot_view.ready
+      view.paint(view.layer.ctx)
+      expect(spy.callCount).to.be.equal(1)
+      const glyph = view.glyph
+      expect(glyph.sx).to.be.equal(view.xscale.v_compute([10, 20]))
+      expect(glyph.sy).to.be.equal(view.yscale.v_compute([30, 40]))
+    })
+
+    it("should remap after data replacement, patching, streaming, and filtering", async () => {
+      const view = await make_view()
+      const source = view.model.data_source as ColumnDataSource
+      const glyph = view.glyph
+      using maps = restorable(sinon.spy(glyph, "map_data"))
+      const check = (xs: number[]) => {
+        view.paint(view.layer.ctx)
+        expect(glyph.sx).to.be.equal(view.xscale.v_compute(xs))
+        expect(maps.callCount).to.be.equal(1)
+        maps.resetHistory()
+      }
+      source.data = {x: [50, 60], y: [30, 40]}
+      await view.plot_view.ready
+      check([50, 60])
+      source.patch({x: [[0, 70]]})
+      await view.plot_view.ready
+      check([70, 60])
+      source.stream({x: [80], y: [50]})
+      await view.plot_view.ready
+      check([70, 60, 80])
+      view.model.view.filter = IndexFilter.create({indices: [1]})
+      await view.plot_view.ready
+      check([60])
+    })
+
+    it("should remap after a glyph property change", async () => {
+      const view = await create_glyph_renderer_view(Circle.create({radius: 5}), {x: [10], y: [20]})
+      const glyph = view.glyph
+      const radius = glyph.sradius[0]
+      using maps = restorable(sinon.spy(glyph, "map_data"))
+      glyph.model.radius = 10
+      await view.plot_view.ready
+      view.paint(view.layer.ctx)
+      expect(glyph.sradius[0]).to.be.equal(2*radius)
+      expect(maps.callCount).to.be.equal(1)
+    })
+
+    it("should remap after scale replacement and named range changes", async () => {
+      const view = await make_view()
+      const plot = view.plot_model
+      assert(plot instanceof XYPlot)
+      using maps = restorable(sinon.spy(view.glyph, "map_data"))
+      plot.extra_x_ranges = {other: Range1d.create({start: 1, end: 1000})}
+      view.model.x_range_name = "other"
+      await view.plot_view.ready
+      view.paint(view.layer.ctx)
+      const glyph = view.glyph
+      expect(glyph.sx).to.be.equal(view.xscale.v_compute([10, 20]))
+      expect(maps.callCount).to.be.equal(1)
+      maps.resetHistory()
+      plot.x_scale = LogScale.create()
+      await view.plot_view.ready
+      view.paint(view.layer.ctx)
+      expect(view.xscale).to.be.instanceof(LogScale)
+      expect(glyph.sx).to.be.equal(view.xscale.v_compute([10, 20]))
+      expect(maps.callCount).to.be.equal(1)
+    })
+
+    it("should remap categorical data when factors are reordered", async () => {
+      const x_range = FactorRange.create({factors: ["a", "b"], range_padding: 0})
+      const view = await create_glyph_renderer_view(Scatter.create(), {x: ["a", "b"], y: ["a", "b"]}, {
+        axis_type: "categorical", x_range,
+      })
+      const glyph = view.glyph
+      const sx = Array.from(glyph.sx)
+      using maps = restorable(sinon.spy(glyph, "map_data"))
+      x_range.factors = ["b", "a"]
+      await view.plot_view.ready
+      view.paint(view.layer.ctx)
+      expect(Array.from(glyph.sx)).to.be.equal(sx.reverse())
+      expect(maps.callCount).to.be.equal(1)
+    })
+
+    it("should remap frame-dependent geometry even with fixed custom scales", async () => {
+      const view = await create_glyph_renderer_view(Ray.create(), {x: [10], y: [20]})
+      const {xscale, yscale} = view
+      const coordinates = new CoordinateTransform(xscale.clone(), yscale.clone())
+      using _stub = restorable(sinon.stub(view, "coordinates").get(() => coordinates))
+      view.map_data()
+      using maps = restorable(sinon.spy(view.glyph, "map_data"))
+      view.plot_model.width = 100
+      await view.plot_view.ready
+      view.paint(view.layer.ctx)
+      const glyph = view.glyph
+      const {width, height} = view.plot_view.frame.bbox
+      expect(glyph.slength[0]).to.be.equal(2*(width + height))
+      expect(maps.callCount).to.be.equal(1)
+    })
+
+    it("should remap when intermediate ranges of composite scales change", async () => {
+      const renderer = mkrenderer(Scatter.create())
+      const x_source = Range1d.create({start: 0, end: 50})
+      const x_target = Range1d.create({start: 0, end: 100})
+      renderer.coordinates = CoordinateMapping.create({
+        x_source, x_target,
+        y_source: Range1d.create({start: 0, end: 5}),
+        y_target: Range1d.create({start: 0, end: 100}),
+      })
+      const plot = XYPlot.create({
+        width: 200, height: 200, renderers: [renderer],
+        x_range: Range1d.create({start: 0, end: 100}),
+        y_range: Range1d.create({start: 0, end: 100}),
+      })
+      const {view: plot_view} = await display(plot)
+      const view = plot_view.owner.get_one(renderer)
+      const glyph = view.glyph as Scatter["__view_type__"]
+      const sx = Array.from(glyph.sx)
+      using maps = restorable(sinon.spy(glyph, "map_data"))
+      x_target.end = 50
+      view.paint(view.layer.ctx)
+      expect(glyph.sx).to.be.equal(view.xscale.v_compute([10, 20, 30, 40]))
+      expect(Array.from(glyph.sx)).to.not.be.equal(sx)
+      await plot_view.ready
+      view.paint(view.layer.ctx)
+      expect(maps.callCount).to.be.equal(1)
+      maps.resetHistory()
+      x_source.end = 100
+      view.paint(view.layer.ctx)
+      expect(glyph.sx).to.be.equal(view.xscale.v_compute([10, 20, 30, 40]))
+      await plot_view.ready
+      view.paint(view.layer.ctx)
+      expect(maps.callCount).to.be.equal(1)
+    })
+
+    it("should retry mapping after a failed mapping", async () => {
+      const view = await make_view()
+      using stub = restorable(sinon.stub(view.glyph, "map_data").onFirstCall().throws(new Error("mapping failed")))
+      view.xscale.source_range.setv({start: -10}, {silent: true})
+      expect(() => view.map_data()).to.throw(Error, "mapping failed")
+      view.map_data()
+      view.map_data()
+      expect(stub.callCount).to.be.equal(2)
+    })
+  })
+
   it("paints attachments around the glyph and gives them their own subset rows", async () => {
     const calls: [string, ...number[]][] = []
     class TestAttachmentView extends GlyphAttachmentView {
@@ -326,6 +1135,105 @@ describe("GlyphRendererView", () => {
     }
     return {view, paints, settle, pixel, dispose}
   }
+
+  describe("coalesced mapping", () => {
+    async function setup(output_backend: "canvas" | "webgl" = "canvas") {
+      const renderer = GlyphRenderer.create({
+        glyph: Scatter.create({size: 20, line_color: null, fill_color: "red"}),
+        data_source: ColumnDataSource.create({data: {x: [20, 80], y: [30, 70]}}),
+      })
+      const plot = XYPlot.create({
+        width: 300, height: 300, output_backend, renderers: [renderer],
+        x_range: Range1d.create({start: 0, end: 100}),
+        y_range: Range1d.create({start: 0, end: 100}),
+        title: null, toolbar_location: null, min_border: 0,
+      })
+      const scenario = await mount_bounded(plot)
+      const grv = scenario.view.owner.get_one(renderer)
+      const glyph = grv.glyph as ScatterView
+      if (output_backend == "webgl") {
+        require_glglyph(glyph)
+      }
+      return {...scenario, renderer, grv, glyph}
+    }
+
+    for (const [backend, reject] of [["canvas", false], ["webgl", false], ["canvas", true], ["webgl", true]] as const) {
+      it(`maps geometry derived from immediate mask visuals before the same ${backend} paint${reject ? " even when the hook fails" : ""}`, async () => {
+        const {renderer, grv, glyph, view, settle, dispose} = await setup(backend)
+        const error = new Error("immediate masked geometry failure")
+        using log = restorable(sinon.spy(logger, "error"))
+        try {
+          using _hook = restorable(sinon.stub(glyph, "after_visuals").callsFake(() => {
+            glyph.x[0] = renderer.view.masked == null ? 40 : 50
+            if (reject && renderer.view.masked != null) {
+              throw error
+            }
+          }))
+          using maps = restorable(sinon.spy(glyph, "map_data"))
+          // Both notifications change derived geometry. Map only the final
+          // coordinates for this paint, including when a visual hook fails.
+          renderer.view.masked = null
+          view.invalidate_painters(renderer)
+          view.paint()
+          const ready = view.ready.then(() => null, (error: unknown) => error)
+          expect(pixels(view, [50, 30])).to.be.equal([255, 0, 0, 255])
+          expect(glyph.sx).to.be.equal(grv.xscale.v_compute([50, 80]))
+          expect(maps.callCount).to.be.equal(1)
+          expect(await ready).to.be.identical(reject ? error : null)
+          expect(log.callCount).to.be.equal(reject ? 1 : 0)
+          await settle()
+        } finally {
+          await dispose()
+        }
+      })
+    }
+
+    for (const reject of [false, true]) {
+      it(`invalidates mapping during and after a lazy-only masked pass that ${reject ? "rejects" : "resolves"}`, async () => {
+        const {renderer, grv, glyph, view, dispose} = await setup()
+        let release!: () => void
+        let started!: () => void
+        const gate = new Promise<void>((resolve) => release = resolve)
+        const active = new Promise<void>((resolve) => started = resolve)
+        const error = new Error("masked geometry failure")
+        using _hook = restorable(sinon.stub(glyph, "after_lazy_visuals").callsFake(async () => {
+          glyph.x[0] = 40
+          started()
+          await gate
+          glyph.x[0] = 60
+          if (reject) {
+            throw error
+          }
+        }))
+        using log = restorable(sinon.spy(logger, "error"))
+        let failure: unknown
+        try {
+          renderer.view.properties.masked.change.emit()
+          // Consume any synchronous invalidation before the queued hook starts.
+          grv.map_data()
+          const ready = view.ready.then(() => null, (error: unknown) => error)
+          await active
+          try {
+            grv.map_data()
+            expect(glyph.sx).to.be.equal(grv.xscale.v_compute([40, 80]))
+          } finally {
+            release()
+            failure = await ready
+          }
+          expect(failure).to.be.identical(reject ? error : null)
+          expect(log.callCount).to.be.equal(reject ? 1 : 0)
+          using maps = restorable(sinon.spy(glyph, "map_data"))
+          grv.map_data()
+          expect(glyph.sx).to.be.equal(grv.xscale.v_compute([60, 80]))
+          grv.map_data()
+          expect(maps.callCount).to.be.equal(1)
+        } finally {
+          release()
+          await dispose()
+        }
+      })
+    }
+  })
 
   it("paints mask-dependent visuals, including selection states, before ready resolves", async () => {
     const source = ColumnDataSource.create({data: {x: [0, 10], y: [0, 0]}})

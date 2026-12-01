@@ -32,6 +32,9 @@ import {PathPlacement} from "../graphics/path_placement"
 import {List, Ref} from "core/kinds"
 import type {BaseGLGlyph, BaseGLGlyphConstructor} from "./webgl/base"
 
+/** @internal Mask implementations that use prepared data and current scales. */
+export const data_space_masks = new WeakSet<() => Indices>()
+
 const {abs, ceil, max} = Math
 
 export const inherit = Symbol("inherit")
@@ -549,6 +552,10 @@ export abstract class GlyphView extends DOMComponentView {
   }
 
   async set_data(source: IndexedDataSource, indices: Indices, indices_to_update?: number[]): Promise<void> {
+    return this.renderer.with_data_update(() => this._set_data_internal(source, indices, indices_to_update))
+  }
+
+  private async _set_data_internal(source: IndexedDataSource, indices: Indices, indices_to_update?: number[]): Promise<void> {
     const visuals = new Set(this._iter_visuals())
     const {base_glyph} = this
 
@@ -631,6 +638,12 @@ export abstract class GlyphView extends DOMComponentView {
     this._index_data(index)
     index.finish()
     this._index = index
+  }
+
+  /** @internal */
+  get needs_mapping_for_mask(): boolean {
+    return this.mask_data != GlyphView.prototype.mask_data ||
+      (this._mask_data != null && !data_space_masks.has(this._mask_data))
   }
 
   mask_data(): Indices {

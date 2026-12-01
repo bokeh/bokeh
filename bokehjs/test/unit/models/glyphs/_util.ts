@@ -28,8 +28,13 @@ export type Options = {
   y_range?: Range
 }
 
+type GlyphRendererViewOf<G extends Glyph> = GlyphRendererView & {
+  readonly model: GlyphRenderer<G>
+  glyph: ViewOf<G>
+}
+
 export async function create_glyph_renderer_view<G extends Glyph>(
-    glyph: G, data: DataOf<G> = {}, options: Options = {}): Promise<GlyphRendererView & {readonly model: GlyphRenderer<G>}> {
+    glyph: G, data: DataOf<G> = {}, options: Options = {}): Promise<GlyphRendererViewOf<G>> {
   const axis_type = options.axis_type ?? "linear"
 
   const data_source = ColumnDataSource.create({data: data as {[key: string]: Arrayable}}) // TODO: exactOptionalPropertyTypes
@@ -49,7 +54,7 @@ export async function create_glyph_renderer_view<G extends Glyph>(
   })
 
   const {view} = await display(plot)
-  return view.owner.get_one(glyph_renderer) as GlyphRendererView & {readonly model: typeof glyph_renderer}
+  return view.owner.get_one(glyph_renderer) as GlyphRendererViewOf<G>
 }
 
 export async function create_glyph_view<G extends Glyph>(glyph: G, data: DataOf<G> = {}, options?: Options): Promise<ViewOf<G>> {

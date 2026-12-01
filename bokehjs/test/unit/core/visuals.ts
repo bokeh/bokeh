@@ -7,7 +7,6 @@ import type {Context2d} from "@bokehjs/core/util/canvas"
 import {CanvasLayer} from "@bokehjs/core/util/canvas"
 import {IndexedSubset} from "@bokehjs/models/sources/indexed_subset"
 import {IndexFilter} from "@bokehjs/models/filters/index_filter"
-import type {ScatterView} from "@bokehjs/models/glyphs/scatter"
 import {Scatter} from "@bokehjs/models/glyphs/scatter"
 import {defer} from "@bokehjs/core/util/defer"
 
@@ -325,7 +324,7 @@ describe("core/visuals", () => {
         const canvas = document.createElement("canvas")
         const ctx = canvas.getContext("2d")! as Context2d
 
-        const glyph_view = renderer_view.glyph as ScatterView
+        const glyph_view = renderer_view.glyph
         glyph_view.visuals.fill.set_vectorize(ctx, 1)
 
         expect(ctx.fillStyle).to.be.equal("rgba(0, 0, 255, 0.8)")

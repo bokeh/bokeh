@@ -224,15 +224,9 @@ export class ImageURLView extends XYGlyphView {
                           sx: Arrayable<number>, sy: Arrayable<number>,
                           sw: Arrayable<number>, sh: Arrayable<number>,
                           angle: p.Uniform<number>, alpha: p.Uniform<number>): void {
-    if (!isFinite(sw[i])) {
-      sw[i] = image.width
-    }
-    if (!isFinite(sh[i])) {
-      sh[i] = image.height
-    }
-
-    const sw_i = sw[i]
-    const sh_i = sh[i]
+    // Natural dimensions can change when a replacement image finishes loading.
+    const sw_i = isFinite(sw[i]) ? sw[i] : image.width
+    const sh_i = isFinite(sh[i]) ? sh[i] : image.height
 
     const {anchor} = this
     const dx_i = anchor.x*sw_i

@@ -1,5 +1,5 @@
 import type {SpatialIndex} from "core/util/spatial"
-import {Glyph, GlyphView} from "./glyph"
+import {Glyph, GlyphView, data_space_masks} from "./glyph"
 import {generic_area_vector_legend} from "./utils"
 import {minmax2, sum} from "core/util/arrayable"
 import type {Arrayable, FloatArray, Rect, Indices} from "core/types"
@@ -18,6 +18,11 @@ const {min} = Math
 export interface PatchesView extends Patches.Data {}
 
 export class PatchesView extends GlyphView {
+  static {
+    // Register this exact method once so custom overrides still require mapping first.
+    data_space_masks.add(this.prototype._mask_data)
+  }
+
   declare model: Patches
   declare visuals: Patches.Visuals
 

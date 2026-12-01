@@ -62,11 +62,11 @@ describe("ImageBase module", () => {
 
   async function create_view(glyph: ImageBase, image: unknown[]) {
     const data = {image: image as NDArrayType<number>[]}
-    let renderer_view!: Awaited<ReturnType<typeof create_glyph_renderer_view>>
+    let renderer_view!: Awaited<ReturnType<typeof create_glyph_renderer_view<ImageBase>>>
     const out = await async_trap(async () => {
       renderer_view = await create_glyph_renderer_view(glyph, data)
     })
-    const glyph_view = renderer_view.glyph as ImageBase["__view_type__"]
+    const glyph_view = renderer_view.glyph
     const source = renderer_view.model.data_source
     expect_instanceof(source, ColumnDataSource)
     const update = async (fn: () => void) => async_trap(async () => {

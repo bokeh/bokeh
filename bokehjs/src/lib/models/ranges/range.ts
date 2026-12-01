@@ -50,6 +50,12 @@ export abstract class Range extends Model {
   abstract start: number
   abstract end: number
 
+  override connect_signals(): void {
+    super.connect_signals()
+    // Explicit notifications may report changes to derived state without setting properties.
+    this.connect(this.change, this._clear_watchers)
+  }
+
   abstract get min(): number
   abstract get max(): number
 

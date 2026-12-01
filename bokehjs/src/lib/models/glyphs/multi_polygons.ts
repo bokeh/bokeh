@@ -1,5 +1,5 @@
 import {SpatialIndex} from "core/util/spatial"
-import {Glyph, GlyphView} from "./glyph"
+import {Glyph, GlyphView, data_space_masks} from "./glyph"
 import {generic_area_vector_legend} from "./utils"
 import {minmax2} from "core/util/arrayable"
 import {sum} from "core/util/arrayable"
@@ -18,6 +18,11 @@ const {max, min} = Math
 export interface MultiPolygonsView extends MultiPolygons.Data {}
 
 export class MultiPolygonsView extends GlyphView {
+  static {
+    // Register this exact method once so custom overrides still require mapping first.
+    data_space_masks.add(this.prototype._mask_data)
+  }
+
   declare model: MultiPolygons
   declare visuals: MultiPolygons.Visuals
 
