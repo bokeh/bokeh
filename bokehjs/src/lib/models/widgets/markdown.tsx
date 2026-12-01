@@ -68,8 +68,11 @@ export class MarkdownView extends WidgetView {
       for (const suffix of ["bokeh-embed", "heading-id"]) {
         const attribute = `${this._marker_prefix}-${suffix}`
         for (const element of container.querySelectorAll(`[${attribute}]`)) {
-          element.setAttribute(`data-${suffix}`, element.getAttribute(attribute)!)
-          element.removeAttribute(attribute)
+          const value = element.getAttribute(attribute)
+          if (value != null) {
+            element.setAttribute(`data-${suffix}`, value)
+            element.removeAttribute(attribute)
+          }
         }
       }
       const names = [...container.querySelectorAll(`.${classes.embed}[data-bokeh-embed]`)]
