@@ -80,6 +80,35 @@ The ASGI frontend handles Bokeh document, metadata, signed ``/embed.json``
 bootstrap, static asset, and WebSocket routes, as well as application startup
 and shutdown through ASGI lifespan events.
 
+Client session reconstruction
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+An ASGI application can opt in to recovering a browser's last synchronized
+document when it reconnects to a process that no longer holds its session::
+
+   application = BokehASGI(
+       {"/plot": Path("bkapp.py")},
+       client_session_reconstruction=True,
+   )
+
+The server advertises reconstruction during the WebSocket handshake only for
+reconnecting clients whose session is missing. The browser then uploads its
+document state, including binary data. If the state is unavailable or does not
+match the new application document, the browser loads the new server document.
+Edits made during the upload are replayed after it completes. Applications can
+check ``curdoc().session_context.reconstructing`` while building the new
+session. The browser's ``ClientReconnected`` event reports whether restoration
+was attempted and whether it succeeded.
+
+This is single-client recovery within an ASGI deployment. It does not restore
+server-side Python state or coordinate multiple clients across workers. Keep
+the same application code and signing secret on each worker. The
+``session_reconstruction_max_models``, ``session_reconstruction_max_bytes``,
+``session_reconstruction_timeout_seconds``, and
+``session_reconstruction_max_concurrent`` arguments limit resource use. Set the
+ASGI server's WebSocket message limit high enough for the configured snapshot
+size.
+
 Reverse proxy deployment
 ~~~~~~~~~~~~~~~~~~~~~~~~
 

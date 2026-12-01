@@ -2,6 +2,7 @@ import {expect} from "#framework/assertions"
 
 import {pull_session, ClientConnection} from "@bokehjs/client/connection"
 import {ClientReconnected} from "@bokehjs/core/bokeh_events"
+import {ColumnDataSource} from "@bokehjs/models/sources/column_data_source"
 import {Range1d} from "@bokehjs/models/ranges/range1d"
 import {Message} from "@bokehjs/protocol/message"
 import {unique_id} from "@bokehjs/core/util/string"
@@ -159,6 +160,15 @@ describe("ClientSession", () => {
     }
   })
 
+  it("should ignore a user-supplied reconnect marker on the initial connection", async () => {
+    const session = await pull_session(`${url}?bokeh-reconnect=true`, token(), "bokeh-reconnect=true")
+    try {
+      expect(session.document.title()).to.be.equal("NodeJS application")
+    } finally {
+      session.close()
+    }
+  })
+
   it("should be able to connect again", async () => {
     const session = await pull_session(url, token())
     session.close()
@@ -202,6 +212,181 @@ describe("ClientSession", () => {
 
       await poll(() => client_reconnected, 100, 2000)
       expect(client_reconnected).to.be.true
+    } finally {
+      session.close()
+    }
+  })
+
+  it("should reconstruct client state when reconnecting to a fresh server", async () => {
+    const connection = new ClientConnection(url, token(), "bokeh-test-session-reconstruction=enabled")
+    const session = await connection.connect()
+
+    try {
+      const range = Range1d.create({start: 123, end: 456})
+      const source = ColumnDataSource.create({data: {x: new Float64Array([1.25, 2.5, 3.75])}})
+      session.document.add_root(range)
+      session.document.add_root(source)
+      session.document.set_title("Reconstructed document")
+
+      let reconnected: ClientReconnected | null = null
+      session.document.on_event(ClientReconnected, (_, event) => reconnected = event)
+
+      assert(connection.socket != null)
+      connection.socket.close()
+
+      await poll(() => reconnected != null, 100, 2000)
+      const event = reconnected as ClientReconnected | null
+      expect(event?.reconstructed).to.be.true
+      expect(event?.reconstruction_attempted).to.be.true
+      expect(event?.reconstruction_reason).to.be.null
+      expect(session.document.title()).to.be.equal("Reconstructed document")
+      expect(session.document.roots().length).to.be.equal(2)
+      expect((session.document.roots()[0] as Range1d).start).to.be.equal(123)
+      const data = (session.document.roots()[1] as ColumnDataSource).data
+      const x = data instanceof Map ? data.get("x") : data.x
+      expect(x).to.be.equal(new Float64Array([1.25, 2.5, 3.75]))
+    } finally {
+      session.close()
+    }
+  })
+
+  it("should include default-valued properties in a reconstruction snapshot", async () => {
+    let snapshot: any = null
+    class InspectingConnection extends ClientConnection {
+      override async send_with_reply<T>(message: Message<unknown>): Promise<Message<T>> {
+        if (message.msgtype() == "RECONSTRUCT-DOC") {
+          snapshot = message.content
+        }
+        return await super.send_with_reply<T>(message)
+      }
+    }
+
+    const connection = new InspectingConnection(url, token(), "bokeh-test-session-reconstruction=enabled")
+    const session = await connection.connect()
+    try {
+      session.document.add_root(Range1d.create({start: 0, end: 1}))
+      assert(connection.socket != null)
+      connection.socket.close()
+
+      await poll(() => snapshot != null, 100, 2000)
+      const attributes = snapshot.doc.roots[0]
+      expect(Object.hasOwn(attributes, "start")).to.be.true
+      expect(Object.hasOwn(attributes, "end")).to.be.true
+    } finally {
+      session.close()
+    }
+  })
+
+  it("should preserve scalar and binary edits made during reconstruction", async () => {
+    class EditingConnection extends ClientConnection {
+      edited = false
+      complete_edited = false
+      readonly sent_types: string[] = []
+
+      override send(message: Message<unknown>): boolean {
+        this.sent_types.push(message.msgtype())
+        return super.send(message)
+      }
+
+      override async send_with_reply<T>(message: Message<unknown>): Promise<Message<T>> {
+        const pending = super.send_with_reply<T>(message)
+        if (!this.complete_edited && message.msgtype() == "RECONSTRUCT-COMPLETE") {
+          this.complete_edited = true
+          const range = this.session!.document.roots()[0] as Range1d
+          range.start = 321
+        }
+        const reply = await pending
+        if (!this.edited && message.msgtype() == "RECONSTRUCT-DOC") {
+          this.edited = true
+          const [range, source] = this.session!.document.roots() as [Range1d, ColumnDataSource]
+          range.end = 789
+          source.data = {x: new Float64Array([8, 9])}
+        }
+        return reply
+      }
+    }
+
+    const connection = new EditingConnection(url, token(), "bokeh-test-session-reconstruction=enabled")
+    const session = await connection.connect()
+    try {
+      session.document.add_root(Range1d.create({start: 123, end: 456}))
+      session.document.add_root(ColumnDataSource.create({data: {x: new Float64Array([1, 2])}}))
+      let reconnected = false
+      session.document.on_event(ClientReconnected, () => reconnected = true)
+      assert(connection.socket != null)
+      connection.socket.close()
+
+      await poll(() => reconnected, 100, 2000)
+      const [range, source] = session.document.roots() as [Range1d, ColumnDataSource]
+      expect(range.end).to.be.equal(789)
+      expect(range.start).to.be.equal(321)
+      const data = source.data instanceof Map ? source.data.get("x") : source.data.x
+      expect(data).to.be.equal(new Float64Array([8, 9]))
+      expect(connection.sent_types.indexOf("PATCH-DOC")).to.be.below(connection.sent_types.indexOf("RECONSTRUCT-COMPLETE"))
+      const complete = connection.sent_types.indexOf("RECONSTRUCT-COMPLETE")
+      expect(connection.sent_types.indexOf("PATCH-DOC", complete + 1)).to.be.equal(complete + 1)
+    } finally {
+      session.close()
+    }
+  })
+
+  it("should fall back to a fresh session before uploading an incompatible graph", async () => {
+    const connection = new ClientConnection(url, token(), "bokeh-test-session-reconstruction=incompatible")
+    const session = await connection.connect()
+
+    try {
+      session.document.add_root(Range1d.create({start: 123, end: 456}))
+      session.document.set_title("Incompatible client document")
+      let reconnected: ClientReconnected | null = null
+      session.document.on_event(ClientReconnected, (_, event) => reconnected = event)
+
+      assert(connection.socket != null)
+      connection.socket.close()
+
+      await poll(() => reconnected != null, 100, 2000)
+      const event = reconnected as ClientReconnected | null
+      expect(event?.reconstructed).to.be.false
+      expect(event?.reconstruction_attempted).to.be.true
+      expect(event?.reconstruction_reason).to.be.equal("incompatible_graph")
+      expect(session.document.title()).to.be.equal("NodeJS application")
+      expect(session.document.roots()).to.be.empty
+    } finally {
+      session.close()
+    }
+  })
+
+  it("should decline an oversized snapshot without reconnecting again", async () => {
+    class InspectingConnection extends ClientConnection {
+      reconstruct_docs = 0
+      reconstruct_declines = 0
+
+      override send(message: Message<unknown>): boolean {
+        if (message.msgtype() == "RECONSTRUCT-DOC") {
+          this.reconstruct_docs++
+        } else if (message.msgtype() == "RECONSTRUCT-DECLINE") {
+          this.reconstruct_declines++
+        }
+        return super.send(message)
+      }
+    }
+
+    const connection = new InspectingConnection(url, token(), "bokeh-test-session-reconstruction=limit")
+    const session = await connection.connect()
+    try {
+      session.document.add_root(Range1d.create({start: 123, end: 456}))
+      let reconnected: ClientReconnected | null = null
+      session.document.on_event(ClientReconnected, (_, event) => reconnected = event)
+      assert(connection.socket != null)
+      connection.socket.close()
+
+      await poll(() => reconnected != null, 100, 2000)
+      const event = reconnected as ClientReconnected | null
+      expect(event?.reconstructed).to.be.false
+      expect(event?.reconstruction_reason).to.be.equal("resource_limit")
+      expect(connection.reconstruct_docs).to.be.equal(0)
+      expect(connection.reconstruct_declines).to.be.equal(1)
+      expect(connection.reconnection_attempts).to.be.equal(0)
+      expect(session.document.roots()).to.be.empty
     } finally {
       session.close()
     }

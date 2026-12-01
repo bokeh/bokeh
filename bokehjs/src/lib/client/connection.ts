@@ -1,6 +1,6 @@
 import {ClientReconnected, ConnectionLost} from "core/bokeh_events"
 import {logger} from "core/logging"
-import type {DocJson, DocumentEvent} from "document"
+import type {DocJson, DocumentEvent, Patch} from "document"
 import {Document} from "document"
 import {Message} from "protocol/message"
 import {Receiver} from "protocol/receiver"
@@ -8,12 +8,16 @@ import type {ErrorMsg} from "./session"
 import {ClientSession} from "./session"
 import {assert} from "core/util/assert"
 import type {ID} from "core/types"
+import {Buffer as SerializationBuffer} from "core/serialization/buffer"
+import {isNumber, isString} from "core/util/types"
 
 export const DEFAULT_SERVER_WEBSOCKET_URL = "ws://localhost:5006/ws"
 export const DEFAULT_TOKEN = "eyJzZXNzaW9uX2lkIjogImRlZmF1bHQifQ"
 
 const MAX_RECONNECTION_ATTEMPTS = 5
 const RECONNECT_BASE_DELAY = 1000
+const MAX_RECONSTRUCTION_PATCHES = 1000
+const MAX_RECONSTRUCTION_PATCH_BYTES = 20*1024*1024
 
 let _connection_count: number = 0
 
@@ -21,6 +25,19 @@ export type Rejecter = (error: Error | string) => void
 export type SessionResolver = (s: ClientSession) => void
 export type MessageResolver = (m: Message<unknown>) => void
 export type PendingReply = {resolve: MessageResolver, reject: Rejecter}
+
+type Ack = {
+  session_reconstruction?: unknown
+  reconstruction_signature?: unknown
+  reconstruction_max_bytes?: unknown
+  reconstruction_max_models?: unknown
+}
+
+class ServerReplyError extends Error {
+  constructor(readonly reply: ErrorMsg) {
+    super(reply.content.text)
+  }
+}
 
 export type Token = {
   session_expiry: number
@@ -57,6 +74,50 @@ export class ClientConnection {
   readonly id: string
 
   protected _reconnection_attempts_left = MAX_RECONNECTION_ATTEMPTS
+  protected _last_reconnect_reconstructed = false
+  protected _last_reconnect_reconstruction_attempted = false
+  protected _last_reconnect_reconstruction_reason: string | null = null
+  protected _reconstructing = false
+  protected _reconstruction_patches: Message<Patch>[] = []
+  protected _reconstruction_patch_bytes = 0
+  protected _reconstruction_journal_overflow = false
+
+  queue_reconstruction_patch(message: Message<Patch>): boolean {
+    if (!this._reconstructing) {
+      return false
+    }
+    const bytes = this._estimate_message_bytes(message)
+    if (this._reconstruction_patches.length >= MAX_RECONSTRUCTION_PATCHES ||
+        this._reconstruction_patch_bytes + bytes > MAX_RECONSTRUCTION_PATCH_BYTES) {
+      this._reconstruction_journal_overflow = true
+      this.socket?.close(4000, "Too many edits during session reconstruction")
+      return true
+    }
+    this._reconstruction_patches.push(message)
+    this._reconstruction_patch_bytes += bytes
+    return true
+  }
+
+  protected _estimate_message_bytes(message: Message<Patch>): number {
+    let binary_bytes = 0
+    const json = JSON.stringify(message.content, (_key, value) => {
+      if (value instanceof SerializationBuffer) {
+        binary_bytes += value.buffer.byteLength
+        return null
+      }
+      return value
+    })
+    for (const [, buffer] of message.buffers) {
+      binary_bytes += buffer.byteLength
+    }
+    return new TextEncoder().encode(json).byteLength + binary_bytes
+  }
+
+  protected _clear_reconstruction_journal(): void {
+    this._reconstruction_patches = []
+    this._reconstruction_patch_bytes = 0
+    this._reconstruction_journal_overflow = false
+  }
 
   get reconnection_attempts(): number {
     return MAX_RECONNECTION_ATTEMPTS - this._reconnection_attempts_left
@@ -94,9 +155,15 @@ export class ClientConnection {
     this._pending_messages = []
 
     try {
-      let versioned_url = `${this.url}`
-      if (this.args_string != null && this.args_string.length > 0) {
-        versioned_url += `?${this.args_string}`
+      const versioned_url = new URL(this.url, location.href)
+      versioned_url.searchParams.delete("bokeh-reconnect")
+      const query = new URLSearchParams(this.args_string ?? "")
+      query.delete("bokeh-reconnect")
+      for (const [key, value] of query) {
+        versioned_url.searchParams.append(key, value)
+      }
+      if (this.session != null) {
+        versioned_url.searchParams.set("bokeh-reconnect", "true")
       }
 
       this.socket = new WebSocket(versioned_url, ["bokeh", this.token])
@@ -154,13 +221,23 @@ export class ClientConnection {
     } else {
       if (this.socket?.readyState !== WebSocket.OPEN && this.socket?.readyState !== WebSocket.CONNECTING) {
         this._reconnection_attempts_left -= 1
+        this._last_reconnect_reconstructed = false
+        this._last_reconnect_reconstruction_attempted = false
+        this._last_reconnect_reconstruction_reason = null
 
         logger.debug(`Attempting to reconnect websocket ${this._number}, ${this._reconnection_attempts_left} attempts left`)
 
         this.connect().then(() => {
           logger.info(`Reconnected websocket ${this._number}`)
           this._reconnection_attempts_left = MAX_RECONNECTION_ATTEMPTS
-          this.session?.document.event_manager.send_event(new ClientReconnected())
+          this.session?.document.event_manager.send_event(new ClientReconnected(
+            this._last_reconnect_reconstructed,
+            this._last_reconnect_reconstruction_attempted,
+            this._last_reconnect_reconstruction_reason,
+          ))
+          this._last_reconnect_reconstructed = false
+          this._last_reconnect_reconstruction_attempted = false
+          this._last_reconnect_reconstruction_reason = null
         }).catch(err => {
           logger.debug(`Could not reconnect ${this._number}, ${err}`)
         })
@@ -223,7 +300,7 @@ export class ClientConnection {
     })
 
     if (reply.msgtype() == "ERROR") {
-      throw new Error(`Error reply ${(reply as ErrorMsg).content.text}`)
+      throw new ServerReplyError(reply as ErrorMsg)
     } else {
       return reply as Message<T>
     }
@@ -239,6 +316,14 @@ export class ClientConnection {
   }
 
   protected async _repull_session_doc(resolve: SessionResolver, reject: Rejecter): Promise<void> {
+    return this._repull_session_doc_then(resolve, reject, null)
+  }
+
+  protected async _repull_session_doc_then(
+    resolve: SessionResolver,
+    reject: Rejecter,
+    after_repull: (() => Promise<void>) | null,
+  ): Promise<void> {
     logger.debug(this.session != null ? "Repulling session" : "Pulling session for first time")
     try {
       const {doc_json, buffers} = await this._pull_doc_json()
@@ -263,16 +348,129 @@ export class ClientConnection {
           this._pending_messages = []
 
           logger.debug("Created a new session from new pulled doc")
+          await after_repull?.()
           resolve(this.session)
         }
       } else {
         this.session.document.replace_with_json(doc_json, buffers)
         logger.debug("Updated existing session with new pulled doc")
+        await after_repull?.()
         resolve(this.session)
       }
     } catch (error) {
       console.trace(error)
       logger.error(`Failed to repull session ${error}`)
+      reject(error instanceof Error ? error : `${error}`)
+    }
+  }
+
+  protected async _reconstruction_signature_matches(signature: unknown): Promise<boolean> {
+    const document = this.session?.document
+    if (document == null || signature == null) {
+      return document != null
+    }
+    if (!isString(signature)) {
+      return false
+    }
+    const graph = [...document.all_models]
+      .map((model) => [model.id, model.type])
+      .sort(([left], [right]) => left.localeCompare(right))
+    try {
+      const encoded = new TextEncoder().encode(JSON.stringify(graph))
+      const digest = await globalThis.crypto.subtle.digest("SHA-256", encoded)
+      const actual = [...new Uint8Array(digest)]
+        .map((value) => value.toString(16).padStart(2, "0"))
+        .join("")
+      return actual == signature
+    } catch (error) {
+      logger.warn(`Client reconstruction graph preflight is unavailable: ${error}`)
+      return true
+    }
+  }
+
+  protected async _reconstruct_session_doc(metadata: Ack, resolve: SessionResolver, reject: Rejecter): Promise<void> {
+    const document = this.session?.document
+    this._last_reconnect_reconstruction_attempted = document != null
+    this._reconstructing = document != null
+
+    const finish = async () => {
+      let sent_patches = 0
+      if (this._last_reconnect_reconstructed && this.session != null) {
+        if (this._reconstruction_journal_overflow) {
+          throw new Error("Too many edits were made during session reconstruction")
+        }
+        const patches = [...this._reconstruction_patches]
+        for (const patch of patches) {
+          try {
+            this.session.document.apply_json_patch(patch.content, patch.buffers)
+          } catch (error) {
+            throw new Error(`Failed to preserve an edit made during session reconstruction: ${error}`)
+          }
+        }
+        while (sent_patches < this._reconstruction_patches.length) {
+          // The flag can change while the previous batch awaits server replies.
+          // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+          if (this._reconstruction_journal_overflow) {
+            throw new Error("Too many edits were made during session reconstruction")
+          }
+          const patches = this._reconstruction_patches.slice(sent_patches)
+          sent_patches = this._reconstruction_patches.length
+          await Promise.all(patches.map(async (patch) => await this.send_with_reply(patch)))
+        }
+      }
+      // COMPLETE is the ordering barrier. Changes after this point are sent as
+      // ordinary patches, immediately behind COMPLETE on the same WebSocket.
+      this._reconstructing = false
+      await this.send_with_reply(Message.create("RECONSTRUCT-COMPLETE", {}))
+      this._clear_reconstruction_journal()
+    }
+
+    try {
+      const decline = async (reason: string) => {
+        await this.send_with_reply(Message.create("RECONSTRUCT-DECLINE", {}))
+        this._last_reconnect_reconstructed = false
+        this._last_reconnect_reconstruction_reason = reason
+        await this._repull_session_doc_then(resolve, reject, finish)
+      }
+      if (document == null) {
+        await decline("client_state_unavailable")
+        return
+      }
+      if (isNumber(metadata.reconstruction_max_models) &&
+          document.all_models.size > metadata.reconstruction_max_models) {
+        await decline("resource_limit")
+        return
+      }
+      if (!await this._reconstruction_signature_matches(metadata.reconstruction_signature)) {
+        await decline("incompatible_graph")
+        return
+      }
+
+      const snapshot = Message.create("RECONSTRUCT-DOC", {doc: document.to_json(true, true)})
+      // Events queued before serialization are already represented by the snapshot.
+      this._clear_reconstruction_journal()
+      const exceeds_byte_limit = isNumber(metadata.reconstruction_max_bytes) &&
+        snapshot.wire_size() > metadata.reconstruction_max_bytes
+      if (exceeds_byte_limit) {
+        await decline("resource_limit")
+        return
+      }
+      try {
+        await this.send_with_reply(snapshot)
+        this._last_reconnect_reconstructed = true
+      } catch (error) {
+        if (!(error instanceof ServerReplyError) || error.reply.content.reconstruction_fallback !== true) {
+          throw error
+        }
+        this._last_reconnect_reconstructed = false
+        this._last_reconnect_reconstruction_reason = error.reply.content.reconstruction_code ?? "server_rejected"
+      }
+      await this._repull_session_doc_then(resolve, reject, finish)
+    } catch (error) {
+      this._reconstructing = false
+      if (this.socket?.readyState == WebSocket.OPEN) {
+        this.socket.close(4000, "Session reconstruction failed")
+      }
       reject(error instanceof Error ? error : `${error}`)
     }
   }
@@ -344,8 +542,13 @@ export class ClientConnection {
     if (message.msgtype() === "ACK") {
       this._current_handler = (message) => this._steady_state_handler(message)
 
-      // Reload any sessions
-      void this._repull_session_doc(resolve, reject)
+      const content = message.content as Ack
+      if (content.session_reconstruction === true) {
+        void this._reconstruct_session_doc(content, resolve, reject)
+      } else {
+        // Reload any sessions
+        void this._repull_session_doc(resolve, reject)
+      }
     } else {
       this._close_bad_protocol("First message was not an ACK")
     }

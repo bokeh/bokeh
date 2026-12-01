@@ -49,7 +49,7 @@ from ._defaults import (
 )
 from ._static import append_version
 from .connection import ServerConnection
-from .contexts import ApplicationContext
+from .contexts import ApplicationContext, ReconstructionLimiter
 
 if TYPE_CHECKING:
     from ..application.handlers.function import ModifyDoc
@@ -235,6 +235,11 @@ class BokehServerCore(SessionConfig):
         exclude_cookies: list[str] | None = None,
         session_token_expiration: int = DEFAULT_SESSION_TOKEN_EXPIRATION,
         logout_url: str | None = None,
+        client_session_reconstruction: bool = False,
+        session_reconstruction_max_models: int = 100_000,
+        session_reconstruction_max_bytes: int = DEFAULT_WEBSOCKET_MAX_MESSAGE_SIZE_BYTES,
+        session_reconstruction_timeout_seconds: float = 30.0,
+        session_reconstruction_max_concurrent: int = 10,
     ) -> None:
         from ..application.handlers.directory import DirectoryHandler
         from ..application.handlers.document_lifecycle import DocumentLifecycleHandler
@@ -277,6 +282,14 @@ class BokehServerCore(SessionConfig):
             raise ValueError("stats_log_frequency_milliseconds must be > 0")
         if session_token_expiration <= 0:
             raise ValueError("session_token_expiration must be > 0")
+        if session_reconstruction_max_models <= 0:
+            raise ValueError("session_reconstruction_max_models must be > 0")
+        if session_reconstruction_max_bytes <= 0:
+            raise ValueError("session_reconstruction_max_bytes must be > 0")
+        if session_reconstruction_timeout_seconds <= 0:
+            raise ValueError("session_reconstruction_timeout_seconds must be > 0")
+        if session_reconstruction_max_concurrent <= 0:
+            raise ValueError("session_reconstruction_max_concurrent must be > 0")
         if exclude_cookies and include_cookies:
             raise ValueError("Declare either an include or an exclude list for the cookies, not both.")
         if exclude_headers and include_headers:
@@ -290,6 +303,10 @@ class BokehServerCore(SessionConfig):
         self._sign_sessions = sign_sessions
         self._generate_session_ids = generate_session_ids
         self._session_token_expiration = session_token_expiration
+        self._client_session_reconstruction = client_session_reconstruction
+        self._session_reconstruction_max_models = session_reconstruction_max_models
+        self._session_reconstruction_max_bytes = session_reconstruction_max_bytes
+        self._session_reconstruction_timeout_seconds = session_reconstruction_timeout_seconds
         self._include_headers = include_headers
         self._exclude_headers = exclude_headers
         self._include_cookies = include_cookies
@@ -299,11 +316,21 @@ class BokehServerCore(SessionConfig):
         self._stats_log_frequency_milliseconds = stats_log_frequency_milliseconds
 
         self._applications: dict[str, ApplicationContext] = {}
+        reconstruction_limiter = ReconstructionLimiter(session_reconstruction_max_concurrent)
         for url, app in normalized.items():
             app_logout_url = logout_url
             if app_logout_url is not None:
                 app_logout_url = urljoin(self._prefix + "/", app_logout_url.lstrip("/"))
-            self._applications[url] = ApplicationContext(app, url=url, logout_url=app_logout_url)
+            self._applications[url] = ApplicationContext(
+                app,
+                url=url,
+                logout_url=app_logout_url,
+                client_session_reconstruction=client_session_reconstruction,
+                session_reconstruction_max_models=session_reconstruction_max_models,
+                session_reconstruction_timeout_seconds=session_reconstruction_timeout_seconds,
+                session_reconstruction_max_concurrent=session_reconstruction_max_concurrent,
+                reconstruction_limiter=reconstruction_limiter,
+            )
 
         self._loop: asyncio.AbstractEventLoop | None = None
         self._clients: set[ServerConnection] = set()
@@ -344,6 +371,22 @@ class BokehServerCore(SessionConfig):
     @property
     def session_token_expiration(self) -> int:
         return self._session_token_expiration
+
+    @property
+    def client_session_reconstruction(self) -> bool:
+        return self._client_session_reconstruction
+
+    @property
+    def session_reconstruction_max_bytes(self) -> int:
+        return self._session_reconstruction_max_bytes
+
+    @property
+    def session_reconstruction_max_models(self) -> int:
+        return self._session_reconstruction_max_models
+
+    @property
+    def session_reconstruction_timeout_seconds(self) -> float:
+        return self._session_reconstruction_timeout_seconds
 
     @property
     def include_headers(self) -> list[str] | None:
@@ -469,13 +512,14 @@ class BokehServerCore(SessionConfig):
         return await create_session(self, context, request)
 
     async def create_session_if_needed(self, context: ApplicationContext, session_id: ID,
-            request: RequestLike | None = None, token: str | None = None) -> ServerSession:
+            request: RequestLike | None = None, token: str | None = None, *, reconstruct: bool = False) -> ServerSession:
         self._require_running()
-        return await context.create_session_if_needed(session_id, request, token)
+        return await context.create_session_if_needed(session_id, request, token, reconstruct=reconstruct)
 
-    def new_connection(self, transport: WebSocketTransport, session: ServerSession) -> ServerConnection:
+    def new_connection(self, transport: WebSocketTransport, session: ServerSession, *,
+            subscribe_session: bool = True) -> ServerConnection:
         self._require_running()
-        connection = ServerConnection(transport, session)
+        connection = ServerConnection(transport, session, subscribe_session=subscribe_session)
         self._clients.add(connection)
         return connection
 

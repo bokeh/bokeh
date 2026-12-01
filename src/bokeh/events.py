@@ -264,6 +264,24 @@ class ClientReconnected(ConnectionEvent):
     '''
     event_name = 'client_reconnected'
 
+    reconstructed: bool
+    reconstruction_attempted: bool
+    reconstruction_reason: str | None
+
+    def __init__(self, reconstructed: bool = False, reconstruction_attempted: bool | None = None,
+            reconstruction_reason: str | None = None) -> None:
+        super().__init__()
+        self.reconstructed = reconstructed
+        self.reconstruction_attempted = reconstructed if reconstruction_attempted is None else reconstruction_attempted
+        self.reconstruction_reason = reconstruction_reason
+
+    def event_values(self) -> dict[str, Any]:
+        return dict(
+            reconstructed=self.reconstructed,
+            reconstruction_attempted=self.reconstruction_attempted,
+            reconstruction_reason=self.reconstruction_reason,
+        )
+
 class ModelEvent(Event):
     ''' Base class for all Bokeh Model events.
 

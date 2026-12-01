@@ -16,6 +16,7 @@ from __future__ import annotations
 import asyncio
 from contextvars import ContextVar
 from threading import Event, get_ident
+from typing import cast
 from unittest import mock
 
 import numpy as np
@@ -27,7 +28,15 @@ from bokeh.document.origin import Setter
 from bokeh.io import curdoc
 from bokeh.model import Model
 from bokeh.models import ColumnDataSource
-from bokeh.protocol import pull_doc_req
+from bokeh.protocol import (
+    apply_patch,
+    patch_doc,
+    pull_doc_req,
+    reconstruct_complete,
+    reconstruct_decline,
+    reconstruct_doc,
+    replace_document,
+)
 from bokeh.server.connection import ServerConnection
 from bokeh.server.executor import _ServerExecutor
 
@@ -44,6 +53,7 @@ import bokeh.server.session as bss # isort:skip
 
 class SomeModelInTestServerSession(Model):
     value = Int(default=0)
+    derived = Int(default=0)
 
 class TrackingConstructor:
 
@@ -93,6 +103,15 @@ def test_creation() -> None:
     assert s.destroyed is False
     assert s.expiration_requested is False
     assert s.expiration_blocked == 0
+
+def test_reconstruction_starts_without_session_callbacks() -> None:
+    document = Document()
+    document.add_periodic_callback(lambda: None, 100)
+
+    session = bss.ServerSession("some-id", document, "ioloop", reconstruction_pending=True)
+
+    assert session.reconstruction_pending
+    assert not session._session_callbacks_started
 
 def test_subscribe() -> None:
     d = Document()
@@ -314,6 +333,165 @@ async def test_pull_reply_precedes_later_patch_and_is_cancellation_safe() -> Non
             assert constructor.current_documents == [document]
         finally:
             executor.shutdown()
+
+async def test_reconstruction_state_machine_preserves_server_models() -> None:
+    executor = _ServerExecutor(max_workers=1)
+
+    def make_document(value: int) -> Document:
+        from bokeh.util.serialization import session_model_ids
+        with session_model_ids("some-id"):
+            document = Document()
+            document.add_root(SomeModelInTestServerSession(value=value))
+            return document
+
+    client = make_document(10)
+    server = make_document(1)
+    server_root = server.roots[0]
+    session = bss.ServerSession("some-id", server, executor=executor, reconstruction_pending=True)
+    socket = RecordingSocket()
+    connection = ServerConnection(socket, session, subscribe_session=False)
+
+    try:
+        assert session.claim_reconstruction(connection)
+        reply = await connection.handle(reconstruct_doc(client))
+        assert reply is not None and reply.msgtype == "OK"
+        assert session.reconstruction_confirmation_pending
+        assert server.roots[0] is server_root
+        assert cast(SomeModelInTestServerSession, server_root).value == 10
+        assert session.connection_count == 0
+
+        assert await connection.handle(reconstruct_complete()) is None
+        assert [message.msgtype for message in socket.messages] == ["OK"]
+        assert not session.reconstruction_in_progress
+        assert session._session_callbacks_started
+        assert session.connection_count == 1
+    finally:
+        executor.shutdown()
+
+async def test_reconstruction_applies_journaled_patch_before_confirmation() -> None:
+    def make_document(value: int) -> Document:
+        from bokeh.util.serialization import session_model_ids
+        with session_model_ids("some-id"):
+            document = Document()
+            document.add_root(SomeModelInTestServerSession(value=value))
+            return document
+
+    client = make_document(10)
+    snapshot = reconstruct_doc(client)
+    events = []
+    client.on_change(events.append)
+    cast(SomeModelInTestServerSession, client.roots[0]).value = 11
+    patch = patch_doc(events)
+    server = make_document(1)
+    session = bss.ServerSession("some-id", server, reconstruction_pending=True)
+    observed_on_activation: list[int] = []
+    start_callbacks = session._start_session_callbacks
+    def observe_and_start_callbacks() -> None:
+        observed_on_activation.append(cast(SomeModelInTestServerSession, server.roots[0]).value)
+        start_callbacks()
+    session._start_session_callbacks = observe_and_start_callbacks
+    connection = ServerConnection(RecordingSocket(), session, subscribe_session=False)
+    assert session.claim_reconstruction(connection)
+
+    snapshot_reply = await connection.handle(snapshot)
+    patch_reply = await connection.handle(patch)
+    assert snapshot_reply is not None and snapshot_reply.msgtype == "OK"
+    assert patch_reply is not None and patch_reply.msgtype == "OK"
+    assert cast(SomeModelInTestServerSession, server.roots[0]).value == 11
+    assert await connection.handle(reconstruct_complete()) is None
+    assert observed_on_activation == [11]
+
+async def test_reconstruction_returns_callback_derived_changes_during_journal_replay() -> None:
+    def make_document(value: int) -> Document:
+        from bokeh.util.serialization import session_model_ids
+        with session_model_ids("some-id"):
+            document = Document()
+            document.add_root(SomeModelInTestServerSession(value=value))
+            return document
+
+    client = make_document(10)
+    server = make_document(1)
+    session = bss.ServerSession("some-id", server, reconstruction_pending=True)
+    socket = RecordingSocket()
+    connection = ServerConnection(socket, session, subscribe_session=False)
+    assert session.claim_reconstruction(connection)
+    assert (await connection.handle(reconstruct_doc(client))) is not None
+    await connection.handle(pull_doc_req())
+    replace_document(socket.messages[-1], client)
+    server_root = cast(SomeModelInTestServerSession, server.roots[0])
+    server_root.on_change("value", lambda _attr, _old, new: setattr(server_root, "derived", new * 2))
+
+    events = []
+    client.on_change(events.append)
+    cast(SomeModelInTestServerSession, client.roots[0]).value = 11
+    reply = await connection.handle(patch_doc(events))
+
+    assert reply is not None and reply.msgtype == "OK"
+    derived_patch = socket.messages[-1]
+    assert derived_patch.msgtype == "PATCH-DOC"
+    apply_patch(derived_patch, client)
+    assert cast(SomeModelInTestServerSession, client.roots[0]).derived == 22
+    assert server_root.derived == 22
+    assert await connection.handle(reconstruct_complete()) is None
+
+async def test_reconstruction_decline_activates_fresh_document_after_confirmation() -> None:
+    document = Document()
+    session = bss.ServerSession("some-id", document, reconstruction_pending=True)
+    socket = RecordingSocket()
+    connection = ServerConnection(socket, session, subscribe_session=False)
+    assert session.claim_reconstruction(connection)
+
+    reply = await connection.handle(reconstruct_decline())
+    assert reply is not None and reply.msgtype == "OK"
+    assert session.reconstruction_confirmation_pending
+    assert await connection.handle(reconstruct_complete()) is None
+    assert session.connection_count == 1
+
+async def test_reconstruction_completion_cancels_timeout_before_reply_write() -> None:
+    session = bss.ServerSession(
+        "some-id",
+        Document(),
+        reconstruction_pending=True,
+        reconstruction_timeout_seconds=0.05,
+    )
+    socket = RecordingSocket(block_first=True)
+    connection = ServerConnection(socket, session, subscribe_session=False)
+    assert session.claim_reconstruction(connection)
+    assert (await connection.handle(reconstruct_decline())) is not None
+
+    completion = asyncio.create_task(connection.handle(reconstruct_complete()))
+    await asyncio.wait_for(socket.started.wait(), 1)
+    await asyncio.sleep(0.06)
+
+    assert not session.expiration_requested
+    assert not session.reconstruction_in_progress
+    socket.release.set()
+    assert await completion is None
+
+def test_reconstruction_claim_is_released_on_disconnect() -> None:
+    session = bss.ServerSession("some-id", Document(), reconstruction_pending=True)
+    first = ServerConnection(RecordingSocket(), session, subscribe_session=False)
+    second = ServerConnection(RecordingSocket(), session, subscribe_session=False)
+
+    assert session.claim_reconstruction(first)
+    assert session.expiration_blocked
+    assert not session.claim_reconstruction(second)
+    first.detach_session()
+    assert not session.expiration_blocked
+    assert session.claim_reconstruction(second)
+
+def test_reconstruction_signature_is_available_when_snapshot_limit_is_lower_than_server_graph() -> None:
+    document = Document()
+    document.add_root(SomeModelInTestServerSession())
+    document.add_root(SomeModelInTestServerSession())
+    session = bss.ServerSession(
+        "some-id",
+        document,
+        reconstruction_pending=True,
+        reconstruction_max_models=1,
+    )
+
+    assert len(session.reconstruction_signature) == 64
 
 #-----------------------------------------------------------------------------
 # Dev API

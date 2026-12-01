@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import threading
+from typing import Any, cast
 from unittest.mock import Mock
 
 import pytest
@@ -18,6 +19,7 @@ from bokeh.application import Application
 from bokeh.application.handlers.function import FunctionHandler
 from bokeh.io import curdoc
 from bokeh.models import Div
+from bokeh.protocol.exceptions import SessionReconstructionError
 from bokeh.server.core import BokehServerCore, SessionError
 from bokeh.server.request import Cookie, Headers, ServerRequest
 from bokeh.util.asyncio import _AsyncPeriodic
@@ -377,7 +379,6 @@ async def test_cookie_header_is_removed_case_insensitively_from_token() -> None:
     finally:
         await core.stop()
 
-
 async def test_create_session_rejects_invalid_header_token_payload(monkeypatch: pytest.MonkeyPatch) -> None:
     core = BokehServerCore(Application())
     request = ServerRequest(
@@ -397,7 +398,6 @@ async def test_create_session_rejects_invalid_header_token_payload(monkeypatch: 
             await core.create_session(core.applications["/"], request)
     finally:
         await core.stop()
-
 
 def test_log_stats_only_logs_changes(caplog: pytest.LogCaptureFixture) -> None:
     core = BokehServerCore(Application())
@@ -420,3 +420,100 @@ def test_log_stats_only_logs_changes(caplog: pytest.LogCaptureFixture) -> None:
 
         core._log_stats()
         assert logged() == []
+
+
+async def test_reconstruction_uses_repeatable_model_ids_across_servers() -> None:
+    def modify_document(doc) -> None:
+        doc.add_root(Div(text="fresh"))
+
+    first = BokehServerCore(
+        Application(FunctionHandler(modify_document)),
+        client_session_reconstruction=True,
+    )
+    second = BokehServerCore(
+        Application(FunctionHandler(modify_document)),
+        client_session_reconstruction=True,
+    )
+    await first.start()
+    await second.start()
+    try:
+        first_session = await first.applications["/"].create_session_if_needed("session")
+        second_session = await second.applications["/"].create_session_if_needed("session", reconstruct=True)
+
+        assert first_session.document.roots[0].id == second_session.document.roots[0].id
+        assert second_session.reconstruction_pending
+        assert cast(Any, second_session.document.session_context).reconstructing
+    finally:
+        await first.stop()
+        await second.stop()
+
+
+async def test_application_can_observe_reconstruction_during_initialization() -> None:
+    observed: list[bool] = []
+
+    def modify_document(doc) -> None:
+        observed.append(doc.session_context.reconstructing)
+
+    core = BokehServerCore(
+        Application(FunctionHandler(modify_document)),
+        client_session_reconstruction=True,
+    )
+    await core.start()
+    try:
+        await core.applications["/"].create_session_if_needed("session", reconstruct=True)
+
+        assert observed == [True]
+    finally:
+        await core.stop()
+
+
+async def test_reconstruction_admission_limit_is_shared_across_applications() -> None:
+    core = BokehServerCore(
+        {"/first": Application(), "/second": Application()},
+        client_session_reconstruction=True,
+        session_reconstruction_max_concurrent=1,
+    )
+    await core.start()
+    try:
+        first = await core.applications["/first"].create_session_if_needed("first", reconstruct=True)
+        with pytest.raises(SessionReconstructionError) as error:
+            await core.applications["/second"].create_session_if_needed("second", reconstruct=True)
+        assert error.value.code == "busy"
+
+        first_connection = cast(Any, object())
+        assert first.claim_reconstruction(first_connection)
+        first.unsubscribe(first_connection)
+        second = await core.applications["/second"].create_session_if_needed("second", reconstruct=True)
+        assert second.reconstruction_pending
+        second_connection = cast(Any, object())
+        assert second.claim_reconstruction(second_connection)
+        second.unsubscribe(second_connection)
+    finally:
+        await core.stop()
+
+
+async def test_reconstruction_request_is_ignored_when_disabled() -> None:
+    core = BokehServerCore(Application(), client_session_reconstruction=False)
+    await core.start()
+    try:
+        session = await core.applications["/"].create_session_if_needed("session", reconstruct=True)
+
+        assert not session.reconstruction_in_progress
+    finally:
+        await core.stop()
+
+
+@pytest.mark.parametrize("max_models", [0, -1])
+def test_reconstruction_model_limit_must_be_positive(max_models: int) -> None:
+    with pytest.raises(ValueError, match="session_reconstruction_max_models"):
+        BokehServerCore(Application(), session_reconstruction_max_models=max_models)
+
+
+@pytest.mark.parametrize(("option", "value"), [
+    ("session_reconstruction_max_bytes", 0),
+    ("session_reconstruction_timeout_seconds", 0),
+    ("session_reconstruction_max_concurrent", 0),
+])
+def test_reconstruction_resource_limits_must_be_positive(option: str, value: int) -> None:
+    with pytest.raises(ValueError, match=option):
+        BokehServerCore(Application(), **{option: value})

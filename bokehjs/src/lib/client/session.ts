@@ -9,7 +9,12 @@ import {SyncPolicyQueue} from "core/util/sync_policy"
 import type {SyncPolicyKind} from "core/util/sync_policy"
 
 export type OkMsg = Message<void>
-export type ErrorMsg = Message<{text: string, traceback: string | null}>
+export type ErrorMsg = Message<{
+  text: string
+  traceback: string | null
+  reconstruction_code?: string
+  reconstruction_fallback?: boolean
+}>
 export type PatchMsg = Message<Patch>
 
 type SessionSyncQueueKey = readonly [
@@ -194,6 +199,9 @@ export class ClientSession {
     const patch = this.document.create_json_patch(events)
 
     const message = Message.create("PATCH-DOC", patch)
+    if (this._connection.queue_reconstruction_patch(message)) {
+      return
+    }
     this._connection.send(message)
   }
 

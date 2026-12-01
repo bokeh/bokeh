@@ -340,6 +340,11 @@ class SessionContext(metaclass=ABCMeta):
         return self._server_context
 
     @property
+    def reconstructing(self) -> bool:
+        '''Whether this session is being initialized for client reconstruction.'''
+        return False
+
+    @property
     @abstractmethod
     def document(self) -> Document:
         ''' The document associated with this session context.
