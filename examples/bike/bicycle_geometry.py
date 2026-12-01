@@ -50,15 +50,14 @@ from bokeh.models import (
     Column,
     ColumnDataSource,
     CustomJS,
-    DataTable,
     HoverTool,
     LinearAxis,
     NormalHead,
     Range1d,
     Select,
-    StringFormatter,
     Switch,
-    TableColumn,
+    VirtualColumn,
+    VirtualTable,
 )
 from bokeh.plotting import figure
 
@@ -969,13 +968,13 @@ def make_plot() -> Column:
     # labels and guides.
     sources["table"].selected.indices = list(range(len(generic["table"]["key"])))
     sources["table"].selected.js_on_change("indices", callback)
-    table = DataTable(
+    table = VirtualTable(
         source=sources["table"],
         columns=[
-            TableColumn(field="name", title="Parameter", formatter=StringFormatter(text_color="color")),
-            TableColumn(field="value", title="Value", width=90, formatter=StringFormatter(text_color="color")),
+            VirtualColumn(field="name", title="Parameter", text_color="color"),
+            VirtualColumn(field="value", title="Value", width=90, text_color="color"),
         ],
-        selectable="checkbox", index_position=None, sortable=False,
+        selectable="checkbox", sortable=False,
         width=300, height=frame_height,
     )
 
