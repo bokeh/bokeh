@@ -10,6 +10,9 @@
   display: flex;
   flex-direction: column;
   flex-wrap: nowrap;
+
+  // transparent in light color schemes, opaque in dark ones
+  background-color: var(--inherit-background-color);
 }
 
 .bk-outer {
@@ -21,6 +24,7 @@
 
   border: var(--border);
   border-radius: var(--border-radius);
+  background-color: var(--background-color);
   color: var(--inherit-color);
 }
 
