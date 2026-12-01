@@ -13,6 +13,7 @@ import {isArray} from "core/util/types"
 import {unreachable} from "core/util/assert"
 import type {Glyph} from "../../glyphs/glyph"
 import type {XYGlyph} from "../../glyphs/xy_glyph"
+import type {Scale} from "../../scales/scale"
 import {ColumnarDataSource} from "../../sources/columnar_data_source"
 import type {GlyphRenderer} from "../../renderers/glyph_renderer"
 import {GestureTool, GestureToolView} from "../gestures/gesture_tool"
@@ -132,16 +133,23 @@ export abstract class EditToolView extends GestureToolView<XYPlotView> {
       return
     }
     const [bx, by] = this._basepoint
-    // Clamp the pointer to the frame. Otherwise the base point would keep
-    // following the cursor outside of the frame while the points stay put,
-    // leaving them permanently offset from the cursor once it comes back.
+
+    let dsx = ev.sx - bx
+    let dsy = ev.sy - by
+
+    const move_x = dim == "width" || dim == "both"
+    const move_y = dim == "height" || dim == "both"
     const {x0, x1, y0, y1} = this.plot_view.frame.bbox
-    const sx = Math.min(Math.max(ev.sx, x0), x1)
-    const sy = Math.min(Math.max(ev.sy, y0), y1)
-    // Apply the movement in screen space, so that it is correct for
-    // non-linear (e.g. log) scales, where a constant data-space delta does
-    // not correspond to a constant on-screen displacement.
-    const [dsx, dsy] = [sx - bx, sy - by]
+
+    type Target = {
+      cds: ColumnarDataSource
+      x_scale: Scale
+      y_scale: Scale
+      xcol: number[] | null
+      ycol: number[] | null
+    }
+
+    const targets: Target[] = []
     for (const renderer of renderers) {
       const renderer_view = this.plot_view.views.find_one(renderer)
       if (renderer_view == null) {
@@ -154,19 +162,46 @@ export abstract class EditToolView extends GestureToolView<XYPlotView> {
       const data = dict(cds.data)
       const xkey = isField(glyph.x) ? glyph.x.field : null
       const ykey = isField(glyph.y) ? glyph.y.field : null
+      const xcol = xkey != null && move_x ? (data.get(xkey) ?? []) as number[] : null
+      const ycol = ykey != null && move_y ? (data.get(ykey) ?? []) as number[] : null
+      targets.push({cds, x_scale, y_scale, xcol, ycol})
+    }
+
+    // Limit the movement so that no selected point can leave the frame. This
+    // keeps points from being clipped away, and (together with only consuming
+    // the applied movement below) keeps them aligned with the cursor when it
+    // returns from outside of the frame. A point that is already outside of
+    // the frame is still free to move back in.
+    for (const {x_scale, y_scale, xcol, ycol, cds} of targets) {
       for (const index of cds.selected.indices) {
-        if (xkey != null && (dim == "width" || dim == "both")) {
-          const column = (data.get(xkey) ?? []) as number[]
-          column[index] = x_scale.invert(x_scale.compute(column[index]) + dsx)
+        if (xcol != null) {
+          const sx = x_scale.compute(xcol[index])
+          if (isFinite(sx)) {
+            dsx = Math.min(Math.max(dsx, Math.min(x0 - sx, 0)), Math.max(x1 - sx, 0))
+          }
         }
-        if (ykey != null && (dim == "height" || dim == "both")) {
-          const column = (data.get(ykey) ?? []) as number[]
-          column[index] = y_scale.invert(y_scale.compute(column[index]) + dsy)
+        if (ycol != null) {
+          const sy = y_scale.compute(ycol[index])
+          if (isFinite(sy)) {
+            dsy = Math.min(Math.max(dsy, Math.min(y0 - sy, 0)), Math.max(y1 - sy, 0))
+          }
+        }
+      }
+    }
+
+    for (const {cds, x_scale, y_scale, xcol, ycol} of targets) {
+      for (const index of cds.selected.indices) {
+        if (xcol != null) {
+          xcol[index] = x_scale.invert(x_scale.compute(xcol[index]) + dsx)
+        }
+        if (ycol != null) {
+          ycol[index] = y_scale.invert(y_scale.compute(ycol[index]) + dsy)
         }
       }
       cds.change.emit()
     }
-    this._basepoint = [sx, sy]
+
+    this._basepoint = [bx + dsx, by + dsy]
   }
 
   _pad_empty_columns(cds: ColumnarDataSource, coord_columns: (string | null)[]): void {
