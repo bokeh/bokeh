@@ -125,5 +125,5 @@ export abstract class ZoomBaseTool extends PlotActionTool {
     return this._get_dim_tooltip(this.dimensions)
   }
 
-  abstract readonly maintain_focus: boolean
+  abstract maintain_focus: boolean
 }
