@@ -17,6 +17,8 @@
 
 .bk-outer {
   position: relative;
+  // fill the widget, e.g. when its height is fixed or with `height_policy="max"`
+  flex: 1 1 auto;
 
   display: flex;
   flex-direction: row;
@@ -46,6 +48,7 @@
   display: flex;
   flex-direction: row;
   flex-wrap: nowrap;
+  align-items: center;
 
   padding: var(--padding-vertical) var(--padding-horizontal);
 }
@@ -165,8 +168,13 @@ textarea.bk-input {
 }
 // let text area follow the size of the (resized) widget
 .bk-outer:has(textarea.bk-input) {
-  flex: 1 1 auto;
   min-height: 0;
+}
+// multi-line inputs fill the box
+select[multiple], select[size], textarea {
+  &.bk-input {
+    align-self: stretch;
+  }
 }
 select[multiple], select[size] {
   &.bk-input {
@@ -198,6 +206,7 @@ select[multiple], select[size] {
 .bk-buttons {
   position: relative;
   flex: 0 0 auto;
+  align-self: stretch;
   display: flex;
   flex-direction: column;
   // span the full height of the input box, flush with its right edge
