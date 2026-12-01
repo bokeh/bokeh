@@ -1871,7 +1871,7 @@ class HSpan(Glyph, LineGlyph):
 
     __example__ = "examples/reference/models/HSpan.py"
 
-    _args = ("y")
+    _args = ("y",)
 
     y = NumberSpec(default=field("y"), help="""
     The y-coordinates of the spans.
@@ -1886,7 +1886,7 @@ class VSpan(Glyph, LineGlyph):
 
     __example__ = "examples/reference/models/VSpan.py"
 
-    _args = ("x")
+    _args = ("x",)
 
     x = NumberSpec(default=field("x"), help="""
     The x-coordinates of the spans.

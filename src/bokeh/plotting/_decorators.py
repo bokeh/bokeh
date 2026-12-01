@@ -42,11 +42,17 @@ __all__ = (
 # Dev API
 #-----------------------------------------------------------------------------
 
-type GlyphFunction = Callable[..., Any]
-type GlyphMethodDecorator = Callable[[GlyphFunction], GlyphFunction]
+type GlyphPreprocessor = Callable[[dict[str, Any]], None]
 
-def glyph_method(glyphclass: Any) -> GlyphMethodDecorator:
-    def decorator(func: GlyphFunction) -> GlyphFunction:
+def glyph_method[F: Callable[..., Any]](glyphclass: Any, *, preprocess: GlyphPreprocessor | None = None) -> Callable[[F], F]:
+    ''' Replace a method with one that creates a renderer for ``glyphclass``.
+
+    The decorated method only provides the typed signature and extra docs;
+    its body is never called. ``preprocess``, if given, can adjust the keyword
+    arguments (including positional arguments mapped to their names) before
+    the renderer is created.
+    '''
+    def decorator(func: F) -> F:
         parameters = cast(list[ParameterSpec], glyphclass.parameters())
 
         sigparams = [Parameter("self", Parameter.POSITIONAL_OR_KEYWORD)] + [x[0] for x in parameters] + [Parameter("kwargs", Parameter.VAR_KEYWORD)]
@@ -54,9 +60,11 @@ def glyph_method(glyphclass: Any) -> GlyphMethodDecorator:
         @wraps(func)
         def wrapped(self: Any, *args: Any, **kwargs: Any) -> Any:
             if len(args) > len(glyphclass._args):
-                raise TypeError(f"{func.__name__} takes {len(glyphclass._args)} positional argument but {len(args)} were given")
+                raise TypeError(f"{wrapped.__name__} takes {len(glyphclass._args)} positional argument but {len(args)} were given")
             for arg, param in zip(args, sigparams[1:]):
                 kwargs[param.name] = arg
+            if preprocess is not None:
+                preprocess(kwargs)
             if self.coordinates is not None:
                 kwargs.setdefault("coordinates", self.coordinates)
             return create_renderer(glyphclass, self.plot, **kwargs)
@@ -65,7 +73,7 @@ def glyph_method(glyphclass: Any) -> GlyphMethodDecorator:
 
         wrapped.__doc__ = generate_docstring(glyphclass, parameters, func.__doc__)
 
-        return wrapped
+        return cast(F, wrapped)
 
     return decorator
 

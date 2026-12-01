@@ -10,8 +10,6 @@
 #-----------------------------------------------------------------------------
 from __future__ import annotations
 
-# pyright: reportReturnType=false
-
 import logging # isort:skip
 log = logging.getLogger(__name__)
 
@@ -28,10 +26,70 @@ from ..models import glyphs
 from ._decorators import glyph_method
 
 if TYPE_CHECKING:
-    from ..core.enums import DimensionType
+    from typing import Literal, Unpack
+
+    from .._specs import (
+        AngleArg,
+        DistanceArg,
+        FloatArg,
+        Image2dArg,
+        Image3dArg,
+        MarkerArg,
+        NullDistanceArg,
+        Number3dArg,
+        NumberArg,
+        NumberSpec,
+        Position1dArg,
+        PositionArg,
+        SizeArg,
+        StringArg,
+    )
+    from ..core.enums import DimensionType, DirectionType as Direction
     from ..models.coordinates import CoordinateMapping
+    from ..models.graphics import Marking
     from ..models.plots import Plot
     from ..models.renderers import GlyphRenderer
+    from .glyph_api_types import (
+        AnnularWedgeArgs,
+        AnnulusArgs,
+        ArcArgs,
+        BezierArgs,
+        BlockArgs,
+        CircleArgs,
+        EllipseArgs,
+        HAreaArgs,
+        HAreaStepArgs,
+        HBarArgs,
+        HexTileArgs,
+        HSpanArgs,
+        HStripArgs,
+        ImageArgs,
+        ImageRGBAArgs,
+        ImageStackArgs,
+        ImageURLArgs,
+        LineArgs,
+        MathMLArgs,
+        MultiLineArgs,
+        MultiPolygonsArgs,
+        NgonArgs,
+        PatchArgs,
+        PatchesArgs,
+        QuadArgs,
+        QuadraticArgs,
+        RayArgs,
+        RectArgs,
+        ScatterArgs,
+        SegmentArgs,
+        StepArgs,
+        TeXArgs,
+        TextArgs,
+        VAreaArgs,
+        VAreaStepArgs,
+        VBarArgs,
+        VSpanArgs,
+        VStripArgs,
+        WedgeArgs,
+    )
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -49,6 +107,26 @@ __all__ = (
 # Dev API
 #-----------------------------------------------------------------------------
 
+_MARKER_SHORTCUTS = {
+    "*"  : "asterisk",
+    "+"  : "cross",
+    "o"  : "circle",
+    "o+" : "circle_cross",
+    "o." : "circle_dot",
+    "ox" : "circle_x",
+    "oy" : "circle_y",
+    "-"  : "dash",
+    "."  : "dot",
+    "v"  : "inverted_triangle",
+    "^"  : "triangle",
+    "^." : "triangle_dot",
+}
+
+def _resolve_marker_shortcut(kwargs: dict[str, Any]) -> None:
+    marker = kwargs.get("marker")
+    if isinstance(marker, str) and marker in _MARKER_SHORTCUTS:
+        kwargs["marker"] = _MARKER_SHORTCUTS[marker]
+
 class GlyphAPI:
     """ Convenience API for bundling glyph renderers. """
 
@@ -65,11 +143,26 @@ class GlyphAPI:
         self._coordinates = coordinates
 
     @glyph_method(glyphs.AnnularWedge)
-    def annular_wedge(self, **kwargs: Any) -> GlyphRenderer:
-        pass
+    def annular_wedge(self,
+        x: PositionArg = "x",
+        y: PositionArg = "y",
+        inner_radius: DistanceArg = "inner_radius",
+        outer_radius: DistanceArg = "outer_radius",
+        start_angle: AngleArg = "start_angle",
+        end_angle: AngleArg = "end_angle",
+        direction: Direction = "anticlock",
+        **kwargs: Unpack[AnnularWedgeArgs],
+    ) -> GlyphRenderer[glyphs.AnnularWedge]:
+        raise NotImplementedError
 
     @glyph_method(glyphs.Annulus)
-    def annulus(self, **kwargs: Any) -> GlyphRenderer:
+    def annulus(self,
+        x: PositionArg = "x",
+        y: PositionArg = "y",
+        inner_radius: DistanceArg = "inner_radius",
+        outer_radius: DistanceArg = "outer_radius",
+        **kwargs: Unpack[AnnulusArgs],
+    ) -> GlyphRenderer[glyphs.Annulus]:
         """
 Examples:
 
@@ -84,11 +177,20 @@ Examples:
         show(plot)
 
 """
+        raise NotImplementedError
 
-    def arrow(self, x_start: Any = "x_start", y_start: Any = "y_start",
-            x_end: Any = "x_end", y_end: Any = "y_end", *,
-            start: Any = None, end: Any = "auto", start_inset: Any = 0, end_inset: Any = 0,
-            **kwargs: Any) -> GlyphRenderer:
+    def arrow(self,
+        x_start: PositionArg = "x_start",
+        y_start: PositionArg = "y_start",
+        x_end: PositionArg = "x_end",
+        y_end: PositionArg = "y_end",
+        *,
+        start: Marking | None = None,
+        end: Marking | Literal["auto"] | None = "auto",
+        start_inset: NumberSpec = 0,
+        end_inset: NumberSpec = 0,
+        **kwargs: Unpack[SegmentArgs],
+    ) -> GlyphRenderer[glyphs.Segment]:
         """Configure and add arrows to this figure.
 
         Arrows are rendered as :class:`~bokeh.models.glyphs.Segment` glyphs
@@ -126,8 +228,19 @@ Examples:
             renderer.add_path_marking(end, at="end", inset=end_inset)
         return renderer
 
-    def quiver(self, x: Any, y: Any, u: Any, v: Any, *,
-            scale: float = 1, **kwargs: Any) -> GlyphRenderer:
+    def quiver(self,
+        x: NumberArg,
+        y: NumberArg,
+        u: NumberArg,
+        v: NumberArg,
+        *,
+        scale: float = 1,
+        start: Marking | None = None,
+        end: Marking | Literal["auto"] | None = "auto",
+        start_inset: NumberSpec = 0,
+        end_inset: NumberSpec = 0,
+        **kwargs: Unpack[SegmentArgs],
+    ) -> GlyphRenderer[glyphs.Segment]:
         """Draw a vector field with arrows anchored at their tails.
 
         For each point ``(x, y)``, the components ``(u, v)`` define
@@ -143,24 +256,39 @@ Examples:
             from ..core.property.vectorization import Expr
             from ..models.expressions import Stack
 
-            if not all(isinstance(column, str) for column in (x, y, u, v)):
+            if not (isinstance(x, str) and isinstance(y, str) and isinstance(u, str) and isinstance(v, str)):
                 raise ValueError("x, y, u, and v must be column names when a source is supplied")
 
             def endpoint(origin: str, component: str) -> Expr:
                 return Expr(Stack(fields=[origin, component], weights=[1, scale], propagate_missing=True))
 
-            return self.arrow(x, y, endpoint(x, u), endpoint(y, v), **kwargs)
+            return self.arrow(
+                x, y, endpoint(x, u), endpoint(y, v),
+                start=start, end=end, start_inset=start_inset, end_inset=end_inset,
+                **kwargs,
+            )
 
         import numpy as np
 
-        x, y, u, v = (np.asarray(values, dtype=float) for values in (x, y, u, v))
-        if x.ndim != 1 or any(values.shape != x.shape for values in (y, u, v)):
+        xs, ys, us, vs = (np.asarray(values, dtype=float) for values in (x, y, u, v))
+        if xs.ndim != 1 or any(values.shape != xs.shape for values in (ys, us, vs)):
             raise ValueError("x, y, u, and v must be equally sized one-dimensional arrays")
 
-        return self.arrow(x, y, x + scale*u, y + scale*v, **kwargs)
+        return self.arrow(
+            xs, ys, xs + scale*us, ys + scale*vs,
+            start=start, end=end, start_inset=start_inset, end_inset=end_inset,
+            **kwargs,
+        )
 
-    def whisker(self, base: Any = "base", lower: Any = "lower", upper: Any = "upper", *,
-            dimension: DimensionType = "height", cap_size: Any = 10, **kwargs: Any) -> GlyphRenderer:
+    def whisker(self,
+        base: PositionArg = "base",
+        lower: PositionArg = "lower",
+        upper: PositionArg = "upper",
+        *,
+        dimension: DimensionType = "height",
+        cap_size: NumberSpec = 10,
+        **kwargs: Unpack[SegmentArgs],
+    ) -> GlyphRenderer[glyphs.Segment]:
         """Draw data-coordinate intervals with perpendicular caps.
 
         For vertical whiskers, ``base`` gives the x-coordinates and ``lower``
@@ -181,7 +309,7 @@ Examples:
         literal_base = kwargs.get("source") is None and isinstance(base, Iterable) and not isinstance(base, (str, dict))
         if dimension == "height":
             renderer = self.segment(base, lower, "x0" if literal_base else base, upper, **kwargs)
-            angle = 0
+            angle = 0.0
         else:
             renderer = self.segment(lower, base, upper, "y0" if literal_base else base, **kwargs)
             angle = -pi/2
@@ -190,16 +318,39 @@ Examples:
         return renderer
 
     @glyph_method(glyphs.Arc)
-    def arc(self, *args: Any, **kwargs: Any) -> GlyphRenderer:
-        pass
+    def arc(self,
+        x: PositionArg = "x",
+        y: PositionArg = "y",
+        radius: DistanceArg = "radius",
+        start_angle: AngleArg = "start_angle",
+        end_angle: AngleArg = "end_angle",
+        direction: Direction = "anticlock",
+        **kwargs: Unpack[ArcArgs],
+    ) -> GlyphRenderer[glyphs.Arc]:
+        raise NotImplementedError
 
 
     @glyph_method(glyphs.Bezier)
-    def bezier(self, *args: Any, **kwargs: Any) -> GlyphRenderer:
-        pass
+    def bezier(self,
+        x0: PositionArg = "x0",
+        y0: PositionArg = "y0",
+        x1: PositionArg = "x1",
+        y1: PositionArg = "y1",
+        cx0: PositionArg = "cx0",
+        cy0: PositionArg = "cy0",
+        cx1: PositionArg = "cx1",
+        cy1: PositionArg = "cy1",
+        **kwargs: Unpack[BezierArgs],
+    ) -> GlyphRenderer[glyphs.Bezier]:
+        raise NotImplementedError
 
     @glyph_method(glyphs.Circle)
-    def circle(self, *args: Any, **kwargs: Any) -> GlyphRenderer:
+    def circle(self,
+        x: PositionArg = "x",
+        y: PositionArg = "y",
+        radius: DistanceArg = "radius",
+        **kwargs: Unpack[CircleArgs],
+    ) -> GlyphRenderer[glyphs.Circle]:
         """ Configure and add :class:`~bokeh.models.glyphs.Circle` glyphs to this figure.
 
         Args:
@@ -229,9 +380,16 @@ Examples:
                 show(plot)
 
         """
+        raise NotImplementedError
 
     @glyph_method(glyphs.Block)
-    def block(self, *args: Any, **kwargs: Any) -> GlyphRenderer:
+    def block(self,
+        x: PositionArg = "x",
+        y: PositionArg = "y",
+        width: DistanceArg = 1,
+        height: DistanceArg = 1,
+        **kwargs: Unpack[BlockArgs],
+    ) -> GlyphRenderer[glyphs.Block]:
         """
 Examples:
 
@@ -245,9 +403,15 @@ Examples:
         show(plot)
 
 """
+        raise NotImplementedError
 
     @glyph_method(glyphs.HArea)
-    def harea(self, *args: Any, **kwargs: Any) -> GlyphRenderer:
+    def harea(self,
+        x1: PositionArg = "x1",
+        x2: PositionArg = "x2",
+        y: PositionArg = "y",
+        **kwargs: Unpack[HAreaArgs],
+    ) -> GlyphRenderer[glyphs.HArea]:
         """
 Examples:
 
@@ -262,9 +426,15 @@ Examples:
         show(plot)
 
 """
+        raise NotImplementedError
 
     @glyph_method(glyphs.HAreaStep)
-    def harea_step(self, *args: Any, **kwargs: Any) -> GlyphRenderer:
+    def harea_step(self,
+        x1: PositionArg = "x1",
+        x2: PositionArg = "x2",
+        y: PositionArg = "y",
+        **kwargs: Unpack[HAreaStepArgs],
+    ) -> GlyphRenderer[glyphs.HAreaStep]:
         """
 Examples:
 
@@ -279,9 +449,16 @@ Examples:
         show(plot)
 
 """
+        raise NotImplementedError
 
     @glyph_method(glyphs.HBar)
-    def hbar(self, *args: Any, **kwargs: Any) -> GlyphRenderer:
+    def hbar(self,
+        y: PositionArg = "y",
+        height: DistanceArg = 1,
+        right: PositionArg = "right",
+        left: PositionArg = 0,
+        **kwargs: Unpack[HBarArgs],
+    ) -> GlyphRenderer[glyphs.HBar]:
         """
 Examples:
 
@@ -295,9 +472,13 @@ Examples:
         show(plot)
 
 """
+        raise NotImplementedError
 
     @glyph_method(glyphs.HSpan)
-    def hspan(self, *args: Any, **kwargs: Any) -> GlyphRenderer:
+    def hspan(self,
+        y: PositionArg = "y",
+        **kwargs: Unpack[HSpanArgs],
+    ) -> GlyphRenderer[glyphs.HSpan]:
         """
 Examples:
 
@@ -311,9 +492,14 @@ Examples:
         show(plot)
 
 """
+        raise NotImplementedError
 
     @glyph_method(glyphs.HStrip)
-    def hstrip(self, *args: Any, **kwargs: Any) -> GlyphRenderer:
+    def hstrip(self,
+        y0: PositionArg = "y0",
+        y1: PositionArg = "y1",
+        **kwargs: Unpack[HStripArgs],
+    ) -> GlyphRenderer[glyphs.HStrip]:
         """
 Examples:
 
@@ -327,9 +513,17 @@ Examples:
         show(plot)
 
 """
+        raise NotImplementedError
 
     @glyph_method(glyphs.Ellipse)
-    def ellipse(self, *args: Any, **kwargs: Any) -> GlyphRenderer:
+    def ellipse(self,
+        x: PositionArg = "x",
+        y: PositionArg = "y",
+        width: DistanceArg = "width",
+        height: DistanceArg = "height",
+        angle: AngleArg = 0.0,
+        **kwargs: Unpack[EllipseArgs],
+    ) -> GlyphRenderer[glyphs.Ellipse]:
         """
 Examples:
 
@@ -344,9 +538,14 @@ Examples:
         show(plot)
 
 """
+        raise NotImplementedError
 
     @glyph_method(glyphs.HexTile)
-    def hex_tile(self, *args: Any, **kwargs: Any) -> GlyphRenderer:
+    def hex_tile(self,
+        q: NumberArg = "q",
+        r: NumberArg = "r",
+        **kwargs: Unpack[HexTileArgs],
+    ) -> GlyphRenderer[glyphs.HexTile]:
         """
 Examples:
 
@@ -360,9 +559,18 @@ Examples:
         show(plot)
 
 """
+        raise NotImplementedError
 
     @glyph_method(glyphs.Image)
-    def image(self, *args: Any, **kwargs: Any) -> GlyphRenderer:
+    def image(self,
+        image: Image2dArg = "image",
+        x: PositionArg = "x",
+        y: PositionArg = "y",
+        dw: DistanceArg = "dw",
+        dh: DistanceArg = "dh",
+        dilate: bool = False,
+        **kwargs: Unpack[ImageArgs],
+    ) -> GlyphRenderer[glyphs.Image]:
         """
 .. note::
     If both ``palette`` and ``color_mapper`` are passed, a ``ValueError``
@@ -370,27 +578,58 @@ Examples:
     palette will be used as a default.
 
 """
+        raise NotImplementedError
 
     @glyph_method(glyphs.ImageRGBA)
-    def image_rgba(self, *args: Any, **kwargs: Any) -> GlyphRenderer:
+    def image_rgba(self,
+        image: Image2dArg = "image",
+        x: PositionArg = "x",
+        y: PositionArg = "y",
+        dw: DistanceArg = "dw",
+        dh: DistanceArg = "dh",
+        dilate: bool = False,
+        **kwargs: Unpack[ImageRGBAArgs],
+    ) -> GlyphRenderer[glyphs.ImageRGBA]:
         """
 .. note::
     The ``image_rgba`` method accepts images as a two-dimensional array of RGBA
     values (encoded as 32-bit integers).
 
 """
+        raise NotImplementedError
 
     @glyph_method(glyphs.ImageStack)
-    def image_stack(self, *args: Any, **kwargs: Any) -> GlyphRenderer:
-        pass
+    def image_stack(self,
+        image: Image3dArg = "image",
+        x: PositionArg = "x",
+        y: PositionArg = "y",
+        dw: DistanceArg = "dw",
+        dh: DistanceArg = "dh",
+        dilate: bool = False,
+        **kwargs: Unpack[ImageStackArgs],
+    ) -> GlyphRenderer[glyphs.ImageStack]:
+        raise NotImplementedError
 
     @glyph_method(glyphs.ImageURL)
-    def image_url(self, *args: Any, **kwargs: Any) -> GlyphRenderer:
-        pass
+    def image_url(self,
+        url: StringArg = "url",
+        x: PositionArg = "x",
+        y: PositionArg = "y",
+        w: NullDistanceArg = "w",
+        h: NullDistanceArg = "h",
+        angle: AngleArg = 0,
+        dilate: bool = False,
+        **kwargs: Unpack[ImageURLArgs],
+    ) -> GlyphRenderer[glyphs.ImageURL]:
+        raise NotImplementedError
 
 
     @glyph_method(glyphs.Line)
-    def line(self, *args: Any, **kwargs: Any) -> GlyphRenderer:
+    def line(self,
+        x: PositionArg = "x",
+        y: PositionArg = "y",
+        **kwargs: Unpack[LineArgs],
+    ) -> GlyphRenderer[glyphs.Line]:
         """
 Examples:
 
@@ -404,9 +643,18 @@ Examples:
         show(p)
 
 """
+        raise NotImplementedError
 
     @glyph_method(glyphs.MathMLGlyph)
-    def mathml(self, *args: Any, **kwargs: Any) -> GlyphRenderer:
+    def mathml(self,
+        x: PositionArg = "x",
+        y: PositionArg = "y",
+        text: StringArg = "text",
+        angle: AngleArg = 0,
+        x_offset: FloatArg = 0,
+        y_offset: FloatArg = 0,
+        **kwargs: Unpack[MathMLArgs],
+    ) -> GlyphRenderer[glyphs.MathMLGlyph]:
         """
 Examples:
 
@@ -433,9 +681,14 @@ Examples:
         show(p)
 
 """
+        raise NotImplementedError
 
     @glyph_method(glyphs.MultiLine)
-    def multi_line(self, *args: Any, **kwargs: Any) -> GlyphRenderer:
+    def multi_line(self,
+        xs: Position1dArg = "xs",
+        ys: Position1dArg = "ys",
+        **kwargs: Unpack[MultiLineArgs],
+    ) -> GlyphRenderer[glyphs.MultiLine]:
         """
 .. note::
     For this glyph, the data is not simply an array of scalars, it is an
@@ -454,9 +707,14 @@ Examples:
         show(p)
 
 """
+        raise NotImplementedError
 
     @glyph_method(glyphs.MultiPolygons)
-    def multi_polygons(self, *args: Any, **kwargs: Any) -> GlyphRenderer:
+    def multi_polygons(self,
+        xs: Number3dArg = "xs",
+        ys: Number3dArg = "ys",
+        **kwargs: Unpack[MultiPolygonsArgs],
+    ) -> GlyphRenderer[glyphs.MultiPolygons]:
         """
 .. note::
     For this glyph, the data is not simply an array of scalars, it is a
@@ -475,9 +733,15 @@ Examples:
         show(p)
 
 """
+        raise NotImplementedError
 
     @glyph_method(glyphs.Ngon)
-    def ngon(self, *args: Any, **kwargs: Any) -> GlyphRenderer:
+    def ngon(self,
+        x: PositionArg = "x",
+        y: PositionArg = "y",
+        radius: DistanceArg = "radius",
+        **kwargs: Unpack[NgonArgs],
+    ) -> GlyphRenderer[glyphs.Ngon]:
         """
 Examples:
 
@@ -491,9 +755,14 @@ Examples:
         show(p)
 
 """
+        raise NotImplementedError
 
     @glyph_method(glyphs.Patch)
-    def patch(self, *args: Any, **kwargs: Any) -> GlyphRenderer:
+    def patch(self,
+        x: PositionArg = "x",
+        y: PositionArg = "y",
+        **kwargs: Unpack[PatchArgs],
+    ) -> GlyphRenderer[glyphs.Patch]:
         """
 Examples:
 
@@ -507,9 +776,14 @@ Examples:
         show(p)
 
 """
+        raise NotImplementedError
 
     @glyph_method(glyphs.Patches)
-    def patches(self, *args: Any, **kwargs: Any) -> GlyphRenderer:
+    def patches(self,
+        xs: Position1dArg = "xs",
+        ys: Position1dArg = "ys",
+        **kwargs: Unpack[PatchesArgs],
+    ) -> GlyphRenderer[glyphs.Patches]:
         """
 .. note::
     For this glyph, the data is not simply an array of scalars, it is an
@@ -528,10 +802,17 @@ Examples:
         show(p)
 
 """
+        raise NotImplementedError
 
 
     @glyph_method(glyphs.Quad)
-    def quad(self, *args: Any, **kwargs: Any) -> GlyphRenderer:
+    def quad(self,
+        left: PositionArg = "left",
+        right: PositionArg = "right",
+        top: PositionArg = "top",
+        bottom: PositionArg = "bottom",
+        **kwargs: Unpack[QuadArgs],
+    ) -> GlyphRenderer[glyphs.Quad]:
         """
 Examples:
 
@@ -546,13 +827,28 @@ Examples:
         show(plot)
 
 """
+        raise NotImplementedError
 
     @glyph_method(glyphs.Quadratic)
-    def quadratic(self, *args: Any, **kwargs: Any) -> GlyphRenderer:
-        pass
+    def quadratic(self,
+        x0: PositionArg = "x0",
+        y0: PositionArg = "y0",
+        x1: PositionArg = "x1",
+        y1: PositionArg = "y1",
+        cx: PositionArg = "cx",
+        cy: PositionArg = "cy",
+        **kwargs: Unpack[QuadraticArgs],
+    ) -> GlyphRenderer[glyphs.Quadratic]:
+        raise NotImplementedError
 
     @glyph_method(glyphs.Ray)
-    def ray(self, *args: Any, **kwargs: Any) -> GlyphRenderer:
+    def ray(self,
+        x: PositionArg = "x",
+        y: PositionArg = "y",
+        length: DistanceArg = 0,
+        angle: AngleArg = 0,
+        **kwargs: Unpack[RayArgs],
+    ) -> GlyphRenderer[glyphs.Ray]:
         """
 Examples:
 
@@ -567,9 +863,18 @@ Examples:
         show(plot)
 
 """
+        raise NotImplementedError
 
     @glyph_method(glyphs.Rect)
-    def rect(self, *args: Any, **kwargs: Any) -> GlyphRenderer:
+    def rect(self,
+        x: PositionArg = "x",
+        y: PositionArg = "y",
+        width: DistanceArg = "width",
+        height: DistanceArg = "height",
+        angle: AngleArg = 0.0,
+        dilate: bool = False,
+        **kwargs: Unpack[RectArgs],
+    ) -> GlyphRenderer[glyphs.Rect]:
         """
 Examples:
 
@@ -589,9 +894,14 @@ Examples:
         instead.
 
 """
+        raise NotImplementedError
 
     @glyph_method(glyphs.Step)
-    def step(self, *args: Any, **kwargs: Any) -> GlyphRenderer:
+    def step(self,
+        x: PositionArg = "x",
+        y: PositionArg = "y",
+        **kwargs: Unpack[StepArgs],
+    ) -> GlyphRenderer[glyphs.Step]:
         """
 Examples:
 
@@ -605,9 +915,16 @@ Examples:
         show(plot)
 
 """
+        raise NotImplementedError
 
     @glyph_method(glyphs.Segment)
-    def segment(self, *args: Any, **kwargs: Any) -> GlyphRenderer:
+    def segment(self,
+        x0: PositionArg = "x0",
+        y0: PositionArg = "y0",
+        x1: PositionArg = "x1",
+        y1: PositionArg = "y1",
+        **kwargs: Unpack[SegmentArgs],
+    ) -> GlyphRenderer[glyphs.Segment]:
         """
 Examples:
 
@@ -623,9 +940,18 @@ Examples:
         show(plot)
 
 """
+        raise NotImplementedError
 
     @glyph_method(glyphs.TeXGlyph)
-    def tex(self, *args: Any, **kwargs: Any) -> GlyphRenderer:
+    def tex(self,
+        x: PositionArg = "x",
+        y: PositionArg = "y",
+        text: StringArg = "text",
+        angle: AngleArg = 0,
+        x_offset: FloatArg = 0,
+        y_offset: FloatArg = 0,
+        **kwargs: Unpack[TeXArgs],
+    ) -> GlyphRenderer[glyphs.TeXGlyph]:
         """
 Examples:
 
@@ -639,18 +965,33 @@ Examples:
         show(p)
 
 """
+        raise NotImplementedError
 
     @glyph_method(glyphs.Text)
-    def text(self, *args: Any, **kwargs: Any) -> GlyphRenderer:
+    def text(self,
+        x: PositionArg = "x",
+        y: PositionArg = "y",
+        text: StringArg = "text",
+        angle: AngleArg = 0,
+        x_offset: FloatArg = 0,
+        y_offset: FloatArg = 0,
+        **kwargs: Unpack[TextArgs],
+    ) -> GlyphRenderer[glyphs.Text]:
         """
 .. note::
     The location and angle of the text relative to the ``x``, ``y`` coordinates
     is indicated by the alignment and baseline text properties.
 
 """
+        raise NotImplementedError
 
     @glyph_method(glyphs.VArea)
-    def varea(self, *args: Any, **kwargs: Any) -> GlyphRenderer:
+    def varea(self,
+        x: PositionArg = "x",
+        y1: PositionArg = "y1",
+        y2: PositionArg = "y2",
+        **kwargs: Unpack[VAreaArgs],
+    ) -> GlyphRenderer[glyphs.VArea]:
         """
 Examples:
 
@@ -665,9 +1006,15 @@ Examples:
         show(plot)
 
 """
+        raise NotImplementedError
 
     @glyph_method(glyphs.VAreaStep)
-    def varea_step(self, *args: Any, **kwargs: Any) -> GlyphRenderer:
+    def varea_step(self,
+        x: PositionArg = "x",
+        y1: PositionArg = "y1",
+        y2: PositionArg = "y2",
+        **kwargs: Unpack[VAreaStepArgs],
+    ) -> GlyphRenderer[glyphs.VAreaStep]:
         """
 Examples:
 
@@ -682,9 +1029,16 @@ Examples:
         show(plot)
 
 """
+        raise NotImplementedError
 
     @glyph_method(glyphs.VBar)
-    def vbar(self, *args: Any, **kwargs: Any) -> GlyphRenderer:
+    def vbar(self,
+        x: PositionArg = "x",
+        width: DistanceArg = 1,
+        top: PositionArg = "top",
+        bottom: PositionArg = 0,
+        **kwargs: Unpack[VBarArgs],
+    ) -> GlyphRenderer[glyphs.VBar]:
         """
 Examples:
 
@@ -698,9 +1052,13 @@ Examples:
         show(plot)
 
 """
+        raise NotImplementedError
 
     @glyph_method(glyphs.VSpan)
-    def vspan(self, *args: Any, **kwargs: Any) -> GlyphRenderer:
+    def vspan(self,
+        x: PositionArg = "x",
+        **kwargs: Unpack[VSpanArgs],
+    ) -> GlyphRenderer[glyphs.VSpan]:
         """
 Examples:
 
@@ -714,9 +1072,14 @@ Examples:
         show(plot)
 
 """
+        raise NotImplementedError
 
     @glyph_method(glyphs.VStrip)
-    def vstrip(self, *args: Any, **kwargs: Any) -> GlyphRenderer:
+    def vstrip(self,
+        x0: PositionArg = "x0",
+        x1: PositionArg = "x1",
+        **kwargs: Unpack[VStripArgs],
+    ) -> GlyphRenderer[glyphs.VStrip]:
         """
 Examples:
 
@@ -730,9 +1093,18 @@ Examples:
         show(plot)
 
 """
+        raise NotImplementedError
 
     @glyph_method(glyphs.Wedge)
-    def wedge(self, *args: Any, **kwargs: Any) -> GlyphRenderer:
+    def wedge(self,
+        x: PositionArg = "x",
+        y: PositionArg = "y",
+        radius: DistanceArg = "radius",
+        start_angle: AngleArg = "start_angle",
+        end_angle: AngleArg = "end_angle",
+        direction: Direction = "anticlock",
+        **kwargs: Unpack[WedgeArgs],
+    ) -> GlyphRenderer[glyphs.Wedge]:
         """
 Examples:
 
@@ -747,12 +1119,17 @@ Examples:
         show(plot)
 
 """
+        raise NotImplementedError
 
-    @glyph_method(glyphs.Scatter)
-    def _scatter(self, *args: Any, **kwargs: Any) -> GlyphRenderer:
-        pass
-
-    def scatter(self, *args: Any, **kwargs: Any) -> GlyphRenderer:
+    @glyph_method(glyphs.Scatter, preprocess=_resolve_marker_shortcut)
+    def scatter(self,
+        x: PositionArg = "x",
+        y: PositionArg = "y",
+        size: SizeArg = 4,
+        angle: AngleArg = 0.0,
+        marker: MarkerArg = "circle",
+        **kwargs: Unpack[ScatterArgs],
+    ) -> GlyphRenderer[glyphs.Scatter]:
         ''' Creates a scatter plot of the given x and y items.
 
         Args:
@@ -784,28 +1161,7 @@ Examples:
             trade-off made in the interests of performance.
 
         '''
-        marker_type = kwargs.pop("marker", "circle")
-
-        if isinstance(marker_type, str) and marker_type in _MARKER_SHORTCUTS:
-            marker_type = _MARKER_SHORTCUTS[marker_type]
-
-        return self._scatter(*args, marker=marker_type, **kwargs)
-
-
-_MARKER_SHORTCUTS = {
-    "*"  : "asterisk",
-    "+"  : "cross",
-    "o"  : "circle",
-    "o+" : "circle_cross",
-    "o." : "circle_dot",
-    "ox" : "circle_x",
-    "oy" : "circle_y",
-    "-"  : "dash",
-    "."  : "dot",
-    "v"  : "inverted_triangle",
-    "^"  : "triangle",
-    "^." : "triangle_dot",
-}
+        raise NotImplementedError
 
 #-----------------------------------------------------------------------------
 # Private API
