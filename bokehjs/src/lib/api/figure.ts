@@ -66,6 +66,8 @@ const _default_alpha = 1.0
 export type AxisType = "auto" | "linear" | "datetime" | "timedelta" | "log" | "mercator" | null
 export type AxisLocation = Location | null
 
+// The plotting API's `Figure` takes construction options, which aren't model properties.
+/* oxlint-disable bokeh/model-structure */
 export namespace Figure {
   export type Attrs = Omit<XYPlot.Attrs, "x_range" | "y_range"> & {
     x_range: Range | [number, number] | ArrayLike<string>
@@ -112,6 +114,7 @@ export class SubFigure extends GlyphAPI {
 
 export interface Figure extends GlyphAPI {}
 export class Figure extends BaseFigure {
+/* oxlint-enable bokeh/model-structure */
   private readonly _figure_options: {
     x_axis_type: AxisType
     y_axis_type: AxisType

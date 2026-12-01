@@ -180,7 +180,7 @@ export class ScientificFormatter extends StringFormatter {
       power_limit_low:  [ Float, -3 ],
     }))
 
-    this.override<NumberFormatter.Props>({
+    this.override<ScientificFormatter.Props>({
       nan_format: "-",
       null_format: "-",
     })
@@ -311,7 +311,7 @@ export class DateFormatter extends StringFormatter {
       format: [ Str, "ISO-8601" ],
     }))
 
-    this.override<NumberFormatter.Props>({
+    this.override<DateFormatter.Props>({
       nan_format: "-",
       null_format: "-",
     })

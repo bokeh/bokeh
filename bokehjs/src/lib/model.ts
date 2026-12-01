@@ -326,4 +326,13 @@ export abstract class Model extends HasProps {
   }
 }
 
-export abstract class DataModel extends Model {}
+export namespace DataModel {
+  export type Attrs = p.AttrsOf<Props>
+  export type Props = Model.Props
+}
+
+export interface DataModel extends DataModel.Attrs {}
+
+export abstract class DataModel extends Model {
+  declare properties: DataModel.Props
+}
