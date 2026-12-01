@@ -54,12 +54,9 @@ export function create_notebook_patch_receiver(document: Document, initial_revis
 (message: unknown, buffers?: DataView[]) => void {
   let revision = initial_revision
   return (message, buffers = []) => {
-    if (typeof message != "object" || message == null) {
-      throw new NotebookPatchError("invalid", "the notebook transport received an invalid patch envelope")
-    }
-    const envelope = message as Partial<NotebookPatch>
-    const next_revision = envelope.revision
-    if (envelope.kind != "patch" || !isNumber(next_revision) || !Number.isSafeInteger(next_revision) ||
+    const envelope = message as Partial<NotebookPatch> | null | undefined
+    const next_revision = envelope?.revision
+    if (envelope?.kind != "patch" || !isNumber(next_revision) || !Number.isSafeInteger(next_revision) ||
         next_revision < 1 || envelope.content == null) {
       throw new NotebookPatchError("invalid", "the notebook transport received an invalid patch envelope")
     }

@@ -8,7 +8,7 @@ import {serialize} from "core/serialization"
 import type {Serializable, Serializer, BytesRep} from "core/serialization"
 import {Deserializer} from "core/serialization/deserializer"
 import {Kind, Arrayable, Int, Mapping} from "core/kinds"
-import {isArrayable, isNumber} from "core/util/types"
+import {isArrayable, isNumber, isObject} from "core/util/types"
 import type {OpaqueIndices, OpaqueMultiIndices} from "./selection"
 
 const {ceil, clz32} = Math
@@ -280,11 +280,11 @@ function decode(rep: IndicesRep | MultiIndicesRep, deserializer: Deserializer): 
   let previous = -1
   let end = 0
   for (const row of rows) {
-    if (!Array.isArray(row) || row.length != 2 || row[1] == null || typeof row[1] != "object") {
+    if (!Array.isArray(row) || row.length != 2 || !isObject(row[1])) {
       throw new Error("invalid selection row")
     }
-    const [key, meta] = row
-    integer(key, "multiline key")
+    const key = integer(row[0], "multiline key")
+    const meta = row[1] as Parameters<typeof unpack>[0] & {offset: unknown, length: unknown}
     const offset = integer(meta.offset, "offset", data.length)
     const length = integer(meta.length, "length", data.length)
     if (key <= previous || offset != ceil(end/4)*4 || offset + length > data.length) {
