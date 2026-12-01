@@ -29,7 +29,7 @@ from bokeh.models import (
     TeeHead,
     glyphs,
 )
-from bokeh.plotting import figure
+from bokeh.plotting import figure, glyph_api_types
 from bokeh.plotting.glyph_api import GlyphAPI
 
 #-----------------------------------------------------------------------------
@@ -363,6 +363,36 @@ def test_glyph_method_signature_matches_glyph(name: str) -> None:
         else:
             expected = default
         assert param.default == expected, param.name
+
+# Keyword arguments handled by glyph initializers rather than properties.
+_GLYPH_INIT_KWARGS = dict(Image={"palette"})
+
+@pytest.mark.parametrize("name", GLYPH_METHODS)
+def test_glyph_method_kwargs_are_known(name: str) -> None:
+    # TypedDict keys aren't checked against the glyph classes by type checkers,
+    # so catch misspelled or stale keys here.
+    func = getattr(GlyphAPI, name).__wrapped__
+    sig = signature(func)
+    glyph_match = re.fullmatch(r"GlyphRenderer\[glyphs\.(\w+)\]", sig.return_annotation)
+    args_match = re.fullmatch(r"Unpack\[(\w+)\]", sig.parameters["kwargs"].annotation)
+    assert glyph_match is not None and args_match is not None
+    glyphclass = getattr(glyphs, glyph_match.group(1))
+    args = getattr(glyph_api_types, args_match.group(1))
+
+    def keys(typed_dict: type) -> set[str]:
+        return {key for cls in typed_dict.__mro__ for key in getattr(cls, "__annotations__", {})}
+
+    known = (
+        set(glyphclass.properties())
+        | keys(glyph_api_types.AuxGlyphArgs)
+        | keys(glyph_api_types.AuxVisuals)
+        | _GLYPH_INIT_KWARGS.get(glyphclass.__name__, set())
+    )
+    unknown = {
+        key for key in keys(args) - known
+        if not re.match(r"(selection|nonselection|hover|muted)_", key)
+    }
+    assert unknown == set()
 
 @pytest.mark.parametrize("args, kwargs", [
     ((), dict(marker="^")),

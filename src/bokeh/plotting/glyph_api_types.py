@@ -390,7 +390,7 @@ class EllipseArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total=False
     # height: DistanceArg
     height_units: SpatialUnits
     # angle: AngleArg
-    angel_units: AngleUnits
+    angle_units: AngleUnits
 
 class HAreaArgs(GlyphArgs, FillVisuals, HatchVisuals, total=False):
     # x1: PositionArg
