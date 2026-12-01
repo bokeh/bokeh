@@ -7891,6 +7891,7 @@
     search_option_limit: null,
     placeholder: null,
     solid: true,
+    hide_selected: true,
   },
   MultiSelect: {
     __extends__: "InputWidget",

@@ -1,0 +1,125 @@
+@import "../_mixins.less";
+
+:host {
+  --chip-light-background-color: rgba(0, 126, 255, 0.08);
+  --chip-light-border-color: rgba(0, 126, 255, 0.24);
+  --chip-light-color: #007eff;
+
+  --chip-solid-background-color: #1f77b4;
+  --chip-solid-color: var(--inverted-color);
+
+  --chip-gap: 4px;
+}
+
+// chips and the search field wrap onto multiple lines within the input box
+.bk-items {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--chip-gap);
+
+  cursor: text;
+}
+
+.bk-chip {
+  position: relative;
+  flex: 0 1 auto;
+  min-width: 0;
+
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+
+  border: var(--border-width) var(--border-style) transparent;
+  border-radius: var(--border-radius);
+  padding: 0 var(--chip-gap);
+  line-height: normal;
+  cursor: default;
+
+  &.bk-light {
+    background-color: var(--chip-light-background-color);
+    border-color: var(--chip-light-border-color);
+    color: var(--chip-light-color);
+  }
+
+  &.bk-solid {
+    background-color: var(--chip-solid-background-color);
+    color: var(--chip-solid-color);
+  }
+}
+
+.bk-chip-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bk-chip-delete {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  margin-left: var(--chip-gap);
+  padding: 0;
+  border: 0;
+  color: inherit; // otherwise user agent's button color is used
+  cursor: pointer;
+  .icon-mask(var(--bokeh-icon-x), currentColor);
+
+  &:disabled {
+    cursor: inherit;
+  }
+}
+
+.bk-search {
+  // let the search field take the rest of the last line, but don't let it be squeezed out
+  flex: 1 0 4em;
+}
+
+.bk-outer:has(.bk-input:disabled) {
+  .bk-items, .bk-chip {
+    cursor: not-allowed;
+  }
+
+  .bk-chip {
+    opacity: 0.65;
+  }
+}
+
+.bk-menu {
+  & > .bk-option {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--padding-horizontal);
+
+    &.bk-disabled {
+      color: var(--disabled-color);
+      cursor: not-allowed;
+    }
+  }
+
+  // a checkmark in front of each option, when selected options are listed
+  &.bk-checkable > .bk-option::before {
+    content: "";
+    flex: 0 0 auto;
+    width: 12px;
+    height: 12px;
+  }
+  &.bk-checkable > .bk-option.bk-selected::before {
+    .icon-mask(var(--bokeh-icon-check), currentColor);
+  }
+
+  & > .bk-message {
+    color: var(--disabled-color);
+    cursor: default;
+
+    &:hover {
+      background-color: transparent;
+    }
+  }
+}

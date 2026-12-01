@@ -409,6 +409,7 @@ describe("Widgets", () => {
       ["Spinner", (attrs) => Spinner.create({value: 10, ...attrs})],
       ["Select", (attrs) => Select.create({options: ["Option 1", "Option 2"], value: "Option 1", ...attrs})],
       ["MultiSelect", (attrs) => MultiSelect.create({options: ["Option 1", "Option 2", "Option 3"], value: ["Option 2"], size: 3, ...attrs})],
+      ["MultiChoice", (attrs) => MultiChoice.create({options: ["Option 1", "Option 2", "Option 3"], value: ["Option 2"], ...attrs})],
       ["ColorPicker", (attrs) => ColorPicker.create({color: "orange", ...attrs})],
       ["FileInput", (attrs) => FileInput.create({accept: ".csv", ...attrs})],
       ["PaletteSelect", (attrs) => {
@@ -451,6 +452,7 @@ describe("Widgets", () => {
     ["Spinner", (attrs) => Spinner.create({value: 10, ...attrs})],
     ["Select", (attrs) => Select.create({options: ["Option 1", "Option 2"], value: "Option 1", ...attrs})],
     ["MultiSelect", (attrs) => MultiSelect.create({options: ["Option 1", "Option 2", "Option 3"], value: ["Option 2"], size: 3, ...attrs})],
+    ["MultiChoice", (attrs) => MultiChoice.create({options: ["Option 1", "Option 2", "Option 3"], value: ["Option 2"], ...attrs})],
     ["ColorPicker", (attrs) => ColorPicker.create({color: "orange", ...attrs})],
     ["FileInput", (attrs) => FileInput.create({accept: ".csv", ...attrs})],
   ]
@@ -549,6 +551,53 @@ describe("Widgets", () => {
   it("should allow MultiChoice with empty value", async () => {
     const obj = MultiChoice.create({options: ["Option 1", "Option 2", "Option 3"]})
     await display(obj, [500, 100])
+  })
+
+  describe("should support MultiChoice", () => {
+    const options = ["Option 1", "Option 2", "Option 3", "Option 4"]
+
+    it("with solid=false", async () => {
+      const obj = MultiChoice.create({options, value: ["Option 1", "Option 3"], solid: false})
+      await display(obj, [500, 100])
+    })
+
+    it("with delete_button=false", async () => {
+      const obj = MultiChoice.create({options, value: ["Option 1", "Option 3"], delete_button: false})
+      await display(obj, [500, 100])
+    })
+
+    it("with chips wrapping onto multiple lines", async () => {
+      const obj = MultiChoice.create({options, value: options, width: 200})
+      await display(obj, [250, 100])
+    })
+
+    it("with menu open", async () => {
+      const obj = MultiChoice.create({options, value: ["Option 2"], width: 300})
+      const {view} = await display(obj, [350, 200])
+      view.show_menu()
+      await view.ready
+    })
+
+    it("with menu open and hide_selected=false", async () => {
+      const obj = MultiChoice.create({options, value: ["Option 2", "Option 4"], hide_selected: false, width: 300})
+      const {view} = await display(obj, [350, 200])
+      view.show_menu()
+      await view.ready
+    })
+
+    it("with menu open and max_items reached", async () => {
+      const obj = MultiChoice.create({options, value: ["Option 2", "Option 4"], max_items: 2, width: 300})
+      const {view} = await display(obj, [350, 200])
+      view.show_menu()
+      await view.ready
+    })
+
+    it("with menu open and max_items reached and hide_selected=false", async () => {
+      const obj = MultiChoice.create({options, value: ["Option 2", "Option 4"], max_items: 2, hide_selected: false, width: 300})
+      const {view} = await display(obj, [350, 200])
+      view.show_menu()
+      await view.ready
+    })
   })
 
   it("should allow Select", async () => {

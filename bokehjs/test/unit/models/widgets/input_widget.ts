@@ -4,7 +4,7 @@ import {mouse_enter, mouse_leave, mouse_down} from "#framework/interactive"
 
 import {
   TextInput, PasswordInput, AutocompleteInput, TextAreaInput, NumericInput, Spinner,
-  Select, MultiSelect, ColorPicker, FileInput,
+  Select, MultiSelect, MultiChoice, ColorPicker, FileInput,
 } from "@bokehjs/models/widgets"
 import type {InputWidget} from "@bokehjs/models/widgets/input_widget"
 import {HTML} from "@bokehjs/models/dom/html"
@@ -59,6 +59,7 @@ describe("InputWidgetView", () => {
     ["Spinner", (attrs) => Spinner.create(attrs)],
     ["Select", (attrs) => Select.create({options: ["a", "b"], value: "a", ...attrs})],
     ["MultiSelect", (attrs) => MultiSelect.create({options: ["a", "b"], ...attrs})],
+    ["MultiChoice", (attrs) => MultiChoice.create({options: ["a", "b"], value: ["a"], ...attrs})],
     ["ColorPicker", (attrs) => ColorPicker.create(attrs)],
     ["FileInput", (attrs) => FileInput.create(attrs)],
   ]

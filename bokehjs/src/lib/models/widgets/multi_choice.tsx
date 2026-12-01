@@ -1,65 +1,32 @@
-import type Choices from "choices.js"
-import type {ChoicesInstance} from "../../external/choices"
-
 import type {StyleSheetLike} from "core/dom"
-import {select, empty} from "core/dom"
 import type {VNode} from "core/vdom"
-import {UIComponent} from "core/vdom"
+import {cls} from "core/vdom"
 import {bind} from "core/class"
 import {isString} from "core/util/types"
-import {is_equal} from "core/util/eq"
-import {assert} from "core/util/assert"
+import {clamp} from "core/util/math"
+import {DropPane} from "core/util/panes"
 import type * as p from "core/properties"
 
 import * as inputs_css from "styles/widgets/inputs.css"
-import choices_css from "styles/widgets/choices.css"
+import * as dropdown_css from "styles/dropdown.css"
+import * as multi_choice_css from "styles/widgets/multi_choice.css"
 
 import {InputWidget, InputWidgetView} from "./input_widget"
 
-function retarget<T extends Event>(event: T): T {
-  Object.defineProperty(event, "target", {
-    get: () => event.composedPath()[0] ?? null,
-    configurable: true,
-  })
-  return event
+import type {TargetedKeyboardEvent, TargetedMouseEvent} from "preact"
+import {createRef} from "preact"
+import {signal, computed, effect} from "@preact/signals"
+
+export type ChoiceOption = {
+  readonly value: string
+  readonly label: string
 }
 
-async function load_retargeting_choices_class(): Promise<typeof Choices> {
-  // Choices.js accesses browser globals when evaluated, so load it only with the view.
-  const {default: Choices} = await import("choices.js")
-  return class RetargetingChoices extends Choices {
-    override _onFocus(event: FocusEvent): void {
-      super._onFocus(retarget(event))
-    }
-
-    override _onBlur(event: FocusEvent): void {
-      super._onBlur(retarget(event))
-    }
-
-    override _onKeyUp(event: KeyboardEvent): void {
-      super._onKeyUp(retarget(event))
-    }
-
-    override _onKeyDown(event: KeyboardEvent): void {
-      super._onKeyDown(retarget(event))
-    }
-
-    override _onClick(event: MouseEvent): void {
-      super._onClick(retarget(event))
-    }
-
-    override _onTouchEnd(event: TouchEvent): void {
-      super._onTouchEnd(retarget(event))
-    }
-
-    override _onMouseDown(event: MouseEvent): void {
-      super._onMouseDown(retarget(event))
-    }
-
-    override _onMouseOver(event: MouseEvent): void {
-      super._onMouseOver(retarget(event))
-    }
-  }
+export type MenuItem = ChoiceOption & {
+  /** Whether the option is currently selected (only listed when `hide_selected=false`). */
+  readonly selected: boolean
+  /** Whether the option can't be added, because `max_items` was reached. */
+  readonly disabled: boolean
 }
 
 export class MultiChoiceView extends InputWidgetView {
@@ -67,146 +34,296 @@ export class MultiChoiceView extends InputWidgetView {
   declare readonly signals: p.SignalsOf<MultiChoice.Props>
   declare readonly values: MultiChoice.Attrs
 
-  protected _choices: ChoicesInstance | null = null
-  protected _Choices: typeof Choices
+  protected readonly _search_ref = createRef<HTMLInputElement>()
+
+  protected readonly _open = signal<boolean>(false)
+  protected readonly _search = signal<string>("")
+  protected readonly _active_index = signal<number>(0)
 
   /**
-   * The element hosting Choices.js' component. Choices.js manages its own DOM,
-   * so this element has no vDOM children.
+   * Normalized `options`, i.e. with plain string options expanded to `{value, label}`.
    */
-  protected _choices_host: HTMLElement | null = null
+  readonly options = computed<ChoiceOption[]>(() => {
+    return this.values.options.map((option) => {
+      if (isString(option)) {
+        return {value: option, label: option}
+      } else {
+        const [value, label] = option
+        return {value, label}
+      }
+    })
+  })
 
-  get choice_el(): ChoicesInstance {
-    assert(this._choices != null, "Choices.js component wasn't rendered")
-    return this._choices
-  }
+  protected readonly _labels = computed(() => {
+    return new Map(this.options.value.map(({value, label}) => [value, label]))
+  })
 
-  override async lazy_initialize(): Promise<void> {
-    await super.lazy_initialize()
-    this._Choices = await load_retargeting_choices_class()
-  }
+  /**
+   * Whether no more options can be added, because `max_items` was reached.
+   */
+  readonly is_full = computed<boolean>(() => {
+    const {value, max_items} = this.values
+    return max_items != null && value.length >= max_items
+  })
+
+  /**
+   * Options listed in the menu, given the current selection and the search text.
+   */
+  readonly menu_items = computed<MenuItem[]>(() => {
+    const {value, hide_selected, option_limit, search_option_limit} = this.values
+    const selected = new Set(value)
+    const is_full = this.is_full.value
+    if (hide_selected && is_full) {
+      return [] // nothing can be added, so there's nothing to list
+    }
+    const search = this._search.value.trim().toLowerCase()
+
+    const items: MenuItem[] = []
+    for (const option of this.options.value) {
+      const is_selected = selected.has(option.value)
+      if (hide_selected && is_selected) {
+        continue
+      }
+      if (search != "" && !option.label.toLowerCase().includes(search)) {
+        continue
+      }
+      items.push({...option, selected: is_selected, disabled: is_full && !is_selected})
+    }
+
+    const limit = search != "" ? search_option_limit : option_limit
+    return limit != null ? items.slice(0, limit) : items
+  })
+
+  /**
+   * A message shown in the menu instead of (or in addition to) options, if any.
+   */
+  readonly menu_message = computed<string | null>(() => {
+    const {max_items} = this.values
+    if (this.is_full.value && max_items != null) {
+      return `Only ${max_items} ${max_items == 1 ? "value" : "values"} can be added`
+    } else if (this.menu_items.value.length != 0) {
+      return null
+    } else if (this._search.value.trim() != "") {
+      return "No results found"
+    } else {
+      return "No choices to choose from"
+    }
+  })
 
   override connect_signals(): void {
     super.connect_signals()
-    this.connect(this.model.properties.disabled.change, () => this.set_disabled())
 
-    const {value, max_items, option_limit, search_option_limit, delete_button, placeholder, options, name, solid} = this.model.properties
-    this.on_change([max_items, option_limit, search_option_limit, delete_button, placeholder, options, name, solid], () => this._build_choices())
-    this.on_change(value, () => {
-      // Detects if value change originated in UI or elsewhere. Choices.js automatically
-      // updates itself, so we don't have to do anything, and in fact we shouldn't do
-      // anything, because the component is finicky and hard to update without breaking
-      // something, losing focus, etc.
-      if (!is_equal(this.model.value, this._current_values)) {
-        this._build_choices()
-      }
-    })
-  }
-
-  override remove(): void {
-    this._destroy_choices()
-    super.remove()
-  }
-
-  override stylesheets(): StyleSheetLike[] {
-    return [...super.stylesheets(), choices_css]
-  }
-
-  @bind
-  protected _choices_ref(el: HTMLDivElement | null): void {
-    if (el !== this._choices_host) {
-      this._destroy_choices()
-      this._choices_host = el
-      this._build_choices()
-    }
-  }
-
-  // Choices.js renders its own box, so this doesn't use `_input_layout()`, and
-  // `prefix` and `suffix` aren't supported until MultiChoice is redesigned.
-  override component(): VNode {
-    const Title = this._title_el
-    return (
-      <UIComponent parent={this.resolved_props}>
-        <Title></Title>
-        <div ref={this._choices_ref}/>
-      </UIComponent>
+    this._disposers.push(
+      effect(() => {
+        if (this.signals.disabled.value) {
+          this._open.value = false
+        }
+      }),
     )
   }
 
-  protected _destroy_choices(): void {
-    this._choices?.destroy()
-    this._choices = null
-    const host = this._choices_host
-    if (host != null) {
-      empty(host)
+  override stylesheets(): StyleSheetLike[] {
+    return [...super.stylesheets(), dropdown_css.default, multi_choice_css.default]
+  }
+
+  override component(): VNode {
+    const {value, solid, delete_button, placeholder} = this.values
+    const disabled = this.signals.disabled.value
+    const labels = this._labels.value
+    const fill = solid ? multi_choice_css.solid : multi_choice_css.light
+
+    const InputLayout = this._input_layout
+    const Menu = this._menu
+    return (
+      <InputLayout after={<Menu/>}>
+        <div class={multi_choice_css.items} onMouseDown={this._box_mouse_down}>
+          {value.map((item) => {
+            const label = labels.get(item) ?? item
+            return (
+              <div key={item} class={cls(multi_choice_css.chip, fill)} title={label}>
+                <span class={multi_choice_css.chip_label}>{label}</span>
+                {delete_button ? (
+                  <button
+                    type="button"
+                    class={multi_choice_css.chip_delete}
+                    aria-label={`Remove ${label}`}
+                    disabled={disabled}
+                    tabIndex={-1}
+                    onClick={() => this.remove_value(item)}
+                  />
+                ) : null}
+              </div>
+            )
+          })}
+          <input
+            ref={this._search_ref}
+            type="text"
+            id={this.input_id}
+            class={cls(inputs_css.input, multi_choice_css.search)}
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={this._open.value}
+            autocomplete="off"
+            disabled={disabled}
+            value={this._search.value}
+            placeholder={value.length == 0 ? placeholder ?? undefined : undefined}
+            onInput={(event) => this._search_input(event.currentTarget.value)}
+            onKeyDown={this._key_down}
+            onFocus={() => this.show_menu()}
+            onBlur={() => this.hide_menu()}
+          />
+        </div>
+      </InputLayout>
+    )
+  }
+
+  /**
+   * The menu is a separate component, so that hovering over its items doesn't re-render the box.
+   */
+  @bind
+  protected _menu(): VNode {
+    const {hide_selected} = this.values
+    const items = this.menu_items.value
+    const message = this.menu_message.value
+    const active_index = this._active_index.value
+    return (
+      <DropPane
+        open={this._open.value}
+        on_dismiss={this.hide_menu}
+        ignore={this.el}
+        class={cls(dropdown_css.menu, dropdown_css.below, !hide_selected ? multi_choice_css.checkable : null)}
+      >
+        {message != null ? <div class={multi_choice_css.message}>{message}</div> : null}
+        {items.map((item, i) => (
+          <div
+            key={item.value}
+            class={cls(
+              multi_choice_css.option,
+              i == active_index && !item.disabled ? dropdown_css.active : null,
+              item.selected ? multi_choice_css.selected : null,
+              item.disabled ? multi_choice_css.disabled : null,
+            )}
+            role="option"
+            data-value={item.value}
+            aria-selected={item.selected}
+            aria-disabled={item.disabled}
+            // keep the focus in the search field
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => this._choose(item)}
+            onMouseOver={() => this._active_index.value = i}
+          >{item.label}</div>
+        ))}
+      </DropPane>
+    )
+  }
+
+  /**
+   * Adds an option to the selection, unless it's already selected or `max_items` was reached.
+   */
+  add_value(value: string): void {
+    const {value: selection} = this.model
+    if (!selection.includes(value) && !this.is_full.peek()) {
+      this.model.value = [...selection, value]
     }
   }
 
-  protected _build_choices(): void {
-    const host = this._choices_host
-    if (host == null) {
+  /**
+   * Removes an option from the selection.
+   */
+  remove_value(value: string): void {
+    const {value: selection} = this.model
+    if (selection.includes(value)) {
+      this.model.value = selection.filter((item) => item != value)
+    }
+  }
+
+  @bind
+  show_menu(): void {
+    if (!this.model.disabled && !this._open.peek()) {
+      this._open.value = true
+      this._active_index.value = 0
+    }
+  }
+
+  @bind
+  hide_menu(): void {
+    this._open.value = false
+  }
+
+  protected _choose(item: MenuItem): void {
+    if (item.selected) {
+      this.remove_value(item.value)
+    } else if (!item.disabled) {
+      this.add_value(item.value)
+      this._search.value = ""
+    }
+    this._bump_active(this._active_index.peek())
+  }
+
+  protected _search_input(text: string): void {
+    this._search.value = text
+    this._active_index.value = 0
+    this._open.value = true
+  }
+
+  protected _bump_active(index: number): void {
+    const n = this.menu_items.peek().length
+    this._active_index.value = n != 0 ? clamp(index, 0, n - 1) : 0
+  }
+
+  /**
+   * Pressing anywhere in the box focuses the search field and shows the menu,
+   * except for chips' delete buttons, which only remove their chips.
+   */
+  @bind
+  protected _box_mouse_down(event: TargetedMouseEvent<HTMLDivElement>): void {
+    const search_el = this._search_ref.current
+    if (search_el == null || this.model.disabled) {
       return
     }
+    if (event.target !== search_el) {
+      event.preventDefault() // keep the focus in the search field
+    }
+    const on_button = event.target instanceof Element && event.target.closest("button") != null
+    if (!on_button) {
+      search_el.focus()
+      this.show_menu()
+    }
+  }
 
-    this._destroy_choices()
-
-    const select_el = select({
-      id: this.input_id,
-      multiple: true,
-      class: inputs_css.input,
-      name: this.model.name,
-      disabled: this.model.disabled,
-    })
-    host.append(select_el)
-
-    const selected = new Set(this.model.value)
-    const choices = this.model.options.map((opt) => {
-      let value, label
-      if (isString(opt)) {
-        value = label  = opt
-      } else {
-        [value, label] = opt
+  @bind
+  protected _key_down(event: TargetedKeyboardEvent<HTMLInputElement>): void {
+    switch (event.key) {
+      case "ArrowDown": {
+        event.preventDefault()
+        if (!this._open.peek()) {
+          this.show_menu()
+        } else {
+          this._bump_active(this._active_index.peek() + 1)
+        }
+        break
       }
-      return {value, label, selected: selected.has(value)}
-    })
-
-    const fill = this.model.solid ? "solid" : "light"
-    const item = `choices__item ${fill}`
-    const button = `choices__button ${fill}`
-
-    const options: Partial<Choices["config"]> = {
-      choices,
-      itemSelectText: "",
-      duplicateItemsAllowed: false,
-      shouldSort: false,
-      removeItemButton: this.model.delete_button,
-      classNames: {item, button} as any, // XXX: missing typings
-      placeholderValue: this.model.placeholder,
-      maxItemCount: this.model.max_items ?? -1,
-      renderChoiceLimit: this.model.option_limit ?? -1,
-      searchResultLimit: this.model.search_option_limit ?? 4,
+      case "ArrowUp": {
+        event.preventDefault()
+        this._bump_active(this._active_index.peek() - 1)
+        break
+      }
+      case "Enter": {
+        const item = this._open.peek() ? this.menu_items.peek()[this._active_index.peek()] : undefined
+        if (item != null) {
+          event.preventDefault()
+          this._choose(item)
+        }
+        break
+      }
+      case "Backspace": {
+        const {value} = this.model
+        if (event.currentTarget.value == "" && value.length != 0) {
+          this.remove_value(value[value.length - 1])
+        }
+        break
+      }
     }
-
-    this._choices = new this._Choices(select_el, options)
-    select_el.addEventListener("change", () => this.change_input())
-  }
-
-  set_disabled(): void {
-    if (this.model.disabled) {
-      this._choices?.disable()
-    } else {
-      this._choices?.enable()
-    }
-  }
-
-  protected get _current_values(): string[] {
-    const values = (this._choices?.getValue() ?? []) as {value: string}[]
-    return values.map((item) => item.value)
-  }
-
-  override change_input(): void {
-    this.model.value = this._current_values
-    super.change_input()
   }
 }
 
@@ -216,12 +333,13 @@ export namespace MultiChoice {
   export type Props = InputWidget.Props & {
     value: p.Property<string[]>
     options: p.Property<(string | [string, string])[]>
-    max_items: p.Property<number| null>
+    max_items: p.Property<number | null>
     delete_button: p.Property<boolean>
     placeholder: p.Property<string | null>
     option_limit: p.Property<number | null>
     search_option_limit: p.Property<number | null>
     solid: p.Property<boolean>
+    hide_selected: p.Property<boolean>
   }
 }
 
@@ -243,6 +361,7 @@ export class MultiChoice extends InputWidget {
       option_limit:        [ Nullable(Int), null ],
       search_option_limit: [ Nullable(Int), null ],
       solid:               [ Bool, true ],
+      hide_selected:       [ Bool, true ],
     }))
   }
 }

@@ -100,17 +100,11 @@ class InputWidget(Widget):
     prefix = Nullable(String, help="""
     An optional string prefix to display before the input. This is useful to
     indicate e.g. a variable the entered value will be assigned to.
-
-    .. note::
-        This isn't supported by ``MultiChoice`` yet.
     """)
 
     suffix = Nullable(String, help="""
     An optional string suffix to display after the input. This is useful to
     indicate e.g. the units of measurement of the entered value.
-
-    .. note::
-        This isn't supported by ``MultiChoice`` yet.
     """)
 
 #-----------------------------------------------------------------------------
@@ -514,20 +508,28 @@ class MultiChoice(InputWidget):
     """)
 
     option_limit = Nullable(Int, help="""
-    The number of choices that will be rendered in the dropdown.
+    The maximum number of options listed in the dropdown menu. If ``None``,
+    all options are listed.
     """)
 
     search_option_limit = Nullable(Int, help="""
-    The number of choices that will be rendered in the dropdown
-    when search string is entered.
+    The maximum number of options listed in the dropdown menu, when a search
+    string was entered. If ``None``, all matching options are listed.
     """)
 
     placeholder = Nullable(String, help="""
-    A string that is displayed if not item is added.
+    A string that is displayed if no item is selected.
     """)
 
     solid = Bool(default=True, help="""
-    Specify whether the choices should be solidly filled.""")
+    Specify whether the choices should be solidly filled.
+    """)
+
+    hide_selected = Bool(default=True, help="""
+    Whether to hide selected options from the dropdown menu. Otherwise selected
+    options are listed with a checkmark and clicking them removes them from the
+    selection.
+    """)
 
 class ColorPicker(InputWidget):
     ''' Color picker widget.
