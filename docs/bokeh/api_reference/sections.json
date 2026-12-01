@@ -209,6 +209,10 @@
     "title": "Tables"
   },
   {
+    "slug": "widgets/virtual_table",
+    "title": "Virtual table"
+  },
+  {
     "slug": "widgets/widget",
     "title": "Widget"
   }
