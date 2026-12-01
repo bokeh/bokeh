@@ -4,6 +4,7 @@
     $id: "p1016",
     name: null,
     user_data: null,
+    tags: [],
     _js_event_callbacks: {
       type: "map",
     },
@@ -27,6 +28,7 @@
       $id: "p1017",
       name: null,
       user_data: null,
+      tags: [],
       _js_event_callbacks: {
         type: "map",
       },
@@ -66,6 +68,7 @@
       $id: "p1014",
       name: null,
       user_data: null,
+      tags: [],
       _js_event_callbacks: {
         type: "map",
       },
@@ -117,6 +120,7 @@
         $id: "p1018",
         name: null,
         user_data: null,
+        tags: [],
         _js_event_callbacks: {
           type: "map",
         },
@@ -204,6 +208,7 @@
           $id: "p1008",
           name: null,
           user_data: null,
+          tags: [],
           _js_event_callbacks: {
             type: "map",
           },
@@ -246,6 +251,7 @@
             $id: "p1007",
             name: null,
             user_data: null,
+            tags: [],
             _js_event_callbacks: {
               type: "map",
             },
@@ -267,6 +273,7 @@
               $id: "p1026",
               name: null,
               user_data: null,
+              tags: [],
               _js_event_callbacks: {
                 type: "map",
               },
@@ -295,6 +302,7 @@
               $id: "p1027",
               name: null,
               user_data: null,
+              tags: [],
               _js_event_callbacks: {
                 type: "map",
               },
@@ -324,6 +332,7 @@
             $id: "p1024",
             name: null,
             user_data: null,
+            tags: [],
             _js_event_callbacks: {
               type: "map",
             },
@@ -345,6 +354,7 @@
               $id: "p1028",
               name: null,
               user_data: null,
+              tags: [],
               _js_event_callbacks: {
                 type: "map",
               },
@@ -368,6 +378,7 @@
             $id: "p1006",
             name: null,
             user_data: null,
+            tags: [],
             _js_event_callbacks: {
               type: "map",
             },
@@ -477,6 +488,7 @@
           $id: "p1013",
           name: null,
           user_data: null,
+          tags: [],
           _js_event_callbacks: {
             type: "map",
           },
@@ -519,6 +531,7 @@
             $id: "p1011",
             name: null,
             user_data: null,
+            tags: [],
             _js_event_callbacks: {
               type: "map",
             },
@@ -540,6 +553,7 @@
               $id: "p1010",
               name: null,
               user_data: null,
+              tags: [],
               _js_event_callbacks: {
                 type: "map",
               },
@@ -568,6 +582,7 @@
               $id: "p1029",
               name: null,
               user_data: null,
+              tags: [],
               _js_event_callbacks: {
                 type: "map",
               },
@@ -597,6 +612,7 @@
             $id: "p1025",
             name: null,
             user_data: null,
+            tags: [],
             _js_event_callbacks: {
               type: "map",
             },
@@ -618,6 +634,7 @@
               $id: "p1030",
               name: null,
               user_data: null,
+              tags: [],
               _js_event_callbacks: {
                 type: "map",
               },
@@ -642,6 +659,7 @@
             path_markings: [],
             name: null,
             user_data: null,
+            tags: [],
             _js_event_callbacks: {
               type: "map",
             },
@@ -715,6 +733,7 @@
         $id: "p1019",
         name: null,
         user_data: null,
+        tags: [],
         _js_event_callbacks: {
           type: "map",
         },
@@ -814,6 +833,7 @@
         $id: "p1015",
         name: null,
         user_data: null,
+        tags: [],
         _js_event_callbacks: {
           type: "map",
         },
@@ -836,6 +856,7 @@
         $id: "p1020",
         name: null,
         user_data: null,
+        tags: [],
         _js_event_callbacks: {
           type: "map",
         },
@@ -877,6 +898,7 @@
         $id: "p1021",
         name: null,
         user_data: null,
+        tags: [],
         _js_event_callbacks: {
           type: "map",
         },
@@ -918,6 +940,7 @@
         $id: "p1022",
         name: null,
         user_data: null,
+        tags: [],
         _js_event_callbacks: {
           type: "map",
         },
@@ -940,6 +963,7 @@
         $id: "p1023",
         name: null,
         user_data: null,
+        tags: [],
         _js_event_callbacks: {
           type: "map",
         },

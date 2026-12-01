@@ -156,6 +156,25 @@ def match(obj: Model, selector: SelectorType) -> bool:
         >>> match(p.title, {'type': Axis})
         False
 
+    There is also a ``'tags'`` attribute that ``Model`` objects have, that
+    is a list of user-supplied values. The ``'tags'`` selector key can be
+    used to query against this list of tags. An object matches if any of the
+    tags in the selector match any of the tags on the object:
+
+    .. code-block:: python
+
+        >>> from bokeh.plotting import figure
+        >>> p = figure(tags = ["my plot", 10])
+
+        >>> match(p, {'tags': "my plot"})
+        True
+
+        >>> match(p, {'tags': ["my plot", 10]})
+        True
+
+        >>> match(p, {'tags': ["foo"]})
+        False
+
     '''
     for key, val in selector.items():
 
@@ -169,6 +188,16 @@ def match(obj: Model, selector: SelectorType) -> bool:
                     if not any(isinstance(obj, x) for x in val[IN]): return False
                 # otherwise just check the type of the object against val
                 elif not isinstance(obj, val): return False
+
+            # special case 'tag'
+            elif key == 'tags':
+                if isinstance(val, str):
+                    if val not in obj.tags: return False
+                else:
+                    try:
+                        if not set(val) & set(obj.tags): return False
+                    except TypeError:
+                        if val not in obj.tags: return False
 
             # if the object doesn't have the attr, it doesn't match
             elif not hasattr(obj, key): return False

@@ -95,9 +95,6 @@ New features
 Removals
 --------
 
-* Removed ``Model.tags`` and tag selectors. Use ``Model.name`` for simple
-  lookups, ``Model.user_data`` to attach one user-defined ``DataModel``, or a
-  property on a custom model for other metadata.
 * ``Plot`` is now an abstract shared base. Replace direct ``Plot(...)``
   construction with :class:`~bokeh.models.XYPlot`. Custom Cartesian
   plot subclasses should inherit from ``XYPlot`` in Python and
@@ -399,7 +396,7 @@ Bug fixes
   specification instead of using it as a field of the node data source.
 * Fixed ``figure.graph()`` dropping ``node_`` and ``edge_`` prefixed glyph properties
   whose names start with any of the prefix's letters (e.g. ``node_name``), and applying
-  unprefixed arguments (e.g. ``name``) to both node and edge glyphs.
+  unprefixed arguments (e.g. ``tags``) to both node and edge glyphs.
 * Python type checkers now accept hierarchical factor sequences and NumPy
   string arrays as glyph coordinates (:bokeh-issue:`15746`).
 * Fixed ``BoxAnnotation`` and ``Dialog`` ignoring a dimension's movement

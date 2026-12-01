@@ -76,6 +76,10 @@ describe("Model objects", () => {
       expect(m.name).to.be.null
     })
 
+    it("should have empty tags", () => {
+      expect(m.tags).to.be.equal([])
+    })
+
     it("includes user_data in its references", () => {
       class Params extends DataModel {}
 
