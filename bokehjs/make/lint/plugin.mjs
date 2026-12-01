@@ -532,6 +532,290 @@ const type_queries = {
   },
 }
 
+/**
+ * Enforce the structure of BokehJS model definitions:
+ *
+ *   export namespace MyModel {
+ *     export type Attrs = p.AttrsOf<Props>
+ *     export type Props = Base.Props & {...}
+ *   }
+ *
+ *   export interface MyModel extends MyModel.Attrs {}
+ *
+ *   export class MyModel extends Base {
+ *     declare properties: MyModel.Props
+ *     declare __view_type__: MyModelView
+ *
+ *     static {
+ *       this.prototype.default_view = MyModelView
+ *       this.define<MyModel.Props>(...)
+ *     }
+ *   }
+ *
+ * A class is considered a model if it extends `HasProps`, `Model` or
+ * `DataModel`, a model class in the same module, or if it has any model
+ * specific features (e.g. `declare properties` or `this.define()`).
+ *
+ * This rule isn't fixable.
+ */
+const model_structure = {
+  meta: {
+    type: "problem",
+    messages: {
+      namespace: "Model `{{name}}` requires `export namespace {{name}}` with `Attrs` and `Props` types.",
+      attrs: "`{{name}}.Attrs` must be defined as `p.AttrsOf<Props>`.",
+      props: "`{{name}}.Props` must extend `{{base}}.Props`, e.g. `export type Props = {{base}}.Props & {...}`.",
+      visuals: "`{{name}}.Visuals` must extend `{{base}}.Visuals`, not `{{actual}}`.",
+      interface: "Model `{{name}}` requires `export interface {{name}} extends {{name}}.Attrs {}`.",
+      interface_attrs: "Interface `{{name}}` must extend `{{name}}.Attrs`.",
+      order: "Model `{{name}}` must be defined in order: namespace, interface and class.",
+      export: "`{{kind}} {{name}}` must be exported, like class `{{name}}`.",
+      properties: "Model `{{name}}` requires `declare properties: {{name}}.Props`.",
+      view_type: "Model `{{name}}` sets `default_view = {{view}}`, so it requires `declare __view_type__: {{view}}`.",
+      view_model: "View `{{view}}` of model `{{name}}` requires `declare model: {{name}}`.",
+      type_arg: "`this.{{method}}<{{actual}}>()` in model `{{name}}` must refer to `{{name}}.{{member}}`.",
+    },
+    schema: [],
+  },
+  create(context) {
+    const roots = new Set(["HasProps", "Model", "DataModel"])
+    const model_methods = new Set(["define", "internal", "mixins", "override"])
+
+    const unwrap = (node) => node?.type == "ExportNamedDeclaration" ? node.declaration : node
+    const is_exported = (node) => node.parent?.type == "ExportNamedDeclaration"
+
+    // `A.B` for a type reference (without type arguments), `A` for an identifier.
+    const entity_name = (node) => {
+      if (node == null) {
+        return null
+      }
+      switch (node.type) {
+        case "Identifier": return node.name
+        case "ThisExpression": return "this"
+        case "TSQualifiedName": {
+          const left = entity_name(node.left)
+          return left != null ? `${left}.${node.right.name}` : null
+        }
+        case "TSTypeReference": return entity_name(node.typeName)
+        case "TSInterfaceHeritage":
+        case "TSClassImplements": return entity_name(node.expression)
+        case "MemberExpression": {
+          const object = entity_name(node.object)
+          return object != null && !node.computed ? `${object}.${node.property.name}` : null
+        }
+        default: return null
+      }
+    }
+
+    const unparen_type = (node) => {
+      while (node?.type == "TSParenthesizedType") {
+        node = node.typeAnnotation
+      }
+      return node
+    }
+
+    // The first operand of an intersection type, or the type itself.
+    const first_operand = (type) => {
+      type = unparen_type(type)
+      return type?.type == "TSIntersectionType" ? unparen_type(type.types[0]) : type
+    }
+
+    // `Base.Member`, `Base.Member<...>` or `Omit<Base.Member, ...>` (and other utility types).
+    const refers_to = (type, expected) => {
+      type = first_operand(type)
+      if (type?.type != "TSTypeReference") {
+        return false
+      }
+      if (entity_name(type) == expected) {
+        return true
+      }
+      const [arg] = type.typeArguments?.params ?? []
+      return ["Omit", "Pick", "Partial", "Required"].includes(entity_name(type)) && arg != null && refers_to(arg, expected)
+    }
+
+    const type_text = (node) => context.sourceCode.getText(node)
+
+    return {
+      Program(program) {
+        const classes = new Map()
+        const namespaces = new Map()
+        const interfaces = new Map()
+
+        for (const [index, stmt] of program.body.entries()) {
+          const decl = unwrap(stmt)
+          if (decl == null) {
+            continue
+          }
+          const entry = {decl, index, exported: is_exported(decl)}
+          if (decl.type == "ClassDeclaration" && decl.id != null) {
+            classes.set(decl.id.name, entry)
+          } else if (decl.type == "TSModuleDeclaration" && decl.id.type == "Identifier" && decl.kind == "namespace") {
+            namespaces.set(decl.id.name, entry)
+          } else if (decl.type == "TSInterfaceDeclaration") {
+            interfaces.set(decl.id.name, entry)
+          }
+        }
+
+        const base_name = (cls) => cls.superClass?.type == "Identifier" ? cls.superClass.name : null
+
+        const members = (cls) => cls.body.body
+        const declared = (cls, name) => members(cls).find((member) => member.type == "PropertyDefinition" && member.declare &&
+          !member.computed && member.key.type == "Identifier" && member.key.name == name)
+        const static_statements = (cls) => members(cls).filter((member) => member.type == "StaticBlock").flatMap((block) => block.body)
+
+        // `this.method<...>(...)` calls in static blocks.
+        const model_calls = (cls) => {
+          const calls = []
+          for (const stmt of static_statements(cls)) {
+            const expr = stmt.type == "ExpressionStatement" ? stmt.expression : null
+            if (expr?.type == "CallExpression" && expr.callee.type == "MemberExpression" && expr.callee.object.type == "ThisExpression" &&
+                !expr.callee.computed && model_methods.has(expr.callee.property.name)) {
+              calls.push(expr)
+            }
+          }
+          return calls
+        }
+
+        // `this.prototype.default_view = View`
+        const default_view = (cls) => {
+          for (const stmt of static_statements(cls)) {
+            const expr = stmt.type == "ExpressionStatement" ? stmt.expression : null
+            if (expr?.type == "AssignmentExpression" && entity_name(expr.left) == "this.prototype.default_view" && expr.right.type == "Identifier") {
+              return expr.right
+            }
+          }
+          return null
+        }
+
+        const has_model_features = (name, cls) => {
+          return declared(cls, "properties") != null || model_calls(cls).length != 0 || namespaces.has(name) ||
+            interfaces.get(name)?.decl.extends.some((heritage) => entity_name(heritage)?.endsWith(".Attrs")) === true
+        }
+
+        const is_model = (() => {
+          const cache = new Map()
+          const visit = (name, seen) => {
+            if (cache.has(name)) {
+              return cache.get(name)
+            }
+            const cls = classes.get(name)?.decl
+            if (cls == null || seen.has(name)) {
+              return false
+            }
+            seen.add(name)
+            const base = base_name(cls)
+            const result = base != null && (roots.has(base) || visit(base, seen) || has_model_features(name, cls))
+            cache.set(name, result)
+            return result
+          }
+          return (name) => visit(name, new Set())
+        })()
+
+        for (const [name, {decl: cls, index, exported}] of classes) {
+          const base = base_name(cls)
+          if (base == null || !is_model(name)) {
+            continue
+          }
+
+          const report = (node, messageId, data = {}) => context.report({node, messageId, data: {name, base, ...data}})
+
+          // namespace
+          const ns = namespaces.get(name)
+          if (ns == null) {
+            report(cls.id, "namespace")
+          } else {
+            const types = new Map()
+            if (ns.decl.body?.type == "TSModuleBlock") {
+              for (const stmt of ns.decl.body.body) {
+                const decl = unwrap(stmt)
+                if (decl?.type == "TSTypeAliasDeclaration") {
+                  types.set(decl.id.name, decl)
+                }
+              }
+            }
+
+            const attrs = types.get("Attrs")
+            if (attrs == null || entity_name(attrs.typeAnnotation) != "p.AttrsOf" ||
+                entity_name(attrs.typeAnnotation.typeArguments?.params[0]) != "Props") {
+              report(attrs ?? ns.decl.id, "attrs")
+            }
+
+            const props = types.get("Props")
+            if (props == null || !refers_to(props.typeAnnotation, `${base}.Props`)) {
+              report(props ?? ns.decl.id, "props")
+            }
+
+            // Only references to other models' `Visuals` can be verified.
+            const visuals = types.get("Visuals")
+            if (visuals != null) {
+              const first = first_operand(visuals.typeAnnotation)
+              const actual = first?.type == "TSTypeReference" ? entity_name(first) : null
+              if (actual != null && /^[A-Z]\w*\.Visuals$/.test(actual) && actual != `${base}.Visuals`) {
+                report(first, "visuals", {actual})
+              }
+            }
+
+            if (exported && !ns.exported) {
+              report(ns.decl.id, "export", {kind: "namespace"})
+            }
+          }
+
+          // interface
+          const iface = interfaces.get(name)
+          if (iface == null) {
+            report(cls.id, "interface")
+          } else {
+            if (!iface.decl.extends.some((heritage) => entity_name(heritage) == `${name}.Attrs`)) {
+              report(iface.decl.id, "interface_attrs")
+            }
+            if (exported && !iface.exported) {
+              report(iface.decl.id, "export", {kind: "interface"})
+            }
+          }
+
+          // order
+          if (ns != null && iface != null && !(ns.index < iface.index && iface.index < index)) {
+            report(cls.id, "order")
+          }
+
+          // declare properties: Model.Props
+          const properties = declared(cls, "properties")
+          if (properties == null || !refers_to(properties.typeAnnotation?.typeAnnotation, `${name}.Props`)) {
+            report(properties ?? cls.id, "properties")
+          }
+
+          // this.define<Model.Props>(...), etc.
+          for (const call of model_calls(cls)) {
+            for (const arg of call.typeArguments?.params ?? []) {
+              const actual = entity_name(first_operand(arg))
+              const match = actual?.match(/^([A-Z]\w*)\.(Props|Mixins|Internal|Visuals)$/)
+              if (match != null && match[1] != name) {
+                report(arg, "type_arg", {method: call.callee.property.name, actual: type_text(arg), member: match[2]})
+              }
+            }
+          }
+
+          // default_view and __view_type__
+          const view = default_view(cls)
+          if (view != null) {
+            const view_type = declared(cls, "__view_type__")
+            if (entity_name(view_type?.typeAnnotation?.typeAnnotation) != view.name) {
+              report(view_type ?? cls.id, "view_type", {view: view.name})
+            }
+            const view_cls = classes.get(view.name)?.decl
+            if (view_cls != null) {
+              const model = declared(view_cls, "model")
+              if (entity_name(model?.typeAnnotation?.typeAnnotation) != name) {
+                report(model ?? view_cls.id, "view_model", {view: view.name})
+              }
+            }
+          }
+        }
+      },
+    }
+  },
+}
+
 export default {
   meta: {
     name: "bokeh",
@@ -539,5 +823,6 @@ export default {
   rules: {
     "math-destructuring": math_destructuring,
     "type-queries": type_queries,
+    "model-structure": model_structure,
   },
 }

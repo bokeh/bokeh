@@ -157,6 +157,7 @@
         // BokehJS rules (local JS plugin)
         "bokeh/math-destructuring": "error",
         "bokeh/type-queries": "error",
+        "bokeh/model-structure": "error",
 
         // Import rules
         "import/consistent-type-specifier-style": ["error", "prefer-top-level"],
@@ -189,6 +190,14 @@
       "jsPlugins": ["./make/lint/plugin.mjs"],
       "rules": {
         "bokeh/type-queries": "off"
+      }
+    },
+    {
+      // Test models are minimal fixtures
+      "files": ["test/**"],
+      "jsPlugins": ["./make/lint/plugin.mjs"],
+      "rules": {
+        "bokeh/model-structure": "off"
       }
     }
   ]
