@@ -85,6 +85,8 @@ import {np} from "@bokehjs/api/linalg"
 import {open_picker} from "./widgets"
 import {Model} from "@bokehjs/model"
 
+const {abs, cos, PI, round, sin, trunc} = Math
+
 function svg_data_url(svg: string): string {
   return `data:image/svg+xml;utf-8,${svg}`
 }
@@ -93,7 +95,6 @@ function scalar_image(N: number = 100) {
   const x = linspace(0, 10, N)
   const y = linspace(0, 10, N)
   const d = new Float64Array(N*N)
-  const {sin, cos} = Math
   for (let i = 0; i < N; i++) {
     for (let j = 0; j < N; j++) {
       d[i*N + j] = sin(x[i])*cos(y[j])
@@ -107,7 +108,6 @@ function rgba_image() {
   const d = new Uint32Array(N*N) // TODO: doesn't allow Uint8Array[N, N, 4]
   const dv = new DataView(d.buffer)
 
-  const {trunc} = Math
   for (let i = 0; i < N; i++) {
     for (let j = 0; j < N; j++) {
       const r = trunc(i/N*255)
@@ -196,11 +196,11 @@ describe("Bug", () => {
 
       for (const anchor of [...Anchor].slice(0, 9)) {
         p.image_url({url: [img], x: 0, y, w, h, anchor, angle: 0})
-        p.image_url({url: [img], x: 1, y, w, h, anchor, angle: Math.PI/6})
-        p.image_url({url: [img], x: 2, y, w, h, anchor, angle: Math.PI/4})
-        p.image_url({url: [img], x: 3, y, w, h, anchor, angle: Math.PI/3})
-        p.image_url({url: [img], x: 4, y, w, h, anchor, angle: Math.PI/2})
-        p.image_url({url: [img], x: 5, y, w, h, anchor, angle: Math.PI/1})
+        p.image_url({url: [img], x: 1, y, w, h, anchor, angle: PI/6})
+        p.image_url({url: [img], x: 2, y, w, h, anchor, angle: PI/4})
+        p.image_url({url: [img], x: 3, y, w, h, anchor, angle: PI/3})
+        p.image_url({url: [img], x: 4, y, w, h, anchor, angle: PI/2})
+        p.image_url({url: [img], x: 5, y, w, h, anchor, angle: PI/1})
         y += 1
       }
 
@@ -389,7 +389,7 @@ describe("Bug", () => {
       const x = range(0, 11)
       const y0 = x
       const y1 = x.map((xi) => 10 - xi)
-      const y2 = x.map((xi) => Math.abs(xi - 5))
+      const y2 = x.map((xi) => abs(xi - 5))
 
       const s0 = fig([200, 200], {output_backend})
       s0.scatter(x, y0, {size: 12, alpha: 0.8, color: "#53777a"})
@@ -4129,7 +4129,7 @@ describe("Bug", () => {
       const bbox = bounding_box(legend_view.el).relative_to(bounding_box(view.canvas.el))
       expect(legend_view.bbox).to.be.equal(bbox)
       expect_not_null(legend_view.layout)
-      expect(legend_view.layout.bbox.width).to.be.equal(Math.round(bbox.width + 2*legend_view.model.margin))
+      expect(legend_view.layout.bbox.width).to.be.equal(round(bbox.width + 2*legend_view.model.margin))
     }
 
     it("doesn't allot to recompute the layout when dimensions of Legend change", async () => {
@@ -4146,14 +4146,14 @@ describe("Bug", () => {
       const {view} = await display(p)
 
       const legend_view = view.owner.get_one(legend)
-      const before = Math.round(legend_view.bbox.width)
+      const before = round(legend_view.bbox.width)
       const frame_left = view.frame.bbox.left
 
       legend.items[0].label = "Long ....... label"
       await view.ready
 
       expect_legend_layout(view, legend_view)
-      expect(view.frame.bbox.left - frame_left).to.be.equal(Math.round(legend_view.bbox.width) - before)
+      expect(view.frame.bbox.left - frame_left).to.be.equal(round(legend_view.bbox.width) - before)
     })
 
     it("doesn't allot to recompute the layout when a Legend without margin grows", async () => {
@@ -4180,7 +4180,7 @@ describe("Bug", () => {
       // stay free to grow along that axis
       expect(bounding_box(legend_view.el).width).to.be.above(before)
       expect_legend_layout(view, legend_view)
-      expect(view.frame.bbox.left - frame_left).to.be.equal(Math.round(legend_view.bbox.width) - Math.round(before))
+      expect(view.frame.bbox.left - frame_left).to.be.equal(round(legend_view.bbox.width) - round(before))
     })
   })
 
@@ -5696,7 +5696,7 @@ describe("Bug", () => {
       const x = [0, 1, 2, 3, 4]
       s1.scatter(x, x, {size: 10, color: "#53777a"})
       s2.scatter(x, x.map((xi) => 4 - xi), {size: 10, color: "#c02942"})
-      s3.scatter(x, x.map((xi) => Math.abs(xi - 2)), {size: 10, color: "#d95b43"})
+      s3.scatter(x, x.map((xi) => abs(xi - 2)), {size: 10, color: "#d95b43"})
       const grid = gridplot([[s2, s3]], {width: 150, height: 150})
       return {layout: column([s1, grid]), plots: [s1, s2, s3]}
     }
@@ -5785,8 +5785,8 @@ describe("Bug", () => {
       // one zero-valued category; its empty slice sits on the seam between its neighbours
       const values = [3, 2, 0, 1, 2]
       const total = values.reduce((a, b) => a + b, 0)
-      const end_angle = values.map((_, i) => 2*Math.PI*values.slice(0, i + 1).reduce((a, b) => a + b, 0)/total)
-      const start_angle = end_angle.map((end, i) => end - 2*Math.PI*values[i]/total)
+      const end_angle = values.map((_, i) => 2*PI*values.slice(0, i + 1).reduce((a, b) => a + b, 0)/total)
+      const start_angle = end_angle.map((end, i) => end - 2*PI*values[i]/total)
       const fill_color = ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd"]
       const neg = (xs: number[]) => xs.map((x) => -x)
 

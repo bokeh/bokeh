@@ -21,7 +21,7 @@
     {
       "files": ["**/*.ts", "**/*.tsx"],
       "plugins": ["typescript", "import"],
-      "jsPlugins": ["@stylistic/eslint-plugin"],
+      "jsPlugins": ["@stylistic/eslint-plugin", "./make/lint/plugin.mjs"],
       "rules": {
         // Stylistic rules (ESLint JS plugin)
         "@stylistic/block-spacing": ["error", "always"],
@@ -154,6 +154,11 @@
           "considerDefaultExhaustiveForUnions": true
         }],
 
+        // BokehJS rules (local JS plugin)
+        "bokeh/math-destructuring": "error",
+        "bokeh/type-queries": "error",
+        "bokeh/model-structure": "error",
+
         // Import rules
         "import/consistent-type-specifier-style": ["error", "prefer-top-level"],
 
@@ -170,6 +175,29 @@
         "prefer-const": ["error", {"destructuring": "all"}],
         "prefer-exponentiation-operator": "error",
         "prefer-template": "error"
+      }
+    },
+    {
+      // Code that defines type queries, or that can't import them
+      "files": [
+        "src/lib/core/util/types.ts",
+        "src/compiler/**",
+        "make/**",
+        "test/devtools/**",
+        "frameworks/**",
+        "test/frameworks/**"
+      ],
+      "jsPlugins": ["./make/lint/plugin.mjs"],
+      "rules": {
+        "bokeh/type-queries": "off"
+      }
+    },
+    {
+      // Test models are minimal fixtures
+      "files": ["test/**"],
+      "jsPlugins": ["./make/lint/plugin.mjs"],
+      "rules": {
+        "bokeh/model-structure": "off"
       }
     }
   ]

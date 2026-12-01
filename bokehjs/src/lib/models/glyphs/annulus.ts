@@ -11,6 +11,8 @@ import type {Context2d} from "core/util/canvas"
 import {Selection} from "../selections/selection"
 import type {AnnulusGL} from "./webgl/annulus"
 
+const {abs, min, PI} = Math
+
 export interface AnnulusView extends Annulus.Data {}
 
 export class AnnulusView extends XYGlyphView {
@@ -75,9 +77,9 @@ export class AnnulusView extends XYGlyphView {
       }
 
       ctx.beginPath()
-      ctx.arc(sx_i, sy_i, sinner_radius_i, 0, 2*Math.PI, true)
+      ctx.arc(sx_i, sy_i, sinner_radius_i, 0, 2*PI, true)
       ctx.moveTo(sx_i + souter_radius_i, sy_i)
-      ctx.arc(sx_i, sy_i, souter_radius_i, 2*Math.PI, 0, false)
+      ctx.arc(sx_i, sy_i, souter_radius_i, 2*PI, 0, false)
 
       this.visuals.fill.apply(ctx, i)
       this.visuals.hatch.apply(ctx, i)
@@ -131,7 +133,7 @@ export class AnnulusView extends XYGlyphView {
     const sy: number[] = new Array(len)
     sy[index] = (y0 + y1)/2
 
-    const r = Math.min(Math.abs(x1 - x0), Math.abs(y1 - y0)) * 0.5
+    const r = min(abs(x1 - x0), abs(y1 - y0)) * 0.5
 
     const sinner_radius: number[] = new Array(len)
     sinner_radius[index] = r*0.4

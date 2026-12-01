@@ -23,6 +23,7 @@ import {Div} from "@bokehjs/models/widgets/div"
 import {version as js_version} from "@bokehjs/version"
 
 import fixture_data from "./embed_fixtures.json" with {type: "json"}
+import {isObject} from "@bokehjs/core/util/types"
 
 const core: ResourceRequirements = {components: ["bokeh/core"], extensions: []}
 let declaration_index = 0
@@ -866,7 +867,7 @@ describe("EmbedPayload runtime", () => {
     })
     let asset_url = ""
     const ensure = sinon.stub(resource_loader, "ensure").callsFake(async (_requirements, policy) => {
-      if (typeof policy == "object" && policy.mode == "resolved") {
+      if (isObject(policy) && policy.mode == "resolved") {
         asset_url = policy.assets![0].url!
         throw new ResourceError("load", "stop before connecting")
       }
@@ -1125,7 +1126,7 @@ describe("EmbedPayload runtime", () => {
     })
     let root_url: string | undefined
     const ensure = sinon.stub(resource_loader, "ensure").callsFake(async (_requirements, policy) => {
-      if (typeof policy == "object" && policy.mode == "server") {
+      if (isObject(policy) && policy.mode == "server") {
         root_url = policy.root_url
         throw new ResourceError("load", "stop before connecting")
       }

@@ -2,6 +2,8 @@ import {TickFormatter} from "./tick_formatter"
 import {to_fixed} from "core/util/string"
 import type * as p from "core/properties"
 
+const {abs} = Math
+
 export function unicode_replace(input: string): string {
   let output = ""
   for (const c of input) {
@@ -54,10 +56,10 @@ export class BasicTickFormatter extends TickFormatter {
 
     const {scientific_limit_high} = this
     const {scientific_limit_low} = this
-    const zeroish = ticks.length < 2 ? 0 : Math.abs(ticks[1] - ticks[0]) / 10000
+    const zeroish = ticks.length < 2 ? 0 : abs(ticks[1] - ticks[0]) / 10000
 
     for (const tick of ticks) {
-      const tick_abs = Math.abs(tick)
+      const tick_abs = abs(tick)
       if (tick_abs <= zeroish) {
         continue
       }

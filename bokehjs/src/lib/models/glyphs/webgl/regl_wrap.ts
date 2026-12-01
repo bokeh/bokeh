@@ -16,6 +16,8 @@ import marker_fragment_shader from "./marker.frag"
 import polygon_vertex_shader from "./polygon.vert"
 import polygon_fragment_shader from "./polygon.frag"
 
+const {ceil, floor, max, min} = Math
+
 // All access to regl is performed via the get_regl() function that returns a
 // ReglWrapper object.  This ensures that regl is correctly initialised before
 // it is used, and is only initialised once.
@@ -117,8 +119,8 @@ export class ReglWrapper {
   clear(width: number, height: number): void {
     // Plots exceeding the drawing buffer are scaled down into it
     const {drawingBufferWidth, drawingBufferHeight} = this._regl._gl
-    const vp_width = Math.min(width, drawingBufferWidth)
-    const vp_height = Math.min(height, drawingBufferHeight)
+    const vp_width = min(width, drawingBufferWidth)
+    const vp_height = min(height, drawingBufferHeight)
     this._viewport = {
       x: 0,
       y: 0,
@@ -173,24 +175,24 @@ export class ReglWrapper {
   set_scissor(x: number, y: number, width: number, height: number): void {
     const scale_x = this._scale_x
     const scale_y = this._scale_y
-    const x0 = Math.floor(x * scale_x)
-    const y0 = Math.floor(y * scale_y)
-    const x1 = Math.ceil((x + width) * scale_x)
-    const y1 = Math.ceil((y + height) * scale_y)
+    const x0 = floor(x * scale_x)
+    const y0 = floor(y * scale_y)
+    const x1 = ceil((x + width) * scale_x)
+    const y1 = ceil((y + height) * scale_y)
 
     const vx1 = this._viewport.width ?? 0
     const vy1 = this._viewport.height ?? 0
 
-    const sx0 = Math.max(0, Math.min(vx1, x0))
-    const sy0 = Math.max(0, Math.min(vy1, y0))
-    const sx1 = Math.max(0, Math.min(vx1, x1))
-    const sy1 = Math.max(0, Math.min(vy1, y1))
+    const sx0 = max(0, min(vx1, x0))
+    const sy0 = max(0, min(vy1, y0))
+    const sx1 = max(0, min(vx1, x1))
+    const sy1 = max(0, min(vy1, y1))
 
     this._scissor = {
       x: sx0,
       y: sy0,
-      width: Math.max(0, sx1 - sx0),
-      height: Math.max(0, sy1 - sy0),
+      width: max(0, sx1 - sx0),
+      height: max(0, sy1 - sy0),
     }
   }
 
@@ -206,10 +208,10 @@ export class ReglWrapper {
       const x = points[i]
       const y = points[i + 1]
       if (isFinite(x + y)) {
-        x0 = Math.min(x0, x)
-        y0 = Math.min(y0, y)
-        x1 = Math.max(x1, x)
-        y1 = Math.max(y1, y)
+        x0 = min(x0, x)
+        y0 = min(y0, y)
+        x1 = max(x1, x)
+        y1 = max(y1, y)
       }
     }
     if (!isFinite(x0 + y0 + x1 + y1)) {
@@ -221,22 +223,22 @@ export class ReglWrapper {
     const viewport_width = this._viewport.width ?? 0
     const viewport_height = this._viewport.height ?? 0
 
-    const left = Math.floor((x0 - padding) * pixel_ratio * scale_x)
-    const right = Math.ceil((x1 + padding) * pixel_ratio * scale_x)
-    const bottom = Math.floor(viewport_height - (y1 + padding) * pixel_ratio * scale_y)
-    const top = Math.ceil(viewport_height - (y0 - padding) * pixel_ratio * scale_y)
+    const left = floor((x0 - padding) * pixel_ratio * scale_x)
+    const right = ceil((x1 + padding) * pixel_ratio * scale_x)
+    const bottom = floor(viewport_height - (y1 + padding) * pixel_ratio * scale_y)
+    const top = ceil(viewport_height - (y0 - padding) * pixel_ratio * scale_y)
 
     const {x: clip_x = 0, y: clip_y = 0, width: clip_width = 0, height: clip_height = 0} = this._scissor
-    const sx0 = Math.max(0, clip_x, left)
-    const sy0 = Math.max(0, clip_y, bottom)
-    const sx1 = Math.min(viewport_width, clip_x + clip_width, right)
-    const sy1 = Math.min(viewport_height, clip_y + clip_height, top)
+    const sx0 = max(0, clip_x, left)
+    const sy0 = max(0, clip_y, bottom)
+    const sx1 = min(viewport_width, clip_x + clip_width, right)
+    const sy1 = min(viewport_height, clip_y + clip_height, top)
 
     return {
       x: sx0,
       y: sy0,
-      width: Math.max(0, sx1 - sx0),
-      height: Math.max(0, sy1 - sy0),
+      width: max(0, sx1 - sx0),
+      height: max(0, sy1 - sy0),
     }
   }
 

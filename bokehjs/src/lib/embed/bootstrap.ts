@@ -1,3 +1,5 @@
+import {isFunction} from "core/util/types"
+
 type BokehAPI = {
   version?: string
   mount_embed_declaration?(script: HTMLScriptElement | null): Promise<unknown>
@@ -37,7 +39,7 @@ void (async () => {
     }
     await new Promise((resolve) => setTimeout(resolve, 25))
   }
-  if (typeof runtime.Bokeh.mount_embed_declaration != "function") {
+  if (!isFunction(runtime.Bokeh.mount_embed_declaration)) {
     throw new Error(`Loaded BokehJS ${runtime.Bokeh.version ?? "runtime"} does not support embed declarations. Load a runtime with mount_embed_declaration().`)
   }
   await runtime.Bokeh.mount_embed_declaration(declaration)

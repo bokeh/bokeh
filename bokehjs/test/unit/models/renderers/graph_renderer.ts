@@ -28,6 +28,8 @@ import {restorable} from "#framework/util"
 import {defer} from "@bokehjs/core/util/defer"
 import {logger} from "@bokehjs/core/logging"
 
+const {abs, cos, hypot, PI, sin} = Math
+
 type GraphComponents = {
   test_graph: GraphRenderer
   test_layout_provider: StaticLayoutProvider
@@ -336,13 +338,13 @@ for (const edge of [MultiLine.create(), Segment.create(), Bezier.create()]) {
         const shifted = render()
         const dx = shifted.position.sx - base.position.sx
         const dy = shifted.position.sy - base.position.sy
-        expect(Math.abs(Math.hypot(dx, dy) - Math.abs(gap)) < 0.01).to.be.true
-        expect(Math.abs(dx*Math.cos(base.angle!) + dy*Math.sin(base.angle!)) < 0.01).to.be.true
+        expect(abs(hypot(dx, dy) - abs(gap)) < 0.01).to.be.true
+        expect(abs(dx*cos(base.angle!) + dy*sin(base.angle!)) < 0.01).to.be.true
         labels.keep_upright = false
         await graph_view.ready
         const directed = render()
         expect(directed.position).to.be.equal(shifted.position)
-        expect(Math.abs(dx*Math.sin(directed.angle!) - dy*Math.cos(directed.angle!) - gap) < 0.01).to.be.true
+        expect(abs(dx*sin(directed.angle!) - dy*cos(directed.angle!) - gap) < 0.01).to.be.true
         labels.orientation = "screen"
         await graph_view.ready
         expect(render().position).to.be.equal(shifted.position)
@@ -380,14 +382,14 @@ for (const edge of [MultiLine.create(), Segment.create(), Bezier.create()]) {
       labels.orientation = "path"
       await graph_view.ready
       const rotated = render()[0]
-      expect(Math.abs(rotated.angle!) > 0.1 && Math.abs(rotated.angle!) <= Math.PI/2).to.be.true
+      expect(abs(rotated.angle!) > 0.1 && abs(rotated.angle!) <= PI/2).to.be.true
       layout.graph_layout = new Map([[4, [2.4, 1.8]], [5, [2.1, 1.1]], [6, [3, 1]], [7, [3, 2]]])
       await graph_view.ready
       const upright = render()[0].angle!
-      expect(Math.abs(upright) <= Math.PI/2).to.be.true
+      expect(abs(upright) <= PI/2).to.be.true
       labels.keep_upright = false
       await graph_view.ready
-      expect(Math.abs(Math.abs(render()[0].angle! - upright) - Math.PI) < 0.01).to.be.true
+      expect(abs(abs(render()[0].angle! - upright) - PI) < 0.01).to.be.true
       labels.keep_upright = true
       labels.at = "end"
       await graph_view.ready
@@ -400,10 +402,10 @@ for (const edge of [MultiLine.create(), Segment.create(), Bezier.create()]) {
         }
         labels.at = "start"
         await graph_view.ready
-        expect(Math.abs(render()[0].angle!) < 0.01).to.be.true
+        expect(abs(render()[0].angle!) < 0.01).to.be.true
         labels.at = "end"
         await graph_view.ready
-        expect(Math.abs(Math.abs(render()[0].angle!) - Math.PI/2) < 0.01).to.be.true
+        expect(abs(abs(render()[0].angle!) - PI/2) < 0.01).to.be.true
       }
       graph.edge_renderer.view = IndexedSubset.create({filter: IndexFilter.create({indices: [1]})})
       await graph_view.ready

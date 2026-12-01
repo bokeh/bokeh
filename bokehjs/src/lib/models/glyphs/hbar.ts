@@ -3,6 +3,8 @@ import type {LRTBRect} from "./lrtb"
 import {ScreenArray} from "core/types"
 import * as p from "core/properties"
 
+const {max, min} = Math
+
 export interface HBarView extends HBar.Data {}
 
 export class HBarView extends LRTBView {
@@ -21,8 +23,8 @@ export class HBarView extends LRTBView {
     const y_i = this.y[i]
     const half_height_i = this.height.get(i)/2
 
-    const l = Math.min(left_i, right_i)
-    const r = Math.max(left_i, right_i)
+    const l = min(left_i, right_i)
+    const r = max(left_i, right_i)
     const t = y_i + half_height_i
     const b = y_i - half_height_i
 

@@ -13,6 +13,8 @@ import * as p from "core/properties"
 import {Selection} from "../selections/selection"
 import {unreachable} from "core/util/assert"
 
+const {max, min} = Math
+
 export interface MultiPolygonsView extends MultiPolygons.Data {}
 
 export class MultiPolygonsView extends GlyphView {
@@ -26,7 +28,6 @@ export class MultiPolygonsView extends GlyphView {
   }
 
   protected _index_data(index: SpatialIndex): void {
-    const {min, max} = Math
     const {data_size} = this
 
     for (let i = 0; i < data_size; i++) {
@@ -63,7 +64,6 @@ export class MultiPolygonsView extends GlyphView {
   }
 
   protected _index_hole_data(): SpatialIndex {
-    const {min, max} = Math
     const {data_size} = this
 
     const index = new SpatialIndex(data_size)
@@ -125,17 +125,17 @@ export class MultiPolygonsView extends GlyphView {
       const sx_i = sxs[i]
       const sy_i = sys[i]
 
-      const nj = Math.min(sx_i.length, sy_i.length)
+      const nj = min(sx_i.length, sy_i.length)
       for (let j = 0; j < nj; j++) {
         const sx_ij = sx_i[j]
         const sy_ij = sy_i[j]
 
-        const nk = Math.min(sx_ij.length, sy_ij.length)
+        const nk = min(sx_ij.length, sy_ij.length)
         for (let k = 0; k < nk; k++) {
           const sx_ijk = sx_ij[k]
           const sy_ijk = sy_ij[k]
 
-          const nl = Math.min(sx_ijk.length, sy_ijk.length)
+          const nl = min(sx_ijk.length, sy_ijk.length)
           for (let l = 0; l < nl; l++) {
             const sx_ijkl = sx_ijk[l]
             const sy_ijkl = sy_ijk[l]

@@ -33,6 +33,8 @@ import type {XY} from "core/util/bbox"
 import {BorderLayout} from "core/layout/border"
 import type {CanvasLayer} from "core/util/canvas"
 
+const {max, min} = Math
+
 class InternalBorderLayout extends BorderLayout {
 
   offset_position: XY = {x: 0, y: 0}
@@ -303,12 +305,12 @@ export class SizeBarView extends BaseBarView implements Exportable {
       return bounds == "auto" ? [-Infinity, Infinity] as const : bounds
     })()
 
-    const r_min = Math.max(uniforms.min(glyph_view.radius), bounds[0])
-    const r_max = Math.min(uniforms.max(glyph_view.radius), bounds[1])
+    const r_min = max(uniforms.min(glyph_view.radius), bounds[0])
+    const r_max = min(uniforms.max(glyph_view.radius), bounds[1])
     const equal = r_max == r_min
     const eps = 0.000001
 
-    const start = equal ? Math.max(r_min - eps, 0) : r_min
+    const start = equal ? max(r_min - eps, 0) : r_min
     const end = equal ? r_max + eps : r_max
 
     const n_ticks = equal ? 1 : 5

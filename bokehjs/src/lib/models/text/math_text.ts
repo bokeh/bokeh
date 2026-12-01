@@ -19,6 +19,8 @@ import {BaseText, BaseTextView} from "./base_text"
 import type {MathJaxProvider} from "./providers"
 import {default_provider} from "./providers"
 
+const {abs, cos, max, round, sin} = Math
+
 /**
  * Helper class for rendering MathText into Canvas
  */
@@ -207,12 +209,12 @@ export abstract class MathTextView extends BaseTextView implements GraphicsBox {
     if (angle == null || angle == 0) {
       return {width, height}
     } else {
-      const c = Math.cos(Math.abs(angle))
-      const s = Math.sin(Math.abs(angle))
+      const c = cos(abs(angle))
+      const s = sin(abs(angle))
 
       return {
-        width: Math.abs(width*c + height*s),
-        height: Math.abs(width*s + height*c),
+        width: abs(width*c + height*s),
+        height: abs(width*s + height*c),
       }
     }
   }
@@ -278,7 +280,7 @@ export abstract class MathTextView extends BaseTextView implements GraphicsBox {
 
     const fmetrics = font_metrics(this.font)
     let {width, height} = this.get_image_dimensions()
-    height = Math.max(height, fmetrics.height)
+    height = max(height, fmetrics.height)
 
     const w_scale = this.width?.unit == "%" ? this.width.value : 1
     const h_scale = this.height?.unit == "%" ? this.height.value : 1
@@ -311,7 +313,6 @@ export abstract class MathTextView extends BaseTextView implements GraphicsBox {
     ctx.strokeStyle = "red"
     ctx.lineWidth = 1
     ctx.beginPath()
-    const {round} = Math
     ctx.moveTo(round(p0.x), round(p0.y))
     ctx.lineTo(round(p1.x), round(p1.y))
     ctx.lineTo(round(p2.x), round(p2.y))
@@ -327,7 +328,6 @@ export abstract class MathTextView extends BaseTextView implements GraphicsBox {
     ctx.strokeStyle = "blue"
     ctx.lineWidth = 1
     ctx.beginPath()
-    const {round} = Math
     ctx.moveTo(round(x), round(y))
     ctx.lineTo(round(x), round(y + height))
     ctx.lineTo(round(x + width), round(y + height))

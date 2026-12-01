@@ -18,6 +18,8 @@ import * as logo_css from "@bokehjs/styles/logo.css"
 import type {Size} from "@bokehjs/core/layout"
 import type {Location} from "@bokehjs/core/enums"
 
+const {max} = Math
+
 describe("Toolbar", () => {
 
   describe("_active_change method", () => {
@@ -765,7 +767,7 @@ describe("ToolbarView", () => {
       const logo_thickness = logo == null ? 0 : horizontal ? logo.height : logo.width
       return {
         width: count*length + logo_length + 15,
-        height: Math.max(thickness, logo_thickness),
+        height: max(thickness, logo_thickness),
       }
     }
 

@@ -12,6 +12,8 @@ import type {Context2d} from "core/util/canvas"
 import {unreachable} from "core/util/assert"
 import type {StepGL} from "./webgl/step"
 
+const {min} = Math
+
 type XY = {x: number, y: number}
 
 export interface StepView extends Step.Data {}
@@ -188,7 +190,7 @@ export class StepView extends XYGlyphView {
     const point = {x: geometry.sx, y: geometry.sy}
     const threshold = hittest.line_threshold(this.line_width.value)
     const mode = this.model.mode
-    const n = Math.min(this.sx.length, this.sy.length)
+    const n = min(this.sx.length, this.sy.length)
 
     let shortest = Infinity
     let hit_index: number | null = null

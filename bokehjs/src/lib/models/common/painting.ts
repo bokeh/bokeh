@@ -1,6 +1,8 @@
 import type {Context2d} from "core/util/canvas"
 import type {BBox, Corners} from "core/util/bbox"
 
+const {min} = Math
+
 export function round_rect(ctx: Context2d, bbox: BBox, border_radius: Corners<number>): void {
   /**
    * Create a path for a rect with rounded corners.
@@ -12,7 +14,7 @@ export function round_rect(ctx: Context2d, bbox: BBox, border_radius: Corners<nu
   if (top_left != 0 || top_right != 0 || bottom_right != 0 || bottom_left != 0) {
     const {left, right, top, bottom, width, height} = bbox
 
-    const scale = Math.min(
+    const scale = min(
       width / (top_left + top_right),
       height / (top_right + bottom_right),
       width / (bottom_right + bottom_left),

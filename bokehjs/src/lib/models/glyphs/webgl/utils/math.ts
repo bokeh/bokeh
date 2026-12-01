@@ -1,7 +1,9 @@
 // Greatest Common Divisor of 2+ integers using Euclid's algorithm.
+const {abs} = Math
+
 function gcd2(a: number, b: number): number {
-  a = Math.abs(a)
-  b = Math.abs(b)
+  a = abs(a)
+  b = abs(b)
 
   if (a == 0) {
     return b

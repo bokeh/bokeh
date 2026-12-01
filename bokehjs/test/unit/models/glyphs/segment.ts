@@ -7,6 +7,8 @@ import {NormalHead, OpenHead, VeeHead} from "@bokehjs/models/annotations/arrow_h
 import {Segment} from "@bokehjs/models/glyphs/segment"
 import {PathPlacement} from "@bokehjs/models/graphics/path_placement"
 
+const {hypot} = Math
+
 describe("Segment", () => {
   for (const [Head, distance] of [[OpenHead, 15], [VeeHead, 28]] as const) {
     for (const placement of ["start", "end"] as const) {
@@ -40,7 +42,7 @@ describe("Segment", () => {
       const sy0 = glyph_view.sy0[0]
       const sx1 = glyph_view.sx1[0]
       const sy1 = glyph_view.sy1[0]
-      const length = Math.hypot(sx1 - sx0, sy1 - sy0)
+      const length = hypot(sx1 - sx0, sy1 - sy0)
       const ux = (sx1 - sx0)/length
       const uy = (sy1 - sy0)/length
       const from_end = (distance: number) => placement == "end"

@@ -10,6 +10,8 @@ import type {BoundingBox, Framebuffer2D, Texture2D} from "regl"
 import type {Arrayable} from "core/types"
 import {normalize_dash_pattern} from "./dash_cache"
 
+const {sqrt} = Math
+
 export type BaseLineVisuals = visuals.LineVector | visuals.LineScalar
 
 export const LINE_AA_WIDTH = 1.5
@@ -106,7 +108,7 @@ export abstract class BaseLineGL extends BaseGLGlyph {
     for (let i = 0; i < nsegments; i++) {
       length_so_far[i] = length
       if (show[i+1] == 1) {
-        length += Math.sqrt((points[2*i + 4] - points[2*i + 2])**2 +
+        length += sqrt((points[2*i + 4] - points[2*i + 2])**2 +
                             (points[2*i + 5] - points[2*i + 3])**2)
       } else {
         // Reset to zero at invalid point.

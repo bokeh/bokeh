@@ -3,6 +3,8 @@ import {StepMode} from "core/enums"
 import type * as p from "core/properties"
 import {map, min, find_index, find_last_index} from "core/util/array"
 
+const {abs} = Math
+
 export namespace StepInterpolator {
   export type Attrs = p.AttrsOf<Props>
 
@@ -49,7 +51,7 @@ export class StepInterpolator extends Interpolator {
         break
       }
       case "center": {
-        const diffs = map(this._x_sorted, (tx) => Math.abs(tx - x))
+        const diffs = map(this._x_sorted, (tx) => abs(tx - x))
         const mdiff = min(diffs)
         ind = find_index(diffs, num => mdiff === num)
         break

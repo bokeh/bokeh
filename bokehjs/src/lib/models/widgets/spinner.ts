@@ -4,7 +4,7 @@ import type * as p from "core/properties"
 import type {Keys} from "core/dom"
 import {button, div, toggle_attribute} from "core/dom"
 
-const {min, max} = Math
+const {min, max, floor} = Math
 
 function debounce(func: () => void, wait: number, immediate: boolean = false) {
   //func must works by side effects
@@ -127,7 +127,7 @@ export class SpinnerView extends NumericInputView {
     const increment_with_increasing_rate = (step: number) => {
       this._counter += 1
       if (this._counter % 5 == 0) {
-        const quotient = Math.floor(this._counter / 5)
+        const quotient = floor(this._counter / 5)
         if (quotient < 10) {
           clearInterval(this._handles.interval)
           this._handles.interval = setInterval(() => increment_with_increasing_rate(step), this._interval/(quotient+1))

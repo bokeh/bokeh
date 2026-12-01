@@ -7,6 +7,8 @@ import {enumerate} from "@bokehjs/core/util/iterator"
 import {Random} from "@bokehjs/core/util/random"
 import {CustomJS, DataRange1d} from "@bokehjs/models"
 
+const {floor} = Math
+
 describe("Examples", () => {
   it("should support CustomMarkers", async () => {
     const random = new Random(1)
@@ -63,7 +65,7 @@ describe("Examples", () => {
 
     for (const [marker, i] of enumerate(markers)) {
       const x = i % 4
-      const y = Math.floor(i / 4)*4 + 1
+      const y = floor(i / 4)*4 + 1
 
       p.scatter({
         x: f`${random.floats(N)} + 2*${x}`, y: f`${random.floats(N)} + ${y}`, marker, size: 14,

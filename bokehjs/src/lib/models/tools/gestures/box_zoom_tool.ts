@@ -12,6 +12,8 @@ import type {PanEvent, KeyEvent, TapEvent} from "core/ui_events"
 import {Dimensions, BoxOrigin} from "core/enums"
 import * as icons from "styles/icons.css"
 
+const {abs} = Math
+
 type Point = [number, number]
 
 export class BoxZoomToolView extends GestureToolView<XYPlotView> {
@@ -32,8 +34,8 @@ export class BoxZoomToolView extends GestureToolView<XYPlotView> {
     const vstart = frame.bbox.v_range.start
 
     // current aspect of cursor-defined box
-    let vw = Math.abs(bx - cx)
-    let vh = Math.abs(by - cy)
+    let vw = abs(bx - cx)
+    let vh = abs(by - cy)
 
     const va = vh == 0 ? 0 : vw/vh
     const [xmod] = va >= a ? [1, va/a] : [a/va, 1]
@@ -62,7 +64,7 @@ export class BoxZoomToolView extends GestureToolView<XYPlotView> {
       }
     }
 
-    vw = Math.abs(right - left)
+    vw = abs(right - left)
 
     // by is bottom
     let top: number
@@ -82,7 +84,7 @@ export class BoxZoomToolView extends GestureToolView<XYPlotView> {
       }
     }
 
-    vh = Math.abs(top - bottom)
+    vh = abs(top - bottom)
 
     if (bx <= cx) {
       // bx is left
@@ -101,8 +103,8 @@ export class BoxZoomToolView extends GestureToolView<XYPlotView> {
       const [bx, by] = base_point
       const [cx, cy] = curr_point
 
-      const dx = Math.abs(bx - cx)
-      const dy = Math.abs(by - cy)
+      const dx = abs(bx - cx)
+      const dy = abs(by - cy)
 
       const tol_d = 15
       const tol_aspect_ratio = 3
@@ -188,7 +190,7 @@ export class BoxZoomToolView extends GestureToolView<XYPlotView> {
     // If the viewing window is too small, no-op: it is likely that the user did
     // not intend to make this box zoom and instead was trying to cancel out of the
     // zoom, a la matplotlib's ToolZoom. Like matplotlib, set the threshold at 5 pixels.
-    if (Math.abs(sx1 - sx0) <= 5 || Math.abs(sy1 - sy0) <= 5) {
+    if (abs(sx1 - sx0) <= 5 || abs(sy1 - sy0) <= 5) {
       return
     }
 

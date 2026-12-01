@@ -15,6 +15,8 @@ import {figure, gridplot} from "@bokehjs/api/plotting"
 import type {BasicTickFormatter, XYPlot} from "@bokehjs/models"
 import {LinearAxis} from "@bokehjs/models"
 
+const {floor, round} = Math
+
 const spacer =
   (width_policy: SizingPolicy, height_policy: SizingPolicy,
    width: number | null, height: number | null,
@@ -471,7 +473,7 @@ describe("GridBox", () => {
     const items = new Matrix(nrows, ncols, (row, col) => {
       const x = 100.0/ncols*col
       const y = 100.0/nrows*row
-      const [r, g, b] = [Math.floor(50 + 2*x), Math.floor(30 + 2*y), 150]
+      const [r, g, b] = [floor(50 + 2*x), floor(30 + 2*y), 150]
       return s0([r, g, b])
     })
 
@@ -488,7 +490,7 @@ describe("GridBox", () => {
     const items = new Matrix(nrows, ncols, (row, col) => {
       const x = 100.0/ncols*col
       const y = 100.0/nrows*row
-      const rgba: RGBA = [Math.floor(50 + 2*x), Math.floor(30 + 2*y), 150, 255]
+      const rgba: RGBA = [floor(50 + 2*x), floor(30 + 2*y), 150, 255]
       return Button.create({
         label: `${row},${col}`,
         sizing_mode: "scale_width",
@@ -686,7 +688,7 @@ describe("Tabs", () => {
 
       const bounds = () => tab_els.map((el) => {
         const {y, height} = el.getBoundingClientRect()
-        return {y: Math.round(y), height: Math.round(height)}
+        return {y: round(y), height: round(height)}
       })
       const initial_bounds = bounds()
 

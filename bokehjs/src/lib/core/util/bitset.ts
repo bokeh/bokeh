@@ -4,6 +4,9 @@ import type {Arrayable, ArrayableNew} from "../types"
 import {assert} from "./assert"
 import {has_refs} from "core/util/refs"
 import {logger} from "core/logging"
+import {isNumber} from "core/util/types"
+
+const {ceil, imul} = Math
 
 export class BitSet implements Equatable {
   readonly [Symbol.toStringTag] = "BitSet"
@@ -16,8 +19,8 @@ export class BitSet implements Equatable {
   private readonly _nwords: number
 
   constructor(readonly size: number, init: Uint32Array | 1 | 0 = 0) {
-    this._nwords = Math.ceil(size/BitSet._word_length)
-    if (typeof init == "number") {
+    this._nwords = ceil(size/BitSet._word_length)
+    if (isNumber(init)) {
       this._array = new Uint32Array(this._nwords)
       if (init == 1) {
         this._array.fill(0xffffffff)
@@ -154,7 +157,7 @@ export class BitSet implements Equatable {
     x = x - ((x >>> 1) & 0x55555555)
     x = (x & 0x33333333) + ((x >>> 2) & 0x33333333)
     x = (x + (x >>> 4)) & 0x0f0f0f0f
-    return Math.imul(x, 0x01010101) >>> 24
+    return imul(x, 0x01010101) >>> 24
   }
 
   protected _get_count(): number {

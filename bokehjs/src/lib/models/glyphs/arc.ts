@@ -23,6 +23,7 @@ import {
 } from "./marked_path"
 import {Selection} from "../selections/selection"
 import {arc_sweep} from "core/util/math"
+import {isNumber} from "core/util/types"
 
 const {PI, abs, acos, atan2, ceil, cos, hypot, max, min, sin} = Math
 
@@ -129,9 +130,9 @@ export class ArcView extends XYGlyphView {
     const angle = start + fraction*arc_sweep(start, end, anticlock)
     const direction = anticlock ? -1 : 1
     return {
-      x: x + radius*Math.cos(angle),
-      y: y + radius*Math.sin(angle),
-      angle: Math.atan2(direction*Math.cos(angle), -direction*Math.sin(angle)),
+      x: x + radius*cos(angle),
+      y: y + radius*sin(angle),
+      angle: atan2(direction*cos(angle), -direction*sin(angle)),
     }
   }
 
@@ -219,11 +220,11 @@ export class ArcView extends XYGlyphView {
 
     for (const path_marking of this.path_markings.values()) {
       for (const placement of path_marking.placements(i)) {
-        const fractional = typeof placement == "number" || placement == "middle"
+        const fractional = isNumber(placement) || placement == "middle"
         let angle: number
         let rotation: number
         if (fractional) {
-          const fraction = typeof placement == "number" ? placement : 0.5
+          const fraction = isNumber(placement) ? placement : 0.5
           angle = start_angle + fraction*sweep
           rotation = angle + (anticlock ? 0 : PI)
           const distance = fraction*abs(sweep*sradius)

@@ -4,8 +4,17 @@ import type {HitTestResult} from "core/hittest"
 import type {SelectionMode} from "core/enums"
 import type {GlyphRendererView} from "../renderers/glyph_renderer"
 import type {IndexedDataSource} from "../sources/indexed_data_source"
+import type * as p from "core/properties"
+
+export namespace SelectionPolicy {
+  export type Attrs = p.AttrsOf<Props>
+  export type Props = Model.Props
+}
+
+export interface SelectionPolicy extends SelectionPolicy.Attrs {}
 
 export abstract class SelectionPolicy extends Model {
+  declare properties: SelectionPolicy.Props
 
   abstract hit_test(geometry: Geometry, renderer_views: GlyphRendererView[]): HitTestResult
 
@@ -20,7 +29,15 @@ export abstract class SelectionPolicy extends Model {
   }
 }
 
+export namespace IntersectRenderers {
+  export type Attrs = p.AttrsOf<Props>
+  export type Props = SelectionPolicy.Props
+}
+
+export interface IntersectRenderers extends IntersectRenderers.Attrs {}
+
 export class IntersectRenderers extends SelectionPolicy {
+  declare properties: IntersectRenderers.Props
 
   hit_test(geometry: Geometry, renderer_views: GlyphRendererView[]): HitTestResult {
     const hit_test_result_renderers = []
@@ -42,7 +59,15 @@ export class IntersectRenderers extends SelectionPolicy {
   }
 }
 
+export namespace UnionRenderers {
+  export type Attrs = p.AttrsOf<Props>
+  export type Props = SelectionPolicy.Props
+}
+
+export interface UnionRenderers extends UnionRenderers.Attrs {}
+
 export class UnionRenderers extends SelectionPolicy {
+  declare properties: UnionRenderers.Props
 
   hit_test(geometry: Geometry, renderer_views: GlyphRendererView[]): HitTestResult {
     const hit_test_result_renderers = []

@@ -9,6 +9,8 @@ import {Float64NDArray} from "@bokehjs/core/util/ndarray"
 import {linspace} from "@bokehjs/core/util/array"
 import {Random} from "@bokehjs/core/util/random"
 
+const {cos, exp, PI, sin} = Math
+
 describe("Color mapping", () => {
 
   describe("with histogram equalization", () => {
@@ -51,8 +53,6 @@ describe("Color mapping", () => {
     }
 
     function simple_gaussian(): Float64NDArray {
-      const {exp, PI} = Math
-
       const N = 100
       const x = linspace(-5, 5, N)
       const y = linspace(-5, 5, N)
@@ -71,8 +71,6 @@ describe("Color mapping", () => {
     }
 
     function sparse_cells(): Float64NDArray {
-      const {sin, cos} = Math
-
       const N = 100
       const x = linspace(0, 10, N)
       const y = linspace(0, 10, N)

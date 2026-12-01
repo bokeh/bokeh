@@ -11,6 +11,8 @@ import type {HatchPattern} from "@bokehjs/core/property_mixins"
 import {np} from "@bokehjs/api/linalg"
 import {Spectral11} from "@bokehjs/api/palettes"
 
+const {fround, PI} = Math
+
 describe("Glyph models", () => {
   const x = [1, 2, 3]
   const y = [1, 2, 3]
@@ -968,8 +970,8 @@ describe("Glyph models", () => {
     let end_angle = [2*np.pi, 2*np.pi+small, -2*np.pi, -2*np.pi-small]
 
     // Round angles to float32 (issue #11475).
-    start_angle = start_angle.map(x => Math.fround(x))
-    end_angle = end_angle.map(x => Math.fround(x))
+    start_angle = start_angle.map(x => fround(x))
+    end_angle = end_angle.map(x => fround(x))
 
     function p(output_backend: OutputBackend) {
       const p = fig([150, 300], {x_range: [-0.5, 1.5], y_range: [-0.5, 3.5], output_backend, title: output_backend})
@@ -1009,8 +1011,8 @@ describe("Glyph models", () => {
       function f(direction: Direction, fill_color: Color, line_color: Color) {
         p.annular_wedge({
           x: 0, y, inner_radius, outer_radius, fill_color, line_color, alpha,
-          start_angle: {value: sign*Math.PI/2, units: "rad"},
-          end_angle: {value: sign*Math.PI/4, units: "rad"},
+          start_angle: {value: sign*PI/2, units: "rad"},
+          end_angle: {value: sign*PI/4, units: "rad"},
           direction,
         })
         p.annular_wedge({
@@ -1237,7 +1239,7 @@ describe("Glyph models", () => {
         y: {field: "y"},
         radius: {field: "radius"},
         start_angle: {value: 0},
-        end_angle: {value: Math.PI},
+        end_angle: {value: PI},
         fill_color: {field: "color"},
         line_color: {field: "color"},
       })
@@ -1275,7 +1277,7 @@ describe("Glyph models", () => {
         inner_radius: {field: "inner_radius"},
         outer_radius: {field: "outer_radius"},
         start_angle: {value: 0},
-        end_angle: {value: Math.PI},
+        end_angle: {value: PI},
         fill_color: {field: "color"},
         line_color: {field: "color"},
       })

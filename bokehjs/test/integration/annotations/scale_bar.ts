@@ -6,6 +6,8 @@ import type {Location, Align} from "@bokehjs/core/enums"
 import {bounding_box} from "@bokehjs/core/dom"
 import {delay} from "@bokehjs/core/util/defer"
 
+const {round} = Math
+
 describe("ScaleBar annotation", () => {
   describe("should support horizontal orientation", () => {
     const orientation = "horizontal"
@@ -561,7 +563,7 @@ describe("ScaleBar annotation", () => {
     await expect_stable_layout()
     {
       const {axis_scale, label_layout} = bar as any
-      expect(axis_scale.target_range.span).to.be.equal(Math.round(view.frame.bbox.width/2))
+      expect(axis_scale.target_range.span).to.be.equal(round(view.frame.bbox.width/2))
       expect(label_layout.text.text).to.be.equal("5.00 m")
     }
 

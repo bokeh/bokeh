@@ -2,6 +2,7 @@ import {version as js_version} from "../version"
 import {is_equal} from "../core/util/eq"
 import {unique_id} from "../core/util/string"
 import {Version} from "../core/util/version"
+import {isString} from "core/util/types"
 
 /** BokehJS bundle capability that an embed payload may require. */
 export type ResourceComponent =
@@ -130,7 +131,7 @@ function wait_with_signal<T>(promise: Promise<T>, signal?: AbortSignal): Promise
 }
 
 function normalize_policy(policy: ResourcePolicy = "none"): NormalizedPolicy {
-  const normalized = typeof policy == "string" ? {mode: policy} : policy
+  const normalized = isString(policy) ? {mode: policy} : policy
   if (!resource_policy_modes.has(normalized.mode)) {
     throw new ResourceError("policy", `unknown Bokeh resource policy '${normalized.mode}'`)
   }

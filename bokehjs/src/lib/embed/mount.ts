@@ -860,7 +860,7 @@ export function mount(source: Mountable, targets?: MountTargets, options?: Mount
 
 export function mount(source: Mountable, targets?: MountTargets, options: MountOptions = {}): BokehMount {
   const script = document.currentScript // This needs to be evaluated before any asynchronous target resolution.
-  const embed_payload_like = isPlainObject(source) && typeof (source as {schema?: unknown}).schema == "string" &&
+  const embed_payload_like = isPlainObject(source) && isString((source as {schema?: unknown}).schema) &&
     (source as {schema: string}).schema.startsWith("bokeh.embed/")
   if (embed_payload_like) {
     return mount_embed_payload(source, targets, options, script, options.resources)
@@ -1029,7 +1029,7 @@ function declaration_resource_policy(script: HTMLScriptElement, policy?: Resourc
   if (script.dataset.bokehResourceExternalOnly != null) {
     declared.external_only = true
   }
-  if (typeof policy == "string") {
+  if (isString(policy)) {
     declared.mode = policy
     return declared
   }

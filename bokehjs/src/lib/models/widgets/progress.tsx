@@ -13,6 +13,8 @@ import * as progress_css from "styles/widgets/progress.css"
 import type {VNode} from "core/vdom"
 import {UIComponent, cls} from "core/vdom"
 
+const {abs} = Math
+
 const ProgressMode = Enum("determinate", "indeterminate")
 type ProgressMode = Infer<typeof ProgressMode>
 
@@ -34,7 +36,7 @@ export class ProgressView extends IndicatorView {
     const max = this.signals.max.value
     const value = this.signals.value.value
 
-    const total = Math.abs(max - min)
+    const total = abs(max - min)
     const index = clamp(value, min, max) - min
     const percent = index/total*100
     const indeterminate = mode.value == "indeterminate" || !isFinite(percent)

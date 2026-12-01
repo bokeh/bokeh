@@ -909,7 +909,7 @@ export class ColorSpec extends DataSpec<types.Color | null> {
     for (let i = 0; i < n; i++) {
       const color = colors[i]
 
-      const rgba = (typeof color === "string" || typeof color === "number")
+      const rgba = (isString(color) || isNumber(color))
         ? this._get_cached_color(color, cache) : color2rgba(color)
 
       array[j++] = rgba[0]

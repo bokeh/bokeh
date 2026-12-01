@@ -1,6 +1,8 @@
 import Bokeh from "/static/js/bokeh.esm.js"
 import "/static/js/bokeh-api.esm.js"
 
+const {random, sin} = Math
+
 export namespace Stocks {
   import plt = Bokeh.Plotting
 
@@ -57,9 +59,9 @@ export namespace Stocks {
     t += period
     const data = {
       t:      [t*1000],
-      corp_a: [Math.sin(t*0.3 + 0)*2 + Math.random() + 3.0],
-      corp_b: [Math.sin(t*0.5 + 1)*2 + Math.random() + 3.4],
-      corp_c: [Math.sin(t*0.7 + 2)*2 + Math.random() + 3.8],
+      corp_a: [sin(t*0.3 + 0)*2 + random() + 3.0],
+      corp_b: [sin(t*0.5 + 1)*2 + random() + 3.4],
+      corp_c: [sin(t*0.7 + 2)*2 + random() + 3.8],
     }
     source.stream(data, 50)
   }

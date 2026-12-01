@@ -1,4 +1,3 @@
-import type {Model} from "../../model"
 import {GlyphAttachment, GlyphAttachmentView} from "./glyph_attachment"
 import type {PreparedAttachment} from "./glyph_attachment"
 import {MultiLineView} from "../glyphs/multi_line"
@@ -265,7 +264,7 @@ export class ContourLabelsView extends GlyphAttachmentView {
 
 export namespace ContourLabels {
   export type Attrs = p.AttrsOf<Props>
-  export type Props = Model.Props & Text & {
+  export type Props = GlyphAttachment.Props & Text & {
     text: p.NullStringSpec
     formatter: p.Property<TickFormatter>
     positions: p.Property<number[] | string | null>

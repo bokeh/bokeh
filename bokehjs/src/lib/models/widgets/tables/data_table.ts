@@ -30,6 +30,8 @@ import tables_css, * as tables from "styles/widgets/tables.css"
 import slickgrid_css from "styles/widgets/slickgrid.css"
 import Sortable from "sortablejs"
 
+const {abs, ceil, max, min} = Math
+
 // Explicitly attach it to the window so SlickGrid can see it
 if (typeof window != "undefined") {
   (window as any).Sortable = Sortable
@@ -411,7 +413,7 @@ export class DataTableView extends WidgetView {
     const frozen_column = frozen_columns == null ? -1 : frozen_columns-1
     if (frozen_rows != null) {
       frozen_bottom = frozen_rows < 0
-      frozen_row = Math.abs(frozen_rows)
+      frozen_row = abs(frozen_rows)
     }
 
     const options: GridOption<Column<Item>> = {
@@ -513,7 +515,7 @@ export class DataTableView extends WidgetView {
     for (const column of this.grid.getColumns()) {
       width += column.width ?? 0
     }
-    this._width = Math.ceil(width)
+    this._width = ceil(width)
   }
 
   _hide_header(): void {
@@ -600,7 +602,7 @@ export class DataTable extends TableWidget {
     }
 
     if (!some(selected_indices, i => grid_range.top <= i && i <= grid_range.bottom)) {
-      return Math.max(0, Math.min(...selected_indices) - 1)
+      return max(0, min(...selected_indices) - 1)
     }
 
     return null

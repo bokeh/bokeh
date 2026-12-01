@@ -2,6 +2,8 @@
 
 import type {Arrayable} from "core/types"
 
+const {abs, max, min, sign, sqrt} = Math
+
 /** Width of the anti-aliasing skirt in CSS pixels. Must match the
  *  `antialias` uniform passed to the polygon shader so that the
  *  smoothstep fade range equals the skirt geometry extent. */
@@ -10,7 +12,7 @@ export const POLYGON_AA_WIDTH = 0.75
 /** Split x/y coordinate arrays on non-finite values into rings (sub-paths).
  *  Each ring is a flat array of interleaved [x0, y0, x1, y1, ...] values. */
 export function split_rings(sx: Arrayable<number>, sy: Arrayable<number>): number[][] {
-  const n = Math.min(sx.length, sy.length)
+  const n = min(sx.length, sy.length)
   const rings: number[][] = []
   let current_ring: number[] = []
 
@@ -140,7 +142,7 @@ export function generate_skirt_geometry(
     const area = signed_area_2(ring)
     // For CCW (positive area) outer ring, right-hand perpendicular points outward
     // For holes, we flip
-    const normal_sign = canonical_orientation ? 1 : ring_idx == 0 ? Math.sign(area) : -Math.sign(area)
+    const normal_sign = canonical_orientation ? 1 : ring_idx == 0 ? sign(area) : -sign(area)
 
     // If area is zero (degenerate ring), skip skirt for this ring
     if (normal_sign == 0) {
@@ -179,7 +181,7 @@ export function generate_skirt_geometry(
       const j = (i + 1) % npts
       const ex = ring[j * 2] - ring[i * 2]
       const ey = ring[j * 2 + 1] - ring[i * 2 + 1]
-      const len = Math.sqrt(ex * ex + ey * ey)
+      const len = sqrt(ex * ex + ey * ey)
       if (len < 1e-10) {
         // Zero-length edge: normal will be zero, handled below
         normals[i * 2] = 0
@@ -208,13 +210,13 @@ export function generate_skirt_geometry(
       const j = (i + 1) % npts
       const ex = ring[j * 2] - ring[i * 2]
       const ey = ring[j * 2 + 1] - ring[i * 2 + 1]
-      const length = Math.sqrt(ex * ex + ey * ey)
+      const length = sqrt(ex * ex + ey * ey)
       perimeter += length
-      min_edge_length = Math.min(min_edge_length, length)
+      min_edge_length = min(min_edge_length, length)
     }
-    const abs_area = Math.abs(area)
+    const abs_area = abs(area)
     const inradius = perimeter > 0 ? abs_area / perimeter : 0
-    const half_aa = Math.min(0.5 * antialias_width, 0.25 * inradius)
+    const half_aa = min(0.5 * antialias_width, 0.25 * inradius)
     const preserve_topology = preserve_vertices || min_edge_length < antialias_width
 
     for (let i = 0; i < npts; i++) {
@@ -246,7 +248,7 @@ export function generate_skirt_geometry(
       } else {
         let bx = n0x + n1x
         let by = n0y + n1y
-        const blen = Math.sqrt(bx * bx + by * by)
+        const blen = sqrt(bx * bx + by * by)
         if (blen < 1e-10) {
           // Normals point in opposite directions (180° turn)
           dx = n0x
@@ -256,7 +258,7 @@ export function generate_skirt_geometry(
           bx /= blen
           by /= blen
           const cos_half = bx * n0x + by * n0y
-          const clamped_cos = Math.max(cos_half, 0.1)
+          const clamped_cos = max(cos_half, 0.1)
           inv_cos = 1.0 / clamped_cos
           dx = bx
           dy = by
@@ -376,7 +378,7 @@ export function build_line_from_ring(ring: number[]): RingLineData {
   for (let i = 0; i < nsegments; i++) {
     length_so_far[i] = length
     if (show[i + 1] == 1) {
-      length += Math.sqrt((points[2*i + 4] - points[2*i + 2])**2 +
+      length += sqrt((points[2*i + 4] - points[2*i + 2])**2 +
                           (points[2*i + 5] - points[2*i + 3])**2)
     } else {
       length = 0.0

@@ -6,11 +6,13 @@ import {np} from "@bokehjs/api/linalg"
 import {gridplot} from "@bokehjs/api/gridplot"
 import {CustomJS, CustomAction} from "@bokehjs/models"
 
+const {PI} = Math
+
 describe("Examples", () => {
   it("should support LegendVisibilityTool", async () => {
     const TOOLS = "pan,wheel_zoom,box_zoom,reset,save,box_select"
 
-    const x = np.linspace(0, 4*Math.PI, 100)
+    const x = np.linspace(0, 4*PI, 100)
     const y = f`np.sin(${x})`
 
     const p1 = figure({title: "Legend Example", tools: TOOLS})

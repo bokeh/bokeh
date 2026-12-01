@@ -1,5 +1,7 @@
 import {min} from "./array"
 
+const {ceil} = Math
+
 export namespace Matrix {
   export type MapFn<T, U> = (value: T, row: number, col: number) => U
 }
@@ -65,7 +67,7 @@ export class Matrix<T> {
       return obj
     } else if (ncols != null) {
       const entries = obj as U[]
-      const nrows = Math.ceil(entries.length/ncols)
+      const nrows = ceil(entries.length/ncols)
       return new Matrix(nrows, ncols, (row, col) => entries[row*ncols + col])
     } else {
       const arrays = obj as U[][]

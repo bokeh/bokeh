@@ -9,7 +9,9 @@ import {NormalHead} from "@bokehjs/models/annotations/arrow_head"
 import {isNumber} from "@bokehjs/core/util/types"
 import {attachment_anchor, resolve_anchor} from "@bokehjs/models/renderers/attachment_anchor"
 
-const pi = Math.PI
+const {abs, cos, min, PI, sin} = Math
+
+const pi = PI
 
 describe("Arc path_markings", () => {
   for (const [direction, start, end, sweep] of [
@@ -24,7 +26,7 @@ describe("Arc path_markings", () => {
   ] as const) {
     for (const placement of [0, 0.25, 0.5, 0.75, 1, "middle"] as const) {
       it(`should place ${placement} on ${direction} arc from ${start} to ${end}`, async () => {
-        const path_marking = typeof placement == "number"
+        const path_marking = isNumber(placement)
           ? PathPlacement.create({positions: [placement], marking: NormalHead.create({size: 20})})
           : PathPlacement.create({positions: placement, marking: NormalHead.create({size: 20}), inset: 999})
         const glyph = Arc.create({direction, path_markings: [path_marking]})
@@ -40,14 +42,14 @@ describe("Arc path_markings", () => {
         const fraction = placement == "middle" ? 0.5 : placement
         const angle = start + fraction*sweep
         const [x, y] = translate.firstCall.args
-        expect(Math.abs(x - (10 + 100*Math.cos(angle))) < 1e-9).to.be.true
-        expect(Math.abs(y - (20 + 100*Math.sin(angle))) < 1e-9).to.be.true
-        const chord_half_angle = Math.min(0.2, fraction*Math.abs(sweep))/2
+        expect(abs(x - (10 + 100*cos(angle))) < 1e-9).to.be.true
+        expect(abs(y - (20 + 100*sin(angle))) < 1e-9).to.be.true
+        const chord_half_angle = min(0.2, fraction*abs(sweep))/2
         const expected_rotation = angle + (direction == "clock" ? pi - chord_half_angle : chord_half_angle)
         // Compare unit direction vectors so equivalent wrapped rotations match.
         const rotation = rotate.firstCall.args[0]
-        expect(Math.abs(Math.cos(rotation) - Math.cos(expected_rotation)) < 1e-9).to.be.true
-        expect(Math.abs(Math.sin(rotation) - Math.sin(expected_rotation)) < 1e-9).to.be.true
+        expect(abs(cos(rotation) - cos(expected_rotation)) < 1e-9).to.be.true
+        expect(abs(sin(rotation) - sin(expected_rotation)) < 1e-9).to.be.true
         expect(arc.firstCall.args.slice(3)).to.be.equal([start, start + sweep, direction == "anticlock"])
       })
     }
@@ -69,12 +71,12 @@ describe("Arc path_markings", () => {
           start_angle: {get: () => 0}, end_angle: {get: () => sign*pi/2},
         })
         const angle = placement == "start" ? sign*0.1 : sign*(pi/2 - 0.1)
-        expect(Math.abs(translate.firstCall.args[0] - 100*Math.cos(angle)) < 1e-9).to.be.true
-        expect(Math.abs(translate.firstCall.args[1] - 100*Math.sin(angle)) < 1e-9).to.be.true
+        expect(abs(translate.firstCall.args[0] - 100*cos(angle)) < 1e-9).to.be.true
+        expect(abs(translate.firstCall.args[1] - 100*sin(angle)) < 1e-9).to.be.true
         const forward_rotation = angle + (direction == "clock" ? pi : 0)
         const expected = forward_rotation + (placement == "start" ? pi : 0)
-        expect(Math.abs(Math.cos(rotate.firstCall.args[0]) - Math.cos(expected)) < 1e-9).to.be.true
-        expect(Math.abs(Math.sin(rotate.firstCall.args[0]) - Math.sin(expected)) < 1e-9).to.be.true
+        expect(abs(cos(rotate.firstCall.args[0]) - cos(expected)) < 1e-9).to.be.true
+        expect(abs(sin(rotate.firstCall.args[0]) - sin(expected)) < 1e-9).to.be.true
       })
     }
   }
@@ -128,8 +130,8 @@ describe("Arc hit testing", () => {
     const glyph = Arc.create({direction, radius: {value: 40, units: "screen"}, line_width: 2, path_markings})
     const view = await create_glyph_view(glyph, {x: [0], y: [0], start_angle: [0], end_angle: [pi/2]})
     const at = (angle: number, radius: number = 40) => ({
-      sx: view.sx[0] + radius*Math.cos(angle),
-      sy: view.sy[0] + radius*Math.sin(angle),
+      sx: view.sx[0] + radius*cos(angle),
+      sy: view.sy[0] + radius*sin(angle),
     })
     return {view, at}
   }
@@ -193,8 +195,8 @@ describe("Arc hit testing", () => {
     expect(translate.callCount).to.be.equal(1)
     const [tx, ty] = translate.firstCall.args
     const [angle] = rotate.firstCall.args
-    const c = Math.cos(angle)
-    const s = Math.sin(angle)
+    const c = cos(angle)
+    const s = sin(angle)
     return (x: number, y: number) => ({sx: tx + c*x - s*y, sy: ty + s*x + c*y})
   }
 
@@ -253,11 +255,11 @@ describe("Arc attached label anchors", () => {
         const point = resolve_anchor(view, 0, anchor)!
         const fraction = isNumber(at) ? at : at == "start" ? 0 : at == "end" ? 1 : 0.5
         const angle = start + fraction*sweep
-        expect(Math.abs(point.x - (view.sx[0] + 40*Math.cos(angle))) < 1e-5).to.be.true
-        expect(Math.abs(point.y - (view.sy[0] + 40*Math.sin(angle))) < 1e-5).to.be.true
+        expect(abs(point.x - (view.sx[0] + 40*cos(angle))) < 1e-5).to.be.true
+        expect(abs(point.y - (view.sy[0] + 40*sin(angle))) < 1e-5).to.be.true
         const tangent = angle + (direction == "anticlock" ? -pi/2 : pi/2)
-        expect(Math.abs(Math.cos(point.angle!) - Math.cos(tangent)) < 1e-5).to.be.true
-        expect(Math.abs(Math.sin(point.angle!) - Math.sin(tangent)) < 1e-5).to.be.true
+        expect(abs(cos(point.angle!) - cos(tangent)) < 1e-5).to.be.true
+        expect(abs(sin(point.angle!) - sin(tangent)) < 1e-5).to.be.true
       }
     })
   }

@@ -1,4 +1,3 @@
-import type {Model} from "../../model"
 import {GlyphAttachment, GlyphAttachmentView} from "./glyph_attachment"
 import {supports_attachments} from "./attachment_anchor"
 import {AttachmentAnchor} from "../common/kinds"
@@ -67,13 +66,17 @@ export abstract class RowAttachmentView extends GlyphAttachmentView {
 }
 
 export namespace RowAttachment {
-  export type Props = Model.Props & {
+  export type Attrs = p.AttrsOf<Props>
+
+  export type Props = GlyphAttachment.Props & {
     visible: p.Property<boolean>
     at: p.Property<AttachmentAnchor>
     rows: p.Property<number[] | null>
   }
 }
-export interface RowAttachment extends p.AttrsOf<RowAttachment.Props> {}
+
+export interface RowAttachment extends RowAttachment.Attrs {}
+
 export abstract class RowAttachment extends GlyphAttachment {
   declare properties: RowAttachment.Props
 

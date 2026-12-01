@@ -12,6 +12,8 @@ import {Bezier, BezierView} from "../glyphs/bezier"
 import {path_length, point_on_path} from "../glyphs/marked_path"
 import type {Glyph, GlyphView} from "../glyphs/glyph"
 
+const {atan2} = Math
+
 const row_attachment_hosts = [LRTB, XYGlyph, Segment, MultiLine, Bezier] as const
 export type RowAttachmentHost = (typeof row_attachment_hosts)[number]["prototype"]
 
@@ -85,7 +87,7 @@ export function resolve_anchor(glyph: GlyphView, i: number, at: ResolvedAnchor):
         if (endpoint != null) {
           const dx = endpoint == "start" ? glyph.scx0[i] - glyph.sx0[i] : glyph.sx1[i] - glyph.scx1[i]
           const dy = endpoint == "start" ? glyph.scy0[i] - glyph.sy0[i] : glyph.sy1[i] - glyph.scy1[i]
-          return {x: sx, y: sy, angle: dx == 0 && dy == 0 ? angle : Math.atan2(dy, dx)}
+          return {x: sx, y: sy, angle: dx == 0 && dy == 0 ? angle : atan2(dy, dx)}
         }
       }
       return {x: sx, y: sy, angle}

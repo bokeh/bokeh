@@ -204,7 +204,7 @@ export namespace ReciprocalMetricLength {
   export type Props = ReciprocalMetric.Props
 }
 
-export interface ReciprocalMetricLength extends MetricLength.Attrs {}
+export interface ReciprocalMetricLength extends ReciprocalMetricLength.Attrs {}
 
 export class ReciprocalMetricLength extends ReciprocalMetric {
   declare properties: ReciprocalMetricLength.Props

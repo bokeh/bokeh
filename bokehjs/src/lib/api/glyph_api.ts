@@ -59,6 +59,8 @@ import type {Marking} from "../models/graphics/marking"
 import type {PathPlacement} from "../models/graphics/path_placement"
 import {auto_arrowhead, TeeHead} from "../models/annotations/arrow_head"
 
+const {PI} = Math
+
 export type NamesOf<T extends HasProps> = (Extract<keyof T["properties"], string>)[]
 
 export type ColorNDArray = nd.Uint32Array1d | nd.Uint8Array1d | nd.Uint8Array2d | nd.FloatArray2d | nd.ObjectNDArray
@@ -388,7 +390,7 @@ export abstract class GlyphAPI {
     const [x0, y0, x1, y1] = dimension == "height" ? [base, lower, undefined, upper] : [lower, base, upper, undefined]
     const alias = dimension == "height" ? ["x0", "x1"] as const : ["y0", "y1"] as const
     const renderer = this._glyph(Segment, "segment", ["x0", "y0", "x1", "y1"], [{...attrs, x0, y0, x1, y1, level}], {}, alias)
-    const angle = dimension == "height" ? 0 : -Math.PI/2
+    const angle = dimension == "height" ? 0 : -PI/2
     for (const node of ["start", "end"] as const) {
       renderer.add_path_marking(cap, {at: node, angle, angle_reference: "screen"})
     }

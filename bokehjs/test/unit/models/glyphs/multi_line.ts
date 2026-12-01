@@ -8,6 +8,8 @@ import {NormalHead} from "@bokehjs/models/annotations/arrow_head"
 import {PathPlacement} from "@bokehjs/models/graphics/path_placement"
 import type {Context2d} from "@bokehjs/core/util/canvas"
 
+const {hypot, PI} = Math
+
 describe("MultiLine", () => {
   it("should materialize nested ISO date coordinates without changing source data", async () => {
     const xs = [["2024-01-01", "2024-01-02"]]
@@ -54,7 +56,7 @@ describe("MultiLine", () => {
     )
 
     sinon.assert.calledOnceWithExactly(translate, 80, 30)
-    sinon.assert.calledOnceWithExactly(rotate, Math.PI/2)
+    sinon.assert.calledOnceWithExactly(rotate, PI/2)
     sinon.assert.calledOnceWithExactly(paint, ctx, 0)
     sinon.assert.calledOnce(save)
     sinon.assert.calledOnce(restore)
@@ -95,7 +97,7 @@ describe("MultiLine", () => {
       const sx = glyph_view.sxs.get(0)
       const sy = glyph_view.sys.get(0)
       const j = placement == "end" ? sx.length - 1 : 1
-      const length = Math.hypot(sx[j] - sx[j - 1], sy[j] - sy[j - 1])
+      const length = hypot(sx[j] - sx[j - 1], sy[j] - sy[j - 1])
       const ux = (sx[j] - sx[j - 1])/length
       const uy = (sy[j] - sy[j - 1])/length
       const from_end = (distance: number) => placement == "end"

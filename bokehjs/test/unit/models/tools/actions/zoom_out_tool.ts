@@ -30,6 +30,11 @@ describe("ZoomOutTool", () => {
       const y_tool_custom = ZoomOutTool.create({dimensions: "height", description: "My y-zoom out tool"})
       expect(y_tool_custom.tooltip).to.be.equal("My y-zoom out tool")
     })
+
+    it("should support maintain_focus property", () => {
+      expect(ZoomOutTool.create().maintain_focus).to.be.true
+      expect(ZoomOutTool.create({maintain_focus: false}).maintain_focus).to.be.false
+    })
   })
 
   describe("View", () => {

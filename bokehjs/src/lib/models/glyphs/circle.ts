@@ -7,6 +7,8 @@ import type {Context2d} from "core/util/canvas"
 import {Selection} from "../selections/selection"
 import type {CircleGL} from "./webgl/circle"
 
+const {PI} = Math
+
 export interface CircleView extends Circle.Data {}
 
 export class CircleView extends RadialGlyphView {
@@ -34,7 +36,7 @@ export class CircleView extends RadialGlyphView {
       }
 
       ctx.beginPath()
-      ctx.arc(sx_i, sy_i, sradius_i, 0, 2*Math.PI, false)
+      ctx.arc(sx_i, sy_i, sradius_i, 0, 2*PI, false)
 
       this.visuals.fill.apply(ctx, i)
       this.visuals.hatch.apply(ctx, i)

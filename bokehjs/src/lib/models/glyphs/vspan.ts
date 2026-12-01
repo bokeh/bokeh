@@ -13,7 +13,7 @@ import {range} from "core/util/array"
 import * as p from "core/properties"
 import {line_threshold} from "core/hittest"
 
-const {abs} = Math
+const {abs, round} = Math
 
 const UNUSED = 0
 
@@ -41,7 +41,6 @@ export class VSpanView extends GlyphView {
 
   protected override _map_data(): void {
     super._map_data()
-    const {round} = Math
     if (!this.inherited_sx) {
       const sx = map(this.sx, (xi) => round(xi))
       this._define_attr("sx", sx)

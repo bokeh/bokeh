@@ -18,7 +18,7 @@ export namespace GraphHitTestPolicy {
   export type Props = Model.Props
 }
 
-export interface GraphHitTestPolicy extends Model.Attrs {}
+export interface GraphHitTestPolicy extends GraphHitTestPolicy.Attrs {}
 
 export abstract class GraphHitTestPolicy extends Model {
   declare properties: GraphHitTestPolicy.Props

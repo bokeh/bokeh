@@ -71,6 +71,7 @@ export interface GMapPlot extends GMapPlot.Attrs {}
 
 export class GMapPlot extends XYPlot {
   declare properties: GMapPlot.Props
+  declare __view_type__: GMapPlotView
 
   override use_map = true
 

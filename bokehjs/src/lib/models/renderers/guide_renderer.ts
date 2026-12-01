@@ -2,6 +2,8 @@ import {Renderer, RendererView} from "./renderer"
 import type {MoveEvent, Moveable} from "core/ui_events"
 import type * as p from "core/properties"
 
+const {abs} = Math
+
 /**
  * Kind of ticks, and of grid lines and labels associated with them.
  */
@@ -102,7 +104,7 @@ export abstract class GuideRendererView extends RendererView implements Moveable
    * or any of the linked guides.
    */
   protected _is_tick_hovered(kind: TickKind, position: number): boolean {
-    return this._linked_ticks[kind].some((other) => Math.abs(other - position) < 0.5)
+    return this._linked_ticks[kind].some((other) => abs(other - position) < 0.5)
   }
 
   /**

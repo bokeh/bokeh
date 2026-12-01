@@ -9,6 +9,8 @@ import * as icons_css from "styles/icons.css"
 import * as buttons_css from "styles/buttons.css"
 import * as notifications_css from "styles/notifications.css"
 
+const {max, round} = Math
+
 // Defer DOM setup so importing this module doesn't require a browser environment.
 let _notifications_el: HTMLElement | null = null
 
@@ -83,7 +85,7 @@ export class NotificationsView extends UIElementView {
         let current_timeout = timeout
         const timeout_el = span()
         const set_timeout = () => {
-          const timeout = Math.max(0, Math.round(current_timeout / 1000))
+          const timeout = max(0, round(current_timeout / 1000))
           if (timeout == 0) {
             timeout_el.textContent = "Reconnecting now."
           } else {

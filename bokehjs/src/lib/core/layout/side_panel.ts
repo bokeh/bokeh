@@ -5,6 +5,8 @@ import {ContentLayoutable} from "./layoutable"
 import type {Side, Face, Orientation, HAlign, TextBoxVAlign} from "../enums"
 import {isString} from "../util/types"
 
+const {PI} = Math
+
 // This table lays out the rules for configuring the baseline, alignment, etc. of
 // title text, based on it's location and orientation
 //
@@ -34,7 +36,7 @@ import {isString} from "../util/types"
 //         [angle > 0]   middle     left              width * cos + height * sin
 //         [angle < 0]   middle     left              width * cos + height + sin
 
-const pi2 = Math.PI/2
+const pi2 = PI/2
 
 export type Orient = "parallel" | "normal" | "horizontal" | "vertical"
 
