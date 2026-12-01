@@ -170,6 +170,13 @@ extraPaths = ["src", "src/typings"]
 pythonVersion = "3.13"
 typeCheckingMode = "standard"
 
+[tool.ty.environment]
+python-version = "3.13"
+extra-paths = ["src", "src/typings"]
+
+[tool.ty.src]
+include = ["src/bokeh", "tools"]
+
 [tool.coverage.report]
 exclude_also = [
     "if TYPE_CHECKING:",
