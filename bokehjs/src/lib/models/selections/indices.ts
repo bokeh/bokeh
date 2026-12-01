@@ -8,7 +8,7 @@ import {serialize} from "core/serialization"
 import type {Serializable, Serializer, BytesRep} from "core/serialization"
 import {Deserializer} from "core/serialization/deserializer"
 import {Kind, Arrayable, Int, Mapping} from "core/kinds"
-import {isArrayable, isNumber, isObject} from "core/util/types"
+import {isArrayable, isNumber, isObject, isArray} from "core/util/types"
 import type {OpaqueIndices, OpaqueMultiIndices} from "./selection"
 
 const {ceil, clz32} = Math
@@ -49,7 +49,7 @@ export function normalize_indices(values: unknown): number[] {
       }
     }
     if (dense) {
-      return Array.isArray(values) ? values : Array.from(values) as number[]
+      return (isArray(values) ? values : Array.from(values)) as number[]
     }
   }
   let increasing = true
@@ -64,8 +64,8 @@ export function normalize_indices(values: unknown): number[] {
     }
     previous = value
   }
-  if (increasing && Array.isArray(values)) {
-    return values
+  if (increasing && isArray(values)) {
+    return values as number[]
   }
   const result = Array.from(values) as number[]
   if (!increasing) {
@@ -140,7 +140,7 @@ export class IndicesKind extends Kind<OpaqueIndices> {
   }
 
   valid(value: unknown): value is number[] {
-    return Array.isArray(value)
+    return isArray(value)
   }
 
   may_have_refs(): boolean {
@@ -273,14 +273,14 @@ function decode(rep: IndicesRep | MultiIndicesRep, deserializer: Deserializer): 
     return unpack(rep, data)
   }
   const rows: unknown = rep.rows
-  if (!Array.isArray(rows)) {
+  if (!isArray(rows)) {
     throw new Error("invalid selection rows")
   }
   const result = new Map<number, number[]>()
   let previous = -1
   let end = 0
   for (const row of rows) {
-    if (!Array.isArray(row) || row.length != 2 || !isObject(row[1])) {
+    if (!isArray(row) || row.length != 2 || !isObject(row[1])) {
       throw new Error("invalid selection row")
     }
     const key = integer(row[0], "multiline key")

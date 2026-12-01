@@ -4,7 +4,7 @@ import {Document} from "../document"
 import type {DocJson} from "../document"
 import type {HasProps} from "../core/has_props"
 import type {ModelResolver} from "../core/resolvers"
-import {isPlainObject, isString, isBoolean, isNumber} from "../core/util/types"
+import {isPlainObject, isString, isBoolean, isNumber, isArray} from "../core/util/types"
 
 import type {ResourceAsset, ResourceComponent, ResourcePolicy, ResourceRequirements} from "./resources"
 import {ResourceError, resource_loader} from "./resources"
@@ -118,14 +118,14 @@ function validate_json_value(value: unknown, context: string, ancestors: Set<obj
     }
     return
   }
-  if (!Array.isArray(value) && !isPlainObject(value)) {
+  if (!isArray(value) && !isPlainObject(value)) {
     throw new EmbedError("schema", `${context} must be JSON-compatible`)
   }
   if (ancestors.has(value)) {
     throw new EmbedError("schema", `${context} must not contain cyclic values`)
   }
   ancestors.add(value)
-  if (Array.isArray(value)) {
+  if (isArray(value)) {
     value.forEach((item, index) => validate_json_value(item, `${context}[${index}]`, ancestors))
   } else {
     for (const [key, item] of Object.entries(value)) {
@@ -159,14 +159,14 @@ function validate_server_url(value: unknown): string {
 function validate_resource_requirements(value: unknown, context: string): ResourceRequirements {
   const requires = as_record(value, context)
   reject_unknown_fields(requires, ["components", "extensions"], "embed resource requirements")
-  if (!Array.isArray(requires.components) || requires.components.some((component) =>
+  if (!isArray(requires.components) || requires.components.some((component) =>
     !isString(component) || !resource_components.has(component as ResourceComponent))) {
     throw new EmbedError("schema", "payload.requires.components contains an unknown resource component")
   }
   if (new Set(requires.components).size != requires.components.length) {
     throw new EmbedError("schema", "payload.requires.components must be unique")
   }
-  if (!Array.isArray(requires.extensions)) {
+  if (!isArray(requires.extensions)) {
     throw new EmbedError("schema", "payload.requires.extensions must be an array")
   }
   const extension_names = new Set<string>()
@@ -178,7 +178,7 @@ function validate_resource_requirements(value: unknown, context: string): Resour
       throw new EmbedError("schema", `duplicate embed resource extension '${name}'`)
     }
     extension_names.add(name)
-    if (!Array.isArray(declaration.assets)) {
+    if (!isArray(declaration.assets)) {
       throw new EmbedError("schema", "embed resource extension assets must be an array")
     }
     for (const asset of declaration.assets) {
@@ -223,7 +223,7 @@ function validate_resource_requirements(value: unknown, context: string): Resour
 }
 
 function validate_resolved_assets(value: unknown): ResourceAsset[] {
-  if (!Array.isArray(value)) {
+  if (!isArray(value)) {
     throw new EmbedError("schema", "Bokeh server bootstrap resources.assets must be an array")
   }
   for (const asset of value) {
@@ -293,7 +293,7 @@ export function validate_embed_payload(value: unknown): EmbedPayload {
   as_string(payload.bokeh_version, "payload.bokeh_version")
   if (source.kind == "standalone") {
     reject_unknown_fields(source, ["kind", "documents"], "standalone embed source")
-    if (!Array.isArray(source.documents) || source.documents.length != 1) {
+    if (!isArray(source.documents) || source.documents.length != 1) {
       throw new EmbedError("schema", "standalone payload.source.documents must contain exactly one document")
     }
     if (source.documents.some((document) => !isPlainObject(document))) {
@@ -329,7 +329,7 @@ export function validate_embed_payload(value: unknown): EmbedPayload {
       throw new EmbedError("schema", "server embed source.relative_urls must be a boolean")
     }
   }
-  if (!Array.isArray(payload.roots)) {
+  if (!isArray(payload.roots)) {
     throw new EmbedError("schema", "payload.roots must be an array")
   }
   const keys = new Set<string>()
@@ -353,7 +353,7 @@ export function validate_embed_payload(value: unknown): EmbedPayload {
         throw new EmbedError("schema", `standalone root '${key}' refers to missing document ${descriptor.document}`)
       }
       const document = (source.documents as unknown[])[0] as {[key: string]: unknown}
-      if (!Array.isArray(document.roots) || (descriptor.root as number) >= document.roots.length) {
+      if (!isArray(document.roots) || (descriptor.root as number) >= document.roots.length) {
         throw new EmbedError("schema", `standalone root '${key}' refers to missing root ${descriptor.root}`)
       }
     } else {
@@ -408,7 +408,7 @@ export async function prepare_embed(value: unknown, policy: ResourcePolicy = "no
 
 function prepare_standalone(payload: EmbedPayload, resolver?: ModelResolver): PreparedEmbed {
   const {documents} = payload.source as StandaloneEmbedSource
-  if (!Array.isArray(documents) || documents.length != 1) {
+  if (!isArray(documents) || documents.length != 1) {
     throw new EmbedError(
       "schema", "Bokeh embed payloads currently normalize standalone input to exactly one document; split independent documents",
     )

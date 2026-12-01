@@ -17,6 +17,7 @@ import {Slice} from "@bokehjs/core/util/slice"
 import type {Model, CallbackPolicy} from "@bokehjs/model"
 import {Message} from "@bokehjs/protocol/message"
 import {delay} from "@bokehjs/core/util/defer"
+import {isArray} from "@bokehjs/core/util/types"
 
 const {max} = Math
 
@@ -367,7 +368,7 @@ describe("ClientSession property synchronization policies", () => {
         expect((frames[1] as ArrayBuffer).byteLength).to.be.equal(38)
         const values = attr == "multiline_indices" ? model.multiline_indices.get(7) : model[attr]
         expect(values).to.be.equal(indices)
-        expect(Array.isArray(values)).to.be.true
+        expect(isArray(values)).to.be.true
         session.close()
       })
     }

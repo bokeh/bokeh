@@ -11,6 +11,7 @@ import {CustomJS} from "@bokehjs/models/callbacks/customjs"
 import {Deserializer} from "@bokehjs/core/serialization/deserializer"
 import {default_resolver} from "@bokehjs/base"
 import wire_fixture from "./selection_wire_fixture.json" with {type: "json"}
+import {isArray} from "@bokehjs/core/util/types"
 
 const some_1d_selection = Selection.create({indices: [4, 5]})
 const other_1d_selection = Selection.create({indices: [0, 1]})
@@ -79,8 +80,8 @@ describe("Selection", () => {
       expect((frames[1] as ArrayBuffer).byteLength).to.be.equal(375_000)
       const restored = decode(frames) as Selection
       expect(restored.indices).to.be.equal(indices)
-      expect(Array.isArray(selection.indices)).to.be.true
-      expect(Array.isArray(restored.indices)).to.be.true
+      expect(isArray(selection.indices)).to.be.true
+      expect(isArray(restored.indices)).to.be.true
     })
 
     for (const attr of ["indices", "line_indices", "multiline_indices"] as const) {
@@ -93,7 +94,7 @@ describe("Selection", () => {
         const restored = decode(frames) as Selection
         expect(restored[attr]).to.be.equal(selection[attr])
         const result = attr == "multiline_indices" ? restored.multiline_indices.get(7) : restored[attr]
-        expect(Array.isArray(result)).to.be.true
+        expect(isArray(result)).to.be.true
       })
     }
 
@@ -107,7 +108,7 @@ describe("Selection", () => {
         selection.properties[attr].change.connect(() => {
           changes++
           const actual = attr == "multiline_indices" ? selection.multiline_indices.get(7) : selection[attr]
-          expect(Array.isArray(actual)).to.be.true
+          expect(isArray(actual)).to.be.true
         })
         expect(selection[attr]).to.be.equal(value([1, 2, 9]))
         selection.setv({[attr]: value([2, 9, 1, 9])})
@@ -184,7 +185,7 @@ describe("Selection", () => {
       expect(frames.length).to.be.equal(2)
       const restored = decode(frames) as Selection
       expect(restored.multiline_indices).to.be.equal(indices)
-      expect([...restored.multiline_indices.values()].every(Array.isArray)).to.be.true
+      expect([...restored.multiline_indices.values()].every(isArray)).to.be.true
     })
 
     it("should retain sparse int32 indices including the maximum index", () => {
@@ -337,7 +338,7 @@ describe("Selection", () => {
         const rep = new Serializer({compact}).encode(selection)
         const restored = new Deserializer(default_resolver).decode(JSON.parse(JSON.stringify(rep))) as Selection
         expect(restored.indices).to.be.equal([1, 3])
-        expect(Array.isArray(restored.indices)).to.be.true
+        expect(isArray(restored.indices)).to.be.true
       })
     }
   })

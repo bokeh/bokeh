@@ -1,6 +1,7 @@
 import type {Arrayable, ArrayableNew, FloatArray, TypedArray} from "../types"
 import {clamp} from "./math"
 import {assert, assert_debug} from "./assert"
+import {isArray} from "./types"
 
 const {floor} = Math
 
@@ -57,7 +58,7 @@ export function copy<T>(array: T[]): T[]
 export function copy<T>(array: Arrayable<T>): Arrayable<T>
 
 export function copy<T>(array: Arrayable<T>): Arrayable<T> {
-  if (Array.isArray(array)) {
+  if (isArray(array)) {
     return array.slice()
   } else {
     return new (array.constructor as any)(array)
@@ -68,7 +69,7 @@ export function splice<T>(array: T[], start: number, k?: number, ...items: T[]):
 export function splice<T>(array: Arrayable<T>, start: number, k?: number, ...items: T[]): Arrayable<T>
 
 export function splice<T>(array: Arrayable<T>, start: number, k?: number, ...items: T[]): Arrayable<T> {
-  if (Array.isArray(array)) {
+  if (isArray<T>(array)) {
     const result = copy(array)
     if (k === undefined) {
       result.splice(start)
