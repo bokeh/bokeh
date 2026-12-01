@@ -37,6 +37,7 @@ from typing import (
     Callable,
     Iterable,
     Iterator,
+    Literal,
     Mapping,
     Self,
     Sequence,
