@@ -23,6 +23,8 @@ log = logging.getLogger(__name__)
 #-----------------------------------------------------------------------------
 
 from contextlib import contextmanager
+from math import isfinite, pi
+from numbers import Real
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -66,6 +68,7 @@ from ..core.validation import error, warning
 from ..core.validation.errors import (
     BAD_EXTRA_RANGE_NAME,
     INCOMPATIBLE_SCALE_AND_RANGE,
+    INVALID_PROPERTY_VALUE,
     REPEATED_LAYOUT_CHILD,
     REQUIRED_RANGE,
     REQUIRED_SCALE,
@@ -73,11 +76,11 @@ from ..core.validation.errors import (
 from ..core.validation.warnings import MISSING_RENDERERS
 from ..model import Model
 from .annotations import Annotation, Legend, Title
-from .axes import Axis
-from .coordinates import CartesianMapping, PlotMapping
+from .axes import AngularAxis, Axis, PolarAxis, RadialAxis
+from .coordinates import CartesianMapping, CoordinateMapping, PlotMapping, PolarMapping
 from .dom import HTML
 from .glyph import Glyph
-from .grids import Grid
+from .grids import Grid, PolarGrid
 from .layouts import GridCommon, LayoutDOM
 from .ranges import (
     DataRange1d,
@@ -85,7 +88,12 @@ from .ranges import (
     Range,
     Range1d,
 )
-from .renderers import GlyphRenderer, Renderer, TileRenderer
+from .renderers import (
+    CompositeRenderer,
+    GlyphRenderer,
+    Renderer,
+    TileRenderer,
+)
 from .scales import (
     CategoricalScale,
     LinearScale,
@@ -94,7 +102,12 @@ from .scales import (
 )
 from .sources import ColumnDataSource, IndexedDataSource
 from .tiles import TileSource, WMTSTileSource
-from .tools import HoverTool, Tool, Toolbar, ToolProxy
+from .tools import (
+    HoverTool,
+    Tool,
+    Toolbar,
+    ToolProxy,
+)
 from .ui import StyledElement
 
 if TYPE_CHECKING:
@@ -110,6 +123,7 @@ if TYPE_CHECKING:
 __all__ = (
     'GridPlot',
     'Plot',
+    'PolarPlot',
     'XYPlot',
 )
 
@@ -140,6 +154,22 @@ class Plot(LayoutDOM):
             raise TypeError("A concrete plot requires a coordinate mapping property")
 
     coordinate_system: PlotMapping
+
+    def _coordinates_error(self, coordinates: CoordinateMapping | None) -> str | None:
+        return None
+
+    def _iter_renderers(self) -> Generator[Renderer]:
+        pending = [*self.renderers, *self.center, *self.above, *self.below, *self.left, *self.right]
+        seen: set[Model] = set()
+        while pending:
+            renderer = pending.pop()
+            if renderer in seen:
+                continue
+            seen.add(renderer)
+            if isinstance(renderer, Renderer):
+                yield renderer
+            if isinstance(renderer, CompositeRenderer):
+                pending.extend(renderer.renderers)
 
     def apply_theme(self, property_values: dict[str, Any]) -> None:
         if "coordinate_system" in property_values:
@@ -213,7 +243,7 @@ class Plot(LayoutDOM):
         return Many(find(self.references(), selector))
 
     def _guides[T: Renderer](self, cls: type[T], *names: str) -> Many[T]:
-        """Collect owned guides in layout order without following model references."""
+        """ Collect owned guides in layout order without following model references. """
         return Many(dict.fromkeys(
             obj
             for name in names or ("renderers", "above", "below", "left", "right", "center")
@@ -383,6 +413,8 @@ class Plot(LayoutDOM):
         if not isinstance(glyph, Glyph):
             raise ValueError("'glyph' argument to add_glyph() must be Glyph subclass")
 
+        if (problem := self._coordinates_error(kwargs.get("coordinates"))) is not None:
+            raise ValueError(problem)
         g = GlyphRenderer(data_source=source, glyph=glyph, **kwargs)
         self.renderers.append(g)
         return g
@@ -706,6 +738,108 @@ class Plot(LayoutDOM):
     """)
 
     _context_menu = Override(default="auto")
+
+class PolarPlot(Plot):
+    """ A plot with radial and angular data ranges and a polar transform. """
+
+    def _coordinates_error(self, coordinates: CoordinateMapping | None) -> str | None:
+        return "Subplots and renderer-level coordinate systems require a Cartesian parent plot" if coordinates is not None else None
+
+    @error(INVALID_PROPERTY_VALUE)
+    def _check_coordinate_renderers(self) -> str | None:
+        for renderer in self._iter_renderers():
+            if (problem := self._coordinates_error(renderer.coordinates)) is not None:
+                return problem
+        return None
+
+    @property
+    def axis(self) -> PolarAxis:
+        """ The first polar axis. Use axes for optional or multiple axes. """
+        return self._first(self.axes, "axis", "axes")
+
+    @property
+    def grid(self) -> PolarGrid:
+        """ The first polar grid. Use grids for optional or multiple grids. """
+        return self._first(self.grids, "grid", "grids")
+
+    @property
+    def axes(self) -> Many[PolarAxis]:
+        """ Collection of polar axes. """
+        return self._guides(PolarAxis)
+
+    @property
+    def grids(self) -> Many[PolarGrid]:
+        """ Collection of polar grids. """
+        return self._guides(PolarGrid)
+
+    @property
+    def radial_axis(self) -> RadialAxis:
+        """ The first radial axis. """
+        return self._first(self.radial_axes, "radial axis", "radial_axes")
+
+    @property
+    def radial_axes(self) -> Many[RadialAxis]:
+        """ The radial axes owned by this plot. """
+        return Many(axis for axis in self.axes if isinstance(axis, RadialAxis))
+
+    @property
+    def angular_axis(self) -> AngularAxis:
+        """ The first angular axis. """
+        return self._first(self.angular_axes, "angular axis", "angular_axes")
+
+    @property
+    def angular_axes(self) -> Many[AngularAxis]:
+        """ The angular axes owned by this plot. """
+        return Many(axis for axis in self.axes if isinstance(axis, AngularAxis))
+
+    @property
+    def radial_grid(self) -> PolarGrid:
+        """ The first ring grid. Use radial_grids for optional or multiple grids. """
+        return self._first(self.radial_grids, "radial grid", "radial_grids")
+
+    @property
+    def radial_grids(self) -> Many[PolarGrid]:
+        """ Collection of grids drawing rings at radial tick locations. """
+        return Many(grid for grid in self.grids if isinstance(grid.axis, RadialAxis))
+
+    @property
+    def angular_grid(self) -> PolarGrid:
+        """ The first spoke grid. Use angular_grids for optional or multiple grids. """
+        return self._first(self.angular_grids, "angular grid", "angular_grids")
+
+    @property
+    def angular_grids(self) -> Many[PolarGrid]:
+        """ Collection of grids drawing spokes at angular tick locations. """
+        return Many(grid for grid in self.grids if isinstance(grid.axis, AngularAxis))
+
+    coordinate_system = Readonly(Instance(PolarMapping), default=InstanceDefault(PolarMapping), help="""
+    Polar transform configuration, fixed at construction. The plot owns its ranges.
+    """)
+
+    radial_range = Instance(Range1d, default=InstanceDefault(Range1d, start=0, end=1), help="""
+    Finite, increasing radial limits. The lower limit must be nonnegative.
+    """)
+
+    angular_range = Instance(Range1d, default=InstanceDefault(Range1d, start=0, end=360), help="""
+    Increasing angular limits in the mapping's angle units, spanning at most one revolution.
+    """)
+
+    @error(INVALID_PROPERTY_VALUE)
+    def _check_polar_ranges(self) -> str | None:
+        r, a = self.radial_range, self.angular_range
+        values = (r.start, r.end, a.start, a.end)
+        if not all(isinstance(value, Real) for value in values):
+            return "PolarPlot range limits must be numeric"
+        if not all(isfinite(value) for value in values):
+            return "PolarPlot range limits must be finite"
+        r0, r1, a0, a1 = values
+        if r0 < 0 or r1 <= r0:
+            return "PolarPlot radial limits must be nonnegative and increasing"
+        period = dict(deg=360, rad=2*pi, grad=400, turn=1)[self.coordinate_system.angle_units]
+        if not 0 < a1 - a0 <= period*(1 + 1e-10):
+            return "PolarPlot angular limits must increase and span at most one revolution in angle_units. Set angular_range explicitly when changing angle_units"
+        return None
+
 
 class XYPlot(Plot):
     """ A plot with independent horizontal and vertical ranges and scales.

@@ -1,3 +1,6 @@
+export {RadialAxis} from "./radial_axis"
+export {AngularAxis} from "./angular_axis"
+export {PolarAxis} from "./polar_axis"
 export {Axis}            from "./axis"
 export {CategoricalAxis} from "./categorical_axis"
 export {ContinuousAxis}  from "./continuous_axis"

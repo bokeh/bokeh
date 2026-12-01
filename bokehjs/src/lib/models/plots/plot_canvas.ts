@@ -1,3 +1,4 @@
+import type {PolarCoordinateTransform, PolarViewport} from "../coordinates/polar_mapping"
 import type {FrameView} from "../canvas/frame"
 import {Frame} from "../canvas/frame"
 import type {CoordinateTransform} from "../coordinates/coordinate_transform"
@@ -112,6 +113,20 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
     }
   }
 
+  readonly polar_viewport: PolarViewport = {x: 0, y: 0, scale: 1}
+
+  set_polar_viewport(viewport: PolarViewport): void {
+    const current = this.polar_viewport
+    if (current.x != viewport.x || current.y != viewport.y || current.scale != viewport.scale) {
+      Object.assign(current, viewport)
+      this.request_repaint()
+    }
+  }
+
+  get polar_transform(): PolarCoordinateTransform | null {
+    return null
+  }
+
   visuals: Plot.Visuals
 
   declare layout: BorderLayout
@@ -178,7 +193,7 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
     return this._state_manager
   }
 
-  abstract set invalidate_dataranges(value: boolean)
+  set invalidate_dataranges(_value: boolean) {}
 
   protected lod_started: boolean
 
@@ -326,11 +341,13 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
 
   protected abstract _initialize_coordinates(): void
 
-  protected abstract _update_coordinate_ranges(): boolean
+  protected _update_coordinate_ranges(): boolean {
+    return false
+  }
 
-  protected abstract _after_coordinate_layout(): void
+  protected _after_coordinate_layout(): void {}
 
-  protected abstract _capture_initial_ranges(): void
+  protected _capture_initial_ranges(): void {}
 
   override initialize(): void {
     this.pause()
@@ -939,9 +956,15 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
   }
 
   async build_tool_views(): Promise<void> {
-    const tool_models = flat_map(this.model.toolbar.tools, (item) => item instanceof ToolProxy ? item.tools : [item])
+    const tool_models = [...flat_map(this.model.toolbar.tools, (item) => item instanceof ToolProxy ? item.tools : [item])]
+    for (const tool of tool_models) {
+      this.model.validate_tool(tool)
+    }
     const {created} = await build_views(this.tool_views, [...tool_models], {parent: this})
-    created.map((tool_view) => this.canvas_view.ui_event_bus.register_tool(tool_view))
+    for (const tool_view of created) {
+      tool_view.on_change([...tool_view.model], () => this.model.validate_tool(tool_view.model))
+      this.canvas_view.ui_event_bus.register_tool(tool_view)
+    }
   }
 
   override connect_signals(): void {
@@ -957,10 +980,15 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
       this.invalidate_layout()
     })
 
-    this.connect(this.model.toolbar.properties.tools.change, async () => {
-      await this.build_tool_views()
-      await this._update_renderers()
-    })
+    this.on_transitive_change(this.model.toolbar.properties.tools, () => {
+      for (const tool of this.model.toolbar.tools) {
+        this.model.validate_tool(tool)
+      }
+      return (async () => {
+        await this.build_tool_views()
+        await this._update_renderers()
+      })()
+    }, {signals: (model) => model instanceof ToolProxy ? [model.properties.tools.change] : []})
 
     const {frame_width, frame_height, frame_align} = this.model.properties
     this.on_change([frame_width, frame_height, frame_align], () => this.invalidate_layout())
@@ -1329,18 +1357,32 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
 
     const {background_fill, background_hatch} = this.visuals
     if (background_fill.doit || background_hatch.doit) {
-      ctx.beginPath()
-      ctx.rect_bbox(frame_box)
-      background_fill.apply(ctx)
-      background_hatch.apply(ctx)
+      ctx.save()
+      try {
+        ctx.beginPath()
+        this._trace_frame(ctx, frame_box)
+        background_fill.apply(ctx)
+        background_hatch.apply(ctx)
+      } finally {
+        ctx.restore()
+      }
     }
+  }
+
+  protected _trace_frame(ctx: Context2d, frame_box: BBox, outline: boolean = false): void {
+    ctx.rect_bbox(outline ? this._shrink_to_canvas(frame_box) : frame_box)
   }
 
   protected _paint_outline(ctx: Context2d, frame_box: BBox): void {
     const {outline_line} = this.visuals
     if (outline_line.doit) {
-      ctx.rect_bbox(this._shrink_to_canvas(frame_box))
-      outline_line.apply(ctx)
+      ctx.save()
+      try {
+        this._trace_frame(ctx, frame_box, true)
+        outline_line.apply(ctx)
+      } finally {
+        ctx.restore()
+      }
     }
   }
 

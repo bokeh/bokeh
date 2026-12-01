@@ -1,3 +1,4 @@
+import type {PolarPlotView} from "../../plots/polar_plot_canvas"
 import type {XYPlotView} from "../../plots/xy_plot_canvas"
 import {GestureTool, GestureToolView} from "./gesture_tool"
 import {Modifiers, satisfies_modifiers, print_modifiers} from "./common"
@@ -22,7 +23,7 @@ type ZoomTogether = Infer<typeof ZoomTogether>
 const Renderers = Or(List(Ref(DataRenderer)), Auto)
 type Renderers = Infer<typeof Renderers>
 
-export class WheelZoomToolView extends GestureToolView<XYPlotView> {
+export class WheelZoomToolView extends GestureToolView<XYPlotView | PolarPlotView> {
   declare model: WheelZoomTool
 
   override _scroll(ev: ScrollEvent): boolean {
@@ -50,6 +51,26 @@ export class WheelZoomToolView extends GestureToolView<XYPlotView> {
 
     const {frame} = this.plot_view
     if (axis_view == null && !frame.bbox.contains(sx, sy)) {
+      return
+    }
+
+    const polar = this.plot_view.polar_transform
+    if (polar != null) {
+      if (this.model.dimensions != "both" || !polar.is_valid || polar.radius == 0) {
+        return
+      }
+      const factor = clamp(this.model.speed*delta, -0.95, 0.95)
+      const viewport = this.plot_view.polar_viewport
+      const scale = clamp(viewport.scale/(1 - factor), 1e-3, 1e3)
+      const ratio = scale/viewport.scale
+      if (ratio == 1) {
+        return
+      }
+      const [cx, cy] = polar.center
+      const next = {x: viewport.x + (sx - cx)*(1 - ratio), y: viewport.y + (sy - cy)*(1 - ratio), scale}
+      this.plot_view.state.push("wheel_zoom", {polar_viewport: next})
+      this.plot_view.set_polar_viewport(next)
+      this.model.document?.interactive_start(this.plot_view.model)
       return
     }
 

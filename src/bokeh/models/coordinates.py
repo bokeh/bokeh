@@ -19,8 +19,17 @@ log = logging.getLogger(__name__)
 # Imports
 #-----------------------------------------------------------------------------
 
+from math import isfinite
+
+from ..core.enums import AngleUnits, CardinalDirection, Direction
 from ..core.has_props import abstract
+from ..core.property.either import Either
+from ..core.property.enum import Enum
 from ..core.property.instance import Instance, InstanceDefault
+from ..core.property.numeric import NonNegative
+from ..core.property.primitive import Float
+from ..core.validation import error
+from ..core.validation.errors import INVALID_PROPERTY_VALUE
 from ..model import Model
 from .ranges import DataRange1d, Range
 from .scales import LinearScale, Scale
@@ -33,6 +42,7 @@ __all__ = (
     "CartesianMapping",
     "CoordinateMapping",
     "PlotMapping",
+    "PolarMapping",
 )
 
 #-----------------------------------------------------------------------------
@@ -82,6 +92,37 @@ class CoordinateMapping(Model):
     y_target = Instance(Range, help="""
     The vertical range to map y-coordinates in the target coordinate space.
     """)
+
+class PolarMapping(PlotMapping):
+    """ Configure a polar transform using ranges owned by a PolarPlot.
+
+    Glyph x values represent radii and y values represent angles in
+    ``angle_units``. This mapping owns orientation and padding settings.
+    """
+
+    angle_units = Enum(AngleUnits, default="deg", help="""
+    Units for input angles and angular range bounds.
+    """)
+
+    zero_direction = Either(Enum(CardinalDirection), Float, default="east", help="""
+    Direction of angle zero. Numeric values use angle_units, measured
+    counterclockwise from east, independently of direction.
+    """)
+
+    direction = Enum(Direction, default="anticlock", help="""
+    Direction of increasing angles.
+    """)
+
+    padding = NonNegative(Float, default=40, help="""
+    Space in screen pixels reserved inside the frame for polar tick labels.
+    """)
+
+    @error(INVALID_PROPERTY_VALUE)
+    def _check_zero_direction(self) -> str | None:
+        if not isinstance(self.zero_direction, str) and not isfinite(self.zero_direction):
+            return "PolarMapping.zero_direction must be finite"
+        return None
+
 
 #-----------------------------------------------------------------------------
 # Dev API

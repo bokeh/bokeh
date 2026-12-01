@@ -40,18 +40,18 @@ from ..core.property_mixins import (
 )
 from ..model import Model
 from .annotations import Legend, Title
-from .axes import Axis
-from .coordinates import CartesianMapping, PlotMapping
+from .axes import AngularAxis, Axis, PolarAxis, RadialAxis
+from .coordinates import CartesianMapping, CoordinateMapping, PlotMapping, PolarMapping
 from .dom import HTML
 from .glyph import Glyph
-from .grids import Grid
+from .grids import Grid, PolarGrid
 from .layouts import (
     GridCommon,
     LayoutDOM,
     _GridCommonInit,
     _LayoutDOMInit,
 )
-from .ranges import Range
+from .ranges import Range, Range1d
 from .renderers import GlyphRenderer, Renderer, TileRenderer
 from .scales import Scale
 from .sources import IndexedDataSource
@@ -97,6 +97,7 @@ class _PlotInit(_LayoutDOMInit, _BackgroundFillInit, _BackgroundHatchInit, _Bord
 PlotInit = _PlotInit
 
 class Plot(LayoutDOM, BackgroundFill, BackgroundHatch, BorderLine, BorderFill, BorderHatch, OutlineLine):
+    def _coordinates_error(self, coordinates: CoordinateMapping | None) -> str | None: ...
     @abstractmethod
     def __init__(self, **kwargs: Unpack[_PlotInit]) -> None: ...
 
@@ -263,3 +264,39 @@ class GridPlot(GridCommon, LayoutDOM):
     toolbar: Toolbar = ...
     toolbar_location: Location | None = ...
     children: list[tuple[LayoutDOM, int, int] | tuple[LayoutDOM, int, int, int, int]] = ...
+
+class _PolarPlotInit(_PlotInit, total=False):
+    radial_range: Range1d
+    angular_range: Range1d
+    coordinate_system: PolarMapping
+
+class PolarPlot(Plot):
+    def __init__(self, **kwargs: Unpack[_PolarPlotInit]) -> None: ...
+    @property
+    def axis(self) -> PolarAxis: ...
+    @property
+    def axes(self) -> Many[PolarAxis]: ...
+    @property
+    def grid(self) -> PolarGrid: ...
+    @property
+    def grids(self) -> Many[PolarGrid]: ...
+    @property
+    def radial_axis(self) -> RadialAxis: ...
+    @property
+    def radial_axes(self) -> Many[RadialAxis]: ...
+    @property
+    def angular_axis(self) -> AngularAxis: ...
+    @property
+    def angular_axes(self) -> Many[AngularAxis]: ...
+    @property
+    def radial_grid(self) -> PolarGrid: ...
+    @property
+    def radial_grids(self) -> Many[PolarGrid]: ...
+    @property
+    def angular_grid(self) -> PolarGrid: ...
+    @property
+    def angular_grids(self) -> Many[PolarGrid]: ...
+    radial_range: Range1d = ...
+    angular_range: Range1d = ...
+    @property
+    def coordinate_system(self) -> PolarMapping: ...

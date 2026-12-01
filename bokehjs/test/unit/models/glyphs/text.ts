@@ -126,7 +126,7 @@ describe("Text glyph", () => {
 
     it("that follow panning", async () => {
       const {view, renderer_view} = await setup()
-      view.model.x_range.setv({start: 1, end: 11})
+      view.frame.model.x_range.setv({start: 1, end: 11})
       await view.ready
       const glyph_view = text_view(renderer_view)
       const canvas_bbox = bounding_box(view.canvas_view.el)
@@ -153,8 +153,8 @@ describe("Text glyph", () => {
 
     it("that exclude labels outside the frame", async () => {
       const {view, renderer_view} = await setup()
-      view.model.x_range.setv({start: 3, end: 7})
-      view.model.y_range.setv({start: 3, end: 7})
+      view.frame.model.x_range.setv({start: 3, end: 7})
+      view.frame.model.y_range.setv({start: 3, end: 7})
       await view.ready
       expect(texts(renderer_view)).to.be.equal(["second\nline"])
     })

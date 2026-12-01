@@ -60,6 +60,9 @@ export abstract class ZoomBaseToolView extends PlotActionToolView<XYPlotView> {
       }
 
       const rv = this.plot_view.views.get_one(renderer)
+      if (!rv.coordinates.is_separable) {
+        continue
+      }
 
       const process = (scale: Scale, dim: "x" | "y") => {
         const {level} = this.model

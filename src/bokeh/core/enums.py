@@ -102,6 +102,7 @@ __all__ = (
     'BuiltinFormatter',
     'ButtonType',
     'CalendarPosition',
+    'CardinalDirection',
     'ColorScheme',
     'ContextWhich',
     'CoordinateUnits',
@@ -349,6 +350,10 @@ ButtonType = _string_enumeration(ButtonTypeType)
 type CalendarPositionType = Literal["auto", "above", "below"]
 #: Specify a position for the DatePicker calendar to display.
 CalendarPosition = _string_enumeration(CalendarPositionType)
+
+type CardinalDirectionType = Literal["east", "north", "west", "south"]
+#: Specify one of the four cardinal directions.
+CardinalDirection = _string_enumeration(CardinalDirectionType)
 
 type ColorSchemeType = Literal["auto", "light", "dark"]
 #: Specify a color scheme for the document.

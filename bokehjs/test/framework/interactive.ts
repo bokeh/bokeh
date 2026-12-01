@@ -1,3 +1,4 @@
+import type {PlotView} from "@bokehjs/models/plots/plot_canvas"
 import type {XYPlotView} from "@bokehjs/models/plots/xy_plot_canvas"
 import type {UIElementView} from "@bokehjs/models/ui/ui_element"
 import type {MenuView} from "@bokehjs/models/ui/menus/menu"
@@ -149,14 +150,14 @@ type EventKeys = {
   altKey?: boolean
 }
 
-export function actions(target: XYPlotView, options: Partial<Options> = {}): PlotActions {
+export function actions<P extends PlotView>(target: P, options: Partial<Options> = {}): PlotActions<P> {
   return new PlotActions(target, options)
 }
 
-export class PlotActions {
+export class PlotActions<P extends PlotView = XYPlotView> {
   readonly options: Options
 
-  constructor(readonly target: XYPlotView, options: Partial<Options> = {}) {
+  constructor(readonly target: P, options: Partial<Options> = {}) {
     // The default pause between emitted events is longer than the
     // throttling threshold. This allows for predictable number of
     // paints and thus predictable and repeatable images.
@@ -262,10 +263,20 @@ export class PlotActions {
   }
 
   protected screen({x, y}: Point): {clientX: number, clientY: number} {
-    const {x_scale, y_scale} = this.target.frame
+    const coordinates = this.target.get_coordinates()
+    const {x_scale, y_scale} = coordinates
     const {x_screen, y_screen} = this.target.canvas.bbox
     const {left, top} = offset_bbox(this.el)
     const {units} = this.options
+    if (!coordinates.is_separable) {
+      const x_data = isString(units) ? units == "data" : (units.x ?? "data") == "data"
+      const y_data = isString(units) ? units == "data" : (units.y ?? "data") == "data"
+      assert(x_data == y_data, "coupled coordinates require matching coordinate units")
+      if (x_data) {
+        const [sx, sy] = coordinates.compute(x, y)
+        return {clientX: left + sx, clientY: top + sy}
+      }
+    }
     const scale = (() => {
       if (isString(units)) {
         return {

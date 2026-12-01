@@ -126,6 +126,12 @@ export class GlyphRendererView extends DataRendererView {
 
   private readonly _attachments = new Map<GlyphAttachment, GlyphAttachmentView>()
 
+  protected override get _glyph_models(): Glyph[] {
+    const {glyph, selection_glyph, nonselection_glyph, hover_glyph, muted_glyph} = this.model
+    return [glyph, selection_glyph, nonselection_glyph, hover_glyph, muted_glyph]
+      .filter((state): state is Glyph => state != null && state != "auto")
+  }
+
   get glyph_view(): GlyphView {
     return this.glyph
   }
@@ -829,6 +835,10 @@ export class GlyphRendererView extends DataRendererView {
       return null
     }
 
+    const transform = this.polar_transform
+    if (transform != null && geometry.type == "point" && !transform.contains(geometry.sx, geometry.sy)) {
+      return null
+    }
     const hit_test_result = this.glyph.hit_test(geometry)
 
     // glyphs that don't have hit-testing implemented will return null

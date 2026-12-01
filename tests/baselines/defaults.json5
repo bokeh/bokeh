@@ -2194,6 +2194,46 @@
       },
     },
   },
+  RadialAxis: {
+    __extends__: "PolarAxis",
+  },
+  AngularAxis: {
+    __extends__: "PolarAxis",
+    wrap_labels: true,
+  },
+  PolarAxis: {
+    __extends__: "GuideRenderer",
+    ticker: {
+      type: "object",
+      name: "BasicTicker",
+      attributes: {},
+    },
+    formatter: {
+      type: "object",
+      name: "BasicTickFormatter",
+      attributes: {},
+    },
+    major_label_overrides: {
+      type: "map",
+    },
+    axis_line_color: "black",
+    axis_line_alpha: 1.0,
+    axis_line_width: 1,
+    axis_line_join: "bevel",
+    axis_line_cap: "butt",
+    axis_line_dash: [],
+    axis_line_dash_offset: 0,
+    major_label_text_color: "#444444",
+    major_label_text_outline_color: null,
+    major_label_text_outline_width: 1,
+    major_label_text_alpha: 1.0,
+    major_label_text_font: "helvetica",
+    major_label_text_font_size: "10px",
+    major_label_text_font_style: "normal",
+    major_label_text_align: "center",
+    major_label_text_baseline: "middle",
+    major_label_text_line_height: 1.2,
+  },
   TimedeltaAxis: {
     __extends__: "LinearAxis",
     ticker: {
@@ -2415,6 +2455,13 @@
   },
   PlotMapping: {
     __extends__: "Model",
+  },
+  PolarMapping: {
+    __extends__: "PlotMapping",
+    angle_units: "deg",
+    zero_direction: "east",
+    direction: "anticlock",
+    padding: 40,
   },
   GlobalImportedStyleSheet: {
     __extends__: "ImportedStyleSheet",
@@ -5638,6 +5685,21 @@
       type: "map",
     },
   },
+  PolarGrid: {
+    __extends__: "GuideRenderer",
+    level: "underlay",
+    axis: {
+      type: "symbol",
+      name: "unset",
+    },
+    grid_line_color: "#e5e5e5",
+    grid_line_alpha: 1.0,
+    grid_line_width: 1,
+    grid_line_join: "bevel",
+    grid_line_cap: "butt",
+    grid_line_dash: [],
+    grid_line_dash_offset: 0,
+  },
   AllLabels: {
     __extends__: "LabelingPolicy",
   },
@@ -6041,6 +6103,26 @@
     reset_policy: "standard",
     hold_render: false,
     attribution: [],
+  },
+  PolarPlot: {
+    __extends__: "Plot",
+    coordinate_system: {
+      type: "object",
+      name: "PolarMapping",
+      attributes: {},
+    },
+    radial_range: {
+      type: "object",
+      name: "Range1d",
+      attributes: {},
+    },
+    angular_range: {
+      type: "object",
+      name: "Range1d",
+      attributes: {
+        end: 360,
+      },
+    },
   },
   XYPlot: {
     __extends__: "Plot",

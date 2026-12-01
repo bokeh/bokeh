@@ -66,6 +66,9 @@ export type Dimensions = Infer<typeof Dimensions>
 export const Direction = Enum("clock", "anticlock")
 export type Direction = Infer<typeof Direction>
 
+export const CardinalDirection = Enum("east", "north", "west", "south")
+export type CardinalDirection = Infer<typeof CardinalDirection>
+
 export const Distribution = Enum("uniform", "normal")
 export type Distribution = Infer<typeof Distribution>
 

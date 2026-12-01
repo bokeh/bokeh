@@ -10,6 +10,7 @@ import type {Plot, PlotView} from "../plots/plot"
 import type {CanvasView} from "../canvas/canvas"
 import {CoordinateMapping} from "../coordinates/coordinate_mapping"
 import type {CoordinateTransform} from "../coordinates/coordinate_transform"
+import {PolarCoordinateTransform} from "../coordinates/polar_mapping"
 import type {Node} from "../coordinates/node"
 import type {XY} from "core/util/bbox"
 import {Menu} from "../ui/menus/menu"
@@ -55,6 +56,10 @@ export abstract class RendererView extends StyledElementView implements visuals.
     return [...super._children_views(), this._context_menu]
   }
 
+  get uses_plot_coordinate_system(): boolean {
+    return false
+  }
+
   invalidate_coordinates(): void {
     delete this._coordinates
     for (const child of this._children_views()) {
@@ -87,6 +92,7 @@ export abstract class RendererView extends StyledElementView implements visuals.
 
   override async lazy_initialize(): Promise<void> {
     await super.lazy_initialize()
+    this.validate_coordinates()
     const {context_menu} = this.model
     if (context_menu != null) {
       this._context_menu = await build_view(context_menu, {parent: this})
@@ -95,6 +101,8 @@ export abstract class RendererView extends StyledElementView implements visuals.
 
   override connect_signals(): void {
     super.connect_signals()
+
+    this.on_change([...this.model], () => this.validate_coordinates())
 
     const {group} = this.model
     if (group != null) {
@@ -182,6 +190,29 @@ export abstract class RendererView extends StyledElementView implements visuals.
 
   get displayed(): boolean {
     return this.model.visible
+  }
+
+  protected get requires_polar_coordinates(): boolean {
+    return false
+  }
+
+  protected get coordinate_error(): string | null {
+    const {coordinates} = this.model
+    const problem = coordinates != null ? this.plot_view.model.coordinates_error(coordinates) : null
+    if (problem != null) {
+      return problem
+    }
+    if (this.requires_polar_coordinates && !(this.coordinates instanceof PolarCoordinateTransform)) {
+      return `${this.model.type} requires a PolarMapping`
+    }
+    return null
+  }
+
+  validate_coordinates(): void {
+    const problem = this.coordinate_error
+    if (problem != null) {
+      throw new Error(`${this.model.type}: ${problem}`)
+    }
   }
 
   get is_renderable(): boolean {

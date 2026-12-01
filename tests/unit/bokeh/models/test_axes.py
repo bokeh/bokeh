@@ -47,6 +47,16 @@ def test_ticker_accepts_number_sequences() -> None:
     assert isinstance(a.ticker, FixedTicker)
     assert a.ticker.ticks == [-10, 0, 10, 20.7]
 
+@pytest.mark.parametrize("axis_type", [bma.RadialAxis, bma.AngularAxis])
+def test_polar_ticker_accepts_number_sequences(axis_type) -> None:
+    axis = axis_type(ticker=[0, 5, 10.5])
+    assert isinstance(axis.ticker, FixedTicker)
+    assert axis.ticker.ticks == [0, 5, 10.5]
+    axis.ticker = (0, 15, 30)
+    assert isinstance(axis.ticker, FixedTicker)
+    assert axis.ticker.ticks == (0, 15, 30)
+
+
 def test_scaled_tick_formatter_accepts_unscaled_axis_ticker() -> None:
     axis = bma.LinearAxis(ticker=BasicTicker(), formatter=ScaledTickFormatter(unit="u"))
 
@@ -130,3 +140,13 @@ def test_axis_accepts_axis_label_correction_policy(correction_policy: Correction
 #-----------------------------------------------------------------------------
 # Code
 #-----------------------------------------------------------------------------
+
+@pytest.mark.parametrize("axis_type", [bma.RadialAxis, bma.AngularAxis])
+def test_polar_axis_dimension_is_not_configurable(axis_type) -> None:
+    with pytest.raises(AttributeError, match="dimension"):
+        axis_type(dimension="radial")
+
+
+def test_radial_axis_rejects_angular_configuration() -> None:
+    with pytest.raises(AttributeError, match="wrap_labels"):
+        bma.RadialAxis(wrap_labels=True)

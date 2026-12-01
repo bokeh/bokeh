@@ -1,0 +1,182 @@
+import {logger} from "core/logging"
+import {PlotMapping} from "./plot_mapping"
+import {CoordinateTransform} from "./coordinate_transform"
+import {Range1d} from "../ranges/range1d"
+import {LinearScale} from "../scales/linear_scale"
+import type {CoordinateFrame} from "./coordinate_mapping"
+import type {Arrayable, FloatArray} from "core/types"
+import {ScreenArray} from "core/types"
+import {isNumber} from "core/util/types"
+import {AngleUnits, CardinalDirection, Direction} from "core/enums"
+import {compute_angle, invert_angle, to_radians_coeff} from "core/util/math"
+import type * as p from "core/properties"
+
+const {abs, atan2, cos, hypot, max, min, PI, sin} = Math
+
+export type PolarSource = {
+  readonly radial_range: Range1d
+  readonly angular_range: Range1d
+}
+
+export type PolarViewport = {x: number, y: number, scale: number}
+
+export class PolarCoordinateTransform extends CoordinateTransform {
+  constructor(
+    readonly mapping: PolarMapping,
+    readonly source: PolarSource,
+    readonly frame: CoordinateFrame,
+    readonly viewport: PolarViewport = {x: 0, y: 0, scale: 1},
+  ) {
+    super(
+      LinearScale.create({
+        source_range: source.radial_range,
+        target_range: Range1d.create({start: 0, end: 1}),
+      }),
+      LinearScale.create({
+        source_range: source.angular_range,
+        target_range: Range1d.create({start: 0, end: 1}),
+      }),
+    )
+  }
+
+  override get is_separable(): boolean {
+    return false
+  }
+
+  get center(): [number, number] {
+    const {bbox} = this.frame
+    return [bbox.hcenter + this.viewport.x, bbox.vcenter + this.viewport.y]
+  }
+
+  get radius(): number {
+    const {width, height} = this.frame.bbox
+    return max(0, min(width, height)/2 - this.mapping.padding)*this.viewport.scale
+  }
+
+  get period(): number {
+    return 2*PI/to_radians_coeff(this.mapping.angle_units)
+  }
+
+  get full_circle(): boolean {
+    return abs(this.source.angular_range.span - this.period) < 1e-10*this.period
+  }
+
+  get is_valid(): boolean {
+    const {radial_range: r, angular_range: a} = this.source
+    const {zero_direction} = this.mapping
+    return (!isNumber(zero_direction) || isFinite(zero_direction)) &&
+      [r.start, r.end, a.start, a.end].every(isFinite) && r.start >= 0 && r.end > r.start &&
+      a.end > a.start && a.span <= this.period*(1 + 1e-10)
+  }
+
+  private _reported_invalid = false
+
+  validate(): boolean {
+    const valid = this.is_valid
+    if (!valid && !this._reported_invalid) {
+      logger.warn("Skipping invalid PolarMapping: use a finite zero_direction, finite increasing nonnegative radial limits and angular limits spanning at most one revolution in angle_units")
+    }
+    this._reported_invalid = !valid
+    return valid
+  }
+
+  angle(theta: number): number {
+    const {zero_direction, angle_units} = this.mapping
+    const offset = isNumber(zero_direction) ? compute_angle(this.normalize(zero_direction, 0), angle_units)
+      : {east: 0, north: -PI/2, west: -PI, south: PI/2}[zero_direction]
+    return offset + compute_angle(theta, this.mapping.angle_units, this.mapping.direction)
+  }
+
+  normalize(theta: number, start: number = this.source.angular_range.start): number {
+    return start + ((theta - start)%this.period + this.period)%this.period
+  }
+
+  position(rho: number, theta: number): [number, number] {
+    const [cx, cy] = this.center
+    const phi = this.angle(theta)
+    return [cx + rho*cos(phi), cy + rho*sin(phi)]
+  }
+
+  override compute(r: number, theta: number): [number, number] {
+    const a = this.normalize(theta)
+    const {radial_range, angular_range} = this.source
+    if ((!isFinite(r) || !isFinite(theta)) || r < 0 || r < radial_range.start || r > radial_range.end || (!this.full_circle && a > angular_range.end)) {
+      return [NaN, NaN]
+    }
+    return this.position(this.x_scale.compute(r)*this.radius, a)
+  }
+
+  override invert(sx: number, sy: number): [number, number] {
+    if (!this.is_valid) {
+      return [NaN, NaN]
+    }
+    const [cx, cy] = this.center
+    const dx = sx - cx
+    const dy = sy - cy
+    const rho = hypot(dx, dy)
+    const r = this.x_scale.invert(rho/this.radius)
+    const theta = rho == 0 ? NaN : this.normalize(invert_angle(atan2(dy, dx) - this.angle(0), this.mapping.angle_units, this.mapping.direction))
+    return [r, theta]
+  }
+
+  contains(sx: number, sy: number): boolean {
+    const [cx, cy] = this.center
+    if (!this.is_valid || !isFinite(sx) || !isFinite(sy) || this.radius <= 0 || hypot(sx - cx, sy - cy) > this.radius) {
+      return false
+    }
+    const [, theta] = this.invert(sx, sy)
+    return this.full_circle || isNaN(theta) || theta <= this.source.angular_range.end
+  }
+
+  override map_to_screen(rs: Arrayable<number>, angles: Arrayable<number>): [ScreenArray, ScreenArray] {
+    const sx = new ScreenArray(rs.length)
+    const sy = new ScreenArray(rs.length)
+    if (!this.validate()) {
+      sx.fill(NaN)
+      sy.fill(NaN)
+      return [sx, sy]
+    }
+    for (let i = 0; i < rs.length; i++) {
+      [sx[i], sy[i]] = this.compute(rs[i], angles[i])
+    }
+    return [sx, sy]
+  }
+
+  override map_from_screen(sx: Arrayable<number>, sy: Arrayable<number>): [FloatArray, FloatArray] {
+    const r = new Float64Array(sx.length)
+    const theta = new Float64Array(sx.length)
+    for (let i = 0; i < sx.length; i++) {
+      [r[i], theta[i]] = this.invert(sx[i], sy[i])
+    }
+    return [r, theta]
+  }
+}
+
+export namespace PolarMapping {
+  export type Attrs = p.AttrsOf<Props>
+  export type Props = PlotMapping.Props & {
+    angle_units: p.Property<AngleUnits>
+    zero_direction: p.Property<CardinalDirection | number>
+    direction: p.Property<Direction>
+    padding: p.Property<number>
+  }
+}
+
+export interface PolarMapping extends PolarMapping.Attrs {}
+
+export class PolarMapping extends PlotMapping {
+  declare properties: PolarMapping.Props
+
+  static {
+    this.define<PolarMapping.Props>(({Float, NonNegative, Or}) => ({
+      angle_units: [AngleUnits, "deg"],
+      zero_direction: [Or(CardinalDirection, Float), "east"],
+      direction: [Direction, "anticlock"],
+      padding: [NonNegative(Float), 40],
+    }))
+  }
+
+  get_transform(source: PolarSource, frame: CoordinateFrame, viewport?: PolarViewport): PolarCoordinateTransform {
+    return new PolarCoordinateTransform(this, source, frame, viewport)
+  }
+}

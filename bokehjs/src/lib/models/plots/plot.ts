@@ -29,6 +29,7 @@ import {DataRenderer} from "../renderers/data_renderer"
 import {GlyphRenderer} from "../renderers/glyph_renderer"
 import type {GlyphRendererWithSource} from "../renderers/glyph_renderer"
 import type {ToolAliases} from "../tools/tool"
+import type {ToolLike} from "../tools/tool_proxy"
 import {Tool} from "../tools/tool"
 import "../tools/aliases"
 import {StyledElement} from "../ui/styled_element"
@@ -36,6 +37,7 @@ import {StyledElement} from "../ui/styled_element"
 import type {PlotView} from "./plot_canvas"
 export {PlotView} from "./plot_canvas"
 import type {PlotMapping} from "../coordinates/plot_mapping"
+import type {CoordinateMapping} from "../coordinates/coordinate_mapping"
 
 export namespace Plot {
   export type Attrs = p.AttrsOf<Props>
@@ -190,7 +192,7 @@ export abstract class Plot extends LayoutDOM {
     this.remove_layout(renderer)
 
     const renderers = this.properties[side].get_value()
-    this.setv({[side]: [...renderers, renderer]})
+    this[side] = [...renderers, renderer]
   }
 
   remove_layout(renderer: Annotation | GuideRenderer | StyledElement): void {
@@ -209,19 +211,51 @@ export abstract class Plot extends LayoutDOM {
     this.renderers = [...this.renderers, ...renderers]
   }
 
+  coordinates_error(_coordinates: CoordinateMapping | null): string | null {
+    return null
+  }
+
+  glyph_error(_glyph: Glyph, _coordinates: CoordinateMapping | null = null): string | null {
+    return null
+  }
+
   add_glyph<BaseGlyph extends Glyph>(glyph: BaseGlyph, source?: ColumnDataSource,
     attrs?: Partial<GlyphRenderer.Attrs<BaseGlyph>>): GlyphRendererWithSource<BaseGlyph, ColumnDataSource>
   add_glyph<BaseGlyph extends Glyph, Source extends IndexedDataSource>(glyph: BaseGlyph, source: Source,
     attrs?: Partial<GlyphRenderer.Attrs<BaseGlyph>>): GlyphRendererWithSource<BaseGlyph, Source>
   add_glyph<BaseGlyph extends Glyph>(glyph: BaseGlyph, source: IndexedDataSource = ColumnDataSource.create(),
       attrs: Partial<GlyphRenderer.Attrs<BaseGlyph>> = {}): GlyphRenderer<BaseGlyph> {
+    const problem = this.glyph_error(glyph, attrs.coordinates ?? null)
+    if (problem != null) {
+      throw new Error(problem)
+    }
     const renderer = GlyphRenderer.create({...attrs, data_source: source, glyph})
     this.add_renderers(renderer)
     return renderer
   }
 
+  tool_error(_tool: Tool): string | null {
+    return null
+  }
+
+  validate_tool(tool: ToolLike<Tool>): void {
+    if (tool instanceof Tool) {
+      const problem = this.tool_error(tool)
+      if (problem != null) {
+        throw new Error(problem)
+      }
+    } else {
+      for (const child of tool.tools) {
+        this.validate_tool(child)
+      }
+    }
+  }
+
   add_tools(...tools: (Tool | keyof ToolAliases)[]): void {
     const computed_tools = tools.map((tool) => tool instanceof Tool ? tool : Tool.from_string(tool))
+    for (const tool of computed_tools) {
+      this.validate_tool(tool)
+    }
     this.toolbar.tools = [...this.toolbar.tools, ...computed_tools]
   }
 

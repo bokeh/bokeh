@@ -1,0 +1,38 @@
+# Copyright (c) Anaconda, Inc., and Bokeh Contributors.
+# All rights reserved. The full license is in the file LICENSE.txt.
+
+from typing import assert_type
+
+from bokeh.core.collections import Many
+from bokeh.core.enums import CardinalDirectionType
+from bokeh.models import AngularAxis, PolarAxis, PolarGrid, PolarMapping, PolarPlot, RadialAxis, Ticker
+
+mapping = PolarMapping(zero_direction=22.5)
+assert_type(mapping.zero_direction, CardinalDirectionType | float)
+mapping.zero_direction = "north"
+mapping.zero_direction = -30
+
+plot = PolarPlot()
+assert_type(plot.axis, PolarAxis)
+assert_type(plot.axes, Many[PolarAxis])
+assert_type(plot.grid, PolarGrid)
+assert_type(plot.grids, Many[PolarGrid])
+assert_type(plot.radial_axis, RadialAxis)
+assert_type(plot.angular_axis, AngularAxis)
+assert_type(plot.radial_axes, Many[RadialAxis])
+assert_type(plot.angular_axes, Many[AngularAxis])
+assert_type(plot.radial_grid, PolarGrid)
+assert_type(plot.angular_grid, PolarGrid)
+assert_type(plot.radial_grids, Many[PolarGrid])
+assert_type(plot.angular_grids, Many[PolarGrid])
+plot.radial_grid.grid_line_color = "navy"
+plot.angular_grids.grid_line_alpha = 0.3
+
+axis = AngularAxis(major_label_overrides={0: "N", 90: "E"})
+axis.major_label_overrides = {180: "S"}
+for polar_axis in (
+    RadialAxis(ticker=[0, 5, 10]),
+    AngularAxis(ticker=[0, 45, 90]),
+):
+    assert_type(polar_axis.ticker, Ticker)
+    polar_axis.ticker = (0, 90, 180)

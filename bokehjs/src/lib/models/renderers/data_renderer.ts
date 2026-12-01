@@ -1,5 +1,8 @@
+import {PolarCoordinateTransform} from "../coordinates/polar_mapping"
+import {is_polar_glyph} from "../coordinates/compatibility"
 import {Renderer, RendererView} from "./renderer"
-import type {GlyphView} from "../glyphs/glyph"
+import {trace_polar_frame} from "./polar"
+import type {Glyph, GlyphView} from "../glyphs/glyph"
 import type {Scale} from "../scales/scale"
 import type {AutoRanged} from "../ranges/data_range1d"
 import {auto_ranged} from "../ranges/data_range1d"
@@ -8,11 +11,47 @@ import type {SelectionManager} from "core/selection_manager"
 import type {Geometry} from "core/geometry"
 import type {HitTestResult} from "core/hittest"
 import type * as p from "core/properties"
+import type {Context2d} from "core/util/canvas"
 import type {Rect} from "core/types"
 
 export abstract class DataRendererView extends RendererView implements AutoRanged {
   declare model: DataRenderer
   declare visuals: DataRenderer.Visuals
+
+  override get uses_plot_coordinate_system(): boolean {
+    return true
+  }
+
+  get polar_transform(): PolarCoordinateTransform | null {
+    const transform = this.coordinates
+    return transform instanceof PolarCoordinateTransform ? transform : null
+  }
+
+  protected get _glyph_models(): readonly Glyph[] | null {
+    return null
+  }
+
+  protected override get coordinate_error(): string | null {
+    return super.coordinate_error ?? (this.polar_transform != null && !(this._glyph_models?.every(is_polar_glyph) ?? false)
+      ? "this renderer or its visual-state glyphs are not supported by PolarMapping" : null)
+  }
+
+  override paint(ctx: Context2d): void {
+    const polar = this.plot_view.polar_transform
+    if (polar == null) {
+      super.paint(ctx)
+      return
+    }
+    ctx.save()
+    try {
+      ctx.beginPath()
+      trace_polar_frame(ctx, polar)
+      ctx.clip()
+      super.paint(ctx)
+    } finally {
+      ctx.restore()
+    }
+  }
 
   get xscale(): Scale {
     return this.coordinates.x_scale

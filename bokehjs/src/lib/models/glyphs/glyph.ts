@@ -645,26 +645,28 @@ export abstract class GlyphView extends DOMComponentView {
   protected _mask_data?(): Indices
 
   map_data(): void {
-    const {x_scale, y_scale} = this.renderer.coordinates
-    const {base_glyph} = this
+    if (this.renderer.coordinates.is_separable) {
+      const {x_scale, y_scale} = this.renderer.coordinates
+      const {base_glyph} = this
 
-    const v_compute = <T>(prop: p.BaseCoordinateSpec<T>) => {
-      const scale = prop.dimension == "x" ? x_scale : y_scale
-      const array = this[prop.attr as keyof this] as Arrayable<number> | RaggedArray
-      if (array instanceof RaggedArray) {
-        return new RaggedArray(array.offsets, scale.v_compute(array.data))
-      } else {
-        return scale.v_compute(array)
-      }
-    }
-
-    for (const prop of this.model) {
-      if (prop instanceof p.BaseCoordinateSpec) {
-        if (base_glyph != null && this._is_inherited(prop)) {
-          this._inherit_from(`s${prop.attr}`, base_glyph)
+      const v_compute = <T>(prop: p.BaseCoordinateSpec<T>) => {
+        const scale = prop.dimension == "x" ? x_scale : y_scale
+        const array = this[prop.attr as keyof this] as Arrayable<number> | RaggedArray
+        if (array instanceof RaggedArray) {
+          return new RaggedArray(array.offsets, scale.v_compute(array.data))
         } else {
-          const array = v_compute(prop)
-          this._define_attr(`s${prop.attr}`, array)
+          return scale.v_compute(array)
+        }
+      }
+
+      for (const prop of this.model) {
+        if (prop instanceof p.BaseCoordinateSpec) {
+          if (base_glyph != null && this._is_inherited(prop)) {
+            this._inherit_from(`s${prop.attr}`, base_glyph)
+          } else {
+            const array = v_compute(prop)
+            this._define_attr(`s${prop.attr}`, array)
+          }
         }
       }
     }
