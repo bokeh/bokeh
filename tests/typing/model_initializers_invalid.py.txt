@@ -35,3 +35,8 @@ from bokeh.models import CartesianMapping, Plot, XYPlot
 XYPlot(coordinate_system=None)  # mypy: arg-type | pyright: reportArgumentType
 XYPlot().coordinate_system = CartesianMapping()  # mypy: misc | pyright: reportAttributeAccessIssue
 Plot()  # mypy: abstract
+
+# HTML takes contents either positionally or as the html keyword, not both.
+from bokeh.models.dom import HTML
+HTML("<b>bold</b>", html="<i>italic</i>")  # mypy: call-overload; pyright: reportCallIssue
+HTML(1)  # mypy: call-overload; pyright: reportArgumentType
