@@ -5,15 +5,14 @@ import {TickFormatter} from "../formatters/tick_formatter"
 import type {VNode} from "core/vdom"
 import {ValueSubmit} from "core/bokeh_events"
 import {isString} from "core/util/types"
-import {assert} from "core/util/assert"
+import {logger} from "core/logging"
+import {clamp} from "core/util/math"
 import type * as p from "core/properties"
 import * as inputs_css from "styles/widgets/inputs.css"
 
 import type {TargetedKeyboardEvent, TargetedWheelEvent, TargetedFocusEvent} from "preact"
 import {createRef} from "preact"
 import {computed, effect} from "@preact/signals"
-
-const {max, min} = Math
 
 const int_regex = /^[-+]?\d*$/
 const float_regex = /^[-+]?\d*\.?\d*(?:(?:\d|\d.)[eE][-+]?)*\d*$/
@@ -99,9 +98,7 @@ export class NumericInputView extends InputWidgetView {
 
   bound_value(value: number): number {
     const {low, high} = this.model
-    value = low != null ? max(low, value) : value
-    value = high != null ? min(high, value) : value
-    return value
+    return clamp(value, low ?? -Infinity, high ?? Infinity)
   }
 
   change_value(input_el: HTMLInputElement): void {
@@ -167,22 +164,15 @@ export class NumericInput extends InputWidget {
 
     // Keep the value within the new bounds. This is done by the model and not
     // its views, so that it doesn't depend on the model being displayed.
-    this.connect(this.properties.low.change, () => {
+    const {low, high} = this.properties
+    this.on_change([low, high], () => {
       const {value, low, high} = this
-      if (low != null && high != null) {
-        assert(low <= high, "Invalid bounds, low must be inferior to high")
+      if (low != null && high != null && low > high) {
+        logger.warn(`${this}: invalid bounds, low (${low}) must not be greater than high (${high})`)
+        return
       }
-      if (value != null && low != null && value < low) {
-        this.value = low
-      }
-    })
-    this.connect(this.properties.high.change, () => {
-      const {value, low, high} = this
-      if (low != null && high != null) {
-        assert(high >= low, "Invalid bounds, high must be superior to low")
-      }
-      if (value != null && high != null && value > high) {
-        this.value = high
+      if (value != null) {
+        this.value = clamp(value, low ?? -Infinity, high ?? Infinity)
       }
     })
   }

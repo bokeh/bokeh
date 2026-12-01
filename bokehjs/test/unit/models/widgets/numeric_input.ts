@@ -1,4 +1,5 @@
 import {expect} from "#framework/assertions"
+import {trap} from "#framework/util"
 
 import {NumericInput} from "@bokehjs/models/widgets/numeric_input"
 
@@ -27,5 +28,22 @@ describe("NumericInput", () => {
     obj.low = 1
     obj.high = 2
     expect(obj.value).to.be.null
+  })
+
+  it("should warn about invalid bounds and leave value unchanged", () => {
+    const obj = NumericInput.create({value: 5, low: 0, high: 10})
+
+    const out0 = trap(() => obj.low = 20)
+    expect(out0.warn).to.match(`${obj}: invalid bounds, low (20) must not be greater than high (10)`)
+    expect(obj.value).to.be.equal(5)
+
+    obj.low = 0
+    const out1 = trap(() => obj.high = -10)
+    expect(out1.warn).to.match(`${obj}: invalid bounds, low (0) must not be greater than high (-10)`)
+    expect(obj.value).to.be.equal(5)
+
+    const out2 = trap(() => obj.setv({low: 6, high: 8}))
+    expect(out2.warn).to.be.equal("")
+    expect(obj.value).to.be.equal(6)
   })
 })
