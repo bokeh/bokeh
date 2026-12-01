@@ -78,6 +78,20 @@ describe("VirtualTable", () => {
       expect(texts(view, 0)[0]).to.be.equal("item 0")
     })
 
+    it("only near the viewport when its height isn't constrained", async () => {
+      const view = await render(make_table(100_000, {height: null, row_height: 20}))
+      const header_height = 20
+      expect(viewport(view).clientHeight).to.be.equal(header_height + 10*20)
+      expect(rows(view).length).to.be.below(40)
+    })
+
+    it("with natural height of fewer rows than the maximum", async () => {
+      const view = await render(make_table(3, {height: null, row_height: 20}))
+      const header_height = 20
+      expect(viewport(view).clientHeight).to.be.equal(header_height + 3*20)
+      expect(rows(view).length).to.be.equal(3)
+    })
+
     it("after scrolling", async () => {
       const view = await render(make_table(100_000))
       await scroll_to(view, 50_000*25)

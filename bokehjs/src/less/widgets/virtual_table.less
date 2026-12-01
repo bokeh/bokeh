@@ -5,6 +5,7 @@
   --columns: none;
   --min-width: 0;
   --row-height: 25px;
+  --natural-height: 0;
 
   --odd-row-background-color: light-dark(rgba(0, 0, 0, 0.03), rgba(255, 255, 255, 0.04));
   --selected-row-background-color: light-dark(#e6f0fa, #2a3f55);
@@ -35,6 +36,11 @@
   border: var(--border);
   border-radius: var(--border-radius);
   outline: none;
+
+  // Rendered rows depend on the viewport's height, so its natural size must not
+  // depend on rendered rows. It's used when the table's size isn't constrained.
+  contain: size;
+  contain-intrinsic-size: var(--min-width) var(--natural-height);
 
   &:focus-visible {
     border-color: var(--input-focus-border-color);

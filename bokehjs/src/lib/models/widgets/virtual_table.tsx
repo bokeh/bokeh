@@ -29,6 +29,9 @@ const OVERSCAN = 8
 /** Minimum width of a column without an explicit width. */
 const MIN_COLUMN_WIDTH = 80
 
+/** Maximum number of rows that determine the natural height of the table, when its height isn't constrained. */
+const MAX_NATURAL_ROWS = 10
+
 /** Width of the column with row selection checkboxes. */
 const CHECKBOX_COLUMN_WIDTH = 28
 
@@ -613,10 +616,16 @@ export class VirtualTableView extends WidgetView {
       min_width += width ?? MIN_COLUMN_WIDTH
     }
 
+    // The viewport's natural size doesn't depend on its contents (see `contain: size`),
+    // otherwise all rows would be rendered until the table's height is constrained.
+    const header_height = show_header ? row_height : 0
+    const natural_height = header_height + min(n_rows, MAX_NATURAL_ROWS)*row_height
+
     const grid_style = {
       "--columns": tracks.join(" "),
       "--row-height": `${row_height}px`,
       "--min-width": `${min_width}px`,
+      "--natural-height": `${natural_height}px`,
     }
 
     const header = (() => {
