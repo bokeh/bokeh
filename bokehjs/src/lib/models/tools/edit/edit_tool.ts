@@ -15,6 +15,8 @@ import {ColumnarDataSource} from "../../sources/columnar_data_source"
 import type {GlyphRenderer} from "../../renderers/glyph_renderer"
 import {GestureTool, GestureToolView} from "../gestures/gesture_tool"
 
+const {min, max} = Math
+
 export abstract class EditToolView extends GestureToolView<XYPlotView> {
   declare model: EditTool
 
@@ -127,7 +129,6 @@ export abstract class EditToolView extends GestureToolView<XYPlotView> {
     // while the points stay put,leaving them permanently offset from the cursor once it comes back.
     const {x0, x1, y0, y1} = this.plot_view.frame.bbox
     const padding = 5
-    const {min, max} = Math
     const sx = min(max(ev.sx, x0 + padding), x1 - padding)
     const sy = min(max(ev.sy, y0 + padding), y1 - padding)
     // Apply the movement in screen space, so that it is correct for
