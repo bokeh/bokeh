@@ -11,8 +11,9 @@ import type {SpatialIndex} from "core/util/spatial"
 import {map} from "core/util/arrayable"
 import {range} from "core/util/array"
 import * as p from "core/properties"
+import {line_threshold} from "core/hittest"
 
-const {abs, max} = Math
+const {abs} = Math
 
 const UNUSED = 0
 
@@ -96,7 +97,7 @@ export class HSpanView extends GlyphView {
     const {sy: gsy} = geometry
     const candidates = this._get_candidates(gsy)
     const indices = this._find_spans(candidates, (sy, line_width) => {
-      return abs(sy - gsy) <= max(line_width/2, 2/*px*/)
+      return abs(sy - gsy) <= line_threshold(line_width)
     })
     return Selection.create({indices})
   }
@@ -109,7 +110,7 @@ export class HSpanView extends GlyphView {
         const {sy: gsy} = geometry
         const candidates = this._get_candidates(gsy)
         return this._find_spans(candidates, (sy, line_width) => {
-          return abs(sy - gsy) <= max(line_width/2, 2/*px*/)
+          return abs(sy - gsy) <= line_threshold(line_width)
         })
       }
     })()

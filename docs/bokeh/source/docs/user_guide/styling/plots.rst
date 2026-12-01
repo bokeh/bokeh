@@ -641,6 +641,47 @@ that gives the angle (in radians) to rotate from the horizontal:
 .. bokeh-plot:: __REPO__/examples/styling/plots/tick_label_orientation.py
     :source-position: above
 
+.. _ug_styling_plots_axes_label_boxes:
+
+Label boxes
+~~~~~~~~~~~
+
+Tick labels and axis labels can be drawn in boxes, like
+:class:`~bokeh.models.Label` annotations. Use the ``background_fill``,
+``background_hatch`` and ``border_line`` visual properties prefixed with
+``major_label_`` or ``axis_label_``, together with ``major_label_padding`` and
+``major_label_border_radius`` (or ``axis_label_padding`` and
+``axis_label_border_radius``). Group and subgroup labels of a
+:class:`~bokeh.models.CategoricalAxis` use the same boxes as major tick
+labels, though they keep their own text properties. For example, this keeps
+tick labels legible on an axis placed inside a plot with ``fixed_location``:
+
+.. bokeh-plot:: __REPO__/examples/styling/plots/axis_label_boxes.py
+    :source-position: above
+
+.. _ug_styling_plots_axes_hover:
+
+Hover inspections
+~~~~~~~~~~~~~~~~~
+
+Axes and grids support hover visuals, i.e. visual properties prefixed with
+``hover_``, e.g. ``hover_major_label_text_color`` or ``hover_grid_line_color``.
+Like for line glyphs, an axis' rule, ticks and grid lines are hovered over
+when the pointer is within a few pixels of them, and labels, grid bands and
+an axis' background when the pointer is over them.
+
+A major tick, its label and the grid line at the same location are hovered
+over together, in all axes and grids along the same dimension and using the
+same ranges. Hover over a grid line or a tick label in the plot below:
+
+.. bokeh-plot:: __REPO__/examples/styling/plots/axis_grid_hover.py
+    :source-position: above
+
+Hover visuals replace their regular counterparts when enabled. For example, a
+hovered label uses all ``hover_major_label_text_*`` properties, so if you
+change ``major_label_text_font_size``, change ``hover_major_label_text_font_size``
+as well.
+
 .. note::
     There are more properties that you can use to configure Bokeh axes. For a
     complete list of all the various attributes that you can set on different

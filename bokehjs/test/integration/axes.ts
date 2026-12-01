@@ -204,6 +204,28 @@ import {radians} from "@bokehjs/core/util/math"
     it("should support single line axis_label and axis_label_standoff=20 and axis_label_standoff_mode=tick_labels", async () => {
       await plot({axis_label: "This is an axis label", axis_label_standoff: 20, axis_label_standoff_mode: "tick_labels"}, {minor_size: 100})
     })
+
+    const label_boxes: Partial<Axis.Attrs> = {
+      major_label_background_fill_color: "lightyellow",
+      major_label_border_line_color: "orange",
+      major_label_padding: [2, 4],
+      major_label_border_radius: 3,
+      axis_label: "This is an axis label",
+      axis_label_background_fill_color: "lightblue",
+      axis_label_background_hatch_pattern: "/",
+      axis_label_background_hatch_alpha: 0.3,
+      axis_label_border_line_color: "blue",
+      axis_label_padding: 4,
+      axis_label_border_radius: 6,
+    }
+
+    it("should support label boxes", async () => {
+      await plot(label_boxes, {minor_size: 120})
+    })
+
+    it("should support label boxes with major_label_orientation=45deg", async () => {
+      await plot({...label_boxes, major_label_orientation: radians(45)}, {minor_size: 140})
+    })
   }
 
   describe("LinearAxis", () => {
@@ -406,5 +428,20 @@ describe("CategoricalAxis", () => {
   describe("in vertical orientation", () => {
     describe("left of a plot", () => test(vplot("left")))
     describe("right of a plot", () => test(vplot("right")))
+  })
+
+  it("should support label boxes with nested factors", async () => {
+    const factors: Factor[] = [
+      ["A", "x", "1"], ["A", "x", "2"], ["A", "y", "1"],
+      ["B", "x", "1"], ["B", "y", "1"], ["B", "y", "2"],
+    ]
+    const attrs: Partial<CategoricalAxis.Attrs> = {
+      major_label_background_fill_color: "lightyellow",
+      major_label_border_line_color: "orange",
+      major_label_padding: [2, 4],
+      major_label_border_radius: 3,
+      group_text_font_style: "bold",
+    }
+    await hplot("below")(factors, attrs, {minor_size: 100})
   })
 })

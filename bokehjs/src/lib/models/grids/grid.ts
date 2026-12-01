@@ -1,5 +1,7 @@
 import {Axis} from "../axes"
+import {AxisView} from "../axes/axis"
 import {GuideRenderer, GuideRendererView} from "../renderers/guide_renderer"
+import type {TickKind} from "../renderers/guide_renderer"
 import type {Range} from "../ranges/range"
 import {Ticker} from "../tickers/ticker"
 import type * as visuals from "core/visuals"
@@ -7,10 +9,24 @@ import * as mixins from "core/property_mixins"
 import type * as p from "core/properties"
 import type {Context2d} from "core/util/canvas"
 import {isArray} from "core/util/types"
+import {BBox} from "core/util/bbox"
+import {line_threshold} from "core/hittest"
+
+/**
+ * Screen positions of grid lines along the grid's dimension, and their lines.
+ */
+type GridLines = {
+  positions: number[]
+  coords: [sx: number[], sy: number[]][]
+}
 
 export class GridView extends GuideRendererView {
   declare model: Grid
   declare visuals: Grid.Visuals
+
+  get guide_dimension(): 0 | 1 {
+    return this.model.dimension
+  }
 
   protected _paint(ctx: Context2d): void {
     ctx.save()
@@ -25,11 +41,22 @@ export class GridView extends GuideRendererView {
     this.connect(this.model.change, () => this.request_paint())
   }
 
-  protected _draw_regions(ctx: Context2d): void {
-    if (!this.visuals.band_fill.doit && !this.visuals.band_hatch.doit) {
-      return
-    }
+  // Geometry of the last paint, for hit testing.
+  protected _bands: BBox[] = []
+  protected _major_lines: GridLines = {positions: [], coords: []}
+  protected _minor_lines: GridLines = {positions: [], coords: []}
 
+  protected _hovered_band: number | null = null
+
+  /**
+   * The index of the band hovered over, if any.
+   */
+  get hovered_band(): number | null {
+    return this._hovered_band
+  }
+
+  protected _compute_bands(): BBox[] {
+    const bands = []
     const [xs, ys] = this.grid_coords("major", false)
     for (let i = 0; i < xs.length-1; i++) {
       if (i % 2 != 1) {
@@ -38,42 +65,151 @@ export class GridView extends GuideRendererView {
 
       const [sx0, sy0] = this.coordinates.map_to_screen(xs[i],   ys[i])
       const [sx1, sy1] = this.coordinates.map_to_screen(xs[i+1], ys[i+1])
+      bands.push(BBox.from_rect({x0: sx0[0], y0: sy0[0], x1: sx1[1], y1: sy1[1]}))
+    }
+    return bands
+  }
+
+  protected _compute_lines(location: TickKind): GridLines {
+    const [xs, ys] = this.grid_coords(location)
+    const positions = []
+    const coords: [number[], number[]][] = []
+    for (let i = 0; i < xs.length; i++) {
+      const [sx, sy] = this.coordinates.map_to_screen(xs[i], ys[i])
+      coords.push([[...sx].map(Math.round), [...sy].map(Math.round)])
+      positions.push(this.guide_dimension == 0 ? sx[0] : sy[0])
+    }
+    return {positions, coords}
+  }
+
+  protected _draw_regions(ctx: Context2d): void {
+    this._bands = this._compute_bands()
+
+    const {band_fill, band_hatch, hover_band_fill, hover_band_hatch} = this.visuals
+    for (const [bbox, i] of this._bands.map((bbox, i) => [bbox, i] as const)) {
+      const hovered = i == this._hovered_band
+      const fill = hovered && hover_band_fill.doit ? hover_band_fill : band_fill
+      const hatch = hovered && hover_band_hatch.doit ? hover_band_hatch : band_hatch
+      if (!fill.doit && !hatch.doit) {
+        continue
+      }
 
       ctx.beginPath()
-      ctx.rect(sx0[0], sy0[0], sx1[1] - sx0[0], sy1[1] - sy0[0])
+      ctx.rect(bbox.x, bbox.y, bbox.width, bbox.height)
 
-      this.visuals.band_fill.apply(ctx)
-      this.visuals.band_hatch.apply(ctx)
+      fill.apply(ctx)
+      hatch.apply(ctx)
     }
   }
 
   protected _draw_grids(ctx: Context2d): void {
-    if (!this.visuals.grid_line.doit) {
-      return
-    }
-    const [xs, ys] = this.grid_coords("major")
-    this._draw_grid_helper(ctx, this.visuals.grid_line, xs, ys)
+    this._major_lines = this._compute_lines("major")
+    const {grid_line, hover_grid_line} = this.visuals
+    this._draw_grid_helper(ctx, "major", this._major_lines, grid_line, hover_grid_line)
   }
 
   protected _draw_minor_grids(ctx: Context2d): void {
-    if (!this.visuals.minor_grid_line.doit) {
-      return
-    }
-    const [xs, ys] = this.grid_coords("minor")
-    this._draw_grid_helper(ctx, this.visuals.minor_grid_line, xs, ys)
+    this._minor_lines = this._compute_lines("minor")
+    const {minor_grid_line, hover_minor_grid_line} = this.visuals
+    this._draw_grid_helper(ctx, "minor", this._minor_lines, minor_grid_line, hover_minor_grid_line)
   }
 
-  protected _draw_grid_helper(ctx: Context2d, visuals: visuals.Line, xs: number[][], ys: number[][]): void {
-    visuals.set_value(ctx)
-    ctx.beginPath()
-    for (let i = 0; i < xs.length; i++) {
-      const [sx, sy] = this.coordinates.map_to_screen(xs[i], ys[i])
-      ctx.moveTo(Math.round(sx[0]), Math.round(sy[0]))
-      for (let i = 1; i < sx.length; i++) {
-        ctx.lineTo(Math.round(sx[i]), Math.round(sy[i]))
+  protected _draw_grid_helper(ctx: Context2d, location: TickKind, lines: GridLines,
+      visuals: visuals.Line, hover_visuals: visuals.Line): void {
+    const hovered = lines.positions.map((position) => {
+      return hover_visuals.doit && this._is_tick_hovered(location, position)
+    })
+
+    const draw = (line: visuals.Line, which: boolean) => {
+      if (!line.doit || !hovered.includes(which)) {
+        return
+      }
+      line.set_value(ctx)
+      ctx.beginPath()
+      for (let i = 0; i < lines.coords.length; i++) {
+        if (hovered[i] != which) {
+          continue
+        }
+        const [sx, sy] = lines.coords[i]
+        ctx.moveTo(sx[0], sy[0])
+        for (let j = 1; j < sx.length; j++) {
+          ctx.lineTo(sx[j], sy[j])
+        }
+      }
+      ctx.stroke()
+    }
+
+    draw(visuals, false)
+    draw(hover_visuals, true)
+  }
+
+  // hover -------------------------------------------------------------------
+
+  get has_hover(): boolean {
+    const {hover_grid_line, hover_minor_grid_line, hover_band_fill, hover_band_hatch} = this.visuals
+    return hover_grid_line.doit || hover_minor_grid_line.doit || hover_band_fill.doit || hover_band_hatch.doit
+  }
+
+  protected _hit_lines(sx: number, sy: number, lines: GridLines, visuals: visuals.Line, hover_visuals: visuals.Line): number[] {
+    if (!visuals.doit && !hover_visuals.doit) {
+      return []
+    }
+    const threshold = line_threshold(visuals.line_width.get_value())
+    const [along, across] = this.guide_dimension == 0 ? [sx, sy] : [sy, sx]
+    const hit = []
+    for (let i = 0; i < lines.positions.length; i++) {
+      const [line_sx, line_sy] = lines.coords[i]
+      const [line_along, line_across] = this.guide_dimension == 0 ? [line_sx, line_sy] : [line_sy, line_sx]
+      const start = Math.min(...line_across)
+      const end = Math.max(...line_across)
+      if (Math.abs(along - line_along[0]) <= threshold && start <= across && across <= end) {
+        hit.push(lines.positions[i])
       }
     }
-    ctx.stroke()
+    return hit
+  }
+
+  protected _hit_band(sx: number, sy: number): number | null {
+    const {hover_band_fill, hover_band_hatch} = this.visuals
+    if (!hover_band_fill.doit && !hover_band_hatch.doit) {
+      return null
+    }
+    const i = this._bands.findIndex((bbox) => bbox.contains(sx, sy))
+    return i != -1 ? i : null
+  }
+
+  protected _hit_test(sx: number, sy: number): {major: number[], minor: number[], band: number | null} {
+    const {grid_line, minor_grid_line, hover_grid_line, hover_minor_grid_line} = this.visuals
+    return {
+      major: this._hit_lines(sx, sy, this._major_lines, grid_line, hover_grid_line),
+      minor: this._hit_lines(sx, sy, this._minor_lines, minor_grid_line, hover_minor_grid_line),
+      band: this._hit_band(sx, sy),
+    }
+  }
+
+  override interactive_hit(sx: number, sy: number): boolean {
+    if (!this.is_hoverable) {
+      return false
+    }
+    const {major, minor, band} = this._hit_test(sx, sy)
+    return major.length != 0 || minor.length != 0 || band != null
+  }
+
+  protected _update_hover(sx: number, sy: number): void {
+    const {major, minor, band} = this._hit_test(sx, sy)
+    if (band != this._hovered_band) {
+      this._hovered_band = band
+      this.request_paint()
+    }
+    this._set_hovered_ticks({major, minor})
+  }
+
+  protected _clear_hover(): void {
+    if (this._hovered_band != null) {
+      this._hovered_band = null
+      this.request_paint()
+    }
+    this._set_hovered_ticks({major: [], minor: []})
   }
 
   // {{{ TODO: state
@@ -111,11 +247,9 @@ export class GridView extends GuideRendererView {
       //  end = null
     } else {
       [start, end] = range_bounds
-      for (const axis_view of this.plot_view.axis_views) {
-        if (axis_view.dimension == this.model.dimension
-            && axis_view.model.x_range_name == this.model.x_range_name
-            && axis_view.model.y_range_name == this.model.y_range_name) {
-          [start, end] = axis_view.computed_bounds
+      for (const view of this.linked_guides) {
+        if (view instanceof AxisView) {
+          [start, end] = view.computed_bounds
         }
       }
     }
@@ -123,7 +257,7 @@ export class GridView extends GuideRendererView {
     return [start, end]
   }
 
-  grid_coords(location: "major" | "minor", exclude_ends: boolean = true): [number[][], number[][]] {
+  grid_coords(location: TickKind, exclude_ends: boolean = true): [number[][], number[][]] {
     const i = this.model.dimension
     const j = 1 - i
     const [range, cross_range] = this.ranges()
@@ -200,16 +334,24 @@ export namespace Grid {
   } & Mixins
 
   export type Mixins =
-    mixins.GridLine      &
-    mixins.MinorGridLine &
-    mixins.BandFill      &
-    mixins.BandHatch
+    mixins.GridLine           &
+    mixins.MinorGridLine      &
+    mixins.BandFill           &
+    mixins.BandHatch          &
+    mixins.HoverGridLine      &
+    mixins.HoverMinorGridLine &
+    mixins.HoverBandFill      &
+    mixins.HoverBandHatch
 
   export type Visuals = GuideRenderer.Visuals & {
     grid_line: visuals.Line
     minor_grid_line: visuals.Line
     band_fill: visuals.Fill
     band_hatch: visuals.Hatch
+    hover_grid_line: visuals.Line
+    hover_minor_grid_line: visuals.Line
+    hover_band_fill: visuals.Fill
+    hover_band_hatch: visuals.Hatch
   }
 }
 
@@ -227,6 +369,10 @@ export class Grid extends GuideRenderer {
       ["minor_grid_", mixins.Line],
       ["band_",       mixins.Fill],
       ["band_",       mixins.Hatch],
+      ["hover_grid_",       mixins.Line],
+      ["hover_minor_grid_", mixins.Line],
+      ["hover_band_",       mixins.Fill],
+      ["hover_band_",       mixins.Hatch],
     ])
 
     this.define<Grid.Props>(({Float, Auto, Enum, Ref, Tuple, Or, Nullable}) => ({
@@ -243,6 +389,9 @@ export class Grid extends GuideRenderer {
       band_fill_alpha: 0,
       grid_line_color: "#e5e5e5",
       minor_grid_line_color: null,
+      hover_grid_line_color: null,
+      hover_minor_grid_line_color: null,
+      hover_band_fill_color: null,
     })
   }
 

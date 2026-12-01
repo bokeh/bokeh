@@ -55,3 +55,10 @@ def read_ticker(axis: LinearAxis) -> None:
 # Tickers and formatters aren't interchangeable.
 LinearAxis(ticker=NumeralTickFormatter())  # mypy: arg-type; pyright: reportArgumentType
 axis.formatter = FixedTicker(ticks=[0, 10])  # mypy: assignment; pyright: reportAttributeAccessIssue
+
+# Label boxes and hover visuals, and aliased properties take their values.
+LinearAxis(axis_label_standoff_mode="axis", major_label_padding=(2, 4), major_label_border_radius=3)
+LinearAxis(major_label_background_fill_color="white", hover_major_label_text_color="red", hover_axis_line_width=2)
+axis.axis_label_padding = {"left": 1, "right": 1, "top": 2, "bottom": 2}
+LinearAxis(axis_label_standoff_mode="invalid")  # mypy: arg-type; pyright: reportArgumentType
+LinearAxis(major_label_padding="2px")  # mypy: arg-type; pyright: reportArgumentType

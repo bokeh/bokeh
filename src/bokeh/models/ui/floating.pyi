@@ -8,7 +8,7 @@
 from typing import Unpack
 
 from ...core.enums import LocationType as Location
-from ...core.property_aliases import CSSLength
+from ...core.property_aliases import CSSLengthType as CSSLength
 from .panes import Pane, _PaneInit
 
 class _DrawerInit(_PaneInit, total=False):

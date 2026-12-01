@@ -20,7 +20,7 @@ from ...core.enums import (
     MovableType as Movable,
     ResizableType as Resizable,
 )
-from ...core.property_aliases import BorderRadius
+from ...core.property_aliases import BorderRadiusType as BorderRadius
 from ...core.property_mixins import (
     ScalarAboveFillProps,
     ScalarAboveHatchProps,

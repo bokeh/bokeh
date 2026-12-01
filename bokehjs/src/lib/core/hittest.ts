@@ -86,6 +86,14 @@ export function dist_to_segment(p: Point, v: Point, w: Point): number {
   return Math.sqrt(dist_to_segment_squared(p, v, w))
 }
 
+/**
+ * Distance threshold for hit testing a line of the given width. Thin lines
+ * are hit within at least 2 pixels.
+ */
+export function line_threshold(line_width: number): number {
+  return Math.max(2, line_width/2)
+}
+
 export type SegmentIntersection = {
   hit: boolean
   x: number | null

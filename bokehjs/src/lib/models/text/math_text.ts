@@ -286,14 +286,7 @@ export abstract class MathTextView extends BaseTextView implements GraphicsBox {
   }
 
   bbox(): BBox {
-    const {p0, p1, p2, p3} = this.rect()
-
-    const left = Math.min(p0.x, p1.x, p2.x, p3.x)
-    const top = Math.min(p0.y, p1.y, p2.y, p3.y)
-    const right = Math.max(p0.x, p1.x, p2.x, p3.x)
-    const bottom = Math.max(p0.y, p1.y, p2.y, p3.y)
-
-    return new BBox({left, right, top, bottom})
+    return BBox.from_rect(this.rect())
   }
 
   rect(): Rect {
