@@ -254,6 +254,8 @@ const math_destructuring = {
  * equivalent (`typeof null == "object"` and `isObject()` accepts functions),
  * so the intent needs to be decided case by case.
  *
+ * `Array.isArray()` is reported as well, requiring `isArray()` instead.
+ *
  * `typeof` checks for `"undefined"` and `"bigint"` are allowed, as well as
  * `typeof` of possibly undeclared globals (e.g. `typeof require == "function"`),
  * where calling a function would throw.
@@ -267,6 +269,7 @@ const type_queries = {
     fixable: "code",
     messages: {
       typeof: "Use `{{query}}()` from `core/util/types` instead of `typeof ... {{operator}} \"{{type}}\"`.",
+      array: "Use `isArray()` from `core/util/types` instead of `Array.isArray()`.",
       object: "Use `{{query}}()` from `core/util/types` instead of `typeof ... {{operator}} \"object\"`{{reason}}.",
     },
     schema: [],
@@ -291,6 +294,19 @@ const type_queries = {
       } else {
         return source == "core/util/types" || source == "@bokehjs/core/util/types"
       }
+    }
+
+    // Follow the file's import style, i.e. relative imports if all of them are relative.
+    const types_module_path = (imports) => {
+      if (is_test) {
+        return "@bokehjs/core/util/types"
+      }
+      const lib_dir = filename.match(/^(.*\/src\/lib)\//)?.[1]
+      if (lib_dir != null && imports.length != 0 && imports.every((node) => node.source.value.startsWith("."))) {
+        const relative = path.relative(path.dirname(filename), path.join(lib_dir, "core", "util", "types"))
+        return relative.startsWith(".") ? relative : `./${relative}`
+      }
+      return "core/util/types"
     }
 
     const find_ref = (id) => {
@@ -399,6 +415,21 @@ const type_queries = {
     const problems = []
 
     return {
+      MemberExpression(node) {
+        const {object, property} = node
+        if (node.computed || node.optional || object.type != "Identifier" || object.name != "Array" ||
+            property.type != "Identifier" || property.name != "isArray") {
+          return
+        }
+        // Only the global `Array`, not a local binding shadowing it.
+        const variable = find_ref(object)?.resolved
+        if (variable != null && variable.defs.length != 0) {
+          return
+        }
+        const query = "isArray"
+        const fixable = resolves_to_query(node, query)
+        problems.push({node, messageId: "array", query, replacement: query, fixable})
+      },
       BinaryExpression(node) {
         const {operator, left, right} = node
         if (!["==", "===", "!=", "!=="].includes(operator)) {
@@ -436,7 +467,8 @@ const type_queries = {
         }
 
         const fixable = resolves_to_query(node, query)
-        problems.push({node, query, type, operator, negated, argument, fixable})
+        const replacement = `${negated ? "!" : ""}${query}(${sourceCode.getText(argument)})`
+        problems.push({node, query, type, operator, replacement, fixable})
       },
       "Program:exit"(program) {
         if (problems.length == 0) {
@@ -453,9 +485,8 @@ const type_queries = {
         const fixer_fn = (fixer) => {
           const result = []
 
-          for (const {node, query, negated, argument} of fixable) {
-            const arg = sourceCode.getText(argument)
-            result.push(fixer.replaceText(node, `${negated ? "!" : ""}${query}(${arg})`))
+          for (const {node, replacement} of fixable) {
+            result.push(fixer.replaceText(node, replacement))
           }
 
           if (required.length != 0) {
@@ -471,9 +502,8 @@ const type_queries = {
               const list = multiline ? `{\n${names.map((name) => `  ${name},\n`).join("")}}` : `{${names.join(", ")}}`
               result.push(fixer.replaceTextRange([open, close + 1], list))
             } else {
-              const prefix = is_test ? "@bokehjs/" : ""
               const names = required.sort((a, b) => a.localeCompare(b, "en", {sensitivity: "base"}))
-              const stmt = `import {${names.join(", ")}} from "${prefix}core/util/types"`
+              const stmt = `import {${names.join(", ")}} from "${types_module_path(imports)}"`
               const last_import = imports.at(-1)
               if (last_import != null) {
                 result.push(fixer.insertTextAfter(last_import, `\n${stmt}`))

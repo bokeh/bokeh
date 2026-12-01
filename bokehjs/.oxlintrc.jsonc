@@ -183,7 +183,8 @@
         "src/compiler/**",
         "make/**",
         "test/devtools/**",
-        "frameworks/**"
+        "frameworks/**",
+        "test/frameworks/**"
       ],
       "jsPlugins": ["./make/lint/plugin.mjs"],
       "rules": {
