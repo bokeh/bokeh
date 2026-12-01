@@ -2,7 +2,18 @@
 import * as p from "core/properties"
 
 // HTML construction and manipulation functions
-import {div, input, StyleSheetLike, ImportedStyleSheet} from "core/dom"
+import {input, empty, StyleSheetLike, ImportedStyleSheet} from "core/dom"
+
+// Virtual DOM (preact) components provided by BokehJS
+import {UIComponent} from "core/vdom"
+import type {VNode} from "core/vdom"
+
+// CSS classes of input widgets, e.g. `inputs_css.input == "bk-input"`
+import * as inputs_css from "styles/widgets/inputs.css"
+
+// BokehJS shares its instance of preact with extensions. This file is plain
+// TypeScript (not TSX), so we use `h()` instead of JSX syntax.
+import {h} from "preact"
 
 // We will subclass in JavaScript from the same class that was subclassed
 // from in Python
@@ -12,10 +23,12 @@ declare function jQuery(...args: any[]): any
 
 export type SliderData = {from: number, to: number}
 
-// This model will actually need to render things, so we must provide
-// view. The LayoutDOM model has a view already, so we will start with that
+// This model will actually need to render things, so we must provide a view.
+// InputWidgetView already renders the title and the description, so we only
+// have to provide the rest of the widget.
 export class IonRangeSliderView extends InputWidgetView {
-  declare model: IonRangeSlider
+  declare readonly model: IonRangeSlider
+  declare readonly values: IonRangeSlider.Attrs
 
   override stylesheets(): StyleSheetLike[] {
     return [
@@ -25,24 +38,69 @@ export class IonRangeSliderView extends InputWidgetView {
     ]
   }
 
-  private value_el?: HTMLInputElement
+  /**
+   * The element hosting ion.rangeSlider. The slider manages its own DOM, so
+   * this element has no virtual DOM children.
+   */
+  protected _slider_host: HTMLElement | null = null
 
-  protected _render_input(): HTMLElement {
-    this.input_el = input({type: "text"})
-    return div({style: {width: "100%"}}, this.input_el)
+  override connect_signals(): void {
+    super.connect_signals()
+    // Rebuild the slider when its configuration changes. `range` isn't included,
+    // because it's updated by the slider itself while sliding.
+    const {start, end, step, grid, disabled} = this.model.properties
+    this.on_change([start, end, step, grid, disabled], () => this._build_slider())
   }
 
-  override render(): void {
-    // BokehJS Views create <div> elements by default, accessible as this.el.
-    // Many Bokeh views ignore this default <div>, and instead do things
-    // like draw to the HTML canvas. In this case though, we change the
-    // contents of the <div>, based on the current slider value.
-    super.render()
+  override remove(): void {
+    this._destroy_slider()
+    super.remove()
+  }
 
-    if (this.model.title != null) {
-      this.value_el = input({type: "text", class: "bk-input", readonly: true, style: {marginBottom: "5px"}})
-      this.group_el.appendChild(this.value_el)
+  // Called by preact when the host element is mounted (`el`) or unmounted (`null`).
+  protected _slider_host_ref = (el: HTMLElement | null): void => {
+    if (el !== this._slider_host) {
+      this._destroy_slider()
+      this._slider_host = el
+      this._build_slider()
     }
+  }
+
+  // Describes the contents of the widget, which BokehJS (re-)renders whenever any
+  // of the properties used here (e.g. `range`) change.
+  override component(): VNode {
+    const Title = this._title_el
+    const {range} = this.values
+    const value = range != null ? `${range[0]} - ${range[1]}` : ""
+    return h(UIComponent, {parent: this.resolved_props},
+      h(Title, null),
+      h("div", {class: inputs_css.outer, style: {marginBottom: "5px"}},
+        h("div", {class: inputs_css.inner},
+          h("input", {type: "text", class: inputs_css.input, readonly: true, value}),
+        ),
+      ),
+      h("div", {ref: this._slider_host_ref, style: {width: "100%"}}),
+    )
+  }
+
+  protected _destroy_slider(): void {
+    const host = this._slider_host
+    if (host != null) {
+      jQuery(host).find("input").data("ionRangeSlider")?.destroy()
+      empty(host)
+    }
+  }
+
+  protected _build_slider(): void {
+    const host = this._slider_host
+    if (host == null) {
+      return
+    }
+
+    this._destroy_slider()
+
+    const input_el = input({type: "text"})
+    host.append(input_el)
 
     // Set up parameters
     const max = this.model.end
@@ -61,18 +119,13 @@ export class IonRangeSliderView extends InputWidgetView {
       onFinish: (data: SliderData) => this.slidestop(data),
     }
 
-    jQuery(this.input_el).ionRangeSlider(opts)
-    if (this.value_el != null)
-      this.value_el.value = `${from} - ${to}`
+    jQuery(input_el).ionRangeSlider(opts)
   }
 
   slidestop(_data: SliderData): void {
   }
 
   slide({from, to}: SliderData): void {
-    if (this.value_el != null)
-      this.value_el.value = `${from} - ${to}`
-
     this.model.range = [from, to]
   }
 }
