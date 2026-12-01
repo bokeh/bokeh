@@ -1,7 +1,10 @@
 import {expect} from "#framework/assertions"
 
 import {pull_session, ClientConnection} from "@bokehjs/client/connection"
+import {ClientSession} from "@bokehjs/client/session"
 import {ClientReconnected} from "@bokehjs/core/bokeh_events"
+import {Document} from "@bokehjs/document"
+import {version as js_version} from "@bokehjs/version"
 import {ColumnDataSource} from "@bokehjs/models/sources/column_data_source"
 import {Range1d} from "@bokehjs/models/ranges/range1d"
 import {Message} from "@bokehjs/protocol/message"
@@ -21,6 +24,96 @@ function token(session_id: string = unique_id(), session_expiry: number = Date.n
 }
 
 describe("ClientSession", () => {
+
+  it("should compare current reachable model ids in Python code-point order", async () => {
+    class InspectingConnection extends ClientConnection {
+      graph(): [string, string][] {
+        return this._reconstruction_graph()
+      }
+
+      matches(signature: string): Promise<boolean> {
+        return this._reconstruction_signature_matches(signature)
+      }
+    }
+
+    const connection = new InspectingConnection(url, token())
+    const ids = ["Z", "a", "\uE000", "😀", "removed"]
+    const document = Document.from_json({
+      version: js_version,
+      title: "Graph order",
+      roots: ids.map((id) => ({$type: "Range1d", $id: id})),
+    })
+    const models = document.roots() as Range1d[]
+    document.remove_root(models[4])
+    connection.session = new ClientSession(connection, document)
+
+    const graph = connection.graph()
+    const framework_models = [...document.config.references()]
+    const framework_ids = new Set(framework_models.map((model) => model.id))
+    expect(graph.map(([id]) => id).filter((id) => !framework_ids.has(id)))
+      .to.be.equal(["Z", "a", "\uE000", "😀"])
+    const framework_graph = framework_models
+      .map((model): [string, string] => [model.id, model.type])
+      .sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0)
+    const expected = [
+      ["Z", models[0].type], ["a", models[1].type],
+      ...framework_graph,
+      ["\uE000", models[2].type], ["😀", models[3].type],
+    ]
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(expected)))
+    const signature = [...new Uint8Array(digest)].map((value) => value.toString(16).padStart(2, "0")).join("")
+    expect(await connection.matches(signature)).to.be.true
+  })
+
+  it("should close and resume edit delivery after a late reconstruction pull failure", async () => {
+    for (const decline of [false, true]) {
+      class FailingConnection extends ClientConnection {
+        readonly requests: string[] = []
+
+        override async send_with_reply<T>(message: Message<unknown>): Promise<Message<T>> {
+          this.requests.push(message.msgtype())
+          return Message.create("OK", {}) as unknown as Message<T>
+        }
+
+        protected override async _pull_doc_json(): Promise<never> {
+          throw new Error("injected pull failure")
+        }
+
+        reconstruct(reject: (error: Error | string) => void): Promise<void> {
+          return this._reconstruct_session_doc(
+            decline ? {reconstruction_max_models: 0} : {},
+            () => {}, reject,
+          )
+        }
+      }
+
+      const connection = new FailingConnection(url, token())
+      const range = Range1d.create({start: 1})
+      const document = new Document({roots: [range]})
+      connection.session = new ClientSession(connection, document)
+      const socket = {
+        readyState: WebSocket.OPEN as number,
+        close_code: 0,
+        close(code: number) { this.close_code = code; this.readyState = WebSocket.CLOSED },
+        send() {},
+      }
+      connection.socket = socket as unknown as WebSocket
+      let failure: Error | string | null = null
+
+      await connection.reconstruct((error) => failure = error)
+
+      expect(failure).to.be.instanceof(Error)
+      expect(socket.close_code).to.be.equal(4000)
+      expect(connection.requests[0]).to.be.equal(decline ? "RECONSTRUCT-DECLINE" : "RECONSTRUCT-DOC")
+      let delivered = false
+      connection.socket = {
+        readyState: WebSocket.OPEN, send() { delivered = true }, close() {},
+      } as unknown as WebSocket
+      range.start = 2
+      expect(delivered).to.be.true
+      connection.session.close()
+    }
+  })
 
   it("should send through an open socket", () => {
     const connection = new ClientConnection(url, token())

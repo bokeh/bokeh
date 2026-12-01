@@ -30,7 +30,6 @@ from bokeh.document import without_document_lock
 from bokeh.events import ConnectionLost
 from bokeh.io import curdoc
 from bokeh.models import Slider
-from bokeh.protocol.exceptions import SessionReconstructionError
 
 # Module under test
 import bokeh.server.contexts as bsc # isort:skip
@@ -204,9 +203,8 @@ class TestApplicationContext:
         first = asyncio.create_task(c.create_session_if_needed("first", reconstruct=True))
         try:
             await _wait_for_event(started)
-            with pytest.raises(SessionReconstructionError) as error:
-                await c.create_session_if_needed("second", reconstruct=True)
-            assert error.value.code == "busy"
+            second = await c.create_session_if_needed("second", reconstruct=True)
+            assert not second.reconstruction_in_progress
         finally:
             release.set()
 
@@ -226,18 +224,17 @@ class TestApplicationContext:
         )
         first = await c.create_session_if_needed("first", reconstruct=True)
 
-        with pytest.raises(SessionReconstructionError) as error:
-            await c.create_session_if_needed("second", reconstruct=True)
-        assert error.value.code == "busy"
+        second = await c.create_session_if_needed("second", reconstruct=True)
+        assert not second.reconstruction_in_progress
 
         first_connection = cast(Any, object())
         assert first.claim_reconstruction(first_connection)
         first.unsubscribe(first_connection)
-        second = await c.create_session_if_needed("second", reconstruct=True)
-        assert second.reconstruction_pending
+        third = await c.create_session_if_needed("third", reconstruct=True)
+        assert third.reconstruction_pending
         second_connection = cast(Any, object())
-        assert second.claim_reconstruction(second_connection)
-        second.unsubscribe(second_connection)
+        assert third.claim_reconstruction(second_connection)
+        third.unsubscribe(second_connection)
 
     async def test_failed_reconstruction_is_replaced_on_immediate_retry(self) -> None:
         c = bsc.ApplicationContext(
@@ -818,6 +815,20 @@ curdoc().template_variables["thread_id"] = get_ident()
 #-----------------------------------------------------------------------------
 
 class Test_RequestProxy:
+    def test_internal_reconnect_marker_is_not_exposed_to_application(self) -> None:
+        class Request:
+            arguments = {
+                "bokeh-session-id": [b"session"],
+                "bokeh-reconnect": [b"true"],
+                "user": [b"value"],
+            }
+
+        proxy = bsc._RequestProxy(Request())
+        assert proxy.arguments == {"user": [b"value"]}
+
+        explicit = bsc._RequestProxy(Request(), arguments=Request.arguments)
+        assert explicit.arguments == {"user": [b"value"]}
+
     def test_getattr_forwards_request_attributes(self) -> None:
         class Request:
             uri = "/app"

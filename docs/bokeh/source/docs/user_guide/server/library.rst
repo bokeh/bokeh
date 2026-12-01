@@ -95,6 +95,8 @@ The server advertises reconstruction during the WebSocket handshake only for
 reconnecting clients whose session is missing. The browser then uploads its
 document state, including binary data. If the state is unavailable or does not
 match the new application document, the browser loads the new server document.
+The same fallback applies when the server's concurrent reconstruction limit is
+reached.
 Edits made during the upload are replayed after it completes. Applications can
 check ``curdoc().session_context.reconstructing`` while building the new
 session. The browser's ``ClientReconnected`` event reports whether restoration

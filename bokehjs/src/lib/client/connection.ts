@@ -360,8 +360,36 @@ export class ClientConnection {
     } catch (error) {
       console.trace(error)
       logger.error(`Failed to repull session ${error}`)
+      if (after_repull != null) {
+        throw error
+      }
       reject(error instanceof Error ? error : `${error}`)
     }
+  }
+
+  protected _reconstruction_graph(): [string, string][] {
+    const document = this.session?.document
+    if (document == null) {
+      return []
+    }
+    const models = new Map<string, string>()
+    for (const root of document.all_roots) {
+      for (const model of root.references()) {
+        models.set(model.id, model.type)
+      }
+    }
+    const compare_ids = (left: string, right: string): number => {
+      const lhs = [...left]
+      const rhs = [...right]
+      for (let i = 0; i < Math.min(lhs.length, rhs.length); i++) {
+        const difference = lhs[i].codePointAt(0)! - rhs[i].codePointAt(0)!
+        if (difference != 0) {
+          return difference
+        }
+      }
+      return lhs.length - rhs.length
+    }
+    return [...models].sort(([left], [right]) => compare_ids(left, right))
   }
 
   protected async _reconstruction_signature_matches(signature: unknown): Promise<boolean> {
@@ -372,9 +400,7 @@ export class ClientConnection {
     if (!isString(signature)) {
       return false
     }
-    const graph = [...document.all_models]
-      .map((model) => [model.id, model.type])
-      .sort(([left], [right]) => left.localeCompare(right))
+    const graph = this._reconstruction_graph()
     try {
       const encoded = new TextEncoder().encode(JSON.stringify(graph))
       const digest = await globalThis.crypto.subtle.digest("SHA-256", encoded)
@@ -437,7 +463,7 @@ export class ClientConnection {
         return
       }
       if (isNumber(metadata.reconstruction_max_models) &&
-          document.all_models.size > metadata.reconstruction_max_models) {
+          this._reconstruction_graph().length > metadata.reconstruction_max_models) {
         await decline("resource_limit")
         return
       }
@@ -468,6 +494,7 @@ export class ClientConnection {
       await this._repull_session_doc_then(resolve, reject, finish)
     } catch (error) {
       this._reconstructing = false
+      this._clear_reconstruction_journal()
       if (this.socket?.readyState == WebSocket.OPEN) {
         this.socket.close(4000, "Session reconstruction failed")
       }
