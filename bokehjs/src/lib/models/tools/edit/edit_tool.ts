@@ -122,12 +122,13 @@ export abstract class EditToolView extends GestureToolView<XYPlotView> {
       return
     }
     const [bx, by] = this._basepoint
-    // Clamp the pointer to the frame. Otherwise the base point would keep
-    // following the cursor outside of the frame while the points stay put,
-    // leaving them permanently offset from the cursor once it comes back.
+    // Clamp the pointer to the frame (with 5px padding to have something to grap).
+    // Otherwise the base point would keep following the cursor outside of the frame
+    // while the points stay put,leaving them permanently offset from the cursor once it comes back.
     const {x0, x1, y0, y1} = this.plot_view.frame.bbox
-    const sx = Math.min(Math.max(ev.sx, x0), x1)
-    const sy = Math.min(Math.max(ev.sy, y0), y1)
+    const padding = 5
+    const sx = Math.min(Math.max(ev.sx, x0 + padding), x1 - padding)
+    const sy = Math.min(Math.max(ev.sy, y0 + padding), y1 - padding)
     // Apply the movement in screen space, so that it is correct for
     // non-linear (e.g. log) scales, where a constant data-space delta does
     // not correspond to a constant on-screen displacement.
