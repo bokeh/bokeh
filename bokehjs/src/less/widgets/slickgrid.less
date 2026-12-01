@@ -12,42 +12,42 @@
   --selected: #f0f8ff;
 }
 
-.slick-header.ui-state-default {
+.slick-header.slick-state-default {
   border-top: none;
   background-color: var(--background-color);
   background-image: none;
 }
 
 // slick-default-theme.css
-.slick-header-columns {
+.slick-header-columns,
+.slick-header-columns-root {
   border-bottom: var(--border);
   background-color: var(--background-color);
+  background-image: none;
 }
 
+// Only the bare selector sets the border, so slickgrid's own two-class rule
+// (`.slick-header-column.slick-state-default`, silver separator) still wins,
+// as `.ui-state-default` did in v5.
 .slick-header-column {
   border-right: var(--border-width) var(--border-style) transparent;
+}
+
+.slick-header-column,
+.slick-header-column.slick-state-default {
   background-color: var(--background-color);
+  background-image: none;
 }
 
 .slick-header-column:last-of-type {
   border-right-color: transparent;
 }
 
-.slick-header-column:hover, .slick-header-column-active {
+.slick-header-column:hover,
+.slick-header-column-active,
+.slick-header-column.slick-column-pinned-left.slick-state-hover,
+.slick-header-column.slick-column-pinned-right.slick-state-hover {
   background-color: var(--selected);
-  background-image: none;
-}
-
-// slick-default-theme.css
-.slick-header-columns {
-  background-image: none;
-}
-
-.slick-header-column {
-  background-image: none;
-}
-
-.slick-header-column:hover, .slick-header-column-active {
   background-image: none;
 }
 
