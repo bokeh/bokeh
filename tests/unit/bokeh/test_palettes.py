@@ -115,54 +115,58 @@ def test_diverging_palette_splits_across_both_palettes() -> None:
     assert pal.diverging_palette(pal.Reds9, pal.Greys9, 5) == \
         pal.linear_palette(pal.Reds9, 2) + pal.linear_palette(pal.Greys9[::-1], 3)
 
-def test_varying_alpha_palette() -> None:
-    assert pal.varying_alpha_palette("blue", 3) == ("#0000ff00", "#0000ff80", "#0000ff")
-    assert pal.varying_alpha_palette("red", 3, start_alpha=255, end_alpha=128) == ("#ff0000", "#ff0000c0", "#ff000080")
-    assert pal.varying_alpha_palette("#123456", 3, start_alpha=205, end_alpha=205) == ("#123456cd", "#123456cd", "#123456cd")
-    assert pal.varying_alpha_palette("#abc", 3) == ("#aabbcc00", "#aabbcc80", "#aabbcc")
+@pytest.mark.parametrize(
+    ("kwargs", "expected"),
+    [
+        (dict(color="blue", n=3), ("#0000ff00", "#0000ff80", "#0000ff")),
+        (dict(color="red", n=3, start_alpha=255, end_alpha=128), ("#ff0000", "#ff0000c0", "#ff000080")),
+        (dict(color="#123456", n=3, start_alpha=205, end_alpha=205), ("#123456cd", "#123456cd", "#123456cd")),
+        (dict(color="#abc", n=3), ("#aabbcc00", "#aabbcc80", "#aabbcc")),
+        (dict(color="#654321", start_alpha=100, end_alpha=103), ("#65432164", "#65432165", "#65432166", "#65432167")),
+        (dict(color="blue", n=2), ("#0000ff00", "#0000ff")),
+        # Combining with alpha from color argument.
+        (dict(color="#ffaa8080", n=3), ("#ffaa8000", "#ffaa8040", "#ffaa8080")),
+        (dict(color="#80ffaa80", n=3, start_alpha=255, end_alpha=0), ("#80ffaa80", "#80ffaa40", "#80ffaa00")),
+        (dict(color="#aabbcc80", n=3, start_alpha=128), ("#aabbcc40", "#aabbcc60", "#aabbcc80")),
+        (dict(color="#12345680", n=3, start_alpha=0, end_alpha=128), ("#12345600", "#12345620", "#12345640")),
+    ],
+)
+def test_varying_alpha_palette(kwargs: dict[str, object], expected: tuple[str, ...]) -> None:
+    assert pal.varying_alpha_palette(**kwargs) == expected
 
+def test_varying_alpha_palette_length() -> None:
     palette = pal.varying_alpha_palette("blue")
     assert len(palette) == 256
     assert palette[::64] == ("#0000ff00", "#0000ff40", "#0000ff80", "#0000ffc0")
 
-    assert pal.varying_alpha_palette("#654321", start_alpha=100, end_alpha=103) == ("#65432164", "#65432165", "#65432166", "#65432167")
-
-    # A palette has to comprise both the start and the end alpha, so a length
-    # below two is refused whether it was requested or implied.
-    assert pal.varying_alpha_palette("blue", 2) == ("#0000ff00", "#0000ff")
-    for n in (1, 0, -3):
-        with pytest.raises(ValueError, match=f"n must be at least 2, got {n}$"):
-            pal.varying_alpha_palette("blue", n)
-    with pytest.raises(ValueError, match=r"^n must be at least 2, got 1$"):
-        pal.varying_alpha_palette("red", 1, start_alpha=255, end_alpha=128)
-    with pytest.raises(
-        ValueError,
-        match=r"^start_alpha 128 and end_alpha 128 would generate "
-        r"a palette of length 1, but a palette must have at least 2 colors$",
-    ):
-        pal.varying_alpha_palette("blue", start_alpha=128, end_alpha=128)
-
-    with pytest.raises(ValueError):
-        pal.varying_alpha_palette("bluey")
-    with pytest.raises(ValueError):
-        pal.varying_alpha_palette("#8f")
-    with pytest.raises(ValueError):
-        pal.varying_alpha_palette("red", start_alpha=-1)
-    with pytest.raises(ValueError):
-        pal.varying_alpha_palette("red", start_alpha=256)
-    with pytest.raises(ValueError):
-        pal.varying_alpha_palette("red", end_alpha=-1)
-    with pytest.raises(ValueError):
-        pal.varying_alpha_palette("red", end_alpha=256)
-
-    # Combining with alpha from color argument.
-    assert pal.varying_alpha_palette("#ffaa8080", 3) == ("#ffaa8000", "#ffaa8040", "#ffaa8080")
-    assert pal.varying_alpha_palette("#80ffaa80", 3, start_alpha=255, end_alpha=0) == ("#80ffaa80", "#80ffaa40", "#80ffaa00")
-    assert pal.varying_alpha_palette("#aabbcc80", 3, start_alpha=128) == ("#aabbcc40", "#aabbcc60", "#aabbcc80")
-    assert pal.varying_alpha_palette("#12345680", 3, start_alpha=0, end_alpha=128) == ("#12345600", "#12345620", "#12345640")
-
     assert len(pal.varying_alpha_palette("#ffaa8080")) == 129
     assert len(pal.varying_alpha_palette("#ffaa8080", end_alpha=128)) == 65
+
+@pytest.mark.parametrize(
+    ("kwargs", "match"),
+    [
+        # A palette has to comprise both the start and the end alpha, so a length
+        # below two is refused whether it was requested or implied.
+        (dict(color="blue", n=1), r"^n must be at least 2, got 1$"),
+        (dict(color="blue", n=0), r"^n must be at least 2, got 0$"),
+        (dict(color="blue", n=-3), r"^n must be at least 2, got -3$"),
+        (dict(color="red", n=1, start_alpha=255, end_alpha=128), r"^n must be at least 2, got 1$"),
+        (
+            dict(color="blue", start_alpha=128, end_alpha=128),
+            r"^start_alpha 128 and end_alpha 128 would generate a palette of length 1, "
+            r"but a palette must have at least 2 colors$",
+        ),
+        (dict(color="bluey"), r"^Color 'bluey' must be either a named color or an RGB\(A\) hex string$"),
+        (dict(color="#8f"), r"^Color '#8f' must be either a named color or an RGB\(A\) hex string$"),
+        (dict(color="red", start_alpha=-1), r"^start_alpha -1 must be in the range 0 to 255$"),
+        (dict(color="red", start_alpha=256), r"^start_alpha 256 must be in the range 0 to 255$"),
+        (dict(color="red", end_alpha=-1), r"^end_alpha -1 must be in the range 0 to 255$"),
+        (dict(color="red", end_alpha=256), r"^end_alpha 256 must be in the range 0 to 255$"),
+    ],
+)
+def test_varying_alpha_palette_errors(kwargs: dict[str, object], match: str) -> None:
+    with pytest.raises(ValueError, match=match):
+        pal.varying_alpha_palette(**kwargs)
 
 #-----------------------------------------------------------------------------
 # Dev API
