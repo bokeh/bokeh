@@ -1,22 +1,33 @@
-import type {FlatpickrOptions} from "../../external/flatpickr"
-
 import {BaseDatetimePicker, BaseDatetimePickerView} from "./base_datetime_picker"
 import {DateLike} from "./base_date_picker"
 import type * as p from "core/properties"
+import type {VNode} from "core/vdom"
+import type {SelectionMode} from "core/util/calendar"
 
 export class MultipleDatetimePickerView extends BaseDatetimePickerView {
-  declare model: MultipleDatetimePicker
+  declare readonly model: MultipleDatetimePicker
+  declare readonly values: MultipleDatetimePicker.Attrs
 
-  protected override get flatpickr_options(): FlatpickrOptions {
-    return {
-      ...super.flatpickr_options,
-      mode: "multiple",
-      conjunction: this.model.separator,
-    }
+  get mode(): SelectionMode {
+    return "multiple"
   }
 
-  protected override _on_change(selected: Date[]): void {
-    this.model.value = selected.map((datetime) => this._format_date(datetime))
+  protected override get _separator(): string {
+    return this.values.separator
+  }
+
+  protected _value_dates(): unknown[] {
+    return this.values.value as DateLike[]
+  }
+
+  protected _set_value(dates: Date[]): void {
+    this.model.value = dates.map((date) => this._format_for_value(date))
+  }
+
+  // like flatpickr, the time applies to the last picked date
+  protected override _time_editors(): VNode {
+    const n = this.dates.value.length
+    return this._time_editor(n != 0 ? n - 1 : null)
   }
 }
 

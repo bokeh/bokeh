@@ -103,6 +103,17 @@ describe("core/util/calendar_view module", () => {
       }
     })
 
+    it("which follows selection changed from outside", async () => {
+      const {el, update, dispose} = await mount(Calendar, props())
+      try {
+        await update(props({selection: [d("2024-06-02")]}))
+        expect(el.querySelector(".bk-month")?.textContent).to.be.equal("June 2024")
+        expect(el.querySelector<HTMLElement>("[tabindex='0']")?.dataset.date).to.be.equal("2024-06-02")
+      } finally {
+        dispose()
+      }
+    })
+
     it("which supports keyboard navigation and selection", async () => {
       const selections: string[][] = []
       const {el, dispose} = await mount(Calendar, props({on_select: (s) => selections.push(s.map(cal.to_iso))}))

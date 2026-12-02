@@ -44,6 +44,18 @@ export function Calendar(props: CalendarProps): VNode {
   const move_focus = useRef(false)
   const grid_ref = useRef<HTMLDivElement>(null)
 
+  // Follow changes of the selection made outside of the calendar (e.g. by typing a date),
+  // when rendering, so that the change is visible immediately. Changes made by picking a
+  // day are no-ops, because the picked day is already focused.
+  const first = selection.length != 0 ? to_iso(selection[0]) : null
+  const last_first = useRef(first)
+  if (last_first.current != first) {
+    last_first.current = first
+    if (selection.length != 0 && !is_equal(selection[0], focused)) {
+      set_focused(selection[0])
+    }
+  }
+
   useEffect(() => {
     if (move_focus.current) {
       move_focus.current = false
@@ -187,8 +199,6 @@ export function TimeEditor(props: TimeProps): VNode {
   // a function and not a component, so that inputs aren't remounted (and don't lose focus) on changes
   const field = (unit: TimeUnit, shown: number) => (
     <div class={calendar_css.field}>
-      <button type="button" class={cls(calendar_css.step, calendar_css.up)} tabIndex={-1} disabled={disabled}
-        aria-label={`Increase ${unit}`} onClick={() => step(unit, 1)}/>
       <input
         type="text"
         inputMode="numeric"
@@ -205,8 +215,12 @@ export function TimeEditor(props: TimeProps): VNode {
           }
         }}
       />
-      <button type="button" class={cls(calendar_css.step, calendar_css.down)} tabIndex={-1} disabled={disabled}
-        aria-label={`Decrease ${unit}`} onClick={() => step(unit, -1)}/>
+      <div class={calendar_css.steps}>
+        <button type="button" class={cls(calendar_css.step, calendar_css.up)} tabIndex={-1} disabled={disabled}
+          aria-label={`Increase ${unit}`} onClick={() => step(unit, 1)}/>
+        <button type="button" class={cls(calendar_css.step, calendar_css.down)} tabIndex={-1} disabled={disabled}
+          aria-label={`Decrease ${unit}`} onClick={() => step(unit, -1)}/>
+      </div>
     </div>
   )
 

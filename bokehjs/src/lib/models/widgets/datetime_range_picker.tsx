@@ -1,65 +1,35 @@
-import type {FlatpickrOptions} from "../../external/flatpickr"
-
 import {BaseDatetimePicker, BaseDatetimePickerView} from "./base_datetime_picker"
 import {DateLike} from "./base_date_picker"
-import {unreachable} from "core/util/assert"
 import type * as p from "core/properties"
+import type {VNode} from "core/vdom"
+import type {SelectionMode} from "core/util/calendar"
 
 export class DatetimeRangePickerView extends BaseDatetimePickerView {
-  declare model: DatetimeRangePicker
+  declare readonly model: DatetimeRangePicker
 
-  protected override get flatpickr_options(): FlatpickrOptions {
-    const options = super.flatpickr_options
-    options.mode = "range"
-
-    options.onClose = (selected) => {
-      this._on_close(selected)
-    }
-
-    return options
+  get mode(): SelectionMode {
+    return "range"
   }
 
-  protected _on_close(selected: Date[]): void {
-    switch (selected.length) {
-      case 0:
-        break
-      case 1: {
-        // Incomplete selection, treat as no selection.
-        this.model.value = null
-        this.picker.clear(false, false)
-        this.picker._input.focus()
-        this.picker.close()
-        break
-      }
-      case 2:
-        break
-      default: {
-        unreachable("invalid length")
-      }
-    }
+  protected override get _separator(): string {
+    return " to "
   }
 
-  protected override _on_change(selected: Date[]): void {
-    switch (selected.length) {
-      case 0:
-        this.model.value = null
-        break
-      case 1: {
-        // Selection in progress, so do nothing and wait for two selected
-        // datetimes. Single datetime selection is still possible and represented
-        // by [datetime, datetime] tuple.
-        break
-      }
-      case 2: {
-        const [from, to] = selected
-        const from_date = this._format_date(from)
-        const to_date = this._format_date(to)
-        this.model.value = [from_date, to_date]
-        break
-      }
-      default: {
-        unreachable("invalid length")
-      }
+  protected _value_dates(): unknown[] {
+    const value = this.values.value as [DateLike, DateLike] | null
+    return value != null ? [...value] : []
+  }
+
+  protected _set_value(dates: Date[]): void {
+    // a range within a single day is represented by [datetime, datetime]
+    this.model.value = dates.length == 2 ? [this._format_for_value(dates[0]), this._format_for_value(dates[1])] : null
+  }
+
+  protected override _time_editors(): VNode {
+    if (this.dates.value.length == 2 && this._pending.value == null) {
+      return <>{this._time_editor(0, "From")}{this._time_editor(1, "To")}</>
+    } else {
+      return this._time_editor(null)
     }
   }
 }
