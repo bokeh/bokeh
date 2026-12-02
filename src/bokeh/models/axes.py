@@ -187,7 +187,7 @@ class Axis(GuideRenderer):
     Operation on labels to keep them in the visible area if
     the label is too long and parts would be cut off.
 
-    If ``"auto"`` is selected and ``axis_label_orientation`` is ``"horizontal"``,
+    If ``"auto"`` is selected and ``major_label_orientation`` is ``"horizontal"``,
     ``"vertical"`` or a multiple of pi/2, the labels are corrected and kept in
     the visual area. For other angles the correction is not applied by default.
     Use ``"always"`` to keep all labels in the visual area and avoid cut offs.

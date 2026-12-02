@@ -908,7 +908,7 @@ export abstract class AxisView extends GuideRendererView {
       const i = ids[0]
       const j = ids[ids.length - 1]
 
-      const active_correction = (correction_policy == "always") || (correction_policy == "auto" && angle % PI /2 == 0)
+      const active_correction = (correction_policy == "always") || (correction_policy == "auto" && angle % (PI / 2) == 0)
 
       if (this.dimension == 0 && active_correction) {
         correct_x(i)
