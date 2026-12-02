@@ -346,6 +346,10 @@ describe("Widgets", () => {
   describe("should support resizable TextAreaInput", () => {
     const value = "Some text\nspanning\nmultiple lines"
 
+    // The browser's resize handle isn't rendered consistently (e.g. it depends on what was
+    // rendered before), so hide it. This doesn't affect resizing via the API, used here.
+    const stylesheets = [":host::-webkit-resizer { display: none; }"]
+
     function textarea_of(view: TextAreaInputView): HTMLTextAreaElement {
       const el = view.shadow_el.querySelector("textarea")
       expect_not_null(el)
@@ -353,7 +357,7 @@ describe("Widgets", () => {
     }
 
     it("when resized to a larger size", async () => {
-      const obj = TextAreaInput.create({title: "Widget title", value, resizable: true})
+      const obj = TextAreaInput.create({title: "Widget title", value, resizable: true, stylesheets})
       const {view} = await display(obj, [450, 250])
       view.el.style.width = "400px"
       view.el.style.height = "200px"
@@ -366,7 +370,7 @@ describe("Widgets", () => {
     })
 
     it("when resized below its minimum size", async () => {
-      const obj = TextAreaInput.create({title: "Widget title", value, resizable: true})
+      const obj = TextAreaInput.create({title: "Widget title", value, resizable: true, stylesheets})
       const {view} = await display(obj, [450, 250])
       view.el.style.width = "150px"
       view.el.style.height = "10px"
