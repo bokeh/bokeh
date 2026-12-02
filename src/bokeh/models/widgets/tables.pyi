@@ -107,11 +107,13 @@ class HTMLTemplateFormatter(CellFormatter):
 
 class _StringEditorInit(_CellEditorInit, total=False):
     completions: list[str]
+    completions_url: str | None
 
 class StringEditor(CellEditor):
     def __init__(self, **kwargs: Unpack[_StringEditorInit]) -> None: ...
 
     completions: list[str] = ...
+    completions_url: str | None = ...
 
 class _TextEditorInit(_CellEditorInit, total=False):
     ...

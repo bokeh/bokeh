@@ -97,4 +97,24 @@ describe("AutocompleteInput", () => {
     expect(input_el.getAttribute("aria-expanded")).to.be.equal("false")
     expect(input_el.getAttribute("aria-activedescendant")).to.be.null
   })
+
+  it("shows completions returned by an endpoint", async () => {
+    const original_fetch = globalThis.fetch
+    try {
+      let requests = 0
+      globalThis.fetch = async () => {
+        requests += 1
+        return Response.json(["remote result"])
+      }
+      const obj = AutocompleteInput.create({completions_url: "/complete", min_characters: 1})
+      const {view} = await display(obj, [500, 300])
+      view.input_el.value = "r"
+      view.input_el.dispatchEvent(new Event("input", {bubbles: true}))
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect(requests).to.be.equal(1)
+      expect(view.shadow_el.textContent.includes("remote result")).to.be.true
+    } finally {
+      globalThis.fetch = original_fetch
+    }
+  })
 })

@@ -1,6 +1,8 @@
 import type * as p from "core/properties"
-import {input, textarea, select, option} from "core/dom"
+import {input, textarea, select, option, datalist} from "core/dom"
 import {isInteger, isString} from "core/util/types"
+import {unique_id} from "core/util/string"
+import {fetch_completions} from "../completions"
 
 import {DOMComponentView} from "core/dom_view"
 import {Model} from "../../../model"
@@ -148,22 +150,66 @@ export class StringEditorView extends CellEditorView {
 
   declare inputEl: HTMLInputElement
 
+  protected _completions: HTMLDataListElement
+  protected _request: AbortController | null = null
+
   override get emptyValue(): string {
     return ""
   }
 
   protected _createInput(): HTMLInputElement {
-    return input({type: "text"})
+    const id = unique_id()
+    this._completions = datalist({id})
+    const inputEl = input({type: "text"})
+    inputEl.setAttribute("list", id)
+    return inputEl
   }
 
   override renderEditor(): void {
-    //completions = @model.completions
-    //if completions.length != 0
-    //  @inputEl.classList.add("bk-cell-editor-completion")
-    //  $(@inputEl).autocomplete({source: completions})
-    //  $(@inputEl).autocomplete("widget")
+    this.shadow_el.append(this._completions)
+    this._update_completions(this.model.completions_url == null ? this.model.completions : [])
+    this.inputEl.addEventListener("input", () => void this._refresh_completions())
+    this.connect(this.model.properties.completions.change, () => {
+      if (this.model.completions_url == null) {
+        this._update_completions(this.model.completions)
+      }
+    })
+    this.connect(this.model.properties.completions_url.change, () => {
+      this._request?.abort()
+      this._update_completions(this.model.completions_url == null ? this.model.completions : [])
+    })
     this.inputEl.focus()
     this.inputEl.select()
+  }
+
+  override remove(): void {
+    this._request?.abort()
+    super.remove()
+  }
+
+  protected _update_completions(completions: string[]): void {
+    this._completions.replaceChildren(...completions.map((value) => option({value})))
+  }
+
+  protected async _refresh_completions(): Promise<void> {
+    this._request?.abort()
+    const {completions_url} = this.model
+    if (completions_url == null) {
+      return
+    }
+    const request = new AbortController()
+    this._request = request
+    try {
+      const completions = await fetch_completions(completions_url, this.inputEl.value, request.signal)
+      if (!request.signal.aborted) {
+        this._update_completions(completions)
+      }
+    } catch (error) {
+      if (!request.signal.aborted) {
+        console.warn(error)
+        this._update_completions([])
+      }
+    }
   }
 
   override loadValue(item: Item): void {
@@ -178,6 +224,7 @@ export namespace StringEditor {
 
   export type Props = CellEditor.Props & {
     completions: p.Property<string[]>
+    completions_url: p.Property<string | null>
   }
 }
 
@@ -189,8 +236,9 @@ export class StringEditor extends CellEditor {
 
   static {
     this.prototype.default_view = StringEditorView
-    this.define<StringEditor.Props>(({Str, List}) => ({
+    this.define<StringEditor.Props>(({Str, List, Nullable}) => ({
       completions: [ List(Str), [] ],
+      completions_url: [ Nullable(Str), null ],
     }))
   }
 }

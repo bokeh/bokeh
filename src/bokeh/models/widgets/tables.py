@@ -512,6 +512,12 @@ class StringEditor(CellEditor):
     An optional list of completion strings.
     """)
 
+    completions_url = Nullable(String, help="""
+    URL of an endpoint that returns a JSON array of completion strings.
+    The cell text is sent in the ``term`` query parameter. When set, this
+    endpoint supplies completions instead of the local ``completions`` list.
+    """)
+
 class TextEditor(CellEditor):
     ''' Multi-line string cell editor.
 
