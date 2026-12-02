@@ -157,7 +157,9 @@ describe("ui_event_bus module", () => {
   describe("key bindings", () => {
 
     function key(key: string, init: KeyboardEventInit = {}): void {
-      ui_event_bus.on_key_up(new KeyboardEvent("keyup", {key, ...init}))
+      const options = {key, bubbles: true, composed: true, cancelable: true, ...init}
+      ui_event_bus.hit_area.dispatchEvent(new KeyboardEvent("keydown", options))
+      ui_event_bus.hit_area.dispatchEvent(new KeyboardEvent("keyup", options))
     }
 
     function type(text: string): void {
