@@ -14,6 +14,8 @@ import {CategoricalScale} from "@bokehjs/models/scales/categorical_scale"
 import {ColumnDataSource} from "@bokehjs/models/sources/column_data_source"
 import {PolarTransform} from "@bokehjs/models/expressions/polar"
 
+const {PI} = Math
+
 describe("Coordinate mappings", () => {
   it("uses explicit Cartesian ranges and scales with ordinary glyphs and tools", async () => {
     const mapping = CartesianMapping.create()
@@ -110,7 +112,7 @@ describe("Coordinate mappings", () => {
   })
 
   it("preserves signed-radius PolarTransform expressions in legacy subcoordinates", async () => {
-    const source = ColumnDataSource.create({data: {radius: [-2, 2], angle: [0, Math.PI]}})
+    const source = ColumnDataSource.create({data: {radius: [-2, 2], angle: [0, PI]}})
     const transform = PolarTransform.create()
     expect([...transform.v_compute(source).x]).to.be.similar([-2, -2])
     expect([...transform.v_compute(source).y]).to.be.similar([0, 0])
