@@ -19,6 +19,8 @@ import {Patches, PatchesView} from "@bokehjs/models/glyphs/patches"
 
 import {create_glyph_view} from "./_util"
 
+const {floor} = Math
+
 describe("glyph module", () => {
 
   describe("GlyphView", () => {
@@ -63,8 +65,8 @@ describe("glyph module", () => {
           expect(Array.from(glyph.xs.get(0))).to.be.equal([4, 5, 4])
           expect(Array.from(glyph.ys.get(0))).to.be.equal([4, 4, 5])
           const {ctx, pixel_ratio} = view.canvas_view.primary
-          const sx = Math.floor(view.frame.x_scale.compute(4.5)*pixel_ratio)
-          const sy = Math.floor(view.frame.y_scale.compute(4)*pixel_ratio)
+          const sx = floor(view.frame.x_scale.compute(4.5)*pixel_ratio)
+          const sy = floor(view.frame.y_scale.compute(4)*pixel_ratio)
           expect([...ctx.getImageData(sx, sy, 1, 1).data]).to.be.equal([255, 0, 0, 255])
 
           source.data = {

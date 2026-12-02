@@ -13,6 +13,8 @@ import {TextAnchor} from "../common/kinds"
 import * as resolve from "../common/resolve"
 import {Coordinate} from "../coordinates/coordinate"
 
+const {PI} = Math
+
 type HitTarget = "area"
 
 type RotateSnapshot = {
@@ -135,7 +137,7 @@ export class LabelView extends TextAnnotationView implements Pannable {
     const da = angle1 - angle0
     const na = angle + da
 
-    const nna = na % (2*Math.PI)
+    const nna = na % (2*PI)
 
     const {angle_units, direction} = this.model
     this.model.angle = invert_angle(nna, angle_units, direction)

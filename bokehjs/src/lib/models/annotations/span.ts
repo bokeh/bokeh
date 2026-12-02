@@ -12,6 +12,8 @@ import type * as p from "core/properties"
 import type {CoordinateMapper} from "core/util/bbox"
 import type {Context2d} from "core/util/canvas"
 
+const {max} = Math
+
 const EDGE_TOLERANCE = 2.5
 
 type HitTarget = "edge"
@@ -116,7 +118,7 @@ export class SpanView extends AnnotationView implements Pannable, Moveable /*, A
   }
 
   private _hit_test(sx: number, sy: number): HitTarget | null {
-    const tolerance = Math.max(EDGE_TOLERANCE, this.model.line_width/2)
+    const tolerance = max(EDGE_TOLERANCE, this.model.line_width/2)
     return this.line.hit_test({x: sx, y: sy}, tolerance) ? "edge" : null
   }
 

@@ -4,6 +4,8 @@ import {interpolate} from "core/util/arrayable"
 import type {RGBA} from "core/util/color"
 import {byte, color2hex, color2rgba} from "core/util/color"
 
+const {abs, round} = Math
+
 export const YlGn3       = [0x31a354ff, 0xaddd8eff, 0xf7fcb9ff]
 export const YlGn4       = [0x238443ff, 0x78c679ff, 0xc2e699ff, 0xffffccff]
 export const YlGn5       = [0x006837ff, 0x31a354ff, 0x78c679ff, 0xc2e699ff, 0xffffccff]
@@ -1074,7 +1076,7 @@ export function varying_alpha_palette(color: Color, n: number | null = null, sta
   }
 
   // Length of returned palette
-  const npalette = (n != null && n > 0) ? n : Math.round(Math.abs(end_alpha - start_alpha)) + 1
+  const npalette = (n != null && n > 0) ? n : round(abs(end_alpha - start_alpha)) + 1
 
   // Convert alpha to range 0 to 1
   const diff_alpha = (end_alpha - start_alpha) / 255

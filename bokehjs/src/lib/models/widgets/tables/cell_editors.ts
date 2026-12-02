@@ -185,6 +185,7 @@ export interface StringEditor extends StringEditor.Attrs {}
 
 export class StringEditor extends CellEditor {
   declare properties: StringEditor.Props
+  declare __view_type__: StringEditorView
 
   static {
     this.prototype.default_view = StringEditorView
@@ -219,6 +220,7 @@ export interface TextEditor extends TextEditor.Attrs {}
 
 export class TextEditor extends CellEditor {
   declare properties: TextEditor.Props
+  declare __view_type__: TextEditorView
 
   static {
     this.prototype.default_view = TextEditorView
@@ -254,6 +256,7 @@ export interface SelectEditor extends SelectEditor.Attrs {}
 
 export class SelectEditor extends CellEditor {
   declare properties: SelectEditor.Props
+  declare __view_type__: SelectEditorView
 
   static {
     this.prototype.default_view = SelectEditorView
@@ -283,6 +286,7 @@ export interface PercentEditor extends PercentEditor.Attrs {}
 
 export class PercentEditor extends CellEditor {
   declare properties: PercentEditor.Props
+  declare __view_type__: PercentEditorView
 
   static {
     this.prototype.default_view = PercentEditorView
@@ -322,6 +326,7 @@ export interface CheckboxEditor extends CheckboxEditor.Attrs {}
 
 export class CheckboxEditor extends CellEditor {
   declare properties: CheckboxEditor.Props
+  declare __view_type__: CheckboxEditorView
 
   static {
     this.prototype.default_view = CheckboxEditorView
@@ -384,6 +389,7 @@ export interface IntEditor extends IntEditor.Attrs {}
 
 export class IntEditor extends CellEditor {
   declare properties: IntEditor.Props
+  declare __view_type__: IntEditorView
 
   static {
     this.prototype.default_view = IntEditorView
@@ -445,6 +451,7 @@ export interface NumberEditor extends NumberEditor.Attrs {}
 
 export class NumberEditor extends CellEditor {
   declare properties: NumberEditor.Props
+  declare __view_type__: NumberEditorView
 
   static {
     this.prototype.default_view = NumberEditorView
@@ -474,6 +481,7 @@ export interface TimeEditor extends TimeEditor.Attrs {}
 
 export class TimeEditor extends CellEditor {
   declare properties: TimeEditor.Props
+  declare __view_type__: TimeEditorView
 
   static {
     this.prototype.default_view = TimeEditorView
@@ -552,6 +560,7 @@ export interface DateEditor extends DateEditor.Attrs {}
 
 export class DateEditor extends CellEditor {
   declare properties: DateEditor.Props
+  declare __view_type__: DateEditorView
 
   static {
     this.prototype.default_view = DateEditorView

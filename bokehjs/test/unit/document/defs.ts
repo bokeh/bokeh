@@ -223,6 +223,7 @@ describe("document/defs module", () => {
       expect(some4).to.be.instanceof(Some3)
 
       const model_props = [
+        "user_data",
         "tags",
         "name",
         "_js_property_callbacks",
@@ -269,7 +270,6 @@ describe("document/defs module", () => {
       expect(some0.prop4).to.be.equal(123)
       expect(some0.prop5).to.be.equal("abc")
       expect(some0.prop6).to.be.equal(null)
-
       expect(some0.tags).to.be.equal(["some", "default", "tags"])
 
       expect(some1.prop0).to.be.equal("foo")
@@ -285,7 +285,6 @@ describe("document/defs module", () => {
       expect(some1.prop7).to.be.equal({a: 0, b: 1, c: 2})
       expect(some1.prop8).to.be.structurally.equal(new Map([[["a", "a"], 0], [["b"], 1]]))
       expect(some1.prop9).to.be.equal("enum2")
-
       expect(some1.tags).to.be.equal([])
 
       expect(some2.prop0).to.be.equal("foo")

@@ -14,24 +14,67 @@ from .._types import Datetime, TextLike
 from ..core.enums import (
     AlignType as Align,
     AutoType as Auto,
+    AxisLabelStandoffModeType as AxisLabelStandoffMode,
     LabelOrientationType as LabelOrientation,
 )
+from ..core.property_aliases import (
+    BorderRadiusType as BorderRadius,
+    PaddingType as Padding,
+)
 from ..core.property_mixins import (
+    ScalarAxisLabelBackgroundFillProps as AxisLabelBackgroundFill,
+    ScalarAxisLabelBackgroundHatchProps as AxisLabelBackgroundHatch,
+    ScalarAxisLabelBorderLineProps as AxisLabelBorderLine,
     ScalarAxisLabelTextProps as AxisLabelText,
     ScalarAxisLineProps as AxisLine,
     ScalarBackgroundFillProps as BackgroundFill,
     ScalarBackgroundHatchProps as BackgroundHatch,
     ScalarGroupTextProps as GroupText,
+    ScalarHoverAxisLabelBackgroundFillProps as HoverAxisLabelBackgroundFill,
+    ScalarHoverAxisLabelBackgroundHatchProps as HoverAxisLabelBackgroundHatch,
+    ScalarHoverAxisLabelBorderLineProps as HoverAxisLabelBorderLine,
+    ScalarHoverAxisLabelTextProps as HoverAxisLabelText,
+    ScalarHoverAxisLineProps as HoverAxisLine,
+    ScalarHoverBackgroundFillProps as HoverBackgroundFill,
+    ScalarHoverBackgroundHatchProps as HoverBackgroundHatch,
+    ScalarHoverMajorLabelBackgroundFillProps as HoverMajorLabelBackgroundFill,
+    ScalarHoverMajorLabelBackgroundHatchProps as HoverMajorLabelBackgroundHatch,
+    ScalarHoverMajorLabelBorderLineProps as HoverMajorLabelBorderLine,
+    ScalarHoverMajorLabelTextProps as HoverMajorLabelText,
+    ScalarHoverMajorTickLineProps as HoverMajorTickLine,
+    ScalarHoverMinorTickLineProps as HoverMinorTickLine,
+    ScalarMajorLabelBackgroundFillProps as MajorLabelBackgroundFill,
+    ScalarMajorLabelBackgroundHatchProps as MajorLabelBackgroundHatch,
+    ScalarMajorLabelBorderLineProps as MajorLabelBorderLine,
     ScalarMajorLabelTextProps as MajorLabelText,
     ScalarMajorTickLineProps as MajorTickLine,
     ScalarMinorTickLineProps as MinorTickLine,
     ScalarSeparatorLineProps as SeparatorLine,
     ScalarSubgroupTextProps as SubgroupText,
+    _ScalarAxisLabelBackgroundFillPropsInit as _AxisLabelBackgroundFillInit,
+    _ScalarAxisLabelBackgroundHatchPropsInit as _AxisLabelBackgroundHatchInit,
+    _ScalarAxisLabelBorderLinePropsInit as _AxisLabelBorderLineInit,
     _ScalarAxisLabelTextPropsInit as _AxisLabelTextInit,
     _ScalarAxisLinePropsInit as _AxisLineInit,
     _ScalarBackgroundFillPropsInit as _BackgroundFillInit,
     _ScalarBackgroundHatchPropsInit as _BackgroundHatchInit,
     _ScalarGroupTextPropsInit as _GroupTextInit,
+    _ScalarHoverAxisLabelBackgroundFillPropsInit as _HoverAxisLabelBackgroundFillInit,
+    _ScalarHoverAxisLabelBackgroundHatchPropsInit as _HoverAxisLabelBackgroundHatchInit,
+    _ScalarHoverAxisLabelBorderLinePropsInit as _HoverAxisLabelBorderLineInit,
+    _ScalarHoverAxisLabelTextPropsInit as _HoverAxisLabelTextInit,
+    _ScalarHoverAxisLinePropsInit as _HoverAxisLineInit,
+    _ScalarHoverBackgroundFillPropsInit as _HoverBackgroundFillInit,
+    _ScalarHoverBackgroundHatchPropsInit as _HoverBackgroundHatchInit,
+    _ScalarHoverMajorLabelBackgroundFillPropsInit as _HoverMajorLabelBackgroundFillInit,
+    _ScalarHoverMajorLabelBackgroundHatchPropsInit as _HoverMajorLabelBackgroundHatchInit,
+    _ScalarHoverMajorLabelBorderLinePropsInit as _HoverMajorLabelBorderLineInit,
+    _ScalarHoverMajorLabelTextPropsInit as _HoverMajorLabelTextInit,
+    _ScalarHoverMajorTickLinePropsInit as _HoverMajorTickLineInit,
+    _ScalarHoverMinorTickLinePropsInit as _HoverMinorTickLineInit,
+    _ScalarMajorLabelBackgroundFillPropsInit as _MajorLabelBackgroundFillInit,
+    _ScalarMajorLabelBackgroundHatchPropsInit as _MajorLabelBackgroundHatchInit,
+    _ScalarMajorLabelBorderLinePropsInit as _MajorLabelBorderLineInit,
     _ScalarMajorLabelTextPropsInit as _MajorLabelTextInit,
     _ScalarMajorTickLinePropsInit as _MajorTickLineInit,
     _ScalarMinorTickLinePropsInit as _MinorTickLineInit,
@@ -48,8 +91,13 @@ from .tickers import (
     Ticker,
 )
 
-class _AxisInit(_GuideRendererInit, _AxisLabelTextInit, _MajorLabelTextInit, _AxisLineInit, _MajorTickLineInit,
-        _MinorTickLineInit, _BackgroundFillInit, _BackgroundHatchInit, total=False):
+class _AxisInit(_GuideRendererInit, _AxisLabelTextInit, _AxisLabelBackgroundFillInit, _AxisLabelBackgroundHatchInit,
+        _AxisLabelBorderLineInit, _MajorLabelTextInit, _MajorLabelBackgroundFillInit, _MajorLabelBackgroundHatchInit,
+        _MajorLabelBorderLineInit, _AxisLineInit, _MajorTickLineInit, _MinorTickLineInit, _BackgroundFillInit,
+        _BackgroundHatchInit, _HoverAxisLabelTextInit, _HoverAxisLabelBackgroundFillInit, _HoverAxisLabelBackgroundHatchInit,
+        _HoverAxisLabelBorderLineInit, _HoverMajorLabelTextInit, _HoverMajorLabelBackgroundFillInit,
+        _HoverMajorLabelBackgroundHatchInit, _HoverMajorLabelBorderLineInit, _HoverAxisLineInit, _HoverMajorTickLineInit,
+        _HoverMinorTickLineInit, _HoverBackgroundFillInit, _HoverBackgroundHatchInit, total=False):
     dimension: Auto | Literal[0, 1]
     face: Auto | Literal["front", "back"]
     bounds: Auto | tuple[float, float] | tuple[Datetime, Datetime]
@@ -57,19 +105,29 @@ class _AxisInit(_GuideRendererInit, _AxisLabelTextInit, _MajorLabelTextInit, _Ax
     formatter: TickFormatter
     axis_label: TextLike | None
     axis_label_standoff: int
+    axis_label_standoff_mode: AxisLabelStandoffMode
     axis_label_orientation: LabelOrientation | float
     axis_label_align: Align
+    axis_label_padding: Padding
+    axis_label_border_radius: BorderRadius
     major_label_standoff: int
     major_label_orientation: LabelOrientation | float
     major_label_overrides: dict[float | str, TextLike]
     major_label_policy: LabelingPolicy
+    major_label_padding: Padding
+    major_label_border_radius: BorderRadius
     major_tick_in: int
     major_tick_out: int
     minor_tick_in: int
     minor_tick_out: int
     fixed_location: None | float | Factor
 
-class Axis(GuideRenderer, AxisLabelText, MajorLabelText, AxisLine, MajorTickLine, MinorTickLine, BackgroundFill, BackgroundHatch):
+class Axis(GuideRenderer, AxisLabelText, AxisLabelBackgroundFill, AxisLabelBackgroundHatch, AxisLabelBorderLine,
+        MajorLabelText, MajorLabelBackgroundFill, MajorLabelBackgroundHatch, MajorLabelBorderLine, AxisLine,
+        MajorTickLine, MinorTickLine, BackgroundFill, BackgroundHatch, HoverAxisLabelText, HoverAxisLabelBackgroundFill,
+        HoverAxisLabelBackgroundHatch, HoverAxisLabelBorderLine, HoverMajorLabelText, HoverMajorLabelBackgroundFill,
+        HoverMajorLabelBackgroundHatch, HoverMajorLabelBorderLine, HoverAxisLine, HoverMajorTickLine, HoverMinorTickLine,
+        HoverBackgroundFill, HoverBackgroundHatch):
     @abstractmethod
     def __init__(self, **kwargs: Unpack[_AxisInit]) -> None: ...
 
@@ -80,12 +138,17 @@ class Axis(GuideRenderer, AxisLabelText, MajorLabelText, AxisLine, MajorTickLine
     formatter: TickFormatter = ...
     axis_label: TextLike | None = ...
     axis_label_standoff: int = ...
+    axis_label_standoff_mode: AxisLabelStandoffMode = ...
     axis_label_orientation: LabelOrientation | float = ...
     axis_label_align: Align = ...
+    axis_label_padding: Padding = ...
+    axis_label_border_radius: BorderRadius = ...
     major_label_standoff: int = ...
     major_label_orientation: LabelOrientation | float = ...
     major_label_overrides: dict[float | str, TextLike] = ...
     major_label_policy: LabelingPolicy = ...
+    major_label_padding: Padding = ...
+    major_label_border_radius: BorderRadius = ...
     major_tick_in: int = ...
     major_tick_out: int = ...
     minor_tick_in: int = ...

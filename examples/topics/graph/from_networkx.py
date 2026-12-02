@@ -26,8 +26,8 @@ plot = figure(
     tools="", toolbar_location=None,
     background_fill_color="#f8fafc", outline_line_color=None,
 )
-plot.axis.visible = False
-plot.grid.visible = False
+plot.axes.visible = False
+plot.grids.visible = False
 plot.renderers.append(graph)
 plot.add_tools(HoverTool(renderers=[graph], tooltips=[("Grid node", "@index")]))
 

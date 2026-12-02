@@ -4,10 +4,10 @@ import pixelmatch from "pixelmatch"
 import {expect, expect_instanceof, expect_not_null} from "#framework/assertions"
 import {display, fig, row} from "#framework/layouts"
 import {expect_pixel} from "#framework/pixels"
-import {restorable} from "#framework/util"
+import {restorable, spy_instance} from "#framework/util"
 import {PlotActions, actions, xy, line, tap, mouse_click, scroll_up, scroll_down, show_context_menu} from "#framework/interactive"
 import {convert_to_uint32_palette} from "@bokehjs/models/mappers/color_mapper"
-import type {PlotView} from "@bokehjs/models/plots/plot"
+import type {XYPlotView} from "@bokehjs/models/plots/xy_plot_canvas"
 import type {ViewOf} from "@bokehjs/core/build_views"
 import {build_view} from "@bokehjs/core/build_views"
 
@@ -44,7 +44,6 @@ import {
   PanTool,
   Pane,
   Patches,
-  Plot,
   Range1d,
   RangeTool,
   Rect,
@@ -58,6 +57,7 @@ import {
   Toolbar,
   WMTSTileSource,
   WheelZoomTool,
+  XYPlot,
 } from "@bokehjs/models"
 import {MenuView} from "@bokehjs/models/ui/menus/menu"
 
@@ -107,6 +107,8 @@ import {Spinner} from "@bokehjs/models/widgets"
 import * as slider_css from "@bokehjs/styles/widgets/sliders.css"
 import type {FigureView} from "@bokehjs/models/plots/figure"
 
+const {ceil, cos, floor, max, min, round, sin} = Math
+
 class QualifiedModelView extends UIElementView {
   declare model: QualifiedModel
 }
@@ -150,7 +152,6 @@ function scalar_image(N: number = 100) {
   const x = linspace(0, 10, N)
   const y = linspace(0, 10, N)
   const d = new Float64Array(N*N)
-  const {sin, cos} = Math
   for (let i = 0; i < N; i++) {
     for (let j = 0; j < N; j++) {
       d[i*N + j] = sin(x[i])*cos(y[j])
@@ -325,7 +326,7 @@ describe("Bug", () => {
       const doc_json: DocJson = {
         defs: [],
         roots: [{
-          $type: "Plot",
+          $type: "XYPlot",
           $id: "1002",
           renderers: [{
             $type: "GlyphRenderer",
@@ -750,7 +751,7 @@ describe("Bug", () => {
 
   describe("in issue #12078", () => {
     it("doesn't allow to correctly hit test Marker and Scatter glyphs", async () => {
-      const p = Plot.create()
+      const p = XYPlot.create()
       const source = ColumnDataSource.create({
         data: {
           x: [0, 1, 3, 4],
@@ -814,7 +815,7 @@ describe("Bug", () => {
 
   describe("in issue #13217", () => {
     it("doesn't allow to bind this in non-module CustomJS", async () => {
-      const obj = Plot.create()
+      const obj = XYPlot.create()
       const cb = CustomJS.create({args: {arg0: "abc"}, code: "return [this, arg0, cb_obj, cb_data.data0]"})
       const result = await cb.execute(obj, {data0: 123})
       expect(result).to.be.equal([obj, "abc", obj, 123])
@@ -843,13 +844,9 @@ describe("Bug", () => {
         renderers: [osm],
       })
 
-      const spy = sinon.spy(osm_source, "get_tiles_by_extent")
-      try {
-        await display(p, [250, 250], box(200, 200))
-        expect(spy.called).to.be.false
-      } finally {
-        spy.restore()
-      }
+      using spy = spy_instance(osm_source, "get_tiles_by_extent")
+      await display(p, [250, 250], box(200, 200))
+      expect(spy.called).to.be.false
     })
   })
 
@@ -881,7 +878,6 @@ describe("Bug", () => {
         config: {
           $type: "DocumentConfig",
           $id: doc.config.id,
-          tags: [],
           name: null,
           _js_property_callbacks: {type: "map"},
           _js_property_callback_policies: {type: "map"},
@@ -889,12 +885,13 @@ describe("Bug", () => {
           _subscribed_changes: {type: "map"},
           _subscribed_events: {type: "set"},
           syncable: true,
+          user_data: null,
+          tags: [],
           reconnect_session: true,
           notify_connection_status: true,
           notifications: {
             $type: "Notifications",
             $id: doc.config.notifications!.id,
-            tags: [],
             name: null,
             _js_property_callbacks: {type: "map"},
             _js_property_callback_policies: {type: "map"},
@@ -902,6 +899,8 @@ describe("Bug", () => {
             _subscribed_changes: {type: "map"},
             _subscribed_events: {type: "set"},
             syncable: true,
+            user_data: null,
+            tags: [],
             html_attributes: {type: "map"},
             html_id: null,
             css_classes: [],
@@ -916,7 +915,6 @@ describe("Bug", () => {
         roots: [{
           $type: "ModelWithUnsetReadonly",
           $id: obj.id,
-          tags: [],
           name: null,
           _js_property_callbacks: {type: "map"},
           _js_property_callback_policies: {type: "map"},
@@ -924,6 +922,8 @@ describe("Bug", () => {
           _subscribed_changes: {type: "map"},
           _subscribed_events: {type: "set"},
           syncable: true,
+          user_data: null,
+          tags: [],
         }],
       })
     })
@@ -1880,7 +1880,7 @@ describe("Bug", () => {
     it("doesn't allow render a plot with Patches glyph and an empty data source", async () => {
       const data_source = ColumnDataSource.create({data: {}})
 
-      const plot = Plot.create()
+      const plot = XYPlot.create()
       const glyph = Patches.create({xs: {field: "xs"}, ys: {field: "ys"}})
       const renderer = GlyphRenderer.create({data_source, glyph})
       plot.renderers.push(renderer)
@@ -2038,11 +2038,11 @@ ${view.host_selector} {
   })
 
   describe("in issue #14869", () => {
-    function get_cursor(plot_view: PlotView): string {
+    function get_cursor(plot_view: XYPlotView): string {
       return getComputedStyle(plot_view.canvas_view.events_el).cursor
     }
 
-    async function has_cursor_at(plot_view: PlotView, point: XY, cursor: string) {
+    async function has_cursor_at(plot_view: XYPlotView, point: XY, cursor: string) {
       const ac = actions(plot_view, {units: "data"})
       await ac.hover(point)
       expect(get_cursor(plot_view)).to.be.equal(cursor)
@@ -2086,7 +2086,7 @@ ${view.host_selector} {
 
   describe("in issue #15080", () => {
     it("doesn't allow to change frame width, height and align of a Plot", async () => {
-      const p = Plot.create({frame_width: 100, frame_height: 200})
+      const p = XYPlot.create({frame_width: 100, frame_height: 200})
       const {view} = await display(p, [300, 300])
 
       expect(view.frame.bbox.width).to.be.equal(100)
@@ -2206,7 +2206,7 @@ ${view.host_selector} {
 
   describe("in issue #15345", () => {
     const x = range(0, 100)
-    const y1 = x.map((xi) => Math.sin(xi/5)*10)
+    const y1 = x.map((xi) => sin(xi/5)*10)
     const y2 = y1.map((yi) => yi + 5)
 
     function plot(y_range?: DataRange1d) {
@@ -2218,7 +2218,7 @@ ${view.host_selector} {
       return {p, r2, source}
     }
 
-    async function toggle_line2(view: PlotView, legend: Legend): Promise<void> {
+    async function toggle_line2(view: XYPlotView, legend: Legend): Promise<void> {
       const legend_view = view.views.get_one(legend)
       await tap(legend_view.shadow_el.querySelectorAll(".bk-item")[1])
       await view.ready
@@ -2243,10 +2243,10 @@ ${view.host_selector} {
       await actions(view).scroll_up(xy(50, 0), 2)
       await view.ready
 
-      const i = Math.floor(x_range.start)
-      const j = Math.ceil(x_range.end)
+      const i = floor(x_range.start)
+      const j = ceil(x_range.end)
       const visible = [...y1.slice(i, j), ...y2.slice(i, j)]
-      const expected: [number, number] = [Math.min(...visible) - 1, Math.max(...visible) + 1]
+      const expected: [number, number] = [min(...visible) - 1, max(...visible) + 1]
       expect(y_range.interval).to.be.equal(expected)
 
       await toggle_line2(view, legend)
@@ -2266,12 +2266,12 @@ ${view.host_selector} {
       await actions(view).scroll_up(xy(50, 0), 2)
       await view.ready
 
-      const both: [number, number] = [Math.min(...y1), Math.max(...y2)]
+      const both: [number, number] = [min(...y1), max(...y2)]
       expect(y_range.interval).to.be.similar(both)
 
       await toggle_line2(view, legend)
       expect(r2.visible).to.be.false
-      expect(y_range.interval).to.be.similar([Math.min(...y1), Math.max(...y1)])
+      expect(y_range.interval).to.be.similar([min(...y1), max(...y1)])
 
       await toggle_line2(view, legend)
       expect(r2.visible).to.be.true
@@ -2329,17 +2329,17 @@ ${view.host_selector} {
       return {view, plots, views, canvas: webgl.canvas}
     }
 
-    function paint(plot_view: PlotView): void {
+    function paint(plot_view: XYPlotView): void {
       plot_view.invalidate_painters()
       plot_view.paint()
     }
 
-    function pixels(plot_view: PlotView): Uint8Array {
+    function pixels(plot_view: XYPlotView): Uint8Array {
       const {ctx, canvas: {width, height}} = plot_view.canvas_view.primary
       return new Uint8Array(ctx.getImageData(0, 0, width, height).data.buffer)
     }
 
-    function expect_pixels(plot_view: PlotView, expected: Uint8Array): void {
+    function expect_pixels(plot_view: XYPlotView, expected: Uint8Array): void {
       const actual = pixels(plot_view)
       const {width, height} = plot_view.canvas_view.primary.canvas
       expect(actual.length).to.be.equal(expected.length)
@@ -2516,7 +2516,7 @@ ${view.host_selector} {
       expect(pos_gl.isContextLost()).to.be.false
 
       const pos_ctx = pos_view.canvas_view.primary.ctx
-      const outline_y = Math.round(10 + 0.9 * (max_size + 1004))
+      const outline_y = round(10 + 0.9 * (max_size + 1004))
       const pos_img = pos_ctx.getImageData(20, outline_y - 5, 10, 10).data
       expect(count_red_dominant(pos_img)).to.be.above(0)
 
@@ -2590,7 +2590,7 @@ ${view.host_selector} {
         expect(assignments[0].prop).to.be.equal("height")
         expect(assignments[1].prop).to.be.equal("width")
 
-        const max_area = Math.max(tall_w * tall_h, wide_w * wide_h)
+        const max_area = max(tall_w * tall_h, wide_w * wide_h)
         for (const a of assignments) {
           const area = a.prop === "width" ? a.value * a.other_before : a.other_before * a.value
           expect(area <= max_area).to.be.true

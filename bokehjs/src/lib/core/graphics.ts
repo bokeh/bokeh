@@ -1,4 +1,5 @@
 import type {Size} from "./types"
+import type {HAlign, TextBoxVAlign, TextBoxAlign} from "./enums"
 import {BBox} from "./util/bbox"
 import type {Context2d} from "./util/canvas"
 import type {FontMetrics} from "./util/text"
@@ -10,11 +11,13 @@ import {AffineTransform} from "./util/affine"
 import {color2css} from "./util/color"
 import type * as visuals from "./visuals"
 
+const {abs, cos, round, sin} = Math
+
 // Defer canvas setup so importing this module doesn't require a DOM.
 let _text_ctx: CanvasRenderingContext2D | null = null
 let _current_font = ""
 
-export function text_width(text: string, font: string): number {
+function measure_text(text: string, font: string): TextMetrics {
   if (_text_ctx == null) {
     const canvas = document.createElement("canvas")
     _text_ctx = canvas.getContext("2d")!
@@ -23,14 +26,18 @@ export function text_width(text: string, font: string): number {
     _current_font = font
     _text_ctx.font = font
   }
-  return _text_ctx.measureText(text).width
+  return _text_ctx.measureText(text)
+}
+
+export function text_width(text: string, font: string): number {
+  return measure_text(text, font).width
 }
 
 export type Position = {
   sx: number
   sy: number
-  x_anchor?: number | "left" | "center" | "right"
-  y_anchor?: number | "top"  | "center" | "baseline" | "bottom"
+  x_anchor?: number | HAlign
+  y_anchor?: number | TextBoxVAlign
 }
 
 type Val = number | {value: number, unit: "px" | "%"}
@@ -39,6 +46,7 @@ type Padding = Val | [v: Val, h: Val] | [top: Val, right: Val, bottom: Val, left
 export type TextHeightMetric = "x" | "cap" | "ascent" | "x_descent" | "cap_descent" | "ascent_descent"
 
 export abstract class GraphicsBox {
+  static readonly default_base_font_size = 13
   _position: Position = {sx: 0, sy: 0}
   angle?: number
   width?: {value: number, unit: "%"}
@@ -46,12 +54,12 @@ export abstract class GraphicsBox {
   padding?: Padding
   font_size_scale: number = 1.0
   text_height_metric?: TextHeightMetric
-  align: "auto" | "left" | "center" | "right" | "justify" = "left"
+  align: TextBoxAlign = "left"
 
-  _base_font_size: number = 13 // the same as :host's font-size (13px)
+  _base_font_size: number = GraphicsBox.default_base_font_size
 
-  _x_anchor: "left" | "center" | "right" = "left"
-  _y_anchor: "top"  | "center" | "baseline" | "bottom" = "center"
+  _x_anchor: HAlign = "left"
+  _y_anchor: TextBoxVAlign = "center"
 
   set base_font_size(v: number | null | undefined) {
     if (v != null) {
@@ -82,14 +90,7 @@ export abstract class GraphicsBox {
   }
 
   bbox(): BBox {
-    const {p0, p1, p2, p3} = this.rect()
-
-    const left = Math.min(p0.x, p1.x, p2.x, p3.x)
-    const top = Math.min(p0.y, p1.y, p2.y, p3.y)
-    const right = Math.max(p0.x, p1.x, p2.x, p3.x)
-    const bottom = Math.max(p0.y, p1.y, p2.y, p3.y)
-
-    return new BBox({left, right, top, bottom})
+    return BBox.from_rect(this.rect())
   }
 
   size(): Size {
@@ -98,12 +99,12 @@ export abstract class GraphicsBox {
     if (angle == null || angle == 0) {
       return {width, height}
     } else {
-      const c = Math.cos(Math.abs(angle))
-      const s = Math.sin(Math.abs(angle))
+      const c = cos(abs(angle))
+      const s = sin(abs(angle))
 
       return {
-        width: Math.abs(width*c + height*s),
-        height: Math.abs(width*s + height*c),
+        width: abs(width*c + height*s),
+        height: abs(width*s + height*c),
       }
     }
   }
@@ -131,7 +132,6 @@ export abstract class GraphicsBox {
     ctx.strokeStyle = "red"
     ctx.lineWidth = 1
     ctx.beginPath()
-    const {round} = Math
     ctx.moveTo(round(p0.x), round(p0.y))
     ctx.lineTo(round(p1.x), round(p1.y))
     ctx.lineTo(round(p2.x), round(p2.y))
@@ -147,7 +147,6 @@ export abstract class GraphicsBox {
     ctx.strokeStyle = "blue"
     ctx.lineWidth = 1
     ctx.beginPath()
-    const {round} = Math
     ctx.moveTo(round(x), round(y))
     ctx.lineTo(round(x), round(y + height))
     ctx.lineTo(round(x + width), round(y + height))
@@ -167,18 +166,9 @@ export class TextBox extends GraphicsBox {
   line_height: number
   //padding: Padding
 
-  private _visual_align: "left" | "center" | "right" = "left"
+  private _visual_align: HAlign = "left"
 
-  set visuals(v: visuals.Text["Values"]) {
-    const color = v.color
-    const alpha = v.alpha
-    const outline_color = v.outline_color
-    const outline_width = v.outline_width
-    const style = v.font_style
-    let size = v.font_size
-    const face = v.font
-
-    const {font_size_scale, base_font_size} = this
+  static font_value(style: string, size: string, face: string, font_size_scale = 1, base_font_size = GraphicsBox.default_base_font_size): string {
     const res = parse_css_font_size(size)
     if (res != null) {
       let {value, unit} = res
@@ -189,9 +179,30 @@ export class TextBox extends GraphicsBox {
       }
       size = `${value}${unit}`
     }
+    return `${style} ${size} ${face}`
+  }
 
-    const font = `${style} ${size} ${face}`
-    this.font = font
+  /** Bound an unrotated box and its ink relative to any of its built-in anchors. */
+  static text_reach(text: string, font: string, line_height: number): Size {
+    const metrics = font_metrics(font)
+    const lines = text.split("\n")
+    let advance = 0
+    let overhang = 0
+    let ink_height = 0
+    for (const line of lines) {
+      const ink = measure_text(line, font)
+      advance = Math.max(advance, ink.width)
+      overhang = Math.max(overhang, ink.actualBoundingBoxLeft, ink.actualBoundingBoxRight - ink.width)
+      ink_height = Math.max(ink_height, ink.actualBoundingBoxAscent, ink.actualBoundingBoxDescent)
+    }
+    const height = Math.max(metrics.height, metrics.cap_height)
+    const spacing = abs(line_height - 1)*metrics.height
+    return {width: advance + overhang, height: height + (lines.length - 1)*(height + spacing) + ink_height}
+  }
+
+  set visuals(v: visuals.Text["Values"]) {
+    const {color, alpha, outline_color, outline_width, font_style, font_size, font} = v
+    this.font = TextBox.font_value(font_style, font_size, font, this.font_size_scale, this.base_font_size)
     this.color = color2css(color, alpha)
     this.outline_color = color2css(outline_color, alpha)
     this.outline_width = outline_width

@@ -1,4 +1,5 @@
 import type * as p from "core/properties"
+import type {HAlign, TextBoxVAlign, TextBoxAlign} from "core/enums"
 import type * as visuals from "core/visuals"
 import {to_object} from "core/util/object"
 import {isNumber} from "core/util/types"
@@ -17,6 +18,8 @@ import {BBox} from "core/util/bbox"
 import {BaseText, BaseTextView} from "./base_text"
 import type {MathJaxProvider} from "./providers"
 import {default_provider} from "./providers"
+
+const {abs, cos, max, round, sin} = Math
 
 /**
  * Helper class for rendering MathText into Canvas
@@ -39,16 +42,16 @@ export abstract class MathTextView extends BaseTextView implements GraphicsBox {
   // Align does nothing, needed to maintain compatibility with TextBox,
   // to align you need to use TeX Macros.
   // http://docs.mathjax.org/en/latest/input/tex/macros/index.html?highlight=align
-  align: "auto" | "left" | "center" | "right" | "justify" = "left"
+  align: TextBoxAlign = "left"
   // Same for infer_text_height
   infer_text_height(): TextHeightMetric {
     return "ascent_descent"
   }
 
-  _x_anchor: "left" | "center" | "right" = "left"
-  _y_anchor: "top"  | "center" | "baseline" | "bottom" = "center"
+  _x_anchor: HAlign = "left"
+  _y_anchor: TextBoxVAlign = "center"
 
-  _base_font_size: number = 13 // the same as :host's font-size (13px)
+  _base_font_size: number = GraphicsBox.default_base_font_size
 
   set base_font_size(v: number | null | undefined) {
     if (v != null) {
@@ -206,12 +209,12 @@ export abstract class MathTextView extends BaseTextView implements GraphicsBox {
     if (angle == null || angle == 0) {
       return {width, height}
     } else {
-      const c = Math.cos(Math.abs(angle))
-      const s = Math.sin(Math.abs(angle))
+      const c = cos(abs(angle))
+      const s = sin(abs(angle))
 
       return {
-        width: Math.abs(width*c + height*s),
-        height: Math.abs(width*s + height*c),
+        width: abs(width*c + height*s),
+        height: abs(width*s + height*c),
       }
     }
   }
@@ -277,7 +280,7 @@ export abstract class MathTextView extends BaseTextView implements GraphicsBox {
 
     const fmetrics = font_metrics(this.font)
     let {width, height} = this.get_image_dimensions()
-    height = Math.max(height, fmetrics.height)
+    height = max(height, fmetrics.height)
 
     const w_scale = this.width?.unit == "%" ? this.width.value : 1
     const h_scale = this.height?.unit == "%" ? this.height.value : 1
@@ -286,14 +289,7 @@ export abstract class MathTextView extends BaseTextView implements GraphicsBox {
   }
 
   bbox(): BBox {
-    const {p0, p1, p2, p3} = this.rect()
-
-    const left = Math.min(p0.x, p1.x, p2.x, p3.x)
-    const top = Math.min(p0.y, p1.y, p2.y, p3.y)
-    const right = Math.max(p0.x, p1.x, p2.x, p3.x)
-    const bottom = Math.max(p0.y, p1.y, p2.y, p3.y)
-
-    return new BBox({left, right, top, bottom})
+    return BBox.from_rect(this.rect())
   }
 
   rect(): Rect {
@@ -317,7 +313,6 @@ export abstract class MathTextView extends BaseTextView implements GraphicsBox {
     ctx.strokeStyle = "red"
     ctx.lineWidth = 1
     ctx.beginPath()
-    const {round} = Math
     ctx.moveTo(round(p0.x), round(p0.y))
     ctx.lineTo(round(p1.x), round(p1.y))
     ctx.lineTo(round(p2.x), round(p2.y))
@@ -333,7 +328,6 @@ export abstract class MathTextView extends BaseTextView implements GraphicsBox {
     ctx.strokeStyle = "blue"
     ctx.lineWidth = 1
     ctx.beginPath()
-    const {round} = Math
     ctx.moveTo(round(x), round(y))
     ctx.lineTo(round(x), round(y + height))
     ctx.lineTo(round(x + width), round(y + height))

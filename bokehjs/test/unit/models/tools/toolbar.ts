@@ -11,12 +11,14 @@ import {PanTool} from "@bokehjs/models/tools/gestures/pan_tool"
 import {TapTool} from "@bokehjs/models/tools/gestures/tap_tool"
 import {build_view} from "@bokehjs/core/build_views"
 import {gridplot} from "@bokehjs/api/gridplot"
-import {ExamineTool, UndoTool, Plot, CustomAction, Legend, LegendItem, CustomJS, Range1d} from "@bokehjs/models"
+import {ExamineTool, UndoTool, CustomAction, Legend, LegendItem, CustomJS, Range1d, XYPlot} from "@bokehjs/models"
 import * as tb_css from "@bokehjs/styles/tool_button.css"
 import * as toolbar_css from "@bokehjs/styles/toolbar.css"
 import * as logo_css from "@bokehjs/styles/logo.css"
 import type {Size} from "@bokehjs/core/layout"
 import type {Location} from "@bokehjs/core/enums"
+
+const {max} = Math
 
 describe("Toolbar", () => {
 
@@ -212,7 +214,7 @@ describe("ToolbarView", () => {
     it("of ExamineTool", async () => {
       const tool = ExamineTool.create()
       const toolbar = Toolbar.create({tools: [tool]})
-      const plot = Plot.create({toolbar})
+      const plot = XYPlot.create({toolbar})
       const {view} = await display(plot)
       const toolbar_view = view.owner.get_one(toolbar)
       const tool_view = view.owner.get_one(tool)
@@ -243,7 +245,7 @@ describe("ToolbarView", () => {
         })
         fn(legend, tool)
         const toolbar = Toolbar.create({tools: [tool]})
-        const plot = Plot.create({
+        const plot = XYPlot.create({
           toolbar,
           center: [legend],
           width: 200,
@@ -765,7 +767,7 @@ describe("ToolbarView", () => {
       const logo_thickness = logo == null ? 0 : horizontal ? logo.height : logo.width
       return {
         width: count*length + logo_length + 15,
-        height: Math.max(thickness, logo_thickness),
+        height: max(thickness, logo_thickness),
       }
     }
 

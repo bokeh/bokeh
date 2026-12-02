@@ -6,6 +6,165 @@ Annotations
 Bokeh includes several different types of :term:`annotations <Annotation>` you
 can use to add supplemental information to your visualizations.
 
+.. _ug_basic_annotations_attached:
+
+Labels attached to glyphs
+-------------------------
+
+Call :meth:`~bokeh.models.GlyphRenderer.add_labels` on a glyph renderer to
+place labels at its glyphs. A string selects a column from the renderer's data
+source. Wrap literal text in ``value()``. The method accepts standard text
+styles and returns a model you can update.
+
+By default, labels use the value end of a bar, the midpoint of a path,
+or the position of the source row. On Line, Step, and Patch
+glyphs, each row corresponds to a vertex. Set ``at`` to choose a different
+anchor, such as ``"top_right"`` on a bar or ``"end"`` on a segment. Segments,
+multi-lines, arcs and Bézier curves also accept a fraction between 0 and 1,
+measured along the mapped screen path. Use
+``x_offset`` and ``y_offset`` to position text in
+screen pixels, positive to the right and up. For segment, multi-line, arc and Bézier
+paths, ``normal_offset`` moves text perpendicular to the local path direction.
+``rows`` selects source row
+indices. Filtering the renderer also hides the corresponding labels. The helper
+checks that the glyph supports the requested anchor when you call it.
+
+.. bokeh-plot:: __REPO__/examples/basic/annotations/attached_labels.py
+    :source-position: above
+
+The same helper is available in BokehJS. Use ``{value: ...}`` for literal
+text, or pass a string to select a column.
+
+.. code-block:: javascript
+
+    bars.add_labels("total")
+
+.. _ug_basic_annotations_attached_options:
+
+Attached label options
+~~~~~~~~~~~~~~~~~~~~~~
+
+``GlyphRenderer.add_labels()``, ``GraphRenderer.add_node_labels()`` and
+``GraphRenderer.add_edge_labels()`` return an :class:`~bokeh.models.AttachedLabels`
+model and accept these options. ``text`` is the required argument. All other
+options are keyword arguments. Update the returned model to change the labels
+later.
+
+.. list-table::
+    :header-rows: 1
+    :widths: 23 20 57
+
+    * - Option
+      - Default
+      - Meaning
+    * - ``text``
+      - Required
+      - Source column name, or literal text wrapped in ``value()``. Null and empty entries are skipped.
+    * - ``at``
+      - ``"auto"``
+      - Host anchor. Bars use their value end, points their source position, and paths their screen-space midpoint. See placement details below.
+    * - ``rows``
+      - ``None``
+      - Source row indices to label. By default all rows in the filtered renderer view are eligible.
+    * - ``x_offset``
+      - ``0``
+      - Screen-pixel offset, positive right.
+    * - ``y_offset``
+      - ``0``
+      - Screen-pixel offset, positive up.
+    * - ``normal_offset``
+      - ``0``
+      - Screen-pixel offset perpendicular to a Segment, MultiLine, Arc or Bézier path. Positive is left of the directed path from start to end, negative is right. Added to x/y offsets and ignored on other glyphs.
+    * - ``orientation``
+      - ``"screen"``
+      - ``"screen"`` keeps text horizontal. ``"path"`` follows the local tangent on Segment, MultiLine, Arc and Bézier paths. Other glyphs remain horizontal.
+    * - ``keep_upright``
+      - ``True``
+      - Flip path-oriented text when necessary to avoid upside-down labels. Does not change the normal-offset direction.
+    * - ``background_fill_color``
+      - ``None``
+      - Optional label background color.
+    * - ``background_fill_alpha``
+      - ``1``
+      - Background opacity, from 0 to 1.
+    * - ``padding``
+      - ``3``
+      - Background padding in screen pixels.
+    * - ``visible``
+      - ``True``
+      - Show or hide the labels.
+    * - ``text_color``
+      - ``"#444444"``
+      - Text color.
+    * - ``text_alpha``
+      - ``1``
+      - Text opacity, from 0 to 1.
+    * - ``text_font``
+      - ``"helvetica"``
+      - Font family.
+    * - ``text_font_size``
+      - ``"10pt"``
+      - CSS font size.
+    * - ``text_font_style``
+      - ``"normal"``
+      - ``"normal"``, ``"italic"``, ``"bold"`` or ``"bold italic"``.
+    * - ``text_align``
+      - ``"center"``
+      - ``"left"``, ``"center"`` or ``"right"``.
+    * - ``text_baseline``
+      - ``"middle"``
+      - ``"top"``, ``"middle"``, ``"bottom"``, ``"alphabetic"``, ``"hanging"`` or ``"ideographic"``.
+    * - ``text_line_height``
+      - ``1.2``
+      - Line spacing as a multiple of the font height.
+    * - ``text_outline_color``
+      - ``None``
+      - Optional text outline color.
+    * - ``text_outline_width``
+      - ``1``
+      - Text outline width in screen pixels.
+    * - ``name``
+      - ``None``
+      - Optional model name.
+    * - ``tags``
+      - ``[]``
+      - Arbitrary model tags.
+    * - ``syncable``
+      - ``True``
+      - Synchronize browser-side model changes with a Bokeh server.
+
+The three offsets and the text style properties support source-backed values.
+Use explicit ``field()`` or ``value()`` specifications when needed to distinguish
+column names from literals.
+
+Bars and quads accept side and corner anchors, such as ``"top"``,
+``"center_left"`` and ``"top_right"``. Bars also accept ``"start"``,
+``"middle"`` and ``"end"``. Segment, MultiLine, Arc and Bézier paths accept those
+three positions or a fraction from 0 to 1 measured along the mapped screen
+path, rather than the Bézier parameter. ``add_edge_labels()`` defaults to
+``at="middle"``. Other XY glyphs use their source row position and accept
+``"auto"``, ``"middle"``, ``"center"`` and ``"center_center"``.
+
+Arc placement follows the rendered sweep, including its direction and wrapping
+across a full turn. Fractions measure distance along the circular arc, and
+``"auto"`` places the label at its midpoint. For example:
+
+.. code-block:: python
+
+    arcs = p.arc(x=0, y=0, radius=1, start_angle=0, end_angle=1.5)
+    arcs.add_labels(value("Angle"), at="middle", orientation="path", normal_offset=12)
+
+The following example groups the placement controls beside the arc. Toggle
+``Follow arc direction`` to compare horizontal and path-aligned text.
+
+.. bokeh-plot:: __REPO__/examples/basic/annotations/arc_labels.py
+    :source-position: above
+
+Normal offsets follow the directed tangent independently of text rotation.
+With centered text anchors, they measure distance to the label center, not
+minimum clearance between the text box and the curve. See
+:ref:`ug_topics_graph_edge_labels` for examples.
+
 .. _ug_basic_annotations_titles:
 
 Titles
@@ -339,7 +498,7 @@ The range can also be shared with a plot:
 
 The default range for a |ScaleBar| is ``"auto"``, which uses the default x or y
 range of a plot the scale bar is associated with, depending on the orientation
-of the scale bar (``Plot.x_range`` for ``"horizontal"`` and ``Plot.y_range`` for
+of the scale bar (``XYPlot.x_range`` for ``"horizontal"`` and ``XYPlot.y_range`` for
 ``"vertical"`` orientation).
 
 Additionally the user can provide units of measurement (``ScaleBar.dimensional``,
@@ -455,10 +614,11 @@ non-default ranges as described in :ref:`ug_basic_axes_twin`.
 .. bokeh-plot:: __REPO__/examples/basic/annotations/arrow.py
     :source-position: above
 
-For a quiver plot, pass arrays of vector origins and endpoints to
-``figure.arrow()``. Compute the endpoints as ``x + scale*u`` and
-``y + scale*v``, where ``u`` and ``v`` are the vector components and
-``scale`` controls their displayed lengths. The following example colors
+To draw a vector field, use ``p.quiver(x, y, u, v, scale=scale)``. Each
+arrow starts at ``(x, y)`` and ends at ``(x + scale*u, y + scale*v)`` in
+data coordinates. Pass four equally sized arrays, or pass four column
+names and a data source. With a source, the endpoints update when the
+underlying data changes. The following example colors
 both the shafts and arrowheads by vector magnitude:
 
 .. bokeh-plot:: __REPO__/examples/basic/annotations/quiver.py

@@ -12,6 +12,8 @@ import type * as p from "core/properties"
 import flatpickr_css from "styles/widgets/flatpickr.css"
 import * as inputs from "styles/widgets/inputs.css"
 
+const {max} = Math
+
 export abstract class PickerBaseView extends InputWidgetView {
   declare model: PickerBase
 
@@ -149,7 +151,7 @@ export abstract class PickerBaseView extends InputWidgetView {
     } else {
       const css = this.shadow_el.styleSheets[0]
       const bodyWidth = window.document.body.offsetWidth
-      const centerLeft = Math.max(0, bodyWidth / 2 - calendarWidth / 2)
+      const centerLeft = max(0, bodyWidth / 2 - calendarWidth / 2)
       const centerBefore = ".flatpickr-calendar.centerMost:before"
       const centerAfter = ".flatpickr-calendar.centerMost:after"
       const centerIndex = css.cssRules.length

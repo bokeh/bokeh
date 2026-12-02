@@ -38,6 +38,33 @@ def test_cmap_generator_function() -> None:
 
 def test_all_palettes___palettes__() -> None:
     assert sum(len(p) for p in pal.all_palettes.values()) == len(pal.__palettes__)
+    assert len(pal.__palettes__) == len(set(pal.__palettes__))
+
+def test___palettes__are_valid_palette_names() -> None:
+    expected = {
+        id(palette)
+        for palettes in pal.all_palettes.values()
+        for palette in palettes.values()
+    }
+    actual = {id(getattr(pal, name)) for name in pal.__palettes__}
+    assert actual == expected
+
+@pytest.mark.parametrize("group", ["Category20b", "Category20c"])
+@pytest.mark.parametrize("size", range(3, 21))
+def test_category20_palette_names(group: str, size: int) -> None:
+    name = f"{group}_{size}"
+    assert name in pal.__palettes__
+    assert f"{group}{size}" not in pal.__palettes__
+    assert getattr(pal, name) is pal.all_palettes[group][size]
+
+def test_small_palettes_excludes_256_color_palettes() -> None:
+    expected = {
+        name: {size: palette for size, palette in palettes.items() if size < 256}
+        for name, palettes in pal.all_palettes.items()
+    }
+    assert pal.small_palettes.keys() == expected.keys()
+    for name, palettes in expected.items():
+        assert pal.small_palettes[name] == palettes, name
 
 def test_palettes_dir() -> None:
     assert 'viridis' in dir(pal)

@@ -12,8 +12,10 @@ import {Matrix} from "@bokehjs/core/util/matrix"
 import type {RGBA} from "@bokehjs/core/util/color"
 import {color2css, is_dark} from "@bokehjs/core/util/color"
 import {figure, gridplot} from "@bokehjs/api/plotting"
-import type {BasicTickFormatter, Plot} from "@bokehjs/models"
+import type {BasicTickFormatter, XYPlot} from "@bokehjs/models"
 import {LinearAxis} from "@bokehjs/models"
+
+const {floor, round} = Math
 
 const spacer =
   (width_policy: SizingPolicy, height_policy: SizingPolicy,
@@ -251,14 +253,14 @@ const s = (color: Color) => Spacer.create({
   styles: {background_color: color2css(color)},
 })
 
-function plot(a: number, b: number, color: Color, plot_args?: Partial<Plot.Attrs>) {
+function plot(a: number, b: number, color: Color, plot_args?: Partial<XYPlot.Attrs>) {
   const p = fig([200, 200], plot_args)
   p.add_layout(LinearAxis.create(), "above")
   p.add_layout(LinearAxis.create(), "right")
-  p.xaxis.each((axis) => (axis.formatter as BasicTickFormatter).use_scientific = false)
-  p.yaxis.each((axis) => (axis.formatter as BasicTickFormatter).use_scientific = false)
-  p.xaxis.major_label_orientation = "vertical"
-  p.yaxis.major_label_orientation = "horizontal"
+  p.xaxes.forEach((axis) => (axis.formatter as BasicTickFormatter).use_scientific = false)
+  p.yaxes.forEach((axis) => (axis.formatter as BasicTickFormatter).use_scientific = false)
+  p.xaxes.major_label_orientation = "vertical"
+  p.yaxes.major_label_orientation = "horizontal"
   const xs = [1, 2, 3].map((c) => c*a)
   const ys = [1, 2, 3].map((c) => c*b)
   p.scatter(xs, ys, {size: 10, color})
@@ -471,7 +473,7 @@ describe("GridBox", () => {
     const items = new Matrix(nrows, ncols, (row, col) => {
       const x = 100.0/ncols*col
       const y = 100.0/nrows*row
-      const [r, g, b] = [Math.floor(50 + 2*x), Math.floor(30 + 2*y), 150]
+      const [r, g, b] = [floor(50 + 2*x), floor(30 + 2*y), 150]
       return s0([r, g, b])
     })
 
@@ -488,7 +490,7 @@ describe("GridBox", () => {
     const items = new Matrix(nrows, ncols, (row, col) => {
       const x = 100.0/ncols*col
       const y = 100.0/nrows*row
-      const rgba: RGBA = [Math.floor(50 + 2*x), Math.floor(30 + 2*y), 150, 255]
+      const rgba: RGBA = [floor(50 + 2*x), floor(30 + 2*y), 150, 255]
       return Button.create({
         label: `${row},${col}`,
         sizing_mode: "scale_width",
@@ -686,7 +688,7 @@ describe("Tabs", () => {
 
       const bounds = () => tab_els.map((el) => {
         const {y, height} = el.getBoundingClientRect()
-        return {y: Math.round(y), height: Math.round(height)}
+        return {y: round(y), height: round(height)}
       })
       const initial_bounds = bounds()
 
@@ -706,8 +708,10 @@ describe("gridplot()", () => {
     const figs = coeffs.map((ycoeff) => {
       return coeffs.map((xcoeff) => {
         const fig = figure({height: 200, width: 200})
-        fig.xaxis.each((axis) => (axis.formatter as BasicTickFormatter).use_scientific = false)
-        fig.yaxis.each((axis) => (axis.formatter as BasicTickFormatter).use_scientific = false)
+        const x_formatter = fig.xaxis.formatter as BasicTickFormatter
+        const y_formatter = fig.yaxis.formatter as BasicTickFormatter
+        x_formatter.use_scientific = false
+        y_formatter.use_scientific = false
         fig.xaxis.major_label_orientation = "vertical"
         fig.yaxis.major_label_orientation = "horizontal"
         fig.scatter(values(xcoeff), values(ycoeff), {size: 5})

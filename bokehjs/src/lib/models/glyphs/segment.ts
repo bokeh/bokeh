@@ -1,5 +1,6 @@
 import type {PointGeometry, SpanGeometry} from "core/geometry"
 import * as hittest from "core/hittest"
+import * as uniforms from "core/uniforms"
 import * as p from "core/properties"
 import {LineVector} from "core/property_mixins"
 import type * as visuals from "core/visuals"
@@ -12,6 +13,12 @@ import {Glyph, GlyphView, SupportsPathMarking} from "./glyph"
 import {generic_line_vector_legend} from "./utils"
 import type {PathPlacementView} from "../graphics/path_placement"
 import {Selection} from "../selections/selection"
+import {isNumber} from "core/util/types"
+
+import {path_segments} from "./marked_path"
+import type {PathSegment} from "./marked_path"
+
+const {abs, cos, hypot, max, min, PI, sin} = Math
 
 export interface SegmentView extends Segment.Data {}
 
@@ -25,7 +32,6 @@ export class SegmentView extends GlyphView {
   }
 
   protected _index_data(index: SpatialIndex): void {
-    const {min, max} = Math
     const {x0, x1, y0, y1, data_size} = this
 
     for (let i = 0; i < data_size; i++) {
@@ -35,6 +41,10 @@ export class SegmentView extends GlyphView {
       const y1_i = y1[i]
       index.add_rect(min(x0_i, x1_i), min(y0_i, y1_i), max(x0_i, x1_i), max(y0_i, y1_i))
     }
+  }
+
+  screen_path(i: number): PathSegment[] {
+    return path_segments([this.sx0[i], this.sx1[i]], [this.sy0[i], this.sy1[i]])
   }
 
   protected _paint(ctx: Context2d, indices: Int32Array, data?: Partial<Segment.Data>): void {
@@ -50,12 +60,12 @@ export class SegmentView extends GlyphView {
         continue
       }
 
-      const length = Math.hypot(sx1_i - sx0_i, sy1_i - sy0_i)
+      const length = hypot(sx1_i - sx0_i, sy1_i - sy0_i)
       const ux = length == 0 ? 0 : (sx1_i - sx0_i)/length
       const uy = length == 0 ? 0 : (sy1_i - sy0_i)/length
       const {start, end} = this._path_marking_insets(i)
-      const line_start = Math.min(start, length)
-      const line_end = Math.max(line_start, length - Math.min(end, length))
+      const line_start = min(start, length)
+      const line_end = max(line_start, length - min(end, length))
 
       if (this.visuals.line.doit && line_start < line_end) {
         ctx.beginPath()
@@ -86,13 +96,13 @@ export class SegmentView extends GlyphView {
 
   protected _position_path_marking(path_marking: PathPlacementView, i: number,
       sx0: number, sy0: number, sx1: number, sy1: number, placement = path_marking.placements(i)[0]): {sx: number, sy: number, angle: number} {
-    const tangent = atan2([sx0, sy0], [sx1, sy1]) + Math.PI/2
-    const angle = path_marking.resolve_angle(i, tangent + (placement == "start" ? Math.PI : 0), tangent)
-    const length = Math.hypot(sx1 - sx0, sy1 - sy0)
+    const tangent = atan2([sx0, sy0], [sx1, sy1]) + PI/2
+    const angle = path_marking.resolve_angle(i, tangent + (placement == "start" ? PI : 0), tangent)
+    const length = hypot(sx1 - sx0, sy1 - sy0)
     const ux = length == 0 ? 0 : (sx1 - sx0)/length
     const uy = length == 0 ? 0 : (sy1 - sy0)/length
     const inset = path_marking.inset.get(i)
-    if (typeof placement == "number") {
+    if (isNumber(placement)) {
       return {sx: sx0 + placement*(sx1 - sx0), sy: sy0 + placement*(sy1 - sy0), angle}
     }
     switch (placement) {
@@ -107,12 +117,12 @@ export class SegmentView extends GlyphView {
     const sy0 = this.sy0[i]
     const sx1 = this.sx1[i]
     const sy1 = this.sy1[i]
-    const length = Math.hypot(sx1 - sx0, sy1 - sy0)
+    const length = hypot(sx1 - sx0, sy1 - sy0)
     const ux = length == 0 ? 0 : (sx1 - sx0)/length
     const uy = length == 0 ? 0 : (sy1 - sy0)/length
     const {start, end} = this._path_marking_insets(i)
-    const line_start = Math.min(start, length)
-    const line_end = Math.max(line_start, length - Math.min(end, length))
+    const line_start = min(start, length)
+    const line_end = max(line_start, length - min(end, length))
     return [
       {x: sx0 + line_start*ux, y: sy0 + line_start*uy},
       {x: sx0 + line_end*ux, y: sy0 + line_end*uy},
@@ -120,7 +130,6 @@ export class SegmentView extends GlyphView {
   }
 
   protected _hit_path_marking(point: {x: number, y: number}, i: number): boolean {
-    const {cos, sin} = Math
     const sx0 = this.sx0[i]
     const sy0 = this.sy0[i]
     const sx1 = this.sx1[i]
@@ -144,21 +153,21 @@ export class SegmentView extends GlyphView {
     const {sx, sy} = geometry
     const point = {x: sx, y: sy}
 
-    const lw_voffset = 2 // FIXME: Use maximum of segments line_width/2 instead of magic constant 2
-
     const candidates = (() => {
       // Markings can extend beyond the shaft's data-space bounding box.
       if (this.path_markings.size != 0) {
         return Indices.all_set(this.data_size)
       }
-      const [x0, x1] = this.renderer.xscale.r_invert(sx-lw_voffset, sx+lw_voffset)
-      const [y0, y1] = this.renderer.yscale.r_invert(sy-lw_voffset, sy+lw_voffset)
+      // Query wide enough for the widest line to be hit.
+      const threshold = hittest.line_threshold(uniforms.max(this.line_width))
+      const [x0, x1] = this.renderer.xscale.r_invert(sx - threshold, sx + threshold)
+      const [y0, y1] = this.renderer.yscale.r_invert(sy - threshold, sy + threshold)
       return this.index.indices({x0, y0, x1, y1})
     })()
     const indices = []
 
     for (const i of candidates) {
-      const threshold2 = Math.max(2, this.line_width.get(i)/2)**2
+      const threshold2 = hittest.line_threshold(this.line_width.get(i))**2
       const [p0, p1] = this._visible_segment(i)
       const dist2 = hittest.dist_to_segment_squared(point, p0, p1)
       if (dist2 < threshold2 || this._hit_path_marking(point, i)) {
@@ -185,9 +194,9 @@ export class SegmentView extends GlyphView {
       const [p0, p1] = this._visible_segment(i)
       const v0 = geometry.direction == "h" ? p0.x : p0.y
       const v1 = geometry.direction == "h" ? p1.x : p1.y
-      const threshold = 1.5 + this.line_width.get(i)/2
-      if ((Math.min(v0, v1) <= val && val <= Math.max(v0, v1)) ||
-          (v0 == v1 && Math.abs(v0 - val) <= threshold)) {
+      const threshold = hittest.line_threshold(this.line_width.get(i))
+      if ((min(v0, v1) <= val && val <= max(v0, v1)) ||
+          (v0 == v1 && abs(v0 - val) <= threshold)) {
         indices.push(i)
       }
     }

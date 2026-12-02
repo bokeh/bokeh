@@ -28,7 +28,10 @@ from ..core.enums import (
     SizingPolicyType as SizingPolicy,
 )
 from ..core.has_props import HasProps
-from ..core.property_aliases import GridSpacing, TracksSizing
+from ..core.property_aliases import (
+    GridSpacingType as GridSpacing,
+    TracksSizingType as TracksSizing,
+)
 from ..model.model import Model, _ModelInit
 from .dom import HTML
 from .ui.panes import Pane, _PaneInit

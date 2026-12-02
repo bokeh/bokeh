@@ -27,6 +27,10 @@ import type {SelectionManager} from "core/selection_manager"
 import type {ChildView} from "core/build_views"
 import {build_view, build_views, remove_views} from "core/build_views"
 import {GlyphAttachment} from "./glyph_attachment"
+import {AttachedLabels} from "./attached_labels"
+import type {RowAttachment} from "./row_attachment"
+import {attachment_anchor, supports_attachments} from "./attachment_anchor"
+import type {RowAttachmentHost} from "./attachment_anchor"
 import type {GlyphAttachmentView, PreparedAttachment} from "./glyph_attachment"
 import type {HasPropsClass, ModelAttrs} from "core/has_props"
 import type {Context2d} from "core/util/canvas"
@@ -85,6 +89,7 @@ type PathMarkingOptions = Omit<PathMarkingStateOptions, "inset"> & (
 
 // Keep the receiver independent of the renderer's state glyph type parameters.
 type PathRenderer = GlyphRenderer & {readonly glyph: p.AttrsOf<SupportsPathMarking>}
+type RowAttachmentRenderer = GlyphRenderer & {readonly glyph: RowAttachmentHost}
 
 const selection_defaults: Defaults = {
   fill: {},
@@ -376,19 +381,12 @@ export class GlyphRendererView extends DataRendererView {
     })
     this.connect(this.model.properties.visible.change, () => this.plot_view.invalidate_dataranges = true)
 
-    const {x_ranges, y_ranges} = this.plot_view.frame
-
-    for (const [, range] of x_ranges) {
-      if (range instanceof FactorRange) {
-        this.connect(range.invalidate_synthetic, update)
-      }
+    for (const property of this.plot_view.coordinate_source_properties) {
+      this.on_transitive_change(property, update, {
+        signals: (range) => range instanceof FactorRange ? [range.invalidate_synthetic] : [],
+      })
     }
-
-    for (const [, range] of y_ranges) {
-      if (range instanceof FactorRange) {
-        this.connect(range.invalidate_synthetic, update)
-      }
-    }
+    this.on_change([this.model.properties.x_range_name, this.model.properties.y_range_name], update)
 
     const {transformchange, exprchange} = this.model.glyph
     this.connect(transformchange, update)
@@ -951,6 +949,27 @@ export class GlyphRenderer<
   add_arrowheads(this: PathRenderer, {at = "end", head = "auto", ...orientation}: ArrowHeadsOptions = {}): PathPlacement {
     const marking = head == "auto" ? auto_arrowhead() : head
     return this.add_path_marking(marking, {at, ...orientation})
+  }
+
+  add_labels(this: RowAttachmentRenderer, text: AttachedLabels["text"],
+      options: Partial<Omit<AttachedLabels.Attrs, "text">> = {}): AttachedLabels {
+    const labels = AttachedLabels.create({...options, text: isString(text) ? {field: text} : text})
+    return this._add_row_attachment("add_labels", labels)
+  }
+
+  private _add_row_attachment<T extends RowAttachment>(operation: string, attachment: T): T {
+    const {glyph} = this
+    if (!supports_attachments(glyph)) {
+      throw new Error(`${operation}() does not support ${glyph.type}.`)
+    }
+
+    const {at} = attachment
+    if (attachment_anchor(glyph, at) == null) {
+      throw new Error(`${operation}() does not support at="${at}" for ${glyph.type}.`)
+    }
+
+    this.attachments = [...this.attachments, attachment]
+    return attachment
   }
 
   private _add_path_marking(path_marking: PathPlacement, options: PathMarkingStateOptions): PathPlacement {

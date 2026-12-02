@@ -76,8 +76,8 @@ graph.selection_policy = NodesAndLinkedEdges()
 p = figure(width=750, height=500, x_range=(-2.5, 2.7), y_range=(-1.7, 1.7),
            title="Arrowheads follow node size", tools="tap,reset", toolbar_location="above",
            background_fill_color="#f8fafc", outline_line_color=None)
-p.axis.visible = False
-p.grid.visible = False
+p.axes.visible = False
+p.grids.visible = False
 p.toolbar.logo = None
 p.renderers.append(graph)
 p.add_layout(LabelSet(x="x", y="y", text="label", source=nodes,

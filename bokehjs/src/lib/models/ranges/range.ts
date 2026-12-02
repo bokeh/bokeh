@@ -6,6 +6,8 @@ import {Nullable, Or, Tuple, Float, Auto} from "core/kinds"
 import type {Infer} from "core/kinds"
 import {map} from "core/util/iterator"
 
+const {abs} = Math
+
 const Bounds = Nullable(Or(Tuple(Nullable(Float), Nullable(Float)), Auto))
 type Bounds = Infer<typeof Bounds>
 
@@ -68,7 +70,7 @@ export abstract class Range extends Model {
   }
 
   get span(): number {
-    return Math.abs(this.end - this.start)
+    return abs(this.end - this.start)
   }
 
   /** @internal */

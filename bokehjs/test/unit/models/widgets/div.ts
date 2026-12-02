@@ -9,6 +9,8 @@ import {Column} from "@bokehjs/models/layouts/column"
 import type {DivView} from "@bokehjs/models/widgets/div"
 import {paint} from "@bokehjs/core/util/defer"
 
+const {abs} = Math
+
 describe("DivView", () => {
   describe("in issue #14178", () => {
     // Following a link changes the test page's URL and scroll position, so restore them.
@@ -131,7 +133,7 @@ describe("DivView", () => {
       expect(new URL(event.newURL).hash).to.be.equal("#top")
       expect(window.location.hash).to.be.equal("#top")
       expect(window.scrollY).to.be.above(0)
-      expect(Math.abs(target.getBoundingClientRect().top)).to.be.below(1)
+      expect(abs(target.getBoundingClientRect().top)).to.be.below(1)
     })
 
     it("should leave links to other windows given by <base target> to the browser", async () => {

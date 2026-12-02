@@ -3,6 +3,8 @@ import {expect} from "#framework/assertions"
 import {ReglWrapper} from "@bokehjs/models/glyphs/webgl/regl_wrap"
 import type {BoundingBox} from "regl"
 
+const {min} = Math
+
 function make_wrapper(
   viewport: BoundingBox = {x: 0, y: 0, width: 400, height: 300},
   scissor: BoundingBox = {x: 20, y: 30, width: 300, height: 200},
@@ -155,10 +157,10 @@ describe("ReglWrapper", () => {
 
     for (const [w, h] of [[0, 0], [0, 32], [64, 0]]) {
       wrapper.clear(w, h)
-      expect(wrapper.viewport).to.be.equal({x: 0, y: 0, width: Math.min(w, 64), height: Math.min(h, 32)})
+      expect(wrapper.viewport).to.be.equal({x: 0, y: 0, width: min(w, 64), height: min(h, 32)})
       wrapper.set_scissor(0, 0, w, h)
-      expect(wrapper.scissor.width).to.be.equal(w === 0 ? 0 : Math.min(w, 64))
-      expect(wrapper.scissor.height).to.be.equal(h === 0 ? 0 : Math.min(h, 32))
+      expect(wrapper.scissor.width).to.be.equal(w === 0 ? 0 : min(w, 64))
+      expect(wrapper.scissor.height).to.be.equal(h === 0 ? 0 : min(h, 32))
       const pts_scissor = wrapper.scissor_for_points([10, 20], 1, 1)
       expect(Number.isFinite(pts_scissor.x)).to.be.true
       expect(Number.isFinite(pts_scissor.y)).to.be.true

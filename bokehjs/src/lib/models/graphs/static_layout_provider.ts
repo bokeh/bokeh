@@ -6,6 +6,8 @@ import type * as p from "core/properties"
 import {Float, Str, Int, Arrayable as Arr, Dict, Mapping, Or} from "core/kinds"
 import type {Infer} from "core/kinds"
 
+const {min} = Math
+
 export const GraphLayout = Or(Dict(Arr(Float)), Mapping(Or(Int, Str), Arr(Float)))
 export type GraphLayout = Infer<typeof GraphLayout>
 
@@ -46,7 +48,7 @@ export class StaticLayoutProvider extends LayoutProvider {
   get_edge_coordinates(edge_source: IndexedDataSource): [Arrayable<number>[], Arrayable<number>[]] {
     const starts = (edge_source.get_field("start") ?? []) as Arrayable<string | number>
     const ends = (edge_source.get_field("end") ?? []) as Arrayable<string | number>
-    const n = Math.min(starts.length, ends.length)
+    const n = min(starts.length, ends.length)
     const xs: number[][] = []
     const ys: number[][] = []
     const edge_xs = edge_source.get_field("xs")

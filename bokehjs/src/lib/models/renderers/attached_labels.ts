@@ -1,0 +1,261 @@
+import {RowAttachment, RowAttachmentView} from "./row_attachment"
+import {attachment_anchor, resolve_anchor} from "./attachment_anchor"
+import {paint_label, upright_angle} from "./label_layout"
+import type {PreparedAttachment} from "./glyph_attachment"
+import {HBarView} from "../glyphs/hbar"
+import {VBarView} from "../glyphs/vbar"
+import type {GlyphView} from "../glyphs/glyph"
+import type {Color, Size} from "core/types"
+import type {BBox, XY} from "core/util/bbox"
+import {TextBox} from "core/graphics"
+import {TextVector} from "core/property_mixins"
+import * as visuals from "core/visuals"
+import * as p from "core/properties"
+import {TextOrientation} from "core/enums"
+
+const {abs, cos, hypot, max, sin} = Math
+
+type LabelCulling = {
+  bounds: BBox
+  base_font_size: number
+  font_requests: Set<string>
+}
+
+function position_label(box: TextBox, anchor: XY, start: XY, glyph: HBarView | VBarView, padding: number): void {
+  const vertical = glyph instanceof VBarView
+  const scale = vertical ? glyph.renderer.yscale : glyph.renderer.xscale
+  const {source_range, target_range} = scale
+  const delta = vertical ? anchor.y - start.y : anchor.x - start.x
+  // A zero-length bar uses the positive value direction, including on reversed axes.
+  const positive = source_range.is_reversed == target_range.is_reversed ? 1 : -1
+  const sign = delta == 0 ? positive : Math.sign(delta)
+  const direction = vertical ? {x: 0, y: sign} : {x: sign, y: 0}
+  const {p0, p2} = box.rect(padding + 2)
+  box.position = {
+    sx: anchor.x + (direction.x > 0 ? anchor.x - p0.x : direction.x < 0 ? anchor.x - p2.x : 0),
+    sy: anchor.y + (direction.y > 0 ? anchor.y - p0.y : direction.y < 0 ? anchor.y - p2.y : 0),
+  }
+}
+
+export class AttachedLabelsView extends RowAttachmentView {
+  declare model: AttachedLabels
+
+  private _text: visuals.TextVector
+  private _fonts_ready?: Promise<FontFaceSet>
+  private readonly _extents = new Map<string, {font: string, line_height: number, reach: Size}>()
+  // Exact row measurements cost 16 bytes per source row and survive pan/zoom repaints.
+  private _widths = new Float64Array(0)
+  private _heights = new Float64Array(0)
+  private _base_font_size?: number
+
+  override initialize(): void {
+    super.initialize()
+    this._text = new visuals.TextVector(this)
+  }
+
+  private _clear_extents(): void {
+    this._extents.clear()
+    this._widths = new Float64Array(0)
+    this._heights = new Float64Array(0)
+  }
+
+  override connect_signals(): void {
+    super.connect_signals()
+    const clear = () => this._clear_extents()
+    this.connect(this.model.change, clear)
+    this.connect(this.model.transformchange, clear)
+    this.connect(this.model.exprchange, clear)
+
+    let source = this.parent.model.data_source
+    const connect = () => {
+      this.connect(source.change, clear)
+      this.connect(source.data_changed, clear)
+    }
+    connect()
+    this.on_change(this.parent.model.properties.data_source, () => {
+      this.disconnect(source.change, clear)
+      this.disconnect(source.data_changed, clear)
+      source = this.parent.model.data_source
+      clear()
+      connect()
+    })
+  }
+
+  override prepare_attachment(glyph: GlyphView, indices: Int32Array): PreparedAttachment | null {
+    const {model} = this
+    if (!this.is_active(glyph) || indices.length == 0) {
+      return null
+    }
+    const {data_source} = this.parent.model
+    this.set_visuals(data_source, this._text)
+    const placed = this._prepare_labels(glyph, indices)
+    if (placed.length == 0) {
+      return null
+    }
+    const {padding, background_fill_color, background_fill_alpha} = model
+    return {
+      paint: (ctx) => {
+        for (const box of placed) {
+          paint_label(ctx, box, background_fill_color, background_fill_alpha, padding)
+        }
+      },
+    }
+  }
+
+  private _text_reach(label: string, row: number, base_font_size: number, font_requests: Set<string>): Size {
+    if (this._widths.length == 0) {
+      const length = this.parent.model.data_source.length
+      this._widths = new Float64Array(length).fill(NaN)
+      this._heights = new Float64Array(length)
+    }
+    const width = this._widths[row]
+    if (!Number.isNaN(width)) {
+      return {width, height: this._heights[row]}
+    }
+    const style = this._text
+    const font = TextBox.font_value(style.text_font_style.get(row), style.text_font_size.get(row), style.text_font.get(row), 1, base_font_size)
+    const line_height = style.text_line_height.get(row)
+    if (!font_requests.has(font)) {
+      style.values(row) // Request the font even if its labels are currently culled.
+      font_requests.add(font)
+    }
+    const cached = this._extents.get(label)
+    const reach = cached?.font == font && cached.line_height == line_height
+      ? cached.reach : TextBox.text_reach(label, font, line_height)
+    if (document.fonts.status == "loaded") {
+      if (this._extents.size < 32_768) {
+        this._extents.set(label, {font, line_height, reach})
+      }
+      this._widths[row] = reach.width
+      this._heights[row] = reach.height
+    }
+    return reach
+  }
+
+  private _is_culled(label: string, row: number, sx: number, sy: number, auto: boolean,
+      culling: LabelCulling): boolean {
+    const {model, _text: style} = this
+    const {bounds: {left, right, top, bottom}, base_font_size, font_requests} = culling
+    const {padding} = model
+    const x_distance = max(sx - right, left - sx)
+    const y_distance = max(sy - bottom, top - sy)
+    if (x_distance > 0 || y_distance > 0) {
+      const reach = this._text_reach(label, row, base_font_size, font_requests)
+      const width = model.orientation == "path" ? hypot(reach.width, reach.height) : reach.width
+      const height = model.orientation == "path" ? width : reach.height
+      // Auto placement can shift by one box size.
+      // The default miter limit lets strokes reach five line widths beyond their paths.
+      const stroke = 5*max(1, abs(style.text_outline_width.get(row)))
+      const x_reach = width + max(padding, stroke) + (auto ? width + padding + 2 : 0)
+      const y_reach = height + max(padding, stroke) + (auto ? height + padding + 2 : 0)
+      if (x_distance > x_reach || y_distance > y_reach) {
+        return true
+      }
+    }
+    return false
+  }
+
+  private _prepare_labels(glyph: GlyphView, indices: Int32Array): TextBox[] {
+    const {model} = this
+    const at = attachment_anchor(glyph.model, model.at)
+    if (at == null) {
+      return []
+    }
+    const {data_source, view} = this.parent.model
+    const style = this._text
+    const {text, x_offset, y_offset, normal_offset} = model.properties
+    const labels = text.uniform(data_source)
+    const x_offsets = x_offset.uniform(data_source)
+    const y_offsets = y_offset.uniform(data_source)
+    const normal_offsets = normal_offset.uniform(data_source)
+    const {padding} = model
+    const {plot_view} = this.parent
+    const base_font_size = plot_view.base_font_size ?? TextBox.default_base_font_size
+    const bounds = this.canvas.bbox
+    const fonts_ready = document.fonts.ready
+    if (fonts_ready != this._fonts_ready || base_font_size != this._base_font_size) {
+      this._clear_extents()
+      this._base_font_size = base_font_size
+      this._fonts_ready = fonts_ready
+    }
+    const culling: LabelCulling = {bounds, base_font_size, font_requests: new Set()}
+    const placed: TextBox[] = []
+    for (const i of this.selected_indices(indices)) {
+      const row = view.indices_array[i]
+      const value = labels.get(row)
+      if (value == null || value == "" || !style.v_doit(row)) {
+        continue
+      }
+      const label = String(value)
+      const anchor = resolve_anchor(glyph, i, at)
+      const dx = x_offsets.get(row)
+      const dy = y_offsets.get(row)
+      if (anchor == null) {
+        continue
+      }
+      const normal = anchor.angle == null ? 0 : normal_offsets.get(row)
+      if (!Number.isFinite(dx + dy + normal)) {
+        continue
+      }
+      const tangent = anchor.angle ?? 0
+      const sx = anchor.x + dx + normal*sin(tangent)
+      const sy = anchor.y - dy - normal*cos(tangent)
+      const auto = model.at == "auto" && at != "center" && dx == 0 && dy == 0
+      if (this._is_culled(label, row, sx, sy, auto, culling)) {
+        continue
+      }
+      const angle = (() => {
+        const angle = model.orientation == "path" ? tangent : 0
+        return model.keep_upright ? upright_angle(angle) : angle
+      })()
+      const box = new TextBox({text: label})
+      box.base_font_size = base_font_size
+      box.position = {sx, sy}
+      box.angle = angle
+      box.visuals = style.values(row)
+      if (auto && (glyph instanceof HBarView || glyph instanceof VBarView)) {
+        const start = resolve_anchor(glyph, i, "start") ?? anchor
+        position_label(box, anchor, start, glyph, padding)
+      }
+      placed.push(box)
+    }
+    return placed
+  }
+}
+
+export namespace AttachedLabels {
+  export type Props = RowAttachment.Props & TextVector & {
+    text: p.NullStringSpec
+    x_offset: p.NumberSpec
+    y_offset: p.NumberSpec
+    normal_offset: p.NumberSpec
+    background_fill_color: p.Property<Color | null>
+    background_fill_alpha: p.Property<number>
+    padding: p.Property<number>
+    orientation: p.Property<TextOrientation>
+    keep_upright: p.Property<boolean>
+  }
+  export type Attrs = p.AttrsOf<Props>
+}
+export interface AttachedLabels extends AttachedLabels.Attrs {}
+export class AttachedLabels extends RowAttachment {
+  declare properties: AttachedLabels.Props
+  declare __view_type__: AttachedLabelsView
+
+  static {
+    this.prototype.default_view = AttachedLabelsView
+    this.mixins<TextVector>(TextVector)
+    this.define<AttachedLabels.Props>(({Alpha, Bool, Color, Float, NonNegative, Nullable}) => ({
+      text: [p.NullStringSpec, null],
+      x_offset: [p.NumberSpec, 0],
+      y_offset: [p.NumberSpec, 0],
+      normal_offset: [p.NumberSpec, 0],
+      background_fill_color: [Nullable(Color), null],
+      background_fill_alpha: [Alpha, 1],
+      padding: [NonNegative(Float), 3],
+      orientation: [TextOrientation, "screen"],
+      keep_upright: [Bool, true],
+    }))
+    this.override<AttachedLabels.Props>({text_font_size: "10pt", text_align: "center", text_baseline: "middle"})
+  }
+}

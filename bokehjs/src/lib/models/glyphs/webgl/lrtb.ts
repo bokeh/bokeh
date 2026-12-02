@@ -13,7 +13,7 @@ type LRTBLikeView = SingleMarkerGlyphView & {
   border_radius?: Corners<number>
 }
 
-const {abs} = Math
+const {abs, max} = Math
 
 export class LRTBGL extends SingleMarkerGL {
   constructor(regl_wrapper: ReglWrapper, override readonly glyph: LRTBLikeView) {
@@ -62,7 +62,7 @@ export class LRTBGL extends SingleMarkerGL {
     if (this.glyph.border_radius != null) {
       const {top_left, top_right, bottom_right, bottom_left} = this.glyph.border_radius
       this._border_radius = [top_left, top_right, bottom_right, bottom_left]
-      this._border_radius_nonzero = Math.max(...this._border_radius) > 0.0
+      this._border_radius_nonzero = max(...this._border_radius) > 0.0
     } else {
       this._border_radius = [0, 0, 0, 0]
       this._border_radius_nonzero = false

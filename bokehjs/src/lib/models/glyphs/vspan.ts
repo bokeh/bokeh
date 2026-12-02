@@ -11,8 +11,9 @@ import type {SpatialIndex} from "core/util/spatial"
 import {map} from "core/util/arrayable"
 import {range} from "core/util/array"
 import * as p from "core/properties"
+import {line_threshold} from "core/hittest"
 
-const {abs, max} = Math
+const {abs, round} = Math
 
 const UNUSED = 0
 
@@ -40,7 +41,6 @@ export class VSpanView extends GlyphView {
 
   protected override _map_data(): void {
     super._map_data()
-    const {round} = Math
     if (!this.inherited_sx) {
       const sx = map(this.sx, (xi) => round(xi))
       this._define_attr("sx", sx)
@@ -96,7 +96,7 @@ export class VSpanView extends GlyphView {
     const {sx: gsx} = geometry
     const candidates = this._get_candidates(gsx)
     const indices = this._find_spans(candidates, (sx, line_width) => {
-      return abs(sx - gsx) <= max(line_width, 2/*px*/)
+      return abs(sx - gsx) <= line_threshold(line_width)
     })
     return Selection.create({indices})
   }
@@ -109,7 +109,7 @@ export class VSpanView extends GlyphView {
         const {sx: gsx} = geometry
         const candidates = this._get_candidates(gsx)
         return this._find_spans(candidates, (sx, line_width) => {
-          return abs(sx - gsx) <= max(line_width/2, 2/*px*/)
+          return abs(sx - gsx) <= line_threshold(line_width)
         })
       }
     })()

@@ -1,14 +1,18 @@
 import {assert} from "@bokehjs/core/util/assert"
+import {Stack} from "@bokehjs/models/expressions/stack"
+import {isExpr, isField} from "@bokehjs/core/vectorization"
 import {PathPlacement} from "@bokehjs/models/graphics/path_placement"
 import {expect} from "#framework/assertions"
+import {display, fig} from "#framework/layouts"
+import {expect_pixel} from "#framework/pixels"
 
 import {figure} from "@bokehjs/api/plotting"
 import {DEFAULT_TOOLS} from "@bokehjs/api/figure"
 import {construct} from "@bokehjs/core/has_props"
 import type {HasProps, HasPropsClass, ModelAttrs} from "@bokehjs/core/has_props"
 import {
-  Circle, ColumnDataSource, LinearAxis,
-  NormalHead, Segment, Toolbar,
+  Circle, ColumnDataSource, HoverTool, LinearAxis,
+  NormalHead, Segment, Text, Toolbar,
 } from "@bokehjs/models"
 
 describe("in api/plotting module", () => {
@@ -211,6 +215,91 @@ describe("in api/plotting module", () => {
         expect(() => p.annular_wedge({...attrs, end_angle_units: "deg"})).to.throw(Error)
       })
 
+      describe("text()", () => {
+        it("should support bounding box visuals in all glyph states", () => {
+          const r = figure().text({
+            x: 0, y: 0, text: "a",
+            background_fill_color: "white", border_line_color: "black", border_line_width: 2,
+            hover_border_line_color: "red",
+          })
+          assert(r.nonselection_glyph instanceof Text)
+          assert(r.muted_glyph instanceof Text)
+          assert(r.hover_glyph instanceof Text)
+
+          expect(r.glyph.background_fill_color).to.be.equal({value: "white"})
+          expect(r.glyph.border_line_width).to.be.equal({value: 2})
+
+          expect(r.nonselection_glyph.background_fill_alpha).to.be.equal({value: 0.1})
+          expect(r.nonselection_glyph.border_line_alpha).to.be.equal({value: 0.1})
+          expect(r.muted_glyph.background_fill_alpha).to.be.equal({value: 0.2})
+          expect(r.muted_glyph.border_line_alpha).to.be.equal({value: 0.2})
+
+          expect(r.hover_glyph.background_fill_color).to.be.equal({value: "white"})
+          expect(r.hover_glyph.border_line_color).to.be.equal({value: "red"})
+          expect(r.hover_glyph.border_line_width).to.be.equal({value: 2})
+        })
+
+        it("should apply 'alpha' but not 'color' to bounding box visuals", () => {
+          const r = figure().text({x: 0, y: 0, text: "a", color: "red", alpha: 0.5})
+          expect(r.glyph.text_color).to.be.equal({value: "red"})
+          expect(r.glyph.text_alpha).to.be.equal({value: 0.5})
+          expect(r.glyph.background_fill_color).to.be.equal({value: null})
+          expect(r.glyph.background_fill_alpha).to.be.equal({value: 0.5})
+          expect(r.glyph.border_line_color).to.be.equal({value: null})
+          expect(r.glyph.border_line_alpha).to.be.equal({value: 0.5})
+        })
+      })
+
+      describe("quiver()", () => {
+        it("computes scaled endpoints from arrays and forwards arrow options", () => {
+          const r = figure().quiver(new Float64Array([1, 2]), [3, 4], new Float32Array([-2, 0]), [0, 3], {scale: 0.5, end: null})
+          const {x1, y1} = r.glyph
+          assert(isField(x1) && isField(y1))
+          expect(r.data_source.get_field(x1.field)).to.be.equal([0, 2])
+          expect(r.data_source.get_field(y1.field)).to.be.equal([3, 5.5])
+          expect(r.glyph.path_markings.length).to.be.equal(0)
+        })
+
+        it("updates named endpoints when source data or scale changes", () => {
+          const source = ColumnDataSource.create({data: {x: [1], y: [2], u: [3], v: [-4]}})
+          const r = figure().quiver({x: "x", y: "y", u: "u", v: "v", source})
+          const {x1, y1} = r.glyph
+          assert(isExpr(x1) && x1.expr instanceof Stack)
+          assert(isExpr(y1) && y1.expr instanceof Stack)
+          expect(x1.expr.v_compute(source)).to.be.equal(new Float64Array([4]))
+          expect(y1.expr.v_compute(source)).to.be.equal(new Float64Array([-2]))
+          source.patch({u: [[0, 7]]})
+          expect(x1.expr.v_compute(source)).to.be.equal(new Float64Array([8]))
+          x1.expr.weights = [1, 2]
+          expect(x1.expr.v_compute(source)).to.be.equal(new Float64Array([15]))
+        })
+
+        it("renders a missing vector only after its component is patched to zero", async () => {
+          const source = ColumnDataSource.create({data: {x: [0, 1], y: [0, 0], u: [null, 0], v: [1, 1]}})
+          const p = fig([200, 200], {
+            x_range: [-0.5, 1.5], y_range: [-0.5, 1.5], x_axis_type: null, y_axis_type: null,
+            background_fill_color: "white",
+          })
+          p.quiver("x", "y", "u", "v", {source, line_color: "red", line_width: 6})
+          const {view} = await display(p)
+          const red = [255, 0, 0, 255]
+          // Sample the midpoint of each arrow shaft.
+          expect_pixel(view, [0, 0.5], [255, 255, 255, 255])
+          expect_pixel(view, [1, 0.5], red)
+
+          source.patch({u: [[0, 0]]})
+          await view.ready
+          expect_pixel(view, [0, 0.5], red)
+          expect_pixel(view, [1, 0.5], red)
+        })
+
+        it("rejects mismatched lengths and literal coordinates with a source", () => {
+          const p = figure()
+          expect(() => p.quiver([1], [2], [], [4])).to.throw(Error)
+          expect(() => p.quiver([1], "y", "u", "v", {source: {y: [2], u: [3], v: [4]}})).to.throw(Error)
+        })
+      })
+
       describe("arrow()", () => {
         it("should construct an annotation segment with the supplied coordinates", () => {
           const renderer = figure().arrow(10, 20, 1, 2)
@@ -235,12 +324,24 @@ describe("in api/plotting module", () => {
       })
     })
 
-    it("should support axis property proxying", () => {
+    it("should support singular and plural accessors", () => {
+      const hover = HoverTool.create()
       const p = figure({x_axis_label: "X0", y_axis_label: "Y0"})
+      p.add_tools(hover)
+      p.scatter(0, 0, {legend_label: "circle"})
 
       expect(p.xaxes.length).to.be.equal(1)
       expect(p.yaxes.length).to.be.equal(1)
       expect(p.axes.length).to.be.equal(2)
+      expect(p.xaxis).to.be.identical(p.xaxes[0])
+      expect(p.yaxis).to.be.identical(p.yaxes[0])
+      expect(p.axis).to.be.identical(p.axes[0])
+      expect(p.xgrid).to.be.identical(p.xgrids[0])
+      expect(p.ygrid).to.be.identical(p.ygrids[0])
+      expect(p.grid).to.be.identical(p.grids[0])
+      expect(p.legend).to.be.identical(p.legends[0])
+      expect(p.hover).to.be.identical(hover)
+      expect([...p.hovers]).to.be.equal([hover])
 
       expect(p.xaxes.map((axis) => axis.axis_label)).to.be.equal(["X0"])
       expect(p.yaxes.map((axis) => axis.axis_label)).to.be.equal(["Y0"])
@@ -255,39 +356,35 @@ describe("in api/plotting module", () => {
       expect(p.yaxes.length).to.be.equal(3)
       expect(p.axes.length).to.be.equal(6)
 
-      p.xaxes.forEach((axis) => axis.axis_label = "X1")
-      p.yaxes.forEach((axis) => axis.axis_label = "Y1")
+      p.xaxes.axis_label = "X1"
+      p.yaxes.axis_label = "Y1"
 
       expect(p.xaxes.map((axis) => axis.axis_label)).to.be.equal(["X1", "X1", "X1"])
       expect(p.yaxes.map((axis) => axis.axis_label)).to.be.equal(["Y1", "Y1", "Y1"])
 
-      p.xaxis.each((axis) => axis.axis_label = "X2")
-      p.yaxis.each((axis) => axis.axis_label = "Y2")
+      p.xaxes.forEach((axis) => axis.axis_label = "X2")
+      p.yaxes.forEach((axis) => axis.axis_label = "Y2")
 
       expect(p.xaxes.map((axis) => axis.axis_label)).to.be.equal(["X2", "X2", "X2"])
       expect(p.yaxes.map((axis) => axis.axis_label)).to.be.equal(["Y2", "Y2", "Y2"])
 
-      p.xaxis.axis_label = "X3"
-      p.yaxis.axis_label = "Y3"
+      expect(p.select(LinearAxis).first).to.be.instanceof(LinearAxis)
+      p.select(LinearAxis).axis_label = "X3"
 
-      expect(p.xaxes.map((axis) => axis.axis_label)).to.be.equal(["X3", "X3", "X3"])
-      expect(p.yaxes.map((axis) => axis.axis_label)).to.be.equal(["Y3", "Y3", "Y3"])
+      expect(p.axes.map((axis) => axis.axis_label)).to.be.equal(["X3", "X3", "X3", "X3", "X3", "X3"])
 
-      p.add_layout(LinearAxis.create(), "left")
-      p.add_layout(LinearAxis.create(), "right")
+      const empty = figure({x_axis_type: null, y_axis_type: null, tools: []})
 
-      p.add_layout(LinearAxis.create(), "above")
-      p.add_layout(LinearAxis.create(), "below")
-
-      p.xaxis.axis_label = "X4"
-      p.yaxis.axis_label = "Y4"
-
-      expect(p.xaxes.map((axis) => axis.axis_label)).to.be.equal(["X4", "X4", "X4", "X4", "X4"])
-      expect(p.yaxes.map((axis) => axis.axis_label)).to.be.equal(["Y4", "Y4", "Y4", "Y4", "Y4"])
-
-      // TODO: this should be disallowed on the type level
-      expect(() => p.xaxis.axis_label).to.throw()
-      expect(() => p.yaxis.axis_label).to.throw()
+      expect(empty.xaxes.first).to.be.undefined
+      expect(empty.yaxes.first).to.be.undefined
+      expect(empty.grids.first).to.be.undefined
+      expect(empty.legends.first).to.be.undefined
+      expect(empty.hovers.first).to.be.undefined
+      expect(() => empty.xaxis).to.throw(Error, /Use figure\.xaxes/)
+      expect(() => empty.yaxis).to.throw(Error, /Use figure\.yaxes/)
+      expect(() => empty.grid).to.throw(Error, /Use figure\.grids/)
+      expect(() => empty.legend).to.throw(Error, /Use figure\.legends/)
+      expect(() => empty.hover).to.throw(Error, /Use figure\.hovers/)
     })
 
     it("should order legend_group items like Python", () => {

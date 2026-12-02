@@ -65,7 +65,6 @@
 *.dmg
 *.gz
 *.iso
-*.png
 *.tar
 *.tgz
 *.zip

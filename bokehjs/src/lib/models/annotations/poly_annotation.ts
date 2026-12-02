@@ -18,6 +18,8 @@ import {assert} from "core/util/assert"
 import type {Context2d} from "core/util/canvas"
 import type * as p from "core/properties"
 
+const {abs, max} = Math
+
 export type Node = {
   type: "node"
   i: number
@@ -154,7 +156,7 @@ export class PolyAnnotationView extends AnnotationView implements Pannable, Move
 
     const overlay = this.model
     const {frame, canvas} = this.plot_view
-    const {x_scale, y_scale} = frame
+    const {x_scale, y_scale} = this.coordinates
     const {x_view, y_view} = frame.bbox
     const {x_screen, y_screen} = canvas.bbox
 
@@ -200,9 +202,8 @@ export class PolyAnnotationView extends AnnotationView implements Pannable, Move
   }
 
   private _hit_test(sx: number, sy: number): HitTarget | null {
-    const {abs} = Math
     const EDGE_TOLERANCE = 2.5
-    const tolerance = Math.max(EDGE_TOLERANCE, this.model.line_width/2)
+    const tolerance = max(EDGE_TOLERANCE, this.model.line_width/2)
 
     for (const [px, py, i] of this.poly) {
       if (abs(px - sx) < tolerance && abs(py - sy) < tolerance) {

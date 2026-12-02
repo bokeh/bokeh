@@ -8,6 +8,8 @@ import type {Point} from "#framework/pixels"
 import {range} from "@bokehjs/core/util/array"
 import {ColumnDataSource, LinearScale, LogScale, Range1d} from "@bokehjs/models"
 
+const {PI, sin} = Math
+
 type PolygonKind = "patch" | "patches"
 type PolygonBuffers = {
   _positions: {length: number}
@@ -24,8 +26,6 @@ function polygon_plot(kind: PolygonKind, x: number[], y: number[], bounds: [numb
     background_fill_color: "white", outline_line_color: null,
     tools: "pan,wheel_zoom,reset", active_drag: "pan", active_scroll: "wheel_zoom",
   })
-  p.xgrid.visible = false
-  p.ygrid.visible = false
   const source = ColumnDataSource.create({data: kind == "patch" ? {x, y} : {xs: [x], ys: [y]}})
   const visuals = {source, fill_color: "black", fill_alpha: 0.5, line_color: null}
   const renderer = kind == "patch" ?
@@ -40,12 +40,12 @@ describe("WebGL self-intersecting polygons", () => {
 
   for (const kind of ["patch", "patches"] as const) {
     it(`should visually match canvas for self-intersecting ${kind} fills and hatches`, async () => {
-      const samples = range(40).map((i) => i*4*Math.PI/39)
+      const samples = range(40).map((i) => i*4*PI/39)
       const cases = [
         {
           name: "sine lobes", bounds: [-1, 14, -1.5, 1.5],
           x: [...samples, ...samples.toReversed()],
-          y: [...samples.map(() => 0), ...samples.toReversed().map(Math.sin)],
+          y: [...samples.map(() => 0), ...samples.toReversed().map(sin)],
         },
         {name: "bow-tie", bounds: [-0.5, 2.5, -0.5, 2.5], x: [0, 2, 0, 2], y: [0, 2, 2, 0]},
         {
@@ -143,9 +143,9 @@ describe("WebGL self-intersecting polygons", () => {
     })
 
     it(`should preserve all ${kind} sine lobes through pan, zoom, and data updates in issue #15453`, async () => {
-      const samples = range(40).map((i) => i*4*Math.PI/39)
+      const samples = range(40).map((i) => i*4*PI/39)
       const x = [...samples, ...samples.toReversed()]
-      const y = [...samples.map(() => 0), ...samples.toReversed().map(Math.sin)]
+      const y = [...samples.map(() => 0), ...samples.toReversed().map(sin)]
       const {p, renderer, source, x_range, y_range} = polygon_plot(kind, x, y, [-1, 14, -1.5, 1.5])
       const {view} = await display(p)
       const gl = require_glglyph(view.owner.get_one(renderer).glyph) as unknown as {_elements: unknown}
@@ -155,7 +155,7 @@ describe("WebGL self-intersecting polygons", () => {
 
       function check_lobes(): void {
         for (let i = 0; i < 4; i++) {
-          const x = (i + 0.5)*Math.PI
+          const x = (i + 0.5)*PI
           const y = i % 2 == 0 ? 0.4 : -0.4
           expect_pixel(view, [x, y], filled)
           expect_pixel(view, [x, -y], empty)
@@ -232,8 +232,6 @@ describe("WebGL self-intersecting polygons", () => {
       x_axis_type: null, y_axis_type: null,
       background_fill_color: "white", outline_line_color: null,
     })
-    p.xgrid.visible = false
-    p.ygrid.visible = false
     const renderer = p.patches({
       source, xs: {field: "xs"}, ys: {field: "ys"},
       fill_color: {field: "color"}, fill_alpha: {field: "alpha"}, line_color: null,

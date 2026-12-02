@@ -1,14 +1,13 @@
-import type {Model} from "../../model"
 import {GlyphAttachment, GlyphAttachmentView} from "./glyph_attachment"
 import type {PreparedAttachment} from "./glyph_attachment"
 import {MultiLineView} from "../glyphs/multi_line"
 import type {GlyphView} from "../glyphs/glyph"
-import {path_segments, path_length, point_on_path} from "../glyphs/marked_path"
+import {path_length, point_on_path} from "../glyphs/marked_path"
 import type {PathNode, PathSegment} from "../glyphs/marked_path"
 import {TextBox} from "core/graphics"
 import type {BBox} from "core/util/bbox"
 import {trace_rect} from "core/util/canvas"
-import {color2css} from "core/util/color"
+import {paint_label, upright_angle} from "./label_layout"
 import type {Color} from "core/types"
 import {TickFormatter} from "../formatters/tick_formatter"
 import {PrintfTickFormatter} from "../formatters/printf_tick_formatter"
@@ -20,14 +19,14 @@ import * as visuals from "core/visuals"
 
 type PositionedLabel = {box: TextBox, background_alpha: number}
 
-const {abs, max, min, PI, sin} = Math
+const {abs, max, min, sin} = Math
 
 // Cycle through these fractions of screen-space path length to stagger labels by source row.
 const preferred_positions = [0.22, 0.26, 0.34, 0.70, 0.78, 0.86]
 
 function place_label(box: TextBox, {sx, sy, angle}: PathNode): void {
   box.position = {sx, sy}
-  box.angle = angle > PI/2 ? angle - PI : angle < -PI/2 ? angle + PI : angle
+  box.angle = upright_angle(angle)
 }
 
 function* contour_paths(segments: PathSegment[]): IterableIterator<PathSegment[]> {
@@ -102,7 +101,6 @@ export class ContourLabelsView extends GlyphAttachmentView {
     this._text_visual = new visuals.Text(this)
     this._text_visual.update()
     this.on_transitive_change(this.model.properties.formatter, () => this.request_paint(), {recursive: true})
-    this.mark_finished()
   }
 
   private _automatic_position(
@@ -200,7 +198,7 @@ export class ContourLabelsView extends GlyphAttachmentView {
       if (label == null || label == "") {
         continue
       }
-      const segments = path_segments(glyph.sxs.get(i), glyph.sys.get(i))
+      const segments = glyph.screen_path(i)
       if (segments.length == 0) {
         continue
       }
@@ -257,13 +255,7 @@ export class ContourLabelsView extends GlyphAttachmentView {
       },
       paint(ctx) {
         for (const {box, background_alpha} of labels) {
-          if (background_fill_color != null && background_alpha != 0) {
-            ctx.beginPath()
-            trace_rect(ctx, box.rect(1))
-            ctx.fillStyle = color2css(background_fill_color, background_alpha)
-            ctx.fill()
-          }
-          box.paint(ctx)
+          paint_label(ctx, box, background_fill_color, background_alpha, 1)
         }
       },
     }
@@ -272,7 +264,7 @@ export class ContourLabelsView extends GlyphAttachmentView {
 
 export namespace ContourLabels {
   export type Attrs = p.AttrsOf<Props>
-  export type Props = Model.Props & Text & {
+  export type Props = GlyphAttachment.Props & Text & {
     text: p.NullStringSpec
     formatter: p.Property<TickFormatter>
     positions: p.Property<number[] | string | null>

@@ -15,6 +15,8 @@ import {Selection} from "../selections/selection"
 import {max} from "../../core/util/arrayable"
 import type {WedgeGL} from "./webgl/wedge"
 
+const {abs, atan2, cos, PI, sin} = Math
+
 export interface WedgeView extends Wedge.Data {}
 
 export class WedgeView extends XYGlyphView {
@@ -112,8 +114,8 @@ export class WedgeView extends XYGlyphView {
 
     for (const i of candidates) {
       // NOTE: minus the angle because JS uses non-mathy convention for angles
-      const angle = Math.atan2(sy - this.sy[i], sx - this.sx[i])
-      const is_full_circle = Math.abs(this.start_angle.get(i) - this.end_angle.get(i)) >= 2*Math.PI
+      const angle = atan2(sy - this.sy[i], sx - this.sx[i])
+      const is_full_circle = abs(this.start_angle.get(i) - this.end_angle.get(i)) >= 2*PI
       if (is_full_circle || angle_between(-angle, -this.start_angle.get(i), -this.end_angle.get(i), anticlock)) {
         indices.push(i)
       }
@@ -129,8 +131,8 @@ export class WedgeView extends XYGlyphView {
   override scenterxy(i: number): [number, number] {
     const r = this.sradius[i] / 2
     const a = (this.start_angle.get(i) + this.end_angle.get(i)) / 2
-    const scx = this.sx[i] + r*Math.cos(a)
-    const scy = this.sy[i] + r*Math.sin(a)
+    const scx = this.sx[i] + r*cos(a)
+    const scy = this.sy[i] + r*sin(a)
     return [scx, scy]
   }
 }

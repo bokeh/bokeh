@@ -7,6 +7,8 @@ import type {Arrayable} from "core/types"
 import {TickFormatter} from "models/formatters/tick_formatter"
 import {ONE_DAY, ONE_HOUR, ONE_MILLI, ONE_MINUTE, ONE_MONTH, ONE_SECOND, ONE_YEAR} from "models/tickers/util"
 
+const {abs, floor, round} = Math
+
 export type {ResolutionType} from "core/enums"
 
 // Labels of time units, from finest to coarsest.
@@ -117,7 +119,7 @@ export function _us(t: number): number {
   // microsecond / millisecond tick.
   // Note: for negative timestamps (pre epoch) the microsecond scale needs to be
   // inverted as we are counting backwards.
-  let us = Math.round(((t / 1000) % 1) * 1000000)
+  let us = round(((t / 1000) % 1) * 1000000)
   if (t < 0.0) {
     us = (1000000 + us) % 1000000
   }
@@ -184,7 +186,7 @@ export class DatetimeTickFormatter extends TickFormatter {
       return []
     }
 
-    const span = Math.abs(ticks[ticks.length-1] - ticks[0])/1000.0
+    const span = abs(ticks[ticks.length-1] - ticks[0])/1000.0
     const r = span / (ticks.length - 1)
     const resolution = is_undefined(_resolution) ? _get_resolution(r, span) : _resolution
 
@@ -279,7 +281,7 @@ export class DatetimeTickFormatter extends TickFormatter {
     for (let i=0; i<context_labels.length; i++) {
       if ((which == "start" && i != 0) ||
         (which == "end" && i != N-1) ||
-        (which == "center" && i != Math.floor(N/2))) {
+        (which == "center" && i != floor(N/2))) {
         context_labels[i] = ""
       }
     }

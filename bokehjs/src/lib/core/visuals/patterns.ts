@@ -4,6 +4,8 @@ import {color2css} from "../util/color"
 import type {Color} from "../types"
 import type {HatchPattern} from "../property_mixins"
 
+const {cos, PI, sin} = Math
+
 export type PatternSource = CanvasImageSource
 
 function _horz(ctx: Context2d, h: number, h2: number): void {
@@ -73,11 +75,11 @@ function create_hatch_canvas(ctx: Context2d,
     case "blank":
       break
     case "dot":
-      ctx.arc(h2, h2, h2/2, 0, 2 * Math.PI, true)
+      ctx.arc(h2, h2, h2/2, 0, 2 * PI, true)
       ctx.fill()
       break
     case "ring":
-      ctx.arc(h2, h2, h2/2, 0, 2 * Math.PI, true)
+      ctx.arc(h2, h2, h2/2, 0, 2 * PI, true)
       ctx.stroke()
       break
     case "horizontal_line":
@@ -101,8 +103,8 @@ function create_hatch_canvas(ctx: Context2d,
       ctx.moveTo(h2, h2)
       for (let i = 0; i < 360; i++) {
         const angle = 0.1 * i
-        const x = h2 + (h30 * angle) * Math.cos(angle)
-        const y = h2 + (h30 * angle) * Math.sin(angle)
+        const x = h2 + (h30 * angle) * cos(angle)
+        const y = h2 + (h30 * angle) * sin(angle)
         ctx.lineTo(x, y)
       }
       ctx.stroke()

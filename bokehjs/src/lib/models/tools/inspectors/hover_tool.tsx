@@ -52,6 +52,8 @@ import type {VNode} from "core/vdom"
 import {render, Component} from "preact"
 import type {ComponentChildren} from "preact"
 
+const {abs} = Math
+
 function Value({children}: {children: ComponentChildren}) {
   return <span>{children}</span>
 }
@@ -139,9 +141,9 @@ export function _nearest_line_hit(
   const [d1, d2] = (function() {
     if (geometry.type == "span") {
       if (geometry.direction == "h") {
-        return [Math.abs(p1.x - sx), Math.abs(p2.x - sx)]
+        return [abs(p1.x - sx), abs(p2.x - sx)]
       } else {
-        return [Math.abs(p1.y - sy), Math.abs(p2.y - sy)]
+        return [abs(p1.y - sy), abs(p2.y - sy)]
       }
     }
 

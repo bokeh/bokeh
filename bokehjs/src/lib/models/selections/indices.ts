@@ -8,8 +8,10 @@ import {serialize} from "core/serialization"
 import type {Serializable, Serializer, BytesRep} from "core/serialization"
 import {Deserializer} from "core/serialization/deserializer"
 import {Kind, Arrayable, Int, Mapping} from "core/kinds"
-import {isArrayable} from "core/util/types"
+import {isArrayable, isNumber, isObject, isArray} from "core/util/types"
 import type {OpaqueIndices, OpaqueMultiIndices} from "./selection"
+
+const {ceil, clz32} = Math
 
 const MAX_INDEX = 2147483647
 // Require a useful saving after accounting for bitmap metadata.
@@ -38,7 +40,7 @@ export function normalize_indices(values: unknown): number[] {
   const count = values.length
   const origin = values[0]
   const last = values[count - 1]
-  if (count > 0 && typeof origin == "number" && Number.isInteger(origin) && origin >= 0 && last === origin + count - 1 && last <= MAX_INDEX) {
+  if (count > 0 && isNumber(origin) && Number.isInteger(origin) && origin >= 0 && last === origin + count - 1 && last <= MAX_INDEX) {
     let dense = true
     for (let i = 1; i < count - 1; i++) {
       if (values[i] !== origin + i) {
@@ -47,14 +49,14 @@ export function normalize_indices(values: unknown): number[] {
       }
     }
     if (dense) {
-      return Array.isArray(values) ? values : Array.from(values) as number[]
+      return (isArray(values) ? values : Array.from(values)) as number[]
     }
   }
   let increasing = true
   let previous = -1
   for (let i = 0; i < values.length; i++) {
     const value = values[i]
-    if (typeof value != "number" || !Number.isInteger(value) || value < 0 || value > MAX_INDEX) {
+    if (!isNumber(value) || !Number.isInteger(value) || value < 0 || value > MAX_INDEX) {
       throw new Error("selection indices must be nonnegative int32 integers")
     }
     if (value <= previous) {
@@ -62,8 +64,8 @@ export function normalize_indices(values: unknown): number[] {
     }
     previous = value
   }
-  if (increasing && Array.isArray(values)) {
-    return values
+  if (increasing && isArray(values)) {
+    return values as number[]
   }
   const result = Array.from(values) as number[]
   if (!increasing) {
@@ -138,7 +140,7 @@ export class IndicesKind extends Kind<OpaqueIndices> {
   }
 
   valid(value: unknown): value is number[] {
-    return Array.isArray(value)
+    return isArray(value)
   }
 
   may_have_refs(): boolean {
@@ -165,7 +167,7 @@ function pack(values: number[]): [Descriptor, Uint8Array] {
   const count = values.length
   const origin = count != 0 ? values[0] : 0
   const span = count != 0 ? values[count - 1] - origin + 1 : 0
-  const bytes = Math.ceil(span/8)
+  const bytes = ceil(span/8)
   if (count != 0 && bytes + SAVING_MARGIN < count*4) {
     const data = new Uint8Array(bytes)
     if (count == span) {
@@ -198,7 +200,7 @@ function encode_indices(value: number[], serializer: Serializer): unknown {
 }
 
 function integer(value: unknown, name: string, max: number = MAX_INDEX): number {
-  if (typeof value != "number" || !Number.isSafeInteger(value) || value < 0 || value > max) {
+  if (!isNumber(value) || !Number.isSafeInteger(value) || value < 0 || value > max) {
     throw new Error(`invalid selection ${name}`)
   }
   return value
@@ -227,7 +229,7 @@ function unpack(meta: {mode: unknown, count: unknown, origin?: unknown, span?: u
   }
   const origin = integer(meta.origin, "origin")
   const span = integer(meta.span, "span", MAX_INDEX + 1)
-  if (span == 0 || count == 0 || count > span || origin + span - 1 > MAX_INDEX || data.length != Math.ceil(span/8)) {
+  if (span == 0 || count == 0 || count > span || origin + span - 1 > MAX_INDEX || data.length != ceil(span/8)) {
     throw new Error("invalid selection bitmap bounds")
   }
   if (span%8 != 0 && data[data.length - 1] >>> (span%8) != 0) {
@@ -255,7 +257,7 @@ function unpack(meta: {mode: unknown, count: unknown, origin?: unknown, span?: u
       if (values.length == count) {
         throw new Error("selection bitmap cardinality mismatch")
       }
-      values.push(origin + i*8 + 31 - Math.clz32(word & -word))
+      values.push(origin + i*8 + 31 - clz32(word & -word))
       word &= word - 1
     }
   }
@@ -271,21 +273,21 @@ function decode(rep: IndicesRep | MultiIndicesRep, deserializer: Deserializer): 
     return unpack(rep, data)
   }
   const rows: unknown = rep.rows
-  if (!Array.isArray(rows)) {
+  if (!isArray(rows)) {
     throw new Error("invalid selection rows")
   }
   const result = new Map<number, number[]>()
   let previous = -1
   let end = 0
   for (const row of rows) {
-    if (!Array.isArray(row) || row.length != 2 || row[1] == null || typeof row[1] != "object") {
+    if (!isArray(row) || row.length != 2 || !isObject(row[1])) {
       throw new Error("invalid selection row")
     }
-    const [key, meta] = row
-    integer(key, "multiline key")
+    const key = integer(row[0], "multiline key")
+    const meta = row[1] as Parameters<typeof unpack>[0] & {offset: unknown, length: unknown}
     const offset = integer(meta.offset, "offset", data.length)
     const length = integer(meta.length, "length", data.length)
-    if (key <= previous || offset != Math.ceil(end/4)*4 || offset + length > data.length) {
+    if (key <= previous || offset != ceil(end/4)*4 || offset + length > data.length) {
       throw new Error("invalid selection row bounds or order")
     }
     for (let i = end; i < offset; i++) {

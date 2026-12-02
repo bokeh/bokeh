@@ -287,6 +287,14 @@ describe("core/kinds module", () => {
     expect(k.Ref(BitSet).may_have_refs()).to.be.equal(false)
   })
 
+  it("should resolve a LazyRef kind", () => {
+    const tp = k.LazyRef(() => SomeModel)
+    expect(`${tp}`).to.be.equal("Ref(SomeModel)")
+    expect(tp.valid(SomeModel.create())).to.be.true
+    expect(tp.valid(OtherModel.create())).to.be.false
+    expect(tp.may_have_refs()).to.be.equal(true)
+  })
+
   it("should support AnyRef kind", () => {
     const tp = k.AnyRef()
     expect(`${tp}`).to.be.equal("AnyRef")

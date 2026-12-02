@@ -31,7 +31,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Pixi
-        uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
+        uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: v0.83.0
           environments: formatting
@@ -180,7 +180,7 @@ jobs:
           fetch-depth: 0
 
       - name: Set up Pixi
-        uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
+        uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: v0.83.0
           environments: test-py313
@@ -584,7 +584,7 @@ jobs:
           CARTO_API_KEY: ${{ secrets.CARTO_API_KEY }}
           PYTHONFAULTHANDLER: "1"
           SPHINXOPTS: "-j auto -T"
-        run: pixi run --locked --environment ${{ matrix.environment }} build-docs
+        run: pixi run --locked --environment ${{ matrix.environment }} build-docs-with-markdown
 
       - name: Upload docs
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

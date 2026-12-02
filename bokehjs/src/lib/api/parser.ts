@@ -2,6 +2,8 @@
 
 import {dict} from "core/util/object"
 
+const {max} = Math
+
 type Primitive = null | boolean | string | number | symbol
 
 const TAB_CODE    =  9
@@ -144,7 +146,7 @@ const literals = dict<Primitive>({
 })
 
 function max_key_len(obj: Map<string, unknown>): number {
-  return Math.max(0, ...[...obj.keys()].map((k) => k.length))
+  return max(0, ...[...obj.keys()].map((k) => k.length))
 }
 
 const max_unop_len = max_key_len(unary_ops)

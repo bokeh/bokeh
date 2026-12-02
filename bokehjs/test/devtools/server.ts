@@ -12,6 +12,8 @@ import type {StructuredPatch, StructuredPatchHunk} from "diff"
 
 import * as sys from "./sys.js"
 
+const {max} = Math
+
 const app = express()
 
 nunjucks.configure(".", {
@@ -89,7 +91,7 @@ function layout_diff(existing: string, proposed: string): Omit<StructuredPatch, 
     let previous: LayoutDiffCell[] = []
 
     function flush(): void {
-      for (let i = 0; i < Math.max(removed.length, added.length); i++) {
+      for (let i = 0; i < max(removed.length, added.length); i++) {
         rows.push({left: removed[i], right: added[i]})
       }
       removed = []

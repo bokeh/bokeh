@@ -16,6 +16,8 @@ import {Pane} from "@bokehjs/models"
 import type {Plot} from "@bokehjs/models"
 import {canvas} from "@bokehjs/core/dom"
 
+const {PI, sin} = Math
+
 async function show_with_exported(plot: Plot) {
   const width = plot.width!
   const height = plot.height!
@@ -294,8 +296,8 @@ describe("Legend annotation", () => {
 
   function test_grid(orientation: Orientation) {
     function plot({nrows, ncols}: {nrows: number | "auto", ncols: number | "auto"}) {
-      const x = linspace(0, 4*Math.PI, 50)
-      const y1 = x.map((xi) => Math.sin(xi))
+      const x = linspace(0, 4*PI, 50)
+      const y1 = x.map((xi) => sin(xi))
       const y2 = y1.map((yi) => 2*yi)
       const y3 = y1.map((yi) => 3*yi)
       const y4 = y1.map((yi) => 4*yi)

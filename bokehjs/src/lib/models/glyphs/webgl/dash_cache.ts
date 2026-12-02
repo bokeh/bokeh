@@ -4,6 +4,8 @@ import {concat} from "core/util/array"
 import {map, sum} from "core/util/arrayable"
 import type {Regl, Texture2D} from "regl"
 
+const {abs, floor, max, min, round} = Math
+
 export type DashReturn = [[number, number, number, number], Texture2D, number]
 type TextureReturn = [[number, number, number, number], Texture2D]
 
@@ -63,9 +65,9 @@ export class DashCache {
       len += pattern[i]
       twice_jumps.push(pattern[i] + pattern[(i+1) % n])
       if (i % 2 == 0) {
-        dist_max = Math.max(dist_max, pattern[i])  // Dash.
+        dist_max = max(dist_max, pattern[i])  // Dash.
       } else {
-        dist_min = Math.min(dist_min, -pattern[i]) // Gap.
+        dist_min = min(dist_min, -pattern[i]) // Gap.
       }
     }
     dist_min *= 0.5
@@ -98,7 +100,7 @@ export class DashCache {
       xstart = 0.5*pattern[0]
 
       if (dtex < xstart) {
-        const n_dtex = Math.floor(xstart / dtex)
+        const n_dtex = floor(xstart / dtex)
         xstart -= n_dtex*dtex
       }
     } else {
@@ -120,12 +122,12 @@ export class DashCache {
 
       const xsize = pattern[dash_index]
       const xmid = starts_and_ends[dash_index] + 0.5*xsize
-      let dist_float = 0.5*xsize - Math.abs(x - xmid)
+      let dist_float = 0.5*xsize - abs(x - xmid)
       if (dash_index % 2 == 1) {
         dist_float = -dist_float // Change sign for gaps between dashes.
       }
 
-      dist[i] = Math.round(255*(dist_float-dist_min) / (dist_max-dist_min))
+      dist[i] = round(255*(dist_float-dist_min) / (dist_max-dist_min))
     }
 
     // Create the 1D texture.

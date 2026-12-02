@@ -8,16 +8,18 @@ import type {Context2d} from "core/util/canvas"
 import {Selection} from "../selections/selection"
 import type {NgonGL} from "./webgl/ngon"
 
+const {cos, PI, sin} = Math
+
 export interface NgonView extends Ngon.Data {}
 
 function ngon(x: number, y: number, r: number, n: number, angle: number): [Arrayable<number>, Arrayable<number>]  {
   const xs = new Float32Array(n)
   const ys = new Float32Array(n)
-  const alpha_i = 2*Math.PI / n
+  const alpha_i = 2*PI / n
   for (let i = 0; i < n; i++) {
     const alpha = i * alpha_i + angle
-    xs[i] = x + r * Math.sin(alpha)
-    ys[i] = y + r * -Math.cos(alpha)
+    xs[i] = x + r * sin(alpha)
+    ys[i] = y + r * -cos(alpha)
   }
   return [xs, ys]
 }

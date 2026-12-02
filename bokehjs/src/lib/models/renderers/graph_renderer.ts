@@ -21,6 +21,7 @@ import {Scatter} from "../glyphs/scatter"
 import {Segment} from "../glyphs/segment"
 import {Bezier} from "../glyphs/bezier"
 import {Patches} from "../glyphs/patches"
+import type {AttachedLabels} from "./attached_labels"
 
 type EdgeGlyph = MultiLine | Patches | Segment | Bezier
 type NodeRenderer = GlyphRendererWithSource<XYGlyph, IndexedDataSource>
@@ -174,6 +175,19 @@ export interface GraphRenderer extends GraphRenderer.Attrs {}
 export class GraphRenderer extends DataRenderer {
   declare properties: GraphRenderer.Props
   declare __view_type__: GraphRendererView
+
+  add_node_labels(text: AttachedLabels["text"], options: Partial<Omit<AttachedLabels.Attrs, "text">> = {}): AttachedLabels {
+    return this.node_renderer.add_labels(text, options)
+  }
+
+  add_edge_labels(text: AttachedLabels["text"], options: Partial<Omit<AttachedLabels.Attrs, "text">> = {}): AttachedLabels {
+    const {edge_renderer} = this
+    const {glyph} = edge_renderer
+    if (!(glyph instanceof MultiLine || glyph instanceof Segment || glyph instanceof Bezier)) {
+      throw new Error("add_edge_labels() requires MultiLine, Segment or Bezier edges")
+    }
+    return (edge_renderer as GlyphRenderer & {glyph: MultiLine | Segment | Bezier}).add_labels(text, {at: "middle", ...options})
+  }
 
   protected constructor(attrs: Partial<GraphRenderer.Attrs> = {}) {
     const normalized = {...attrs}

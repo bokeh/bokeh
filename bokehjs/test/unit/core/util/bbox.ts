@@ -131,6 +131,20 @@ describe("bbox module", () => {
       expect(bbox2.bottom).to.be.equal(3)
     })
 
+    it("should support from_rect() static method", () => {
+      const bbox0 = BBox.from_rect({x0: 1, y0: 3, x1: 0, y1: 2})
+      expect(bbox0).to.be.equal(new BBox({left: 0, right: 1, top: 2, bottom: 3}))
+
+      // a rectangle rotated by 45deg
+      const bbox1 = BBox.from_rect({
+        p0: {x: 1, y: 0},
+        p1: {x: 2, y: 1},
+        p2: {x: 1, y: 2},
+        p3: {x: 0, y: 1},
+      })
+      expect(bbox1).to.be.equal(new BBox({left: 0, right: 2, top: 0, bottom: 2}))
+    })
+
     it("should support grow_by() method", () => {
       const bbox = new BBox({left: -1, right: 2, top: 0, bottom: 10})
       expect(bbox.grow_by(2)).to.be.equal(new BBox({left: -3, right: 4, top: -2, bottom: 12}))

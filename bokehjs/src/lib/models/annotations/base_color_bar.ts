@@ -1,3 +1,5 @@
+import type {RendererView} from "../renderers/renderer"
+import {CartesianMapping} from "../coordinates/cartesian_mapping"
 import {Annotation, AnnotationView} from "./annotation"
 import {Title} from "./title"
 import {CartesianFrame} from "../canvas/cartesian_frame"
@@ -35,6 +37,8 @@ import {isString} from "core/util/types"
 import {Padding} from "../common/kinds"
 import * as resolve from "../common/resolve"
 
+const {round} = Math
+
 const MINOR_DIM = 25
 const MAJOR_DIM_MIN_SCALAR = 0.3
 const MAJOR_DIM_MAX_SCALAR = 0.8
@@ -43,6 +47,9 @@ export abstract class BaseColorBarView extends AnnotationView {
   declare model: BaseColorBar
   declare visuals: BaseColorBar.Visuals
   declare layout: Layoutable
+
+  // Nested rendering uses the same range-free mapping contract as a plot.
+  protected readonly _coordinate_system = CartesianMapping.create()
 
   protected _frame: CartesianFrame
   protected _frame_view: CartesianFrameView
@@ -117,6 +124,10 @@ export abstract class BaseColorBarView extends AnnotationView {
 
     const self = this
     this._plot_context = {
+      get_coordinates(renderer: RendererView) {
+        const {x_range_name, y_range_name} = renderer.model
+        return self._coordinate_system.get_transform(self._frame_view, x_range_name, y_range_name)
+      },
       get frame() {
         return self._frame_view
       },
@@ -342,7 +353,7 @@ export abstract class BaseColorBarView extends AnnotationView {
                 outer = new BBox({right, top, width, height})
               } else if (halign == "center") {
                 const {hcenter} = this.layout.bbox
-                outer = new BBox({hcenter: Math.round(hcenter), top, width, height})
+                outer = new BBox({hcenter: round(hcenter), top, width, height})
               }
             } else {
               const {left, width, height} = outer
@@ -351,7 +362,7 @@ export abstract class BaseColorBarView extends AnnotationView {
                 outer = new BBox({left, bottom, width, height})
               } else if (valign == "center") {
                 const {vcenter} = this.layout.bbox
-                outer = new BBox({left, vcenter: Math.round(vcenter), width, height})
+                outer = new BBox({left, vcenter: round(vcenter), width, height})
               }
             }
 

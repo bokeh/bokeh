@@ -13,6 +13,8 @@ import {Selection} from "../selections/selection"
 import {unreachable} from "core/util/assert"
 import type {PatchesGL} from "./webgl/patches"
 
+const {min} = Math
+
 export interface PatchesView extends Patches.Data {}
 
 export class PatchesView extends GlyphView {
@@ -61,7 +63,7 @@ export class PatchesView extends GlyphView {
       let move = true
       ctx.beginPath()
 
-      const n = Math.min(sx_i.length, sy_i.length)
+      const n = min(sx_i.length, sy_i.length)
       for (let j = 0; j < n; j++) {
         const sx_j = sx_i[j]
         const sy_j = sy_i[j]
@@ -103,7 +105,7 @@ export class PatchesView extends GlyphView {
     for (const i of candidates) {
       const sxs_i = this.sxs.get(i)
       const sys_i = this.sys.get(i)
-      const n = Math.min(sxs_i.length, sys_i.length)
+      const n = min(sxs_i.length, sys_i.length)
       let hit = !greedy
       let tested = false
       for (let j = 0; j < n; j++) {

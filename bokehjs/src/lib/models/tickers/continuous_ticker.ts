@@ -5,6 +5,8 @@ import type * as p from "core/properties"
 import {range} from "core/util/array"
 import {logger} from "core/logging"
 
+const {ceil, floor} = Math
+
 // The base class for all Ticker objects. It needs to be subclassed before
 // being used. The simplest subclass is SingleIntervalTicker.
 //
@@ -68,8 +70,8 @@ export abstract class ContinuousTicker extends Ticker {
   // should be overridden in subclasses).
   get_ticks_no_defaults(data_low: number, data_high: number, _cross_loc: number, desired_n_ticks: number, num_minor_ticks: number): TickSpec<number> {
     const interval = this.get_interval(data_low, data_high, desired_n_ticks)
-    const start_factor = Math.floor(data_low / interval)
-    const end_factor   = Math.ceil(data_high / interval)
+    const start_factor = floor(data_low / interval)
+    const end_factor   = ceil(data_high / interval)
     let factors: number[]
     if (!isFinite(start_factor) || !isFinite(end_factor)) {
       factors = []

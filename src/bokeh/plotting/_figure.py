@@ -49,10 +49,10 @@ from ..models import (
     DataRange1d,
     GraphRenderer,
     LayoutProvider,
-    Plot,
     Range,
     Scale,
     Tool,
+    XYPlot,
 )
 from ..models.dom import Template
 from ..models.tools import (
@@ -102,11 +102,11 @@ __all__ = (
 # General API
 #-----------------------------------------------------------------------------
 
-class figure(Plot, GlyphAPI):
+class figure(XYPlot, GlyphAPI):
     ''' Create a new figure for plotting.
 
-    A subclass of |Plot| that simplifies plot creation with default axes, grids,
-    tools, etc.
+    A subclass of :class:`~bokeh.models.XYPlot` that simplifies plot creation
+    with default axes, grids, tools, etc.
 
     Figure objects have many glyph methods that can be used to draw
     vectorized graphical glyphs:
@@ -326,7 +326,7 @@ class figure(Plot, GlyphAPI):
 
                 p = figure(match_aspect=True, tools="wheel_zoom,reset")
                 p.background_fill_color = '#440154'
-                p.grid.visible = False
+                p.grids.visible = False
 
                 p.hexbin(x, y, size=0.5, hover_color="pink", hover_alpha=0.8)
 

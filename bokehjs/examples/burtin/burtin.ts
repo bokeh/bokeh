@@ -1,6 +1,8 @@
 import Bokeh from "/static/js/bokeh.esm.js"
 import "/static/js/bokeh-api.esm.js"
 
+const {cos, log, PI, sin, sqrt} = Math
+
 export namespace Burtin {
   import plt = Bokeh.Plotting
   const {range, values} = Bokeh.LinAlg
@@ -68,16 +70,16 @@ export namespace Burtin {
   const inner_radius = 90
   const outer_radius = 300 - 10
 
-  const minr = Math.sqrt(Math.log(0.001 * 1E4))
-  const maxr = Math.sqrt(Math.log(1000 * 1E4))
+  const minr = sqrt(log(0.001 * 1E4))
+  const maxr = sqrt(log(1000 * 1E4))
   const a = (outer_radius - inner_radius) / (minr - maxr)
   const b = inner_radius - a * maxr
 
   function rad(mic: number[]): number[] {
-    return mic.map((v) => a * Math.sqrt(Math.log(v * 1E4)) + b)
+    return mic.map((v) => a * sqrt(log(v * 1E4)) + b)
   }
 
-  const big_angle = 2.0 * Math.PI / (df.length + 1)
+  const big_angle = 2.0 * PI / (df.length + 1)
   const small_angle = big_angle / 7
 
   const p = plt.figure({
@@ -91,7 +93,7 @@ export namespace Burtin {
   })
 
   // annular wedges
-  const angles = df.index.map((i) => Math.PI/2 - big_angle/2 - i*big_angle)
+  const angles = df.index.map((i) => PI/2 - big_angle/2 - i*big_angle)
   const colors = df.gram.map((gram) => gram_color[gram])
   p.annular_wedge(0, 0, inner_radius, outer_radius, angles.map((angle) => -big_angle + angle), angles, {color: colors})
 
@@ -114,7 +116,7 @@ export namespace Burtin {
 
   // circular axes and labels
   const labels = range(-3, 4).map((v) => 10**v)
-  const radii = labels.map((label) => a * Math.sqrt(Math.log(label * 1E4)) + b)
+  const radii = labels.map((label) => a * sqrt(log(label * 1E4)) + b)
 
   p.circle(0, 0, radii, {fill_color: null, line_color: "white"})
   p.text(0, radii.slice(0, -1), labels.slice(0, -1).map((label) => label.toString()), {
@@ -129,10 +131,10 @@ export namespace Burtin {
     {color: "black"})
 
   // bacteria labels
-  const xr = angles.map((angle) => radii[0]*Math.cos(-big_angle/2 + angle))
-  const yr = angles.map((angle) => radii[0]*Math.sin(-big_angle/2 + angle))
+  const xr = angles.map((angle) => radii[0]*cos(-big_angle/2 + angle))
+  const yr = angles.map((angle) => radii[0]*sin(-big_angle/2 + angle))
   const label_angle = angles.map((angle) => -big_angle/2 + angle)
-    .map((angle) => (angle < -Math.PI/2) ? angle + Math.PI : angle)
+    .map((angle) => (angle < -PI/2) ? angle + PI : angle)
   p.text(xr, yr, df.bacteria, {
     angle: label_angle,
     text_font_size: "12px",

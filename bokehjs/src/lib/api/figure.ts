@@ -3,10 +3,11 @@ import type {HasProps, HasPropsClass, HasPropsFactory, ModelAttrs} from "../core
 import type {Attrs} from "../core/types"
 import type {Value, Field, Vector} from "../core/vectorization"
 import {isVectorized} from "../core/vectorization"
-import type {Property} from "../core/properties"
 import {VectorSpec, UnitsSpec} from "../core/properties"
+import type {Many} from "../core/collections"
+import {many} from "../core/collections"
 import {extend} from "../core/class"
-import type {Location} from "../core/enums"
+import type {Location, Side} from "../core/enums"
 import {is_equal, Comparator} from "../core/util/eq"
 import {includes, uniq_sorted, zip} from "../core/util/array"
 import {clone, keys, entries, is_empty, dict} from "../core/util/object"
@@ -14,7 +15,7 @@ import {isNumber, isString, isArray, isArrayOf, isPlainObject} from "../core/uti
 import {enumerate} from "core/util/iterator"
 import * as nd from "core/util/ndarray"
 
-import type {Glyph, Scale, Plot, Toolbar} from "./models"
+import type {Glyph, Scale, Toolbar, XYPlot} from "./models"
 import {
   Axis,
   CategoricalAxis,
@@ -29,6 +30,7 @@ import {
   FactorRange,
   GlyphRenderer,
   Grid,
+  HoverTool,
   LinearAxis,
   LinearScale,
   LogAxis,
@@ -49,6 +51,7 @@ import {GestureTool} from "../models/tools/gestures/gesture_tool"
 
 import type {NamesOf, AuxGlyph} from "./glyph_api"
 import {GlyphAPI} from "./glyph_api"
+import type {ModelSelector} from "../model"
 
 export type ToolName = keyof ToolAliases
 
@@ -63,8 +66,10 @@ const _default_alpha = 1.0
 export type AxisType = "auto" | "linear" | "datetime" | "timedelta" | "log" | "mercator" | null
 export type AxisLocation = Location | null
 
+// The plotting API's `Figure` takes construction options, which aren't model properties.
+/* oxlint-disable bokeh/model-structure */
 export namespace Figure {
-  export type Attrs = Omit<Plot.Attrs, "x_range" | "y_range"> & {
+  export type Attrs = Omit<XYPlot.Attrs, "x_range" | "y_range"> & {
     x_range: Range | [number, number] | ArrayLike<string>
     y_range: Range | [number, number] | ArrayLike<string>
     x_axis_type: AxisType
@@ -83,59 +88,6 @@ export namespace Figure {
     active_multi: Toolbar.Attrs["active_multi"] | string
   }
 }
-
-type IModelProxy<T extends HasProps> = {
-  each(fn: (model: T, i: number) => void): void
-  [Symbol.iterator](): Generator<T, void, undefined>
-}
-
-class ModelProxy<T extends HasProps> implements IModelProxy<T> {
-  constructor(readonly models: T[]) {
-    const mapping: Map<string, Property<unknown>[]> = new Map()
-
-    for (const model of models) {
-      for (const prop of model) {
-        const {attr} = prop
-        if (!mapping.has(attr)) {
-          mapping.set(attr, [])
-        }
-        mapping.get(attr)!.push(prop)
-      }
-    }
-
-    for (const [name, props] of mapping) {
-      Object.defineProperty(this, name, {
-        get(this: Axis): never {
-          throw new Error("only setting values is supported")
-        },
-        set(this: Axis, value: unknown): Axis {
-          for (const prop of props) {
-            prop.obj.setv({[name]: value})
-          }
-          return this
-        },
-      })
-    }
-  }
-
-  each(fn: (model: T, i: number) => void): void {
-    let i = 0
-    for (const model of this.models) {
-      fn(model, i++)
-    }
-  }
-
-  *[Symbol.iterator](): Generator<T, void, undefined> {
-    yield* this.models
-  }
-}
-
-type PropsOf<T extends HasProps> = {
-  // TODO: writeonly/setter
-  [K in keyof T["properties"]]: T["properties"][K] extends Property<infer P> ? P : never
-}
-
-type Proxied<T extends HasProps> = PropsOf<T> & IModelProxy<T>
 
 // TODO: derive this from CoordinateMapping
 export type ICoordinateMapping = {
@@ -162,6 +114,7 @@ export class SubFigure extends GlyphAPI {
 
 export interface Figure extends GlyphAPI {}
 export class Figure extends BaseFigure {
+/* oxlint-enable bokeh/model-structure */
   private readonly _figure_options: {
     x_axis_type: AxisType
     y_axis_type: AxisType
@@ -179,56 +132,88 @@ export class Figure extends BaseFigure {
     active_multi: Toolbar.Attrs["active_multi"] | string | undefined
   } | null
 
-  get xaxes(): Axis[] {
-    return [...this.below, ...this.above].filter((r) => r instanceof Axis)
-  }
-  get yaxes(): Axis[] {
-    return [...this.left, ...this.right].filter((r) => r instanceof Axis)
-  }
-  get axes(): Axis[] {
-    return [...this.below, ...this.above, ...this.left, ...this.right].filter((r) => r instanceof Axis)
+  override select<T extends HasProps>(selector: ModelSelector<T>): Many<T> {
+    return many(super.select(selector))
   }
 
-  get xaxis(): Proxied<Axis> {
-    return new ModelProxy(this.xaxes) as any as Proxied<Axis>
-  }
-  get yaxis(): Proxied<Axis> {
-    return new ModelProxy(this.yaxes) as any as Proxied<Axis>
-  }
-  get axis(): Proxied<Axis> {
-    return new ModelProxy(this.axes) as any as Proxied<Axis>
+  protected _first<T extends HasProps>(items: Many<T>, description: string, plural_accessor: string): T {
+    const {first} = items
+    if (first == null) {
+      throw new Error(`This figure has no ${description}. Use figure.${plural_accessor} to access the collection, including when it is empty.`)
+    }
+    return first
   }
 
-  get xgrids(): Grid[] {
-    return this.center.filter((r) => r instanceof Grid).filter((grid) => grid.dimension == 0)
-  }
-  get ygrids(): Grid[] {
-    return this.center.filter((r) => r instanceof Grid).filter((grid) => grid.dimension == 1)
-  }
-  get grids(): Grid[] {
-    return this.center.filter((r) => r instanceof Grid)
+  protected _axes(...sides: Side[]): Many<Axis> {
+    return many(sides.flatMap((side) => this[side]).filter((renderer) => renderer instanceof Axis))
   }
 
-  get xgrid(): Proxied<Grid> {
-    return new ModelProxy(this.xgrids) as any as Proxied<Grid>
+  get xaxis(): Axis {
+    return this._first(this.xaxes, "x-axis", "xaxes")
   }
-  get ygrid(): Proxied<Grid> {
-    return new ModelProxy(this.ygrids) as any as Proxied<Grid>
+  get xaxes(): Many<Axis> {
+    return this._axes("above", "below")
   }
-  get grid(): Proxied<Grid> {
-    return new ModelProxy(this.grids) as any as Proxied<Grid>
+  get yaxis(): Axis {
+    return this._first(this.yaxes, "y-axis", "yaxes")
+  }
+  get yaxes(): Many<Axis> {
+    return this._axes("left", "right")
+  }
+  get axis(): Axis {
+    return this._first(this.axes, "axis", "axes")
+  }
+  get axes(): Many<Axis> {
+    return this._axes("above", "below", "left", "right")
+  }
+
+  protected _grids(...dimensions: (0 | 1)[]): Many<Grid> {
+    return many(dimensions.flatMap((dimension) => {
+      return this.center.filter((renderer): renderer is Grid => renderer instanceof Grid && renderer.dimension == dimension)
+    }))
+  }
+
+  get xgrid(): Grid {
+    return this._first(this.xgrids, "x-grid", "xgrids")
+  }
+  get xgrids(): Many<Grid> {
+    return this._grids(0)
+  }
+  get ygrid(): Grid {
+    return this._first(this.ygrids, "y-grid", "ygrids")
+  }
+  get ygrids(): Many<Grid> {
+    return this._grids(1)
+  }
+  get grid(): Grid {
+    return this._first(this.grids, "grid", "grids")
+  }
+  get grids(): Many<Grid> {
+    return this._grids(0, 1)
   }
 
   get legend(): Legend {
-    const legends = this.panels.filter((r) => r instanceof Legend)
+    return this._first(this.legends, "legend", "legends")
+  }
+  get legends(): Many<Legend> {
+    return many(this.panels.filter((r) => r instanceof Legend))
+  }
 
-    if (legends.length == 0) {
+  get hover(): HoverTool {
+    return this._first(this.hovers, "hover tool", "hovers")
+  }
+  get hovers(): Many<HoverTool> {
+    return many(this.toolbar.tools.filter((tool) => tool instanceof HoverTool))
+  }
+
+  protected _get_or_create_legend(): Legend {
+    const {first} = this.legends
+    if (first == null) {
       const legend = Legend.create()
       this.add_layout(legend)
       return legend
     } else {
-      const [legend] = legends
-      return legend
+      return first
     }
   }
 
@@ -448,13 +433,24 @@ export class Figure extends BaseFigure {
   _pop_visuals(cls: HasPropsClass<HasProps>, props: Attrs, prefix: string = "",
       defaults: Attrs = {}, override_defaults: Attrs = {}): Attrs {
 
-    const _split_feature_trait = function(ft: string): string[] {
-      const fta: string[] = ft.split("_", 2)
-      return fta.length == 2 ? fta : fta.concat([""])
+    const _visual_features = ["line", "fill", "hatch", "text", "global"]
+
+    // Split a property name at its visual feature, which may be included with a prefix,
+    // e.g. "line_color" -> ["line", "color"], "background_fill_color" -> ["background_fill", "color"]
+    // and "text_line_height" -> ["text", "line_height"]. Other names are split at the first "_".
+    const _split_feature_trait = function(ft: string): [string, string] {
+      const parts = ft.split("_")
+      for (let i = 0; i < parts.length - 1; i++) {
+        if (includes(_visual_features, parts[i])) {
+          return [parts.slice(0, i + 1).join("_"), parts.slice(i + 1).join("_")]
+        }
+      }
+      const [feature, ...trait] = parts
+      return [feature, trait.join("_")]
     }
     const _is_visual = function(ft: string): boolean {
       const [feature, trait] = _split_feature_trait(ft)
-      return includes(["line", "fill", "hatch", "text", "global"], feature) && trait !== ""
+      return includes(_visual_features, feature.split("_").at(-1)!) && trait != ""
     }
 
     defaults = {...defaults}
@@ -484,17 +480,21 @@ export class Figure extends BaseFigure {
     const traits = new Set<string>()
     for (const pname of keys(cls.prototype._props)) {
       if (_is_visual(pname)) {
-        const trait = _split_feature_trait(pname)[1]
+        const [feature, trait] = _split_feature_trait(pname)
+        // A secondary visual, e.g. "background_fill_color" of the text's bounding box,
+        // shouldn't take the color of the primary visual or the default color.
+        const is_secondary = !includes(_visual_features, feature)
+        const allows_alias = !(is_secondary && trait == "color")
         if (props_proxy.has(prefix + pname)) {
           result[pname] = props[prefix + pname]
           delete props[prefix + pname]
-        } else if (!prototype_props_proxy.has(trait) && props_proxy.has(prefix + trait)) {
+        } else if (allows_alias && !prototype_props_proxy.has(trait) && props_proxy.has(prefix + trait)) {
           result[pname] = props[prefix + trait]
         } else if (override_defaults_proxy.has(trait)) {
           result[pname] = override_defaults[trait]
         } else if (defaults_proxy.has(pname)) {
           result[pname] = defaults[pname]
-        } else if (trait_defaults_proxy.has(trait)) {
+        } else if (allows_alias && trait_defaults_proxy.has(trait)) {
           result[pname] = trait_defaults[trait]
         }
         if (!prototype_props_proxy.has(trait)) {
@@ -708,13 +708,13 @@ export class Figure extends BaseFigure {
     })
 
     if (legend_label != null) {
-      this._handle_legend_label(legend_label, this.legend, glyph_renderer)
+      this._handle_legend_label(legend_label, this._get_or_create_legend(), glyph_renderer)
     }
     if (legend_field != null) {
-      this._handle_legend_field(legend_field, this.legend, glyph_renderer)
+      this._handle_legend_field(legend_field, this._get_or_create_legend(), glyph_renderer)
     }
     if (legend_group != null) {
-      this._handle_legend_group(legend_group, this.legend, glyph_renderer)
+      this._handle_legend_group(legend_group, this._get_or_create_legend(), glyph_renderer)
     }
 
     this.add_renderers(glyph_renderer)
@@ -834,7 +834,7 @@ export class Figure extends BaseFigure {
   }
 
   _update_legend(legend_item_label: Vector<string>, glyph_renderer: GlyphRenderer): void {
-    const {legend} = this
+    const legend = this._get_or_create_legend()
     let added = false
     for (const item of legend.items) {
       if (item.label != null && is_equal(item.label, legend_item_label)) {
