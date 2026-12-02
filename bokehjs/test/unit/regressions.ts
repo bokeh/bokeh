@@ -886,6 +886,7 @@ describe("Bug", () => {
           _subscribed_events: {type: "set"},
           syncable: true,
           user_data: null,
+          tags: [],
           reconnect_session: true,
           notify_connection_status: true,
           notifications: {
@@ -899,6 +900,7 @@ describe("Bug", () => {
             _subscribed_events: {type: "set"},
             syncable: true,
             user_data: null,
+            tags: [],
             html_attributes: {type: "map"},
             html_id: null,
             css_classes: [],
@@ -921,6 +923,7 @@ describe("Bug", () => {
           _subscribed_events: {type: "set"},
           syncable: true,
           user_data: null,
+          tags: [],
         }],
       })
     })

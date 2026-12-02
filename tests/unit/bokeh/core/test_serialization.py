@@ -1589,6 +1589,7 @@ def test_transform_series_force_list_default_with_buffers() -> None:
             "null_child": None,
             "id": obj.id,
             "name": None,
+            "tags": [],
             '_js_property_callbacks': dict(type="map", entries=[]),
             "_js_event_callbacks": dict(type="map", entries=[]),
             "_subscribed_events": dict(type="set", entries=[]),
@@ -1606,7 +1607,8 @@ def test_transform_series_force_list_default_with_buffers() -> None:
             '"name":null,' +
             '"null_child":null,' +
             '"_subscribed_events":{"entries":[],"type":"set"},' +
-            '"syncable":true}'
+            '"syncable":true,' +
+            '"tags":[]}'
         ) % (child_obj.id, obj.id) == json_string
 
         json = obj.to_json(include_defaults=False)

@@ -167,6 +167,7 @@
   Model: {
     name: null,
     user_data: null,
+    tags: [],
     _js_event_callbacks: {
       type: "map",
     },

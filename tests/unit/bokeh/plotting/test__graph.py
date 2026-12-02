@@ -136,11 +136,13 @@ class Test_get_graph_kwargs:
         assert kw['edge_renderer'].glyph.name == "edges"
 
     def test_ignore_unprefixed_glyph_properties(self) -> None:
-        kw = bpg.get_graph_kwargs({}, {}, name="graph")
+        kw = bpg.get_graph_kwargs({}, {}, name="graph", tags=["graph"])
 
         assert kw['name'] == "graph"
         assert kw['node_renderer'].glyph.name is None
+        assert kw['node_renderer'].glyph.tags == []
         assert kw['edge_renderer'].glyph.name is None
+        assert kw['edge_renderer'].glyph.tags == []
 
     def test_handle_node_marker_field(self) -> None:
         marker = field("marker")
