@@ -3,6 +3,8 @@ import {QuiverEndpoint} from "@bokehjs/models/expressions/quiver_endpoint"
 import {isExpr, isField} from "@bokehjs/core/vectorization"
 import {PathPlacement} from "@bokehjs/models/graphics/path_placement"
 import {expect} from "#framework/assertions"
+import {display, fig} from "#framework/layouts"
+import {expect_pixel} from "#framework/pixels"
 
 import {figure} from "@bokehjs/api/plotting"
 import {DEFAULT_TOOLS} from "@bokehjs/api/figure"
@@ -270,6 +272,25 @@ describe("in api/plotting module", () => {
           expect(x1.expr.v_compute(source)).to.be.equal(new Float64Array([8]))
           x1.expr.scale = 2
           expect(x1.expr.v_compute(source)).to.be.equal(new Float64Array([15]))
+        })
+
+        it("renders a missing vector only after its component is patched to zero", async () => {
+          const source = ColumnDataSource.create({data: {x: [0, 1], y: [0, 0], u: [null, 0], v: [1, 1]}})
+          const p = fig([200, 200], {
+            x_range: [-0.5, 1.5], y_range: [-0.5, 1.5], x_axis_type: null, y_axis_type: null,
+            background_fill_color: "white",
+          })
+          p.quiver("x", "y", "u", "v", {source, line_color: "red", line_width: 6})
+          const {view} = await display(p)
+          const red = [255, 0, 0, 255]
+          // Sample the midpoint of each arrow shaft.
+          expect_pixel(view, [0, 0.5], [255, 255, 255, 255])
+          expect_pixel(view, [1, 0.5], red)
+
+          source.patch({u: [[0, 0]]})
+          await view.ready
+          expect_pixel(view, [0, 0.5], red)
+          expect_pixel(view, [1, 0.5], red)
         })
 
         it("rejects mismatched lengths and literal coordinates with a source", () => {

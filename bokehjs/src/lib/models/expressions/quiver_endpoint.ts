@@ -36,6 +36,9 @@ export class QuiverEndpoint extends Expression {
     if (origins == null || components == null) {
       return new Float64Array(source.get_length() ?? 0).fill(NaN)
     }
-    return Float64Array.from(origins, (value, i) => Number(value) + this.scale*Number(components[i]))
+    return Float64Array.from(origins, (origin, i) => {
+      const component = components[i]
+      return origin == null || component == null ? NaN : Number(origin) + this.scale*Number(component)
+    })
   }
 }
