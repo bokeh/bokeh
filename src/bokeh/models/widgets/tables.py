@@ -517,7 +517,9 @@ class StringEditor(CellEditor):
     The cell text is sent in the ``term`` query parameter. When set, this
     endpoint supplies completions instead of the local ``completions`` list.
     The editor requests completions with an empty ``term`` when it opens, so
-    the endpoint should limit the number of results it returns.
+    the endpoint should limit the number of results it returns. Relative URLs
+    are resolved against the page containing the table, including when
+    embedded. Cross-origin endpoints must allow browser CORS requests.
     """)
 
 class TextEditor(CellEditor):

@@ -4,6 +4,20 @@ import {div} from "@bokehjs/core/dom"
 import {StringEditor, StringEditorView} from "@bokehjs/models/widgets/tables/cell_editors"
 
 describe("StringEditor", () => {
+  it("keeps a plain string editor free of completion controls", () => {
+    const model = StringEditor.create()
+    const container = div()
+    document.body.append(container)
+    const view = new StringEditorView({column: {model, parent: null}, container})
+    const toggle = view.shadow_el.querySelector("button")!
+    expect(toggle.hidden).to.be.true
+    expect(view.inputEl.hasAttribute("role")).to.be.false
+    view.inputEl.dispatchEvent(new KeyboardEvent("keydown", {key: "ArrowDown", bubbles: true}))
+    expect(view.shadow_el.querySelector("[popover]")!.matches(":popover-open")).to.be.false
+    view.remove()
+    container.remove()
+  })
+
   it("shows local completions after construction", () => {
     const model = StringEditor.create({completions: ["Boston", "Berlin"]})
     const container = div()
@@ -12,6 +26,13 @@ describe("StringEditor", () => {
     const options = view.shadow_el.querySelectorAll("[popover] > div")
     expect([...options].map((option) => option.textContent)).to.be.equal(["Boston", "Berlin"])
     view.shadow_el.querySelector("button")!.click()
+    expect(view.shadow_el.querySelector("[popover]")!.matches(":popover-open")).to.be.true
+    view.inputEl.dispatchEvent(new KeyboardEvent("keydown", {key: "Escape", bubbles: true}))
+    expect(view.shadow_el.querySelector("[popover]")!.matches(":popover-open")).to.be.false
+    view.shadow_el.querySelector("button")!.click()
+    view.hide()
+    expect(view.shadow_el.querySelector("[popover]")!.matches(":popover-open")).to.be.false
+    view.show()
     expect(view.shadow_el.querySelector("[popover]")!.matches(":popover-open")).to.be.true
     view.inputEl.dispatchEvent(new KeyboardEvent("keydown", {key: "ArrowDown", bubbles: true}))
     view.inputEl.dispatchEvent(new KeyboardEvent("keydown", {key: "Enter", bubbles: true}))

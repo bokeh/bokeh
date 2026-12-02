@@ -26,11 +26,20 @@ export class AutocompleteInputView extends TextInputView {
   protected menu: HTMLElement
 
   protected _request: AbortController | null = null
+  protected _selecting: boolean = false
 
   override connect_signals(): void {
     super.connect_signals()
-    this.on_change([this.model.properties.completions, this.model.properties.completions_url], () => {
-      void this._toggle_menu()
+    this.on_change(this.model.properties.completions, () => {
+      if (this.model.completions_url == null && this.shadow_el.activeElement == this.input_el) {
+        void this._toggle_menu()
+      }
+    })
+    this.on_change(this.model.properties.completions_url, () => {
+      this._request?.abort()
+      if (this.shadow_el.activeElement == this.input_el) {
+        void this._toggle_menu()
+      }
     })
   }
 
@@ -41,7 +50,9 @@ export class AutocompleteInputView extends TextInputView {
 
   override change_input_value(): void {
     super.change_input_value()
-    void this._toggle_menu()
+    if (!this._selecting) {
+      void this._toggle_menu()
+    }
   }
 
   override stylesheets(): StyleSheetLike[] {
@@ -53,6 +64,7 @@ export class AutocompleteInputView extends TextInputView {
     this.input_el.addEventListener("focusin", () => void this._toggle_menu())
 
     this.menu = div({class: [dropdown.menu, dropdown.below]})
+    this.menu.addEventListener("pointerdown", (event) => event.preventDefault())
     this.menu.addEventListener("click", (event) => this._menu_click(event))
     this.menu.addEventListener("mouseover", (event) => this._menu_hover(event))
     this.shadow_el.appendChild(this.menu)
@@ -61,9 +73,7 @@ export class AutocompleteInputView extends TextInputView {
 
   override change_input(): void {
     if (this._open && this.menu.children.length > 0) {
-      this.model.value = this.menu.children[this._hover_index].textContent!
-      this.input_el.focus()
-      this._hide_menu()
+      this._select_completion(this.menu.children[this._hover_index].textContent)
     } else if (!this.model.restrict) {
       super.change_input()
     }
@@ -138,7 +148,7 @@ export class AutocompleteInputView extends TextInputView {
       }
     })()
 
-    if (request?.signal.aborted == true || value != this.input_el.value) {
+    if (request?.signal.aborted == true || value != this.input_el.value || this.shadow_el.activeElement != this.input_el) {
       return
     }
     this._update_completions(completions)
@@ -176,9 +186,18 @@ export class AutocompleteInputView extends TextInputView {
 
   protected _menu_click(event: MouseEvent): void {
     if (event.target != event.currentTarget && event.target instanceof Element) {
-      this.model.value = event.target.textContent!
+      this._select_completion(event.target.textContent)
+    }
+  }
+
+  protected _select_completion(value: string): void {
+    this._selecting = true
+    try {
+      this.model.value = value
       this.input_el.focus()
       this._hide_menu()
+    } finally {
+      this._selecting = false
     }
   }
 

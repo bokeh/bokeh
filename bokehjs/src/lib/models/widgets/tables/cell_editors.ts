@@ -3,6 +3,7 @@ import type {StyleSheetLike} from "core/dom"
 import {input, textarea, select, option, div, button} from "core/dom"
 import {isInteger, isString} from "core/util/types"
 import {clamp} from "core/util/math"
+import {unique_id} from "core/util/string"
 import {fetch_completions} from "../completions"
 
 import {DOMComponentView} from "core/dom_view"
@@ -155,6 +156,8 @@ export class StringEditorView extends CellEditorView {
   declare protected _menu: HTMLDivElement
   declare protected _toggle: HTMLButtonElement
   declare protected _menu_requested: boolean
+  declare protected _hidden: boolean
+  declare protected _loading: boolean
   declare protected _hover_index: number
   declare protected _request: AbortController | null
 
@@ -170,14 +173,18 @@ export class StringEditorView extends CellEditorView {
     this._request = null
     this._completions = []
     this._menu_requested = false
+    this._hidden = false
+    this._loading = false
     this._hover_index = -1
     return input({type: "text"})
   }
 
   override renderEditor(): void {
     this._apply_stylesheets()
+    this.el.style.setProperty("--data-table-font-size", "inherit")
     this._toggle = button({type: "button", class: tables.cell_editor_completion_toggle}, "▾")
     this._toggle.setAttribute("aria-label", "Show completions")
+    this._toggle.tabIndex = -1
     this._toggle.addEventListener("pointerdown", (event) => event.preventDefault())
     this._toggle.addEventListener("click", () => {
       this._menu_requested = !this._menu_requested
@@ -188,12 +195,20 @@ export class StringEditorView extends CellEditorView {
     this.shadow_el.append(control)
 
     this._menu = div({class: tables.cell_editor_completion_menu})
+    this._menu.id = unique_id()
     this._menu.setAttribute("popover", "manual")
     this._menu.setAttribute("role", "listbox")
+    this._toggle.setAttribute("aria-controls", this._menu.id)
     this._menu.addEventListener("pointerdown", (event) => event.preventDefault())
+    this._menu.addEventListener("mouseover", (event) => {
+      const target = event.target
+      if (target instanceof HTMLElement && target.parentElement == this._menu && target.getAttribute("role") == "option") {
+        this._bump_hover([...this._menu.children].indexOf(target))
+      }
+    })
     this._menu.addEventListener("click", (event) => {
       const target = event.target
-      if (target instanceof HTMLElement && target.parentElement == this._menu) {
+      if (target instanceof HTMLElement && target.parentElement == this._menu && target.getAttribute("role") == "option") {
         this._select_completion(target.textContent)
       }
     })
@@ -201,13 +216,16 @@ export class StringEditorView extends CellEditorView {
 
     this._update_completions(this.model.completions_url == null ? this.model.completions : [])
     this.inputEl.addEventListener("input", () => {
-      this._menu_requested = true
+      this._menu_requested = this._has_completions()
       void this._refresh_completions()
     })
     this.inputEl.addEventListener("keydown", (event) => {
       switch (event.key) {
         case "ArrowDown":
         case "ArrowUp": {
+          if (!this._has_completions()) {
+            break
+          }
           this._menu_requested = true
           this._sync_menu()
           this._bump_hover(this._hover_index + (event.key == "ArrowDown" ? 1 : -1))
@@ -224,7 +242,7 @@ export class StringEditorView extends CellEditorView {
           break
         }
         case "Escape": {
-          if (this._menu_requested) {
+          if (this._menu.matches(":popover-open")) {
             this._menu_requested = false
             this._sync_menu()
             event.stopImmediatePropagation()
@@ -237,6 +255,8 @@ export class StringEditorView extends CellEditorView {
       this._menu_requested = false
       this._sync_menu()
     })
+    window.addEventListener("scroll", () => this._sync_menu(), {capture: true, signal: this.abort_signal})
+    window.addEventListener("resize", () => this._sync_menu(), {signal: this.abort_signal})
     this.connect(this.model.properties.completions.change, () => {
       if (this.model.completions_url == null) {
         void this._refresh_completions()
@@ -259,10 +279,30 @@ export class StringEditorView extends CellEditorView {
     super.remove()
   }
 
+  override hide(): void {
+    this._hidden = true
+    this._sync_menu()
+  }
+
+  override show(): void {
+    this._hidden = false
+    this._sync_menu()
+  }
+
+  override position(): void {
+    this._sync_menu()
+  }
+
+  protected _has_completions(): boolean {
+    return this.model.completions_url != null || this.model.completions.length != 0
+  }
+
   protected _update_completions(completions: string[]): void {
+    this._loading = false
     this._completions = completions
     this._hover_index = -1
-    this._menu.replaceChildren(...completions.map((value) => div({role: "option"}, value)))
+    this.inputEl.removeAttribute("aria-activedescendant")
+    this._menu.replaceChildren(...completions.map((value) => div({role: "option", id: unique_id()}, value)))
     this._sync_menu()
   }
 
@@ -271,6 +311,7 @@ export class StringEditorView extends CellEditorView {
     this._menu_requested = false
     this._sync_menu()
     this.inputEl.focus()
+    void this._refresh_completions()
   }
 
   protected _bump_hover(index: number): void {
@@ -278,13 +319,30 @@ export class StringEditorView extends CellEditorView {
     if (n != 0) {
       this._hover_index = clamp(index, 0, n - 1)
       for (let i = 0; i < n; i++) {
-        this._menu.children[i].classList.toggle(tables.cell_editor_completion_active, i == this._hover_index)
+        const option = this._menu.children[i]
+        const selected = i == this._hover_index
+        option.classList.toggle(tables.cell_editor_completion_active, selected)
+        option.setAttribute("aria-selected", `${selected}`)
       }
+      const selected = this._menu.children[this._hover_index]
+      this.inputEl.setAttribute("aria-activedescendant", selected.id)
+      selected.scrollIntoView({block: "nearest"})
     }
   }
 
   protected _sync_menu(): void {
-    if (this._menu_requested && this._completions.length != 0) {
+    const has_completions = this._has_completions()
+    this._toggle.hidden = !has_completions
+    if (has_completions) {
+      this.inputEl.setAttribute("role", "combobox")
+      this.inputEl.setAttribute("aria-autocomplete", "list")
+      this.inputEl.setAttribute("aria-controls", this._menu.id)
+    } else {
+      this.inputEl.removeAttribute("role")
+      this.inputEl.removeAttribute("aria-autocomplete")
+      this.inputEl.removeAttribute("aria-controls")
+    }
+    if (!this._hidden && this._menu_requested && (this._loading || this._completions.length != 0)) {
       const rect = this.inputEl.getBoundingClientRect()
       this._menu.style.left = `${rect.left}px`
       this._menu.style.top = `${rect.bottom}px`
@@ -295,7 +353,13 @@ export class StringEditorView extends CellEditorView {
     } else if (this._menu.matches(":popover-open")) {
       this._menu.hidePopover()
     }
-    this._toggle.setAttribute("aria-expanded", `${this._menu.matches(":popover-open")}`)
+    const expanded = `${this._menu.matches(":popover-open")}`
+    this._toggle.setAttribute("aria-expanded", expanded)
+    if (has_completions) {
+      this.inputEl.setAttribute("aria-expanded", expanded)
+    } else {
+      this.inputEl.removeAttribute("aria-expanded")
+    }
   }
 
   protected async _refresh_completions(): Promise<void> {
@@ -306,7 +370,12 @@ export class StringEditorView extends CellEditorView {
       this._update_completions(this.model.completions.filter((value) => value.toLowerCase().includes(term)))
       return
     }
-    this._update_completions([])
+    this._loading = true
+    this._completions = []
+    this._hover_index = -1
+    this.inputEl.removeAttribute("aria-activedescendant")
+    this._menu.replaceChildren(div({role: "status"}, "Loading…"))
+    this._sync_menu()
     const request = new AbortController()
     this._request = request
     try {

@@ -108,11 +108,18 @@ describe("AutocompleteInput", () => {
       }
       const obj = AutocompleteInput.create({completions_url: "/complete", min_characters: 1})
       const {view} = await display(obj, [500, 300])
+      view.input_el.focus()
       view.input_el.value = "r"
       view.input_el.dispatchEvent(new Event("input", {bubbles: true}))
       await new Promise((resolve) => setTimeout(resolve, 50))
       expect(requests).to.be.equal(1)
       expect(view.shadow_el.textContent.includes("remote result")).to.be.true
+      const item = [...view.shadow_el.querySelectorAll("div")].find((el) => el.textContent == "remote result" && el.children.length == 0)!
+      item.dispatchEvent(new PointerEvent("pointerdown", {bubbles: true}))
+      item.click()
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect(obj.value).to.be.equal("remote result")
+      expect(requests).to.be.equal(1)
     } finally {
       globalThis.fetch = original_fetch
     }
