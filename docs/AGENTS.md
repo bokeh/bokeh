@@ -38,9 +38,9 @@ The CI of a pull request builds HTML only, so it does not catch a broken Markdow
 
 ## Release notes
 
-The core team writes the release notes, see the note at the end of "Writing models and properties help" in `docs/bokeh/source/docs/dev_guide/documentation.rst`. Do not edit the files in `docs/bokeh/source/docs/releases` unless the contributor or a maintainer asks. If the contributor is a maintainer, ask whether to add the entry to the file directly.
-
-- For a new feature or an API change, propose the text of an entry in the pull request description. This is the "release document entry" item of the checklist.
+- For a new feature or an API change, add an entry to the release notes in the same pull request. This is the "release document entry" item of the checklist.
+- The files are in `docs/bokeh/source/docs/releases`, one per version. Use the file of the upcoming version, which the default branch is named after. Put the entry in the section that fits, and write it like its neighbors.
+- The core team edits and revises these files as part of release management, see the note at the end of "Writing models and properties help" in `docs/bokeh/source/docs/dev_guide/documentation.rst`.
 - A new feature also needs a place in the user guide and an example. See [examples/AGENTS.md](../examples/AGENTS.md).
 
 ## A new public model

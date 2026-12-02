@@ -42,7 +42,7 @@ In every case:
 
 - Open the pull request as a draft when it is not ready, for example while baselines are missing.
 - If CI fails, read the log of the failed job before you change anything.
-- For a new feature or an API change, propose a release note in the description. See [docs/AGENTS.md](../docs/AGENTS.md).
+- A new feature or an API change needs a release note in the same pull request. See [docs/AGENTS.md](../docs/AGENTS.md).
 - Answer review comments with changes to the code. Do not write the replies for the contributor.
 - Do not mark the pull request as ready. That is the contributor's step.
 

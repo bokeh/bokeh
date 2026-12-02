@@ -44,7 +44,7 @@ Check the issue first: `gh issue view <number> -R bokeh/bokeh --json state,label
 - When you fix a pattern, search for its other occurrences and fix them too, or say why not.
 - Add or update tests with every code change. See [tests/AGENTS.md](tests/AGENTS.md).
 - A change to a model or property in Python needs the matching change in BokehJS, and the reverse.
-- For a new feature or an API change, propose a release note in the pull request. See [docs/AGENTS.md](docs/AGENTS.md).
+- A new feature or an API change needs a release note in the same pull request. See [docs/AGENTS.md](docs/AGENTS.md).
 - Comments explain why, not what. Do not add comments that narrate your change or restate the code.
 - Review `git status` and the whole diff before each commit. Stage only what the change needs. No scratch files, and no lockfile changes you did not intend.
 
