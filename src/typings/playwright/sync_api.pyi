@@ -2,6 +2,10 @@ from __future__ import annotations
 
 from typing import Any, TypedDict
 
+class Error(Exception): ...
+
+class TimeoutError(Error): ...
+
 class ViewportSize(TypedDict):
     width: int
     height: int
@@ -25,6 +29,12 @@ class PlaywrightContextManager:
 class Browser:
     def close(self) -> None: ...
     def is_connected(self) -> bool: ...
+    def new_context(
+        self,
+        *,
+        device_scale_factor: float | None = None,
+        viewport: ViewportSize | None = None,
+    ) -> BrowserContext: ...
     def new_page(self) -> Page: ...
 
 class BrowserContext:
