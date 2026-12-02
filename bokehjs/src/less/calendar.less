@@ -1,0 +1,223 @@
+@import "./_mixins.less";
+
+// Sizes are large enough for touch input.
+.bk-calendar {
+  --day-size: 36px;
+
+  display: inline-flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+
+  font-size: var(--font-size);
+  color: var(--inherit-color);
+  background-color: var(--background-color);
+  .no-user-select();
+}
+
+.bk-header {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.bk-month {
+  flex: 1;
+  text-align: center;
+  font-weight: bold;
+}
+
+.bk-nav {
+  width: var(--day-size);
+  height: var(--day-size);
+  padding: 0;
+  border: 0;
+  border-radius: var(--border-radius);
+  background-color: transparent;
+  cursor: pointer;
+
+  &::before {
+    content: "";
+    display: block;
+    width: 16px;
+    height: 16px;
+    margin: auto;
+  }
+
+  &:hover {
+    background-color: var(--surface-background-color);
+  }
+}
+
+.bk-prev::before {
+  .icon-mask(var(--bokeh-icon-chevron-left), var(--inherit-color));
+}
+
+.bk-next::before {
+  .icon-mask(var(--bokeh-icon-chevron-right), var(--inherit-color));
+}
+
+.bk-days {
+  display: flex;
+  flex-direction: column;
+}
+
+.bk-weekdays, .bk-week {
+  display: grid;
+  grid-template-columns: repeat(7, var(--day-size));
+}
+
+.bk-weekday {
+  text-align: center;
+  font-size: 0.85em;
+  color: var(--placeholder-color);
+}
+
+.bk-day {
+  height: var(--day-size);
+  padding: 0;
+  border: var(--border-width) var(--border-style) transparent;
+  border-radius: var(--border-radius);
+  background-color: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+
+  &:hover {
+    background-color: var(--surface-background-color);
+  }
+
+  &:focus-visible {
+    outline: var(--outline);
+    outline-offset: -2px;
+  }
+
+  &.bk-other-month {
+    color: var(--placeholder-color);
+  }
+
+  &.bk-today {
+    border-color: var(--border-color);
+  }
+
+  &.bk-in-range {
+    border-radius: 0;
+    background-color: var(--surface-background-color);
+  }
+
+  &.bk-selected {
+    background-color: var(--primary-color);
+    color: var(--inverted-color);
+  }
+
+  &.bk-range-start:not(.bk-range-end) {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  &.bk-range-end:not(.bk-range-start) {
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+  }
+
+  &[aria-disabled="true"] {
+    color: var(--disabled-color);
+    background-color: transparent;
+    text-decoration: line-through;
+    cursor: not-allowed;
+  }
+}
+
+.bk-time {
+  --field-width: 44px;
+
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px;
+
+  font-size: var(--font-size);
+  color: var(--inherit-color);
+  background-color: var(--background-color);
+}
+
+.bk-field {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: var(--field-width);
+}
+
+.bk-value {
+  width: 100%;
+  height: var(--day-size, 36px);
+  padding: 0;
+  border: var(--border);
+  border-radius: var(--border-radius);
+  background-color: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 1.2em;
+  text-align: center;
+
+  &:focus {
+    outline: 0;
+    border-color: var(--input-focus-border-color);
+  }
+}
+
+.bk-step {
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--border-radius);
+  background-color: transparent;
+  cursor: pointer;
+
+  &::before {
+    content: "";
+    display: block;
+    width: 14px;
+    height: 14px;
+    margin: auto;
+  }
+
+  &:hover:not(:disabled) {
+    background-color: var(--surface-background-color);
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+  }
+}
+
+.bk-up::before {
+  .icon-mask(var(--bokeh-icon-chevron-up), var(--inherit-color));
+}
+
+.bk-down::before {
+  .icon-mask(var(--bokeh-icon-chevron-down), var(--inherit-color));
+}
+
+.bk-separator {
+  font-size: 1.2em;
+  font-weight: bold;
+}
+
+.bk-meridiem {
+  height: var(--day-size, 36px);
+  min-width: var(--field-width);
+  border: var(--border);
+  border-radius: var(--border-radius);
+  background-color: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background-color: var(--surface-background-color);
+  }
+}
