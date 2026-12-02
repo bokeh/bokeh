@@ -6,6 +6,7 @@ import type * as p from "core/properties"
 import {bind} from "core/class"
 import {take} from "core/util/iterator"
 import {clamp} from "core/util/math"
+import {is_equal} from "core/util/eq"
 import {Enum} from "core/kinds"
 import type {Infer} from "core/kinds"
 
@@ -110,8 +111,9 @@ export class AutocompleteInputView extends TextInputView {
 
   protected _commit(input_value: string): void {
     const completions = this._completions.value
-    if (this._open.value && completions.length > 0) {
-      this._select(completions[this._hover_index.value])
+    const completion = completions[this._hover_index.value] as string | undefined
+    if (this._open.value && completion != null) {
+      this._select(completion)
     } else if (!this.values.restrict) {
       this.model.value = input_value
     }
@@ -163,7 +165,10 @@ export class AutocompleteInputView extends TextInputView {
     const {max_completions} = this.model
     const completions = this.compute_completions(value)
     const selected_completions = max_completions != null ? [...take(completions, max_completions)] : completions
-    this._completions.value = selected_completions
+    if (!is_equal(selected_completions, this._completions.peek())) {
+      this._completions.value = selected_completions
+      this._hover_index.value = 0 // the hovered completion may be gone
+    }
 
     if (selected_completions.length == 0) {
       this._hide_menu()
