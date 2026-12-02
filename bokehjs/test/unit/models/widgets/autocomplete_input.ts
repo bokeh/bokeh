@@ -5,12 +5,13 @@ import {AutocompleteInput} from "@bokehjs/models/widgets"
 import {ValueSubmit} from "@bokehjs/core/bokeh_events"
 
 describe("AutocompleteInput", () => {
-  it("shows local completions on a focusin event", async () => {
-    const obj = AutocompleteInput.create({completions: ["aaa", "aab"], min_characters: 0})
+  it("updates local completions before arrow navigation", async () => {
+    const obj = AutocompleteInput.create({completions: ["aaa", "aab", "aac"], min_characters: 0})
     const {view} = await display(obj, [500, 300])
     view.input_el.dispatchEvent(new FocusEvent("focusin"))
-    await new Promise((resolve) => setTimeout(resolve, 0))
-    expect(view.shadow_el.textContent.includes("aaa")).to.be.true
+    view.input_el.dispatchEvent(new KeyboardEvent("keyup", {key: "ArrowDown"}))
+    view.input_el.dispatchEvent(new KeyboardEvent("keyup", {key: "ArrowDown"}))
+    expect(view.shadow_el.querySelector(".bk-menu > .bk-active")?.textContent).to.be.equal("aac")
   })
 
   it("should support search_strategy='starts_with'", async () => {

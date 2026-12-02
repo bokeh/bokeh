@@ -32,13 +32,13 @@ export class AutocompleteInputView extends TextInputView {
     super.connect_signals()
     this.on_change(this.model.properties.completions, () => {
       if (this.model.completions_url == null && this.shadow_el.activeElement == this.input_el) {
-        void this._toggle_menu()
+        this._toggle_menu()
       }
     })
     this.on_change(this.model.properties.completions_url, () => {
       this._request?.abort()
       if (this.shadow_el.activeElement == this.input_el) {
-        void this._toggle_menu()
+        this._toggle_menu()
       }
     })
   }
@@ -51,7 +51,7 @@ export class AutocompleteInputView extends TextInputView {
   override change_input_value(): void {
     super.change_input_value()
     if (!this._selecting) {
-      void this._toggle_menu()
+      this._toggle_menu()
     }
   }
 
@@ -61,7 +61,7 @@ export class AutocompleteInputView extends TextInputView {
 
   override render(): void {
     super.render()
-    this.input_el.addEventListener("focusin", () => void this._toggle_menu())
+    this.input_el.addEventListener("focusin", () => this._toggle_menu())
 
     this.menu = div({class: [dropdown.menu, dropdown.below]})
     this.menu.addEventListener("pointerdown", (event) => event.preventDefault())
@@ -119,7 +119,7 @@ export class AutocompleteInputView extends TextInputView {
     return completions
   }
 
-  protected async _toggle_menu(): Promise<void> {
+  protected _toggle_menu(): void {
     const {value} = this.input_el
 
     this._request?.abort()
@@ -131,26 +131,30 @@ export class AutocompleteInputView extends TextInputView {
     }
 
     const {completions_url} = this.model
-    const request = completions_url != null ? new AbortController() : null
-    const completions: string[] = await (async () => {
-      if (completions_url == null || request == null) {
-        return this.compute_completions(value)
-      }
+    if (completions_url == null) {
+      this._display_completions(this.compute_completions(value))
+    } else {
+      const request = new AbortController()
       this._request = request
       this._hide_menu()
-      try {
-        return await fetch_completions(completions_url, value, request.signal)
-      } catch (error) {
-        if (!request.signal.aborted) {
-          console.warn(error)
-        }
-        return []
-      }
-    })()
-
-    if (request?.signal.aborted == true || value != this.input_el.value || (request != null && this.shadow_el.activeElement != this.input_el)) {
-      return
+      void this._fetch_completions(completions_url, value, request)
     }
+  }
+
+  protected async _fetch_completions(url: string, value: string, request: AbortController): Promise<void> {
+    try {
+      const completions = await fetch_completions(url, value, request.signal)
+      if (!request.signal.aborted && value == this.input_el.value && this.shadow_el.activeElement == this.input_el) {
+        this._display_completions(completions)
+      }
+    } catch (error) {
+      if (!request.signal.aborted) {
+        console.warn(error)
+      }
+    }
+  }
+
+  protected _display_completions(completions: string[]): void {
     this._update_completions(completions)
 
     if (completions.length == 0) {
