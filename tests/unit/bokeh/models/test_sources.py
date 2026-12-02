@@ -1060,6 +1060,15 @@ class TestColumnDataSourcePandas:
                                                 c=np.array([30, 31, 32]),
                                                 index=np.array([0, 0, 1])))
 
+    @pytest.mark.parametrize("dtype", ["Int64", "category"])
+    def test_stream_to_ds_created_from_df_with_extension_dtype(self, dtype: str) -> None:
+        # https://github.com/bokeh/bokeh/issues/10904
+        data = pd.DataFrame(dict(a=[1, 2, 3], b=[1, 2, 3])).astype({"b": dtype})
+        ds = bms.ColumnDataSource(data)
+        ds.stream(dict(index=[3], a=[4], b=[4]))
+        assert isinstance(ds.data["b"], np.ndarray)
+        assert list(ds.data["b"]) == [1, 2, 3, 4]
+
     def test__df_index_name_with_named_index(self) -> None:
         df = pd.DataFrame(dict(a=[10], b=[20], c=[30])).set_index('c')
         assert bms.ColumnDataSource._df_index_name(df) == "c"
