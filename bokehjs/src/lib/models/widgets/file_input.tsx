@@ -210,13 +210,18 @@ export class FileInputView extends InputWidgetView {
 
   @bind
   protected _drag_over(event: TargetedDragEvent<HTMLDivElement>): void {
-    const has_files = event.dataTransfer?.types.includes("Files") ?? false
-    if (has_files && this._can_drop) {
-      event.preventDefault()
-      if (event.dataTransfer != null) {
-        event.dataTransfer.dropEffect = "copy"
-      }
+    const {dataTransfer} = event
+    if (dataTransfer == null || !dataTransfer.types.includes("Files")) {
+      return
+    }
+    // Always handle dragged files, otherwise dropping them would make the
+    // browser open them in place of the page.
+    event.preventDefault()
+    if (this._can_drop) {
+      dataTransfer.dropEffect = "copy"
       this._dragging.value = true
+    } else {
+      dataTransfer.dropEffect = "none"
     }
   }
 
@@ -232,10 +237,13 @@ export class FileInputView extends InputWidgetView {
   protected _drop(event: TargetedDragEvent<HTMLDivElement>): void {
     this._dragging.value = false
     const {dataTransfer} = event
-    if (dataTransfer == null || !this._can_drop) {
+    if (dataTransfer == null || !dataTransfer.types.includes("Files")) {
       return
     }
     event.preventDefault()
+    if (!this._can_drop) {
+      return
+    }
     // Dropped directories are listed among files, but can't be read.
     const files = [...dataTransfer.items]
       .filter((item) => item.kind == "file" && !(item.webkitGetAsEntry()?.isDirectory ?? false))
@@ -275,19 +283,22 @@ export class FileInputView extends InputWidgetView {
   }
 
   /**
-   * Loads files into the model. Files that can't be read are skipped.
+   * Loads files into the model. In `directory` mode, only files matching `accept`
+   * are loaded, because the file picker doesn't filter a directory's files. Files
+   * that can't be read are skipped.
    */
   async load_files(files: FileList): Promise<void> {
     const values: string[] = []
     const filenames: string[] = []
     const mime_types: string[] = []
     const {directory, multiple} = this.model
-    const accept = (() => {
-      const {accept} = this.model
-      return isString(accept) ? accept : accept.join(",")
-    })()
+    const accept = this.computed_accept.peek()
 
     for (const file of files) {
+      if (directory && !accepts(file, accept)) {
+        continue
+      }
+
       let data_url: string
       try {
         data_url = await this._read_file(file)
@@ -295,20 +306,11 @@ export class FileInputView extends InputWidgetView {
         logger.warn(`unable to read '${file.name}': ${error}`)
         continue
       }
-      const [, mime_type="",, value=""] = data_url.split(/[:;,]/, 4)
 
-      if (directory) {
-        const ext = file.name.split(".").pop()
-        if ((accept.length > 0 && isString(ext)) ? accept.includes(`.${ext}`) : true) {
-          filenames.push(file.webkitRelativePath)
-          values.push(value)
-          mime_types.push(mime_type)
-        }
-      } else {
-        filenames.push(file.name)
-        values.push(value)
-        mime_types.push(mime_type)
-      }
+      const [, mime_type="",, value=""] = data_url.split(/[:;,]/, 4)
+      filenames.push(directory ? file.webkitRelativePath : file.name)
+      values.push(value)
+      mime_types.push(mime_type)
     }
 
     const [value, filename, mime_type] = (() =>{

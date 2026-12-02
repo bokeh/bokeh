@@ -366,4 +366,33 @@ describe("FileInputView", () => {
     expect(model.filename).to.be.equal(["foo.txt", "bar.txt"])
     expect(model.value).to.be.equal([btoa("foo"), btoa("bar")])
   })
+
+  it("should match directory's files against accept by extension, ignoring case", async () => {
+    const model = FileInput.create({directory: true, accept: ".json, image/*"})
+    const {view} = await display(model, null)
+
+    const files = ["a.js", "b.json", "C.JSON", "d.png"].map((name) => {
+      const file = new File([name], name, {type: name.endsWith(".png") ? "image/png" : ""})
+      Object.defineProperty(file, "webkitRelativePath", {value: `subdir/${name}`})
+      return file
+    })
+    await view.load_files(file_list(...files))
+    expect(model.filename).to.be.equal(["subdir/b.json", "subdir/C.JSON", "subdir/d.png"])
+  })
+
+  it("should prevent dropping files when it can't load them", async () => {
+    const model = FileInput.create({directory: true})
+    const {view} = await display(model, null)
+    const file_el = view.shadow_el.querySelector(".bk-file")
+    expect_not_null(file_el)
+
+    const dataTransfer = new DataTransfer()
+    dataTransfer.items.add(new File(["foo"], "foo.txt"))
+    const event = new DragEvent("dragover", {dataTransfer, bubbles: true, cancelable: true})
+    file_el.dispatchEvent(event)
+    await view.ready
+    expect(event.defaultPrevented).to.be.true // so that the browser doesn't open the file
+    expect(dataTransfer.dropEffect).to.be.equal("none")
+    expect(file_el.classList.contains("bk-dragging")).to.be.false
+  })
 })
