@@ -91,6 +91,20 @@ New features
   their labels and grid lines at the same location are hovered over together,
   across all axes and grids along the same dimension and using the same
   ranges (:bokeh-issue:`15872`).
+* Redesigned input widgets as virtual DOM components with a shared layout
+  (:bokeh-pull:`15025`). All input widgets now support ``prefix`` and
+  ``suffix``.
+* Reimplemented :class:`~bokeh.models.MultiChoice` without Choices.js
+  (:bokeh-issue:`15738`). Use ``hide_selected=False`` to list selected options
+  with a checkmark in the menu.
+* :class:`~bokeh.models.FileInput` now looks like a text input showing the
+  chosen files, and accepts files dropped onto it.
+* Widgets and layouts are disabled when any of their ancestors (e.g. a
+  :class:`~bokeh.models.GroupBox`) is disabled. This now includes sliders and
+  checkbox and radio groups.
+* Inline extensions (``__implementation__``) can import the preact packages
+  exported by BokehJS, e.g. ``preact``, ``preact/hooks`` and
+  ``@preact/signals``.
 
 Removals
 --------
@@ -232,6 +246,10 @@ Removals
   text, escape it first, e.g.
   ``HTML(html=html.escape(content), style={"display": "inline"})``. This
   renders the text in an additional wrapper element (:bokeh-pull:`15749`).
+
+* BokehJS no longer depends on Choices.js. Custom stylesheets that target
+  ``.choices__*`` classes must be updated to target the new ``MultiChoice``
+  elements. In BokehJS, ``MultiChoiceView.choice_el`` was removed.
 
 API changes
 -----------
@@ -396,6 +414,30 @@ API changes
   ``Model.user_data`` instead. Tests that spy on or stub methods of model
   instances (e.g. with ``sinon.spy(model, "method")``) have to do that on
   the prototype instead (:bokeh-issue:`15906`).
+* ``MultiChoice.search_option_limit=None`` now means no limit (previously at
+  most 4 options were listed), and searching matches substrings of labels,
+  ignoring case, instead of fuzzy matching.
+* ``NumericInput`` warns about invalid bounds (``low > high``) instead of
+  raising an error, and keeps ``value`` within bounds even when not displayed.
+* In BokehJS, input widgets render with virtual DOM (:bokeh-pull:`15025`).
+  This only affects extensions and custom stylesheets:
+
+  - Views derived from ``InputWidgetView`` implement ``component()`` and use
+    ``_input_layout()`` to render the title, the description and a box with
+    prefix and suffix, in place of ``render()``, ``input_el``, ``title_el``
+    and ``group_el``. See ``examples/advanced/extensions/ion_range_slider.ts``.
+  - Input boxes consist of ``.bk-outer``, ``.bk-prefix``, ``.bk-inner`` and
+    ``.bk-suffix`` elements, and ``.bk-input`` no longer has a border or a
+    background, so style the box via ``.bk-outer``.
+  - The ``models/widgets/multiselect`` module was renamed to
+    ``models/widgets/multi_select``.
+* In BokehJS, the ``disabled`` signal of ``LayoutDOMView`` was removed. Use
+  ``DOMView.is_disabled``, a preact signal which also accounts for disabled
+  ancestors. Views define their own disabled state by overriding
+  ``is_self_disabled``.
+* In BokehJS, ``DOMView.effect()`` registers a preact effect that is disposed
+  with the view, and ``View.nearest_parent()`` finds the nearest ancestor view
+  matching a predicate.
 
 Bug fixes
 ---------
@@ -430,3 +472,9 @@ Bug fixes
 * Fixed ``background_fill_*`` and ``background_hatch_*`` of axes with
   ``fixed_location`` having no effect, and such axes not reporting
   ``AxisClick`` events (:bokeh-issue:`15871`).
+* Fixed ``PasswordInput``'s toggle icon being misaligned when ``title`` is
+  set (:bokeh-issue:`14739`).
+* Fixed the text area of a resizable ``TextAreaInput`` not following the size
+  of the widget.
+* Fixed a ``Tooltip`` description of an input widget ignoring its ``target``
+  when it was set after the widget was rendered.
