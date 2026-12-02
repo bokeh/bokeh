@@ -92,6 +92,9 @@ New features
   across all axes and grids along the same dimension and using the same
   ranges (:bokeh-issue:`15872`).
 
+* Added ``figure.quiver()`` for plotting vector fields from positions and
+  vector components (:bokeh-issue:`15522`).
+
 Removals
 --------
 
