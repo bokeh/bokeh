@@ -601,7 +601,6 @@ export abstract class AxisView extends GuideRendererView {
     const labels            = this.compute_labels(coords[this.dimension])
     const orient            = this.model.major_label_orientation
     const standoff          = extents.tick + this.model.major_label_standoff
-    const visuals           = this.visuals.major_label_text
     const correction_policy = this.model.axis_label_correction_policy
 
     this._draw_oriented_labels(ctx, labels, coords, orient, standoff, this.major_label_style, correction_policy)
