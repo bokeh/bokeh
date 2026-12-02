@@ -29,6 +29,8 @@ import {ScatterMarking} from "../graphics/scatter_marking"
 import {path_length} from "../glyphs/marked_path"
 import type {PathSegment} from "../glyphs/marked_path"
 
+const {sqrt} = Math
+
 type EdgeGlyph = MultiLine | Patches | Segment | Bezier
 type NodeRenderer = GlyphRendererWithSource<XYGlyph, IndexedDataSource>
 type EdgeRenderer = GlyphRendererWithSource<EdgeGlyph, IndexedDataSource>
@@ -97,7 +99,7 @@ export class GraphRendererView extends DataRendererView {
       }
       const discriminant = b*b - 4*a*c
       if (discriminant >= 0) {
-        const t = (-b + Math.sqrt(discriminant))/(2*a)
+        const t = (-b + sqrt(discriminant))/(2*a)
         if (t >= 0 && t <= 1) {
           return distance + t*segment.length
         }

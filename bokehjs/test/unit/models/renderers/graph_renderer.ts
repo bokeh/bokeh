@@ -92,12 +92,12 @@ describe("GraphRenderer", () => {
       const sy = glyph.sy[0]
       return [{index: 0, sx0, sy0: sy, sx1, sy1: sy, length: sx1 - sx0, move: true}]
     }
-    expect(Math.abs(graph_view.node_boundary_inset(0, "end", path()) - 15) < 1e-6).to.be.equal(true)
+    expect(abs(graph_view.node_boundary_inset(0, "end", path()) - 15) < 1e-6).to.be.equal(true)
 
     nodes.records = [{index: "A", size: 20}, {index: "C", size: 50}]
     edges.records = [{start: "A", end: "C"}]
     await view.ready
-    expect(Math.abs(graph_view.node_boundary_inset(0, "end", path()) - 25) < 1e-6).to.be.equal(true)
+    expect(abs(graph_view.node_boundary_inset(0, "end", path()) - 25) < 1e-6).to.be.equal(true)
   })
   it("tracks data-unit circle boundaries when the range changes", async () => {
     const source = GraphDataSource.create({nodes: [0, 1], edges: [[0, 1]]})
@@ -117,13 +117,13 @@ describe("GraphRenderer", () => {
       return [{index: 0, sx0, sy0: sy, sx1, sy1: sy, length: sx1 - sx0, move: true}]
     }
     const first = graph_view.node_boundary_inset(0, "start", segments())
-    expect(Math.abs(first - glyph.sradius[0]) < 1e-6).to.be.equal(true)
+    expect(abs(first - glyph.sradius[0]) < 1e-6).to.be.equal(true)
 
     x_range.start = -1
     x_range.end = 2
     await view.ready
     const second = graph_view.node_boundary_inset(0, "start", segments())
-    expect(Math.abs(second - glyph.sradius[0]) < 1e-6).to.be.equal(true)
+    expect(abs(second - glyph.sradius[0]) < 1e-6).to.be.equal(true)
     expect(second < first).to.be.equal(true)
   })
   it("clips directed edges using current node sizes", async () => {
@@ -143,8 +143,8 @@ describe("GraphRenderer", () => {
     const sy = glyph.sy[0]
     const segments = [{index: 0, sx0, sy0: sy, sx1, sy1: sy, length: sx1 - sx0, move: true}]
 
-    expect(Math.abs(graph_view.node_boundary_inset(0, "start", segments) - 10) < 1e-6).to.be.equal(true)
-    expect(Math.abs(graph_view.node_boundary_inset(0, "end", segments) - 20) < 1e-6).to.be.equal(true)
+    expect(abs(graph_view.node_boundary_inset(0, "start", segments) - 10) < 1e-6).to.be.equal(true)
+    expect(abs(graph_view.node_boundary_inset(0, "end", segments) - 20) < 1e-6).to.be.equal(true)
     const edge_view = graph_view.edge_view.glyph
     expect(edge_view.hit_test({type: "point", sx: sx0, sy})?.indices).to.be.equal([])
     expect(edge_view.hit_test({type: "point", sx: (sx0 + sx1)/2, sy})?.indices).to.be.equal([0])
@@ -152,15 +152,15 @@ describe("GraphRenderer", () => {
 
     nodes.data = {index: [0, 1], size: [30, 50]}
     await view.ready
-    expect(Math.abs(graph_view.node_boundary_inset(0, "start", segments) - 15) < 1e-6).to.be.equal(true)
-    expect(Math.abs(graph_view.node_boundary_inset(0, "end", segments) - 25) < 1e-6).to.be.equal(true)
+    expect(abs(graph_view.node_boundary_inset(0, "start", segments) - 15) < 1e-6).to.be.equal(true)
+    expect(abs(graph_view.node_boundary_inset(0, "end", segments) - 25) < 1e-6).to.be.equal(true)
 
     const bend = [
       {index: 0, sx0, sy0: sy, sx1: sx0, sy1: sy + 30, length: 30, move: true},
-      {index: 1, sx0, sy0: sy + 30, sx1, sy1: sy, length: Math.hypot(sx1 - sx0, 30), move: false},
+      {index: 1, sx0, sy0: sy + 30, sx1, sy1: sy, length: hypot(sx1 - sx0, 30), move: false},
     ]
-    expect(Math.abs(graph_view.node_boundary_inset(0, "start", bend) - 15) < 1e-6).to.be.equal(true)
-    expect(Math.abs(graph_view.node_boundary_inset(0, "end", bend) - 25) < 1e-6).to.be.equal(true)
+    expect(abs(graph_view.node_boundary_inset(0, "start", bend) - 15) < 1e-6).to.be.equal(true)
+    expect(abs(graph_view.node_boundary_inset(0, "end", bend) - 25) < 1e-6).to.be.equal(true)
 
     nodes.data = {index: [0, 1], size: [sx1 - sx0, sx1 - sx0]}
     await view.ready
