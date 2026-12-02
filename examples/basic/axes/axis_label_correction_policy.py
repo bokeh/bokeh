@@ -38,28 +38,28 @@ x_axis_orientation = Select(
     options=x_orientations,
     value=str(p.xaxis.major_label_orientation),
 )
-x_axis_orientation.js_on_change("value", CustomJS(args=dict(other=p.xaxis[0]), code=custom_js_str))
+x_axis_orientation.js_on_change("value", CustomJS(args=dict(other=p.xaxis), code=custom_js_str))
 
 x_correction_policy = Select(
     title="X-Axis label correction policy",
     options=policies,
     value=p.xaxis.axis_label_correction_policy,
 )
-x_correction_policy.js_link("value", p.xaxis[0], "axis_label_correction_policy")
+x_correction_policy.js_link("value", p.xaxis, "axis_label_correction_policy")
 
 y_axis_orientation = Select(
     title="Y-Axis label orientation",
     options=y_orientations,
     value=str(p.yaxis.major_label_orientation),
 )
-y_axis_orientation.js_on_change("value", CustomJS(args=dict(other=p.yaxis[0]), code=custom_js_str))
+y_axis_orientation.js_on_change("value", CustomJS(args=dict(other=p.yaxis), code=custom_js_str))
 
 y_correction_policy = Select(
     title="Y-Axis label correction policy",
     options=policies,
     value=p.yaxis.axis_label_correction_policy,
 )
-y_correction_policy.js_link("value", p.yaxis[0], "axis_label_correction_policy")
+y_correction_policy.js_link("value", p.yaxis, "axis_label_correction_policy")
 
 c_x = column(x_axis_orientation, x_correction_policy)
 c_y = column(y_axis_orientation, y_correction_policy)
