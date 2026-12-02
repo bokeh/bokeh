@@ -1,6 +1,6 @@
 import {expect, expect_instanceof} from "#framework/assertions"
 import {display, fig} from "#framework/layouts"
-import {restorable} from "#framework/util"
+import {restorable, spy_instance} from "#framework/util"
 import {spy} from "sinon"
 import {RecordDataSource} from "@bokehjs/models/sources/record_data_source"
 import {ColumnDataSource} from "@bokehjs/models/sources/column_data_source"
@@ -156,7 +156,7 @@ describe("IndexedDataSource", () => {
     expect(records.inspected.indices).to.be.equal([2])
     const hover_view = view.owner.get_one(hover)
     {
-      using get_field = restorable(spy(records, "get_field"))
+      using get_field = spy_instance(records, "get_field")
       const content = hover_view._render_tooltips(records, {index: 2} as TooltipVars)
       expect_instanceof(content, Element)
       expect(content.textContent).to.be.equal("gamma (2)")
@@ -248,7 +248,7 @@ describe("IndexedDataSource", () => {
 
   it("should request only glyph fields without materializing unused records", async () => {
     const records = RecordDataSource.create({records: [{x: 1, y: 2, unused: {large: [1, 2, 3]}}]})
-    using get_field = restorable(spy(records, "get_field"))
+    using get_field = spy_instance(records, "get_field")
     const plot = fig([300, 300])
     plot.scatter({source: records, x: {field: "x"}, y: {field: "y"}})
     await display(plot)

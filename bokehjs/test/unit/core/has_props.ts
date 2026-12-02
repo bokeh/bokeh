@@ -292,6 +292,24 @@ describe("core/has_props module", () => {
       expect(() => SubclassWithProps.create({whatever: true} as any)).to.throw(Error, "unknown property SubclassWithProps.whatever")
     })
 
+    it("should not allow adding attributes", () => {
+      const obj = SubclassWithProps.create()
+      expect(Object.isExtensible(obj)).to.be.false
+      expect(() => (obj as any).fooo = 1).to.throw(TypeError, /not extensible/)
+      expect("fooo" in obj).to.be.false
+      obj.foo = 10
+      expect(obj.foo).to.be.equal(10)
+    })
+
+    it("should not allow adding attributes to deserialized models", () => {
+      const resolver = new ModelResolver(default_resolver, [LifecycleModel])
+      const deserializer = new Deserializer(resolver)
+      const decoded = deserializer.decode(new Serializer().encode(LifecycleModel.create()))
+      expect_instanceof(decoded, LifecycleModel)
+      expect(Object.isExtensible(decoded)).to.be.false
+      expect(() => (decoded as any).fooo = 1).to.throw(TypeError, /not extensible/)
+    })
+
     it("should require the factory entry point", () => {
       expect(() => new (EmptyModel as any)()).to.throw(Error, "use EmptyModel.create({...}) instead of new EmptyModel(...)")
     })

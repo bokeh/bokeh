@@ -2,7 +2,7 @@ import * as sinon from "sinon"
 
 import {expect} from "#framework/assertions"
 import {display} from "#framework/layouts"
-import {restorable} from "#framework/util"
+import {restorable, spy_instance} from "#framework/util"
 import {actions, xy} from "#framework/interactive"
 
 import * as dom from "@bokehjs/core/dom"
@@ -378,20 +378,20 @@ describe("ui_event_bus module", () => {
     // check whether the BokehEvent and UIEventBus are correctly triggered.
 
     let dom_stub: sinon.SinonStub
-    let spy_plot: sinon.SinonSpy
+    let spy_plot: sinon.SinonSpy & Disposable
     let spy_uievent: sinon.SinonSpy
 
     before_each(() => {
       dom_stub = sinon.stub(dom, "offset_bbox").returns(new BBox({top: 0, left: 0, width: 600, height: 660}))
       // The BokehEvent that is triggered by the plot
-      spy_plot = sinon.spy(plot_view.model, "trigger_event")
+      spy_plot = spy_instance(plot_view.model, "trigger_event")
       // The event is that triggered on UIEvent for tool interactions
       spy_uievent = sinon.spy(ui_event_bus, "trigger")
     })
 
     after_each(() => {
       dom_stub.restore()
-      spy_plot.restore()
+      spy_plot[Symbol.dispose]()
       spy_uievent.restore()
     })
 

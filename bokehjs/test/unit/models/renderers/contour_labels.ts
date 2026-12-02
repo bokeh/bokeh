@@ -2,7 +2,7 @@ import * as sinon from "sinon"
 
 import {expect, expect_not_null} from "#framework/assertions"
 import {display, fig} from "#framework/layouts"
-import {restorable} from "#framework/util"
+import {restorable, spy_instance} from "#framework/util"
 
 import {assert} from "@bokehjs/core/util/assert"
 import type {CanvasLayer} from "@bokehjs/core/util/canvas"
@@ -54,7 +54,7 @@ describe("Contour labels", () => {
     line.view.filter = filter
     const formatter = PrintfTickFormatter.create({format: "%.2g"})
     const labels = contour.add_labels(null, {formatter})
-    using format = restorable(sinon.spy(formatter, "doFormat"))
+    using format = spy_instance(formatter, "doFormat")
     using paint = restorable(sinon.stub(TextBox.prototype, "paint"))
     const {view} = await display(plot)
     const boxes = () => paint.thisValues as TextBox[]

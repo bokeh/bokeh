@@ -2,7 +2,7 @@ import {ColumnDataSource, ModelResolver, MountError, Plotting, Range1d, index, r
 import type {BokehMount, MountOptions} from "@bokeh/bokehjs"
 import {DocumentMountController, MountController} from "@bokeh/framework"
 import type {BokehModel, BokehRootModel} from "@bokeh/framework"
-import {run_session_test} from "./session"
+import {override_default_view, run_session_test} from "./session"
 import type {SessionRender} from "./session"
 
 declare global {
@@ -292,7 +292,7 @@ async function validate_document_controller_supersession(): Promise<void> {
       await gate
     }
   }
-  Object.defineProperty(stale, "default_view", {value: DelayedPlotView})
+  const restore_view = override_default_view(stale, DelayedPlotView)
   const replacement = Plotting.figure({width: 180, height: 120, tools: [], toolbar_location: null})
   const stale_target = document.createElement("div")
   const replacement_target = document.createElement("div")
@@ -337,6 +337,7 @@ async function validate_document_controller_supersession(): Promise<void> {
     controller.dispose()
     stale_target.remove()
     replacement_target.remove()
+    restore_view()
   }
 }
 

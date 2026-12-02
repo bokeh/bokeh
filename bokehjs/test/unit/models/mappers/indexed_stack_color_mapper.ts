@@ -1,6 +1,6 @@
 import {expect} from "#framework/assertions"
 import {display, fig} from "#framework/layouts"
-import {async_trap, trap} from "#framework/util"
+import {async_trap, trap, spy_instance} from "#framework/util"
 
 import * as sinon from "sinon"
 
@@ -85,7 +85,7 @@ describe("IndexedStackColorMapper module", () => {
     it("should reuse scans when index or scan_together change back", () => {
       const slice_color_mapper = LinearColorMapper.create({palette})
       const mapper = IndexedStackColorMapper.create({slice_color_mapper})
-      const scan = sinon.spy(slice_color_mapper, "_v_scan")
+      using scan = spy_instance(slice_color_mapper, "_v_scan")
       const data = stack()
 
       rgba(mapper, data)
@@ -106,7 +106,7 @@ describe("IndexedStackColorMapper module", () => {
     it("should drop scans of the arrays given to data_changed()", () => {
       const slice_color_mapper = LinearColorMapper.create({palette})
       const mapper = IndexedStackColorMapper.create({slice_color_mapper})
-      const scan = sinon.spy(slice_color_mapper, "_v_scan")
+      using scan = spy_instance(slice_color_mapper, "_v_scan")
       const data = stack()
       const other_data = stack()
 
@@ -124,7 +124,7 @@ describe("IndexedStackColorMapper module", () => {
     it("should drop scans and emit change when slice_color_mapper changes", () => {
       const slice_color_mapper = LinearColorMapper.create({palette})
       const mapper = IndexedStackColorMapper.create({slice_color_mapper})
-      const scan = sinon.spy(slice_color_mapper, "_v_scan")
+      using scan = spy_instance(slice_color_mapper, "_v_scan")
       const change = sinon.spy()
       mapper.change.connect(change)
       const data = stack()
@@ -155,7 +155,7 @@ describe("IndexedStackColorMapper module", () => {
 
       const slice_color_mapper = LinearColorMapper.create({palette, domain: [[domain_renderer, "value"]]})
       const mapper = IndexedStackColorMapper.create({slice_color_mapper})
-      const scan = sinon.spy(slice_color_mapper, "_v_scan")
+      using scan = spy_instance(slice_color_mapper, "_v_scan")
       const data = stack()
 
       rgba(mapper, data)
@@ -176,7 +176,7 @@ describe("IndexedStackColorMapper module", () => {
     it("should log an error and use nan_color when index is out of range", () => {
       const slice_color_mapper = LinearColorMapper.create({palette, nan_color: "pink"})
       const mapper = IndexedStackColorMapper.create({slice_color_mapper, index: 3})
-      const scan = sinon.spy(slice_color_mapper, "_v_scan")
+      using scan = spy_instance(slice_color_mapper, "_v_scan")
 
       let result: number[] = []
       const out = trap(() => result = rgba(mapper, stack()))
@@ -250,12 +250,13 @@ describe("IndexedStackColorMapper module", () => {
       const p = fig([200, 200])
       p.image_stack({image: {field: "image"}, x: 0, y: 0, dw: 1, dh: 1, color_mapper, source})
       const {view} = await display(p)
-      const scan = sinon.spy(slice_color_mapper, "_v_scan")
-      return {view, color_mapper, slice_color_mapper, source, scan}
+      const scan = spy_instance(slice_color_mapper, "_v_scan")
+      return {view, color_mapper, slice_color_mapper, source, scan, [Symbol.dispose]: () => scan[Symbol.dispose]()}
     }
 
     it("should reuse the scans made when it was displayed", async () => {
-      const {view, color_mapper, scan} = await display_image_stack([stack()])
+      using image_stack = await display_image_stack([stack()])
+      const {view, color_mapper, scan} = image_stack
 
       color_mapper.index = 1
       await view.ready
@@ -321,7 +322,8 @@ describe("IndexedStackColorMapper module", () => {
     })
 
     it("should drop scans only of the images that are patched", async () => {
-      const {view, color_mapper, slice_color_mapper, source, scan} = await display_image_stack([stack(), stack()])
+      using image_stack = await display_image_stack([stack(), stack()])
+      const {view, color_mapper, slice_color_mapper, source, scan} = image_stack
 
       source.patch({image: [[[0, 0, 0], [-30]]]})  // in place
       await view.ready

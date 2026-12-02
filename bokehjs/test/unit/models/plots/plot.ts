@@ -2,6 +2,7 @@ import * as sinon from "sinon"
 
 import {expect, expect_not_null} from "#framework/assertions"
 import {display, fig, row} from "#framework/layouts"
+import {spy_instance} from "#framework/util"
 
 import {Document} from "@bokehjs/document"
 import {RootAddedEvent, ModelChangedEvent} from "@bokehjs/document/events"
@@ -237,7 +238,7 @@ describe("Plot module", () => {
       const spy_state = sinon.spy(view.state, "clear")
       const spy_range = sinon.spy(view, "reset_range")
       const spy_selection = sinon.spy(view, "reset_selection")
-      const spy_event = sinon.spy(view.model, "trigger_event")
+      using spy_event = spy_instance(view.model, "trigger_event")
       view.reset()
       expect(spy_state.called).to.be.true
       expect(spy_range.called).to.be.true
@@ -250,7 +251,7 @@ describe("Plot module", () => {
       const spy_state = sinon.spy(view.state, "clear")
       const spy_range = sinon.spy(view, "reset_range")
       const spy_selection = sinon.spy(view, "reset_selection")
-      const spy_event = sinon.spy(view.model, "trigger_event")
+      using spy_event = spy_instance(view.model, "trigger_event")
       view.reset()
       expect(spy_state.called).to.be.false
       expect(spy_range.called).to.be.false

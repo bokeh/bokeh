@@ -391,6 +391,15 @@ API changes
   connected to this signal that waits for ``"pan:end"`` should handle
   ``"pan:cancel"`` as well.
 
+* In BokehJS, models don't allow adding attributes anymore, like Python models,
+  so mistakes like ``div.txt = "..."`` instead of ``div.text = "..."`` raise a
+  ``TypeError`` instead of being silently ignored. In ``CustomJS`` callbacks,
+  this error points out models that don't have the attribute. Code that stored
+  its own data on models, e.g. ``cb_obj._count = 1``, should use
+  ``Model.user_data`` instead. Tests that spy on or stub methods of model
+  instances (e.g. with ``sinon.spy(model, "method")``) have to do that on
+  the prototype instead (:bokeh-issue:`15906`).
+
 Bug fixes
 ---------
 

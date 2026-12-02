@@ -237,6 +237,7 @@ ${comment(license)}
 
 export function default_prelude(options?: {global?: string}): string {
   return `\
+'use strict';
 (function(root, factory) {
   ${options?.global != null ? `root[${str(options.global)}] = factory()` : "Object.assign(root, factory())"};
 })(this, function() {
