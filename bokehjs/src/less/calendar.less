@@ -130,8 +130,6 @@
 }
 
 .bk-time {
-  --field-width: 44px;
-
   display: inline-flex;
   flex-direction: row;
   align-items: center;
@@ -144,44 +142,54 @@
   background-color: var(--background-color);
 }
 
+// A field with stacked step buttons, like a spinner.
 .bk-field {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: stretch;
-  width: var(--field-width);
-}
-
-.bk-value {
-  width: 100%;
-  height: var(--day-size, 36px);
-  padding: 0;
+  height: 36px;
   border: var(--border);
   border-radius: var(--border-radius);
-  background-color: transparent;
-  color: inherit;
-  font: inherit;
-  font-size: 1.2em;
-  text-align: center;
 
-  &:focus {
-    outline: 0;
+  &:focus-within {
     border-color: var(--input-focus-border-color);
   }
 }
 
-.bk-step {
-  height: 24px;
+.bk-value {
+  width: 2.5em;
   padding: 0;
   border: 0;
-  border-radius: var(--border-radius);
+  background-color: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 1.1em;
+  text-align: center;
+
+  &:focus {
+    outline: 0;
+  }
+}
+
+.bk-steps {
+  display: flex;
+  flex-direction: column;
+  border-left: var(--border);
+}
+
+.bk-step {
+  flex: 1 1 0;
+  width: 20px;
+  padding: 0;
+  border: 0;
   background-color: transparent;
   cursor: pointer;
 
   &::before {
     content: "";
     display: block;
-    width: 14px;
-    height: 14px;
+    width: 10px;
+    height: 10px;
     margin: auto;
   }
 
@@ -208,8 +216,8 @@
 }
 
 .bk-meridiem {
-  height: var(--day-size, 36px);
-  min-width: var(--field-width);
+  height: 36px;
+  min-width: 44px;
   border: var(--border);
   border-radius: var(--border-radius);
   background-color: transparent;
@@ -220,4 +228,42 @@
   &:hover:not(:disabled) {
     background-color: var(--surface-background-color);
   }
+}
+
+// Controls of a picker, e.g. a calendar and time editors.
+.bk-picker {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.bk-time-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  border-top: var(--border);
+}
+
+.bk-time-label {
+  // the same width in all rows, so that their fields are aligned
+  width: 3em;
+  text-align: right;
+  color: var(--placeholder-color);
+}
+
+// A drop-down pane with picker's controls, as wide as its contents.
+.bk-pane {
+  min-width: 0;
+  width: max-content;
+  cursor: default;
+  overflow: hidden;
+}
+
+// Picker's controls shown below the input.
+.bk-inline {
+  margin-top: 4px;
+  width: max-content;
+  border: var(--border);
+  border-radius: var(--border-radius);
 }
