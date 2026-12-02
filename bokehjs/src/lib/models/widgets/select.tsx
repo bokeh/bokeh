@@ -67,6 +67,20 @@ export class SelectView extends InputWidgetView {
     return this._selected_value.value
   }
 
+  /**
+   * A value of `<select>` that matches none of its options' labels. Setting it
+   * deselects all options (`selectedIndex == -1`) when the model's value isn't
+   * one of the options. Otherwise the browser would select the first option.
+   */
+  private _unmatched_value = computed<string>(() => {
+    const labels = new Set(this.known_values.values())
+    let value = ""
+    while (labels.has(value)) {
+      value += " "
+    }
+    return value
+  })
+
   protected _build_options_or_optgroups(): VNode[] {
     const {selected_value} = this
 
@@ -106,7 +120,7 @@ export class SelectView extends InputWidgetView {
           class={inputs_css.input}
           name={name ?? undefined}
           disabled={disabled}
-          value={selected_value}
+          value={selected_value ?? this._unmatched_value.value}
           onChange={(event) => this.change_value(event.currentTarget)}
         >
           {this._build_options_or_optgroups()}
