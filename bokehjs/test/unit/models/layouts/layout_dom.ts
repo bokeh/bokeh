@@ -4,7 +4,7 @@ import {display} from "#framework/layouts"
 import {Column} from "@bokehjs/models/layouts/column"
 import {Row} from "@bokehjs/models/layouts/row"
 import {GroupBox} from "@bokehjs/models/layouts/group_box"
-import {Button} from "@bokehjs/models/widgets/button"
+import {Button, ButtonView} from "@bokehjs/models/widgets/button"
 
 describe("LayoutDOMView", () => {
   describe("should support is_disabled", () => {
@@ -45,6 +45,37 @@ describe("LayoutDOMView", () => {
       const button_view = view.owner.get_one(button)
       expect(button_view.is_disabled.value).to.be.true
       expect(button_view.button_el.disabled).to.be.true
+    })
+
+    it("which isn't queried before views are rendered", async () => {
+      class CustomButtonView extends ButtonView {
+        declare model: CustomButton
+        queried_unrendered: boolean = false
+
+        protected override *disabled_controls(): Iterable<HTMLButtonElement | undefined> {
+          if (!this.is_rendered) {
+            this.queried_unrendered = true
+          }
+          yield* super.disabled_controls()
+        }
+
+        get is_rendered(): boolean {
+          // `button_el` isn't defined before the first render
+          return (this as {button_el?: HTMLButtonElement}).button_el != null
+        }
+      }
+      class CustomButton extends Button {
+        declare __view_type__: CustomButtonView
+        static {
+          this.prototype.default_view = CustomButtonView
+        }
+      }
+
+      const button = CustomButton.create({label: "Button"})
+      const {view} = await display(Column.create({children: [button]}), [300, 200])
+      const button_view = view.owner.get_one(button)
+      expect(button_view.queried_unrendered).to.be.false
+      expect(button_view.button_el.disabled).to.be.false
     })
   })
 })

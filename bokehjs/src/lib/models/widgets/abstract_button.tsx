@@ -21,7 +21,7 @@ export abstract class AbstractButtonView extends WidgetView {
   button_el: HTMLButtonElement
   protected group_el: HTMLElement
 
-  protected override *disabled_controls() {
+  protected override *disabled_controls(): Iterable<HTMLButtonElement | undefined> {
     yield this.button_el
   }
 

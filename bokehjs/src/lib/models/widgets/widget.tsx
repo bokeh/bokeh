@@ -12,20 +12,33 @@ export abstract class WidgetView extends LayoutDOMView {
 
   /**
    * Controls (not rendered with virtual DOM) to be disabled when this view is
-   * disabled (see `is_disabled`). Controls that weren't rendered yet are skipped.
+   * disabled (see `is_disabled`). This is first queried after the view was
+   * rendered, and then after each render and on each change of `is_disabled`.
+   * Controls that weren't rendered (are `undefined`) are skipped.
    */
   protected *disabled_controls(): Iterable<(HTMLElement & {disabled: boolean}) | undefined> {}
+
+  protected _update_disabled_controls(disabled: boolean): void {
+    for (const el of this.disabled_controls()) {
+      if (el != null) {
+        toggle_attribute(el, "disabled", disabled)
+      }
+    }
+  }
 
   override connect_signals(): void {
     super.connect_signals()
     this.effect(() => {
       const disabled = this.is_disabled.value
-      for (const el of this.disabled_controls()) {
-        if (el != null) {
-          toggle_attribute(el, "disabled", disabled)
-        }
+      if (this._was_built) {
+        this._update_disabled_controls(disabled)
       }
     })
+  }
+
+  override after_render(): void {
+    super.after_render()
+    this._update_disabled_controls(this.is_disabled.peek())
   }
 
   get child_models(): LayoutDOM[] {
