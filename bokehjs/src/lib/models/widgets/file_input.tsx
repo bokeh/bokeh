@@ -4,6 +4,7 @@ import type {VNode} from "core/vdom"
 import {cls} from "core/vdom"
 import {bind} from "core/class"
 import {isString} from "core/util/types"
+import {logger} from "core/logging"
 import * as p from "core/properties"
 import {PropertyBundleEvent} from "core/bokeh_events"
 import {event} from "core/bokeh_events"
@@ -230,11 +231,16 @@ export class FileInputView extends InputWidgetView {
   @bind
   protected _drop(event: TargetedDragEvent<HTMLDivElement>): void {
     this._dragging.value = false
-    const files = event.dataTransfer?.files
-    if (files == null || !this._can_drop) {
+    const {dataTransfer} = event
+    if (dataTransfer == null || !this._can_drop) {
       return
     }
     event.preventDefault()
+    // Dropped directories are listed among files, but can't be read.
+    const files = [...dataTransfer.items]
+      .filter((item) => item.kind == "file" && !(item.webkitGetAsEntry()?.isDirectory ?? false))
+      .map((item) => item.getAsFile())
+      .filter((file) => file != null)
     void this.drop_files(files)
   }
 
@@ -242,7 +248,7 @@ export class FileInputView extends InputWidgetView {
    * Loads dropped files, like the file picker would, i.e. only files matching
    * `accept`, and only the first one unless `multiple` is set.
    */
-  async drop_files(files: FileList): Promise<void> {
+  async drop_files(files: Iterable<File>): Promise<void> {
     const accept = this.computed_accept.peek()
     const accepted = [...files].filter((file) => accepts(file, accept))
     const chosen = this.model.multiple ? accepted : accepted.slice(0, 1)
@@ -268,6 +274,9 @@ export class FileInputView extends InputWidgetView {
     }
   }
 
+  /**
+   * Loads files into the model. Files that can't be read are skipped.
+   */
   async load_files(files: FileList): Promise<void> {
     const values: string[] = []
     const filenames: string[] = []
@@ -279,7 +288,13 @@ export class FileInputView extends InputWidgetView {
     })()
 
     for (const file of files) {
-      const data_url = await this._read_file(file)
+      let data_url: string
+      try {
+        data_url = await this._read_file(file)
+      } catch (error) {
+        logger.warn(`unable to read '${file.name}': ${error}`)
+        continue
+      }
       const [, mime_type="",, value=""] = data_url.split(/[:;,]/, 4)
 
       if (directory) {
@@ -299,7 +314,7 @@ export class FileInputView extends InputWidgetView {
     const [value, filename, mime_type] = (() =>{
       if (directory || multiple) {
         return [values, filenames, mime_types]
-      } else if (files.length != 0) {
+      } else if (values.length != 0) {
         return [values[0], filenames[0], mime_types[0]]
       } else {
         return ["", "", ""]
@@ -321,6 +336,9 @@ export class FileInputView extends InputWidgetView {
         } else {
           reject(reader.error ?? new Error(`unable to read '${file.name}'`))
         }
+      }
+      reader.onerror = () => {
+        reject(reader.error ?? new Error(`unable to read '${file.name}'`))
       }
       reader.readAsDataURL(file)
     })

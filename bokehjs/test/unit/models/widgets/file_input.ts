@@ -346,4 +346,24 @@ describe("FileInputView", () => {
     model.trigger_event(new ClearInput(model))
     expect(clear.called).to.be.false
   })
+
+  it("should skip files that can't be read", async () => {
+    const model = FileInput.create({multiple: true})
+    const {view} = await display(model, null)
+
+    const stub = sinon.stub(FileReader.prototype, "readAsDataURL").callsFake(function(this: FileReader, file: Blob) {
+      if (file instanceof File && file.name == "dir") {
+        this.dispatchEvent(new ProgressEvent("error"))
+      } else {
+        stub.wrappedMethod.call(this, file)
+      }
+    })
+    try {
+      await view.load_files(file_list(new File(["foo"], "foo.txt"), new File([], "dir"), new File(["bar"], "bar.txt")))
+    } finally {
+      stub.restore()
+    }
+    expect(model.filename).to.be.equal(["foo.txt", "bar.txt"])
+    expect(model.value).to.be.equal([btoa("foo"), btoa("bar")])
+  })
 })
