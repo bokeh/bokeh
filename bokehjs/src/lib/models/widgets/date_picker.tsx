@@ -1,30 +1,21 @@
-import type {FlatpickrOptions} from "../../external/flatpickr"
-
 import {BaseDatePicker, BaseDatePickerView, DateLike} from "./base_date_picker"
 import type * as p from "core/properties"
-import {assert} from "core/util/assert"
+import type {SelectionMode} from "core/util/calendar"
 
 export class DatePickerView extends BaseDatePickerView {
-  declare model: DatePicker
+  declare readonly model: DatePicker
 
-  protected override get flatpickr_options(): FlatpickrOptions {
-    return {
-      ...super.flatpickr_options,
-      mode: "single",
-    }
+  get mode(): SelectionMode {
+    return "single"
   }
 
-  protected override _on_change(selected: Date[]): void {
-    assert(selected.length <= 1)
-    this.model.value = (() => {
-      if (selected.length == 0) {
-        return null
-      } else {
-        const [datetime] = selected
-        const date = this._format_date(datetime)
-        return date
-      }
-    })()
+  protected _value_dates(): unknown[] {
+    const {value} = this.values
+    return value != null ? [value] : []
+  }
+
+  protected _set_value(dates: Date[]): void {
+    this.model.value = dates.length != 0 ? this._format_for_value(dates[0]) : null
   }
 }
 
