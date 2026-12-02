@@ -1,5 +1,5 @@
 import {assert} from "@bokehjs/core/util/assert"
-import {QuiverEndpoint} from "@bokehjs/models/expressions/quiver_endpoint"
+import {Stack} from "@bokehjs/models/expressions/stack"
 import {isExpr, isField} from "@bokehjs/core/vectorization"
 import {PathPlacement} from "@bokehjs/models/graphics/path_placement"
 import {expect} from "#framework/assertions"
@@ -264,13 +264,13 @@ describe("in api/plotting module", () => {
           const source = ColumnDataSource.create({data: {x: [1], y: [2], u: [3], v: [-4]}})
           const r = figure().quiver({x: "x", y: "y", u: "u", v: "v", source})
           const {x1, y1} = r.glyph
-          assert(isExpr(x1) && x1.expr instanceof QuiverEndpoint)
-          assert(isExpr(y1) && y1.expr instanceof QuiverEndpoint)
+          assert(isExpr(x1) && x1.expr instanceof Stack)
+          assert(isExpr(y1) && y1.expr instanceof Stack)
           expect(x1.expr.v_compute(source)).to.be.equal(new Float64Array([4]))
           expect(y1.expr.v_compute(source)).to.be.equal(new Float64Array([-2]))
           source.patch({u: [[0, 7]]})
           expect(x1.expr.v_compute(source)).to.be.equal(new Float64Array([8]))
-          x1.expr.scale = 2
+          x1.expr.weights = [1, 2]
           expect(x1.expr.v_compute(source)).to.be.equal(new Float64Array([15]))
         })
 

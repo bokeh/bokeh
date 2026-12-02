@@ -42,23 +42,15 @@ class CumSum(Expression):
 
 class _StackInit(_ExpressionInit, total=False):
     fields: Sequence[str]
+    weights: Sequence[float] | None
+    propagate_missing: bool
 
 class Stack(Expression):
     def __init__(self, **kwargs: Unpack[_StackInit]) -> None: ...
 
     fields: Sequence[str] = ...
-
-class _QuiverEndpointInit(_ExpressionInit, total=False):
-    origin: str
-    component: str
-    scale: float
-
-class QuiverEndpoint(Expression):
-    def __init__(self, **kwargs: Unpack[_QuiverEndpointInit]) -> None: ...
-
-    origin: str = ...
-    component: str = ...
-    scale: float = ...
+    weights: Sequence[float] | None = ...
+    propagate_missing: bool = ...
 
 class _IndexedLookupInit(_ExpressionInit, total=False):
     source: IndexedDataSource

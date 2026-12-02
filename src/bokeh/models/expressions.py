@@ -72,7 +72,6 @@ __all__ = (
     'Expression',
     'IndexedLookup',
     'PolarTransform',
-    'QuiverEndpoint',
     'Stack',
 )
 
@@ -160,8 +159,8 @@ class CumSum(Expression):
 
 
 class Stack(Expression):
-    ''' An expression for generating arrays by summing different columns from
-    a ``ColumnDataSource``.
+    ''' An expression for summing columns from a ``ColumnDataSource`` row by
+    row, optionally multiplying each column by a weight.
 
     This expression is useful for implementing stacked bar charts at a low
     level.
@@ -180,13 +179,16 @@ class Stack(Expression):
     of the ``'sales'`` and ``'marketing'`` columns of a data source.
     """)
 
+    weights = Nullable(Seq(Float), default=None, help="""
+    An optional sequence containing one multiplier per field, in the same
+    order as ``fields``. By default, each field has a weight of 1.
+    """)
 
-class QuiverEndpoint(Expression):
-    """Compute one coordinate of a vector endpoint as origin + scale * component."""
-
-    origin = Required(String, help="The column containing the vector origins.")
-    component = Required(String, help="The column containing the vector components.")
-    scale = Float(default=1, help="The multiplier applied to the vector components.")
+    propagate_missing = Bool(default=False, help="""
+    Whether to return NaN for a row if any field is absent or has a missing
+    value at that row. By default, absent columns are skipped and ``None``
+    values contribute zero.
+    """)
 
 
 class IndexedLookup(Expression):

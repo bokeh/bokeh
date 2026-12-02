@@ -55,7 +55,7 @@ import {
   Wedge,
 } from "../models/glyphs"
 
-import {QuiverEndpoint} from "../models/expressions/quiver_endpoint"
+import {Stack} from "../models/expressions/stack"
 import type {Marker} from "../models/glyphs/marker"
 import type {Marking} from "../models/graphics/marking"
 import type {PathPlacement} from "../models/graphics/path_placement"
@@ -366,7 +366,9 @@ export abstract class GlyphAPI {
       if (typeof x != "string" || typeof y != "string" || typeof u != "string" || typeof v != "string") {
         throw new Error("x, y, u, and v must be column names when a source is supplied")
       }
-      const endpoint = (origin: string, component: string) => ({expr: QuiverEndpoint.create({origin, component, scale})})
+      const endpoint = (origin: string, component: string) => ({
+        expr: Stack.create({fields: [origin, component], weights: [1, scale], propagate_missing: true}),
+      })
       return this.arrow({field: x}, {field: y}, endpoint(x, u), endpoint(y, v), options)
     }
     const is_vector = (input: QuiverInput): input is Arrayable<number> =>

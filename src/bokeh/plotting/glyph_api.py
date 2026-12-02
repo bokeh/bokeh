@@ -141,13 +141,13 @@ Examples:
         """
         if kwargs.get("source") is not None:
             from ..core.property.vectorization import Expr
-            from ..models.expressions import QuiverEndpoint
+            from ..models.expressions import Stack
 
             if not all(isinstance(column, str) for column in (x, y, u, v)):
                 raise ValueError("x, y, u, and v must be column names when a source is supplied")
 
             def endpoint(origin: str, component: str) -> Expr:
-                return Expr(QuiverEndpoint(origin=origin, component=component, scale=scale))
+                return Expr(Stack(fields=[origin, component], weights=[1, scale], propagate_missing=True))
 
             return self.arrow(x, y, endpoint(x, u), endpoint(y, v), **kwargs)
 

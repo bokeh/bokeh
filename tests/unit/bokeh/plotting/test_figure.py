@@ -33,6 +33,7 @@ from bokeh.models import (
     PanTool,
     ResetTool,
     Scatter,
+    Stack,
     Title,
 )
 
@@ -67,8 +68,10 @@ class Test_figure:
 
         assert renderer.data_source is source
         x_end, y_end = renderer.glyph.x1.expr, renderer.glyph.y1.expr
-        assert (x_end.origin, x_end.component, x_end.scale) == ("x", "u", 2)
-        assert (y_end.origin, y_end.component, y_end.scale) == ("y", "v", 2)
+        assert isinstance(x_end, Stack)
+        assert isinstance(y_end, Stack)
+        assert (x_end.fields, x_end.weights, x_end.propagate_missing) == (["x", "u"], [1, 2], True)
+        assert (y_end.fields, y_end.weights, y_end.propagate_missing) == (["y", "v"], [1, 2], True)
         assert list(source.column_names) == ["x", "y", "u", "v"]
 
     def test_quiver_rejects_literal_coordinates_with_source(self) -> None:

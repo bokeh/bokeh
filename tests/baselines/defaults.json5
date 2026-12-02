@@ -2894,24 +2894,14 @@
     },
     direction: "anticlock",
   },
-  QuiverEndpoint: {
-    __extends__: "Expression",
-    origin: {
-      type: "symbol",
-      name: "unset",
-    },
-    component: {
-      type: "symbol",
-      name: "unset",
-    },
-    scale: 1,
-  },
   ScalarExpression: {
     __extends__: "Model",
   },
   Stack: {
     __extends__: "Expression",
     fields: [],
+    weights: null,
+    propagate_missing: false,
   },
   XComponent: {
     __extends__: "XYComponent",
