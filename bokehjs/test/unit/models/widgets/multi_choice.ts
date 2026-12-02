@@ -234,4 +234,36 @@ describe("MultiChoice", () => {
     await view.ready
     expect(is_open(view)).to.be.false
   })
+
+  it("should scroll a long menu to keep the active option visible", async () => {
+    const options = Array.from({length: 100}, (_, i) => `option ${i}`)
+    const obj = MultiChoice.create({options})
+    const {view} = await display(obj, null)
+
+    await key(view, "ArrowDown") // opens the menu
+    const menu_el = view.shadow_el.querySelector<HTMLElement>(".bk-menu")
+    expect_not_null(menu_el)
+    expect(menu_el.clientHeight).to.be.below(menu_el.scrollHeight)
+
+    for (let i = 0; i < 50; i++) {
+      await key(view, "ArrowDown")
+    }
+    const active_el = menu_el.querySelector<HTMLElement>(".bk-active")
+    expect_not_null(active_el)
+    const menu_box = menu_el.getBoundingClientRect()
+    const active_box = active_el.getBoundingClientRect()
+    expect(active_box.top >= menu_box.top && active_box.bottom <= menu_box.bottom).to.be.true
+  })
+
+  it("should keep the focus in the search field when the menu is pressed", async () => {
+    const obj = MultiChoice.create({options})
+    const {view} = await display(obj, null)
+    await key(view, "ArrowDown") // opens the menu
+
+    const menu_el = view.shadow_el.querySelector<HTMLElement>(".bk-menu")
+    expect_not_null(menu_el)
+    const event = new MouseEvent("mousedown", {bubbles: true, cancelable: true})
+    menu_el.dispatchEvent(event)
+    expect(event.defaultPrevented).to.be.true
+  })
 })

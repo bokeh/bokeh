@@ -190,6 +190,8 @@ export class MultiChoiceView extends InputWidgetView {
         on_dismiss={this.hide_menu}
         ignore={this.el}
         placement="auto"
+        // keep the focus in the search field, also when scrolling the menu
+        on_mouse_down={(event) => event.preventDefault()}
         class={cls(dropdown_css.menu, !hide_selected ? multi_choice_css.checkable : null)}
       >
         {message != null ? <div class={multi_choice_css.message}>{message}</div> : null}
@@ -206,8 +208,6 @@ export class MultiChoiceView extends InputWidgetView {
             data-value={item.value}
             aria-selected={item.selected}
             aria-disabled={item.disabled}
-            // keep the focus in the search field
-            onMouseDown={(event) => event.preventDefault()}
             onClick={() => this._choose(item)}
             onMouseOver={() => this._active_index.value = i}
           >{item.label}</div>
@@ -271,6 +271,14 @@ export class MultiChoiceView extends InputWidgetView {
   }
 
   /**
+   * Scrolls the menu, if needed, to show the active option.
+   */
+  protected _scroll_to_active(): void {
+    const options = this.shadow_el.querySelectorAll(`.${dropdown_css.menu} > [role=option]`)
+    options[this._active_index.peek()]?.scrollIntoView({block: "nearest"})
+  }
+
+  /**
    * Pressing anywhere in the box focuses the search field and shows the menu,
    * except for chips' delete buttons, which only remove their chips.
    */
@@ -299,12 +307,14 @@ export class MultiChoiceView extends InputWidgetView {
           this.show_menu()
         } else {
           this._bump_active(this._active_index.peek() + 1)
+          this._scroll_to_active()
         }
         break
       }
       case "ArrowUp": {
         event.preventDefault()
         this._bump_active(this._active_index.peek() - 1)
+        this._scroll_to_active()
         break
       }
       case "Enter": {

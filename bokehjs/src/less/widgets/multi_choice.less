@@ -9,6 +9,8 @@
   --chip-solid-color: var(--inverted-color);
 
   --chip-gap: 4px;
+
+  --menu-max-height: 300px;
 }
 
 // chips and the search field wrap onto multiple lines within the input box
@@ -91,6 +93,9 @@
 }
 
 .bk-menu {
+  max-height: var(--menu-max-height);
+  overflow-y: auto;
+
   & > .bk-option {
     display: flex;
     flex-direction: row;

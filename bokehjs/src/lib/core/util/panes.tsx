@@ -61,6 +61,11 @@ export type DropPaneProps = {
    */
   ignore?: Element | ((event: UIEvent) => boolean)
   /**
+   * Called on mouse presses within the pane, including its scrollbar. E.g.
+   * to keep the focus in the pane's owner, call `event.preventDefault()`.
+   */
+  on_mouse_down?: (event: MouseEvent) => void
+  /**
    * On which side of its anchor (the nearest positioned ancestor) to place
    * the pane. When given, the pane is positioned (`top`/`bottom`) and gets
    * `data-placement` attribute with the resolved side, otherwise its position
@@ -195,7 +200,7 @@ export function DropPane(props: DropPaneProps): VNode {
   const style = {...props.style, display: open ? undefined : "none"}
 
   return (
-    <div ref={el_ref} class={props.class} style={style}>
+    <div ref={el_ref} class={props.class} style={style} onMouseDown={props.on_mouse_down}>
       {children}
     </div>
   )
