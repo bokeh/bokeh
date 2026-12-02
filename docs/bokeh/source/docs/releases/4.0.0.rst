@@ -430,3 +430,4 @@ Bug fixes
 * Fixed ``background_fill_*`` and ``background_hatch_*`` of axes with
   ``fixed_location`` having no effect, and such axes not reporting
   ``AxisClick`` events (:bokeh-issue:`15871`).
+* Fixed ``varying_alpha_palette`` raising ``ZeroDivisionError`` for palettes shorter than two colors; it now raises a more informative ``ValueError`` (:bokeh-pull:`15665`).
