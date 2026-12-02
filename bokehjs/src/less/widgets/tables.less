@@ -117,4 +117,49 @@
 
 .bk-cell-editor-completion {
   font-size: var(--data-table-font-size);
+  display: flex;
+  width: 100%;
+  height: 100%;
+
+  input {
+    flex: 1;
+    min-width: 0;
+    width: auto;
+  }
+}
+
+.bk-cell-editor-completion-toggle {
+  flex: none;
+  width: 24px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.bk-cell-editor-completion-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  max-height: 240px;
+  overflow-y: auto;
+  border: var(--border);
+  border-radius: var(--border-radius);
+  background: var(--background-color);
+  color: var(--inherit-color);
+  box-shadow: var(--box-shadow-x-symmetric);
+
+  & > div {
+    padding: var(--padding-vertical) var(--padding-horizontal);
+    cursor: pointer;
+  }
+
+  & > div:hover {
+    background: var(--surface-background-color);
+  }
+
+  & > .bk-cell-editor-completion-active {
+    background: var(--surface-background-color);
+  }
 }

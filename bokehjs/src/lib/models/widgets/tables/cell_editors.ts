@@ -1,7 +1,8 @@
 import type * as p from "core/properties"
-import {input, textarea, select, option, datalist} from "core/dom"
+import type {StyleSheetLike} from "core/dom"
+import {input, textarea, select, option, div, button} from "core/dom"
 import {isInteger, isString} from "core/util/types"
-import {unique_id} from "core/util/string"
+import {clamp} from "core/util/math"
 import {fetch_completions} from "../completions"
 
 import {DOMComponentView} from "core/dom_view"
@@ -9,7 +10,7 @@ import {Model} from "../../../model"
 import type {Item} from "./definitions"
 import {DTINDEX_NAME} from "./definitions"
 
-import * as tables from "styles/widgets/tables.css"
+import tables_css, * as tables from "styles/widgets/tables.css"
 
 export abstract class CellEditorView extends DOMComponentView {
   declare model: CellEditor
@@ -150,34 +151,100 @@ export class StringEditorView extends CellEditorView {
 
   declare inputEl: HTMLInputElement
 
-  declare protected _completions: HTMLDataListElement
+  declare protected _completions: string[]
+  declare protected _menu: HTMLDivElement
+  declare protected _toggle: HTMLButtonElement
+  declare protected _menu_requested: boolean
+  declare protected _hover_index: number
   declare protected _request: AbortController | null
 
   override get emptyValue(): string {
     return ""
   }
 
+  override stylesheets(): StyleSheetLike[] {
+    return [...super.stylesheets(), tables_css]
+  }
+
   protected _createInput(): HTMLInputElement {
     this._request = null
-    const id = unique_id()
-    this._completions = datalist({id})
-    const inputEl = input({type: "text"})
-    inputEl.setAttribute("list", id)
-    return inputEl
+    this._completions = []
+    this._menu_requested = false
+    this._hover_index = -1
+    return input({type: "text"})
   }
 
   override renderEditor(): void {
-    this.shadow_el.append(this._completions)
+    this._apply_stylesheets()
+    this._toggle = button({type: "button", class: tables.cell_editor_completion_toggle}, "▾")
+    this._toggle.setAttribute("aria-label", "Show completions")
+    this._toggle.addEventListener("pointerdown", (event) => event.preventDefault())
+    this._toggle.addEventListener("click", () => {
+      this._menu_requested = !this._menu_requested
+      this._sync_menu()
+      this.inputEl.focus()
+    })
+    const control = div({class: tables.cell_editor_completion}, this.inputEl, this._toggle)
+    this.shadow_el.append(control)
+
+    this._menu = div({class: tables.cell_editor_completion_menu})
+    this._menu.setAttribute("popover", "manual")
+    this._menu.setAttribute("role", "listbox")
+    this._menu.addEventListener("pointerdown", (event) => event.preventDefault())
+    this._menu.addEventListener("click", (event) => {
+      const target = event.target
+      if (target instanceof HTMLElement && target.parentElement == this._menu) {
+        this._select_completion(target.textContent)
+      }
+    })
+    this.shadow_el.append(this._menu)
+
     this._update_completions(this.model.completions_url == null ? this.model.completions : [])
-    this.inputEl.addEventListener("input", () => void this._refresh_completions())
+    this.inputEl.addEventListener("input", () => {
+      this._menu_requested = true
+      void this._refresh_completions()
+    })
+    this.inputEl.addEventListener("keydown", (event) => {
+      switch (event.key) {
+        case "ArrowDown":
+        case "ArrowUp": {
+          this._menu_requested = true
+          this._sync_menu()
+          this._bump_hover(this._hover_index + (event.key == "ArrowDown" ? 1 : -1))
+          event.preventDefault()
+          event.stopImmediatePropagation()
+          break
+        }
+        case "Enter": {
+          if (this._menu_requested && this._hover_index >= 0) {
+            this._select_completion(this._completions[this._hover_index])
+            event.preventDefault()
+            event.stopImmediatePropagation()
+          }
+          break
+        }
+        case "Escape": {
+          if (this._menu_requested) {
+            this._menu_requested = false
+            this._sync_menu()
+            event.stopImmediatePropagation()
+          }
+          break
+        }
+      }
+    }, {capture: true})
+    this.inputEl.addEventListener("blur", () => {
+      this._menu_requested = false
+      this._sync_menu()
+    })
     this.connect(this.model.properties.completions.change, () => {
       if (this.model.completions_url == null) {
-        this._update_completions(this.model.completions)
+        void this._refresh_completions()
       }
     })
     this.connect(this.model.properties.completions_url.change, () => {
       this._request?.abort()
-      this._update_completions(this.model.completions_url == null ? this.model.completions : [])
+      void this._refresh_completions()
     })
     this.inputEl.focus()
     this.inputEl.select()
@@ -186,19 +253,60 @@ export class StringEditorView extends CellEditorView {
 
   override remove(): void {
     this._request?.abort()
+    if (this._menu.matches(":popover-open")) {
+      this._menu.hidePopover()
+    }
     super.remove()
   }
 
   protected _update_completions(completions: string[]): void {
-    this._completions.replaceChildren(...completions.map((value) => option({value})))
+    this._completions = completions
+    this._hover_index = -1
+    this._menu.replaceChildren(...completions.map((value) => div({role: "option"}, value)))
+    this._sync_menu()
+  }
+
+  protected _select_completion(value: string): void {
+    this.inputEl.value = value
+    this._menu_requested = false
+    this._sync_menu()
+    this.inputEl.focus()
+  }
+
+  protected _bump_hover(index: number): void {
+    const n = this._completions.length
+    if (n != 0) {
+      this._hover_index = clamp(index, 0, n - 1)
+      for (let i = 0; i < n; i++) {
+        this._menu.children[i].classList.toggle(tables.cell_editor_completion_active, i == this._hover_index)
+      }
+    }
+  }
+
+  protected _sync_menu(): void {
+    if (this._menu_requested && this._completions.length != 0) {
+      const rect = this.inputEl.getBoundingClientRect()
+      this._menu.style.left = `${rect.left}px`
+      this._menu.style.top = `${rect.bottom}px`
+      this._menu.style.width = `${rect.width}px`
+      if (this._menu.isConnected && !this._menu.matches(":popover-open")) {
+        this._menu.showPopover()
+      }
+    } else if (this._menu.matches(":popover-open")) {
+      this._menu.hidePopover()
+    }
+    this._toggle.setAttribute("aria-expanded", `${this._menu.matches(":popover-open")}`)
   }
 
   protected async _refresh_completions(): Promise<void> {
     this._request?.abort()
     const {completions_url} = this.model
     if (completions_url == null) {
+      const term = this.inputEl.value.toLowerCase()
+      this._update_completions(this.model.completions.filter((value) => value.toLowerCase().includes(term)))
       return
     }
+    this._update_completions([])
     const request = new AbortController()
     this._request = request
     try {
