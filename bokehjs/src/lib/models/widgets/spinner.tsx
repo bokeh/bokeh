@@ -181,8 +181,8 @@ export class SpinnerView extends NumericInputView {
   }
 
   protected override _key_up(event: TargetedKeyboardEvent<HTMLInputElement>): void {
+    this._commit_value() // before submitting the value
     super._key_up(event)
-    this._commit_value()
   }
 
   increment(step: number): void {

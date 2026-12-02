@@ -11,7 +11,7 @@ import {bind} from "core/class"
 import {isString} from "core/util/types"
 import type {VNode} from "core/vdom"
 import {ViewSlot, UIComponent, cls} from "core/vdom"
-import {server_event, ModelEvent} from "core/bokeh_events"
+import {server_event, ModelEvent, ValueSubmit} from "core/bokeh_events"
 import * as inputs_css from "styles/widgets/inputs.css"
 
 import type {ComponentChildren, Ref} from "preact"
@@ -133,6 +133,30 @@ export abstract class InputWidgetView extends WidgetView {
 
   override stylesheets(): StyleSheetLike[] {
     return [...super.stylesheets(), inputs_css.default]
+  }
+
+  /**
+   * The value sent with `ValueSubmit`, i.e. widget's committed value converted
+   * to a string. Widgets that call `submit()` define what it is.
+   */
+  protected get submitted_value(): string {
+    return ""
+  }
+
+  /**
+   * Whether the key event submits widget's value, i.e. it's `Enter` without
+   * modifiers.
+   */
+  protected _is_submit_key(event: KeyboardEvent): boolean {
+    return event.key == "Enter" && !event.shiftKey && !event.ctrlKey && !event.altKey
+  }
+
+  /**
+   * Announces that the user submitted widget's value (see `submitted_value`).
+   * Call this after the value was committed to the model.
+   */
+  protected submit(): void {
+    this.model.trigger_event(new ValueSubmit(this.submitted_value))
   }
 
   /**

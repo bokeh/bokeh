@@ -198,8 +198,6 @@ export class AutocompleteInputView extends TextInputView {
 
   @bind
   protected override _key_up(event: TargetedKeyboardEvent<HTMLInputElement>): void {
-    super._key_up(event)
-
     switch (event.key) {
       case "Enter": {
         this._commit(event.currentTarget.value)
@@ -220,6 +218,8 @@ export class AutocompleteInputView extends TextInputView {
       default:
         this._toggle_menu()
     }
+
+    super._key_up(event) // after committing the value
   }
 }
 

@@ -94,6 +94,10 @@ New features
 * Redesigned input widgets as virtual DOM components with a shared layout
   (:bokeh-pull:`15025`). All input widgets now support ``prefix`` and
   ``suffix``.
+* :class:`~bokeh.events.ValueSubmit` applies to all input widgets, and
+  :class:`~bokeh.models.NumericInput` and :class:`~bokeh.models.Spinner` emit
+  it when ``Enter`` is pressed. Its ``value`` is widget's committed value
+  converted to a string, e.g. a number clamped to ``low`` and ``high``.
 * Reimplemented :class:`~bokeh.models.MultiChoice` without Choices.js
   (:bokeh-issue:`15738`). Use ``hide_selected=False`` to list selected options
   with a checkmark in the menu.

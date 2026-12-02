@@ -3,7 +3,6 @@ import * as numbro from "@bokeh/numbro"
 import {InputWidgetView, InputWidget} from "./input_widget"
 import {TickFormatter} from "../formatters/tick_formatter"
 import type {VNode} from "core/vdom"
-import {ValueSubmit} from "core/bokeh_events"
 import {isString} from "core/util/types"
 import {logger} from "core/logging"
 import {clamp} from "core/util/math"
@@ -92,9 +91,14 @@ export class NumericInputView extends InputWidgetView {
   }
 
   protected _key_up(event: TargetedKeyboardEvent<HTMLInputElement>): void {
-    if (event.key == "Enter" && !event.shiftKey && !event.ctrlKey && !event.altKey) {
-      this.model.trigger_event(new ValueSubmit(event.currentTarget.value))
+    if (this._is_submit_key(event)) {
+      this.submit()
     }
+  }
+
+  protected override get submitted_value(): string {
+    const {value} = this.model
+    return value != null ? `${value}` : ""
   }
 
   bound_value(value: number): number {

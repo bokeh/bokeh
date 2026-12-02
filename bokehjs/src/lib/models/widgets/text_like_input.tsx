@@ -5,6 +5,10 @@ export abstract class TextLikeInputView extends InputWidgetView {
   declare readonly model: TextLikeInput
   declare readonly signals: p.SignalsOf<TextLikeInput.Props>
   declare readonly values: TextLikeInput.Attrs
+
+  protected override get submitted_value(): string {
+    return this.model.value
+  }
 }
 
 export namespace TextLikeInput {

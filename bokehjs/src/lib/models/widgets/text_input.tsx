@@ -1,7 +1,6 @@
 import {TextLikeInput, TextLikeInputView} from "./text_like_input"
 import type {VNode} from "core/vdom"
 import type * as p from "core/properties"
-import {ValueSubmit} from "core/bokeh_events"
 import {bind} from "core/class"
 import * as inputs_css from "styles/widgets/inputs.css"
 
@@ -37,8 +36,8 @@ export class TextInputView extends TextLikeInputView {
 
   @bind
   protected _key_up(event: TargetedKeyboardEvent<HTMLInputElement>): void {
-    if (event.key == "Enter" && !event.shiftKey && !event.ctrlKey && !event.altKey) {
-      this.model.trigger_event(new ValueSubmit(event.currentTarget.value))
+    if (this._is_submit_key(event)) {
+      this.submit()
     }
   }
 }

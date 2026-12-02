@@ -1,7 +1,9 @@
-import {expect} from "#framework/assertions"
+import {expect, expect_not_null} from "#framework/assertions"
 import {trap} from "#framework/util"
+import {display} from "#framework/layouts"
 
 import {NumericInput} from "@bokehjs/models/widgets/numeric_input"
+import {ValueSubmit} from "@bokehjs/core/bokeh_events"
 
 describe("NumericInput", () => {
 
@@ -45,5 +47,23 @@ describe("NumericInput", () => {
     const out2 = trap(() => obj.setv({low: 6, high: 8}))
     expect(out2.warn).to.be.equal("")
     expect(obj.value).to.be.equal(6)
+  })
+
+  it("should emit ValueSubmit with the committed value on Enter", async () => {
+    const obj = NumericInput.create({value: 1, high: 10})
+    const events: ValueSubmit[] = []
+    obj.on_event(ValueSubmit, (event) => events.push(event))
+    const {view} = await display(obj, null)
+
+    const input_el = view.shadow_el.querySelector("input")
+    expect_not_null(input_el)
+    input_el.value = "25" // clamped to 10
+    input_el.dispatchEvent(new Event("change"))
+    input_el.dispatchEvent(new KeyboardEvent("keyup", {key: "Enter", bubbles: true}))
+    expect(events.map((event) => event.value)).to.be.equal(["10"])
+
+    obj.value = null
+    input_el.dispatchEvent(new KeyboardEvent("keyup", {key: "Enter", bubbles: true}))
+    expect(events.map((event) => event.value)).to.be.equal(["10", ""])
   })
 })

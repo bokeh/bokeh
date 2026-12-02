@@ -29,6 +29,7 @@ describe("TextInput", () => {
     expect(values).to.be.equal(["", "", ""])
     input_el.value = "abc"
     expect(values).to.be.equal(["", "", ""])
+    input_el.dispatchEvent(new Event("change")) // pressing Enter commits the value first
     enter()
     expect(values).to.be.equal(["", "", "", "abc"])
     enter()
