@@ -23,7 +23,7 @@ type KeyboardShortcutsProps = {
 
 function format_command(command: string, args: GivenArgs | null | undefined): string {
   const formatted_args = entries(args ?? {}).map(([name, value]) => `${name}=${value}`)
-  return [`:${command}`, ...formatted_args].join(" ")
+  return [command, ...formatted_args].join(" ")
 }
 class KeyboardShortcutsPanel extends Component<KeyboardShortcutsProps> {
   constructor(props: KeyboardShortcutsProps) {

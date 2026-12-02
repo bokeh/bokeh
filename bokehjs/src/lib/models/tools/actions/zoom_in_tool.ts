@@ -22,7 +22,6 @@ export class ZoomInToolView extends ZoomBaseToolView {
     return [
       ...super.key_bindings(),
       {keys: ["+"], command: "zoom_in", origin: this.model},
-      {keys: ["z", "i"], command: "zoom_in", origin: this.model},
     ]
   }
 }

@@ -290,11 +290,6 @@ export class PanToolView extends GestureToolView<XYPlotView | PolarPlotView> {
       {description: "Pan right", keys: ["ArrowRight"], command: "pan", args: {direction: "right"}, origin: this.model},
       {description: "Pan up",    keys: ["ArrowUp"],    command: "pan", args: {direction: "up"},    origin: this.model},
       {description: "Pan down",  keys: ["ArrowDown"],  command: "pan", args: {direction: "down"},  origin: this.model},
-
-      {description: "Pan left",  keys: ["p", "l"], command: "pan", args: {direction: "left"},  origin: this.model},
-      {description: "Pan right", keys: ["p", "r"], command: "pan", args: {direction: "right"}, origin: this.model},
-      {description: "Pan up",    keys: ["p", "u"], command: "pan", args: {direction: "up"},    origin: this.model},
-      {description: "Pan down",  keys: ["p", "d"], command: "pan", args: {direction: "down"},  origin: this.model},
     ]
   }
 }

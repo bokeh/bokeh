@@ -1,6 +1,6 @@
 import type {Model} from "model"
 import type {Document} from "document"
-import {Enum, List} from "core/kinds"
+import {Enum, Kinds} from "core/kinds"
 import type {Infer} from "core/kinds"
 import type {ExecutableLike, SyncExecutableLike} from "core/util/callbacks"
 import type {GivenArgs} from "core/commands"
@@ -71,7 +71,31 @@ export const KeyCombination = Enum(
 )
 export type KeyCombination = Infer<typeof KeyCombination>
 
-export const KeySequence = List(KeyCombination)
+/**
+ * Whether the given keys are a valid key sequence, i.e. either a single key
+ * combination or a sequence starting with a key combination with a (non-Shift)
+ * modifier, e.g. `Ctrl+A p`. Sequences starting with plain keys would take over
+ * typing (e.g. `g g`) and are reserved for modal key bindings.
+ */
+export function is_valid_sequence(keys: KeyCombination[]): boolean {
+  if (keys.length <= 1) {
+    return true
+  }
+  const {ctrl, alt, meta} = parse(keys[0]).modifiers
+  return ctrl || alt || meta
+}
+
+class KeySequenceKind extends Kinds.List<KeyCombination> {
+  override valid(value: unknown): value is KeyCombination[] {
+    return super.valid(value) && is_valid_sequence(value)
+  }
+
+  override toString(): string {
+    return "KeySequence"
+  }
+}
+
+export const KeySequence = new KeySequenceKind(KeyCombination)
 export type KeySequence = Infer<typeof KeySequence>
 
 /**

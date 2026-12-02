@@ -23,7 +23,6 @@ export class ZoomOutToolView extends ZoomBaseToolView {
     return [
       ...super.key_bindings(),
       {keys: ["-"], command: "zoom_out", origin: this.model},
-      {keys: ["z", "o"], command: "zoom_out", origin: this.model},
     ]
   }
 }

@@ -20,12 +20,18 @@ log = logging.getLogger(__name__)
 # Imports
 #-----------------------------------------------------------------------------
 
+# Standard library imports
+from typing import Any
+
 # Bokeh imports
 from ...core.enums import enumeration
+from ...core.property._sphinx import register_type_link, type_link
 from ...core.property.any import AnyRef
+from ...core.property.bases import SingleParameterizedProperty
 from ...core.property.container import Dict, Seq
 from ...core.property.either import Either
 from ...core.property.enum import Enum
+from ...core.property.exceptions import ValidationError
 from ...core.property.instance import Instance
 from ...core.property.nullable import Nullable
 from ...core.property.primitive import Bool, Int, String
@@ -104,6 +110,34 @@ KeyCombination = enumeration(
     ], Key)),
 )
 
+def _has_modifier(key_combination: str) -> bool:
+    # the last part is the key itself, e.g. "+" in "Ctrl++"
+    *modifiers, _ = key_combination.split("+")
+    return any(modifier in {"Ctrl", "Alt", "Meta"} for modifier in modifiers)
+
+class KeySequence(SingleParameterizedProperty[list[str]]):
+    """ A sequence of key combinations.
+
+    A sequence of more than one key combination must start with a key
+    combination with a (non-Shift) modifier, e.g. ``["Ctrl+a", "p"]``.
+    Sequences starting with plain keys would take over typing (e.g.
+    ``["g", "g"]``) and are reserved for modal key bindings.
+    """
+
+    def __init__(self, *, help: str | None = None) -> None:
+        super().__init__(Seq(Enum(KeyCombination)), help=help)
+
+    def validate(self, value: Any, detail: bool = True) -> None:
+        super().validate(value, detail)
+
+        if len(value) > 1 and not _has_modifier(value[0]):
+            msg = "" if not detail else f"key sequence must start with a non-Shift modifier, got {value!r}"
+            raise ValidationError(msg)
+
+@register_type_link(KeySequence)
+def _sphinx_type_key_sequence(obj: KeySequence) -> str:
+    return type_link(obj.type_param)
+
 class KeyBinding(Model):
     """ Associates a key or a sequence of keys with a command or an action.
 
@@ -118,13 +152,15 @@ class KeyBinding(Model):
     If not provided, the description of the referenced command is used.
     """)
 
-    keys = Required(Either(Enum(KeyCombination), Seq(Enum(KeyCombination))), help="""
+    keys = Required(Either(Enum(KeyCombination), KeySequence), help="""
     A single key combination or a sequence of key combinations.
+
+    A sequence must start with a key combination with a (non-Shift) modifier,
+    e.g. ``["Ctrl+a", "p"]``.
     """)
 
     command = Nullable(String, default=None, help="""
-    Name of the command to execute, excluding the leader character (typically
-    colon).
+    Name of the command to execute.
     """)
 
     args = Dict(String, AnyRef, default={}, help="""

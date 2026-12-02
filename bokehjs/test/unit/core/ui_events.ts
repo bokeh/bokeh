@@ -19,7 +19,6 @@ import {WheelZoomTool} from "@bokehjs/models/tools/gestures/wheel_zoom_tool"
 import type {XYPlotView} from "@bokehjs/models/plots/xy_plot_canvas"
 import {XYPlot} from "@bokehjs/models/plots/xy_plot"
 import {Range1d} from "@bokehjs/models/ranges/range1d"
-import {ZoomInTool} from "@bokehjs/models/tools/actions/zoom_in_tool"
 import {KeyBinding} from "@bokehjs/models/ui/key_binding"
 import {CustomJS} from "@bokehjs/models/callbacks/customjs"
 import {SetValue} from "@bokehjs/models/callbacks/set_value"
@@ -157,14 +156,9 @@ describe("ui_event_bus module", () => {
   describe("key bindings", () => {
 
     function key(key: string, init: KeyboardEventInit = {}): void {
-      ui_event_bus.on_key_up(new KeyboardEvent("keyup", {key, ...init}))
-    }
-
-    function type(text: string): void {
-      for (const ch of text) {
-        const shiftKey = ch == ":" || ch == "_" || ("A" <= ch && ch <= "Z")
-        key(ch, {shiftKey})
-      }
+      const options = {key, bubbles: true, composed: true, cancelable: true, ...init}
+      ui_event_bus.hit_area.dispatchEvent(new KeyboardEvent("keydown", options))
+      ui_event_bus.hit_area.dispatchEvent(new KeyboardEvent("keyup", options))
     }
 
     async function wait_for_commands(): Promise<void> {
@@ -283,28 +277,14 @@ describe("ui_event_bus module", () => {
       expect(title.text).to.be.equal("Changed")
     })
 
-    it("should execute commands from the command line", async () => {
+    it("should notify about invalid and missing arguments", async () => {
       const plot = XYPlot.create({
         x_range: Range1d.create({start: 0, end: 10}),
         y_range: Range1d.create({start: 0, end: 10}),
-      })
-      plot.add_tools(ZoomInTool.create())
-      const {view} = await display(plot)
-      ui_event_bus = view.canvas_view.ui_event_bus
-
-      type(":zoom_in")
-      key("Enter")
-      await wait_for_commands()
-      const {start, end} = plot.x_range as Range1d
-      expect(start).to.be.above(0)
-      expect(end).to.be.below(10)
-    })
-
-    it("should notify about unknown commands and invalid arguments", async () => {
-      const plot = XYPlot.create({
-        x_range: Range1d.create({start: 0, end: 10}),
-        y_range: Range1d.create({start: 0, end: 10}),
-        key_bindings: [KeyBinding.create({keys: "Ctrl+ArrowRight", command: "pan", args: new Map([["direction", "nowhere"]])})],
+        key_bindings: [
+          KeyBinding.create({keys: "Ctrl+ArrowRight", command: "pan", args: new Map([["direction", "nowhere"]])}),
+          KeyBinding.create({keys: "Ctrl+ArrowLeft", command: "pan"}),
+        ],
       })
       plot.add_tools(PanTool.create())
       const {view} = await display(plot)
@@ -313,17 +293,12 @@ describe("ui_event_bus module", () => {
       const messages: string[] = []
       ui_event_bus.notifications.connect((message) => messages.push(message))
 
-      type(":unknown")
-      key("Enter")
-      await wait_for_commands()
       key("ArrowRight", {ctrlKey: true})
       await wait_for_commands()
-      type(":pan")
-      key("Enter")
+      key("ArrowLeft", {ctrlKey: true})
       await wait_for_commands()
 
       expect(messages).to.be.equal([
-        "unknown command 'unknown'",
         "invalid value of argument 'direction' of command 'pan'; expected Enum(left, right, up, down, west, east, north, south), got nowhere",
         "command 'pan' requires argument 'direction'",
       ])

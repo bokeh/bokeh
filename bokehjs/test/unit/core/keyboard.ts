@@ -1,6 +1,6 @@
 import {expect} from "#framework/assertions"
 
-import {KeyCombination, parse, unparse} from "@bokehjs/core/keyboard"
+import {KeyCombination, KeySequence, is_valid_sequence, parse, unparse} from "@bokehjs/core/keyboard"
 
 describe("core/keyboard module", () => {
   const none = {ctrl: false, shift: false, alt: false, meta: false}
@@ -42,6 +42,25 @@ describe("core/keyboard module", () => {
         const key_state = parse(key_combination)
         expect(parse(unparse(key_state))).to.be.equal(key_state)
       }
+    })
+  })
+
+  describe("should support key sequences", () => {
+    it("which start with a key combination with a non-Shift modifier", () => {
+      expect(is_valid_sequence(["g"])).to.be.true
+      expect(is_valid_sequence(["Ctrl+g", "g"])).to.be.true
+      expect(is_valid_sequence(["Alt+g", "g", "h"])).to.be.true
+      expect(is_valid_sequence(["Meta+g", "G"])).to.be.true
+      expect(is_valid_sequence(["g", "g"])).to.be.false
+      expect(is_valid_sequence(["Shift+g", "g"])).to.be.false
+      expect(is_valid_sequence(["G", "g"])).to.be.false
+    })
+
+    it("which are validated by the KeySequence kind", () => {
+      expect(KeySequence.valid(["Ctrl+a", "p"])).to.be.true
+      expect(KeySequence.valid(["p"])).to.be.true
+      expect(KeySequence.valid(["a", "p"])).to.be.false
+      expect(KeySequence.valid(["Ctrl+a", "nope"])).to.be.false
     })
   })
 })
