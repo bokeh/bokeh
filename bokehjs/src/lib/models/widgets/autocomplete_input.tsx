@@ -84,7 +84,8 @@ export class AutocompleteInputView extends TextInputView {
         open={this._open.value}
         on_dismiss={this._hide_menu}
         ignore={this.el}
-        class={cls(dropdown_css.menu, dropdown_css.below)}
+        placement="auto"
+        class={dropdown_css.menu}
       >
         {completions.map((text, i) => (
           <div

@@ -189,7 +189,8 @@ export class MultiChoiceView extends InputWidgetView {
         open={this._open.value}
         on_dismiss={this.hide_menu}
         ignore={this.el}
-        class={cls(dropdown_css.menu, dropdown_css.below, !hide_selected ? multi_choice_css.checkable : null)}
+        placement="auto"
+        class={cls(dropdown_css.menu, !hide_selected ? multi_choice_css.checkable : null)}
       >
         {message != null ? <div class={multi_choice_css.message}>{message}</div> : null}
         {items.map((item, i) => (

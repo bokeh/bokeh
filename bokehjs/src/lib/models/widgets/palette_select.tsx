@@ -112,6 +112,7 @@ export class PaletteSelectView extends InputWidgetView {
         open={this._open.value}
         on_dismiss={this.hide}
         ignore={this.el}
+        placement="auto"
         class={cls(panes_css.drop_pane, palette_select_css.pane)}
       >
         {items.map((item, i) => (

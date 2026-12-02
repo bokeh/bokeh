@@ -1,7 +1,47 @@
 import type {Keys} from "../dom"
+import type {Size} from "../types"
+import type {LRTB} from "./bbox"
 
 import type {VNode, ComponentChildren, JSX} from "preact"
 import {useLayoutEffect, useRef} from "preact/hooks"
+
+/**
+ * On which side of its anchor a pane is placed. With `"auto"`, the pane is
+ * placed below, unless it doesn't fit there and there is more room above.
+ */
+export type Placement = "below" | "above"
+
+/**
+ * Which edges of a pane and its anchor are aligned. With `"auto"`, the left
+ * edges are aligned, unless the pane would overflow the viewport on the right
+ * and there is more room on the left.
+ */
+export type Align = "start" | "end"
+
+/**
+ * Resolves `"auto"` placement and alignment of a pane of the given size,
+ * attached to the given anchor (in viewport coordinates).
+ */
+export function resolve_position(anchor: LRTB, pane: Size, viewport: Size,
+    placement: Placement | "auto", align: Align | "auto"): {placement: Placement, align: Align} {
+  const resolved_placement = (() => {
+    if (placement != "auto") {
+      return placement
+    }
+    const below = viewport.height - anchor.bottom
+    const above = anchor.top
+    return pane.height <= below || below >= above ? "below" : "above"
+  })()
+  const resolved_align = (() => {
+    if (align != "auto") {
+      return align
+    }
+    const right = viewport.width - anchor.left
+    const left = anchor.right
+    return pane.width <= right || right >= left ? "start" : "end"
+  })()
+  return {placement: resolved_placement, align: resolved_align}
+}
 
 export type DropPaneProps = {
   /**
@@ -21,6 +61,19 @@ export type DropPaneProps = {
    */
   ignore?: Element | ((event: UIEvent) => boolean)
   /**
+   * On which side of its anchor (the nearest positioned ancestor) to place
+   * the pane. When given, the pane is positioned (`top`/`bottom`) and gets
+   * `data-placement` attribute with the resolved side, otherwise its position
+   * is left to its CSS classes.
+   */
+  placement?: Placement | "auto"
+  /**
+   * Which edges of the pane and its anchor to align, when `placement` is
+   * given. Defaults to `"start"`. The pane gets `data-align` attribute with
+   * the resolved alignment.
+   */
+  align?: Align | "auto"
+  /**
    * CSS classes of the pane, which determine its appearance and position
    * (e.g. `.bk-drop-pane` from `styles/panes.css`). The pane is rendered in
    * its owner's DOM, so the owner has to provide the relevant stylesheets.
@@ -31,8 +84,22 @@ export type DropPaneProps = {
 }
 
 /**
+ * The element a pane is positioned relative to, i.e. its containing block,
+ * which may be the host of the shadow root the pane is rendered in.
+ */
+function _anchor_of(el: HTMLElement): Element | null {
+  const {offsetParent} = el
+  if (offsetParent != null) {
+    return offsetParent
+  }
+  const root = el.getRootNode()
+  return root instanceof ShadowRoot ? root.host : el.parentElement
+}
+
+/**
  * A pane (e.g. a menu) that can be dismissed by the user. This manages
- * visibility and dismissal of the pane, but not its appearance.
+ * visibility, dismissal and optionally placement of the pane, but not its
+ * appearance.
  */
 export function DropPane(props: DropPaneProps): VNode {
   const {open, children} = props
@@ -85,6 +152,45 @@ export function DropPane(props: DropPaneProps): VNode {
     window.addEventListener("blur", dismiss, {signal})
     return () => controller.abort()
   }, [open])
+
+  // A layout effect, so that the pane is positioned before it's painted.
+  useLayoutEffect(() => {
+    const {current: el} = el_ref
+    if (!open || el == null || props_ref.current.placement == null) {
+      return
+    }
+
+    const position = () => {
+      const {placement="below", align="start"} = props_ref.current
+      const anchor = _anchor_of(el)
+      if (anchor == null) {
+        return
+      }
+      const viewport = {width: document.documentElement.clientWidth, height: window.innerHeight}
+      const pane = {width: el.offsetWidth, height: el.offsetHeight}
+      const resolved = resolve_position(anchor.getBoundingClientRect(), pane, viewport, placement, align)
+      el.dataset.placement = resolved.placement
+      el.dataset.align = resolved.align
+      const below = resolved.placement == "below"
+      const start = resolved.align == "start"
+      el.style.top = below ? "100%" : "auto"
+      el.style.bottom = below ? "auto" : "100%"
+      el.style.left = start ? "0" : "auto"
+      el.style.right = start ? "auto" : "0"
+    }
+
+    position()
+
+    // reposition when pane's contents or the viewport change
+    const observer = new ResizeObserver(() => position())
+    observer.observe(el)
+    const controller = new AbortController()
+    window.addEventListener("resize", position, {signal: controller.signal})
+    return () => {
+      observer.disconnect()
+      controller.abort()
+    }
+  }, [open, props.placement, props.align])
 
   const style = {...props.style, display: open ? undefined : "none"}
 
