@@ -47,7 +47,7 @@ export const LabelOverrides =
   )
 export type LabelOverrides = Infer<typeof LabelOverrides>
 
-const {abs, cos, max, min, round, sin} = Math
+const {abs, cos, max, min, round, PI, sin} = Math
 
 export type Extents = {
   tick: number
@@ -908,13 +908,12 @@ export abstract class AxisView extends GuideRendererView {
       const i = ids[0]
       const j = ids[ids.length - 1]
 
-      const policy_x = (correction_policy == "always") || (correction_policy == "auto" && abs(angle%Math.PI) == Math.PI/2)
-      const policy_y = (correction_policy == "always") || (correction_policy == "auto" && angle == 0)
+      const active_correction = (correction_policy == "always") || (correction_policy == "auto" && angle % PI /2 == 0)
 
-      if (this.dimension == 0 && policy_x) {
+      if (this.dimension == 0 && active_correction) {
         correct_x(i)
         correct_x(j)
-      } else if (this.dimension == 1 && policy_y) {
+      } else if (this.dimension == 1 && active_correction) {
         correct_y(i)
         correct_y(j)
       }
