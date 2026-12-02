@@ -39,21 +39,12 @@ import type {InputWidget, InputWidgetView} from "@bokehjs/models/widgets/input_w
 import * as sliders_css from "@bokehjs/styles/widgets/sliders.css"
 
 import * as palettes from "@bokehjs/api/palettes"
-
-async function finished_animating(el: Element): Promise<void> {
-  return new Promise((resolve, reject) => {
-    el.addEventListener("animationend", () => resolve(), {once: true})
-    el.addEventListener("animationcancel", () => reject(new Error("animation was canceled")), {once: true})
-  })
-}
+import {paint} from "@bokehjs/core/util/defer"
 
 export async function open_picker(view: PickerBaseView): Promise<void> {
-  await mouse_click(view.picker._input)
+  view.open()
   await view.ready
-
-  const calendar_el = view.shadow_el.querySelector(".flatpickr-calendar")
-  expect_not_null(calendar_el)
-  await finished_animating(calendar_el)
+  await paint() // let the pane be positioned
 }
 
 describe("Widgets", () => {
@@ -533,15 +524,13 @@ describe("Widgets", () => {
           await display(create({title, disabled: true}), viewport)
         })
 
-        // Focusing picker's (visible) input opens the calendar.
+        // Focusing picker's input opens the calendar.
         it("when focused", async () => {
-          const {view} = await display(create({title}), [400, 450])
-          view.picker._input.focus()
+          const {view} = await display(create({title}), [400, 520])
+          input_of(view).focus()
           await view.ready
-
-          const calendar_el = view.shadow_el.querySelector(".flatpickr-calendar")
-          expect_not_null(calendar_el)
-          await finished_animating(calendar_el)
+          await paint() // let the pane be positioned
+          expect(view.is_open.value).to.be.true
         })
       })
     }
@@ -727,7 +716,7 @@ describe("Widgets", () => {
     const d0 = "2023-01-18T09:37:52"
     const d1 = "2023-01-23T20:17:25"
     const obj = DatetimeRangePicker.create({value: [d0, d1], width: 400})
-    const {view} = await display(obj, [500, 400])
+    const {view} = await display(obj, [500, 500])
     await open_picker(view)
   })
 
@@ -769,7 +758,7 @@ describe("Widgets", () => {
     for (const [name, create] of picker_widgets) {
       describe(`in ${name}`, () => {
         it("with title and description when opened", async () => {
-          const {view} = await display(create({title, description, width: 400}), [500, 450])
+          const {view} = await display(create({title, description, width: 400}), [500, 520])
           await open_picker(view)
         })
       })
