@@ -414,14 +414,10 @@ class AutocompleteInput(TextInput):
     """)
 
     completions_url = Nullable(String, help="""
-    URL of an endpoint that returns a JSON array of completion strings.
-    The input text is sent in the ``term`` query parameter. When set, this
-    endpoint supplies completions instead of the local ``completions`` list.
-    The endpoint is responsible for filtering its results. Relative URLs are
-    resolved against the page containing the widget, including when embedded.
-    Cross-origin endpoints must allow browser CORS requests. Local settings
-    such as ``case_sensitive`` and ``search_strategy`` do not filter remote
-    results.
+    URL of an endpoint returning a JSON array of completion strings.
+    The input text is sent as the ``term`` query parameter. When set, remote
+    results take precedence over local ``completions``. The endpoint filters
+    the results.
     """)
 
     max_completions = Nullable(Positive(Int), help="""
