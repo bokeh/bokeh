@@ -45,6 +45,14 @@ class Dodge(Transform):
     value: float = ...
     range: Range | None = ...
 
+class _LocalizeInit(_TransformInit, total=False):
+    context: str | None
+
+class Localize(Transform):
+    def __init__(self, **kwargs: Unpack[_LocalizeInit]) -> None: ...
+
+    context: str | None = ...
+
 class _JitterInit(_TransformInit, total=False):
     mean: float
     width: float

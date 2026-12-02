@@ -35,7 +35,7 @@ from .models.mappers import (
     LinearColorMapper,
     LogColorMapper,
 )
-from .models.transforms import Dodge, Jitter
+from .models.transforms import Dodge, Jitter, Localize
 
 if TYPE_CHECKING:
     from .colors.color import RGBTuple
@@ -62,6 +62,7 @@ __all__ = (
     'gather',
     'jitter',
     'linear_cmap',
+    'localize',
     'log_cmap',
     'stack',
     'transform',
@@ -150,6 +151,23 @@ def dodge(field_name: str, value: float, range: Range | None = None) -> Field:
 
     '''
     return Field(field_name, Dodge(value=value, range=range))
+
+def localize(field_name: str, context: str | None = None) -> Field:
+    ''' Create a ``DataSpec`` dict that applies a client-side ``Localize``
+    transformation to a ``ColumnDataSource`` column, i.e. translates data
+    values using the document's localization.
+
+    Args:
+        field_name (str) : a field name to configure ``DataSpec`` with
+
+        context (str, optional) : a context for disambiguation, i.e.
+            ``"<context>.<value>"`` is looked up before the value itself
+
+    Returns:
+        Field
+
+    '''
+    return Field(field_name, Localize(context=context))
 
 def eqhist_cmap(
     field_name: str,

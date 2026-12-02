@@ -71,7 +71,8 @@ export class TableColumnView extends View {
   }
 
   protected _title_name(): string | HTMLElement {
-    const {title, field} = this.model
+    const {field} = this.model
+    const title = this.tr(this.model.properties.title)
 
     if (title == null) {
       return escape(field)
@@ -110,7 +111,7 @@ export class TableColumn extends Model {
 
     this.define<TableColumn.Props>(({Bool, Nullable, Num, Or, Ref, Str}) => ({
       field:        [ Str ],
-      title:        [ Nullable(Or(Str, Ref(HTML))), null ],
+      title:        [ Nullable(Or(Str, Ref(HTML))), null, {localized: true} ],
       width:        [ Num, 300 ],
       formatter:    [ Ref(CellFormatter), () => StringFormatter.create() ],
       editor:       [ Ref(CellEditor), () => StringEditor.create() ],

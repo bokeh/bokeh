@@ -62,8 +62,8 @@ export class StringFormatter extends CellFormatter {
       text_align: [ p.TextAlignSpec, {value: "left"} ],
       text_color: [ p.ColorSpec, null ],
       background_color: [ p.ColorSpec, null ],
-      nan_format: [ Str, "NaN"],
-      null_format: [ Str, "(null)"],
+      nan_format: [ Str, "NaN", {localized: true} ],
+      null_format: [ Str, "(null)", {localized: true} ],
     }))
   }
 
@@ -71,9 +71,9 @@ export class StringFormatter extends CellFormatter {
     const {font_style, text_align, text_color, background_color} = this
 
     if (Number.isNaN(value)) {
-      value = this.nan_format
+      value = this.tr(this.properties.nan_format)
     } else {
-      value ??= this.null_format
+      value ??= this.tr(this.properties.null_format)
     }
 
     const text = div(value == null ? "" : `${value}`)
@@ -207,9 +207,9 @@ export class ScientificFormatter extends StringFormatter {
     }
 
     if (Number.isNaN(value)) {
-      value = this.nan_format
+      value = this.tr(this.properties.nan_format)
     } else if (value == null) {
-      value = this.null_format
+      value = this.tr(this.properties.null_format)
     } else if (value == 0) {
       value = to_fixed(value, 1)
     } else if (need_sci) {
@@ -253,7 +253,9 @@ export class NumberFormatter extends StringFormatter {
   }
 
   override doFormat(row: any, cell: any, value: any, columnDef: any, dataContext: any): string {
-    const {format, language, nan_format, null_format} = this
+    const {format, language} = this
+    const nan_format = this.tr(this.properties.nan_format)
+    const null_format = this.tr(this.properties.null_format)
     const rounding = (() => {
       switch (this.rounding) {
         case "round": case "nearest":   return round
@@ -375,9 +377,9 @@ export class DateFormatter extends StringFormatter {
 
     const date = (() => {
       if (Number.isNaN(epoch) || epoch == NaT) {
-        return this.nan_format
+        return this.tr(this.properties.nan_format)
       } else if (value == null) {
-        return this.null_format
+        return this.tr(this.properties.null_format)
       } else {
         return datetime(epoch, this.getFormat())
       }

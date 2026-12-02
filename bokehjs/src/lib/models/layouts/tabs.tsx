@@ -234,7 +234,8 @@ export class TabsView extends LayoutDOMView {
         }
       })()
 
-      const tooltip = tab.properties.tooltip.signal.value
+      const tooltip = this.tr(tab.properties.tooltip)
+      const title = this.tr(tab.properties.title)
       let description: string | undefined
       let tooltip_view: ViewOf<Tooltip> | undefined
       if (isString(tooltip)) {
@@ -346,7 +347,7 @@ export class TabsView extends LayoutDOMView {
           onMouseLeave={() => toggle_tooltip(false)}
           ref={ref}
         >
-          <span data-title={tab.title}><span>{tab.title}</span></span>
+          <span data-title={title}><span>{title}</span></span>
           {close_el}
         </div>
       )

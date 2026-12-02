@@ -76,7 +76,16 @@ export class ClickPanTool extends PlotActionTool {
   override tool_name = "Click Pan"
 
   override get tooltip(): string {
-    return `Pan ${this.direction}`
+    switch (this.direction) {
+      case "left":  return this.tr("Pan left")
+      case "right": return this.tr("Pan right")
+      case "up":    return this.tr("Pan up")
+      case "down":  return this.tr("Pan down")
+      case "west":  return this.tr("Pan west")
+      case "east":  return this.tr("Pan east")
+      case "north": return this.tr("Pan north")
+      case "south": return this.tr("Pan south")
+    }
   }
 
   override get computed_icon(): IconLike {

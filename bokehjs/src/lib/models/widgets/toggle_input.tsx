@@ -48,7 +48,7 @@ export abstract class ToggleInput extends Widget {
   static {
     this.define<ToggleInput.Props>(({Bool, Nullable, Str}) => ({
       active: [ Nullable(Bool), false ],
-      label: [ Str, "" ],
+      label: [ Str, "", {localized: true} ],
       // TODO: Implement tri-state handling without having to add this here
       tri_state: [ Bool, false],
     }))

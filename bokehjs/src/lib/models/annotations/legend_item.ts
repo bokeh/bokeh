@@ -26,7 +26,7 @@ export class LegendItem extends Model {
 
   static {
     this.define<LegendItem.Props>(({Bool, Int, List, Nullable, Ref}) => ({
-      label:     [ p.NullStringSpec, null ],
+      label:     [ p.NullStringSpec, null, {localized: true} ],
       renderers: [ List(Ref(GlyphRenderer)), [] ],
       index:     [ Nullable(Int), null ],
       visible:   [ Bool, true ],
@@ -85,6 +85,23 @@ export class LegendItem extends Model {
     return isField(label) ? label.field : null
   }
 
+  /**
+   * The user-facing text for a label value. A fixed label is localized like any
+   * other user-facing text, whereas field labels are data, so they are displayed
+   * verbatim, unless a transform (e.g. `Localize`) is provided. The value itself
+   * is preserved, because it identifies the legend entry.
+   */
+  display_label(value: unknown): string {
+    const {label} = this
+    if (isValue<string | null>(label)) {
+      return this.tr(`${value}`, {key: this.name != null ? `${this.name}.label` : undefined})
+    } else if (isField(label) && label.transform != null) {
+      return `${label.transform.compute(value)}`
+    } else {
+      return `${value}`
+    }
+  }
+
   get_labels_list_from_label_prop(): unknown[] {
     if (!this.visible) {
       return []
@@ -104,7 +121,7 @@ export class LegendItem extends Model {
     const field = this.get_field_from_label_prop()
     if (field != null) {
       if (this.renderers.length === 0) {
-        return ["No source found"]
+        return [this.tr("No source found")]
       }
       const renderer = this.renderers[0]
       const source = renderer.data_source
@@ -132,7 +149,7 @@ export class LegendItem extends Model {
         }
         return filtered_data
       } else {
-        return ["Invalid field"]
+        return [this.tr("Invalid field")]
       }
     }
 

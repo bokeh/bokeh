@@ -45,7 +45,7 @@ export class NotificationsView extends UIElementView {
     super.initialize()
 
     this.model.push.connect((message) => {
-      const dismiss_el = div({class: "close", title: "Close"})
+      const dismiss_el = div({class: "close", title: this.tr("Close")})
       const message_el = div({class: message.type}, message.text, dismiss_el)
       notifications_el().append(message_el)
       const clear = () => message_el.remove()
@@ -72,14 +72,16 @@ export class NotificationsView extends UIElementView {
       }
       const {timeout} = event
       if (timeout == null) {
-        const try_el = span({class: "try"}, "Try")
+        const try_el = span({class: "try"}, this.tr("Try"))
         try_el.addEventListener("click", () => {
           this._connection_el?.remove()
           event.reconnect()
         })
-        const dismiss_el = div({class: "close", title: "Close"})
+        const dismiss_el = div({class: "close", title: this.tr("Close")})
         dismiss_el.addEventListener("click", () => this._connection_el?.remove())
-        this._connection_el = div({class: "error"}, "Client connection was lost permanently. ", try_el, " to reconnect manually.", dismiss_el)
+        // `{try}` stands for the "Try" link, so translators can place it anywhere
+        const [before, after = ""] = this.tr("Client connection was lost permanently. {try} to reconnect manually.").split("{try}")
+        this._connection_el = div({class: "error"}, before, try_el, after, " ", dismiss_el)
         notifications_el().append(this._connection_el)
       } else {
         let current_timeout = timeout
@@ -87,13 +89,13 @@ export class NotificationsView extends UIElementView {
         const set_timeout = () => {
           const timeout = max(0, round(current_timeout / 1000))
           if (timeout == 0) {
-            timeout_el.textContent = "Reconnecting now."
+            timeout_el.textContent = this.tr("Reconnecting now.")
           } else {
-            timeout_el.textContent = `Reconnection will be attempted in ${timeout} s.`
+            timeout_el.textContent = this.tr("Reconnection will be attempted in {timeout} s.", {args: {timeout}})
           }
         }
         set_timeout()
-        this._connection_el = div({class: "error"}, "Client connection was lost. ", timeout_el)
+        this._connection_el = div({class: "error"}, this.tr("Client connection was lost."), " ", timeout_el)
         notifications_el().append(this._connection_el)
         this._connection_timer = setInterval(() => { current_timeout -= 1000; set_timeout() }, 1000)
       }

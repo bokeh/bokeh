@@ -67,7 +67,7 @@ export class HTMLTitleView extends TextAnnotationView {
   }
 
   protected _paint(ctx: Context2d): void {
-    const {text} = this.model
+    const text = this.tr(this.model.properties.text)
     if (text.length == 0) {
       return
     }
@@ -83,7 +83,7 @@ export class HTMLTitleView extends TextAnnotationView {
 
   // XXX: this needs to use CSS computed styles
   protected override _get_size(): Size {
-    const {text} = this.model
+    const text = this.tr(this.model.properties.text)
     const graphics = new TextBox({text})
     graphics.visuals = this.visuals.text.values()
 
@@ -136,7 +136,7 @@ export class HTMLTitle extends TextAnnotation {
     ])
 
     this.define<HTMLTitle.Props>(({Num, Str}) => ({
-      text:             [ Str, "" ],
+      text:             [ Str, "", {localized: true} ],
       vertical_align:   [ VerticalAlign, "bottom" ],
       align:            [ TextAlign, "left" ],
       offset:           [ Num, 0 ],

@@ -27,16 +27,16 @@ export class DivView extends MarkupView {
   }
 
   override component(): VNode {
-    const {text, render_as_text} = this.signals
+    const {render_as_text} = this.signals
+    const text = this.display_text
 
     const markup = (() => {
       if (render_as_text.value) {
         return <div class={markup_css.markup}>{text}</div>
       } else {
-        const {value} = text
         const set_html = (el: HTMLElement | null): void => {
           if (el != null) {
-            el.innerHTML = this.has_math_disabled() ? value : this.process_tex(value)
+            el.innerHTML = this.has_math_disabled() ? text : this.process_tex(text)
           }
         }
         return <div class={markup_css.markup} ref={set_html}></div>

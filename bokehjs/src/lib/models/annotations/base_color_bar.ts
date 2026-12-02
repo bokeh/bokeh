@@ -5,7 +5,7 @@ import {Title} from "./title"
 import {CartesianFrame} from "../canvas/cartesian_frame"
 import type {CartesianFrameView} from "../canvas/cartesian_frame"
 import type {Axis} from "../axes/axis"
-import {LabelOverrides} from "../axes/axis"
+import {LabelOverrides, localize_label_overrides} from "../axes/axis"
 import {LinearAxis} from "../axes/linear_axis"
 import {Ticker} from "../tickers/ticker"
 import {BasicTicker} from "../tickers"
@@ -184,7 +184,8 @@ export abstract class BaseColorBarView extends AnnotationView {
       major_tick_out: this.model.major_tick_out,
       minor_tick_in: this.model.minor_tick_in,
       minor_tick_out: this.model.minor_tick_out,
-      major_label_overrides: this.model.major_label_overrides,
+      // internal models aren't refreshed on locale change, so pass on translated values
+      major_label_overrides: localize_label_overrides(this, this.model.major_label_overrides),
       major_label_policy: this.model.major_label_policy,
       // TODO: this needs strict typing
       ...mixins.attrs_of(this.model, "major_label_", mixins.Text, true),
@@ -196,7 +197,7 @@ export abstract class BaseColorBarView extends AnnotationView {
 
   protected _apply_title_properties(): void {
     const attrs: Partial<Title.Attrs> = {
-      text: this.model.title ?? "",
+      text: this.tr(this.model.properties.title) ?? "",
       standoff: this.model.title_standoff,
       align: this.model.title_text_halign,
       vertical_align: this.model.title_text_valign,
@@ -662,7 +663,7 @@ export abstract class BaseColorBar extends Annotation {
     this.define<BaseColorBar.Props>(({Auto, Nullable, Num, Or, Ref, Str, Tuple}) => ({
       location:              [ Or(Anchor, Tuple(Num, Num)), "top_right" ],
       orientation:           [ Or(Orientation, Auto), "auto" ],
-      title:                 [ Nullable(Or(Str, Ref(BaseText))), null ],
+      title:                 [ Nullable(Or(Str, Ref(BaseText))), null, {localized: true} ],
       title_standoff:        [ Num, 2 ],
       title_location:        [ Or(Location, Auto), "auto" ],
       title_orientation:     [ Or(Orientation, Auto), "auto" ],
@@ -672,7 +673,7 @@ export abstract class BaseColorBar extends Annotation {
       height:                [ Or(Num, Auto), "auto" ],
       ticker:                [ Or(Ref(Ticker), Auto), "auto" ],
       formatter:             [ Or(Ref(TickFormatter), Auto), "auto" ],
-      major_label_overrides: [ LabelOverrides, new Map() ],
+      major_label_overrides: [ LabelOverrides, new Map(), {localized: true} ],
       major_label_policy:    [ Ref(LabelingPolicy), () => NoOverlap.create() ],
       label_standoff:        [ Num, 5 ],
       margin:                [ Num, 30 ],

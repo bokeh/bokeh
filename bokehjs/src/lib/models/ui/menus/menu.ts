@@ -43,6 +43,7 @@ export class MenuView extends UIElementView {
    * Rendered menu items (excluding dividers), in display order.
    */
   private _item_entries: MenuItemEntry[] = []
+
   get item_entries(): readonly MenuItemEntry[] {
     return this._item_entries
   }
@@ -173,7 +174,7 @@ export class MenuView extends UIElementView {
     for (const item of items) {
       if (item instanceof MenuItem) {
         const check_el = div({class: menus.check})
-        const label_el = div({class: menus.label}, to_val(item.label))
+        const label_el = div({class: menus.label}, this.tr(to_val(item.label)))
         const shortcut_el = div({class: menus.shortcut}, item.shortcut)
         const chevron_el = div({class: menus.chevron})
 
@@ -189,7 +190,7 @@ export class MenuView extends UIElementView {
         })()
 
         const item_el = div(
-          {class: menus.item, title: to_val(item.tooltip), tabIndex: 0},
+          {class: menus.item, title: this.tr(to_val(item.tooltip)), tabIndex: 0},
           check_el, icon_el, label_el, shortcut_el, chevron_el,
         )
 

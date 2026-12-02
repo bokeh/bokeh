@@ -15,6 +15,7 @@ import type {Equatable, Comparator} from "./util/eq"
 import {equals} from "./util/eq"
 import {logger} from "./logging"
 import {pending_render} from "./rendering"
+import * as l10n from "./l10n"
 
 import type {Signal as PreactSignal} from "@preact/signals"
 
@@ -95,6 +96,26 @@ export abstract class View implements ISignalable, Equatable {
   readonly root: View
 
   readonly owner: ViewManager
+
+  /**
+   * The localizer of this view's (or its closest parent's) document. Reading
+   * this in `computed()` or `effect()` tracks locale changes.
+   */
+  get localizer(): l10n.Localizer {
+    return l10n.localizer_of(this)
+  }
+
+  /**
+   * Translate a message (an internal string) or the value of a localized
+   * property in the locale of this view's (or its closest parent's)
+   * document. Values that aren't strings are passed through. See `core/l10n`
+   * for details.
+   */
+  tr<T>(prop: Property<T>, options?: l10n.TrOptions): T
+  tr<T>(value: T, options?: l10n.TrOptions): l10n.Translated<T>
+  tr(value: unknown, options?: l10n.TrOptions): unknown {
+    return l10n.tr(this, value, options)
+  }
 
   readonly views: ViewQuery = new ViewQuery(this)
 

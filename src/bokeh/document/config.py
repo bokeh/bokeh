@@ -28,6 +28,7 @@ from ..core.property.instance import Instance, InstanceDefault
 from ..core.property.nullable import Nullable
 from ..core.property.primitive import Bool
 from ..model import Model
+from ..models.misc.localization import Localization
 from ..models.ui.notifications import Notifications
 
 #-----------------------------------------------------------------------------
@@ -74,6 +75,13 @@ class DocumentConfig(Model):
 
     color_scheme = Enum(ColorScheme, default="system", help="""
     Allows to configure UI color scheme to use (system, light or dark).
+    """)
+
+    localization = Nullable(Instance(Localization), default=None, help="""
+    Allows to configure the locale and translations of user-facing text.
+
+    If ``None`` (the default), text is displayed verbatim, i.e. localization is opt-in.
+    Use ``Localization(locale=None)`` to follow the browser's locale.
     """)
 
 #-----------------------------------------------------------------------------

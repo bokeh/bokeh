@@ -158,8 +158,8 @@ export abstract class Tool extends Model {
 
     this.define<Tool.Props>(({Bool, Nullable, Or, Str}) => ({
       icon: [ Nullable(IconLike), null ],
-      label: [ Nullable(Str), null ],
-      description: [ Nullable(Str), null ],
+      label: [ Nullable(Str), null, {localized: true} ],
+      description: [ Nullable(Str), null, {localized: true} ],
       visible: [ Bool, true ],
       group: [ Or(Str, Bool), true ],
     }))
@@ -211,11 +211,11 @@ export abstract class Tool extends Model {
    * otherwise the default name of this tool.
    */
   get computed_name(): string {
-    return this.label ?? this.tool_name
+    return this.tr(this.properties.label) ?? this.tr(this.tool_name)
   }
 
   get tooltip(): string {
-    return this.description ?? this.computed_name
+    return this.tr(this.properties.description) ?? this.computed_name
   }
 
   get computed_icon(): IconLike | undefined {
@@ -273,15 +273,18 @@ export abstract class Tool extends Model {
   // utility function to return a tool name, modified
   // by the active dimensions. Used by tools that have dimensions
   protected _get_dim_tooltip(dims: Dimensions | "auto"): string {
-    const {description, computed_name} = this
+    const description = this.tr(this.properties.description)
+    const {computed_name: name} = this
     if (description != null) {
       return description
     } else if (dims == "both") {
-      return computed_name
+      return name
     } else if (dims == "auto") {
-      return `${computed_name} (either x, y or both dimensions)`
+      return this.tr("{name} (either x, y or both dimensions)", {args: {name}})
+    } else if (dims == "width") {
+      return this.tr("{name} (x-axis)", {args: {name}})
     } else {
-      return `${computed_name} (${dims == "width" ? "x" : "y"}-axis)`
+      return this.tr("{name} (y-axis)", {args: {name}})
     }
   }
 

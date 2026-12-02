@@ -28,19 +28,21 @@ export class SelectView extends InputWidgetView {
   declare readonly signals: p.SignalsOf<Select.Props>
   declare readonly values: Select.Attrs
 
+  /**
+   * Normalizes an option to a value and its (localized) label. Labels are used
+   * as values of `<option>` elements, so they are translated consistently.
+   */
+  protected _option(option: Options[number]): [Value, Label] {
+    const [value, label] = isString(option) ? [option, option] : option
+    return [value, this.tr(label)]
+  }
+
   private _known_values = computed<Map<Value, Label>>(() => {
     const _known_values = new Map<Value, Label>()
 
-    function _collect_values(options: Options): void {
+    const _collect_values = (options: Options): void => {
       for (const option of options) {
-        const [value, label] = (() => {
-          if (isString(option)) {
-            return [option, option]
-          } else {
-            return option
-          }
-        })()
-
+        const [value, label] = this._option(option)
         _known_values.set(value, label)
       }
     }
@@ -84,16 +86,9 @@ export class SelectView extends InputWidgetView {
   protected _build_options_or_optgroups(): VNode[] {
     const {selected_value} = this
 
-    function build_options(options: Options): VNode[] {
+    const build_options = (options: Options): VNode[] => {
       return options.map((option) => {
-        const [value, label] = (() => {
-          if (isString(option)) {
-            return [option, option]
-          } else {
-            return option
-          }
-        })()
-
+        const [value, label] = this._option(option)
         const selected = value == selected_value
         return <option value={label} selected={selected}>{label}</option>
       })
@@ -103,7 +98,7 @@ export class SelectView extends InputWidgetView {
     if (isArray(options)) {
       return build_options(options)
     } else {
-      return entries(options).map(([label, values]) => <optgroup label={label}>{build_options(values)}</optgroup>)
+      return entries(options).map(([label, values]) => <optgroup label={this.tr(label)}>{build_options(values)}</optgroup>)
     }
   }
 
@@ -165,7 +160,7 @@ export class Select extends InputWidget {
 
     this.define<Select.Props>({
       value:   [ Value, NotSelected ],
-      options: [ Or(Options, OptionsGroups), [] ],
+      options: [ Or(Options, OptionsGroups), [], {localized: true} ],
     })
   }
 }

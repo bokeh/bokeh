@@ -46,7 +46,7 @@ export class MarkdownView extends WidgetView {
     super.connect_signals()
     const {text, disable_math, embeds, dedent, hard_line_break, disable_anchors} = this.model.properties
     this.on_change([text, embeds, dedent, hard_line_break, disable_anchors], () => this._update_markdown())
-    this.on_change(disable_math, () => this._render_markdown(this.model.text))
+    this.on_change(disable_math, () => this._render_markdown(this.display_text))
     window.addEventListener("hashchange", this._on_hashchange)
     this.shadow_el.addEventListener("click", (event) => {
       if (event instanceof MouseEvent) {
@@ -129,7 +129,7 @@ export class MarkdownView extends WidgetView {
   }
 
   override get child_models(): LayoutDOM[] {
-    const {names} = this._parse_markdown(this.model.text)
+    const {names} = this._parse_markdown(this.display_text)
     const embeds = dict(this.model.embeds)
     const models = names.flatMap((name) => {
       const model = embeds.get(name)
@@ -142,7 +142,7 @@ export class MarkdownView extends WidgetView {
     const revision = ++this._embed_revision
     const children = this.child_models
     if (this._pending_embeds == 0 && children.length == this._child_views.size && children.every((child) => this._child_views.has(child))) {
-      this._render_markdown(this.model.text)
+      this._render_markdown(this.display_text)
       this.invalidate_layout()
     } else {
       return this._reconcile_embeds(revision)
@@ -159,7 +159,7 @@ export class MarkdownView extends WidgetView {
     if (revision != this._embed_revision || this.is_destroyed) {
       return
     }
-    this._render_markdown(this.model.text)
+    this._render_markdown(this.display_text)
     this.r_after_render()
     this.invalidate_layout()
   }
@@ -201,6 +201,24 @@ export class MarkdownView extends WidgetView {
     this._mount_embeds()
   }
 
+  /**
+   * The (localized) text to display. This reads the locale signal.
+   */
+  get display_text(): string {
+    return this.tr(this.model.properties.text)
+  }
+
+  private _admonition_title(kind: string): string {
+    switch (kind) {
+      case "note":      return this.tr("Note")
+      case "tip":       return this.tr("Tip")
+      case "important": return this.tr("Important")
+      case "warning":   return this.tr("Warning")
+      case "caution":   return this.tr("Caution")
+      default:          return kind
+    }
+  }
+
   private _render_admonitions(): void {
     for (const quote of this.contents.querySelectorAll("blockquote")) {
       const paragraph = quote.firstElementChild
@@ -223,7 +241,7 @@ export class MarkdownView extends WidgetView {
       quote.classList.add(classes.admonition, `${classes.admonition}-${kind}`)
       const title = document.createElement("p")
       title.className = classes.admonition_title
-      title.textContent = kind[0].toUpperCase() + kind.slice(1)
+      title.textContent = this._admonition_title(kind)
       quote.prepend(title)
     }
   }
@@ -270,7 +288,7 @@ export class MarkdownView extends WidgetView {
       const anchor = document.createElement("a")
       anchor.className = classes.heading_anchor
       anchor.href = `#${encodeURIComponent(heading.id)}`
-      anchor.setAttribute("aria-label", `Link to ${heading.textContent}`)
+      anchor.setAttribute("aria-label", this.tr("Link to {heading}", {args: {heading: heading.textContent}}))
       anchor.textContent = " #"
       heading.append(anchor)
     }
@@ -361,7 +379,7 @@ export class MarkdownView extends WidgetView {
       this._rendered_embeds.add(view)
     }
     this.shadow_el.append(this.contents)
-    this._render_markdown(this.model.text)
+    this._render_markdown(this.display_text)
   }
 
   override _after_layout(): void {
@@ -403,7 +421,7 @@ export class Markdown extends Widget {
     this.prototype.default_view = MarkdownView
 
     this.define<Markdown.Props>(({Bool, Dict, Ref, Str}) => ({
-      text: [ Str, "" ],
+      text: [ Str, "", {localized: true} ],
       disable_math: [ Bool, false ],
       embeds: [ Dict(Ref(LayoutDOM)), {} ],
       dedent: [ Bool, true ],
