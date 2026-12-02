@@ -584,7 +584,8 @@ jobs:
           CARTO_API_KEY: ${{ secrets.CARTO_API_KEY }}
           PYTHONFAULTHANDLER: "1"
           SPHINXOPTS: "-j auto -T"
-        run: pixi run --locked --environment ${{ matrix.environment }} build-docs-with-markdown
+        # Python's macOS urllib proxy lookup is unsafe in forked Sphinx workers.
+        run: ${{ matrix.os == 'macos-latest' && 'no_proxy="*" ' || '' }}pixi run --locked --environment ${{ matrix.environment }} build-docs-with-markdown
 
       - name: Upload docs
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
