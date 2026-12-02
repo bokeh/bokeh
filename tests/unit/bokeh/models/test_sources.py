@@ -566,6 +566,19 @@ class TestColumnDataSource:
         assert (ds.data["a"][0] == np.zeros((2, 2))).all()
         assert (ds.data["a"][1] == np.zeros((2, 2))).all()
 
+    def test_patch_bad_slice_sub_index_start(self) -> None:
+        ds = ColumnDataSource(data=dict(a=[np.zeros(100)]))
+        with pytest.raises(ValueError, match=r"Out-of bounds sub-index start \(200\) in patch for column: a"):
+            ds.patch(dict(a=[((0, slice(200, None)), [])]))
+        assert (ds.data["a"][0] == np.zeros(100)).all()
+
+    def test_patch_good_slice_sub_index(self) -> None:
+        ds = ColumnDataSource(data=dict(a=[np.zeros(100)]))
+        ds.patch(dict(a=[((0, slice(None, 5)), [1, 2, 3, 4, 5])]))
+        assert (ds.data["a"][0][:5] == np.array([1, 2, 3, 4, 5])).all()
+        assert (ds.data["a"][0][5:] == np.zeros(95)).all()
+        ds.patch(dict(a=[((0, slice(100, None)), [])]))
+
     def test_patch_bad_sub_index_leaves_all_columns_unchanged(self) -> None:
         ds = ColumnDataSource(data=dict(
             a=[np.zeros((2, 2)), np.zeros((2, 2))],

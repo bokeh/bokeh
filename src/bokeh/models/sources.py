@@ -923,15 +923,17 @@ class ColumnDataSource(ColumnarDataSource):
                         if ind_0.stop is not None and ind_0.stop > col_len:
                             raise ValueError(f"Out-of bounds initial slice sub-index stop ({ind_0.stop}) in patch for column: {name}")
 
-                    item_shape = self.data[name][ind_0].shape
-                    for dim, subind in enumerate(ind[1:]):
+                    ind_shape = self.data[name][ind_0].shape
+                    for size, subind in zip(ind_shape, ind[1:]):
                         if not isinstance(subind, (int, np.integer, slice)):
                             raise ValueError(f"Invalid patch sub-index: {subind}")
                         if isinstance(subind, slice):
                             _check_slice(subind)
-                            if subind.stop is not None and subind.stop > item_shape[dim]:
+                            if subind.stop is not None and subind.stop > size:
                                 raise ValueError(f"Out-of bounds sub-index stop ({subind.stop}) in patch for column: {name}")
-                        elif not (0 <= subind < item_shape[dim]):
+                            if subind.start is not None and subind.start > size:
+                                raise ValueError(f"Out-of bounds sub-index start ({subind.start}) in patch for column: {name}")
+                        elif not (0 <= subind < size):
                             raise ValueError(f"Out-of bounds sub-index ({subind}) in patch for column: {name}")
 
                 else:
