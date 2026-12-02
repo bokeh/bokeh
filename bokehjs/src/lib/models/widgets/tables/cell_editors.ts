@@ -150,14 +150,15 @@ export class StringEditorView extends CellEditorView {
 
   declare inputEl: HTMLInputElement
 
-  protected _completions: HTMLDataListElement
-  protected _request: AbortController | null = null
+  declare protected _completions: HTMLDataListElement
+  declare protected _request: AbortController | null
 
   override get emptyValue(): string {
     return ""
   }
 
   protected _createInput(): HTMLInputElement {
+    this._request = null
     const id = unique_id()
     this._completions = datalist({id})
     const inputEl = input({type: "text"})
