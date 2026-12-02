@@ -7,6 +7,7 @@ Applies to `docs/bokeh` and to docstrings anywhere in the repository. Read the r
 Run `make` in `docs/bokeh`. The Makefile enters the pixi environment by itself.
 
 - Building: "Setting up and building Bokeh's documentation" in `docs/bokeh/source/docs/dev_guide/documentation.rst`. The first build runs every example and takes several minutes.
+- `make html` builds HTML only. `make all` also builds the Markdown version of every page and the llms.txt index. Run `make clean` before you switch between the two.
 - `make serve` opens a browser and does not return, so leave it to the contributor.
 - `pixi run test-docs`: tests of the documentation sources.
 
@@ -18,6 +19,13 @@ The build treats warnings as errors. A new warning is a failed build, so fix its
 - `docs/bokeh/api_reference`: generates the pages of the model reference. They are not committed.
 - `docs/bokeh/source/rst_epilog.txt`: substitutions that are available on every page.
 - `src/bokeh/sphinxext`: Bokeh's own Sphinx directives and roles, such as `bokeh-plot`, `bokeh-model`, and `bokeh-issue`.
+
+## Markdown output
+
+The CI of a pull request builds HTML only, so it does not catch a broken Markdown build.
+
+- When you change a directive, role, or node in `src/bokeh/sphinxext`, or add a `.. raw:: html` block, follow "Markdown pages and llms.txt" in `docs/bokeh/source/docs/dev_guide/documentation.rst`.
+- Then run `make clean all` and read the generated `.md` file of an affected page. The Markdown build drops raw HTML without a warning.
 
 ## Writing rules
 

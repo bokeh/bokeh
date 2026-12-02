@@ -18,11 +18,12 @@ See "Source code location" and "CSS for BokehJS" in `docs/bokeh/source/docs/dev_
 
 - Every model has a Python counterpart in `src/bokeh/models`. Properties in `define<Props>(...)` must match Python in name, type, default value, and nullability. See [src/AGENTS.md](../src/AGENTS.md).
 - For defaults, the `create()` factory, constructors, and the lifecycle methods, follow "Models" in `docs/bokeh/source/docs/dev_guide/bokehjs.rst`. For enumerations, see "Property kinds" there.
+- A model instance does not accept new attributes. Assigning an attribute that the class does not declare throws, also in tests. Declare it as a property or a class field.
 - After a change to a model or a default: build, run `pixi run reinstall` from the repository root, then regenerate the defaults baseline. See "Run Python tests" in `docs/bokeh/source/docs/dev_guide/testing.rst`.
 
 ## TypeScript conventions
 
-- Lint decides style. The rules are in `.oxlintrc.jsonc` (TypeScript) and `stylelint.config.mjs` (LESS). Run `node make build lint --fix` and follow its output.
+- Lint decides style. The rules are in `.oxlintrc.jsonc` (TypeScript), with Bokeh's own rules in `make/lint/plugin.mjs`, and in `stylelint.config.mjs` (LESS). Run `node make build lint --fix` and follow its output.
 - No `any` type unless there is a good technical reason. Use `unknown` otherwise.
 - Do not add a cast without a comment that says why it is safe.
 - Do not add dependencies to `package.json` without asking the contributor. The license check in `tests/codebase/test_js_license_set.py` will fail.
