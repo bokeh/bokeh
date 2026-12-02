@@ -17,7 +17,13 @@ import numpy as np
 import pytest
 
 import bokeh.document as document
-from bokeh.core.properties import Instance, Int, Nullable
+from bokeh.core.properties import (
+    Any,
+    Array,
+    Instance,
+    Int,
+    Nullable,
+)
 from bokeh.document.events import (
     ColumnDataChangedEvent,
     ColumnsPatchedEvent,
@@ -55,6 +61,9 @@ class SomeModelInTestPatchDoc(Model):
     foo = Int(2)
     child = Nullable(Instance(Model))
 
+
+class ArrayModelInTestPatchDoc(Model):
+    values = Array(Any)
 
 class TestPatchDocument:
     def _sample_doc(self):
@@ -127,6 +136,22 @@ class TestPatchDocument:
             foos.append(r.foo)
         foos.sort()
         assert foos == [ 2, 42 ]
+
+    def test_create_then_apply_array_changed(self) -> None:
+        # https://github.com/bokeh/bokeh/issues/11735
+        sample = document.Document()
+        obj = ArrayModelInTestPatchDoc(values=np.array([1.0, 2.0, 3.0]))
+        sample.add_root(obj)
+        copy = document.Document.from_json(sample.to_json())
+
+        events = []
+        sample.on_change(events.append)
+        obj.values = np.array([4.0, 5.0, 6.0])
+        apply_patch(patch_doc(events), copy)
+
+        copy_obj = copy.get_model_by_id(obj.id)
+        assert isinstance(copy_obj, ArrayModelInTestPatchDoc)
+        assert np.array_equal(copy_obj.values, [4.0, 5.0, 6.0])
 
     def test_patch_event_contains_setter(self) -> None:
         sample = self._sample_doc()
