@@ -33,6 +33,37 @@ def test_public_resource_configuration() -> None:
     assert resources.INLINE == "inline"
 
 
+@pytest.mark.parametrize(("host", "url_host"), [
+    (None, "localhost"),
+    ("localhost", "localhost"),
+    ("127.0.0.1", "127.0.0.1"),
+    ("192.168.1.10", "192.168.1.10"),
+    ("example.com", "example.com"),
+    ("::1", "[::1]"),
+    ("[::1]", "[::1]"),
+    ("2001:db8::1", "[2001:db8::1]"),
+    ("[2001:db8::1]", "[2001:db8::1]"),
+])
+@pytest.mark.parametrize(("port", "url_port"), [(None, 5006), (5006, 5006), (8080, 8080)])
+@pytest.mark.parametrize(("ssl", "scheme"), [(False, "http"), (True, "https")])
+def test_server_url(host: str | None, url_host: str, port: int | None, url_port: int, ssl: bool, scheme: str) -> None:
+    assert resources.server_url(host, port, ssl) == f"{scheme}://{url_host}:{url_port}/"
+
+
+@pytest.mark.parametrize(("host", "expected"), [
+    ("::1", True),
+    ("2001:db8::1", True),
+    ("::ffff:192.0.2.1", True),
+    ("[::1]", False),
+    ("localhost", False),
+    ("127.0.0.1", False),
+    ("example.com", False),
+    ("", False),
+])
+def test_is_ipv6_address(host: str, expected: bool) -> None:
+    assert resources.is_ipv6_address(host) is expected
+
+
 @pytest.mark.parametrize(("root_url", "expected"), [
     ("", "static/js/bokeh.min.js"),
     ("/", "/static/js/bokeh.min.js"),
