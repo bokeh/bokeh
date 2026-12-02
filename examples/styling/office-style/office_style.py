@@ -78,9 +78,6 @@ input_style =  InlineStyleSheet(css="""
   }
 """)
 
-choices_style = InlineStyleSheet(css="""
-""")
-
 legend_style = InlineStyleSheet(css="""
   :host {
     border: var(--border);
@@ -129,7 +126,7 @@ w9 = w.AutocompleteInput(
   completions=["aaa", "aab", "aac", "baa", "caa"],
   stylesheets=[input_style],
 )
-w10 = w.MultiChoice(options=["Option 1", "Option 2", "Option 3"], stylesheets=[choices_style])
+w10 = w.MultiChoice(options=["Option 1", "Option 2", "Option 3"], stylesheets=[input_style])
 w11 = w.Select(options=["Option 1", "Option 2", "Option 3"], value="Option 1", stylesheets=[input_style])
 w12 = w.Slider(value=10, start=0, end=100, step=0.5, stylesheets=[slider_style])
 

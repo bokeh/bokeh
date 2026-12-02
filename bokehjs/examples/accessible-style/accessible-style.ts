@@ -143,25 +143,20 @@ export namespace Accessible {
   `
 
   const input_style = `
-    .bk-input {
-      &:focus {
-        border-width: var(--border-width);
+    /* the box around an input element (and its prefix and suffix) */
+    .bk-outer {
+      &:has(.bk-input:focus) {
         border-color: var(--outline-color);
         box-shadow: none;
       }
 
-      &:hover {
+      &:hover:not(:has(select:open, .bk-input:disabled, .bk-input.bk-disabled)) {
         background-color: var(--hover-color);
       }
 
-      &[disabled], &.bk-disabled {
+      &:has(.bk-input:disabled, .bk-input.bk-disabled) {
         border-color: var(--disabled-background-color);
       }
-    }
-
-    .bk-input-container.bk-input[disabled]:not(:first-child,:last-child),
-    .bk-input.bk-disabled:not(:first-child,:last-child) {
-      border: var(--border);
     }
 
     select:not([multiple]), select:not([size]) {
@@ -182,9 +177,6 @@ export namespace Accessible {
           background-size: 16px 16px;
           background-repeat: no-repeat;
           padding-right: calc(var(--padding-horizontal) + 8px);
-          &:hover {
-            background-color: var(--background-color);
-          }
         }
       }
     }
@@ -230,9 +222,6 @@ export namespace Accessible {
     }
   `
 
-  const choices_style = `
-  `
-
   const legend_style = `
   `
 
@@ -265,7 +254,7 @@ export namespace Accessible {
     completions: ["aaa", "aab", "aac", "baa", "caa"],
     stylesheets: [input_style],
   })
-  const w10 = MultiChoice.create({options: ["Option 1", "Option 2", "Option 3"], stylesheets: [choices_style]})
+  const w10 = MultiChoice.create({options: ["Option 1", "Option 2", "Option 3"], stylesheets: [input_style]})
   const w11 = Select.create({options: ["Option 1", "Option 2", "Option 3"], value: "Option 1", stylesheets: [input_style]})
   const w12 = Slider.create({value: 10, start: 0, end: 100, step: 0.5, stylesheets: [slider_style]})
 
