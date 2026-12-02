@@ -19,6 +19,12 @@ export class DropdownView extends AbstractButtonView {
 
   protected _open: boolean = false
   protected menu: MenuView
+  protected toggle_el?: HTMLButtonElement
+
+  protected override *disabled_controls(): Iterable<HTMLButtonElement | undefined> {
+    yield* super.disabled_controls()
+    yield this.toggle_el
+  }
 
   override _children_views(): ChildView[] {
     return [...super._children_views(), this.menu]
@@ -56,11 +62,13 @@ export class DropdownView extends AbstractButtonView {
 
     if (!this.model.is_split) {
       this.button_el.append(caret)
+      this.toggle_el = undefined
     } else {
       const toggle = this._render_button(caret)
       toggle.classList.add(buttons.dropdown_toggle)
       toggle.addEventListener("click", () => this._toggle_menu())
       this.group_el.append(toggle)
+      this.toggle_el = toggle
     }
   }
 

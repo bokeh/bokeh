@@ -1,10 +1,11 @@
-import {expect} from "#framework/assertions"
+import {expect, expect_not_null} from "#framework/assertions"
 import {display} from "#framework/layouts"
 
 import {Column} from "@bokehjs/models/layouts/column"
 import {Row} from "@bokehjs/models/layouts/row"
 import {GroupBox} from "@bokehjs/models/layouts/group_box"
 import {Button, ButtonView} from "@bokehjs/models/widgets/button"
+import {Dropdown} from "@bokehjs/models/widgets/dropdown"
 
 describe("LayoutDOMView", () => {
   describe("should support is_disabled", () => {
@@ -45,6 +46,39 @@ describe("LayoutDOMView", () => {
       const button_view = view.owner.get_one(button)
       expect(button_view.is_disabled.value).to.be.true
       expect(button_view.button_el.disabled).to.be.true
+    })
+
+    it("which disables split Dropdown's toggle", async () => {
+      const dropdown = Dropdown.create({label: "Dropdown", split: true, menu: ["a", "b"]})
+      const column = Column.create({children: [dropdown]})
+      const {view} = await display(column, [300, 200])
+
+      const dropdown_view = view.owner.get_one(dropdown)
+      const toggle_el = dropdown_view.shadow_el.querySelector<HTMLButtonElement>(".bk-dropdown-toggle")
+      expect_not_null(toggle_el)
+      expect(toggle_el.disabled).to.be.false
+
+      column.disabled = true
+      expect(toggle_el.disabled).to.be.true
+    })
+
+    it("which disables nested GroupBox's checkbox", async () => {
+      const inner = GroupBox.create({child: Button.create({label: "Button"}), checkable: true})
+      const outer = GroupBox.create({child: inner, checkable: true})
+      const {view} = await display(outer, [300, 200])
+
+      const inner_view = view.owner.get_one(inner)
+      expect(inner_view.checkbox_el.disabled).to.be.false
+      expect(view.checkbox_el.disabled).to.be.false
+
+      outer.disabled = true
+      expect(inner_view.checkbox_el.disabled).to.be.true
+      expect(view.checkbox_el.disabled).to.be.false // re-enabling is still possible
+
+      // a group box disabled by itself can be re-enabled
+      outer.disabled = false
+      inner.disabled = true
+      expect(inner_view.checkbox_el.disabled).to.be.false
     })
 
     it("which isn't queried before views are rendered", async () => {
