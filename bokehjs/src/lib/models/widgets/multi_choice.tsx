@@ -132,6 +132,7 @@ export class MultiChoiceView extends InputWidgetView {
 
     const InputLayout = this._input_layout
     const Menu = this._menu
+    const SearchField = this._search_field
     return (
       <InputLayout after={<Menu/>}>
         <div class={multi_choice_css.items} onMouseDown={this._box_mouse_down}>
@@ -153,25 +154,51 @@ export class MultiChoiceView extends InputWidgetView {
               </div>
             )
           })}
-          <input
-            ref={this._search_ref}
-            type="text"
-            id={this.input_id}
-            class={cls(inputs_css.input, multi_choice_css.search)}
-            role="combobox"
-            aria-autocomplete="list"
-            aria-expanded={this._open.value}
-            autocomplete="off"
-            disabled={disabled}
-            value={this._search.value}
-            placeholder={value.length == 0 ? placeholder ?? undefined : undefined}
-            onInput={(event) => this._search_input(event.currentTarget.value)}
-            onKeyDown={this._key_down}
-            onFocus={() => this.show_menu()}
-            onBlur={() => this.hide_menu()}
-          />
+          <SearchField placeholder={value.length == 0 ? placeholder ?? undefined : undefined}/>
         </div>
       </InputLayout>
+    )
+  }
+
+  protected readonly _menu_id = "menu"
+  protected readonly _message_id = "menu-message"
+
+  protected _option_id(index: number): string {
+    return `option-${index}`
+  }
+
+  /**
+   * The search field is a separate component, so that it can track the active
+   * option (`aria-activedescendant`) without re-rendering the box.
+   */
+  @bind
+  protected _search_field({placeholder}: {placeholder?: string}): VNode {
+    const disabled = this.is_disabled.value
+    const open = this._open.value
+    const active_index = this._active_index.value
+    const active_item = open ? this.menu_items.value[active_index] as MenuItem | undefined : undefined
+    const has_message = this.menu_message.value != null
+    return (
+      <input
+        ref={this._search_ref}
+        type="text"
+        id={this.input_id}
+        class={cls(inputs_css.input, multi_choice_css.search)}
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded={open}
+        aria-controls={this._menu_id}
+        aria-activedescendant={active_item != null ? this._option_id(active_index) : undefined}
+        aria-describedby={has_message ? this._message_id : undefined}
+        autocomplete="off"
+        disabled={disabled}
+        value={this._search.value}
+        placeholder={placeholder}
+        onInput={(event) => this._search_input(event.currentTarget.value)}
+        onKeyDown={this._key_down}
+        onFocus={() => this.show_menu()}
+        onBlur={() => this.hide_menu()}
+      />
     )
   }
 
@@ -193,8 +220,12 @@ export class MultiChoiceView extends InputWidgetView {
         // keep the focus in the search field, also when scrolling the menu
         on_mouse_down={(event) => event.preventDefault()}
         class={cls(dropdown_css.menu, !hide_selected ? multi_choice_css.checkable : null)}
+        id={this._menu_id}
+        role="listbox"
+        aria-multiselectable={true}
       >
-        {message != null ? <div class={multi_choice_css.message}>{message}</div> : null}
+        {/* a listbox may contain only options, so the message is a description of the search field */}
+        {message != null ? <div id={this._message_id} class={multi_choice_css.message} aria-hidden="true">{message}</div> : null}
         {items.map((item, i) => (
           <div
             key={item.value}
@@ -204,6 +235,7 @@ export class MultiChoiceView extends InputWidgetView {
               item.selected ? multi_choice_css.selected : null,
               item.disabled ? multi_choice_css.disabled : null,
             )}
+            id={this._option_id(i)}
             role="option"
             data-value={item.value}
             aria-selected={item.selected}

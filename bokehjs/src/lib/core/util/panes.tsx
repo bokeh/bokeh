@@ -1,8 +1,9 @@
 import type {Keys} from "../dom"
 import type {Size} from "../types"
 import type {LRTB} from "./bbox"
+import {omit} from "./object"
 
-import type {VNode, ComponentChildren, JSX} from "preact"
+import type {VNode, ComponentChildren, CSSProperties, HTMLAttributes} from "preact"
 import {useLayoutEffect, useRef} from "preact/hooks"
 
 /**
@@ -43,7 +44,7 @@ export function resolve_position(anchor: LRTB, pane: Size, viewport: Size,
   return {placement: resolved_placement, align: resolved_align}
 }
 
-export type DropPaneProps = {
+export type DropPaneProps = DropPaneAttributes & {
   /**
    * Whether the pane is shown. A closed pane is hidden, but its contents
    * stay mounted, so that opening and closing it doesn't rebuild them.
@@ -84,9 +85,14 @@ export type DropPaneProps = {
    * its owner's DOM, so the owner has to provide the relevant stylesheets.
    */
   class?: string
-  style?: JSX.CSSProperties
+  style?: CSSProperties
   children?: ComponentChildren
 }
+
+/**
+ * Other attributes of the pane's element, e.g. its `role` or `id`.
+ */
+type DropPaneAttributes = Omit<HTMLAttributes<HTMLDivElement>, "ref" | "class" | "style" | "children" | "open" | "onMouseDown">
 
 /**
  * The element a pane is positioned relative to, i.e. its containing block,
@@ -108,6 +114,8 @@ function _anchor_of(el: HTMLElement): Element | null {
  */
 export function DropPane(props: DropPaneProps): VNode {
   const {open, children} = props
+  const attributes: DropPaneAttributes = omit(props,
+    ["open", "on_dismiss", "ignore", "on_mouse_down", "placement", "align", "class", "style", "children"])
 
   // Keep the latest props, so that listeners don't have to be reattached on each render.
   const props_ref = useRef(props)
@@ -200,7 +208,7 @@ export function DropPane(props: DropPaneProps): VNode {
   const style = {...props.style, display: open ? undefined : "none"}
 
   return (
-    <div ref={el_ref} class={props.class} style={style} onMouseDown={props.on_mouse_down}>
+    <div {...attributes} ref={el_ref} class={props.class} style={style} onMouseDown={props.on_mouse_down}>
       {children}
     </div>
   )

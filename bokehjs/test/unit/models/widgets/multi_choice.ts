@@ -266,4 +266,32 @@ describe("MultiChoice", () => {
     menu_el.dispatchEvent(event)
     expect(event.defaultPrevented).to.be.true
   })
+
+  it("should expose the menu as a listbox controlled by the search field", async () => {
+    const obj = MultiChoice.create({options, value: ["a"], max_items: 1, hide_selected: false})
+    const {view} = await display(obj, null)
+    const el = search_el(view)
+    expect(el.getAttribute("aria-expanded")).to.be.equal("false")
+    expect(el.getAttribute("aria-activedescendant")).to.be.null
+
+    await key(view, "ArrowDown") // opens the menu
+    const menu_el = view.shadow_el.querySelector(`#${el.getAttribute("aria-controls")}`)
+    expect_not_null(menu_el)
+    expect(menu_el.getAttribute("role")).to.be.equal("listbox")
+    expect(menu_el.getAttribute("aria-multiselectable")).to.be.equal("true")
+
+    const option_els = [...menu_el.querySelectorAll("[role=option]")]
+    expect(option_els.map((el) => el.getAttribute("aria-selected"))).to.be.equal(["true", "false", "false", "false"])
+    expect(option_els.map((el) => el.getAttribute("aria-disabled"))).to.be.equal(["false", "true", "true", "true"])
+    expect(el.getAttribute("aria-activedescendant")).to.be.equal(option_els[0].id)
+
+    await key(view, "ArrowDown")
+    expect(el.getAttribute("aria-activedescendant")).to.be.equal(option_els[1].id)
+
+    // the message isn't an option, so it describes the search field
+    const message_el = menu_el.querySelector(".bk-message")
+    expect_not_null(message_el)
+    expect(message_el.getAttribute("aria-hidden")).to.be.equal("true")
+    expect(el.getAttribute("aria-describedby")).to.be.equal(message_el.id)
+  })
 })
