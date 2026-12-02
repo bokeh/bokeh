@@ -395,4 +395,19 @@ describe("FileInputView", () => {
     expect(dataTransfer.dropEffect).to.be.equal("none")
     expect(file_el.classList.contains("bk-dragging")).to.be.false
   })
+
+  it("should abandon loading files when cleared or loaded again", async () => {
+    const model = FileInput.create()
+    const {view} = await display(model, null)
+
+    const loading = view.load_files(file_list(new File(["foo"], "foo.txt")))
+    view.clear()
+    await loading
+    expect(model.filename).to.be.equal("")
+
+    const first = view.load_files(file_list(new File(["foo"], "foo.txt")))
+    const second = view.load_files(file_list(new File(["bar"], "bar.txt")))
+    await Promise.all([first, second])
+    expect(model.filename).to.be.equal("bar.txt")
+  })
 })

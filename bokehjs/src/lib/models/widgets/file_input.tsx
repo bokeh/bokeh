@@ -77,6 +77,12 @@ export class FileInputView extends InputWidgetView {
    */
   protected readonly _dragging = signal<boolean>(false)
 
+  /**
+   * Identifies the latest load (or clear), so that a load that finishes
+   * after a later load or clear doesn't overwrite its results.
+   */
+  protected _load_id: number = 0
+
   override connect_signals(): void {
     super.connect_signals()
     this.model.on_event(ClearInput, this._clear_input)
@@ -100,6 +106,7 @@ export class FileInputView extends InputWidgetView {
    * Clears the loaded files.
    */
   clear(): void {
+    this._load_id += 1 // cancel pending loads
     this.model.setv({
       value:     "", // p.unset,
       mime_type: "", // p.unset,
@@ -285,9 +292,12 @@ export class FileInputView extends InputWidgetView {
   /**
    * Loads files into the model. In `directory` mode, only files matching `accept`
    * are loaded, because the file picker doesn't filter a directory's files. Files
-   * that can't be read are skipped.
+   * that can't be read are skipped. If files are loaded again or cleared before
+   * this finishes, then this load is abandoned.
    */
   async load_files(files: FileList): Promise<void> {
+    const load_id = ++this._load_id
+
     const values: string[] = []
     const filenames: string[] = []
     const mime_types: string[] = []
@@ -306,11 +316,18 @@ export class FileInputView extends InputWidgetView {
         logger.warn(`unable to read '${file.name}': ${error}`)
         continue
       }
+      if (load_id != this._load_id) {
+        return
+      }
 
       const [, mime_type="",, value=""] = data_url.split(/[:;,]/, 4)
       filenames.push(directory ? file.webkitRelativePath : file.name)
       values.push(value)
       mime_types.push(mime_type)
+    }
+
+    if (load_id != this._load_id) {
+      return
     }
 
     const [value, filename, mime_type] = (() =>{
