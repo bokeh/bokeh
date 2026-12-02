@@ -1,6 +1,10 @@
 import {assert} from "@bokehjs/core/util/assert"
+import {Stack} from "@bokehjs/models/expressions/stack"
+import {isExpr, isField} from "@bokehjs/core/vectorization"
 import {PathPlacement} from "@bokehjs/models/graphics/path_placement"
 import {expect} from "#framework/assertions"
+import {display, fig} from "#framework/layouts"
+import {expect_pixel} from "#framework/pixels"
 
 import {figure} from "@bokehjs/api/plotting"
 import {DEFAULT_TOOLS} from "@bokehjs/api/figure"
@@ -243,6 +247,56 @@ describe("in api/plotting module", () => {
           expect(r.glyph.background_fill_alpha).to.be.equal({value: 0.5})
           expect(r.glyph.border_line_color).to.be.equal({value: null})
           expect(r.glyph.border_line_alpha).to.be.equal({value: 0.5})
+        })
+      })
+
+      describe("quiver()", () => {
+        it("computes scaled endpoints from arrays and forwards arrow options", () => {
+          const r = figure().quiver(new Float64Array([1, 2]), [3, 4], new Float32Array([-2, 0]), [0, 3], {scale: 0.5, end: null})
+          const {x1, y1} = r.glyph
+          assert(isField(x1) && isField(y1))
+          expect(r.data_source.get_field(x1.field)).to.be.equal([0, 2])
+          expect(r.data_source.get_field(y1.field)).to.be.equal([3, 5.5])
+          expect(r.glyph.path_markings.length).to.be.equal(0)
+        })
+
+        it("updates named endpoints when source data or scale changes", () => {
+          const source = ColumnDataSource.create({data: {x: [1], y: [2], u: [3], v: [-4]}})
+          const r = figure().quiver({x: "x", y: "y", u: "u", v: "v", source})
+          const {x1, y1} = r.glyph
+          assert(isExpr(x1) && x1.expr instanceof Stack)
+          assert(isExpr(y1) && y1.expr instanceof Stack)
+          expect(x1.expr.v_compute(source)).to.be.equal(new Float64Array([4]))
+          expect(y1.expr.v_compute(source)).to.be.equal(new Float64Array([-2]))
+          source.patch({u: [[0, 7]]})
+          expect(x1.expr.v_compute(source)).to.be.equal(new Float64Array([8]))
+          x1.expr.weights = [1, 2]
+          expect(x1.expr.v_compute(source)).to.be.equal(new Float64Array([15]))
+        })
+
+        it("renders a missing vector only after its component is patched to zero", async () => {
+          const source = ColumnDataSource.create({data: {x: [0, 1], y: [0, 0], u: [null, 0], v: [1, 1]}})
+          const p = fig([200, 200], {
+            x_range: [-0.5, 1.5], y_range: [-0.5, 1.5], x_axis_type: null, y_axis_type: null,
+            background_fill_color: "white",
+          })
+          p.quiver("x", "y", "u", "v", {source, line_color: "red", line_width: 6})
+          const {view} = await display(p)
+          const red = [255, 0, 0, 255]
+          // Sample the midpoint of each arrow shaft.
+          expect_pixel(view, [0, 0.5], [255, 255, 255, 255])
+          expect_pixel(view, [1, 0.5], red)
+
+          source.patch({u: [[0, 0]]})
+          await view.ready
+          expect_pixel(view, [0, 0.5], red)
+          expect_pixel(view, [1, 0.5], red)
+        })
+
+        it("rejects mismatched lengths and literal coordinates with a source", () => {
+          const p = figure()
+          expect(() => p.quiver([1], [2], [], [4])).to.throw(Error)
+          expect(() => p.quiver([1], "y", "u", "v", {source: {y: [2], u: [3], v: [4]}})).to.throw(Error)
         })
       })
 

@@ -2900,6 +2900,8 @@
   Stack: {
     __extends__: "Expression",
     fields: [],
+    weights: null,
+    propagate_missing: false,
   },
   XComponent: {
     __extends__: "XYComponent",
