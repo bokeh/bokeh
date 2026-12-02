@@ -148,7 +148,7 @@ export class AutocompleteInputView extends TextInputView {
       }
     })()
 
-    if (request?.signal.aborted == true || value != this.input_el.value || this.shadow_el.activeElement != this.input_el) {
+    if (request?.signal.aborted == true || value != this.input_el.value || (request != null && this.shadow_el.activeElement != this.input_el)) {
       return
     }
     this._update_completions(completions)
