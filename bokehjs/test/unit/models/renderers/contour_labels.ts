@@ -2,7 +2,7 @@ import * as sinon from "sinon"
 
 import {expect, expect_not_null} from "#framework/assertions"
 import {display, fig} from "#framework/layouts"
-import {restorable} from "#framework/util"
+import {restorable, spy_instance} from "#framework/util"
 
 import {assert} from "@bokehjs/core/util/assert"
 import type {CanvasLayer} from "@bokehjs/core/util/canvas"
@@ -11,9 +11,11 @@ import {ColumnDataSource, ContourRenderer, GlyphRenderer, IndexedSubset, IndexFi
 import type {OutputBackend} from "@bokehjs/core/enums"
 import {Range1d} from "@bokehjs/models/ranges/range1d"
 
+const {round} = Math
+
 function pixel(layer: CanvasLayer, sx: number, sy: number): number[] {
   const {ctx, pixel_ratio} = layer
-  return [...ctx.getImageData(Math.round(sx*pixel_ratio), Math.round(sy*pixel_ratio), 1, 1).data]
+  return [...ctx.getImageData(round(sx*pixel_ratio), round(sy*pixel_ratio), 1, 1).data]
 }
 
 function contours(output_backend: OutputBackend = "canvas") {
@@ -52,7 +54,7 @@ describe("Contour labels", () => {
     line.view.filter = filter
     const formatter = PrintfTickFormatter.create({format: "%.2g"})
     const labels = contour.add_labels(null, {formatter})
-    using format = restorable(sinon.spy(formatter, "doFormat"))
+    using format = spy_instance(formatter, "doFormat")
     using paint = restorable(sinon.stub(TextBox.prototype, "paint"))
     const {view} = await display(plot)
     const boxes = () => paint.thisValues as TextBox[]
@@ -145,7 +147,7 @@ describe("Contour labels", () => {
     expect(boxes.map((box) => box.text)).to.be.equal(["1.23"])
     const {sx, sy} = boxes[0].position
     expect(view.frame.bbox.contains(sx, sy)).to.be.true
-    expect(Math.round(sx)).to.be.equal(Math.round(view.frame.x_scale.compute(505)))
+    expect(round(sx)).to.be.equal(round(view.frame.x_scale.compute(505)))
   })
 
   it("labels visible paths separately and skips overlapping labels", async () => {

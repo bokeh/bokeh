@@ -275,13 +275,28 @@ export class BBox implements Rect, Equatable {
     })
   }
 
-  static from_rect({x0, y0, x1, y1}: Rect): BBox {
-    return new BBox({
-      x0: min(x0, x1),
-      y0: min(y0, y1),
-      x1: max(x0, x1),
-      y1: max(y0, y1),
-    })
+  /**
+   * Bounds of a rectangle given by two opposite corners, or by all four
+   * corners, e.g. a rotated rectangle.
+   */
+  static from_rect(rect: Rect | affine.Rect): BBox {
+    if ("p0" in rect) {
+      const {p0, p1, p2, p3} = rect
+      return new BBox({
+        x0: min(p0.x, p1.x, p2.x, p3.x),
+        y0: min(p0.y, p1.y, p2.y, p3.y),
+        x1: max(p0.x, p1.x, p2.x, p3.x),
+        y1: max(p0.y, p1.y, p2.y, p3.y),
+      })
+    } else {
+      const {x0, y0, x1, y1} = rect
+      return new BBox({
+        x0: min(x0, x1),
+        y0: min(y0, y1),
+        x1: max(x0, x1),
+        y1: max(y0, y1),
+      })
+    }
   }
 
   static empty(): BBox {

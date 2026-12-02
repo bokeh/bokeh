@@ -20,6 +20,7 @@ import pytest
 from bokeh.core.properties import (
     Any,
     Dict,
+    Float,
     Instance,
     Int,
     List,
@@ -28,7 +29,7 @@ from bokeh.core.properties import (
 )
 from bokeh.core.property.wrappers import PropertyValueDict, PropertyValueList
 from bokeh.core.types import ID
-from bokeh.model import Model
+from bokeh.model import DataModel, Model
 
 # Module under test
 
@@ -39,6 +40,21 @@ from bokeh.model import Model
 #-----------------------------------------------------------------------------
 # General API
 #-----------------------------------------------------------------------------
+
+def test_user_data_references_data_model() -> None:
+    class Params(DataModel):
+        value = Float(default=1)
+
+    model = Model()
+    assert model.user_data is None
+
+    params = Params()
+    model.user_data = params
+    assert params in model.references()
+
+    model.user_data = None
+    assert params not in model.references()
+
 
 def large_plot(n: int) -> tuple[Model, set[Model]]:
     from bokeh.models import (
@@ -52,10 +68,10 @@ def large_plot(n: int) -> tuple[Model, set[Model]]:
         Line,
         LinearAxis,
         PanTool,
-        Plot,
         ResetTool,
         SaveTool,
         WheelZoomTool,
+        XYPlot,
         ZoomInTool,
         ZoomOutTool,
     )
@@ -67,7 +83,7 @@ def large_plot(n: int) -> tuple[Model, set[Model]]:
         source = ColumnDataSource(data=dict(x=[0, i + 1], y=[0, i + 1]))
         xdr = DataRange1d()
         ydr = DataRange1d()
-        plot = Plot(x_range=xdr, y_range=ydr)
+        plot = XYPlot(x_range=xdr, y_range=ydr)
         xaxis = LinearAxis()
         plot.add_layout(xaxis, "below")
         yaxis = LinearAxis()
@@ -97,7 +113,7 @@ def large_plot(n: int) -> tuple[Model, set[Model]]:
             xgrid, ygrid,
             renderer, renderer.view, renderer.view.filter, glyph,
             source, source.selected, source.selection_policy,
-            plot, plot.x_scale, plot.y_scale, plot.toolbar, plot.title,
+            plot, plot.coordinate_system, plot.x_scale, plot.y_scale, plot.toolbar, plot.title,
             box_zoom.overlay, box_zoom.overlay.handles, box_zoom.overlay.handles.all,
             box_select.overlay, box_select.overlay.handles, box_select.overlay.handles.all,
             *tickers,
@@ -178,6 +194,7 @@ class TestModel:
 
         assert set(obj.properties()) == {
             "name",
+            "user_data",
             "tags",
             "_js_property_callbacks",
             "_js_property_callback_policies",
@@ -189,6 +206,7 @@ class TestModel:
         }
         assert obj.properties_with_values(include_defaults=True) == dict(
             name=None,
+            user_data=None,
             tags=[],
             _js_property_callbacks={},
             _js_property_callback_policies={},

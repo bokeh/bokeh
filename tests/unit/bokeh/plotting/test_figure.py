@@ -33,6 +33,7 @@ from bokeh.models import (
     PanTool,
     ResetTool,
     Scatter,
+    Stack,
     Title,
 )
 
@@ -50,6 +51,41 @@ from bokeh.plotting import _figure as bpf # isort:skip
 
 
 class Test_figure:
+
+    def test_quiver_arrays(self) -> None:
+        plot = bpf.figure()
+        renderer = plot.quiver([1, 2], [3, 4], [-2, 0], [0, 3], scale=0.5, line_width=2)
+
+        assert renderer in plot.renderers
+        assert renderer.glyph.line_width == 2
+        np.testing.assert_allclose(renderer.data_source.data["x1"], [0, 2])
+        np.testing.assert_allclose(renderer.data_source.data["y1"], [3, 5.5])
+
+    def test_quiver_column_source(self) -> None:
+        plot = bpf.figure()
+        source = ColumnDataSource(dict(x=[1], y=[2], u=[3], v=[4]))
+        renderer = plot.quiver("x", "y", "u", "v", source=source, scale=2)
+
+        assert renderer.data_source is source
+        x_end, y_end = renderer.glyph.x1.expr, renderer.glyph.y1.expr
+        assert isinstance(x_end, Stack)
+        assert isinstance(y_end, Stack)
+        assert (x_end.fields, x_end.weights, x_end.propagate_missing) == (["x", "u"], [1, 2], True)
+        assert (y_end.fields, y_end.weights, y_end.propagate_missing) == (["y", "v"], [1, 2], True)
+        assert list(source.column_names) == ["x", "y", "u", "v"]
+
+    def test_quiver_rejects_literal_coordinates_with_source(self) -> None:
+        plot = bpf.figure()
+        source = ColumnDataSource(dict(x=[1], y=[2], u=[3], v=[4]))
+
+        with pytest.raises(ValueError, match="must be column names when a source is supplied"):
+            plot.quiver([1], "y", "u", "v", source=source)
+
+        assert not plot.renderers
+
+    def test_quiver_rejects_mismatched_vectors(self) -> None:
+        with pytest.raises(ValueError, match="equally sized one-dimensional arrays"):
+            bpf.figure().quiver([1], [2], [3, 4], [5])
 
     def test_init(self) -> None:
         f0 = bpf.figure(x_axis_type="linear")
@@ -79,75 +115,75 @@ class Test_figure:
     def test_xaxis(self) -> None:
         p = bpf.figure()
         p.scatter([1, 2, 3], [1, 2, 3])
-        assert len(p.xaxis) == 1
+        assert len(p.xaxes) == 1
 
-        expected = set(p.xaxis)
+        expected = set(p.xaxes)
 
         ax = LinearAxis()
         expected.add(ax)
         p.above.append(ax)
-        assert set(p.xaxis) == expected
+        assert set(p.xaxes) == expected
 
         ax2 = LinearAxis()
         expected.add(ax2)
         p.above.append(ax2)
-        assert set(p.xaxis) == expected
+        assert set(p.xaxes) == expected
 
         p.left.append(LinearAxis())
-        assert set(p.xaxis) == expected
+        assert set(p.xaxes) == expected
 
         p.right.append(LinearAxis())
-        assert set(p.xaxis) == expected
+        assert set(p.xaxes) == expected
 
     def test_yaxis(self) -> None:
         p = bpf.figure()
         p.scatter([1, 2, 3], [1, 2, 3])
-        assert len(p.yaxis) == 1
+        assert len(p.yaxes) == 1
 
-        expected = set(p.yaxis)
+        expected = set(p.yaxes)
 
         ax = LinearAxis()
         expected.add(ax)
         p.right.append(ax)
-        assert set(p.yaxis) == expected
+        assert set(p.yaxes) == expected
 
         ax2 = LinearAxis()
         expected.add(ax2)
         p.right.append(ax2)
-        assert set(p.yaxis) == expected
+        assert set(p.yaxes) == expected
 
         p.above.append(LinearAxis())
-        assert set(p.yaxis) == expected
+        assert set(p.yaxes) == expected
 
         p.below.append(LinearAxis())
-        assert set(p.yaxis) == expected
+        assert set(p.yaxes) == expected
 
     def test_axis(self) -> None:
         p = bpf.figure()
         p.scatter([1, 2, 3], [1, 2, 3])
-        assert len(p.axis) == 2
+        assert len(p.axes) == 2
 
-        expected = set(p.axis)
+        expected = set(p.axes)
 
         ax = LinearAxis()
         expected.add(ax)
         p.above.append(ax)
-        assert set(p.axis) == expected
+        assert set(p.axes) == expected
 
         ax2 = LinearAxis()
         expected.add(ax2)
         p.below.append(ax2)
-        assert set(p.axis) == expected
+        assert set(p.axes) == expected
 
         ax3 = LinearAxis()
         expected.add(ax3)
         p.left.append(ax3)
-        assert set(p.axis) == expected
+        assert set(p.axes) == expected
 
         ax4 = LinearAxis()
         expected.add(ax4)
         p.right.append(ax4)
-        assert set(p.axis) == expected
+        assert set(p.axes) == expected
 
     def test_log_axis(self) -> None:
         p = bpf.figure(x_axis_type='log')
@@ -160,28 +196,28 @@ class Test_figure:
 
     def test_grid_tickers(self) -> None:
         p = bpf.figure()
-        assert p.xgrid[0].axis == p.xaxis[0]
-        assert p.xgrid[0].ticker is None
+        assert p.xgrid.axis == p.xaxis
+        assert p.xgrid.ticker is None
 
-        assert p.ygrid[0].axis == p.yaxis[0]
-        assert p.ygrid[0].ticker is None
+        assert p.ygrid.axis == p.yaxis
+        assert p.ygrid.ticker is None
 
     def test_xgrid(self) -> None:
         p = bpf.figure()
         p.scatter([1, 2, 3], [1, 2, 3])
-        assert len(p.xgrid) == 1
-        assert p.xgrid[0].dimension == 0
+        assert len(p.xgrids) == 1
+        assert p.xgrid.dimension == 0
 
     def test_ygrid(self) -> None:
         p = bpf.figure()
         p.scatter([1, 2, 3], [1, 2, 3])
-        assert len(p.ygrid) == 1
-        assert p.ygrid[0].dimension == 1
+        assert len(p.ygrids) == 1
+        assert p.ygrid.dimension == 1
 
     def test_grid(self) -> None:
         p = bpf.figure()
         p.scatter([1, 2, 3], [1, 2, 3])
-        assert len(p.grid) == 2
+        assert len(p.grids) == 2
 
     def test_tools(self) -> None:
         TOOLS = "pan,box_zoom,reset,lasso_select"

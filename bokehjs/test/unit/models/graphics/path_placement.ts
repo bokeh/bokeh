@@ -6,11 +6,12 @@ import {NormalHead, OpenHead} from "@bokehjs/models/annotations/arrow_head"
 import {IndexFilter} from "@bokehjs/models/filters/index_filter"
 import {PathPlacement} from "@bokehjs/models/graphics/path_placement"
 import {ModelChangedEvent, ColumnsPatchedEvent} from "@bokehjs/document/events"
+import {isString} from "@bokehjs/core/util/types"
 
 describe("PathPlacement placement updates", () => {
   const transitions: ["end" | number[], "end" | number[]][] = [["end", [1]], [[1], "end"]]
   for (const [before, after] of transitions) {
-    it(`should switch from ${typeof before == "string" ? "named" : "fractional"} to ${typeof after == "string" ? "named" : "fractional"} placement without replacing the view`, async () => {
+    it(`should switch from ${isString(before) ? "named" : "fractional"} to ${isString(after) ? "named" : "fractional"} placement without replacing the view`, async () => {
       const path_marking = PathPlacement.create({marking: NormalHead.create(), positions: before})
       const view = await create_glyph_view(Segment.create({path_markings: [path_marking]}), {
         x0: [0], y0: [0], x1: [100], y1: [0],
@@ -19,8 +20,8 @@ describe("PathPlacement placement updates", () => {
       path_marking.positions = after
       await view.renderer.plot_view.ready
       expect(view.path_markings.get(path_marking)).to.be.identical(path_marking_view)
-      expect(path_marking_view.placements(0)).to.be.equal(typeof after == "string" ? [after] : Array.from(after))
-      expect(path_marking_view.node).to.be.equal(typeof after == "string" ? after : null)
+      expect(path_marking_view.placements(0)).to.be.equal(isString(after) ? [after] : Array.from(after))
+      expect(path_marking_view.node).to.be.equal(isString(after) ? after : null)
     })
   }
 })

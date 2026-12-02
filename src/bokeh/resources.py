@@ -29,6 +29,7 @@ import json
 import os
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
+from ipaddress import IPv6Address
 from pathlib import Path
 from typing import (
     TYPE_CHECKING,
@@ -65,9 +66,24 @@ if TYPE_CHECKING:
 DEFAULT_SERVER_HOST = settings.default_server_host()
 DEFAULT_SERVER_PORT = settings.default_server_port()
 
+def is_ipv6_address(host: str) -> bool:
+    ''' Whether ``host`` is a bare IPv6 address, e.g. ``::1``.
+
+    IPv6 addresses must be enclosed in brackets when used in URLs.
+
+    '''
+    try:
+        IPv6Address(host)
+    except ValueError:
+        return False
+    return True
+
 def server_url(host: str | None = None, port: int | None = None, ssl: bool = False) -> str:
     protocol = "https" if ssl else "http"
-    return f"{protocol}://{host or DEFAULT_SERVER_HOST}:{port or DEFAULT_SERVER_PORT}/"
+    host = host or DEFAULT_SERVER_HOST
+    if is_ipv6_address(host):
+        host = f"[{host}]"
+    return f"{protocol}://{host}:{port or DEFAULT_SERVER_PORT}/"
 
 DEFAULT_SERVER_HTTP_URL = server_url()
 
@@ -191,7 +207,7 @@ class Resources:
             object.__setattr__(self, "root_dir", Path(self.root_dir))
         if self.base_dir is not None and not isinstance(self.base_dir, Path):
             object.__setattr__(self, "base_dir", Path(self.base_dir))
-        if self.root_url is not None and not self.root_url.endswith("/"):
+        if self.root_url and not self.root_url.endswith("/"):
             object.__setattr__(self, "root_url", f"{self.root_url}/")
 
     @classmethod
@@ -423,7 +439,7 @@ class Resources:
             return files, [], hashes
         if mode == "server":
             urls = _get_server_urls(
-                self.root_url or DEFAULT_SERVER_HTTP_URL,
+                self.root_url if self.root_url is not None else DEFAULT_SERVER_HTTP_URL,
                 self.minified,
                 self.path_versioner,
             )

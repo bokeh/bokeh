@@ -6,6 +6,8 @@ import type {SkirtGeometry} from "core/util/polygon"
 import {generate_skirt_geometry, POLYGON_AA_WIDTH} from "core/util/polygon"
 import {logger} from "core/logging"
 
+const {abs, ceil, floor, max, min, sign, sqrt} = Math
+
 type CombinedVertex = {
   sources: number[]
   weights: number[]
@@ -36,7 +38,7 @@ export function* subdivide_contour(indices: number[]): Generator<number[]> {
   while (indices.length > max_vertices) {
     const backbone = [indices[0]]
     for (let start = 0; start < indices.length - 1; start += max_vertices - 1) {
-      const end = Math.min(start + max_vertices - 1, indices.length - 1)
+      const end = min(start + max_vertices - 1, indices.length - 1)
       const arc = indices.slice(start, end + 1)
       if (arc.length >= 3) {
         yield arc
@@ -54,14 +56,14 @@ function orientation(a: number, b: number, c: number, ring: number[]): number {
   const acx = ring[2*c] - ring[2*a]
   const acy = ring[2*c + 1] - ring[2*a + 1]
   const cross = abx*acy - aby*acx
-  const error = 8*Number.EPSILON*(Math.abs(abx*acy) + Math.abs(aby*acx))
-  return Math.abs(cross) <= error ? 0 : Math.sign(cross)
+  const error = 8*Number.EPSILON*(abs(abx*acy) + abs(aby*acx))
+  return abs(cross) <= error ? 0 : sign(cross)
 }
 
 function on_segment(a: number, b: number, p: number, ring: number[]): boolean {
   const x = ring[2*p], y = ring[2*p + 1]
-  return x >= Math.min(ring[2*a], ring[2*b]) && x <= Math.max(ring[2*a], ring[2*b]) &&
-    y >= Math.min(ring[2*a + 1], ring[2*b + 1]) && y <= Math.max(ring[2*a + 1], ring[2*b + 1])
+  return x >= min(ring[2*a], ring[2*b]) && x <= max(ring[2*a], ring[2*b]) &&
+    y >= min(ring[2*a + 1], ring[2*b + 1]) && y <= max(ring[2*a + 1], ring[2*b + 1])
 }
 
 function segments_intersect(a: number, b: number, c: number, d: number, ring: number[]): boolean {
@@ -99,13 +101,13 @@ export function simple_ring_indices(ring: number[]): number[] | null {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
   for (const index of indices) {
     const x = ring[2*index], y = ring[2*index + 1]
-    if (!isFinite(x + y) || Math.abs(x) > 1e150 || Math.abs(y) > 1e150) {
+    if (!isFinite(x + y) || abs(x) > 1e150 || abs(y) > 1e150) {
       return null
     }
-    x0 = Math.min(x0, x)
-    y0 = Math.min(y0, y)
-    x1 = Math.max(x1, x)
-    y1 = Math.max(y1, y)
+    x0 = min(x0, x)
+    y0 = min(y0, y)
+    x1 = max(x1, x)
+    y1 = max(y1, y)
   }
   if (x0 == x1 || y0 == y1) {
     return null
@@ -130,18 +132,18 @@ export function simple_ring_indices(ring: number[]): number[] | null {
   // segment is entered into each cell touched by its bounding box, so crossing
   // segments are always tested together; false positives only select the
   // robust tessellation path.
-  const grid_size = Math.ceil(Math.sqrt(indices.length))
+  const grid_size = ceil(sqrt(indices.length))
   const cells = Array.from({length: grid_size*grid_size}, () => new Array<number>())
   const checked = new Int32Array(indices.length)
   const cell_index = (value: number, low: number, high: number) =>
-    Math.min(grid_size - 1, Math.floor(grid_size*(value - low)/(high - low)))
+    min(grid_size - 1, floor(grid_size*(value - low)/(high - low)))
   for (let i = 0; i < indices.length; i++) {
     const i1 = (i + 1) % indices.length
     const a = indices[i], b = indices[i1]
-    const ix0 = cell_index(Math.min(ring[2*a], ring[2*b]), x0, x1)
-    const ix1 = cell_index(Math.max(ring[2*a], ring[2*b]), x0, x1)
-    const iy0 = cell_index(Math.min(ring[2*a + 1], ring[2*b + 1]), y0, y1)
-    const iy1 = cell_index(Math.max(ring[2*a + 1], ring[2*b + 1]), y0, y1)
+    const ix0 = cell_index(min(ring[2*a], ring[2*b]), x0, x1)
+    const ix1 = cell_index(max(ring[2*a], ring[2*b]), x0, x1)
+    const iy0 = cell_index(min(ring[2*a + 1], ring[2*b + 1]), y0, y1)
+    const iy1 = cell_index(max(ring[2*a + 1], ring[2*b + 1]), y0, y1)
     for (let iy = iy0; iy <= iy1; iy++) {
       for (let ix = ix0; ix <= ix1; ix++) {
         const cell = cells[iy*grid_size + ix]
@@ -189,8 +191,8 @@ export function is_affine_remap(source: number[], mapped: number[]): boolean {
       const expected = scale*source[i] + shift
       // Screen coordinates are stored as float32, so an affine remap can pick
       // up rounding at both the source and destination mapping stages.
-      const tolerance = 1e-6*Math.max(1, Math.abs(expected), Math.abs(mapped[i]))
-      if (Math.abs(expected - mapped[i]) > tolerance) {
+      const tolerance = 1e-6*max(1, abs(expected), abs(mapped[i]))
+      if (abs(expected - mapped[i]) > tolerance) {
         return false
       }
     }

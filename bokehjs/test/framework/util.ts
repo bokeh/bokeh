@@ -1,5 +1,5 @@
 import type {SinonSpy, SinonStub} from "sinon"
-import {stub} from "sinon"
+import {stub, spy} from "sinon"
 
 import {logger} from "@bokehjs/core/logging"
 import {version} from "@bokehjs/version"
@@ -51,6 +51,31 @@ export const with_none = with_provider(new NoProvider())
 export function restorable<T extends SinonSpy | SinonStub>(spy: T): T & Disposable {
   const disposable_spy = spy as T & Disposable
   disposable_spy[Symbol.dispose] = () => spy.restore()
+  return disposable_spy
+}
+
+type Method = (...args: unknown[]) => unknown
+type MethodsOf<T> = {[K in keyof T]: T[K] extends (...args: never[]) => unknown ? K : never}[keyof T] & string
+type ArgsOf<F> = F extends (...args: infer A) => unknown ? A : never
+type ResultOf<F> = F extends (...args: never[]) => infer R ? R : never
+
+/**
+ * Spies on a method of a single object, also when it doesn't allow adding attributes
+ * (e.g. a model), so that `sinon.spy(obj, method)` can't be used. The method is
+ * replaced on the object's prototype and only calls on `obj` are recorded, so the
+ * spy has to be disposed (e.g. with `using`) to restore the prototype.
+ */
+export function spy_instance<T extends object, K extends MethodsOf<T>>(obj: T, method: K): SinonSpy<ArgsOf<T[K]>, ResultOf<T[K]>> & Disposable {
+  const proto = Object.getPrototypeOf(obj) as {[key: string]: Method}
+  const original = proto[method]
+  const instance_spy = spy(function(this: unknown, ...args: unknown[]) {
+    return original.apply(this, args)
+  })
+  const proto_stub = stub(proto, method).callsFake(function(this: unknown, ...args: unknown[]) {
+    return this === obj ? instance_spy.apply(this, args) : original.apply(this, args)
+  })
+  const disposable_spy = instance_spy as unknown as SinonSpy<ArgsOf<T[K]>, ResultOf<T[K]>> & Disposable
+  disposable_spy[Symbol.dispose] = () => proto_stub.restore()
   return disposable_spy
 }
 

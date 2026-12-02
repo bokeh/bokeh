@@ -16,6 +16,8 @@ import {InlineStyleSheet} from "core/dom"
 import * as canvas_css from "styles/canvas.css"
 import icons_css from "styles/icons.css"
 
+const {max, min} = Math
+
 // Notes on WebGL support:
 // Glyps can be rendered into the original 2D canvas, or in a (hidden)
 // webgl canvas that we create below. In this way, the rest of bokehjs
@@ -230,8 +232,8 @@ export class CanvasView extends UIElementView {
       const {canvas} = webgl
       const gl = canvas.getContext("webgl")!
       const max_size: number = gl.getParameter(gl.MAX_TEXTURE_SIZE)
-      const width = Math.min(this.primary.canvas.width, max_size)
-      const height = Math.min(this.primary.canvas.height, max_size)
+      const width = min(this.primary.canvas.width, max_size)
+      const height = min(this.primary.canvas.height, max_size)
       if (width > 0 && height > 0) {
         if (
           canvas.width * canvas.height > WEBGL_CANVAS_SHRINK_FACTOR * width * height ||
@@ -242,7 +244,7 @@ export class CanvasView extends UIElementView {
         }
       }
       if (canvas.width < width || canvas.height < height) {
-        this._resize_canvas(canvas, Math.max(canvas.width, width), Math.max(canvas.height, height))
+        this._resize_canvas(canvas, max(canvas.width, width), max(canvas.height, height))
         // Browsers also limit the area of drawing buffers, so fall back to this plot's size if exceeded
         if (gl.drawingBufferWidth < canvas.width || gl.drawingBufferHeight < canvas.height) {
           this._resize_canvas(canvas, width, height)

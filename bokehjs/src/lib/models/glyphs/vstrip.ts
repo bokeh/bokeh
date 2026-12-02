@@ -14,6 +14,8 @@ import {range} from "core/util/array"
 import * as p from "core/properties"
 import type {LRTBGL} from "./webgl/lrtb"
 
+const {abs, round} = Math
+
 const UNUSED = 0
 
 export interface VStripView extends VStrip.Data {}
@@ -62,7 +64,6 @@ export class VStripView extends GlyphView {
   protected override _set_data(indices: number[] | null): void {
     super._set_data(indices)
 
-    const {abs} = Math
     const {max, map, zip} = iter
 
     const {x0, x1} = this
@@ -91,7 +92,6 @@ export class VStripView extends GlyphView {
 
   protected override _map_data(): void {
     super._map_data()
-    const {round} = Math
     if (!this.inherited_sx0) {
       const sx0 = map(this.sx0, (xi) => round(xi))
       this._define_attr("sx0", sx0)

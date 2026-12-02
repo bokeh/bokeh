@@ -7,6 +7,8 @@ import {is_equal} from "@bokehjs/core/util/eq"
 import {may_have_refs} from "@bokehjs/core/util/refs"
 import {version as js_version} from "@bokehjs/version"
 
+const {imul} = Math
+
 const bsc0 = BitSet.from_indices(39, [0, 1, 15, 16, 31, 32, 33, 38])
 const bsc1 = BitSet.from_indices(39, [1, 6, 15, 31, 32, 34, 35, 38])
 
@@ -289,7 +291,7 @@ describe("core/util/bitset module", () => {
 
     it("should agree with a naive count for pseudo-random bit sets", () => {
       let seed = 12345
-      const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2**32
+      const rand = () => (seed = (imul(seed, 1664525) + 1013904223) >>> 0) / 2**32
       for (const size of [1, 31, 32, 33, 64, 95, 200]) {
         const indices: number[] = []
         for (let i = 0; i < size; i++) {

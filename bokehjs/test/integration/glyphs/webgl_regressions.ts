@@ -11,6 +11,8 @@ import {GlyphRenderer} from "@bokehjs/models/renderers/glyph_renderer"
 import {HoverTool} from "@bokehjs/models/tools/inspectors/hover_tool"
 import {Scatter} from "@bokehjs/models/glyphs/scatter"
 
+const {cos, PI, sin, sqrt} = Math
+
 describe("in issue #15279", () => {
   it("should preserve mixed-marker selection sizes through patch, stream, and equal-length selection changes", async () => {
     const source = ColumnDataSource.create({data: {
@@ -220,16 +222,16 @@ describe("WebGL patch topology regressions", () => {
       const ay = y0 + (y1 - y0)/3
       const bx = x0 + 2*(x1 - x0)/3
       const by = y0 + 2*(y1 - y0)/3
-      const px = (ax + bx)/2 + Math.sqrt(3)*(y0 - y1)/6
-      const py = (ay + by)/2 + Math.sqrt(3)*(x1 - x0)/6
+      const px = (ax + bx)/2 + sqrt(3)*(y0 - y1)/6
+      const py = (ay + by)/2 + sqrt(3)*(x1 - x0)/6
       koch(a, [ax, ay], depth - 1, points)
       koch([ax, ay], [px, py], depth - 1, points)
       koch([px, py], [bx, by], depth - 1, points)
       koch([bx, by], b, depth - 1, points)
     }
     const vertices = range(3).map((i): Point => {
-      const angle = Math.PI/2 + i*2*Math.PI/3
-      return [Math.cos(angle), Math.sin(angle)]
+      const angle = PI/2 + i*2*PI/3
+      return [cos(angle), sin(angle)]
     })
     const boundary: Point[] = []
     for (let i = 0; i < 3; i++) {

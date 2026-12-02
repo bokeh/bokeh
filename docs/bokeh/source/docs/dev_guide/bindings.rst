@@ -1,6 +1,7 @@
 .. _devguide_bindings:
 
 :orphan:
+:no-sitemap:
 
 Bindings (moved)
 ================

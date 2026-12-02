@@ -1,6 +1,7 @@
 .. _contributor_guide_models:
 
 :orphan:
+:no-sitemap:
 
 Models (moved)
 ==============

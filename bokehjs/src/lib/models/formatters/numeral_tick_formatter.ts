@@ -4,6 +4,8 @@ import {TickFormatter} from "./tick_formatter"
 import {RoundingFunction} from "core/enums"
 import type * as p from "core/properties"
 
+const {ceil, floor, round} = Math
+
 export namespace NumeralTickFormatter {
   export type Attrs = p.AttrsOf<Props>
 
@@ -32,13 +34,13 @@ export class NumeralTickFormatter extends TickFormatter {
     switch (this.rounding) {
       case "round":
       case "nearest":
-        return Math.round
+        return round
       case "floor":
       case "rounddown":
-        return Math.floor
+        return floor
       case "ceil":
       case "roundup":
-        return Math.ceil
+        return ceil
     }
   }
 

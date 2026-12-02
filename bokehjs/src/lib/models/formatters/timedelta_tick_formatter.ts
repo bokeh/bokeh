@@ -7,6 +7,8 @@ import type {Arrayable} from "core/types"
 import {TickFormatter} from "models/formatters/tick_formatter"
 import {ONE_DAY, ONE_HOUR, ONE_MICRO, ONE_MILLI, ONE_MINUTE, ONE_NANO, ONE_SECOND} from "models/tickers/util"
 
+const {abs, floor, round} = Math
+
 export type {TimedeltaResolutionType} from "core/enums"
 
 // Labels of time units, from finest to coarsest.
@@ -127,7 +129,7 @@ function _time_since_last_next(t: number, factor_transform: number, factor_next:
   if (factor_transform < 1) {
     // sub milliseconds
     // handle floating point precision as best as possible
-    const t_nano = Math.round(t * 1_000_000)
+    const t_nano = round(t * 1_000_000)
     const divisor_next = factor_transform * factor_next * 1_000_000
     // switch to String to avoid precision issues,
     // e.g. 116011933670718300 - 116011933670718000 equals 304
@@ -141,7 +143,7 @@ function _time_since_last_next(t: number, factor_transform: number, factor_next:
 }
 
 function _time_total(t: number, factor_transform: number): number {
-  return Math.floor(t/factor_transform)
+  return floor(t/factor_transform)
 }
 
 export namespace TimedeltaTickFormatter {
@@ -196,7 +198,7 @@ export class TimedeltaTickFormatter extends TickFormatter {
       return []
     }
 
-    const span = Math.abs(ticks[ticks.length-1] - ticks[0])/1000.0
+    const span = abs(ticks[ticks.length-1] - ticks[0])/1000.0
     const r = span / (ticks.length - 1)
     const resolution = is_undefined(_resolution) ? _get_resolution(r, span) : _resolution
 
@@ -252,7 +254,7 @@ export class TimedeltaTickFormatter extends TickFormatter {
     for (let i=0; i<context_labels.length; i++) {
       if ((which == "start" && i != 0) ||
         (which == "end" && i != N-1) ||
-        (which == "center" && i != Math.floor(N/2))) {
+        (which == "center" && i != floor(N/2))) {
         context_labels[i] = ""
       }
     }

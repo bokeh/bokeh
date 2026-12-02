@@ -11,6 +11,8 @@ import {elementwise} from "core/util/array"
 import type {Context2d} from "core/util/canvas"
 import type {Range1d} from "../ranges/range1d"
 
+const {abs, min} = Math
+
 export interface RadialGlyphView extends RadialGlyph.Data {}
 
 export abstract class RadialGlyphView extends XYGlyphView {
@@ -88,7 +90,7 @@ export abstract class RadialGlyphView extends XYGlyphView {
     sy[index] = (y0 + y1)/2
 
     const sradius: number[] = new Array(len)
-    sradius[index] = Math.min(Math.abs(x1 - x0), Math.abs(y1 - y0))*0.2
+    sradius[index] = min(abs(x1 - x0), abs(y1 - y0))*0.2
 
     this._paint(ctx, Int32Array.of(index), {sx, sy, sradius})
   }

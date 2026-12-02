@@ -3,6 +3,8 @@ import {argmin, nth} from "core/util/array"
 import {clamp, log} from "core/util/math"
 import type * as p from "core/properties"
 
+const {abs, floor} = Math
+
 // This Ticker produces nice round ticks at any magnitude.
 // AdaptiveTicker([1, 2, 5]) will choose the best tick interval from the
 // following:
@@ -62,7 +64,7 @@ export class AdaptiveTicker extends ContinuousTicker {
     const data_range = data_high - data_low
     const ideal_interval = this.get_ideal_interval(data_low, data_high, desired_n_ticks)
 
-    const interval_exponent = Math.floor(log(ideal_interval / this.base_factor, this.base))
+    const interval_exponent = floor(log(ideal_interval / this.base_factor, this.base))
     const ideal_magnitude = this.base**interval_exponent * this.base_factor
 
     // An untested optimization.
@@ -72,7 +74,7 @@ export class AdaptiveTicker extends ContinuousTicker {
     const candidate_mantissas = this.extended_mantissas
 
     const errors = candidate_mantissas.map((mantissa) => {
-      return Math.abs(desired_n_ticks - (data_range / (mantissa * ideal_magnitude)))
+      return abs(desired_n_ticks - (data_range / (mantissa * ideal_magnitude)))
     })
     const best_mantissa = candidate_mantissas[argmin(errors)]
     const interval = best_mantissa*ideal_magnitude

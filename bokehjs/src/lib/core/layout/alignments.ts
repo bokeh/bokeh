@@ -2,7 +2,7 @@ import type {SizeHint, Size} from "./types"
 import {Layoutable} from "./layoutable"
 import {BBox} from "../util/bbox"
 
-const {max, round} = Math
+const {max, round, min} = Math
 
 export abstract class Stack extends Layoutable {
   override *[Symbol.iterator]() {
@@ -92,8 +92,6 @@ export class NodeLayout extends Layoutable {
 
   protected _measure(viewport: Size): SizeHint {
     const {width_policy, height_policy} = this.sizing
-
-    const {min, max} = Math
 
     let max_width = 0
     let max_height = 0

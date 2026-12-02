@@ -1,25 +1,30 @@
 import {ZoomBaseTool, ZoomBaseToolView} from "./zoom_base_tool"
 import {tool_icon_zoom_in} from "styles/icons.css"
+import type * as p from "core/properties"
 
 export class ZoomInToolView extends ZoomBaseToolView {
-  declare model: ZoomBaseTool
+  declare model: ZoomInTool
 
   get factor(): number {
     return this.model.factor
   }
 }
 
-export interface ZoomInTool extends ZoomBaseTool.Attrs {}
+export namespace ZoomInTool {
+  export type Attrs = p.AttrsOf<Props>
+  export type Props = ZoomBaseTool.Props
+}
+
+export interface ZoomInTool extends ZoomInTool.Attrs {}
 
 export class ZoomInTool extends ZoomBaseTool {
-  declare properties: ZoomBaseTool.Props
-  declare __view_type__: ZoomBaseToolView
+  declare properties: ZoomInTool.Props
+  declare __view_type__: ZoomInToolView
 
   readonly maintain_focus: boolean = true
 
   static {
     this.prototype.default_view = ZoomInToolView
-
   }
 
   override tool_name = "Zoom In"

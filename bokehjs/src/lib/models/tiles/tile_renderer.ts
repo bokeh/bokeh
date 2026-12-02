@@ -13,6 +13,8 @@ import {ImageLoader} from "core/util/image"
 import type {Context2d} from "core/util/canvas"
 import {logger} from "core/logging"
 
+const {abs, max, min, round, sign} = Math
+
 export type TileData = Tile & ({img: Image, loaded: true} | {img: undefined, loaded: false}) & {
   quadkey: string
   cache_key: string
@@ -41,8 +43,8 @@ const PREFETCH_DELAY = 500
  * an endless sequence of repaints.
  */
 function extent_changed(current: Extent, target: Extent): boolean {
-  const tolerance = 1e-6*Math.max(target[2] - target[0], target[3] - target[1])
-  return current.some((value, i) => Math.abs(value - target[i]) > tolerance)
+  const tolerance = 1e-6*max(target[2] - target[0], target[3] - target[1])
+  return current.some((value, i) => abs(value - target[i]) > tolerance)
 }
 
 export class TileRendererView extends RendererView {
@@ -145,8 +147,8 @@ export class TileRendererView extends RendererView {
 
     // tile geometry is orientation agnostic; reversed ranges are dealt with when drawing
     return [
-      Math.min(x_start, x_end), Math.min(y_start, y_end),
-      Math.max(x_start, x_end), Math.max(y_start, y_end),
+      min(x_start, x_end), min(y_start, y_end),
+      max(x_start, x_end), max(y_start, y_end),
     ]
   }
 
@@ -474,7 +476,7 @@ export class TileRendererView extends RendererView {
 
     // rounding to whole device pixels keeps seams from showing between tiles
     const {pixel_ratio} = ctx.layer
-    const snap = (value: number) => Math.round(value*pixel_ratio)/pixel_ratio
+    const snap = (value: number) => round(value*pixel_ratio)/pixel_ratio
 
     const sx = snap(sx_min)
     const sy = snap(sy_min)
@@ -494,8 +496,8 @@ export class TileRendererView extends RendererView {
       // a reversed range mirrors the image, which drawImage() can't express
       ctx.save()
       ctx.translate(sx, sy)
-      ctx.scale(Math.sign(sw), Math.sign(sh))
-      ctx.drawImage(tile.img, 0, 0, Math.abs(sw), Math.abs(sh))
+      ctx.scale(sign(sw), sign(sh))
+      ctx.drawImage(tile.img, 0, 0, abs(sw), abs(sh))
       ctx.restore()
     }
 

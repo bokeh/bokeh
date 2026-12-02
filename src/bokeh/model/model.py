@@ -377,6 +377,11 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
 
     """)
 
+    user_data = Nullable(Instance("bokeh.model.DataModel"), help="""
+    Optional user-supplied data associated with this model. The data model
+    travels with this model when it is included in a document.
+    """)
+
     tags = List(AnyRef, help="""
     An optional list of arbitrary, user-supplied values to attach to this
     model.
@@ -1021,9 +1026,12 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
                     self.document.models.invalidate()
         # chain up to invoke callbacks
         super().trigger(descriptor.name, old, new, hint=hint, setter=setter)
+        self._update_callback_policy_values(descriptor.name, new)
+
+    def _update_callback_policy_values(self, attr: str, new: Any) -> None:
         if self._incoming_callback_policy is None:
-            for _, policy in self._callback_policies.get(descriptor.name, []):
-                self._callback_policy_values[(descriptor.name, policy)] = new
+            for _, policy in self._callback_policies.get(attr, []):
+                self._callback_policy_values[(attr, policy)] = new
 
     def _attach_document(self, doc: Document) -> None:
         ''' Attach a model to a Bokeh |Document|.

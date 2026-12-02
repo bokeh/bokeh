@@ -1,6 +1,8 @@
 import type {Suite, Test} from "./types.js"
 import {description, show_tree} from "./format.js"
 
+const {floor} = Math
+
 const MAX_INT32 = 2147483647
 
 class Random {
@@ -25,7 +27,7 @@ class Random {
 
 function shuffle<T>(array: T[], random: {float(): number}): void {
   for (let i = array.length - 1; i > 0; i--) {
-    const j = Math.floor(random.float()*(i + 1))
+    const j = floor(random.float()*(i + 1))
     const temp = array[i]
     array[i] = array[j]
     array[j] = temp

@@ -2,14 +2,16 @@ import type {MarkerType} from "core/enums"
 import type {LineVector, FillVector, HatchVector} from "core/visuals"
 import type {Context2d} from "core/util/canvas"
 
+const {PI, sqrt} = Math
+
 export type VectorVisuals = {line: LineVector, fill: FillVector, hatch: HatchVector}
 
-const SQ3 = Math.sqrt(3)
-const SQ5 = Math.sqrt(5)
+const SQ3 = sqrt(3)
+const SQ5 = sqrt(5)
 const c36 = (SQ5+1)/4
-const s36 = Math.sqrt((5-SQ5)/8)
+const s36 = sqrt((5-SQ5)/8)
 const c72 = (SQ5-1)/4
-const s72 = Math.sqrt((5+SQ5)/8)
+const s72 = sqrt((5+SQ5)/8)
 
 function _one_line(ctx: Context2d, r: number): void {
   ctx.moveTo(-r,  0)
@@ -17,9 +19,9 @@ function _one_line(ctx: Context2d, r: number): void {
 }
 
 function _one_x(ctx: Context2d, r: number): void {
-  ctx.rotate(Math.PI/4)
+  ctx.rotate(PI/4)
   _one_cross(ctx, r)
-  ctx.rotate(-Math.PI/4)
+  ctx.rotate(-PI/4)
 }
 
 function _one_y(ctx: Context2d, r: number): void {
@@ -42,7 +44,7 @@ function _one_cross(ctx: Context2d, r: number): void {
 
 function _one_dot(ctx: Context2d, r: number): void {
   ctx.beginPath()
-  ctx.arc(0, 0, r/4, 0, 2*Math.PI, false)
+  ctx.arc(0, 0, r/4, 0, 2*PI, false)
   ctx.closePath()
 }
 
@@ -68,7 +70,7 @@ function _one_hex(ctx: Context2d, r: number): void {
 }
 
 function _one_star(ctx: Context2d, r: number): void {
-  const a = Math.sqrt(5-2*SQ5)*r
+  const a = sqrt(5-2*SQ5)*r
 
   ctx.moveTo(0, -r)
   ctx.lineTo(a*c72, -r+a*s72)
@@ -101,7 +103,7 @@ function asterisk(ctx: Context2d, i: number, r: number, visuals: VectorVisuals):
 }
 
 function circle(ctx: Context2d, i: number, r: number, visuals: VectorVisuals): void {
-  ctx.arc(0, 0, r, 0, 2*Math.PI, false)
+  ctx.arc(0, 0, r, 0, 2*PI, false)
 
   visuals.fill.apply(ctx, i)
   visuals.hatch.apply(ctx, i)
@@ -109,7 +111,7 @@ function circle(ctx: Context2d, i: number, r: number, visuals: VectorVisuals): v
 }
 
 function circle_cross(ctx: Context2d, i: number, r: number, visuals: VectorVisuals): void {
-  ctx.arc(0, 0, r, 0, 2*Math.PI, false)
+  ctx.arc(0, 0, r, 0, 2*PI, false)
 
   visuals.fill.apply(ctx, i)
   visuals.hatch.apply(ctx, i)
@@ -124,7 +126,7 @@ function circle_dot(ctx: Context2d, i: number, r: number, visuals: VectorVisuals
 }
 
 function circle_y(ctx: Context2d, i: number, r: number, visuals: VectorVisuals): void {
-  ctx.arc(0, 0, r, 0, 2*Math.PI, false)
+  ctx.arc(0, 0, r, 0, 2*PI, false)
 
   visuals.fill.apply(ctx, i)
   visuals.hatch.apply(ctx, i)
@@ -134,7 +136,7 @@ function circle_y(ctx: Context2d, i: number, r: number, visuals: VectorVisuals):
 }
 
 function circle_x(ctx: Context2d, i: number, r: number, visuals: VectorVisuals): void {
-  ctx.arc(0, 0, r, 0, 2*Math.PI, false)
+  ctx.arc(0, 0, r, 0, 2*PI, false)
 
   visuals.fill.apply(ctx, i)
   visuals.hatch.apply(ctx, i)
@@ -197,9 +199,9 @@ function hex_dot(ctx: Context2d, i: number, r: number, visuals: VectorVisuals): 
 }
 
 function inverted_triangle(ctx: Context2d, i: number, r: number, visuals: VectorVisuals): void {
-  ctx.rotate(Math.PI)
+  ctx.rotate(PI)
   _one_tri(ctx, r)
-  ctx.rotate(-Math.PI)
+  ctx.rotate(-PI)
 
   visuals.fill.apply(ctx, i)
   visuals.hatch.apply(ctx, i)

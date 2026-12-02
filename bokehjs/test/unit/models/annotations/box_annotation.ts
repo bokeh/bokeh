@@ -3,8 +3,8 @@ import type {PlotActions} from "#framework/interactive"
 import {actions, xy} from "#framework/interactive"
 import {display} from "#framework/layouts"
 
-import type {PlotView} from "@bokehjs/models/plots/plot"
-import {Plot, Range1d, LinearAxis, BoxAnnotation} from "@bokehjs/models"
+import type {XYPlotView} from "@bokehjs/models/plots/xy_plot_canvas"
+import {Range1d, LinearAxis, BoxAnnotation, XYPlot} from "@bokehjs/models"
 import {Node} from "@bokehjs/models/coordinates/node"
 import {no_repeated} from "@bokehjs/core/util/iterator"
 import {assert} from "@bokehjs/core/util/assert"
@@ -14,8 +14,8 @@ const {min, max} = Math
 
 describe("BoxAnnotation", () => {
 
-  async function mkplot(box: BoxAnnotation, {x_range}: {x_range?: Range1d} = {}): Promise<PlotView> {
-    const plot = Plot.create({
+  async function mkplot(box: BoxAnnotation, {x_range}: {x_range?: Range1d} = {}): Promise<XYPlotView> {
+    const plot = XYPlot.create({
       width: 400,
       height: 400,
       min_border: 0,
@@ -29,7 +29,7 @@ describe("BoxAnnotation", () => {
     return view
   }
 
-  function get_cursor(plot_view: PlotView): string {
+  function get_cursor(plot_view: XYPlotView): string {
     return getComputedStyle(plot_view.canvas_view.events_el).cursor
   }
 
@@ -220,6 +220,10 @@ describe("BoxAnnotation", () => {
       escape()
       await ac.emit([pointerup])
       expect(lrtb()).to.be.equal(initial)
+
+      // Hit-testing uses the geometry of the latest paint, i.e. what the user sees,
+      // thus wait for the restored box to be painted before dragging it again.
+      await ac.target.ready
 
       await ac.pan(xy(0.5, 0.5), xy(0.7, 0.3))
       expect(lrtb()).to.be.similar({left: 0.6, right: 0.8, top: 0.4, bottom: 0.2})

@@ -4,7 +4,7 @@ import {Float32Buffer, NormalizedUint8Buffer, Uint8Buffer, expand_to_per_vertex}
 import type {ReglWrapper} from "./regl_wrap"
 import type {GlyphView} from "../glyph"
 import type {PatchesView} from "../patches"
-import type {CoordinateTransform} from "../../coordinates/coordinate_mapping"
+import type {CoordinateTransform} from "../../coordinates/coordinate_transform"
 import type {AccumulateProps, LineGlyphProps, LineDashGlyphProps} from "./types"
 import type {Elements, Texture2D} from "regl"
 import type * as p from "core/properties"
@@ -16,6 +16,8 @@ import {split_rings, build_line_from_ring, POLYGON_AA_WIDTH} from "core/util/pol
 import type {SkirtGeometry, RingLineData} from "core/util/polygon"
 import type {PolygonTopology} from "./polygon"
 import {try_create_polygon_topology} from "./polygon"
+
+const {min} = Math
 
 type PolygonData = {
   // Per-polygon line data: each polygon has an array of ring outlines
@@ -212,7 +214,7 @@ export class PatchesGL extends BaseGLGlyph {
         let dash_tex_info: Float32Buffer | undefined
         let dash_scale: Float32Buffer | undefined
         let dash_offset: Float32Buffer | undefined
-        const dash_i = Math.min(i, this._dash_tex.length - 1)
+        const dash_i = min(i, this._dash_tex.length - 1)
         if (this._is_dashed && this._dash_tex[dash_i] != null) {
           dash_tex_info = this._dash_tex_info!.extract_at(i, 4, this._draw_dti ??= new Float32Buffer(this.regl_wrapper, 4))
           dash_scale = this._dash_scale!.extract_at(i, 1, this._draw_ds ??= new Float32Buffer(this.regl_wrapper))

@@ -4,6 +4,8 @@ import {create_glyph_renderer_view} from "./_util"
 import {AnnularWedge} from "@bokehjs/models/glyphs/annular_wedge"
 import type {Geometry} from "@bokehjs/core/geometry"
 
+const {PI} = Math
+
 describe("Glyph (using AnnularWedge as a concrete Glyph)", () => {
 
   describe("GlyphView", () => {
@@ -13,8 +15,8 @@ describe("Glyph (using AnnularWedge as a concrete Glyph)", () => {
         x: [1, 10, 5, 30],
         y: [10, 60, 30, 80],
         r: [1, 2, 3, 4],
-        start_angle: [-0.25*Math.PI, 0.25*Math.PI, 0.75*Math.PI, 1.25*Math.PI],
-        end_angle: [0.25*Math.PI, 0.75*Math.PI, 1.25*Math.PI, 1.75*Math.PI],
+        start_angle: [-0.25*PI, 0.25*PI, 0.75*PI, 1.25*PI],
+        end_angle: [0.25*PI, 0.75*PI, 1.25*PI, 1.75*PI],
       }
       const glyph = AnnularWedge.create({
         x: {field: "x"},
@@ -34,8 +36,8 @@ describe("Glyph (using AnnularWedge as a concrete Glyph)", () => {
 
     it("should hit test annular wedges against an index", async () => {
       const data = {
-        start_angle: [-0.25*Math.PI, 0.25*Math.PI, 0.75*Math.PI, 1.25*Math.PI],
-        end_angle: [0.25*Math.PI, 0.75*Math.PI, 1.25*Math.PI, 1.75*Math.PI],
+        start_angle: [-0.25*PI, 0.25*PI, 0.75*PI, 1.25*PI],
+        end_angle: [0.25*PI, 0.75*PI, 1.25*PI, 1.75*PI],
       }
       const glyph = AnnularWedge.create({
         x: {value: 50},
@@ -109,7 +111,7 @@ describe("Glyph (using AnnularWedge as a concrete Glyph)", () => {
       const data = {
         // Single annular wedge going all the way around
         start_angle: [0],
-        end_angle: [2*Math.PI],
+        end_angle: [2*PI],
       }
       const glyph = AnnularWedge.create({
         x: {value: 50},

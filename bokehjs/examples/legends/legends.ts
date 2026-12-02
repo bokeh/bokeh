@@ -1,6 +1,8 @@
 import Bokeh from "/static/js/bokeh.esm.js"
 import "/static/js/bokeh-api.esm.js"
 
+const {PI, sin} = Math
+
 export namespace Legends {
   import plt = Bokeh.Plotting
   import linspace = Bokeh.LinAlg.linspace
@@ -8,8 +10,8 @@ export namespace Legends {
   console.log(`Bokeh ${Bokeh.version}`)
   Bokeh.set_log_level("info")
 
-  const x = linspace(0, 4*Math.PI, 100)
-  const y = x.map((v) => Math.sin(v + Math.PI))
+  const x = linspace(0, 4*PI, 100)
+  const y = x.map((v) => sin(v + PI))
 
   const y2 = y.map((v) => 2*v)
   const y3 = y.map((v) => 3*v)

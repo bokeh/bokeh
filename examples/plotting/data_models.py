@@ -31,7 +31,7 @@ y = A*np.sin(k*x + phi) + B
 
 source = ColumnDataSource(data=dict(x=x, y=y))
 
-plot = figure(tags=[params], y_range=(-10, 10), title="Data models example")
+plot = figure(user_data=params, y_range=(-10, 10), title="Data models example")
 plot.line("x", "y", source=source, line_width=3, line_alpha=0.6)
 
 callback = CustomJS(args=dict(source=source, params=params), code="""

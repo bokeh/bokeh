@@ -1,0 +1,4 @@
+XYPlot bbox=[0, 0, 120, 300]
+  Canvas bbox=[0, 0, 120, 300]
+  CartesianFrame bbox=[0, 20, 52, 260]
+  LinearAxis bbox=[52, 20, 68, 260]

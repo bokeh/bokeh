@@ -134,8 +134,8 @@ the values on your y-axis are between 2 and 17, Bokeh automatically creates
 a y-axis that ranges from a little below 2 to a little above 17.
 
 To define the range for your axes manually, use the
-:func:`~bokeh.models.plots.Plot.y_range` function or the
-:func:`~bokeh.models.plots.Plot.y_range` properties of your |Plot| object when
+:attr:`~bokeh.models.XYPlot.x_range` and
+:attr:`~bokeh.models.XYPlot.y_range` properties when
 you call the |figure| function:
 
 .. literalinclude:: examples/first_steps_4_plot_axis_ranges.py
@@ -170,7 +170,7 @@ Then, after creating your plot with the ``figure()`` function, assign the
 
 .. code-block:: python
 
-    p.yaxis[0].formatter = NumeralTickFormatter(format="$0.00")
+    p.yaxis.formatter = NumeralTickFormatter(format="$0.00")
 
 The :class:`~bokeh.models.formatters.NumeralTickFormatter` supports different
 formats, including ``"$0.00"`` to generate values such as ``"$7.42"``.
@@ -229,9 +229,12 @@ Customizing the grid
 --------------------
 
 To change the appearance of the grid, set the various properties of the
-:func:`~bokeh.models.plots.Plot.xgrid`,
-:func:`~bokeh.models.plots.Plot.ygrid`, and
-:func:`~bokeh.models.plots.Plot.grid` methods of your |Plot| object.
+:attr:`~bokeh.models.plots.Plot.xgrid`,
+:attr:`~bokeh.models.plots.Plot.ygrid`, and
+:attr:`~bokeh.models.plots.Plot.grid` properties of your |Plot| object. Use
+``xgrids``, ``ygrids``, and ``grids`` to access or style every matching grid.
+You can convert these plural accessors to ordinary lists, for example with
+``list(plot.grids)``.
 
 Styling lines
 ~~~~~~~~~~~~~

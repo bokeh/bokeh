@@ -1,6 +1,8 @@
 import {MouseButton, offset_bbox} from "./dom"
 import {assert, unreachable} from "./util/assert"
 
+const {abs, atan2, PI, sqrt} = Math
+
 export type KeyModifiers = {
   shift: boolean
   ctrl: boolean
@@ -384,12 +386,12 @@ export class UIGestures {
           const [ptr0, ptr1] = this.pointers.values()
           const scale = this._scale(ptr0, ptr1)
           const rotation = this._rotation(ptr0, ptr1)
-          if (Math.abs(scale - 1) > UIGestures.pinch_threshold) {
+          if (abs(scale - 1) > UIGestures.pinch_threshold) {
             this.phase = "pinching"
             this.on_pinch_start(ptr0.init, ptr1.init, 1)
             this.on_pinch(ptr0.last, ptr1.last, scale)
             this.last_scale = scale
-          } else if (Math.abs(rotation) > UIGestures.rotate_threshold) {
+          } else if (abs(rotation) > UIGestures.rotate_threshold) {
             this.phase = "rotating"
             this.on_rotate_start(ptr0.init, ptr1.init, 0)
             this.on_rotate(ptr1.last, ptr1.last, rotation)
@@ -757,13 +759,13 @@ export class UIGestures {
   protected _distance(ev0: PointerEvent, ev1: PointerEvent): number {
     const x = ev1.x - ev0.x
     const y = ev1.y - ev0.y
-    return Math.sqrt(x**2 + y**2)
+    return sqrt(x**2 + y**2)
   }
 
   protected _angle(ev0: PointerEvent, ev1: PointerEvent): number {
     const x = ev1.x - ev0.x
     const y = ev1.y - ev0.y
-    return Math.atan2(y, x)*180/Math.PI
+    return atan2(y, x)*180/PI
   }
 
   protected _scale(ptr0: Pointer, ptr1: Pointer): number {

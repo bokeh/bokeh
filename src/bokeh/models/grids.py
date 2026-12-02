@@ -105,6 +105,39 @@ class Grid(GuideRenderer):
     The {prop} of alternating bands between Grid lines.
     """)
 
+    hover_grid_props = Include(ScalarLineProps, prefix="hover_grid", help="""
+    The {prop} of the Grid lines when hovered over.
+
+    A grid line is hovered over when the pointer is within a few pixels of it,
+    or when the corresponding major tick or tick label of an axis along the same
+    dimension and using the same ranges is hovered over.
+
+    Hover visuals replace their regular counterparts when enabled, so all
+    relevant hover properties have to be set, not only those that differ.
+    """)
+
+    _hover_grid_line_color = Override(default=None)
+
+    hover_minor_grid_props = Include(ScalarLineProps, prefix="hover_minor_grid", help="""
+    The {prop} of the minor Grid lines when hovered over.
+
+    A minor grid line is hovered over when the pointer is within a few pixels
+    of it, or when the corresponding minor tick of an axis along the same
+    dimension and using the same ranges is hovered over.
+    """)
+
+    _hover_minor_grid_line_color = Override(default=None)
+
+    hover_band_fill_props = Include(ScalarFillProps, prefix="hover_band", help="""
+    The {prop} of the band between Grid lines that is hovered over.
+    """)
+
+    _hover_band_fill_color = Override(default=None)
+
+    hover_band_hatch_props = Include(ScalarHatchProps, prefix="hover_band", help="""
+    The {prop} of the band between Grid lines that is hovered over.
+    """)
+
     _level = Override(default="underlay")
 
 #-----------------------------------------------------------------------------

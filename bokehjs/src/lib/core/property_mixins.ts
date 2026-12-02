@@ -306,6 +306,31 @@ export type SeparatorLine = Prefixed<"separator", Line>
 export type SubGroupText = Prefixed<"subgroup", Text>
 export type TitleText = Prefixed<"title", Text>
 
+export type AxisLabelBackgroundFill = Prefixed<"axis_label_background", Fill>
+export type AxisLabelBackgroundHatch = Prefixed<"axis_label_background", Hatch>
+export type AxisLabelBorderLine = Prefixed<"axis_label_border", Line>
+export type MajorLabelBackgroundFill = Prefixed<"major_label_background", Fill>
+export type MajorLabelBackgroundHatch = Prefixed<"major_label_background", Hatch>
+export type MajorLabelBorderLine = Prefixed<"major_label_border", Line>
+
+export type HoverAxisLabelText = Prefixed<"hover_axis_label", Text>
+export type HoverAxisLabelBackgroundFill = Prefixed<"hover_axis_label_background", Fill>
+export type HoverAxisLabelBackgroundHatch = Prefixed<"hover_axis_label_background", Hatch>
+export type HoverAxisLabelBorderLine = Prefixed<"hover_axis_label_border", Line>
+export type HoverAxisLine = Prefixed<"hover_axis", Line>
+export type HoverBackgroundFill = Prefixed<"hover_background", Fill>
+export type HoverBackgroundHatch = Prefixed<"hover_background", Hatch>
+export type HoverBandFill = Prefixed<"hover_band", Fill>
+export type HoverBandHatch = Prefixed<"hover_band", Hatch>
+export type HoverGridLine = Prefixed<"hover_grid", Line>
+export type HoverMajorLabelText = Prefixed<"hover_major_label", Text>
+export type HoverMajorLabelBackgroundFill = Prefixed<"hover_major_label_background", Fill>
+export type HoverMajorLabelBackgroundHatch = Prefixed<"hover_major_label_background", Hatch>
+export type HoverMajorLabelBorderLine = Prefixed<"hover_major_label_border", Line>
+export type HoverMajorTickLine = Prefixed<"hover_major_tick", Line>
+export type HoverMinorGridLine = Prefixed<"hover_minor_grid", Line>
+export type HoverMinorTickLine = Prefixed<"hover_minor_tick", Line>
+
 type Mixins = Text | Line | Fill | Hatch | Image | TextVector | LineVector | FillVector | HatchVector
 
 export function attrs_of<P extends string, T extends Mixins>(

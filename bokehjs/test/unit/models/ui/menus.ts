@@ -1,6 +1,7 @@
 import {expect} from "#framework/assertions"
 
 import {collapse_dividers} from "@bokehjs/models/ui/menus/divider_item"
+import {isString} from "@bokehjs/core/util/types"
 
 describe("models/ui/menus module", () => {
   describe("collapse_dividers()", () => {
@@ -22,7 +23,7 @@ describe("models/ui/menus module", () => {
       const d0 = {divider: 0}
       const d1 = {divider: 1}
       const items = ["a", d0, d1, "b"]
-      const [, divider] = collapse_dividers(items, (item) => typeof item != "string")
+      const [, divider] = collapse_dividers(items, (item) => !isString(item))
       expect(divider).to.be.identical(d0)
     })
 

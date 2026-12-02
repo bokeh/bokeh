@@ -2,9 +2,10 @@ import type {HasProps, HasPropsFactory} from "../core/has_props"
 import type {Color, Arrayable} from "../core/types"
 import type {Vector} from "../core/vectorization"
 import {isVectorized} from "../core/vectorization"
-import {isPlainObject} from "../core/util/types"
+import {isArrayableOf, isNumber, isPlainObject, isString} from "../core/util/types"
 import type {VectorSpec, ScalarSpec, ColorSpec, UnitsSpec, Property} from "../core/properties"
 import type {Dimension, RenderLevel} from "../core/enums"
+import {is_NDArray} from "core/util/ndarray"
 import type * as nd from "core/util/ndarray"
 
 import type {Glyph, GlyphRenderer, IndexedDataSource, ColumnarDataSource, ColumnDataSource, IndexedSubset, CoordinateMapping} from "./models"
@@ -54,10 +55,13 @@ import {
   Wedge,
 } from "../models/glyphs"
 
+import {Stack} from "../models/expressions/stack"
 import type {Marker} from "../models/glyphs/marker"
 import type {Marking} from "../models/graphics/marking"
 import type {PathPlacement} from "../models/graphics/path_placement"
 import {auto_arrowhead, TeeHead} from "../models/annotations/arrow_head"
+
+const {PI} = Math
 
 export type NamesOf<T extends HasProps> = (Extract<keyof T["properties"], string>)[]
 
@@ -125,6 +129,41 @@ export type AuxText = {
   muted_text_alpha: AlphaArg
 }
 
+export type AuxBackgroundFill = {
+  selection_background_fill_color: ColorArg
+  selection_background_fill_alpha: AlphaArg
+  nonselection_background_fill_color: ColorArg
+  nonselection_background_fill_alpha: AlphaArg
+  hover_background_fill_color: ColorArg
+  hover_background_fill_alpha: AlphaArg
+  muted_background_fill_color: ColorArg
+  muted_background_fill_alpha: AlphaArg
+}
+
+export type AuxBackgroundHatch = {
+  selection_background_hatch_color: ColorArg
+  selection_background_hatch_alpha: AlphaArg
+  nonselection_background_hatch_color: ColorArg
+  nonselection_background_hatch_alpha: AlphaArg
+  hover_background_hatch_color: ColorArg
+  hover_background_hatch_alpha: AlphaArg
+  muted_background_hatch_color: ColorArg
+  muted_background_hatch_alpha: AlphaArg
+}
+
+export type AuxBorderLine = {
+  selection_border_line_color: ColorArg
+  selection_border_line_alpha: AlphaArg
+  nonselection_border_line_color: ColorArg
+  nonselection_border_line_alpha: AlphaArg
+  hover_border_line_color: ColorArg
+  hover_border_line_alpha: AlphaArg
+  muted_border_line_color: ColorArg
+  muted_border_line_alpha: AlphaArg
+}
+
+export type AuxTextBox = AuxBackgroundFill & AuxBackgroundHatch & AuxBorderLine
+
 export type AuxGlyph = {
   source: IndexedDataSource | ColumnarDataSource["data"]
   view: IndexedSubset
@@ -163,6 +202,10 @@ type ArrowProps = Omit<Segment.Props, "x0" | "y0" | "x1" | "y1"> & {
   end_inset: Property<PathPlacement["inset"]>
 }
 
+type QuiverOptions<S extends GlyphSource> = GlyphOptions<Omit<ArrowArgs, "x_start" | "y_start" | "x_end" | "y_end">, S> & {scale?: number}
+type QuiverInput = Arrayable<number> | string
+type QuiverInputs = {x: QuiverInput, y: QuiverInput, u: QuiverInput, v: QuiverInput}
+
 export type WhiskerArgs = Omit<SegmentArgs, "x0" | "y0" | "x1" | "y1"> & {
   base: SegmentArgs["x0"]
   lower: SegmentArgs["y0"]
@@ -191,7 +234,7 @@ export type ImageStackArgs    = GlyphArgs<ImageStack.Props>
 export type ImageURLArgs      = GlyphArgs<ImageURL.Props>
 export type LineArgs          = GlyphArgs<Line.Props>          & AuxLine
 export type MarkerArgs        = GlyphArgs<Marker.Props>        & AuxLine & AuxFill & AuxHatch
-export type MathMLArgs        = GlyphArgs<MathML.Props>                                       & AuxText
+export type MathMLArgs        = GlyphArgs<MathML.Props>                                       & AuxText & AuxTextBox
 export type MultiLineArgs     = GlyphArgs<MultiLine.Props>     & AuxLine
 export type MultiPolygonsArgs = GlyphArgs<MultiPolygons.Props> & AuxLine & AuxFill & AuxHatch
 export type NgonArgs          = GlyphArgs<Ngon.Props>          & AuxLine & AuxFill & AuxHatch
@@ -205,8 +248,8 @@ export type ScatterArgs       = GlyphArgs<Scatter.Props>       & AuxLine & AuxFi
 export type SegmentArgs       = GlyphArgs<Segment.Props>       & AuxLine
 export type SplineArgs        = GlyphArgs<Spline.Props>        & AuxLine
 export type StepArgs          = GlyphArgs<Step.Props>          & AuxLine
-export type TeXArgs           = GlyphArgs<TeX.Props>                                          & AuxText
-export type TextArgs          = GlyphArgs<Text.Props>                                         & AuxText
+export type TeXArgs           = GlyphArgs<TeX.Props>                                          & AuxText & AuxTextBox
+export type TextArgs          = GlyphArgs<Text.Props>                                         & AuxText & AuxTextBox
 export type VAreaArgs         = GlyphArgs<VArea.Props>                   & AuxFill & AuxHatch
 export type VAreaStepArgs     = GlyphArgs<VAreaStep.Props>               & AuxFill & AuxHatch
 export type VBarArgs          = GlyphArgs<VBar.Props>          & AuxLine & AuxFill & AuxHatch
@@ -311,6 +354,34 @@ export abstract class GlyphAPI {
     return renderer
   }
 
+  quiver<S extends GlyphSource = ColumnDataSource>(args: QuiverInputs & QuiverOptions<S>): GlyphRendererWithSource<Segment, SourceOf<S>>
+  quiver<S extends GlyphSource = ColumnDataSource>(
+    x: QuiverInput, y: QuiverInput, u: QuiverInput, v: QuiverInput, options?: QuiverOptions<S>,
+  ): GlyphRendererWithSource<Segment, SourceOf<S>>
+  quiver<S extends GlyphSource>(...args: [QuiverInputs & QuiverOptions<S>] |
+      [QuiverInput, QuiverInput, QuiverInput, QuiverInput, QuiverOptions<S>?]): GlyphRenderer<Segment> {
+    const {x, y, u, v, scale = 1, ...options} = args.length == 1 ? args[0] :
+      {x: args[0], y: args[1], u: args[2], v: args[3], ...args[4]}
+    if (options.source != null) {
+      if (!isString(x) || !isString(y) || !isString(u) || !isString(v)) {
+        throw new Error("x, y, u, and v must be column names when a source is supplied")
+      }
+      const endpoint = (origin: string, component: string) => ({
+        expr: Stack.create({fields: [origin, component], weights: [1, scale], propagate_missing: true}),
+      })
+      return this.arrow({field: x}, {field: y}, endpoint(x, u), endpoint(y, v), options)
+    }
+    const is_vector = (input: QuiverInput): input is Arrayable<number> =>
+      (!is_NDArray(input) || input.dimension == 1) && isArrayableOf(input, isNumber)
+    if (!is_vector(x) || !is_vector(y) || !is_vector(u) || !is_vector(v) ||
+        x.length != y.length || x.length != u.length || x.length != v.length) {
+      throw new Error("x, y, u, and v must be equally sized one-dimensional arrays")
+    }
+    const endpoint = (origin: Arrayable<number>, component: Arrayable<number>) =>
+      Array.from(origin, (value, i) => value + scale*component[i])
+    return this.arrow(Array.from(x), Array.from(y), endpoint(x, u), endpoint(y, v), options)
+  }
+
   whisker<Source extends GlyphSource = ColumnDataSource>(args?: GlyphOptions<WhiskerArgs, Source>): GlyphRendererWithSource<Segment, SourceOf<Source>>
   whisker<Source extends GlyphSource = ColumnDataSource>(
     base: WhiskerArgs["base"],
@@ -353,7 +424,7 @@ export abstract class GlyphAPI {
     const [x0, y0, x1, y1] = dimension == "height" ? [base, lower, undefined, upper] : [lower, base, upper, undefined]
     const alias = dimension == "height" ? ["x0", "x1"] as const : ["y0", "y1"] as const
     const renderer = this._glyph(Segment, "segment", ["x0", "y0", "x1", "y1"], [{...attrs, x0, y0, x1, y1, level}], {}, alias)
-    const angle = dimension == "height" ? 0 : -Math.PI/2
+    const angle = dimension == "height" ? 0 : -PI/2
     for (const node of ["start", "end"] as const) {
       renderer.add_path_marking(cap, {at: node, angle, angle_reference: "screen"})
     }

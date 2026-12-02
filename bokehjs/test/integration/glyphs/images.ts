@@ -8,6 +8,8 @@ import {ndarray} from "@bokehjs/core/util/ndarray"
 import type {ImageRGBA} from "@bokehjs/models"
 import {DataRange1d} from "@bokehjs/models"
 
+const {trunc} = Math
+
 function get_image_data(image: HTMLImageElement): ImageData {
   const {width, height} = image
   const canvas = document.createElement("canvas")
@@ -71,7 +73,6 @@ describe("ImageRGBA glyph", () => { // TODO: async describe
       const d = new Uint32Array(N*N)
       const dv = new DataView(d.buffer)
 
-      const {trunc} = Math
       for (let i = 0; i < N; i++) {
         for (let j = 0; j < N; j++) {
           const r = trunc(i/N*255)

@@ -22,28 +22,37 @@ log = logging.getLogger(__name__)
 import csv
 import gzip
 import json
+import math
 import sys
+from collections.abc import MutableSequence
 from dataclasses import asdict, is_dataclass
+from datetime import date
+from functools import partial
+from numbers import Real
+from operator import setitem
 from os import fspath
 from typing import (
     TYPE_CHECKING,
     Any,
     Callable,
+    Iterable,
     Iterator,
     Mapping,
     Self,
     Sequence,
     TextIO,
+    TypeGuard,
     cast,
 )
 
 import numpy as np
 
-from ..core.has_props import abstract
+from ..core.has_props import HasProps, abstract
 from ..core.property.any import Any as AnyVal, AnyRef
-from ..core.property.container import ColumnData, Dict, List, Seq
+from ..core.property.container import ColumnData, Dict, List, RestrictedDict, Seq
 from ..core.property.data_class import Dataclass
 from ..core.property.data_frame import EagerDataFrame, PandasGroupBy
+from ..core.property.descriptors import PropertyDescriptor
 from ..core.property.enum import Enum
 from ..core.property.instance import Instance, InstanceDefault
 from ..core.property.json import JSON
@@ -51,9 +60,20 @@ from ..core.property.nullable import Nullable
 from ..core.property.primitive import Bool, Int, String
 from ..core.property.readonly import Readonly
 from ..core.property.required import Required
+from ..core.property.singletons import OldValueUnavailable
+from ..core.property.wrappers import PropertyValueContainer
+from ..core.validation import warning
+from ..core.validation.warnings import GEOMETRY_ATTRIBUTE_LENGTH_MISMATCH
+from ..geometry import Polygon, polygon
 from ..model import Model
 from ..util.dependencies import uses_pandas
-from ..util.serialization import convert_datetime_array
+from ..util.serialization import (
+    convert_datetime_array,
+    convert_datetime_type,
+    convert_timedelta_type,
+    is_datetime_type,
+    is_timedelta_type,
+)
 from .callbacks import CustomJS
 from .filters import AllIndices, Filter
 from .selections import Selection, SelectionPolicy, UnionRenderers
@@ -64,6 +84,8 @@ if TYPE_CHECKING:
 
     from ..core.has_props import Setter
     from ..core.types import PathLike
+    from ..document import Document
+    from ..document.events import DocumentPatchedEvent, Invoker, ModelChangedEvent
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -75,6 +97,8 @@ __all__ = (
     'ColumnDataSource',
     'DataSource',
     'GeoJSONDataSource',
+    'GeometryDataSource',
+    'GraphDataSource',
     'IndexedDataSource',
     'IndexedSubset',
     'RecordDataSource',
@@ -910,6 +934,860 @@ class ColumnDataSource(ColumnarDataSource):
                     raise ValueError(f"Invalid patch index: {ind}")
 
         self.data._patch(self.document, self, patches, setter)
+
+class _GeometryAttributes(ColumnData, RestrictedDict[str, Any]):
+    pass
+
+def _geometry_value(value: Any) -> Any:
+    if isinstance(value, np.generic):
+        return value.item()
+    if isinstance(value, Mapping):
+        return {key: _geometry_value(item) for key, item in value.items()}
+    # Rebuild plain containers: subclasses such as namedtuples need other constructor arguments.
+    if isinstance(value, tuple):
+        return tuple(_geometry_value(item) for item in value)
+    if isinstance(value, list):
+        return [_geometry_value(item) for item in value]
+    return value
+
+def _as_geometry_mapping(value: Any) -> Mapping[str, Any]:
+    if not isinstance(value, Mapping):
+        value = getattr(value, "__geo_interface__", None)
+    if not isinstance(value, Mapping):
+        raise ValueError("geometry values must be GeoJSON mappings or define __geo_interface__")
+    return value
+
+def _geometry_mapping(value: Any) -> dict[str, Any] | None:
+    if value is None:
+        return None
+    value = _as_geometry_mapping(value)
+    kind = value.get("type")
+    if kind == "Feature":
+        return _geometry_mapping(value.get("geometry"))
+    if not isinstance(kind, str):
+        raise ValueError("geometry mappings must define a 'type'")
+    if kind == "GeometryCollection":
+        members = value.get("geometries")
+        if not isinstance(members, (list, tuple)):
+            raise ValueError("GeometryCollection must contain a geometries array")
+        return {
+            key: [_geometry_mapping(member) for member in members] if key == "geometries" else _geometry_value(item)
+            for key, item in value.items()
+        }
+    return _geometry_value(value)
+
+class _Geometries(Seq[Any, Sequence[Any]]):
+    def transform(self, value: Any) -> Sequence[Any]:
+        return [_geometry_mapping(item) for item in super().transform(value)]
+
+def _geometry_from_xy(x: Sequence[Any], y: Sequence[Any]) -> Polygon:
+    if not _is_coordinate_row(x) or not _is_coordinate_row(y):
+        raise ValueError("polygon x and y coordinates must have matching nesting")
+    xs = [convert_datetime_type(value) if isinstance(value, date) or is_datetime_type(value) else value for value in x]
+    ys = [convert_datetime_type(value) if isinstance(value, date) or is_datetime_type(value) else value for value in y]
+    if len(xs) != len(ys):
+        raise ValueError("polygon x and y coordinates must have the same length")
+
+    for value in [*xs, *ys]:
+        if isinstance(value, Real) and not isinstance(value, bool):
+            if not -math.inf < value < math.inf:
+                raise ValueError("polygon coordinates must be finite; use Polygon or MultiPolygon geometry for multipart data")
+        elif not isinstance(value, str) and not (
+            _is_coordinate_row(value)
+            and len(value) > 0 and all(isinstance(item, str) for item in value)
+        ):
+            raise ValueError("polygon coordinates must be numbers or categorical factors")
+
+    ring = [[list(value) if _is_coordinate_row(value) else value for value in pair] for pair in zip(xs, ys)]
+    if not ring:
+        return polygon([])
+    if any(isinstance(x_value, Real) != isinstance(xs[0], Real) or isinstance(y_value, Real) != isinstance(ys[0], Real)
+           for x_value, y_value in ring):
+        raise ValueError("polygon coordinates cannot mix numbers and categorical factors on the same axis")
+    if ring[0] != ring[-1]:
+        ring.append(ring[0])
+    if len(ring) < 4:
+        raise ValueError("polygon rings must contain at least three vertices")
+    return polygon([ring])
+
+def _is_coordinate_row(value: Any) -> TypeGuard[Sequence[Any] | npt.NDArray[Any]]:
+    return (isinstance(value, (Sequence, np.ndarray)) and not isinstance(value, (str, bytes))
+            and (not isinstance(value, np.ndarray) or value.ndim == 1))
+
+def _is_coordinate_sequence(value: Any) -> bool:
+    return _is_coordinate_row(value) and (len(value) == 0 or not isinstance(value[0], str))
+
+def _coordinate_nesting(xs: Sequence[Any], ys: Sequence[Any]) -> bool:
+    x = xs[0] if len(xs) else None
+    y = ys[0] if len(ys) else None
+    nested_x = _is_coordinate_sequence(x)
+    nested_y = _is_coordinate_sequence(y)
+
+    def categorical_row(value: Any) -> bool:
+        return isinstance(value, (list, np.ndarray)) and _is_coordinate_row(value) and len(value) > 0 and all(isinstance(item, str) for item in value)
+
+    if (nested_x and categorical_row(y)) or (nested_y and categorical_row(x)) or (categorical_row(x) and categorical_row(y)):
+        return True
+    if nested_x != nested_y:
+        raise ValueError("polygon x and y coordinates must have matching nesting")
+    return nested_x
+
+def _is_geometry_records(value: Any) -> TypeGuard[Mapping[str, Any]]:
+    return isinstance(value, Mapping) and "geometry" not in value and "geometries" in value and "data" in value
+
+
+def _geometry_records(value: Any) -> tuple[list[dict[str, Any] | None], DataDict]:
+    data: DataDict
+    if isinstance(value, str):
+        value = json.loads(value)
+    elif not isinstance(value, (Mapping, Sequence)):
+        geo_interface = getattr(value, "__geo_interface__", None)
+        if geo_interface is not None:
+            value = geo_interface
+
+    if _is_geometry_records(value):
+        raw_geometries = value["geometries"]
+        raw_data = value["data"]
+        if not isinstance(raw_data, Mapping):
+            raise ValueError("geometry record data must be a mapping of aligned fields")
+        return list(raw_geometries), dict(raw_data)
+
+    if isinstance(value, Mapping):
+        kind = value.get("type")
+        if kind == "FeatureCollection" and "geometry" not in value:
+            records = list(value.get("features", []))
+        else:
+            records = [value]
+    else:
+        records = list(value)
+
+    geometries: list[dict[str, Any] | None] = []
+    properties: list[dict[str, Any]] = []
+
+    def append(item: Any, attrs: dict[str, Any] | None = None) -> None:
+        if item is None:
+            geometries.append(None)
+            properties.append({} if attrs is None else attrs)
+            return
+        record = _as_geometry_mapping(item)
+        if record.get("type") == "Feature":
+            append(record.get("geometry"), dict(record.get("properties") or {}))
+        elif "geometry" in record:
+            append(record["geometry"], {key: value for key, value in record.items() if key != "geometry"})
+        elif record.get("type") == "GeometryCollection":
+            members = record.get("geometries")
+            if not isinstance(members, (list, tuple)):
+                raise ValueError("GeometryCollection must contain a geometries array")
+            for geometry in members:
+                append(geometry, attrs)
+        else:
+            geometries.append(dict(record))
+            properties.append({} if attrs is None else attrs)
+
+    for item in records:
+        append(item)
+
+    fields = list(dict.fromkeys(field for record in properties for field in record))
+    data = {field: [record.get(field) for record in properties] for field in fields}
+    return geometries, data
+
+def _geometry_patch_index(index: Any) -> int | slice:
+    if isinstance(index, slice):
+        return slice(*(None if item is None else _geometry_patch_index(item) for item in (index.start, index.stop, index.step)))
+    if isinstance(index, (int, np.integer)) and not isinstance(index, bool):
+        return int(index)
+    raise ValueError("geometry patch indices must be integers or slices")
+
+
+def _patch_geometry_vertices(geometry: Any, path: tuple[Any, ...], value: Any) -> Callable[[], None]:
+    """Apply one validated edit and return an undo operation."""
+    if geometry is None:
+        raise ValueError("vertex patches require a geometry")
+    kind = geometry.get("type", "")
+    depth = {"LineString": 1, "Polygon": 2, "MultiLineString": 2, "MultiPolygon": 3}.get(kind)
+    if depth is None or len(path) != depth:
+        raise ValueError("vertex paths must identify a vertex or vertex slice within one explicit ring")
+
+    publish = []
+
+    def materialize(parent: Any, index: Any) -> list[Any]:
+        values = parent[index]
+        if isinstance(values, list):
+            return values
+        converted = values.tolist() if hasattr(values, "tolist") else list(values)
+        publish.append((parent, index, values, converted))
+        return converted
+
+    ring = materialize(geometry, "coordinates")
+    for index in path[:-1]:
+        if not isinstance(index, int) or index < 0 or index >= len(ring):
+            raise ValueError("out-of-bounds geometry part or ring index")
+        ring = materialize(ring, index)
+    index = path[-1]
+    if isinstance(index, slice):
+        if index.step not in (None, 1):
+            raise ValueError("vertex slices require step 1")
+        start = 0 if index.start is None else index.start
+        stop = len(ring) if index.stop is None else index.stop
+        if not isinstance(start, int) or not isinstance(stop, int) or not 0 <= start <= stop <= len(ring):
+            raise ValueError("out-of-bounds vertex slice")
+        index = slice(start, stop)
+        positions = list(value)
+    elif isinstance(index, int) and 0 <= index < len(ring):
+        positions = [value]
+    else:
+        raise ValueError("out-of-bounds vertex index")
+    if any(not _is_coordinate_row(p) or len(p) < 2 for p in positions):
+        raise ValueError("vertices must contain at least x and y coordinates")
+    replacement = _geometry_value([list(p) for p in positions])
+    start, stop = (index.start, index.stop) if isinstance(index, slice) else (index, index + 1)
+    previous = ring[start:stop]
+    for parent, key, old, new in publish:
+        parent[key] = new
+    ring[start:stop] = replacement
+
+    def undo() -> None:
+        ring[start:start + len(replacement)] = previous
+        for parent, key, old, new in reversed(publish):
+            parent[key] = old
+
+    return undo
+
+
+def _validate_geometry_attributes(geometries: Sequence[Any], data: Mapping[str, Any]) -> None:
+    lengths = {len(column) for column in data.values()}
+    if len(lengths) > 1 or (lengths and lengths != {len(geometries)}):
+        raise ValueError("geometry attributes must have the same length as geometries")
+
+
+def _snapshot_geometry_payload(value: Any, memo: dict[int, Any] | None = None) -> Any:
+    # Copy mutable containers without following model references into their documents.
+    if isinstance(value, HasProps):
+        return value
+    if memo is None:
+        memo = {}
+    identity = id(value)
+    if identity in memo:
+        return memo[identity]
+    if isinstance(value, Mapping):
+        result: Any = {}
+        memo[identity] = result
+        result.update((key, _snapshot_geometry_payload(item, memo)) for key, item in value.items())
+    elif isinstance(value, MutableSequence):
+        result = []
+        memo[identity] = result
+        result.extend(_snapshot_geometry_payload(item, memo) for item in value)
+    elif isinstance(value, tuple):
+        items = [_snapshot_geometry_payload(item, memo) for item in value]
+        result = memo.setdefault(identity, tuple(items))
+    elif isinstance(value, np.ndarray):
+        result = value.copy()
+        memo[identity] = result
+        if value.dtype.hasobject:
+            for index, item in enumerate(value.flat):
+                result.flat[index] = _snapshot_geometry_payload(item, memo)
+    elif isinstance(value, np.generic):
+        result = value.copy()
+    else:
+        return value
+    return result
+
+
+class GeometryDataSource(IndexedDataSource):
+    ''' A feature-indexed source containing geometry records and attributes.
+
+    Geometry values use GeoJSON geometry mappings. Python objects implementing
+    ``__geo_interface__`` (including GeoPandas and Shapely objects) and GeoJSON
+    FeatureCollections are accepted directly and normalized for transport.
+
+    Attribute columns remain available to data specs for vectorized styling,
+    while coordinates retain their natural Polygon/MultiPolygon hierarchy.
+    BokehJS field lookup also exposes ``x``, ``y``, and ``z`` for points
+    and ``xs``, ``ys``, and ``zs`` for single-path geometries. Attribute
+    columns with those names take precedence. Record lookup returns the
+    geometry and its stored attributes.
+
+    Positional GeoJSON input expands ``GeometryCollection`` members into
+    independently selectable records. The explicit ``geometries=`` form is
+    lower-level and preserves each supplied geometry value and its alignment
+    with ``data`` exactly, including collection values.
+    '''
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        if len(args) > 1:
+            raise TypeError("GeometryDataSource accepts at most one positional data argument")
+
+        raw_geometries = kwargs.pop("geometries", None)
+        raw_data = kwargs.pop("data", None)
+        geo_input: Any = None
+        if args:
+            if raw_geometries is not None or raw_data is not None:
+                raise ValueError("provide either positional geometry data or geometries/data keywords")
+            geo_input = args[0]
+            geometries, data = _geometry_records(geo_input)
+        elif raw_geometries is None and raw_data is not None and not isinstance(raw_data, Mapping):
+            geo_input = raw_data
+            geometries, data = _geometry_records(geo_input)
+        elif raw_geometries is None and isinstance(raw_data, Mapping) and "geometry" in raw_data:
+            columns = dict(raw_data)
+            raw_geometries = columns.pop("geometry")
+            geometries = list(raw_geometries)
+            data = columns
+        else:
+            geometries = [] if raw_geometries is None else list(raw_geometries)
+            data = {} if raw_data is None else dict(raw_data)
+
+        _validate_geometry_attributes(geometries, data)
+
+        # Only geo inputs carry CRS metadata. Checking the type avoids building
+        # a second __geo_interface__, and skips DataFrame columns named "crs".
+        if "crs" not in kwargs and hasattr(type(geo_input), "__geo_interface__"):
+            crs = getattr(geo_input, "crs", None)
+            if crs is not None:
+                kwargs["crs"] = str(crs)
+
+        kwargs.update(geometries=geometries, data=data)
+        super().__init__(**kwargs)
+
+    @classmethod
+    def from_xy(cls, x: Sequence[Any] | npt.NDArray[Any], y: Sequence[Any] | npt.NDArray[Any], *, data: Mapping[str, Any] | None = None) -> GeometryDataSource:
+        ''' Construct geometry records from familiar x/y coordinate arrays.
+
+        Flat arrays produce one polygon. Nested arrays produce one feature per
+        row. The x and y inputs must have matching nesting and lengths, and
+        coordinate values must be finite numbers, dates, or categorical
+        factors. Empty inputs produce zero features. Nonempty rings are
+        closed automatically and require at least three vertices. Lists of
+        string lists on both axes are treated as rows. Use tuples for
+        multi-level factors on both axes.
+        Multipart data should be supplied using natural Polygon or
+        MultiPolygon geometry hierarchy instead of sentinel coordinates.
+        '''
+        if any(isinstance(values, np.ndarray) and values.ndim not in (1, 2) for values in (x, y)):
+            raise ValueError("polygon coordinates must be one- or two-dimensional arrays of numbers")
+        xs = list(x)
+        ys = list(y)
+        shaped = any(isinstance(values, np.ndarray) and values.ndim == 2 for values in (x, y))
+        if (not xs and not ys) or shaped or _coordinate_nesting(xs, ys):
+            if len(xs) != len(ys):
+                raise ValueError("polygon x and y coordinates must have the same length")
+            if not all(_is_coordinate_row(row) for row in [*xs, *ys]):
+                raise ValueError("polygon x and y coordinates must have matching nesting")
+            geometries = [_geometry_from_xy(x_row, ys[i]) for i, x_row in enumerate(xs)]
+        else:
+            geometries = [_geometry_from_xy(xs, ys)]
+        return cls(geometries=geometries, data={} if data is None else data)
+
+    geometries = _Geometries(AnyVal, default=[], help="""
+    GeoJSON geometry mappings, one per selectable feature.
+    """)
+
+    data = _GeometryAttributes(String, Seq(AnyVal), disallow={"geometry"}, help="""
+    Attribute columns aligned with ``geometries`` for styling and callbacks.
+    The field name ``geometry`` is reserved for geometry values.
+    When replacing the geometries, update the attribute columns to match the
+    new length. Document validation reports any columns that are misaligned.
+    """)
+
+    crs = Nullable(String, help="""
+    Optional coordinate reference system identifier or description.
+    """)
+
+    @property
+    def column_names(self) -> list[str]:
+        return ["geometry", *self.data]  # pyright: ignore[reportGeneralTypeIssues]
+
+    @property
+    def length(self) -> int:
+        return len(self.geometries)
+
+    @warning(GEOMETRY_ATTRIBUTE_LENGTH_MISMATCH)
+    def _check_attribute_lengths(self) -> str | None:
+        mismatched = [name for name, column in self.data.items() if len(column) != self.length]
+        if mismatched:
+            return f"{self}: {', '.join(mismatched)}"
+        return None
+
+    def add(self, data: Sequence[Any] | npt.NDArray[Any], name: str) -> str:
+        ''' Add an attribute field aligned with the geometry records. '''
+        if name == "geometry":
+            raise ValueError(f"geometry field {name!r} is reserved")
+        if len(data) != self.length:
+            raise ValueError(f"attribute {name!r} must have the same length as geometries")
+        self.data[name] = data
+        return name
+
+
+
+    def replace(self, data: Any, *, setter: Setter | None = None) -> None:
+        ''' Replace all geometry records and aligned attributes.
+
+        ``data`` accepts the same GeoJSON, ``__geo_interface__``, and natural
+        geometry-record inputs as the constructor.
+        '''
+        geometries, attributes = _geometry_records(data)
+        hint = None
+        if self.document is not None:
+            from ..document.events import ColumnDataChangedEvent
+            hint = ColumnDataChangedEvent(self.document, self, "records", setter=setter)
+        self._set_records(geometries, attributes, hint=hint, setter=setter)
+
+
+    def _set_records(self, geometries: Sequence[Any], data: Mapping[str, Any], *,
+            hint: Any = None, setter: Setter | None = None, incremental: bool = False) -> None:
+        _validate_geometry_attributes(geometries, data)
+        old_geometries = OldValueUnavailable if incremental else self.geometries
+        old_data = OldValueUnavailable if incremental else self.data
+        prepared = []
+        for name, new in (("geometries", geometries), ("data", data)):
+            if new is getattr(self, name):
+                continue
+            new = list(new) if name == "geometries" else dict(new)
+            descriptor = self.lookup(name)
+            assert isinstance(descriptor, PropertyDescriptor)
+            # Incremental geometry inputs are already normalized. Retain existing vertex storage.
+            value = descriptor.property.wrap(new) if incremental and name == "geometries" else descriptor.property.prepare_value(self, name, new)
+            prepared.append((descriptor, getattr(self, name), value))
+        if hint is not None and hint.kind == "ColumnDataChanged" and hint.attr == "records":
+            records = {"geometries": self.geometries, "data": self.data}
+            records.update((descriptor.name, value) for descriptor, old, value in prepared)
+            hint.data = _snapshot_geometry_payload(records)
+        for descriptor, old, value in prepared:
+            if isinstance(old, PropertyValueContainer):
+                old._unregister_owner(self, descriptor)
+            descriptor._set_value(self, value)
+        new_geometries, new_data = self.geometries, self.data
+
+        def invoke() -> None:
+            for attr, old, new in (
+                ("geometries", old_geometries, new_geometries),
+                ("data", old_data, new_data),
+            ):
+                for callback in self._callbacks.get(attr, []):
+                    self._invoke_callbacks([callback], attr, old, getattr(self, attr) if incremental else new)
+
+        callback_invoker = invoke if self._callbacks.get("geometries") or self._callbacks.get("data") else None
+        if self.document is None:
+            if callback_invoker is not None:
+                callback_invoker()
+        else:
+            self.document.callbacks.notify_change(
+                self, "geometries", old_geometries, new_geometries,
+                hint=hint, setter=setter, callback_invoker=callback_invoker,
+            )
+        for attr in ("geometries", "data"):
+            self._update_callback_policy_values(attr, getattr(self, attr))
+
+
+    def _create_model_changed_event(self, document: Document, attr: str, new: Any,
+            setter: Setter | None = None, callback_invoker: Invoker | None = None) -> ModelChangedEvent:
+        if attr in ("geometries", "data"):
+            new = _snapshot_geometry_payload(new)
+        return super()._create_model_changed_event(document, attr, new, setter, callback_invoker)
+
+    def trigger(self, attr: str, old: Any, new: Any,
+            hint: DocumentPatchedEvent | None = None, setter: Setter | None = None) -> None:
+        from ..document.events import ColumnDataChangedEvent
+
+        # Queued replacements must retain their values across later in-place patches.
+        if isinstance(hint, ColumnDataChangedEvent) and hint.data is None:
+            hint.data = _snapshot_geometry_payload(hint._data_to_serialize())
+        super().trigger(attr, old, new, hint, setter)
+
+
+    def stream(self, new_data: Any, rollover: int | None = None, setter: Setter | None = None) -> None:
+        ''' Append geometry records and attributes, optionally retaining only
+        the newest ``rollover`` records.
+
+        This is the geometry-record analogue of
+        :meth:`~bokeh.models.sources.ColumnDataSource.stream` and synchronizes
+        through one incremental record event in server applications.
+
+        As with ``ColumnDataSource.stream()``, Python callbacks receive
+        :data:`~bokeh.util.callback_manager.OldValueUnavailable` as ``old``.
+        Deferred callbacks read the current records rather than snapshots.
+        '''
+        self._stream(new_data, rollover, setter)
+
+
+    def _stream(self, new_data: Any, rollover: int | None = None, setter: Setter | None = None) -> None:
+        if rollover is not None and (not isinstance(rollover, (int, np.integer)) or isinstance(rollover, bool) or rollover < 0):
+            raise ValueError("rollover must be a non-negative integer")
+        rollover = int(rollover) if rollover is not None else None
+        geometries, data = _geometry_records(new_data)
+        geometries = [_geometry_mapping(geometry) for geometry in geometries]
+        _validate_geometry_attributes(geometries, data)
+        descriptor = self.lookup("data")
+        assert isinstance(descriptor, PropertyDescriptor)
+        descriptor.property.validate(data)
+        existing_fields = set(self.data)
+        new_fields = set(data)
+        missing = sorted(existing_fields - new_fields)
+        if missing and geometries:
+            raise ValueError(f"Must stream updates to all existing attributes (missing: {', '.join(missing)})")
+
+        combined_geometries = [*self.geometries, *geometries]  # pyright: ignore[reportGeneralTypeIssues]
+        combined_data: dict[str, Any] = {}
+        for field in existing_fields | new_fields:
+            previous = self.data[field] if field in existing_fields else [None] * self.length
+            appended = data.get(field, [])
+            if isinstance(previous, np.ndarray):
+                combined_data[field] = previous if len(appended) == 0 else np.concatenate((previous, appended), axis=0)
+            elif isinstance(appended, np.ndarray) and len(previous) == 0:
+                combined_data[field] = appended
+            else:
+                combined_data[field] = [*previous, *appended]
+        if rollover is not None:
+            combined_geometries = [] if rollover == 0 else combined_geometries[-rollover:]
+            combined_data = {
+                field: values[:0] if rollover == 0 else values[-rollover:]
+                for field, values in combined_data.items()
+            }
+
+        records = {"geometries": geometries, "data": data}
+        hint = None
+        if self.document is not None:
+            from ..document.events import ColumnsStreamedEvent
+            hint = ColumnsStreamedEvent(self.document, self, "records", _snapshot_geometry_payload(records), rollover, setter)
+        self._set_records(combined_geometries, combined_data, hint=hint, setter=setter, incremental=True)
+
+
+    def patch(self, patches: Mapping[str, Sequence[tuple[Index, Any]]], setter: Setter | None = None) -> None:
+        """Patch feature values or vertices without replacing a whole geometry.
+
+        Integer indices replace feature values. A geometry tuple starts with a
+        feature index, followed by part and ring indices as required by its
+        geometry type, and a vertex index or slice. A slice can append vertices
+        within a ring without altering part or ring boundaries.
+
+        Writable attribute columns and list-based coordinates are updated in
+        place. Overwritten values are retained only to roll back invalid
+        batches. Immutable or read-only columns and shaped geometry arrays
+        may require copies or materialization.
+
+        As with ``ColumnDataSource.patch()``, Python callbacks receive
+        :data:`~bokeh.util.callback_manager.OldValueUnavailable` as ``old``.
+        Deferred callbacks read the current records rather than snapshots.
+        Take an explicit copy before patching if historical values are needed.
+
+        .. code-block:: python
+
+            source.patch({"geometry": [((0, 0, 2), [3, 4])]})
+            source.patch({"geometry": [((0, 0, slice(3, 3)), [[5, 6]])]})
+        """
+        valid_fields = {"geometry", *self.data}  # pyright: ignore[reportGeneralTypeIssues]
+        extra = set(patches) - valid_fields
+        if extra:
+            raise ValueError(f"Can only patch existing geometry fields (extra: {', '.join(sorted(extra))})")
+
+        geometries = self.geometries
+        data = dict(cast(Mapping[str, Any], self.data))
+        normalized_patches: dict[str, list[tuple[Any, Any]]] = {}
+        undo: list[Callable[[], None]] = []
+
+        def assign(values: Any, index: int, value: Any) -> None:
+            previous = values[index]
+            if isinstance(previous, (np.ndarray, np.generic)):
+                previous = previous.copy()
+            # Composite patch publication handles notifications once per batch.
+            assign_item = list.__setitem__ if isinstance(values, list) else setitem
+            undo.append(partial(assign_item, values, index, previous))
+            assign_item(values, index, value)
+
+        try:
+            for field, changes in patches.items():
+                values: Any = geometries if field == "geometry" else data[field]
+                if field != "geometry":
+                    if isinstance(values, np.ndarray):
+                        if not values.flags.writeable:
+                            values = values.copy()
+                    elif not isinstance(values, MutableSequence):
+                        values = list(values)
+                    data[field] = values
+                normalized = normalized_patches[field] = []
+                for index, value in changes:
+                    if isinstance(index, (tuple, list)):
+                        if not index:
+                            raise ValueError("vertex patches require a geometry feature index")
+                        index = tuple(_geometry_patch_index(item) for item in index)
+                        feature, *path = index
+                        if field != "geometry" or not isinstance(feature, int) or not 0 <= feature < self.length:
+                            raise ValueError("vertex patches require a valid geometry feature index")
+                        normalized_value = _snapshot_geometry_payload(_geometry_value(value))
+                        undo.append(_patch_geometry_vertices(geometries[feature], tuple(path), normalized_value))
+                    else:
+                        index = _geometry_patch_index(index)
+                        if isinstance(index, slice):
+                            raise ValueError("slices are supported only within geometry vertex paths")
+                        if not isinstance(index, int) or not 0 <= index < self.length:
+                            raise ValueError(f"Out-of-bounds index ({index}) in patch for field: {field}")
+                        normalized_value = _snapshot_geometry_payload(_geometry_mapping(value) if field == "geometry" else value)
+                        # Keep replacement payloads independent of subsequent vertex edits.
+                        assign(values, index, _geometry_mapping(normalized_value) if field == "geometry" else value)
+                    normalized.append((index, normalized_value))
+        except Exception:
+            for rollback in reversed(undo):
+                rollback()
+            raise
+
+        hint = None
+        if self.document is not None:
+            from ..document.events import ColumnsPatchedEvent
+            hint = ColumnsPatchedEvent(self.document, self, "records", normalized_patches, setter)
+        self._set_records(geometries, data, hint=hint, setter=setter, incremental=True)
+
+
+def _default_graph_nodes() -> ColumnDataSource:
+    return ColumnDataSource(data=dict(index=[]))
+
+def _default_graph_edges() -> ColumnDataSource:
+    return ColumnDataSource(data=dict(start=[], end=[]))
+
+_NODE_ALIASES = {"id": "index"}
+_EDGE_ALIASES = {"source": "start", "target": "end"}
+
+def _normalize_graph_fields(fields: dict[str, Any], aliases: Mapping[str, str]) -> None:
+    for alias, canonical in aliases.items():
+        if canonical not in fields and alias in fields:
+            fields[canonical] = fields.pop(alias)
+
+def _column_source(data: Mapping[str, Sequence[Any]], aliases: Mapping[str, str]) -> ColumnDataSource:
+    columns = dict(data)
+    _normalize_graph_fields(columns, aliases)
+    return ColumnDataSource(columns)
+
+def _rows_source(rows: Iterable[Mapping[str, Any]]) -> ColumnDataSource:
+    records = list(rows)
+    fields = list(dict.fromkeys(field for record in records for field in record))
+    columns = {}
+    for field in fields:
+        values = [record.get(field) for record in records]
+        if field in {"index", "start", "end"}:
+            columns[field] = [list(value) if isinstance(value, tuple) else value for value in values]
+            continue
+        if any(isinstance(value, (list, tuple)) for value in values):
+            if not all(isinstance(value, (list, tuple)) for value in values if value is not None):
+                raise ValueError("Can't mix scalar and non-scalar values for graph attributes")
+            values = [[] if value is None else list(value) for value in values]
+        columns[field] = values
+    return ColumnDataSource(columns)
+
+def _tabular_graph_source(value: Any, aliases: Mapping[str, str]) -> ColumnDataSource | None:
+    import narwhals.stable.v1 as nw
+
+    if nw.dependencies.is_into_dataframe(value):
+        native_columns = set(nw.from_native(value, eager_only=True).columns)
+        columns = ColumnDataSource._data_from_df(value)
+        # An explicit alias takes precedence over a generated index with
+        # the same canonical name. Preserve the index in other cases.
+        for alias, canonical in aliases.items():
+            if alias in native_columns and canonical not in native_columns:
+                columns.pop(canonical, None)
+        return _column_source(columns, aliases)
+
+    if uses_pandas(value) or is_dataclass(value) or not isinstance(value, Iterable) or isinstance(value, (str, bytes)):
+        try:
+            return ColumnDataSource(value)
+        except ValueError as error:
+            raise ValueError(f"Failed to auto-convert {type(value)} to ColumnDataSource.\n Original error: {error}") from error
+
+    return None
+
+def _node_source(nodes: Any) -> IndexedDataSource:
+    if isinstance(nodes, IndexedDataSource):
+        return nodes
+
+    if (source := _tabular_graph_source(nodes, _NODE_ALIASES)) is not None:
+        return source
+
+    if isinstance(nodes, Mapping):
+        if not nodes:
+            return _default_graph_nodes()
+        if "id" in nodes or "index" in nodes or not all(isinstance(attrs, Mapping) for attrs in nodes.values()):
+            return _column_source(nodes, _NODE_ALIASES)
+        records = []
+        for node_id, attrs in nodes.items():
+            if not isinstance(attrs, Mapping):
+                raise ValueError("a node mapping must map node identifiers to attribute mappings")
+            if "index" in attrs:
+                raise ValueError("node attributes cannot contain the reserved 'index' field")
+            records.append({"index": node_id, **attrs})
+        return _rows_source(records)
+
+    records = []
+    for node in nodes:
+        if isinstance(node, Mapping):
+            record = dict(node)
+            _normalize_graph_fields(record, _NODE_ALIASES)
+            if "index" not in record:
+                raise ValueError("a node record must contain an 'id' or 'index' field")
+        elif isinstance(node, tuple) and len(node) == 2 and isinstance(node[1], Mapping):
+            node_id, attrs = node
+            if "index" in attrs:
+                raise ValueError("node tuple attributes cannot contain the reserved 'index' field")
+            record = {"index": node_id, **attrs}
+        else:
+            record = {"index": node}
+        records.append(record)
+    return _rows_source(records) if records else _default_graph_nodes()
+
+def _edge_source(edges: Any) -> IndexedDataSource:
+    if isinstance(edges, IndexedDataSource):
+        return edges
+
+    if (source := _tabular_graph_source(edges, _EDGE_ALIASES)) is not None:
+        return source
+
+    if isinstance(edges, Mapping):
+        if not edges:
+            return _default_graph_edges()
+        return _column_source(edges, _EDGE_ALIASES)
+
+    records = []
+    for edge in edges:
+        if isinstance(edge, Mapping):
+            record = dict(edge)
+            _normalize_graph_fields(record, _EDGE_ALIASES)
+            if "start" not in record or "end" not in record:
+                raise ValueError("an edge record must contain source/target or start/end fields")
+        elif isinstance(edge, (tuple, list)) and len(edge) in (2, 3):
+            start, end = edge[:2]
+            attrs = edge[2] if len(edge) == 3 else {}
+            if not isinstance(attrs, Mapping):
+                raise ValueError("the third item of an edge tuple must be an attribute mapping")
+            if any(field in attrs for field in ("start", "end")):
+                raise ValueError("edge tuple attributes cannot contain endpoint fields")
+            record = {"start": start, "end": end, **attrs}
+        else:
+            raise ValueError("an edge must be a mapping or a (source, target[, attributes]) tuple")
+        records.append(record)
+    return _rows_source(records) if records else _default_graph_edges()
+
+def _graph_sources(graph: Any) -> tuple[IndexedDataSource, IndexedDataSource]:
+    try:
+        graph_nodes = graph.nodes(data=True)
+        graph_edges = graph.edges(data=True)
+    except (AttributeError, TypeError) as error:
+        raise ValueError("expected a NetworkX-like graph with nodes(data=True) and edges(data=True)") from error
+
+    nodes = []
+    for node_id, attrs in graph_nodes:
+        attrs = dict(attrs)
+        for reserved in ("index",):
+            if reserved in attrs:
+                from ..util.warnings import warn
+
+                warn(f"Converting node attribute {reserved!r} is skipped because it is reserved by GraphDataSource")
+                attrs.pop(reserved)
+        nodes.append((node_id, attrs))
+
+    edges = []
+    for start, end, attrs in graph_edges:
+        attrs = dict(attrs)
+        for reserved in ("start", "end"):
+            if reserved in attrs:
+                from ..util.warnings import warn
+
+                warn(f"Converting edge attribute {reserved!r} is skipped because it is reserved by GraphDataSource")
+                attrs.pop(reserved)
+        edges.append((start, end, attrs))
+
+    return _node_source(nodes), _edge_source(edges)
+
+def _graph_id_key(value: Any) -> tuple[Any, ...]:
+    if isinstance(value, np.generic) and not isinstance(value, (np.datetime64, np.timedelta64)):
+        value = value.item()
+    if isinstance(value, (tuple, list)):
+        return ("array", *(_graph_id_key(item) for item in value))
+    if value is None:
+        return ("null",)
+    if isinstance(value, bool):
+        return ("boolean", value)
+    if isinstance(value, str):
+        return ("string", value)
+    if isinstance(value, (int, float)):
+        if isinstance(value, float) and np.isnan(value):
+            return ("number", "nan")
+        if value == 0 and np.signbit(value):
+            return ("number", "-0")
+        return ("number", value)
+    # Match the browser identifier after Bokeh serialization.
+    if is_datetime_type(value):
+        return _graph_id_key(convert_datetime_type(value))
+    if is_timedelta_type(value):
+        return _graph_id_key(convert_timedelta_type(value))
+    if isinstance(value, date):
+        return ("string", value.isoformat())
+    if uses_pandas(value):
+        import pandas as pd
+        if value is pd.NA:
+            return ("null",)
+    raise ValueError("graph node identifiers must be scalar values or nested sequences of scalar values")
+
+def _validate_graph_node_ids(source: IndexedDataSource) -> None:
+    if not isinstance(source, ColumnDataSource):
+        return
+    seen = set()
+    for index, value in enumerate(source.data.get("index", [])):
+        key = _graph_id_key(value)
+        if key in seen:
+            raise ValueError(f"duplicate graph node identifier at index {index}")
+        seen.add(key)
+
+class GraphDataSource(DataSource):
+    ''' A coupled pair of indexed data sources representing a graph.
+
+    ``nodes`` contains one logical record per node and exposes an ``index``
+    field. ``edges`` contains one logical record per edge and exposes ``start``
+    and ``end`` fields referring to node identifiers.
+
+    The child sources may use any storage layout supported by
+    ``IndexedDataSource``.
+    Keeping them together gives graph renderers and interaction policies a
+    single topology-aware data model without forcing nodes and edges onto one
+    shared record axis.
+
+    Graph-shaped Python data is accepted directly. Node records may use ``id``
+    and edge records may use ``source`` and ``target``. These names fill in
+    missing ``index``, ``start``, and ``end`` fields. When the canonical field is
+    already present, the alias remains an ordinary attribute. A NetworkX-like
+    graph can be passed as the sole positional argument.
+
+    Node identifiers must be unique when Bokeh converts node data into a
+    ``ColumnDataSource``. For an existing ``IndexedDataSource``, topology
+    lookup uses the first row with a given identifier.
+
+    '''
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        if len(args) > 1:
+            raise TypeError("GraphDataSource accepts at most one positional graph argument")
+        graph = args[0] if args else kwargs.pop("graph", None)
+        if args and "graph" in kwargs:
+            raise TypeError("GraphDataSource graph was provided more than once")
+
+        raw_nodes = kwargs.pop("nodes", None)
+        raw_edges = kwargs.pop("edges", None)
+        if graph is not None:
+            if raw_nodes is not None or raw_edges is not None:
+                raise ValueError("provide either a graph or explicit nodes and edges, not both")
+            nodes, edges = _graph_sources(graph)
+        else:
+            nodes = _default_graph_nodes() if raw_nodes is None else _node_source(raw_nodes)
+            edges = _default_graph_edges() if raw_edges is None else _edge_source(raw_edges)
+
+        if not isinstance(raw_nodes, IndexedDataSource):
+            _validate_graph_node_ids(nodes)
+        kwargs.update(nodes=nodes, edges=edges)
+        super().__init__(**kwargs)
+
+    nodes = Readonly(Instance(IndexedDataSource), default=_default_graph_nodes, help="""
+    The indexed data source containing node records.
+    """)
+
+    edges = Readonly(Instance(IndexedDataSource), default=_default_graph_edges, help="""
+    The indexed data source containing edge records.
+    """)
 
 class IndexedSubset(Model):
     ''' A filtered subset of the logical records in an ``IndexedDataSource``.

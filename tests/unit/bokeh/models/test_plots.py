@@ -13,13 +13,13 @@ from __future__ import annotations
 #-----------------------------------------------------------------------------
 # Imports
 #-----------------------------------------------------------------------------
-from math import isnan
 from unittest import mock
 from unittest.mock import MagicMock, patch
 
 import pytest
 import xyzservices.providers as xyz
 
+from bokeh.core.collections import Many
 from bokeh.core.validation import check_integrity, process_validation_issues
 from bokeh.core.validation.check import ValidationIssue, ValidationIssues
 from bokeh.models import (
@@ -29,33 +29,22 @@ from bokeh.models import (
     FactorRange,
     GlyphRenderer,
     Grid,
+    HoverTool,
     Label,
+    Legend,
     LinearAxis,
     LinearScale,
     LogScale,
     PanTool,
-    Plot,
     Range1d,
     ResetTool,
     Title,
     WMTSTileSource,
+    XYPlot,
     ZoomInTool,
     ZoomOutTool,
 )
 from bokeh.plotting import figure
-
-# Module under test
-import bokeh.models.plots as bmp # isort:skip
-
-#-----------------------------------------------------------------------------
-# Setup
-#-----------------------------------------------------------------------------
-
-_LEGEND_EMPTY_WARNING = """
-You are attempting to set `plot.legend.location` on a plot that has zero legends added, this will have no effect.
-
-Before legend properties can be set, you must add a Legend explicitly, or call a glyph method with a legend parameter set.
-"""
 
 #-----------------------------------------------------------------------------
 # General API
@@ -65,20 +54,18 @@ Before legend properties can be set, you must add a Legend explicitly, or call a
 class TestPlotLegendProperty:
     def test_basic(self) -> None:
         plot = figure(tools='')
-        x = plot.legend
-        assert isinstance(x, bmp._list_attr_splat)
-        assert len(x) == 0
+        with pytest.raises(LookupError, match=r"Use plot\.legends"):
+            plot.legend
+        assert plot.legends == []
         plot.scatter([1,2], [3,4], legend_label="foo")
-        x = plot.legend
-        assert isinstance(x, bmp._list_attr_splat)
-        assert len(x) == 1
+        assert plot.legend is plot.legends[0]
+        assert len(plot.legends) == 1
 
     def test_warning(self) -> None:
         plot = figure(tools='')
-        with pytest.warns(UserWarning) as warns:
-            plot.legend.location = "above"
-            assert len(warns) == 1
-            assert warns[0].message.args[0] == _LEGEND_EMPTY_WARNING
+        with pytest.warns(UserWarning, match=r"Setting 'location' on an empty Many collection has no effect") as warns:
+            plot.legends.location = "above"
+        assert len(warns) == 1
 
 
 class TestPlotSelect:
@@ -179,7 +166,7 @@ class TestPlotValidation:
 
         p = figure()
         p.extra_x_ranges['foo'] = Range1d()
-        p.grid.x_range_name="junk"
+        p.grids.x_range_name="junk"
         with mock.patch('bokeh.core.validation.check.log') as mock_logger:
             issues = check_integrity([p])
             process_validation_issues(issues)
@@ -194,8 +181,8 @@ class TestPlotValidation:
         # to another's references doesn't create a false positive
         p, dep = figure(), figure()
         dep.extra_x_ranges['foo'] = Range1d()
-        dep.grid.x_range_name="foo"
-        p.grid[0].js_on_change("dimension", CustomJS(code = "", args = {"toto": dep.grid[0]}))
+        dep.grids.x_range_name="foo"
+        p.grids[0].js_on_change("dimension", CustomJS(code = "", args = {"toto": dep.grids[0]}))
         with mock.patch('bokeh.core.validation.check.log') as mock_logger:
             issues = check_integrity([p])
             process_validation_issues(issues)
@@ -316,7 +303,7 @@ class BaseTwinAxis:
     """Base class for testing extra ranges"""
 
     def verify_axis(self, axis_name):
-        plot = Plot()
+        plot = XYPlot()
         range_obj = getattr(plot, f"extra_{axis_name}_ranges")
         range_obj["foo_range"] = self.get_range_instance()
         assert range_obj["foo_range"]
@@ -349,12 +336,12 @@ class TestLinearTwinAxis(BaseTwinAxis):
 
 
 def test_plot_with_no_title_specified_creates_an_empty_title() -> None:
-    plot = Plot()
+    plot = XYPlot()
     assert plot.title.text == ""
 
 
 def test_plot_if_title_is_converted_from_string_to_Title() -> None:
-    plot = Plot()
+    plot = XYPlot()
     plot.title = "A title"
     plot.title.text_color = "olive"
     assert isinstance(plot.title, Title)
@@ -363,40 +350,40 @@ def test_plot_if_title_is_converted_from_string_to_Title() -> None:
 
 
 def test__check_required_scale_has_scales() -> None:
-    plot = Plot()
+    plot = XYPlot()
     check = plot._check_required_scale()
     assert check == []
 
 
 def test__check_required_scale_missing_scales() -> None:
     with pytest.raises(ValueError):
-        Plot(x_scale=None, y_scale=None)
+        XYPlot(x_scale=None, y_scale=None)
 
 
 def test__check_compatible_scale_and_ranges_compat_numeric() -> None:
-    plot = Plot(x_scale=LinearScale(), x_range=Range1d())
+    plot = XYPlot(x_scale=LinearScale(), x_range=Range1d())
     check = plot._check_compatible_scale_and_ranges()
     assert check == []
 
-    plot = Plot(y_scale=LogScale(), y_range=DataRange1d())
+    plot = XYPlot(y_scale=LogScale(), y_range=DataRange1d())
     check = plot._check_compatible_scale_and_ranges()
     assert check == []
 
 
 def test__check_compatible_scale_and_ranges_compat_factor() -> None:
-    plot = Plot(x_scale=CategoricalScale(), x_range=FactorRange())
+    plot = XYPlot(x_scale=CategoricalScale(), x_range=FactorRange())
     check = plot._check_compatible_scale_and_ranges()
     assert check == []
 
 
 def test__check_compatible_scale_and_ranges_incompat_numeric_scale_and_factor_range() -> None:
-    plot = Plot(x_scale=LinearScale(), x_range=FactorRange())
+    plot = XYPlot(x_scale=LinearScale(), x_range=FactorRange())
     check = plot._check_compatible_scale_and_ranges()
     assert check != []
 
 
 def test__check_compatible_scale_and_ranges_incompat_factor_scale_and_numeric_range() -> None:
-    plot = Plot(x_scale=CategoricalScale(), x_range=DataRange1d())
+    plot = XYPlot(x_scale=CategoricalScale(), x_range=DataRange1d())
     check = plot._check_compatible_scale_and_ranges()
     assert check != []
 
@@ -453,7 +440,7 @@ def test_add_tile_tilesource():
     assert tile_source.attribution == mapnik.html_attribution
 
 def test_Plot_add_tools() -> None:
-    plot = Plot()
+    plot = XYPlot()
     assert len(plot.tools) == 0
 
     pan = PanTool()
@@ -475,7 +462,7 @@ def test_Plot_add_tools() -> None:
         plot.add_tools(0)
 
 def test_Plot_hold_restores_after_exception() -> None:
-    plot = Plot()
+    plot = XYPlot()
 
     with pytest.raises(RuntimeError):  # noqa: PT012  (the raise is the point: it proves the context manager unwinds)
         with plot.hold(render=True):
@@ -487,7 +474,7 @@ def test_Plot_hold_restores_after_exception() -> None:
 def test_remove_tools_single():
     pan = PanTool()
     reset = ResetTool()
-    plot = Plot(tools=[pan, reset])
+    plot = XYPlot(tools=[pan, reset])
 
     plot.remove_tools(pan)
     assert len(plot.tools) == 1
@@ -496,7 +483,7 @@ def test_remove_tools_single():
 def test_remove_tools_multiple():
     pan = PanTool()
     reset = ResetTool()
-    plot = Plot(tools=[pan, reset])
+    plot = XYPlot(tools=[pan, reset])
 
     plot.remove_tools(pan, reset)
     assert len(plot.tools) == 0
@@ -504,7 +491,7 @@ def test_remove_tools_multiple():
 def test_remove_tools_invalid():
     pan = PanTool()
     reset = ResetTool()
-    plot = Plot(tools=[pan, reset])
+    plot = XYPlot(tools=[pan, reset])
     zoom_in = ZoomInTool()
 
     with pytest.raises(ValueError) as e:
@@ -520,73 +507,248 @@ def test_remove_tools_invalid():
 #-----------------------------------------------------------------------------
 
 
-class Test_list_attr_splat:
-    def test_set(self) -> None:
-        obj = bmp._list_attr_splat([DataRange1d(), DataRange1d()])
-        assert len(obj) == 2
-        assert isnan(obj[0].start)
-        assert isnan(obj[1].start)
-        obj.start = 10
-        assert obj[0].start == 10
-        assert obj[1].start == 10
-
-    def test_set_empty(self) -> None:
-        obj = bmp._list_attr_splat([])
-        assert len(obj) == 0
-        obj.start = 10
-        assert len(obj) == 0
-
+class TestPlotManyIntegration:
     def test_get_set_single(self) -> None:
         p = figure()
-        assert len(p.xaxis) == 1
+        assert len(p.xaxes) == 1
+        assert p.xaxis is p.xaxes[0]
 
-        # check both ways to access
+        # check both singular and plural access
         assert p.xaxis.formatter.power_limit_low != 100
-        assert p.xaxis[0].formatter.power_limit_low != 100
+        assert p.xaxes[0].formatter.power_limit_low != 100
 
-        p.axis.formatter.power_limit_low = 100
+        p.axes.formatter.power_limit_low = 100
 
         assert p.xaxis.formatter.power_limit_low == 100
-        assert p.xaxis[0].formatter.power_limit_low == 100
+        assert p.xaxes[0].formatter.power_limit_low == 100
 
     def test_get_set_multi(self) -> None:
         p = figure()
-        assert len(p.axis) == 2
+        assert len(p.axes) == 2
+        assert p.axis is p.axes[0]
 
         # check both ways to access
-        assert p.axis[0].formatter.power_limit_low != 100
-        assert p.axis[1].formatter.power_limit_low != 100
-        assert p.axis.formatter[0].power_limit_low != 100
-        assert p.axis.formatter[1].power_limit_low != 100
+        assert p.axes[0].formatter.power_limit_low != 100
+        assert p.axes[1].formatter.power_limit_low != 100
+        assert p.axes.formatter[0].power_limit_low != 100
+        assert p.axes.formatter[1].power_limit_low != 100
 
-        p.axis.formatter.power_limit_low = 100
+        p.axes.formatter.power_limit_low = 100
 
-        assert p.axis[0].formatter.power_limit_low == 100
-        assert p.axis[1].formatter.power_limit_low == 100
-        assert p.axis.formatter[0].power_limit_low == 100
-        assert p.axis.formatter[1].power_limit_low == 100
+        assert p.axes[0].formatter.power_limit_low == 100
+        assert p.axes[1].formatter.power_limit_low == 100
+        assert p.axes.formatter[0].power_limit_low == 100
+        assert p.axes.formatter[1].power_limit_low == 100
 
-    def test_get_set_multi_mismatch(self) -> None:
-        obj = bmp._list_attr_splat([LinearAxis(), FactorRange()])
-        with pytest.raises(AttributeError) as e:
-            obj.formatter.power_limit_low == 10
-        assert str(e.value).endswith(f"list items have no {'formatter'!r} attribute")
+class TestPlotPluralAccessors:
+    def test_accessors(self) -> None:
+        hover = HoverTool()
+        plot = figure(tools=[hover])
+        plot.scatter([1, 2], [3, 4], legend_label="foo")
 
-    def test_get_empty(self) -> None:
-        obj = bmp._list_attr_splat([])
-        with pytest.raises(AttributeError) as e:
-            obj.start
-        assert str(e.value).endswith(f"Trying to access {'start'!r} attribute on an empty 'splattable' list")
+        assert isinstance(plot.axes, Many)
+        assert isinstance(plot.xaxes, Many)
+        assert isinstance(plot.yaxes, Many)
+        assert plot.axis is plot.axes[0]
+        assert plot.xaxis is plot.xaxes[0]
+        assert plot.yaxis is plot.yaxes[0]
+        assert list(plot.xaxes) == plot.xaxes
 
-    def test_get_index(self) -> None:
-        obj = bmp._list_attr_splat([1, 2, 3])
-        assert obj.index(2) == 1
+        assert isinstance(plot.grids, Many)
+        assert isinstance(plot.xgrids, Many)
+        assert isinstance(plot.ygrids, Many)
+        assert plot.grid is plot.grids[0]
+        assert plot.xgrid is plot.xgrids[0]
+        assert plot.ygrid is plot.ygrids[0]
 
-    def test_pop_value(self) -> None:
-        obj = bmp._list_attr_splat([1, 2, 3])
-        obj.pop(1)
-        assert obj == [1, 3]
+        assert isinstance(plot.legends, Many)
+        assert plot.legend is plot.legends[0]
+        assert all(isinstance(legend, Legend) for legend in plot.legends)
+        assert isinstance(plot.hovers, Many)
+        assert plot.hover is hover
+        assert plot.hovers == [hover]
+
+    @pytest.mark.parametrize(("singular", "plural"), [
+        ("axis", "axes"),
+        ("xaxis", "xaxes"),
+        ("yaxis", "yaxes"),
+        ("grid", "grids"),
+        ("xgrid", "xgrids"),
+        ("ygrid", "ygrids"),
+        ("legend", "legends"),
+        ("hover", "hovers"),
+    ])
+    def test_empty_singular_accessors(self, singular: str, plural: str) -> None:
+        plot = figure(x_axis_type=None, y_axis_type=None, tools="")
+
+        with pytest.raises(LookupError, match=rf"Use plot\.{plural}"):
+            getattr(plot, singular)
+        assert getattr(plot, plural).first is None
+
+    def test_accessors_are_snapshots(self) -> None:
+        plot = figure()
+        axes = plot.axes
+        grids = plot.grids
+
+        axes.clear()
+        grids.clear()
+
+        assert len(plot.axes) == 2
+        assert len(plot.grids) == 2
+
+    def test_select_returns_many(self) -> None:
+        plot = figure()
+
+        result = plot.select(LinearAxis)
+
+        assert isinstance(result, Many)
+        assert set(result) == set(plot.axes)
 
 #-----------------------------------------------------------------------------
 # Code
 #-----------------------------------------------------------------------------
+
+
+def test_xy_plot_hierarchy_and_mapping() -> None:
+    from bokeh.models import CartesianMapping, Plot
+
+    with pytest.raises(TypeError, match="Plot is abstract"):
+        Plot()
+    assert "x_range" not in Plot.properties()
+    assert "x_range" in XYPlot.properties()
+    assert "add_tile" not in Plot.__dict__
+    assert hasattr(XYPlot, "add_tile")
+    p = figure()
+    q = XYPlot()
+    assert isinstance(p, XYPlot)
+    assert isinstance(p, Plot)
+    assert isinstance(p.coordinate_system, CartesianMapping)
+    assert p.coordinate_system is not q.coordinate_system
+    assert not {"x_range", "y_range", "x_scale", "y_scale", "plot"} & set(p.coordinate_system.properties())
+
+
+def test_cartesian_mapping_is_required_and_fixed() -> None:
+    from bokeh.models import CartesianMapping, CoordinateMapping
+
+    mapping = CartesianMapping()
+    p = XYPlot(coordinate_system=mapping)
+    assert p.coordinate_system is mapping
+    with pytest.raises(RuntimeError, match="readonly"):
+        p.coordinate_system = CartesianMapping()
+    with pytest.raises(RuntimeError, match="readonly"):
+        p.update(coordinate_system=mapping)
+    with pytest.raises(ValueError):
+        XYPlot(coordinate_system=None)
+    with pytest.raises(ValueError):
+        XYPlot(coordinate_system=CoordinateMapping())
+
+
+def test_cartesian_ranges_and_scales_are_properties() -> None:
+    from bokeh.core.property.instance import Instance
+    from bokeh.models import CustomJS
+
+    p = figure()
+    old = p.x_range
+    new = Range1d(start=1, end=9)
+    changes = []
+    p.on_change("x_range", lambda attr, old, new: changes.append((attr, old, new)))
+    callback = CustomJS(code="console.log(cb_obj.x_range)")
+    p.js_on_change("x_range", callback)
+    q = figure()
+    p.js_link("x_range", q, "x_range")
+    mapping = p.coordinate_system
+    p.x_range = new
+    p.x_scale = LogScale()
+    assert changes == [("x_range", old, new)]
+    assert callback in p._js_property_callbacks["change:x_range"]
+    assert p.coordinate_system is mapping
+    assert p.x_range is new
+    assert isinstance(p.x_scale, LogScale)
+    assert isinstance(p.lookup("x_range").property, Instance)
+
+
+def test_cartesian_roundtrip_and_range_patch() -> None:
+    from bokeh.document import Document
+    from bokeh.models import CartesianMapping
+
+    shared = Range1d(start=0, end=10)
+    p = XYPlot(x_range=shared)
+    q = figure(x_range=shared)
+    doc = Document()
+    doc.add_root(p)
+    doc.add_root(q)
+    clone = Document.from_json(doc.to_json())
+    cp, cq = clone.roots
+    assert type(cp) is XYPlot
+    assert type(cq) is type(q)
+    assert cp.x_range is cq.x_range
+    assert isinstance(cp.coordinate_system, CartesianMapping)
+    assert cp.coordinate_system is not cq.coordinate_system
+    assert cp.coordinate_system.references() == {cp.coordinate_system}
+    mapping = cp.coordinate_system
+    from bokeh.document.events import ModelChangedEvent
+    from bokeh.protocol import patch_doc
+
+    event = ModelChangedEvent(clone, cp, "x_range", Range1d(start=2, end=6))
+    clone.apply_json_patch(patch_doc([event]).content)
+    assert cp.x_range is not cq.x_range
+    assert cp.x_range.start == 2
+    assert cp.coordinate_system is mapping
+
+
+@pytest.mark.parametrize("explicit", [False, True])
+def test_cartesian_mapping_cannot_be_replaced_by_patch(explicit: bool) -> None:
+    from bokeh.document import Document
+    from bokeh.document.events import ModelChangedEvent
+    from bokeh.models import CartesianMapping
+    from bokeh.protocol import patch_doc
+
+    p = XYPlot(**({"coordinate_system": CartesianMapping()} if explicit else {}))
+    doc = Document()
+    doc.add_root(p)
+    clone = Document.from_json(doc.to_json())
+    target = clone.roots[0]
+    mapping = target.coordinate_system
+    event = ModelChangedEvent(clone, target, "coordinate_system", CartesianMapping())
+    with pytest.raises(RuntimeError, match="readonly"):
+        clone.apply_json_patch(patch_doc([event]).content)
+    assert target.coordinate_system is mapping
+
+
+@pytest.mark.parametrize("explicit", [False, True])
+def test_cartesian_mapping_cannot_be_replaced_by_theme(explicit: bool) -> None:
+    from bokeh.models import CartesianMapping
+
+    p = XYPlot(**({"coordinate_system": CartesianMapping()} if explicit else {}))
+    mapping = p.coordinate_system
+    with pytest.raises(RuntimeError, match="readonly"):
+        p.apply_theme({"coordinate_system": CartesianMapping()})
+    assert p.coordinate_system is mapping
+    p.apply_theme({"background_fill_color": "red"})
+    assert p.background_fill_color == "red"
+    p.unapply_theme()
+    assert p.coordinate_system is mapping
+
+
+@pytest.mark.parametrize("attributes", [{}, {"x_range": {"$type": "Range1d", "$id": "legacy-range"}}])
+def test_legacy_plot_deserialization_reports_migration(attributes: dict[str, object]) -> None:
+    from bokeh.core.serialization import DeserializationError, Deserializer
+
+    with pytest.raises(DeserializationError, match="Regenerate serialized plots as XYPlot"):
+        Deserializer().decode({"$type": "Plot", "$id": "legacy-plot", **attributes})
+
+
+def test_xy_plot_deserialization_allows_implicit_default_mapper() -> None:
+    from bokeh.document import Document
+    from bokeh.models import CartesianMapping
+
+    doc = Document()
+    doc.add_root(XYPlot())
+    encoded = doc.to_json(deferred=False)
+    encoded["roots"][0].pop("coordinate_system")
+    clone = Document.from_json(encoded)
+    p = clone.roots[0]
+    assert isinstance(p, XYPlot)
+    assert isinstance(p.coordinate_system, CartesianMapping)
+    with pytest.raises(RuntimeError, match="readonly"):
+        p.set_from_json("coordinate_system", CartesianMapping())

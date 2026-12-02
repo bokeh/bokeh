@@ -4,6 +4,8 @@ import {ContourColorBar, GlyphRenderer, MultiLine, MultiPolygons, PrintfTickForm
 import {ContourRenderer} from "@bokehjs/models/renderers/contour_renderer"
 import {ColumnDataSource} from "@bokehjs/models/sources/column_data_source"
 
+const {cos, PI, sin} = Math
+
 describe("ContourRenderer", () => {
 
   it("should support line fill and hatch properties", async () => {
@@ -60,11 +62,11 @@ describe("ContourRenderer", () => {
     const inline_gap = output_backend == "webgl"
     it(`should draw ${label_style} on ${output_backend}`, async () => {
       const levels = [0.125, 0.75, 1.5]
-      const angles = Array.from({length: 65}, (_, i) => 2*Math.PI*i/64)
+      const angles = Array.from({length: 65}, (_, i) => 2*PI*i/64)
       const radii = [0.36, 0.61, 0.86]
       const line_source = ColumnDataSource.create({data: {
-        xs: radii.map((radius) => angles.map((angle) => radius*Math.cos(angle))),
-        ys: radii.map((radius) => angles.map((angle) => 0.7*radius*Math.sin(angle))),
+        xs: radii.map((radius) => angles.map((angle) => radius*cos(angle))),
+        ys: radii.map((radius) => angles.map((angle) => 0.7*radius*sin(angle))),
         levels,
         label_positions: [[0.25, 0.75], [0.35], [0.10, 0.55]],
       }})
@@ -95,9 +97,9 @@ describe("ContourRenderer", () => {
   for (const {description, x_range: [left, right], label_all_paths} of disconnected_cases) {
     it(description, async () => {
       const levels = [1.5]
-      const angles = Array.from({length: 65}, (_, i) => 2*Math.PI*i/64)
-      const xs = angles.map((angle) => Math.cos(angle))
-      const ys = angles.map((angle) => Math.sin(angle))
+      const angles = Array.from({length: 65}, (_, i) => 2*PI*i/64)
+      const xs = angles.map((angle) => cos(angle))
+      const ys = angles.map((angle) => sin(angle))
       const centers = label_all_paths ? [-2, 0, 2] : [-2, 2]
       const join_paths = (coordinates: number[][]) =>
         coordinates.flatMap((path, i) => i == 0 ? path : [NaN, ...path])
@@ -133,7 +135,7 @@ describe("ContourRenderer", () => {
         data_source: ColumnDataSource.create({data: {
           xs: levels.map(() => xs),
           ys: levels.map((level, i) => xs.map((x) =>
-            0.5 + (level - 0.1)*(0.4 + 2*(x - 0.5)**2) + 0.09*Math.cos(2*Math.PI*x) + 0.002*i*Math.sin(4*Math.PI*x))),
+            0.5 + (level - 0.1)*(0.4 + 2*(x - 0.5)**2) + 0.09*cos(2*PI*x) + 0.002*i*sin(4*PI*x))),
           levels,
         }}),
       })

@@ -8,6 +8,9 @@ Bokeh version ``4.0.0`` is a major milestone of the Bokeh project.
 New features
 ------------
 
+* Added ``Model.user_data`` to attach an optional user-defined
+  :class:`~bokeh.model.DataModel` to any model and include it in the model's
+  document. This also works for plots displayed with ``show(plot)``.
 * Added explicit immediate delivery and configurable throttling, debouncing,
   and committed-only delivery to ``Model.on_change()`` and
   ``Model.js_on_change()`` callbacks.
@@ -32,6 +35,9 @@ New features
   the name of a tool displayed in the user interface, e.g. in a plot's context
   menu (:bokeh-issue:`15553`).
 * Redesigned slider widgets for better visual appeal and easier theming (:bokeh-pull:`13551`)
+* Added ``GlyphRenderer.add_labels()`` for text that follows the renderer's
+  glyphs, including graph node and edge label helpers with optional upright path rotation
+  and offsets along the local edge normal.
 * Added :class:`~bokeh.models.IndexedStackColorMapper` for ``ImageStack``
   glyphs. It color maps the 2D array selected by ``index`` with a
   ``slice_color_mapper``, scanning just that array or, with
@@ -65,8 +71,52 @@ New features
   restored value. Interactions with tools, e.g. panning a plot, aren't
   affected.
 
+* The documentation is now also available as Markdown, for AI coding agents
+  and other tools. Every page has a Markdown version at the same URL with a
+  ``.md`` suffix instead of ``.html``, and an ``llms.txt`` index lists these
+  pages (:bokeh-issue:`15845`).
+
+* Added ``GraphDataSource`` to pair the indexed node and edge sources used
+  by ``GraphRenderer``. It accepts column mappings, graph records, and
+  NetworkX graphs. Supply custom node and edge renderers when constructing
+  the graph renderer, and update their data through the paired sources.
+* Added label boxes to axes. Major tick labels and axis labels support
+  ``*_background_fill_*``, ``*_background_hatch_*``, ``*_border_line_*``,
+  ``*_padding`` and ``*_border_radius``, like ``Label`` and ``Text``.
+* Added hover visuals to :class:`~bokeh.models.Axis` and
+  :class:`~bokeh.models.Grid`, e.g. ``hover_major_label_text_color`` or
+  ``hover_grid_line_color``. Like line glyphs, rules, ticks and grid lines are
+  hovered over when the pointer is within a few pixels of them, and labels,
+  grid bands and axis backgrounds when the pointer is over them. Major ticks,
+  their labels and grid lines at the same location are hovered over together,
+  across all axes and grids along the same dimension and using the same
+  ranges (:bokeh-issue:`15872`).
+
+* Added ``figure.quiver()`` for plotting vector fields from positions and
+  vector components (:bokeh-issue:`15522`).
+
 Removals
 --------
+
+* ``Plot`` is now an abstract shared base. Replace direct ``Plot(...)``
+  construction with :class:`~bokeh.models.XYPlot`. Custom Cartesian
+  plot subclasses should inherit from ``XYPlot`` in Python and
+  BokehJS. Custom Cartesian views should extend ``XYPlotView`` instead of
+  ``PlotView``, which now provides the shared plot-view contract.
+  ``figure`` remains a subclass of ``Plot`` through ``XYPlot``.
+  Ranges, scales, named extra ranges and scales, windowed autoranging, and
+  data aspect configuration belong to ``XYPlot``. Their property
+  callbacks, links, sharing, and serialization remain available.
+
+  Each Cartesian plot has a required
+  :class:`~bokeh.models.CartesianMapping` in ``coordinate_system``. Set this
+  property during construction. Its default is a fresh mapper for each plot.
+  The mapper has no ranges, scales, or plot reference. Runtime transforms use
+  the plot's ranges and scales, including replacements assigned later.
+  Renderer ``coordinates`` still uses ``CoordinateMapping`` for embedded
+  Cartesian subplots.
+  Changing the set of source range objects starts a fresh interaction undo/redo
+  history. Updating the bounds of existing ranges keeps that history.
 
 * Removed support for Python 3.12. Bokeh now requires Python 3.13 or newer.
 
@@ -195,6 +245,18 @@ API changes
   ``[8, 2, 8]`` yields ``[2, 8]``. Applications that use a selection
   callback to track click order should record that order separately
   (:bokeh-pull:`15575`).
+* Singular plot convenience properties such as ``xaxis``, ``grid``, ``legend``,
+  and ``hover`` now return the first matching object in Python and BokehJS.
+  They raise ``LookupError`` in Python or throw an ``Error`` in BokehJS when
+  there is no match. The new plural properties ``axes``, ``xaxes``, ``yaxes``,
+  ``grids``, ``xgrids``, ``ygrids``, ``legends``, and ``hovers`` return a
+  documented, typed :class:`~bokeh.core.collections.Many`. Use the plural
+  properties for attribute broadcasting and collection operations, or convert
+  them to an ordinary list with ``list(plot.xaxes)`` in Python or an array with
+  ``[...figure.xaxes]`` in BokehJS. Use ``plot.xaxes.first`` when the absence of
+  an x-axis is expected. For example, replace the broadcast
+  ``plot.axis.visible = False`` with ``plot.axes.visible = False``, and replace
+  ``plot.xaxis[0]`` with ``plot.xaxis``.
 
 * Generic property base classes and ``Value`` now default their type parameter
   to ``Any`` when it is omitted. Explicit type arguments and constructor
@@ -316,6 +378,12 @@ API changes
   the Python API. Numeric limits are no longer allowed, because dialogs have
   no coordinate system to interpret them in.
 
+* ``small_palettes`` no longer contains the 256-color variants of any palette
+  group. Previously only the continuous color maps had them removed, so groups
+  such as ``Blues``, ``Greens``, ``Oranges``, ``Purples`` and ``Reds`` still
+  exposed their 256-color palettes there. Use ``all_palettes`` to access every
+  palette size (:bokeh-issue:`15875`).
+
 * In BokehJS, the ``pan`` signal of ``BoxAnnotation``, ``Span``, ``Label``
   and ``PolyAnnotation`` can report a new ``"pan:cancel"`` phase. A cancelled
   drag (e.g. with Escape) ends with ``"pan:cancel"`` instead of ``"pan:end"``,
@@ -323,9 +391,22 @@ API changes
   connected to this signal that waits for ``"pan:end"`` should handle
   ``"pan:cancel"`` as well.
 
+* In BokehJS, models don't allow adding attributes anymore, like Python models,
+  so mistakes like ``div.txt = "..."`` instead of ``div.text = "..."`` raise a
+  ``TypeError`` instead of being silently ignored. In ``CustomJS`` callbacks,
+  this error points out models that don't have the attribute. Code that stored
+  its own data on models, e.g. ``cb_obj._count = 1``, should use
+  ``Model.user_data`` instead. Tests that spy on or stub methods of model
+  instances (e.g. with ``sinon.spy(model, "method")``) have to do that on
+  the prototype instead (:bokeh-issue:`15906`).
+
 Bug fixes
 ---------
 
+* Fixed ``bokeh.palettes.__palettes__`` listing invalid names for palette
+  groups whose names end in a digit, e.g. ``Category203`` instead of
+  ``Category20_3``. The exported names are now recovered from the palette
+  objects themselves (:bokeh-issue:`15875`).
 * Fixed property validation and warning suppression leaking between concurrent sessions (:bokeh-pull:`15548`).
 * ``ColumnDataSource.stream()`` now accepts any mapping of columns, e.g. a
   ``dict[str, list[int]]``, which type checkers previously rejected because
@@ -338,6 +419,8 @@ Bug fixes
 * Fixed ``figure.graph()`` dropping ``node_`` and ``edge_`` prefixed glyph properties
   whose names start with any of the prefix's letters (e.g. ``node_name``), and applying
   unprefixed arguments (e.g. ``tags``) to both node and edge glyphs.
+* Python type checkers now accept hierarchical factor sequences and NumPy
+  string arrays as glyph coordinates (:bokeh-issue:`15746`).
 * Fixed ``BoxAnnotation`` and ``Dialog`` ignoring a dimension's movement
   limits when only one of them was set (e.g. only ``left_limit``). Data-space
   limits of ``BoxAnnotation`` bound data values, so on a reversed range
@@ -347,3 +430,6 @@ Bug fixes
   restored to its state from before the drag instead.
 * Fixed a ``Dialog`` becoming unmovable after the browser cancelled the
   pointer while moving or resizing it.
+* Fixed ``background_fill_*`` and ``background_hatch_*`` of axes with
+  ``fixed_location`` having no effect, and such axes not reporting
+  ``AxisClick`` events (:bokeh-issue:`15871`).

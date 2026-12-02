@@ -82,8 +82,12 @@ export namespace Kinds {
   }
 
   export class Ref<ObjType extends object> extends Kind<ObjType> {
-    constructor(readonly obj_type: Constructor<ObjType>) {
+    constructor(private readonly _obj_type: Constructor<ObjType> | {resolve(): Constructor<ObjType>}) {
       super()
+    }
+
+    get obj_type(): Constructor<ObjType> {
+      return tp.isFunction(this._obj_type) ? this._obj_type : this._obj_type.resolve()
     }
 
     valid(value: unknown): value is ObjType {
@@ -701,6 +705,7 @@ export const Mapping = <K, V>(key_type: Kind<K>, item_type: Kind<V>) => new Kind
 export const Set = <V>(item_type: Kind<V>) => new Kinds.Set(item_type)
 export const Enum = <T extends string | number>(...values: T[]) => new Kinds.Enum(values)
 export const Ref = <ObjType extends object>(obj_type: Constructor<ObjType>) => new Kinds.Ref<ObjType>(obj_type)
+export const LazyRef = <ObjType extends object>(resolve: () => Constructor<ObjType>) => new Kinds.Ref<ObjType>({resolve})
 export const AnyRef = <ObjType extends object>() => new Kinds.AnyRef<ObjType>()
 export const Func = <Args extends unknown[], Ret>(args_types?: Kinds.TupleKind<Args>, ret_type?: Kind<Ret>) => new Kinds.Func<Args, Ret>(args_types, ret_type)
 export const Func0 = <Ret>(ret_type: Kind<Ret>) => new Kinds.Func<[], Ret>([], ret_type)

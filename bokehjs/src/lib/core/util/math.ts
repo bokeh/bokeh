@@ -2,7 +2,7 @@ import type {AngleUnits, Direction} from "../enums"
 import {isObject} from "./types"
 import {assert} from "./assert"
 
-const {PI, abs, sign, sqrt} = Math
+const {PI, abs, sign, sqrt, E, floor, max, random} = Math
 export {PI, abs, sign, sqrt}
 
 export function angle_norm(angle: number): number {
@@ -35,13 +35,31 @@ export function angle_between(mid: number, lhs: number, rhs: number, anticlock: 
   return !anticlock ? cond : !cond
 }
 
+/**
+ * Signed angle that an arc sweeps from `start` to `end` (screen angles, in
+ * radians) going in its direction, the same way as `ctx.arc()` draws it.
+ *
+ * Clockwise sweeps are positive and anticlockwise ones are negative, at most
+ * a full turn. A difference of a full turn or more in the arc's direction is
+ * a full circle. Any other difference is taken modulo a full turn, so going
+ * "backwards" sweeps the rest of the circle, e.g. clockwise from 0 to -pi/2
+ * is 3*pi/2, and equal angles sweep nothing.
+ */
+export function arc_sweep(start: number, end: number, anticlock: boolean): number {
+  const delta = end - start
+  const tau = 2*PI
+  return anticlock
+    ? delta <= -tau ? -tau : -((-delta%tau + tau)%tau)
+    : delta >= tau ? tau : (delta%tau + tau)%tau
+}
+
 export function randomIn(min: number, max?: number): number {
   if (max == null) {
     max = min
     min = 0
   }
 
-  return min + Math.floor(Math.random()*(max - min + 1))
+  return min + floor(random()*(max - min + 1))
 }
 
 export function atan2(start: [number, number], end: [number, number]): number {
@@ -106,13 +124,13 @@ export function cycle(val: number, min: number, max: number): number {
   return val
 }
 
-export function log(x: number, base: number = Math.E): number {
+export function log(x: number, base: number = E): number {
   return Math.log(x)/Math.log(base)
 }
 
 export function gcd(a: number, b: number): number {
-  a = Math.abs(a)
-  b = Math.abs(b)
+  a = abs(a)
+  b = abs(b)
 
   while (b != 0) {
     [a, b] = [b, a % b]
@@ -123,7 +141,7 @@ export function gcd(a: number, b: number): number {
 
 export function lcm(a: number, ...rest: number[]): number {
   for (const b of rest) {
-    a = Math.floor((a*b) / gcd(a, b))
+    a = floor((a*b) / gcd(a, b))
   }
 
   return a
@@ -176,7 +194,7 @@ export function hermite(n: number): Poly {
   const poly = new Array(n + 1)
   poly.fill(0)
   const fn = factorial(n)
-  for (let k = 0; k <= Math.floor(n/2); k++) {
+  for (let k = 0; k <= floor(n/2); k++) {
     const c = (-1)**k*fn / (factorial(k)*factorial(n - 2*k)) * 2**(n - 2*k)
     poly[2*k] = c
   }
@@ -204,5 +222,5 @@ export function decimals(x: number): number {
   }
   const [mantissa, exponent] = x.toExponential().split("e") // e.g. 1.25e-3
   const fraction = mantissa.split(".")[1] ?? ""
-  return Math.max(fraction.length - Number(exponent), 0)
+  return max(fraction.length - Number(exponent), 0)
 }

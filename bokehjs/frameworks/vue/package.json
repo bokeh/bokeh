@@ -1,6 +1,6 @@
 {
   "name": "@bokeh/vue",
-  "version": "4.0.0-dev.10",
+  "version": "4.0.0-dev.11",
   "description": "Vue adapter for BokehJS",
   "license": "BSD-3-Clause",
   "homepage": "https://docs.bokeh.org/en/latest/docs/user_guide/advanced/bokehjs.html",
@@ -27,10 +27,10 @@
     "build": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@bokeh/framework": "4.0.0-dev.10"
+    "@bokeh/framework": "4.0.0-dev.11"
   },
   "peerDependencies": {
-    "@bokeh/bokehjs": ">=4.0.0-dev.10 <5",
+    "@bokeh/bokehjs": ">=4.0.0-dev.11 <5",
     "vue": ">=3.3 <4"
   }
 }

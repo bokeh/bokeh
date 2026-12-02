@@ -6,7 +6,7 @@ import {DelayedInternalProvider} from "#framework/util"
 import {PlotActions, actions, xy, tap, press, mouse_enter, mouse_down, mouse_click, show_context_menu} from "#framework/interactive"
 import {async_trap} from "#framework/util"
 
-import type {ArrowHead, Image, Line, UIElement} from "@bokehjs/models"
+import type {ArrowHead, Image, Line, UIElement, Plot} from "@bokehjs/models"
 import {
   NormalHead, OpenHead,
   BoxAnnotation, LabelSet, ColorBar, Slope, Span,
@@ -17,7 +17,6 @@ import {
   Circle, Quad, MultiLine, Scatter, Text,
   StaticLayoutProvider, NodesAndLinkedEdges,
   LinearColorMapper, CategoricalColorMapper,
-  Plot,
   TeX,
   Toolbar, ToolProxy,
   PanTool, PolySelectTool, LassoSelectTool, HoverTool, ZoomInTool, ZoomOutTool, RangeTool,
@@ -36,6 +35,7 @@ import {
   Node, Indexed,
   Dialog,
   Legend, LegendItem, ScaleBar, SizeBar,
+  XYPlot,
 } from "@bokehjs/models"
 
 import {
@@ -85,6 +85,8 @@ import {np} from "@bokehjs/api/linalg"
 import {open_picker} from "./widgets"
 import {Model} from "@bokehjs/model"
 
+const {abs, cos, PI, round, sin, trunc} = Math
+
 function svg_data_url(svg: string): string {
   return `data:image/svg+xml;utf-8,${svg}`
 }
@@ -93,7 +95,6 @@ function scalar_image(N: number = 100) {
   const x = linspace(0, 10, N)
   const y = linspace(0, 10, N)
   const d = new Float64Array(N*N)
-  const {sin, cos} = Math
   for (let i = 0; i < N; i++) {
     for (let j = 0; j < N; j++) {
       d[i*N + j] = sin(x[i])*cos(y[j])
@@ -107,7 +108,6 @@ function rgba_image() {
   const d = new Uint32Array(N*N) // TODO: doesn't allow Uint8Array[N, N, 4]
   const dv = new DataView(d.buffer)
 
-  const {trunc} = Math
   for (let i = 0; i < N; i++) {
     for (let j = 0; j < N; j++) {
       const r = trunc(i/N*255)
@@ -196,11 +196,11 @@ describe("Bug", () => {
 
       for (const anchor of [...Anchor].slice(0, 9)) {
         p.image_url({url: [img], x: 0, y, w, h, anchor, angle: 0})
-        p.image_url({url: [img], x: 1, y, w, h, anchor, angle: Math.PI/6})
-        p.image_url({url: [img], x: 2, y, w, h, anchor, angle: Math.PI/4})
-        p.image_url({url: [img], x: 3, y, w, h, anchor, angle: Math.PI/3})
-        p.image_url({url: [img], x: 4, y, w, h, anchor, angle: Math.PI/2})
-        p.image_url({url: [img], x: 5, y, w, h, anchor, angle: Math.PI/1})
+        p.image_url({url: [img], x: 1, y, w, h, anchor, angle: PI/6})
+        p.image_url({url: [img], x: 2, y, w, h, anchor, angle: PI/4})
+        p.image_url({url: [img], x: 3, y, w, h, anchor, angle: PI/3})
+        p.image_url({url: [img], x: 4, y, w, h, anchor, angle: PI/2})
+        p.image_url({url: [img], x: 5, y, w, h, anchor, angle: PI/1})
         y += 1
       }
 
@@ -359,10 +359,9 @@ describe("Bug", () => {
         height: 0.8,
       })
 
-      for (const axis of p.yaxis) {
-        if (axis instanceof CategoricalAxis) {
-          axis.subgroup_label_orientation = 0
-        }
+      const {yaxis} = p
+      if (yaxis instanceof CategoricalAxis) {
+        yaxis.subgroup_label_orientation = 0
       }
 
       await display(p)
@@ -390,7 +389,7 @@ describe("Bug", () => {
       const x = range(0, 11)
       const y0 = x
       const y1 = x.map((xi) => 10 - xi)
-      const y2 = x.map((xi) => Math.abs(xi - 5))
+      const y2 = x.map((xi) => abs(xi - 5))
 
       const s0 = fig([200, 200], {output_backend})
       s0.scatter(x, y0, {size: 12, alpha: 0.8, color: "#53777a"})
@@ -1049,7 +1048,7 @@ describe("Bug", () => {
       const x_range = Range1d.create({start: -1, end: 3})
       const y_range = Range1d.create({start: -1, end: 3})
 
-      const p = Plot.create({
+      const p = XYPlot.create({
         width: 200, height: 200,
         x_range, y_range,
         title: null, toolbar_location: null,
@@ -1085,10 +1084,10 @@ describe("Bug", () => {
       p.add_layout(LinearAxis.create({major_label_text_color: null}), "right")
       p.add_layout(LinearAxis.create({major_label_text_color: null}), "above")
 
-      p.axis.major_tick_in = 10
-      p.axis.major_tick_out = 0
-      p.axis.minor_tick_in = 5
-      p.axis.minor_tick_out = 0
+      p.axes.major_tick_in = 10
+      p.axes.major_tick_out = 0
+      p.axes.minor_tick_in = 5
+      p.axes.minor_tick_out = 0
 
       await display(p)
     })
@@ -1844,7 +1843,7 @@ describe("Bug", () => {
   describe("in issue #12058", () => {
     it("renders gaps in straight bevel-joined webgl lines", async () => {
       const p = fig([150, 150], {output_backend: "webgl", x_range: [0, 2.4], y_range: [0, 2.4]})
-      p.grid.visible = false
+      p.grids.visible = false
       p.line([0, 1, 2, 2, 2], [2, 2, 2, 1, 0], {line_width: 30, line_join: "bevel"})
       await display(p)
     })
@@ -2411,14 +2410,14 @@ describe("Bug", () => {
   })
 
   describe("in issue #12479", () => {
-    function plot(a: number, b: number, color: Color, plot_args?: Partial<Plot.Attrs>) {
+    function plot(a: number, b: number, color: Color, plot_args?: Partial<XYPlot.Attrs>) {
       const p = fig([200, 200], plot_args)
       p.add_layout(LinearAxis.create(), "above")
       p.add_layout(LinearAxis.create(), "right")
-      p.xaxis.each((axis) => (axis.formatter as BasicTickFormatter).use_scientific = false)
-      p.yaxis.each((axis) => (axis.formatter as BasicTickFormatter).use_scientific = false)
-      p.xaxis.major_label_orientation = "vertical"
-      p.yaxis.major_label_orientation = "horizontal"
+      p.xaxes.forEach((axis) => (axis.formatter as BasicTickFormatter).use_scientific = false)
+      p.yaxes.forEach((axis) => (axis.formatter as BasicTickFormatter).use_scientific = false)
+      p.xaxes.major_label_orientation = "vertical"
+      p.yaxes.major_label_orientation = "horizontal"
       const xs = [1, 2, 3].map((c) => c*a)
       const ys = [1, 2, 3].map((c) => c*b)
       p.scatter(xs, ys, {size: 10, color})
@@ -4130,7 +4129,7 @@ describe("Bug", () => {
       const bbox = bounding_box(legend_view.el).relative_to(bounding_box(view.canvas.el))
       expect(legend_view.bbox).to.be.equal(bbox)
       expect_not_null(legend_view.layout)
-      expect(legend_view.layout.bbox.width).to.be.equal(Math.round(bbox.width + 2*legend_view.model.margin))
+      expect(legend_view.layout.bbox.width).to.be.equal(round(bbox.width + 2*legend_view.model.margin))
     }
 
     it("doesn't allot to recompute the layout when dimensions of Legend change", async () => {
@@ -4147,14 +4146,14 @@ describe("Bug", () => {
       const {view} = await display(p)
 
       const legend_view = view.owner.get_one(legend)
-      const before = Math.round(legend_view.bbox.width)
+      const before = round(legend_view.bbox.width)
       const frame_left = view.frame.bbox.left
 
       legend.items[0].label = "Long ....... label"
       await view.ready
 
       expect_legend_layout(view, legend_view)
-      expect(view.frame.bbox.left - frame_left).to.be.equal(Math.round(legend_view.bbox.width) - before)
+      expect(view.frame.bbox.left - frame_left).to.be.equal(round(legend_view.bbox.width) - before)
     })
 
     it("doesn't allot to recompute the layout when a Legend without margin grows", async () => {
@@ -4181,7 +4180,7 @@ describe("Bug", () => {
       // stay free to grow along that axis
       expect(bounding_box(legend_view.el).width).to.be.above(before)
       expect_legend_layout(view, legend_view)
-      expect(view.frame.bbox.left - frame_left).to.be.equal(Math.round(legend_view.bbox.width) - Math.round(before))
+      expect(view.frame.bbox.left - frame_left).to.be.equal(round(legend_view.bbox.width) - round(before))
     })
   })
 
@@ -4915,10 +4914,9 @@ describe("Bug", () => {
     it("doesn't show updates to num_minor_ticks", async () => {
       const p = fig([200, 200], {x_range: [0, 5], y_range: [0, 5]})
       const {view} = await display(p)
-      for (const axis of p.yaxis) {
-        assert(axis.ticker instanceof ContinuousTicker)
-        axis.ticker.num_minor_ticks = 0
-      }
+      const {ticker} = p.yaxis
+      assert(ticker instanceof ContinuousTicker)
+      ticker.num_minor_ticks = 0
       await view.ready
     })
   })
@@ -4928,14 +4926,12 @@ describe("Bug", () => {
       const p = figure({x_range: [0, 1e-5], y_range: [0, 1e-5], width: 350, height: 350})
       p.line({x: [0, 1e-5], y: [0, 1e-5], color: "black", line_width: 4})
       const {view} = await display(p)
-      for (const axis of p.xaxis) {
-        assert(axis.formatter instanceof BasicTickFormatter)
-        axis.formatter.use_scientific = false
-      }
-      for (const axis of p.yaxis) {
-        assert(axis.formatter instanceof BasicTickFormatter)
-        axis.formatter.use_scientific = false
-      }
+      const x_formatter = p.xaxis.formatter
+      const y_formatter = p.yaxis.formatter
+      assert(x_formatter instanceof BasicTickFormatter)
+      assert(y_formatter instanceof BasicTickFormatter)
+      x_formatter.use_scientific = false
+      y_formatter.use_scientific = false
       await view.ready
     })
 
@@ -4943,23 +4939,15 @@ describe("Bug", () => {
       const p = figure({x_range: [0, 1e-5], y_range: [0, 1e-5], width: 350, height: 350})
       p.line({x: [0, 1e-5], y: [0, 1e-5], color: "black", line_width: 4})
       const {view} = await display(p)
-      for (const axis of p.xaxis) {
-        assert(axis.formatter instanceof BasicTickFormatter)
-        axis.formatter.use_scientific = false
-      }
-      for (const axis of p.yaxis) {
-        assert(axis.formatter instanceof BasicTickFormatter)
-        axis.formatter.use_scientific = false
-      }
+      const x_formatter = p.xaxis.formatter
+      const y_formatter = p.yaxis.formatter
+      assert(x_formatter instanceof BasicTickFormatter)
+      assert(y_formatter instanceof BasicTickFormatter)
+      x_formatter.use_scientific = false
+      y_formatter.use_scientific = false
       await view.ready
-      for (const axis of p.xaxis) {
-        assert(axis.formatter instanceof BasicTickFormatter)
-        axis.formatter.use_scientific = true
-      }
-      for (const axis of p.yaxis) {
-        assert(axis.formatter instanceof BasicTickFormatter)
-        axis.formatter.use_scientific = true
-      }
+      x_formatter.use_scientific = true
+      y_formatter.use_scientific = true
       await view.ready
     })
   })
@@ -5708,7 +5696,7 @@ describe("Bug", () => {
       const x = [0, 1, 2, 3, 4]
       s1.scatter(x, x, {size: 10, color: "#53777a"})
       s2.scatter(x, x.map((xi) => 4 - xi), {size: 10, color: "#c02942"})
-      s3.scatter(x, x.map((xi) => Math.abs(xi - 2)), {size: 10, color: "#d95b43"})
+      s3.scatter(x, x.map((xi) => abs(xi - 2)), {size: 10, color: "#d95b43"})
       const grid = gridplot([[s2, s3]], {width: 150, height: 150})
       return {layout: column([s1, grid]), plots: [s1, s2, s3]}
     }
@@ -5797,8 +5785,8 @@ describe("Bug", () => {
       // one zero-valued category; its empty slice sits on the seam between its neighbours
       const values = [3, 2, 0, 1, 2]
       const total = values.reduce((a, b) => a + b, 0)
-      const end_angle = values.map((_, i) => 2*Math.PI*values.slice(0, i + 1).reduce((a, b) => a + b, 0)/total)
-      const start_angle = end_angle.map((end, i) => end - 2*Math.PI*values[i]/total)
+      const end_angle = values.map((_, i) => 2*PI*values.slice(0, i + 1).reduce((a, b) => a + b, 0)/total)
+      const start_angle = end_angle.map((end, i) => end - 2*PI*values[i]/total)
       const fill_color = ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd"]
       const neg = (xs: number[]) => xs.map((x) => -x)
 

@@ -18,7 +18,8 @@ import type {ElementLike} from "../renderers/composite_renderer"
 import {isString} from "core/util/types"
 import type {Align, Orientation} from "core/enums"
 import {Title} from "../annotations/title"
-import {Plot, PlotView} from "../plots/plot"
+import {XYPlot} from "../plots/xy_plot"
+import {XYPlotView} from "../plots/xy_plot_canvas"
 import type {TickFormatter} from "../formatters/tick_formatter"
 import {BasicTickFormatter} from "../formatters/basic_tick_formatter"
 import type {Ticker} from "../tickers/ticker"
@@ -32,6 +33,8 @@ import type {XY} from "core/util/bbox"
 import {BorderLayout} from "core/layout/border"
 import type {CanvasLayer} from "core/util/canvas"
 
+const {max, min} = Math
+
 class InternalBorderLayout extends BorderLayout {
 
   offset_position: XY = {x: 0, y: 0}
@@ -43,7 +46,7 @@ class InternalBorderLayout extends BorderLayout {
   }
 }
 
-class InternalPlotView extends PlotView {
+class InternalPlotView extends XYPlotView {
   declare model: InternalPlot
   declare layout: InternalBorderLayout
 
@@ -61,11 +64,11 @@ class InternalPlotView extends PlotView {
 
 namespace InternalPlot {
   export type Attrs = p.AttrsOf<Props>
-  export type Props = Plot.Props
+  export type Props = XYPlot.Props
 }
 interface InternalPlot extends InternalPlot.Attrs {}
 
-class InternalPlot extends Plot {
+class InternalPlot extends XYPlot {
   declare properties: InternalPlot.Props
   declare __view_type__: InternalPlotView
 
@@ -302,12 +305,12 @@ export class SizeBarView extends BaseBarView implements Exportable {
       return bounds == "auto" ? [-Infinity, Infinity] as const : bounds
     })()
 
-    const r_min = Math.max(uniforms.min(glyph_view.radius), bounds[0])
-    const r_max = Math.min(uniforms.max(glyph_view.radius), bounds[1])
+    const r_min = max(uniforms.min(glyph_view.radius), bounds[0])
+    const r_max = min(uniforms.max(glyph_view.radius), bounds[1])
     const equal = r_max == r_min
     const eps = 0.000001
 
-    const start = equal ? Math.max(r_min - eps, 0) : r_min
+    const start = equal ? max(r_min - eps, 0) : r_min
     const end = equal ? r_max + eps : r_max
 
     const n_ticks = equal ? 1 : 5

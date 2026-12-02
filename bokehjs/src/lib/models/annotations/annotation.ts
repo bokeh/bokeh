@@ -3,6 +3,8 @@ import type {Size} from "core/layout"
 import type {BBox} from "core/util/bbox"
 import type * as p from "core/properties"
 
+const {round} = Math
+
 export abstract class AnnotationView extends CompositeRendererView {
   declare model: Annotation
 
@@ -16,7 +18,7 @@ export abstract class AnnotationView extends CompositeRendererView {
   get_size(): Size {
     if (this.displayed) {
       const {width, height} = this._get_size()
-      return {width: Math.round(width), height: Math.round(height)}
+      return {width: round(width), height: round(height)}
     } else {
       return {width: 0, height: 0}
     }

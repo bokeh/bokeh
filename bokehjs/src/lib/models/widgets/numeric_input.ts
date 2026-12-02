@@ -10,6 +10,8 @@ import type * as p from "core/properties"
 
 import * as inputs from "styles/widgets/inputs.css"
 
+const {max, min} = Math
+
 const int_regex = /^[-+]?\d*$/
 const float_regex = /^[-+]?\d*\.?\d*(?:(?:\d|\d.)[eE][-+]?)*\d*$/
 
@@ -96,8 +98,8 @@ export class NumericInputView extends InputWidgetView {
   bound_value(value: number): number {
     let output = value
     const {low, high} = this.model
-    output = low != null ? Math.max(low, output) : output
-    output = high != null ? Math.min(high, output) : output
+    output = low != null ? max(low, output) : output
+    output = high != null ? min(high, output) : output
     return output
   }
 

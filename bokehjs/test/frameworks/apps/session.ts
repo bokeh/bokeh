@@ -32,6 +32,30 @@ async function wait_until(predicate: () => boolean, message: string): Promise<vo
   }
 }
 
+/**
+ * Overrides the view class of a single model. Models don't allow adding attributes,
+ * so `default_view` is replaced on the model's prototype for this instance only.
+ * Returns a function that restores the prototype.
+ */
+export function override_default_view<T extends Model>(model: T, view: NonNullable<T["default_view"]>): () => void {
+  const proto = Object.getPrototypeOf(model) as T
+  const original = Object.getOwnPropertyDescriptor(proto, "default_view")
+  const inherited = proto.default_view
+  Object.defineProperty(proto, "default_view", {
+    get(this: T) {
+      return this === model ? view : inherited
+    },
+    configurable: true,
+  })
+  return () => {
+    if (original != null) {
+      Object.defineProperty(proto, "default_view", original)
+    } else {
+      delete (proto as Partial<T>).default_view
+    }
+  }
+}
+
 function create_document(): Document {
   const first = Plotting.figure({name: "first", width: 180, height: 120, tools: [], toolbar_location: null})
   first.line([0, 1], [0, 1])
@@ -202,7 +226,7 @@ async function validate_interrupted_root(): Promise<void> {
             removed = true
           }
         }
-        Object.defineProperty(late, "default_view", {value: DelayedView})
+        const restore_view = override_default_view(late, DelayedView)
         const detach = controller.attach("late", late_target)
         session.document.add_root(late)
         try {
@@ -222,6 +246,7 @@ async function validate_interrupted_root(): Promise<void> {
           resume()
           detach()
           session.document.remove_root(late)
+          restore_view()
         }
       }
     } finally {

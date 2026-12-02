@@ -9,6 +9,8 @@ import {read, write, file_exists, rename} from "./sys.js"
 import type {SourceMap} from "./source_map.js"
 import {parse} from "./transforms.js"
 
+const {min} = Math
+
 export type Stripped = {code: string, map: SourceMap}
 
 /** Strips types from `code` of `file` (an ES module), or returns errors. */
@@ -58,7 +60,7 @@ function resolve_relative(dir: Path, spec: string): Path | null {
 /** Returns `line:column` of the first occurrence of `spec` as a string literal in `code`. */
 function location(code: string, spec: string): string {
   const indices = [code.indexOf(JSON.stringify(spec)), code.indexOf(`'${spec}'`)].filter((i) => i >= 0)
-  const index = indices.length != 0 ? Math.min(...indices) : 0
+  const index = indices.length != 0 ? min(...indices) : 0
   const lines = code.slice(0, index).split("\n")
   return `${lines.length}:${lines[lines.length - 1].length + 1}`
 }

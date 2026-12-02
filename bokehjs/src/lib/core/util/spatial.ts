@@ -2,6 +2,8 @@ import type {Rect, TypedArrayConstructor, TypedArray} from "../types"
 import {Indices} from "../types"
 import {empty} from "./bbox"
 
+const {ceil, max, min} = Math
+
 type LeafFn = (index: number, x0: number, y0: number, x1: number, y1: number) => boolean
 
 /*
@@ -133,7 +135,7 @@ export class SpatialIndex {
     }
 
     this.n_items = n_items
-    this.node_size = Math.min(Math.max(node_size, 2), 65535)
+    this.node_size = min(max(node_size, 2), 65535)
     this.array_type_coordinates = array_type_coordinates
     this._coordinate_index_position = 0
     this.minX = Infinity
@@ -163,7 +165,7 @@ export class SpatialIndex {
     const cumulative_nodes_per_level = [nodes_last_level]
 
     do {
-      const nodes_this_level = Math.ceil(nodes_last_level / this.node_size)
+      const nodes_this_level = ceil(nodes_last_level / this.node_size)
       node_count += nodes_this_level
       cumulative_nodes_per_level.push(node_count)
       nodes_last_level = nodes_this_level
@@ -324,7 +326,7 @@ export class SpatialIndex {
   ): void {
 
     const {n_items, node_size, _bboxes, _indices, _tree_level_bounds} = this
-    const end = Math.min(node_index + node_size * this.factor_bbox, SpatialIndex._upperBound(node_index, _tree_level_bounds))
+    const end = min(node_index + node_size * this.factor_bbox, SpatialIndex._upperBound(node_index, _tree_level_bounds))
 
     // search through child nodes
     for (let pos = node_index; pos < end; pos += this.factor_bbox) {
@@ -385,7 +387,7 @@ export class SpatialIndex {
     while (posStart >= n_items * factor_bbox) {
       posStart = _indices[posStart >> shift_factor_bbox] | 0
       const posEndStart = _indices[posEnd >> shift_factor_bbox] | 0
-      posEnd = Math.min(posEndStart + node_size * factor_bbox, SpatialIndex._upperBound(posEndStart, _tree_level_bounds)) - factor_bbox
+      posEnd = min(posEndStart + node_size * factor_bbox, SpatialIndex._upperBound(posEndStart, _tree_level_bounds)) - factor_bbox
     }
 
     for (let leafPos = posStart; leafPos <= posEnd; leafPos += this.factor_bbox) {
@@ -512,10 +514,10 @@ export class SpatialIndex {
         let node_x1 = -Infinity
         let node_y1 = -Infinity
         for (let j = 0; j < node_size && pos < level_end; j++) {
-          node_x0 = Math.min(node_x0, _bboxes[pos++])
-          node_y0 = Math.min(node_y0, _bboxes[pos++])
-          node_x1 = Math.max(node_x1, _bboxes[pos++])
-          node_y1 = Math.max(node_y1, _bboxes[pos++])
+          node_x0 = min(node_x0, _bboxes[pos++])
+          node_y0 = min(node_y0, _bboxes[pos++])
+          node_x1 = max(node_x1, _bboxes[pos++])
+          node_y1 = max(node_y1, _bboxes[pos++])
         }
 
         // set new node in tree structure

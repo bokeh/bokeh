@@ -164,6 +164,7 @@ __all__ = (
     'TeXDisplay',
     'TextAlign',
     'TextBaseline',
+    'TextOrientation',
     'TextureRepetition',
     'TimedeltaResolutionType',
     'ToolIcon',
@@ -642,6 +643,10 @@ TeXDisplay = _string_enumeration(TeXDisplayType)
 type TextAlignType = Literal["left", "right", "center"]
 #: Specify the horizontal alignment for rendering text.
 TextAlign = _string_enumeration(TextAlignType)
+
+type TextOrientationType = Literal["screen", "path"]
+#: Orient text horizontally on screen or along a path.
+TextOrientation = _string_enumeration(TextOrientationType)
 
 type TextBaselineType = Literal["top", "middle", "bottom", "alphabetic", "hanging", "ideographic"]
 #: Specify the baseline location for rendering text.

@@ -1,4 +1,4 @@
-import type {Extents, TickCoords, Coords} from "./axis"
+import type {Extents, TickCoords, Coords, LabelStyle} from "./axis"
 import {Axis, AxisView} from "./axis"
 
 import {CategoricalTicker} from "../tickers/categorical_ticker"
@@ -91,8 +91,8 @@ export class CategoricalAxisView extends AxisView {
 
     let standoff = extents.tick + this.model.major_label_standoff
     for (let i = 0; i < info.length; i++) {
-      const [labels, coords, orient, visuals] = info[i]
-      this._draw_oriented_labels(ctx, labels, coords, orient, standoff, visuals, correction_policy)
+      const [labels, coords, orient, style] = info[i]
+      this._draw_oriented_labels(ctx, labels, coords, orient, standoff, style, correction_policy)
       standoff += extents.tick_labels[i]
     }
   }
@@ -101,15 +101,31 @@ export class CategoricalAxisView extends AxisView {
     const info = this._get_factor_info()
 
     const extents = []
-    for (const [labels,, orient, visuals] of info) {
-      const extent = this._oriented_labels_extent(labels, orient, this.model.major_label_standoff, visuals)
+    for (const [labels,, orient, style] of info) {
+      const {major_label_standoff} = this.model
+      const extent = this._oriented_labels_extent(labels, orient, major_label_standoff, style)
       extents.push(extent)
     }
 
     return extents
   }
 
-  protected _get_factor_info(): [GraphicsBoxes, Coords, Orient | number, visuals.Text][] {
+  /**
+   * Style of group and subgroup labels, which have their own text visuals,
+   * but otherwise inherit the visuals of major tick labels' boxes. These
+   * labels aren't linked with major ticks, thus have no hover visuals.
+   */
+  protected _factor_label_style(text: visuals.Text): LabelStyle {
+    const {visuals, padding, border_radius} = this.major_label_style
+    const {background_fill, background_hatch, border_line} = visuals
+    return {
+      visuals: {text, background_fill, background_hatch, border_line},
+      padding,
+      border_radius,
+    }
+  }
+
+  protected _get_factor_info(): [GraphicsBoxes, Coords, Orient | number, LabelStyle][] {
     const [range] = this.ranges
     const [start, end] = this.computed_bounds
     const loc = this.loc
@@ -117,7 +133,7 @@ export class CategoricalAxisView extends AxisView {
     const ticks = this.model.ticker.get_ticks(start, end, range, loc)
     const coords = this.tick_coords
 
-    const info: [GraphicsBoxes, Coords, Orient | number, visuals.Text][] = []
+    const info: [GraphicsBoxes, Coords, Orient | number, LabelStyle][] = []
 
     const map = (labels: (string | GraphicsBox)[]) => {
       return new GraphicsBoxes(labels.map((label) => isString(label) ? new TextBox({text: label}) : label))
@@ -127,27 +143,33 @@ export class CategoricalAxisView extends AxisView {
       return map(this.model.formatter.doFormat(ticks, this))
     }
 
+    const {major_label_orientation, group_label_orientation, subgroup_label_orientation} = this.model
+    const group_style = this._factor_label_style(this.visuals.group_text)
+    const subgroup_style = this._factor_label_style(this.visuals.subgroup_text)
+
     switch (range.mapper.levels) {
       case 1: {
         const major = ticks.major as L1Factor[]
         const labels = format(major)
-        info.push([labels, coords.major, this.model.major_label_orientation, this.visuals.major_label_text])
+        info.push([labels, coords.major, major_label_orientation, this.major_label_style])
         break
       }
       case 2: {
         const major = (ticks.major as L2Factor[]).map((x) => x[1])
         const labels = format(major)
-        info.push([labels, coords.major, this.model.major_label_orientation, this.visuals.major_label_text])
-        info.push([map(ticks.tops as L1Factor[]), coords.tops, this.model.group_label_orientation, this.visuals.group_text])
+        const tops = map(ticks.tops as L1Factor[])
+        info.push([labels, coords.major, major_label_orientation, this.major_label_style])
+        info.push([tops, coords.tops, group_label_orientation, group_style])
         break
       }
       case 3: {
         const major = (ticks.major as L3Factor[]).map((x) => x[2])
         const labels = format(major)
-        const mid_labels = ticks.mids.map((x) => x[1])
-        info.push([labels, coords.major, this.model.major_label_orientation, this.visuals.major_label_text])
-        info.push([map(mid_labels), coords.mids, this.model.subgroup_label_orientation, this.visuals.subgroup_text])
-        info.push([map(ticks.tops as L1Factor[]), coords.tops, this.model.group_label_orientation, this.visuals.group_text])
+        const mids = map(ticks.mids.map((x) => x[1]))
+        const tops = map(ticks.tops as L1Factor[])
+        info.push([labels, coords.major, major_label_orientation, this.major_label_style])
+        info.push([mids, coords.mids, subgroup_label_orientation, subgroup_style])
+        info.push([tops, coords.tops, group_label_orientation, group_style])
         break
       }
     }

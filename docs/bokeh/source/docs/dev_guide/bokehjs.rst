@@ -223,7 +223,10 @@ Models
 
 BokehJS models require a ``namespace`` and ``interface``. At a minimum, this
 includes ``Attrs`` and ``Props``. There are also more properties you can use,
-like ``Mixins`` or ``Visuals``.
+like ``Mixins`` or ``Visuals``. ``Props`` (and ``Visuals``, if present) extend the
+respective types of the base model, and the interface extends the model's own
+``Attrs``. The namespace, the interface and the class are defined in this order.
+In BokehJS itself, this structure is enforced by ``bokeh/model-structure`` lint rule.
 
 .. code-block:: typescript
 
@@ -399,13 +402,17 @@ positions:
   type LengthUnits = Infer<typeof LengthUnits>
 
   export namespace MyModel {
+    export type Attrs = p.AttrsOf<Props>
+
     export type Props = Model.Props & {
       position: p.Property<Position>
       length_units: p.Property<LengthUnits>
     }
   }
 
-  class MyModel extends Model {
+  export interface MyModel extends MyModel.Attrs {}
+
+  export class MyModel extends Model {
     declare properties: MyModel.Props
 
     static {

@@ -1,6 +1,8 @@
 import Bokeh from "/static/js/bokeh.esm.js"
 import "/static/js/bokeh-api.esm.js"
 
+const {cos, PI, sin} = Math
+
 export namespace LinkedBrushingAndPanning {
   import plt = Bokeh.Plotting
   import linspace = Bokeh.LinAlg.linspace
@@ -9,10 +11,10 @@ export namespace LinkedBrushingAndPanning {
   Bokeh.logger.info(`Bokeh ${Bokeh.version}`)
 
   const N = 100
-  const x = linspace(0, 4*Math.PI, N)
-  const y1 = x.map((xi) => Math.sin(xi))
-  const y2 = x.map((xi) => Math.cos(xi))
-  const y3 = x.map((xi) => Math.sin(xi) + Math.cos(xi))
+  const x = linspace(0, 4*PI, N)
+  const y1 = x.map((xi) => sin(xi))
+  const y2 = x.map((xi) => cos(xi))
+  const y3 = x.map((xi) => sin(xi) + cos(xi))
 
   const source = Bokeh.ColumnDataSource.create()
   const tools = "pan,box_select"

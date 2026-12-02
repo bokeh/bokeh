@@ -10,6 +10,8 @@ import type {Context2d} from "core/util/canvas"
 import {minmax2} from "core/util/arrayable"
 import {Selection} from "../selections/selection"
 
+const {abs, min} = Math
+
 export interface MarkerView extends Marker.Data {}
 
 export abstract class MarkerView extends XYGlyphView {
@@ -81,7 +83,7 @@ export abstract class MarkerView extends XYGlyphView {
 
     for (const i of candidates) {
       const s2 = this.size.get(i)/2*hit_dilation
-      if (Math.abs(this.sx[i] - sx) <= s2 && Math.abs(this.sy[i] - sy) <= s2) {
+      if (abs(this.sx[i] - sx) <= s2 && abs(this.sy[i] - sy) <= s2) {
         indices.push(i)
       }
     }
@@ -153,7 +155,7 @@ export abstract class MarkerView extends XYGlyphView {
     sx[index] = (x0 + x1)/2
     sy[index] = (y0 + y1)/2
 
-    const vsize = Math.min(Math.abs(x1 - x0), Math.abs(y1 - y0))*0.4
+    const vsize = min(abs(x1 - x0), abs(y1 - y0))*0.4
     const size = new p.UniformScalar(vsize, n)
 
     const angle = new p.UniformScalar(0, n) // don't attempt to match glyph angle

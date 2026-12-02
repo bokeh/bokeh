@@ -4,6 +4,8 @@ import {min, max, minmax} from "core/util/arrayable"
 import {clamp} from "core/util/math"
 import type * as p from "core/properties"
 
+const {floor} = Math
+
 export namespace LinearColorMapper {
   export type Attrs = p.AttrsOf<Props>
 
@@ -52,7 +54,7 @@ export class LinearColorMapper extends ContinuousColorMapper {
     }
 
     const normed_value = (value - scan_data.min) * scan_data.norm_factor
-    const index = Math.floor(normed_value / scan_data.normed_interval)
+    const index = floor(normed_value / scan_data.normed_interval)
     return clamp(index, -1, palette_length)
   }
 }

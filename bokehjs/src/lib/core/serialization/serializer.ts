@@ -56,7 +56,7 @@ export type Options = {
   models_with_ids: Set<unknown> | null
   binary: boolean
   include_defaults: boolean
-  /** Use compact data specifications and preserve referenced defaults in static documents. */
+  /** Use compact data specifications in static documents. */
   compact: boolean
 }
 

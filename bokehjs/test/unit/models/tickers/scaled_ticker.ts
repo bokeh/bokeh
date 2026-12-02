@@ -6,8 +6,10 @@ import {ScaledTicker} from "@bokehjs/models/tickers/scaled_ticker"
 import {Range1d} from "@bokehjs/models/ranges/range1d"
 import {with_log_level} from "@bokehjs/core/logging"
 
+const {PI} = Math
+
 describe("ScaledTicker", () => {
-  const range = Range1d.create({start: 0, end: 8*Math.PI})
+  const range = Range1d.create({start: 0, end: 8*PI})
 
   it("should use a BasicTicker and unit scale by default", () => {
     const ticker = ScaledTicker.create()
@@ -24,59 +26,59 @@ describe("ScaledTicker", () => {
   })
 
   it("should compute intervals in normalized coordinates", () => {
-    const ticker = ScaledTicker.create({scale: Math.PI, desired_num_ticks: 4})
-    expect(ticker.get_interval(0, 8*Math.PI, 4)).to.be.equal(2*Math.PI)
+    const ticker = ScaledTicker.create({scale: PI, desired_num_ticks: 4})
+    expect(ticker.get_interval(0, 8*PI, 4)).to.be.equal(2*PI)
   })
 
   it("should scale major and minor ticks", () => {
     const ticker = ScaledTicker.create({
-      scale: Math.PI,
+      scale: PI,
       desired_num_ticks: 4,
       num_minor_ticks: 2,
     })
-    const ticks = ticker.get_ticks(0, 8*Math.PI, range, NaN)
+    const ticks = ticker.get_ticks(0, 8*PI, range, NaN)
 
-    expect(ticks.major).to.be.equal([0, 2*Math.PI, 4*Math.PI, 6*Math.PI, 8*Math.PI])
+    expect(ticks.major).to.be.equal([0, 2*PI, 4*PI, 6*PI, 8*PI])
     expect(ticks.minor).to.be.equal([
-      0, Math.PI, 2*Math.PI, 3*Math.PI, 4*Math.PI,
-      5*Math.PI, 6*Math.PI, 7*Math.PI, 8*Math.PI,
+      0, PI, 2*PI, 3*PI, 4*PI,
+      5*PI, 6*PI, 7*PI, 8*PI,
     ])
   })
 
   it("should scale ticks supplied by the wrapped ticker", () => {
     const ticker = ScaledTicker.create({
-      scale: Math.PI,
+      scale: PI,
       ticker: FixedTicker.create({ticks: [-1, 0, 1], minor_ticks: [-0.5, 0.5]}),
     })
-    const ticks = ticker.get_ticks(-Math.PI, Math.PI, range, NaN)
+    const ticks = ticker.get_ticks(-PI, PI, range, NaN)
 
-    expect(ticks.major).to.be.equal([-Math.PI, 0, Math.PI])
-    expect(ticks.minor).to.be.equal([-Math.PI/2, Math.PI/2])
+    expect(ticks.major).to.be.equal([-PI, 0, PI])
+    expect(ticks.minor).to.be.equal([-PI/2, PI/2])
   })
 
   it("should shift ticks supplied by the wrapped ticker to the origin", () => {
     const ticker = ScaledTicker.create({
-      scale: Math.PI,
+      scale: PI,
       origin: 10,
       ticker: FixedTicker.create({ticks: [-1, 0, 1], minor_ticks: [-0.5, 0.5]}),
     })
-    const ticks = ticker.get_ticks(10 - Math.PI, 10 + Math.PI, range, NaN)
+    const ticks = ticker.get_ticks(10 - PI, 10 + PI, range, NaN)
 
-    expect(ticks.major).to.be.equal([10 - Math.PI, 10, 10 + Math.PI])
-    expect(ticks.minor).to.be.equal([10 - Math.PI/2, 10 + Math.PI/2])
+    expect(ticks.major).to.be.equal([10 - PI, 10, 10 + PI])
+    expect(ticks.minor).to.be.equal([10 - PI/2, 10 + PI/2])
   })
 
   it("should subtract the origin from interval bounds before delegating", () => {
-    const ticker = ScaledTicker.create({scale: Math.PI, origin: 10, desired_num_ticks: 4})
-    expect(ticker.get_interval(10, 10 + 8*Math.PI, 4)).to.be.equal(2*Math.PI)
+    const ticker = ScaledTicker.create({scale: PI, origin: 10, desired_num_ticks: 4})
+    expect(ticker.get_interval(10, 10 + 8*PI, 4)).to.be.equal(2*PI)
   })
 
   it("should scale the wrapped ticker's interval bounds", () => {
     const inner = BasicTicker.create({min_interval: 0.5, max_interval: 5})
-    const ticker = ScaledTicker.create({scale: Math.PI, ticker: inner})
+    const ticker = ScaledTicker.create({scale: PI, ticker: inner})
 
-    expect(ticker.get_min_interval()).to.be.equal(Math.PI/2)
-    expect(ticker.get_max_interval()).to.be.equal(5*Math.PI)
+    expect(ticker.get_min_interval()).to.be.equal(PI/2)
+    expect(ticker.get_max_interval()).to.be.equal(5*PI)
   })
 
   it("should propagate changes from the wrapped ticker", () => {

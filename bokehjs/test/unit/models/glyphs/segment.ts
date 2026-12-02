@@ -7,6 +7,8 @@ import {NormalHead, OpenHead, VeeHead} from "@bokehjs/models/annotations/arrow_h
 import {Segment} from "@bokehjs/models/glyphs/segment"
 import {PathPlacement} from "@bokehjs/models/graphics/path_placement"
 
+const {hypot} = Math
+
 describe("Segment", () => {
   for (const [Head, distance] of [[OpenHead, 15], [VeeHead, 28]] as const) {
     for (const placement of ["start", "end"] as const) {
@@ -40,7 +42,7 @@ describe("Segment", () => {
       const sy0 = glyph_view.sy0[0]
       const sx1 = glyph_view.sx1[0]
       const sy1 = glyph_view.sy1[0]
-      const length = Math.hypot(sx1 - sx0, sy1 - sy0)
+      const length = hypot(sx1 - sx0, sy1 - sy0)
       const ux = (sx1 - sx0)/length
       const uy = (sy1 - sy0)/length
       const from_end = (distance: number) => placement == "end"
@@ -78,4 +80,30 @@ describe("Segment", () => {
     }
   }
 
+  it("should hit thick segments within half of their line width", async () => {
+    // A horizontal segment has a zero-height bounding box, so the spatial
+    // query has to reach as far as the widest line's threshold.
+    const glyph = Segment.create({line_width: {field: "line_width"}})
+    const view = await create_glyph_view(glyph, {x0: [0, 0], y0: [50, 20], x1: [100, 100], y1: [50, 20], line_width: [10, 1]})
+    const sx = (view.sx0[0] + view.sx1[0])/2
+    const sy = view.sy0[0]
+    expect(view.hit_test({type: "point", sx, sy: sy - 4})?.indices).to.be.equal([0])
+    expect(view.hit_test({type: "point", sx, sy: sy + 4.5})?.indices).to.be.equal([0])
+    expect(view.hit_test({type: "point", sx, sy: sy - 6})?.indices).to.be.equal([])
+    // Thin lines are still hit within 2px.
+    const thin = view.sy0[1]
+    expect(view.hit_test({type: "point", sx, sy: thin - 1.5})?.indices).to.be.equal([1])
+    expect(view.hit_test({type: "point", sx, sy: thin - 3})?.indices).to.be.equal([])
+  })
+
+  it("should hit segments parallel to a span within the line threshold", async () => {
+    const glyph = Segment.create({line_width: {field: "line_width"}})
+    const view = await create_glyph_view(glyph, {x0: [0, 0], y0: [50, 20], x1: [100, 100], y1: [50, 20], line_width: [10, 1]})
+    const sx = view.sx0[0]
+    const [thick, thin] = view.sy0
+    expect(view.hit_test({type: "span", direction: "v", sx, sy: thick - 4.5})?.indices).to.be.equal([0])
+    expect(view.hit_test({type: "span", direction: "v", sx, sy: thick - 6})?.indices).to.be.equal([])
+    expect(view.hit_test({type: "span", direction: "v", sx, sy: thin - 2})?.indices).to.be.equal([1])
+    expect(view.hit_test({type: "span", direction: "v", sx, sy: thin - 2.5})?.indices).to.be.equal([])
+  })
 })

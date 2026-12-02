@@ -15,6 +15,8 @@ import {MathML, TeX} from "@bokehjs/models/text/math_text"
 import {tex2svg} from "@bokehjs/models/text/mathjax"
 import type {BaseText} from "@bokehjs/models/text/base_text"
 
+const {PI} = Math
+
 describe("ScaledTickFormatter", () => {
   it("should use a BasicTickFormatter and unit style by default", () => {
     const formatter = ScaledTickFormatter.create()
@@ -29,13 +31,13 @@ describe("ScaledTickFormatter", () => {
   })
 
   it("should format symbolic multiples using the axis ticker's scale", () => {
-    const ticker = ScaledTicker.create({scale: Math.PI})
+    const ticker = ScaledTicker.create({scale: PI})
     const formatter = ScaledTickFormatter.create({
       unit: "π",
       unit_style: "symbolic",
     })
     const labels = formatter.doFormat(
-      [-Math.PI, 0, Math.PI, 2*Math.PI, 8*Math.PI],
+      [-PI, 0, PI, 2*PI, 8*PI],
       {loc: 0, ticker},
     )
 
@@ -62,23 +64,23 @@ describe("ScaledTickFormatter", () => {
   })
 
   it("should prefer a scaled axis ticker over the fallback ticker", () => {
-    const ticker = ScaledTicker.create({scale: Math.PI})
+    const ticker = ScaledTicker.create({scale: PI})
     const fallback = ScaledTicker.create({scale: 2})
     const formatter = ScaledTickFormatter.create({ticker: fallback, unit: "π"})
 
-    expect(formatter.doFormat([Math.PI], {loc: 0, ticker})).to.be.equal(["1π"])
+    expect(formatter.doFormat([PI], {loc: 0, ticker})).to.be.equal(["1π"])
   })
 
   it("should use the fallback ticker when the axis ticker isn't scaled", () => {
     const ticker = BasicTicker.create()
-    const fallback = ScaledTicker.create({scale: Math.PI})
+    const fallback = ScaledTicker.create({scale: PI})
     const formatter = ScaledTickFormatter.create({ticker: fallback, unit: "π"})
 
-    expect(formatter.doFormat([Math.PI], {loc: 0, ticker})).to.be.equal(["1π"])
+    expect(formatter.doFormat([PI], {loc: 0, ticker})).to.be.equal(["1π"])
   })
 
   it("should delegate normalized values to another formatter", () => {
-    const ticker = ScaledTicker.create({scale: Math.PI})
+    const ticker = ScaledTicker.create({scale: PI})
     const formatter = ScaledTickFormatter.create({
       ticker,
       formatter: PrintfTickFormatter.create({format: "%.1f"}),
@@ -86,18 +88,18 @@ describe("ScaledTickFormatter", () => {
       unit: "π",
     })
 
-    expect(formatter.doFormat([Math.PI/2], {loc: 0})).to.be.equal(["<0.5π"])
+    expect(formatter.doFormat([PI/2], {loc: 0})).to.be.equal(["<0.5π"])
   })
 
   it("should tolerate floating point noise when omitting one", () => {
-    const ticker = ScaledTicker.create({scale: Math.PI})
+    const ticker = ScaledTicker.create({scale: PI})
     const formatter = ScaledTickFormatter.create({ticker, unit: "π", unit_style: "symbolic"})
 
-    expect(formatter.doFormat([(1 + Number.EPSILON)*Math.PI], {loc: 0})).to.be.equal(["π"])
+    expect(formatter.doFormat([(1 + Number.EPSILON)*PI], {loc: 0})).to.be.equal(["π"])
   })
 
   it("should apply omission to the values displayed by the inner formatter", () => {
-    const ticker = ScaledTicker.create({scale: Math.PI})
+    const ticker = ScaledTicker.create({scale: PI})
     const formatter = ScaledTickFormatter.create({
       ticker,
       formatter: PrintfTickFormatter.create({format: "%.0f"}),
@@ -105,11 +107,11 @@ describe("ScaledTickFormatter", () => {
       unit_style: "symbolic",
     })
 
-    expect(formatter.doFormat([1e-17*Math.PI, 0.9*Math.PI], {loc: 0})).to.be.equal(["0", "π"])
+    expect(formatter.doFormat([1e-17*PI, 0.9*PI], {loc: 0})).to.be.equal(["0", "π"])
   })
 
   it("should use the inner formatter's minus sign", () => {
-    const ticker = ScaledTicker.create({scale: Math.PI})
+    const ticker = ScaledTicker.create({scale: PI})
     const formatter = ScaledTickFormatter.create({
       ticker,
       formatter: PrintfTickFormatter.create({format: "%.0f"}),
@@ -117,11 +119,11 @@ describe("ScaledTickFormatter", () => {
       unit_style: "symbolic",
     })
 
-    expect(formatter.doFormat([-Math.PI, -2*Math.PI], {loc: 0})).to.be.equal(["-π", "-2π"])
+    expect(formatter.doFormat([-PI, -2*PI], {loc: 0})).to.be.equal(["-π", "-2π"])
   })
 
   it("should display small rational coefficients as fractions", () => {
-    const ticker = ScaledTicker.create({scale: Math.PI})
+    const ticker = ScaledTicker.create({scale: PI})
     const formatter = ScaledTickFormatter.create({
       ticker,
       formatter: PrintfTickFormatter.create({format: "%.3f"}),
@@ -132,7 +134,7 @@ describe("ScaledTickFormatter", () => {
     })
 
     const labels = formatter.doFormat(
-      [Math.PI/4, Math.PI/2, 3*Math.PI/4, -Math.PI/4],
+      [PI/4, PI/2, 3*PI/4, -PI/4],
       {loc: 0},
     )
     expect(labels).to.be.equal(["π/4", "π/2", "3π/4", "-π/4"])
@@ -140,7 +142,7 @@ describe("ScaledTickFormatter", () => {
 
   it("should allow for normalization error from large origins when detecting fractions", () => {
     const origin = 1_700_000_000
-    const scale = Math.PI
+    const scale = PI
     const ticker = ScaledTicker.create({scale, origin})
     const formatter = ScaledTickFormatter.create({
       ticker,
@@ -155,7 +157,7 @@ describe("ScaledTickFormatter", () => {
   })
 
   it("should use fractions only when every tick can be represented", () => {
-    const ticker = ScaledTicker.create({scale: Math.PI})
+    const ticker = ScaledTicker.create({scale: PI})
     const formatter = ScaledTickFormatter.create({
       ticker,
       formatter: PrintfTickFormatter.create({format: "%.3f"}),
@@ -165,12 +167,12 @@ describe("ScaledTickFormatter", () => {
       max_denominator: 8,
     })
 
-    const labels = formatter.doFormat([3*Math.PI/8, 9*Math.PI/16], {loc: 0})
+    const labels = formatter.doFormat([3*PI/8, 9*PI/16], {loc: 0})
     expect(labels).to.be.equal(["0.375π", "0.563π"])
   })
 
   it("should place literal units after fractions", () => {
-    const ticker = ScaledTicker.create({scale: Math.PI/180})
+    const ticker = ScaledTicker.create({scale: PI/180})
     const formatter = ScaledTickFormatter.create({
       ticker,
       unit: "°",
@@ -178,7 +180,7 @@ describe("ScaledTickFormatter", () => {
       max_denominator: 2,
     })
 
-    expect(formatter.doFormat([Math.PI/360], {loc: 0})).to.be.equal(["1/2°"])
+    expect(formatter.doFormat([PI/360], {loc: 0})).to.be.equal(["1/2°"])
   })
 
   it("should preserve numeric coefficients when symbolic style has no unit", () => {
@@ -328,7 +330,7 @@ describe("ScaledTickFormatter", () => {
   })
 
   it("should propagate changes from the inner formatter and fallback ticker", () => {
-    const ticker = ScaledTicker.create({scale: Math.PI})
+    const ticker = ScaledTicker.create({scale: PI})
     const inner = PrintfTickFormatter.create({format: "%.1f"})
     const formatter = ScaledTickFormatter.create({ticker, formatter: inner})
     let changes = 0

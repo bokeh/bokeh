@@ -1,6 +1,8 @@
 import Bokeh from "/static/js/bokeh.esm.js"
 import "/static/js/bokeh-api.esm.js"
 
+const {cos, PI, sin} = Math
+
 export namespace WebBrowserMarketShare {
   import plt = Bokeh.Plotting
   const {zip, unzip, sum, cumsum} = Bokeh.LinAlg
@@ -9,11 +11,11 @@ export namespace WebBrowserMarketShare {
   Bokeh.logger.info(`Bokeh ${Bokeh.version}`)
 
   function to_cartesian(r: number, alpha: number): [number, number] {
-    return [r*Math.cos(alpha), r*Math.sin(alpha)]
+    return [r*cos(alpha), r*sin(alpha)]
   }
 
   function to_radians(x: number) {
-    return 2*Math.PI*(x/100)
+    return 2*PI*(x/100)
   }
 
   function read_csv_from(id: string) {
