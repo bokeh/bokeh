@@ -31,6 +31,16 @@ export class AutocompleteInputView extends TextInputView {
   protected readonly _completions = signal<string[]>([])
   protected readonly _hover_index = signal<number>(0)
 
+  override connect_signals(): void {
+    super.connect_signals()
+
+    this.effect(() => {
+      if (this.is_disabled.value) {
+        this._open.value = false
+      }
+    })
+  }
+
   override stylesheets(): StyleSheetLike[] {
     return [...super.stylesheets(), dropdown_css.default]
   }
@@ -107,6 +117,9 @@ export class AutocompleteInputView extends TextInputView {
   }
 
   protected _select(text: string): void {
+    if (this.is_disabled.peek()) {
+      return
+    }
     this.model.value = text
     this.input_ref.current?.focus()
     this._hide_menu()

@@ -62,6 +62,16 @@ export class PaletteSelectView extends InputWidgetView {
     return this._open.peek()
   }
 
+  override connect_signals(): void {
+    super.connect_signals()
+
+    this.effect(() => {
+      if (this.is_disabled.value) {
+        this._open.value = false
+      }
+    })
+  }
+
   override stylesheets(): StyleSheetLike[] {
     return [...super.stylesheets(), palette_select_css.default, panes_css.default, icons_css.default]
   }
@@ -216,6 +226,9 @@ export class PaletteSelectView extends InputWidgetView {
   }
 
   select(item: Item): void {
+    if (this.is_disabled.peek()) {
+      return
+    }
     this.hide()
     const [name] = item
     this.model.value = name
