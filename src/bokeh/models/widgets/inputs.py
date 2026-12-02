@@ -352,15 +352,14 @@ class TextLikeInput(InputWidget):
     Change events are triggered whenever <enter> is pressed.
     """)
 
-    # TODO unify naming convention with sliders' value_throttled or better yet
-    # remove this and replace it with keystroke event. If it stays, then it has
-    # to be changed to readonly property. Events are more efficient for this,
-    # because they are only delivered when subscribed.
-    value_input = String(default="", help="""
-    Initial or current value.
+    # TODO replace this with callback policies on ``value`` (like sliders) or
+    # with a keystroke event. Both are more efficient, because they are only
+    # delivered when subscribed.
+    value_input = Readonly(String, default="", help="""
+    Current text of the input, as it's being typed.
 
     Change events are triggered whenever any update happens, i.e. on every
-    keypress.
+    keypress. This property is set by the widget and can't be modified.
     """)
 
     placeholder = String(default="", help="""

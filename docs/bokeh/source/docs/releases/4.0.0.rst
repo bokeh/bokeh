@@ -419,6 +419,9 @@ API changes
   ignoring case, instead of fuzzy matching.
 * ``NumericInput`` warns about invalid bounds (``low > high``) instead of
   raising an error, and keeps ``value`` within bounds even when not displayed.
+* ``value_input`` of text inputs (e.g. :class:`~bokeh.models.TextInput`) is
+  read-only. It's set by the widget as the user types and can't be assigned.
+  Set ``value`` to change the displayed text.
 * In BokehJS, input widgets render with virtual DOM (:bokeh-pull:`15025`).
   This only affects extensions and custom stylesheets:
 

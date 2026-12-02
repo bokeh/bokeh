@@ -27,7 +27,7 @@ export class TextLikeInput extends InputWidget {
   static {
     this.define<TextLikeInput.Props>(({Int, Str, Nullable}) => ({
       value:       [ Str, "" ],
-      value_input: [ Str, "" ],
+      value_input: [ Str, "", {readonly: true} ],
       placeholder: [ Str, "" ],
       max_length:  [ Nullable(Int), null ],
     }))

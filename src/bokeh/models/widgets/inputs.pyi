@@ -137,7 +137,6 @@ class LightDark(Switch):
 
 class _TextLikeInputInit(_InputWidgetInit, total=False):
     value: str
-    value_input: str
     placeholder: str
     max_length: int | None
 
@@ -145,8 +144,10 @@ class TextLikeInput(InputWidget):
     @abstractmethod
     def __init__(self, **kwargs: Unpack[_TextLikeInputInit]) -> None: ...
 
+    @property
+    def value_input(self) -> str: ...
+
     value: str = ...
-    value_input: str = ...
     placeholder: str = ...
     max_length: int | None = ...
 

@@ -3,6 +3,7 @@ import {display} from "#framework/layouts"
 
 import {TextInput} from "@bokehjs/models/widgets"
 import {ValueSubmit} from "@bokehjs/core/bokeh_events"
+import {paint} from "@bokehjs/core/util/defer"
 
 describe("TextInput", () => {
   it("should support ValueSubmit event", async () => {
@@ -32,5 +33,25 @@ describe("TextInput", () => {
     expect(values).to.be.equal(["", "", "", "abc"])
     enter()
     expect(values).to.be.equal(["", "", "", "abc", "abc"])
+  })
+
+  it("should update value_input when typing and value when committing", async () => {
+    const input = TextInput.create({value: "committed"})
+    const {view} = await display(input, [250, 50])
+    const input_el = view.shadow_el.querySelector("input")!
+    expect(input_el.value).to.be.equal("committed")
+
+    input_el.value = "draft"
+    input_el.dispatchEvent(new Event("input"))
+    expect(input.value_input).to.be.equal("draft")
+    expect(input.value).to.be.equal("committed")
+
+    input_el.dispatchEvent(new Event("change"))
+    expect(input.value).to.be.equal("draft")
+
+    // preact applies signal-bound props in the next animation frame
+    input.value = "final"
+    await paint()
+    expect(input_el.value).to.be.equal("final")
   })
 })
