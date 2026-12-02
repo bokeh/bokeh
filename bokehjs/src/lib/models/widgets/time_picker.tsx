@@ -1,99 +1,85 @@
-import type {FlatpickrOptions} from "../../external/flatpickr"
-
 import {PickerBase, PickerBaseView} from "./picker_base"
 import {Str, Float, Or} from "core/kinds"
 import type {Infer} from "core/kinds"
 import {Clock} from "core/enums"
 import type * as p from "core/properties"
-import {assert} from "core/util/assert"
+import type {VNode} from "core/vdom"
+import type {Time} from "core/util/calendar"
+import {to_time, time} from "core/util/calendar"
+import {TimeEditor, calendar_css} from "core/util/calendar_view"
+import {format_date, parse_date} from "../../external/flatpickr"
+
+import {computed} from "@preact/signals"
 
 export type TimeLike = Infer<typeof TimeLike>
 export const TimeLike = Or(Str, Float)
 
+/** Format of times in the model's value. */
+const value_format = "H:i:S"
+
+function to_date({hour, minute, second}: Time): Date {
+  return new Date(2000, 0, 1, hour, minute, second)
+}
+
 export class TimePickerView extends PickerBaseView {
-  declare model: TimePicker
+  declare readonly model: TimePicker
+  declare readonly signals: p.SignalsOf<TimePicker.Props>
+  declare readonly values: TimePicker.Attrs
 
-  protected _format_time(date: Date): string {
-    const {picker} = this
-    return picker.formatDate(date, picker.config.dateFormat)
+  /** The picked time, parsed from the model's value. */
+  readonly time = computed<Time | null>(() => {
+    const {value} = this.values
+    return value != null ? this._to_time(value) : null
+  })
+
+  protected _to_time(value: TimeLike): Time | null {
+    const date = parse_date(value, value_format)
+    return date != null ? to_time(date) : null
   }
 
-  override connect_signals(): void {
-    super.connect_signals()
-
-    const {
-      value, min_time, max_time, time_format, hour_increment,
-      minute_increment, second_increment, seconds, clock,
-    } = this.model.properties
-
-    this.connect(value.change, () => {
-      const {value} = this.model
-      if (value != null) {
-        this.picker.setDate(value)
-      } else {
-        this.picker.clear()
-      }
-    })
-    this.connect(min_time.change, () => this.picker.set("minTime", this.model.min_time))
-    this.connect(max_time.change, () => this.picker.set("maxTime", this.model.max_time))
-    this.connect(time_format.change, () => this.picker.set("altFormat", this.model.time_format))
-    this.connect(hour_increment.change, () => this.picker.set("hourIncrement", this.model.hour_increment))
-    this.connect(minute_increment.change, () => this.picker.set("minuteIncrement", this.model.minute_increment))
-    this.connect(second_increment.change, () => this._update_second_increment())
-    this.connect(seconds.change, () => this.picker.set("enableSeconds", this.model.seconds))
-    this.connect(clock.change, () => this.picker.set("time_24hr", this.model.clock == "24h"))
+  protected _format_value(): string {
+    const time = this.time.value
+    return time != null ? format_date(to_date(time), this.values.time_format) : ""
   }
 
-  protected override get flatpickr_options(): FlatpickrOptions {
-    const {value, min_time, max_time, time_format, hour_increment, minute_increment, seconds, clock} = this.model
-
-    const options = super.flatpickr_options
-
-    options.enableTime = true
-    options.noCalendar = true
-
-    options.altInput = true
-    options.altFormat = time_format
-    options.dateFormat = "H:i:S"
-
-    options.hourIncrement = hour_increment
-    options.minuteIncrement = minute_increment
-    options.enableSeconds = seconds
-    options.time_24hr = clock == "24h"
-
-    if (value != null) {
-      options.defaultDate = value
+  protected _parse_value(text: string): boolean {
+    if (text == "") {
+      this.model.value = null
+      return true
     }
-    if (min_time != null) {
-      options.minTime = min_time
+    const date = parse_date(text, this.values.time_format)
+    const time = date != null ? to_time(date) : null
+    if (time == null) {
+      return false
     }
-    if (max_time != null) {
-      options.maxTime = max_time
-    }
-
-    return options
+    this._set_time(time)
+    return true
   }
 
-  protected override _build_picker(host: HTMLElement): void {
-    super._build_picker(host)
-    this._update_second_increment()
+  protected _set_time(time: Time): void {
+    this.model.value = format_date(to_date(time), value_format)
   }
 
-  protected _update_second_increment(): void {
-    const {second_increment} = this.model
-    this.picker.secondElement?.setAttribute("step", second_increment.toString())
-  }
-
-  protected _on_change(selected: Date[]): void {
-    assert(selected.length <= 1)
-    this.model.value = (() => {
-      if (selected.length == 0) {
-        return null
-      } else {
-        const [datetime] = selected
-        return this._format_time(datetime)
-      }
-    })()
+  protected _controls(): VNode {
+    const {seconds, clock, hour_increment, minute_increment, second_increment, min_time, max_time} = this.values
+    const min = min_time != null ? this._to_time(min_time) : null
+    const max = max_time != null ? this._to_time(max_time) : null
+    return (
+      <div class={calendar_css.picker}>
+        <TimeEditor
+          value={this.time.value ?? min ?? time(12, 0, 0)}
+          on_change={(time) => this._set_time(time)}
+          seconds={seconds}
+          clock={clock}
+          hour_increment={hour_increment}
+          minute_increment={minute_increment}
+          second_increment={second_increment}
+          min_time={min}
+          max_time={max}
+          disabled={this.is_disabled.value}
+        />
+      </div>
+    )
   }
 }
 
