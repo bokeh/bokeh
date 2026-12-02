@@ -2,7 +2,7 @@ import type {HasProps, HasPropsFactory} from "../core/has_props"
 import type {Color, Arrayable} from "../core/types"
 import type {Vector} from "../core/vectorization"
 import {isVectorized} from "../core/vectorization"
-import {isArrayableOf, isNumber, isPlainObject} from "../core/util/types"
+import {isArrayableOf, isNumber, isPlainObject, isString} from "../core/util/types"
 import type {VectorSpec, ScalarSpec, ColorSpec, UnitsSpec, Property} from "../core/properties"
 import type {Dimension, RenderLevel} from "../core/enums"
 import {is_NDArray} from "core/util/ndarray"
@@ -363,7 +363,7 @@ export abstract class GlyphAPI {
     const {x, y, u, v, scale = 1, ...options} = args.length == 1 ? args[0] :
       {x: args[0], y: args[1], u: args[2], v: args[3], ...args[4]}
     if (options.source != null) {
-      if (typeof x != "string" || typeof y != "string" || typeof u != "string" || typeof v != "string") {
+      if (!isString(x) || !isString(y) || !isString(u) || !isString(v)) {
         throw new Error("x, y, u, and v must be column names when a source is supplied")
       }
       const endpoint = (origin: string, component: string) => ({
