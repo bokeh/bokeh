@@ -181,6 +181,7 @@ export class StringEditorView extends CellEditorView {
     })
     this.inputEl.focus()
     this.inputEl.select()
+    void this._refresh_completions()
   }
 
   override remove(): void {
