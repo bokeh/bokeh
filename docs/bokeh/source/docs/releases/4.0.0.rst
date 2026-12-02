@@ -91,6 +91,11 @@ New features
   their labels and grid lines at the same location are hovered over together,
   across all axes and grids along the same dimension and using the same
   ranges (:bokeh-issue:`15872`).
+* Added ``axis_label_correction_policy`` to :class:`~bokeh.models.Axis` to
+  enable user control over the correction mode on tick labels. The knew default
+  value ``"auto"`` won't correct rotated tick labels which are not ``"horizontal"``
+  or ``"vertical"`` to the axis. For other angels the visual output can differ to
+  older versions. To keep the old behavior use the mode `"always"` (:bokeh-issue:`14333`).
 
 * Added ``figure.quiver()`` for plotting vector fields from positions and
   vector components (:bokeh-issue:`15522`).
