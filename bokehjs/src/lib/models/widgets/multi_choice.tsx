@@ -178,6 +178,7 @@ export class MultiChoiceView extends InputWidgetView {
     const active_index = this._active_index.value
     const active_item = open ? this.menu_items.value[active_index] as MenuItem | undefined : undefined
     const has_message = this.menu_message.value != null
+    const described_by = [this.described_by, has_message ? this._message_id : undefined].filter((id) => id != null)
     return (
       <input
         ref={this._search_ref}
@@ -189,7 +190,7 @@ export class MultiChoiceView extends InputWidgetView {
         aria-expanded={open}
         aria-controls={this._menu_id}
         aria-activedescendant={active_item != null ? this._option_id(active_index) : undefined}
-        aria-describedby={has_message ? this._message_id : undefined}
+        aria-describedby={described_by.length != 0 ? described_by.join(" ") : undefined}
         autocomplete="off"
         disabled={disabled}
         value={this._search.value}

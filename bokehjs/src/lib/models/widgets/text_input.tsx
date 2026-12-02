@@ -21,6 +21,7 @@ export class TextInputView extends TextLikeInputView {
         <input
           type="text"
           id={this.input_id}
+          aria-describedby={this.described_by}
           class={inputs_css.input}
           disabled={disabled}
           value={value}

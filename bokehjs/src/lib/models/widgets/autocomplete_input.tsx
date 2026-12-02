@@ -40,6 +40,28 @@ export class AutocompleteInputView extends TextInputView {
         this._open.value = false
       }
     })
+
+    // Set imperatively, because re-rendering the input would reset its value
+    // to the last committed value (see `_menu()`).
+    this.effect(() => {
+      const open = this._open.value
+      const active = open && this._completions.value.length != 0 ? this._option_id(this._hover_index.value) : null
+      const input_el = this.input_ref.current
+      if (input_el != null) {
+        input_el.setAttribute("aria-expanded", `${open}`)
+        if (active != null) {
+          input_el.setAttribute("aria-activedescendant", active)
+        } else {
+          input_el.removeAttribute("aria-activedescendant")
+        }
+      }
+    })
+  }
+
+  protected readonly _menu_id = "menu"
+
+  protected _option_id(index: number): string {
+    return `option-${index}`
   }
 
   override stylesheets(): StyleSheetLike[] {
@@ -58,6 +80,12 @@ export class AutocompleteInputView extends TextInputView {
           ref={this.input_ref}
           type="text"
           id={this.input_id}
+          aria-describedby={this.described_by}
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={false}
+          aria-controls={this._menu_id}
+          autocomplete="off"
           class={inputs_css.input}
           disabled={disabled}
           value={value}
@@ -87,9 +115,14 @@ export class AutocompleteInputView extends TextInputView {
         ignore={this.el}
         placement="auto"
         class={dropdown_css.menu}
+        id={this._menu_id}
+        role="listbox"
       >
         {completions.map((text, i) => (
           <div
+            id={this._option_id(i)}
+            role="option"
+            aria-selected={i == hover_index}
             class={cls(i == hover_index ? dropdown_css.active : null)}
             onClick={() => this._select(text)}
             onMouseOver={() => this._bump_hover(i)}

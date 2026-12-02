@@ -61,4 +61,40 @@ describe("AutocompleteInput", () => {
     expect(obj.value).to.be.equal("apricot")
     expect(values).to.be.equal(["apricot"])
   })
+
+  it("should expose itself as a combobox controlling a listbox of completions", async () => {
+    const completions = ["apple", "apricot", "avocado"]
+    const obj = AutocompleteInput.create({completions, min_characters: 1})
+    const {view} = await display(obj, [500, 300])
+
+    const input_el = view.shadow_el.querySelector<HTMLInputElement>("input")
+    expect_not_null(input_el)
+    expect(input_el.getAttribute("role")).to.be.equal("combobox")
+    expect(input_el.getAttribute("aria-expanded")).to.be.equal("false")
+    expect(input_el.getAttribute("aria-activedescendant")).to.be.null
+
+    async function type(value: string, key: string) {
+      expect_not_null(input_el)
+      input_el.value = value
+      input_el.dispatchEvent(new KeyboardEvent("keyup", {key, bubbles: true}))
+      await view.ready
+    }
+
+    await type("a", "a")
+    expect(input_el.getAttribute("aria-expanded")).to.be.equal("true")
+    const menu_el = view.shadow_el.getElementById(input_el.getAttribute("aria-controls") ?? "")
+    expect_not_null(menu_el)
+    expect(menu_el.getAttribute("role")).to.be.equal("listbox")
+    const option_els = () => [...menu_el.querySelectorAll("[role=option]")]
+    expect(option_els().length).to.be.equal(3)
+    expect(input_el.getAttribute("aria-activedescendant")).to.be.equal(option_els()[0].id)
+
+    await type("a", "ArrowDown")
+    expect(input_el.getAttribute("aria-activedescendant")).to.be.equal(option_els()[1].id)
+    expect(option_els().map((el) => el.getAttribute("aria-selected"))).to.be.equal(["false", "true", "false"])
+
+    await type("a", "Escape")
+    expect(input_el.getAttribute("aria-expanded")).to.be.equal("false")
+    expect(input_el.getAttribute("aria-activedescendant")).to.be.null
+  })
 })

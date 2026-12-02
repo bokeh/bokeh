@@ -41,6 +41,7 @@ export class TextAreaInputView extends TextLikeInputView {
       <InputLayout>
         <textarea
           id={this.input_id}
+          aria-describedby={this.described_by}
           class={inputs_css.input}
           disabled={disabled}
           value={value}

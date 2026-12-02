@@ -35,6 +35,7 @@ export class PasswordInputView extends TextInputView {
         <input
           type={unprotected ? "text" : "password"}
           id={this.input_id}
+          aria-describedby={this.described_by}
           class={inputs_css.input}
           disabled={disabled}
           value={value}
@@ -44,7 +45,15 @@ export class PasswordInputView extends TextInputView {
           onChange={(event) => this.model.value = event.currentTarget.value}
           onInput={(event) => this.model.value_input = event.currentTarget.value}
         />
-        <button type="button" class={password_input_css.toggle} disabled={disabled} onClick={this._toggle_click}>
+        <button
+          type="button"
+          class={password_input_css.toggle}
+          aria-label="Show password"
+          aria-pressed={unprotected}
+          aria-controls={this.input_id}
+          disabled={disabled}
+          onClick={this._toggle_click}
+        >
           <div class={password_input_css.icon}></div>
         </button>
       </InputLayout>

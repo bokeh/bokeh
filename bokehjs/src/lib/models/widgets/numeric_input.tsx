@@ -65,6 +65,7 @@ export class NumericInputView extends InputWidgetView {
           ref={this.input_ref}
           type="text"
           id={this.input_id}
+          aria-describedby={this.described_by}
           class={inputs_css.input}
           name={name ?? undefined}
           disabled={disabled}

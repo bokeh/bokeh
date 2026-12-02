@@ -31,4 +31,31 @@ describe("PaletteSelect", () => {
     await view.ready
     expect(view.is_open).to.be.false
   })
+
+  it("should expose itself as a combobox controlling a listbox of palettes", async () => {
+    const obj = PaletteSelect.create({value: "a", items, title: "Palette", description: "Some description"})
+    const {view} = await display(obj, null)
+
+    const input_el = view.input_el
+    expect(input_el.getAttribute("role")).to.be.equal("combobox")
+    expect(input_el.getAttribute("aria-expanded")).to.be.equal("false")
+    const label_el = view.shadow_el.getElementById(input_el.getAttribute("aria-labelledby") ?? "")
+    expect_not_null(label_el)
+    expect(label_el.tagName).to.be.equal("LABEL")
+    expect(view.shadow_el.getElementById(input_el.getAttribute("aria-describedby") ?? "")?.textContent).to.be.equal("Some description")
+
+    const pane_el = view.shadow_el.getElementById(input_el.getAttribute("aria-controls") ?? "")
+    expect_not_null(pane_el)
+    expect(pane_el.getAttribute("role")).to.be.equal("listbox")
+    const option_els = [...pane_el.querySelectorAll("[role=option]")]
+    expect(option_els.map((el) => el.getAttribute("aria-selected"))).to.be.equal(["true", "false"])
+
+    view.toggle()
+    await view.ready
+    expect(input_el.getAttribute("aria-expanded")).to.be.equal("true")
+
+    obj.disabled = true
+    await view.ready
+    expect(input_el.getAttribute("aria-disabled")).to.be.equal("true")
+  })
 })

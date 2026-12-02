@@ -191,4 +191,12 @@ describe("NumericInput's input filtering", () => {
     input.dispatchEvent(new Event("input"))
     expect(input.value).to.be.equal("5")
   })
+
+  it("should label its buttons and keep them out of the tab order", async () => {
+    const obj = Spinner.create({value: 1})
+    const {view} = await display(obj, null)
+    const buttons = [...view.shadow_el.querySelectorAll("button")]
+    expect(buttons.map((el) => el.getAttribute("aria-label"))).to.be.equal(["Increment", "Decrement"])
+    expect(buttons.map((el) => el.tabIndex)).to.be.equal([-1, -1])
+  })
 })

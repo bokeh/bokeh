@@ -40,6 +40,32 @@ export abstract class InputWidgetView extends WidgetView {
    */
   protected readonly input_id = "input"
 
+  /**
+   * The `id` of title's `<label>`.
+   */
+  protected readonly title_id = "title"
+
+  /**
+   * The `id` of the (hidden) text of a plain text description.
+   */
+  protected readonly description_id = "description"
+
+  /**
+   * The value of `aria-labelledby` of the primary input element. Only needed
+   * when it isn't labelable (e.g. a `<div>`), otherwise `<label for>` names it.
+   */
+  protected get labelled_by(): string | undefined {
+    return this.computed_title.value != null ? this.title_id : undefined
+  }
+
+  /**
+   * The value of `aria-describedby` of the primary input element, i.e. the
+   * plain text description, if any.
+   */
+  protected get described_by(): string | undefined {
+    return isString(this.computed_description.value) ? this.description_id : undefined
+  }
+
   override _children_views(): ChildView[] {
     const title = this.computed_title.value
     const description = this.computed_description.value
@@ -199,6 +225,8 @@ export abstract class InputWidgetView extends WidgetView {
       return (
         <div class={inputs_css.description} ref={this._description_ref} title={description}>
           <div class={inputs_css.icon}/>
+          {/* referenced by `described_by`; hidden, so it isn't a part of title's text */}
+          <span id={this.description_id} hidden>{description}</span>
         </div>
       )
     } else {
@@ -223,7 +251,7 @@ export abstract class InputWidgetView extends WidgetView {
     const description_el = this._description_icon()
     if (title != null || description_el != null) {
       const title_el = title instanceof View ? <ViewSlot view={title}/> : title
-      return <label for={this.input_id}>{title_el}{description_el}</label>
+      return <label id={this.title_id} for={this.input_id}>{title_el}{description_el}</label>
     } else {
       return null
     }

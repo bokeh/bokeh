@@ -167,6 +167,7 @@ export class FileInputView extends InputWidgetView {
             ref={this.input_ref}
             type="file"
             id={this.input_id}
+            aria-describedby={this.described_by}
             class={cls(inputs_css.input, file_input_css.native)}
             name={name ?? undefined}
             disabled={disabled}

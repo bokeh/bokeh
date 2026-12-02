@@ -117,6 +117,7 @@ export class SelectView extends InputWidgetView {
       <InputLayout>
         <select
           id={this.input_id}
+          aria-describedby={this.described_by}
           class={inputs_css.input}
           name={name ?? undefined}
           disabled={disabled}

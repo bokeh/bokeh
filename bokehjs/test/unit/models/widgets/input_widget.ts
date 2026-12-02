@@ -82,6 +82,14 @@ describe("InputWidgetView", () => {
         expect(["INPUT", "SELECT", "TEXTAREA"].includes(input.tagName)).to.be.true
       })
 
+      it("should describe the input element with a string description", async () => {
+        const {view} = await display(create({title: "Some title", description: "Some description"}), [400, 200])
+        const input = view.shadow_el.getElementById("input")
+        expect_not_null(input)
+        const ids = input.getAttribute("aria-describedby")?.split(" ") ?? []
+        expect(ids.map((id) => view.shadow_el.getElementById(id)?.textContent)).to.be.equal(["Some description"])
+      })
+
       it("should be disabled when any of its ancestors is disabled", async () => {
         const widget = create({})
         const inner = Column.create({children: [widget]})

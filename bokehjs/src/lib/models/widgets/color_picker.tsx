@@ -20,6 +20,7 @@ export class ColorPickerView extends InputWidgetView {
         <input
           type="color"
           id={this.input_id}
+          aria-describedby={this.described_by}
           class={inputs_css.input}
           name={name ?? undefined}
           disabled={disabled}

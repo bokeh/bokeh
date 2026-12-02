@@ -103,8 +103,10 @@ export class PaletteSelectView extends InputWidgetView {
     return entry != null ? this._render_item(entry) : null
   }
 
+  protected readonly _pane_id = "pane"
+
   protected _pane(): VNode {
-    const {items} = this.values
+    const {items, value} = this.values
     this._item_els = items.map(() => null)
 
     return (
@@ -114,10 +116,14 @@ export class PaletteSelectView extends InputWidgetView {
         ignore={this.el}
         placement="auto"
         class={cls(panes_css.drop_pane, palette_select_css.pane)}
+        id={this._pane_id}
+        role="listbox"
       >
         {items.map((item, i) => (
           <div
             class={palette_select_css.item}
+            role="option"
+            aria-selected={item[0] == value}
             tabIndex={0}
             ref={(el) => { this._item_els[i] = el }}
             onPointerUp={() => this.select(item)}
@@ -140,6 +146,13 @@ export class PaletteSelectView extends InputWidgetView {
           ref={this._input_ref}
           id={this.input_id}
           class={cls(inputs_css.input, palette_select_css.value_input, disabled ? inputs_css.disabled : null)}
+          role="combobox"
+          aria-haspopup="listbox"
+          aria-expanded={this._open.value}
+          aria-controls={this._pane_id}
+          aria-labelledby={this.labelled_by}
+          aria-describedby={this.described_by}
+          aria-disabled={disabled}
           tabIndex={disabled ? undefined : 0}
           onPointerUp={this._input_pointer_up}
           onKeyUp={this._input_key_up}
