@@ -433,6 +433,10 @@ API changes
     ``_input_layout()`` to render the title, the description and a box with
     prefix and suffix, in place of ``render()``, ``input_el``, ``title_el``
     and ``group_el``. See ``examples/advanced/extensions/ion_range_slider.ts``.
+  - Parts of the layout (e.g. ``_input_layout()`` and ``_title_el()``) are
+    function components bound to the view with ``@bind`` (from
+    ``core/class``). Overrides of such methods have to be decorated with
+    ``@bind`` as well, otherwise they lose their ``this`` when rendered.
   - Input boxes consist of ``.bk-outer``, ``.bk-prefix``, ``.bk-inner`` and
     ``.bk-suffix`` elements, and ``.bk-input`` no longer has a border or a
     background, so style the box via ``.bk-outer``.

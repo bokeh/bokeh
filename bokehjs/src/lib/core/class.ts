@@ -22,7 +22,30 @@ export function extend(ctor: Function & {prototype: any}, ...mixins: Array<Funct
 }
 
 /**
- * Use it like `@bind protected _event_handler(event: SomeEvent) { ... }`.
+ * Binds a method to the instance it's accessed on, e.g.:
+ *
+ * ```ts
+ * @bind
+ * protected _event_handler(event: SomeEvent): void { ... }
+ * ```
+ *
+ * Use it for methods that are passed around unbound, i.e.:
+ *
+ * - callbacks that have to be removed later, e.g. with `removeEventListener()`
+ *   or `model.remove_on_event()`, which requires the same function,
+ * - function components used in virtual DOM, e.g. `const Title = this._title_el`
+ *   and `<Title/>`, because preact calls them with its own `this` and compares
+ *   them by identity, so a new function on each render would remount them.
+ *
+ * The bound method is created on the first access and cached on the instance,
+ * so that `this.method === this.method`. The cached property is read-only, so
+ * the method can't be reassigned on the instance afterwards.
+ *
+ * When overriding a bound method, decorate the override with `@bind` as well.
+ * Otherwise the override is an ordinary method, which loses its `this` when
+ * passed around unbound. The overridden method can be called as usual with
+ * `super.method(...)`. Accessing it unbound via `super.method` gives a new
+ * bound function on each access, so store it if its identity matters.
  */
 export const bind = (target: object, key: string, descriptor: PropertyDescriptor): PropertyDescriptor => {
   const method = descriptor.value
