@@ -1,0 +1,230 @@
+import type {Day, SelectionMode, Weekday, Time, TimeUnit, Meridiem} from "./calendar"
+import {
+  month_grid, weekdays, to_date, today, add_months, is_equal, is_selected,
+  compare, select, navigate, to_iso, step_time, clamp_time, to_12h, from_12h,
+} from "./calendar"
+import {cls} from "../vdom"
+import * as calendar_css from "styles/calendar.css"
+
+import type {VNode, TargetedKeyboardEvent} from "preact"
+import {useEffect, useRef, useState} from "preact/hooks"
+
+export {calendar_css}
+
+export type CalendarProps = {
+  /** How days are selected. */
+  mode: SelectionMode
+  /**
+   * Selected days. In range mode, an incomplete range has one day and a
+   * complete range two (possibly equal) days.
+   */
+  selection: readonly Day[]
+  /** Called with the new selection when the user picks a day. */
+  on_select: (selection: Day[]) => void
+  /** Whether a day can be selected, e.g. given `min_date` and `max_date`. */
+  is_selectable?: (date: Day) => boolean
+  /** The first day of the week, 0 (default) is Sunday. */
+  first_weekday?: Weekday
+  /** Locale of month and weekday names. Defaults to `"en-US"`. */
+  locale?: string
+  /** The day that is initially shown and focused, if nothing is selected. */
+  initial_date?: Day
+}
+
+/**
+ * A month view of days with navigation between months, which allows picking
+ * a day, a range of days or multiple days.
+ */
+export function Calendar(props: CalendarProps): VNode {
+  const {mode, selection, on_select, is_selectable = () => true, first_weekday = 0, locale = "en-US"} = props
+
+  // The focused day determines which month is shown.
+  const [focused, set_focused] = useState<Day>(() => selection.length != 0 ? selection[0] : props.initial_date ?? today())
+  // Whether the focus should be moved to the focused day's button (after keyboard navigation).
+  const move_focus = useRef(false)
+  const grid_ref = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (move_focus.current) {
+      move_focus.current = false
+      grid_ref.current?.querySelector<HTMLElement>("[tabindex='0']")?.focus()
+    }
+  })
+
+  const {year, month} = focused
+  const month_name = new Intl.DateTimeFormat(locale, {month: "long", year: "numeric"}).format(to_date({year, month, day: 1}))
+  const weekday_name = new Intl.DateTimeFormat(locale, {weekday: "short"})
+  const day_name = new Intl.DateTimeFormat(locale, {dateStyle: "full"})
+  const current = today()
+
+  // A sunday, so that `weekday` can be used as an offset.
+  const weekday_names = weekdays(first_weekday).map((weekday) => weekday_name.format(to_date({year: 2023, month: 1, day: 1 + weekday})))
+
+  const pick = (date: Day) => {
+    if (is_selectable(date)) {
+      set_focused(date)
+      on_select(select(mode, selection, date))
+    }
+  }
+
+  // functional update, so that quick successive clicks aren't lost
+  const go_to_month = (n: number) => set_focused((date) => add_months(date, n))
+
+  const on_key_down = (event: TargetedKeyboardEvent<HTMLDivElement>) => {
+    if (event.key == "Enter" || event.key == " ") {
+      event.preventDefault()
+      pick(focused)
+      return
+    }
+    const date = navigate(focused, event.key, {shift: event.shiftKey, first_weekday})
+    if (date != null) {
+      event.preventDefault()
+      move_focus.current = true
+      set_focused(date)
+    }
+  }
+
+  const range = mode == "range" && selection.length == 2 ? selection : null
+
+  return (
+    <div class={calendar_css.calendar}>
+      <div class={calendar_css.header}>
+        <button type="button" class={cls(calendar_css.nav, calendar_css.prev)} aria-label="Previous month" onClick={() => go_to_month(-1)}/>
+        <div class={calendar_css.month} aria-live="polite">{month_name}</div>
+        <button type="button" class={cls(calendar_css.nav, calendar_css.next)} aria-label="Next month" onClick={() => go_to_month(1)}/>
+      </div>
+      <div class={calendar_css.weekdays} aria-hidden="true">
+        {weekday_names.map((name) => <div class={calendar_css.weekday}>{name}</div>)}
+      </div>
+      <div ref={grid_ref} class={calendar_css.days} role="grid" aria-label={month_name} onKeyDown={on_key_down}>
+        {month_grid(year, month, first_weekday).map((week) => (
+          <div class={calendar_css.week} role="row">
+            {week.map(({date, in_month}) => {
+              const selectable = is_selectable(date)
+              const selected = is_selected(mode, selection, date)
+              const range_start = range != null && is_equal(date, range[0])
+              const range_end = range != null && is_equal(date, range[1])
+              const in_range = range != null && compare(range[0], date) < 0 && compare(date, range[1]) < 0
+              return (
+                <button
+                  type="button"
+                  role="gridcell"
+                  class={cls(
+                    calendar_css.day,
+                    !in_month ? calendar_css.other_month : null,
+                    is_equal(date, current) ? calendar_css.today : null,
+                    selected && !in_range ? calendar_css.selected : null,
+                    in_range ? calendar_css.in_range : null,
+                    range_start ? calendar_css.range_start : null,
+                    range_end ? calendar_css.range_end : null,
+                  )}
+                  data-date={to_iso(date)}
+                  aria-label={day_name.format(to_date(date))}
+                  aria-selected={selected}
+                  aria-disabled={!selectable}
+                  tabIndex={is_equal(date, focused) ? 0 : -1}
+                  onClick={() => pick(date)}
+                >{date.day}</button>
+              )
+            })}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+export type TimeProps = {
+  /** The shown time. */
+  value: Time
+  /** Called with the new time when the user changes it. */
+  on_change: (value: Time) => void
+  /** Whether to show seconds. */
+  seconds?: boolean
+  /** 12-hour clock (with AM/PM) or 24-hour clock (default). */
+  clock?: "12h" | "24h"
+  hour_increment?: number
+  minute_increment?: number
+  second_increment?: number
+  min_time?: Time | null
+  max_time?: Time | null
+  disabled?: boolean
+}
+
+/**
+ * Editors of hours, minutes and optionally seconds of a time of day. Each can
+ * be stepped with buttons or arrow keys, or typed in.
+ */
+export function TimeEditor(props: TimeProps): VNode {
+  const {value, on_change, seconds = false, clock = "24h", disabled = false} = props
+  const {min_time = null, max_time = null} = props
+  const increments: {[unit in TimeUnit]: number} = {
+    hour: props.hour_increment ?? 1,
+    minute: props.minute_increment ?? 1,
+    second: props.second_increment ?? 1,
+  }
+
+  const change = (time: Time) => on_change(clamp_time(time, min_time, max_time))
+  const step = (unit: TimeUnit, delta: number) => change(step_time(value, unit, delta, increments[unit]))
+
+  const pad = (n: number) => `${n}`.padStart(2, "0")
+  const twelve = clock == "12h"
+  const {hour: hour_12, meridiem} = to_12h(value.hour)
+
+  const set_field = (unit: TimeUnit, text: string) => {
+    const n = parseInt(text, 10)
+    if (Number.isNaN(n)) {
+      return
+    }
+    const hour = twelve ? from_12h(n, meridiem) : n
+    const limit = unit == "hour" ? (twelve ? 12 : 23) : 59
+    if (n < (unit == "hour" && twelve ? 1 : 0) || n > limit) {
+      return
+    }
+    change(unit == "hour" ? {...value, hour} : {...value, [unit]: n})
+  }
+
+  // a function and not a component, so that inputs aren't remounted (and don't lose focus) on changes
+  const field = (unit: TimeUnit, shown: number) => (
+    <div class={calendar_css.field}>
+      <button type="button" class={cls(calendar_css.step, calendar_css.up)} tabIndex={-1} disabled={disabled}
+        aria-label={`Increase ${unit}`} onClick={() => step(unit, 1)}/>
+      <input
+        type="text"
+        inputMode="numeric"
+        class={calendar_css.value}
+        aria-label={unit}
+        value={pad(shown)}
+        disabled={disabled}
+        maxLength={2}
+        onChange={(event) => set_field(unit, event.currentTarget.value)}
+        onKeyDown={(event) => {
+          if (event.key == "ArrowUp" || event.key == "ArrowDown") {
+            event.preventDefault()
+            step(unit, event.key == "ArrowUp" ? 1 : -1)
+          }
+        }}
+      />
+      <button type="button" class={cls(calendar_css.step, calendar_css.down)} tabIndex={-1} disabled={disabled}
+        aria-label={`Decrease ${unit}`} onClick={() => step(unit, -1)}/>
+    </div>
+  )
+
+  const toggle_meridiem = () => {
+    const other: Meridiem = meridiem == "AM" ? "PM" : "AM"
+    change({...value, hour: from_12h(hour_12, other)})
+  }
+
+  return (
+    <div class={calendar_css.time} role="group" aria-label="Time">
+      {field("hour", twelve ? hour_12 : value.hour)}
+      <div class={calendar_css.separator}>:</div>
+      {field("minute", value.minute)}
+      {seconds ? <div class={calendar_css.separator}>:</div> : null}
+      {seconds ? field("second", value.second) : null}
+      {twelve ? (
+        <button type="button" class={calendar_css.meridiem} disabled={disabled} onClick={toggle_meridiem}>{meridiem}</button>
+      ) : null}
+    </div>
+  )
+}
