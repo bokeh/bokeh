@@ -78,7 +78,17 @@ export class FileInputView extends InputWidgetView {
 
   override connect_signals(): void {
     super.connect_signals()
-    this.model.on_event(ClearInput, () => this.clear())
+    this.model.on_event(ClearInput, this._clear_input)
+  }
+
+  override disconnect_signals(): void {
+    this.model.remove_on_event(ClearInput, this._clear_input)
+    super.disconnect_signals()
+  }
+
+  @bind
+  protected _clear_input(): void {
+    this.clear()
   }
 
   override stylesheets(): StyleSheetLike[] {

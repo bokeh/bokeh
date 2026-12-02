@@ -4,6 +4,7 @@ import {display} from "#framework/layouts"
 
 import * as sinon from "sinon"
 import {FileInput, FileInputChange} from "@bokehjs/models/widgets"
+import {ClearInput} from "@bokehjs/models/widgets/input_widget"
 import {accepts} from "@bokehjs/models/widgets/file_input"
 import type {FileInputView} from "@bokehjs/models/widgets/file_input"
 import type {MessageSent, Patch} from "@bokehjs/document"
@@ -334,5 +335,15 @@ describe("FileInputView", () => {
     file_el.dispatchEvent(new DragEvent("dragleave", {dataTransfer, bubbles: true}))
     await view.ready
     expect(file_el.classList.contains("bk-dragging")).to.be.false
+  })
+
+  it("should stop handling ClearInput when its view is removed", async () => {
+    const model = FileInput.create()
+    const {view} = await display(model, null)
+    const clear = sinon.spy(view, "clear")
+    view.remove()
+
+    model.trigger_event(new ClearInput(model))
+    expect(clear.called).to.be.false
   })
 })
