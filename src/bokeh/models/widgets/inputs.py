@@ -436,6 +436,11 @@ class AutocompleteInput(TextInput):
     match any substring of a completion string.
     """)
 
+    dropdown_button = Bool(default=False, help="""
+    Whether to show a button that toggles the list of completions, which shows
+    completions matching the text typed so far, regardless of ``min_characters``.
+    """)
+
 Options = List(Either(String, Tuple(AnyRef, String)))
 OptionsGroups = Dict(String, Options)
 

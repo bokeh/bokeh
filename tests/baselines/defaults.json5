@@ -8065,6 +8065,7 @@
     case_sensitive: true,
     restrict: true,
     search_strategy: "starts_with",
+    dropdown_button: false,
   },
   Checkbox: {
     __extends__: "ToggleInput",

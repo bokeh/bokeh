@@ -1,4 +1,4 @@
-import {expect} from "#framework/assertions"
+import {expect, expect_not_null} from "#framework/assertions"
 
 import {
   CheckboxEditor,
@@ -10,6 +10,134 @@ import {
   StringEditor,
   StringEditorView,
 } from "@bokehjs/models/widgets/tables/cell_editors"
+
+// Preact re-renders components asynchronously after their signals change.
+async function rendered(): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve))
+}
+
+describe("StringEditor", () => {
+  function create_editor(completions: string[]) {
+    const model = StringEditor.create({completions})
+    const container = document.createElement("div")
+    document.body.append(container)
+    const editor = new StringEditorView({column: {model, parent: null}, container})
+    const input_el = editor.inputEl
+    const keydown = (key: string) => {
+      const event = new KeyboardEvent("keydown", {key, bubbles: true, cancelable: true})
+      input_el.dispatchEvent(event)
+      return event
+    }
+    const type = (value: string) => {
+      input_el.value = value
+      input_el.dispatchEvent(new Event("input"))
+    }
+    const options = () => [...editor.shadow_el.querySelectorAll("[role=option]")].map((el) => el.textContent)
+    const cleanup = () => {
+      editor.remove()
+      container.remove()
+    }
+    return {editor, input_el, keydown, type, options, cleanup}
+  }
+
+  it("should not offer completions without any", () => {
+    const {input_el, editor, cleanup} = create_editor([])
+    try {
+      expect(input_el.getAttribute("role")).to.be.null
+      expect(editor.shadow_el.querySelector("[role=listbox]")).to.be.null
+    } finally {
+      cleanup()
+    }
+  })
+
+  it("should offer filtered completions in a top layer listbox", async () => {
+    const {editor, input_el, type, options, cleanup} = create_editor(["San Diego", "San Jose", "Boston"])
+    try {
+      expect(input_el.getAttribute("role")).to.be.equal("combobox")
+      type("san")
+      await rendered()
+      expect(options()).to.be.equal(["San Diego", "San Jose"])
+      const menu_el = editor.shadow_el.querySelector<HTMLElement>("[role=listbox]")
+      expect_not_null(menu_el)
+      expect(menu_el.matches(":popover-open")).to.be.true
+      expect(input_el.getAttribute("aria-expanded")).to.be.equal("true")
+    } finally {
+      cleanup()
+    }
+  })
+
+  it("should open all completions with ArrowDown and select with Enter, without leaking keys", async () => {
+    const {input_el, keydown, options, cleanup} = create_editor(["a", "b", "c"])
+    try {
+      input_el.value = ""
+      expect(keydown("ArrowDown").defaultPrevented).to.be.true
+      await rendered()
+      expect(options()).to.be.equal(["a", "b", "c"])
+      keydown("ArrowDown")
+      expect(keydown("Enter").defaultPrevented).to.be.true
+      expect(input_el.value).to.be.equal("b")
+      await rendered()
+      expect(input_el.getAttribute("aria-expanded")).to.be.equal("false")
+      // With the list hidden, Enter is left to SlickGrid (commits the edit).
+      expect(keydown("Enter").defaultPrevented).to.be.false
+    } finally {
+      cleanup()
+    }
+  })
+
+  it("should hide completions with Escape before cancelling the edit", async () => {
+    const {input_el, keydown, type, cleanup} = create_editor(["a", "b"])
+    try {
+      type("a")
+      await rendered()
+      expect(input_el.getAttribute("aria-expanded")).to.be.equal("true")
+      expect(keydown("Escape").defaultPrevented).to.be.true
+      await rendered()
+      expect(input_el.getAttribute("aria-expanded")).to.be.equal("false")
+      expect(keydown("Escape").defaultPrevented).to.be.false
+    } finally {
+      cleanup()
+    }
+  })
+
+  it("should keep the highlighted completion visible when navigating with the keyboard", async () => {
+    const completions = Array.from({length: 30}, (_, i) => `city ${i}`)
+    const {editor, keydown, cleanup} = create_editor(completions)
+    try {
+      for (let i = 0; i < 20; i++) {
+        keydown("ArrowDown")
+      }
+      await rendered()
+      const menu_el = editor.shadow_el.querySelector<HTMLElement>("[role=listbox]")
+      const active_el = editor.shadow_el.querySelector<HTMLElement>("[aria-selected=true]")
+      expect_not_null(menu_el)
+      expect_not_null(active_el)
+      expect(active_el.textContent).to.be.equal("city 19")
+      expect(menu_el.scrollTop).to.be.above(0)
+      const menu_box = menu_el.getBoundingClientRect()
+      const active_box = active_el.getBoundingClientRect()
+      expect(active_box.top >= menu_box.top && active_box.bottom <= menu_box.bottom).to.be.true
+    } finally {
+      cleanup()
+    }
+  })
+
+  it("should not let wheel events over completions reach the table", async () => {
+    const {editor, keydown, cleanup} = create_editor(["a", "b"])
+    try {
+      keydown("ArrowDown")
+      await rendered()
+      const menu_el = editor.shadow_el.querySelector<HTMLElement>("[role=listbox]")
+      expect_not_null(menu_el)
+      let leaked = false
+      editor.el.addEventListener("wheel", () => leaked = true)
+      menu_el.dispatchEvent(new WheelEvent("wheel", {deltaY: 100, bubbles: true, composed: true}))
+      expect(leaked).to.be.false
+    } finally {
+      cleanup()
+    }
+  })
+})
 
 describe("CellEditor", () => {
   type EditorView = SelectEditorView | CheckboxEditorView | IntEditorView | StringEditorView

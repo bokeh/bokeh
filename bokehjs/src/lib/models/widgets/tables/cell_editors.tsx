@@ -3,6 +3,7 @@ import type {StyleSheetLike} from "core/dom"
 import type {VNode} from "core/vdom"
 import {UIComponent} from "core/vdom"
 import {isInteger, isString} from "core/util/types"
+import {Combobox} from "../completions"
 
 import {DOMComponentView} from "core/dom_view"
 import {Model} from "../../../model"
@@ -10,6 +11,8 @@ import type {Item} from "./definitions"
 import {DTINDEX_NAME} from "./definitions"
 
 import tables_css, * as tables from "styles/widgets/tables.css"
+import dropdown_css from "styles/dropdown.css"
+import completions_css from "styles/completions.css"
 
 import type {TargetedKeyboardEvent} from "preact"
 
@@ -186,16 +189,30 @@ export class StringEditorView extends CellEditorView {
     return ""
   }
 
-  protected input(props: EditorInputProps): VNode {
-    return <input type="text" {...props}/>
+  override stylesheets(): StyleSheetLike[] {
+    return [...super.stylesheets(), dropdown_css, completions_css]
+  }
+
+  protected input({ref, onKeyDown}: EditorInputProps): VNode {
+    const {completions} = this.model
+    if (completions.length == 0) {
+      return <input type="text" ref={ref} onKeyDown={onKeyDown}/>
+    } else {
+      return (
+        <Combobox
+          input_ref={ref}
+          onKeyDown={onKeyDown}
+          completions={completions}
+          case_sensitive={false}
+          search_strategy="includes"
+          toggle={true}
+          top_layer={true} // SlickGrid clips the contents of cells
+        />
+      )
+    }
   }
 
   override renderEditor(): void {
-    //completions = @model.completions
-    //if completions.length != 0
-    //  @inputEl.classList.add("bk-cell-editor-completion")
-    //  $(@inputEl).autocomplete({source: completions})
-    //  $(@inputEl).autocomplete("widget")
     this.inputEl.focus()
     this.inputEl.select()
   }
