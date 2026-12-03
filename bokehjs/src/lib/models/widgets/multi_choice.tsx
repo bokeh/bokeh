@@ -4,6 +4,7 @@ import {cls} from "core/vdom"
 import {bind} from "core/class"
 import {isString} from "core/util/types"
 import {clamp} from "core/util/math"
+import {uniq, uniq_by} from "core/util/array"
 import {DropPane} from "core/util/panes"
 import type * as p from "core/properties"
 
@@ -41,10 +42,11 @@ export class MultiChoiceView extends InputWidgetView {
   protected readonly _active_index = signal<number>(0)
 
   /**
-   * Normalized `options`, i.e. with plain string options expanded to `{value, label}`.
+   * Normalized `options`, i.e. with plain string options expanded to `{value, label}`,
+   * and without options repeating a value (only the first one is kept).
    */
   readonly options = computed<ChoiceOption[]>(() => {
-    return this.values.options.map((option) => {
+    const options = this.values.options.map((option) => {
       if (isString(option)) {
         return {value: option, label: option}
       } else {
@@ -52,6 +54,7 @@ export class MultiChoiceView extends InputWidgetView {
         return {value, label}
       }
     })
+    return uniq_by(options, (option) => option.value)
   })
 
   protected readonly _labels = computed(() => {
@@ -77,6 +80,7 @@ export class MultiChoiceView extends InputWidgetView {
       return [] // nothing can be added, so there's nothing to list
     }
     const search = this._search.value.trim().toLowerCase()
+    const matches = (text: string) => text.toLowerCase().includes(search)
 
     const items: MenuItem[] = []
     for (const option of this.options.value) {
@@ -84,7 +88,7 @@ export class MultiChoiceView extends InputWidgetView {
       if (hide_selected && is_selected) {
         continue
       }
-      if (search != "" && !option.label.toLowerCase().includes(search)) {
+      if (search != "" && !(matches(option.label) || matches(option.value))) {
         continue
       }
       items.push({...option, selected: is_selected, disabled: is_full && !is_selected})
@@ -136,7 +140,8 @@ export class MultiChoiceView extends InputWidgetView {
     return (
       <InputLayout after={<Menu/>}>
         <div class={multi_choice_css.items} onMouseDown={this._box_mouse_down}>
-          {value.map((item) => {
+          {/* `value` may repeat values (e.g. when set from Python), but they're one selection */}
+          {uniq(value).map((item) => {
             const label = labels.get(item) ?? item
             return (
               <div key={item} class={cls(multi_choice_css.chip, fill)} title={label}>

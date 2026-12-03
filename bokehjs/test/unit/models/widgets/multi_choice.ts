@@ -144,6 +144,38 @@ describe("MultiChoice", () => {
     expect(view.menu_message.value).to.be.equal("No results found")
   })
 
+  it("should filter options by their values as well", async () => {
+    const obj = MultiChoice.create({options: [["id-1", "One"], ["id-2", "Two"]]})
+    const {view} = await display(obj, null)
+
+    await search(view, "ID-2")
+    expect(menu(view)).to.be.equal(["id-2"])
+
+    await search(view, "o") // matches labels only
+    expect(menu(view)).to.be.equal(["id-1", "id-2"])
+  })
+
+  it("should treat repeated values in options and value as one", async () => {
+    const obj = MultiChoice.create({
+      options: [["a", "Apples"], ["b", "Bananas"], ["a", "Avocados"]],
+      value: ["a", "b", "a"],
+      hide_selected: false,
+    })
+    const {view} = await display(obj, null)
+    expect(chips(view)).to.be.equal(["Apples", "Bananas"])
+
+    view.show_menu()
+    await view.ready
+    expect(menu(view)).to.be.equal(["a", "b"])
+    expect(view.shadow_el.querySelectorAll("[role=option]").length).to.be.equal(2)
+
+    const button = view.shadow_el.querySelector(".bk-chip-delete")
+    expect_not_null(button)
+    await mouse_click(button)
+    expect(obj.value).to.be.equal(["b"])
+    expect(chips(view)).to.be.equal(["Bananas"])
+  })
+
   it("should limit options with option_limit and search_option_limit", async () => {
     const obj = MultiChoice.create({options, option_limit: 2, search_option_limit: 1})
     const {view} = await display(obj, null)
