@@ -659,9 +659,10 @@ def _serialized_objects_and_types(objs: Sequence[HasProps | Document]) -> tuple[
     return all_objects, model_types
 
 
-def requirements_for_objs(objs: Sequence[HasProps | Document]) -> ResourceRequirements:
-    '''Inspect Bokeh objects and return their exact component/extension requirements.'''
-    all_objects, model_types = _serialized_objects_and_types(objs)
+def _requirements_for_models(
+    all_objects: set[HasProps],
+    model_types: set[type[HasProps]],
+) -> ResourceRequirements:
     components: list[ResourceComponent] = ["bokeh/core"]
     if use_widgets(all_objects, model_types):
         components.append("bokeh/widgets")
@@ -672,6 +673,12 @@ def requirements_for_objs(objs: Sequence[HasProps | Document]) -> ResourceRequir
     if use_mathjax(all_objects, model_types):
         components.append("bokeh/mathjax")
     return ResourceRequirements(tuple(components), _extension_requirements(model_types))
+
+
+def requirements_for_objs(objs: Sequence[HasProps | Document]) -> ResourceRequirements:
+    '''Inspect Bokeh objects and return their exact component/extension requirements.'''
+    all_objects, model_types = _serialized_objects_and_types(objs)
+    return _requirements_for_models(all_objects, model_types)
 
 
 def requirements_for_all_models(*, include_custom_models: bool = True,

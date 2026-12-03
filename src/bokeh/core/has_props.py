@@ -524,6 +524,7 @@ class HasProps(Serializable):
         return self._to_serializable(serializer)
 
     def _to_serializable(self, serializer: Serializer, overrides: dict[str, Any] | None = None) -> ObjectRep:
+        serializer.record_model(self)
         include_defaults = settings.serialize_include_defaults()
         properties = self.properties_with_values(include_defaults=include_defaults)
         if serializer.compact and not include_defaults:
@@ -1027,6 +1028,7 @@ def _HasProps_to_serializable(cls: type[HasProps], serializer: Serializer) -> Re
 
     ref = Ref(id=ID(cls.__qualified_model__))
     serializer.add_ref(cls, ref)
+    serializer.record_model_type(cls)
 
     if not is_DataModel(cls):
         return ref

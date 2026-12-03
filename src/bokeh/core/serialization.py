@@ -212,9 +212,12 @@ class Serializer:
     _check_circular: bool
     _circular: dict[ObjID, Any]
     _buffers: list[Buffer]
+    _collect_models: bool
+    _model_objects: dict[ObjID, HasProps]
+    _model_types: dict[type[HasProps], None]
 
     def __init__(self, *, references: set[Model] = set(), deferred: bool = True, check_circular: bool = False,
-            models_with_ids: set[Model] | None = None, compact: bool = False) -> None:
+            models_with_ids: set[Model] | None = None, compact: bool = False, collect_models: bool = False) -> None:
         ''' Configure serialization identity policy.
 
         ``models_with_ids=None`` retains IDs for every encountered model and is
@@ -230,6 +233,26 @@ class Serializer:
         self._check_circular = check_circular
         self._circular = {}
         self._buffers = []
+        self._collect_models = collect_models
+        self._model_objects = {}
+        self._model_types = {}
+
+    @property
+    def collected_model_objects(self) -> tuple[HasProps, ...]:
+        return tuple(self._model_objects.values())
+
+    @property
+    def collected_model_types(self) -> tuple[type[HasProps], ...]:
+        return tuple(self._model_types)
+
+    def record_model(self, obj: HasProps) -> None:
+        if self._collect_models:
+            self._model_objects[id(obj)] = obj
+            self._model_types[type(obj)] = None
+
+    def record_model_type(self, cls: type[HasProps]) -> None:
+        if self._collect_models:
+            self._model_types[cls] = None
 
     def has_ref(self, obj: Any) -> bool:
         return id(obj) in self._references

@@ -167,9 +167,18 @@ def _build_result(spec: EmbedSpec) -> EmbedResult:
             roots = tuple(EmbedRoot(key, document=0, root=positions[model]) for key, model in zip(spec.keys, spec.models))
         except KeyError as error:
             raise EmbedBuildError("an embedding root is not a root of the staged document") from error
-        document_json = document.to_static_json(deferred=False) if spec.serialization == "static" else document.to_json(deferred=False)
-        from .resources import requirements_for_objs
-        requirements = requirements_for_objs([document])
+        with document._capture_serialization_models() as captured:
+            document_json = (
+                document.to_static_json(deferred=False)
+                if spec.serialization == "static"
+                else document.to_json(deferred=False)
+            )
+        if captured.captured:
+            from .resources import _requirements_for_models
+            requirements = _requirements_for_models(captured.model_objects, captured.model_types)
+        else:
+            from .resources import requirements_for_objs
+            requirements = requirements_for_objs([document])
 
     result_metadata = dict(spec.metadata or {})
     result_metadata["embedding"] = {

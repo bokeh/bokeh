@@ -917,3 +917,65 @@ def test_standalone_requirements_include_extensions_in_datamodel_defs_and_plain_
         assert result.requires.extensions[0].assets[0].content == "compiled-hidden-standalone-model"
     finally:
         Model.clear_extensions()
+
+
+@pytest.mark.parametrize("first_returns_widget", [True, False])
+def test_standalone_embed_evaluates_datamodel_default_factories_once(
+    first_returns_widget: bool, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from bokeh.core.has_props import _default_resolver
+    from bokeh.embed._util import embed_protocol
+    from bokeh.plotting import figure
+
+    monkeypatch.setattr(_default_resolver, "_known_models", dict(_default_resolver._known_models))
+    calls = 0
+
+    def next_default() -> Div | None:
+        nonlocal calls
+        calls += 1
+        emit_widget = first_returns_widget if calls == 1 else not first_returns_widget
+        return Div() if emit_widget else None
+
+    class NonDeterministicHolder(DataModel):
+        widget = AnyProperty(default=next_default)
+
+    plot = figure()
+    plot.scatter([1], [1])
+
+    for embed_fn in (embed, embed_protocol):
+        calls = 0
+        result = embed_fn(plot)
+        assert calls == 1
+        definition = next(
+            defn for defn in result.source["documents"][0]["defs"]
+            if defn["name"] == NonDeterministicHolder.__qualified_model__
+        )
+        prop_default = definition["properties"][0]["default"]
+        if first_returns_widget:
+            assert prop_default["$type"] == "Div"
+            assert result.requires.components == ("bokeh/core", "bokeh/widgets")
+        else:
+            assert prop_default is None
+            assert result.requires.components == ("bokeh/core",)
+
+
+def test_standalone_embed_avoids_second_discovery_walk(monkeypatch: pytest.MonkeyPatch) -> None:
+    from bokeh.core.has_props import _default_resolver
+    from bokeh.core.properties import Nullable
+    from bokeh.plotting import figure
+
+    monkeypatch.setattr(_default_resolver, "_known_models", dict(_default_resolver._known_models))
+
+    class WidgetHolder(DataModel):
+        div = Nullable(Instance(Div), default=None)
+
+    def fail_second_walk(*_args: Any, **_kwargs: Any) -> Any:
+        raise AssertionError("standalone embed should reuse models collected during document serialization")
+
+    monkeypatch.setattr(Document, "_serialization_models", fail_second_walk)
+    monkeypatch.setattr(ber, "all_objs", fail_second_walk)
+
+    plot = figure()
+    plot.scatter([1], [1])
+    result = embed(plot)
+    assert result.requires.components == ("bokeh/core", "bokeh/widgets")

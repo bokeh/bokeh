@@ -36,12 +36,16 @@ log = logging.getLogger(__name__)
 import gc
 import weakref
 from collections import deque
+from contextlib import contextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass, field
 from json import loads
 from typing import (
     TYPE_CHECKING,
     Any,
     Callable,
     Iterable,
+    Iterator,
     Literal,
     overload,
 )
@@ -186,6 +190,17 @@ def _models_with_ids(values: Iterable[Any]) -> set[Model]:
         visit(model)
 
     return {model for model, count in counts.items() if count > 1} | cyclic
+
+@dataclass(slots=True)
+class _SerializationModelCapture:
+    document: Document
+    model_objects: set[HasProps] = field(default_factory=set)
+    model_types: set[type[HasProps]] = field(default_factory=set)
+    captured: bool = False
+
+_SERIALIZATION_MODEL_CAPTURE: ContextVar[_SerializationModelCapture | None] = ContextVar(
+    "_SERIALIZATION_MODEL_CAPTURE", default=None,
+)
 
 #-----------------------------------------------------------------------------
 # General API
@@ -1023,6 +1038,15 @@ side of a communications channel while it was being removed on the other end.\
         '''Inspect model instances and classes required by serialized content.'''
         return _collect_serialized_models(*self._serialization_inputs(registered_model_types))
 
+    @contextmanager
+    def _capture_serialization_models(self) -> Iterator[_SerializationModelCapture]:
+        capture = _SerializationModelCapture(document=self)
+        token = _SERIALIZATION_MODEL_CAPTURE.set(capture)
+        try:
+            yield capture
+        finally:
+            _SERIALIZATION_MODEL_CAPTURE.reset(token)
+
     @overload
     def _to_json(self, *, deferred: Literal[True] = ..., model_ids: ModelIDPolicy = ...,
             extra_models_with_ids: Iterable[Model] = ...) -> Serialized[DocJson]: ...
@@ -1042,10 +1066,13 @@ side of a communications channel while it was being removed on the other end.\
         models_with_ids = (
             _models_with_ids([configuration, roots, callbacks]) | set(extra_models_with_ids)
         ) if model_ids == "minimal" else set()
+        capture = _SERIALIZATION_MODEL_CAPTURE.get()
+        capture_models = capture is not None and capture.document is self
         serializer = Serializer(
             deferred=deferred,
             models_with_ids=models_with_ids if model_ids == "minimal" else None,
             compact=model_ids == "minimal",
+            collect_models=capture_models,
         )
         defs = serializer.encode(data_models)
         config = serializer.encode(configuration)
@@ -1065,6 +1092,12 @@ side of a communications channel while it was being removed on the other end.\
             doc_json["callbacks"] = encoded_callbacks
 
         self.models.flush_synced()
+
+        if capture_models:
+            assert capture is not None
+            capture.model_objects.update(serializer.collected_model_objects)
+            capture.model_types.update(serializer.collected_model_types)
+            capture.captured = True
 
         if deferred:
             return Serialized(doc_json, buffers=serializer.buffers)
