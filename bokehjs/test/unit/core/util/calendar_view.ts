@@ -4,7 +4,7 @@ import {Calendar, TimeEditor} from "@bokehjs/core/util/calendar_view"
 import type {CalendarProps, TimeProps} from "@bokehjs/core/util/calendar_view"
 import * as cal from "@bokehjs/core/util/calendar"
 import type {Day, Time} from "@bokehjs/core/util/calendar"
-import {div} from "@bokehjs/core/dom"
+import {div, MouseButton} from "@bokehjs/core/dom"
 import {paint} from "@bokehjs/core/util/defer"
 
 import {h, render} from "preact"
@@ -112,6 +112,124 @@ describe("core/util/calendar_view module", () => {
       } finally {
         dispose()
       }
+    })
+
+    describe("which selects days with a pointer", () => {
+      // events of a pointer target the element where it was pressed, like with touch
+      function pointer(el: HTMLElement, type: string, at: HTMLElement): void {
+        const {left, top, width, height} = at.getBoundingClientRect()
+        const buttons = type == "pointerup" ? 0 : MouseButton.Left
+        const init = {clientX: left + width/2, clientY: top + height/2, isPrimary: true, pointerType: "mouse", pointerId: 1, buttons, bubbles: true, composed: true}
+        el.dispatchEvent(new PointerEvent(type, init))
+      }
+
+      async function mount_range(overrides: Partial<CalendarProps> = {}) {
+        const selections: string[][] = []
+        const mounted = await mount(Calendar, props({
+          mode: "range", selection: [], initial_date: d("2024-03-13"),
+          on_select: (s) => selections.push(s.map(cal.to_iso)), ...overrides,
+        }))
+        return {...mounted, selections}
+      }
+
+      async function drag(el: HTMLElement, from: string, to: string): Promise<void> {
+        const from_el = day_el(el, from)
+        pointer(from_el, "pointerdown", from_el)
+        pointer(from_el, "pointermove", day_el(el, to))
+        await paint()
+        expect(el.querySelectorAll(".bk-in-range").length).to.be.above(0)
+        pointer(from_el, "pointerup", day_el(el, to))
+        await paint()
+      }
+
+      it("by tapping", async () => {
+        const {el, dispose, selections} = await mount_range()
+        try {
+          const day = day_el(el, "2024-03-05")
+          pointer(day, "pointerdown", day)
+          pointer(day, "pointerup", day)
+          await paint()
+          expect(selections).to.be.equal([["2024-03-05"]])
+        } finally {
+          dispose()
+        }
+      })
+
+      it("by tapping both ends of a range quickly", async () => {
+        const {el, update, dispose, selections} = await mount_range()
+        try {
+          const day0 = day_el(el, "2024-03-05")
+          pointer(day0, "pointerdown", day0)
+          pointer(day0, "pointerup", day0)
+          await update(props({mode: "range", selection: [d("2024-03-05")], on_select: (s) => selections.push(s.map(cal.to_iso))}))
+          const day1 = day_el(el, "2024-03-09")
+          pointer(day1, "pointerdown", day1)
+          pointer(day1, "pointerup", day1) // a double tap
+          await paint()
+          expect(selections).to.be.equal([["2024-03-05"], ["2024-03-05", "2024-03-09"]])
+        } finally {
+          dispose()
+        }
+      })
+
+      it("by dragging a range forwards", async () => {
+        const {el, dispose, selections} = await mount_range()
+        try {
+          await drag(el, "2024-03-05", "2024-03-12")
+          expect(selections).to.be.equal([["2024-03-05", "2024-03-12"]])
+        } finally {
+          dispose()
+        }
+      })
+
+      it("by dragging a range backwards", async () => {
+        const {el, dispose, selections} = await mount_range()
+        try {
+          await drag(el, "2024-03-12", "2024-03-05")
+          expect(selections).to.be.equal([["2024-03-05", "2024-03-12"]])
+        } finally {
+          dispose()
+        }
+      })
+
+      it("but not by dragging to days that aren't selectable", async () => {
+        const {el, dispose, selections} = await mount_range({is_selectable: cal.selectable({max_date: "2024-03-10"})})
+        try {
+          const from_el = day_el(el, "2024-03-05")
+          pointer(from_el, "pointerdown", from_el)
+          pointer(from_el, "pointermove", day_el(el, "2024-03-12"))
+          pointer(from_el, "pointerup", day_el(el, "2024-03-12"))
+          await paint()
+          expect(selections).to.be.equal([])
+        } finally {
+          dispose()
+        }
+      })
+
+      it("and cancels dragging with Escape", async () => {
+        const {el, dispose, selections} = await mount_range()
+        try {
+          const from_el = day_el(el, "2024-03-05")
+          pointer(from_el, "pointerdown", from_el)
+          pointer(from_el, "pointermove", day_el(el, "2024-03-12"))
+          document.dispatchEvent(new KeyboardEvent("keydown", {key: "Escape"}))
+          pointer(from_el, "pointerup", day_el(el, "2024-03-12"))
+          await paint()
+          expect(selections).to.be.equal([])
+          expect(el.querySelectorAll(".bk-in-range").length).to.be.equal(0)
+        } finally {
+          dispose()
+        }
+      })
+
+      it("dragging only in range mode", async () => {
+        const {el, dispose} = await mount(Calendar, props({mode: "single"}))
+        try {
+          expect(el.querySelector(".bk-days")?.classList.contains("bk-draggable")).to.be.false
+        } finally {
+          dispose()
+        }
+      })
     })
 
     it("which supports keyboard navigation and selection", async () => {

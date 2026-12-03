@@ -1,13 +1,15 @@
 import type {Day, SelectionMode, Weekday, Time, TimeUnit, Meridiem} from "./calendar"
 import {
   month_grid, weekdays, to_date, today, add_months, is_equal, is_selected,
-  compare, select, navigate, to_iso, step_time, clamp_time, to_12h, from_12h,
+  compare, select, navigate, to_iso, to_day, step_time, clamp_time, to_12h, from_12h,
 } from "./calendar"
 import {cls} from "../vdom"
+import type {GestureHandlers} from "../ui_gestures"
+import {UIGestures} from "../ui_gestures"
 import * as calendar_css from "styles/calendar.css"
 
 import type {VNode, TargetedKeyboardEvent} from "preact"
-import {useEffect, useRef, useState} from "preact/hooks"
+import {useEffect, useLayoutEffect, useRef, useState} from "preact/hooks"
 
 export {calendar_css}
 
@@ -79,6 +81,106 @@ export function Calendar(props: CalendarProps): VNode {
     }
   }
 
+  // In range mode, a range can be selected by dragging from one day to another.
+  const drag = useRef<Day | null>(null)
+  const [drag_to, set_drag_to] = useState<Day | null>(null)
+
+  /** The selectable day under the pointer, if any (with touch, events target where the touch started). */
+  const day_at = (event: PointerEvent): Day | null => {
+    const root = grid_ref.current?.getRootNode()
+    if (!(root instanceof Document || root instanceof ShadowRoot)) {
+      return null
+    }
+    const el = root.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>("[data-date]")
+    const date = el?.dataset.date != null ? to_day(el.dataset.date) : null
+    return date != null && is_selectable(date) ? date : null
+  }
+
+  const start_drag = (event: PointerEvent) => {
+    if (mode == "range") {
+      const date = day_at(event)
+      if (date != null) {
+        drag.current = date
+        set_drag_to(date)
+      }
+    }
+  }
+
+  const update_drag = (event: PointerEvent) => {
+    if (drag.current != null) {
+      const date = day_at(event)
+      if (date != null && (drag_to == null || !is_equal(date, drag_to))) {
+        set_drag_to(date)
+      }
+    }
+  }
+
+  const end_drag = (event: PointerEvent | null) => {
+    const from = drag.current
+    if (from == null) {
+      return
+    }
+    drag.current = null
+    set_drag_to(null)
+    const to = event != null ? day_at(event) : null
+    if (to == null) {
+      return
+    } else if (is_equal(from, to)) {
+      pick(from) // releasing on the initial day is a click, which starts a range
+    } else {
+      set_focused(to)
+      on_select(compare(from, to) < 0 ? [from, to] : [to, from])
+    }
+  }
+
+  // Pointer interaction is handled by UIGestures, which reads the latest handlers.
+  const gestures_ref = useRef<GestureHandlers>({})
+  gestures_ref.current = {
+    on_tap: (event) => {
+      const date = day_at(event.native)
+      if (date != null) {
+        pick(date)
+      }
+    },
+    // quick successive taps (e.g. picking both ends of a range) are separate taps
+    on_doubletap: (event) => gestures_ref.current.on_tap?.(event),
+    // a press (a pointer held still), like a pan, starts dragging a range
+    on_press: (event) => start_drag(event.native),
+    on_move: (event) => update_drag(event.native),
+    on_pressup: (event) => {
+      if (drag.current != null) {
+        end_drag(event.native)
+      } else {
+        gestures_ref.current.on_tap?.(event)
+      }
+    },
+    on_pan_start: (event) => start_drag(event.native),
+    on_pan: (event) => update_drag(event.native),
+    on_pan_end: (event) => end_drag(event.native),
+    on_pan_cancel: () => end_drag(null),
+  }
+
+  useLayoutEffect(() => {
+    const {current: grid} = grid_ref
+    if (grid == null) {
+      return
+    }
+    const handlers: GestureHandlers = {
+      on_tap: (event) => gestures_ref.current.on_tap?.(event),
+      on_doubletap: (event) => gestures_ref.current.on_doubletap?.(event),
+      on_press: (event) => gestures_ref.current.on_press?.(event),
+      on_move: (event) => gestures_ref.current.on_move?.(event),
+      on_pressup: (event) => gestures_ref.current.on_pressup?.(event),
+      on_pan_start: (event) => gestures_ref.current.on_pan_start?.(event),
+      on_pan: (event) => gestures_ref.current.on_pan?.(event),
+      on_pan_end: (event) => gestures_ref.current.on_pan_end?.(event),
+      on_pan_cancel: (event) => gestures_ref.current.on_pan_cancel?.(event),
+    }
+    const gestures = new UIGestures(grid, handlers)
+    gestures.connect_signals()
+    return () => gestures.remove()
+  }, [])
+
   // functional update, so that quick successive clicks aren't lost
   const go_to_month = (n: number) => set_focused((date) => add_months(date, n))
 
@@ -96,7 +198,12 @@ export function Calendar(props: CalendarProps): VNode {
     }
   }
 
-  const range = mode == "range" && selection.length == 2 ? selection : null
+  // a range being dragged is shown in place of the selection
+  const dragged = drag.current != null && drag_to != null && !is_equal(drag.current, drag_to)
+    ? (compare(drag.current, drag_to) < 0 ? [drag.current, drag_to] : [drag_to, drag.current])
+    : null
+  const shown = dragged ?? selection
+  const range = mode == "range" && shown.length == 2 ? shown : null
 
   return (
     <div class={calendar_css.calendar}>
@@ -108,12 +215,18 @@ export function Calendar(props: CalendarProps): VNode {
       <div class={calendar_css.weekdays} aria-hidden="true">
         {weekday_names.map((name) => <div class={calendar_css.weekday}>{name}</div>)}
       </div>
-      <div ref={grid_ref} class={calendar_css.days} role="grid" aria-label={month_name} onKeyDown={on_key_down}>
+      <div
+        ref={grid_ref}
+        class={cls(calendar_css.days, mode == "range" ? calendar_css.draggable : null)}
+        role="grid"
+        aria-label={month_name}
+        onKeyDown={on_key_down}
+      >
         {month_grid(year, month, first_weekday).map((week) => (
           <div class={calendar_css.week} role="row">
             {week.map(({date, in_month}) => {
               const selectable = is_selectable(date)
-              const selected = is_selected(mode, selection, date)
+              const selected = is_selected(mode, shown, date)
               const range_start = range != null && is_equal(date, range[0])
               const range_end = range != null && is_equal(date, range[1])
               const in_range = range != null && compare(range[0], date) < 0 && compare(date, range[1]) < 0
@@ -135,7 +248,8 @@ export function Calendar(props: CalendarProps): VNode {
                   aria-selected={selected}
                   aria-disabled={!selectable}
                   tabIndex={is_equal(date, focused) ? 0 : -1}
-                  onClick={() => pick(date)}
+                  // pointer clicks are handled as taps, these are e.g. from assistive technology
+                  onClick={(event) => event.detail == 0 && pick(date)}
                 >{date.day}</button>
               )
             })}

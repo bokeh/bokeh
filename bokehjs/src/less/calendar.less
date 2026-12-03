@@ -61,6 +61,11 @@
 .bk-days {
   display: flex;
   flex-direction: column;
+
+  // dragging a range with touch mustn't scroll the page
+  &.bk-draggable {
+    touch-action: none;
+  }
 }
 
 .bk-weekdays, .bk-week {
