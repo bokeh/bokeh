@@ -7,21 +7,34 @@
 
 from __future__ import annotations
 
-from ...core.enums import Anchor, TextOrientation, enumeration
+import re
+from typing import Any
+
+from ...core.enums import (
+    Anchor,
+    Location,
+    TextOrientation,
+    TooltipFieldFormatter,
+    enumeration,
+)
 from ...core.has_props import abstract
 from ...core.property.color import Color
-from ...core.property.container import List, Seq
-from ...core.property.dataspec import NullStringSpec, NumberSpec
+from ...core.property.container import Dict, List, Seq
+from ...core.property.dataspec import ColorSpec, DataSpec, NullStringSpec, NumberSpec
 from ...core.property.either import Either
 from ...core.property.enum import Enum
+from ...core.property.include import Include
+from ...core.property.instance import Instance
 from ...core.property.nullable import Nullable
 from ...core.property.numeric import NonNegative, Percent
 from ...core.property.override import Override
-from ...core.property.primitive import Bool, Float, Int
-from ...core.property_mixins import TextProps
+from ...core.property.primitive import Bool, Float, Int, String
+from ...core.property_mixins import ScalarFillProps, ScalarTextProps, TextProps
+from ...core.validation.decorators import error
+from ...core.validation.errors import INVALID_PROPERTY_VALUE
 from ._glyph_attachment import GlyphAttachment
 
-__all__ = ("AttachedLabels",)
+__all__ = ("AttachedLabels", "AxisLabel")
 
 AttachmentAnchor = enumeration("auto", "start", "middle", "end", *Anchor)
 
@@ -38,13 +51,18 @@ class RowAttachment(GlyphAttachment):
     visible = Bool(default=True, help="Whether to draw this attachment.")
 
     at = Either(Enum(AttachmentAnchor), Percent, default="auto", help="""
-    Anchor on the host glyph. By default, use the end of a bar, the midpoint
-    of a path, or the point at the source row. On Line, Step,
-    and Patch glyphs, each source row is a vertex. Bars and quads also accept
-    screen-side and corner names.
-    Bars, segments, multi-lines, arcs and Bézier curves accept start, middle and end.
-    Segments, multi-lines, arcs and Bézier curves also accept a fraction from 0 to 1
-    measured along the mapped screen path.
+    Anchor on the host glyph. By default, use the end of a bar or the point at
+    the source row. On Line, Step, and Patch glyphs, each source row is a vertex.
+    Bars and quads also accept screen-side and corner names. Lines, segments,
+    multi-lines, arcs, and Bézier curves accept start, middle, and end. These
+    path glyphs also accept a fraction from 0 to 1 measured along the mapped
+    screen path.
+
+    For example, on labels returned by ``add_labels()``::
+
+        path_labels.at = "end"  # path endpoint
+        path_labels.at = 0.5    # halfway along the mapped path
+        bar_labels.at = "top"   # top edge of a bar
     """)
 
 
@@ -86,3 +104,64 @@ class AttachedLabels(RowAttachment, TextProps):
     _text_font_size = Override(default="10pt")
     _text_align = Override(default="center")
     _text_baseline = Override(default="middle")
+
+
+class AxisLabel(GlyphAttachment, ScalarTextProps):
+    """A plain-text readout projected onto an axis rule or frame edge.
+
+    Create this model with :meth:`~bokeh.models.GlyphRenderer.add_axis_labels` or
+    :meth:`~bokeh.models.CrosshairTool.add_axis_labels`.
+    """
+
+    rows = (Nullable(List(NonNegative(Int)), help="Source rows to label. By default use the renderer view.")
+        .accepts(Seq(NonNegative(Int)), lambda rows: [int(row) for row in rows]))
+    visible = Bool(default=True, help="Whether to show these axis labels.")
+    at = DataSpec(Either(Enum(AttachmentAnchor), Percent, List(Percent)), default="auto", help="""
+    Host anchor or screen-path fractions. A source field can supply a list of
+    fractions for each row.
+    """)
+    color = ColorSpec(default=None, help="Optional source-backed text color for renderer labels.")
+
+    # Axis imports the renderers package, which imports this module.
+    axis = Nullable(Instance("bokeh.models.axes.Axis"), help="Explicit target axis, including a fixed-location axis.")
+    side = Nullable(Enum(Location), help="Target frame edge when no axis is specified.")
+    inside = Bool(default=False, help="Place the text box inside the frame instead of in the axis area.")
+
+    template = String(default="$value", help="""
+    Plain-text template using @field, @{field name}, and $value placeholders.
+    A backslash before @ or $ prints that character literally.
+    """)
+    formatters = Dict(String, Enum(TooltipFieldFormatter), default=dict, help="""
+    Built-in formatter for placeholders with a {format} specification.
+    """)
+
+    avoid_overlap = Bool(default=False, help="Displace colliding labels along the target rule or edge.")
+    angle = Float(default=0, help="Counterclockwise text rotation in radians.")
+    padding = NonNegative(Float, default=3, help="Padding around the text in screen pixels.")
+
+    background_fill_props = Include(ScalarFillProps, prefix="background", help="""
+    The {prop} values for the text box background.
+    """)
+    _background_fill_color = Override(default="white")
+
+    _text_font_size = Override(default="10pt")
+    _text_align = Override(default="center")
+    _text_baseline = Override(default="middle")
+
+    def __init__(self, **kwargs: Any) -> None:
+        if kwargs.get("axis") is not None and kwargs.get("side") is not None:
+            raise ValueError("axis and side are mutually exclusive")
+        super().__init__(**kwargs)
+
+    def validate_crosshair(self) -> None:
+        """Reject renderer-only options and source-row placeholders for cursor labels."""
+        if not (isinstance(self.at, str) and self.at == "auto") or self.rows is not None or self.color is not None:
+            raise ValueError("crosshair axis labels do not accept at, rows, or color")
+        if re.search(r"(?<!\\)@(?:\{[^{}]+\}|[\w]+)", self.template):
+            raise ValueError("crosshair axis labels cannot use @field placeholders")
+
+    @error(INVALID_PROPERTY_VALUE)
+    def _check_axis_and_side(self) -> str | None:
+        if self.axis is not None and self.side is not None:
+            return "axis and side are mutually exclusive"
+        return None

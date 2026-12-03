@@ -42,6 +42,8 @@ export abstract class GlyphAttachmentView extends DOMComponentView {
     return masked
   }
 
+  paint_export_overlay(_ctx: Context2d): void {}
+
   /**
    * Prepare clipping and painting for one pass of the mapped glyph.
    * Indices are in the space expected by the active glyph's paint method.

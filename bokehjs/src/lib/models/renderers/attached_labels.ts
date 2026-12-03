@@ -1,11 +1,12 @@
 import {RowAttachment, RowAttachmentView} from "./row_attachment"
-import {attachment_anchor, resolve_anchor} from "./attachment_anchor"
+import {attachment_anchor, is_line_path_anchor, resolve_anchor} from "./attachment_anchor"
 import {paint_label, upright_angle} from "./label_layout"
 import type {PreparedAttachment} from "./glyph_attachment"
 import {HBarView} from "../glyphs/hbar"
 import {VBarView} from "../glyphs/vbar"
+import {LineView} from "../glyphs/line"
 import type {GlyphView} from "../glyphs/glyph"
-import type {Color, Size} from "core/types"
+import type {Color, Indices, Size} from "core/types"
 import type {BBox, XY} from "core/util/bbox"
 import {TextBox} from "core/graphics"
 import {TextVector} from "core/property_mixins"
@@ -47,6 +48,7 @@ export class AttachedLabelsView extends RowAttachmentView {
   private _widths = new Float64Array(0)
   private _heights = new Float64Array(0)
   private _base_font_size?: number
+  private _line_prepared = false
 
   override initialize(): void {
     super.initialize()
@@ -79,6 +81,11 @@ export class AttachedLabelsView extends RowAttachmentView {
       clear()
       connect()
     })
+  }
+
+  override paint_candidates(glyph: GlyphView, masked: Indices): Indices {
+    this._line_prepared = false
+    return super.paint_candidates(glyph, masked)
   }
 
   override prepare_attachment(glyph: GlyphView, indices: Int32Array): PreparedAttachment | null {
@@ -180,14 +187,26 @@ export class AttachedLabelsView extends RowAttachmentView {
     }
     const culling: LabelCulling = {bounds, base_font_size, font_requests: new Set()}
     const placed: TextBox[] = []
-    for (const i of this.selected_indices(indices)) {
+    const line_path = glyph instanceof LineView && is_line_path_anchor(at)
+    if (line_path && this._line_prepared) {
+      return []
+    }
+    const line_anchor = line_path ? resolve_anchor(glyph, 0, at) : null
+    if (line_anchor != null) {
+      this._line_prepared = true
+    }
+    const selected = line_path ? line_anchor?.index == null ? [] : [line_anchor.index] : this.selected_indices(indices)
+    for (const i of selected) {
       const row = view.indices_array[i]
+      if (line_path && model.rows != null && !model.rows.includes(row)) {
+        continue
+      }
       const value = labels.get(row)
       if (value == null || value == "" || !style.v_doit(row)) {
         continue
       }
       const label = String(value)
-      const anchor = resolve_anchor(glyph, i, at)
+      const anchor = line_path ? line_anchor : resolve_anchor(glyph, i, at)
       const dx = x_offsets.get(row)
       const dy = y_offsets.get(row)
       if (anchor == null) {

@@ -128,6 +128,14 @@ export abstract class CompositeRendererView extends RendererView {
     }
   }
 
+  override paint_export_overlay(ctx: Context2d): void {
+    if (this.displayed && this.is_renderable) {
+      for (const renderer of this.computed_renderer_views) {
+        renderer.paint_export_overlay(ctx)
+      }
+    }
+  }
+
   override has_finished(): boolean {
     if (!super.has_finished()) {
       return false

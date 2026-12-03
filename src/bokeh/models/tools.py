@@ -93,7 +93,11 @@ from ..core.property.required import Required
 from ..core.property.struct import Optional, Struct
 from ..core.property_aliases import IconLike
 from ..core.validation import error
-from ..core.validation.errors import INCOMPATIBLE_EDIT_SOURCE, NO_RANGE_TOOL_RANGES
+from ..core.validation.errors import (
+    INCOMPATIBLE_EDIT_SOURCE,
+    INVALID_PROPERTY_VALUE,
+    NO_RANGE_TOOL_RANGES,
+)
 from ..model import Model
 from .annotations import BoxAnnotation, PolyAnnotation, Span
 from .callbacks import Callback, CustomJS
@@ -112,7 +116,7 @@ from .glyphs import (
 from .misc.group_by import GroupBy, GroupByModels, GroupByName
 from .nodes import Node
 from .ranges import Range
-from .renderers import DataRenderer, GlyphRenderer
+from .renderers import AxisLabel, DataRenderer, GlyphRenderer
 from .sources import ColumnarDataSource
 from .ui import Menu, UIElement
 
@@ -952,6 +956,31 @@ class CrosshairTool(InspectTool):
 
     if TYPE_CHECKING:
         def __init__(self, *args: Any, **kwargs: Any) -> None: ...
+
+    axis_labels = List(Instance(AxisLabel), help="Axis readouts attached to this crosshair tool.")
+    show_axis_labels = Bool(True, help="Whether this crosshair tool shows its axis readouts.")
+
+    def add_axis_labels(self, *, axis: Any = None, side: Any = None,
+                        template: str = "$value", **kwargs: Any) -> AxisLabel:
+        """Add a transient axis readout for the current cursor coordinate."""
+        if "at" in kwargs or "rows" in kwargs or "color" in kwargs:
+            raise ValueError("crosshair axis labels do not accept at, rows, or color")
+        kwargs.setdefault("background_fill_color", "#263746")
+        kwargs.setdefault("text_color", "white")
+        kwargs.setdefault("padding", 4)
+        label = AxisLabel(axis=axis, side=side, template=template, **kwargs)
+        label.validate_crosshair()
+        self.axis_labels.append(label)
+        return label
+
+    @error(INVALID_PROPERTY_VALUE)
+    def _check_axis_labels(self) -> str | None:
+        for label in self.axis_labels:
+            try:
+                label.validate_crosshair()
+            except ValueError as exc:
+                return str(exc)
+        return None
 
     overlay = Either(
         Auto,

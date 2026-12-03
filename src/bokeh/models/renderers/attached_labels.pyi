@@ -6,14 +6,25 @@
 
 from typing import Literal, Sequence, Unpack
 
-from ..._specs import NullStringSpec, NumberSpec
+from ..._specs import ColorSpec, DataSpec, NullStringSpec, NumberSpec
 from ..._types import Color
-from ...core.enums import AnchorType, TextOrientationType
-from ...core.property_mixins import TextProps, TextPropsInit
+from ...core.enums import (
+    AnchorType,
+    LocationType,
+    TextOrientationType,
+    TooltipFieldFormatterType,
+)
+from ...core.property_mixins import (
+    ScalarTextProps,
+    ScalarTextPropsInit,
+    TextProps,
+    TextPropsInit,
+)
 from ...model.model import ModelInit
+from ..axes import Axis
 from ._glyph_attachment import GlyphAttachment
 
-__all__ = ("AttachedLabels",)
+__all__ = ("AttachedLabels", "AxisLabel")
 
 type AttachmentAnchorType = float | AnchorType | Literal["auto", "start", "middle", "end"]
 
@@ -53,3 +64,44 @@ class AttachedLabels(RowAttachment, TextProps):
     background_fill_color: Color | None = ...
     background_fill_alpha: float = ...
     padding: float = ...
+
+type AxisLabelAt = AttachmentAnchorType | DataSpec[list[float]]
+type AxisLabelSide = LocationType
+
+class AxisLabelStyleOptions(ModelInit, ScalarTextPropsInit, total=False):
+    visible: bool
+    formatters: dict[str, TooltipFieldFormatterType]
+    avoid_overlap: bool
+    inside: bool
+    angle: float
+    padding: float
+    background_fill_color: Color | None
+    background_fill_alpha: float
+
+class AxisLabelRendererOptions(AxisLabelStyleOptions, total=False):
+    at: AxisLabelAt
+    rows: Sequence[int] | None
+    color: ColorSpec
+
+class AxisLabelOptions(AxisLabelRendererOptions, total=False):
+    axis: Axis | None
+    side: AxisLabelSide | None
+    template: str
+
+class AxisLabel(GlyphAttachment, ScalarTextProps):
+    def __init__(self, **kwargs: Unpack[AxisLabelOptions]) -> None: ...
+    at: AxisLabelAt = ...
+    rows: list[int] | None = ...
+    visible: bool = ...
+    axis: Axis | None = ...
+    side: AxisLabelSide | None = ...
+    template: str = ...
+    formatters: dict[str, TooltipFieldFormatterType] = ...
+    avoid_overlap: bool = ...
+    inside: bool = ...
+    color: ColorSpec = ...
+    angle: float = ...
+    padding: float = ...
+    background_fill_color: Color | None = ...
+    background_fill_alpha: float = ...
+    def validate_crosshair(self) -> None: ...

@@ -1,4 +1,5 @@
 export {AttachedLabels} from "./attached_labels"
+export {AxisLabel} from "./axis_label"
 export {ContourLabels}   from "./contour_labels"
 export {ContourRenderer} from "./contour_renderer"
 export {GlyphAttachment} from "./glyph_attachment"

@@ -27,9 +27,11 @@ from bokeh.layouts import (
     row,
 )
 from bokeh.models import (
+    AxisLabel,
     BoxAnnotation,
     BoxSelectTool,
     Column,
+    CrosshairTool,
     GlyphRenderer,
     GridBox,
     GridPlot,
@@ -351,6 +353,21 @@ def test_group_tools() -> None:
     assert t5 != save0 and t5 != save1 and t5.filename is None
     assert t6.tools == [select0, select1, select2]
     assert t7.tools == [hover0, hover1, hover2]
+
+
+def test_group_crosshairs_with_distinct_axis_readouts() -> None:
+    first = CrosshairTool(axis_labels=[AxisLabel(side="left")])
+    second = CrosshairTool(axis_labels=[AxisLabel(side="right")])
+    grouped = group_tools([first, second])
+    assert len(grouped) == 1
+    assert isinstance(grouped[0], ToolProxy)
+    assert grouped[0].tools == [first, second]
+
+    plain = CrosshairTool()
+    mixed = group_tools([plain, first])
+    assert len(mixed) == 1
+    assert isinstance(mixed[0], ToolProxy)
+    assert mixed[0].tools == [plain, first]
 
 #-----------------------------------------------------------------------------
 # Dev API

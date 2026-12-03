@@ -6125,6 +6125,37 @@
     background_fill_alpha: 1,
     padding: 3,
   },
+  AxisLabel: {
+    __extends__: [
+      "GlyphAttachment",
+      "ScalarTextProps",
+    ],
+    text_font_size: "10pt",
+    text_align: "center",
+    text_baseline: "middle",
+    rows: null,
+    visible: true,
+    at: {
+      type: "value",
+      value: "auto",
+    },
+    color: {
+      type: "value",
+      value: null,
+    },
+    axis: null,
+    side: null,
+    inside: false,
+    template: "$value",
+    formatters: {
+      type: "map",
+    },
+    avoid_overlap: false,
+    angle: 0,
+    padding: 3,
+    background_fill_color: "white",
+    background_fill_alpha: 1.0,
+  },
   RowAttachment: {
     __extends__: "GlyphAttachment",
     rows: null,
@@ -7168,6 +7199,8 @@
   },
   CrosshairTool: {
     __extends__: "InspectTool",
+    axis_labels: [],
+    show_axis_labels: true,
     overlay: "auto",
     dimensions: "both",
     line_color: "black",
