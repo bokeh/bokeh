@@ -340,15 +340,18 @@ def test_whisker_rejects_invalid_dimension() -> None:
 
 GLYPH_METHODS = sorted(name for name, member in vars(GlyphAPI).items() if hasattr(member, "__wrapped__"))
 
+def _glyph_class(name: str) -> type[glyphs.Glyph]:
+    sig = signature(getattr(GlyphAPI, name).__wrapped__)
+    match = re.fullmatch(r"GlyphRenderer\[glyphs\.(\w+)\]", sig.return_annotation)
+    assert match is not None
+    return getattr(glyphs, match.group(1))
+
 @pytest.mark.parametrize("name", GLYPH_METHODS)
 def test_glyph_method_signature_matches_glyph(name: str) -> None:
     # The typed signatures in glyph_api.py are not used at runtime, so verify
     # that they agree with the glyph classes they create renderers for.
-    func = getattr(GlyphAPI, name).__wrapped__
-    sig = signature(func)
-    match = re.fullmatch(r"GlyphRenderer\[glyphs\.(\w+)\]", sig.return_annotation)
-    assert match is not None
-    glyphclass = getattr(glyphs, match.group(1))
+    sig = signature(getattr(GlyphAPI, name).__wrapped__)
+    glyphclass = _glyph_class(name)
 
     params = [param for param in list(sig.parameters.values())[1:] if param.kind == Parameter.POSITIONAL_OR_KEYWORD]
     assert tuple(param.name for param in params) == glyphclass._args[:len(params)]
@@ -371,12 +374,10 @@ _GLYPH_INIT_KWARGS = dict(Image={"palette"})
 def test_glyph_method_kwargs_are_known(name: str) -> None:
     # TypedDict keys aren't checked against the glyph classes by type checkers,
     # so catch misspelled or stale keys here.
-    func = getattr(GlyphAPI, name).__wrapped__
-    sig = signature(func)
-    glyph_match = re.fullmatch(r"GlyphRenderer\[glyphs\.(\w+)\]", sig.return_annotation)
+    sig = signature(getattr(GlyphAPI, name).__wrapped__)
     args_match = re.fullmatch(r"Unpack\[(\w+)\]", sig.parameters["kwargs"].annotation)
-    assert glyph_match is not None and args_match is not None
-    glyphclass = getattr(glyphs, glyph_match.group(1))
+    assert args_match is not None
+    glyphclass = _glyph_class(name)
     args = getattr(glyph_api_types, args_match.group(1))
 
     def keys(typed_dict: type) -> set[str]:
@@ -393,6 +394,14 @@ def test_glyph_method_kwargs_are_known(name: str) -> None:
         if not re.match(r"(selection|nonselection|hover|muted)_", key)
     }
     assert unknown == set()
+
+@pytest.mark.parametrize("name", GLYPH_METHODS)
+def test_glyph_method_rejects_extra_positional_args(name: str) -> None:
+    n = len(_glyph_class(name)._args)
+    p = figure()
+    with pytest.raises(TypeError, match=rf"^{name} takes {n} positional argument but {n + 1} were given$"):
+        getattr(p, name)(*range(n + 1))
+    assert p.renderers == []
 
 @pytest.mark.parametrize("args, kwargs", [
     ((), dict(marker="^")),
