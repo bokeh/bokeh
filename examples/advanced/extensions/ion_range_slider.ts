@@ -13,6 +13,7 @@ import * as inputs_css from "styles/widgets/inputs.css"
 // BokehJS shares its instance of preact with extensions. This file is plain
 // TypeScript (not TSX), so we use `h()` instead of JSX syntax.
 import {h} from "preact"
+import {untracked} from "@preact/signals"
 
 // We will subclass in JavaScript from the same class that was subclassed
 // from in Python
@@ -47,8 +48,16 @@ export class IonRangeSliderView extends InputWidgetView {
     super.connect_signals()
     // Rebuild the slider when its configuration changes. `range` isn't included,
     // because it's updated by the slider itself while sliding.
-    const {start, end, step, grid, disabled} = this.model.properties
-    this.on_change([start, end, step, grid, disabled], () => this._build_slider())
+    const {start, end, step, grid} = this.model.properties
+    this.on_change([start, end, step, grid], () => this._build_slider())
+
+    // Also rebuild it when the widget is disabled or enabled. `is_disabled` is a
+    // signal that accounts for `disabled` of this widget and of its ancestors (e.g.
+    // a `GroupBox`), and `effect()` re-runs the function whenever it changes.
+    this.effect(() => {
+      this.is_disabled.value // track it
+      untracked(() => this._build_slider()) // but nothing else
+    })
   }
 
   override remove(): void {
@@ -72,10 +81,11 @@ export class IonRangeSliderView extends InputWidgetView {
   override component(): VNode {
     const InputLayout = this._input_layout
     const {range} = this.values
+    const disabled = this.is_disabled.value
     const value = range != null ? `${range[0]} - ${range[1]}` : ""
     const slider = h("div", {ref: this._slider_host_ref, style: {width: "100%", marginTop: "5px"}})
     return h(InputLayout, {after: slider},
-      h("input", {type: "text", class: inputs_css.input, readonly: true, value}),
+      h("input", {type: "text", class: inputs_css.input, readonly: true, disabled, value}),
     )
   }
 
@@ -110,7 +120,7 @@ export class IonRangeSliderView extends InputWidgetView {
       from,
       to,
       step: this.model.step ?? (max - min)/50,
-      disable: this.model.disabled,
+      disable: this.is_disabled.peek(), // `peek()` reads a signal without tracking it
       onChange: (data: SliderData) => this.slide(data),
       onFinish: (data: SliderData) => this.slidestop(data),
     }
