@@ -26,9 +26,12 @@ export function* ring_ranges(sx: Arrayable<number>, sy: Arrayable<number>): Iter
   }
 }
 
-/** Vertex-average hover anchor, rather than an area-weighted centroid. */
-export function ring_center(x: Arrayable<number>, y: Arrayable<number>): [number, number] {
+/** Vertex-average hover anchor, or null when there are no paired coordinates. */
+export function ring_center(x: Arrayable<number>, y: Arrayable<number>): [number, number] | null {
   const length = min(x.length, y.length)
+  if (length == 0) {
+    return null
+  }
   const closed = length > 1 && x[0] == x[length-1] && y[0] == y[length-1]
   const n = length - Number(closed)
   let sx = 0, sy = 0

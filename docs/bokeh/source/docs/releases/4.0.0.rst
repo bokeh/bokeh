@@ -14,7 +14,6 @@ New features
 * Added :class:`~bokeh.models.Geometry` for point, line, polygon and mixed
   collection features with one styling and selection row per feature.
   Use it with ``add_glyph()`` and an explicit geometry field.
-
 * Added explicit immediate delivery and configurable throttling, debouncing,
   and committed-only delivery to ``Model.on_change()`` and
   ``Model.js_on_change()`` callbacks.
@@ -496,7 +495,6 @@ Bug fixes
   objects themselves (:bokeh-issue:`15875`).
 * Fixed ``Patches`` hit testing and hover anchoring for separated and nested
   subpaths, and compositing of translucent polygon outlines.
-
 * Fixed property validation and warning suppression leaking between concurrent sessions (:bokeh-pull:`15548`).
 * ``ColumnDataSource.stream()`` now accepts any mapping of columns, e.g. a
   ``dict[str, list[int]]``, which type checkers previously rejected because

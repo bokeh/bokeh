@@ -136,7 +136,7 @@ export class PatchesView extends GlyphView {
       return [sx, sy]
     }
     const [start, end] = range
-    return ring_center(xs.subarray(start, end), ys.subarray(start, end))
+    return ring_center(xs.subarray(start, end), ys.subarray(start, end)) ?? [sx, sy]
   }
 
   override draw_legend_for_index(ctx: Context2d, bbox: Rect, index: number): void {

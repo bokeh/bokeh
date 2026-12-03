@@ -9,6 +9,7 @@ import {SVGRenderingContext2D} from "@bokehjs/core/util/svg"
 import {expect_pixel} from "#framework/pixels"
 import {restorable} from "#framework/util"
 import {stub} from "sinon"
+import {settings} from "@bokehjs/core/settings"
 import {CustomJS} from "@bokehjs/models/callbacks/customjs"
 import {glyph_pixels, render_geometry} from "./_geometry"
 
@@ -104,6 +105,32 @@ describe("Geometry markers", () => {
       }
     })
   }
+
+  it("falls back to Canvas only while custom point markers are displayed", async () => {
+    using _force_webgl = restorable(stub(settings, "force_webgl").get(() => false))
+    const defs: Geometry.Attrs["defs"] = {
+      "@square": (_obj, {ctx, i, r, visuals}) => {
+        ctx.rect(-r, -r, 2*r, 2*r)
+        visuals.fill.apply(ctx, i)
+      },
+    }
+    const p = fig([300, 300], {x_range: [0, 4], y_range: [0, 4], output_backend: "webgl"})
+    const model = Geometry.create({geometry: {value: {type: "GeometryCollection", geometries: [
+      {type: "Point", coordinates: [1, 1]},
+      {type: "Polygon", coordinates: [[[2, 2], [3, 2], [2, 3]]]},
+    ]}}, marker: {value: "@square"}, defs, size: {value: 30}, fill_color: "red"})
+    const renderer = p.add_glyph(model)
+    const {view} = await display(p)
+    const glyph = view.owner.get_one(renderer).glyph
+    expect(glyph.has_webgl()).to.be.false
+    expect_pixel(view, [1, 1], [255, 0, 0, 255])
+    model.marker = {value: "square"}
+    await view.ready
+    expect(glyph.has_webgl()).to.be.true
+    model.setv({marker: {value: "@square"}, geometry_types: ["polygon"]})
+    await view.ready
+    expect(glyph.has_webgl()).to.be.true
+  })
 
   it("accepts plain-function and CustomJS definitions together", async () => {
     const defs: Geometry.Attrs["defs"] = {

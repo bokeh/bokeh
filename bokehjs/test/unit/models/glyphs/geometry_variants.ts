@@ -2,9 +2,51 @@ import {expect} from "#framework/assertions"
 import type {Geometry} from "@bokehjs/models/glyphs/geometry"
 import type {GeometryView} from "@bokehjs/models/glyphs/geometry"
 import {ColumnDataSource} from "@bokehjs/models/sources/column_data_source"
+import {Range1d} from "@bokehjs/models/ranges/range1d"
 import {render_geometry} from "./_geometry"
 
 describe("Geometry variant and hover regressions", () => {
+  for (const backend of ["canvas", "webgl", "svg"] as const) {
+    for (const kind of ["coordinates", "rect", "poly"] as const) {
+      it(`does not reuse point anchors after ${kind} changes on ${backend}`, async () => {
+        const source = ColumnDataSource.create({data: {geometry: [
+          {type: "MultiPoint", coordinates: [[1, 1], [7, 7]]},
+        ]}})
+        const {glyph} = await render_geometry(backend, source)
+        const {xscale, yscale} = glyph.renderer
+        const sx = xscale.compute(7), sy = yscale.compute(7)
+        const first: [number, number] = [xscale.compute(1), yscale.compute(1)]
+        expect(glyph.hit_test({type: "point", sx, sy})!.indices).to.be.equal([0])
+        expect(glyph.scenterxy(0, sx, sy)).to.be.similar([sx, sy])
+        if (kind == "coordinates") {
+          expect(glyph.scenterxy(0, first[0], first[1])).to.be.similar(first)
+        } else {
+          const area = kind == "rect"
+            ? {type: "rect" as const, sx0: xscale.compute(0), sx1: xscale.compute(2),
+               sy0: yscale.compute(0), sy1: yscale.compute(2), greedy: true}
+            : {type: "poly" as const, sx: [0, 2, 2, 0].map((x) => xscale.compute(x)),
+               sy: [0, 0, 2, 2].map((y) => yscale.compute(y)), greedy: true}
+          expect(glyph.hit_test(area)!.indices).to.be.equal([0])
+          expect(glyph.scenterxy(0, sx, sy)).to.be.similar(first)
+        }
+      })
+    }
+
+    it(`invalidates point anchors when coordinates are remapped on ${backend}`, async () => {
+      const source = ColumnDataSource.create({data: {geometry: [
+        {type: "MultiPoint", coordinates: [[1, 1], [7, 7]]},
+      ]}})
+      const {plot, view, glyph} = await render_geometry(backend, source)
+      const sx = glyph.renderer.xscale.compute(7), sy = glyph.renderer.yscale.compute(7)
+      expect(glyph.hit_test({type: "point", sx, sy})!.indices).to.be.equal([0])
+      plot.x_range = Range1d.create({start: -10, end: 20})
+      await view.ready
+      expect(glyph.scenterxy(0, sx, sy)).to.be.similar([
+        glyph.renderer.xscale.compute(1), glyph.renderer.yscale.compute(1),
+      ])
+    })
+  }
+
   it("clears inherited handlers when a variant changes geometry", async () => {
     const source = ColumnDataSource.create({data: {geometry: [
       {type: "MultiPoint", coordinates: [[1, 1], [2, 2]]},

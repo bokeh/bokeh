@@ -1,6 +1,6 @@
 import {expect} from "#framework/assertions"
 
-import {split_rings, build_line_from_ring, generate_skirt_geometry} from "@bokehjs/core/util/polygon"
+import {split_rings, ring_center, build_line_from_ring, generate_skirt_geometry} from "@bokehjs/core/util/polygon"
 
 const {min, sqrt} = Math
 
@@ -571,9 +571,18 @@ describe("polygon_utils", () => {
 })
 
 describe("ring hover anchors", () => {
-  it("counts the closing vertex once for closed GeoJSON rings", async () => {
-    const {ring_center} = await import("@bokehjs/core/util/polygon")
+  it("counts the closing vertex once for closed GeoJSON rings", () => {
     expect(ring_center([0, 4, 4, 0], [0, 0, 4, 4])).to.be.equal([2, 2])
     expect(ring_center([0, 4, 4, 0, 0], [0, 0, 4, 4, 0])).to.be.equal([2, 2])
+  })
+
+  for (const [x, y] of [[[], []], [[1], []], [[], [1]]]) {
+    it(`has no center for unpaired coordinates ${JSON.stringify([x, y])}`, () => {
+      expect(ring_center(x, y)).to.be.null
+    })
+  }
+
+  it("retains a single point as its center", () => {
+    expect(ring_center([2], [3])).to.be.equal([2, 3])
   })
 })

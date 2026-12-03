@@ -172,9 +172,9 @@ class PolygonGeometryGlyph extends Patches {
 
   static {
     this.prototype.default_view = PolygonGeometryView
-    this.define<PolygonGeometryGlyph.Props>(({}) => ({
+    this.define<PolygonGeometryGlyph.Props>({
       geometry: [ PolygonGeometrySpec, {value: null} ],
-    }))
+    })
     this.override<PolygonGeometryGlyph.Props>({xs: {value: []}, ys: {value: []}})
   }
 }

@@ -1,7 +1,7 @@
 import type {Geometry as GeoGeometry} from "geojson"
 import type {Arrayable, Attrs, Data, Indices, Rect} from "core/types"
 import type {Context2d} from "core/util/canvas"
-import type {HitTestPoint, HitTestRect, HitTestPoly} from "core/geometry"
+import type {Geometry as HitTestGeometry, HitTestPoint, HitTestRect, HitTestPoly} from "core/geometry"
 import type {SpatialIndex} from "core/util/spatial"
 import type * as visuals from "core/visuals"
 import * as p from "core/properties"
@@ -29,6 +29,10 @@ import {MultiLine, MultiLineView} from "./multi_line"
 import {polygon_glyph} from "./geometry_polygon"
 import type {Transform} from "./webgl/base"
 import type {GeometryGL} from "./webgl/geometry"
+
+const POINT = 0
+const LINE = 1
+const POLYGON = 2
 
 class GeometrySpec extends p.DataSpec<GeoGeometry | null> {}
 
@@ -70,9 +74,9 @@ function prepare_geometry(geometry: Uniform<GeoGeometry | null>, length: number,
     }
     const kind = ((): number | undefined => {
       switch (value.type) {
-        case "Point": case "MultiPoint": return 0
-        case "LineString": case "MultiLineString": return 1
-        case "Polygon": case "MultiPolygon": return 2
+        case "Point": case "MultiPoint": return POINT
+        case "LineString": case "MultiLineString": return LINE
+        case "Polygon": case "MultiPolygon": return POLYGON
       }
     })()
     if (kind == null || !enabled.has(families[kind])) {
@@ -80,7 +84,7 @@ function prepare_geometry(geometry: Uniform<GeoGeometry | null>, length: number,
     }
     const {rows} = components[kind]
     const start = rows.length
-    if (kind == 2) {
+    if (kind == POLYGON) {
       polygons.push(value)
       rows.push(row)
     } else if (isArrayable(value.coordinates)) {
@@ -88,7 +92,7 @@ function prepare_geometry(geometry: Uniform<GeoGeometry | null>, length: number,
         if (!isArrayable(path)) {
           continue
         }
-        if (kind == 0) {
+        if (kind == POINT) {
           for (const position of path) {
             if (isArrayable(position)) {
               x.push(position[0] ?? NaN)
@@ -125,7 +129,8 @@ export class GeometryView extends GlyphView {
 
   private _prepared: PreparedGeometry = {components: [], commands: []}
   private _components: Component[] = []
-  private readonly _anchors = new Map<number, [number, number]>()
+  private readonly _visual_names = new Set<string>()
+  private _point_anchors: {sx: number, sy: number, anchors: Map<number, [number, number]>} | null = null
 
   override async load_glglyph() {
     const {GeometryGL} = await import("./webgl/geometry")
@@ -134,6 +139,9 @@ export class GeometryView extends GlyphView {
 
   override async lazy_initialize(): Promise<void> {
     await super.lazy_initialize()
+    for (const prop of this._iter_visuals()) {
+      this._visual_names.add(prop.attr)
+    }
     const parent = this.renderer
     const points = await build_view(Scatter.create({x: {field: "x"}, y: {field: "y"}}), {parent})
     this._components.push({view: points, source: ColumnDataSource.create(), data: {data: {}, rows: []},
@@ -158,7 +166,7 @@ export class GeometryView extends GlyphView {
   }
 
   protected override _set_data(): void {
-    this._anchors.clear()
+    this._point_anchors = null
     // Visual variants must not re-enable families hidden by the main glyph.
     const geometry_types = (this.base_glyph ?? this).model.geometry_types
     this._prepared = this.base_glyph != null && this._is_inherited("geometry") ? this.base_glyph._prepared
@@ -173,7 +181,6 @@ export class GeometryView extends GlyphView {
 
   private _component_columns(component: Component, visual: boolean): void {
     const {view, data, source} = component
-    const visual_names = new Set([...this._iter_visuals()].map((prop) => prop.attr))
     const attrs: Attrs = {}
     const coordinates = dict(data.data)
     const columns = new Map([...dict(source.data), ...coordinates])
@@ -182,7 +189,7 @@ export class GeometryView extends GlyphView {
         continue
       }
       if (prop instanceof p.VectorSpec || prop instanceof p.ScalarSpec) {
-        if (!(prop.attr in this.model.properties) || visual_names.has(prop.attr) != visual) {
+        if (!(prop.attr in this.model.properties) || this._visual_names.has(prop.attr) != visual) {
           continue
         }
         const uniform = this._uniform(prop.attr)
@@ -244,6 +251,7 @@ export class GeometryView extends GlyphView {
   }
 
   protected override _map_data(): void {
+    this._point_anchors = null
     for (const {view} of this._components) {
       view.map_data()
     }
@@ -314,15 +322,22 @@ export class GeometryView extends GlyphView {
     }
   }
 
+  override hit_test(geometry: HitTestGeometry): hittest.HitTestResult {
+    this._point_anchors = null
+    return super.hit_test(geometry)
+  }
+
   protected override _hit_point(geometry: HitTestPoint): Selection {
     const indices = new Set<number>()
-    this._anchors.clear()
+    const anchors = new Map<number, [number, number]>()
+    // Reuse this point query without repeating component hit tests for hover anchors.
+    this._point_anchors = {sx: geometry.sx, sy: geometry.sy, anchors}
     for (const {view, data} of this._components) {
       const hits = view.hit_test(geometry)
       for (const i of hits?.indices ?? []) {
         const row = data.rows[i]
         indices.add(row)
-        if (!this._anchors.has(row)) {
+        if (!anchors.has(row)) {
           if (view instanceof MultiLineView) {
             const point = hits!.multiline_indices.get(i)?.[0]
             if (point != null) {
@@ -330,13 +345,13 @@ export class GeometryView extends GlyphView {
               const ys = view.sys.get(i)
               const {x, y} = hittest.closest_point_on_segment({x: geometry.sx, y: geometry.sy},
                 {x: xs[point], y: ys[point]}, {x: xs[point+1], y: ys[point+1]})
-              this._anchors.set(row, isFinite(x + y) ? [x, y] : [geometry.sx, geometry.sy])
+              anchors.set(row, isFinite(x + y) ? [x, y] : [geometry.sx, geometry.sy])
             }
           } else {
-            this._anchors.set(row, view.scenterxy(i, geometry.sx, geometry.sy))
+            anchors.set(row, view.scenterxy(i, geometry.sx, geometry.sy))
           }
-          if (!this._anchors.has(row)) {
-            this._anchors.set(row, this.scenterxy(row, geometry.sx, geometry.sy))
+          if (!anchors.has(row)) {
+            anchors.set(row, this.scenterxy(row, geometry.sx, geometry.sy))
           }
         }
       }
@@ -357,15 +372,16 @@ export class GeometryView extends GlyphView {
   }
 
   scenterxy(i: number, sx: number, sy: number): [number, number] {
-    if (isFinite(sx + sy)) {
-      const point = this._anchors.get(i)
+    const cached = this._point_anchors
+    if (cached != null && cached.sx == sx && cached.sy == sy) {
+      const point = cached.anchors.get(i)
       if (point != null) {
         return point
       }
     }
     for (const {x, y} of this._paths(i, true)) {
       for (const [start, end] of ring_ranges(x, y)) {
-        return ring_center(x.slice(start, end), y.slice(start, end))
+        return ring_center(x.slice(start, end), y.slice(start, end)) ?? [sx, sy]
       }
     }
     return [sx, sy]

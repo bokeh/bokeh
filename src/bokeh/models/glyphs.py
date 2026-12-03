@@ -608,6 +608,8 @@ class Geometry(Glyph, LineGlyph, FillGlyph, HatchGlyph):
     CustomJS definitions for custom Point and MultiPoint markers. Use the same
     ``"@"``-prefixed names and callback contract as
     :attr:`~bokeh.models.Scatter.defs`. Custom markers support Canvas and SVG.
+    When a custom marker is displayed with the WebGL backend, the entire
+    Geometry glyph falls back to Canvas rendering.
     """)
 
     line_props = Include(LineProps, help="""

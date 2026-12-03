@@ -18,7 +18,7 @@ export function glyph_pixels(view: FigureView, glyph: GlyphView): Uint8ClampedAr
   return layer.ctx.getImageData(0, 0, layer.canvas.width, layer.canvas.height).data
 }
 
-export async function render_geometry(backend: "canvas" | "webgl", source: ColumnDataSource | GeometryDataSource) {
+export async function render_geometry(backend: "canvas" | "webgl" | "svg", source: ColumnDataSource | GeometryDataSource) {
   const plot = fig([300, 300], {x_range: [-1, 10], y_range: [-1, 10], output_backend: backend})
   const model = Geometry.create({geometry: {field: "geometry"}, fill_alpha: 0.5, hatch_pattern: "/", line_width: 2})
   const renderer = plot.add_glyph(model, source, {nonselection_glyph: model.clone()})

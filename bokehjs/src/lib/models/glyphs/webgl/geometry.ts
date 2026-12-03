@@ -11,6 +11,7 @@ export class GeometryGL extends BaseGLGlyph {
   }
 
   draw(indices: Int32Array, _main: GlyphView, transform: Transform): void {
+    // Component renderers resolve their own base glyphs and GPU buffers.
     this.glyph.draw_geometry(indices, transform)
   }
 }
