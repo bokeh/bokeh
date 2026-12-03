@@ -1,6 +1,7 @@
 import {selected_attachment_indices} from "./row_attachment"
 import {attachment_anchor, is_line_path_anchor, resolve_anchor} from "./attachment_anchor"
 import {GlyphAttachment, GlyphAttachmentView} from "./glyph_attachment"
+import {Renderer} from "./renderer"
 import {paint_label} from "./label_layout"
 import type {PreparedAttachment} from "./glyph_attachment"
 import type {GlyphView} from "../glyphs/glyph"
@@ -28,13 +29,46 @@ import {BuiltinFormatter, Side} from "core/enums"
 import {format_placeholder, get_value, process_placeholders, MISSING} from "core/util/templating"
 import {isArray, isArrayable, isNumber, isString} from "core/util/types"
 import {color2css} from "core/util/color"
+import {logger} from "core/logging"
 import * as p from "core/properties"
+import type * as kinds from "core/kinds"
 import {Dict, List, Nullable, Ref, Str} from "core/kinds"
 
 export type AxisLabelSide = Side
 const {abs, cos, max, min, sin} = Math
 
 type AxisLabelAt = AttachmentAnchor | Arrayable<number>
+
+type AxisLabelCommonProps = {
+  axis: p.Property<Axis | null>
+  side: p.Property<AxisLabelSide | null>
+  template: p.Property<string>
+  formatters: p.Property<DictType<BuiltinFormatter>>
+  avoid_overlap: p.Property<boolean>
+  inside: p.Property<boolean>
+  angle: p.Property<number>
+  padding: p.Property<number>
+}
+
+function axis_label_properties({Bool, Float, NonNegative}: typeof kinds): p.DefineOf<AxisLabelCommonProps> {
+  return {
+    axis: [Nullable(Ref(Axis)), null],
+    side: [Nullable(Side), null],
+    template: [Str, "$value"],
+    formatters: [Dict(BuiltinFormatter), {}],
+    avoid_overlap: [Bool, false],
+    inside: [Bool, false],
+    angle: [Float, 0],
+    padding: [NonNegative(Float), 3],
+  }
+}
+
+const axis_label_defaults = {
+  background_fill_color: "white",
+  text_font_size: "10pt",
+  text_align: "center",
+  text_baseline: "middle",
+} as const
 
 class AxisLabelAtSpec extends p.DataSpec<AxisLabelAt> {
   override valid(value: unknown): boolean {
@@ -44,8 +78,32 @@ class AxisLabelAtSpec extends p.DataSpec<AxisLabelAt> {
 }
 
 type AxisLabelRecord = {anchor: XY, row: number | null, source: IndexedDataSource | null, color?: Color | null}
+type PreparedLabel = {anchor: XY, coordinate: number, text: string, color: Color | null, el: HTMLDivElement}
 type PlacedLabel = {text: string, center: XY, color: Color | null}
 type Placement = {center: XY, reserve: number}
+
+type AxisLabelModel = AxisLabel | CrosshairAxisLabel
+
+function validate_target(model: AxisLabelModel): void {
+  if (model.axis != null && model.side != null) {
+    throw new Error("axis and side are mutually exclusive")
+  }
+}
+
+function warn_invalid_target(model: AxisLabelModel): void {
+  if (model.axis != null && model.side != null) {
+    logger.warn(`${model}: axis and side are mutually exclusive`)
+  }
+}
+
+function has_source_field(template: string): boolean {
+  let found = false
+  process_placeholders(template, (type, _name, _format, _i, spec) => {
+    found ||= type == "@"
+    return spec
+  }, true)
+  return found
+}
 
 type Target = {
   side: AxisLabelSide
@@ -58,7 +116,7 @@ type Target = {
 
 const default_formatter = BasicTickFormatter.create()
 
-function target_for(model: AxisLabel, plot: XYPlotView, renderer: GlyphRendererView | null): Target | null {
+function target_for(model: AxisLabelModel, plot: XYPlotView, renderer: GlyphRendererView | null): Target | null {
   const {frame} = plot
   const {axis} = model
   const explicit_view = axis == null ? null : plot.axis_views.find((view) => view.model == axis)
@@ -100,14 +158,13 @@ function format_axis_value(value: unknown, target: Target): string {
   return isNumber(value) || isString(value) ? target.formatter.compute(value) : `${value}`
 }
 
-function format_axis_label(model: AxisLabel, target: Target, coordinate: number,
+function format_axis_label(model: AxisLabelModel, target: Target, coordinate: number,
     source: IndexedDataSource | null, row: number | null): string {
   const inverted = target.scale.invert(coordinate)
   const range = target.scale.source_range
   const value = range instanceof FactorRange ? range.factor(inverted) : inverted
   const axis_formatter = (item: unknown) => format_axis_value(item, target)
-  const escaped = model.template.replace(/\\([@$])/g, (_match, symbol: string) => symbol == "@" ? "\uE000" : "\uE001")
-  return process_placeholders(escaped, (type, name, format, _i, spec) => {
+  return process_placeholders(model.template, (type, name, format, _i, spec) => {
     const field = type == "@"
     if (!field && (type != "$" || name != "value")) {
       return MISSING
@@ -120,7 +177,7 @@ function format_axis_label(model: AxisLabel, target: Target, coordinate: number,
       return isArray(item) ? item.join(" / ") : `${item}`
     }
     return format_placeholder(item, spec, format, model.formatters, {}, field ? undefined : axis_formatter)
-  }).replace(/\uE000/g, "@").replace(/\uE001/g, "$")
+  }, true)
 }
 
 /** DOM rendering shared by glyph attachments and crosshair readouts. */
@@ -130,7 +187,7 @@ export class AxisLabelController {
   private readonly _placed: PlacedLabel[] = []
   private _destroyed = false
 
-  constructor(readonly model: AxisLabel, readonly plot: XYPlotView, readonly renderer: GlyphRendererView | null) {}
+  constructor(readonly model: AxisLabelModel, readonly plot: XYPlotView, readonly renderer: GlyphRendererView | null) {}
 
   remove(): void {
     this._destroyed = true
@@ -153,18 +210,32 @@ export class AxisLabelController {
     const target = this.model.visible ? target_for(this.model, this.plot, this.renderer) : null
     this._occupied.length = 0
     this._placed.length = 0
-    let count = 0
     let reserve = 0
+    const prepared: PreparedLabel[] = []
     if (target != null) {
       for (const record of records) {
-        const depth = this._render_record(record, target, count, transient)
-        if (depth != null) {
-          reserve = max(reserve, depth)
-          count++
+        const label = this._prepare_record(record, target, prepared.length, transient)
+        if (label != null) {
+          prepared.push(label)
+        }
+      }
+      const sizes = prepared.map(({el}) => ({width: el.offsetWidth, height: el.offsetHeight}))
+      const {bbox} = this.plot.frame
+      const low = target.dimension == 0 ? bbox.left : bbox.top
+      const high = target.dimension == 0 ? bbox.right : bbox.bottom
+      for (let i = 0; i < prepared.length; i++) {
+        const {anchor, coordinate, text, color, el} = prepared[i]
+        const {width, height} = sizes[i]
+        const placement = this._place(el, width, height, anchor, coordinate, target, low, high, transient)
+        if (placement == null) {
+          el.style.display = "none"
+        } else {
+          this._placed.push({text, center: placement.center, color})
+          reserve = max(reserve, placement.reserve)
         }
       }
     }
-    for (let i = count; i < this._els.length; i++) {
+    for (let i = prepared.length; i < this._els.length; i++) {
       this._els[i].style.display = "none"
     }
     if (reserve_margin) {
@@ -172,16 +243,15 @@ export class AxisLabelController {
     }
   }
 
-  private _render_record({anchor, source, row, color: record_color}: AxisLabelRecord,
-      target: Target, index: number, transient: boolean): number | null {
+  private _prepare_record({anchor, source, row, color: record_color}: AxisLabelRecord,
+      target: Target, index: number, transient: boolean): PreparedLabel | null {
     const {bbox} = this.plot.frame
     if (source != null && !bbox.contains(anchor.x, anchor.y)) {
       return null
     }
     const coordinate = target.dimension == 0 ? anchor.x : anchor.y
-    const low = target.dimension == 0 ? bbox.left : bbox.top
-    const high = target.dimension == 0 ? bbox.right : bbox.bottom
-    if (!Number.isFinite(coordinate) || coordinate < low || coordinate > high) {
+    const extent = target.dimension == 0 ? [bbox.left, bbox.right] : [bbox.top, bbox.bottom]
+    if (!Number.isFinite(coordinate) || coordinate < extent[0] || coordinate > extent[1]) {
       return null
     }
     const value = format_axis_label(this.model, target, coordinate, source, row)
@@ -193,13 +263,7 @@ export class AxisLabelController {
     const el = this._element(index)
     el.textContent = value
     this._style_element(el, color, transient)
-    const placement = this._place(el, anchor, coordinate, target, low, high, transient)
-    if (placement == null) {
-      el.style.display = "none"
-      return null
-    }
-    this._placed.push({text: value, center: placement.center, color})
-    return placement.reserve
+    return {anchor, coordinate, text: value, color, el}
   }
 
   private _update_margin(target: Target | null, reserve: number, transient: boolean): void {
@@ -267,10 +331,8 @@ export class AxisLabelController {
     return free[0]
   }
 
-  private _place(el: HTMLDivElement, anchor: XY, coordinate: number, target: Target,
+  private _place(el: HTMLDivElement, width: number, height: number, anchor: XY, coordinate: number, target: Target,
       low: number, high: number, transient: boolean): Placement | null {
-    const width = el.offsetWidth
-    const height = el.offsetHeight
     const {angle, inside} = this.model
     const rotated_width = abs(width*cos(angle)) + abs(height*sin(angle))
     const rotated_height = abs(width*sin(angle)) + abs(height*cos(angle))
@@ -304,6 +366,20 @@ export class AxisLabelController {
   }
 }
 
+function paint_axis_labels(ctx: Context2d, model: AxisLabelModel, controller: AxisLabelController,
+    text: visuals.Text, base_font_size: number | null): void {
+  const {background_fill_color, background_fill_alpha, padding, angle} = model
+  const values = text.values()
+  for (const {text: value, center, color} of controller.placed) {
+    const box = new TextBox({text: value})
+    box.base_font_size = base_font_size
+    box.position = {sx: center.x, sy: center.y}
+    box.angle = -angle
+    box.visuals = {...values, color, align: "center", baseline: "middle"}
+    paint_label(ctx, box, background_fill_color, background_fill_alpha, padding)
+  }
+}
+
 export class AxisLabelView extends GlyphAttachmentView {
   declare model: AxisLabel
   private _controller: AxisLabelController
@@ -321,7 +397,10 @@ export class AxisLabelView extends GlyphAttachmentView {
   override connect_signals(): void {
     super.connect_signals()
     this._text.update()
-    this.connect(this.model.change, () => this._text.update())
+    this.connect(this.model.change, () => {
+      this._text.update()
+      this._controller.plot.clear_axis_label_margin(this._controller)
+    })
     const {transformchange, exprchange} = this.model
     this.connect(transformchange, () => this.request_paint())
     this.connect(exprchange, () => this.request_paint())
@@ -347,6 +426,7 @@ export class AxisLabelView extends GlyphAttachmentView {
 
   override paint_candidates(glyph: GlyphView, masked: Indices): Indices {
     this._line_prepared = false
+    this._pending = []
     if (this.parent.plot_view.is_forcing_paint) {
       this._controller.render(this._collect_records(glyph, masked.ones()), false, false)
     }
@@ -391,16 +471,7 @@ export class AxisLabelView extends GlyphAttachmentView {
   }
 
   override paint_export_overlay(ctx: Context2d): void {
-    const {background_fill_color, background_fill_alpha, padding, angle} = this.model
-    const text = this._text.values()
-    for (const {text: value, center, color} of this._controller.placed) {
-      const box = new TextBox({text: value})
-      box.base_font_size = this.parent.plot_view.base_font_size
-      box.position = {sx: center.x, sy: center.y}
-      box.angle = -angle
-      box.visuals = {...text, color, align: "center", baseline: "middle"}
-      paint_label(ctx, box, background_fill_color, background_fill_alpha, padding)
-    }
+    paint_axis_labels(ctx, this.model, this._controller, this._text, this.parent.plot_view.base_font_size)
   }
 
   override prepare_attachment(glyph: GlyphView, indices: Int32Array): PreparedAttachment | null {
@@ -408,6 +479,13 @@ export class AxisLabelView extends GlyphAttachmentView {
       return null
     }
     this._pending.push(...this._collect_records(glyph, indices))
+    return null
+  }
+
+  override finish_paint(): void {
+    if (this.parent.plot_view.is_forcing_paint) {
+      return
+    }
     if (!this._scheduled) {
       this._scheduled = true
       queueMicrotask(() => {
@@ -417,25 +495,68 @@ export class AxisLabelView extends GlyphAttachmentView {
         this._controller.render(records)
       })
     }
-    return null
+  }
+}
+
+export class CrosshairAxisLabelView extends RendererView {
+  declare model: CrosshairAxisLabel
+  private _controller: AxisLabelController
+  private _text: visuals.Text
+  private _cursor: XY = {x: NaN, y: NaN}
+
+  override get is_dual_renderer(): boolean {
+    return true
+  }
+
+  override initialize(): void {
+    super.initialize()
+    this._controller = new AxisLabelController(this.model, this.plot_view as XYPlotView, null)
+    this._text = new visuals.Text(this)
+  }
+
+  override connect_signals(): void {
+    super.connect_signals()
+    this._text.update()
+    this.connect(this.model.change, () => {
+      this._text.update()
+      this._render_dom()
+      this.request_paint()
+    })
+  }
+
+  override remove(): void {
+    this._controller.remove()
+    super.remove()
+  }
+
+  set_cursor(cursor: XY): void {
+    this._cursor = cursor
+    this._render_dom()
+    this.request_paint()
+  }
+
+  private _render_dom(): void {
+    const {x, y} = this._cursor
+    const records = Number.isFinite(x) || Number.isFinite(y) ?
+      [{anchor: {x, y}, row: null, source: null}] : []
+    this._controller.render(records, true, false)
+  }
+
+  protected override _paint(ctx: Context2d): void {
+    this._render_dom()
+    if (this.plot_view.is_forcing_paint) {
+      paint_axis_labels(ctx, this.model, this._controller, this._text, this.plot_view.base_font_size)
+    }
   }
 }
 
 export namespace AxisLabel {
   export type Mixins = mixins.Text & mixins.Prefixed<"background", mixins.Fill>
-  export type Props = GlyphAttachment.Props & Mixins & {
+  export type Props = GlyphAttachment.Props & Mixins & AxisLabelCommonProps & {
     at: AxisLabelAtSpec
     rows: p.Property<number[] | null>
     visible: p.Property<boolean>
-    axis: p.Property<Axis | null>
-    side: p.Property<AxisLabelSide | null>
-    template: p.Property<string>
-    formatters: p.Property<DictType<BuiltinFormatter>>
-    avoid_overlap: p.Property<boolean>
-    inside: p.Property<boolean>
     color: p.ColorSpec
-    angle: p.Property<number>
-    padding: p.Property<number>
   }
   export type Attrs = p.AttrsOf<Props>
 }
@@ -447,25 +568,54 @@ export class AxisLabel extends GlyphAttachment {
   static {
     this.prototype.default_view = AxisLabelView
     this.mixins<AxisLabel.Mixins>([mixins.Text, ["background_", mixins.Fill]])
-    this.define<AxisLabel.Props>(({Bool, Float, Int, NonNegative}) => ({
+    this.define<AxisLabel.Props>((types) => ({
+      ...axis_label_properties(types),
       at: [AxisLabelAtSpec, "auto"],
-      rows: [Nullable(List(NonNegative(Int))), null],
-      visible: [Bool, true],
-      axis: [Nullable(Ref(Axis)), null],
-      side: [Nullable(Side), null],
-      template: [Str, "$value"],
-      formatters: [Dict(BuiltinFormatter), {}],
-      avoid_overlap: [Bool, false],
-      inside: [Bool, false],
+      rows: [Nullable(List(types.NonNegative(types.Int))), null],
+      visible: [types.Bool, true],
       color: [p.ColorSpec, null],
-      angle: [Float, 0],
-      padding: [NonNegative(Float), 3],
     }))
-    this.override<AxisLabel.Props>({
-      background_fill_color: "white",
-      text_font_size: "10pt",
-      text_align: "center",
-      text_baseline: "middle",
+    this.override<AxisLabel.Props>(axis_label_defaults)
+  }
+
+  override initialize(): void {
+    super.initialize()
+    validate_target(this)
+    this.on_change([this.properties.axis, this.properties.side], () => warn_invalid_target(this))
+  }
+}
+
+export namespace CrosshairAxisLabel {
+  export type Mixins = mixins.Text & mixins.Prefixed<"background", mixins.Fill>
+  export type Props = Renderer.Props & Mixins & AxisLabelCommonProps
+  export type Attrs = p.AttrsOf<Props>
+}
+export interface CrosshairAxisLabel extends CrosshairAxisLabel.Attrs {}
+export class CrosshairAxisLabel extends Renderer {
+  declare properties: CrosshairAxisLabel.Props
+  declare __view_type__: CrosshairAxisLabelView
+
+  static {
+    this.prototype.default_view = CrosshairAxisLabelView
+    this.mixins<CrosshairAxisLabel.Mixins>([mixins.Text, ["background_", mixins.Fill]])
+    this.define<CrosshairAxisLabel.Props>(axis_label_properties)
+    this.override<CrosshairAxisLabel.Props>({
+      ...axis_label_defaults,
+      level: "overlay",
+    })
+  }
+
+  override initialize(): void {
+    super.initialize()
+    validate_target(this)
+    this.on_change([this.properties.axis, this.properties.side], () => warn_invalid_target(this))
+    if (has_source_field(this.template)) {
+      throw new Error("crosshair axis labels cannot use @field placeholders")
+    }
+    this.on_change(this.properties.template, () => {
+      if (has_source_field(this.template)) {
+        logger.warn(`${this}: crosshair axis labels cannot use @field placeholders`)
+      }
     })
   }
 }

@@ -381,14 +381,22 @@ export function replace_placeholders(content: string | {html: string}, data_sour
  * - full vars: ${one two}
  * - full names: @{one two} (@{anything except curly brackets}
  * - optional formatting: $x{format}, ${x}{format}, @x{format}, @{one two}{format}
+ *
+ * With `escape` enabled, a backslash before a placeholder prints it literally.
+ * The default retains HoverTool's existing parsing behavior.
  */
 const regex = /(@\$|@|\$)((?:[\p{Letter}\p{Number}_]+)|(?:\{(?:[^{}]+)\}))(?:\{([^{}]+)\})?/gu
+const escaped_regex = /\\?(@\$|@|\$)((?:[\p{Letter}\p{Number}_]+)|(?:\{(?:[^{}]+)\}))(?:\{([^{}]+)\})?/gu
 
 export type PlaceholderReplacer = (type: PlaceholderType, name: string, format: string | undefined, i: number, spec: string) => string | null | undefined
 
-export function process_placeholders(text: string, fn: PlaceholderReplacer): string {
+export function process_placeholders(text: string, fn: PlaceholderReplacer, escape = false): string {
   let i = 0 // this var is used for testing purposes
-  return text.replace(regex, (_match: string, type: PlaceholderType, content: string, format: string | undefined) => {
+  return text.replace(escape ? escaped_regex : regex, (match: string, type: PlaceholderType, content: string,
+      format: string | undefined) => {
+    if (escape && match.startsWith("\\")) {
+      return match.slice(1)
+    }
     const name = content.replace(/^{/, "").replace(/}$/, "").trim()
     const spec = `${type}${content}`
     return fn(type, name, format, i++, spec) ?? MISSING

@@ -805,6 +805,10 @@ export class GlyphRendererView extends DataRendererView {
     }
 
     ctx.restore()
+
+    for (const attachment of this._attachments.values()) {
+      attachment.finish_paint()
+    }
   }
 
   get_reference_point(field: string | null, value?: unknown): number {

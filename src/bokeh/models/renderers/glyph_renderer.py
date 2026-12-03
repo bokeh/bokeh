@@ -56,7 +56,8 @@ from ..sources import (
     WebDataSource,
 )
 from ._glyph_attachment import GlyphAttachment
-from .attached_labels import AttachedLabels, AxisLabel, RowAttachment
+from .attached_labels import AttachedLabels, RowAttachment
+from .axis_label import AxisLabel
 from .renderer import DataRenderer
 
 if TYPE_CHECKING:

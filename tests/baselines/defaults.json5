@@ -6125,14 +6125,17 @@
     background_fill_alpha: 1,
     padding: 3,
   },
+  RowAttachment: {
+    __extends__: "GlyphAttachment",
+    rows: null,
+    visible: true,
+    at: "auto",
+  },
   AxisLabel: {
     __extends__: [
       "GlyphAttachment",
-      "ScalarTextProps",
+      "AxisLabelProps",
     ],
-    text_font_size: "10pt",
-    text_align: "center",
-    text_baseline: "middle",
     rows: null,
     visible: true,
     at: {
@@ -6143,6 +6146,12 @@
       type: "value",
       value: null,
     },
+  },
+  AxisLabelProps: {
+    __extends__: "ScalarTextProps",
+    text_font_size: "10pt",
+    text_align: "center",
+    text_baseline: "middle",
     axis: null,
     side: null,
     inside: false,
@@ -6156,11 +6165,12 @@
     background_fill_color: "white",
     background_fill_alpha: 1.0,
   },
-  RowAttachment: {
-    __extends__: "GlyphAttachment",
-    rows: null,
-    visible: true,
-    at: "auto",
+  CrosshairAxisLabel: {
+    __extends__: [
+      "Renderer",
+      "AxisLabelProps",
+    ],
+    level: "overlay",
   },
   ContourRenderer: {
     __extends__: "DataRenderer",
@@ -7199,13 +7209,13 @@
   },
   CrosshairTool: {
     __extends__: "InspectTool",
-    axis_labels: [],
-    show_axis_labels: true,
     overlay: "auto",
     dimensions: "both",
     line_color: "black",
     line_alpha: 1.0,
     line_width: 1,
+    axis_labels: [],
+    show_axis_labels: true,
   },
   CustomAction: {
     __extends__: "ActionTool",

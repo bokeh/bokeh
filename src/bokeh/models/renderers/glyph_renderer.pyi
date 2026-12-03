@@ -27,9 +27,8 @@ from ._glyph_attachment import GlyphAttachment
 from .attached_labels import (
     AttachedLabels,
     AttachedLabelsOptions,
-    AxisLabel,
-    AxisLabelRendererOptions,
 )
+from .axis_label import AxisLabel, AxisLabelRendererOptions
 from .renderer import DataRenderer, _DataRendererInit
 
 # A read-only host allows receivers with supported glyph subclasses and unions.

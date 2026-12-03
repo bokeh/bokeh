@@ -15,6 +15,20 @@ class SomeRenderer extends Renderer {}
 
 describe("RendererView", () => {
 
+  describe("displayed", () => {
+
+    it("follows renderer parent visibility", () => {
+      const parent = new SomeRendererView({model: SomeRenderer.create(), parent: null})
+      const child = new SomeRendererView({model: SomeRenderer.create(), parent})
+      expect(child.displayed).to.be.true
+      parent.model.visible = false
+      expect(child.displayed).to.be.false
+      parent.model.visible = true
+      child.model.visible = false
+      expect(child.displayed).to.be.false
+    })
+  })
+
   describe("needs_clip", () => {
 
     it("should return false", () => {
