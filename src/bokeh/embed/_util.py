@@ -169,7 +169,7 @@ def _build_result(spec: EmbedSpec) -> EmbedResult:
             raise EmbedBuildError("an embedding root is not a root of the staged document") from error
         document_json = document.to_static_json(deferred=False) if spec.serialization == "static" else document.to_json(deferred=False)
         from .resources import requirements_for_objs
-        requirements = requirements_for_objs(list(document.models))
+        requirements = requirements_for_objs([document])
 
     result_metadata = dict(spec.metadata or {})
     result_metadata["embedding"] = {

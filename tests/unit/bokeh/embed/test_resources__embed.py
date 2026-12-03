@@ -32,13 +32,18 @@ from bokeh.model import DataModel, Model
 from bokeh.models import (
     ColorBar,
     CustomJS,
+    DataTable,
     Div,
     LinearAxis,
     LinearColorMapper,
     Markdown,
     Paragraph,
+    Range1d,
     SizeBar,
     Slider,
+    StringEditor,
+    StringFormatter,
+    TableColumn,
     Title,
 )
 from bokeh.models.ui.notifications import Notifications
@@ -813,3 +818,102 @@ def test_resource_collection_handles_shared_and_cyclic_roots() -> None:
     assert "bokeh/mathjax" in ber.requirements_for_objs([document, shared, callback]).components
     shared.text = "plain text"
     assert "bokeh/mathjax" not in ber.requirements_for_objs([document, shared, callback]).components
+
+
+@pytest.mark.parametrize(("target", "expected_components"), [
+    (Div, ("bokeh/core", "bokeh/widgets")),
+    (Slider, ("bokeh/core", "bokeh/widgets")),
+    (DataTable, ("bokeh/core", "bokeh/widgets", "bokeh/tables")),
+    (TableColumn, ("bokeh/core", "bokeh/tables")),
+    (StringFormatter, ("bokeh/core", "bokeh/tables")),
+    (StringEditor, ("bokeh/core", "bokeh/tables")),
+    (Range1d, ("bokeh/core",)),
+])
+def test_standalone_requirements_include_datamodel_property_kinds(
+    target: type[Any], expected_components: tuple[str, ...], monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from bokeh.core.has_props import _default_resolver
+    from bokeh.core.properties import Nullable
+    from bokeh.plotting import figure
+
+    monkeypatch.setattr(_default_resolver, "_known_models", dict(_default_resolver._known_models))
+
+    class UnusedHolder(DataModel):
+        item = Nullable(Instance(target), default=None)
+
+    plot = figure()
+    plot.scatter([1, 2], [2, 3])
+    doc = Document()
+    doc.add_root(plot)
+
+    assert ber.requirements_for_objs([doc]).components == expected_components
+    assert embed(plot).requires.components == expected_components
+
+
+def test_standalone_requirements_include_datamodel_defaults_and_plain_any(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from bokeh.core.has_props import _default_resolver
+    from bokeh.models import Plot
+    from bokeh.plotting import figure
+
+    monkeypatch.setattr(_default_resolver, "_known_models", dict(_default_resolver._known_models))
+
+    class DefaultMathWidget(DataModel):
+        div = Instance(Div, default=lambda: Div(text="$$x$$"))
+
+    class DefaultWebGLPlot(DataModel):
+        canvas = Instance(Plot, default=lambda: figure(output_backend="webgl"))
+
+    plot = figure()
+    plot.scatter([1], [1])
+    assert embed(plot).requires.components == (
+        "bokeh/core", "bokeh/widgets", "bokeh/webgl", "bokeh/mathjax",
+    )
+
+    class PlainAnyHolder(CustomJS):
+        __javascript__ = []
+        child = AnyProperty(default=None)
+
+    plain = PlainAnyHolder(child={"widget": [Slider(start=0, end=1, value=0, step=0.1)]}, code="")
+    monkeypatch.setattr(_default_resolver, "_known_models", dict(_default_resolver._known_models))
+    # Verify plain Any still pulls widgets when unrelated DataModels are absent.
+    for cls in (DefaultMathWidget, DefaultWebGLPlot):
+        _default_resolver._known_models.pop(cls.__qualified_model__, None)
+    try:
+        assert embed(plain).requires.components == ("bokeh/core", "bokeh/widgets")
+    finally:
+        Model.clear_extensions()
+
+
+def test_standalone_requirements_include_extensions_in_datamodel_defs_and_plain_any(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from bokeh.core.has_props import _default_resolver
+    from bokeh.core.properties import Nullable
+    from bokeh.plotting import figure
+
+    monkeypatch.setattr(_default_resolver, "_known_models", dict(_default_resolver._known_models))
+
+    class Hidden(CustomJS):
+        __implementation__ = JavaScript("export const value = 1")
+
+    class UnusedHolder(DataModel):
+        child = Nullable(Instance(Hidden), default=None)
+
+    compiled: list[set[type[Any]]] = []
+
+    def bundle_models(models: Any) -> str:
+        compiled.append(set(models))
+        return "compiled-hidden-standalone-model"
+
+    monkeypatch.setattr(ber, "bundle_models", bundle_models)
+    try:
+        plot = figure()
+        plot.scatter([1], [1])
+        result = embed(plot)
+        assert [ext.name for ext in result.requires.extensions] == ["bokeh.custom-models"]
+        assert compiled == [{Hidden}]
+        assert result.requires.extensions[0].assets[0].content == "compiled-hidden-standalone-model"
+    finally:
+        Model.clear_extensions()

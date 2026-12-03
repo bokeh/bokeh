@@ -516,8 +516,10 @@ class Serializer:
 
 
 class _ModelTypeCollector(Serializer):
-    def __init__(self) -> None:
+    def __init__(self, *, allow_unset: bool = False) -> None:
         super().__init__()
+        self.allow_unset = allow_unset
+        self.model_objects: dict[int, HasProps] = {}
         self.model_types: dict[type[HasProps], None] = {}
         self._objects: dict[int, Any] = {}
         self._scalar_types = _SCALAR_TYPES.difference(self._encoders)
@@ -528,8 +530,14 @@ class _ModelTypeCollector(Serializer):
         if type(obj) in self._scalar_types:
             return None
         if isinstance(obj, HasProps):
+            if id(obj) in self._objects or self.get_ref(obj) is not None:
+                return None
+            self.model_objects[id(obj)] = obj
             self.model_types[type(obj)] = None
             self._objects[id(obj)] = obj
+            if self.allow_unset:
+                self._visit_has_props(obj)
+                return None
         elif isinstance(obj, type) and issubclass(obj, HasProps):
             self.model_types[obj] = None
         elif isinstance(obj, (list, tuple, dict, set, np.ndarray)):
@@ -538,6 +546,21 @@ class _ModelTypeCollector(Serializer):
             # Retain containers to prevent identity reuse by default factories.
             self._objects[id(obj)] = obj
         return super().encode(obj)
+
+    def _visit_has_props(self, obj: HasProps) -> None:
+        from ..model import Model
+        from .property.singletons import Undefined
+
+        if isinstance(obj, Model):
+            self.add_ref(obj, self.model_ref(obj.ref))
+        values = obj.query_properties_with_values(
+            lambda prop: prop.serialized,
+            include_defaults=settings.serialize_include_defaults(),
+            include_undefined=True,
+        )
+        for value in values.values():
+            if value is not Undefined:
+                self.encode(value)
 
     def _visit_values(self, values: Iterable[Any]) -> None:
         for value in values:
@@ -567,6 +590,13 @@ class _ModelTypeCollector(Serializer):
         return NDArrayRep(type="ndarray", array=[], shape=[], dtype="object", order=sys.byteorder)
 
 
+def _collect_serialization_refs(*values: Any, allow_unset: bool = False) -> _ModelTypeCollector:
+    collector = _ModelTypeCollector(allow_unset=allow_unset)
+    for value in values:
+        collector.encode(value)
+    return collector
+
+
 def collect_model_types(*values: Any) -> tuple[type[HasProps], ...]:
     '''Inspect serialized model classes without constructing a payload.
 
@@ -575,10 +605,13 @@ def collect_model_types(*values: Any) -> tuple[type[HasProps], ...]:
     second serialized payload. Arbitrary Python containers still require a
     traversal because any element can contain a model.
     '''
-    collector = _ModelTypeCollector()
-    for value in values:
-        collector.encode(value)
-    return tuple(collector.model_types)
+    return tuple(_collect_serialization_refs(*values).model_types)
+
+
+def _collect_serialized_models(*values: Any) -> tuple[tuple[HasProps, ...], tuple[type[HasProps], ...]]:
+    '''Inspect serialized model instances and classes without constructing a payload.'''
+    collector = _collect_serialization_refs(*values, allow_unset=True)
+    return tuple(collector.model_objects.values()), tuple(collector.model_types)
 
 
 class DeserializationError(ValueError):

@@ -56,6 +56,7 @@ from ..core.serialization import (
     Serialized,
     Serializer,
     UnknownReferenceError,
+    _collect_serialized_models,
     collect_model_types,
 )
 from ..core.templates import FILE
@@ -1016,6 +1017,11 @@ side of a communications channel while it was being removed on the other end.\
         session, call it while holding the session's document lock.
         '''
         return collect_model_types(*self._serialization_inputs(registered_model_types))
+
+    def _serialization_models(self,
+            registered_model_types: Iterable[type[HasProps]] | None = None) -> tuple[tuple[HasProps, ...], tuple[type[HasProps], ...]]:
+        '''Inspect model instances and classes required by serialized content.'''
+        return _collect_serialized_models(*self._serialization_inputs(registered_model_types))
 
     @overload
     def _to_json(self, *, deferred: Literal[True] = ..., model_ids: ModelIDPolicy = ...,
