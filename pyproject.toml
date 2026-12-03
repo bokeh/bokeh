@@ -191,6 +191,7 @@ exclude = [
 exclude_also = [
     "if TYPE_CHECKING:",
     "@overload",
+    "raise NotImplementedError",
 ]
 
 [tool.ruff]
