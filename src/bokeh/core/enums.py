@@ -100,6 +100,7 @@ __all__ = (
     'CalendarPosition',
     'ContextWhich',
     'CoordinateUnits',
+    'CorrectionPolicy',
     'DashPattern',
     'DateFormat',
     'DatetimeUnits',
@@ -340,6 +341,10 @@ ContextWhich = enumeration(ContextWhichType)
 type CoordinateUnitsType = Literal["canvas", "screen", "data"]
 #: Specify units for mapping coordinates.
 CoordinateUnits = enumeration(CoordinateUnitsType)
+
+type CorrectionPolicyType = Literal["auto", "always", "never"]
+#: Control when tick labels at the ends of an axis shift to fit the canvas.
+CorrectionPolicy = enumeration(CorrectionPolicyType)
 
 type DashPatternType = Literal["solid", "dashed", "dotted", "dotdash", "dashdot"]
 #: Specify a named dashing pattern for stroking lines.

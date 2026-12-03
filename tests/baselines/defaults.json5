@@ -1784,6 +1784,7 @@
     axis_label_standoff_mode: "tick_labels",
     axis_label_orientation: "parallel",
     axis_label_align: "center",
+    axis_label_correction_policy: "always",
     axis_label_text_color: "#444444",
     axis_label_text_outline_color: null,
     axis_label_text_outline_width: 1,

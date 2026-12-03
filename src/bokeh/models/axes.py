@@ -27,7 +27,12 @@ log = logging.getLogger(__name__)
 from typing import Any
 
 # Bokeh imports
-from ..core.enums import Align, AxisLabelStandoffMode, LabelOrientation
+from ..core.enums import (
+    Align,
+    AxisLabelStandoffMode,
+    CorrectionPolicy,
+    LabelOrientation,
+)
 from ..core.has_props import abstract
 from ..core.property.auto import Auto
 from ..core.property.container import Dict, Seq, Tuple
@@ -175,6 +180,16 @@ class Axis(GuideRenderer):
 
     axis_label_align = Enum(Align, default="center", help="""
     The alignment of axis label along the axis.
+    """)
+
+    axis_label_correction_policy = Enum(CorrectionPolicy, default="always", help="""
+    When to shift the first and last visible tick labels along the axis
+    if they extend beyond the canvas.
+
+    The default, ``"always"``, applies the correction at every angle.
+    Use ``"auto"`` to correct only horizontal and vertical labels, including
+    rotations by multiples of π/2. Use ``"never"`` to keep the labels aligned
+    with their ticks even if the canvas clips them.
     """)
 
     axis_label_props = Include(ScalarTextProps, prefix="axis_label", help="""

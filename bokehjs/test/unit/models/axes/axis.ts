@@ -1,3 +1,5 @@
+import * as sinon from "sinon"
+
 import {expect} from "#framework/assertions"
 import {fig, display} from "#framework/layouts"
 import {PlotActions, xy} from "#framework/interactive"
@@ -5,6 +7,7 @@ import {PlotActions, xy} from "#framework/interactive"
 import {LinearAxis} from "@bokehjs/models/axes/linear_axis"
 import {BasicTicker} from "@bokehjs/models/tickers/basic_ticker"
 import {BasicTickFormatter} from "@bokehjs/models/formatters/basic_tick_formatter"
+import {FixedTicker} from "@bokehjs/models/tickers/fixed_ticker"
 import {Plot} from "@bokehjs/models/plots/plot"
 import {FactorRange} from "@bokehjs/models/ranges/factor_range"
 import {Range1d} from "@bokehjs/models/ranges/range1d"
@@ -15,6 +18,38 @@ import type {TextBox} from "@bokehjs/core/graphics"
 import {TeXView, TeX} from "@bokehjs/models/text/math_text"
 
 describe("Axis", () => {
+
+  it("should correct the outer tick labels according to their angle and policy", async () => {
+    const plot = new Plot({
+      x_range: new Range1d({start: 0, end: 1}),
+      y_range: new Range1d({start: 0, end: 1}),
+      min_border: 0,
+    })
+    const axis = new LinearAxis({
+      ticker: new FixedTicker({ticks: [0, 1]}),
+      major_label_overrides: new Map([[0, "A long label at the left edge"]]),
+      major_label_orientation: Math.PI/4,
+    })
+    plot.add_layout(axis, "below")
+    const {view} = await display(plot)
+    const axis_view = view.owner.get_one(axis)
+    const labels = sinon.spy(axis_view, "compute_labels")
+    const ctx = axis_view.canvas.create_layer().ctx
+
+    function left_edge() {
+      axis_view.paint(ctx)
+      return labels.lastCall.returnValue.items[0].bbox().left
+    }
+
+    expect(axis.axis_label_correction_policy).to.be.equal("always")
+    expect(left_edge()).to.be.similar(0)
+    axis.axis_label_correction_policy = "auto"
+    expect(left_edge()).to.be.below(0)
+    axis.major_label_orientation = "horizontal"
+    expect(left_edge()).to.be.similar(0)
+    axis.axis_label_correction_policy = "never"
+    expect(left_edge()).to.be.below(0)
+  })
 
   it("should compute labels with overrides", async () => {
     const plot = new Plot({
