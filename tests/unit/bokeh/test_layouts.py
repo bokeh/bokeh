@@ -27,7 +27,6 @@ from bokeh.layouts import (
     row,
 )
 from bokeh.models import (
-    AxisLabel,
     BoxAnnotation,
     BoxSelectTool,
     Column,
@@ -356,8 +355,10 @@ def test_group_tools() -> None:
 
 
 def test_group_crosshairs_with_distinct_axis_readouts() -> None:
-    first = CrosshairTool(axis_labels=[AxisLabel(side="left")])
-    second = CrosshairTool(axis_labels=[AxisLabel(side="right")])
+    first = CrosshairTool()
+    first.add_axis_labels(side="left")
+    second = CrosshairTool()
+    second.add_axis_labels(side="right")
     grouped = group_tools([first, second])
     assert len(grouped) == 1
     assert isinstance(grouped[0], ToolProxy)
