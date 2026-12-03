@@ -10,7 +10,7 @@ import type * as visuals from "core/visuals"
 import * as mixins from "core/property_mixins"
 import type * as p from "core/properties"
 import type {HAlign, VAlign} from "core/enums"
-import {Align, Face, LabelOrientation, AxisLabelStandoffMode} from "core/enums"
+import {Align, CorrectionPolicy, Face, LabelOrientation, AxisLabelStandoffMode} from "core/enums"
 import type {Size} from "core/layout"
 import {Indices} from "core/types"
 import type {Orient, Normal, Dimension} from "core/layout/side_panel"
@@ -47,7 +47,7 @@ export const LabelOverrides =
   )
 export type LabelOverrides = Infer<typeof LabelOverrides>
 
-const {abs, cos, max, min, round, sin} = Math
+const {abs, cos, max, min, round, PI, sin} = Math
 
 export type Extents = {
   tick: number
@@ -597,12 +597,13 @@ export abstract class AxisView extends GuideRendererView {
   }
 
   protected _draw_major_labels(ctx: Context2d, extents: Extents, tick_coords: TickCoords): void {
-    const coords   = tick_coords.major
-    const labels   = this.compute_labels(coords[this.dimension])
-    const orient   = this.model.major_label_orientation
-    const standoff = extents.tick + this.model.major_label_standoff
+    const coords            = tick_coords.major
+    const labels            = this.compute_labels(coords[this.dimension])
+    const orient            = this.model.major_label_orientation
+    const standoff          = extents.tick + this.model.major_label_standoff
+    const correction_policy = this.model.axis_label_correction_policy
 
-    this._draw_oriented_labels(ctx, labels, coords, orient, standoff, this.major_label_style)
+    this._draw_oriented_labels(ctx, labels, coords, orient, standoff, this.major_label_style, correction_policy)
   }
 
   /**
@@ -819,6 +820,7 @@ export abstract class AxisView extends GuideRendererView {
   protected _draw_oriented_labels(
       ctx: Context2d, labels: GraphicsBoxes, coords: Coords,
       orient: Orient | number, standoff: number, style: LabelStyle,
+      correction_policy: CorrectionPolicy = "auto",
   ): void {
     if (enabled_texts(style).length == 0 || labels.length == 0) {
       return
@@ -906,10 +908,12 @@ export abstract class AxisView extends GuideRendererView {
       const i = ids[0]
       const j = ids[ids.length - 1]
 
-      if (this.dimension == 0) {
+      const active_correction = (correction_policy == "always") || (correction_policy == "auto" && angle % (PI / 2) == 0)
+
+      if (this.dimension == 0 && active_correction) {
         correct_x(i)
         correct_x(j)
-      } else {
+      } else if (this.dimension == 1 && active_correction) {
         correct_y(i)
         correct_y(j)
       }
@@ -1342,6 +1346,7 @@ export namespace Axis {
     axis_label_standoff_mode: p.Property<AxisLabelStandoffMode>
     axis_label_orientation: p.Property<LabelOrientation | number>
     axis_label_align: p.Property<Align>
+    axis_label_correction_policy: p.Property<CorrectionPolicy | "auto">
     major_label_standoff: p.Property<number>
     major_label_orientation: p.Property<LabelOrientation | number>
     major_label_overrides: p.Property<LabelOverrides>
@@ -1462,6 +1467,7 @@ export abstract class Axis extends GuideRenderer {
       axis_label_standoff_mode: [ AxisLabelStandoffMode, "tick_labels"],
       axis_label_orientation:   [ Or(LabelOrientation, Float), "parallel" ],
       axis_label_align:         [ Align, "center" ],
+      axis_label_correction_policy: [ Or(CorrectionPolicy, Auto), "auto"],
       major_label_standoff:     [ Int, 5 ],
       major_label_orientation:  [ Or(LabelOrientation, Float), "horizontal" ],
       major_label_overrides:    [ LabelOverrides, new Map() ],

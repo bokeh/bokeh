@@ -15,6 +15,7 @@ from ..core.enums import (
     AlignType as Align,
     AutoType as Auto,
     AxisLabelStandoffModeType as AxisLabelStandoffMode,
+    CorrectionPolicyType as CorrectionPolicy,
     LabelOrientationType as LabelOrientation,
 )
 from ..core.property_aliases import (
@@ -110,6 +111,7 @@ class _AxisInit(_GuideRendererInit, _AxisLabelTextInit, _AxisLabelBackgroundFill
     axis_label_align: Align
     axis_label_padding: Padding
     axis_label_border_radius: BorderRadius
+    axis_label_correction_policy: CorrectionPolicy
     major_label_standoff: int
     major_label_orientation: LabelOrientation | float
     major_label_overrides: dict[float | str, TextLike]
@@ -143,6 +145,7 @@ class Axis(GuideRenderer, AxisLabelText, AxisLabelBackgroundFill, AxisLabelBackg
     axis_label_align: Align = ...
     axis_label_padding: Padding = ...
     axis_label_border_radius: BorderRadius = ...
+    axis_label_correction_policy: CorrectionPolicy = ...
     major_label_standoff: int = ...
     major_label_orientation: LabelOrientation | float = ...
     major_label_overrides: dict[float | str, TextLike] = ...

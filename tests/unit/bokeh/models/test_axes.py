@@ -13,6 +13,8 @@ from __future__ import annotations
 #-----------------------------------------------------------------------------
 # Imports
 #-----------------------------------------------------------------------------
+import pytest
+
 from bokeh.core.validation.check import check_integrity
 from bokeh.models import (
     BasicTicker,
@@ -25,6 +27,7 @@ from bokeh.models import (
 
 # Module under test
 import bokeh.models.axes as bma # isort:skip
+from bokeh.core.enums import CorrectionPolicyType
 
 #-----------------------------------------------------------------------------
 # Setup
@@ -110,6 +113,11 @@ def test_hover_label_text_defaults_match_regular_visuals() -> None:
         for name in ["font_size", "font_style", "align", "baseline"]:
             hover = getattr(a, f"hover_{prefix}text_{name}")
             assert hover == getattr(a, f"{prefix}text_{name}"), f"{prefix}{name}"
+
+@pytest.mark.parametrize("correction_policy",  ["auto", "always", "never"])
+def test_axis_accepts_axis_label_correction_policy(correction_policy: CorrectionPolicyType) -> None:
+    a = bma.Axis(axis_label_correction_policy=correction_policy)
+    assert isinstance(a.axis_label_correction_policy, str)
 
 #-----------------------------------------------------------------------------
 # Dev API
