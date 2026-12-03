@@ -17,6 +17,8 @@ import pytest ; pytest
 #-----------------------------------------------------------------------------
 
 # Bokeh imports
+from bokeh.core.enums import CorrectionPolicyType
+from bokeh.document import Document
 from bokeh.models import (
     FixedTicker,
     MathText,
@@ -34,6 +36,25 @@ import bokeh.models.axes as bma # isort:skip
 #-----------------------------------------------------------------------------
 # General API
 #-----------------------------------------------------------------------------
+
+@pytest.mark.parametrize("axis_type", [bma.LinearAxis, bma.LogAxis, bma.CategoricalAxis])
+def test_axis_label_correction_default(axis_type: type[bma.Axis]) -> None:
+    axis = axis_type()
+    assert axis.axis_label_correction_policy == "always"
+    with pytest.raises(ValueError, match="axis_label_correction_policy"):
+        axis.update(axis_label_correction_policy="sometimes")
+
+@pytest.mark.parametrize("policy", ["auto", "always", "never"])
+def test_axis_label_correction_roundtrip(policy: CorrectionPolicyType) -> None:
+    axis = bma.LinearAxis(axis_label_correction_policy=policy)
+    doc = Document()
+    doc.add_root(axis)
+    data = doc.to_json(deferred=False)
+    if policy != "always":
+        assert data["roots"][0]["attributes"]["axis_label_correction_policy"] == policy
+    [copy] = Document.from_json(data).roots
+    assert isinstance(copy, bma.LinearAxis)
+    assert copy.axis_label_correction_policy == policy
 
 def test_ticker_accepts_number_sequences() -> None:
     a = bma.Axis(ticker=[-10, 0, 10, 20.7])

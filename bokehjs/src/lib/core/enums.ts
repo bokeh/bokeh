@@ -44,6 +44,9 @@ export type CoordinateUnits = typeof CoordinateUnits["__type__"]
 export const ContextWhich = Enum("start", "center", "end", "all")
 export type ContextWhich = typeof ContextWhich["__type__"]
 
+export const CorrectionPolicy = Enum("auto", "always", "never")
+export type CorrectionPolicy = typeof CorrectionPolicy["__type__"]
+
 export const Dimension = Enum("width", "height")
 export type Dimension = typeof Dimension["__type__"]
 

@@ -9,7 +9,7 @@ import type * as visuals from "core/visuals"
 import * as mixins from "core/property_mixins"
 import type * as p from "core/properties"
 import type {HAlign, VAlign} from "core/enums"
-import {Align, Face, LabelOrientation, AxisLabelStandoffMode} from "core/enums"
+import {Align, CorrectionPolicy, Face, LabelOrientation, AxisLabelStandoffMode} from "core/enums"
 import type {Size} from "core/layout"
 import {Indices} from "core/types"
 import type {Orient, Normal, Dimension} from "core/layout/side_panel"
@@ -38,7 +38,7 @@ export const LabelOverrides =
   )
 export type LabelOverrides = typeof LabelOverrides["__type__"]
 
-const {abs} = Math
+const {abs, PI} = Math
 
 export type Extents = {
   tick: number
@@ -434,11 +434,12 @@ export abstract class AxisView extends GuideRendererView {
       }
     })()
 
-    const {major_label_policy} = this.model
+    const {major_label_policy, axis_label_correction_policy: policy} = this.model
     const selected = major_label_policy.filter(indices, bboxes, dist)
 
     const ids = [...selected]
-    if (ids.length != 0) {
+    const correct = policy == "always" || (policy == "auto" && angle % (PI/2) == 0)
+    if (correct && ids.length != 0) {
       const cbox = this.canvas.bbox
 
       const correct_x = (k: number) => {
@@ -770,6 +771,7 @@ export namespace Axis {
     axis_label_standoff_mode: p.Property<AxisLabelStandoffMode>
     axis_label_orientation: p.Property<LabelOrientation | number>
     axis_label_align: p.Property<Align>
+    axis_label_correction_policy: p.Property<CorrectionPolicy>
     major_label_standoff: p.Property<number>
     major_label_orientation: p.Property<LabelOrientation | number>
     major_label_overrides: p.Property<LabelOverrides>
@@ -833,6 +835,7 @@ export abstract class Axis extends GuideRenderer {
       axis_label_standoff_mode: [ AxisLabelStandoffMode, "tick_labels"],
       axis_label_orientation:   [ Or(LabelOrientation, Float), "parallel" ],
       axis_label_align:         [ Align, "center" ],
+      axis_label_correction_policy: [ CorrectionPolicy, "always" ],
       major_label_standoff:     [ Int, 5 ],
       major_label_orientation:  [ Or(LabelOrientation, Float), "horizontal" ],
       major_label_overrides:    [ LabelOverrides, new Map() ],

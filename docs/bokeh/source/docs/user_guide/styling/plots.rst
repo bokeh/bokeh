@@ -521,6 +521,18 @@ that gives the angle (in radians) to rotate from the horizontal:
 .. bokeh-plot:: __REPO__/examples/styling/plots/tick_label_orientation.py
     :source-position: above
 
+When a long tick label extends beyond the canvas, Bokeh shifts it along
+the axis to keep it visible. For rotated labels this can make the first
+or last label appear to belong to a neighboring tick.
+
+Set ``p.xaxis.axis_label_correction_policy = "auto"`` to shift only horizontal
+and vertical tick labels. Use ``"never"`` to keep labels aligned with their
+ticks even when clipped. The default, ``"always"``, shifts labels at any
+angle if needed. This setting only affects tick labels.
+
+.. bokeh-plot:: __REPO__/examples/basic/axes/axis_label_correction_policy.py
+    :source-position: above
+
 .. note::
     There are more properties that you can use to configure Bokeh axes. For a
     complete list of all the various attributes that you can set on different
