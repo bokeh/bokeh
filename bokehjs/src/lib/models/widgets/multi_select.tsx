@@ -48,6 +48,13 @@ export class MultiSelectView extends InputWidgetView {
 
   change_value(select_el: HTMLSelectElement): void {
     this.model.value = [...select_el.selectedOptions].map((option) => option.value)
+
+    // The new value may have been changed again (e.g. reverted by a callback), and then the
+    // next render may not differ from the previous one, so preact wouldn't update the options.
+    const selection = new Set(this.model.value)
+    for (const option of select_el.options) {
+      option.selected = selection.has(option.value)
+    }
   }
 }
 

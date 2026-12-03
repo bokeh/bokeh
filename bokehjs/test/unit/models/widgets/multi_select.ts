@@ -1,4 +1,4 @@
-import {expect} from "#framework/assertions"
+import {expect, expect_not_null} from "#framework/assertions"
 import {display} from "#framework/layouts"
 
 import {MultiSelect} from "@bokehjs/models/widgets/multi_select"
@@ -42,5 +42,26 @@ describe("MultiSelect", () => {
     }
     select_el.dispatchEvent(new Event("change"))
     expect(s.value).to.be.equal(["bar", "baz"])
+  })
+
+  it("should reflect value when a callback reverts the user's selection", async () => {
+    const obj = MultiSelect.create({value: ["a", "b"], options: ["a", "b", "c"]})
+    obj.connect(obj.properties.value.change, () => {
+      if (obj.value.length > 2) {
+        obj.value = obj.value.slice(0, 2) // e.g. a limit on the number of selected values
+      }
+    })
+    const {view} = await display(obj, null)
+
+    const select_el = view.shadow_el.querySelector("select")
+    expect_not_null(select_el)
+    const selected = () => [...select_el.options].filter((option) => option.selected).map((option) => option.value)
+    expect(selected()).to.be.equal(["a", "b"])
+
+    select_el.options[2].selected = true
+    select_el.dispatchEvent(new Event("change"))
+    await view.ready
+    expect(obj.value).to.be.equal(["a", "b"])
+    expect(selected()).to.be.equal(["a", "b"])
   })
 })
