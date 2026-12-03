@@ -3,6 +3,11 @@ import {expect} from "#framework/assertions"
 import {div} from "@bokehjs/core/dom"
 import {StringEditor, StringEditorView} from "@bokehjs/models/widgets/tables/cell_editors"
 
+function menu_open(view: StringEditorView): boolean {
+  const menu = view.shadow_el.querySelector<HTMLElement>("[role=listbox]")
+  return menu?.matches(":popover-open") == true
+}
+
 describe("StringEditor", () => {
   it("keeps a plain string editor free of completion controls", () => {
     const model = StringEditor.create()
@@ -13,7 +18,7 @@ describe("StringEditor", () => {
     expect(toggle.hidden).to.be.true
     expect(view.inputEl.hasAttribute("role")).to.be.false
     view.inputEl.dispatchEvent(new KeyboardEvent("keydown", {key: "ArrowDown", bubbles: true}))
-    expect(view.shadow_el.querySelector("[popover]")!.matches(":popover-open")).to.be.false
+    expect(menu_open(view)).to.be.false
     view.remove()
     container.remove()
   })
@@ -23,21 +28,21 @@ describe("StringEditor", () => {
     const container = div()
     document.body.append(container)
     const view = new StringEditorView({column: {model, parent: null}, container})
-    const options = view.shadow_el.querySelectorAll("[popover] > div")
+    const options = view.shadow_el.querySelectorAll("[role=listbox] > [role=option]")
     expect([...options].map((option) => option.textContent)).to.be.equal(["Boston", "Berlin"])
     view.shadow_el.querySelector("button")!.click()
-    expect(view.shadow_el.querySelector("[popover]")!.matches(":popover-open")).to.be.true
+    expect(menu_open(view)).to.be.true
     view.inputEl.dispatchEvent(new KeyboardEvent("keydown", {key: "Escape", bubbles: true}))
-    expect(view.shadow_el.querySelector("[popover]")!.matches(":popover-open")).to.be.false
+    expect(menu_open(view)).to.be.false
     view.shadow_el.querySelector("button")!.click()
     view.hide()
-    expect(view.shadow_el.querySelector("[popover]")!.matches(":popover-open")).to.be.false
+    expect(menu_open(view)).to.be.false
     view.show()
-    expect(view.shadow_el.querySelector("[popover]")!.matches(":popover-open")).to.be.true
+    expect(menu_open(view)).to.be.true
     view.inputEl.dispatchEvent(new KeyboardEvent("keydown", {key: "ArrowDown", bubbles: true}))
     view.inputEl.dispatchEvent(new KeyboardEvent("keydown", {key: "Enter", bubbles: true}))
     expect(view.inputEl.value).to.be.equal("Boston")
-    expect(view.shadow_el.querySelector("[popover]")!.matches(":popover-open")).to.be.false
+    expect(menu_open(view)).to.be.false
     view.remove()
     container.remove()
   })
@@ -64,25 +69,25 @@ describe("StringEditor", () => {
       document.body.append(container)
       const view = new StringEditorView({column: {model, parent: null}, container})
       await new Promise((resolve) => setTimeout(resolve, 50))
-      const initial = view.shadow_el.querySelectorAll("[popover] > div")
+      const initial = view.shadow_el.querySelectorAll("[role=listbox] > [role=option]")
       expect([...initial].map((option) => option.textContent)).to.be.equal(["Seattle", "Boston"])
       view.shadow_el.querySelector("button")!.click()
-      expect(view.shadow_el.querySelector("[popover]")!.matches(":popover-open")).to.be.true
+      expect(menu_open(view)).to.be.true
       view.inputEl.value = "s"
       view.inputEl.dispatchEvent(new Event("input"))
       await new Promise((resolve) => setTimeout(resolve, 50))
-      let options = view.shadow_el.querySelectorAll("[popover] > div")
+      let options = view.shadow_el.querySelectorAll("[role=listbox] > [role=option]")
       expect([...options].map((option) => option.textContent)).to.be.equal(["Seattle"])
       view.inputEl.value = "a"
       view.inputEl.dispatchEvent(new Event("input"))
       await new Promise((resolve) => setTimeout(resolve, 50))
-      options = view.shadow_el.querySelectorAll("[popover] > div")
+      options = view.shadow_el.querySelectorAll("[role=listbox] > [role=option]")
       expect([...options].map((option) => option.textContent)).to.be.equal(["Amsterdam", "Austin"])
       expect(terms).to.be.equal(["", "s", "a"])
-      expect(view.shadow_el.querySelector("[popover]")!.matches(":popover-open")).to.be.true
+      expect(menu_open(view)).to.be.true
       options[0].dispatchEvent(new MouseEvent("click", {bubbles: true}))
       expect(view.inputEl.value).to.be.equal("Amsterdam")
-      expect(view.shadow_el.querySelector("[popover]")!.matches(":popover-open")).to.be.false
+      expect(menu_open(view)).to.be.false
       view.remove()
       container.remove()
     } finally {

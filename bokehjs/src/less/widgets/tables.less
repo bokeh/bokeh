@@ -135,6 +135,10 @@
   }
 }
 
+.bk-cell-editor-completion-host {
+  display: contents;
+}
+
 .bk-cell-editor-completion-toggle {
   flex: none;
   width: 24px;
@@ -148,25 +152,7 @@
   position: fixed;
   inset: auto;
   margin: 0;
-  padding: 0;
+  box-sizing: border-box;
   max-height: 240px;
   overflow-y: auto;
-  border: var(--border);
-  border-radius: var(--border-radius);
-  background: var(--background-color);
-  color: var(--inherit-color);
-  box-shadow: var(--box-shadow-x-symmetric);
-
-  & > div {
-    padding: var(--padding-vertical) var(--padding-horizontal);
-    cursor: pointer;
-  }
-
-  & > div:hover {
-    background: var(--surface-background-color);
-  }
-
-  & > .bk-cell-editor-completion-active {
-    background: var(--surface-background-color);
-  }
 }
