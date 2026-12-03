@@ -6131,22 +6131,6 @@
     visible: true,
     at: "auto",
   },
-  AxisLabel: {
-    __extends__: [
-      "GlyphAttachment",
-      "AxisLabelProps",
-    ],
-    rows: null,
-    visible: true,
-    at: {
-      type: "value",
-      value: "auto",
-    },
-    color: {
-      type: "value",
-      value: null,
-    },
-  },
   AxisLabelProps: {
     __extends__: "ScalarTextProps",
     text_font_size: "10pt",
@@ -6171,6 +6155,22 @@
       "AxisLabelProps",
     ],
     level: "overlay",
+  },
+  GlyphAxisLabel: {
+    __extends__: [
+      "GlyphAttachment",
+      "AxisLabelProps",
+    ],
+    rows: null,
+    visible: true,
+    at: {
+      type: "value",
+      value: "auto",
+    },
+    color: {
+      type: "value",
+      value: null,
+    },
   },
   ContourRenderer: {
     __extends__: "DataRenderer",

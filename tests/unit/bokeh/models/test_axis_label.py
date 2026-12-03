@@ -12,10 +12,10 @@ from bokeh.core.properties import field
 from bokeh.core.validation import check_integrity
 from bokeh.document import Document
 from bokeh.models import (
-    AxisLabel,
     ColumnDataSource,
     CrosshairAxisLabel,
     CrosshairTool,
+    GlyphAxisLabel,
     ScatterMarking,
 )
 from bokeh.plotting import figure
@@ -38,7 +38,7 @@ def test_renderer_axis_labels_round_trip() -> None:
     document.add_root(plot)
     restored, = Document.from_json(document.to_json()).roots
     labels = restored.renderers[0].attachments
-    assert [type(label) for label in labels] == [AxisLabel, AxisLabel]
+    assert [type(label) for label in labels] == [GlyphAxisLabel, GlyphAxisLabel]
     assert labels[0].axis is restored.yaxis
     assert labels[1].at == field("fractions")
     assert labels[1].color == field("color")
@@ -50,7 +50,7 @@ def test_renderer_fractional_placements_and_early_validation() -> None:
     assert paths.add_axis_labels(at=(0.25, 0.75)).at == [0.25, 0.75]
     assert paths.add_axis_labels(at=np.array([0.5])).at == [0.5]
     assert paths.add_axis_labels(at=0.5).at == 0.5
-    direct = AxisLabel(at=0.5)
+    direct = GlyphAxisLabel(at=0.5)
     assert direct.at == 0.5
     direct.at = 0.75
     assert direct.at == 0.75
@@ -109,7 +109,7 @@ def test_single_line_midpoint_accepts_marking_attached_label_and_axis_label() ->
 
 def test_later_axis_label_changes_are_validated() -> None:
     plot = figure()
-    label = AxisLabel(axis=plot.yaxis)
+    label = GlyphAxisLabel(axis=plot.yaxis)
     label.side = "right"
     assert any(issue.name == "INVALID_PROPERTY_VALUE" for issue in check_integrity([label]).error)
 

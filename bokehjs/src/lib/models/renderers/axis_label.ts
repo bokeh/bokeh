@@ -37,7 +37,7 @@ import {Dict, List, Nullable, Ref, Str} from "core/kinds"
 export type AxisLabelSide = Side
 const {abs, cos, max, min, sin} = Math
 
-type AxisLabelAt = AttachmentAnchor | Arrayable<number>
+type GlyphAxisLabelAt = AttachmentAnchor | Arrayable<number>
 
 type AxisLabelCommonProps = {
   axis: p.Property<Axis | null>
@@ -70,7 +70,7 @@ const axis_label_defaults = {
   text_baseline: "middle",
 } as const
 
-class AxisLabelAtSpec extends p.DataSpec<AxisLabelAt> {
+class GlyphAxisLabelAtSpec extends p.DataSpec<GlyphAxisLabelAt> {
   override valid(value: unknown): boolean {
     return AttachmentAnchor.valid(value) || isArrayable(value) &&
       Array.from(value).every((fraction) => isNumber(fraction) && Number.isFinite(fraction) && fraction >= 0 && fraction <= 1)
@@ -82,7 +82,7 @@ type PreparedLabel = {anchor: XY, coordinate: number, text: string, color: Color
 type PlacedLabel = {text: string, center: XY, color: Color | null}
 type Placement = {center: XY, reserve: number}
 
-type AxisLabelModel = AxisLabel | CrosshairAxisLabel
+type AxisLabelModel = GlyphAxisLabel | CrosshairAxisLabel
 
 function validate_target(model: AxisLabelModel): void {
   if (model.axis != null && model.side != null) {
@@ -380,8 +380,8 @@ function paint_axis_labels(ctx: Context2d, model: AxisLabelModel, controller: Ax
   }
 }
 
-export class AxisLabelView extends GlyphAttachmentView {
-  declare model: AxisLabel
+export class GlyphAxisLabelView extends GlyphAttachmentView {
+  declare model: GlyphAxisLabel
   private _controller: AxisLabelController
   private _pending: AxisLabelRecord[] = []
   private _scheduled = false
@@ -550,32 +550,32 @@ export class CrosshairAxisLabelView extends RendererView {
   }
 }
 
-export namespace AxisLabel {
+export namespace GlyphAxisLabel {
   export type Mixins = mixins.Text & mixins.Prefixed<"background", mixins.Fill>
   export type Props = GlyphAttachment.Props & Mixins & AxisLabelCommonProps & {
-    at: AxisLabelAtSpec
+    at: GlyphAxisLabelAtSpec
     rows: p.Property<number[] | null>
     visible: p.Property<boolean>
     color: p.ColorSpec
   }
   export type Attrs = p.AttrsOf<Props>
 }
-export interface AxisLabel extends AxisLabel.Attrs {}
-export class AxisLabel extends GlyphAttachment {
-  declare properties: AxisLabel.Props
-  declare __view_type__: AxisLabelView
+export interface GlyphAxisLabel extends GlyphAxisLabel.Attrs {}
+export class GlyphAxisLabel extends GlyphAttachment {
+  declare properties: GlyphAxisLabel.Props
+  declare __view_type__: GlyphAxisLabelView
 
   static {
-    this.prototype.default_view = AxisLabelView
-    this.mixins<AxisLabel.Mixins>([mixins.Text, ["background_", mixins.Fill]])
-    this.define<AxisLabel.Props>((types) => ({
+    this.prototype.default_view = GlyphAxisLabelView
+    this.mixins<GlyphAxisLabel.Mixins>([mixins.Text, ["background_", mixins.Fill]])
+    this.define<GlyphAxisLabel.Props>((types) => ({
       ...axis_label_properties(types),
-      at: [AxisLabelAtSpec, "auto"],
+      at: [GlyphAxisLabelAtSpec, "auto"],
       rows: [Nullable(List(types.NonNegative(types.Int))), null],
       visible: [types.Bool, true],
       color: [p.ColorSpec, null],
     }))
-    this.override<AxisLabel.Props>(axis_label_defaults)
+    this.override<GlyphAxisLabel.Props>(axis_label_defaults)
   }
 
   override initialize(): void {

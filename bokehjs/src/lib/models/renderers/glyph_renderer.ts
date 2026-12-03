@@ -29,7 +29,7 @@ import type {ChildView} from "core/build_views"
 import {build_view, build_views, remove_views} from "core/build_views"
 import {GlyphAttachment} from "./glyph_attachment"
 import {AttachedLabels} from "./attached_labels"
-import {AxisLabel} from "./axis_label"
+import {GlyphAxisLabel} from "./axis_label"
 import {AttachmentAnchor} from "../common/kinds"
 import type {RowAttachment} from "./row_attachment"
 import {attachment_anchor, supports_attachments} from "./attachment_anchor"
@@ -971,13 +971,13 @@ export class GlyphRenderer<
     return this._add_row_attachment("add_labels", labels)
   }
 
-  add_axis_labels(this: RowAttachmentRenderer, attrs: Partial<AxisLabel.Attrs> = {}): AxisLabel {
+  add_axis_labels(this: RowAttachmentRenderer, attrs: Partial<GlyphAxisLabel.Attrs> = {}): GlyphAxisLabel {
     const {glyph} = this
     if (!supports_attachments(glyph)) {
       throw new Error("add_axis_labels() does not support this glyph")
     }
     const at = attrs.at ?? (glyph instanceof Line ? "end" : "auto")
-    const label = AxisLabel.create({...attrs, at})
+    const label = GlyphAxisLabel.create({...attrs, at})
     if (label.axis != null && label.side != null) {
       throw new Error("axis and side are mutually exclusive")
     }

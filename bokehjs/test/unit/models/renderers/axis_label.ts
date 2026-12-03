@@ -1,7 +1,7 @@
 import {expect} from "#framework/assertions"
 import {display, fig} from "#framework/layouts"
 
-import {AxisLabel, ColumnDataSource, CrosshairAxisLabel, CrosshairTool, MultiLine, GlyphRenderer, Range1d, FactorRange,
+import {GlyphAxisLabel, ColumnDataSource, CrosshairAxisLabel, CrosshairTool, MultiLine, GlyphRenderer, Range1d, FactorRange,
         LinearAxis, DatetimeAxis, CategoricalAxis,
         PrintfTickFormatter, IndexFilter, IndexedSubset} from "@bokehjs/models"
 import {AxisLabelController} from "@bokehjs/models/renderers/axis_label"
@@ -37,7 +37,7 @@ describe("Axis labels", () => {
     toggle()
     expect(crosshair.show_axis_labels).to.be.true
     expect(() => crosshair.add_axis_labels({template: "@name"})).to.throw()
-    expect(() => AxisLabel.create({axis: LinearAxis.create(), side: "right"})).to.throw()
+    expect(() => GlyphAxisLabel.create({axis: LinearAxis.create(), side: "right"})).to.throw()
     expect(() => CrosshairAxisLabel.create({axis: LinearAxis.create(), side: "right"})).to.throw()
     // @ts-expect-error A crosshair supplies its own coordinate.
     expect(() => crosshair.add_axis_labels({at: "end"})).to.throw()

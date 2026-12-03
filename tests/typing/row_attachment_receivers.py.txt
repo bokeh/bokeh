@@ -6,7 +6,7 @@ from typing import assert_type
 from bokeh.core.properties import field
 from bokeh.models import ColumnDataSource, CrosshairTool, HBar, HSpan, Scatter
 from bokeh.models.renderers.attached_labels import AttachedLabels
-from bokeh.models.renderers.axis_label import AxisLabel, CrosshairAxisLabel
+from bokeh.models.renderers.axis_label import GlyphAxisLabel, CrosshairAxisLabel
 from bokeh.models.renderers.glyph_renderer import GlyphRenderer
 from bokeh.plotting import figure
 
@@ -48,8 +48,8 @@ assert_type(curves.add_labels("weight", normal_offset=18), AttachedLabels)
 
 assert_type(GraphRenderer().add_node_labels("name", rows=[0], y_offset=18, text_color="navy"), AttachedLabels)
 
-assert_type(curves.add_axis_labels(at="end", side="right", template="@weight", rows=[0], color=field("color")), AxisLabel)
-assert_type(curves.add_axis_labels(at=[0.25, 0.75], template="$value{0.0}"), AxisLabel)
+assert_type(curves.add_axis_labels(at="end", side="right", template="@weight", rows=[0], color=field("color")), GlyphAxisLabel)
+assert_type(curves.add_axis_labels(at=[0.25, 0.75], template="$value{0.0}"), GlyphAxisLabel)
 assert_type(CrosshairTool().add_axis_labels(axis=p.yaxis, text_color="white", padding=4), CrosshairAxisLabel)
 CrosshairTool().add_axis_labels(at="end")  # mypy: call-arg | pyright: reportCallIssue
 CrosshairTool().add_axis_labels(rows=[0])  # mypy: call-arg | pyright: reportCallIssue

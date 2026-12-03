@@ -28,7 +28,7 @@ from .attached_labels import (
     AttachedLabels,
     AttachedLabelsOptions,
 )
-from .axis_label import AxisLabel, AxisLabelRendererOptions
+from .axis_label import GlyphAxisLabel, GlyphAxisLabelRendererOptions
 from .renderer import DataRenderer, _DataRendererInit
 
 # A read-only host allows receivers with supported glyph subclasses and unions.
@@ -92,6 +92,6 @@ class GlyphRenderer[GlyphType: Glyph](DataRenderer):
 
     def add_axis_labels(self: _RendererOf[_RowAttachmentHost], *, axis: Axis | None = ...,
         side: Literal["left", "right", "above", "below"] | None = ...,
-        template: str = ..., **kwargs: Unpack[AxisLabelRendererOptions]) -> AxisLabel: ...
+        template: str = ..., **kwargs: Unpack[GlyphAxisLabelRendererOptions]) -> GlyphAxisLabel: ...
 
     def construct_color_bar(self, **kwargs: Any) -> ColorBar: ...

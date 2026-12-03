@@ -30,7 +30,7 @@ from ._glyph_attachment import GlyphAttachment
 from .attached_labels import AttachmentAnchor
 from .renderer import Renderer
 
-__all__ = ("AxisLabel", "CrosshairAxisLabel")
+__all__ = ("CrosshairAxisLabel", "GlyphAxisLabel")
 
 
 class AxisLabelProps(ScalarTextProps):
@@ -38,24 +38,30 @@ class AxisLabelProps(ScalarTextProps):
 
     # Axis imports the renderers package, which imports this module.
     axis = Nullable(Instance("bokeh.models.axes.Axis"), help="Explicit target axis, including a fixed-location axis.")
+
     side = Nullable(Enum(Location), help="Target frame edge when no axis is specified.")
+
     inside = Bool(default=False, help="Place the text box inside the frame instead of in the axis area.")
 
     template = String(default="$value", help="""
     Plain-text template using @field, @{field name}, and $value placeholders.
     A backslash before @ or $ prints that character literally.
     """)
+
     formatters = Dict(String, Enum(TooltipFieldFormatter), default=dict, help="""
     Built-in formatter for placeholders with a {format} specification.
     """)
 
     avoid_overlap = Bool(default=False, help="Displace colliding labels along the target rule or edge.")
+
     angle = Float(default=0, help="Counterclockwise text rotation in radians.")
+
     padding = NonNegative(Float, default=3, help="Padding around the text in screen pixels.")
 
     background_fill_props = Include(ScalarFillProps, prefix="background", help="""
     The {prop} values for the text box background.
     """)
+
     _background_fill_color = Override(default="white")
 
     _text_font_size = Override(default="10pt")
@@ -88,7 +94,7 @@ def _has_source_field(template: str) -> bool:
     return False
 
 
-class AxisLabel(GlyphAttachment, AxisLabelProps):
+class GlyphAxisLabel(GlyphAttachment, AxisLabelProps):
     """A persistent axis label attached to a glyph anchor.
 
     Create this model with :meth:`~bokeh.models.GlyphRenderer.add_axis_labels`.
@@ -96,11 +102,14 @@ class AxisLabel(GlyphAttachment, AxisLabelProps):
 
     rows = (Nullable(List(NonNegative(Int)), help="Source rows to label. By default use the renderer view.")
         .accepts(Seq(NonNegative(Int)), lambda rows: [int(row) for row in rows]))
+
     visible = Bool(default=True, help="Whether to show these axis labels.")
+
     at = DataSpec(Either(Enum(AttachmentAnchor), Percent, List(Percent)), default="auto", help="""
     Host anchor or screen-path fractions. A source field can supply a list of
     fractions for each row.
     """)
+
     color = ColorSpec(default=None, help="Optional source-backed text color for renderer labels.")
 
     def __init__(self, **kwargs: Any) -> None:
