@@ -19,7 +19,6 @@ describe("factor_range module", () => {
     }
   })
 
-
   describe("FactorMapper class", () => {
     describe("compute_levels method", () => {
       it("should return 1 for L1 factors", () => {
