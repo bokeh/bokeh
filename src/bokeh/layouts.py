@@ -642,7 +642,7 @@ def group_tools(tools: list[Tool | ToolProxy], *, merge: MergeFn[Tool] | None = 
     computed: list[Tool | ToolProxy] = []
 
     if ignore is None:
-        ignore = {"overlay", "renderers"}
+        ignore = {"overlay", "renderers", "axis_labels"}
 
     for tool in tools:
         if isinstance(tool, ToolProxy):

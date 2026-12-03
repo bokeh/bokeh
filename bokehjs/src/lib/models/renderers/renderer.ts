@@ -181,7 +181,8 @@ export abstract class RendererView extends StyledElementView implements visuals.
   */
 
   get displayed(): boolean {
-    return this.model.visible
+    const {parent} = this
+    return this.model.visible && (parent instanceof RendererView ? parent.displayed : true)
   }
 
   get is_renderable(): boolean {
@@ -206,6 +207,9 @@ export abstract class RendererView extends StyledElementView implements visuals.
 
     this.mark_finished()
   }
+
+  /** Paint content that belongs outside the frame clip in an exported plot. */
+  paint_export_overlay(_ctx: Context2d): void {}
 
   protected abstract _paint(ctx: Context2d): void
 

@@ -36,6 +36,7 @@ describe("default model resolver", () => {
       "AttachedLabels",
       "AutocompleteInput",
       "Axis",
+      "AxisLabel",
       "BBoxTileSource",
       "Band",
       "BaseColorBar",

@@ -7,28 +7,39 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from ...core import enums
-from ...core.enums import Anchor, TextOrientation, enumeration
+from ...core.enums import (
+    Anchor,
+    Location,
+    TextOrientation,
+    TooltipFieldFormatter,
+    enumeration,
+)
 from ...core.has_props import abstract
 from ...core.property.color import Color
-from ...core.property.container import List, Seq
-from ...core.property.dataspec import DataSpec, NullStringSpec, NumberSpec
+from ...core.property.container import Dict, List, Seq
+from ...core.property.dataspec import ColorSpec, DataSpec, NullStringSpec, NumberSpec
 from ...core.property.either import Either
 from ...core.property.enum import Enum
 from ...core.property.exceptions import ValidationError
+from ...core.property.include import Include
+from ...core.property.instance import Instance
 from ...core.property.nullable import Nullable
 from ...core.property.numeric import NonNegative, Percent
 from ...core.property.override import Override
-from ...core.property.primitive import Bool, Float, Int
+from ...core.property.primitive import Bool, Float, Int, String
 from ...core.property.vectorization import Value
 from ...core.property_aliases import SpatialUnits
-from ...core.property_mixins import TextProps
+from ...core.property_mixins import ScalarFillProps, ScalarTextProps, TextProps
+from ...core.validation.decorators import error
+from ...core.validation.errors import INVALID_PROPERTY_VALUE
 from ...util.dataclasses import Unspecified
 from ._glyph_attachment import GlyphAttachment
 
-__all__ = ("AttachedLabels",)
+__all__ = ("AttachedLabels", "AxisLabel")
 
 AttachmentAnchor = enumeration("auto", "start", "middle", "end", *Anchor)
 
@@ -88,6 +99,12 @@ class RowAttachment(GlyphAttachment):
     measured along the mapped screen path. Wedges and annular wedges use their
     outer circular boundary for path placement. Use ``field()`` to take path
     fractions from a source column. Rows with null or invalid fractions are skipped.
+
+    For example, on labels returned by ``add_labels()``::
+
+        path_labels.at = "end"  # path endpoint
+        path_labels.at = 0.5    # halfway along the mapped path
+        bar_labels.at = "top"   # top edge of a bar
     """)
 
 
@@ -136,3 +153,64 @@ class AttachedLabels(RowAttachment, TextProps):
     _text_font_size = Override(default="10pt")
     _text_align = Override(default="center")
     _text_baseline = Override(default="middle")
+
+
+class AxisLabel(GlyphAttachment, ScalarTextProps):
+    """A plain-text readout projected onto an axis rule or frame edge.
+
+    Create this model with :meth:`~bokeh.models.GlyphRenderer.add_axis_labels` or
+    :meth:`~bokeh.models.CrosshairTool.add_axis_labels`.
+    """
+
+    rows = (Nullable(List(NonNegative(Int)), help="Source rows to label. By default use the renderer view.")
+        .accepts(Seq(NonNegative(Int)), lambda rows: [int(row) for row in rows]))
+    visible = Bool(default=True, help="Whether to show these axis labels.")
+    at = DataSpec(Either(Enum(AttachmentAnchor), Percent, List(Percent)), default="auto", help="""
+    Host anchor or screen-path fractions. A source field can supply a list of
+    fractions for each row.
+    """)
+    color = ColorSpec(default=None, help="Optional source-backed text color for renderer labels.")
+
+    # Axis imports the renderers package, which imports this module.
+    axis = Nullable(Instance("bokeh.models.axes.Axis"), help="Explicit target axis, including a fixed-location axis.")
+    side = Nullable(Enum(Location), help="Target frame edge when no axis is specified.")
+    inside = Bool(default=False, help="Place the text box inside the frame instead of in the axis area.")
+
+    template = String(default="$value", help="""
+    Plain-text template using @field, @{field name}, and $value placeholders.
+    A backslash before @ or $ prints that character literally.
+    """)
+    formatters = Dict(String, Enum(TooltipFieldFormatter), default=dict, help="""
+    Built-in formatter for placeholders with a {format} specification.
+    """)
+
+    avoid_overlap = Bool(default=False, help="Displace colliding labels along the target rule or edge.")
+    angle = Float(default=0, help="Counterclockwise text rotation in radians.")
+    padding = NonNegative(Float, default=3, help="Padding around the text in screen pixels.")
+
+    background_fill_props = Include(ScalarFillProps, prefix="background", help="""
+    The {prop} values for the text box background.
+    """)
+    _background_fill_color = Override(default="white")
+
+    _text_font_size = Override(default="10pt")
+    _text_align = Override(default="center")
+    _text_baseline = Override(default="middle")
+
+    def __init__(self, **kwargs: Any) -> None:
+        if kwargs.get("axis") is not None and kwargs.get("side") is not None:
+            raise ValueError("axis and side are mutually exclusive")
+        super().__init__(**kwargs)
+
+    def validate_crosshair(self) -> None:
+        """Reject renderer-only options and source-row placeholders for cursor labels."""
+        if not (isinstance(self.at, str) and self.at == "auto") or self.rows is not None or self.color is not None:
+            raise ValueError("crosshair axis labels do not accept at, rows, or color")
+        if re.search(r"(?<!\\)@(?:\{[^{}]+\}|[\w]+)", self.template):
+            raise ValueError("crosshair axis labels cannot use @field placeholders")
+
+    @error(INVALID_PROPERTY_VALUE)
+    def _check_axis_and_side(self) -> str | None:
+        if self.axis is not None and self.side is not None:
+            return "axis and side are mutually exclusive"
+        return None

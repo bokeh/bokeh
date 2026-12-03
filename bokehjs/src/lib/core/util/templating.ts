@@ -151,6 +151,18 @@ export function get_formatter(spec: string, format?: string, formatters?: Format
 
 export const MISSING = "???"
 
+export function format_placeholder(value: unknown, spec: string, format: string | undefined,
+    formatters?: Formatters, special_vars: Vars = {}, default_formatter: FormatterFunc = DEFAULT_FORMATTERS.basic): string {
+  if (value == null) {
+    return MISSING
+  } else if (isNumber(value) && isNaN(value)) {
+    return "NaN"
+  } else {
+    const formatter = format == null ? default_formatter : get_formatter(spec, format, formatters)
+    return `${formatter(value, format ?? "", special_vars)}`
+  }
+}
+
 function _get_special_value(name: string, special_vars: Vars) {
   if (name in special_vars) {
     return special_vars[name]
@@ -311,17 +323,7 @@ export function replace_placeholders_html(input: string, data_source: IndexedDat
         return escape(`${result}`)
       }
     } else {
-      const result = (() => {
-        if (value == null) {
-          return MISSING
-        } else if (isNumber(value) && isNaN(value)) {
-          return "NaN"
-        } else {
-          const formatter = format == null ? default_formatter : get_formatter(spec, format, formatters)
-          return `${formatter(value, format ?? "", special_vars)}`
-        }
-      })()
-      return escape(result)
+      return escape(format_placeholder(value, spec, format, formatters, special_vars, default_formatter))
     }
   })
 
@@ -357,16 +359,7 @@ export function replace_placeholders(content: string | {html: string}, data_sour
         return `${value}`
       }
     } else {
-      const result = (() => {
-        if (value == null) {
-          return MISSING
-        } else if (isNumber(value) && isNaN(value)) {
-          return "NaN"
-        } else {
-          const formatter = get_formatter(spec, format, formatters)
-          return `${formatter(value, format ?? "", special_vars)}`
-        }
-      })()
+      const result = format_placeholder(value, spec, format, formatters, special_vars)
       return encode != null ? encode(result) : result
     }
   })
