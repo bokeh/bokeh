@@ -14,7 +14,7 @@ import {Model} from "../../../model"
 import {ColorMapper} from "../../mappers/color_mapper"
 import {unreachable} from "core/util/assert"
 import {datetime} from "core/util/templating"
-import * as tables from "styles/widgets/tables.css"
+import * as tables_css from "styles/widgets/tables.css"
 
 const {abs, ceil, floor, round} = Math
 
@@ -295,7 +295,7 @@ export class BooleanFormatter extends CellFormatter {
   }
 
   override doFormat(_row: any, _cell: any, value: any, _columnDef: any, _dataContext: any): string {
-    return !!value ? i({class: [tables.boolean_icon, this.icon]}).outerHTML : ""
+    return !!value ? i({class: [tables_css.boolean_icon, this.icon]}).outerHTML : ""
   }
 }
 
