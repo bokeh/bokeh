@@ -97,6 +97,16 @@ class InputWidget(Widget):
     Either a plain text or a tooltip with a rich HTML description of the function of this widget.
     """)
 
+    prefix = Nullable(String, help="""
+    An optional string prefix to display before the input. This is useful to
+    indicate e.g. a variable the entered value will be assigned to.
+    """)
+
+    suffix = Nullable(String, help="""
+    An optional string suffix to display after the input. This is useful to
+    indicate e.g. the units of measurement of the entered value.
+    """)
+
 #-----------------------------------------------------------------------------
 # General API
 #-----------------------------------------------------------------------------
@@ -120,6 +130,10 @@ class ClearInput(ModelEvent):
 class FileInput(InputWidget):
     ''' Present a file-chooser dialog to users and return the contents of the
     selected files.
+
+    Files can also be dropped onto the widget, in which case only files
+    matching ``accept`` are loaded (and only the first one, unless ``multiple``
+    is set). Directories can only be chosen with the file-chooser dialog.
     '''
 
     value = Readonly(Either(String, List(String)), help='''
@@ -338,11 +352,14 @@ class TextLikeInput(InputWidget):
     Change events are triggered whenever <enter> is pressed.
     """)
 
-    value_input = String(default="", help="""
-    Initial or current value.
+    # TODO replace this with callback policies on ``value`` (like sliders) or
+    # with a keystroke event. Both are more efficient, because they are only
+    # delivered when subscribed.
+    value_input = Readonly(String, default="", help="""
+    Current text of the input, as it's being typed.
 
     Change events are triggered whenever any update happens, i.e. on every
-    keypress.
+    keypress. This property is set by the widget and can't be modified.
     """)
 
     placeholder = String(default="", help="""
@@ -357,16 +374,6 @@ class TextInput(TextLikeInput):
     ''' Single-line input widget.
 
     '''
-
-    prefix = Nullable(String, help="""
-    An optional string prefix to display before the input. This is useful to
-    indicate e.g. a variable the entered value will be assigned to.
-    """)
-
-    suffix = Nullable(String, help="""
-    An optional string suffix to display after the input. This is useful to
-    indicate e.g. the units of measurement of the entered value.
-    """)
 
 class TextAreaInput(TextLikeInput):
     ''' Multi-line input widget.
@@ -504,20 +511,28 @@ class MultiChoice(InputWidget):
     """)
 
     option_limit = Nullable(Int, help="""
-    The number of choices that will be rendered in the dropdown.
+    The maximum number of options listed in the dropdown menu. If ``None``,
+    all options are listed.
     """)
 
     search_option_limit = Nullable(Int, help="""
-    The number of choices that will be rendered in the dropdown
-    when search string is entered.
+    The maximum number of options listed in the dropdown menu, when a search
+    string was entered. If ``None``, all matching options are listed.
     """)
 
     placeholder = Nullable(String, help="""
-    A string that is displayed if not item is added.
+    A string that is displayed if no item is selected.
     """)
 
     solid = Bool(default=True, help="""
-    Specify whether the choices should be solidly filled.""")
+    Specify whether the choices should be solidly filled.
+    """)
+
+    hide_selected = Bool(default=True, help="""
+    Whether to hide selected options from the dropdown menu. Otherwise selected
+    options are listed with a checkmark and clicking them removes them from the
+    selection.
+    """)
 
 class ColorPicker(InputWidget):
     ''' Color picker widget.

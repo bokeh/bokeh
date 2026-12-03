@@ -20,7 +20,7 @@ type ToFn<T> = {
 }
 
 type ToVal<T> = {
-  to: Be<T>
+  to: Be<T> & Match & {not: Match}
 }
 
 type ToElement = {
@@ -37,6 +37,11 @@ type ThrowResult<T> = 0 extends 1 & T ? void : T extends PromiseLike<unknown> ? 
 
 type Throw<T> = {
   throw(error_type?: Class<Error>, pattern?: RegExp | string): ThrowResult<T>
+}
+
+// A regular expression must match the value; a plain string must be included in it.
+type Match = {
+  match(pattern: RegExp | string): void
 }
 
 type NotThrow = {
@@ -257,7 +262,7 @@ class Asserts implements Assertions<unknown> {
     const {value} = this
     if (!(isNumber(value) && value > expected) == !this.negated) {
       const be = this.negated ? "not be" : "be"
-      throw new ExpectationError(`expected ${to_string(value)} to ${be} below ${to_string(expected)}`)
+      throw new ExpectationError(`expected ${to_string(value)} to ${be} above ${to_string(expected)}`)
     }
   }
 
@@ -344,6 +349,20 @@ function NotThrows(fn: () => unknown) {
   }
 }
 
+function Matches(value: unknown, negated: boolean = false) {
+  return function(pattern: RegExp | string): void {
+    if (!isString(value)) {
+      throw new ExpectationError(`expected ${to_string(value)} to be a string`)
+    }
+    const matches = pattern instanceof RegExp ? pattern.test(value) : value.includes(pattern)
+    if (!matches == !negated) {
+      const verb = pattern instanceof RegExp ? "match" : "include"
+      const not = negated ? "not " : ""
+      throw new ExpectationError(`expected ${to_string(value)} to ${not}${verb} ${to_string(pattern)}`)
+    }
+  }
+}
+
 export function expect<T>(fn: () => T): ToFn<T>
 export function expect<T>(val: T): ToVal<T>
 
@@ -365,7 +384,11 @@ export function expect<T>(fn_or_val: (() => T) | T): ToFn<T> | ToVal<T> {
     return {
       to: {
         be: new Asserts(val),
-        not: {be: new Asserts(val, true)},
+        match: Matches(val),
+        not: {
+          be: new Asserts(val, true),
+          match: Matches(val, true),
+        },
       },
     }
   }

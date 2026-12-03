@@ -442,6 +442,21 @@ export abstract class View implements ISignalable, Equatable {
     return this.parent == null
   }
 
+  /**
+   * The nearest ancestor of this view (excluding this view itself) that
+   * satisfies the given predicate, e.g. `(view) => view instanceof DOMView`.
+   */
+  nearest_parent<T extends View>(predicate: (view: View) => view is T): T | null
+  nearest_parent(predicate: (view: View) => boolean): View | null
+  nearest_parent(predicate: (view: View) => boolean): View | null {
+    for (let view = this.parent; view != null; view = view.parent) {
+      if (predicate(view)) {
+        return view
+      }
+    }
+    return null
+  }
+
   /** Whether this view or any of its ancestors represents the given model. */
   protected has_model_in_ancestry(model: HasProps): boolean {
     for (let view: View | null = this; view != null; view = view.parent) {
