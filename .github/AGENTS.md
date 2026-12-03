@@ -34,7 +34,7 @@ In every case:
 
 - Keep the checklist of `.github/PULL_REQUEST_TEMPLATE.md` and fill it in. Leave an item that does not apply unchecked and say why.
 - Link the issue with `fixes #NNNN`. The changelog relies on it.
-- Keep the text short. Say what changed and why, and what you could not verify. Do not list the diff file by file, and do not write that checks pass, because CI shows that.
+- Keep the text concise and focused on relevant details: say what changed, why, and what you could not verify. For visual changes, include a screenshot showing the result in an appropriately configured example. Do not list the diff file by file, and do not write that checks pass, because CI shows that.
 - Explain every changed visual baseline.
 - Add the AI disclosure that the root file asks for. Leave the contributor's part for the contributor to fill in.
 
@@ -43,7 +43,7 @@ In every case:
 - Open the pull request as a draft when it is not ready, for example while baselines are missing.
 - If CI fails, read the log of the failed job before you change anything.
 - A new feature or an API change needs a release note in the same pull request. See [docs/AGENTS.md](../docs/AGENTS.md).
-- Answer review comments with changes to the code. Do not write the replies for the contributor.
+- Answer review comments with changes to the code and concise comments. Do not write the replies for the contributor.
 - Do not mark the pull request as ready. That is the contributor's step.
 
 ## Files in this directory
