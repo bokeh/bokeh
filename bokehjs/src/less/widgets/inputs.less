@@ -268,3 +268,10 @@ label:hover > .bk-description > .bk-icon, .bk-icon.bk-opaque {
 label {
   color: var(--inherit-color);
 }
+
+// Anchor the list of completions of a combobox (see `Combobox`) to the widget,
+// like other drop-down panes, instead of to the box of the text field.
+.bk-outer:has(> .bk-inner > .bk-completion-menu),
+.bk-inner:has(> .bk-completion-menu) {
+  position: static;
+}
