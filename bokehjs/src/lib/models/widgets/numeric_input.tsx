@@ -10,7 +10,6 @@ import type * as p from "core/properties"
 import * as inputs_css from "styles/widgets/inputs.css"
 
 import type {TargetedKeyboardEvent, TargetedWheelEvent, TargetedFocusEvent} from "preact"
-import {createRef} from "preact"
 import {computed} from "@preact/signals"
 
 const int_regex = /^[-+]?\d*$/
@@ -26,12 +25,10 @@ export class NumericInputView extends InputWidgetView {
    */
   protected old_value: string = ""
 
-  protected readonly input_ref = createRef<HTMLInputElement>()
-
   override connect_signals(): void {
     super.connect_signals()
 
-    // Rendering resets the input's text to the formatted value, so keep track of it.
+    // The input's text is reset to the formatted value when it changes, so keep track of it.
     this.effect(() => {
       this.old_value = this.format_value
     })
@@ -45,13 +42,16 @@ export class NumericInputView extends InputWidgetView {
     return this._format_value.value
   }
 
+  protected override get text_value(): string {
+    return this.format_value
+  }
+
   protected _buttons?(): VNode
 
   override component(): VNode {
     const {placeholder} = this.signals
     const disabled = this.is_disabled.value
     const {name, mode} = this.values
-    const {format_value} = this
 
     const input_filter = (() => {
       const regex = mode == "int" ? int_regex : float_regex
@@ -62,14 +62,13 @@ export class NumericInputView extends InputWidgetView {
     return (
       <InputLayout>
         <input
-          ref={this.input_ref}
+          ref={this._text_ref}
           type="text"
           id={this.input_id}
           aria-describedby={this.described_by}
           class={inputs_css.input}
           name={name ?? undefined}
           disabled={disabled}
-          value={format_value}
           placeholder={placeholder}
           onKeyDown={(event) => this._key_down(event)}
           onKeyUp={(event) => this._key_up(event)}

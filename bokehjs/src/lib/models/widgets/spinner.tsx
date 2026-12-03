@@ -136,7 +136,7 @@ export class SpinnerView extends NumericInputView {
     event.preventDefault()
     this._begin_value_change()
     this.increment(direction*this.values.step)
-    this.input_ref.current?.focus()
+    this._text_el.peek()?.focus()
     // while mouse is down we increment at a certain rate
     this._handles.timeout = setTimeout(() => {
       this._start_incrementation(direction)

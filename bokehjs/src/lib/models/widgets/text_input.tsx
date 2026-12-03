@@ -12,19 +12,19 @@ export class TextInputView extends TextLikeInputView {
   declare readonly values: TextInput.Attrs
 
   override component(): VNode {
-    const {value, placeholder} = this.signals
+    const {placeholder} = this.signals
     const disabled = this.is_disabled.value
     const {max_length} = this.values
     const InputLayout = this._input_layout
     return (
       <InputLayout>
         <input
+          ref={this._text_ref}
           type="text"
           id={this.input_id}
           aria-describedby={this.described_by}
           class={inputs_css.input}
           disabled={disabled}
-          value={value}
           placeholder={placeholder}
           maxLength={max_length ?? undefined}
           onKeyUp={this._key_up}

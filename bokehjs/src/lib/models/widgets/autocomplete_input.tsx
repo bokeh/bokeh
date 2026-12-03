@@ -15,7 +15,6 @@ import * as dropdown_css from "styles/dropdown.css"
 import {DropPane} from "core/util/panes"
 
 import type {TargetedEvent, TargetedKeyboardEvent} from "preact"
-import {createRef} from "preact"
 import {signal} from "@preact/signals"
 
 const SearchStrategy = Enum("starts_with", "includes")
@@ -25,8 +24,6 @@ export class AutocompleteInputView extends TextInputView {
   declare readonly model: AutocompleteInput
   declare readonly signals: p.SignalsOf<AutocompleteInput.Props>
   declare readonly values: AutocompleteInput.Attrs
-
-  protected readonly input_ref = createRef<HTMLInputElement>()
 
   protected readonly _open = signal<boolean>(false)
   protected readonly _completions = signal<string[]>([])
@@ -41,12 +38,11 @@ export class AutocompleteInputView extends TextInputView {
       }
     })
 
-    // Set imperatively, because re-rendering the input would reset its value
-    // to the last committed value (see `_menu()`).
+    // Set imperatively, so that the input isn't re-rendered when the menu changes.
     this.effect(() => {
       const open = this._open.value
       const active = open && this._completions.value.length != 0 ? this._option_id(this._hover_index.value) : null
-      const input_el = this.input_ref.current
+      const input_el = this._text_el.value
       if (input_el != null) {
         input_el.setAttribute("aria-expanded", `${open}`)
         if (active != null) {
@@ -69,7 +65,7 @@ export class AutocompleteInputView extends TextInputView {
   }
 
   override component(): VNode {
-    const {value, placeholder} = this.signals
+    const {placeholder} = this.signals
     const disabled = this.is_disabled.value
     const {max_length} = this.values
     const InputLayout = this._input_layout
@@ -77,7 +73,7 @@ export class AutocompleteInputView extends TextInputView {
     return (
       <InputLayout after={<Menu/>}>
         <input
-          ref={this.input_ref}
+          ref={this._text_ref}
           type="text"
           id={this.input_id}
           aria-describedby={this.described_by}
@@ -88,7 +84,6 @@ export class AutocompleteInputView extends TextInputView {
           autocomplete="off"
           class={inputs_css.input}
           disabled={disabled}
-          value={value}
           placeholder={placeholder}
           maxLength={max_length ?? undefined}
           onKeyUp={this._key_up}
@@ -157,7 +152,7 @@ export class AutocompleteInputView extends TextInputView {
       return
     }
     this.model.value = text
-    this.input_ref.current?.focus()
+    this._text_el.peek()?.focus()
     this._hide_menu()
   }
 
@@ -188,7 +183,7 @@ export class AutocompleteInputView extends TextInputView {
   }
 
   protected _toggle_menu(): void {
-    const value = this.input_ref.current?.value ?? ""
+    const value = this._text_el.peek()?.value ?? ""
 
     if (value.length < this.model.min_characters) {
       this._hide_menu()

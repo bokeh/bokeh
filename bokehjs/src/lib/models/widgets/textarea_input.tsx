@@ -33,18 +33,18 @@ export class TextAreaInputView extends TextLikeInputView {
   }
 
   override component(): VNode {
-    const {value, placeholder, rows, cols} = this.signals
+    const {placeholder, rows, cols} = this.signals
     const disabled = this.is_disabled.value
     const {max_length} = this.values
     const InputLayout = this._input_layout
     return (
       <InputLayout>
         <textarea
+          ref={this._text_ref}
           id={this.input_id}
           aria-describedby={this.described_by}
           class={inputs_css.input}
           disabled={disabled}
-          value={value}
           placeholder={placeholder}
           maxLength={max_length ?? undefined}
           rows={rows}

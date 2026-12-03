@@ -25,7 +25,7 @@ export class PasswordInputView extends TextInputView {
   }
 
   override component(): VNode {
-    const {value, placeholder} = this.signals
+    const {placeholder} = this.signals
     const disabled = this.is_disabled.value
     const {max_length} = this.values
     const unprotected = this.unprotected.value
@@ -33,12 +33,12 @@ export class PasswordInputView extends TextInputView {
     return (
       <InputLayout>
         <input
+          ref={this._text_ref}
           type={unprotected ? "text" : "password"}
           id={this.input_id}
           aria-describedby={this.described_by}
           class={inputs_css.input}
           disabled={disabled}
-          value={value}
           placeholder={placeholder}
           maxLength={max_length ?? undefined}
           onKeyUp={this._key_up}

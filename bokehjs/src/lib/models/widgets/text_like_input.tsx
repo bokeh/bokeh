@@ -9,6 +9,10 @@ export abstract class TextLikeInputView extends InputWidgetView {
   protected override get submitted_value(): string {
     return this.model.value
   }
+
+  protected override get text_value(): string {
+    return this.values.value
+  }
 }
 
 export namespace TextLikeInput {

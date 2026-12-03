@@ -66,6 +66,29 @@ export abstract class InputWidgetView extends WidgetView {
     return isString(this.computed_description.value) ? this.description_id : undefined
   }
 
+  /**
+   * The text field, if any, i.e. the element rendered with `ref={this._text_ref}`.
+   */
+  protected readonly _text_el = signal<HTMLInputElement | HTMLTextAreaElement | null>(null)
+
+  /**
+   * A stable ref (see `_text_el`), so that preact doesn't call it on every render.
+   */
+  @bind
+  protected _text_ref(el: HTMLInputElement | HTMLTextAreaElement | null): void {
+    this._text_el.value = el
+  }
+
+  /**
+   * The text of the text field (see `_text_el`), e.g. the model's `value`, or `null`
+   * if there's none. It's not rendered with virtual DOM, because re-rendering (e.g.
+   * when disabled) would reset the text the user is typing, but it's set when the
+   * text field is mounted and when this changes.
+   */
+  protected get text_value(): string | null {
+    return null
+  }
+
   override _children_views(): ChildView[] {
     const title = this.computed_title.value
     const description = this.computed_description.value
@@ -103,6 +126,14 @@ export abstract class InputWidgetView extends WidgetView {
 
   override connect_signals(): void {
     super.connect_signals()
+
+    this.effect(() => {
+      const text_el = this._text_el.value
+      const text = this.text_value
+      if (text_el != null && text != null && text_el.value != text) {
+        text_el.value = text
+      }
+    })
 
     this.effect(() => {
       const {title} = this.values
