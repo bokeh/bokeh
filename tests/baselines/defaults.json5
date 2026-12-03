@@ -7873,6 +7873,8 @@
     __extends__: "Widget",
     title: "",
     description: null,
+    prefix: null,
+    suffix: null,
   },
   LightDark: {
     __extends__: "Switch",
@@ -7892,6 +7894,7 @@
     search_option_limit: null,
     placeholder: null,
     solid: true,
+    hide_selected: true,
   },
   MultiSelect: {
     __extends__: "InputWidget",
@@ -7951,8 +7954,6 @@
   },
   TextInput: {
     __extends__: "TextLikeInput",
-    prefix: null,
-    suffix: null,
   },
   TextLikeInput: {
     __extends__: "InputWidget",

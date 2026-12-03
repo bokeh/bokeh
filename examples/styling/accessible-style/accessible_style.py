@@ -130,25 +130,20 @@ slider_style =  InlineStyleSheet(css="""
 """)
 
 input_style =  InlineStyleSheet(css="""
-  .bk-input {
-    &:focus {
-      border-width: var(--border-width);
+  /* the box around an input element (and its prefix and suffix) */
+  .bk-outer {
+    &:has(.bk-input:focus) {
       border-color: var(--outline-color);
       box-shadow: none;
     }
 
-    &:hover {
+    &:hover:not(:has(select:open, .bk-input:disabled, .bk-input.bk-disabled)) {
       background-color: var(--hover-color);
     }
 
-    &[disabled], &.bk-disabled {
+    &:has(.bk-input:disabled, .bk-input.bk-disabled) {
       border-color: var(--disabled-background-color);
     }
-  }
-
-  .bk-input-container.bk-input[disabled]:not(:first-child,:last-child),
-  .bk-input.bk-disabled:not(:first-child,:last-child) {
-    border: var(--border);
   }
 
   select:not([multiple]), select:not([size]) {
@@ -169,9 +164,6 @@ input_style =  InlineStyleSheet(css="""
         background-size: 16px 16px;
         background-repeat: no-repeat;
         padding-right: calc(var(--padding-horizontal) + 8px);
-        &:hover {
-          background-color: var(--background-color);
-        }
       }
     }
   }
@@ -217,9 +209,6 @@ input_style =  InlineStyleSheet(css="""
   }
 """)
 
-choices_style = InlineStyleSheet(css="""
-""")
-
 legend_style = InlineStyleSheet(css="""
 """)
 
@@ -252,7 +241,7 @@ w9 = w.AutocompleteInput(
   completions=["aaa", "aab", "aac", "baa", "caa"],
   stylesheets=[input_style],
 )
-w10 = w.MultiChoice(options=["Option 1", "Option 2", "Option 3"], stylesheets=[choices_style])
+w10 = w.MultiChoice(options=["Option 1", "Option 2", "Option 3"], stylesheets=[input_style])
 w11 = w.Select(options=["Option 1", "Option 2", "Option 3"], value="Option 1", stylesheets=[input_style])
 w12 = w.Slider(value=10, start=0, end=100, step=0.5, stylesheets=[slider_style])
 

@@ -25,6 +25,7 @@ export type CSSSizeKeyword = "auto" | "min-content" | "fit-content" | "max-conte
 
 export abstract class LayoutDOMView extends PaneView {
   declare model: LayoutDOM
+  declare readonly values: LayoutDOM.Attrs
   declare parent: DOMComponentView | null
 
   protected readonly _child_views: ViewStorage<UIElement> = new Map()
@@ -34,7 +35,9 @@ export abstract class LayoutDOMView extends PaneView {
   readonly mouseenter = new Signal<MouseEvent, this>(this, "mouseenter")
   readonly mouseleave = new Signal<MouseEvent, this>(this, "mouseleave")
 
-  readonly disabled = new Signal<boolean, this>(this, "disabled")
+  protected override get is_self_disabled(): boolean {
+    return this.values.disabled
+  }
 
   /**
    * Whether this view lays out its layoutable descendants. Views that only
@@ -82,18 +85,7 @@ export abstract class LayoutDOMView extends PaneView {
       this.mouseleave.emit(event)
     })
 
-    const {layout_parent} = this
-    if (layout_parent != null) {
-      this.connect(layout_parent.disabled, (disabled) => {
-        this.disabled.emit(disabled || this.model.disabled)
-      })
-    }
-
     const p = this.model.properties
-    this.on_change(p.disabled, () => {
-      this.disabled.emit(this.model.disabled)
-    })
-
     this.on_change([
       p.width, p.height,
       p.min_width, p.min_height,

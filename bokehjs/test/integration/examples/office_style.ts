@@ -85,9 +85,6 @@ describe("Examples", () => {
       }
     `
 
-    const choices_style = `
-    `
-
     const legend_style = `
       :host {
         border: var(--border);
@@ -136,7 +133,7 @@ describe("Examples", () => {
       completions: ["aaa", "aab", "aac", "baa", "caa"],
       stylesheets: [input_style],
     })
-    const w10 = MultiChoice.create({options: ["Option 1", "Option 2", "Option 3"], stylesheets: [choices_style]})
+    const w10 = MultiChoice.create({options: ["Option 1", "Option 2", "Option 3"], stylesheets: [input_style]})
     const w11 = Select.create({options: ["Option 1", "Option 2", "Option 3"], value: "Option 1", stylesheets: [input_style]})
     const w12 = Slider.create({value: 10, start: 0, end: 100, step: 0.5, stylesheets: [slider_style]})
 

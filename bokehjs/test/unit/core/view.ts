@@ -11,6 +11,9 @@ import {defer} from "@bokehjs/core/util/defer"
 import {logger} from "@bokehjs/core/logging"
 import {display} from "#framework/layouts"
 import {UIElement, UIElementView} from "@bokehjs/models/ui/ui_element"
+import {LayoutDOMView} from "@bokehjs/models/layouts/layout_dom"
+import {Column} from "@bokehjs/models/layouts/column"
+import {Row} from "@bokehjs/models/layouts/row"
 import {UIComponent} from "@bokehjs/core/vdom"
 import type {VNode} from "@bokehjs/core/vdom"
 import {pending_render} from "@bokehjs/core/rendering"
@@ -173,6 +176,22 @@ class SignalFailureModel extends SomeModel {
 }
 
 describe("core/view", () => {
+  describe("should support View.nearest_parent()", () => {
+    it("which finds the nearest matching ancestor, excluding the view itself", async () => {
+      const probe = RenderingProbe.create()
+      const row = Row.create({children: [probe]})
+      const column = Column.create({children: [row]})
+      const {view} = await display(column, null)
+
+      const probe_view = view.owner.get_one(probe)
+      const row_view = view.owner.get_one(row)
+
+      expect(probe_view.nearest_parent((v) => v instanceof LayoutDOMView)).to.be.identical(row_view)
+      expect(probe_view.nearest_parent((v) => v.model == column)).to.be.identical(view)
+      expect(row_view.nearest_parent((v) => v.model == row)).to.be.null
+      expect(view.nearest_parent(() => true)).to.be.null
+    })
+  })
 
   describe("View", () => {
     for (const [model, message] of [
