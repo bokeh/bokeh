@@ -236,7 +236,7 @@ describe("cell_formatters module", () => {
       })
 
       it("should preserve configured icon classes", () => {
-        for (const icon of ["check", "check-circle", "check-circle-o", "check-square", "check-square-o"]) {
+        for (const icon of ["check", "check-circle", "check-circle-o", "check-square", "check-square-o"] as const) {
           const bf = BooleanFormatter.create({icon})
           expect(bf.doFormat(0, 0, true, {}, {})).to.be.equal(`<i class="bk-boolean-icon ${icon}"></i>`)
         }
