@@ -9,6 +9,8 @@ import {RootAddedEvent, ModelChangedEvent} from "@bokehjs/document/events"
 import {PlotView} from "@bokehjs/models/plots/plot_canvas"
 import {Plot} from "@bokehjs/models/plots/plot"
 import {XYPlot} from "@bokehjs/models/plots/xy_plot"
+import {LinearAxis} from "@bokehjs/models/axes/linear_axis"
+import {Grid} from "@bokehjs/models/grids/grid"
 import {XYPlotView} from "@bokehjs/models/plots/xy_plot_canvas"
 import {CartesianMapping} from "@bokehjs/models/coordinates/cartesian_mapping"
 import {CustomJS} from "@bokehjs/models/callbacks/customjs"
@@ -57,6 +59,28 @@ function new_plot_with_tools(): PlotWithTools {
 }
 
 describe("Plot module", () => {
+  it("collects only owned Cartesian guides in layout order", () => {
+    const x0 = LinearAxis.create()
+    const x1 = LinearAxis.create()
+    const y = LinearAxis.create()
+    const xgrid = Grid.create({dimension: 0})
+    const ygrid = Grid.create({dimension: 1})
+    const foreign = XYPlot.create({above: [LinearAxis.create()]})
+    const plot = XYPlot.create({
+      above: [x0], below: [x1], left: [y], center: [ygrid, xgrid],
+      _js_property_callbacks: {"change:title": [CustomJS.create({args: {foreign}, code: ""})]},
+    })
+
+    expect([...plot.xaxes]).to.be.equal([x0, x1])
+    expect([...plot.yaxes]).to.be.equal([y])
+    expect([...plot.axes]).to.be.equal([x0, x1, y])
+    expect(plot.xaxis).to.be.identical(x0)
+    expect(plot.yaxis).to.be.identical(y)
+    expect([...plot.xgrids]).to.be.equal([xgrid])
+    expect([...plot.ygrids]).to.be.equal([ygrid])
+    expect([...plot.grids]).to.be.equal([xgrid, ygrid])
+  })
+
   it("updates a shared DataRange1d when a plot is removed and re-added", async () => {
     const x_range = DataRange1d.create({range_padding: 0})
     const left = fig([200, 200], {x_range})
@@ -544,6 +568,38 @@ describe("XYPlot coordinate mapping", () => {
       expect(repaint.called).to.be.false
     } finally {
       repaint.restore()
+    }
+  })
+
+  it("routes interval constraints through each owned dimension", async () => {
+    const y_range = Range1d.create({start: 0, end: 10})
+    const plot = XYPlot.create({y_range})
+    const {view} = await display(plot)
+    const update = sinon.spy(view, "update_range")
+    try {
+      y_range.max_interval = 4
+      expect(update.called).to.be.true
+      const {xrs, yrs} = update.lastCall.args[0]
+      expect(xrs.has(y_range)).to.be.false
+      expect(yrs.has(y_range)).to.be.true
+    } finally {
+      update.restore()
+    }
+  })
+
+  it("routes shared-range interval constraints through both dimensions", async () => {
+    const shared = Range1d.create({start: 0, end: 10})
+    const plot = XYPlot.create({x_range: shared, y_range: shared})
+    const {view} = await display(plot)
+    const update = sinon.spy(view, "update_range")
+    try {
+      shared.max_interval = 4
+      expect(update.called).to.be.true
+      const {xrs, yrs} = update.lastCall.args[0]
+      expect(xrs.has(shared)).to.be.true
+      expect(yrs.has(shared)).to.be.true
+    } finally {
+      update.restore()
     }
   })
 

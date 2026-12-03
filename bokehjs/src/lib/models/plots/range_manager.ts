@@ -118,7 +118,7 @@ export class RangeManager {
     let has_bounds = false
 
     const {width, height} = frame instanceof CoordinateMapping
-      ? {width: frame.x_target.span, height: frame.y_target.span} : this.frame.bbox
+      ? {width: frame.x_target.span, height: frame.y_target.span} : frame.bbox
 
     let r: number | undefined
     if (this.parent.model.match_aspect && width != 0 && height != 0) {
@@ -215,8 +215,10 @@ export class RangeManager {
     const old_interval = abs(rng.end - rng.start)
     const min_interval = rng.min_interval ?? 0
     const [min_bound, max_bound] = rng.computed_bounds
-    const max_interval = rng.bounds != null && isFinite(min_bound) && isFinite(max_bound)
-      ? min(rng.max_interval ?? Infinity, abs(max_bound - min_bound)) : rng.max_interval ?? Infinity
+    let max_interval = rng.max_interval ?? Infinity
+    if (rng.bounds != null && isFinite(min_bound) && isFinite(max_bound)) {
+      max_interval = min(max_interval, abs(max_bound - min_bound))
+    }
 
     const new_interval = clamp(old_interval, min(min_interval, max_interval), max_interval)
     if (new_interval == old_interval) {
@@ -224,8 +226,10 @@ export class RangeManager {
     }
 
     const half_interval = new_interval / 2
-    const center = rng.bounds != null
-      ? clamp((rng.start + rng.end) / 2, min_bound + half_interval, max_bound - half_interval) : (rng.start + rng.end) / 2
+    let center = (rng.start + rng.end) / 2
+    if (rng.bounds != null) {
+      center = clamp(center, min_bound + half_interval, max_bound - half_interval)
+    }
     const sign = rng.is_reversed ? -1 : 1
 
     return {
@@ -357,14 +361,14 @@ export class RangeManager {
   }
 }
 
-export function connect_range_signals(view: PlotView, frame: CartesianFrameView, source_change: () => void): void {
+export function connect_range_signals(view: PlotView, frame: CartesianFrameView, on_ranges_replaced: () => void): void {
   const connections = new Map<Range, () => void>()
   const repaint = () => view.request_repaint()
   const update_connections = () => {
     const {ranges} = frame
     const changed = ranges.size != connections.size || [...ranges].some((range) => !connections.has(range))
     if (changed && connections.size != 0) {
-      source_change()
+      on_ranges_replaced()
     }
     for (const [range, constrain] of connections) {
       if (!ranges.has(range)) {
@@ -379,7 +383,9 @@ export function connect_range_signals(view: PlotView, frame: CartesianFrameView,
         const constrain = () => {
           const interval = RangeManager.constrained_interval(range)
           if (interval != null) {
-            view.update_range({xrs: new Map([[range, interval]]), yrs: new Map()})
+            const xrs = [...frame.x_ranges.values()].includes(range) ? new Map([[range, interval]]) : new Map()
+            const yrs = [...frame.y_ranges.values()].includes(range) ? new Map([[range, interval]]) : new Map()
+            view.update_range({xrs, yrs})
           }
         }
         view.connect(range.change, repaint)

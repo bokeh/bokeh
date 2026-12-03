@@ -1,5 +1,4 @@
-import type {HasPropsClass} from "core/has_props"
-import type {HasProps} from "core/has_props"
+import type {HasProps, HasPropsClass} from "core/has_props"
 import {many} from "core/collections"
 import type {Many} from "core/collections"
 import * as mixins from "core/property_mixins"
@@ -238,7 +237,7 @@ export abstract class Plot extends LayoutDOM {
   protected _first<T extends HasProps>(items: Many<T>, description: string, plural_accessor: string): T {
     const {first} = items
     if (first == null) {
-      throw new Error(`This figure has no ${description}. Use figure.${plural_accessor} to access the collection, including when it is empty.`)
+      throw new Error(`This plot has no ${description}. Use plot.${plural_accessor} to access the collection, including when it is empty.`)
     }
     return first
   }

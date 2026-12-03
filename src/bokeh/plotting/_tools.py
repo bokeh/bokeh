@@ -29,7 +29,7 @@ from typing import (
     cast,
 )
 
-from ..core.property.auto import Auto as AutoProperty
+from ..core.property.auto import Auto
 from ..core.property.container import List, Seq, Tuple
 from ..core.property.either import Either
 from ..core.property.instance import Instance
@@ -85,23 +85,23 @@ class BaseFigureOptions(Options):
     unless ``toolbar_location`` is given explicitly.
     """)
 
-    active_drag = Nullable(Either(AutoProperty, String, Instance(Drag)), default="auto", help="""
+    active_drag = Nullable(Either(Auto, String, Instance(Drag)), default="auto", help="""
     Which drag tool should initially be active.
     """)
 
-    active_inspect = Nullable(Either(AutoProperty, String, Instance(InspectTool), Seq(Instance(InspectTool))), default="auto", help="""
-    Which drag tool should initially be active.
+    active_inspect = Nullable(Either(Auto, String, Instance(InspectTool), Seq(Instance(InspectTool))), default="auto", help="""
+    Which inspect tool should initially be active.
     """)
 
-    active_scroll = Nullable(Either(AutoProperty, String, Instance(Scroll)), default="auto", help="""
+    active_scroll = Nullable(Either(Auto, String, Instance(Scroll)), default="auto", help="""
     Which scroll tool should initially be active.
     """)
 
-    active_tap = Nullable(Either(AutoProperty, String, Instance(Tap)), default="auto", help="""
+    active_tap = Nullable(Either(Auto, String, Instance(Tap)), default="auto", help="""
     Which tap tool should initially be active.
     """)
 
-    active_multi = Nullable(Either(AutoProperty, String, Instance(GestureTool)), default="auto", help="""
+    active_multi = Nullable(Either(Auto, String, Instance(GestureTool)), default="auto", help="""
     Specify an active multi-gesture tool, for instance an edit tool.
     """)
 
@@ -115,12 +115,12 @@ class BaseFigureOptions(Options):
     """)
 
 # TODO: str should be literal union of e.g. pan | xpan | ypan
-type Auto = Literal["auto"]
-type ActiveDrag = Drag | Auto | str | None
-type ActiveInspect = Sequence[InspectTool] | InspectTool | Auto | str | None
-type ActiveScroll = Scroll | Auto | str | None
-type ActiveTap = Tap | Auto | str | None
-type ActiveMulti = GestureTool | Auto | str | None
+type AutoSetting = Literal["auto"]
+type ActiveDrag = Drag | AutoSetting | str | None
+type ActiveInspect = Sequence[InspectTool] | InspectTool | AutoSetting | str | None
+type ActiveScroll = Scroll | AutoSetting | str | None
+type ActiveTap = Tap | AutoSetting | str | None
+type ActiveMulti = GestureTool | AutoSetting | str | None
 
 def configure_tools(plot: Plot, opts: BaseFigureOptions, *, default_tooltips: list[tuple[str, str]] | None = None) -> None:
     """ Configure figure tools and active gestures, preserving supplied hover tools. """
@@ -128,7 +128,7 @@ def configure_tools(plot: Plot, opts: BaseFigureOptions, *, default_tooltips: li
     if opts.tooltips is None and default_tooltips is not None:
         explicit = [] if isinstance(opts.tools, str) else opts.tools or []
         for tool in tool_objs:
-            if isinstance(tool, HoverTool) and tool not in explicit:
+            if isinstance(tool, HoverTool) and not any(tool is t for t in explicit):
                 tool.tooltips = default_tooltips
     plot.add_tools(*tool_objs)
     process_active_tools(

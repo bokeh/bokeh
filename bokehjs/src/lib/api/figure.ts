@@ -6,12 +6,11 @@ import type {Attrs} from "../core/types"
 import type {Many} from "../core/collections"
 import {many} from "../core/collections"
 import {extend} from "../core/class"
-import type {Location, Side} from "../core/enums"
+import type {Location} from "../core/enums"
 import {isNumber, isString, isArray, isArrayOf} from "../core/util/types"
 
-import type {Glyph, GlyphRenderer, Scale, Toolbar, XYPlot} from "./models"
+import type {Axis, Glyph, GlyphRenderer, Scale, Toolbar, XYPlot} from "./models"
 import {
-  Axis,
   CategoricalAxis,
   CategoricalScale,
   ContinuousTicker,
@@ -117,54 +116,6 @@ export class Figure extends BaseFigure {
 
   override select<T extends HasProps>(selector: ModelSelector<T>): Many<T> {
     return many(super.select(selector))
-  }
-
-  protected _axes(...sides: Side[]): Many<Axis> {
-    return this._guides(Axis, ...sides)
-  }
-
-  get xaxis(): Axis {
-    return this._first(this.xaxes, "x-axis", "xaxes")
-  }
-  get xaxes(): Many<Axis> {
-    return this._axes("above", "below")
-  }
-  get yaxis(): Axis {
-    return this._first(this.yaxes, "y-axis", "yaxes")
-  }
-  get yaxes(): Many<Axis> {
-    return this._axes("left", "right")
-  }
-  get axis(): Axis {
-    return this._first(this.axes, "axis", "axes")
-  }
-  get axes(): Many<Axis> {
-    return this._axes("above", "below", "left", "right")
-  }
-
-  protected _grids(...dimensions: (0 | 1)[]): Many<Grid> {
-    return many(dimensions.flatMap((dimension) => {
-      return this._guides(Grid, "center").filter((renderer) => renderer.dimension == dimension)
-    }))
-  }
-
-  get xgrid(): Grid {
-    return this._first(this.xgrids, "x-grid", "xgrids")
-  }
-  get xgrids(): Many<Grid> {
-    return this._grids(0)
-  }
-  get ygrid(): Grid {
-    return this._first(this.ygrids, "y-grid", "ygrids")
-  }
-  get ygrids(): Many<Grid> {
-    return this._grids(1)
-  }
-  get grid(): Grid {
-    return this._first(this.grids, "grid", "grids")
-  }
-  get grids(): Many<Grid> {
-    return this._grids(0, 1)
   }
 
   static {
