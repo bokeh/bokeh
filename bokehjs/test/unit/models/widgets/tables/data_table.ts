@@ -336,7 +336,7 @@ describe("data_table module", () => {
     })
 
     it("renders visible non-zero-sized icons for BooleanFormatter in DataTable", async () => {
-      const icons = ["check", "check-circle", "check-circle-o", "check-square", "check-square-o"]
+      const icons = ["check", "check-circle", "check-circle-o", "check-square", "check-square-o"] as const
       const source = ColumnDataSource.create({data: {flag: [true, false]}})
       const columns = icons.map((icon) =>
         TableColumn.create({field: "flag", title: icon, formatter: BooleanFormatter.create({icon})}),
