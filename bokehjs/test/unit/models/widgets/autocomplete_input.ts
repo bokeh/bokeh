@@ -23,24 +23,36 @@ describe("AutocompleteInput", () => {
     expect(view.compute_completions("32")).to.be.equal(["1324", "3211"])
   })
 
+  // Typing changes the text (`input`), while other keys are pressed (`keydown` and `keyup`).
+  function typing(view: {shadow_el: ShadowRoot, ready: Promise<void>}) {
+    const input_el = view.shadow_el.querySelector<HTMLInputElement>("input")
+    expect_not_null(input_el)
+    const type = async (value: string) => {
+      input_el.value = value
+      input_el.dispatchEvent(new Event("input", {bubbles: true}))
+      await view.ready
+    }
+    const press = async (key: string) => {
+      const event = new KeyboardEvent("keydown", {key, bubbles: true, cancelable: true})
+      input_el.dispatchEvent(event)
+      input_el.dispatchEvent(new KeyboardEvent("keyup", {key, bubbles: true}))
+      await view.ready
+      return event
+    }
+    return {input_el, type, press}
+  }
+
   it("should select the first completion after completions changed", async () => {
     const completions = ["apple", "apricot", "avocado"]
     const obj = AutocompleteInput.create({completions, min_characters: 1})
     const {view} = await display(obj, [500, 300])
+    const {type, press} = typing(view)
 
-    async function type(value: string, key: string) {
-      const input_el = view.shadow_el.querySelector<HTMLInputElement>("input")
-      expect_not_null(input_el)
-      input_el.value = value
-      input_el.dispatchEvent(new KeyboardEvent("keyup", {key, bubbles: true}))
-      await view.ready
-    }
-
-    await type("a", "a")
-    await type("a", "ArrowDown")
-    await type("a", "ArrowDown") // hovers "avocado"
-    await type("ap", "p") // "avocado" is gone
-    await type("ap", "Enter")
+    await type("a")
+    await press("ArrowDown")
+    await press("ArrowDown") // hovers "avocado"
+    await type("ap") // "avocado" is gone
+    await press("Enter")
     expect(obj.value).to.be.equal("apple")
   })
 
@@ -50,14 +62,11 @@ describe("AutocompleteInput", () => {
     const values: string[] = []
     obj.on_event(ValueSubmit, (event) => values.push(event.value))
     const {view} = await display(obj, [500, 300])
+    const {type, press} = typing(view)
 
-    const input_el = view.shadow_el.querySelector<HTMLInputElement>("input")
-    expect_not_null(input_el)
-    for (const key of ["a", "ArrowDown", "Enter"]) {
-      input_el.value = "a"
-      input_el.dispatchEvent(new KeyboardEvent("keyup", {key, bubbles: true}))
-      await view.ready
-    }
+    await type("a")
+    await press("ArrowDown")
+    await press("Enter")
     expect(obj.value).to.be.equal("apricot")
     expect(values).to.be.equal(["apricot"])
   })
@@ -66,21 +75,13 @@ describe("AutocompleteInput", () => {
     const completions = ["apple", "apricot", "avocado"]
     const obj = AutocompleteInput.create({completions, min_characters: 1})
     const {view} = await display(obj, [500, 300])
+    const {input_el, type, press} = typing(view)
 
-    const input_el = view.shadow_el.querySelector<HTMLInputElement>("input")
-    expect_not_null(input_el)
     expect(input_el.getAttribute("role")).to.be.equal("combobox")
     expect(input_el.getAttribute("aria-expanded")).to.be.equal("false")
     expect(input_el.getAttribute("aria-activedescendant")).to.be.null
 
-    async function type(value: string, key: string) {
-      expect_not_null(input_el)
-      input_el.value = value
-      input_el.dispatchEvent(new KeyboardEvent("keyup", {key, bubbles: true}))
-      await view.ready
-    }
-
-    await type("a", "a")
+    await type("a")
     expect(input_el.getAttribute("aria-expanded")).to.be.equal("true")
     const menu_el = view.shadow_el.getElementById(input_el.getAttribute("aria-controls") ?? "")
     expect_not_null(menu_el)
@@ -89,12 +90,44 @@ describe("AutocompleteInput", () => {
     expect(option_els().length).to.be.equal(3)
     expect(input_el.getAttribute("aria-activedescendant")).to.be.equal(option_els()[0].id)
 
-    await type("a", "ArrowDown")
+    expect((await press("ArrowDown")).defaultPrevented).to.be.true
     expect(input_el.getAttribute("aria-activedescendant")).to.be.equal(option_els()[1].id)
     expect(option_els().map((el) => el.getAttribute("aria-selected"))).to.be.equal(["false", "true", "false"])
 
-    await type("a", "Escape")
+    await press("Escape")
     expect(input_el.getAttribute("aria-expanded")).to.be.equal("false")
     expect(input_el.getAttribute("aria-activedescendant")).to.be.null
+  })
+
+  it("should not offer completions before min_characters were typed, unless asked to", async () => {
+    const completions = ["apple", "apricot", "avocado"]
+    const obj = AutocompleteInput.create({completions, min_characters: 2})
+    const {view} = await display(obj, [500, 300])
+    const {input_el, type, press} = typing(view)
+
+    await type("a")
+    expect(input_el.getAttribute("aria-expanded")).to.be.equal("false")
+    await press("ArrowDown")
+    expect(input_el.getAttribute("aria-expanded")).to.be.equal("true")
+  })
+
+  it("should support dropdown_button", async () => {
+    const completions = ["apple", "apricot", "avocado"]
+    const obj = AutocompleteInput.create({completions})
+    const {view} = await display(obj, [500, 300])
+    const {input_el} = typing(view)
+
+    expect(view.shadow_el.querySelector("button")).to.be.null
+    obj.dropdown_button = true
+    await view.ready
+    const button_el = view.shadow_el.querySelector("button")
+    expect_not_null(button_el)
+    button_el.click()
+    await view.ready
+    expect(input_el.getAttribute("aria-expanded")).to.be.equal("true")
+    expect([...view.shadow_el.querySelectorAll("[role=option]")].length).to.be.equal(3)
+    button_el.click()
+    await view.ready
+    expect(input_el.getAttribute("aria-expanded")).to.be.equal("false")
   })
 })
