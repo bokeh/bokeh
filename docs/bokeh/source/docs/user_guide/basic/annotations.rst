@@ -189,7 +189,7 @@ minimum clearance between the text box and the curve. See
 Axis labels and crosshair readouts
 ----------------------------------
 
-An :class:`~bokeh.models.AxisLabel` displays text from a glyph anchor on an
+An :class:`~bokeh.models.GlyphAxisLabel` displays text from a glyph anchor on an
 axis rule or frame edge. Create one with
 :meth:`~bokeh.models.GlyphRenderer.add_axis_labels`. For a transient cursor
 readout, :meth:`~bokeh.models.CrosshairTool.add_axis_labels` returns a
@@ -263,7 +263,7 @@ The ``at`` and ``rows`` options select host anchors and source rows. Multi-line,
 segment, arc, and Bézier paths accept named endpoints, fractions of mapped path
 length, lists of fractions, and a source field containing a list per row.
 Persistent labels reserve space at the targeted frame side. Set
-``avoid_overlap=True`` to move colliding boxes from the same AxisLabel along
+``avoid_overlap=True`` to move colliding boxes from the same GlyphAxisLabel along
 that edge. A label with no free position is hidden. The projected coordinate
 and displayed value stay fixed. Each visible anchor creates a text box, so use
 ``rows`` to limit labels on large sources.

@@ -17,9 +17,9 @@ from ._glyph_attachment import GlyphAttachment
 from .attached_labels import AttachmentAnchorType
 from .renderer import Renderer
 
-__all__ = ("AxisLabel", "CrosshairAxisLabel")
+__all__ = ("CrosshairAxisLabel", "GlyphAxisLabel")
 
-type AxisLabelAt = AttachmentAnchorType | DataSpec[list[float]]
+type GlyphAxisLabelAt = AttachmentAnchorType | DataSpec[list[float]]
 type AxisLabelSide = LocationType
 
 class AxisLabelStyleOptions(ModelInit, ScalarTextPropsInit, total=False):
@@ -32,12 +32,12 @@ class AxisLabelStyleOptions(ModelInit, ScalarTextPropsInit, total=False):
     background_fill_color: Color | None
     background_fill_alpha: float
 
-class AxisLabelRendererOptions(AxisLabelStyleOptions, total=False):
-    at: AxisLabelAt
+class GlyphAxisLabelRendererOptions(AxisLabelStyleOptions, total=False):
+    at: GlyphAxisLabelAt
     rows: Sequence[int] | None
     color: ColorSpec
 
-class AxisLabelOptions(AxisLabelRendererOptions, total=False):
+class GlyphAxisLabelOptions(GlyphAxisLabelRendererOptions, total=False):
     axis: Axis | None
     side: AxisLabelSide | None
     template: str
@@ -59,9 +59,9 @@ class _AxisLabelProps(ScalarTextProps):
     background_fill_color: Color | None = ...
     background_fill_alpha: float = ...
 
-class AxisLabel(GlyphAttachment, _AxisLabelProps):
-    def __init__(self, **kwargs: Unpack[AxisLabelOptions]) -> None: ...
-    at: AxisLabelAt = ...
+class GlyphAxisLabel(GlyphAttachment, _AxisLabelProps):
+    def __init__(self, **kwargs: Unpack[GlyphAxisLabelOptions]) -> None: ...
+    at: GlyphAxisLabelAt = ...
     rows: list[int] | None = ...
     visible: bool = ...
     color: ColorSpec = ...

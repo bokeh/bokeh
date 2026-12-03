@@ -68,7 +68,7 @@ from ..sources import (
 )
 from ._glyph_attachment import GlyphAttachment
 from .attached_labels import AttachedLabels, RowAttachment
-from .axis_label import AxisLabel
+from .axis_label import GlyphAxisLabel
 from .renderer import DataRenderer
 
 if TYPE_CHECKING:
@@ -289,7 +289,7 @@ class GlyphRenderer(DataRenderer):
         return labels
 
     def add_axis_labels(self, *, axis: Any = None, side: Any = None, template: str = "$value",
-                        **kwargs: Any) -> AxisLabel:
+                        **kwargs: Any) -> GlyphAxisLabel:
         """Project host anchors onto an axis rule or frame edge.
 
         ``at`` selects an anchor or fractions along a supported path. ``rows``
@@ -306,7 +306,7 @@ class GlyphRenderer(DataRenderer):
             raise ValueError("Line axis labels require a fixed path placement, not a source field")
         if "at" in kwargs:
             kwargs["at"] = at_spec.value
-        label = AxisLabel(axis=axis, side=side, template=template, **kwargs)
+        label = GlyphAxisLabel(axis=axis, side=side, template=template, **kwargs)
         if at_spec.kind not in (_AtKind.SEQUENCE, _AtKind.FIELD):
             self._validate_attachment_anchor("add_axis_labels", label.at)
         self.attachments.append(label)
