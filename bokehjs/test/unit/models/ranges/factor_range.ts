@@ -1,9 +1,24 @@
 import {expect} from "#framework/assertions"
 
-import type {L1OffsetFactor, L2OffsetFactor, L3OffsetFactor} from "@bokehjs/models/ranges/factor_range"
+import type {Factor, L1OffsetFactor, L2OffsetFactor, L3OffsetFactor} from "@bokehjs/models/ranges/factor_range"
 import {FactorRange, map_one_level, map_two_levels, FactorMapper} from "@bokehjs/models/ranges/factor_range"
+import {ndarray} from "@bokehjs/core/util/ndarray"
+import {CategoricalScale} from "@bokehjs/models/scales/categorical_scale"
+import {Range1d} from "@bokehjs/models/ranges/range1d"
 
 describe("factor_range module", () => {
+
+  it("uses each string ndarray row as one factor in a categorical range or scale", () => {
+    const examples: Factor[][] = [[["Q1", "Jan"], ["Q2", "Apr"]], [["2025", "Q1", "Jan"], ["2025", "Q2", "Apr"]]]
+    for (const factors of examples) {
+      const array = ndarray(factors.flat(), {dtype: "object", shape: [factors.length, factors[0].length]})
+      const range = FactorRange.create({factors})
+      const scale = CategoricalScale.create({source_range: range, target_range: Range1d.create({start: 0, end: 200})})
+      expect(range.v_synthetic(array as unknown as Factor[])).to.be.equal(range.v_synthetic(factors))
+      expect(scale.v_compute(array as unknown as Factor[])).to.be.equal(scale.v_compute(factors))
+    }
+  })
+
 
   describe("FactorMapper class", () => {
     describe("compute_levels method", () => {

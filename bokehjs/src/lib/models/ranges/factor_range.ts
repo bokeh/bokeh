@@ -9,6 +9,7 @@ import {ScreenArray} from "core/types"
 import {every, sum} from "core/util/array"
 import {clamp} from "core/util/math"
 import {isArray, isNumber, isString} from "core/util/types"
+import {is_NDArray, get_row} from "core/util/ndarray"
 
 export type FactorLevel = 1 | 2 | 3
 
@@ -375,9 +376,20 @@ export class FactorRange extends Range {
     return this.mapper.map(x)
   }
 
+  /** Read multi-level factors stored as rows in a string ndarray. */
+  normalize_factors(xs: Arrayable<unknown>): Arrayable<FactorLike> {
+    if (is_NDArray(xs) && xs.dtype == "object" && xs.dimension == 2) {
+      const [rows, columns] = xs.shape
+      if ((columns == 2 || columns == 3) && xs.every(isString)) {
+        return Array.from({length: rows}, (_, i) => get_row(xs, i) as Factor)
+      }
+    }
+    return xs as Arrayable<FactorLike>
+  }
+
   /** Convert an array of categorical factors into synthetic coordinates. */
   v_synthetic(xs: Arrayable<FactorLike>): ScreenArray {
-    return ScreenArray.from(xs, (x) => this.synthetic(x))
+    return ScreenArray.from(this.normalize_factors(xs), (x) => this.synthetic(x))
   }
 
   /** Convert a synthetic coordinate into a categorical factor. */
