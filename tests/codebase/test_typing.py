@@ -25,6 +25,7 @@ from tests.support.util.project import TOP_PATH
     "model_initializers_invalid",
     "type_parameter_defaults",
     "path_markings",
+    "glyph_coordinates",
     "property_descriptors",
     "property_types",
     "model_axes",
@@ -32,6 +33,9 @@ from tests.support.util.project import TOP_PATH
     "layouts",
     "model_select",
     "from_networkx",
+    "geometry",
+    "row_attachment_receivers",
+    "glyph_api",
 ])
 def test_consumer_types(checker: str, fixture: str, tmp_path: Path) -> None:
     # Copy fixtures outside the tests package so Mypy's test-module exclusions

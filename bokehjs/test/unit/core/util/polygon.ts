@@ -2,6 +2,8 @@ import {expect} from "#framework/assertions"
 
 import {split_rings, build_line_from_ring, generate_skirt_geometry} from "@bokehjs/core/util/polygon"
 
+const {min, sqrt} = Math
+
 describe("polygon_utils", () => {
 
   describe("split_rings", () => {
@@ -472,7 +474,7 @@ describe("polygon_utils", () => {
         for (let j = 0; j < 3; j++) {
           const dx = sx - flat_coords[j * 2]
           const dy = sy - flat_coords[j * 2 + 1]
-          min_dist = Math.min(min_dist, Math.sqrt(dx * dx + dy * dy))
+          min_dist = min(min_dist, sqrt(dx * dx + dy * dy))
         }
         expect(min_dist).to.be.below(10) // 0.75/0.1 = 7.5, allow some margin
       }

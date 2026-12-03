@@ -105,6 +105,7 @@ __all__ = (
     'ColorScheme',
     'ContextWhich',
     'CoordinateUnits',
+    'CorrectionPolicy',
     'DashPattern',
     'DateFormat',
     'DatetimeUnits',
@@ -163,6 +164,7 @@ __all__ = (
     'TeXDisplay',
     'TextAlign',
     'TextBaseline',
+    'TextOrientation',
     'TextureRepetition',
     'TimedeltaResolutionType',
     'ToolIcon',
@@ -358,6 +360,10 @@ ContextWhich = _string_enumeration(ContextWhichType)
 type CoordinateUnitsType = Literal["canvas", "screen", "data"]
 #: Specify units for mapping coordinates.
 CoordinateUnits = _string_enumeration(CoordinateUnitsType)
+
+type CorrectionPolicyType = Literal["auto", "always", "never"]
+#: Specify the rule for a correction.
+CorrectionPolicy = _string_enumeration(CorrectionPolicyType)
 
 type DashPatternType = Literal["solid", "dashed", "dotted", "dotdash", "dashdot"]
 #: Specify a named dashing pattern for stroking lines.
@@ -637,6 +643,10 @@ TeXDisplay = _string_enumeration(TeXDisplayType)
 type TextAlignType = Literal["left", "right", "center"]
 #: Specify the horizontal alignment for rendering text.
 TextAlign = _string_enumeration(TextAlignType)
+
+type TextOrientationType = Literal["screen", "path"]
+#: Orient text horizontally on screen or along a path.
+TextOrientation = _string_enumeration(TextOrientationType)
 
 type TextBaselineType = Literal["top", "middle", "bottom", "alphabetic", "hanging", "ideographic"]
 #: Specify the baseline location for rendering text.

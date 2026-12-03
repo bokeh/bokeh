@@ -8,6 +8,9 @@ Bokeh version ``4.0.0`` is a major milestone of the Bokeh project.
 New features
 ------------
 
+* Added ``Model.user_data`` to attach an optional user-defined
+  :class:`~bokeh.model.DataModel` to any model and include it in the model's
+  document. This also works for plots displayed with ``show(plot)``.
 * Added explicit immediate delivery and configurable throttling, debouncing,
   and committed-only delivery to ``Model.on_change()`` and
   ``Model.js_on_change()`` callbacks.
@@ -32,6 +35,9 @@ New features
   the name of a tool displayed in the user interface, e.g. in a plot's context
   menu (:bokeh-issue:`15553`).
 * Redesigned slider widgets for better visual appeal and easier theming (:bokeh-pull:`13551`)
+* Added ``GlyphRenderer.add_labels()`` for text that follows the renderer's
+  glyphs, including graph node and edge label helpers with optional upright path rotation
+  and offsets along the local edge normal.
 * Added :class:`~bokeh.models.IndexedStackColorMapper` for ``ImageStack``
   glyphs. It color maps the 2D array selected by ``index`` with a
   ``slice_color_mapper``, scanning just that array or, with
@@ -57,9 +63,93 @@ New features
   respectively (:bokeh-issue:`14814`), values accepted by ``.accepts()``,
   e.g. strings by ``Plot.title``, are accepted, and ``Readonly`` properties
   can't be assigned to (:bokeh-issue:`15760`).
+* Pressing Escape while dragging an editable annotation (e.g.
+  :class:`~bokeh.models.BoxAnnotation` or a ``RangeTool`` overlay), a
+  :class:`~bokeh.models.Dialog`, a :class:`~bokeh.models.Drawer`'s resize
+  handle, or a slider's handle cancels the interaction and restores the
+  state from before it started. Committed slider callbacks receive the
+  restored value. Interactions with tools, e.g. panning a plot, aren't
+  affected.
+
+* The documentation is now also available as Markdown, for AI coding agents
+  and other tools. Every page has a Markdown version at the same URL with a
+  ``.md`` suffix instead of ``.html``, and an ``llms.txt`` index lists these
+  pages (:bokeh-issue:`15845`).
+
+* Added ``GraphDataSource`` to pair the indexed node and edge sources used
+  by ``GraphRenderer``. It accepts column mappings, graph records, and
+  NetworkX graphs. Supply custom node and edge renderers when constructing
+  the graph renderer, and update their data through the paired sources.
+* Added label boxes to axes. Major tick labels and axis labels support
+  ``*_background_fill_*``, ``*_background_hatch_*``, ``*_border_line_*``,
+  ``*_padding`` and ``*_border_radius``, like ``Label`` and ``Text``.
+* Added hover visuals to :class:`~bokeh.models.Axis` and
+  :class:`~bokeh.models.Grid`, e.g. ``hover_major_label_text_color`` or
+  ``hover_grid_line_color``. Like line glyphs, rules, ticks and grid lines are
+  hovered over when the pointer is within a few pixels of them, and labels,
+  grid bands and axis backgrounds when the pointer is over them. Major ticks,
+  their labels and grid lines at the same location are hovered over together,
+  across all axes and grids along the same dimension and using the same
+  ranges (:bokeh-issue:`15872`).
+* Redesigned input widgets as virtual DOM components with a shared layout
+  (:bokeh-pull:`15025`). All input widgets now support ``prefix`` and
+  ``suffix``.
+* :class:`~bokeh.events.ValueSubmit` applies to all input widgets, and
+  :class:`~bokeh.models.NumericInput` and :class:`~bokeh.models.Spinner` emit
+  it when ``Enter`` is pressed. Its ``value`` is widget's committed value
+  converted to a string, e.g. a number clamped to ``low`` and ``high``.
+* Reimplemented :class:`~bokeh.models.MultiChoice` without Choices.js
+  (:bokeh-issue:`15738`). Use ``hide_selected=False`` to list selected options
+  with a checkmark in the menu.
+* Improved accessibility of input widgets. Inputs are described by their
+  plain text ``description``, :class:`~bokeh.models.MultiChoice`,
+  :class:`~bokeh.models.AutocompleteInput` and
+  :class:`~bokeh.models.PaletteSelect` are exposed to assistive technologies
+  as comboboxes with listboxes, and the buttons of
+  :class:`~bokeh.models.Spinner` and :class:`~bokeh.models.PasswordInput`
+  are labelled.
+* :class:`~bokeh.models.FileInput` now looks like a text input showing the
+  chosen files, and accepts files dropped onto it.
+* Widgets and layouts are disabled when any of their ancestors (e.g. a
+  :class:`~bokeh.models.GroupBox`) is disabled. This now includes sliders,
+  checkbox and radio groups, the toggle of a split
+  :class:`~bokeh.models.Dropdown` and the checkbox of a nested
+  :class:`~bokeh.models.GroupBox`.
+* Inline extensions (``__implementation__``) can import the preact packages
+  exported by BokehJS, e.g. ``preact``, ``preact/hooks`` and
+  ``@preact/signals``.
+* Added ``axis_label_correction_policy`` to :class:`~bokeh.models.Axis` to
+  enable user control over the correction mode on tick labels. The new default
+  value ``"auto"`` won't correct rotated tick labels when ``major_label_orientation``
+  is not ``"horizontal"`` or ``"vertical"`` or a numeric value equal to an integer
+  multiple of pi/2. For other angles the visual output can differ to older versions.
+  To keep the old behavior use the mode `"always"` (:bokeh-issue:`14333`).
+
+* Added ``figure.quiver()`` for plotting vector fields from positions and
+  vector components (:bokeh-issue:`15522`).
 
 Removals
 --------
+
+* ``Plot`` is now an abstract shared base. Replace direct ``Plot(...)``
+  construction with :class:`~bokeh.models.XYPlot`. Custom Cartesian
+  plot subclasses should inherit from ``XYPlot`` in Python and
+  BokehJS. Custom Cartesian views should extend ``XYPlotView`` instead of
+  ``PlotView``, which now provides the shared plot-view contract.
+  ``figure`` remains a subclass of ``Plot`` through ``XYPlot``.
+  Ranges, scales, named extra ranges and scales, windowed autoranging, and
+  data aspect configuration belong to ``XYPlot``. Their property
+  callbacks, links, sharing, and serialization remain available.
+
+  Each Cartesian plot has a required
+  :class:`~bokeh.models.CartesianMapping` in ``coordinate_system``. Set this
+  property during construction. Its default is a fresh mapper for each plot.
+  The mapper has no ranges, scales, or plot reference. Runtime transforms use
+  the plot's ranges and scales, including replacements assigned later.
+  Renderer ``coordinates`` still uses ``CoordinateMapping`` for embedded
+  Cartesian subplots.
+  Changing the set of source range objects starts a fresh interaction undo/redo
+  history. Updating the bounds of existing ranges keeps that history.
 
 * Removed support for Python 3.12. Bokeh now requires Python 3.13 or newer.
 
@@ -179,6 +269,10 @@ Removals
   ``HTML(html=html.escape(content), style={"display": "inline"})``. This
   renders the text in an additional wrapper element (:bokeh-pull:`15749`).
 
+* BokehJS no longer depends on Choices.js. Custom stylesheets that target
+  ``.choices__*`` classes must be updated to target the new ``MultiChoice``
+  elements. In BokehJS, ``MultiChoiceView.choice_el`` was removed.
+
 API changes
 -----------
 
@@ -188,6 +282,18 @@ API changes
   ``[8, 2, 8]`` yields ``[2, 8]``. Applications that use a selection
   callback to track click order should record that order separately
   (:bokeh-pull:`15575`).
+* Singular plot convenience properties such as ``xaxis``, ``grid``, ``legend``,
+  and ``hover`` now return the first matching object in Python and BokehJS.
+  They raise ``LookupError`` in Python or throw an ``Error`` in BokehJS when
+  there is no match. The new plural properties ``axes``, ``xaxes``, ``yaxes``,
+  ``grids``, ``xgrids``, ``ygrids``, ``legends``, and ``hovers`` return a
+  documented, typed :class:`~bokeh.core.collections.Many`. Use the plural
+  properties for attribute broadcasting and collection operations, or convert
+  them to an ordinary list with ``list(plot.xaxes)`` in Python or an array with
+  ``[...figure.xaxes]`` in BokehJS. Use ``plot.xaxes.first`` when the absence of
+  an x-axis is expected. For example, replace the broadcast
+  ``plot.axis.visible = False`` with ``plot.axes.visible = False``, and replace
+  ``plot.xaxis[0]`` with ``plot.xaxis``.
 
 * Generic property base classes and ``Value`` now default their type parameter
   to ``Any`` when it is omitted. Explicit type arguments and constructor
@@ -304,10 +410,86 @@ API changes
   ``{"logo": "grey"}``), because pyright doesn't accept ``dict()`` calls in
   place of a ``TypedDict``. Explicit options take precedence over values
   merged from toolbars of the children.
+* In BokehJS, ``Dialog``'s ``top_limit``, ``bottom_limit``, ``left_limit``
+  and ``right_limit`` accept only ``Node`` instances (or ``null``), matching
+  the Python API. Numeric limits are no longer allowed, because dialogs have
+  no coordinate system to interpret them in.
+
+* ``small_palettes`` no longer contains the 256-color variants of any palette
+  group. Previously only the continuous color maps had them removed, so groups
+  such as ``Blues``, ``Greens``, ``Oranges``, ``Purples`` and ``Reds`` still
+  exposed their 256-color palettes there. Use ``all_palettes`` to access every
+  palette size (:bokeh-issue:`15875`).
+
+* In BokehJS, the ``pan`` signal of ``BoxAnnotation``, ``Span``, ``Label``
+  and ``PolyAnnotation`` can report a new ``"pan:cancel"`` phase. A cancelled
+  drag (e.g. with Escape) ends with ``"pan:cancel"`` instead of ``"pan:end"``,
+  after the annotation was restored to its state from before the drag. Code
+  connected to this signal that waits for ``"pan:end"`` should handle
+  ``"pan:cancel"`` as well.
+
+* In BokehJS, models don't allow adding attributes anymore, like Python models,
+  so mistakes like ``div.txt = "..."`` instead of ``div.text = "..."`` raise a
+  ``TypeError`` instead of being silently ignored. In ``CustomJS`` callbacks,
+  this error points out models that don't have the attribute. Code that stored
+  its own data on models, e.g. ``cb_obj._count = 1``, should use
+  ``Model.user_data`` instead. Tests that spy on or stub methods of model
+  instances (e.g. with ``sinon.spy(model, "method")``) have to do that on
+  the prototype instead (:bokeh-issue:`15906`).
+* ``MultiChoice.search_option_limit=None`` now means no limit (previously at
+  most 4 options were listed), and searching matches substrings of labels
+  and values, ignoring case, instead of fuzzy matching. Options repeating a
+  value are ignored (only the first one is listed), and repeated values in
+  ``value`` are shown as one.
+* ``NumericInput`` warns about invalid bounds (``low > high``) instead of
+  raising an error, and keeps ``value`` within bounds even when not displayed.
+* ``value_input`` of text inputs (e.g. :class:`~bokeh.models.TextInput`) is
+  read-only. It's set by the widget as the user types and can't be assigned.
+  Set ``value`` to change the displayed text.
+* In BokehJS, input widgets render with virtual DOM (:bokeh-pull:`15025`).
+  This only affects extensions and custom stylesheets:
+
+  - Views derived from ``InputWidgetView`` implement ``component()`` and use
+    ``_input_layout()`` to render the title, the description and a box with
+    prefix and suffix, in place of ``render()``, ``input_el``, ``title_el``
+    and ``group_el``. See ``examples/advanced/extensions/ion_range_slider.ts``.
+  - Parts of the layout (e.g. ``_input_layout()`` and ``_title_el()``) are
+    function components bound to the view with ``@bind`` (from
+    ``core/class``). Overrides of such methods have to be decorated with
+    ``@bind`` as well, otherwise they lose their ``this`` when rendered.
+  - ``InputWidgetView``'s ``title`` and ``description`` were replaced by the
+    ``computed_title`` and ``computed_description`` signals.
+  - Text inputs set ``value`` and ``value_input`` in their own event
+    handlers. They no longer call ``change_input()``, and
+    ``TextLikeInputView.change_input_value()`` was removed.
+  - Removed ``NumericInputView``'s ``value`` getter and
+    ``set_input_filter()``, ``SpinnerView``'s ``btn_up_el``,
+    ``btn_down_el``, ``wrapper_el`` and ``buttons()``, and
+    ``PasswordInputView.toggle_el``.
+  - Input boxes consist of ``.bk-outer``, ``.bk-prefix``, ``.bk-inner`` and
+    ``.bk-suffix`` elements, and ``.bk-input`` no longer has a border or a
+    background, so style the box via ``.bk-outer``.
+  - Removed the ``.bk-input-container``, ``.bk-input-prefix``,
+    ``.bk-input-suffix`` and ``.bk-spin-wrapper`` classes, and the
+    ``--input-min-height`` and ``--file*`` (e.g. ``--file-border``) CSS
+    variables. ``FileInput`` is styled like other inputs.
+  - The ``models/widgets/multiselect`` module was renamed to
+    ``models/widgets/multi_select``.
+* In BokehJS, the ``disabled`` signal of ``LayoutDOMView`` was removed. Use
+  ``DOMView.is_disabled``, a preact signal which also accounts for disabled
+  ancestors. Views define their own disabled state by overriding
+  ``is_self_disabled``.
+* In BokehJS, ``DOMView.effect()`` registers a preact effect that is disposed
+  with the view, and ``View.nearest_parent()`` finds the nearest ancestor view
+  matching a predicate.
 
 Bug fixes
 ---------
 
+* Fixed ``bokeh.palettes.__palettes__`` listing invalid names for palette
+  groups whose names end in a digit, e.g. ``Category203`` instead of
+  ``Category20_3``. The exported names are now recovered from the palette
+  objects themselves (:bokeh-issue:`15875`).
 * Fixed property validation and warning suppression leaking between concurrent sessions (:bokeh-pull:`15548`).
 * ``ColumnDataSource.stream()`` now accepts any mapping of columns, e.g. a
   ``dict[str, list[int]]``, which type checkers previously rejected because
@@ -320,3 +502,23 @@ Bug fixes
 * Fixed ``figure.graph()`` dropping ``node_`` and ``edge_`` prefixed glyph properties
   whose names start with any of the prefix's letters (e.g. ``node_name``), and applying
   unprefixed arguments (e.g. ``tags``) to both node and edge glyphs.
+* Python type checkers now accept hierarchical factor sequences and NumPy
+  string arrays as glyph coordinates (:bokeh-issue:`15746`).
+* Fixed ``BoxAnnotation`` and ``Dialog`` ignoring a dimension's movement
+  limits when only one of them was set (e.g. only ``left_limit``). Data-space
+  limits of ``BoxAnnotation`` bound data values, so on a reversed range
+  ``left_limit`` (the minimum ``x``) bounds the box's right side on screen.
+* Fixed dragging an editable annotation being kept when the browser
+  cancelled the pointer (e.g. took over a touch gesture). The annotation is
+  restored to its state from before the drag instead.
+* Fixed a ``Dialog`` becoming unmovable after the browser cancelled the
+  pointer while moving or resizing it.
+* Fixed ``background_fill_*`` and ``background_hatch_*`` of axes with
+  ``fixed_location`` having no effect, and such axes not reporting
+  ``AxisClick`` events (:bokeh-issue:`15871`).
+* Fixed ``PasswordInput``'s toggle icon being misaligned when ``title`` is
+  set (:bokeh-issue:`14739`).
+* Fixed the text area of a resizable ``TextAreaInput`` not following the size
+  of the widget.
+* Fixed a ``Tooltip`` description of an input widget ignoring its ``target``
+  when it was set after the widget was rendered.

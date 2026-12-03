@@ -40,6 +40,9 @@ export type AutoAnchor = Infer<typeof AutoAnchor>
 export const TextAnchor = Or(Anchor, Auto)
 export type TextAnchor = Infer<typeof TextAnchor>
 
+export const AttachmentAnchor = Or(Enum("auto", "start", "middle", "end", ...enums.Anchor.values), Percent)
+export type AttachmentAnchor = Infer<typeof AttachmentAnchor>
+
 export const Padding = (
   Or(
     Length,

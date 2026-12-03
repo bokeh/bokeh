@@ -8,6 +8,8 @@ import {expect} from "#framework/assertions"
 import {display} from "#framework/layouts"
 import {restorable} from "#framework/util"
 
+const {PI} = Math
+
 describe("whisker()", () => {
   it("should reject invalid dimensions from JavaScript callers", () => {
     expect(() => {
@@ -93,7 +95,7 @@ describe("whisker()", () => {
       using rotate = restorable(sinon.spy(ctx, "rotate"))
       renderer_view.paint(ctx)
       expect(rotate.callCount).to.be.equal(6)
-      expect(rotate.lastCall.args[0]).to.be.equal(dimension == "height" ? 0 : Math.PI/2)
+      expect(rotate.lastCall.args[0]).to.be.equal(dimension == "height" ? 0 : PI/2)
     })
   }
 })

@@ -20,6 +20,8 @@ import {Anchor} from "../common/kinds"
 import {anchor} from "../common/resolve"
 import {LogScale} from "../scales/log_scale"
 
+const {floor, log} = Math
+
 type ImageData = HTMLCanvasElement | null
 
 export interface ImageBaseView extends ImageBase.Data {}
@@ -116,7 +118,7 @@ export abstract class ImageBaseView extends XYGlyphView {
 
     if (!this._can_inherit_image_data) {
       let {image_data} = this
-      if (image_data?.length != n) {
+      if (this.inherited_image_data || image_data?.length != n) {
         image_data = new Array(n).fill(null)
         this._define_attr<ImageBase.Data>("image_data", image_data)
       }
@@ -243,20 +245,20 @@ export abstract class ImageBaseView extends XYGlyphView {
 
     const dx = (() => {
       if (this.renderer.xscale instanceof LogScale) {
-        return Math.log(x/l) / Math.log(r/l)
+        return log(x/l) / log(r/l)
       }
       return (x-l) / (r-l)
     })()
 
     const dy = (() => {
       if (this.renderer.yscale instanceof LogScale) {
-        return Math.log(y/b) / Math.log(t/b)
+        return log(y/b) / log(t/b)
       }
       return (y-b) / (t-b)
     })()
 
-    const i = Math.floor(dx*width)
-    const j = Math.floor(dy*height)
+    const i = floor(dx*width)
+    const j = floor(dy*height)
 
     return {index, i, j, flat_index: j*width + i}
   }

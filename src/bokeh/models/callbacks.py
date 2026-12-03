@@ -13,7 +13,7 @@
 #-----------------------------------------------------------------------------
 from __future__ import annotations
 
-# pyright: reportAssignmentType=false, reportMissingImports=false
+# pyright: reportMissingImports=false
 
 import logging # isort:skip
 log = logging.getLogger(__name__)
@@ -245,11 +245,11 @@ class SetValue(Callback):
             kwargs["value"] = value
         super().__init__(**kwargs)
 
-    obj: HasProps = Required(Instance(HasProps), help="""
+    obj = Required(Instance(HasProps), help="""
     Object to set the value on.
     """)
 
-    attr: str = Required(String, help="""
+    attr = Required(String, help="""
     The property to modify.
     """)
 

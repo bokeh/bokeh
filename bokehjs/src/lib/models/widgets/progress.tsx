@@ -13,6 +13,8 @@ import * as progress_css from "styles/widgets/progress.css"
 import type {VNode} from "core/vdom"
 import {UIComponent, cls} from "core/vdom"
 
+const {abs} = Math
+
 const ProgressMode = Enum("determinate", "indeterminate")
 type ProgressMode = Infer<typeof ProgressMode>
 
@@ -22,24 +24,24 @@ type LabelLocation = Infer<typeof LabelLocation>
 export class ProgressView extends IndicatorView {
   declare readonly model: Progress
   declare readonly signals: p.SignalsOf<Progress.Props>
+  declare readonly values: Progress.Attrs
 
   override stylesheets(): StyleSheetLike[] {
     return [...super.stylesheets(), progress_css.default]
   }
 
   override component(): VNode {
-    const {mode, label, reversed, orientation, disabled, label_location, description} = this.signals
+    const {mode, label, reversed, orientation, label_location, description} = this.signals
+    const disabled = this.is_disabled.value
 
-    const min = this.signals.min.value
-    const max = this.signals.max.value
-    const value = this.signals.value.value
+    const {min, max, value} = this.values
 
-    const total = Math.abs(max - min)
+    const total = abs(max - min)
     const index = clamp(value, min, max) - min
     const percent = index/total*100
     const indeterminate = mode.value == "indeterminate" || !isFinite(percent)
 
-    const disabled_cls = disabled.value ? progress_css.disabled : null
+    const disabled_cls = disabled ? progress_css.disabled : null
     const reversed_cls = reversed.value ? progress_css.reversed : null
     const horizontal_cls = orientation.value == "horizontal" ? progress_css.horizontal : null
     const vertical_cls = orientation.value == "vertical" ? progress_css.vertical : null

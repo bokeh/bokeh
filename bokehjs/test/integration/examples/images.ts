@@ -9,6 +9,8 @@ import {encode_rgba} from "@bokehjs/core/util/color"
 import {DataRange1d, LinearColorMapper, Column, ColumnDataSource} from "@bokehjs/models"
 import {Select} from "@bokehjs/models/widgets"
 
+const {cos, sin, trunc} = Math
+
 describe("Examples", () => {
   it("should support topics/images/Image", async () => {
     const image = (() => {
@@ -16,7 +18,6 @@ describe("Examples", () => {
       const x = linspace(0, 10, N)
       const y = linspace(0, 10, N)
       const d = new Float64Array(N*N)
-      const {sin, cos} = Math
 
       for (let i = 0; i < N; i++) {
         for (let j = 0; j < N; j++) {
@@ -32,7 +33,7 @@ describe("Examples", () => {
       x_range: DataRange1d.create({range_padding: 0}),
       y_range: DataRange1d.create({range_padding: 0}),
     })
-    p.grid.grid_line_width = 0.5
+    p.grids.grid_line_width = 0.5
 
     const color_mapper = LinearColorMapper.create({palette: Spectral11})
     p.image({image: {value: image}, x: 0, y: 0, dw: 10, dh: 10, color_mapper})
@@ -46,7 +47,6 @@ describe("Examples", () => {
       const d = new Uint32Array(N*N) // TODO: doesn't allow Uint8Array[N, N, 4]
       const dv = new DataView(d.buffer)
 
-      const {trunc} = Math
       for (let i = 0; i < N; i++) {
         for (let j = 0; j < N; j++) {
           const r = trunc(i/N*255)
@@ -65,7 +65,7 @@ describe("Examples", () => {
       x_range: DataRange1d.create({range_padding: 0}),
       y_range: DataRange1d.create({range_padding: 0}),
     })
-    p.grid.grid_line_width = 0.5
+    p.grids.grid_line_width = 0.5
 
     p.image_rgba({image: {value: image}, x: 0, y: 0, dw: 10, dh: 10})
     await display(p)

@@ -12,4 +12,4 @@ class DerivedHolder(Holder):
     pass
 
 div = Div(text="hi")
-output = Column(div, tags=[Holder(child=div, data=DerivedHolder(child=div))])
+output = Column(div, user_data=Holder(child=div, data=DerivedHolder(child=div)))

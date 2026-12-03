@@ -1,6 +1,8 @@
 import {ContinuousScale} from "./continuous_scale"
 import type * as p from "core/properties"
 
+const {ceil, exp, floor, log, log10} = Math
+
 export namespace LogScale {
   export type Attrs = p.AttrsOf<Props>
 
@@ -18,7 +20,7 @@ export class LogScale extends ContinuousScale {
       if (inter_factor == 0) {
         return 0
       } else {
-        const _x = (Math.log(x) - inter_offset) / inter_factor
+        const _x = (log(x) - inter_offset) / inter_factor
         return isFinite(_x) ? _x*factor + offset : NaN
       }
     }
@@ -28,7 +30,7 @@ export class LogScale extends ContinuousScale {
     const [factor, offset, inter_factor, inter_offset] = this._compute_state()
     return (xprime) => {
       const value = (xprime - offset) / factor
-      return Math.exp(inter_factor*value + inter_offset)
+      return exp(inter_factor*value + inter_offset)
     }
   }
 
@@ -40,13 +42,13 @@ export class LogScale extends ContinuousScale {
       if (start == 0) {
         [start, end] = [1, 10]
       } else {
-        const log_val = Math.log10(start)
-        start = 10**Math.floor(log_val)
+        const log_val = log10(start)
+        start = 10**floor(log_val)
 
-        if (Math.ceil(log_val) != Math.floor(log_val)) {
-          end = 10**Math.ceil(log_val)
+        if (ceil(log_val) != floor(log_val)) {
+          end = 10**ceil(log_val)
         } else {
-          end = 10**(Math.ceil(log_val) + 1)
+          end = 10**(ceil(log_val) + 1)
         }
       }
     }
@@ -66,11 +68,11 @@ export class LogScale extends ContinuousScale {
     let inter_factor: number
     let inter_offset: number
     if (start == 0) {
-      inter_factor = Math.log(end)
+      inter_factor = log(end)
       inter_offset = 0
     } else {
-      inter_factor = Math.log(end / start)
-      inter_offset = Math.log(start)
+      inter_factor = log(end / start)
+      inter_offset = log(start)
     }
 
     const factor = screen_range

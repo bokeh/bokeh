@@ -13,6 +13,8 @@ import {isInteger, isNumber, isString} from "./types"
 import {min, min_by, max_by, includes, filter, sort_by} from "./arrayable"
 import * as iter from "./iterator"
 
+const {abs, ceil, max} = Math
+
 export {
   map, reduce, min, min_by, max, max_by, sum, cumsum, every, some,
   find, find_last, find_index, find_last_index, sorted_index,
@@ -119,8 +121,6 @@ export function range(start: number, stop?: number, step: number = 1): number[] 
     stop = start
     start = 0
   }
-
-  const {max, ceil, abs} = Math
 
   const delta = start <= stop ? step : -step
   const length = max(ceil(abs(stop - start) / step), 0)

@@ -7,14 +7,23 @@
 
 from typing import Any, Literal, Protocol, Sequence, TypedDict, Unpack, overload
 
-from ..._specs import AngleSpec, FieldDict, FloatArray, IntArray, NumberSpec
+from ..._specs import (
+    AngleSpec,
+    FieldDict,
+    FloatArray,
+    IntArray,
+    NumberSpec,
+    VectorLike,
+)
 from ...core.enums import AngleReferenceType as AngleReference, AutoType as Auto
 from ...core.property.vectorization import Field
 from ..annotations import ArrowHead, ColorBar
-from ..glyph import Glyph, SupportsPathMarking
+from ..glyph import Glyph, SupportsPathMarking, XYGlyph
+from ..glyphs import Bezier, LRTBGlyph, MultiLine, Segment
 from ..graphics import Marking, PathPlacement
 from ..sources import IndexedDataSource, IndexedSubset
 from ._glyph_attachment import GlyphAttachment
+from .attached_labels import AttachedLabels, AttachedLabelsOptions
 from .renderer import DataRenderer, _DataRendererInit
 
 # A read-only host allows receivers with supported glyph subclasses and unions.
@@ -22,6 +31,7 @@ class _RendererOf[Host](Protocol):
     @property
     def glyph(self) -> Host: ...
 
+type _RowAttachmentHost = LRTBGlyph | XYGlyph | MultiLine | Segment | Bezier
 type _PathRenderer = _RendererOf[SupportsPathMarking]
 type _FractionalPlacement = float | Sequence[float] | FloatArray | IntArray | Field | FieldDict[list[float]]
 
@@ -71,5 +81,8 @@ class GlyphRenderer[GlyphType: Glyph](DataRenderer):
     def add_arrowheads(self: _PathRenderer, *, at: Literal["start", "middle", "end"] | _FractionalPlacement = ...,
         head: ArrowHead | Auto = ...,
         angle: AngleSpec = ..., angle_reference: AngleReference = ...) -> PathPlacement: ...
+
+    def add_labels(self: _RendererOf[_RowAttachmentHost], text: str | VectorLike[str | None] | None,
+        **kwargs: Unpack[AttachedLabelsOptions]) -> AttachedLabels: ...
 
     def construct_color_bar(self, **kwargs: Any) -> ColorBar: ...

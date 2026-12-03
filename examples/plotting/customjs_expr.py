@@ -38,7 +38,7 @@ y = CustomJSExpr(args=dict(params=params), code="""
     */
 """)
 
-plot = figure(tags=[params], y_range=(-5, 5), title="Data models with custom JS expressions")
+plot = figure(user_data=params, y_range=(-5, 5), title="Data models with custom JS expressions")
 plot.line(x, y=expr(y), line_width=3, line_alpha=0.6)
 
 show(plot)

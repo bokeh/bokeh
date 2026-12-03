@@ -165,15 +165,33 @@ warn_return_any = false
 warn_unreachable = true
 
 [tool.pyright]
-include = ["src/bokeh", "tools"]
+include = ["src/bokeh", "tools", "tests"]
+exclude = [
+    "tests/cross",
+    "tests/integration",
+    "tests/unit",
+]
 extraPaths = ["src", "src/typings"]
 pythonVersion = "3.13"
 typeCheckingMode = "standard"
+
+[tool.ty.environment]
+python-version = "3.13"
+extra-paths = ["src", "src/typings"]
+
+[tool.ty.src]
+include = ["src/bokeh", "tools", "tests"]
+exclude = [
+    "tests/cross/",
+    "tests/integration/",
+    "tests/unit/",
+]
 
 [tool.coverage.report]
 exclude_also = [
     "if TYPE_CHECKING:",
     "@overload",
+    "raise NotImplementedError",
 ]
 
 [tool.ruff]

@@ -6,9 +6,11 @@ export type PointGeometry = {
   sy: number
 }
 
+export type SpanDirection = "h" | "v"
+
 export type SpanGeometry = {
   type: "span"
-  direction: "h" | "v"
+  direction: SpanDirection
   sx: number
   sy: number
 }

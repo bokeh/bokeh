@@ -6,6 +6,8 @@ import type {CSSStyles} from "./css"
 import {apply_styles} from "./css"
 import {logger} from "./logging"
 
+const {ceil, max} = Math
+
 // {{{ TODO remove this
 export type {StyleSheet, StyleSheetLike} from "./stylesheets"
 export {InlineStyleSheet, ImportedStyleSheet, GlobalInlineStyleSheet, GlobalImportedStyleSheet} from "./stylesheets"
@@ -556,15 +558,15 @@ export function extents(el: HTMLElement): ElementExtents  {
 export function size(el: HTMLElement): Size {
   const rect = el.getBoundingClientRect()
   return {
-    width: Math.ceil(rect.width),
-    height: Math.ceil(rect.height),
+    width: ceil(rect.width),
+    height: ceil(rect.height),
   }
 }
 
 export function scroll_size(el: HTMLElement): Size {
   return {
-    width: Math.ceil(el.scrollWidth),
-    height: Math.ceil(el.scrollHeight),
+    width: ceil(el.scrollWidth),
+    height: ceil(el.scrollHeight),
   }
 }
 
@@ -572,8 +574,8 @@ export function outer_size(el: HTMLElement): Size {
   const {margin: {left, right, top, bottom}} = extents(el)
   const {width, height} = size(el)
   return {
-    width: Math.ceil(width + left + right),
-    height: Math.ceil(height + top + bottom),
+    width: ceil(width + left + right),
+    height: ceil(height + top + bottom),
   }
 }
 
@@ -584,8 +586,8 @@ export function content_size(el: HTMLElement): Size {
   let height = 0
   for (const child of (el.shadowRoot ?? el).children) {
     const rect = child.getBoundingClientRect()
-    width = Math.max(width, Math.ceil(rect.left - left - padding.left + rect.width))
-    height = Math.max(height, Math.ceil(rect.top - top - padding.top + rect.height))
+    width = max(width, ceil(rect.left - left - padding.left + rect.width))
+    height = max(height, ceil(rect.top - top - padding.top + rect.height))
   }
   return {width, height}
 }

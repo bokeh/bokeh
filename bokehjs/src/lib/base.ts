@@ -1,4 +1,4 @@
-import {isObject, isArray} from "./core/util/types"
+import {isObject, isArray, isBoolean} from "./core/util/types"
 import {entries} from "./core/util/object"
 import {isString} from "./core/util/types"
 import {HasProps} from "./core/has_props"
@@ -52,7 +52,7 @@ export function register_models(models: ModelCollection, force?: boolean, resolv
 
 export function register_models(models: ModelCollection, force_or_resolver: boolean | ModelResolver = false,
     resolver: ModelResolver = default_resolver): void {
-  const force = typeof force_or_resolver == "boolean" ? force_or_resolver : false
+  const force = isBoolean(force_or_resolver) ? force_or_resolver : false
   if (force_or_resolver instanceof ModelResolver) {
     resolver = force_or_resolver
   }

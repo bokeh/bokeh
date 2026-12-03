@@ -684,7 +684,7 @@ class HexTile(Glyph, LineGlyph, FillGlyph, HatchGlyph):
     Match a plot's aspect ratio scaling.
 
     Use this parameter to match the aspect ratio scaling of a plot when using
-    :class:`~bokeh.models.Plot.aspect_scale` with a value other than ``1.0``.
+    :attr:`~bokeh.models.XYPlot.aspect_scale` with a value other than ``1.0``.
 
     """)
 
@@ -1871,7 +1871,7 @@ class HSpan(Glyph, LineGlyph):
 
     __example__ = "examples/reference/models/HSpan.py"
 
-    _args = ("y")
+    _args = ("y",)
 
     y = NumberSpec(default=field("y"), help="""
     The y-coordinates of the spans.
@@ -1886,7 +1886,7 @@ class VSpan(Glyph, LineGlyph):
 
     __example__ = "examples/reference/models/VSpan.py"
 
-    _args = ("x")
+    _args = ("x",)
 
     x = NumberSpec(default=field("x"), help="""
     The x-coordinates of the spans.

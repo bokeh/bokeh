@@ -1,6 +1,8 @@
 import {NumericalRange} from "./numerical_range"
 import type * as p from "core/properties"
 
+const {max, min} = Math
+
 export namespace Range1d {
   export type Attrs = p.AttrsOf<Props>
 
@@ -59,11 +61,11 @@ export class Range1d extends NumericalRange {
   }
 
   get min(): number {
-    return Math.min(this.start, this.end)
+    return min(this.start, this.end)
   }
 
   get max(): number {
-    return Math.max(this.start, this.end)
+    return max(this.start, this.end)
   }
 
   reset(): void {

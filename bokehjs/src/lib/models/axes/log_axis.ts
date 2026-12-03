@@ -3,13 +3,14 @@ import {LogTickFormatter} from "../formatters/log_tick_formatter"
 import {LogTicker} from "../tickers/log_ticker"
 import type * as p from "core/properties"
 
+const {log10} = Math
+
 export class LogAxisView extends ContinuousAxisView {
   declare model: LogAxis
 
   protected override _hit_value(sx: number, sy: number): number | null {
     const [range] = this.ranges
     const {start, end} = range
-    const {log10} = Math
     switch (this.dimension) {
       case 0: {
         const {x0, width} = this.bbox

@@ -17,6 +17,8 @@ import type {TestCase, TestStatus} from "./discovery.js"
 import {MetricsCollector} from "./metrics.js"
 import {TestRunner} from "./test-runner.js"
 
+const {ceil, floor, max, round} = Math
+
 let rl: readline.Interface | undefined
 if (process.platform == "win32") {
   rl = readline.createInterface({
@@ -183,7 +185,7 @@ function create_progress(total: number): Progress {
       },
     }
   } else {
-    const step = Math.max(1, Math.ceil(total / 10))
+    const step = max(1, ceil(total / 10))
     const interval = 30_000
 
     let value = 0
@@ -192,8 +194,8 @@ function create_progress(total: number): Progress {
 
     const report = (state: ProgressState) => {
       const now = Date.now()
-      const percentage = total == 0 ? 100 : Math.floor(value / total * 100)
-      const duration = Math.round((now - started) / 1000)
+      const percentage = total == 0 ? 100 : floor(value / total * 100)
+      const duration = round((now - started) / 1000)
       console.log(`${percentage}% | ${value} of ${total}${state.failed}${state.skipped} | ${duration}s`)
       reported = now
     }

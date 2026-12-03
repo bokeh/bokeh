@@ -3,6 +3,8 @@ import {ContinuousTicker} from "./continuous_ticker"
 import type * as p from "core/properties"
 import {argmin, sorted_index, is_empty} from "core/util/array"
 
+const {abs} = Math
+
 // This Ticker takes a collection of Tickers and picks the one most appropriate
 // for a given range.
 
@@ -62,7 +64,7 @@ export class CompositeTicker extends ContinuousTicker {
       this.max_intervals[ticker_ndxs[1]],
     ]
     const errors = intervals.map((interval) => {
-      return Math.abs(desired_n_ticks - (data_range / interval))
+      return abs(desired_n_ticks - (data_range / interval))
     })
 
     let best_ticker

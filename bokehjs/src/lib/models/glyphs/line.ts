@@ -117,7 +117,7 @@ export class LineView extends XYGlyphView {
     const result = Selection.create()
     const point = {x: geometry.sx, y: geometry.sy}
     let shortest = 9999
-    const threshold = Math.max(2, this.line_width.value/2)
+    const threshold = hittest.line_threshold(this.line_width.value)
 
     if (this.path_markings.size != 0) {
       const segments = path_segments(this.sx, this.sy)

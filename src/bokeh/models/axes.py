@@ -23,7 +23,12 @@ log = logging.getLogger(__name__)
 # Imports
 #-----------------------------------------------------------------------------
 
-from ..core.enums import Align, AxisLabelStandoffMode, LabelOrientation
+from ..core.enums import (
+    Align,
+    AxisLabelStandoffMode,
+    CorrectionPolicy,
+    LabelOrientation,
+)
 from ..core.has_props import abstract
 from ..core.property.auto import Auto
 from ..core.property.container import Dict, Seq, Tuple
@@ -42,6 +47,7 @@ from ..core.property.primitive import (
     String,
 )
 from ..core.property.text_like import TextLike
+from ..core.property_aliases import BorderRadius, Padding
 from ..core.property_mixins import (
     ScalarFillProps,
     ScalarHatchProps,
@@ -177,6 +183,53 @@ class Axis(GuideRenderer):
 
     _axis_label_text_font_style = Override(default="italic")
 
+    axis_label_correction_policy = Enum(CorrectionPolicy, default="auto", help="""
+    Operation on labels to keep them in the visible area if
+    the label is too long and parts would be cut off.
+
+    If ``"auto"`` is selected and ``major_label_orientation`` is ``"horizontal"``,
+    ``"vertical"`` or a multiple of pi/2, the labels are corrected and kept in
+    the visual area. For other angles the correction is not applied by default.
+    Use ``"always"`` to keep all labels in the visual area and avoid cut offs.
+    To deactivate the correction use ``"never"`` instead.
+
+    .. note::
+
+        The default behavior for rotated tick labels has changed in bokeh 4.0.0.
+        To restore old behavior set the policy to "always".
+    """)
+
+    axis_label_padding = Padding(default=0, help="""
+    Extra space between the text of the axis label and its box (border).
+
+    .. note::
+        This property is experimental and may change at any point.
+    """)
+
+    axis_label_border_radius = BorderRadius(default=0, help="""
+    Allows the axis label's box to have rounded corners. For the best results,
+    it should be used in combination with ``axis_label_padding``.
+
+    .. note::
+        This property is experimental and may change at any point.
+    """)
+
+    axis_label_background_fill_props = Include(ScalarFillProps, prefix="axis_label_background", help="""
+    The {prop} of the axis label's box.
+    """)
+
+    _axis_label_background_fill_color = Override(default=None)
+
+    axis_label_background_hatch_props = Include(ScalarHatchProps, prefix="axis_label_background", help="""
+    The {prop} of the axis label's box.
+    """)
+
+    axis_label_border_props = Include(ScalarLineProps, prefix="axis_label_border", help="""
+    The {prop} of the axis label's box.
+    """)
+
+    _axis_label_border_line_color = Override(default=None)
+
     major_label_standoff = Int(default=5, help="""
     The distance in pixels that the major tick labels should be
     offset from the associated ticks.
@@ -205,6 +258,37 @@ class Axis(GuideRenderer):
     _major_label_text_baseline = Override(default="alphabetic")
 
     _major_label_text_font_size = Override(default="11px")
+
+    major_label_padding = Padding(default=0, help="""
+    Extra space between the text of major tick labels and their boxes (border).
+
+    .. note::
+        This property is experimental and may change at any point.
+    """)
+
+    major_label_border_radius = BorderRadius(default=0, help="""
+    Allows major tick labels' boxes to have rounded corners. For the best
+    results, it should be used in combination with ``major_label_padding``.
+
+    .. note::
+        This property is experimental and may change at any point.
+    """)
+
+    major_label_background_fill_props = Include(ScalarFillProps, prefix="major_label_background", help="""
+    The {prop} of the major tick labels' boxes.
+    """)
+
+    _major_label_background_fill_color = Override(default=None)
+
+    major_label_background_hatch_props = Include(ScalarHatchProps, prefix="major_label_background", help="""
+    The {prop} of the major tick labels' boxes.
+    """)
+
+    major_label_border_props = Include(ScalarLineProps, prefix="major_label_border", help="""
+    The {prop} of the major tick labels' boxes.
+    """)
+
+    _major_label_border_line_color = Override(default=None)
 
     axis_props = Include(ScalarLineProps, prefix="axis", help="""
     The {prop} of the axis line.
@@ -257,6 +341,95 @@ class Axis(GuideRenderer):
     """)
 
     _background_fill_color = Override(default=None)
+
+    # Hover visuals replace their regular counterparts when enabled. Lines are
+    # hovered over when the pointer is within a few pixels of them, and labels
+    # and the background when the pointer is in their boxes. Major ticks and
+    # their labels are hovered over together, and together with corresponding
+    # grid lines and ticks of other axes along the same dimension and using
+    # the same ranges.
+
+    hover_axis_props = Include(ScalarLineProps, prefix="hover_axis", help="""
+    The {prop} of the axis line when hovered over.
+    """)
+
+    _hover_axis_line_color = Override(default=None)
+
+    hover_major_tick_props = Include(ScalarLineProps, prefix="hover_major_tick", help="""
+    The {prop} of the major ticks when hovered over.
+    """)
+
+    _hover_major_tick_line_color = Override(default=None)
+
+    hover_minor_tick_props = Include(ScalarLineProps, prefix="hover_minor_tick", help="""
+    The {prop} of the minor ticks when hovered over.
+    """)
+
+    _hover_minor_tick_line_color = Override(default=None)
+
+    hover_major_label_props = Include(ScalarTextProps, prefix="hover_major_label", help="""
+    The {prop} of the major tick labels when hovered over.
+    """)
+
+    _hover_major_label_text_color = Override(default=None)
+
+    _hover_major_label_text_align = Override(default="center")
+
+    _hover_major_label_text_baseline = Override(default="alphabetic")
+
+    _hover_major_label_text_font_size = Override(default="11px")
+
+    hover_major_label_background_fill_props = Include(ScalarFillProps, prefix="hover_major_label_background", help="""
+    The {prop} of the major tick labels' boxes when hovered over.
+    """)
+
+    _hover_major_label_background_fill_color = Override(default=None)
+
+    hover_major_label_background_hatch_props = Include(ScalarHatchProps, prefix="hover_major_label_background", help="""
+    The {prop} of the major tick labels' boxes when hovered over.
+    """)
+
+    hover_major_label_border_props = Include(ScalarLineProps, prefix="hover_major_label_border", help="""
+    The {prop} of the major tick labels' boxes when hovered over.
+    """)
+
+    _hover_major_label_border_line_color = Override(default=None)
+
+    hover_axis_label_props = Include(ScalarTextProps, prefix="hover_axis_label", help="""
+    The {prop} of the axis label when hovered over.
+    """)
+
+    _hover_axis_label_text_color = Override(default=None)
+
+    _hover_axis_label_text_font_size = Override(default="13px")
+
+    _hover_axis_label_text_font_style = Override(default="italic")
+
+    hover_axis_label_background_fill_props = Include(ScalarFillProps, prefix="hover_axis_label_background", help="""
+    The {prop} of the axis label's box when hovered over.
+    """)
+
+    _hover_axis_label_background_fill_color = Override(default=None)
+
+    hover_axis_label_background_hatch_props = Include(ScalarHatchProps, prefix="hover_axis_label_background", help="""
+    The {prop} of the axis label's box when hovered over.
+    """)
+
+    hover_axis_label_border_props = Include(ScalarLineProps, prefix="hover_axis_label_border", help="""
+    The {prop} of the axis label's box when hovered over.
+    """)
+
+    _hover_axis_label_border_line_color = Override(default=None)
+
+    hover_background_fill_props = Include(ScalarFillProps, prefix="hover_background", help="""
+    The {prop} of the axis background when hovered over.
+    """)
+
+    _hover_background_fill_color = Override(default=None)
+
+    hover_background_hatch_props = Include(ScalarHatchProps, prefix="hover_background", help="""
+    The {prop} of the axis background when hovered over.
+    """)
 
 @abstract
 class ContinuousAxis(Axis):

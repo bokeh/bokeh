@@ -1,6 +1,7 @@
 import {Callback} from "./callback"
 import type * as p from "core/properties"
-import {entries, to_object} from "core/util/object"
+import {entries, to_object, values} from "core/util/object"
+import {HasProps} from "core/has_props"
 import {unzip} from "core/util/array"
 import {use_strict} from "core/util/string"
 
@@ -114,10 +115,14 @@ export class CustomJS extends Callback {
   async execute(obj: Model, data: KV = {}): Promise<unknown> {
     const {func, module} = await this.state()
     const context = {index}
-    if (module) {
-      return func(to_object(this.args), obj, data, context)
-    } else {
-      return func.call(obj, obj, data, context)
+    try {
+      if (module) {
+        return await func(to_object(this.args), obj, data, context)
+      } else {
+        return await func.call(obj, obj, data, context)
+      }
+    } catch (error) {
+      throw this._explain(error, obj)
     }
   }
 
@@ -127,10 +132,45 @@ export class CustomJS extends Callback {
     }
     const {func, module} = this._state
     const context = {index}
-    if (module) {
-      return func(to_object(this.args), obj, data, context)
+    const result = (() => {
+      try {
+        if (module) {
+          return func(to_object(this.args), obj, data, context)
+        } else {
+          return func.call(obj, obj, data, context)
+        }
+      } catch (error) {
+        throw this._explain(error, obj)
+      }
+    })()
+    if (result instanceof Promise) {
+      return result.catch((error: unknown) => {
+        throw this._explain(error, obj)
+      })
     } else {
-      return func.call(obj, obj, data, context)
+      return result
     }
+  }
+
+  /**
+   * Explains failures to add attributes to models, which don't allow that, e.g.
+   * when assigning `div.txt = "..."` instead of `div.text = "..."`. The error
+   * doesn't tell which object refused the attribute, so this is only a hint.
+   */
+  protected _explain(error: unknown, obj: Model): unknown {
+    if (!(error instanceof TypeError) || !/not extensible/i.test(error.message)) {
+      return error
+    }
+    // Only V8 and SpiderMonkey include the name of the attribute in the message.
+    const match = /Cannot add property ([^,\s]+)|can't define property "([^"]+)"/.exec(error.message)
+    const attr = match?.[1] ?? match?.[2]
+    const models = new Set([obj, ...values(this.args)].filter((value) => value instanceof HasProps))
+    const lacking = [...models].filter((model) => attr != null && !(attr in model))
+    if (attr != null && lacking.length == 0) {
+      return error // not about any of the models passed to the callback
+    }
+    const which = attr != null ? ` (e.g. '${attr}' isn't a property of ${lacking.join(", ")})` : ""
+    const message = `${error.message} in ${this}. Note that models don't allow adding attributes that aren't their properties${which}, use Model.user_data to store custom data.`
+    return new TypeError(message, {cause: error})
   }
 }

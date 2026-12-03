@@ -3,7 +3,7 @@ import {tool_icon_zoom_out} from "styles/icons.css"
 import type * as p from "core/properties"
 
 export class ZoomOutToolView extends ZoomBaseToolView {
-  declare model: ZoomBaseTool
+  declare model: ZoomOutTool
 
   get factor(): number {
     const {factor} = this.model
@@ -19,13 +19,11 @@ export namespace ZoomOutTool {
   }
 }
 
-export interface ZoomOutTool extends ZoomBaseTool.Attrs {}
+export interface ZoomOutTool extends ZoomOutTool.Attrs {}
 
 export class ZoomOutTool extends ZoomBaseTool {
   declare properties: ZoomOutTool.Props
-  declare __view_type__: ZoomBaseToolView
-
-  maintain_focus: boolean
+  declare __view_type__: ZoomOutToolView
 
   static {
     this.prototype.default_view = ZoomOutToolView

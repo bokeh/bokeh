@@ -4,6 +4,7 @@ import type {Context2d} from "core/util/canvas"
 import type {Indices} from "core/types"
 import type {GlyphView} from "../glyphs/glyph"
 import type {GlyphRendererView} from "./glyph_renderer"
+import type * as p from "core/properties"
 
 /** An attachment prepared against the mapped glyph and indices for one paint pass. */
 export type PreparedAttachment = {
@@ -15,6 +16,11 @@ export type PreparedAttachment = {
 export abstract class GlyphAttachmentView extends DOMComponentView {
   declare model: GlyphAttachment
   declare readonly parent: GlyphRendererView
+
+  override async lazy_initialize(): Promise<void> {
+    await super.lazy_initialize()
+    this.mark_finished()
+  }
 
   get canvas() {
     return this.parent.canvas
@@ -43,7 +49,15 @@ export abstract class GlyphAttachmentView extends DOMComponentView {
   abstract prepare_attachment(glyph: GlyphView, indices: Int32Array): PreparedAttachment | null
 }
 
+export namespace GlyphAttachment {
+  export type Attrs = p.AttrsOf<Props>
+  export type Props = Model.Props
+}
+
+export interface GlyphAttachment extends GlyphAttachment.Attrs {}
+
 /** Base model for attachments owned and painted by a glyph renderer. */
 export abstract class GlyphAttachment extends Model {
+  declare properties: GlyphAttachment.Props
   declare __view_type__: GlyphAttachmentView
 }

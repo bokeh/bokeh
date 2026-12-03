@@ -1,7 +1,7 @@
 import {LayoutDOM, LayoutDOMView} from "./layout_dom"
 import {UIElement} from "../ui/ui_element"
 import type {StyleSheetLike} from "core/dom"
-import {fieldset, legend, input, display} from "core/dom"
+import {fieldset, legend, input, display, toggle_attribute} from "core/dom"
 import type * as p from "core/properties"
 import group_box_css from "styles/group_box.css"
 
@@ -27,6 +27,14 @@ export class GroupBoxView extends LayoutDOMView {
     this.on_change(disabled, () => {
       this.checkbox_el.checked = !this.model.disabled
     })
+    // When an ancestor disables this group box, checking the checkbox wouldn't
+    // enable group box's contents, so the checkbox is disabled as well.
+    this.effect(() => {
+      const parent_disabled = this.is_parent_disabled
+      if (this._was_built) {
+        toggle_attribute(this.checkbox_el, "disabled", parent_disabled)
+      }
+    })
   }
 
   get child_models(): UIElement[] {
@@ -38,7 +46,7 @@ export class GroupBoxView extends LayoutDOMView {
 
     const {checkable, disabled, title} = this.model
 
-    this.checkbox_el = input({type: "checkbox", checked: !disabled})
+    this.checkbox_el = input({type: "checkbox", checked: !disabled, disabled: this.is_parent_disabled})
     this.checkbox_el.addEventListener("change", () => {
       this.model.disabled = !this.checkbox_el.checked
     })

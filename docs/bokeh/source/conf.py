@@ -49,6 +49,7 @@ extensions = [
     "sphinx.ext.napoleon",
     "sphinx.ext.intersphinx",
     "sphinx.ext.viewcode",
+    "sphinx_llm.txt",
     "bokeh.sphinxext.bokeh_plot",
     "bokeh.sphinxext._internal.bokeh_autodoc",
     "bokeh.sphinxext._internal.bokeh_dataframe",
@@ -56,6 +57,7 @@ extensions = [
     "bokeh.sphinxext._internal.bokeh_enum",
     "bokeh.sphinxext._internal.bokeh_example_metadata",
     "bokeh.sphinxext._internal.bokeh_gallery",
+    "bokeh.sphinxext._internal.bokeh_markdown",
     "bokeh.sphinxext._internal.bokeh_model",
     "bokeh.sphinxext._internal.bokeh_options",
     "bokeh.sphinxext._internal.bokeh_palette",
@@ -106,6 +108,45 @@ intersphinx_mapping = {
     "sphinx"      : ("https://www.sphinx-doc.org/en/master/", None),
     "xyzservices" : ("https://xyzservices.readthedocs.io/en/stable/", None),
 }
+
+# Markdown version of every page, and an llms.txt index of those pages
+
+# Build the Markdown pages after the HTML pages, from the same doctrees. The
+# default is a concurrent build with its own doctrees, which would run every
+# bokeh-plot example a second time.
+llms_txt_build_parallel = False
+
+llms_txt_description = (
+    "Bokeh is a Python library for creating interactive visualizations for modern web browsers. "
+    "This index lists the Markdown version of the Bokeh documentation."
+)
+
+# These pages still have a Markdown version. They are left out of llms.txt
+# because an agent that reads the index loads all of it into its context. With
+# all pages, the index is about 150 KB instead of 33 KB, which costs an agent
+# more than four times as many tokens. The pages that are listed link to the
+# pages that are left out.
+llms_txt_exclude = [
+    "docs/examples/**",              # one page per example, linked from docs/examples
+    "docs/reference/models/*/*/**",  # one page per model, linked from docs/reference/models/*
+]
+
+# An llms.txt in every directory would mostly repeat the reference tree.
+llms_txt_nested_enabled = False
+
+# Publish page.md next to page.html, without an additional page.html.md
+llms_txt_suffix_mode = "replace"
+
+# Write an anchor before each section and each API object, such as
+# <a id="bokeh.plotting.figure.line"></a>. The links between Markdown pages
+# have the same fragments as in HTML, for example
+# figure.md#bokeh.plotting.figure.line. Without the anchors, nothing in the
+# target Markdown page marks the place that such a link points to.
+markdown_anchor_sections = True
+markdown_anchor_signatures = True
+
+# One line per paragraph
+markdown_flavor = "github"
 
 napoleon_include_init_with_doc = True
 
@@ -160,7 +201,7 @@ html_theme_options = {
     },
     "external_links": [
         {"name": "Tutorial",  "url": "https://github.com/bokeh/tutorial/"},
-        {"name": "Community", "url": "https://discourse.bokeh.org"},
+        {"name": "Community", "url": "https://bokeh.org/community/"},
     ],
     "github_url": "https://github.com/bokeh/bokeh",
     "navbar_align": "left",

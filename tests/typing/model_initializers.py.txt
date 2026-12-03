@@ -5,9 +5,14 @@ from typing import Sequence, assert_type
 
 from bokeh.core.properties import value
 from bokeh.model import CallbackPolicy, Committed, Debounce, Immediate, Throttle
-from bokeh.models import ContourLabels, CustomJS, Range1d
+from bokeh.models import CartesianMapping, ContourLabels, CustomJS, Plot, Range1d, XYPlot
 from bokeh.models.annotations.arrows import NormalHead, OpenHead, TeeHead, VeeHead
+from bokeh.models.annotations.geometry import BoxAnnotation
+from bokeh.models.annotations.html.labels import HTMLLabel
+from bokeh.models.annotations.labels import Label, Title
+from bokeh.models.glyphs import Rect, Text
 from bokeh.models.layouts import Column, Row
+from bokeh.models.ui.floating import Drawer
 from bokeh.models.ui.ui_element import UIElement
 from bokeh.models.widgets.sliders import Slider
 from bokeh.plotting import figure
@@ -69,3 +74,25 @@ assert_type(VeeHead(size=10, hatch_pattern="/"), VeeHead)
 # Plot.hold() is a context manager.
 with p.hold(render=True):
     pass
+
+
+# Cartesian options remain real properties on the concrete figure hierarchy.
+cartesian = XYPlot(coordinate_system=CartesianMapping(), x_range=Range1d())
+shared_plot: Plot = p
+assert_type(p.coordinate_system, CartesianMapping)
+assert_type(cartesian.coordinate_system, CartesianMapping)
+p.x_range = Range1d()
+p.js_on_change("x_range", CustomJS(code=""))
+p.js_link("x_range", cartesian, "x_range")
+
+# Aliased properties, e.g. padding or anchor, take their values.
+assert_type(Label(padding={"left": 2, "top": 1}, border_radius=(1, 2, 3, 4), anchor="top_left"), Label)
+assert_type(Title(padding=(2, 4), border_radius=3), Title)
+assert_type(HTMLLabel(padding={"x": 2, "y": 4}, border_radius=3), HTMLLabel)
+assert_type(BoxAnnotation(border_radius=3), BoxAnnotation)
+assert_type(Text(padding=2, border_radius=3), Text)
+assert_type(Rect(border_radius=3), Rect)
+assert_type(Drawer(size="10em"), Drawer)
+Label(padding="2px")  # mypy: arg-type; pyright: reportArgumentType
+Label(padding={"top_left": 2})  # mypy: arg-type; pyright: reportArgumentType
+Label(anchor="invalid")  # mypy: arg-type; pyright: reportArgumentType

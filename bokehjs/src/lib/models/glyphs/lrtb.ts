@@ -17,6 +17,8 @@ import * as resolve from "../common/resolve"
 import {round_rect} from "../common/painting"
 import type {LRTBGL} from "./webgl/lrtb"
 
+const {max, min} = Math
+
 // This class is intended to be a private implementation detail that can
 // be re-used by various rect, bar, box, quad, etc. glyphs.
 
@@ -37,10 +39,10 @@ export abstract class LRTBView extends GlyphView {
   }
 
   override get_anchor_point(anchor: Anchor, i: number, _spt: [number, number]): XY | null {
-    const left = Math.min(this.sleft[i], this.sright[i])
-    const right = Math.max(this.sright[i], this.sleft[i])
-    const top = Math.min(this.stop[i], this.sbottom[i])     // screen coordinates !!!
-    const bottom = Math.max(this.sbottom[i], this.stop[i])  //
+    const left = min(this.sleft[i], this.sright[i])
+    const right = max(this.sright[i], this.sleft[i])
+    const top = min(this.stop[i], this.sbottom[i])     // screen coordinates !!!
+    const bottom = max(this.sbottom[i], this.stop[i])  //
 
     switch (anchor) {
       case "top_left":      return {x: left,             y: top}
@@ -68,7 +70,6 @@ export abstract class LRTBView extends GlyphView {
   protected abstract _lrtb(i: number): LRTBRect
 
   protected _index_data(index: SpatialIndex): void {
-    const {min, max} = Math
     const {data_size} = this
 
     for (let i = 0; i < data_size; i++) {

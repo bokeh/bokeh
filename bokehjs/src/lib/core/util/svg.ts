@@ -12,6 +12,8 @@ import {random} from "./random"
 import {float32_epsilon} from "./math"
 import {empty} from "../dom"
 
+const {abs, acos, cos, PI, sin, sqrt} = Math
+
 type FontData = {
   style: string
   size: string
@@ -814,7 +816,7 @@ export class SVGRenderingContext2D implements BaseCanvasRenderingContext2D {
     }
 
     function normalize([x, y]: [number, number]): [number, number] {
-      const len = Math.sqrt(x**2 + y**2)
+      const len = sqrt(x**2 + y**2)
       return [x/len, y/len]
     }
 
@@ -835,14 +837,14 @@ export class SVGRenderingContext2D implements BaseCanvasRenderingContext2D {
 
     // note that both vectors are unit vectors, so the length is 1
     const cos = (unit_vec_p1_p0[0] * unit_vec_p1_p2[0] + unit_vec_p1_p0[1] * unit_vec_p1_p2[1])
-    const theta = Math.acos(Math.abs(cos))
+    const theta = acos(abs(cos))
 
     // Calculate origin
     const unit_vec_p1_origin = normalize([
       unit_vec_p1_p0[0] + unit_vec_p1_p2[0],
       unit_vec_p1_p0[1] + unit_vec_p1_p2[1],
     ])
-    const len_p1_origin = radius / Math.sin(theta / 2)
+    const len_p1_origin = radius / sin(theta / 2)
     const x = x1 + len_p1_origin * unit_vec_p1_origin[0]
     const y = y1 + len_p1_origin * unit_vec_p1_origin[1]
 
@@ -862,9 +864,9 @@ export class SVGRenderingContext2D implements BaseCanvasRenderingContext2D {
       const x = vector[0]
       const y = vector[1]
       if (y >= 0) { // note that y axis points to its down
-        return Math.acos(x)
+        return acos(x)
       } else {
-        return -Math.acos(x)
+        return -acos(x)
       }
     }
     const startAngle = getAngle(unit_vec_origin_start_tangent)
@@ -1153,17 +1155,17 @@ export class SVGRenderingContext2D implements BaseCanvasRenderingContext2D {
 
     const initial_diff = counterclockwise ? end_angle - start_angle : start_angle - end_angle
 
-    start_angle = start_angle % (2 * Math.PI)
-    end_angle = end_angle % (2 * Math.PI)
+    start_angle = start_angle % (2 * PI)
+    end_angle = end_angle % (2 * PI)
 
     const transform = new AffineTransform().translate(x, y).rotate(rotation)
-    const dx = radius_x*Math.cos(start_angle)
-    const dy = radius_y*Math.sin(start_angle)
+    const dx = radius_x*cos(start_angle)
+    const dy = radius_y*sin(start_angle)
     const [start_x, start_y] = transform.apply(dx, dy)
     this.lineTo(start_x, start_y)
 
     // Canvas ellipse defines rotation in radians and SVG elliptical arc is defined in degrees
-    const rotation_in_degrees = rotation * 180 / Math.PI
+    const rotation_in_degrees = rotation * 180 / PI
 
     const sweep_flag = counterclockwise ? 0 : 1
 
@@ -1175,32 +1177,32 @@ export class SVGRenderingContext2D implements BaseCanvasRenderingContext2D {
      * difference and wedge direction (clockwise/counterclockwise) to obtain the same results as on
      * canvas. Identical angles are an empty arc, not a full ellipse (issue #15712).
      */
-    if (Math.abs(start_angle - end_angle) < 2*float32_epsilon &&
-        !(Math.abs(initial_diff) < 2*float32_epsilon && initial_diff <= 0)) {
+    if (abs(start_angle - end_angle) < 2*float32_epsilon &&
+        !(abs(initial_diff) < 2*float32_epsilon && initial_diff <= 0)) {
 
       // Draw full ellipse. SVG elliptical arc cannot do this, so instead use two semi ellipses.
       const [tstart_x, tstart_y] = this._transform.apply(start_x, start_y)
 
-      const dx = radius_x*Math.cos(start_angle + Math.PI)
-      const dy = radius_y*Math.sin(start_angle + Math.PI)
+      const dx = radius_x*cos(start_angle + PI)
+      const dy = radius_y*sin(start_angle + PI)
       const [mid_x, mid_y] = transform.apply(dx, dy)
       const [tmid_x, tmid_y] = this._transform.apply(mid_x, mid_y)
 
       this.__addPathCommand(tstart_x, tstart_y, `A ${radius_x} ${radius_y} ${rotation_in_degrees} 0 ${sweep_flag} ${tmid_x} ${tmid_y} A ${radius_x} ${radius_y} ${rotation_in_degrees} 0 ${sweep_flag} ${tstart_x} ${tstart_y}`)
     } else {
       // Draw partial ellipse only.
-      const dx = radius_x*Math.cos(end_angle)
-      const dy = radius_y*Math.sin(end_angle)
+      const dx = radius_x*cos(end_angle)
+      const dy = radius_y*sin(end_angle)
       const [end_x, end_y] = transform.apply(dx, dy)
 
       let diff = end_angle - start_angle
 
       // https://github.com/gliffy/canvas2svg/issues/4
       if (diff < 0) {
-        diff += 2 * Math.PI
+        diff += 2 * PI
       }
 
-      const large_arc_flag = (counterclockwise !== diff > Math.PI) ? 1 : 0  // imitation xor
+      const large_arc_flag = (counterclockwise !== diff > PI) ? 1 : 0  // imitation xor
 
       const [tend_x, tend_y] = this._transform.apply(end_x, end_y)
 

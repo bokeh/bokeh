@@ -5,6 +5,7 @@ import {create_glyph_view} from "./_util"
 import {Line} from "@bokehjs/models/glyphs/line"
 import {NormalHead} from "@bokehjs/models/annotations/arrow_head"
 import {PathPlacement} from "@bokehjs/models/graphics/path_placement"
+import {isNumber} from "@bokehjs/core/util/types"
 
 describe("Line path_markings", () => {
   for (const placement of ["middle", 0.5] as const) {
@@ -15,7 +16,7 @@ describe("Line path_markings", () => {
     ]) {
       it(`should select the ${placement} head with its actual path segment for x=${x}`, async () => {
         const glyph = Line.create({path_markings: [
-          typeof placement == "number"
+          isNumber(placement)
             ? PathPlacement.create({positions: [placement], marking: NormalHead.create({size: 12})})
             : PathPlacement.create({positions: placement, marking: NormalHead.create({size: 12})}),
         ]})

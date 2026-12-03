@@ -542,8 +542,17 @@ def _bundle_models(custom_models: dict[str, CustomModel]) -> str:
     modules = []
 
     lib_dir = Path(bokehjs_dir) / "js" / "lib"
-    # bokehjs' bundle provides tslib, which modules converted from ESM may require
-    known_modules: set[str] = {"tslib"}
+    # Packages that bokehjs' bundle exports (see `exports` in bokehjs/make/tasks/scripts.ts),
+    # i.e. tslib, which modules converted from ESM may require, and preact, which views
+    # rendering virtual DOM must share with bokehjs.
+    known_modules: set[str] = {
+        "tslib",
+        "preact",
+        "preact/hooks",
+        "preact/jsx-runtime",
+        "@preact/signals",
+        "@preact/signals-core",
+    }
 
     for path in lib_dir.rglob("*.d.ts"):
         s = str(path.relative_to(lib_dir))

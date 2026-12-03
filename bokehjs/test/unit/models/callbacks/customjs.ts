@@ -112,6 +112,63 @@ describe("CustomJS", () => {
 
   describe("execute method", () => {
 
+    async function rejection(promise: Promise<unknown>): Promise<unknown> {
+      try {
+        await promise
+      } catch (error) {
+        return error
+      }
+      throw new Error("expected the promise to reject")
+    }
+
+    it("should explain failures to add attributes to models", async () => {
+      const rng = Range1d.create()
+      const other = Range1d.create()
+      const cb = CustomJS.create({code: "rng.strat = 10", args: {rng, other}})
+      const error = await rejection(cb.execute(other))
+      expect_instanceof(error, TypeError)
+      expect(error.message).to.be.equal(
+        `Cannot add property strat, object is not extensible in ${cb}. Note that models don't allow adding attributes ` +
+        `that aren't their properties (e.g. 'strat' isn't a property of ${other}, ${rng}), use Model.user_data to store custom data.`,
+      )
+      expect_instanceof(error.cause, TypeError)
+    })
+
+    it("should explain failures to add attributes to models in execute_sync()", async () => {
+      const rng = Range1d.create()
+      const cb = CustomJS.create({code: "cb_obj.strat = 10"})
+      await cb.compile()
+      expect(() => cb.execute_sync(rng)).to.throw(TypeError, /'strat' isn't a property of Range1d\(/)
+    })
+
+    it("should explain failures to add attributes to models in promises returned from execute_sync()", async () => {
+      const rng = Range1d.create()
+      const cb = CustomJS.create({code: "return (async () => { cb_obj.strat = 10 })()"})
+      await cb.compile()
+      const result = cb.execute_sync(rng)
+      expect_instanceof(result, Promise)
+      const error = await rejection(result)
+      expect_instanceof(error, TypeError)
+      expect(error.message).to.be.equal(
+        `Cannot add property strat, object is not extensible in ${cb}. Note that models don't allow adding attributes ` +
+        `that aren't their properties (e.g. 'strat' isn't a property of ${rng}), use Model.user_data to store custom data.`,
+      )
+    })
+
+    it("should not change other errors", async () => {
+      // All models passed to the callback have the property, so it's not about them.
+      const frozen = Object.freeze({})
+      const cb0 = CustomJS.create({code: "frozen.start = 1", args: {frozen}})
+      const error0 = await rejection(cb0.execute(Range1d.create()))
+      expect_instanceof(error0, TypeError)
+      expect(error0.message).to.be.equal("Cannot add property start, object is not extensible")
+
+      const cb1 = CustomJS.create({code: "throw new TypeError('custom')"})
+      const error1 = await rejection(cb1.execute(Range1d.create()))
+      expect_instanceof(error1, TypeError)
+      expect(error1.message).to.be.equal("custom")
+    })
+
     it("should execute the code and return the result", async () => {
       const cb = CustomJS.create({code: "return 10"})
       const obj = Range1d.create({start: 1, end: 2})

@@ -1,0 +1,87 @@
+@import "../_mixins.less";
+
+// The whole box acts as a button opening the file picker.
+.bk-file {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--padding-horizontal);
+
+  cursor: pointer;
+}
+
+// The native file input is kept for picking files (and focus, keyboard
+// interaction and forms), but isn't shown.
+.bk-native {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.bk-value {
+  flex: 1;
+  min-width: 0;
+  height: max-content;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background-color: transparent;
+  color: inherit;
+  text-overflow: ellipsis;
+  pointer-events: none; // let clicks open the file picker
+  .placeholder(var(--placeholder-color));
+}
+
+.bk-clear, .bk-icon {
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  color: inherit;
+}
+
+.bk-clear {
+  width: 10px;
+  height: 10px;
+  cursor: pointer;
+  opacity: 0.6;
+  .icon-mask(var(--bokeh-icon-x), currentColor);
+
+  &:hover {
+    opacity: 1;
+  }
+}
+
+.bk-icon {
+  // not taller than a line of text, to match the height of text inputs
+  width: 14px;
+  height: 14px;
+  .icon-mask(var(--bokeh-icon-folder), currentColor);
+}
+
+.bk-outer:has(.bk-input:disabled) {
+  .bk-file {
+    cursor: not-allowed;
+  }
+
+  .bk-clear {
+    display: none;
+  }
+}
+
+// files are dragged over the box
+.bk-outer:has(.bk-file.bk-dragging) {
+  border-color: var(--input-focus-border-color);
+  border-style: dashed;
+  box-shadow: 0 0 8px var(--input-focus-halo-color);
+}

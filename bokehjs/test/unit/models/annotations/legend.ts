@@ -9,6 +9,8 @@ import {bounding_box} from "@bokehjs/core/dom"
 import {Float64NDArray} from "@bokehjs/core/util/ndarray"
 import {IndexFilter} from "@bokehjs/models/filters/index_filter"
 
+const {round} = Math
+
 class ModelDrivenLegendView extends LegendView {
   declare model: ModelDrivenLegend
 
@@ -287,7 +289,7 @@ describe("LegendView", () => {
           expect(legend_view.bbox).to.be.equal(bbox)
           const {layout} = legend_view
           expect_not_null(layout)
-          expect(layout.bbox.width).to.be.equal(Math.round(bbox.width + 2*margin))
+          expect(layout.bbox.width).to.be.equal(round(bbox.width + 2*margin))
           return layout.bbox.width
         }
 

@@ -5,6 +5,8 @@ import type {Extent, Bounds} from "./tile_utils"
 import {meters_extent_to_geographic} from "./tile_utils"
 import {range} from "core/util/array"
 
+const {abs, floor, log2, max, PI, sqrt} = Math
+
 export namespace MercatorTileSource {
   export type Attrs = p.AttrsOf<Props>
 
@@ -46,14 +48,14 @@ export class MercatorTileSource extends TileSource {
    * The coarsest zoom level provided by this source.
    */
   get min_level(): number {
-    return Math.max(0, Math.floor(this.min_zoom))
+    return max(0, floor(this.min_zoom))
   }
 
   /**
    * The finest zoom level provided by this source.
    */
   get max_level(): number {
-    return Math.max(this.min_level, Math.floor(this.max_zoom))
+    return max(this.min_level, floor(this.max_zoom))
   }
 
   protected _computed_initial_resolution(): number {
@@ -62,7 +64,7 @@ export class MercatorTileSource extends TileSource {
     } else {
       // TODO testing 2015-11-17, if this codepath is used it seems
       // to use 100% cpu and wedge Chrome
-      return (2 * Math.PI * 6378137) / this.tile_size
+      return (2 * PI * 6378137) / this.tile_size
     }
   }
 
@@ -99,7 +101,7 @@ export class MercatorTileSource extends TileSource {
    */
   protected _required_resolution(extent: Extent, height: number, width: number): number {
     const [x_rs, y_rs] = this.get_resolution_by_extent(extent, height, width)
-    return Math.max(x_rs, y_rs)
+    return max(x_rs, y_rs)
   }
 
   /**
@@ -116,7 +118,7 @@ export class MercatorTileSource extends TileSource {
 
     for (let level = min_level; level <= max_level; level++) {
       if (resolution > this.get_resolution(level)) {
-        return Math.max(min_level, level - 1)
+        return max(min_level, level - 1)
       }
     }
 
@@ -140,7 +142,7 @@ export class MercatorTileSource extends TileSource {
     let closest = min_level
     let closest_distance = Infinity
     for (let level = min_level; level <= max_level; level++) {
-      const distance = Math.abs(Math.log2(this.get_resolution(level)/resolution))
+      const distance = abs(log2(this.get_resolution(level)/resolution))
       if (distance >= closest_distance) {
         break
       }
@@ -243,7 +245,7 @@ export class MercatorTileSource extends TileSource {
 
   pixels_to_tile(px: number, py: number): [number, number] {
     const {tile_size} = this
-    return [Math.floor(px / tile_size), Math.floor(py / tile_size)]
+    return [floor(px / tile_size), floor(py / tile_size)]
   }
 
   meters_to_tile(mx: number, my: number, level: number): [number, number] {
@@ -289,12 +291,12 @@ export class MercatorTileSource extends TileSource {
     const {max_tiles} = this
     if (nx*ny > max_tiles) {
       logger.warn(`${this}: extent requires ${nx*ny} tiles at zoom level ${level}, limiting to ${max_tiles}`)
-      const scale = Math.sqrt(max_tiles/(nx*ny))
-      const cx = Math.max(1, Math.floor(nx*scale))
-      const cy = Math.max(1, Math.floor(ny*scale))
-      txmin += Math.floor((nx - cx)/2)
+      const scale = sqrt(max_tiles/(nx*ny))
+      const cx = max(1, floor(nx*scale))
+      const cy = max(1, floor(ny*scale))
+      txmin += floor((nx - cx)/2)
       txmax = txmin + cx - 1
-      tymin += Math.floor((ny - cy)/2)
+      tymin += floor((ny - cy)/2)
       tymax = tymin + cy - 1
     }
 
@@ -404,6 +406,6 @@ export class MercatorTileSource extends TileSource {
   }
 
   calculate_world_x_by_tile_xyz(x: number, _y: number, z: number): number {
-    return Math.floor(x / 2**z)
+    return floor(x / 2**z)
   }
 }

@@ -1502,14 +1502,10 @@ all_palettes["Cividis"]    = Cividis
 all_palettes["Turbo"]      = Turbo
 all_palettes["Bokeh"]      = Bokeh
 
-small_palettes: PaletteMap = deepcopy(all_palettes)
-del small_palettes["Greys"][256]
-del small_palettes["Magma"][256]
-del small_palettes["Inferno"][256]
-del small_palettes["Plasma"][256]
-del small_palettes["Viridis"][256]
-del small_palettes["Cividis"][256]
-del small_palettes["Turbo"][256]
+small_palettes: PaletteMap = {
+    name: {size: palette for size, palette in palettes.items() if size < 256}
+    for name, palettes in all_palettes.items()
+}
 
 def linear_palette(palette: Palette, n: int) -> Palette:
     """ Generate a new palette as a subset of a given palette.
@@ -1946,8 +1942,16 @@ def to_rgba_array(palette: Palette) -> npt.NDArray[np.uint8]:
 # Code
 #-----------------------------------------------------------------------------
 
+# Palette groups reference the palette objects exported by this module. Use
+# object identity to recover their public names instead of reconstructing them.
+_palette_names: dict[int, str] = {
+    id(palette): name
+    for name, palette in globals().items()
+    if isinstance(palette, tuple)
+}
+
 __palettes__: list[str] = [
-    (name + "_" if name[-1].isdigit() else name) + str(index)
-    for name, palettes in sorted(all_palettes.items(), key=lambda arg: arg[0])
-    for index in sorted(palettes.keys())
+    _palette_names[id(palette)]
+    for _, palettes in sorted(all_palettes.items(), key=lambda arg: arg[0])
+    for _, palette in sorted(palettes.items())
 ]

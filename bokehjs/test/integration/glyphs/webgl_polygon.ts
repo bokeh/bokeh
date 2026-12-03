@@ -1,14 +1,16 @@
-import {expect, expect_condition} from "#framework/assertions"
+import {expect} from "#framework/assertions"
 import {xy} from "#framework/interactive"
 import {display, fig, column, row} from "#framework/layouts"
 import {require_glglyph, WebGLScenario} from "#framework/webgl"
+import {expect_pixel, region_has_ink} from "#framework/pixels"
+import type {Point} from "#framework/pixels"
 
 import {range} from "@bokehjs/core/util/array"
 import {ColumnDataSource, LinearScale, LogScale, Range1d} from "@bokehjs/models"
-import type {PlotView} from "@bokehjs/models/plots/plot_canvas"
+
+const {PI, sin} = Math
 
 type PolygonKind = "patch" | "patches"
-type Point = [number, number]
 type PolygonBuffers = {
   _positions: {length: number}
   _pv_fill_color: {length: number}
@@ -24,8 +26,6 @@ function polygon_plot(kind: PolygonKind, x: number[], y: number[], bounds: [numb
     background_fill_color: "white", outline_line_color: null,
     tools: "pan,wheel_zoom,reset", active_drag: "pan", active_scroll: "wheel_zoom",
   })
-  p.xgrid.visible = false
-  p.ygrid.visible = false
   const source = ColumnDataSource.create({data: kind == "patch" ? {x, y} : {xs: [x], ys: [y]}})
   const visuals = {source, fill_color: "black", fill_alpha: 0.5, line_color: null}
   const renderer = kind == "patch" ?
@@ -34,44 +34,18 @@ function polygon_plot(kind: PolygonKind, x: number[], y: number[], bounds: [numb
   return {p, renderer, source, x_range, y_range}
 }
 
-function pixel(view: PlotView, [x, y]: Point): number[] {
-  const {ctx, pixel_ratio} = view.canvas_view.primary
-  const sx = Math.floor(view.frame.x_scale.compute(x)*pixel_ratio)
-  const sy = Math.floor(view.frame.y_scale.compute(y)*pixel_ratio)
-  return Array.from(ctx.getImageData(sx, sy, 1, 1).data)
-}
-
-function expect_pixel(view: PlotView, point: Point, expected: number[]): void {
-  const actual = pixel(view, point)
-  expect_condition(actual.every((value, i) => Math.abs(value - expected[i]) <= 2),
-    `pixel at ${point}: expected ${expected}, got ${actual}`)
-}
-
-function region_has_ink(view: PlotView, [x0, y0]: Point, [x1, y1]: Point): boolean {
-  const {ctx, pixel_ratio} = view.canvas_view.primary
-  const sx0 = view.frame.x_scale.compute(x0)*pixel_ratio
-  const sy0 = view.frame.y_scale.compute(y0)*pixel_ratio
-  const sx1 = view.frame.x_scale.compute(x1)*pixel_ratio
-  const sy1 = view.frame.y_scale.compute(y1)*pixel_ratio
-  const {data} = ctx.getImageData(
-    Math.ceil(Math.min(sx0, sx1)), Math.ceil(Math.min(sy0, sy1)),
-    Math.floor(Math.abs(sx1 - sx0)), Math.floor(Math.abs(sy1 - sy0)),
-  )
-  return data.some((value, i) => i % 4 != 3 && value < 240)
-}
-
 describe("WebGL self-intersecting polygons", () => {
   const filled = [127, 127, 127, 255]
   const empty = [255, 255, 255, 255]
 
   for (const kind of ["patch", "patches"] as const) {
     it(`should visually match canvas for self-intersecting ${kind} fills and hatches`, async () => {
-      const samples = range(40).map((i) => i*4*Math.PI/39)
+      const samples = range(40).map((i) => i*4*PI/39)
       const cases = [
         {
           name: "sine lobes", bounds: [-1, 14, -1.5, 1.5],
           x: [...samples, ...samples.toReversed()],
-          y: [...samples.map(() => 0), ...samples.toReversed().map(Math.sin)],
+          y: [...samples.map(() => 0), ...samples.toReversed().map(sin)],
         },
         {name: "bow-tie", bounds: [-0.5, 2.5, -0.5, 2.5], x: [0, 2, 0, 2], y: [0, 2, 2, 0]},
         {
@@ -169,9 +143,9 @@ describe("WebGL self-intersecting polygons", () => {
     })
 
     it(`should preserve all ${kind} sine lobes through pan, zoom, and data updates in issue #15453`, async () => {
-      const samples = range(40).map((i) => i*4*Math.PI/39)
+      const samples = range(40).map((i) => i*4*PI/39)
       const x = [...samples, ...samples.toReversed()]
-      const y = [...samples.map(() => 0), ...samples.toReversed().map(Math.sin)]
+      const y = [...samples.map(() => 0), ...samples.toReversed().map(sin)]
       const {p, renderer, source, x_range, y_range} = polygon_plot(kind, x, y, [-1, 14, -1.5, 1.5])
       const {view} = await display(p)
       const gl = require_glglyph(view.owner.get_one(renderer).glyph) as unknown as {_elements: unknown}
@@ -181,7 +155,7 @@ describe("WebGL self-intersecting polygons", () => {
 
       function check_lobes(): void {
         for (let i = 0; i < 4; i++) {
-          const x = (i + 0.5)*Math.PI
+          const x = (i + 0.5)*PI
           const y = i % 2 == 0 ? 0.4 : -0.4
           expect_pixel(view, [x, y], filled)
           expect_pixel(view, [x, -y], empty)
@@ -258,8 +232,6 @@ describe("WebGL self-intersecting polygons", () => {
       x_axis_type: null, y_axis_type: null,
       background_fill_color: "white", outline_line_color: null,
     })
-    p.xgrid.visible = false
-    p.ygrid.visible = false
     const renderer = p.patches({
       source, xs: {field: "xs"}, ys: {field: "ys"},
       fill_color: {field: "color"}, fill_alpha: {field: "alpha"}, line_color: null,

@@ -3,7 +3,9 @@ import {compare_on_dom} from "#framework/framework"
 import {SVGRenderingContext2D} from "@bokehjs/core/util/svg"
 import {Random} from "@bokehjs/core/util/random"
 import {load_image} from "@bokehjs/core/util/image"
-import * as _DOM from "@bokehjs/core/dom" // used by jsxFactory in tsconfig.json
+import * as _DOM from "@bokehjs/core/dom"
+
+const {PI} = Math // used by jsxFactory in tsconfig.json
 
 declare global {
   namespace JSX {
@@ -111,7 +113,7 @@ describe("SVGRenderingContext2d", () => {
           const y                = 25 + i * 50
           const radius           = 20
           const start_angle      = 0
-          const end_angle        = Math.PI + (Math.PI * j) / 2
+          const end_angle        = PI + (PI * j) / 2
           const counterclockwise = i % 2 == 1
 
           ctx.arc(x, y, radius, start_angle, end_angle, counterclockwise)
@@ -254,7 +256,7 @@ describe("SVGRenderingContext2d", () => {
   it("should rotate a shape", async () => {
     const test = (ctx: AnyContext2D) => {
       // Point of transform origin
-      ctx.arc(0, 0, 5, 0, 2 * Math.PI)
+      ctx.arc(0, 0, 5, 0, 2 * PI)
       ctx.fillStyle = "blue"
       ctx.fill()
 
@@ -263,7 +265,7 @@ describe("SVGRenderingContext2d", () => {
       ctx.fillRect(100, 0, 80, 20)
 
       // Rotated rectangle
-      ctx.rotate(45 * Math.PI / 180)
+      ctx.rotate(45 * PI / 180)
       ctx.fillStyle = "red"
       ctx.fillRect(100, 0, 80, 20)
 
@@ -446,15 +448,15 @@ describe("SVGRenderingContext2d", () => {
       // Start and end points
       ctx.fillStyle = "blue"
       ctx.beginPath()
-      ctx.arc(start.x, start.y, 5, 0, 2 * Math.PI)
-      ctx.arc(end.x, end.y, 5, 0, 2 * Math.PI)
+      ctx.arc(start.x, start.y, 5, 0, 2 * PI)
+      ctx.arc(end.x, end.y, 5, 0, 2 * PI)
       ctx.fill()
 
       // Control points
       ctx.fillStyle = "red"
       ctx.beginPath()
-      ctx.arc(cp1.x, cp1.y, 5, 0, 2 * Math.PI)
-      ctx.arc(cp2.x, cp2.y, 5, 0, 2 * Math.PI)
+      ctx.arc(cp1.x, cp1.y, 5, 0, 2 * PI)
+      ctx.arc(cp2.x, cp2.y, 5, 0, 2 * PI)
       ctx.fill()
     }
 
@@ -504,14 +506,14 @@ describe("SVGRenderingContext2d", () => {
       // Start and end points
       ctx.fillStyle = "blue"
       ctx.beginPath()
-      ctx.arc(50, 20, 5, 0, 2 * Math.PI)
-      ctx.arc(50, 100, 5, 0, 2 * Math.PI)
+      ctx.arc(50, 20, 5, 0, 2 * PI)
+      ctx.arc(50, 100, 5, 0, 2 * PI)
       ctx.fill()
 
       // Control point
       ctx.fillStyle = "red"
       ctx.beginPath()
-      ctx.arc(230, 30, 5, 0, 2 * Math.PI)
+      ctx.arc(230, 30, 5, 0, 2 * PI)
       ctx.fill()
     }
 
@@ -571,14 +573,14 @@ describe("SVGRenderingContext2d", () => {
       // Start point
       ctx.beginPath()
       ctx.fillStyle = "blue"
-      ctx.arc(200, 20, 5, 0, 2 * Math.PI)
+      ctx.arc(200, 20, 5, 0, 2 * PI)
       ctx.fill()
 
       // Control points
       ctx.beginPath()
       ctx.fillStyle = "red"
-      ctx.arc(200, 130, 5, 0, 2 * Math.PI)
-      ctx.arc(50, 20, 5, 0, 2 * Math.PI)
+      ctx.arc(200, 130, 5, 0, 2 * PI)
+      ctx.arc(50, 20, 5, 0, 2 * PI)
       ctx.fill()
     }
 
@@ -830,7 +832,7 @@ describe("SVGRenderingContext2d", () => {
 
       pattern_ctx.fillStyle = "#fec"
       pattern_ctx.fillRect(0, 0, canvas.width, canvas.height)
-      pattern_ctx.arc(0, 0, 10, 0, 0.5*Math.PI)
+      pattern_ctx.arc(0, 0, 10, 0, 0.5*PI)
       pattern_ctx.stroke()
 
       const pattern = ctx.createPattern(canvas, "repeat")!
@@ -1003,7 +1005,7 @@ describe("SVGRenderingContext2d", () => {
 
       pattern_ctx.fillStyle = "#fec"
       pattern_ctx.fillRect(0, 0, canvas.width, canvas.height)
-      pattern_ctx.arc(0, 0, 10, 0, 0.5*Math.PI)
+      pattern_ctx.arc(0, 0, 10, 0, 0.5*PI)
       pattern_ctx.stroke()
 
       ctx.drawImage(canvas, 0, 0)

@@ -16,6 +16,8 @@ import {Button, Div} from "@bokehjs/models/widgets"
 
 import {current_test, container} from "./framework"
 
+const {max} = Math
+
 type DisplayMultiple = {views: ViewOf<HasProps>[], doc: Document, el: HTMLElement}
 type DisplaySingle<T extends UIElement | DOMNode> = {view: ViewOf<T>, doc: Document, el: HTMLElement}
 
@@ -106,14 +108,14 @@ function _infer_layoutdom_viewport(obj: LayoutDOM): Size {
       for (const child of obj.children) {
         const size = _infer_viewport(child)
         width += size.width
-        height = Math.max(height, size.height)
+        height = max(height, size.height)
       }
 
       width += obj.spacing*(obj.children.length - 1)
     } else if (obj instanceof Column) {
       for (const child of obj.children) {
         const size = _infer_viewport(child)
-        width = Math.max(width, size.width)
+        width = max(width, size.width)
         height += size.height
       }
 
@@ -122,8 +124,8 @@ function _infer_layoutdom_viewport(obj: LayoutDOM): Size {
       let nrow = 0
       let ncol = 0
       for (const [, row, col] of obj.children) {
-        nrow = Math.max(nrow, row)
-        ncol = Math.max(ncol, col)
+        nrow = max(nrow, row)
+        ncol = max(ncol, col)
       }
       nrow += 1
       ncol += 1
@@ -131,8 +133,8 @@ function _infer_layoutdom_viewport(obj: LayoutDOM): Size {
       const heights = new Array(nrow).fill(0)
       for (const [child, row, col] of obj.children) {
         const size = _infer_viewport(child)
-        widths[col] = Math.max(widths[col], size.width)
-        heights[row] = Math.max(heights[row], size.height)
+        widths[col] = max(widths[col], size.width)
+        heights[row] = max(heights[row], size.height)
       }
       width = sum(widths)
       height = sum(heights)

@@ -1,10 +1,13 @@
 import type {Arrayable} from "core/types"
-import type {RectGeometry} from "core/geometry"
+import type {RectGeometry, SpanDirection} from "core/geometry"
 import type {Context2d} from "core/util/canvas"
 import * as hittest from "core/hittest"
 import {atan2} from "core/util/math"
 import type {PathPlacementView} from "../graphics/path_placement"
 import type {MarkingGeometry} from "../graphics/marking"
+import {isNumber} from "core/util/types"
+
+const {cos, hypot, max, min, PI, sin} = Math
 
 export type PathSegment = {
   index: number
@@ -25,7 +28,7 @@ export type PathNode = {
 
 export function path_segments(sx: Arrayable<number>, sy: Arrayable<number>): PathSegment[] {
   const segments: PathSegment[] = []
-  const n = Math.min(sx.length, sy.length)
+  const n = min(sx.length, sy.length)
   let move = true
   for (let i = 0; i < n - 1; i++) {
     const sx0 = sx[i]
@@ -36,7 +39,7 @@ export function path_segments(sx: Arrayable<number>, sy: Arrayable<number>): Pat
       move = true
       continue
     }
-    const length = Math.hypot(sx1 - sx0, sy1 - sy0)
+    const length = hypot(sx1 - sx0, sy1 - sy0)
     if (length != 0) {
       segments.push({index: i, sx0, sy0, sx1, sy1, length, move})
       move = false
@@ -60,8 +63,8 @@ export function path_interval(segments: PathSegment[], start: number, end: numbe
     const segment_end = distance + segment.length
     distance = segment_end
 
-    const visible_start = Math.max(start, segment_start)
-    const visible_end = Math.min(end, segment_end)
+    const visible_start = max(start, segment_start)
+    const visible_end = min(end, segment_end)
     if (visible_start >= visible_end) {
       previous = segment
       continue
@@ -91,8 +94,8 @@ export function path_interval(segments: PathSegment[], start: number, end: numbe
 
 export function trim_path(segments: PathSegment[], start: number, end: number): PathSegment[] {
   const total_length = path_length(segments)
-  const path_start = Math.min(Math.max(0, start), total_length)
-  const path_end = Math.max(path_start, total_length - Math.min(Math.max(0, end), total_length))
+  const path_start = min(max(0, start), total_length)
+  const path_end = max(path_start, total_length - min(max(0, end), total_length))
   return path_interval(segments, path_start, path_end)
 }
 
@@ -154,12 +157,12 @@ export type PositionedPathMarking = {
 
 export function position_path_marking(path_marking: PathPlacementView, i: number, segments: PathSegment[], total_length: number, placement = path_marking.placements(i)[0]): PositionedPathMarking {
   const inset = path_marking.inset.get(i)
-  const distance = Math.max(0, Math.min(total_length,
-    typeof placement == "number" ? placement*total_length :
+  const distance = max(0, min(total_length,
+    isNumber(placement) ? placement*total_length :
       placement == "start" ? inset : placement == "middle" ? total_length/2 : total_length - inset))
   const path_node = point_on_path(segments, distance)
   let path_angle = path_node.angle
-  if (placement == "middle" || typeof placement == "number") {
+  if (placement == "middle" || isNumber(placement)) {
     // Keep the chord within the tip's finite subpath, without spanning NaN gaps.
     let subpath_start = 0
     let subpath_index = 0
@@ -174,7 +177,7 @@ export function position_path_marking(path_marking: PathPlacementView, i: number
       }
       travelled += segment.length
     }
-    const lookback = Math.min(Math.max(0, path_marking.marking.line_extent(i)), distance - subpath_start)
+    const lookback = min(max(0, path_marking.marking.line_extent(i)), distance - subpath_start)
     if (lookback > 0) {
       const rear = point_on_path(segments.slice(subpath_index), distance - subpath_start - lookback)
       if (rear.sx != path_node.sx || rear.sy != path_node.sy) {
@@ -182,12 +185,11 @@ export function position_path_marking(path_marking: PathPlacementView, i: number
       }
     }
   }
-  const angle = path_marking.resolve_angle(i, path_angle + Math.PI/2 + (placement == "start" ? Math.PI : 0), path_node.angle + Math.PI/2)
+  const angle = path_marking.resolve_angle(i, path_angle + PI/2 + (placement == "start" ? PI : 0), path_node.angle + PI/2)
   return {path_marking, index: path_node.index, sx: path_node.sx, sy: path_node.sy, angle, placement}
 }
 
 export function transform_marking_geometry(geometry: MarkingGeometry, {sx, sy, angle}: PositionedPathMarking): MarkingGeometry {
-  const {cos, sin} = Math
   const c = cos(angle)
   const s = sin(angle)
   const x: number[] = []
@@ -226,7 +228,6 @@ export function marking_intersects_rect(marking: MarkingGeometry, geometry: Rect
   }
 
   if (marking.type == "polygon") {
-    const {min, max} = Math
     const x0 = min(geometry.sx0, geometry.sx1)
     const x1 = max(geometry.sx0, geometry.sx1)
     const y0 = min(geometry.sy0, geometry.sy1)
@@ -267,15 +268,40 @@ export function hit_path_marking(point: ScreenPoint, path_marking: PathPlacement
   const length = path_length(segments)
   for (const placement of path_marking.placements(i)) {
     const positioned = position_path_marking(path_marking, i, segments, length, placement)
-    const dx = point.x - positioned.sx
-    const dy = point.y - positioned.sy
-    const c = Math.cos(positioned.angle)
-    const s = Math.sin(positioned.angle)
-    if (path_marking.marking.contains(c*dx + s*dy, -s*dx + c*dy, i)) {
+    if (marking_hits_point(positioned, i, point)) {
       return positioned.index
     }
   }
   return null
+}
+
+// Hit testing of a marking already positioned on a path, so that glyphs that
+// position markings themselves (e.g. along exact arcs) hit what they paint.
+
+export function marking_hits_point(positioned: PositionedPathMarking, i: number, point: ScreenPoint): boolean {
+  const dx = point.x - positioned.sx
+  const dy = point.y - positioned.sy
+  const c = cos(positioned.angle)
+  const s = sin(positioned.angle)
+  return positioned.path_marking.marking.contains(c*dx + s*dy, -s*dx + c*dy, i)
+}
+
+export function marking_hits_span(positioned: PositionedPathMarking, i: number, direction: SpanDirection, value: number): boolean {
+  const geometry = positioned.path_marking.marking.hit_geometry(i)
+  if (geometry == null) {
+    return false
+  }
+  const marking = transform_marking_geometry(geometry, positioned)
+  const values = direction == "h" ? marking.x : marking.y
+  return min(...values) <= value && value <= max(...values)
+}
+
+export function marking_hits_rect(positioned: PositionedPathMarking, i: number, rect: RectGeometry): boolean {
+  const geometry = positioned.path_marking.marking.hit_geometry(i)
+  if (geometry == null) {
+    return false
+  }
+  return marking_intersects_rect(transform_marking_geometry(geometry, positioned), rect)
 }
 
 /** Subdivide in screen space until both controls lie within 0.25px of the chord. */
@@ -290,7 +316,7 @@ export function cubic_path(x0: number, y0: number, cx0: number, cy0: number,
       cx: number, cy: number, dx: number, dy: number, depth: number): void {
     const p0 = {x: ax, y: ay}
     const p1 = {x: dx, y: dy}
-    if (depth == 12 || Math.max(hittest.dist_to_segment({x: bx, y: by}, p0, p1),
+    if (depth == 12 || max(hittest.dist_to_segment({x: bx, y: by}, p0, p1),
       hittest.dist_to_segment({x: cx, y: cy}, p0, p1)) <= 0.25) {
       xs.push(dx)
       ys.push(dy)
@@ -309,27 +335,22 @@ export function cubic_path(x0: number, y0: number, cx0: number, cy0: number,
   return path_segments(xs, ys)
 }
 
-export function span_path_indices(segments: PathSegment[], direction: "h" | "v", value: number): number[] {
+export function span_path_indices(segments: PathSegment[], direction: SpanDirection, value: number): number[] {
   return segments.filter(segment => {
     const a = direction == "h" ? segment.sx0 : segment.sy0
     const b = direction == "h" ? segment.sx1 : segment.sy1
-    return Math.min(a, b) <= value && value <= Math.max(a, b)
+    return min(a, b) <= value && value <= max(a, b)
   }).map(segment => segment.index)
 }
 
-export function path_marking_hits_span(path_marking: PathPlacementView, i: number, segments: PathSegment[], direction: "h" | "v", value: number): number | null {
+export function path_marking_hits_span(path_marking: PathPlacementView, i: number, segments: PathSegment[], direction: SpanDirection, value: number): number | null {
   if (segments.length == 0) {
     return null
   }
-  const geometry = path_marking.marking.hit_geometry(i)
-  if (geometry == null) {
-    return null
-  }
+  const length = path_length(segments)
   for (const placement of path_marking.placements(i)) {
-    const positioned = position_path_marking(path_marking, i, segments, path_length(segments), placement)
-    const marking = transform_marking_geometry(geometry, positioned)
-    const values = direction == "h" ? marking.x : marking.y
-    if (Math.min(...values) <= value && value <= Math.max(...values)) {
+    const positioned = position_path_marking(path_marking, i, segments, length, placement)
+    if (marking_hits_span(positioned, i, direction, value)) {
       return positioned.index
     }
   }
@@ -340,15 +361,72 @@ export function path_marking_hits_rect(path_marking: PathPlacementView, i: numbe
   if (segments.length == 0) {
     return null
   }
-  const geometry = path_marking.marking.hit_geometry(i)
-  if (geometry == null) {
-    return null
-  }
+  const length = path_length(segments)
   for (const placement of path_marking.placements(i)) {
-    const positioned = position_path_marking(path_marking, i, segments, path_length(segments), placement)
-    if (marking_intersects_rect(transform_marking_geometry(geometry, positioned), rect)) {
+    const positioned = position_path_marking(path_marking, i, segments, length, placement)
+    if (marking_hits_rect(positioned, i, rect)) {
       return positioned.index
     }
   }
   return null
+}
+
+// Whether any segment of a path, or any of a row's positioned markings, is
+// hit. These loop directly and return on the first hit, so that hit testing
+// doesn't allocate callbacks per row.
+
+export function path_hits_point(segments: PathSegment[], point: ScreenPoint, threshold: number): boolean {
+  for (const {sx0, sy0, sx1, sy1} of segments) {
+    if (hittest.dist_to_segment(point, {x: sx0, y: sy0}, {x: sx1, y: sy1}) < threshold) {
+      return true
+    }
+  }
+  return false
+}
+
+export function path_hits_span(segments: PathSegment[], direction: SpanDirection, value: number): boolean {
+  for (const {sx0, sy0, sx1, sy1} of segments) {
+    const a = direction == "h" ? sx0 : sy0
+    const b = direction == "h" ? sx1 : sy1
+    if (min(a, b) <= value && value <= max(a, b)) {
+      return true
+    }
+  }
+  return false
+}
+
+export function path_hits_rect(segments: PathSegment[], rect: RectGeometry): boolean {
+  for (const {sx0, sy0, sx1, sy1} of segments) {
+    if (hittest.segment_intersects_rect({x: sx0, y: sy0}, {x: sx1, y: sy1}, rect)) {
+      return true
+    }
+  }
+  return false
+}
+
+export function markings_hit_point(markings: PositionedPathMarking[], i: number, point: ScreenPoint): boolean {
+  for (const positioned of markings) {
+    if (marking_hits_point(positioned, i, point)) {
+      return true
+    }
+  }
+  return false
+}
+
+export function markings_hit_span(markings: PositionedPathMarking[], i: number, direction: SpanDirection, value: number): boolean {
+  for (const positioned of markings) {
+    if (marking_hits_span(positioned, i, direction, value)) {
+      return true
+    }
+  }
+  return false
+}
+
+export function markings_hit_rect(markings: PositionedPathMarking[], i: number, rect: RectGeometry): boolean {
+  for (const positioned of markings) {
+    if (marking_hits_rect(positioned, i, rect)) {
+      return true
+    }
+  }
+  return false
 }

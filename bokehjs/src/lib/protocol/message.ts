@@ -1,7 +1,7 @@
 import type {ID} from "../core/types"
 import {Buffer} from "../core/serialization/buffer"
 import {unique_id} from "../core/util/string"
-import {isPlainObject, isString} from "../core/util/types"
+import {isPlainObject, isString, isArrayOf} from "../core/util/types"
 
 export type Socket = {
   send(data: unknown): void
@@ -68,7 +68,7 @@ export class Message<T> {
     if (!isPlainObject(content)) {
       throw new Error("Message content must be an object")
     }
-    if (!Array.isArray(buffers) || !buffers.every((id) => isString(id) && id.length != 0)) {
+    if (!isArrayOf(buffers, isString) || buffers.some((id) => id.length == 0)) {
       throw new Error("Message buffers must be a list of non-empty strings")
     }
     if (buffers.length > max_buffers_per_message) {

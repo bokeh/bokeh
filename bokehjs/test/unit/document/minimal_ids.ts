@@ -270,6 +270,37 @@ describe("minimal ID cross-language fixtures", () => {
     expect(decoded_grid.ticker).to.be.equal(decoded_axis.ticker)
   })
 
+  it("retains default model IDs in canonical documents without defaults", () => {
+    const axis = LinearAxis.create()
+    const document = new Document({roots: [axis]})
+    const [static_axis] = document.to_static_json(false).roots as any[]
+    const [encoded_axis] = document.to_json(false).roots as any[]
+
+    expect("ticker" in static_axis).to.be.false
+    expect(encoded_axis.ticker).to.be.equal({$type: "BasicTicker", $id: axis.ticker.id})
+
+    const [decoded_axis] = Document.from_json(document.to_json(false)).roots()
+    expect_instanceof(decoded_axis, LinearAxis)
+    expect(decoded_axis.ticker.id).to.be.equal(axis.ticker.id)
+  })
+
+  it("applies changes to default models after a live root addition", () => {
+    const sender = new Document()
+    const receiver = new Document()
+    const axis = LinearAxis.create()
+    sender.add_root(axis)
+
+    const added = sender.create_json_patch([new events.RootAddedEvent(sender, axis)])
+    receiver.apply_json_patch(added)
+    const [received_axis] = receiver.roots()
+    expect_instanceof(received_axis, LinearAxis)
+    expect(received_axis.ticker.id).to.be.equal(axis.ticker.id)
+
+    const changed = sender.create_json_patch([new events.ModelChangedEvent(sender, axis.ticker, "num_minor_ticks", 7)])
+    receiver.apply_json_patch(changed)
+    expect(received_axis.ticker.num_minor_ticks).to.be.equal(7)
+  })
+
   it("keeps canonical documents and live patches ID-full", () => {
     const {document, source} = decode_fixture()
     const primary = source.roots.get("primary")

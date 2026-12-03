@@ -1,0 +1,61 @@
+import {TextLikeInput, TextLikeInputView} from "./text_like_input"
+import type {VNode} from "core/vdom"
+import type * as p from "core/properties"
+import {bind} from "core/class"
+import * as inputs_css from "styles/widgets/inputs.css"
+
+import type {TargetedKeyboardEvent} from "preact"
+
+export class TextInputView extends TextLikeInputView {
+  declare readonly model: TextInput
+  declare readonly signals: p.SignalsOf<TextInput.Props>
+  declare readonly values: TextInput.Attrs
+
+  override component(): VNode {
+    const {placeholder} = this.signals
+    const disabled = this.is_disabled.value
+    const {max_length} = this.values
+    const InputLayout = this._input_layout
+    return (
+      <InputLayout>
+        <input
+          ref={this._text_ref}
+          type="text"
+          id={this.input_id}
+          aria-describedby={this.described_by}
+          class={inputs_css.input}
+          disabled={disabled}
+          placeholder={placeholder}
+          maxLength={max_length ?? undefined}
+          onKeyUp={this._key_up}
+          onChange={(event) => this.model.value = event.currentTarget.value}
+          onInput={(event) => this.model.value_input = event.currentTarget.value}
+        />
+      </InputLayout>
+    )
+  }
+
+  @bind
+  protected _key_up(event: TargetedKeyboardEvent<HTMLInputElement>): void {
+    if (this._is_submit_key(event)) {
+      this.submit()
+    }
+  }
+}
+
+export namespace TextInput {
+  export type Attrs = p.AttrsOf<Props>
+
+  export type Props = TextLikeInput.Props
+}
+
+export interface TextInput extends TextInput.Attrs {}
+
+export class TextInput extends TextLikeInput {
+  declare properties: TextInput.Props
+  declare __view_type__: TextInputView
+
+  static {
+    this.prototype.default_view = TextInputView
+  }
+}

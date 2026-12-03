@@ -64,6 +64,45 @@ describe("math module", () => {
     })
   })
 
+  describe("arc_sweep", () => {
+
+    it("should be positive clockwise and negative anticlockwise", () => {
+      expect(math.arc_sweep(0, PI/2, false)).to.be.similar(PI/2)
+      expect(math.arc_sweep(0, -PI/2, true)).to.be.similar(-PI/2)
+      expect(math.arc_sweep(PI/4, 3*PI/4, false)).to.be.similar(PI/2)
+      expect(math.arc_sweep(3*PI/4, PI/4, true)).to.be.similar(-PI/2)
+    })
+
+    it("should sweep the rest of the circle when going backwards", () => {
+      expect(math.arc_sweep(0, -PI/2, false)).to.be.similar(3*PI/2)
+      expect(math.arc_sweep(0, PI/2, true)).to.be.similar(-3*PI/2)
+      expect(math.arc_sweep(3*PI/2, PI/2, false)).to.be.similar(PI)
+      expect(math.arc_sweep(PI/2, 3*PI/2, true)).to.be.similar(-PI)
+    })
+
+    it("should take differences modulo a full turn", () => {
+      expect(math.arc_sweep(0, 5*PI/2, false)).to.be.similar(2*PI)
+      expect(math.arc_sweep(0, -5*PI/2, true)).to.be.similar(-2*PI)
+      expect(math.arc_sweep(5*PI/2, 0, false)).to.be.similar(3*PI/2)
+      expect(math.arc_sweep(-5*PI/2, 0, true)).to.be.similar(-3*PI/2)
+      expect(math.arc_sweep(-PI/2, 7*PI/2, true)).to.be.similar(0)
+    })
+
+    it("should sweep a full circle for a full turn or more in its direction", () => {
+      expect(math.arc_sweep(0, 2*PI, false)).to.be.equal(2*PI)
+      expect(math.arc_sweep(0, 4*PI, false)).to.be.equal(2*PI)
+      expect(math.arc_sweep(0, -2*PI, true)).to.be.equal(-2*PI)
+      expect(math.arc_sweep(0, -4*PI, true)).to.be.equal(-2*PI)
+    })
+
+    it("should sweep nothing for equal angles or a full turn against its direction", () => {
+      expect(math.arc_sweep(1, 1, false)).to.be.equal(0)
+      expect(math.arc_sweep(1, 1, true)).to.be.similar(0)
+      expect(math.arc_sweep(0, -2*PI, false)).to.be.equal(0)
+      expect(math.arc_sweep(0, 2*PI, true)).to.be.similar(0)
+    })
+  })
+
   describe("atan2", () => {
 
     it("should return the arctangent between 2 (x,y) points", () => {

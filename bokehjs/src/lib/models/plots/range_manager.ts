@@ -3,10 +3,12 @@ import type {Bounds} from "../ranges/data_range1d"
 import {DataRange1d} from "../ranges/data_range1d"
 import type {CartesianFrameView} from "../canvas/cartesian_frame"
 import type {CoordinateMapping} from "../coordinates/coordinate_mapping"
-import type {PlotView} from "./plot_canvas"
+import type {XYPlotView} from "./xy_plot_canvas"
 import type {Interval} from "core/types"
 import {logger} from "core/logging"
 import {clamp} from "core/util/math"
+
+const {abs, max, min} = Math
 
 export type RangeState = Map<Range, Interval>
 
@@ -22,7 +24,7 @@ export type RangeOptions = {
 }
 
 export class RangeManager {
-  constructor(readonly parent: PlotView) {}
+  constructor(readonly parent: XYPlotView) {}
 
   get frame(): CartesianFrameView {
     return this.parent.frame
@@ -197,7 +199,7 @@ export class RangeManager {
     return {xrs, yrs}
   }
 
-  compute_initial(): RangeInfo | null {
+  compute_initial(warn: boolean = this.warn_initial_ranges): RangeInfo | null {
     // check for good values for ranges before setting initial range
     let good_vals = true
     const {x_ranges, y_ranges} = this.frame
@@ -224,7 +226,7 @@ export class RangeManager {
     if (good_vals) {
       return {xrs, yrs}
     } else {
-      if (this.warn_initial_ranges) {
+      if (warn) {
         logger.warn("could not set initial ranges")
       }
       return null
@@ -232,7 +234,7 @@ export class RangeManager {
   }
 
   protected _constrain_interval(rng: Range): Interval | null {
-    const old_interval = Math.abs(rng.end - rng.start)
+    const old_interval = abs(rng.end - rng.start)
     const min_interval = rng.min_interval ?? 0
     let max_interval = rng.max_interval ?? Infinity
 
@@ -240,11 +242,11 @@ export class RangeManager {
 
     if (rng.bounds != null) {
       if (isFinite(min_bound) && isFinite(max_bound)) {
-        max_interval = Math.min(max_interval, Math.abs(max_bound - min_bound))
+        max_interval = min(max_interval, abs(max_bound - min_bound))
       }
     }
 
-    const new_interval = clamp(old_interval, Math.min(min_interval, max_interval), max_interval)
+    const new_interval = clamp(old_interval, min(min_interval, max_interval), max_interval)
     if (new_interval == old_interval) {
       return null
     }
@@ -266,7 +268,7 @@ export class RangeManager {
     // Get weight needed to scale the diff of the range to honor interval limits
     let weight = 1.0
     for (const [rng, range_info] of range_state) {
-      weight = Math.min(weight, this._get_weight_to_constrain_interval(rng, range_info))
+      weight = min(weight, this._get_weight_to_constrain_interval(rng, range_info))
     }
     // Apply shared weight to all ranges
     if (weight < 1) {
@@ -299,8 +301,8 @@ export class RangeManager {
         // Make sure the "new_interval" isn't larger than the distance between the bounds, otherwise
         // the bound could be ignored, see issue #14568
         const new_interval = Math.min(
-          Math.abs(range_info.end - range_info.start),
-          Math.abs(max - min),
+          abs(range_info.end - range_info.start),
+          abs(max - min),
         )
         if (rng.is_reversed) {
           if (min > range_info.end) {
@@ -364,22 +366,22 @@ export class RangeManager {
     if (rng.bounds != null && rng.bounds != "auto") { // check `auto` for type-checking purpose
       const [min, max] = rng.bounds
       if (min != null && max != null) {
-        const max_interval2 = Math.abs(max - min)
+        const max_interval2 = abs(max - min)
         max_interval = max_interval != null ? Math.min(max_interval, max_interval2) : max_interval2
       }
     }
 
     let weight = 1.0
     if (min_interval != null || max_interval != null) {
-      const old_interval = Math.abs(rng.end - rng.start)
-      const new_interval = Math.abs(range_info.end - range_info.start)
+      const old_interval = abs(rng.end - rng.start)
+      const new_interval = abs(range_info.end - range_info.start)
       if (min_interval != null && min_interval > 0 && new_interval < min_interval) {
         weight = (old_interval - min_interval) / (old_interval - new_interval)
       }
       if (max_interval != null && max_interval > 0 && new_interval > max_interval) {
         weight = (max_interval - old_interval) / (new_interval - old_interval)
       }
-      weight = Math.max(0.0, Math.min(1.0, weight))
+      weight = max(0.0, min(1.0, weight))
     }
     return weight
   }

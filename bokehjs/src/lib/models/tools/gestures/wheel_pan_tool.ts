@@ -1,3 +1,4 @@
+import type {XYPlotView} from "../../plots/xy_plot_canvas"
 import {GestureTool, GestureToolView} from "./gesture_tool"
 import {Modifiers, satisfies_modifiers, print_modifiers} from "./common"
 import type {RangeState} from "../../plots/range_manager"
@@ -8,7 +9,9 @@ import {clamp} from "core/util/math"
 import {tool_icon_wheel_pan} from "styles/icons.css"
 import {update_ranges} from "./pan_tool"
 
-export class WheelPanToolView extends GestureToolView {
+const {abs} = Math
+
+export class WheelPanToolView extends GestureToolView<XYPlotView> {
   declare model: WheelPanTool
 
   override _scroll(ev: ScrollEvent): boolean {
@@ -45,7 +48,7 @@ export class WheelPanToolView extends GestureToolView {
 
     switch (this.model.dimension) {
       case "height": {
-        const sy_range = Math.abs(sy_high - sy_low)
+        const sy_range = abs(sy_high - sy_low)
         const sy0 = sy_low - sy_range * factor
         const sy1 = sy_high - sy_range * factor
         xrs = new Map()
@@ -53,7 +56,7 @@ export class WheelPanToolView extends GestureToolView {
         break
       }
       case "width": {
-        const sx_range = Math.abs(sx_high - sx_low)
+        const sx_range = abs(sx_high - sx_low)
         const sx0 = sx_low - sx_range * factor
         const sx1 = sx_high - sx_range * factor
         xrs = update_ranges(x_scales, sx0, sx1)

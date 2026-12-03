@@ -12,12 +12,12 @@ import type {Property} from "./properties"
 import {assert} from "./util/assert"
 import {unique_id} from "./util/string"
 import {keys, values, entries, extend, dict} from "./util/object"
-import {isObject, isIterable, isPlainObject, isArray, isFunction, isPrimitive} from "./util/types"
+import {isObject, isIterable, isPlainObject, isArray, isFunction, isPrimitive, isDict, isString} from "./util/types"
 import type {Serializable, Serializer, ObjectRep, ObjectRefRep, AnyVal} from "./serialization"
 import {serialize} from "./serialization"
 import type {Document} from "../document/document"
 import type {CallbackPolicy} from "../model"
-import type {DocumentEvent} from "../document/events"
+import type {Decoded, DocumentEvent} from "../document/events"
 import {DocumentEventBatch, ModelChangedEvent, ColumnsPatchedEvent, ColumnsStreamedEvent} from "../document/events"
 import type {Equatable} from "./util/eq"
 import {equals, Comparator} from "./util/eq"
@@ -427,7 +427,7 @@ export abstract class HasProps extends Signalable() implements Equatable, Printa
     const attributes: {[key: string]: AnyVal} = {}
     for (const prop of this) {
       const has_retained_ref = (() => {
-        if (!serializer.compact || !prop.may_have_refs || prop.is_unset) {
+        if (serializer.include_defaults || prop.dirty || !prop.syncable || !prop.may_have_refs || prop.is_unset) {
           return false
         }
         let retained = false
@@ -443,7 +443,7 @@ export abstract class HasProps extends Signalable() implements Equatable, Printa
         HasProps._value_record_references(prop.get_value(), collector, {recursive: false})
         return retained
       })()
-      if (prop.syncable && (serializer.include_defaults || prop.dirty || has_retained_ref) && !(prop.readonly && prop.is_unset)) {
+      if (prop.syncable && (serializer.include_defaults || prop.once || prop.dirty || has_retained_ref) && !(prop.readonly && prop.is_unset)) {
         const value = prop.get_value()
         attributes[prop.attr] = serializer.encode(Object.hasOwn(overrides, prop.attr) ? overrides[prop.attr] : value) as AnyVal
       }
@@ -583,17 +583,37 @@ export abstract class HasProps extends Signalable() implements Equatable, Printa
       if (!(prop instanceof p.VectorSpec || prop instanceof p.ScalarSpec)) {
         continue
       }
-      if (prop.is_unset) {
-        continue
+
+      // Callbacks are per spec: Signal.connect() deduplicates identical slots, so specs
+      // sharing an expression or transform would otherwise share a single connection.
+      const exprchange = () => this.exprchange.emit()
+      const transformchange = () => this.transformchange.emit()
+
+      // Follow the expression and transform of the current value of the spec,
+      // and move the listeners over when the value is replaced.
+      let connected: [Signal0<HasProps>, () => void][] = []
+      const bind = () => {
+        for (const [signal, slot] of connected) {
+          this.disconnect(signal, slot)
+        }
+        connected = []
+        if (prop.is_unset) {
+          return
+        }
+        const value = prop.get_value() as Scalar<unknown> | Vector<unknown>
+        if (value.transform != null) {
+          connected.push([value.transform.change, transformchange])
+        }
+        if (isExpr(value)) {
+          connected.push([value.expr.change, exprchange])
+        }
+        for (const [signal, slot] of connected) {
+          this.connect(signal, slot)
+        }
       }
 
-      const value = prop.get_value() as Scalar<unknown> | Vector<unknown>
-      if (value.transform != null) {
-        this.connect(value.transform.change, () => this.transformchange.emit())
-      }
-      if (isExpr(value)) {
-        this.connect(value.expr.change, () => this.exprchange.emit())
-      }
+      bind()
+      this.connect(prop.change, bind)
     }
   }
 
@@ -650,9 +670,7 @@ export abstract class HasProps extends Signalable() implements Equatable, Printa
     this._changing = true
 
     const cmp = new Comparator({no_fail: true})
-    for (const [prop, incoming] of changes) {
-      // Coerce once before equality so comparison and storage use the same value.
-      const value = prop.initialized && prop.kind.coerce != null ? prop.kind.coerce(incoming) : incoming
+    for (const [prop, value] of changes) {
       if (check_eq === false || prop.is_unset || !cmp.eq(prop.get_value(), value)) {
         prop.set_value(value)
         changed.add(prop)
@@ -685,8 +703,14 @@ export abstract class HasProps extends Signalable() implements Equatable, Printa
     return changed
   }
 
-  setv<T extends Attrs>(changed_attrs: Partial<T>, options: HasProps.SetOptions = {}): void {
-    const changes = entries(changed_attrs)
+  setv<T extends Attrs>(changed_attrs: Partial<T> | Map<string, unknown>, options: HasProps.SetOptions = {}): void {
+    // Normalize and validate the whole update before modifying any property.
+    const changes = entries(changed_attrs).map(([attr, incoming]) => {
+      const prop = this.property(attr)
+      const value = prop.initialized && prop.kind.coerce != null ? prop.kind.coerce(incoming) : incoming
+      prop.assert_writable(value)
+      return [attr, value] as const
+    })
 
     if (changes.length == 0) {
       return
@@ -697,7 +721,7 @@ export abstract class HasProps extends Signalable() implements Equatable, Printa
 
       for (const [attr, value] of changes) {
         const prop = this.properties[attr]
-        prop.set_value(prop.initialized && prop.kind.coerce != null ? prop.kind.coerce(value) : value)
+        prop.set_value(value)
       }
 
       return
@@ -884,7 +908,45 @@ export abstract class HasProps extends Signalable() implements Equatable, Printa
 
   private _resolve_properties(properties: string | Property<unknown> | readonly (string | Property<unknown>)[]): Property<unknown>[] {
     const items = isArray(properties) ? properties as (string | Property<unknown>)[] : [properties as string | Property<unknown>]
-    return items.map((property) => typeof property == "string" ? this.property(property) : property)
+    return items.map((property) => isString(property) ? this.property(property) : property)
+  }
+
+  // Map a data-event target to the properties whose queued assignments it affects.
+  _data_event_attributes(attr: string): readonly string[] {
+    return [attr]
+  }
+
+  // Subclasses can apply data events that target more than one property.
+  _apply_column_data_changed({attr, data, cols}: Decoded.ColumnDataChanged): void {
+    const prop = this.property(attr)
+    if (cols != null) {
+      const new_data = dict(data as Data)
+      const current_data = dict(this._column_data_property(attr).get_value())
+      for (const [name, column] of current_data) {
+        if (!new_data.has(name)) {
+          new_data.set(name, column)
+        }
+      }
+    }
+    this.setv({[prop.attr]: data}, {sync: false, check_eq: false})
+  }
+
+  _apply_columns_streamed({attr, data, rollover}: Decoded.ColumnsStreamed): void {
+    const prop = this._column_data_property(attr)
+    this.stream_to(prop, data as Data, rollover, {sync: false})
+  }
+
+  _apply_columns_patched({attr, patches}: Decoded.ColumnsPatched): void {
+    const prop = this._column_data_property(attr)
+    this.patch_to(prop, patches as PatchSet<unknown>, {sync: false})
+  }
+
+  protected _column_data_property(attr: string): Property<Data> {
+    const prop = this.property(attr)
+    if (!isDict(prop.get_value())) {
+      throw new Error(`expected a column-data dictionary for ${this.type}.${attr}`)
+    }
+    return prop as Property<Data>
   }
 
   stream_to(prop: Property<Data>, new_data: Data, rollover?: number, {sync}: {sync?: boolean} = {}): void {
@@ -920,6 +982,10 @@ function instantiate<T extends HasProps>(cls: HasPropsClass<T>, attrs: AttrsLike
   try {
     const instance = Reflect.construct(cls, [attrs]) as T
     assert(instance instanceof HasProps)
+    // Don't allow adding attributes that aren't properties or fields of models, which
+    // usually are mistakes, e.g. `div.txt = "..."` instead of `div.text = "..."`, that
+    // would be silently ignored otherwise. Use `Model.user_data` to store custom data.
+    Object.preventExtensions(instance)
     return instance
   } finally {
     const popped = construction_stack.pop()

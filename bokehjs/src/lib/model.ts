@@ -9,13 +9,13 @@ import {dict} from "./core/util/object"
 import type {Comparator} from "core/util/eq"
 import {equals} from "core/util/eq"
 import {logger} from "./core/logging"
-import {Signal} from "./core/signaling"
 import type {CallbackLike0} from "./core/util/callbacks"
 import {execute} from "./core/util/callbacks"
 import {SyncPolicyQueue} from "./core/util/sync_policy"
 import type {SyncPolicy, SyncPolicyKind} from "./core/util/sync_policy"
 import {KeyVal, Str, Float, List, Enum, Null, Or, Tuple} from "core/kinds"
 import type {Infer} from "core/kinds"
+import {Signal} from "./core/signaling"
 
 export type ModelSelector<T extends HasProps> = HasPropsClass<T> | string | {type: string}
 
@@ -48,6 +48,7 @@ export namespace Model {
   export type Attrs = p.AttrsOf<Props>
 
   export type Props = HasProps.Props & {
+    user_data: p.Property<DataModel | null>
     tags: p.Property<unknown[]>
     name: p.Property<string | null>
     syncable: p.Property<boolean>
@@ -93,7 +94,9 @@ export abstract class Model extends HasProps {
   }
 
   static {
-    this.define<Model.Props>(({Any, Unknown, Bool, Dict, List, Nullable, Set, Str}) => ({
+    this.define<Model.Props>(({Any, Bool, Dict, LazyRef, List, Nullable, Set, Str, Unknown}) => ({
+      // DataModel is declared below, so resolve its constructor when needed.
+      user_data:                      [ Nullable(LazyRef(() => DataModel)), null ],
       tags:                           [ List(Unknown), [] ],
       name:                           [ Nullable(Str), null ],
       _js_property_callbacks:         [ Dict(List(Any /*TODO*/)), {} ],
@@ -334,4 +337,13 @@ export abstract class Model extends HasProps {
   }
 }
 
-export abstract class DataModel extends Model {}
+export namespace DataModel {
+  export type Attrs = p.AttrsOf<Props>
+  export type Props = Model.Props
+}
+
+export interface DataModel extends DataModel.Attrs {}
+
+export abstract class DataModel extends Model {
+  declare properties: DataModel.Props
+}
