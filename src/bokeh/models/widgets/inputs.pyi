@@ -33,6 +33,8 @@ class ClearInput(ModelEvent):
 class _InputWidgetInit(_WidgetInit, total=False):
     title: str | HTML
     description: str | Tooltip | None
+    prefix: str | None
+    suffix: str | None
 
 class InputWidget(Widget):
     @abstractmethod
@@ -40,6 +42,8 @@ class InputWidget(Widget):
 
     title: str | HTML = ...
     description: str | Tooltip | None = ...
+    prefix: str | None = ...
+    suffix: str | None = ...
 
 class _FileInputInit(_InputWidgetInit, total=False):
     accept: str | list[str]
@@ -92,6 +96,7 @@ class Spinner(NumericInput):
     page_step_multiplier: float = ...
     wheel_wait: int | float = ...
 
+# {{{ TODO toggles.pyi
 class _ToggleInputInit(_WidgetInit, total=False):
     active: bool
     label: str
@@ -128,30 +133,29 @@ class _LightDarkInit(_SwitchInit, total=False):
 
 class LightDark(Switch):
     def __init__(self, **kwargs: Unpack[_LightDarkInit]) -> None: ...
+# }}}
 
 class _TextLikeInputInit(_InputWidgetInit, total=False):
     value: str
-    value_input: str
     placeholder: str
     max_length: int | None
 
 class TextLikeInput(InputWidget):
+    @abstractmethod
     def __init__(self, **kwargs: Unpack[_TextLikeInputInit]) -> None: ...
 
+    @property
+    def value_input(self) -> str: ...
+
     value: str = ...
-    value_input: str = ...
     placeholder: str = ...
     max_length: int | None = ...
 
 class _TextInputInit(_TextLikeInputInit, total=False):
-    prefix: str | None
-    suffix: str | None
+    ...
 
 class TextInput(TextLikeInput):
     def __init__(self, **kwargs: Unpack[_TextInputInit]) -> None: ...
-
-    prefix: str | None = ...
-    suffix: str | None = ...
 
 class _TextAreaInputInit(_TextLikeInputInit, total=False):
     cols: int
@@ -225,6 +229,7 @@ class _MultiChoiceInit(_InputWidgetInit, total=False):
     search_option_limit: int | None
     placeholder: str | None
     solid: bool
+    hide_selected: bool
 
 class MultiChoice(InputWidget):
     def __init__(self, **kwargs: Unpack[_MultiChoiceInit]) -> None: ...
@@ -237,6 +242,7 @@ class MultiChoice(InputWidget):
     search_option_limit: int | None = ...
     placeholder: str | None = ...
     solid: bool = ...
+    hide_selected: bool = ...
 
 class _ColorPickerInit(_InputWidgetInit, total=False):
     color: ColorHex

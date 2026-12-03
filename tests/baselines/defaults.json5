@@ -1674,6 +1674,7 @@
     axis_label_text_align: "left",
     axis_label_text_baseline: "bottom",
     axis_label_text_line_height: 1.2,
+    axis_label_correction_policy: "auto",
     axis_label_padding: 0,
     axis_label_border_radius: 0,
     axis_label_background_fill_color: null,
@@ -7872,6 +7873,8 @@
     __extends__: "Widget",
     title: "",
     description: null,
+    prefix: null,
+    suffix: null,
   },
   LightDark: {
     __extends__: "Switch",
@@ -7891,6 +7894,7 @@
     search_option_limit: null,
     placeholder: null,
     solid: true,
+    hide_selected: true,
   },
   MultiSelect: {
     __extends__: "InputWidget",
@@ -7950,8 +7954,6 @@
   },
   TextInput: {
     __extends__: "TextLikeInput",
-    prefix: null,
-    suffix: null,
   },
   TextLikeInput: {
     __extends__: "InputWidget",

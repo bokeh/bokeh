@@ -53,7 +53,7 @@ import type {Factor} from "@bokehjs/models/ranges/factor_range"
 import type {GlyphRendererWithSource} from "@bokehjs/models/renderers/glyph_renderer"
 
 import type {Color, Arrayable} from "@bokehjs/core/types"
-import type {LineDash, Location, OutputBackend} from "@bokehjs/core/enums"
+import type {CorrectionPolicy, LineDash, Location, OutputBackend} from "@bokehjs/core/enums"
 import {Anchor, MarkerType} from "@bokehjs/core/enums"
 import {subsets, tail} from "@bokehjs/core/util/iterator"
 import {isArray, isPlainObject} from "@bokehjs/core/util/types"
@@ -771,7 +771,8 @@ describe("Bug", () => {
       const {view} = await display(layout, [350, 250])
 
       const choices_view = view.owner.get_one(choices)
-      choices_view.choice_el.showDropdown()
+      choices_view.show_menu()
+      await choices_view.ready
     })
   })
 
@@ -795,7 +796,8 @@ describe("Bug", () => {
       await mounted.ready
 
       const choices_view = view.owner.get_one(choices)
-      choices_view.choice_el.showDropdown()
+      choices_view.show_menu()
+      await choices_view.ready
     })
   })
 
@@ -805,7 +807,8 @@ describe("Bug", () => {
       const choices = MultiChoice.create({options: columns, width: 75, width_policy: "fixed"})
 
       const {view} = await display(choices, [100, 200])
-      view.choice_el.showDropdown()
+      view.show_menu()
+      await view.ready
     })
   })
 
@@ -2950,20 +2953,23 @@ describe("Bug", () => {
       const input = MultiChoice.create({options: ["A", "B", "C", "D"], width: 200})
       const {view} = await display(input, [300, 200])
 
-      const input_el = view.choice_el.input.element
-      await mouse_click(input_el)
+      const option = (value: string) => {
+        const el = view.shadow_el.querySelector(`[data-value='${value}']`)
+        expect_not_null(el)
+        return el
+      }
 
-      const el_D = view.shadow_el.querySelector("[data-value='D']")
-      expect_not_null(el_D)
-      await mouse_down(el_D)
+      const search_el = view.shadow_el.querySelector("input")
+      expect_not_null(search_el)
+      await mouse_down(search_el)
+      await view.ready
 
-      const el_A = view.shadow_el.querySelector("[data-value='A']")
-      expect_not_null(el_A)
-      await mouse_down(el_A)
+      for (const value of ["D", "A", "B"]) {
+        await mouse_click(option(value))
+        await view.ready
+      }
 
-      const el_B = view.shadow_el.querySelector("[data-value='B']")
-      expect_not_null(el_B)
-      await mouse_down(el_B)
+      expect(input.value).to.be.equal(["D", "A", "B"])
     })
   })
 
@@ -2972,14 +2978,13 @@ describe("Bug", () => {
       const input = MultiChoice.create({options: ["A1", "B1", "B2", "B3", "C1", "C2"], search_option_limit: 2, width: 200})
       const {view} = await display(input, [300, 300])
 
-      const input_el = view.choice_el.input.element
-      await mouse_click(input_el)
-      input_el.value = "B" // Can't enter value with a synthetic event.
-      input_el.focus()
-      view.choice_el.input.isFocussed = true // Can't focus in headless.
+      const search_el = view.shadow_el.querySelector("input")
+      expect_not_null(search_el)
+      search_el.value = "B"
+      search_el.dispatchEvent(new Event("input"))
+      await view.ready
 
-      const init = {key: "B", code: "KeyB", keyCode: 66, shiftKey: true, bubbles: true, composed: true}
-      input_el.dispatchEvent(new KeyboardEvent("keyup", init))
+      expect(view.menu_items.value.map((item) => item.value)).to.be.equal(["B1", "B2"])
     })
   })
 
@@ -3642,9 +3647,10 @@ describe("Bug", () => {
     it("doesn't allow to correctly change active menu item with arrows in AutocompleteInput", async () => {
       const widget = AutocompleteInput.create({completions: ["aaa", "aab", "aac", "aad", "aae"], min_characters: 0})
       const {view} = await display(widget, [300, 200])
-      view.input_el.dispatchEvent(new FocusEvent("focusin"))
-      view.input_el.dispatchEvent(new KeyboardEvent("keyup", {key: "ArrowDown" satisfies Keys}))
-      view.input_el.dispatchEvent(new KeyboardEvent("keyup", {key: "ArrowDown" satisfies Keys}))
+      const input_el = view.shadow_el.querySelector("input")!
+      input_el.dispatchEvent(new FocusEvent("focusin"))
+      input_el.dispatchEvent(new KeyboardEvent("keyup", {key: "ArrowDown" satisfies Keys}))
+      input_el.dispatchEvent(new KeyboardEvent("keyup", {key: "ArrowDown" satisfies Keys}))
       await view.ready
     })
   })
@@ -5818,6 +5824,26 @@ describe("Bug", () => {
         stylesheets: [":host { width: 200px; height: 200px; }"],
       })
       await display(pane, [250, 250])
+    })
+  })
+
+  describe("in issue #12069", () => {
+    it("long axis labels can be misaligned", async () => {
+      const fruits = ["Strawberries with a multi\nline label", "Oranges", "Apples"]
+      const counts = [500, 600, 100]
+
+      function plot(axis_label_correction_policy: CorrectionPolicy) {
+        const title = `axis_label_correction_policy=${axis_label_correction_policy}`
+        const p = fig([300, 300], {toolbar_location: null, x_range: fruits, title})
+        p.vbar({x: fruits, top: counts, width: 0.9})
+        p.xaxis.major_label_orientation = 3.1415 / 4
+        p.xaxis.axis_label_correction_policy = axis_label_correction_policy
+        return p
+      }
+
+      const p1 = plot("never")
+      const p2 = plot("always")
+      await display(gridplot([[p1, p2]], {toolbar_location: "above"}))
     })
   })
 })

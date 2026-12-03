@@ -138,6 +138,7 @@ vermin = "*"
 bokeh_sampledata = ">=2026.3"
 pyarrow = ">=14.0"
 pyright = ">=1.1.414" # TypeForm (PEP 747) without experimental features
+ty = ">=1.0"
 requests-unixsocket = ">=0.3.0"
 
 # Packages intentionally omitted from the free-threaded environment because
@@ -192,6 +193,7 @@ urllib3 = "<2" # See https://github.com/bokeh/bokeh/issues/13152 and #13407.
 
 [feature.minimal-deps.pypi-dependencies]
 pyright = ">=1.1.414" # TypeForm (PEP 747) without experimental features
+ty = ">=1.0"
 requests-unixsocket = ">=0.3.0"
 
 [feature.downstream-deps]

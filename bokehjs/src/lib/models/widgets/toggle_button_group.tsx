@@ -13,6 +13,7 @@ import type {ReadonlySignal} from "@preact/signals"
 export abstract class ToggleButtonGroupView extends OrientedControlView {
   declare readonly model: ToggleButtonGroup
   declare readonly signals: p.SignalsOf<ToggleButtonGroup.Props>
+  declare readonly values: ToggleButtonGroup.Attrs
 
   override stylesheets(): StyleSheetLike[] {
     return [...super.stylesheets(), buttons_css.default]
@@ -21,7 +22,8 @@ export abstract class ToggleButtonGroupView extends OrientedControlView {
   readonly active_indices: ReadonlySignal<Set<number>>
 
   override component(): VNode {
-    const {orientation, labels, button_type, disabled} = this.signals
+    const {orientation, labels, button_type} = this.signals
+    const disabled = this.is_disabled.value
 
     const buttons = labels.value.map((label, i) => {
       return (

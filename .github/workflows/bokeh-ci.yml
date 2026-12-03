@@ -234,6 +234,11 @@ jobs:
         - name: Check library types with pyright
           run: |
             pyright --version && pyright
+        - name: Check library types with ty (informational)
+          continue-on-error: true
+          run: |
+            ty --version
+            ty check --output-format github
         - name: Check type completeness of public API with pyright
           run: |
             pixi run --locked --environment ${{ matrix.environment }} verify-types

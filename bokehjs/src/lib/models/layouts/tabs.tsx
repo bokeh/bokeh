@@ -157,7 +157,8 @@ export class TabsView extends LayoutDOMView {
   }
 
   override component(): VNode {
-    const {disabled, tabs_location, tabs} = this.values
+    const {tabs_location, tabs} = this.values
+    const disabled = this.is_disabled.value
     const active = this.normalized_active
 
     const location_cls = tabs_css[tabs_location]

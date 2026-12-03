@@ -33,7 +33,7 @@ import _pytest.config
 import _pytest.mark
 import _pytest.python
 import pytest
-from playwright.sync_api import (  # type: ignore[attr-defined]
+from playwright.sync_api import (
     TimeoutError as PlaywrightTimeoutError,
     sync_playwright,
 )
@@ -120,7 +120,7 @@ def examples_browser() -> Iterator[Any]:
     manager = sync_playwright().start()
     try:
         browser = manager.chromium.launch(args=_browser_args)
-        context = browser.new_context(  # type: ignore[attr-defined]
+        context = browser.new_context(
             device_scale_factor=1,
             viewport={"width": 2000, "height": 4000},
         )
