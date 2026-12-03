@@ -98,6 +98,7 @@ describe("default model resolver", () => {
       "ContourRenderer",
       "CoordinateMapping",
       "CopyTool",
+      "CrosshairAxisLabel",
       "CrosshairTool",
       "CumSum",
       "CustomAction",

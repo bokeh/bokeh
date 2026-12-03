@@ -1,7 +1,7 @@
 import {expect} from "#framework/assertions"
 import {display, fig} from "#framework/layouts"
 
-import {ColumnDataSource, CrosshairTool, MultiLine, GlyphRenderer, Range1d, FactorRange,
+import {AxisLabel, ColumnDataSource, CrosshairAxisLabel, CrosshairTool, MultiLine, GlyphRenderer, Range1d, FactorRange,
         LinearAxis, DatetimeAxis, CategoricalAxis,
         PrintfTickFormatter, IndexFilter, IndexedSubset} from "@bokehjs/models"
 import {AxisLabelController} from "@bokehjs/models/renderers/axis_label"
@@ -37,6 +37,8 @@ describe("Axis labels", () => {
     toggle()
     expect(crosshair.show_axis_labels).to.be.true
     expect(() => crosshair.add_axis_labels({template: "@name"})).to.throw()
+    expect(() => AxisLabel.create({axis: LinearAxis.create(), side: "right"})).to.throw()
+    expect(() => CrosshairAxisLabel.create({axis: LinearAxis.create(), side: "right"})).to.throw()
     // @ts-expect-error A crosshair supplies its own coordinate.
     expect(() => crosshair.add_axis_labels({at: "end"})).to.throw()
     // @ts-expect-error A crosshair has no source rows.
@@ -308,7 +310,7 @@ describe("Axis labels", () => {
     const axis = LinearAxis.create({formatter})
     plot.add_layout(axis, "below")
     const crosshair = CrosshairTool.create()
-    crosshair.add_axis_labels({axis, template: "cursor=$value"})
+    const readout = crosshair.add_axis_labels({axis, template: "cursor=$value"})
     plot.add_tools(crosshair)
     const {view} = await display(plot)
     const tool_view = view.owner.get_one(crosshair)
@@ -317,8 +319,19 @@ describe("Axis labels", () => {
     tool_view._move(event)
     const [el] = labels(view.canvas_view.overlays_el)
     expect(el.textContent).to.be.equal("cursor=2 u")
+    const svg = view.export("svg").canvas
+    expect([...svg.querySelectorAll("text")].some((node) => node.textContent == "cursor=2 u")).to.be.true
+    const [placed_x, placed_y] = el.dataset.axisLabelPlaced!.split(",").map(Number)
+    const png = view.export("png")
+    const ratio = png.pixel_ratio
+    const pixel = [...png.ctx.getImageData(round((placed_x + 2)*ratio), round((placed_y + 2)*ratio), 1, 1).data]
+    expect(pixel).to.be.equal([38, 55, 70, 255])
     expect(el.style.background).to.be.equal("rgb(38, 55, 70)")
     expect(parseFloat(el.style.top) > view.frame.bbox.bottom).to.be.true
+    crosshair.axis_labels[0].visible = false
+    expect(labels(view.canvas_view.overlays_el)).to.be.empty
+    crosshair.axis_labels[0].visible = true
+    expect(labels(view.canvas_view.overlays_el).map((label) => label.textContent)).to.be.equal(["cursor=2 u"])
     crosshair.show_axis_labels = false
     expect(labels(view.canvas_view.overlays_el)).to.be.empty
     crosshair.show_axis_labels = true
@@ -331,6 +344,13 @@ describe("Axis labels", () => {
     tool_view._move(event)
     crosshair.axis_labels = []
     expect(labels(view.canvas_view.overlays_el)).to.be.empty
+    await view.ready
+    expect(view.views.find_one(readout) == null).to.be.true
+
+    crosshair.add_axis_labels({axis, template: "new=$value"})
+    await view.ready
+    tool_view._move(event)
+    expect(labels(view.canvas_view.overlays_el).map((label) => label.textContent)).to.be.equal(["new=2.0 x"])
   })
 
   it("tracks the same midpoint as a marking and attached label on a single Line", async () => {
@@ -385,5 +405,59 @@ describe("Axis labels", () => {
     expect(drawn_c(svg).length).to.be.equal(1)
     expect([...svg.querySelectorAll("text")].filter((node) => node.textContent == "Axis C" &&
       node.getAttribute("fill") != "none").length).to.be.equal(1)
+  })
+
+  it("clears stale labels when the source becomes empty", async () => {
+    const source = ColumnDataSource.create({data: {xs: [[0, 1]], ys: [[1, 2]], name: ["A"]}})
+    const plot = fig([360, 260], {x_range: Range1d.create({start: 0, end: 2}),
+                                  y_range: Range1d.create({start: 0, end: 3})})
+    plot.multi_line({field: "xs"}, {field: "ys"}, {source})
+      .add_axis_labels({at: "end", side: "right", template: "@name"})
+    const {view} = await display(plot)
+    await view.ready
+    await Promise.resolve()
+    expect(labels(view.canvas_view.overlays_el).map((el) => el.textContent)).to.be.equal(["A"])
+
+    source.data = {xs: [], ys: [], name: []}
+    await view.ready
+    await Promise.resolve()
+    expect(labels(view.canvas_view.overlays_el)).to.be.empty
+  })
+
+  it("shrinks reserved space after shortening a label", async () => {
+    const source = ColumnDataSource.create({data: {xs: [[0, 1]], ys: [[1, 2]]}})
+    const plot = fig([360, 260], {x_range: Range1d.create({start: 0, end: 2}),
+                                  y_range: Range1d.create({start: 0, end: 3})})
+    const label = plot.multi_line({field: "xs"}, {field: "ys"}, {source})
+      .add_axis_labels({at: "end", side: "right", template: "A very long label"})
+    const {view} = await display(plot)
+    await view.ready
+    await Promise.resolve()
+    await view.ready
+    const wide = view.frame.bbox.right
+
+    label.template = "A"
+    await view.ready
+    await Promise.resolve()
+    await view.ready
+    expect(view.frame.bbox.right > wide).to.be.true
+  })
+
+  it("keeps a right-side toolbar clear of persistent labels", async () => {
+    const source = ColumnDataSource.create({data: {xs: [[0, 1]], ys: [[1, 2]]}})
+    const plot = fig([400, 260], {toolbar_location: "right",
+                                  x_range: Range1d.create({start: 0, end: 2}),
+                                  y_range: Range1d.create({start: 0, end: 3})})
+    plot.multi_line({field: "xs"}, {field: "ys"}, {source})
+      .add_axis_labels({at: "end", side: "right", template: "A long right-side label"})
+    const {view} = await display(plot)
+    await view.ready
+    await Promise.resolve()
+    await view.ready
+    const [label] = labels(view.canvas_view.overlays_el)
+    const toolbar = view.toolbar_panel
+    expect(toolbar).to.not.be.null
+    const [left, , width] = label.dataset.axisLabelPlaced!.split(",").map(Number)
+    expect(left + width <= toolbar!.bbox!.left).to.be.true
   })
 })

@@ -57,8 +57,8 @@ from .glyphs import (
 )
 from .misc.group_by import GroupBy
 from .ranges import Range
-from .renderers import AxisLabel, DataRenderer, GlyphRenderer
-from .renderers.attached_labels import AxisLabelStyleOptions
+from .renderers import CrosshairAxisLabel, DataRenderer, GlyphRenderer
+from .renderers.axis_label import AxisLabelStyleOptions
 from .ui.menus import Menu, _MenuInit
 from .ui.ui_element import UIElement, _UIElementInit
 
@@ -356,7 +356,7 @@ class _CrosshairToolInit(_InspectToolInit, total=False):
     line_color: Color
     line_alpha: Alpha
     line_width: float
-    axis_labels: Sequence[AxisLabel]
+    axis_labels: Sequence[CrosshairAxisLabel]
     show_axis_labels: bool
 
 class CrosshairTool(InspectTool):
@@ -367,10 +367,10 @@ class CrosshairTool(InspectTool):
     line_color: Color = ...
     line_alpha: Alpha = ...
     line_width: float = ...
-    axis_labels: list[AxisLabel] = ...
+    axis_labels: list[CrosshairAxisLabel] = ...
     show_axis_labels: bool = ...
     def add_axis_labels(self, *, axis: Axis | None = ..., side: Location | None = ...,
-        template: str = ..., **kwargs: Unpack[AxisLabelStyleOptions]) -> AxisLabel: ...
+        template: str = ..., **kwargs: Unpack[AxisLabelStyleOptions]) -> CrosshairAxisLabel: ...
 
 class _BoxZoomToolInit(_DragInit, total=False):
     dimensions: Dimensions | Auto

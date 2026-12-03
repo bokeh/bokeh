@@ -44,6 +44,7 @@ export function group_tools(tools: ToolLike<Tool>[], merge?: MergeFn,
           delete attrs[attr]
         }
       }
+
       const proto = tool.constructor.prototype
       let values = by_type.get(proto)
       if (values == null) {

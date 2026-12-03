@@ -587,6 +587,25 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
       const layouts: Layoutable[] = []
 
       for (const panel of panels) {
+        const has_toolbar = panel instanceof ToolbarPanel || isArray(panel) &&
+          panel.some((item) => item instanceof ToolbarPanel)
+        if (has_toolbar && !this.model.toolbar_inner) {
+          const depth = this._axis_label_depth(side)
+          const occupied = layouts.reduce((total, item) => {
+            const size = item.measure({width: 0, height: 0})
+            return total + (horizontal ? size.height : size.width)
+          }, 0)
+          const gap = max(0, depth - occupied)
+          if (gap > 0) {
+            const spacer = new NodeLayout()
+            if (horizontal) {
+              spacer.set_sizing({width_policy: "fixed", width: 0, height_policy: "fixed", height: gap})
+            } else {
+              spacer.set_sizing({width_policy: "fixed", width: gap, height_policy: "fixed", height: 0})
+            }
+            layouts.push(spacer)
+          }
+        }
         if (isArray(panel)) {
           const items = panel.map((subpanel) => {
             const item = set_layout(side, subpanel)
@@ -846,6 +865,16 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
 
   private readonly _axis_label_margins = new Map<object, {side: Side, depth: number}>()
 
+  private _axis_label_depth(side: Side): number {
+    let depth = 0
+    for (const margin of this._axis_label_margins.values()) {
+      if (margin.side == side) {
+        depth = max(depth, margin.depth)
+      }
+    }
+    return depth
+  }
+
   private _axis_label_border(): Margin {
     const min_border = this.model.min_border ?? 0
     const border: Margin = {
@@ -862,13 +891,7 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
   }
 
   private _update_axis_label_border(): void {
-    const previous = this.layout.min_border
-    const current = this._axis_label_border()
-    this.layout.min_border = current
-    if (previous.left != current.left || previous.right != current.right ||
-        previous.top != current.top || previous.bottom != current.bottom) {
-      this.request_layout(true)
-    }
+    this.invalidate_layout()
   }
 
   set_axis_label_margin(owner: object, side: Side, depth: number): void {
@@ -972,6 +995,11 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
     }
 
     this.r_after_render()
+  }
+
+  async refresh_tool_overlays(): Promise<void> {
+    await this._update_renderers()
+    this.request_repaint()
   }
 
   async build_renderer_views(): Promise<void> {

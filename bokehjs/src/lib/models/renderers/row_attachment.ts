@@ -13,6 +13,7 @@ export function selected_attachment_indices(parent: GlyphRendererView, rows: num
   if (rows == null) {
     return indices
   }
+  // Connected glyphs and LOD passes may bypass the renderer's attachment masks.
   const allowed = new Set(rows)
   const {indices_array} = parent.model.view
   return indices.filter((i) => allowed.has(indices_array[i]))
@@ -35,11 +36,13 @@ export abstract class RowAttachmentView extends GlyphAttachmentView {
     if (!this.is_active(glyph) || masked.count == masked.size) {
       return masked
     }
+
     // An offset label can cross the frame from any row in the IndexedSubset.
     const {rows} = this.model
     if (rows == null) {
       return Indices.all_set(masked.size)
     }
+
     const candidates = Indices.all_unset(masked.size)
     const {view} = this.parent.model
     for (const row of rows) {

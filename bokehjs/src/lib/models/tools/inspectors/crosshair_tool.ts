@@ -2,7 +2,7 @@ import type {XYPlotView} from "../../plots/xy_plot_canvas"
 import {InspectTool, InspectToolView} from "./inspect_tool"
 import type {Renderer} from "../../renderers/renderer"
 import {Span} from "../../annotations/span"
-import {AxisLabel, AxisLabelController} from "../../renderers/axis_label"
+import {CrosshairAxisLabel} from "../../renderers/axis_label"
 import {MenuItem} from "../../ui/menus"
 import type {MenuItemLike} from "../../ui/menus/menu"
 import type {Dimension} from "core/enums"
@@ -13,7 +13,8 @@ import type {Color} from "core/types"
 import {isArray} from "core/util/types"
 import {tool_icon_crosshair} from "styles/icons.css"
 
-type CrosshairAxisLabelOptions = Partial<Omit<AxisLabel.Attrs, "at" | "rows" | "color">> & {
+type CrosshairAxisLabelOptions = Partial<Omit<CrosshairAxisLabel.Attrs, keyof Renderer.Attrs>> & {
+  visible?: boolean
   at?: never
   rows?: never
   color?: never
@@ -23,23 +24,17 @@ export class CrosshairToolView extends InspectToolView<XYPlotView> {
   declare model: CrosshairTool
 
   protected _spans: Span[]
-  private readonly _axis_labels = new Map<AxisLabel, AxisLabelController>()
   private _cursor = {x: NaN, y: NaN}
+  private _shown_labels: CrosshairAxisLabel[] = []
 
   override get overlays(): Renderer[] {
-    return [...super.overlays, ...this._spans]
+    return [...super.overlays, ...this._spans, ...this.model.axis_labels]
   }
 
   override initialize(): void {
     super.initialize()
     this._update_overlays()
-  }
-
-  override remove(): void {
-    for (const [label] of this._axis_labels) {
-      this._remove_axis_label(label)
-    }
-    super.remove()
+    this._shown_labels = [...this.model.axis_labels]
   }
 
   override connect_signals(): void {
@@ -53,44 +48,27 @@ export class CrosshairToolView extends InspectToolView<XYPlotView> {
     // Tool views can also be built without a plot to inspect their overlays.
     const plot_view = this.parent as XYPlotView | null
     if (plot_view != null) {
-      this.on_change(this.model.properties.axis_labels, () => this._sync_axis_labels())
+      this.on_change(this.model.properties.axis_labels, async () => {
+        for (const label of this._shown_labels) {
+          if (!this.model.axis_labels.includes(label)) {
+            plot_view.views.find_one(label)?.set_cursor({x: NaN, y: NaN})
+          }
+        }
+        this._shown_labels = [...this.model.axis_labels]
+        await plot_view.refresh_tool_overlays()
+        this._render_axis_labels()
+      })
       this.on_change(this.model.properties.active, () => this._render_axis_labels())
       this.on_change(this.model.properties.show_axis_labels, () => this._render_axis_labels())
-      this.connect(plot_view.repainted, this._render_axis_labels)
-      this._sync_axis_labels()
-    }
-  }
-
-  private _sync_axis_labels(): void {
-    for (const [label] of this._axis_labels) {
-      if (!this.model.axis_labels.includes(label)) {
-        this._remove_axis_label(label)
-      }
-    }
-    for (const label of this.model.axis_labels) {
-      if (!this._axis_labels.has(label)) {
-        const controller = new AxisLabelController(label, this.plot_view, null)
-        this.connect(label.change, this._render_axis_labels)
-        this._axis_labels.set(label, controller)
-      }
-    }
-    this._render_axis_labels()
-  }
-
-  private _remove_axis_label(label: AxisLabel): void {
-    const controller = this._axis_labels.get(label)
-    if (controller != null) {
-      this.disconnect(label.change, this._render_axis_labels)
-      controller.remove()
-      this._axis_labels.delete(label)
     }
   }
 
   private _render_axis_labels(): void {
     const {x, y} = this._cursor
-    const records = this.model.active && this.model.show_axis_labels ? [{anchor: {x, y}, row: null, source: null}] : []
-    for (const controller of this._axis_labels.values()) {
-      controller.render(records, true)
+    const cursor = this.model.active && this.model.show_axis_labels ? {x, y} : {x: NaN, y: NaN}
+    for (const label of this.model.axis_labels) {
+      const view = this.plot_view.views.find_one(label)
+      view?.set_cursor(cursor)
     }
   }
 
@@ -199,7 +177,7 @@ export namespace CrosshairTool {
     line_color: p.Property<Color>
     line_width: p.Property<number>
     line_alpha: p.Property<number>
-    axis_labels: p.Property<AxisLabel[]>
+    axis_labels: p.Property<CrosshairAxisLabel[]>
     show_axis_labels: p.Property<boolean>
   }
 }
@@ -209,6 +187,7 @@ export interface CrosshairTool extends CrosshairTool.Attrs {}
 export class CrosshairTool extends InspectTool {
   declare properties: CrosshairTool.Props
   declare __view_type__: CrosshairToolView
+  private _axis_label_menu_item?: MenuItem
 
   static {
     this.prototype.default_view = CrosshairToolView
@@ -219,7 +198,7 @@ export class CrosshairTool extends InspectTool {
       line_color: [ Color, "black" ],
       line_width: [ Float, 1 ],
       line_alpha: [ Alpha, 1 ],
-      axis_labels: [ List(Ref(AxisLabel)), [] ],
+      axis_labels: [ List(Ref(CrosshairAxisLabel)), [] ],
       show_axis_labels: [ Bool, true ],
     }))
 
@@ -236,26 +215,21 @@ export class CrosshairTool extends InspectTool {
     if (this.axis_labels.length == 0) {
       return null
     }
-    return [MenuItem.create({
+    this._axis_label_menu_item ??= MenuItem.create({
       icon: `.${tool_icon_crosshair}`,
       label: "Show axis readouts",
       tooltip: "Show axis readouts",
       checked: () => this.show_axis_labels,
       action: () => this.show_axis_labels = !this.show_axis_labels,
-    })]
+    })
+    return [this._axis_label_menu_item]
   }
 
-  add_axis_labels(attrs: CrosshairAxisLabelOptions = {}): AxisLabel {
+  add_axis_labels(attrs: CrosshairAxisLabelOptions = {}): CrosshairAxisLabel {
     if ("at" in attrs || "rows" in attrs || "color" in attrs) {
       throw new Error("crosshair axis labels do not accept at, rows, or color")
     }
-    const label = AxisLabel.create({background_fill_color: "#263746", text_color: "white", padding: 4, ...attrs})
-    if (label.axis != null && label.side != null) {
-      throw new Error("axis and side are mutually exclusive")
-    }
-    if (/(?<!\\)@(?:\{[^{}]+\}|[\p{Letter}\p{Number}_]+)/u.test(label.template)) {
-      throw new Error("crosshair axis labels cannot use @field placeholders")
-    }
+    const label = CrosshairAxisLabel.create({background_fill_color: "#263746", text_color: "white", padding: 4, ...attrs})
     this.axis_labels = [...this.axis_labels, label]
     return label
   }

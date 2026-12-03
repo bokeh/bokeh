@@ -189,11 +189,12 @@ minimum clearance between the text box and the curve. See
 Axis labels and crosshair readouts
 ----------------------------------
 
-An :class:`~bokeh.models.AxisLabel` displays text projected onto an axis rule
-or frame edge. :meth:`~bokeh.models.GlyphRenderer.add_axis_labels` attaches it
-to a glyph anchor. :meth:`~bokeh.models.CrosshairTool.add_axis_labels` uses the
-cursor coordinate for a transient readout. Both helpers create and return the
-``AxisLabel`` model so you can update it later.
+An :class:`~bokeh.models.AxisLabel` displays text from a glyph anchor on an
+axis rule or frame edge. Create one with
+:meth:`~bokeh.models.GlyphRenderer.add_axis_labels`. For a transient cursor
+readout, :meth:`~bokeh.models.CrosshairTool.add_axis_labels` returns a
+:class:`~bokeh.models.CrosshairAxisLabel`. Both helpers return a model that
+you can update later.
 
 Set ``axis`` to target an axis rule, including one with a fixed location or an
 extra range. Set ``side`` to ``"left"``, ``"right"``, ``"above"``, or
@@ -201,7 +202,7 @@ extra range. Set ``side`` to ``"left"``, ``"right"``, ``"above"``, or
 An explicit axis supplies its scale and tick formatter. A frame side uses the
 renderer coordinate range and a matching axis formatter when available.
 
-``AxisLabel.template`` uses a plain-text subset of the
+The ``template`` property of either model uses a plain-text subset of the
 :ref:`HoverTool field syntax <ug_interaction_tools_formatting_tooltip_fields>`,
 with ``$value`` for the projected coordinate:
 
@@ -234,8 +235,9 @@ with ``$value`` for the projected coordinate:
 For a date readout, use ``template="$value{%F}"`` with
 ``formatters={"$value": "datetime"}``.
 Each renderer anchor retains its source row. For a path position on a single
-``Line``, the nearest source vertex provides that row. Use ``rows`` to limit
-which source rows receive labels.
+``Line``, the nearest source vertex provides that row. ``rows`` filters those
+source rows. If it excludes the vertex nearest a fractional anchor, that
+anchor has no label.
 Interpolated content remains text rather than HTML.
 
 .. note::
@@ -263,7 +265,8 @@ length, lists of fractions, and a source field containing a list per row.
 Persistent labels reserve space at the targeted frame side. Set
 ``avoid_overlap=True`` to move colliding boxes from the same AxisLabel along
 that edge. A label with no free position is hidden. The projected coordinate
-and displayed value stay fixed.
+and displayed value stay fixed. Each visible anchor creates a text box, so use
+``rows`` to limit labels on large sources.
 
 .. bokeh-plot:: __REPO__/examples/basic/annotations/axis_labels_line_ends.py
     :source-position: above
@@ -293,8 +296,8 @@ A crosshair supplies its coordinate automatically, so it does not accept
 Set ``inside=True`` to place a text box just inside the frame instead. Set an
 individual readout's ``visible`` property to control it from code. The
 crosshair toolbar menu changes ``show_axis_labels`` to show or hide all its
-readouts together. Individual ``AxisLabel.visible`` settings remain
-independent.
+readouts together. Individual ``CrosshairAxisLabel.visible`` settings remain
+independent. Visible readouts are included in plot exports.
 
 .. bokeh-plot:: __REPO__/examples/basic/annotations/axis_labels_crosshair.py
     :source-position: above

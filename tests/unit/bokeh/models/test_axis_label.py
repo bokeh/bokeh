@@ -11,7 +11,13 @@ import pytest
 from bokeh.core.properties import field
 from bokeh.core.validation import check_integrity
 from bokeh.document import Document
-from bokeh.models import AxisLabel, ColumnDataSource, CrosshairTool, ScatterMarking
+from bokeh.models import (
+    AxisLabel,
+    ColumnDataSource,
+    CrosshairAxisLabel,
+    CrosshairTool,
+    ScatterMarking,
+)
 from bokeh.plotting import figure
 
 
@@ -69,6 +75,7 @@ def test_crosshair_axis_labels_validate_before_attach() -> None:
     tool = CrosshairTool()
     readout = tool.add_axis_labels(axis=plot.xaxis, template="$value{%F}", formatters={"$value": "datetime"})
     assert tool.axis_labels == [readout]
+    assert isinstance(readout, CrosshairAxisLabel)
     assert readout.formatters == {"$value": "datetime"}
     for options in [dict(at="end"), dict(rows=[0]), dict(color=field("color")),
                     dict(template="@name"), dict(template="@{field name}")]:
@@ -76,6 +83,14 @@ def test_crosshair_axis_labels_validate_before_attach() -> None:
             tool.add_axis_labels(**options)
     assert tool.axis_labels == [readout]
     assert tool.add_axis_labels(template=r"\@literal \$value").template == r"\@literal \$value"
+
+    plot.add_tools(tool)
+    document = Document()
+    document.add_root(plot)
+    restored, = Document.from_json(document.to_json()).roots
+    restored_tool = next(item for item in restored.tools if isinstance(item, CrosshairTool))
+    assert isinstance(restored_tool.axis_labels[0], CrosshairAxisLabel)
+    assert restored_tool.axis_labels[0].axis is restored.xaxis
 
 
 def test_single_line_midpoint_accepts_marking_attached_label_and_axis_label() -> None:
@@ -98,5 +113,10 @@ def test_later_axis_label_changes_are_validated() -> None:
     label.side = "right"
     assert any(issue.name == "INVALID_PROPERTY_VALUE" for issue in check_integrity([label]).error)
 
-    tool = CrosshairTool(axis_labels=[AxisLabel(template="@name")])
-    assert any(issue.name == "INVALID_PROPERTY_VALUE" for issue in check_integrity([tool]).error)
+    readout = CrosshairAxisLabel()
+    readout.axis = plot.yaxis
+    readout.side = "right"
+    assert any(issue.name == "INVALID_PROPERTY_VALUE" for issue in check_integrity([readout]).error)
+    readout.side = None
+    readout.template = "@name"
+    assert any(issue.name == "INVALID_PROPERTY_VALUE" for issue in check_integrity([readout]).error)
