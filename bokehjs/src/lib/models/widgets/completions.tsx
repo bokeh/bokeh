@@ -27,23 +27,60 @@ export type FilterOptions = {
 }
 
 /**
- * Selects completions matching `term`, preserving their order.
+ * The part of a completion matching the typed text, as `[start, end)`.
  */
-export function filter_completions(completions: Iterable<string>, term: string, options: FilterOptions = {}): string[] {
-  const {case_sensitive=true, search_strategy="starts_with", max_completions=null} = options
+export type MatchRange = [start: number, end: number]
+
+/**
+ * Returns a function finding the part of a completion matching `term`, or
+ * `null` if the completion doesn't match.
+ */
+function matcher(term: string, options: FilterOptions): (text: string) => MatchRange | null {
+  const {case_sensitive=true, search_strategy="starts_with"} = options
 
   const normalize = case_sensitive ? (text: string) => text : (text: string) => text.toLowerCase()
-  const matches = (() => {
+  const find = (() => {
     switch (search_strategy) {
-      case "starts_with": return (text: string, value: string) => text.startsWith(value)
-      case "includes":    return (text: string, value: string) => text.includes(value)
+      case "starts_with": return (text: string, value: string) => text.startsWith(value) ? 0 : -1
+      case "includes":    return (text: string, value: string) => text.indexOf(value)
     }
   })()
 
   const normalized_term = normalize(term)
+  return (text: string) => {
+    const normalized_text = normalize(text)
+    const start = find(normalized_text, normalized_term)
+    if (start == -1) {
+      return null
+    } else if (normalized_text.length != text.length) {
+      // Changing case changed the length (e.g. of "İ"), so positions in the normalized
+      // text don't correspond to positions in the completion. It matches, but where
+      // isn't known.
+      return [0, 0]
+    } else {
+      return [start, start + normalized_term.length]
+    }
+  }
+}
+
+/**
+ * Finds the part of `text` matching `term`, given the same options as
+ * `filter_completions()`. Returns `null` if `text` doesn't match.
+ */
+export function match_completion(text: string, term: string, options: FilterOptions = {}): MatchRange | null {
+  return matcher(term, options)(text)
+}
+
+/**
+ * Selects completions matching `term`, preserving their order.
+ */
+export function filter_completions(completions: Iterable<string>, term: string, options: FilterOptions = {}): string[] {
+  const {max_completions=null} = options
+  const match = matcher(term, options)
+
   const selected = function* () {
     for (const text of completions) {
-      if (matches(normalize(text), normalized_term)) {
+      if (match(text) != null) {
         yield text
       }
     }
@@ -60,6 +97,8 @@ export function filter_completions(completions: Iterable<string>, term: string, 
  */
 export class CompletionList {
   readonly items = signal<string[]>([])
+  /** Finds the part of a completion to highlight, if any. */
+  readonly highlight = signal<((text: string) => MatchRange | null) | null>(null)
   readonly open = signal<boolean>(false)
   readonly hover_index = signal<number>(0)
 
@@ -81,8 +120,11 @@ export class CompletionList {
 
   /**
    * Replaces the offered completions and shows them, unless there are none.
+   * Optionally with a function finding the part of a completion to highlight,
+   * e.g. the typed text.
    */
-  update(items: string[]): void {
+  update(items: string[], highlight: ((text: string) => MatchRange | null) | null = null): void {
+    this.highlight.value = highlight
     if (!is_equal(items, this.items.peek())) {
       this.items.value = items
       this.hover_index.value = 0 // the hovered completion may be gone
@@ -139,6 +181,23 @@ export class CompletionList {
   }
 }
 
+/**
+ * A completion with its part matching the typed text marked.
+ */
+function CompletionText({text, range}: {text: string, range: MatchRange | null}): VNode {
+  if (range == null || range[0] == range[1]) {
+    return <>{text}</>
+  }
+  const [start, end] = range
+  return (
+    <>
+      {text.slice(0, start)}
+      <mark class={completions_css.completion_match}>{text.slice(start, end)}</mark>
+      {text.slice(end)}
+    </>
+  )
+}
+
 export type CompletionMenuProps = {
   list: CompletionList
   on_select: (text: string) => void
@@ -152,13 +211,15 @@ export type CompletionMenuProps = {
 }
 
 /**
- * A listbox of completions. Its owner has to provide `styles/dropdown.css`.
+ * A listbox of completions. Its owner has to provide `styles/dropdown.css`
+ * and `styles/completions.css`.
  */
 export function CompletionMenu(props: CompletionMenuProps): VNode {
   const {list, on_select} = props
   const items = list.items.value
   const hover_index = list.hover_index.value
   const open = list.open.value
+  const highlight = list.highlight.value
 
   // Keep the highlighted option visible when navigating with the keyboard. This
   // scrolls only the menu, unlike `scrollIntoView()`, which would also scroll its
@@ -202,7 +263,7 @@ export function CompletionMenu(props: CompletionMenuProps): VNode {
           class={cls(i == hover_index ? dropdown_css.active : null)}
           onClick={() => on_select(text)}
           onMouseOver={() => list.hover(i)}
-        >{text}</div>
+        ><CompletionText text={text} range={highlight?.(text) ?? null}/></div>
       ))}
     </DropPane>
   )
@@ -304,7 +365,9 @@ export function Combobox(props: ComboboxProps): VNode {
     if (!force && el.value.length < min_characters) {
       list.hide()
     } else {
-      list.update(filter_completions(completions, el.value, {case_sensitive, search_strategy, max_completions}))
+      const term = el.value
+      const options = {case_sensitive, search_strategy, max_completions}
+      list.update(filter_completions(completions, term, options), (text) => match_completion(text, term, options))
     }
   }
 

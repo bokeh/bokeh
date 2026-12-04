@@ -111,6 +111,19 @@ describe("AutocompleteInput", () => {
     expect(input_el.getAttribute("aria-expanded")).to.be.equal("true")
   })
 
+  it("should mark the typed text in completions", async () => {
+    const completions = ["apple", "pineapple", "grape"]
+    const obj = AutocompleteInput.create({completions, min_characters: 1, search_strategy: "includes"})
+    const {view} = await display(obj, [500, 300])
+    const {type} = typing(view)
+
+    await type("ap")
+    const options = [...view.shadow_el.querySelectorAll("[role=option]")]
+    expect(options.map((el) => el.textContent)).to.be.equal(["apple", "pineapple", "grape"])
+    expect(options.map((el) => el.querySelector("mark")?.textContent)).to.be.equal(["ap", "ap", "ap"])
+    expect(options.map((el) => el.querySelector("mark")?.previousSibling?.textContent ?? "")).to.be.equal(["", "pine", "gr"])
+  })
+
   it("should support dropdown_button", async () => {
     const completions = ["apple", "apricot", "avocado"]
     const obj = AutocompleteInput.create({completions})

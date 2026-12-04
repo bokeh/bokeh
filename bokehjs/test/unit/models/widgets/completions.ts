@@ -1,6 +1,6 @@
 import {expect} from "#framework/assertions"
 
-import {CompletionList, filter_completions} from "@bokehjs/models/widgets/completions"
+import {CompletionList, filter_completions, match_completion} from "@bokehjs/models/widgets/completions"
 
 describe("models/widgets/completions module", () => {
   describe("filter_completions()", () => {
@@ -26,6 +26,26 @@ describe("models/widgets/completions module", () => {
 
     it("should match everything with an empty term", () => {
       expect(filter_completions(completions, "")).to.be.equal(completions)
+    })
+  })
+
+  describe("match_completion()", () => {
+    it("should find the matching prefix", () => {
+      expect(match_completion("apricot", "apr")).to.be.equal([0, 3])
+      expect(match_completion("Apricot", "apr")).to.be.null
+      expect(match_completion("Apricot", "apr", {case_sensitive: false})).to.be.equal([0, 3])
+    })
+
+    it("should find the first matching substring with search_strategy='includes'", () => {
+      const options = {case_sensitive: false, search_strategy: "includes"} as const
+      expect(match_completion("Pineapple", "APP", options)).to.be.equal([4, 7])
+      expect(match_completion("Pineapple", "pear", options)).to.be.null
+    })
+
+    it("should match without a range when changing case changes the length", () => {
+      // "İ".toLowerCase() is "i̇", i.e. two code units
+      const options = {case_sensitive: false, search_strategy: "includes"} as const
+      expect(match_completion("İstanbul", "stan", options)).to.be.equal([0, 0])
     })
   })
 
