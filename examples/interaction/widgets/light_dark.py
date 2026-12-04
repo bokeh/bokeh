@@ -3,10 +3,10 @@
 .. bokeh-example-metadata::
     :title: Light and dark widget styles
     :keywords: light, dark
-    :apis: bokeh.models.AutocompleteInput, bokeh.models.Button, bokeh.models.CheckboxButtonGroup, bokeh.models.CheckboxGroup, bokeh.models.CustomJS
+    :apis: bokeh.models.LightDark, bokeh.models.Button, bokeh.models.CheckboxButtonGroup, bokeh.models.CheckboxGroup, bokeh.models.CustomJS
 '''
 
-from bokeh.io import show
+from bokeh.io import curdoc, show
 from bokeh.layouts import column, row
 from bokeh.models import (
     AutocompleteInput,
@@ -26,18 +26,20 @@ from bokeh.models import (
     Toggle,
 )
 
+doc = curdoc()
+
 light_dark = LightDark()
 text_scheme = TextInput(
     title="Current color scheme:",
-    value="auto",
+    value=doc.config.color_scheme,
     disabled=True,
 )
-light_dark.js_on_change(
-    "active",
+doc.config.js_on_change(
+    "color_scheme",
     CustomJS(
         args=dict(text_scheme=text_scheme),
         code="""
-    text_scheme.value = cb_obj.document.config.color_scheme
+    text_scheme.value = cb_obj.color_scheme
 """,
     ),
 )
@@ -72,11 +74,12 @@ w_columns = [
     column([w5, w6, w7, w8, w9, w10, w11, w12]),
 ]
 
-show(
-    row(
-        w_columns,
-        stylesheets=[
-            ":host { background-color: var(--background-color); color: var(--color);}",
-        ],
-    ),
+layout = row(
+    w_columns,
+    stylesheets=[
+        ":host { background-color: var(--background-color); color: var(--color);}",
+    ],
 )
+doc.add_root(layout)
+
+show(layout)

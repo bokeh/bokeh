@@ -72,7 +72,7 @@ export namespace Accessible {
     }
   `
 
-  const light_dark = LightDark.create({active: true, stylesheets: [switch_style]})
+  const light_dark = LightDark.create({stylesheets: [switch_style]})
 
   const button_style = `
     .bk-btn {
@@ -291,6 +291,7 @@ export namespace Accessible {
   })
 
   const doc = new Bokeh.Document()
+  doc.config.color_scheme = "light"
   doc.add_root(layout)
 
   const div = document.getElementById("dashboard")!

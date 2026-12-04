@@ -1,75 +1,165 @@
-import {Switch, SwitchView} from "./switch"
+import {Widget, WidgetView} from "./widget"
+import {IconLike} from "../common/kinds"
+import {LightDarkControl} from "core/enums"
+import type {ColorScheme} from "core/enums"
+import {UIComponent} from "core/vdom"
+import type {VNode} from "core/vdom"
+import {SwitchControl} from "ui/switch"
+import type {SwitchState} from "ui/switch"
+import {next_scheme} from "core/util/color_scheme"
+import type {StyleSheetLike} from "core/stylesheets"
 import type * as p from "core/properties"
+import * as icons_css from "styles/icons.css"
+import * as switch_css from "styles/widgets/switch.css"
+import * as light_dark_css from "styles/light_dark.css"
 
-export class LightDarkView extends SwitchView {
-  declare model: LightDark
+import {signal} from "@preact/signals"
+
+export type SchemeOption = {
+  scheme: ColorScheme
+  icon: IconLike | null
+  label: string
+}
+
+export class LightDarkView extends WidgetView {
+  declare readonly model: LightDark
+  declare readonly signals: p.SignalsOf<LightDark.Props>
+  declare readonly values: LightDark.Attrs
+
+  /**
+   * The color scheme of the document, or `null` if this widget isn't
+   * attached to a document.
+   */
+  protected readonly _scheme = signal<ColorScheme | null>(null)
+
+  override stylesheets(): StyleSheetLike[] {
+    return [...super.stylesheets(), icons_css.default, switch_css.default, light_dark_css.default]
+  }
 
   override connect_signals(): void {
     super.connect_signals()
 
-    const {active} = this.model.properties
-    this.on_change(active, () => this._update_scheme())
-
     const {document} = this.model
     if (document != null) {
-      const {color_scheme} = document.config.properties
-      this.on_change(color_scheme, () => this._update_active_from_config())
+      const {config} = document
+      this._scheme.value = config.color_scheme
+      this.on_change(config.properties.color_scheme, () => {
+        this._scheme.value = config.color_scheme
+      })
     }
   }
 
-  override render(): void {
-    super.render()
-    if (this.model.active == null) {
-      this._update_active_from_config()
-    } else {
-      this._update_scheme()
-    }
+  /**
+   * Current color scheme of the document, i.e. the source of truth.
+   */
+  get scheme(): ColorScheme | null {
+    return this._scheme.value
   }
 
-  protected _update_scheme(): void {
-    const {active, document} = this.model
-    if (document != null) {
-      const is_system = active === null
-      const scheme = !is_system && active ? "light" : is_system ? "system" : "dark"
+  /**
+   * Sets the color scheme of the document, unless this widget is disabled.
+   */
+  change_scheme(scheme: ColorScheme): void {
+    const {document} = this.model
+    if (document != null && !this.is_disabled.peek()) {
       document.config.color_scheme = scheme
     }
   }
 
-  protected _update_active_from_config(): void {
-    const {document} = this.model
-    if (document != null) {
-      this.model.active = (() => {
-        switch (document.config.color_scheme) {
-          case "light": return true
-          case "dark": return false
-          default: return null
-        }
-      })()
+  get options(): SchemeOption[] {
+    const {light_icon, dark_icon, system_icon, light_label, dark_label, system_label} = this.values
+    return [
+      {scheme: "light", icon: light_icon, label: light_label},
+      {scheme: "dark", icon: dark_icon, label: dark_label},
+      {scheme: "system", icon: system_icon, label: system_label},
+    ]
+  }
+
+  get show_icons(): boolean {
+    const {show_icons} = this.values
+    return show_icons == "auto" ? true : show_icons
+  }
+
+  get show_labels(): boolean {
+    const {control, show_labels} = this.values
+    if (show_labels == "auto") {
+      switch (control) {
+        case "switch": return false
+      }
+    } else {
+      return show_labels
     }
+  }
+
+  override component(): VNode {
+    switch (this.values.control) {
+      case "switch": return this._switch_component()
+    }
+  }
+
+  protected _switch_component(): VNode {
+    const scheme = this.scheme ?? "system"
+    const disabled = this.is_disabled.value || this.scheme == null
+    const option = this.options.find((option) => option.scheme == scheme)!
+
+    const state: SwitchState = (() => {
+      switch (scheme) {
+        case "light":  return true
+        case "dark":   return false
+        case "system": return null
+      }
+    })()
+
+    const icon = this.show_icons ? option.icon : null
+    const label = this.show_labels ? <span class={light_dark_css.label}>{option.label}</span> : null
+    return (
+      <UIComponent
+        parent={this.resolved_props}
+        {...SwitchControl.host_attrs(state, disabled)}
+        aria-label={option.label}
+        title={option.label}>
+        <SwitchControl icon={icon} on_toggle={() => this.change_scheme(next_scheme(scheme))}></SwitchControl>
+        {label}
+      </UIComponent>
+    )
   }
 }
 
 export namespace LightDark {
   export type Attrs = p.AttrsOf<Props>
 
-  export type Props = Switch.Props
+  export type Props = Widget.Props & {
+    control: p.Property<LightDarkControl>
+    show_icons: p.Property<boolean | "auto">
+    show_labels: p.Property<boolean | "auto">
+    light_icon: p.Property<IconLike | null>
+    dark_icon: p.Property<IconLike | null>
+    system_icon: p.Property<IconLike | null>
+    light_label: p.Property<string>
+    dark_label: p.Property<string>
+    system_label: p.Property<string>
+  }
 }
 
 export interface LightDark extends LightDark.Attrs {}
 
-export class LightDark extends Switch {
+export class LightDark extends Widget {
   declare properties: LightDark.Props
   declare __view_type__: LightDarkView
 
   static {
     this.prototype.default_view = LightDarkView
 
-    this.override<LightDark.Props>({
-      active: null,
-      on_icon: "light_theme",
-      off_icon: "dark_theme",
-      indeterminate_icon: "system_theme",
-      tri_state: true,
-    })
+    this.define<LightDark.Props>(({Bool, Str, Or, Auto, Nullable}) => ({
+      control:      [ LightDarkControl, "switch" ],
+      show_icons:   [ Or(Bool, Auto), "auto" ],
+      show_labels:  [ Or(Bool, Auto), "auto" ],
+      light_icon:   [ Nullable(IconLike), "light_theme" ],
+      dark_icon:    [ Nullable(IconLike), "dark_theme" ],
+      system_icon:  [ Nullable(IconLike), "system_theme" ],
+      light_label:  [ Str, "Light" ],
+      dark_label:   [ Str, "Dark" ],
+      system_label: [ Str, "System" ],
+    }))
   }
 }

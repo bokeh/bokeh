@@ -4,8 +4,10 @@ import {expect, expect_not_null} from "#framework/assertions"
 
 import {range} from "@bokehjs/core/util/array"
 import {ButtonType} from "@bokehjs/core/enums"
+import type {ColorScheme} from "@bokehjs/core/enums"
 import type {Color} from "@bokehjs/core/types"
 
+import {Document} from "@bokehjs/document"
 import {HTML} from "@bokehjs/models/dom"
 import {ColumnDataSource, Row} from "@bokehjs/models"
 import {Tooltip} from "@bokehjs/models/ui/tooltip"
@@ -968,8 +970,15 @@ describe("Widgets", () => {
   })
 
   describe("should support LightDark widget", () => {
-    it("with active=false and widgets following a dark color scheme", async () => {
-      const light_dark = LightDark.create({active: false})
+    async function display_with(layout: Row, color_scheme: ColorScheme) {
+      const doc = new Document()
+      doc.config.color_scheme = color_scheme
+      doc.add_root(layout)
+      return display(doc, [540, 350])
+    }
+
+    it("with color_scheme=dark and widgets following a dark color scheme", async () => {
+      const light_dark = LightDark.create()
       const w0 = Button.create({label: "Button"})
       const w1 = Toggle.create({label: "Toggle"})
       const w2 = Dropdown.create({label: "Dropdown"})
@@ -991,11 +1000,11 @@ describe("Widgets", () => {
         column([w5, w6, w7, w8, w9, w10, w11, w12]),
       ]
       const layout = Row.create({children: w_columns})
-      await display(layout, [540, 350])
+      await display_with(layout, "dark")
     })
 
-    it("with active=false and widgets following a dark color scheme inside a layout with a stylesheet", async () => {
-      const light_dark = LightDark.create({active: false})
+    it("with color_scheme=dark and widgets following a dark color scheme inside a layout with a stylesheet", async () => {
+      const light_dark = LightDark.create()
       const w0 = Button.create({label: "Button"})
       const w1 = Toggle.create({label: "Toggle"})
       const w2 = Dropdown.create({label: "Dropdown"})
@@ -1017,11 +1026,11 @@ describe("Widgets", () => {
         column([w5, w6, w7, w8, w9, w10, w11, w12]),
       ]
       const layout = Row.create({children: w_columns, stylesheets: [":host { background-color: var(--background-color); }"]})
-      await display(layout, [540, 350])
+      await display_with(layout, "dark")
     })
 
-    it("with active=true and widgets following a light color scheme", async () => {
-      const light_dark = LightDark.create({active: true})
+    it("with color_scheme=light and widgets following a light color scheme", async () => {
+      const light_dark = LightDark.create()
       const w0 = Button.create({label: "Button"})
       const w1 = Toggle.create({label: "Toggle"})
       const w2 = Dropdown.create({label: "Dropdown"})
@@ -1043,11 +1052,11 @@ describe("Widgets", () => {
         column([w5, w6, w7, w8, w9, w10, w11, w12]),
       ]
       const layout = Row.create({children: w_columns})
-      await display(layout, [540, 350])
+      await display_with(layout, "light")
     })
 
-    it("with active=null and widgets following the system color scheme", async () => {
-      const light_dark = LightDark.create({active: null})
+    it("with color_scheme=system and widgets following the system color scheme", async () => {
+      const light_dark = LightDark.create()
       const w0 = Button.create({label: "Button"})
       const w1 = Toggle.create({label: "Toggle"})
       const w2 = Dropdown.create({label: "Dropdown"})
@@ -1069,7 +1078,7 @@ describe("Widgets", () => {
         column([w5, w6, w7, w8, w9, w10, w11, w12]),
       ]
       const layout = Row.create({children: w_columns})
-      await display(layout, [540, 350])
+      await display_with(layout, "system")
     })
   })
 })

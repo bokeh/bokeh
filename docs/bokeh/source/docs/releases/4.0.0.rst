@@ -516,6 +516,17 @@ API changes
   so ``Document.config.color_scheme`` now defaults to ``"system"``. Replace
   ``color_scheme = "auto"`` with ``color_scheme = "system"`` and
   ``ColorScheme.auto`` with ``ColorScheme.system``.
+* ``LightDark`` is now a standalone widget, not a subclass of ``Switch``, and
+  it doesn't have its own state. It displays and updates the document's color
+  scheme (``Document.config.color_scheme``), which is the source of truth.
+  Properties ``active``, ``label``, ``tri_state``, ``on_icon``, ``off_icon``
+  and ``indeterminate_icon`` were removed. Set the initial color scheme with
+  ``doc.config.color_scheme = "light"`` in place of ``LightDark(active=True)``,
+  and react to changes with ``doc.config.on_change("color_scheme", ...)`` in
+  place of ``light_dark.on_change("active", ...)``. Icons are configured with
+  ``light_icon``, ``dark_icon`` and ``system_icon``, and their visibility with
+  ``show_icons``. Labels of color schemes can be shown with ``show_labels``
+  and configured with ``light_label``, ``dark_label`` and ``system_label``.
 
 Bug fixes
 ---------

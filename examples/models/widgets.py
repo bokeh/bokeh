@@ -233,7 +233,7 @@ This is an <b>on</b> or <b>off</b> style of widget.
 Right click on the widget to display the context menu.
 """), position="right"))
 
-light_dark = w.LightDark(active=True)
+light_dark = w.LightDark()
 
 progress = w.Progress(value=0, min=0, max=179, label="Processing item @{index} of @{total} (@{percent}%)", width_policy="max")
 progress_disabled = w.Progress(value=30, min=0, max=100, disabled=True, width_policy="max")
@@ -394,6 +394,7 @@ regarding this topic.
 """), position="top", attachment="below", target=ByCSS("body"), closable=True, visible=True)
 
 doc = Document()
+doc.config.color_scheme = "light"
 doc.add_root(widgets)
 doc.add_root(dialog)
 doc.add_root(tooltip_0)
