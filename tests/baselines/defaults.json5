@@ -159,7 +159,7 @@
       name: "Notifications",
       attributes: {},
     },
-    color_scheme: "auto",
+    color_scheme: "system",
   },
   DataModel: {
     __extends__: "Model",
