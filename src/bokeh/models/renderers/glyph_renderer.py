@@ -27,7 +27,7 @@ from typing import TYPE_CHECKING, Any, Literal
 
 import numpy as np
 
-from bokeh.core.property.vectorization import Field
+from bokeh.core.property.vectorization import Expr, Field, Value
 
 from ...core.enums import Anchor
 from ...core.property.auto import Auto
@@ -269,9 +269,16 @@ class GlyphRenderer(DataRenderer):
         if isinstance(glyph, (HBar, VBar, MultiLine, Segment, Bezier, Arc, Wedge, AnnularWedge)):
             allowed += ("start", "end")
 
-        fractional = isinstance(attachment.at, (int, float)) and not isinstance(attachment.at, bool)
-        if not (fractional and isinstance(glyph, (MultiLine, Segment, Bezier, Arc, Wedge, AnnularWedge))) and attachment.at not in allowed:
-            raise ValueError(f"{operation}() does not support at={attachment.at!r} for {glyph_name}.")
+        path = isinstance(glyph, (MultiLine, Segment, Bezier, Arc, Wedge, AnnularWedge))
+        at = attachment.at
+        if isinstance(at, (Field, Expr)):
+            if not path:
+                raise ValueError(f"{operation}() does not support at={at!r} for {glyph_name}.")
+        else:
+            at = at.value if isinstance(at, Value) else at
+            fractional = isinstance(at, (int, float)) and not isinstance(at, bool)
+            if not (fractional and path) and at not in allowed:
+                raise ValueError(f"{operation}() does not support at={at!r} for {glyph_name}.")
 
         self.attachments.append(attachment)
 

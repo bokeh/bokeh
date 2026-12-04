@@ -8,6 +8,12 @@ import {Nullable} from "core/kinds"
 import type {VisualUniforms} from "core/visuals/visual"
 import {Indices} from "core/types"
 
+class AttachmentAnchorSpec extends p.DataSpec<AttachmentAnchor> {
+  override valid(value: unknown): boolean {
+    return AttachmentAnchor.valid(value)
+  }
+}
+
 export abstract class RowAttachmentView extends GlyphAttachmentView {
   declare model: RowAttachment
 
@@ -70,7 +76,7 @@ export namespace RowAttachment {
 
   export type Props = GlyphAttachment.Props & {
     visible: p.Property<boolean>
-    at: p.Property<AttachmentAnchor>
+    at: AttachmentAnchorSpec
     rows: p.Property<number[] | null>
   }
 }
@@ -83,7 +89,7 @@ export abstract class RowAttachment extends GlyphAttachment {
   static {
     this.define<RowAttachment.Props>(({Bool, Int, List, NonNegative}) => ({
       visible: [Bool, true],
-      at: [AttachmentAnchor, "auto"],
+      at: [AttachmentAnchorSpec, "auto"],
       rows: [Nullable(List(NonNegative(Int))), null],
     }))
   }
