@@ -11,10 +11,10 @@ import {Uniform} from "core/uniforms"
 import {Indices as IndexSet} from "core/types"
 import {every, minmax2} from "core/util/arrayable"
 import {dict} from "core/util/object"
-import {unzip} from "core/util/array"
+import {sorted, unzip} from "core/util/array"
 import {interleave_coordinates, ring_center, ring_ranges} from "core/util/polygon"
 import {isArrayable, isPlainObject} from "core/util/types"
-import {assert} from "core/util/assert"
+import {assert, AssertionError} from "core/util/assert"
 import {is_equal} from "core/util/eq"
 import {build_view} from "core/build_views"
 import {LineVector, FillVector, HatchVector} from "core/property_mixins"
@@ -144,14 +144,26 @@ export class GeometryView extends GlyphView {
     }
     const parent = this.renderer
     const points = await build_view(Scatter.create({x: {field: "x"}, y: {field: "y"}}), {parent})
-    this._components.push({view: points, source: ColumnDataSource.create(), data: {data: {}, rows: []},
-                           paths: (i, screen) => [{x: [screen ? points.sx[i] : points.x[i]], y: [screen ? points.sy[i] : points.y[i]]}]})
+    this._components.push({
+      view: points,
+      source: ColumnDataSource.create(),
+      data: {data: {}, rows: []},
+      paths: (i, screen) => [{x: [screen ? points.sx[i] : points.x[i]], y: [screen ? points.sy[i] : points.y[i]]}],
+    })
     const lines = await build_view(MultiLine.create({xs: {field: "xs"}, ys: {field: "ys"}}), {parent})
-    this._components.push({view: lines, source: ColumnDataSource.create(), data: {data: {}, rows: []},
-                           paths: (i, screen) => [{x: (screen ? lines.sxs : lines.xs).get(i), y: (screen ? lines.sys : lines.ys).get(i)}]})
+    this._components.push({
+      view: lines,
+      source: ColumnDataSource.create(),
+      data: {data: {}, rows: []},
+      paths: (i, screen) => [{x: (screen ? lines.sxs : lines.xs).get(i), y: (screen ? lines.sys : lines.ys).get(i)}],
+    })
     const polygons = await build_view(polygon_glyph(), {parent})
-    this._components.push({view: polygons, source: ColumnDataSource.create(), data: {data: {}, rows: []},
-                           paths: (i, screen) => screen ? polygons.screen_paths(i) : polygons.data_rings(i)})
+    this._components.push({
+      view: polygons,
+      source: ColumnDataSource.create(),
+      data: {data: {}, rows: []},
+      paths: (i, screen) => screen ? polygons.screen_paths(i) : polygons.data_rings(i),
+    })
   }
 
   override remove(): void {
@@ -175,7 +187,9 @@ export class GeometryView extends GlyphView {
 
   private _uniform(name: string): Uniform<unknown> {
     const value = this[name as keyof this]
-    assert(value instanceof Uniform, `expected a materialized '${name}' specification`)
+    if (!(value instanceof Uniform)) {
+      throw new AssertionError(`expected a materialized '${name}' specification`)
+    }
     return value
   }
 
@@ -356,15 +370,17 @@ export class GeometryView extends GlyphView {
         }
       }
     }
-    return Selection.create({indices: [...indices].sort((a, b) => a - b)})
+    return Selection.create({indices: sorted(indices)})
   }
 
   protected override _hit_poly(geometry: HitTestPoly): Selection {
     const xs = this.renderer.xscale.v_invert(geometry.sx)
     const ys = this.renderer.yscale.v_invert(geometry.sy)
     const [x0, x1, y0, y1] = minmax2(xs, ys)
-    return Selection.create({indices: hittest.hit_test_polygon_vertices(
-      this.index.indices({x0, x1, y0, y1}), geometry, (i) => this._paths(i, true))})
+    const indices = hittest.hit_test_polygon_vertices(
+      this.index.indices({x0, x1, y0, y1}), geometry, (i) => this._paths(i, true),
+    )
+    return Selection.create({indices})
   }
 
   protected override _hit_rect(geometry: HitTestRect): Selection {

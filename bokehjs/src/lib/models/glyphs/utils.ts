@@ -12,12 +12,14 @@ const {abs, max, min} = Math
 export function index_paths(index: SpatialIndex, paths: Iterable<{x: Arrayable<number>, y: Arrayable<number>}>): void {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
   for (const {x, y} of paths) {
-    for (let i = 0; i < x.length; i++) {
-      if (isFinite(x[i]) && isFinite(y[i])) {
-        x0 = min(x0, x[i])
-        y0 = min(y0, y[i])
-        x1 = max(x1, x[i])
-        y1 = max(y1, y[i])
+    for (let i = 0, n = x.length; i < n; i++) {
+      const xi = x[i]
+      const yi = y[i]
+      if (isFinite(xi) && isFinite(yi)) {
+        x0 = min(x0, xi)
+        y0 = min(y0, yi)
+        x1 = max(x1, xi)
+        y1 = max(y1, yi)
       }
     }
   }
