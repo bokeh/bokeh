@@ -977,6 +977,23 @@ describe("Widgets", () => {
       return display(doc, [540, 350])
     }
 
+    describe("with control=toggle", () => {
+      for (const color_scheme of ["light", "dark", "system"] as const) {
+        it(`and color_scheme=${color_scheme}`, async () => {
+          const toggles = [
+            LightDark.create({control: "toggle"}),
+            LightDark.create({control: "toggle", show_labels: true}),
+            LightDark.create({control: "toggle", show_icons: false, show_labels: true}),
+            LightDark.create({control: "toggle", disabled: true}),
+          ]
+          const doc = new Document()
+          doc.config.color_scheme = color_scheme
+          doc.add_root(Row.create({children: toggles, stylesheets: [":host { background-color: var(--background-color); }"]}))
+          await display(doc, [300, 60])
+        })
+      }
+    })
+
     it("with color_scheme=dark and widgets following a dark color scheme", async () => {
       const light_dark = LightDark.create()
       const w0 = Button.create({label: "Button"})

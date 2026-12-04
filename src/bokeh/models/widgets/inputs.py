@@ -51,6 +51,8 @@ from ...core.property.primitive import (
 from ...core.property.readonly import Readonly
 from ...core.property.required import Required
 from ...core.property_aliases import IconLike
+from ...core.validation import error
+from ...core.validation.errors import LIGHT_DARK_WITHOUT_ICONS_AND_LABELS
 from ...events import ModelEvent
 from ..dom import HTML
 from ..formatters import TickFormatter
@@ -351,6 +353,8 @@ class LightDark(Widget):
     Supported controls:
 
     * ``"switch"`` - a switch with three positions
+    * ``"toggle"`` - a single button showing the current color scheme, which
+      advances to the next one when clicked
     """)
 
     show_icons = Either(Bool, Auto, default="auto", help="""
@@ -362,7 +366,9 @@ class LightDark(Widget):
     show_labels = Either(Bool, Auto, default="auto", help="""
     Whether to show labels of color schemes.
 
-    If ``"auto"``, then labels aren't shown by the ``"switch"`` control.
+    If ``"auto"``, then labels aren't shown by the ``"switch"`` and
+    ``"toggle"`` controls. Labels are used as accessible names and tooltips
+    when they aren't shown.
     """)
 
     light_icon = Nullable(IconLike, default="light_theme", help="""
@@ -388,6 +394,12 @@ class LightDark(Widget):
     system_label = String(default="System", help="""
     The label of the system color scheme.
     """)
+
+    @error(LIGHT_DARK_WITHOUT_ICONS_AND_LABELS)
+    def _check_icons_and_labels(self) -> str | None:
+        if self.control != "switch" and self.show_icons is False and self.show_labels is False:
+            return f"{self!s} with control={self.control!r}"
+        return None
 
 class TextLikeInput(InputWidget):
     ''' Base class for text-like input widgets.

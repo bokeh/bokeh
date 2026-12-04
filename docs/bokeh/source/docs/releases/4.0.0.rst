@@ -527,6 +527,8 @@ API changes
   ``light_icon``, ``dark_icon`` and ``system_icon``, and their visibility with
   ``show_icons``. Labels of color schemes can be shown with ``show_labels``
   and configured with ``light_label``, ``dark_label`` and ``system_label``.
+  The control used is selected with ``control``, either ``"switch"`` (the
+  default) or ``"toggle"`` (a single button showing the current color scheme).
 
 Bug fixes
 ---------
