@@ -13,7 +13,7 @@ describe("DatetimeRangePicker", () => {
   async function display_picker(attrs: Partial<DatetimeRangePicker.Attrs> = {}) {
     const picker = DatetimeRangePicker.create({inline: true, min_date, max_date, ...attrs})
     const {view} = await display(picker, [500, 600])
-    return {picker, view: view as DatetimeRangePickerView}
+    return {picker, view}
   }
 
   function rows(view: DatetimeRangePickerView): {label: string | null, fields: HTMLInputElement[]}[] {
