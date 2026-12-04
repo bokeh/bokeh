@@ -4,7 +4,7 @@ import {GraphDataSource} from "../sources/graph_data_source"
 import type {IndexedDataSource} from "../sources/indexed_data_source"
 import type {GlyphRendererWithSource} from "./glyph_renderer"
 import {GlyphRenderer} from "./glyph_renderer"
-import {GlyphView} from "../glyphs/glyph"
+import {GlyphView, supports_path_marking} from "../glyphs/glyph"
 import {LayoutProvider} from "../graphs/layout_provider"
 import {GraphHitTestPolicy, NodesOnly} from "../graphs/graph_hit_test_policy"
 import type * as p from "core/properties"
@@ -22,6 +22,14 @@ import {Segment} from "../glyphs/segment"
 import {Bezier} from "../glyphs/bezier"
 import {Patches} from "../glyphs/patches"
 import type {AttachedLabels} from "./attached_labels"
+import {ScatterView} from "../glyphs/scatter"
+import {CircleView} from "../glyphs/circle"
+import {NormalHead} from "../annotations/arrow_head"
+import {ScatterMarking} from "../graphics/scatter_marking"
+import {path_length} from "../glyphs/marked_path"
+import type {PathSegment} from "../glyphs/marked_path"
+
+const {sqrt} = Math
 
 type EdgeGlyph = MultiLine | Patches | Segment | Bezier
 type NodeRenderer = GlyphRendererWithSource<XYGlyph, IndexedDataSource>
@@ -32,6 +40,78 @@ export class GraphRendererView extends DataRendererView {
 
   edge_view: GlyphRendererView
   node_view: GlyphRendererView
+
+  node_boundary_inset(i: number, endpoint: "start" | "end", segments: PathSegment[]): number {
+    const node = this.node_view.glyph
+    if (!(node instanceof ScatterView) && !(node instanceof CircleView)) {
+      return 0
+    }
+    const edges = this.model.data_source.edges.get_field(endpoint == "start" ? "start" : "end")
+    if (edges == null || segments.length == 0) {
+      return 0
+    }
+    const edge_index = this.model.edge_renderer.view.indices_array[i]
+    const id = edges[edge_index]
+    const source_index = this.model.data_source.node_index(id)
+    if (source_index == null) {
+      return 0
+    }
+    const {indices_map} = this.node_view.model.view
+    if (!indices_map.has_subset_index(source_index)) {
+      return 0
+    }
+    const node_index = indices_map.get_subset_index(source_index)
+    if (node instanceof ScatterView && (node.marker as typeof node.marker | undefined)?.get(node_index) != "circle") {
+      return 0
+    }
+    const x = (node.sx as typeof node.sx | undefined)?.[node_index]
+    const y = (node.sy as typeof node.sy | undefined)?.[node_index]
+    const shape_radius = (() => {
+      if (node instanceof ScatterView) {
+        const size = (node.size as typeof node.size | undefined)?.get(node_index)
+        return size == null ? null : size/2
+      } else {
+        return (node.sradius as typeof node.sradius | undefined)?.[node_index] ?? null
+      }
+    })()
+    const radius = shape_radius == null ? null : shape_radius +
+      (node.visuals.line.doit ? node.line_width.get(node_index)/2 : 0)
+    if (x == null || y == null || radius == null) {
+      return 0
+    }
+    if (!isFinite(x + y + radius) || radius <= 0) {
+      return 0
+    }
+    let distance = 0
+    const ordered = endpoint == "start" ? segments : [...segments].reverse()
+    for (const segment of ordered) {
+      const sx0 = endpoint == "start" ? segment.sx0 : segment.sx1
+      const sy0 = endpoint == "start" ? segment.sy0 : segment.sy1
+      const sx1 = endpoint == "start" ? segment.sx1 : segment.sx0
+      const sy1 = endpoint == "start" ? segment.sy1 : segment.sy0
+      const dx = sx1 - sx0
+      const dy = sy1 - sy0
+      const a = dx*dx + dy*dy
+      const b = 2*((sx0 - x)*dx + (sy0 - y)*dy)
+      const c = (sx0 - x)**2 + (sy0 - y)**2 - radius**2
+      if (c > 0) {
+        return 0
+      }
+      const discriminant = b*b - 4*a*c
+      if (discriminant >= 0) {
+        const t = (-b + sqrt(discriminant))/(2*a)
+        if (t >= 0 && t <= 1) {
+          return distance + t*segment.length
+        }
+      }
+      distance += segment.length
+    }
+    return distance
+  }
+
+  node_boundaries_overlap(i: number, segments: PathSegment[], gap: number): boolean {
+    return this.node_boundary_inset(i, "start", segments) + this.node_boundary_inset(i, "end", segments) + 2*gap >= path_length(segments)
+  }
 
   get glyph_view(): GlyphView {
     return this.node_view.glyph
@@ -45,12 +125,15 @@ export class GraphRendererView extends DataRendererView {
     await super.lazy_initialize()
     this.apply_coordinates()
     const {edge_renderer, node_renderer} = this.model
-    this.edge_view = await build_view(edge_renderer, {parent: this})
     this.node_view = await build_view(node_renderer, {parent: this})
+    this.edge_view = await build_view(edge_renderer, {parent: this})
   }
 
   override connect_signals(): void {
     super.connect_signals()
+
+    this.connect(this.model.data_source.nodes.change, () => this.edge_view.request_paint())
+    this.connect(this.model.data_source.nodes.data_changed, () => this.edge_view.request_paint())
 
     this.connect(this.model.layout_provider.change, () => {
       this.apply_coordinates()
@@ -167,6 +250,7 @@ export namespace GraphRenderer {
     edge_renderer: p.Property<EdgeRenderer>
     selection_policy: p.Property<GraphHitTestPolicy>
     inspection_policy: p.Property<GraphHitTestPolicy>
+    directed: p.Property<boolean>
   }
 }
 
@@ -223,18 +307,31 @@ export class GraphRenderer extends DataRenderer {
     if (edge_renderer.data_source != data_source.edges) {
       throw new Error("GraphRenderer edge_renderer and data_source must use the same edge source")
     }
+    if (this.directed && !supports_path_marking(edge_renderer.glyph)) {
+      throw new Error("GraphRenderer directed edges require a path edge glyph")
+    }
+    if (this.directed && supports_path_marking(edge_renderer.glyph) &&
+        !edge_renderer.glyph.path_markings.some((placement) => placement.node_boundary != "none")) {
+      const edge = edge_renderer as GlyphRenderer<MultiLine>
+      const start = edge.add_path_marking(ScatterMarking.create({size: 0}), {at: "start", inset: 0})
+      start.node_boundary = "start"
+      const end = edge.add_path_marking(NormalHead.create({size: 12, line_color: null,
+                                                           inherit_visuals: ["fill_color", "fill_alpha"]}), {at: "end", inset: 0})
+      end.node_boundary = "end"
+    }
   }
 
   static {
     this.prototype.default_view = GraphRendererView
 
-    this.define<GraphRenderer.Props>(({Ref}) => ({
+    this.define<GraphRenderer.Props>(({Bool, Ref}) => ({
       data_source:       [ Ref(GraphDataSource), undefined, {readonly: true} ],
       layout_provider:   [ Ref(LayoutProvider) ],
       node_renderer:     [ Ref(GlyphRenderer<XYGlyph>), undefined, {readonly: true} ],
       edge_renderer:     [ Ref(GlyphRenderer<EdgeGlyph>), undefined, {readonly: true} ],
       selection_policy:  [ Ref(GraphHitTestPolicy), () => NodesOnly.create() ],
       inspection_policy: [ Ref(GraphHitTestPolicy), () => NodesOnly.create() ],
+      directed: [Bool, false],
     }))
   }
 

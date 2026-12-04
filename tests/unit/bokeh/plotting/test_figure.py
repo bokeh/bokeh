@@ -24,16 +24,19 @@ from bokeh.models import (
     BoxZoomTool,
     Circle,
     ColumnDataSource,
+    GraphDataSource,
     HoverTool,
     LassoSelectTool,
     Legend,
     LinearAxis,
     LogScale,
     Menu,
+    MultiLine,
     PanTool,
     ResetTool,
     Scatter,
     Stack,
+    StaticLayoutProvider,
     Title,
 )
 
@@ -86,6 +89,89 @@ class Test_figure:
     def test_quiver_rejects_mismatched_vectors(self) -> None:
         with pytest.raises(ValueError, match="equally sized one-dimensional arrays"):
             bpf.figure().quiver([1], [2], [3, 4], [5])
+    def test_networkx_graph_entry_point(self, nx) -> None:
+        p = bpf.figure()
+        positions = {"a": (0, 0), "b": (1, 0)}
+        network = nx.DiGraph([("a", "b")])
+        network.nodes["a"]["size"] = 20
+        network.nodes["b"]["size"] = 40
+
+        source = GraphDataSource.from_networkx(network)
+        graph = p.graph(source, layout=positions, node_size="size", edge_gap=2,
+                        edge_line_color="navy")
+        assert p.renderers == [graph]
+        assert graph.data_source is source
+        assert source.directed is True
+        assert graph.directed is True
+        assert graph.node_renderer.glyph.size == "size"
+        assert graph.edge_renderer.glyph.line_color == "navy"
+        assert [marking.inset for marking in graph.edge_renderer.glyph.path_markings] == [2, 2]
+
+        undirected = p.graph(GraphDataSource.from_networkx(nx.Graph([("a", "b")])), layout=positions)
+        assert undirected.directed is False
+        assert undirected in p.renderers
+        assert p.graph(GraphDataSource.from_networkx(network, directed=False), layout=positions).directed is False
+
+    def test_networkx_graph_layout_is_computed_separately(self, nx) -> None:
+        p = bpf.figure()
+        network = nx.DiGraph([("a", "b")])
+        graph = p.graph(GraphDataSource.from_networkx(network), layout=nx.circular_layout(network, scale=2))
+        assert graph.layout_provider.graph_layout["a"][0] == pytest.approx(2)
+
+    def test_graph_requires_source_and_layout(self) -> None:
+        with pytest.raises(TypeError, match="source must be a GraphDataSource"):
+            bpf.figure().graph(["a", "b"], layout={"a": (0, 0)})
+        with pytest.raises(TypeError, match="layout"):
+            bpf.figure().graph(GraphDataSource(nodes=["a"]))
+        with pytest.raises(TypeError, match="set directed on GraphDataSource"):
+            bpf.figure().graph(GraphDataSource(nodes=["a"]), layout={"a": (0, 0)}, directed=True)
+
+    def test_directed_record_graph(self) -> None:
+        p = bpf.figure()
+        graph = p.graph(GraphDataSource.from_records(["a", "b"], [("a", "b")], directed=True),
+                        layout=StaticLayoutProvider(graph_layout={"a": (0, 0), "b": (1, 0)}),
+                        node_size=32, edge_gap=2)
+        assert graph in p.renderers
+        assert [marking.node_boundary for marking in graph.edge_renderer.glyph.path_markings] == ["start", "end"]
+        assert [marking.inset for marking in graph.edge_renderer.glyph.path_markings] == [2, 2]
+
+    def test_directed_graph_with_non_circular_nodes_is_untrimmed(self) -> None:
+        p = bpf.figure()
+        graph = p.graph(GraphDataSource.from_records(["a", "b"], [("a", "b")], directed=True),
+                        layout=StaticLayoutProvider(graph_layout={"a": (0, 0), "b": (1, 0)}),
+                        node_marker="square", node_size=32)
+        markings = graph.edge_renderer.glyph.path_markings
+        assert [marking.node_boundary for marking in markings] == ["start", "end"]
+
+    def test_directed_graph_with_node_size_field(self) -> None:
+        p = bpf.figure()
+        graph = p.graph(GraphDataSource.from_records(dict(index=["a", "b"], size=[20, 40]),
+                                                     dict(start=["a"], end=["b"]), directed=True),
+                        layout=StaticLayoutProvider(graph_layout={"a": (0, 0), "b": (1, 0)}),
+                        node_size="size")
+        assert graph.node_renderer.glyph.size == "size"
+        assert graph.directed is True
+
+    def test_graph_preserves_model_visual_defaults(self) -> None:
+        p = bpf.figure()
+        layout = StaticLayoutProvider(graph_layout={"a": (0, 0), "b": (1, 0)})
+        source = GraphDataSource.from_records(["a", "b"], [("a", "b")], directed=True)
+        graph = p.graph(source, layout=layout)
+        assert "fill_color" not in graph.node_renderer.glyph._property_values
+        assert "line_color" not in graph.edge_renderer.glyph._property_values
+        assert isinstance(graph.node_renderer.muted_glyph, Scatter)
+        assert isinstance(graph.edge_renderer.muted_glyph, MultiLine)
+
+        styled = p.graph(source, layout=layout,
+                         node_fill_color="red", edge_line_color="blue")
+        assert styled.node_renderer.glyph.fill_color == "red"
+        assert styled.edge_renderer.glyph.line_color == "blue"
+
+    def test_graph_rejects_node_size_for_circle(self) -> None:
+        source = GraphDataSource.from_records(["a", "b"], [("a", "b")])
+        with pytest.raises(ValueError, match="node_size requires a Scatter"):
+            bpf.figure().graph(source, layout={"a": (0, 0), "b": (1, 0)},
+                               node_radius=0.2, node_size=20)
 
     def test_init(self) -> None:
         f0 = bpf.figure(x_axis_type="linear")

@@ -66,6 +66,52 @@ class TestGraphRenderer:
         assert isinstance(edges.glyph, MultiLine)
         assert edges.data_source.data == {"start": [], "end": []}
 
+    def test_add_directed_edges_uses_node_diameter_and_state_visuals(self) -> None:
+        renderer = bmr.GraphRenderer()
+        edge = renderer.edge_renderer
+        edge.selection_glyph = edge.glyph.clone(line_color="orange")
+
+        renderer.add_directed_edges(gap=2)
+
+        for glyph in (edge.glyph, edge.selection_glyph):
+            start, end = glyph.path_markings
+            assert start.positions == "start"
+            assert end.positions == "end"
+            assert start.inset == end.inset == 2
+            assert start.node_boundary == "start"
+            assert end.node_boundary == "end"
+            assert end.marking.inherit_visuals == ["fill_color", "fill_alpha"]
+
+    def test_add_directed_edges_rejects_invalid_geometry(self) -> None:
+        renderer = bmr.GraphRenderer()
+        with pytest.raises(ValueError, match="gap must be nonnegative"):
+            renderer.add_directed_edges(gap=-1)
+        assert renderer.edge_renderer.glyph.path_markings == []
+
+    def test_record_backed_directed_constructor(self) -> None:
+        source = GraphDataSource(nodes=RecordDataSource(records=[{"index": "a"}, {"index": "b"}]),
+                                 edges=RecordDataSource(records=[{"start": "a", "end": "b"}]))
+        renderer = bmr.GraphRenderer(data_source=source,
+                                     layout_provider=StaticLayoutProvider(graph_layout={"a": (0, 0), "b": (1, 0)}),
+                                     directed=True, node_size=24)
+        assert renderer.node_renderer.glyph.size == 24
+        assert [marking.node_boundary for marking in renderer.edge_renderer.glyph.path_markings] == ["start", "end"]
+
+        document = Document()
+        document.add_root(renderer)
+        restored, = Document.from_json(document.to_json()).roots
+        assert restored.directed is True
+        assert [marking.node_boundary for marking in restored.edge_renderer.glyph.path_markings] == ["start", "end"]
+
+    def test_other_node_glyph_gets_head_without_trimming(self) -> None:
+        nodes = ColumnDataSource(data=dict(index=["a", "b"]))
+        renderer = bmr.GraphRenderer(
+            node_renderer=bmr.GlyphRenderer(data_source=nodes, glyph=Circle(radius=0.2)),
+            directed=True,
+        )
+        markings = renderer.edge_renderer.glyph.path_markings
+        assert [marking.node_boundary for marking in markings] == ["start", "end"]
+
     def test_init_from_graph_data_source(self) -> None:
         nodes = RecordDataSource(records=[{"index": "a"}, {"index": "b"}])
         edges = RecordDataSource(records=[{"start": "a", "end": "b"}])
@@ -74,6 +120,14 @@ class TestGraphRenderer:
 
         assert renderer.node_renderer.data_source is nodes
         assert renderer.edge_renderer.data_source is edges
+
+    def test_infers_direction_from_graph_data_source(self) -> None:
+        source = GraphDataSource.from_records(["a", "b"], [("a", "b")], directed=True)
+        renderer = bmr.GraphRenderer(data_source=source)
+
+        assert renderer.directed is True
+        assert [marking.node_boundary for marking in renderer.edge_renderer.glyph.path_markings] == ["start", "end"]
+        assert bmr.GraphRenderer(data_source=source, directed=False).directed is False
 
     @pytest.mark.parametrize("compact", [False, True])
     def test_serializes_coupled_graph_properties(self, compact: bool, monkeypatch: pytest.MonkeyPatch) -> None:

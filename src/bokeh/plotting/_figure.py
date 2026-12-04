@@ -14,6 +14,7 @@ from typing import (
     TYPE_CHECKING,
     Any,
     Literal,
+    Mapping,
     cast,
 )
 
@@ -47,7 +48,6 @@ from ..models import (
     ColumnDataSource,
     CoordinateMapping,
     DataRange1d,
-    GraphRenderer,
     LayoutProvider,
     Range,
     Scale,
@@ -55,6 +55,8 @@ from ..models import (
     XYPlot,
 )
 from ..models.dom import Template
+from ..models.renderers import GraphRenderer
+from ..models.sources import GraphDataSource
 from ..models.tools import (
     Drag,
     GestureTool,
@@ -64,7 +66,7 @@ from ..models.tools import (
 )
 from ..transform import linear_cmap
 from ..util.options import Options
-from ._graph import get_graph_kwargs
+from ._graph import make_graph_renderer
 from ._plot import get_range, get_scale, process_axis_and_grid
 from ._stack import double_stack, single_stack
 from ._tools import process_active_tools, process_tools_arg
@@ -83,7 +85,6 @@ if TYPE_CHECKING:
     )
     from ..models.renderers.contour_renderer import ContourRenderer
     from ..models.renderers.glyph_renderer import GlyphRenderer
-    from ..models.sources import GraphEdges, GraphNodes
     from ..util.datatypes import SequenceLike
 
 #-----------------------------------------------------------------------------
@@ -672,24 +673,30 @@ class figure(XYPlot, GlyphAPI):
         '''
         return self._line_stack(stackers, "y", **kw)
 
-    def graph(self, node_source: GraphNodes, edge_source: GraphEdges, layout_provider: LayoutProvider, **kwargs):
-        ''' Creates a network graph using the given node, edge and layout provider.
+    def graph(self, source: GraphDataSource, *, layout: LayoutProvider | Mapping[Any, Any],
+            edge_gap: float = 0, **kwargs: Any) -> GraphRenderer:
+        ''' Add a graph data source to this plot.
+
+        Directed sources get arrowheads. Edges are trimmed for circular
+        ``Scatter`` and ``Circle`` nodes, including vectorized sizes and
+        data-unit radii. Other node shapes get arrowheads without trimming.
 
         Args:
-            node_source : An indexed source, mapping, dataframe, or sequence of
-                node identifiers or records.
+            source (:class:`~bokeh.models.GraphDataSource`) : Node and edge records.
 
-            edge_source : An indexed source, mapping, dataframe, or sequence of
-                edge tuples or records.
+            layout : A ``LayoutProvider`` or mapping of node identifiers to
+                two-dimensional positions.
 
-            layout_provider (:class:`~bokeh.models.graphs.LayoutProvider`) : a ``LayoutProvider`` instance to
-                provide the graph coordinates in Cartesian space.
+            edge_gap : Gap in screen pixels for trimmed edge ends.
 
-            **kwargs: |line properties| and |fill properties|
+            **kwargs: ``node_`` and ``edge_`` glyph properties and graph renderer options.
 
         '''
-        kw = get_graph_kwargs(node_source, edge_source, **kwargs)
-        graph_renderer = GraphRenderer(layout_provider=layout_provider, **kw)
+        if not isinstance(source, GraphDataSource):
+            raise TypeError("source must be a GraphDataSource")
+        if "directed" in kwargs:
+            raise TypeError("set directed on GraphDataSource, not figure.graph()")
+        graph_renderer = make_graph_renderer(source, layout, edge_gap=edge_gap, **kwargs)
         self.renderers.append(graph_renderer)
         return graph_renderer
 

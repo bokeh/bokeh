@@ -146,7 +146,8 @@ def make_glyph(glyphclass: type[Glyph], kws: Attrs, extra: Attrs | None) -> Glyp
     kws.update(extra)
     return glyphclass(**kws)
 
-def pop_visuals(glyphclass: type[Glyph], props: Attrs, *, prefix: str = "", defaults: Attrs = {}, override_defaults: Attrs = {}) -> Attrs:
+def pop_visuals(glyphclass: type[Glyph], props: Attrs, *, prefix: str = "", defaults: Attrs = {},
+                override_defaults: Attrs = {}, use_model_defaults: bool = False) -> Attrs:
     """
     Applies basic cascading logic to deduce properties for a glyph.
 
@@ -191,12 +192,14 @@ def pop_visuals(glyphclass: type[Glyph], props: Attrs, *, prefix: str = "", defa
     """
     defaults = defaults.copy()
     override_defaults = override_defaults.copy()
-    defaults.setdefault('text_color', 'black')
-    defaults.setdefault('hatch_color', 'black')
+    if not use_model_defaults:
+        defaults.setdefault('text_color', 'black')
+        defaults.setdefault('hatch_color', 'black')
 
     trait_defaults: Attrs = {}
-    trait_defaults.setdefault('color', get_default_color())
-    trait_defaults.setdefault('alpha', 1.0)
+    if not use_model_defaults:
+        trait_defaults.setdefault('color', get_default_color())
+        trait_defaults.setdefault('alpha', 1.0)
 
     result: Attrs = {}
     traits: set[str] = set()

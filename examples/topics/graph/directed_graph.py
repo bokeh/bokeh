@@ -3,7 +3,7 @@
 .. bokeh-example-metadata::
     :title: Arrowheads on resizable nodes
     :keywords: graph, directed, arrows, node size, slider, CustomJS
-    :apis: bokeh.models.GraphRenderer, bokeh.models.GlyphRenderer.add_path_marking, bokeh.models.CustomJS
+    :apis: bokeh.models.GraphRenderer, bokeh.models.CustomJS
     :refs: :ref:`ug_topics_graph`, :ref:`ug_basic_annotations_arrows`
     :gallery: Curved directed edges with arrowheads just outside the rims of enlarged nodes.
 
@@ -16,7 +16,6 @@ from bokeh.models import (
     LabelSet,
     MultiLine,
     NodesAndLinkedEdges,
-    NormalHead,
     Scatter,
     Slider,
     StaticLayoutProvider,
@@ -58,19 +57,12 @@ graph.node_renderer.selection_glyph = node_glyph.clone(line_color="#E69F00", lin
 
 edges = graph.edge_renderer.data_source
 edges.name = "directed-edges"
-edges.data = dict(start=starts, end=ends, xs=xs, ys=ys,
-                  end_inset=[base_size[end]/2 + 2 for end in ends])
+edges.data = dict(start=starts, end=ends, xs=xs, ys=ys)
 edge_glyph = MultiLine(line_color="#52667a", line_width=2)
 graph.edge_renderer.glyph = edge_glyph
 graph.edge_renderer.selection_glyph = edge_glyph.clone(line_color="#E69F00", line_width=3)
 graph.edge_renderer.nonselection_glyph = edge_glyph.clone(line_alpha=0.25)
-head = NormalHead(size=12, fill_color="#52667a", line_color=None)
-graph.edge_renderer.add_path_marking(
-    head,
-    at="end", inset="end_inset",
-    selection_marking=head.clone(fill_color="#E69F00"),
-    nonselection_marking=head.clone(fill_alpha=0.25),
-)
+graph.add_directed_edges(gap=2)
 graph.selection_policy = NodesAndLinkedEdges()
 
 p = figure(width=750, height=500, x_range=(-2.5, 2.7), y_range=(-1.7, 1.7),
@@ -86,13 +78,9 @@ p.add_layout(LabelSet(x="x", y="y", text="label", source=nodes,
 
 size = Slider(title="Node size multiplier", start=0.6, end=1.8, value=1, step=0.1,
               width=750, name="node-size-multiplier")
-size.js_on_change("value", CustomJS(args=dict(nodes=nodes, edges=edges), code="""
+size.js_on_change("value", CustomJS(args=dict(nodes=nodes), code="""
     nodes.data.size = nodes.data.base_size.map((size) => size*cb_obj.value)
-    const sizes = new Map(nodes.data.index.map((id, i) => [id, nodes.data.size[i]]))
-    // Scatter circle size is a screen-pixel diameter. Leave a 2px gap.
-    edges.data.end_inset = edges.data.end.map((id) => sizes.get(id)/2 + 2)
     nodes.change.emit()
-    edges.change.emit()
 """))
 
 layout = column(Div(text="Resize the nodes to see the arrow tips track their boundaries. "

@@ -1188,6 +1188,32 @@ class GraphTestIndexedSource(bms.IndexedDataSource):
 
 
 class TestGraphDataSource:
+    def test_from_networkx_infers_and_overrides_direction(self, nx) -> None:
+        network = nx.DiGraph([("alice", "bob")])
+        network.nodes["alice"]["color"] = "red"
+
+        inferred = bms.GraphDataSource.from_networkx(network)
+        overridden = bms.GraphDataSource.from_networkx(network, directed=False)
+
+        assert inferred.directed is True
+        assert overridden.directed is False
+        assert inferred.nodes.data["color"] == ["red", None]
+        undirected = nx.Graph([("alice", "bob")])
+        assert bms.GraphDataSource.from_networkx(undirected).directed is False
+        with pytest.raises(ValueError, match="directed=True cannot be specified"):
+            bms.GraphDataSource.from_networkx(undirected, directed=True)
+        with pytest.raises(ValueError, match="directed=True cannot be specified"):
+            bms.GraphDataSource(undirected, directed=True)
+        with pytest.raises(ValueError, match="directed=True cannot be specified"):
+            bms.GraphDataSource.from_networkx(network, directed=True)
+
+    def test_from_records_requires_explicit_direction(self) -> None:
+        nodes = ["alice", "bob"]
+        edges = [("alice", "bob")]
+
+        assert bms.GraphDataSource.from_records(nodes, edges).directed is False
+        assert bms.GraphDataSource.from_records(nodes, edges, directed=True).directed is True
+
     def test_default_sources_define_topology_fields(self) -> None:
         source = bms.GraphDataSource()
 
@@ -1222,6 +1248,7 @@ class TestGraphDataSource:
 
         assert source.nodes.data == dict(index=["alice", "bob"], color=["red", "blue"])
         assert source.edges.data == dict(start=["alice"], end=["bob"], weight=[2])
+        assert source.directed is False
 
     def test_preserves_alias_named_attributes_in_graph_records(self) -> None:
         source = bms.GraphDataSource(

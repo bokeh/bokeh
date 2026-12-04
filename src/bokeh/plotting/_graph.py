@@ -18,18 +18,18 @@ log = logging.getLogger(__name__)
 #-----------------------------------------------------------------------------
 
 # Standard library imports
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Mapping
 
 # Bokeh imports
 from ..core.property.vectorization import Field, Value, field
 from ..models.glyphs import Circle, MultiLine, Scatter
-from ..models.renderers import GlyphRenderer
+from ..models.graphs import LayoutProvider, StaticLayoutProvider
+from ..models.renderers import GlyphRenderer, GraphRenderer
 from ..models.sources import ColumnDataSource, GraphDataSource
 from ._renderer import make_glyph, pop_visuals
 
 if TYPE_CHECKING:
     from ..models.glyph import Glyph
-    from ..models.sources import GraphEdges, GraphNodes
     from ._renderer import Attrs
 
 #-----------------------------------------------------------------------------
@@ -38,6 +38,7 @@ if TYPE_CHECKING:
 
 __all__ = (
     'get_graph_kwargs',
+    'make_graph_renderer',
 )
 
 RENDERER_ARGS = ['name', 'level', 'visible', 'x_range_name', 'y_range_name',
@@ -51,8 +52,13 @@ RENDERER_ARGS = ['name', 'level', 'visible', 'x_range_name', 'y_range_name',
 # Dev API
 #-----------------------------------------------------------------------------
 
-def get_graph_kwargs(node_source: GraphNodes, edge_source: GraphEdges, **kwargs: Any) -> dict[str, Any]:
-    data_source = GraphDataSource(nodes=node_source, edges=edge_source)
+def make_graph_renderer(data_source: GraphDataSource, layout: LayoutProvider | Mapping[Any, Any], *,
+                        edge_gap: float = 0, **kwargs: Any) -> GraphRenderer:
+    layout_provider = layout if isinstance(layout, LayoutProvider) else StaticLayoutProvider(graph_layout=dict(layout))
+    graph_kwargs = get_graph_kwargs(data_source, **kwargs)
+    return GraphRenderer(layout_provider=layout_provider, edge_gap=edge_gap, **graph_kwargs)
+
+def get_graph_kwargs(data_source: GraphDataSource, **kwargs: Any) -> dict[str, Any]:
     node_source = data_source.nodes
     edge_source = data_source.edges
 
@@ -72,6 +78,8 @@ def get_graph_kwargs(node_source: GraphNodes, edge_source: GraphEdges, **kwargs:
 
         if marker_value is None or marker_value == "circle":
             if "node_radius" in kwargs:
+                if "node_size" in kwargs:
+                    raise ValueError("node_size requires a Scatter node glyph")
                 marker_type = Circle
             else:
                 marker_type = Scatter
@@ -79,38 +87,40 @@ def get_graph_kwargs(node_source: GraphNodes, edge_source: GraphEdges, **kwargs:
             kwargs["node_marker"] = marker
 
     ## node stuff
-    node_visuals = pop_visuals(marker_type, kwargs, prefix="node_")
+    node_visuals = pop_visuals(marker_type, kwargs, prefix="node_", use_model_defaults=True)
 
     if any(x.startswith('node_selection_') for x in kwargs):
-        snode_visuals = pop_visuals(marker_type, kwargs, prefix="node_selection_", defaults=node_visuals)
+        snode_visuals = pop_visuals(marker_type, kwargs, prefix="node_selection_", defaults=node_visuals, use_model_defaults=True)
     else:
         snode_visuals = None
 
     if any(x.startswith('node_hover_') for x in kwargs):
-        hnode_visuals = pop_visuals(marker_type, kwargs, prefix="node_hover_", defaults=node_visuals)
+        hnode_visuals = pop_visuals(marker_type, kwargs, prefix="node_hover_", defaults=node_visuals, use_model_defaults=True)
     else:
         hnode_visuals = None
 
-    mnode_visuals = pop_visuals(marker_type, kwargs, prefix="node_muted_", defaults=node_visuals, override_defaults={'alpha':0.2})
+    mnode_visuals = pop_visuals(marker_type, kwargs, prefix="node_muted_", defaults=node_visuals,
+                               override_defaults={'alpha':0.2}, use_model_defaults=True)
 
-    nsnode_visuals = pop_visuals(marker_type, kwargs, prefix="node_nonselection_", defaults=node_visuals)
+    nsnode_visuals = pop_visuals(marker_type, kwargs, prefix="node_nonselection_", defaults=node_visuals, use_model_defaults=True)
 
     ## edge stuff
-    edge_visuals = pop_visuals(MultiLine, kwargs, prefix="edge_")
+    edge_visuals = pop_visuals(MultiLine, kwargs, prefix="edge_", use_model_defaults=True)
 
     if any(x.startswith('edge_selection_') for x in kwargs):
-        sedge_visuals = pop_visuals(MultiLine, kwargs, prefix="edge_selection_", defaults=edge_visuals)
+        sedge_visuals = pop_visuals(MultiLine, kwargs, prefix="edge_selection_", defaults=edge_visuals, use_model_defaults=True)
     else:
         sedge_visuals = None
 
     if any(x.startswith('edge_hover_') for x in kwargs):
-        hedge_visuals = pop_visuals(MultiLine, kwargs, prefix="edge_hover_", defaults=edge_visuals)
+        hedge_visuals = pop_visuals(MultiLine, kwargs, prefix="edge_hover_", defaults=edge_visuals, use_model_defaults=True)
     else:
         hedge_visuals = None
 
-    medge_visuals = pop_visuals(MultiLine, kwargs, prefix="edge_muted_", defaults=edge_visuals, override_defaults={'alpha':0.2})
+    medge_visuals = pop_visuals(MultiLine, kwargs, prefix="edge_muted_", defaults=edge_visuals,
+                               override_defaults={'alpha':0.2}, use_model_defaults=True)
 
-    nsedge_visuals = pop_visuals(MultiLine, kwargs, prefix="edge_nonselection_", defaults=edge_visuals)
+    nsedge_visuals = pop_visuals(MultiLine, kwargs, prefix="edge_nonselection_", defaults=edge_visuals, use_model_defaults=True)
 
     ## node stuff
     node_kwargs = _prefixed_kwargs(marker_type, kwargs, "node_")

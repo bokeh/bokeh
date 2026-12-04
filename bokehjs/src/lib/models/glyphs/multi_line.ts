@@ -80,7 +80,7 @@ export class MultiLineView extends GlyphView {
 
       const segments = path_segments(sx, sy)
       if (segments.length != 0) {
-        const {start, end} = this._path_marking_insets(i)
+        const {start, end} = this._path_marking_insets(i, segments)
         const visible = trim_path(segments, start, end)
 
         if (this.visuals.line.doit) {
@@ -118,7 +118,7 @@ export class MultiLineView extends GlyphView {
         continue
       }
 
-      const {start, end} = this._path_marking_insets(i)
+      const {start, end} = this._path_marking_insets(i, segments)
       const visible = trim_path(segments, start, end)
 
       let points: number[] | null = null
@@ -160,7 +160,7 @@ export class MultiLineView extends GlyphView {
         continue
       }
 
-      const {start, end} = this._path_marking_insets(i)
+      const {start, end} = this._path_marking_insets(i, segments)
       const visible = trim_path(segments, start, end)
       const points = new Set(span_path_indices(visible, geometry.direction, val))
 
@@ -189,7 +189,7 @@ export class MultiLineView extends GlyphView {
         continue
       }
 
-      const {start, end} = this._path_marking_insets(i)
+      const {start, end} = this._path_marking_insets(i, segments)
       const visible = trim_path(segments, start, end)
       const points = new Set<number>()
 

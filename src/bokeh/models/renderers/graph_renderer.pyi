@@ -5,7 +5,7 @@
 # The full license is in the file LICENSE.txt, distributed with this software.
 #-----------------------------------------------------------------------------
 
-from typing import Unpack
+from typing import Any, Unpack
 
 from ..._specs import VectorLike
 from ..glyph import XYGlyph
@@ -28,6 +28,9 @@ class _GraphRendererInit(_DataRendererInit, total=False):
     edge_renderer: GlyphRenderer[MultiLine | Patches | Segment | Bezier]
     selection_policy: GraphHitTestPolicy
     inspection_policy: GraphHitTestPolicy
+    directed: bool
+    node_size: Any
+    edge_gap: float
 
 class GraphRenderer(DataRenderer):
     def add_node_labels(self, text: str | VectorLike[str | None] | None,
@@ -44,3 +47,4 @@ class GraphRenderer(DataRenderer):
     edge_renderer: GlyphRenderer[MultiLine | Patches | Segment | Bezier] = ...
     selection_policy: GraphHitTestPolicy = ...
     inspection_policy: GraphHitTestPolicy = ...
+    directed: bool = ...

@@ -21,12 +21,13 @@ from typing import (
     TYPE_CHECKING,
     Any,
     Callable,
+    Literal,
     Mapping,
 )
 
-from ..models.graphs import StaticLayoutProvider
 from ..models.renderers import GraphRenderer
 from ..models.sources import GraphDataSource
+from ._graph import make_graph_renderer
 
 if TYPE_CHECKING:
     import networkx as nx
@@ -48,11 +49,20 @@ __all__ = (
 # General API
 #-----------------------------------------------------------------------------
 
-def from_networkx(graph: nx.Graph[Any], layout_function: LayoutFunction, **kwargs: Any) -> GraphRenderer:
+def from_networkx(graph: nx.Graph[Any], layout_function: LayoutFunction, *,
+        directed: Literal[False, "auto"] = "auto", node_size: Any = None,
+        edge_gap: float = 0, layout_kwargs: Mapping[str, Any] | None = None,
+        **kwargs: Any) -> GraphRenderer:
         '''
         Generate a ``GraphRenderer`` from a ``networkx.Graph`` object and networkx
-        layout function. Any keyword arguments will be passed to the
-        layout function.
+        layout function. ``node_`` and ``edge_`` keyword arguments style the
+        graph. Other keyword arguments are passed to the layout function.
+        ``layout_kwargs`` can supply additional layout arguments.
+        Directed edges are inferred from the NetworkX graph. A directed graph
+        can be rendered without arrowheads using ``directed=False``. Undirected
+        graphs cannot be made directed. Edges are trimmed for circular nodes,
+        including vectorized sizes. Other nodes get arrowheads without trimming.
+        ``node_size`` may be a fixed screen-pixel size or a node attribute name.
 
         Only two-dimensional layouts are supported.
 
@@ -78,10 +88,13 @@ def from_networkx(graph: nx.Graph[Any], layout_function: LayoutFunction, **kwarg
 
         '''
 
-        graph_renderer = GraphRenderer(data_source=GraphDataSource(graph))
+        source = GraphDataSource.from_networkx(graph, directed=directed)
+        style_kwargs = {key: kwargs.pop(key) for key in list(kwargs) if key.startswith(("node_", "edge_"))}
+        if node_size is not None:
+            style_kwargs["node_size"] = node_size
 
         if callable(layout_function):
-            graph_layout = layout_function(graph, **kwargs)
+            graph_layout = layout_function(graph, **{**kwargs, **(layout_kwargs or {})})
         else:
             graph_layout = layout_function
 
@@ -92,9 +105,7 @@ def from_networkx(graph: nx.Graph[Any], layout_function: LayoutFunction, **kwarg
                 warn("Node keys in 'layout_function' don't match node keys in the graph. "
                      "These nodes may not be displayed correctly.")
 
-        graph_renderer.layout_provider = StaticLayoutProvider(graph_layout=dict(graph_layout))
-
-        return graph_renderer
+        return make_graph_renderer(source, graph_layout, edge_gap=edge_gap, **style_kwargs)
 
 #-----------------------------------------------------------------------------
 # Dev API

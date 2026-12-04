@@ -21,6 +21,7 @@ from typing import (
 import numpy.typing as npt
 
 if TYPE_CHECKING:
+    import networkx as nx
     import pandas as pd
     from pandas.core.groupby import GroupBy
 
@@ -184,6 +185,7 @@ class _GraphDataSourceInit(_DataSourceInit, total=False):
     graph: Any
     nodes: GraphNodes | None
     edges: GraphEdges | None
+    directed: bool
 
 class GraphDataSource(DataSource):
     @overload
@@ -191,8 +193,15 @@ class GraphDataSource(DataSource):
     @overload
     def __init__(self, graph: Any, /, **kwargs: Unpack[_GraphDataSourceInit]) -> None: ...
 
+    @classmethod
+    def from_networkx(cls, graph: nx.Graph[Any], *, directed: Literal[False, "auto"] = "auto") -> Self: ...
+
+    @classmethod
+    def from_records(cls, nodes: GraphNodes, edges: GraphEdges, *, directed: bool = False) -> Self: ...
+
     nodes: IndexedDataSource = ...
     edges: IndexedDataSource = ...
+    directed: bool = ...
 
 class _IndexedSubsetInit(_ModelInit, total=False):
     filter: Filter

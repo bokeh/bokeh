@@ -5370,6 +5370,7 @@
       type: "value",
       value: 0,
     },
+    node_boundary: "none",
     angle: {
       type: "value",
       value: 0,
@@ -6174,6 +6175,7 @@
   },
   GraphRenderer: {
     __extends__: "DataRenderer",
+    directed: false,
     data_source: {
       type: "object",
       name: "GraphDataSource",
@@ -6558,6 +6560,7 @@
         },
       },
     },
+    directed: false,
   },
   IndexedDataSource: {
     __extends__: "DataSource",
