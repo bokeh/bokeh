@@ -184,4 +184,111 @@ describe("LightDark", () => {
       expect(icon(view)).to.be.equal("bk-tool-icon-dark-theme")
     })
   })
+
+  describe("with control=button_group", () => {
+    function group(view: LightDarkView): HTMLElement {
+      const el = view.shadow_el.querySelector<HTMLElement>("[role=radiogroup]")
+      expect_not_null(el)
+      return el
+    }
+
+    function buttons(view: LightDarkView): HTMLButtonElement[] {
+      return [...group(view).querySelectorAll("button")]
+    }
+
+    function checked(view: LightDarkView): number[] {
+      return buttons(view).flatMap((button, i) => button.getAttribute("aria-checked") == "true" ? [i] : [])
+    }
+
+    function active(view: LightDarkView): number[] {
+      return buttons(view).flatMap((button, i) => button.classList.contains("bk-active") ? [i] : [])
+    }
+
+    function tab_stops(view: LightDarkView): number[] {
+      return buttons(view).flatMap((button, i) => button.tabIndex == 0 ? [i] : [])
+    }
+
+    function key(button: HTMLElement, key: string): void {
+      button.dispatchEvent(new KeyboardEvent("keydown", {key, bubbles: true}))
+    }
+
+    it("should render a button per color scheme with the current one selected", async () => {
+      const {view} = await render({control: "button_group"}, "dark")
+      expect(buttons(view).length).to.be.equal(3)
+      expect(buttons(view).map((button) => button.getAttribute("role"))).to.be.equal(["radio", "radio", "radio"])
+      expect(buttons(view).map((button) => button.title)).to.be.equal(["System", "Light", "Dark"])
+      expect(buttons(view).map((button) => button.getAttribute("aria-label"))).to.be.equal(["System", "Light", "Dark"])
+      expect(buttons(view).map((button) => button.querySelector(".bk-icon") != null)).to.be.equal([true, true, true])
+      expect(view.shadow_el.querySelector(".bk-label")).to.be.null
+      expect(checked(view)).to.be.equal([2])
+      expect(active(view)).to.be.equal([2])
+      expect(tab_stops(view)).to.be.equal([2])
+    })
+
+    it("should update the document when clicking a button", async () => {
+      const {doc, view} = await render({control: "button_group"}, "light")
+
+      const states = []
+      for (const i of [0, 2, 1]) {
+        buttons(view)[i].click()
+        await view.ready
+        states.push([doc.config.color_scheme, checked(view)])
+      }
+      expect(states).to.be.equal([["system", [0]], ["dark", [2]], ["light", [1]]])
+    })
+
+    it("should follow changes of the document's color scheme", async () => {
+      const {doc, view} = await render({control: "button_group"}, "light")
+      doc.config.color_scheme = "system"
+      await view.ready
+      expect(checked(view)).to.be.equal([0])
+      expect(tab_stops(view)).to.be.equal([0])
+    })
+
+    it("should support keyboard navigation", async () => {
+      const {doc, view} = await render({control: "button_group"}, "light")
+
+      const states = []
+      for (const name of ["ArrowRight", "ArrowDown", "ArrowRight", "ArrowLeft", "ArrowUp", "End", "Home", "Enter"]) {
+        const [current] = checked(view)
+        key(buttons(view)[current], name)
+        await view.ready
+        const focused = buttons(view).indexOf(view.shadow_el.activeElement as HTMLButtonElement)
+        states.push([doc.config.color_scheme, checked(view)[0], focused])
+      }
+      expect(states).to.be.equal([
+        ["dark", 2, 2],
+        ["system", 0, 0],
+        ["light", 1, 1],
+        ["system", 0, 0],
+        ["dark", 2, 2],
+        ["dark", 2, 2],
+        ["system", 0, 0],
+        ["system", 0, 0],
+      ])
+    })
+
+    it("should support show_icons and show_labels", async () => {
+      const {obj, view} = await render({control: "button_group", show_icons: false, show_labels: true}, "light")
+      expect(view.shadow_el.querySelector(".bk-icon")).to.be.null
+      expect(buttons(view).map((button) => button.textContent)).to.be.equal(["System", "Light", "Dark"])
+      expect(buttons(view).map((button) => button.hasAttribute("aria-label"))).to.be.equal([false, false, false])
+
+      obj.setv({show_icons: true, light_label: "Day"})
+      await view.ready
+      expect(view.shadow_el.querySelectorAll(".bk-icon").length).to.be.equal(3)
+      expect(buttons(view).map((button) => button.textContent)).to.be.equal(["System", "Day", "Dark"])
+    })
+
+    it("should be disabled when the widget is disabled", async () => {
+      const {obj, doc, view} = await render({control: "button_group", disabled: true}, "light")
+      expect(buttons(view).map((button) => button.disabled)).to.be.equal([true, true, true])
+      buttons(view)[1].click()
+      expect(doc.config.color_scheme).to.be.equal("light")
+
+      obj.disabled = false
+      await view.ready
+      expect(buttons(view).map((button) => button.disabled)).to.be.equal([false, false, false])
+    })
+  })
 })

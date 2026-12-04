@@ -9,7 +9,7 @@ import type {Color} from "@bokehjs/core/types"
 
 import {Document} from "@bokehjs/document"
 import {HTML} from "@bokehjs/models/dom"
-import {ColumnDataSource, Row} from "@bokehjs/models"
+import {Column, ColumnDataSource, Row} from "@bokehjs/models"
 import {Tooltip} from "@bokehjs/models/ui/tooltip"
 
 import {
@@ -990,6 +990,23 @@ describe("Widgets", () => {
           doc.config.color_scheme = color_scheme
           doc.add_root(Row.create({children: toggles, stylesheets: [":host { background-color: var(--background-color); }"]}))
           await display(doc, [300, 60])
+        })
+      }
+    })
+
+    describe("with control=button_group", () => {
+      for (const color_scheme of ["light", "dark", "system"] as const) {
+        it(`and color_scheme=${color_scheme}`, async () => {
+          const groups = [
+            LightDark.create({control: "button_group"}),
+            LightDark.create({control: "button_group", show_labels: true}),
+            LightDark.create({control: "button_group", show_icons: false, show_labels: true}),
+            LightDark.create({control: "button_group", disabled: true}),
+          ]
+          const doc = new Document()
+          doc.config.color_scheme = color_scheme
+          doc.add_root(Column.create({children: groups, stylesheets: [":host { background-color: var(--background-color); }"]}))
+          await display(doc, [300, 160])
         })
       }
     })

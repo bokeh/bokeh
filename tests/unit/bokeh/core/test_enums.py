@@ -280,7 +280,7 @@ class Test_bce:
         )
 
     def test_LightDarkControl(self) -> None:
-        assert tuple(bce.LightDarkControl) == ("switch", "toggle")
+        assert tuple(bce.LightDarkControl) == ("switch", "toggle", "button_group")
 
     def test_LineCap(self) -> None:
         assert tuple(bce.LineCap) == ("butt", "round", "square")

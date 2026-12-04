@@ -355,6 +355,8 @@ class LightDark(Widget):
     * ``"switch"`` - a switch with three positions
     * ``"toggle"`` - a single button showing the current color scheme, which
       advances to the next one when clicked
+    * ``"button_group"`` - a group of three buttons, one per color scheme, with
+      the current one selected
     """)
 
     show_icons = Either(Bool, Auto, default="auto", help="""
@@ -366,8 +368,8 @@ class LightDark(Widget):
     show_labels = Either(Bool, Auto, default="auto", help="""
     Whether to show labels of color schemes.
 
-    If ``"auto"``, then labels aren't shown by the ``"switch"`` and
-    ``"toggle"`` controls. Labels are used as accessible names and tooltips
+    If ``"auto"``, then labels aren't shown by the ``"switch"``, ``"toggle"``
+    and ``"button_group"`` controls. Labels are used as accessible names and tooltips
     when they aren't shown.
     """)
 
