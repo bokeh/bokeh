@@ -8015,7 +8015,15 @@
   DateCommon: {
     disabled_dates: null,
     enabled_dates: null,
+    markers: [],
     date_format: "Y-m-d",
+  },
+  DateMarker: {
+    __extends__: "Model",
+    dates: [],
+    label: null,
+    color: null,
+    css_classes: [],
   },
   DatePicker: {
     __extends__: "BaseDatePicker",

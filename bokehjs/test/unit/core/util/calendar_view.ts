@@ -52,6 +52,36 @@ describe("core/util/calendar_view module", () => {
       }
     })
 
+    it("which shows markers of days", async () => {
+      const markers = cal.markers_of([
+        {dates: ["2024-03-15"], label: "Holiday", color: "red", classes: ["holiday"]},
+        {dates: [["2024-03-14", "2024-03-15"]], label: "Trip"},
+        {dates: ["2024-03-15"]},
+        {dates: ["2024-03-15"], label: ""},
+      ])
+      const {el, dispose} = await mount(Calendar, props({markers}))
+      try {
+        const marked = day_el(el, "2024-03-15")
+        expect(marked.classList.contains("bk-marked")).to.be.true
+        expect(marked.classList.contains("holiday")).to.be.true
+        expect(marked.title).to.be.equal("Holiday\nTrip")
+        expect(marked.getAttribute("aria-label")).to.be.equal("Friday, March 15, 2024, Holiday, Trip")
+        const dots = [...marked.querySelectorAll<HTMLElement>(".bk-marker")]
+        expect(dots.length).to.be.equal(3)
+        expect(dots[0].style.getPropertyValue("--marker-color")).to.be.equal("red")
+        expect(dots[1].style.getPropertyValue("--marker-color")).to.be.equal("")
+        expect(marked.textContent).to.be.equal("15")
+
+        const unmarked = day_el(el, "2024-03-13")
+        expect(unmarked.classList.contains("bk-marked")).to.be.false
+        expect(unmarked.title).to.be.equal("")
+        expect(unmarked.querySelector(".bk-markers")).to.be.null
+        expect(day_el(el, "2024-03-14").title).to.be.equal("Trip")
+      } finally {
+        dispose()
+      }
+    })
+
     it("which starts weeks on first_weekday", async () => {
       const {el, dispose} = await mount(Calendar, props({first_weekday: 1}))
       try {
