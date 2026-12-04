@@ -6,7 +6,7 @@
     :apis: bokeh.models.GlobalInlineStyleSheet, bokeh.models.InlineStyleSheet, bokeh.models.TabPanel, bokeh.models.Tabs, bokeh.plotting.figure.line
 '''
 
-from bokeh.io import show
+from bokeh.io import curdoc, show
 from bokeh.layouts import column, row
 from bokeh.models import (
     GlobalInlineStyleSheet,
@@ -50,7 +50,7 @@ switch_style =  InlineStyleSheet(css="""
   }
 """)
 
-light_dark = w.LightDark(active=True, stylesheets=[switch_style])
+light_dark = w.LightDark(stylesheets=[switch_style])
 
 button_style = InlineStyleSheet(css="""
   .bk-btn {
@@ -195,5 +195,8 @@ layout = row(children=w_columns, sizing_mode="stretch_width", stylesheets=[
     background-color: var(--background-color);
   }"""),
 ])
+
+curdoc().config.color_scheme = "light"
+curdoc().add_root(layout)
 
 show(layout)

@@ -360,9 +360,12 @@ More information can be found in the reference guide entry for |HelpButton|.
 .. _ug_interaction_widgets_examples_light_dark:
 
 LightDark
-~~~~~~~~~~~
+~~~~~~~~~
 
-A widget to change between light and dark color schemes:
+A widget to change between light, dark and system color schemes. The color
+scheme is stored in the document's configuration, ``doc.config.color_scheme``,
+which is the source of truth. The widget displays it and updates it, so use
+the configuration to set the initial color scheme or to react to its changes:
 
 .. bokeh-plot:: __REPO__/examples/interaction/widgets/light_dark.py
     :source-position: below
