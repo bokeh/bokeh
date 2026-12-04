@@ -8,7 +8,8 @@
 from abc import abstractmethod
 from typing import Any, Sequence, Unpack
 
-from ..model.model import Model, _ModelInit
+from ..inits import ModelInit as _ModelInit
+from ..model.model import Model
 
 class _FilterInit(_ModelInit, total=False):
     ...

@@ -39,7 +39,8 @@ from ..core.enums import (
     TooltipFieldFormatterType as TooltipFieldFormatter,
 )
 from ..core.property_aliases import IconLikeType as IconLike
-from ..model.model import Model, _ModelInit
+from ..inits import MenuInit as _MenuInit, ModelInit as _ModelInit
+from ..model.model import Model
 from .annotations import BoxAnnotation, PolyAnnotation, Span
 from .callbacks import Callback, CustomJS
 from .dom import DOMElement
@@ -56,7 +57,7 @@ from .glyphs import (
 from .misc.group_by import GroupBy
 from .ranges import Range
 from .renderers import DataRenderer, GlyphRenderer
-from .ui.menus import Menu, _MenuInit
+from .ui.menus import Menu
 from .ui.ui_element import UIElement, _UIElementInit
 
 class Modifiers(TypedDict):

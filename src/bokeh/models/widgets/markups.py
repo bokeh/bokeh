@@ -28,10 +28,25 @@ log = logging.getLogger(__name__)
 # Imports
 #-----------------------------------------------------------------------------
 
+from typing import TYPE_CHECKING
+
 from ...core.has_props import abstract
 from ...core.property.primitive import Bool
 from ...core.property.string import MathString
 from .widget import Widget
+
+# <generated: tools/codegen/inits.py>
+if TYPE_CHECKING:
+    from abc import abstractmethod
+    from typing import Unpack
+
+    from ...inits import (
+        DivInit,
+        MarkupInit,
+        ParagraphInit,
+        PreTextInit,
+    )
+# </generated>
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -77,6 +92,12 @@ class Markup(Widget):
     Whether the contents should not be processed as TeX/LaTeX input.
     """)
 
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        @abstractmethod
+        def __init__(self, **kwargs: Unpack[MarkupInit]) -> None: ...
+    # </generated>
+
 #-----------------------------------------------------------------------------
 # General API
 #-----------------------------------------------------------------------------
@@ -89,6 +110,11 @@ class Paragraph(Markup):
     '''
 
     __example__ = "examples/interaction/widgets/paragraph.py"
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[ParagraphInit]) -> None: ...
+    # </generated>
 
 class Div(Markup):
     ''' A block (div) of text.
@@ -103,6 +129,11 @@ class Div(Markup):
     The default value is False, meaning contents are rendered as HTML.
     """)
 
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[DivInit]) -> None: ...
+    # </generated>
+
 class PreText(Paragraph):
     ''' A block (paragraph) of pre-formatted text.
 
@@ -111,6 +142,11 @@ class PreText(Paragraph):
     '''
 
     __example__ = "examples/interaction/widgets/pretext.py"
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[PreTextInit]) -> None: ...
+    # </generated>
 
 #-----------------------------------------------------------------------------
 # Private API

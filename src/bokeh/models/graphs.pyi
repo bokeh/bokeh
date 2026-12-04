@@ -15,7 +15,8 @@ from typing import (
 
 import numpy.typing as npt
 
-from ..model.model import Model, _ModelInit
+from ..inits import ModelInit as _ModelInit
+from ..model.model import Model
 from .expressions import CoordinateTransform, _CoordinateTransformInit
 
 type NodePosition = Sequence[float] | npt.NDArray[Any]

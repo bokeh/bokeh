@@ -9,7 +9,8 @@ from abc import abstractmethod
 from typing import Any, Sequence, Unpack
 
 from ..core.enums import AutoType as Auto, LatLonType as LatLon
-from ..model.model import Model, _ModelInit
+from ..inits import ModelInit as _ModelInit
+from ..model.model import Model
 from .mappers import ScanningColorMapper
 
 class _TickerInit(_ModelInit, total=False):

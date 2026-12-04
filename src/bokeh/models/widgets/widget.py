@@ -27,9 +27,19 @@ log = logging.getLogger(__name__)
 # Imports
 #-----------------------------------------------------------------------------
 
+from typing import TYPE_CHECKING
+
 from ...core.has_props import abstract
 from ...core.property.override import Override
 from ..layouts import LayoutDOM
+
+# <generated: tools/codegen/inits.py>
+if TYPE_CHECKING:
+    from abc import abstractmethod
+    from typing import Unpack
+
+    from ...inits import WidgetInit
+# </generated>
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -54,6 +64,12 @@ class Widget(LayoutDOM):
     '''
 
     _margin = Override(default=5)
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        @abstractmethod
+        def __init__(self, **kwargs: Unpack[WidgetInit]) -> None: ...
+    # </generated>
 
 #-----------------------------------------------------------------------------
 # Private API

@@ -18,11 +18,26 @@ log = logging.getLogger(__name__)
 # Imports
 #-----------------------------------------------------------------------------
 
+from typing import TYPE_CHECKING
+
 from ..core.has_props import abstract
 from ..core.property.any import AnyRef
 from ..core.property.container import Dict
 from ..core.property.primitive import Int, String
 from ..model import Model
+
+# <generated: tools/codegen/inits.py>
+if TYPE_CHECKING:
+    from abc import abstractmethod
+    from typing import Unpack
+
+    from ..inits import (
+        AllLabelsInit,
+        CustomLabelingPolicyInit,
+        LabelingPolicyInit,
+        NoOverlapInit,
+    )
+# </generated>
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -45,9 +60,20 @@ class LabelingPolicy(Model):
 
     """
 
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        @abstractmethod
+        def __init__(self, **kwargs: Unpack[LabelingPolicyInit]) -> None: ...
+    # </generated>
+
 
 class AllLabels(LabelingPolicy):
     """ Select all labels even if they overlap. """
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[AllLabelsInit]) -> None: ...
+    # </generated>
 
 
 class NoOverlap(LabelingPolicy):
@@ -56,6 +82,11 @@ class NoOverlap(LabelingPolicy):
     min_distance = Int(default=5, help="""
     Minimum distance between labels in pixels.
     """)
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[NoOverlapInit]) -> None: ...
+    # </generated>
 
 
 class CustomLabelingPolicy(LabelingPolicy):
@@ -109,3 +140,8 @@ class CustomLabelingPolicy(LabelingPolicy):
             '''
 
     """)
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[CustomLabelingPolicyInit]) -> None: ...
+    # </generated>

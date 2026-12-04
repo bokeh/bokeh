@@ -29,7 +29,8 @@ from ..core.has_props import Setter
 from ..core.property.container import Seq
 from ..core.types import PathLike
 from ..geometry import SupportsGeoInterface
-from ..model.model import Model, _ModelInit
+from ..inits import ModelInit as _ModelInit
+from ..model.model import Model
 from .callbacks import CustomJS
 from .filters import Filter
 from .selections import Selection, SelectionPolicy

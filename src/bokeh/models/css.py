@@ -20,11 +20,28 @@ log = logging.getLogger(__name__)
 # Imports
 #-----------------------------------------------------------------------------
 
+from typing import TYPE_CHECKING
+
 from ..core.has_props import abstract
 from ..core.property.nullable import Nullable
 from ..core.property.primitive import String
 from ..core.property.required import Required
 from ..model import Model
+
+# <generated: tools/codegen/inits.py>
+if TYPE_CHECKING:
+    from abc import abstractmethod
+    from typing import Unpack
+
+    from ..inits import (
+        GlobalImportedStyleSheetInit,
+        GlobalInlineStyleSheetInit,
+        ImportedStyleSheetInit,
+        InlineStyleSheetInit,
+        StyleSheetInit,
+        StylesInit,
+    )
+# </generated>
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -46,6 +63,12 @@ __all__ = (
 class StyleSheet(Model):
     """ """
 
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        @abstractmethod
+        def __init__(self, **kwargs: Unpack[StyleSheetInit]) -> None: ...
+    # </generated>
+
 class InlineStyleSheet(StyleSheet):
     """ Inline stylesheet equivalent to ``<style type="text/css">${css}</style>``.
 
@@ -59,6 +82,11 @@ class InlineStyleSheet(StyleSheet):
     css = Required(String, help="""
     The contents of this stylesheet.
     """)
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[InlineStyleSheetInit]) -> None: ...
+    # </generated>
 
 class ImportedStyleSheet(StyleSheet):
     """ Imported stylesheet equivalent to ``<link rel="stylesheet" href="${url}">``.
@@ -74,6 +102,11 @@ class ImportedStyleSheet(StyleSheet):
     The location of an external stylesheet.
     """)
 
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[ImportedStyleSheetInit]) -> None: ...
+    # </generated>
+
 class GlobalInlineStyleSheet(InlineStyleSheet):
     """ An inline stylesheet that's appended to the ``<head>`` element.
 
@@ -82,6 +115,11 @@ class GlobalInlineStyleSheet(InlineStyleSheet):
         many times it's being used in other models.
     """
 
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[GlobalInlineStyleSheetInit]) -> None: ...
+    # </generated>
+
 class GlobalImportedStyleSheet(ImportedStyleSheet):
     """ An imported stylesheet that's appended to the ``<head>`` element.
 
@@ -89,6 +127,11 @@ class GlobalImportedStyleSheet(ImportedStyleSheet):
         A stylesheet will be appended only once, regardless of how
         many times it's being used in other models.
     """
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[GlobalImportedStyleSheetInit]) -> None: ...
+    # </generated>
 
 class Styles(Model):
     """ Allows to configure style attribute of DOM elements. """
@@ -409,6 +452,11 @@ class Styles(Model):
     word_spacing = Nullable(String)
     writing_mode = Nullable(String)
     z_index = Nullable(String)
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[StylesInit]) -> None: ...
+    # </generated>
 
 #-----------------------------------------------------------------------------
 # Dev API

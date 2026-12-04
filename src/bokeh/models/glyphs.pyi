@@ -60,19 +60,15 @@ from ..core.property_mixins import (
     _ScalarLinePropsInit,
     _TextPropsInit,
 )
-from .callbacks import CustomJS
-from .glyph import (
-    ConnectedXYGlyph,
-    Glyph,
-    RadialGlyph,
-    SupportsPathMarking,
-    XYGlyph,
-    _ConnectedXYGlyphInit,
-    _GlyphInit,
-    _RadialGlyphInit,
-    _SupportsPathMarkingInit,
-    _XYGlyphInit,
+from ..inits import (
+    ConnectedXYGlyphInit as _ConnectedXYGlyphInit,
+    GlyphInit as _GlyphInit,
+    RadialGlyphInit as _RadialGlyphInit,
+    SupportsPathMarkingInit as _SupportsPathMarkingInit,
+    XYGlyphInit as _XYGlyphInit,
 )
+from .callbacks import CustomJS
+from .glyph import ConnectedXYGlyph, Glyph, RadialGlyph, SupportsPathMarking, XYGlyph
 from .mappers import ColorMapper, StackColorMapper
 
 class _MarkerInit(_XYGlyphInit, _LinePropsInit, _FillPropsInit, _HatchPropsInit, total=False):

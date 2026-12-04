@@ -8,7 +8,8 @@
 from typing import Sequence, Unpack
 
 from ...core.enums import AutoType as Auto
-from ...model.model import Model, _ModelInit
+from ...inits import ModelInit as _ModelInit
+from ...model.model import Model
 from ..css import Styles, StyleSheet
 from ..nodes import Node
 from .menus import Menu

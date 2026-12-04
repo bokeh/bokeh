@@ -22,6 +22,8 @@ log = logging.getLogger(__name__)
 # Imports
 #-----------------------------------------------------------------------------
 
+from typing import TYPE_CHECKING
+
 from ...core.enums import Anchor, TooltipAttachment
 from ...core.property.auto import Auto
 from ...core.property.container import Tuple
@@ -36,6 +38,13 @@ from ..dom import DOMNode
 from ..nodes import Coordinate
 from ..selectors import Selector
 from .ui_element import UIElement
+
+# <generated: tools/codegen/inits.py>
+if TYPE_CHECKING:
+    from typing import Unpack
+
+    from ...inits import TooltipInit
+# </generated>
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -94,6 +103,11 @@ class Tooltip(UIElement):
     user experience. This however will prevent the user from interacting with
     the contents of this tooltip, e.g. clicking links.
     """)
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[TooltipInit]) -> None: ...
+    # </generated>
 
 #-----------------------------------------------------------------------------
 # Dev API

@@ -40,12 +40,11 @@ from ...core.property_mixins import (
     _ScalarTextPropsInit,
     _TextPropsInit,
 )
-from .annotation import (
-    Annotation,
-    DataAnnotation,
-    _AnnotationInit,
-    _DataAnnotationInit,
+from ...inits import (
+    AnnotationInit as _AnnotationInit,
+    DataAnnotationInit as _DataAnnotationInit,
 )
+from .annotation import Annotation, DataAnnotation
 
 class _TextAnnotationInit(_AnnotationInit, _ScalarTextPropsInit, _ScalarBackgroundFillPropsInit,
         _ScalarBackgroundHatchPropsInit, _ScalarBorderLinePropsInit, total=False):

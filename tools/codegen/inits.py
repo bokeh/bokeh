@@ -55,7 +55,36 @@ TYPING_TEST_PATH = TOP_PATH / "tests" / "typing" / "model_init_types.py.txt"
 # Modules whose models get generated ``__init__()``.
 # A module is added when its ``*.pyi`` stub file is removed.
 STUB_MODULES: tuple[str, ...] = (
+    "bokeh.models.annotations.annotation",
+    "bokeh.models.annotations.arrows",
+    "bokeh.models.annotations.html.html_annotation",
+    "bokeh.models.annotations.html.toolbars",
+    "bokeh.models.canvas",
+    "bokeh.models.comparisons",
+    "bokeh.models.coordinates",
+    "bokeh.models.css",
+    "bokeh.models.glyph",
+    "bokeh.models.labeling",
+    "bokeh.models.misc.group_by",
+    "bokeh.models.renderers._glyph_attachment",
+    "bokeh.models.renderers.renderer",
+    "bokeh.models.renderers.tile_renderer",
     "bokeh.models.scales",
+    "bokeh.models.selections",
+    "bokeh.models.textures",
+    "bokeh.models.tiles",
+    "bokeh.models.transforms",
+    "bokeh.models.ui.dialogs",
+    "bokeh.models.ui.examiner",
+    "bokeh.models.ui.floating",
+    "bokeh.models.ui.notifications",
+    "bokeh.models.ui.panes",
+    "bokeh.models.ui.tooltips",
+    "bokeh.models.widgets.groups",
+    "bokeh.models.widgets.indicators",
+    "bokeh.models.widgets.markups",
+    "bokeh.models.widgets.pickers",
+    "bokeh.models.widgets.widget",
 )
 
 # Modules imported to collect all models.
@@ -381,7 +410,15 @@ def _enum(renderer: TypeRenderer, prop: Any) -> tuple[str, str]:
 
 def _instance(renderer: TypeRenderer, prop: Any) -> tuple[str, str]:
     if prop._instance_type_by_name:
-        return renderer.untyped_property(prop, "instance type given by name")
+        # A type given by name is typed statically only with an explicit type
+        # argument, e.g. ``Instance["Toolbar"](".models.tools.Toolbar")``.
+        orig_class = getattr(prop, "__orig_class__", None)
+        if orig_class is None:
+            return renderer.untyped_property(prop, "instance type given by name")
+        [arg] = get_args(orig_class)
+        name = arg.__forward_arg__ if isinstance(arg, typing.ForwardRef) else getattr(arg, "__name__", None)
+        if name != prop.instance_type.__name__:
+            raise ValueError(f"{prop}: type argument {name!r} doesn't match the instance type {prop.instance_type.__name__!r}")
     rendered = renderer.render(prop.instance_type, {})
     return rendered, rendered
 
@@ -419,7 +456,14 @@ def _tuple(renderer: TypeRenderer, prop: Any) -> tuple[str, str]:
     return get_type, set_type
 
 def _struct(renderer: TypeRenderer, prop: Any) -> tuple[str, str]:
-    return renderer.untyped_property(prop, "struct fields aren't typed")
+    # Struct fields are typed statically only with an explicit type argument,
+    # e.g. ``Struct[ImageIndex](index=Int, ...)``, where ``ImageIndex`` is a ``TypedDict``.
+    orig_class = getattr(prop, "__orig_class__", None)
+    if orig_class is None:
+        return renderer.untyped_property(prop, "struct fields aren't typed")
+    [arg] = get_args(orig_class)
+    rendered = renderer.render(arg, {})
+    return rendered, rendered
 
 def _data_spec(renderer: TypeRenderer, prop: Any) -> tuple[str, str]:
     # DataSpec(value_type, ...) infers GetValue = SetValue from ``value_type``.
@@ -705,6 +749,36 @@ def generate_stubs(module: str, models: list[ModelInfo]) -> tuple[Path, str]:
 # Typing tests
 #-----------------------------------------------------------------------------
 
+def enum_known_gaps(cls: type) -> dict[str, str]:
+    """ Expected checker errors of ``Enum`` properties declared in ``cls``.
+
+    Both checkers widen ``Enum("a", "b", ...)`` to ``str``. pyright also widens
+    ``Enum(X, default=...)`` to ``str`` (a likely pyright bug), which
+    ``Enum(X)(default=...)`` avoids. See ``tests/typing/property_types.py.txt``.
+    """
+    import inspect
+    import textwrap
+
+    tree = ast.parse(textwrap.dedent(inspect.getsource(cls)))
+    gaps: dict[str, str] = {}
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Assign) and isinstance(node.value, ast.Call)):
+            continue
+        call = node.value
+        # Enum(...)(default=...) clones the property with a new default
+        if isinstance(call.func, ast.Call):
+            call = call.func
+        if not (isinstance(call.func, ast.Name) and call.func.id == "Enum"):
+            continue
+        if call.args and isinstance(call.args[0], ast.Constant):
+            gap = "mypy: assert-type; pyright: reportAssertTypeFailure"
+        elif any(kw.arg == "default" for kw in call.keywords):
+            gap = "pyright: reportAssertTypeFailure"
+        else:
+            continue
+        gaps.update((target.id, gap) for target in node.targets if isinstance(target, ast.Name))
+    return gaps
+
 def generate_typing_test(models: list[ModelInfo]) -> str:
     from bokeh.core.property.dataspec import DataSpec
 
@@ -718,6 +792,7 @@ def generate_typing_test(models: list[ModelInfo]) -> str:
         model_name = imports.name(model.module, model.cls.__name__)
         body.append("")
         body.append(f"# {model.module}.{model.cls.__name__}")
+        known_gaps = enum_known_gaps(model.cls)
         for name, prop in model.own_properties.items():
             if getattr(prop, "_include", None) is not None:
                 continue  # Properties of included mixins aren't declared statically yet.
@@ -726,7 +801,8 @@ def generate_typing_test(models: list[ModelInfo]) -> str:
                 descriptor = imports.name("bokeh.core.property.descriptors", "DataSpecPropertyDescriptor")
             else:
                 descriptor = imports.name("bokeh.core.property.descriptors", "PropertyDescriptor")
-            body.append(f"{assert_type}({model_name}.{name}, {descriptor}[{get_type}, {set_type}])")
+            gap = f"  # KNOWN GAP # {known_gaps[name]}" if name in known_gaps else ""
+            body.append(f"{assert_type}({model_name}.{name}, {descriptor}[{get_type}, {set_type}]){gap}")
     lines = [
         "# Copyright (c) Anaconda, Inc., and Bokeh Contributors.",
         "# All rights reserved. The full license is in the file LICENSE.txt.",

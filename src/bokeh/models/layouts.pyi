@@ -32,9 +32,10 @@ from ..core.property_aliases import (
     GridSpacingType as GridSpacing,
     TracksSizingType as TracksSizing,
 )
-from ..model.model import Model, _ModelInit
+from ..inits import ModelInit as _ModelInit, PaneInit as _PaneInit
+from ..model.model import Model
 from .dom import HTML
-from .ui.panes import Pane, _PaneInit
+from .ui.panes import Pane
 from .ui.tooltips import Tooltip
 from .ui.ui_element import UIElement
 

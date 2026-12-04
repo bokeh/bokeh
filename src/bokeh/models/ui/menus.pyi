@@ -8,7 +8,8 @@
 from typing import Unpack
 
 from ...core.property_aliases import IconLikeType as IconLike
-from ...model.model import Model, _ModelInit
+from ...inits import ModelInit as _ModelInit
+from ...model.model import Model
 from ..callbacks import Callback
 from .ui_element import UIElement, _UIElementInit
 

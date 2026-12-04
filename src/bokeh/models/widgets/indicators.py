@@ -22,12 +22,25 @@ log = logging.getLogger(__name__)
 # Imports
 #-----------------------------------------------------------------------------
 
+from typing import TYPE_CHECKING
+
 from ...core.enums import Orientation
 from ...core.has_props import abstract
 from ...core.property.enum import Enum
 from ...core.property.nullable import Nullable
 from ...core.property.primitive import Bool, Int, String
 from .widget import Widget
+
+# <generated: tools/codegen/inits.py>
+if TYPE_CHECKING:
+    from abc import abstractmethod
+    from typing import Unpack
+
+    from ...inits import (
+        IndicatorInit,
+        ProgressInit,
+    )
+# </generated>
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -46,6 +59,12 @@ class Indicator(Widget):
     """ Abstract base class for indicator components.
 
     """
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        @abstractmethod
+        def __init__(self, **kwargs: Unpack[IndicatorInit]) -> None: ...
+    # </generated>
 
 #-----------------------------------------------------------------------------
 # General API
@@ -125,6 +144,11 @@ class Progress(Indicator):
 
     This supports the same special variables as ``label`` property does.
     """)
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[ProgressInit]) -> None: ...
+    # </generated>
 
 #-----------------------------------------------------------------------------
 # Private API

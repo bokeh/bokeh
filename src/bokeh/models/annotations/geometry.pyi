@@ -43,14 +43,14 @@ from ...core.property_mixins import (
     _ScalarHoverLinePropsInit,
     _ScalarLinePropsInit,
 )
-from ...model.model import Model, _ModelInit
-from ..nodes import BoxNodes
-from .annotation import (
-    Annotation,
-    DataAnnotation,
-    _AnnotationInit,
-    _DataAnnotationInit,
+from ...inits import (
+    AnnotationInit as _AnnotationInit,
+    DataAnnotationInit as _DataAnnotationInit,
+    ModelInit as _ModelInit,
 )
+from ...model.model import Model
+from ..nodes import BoxNodes
+from .annotation import Annotation, DataAnnotation
 
 class _AreaVisualsInit(_ModelInit, _ScalarLinePropsInit, _ScalarFillPropsInit, _ScalarHatchPropsInit,
         _ScalarHoverLinePropsInit, _ScalarHoverFillPropsInit, _ScalarHoverHatchPropsInit, total=False):

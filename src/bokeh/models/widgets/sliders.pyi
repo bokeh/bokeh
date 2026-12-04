@@ -14,8 +14,9 @@ from ...core.enums import (
     OrientationType as Orientation,
     SliderAppearanceType as SliderAppearance,
 )
+from ...inits import WidgetInit as _WidgetInit
 from ..formatters import TickFormatter
-from .widget import Widget, _WidgetInit
+from .widget import Widget
 
 class _AbstractSliderInit(_WidgetInit, total=False):
     orientation: Orientation

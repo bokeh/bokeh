@@ -18,7 +18,16 @@ log = logging.getLogger(__name__)
 # Imports
 #-----------------------------------------------------------------------------
 
+from typing import TYPE_CHECKING
+
 from ...models.ui import UIElement
+
+# <generated: tools/codegen/inits.py>
+if TYPE_CHECKING:
+    from typing import Unpack
+
+    from ...inits import NotificationsInit
+# </generated>
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -34,6 +43,11 @@ __all__ = (
 
 class Notifications(UIElement):
     """ Allows to display global notifications (in browser's viewport). """
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[NotificationsInit]) -> None: ...
+    # </generated>
 
 #-----------------------------------------------------------------------------
 # Dev API

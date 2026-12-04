@@ -39,8 +39,12 @@ from ....core.property_mixins import (
     _ScalarBorderLinePropsInit,
     _ScalarTextPropsInit,
 )
-from ..annotation import DataAnnotation, _DataAnnotationInit
-from .html_annotation import HTMLAnnotation, _HTMLAnnotationInit
+from ....inits import (
+    DataAnnotationInit as _DataAnnotationInit,
+    HTMLAnnotationInit as _HTMLAnnotationInit,
+)
+from ..annotation import DataAnnotation
+from .html_annotation import HTMLAnnotation
 
 class _HTMLTextAnnotationInit(_HTMLAnnotationInit, _ScalarBackgroundFillPropsInit, _ScalarBackgroundHatchPropsInit, _ScalarBorderLinePropsInit, total=False):
     padding: Padding

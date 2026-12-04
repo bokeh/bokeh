@@ -19,11 +19,25 @@ log = logging.getLogger(__name__)
 # Imports
 #-----------------------------------------------------------------------------
 
+from typing import TYPE_CHECKING
+
 from ..core.has_props import abstract
 from ..core.property.instance import Instance, InstanceDefault
 from ..model import Model
 from .ranges import DataRange1d, Range
 from .scales import LinearScale, Scale
+
+# <generated: tools/codegen/inits.py>
+if TYPE_CHECKING:
+    from abc import abstractmethod
+    from typing import Unpack
+
+    from ..inits import (
+        CartesianMappingInit,
+        CoordinateMappingInit,
+        PlotMappingInit,
+    )
+# </generated>
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -47,12 +61,23 @@ class PlotMapping(Model):
     own ranges, scales, or a reference back to the plot.
     """
 
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        @abstractmethod
+        def __init__(self, **kwargs: Unpack[PlotMappingInit]) -> None: ...
+    # </generated>
+
 class CartesianMapping(PlotMapping):
     """ Map independent Cartesian coordinates using the plot's scales.
 
     Named ranges and scales are selected by the renderer. Replacing a plot's
     ranges or scales rebinds the runtime transform.
     """
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[CartesianMappingInit]) -> None: ...
+    # </generated>
 
 class CoordinateMapping(Model):
     """ A mapping between two coordinate systems. """
@@ -82,6 +107,11 @@ class CoordinateMapping(Model):
     y_target = Instance(Range, help="""
     The vertical range to map y-coordinates in the target coordinate space.
     """)
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[CoordinateMappingInit]) -> None: ...
+    # </generated>
 
 #-----------------------------------------------------------------------------
 # Dev API

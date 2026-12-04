@@ -10,7 +10,8 @@ from typing import Unpack
 
 from ..core.enums import BuiltinFormatterType as BuiltinFormatter
 from ..core.has_props import HasProps, Qualified
-from ..model.model import Model, _ModelInit
+from ..inits import ModelInit as _ModelInit
+from ..model.model import Model
 from .callbacks import CustomJS
 from .css import Styles
 from .renderers import RendererGroup

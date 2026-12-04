@@ -637,7 +637,7 @@ StartEnd = _string_enumeration(StartEndType)
 
 type StepModeType = Literal["before", "after", "center"]
 #: Specify a mode for stepwise interpolation.
-StepMode = enumeration(*["before", "after", "center"])
+StepMode = _string_enumeration(StepModeType)
 
 type TeXDisplayType = Literal["inline", "block", "auto"]
 #: Display mode in TeX.

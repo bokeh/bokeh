@@ -123,6 +123,7 @@ from .core.enums import (
     SortDirectionType,
     SpatialUnitsType,
     StartEndType,
+    StepModeType,
     TextAlignType,
     TextBaselineType,
     TextOrientationType,
@@ -147,6 +148,7 @@ from .core.property.text_like import TextLikeType
 from .core.property.visual import (
     DashPatternType,
     HatchPatternTypeType,
+    ImageType,
     MinMaxBoundsType,
 )
 from .model.model import Model
@@ -216,7 +218,10 @@ from .models.renderers.renderer import (
     RendererGroup,
 )
 from .models.scales import Scale
-from .models.selections import SelectionPolicy
+from .models.selections import (
+    ImageIndex,
+    SelectionPolicy,
+)
 from .models.selectors import Selector
 from .models.sources import (
     ColumnDataSource,
@@ -1428,8 +1433,8 @@ class SelectionInit(ModelInit, total=False):
     """ Keyword arguments of :class:`~bokeh.models.selections.Selection`. """
     indices: Sequence[int]
     line_indices: Sequence[int]
-    multiline_indices: Mapping[int, list[int]]
-    image_indices: Sequence[Any]
+    multiline_indices: Mapping[int, Sequence[int]]
+    image_indices: Sequence[ImageIndex]
 
 
 class SelectionPolicyInit(ModelInit, total=False):
@@ -1485,7 +1490,7 @@ class CustomJSHoverInit(ModelInit, total=False):
 
 class ToolInit(ModelInit, total=False):
     """ Keyword arguments of :class:`~bokeh.models.tools.Tool`. """
-    icon: str | ToolIconType | None
+    icon: ImageType | ToolIconType | str | None
     label: str | None
     description: str | None
     visible: bool
@@ -1510,7 +1515,7 @@ class DividerItemInit(ModelInit, total=False):
 class MenuItemInit(ModelInit, total=False):
     """ Keyword arguments of :class:`~bokeh.models.ui.menus.MenuItem`. """
     checked: bool | None
-    icon: str | ToolIconType | None
+    icon: ImageType | ToolIconType | str | None
     label: str
     shortcut: str | None
     menu: Menu | None
@@ -1868,7 +1873,7 @@ class HAreaStepInit(GlyphInit, FillGlyphInit, HatchGlyphInit, total=False):
     x1: SpecInput[NumberVal, Never]
     x2: SpecInput[NumberVal, Never]
     y: SpecInput[NumberVal, Never]
-    step_mode: Literal['before', 'after', 'center']
+    step_mode: StepModeType
     fill_color: ColorType | None
     fill_alpha: float
     hatch_color: ColorType | None
@@ -2049,7 +2054,7 @@ class VAreaStepInit(GlyphInit, FillGlyphInit, HatchGlyphInit, total=False):
     x: SpecInput[NumberVal, Never]
     y1: SpecInput[NumberVal, Never]
     y2: SpecInput[NumberVal, Never]
-    step_mode: Literal['before', 'after', 'center']
+    step_mode: StepModeType
     fill_color: ColorType | None
     fill_alpha: float
     hatch_color: ColorType | None
@@ -2286,7 +2291,7 @@ class CanvasTextureInit(TextureInit, total=False):
 
 class ImageURLTextureInit(TextureInit, total=False):
     """ Keyword arguments of :class:`~bokeh.models.textures.ImageURLTexture`. """
-    url: str
+    url: ImageType
 
 
 class BinnedTickerInit(TickerInit, total=False):
@@ -2344,7 +2349,7 @@ class CustomJSTransformInit(TransformInit, total=False):
 class DodgeInit(TransformInit, total=False):
     """ Keyword arguments of :class:`~bokeh.models.transforms.Dodge`. """
     value: float
-    range: Any
+    range: Range | None
 
 
 class InterpolatorInit(TransformInit, total=False):
@@ -2360,7 +2365,7 @@ class JitterInit(TransformInit, total=False):
     mean: float
     width: float
     distribution: JitterRandomDistributionType
-    range: Any
+    range: Range | None
 
 
 class RendererInit(StyledElementInit, total=False):
@@ -2372,7 +2377,7 @@ class RendererInit(StyledElementInit, total=False):
     y_range_name: str
     group: RendererGroup | None
     propagate_hover: bool
-    context_menu: Any
+    context_menu: Menu | None
 
 
 class UIElementInit(StyledElementInit, total=False):
@@ -2781,7 +2786,7 @@ class StepInit(XYGlyphInit, LineGlyphInit, total=False):
     line_cap: LineCapType
     line_dash: DashPatternType
     line_dash_offset: int
-    mode: Literal['before', 'after', 'center']
+    mode: StepModeType
     pad_before: float
     pad_after: float
 
@@ -3207,13 +3212,13 @@ class LinearInterpolatorInit(InterpolatorInit, total=False):
 
 class StepInterpolatorInit(InterpolatorInit, total=False):
     """ Keyword arguments of :class:`~bokeh.models.transforms.StepInterpolator`. """
-    mode: Literal['before', 'after', 'center']
+    mode: StepModeType
 
 
 class CompositeRendererInit(RendererInit, total=False):
     """ Keyword arguments of :class:`~bokeh.models.renderers.renderer.CompositeRenderer`. """
     renderers: Sequence[Renderer]
-    elements: Sequence[Any]
+    elements: Sequence[UIElement | DOMNode]
 
 
 class DataRendererInit(RendererInit, total=False):
@@ -4895,7 +4900,7 @@ class HTMLTextAnnotationInit(HTMLAnnotationInit, total=False):
 
 class ToolbarPanelInit(HTMLAnnotationInit, total=False):
     """ Keyword arguments of :class:`~bokeh.models.annotations.html.toolbars.ToolbarPanel`. """
-    toolbar: Any
+    toolbar: Toolbar
 
 
 class LabelInit(TextAnnotationInit, total=False):
@@ -5232,9 +5237,9 @@ class CheckboxInit(ToggleInputInit, total=False):
 
 class SwitchInit(ToggleInputInit, total=False):
     """ Keyword arguments of :class:`~bokeh.models.widgets.inputs.Switch`. """
-    on_icon: str | ToolIconType | None
-    off_icon: str | ToolIconType | None
-    indeterminate_icon: str | ToolIconType | None
+    on_icon: ImageType | ToolIconType | str | None
+    off_icon: ImageType | ToolIconType | str | None
+    indeterminate_icon: ImageType | ToolIconType | str | None
 
 
 class DivInit(MarkupInit, total=False):

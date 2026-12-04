@@ -10,12 +10,13 @@ from typing import Callable, TypedDict, Unpack
 
 from ...core.enums import ButtonTypeType as ButtonType
 from ...core.has_props import HasProps
+from ...inits import WidgetInit as _WidgetInit
 from ...util.callback_manager import EventCallback
 from ..callbacks import Callback
 from ..dom import DOMNode
 from ..ui.icons import Icon
 from ..ui.tooltips import Tooltip
-from .widget import Widget, _WidgetInit
+from .widget import Widget
 
 class _ButtonLikeInit(TypedDict, total=False):
     button_type: ButtonType

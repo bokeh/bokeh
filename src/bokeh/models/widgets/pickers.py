@@ -22,6 +22,8 @@ log = logging.getLogger(__name__)
 # Imports
 #-----------------------------------------------------------------------------
 
+from typing import TYPE_CHECKING
+
 from ...core.enums import CalendarPosition
 from ...core.has_props import HasProps, abstract
 from ...core.property.container import List, Tuple
@@ -33,6 +35,27 @@ from ...core.property.numeric import Positive
 from ...core.property.override import Override
 from ...core.property.primitive import Bool, Int, String
 from .inputs import InputWidget
+
+# <generated: tools/codegen/inits.py>
+if TYPE_CHECKING:
+    from abc import abstractmethod
+    from typing import Unpack
+
+    from ...inits import (
+        BaseDatePickerInit,
+        BaseDatetimePickerInit,
+        DateCommonInit,
+        DatePickerInit,
+        DateRangePickerInit,
+        DatetimePickerInit,
+        DatetimeRangePickerInit,
+        MultipleDatePickerInit,
+        MultipleDatetimePickerInit,
+        PickerBaseInit,
+        TimeCommonInit,
+        TimePickerInit,
+    )
+# </generated>
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -64,6 +87,12 @@ class PickerBase(InputWidget):
     Whether the calendar sholud be displayed inline.
     """)
 
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        @abstractmethod
+        def __init__(self, **kwargs: Unpack[PickerBaseInit]) -> None: ...
+    # </generated>
+
 @abstract
 class TimeCommon(HasProps):
     """ Common properties for time-like picker widgets. """
@@ -88,6 +117,12 @@ class TimeCommon(HasProps):
     clock = Enum("12h", "24h", default="24h", help="""
     Whether to use 12 hour or 24 hour clock.
     """)
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        @abstractmethod
+        def __init__(self, **kwargs: Unpack[TimeCommonInit]) -> None: ...
+    # </generated>
 
 class TimePicker(PickerBase, TimeCommon):
     """ Widget for picking time. """
@@ -119,6 +154,11 @@ class TimePicker(PickerBase, TimeCommon):
     max_time = Nullable(Time)(default=None, help="""
     Optional latest allowable time.
     """)
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[TimePickerInit]) -> None: ...
+    # </generated>
 
 @abstract
 class DateCommon(HasProps):
@@ -164,6 +204,12 @@ class DateCommon(HasProps):
     See also https://flatpickr.js.org/formatting/#date-formatting-tokens.
     """)
 
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        @abstractmethod
+        def __init__(self, **kwargs: Unpack[DateCommonInit]) -> None: ...
+    # </generated>
+
 @abstract
 class BaseDatePicker(PickerBase, DateCommon):
     """ Bases for various calendar-based date picker widgets.
@@ -178,6 +224,12 @@ class BaseDatePicker(PickerBase, DateCommon):
     Optional latest allowable date.
     """)
 
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        @abstractmethod
+        def __init__(self, **kwargs: Unpack[BaseDatePickerInit]) -> None: ...
+    # </generated>
+
 class DatePicker(BaseDatePicker):
     """ Calendar-based date picker widget.
 
@@ -187,12 +239,22 @@ class DatePicker(BaseDatePicker):
     The initial or picked date.
     """)
 
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[DatePickerInit]) -> None: ...
+    # </generated>
+
 class DateRangePicker(BaseDatePicker):
     """ Calendar-based picker of date ranges. """
 
     value = Nullable(Tuple(Date, Date), default=None, help="""
     The initial or picked date range.
     """)
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[DateRangePickerInit]) -> None: ...
+    # </generated>
 
 class MultipleDatePicker(BaseDatePicker):
     """ Calendar-based picker of dates. """
@@ -204,6 +266,11 @@ class MultipleDatePicker(BaseDatePicker):
     separator = String(default=", ", help="""
     The separator between displayed dates.
     """)
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[MultipleDatePickerInit]) -> None: ...
+    # </generated>
 
 @abstract
 class BaseDatetimePicker(PickerBase, DateCommon, TimeCommon):
@@ -221,6 +288,12 @@ class BaseDatetimePicker(PickerBase, DateCommon, TimeCommon):
 
     _date_format = Override(DateCommon.date_format, default="Y-m-d H:i")
 
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        @abstractmethod
+        def __init__(self, **kwargs: Unpack[BaseDatetimePickerInit]) -> None: ...
+    # </generated>
+
 class DatetimePicker(BaseDatetimePicker):
     """ Calendar-based date and time picker widget.
 
@@ -230,12 +303,22 @@ class DatetimePicker(BaseDatetimePicker):
     The initial or picked date and time.
     """)
 
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[DatetimePickerInit]) -> None: ...
+    # </generated>
+
 class DatetimeRangePicker(BaseDatetimePicker):
     """ Calendar-based picker of date and time ranges. """
 
     value = Nullable(Tuple(Datetime, Datetime), default=None, help="""
     The initial or picked date and time range.
     """)
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[DatetimeRangePickerInit]) -> None: ...
+    # </generated>
 
 class MultipleDatetimePicker(BaseDatetimePicker):
     """ Calendar-based picker of dates and times. """
@@ -247,6 +330,11 @@ class MultipleDatetimePicker(BaseDatetimePicker):
     separator = String(default=", ", help="""
     The separator between displayed dates and times.
     """)
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[MultipleDatetimePickerInit]) -> None: ...
+    # </generated>
 
 #-----------------------------------------------------------------------------
 # Dev API

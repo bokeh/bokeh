@@ -8,7 +8,8 @@
 from abc import abstractmethod
 from typing import Unpack
 
-from ..model.model import Model, _ModelInit
+from ..inits import ModelInit as _ModelInit
+from ..model.model import Model
 
 class _BaseTextInit(_ModelInit, total=False):
     text: str

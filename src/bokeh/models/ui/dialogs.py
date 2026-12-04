@@ -18,6 +18,8 @@ log = logging.getLogger(__name__)
 # Imports
 #-----------------------------------------------------------------------------
 
+from typing import TYPE_CHECKING
+
 from ...core.enums import Movable, Resizable
 from ...core.property.either import Either
 from ...core.property.enum import Enum
@@ -28,6 +30,13 @@ from ...core.property.required import Required
 from ..dom import DOMNode
 from ..nodes import Node
 from .ui_element import UIElement
+
+# <generated: tools/codegen/inits.py>
+if TYPE_CHECKING:
+    from typing import Unpack
+
+    from ...inits import DialogInit
+# </generated>
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -152,6 +161,11 @@ class Dialog(UIElement):
     Together with ``top_limit``, ``bottom_limit`` and ``left_limit`` it
     forms a bounding box for movement and resizing of this dialog.
     """)
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[DialogInit]) -> None: ...
+    # </generated>
 
 #-----------------------------------------------------------------------------
 # Dev API

@@ -15,7 +15,8 @@ from ...core.enums import (
     NumeralLanguageType as NumeralLanguage,
     RoundingFunctionType as RoundingFunction,
 )
-from ...model.model import Model, _ModelInit
+from ...inits import ModelInit as _ModelInit, WidgetInit as _WidgetInit
+from ...model.model import Model
 from ..comparisons import Comparison
 from ..dom import HTML
 from ..sources import (
@@ -23,7 +24,7 @@ from ..sources import (
     DataDictLike,
     IndexedSubset,
 )
-from .widget import Widget, _WidgetInit
+from .widget import Widget
 
 class _CellFormatterInit(_ModelInit, total=False):
     ...

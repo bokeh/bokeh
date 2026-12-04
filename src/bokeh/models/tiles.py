@@ -20,6 +20,8 @@ log = logging.getLogger(__name__)
 # Imports
 #-----------------------------------------------------------------------------
 
+from typing import TYPE_CHECKING, ClassVar
+
 from ..core.property.any import AnyRef
 from ..core.property.container import Dict
 from ..core.property.nullable import Nullable
@@ -32,6 +34,20 @@ from ..core.property.primitive import (
 )
 from ..core.property.required import Required
 from ..model import Model
+
+# <generated: tools/codegen/inits.py>
+if TYPE_CHECKING:
+    from typing import Unpack
+
+    from ..inits import (
+        BBoxTileSourceInit,
+        MercatorTileSourceInit,
+        QUADKEYTileSourceInit,
+        TileSourceInit,
+        TMSTileSourceInit,
+        WMTSTileSourceInit,
+    )
+# </generated>
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -57,7 +73,7 @@ class TileSource(Model):
 
     '''
 
-    _args = ('url', 'tile_size', 'min_zoom', 'max_zoom', 'extra_url_vars')
+    _args: ClassVar[tuple[str, ...]] = ('url', 'tile_size', 'min_zoom', 'max_zoom', 'extra_url_vars')
 
     url = String("", help="""
     Tile service url e.g., http://c.tile.openstreetmap.org/{Z}/{X}/{Y}.png
@@ -108,6 +124,11 @@ class TileSource(Model):
     projection. None to auto-compute.
     """)
 
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[TileSourceInit]) -> None: ...
+    # </generated>
+
 class MercatorTileSource(TileSource):
     ''' A base class for Mercator tile services (e.g. ``WMTSTileSource``).
 
@@ -134,6 +155,11 @@ class MercatorTileSource(TileSource):
 
     """)
 
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[MercatorTileSourceInit]) -> None: ...
+    # </generated>
+
 class TMSTileSource(MercatorTileSource):
     ''' Contains tile config info and provides urls for tiles based on a
     templated url e.g. ``http://your.tms.server.host/{Z}/{X}/{Y}.png``. The
@@ -143,6 +169,11 @@ class TMSTileSource(MercatorTileSource):
     custom tile sets, including non-spatial datasets.
 
     '''
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[TMSTileSourceInit]) -> None: ...
+    # </generated>
 
 class WMTSTileSource(MercatorTileSource):
     ''' Behaves much like ``TMSTileSource`` but has its tile-origin in the
@@ -154,12 +185,22 @@ class WMTSTileSource(MercatorTileSource):
 
     '''
 
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[WMTSTileSourceInit]) -> None: ...
+    # </generated>
+
 class QUADKEYTileSource(MercatorTileSource):
     ''' Has the same tile origin as the ``WMTSTileSource`` but requests tiles using
     a `quadkey` argument instead of X, Y, Z e.g.
     ``http://your.quadkey.tile.host/{Q}.png``
 
     '''
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[QUADKEYTileSourceInit]) -> None: ...
+    # </generated>
 
 class BBoxTileSource(MercatorTileSource):
     ''' Has the same default tile origin as the ``WMTSTileSource`` but requested
@@ -171,6 +212,11 @@ class BBoxTileSource(MercatorTileSource):
     use_latlon = Bool(default=False, help="""
     Flag which indicates option to output ``{XMIN}``, ``{YMIN}``, ``{XMAX}``, ``{YMAX}`` in meters or latitude and longitude.
     """)
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[BBoxTileSourceInit]) -> None: ...
+    # </generated>
 
 #-----------------------------------------------------------------------------
 # Dev API

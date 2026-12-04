@@ -10,7 +10,8 @@ from typing import Any, Sequence, Unpack
 
 from .._specs import AngleSpec, NumberSpec
 from ..core.enums import DirectionType as Direction
-from ..model.model import Model, _ModelInit
+from ..inits import ModelInit as _ModelInit
+from ..model.model import Model
 from .sources import IndexedDataSource
 
 class _ExpressionInit(_ModelInit, total=False):
