@@ -7,6 +7,7 @@ from bokeh.io import show
 from bokeh.layouts import column
 from bokeh.models import (
     CustomJS,
+    DateMarker,
     DatePicker,
     DateRangePicker,
     DatetimePicker,
@@ -38,6 +39,15 @@ groups = [
         DatePicker(title="Date within March 11-22, 2024:", value="2024-03-15", min_date="2024-03-11", max_date="2024-03-22"),
         DatePicker(title="Date without weekends:", value="2024-03-15", disabled_dates=list(weekends)),
         DatePicker(title="Date only on Mondays:", value="2024-03-11", enabled_dates=["2024-03-04", "2024-03-11", "2024-03-18", "2024-03-25"]),
+        DatePicker(
+            title="Date with markers:",
+            value="2024-03-15",
+            markers=[
+                DateMarker(dates=["2024-03-17"], label="St. Patrick's Day", color="green"),
+                DateMarker(dates=[("2024-03-11", "2024-03-15")], label="Conference", color="orange"),
+                DateMarker(dates=["2024-03-15", "2024-03-29"], label="Deadline"),
+            ],
+        ),
         DatePicker(title="Date with format:", value="2024-03-15", date_format="F j, Y"),
         DatePicker(title="Date with prefix & suffix:", value="2024-03-15", prefix="Due", suffix="UTC"),
         DatePicker(title="Disabled date:", value="2024-03-15", disabled=True),

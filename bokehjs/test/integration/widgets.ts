@@ -21,7 +21,7 @@ import {
   MultiChoice, Select, MultiSelect,
   Slider, RangeSlider, DateSlider, DateRangeSlider, CategoricalSlider,
   TimePicker,
-  DatePicker, DateRangePicker, MultipleDatePicker,
+  DateMarker, DatePicker, DateRangePicker, MultipleDatePicker,
   DatetimePicker, DatetimeRangePicker, MultipleDatetimePicker,
   Paragraph, Div, PreText,
   Progress,
@@ -793,6 +793,17 @@ describe("Widgets", () => {
       it("with enabled_dates when opened", async () => {
         const enabled_dates = ["2023-01-02", ["2023-01-16", "2023-01-20"] as [string, string], "2023-01-30"]
         const {view} = await display(DatePicker.create({value, enabled_dates, width: 400}), [500, 400])
+        await open_picker(view)
+      })
+
+      it("with markers when opened", async () => {
+        const markers = [
+          DateMarker.create({dates: ["2023-01-02", "2023-01-16"], label: "Holiday", color: "red"}),
+          DateMarker.create({dates: [["2023-01-16", "2023-01-20"]], label: "Trip", color: "green"}),
+          DateMarker.create({dates: ["2023-01-18", "2023-01-30"], label: "Deadline"}),
+        ]
+        const disabled_dates = ["2023-01-30"]
+        const {view} = await display(DatePicker.create({value, markers, disabled_dates, width: 400}), [500, 400])
         await open_picker(view)
       })
 

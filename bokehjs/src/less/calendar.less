@@ -80,6 +80,7 @@
 }
 
 .bk-day {
+  position: relative;
   height: var(--day-size);
   padding: 0;
   border: var(--border-width) var(--border-style) transparent;
@@ -131,6 +132,33 @@
     background-color: transparent;
     text-decoration: line-through;
     cursor: not-allowed;
+  }
+}
+
+// Dots under the number of a marked day, e.g. a holiday.
+.bk-marked > .bk-markers {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 4px;
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+  pointer-events: none;
+}
+
+.bk-marker {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background-color: var(--marker-color, var(--primary-color));
+
+  .bk-selected > .bk-markers > & {
+    background-color: var(--inverted-color);
+  }
+
+  .bk-day[aria-disabled="true"] > .bk-markers > & {
+    opacity: 0.5;
   }
 }
 

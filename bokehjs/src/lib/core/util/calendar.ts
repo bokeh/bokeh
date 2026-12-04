@@ -171,7 +171,7 @@ export type DateSpec = DateLike | [DateLike, DateLike] | {from: DateLike, to: Da
 /** Inclusive ranges of ordinals (see `to_ordinal()`). */
 type Ranges = [number, number][]
 
-function to_ranges(specs: DateSpec[]): Ranges {
+function to_ranges(specs: readonly DateSpec[]): Ranges {
   const ranges: Ranges = []
   for (const spec of specs) {
     const [from, to] = (() => {
@@ -212,7 +212,6 @@ export function selectable(constraints: Constraints): (date: Day) => boolean {
   const max_ordinal = max_day != null ? to_ordinal(max_day) : Infinity
   const enabled = constraints.enabled_dates != null ? to_ranges(constraints.enabled_dates) : null
   const disabled = constraints.disabled_dates != null ? to_ranges(constraints.disabled_dates) : []
-  const in_ranges = (ordinal: number, ranges: Ranges) => ranges.some(([from, to]) => from <= ordinal && ordinal <= to)
 
   return (date: Day) => {
     const ordinal = to_ordinal(date)
@@ -223,6 +222,36 @@ export function selectable(constraints: Constraints): (date: Day) => boolean {
     } else {
       return !in_ranges(ordinal, disabled)
     }
+  }
+}
+
+function in_ranges(ordinal: number, ranges: Ranges): boolean {
+  return ranges.some(([from, to]) => from <= ordinal && ordinal <= to)
+}
+
+/** Marks days in a calendar, e.g. holidays. */
+export type Marker = {
+  /** A description of marked days, e.g. shown as a tooltip. */
+  label?: string | null
+  /** A CSS color of the marker. */
+  color?: string | null
+  /** CSS classes added to marked days. */
+  classes?: readonly string[]
+}
+
+export type MarkerSpec = Marker & {
+  /** Marked days or ranges of days. */
+  dates: readonly DateSpec[]
+}
+
+/**
+ * A function giving markers of a day (in the given order).
+ */
+export function markers_of(specs: readonly MarkerSpec[]): (date: Day) => Marker[] {
+  const compiled = specs.map(({dates, ...marker}) => ({marker, ranges: to_ranges(dates)}))
+  return (date: Day) => {
+    const ordinal = to_ordinal(date)
+    return compiled.filter(({ranges}) => in_ranges(ordinal, ranges)).map(({marker}) => marker)
   }
 }
 
