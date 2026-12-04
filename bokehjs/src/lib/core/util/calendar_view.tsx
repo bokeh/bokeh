@@ -33,6 +33,8 @@ export type CalendarProps = {
   initial_date?: Day
   /** Markers of a day, e.g. holidays. */
   markers?: (date: Day) => readonly Marker[]
+  /** Whether the calendar is disabled, i.e. shown, but doesn't allow any interaction. */
+  disabled?: boolean
 }
 
 /** At most this many markers are shown on a day (all are described in its tooltip). */
@@ -43,7 +45,7 @@ const max_markers = 3
  * a day, a range of days or multiple days.
  */
 export function Calendar(props: CalendarProps): VNode {
-  const {mode, selection, on_select, is_selectable = () => true, first_weekday = 0, locale = "en-US", markers = () => []} = props
+  const {mode, selection, on_select, is_selectable = () => true, first_weekday = 0, locale = "en-US", markers = () => [], disabled = false} = props
 
   // The focused day determines which month is shown.
   const [focused, set_focused] = useState<Day>(() => selection.length != 0 ? selection[0] : props.initial_date ?? today())
@@ -80,7 +82,7 @@ export function Calendar(props: CalendarProps): VNode {
   const weekday_names = weekdays(first_weekday).map((weekday) => weekday_name.format(to_date({year: 2023, month: 1, day: 1 + weekday})))
 
   const pick = (date: Day) => {
-    if (is_selectable(date)) {
+    if (!disabled && is_selectable(date)) {
       set_focused(date)
       on_select(select(mode, selection, date))
     }
@@ -98,7 +100,7 @@ export function Calendar(props: CalendarProps): VNode {
     }
     const el = root.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>("[data-date]")
     const date = el?.dataset.date != null ? to_day(el.dataset.date) : null
-    return date != null && is_selectable(date) ? date : null
+    return date != null && !disabled && is_selectable(date) ? date : null
   }
 
   const start_drag = (event: PointerEvent) => {
@@ -190,6 +192,9 @@ export function Calendar(props: CalendarProps): VNode {
   const go_to_month = (n: number) => set_focused((date) => add_months(date, n))
 
   const on_key_down = (event: TargetedKeyboardEvent<HTMLDivElement>) => {
+    if (disabled) {
+      return
+    }
     if (event.key == "Enter" || event.key == " ") {
       event.preventDefault()
       pick(focused)
@@ -213,9 +218,9 @@ export function Calendar(props: CalendarProps): VNode {
   return (
     <div class={calendar_css.calendar}>
       <div class={calendar_css.header}>
-        <button type="button" class={cls(calendar_css.nav, calendar_css.prev)} aria-label="Previous month" onClick={() => go_to_month(-1)}/>
+        <button type="button" class={cls(calendar_css.nav, calendar_css.prev)} aria-label="Previous month" disabled={disabled} onClick={() => go_to_month(-1)}/>
         <div class={calendar_css.month} aria-live="polite">{month_name}</div>
-        <button type="button" class={cls(calendar_css.nav, calendar_css.next)} aria-label="Next month" onClick={() => go_to_month(1)}/>
+        <button type="button" class={cls(calendar_css.nav, calendar_css.next)} aria-label="Next month" disabled={disabled} onClick={() => go_to_month(1)}/>
       </div>
       <div class={calendar_css.weekdays} aria-hidden="true">
         {weekday_names.map((name) => <div class={calendar_css.weekday}>{name}</div>)}
@@ -259,6 +264,7 @@ export function Calendar(props: CalendarProps): VNode {
                   aria-selected={selected}
                   aria-disabled={!selectable}
                   tabIndex={is_equal(date, focused) ? 0 : -1}
+                  disabled={disabled}
                   // pointer clicks are handled as taps, these are e.g. from assistive technology
                   onClick={(event) => event.detail == 0 && pick(date)}
                 >
@@ -310,7 +316,11 @@ export function TimeEditor(props: TimeProps): VNode {
     second: props.second_increment ?? 1,
   }
 
-  const change = (time: Time) => on_change(clamp_time(time, min_time, max_time))
+  const change = (time: Time) => {
+    if (!disabled) {
+      on_change(clamp_time(time, min_time, max_time))
+    }
+  }
   const step = (unit: TimeUnit, delta: number) => change(step_time(value, unit, delta, increments[unit]))
 
   const pad = (n: number) => `${n}`.padStart(2, "0")
