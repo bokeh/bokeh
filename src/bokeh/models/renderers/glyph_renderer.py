@@ -248,7 +248,8 @@ class GlyphRenderer(DataRenderer):
         """ Attach text from a source column or a literal wrapped in ``value()``.
 
         Use ``rows`` to limit labels to particular source rows and ``at`` to
-        choose a host anchor. Offsets are measured in screen pixels. See
+        choose a host anchor. Offsets use screen pixels by default and also
+        accept data units. See
         :ref:`ug_basic_annotations_attached_options` for the complete options
         table, including normal offsets and path rotation, and
         :ref:`ug_topics_graph_edge_labels` for graph label examples.

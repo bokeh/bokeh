@@ -11,7 +11,7 @@ import {upright_angle} from "@bokehjs/models/renderers/label_layout"
 import {TextBox} from "@bokehjs/core/graphics"
 import {IndexedSubset, ColumnDataSource, CumSum, GlyphRenderer, IndexFilter, Range1d, VBar} from "@bokehjs/models"
 
-const {abs, cos, PI, sin} = Math
+const {abs, cos, hypot, PI, sin} = Math
 
 describe("Attached labels", () => {
   it("uses the plot's computed font size for relative text sizes", async () => {
@@ -277,6 +277,91 @@ describe("Attached labels", () => {
     filter.indices = [1, 2, 3]
     await view.ready
     expect(render().map((box) => box.text)).to.be.equal(["second", "third", "fourth"])
+  })
+
+  for (const reversed of [false, true]) {
+    it(`maps signed x/y data offsets at the anchor (reversed=${reversed})`, async () => {
+      const range: [number, number] = reversed ? [10, 0] : [0, 10]
+      const plot = figure({width: 360, height: 240, x_range: range, y_range: range,
+                           x_axis_type: null, y_axis_type: null})
+      const points = plot.scatter([2], [3])
+      points.add_labels({value: "moved"}, {
+        x_offset: {value: 1, units: "data"}, y_offset: {value: -2, units: "data"},
+      })
+      using paint = restorable(sinon.stub(TextBox.prototype, "paint"))
+      const {view} = await display(plot)
+      paint.resetHistory()
+      view.export("png")
+      const box = paint.firstCall.thisValue as TextBox
+      expect(box.position.sx).to.be.equal(view.frame.x_scale.compute(3))
+      expect(box.position.sy).to.be.equal(view.frame.y_scale.compute(1))
+    })
+  }
+
+  it("maps mixed data and screen offsets on nonlinear scales", async () => {
+    const plot = figure({width: 320, height: 260, x_range: [1, 100], y_range: [1, 100],
+                         x_axis_type: "log", y_axis_type: "log"})
+    const points = plot.scatter([10], [10])
+    points.add_labels({value: "mixed"}, {
+      x_offset: {value: 10, units: "data"}, y_offset: -6,
+    })
+    points.add_labels({value: "other"}, {x_offset: 8, y_offset: {value: 5, units: "data"}})
+    using paint = restorable(sinon.stub(TextBox.prototype, "paint"))
+    const {view} = await display(plot)
+    paint.resetHistory()
+    view.export("png")
+    const [mixed, other] = paint.thisValues as TextBox[]
+    expect(abs(mixed.position.sx - view.frame.x_scale.compute(20)) < 1e-9).to.be.true
+    expect(mixed.position.sy).to.be.equal(view.frame.y_scale.compute(10) + 6)
+    expect(other.position.sx).to.be.equal(view.frame.x_scale.compute(10) + 8)
+    expect(abs(other.position.sy - view.frame.y_scale.compute(15)) < 1e-9).to.be.true
+  })
+
+  for (const reversed of [false, true]) {
+    it(`keeps data normal offsets perpendicular locally with unequal scales (reversed=${reversed})`, async () => {
+      const plot = figure({width: 400, height: 220,
+                           x_range: reversed ? [10, 0] : [0, 10],
+                           y_range: reversed ? [10, 0] : [0, 10],
+                           x_axis_type: null, y_axis_type: null})
+      const segments = plot.segment([2], [3], [5], [7])
+      segments.add_labels({value: "normal"}, {at: 0.5, normal_offset: {value: 0.5, units: "data"}})
+      using paint = restorable(sinon.stub(TextBox.prototype, "paint"))
+      const {view} = await display(plot)
+      const anchor = resolve_anchor(view.owner.get_one(segments).glyph, 0, 0.5)!
+      paint.resetHistory()
+      view.export("png")
+      const box = paint.firstCall.thisValue as TextBox
+      const sx = box.position.sx - anchor.x
+      const sy = box.position.sy - anchor.y
+      const xscale = view.frame.x_scale
+      const yscale = view.frame.y_scale
+      const data_dx = xscale.invert(box.position.sx) - xscale.invert(anchor.x)
+      const data_dy = yscale.invert(box.position.sy) - yscale.invert(anchor.y)
+      expect(abs(hypot(data_dx, data_dy) - 0.5) < 1e-9).to.be.true
+      expect(abs(sx*cos(anchor.angle!) + sy*sin(anchor.angle!)) < 1e-9).to.be.true
+      expect(sx*sin(anchor.angle!) - sy*cos(anchor.angle!) > 0).to.be.true
+    })
+  }
+
+  it("measures normal data offsets in data space on logarithmic scales", async () => {
+    const plot = figure({width: 360, height: 260, x_range: [1, 100], y_range: [1, 100],
+                         x_axis_type: "log", y_axis_type: "log"})
+    const segments = plot.segment([5], [10], [20], [50])
+    segments.add_labels({value: "normal"}, {at: 0.5, normal_offset: {value: 2, units: "data"}})
+    using paint = restorable(sinon.stub(TextBox.prototype, "paint"))
+    const {view} = await display(plot)
+    const anchor = resolve_anchor(view.owner.get_one(segments).glyph, 0, 0.5)!
+    paint.resetHistory()
+    view.export("png")
+    const box = paint.firstCall.thisValue as TextBox
+    const xscale = view.frame.x_scale
+    const yscale = view.frame.y_scale
+    const data_dx = xscale.invert(box.position.sx) - xscale.invert(anchor.x)
+    const data_dy = yscale.invert(box.position.sy) - yscale.invert(anchor.y)
+    expect(abs(hypot(data_dx, data_dy) - 2) < 1e-9).to.be.true
+    const screen_dx = box.position.sx - anchor.x
+    const screen_dy = box.position.sy - anchor.y
+    expect(screen_dx*sin(anchor.angle!) - screen_dy*cos(anchor.angle!) > 0).to.be.true
   })
 
   it("culls distant labels before painting with default rows", async () => {
