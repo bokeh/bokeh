@@ -25,6 +25,7 @@ export class ToggleView extends AbstractButtonView {
 
   protected _update_active(): void {
     this.button_el.classList.toggle(buttons.active, this.model.active)
+    this.button_el.setAttribute("aria-pressed", `${this.model.active}`)
   }
 }
 

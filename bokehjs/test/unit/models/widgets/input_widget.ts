@@ -51,6 +51,21 @@ describe("InputWidgetView", () => {
     return view.shadow_el.querySelector("label")
   }
 
+  it("should leave the title background transparent while styling the input surface", async () => {
+    const input = TextInput.create({title: "Some title"})
+    const {view} = await display(input, null)
+    view.el.style.colorScheme = "dark"
+    view.el.style.setProperty("--bk-theme-surface", "#29232c")
+
+    const label = label_of(view)
+    const field = view.shadow_el.querySelector(".bk-outer")
+    expect_not_null(label)
+    expect_not_null(field)
+    expect(getComputedStyle(view.el).backgroundColor).to.be.equal("rgba(0, 0, 0, 0)")
+    expect(getComputedStyle(label).backgroundColor).to.be.equal("rgba(0, 0, 0, 0)")
+    expect(getComputedStyle(field).backgroundColor).to.be.equal("rgb(41, 35, 44)")
+  })
+
   const widgets: [string, (attrs: Partial<InputWidget.Attrs>) => InputWidget][] = [
     ["TextInput", (attrs) => TextInput.create(attrs)],
     ["PasswordInput", (attrs) => PasswordInput.create(attrs)],

@@ -10,9 +10,6 @@
   display: flex;
   flex-direction: column;
   flex-wrap: nowrap;
-
-  // transparent in light color schemes, opaque in dark ones
-  background-color: var(--inherit-background-color);
 }
 
 .bk-outer {
@@ -127,6 +124,7 @@ input[type=color].bk-input {
   padding: 0;
 }
 select.bk-input {
+  color: inherit;
   padding: var(--padding-vertical) var(--padding-horizontal);
 }
 
@@ -135,11 +133,23 @@ select.bk-input:not([multiple], [size]) {
   height: auto;
   appearance: none;
   -webkit-appearance: none;
-  background-image: var(--bokeh-icon-caret-down);
-  background-position: right 0.5em center;
-  background-size: 12px;
-  background-repeat: no-repeat;
   padding-right: calc(var(--padding-horizontal) + 8px);
+}
+
+.bk-inner:has(> select.bk-input:not([multiple], [size]))::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 0.5em;
+  transform: translateY(-50%);
+  width: 12px;
+  height: 12px;
+  pointer-events: none;
+  .icon-mask(var(--bokeh-icon-caret-down), currentColor);
+}
+
+.bk-inner:has(> select.bk-input:disabled)::after {
+  color: var(--disabled-color);
 }
 
 option {
@@ -175,7 +185,6 @@ select[multiple], select[size] {
   flex-wrap: nowrap;
   align-items: start;
   flex-direction: column;
-  background-color: var(--inherit-background-color);
 
   white-space: nowrap;
 
