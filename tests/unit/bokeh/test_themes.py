@@ -493,6 +493,19 @@ class TestThemes:
         assert bars[0].color_mapper.palette == load.palette
         assert bars[1].color_mapper.palette == risk.palette
 
+    def test_generating_a_color_does_not_freeze_it_but_authoring_the_same_value_does(self) -> None:
+        from bokeh.plotting import figure
+
+        plot = figure()
+        generated = plot.line([1, 2], [2, 3]).glyph
+        authored = plot.line([1, 2], [3, 4], line_color="#1f77b4").glyph
+        doc = Document(theme=Theme(json={"attrs": {"Line": {"line_color": "#00548d"}}}))
+        doc.add_root(plot)
+
+        assert generated.line_color != "#1f77b4"
+        assert authored.line_color == "#1f77b4"
+        assert generated.generated_colors["line_color"] == "#1f77b4"
+
     def test_setting_built_in_theme_obj(self) -> None:
         obj = SomeModel()
         doc = Document()

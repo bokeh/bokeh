@@ -8,14 +8,19 @@
 from abc import abstractmethod
 from typing import TypedDict, Unpack
 
+from .._types import Color
 from ..core.has_props import HasProps
 from ..model.model import Model, _ModelInit
 from .graphics import PathPlacement
 
 class _GlyphInit(_ModelInit, total=False):
-    ...
+    generated_colors: dict[str, Color]
+    series_index: int | None
 
 class Glyph(Model):
+    generated_colors: dict[str, Color]
+    series_index: int | None
+
     @abstractmethod
     def __init__(self, **kwargs: Unpack[_GlyphInit]) -> None: ...
 

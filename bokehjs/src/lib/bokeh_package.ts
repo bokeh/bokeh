@@ -12,6 +12,7 @@ export type {
   RootKey, Showable, ShowableRoot, ViewLookup, WhenMountedOptions,
 } from "./embed/mount"
 export type {EmbedErrorPhase, EmbedErrorSource, EmbedPayload, EmbedRoot} from "./embed/payload"
+export type {HostThemeOptions, HostThemeToken, HostThemeVariables} from "./embed/host_theme"
 export {ResourceError, ResourceLoader, resource_loader} from "./embed/resources"
 export type {
   ExtensionRequirement, ResourceAsset, ResourceComponent, ResourcePolicy, ResourcePolicyMode, ResourceRequirements,

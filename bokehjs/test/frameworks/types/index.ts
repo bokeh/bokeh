@@ -7,7 +7,7 @@ import {
   ColumnDataSource, Document, ModelResolver, MountError, MountSource, Plotting, Range1d,
   mount, publish_mount_error, register_models, register_standard_models, server_document, when_mounted,
 } from "@bokeh/bokehjs"
-import type {BokehMount, ClientSession, ServerDocumentOptions, properties as p} from "@bokeh/bokehjs"
+import type {BokehMount, ClientSession, HostThemeOptions, ServerDocumentOptions, properties as p} from "@bokeh/bokehjs"
 import {SessionMountController} from "@bokeh/framework"
 import type {BokehSessionSource} from "@bokeh/framework"
 import {Bokeh as ReactBokeh, BokehDocument as ReactBokehDocument, BokehRoot as ReactBokehRoot, BokehSession as ReactBokehSession} from "@bokeh/react"
@@ -45,6 +45,16 @@ void when_mounted(target, {signal: new AbortController().signal})
 publish_mount_error(target, new MountError("source", "test bootstrap failure"))
 void mount(roots, document.createElement("div"))
 void mount(plot, undefined, {signal: new AbortController().signal})
+const host_theme = {
+  variables: {surface: "--app-panel", "series-observed": "--app-observed", "series-0": "--app-primary"},
+  contrast_variables: {"muted-text": "--app-strong-text"},
+  follow_scheme: false,
+} satisfies HostThemeOptions
+void mount(plot, target, {host_theme})
+// @ts-expect-error Host tokens must be known names or series roles.
+void mount(plot, target, {host_theme: {variables: {sufrace: "--app-panel"}}})
+// @ts-expect-error CSS custom property names begin with two hyphens.
+void mount(plot, target, {host_theme: {contrast_variables: {surface: "app-panel"}}})
 const keyed_source = new MountSource(roots_document, {overview: plot, detail})
 const keyed_mount = mount(keyed_source, {
   overview: document.createElement("div"), detail: document.createElement("div"),

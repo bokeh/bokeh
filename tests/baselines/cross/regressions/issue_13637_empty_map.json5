@@ -407,6 +407,10 @@
               type: "map",
             },
             syncable: true,
+            generated_colors: {
+              type: "map",
+            },
+            series_index: null,
             x: {
               type: "value",
               value: 0,
@@ -695,6 +699,10 @@
               type: "map",
             },
             syncable: true,
+            generated_colors: {
+              type: "map",
+            },
+            series_index: null,
             xs: {
               type: "value",
               value: [

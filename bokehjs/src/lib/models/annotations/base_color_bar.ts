@@ -20,6 +20,7 @@ import {BaseText} from "../text/base_text"
 import {Anchor, Location, Orientation, TextAlign, VerticalAlign} from "core/enums"
 import type {Side} from "core/enums"
 import type * as visuals from "core/visuals"
+import {inherit_host_theme_values} from "core/visuals/visual"
 import * as mixins from "core/property_mixins"
 import type * as p from "core/properties"
 import type {Context2d} from "core/util/canvas"
@@ -154,6 +155,8 @@ export abstract class BaseColorBarView extends AnnotationView {
     this._frame_view = await build_view(this._frame, {parent: this})
     this._axis_view = await build_view(this._axis, {parent: this})
     this._title_view = await build_view(this._title, {parent: this})
+    inherit_host_theme_values(this._axis_view, this, {major_label_text_color: "major_label_text_color"})
+    inherit_host_theme_values(this._title_view, this, {text_color: "title_text_color"})
   }
 
   /**

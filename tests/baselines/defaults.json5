@@ -160,12 +160,14 @@
       attributes: {},
     },
     color_scheme: "auto",
+    contrast: "auto",
   },
   DataModel: {
     __extends__: "Model",
   },
   Model: {
     name: null,
+    theme_role: null,
     user_data: null,
     tags: [],
     _js_event_callbacks: {
@@ -725,8 +727,12 @@
           type: "object",
           name: "AreaVisuals",
           attributes: {
+            line_color: "black",
+            line_alpha: 1.0,
             fill_color: "white",
+            fill_alpha: 1.0,
             hover_fill_color: "lightgray",
+            hover_fill_alpha: 1.0,
           },
         },
       },
@@ -3084,6 +3090,10 @@
   FillGlyph: {},
   Glyph: {
     __extends__: "Model",
+    generated_colors: {
+      type: "map",
+    },
+    series_index: null,
   },
   HatchGlyph: {},
   LineGlyph: {},
@@ -7185,8 +7195,12 @@
               type: "object",
               name: "AreaVisuals",
               attributes: {
+                line_color: "black",
+                line_alpha: 1.0,
                 fill_color: "white",
+                fill_alpha: 1.0,
                 hover_fill_color: "lightgray",
+                hover_fill_alpha: 1.0,
               },
             },
           },
@@ -7242,8 +7256,12 @@
               type: "object",
               name: "AreaVisuals",
               attributes: {
+                line_color: "black",
+                line_alpha: 1.0,
                 fill_color: "white",
+                fill_alpha: 1.0,
                 hover_fill_color: "lightgray",
+                hover_fill_alpha: 1.0,
               },
             },
           },
@@ -7540,8 +7558,12 @@
               type: "object",
               name: "AreaVisuals",
               attributes: {
+                line_color: "black",
+                line_alpha: 1.0,
                 fill_color: "white",
+                fill_alpha: 1.0,
                 hover_fill_color: "lightgray",
+                hover_fill_alpha: 1.0,
               },
             },
           },

@@ -98,3 +98,48 @@ To use your custom theme in a Bokeh plot, load your YAML or JSON file into a
 
     from bokeh.themes import Theme
     curdoc().theme = Theme(filename="./theme.yml")
+
+Host page values
+~~~~~~~~~~~~~~~~
+
+An embedding page can map its existing CSS variables to Bokeh's host tokens
+when it mounts the plot. The theme supplies fallback values. The mapping
+belongs to the embed and can differ across pages.
+
+.. code-block:: python
+
+    from bokeh.embed import HostTheme, embed
+
+    result = embed(plot, theme="caliber", host_theme=HostTheme(
+        surface="--app-panel",
+        text="--app-text",
+        muted_text="--app-muted",
+        series={"observed": "--app-primary"},
+    ))
+
+In TypeScript, pass a ``HostThemeOptions`` object to ``mount()``. The same
+token names are checked in both ``variables`` and ``contrast_variables``.
+
+.. code-block:: typescript
+
+    import {mount, type HostThemeOptions} from "@bokeh/bokehjs"
+
+    const host_theme = {variables: {
+        surface: "--app-panel",
+        text: "--app-text",
+        "muted-text": "--app-muted",
+        "series-observed": "--app-primary",
+    }} satisfies HostThemeOptions
+    mount(doc, element, {host_theme})
+
+Common tokens include ``surface``, ``raised-surface``, ``text``,
+``muted-text``, ``grid``, ``border``, ``accent``, and ``focus-halo``.
+Font inheritance uses the optional ``font`` token. With ``host_theme=True``
+Bokeh reads ``--bokeh-theme-<token>`` directly. A series created with
+``theme_role="observed"`` can use the ``series-observed`` token for its generated
+colors. An explicit glyph color remains authoritative. Missing tokens fall
+back to the Bokeh theme. Set ``contrast_variables=HostTokens(...)`` in Python
+or use the ``contrast_variables`` mapping in TypeScript to supply host colors
+for higher contrast. Otherwise Bokeh uses its higher-contrast palette. The
+raw settings mapping remains available for Python callers with an existing
+configuration file.
