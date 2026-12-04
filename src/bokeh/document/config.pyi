@@ -4,7 +4,7 @@
 #
 # The full license is in the file LICENSE.txt, distributed with this software.
 #-----------------------------------------------------------------------------
-from ..core.enums import ColorSchemeType
+from ..core.enums import ColorSchemeType, ContrastModeType
 from ..model import Model
 from ..models.ui.notifications import Notifications
 
@@ -17,3 +17,5 @@ class DocumentConfig(Model):
     notifications: Notifications | None = ...
 
     color_scheme: ColorSchemeType = ...
+
+    contrast: ContrastModeType = ...
