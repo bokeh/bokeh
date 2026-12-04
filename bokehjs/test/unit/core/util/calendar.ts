@@ -85,6 +85,19 @@ describe("core/util/calendar module", () => {
     })
   })
 
+  it("should support iso_week()", () => {
+    const week = (iso: string) => cal.iso_week(d(iso))
+    expect(week("2024-01-01")).to.be.equal(1)  // Monday
+    expect(week("2024-01-07")).to.be.equal(1)  // Sunday
+    expect(week("2024-01-08")).to.be.equal(2)
+    expect(week("2024-12-29")).to.be.equal(52)
+    expect(week("2024-12-30")).to.be.equal(1)  // week 1 of 2025
+    expect(week("2021-01-03")).to.be.equal(53) // week 53 of 2020
+    expect(week("2020-12-31")).to.be.equal(53)
+    expect(week("2023-01-01")).to.be.equal(52) // week 52 of 2022
+    expect(week("2026-06-15")).to.be.equal(25)
+  })
+
   it("should support weekdays()", () => {
     expect(cal.weekdays()).to.be.equal([0, 1, 2, 3, 4, 5, 6])
     expect(cal.weekdays(1)).to.be.equal([1, 2, 3, 4, 5, 6, 0])
