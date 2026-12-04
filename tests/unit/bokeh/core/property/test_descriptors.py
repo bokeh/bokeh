@@ -394,6 +394,10 @@ class _Pair:
     first: tp.Any
     second: tp.Any
 
+class _Unvisited(list[tp.Any]):
+    def __iter__(self) -> tp.Iterator[tp.Any]:
+        raise AssertionError("visited after the model was found")
+
 class Test__value_has_ref:
 
     def _cases(self) -> list[tuple[tp.Any, bool]]:
@@ -422,6 +426,11 @@ class Test__value_has_ref:
     def test_result(self) -> None:
         for value, expected in self._cases():
             assert bcpd._value_has_ref(value) is expected, value
+
+    def test_stops_at_first_model(self) -> None:
+        assert bcpd._value_has_ref([Div(), _Unvisited()]) is True
+        assert bcpd._value_has_ref({"a": Div(), "b": _Unvisited()}) is True
+        assert bcpd._value_has_ref(_Pair([Div()], _Unvisited())) is True
 
     def test_leaves_no_garbage(self) -> None:
         cases = self._cases()

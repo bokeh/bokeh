@@ -88,7 +88,7 @@ log = logging.getLogger(__name__)
 # Imports
 #-----------------------------------------------------------------------------
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from copy import copy
 from typing import (
     TYPE_CHECKING,
@@ -129,19 +129,28 @@ class _DataSpecProperty(Protocol):
     def to_serializable(self, obj: HasProps, name: str, val: Any) -> Any: ...
 
 
+_END = object()
+
 def _value_has_ref(value: Any) -> bool:
     from dataclasses import fields, is_dataclass
+    from itertools import chain
     from types import SimpleNamespace
 
     from ..has_props import HasProps
 
     # Walk with an explicit stack rather than a recursive closure: a nested
     # function that calls itself refers to itself through its closure cell,
-    # so every call would leave a reference cycle for the cyclic GC.
+    # so every call would leave a reference cycle for the cyclic GC. The stack
+    # holds iterators so that items are visited in order and the walk stops at
+    # the first model, without first loading every item of a large container.
     seen: set[int] = set()
-    stack = [value]
+    stack: list[Iterator[Any]] = [iter((value,))]
     while stack:
-        value = stack.pop()
+        value = next(stack[-1], _END)
+        if value is _END:
+            stack.pop()
+            continue
+
         if isinstance(value, HasProps):
             return True
 
@@ -155,15 +164,13 @@ def _value_has_ref(value: Any) -> bool:
         seen.add(value_id)
 
         if isinstance(value, (list, tuple, set, frozenset)):
-            stack.extend(value)
+            stack.append(iter(value))
         elif isinstance(value, dict):
-            for key, item in value.items():
-                stack.append(key)
-                stack.append(item)
+            stack.append(chain.from_iterable(value.items()))
         elif isinstance(value, SimpleNamespace):
-            stack.extend(vars(value).values())
+            stack.append(iter(vars(value).values()))
         else:
-            stack.extend(getattr(value, field.name) for field in fields(value))
+            stack.append(iter([getattr(value, field.name) for field in fields(value)]))
     return False
 
 #-----------------------------------------------------------------------------
