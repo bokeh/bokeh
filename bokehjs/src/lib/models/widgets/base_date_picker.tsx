@@ -1,20 +1,23 @@
 import {PickerBase, PickerBaseView} from "./picker_base"
 import type * as p from "core/properties"
-import {Or, Tuple, Str, Float, List, Ref, Struct} from "core/kinds"
-import type {Infer} from "core/kinds"
+import {Str, List, Ref} from "core/kinds"
+import {DateMarker, DateLike, DateLikeList} from "./date_marker"
 import type {VNode} from "core/vdom"
-import type {Day, SelectionMode, Time} from "core/util/calendar"
-import {from_date, selectable, is_equal, to_time, time, to_day, today, compare} from "core/util/calendar"
+import type {Day, SelectionMode, Time, DateSpec} from "core/util/calendar"
+import {from_date, selectable, markers_of, is_equal, to_time, time, to_day, today, compare} from "core/util/calendar"
+import {color2css} from "core/util/color"
 import {Calendar, calendar_css} from "core/util/calendar_view"
 import {format_date, parse_date} from "../../external/flatpickr"
 
 import {signal, computed} from "@preact/signals"
 
-export type DateLike = Infer<typeof DateLike>
-export const DateLike = Or(Ref(Date), Str, Float)
+export {DateLike, DateLikeList}
 
-export type DateLikeList = Infer<typeof DateLikeList>
-export const DateLikeList = List(Or(DateLike, Tuple(DateLike, DateLike), Struct({from: DateLike, to: DateLike})))
+function to_specs(list: DateLikeList): DateSpec[]
+function to_specs(list: DateLikeList | null): DateSpec[] | null
+function to_specs(list: DateLikeList | null): DateSpec[] | null {
+  return list?.map((item) => item instanceof Array ? [item[0], item[1]] as [DateLike, DateLike] : item) ?? null
+}
 
 /** The time of a newly picked date, if there is no time to keep (like flatpickr's default). */
 export const default_time = time(12, 0, 0)
@@ -80,8 +83,17 @@ export abstract class BaseDatePickerView extends PickerBaseView {
 
   readonly is_selectable = computed(() => {
     const {min_date, max_date, disabled_dates, enabled_dates} = this.values
-    const to_specs = (list: DateLikeList | null) => list?.map((item) => item instanceof Array ? [item[0], item[1]] as [DateLike, DateLike] : item)
     return selectable({min_date, max_date, disabled_dates: to_specs(disabled_dates), enabled_dates: to_specs(enabled_dates)})
+  })
+
+  /** Markers of days, e.g. holidays. */
+  readonly markers = computed(() => {
+    // reading markers' attributes tracks them, so that changes to them are shown
+    const specs = this.values.markers.map((marker) => {
+      const {dates, label, color, css_classes} = marker
+      return {dates: to_specs(dates), label, color: color != null ? color2css(color) : null, classes: css_classes}
+    })
+    return markers_of(specs)
   })
 
   protected _format_value(): string {
@@ -187,6 +199,7 @@ export abstract class BaseDatePickerView extends PickerBaseView {
         on_select={(selection) => this._on_select(selection)}
         is_selectable={this.is_selectable.value}
         initial_date={this.initial_date.value}
+        markers={this.markers.value}
       />
     )
   }
@@ -230,6 +243,7 @@ export namespace BaseDatePicker {
     max_date:       p.Property<DateLike | null>
     disabled_dates: p.Property<DateLikeList | null>
     enabled_dates:  p.Property<DateLikeList | null>
+    markers:        p.Property<DateMarker[]>
     date_format:    p.Property<string>
   }
 }
@@ -246,6 +260,7 @@ export abstract class BaseDatePicker extends PickerBase {
       max_date:       [ Nullable(DateLike), null ],
       disabled_dates: [ Nullable(DateLikeList), null ],
       enabled_dates:  [ Nullable(DateLikeList), null ],
+      markers:        [ List(Ref(DateMarker)), [] ],
       date_format:    [ Str, "Y-m-d" ],
     }))
   }

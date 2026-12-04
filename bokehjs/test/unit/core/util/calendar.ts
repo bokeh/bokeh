@@ -121,6 +121,16 @@ describe("core/util/calendar module", () => {
     })
   })
 
+  it("should support markers_of()", () => {
+    const holiday = {dates: ["2024-12-25", "2024-12-26"], label: "Holiday"}
+    const vacation = {dates: [["2024-12-23", "2024-12-31"] as [string, string]], label: "Vacation", color: "red"}
+    const markers_of = cal.markers_of([holiday, vacation])
+    expect(markers_of(d("2024-12-22"))).to.be.equal([])
+    expect(markers_of(d("2024-12-23"))).to.be.equal([{label: "Vacation", color: "red"}])
+    expect(markers_of(d("2024-12-25"))).to.be.equal([{label: "Holiday"}, {label: "Vacation", color: "red"}])
+    expect(cal.markers_of([])(d("2024-12-25"))).to.be.equal([])
+  })
+
   describe("should support select() and is_selected()", () => {
     it("in single mode", () => {
       expect(iso(cal.select("single", [d("2024-03-01")], d("2024-03-05")))).to.be.equal(["2024-03-05"])
