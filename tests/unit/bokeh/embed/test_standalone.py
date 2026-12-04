@@ -30,6 +30,8 @@ class Test_embed_page:
         assert "<title>&amp;&lt;</title>" in html
         assert "application/vnd.bokeh.embed+json" in html
         assert "mount_embed_declaration" in html
+        assert "data-bokeh-standalone" in html
+        assert "background-color: light-dark(#ffffff, #15191c)" in html
 
     def test_custom_template_receives_new_and_compatibility_context(self, test_plot: Plot) -> None:
         @pass_context
