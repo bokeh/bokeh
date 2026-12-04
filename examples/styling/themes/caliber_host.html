@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Caliber with host values</title>
+  __RESOURCES__
+  <style>
+    :root { font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #eef3f7; color: #172c3d; }
+    button, input { font: inherit; }
+    .dashboard { max-width: 1350px; margin: auto; padding: 36px 28px 60px; }
+    .dashboard[data-host="on"] {
+      --app-panel: #ffffff; --app-text: #173846; --app-muted: #476473;
+      --app-border: #aac1cd; --app-grid: #dce7ed; --app-accent: #126d91;
+      --app-observed: var(--user-observed, #087c95); --app-forecast: #c2693c;
+    }
+    .dashboard[data-host="on"] .card[data-tone="plum"] {
+      --app-panel: #f7effa; --app-text: #3e234a; --app-muted: #613f6c;
+      --app-border: #9c75a9; --app-grid: #d7bee0; --app-accent: #74449a;
+      --app-observed: var(--user-observed, #74449a); --app-forecast: #a84a73;
+    }
+    h1 { margin: 0 0 10px; font-size: clamp(2rem, 4vw, 3.4rem); letter-spacing: -.04em; }
+    h2 { margin: 0 0 12px; font-size: 1.1rem; }
+    p { line-height: 1.5; }
+    .eyebrow { margin: 0 0 7px; color: #075889; font-size: .8rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+    .intro { max-width: 75ch; margin: 0 0 20px; }
+    .controls { display: flex; align-items: center; flex-wrap: wrap; gap: 20px; padding: 17px 20px; margin: 23px 0; border: 1px solid #aac1cd; border-radius: 12px; background: white; }
+    .controls label { display: flex; align-items: center; gap: 9px; font-weight: 650; }
+    .controls input[type="checkbox"] { width: 20px; height: 20px; }
+    .controls input[type="color"] { width: 56px; height: 40px; padding: 2px; border: 1px solid #aac1cd; border-radius: 6px; }
+    button { padding: 9px 13px; border: 1px solid #7c9aab; border-radius: 7px; background: white; color: #173846; cursor: pointer; }
+    :focus-visible { outline: 3px solid #005e97; outline-offset: 3px; }
+    #status { margin: 0; min-height: 1.5em; }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 17px; }
+    .card { min-width: 0; padding: 18px; border: 1px solid var(--app-border, #c7d1d8); border-radius: 12px; background: var(--app-panel, white); color: var(--app-text, #172c3d); }
+    .card h2 { color: var(--app-text, #172c3d); }
+    .card p { margin: -3px 0 11px; color: var(--app-muted, #526777); }
+    .chart { min-height: 305px; overflow: hidden; }
+    .chart .bk-embed-root { min-height: 300px; }
+    details { margin-top: 25px; }
+    summary { font-weight: 700; cursor: pointer; }
+    pre { max-height: 450px; overflow: auto; padding: 15px; border: 1px solid #aac1cd; border-radius: 8px; background: white; }
+    @media (max-width: 1000px) { .grid { grid-template-columns: 1fr; } .chart { overflow-x: auto; } }
+    @media (max-width: 640px) { .dashboard { padding: 22px 15px 40px; } }
+  </style>
+</head>
+<body>
+  <main class="dashboard" data-host="on">
+    <p class="eyebrow">Bokeh 4.0 / host integration review</p>
+    <h1>Caliber, with page values on top</h1>
+    <p class="intro">Caliber is the document theme. Each chart reads the page's existing <code>--app-*</code> variables through the embed's <code>host_theme</code> mapping. The plum card changes only its mounted view.</p>
+    <p><a href="built-in-themes.html">Compare all built-in theme families</a> · <a href="proto-theme.html">Return to PROTO THEME</a></p>
+    <section class="controls" aria-label="Host styling controls">
+      <label for="use-host"><input id="use-host" type="checkbox" checked>Use page values</label>
+      <label for="observed-color">Observed series color <input id="observed-color" type="color" value="#087c95"></label>
+      <button id="reset-color" type="button">Reset series color</button>
+      <p id="status" role="status" aria-live="polite">Loading charts…</p>
+    </section>
+    <div class="grid">
+      <section class="card" aria-label="Throughput trend chart"><h2>Throughput trend</h2><p>Page teal, with an explicit magenta target line</p><div class="chart">__TREND__</div></section>
+      <section class="card" data-tone="plum" aria-label="Month comparison chart"><h2>Month comparison</h2><p>Local plum values, same Bokeh document</p><div class="chart">__BARS__</div></section>
+      <section class="card" aria-label="Sequential heatmap chart"><h2>Equipment load</h2><p>Explicit Viridis5 palette and its color bar</p><div class="chart">__LOAD__</div></section>
+      <section class="card" data-tone="plum" aria-label="Diverging heatmap chart"><h2>Service risk</h2><p>Explicit RdBu5 palette and its color bar</p><div class="chart">__RISK__</div></section>
+    </div>
+    <details><summary>Inspect the host mapping (JSON)</summary><p>The values are the page's own CSS variables. The mount maps them to Bokeh tokens.</p><pre><code id="host-definition">__HOST_DEFINITION__</code></pre></details>
+    <details>
+      <summary>Use Material UI in one line</summary>
+      <p>With CSS variables enabled in Material UI's ThemeProvider, use its existing palette tokens directly:</p>
+      <pre><code>embed(plot, theme="caliber", host_theme="mui")</code></pre>
+      <p>For a BokehJS mount, use <code>mount(bokehDocument, element, {host_theme: "mui"})</code>. Bokeh follows the Material UI provider's light or dark choice and reads its local CSS tokens.</p>
+    </details>
+  </main>
+  __EMBED_SCRIPT__
+  <script>
+    (async () => {
+      const dashboard = document.querySelector(".dashboard")
+      const useHost = document.getElementById("use-host")
+      const editor = document.getElementById("observed-color")
+      const status = document.getElementById("status")
+      try {
+        const target = document.querySelector('[data-bokeh-root="trend"]')
+        const mount = await Bokeh.when_mounted(target)
+        await mount.ready
+        function update() {
+          dashboard.dataset.host = useHost.checked ? "on" : "off"
+          mount.refresh_host_theme()
+          status.textContent = `Caliber · ${useHost.checked ? "page values layered on top" : "Caliber values only"} · ${mount.document.roots().length} plots in one document`
+        }
+        useHost.addEventListener("change", update)
+        editor.addEventListener("input", () => {
+          dashboard.style.setProperty("--user-observed", editor.value)
+          mount.refresh_host_theme()
+        })
+        document.getElementById("reset-color").addEventListener("click", () => {
+          dashboard.style.removeProperty("--user-observed")
+          editor.value = "#087c95"
+          mount.refresh_host_theme()
+        })
+        update()
+      } catch (error) {
+        status.textContent = `Could not load charts: ${error}`
+      }
+    })()
+  </script>
+</body>
+</html>

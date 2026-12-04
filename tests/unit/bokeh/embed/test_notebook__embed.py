@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from bokeh.embed.notebook import notebook_content
 from bokeh.embed.result import EMBED_SCHEMA
+from bokeh.io import curdoc
 from bokeh.plotting import figure
 
 
@@ -40,3 +41,28 @@ def test_static_and_live_results_share_requirements() -> None:
     assert live.metadata["embedding"]["model_ids"] == "protocol-full"
     assert static.source != live.source
     assert live.source["documents"][0]["roots"][0]["$id"] == plot.id
+
+
+def test_unattached_notebook_plot_uses_current_document_appearance() -> None:
+    document = curdoc()
+    original_theme = document.theme
+    original_scheme = document.config.color_scheme
+    original_contrast = document.config.contrast
+    try:
+        document.theme = "caliber"
+        document.config.color_scheme = "dark"
+        document.config.contrast = "high"
+        plot = figure()
+        plot.line([0, 1], [1, 0])
+
+        result, _ = notebook_content(plot)
+        snapshot = result.source["documents"][0]
+
+        assert snapshot["config"]["color_scheme"] == "dark"
+        assert snapshot["config"]["contrast"] == "high"
+        assert snapshot["theme"]["variants"]["dark-high"]["extends"] == "dark"
+        assert plot.document is None
+    finally:
+        document.theme = original_theme
+        document.config.color_scheme = original_scheme
+        document.config.contrast = original_contrast
