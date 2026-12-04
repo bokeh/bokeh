@@ -110,6 +110,7 @@ __all__ = (
     'DashPattern',
     'DateFormat',
     'DatetimeUnits',
+    'DayOfWeek',
     'Dimension',
     'Dimensions',
     'Direction',
@@ -388,6 +389,10 @@ type DatetimeUnitsType = Literal[
 ]
 #: Specify a date/time scale.
 DatetimeUnits = _string_enumeration(DatetimeUnitsType)
+
+type DayOfWeekType = Literal["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+#: Specify a day of the week.
+DayOfWeek = _string_enumeration(DayOfWeekType)
 
 type DimensionType = Literal["width", "height"]
 #: Specify a vertical/horizontal dimension.

@@ -3,9 +3,10 @@ import type * as p from "core/properties"
 import {Str, List, Ref} from "core/kinds"
 import {DateMarker, DateLike, DateLikeList} from "./date_marker"
 import type {VNode} from "core/vdom"
-import type {Day, SelectionMode, Time, DateSpec} from "core/util/calendar"
+import type {Day, SelectionMode, Time, DateSpec, Weekday} from "core/util/calendar"
 import {from_date, selectable, markers_of, is_equal, to_time, time, to_day, today, compare} from "core/util/calendar"
 import {color2css} from "core/util/color"
+import {DayOfWeek} from "core/enums"
 import {Calendar, calendar_css} from "core/util/calendar_view"
 import {format_date, parse_date} from "../../external/flatpickr"
 
@@ -17,6 +18,11 @@ function to_specs(list: DateLikeList): DateSpec[]
 function to_specs(list: DateLikeList | null): DateSpec[] | null
 function to_specs(list: DateLikeList | null): DateSpec[] | null {
   return list?.map((item) => item instanceof Array ? [item[0], item[1]] as [DateLike, DateLike] : item) ?? null
+}
+
+/** Calendar's weekday numbers (0 is Sunday). */
+const weekday_of: {[key in DayOfWeek]: Weekday} = {
+  sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6,
 }
 
 /** The time of a newly picked date, if there is no time to keep (like flatpickr's default). */
@@ -210,6 +216,7 @@ export abstract class BaseDatePickerView extends PickerBaseView {
         is_selectable={this.is_selectable.value}
         initial_date={this.initial_date.value}
         markers={this.markers.value}
+        first_weekday={weekday_of[this.values.first_day_of_week]}
         disabled={this.is_disabled.value}
       />
     )
@@ -255,6 +262,7 @@ export namespace BaseDatePicker {
     disabled_dates: p.Property<DateLikeList | null>
     enabled_dates:  p.Property<DateLikeList | null>
     markers:        p.Property<DateMarker[]>
+    first_day_of_week: p.Property<DayOfWeek>
     date_format:    p.Property<string>
   }
 }
@@ -272,6 +280,7 @@ export abstract class BaseDatePicker extends PickerBase {
       disabled_dates: [ Nullable(DateLikeList), null ],
       enabled_dates:  [ Nullable(DateLikeList), null ],
       markers:        [ List(Ref(DateMarker)), [] ],
+      first_day_of_week: [ DayOfWeek, "monday" ],
       date_format:    [ Str, "Y-m-d" ],
     }))
   }
