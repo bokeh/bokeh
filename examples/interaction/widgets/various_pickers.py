@@ -48,6 +48,7 @@ groups = [
                 DateMarker(dates=["2024-03-15", "2024-03-29"], label="Deadline"),
             ],
         ),
+        DatePicker(title="Date with week numbers:", value="2024-03-15", week_numbers=True),
         DatePicker(title="Date with weeks starting on Sunday:", value="2024-03-15", first_day_of_week="sunday"),
         DatePicker(title="Date with format:", value="2024-03-15", date_format="F j, Y"),
         DatePicker(title="Date with prefix & suffix:", value="2024-03-15", prefix="Due", suffix="UTC"),

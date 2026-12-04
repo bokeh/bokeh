@@ -3,6 +3,7 @@
 // Sizes are large enough for touch input.
 .bk-calendar {
   --day-size: 36px;
+  --week-number-size: 28px;
 
   display: inline-flex;
   flex-direction: column;
@@ -76,6 +77,18 @@
 .bk-weekdays, .bk-week {
   display: grid;
   grid-template-columns: repeat(7, var(--day-size));
+
+  .bk-with-week-numbers & {
+    grid-template-columns: var(--week-number-size) repeat(7, var(--day-size));
+  }
+}
+
+// ISO week numbers, shown in front of weeks
+.bk-week-number {
+  align-self: center;
+  text-align: center;
+  font-size: 0.85em;
+  color: var(--placeholder-color);
 }
 
 .bk-weekday {

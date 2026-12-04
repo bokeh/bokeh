@@ -1,6 +1,6 @@
-import type {Day, SelectionMode, Weekday, Time, TimeUnit, Meridiem, Marker} from "./calendar"
+import type {Day, SelectionMode, Weekday, Time, TimeUnit, Meridiem, Marker, MonthGridCell} from "./calendar"
 import {
-  month_grid, weekdays, to_date, today, add_months, is_equal, is_selected,
+  month_grid, weekdays, weekday, iso_week, to_date, today, add_months, is_equal, is_selected,
   compare, select, navigate, to_iso, to_day, step_time, clamp_time, to_12h, from_12h,
 } from "./calendar"
 import {cls} from "../vdom"
@@ -35,6 +35,15 @@ export type CalendarProps = {
   markers?: (date: Day) => readonly Marker[]
   /** Whether the calendar is disabled, i.e. shown, but doesn't allow any interaction. */
   disabled?: boolean
+  /** Whether to show ISO 8601 week numbers in front of weeks. */
+  week_numbers?: boolean
+}
+
+/** The ISO week number of a week of a month view, i.e. of its Thursday (any first weekday). */
+function week_number(week: readonly MonthGridCell[]): VNode {
+  const thursday = week.find(({date}) => weekday(date) == 4)!
+  const n = iso_week(thursday.date)
+  return <div class={calendar_css.week_number} role="rowheader" aria-label={`Week ${n}`}>{n}</div>
 }
 
 /** At most this many markers are shown on a day (all are described in its tooltip). */
@@ -45,7 +54,7 @@ const max_markers = 3
  * a day, a range of days or multiple days.
  */
 export function Calendar(props: CalendarProps): VNode {
-  const {mode, selection, on_select, is_selectable = () => true, first_weekday = 0, locale = "en-US", markers = () => [], disabled = false} = props
+  const {mode, selection, on_select, is_selectable = () => true, first_weekday = 0, locale = "en-US", markers = () => [], disabled = false, week_numbers = false} = props
 
   // The focused day determines which month is shown.
   const [focused, set_focused] = useState<Day>(() => selection.length != 0 ? selection[0] : props.initial_date ?? today())
@@ -216,13 +225,14 @@ export function Calendar(props: CalendarProps): VNode {
   const range = mode == "range" && shown.length == 2 ? shown : null
 
   return (
-    <div class={calendar_css.calendar}>
+    <div class={cls(calendar_css.calendar, week_numbers ? calendar_css.with_week_numbers : null)}>
       <div class={calendar_css.header}>
         <button type="button" class={cls(calendar_css.nav, calendar_css.prev)} aria-label="Previous month" disabled={disabled} onClick={() => go_to_month(-1)}/>
         <div class={calendar_css.month} aria-live="polite">{month_name}</div>
         <button type="button" class={cls(calendar_css.nav, calendar_css.next)} aria-label="Next month" disabled={disabled} onClick={() => go_to_month(1)}/>
       </div>
       <div class={calendar_css.weekdays} aria-hidden="true">
+        {week_numbers ? <div class={calendar_css.week_number}>Wk</div> : null}
         {weekday_names.map((name) => <div class={calendar_css.weekday}>{name}</div>)}
       </div>
       <div
@@ -234,6 +244,7 @@ export function Calendar(props: CalendarProps): VNode {
       >
         {month_grid(year, month, first_weekday).map((week) => (
           <div class={calendar_css.week} role="row">
+            {week_numbers ? week_number(week) : null}
             {week.map(({date, in_month}) => {
               const selectable = is_selectable(date)
               const selected = is_selected(mode, shown, date)
