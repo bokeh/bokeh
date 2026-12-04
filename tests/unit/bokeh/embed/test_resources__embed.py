@@ -290,6 +290,11 @@ def test_bundle_extensions_skips_non_packages(
     no_file_module.__file__ = None
     monkeypatch.setitem(sys.modules, no_file_name, no_file_module)
 
+    missing_file_attr_name = "missing_file_attr_extension"
+    missing_file_attr_module = ModuleType(missing_file_attr_name)
+    assert not hasattr(missing_file_attr_module, "__file__")
+    monkeypatch.setitem(sys.modules, missing_file_attr_name, missing_file_attr_module)
+
     no_marker_name = "no_marker_extension"
     no_marker_dir = tmp_path / no_marker_name
     no_marker_dir.mkdir()
@@ -298,7 +303,12 @@ def test_bundle_extensions_skips_non_packages(
     monkeypatch.setitem(sys.modules, no_marker_name, no_marker_module)
 
     assert ber.bundle_extensions(
-        {_extension_model(no_file_name), _extension_model(no_marker_name)}, Resources(mode="server"),
+        {
+            _extension_model(no_file_name),
+            _extension_model(missing_file_attr_name),
+            _extension_model(no_marker_name),
+        },
+        Resources(mode="server"),
     ) == []
 
 
@@ -979,3 +989,25 @@ def test_standalone_embed_avoids_second_discovery_walk(monkeypatch: pytest.Monke
     plot.scatter([1], [1])
     result = embed(plot)
     assert result.requires.components == ("bokeh/core", "bokeh/widgets")
+
+
+def test_standalone_embed_skips_interactive_main_datamodel(monkeypatch: pytest.MonkeyPatch) -> None:
+    from bokeh.core.has_props import _default_resolver
+    from bokeh.embed._util import embed_protocol
+    from bokeh.plotting import figure
+
+    monkeypatch.setattr(_default_resolver, "_known_models", dict(_default_resolver._known_models))
+    interactive_main = ModuleType("__main__")
+    assert not hasattr(interactive_main, "__file__")
+    monkeypatch.setitem(sys.modules, "__main__", interactive_main)
+
+    class UnusedInteractiveModel(DataModel):
+        __module__ = "__main__"
+
+    plot = figure()
+    plot.scatter([1], [1])
+
+    for embed_fn in (embed, embed_protocol):
+        result = embed_fn(plot)
+        assert result.requires.components == ("bokeh/core",)
+        assert result.requires.extensions == ()
