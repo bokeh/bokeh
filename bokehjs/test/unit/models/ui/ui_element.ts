@@ -61,7 +61,7 @@ describe("UIElement", () => {
   it("should allow updating 'stylesheets' without re-rendering", async () => {
     const ui = UI.create({
       stylesheets: [":host { background-color: #f00; }"],
-      css_variables: {"--foo": "violet"},
+      css_variables: {"--foo": "violet", "--bar": "teal"},
       visible: false,
     })
 
@@ -89,7 +89,7 @@ describe("UIElement", () => {
       core_css,
       ":host{position:relative;pointer-events:auto;}", // ui.css
       ":host { background-color: #000; }",           // UIView.stylesheets
-      `${view.host_selector} {\n--foo: violet;\n}`,    // StyledElement.css_variables
+      `${view.host_selector} {\n--foo: violet;\n--bar: teal;\n}`, // StyledElement.css_variables
       "",                                              // StyledElement.style
       "",                                              // StyledElement.parent_style
       `${view.host_selector} { display: none; }`,      // UIElementView._display
@@ -106,7 +106,7 @@ describe("UIElement", () => {
       core_css,
       ":host{position:relative;pointer-events:auto;}", // ui.css
       ":host { background-color: #000; }",           // UIView.stylesheets
-      `${view.host_selector} {\n--foo: violet;\n}`,    // StyledElement.css_variables
+      `${view.host_selector} {\n--foo: violet;\n--bar: teal;\n}`, // StyledElement.css_variables
       "",                                              // StyledElement.style
       "",                                              // StyledElement.parent_style
       `${view.host_selector} { display: none; }`,      // UIElementView._display

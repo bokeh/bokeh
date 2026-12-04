@@ -388,7 +388,7 @@ export abstract class DOMComponentView extends DOMView {
     if (vars.length == 0) {
       this._css_vars.clear()
     } else {
-      this._css_vars.replace(`${this.host_selector} {\n${vars}}`)
+      this._css_vars.replace(`${this.host_selector} {\n${vars.join("")}}`)
     }
   }
 }
