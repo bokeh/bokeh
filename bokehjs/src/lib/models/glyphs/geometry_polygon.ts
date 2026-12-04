@@ -2,7 +2,8 @@ import type {SpatialIndex} from "core/util/spatial"
 import type {Arrayable, FloatArray} from "core/types"
 import * as p from "core/properties"
 import {is_NDArray, to_nested_array} from "core/util/ndarray"
-import {ring_ranges} from "core/util/polygon"
+import type {PathVisitor} from "core/util/polygon"
+import {visit_ring_ranges} from "core/util/polygon"
 import {inplace} from "core/util/projections"
 import {RaggedArray} from "core/util/ragged_array"
 import {isArrayable, isPlainObject} from "core/util/types"
@@ -10,6 +11,8 @@ import type {FactorLike} from "../ranges/factor_range"
 import {FactorRange} from "../ranges/factor_range"
 import {Patches, PatchesView} from "./patches"
 import {index_paths} from "./utils"
+
+const {min} = Math
 
 type PolygonGeometry = {type: "Polygon" | "MultiPolygon", coordinates: Arrayable<unknown>}
 class PolygonGeometrySpec extends p.DataSpec<PolygonGeometry | null> {}
@@ -136,23 +139,28 @@ export class PolygonGeometryView extends PatchesView {
     this._define_attr<PolygonGeometryGlyph.Data>("sys", RaggedArray.from(ys, Float64Array))
   }
 
-  *data_rings(index: number): Iterable<Ring> {
-    for (const polygon of this._polygons[index] ?? []) {
-      yield* polygon
+  visit_paths(index: number, screen: boolean, visit: PathVisitor): boolean {
+    if (screen) {
+      const x = this.sxs.get(index)
+      const y = this.sys.get(index)
+      return visit_ring_ranges(x, y, (start, end) => visit(x, y, start, end))
     }
-  }
-
-  *screen_paths(index: number): Iterable<Ring> {
-    const x = this.sxs.get(index)
-    const y = this.sys.get(index)
-    for (const [start, end] of ring_ranges(x, y)) {
-      yield {x: x.subarray(start, end), y: y.subarray(start, end)}
+    const parts = this._polygons[index] ?? []
+    for (let i = 0, n = parts.length; i < n; i++) {
+      const rings = parts[i]
+      for (let j = 0, n = rings.length; j < n; j++) {
+        const {x, y} = rings[j]
+        if (!visit(x, y, 0, min(x.length, y.length))) {
+          return false
+        }
+      }
     }
+    return true
   }
 
   protected override _index_data(index: SpatialIndex): void {
-    for (let i = 0; i < this.data_size; i++) {
-      index_paths(index, this.data_rings(i))
+    for (let i = 0, n = this.data_size; i < n; i++) {
+      index_paths(index, (visit) => this.visit_paths(i, false, visit))
     }
   }
 }

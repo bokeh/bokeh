@@ -6,6 +6,21 @@ import {Range1d} from "@bokehjs/models/ranges/range1d"
 import {render_geometry} from "./_geometry"
 
 describe("Geometry variant and hover regressions", () => {
+  it("uses the first finite collection member for an uncached anchor", async () => {
+    const source = ColumnDataSource.create({data: {geometry: [
+      {type: "GeometryCollection", geometries: [
+        {type: "MultiPoint", coordinates: []},
+        {type: "Point", coordinates: [1, 1]},
+        {type: "LineString", coordinates: [[3, 3], [5, 5]]},
+        {type: "Polygon", coordinates: [[[6, 6], [8, 6], [6, 8]]]},
+      ]},
+    ]}})
+    const {glyph} = await render_geometry("canvas", source)
+    expect(glyph.scenterxy(0, NaN, NaN)).to.be.similar([
+      glyph.renderer.xscale.compute(1), glyph.renderer.yscale.compute(1),
+    ])
+  })
+
   for (const backend of ["canvas", "webgl", "svg"] as const) {
     for (const kind of ["coordinates", "rect", "poly"] as const) {
       it(`does not reuse point anchors after ${kind} changes on ${backend}`, async () => {

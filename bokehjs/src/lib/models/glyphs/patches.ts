@@ -10,8 +10,11 @@ import type * as visuals from "core/visuals"
 import * as hittest from "core/hittest"
 import * as p from "core/properties"
 import {Selection} from "../selections/selection"
+import type {PathVisitor} from "core/util/polygon"
 import {ring_center, ring_ranges} from "core/util/polygon"
 import type {PatchesGL} from "./webgl/patches"
+
+const {min} = Math
 
 export interface PatchesView extends Patches.Data {}
 
@@ -74,12 +77,16 @@ export class PatchesView extends GlyphView {
   }
 
   protected override _hit_poly(geometry: HitTestPoly): Selection {
-    const rings = (i: number) => [{x: this.sxs.get(i), y: this.sys.get(i)}]
+    const paths = (i: number, visit: PathVisitor) => {
+      const x = this.sxs.get(i)
+      const y = this.sys.get(i)
+      return visit(x, y, 0, min(x.length, y.length))
+    }
     const xs = this.renderer.xscale.v_invert(geometry.sx)
     const ys = this.renderer.yscale.v_invert(geometry.sy)
     const [x0, x1, y0, y1] = minmax2(xs, ys)
     const indices = hittest.hit_test_polygon_vertices(
-      this.index.indices({x0, x1, y0, y1}), geometry, rings)
+      this.index.indices({x0, x1, y0, y1}), geometry, paths)
     return Selection.create({indices})
   }
 
@@ -136,7 +143,7 @@ export class PatchesView extends GlyphView {
       return [sx, sy]
     }
     const [start, end] = range
-    return ring_center(xs.subarray(start, end), ys.subarray(start, end)) ?? [sx, sy]
+    return ring_center(xs, ys, start, end) ?? [sx, sy]
   }
 
   override draw_legend_for_index(ctx: Context2d, bbox: Rect, index: number): void {

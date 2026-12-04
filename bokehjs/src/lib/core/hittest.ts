@@ -1,5 +1,6 @@
 import type {HitTestPoly, HitTestRect, RectGeometry} from "./geometry"
 import type {Arrayable} from "./types"
+import type {PathVisitor} from "./util/polygon"
 import type {Selection} from "../models/selections/selection"
 
 const {cos, max, min, sin, sqrt} = Math
@@ -13,28 +14,29 @@ export function rect_to_poly({sx0, sx1, sy0, sy1, greedy}: HitTestRect): HitTest
 export function hit_test_polygon_vertices(
   candidates: Iterable<number>,
   {sx, sy, greedy=false}: HitTestPoly,
-  rings: (i: number) => Iterable<{x: Arrayable<number>, y: Arrayable<number>}>,
+  paths: (i: number, visit: PathVisitor) => boolean,
 ): number[] {
   const indices: number[] = []
 
   for (const i of candidates) {
-    let has_vertices = false
-    let hit = !greedy
-    outer: for (const {x, y} of rings(i)) {
-      const n = min(x.length, y.length)
-      for (let j = 0; j < n; j++) {
-        if (!isFinite(x[j] + y[j])) {
+    const result = {has_vertices: false, hit: !greedy}
+    paths(i, (x, y, start, end) => {
+      for (let j = start; j < end; j++) {
+        const xj = x[j]
+        const yj = y[j]
+        if (!isFinite(xj + yj)) {
           continue
         }
-        has_vertices = true
-        const inside = point_in_poly(x[j], y[j], sx, sy)
+        result.has_vertices = true
+        const inside = point_in_poly(xj, yj, sx, sy)
         if (inside == greedy) {
-          hit = greedy
-          break outer
+          result.hit = greedy
+          return false
         }
       }
-    }
-    if (has_vertices && hit) {
+      return true
+    })
+    if (result.has_vertices && result.hit) {
       indices.push(i)
     }
   }

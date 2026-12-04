@@ -1,6 +1,7 @@
 import type * as v from "core/visuals"
 import type {Context2d} from "core/util/canvas"
-import type {Arrayable, Rect} from "core/types"
+import type {Rect} from "core/types"
+import type {PathVisitor} from "core/util/polygon"
 import type {SpatialIndex} from "core/util/spatial"
 import type {PointGeometry, SpanGeometry} from "core/geometry"
 import * as hittest from "core/hittest"
@@ -9,10 +10,10 @@ import type {GlyphRendererView} from "../renderers/glyph_renderer"
 const {abs, max, min} = Math
 
 /** Add one feature's finite path bounds, keeping empty feature rows aligned. */
-export function index_paths(index: SpatialIndex, paths: Iterable<{x: Arrayable<number>, y: Arrayable<number>}>): void {
+export function index_paths(index: SpatialIndex, paths: (visit: PathVisitor) => boolean): void {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
-  for (const {x, y} of paths) {
-    for (let i = 0, n = x.length; i < n; i++) {
+  paths((x, y, start, end) => {
+    for (let i = start; i < end; i++) {
       const xi = x[i]
       const yi = y[i]
       if (isFinite(xi) && isFinite(yi)) {
@@ -22,7 +23,8 @@ export function index_paths(index: SpatialIndex, paths: Iterable<{x: Arrayable<n
         y1 = max(y1, yi)
       }
     }
-  }
+    return true
+  })
   if (x0 <= x1 && y0 <= y1) {
     index.add_rect(x0, y0, x1, y1)
   } else {

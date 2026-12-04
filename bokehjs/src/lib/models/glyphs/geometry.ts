@@ -1,5 +1,5 @@
 import type {Geometry as GeoGeometry} from "geojson"
-import type {Arrayable, Attrs, Data, Indices, Rect} from "core/types"
+import type {Attrs, Data, Indices, Rect} from "core/types"
 import type {Context2d} from "core/util/canvas"
 import type {Geometry as HitTestGeometry, HitTestPoint, HitTestRect, HitTestPoly} from "core/geometry"
 import type {SpatialIndex} from "core/util/spatial"
@@ -12,7 +12,8 @@ import {Indices as IndexSet} from "core/types"
 import {every, minmax2} from "core/util/arrayable"
 import {dict} from "core/util/object"
 import {sorted, unzip} from "core/util/array"
-import {interleave_coordinates, ring_center, ring_ranges} from "core/util/polygon"
+import type {PathVisitor} from "core/util/polygon"
+import {interleave_coordinates, ring_center, visit_ring_ranges} from "core/util/polygon"
 import {isArrayable, isPlainObject} from "core/util/types"
 import {assert, AssertionError} from "core/util/assert"
 import {is_equal} from "core/util/eq"
@@ -30,13 +31,14 @@ import {polygon_glyph} from "./geometry_polygon"
 import type {Transform} from "./webgl/base"
 import type {GeometryGL} from "./webgl/geometry"
 
+const {min} = Math
+
 const POINT = 0
 const LINE = 1
 const POLYGON = 2
 
 class GeometrySpec extends p.DataSpec<GeoGeometry | null> {}
 
-type Path = {x: Arrayable<number>, y: Arrayable<number>}
 type Command = {kind: number, start: number, end: number}
 type ComponentData = {data: Data, rows: number[]}
 type PreparedGeometry = {components: ComponentData[], commands: Command[][]}
@@ -44,7 +46,7 @@ type Component = {
   view: GlyphView
   source: ColumnDataSource
   data: ComponentData
-  paths: (i: number, screen: boolean) => Iterable<Path>
+  visit: (i: number, screen: boolean, visit: PathVisitor) => boolean
 }
 
 /** Flatten backend inputs while keeping their logical feature row separately. */
@@ -148,21 +150,25 @@ export class GeometryView extends GlyphView {
       view: points,
       source: ColumnDataSource.create(),
       data: {data: {}, rows: []},
-      paths: (i, screen) => [{x: [screen ? points.sx[i] : points.x[i]], y: [screen ? points.sy[i] : points.y[i]]}],
+      visit: (i, screen, visit) => visit(screen ? points.sx : points.x, screen ? points.sy : points.y, i, i + 1),
     })
     const lines = await build_view(MultiLine.create({xs: {field: "xs"}, ys: {field: "ys"}}), {parent})
     this._components.push({
       view: lines,
       source: ColumnDataSource.create(),
       data: {data: {}, rows: []},
-      paths: (i, screen) => [{x: (screen ? lines.sxs : lines.xs).get(i), y: (screen ? lines.sys : lines.ys).get(i)}],
+      visit: (i, screen, visit) => {
+        const x = (screen ? lines.sxs : lines.xs).get(i)
+        const y = (screen ? lines.sys : lines.ys).get(i)
+        return visit(x, y, 0, min(x.length, y.length))
+      },
     })
     const polygons = await build_view(polygon_glyph(), {parent})
     this._components.push({
       view: polygons,
       source: ColumnDataSource.create(),
       data: {data: {}, rows: []},
-      paths: (i, screen) => screen ? polygons.screen_paths(i) : polygons.data_rings(i),
+      visit: (i, screen, visit) => polygons.visit_paths(i, screen, visit),
     })
   }
 
@@ -271,22 +277,32 @@ export class GeometryView extends GlyphView {
     }
   }
 
-  private *_paths(i: number, screen: boolean): Iterable<Path> {
-    for (const {kind, start, end} of this._prepared.commands[i] ?? []) {
+  private _visit_paths(i: number, screen: boolean, visit: PathVisitor): boolean {
+    const commands = this._prepared.commands[i] ?? []
+    for (let k = 0, n = commands.length; k < n; k++) {
+      const {kind, start, end} = commands[k]
       const component = this._components[kind]
       for (let j = start; j < end; j++) {
-        yield* component.paths(j, screen)
+        if (!component.visit(j, screen, visit)) {
+          return false
+        }
       }
     }
+    return true
   }
 
   screen_coordinates(i: number): number[][] {
-    return [...this._paths(i, true)].map(({x, y}) => interleave_coordinates(x, y))
+    const result: number[][] = []
+    this._visit_paths(i, true, (x, y, start, end) => {
+      result.push(interleave_coordinates(x, y, start, end))
+      return true
+    })
+    return result
   }
 
   protected _index_data(index: SpatialIndex): void {
-    for (let i = 0; i < this.data_size; i++) {
-      index_paths(index, this._paths(i, false))
+    for (let i = 0, n = this.data_size; i < n; i++) {
+      index_paths(index, (visit) => this._visit_paths(i, false, visit))
     }
   }
 
@@ -378,7 +394,7 @@ export class GeometryView extends GlyphView {
     const ys = this.renderer.yscale.v_invert(geometry.sy)
     const [x0, x1, y0, y1] = minmax2(xs, ys)
     const indices = hittest.hit_test_polygon_vertices(
-      this.index.indices({x0, x1, y0, y1}), geometry, (i) => this._paths(i, true),
+      this.index.indices({x0, x1, y0, y1}), geometry, (i, visit) => this._visit_paths(i, true, visit),
     )
     return Selection.create({indices})
   }
@@ -395,12 +411,14 @@ export class GeometryView extends GlyphView {
         return point
       }
     }
-    for (const {x, y} of this._paths(i, true)) {
-      for (const [start, end] of ring_ranges(x, y)) {
-        return ring_center(x.slice(start, end), y.slice(start, end)) ?? [sx, sy]
-      }
-    }
-    return [sx, sy]
+    let center: [number, number] = [sx, sy]
+    this._visit_paths(i, true, (x, y, start, end) => {
+      return visit_ring_ranges(x, y, (ring_start, ring_end) => {
+        center = ring_center(x, y, ring_start, ring_end) ?? [sx, sy]
+        return false
+      }, start, end)
+    })
+    return center
   }
 
   override draw_legend_for_index(ctx: Context2d, bbox: Rect, index: number): void {
