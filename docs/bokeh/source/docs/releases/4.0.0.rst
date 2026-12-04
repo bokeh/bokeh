@@ -516,6 +516,9 @@ Bug fixes
 * Fixed ``background_fill_*`` and ``background_hatch_*`` of axes with
   ``fixed_location`` having no effect, and such axes not reporting
   ``AxisClick`` events (:bokeh-issue:`15871`).
+* ``ColumnDataSource.patch()`` now rejects out-of-bounds sub-indices in a
+  multi-index patch with a ``ValueError`` before mutating any column, instead of
+  mutating the earlier columns and then raising ``IndexError`` (:bokeh-issue:`15854`, :bokeh-pull:`15857`).
 * Fixed ``PasswordInput``'s toggle icon being misaligned when ``title`` is
   set (:bokeh-issue:`14739`).
 * Fixed the text area of a resizable ``TextAreaInput`` not following the size
