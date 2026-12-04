@@ -150,12 +150,13 @@ export class DocumentTheme implements PropertyTheme {
       by_appearance.set(cache_key, values)
       this._cache.set(type, by_appearance)
     }
-    const role_values = role != null ? new Map(values) : values
-    if (role != null) {
-      for (const layer of layers) {
-        for (const [attr, value] of Object.entries(layer?.roles?.[role] ?? {})) {
-          role_values.set(attr, value)
-        }
+    if (role == null) {
+      return values
+    }
+    const role_values = new Map(values)
+    for (const layer of layers) {
+      for (const [attr, value] of Object.entries(layer?.roles?.[role] ?? {})) {
+        role_values.set(attr, value)
       }
     }
     return role_values

@@ -97,12 +97,12 @@ class Theme:
         A ``roles`` section in any layer can give a model with a matching
         ``theme_role`` its own defaults. For example, two color mappers of the
         same class can have different semantic palette roles.
-        Python property reads use the light layer. BokehJS selects a layer
-        using the document's color scheme and the browser preference.
+        Python property reads use standard contrast and the theme's native
+        scheme, or light for adaptive themes. BokehJS selects the displayed
+        layer using the document's appearance settings.
 
-        An optional ``host`` section can bind model properties and named
-        renderers to CSS variables. This section has no effect on Python
-        property reads.
+        Configure host page CSS separately at embed time with
+        :class:`~bokeh.embed.HostTheme`.
 
         Take note of the fact that YAML interprets the value `None` as
         a string, which is not usually what you want. To give `None` as a
@@ -301,10 +301,9 @@ class Theme:
 
         '''
         values = self._for_class(model.__class__)
-        layers = (self._json, self._variants.get(self.canonical_scheme, _empty_dict))
         if model.theme_role is not None:
             values = dict(values)
-            for layer in layers:
+            for layer in (self._json, self._variants.get(self.canonical_scheme, _empty_dict)):
                 values.update(layer.get('roles', {}).get(model.theme_role, {}))
         model.apply_theme(values)
 
