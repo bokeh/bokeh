@@ -62,6 +62,10 @@ def _assert_column(ds: bms.ColumnDataSource, expected: list[int]) -> None:
     else:
         assert actual == expected
 
+def _column_values(ds: bms.ColumnDataSource, name: str) -> list[object]:
+    # a streamed column may be a list or an array; compare missing values as None
+    return [None if pd.isna(x) else x for x in ds.data[name]]
+
 #-----------------------------------------------------------------------------
 # General API
 #-----------------------------------------------------------------------------
@@ -1060,14 +1064,31 @@ class TestColumnDataSourcePandas:
                                                 c=np.array([30, 31, 32]),
                                                 index=np.array([0, 0, 1])))
 
-    @pytest.mark.parametrize("dtype", ["Int64", "category"])
-    def test_stream_to_ds_created_from_df_with_extension_dtype(self, dtype: str) -> None:
+    @pytest.mark.parametrize("as_df", [False, True], ids=["dict", "DataFrame"])
+    def test_stream_to_ds_created_from_df_with_extension_dtypes(self, as_df: bool) -> None:
         # https://github.com/bokeh/bokeh/issues/10904
-        data = pd.DataFrame(dict(a=[1, 2, 3], b=[1, 2, 3])).astype({"b": dtype})
-        ds = bms.ColumnDataSource(data)
-        ds.stream(dict(index=[3], a=[4], b=[4]))
-        assert isinstance(ds.data["b"], np.ndarray)
-        assert list(ds.data["b"]) == [1, 2, 3, 4]
+        dtypes = dict(a="Int64", b="category")
+        ds = bms.ColumnDataSource(pd.DataFrame(dict(a=[1, None, 3], b=["x", "y", "x"])).astype(dtypes))
+        new_data = dict(a=[pd.NA], b=["z"])
+        if as_df:
+            ds.stream(pd.DataFrame(new_data, index=[3]).astype(dtypes))
+        else:
+            ds.stream(dict(index=[3], **new_data))
+        assert _column_values(ds, "index") == [0, 1, 2, 3]
+        assert _column_values(ds, "a") == [1, None, 3, None]
+        assert _column_values(ds, "b") == ["x", "y", "x", "z"]
+
+    @pytest.mark.parametrize("dtype, values, new_values", [
+        pytest.param("Int64", [1, None, 3], [None, 5], id="Int64"),
+        pytest.param("category", ["x", "y", "x"], ["y", "z"], id="category"),
+    ])
+    @pytest.mark.parametrize("as_array", [False, True], ids=["list", "extension_array"])
+    def test_stream_to_extension_array_column(self, dtype: str, values: list[object], new_values: list[object], as_array: bool) -> None:
+        # https://github.com/bokeh/bokeh/issues/10904: stream() used to call .extend() on such columns
+        ds = bms.ColumnDataSource(data=dict(a=pd.array(values, dtype=dtype)))
+        new_data = pd.array(new_values, dtype=dtype)
+        ds.stream(dict(a=new_data if as_array else list(new_data)))
+        assert _column_values(ds, "a") == [*values, *new_values]
 
     def test__df_index_name_with_named_index(self) -> None:
         df = pd.DataFrame(dict(a=[10], b=[20], c=[30])).set_index('c')
