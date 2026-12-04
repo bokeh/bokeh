@@ -262,7 +262,6 @@
   min-width: 0;
   width: max-content;
   cursor: default;
-  overflow: hidden;
 }
 
 // Picker's controls shown below the input.
@@ -271,4 +270,9 @@
   width: max-content;
   border: var(--border);
   border-radius: var(--border-radius);
+}
+
+// Clip the controls' backgrounds to the rounded corners.
+.bk-pane, .bk-inline {
+  overflow: hidden;
 }
