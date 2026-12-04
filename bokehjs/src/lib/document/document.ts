@@ -25,7 +25,7 @@ import type {SyncPolicyKind} from "core/util/sync_policy"
 import {assert} from "core/util/assert"
 import {Model} from "model"
 import {DocumentConfig} from "./config"
-import {DocumentTheme} from "./theme"
+import {DocumentTheme, appearance_tokens} from "./theme"
 import type {Appearance, BuiltinTheme, ThemeJson} from "./theme"
 import type {ModelDef} from "./defs"
 import {decode_def, decode_defs} from "./defs"
@@ -235,7 +235,13 @@ export class Document implements Equatable {
   protected _interactive_finalize: (() => void) | null
   protected _recompute_timeout: number
   protected _system_scheme: MediaQueryList
+  private readonly _system_contrast: MediaQueryList
+  private readonly _forced_colors: MediaQueryList
+  private _frontend_appearance: Partial<Appearance> = {}
+  private _host_appearance: Partial<Appearance> = {}
+  private _viewer_appearance: Partial<Appearance> = {}
   private _appearance: Appearance = {color_scheme: "light", contrast: "normal"}
+  readonly appearance_changed = new Signal<Appearance, this>(this, "appearance_changed")
   protected readonly _on_system_scheme_change: () => void
   protected _destroyed: boolean = false
 
@@ -293,6 +299,8 @@ export class Document implements Equatable {
       this.event_manager.trigger(event)
     })
     this._system_scheme = matchMedia("(prefers-color-scheme: dark)")
+    this._system_contrast = matchMedia("(prefers-contrast: more)")
+    this._forced_colors = matchMedia("(forced-colors: active)")
     this._on_system_scheme_change = () => this.set_color_scheme(this.config.color_scheme)
     this.config = DocumentConfig.create()
     if (options.theme != null) {
@@ -300,6 +308,8 @@ export class Document implements Equatable {
     }
     this.set_color_scheme(this.config.color_scheme)
     this._system_scheme.addEventListener("change", this._on_system_scheme_change)
+    this._system_contrast.addEventListener("change", this._on_system_scheme_change)
+    this._forced_colors.addEventListener("change", this._on_system_scheme_change)
     this.config.on_change(this.config.properties.color_scheme, this._on_system_scheme_change)
     this.config.on_change(this.config.properties.contrast, this._on_system_scheme_change)
     this.on_event("document_ready", this._on_system_scheme_change)
@@ -364,6 +374,8 @@ export class Document implements Equatable {
     this.views_manager?.clear()
     this.views_manager = undefined
     this._system_scheme.removeEventListener("change", this._on_system_scheme_change)
+    this._system_contrast.removeEventListener("change", this._on_system_scheme_change)
+    this._forced_colors.removeEventListener("change", this._on_system_scheme_change)
     this._cancel_recompute_all_models()
 
     const config = this._config
@@ -988,12 +1000,41 @@ export class Document implements Equatable {
     return this._appearance
   }
 
+  /** Apply a viewer selection in this browser without modifying document configuration. */
+  set_appearance(appearance: Partial<Appearance>): void {
+    this._viewer_appearance = {...appearance}
+    this._on_system_scheme_change()
+  }
+
+  /** Supply the ambient appearance of the mount or the notebook frontend. */
+  set_host_appearance(appearance: Partial<Appearance>, source: "mount" | "frontend" = "mount"): void {
+    const previous = source == "mount" ? this._host_appearance : this._frontend_appearance
+    if (previous.color_scheme == appearance.color_scheme && previous.contrast == appearance.contrast) {
+      return
+    }
+    if (source == "mount") {
+      this._host_appearance = {...appearance}
+    } else {
+      this._frontend_appearance = {...appearance}
+    }
+    this._on_system_scheme_change()
+  }
+
   private _resolve_color_scheme(scheme: ColorScheme): Appearance["color_scheme"] {
-    return scheme == "auto" ? (this._system_scheme.matches ? "dark" : "light") : scheme
+    if (this._viewer_appearance.color_scheme != null) {
+      return this._viewer_appearance.color_scheme
+    }
+    if (scheme != "auto" && this.config.properties.color_scheme.dirty) {
+      return scheme
+    }
+    return this._host_appearance.color_scheme ?? this._frontend_appearance.color_scheme ??
+      (scheme == "auto" ? this._system_scheme.matches ? "dark" : "light" : scheme)
   }
 
   private _resolve_contrast(contrast: ContrastMode): Appearance["contrast"] {
-    return contrast == "high" ? "high" : "normal"
+    return this._viewer_appearance.contrast ?? (contrast != "auto" ? contrast :
+      this._host_appearance.contrast ?? this._frontend_appearance.contrast ??
+      (this._system_contrast.matches || this._forced_colors.matches ? "high" : "normal"))
   }
 
   set_color_scheme(color_scheme: ColorScheme): void {
@@ -1004,21 +1045,20 @@ export class Document implements Equatable {
       this._appearance = {color_scheme: scheme, contrast}
       this._apply_theme()
     }
-    const contrast_colors = contrast == "high" ? this.theme.tokens(this.appearance) : {}
+    const tokens = this.theme.tokens(this.appearance)
     const apply_appearance = (el: HTMLElement): void => {
       el.style.setProperty("--bokeh-color-scheme", scheme)
-      for (const name of [
-        "--bokeh-contrast-text", "--bokeh-contrast-surface", "--bokeh-contrast-border",
-        "--bokeh-contrast-grid", "--bokeh-contrast-accent", "--bokeh-contrast-accent-text",
-        "--bokeh-contrast-focus",
-      ]) {
-        const role = name.slice("--bokeh-contrast-".length)
-        if (!Object.hasOwn(contrast_colors, role)) {
-          el.style.removeProperty(name)
+      for (const token of appearance_tokens) {
+        const variable = `--bk-theme-${token}`
+        if (Object.hasOwn(tokens, token)) {
+          el.style.setProperty(variable, tokens[token])
         } else {
-          el.style.setProperty(name, contrast_colors[role])
+          el.style.removeProperty(variable)
         }
       }
+    }
+    if (changed) {
+      this.appearance_changed.emit(this._appearance)
     }
     if (document.documentElement.hasAttribute("data-bokeh-standalone")) {
       apply_appearance(document.documentElement)

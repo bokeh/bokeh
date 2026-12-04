@@ -240,6 +240,26 @@ describe("Document", () => {
     expect(variance.line_width).to.be.equal(50)
   })
 
+  it("resolves viewer, document, mount, and frontend choices without syncing ambient state", () => {
+    const doc = new Document({theme: "caliber"})
+    const config = doc.to_json().config
+    doc.set_host_appearance({color_scheme: "dark", contrast: "high"}, "frontend")
+    expect(doc.appearance).to.be.equal({color_scheme: "dark", contrast: "high"})
+    doc.set_host_appearance({color_scheme: "light", contrast: "normal"})
+    expect(doc.appearance).to.be.equal({color_scheme: "light", contrast: "normal"})
+    doc.set_appearance({color_scheme: "dark", contrast: "high"})
+    expect(doc.appearance).to.be.equal({color_scheme: "dark", contrast: "high"})
+    expect(doc.to_json().config).to.be.equal(config)
+
+    // A document's explicit scheme takes precedence over the host.
+    doc.config.color_scheme = "light"
+    doc.config.contrast = "normal"
+    doc.set_host_appearance({color_scheme: "dark", contrast: "high"})
+    expect(doc.appearance).to.be.equal({color_scheme: "dark", contrast: "high"})
+    doc.set_appearance({})
+    expect(doc.appearance).to.be.equal({color_scheme: "light", contrast: "normal"})
+  })
+
   it("selects contrast independently of light and dark", () => {
     const axis = LinearAxis.create()
     const plot = Figure.create({below: [axis]})
