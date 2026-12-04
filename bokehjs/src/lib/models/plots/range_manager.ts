@@ -7,8 +7,9 @@ import type {XYPlotView} from "./xy_plot_canvas"
 import type {Interval} from "core/types"
 import {logger} from "core/logging"
 import {clamp} from "core/util/math"
+import {LogScale} from "../scales/log_scale"
 
-const {abs, max, min} = Math
+const {abs, log, max, min} = Math
 
 export type RangeState = Map<Range, Interval>
 
@@ -45,6 +46,14 @@ export class RangeManager {
     }
     for (const [range, interval] of range_info.yrs) {
       range_state.set(range, interval)
+    }
+
+    // Ignore the whole update if it would zoom any range past what floating
+    // point can resolve. Cancelling all of them preserves aspect and focus.
+    for (const [range, interval] of range_state) {
+      if (this._exceeds_limits(range, interval)) {
+        return
+      }
     }
 
     if (scrolling && maintain_focus) {
@@ -86,6 +95,31 @@ export class RangeManager {
       range.reset()
     }
     this.update_dataranges()
+  }
+
+  protected _exceeds_limits(rng: Range, range_info: Interval): boolean {
+    const MIN_NORMAL = 2.2250738585072014e-308
+    const MIN_PRECISION_STEPS = 1000
+    const scales = [...this.frame.x_scales.values(), ...this.frame.y_scales.values()]
+    const is_log = scales.some((scale) => scale instanceof LogScale && scale.source_range == rng)
+    const {start, end} = range_info
+
+    // Zooming out too far: values underflow toward 0 on log scales
+    if (is_log && !(start >= MIN_NORMAL && end >= MIN_NORMAL)) {
+      return true
+    }
+
+    // Zooming out too far: values or the span (end/start for log) overflow
+    const span = (a: number, b: number) => abs(is_log ? log(b / a) : b - a)
+    const new_span = span(start, end)
+    if (!isFinite(start) || !isFinite(end) || !isFinite(new_span)) {
+      return true
+    }
+
+    // Zooming in too far: span is below what floating point can resolve
+    const transform = is_log ? log : (x: number) => x
+    const magnitude = max(abs(transform(start)), abs(transform(end)), is_log ? 1 : 0)
+    return new_span < span(rng.start, rng.end) && new_span < MIN_PRECISION_STEPS*Number.EPSILON*magnitude
   }
 
   protected _update_dataranges(frame: CartesianFrameView | CoordinateMapping): void {
