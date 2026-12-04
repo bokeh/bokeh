@@ -118,3 +118,32 @@ def test_wedge_boundary_label_placement(glyph, at) -> None:
     labels = renderer.add_labels(value("angle"), at=at, orientation="path", normal_offset=8)
     assert renderer.attachments == [labels]
     assert labels.at == at
+
+
+def test_source_backed_placement_round_trip() -> None:
+    plot = figure()
+    segments = plot.segment(x0=[0], y0=[0], x1=[1], y1=[1])
+    labels = segments.add_labels(value("edge"), at=field("fraction"), orientation=field("direction"))
+    assert labels.at == field("fraction")
+    assert labels.orientation == field("direction")
+
+    doc = Document()
+    doc.add_root(segments)
+    restored, = Document.from_json(doc.to_json()).roots
+    restored_labels, = restored.attachments
+    assert restored_labels.at == field("fraction")
+    assert restored_labels.orientation == field("direction")
+
+
+def test_source_backed_placement_rejects_unsupported_host() -> None:
+    points = figure().scatter([0], [0])
+    with pytest.raises(ValueError, match="does not support at="):
+        points.add_labels(value("point"), at=field("fraction"))
+    assert points.attachments == []
+
+
+@pytest.mark.parametrize("options", [{"at": "fraction"}, {"orientation": "direction"}])
+def test_source_backed_placement_requires_explicit_field(options) -> None:
+    segments = figure().segment(x0=[0], y0=[0], x1=[1], y1=[1])
+    with pytest.raises(ValueError):
+        segments.add_labels(value("edge"), **options)

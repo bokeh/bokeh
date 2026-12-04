@@ -7,23 +7,57 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from ...core.enums import Anchor, TextOrientation, enumeration
 from ...core.has_props import abstract
 from ...core.property.color import Color
 from ...core.property.container import List, Seq
-from ...core.property.dataspec import NullStringSpec, NumberSpec
+from ...core.property.dataspec import DataSpec, NullStringSpec, NumberSpec
 from ...core.property.either import Either
 from ...core.property.enum import Enum
+from ...core.property.exceptions import ValidationError
 from ...core.property.nullable import Nullable
 from ...core.property.numeric import NonNegative, Percent
 from ...core.property.override import Override
 from ...core.property.primitive import Bool, Float, Int
+from ...core.property.vectorization import Value
 from ...core.property_mixins import TextProps
+from ...util.dataclasses import Unspecified
 from ._glyph_attachment import GlyphAttachment
 
 __all__ = ("AttachedLabels",)
 
 AttachmentAnchor = enumeration("auto", "start", "middle", "end", *Anchor)
+
+
+class NamedSpec(DataSpec):
+    def transform(self, value: Any) -> Any:
+        result = super().transform(value)
+        if (isinstance(result, Value) and isinstance(result.value, str) and
+                result.transform is Unspecified and result.units is Unspecified):
+            return result.value
+        return result
+
+
+class AttachmentAnchorSpec(NamedSpec):
+    def __init__(self, *, default: str = "auto", help: str | None = None) -> None:
+        super().__init__(Either(Enum(AttachmentAnchor), Percent), default=default, help=help)
+
+    def validate(self, value: Any, detail: bool = True) -> None:
+        if isinstance(value, str) and value not in AttachmentAnchor:
+            raise ValidationError(f"unknown attachment anchor {value!r}. Use field({value!r}) for a source column")
+        super().validate(value, detail)
+
+
+class TextOrientationSpec(NamedSpec):
+    def __init__(self, *, default: str = "screen", help: str | None = None) -> None:
+        super().__init__(Enum(TextOrientation), default=default, help=help)
+
+    def validate(self, value: Any, detail: bool = True) -> None:
+        if isinstance(value, str) and not self.value_type.is_valid(value):
+            raise ValidationError(f"unknown label orientation {value!r}. Use field({value!r}) for a source column")
+        super().validate(value, detail)
 
 
 @abstract
@@ -37,7 +71,7 @@ class RowAttachment(GlyphAttachment):
 
     visible = Bool(default=True, help="Whether to draw this attachment.")
 
-    at = Either(Enum(AttachmentAnchor), Percent, default="auto", help="""
+    at = AttachmentAnchorSpec(help="""
     Anchor on the host glyph. By default, use the end of a bar, the midpoint
     of a path, or the point at the source row. On Line, Step,
     and Patch glyphs, each source row is a vertex. Bars and quads also accept
@@ -45,16 +79,18 @@ class RowAttachment(GlyphAttachment):
     Bars, segments, multi-lines, arcs, wedges, annular wedges and Bézier curves
     accept start, middle and end. Paths also accept a fraction from 0 to 1
     measured along the mapped screen path. Wedges and annular wedges use their
-    outer circular boundary for path placement.
+    outer circular boundary for path placement. Use ``field()`` to take path
+    fractions from a source column. Rows with null or invalid fractions are skipped.
     """)
 
 
 class AttachedLabels(RowAttachment, TextProps):
     """ Labels anchored to rows of a glyph renderer. """
 
-    orientation = Enum(TextOrientation, default="screen", help="""
+    orientation = TextOrientationSpec(help="""
     Keep text horizontal or follow the local tangent of a segment, multi-line,
     arc, wedge, annular wedge or Bézier path. Other glyphs use horizontal text.
+    Use ``field()`` for per-row orientations. Null or invalid values skip the row.
     """)
 
     keep_upright = Bool(default=True, help="""

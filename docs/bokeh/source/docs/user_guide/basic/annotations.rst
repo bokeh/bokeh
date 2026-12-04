@@ -62,7 +62,7 @@ later.
       - Source column name, or literal text wrapped in ``value()``. Null and empty entries are skipped.
     * - ``at``
       - ``"auto"``
-      - Host anchor. Bars use their value end, points their source position, and paths their screen-space midpoint. See placement details below.
+      - Host anchor. Bars use their value end, points their source position, and paths their screen-space midpoint. Use ``field()`` for per-row path fractions. See placement details below.
     * - ``rows``
       - ``None``
       - Source row indices to label. By default all rows in the filtered renderer view are eligible.
@@ -77,7 +77,7 @@ later.
       - Screen-pixel offset perpendicular to a Segment, MultiLine, Arc, Wedge, AnnularWedge or Bézier path. Positive is left of the directed path from start to end, negative is right. Added to x/y offsets and ignored on other glyphs.
     * - ``orientation``
       - ``"screen"``
-      - ``"screen"`` keeps text horizontal. ``"path"`` follows the local tangent on Segment, MultiLine, Arc, Wedge, AnnularWedge and Bézier paths. Other glyphs remain horizontal.
+      - ``"screen"`` keeps text horizontal. ``"path"`` follows the local tangent on Segment, MultiLine, Arc, Wedge, AnnularWedge and Bézier paths. Use ``field()`` for per-row orientation. Other glyphs remain horizontal.
     * - ``keep_upright``
       - ``True``
       - Flip path-oriented text when necessary to avoid upside-down labels. Does not change the normal-offset direction.
@@ -134,8 +134,12 @@ later.
       - Synchronize browser-side model changes with a Bokeh server.
 
 The three offsets and the text style properties support source-backed values.
-Use explicit ``field()`` or ``value()`` specifications when needed to distinguish
-column names from literals.
+``at`` and ``orientation`` also accept ``field()`` specifications. A placement
+field on a path glyph supplies fractions from 0 to 1. Other values skip that
+row. An orientation field supplies ``"screen"`` or ``"path"``. Null or unknown
+orientations also skip the row. Named scalar anchors and
+orientations remain literal values. Use explicit ``field()`` or ``value()``
+specifications when needed to distinguish column names from literals.
 
 Bars and quads accept side and corner anchors, such as ``"top"``,
 ``"center_left"`` and ``"top_right"``. Bars also accept ``"start"``,

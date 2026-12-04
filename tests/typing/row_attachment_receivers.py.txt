@@ -3,6 +3,7 @@
 
 from typing import assert_type
 
+from bokeh.core.properties import field
 from bokeh.models import ColumnDataSource, HBar, HSpan, Scatter
 from bokeh.models.renderers.attached_labels import AttachedLabels
 from bokeh.models.renderers.glyph_renderer import GlyphRenderer
@@ -40,6 +41,7 @@ from bokeh.models.renderers.graph_renderer import GraphRenderer
 
 curves = GlyphRenderer(glyph=Bezier())
 assert_type(curves.add_labels("weight", at=0.25), AttachedLabels)
+assert_type(curves.add_labels("weight", at=field("fraction"), orientation=field("orientation")), AttachedLabels)
 assert_type(GraphRenderer().add_edge_labels("weight", at=0.75, normal_offset="gap"), AttachedLabels)
 
 assert_type(curves.add_labels("weight", normal_offset=18), AttachedLabels)

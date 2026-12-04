@@ -28,6 +28,7 @@ import type {ChildView} from "core/build_views"
 import {build_view, build_views, remove_views} from "core/build_views"
 import {GlyphAttachment} from "./glyph_attachment"
 import {AttachedLabels} from "./attached_labels"
+import type {AttachedLabelsOptions} from "./attached_labels"
 import type {RowAttachment} from "./row_attachment"
 import {attachment_anchor, supports_attachments} from "./attachment_anchor"
 import type {RowAttachmentHost} from "./attachment_anchor"
@@ -42,7 +43,7 @@ import type {Marking} from "../graphics/marking"
 import {auto_arrowhead} from "../annotations/arrow_head"
 import type {ArrowHead} from "../annotations/arrow_head"
 import {isArrayable, isNumber, isString} from "core/util/types"
-import {isField} from "core/vectorization"
+import {isField, isValue} from "core/vectorization"
 import type {Field, Vector} from "core/vectorization"
 import type {OpaqueIndices, OpaqueMultiIndices, ImageIndex} from "../selections/selection"
 import {BitSet} from "core/util/bitset"
@@ -952,7 +953,7 @@ export class GlyphRenderer<
   }
 
   add_labels(this: RowAttachmentRenderer, text: AttachedLabels["text"],
-      options: Partial<Omit<AttachedLabels.Attrs, "text">> = {}): AttachedLabels {
+      options: AttachedLabelsOptions = {}): AttachedLabels {
     const labels = AttachedLabels.create({...options, text: isString(text) ? {field: text} : text})
     return this._add_row_attachment("add_labels", labels)
   }
@@ -963,9 +964,19 @@ export class GlyphRenderer<
       throw new Error(`${operation}() does not support ${glyph.type}.`)
     }
 
-    const {at} = attachment
+    const spec = attachment.properties.at.get_value()
+    const at = isValue(spec) ? spec.value : 0.5
     if (attachment_anchor(glyph, at) == null) {
-      throw new Error(`${operation}() does not support at="${at}" for ${glyph.type}.`)
+      const description = (() => {
+        if (isValue(spec)) {
+          return `"${spec.value}"`
+        } else if (isField(spec)) {
+          return `field("${spec.field}")`
+        } else {
+          return "expr(...)"
+        }
+      })()
+      throw new Error(`${operation}() does not support at=${description} for ${glyph.type}.`)
     }
 
     this.attachments = [...this.attachments, attachment]

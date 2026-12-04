@@ -9,7 +9,7 @@ import type {ArcView} from "@bokehjs/models/glyphs/arc"
 import {attachment_anchor, resolve_anchor} from "@bokehjs/models/renderers/attachment_anchor"
 import {upright_angle} from "@bokehjs/models/renderers/label_layout"
 import {TextBox} from "@bokehjs/core/graphics"
-import {IndexedSubset, ColumnDataSource, GlyphRenderer, IndexFilter, Range1d, VBar} from "@bokehjs/models"
+import {IndexedSubset, ColumnDataSource, CumSum, GlyphRenderer, IndexFilter, Range1d, VBar} from "@bokehjs/models"
 
 const {abs, cos, PI, sin} = Math
 
@@ -39,6 +39,11 @@ describe("Attached labels", () => {
     const labels = points.add_labels("name", {at: "center_center"})
     expect(() => points.add_labels("name", {at: "top_right"}))
       .to.throw(Error, /add_labels\(\) does not support at="top_right" for Scatter/)
+    expect(() => points.add_labels("name", {at: {field: "fraction"}}))
+      .to.throw(Error, /add_labels\(\) does not support at=field\("fraction"\) for Scatter/)
+    const expr = CumSum.create({field: "fraction"})
+    expect(() => points.add_labels("name", {at: {expr}}))
+      .to.throw(Error, /add_labels\(\) does not support at=expr\(\.\.\.\) for Scatter/)
     expect(points.attachments).to.be.equal([labels])
   })
 
@@ -230,6 +235,49 @@ describe("Attached labels", () => {
       expect(start.x > view.frame.x_scale.compute(0)).to.be.true
     })
   }
+
+  it("uses source-row placement and orientation through patches, filtering and streaming", async () => {
+    const source = ColumnDataSource.create({data: {
+      x0: [0, 0, 0], y0: [0, 1, 2], x1: [1, 1, 1], y1: [1, 2, 3],
+      label: ["first", "second", "third"], fraction: [0.25, 1.25, null],
+      orientation: ["path", "screen", null],
+    }})
+    const filter = IndexFilter.create({indices: [0, 1, 2]})
+    const plot = figure({width: 300, height: 300, x_range: [-1, 2], y_range: [-1, 4],
+                         x_axis_type: null, y_axis_type: null})
+    const segments = plot.segment({field: "x0"}, {field: "y0"}, {field: "x1"}, {field: "y1"},
+      {source, view: IndexedSubset.create({filter})})
+    segments.add_labels("label", {at: {field: "fraction"}, orientation: {field: "orientation"}})
+    using paint = restorable(sinon.stub(TextBox.prototype, "paint"))
+    const {view} = await display(plot)
+    const render = () => {
+      paint.resetHistory()
+      view.export("png")
+      return paint.thisValues as TextBox[]
+    }
+    expect(render().map((box) => box.text)).to.be.equal(["first"])
+
+    source.patch({fraction: [[1, 0.75], [2, 0.5]]})
+    filter.indices = [1, 2]
+    await view.ready
+    expect(render().map((box) => box.text)).to.be.equal(["second"])
+    source.patch({orientation: [[2, "path"]]})
+    await view.ready
+    const boxes = render()
+    expect(boxes.map((box) => box.text)).to.be.equal(["second", "third"])
+    const glyph = view.owner.get_one(segments).glyph
+    const second = resolve_anchor(glyph, 0, 0.75)!
+    expect(boxes[0].position.sx).to.be.equal(second.x)
+    expect(boxes[0].position.sy).to.be.equal(second.y)
+    expect(boxes[0].angle).to.be.equal(0)
+    expect(boxes[1].angle).to.be.equal(upright_angle(resolve_anchor(glyph, 1, 0.5)!.angle!))
+
+    source.stream({x0: [0], y0: [3], x1: [1], y1: [4], label: ["fourth"],
+                   fraction: [0.5], orientation: ["path"]})
+    filter.indices = [1, 2, 3]
+    await view.ready
+    expect(render().map((box) => box.text)).to.be.equal(["second", "third", "fourth"])
+  })
 
   it("culls distant labels before painting with default rows", async () => {
     const count = 2000
