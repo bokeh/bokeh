@@ -45,8 +45,13 @@
     margin: auto;
   }
 
-  &:hover {
+  &:hover:not(:disabled) {
     background-color: var(--surface-background-color);
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
   }
 }
 
@@ -132,6 +137,21 @@
     background-color: transparent;
     text-decoration: line-through;
     cursor: not-allowed;
+  }
+
+  // the whole calendar is disabled, e.g. of a disabled inline picker
+  &:disabled {
+    color: var(--disabled-color);
+    cursor: not-allowed;
+
+    &:hover:not(.bk-in-range, .bk-selected) {
+      background-color: transparent;
+    }
+
+    &.bk-selected {
+      background-color: var(--disabled-color);
+      color: var(--inverted-color);
+    }
   }
 }
 

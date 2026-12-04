@@ -200,6 +200,7 @@ export abstract class BaseDatePickerView extends PickerBaseView {
         is_selectable={this.is_selectable.value}
         initial_date={this.initial_date.value}
         markers={this.markers.value}
+        disabled={this.is_disabled.value}
       />
     )
   }
