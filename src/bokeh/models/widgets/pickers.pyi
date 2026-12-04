@@ -15,7 +15,10 @@ from ..._types import (
     Positive,
     Time,
 )
-from ...core.enums import CalendarPositionType as CalendarPosition
+from ...core.enums import (
+    CalendarPositionType as CalendarPosition,
+    DayOfWeekType as DayOfWeek,
+)
 from ...core.has_props import HasProps
 from ...model.model import Model, _ModelInit
 from .inputs import InputWidget, _InputWidgetInit
@@ -80,6 +83,7 @@ class _DateCommonInit(TypedDict, total=False):
     disabled_dates: list[Date | tuple[Date, Date]] | None
     enabled_dates: list[Date | tuple[Date, Date]] | None
     markers: Sequence[DateMarker]
+    first_day_of_week: DayOfWeek
     date_format: str
 
 class DateCommon(HasProps):
@@ -89,6 +93,7 @@ class DateCommon(HasProps):
     disabled_dates: list[Date | tuple[Date, Date]] | None = ...
     enabled_dates: list[Date | tuple[Date, Date]] | None = ...
     markers: Sequence[DateMarker] = ...
+    first_day_of_week: DayOfWeek = ...
     date_format: str = ...
 
 class _BaseDatePickerInit(_PickerBaseInit, _DateCommonInit, total=False):
