@@ -31,9 +31,28 @@
 }
 
 :host(.bk-disabled) {
+  cursor: not-allowed;
+
+  .bk-label {
+    color: var(--disabled-color);
+  }
+
   .bk-body {
-    opacity: 0.65;
     cursor: not-allowed;
+  }
+
+  .bk-knob {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background-color: var(--disabled-color);
+
+    &::before {
+      content: "";
+      width: 10px;
+      height: 2px;
+      background-color: var(--inverted-color);
+    }
   }
 }
 
