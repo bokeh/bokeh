@@ -35,6 +35,8 @@ ALL = (
     'EmbedSpec',
     'ExtensionRequirement',
     'ExternalEmbed',
+    'HostTheme',
+    'HostTokens',
     'ResourceAssetRequirement',
     'ResourceRequirements',
     'SerializationPolicy',
