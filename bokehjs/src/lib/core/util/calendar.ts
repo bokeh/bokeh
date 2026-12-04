@@ -8,7 +8,7 @@
 
 import {isString, isNumber, isArray} from "./types"
 
-const {floor, min} = Math
+const {floor, min, ceil} = Math
 
 export type Day = {
   readonly year: number
@@ -166,6 +166,18 @@ export function weekdays(first_weekday: Weekday = 0): Weekday[] {
 type DateLike = Date | string | number
 
 /** A date, or an inclusive range of dates, like in `disabled_dates` and `enabled_dates`. */
+/**
+ * The ISO 8601 week number of a day, i.e. weeks start on Monday and the first
+ * week of a year is the one with its first Thursday (so a few days at the
+ * start or the end of a year may belong to a week of the adjacent year).
+ */
+export function iso_week(date: Day): number {
+  // the Thursday of the (Monday based) week determines its year
+  const thursday = add_days(date, 3 - (weekday(date) + 6) % 7)
+  const day_of_year = to_ordinal(thursday) - to_ordinal(day(thursday.year, 1, 1)) + 1
+  return ceil(day_of_year/7)
+}
+
 export type DateSpec = DateLike | [DateLike, DateLike] | {from: DateLike, to: DateLike}
 
 /** Inclusive ranges of ordinals (see `to_ordinal()`). */

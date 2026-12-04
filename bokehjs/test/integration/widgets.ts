@@ -800,6 +800,16 @@ describe("Widgets", () => {
         await open_picker(view)
       })
 
+      it("with week_numbers when opened", async () => {
+        const {view} = await display(DatePicker.create({value, week_numbers: true, width: 400}), [500, 400])
+        await open_picker(view)
+      })
+
+      it("with first_day_of_week=sunday and week_numbers when opened", async () => {
+        const {view} = await display(DatePicker.create({value, first_day_of_week: "sunday", week_numbers: true, width: 400}), [500, 400])
+        await open_picker(view)
+      })
+
       it("with markers when opened", async () => {
         const markers = [
           DateMarker.create({dates: ["2023-01-02", "2023-01-16"], label: "Holiday", color: "red"}),

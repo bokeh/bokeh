@@ -8239,6 +8239,7 @@
     enabled_dates: null,
     markers: [],
     first_day_of_week: "monday",
+    week_numbers: false,
     date_format: "Y-m-d",
   },
   DateMarker: {
