@@ -101,7 +101,7 @@ class _IncludeChild(_IncludeBase):
 def test_model_members_separate_properties_and_methods() -> None:
     properties, python_properties, methods = _model_members(Filter)
 
-    assert properties == ["name", "syncable", "tags", "user_data"]
+    assert properties == ["name", "syncable", "tags", "theme_role", "user_data"]
     assert python_properties == ["document"]
     assert "apply_theme" in methods
     assert "properties_with_values" in methods

@@ -105,6 +105,7 @@ __all__ = (
     'CardinalDirection',
     'ColorScheme',
     'ContextWhich',
+    'ContrastMode',
     'CoordinateUnits',
     'CorrectionPolicy',
     'DashPattern',
@@ -365,6 +366,10 @@ ColorScheme = _string_enumeration(ColorSchemeType)
 type ContextWhichType = Literal["start", "center", "end", "all"]
 #: Specify which tick to add additional context to.
 ContextWhich = _string_enumeration(ContextWhichType)
+
+type ContrastModeType = Literal["auto", "normal", "high"]
+#: Specify the contrast mode for a document theme.
+ContrastMode = _string_enumeration(ContrastModeType)
 
 type CoordinateUnitsType = Literal["canvas", "screen", "data"]
 #: Specify units for mapping coordinates.

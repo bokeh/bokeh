@@ -40,6 +40,7 @@ ALL = (
     'CardinalDirection',
     'ColorScheme',
     'ContextWhich',
+    'ContrastMode',
     'CoordinateUnits',
     'CorrectionPolicy',
     'DashPattern',

@@ -552,9 +552,26 @@ def test_builder_staging_preserves_complete_document_context() -> None:
     assert decoded.title == "Original"
     assert decoded.config.color_scheme == "dark"
     assert decoded.roots[0].button_type == "danger"
+    assert result.source["documents"][0]["theme"]["attrs"]["Button"]["button_type"] == "danger"
     assert "callbacks" in result.source["documents"][0]
     assert document.roots[0].document is document
     assert document.theme is theme
+
+
+def test_builder_carries_theme_variants_without_materializing_defaults() -> None:
+    theme = Theme(json={
+        "attrs": {"Figure": {"background_fill_color": "#eeeeee"}},
+        "variants": {
+            "light": {"attrs": {"Figure": {"background_fill_color": "#ffffff"}}},
+            "dark": {"attrs": {"Figure": {"background_fill_color": "#111111"}}},
+        },
+    })
+    plot = figure()
+    result = embed(plot, theme=theme)
+    payload = result.source["documents"][0]
+    assert payload["theme"]["variants"]["dark"]["attrs"]["Figure"]["background_fill_color"] == "#111111"
+    assert "background_fill_color" not in payload["roots"][0]
+    assert Document.from_json(payload).roots[0].background_fill_color == "#ffffff"
 
 
 def test_builder_discovers_models_reachable_only_from_document_callbacks() -> None:
