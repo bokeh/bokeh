@@ -106,3 +106,15 @@ def test_arc_label_placement(at) -> None:
     assert labels.at == at
     assert labels.orientation == "path"
     assert labels.normal_offset == 8
+
+
+@pytest.mark.parametrize("glyph", ["wedge", "annular_wedge"])
+@pytest.mark.parametrize("at", ["start", "middle", "end", 0, 0.25, 1])
+def test_wedge_boundary_label_placement(glyph, at) -> None:
+    plot = figure()
+    attrs = dict(x=[0], y=[0], start_angle=0, end_angle=1)
+    renderer = (plot.wedge(radius=1, **attrs) if glyph == "wedge" else
+                plot.annular_wedge(inner_radius=0.5, outer_radius=1, **attrs))
+    labels = renderer.add_labels(value("angle"), at=at, orientation="path", normal_offset=8)
+    assert renderer.attachments == [labels]
+    assert labels.at == at

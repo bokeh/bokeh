@@ -42,9 +42,10 @@ class RowAttachment(GlyphAttachment):
     of a path, or the point at the source row. On Line, Step,
     and Patch glyphs, each source row is a vertex. Bars and quads also accept
     screen-side and corner names.
-    Bars, segments, multi-lines, arcs and Bézier curves accept start, middle and end.
-    Segments, multi-lines, arcs and Bézier curves also accept a fraction from 0 to 1
-    measured along the mapped screen path.
+    Bars, segments, multi-lines, arcs, wedges, annular wedges and Bézier curves
+    accept start, middle and end. Paths also accept a fraction from 0 to 1
+    measured along the mapped screen path. Wedges and annular wedges use their
+    outer circular boundary for path placement.
     """)
 
 
@@ -53,7 +54,7 @@ class AttachedLabels(RowAttachment, TextProps):
 
     orientation = Enum(TextOrientation, default="screen", help="""
     Keep text horizontal or follow the local tangent of a segment, multi-line,
-    arc or Bézier path. Other glyphs use horizontal text.
+    arc, wedge, annular wedge or Bézier path. Other glyphs use horizontal text.
     """)
 
     keep_upright = Bool(default=True, help="""
@@ -70,8 +71,8 @@ class AttachedLabels(RowAttachment, TextProps):
     y_offset = NumberSpec(default=0, help="Vertical offset in pixels, positive upwards.")
 
     normal_offset = NumberSpec(default=0, help="""
-    Offset from a segment, multi-line, arc or Bézier path along its local normal,
-    in screen pixels. Positive values move to the left of the directed path
+    Offset from a segment, multi-line, arc, wedge, annular wedge or Bézier path
+    along its local normal in screen pixels. Positive values move to the left of the directed path
     from start to end. Negative values move to its right. This is independent
     of text orientation and keep_upright, and is added to x_offset and y_offset.
     It has no effect on glyphs without a path tangent.
