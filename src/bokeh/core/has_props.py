@@ -794,6 +794,13 @@ class HasProps(Serializable):
             None
 
         '''
+        self._apply_theme(property_values, allow_unset=False)
+
+    def restore_theme(self, property_values: dict[str, Any]) -> None:
+        """Restore previously valid defaults, including unset required properties."""
+        self._apply_theme(property_values, allow_unset=True)
+
+    def _apply_theme(self, property_values: dict[str, Any], *, allow_unset: bool) -> None:
         old_dict = self.themed_values()
 
         # if the same theme is set again, it should reuse the same dict
@@ -807,12 +814,15 @@ class HasProps(Serializable):
             removed.update(set(old_dict.keys()))
         added = set(property_values.keys())
         old_values: dict[str, Any] = {}
-        for k in added.union(removed):
+        invalidated = added.union(removed)
+        for k in invalidated:
             descriptor = self.lookup(k)
             if not isinstance(descriptor, PropertyDescriptor):
                 continue
             if k not in self._property_values and descriptor.default_is_unset(self, property_values):
-                raise UnsetValueError(f"applying this theme would unset {self}.{k}")
+                if not allow_unset:
+                    raise UnsetValueError(f"applying this theme would unset {self}.{k}")
+                continue
             old_values[k] = descriptor._get(self)
 
         if len(property_values) > 0:
@@ -822,9 +832,8 @@ class HasProps(Serializable):
 
         # Property container values might be cached even if unmodified. Invalidate
         # any cached values that are not modified at this point.
-        for k, v in old_values.items():
-            if k in self._materialized_themed_defaults:
-                del self._materialized_themed_defaults[k]
+        for k in invalidated:
+            self._materialized_themed_defaults.pop(k, None)
 
         # Emit any change notifications that result
         for k, v in old_values.items():

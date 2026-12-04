@@ -292,7 +292,7 @@ class Theme:
             self._by_class_cache[cls.__name__] = combined
         return self._by_class_cache[cls.__name__]
 
-    def apply_to_model(self, model: Model) -> None:
+    def apply_to_model(self, model: Model, *, allow_unset: bool = False) -> None:
         ''' Apply this theme to a model.
 
         .. warning::
@@ -305,7 +305,10 @@ class Theme:
             values = dict(values)
             for layer in (self._json, self._variants.get(self.canonical_scheme, _empty_dict)):
                 values.update(layer.get('roles', {}).get(model.theme_role, {}))
-        model.apply_theme(values)
+        if allow_unset:
+            model.restore_theme(values)
+        else:
+            model.apply_theme(values)
 
         # a little paranoia because it would be Bad(tm) to mess
         # this up... would be nicer if python had a way to freeze
