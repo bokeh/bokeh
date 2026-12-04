@@ -178,6 +178,14 @@ class DateCommon(HasProps):
     The day weeks start on in the calendar.
     """)
 
+    week_numbers = Bool(default=False, help="""
+    Whether to show week numbers in front of weeks in the calendar.
+
+    Weeks are numbered according to ISO 8601, i.e. the first week of a year
+    is the week with the year's first Thursday. If weeks don't start on
+    Monday, a week is numbered by its Thursday.
+    """)
+
     date_format = String(default="Y-m-d", help="""
     Formatting specification for the display of the picked date.
 

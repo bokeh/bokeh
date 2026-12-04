@@ -82,6 +82,23 @@ describe("core/util/calendar_view module", () => {
       }
     })
 
+    it("which shows week numbers", async () => {
+      const week_numbers = (el: HTMLElement) => [...el.querySelectorAll(".bk-week .bk-week-number")].map((e) => e.textContent)
+      const {el, update, dispose} = await mount(Calendar, props({selection: [d("2024-12-11")], week_numbers: true, first_weekday: 1}))
+      try {
+        expect(el.querySelector(".bk-weekdays")?.firstElementChild?.textContent).to.be.equal("Wk")
+        // December 2024 starts on Sunday, the last day of week 48
+        expect(week_numbers(el)).to.be.equal(["48", "49", "50", "51", "52", "1"])
+        // weeks starting on Sunday are numbered by their Thursdays
+        await update(props({selection: [d("2024-12-11")], week_numbers: true, first_weekday: 0}))
+        expect(week_numbers(el)).to.be.equal(["49", "50", "51", "52", "1", "2"])
+        await update(props({selection: [d("2024-12-11")]}))
+        expect(el.querySelector(".bk-week-number")).to.be.null
+      } finally {
+        dispose()
+      }
+    })
+
     it("which starts weeks on first_weekday", async () => {
       const {el, dispose} = await mount(Calendar, props({first_weekday: 1}))
       try {

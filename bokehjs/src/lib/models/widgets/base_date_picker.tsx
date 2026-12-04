@@ -217,6 +217,7 @@ export abstract class BaseDatePickerView extends PickerBaseView {
         initial_date={this.initial_date.value}
         markers={this.markers.value}
         first_weekday={weekday_of[this.values.first_day_of_week]}
+        week_numbers={this.values.week_numbers}
         disabled={this.is_disabled.value}
       />
     )
@@ -263,6 +264,7 @@ export namespace BaseDatePicker {
     enabled_dates:  p.Property<DateLikeList | null>
     markers:        p.Property<DateMarker[]>
     first_day_of_week: p.Property<DayOfWeek>
+    week_numbers:   p.Property<boolean>
     date_format:    p.Property<string>
   }
 }
@@ -274,13 +276,14 @@ export abstract class BaseDatePicker extends PickerBase {
   declare __view_type__: BaseDatePickerView
 
   static {
-    this.define<BaseDatePicker.Props>(({Nullable}) => ({
+    this.define<BaseDatePicker.Props>(({Bool, Nullable}) => ({
       min_date:       [ Nullable(DateLike), null ],
       max_date:       [ Nullable(DateLike), null ],
       disabled_dates: [ Nullable(DateLikeList), null ],
       enabled_dates:  [ Nullable(DateLikeList), null ],
       markers:        [ List(Ref(DateMarker)), [] ],
       first_day_of_week: [ DayOfWeek, "monday" ],
+      week_numbers:   [ Bool, false ],
       date_format:    [ Str, "Y-m-d" ],
     }))
   }
