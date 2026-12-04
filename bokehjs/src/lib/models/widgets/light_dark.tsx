@@ -6,11 +6,14 @@ import {UIComponent} from "core/vdom"
 import type {VNode} from "core/vdom"
 import {SwitchControl} from "ui/switch"
 import type {SwitchState} from "ui/switch"
+import {ToggleControl} from "ui/toggle"
 import {next_scheme} from "core/util/color_scheme"
 import type {StyleSheetLike} from "core/stylesheets"
 import type * as p from "core/properties"
 import * as icons_css from "styles/icons.css"
 import * as switch_css from "styles/widgets/switch.css"
+import * as buttons_css from "styles/buttons.css"
+import * as toggle_css from "styles/ui/toggle.css"
 import * as light_dark_css from "styles/light_dark.css"
 
 import {signal} from "@preact/signals"
@@ -33,7 +36,7 @@ export class LightDarkView extends WidgetView {
   protected readonly _scheme = signal<ColorScheme | null>(null)
 
   override stylesheets(): StyleSheetLike[] {
-    return [...super.stylesheets(), icons_css.default, switch_css.default, light_dark_css.default]
+    return [...super.stylesheets(), icons_css.default, switch_css.default, buttons_css.default, toggle_css.default, light_dark_css.default]
   }
 
   override connect_signals(): void {
@@ -84,7 +87,8 @@ export class LightDarkView extends WidgetView {
     const {control, show_labels} = this.values
     if (show_labels == "auto") {
       switch (control) {
-        case "switch": return false
+        case "switch":
+        case "toggle": return false
       }
     } else {
       return show_labels
@@ -94,13 +98,22 @@ export class LightDarkView extends WidgetView {
   override component(): VNode {
     switch (this.values.control) {
       case "switch": return this._switch_component()
+      case "toggle": return this._toggle_component()
     }
   }
 
-  protected _switch_component(): VNode {
+  /**
+   * The option of the current color scheme and whether the control is disabled.
+   */
+  protected _current(): {scheme: ColorScheme, option: SchemeOption, disabled: boolean} {
     const scheme = this.scheme ?? "system"
     const disabled = this.is_disabled.value || this.scheme == null
     const option = this.options.find((option) => option.scheme == scheme)!
+    return {scheme, option, disabled}
+  }
+
+  protected _switch_component(): VNode {
+    const {scheme, option, disabled} = this._current()
 
     const state: SwitchState = (() => {
       switch (scheme) {
@@ -120,6 +133,21 @@ export class LightDarkView extends WidgetView {
         title={option.label}>
         <SwitchControl icon={icon} on_toggle={() => this.change_scheme(next_scheme(scheme))}></SwitchControl>
         {label}
+      </UIComponent>
+    )
+  }
+
+  protected _toggle_component(): VNode {
+    const {scheme, option, disabled} = this._current()
+    return (
+      <UIComponent parent={this.resolved_props}>
+        <ToggleControl
+          icon={this.show_icons ? option.icon : null}
+          label={this.show_labels ? option.label : null}
+          title={option.label}
+          disabled={disabled}
+          on_toggle={() => this.change_scheme(next_scheme(scheme))}>
+        </ToggleControl>
       </UIComponent>
     )
   }
