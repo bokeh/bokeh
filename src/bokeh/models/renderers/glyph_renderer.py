@@ -45,7 +45,17 @@ from ...core.validation.errors import (
 )
 from ..filters import AllIndices
 from ..glyph import ConnectedXYGlyph, Glyph, SupportsPathMarking, XYGlyph
-from ..glyphs import Arc, Bezier, HBar, LRTBGlyph, MultiLine, Segment, VBar
+from ..glyphs import (
+    AnnularWedge,
+    Arc,
+    Bezier,
+    HBar,
+    LRTBGlyph,
+    MultiLine,
+    Segment,
+    VBar,
+    Wedge,
+)
 from ..graphics import Marking, PathPlacement
 from ..sources import (
     ColumnDataSource,
@@ -256,11 +266,11 @@ class GlyphRenderer(DataRenderer):
         allowed: tuple[str, ...] = ("auto", "middle", *Anchor) if isinstance(glyph, LRTBGlyph) else (
             "auto", "middle", "center", "center_center",
         )
-        if isinstance(glyph, (HBar, VBar, MultiLine, Segment, Bezier, Arc)):
+        if isinstance(glyph, (HBar, VBar, MultiLine, Segment, Bezier, Arc, Wedge, AnnularWedge)):
             allowed += ("start", "end")
 
         fractional = isinstance(attachment.at, (int, float)) and not isinstance(attachment.at, bool)
-        if not (fractional and isinstance(glyph, (MultiLine, Segment, Bezier, Arc))) and attachment.at not in allowed:
+        if not (fractional and isinstance(glyph, (MultiLine, Segment, Bezier, Arc, Wedge, AnnularWedge))) and attachment.at not in allowed:
             raise ValueError(f"{operation}() does not support at={attachment.at!r} for {glyph_name}.")
 
         self.attachments.append(attachment)

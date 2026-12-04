@@ -6,7 +6,7 @@ import {restorable} from "#framework/util"
 
 import {figure} from "@bokehjs/api/plotting"
 import type {ArcView} from "@bokehjs/models/glyphs/arc"
-import {resolve_anchor} from "@bokehjs/models/renderers/attachment_anchor"
+import {attachment_anchor, resolve_anchor} from "@bokehjs/models/renderers/attachment_anchor"
 import {upright_angle} from "@bokehjs/models/renderers/label_layout"
 import {TextBox} from "@bokehjs/core/graphics"
 import {IndexedSubset, ColumnDataSource, GlyphRenderer, IndexFilter, Range1d, VBar} from "@bokehjs/models"
@@ -203,6 +203,33 @@ describe("Attached labels", () => {
     await view.ready
     check(0)
   })
+
+  for (const kind of ["wedge", "annular_wedge"] as const) {
+    it(`places ${kind} labels on the outer arc with path orientation`, async () => {
+      const plot = figure({width: 300, height: 300, x_range: [-2, 2], y_range: [-2, 2],
+                           x_axis_type: null, y_axis_type: null})
+      const common = {x: 0, y: 0, start_angle: 0, end_angle: PI/2, direction: "anticlock" as const}
+      const renderer = kind == "wedge"
+        ? plot.wedge({...common, radius: 1})
+        : plot.annular_wedge({...common, inner_radius: 0.5, outer_radius: 1})
+      renderer.add_labels({value: "outer"}, {at: "middle", orientation: "path", normal_offset: 8})
+      using paint = restorable(sinon.stub(TextBox.prototype, "paint"))
+      const {view} = await display(plot)
+      const glyph = view.owner.get_one(renderer).glyph
+      expect(attachment_anchor(renderer.glyph, "middle")).to.be.equal(0.5)
+      const anchor = resolve_anchor(glyph, 0, 0.5)!
+      paint.resetHistory()
+      view.export("png")
+      expect(paint.callCount).to.be.equal(1)
+      const box = paint.firstCall.thisValue as TextBox
+      expect(abs(box.position.sx - anchor.x - 8*sin(anchor.angle!)) < 1e-9).to.be.true
+      expect(abs(box.position.sy - anchor.y + 8*cos(anchor.angle!)) < 1e-9).to.be.true
+      expect(box.angle).to.be.equal(upright_angle(anchor.angle!))
+      const start = resolve_anchor(glyph, 0, "start")!
+      expect(start.y).to.be.equal(view.frame.y_scale.compute(0))
+      expect(start.x > view.frame.x_scale.compute(0)).to.be.true
+    })
+  }
 
   it("culls distant labels before painting with default rows", async () => {
     const count = 2000
