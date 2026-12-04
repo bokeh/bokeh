@@ -3,9 +3,10 @@
 .. bokeh-example-metadata::
     :title: Light and dark widget styles
     :keywords: light, dark
-    :apis: bokeh.models.LightDark, bokeh.models.Button, bokeh.models.CheckboxButtonGroup, bokeh.models.CheckboxGroup, bokeh.models.CustomJS
+    :apis: bokeh.models.LightDark, bokeh.models.Select, bokeh.models.Button, bokeh.models.CheckboxButtonGroup, bokeh.models.CheckboxGroup, bokeh.models.CustomJS
 '''
 
+from bokeh.core.enums import LightDarkControl
 from bokeh.io import curdoc, show
 from bokeh.layouts import column, row
 from bokeh.models import (
@@ -29,6 +30,13 @@ from bokeh.models import (
 doc = curdoc()
 
 light_dark = LightDark()
+select_control = Select(
+    title="Control:",
+    options=list(LightDarkControl),
+    value=light_dark.control,
+)
+select_control.js_link("value", light_dark, "control")
+
 text_scheme = TextInput(
     title="Current color scheme:",
     value=doc.config.color_scheme,
@@ -70,7 +78,7 @@ w11 = Select(options=["Option 1", "Option 2", "Option 3"], value="Option 1")
 w12 = Slider(value=10, start=0, end=100, step=0.5)
 
 w_columns = [
-    column([light_dark, text_scheme, w0, w1, w2, w3, w4]),
+    column([select_control, light_dark, text_scheme, w0, w1, w2, w3, w4]),
     column([w5, w6, w7, w8, w9, w10, w11, w12]),
 ]
 
