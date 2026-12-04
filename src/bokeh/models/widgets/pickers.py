@@ -22,7 +22,7 @@ log = logging.getLogger(__name__)
 # Imports
 #-----------------------------------------------------------------------------
 
-from ...core.enums import CalendarPosition
+from ...core.enums import CalendarPosition, DayOfWeek
 from ...core.has_props import HasProps, abstract
 from ...core.property.color import Color
 from ...core.property.container import List, Seq, Tuple
@@ -172,6 +172,10 @@ class DateCommon(HasProps):
 
     markers = Seq(Instance(DateMarker), default=[], help="""
     A sequence of markers of dates, e.g. holidays or deadlines.
+    """)
+
+    first_day_of_week = Enum(DayOfWeek, default="monday", help="""
+    The day weeks start on in the calendar.
     """)
 
     date_format = String(default="Y-m-d", help="""
