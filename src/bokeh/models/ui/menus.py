@@ -18,6 +18,8 @@ log = logging.getLogger(__name__)
 # Imports
 #-----------------------------------------------------------------------------
 
+from typing import TYPE_CHECKING
+
 from ...core.property.container import List
 from ...core.property.either import Either
 from ...core.property.instance import Instance
@@ -28,6 +30,17 @@ from ...core.property_aliases import IconLike
 from ...model import Model
 from ..callbacks import Callback
 from .ui_element import UIElement
+
+# <generated: tools/codegen/inits.py>
+if TYPE_CHECKING:
+    from typing import Unpack
+
+    from ...inits import (
+        DividerItemInit,
+        MenuInit,
+        MenuItemInit,
+    )
+# </generated>
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -91,8 +104,18 @@ class MenuItem(Model):
     An optional action (callback) associated with this item.
     """)
 
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[MenuItemInit]) -> None: ...
+    # </generated>
+
 class DividerItem(Model):
     """ A dividing line between two groups of menu items. """
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[DividerItemInit]) -> None: ...
+    # </generated>
 
 class Menu(UIElement):
     """ An implicitly positioned panel containing a collection of items.
@@ -107,6 +130,11 @@ class Menu(UIElement):
     reversed = Bool(default=False, help="""
     Whether to keep the order of menu's items or reverse it.
     """)
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[MenuInit]) -> None: ...
+    # </generated>
 
 #-----------------------------------------------------------------------------
 # Dev API

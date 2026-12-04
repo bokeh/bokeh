@@ -77,7 +77,9 @@ STUB_MODULES: tuple[str, ...] = (
     "bokeh.models.ui.dialogs",
     "bokeh.models.ui.examiner",
     "bokeh.models.ui.floating",
+    "bokeh.models.ui.menus",
     "bokeh.models.ui.notifications",
+    "bokeh.models.ui.panels",
     "bokeh.models.ui.panes",
     "bokeh.models.ui.tooltips",
     "bokeh.models.widgets.groups",
@@ -278,17 +280,13 @@ class TypeRenderer:
             return f"{self.imports.name('typing', 'Literal')}[{', '.join(repr(arg) for arg in get_args(obj))}]"
         if origin is not None:
             args = get_args(obj)
-            rendered_origin = self.render(origin, env)
+            rendered_origin = self.render_class(origin) if isinstance(origin, type) else self.render(origin, env)
             if not args:
                 return rendered_origin
             rendered_args = ", ".join(self.render(arg, env) for arg in args)
             return f"{rendered_origin}[{rendered_args}]"
         if isinstance(obj, type):
-            if obj.__module__ == "builtins":
-                return obj.__name__
-            if obj.__module__ == "collections.abc":
-                return self.imports.name("collections.abc", obj.__name__)
-            rendered = self.imports.name(obj.__module__, obj.__qualname__)
+            rendered = self.render_class(obj)
             # A bare generic class, e.g. Instance(GlyphRenderer), has defaults or Any as type arguments.
             if obj.__type_params__:
                 params_env: Env = {}
@@ -297,6 +295,14 @@ class TypeRenderer:
                 rendered += f"[{', '.join(params_env.values())}]"
             return rendered
         raise ValueError(f"can't render {obj!r}")
+
+    def render_class(self, cls: type) -> str:
+        """ Render a class name, without type arguments. """
+        if cls.__module__ == "builtins":
+            return cls.__name__
+        if cls.__module__ == "collections.abc":
+            return self.imports.name("collections.abc", cls.__name__)
+        return self.imports.name(cls.__module__, cls.__qualname__)
 
     def render_forward_ref(self, expr: str, module: str) -> str:
         """ Render a string annotation, given in ``module``. """
@@ -398,6 +404,13 @@ def _either(renderer: TypeRenderer, prop: Any) -> tuple[str, str]:
     if len(prop.type_params) > MAX_OVERLOADED_TYPE_PARAMS:
         return renderer.untyped_property(prop, f"more than {MAX_OVERLOADED_TYPE_PARAMS} type parameters")
     param_types = [renderer.property_types(param) for param in prop.type_params]
+    # pyright absorbs string literals into ``str`` when solving the type parameter,
+    # so leave out string enumerations if another alternative accepts any string.
+    if any("str" in split_union(get_type) for get_type, _ in param_types):
+        param_types = [
+            types for param, types in zip(prop.type_params, param_types, strict=True)
+            if not (type(param).__name__ == "Enum" and all(isinstance(value, str) for value in param._enum._values))
+        ]
     return union(*(get_type for get_type, _ in param_types)), union(*(set_type for _, set_type in param_types))
 
 def _enum(renderer: TypeRenderer, prop: Any) -> tuple[str, str]:

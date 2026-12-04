@@ -29,8 +29,10 @@ from bokeh._specs import (
     SpecValue,
 )
 from bokeh.core.enums import (
+    AlignType,
     AnchorType,
     CalendarPositionType,
+    HAlignType,
     JitterRandomDistributionType,
     LocationType,
     MovableType,
@@ -40,7 +42,9 @@ from bokeh.core.enums import (
     ResizableType,
     StepModeType,
     TextureRepetitionType,
+    ToolIconType,
     TooltipAttachmentType,
+    VAlignType,
 )
 from bokeh.core.has_props import HasProps
 from bokeh.core.property.color import ColorType
@@ -63,6 +67,7 @@ from bokeh.models.annotations.arrows import (
 )
 from bokeh.models.annotations.html.html_annotation import HTMLAnnotation
 from bokeh.models.annotations.html.toolbars import ToolbarPanel
+from bokeh.models.callbacks import Callback
 from bokeh.models.canvas import Canvas
 from bokeh.models.comparisons import (
     Comparison,
@@ -167,8 +172,13 @@ from bokeh.models.transforms import (
 from bokeh.models.ui.dialogs import Dialog
 from bokeh.models.ui.examiner import Examiner
 from bokeh.models.ui.floating import Drawer
-from bokeh.models.ui.menus import Menu
+from bokeh.models.ui.menus import (
+    DividerItem,
+    Menu,
+    MenuItem,
+)
 from bokeh.models.ui.notifications import Notifications
+from bokeh.models.ui.panels import Panel
 from bokeh.models.ui.panes import Pane
 from bokeh.models.ui.tooltips import Tooltip
 from bokeh.models.ui.ui_element import UIElement
@@ -590,6 +600,18 @@ assert_type(TileSource.initial_resolution, PropertyDescriptor[float | None, floa
 
 # bokeh.models.transforms.Transform
 
+# bokeh.models.ui.menus.DividerItem
+
+# bokeh.models.ui.menus.MenuItem
+assert_type(MenuItem.checked, PropertyDescriptor[bool | None, bool | None])
+assert_type(MenuItem.icon, PropertyDescriptor[str | None, ImageType | str | None])
+assert_type(MenuItem.label, PropertyDescriptor[str, str])
+assert_type(MenuItem.shortcut, PropertyDescriptor[str | None, str | None])
+assert_type(MenuItem.menu, PropertyDescriptor[Menu | None, Menu | None])
+assert_type(MenuItem.tooltip, PropertyDescriptor[str | None, str | None])
+assert_type(MenuItem.disabled, PropertyDescriptor[bool, bool])
+assert_type(MenuItem.action, PropertyDescriptor[Callback | None, Callback | None])
+
 # bokeh.models.comparisons.CustomJSCompare
 assert_type(CustomJSCompare.args, PropertyDescriptor[dict[str, Any], Mapping[str, Any]])
 assert_type(CustomJSCompare.code, PropertyDescriptor[str, str])
@@ -757,6 +779,10 @@ assert_type(Dialog.right_limit, PropertyDescriptor[Node | None, Node | None])
 # bokeh.models.ui.examiner.Examiner
 assert_type(Examiner.target, PropertyDescriptor[HasProps | None, HasProps | None])
 
+# bokeh.models.ui.menus.Menu
+assert_type(Menu.items, PropertyDescriptor[list[MenuItem | DividerItem | None], Sequence[MenuItem | DividerItem | None]])
+assert_type(Menu.reversed, PropertyDescriptor[bool, bool])
+
 # bokeh.models.ui.notifications.Notifications
 
 # bokeh.models.ui.panes.Pane
@@ -782,6 +808,12 @@ assert_type(Drawer.location, PropertyDescriptor[LocationType, LocationType])
 assert_type(Drawer.open, PropertyDescriptor[bool, bool])
 assert_type(Drawer.size, PropertyDescriptor[float | str, float | str])
 assert_type(Drawer.resizable, PropertyDescriptor[bool, bool])
+
+# bokeh.models.ui.panels.Panel
+assert_type(Panel.position, PropertyDescriptor[Coordinate, Coordinate])
+assert_type(Panel.anchor, PropertyDescriptor[AnchorType | tuple[AlignType | HAlignType | float, AlignType | VAlignType | float], AnchorType | tuple[AlignType | HAlignType | float, AlignType | VAlignType | float] | list[AlignType | HAlignType | float | VAlignType]])
+assert_type(Panel.width, PropertyDescriptor[Literal['auto'] | int | Node, Literal['auto'] | int | Node])
+assert_type(Panel.height, PropertyDescriptor[Literal['auto'] | int | Node, Literal['auto'] | int | Node])
 
 # bokeh.models.annotations.annotation.DataAnnotation
 assert_type(DataAnnotation.source, PropertyDescriptor[IndexedDataSource, IndexedDataSource])

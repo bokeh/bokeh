@@ -31,7 +31,7 @@ from .property.numeric import Int, NonNegative, Percent
 from .property.serialized import NotSerialized
 from .property.string import Regex, String
 from .property.struct import Optional, Struct
-from .property.visual import Image
+from .property.visual import Image, ImageType
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -74,12 +74,16 @@ SpatialUnits = NotSerialized(Enum(enums.SpatialUnits), default="data", help="""
 The units used for the associated distance property.
 """)
 
+type CSSVariableType = str
 CSSVariable = Regex(r"^--")
 
+type CSSClassType = str
 CSSClass = Regex(r"^\.")
 
+type DataImageType = str
 DataImage = Regex(r"^\data:image")
 
+type IconLikeType = ImageType | enums.ToolIconType | CSSVariableType | CSSClassType | DataImageType
 IconLike = Either(Image, Enum(enums.ToolIcon), CSSVariable, CSSClass, DataImage)
 
 type PixelsType = int
@@ -91,6 +95,7 @@ HAnchor = Either(Enum(enums.Align), Enum(enums.HAlign), Percent)
 type VAnchorType = enums.AlignType | enums.VAlignType | PercentType
 VAnchor = Either(Enum(enums.Align), Enum(enums.VAlign), Percent)
 
+type AnchorType = enums.AnchorType | tuple[HAnchorType, VAnchorType]
 Anchor = (
     Either(
         Enum(enums.Anchor),
@@ -107,6 +112,7 @@ AutoAnchor = (
     )
 )
 
+type TextAnchorType = AnchorType | AutoType
 TextAnchor = Either(Anchor, Auto)
 
 class XYType[T](TypedDict):
@@ -134,7 +140,7 @@ BorderRadius = (
     Either(
         Pixels,
         Tuple(Pixels, Pixels, Pixels, Pixels),
-        Struct(
+        Struct[CornersType[PixelsType]](
             top_left=Optional(Pixels),
             top_right=Optional(Pixels),
             bottom_right=Optional(Pixels),
@@ -154,12 +160,12 @@ Padding = (
     Either(
         Pixels,
         Tuple(Pixels, Pixels),
-        Struct(
+        Struct[XYType[PixelsType]](
             x=Optional(Pixels),
             y=Optional(Pixels),
         ),
         Tuple(Pixels, Pixels, Pixels, Pixels),
-        Struct(
+        Struct[LRTBType[PixelsType]](
             left=Optional(Pixels),
             right=Optional(Pixels),
             top=Optional(Pixels),
@@ -168,16 +174,25 @@ Padding = (
     )
 )
 
+type GridSpacingType = PixelsType | tuple[PixelsType, PixelsType]
 GridSpacing = Either(Pixels, Tuple(Pixels, Pixels))
 
-TrackAlign = Enum("start", "center", "end", "auto")
+type TrackAlignType = Literal["start", "center", "end", "auto"]
+TrackAlign = Enum[TrackAlignType]("start", "center", "end", "auto")
 
 # CSS length, percentage, flex, max-content, min-content, auto, etc.
 # See https://developer.mozilla.org/en-US/docs/Web/CSS/grid-template-columns.
+type TrackSizeType = str
 TrackSize = String()
 
-TrackSizing = Either(TrackSize, Struct(size=Optional(TrackSize), align=Optional(TrackAlign)))
+class FullTrackSizeType(TypedDict):
+    size: NotRequired[TrackSizeType]
+    align: NotRequired[TrackAlignType]
 
+type TrackSizingType = TrackSizeType | FullTrackSizeType
+TrackSizing = Either(TrackSize, Struct[FullTrackSizeType](size=Optional(TrackSize), align=Optional(TrackAlign)))
+
+type TracksSizingType = TrackSizingType | list[TrackSizingType] | dict[int, TrackSizingType]
 TracksSizing = Either(TrackSizing, List(TrackSizing), Dict(Int, TrackSizing))
 
 #-----------------------------------------------------------------------------

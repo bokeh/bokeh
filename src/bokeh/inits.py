@@ -80,7 +80,6 @@ from .core.enums import (
     ContextWhichType,
     CoordinateUnitsType,
     CorrectionPolicyType,
-    DateFormatType,
     DimensionsType,
     DimensionType,
     DirectionType,
@@ -129,7 +128,6 @@ from .core.enums import (
     TextOrientationType,
     TextureRepetitionType,
     TimedeltaResolutionTypeType,
-    ToolIconType,
     ToolNameType,
     TooltipAttachmentType,
     TooltipFieldFormatterType,
@@ -150,6 +148,13 @@ from .core.property.visual import (
     HatchPatternTypeType,
     ImageType,
     MinMaxBoundsType,
+)
+from .core.property_aliases import (
+    CornersType,
+    FullTrackSizeType,
+    LRTBType,
+    PixelsType,
+    XYType,
 )
 from .model.model import Model
 from .models.annotations.dimensional import Dimensional
@@ -885,8 +890,8 @@ class TextGlyphInit(TypedDict, total=False):
 
 class GridCommonInit(TypedDict, total=False):
     """ Keyword arguments of :class:`~bokeh.models.layouts.GridCommon`. """
-    rows: Any
-    cols: Any
+    rows: str | FullTrackSizeType | Sequence[str | FullTrackSizeType] | Mapping[int, str | FullTrackSizeType] | None
+    cols: str | FullTrackSizeType | Sequence[str | FullTrackSizeType] | Mapping[int, str | FullTrackSizeType] | None
     spacing: int | tuple[int, int] | list[int]
 
 
@@ -1490,7 +1495,7 @@ class CustomJSHoverInit(ModelInit, total=False):
 
 class ToolInit(ModelInit, total=False):
     """ Keyword arguments of :class:`~bokeh.models.tools.Tool`. """
-    icon: ImageType | ToolIconType | str | None
+    icon: ImageType | str | None
     label: str | None
     description: str | None
     visible: bool
@@ -1515,7 +1520,7 @@ class DividerItemInit(ModelInit, total=False):
 class MenuItemInit(ModelInit, total=False):
     """ Keyword arguments of :class:`~bokeh.models.ui.menus.MenuItem`. """
     checked: bool | None
-    icon: ImageType | ToolIconType | str | None
+    icon: ImageType | str | None
     label: str
     shortcut: str | None
     menu: Menu | None
@@ -1944,7 +1949,7 @@ class HexTileInit(GlyphInit, LineGlyphInit, FillGlyphInit, HatchGlyphInit, total
 
 class LRTBGlyphInit(GlyphInit, LineGlyphInit, FillGlyphInit, HatchGlyphInit, total=False):
     """ Keyword arguments of :class:`~bokeh.models.glyphs.LRTBGlyph`. """
-    border_radius: Any
+    border_radius: int | tuple[int, int, int, int] | list[int] | CornersType[PixelsType]
 
 
 class MultiLineInit(GlyphInit, LineGlyphInit, SupportsPathMarkingInit, total=False):
@@ -2756,7 +2761,7 @@ class RectInit(XYGlyphInit, LineGlyphInit, FillGlyphInit, HatchGlyphInit, total=
     height_units: SpatialUnitsType
     angle: SpecInput[AngleVal, AngleUnitsType]
     angle_units: AngleUnitsType
-    border_radius: Any
+    border_radius: int | tuple[int, int, int, int] | list[int] | CornersType[PixelsType]
     dilate: bool
     line_color: SpecInput[ColorVal, Never]
     line_alpha: SpecInput[FloatVal, Never]
@@ -2801,8 +2806,8 @@ class TextInit(XYGlyphInit, TextGlyphInit, total=False):
     x_offset: SpecInput[FloatVal, Never]
     y_offset: SpecInput[FloatVal, Never]
     anchor: SpecInput[AnchorType | tuple[AlignType | HAlignType | float, AlignType | VAlignType | float] | Literal['auto']]
-    padding: Any
-    border_radius: Any
+    padding: int | tuple[int, int] | list[int] | XYType[PixelsType] | tuple[int, int, int, int] | LRTBType[PixelsType]
+    border_radius: int | tuple[int, int, int, int] | list[int] | CornersType[PixelsType]
     outline_shape: SpecInput[OutlineShapeNameType]
     text_color: SpecInput[ColorVal, Never]
     text_outline_color: SpecInput[ColorVal, Never]
@@ -3313,7 +3318,7 @@ class TooltipInit(UIElementInit, total=False):
 
 class DateFormatterInit(StringFormatterInit, total=False):
     """ Keyword arguments of :class:`~bokeh.models.widgets.tables.DateFormatter`. """
-    format: DateFormatType | str
+    format: str
 
 
 class NumberFormatterInit(StringFormatterInit, total=False):
@@ -3777,8 +3782,8 @@ class AxisInit(GuideRendererInit, total=False):
     axis_label_text_baseline: TextBaselineType
     axis_label_text_line_height: float
     axis_label_correction_policy: CorrectionPolicyType
-    axis_label_padding: Any
-    axis_label_border_radius: Any
+    axis_label_padding: int | tuple[int, int] | list[int] | XYType[PixelsType] | tuple[int, int, int, int] | LRTBType[PixelsType]
+    axis_label_border_radius: int | tuple[int, int, int, int] | list[int] | CornersType[PixelsType]
     axis_label_background_fill_color: ColorType | None
     axis_label_background_fill_alpha: float
     axis_label_background_hatch_color: ColorType | None
@@ -3808,8 +3813,8 @@ class AxisInit(GuideRendererInit, total=False):
     major_label_text_align: TextAlignType
     major_label_text_baseline: TextBaselineType
     major_label_text_line_height: float
-    major_label_padding: Any
-    major_label_border_radius: Any
+    major_label_padding: int | tuple[int, int] | list[int] | XYType[PixelsType] | tuple[int, int, int, int] | LRTBType[PixelsType]
+    major_label_border_radius: int | tuple[int, int, int, int] | list[int] | CornersType[PixelsType]
     major_label_background_fill_color: ColorType | None
     major_label_background_fill_alpha: float
     major_label_background_hatch_color: ColorType | None
@@ -3995,7 +4000,7 @@ class GridInit(GuideRendererInit, total=False):
 
 class BuiltinIconInit(IconInit, total=False):
     """ Keyword arguments of :class:`~bokeh.models.ui.icons.BuiltinIcon`. """
-    icon_name: ToolIconType | str
+    icon_name: str
     color: ColorType
 
 
@@ -4165,7 +4170,7 @@ class BoxAnnotationInit(AnnotationInit, AreaVisualsInit, total=False):
     min_height: float
     max_width: float
     max_height: float
-    border_radius: Any
+    border_radius: int | tuple[int, int, int, int] | list[int] | CornersType[PixelsType]
     editable: bool
     resizable: ResizableType
     movable: MovableType
@@ -4272,8 +4277,8 @@ class HTMLAnnotationInit(AnnotationInit, total=False):
 class TextAnnotationInit(AnnotationInit, total=False):
     """ Keyword arguments of :class:`~bokeh.models.annotations.labels.TextAnnotation`. """
     text: TextLikeType
-    padding: Any
-    border_radius: Any
+    padding: int | tuple[int, int] | list[int] | XYType[PixelsType] | tuple[int, int, int, int] | LRTBType[PixelsType]
+    border_radius: int | tuple[int, int, int, int] | list[int] | CornersType[PixelsType]
     text_color: ColorType | None
     text_outline_color: ColorType | None
     text_outline_width: float
@@ -4405,7 +4410,7 @@ class BaseColorBarInit(AnnotationInit, total=False):
     major_label_overrides: Mapping[float | str, TextLikeType]
     major_label_policy: LabelingPolicy
     margin: int
-    padding: Any
+    padding: int | tuple[int, int] | list[int] | XYType[PixelsType] | tuple[int, int, int, int] | LRTBType[PixelsType]
     major_label_text_color: ColorType | None
     major_label_text_outline_color: ColorType | None
     major_label_text_outline_width: float
@@ -4527,8 +4532,8 @@ class LegendInit(AnnotationInit, total=False):
     glyph_height: int
     glyph_width: int
     margin: int
-    padding: Any
-    border_radius: Any
+    padding: int | tuple[int, int] | list[int] | XYType[PixelsType] | tuple[int, int, int, int] | LRTBType[PixelsType]
+    border_radius: int | tuple[int, int, int, int] | list[int] | CornersType[PixelsType]
     spacing: int
     items: Sequence[LegendItem]
 
@@ -4539,7 +4544,7 @@ class ScaleBarInit(AnnotationInit, total=False):
     unit: str
     dimensional: Dimensional
     orientation: OrientationType
-    location: AnchorType | tuple[HAlignType | float | str | date | datetime | _FactorLike, VAlignType | float | str | date | datetime | _FactorLike] | list[HAlignType | float | str | date | datetime | _FactorLike | VAlignType]
+    location: AnchorType | tuple[float | str | date | datetime | _FactorLike, float | str | date | datetime | _FactorLike] | list[float | str | date | datetime | _FactorLike]
     x_units: Literal['data', 'screen', 'view', 'percent']
     y_units: Literal['data', 'screen', 'view', 'percent']
     anchor: Literal['auto'] | AnchorType | tuple[Literal['auto'] | AlignType | HAlignType | float, Literal['auto'] | AlignType | VAlignType | float] | list[Literal['auto'] | AlignType | HAlignType | float | VAlignType]
@@ -4659,7 +4664,7 @@ class GroupBoxInit(LayoutDOMInit, total=False):
 class HBoxInit(LayoutDOMInit, total=False):
     """ Keyword arguments of :class:`~bokeh.models.layouts.HBox`. """
     children: Sequence[Any]
-    cols: Any
+    cols: str | FullTrackSizeType | Sequence[str | FullTrackSizeType] | Mapping[int, str | FullTrackSizeType] | None
     spacing: int
 
 
@@ -4685,7 +4690,7 @@ class TabsInit(LayoutDOMInit, total=False):
 class VBoxInit(LayoutDOMInit, total=False):
     """ Keyword arguments of :class:`~bokeh.models.layouts.VBox`. """
     children: Sequence[Any]
-    rows: Any
+    rows: str | FullTrackSizeType | Sequence[str | FullTrackSizeType] | Mapping[int, str | FullTrackSizeType] | None
     spacing: int
 
 
@@ -4879,8 +4884,8 @@ class HTMLLabelSetInit(HTMLAnnotationInit, DataAnnotationInit, total=False):
 
 class HTMLTextAnnotationInit(HTMLAnnotationInit, total=False):
     """ Keyword arguments of :class:`~bokeh.models.annotations.html.labels.HTMLTextAnnotation`. """
-    padding: Any
-    border_radius: Any
+    padding: int | tuple[int, int] | list[int] | XYType[PixelsType] | tuple[int, int, int, int] | LRTBType[PixelsType]
+    border_radius: int | tuple[int, int, int, int] | list[int] | CornersType[PixelsType]
     background_fill_color: ColorType | None
     background_fill_alpha: float
     background_hatch_color: ColorType | None
@@ -5237,9 +5242,9 @@ class CheckboxInit(ToggleInputInit, total=False):
 
 class SwitchInit(ToggleInputInit, total=False):
     """ Keyword arguments of :class:`~bokeh.models.widgets.inputs.Switch`. """
-    on_icon: ImageType | ToolIconType | str | None
-    off_icon: ImageType | ToolIconType | str | None
-    indeterminate_icon: ImageType | ToolIconType | str | None
+    on_icon: ImageType | str | None
+    off_icon: ImageType | str | None
+    indeterminate_icon: ImageType | str | None
 
 
 class DivInit(MarkupInit, total=False):

@@ -18,6 +18,8 @@ log = logging.getLogger(__name__)
 # Imports
 #-----------------------------------------------------------------------------
 
+from typing import TYPE_CHECKING
+
 from ...core.property.auto import Auto
 from ...core.property.either import Either
 from ...core.property.instance import Instance
@@ -26,6 +28,13 @@ from ...core.property.required import Required
 from ...core.property_aliases import Anchor
 from ..nodes import Coordinate, Node
 from .panes import Pane
+
+# <generated: tools/codegen/inits.py>
+if TYPE_CHECKING:
+    from typing import Unpack
+
+    from ...inits import PanelInit
+# </generated>
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -65,6 +74,11 @@ class Panel(Pane):
 
     Use ``"auto"`` to let CSS determine the height (based on a stylesheet).
     """)
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[PanelInit]) -> None: ...
+    # </generated>
 
 #-----------------------------------------------------------------------------
 # Dev API
