@@ -6,9 +6,10 @@
 #-----------------------------------------------------------------------------
 
 from abc import abstractmethod
-from typing import Literal, TypedDict, Unpack
+from typing import Literal, Sequence, TypedDict, Unpack
 
 from ..._types import (
+    Color,
     Date,
     Datetime,
     Positive,
@@ -16,6 +17,7 @@ from ..._types import (
 )
 from ...core.enums import CalendarPositionType as CalendarPosition
 from ...core.has_props import HasProps
+from ...model.model import Model, _ModelInit
 from .inputs import InputWidget, _InputWidgetInit
 
 class _PickerBaseInit(_InputWidgetInit, total=False):
@@ -60,9 +62,24 @@ class TimePicker(PickerBase, TimeCommon):
     min_time: Time | None = ...
     max_time: Time | None = ...
 
+class _DateMarkerInit(_ModelInit, total=False):
+    dates: Sequence[Date | tuple[Date, Date]]
+    label: str | None
+    color: Color | None
+    css_classes: Sequence[str]
+
+class DateMarker(Model):
+    def __init__(self, **kwargs: Unpack[_DateMarkerInit]) -> None: ...
+
+    dates: Sequence[Date | tuple[Date, Date]] = ...
+    label: str | None = ...
+    color: Color | None = ...
+    css_classes: Sequence[str] = ...
+
 class _DateCommonInit(TypedDict, total=False):
     disabled_dates: list[Date | tuple[Date, Date]] | None
     enabled_dates: list[Date | tuple[Date, Date]] | None
+    markers: Sequence[DateMarker]
     date_format: str
 
 class DateCommon(HasProps):
@@ -71,6 +88,7 @@ class DateCommon(HasProps):
 
     disabled_dates: list[Date | tuple[Date, Date]] | None = ...
     enabled_dates: list[Date | tuple[Date, Date]] | None = ...
+    markers: Sequence[DateMarker] = ...
     date_format: str = ...
 
 class _BaseDatePickerInit(_PickerBaseInit, _DateCommonInit, total=False):

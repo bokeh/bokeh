@@ -1,4 +1,4 @@
-import type {Day, SelectionMode, Weekday, Time, TimeUnit, Meridiem} from "./calendar"
+import type {Day, SelectionMode, Weekday, Time, TimeUnit, Meridiem, Marker} from "./calendar"
 import {
   month_grid, weekdays, to_date, today, add_months, is_equal, is_selected,
   compare, select, navigate, to_iso, to_day, step_time, clamp_time, to_12h, from_12h,
@@ -31,14 +31,19 @@ export type CalendarProps = {
   locale?: string
   /** The day that is initially shown and focused, if nothing is selected. */
   initial_date?: Day
+  /** Markers of a day, e.g. holidays. */
+  markers?: (date: Day) => readonly Marker[]
 }
+
+/** At most this many markers are shown on a day (all are described in its tooltip). */
+const max_markers = 3
 
 /**
  * A month view of days with navigation between months, which allows picking
  * a day, a range of days or multiple days.
  */
 export function Calendar(props: CalendarProps): VNode {
-  const {mode, selection, on_select, is_selectable = () => true, first_weekday = 0, locale = "en-US"} = props
+  const {mode, selection, on_select, is_selectable = () => true, first_weekday = 0, locale = "en-US", markers = () => []} = props
 
   // The focused day determines which month is shown.
   const [focused, set_focused] = useState<Day>(() => selection.length != 0 ? selection[0] : props.initial_date ?? today())
@@ -230,6 +235,9 @@ export function Calendar(props: CalendarProps): VNode {
               const range_start = range != null && is_equal(date, range[0])
               const range_end = range != null && is_equal(date, range[1])
               const in_range = range != null && compare(range[0], date) < 0 && compare(date, range[1]) < 0
+              const day_markers = markers(date)
+              const labels = day_markers.map((marker) => marker.label).filter((label) => label != null && label != "")
+              const name = day_name.format(to_date(date))
               return (
                 <button
                   type="button"
@@ -242,15 +250,27 @@ export function Calendar(props: CalendarProps): VNode {
                     in_range ? calendar_css.in_range : null,
                     range_start ? calendar_css.range_start : null,
                     range_end ? calendar_css.range_end : null,
+                    day_markers.length != 0 ? calendar_css.marked : null,
+                    ...day_markers.flatMap((marker) => marker.classes ?? []),
                   )}
                   data-date={to_iso(date)}
-                  aria-label={day_name.format(to_date(date))}
+                  title={labels.length != 0 ? labels.join("\n") : undefined}
+                  aria-label={labels.length != 0 ? `${name}, ${labels.join(", ")}` : name}
                   aria-selected={selected}
                   aria-disabled={!selectable}
                   tabIndex={is_equal(date, focused) ? 0 : -1}
                   // pointer clicks are handled as taps, these are e.g. from assistive technology
                   onClick={(event) => event.detail == 0 && pick(date)}
-                >{date.day}</button>
+                >
+                  {date.day}
+                  {day_markers.length != 0 && (
+                    <span class={calendar_css.markers} aria-hidden="true">
+                      {day_markers.slice(0, max_markers).map((marker) => (
+                        <span class={calendar_css.marker} style={marker.color != null ? {"--marker-color": marker.color} : undefined}/>
+                      ))}
+                    </span>
+                  )}
+                </button>
               )
             })}
           </div>
