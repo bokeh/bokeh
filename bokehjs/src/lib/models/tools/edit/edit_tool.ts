@@ -134,9 +134,9 @@ export abstract class EditToolView extends GestureToolView<XYPlotView> {
       return
     }
     const [bx, by] = this._basepoint
-    // Clamp the pointer to the frame (with 5px padding to have something to grap).
+    // Clamp the pointer to the frame (with 5px padding to have something to grab).
     // Otherwise the base point would keep following the cursor outside of the frame
-    // while the points stay put,leaving them permanently offset from the cursor once it comes back.
+    // while the points stay put, leaving them permanently offset from the cursor once it comes back.
     const {x0, x1, y0, y1} = this.plot_view.frame.bbox
     const padding = 5
     const sx = min(max(ev.sx, x0 + padding), x1 - padding)
@@ -158,11 +158,11 @@ export abstract class EditToolView extends GestureToolView<XYPlotView> {
       const xkey = isField(glyph.x) ? glyph.x.field : null
       const ykey = isField(glyph.y) ? glyph.y.field : null
       for (const index of cds.selected.indices) {
-        if (xkey != null && (dim == "width" || dim == "both")) {
+        if (xkey != null && (dim == "width" || dim == "both") && dsx != 0) {
           const column = (data.get(xkey) ?? []) as number[]
           column[index] = x_scale.invert(x_scale.compute(column[index]) + dsx)
         }
-        if (ykey != null && (dim == "height" || dim == "both")) {
+        if (ykey != null && (dim == "height" || dim == "both") && dsy != 0) {
           const column = (data.get(ykey) ?? []) as number[]
           column[index] = y_scale.invert(y_scale.compute(column[index]) + dsy)
         }
