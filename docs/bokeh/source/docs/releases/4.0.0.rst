@@ -687,3 +687,4 @@ Bug fixes
 * Fixed the WebGL backend drawing the outline of ``Rect`` glyphs with zero width
   or zero height as a line. Such rects are now skipped, as on the canvas and SVG
   backends (:bokeh-issue:`15990`).
+* Fixed ``PointDrawTool`` moving points incorrectly with Log axis (:bokeh-pull:`15892`).
