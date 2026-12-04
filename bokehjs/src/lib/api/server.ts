@@ -20,7 +20,8 @@ export function server_document(app_url: string, target: MountTarget, options: S
   const script = document.currentScript
   const controller = new AbortController()
   const {
-    signal, use_for_title, on_error, resources = "none", register_builtin_models = true, ...source_options
+    signal, use_for_title, on_error, resources = "none", register_builtin_models = true,
+    host_theme, ...source_options
   } = options
   const payload: EmbedPayload = {
     schema: embed_schema,
@@ -58,5 +59,6 @@ export function server_document(app_url: string, target: MountTarget, options: S
     // components, while both runtimes use the host's policy for server extensions.
     return prepare_embed(payload, all_builtin_models ? "none" : resources, undefined, controller.signal, resources)
   })
-  return new BokehMount(prepared, target, {signal, use_for_title, on_error}, script, (reason) => controller.abort(reason))
+  return new BokehMount(prepared, target, {signal, use_for_title, on_error, host_theme},
+    script, (reason) => controller.abort(reason))
 }

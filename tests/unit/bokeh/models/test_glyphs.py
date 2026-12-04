@@ -65,6 +65,10 @@ from _util_models import (
 # General API
 #-----------------------------------------------------------------------------
 
+def check_glyph_properties(glyph: m.Glyph, *props: list[str]) -> None:
+    check_properties_existence(glyph, ["generated_colors", "series_index"], *props)
+
+
 def test_stroked_glyph_hit_dilation() -> None:
     for glyph_type in (m.Arc, m.Line, m.MultiLine, m.Segment, m.Bezier, m.Step, m.HSpan, m.VSpan):
         glyph = glyph_type()
@@ -91,7 +95,7 @@ def test_AnnularWedge() -> None:
     check_line_properties(glyph)
     check_fill_properties(glyph)
     check_hatch_properties(glyph)
-    check_properties_existence(glyph, [
+    check_glyph_properties(glyph, [
         "x",
         "y",
         "inner_radius",
@@ -115,7 +119,7 @@ def test_Annulus() -> None:
     check_line_properties(glyph)
     check_fill_properties(glyph)
     check_hatch_properties(glyph)
-    check_properties_existence(glyph, [
+    check_glyph_properties(glyph, [
         "x",
         "y",
         "inner_radius",
@@ -134,7 +138,7 @@ def test_Arc() -> None:
     assert glyph.end_angle == field("end_angle")
     assert glyph.direction == "anticlock"
     check_line_properties(glyph)
-    check_properties_existence(glyph, [
+    check_glyph_properties(glyph, [
         "x",
         "y",
         "radius",
@@ -158,7 +162,7 @@ def test_Bezier() -> None:
     assert glyph.cx1 == field("cx1")
     assert glyph.cy1 == field("cy1")
     check_line_properties(glyph)
-    check_properties_existence(glyph, [
+    check_glyph_properties(glyph, [
         "x0",
         "y0",
         "x1",
@@ -180,7 +184,7 @@ def test_Block() -> None:
     check_line_properties(glyph)
     check_fill_properties(glyph)
     check_hatch_properties(glyph)
-    check_properties_existence(glyph, [
+    check_glyph_properties(glyph, [
         "x",
         "y",
         "width",
@@ -198,7 +202,7 @@ def test_HArea() -> None:
     assert glyph.x2 == field("x2")
     check_fill_properties(glyph)
     check_hatch_properties(glyph)
-    check_properties_existence(glyph, [
+    check_glyph_properties(glyph, [
         "y",
         "x1",
         "x2",
@@ -213,7 +217,7 @@ def test_HAreaStep() -> None:
     assert glyph.step_mode == "before"
     check_fill_properties(glyph)
     check_hatch_properties(glyph)
-    check_properties_existence(glyph, [
+    check_glyph_properties(glyph, [
         "x1",
         "x2",
         "y",
@@ -231,7 +235,7 @@ def test_HBar() -> None:
     check_line_properties(glyph)
     check_fill_properties(glyph)
     check_hatch_properties(glyph)
-    check_properties_existence(glyph, [
+    check_glyph_properties(glyph, [
         "y",
         "height",
         "height_units",
@@ -249,7 +253,7 @@ def test_Image() -> None:
     assert glyph.dw == field("dw")
     assert glyph.dh == field("dh")
     assert glyph.dilate is False
-    check_properties_existence(glyph, [
+    check_glyph_properties(glyph, [
         "image",
         "x",
         "y",
@@ -282,7 +286,7 @@ def test_ImageRGBA() -> None:
     assert glyph.dw == field("dw")
     assert glyph.dh == field("dh")
     assert glyph.dilate is False
-    check_properties_existence(glyph, [
+    check_glyph_properties(glyph, [
         "image",
         "x",
         "y",
@@ -305,7 +309,7 @@ def test_ImageStack() -> None:
     assert glyph.dw == field("dw")
     assert glyph.dh == field("dh")
     assert glyph.dilate is False
-    check_properties_existence(glyph, [
+    check_glyph_properties(glyph, [
         "image",
         "x",
         "y",
@@ -343,7 +347,7 @@ def test_ImageURL() -> None:
     assert glyph.retry_attempts == 0
     assert glyph.retry_timeout == 0
     assert glyph.global_alpha == 1.0
-    check_properties_existence(glyph, [
+    check_glyph_properties(glyph, [
         "url",
         "x",
         "y",
@@ -366,7 +370,7 @@ def test_Line() -> None:
     assert glyph.x == field("x")
     assert glyph.y == field("y")
     check_line_properties(glyph)
-    check_properties_existence(glyph, [
+    check_glyph_properties(glyph, [
         "x",
         "y",
     ], LINE, ["path_markings", "hit_dilation"])
@@ -377,7 +381,7 @@ def test_MultiLine() -> None:
     assert glyph.xs == field("xs")
     assert glyph.ys == field("ys")
     check_line_properties(glyph)
-    check_properties_existence(glyph, [
+    check_glyph_properties(glyph, [
         "xs",
         "ys",
     ], LINE, ["path_markings", "hit_dilation"])
@@ -391,7 +395,7 @@ def test_Geometry() -> None:
     check_line_properties(glyph)
     check_fill_properties(glyph)
     check_hatch_properties(glyph)
-    check_properties_existence(glyph, [
+    check_glyph_properties(glyph, [
         "geometry", "geometry_types", "size", "angle", "angle_units", "marker", "defs",
     ], FILL, HATCH, LINE, ["path_markings"])
 
@@ -403,7 +407,7 @@ def test_MultiPolygons() -> None:
     check_line_properties(glyph)
     check_fill_properties(glyph)
     check_hatch_properties(glyph)
-    check_properties_existence(glyph, [
+    check_glyph_properties(glyph, [
         "xs",
         "ys",
     ], FILL, HATCH, LINE)
@@ -416,7 +420,7 @@ def test_Patch() -> None:
     check_line_properties(glyph)
     check_fill_properties(glyph)
     check_hatch_properties(glyph)
-    check_properties_existence(glyph, [
+    check_glyph_properties(glyph, [
         "x",
         "y",
     ], FILL, HATCH, LINE)
@@ -429,7 +433,7 @@ def test_Patches() -> None:
     check_line_properties(glyph)
     check_fill_properties(glyph)
     check_hatch_properties(glyph)
-    check_properties_existence(glyph, [
+    check_glyph_properties(glyph, [
         "xs",
         "ys",
     ], FILL, HATCH, LINE)
@@ -445,7 +449,7 @@ def test_Quad() -> None:
     check_line_properties(glyph)
     check_fill_properties(glyph)
     check_hatch_properties(glyph)
-    check_properties_existence(glyph, [
+    check_glyph_properties(glyph, [
         "left",
         "right",
         "bottom",
@@ -463,7 +467,7 @@ def test_Quadratic() -> None:
     assert glyph.cx == field("cx")
     assert glyph.cy == field("cy")
     check_line_properties(glyph)
-    check_properties_existence(glyph, [
+    check_glyph_properties(glyph, [
         "x0",
         "y0",
         "x1",
@@ -486,7 +490,7 @@ def test_MathMLGlyph() -> None:
     assert glyph.border_radius == 0
     assert glyph.outline_shape == "box"
     check_text_properties(glyph)
-    check_properties_existence(glyph, [
+    check_glyph_properties(glyph, [
         "x",
         "y",
         "text",
@@ -508,7 +512,7 @@ def test_Ray() -> None:
     assert glyph.angle == 0
     assert glyph.length == 0
     check_line_properties(glyph)
-    check_properties_existence(glyph, [
+    check_glyph_properties(glyph, [
         "x",
         "y",
         "angle",
@@ -530,7 +534,7 @@ def test_Rect() -> None:
     check_line_properties(glyph)
     check_fill_properties(glyph)
     check_hatch_properties(glyph)
-    check_properties_existence(glyph, [
+    check_glyph_properties(glyph, [
         "x",
         "y",
         "width",
@@ -560,7 +564,7 @@ def test_PolarScatter() -> None:
     check_line_properties(glyph)
     check_fill_properties(glyph)
     check_hatch_properties(glyph)
-    check_properties_existence(glyph, [
+    check_glyph_properties(glyph, [
         "radius",
         "theta",
         "size",
@@ -589,7 +593,7 @@ def test_Segment() -> None:
     assert glyph.x1 == field("x1")
     assert glyph.y1 == field("y1")
     check_line_properties(glyph)
-    check_properties_existence(glyph, [
+    check_glyph_properties(glyph, [
         "x0",
         "y0",
         "x1",
@@ -603,7 +607,7 @@ def test_Step() -> None:
     assert glyph.y == field("y")
     assert glyph.mode == "before"
     check_line_properties(glyph)
-    check_properties_existence(glyph, [
+    check_glyph_properties(glyph, [
         "x",
         "y",
         "mode",
@@ -625,7 +629,7 @@ def test_Text() -> None:
     assert glyph.border_radius == 0
     assert glyph.outline_shape == "box"
     check_text_properties(glyph)
-    check_properties_existence(glyph, [
+    check_glyph_properties(glyph, [
         "x",
         "y",
         "text",
@@ -655,7 +659,7 @@ def test_TeXGlyph() -> None:
     assert glyph.display == "auto"
     assert glyph.macros == {}
     check_text_properties(glyph)
-    check_properties_existence(glyph, [
+    check_glyph_properties(glyph, [
         "x",
         "y",
         "text",
@@ -679,7 +683,7 @@ def test_VArea() -> None:
     assert glyph.y2 == field("y2")
     check_fill_properties(glyph)
     check_hatch_properties(glyph)
-    check_properties_existence(glyph, [
+    check_glyph_properties(glyph, [
         "x",
         "y1",
         "y2",
@@ -694,7 +698,7 @@ def test_VAreaStep() -> None:
     assert glyph.step_mode == "before"
     check_fill_properties(glyph)
     check_hatch_properties(glyph)
-    check_properties_existence(glyph, [
+    check_glyph_properties(glyph, [
         "x",
         "y1",
         "y2",
@@ -712,7 +716,7 @@ def test_VBar() -> None:
     check_line_properties(glyph)
     check_fill_properties(glyph)
     check_hatch_properties(glyph)
-    check_properties_existence(glyph, [
+    check_glyph_properties(glyph, [
         "x",
         "width",
         "width_units",
@@ -733,7 +737,7 @@ def test_Wedge() -> None:
     check_line_properties(glyph)
     check_fill_properties(glyph)
     check_hatch_properties(glyph)
-    check_properties_existence(glyph, [
+    check_glyph_properties(glyph, [
         "x",
         "y",
         "radius",
@@ -754,7 +758,7 @@ def test_Circle() -> None:
     check_line_properties(glyph)
     check_fill_properties(glyph)
     check_hatch_properties(glyph)
-    check_properties_existence(glyph, [
+    check_glyph_properties(glyph, [
         "x",
         "y",
         "radius",
@@ -784,7 +788,7 @@ def test_MultiScatter() -> None:
     check_line_properties(glyph)
     check_fill_properties(glyph)
     check_hatch_properties(glyph)
-    check_properties_existence(glyph, [
+    check_glyph_properties(glyph, [
         "xs",
         "ys",
         "size",
