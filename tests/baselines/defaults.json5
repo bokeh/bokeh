@@ -8016,6 +8016,7 @@
     disabled_dates: null,
     enabled_dates: null,
     markers: [],
+    first_day_of_week: "monday",
     date_format: "Y-m-d",
   },
   DateMarker: {

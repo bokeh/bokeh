@@ -57,6 +57,10 @@ describe("enums module", () => {
     expect([...enums.CorrectionPolicy]).to.be.equal(["auto", "always", "never"])
   })
 
+  it("should have DayOfWeek", () => {
+    expect([...enums.DayOfWeek]).to.be.equal(["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"])
+  })
+
   it("should have Dimension", () => {
     expect([...enums.Dimension]).to.be.equal(["width", "height"])
   })

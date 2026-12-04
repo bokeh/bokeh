@@ -44,6 +44,7 @@ ALL = (
     'DashPattern',
     'DateFormat',
     'DatetimeUnits',
+    'DayOfWeek',
     'Dimension',
     'Dimensions',
     'Direction',
@@ -200,6 +201,9 @@ class Test_bce:
     def test_DatetimeUnits(self) -> None:
         assert tuple(bce.DatetimeUnits) == ("microseconds", "milliseconds", "seconds", "minsec",
                                             "minutes", "hourmin", "hours", "days", "months", "years")
+
+    def test_DayOfWeek(self) -> None:
+        assert tuple(bce.DayOfWeek) == ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 
     def test_Dimension(self) -> None:
         assert tuple(bce.Dimension) == ("width", "height")
