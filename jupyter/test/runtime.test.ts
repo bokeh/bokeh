@@ -51,7 +51,11 @@ describe("artifact runtime", () => {
     const handle = {
       ready: Promise.resolve(),
       dispose,
-      document: {to_json: () => ({roots: []}), roots: () => []},
+      document: {
+        appearance: {color_scheme: "dark", contrast: "high"},
+        to_json: () => ({roots: [], config: {color_scheme: "auto"}}),
+        roots: () => [],
+      },
       root_keys: [],
       root: () => null,
       view_lookup: {},
@@ -76,6 +80,8 @@ describe("artifact runtime", () => {
     expect(snapshot?.view_id).toBe("view")
     const current = JSON.parse(snapshot?.artifact_json ?? "{}")
     expect(current.metadata.notebook_export).toEqual({view_id: "view"})
+    expect(current.source.documents[0].config).toEqual({color_scheme: "dark", contrast: "high"})
+    expect(handle.document.to_json().config.color_scheme).toBe("auto")
     cleanup()
     cleanup()
     expect(dispose).toHaveBeenCalledOnce()

@@ -1071,7 +1071,7 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
 
         '''
         self.document = None
-        default_theme.apply_to_model(self)
+        default_theme.apply_to_model(self, allow_unset=True)
 
     def _repr_html_(self) -> str | None:
         # marimo checks rich representations in HTML-first order. Returning

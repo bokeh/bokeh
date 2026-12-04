@@ -56,7 +56,7 @@ class ThemePolicy(Enum):
 
 
 type ThemeSource = ThemeLike | ThemePolicy
-type HostThemeSettings = bool | Mapping[str, Any] | None
+type HostThemeSettings = bool | Literal["mui", "jupyter"] | Mapping[str, Any] | None
 type HostThemeSource = HostTheme | HostThemeSettings
 
 
@@ -132,7 +132,8 @@ def embed(models: EmbedInput, *, theme: ThemeSource = None, callback_policy: Cal
     resource requirements but does not choose how a host delivers them.
     ``host_theme`` configures the CSS tokens read from the mount target. Pass a
     ``HostTheme`` or a settings mapping to name the page's CSS variables.
-    Pass ``True`` for the standard token names. The document theme supplies fallbacks.
+    Pass ``True`` for the standard token names or ``"mui"`` for Material UI.
+    The document theme supplies fallbacks.
     """
     spec = _build_embed_spec(
         models, theme=theme, callback_policy=callback_policy, metadata=metadata,
@@ -161,10 +162,12 @@ def embed_protocol(models: EmbedInput, *, theme: ThemeSource = None,
 def _host_theme_options(selection: HostThemeSource) -> HostThemeSettings:
     if selection is None or isinstance(selection, bool):
         return selection
+    if isinstance(selection, str) and selection in ("mui", "jupyter"):
+        return selection
     if isinstance(selection, HostTheme):
         selection = selection.to_options()
     if not isinstance(selection, Mapping):
-        raise EmbedBuildError("host_theme must be a HostTheme, boolean, or settings mapping")
+        raise EmbedBuildError("host_theme must be a HostTheme, boolean, host preset, or settings mapping")
 
     options: dict[str, Any] = {}
     for name, value in selection.items():
@@ -419,7 +422,10 @@ def _staged_document_locked(models: Sequence[Model], theme: ThemeSource) -> Iter
         callbacks = source.callbacks.js_event_callbacks
     else:
         from ..io import curdoc
-        callbacks = curdoc().callbacks.js_event_callbacks
+        current = curdoc()
+        if theme in (ThemePolicy.CURDOC, ThemePolicy.SOURCE_OR_CURDOC):
+            document._config = current.config
+        callbacks = current.callbacks.js_event_callbacks
 
     document.callbacks._js_event_callbacks.update(
         (event, list(event_callbacks)) for event, event_callbacks in callbacks.items()
@@ -445,8 +451,10 @@ def _staged_document_locked(models: Sequence[Model], theme: ThemeSource) -> Iter
         yield document
     finally:
         for model, previous_document, previous_theme in previous:
-            model.apply_theme(previous_theme or {})
-            model._temp_document = previous_document
+            try:
+                model.restore_theme(previous_theme or {})
+            finally:
+                model._temp_document = previous_document
 
 
 def _resolve_theme(theme: ThemeSource, source: Document | None) -> ThemeLike:

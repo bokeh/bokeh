@@ -509,6 +509,95 @@ def test_jupyterlab_mount_lifecycle_live_update_rerun_and_reopen(tmp_path: Path)
         _stop(process)
 
 
+def test_jupyterlab_theme_variants_follow_lab_and_document_selection(tmp_path: Path) -> None:
+    playwright = pytest.importorskip("playwright.sync_api")
+    extension = Path(bokeh.__file__).parent / "jupyter" / "labextension" / "package.json"
+    if not extension.is_file():
+        pytest.skip("the first-party Jupyter extension must be built")
+    notebook = nbformat.v4.new_notebook(
+        metadata={"kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"}},
+        cells=[
+            nbformat.v4.new_code_cell('''
+from bokeh.io import curdoc, show
+from bokeh.layouts import row
+from bokeh.plotting import figure
+curdoc().theme = "caliber"
+plot = figure(width=300, height=180, name="notebook-theme")
+plot.line([1, 2, 3], [3, 1, 2])
+handle = show(row(plot))
+'''),
+            nbformat.v4.new_code_cell('curdoc().config.color_scheme = "light"'),
+            nbformat.v4.new_code_cell('curdoc().config.color_scheme = "dark"'),
+            nbformat.v4.new_code_cell('curdoc().config.color_scheme = "auto"'),
+            nbformat.v4.new_code_cell('''
+static = figure(width=300, height=180, name="notebook-static-theme")
+static.line([1, 2, 3], [3, 1, 2])
+static
+'''),
+        ],
+    )
+    path = tmp_path / "theme-variants.ipynb"
+    nbformat.write(notebook, path)
+    process, base_url, _env = _start_jupyter(tmp_path, extension=True)
+    try:
+        with playwright.sync_playwright() as manager:
+            browser = manager.chromium.launch()
+            page = browser.new_page(viewport={"width": 1440, "height": 900})
+            page.emulate_media(color_scheme="light")
+            page.goto(f"{base_url}/lab/tree/theme-variants.ipynb")
+            editors = page.locator(".jp-CodeCell .cm-content")
+            editors.nth(4).wait_for(timeout=30_000)
+
+            def wait_for_background(color: str, name: str = "notebook-theme") -> None:
+                page.wait_for_function(
+                    """
+                    ({color, name}) => [...document.querySelectorAll('[data-bokeh-root]')].some((target) => {
+                      const mount = target.bokehMount
+                      if (mount?.state != 'ready') return false
+                      const model = mount.document.get_model_by_name(name)
+                      const view = model == null ? null : mount.view_lookup.find_one(model)
+                      const canvas = view?.canvas_view.primary.el
+                      if (canvas == null || canvas.width < 250 || canvas.height < 150) return false
+                      if (model.background_fill_color != color) return false
+                      const pixel = canvas.getContext('2d').getImageData(4, 4, 1, 1).data
+                      const reference = document.createElement('canvas').getContext('2d')
+                      reference.fillStyle = view.visuals.background_fill.get_fill_color()
+                      reference.fillRect(0, 0, 1, 1)
+                      const expected = reference.getImageData(0, 0, 1, 1).data
+                      return pixel[3] == 255 && expected.every((channel, index) => pixel[index] == channel)
+                    })
+                    """,
+                    arg={"color": color, "name": name},
+                    timeout=30_000,
+                )
+
+            def select_jupyter_theme(theme: str) -> None:
+                page.get_by_role("menuitem", name="Settings", exact=True).click()
+                menus = page.locator(".lm-Menu")
+                menus.get_by_text("Theme", exact=True).hover()
+                menus.get_by_text(theme, exact=True).click()
+                page.wait_for_function("(theme) => document.body.dataset.jpThemeName == theme", arg=theme)
+
+            _execute_cell_once(page, editors, 0)
+            wait_for_background("#ffffff")
+            select_jupyter_theme("JupyterLab Dark")
+            wait_for_background("#202b36")
+            _execute_cell_once(page, editors, 1)
+            wait_for_background("#ffffff")
+            _execute_cell_once(page, editors, 2)
+            wait_for_background("#202b36")
+            _execute_cell_once(page, editors, 3)
+            _execute_cell_once(page, editors, 4)
+            wait_for_background("#202b36", "notebook-static-theme")
+            page.emulate_media(color_scheme="dark")
+            select_jupyter_theme("JupyterLab Light")
+            wait_for_background("#ffffff")
+            wait_for_background("#ffffff", "notebook-static-theme")
+            browser.close()
+    finally:
+        _stop(process)
+
+
 def test_jupyterlab_remote_application_discovers_proxy_without_notebook_url(tmp_path: Path) -> None:
     playwright = pytest.importorskip("playwright.sync_api")
     pytest.importorskip("jupyter_server_proxy")

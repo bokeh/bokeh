@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PROTO THEME · Built-in families</title>
+  __RESOURCES__
+  <style>
+    :root { font-family: Inter, ui-sans-serif, system-ui, sans-serif; color-scheme: light dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    .app { --bg: #edf3f6; --card: #ffffff; --ink: #173846; --muted: #476473; --line: #bdced8; --focus: #005e97; min-height: 100vh; padding: 28px clamp(16px, 3vw, 46px) 64px; background: var(--bg); color: var(--ink); color-scheme: light; }
+    .app[data-scheme="dark"] { --bg: #0e1c26; --card: #142633; --ink: #f3f8fa; --muted: #c1d6e0; --line: #607d8c; --focus: #b8ecfa; color-scheme: dark; }
+    .app[data-contrast="high"] { --bg: #ffffff; --card: #ffffff; --ink: #000000; --muted: #000000; --line: #000000; --focus: #003b7a; }
+    .app[data-contrast="high"][data-scheme="dark"] { --bg: #000000; --card: #000000; --ink: #ffffff; --muted: #ffffff; --line: #ffffff; --focus: #ffcf33; }
+    :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+    .shell { max-width: 1320px; margin: auto; }
+    .eyebrow { margin: 0 0 7px; color: var(--muted); font-size: .8rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: clamp(2rem, 3.4vw, 3.3rem); line-height: 1.08; }
+    .subtitle { max-width: 75ch; line-height: 1.55; color: var(--muted); }
+    a { color: inherit; }
+    .panel, .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; }
+    .panel { margin: 24px 0; padding: 20px 22px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: end; }
+    label { display: grid; gap: 6px; font-weight: 650; font-size: .95rem; }
+    select { min-width: 165px; font: inherit; padding: 9px 30px 9px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); }
+    #status { margin: 14px 0 0; color: var(--muted); min-height: 1.5em; }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .card { min-width: 0; padding: 18px; }
+    .card h2 { margin: 0 0 10px; font-size: 1.08rem; }
+    .chart { min-height: 300px; overflow: hidden; }
+    .roles { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .role { display: inline-flex; gap: 6px; align-items: center; padding: 5px 8px; border: 1px solid var(--line); border-radius: 99px; font-size: .8rem; }
+    .role i { width: 14px; height: 14px; border-radius: 3px; background: var(--swatch); border: 1px solid #0007; }
+    details { margin-top: 22px; }
+    summary { cursor: pointer; font-weight: 700; }
+    pre { max-height: 380px; overflow: auto; padding: 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); font-size: .78rem; }
+    @media (max-width: 1040px) { .grid { grid-template-columns: 1fr; } .chart { overflow-x: auto; } }
+  </style>
+</head>
+<body>
+  <main id="app" class="app">
+    <div class="shell">
+      <header>
+        <p class="eyebrow">Bokeh 4.0 / built-in theme review</p>
+        <h1>One name, four appearances</h1>
+        <p class="subtitle">Choose a theme family, light or dark scheme, and contrast level. All four plots share one Bokeh document. The two color mappers have different semantic roles, and each color bar follows its mapper.</p>
+        <p><a href="proto-theme.html">Return to the host styling prototype</a> · <a href="caliber-host.html">See Caliber with page values</a></p>
+      </header>
+      <section class="panel" aria-label="Appearance controls">
+        <div class="controls">
+          <label>Theme family <select id="family"><option value="default">Default</option><option value="minimal">Minimal</option><option value="caliber">Caliber</option><option value="carbon">Carbon</option><option value="plum">Plum</option></select></label>
+          <label>Color scheme <select id="scheme"><option value="auto">Automatic (system)</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+          <label>Contrast <select id="contrast"><option value="normal">Standard</option><option value="high">Higher contrast</option></select></label>
+        </div>
+        <p id="status" role="status" aria-live="polite">Loading Bokeh document…</p>
+      </section>
+      <div class="grid">
+        <section class="card" aria-label="Trend plot"><h2>Equipment trend</h2><div class="chart">__TREND__</div></section>
+        <section class="card" aria-label="Comparison plot"><h2>Month comparison</h2><div class="chart">__BARS__</div></section>
+        <section class="card" aria-label="Sequential palette heatmap"><h2>Equipment load · Viridis5</h2><div class="chart">__LOAD__</div><div class="roles"><span class="role"><i id="seq-low"></i>Low</span><span class="role"><i id="seq-high"></i>High</span></div></section>
+        <section class="card" aria-label="Diverging palette heatmap"><h2>Service risk · RdBu5</h2><div class="chart">__RISK__</div><div class="roles"><span class="role"><i id="div-low"></i>One end</span><span class="role"><i id="div-high"></i>Other end</span></div></section>
+      </div>
+      <details><summary>Inspect selected theme values (JSON)</summary><p>Each family carries standard <code>variants.light</code> and <code>variants.dark</code> values plus <code>contrast.light</code> and <code>contrast.dark</code> overrides. The heatmaps use explicitly selected palettes.</p><pre><code id="theme-definition"></code></pre></details>
+    </div>
+  </main>
+  __EMBED_SCRIPT__
+  <script id="families-json" type="application/json">__FAMILIES__</script>
+  <script>
+    (async () => {
+      const app = document.getElementById("app")
+      const family = document.getElementById("family")
+      const scheme = document.getElementById("scheme")
+      const contrast = document.getElementById("contrast")
+      const status = document.getElementById("status")
+      try {
+        const target = document.querySelector('[data-bokeh-root="trend"]')
+        const mount = await Bokeh.when_mounted(target)
+        await mount.ready
+        const doc = mount.document
+        const definitions = JSON.parse(document.getElementById("families-json").textContent)
+        const themes = Object.fromEntries(Object.entries(definitions).map(([name, json]) => [name, new Bokeh.DocumentTheme(json)]))
+        for (const [name, prefix] of [["load-palette", "seq"], ["risk-palette", "div"]]) {
+          const palette = doc.get_model_by_name(name).palette
+          document.getElementById(`${prefix}-low`).style.setProperty("--swatch", palette[0])
+          document.getElementById(`${prefix}-high`).style.setProperty("--swatch", palette[palette.length - 1])
+        }
+        function update() {
+          doc.theme = themes[family.value]
+          doc.set_appearance({color_scheme: scheme.value == "auto" ? undefined : scheme.value, contrast: contrast.value})
+          const effective = doc.appearance.color_scheme
+          app.dataset.scheme = effective
+          app.dataset.contrast = contrast.value
+          document.getElementById("theme-definition").textContent = JSON.stringify(doc.theme.json, null, 2)
+          status.textContent = `${family.selectedOptions[0].text} · ${effective} · ${contrast.value == "high" ? "higher contrast" : "standard contrast"} · one document`
+        }
+        for (const control of [family, scheme, contrast]) control.addEventListener("change", update)
+        matchMedia("(prefers-color-scheme: dark)").addEventListener("change", update)
+        update()
+      } catch (error) {
+        status.textContent = `Could not load the review page: ${error}`
+        throw error
+      }
+    })()
+  </script>
+</body>
+</html>

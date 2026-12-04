@@ -5,7 +5,7 @@ import {Document} from "@bokehjs/document"
 import {DocumentTheme} from "@bokehjs/document/theme"
 import {ViewQuery} from "@bokehjs/core/view_manager"
 import {ColorBar} from "@bokehjs/models/annotations/color_bar"
-import {TitleView} from "@bokehjs/models/annotations/title"
+import {Title, TitleView} from "@bokehjs/models/annotations/title"
 import {LinearColorMapper} from "@bokehjs/models/mappers/linear_color_mapper"
 import type {PlotView} from "@bokehjs/models/plots/plot_canvas"
 import type {LineView} from "@bokehjs/models/glyphs/line"
@@ -25,6 +25,34 @@ function host_element(): HTMLElement {
 }
 
 describe("embed/host_theme", () => {
+  it("uses the Material UI mount's font for controls and canvas text", async () => {
+    const host = host_element()
+    host.style.fontFamily = "Georgia, serif"
+    host.style.setProperty("--bokeh-base-font", "initial")
+    const title = Title.create({text: "Equipment load"})
+    const plot = figure({title})
+    const button = Button.create({label: "Apply"})
+    const doc = new Document({roots: [plot, button], theme: "caliber"})
+    const mounted = mount(doc, host, {host_theme: "mui"})
+    try {
+      await mounted.ready
+      const title_view = mounted.view_lookup.get_one(title)
+      const button_view = mounted.view_lookup.get_one(button)
+      expect(title_view.visuals.text.get_text_font()).to.be.equal("Georgia, serif")
+      expect(getComputedStyle(button_view.button_el).fontFamily).to.be.equal("Georgia, serif")
+
+      title.text_font = "monospace"
+      host.style.fontFamily = "Arial, sans-serif"
+      await await_paint()
+      expect(title_view.visuals.text.get_text_font()).to.be.equal("monospace")
+      expect(getComputedStyle(button_view.button_el).fontFamily).to.be.equal("Arial, sans-serif")
+    } finally {
+      await mounted.dispose()
+      host.remove()
+      doc.destroy()
+    }
+  })
+
   it("paints canvas and widgets from one mapping and refreshes on a CSS edit", async () => {
     const host = host_element()
     const plot = figure({name: "plot"})

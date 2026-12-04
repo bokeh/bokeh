@@ -62,6 +62,9 @@ export interface KernelProxy {
   releaseView?(viewId: string): Promise<void>
 }
 
+type HostAppearance = {color_scheme?: "light" | "dark", contrast?: "normal" | "high"}
+export type WatchAppearance = (update: (appearance: HostAppearance) => void) => () => void
+
 export const STATIC_FALLBACK_ATTRIBUTE = "data-bokeh-notebook-static-fallback"
 
 type ResourceState = {payload: ResourcePayload, ready: Promise<void>}
@@ -91,9 +94,13 @@ export function currentDocumentSnapshot(node: HTMLElement, payload: DisplayPaylo
       if (index < 0) throw new Error(`mounted root ${key} is not a document root`)
       return {key, document: 0, root: index}
     })
+    const json = document.to_json()
+    if (json.config != null && document.appearance != null) {
+      Object.assign(json.config, document.appearance)
+    }
     const artifact = {
       ...state.artifact,
-      source: {kind: "standalone", documents: [document.to_json()]},
+      source: {kind: "standalone", documents: [json]},
       roots,
       metadata: {...state.artifact.metadata, notebook_export: {view_id: payload.view_id}},
     }
@@ -575,7 +582,7 @@ function renderDisconnected(node: HTMLElement, message: string, failure?: unknow
 }
 
 async function renderArtifact(node: HTMLElement, payload: DisplayPayload, html: string,
-    kernel?: KernelProxy, signal?: AbortSignal): Promise<() => void> {
+    kernel?: KernelProxy, signal?: AbortSignal, watchAppearance?: WatchAppearance): Promise<() => void> {
   signal?.throwIfAborted()
   renderedArtifacts.delete(node)
   node.querySelectorAll(`.bk-notebook-loading, [${STATIC_FALLBACK_ATTRIBUTE}]`).forEach((element) => element.remove())
@@ -626,6 +633,8 @@ async function renderArtifact(node: HTMLElement, payload: DisplayPayload, html: 
   let disconnected: HTMLElement | undefined
   let disposed = false
   let snapshotFailures = 0
+  let hostAppearance: HostAppearance = {}
+  let stopWatchingAppearance: (() => void) | undefined
 
   const cleanupRoots = () => targets.roots.forEach((root) => root.remove())
 
@@ -658,9 +667,10 @@ async function renderArtifact(node: HTMLElement, payload: DisplayPayload, html: 
     if (runtime == null) throw new Error("BokehJS is unavailable after resource loading")
     const next = (() => {
       try {
+        const options = {resources: "none", signal, ...(watchAppearance != null ? {host_theme: "jupyter"} : {})}
         return targets.target != null
-          ? runtime.mount(nextArtifact, targets.target, {resources: "none", signal})
-          : runtime.mount(nextArtifact, targets.targets, {resources: "none", signal})
+          ? runtime.mount(nextArtifact, targets.target, options)
+          : runtime.mount(nextArtifact, targets.targets, options)
       } catch (cause) {
         publishPreHandleFailure(cause)
         throw cause
@@ -687,6 +697,7 @@ async function renderArtifact(node: HTMLElement, payload: DisplayPayload, html: 
     }
     mount = next
     void previous?.dispose?.()
+    if (watchAppearance != null) mount.document.set_host_appearance?.(hostAppearance, "frontend")
     artifact = nextArtifact
     renderedArtifacts.set(node, {artifact, mount})
     receivePatch = live == null
@@ -701,6 +712,10 @@ async function renderArtifact(node: HTMLElement, payload: DisplayPayload, html: 
     }
   }
   try {
+    stopWatchingAppearance = watchAppearance?.((appearance) => {
+      hostAppearance = appearance
+      mount?.document.set_host_appearance?.(appearance, "frontend")
+    })
     await mountArtifact(artifact, live?.resourceId ?? payload.resource_id, live?.revision ?? 0)
     if (live != null) {
       live.onMessage(async (message, buffers) => {
@@ -743,6 +758,7 @@ async function renderArtifact(node: HTMLElement, payload: DisplayPayload, html: 
       )
     }
   } catch (error) {
+    stopWatchingAppearance?.()
     live?.close()
     viewConnection?.close()
     void mount?.dispose?.()
@@ -765,6 +781,7 @@ async function renderArtifact(node: HTMLElement, payload: DisplayPayload, html: 
     cleaned = true
     disposed = true
     renderedArtifacts.delete(node)
+    stopWatchingAppearance?.()
     live?.close()
     viewConnection?.close()
     disconnected?.remove()
@@ -813,12 +830,12 @@ function temporarilyAttachForRender(node: HTMLElement): () => void {
 }
 
 export async function renderDisplay(node: HTMLElement, payload: DisplayPayload, html: string, kernel?: KernelProxy,
-    signal?: AbortSignal): Promise<() => void> {
+    signal?: AbortSignal, watchAppearance?: WatchAppearance): Promise<() => void> {
   assertProtocol(payload)
   signal?.throwIfAborted()
   const detachTemporaryHost = temporarilyAttachForRender(node)
   try {
-    return await renderArtifact(node, payload, html, kernel, signal)
+    return await renderArtifact(node, payload, html, kernel, signal, watchAppearance)
   } catch (cause) {
     if (cause instanceof BokehNotebookError) throw cause
     if (cause instanceof DOMException && cause.name === "AbortError") throw cause

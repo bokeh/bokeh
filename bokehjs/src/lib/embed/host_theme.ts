@@ -26,6 +26,8 @@ export type HostThemeOptions = {
   readonly follow_scheme?: boolean
 }
 
+export type HostThemeBindingOptions = HostThemeOptions & {readonly inherit_font?: boolean}
+
 export function host_color_scheme(host: HTMLElement): Appearance["color_scheme"] | undefined {
   const {colorScheme} = getComputedStyle(host)
   return colorScheme == "light" || colorScheme == "dark" ? colorScheme : undefined
@@ -47,7 +49,7 @@ export class HostThemeBinding {
     readonly root: DOMComponentView,
     readonly host: HTMLElement,
     readonly document: Document,
-    readonly options: HostThemeOptions,
+    readonly options: HostThemeBindingOptions,
     private readonly _publish_appearance?: (scheme: Appearance["color_scheme"] | undefined) => void,
   ) {
     this._probe = host.ownerDocument.createElement("span")
@@ -97,6 +99,9 @@ export class HostThemeBinding {
       }
       const variable = variables?.[role] ?? (use_defaults ? `--bokeh-theme-${role}` : null)
       const raw = variable != null ? styled.getPropertyValue(variable).trim() : ""
+      if (role == "font" && raw == "" && this.options.inherit_font === true) {
+        return styled.fontFamily
+      }
       if (raw == "" || role == "font") {
         return raw
       }

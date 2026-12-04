@@ -6,7 +6,8 @@ x = [1, 2, 3, 4, 5]
 y = [4, 5, 5, 7, 2]
 
 # apply theme to current document
-curdoc().theme = "dark_minimal"
+curdoc().theme = "minimal"
+curdoc().config.color_scheme = "dark"
 
 # create a plot
 p = figure(sizing_mode="stretch_width", max_width=500, height=250)

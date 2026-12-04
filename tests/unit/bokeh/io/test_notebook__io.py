@@ -580,6 +580,32 @@ class TestDocumentViewHandle:
         assert isinstance(envelope["buffer_ids"], list)
         handle.close()
 
+    def test_document_appearance_and_theme_changes_reach_notebook_view(self) -> None:
+        plot = figure()
+        document = Document()
+        document.add_root(plot)
+        comm = MagicMock(comm_id="comm")
+        handle = m.DocumentViewHandle(plot, live_id="live", view_id="view")
+        handle._attach(document)
+        handle._connect(comm)
+        comm.reset_mock()
+
+        document.config.color_scheme = "dark"
+        config_events = comm.send.call_args.args[0]["content"]["events"]
+        assert [(event["kind"], event["attr"]) for event in config_events] == [
+            ("ModelChanged", "color_scheme"),
+        ]
+
+        comm.reset_mock()
+        document.theme = "caliber"
+        kinds = [
+            event["kind"]
+            for call in comm.send.call_args_list
+            for event in call.args[0]["content"]["events"]
+        ]
+        assert "ThemeChanged" in kinds
+        handle.close()
+
     def test_numpy_updates_send_json_valid_patch_content(self) -> None:
         source = ColumnDataSource(data={"x": np.array([1.0, 2.0])})
         document = Document()

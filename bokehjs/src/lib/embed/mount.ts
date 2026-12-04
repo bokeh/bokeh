@@ -24,7 +24,9 @@ import {resource_loader} from "./resources"
 import {Plot} from "../models/plots/plot"
 import {Toolbar} from "../models/tools/toolbar"
 import {HostThemeBinding} from "./host_theme"
-import type {HostThemeOptions} from "./host_theme"
+import type {HostThemeBindingOptions, HostThemeOptions} from "./host_theme"
+import {host_theme_preset} from "./host_adapters"
+import type {HostThemePreset} from "./host_adapters"
 
 type Jq = {readonly [index: number]: HTMLElement, readonly length: number}
 declare const $: new (...args: unknown[]) => Jq
@@ -192,7 +194,7 @@ export type MountOptions = {
   /** Model resolver used while decoding embed documents. */
   resolver?: ModelResolver
   /** Inherit CSS tokens from the mount's host element. */
-  host_theme?: boolean | HostThemeOptions
+  host_theme?: boolean | HostThemePreset | HostThemeOptions
   /** Called for every structured failure before the same error rejects an operation. */
   on_error?(error: MountError): void
 }
@@ -533,7 +535,7 @@ export class BokehMount<T extends HasProps = HasProps> {
     }
   }
 
-  private get _host_options(): HostThemeOptions | undefined {
+  private get _host_options(): HostThemeBindingOptions | undefined {
     return resolve_host_options(this._options.host_theme)
   }
 
@@ -960,9 +962,12 @@ export class BokehMount<T extends HasProps = HasProps> {
   }
 }
 
-function resolve_host_options(selection: MountOptions["host_theme"]): HostThemeOptions | undefined {
+function resolve_host_options(selection: MountOptions["host_theme"]): HostThemeBindingOptions | undefined {
   if (selection === true) {
     return {}
+  }
+  if (isString(selection)) {
+    return host_theme_preset(selection)
   }
   if (!isPlainObject(selection)) {
     return undefined
