@@ -5850,13 +5850,13 @@ describe("Bug", () => {
 
     async function scroll(pv: FigureView, direction: "in" | "out", count: number) {
       const ac = actions(pv, {units: "screen"})
-      const {x_center, y_center} = pv.frame.bbox
-      const center = xy(x_center, y_center)
       // one event per step: the tool limits how far a single event can zoom
       for (let i = 0; i < count; i++) {
+        const {x_center, y_center} = pv.frame.bbox
+        const center = xy(x_center, y_center)
         await (direction == "in" ? ac.scroll_up(center) : ac.scroll_down(center))
+        await pv.ready
       }
-      await pv.ready
     }
 
     async function test_zoom_in(axis_type: "linear" | "log", x: [number, number], y: [number, number]) {
