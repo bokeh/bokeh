@@ -24,14 +24,17 @@ log = logging.getLogger(__name__)
 
 from ...core.enums import CalendarPosition
 from ...core.has_props import HasProps, abstract
-from ...core.property.container import List, Tuple
+from ...core.property.color import Color
+from ...core.property.container import List, Seq, Tuple
 from ...core.property.datetime import Date, Datetime, Time
 from ...core.property.either import Either
 from ...core.property.enum import Enum
+from ...core.property.instance import Instance
 from ...core.property.nullable import Nullable
 from ...core.property.numeric import Positive
 from ...core.property.override import Override
 from ...core.property.primitive import Bool, Int, String
+from ...model import Model
 from .inputs import InputWidget
 
 #-----------------------------------------------------------------------------
@@ -39,6 +42,7 @@ from .inputs import InputWidget
 #-----------------------------------------------------------------------------
 
 __all__ = (
+    "DateMarker",
     "DatePicker",
     "DateRangePicker",
     "DatetimePicker",
@@ -120,6 +124,32 @@ class TimePicker(PickerBase, TimeCommon):
     Optional latest allowable time.
     """)
 
+class DateMarker(Model):
+    """ Marks dates in calendars of date pickers, e.g. holidays or deadlines.
+
+    Marked dates show a dot in the marker's color and its label as a tooltip.
+    They can still be selected, unless also disabled.
+
+    """
+
+    dates = Seq(Either(Date, Tuple(Date, Date)), default=[], help="""
+    A sequence of dates or ``(start, end)`` date ranges to mark.
+    """)
+
+    label = Nullable(String, default=None, help="""
+    A description of marked dates, e.g. the name of a holiday. It's shown as
+    a tooltip and is available to assistive technologies.
+    """)
+
+    color = Nullable(Color, default=None, help="""
+    The color of the marker. If not given, the theme's primary color is used.
+    """)
+
+    css_classes = Seq(String, default=[], help="""
+    CSS classes added to marked days, e.g. to style them with the picker's
+    ``stylesheets``.
+    """)
+
 @abstract
 class DateCommon(HasProps):
     """ Common properties for date-like picker widgets. """
@@ -138,6 +168,10 @@ class DateCommon(HasProps):
 
     .. note::
         Only one of ``disabled_dates`` and ``enabled_dates`` should be specified.
+    """)
+
+    markers = Seq(Instance(DateMarker), default=[], help="""
+    A sequence of markers of dates, e.g. holidays or deadlines.
     """)
 
     date_format = String(default="Y-m-d", help="""
