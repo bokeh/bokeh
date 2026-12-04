@@ -129,6 +129,12 @@ export abstract class BaseDatePickerView extends PickerBaseView {
     return date != null ? to_time(date)! : this._pending_time.peek()
   }
 
+  /** Times of a newly picked range, by default the times of the current range. */
+  protected _range_times(): [Time, Time] {
+    const dates = this.dates.peek()
+    return [this._time_of(dates[0]), this._time_of(dates[1])]
+  }
+
   protected _on_select(selection: Day[]): void {
     const dates = this.dates.peek()
     switch (this.mode) {
@@ -145,8 +151,12 @@ export abstract class BaseDatePickerView extends PickerBaseView {
           this._pending.value = selection
         } else {
           const [from, to] = selection
+          const [from_time, to_time] = this._range_times()
           this._pending.value = null
-          this._set_value([with_time(from, this._time_of(dates[0])), with_time(to, this._time_of(dates[1]))])
+          // a range within a day can't end before it starts
+          const start = with_time(from, from_time)
+          const end = with_time(to, to_time)
+          this._set_value(start <= end ? [start, end] : [with_time(from, to_time), with_time(to, from_time)])
           if (!this._with_time) {
             this.close()
           }
