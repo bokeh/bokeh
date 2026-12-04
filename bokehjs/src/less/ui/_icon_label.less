@@ -1,0 +1,21 @@
+@import "../_mixins.less";
+
+// Content of a button showing an icon and/or a label.
+.icon-label(@icon, @label) {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+
+  & > @{icon} {
+    flex-shrink: 0;
+    width: 1.2em;
+    height: 1.2em;
+    .icon-mask-base(currentColor);
+  }
+
+  & > @{label} {
+    white-space: nowrap;
+  }
+}

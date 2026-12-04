@@ -1,20 +1,5 @@
-@import "../_mixins.less";
+@import "./_icon_label.less";
 
 .bk-toggle {
-  display: inline-flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5em;
-}
-
-.bk-toggle > .bk-icon {
-  flex-shrink: 0;
-  width: 1.2em;
-  height: 1.2em;
-  .icon-mask-base(currentColor);
-}
-
-.bk-toggle > .bk-label {
-  white-space: nowrap;
+  .icon-label(~".bk-icon", ~".bk-label");
 }

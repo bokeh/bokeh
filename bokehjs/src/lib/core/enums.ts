@@ -116,7 +116,7 @@ export type LegendClickPolicy = Infer<typeof LegendClickPolicy>
 export const LegendLocation = Anchor
 export type LegendLocation = Anchor
 
-export const LightDarkControl = Enum("switch", "toggle")
+export const LightDarkControl = Enum("switch", "toggle", "button_group")
 export type LightDarkControl = Infer<typeof LightDarkControl>
 
 export const LineCap = Enum("butt", "round", "square")

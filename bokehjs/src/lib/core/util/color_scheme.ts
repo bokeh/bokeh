@@ -1,10 +1,11 @@
 import type {ColorScheme} from "../enums"
 
 /**
- * Order in which color schemes are cycled through by single-control
- * color scheme selectors (e.g. a switch or a toggle button).
+ * Order in which color schemes are presented by color scheme selectors,
+ * starting with the default one, and cycled through by single-control ones
+ * (e.g. a switch or a toggle button).
  */
-export const color_schemes: readonly ColorScheme[] = ["light", "dark", "system"]
+export const color_schemes: readonly ColorScheme[] = ["system", "light", "dark"]
 
 /**
  * Returns the color scheme following `scheme` in `color_schemes`.
