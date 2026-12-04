@@ -66,6 +66,18 @@ describe("StringEditor", () => {
     }
   })
 
+  it("should mark the typed text in completions, regardless of its case", async () => {
+    const {editor, type, cleanup} = create_editor(["San Diego", "Pisa", "Boston"])
+    try {
+      type("sa")
+      await rendered()
+      const marks = [...editor.shadow_el.querySelectorAll("[role=option] mark")].map((el) => el.textContent)
+      expect(marks).to.be.equal(["Sa", "sa"])
+    } finally {
+      cleanup()
+    }
+  })
+
   it("should open all completions with ArrowDown and select with Enter, without leaking keys", async () => {
     const {input_el, keydown, options, cleanup} = create_editor(["a", "b", "c"])
     try {
