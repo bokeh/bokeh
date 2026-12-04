@@ -161,3 +161,42 @@ describe("Spinner incrementing and decrementing", () => {
     expect(input.value).to.be.equal("1.36")
   })
 })
+
+describe("NumericInput's input filtering", () => {
+
+  it("should restore the last valid text when an invalid character is entered", async () => {
+    const obj = Spinner.create({value: 1, mode: "int"})
+    const {view} = await display(obj, [500, 400])
+    const input = view.shadow_el.querySelector(".bk-input") as HTMLInputElement
+
+    input.value = "12"
+    input.dispatchEvent(new Event("input"))
+    expect(input.value).to.be.equal("12")
+
+    input.value = "12a"
+    input.dispatchEvent(new Event("input"))
+    expect(input.value).to.be.equal("12")
+  })
+
+  it("should restore the current value after it was changed externally", async () => {
+    const obj = Spinner.create({value: 1, mode: "int"})
+    const {view} = await display(obj, [500, 400])
+    const input = view.shadow_el.querySelector(".bk-input") as HTMLInputElement
+
+    obj.value = 5
+    await view.ready
+    expect(input.value).to.be.equal("5")
+
+    input.value = "5a"
+    input.dispatchEvent(new Event("input"))
+    expect(input.value).to.be.equal("5")
+  })
+
+  it("should label its buttons and keep them out of the tab order", async () => {
+    const obj = Spinner.create({value: 1})
+    const {view} = await display(obj, null)
+    const buttons = [...view.shadow_el.querySelectorAll("button")]
+    expect(buttons.map((el) => el.getAttribute("aria-label"))).to.be.equal(["Increment", "Decrement"])
+    expect(buttons.map((el) => el.tabIndex)).to.be.equal([-1, -1])
+  })
+})

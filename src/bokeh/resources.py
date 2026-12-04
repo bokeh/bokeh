@@ -29,6 +29,7 @@ import json
 import os
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
+from ipaddress import IPv6Address
 from pathlib import Path
 from typing import (
     TYPE_CHECKING,
@@ -65,9 +66,24 @@ if TYPE_CHECKING:
 DEFAULT_SERVER_HOST = settings.default_server_host()
 DEFAULT_SERVER_PORT = settings.default_server_port()
 
+def is_ipv6_address(host: str) -> bool:
+    ''' Whether ``host`` is a bare IPv6 address, e.g. ``::1``.
+
+    IPv6 addresses must be enclosed in brackets when used in URLs.
+
+    '''
+    try:
+        IPv6Address(host)
+    except ValueError:
+        return False
+    return True
+
 def server_url(host: str | None = None, port: int | None = None, ssl: bool = False) -> str:
     protocol = "https" if ssl else "http"
-    return f"{protocol}://{host or DEFAULT_SERVER_HOST}:{port or DEFAULT_SERVER_PORT}/"
+    host = host or DEFAULT_SERVER_HOST
+    if is_ipv6_address(host):
+        host = f"[{host}]"
+    return f"{protocol}://{host}:{port or DEFAULT_SERVER_PORT}/"
 
 DEFAULT_SERVER_HTTP_URL = server_url()
 

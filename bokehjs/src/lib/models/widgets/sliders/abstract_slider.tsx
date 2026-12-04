@@ -392,7 +392,7 @@ export abstract class AbstractSliderView<T> extends OrientedControlView {
   }
 
   @bind protected _on_focus_in(event: FocusEvent): void {
-    if (!this._pointer_interaction && !this.values.disabled) {
+    if (!this._pointer_interaction && !this.is_disabled.value) {
       this._keyboard_focus.value = this.focus_target(event.target)
     }
   }
@@ -428,11 +428,12 @@ export abstract class AbstractSliderView<T> extends OrientedControlView {
   }
 
   override component(): VNode {
-    const {orientation, disabled, appearance, tooltips} = this.signals
+    const {orientation, appearance, tooltips} = this.signals
+    const disabled = this.is_disabled.value
     const {meta, kind} = this
 
     const orientation_cls = sliders_css[orientation.value]
-    const disabled_cls = disabled.value ? sliders_css.disabled : null
+    const disabled_cls = disabled ? sliders_css.disabled : null
     const stealth_cls = appearance.value == "stealth" ? sliders_css.stealth : null
 
     // IDs are scoped to the shadow root, so they don't need to be globally unique
@@ -498,7 +499,7 @@ export abstract class AbstractSliderView<T> extends OrientedControlView {
             dragged.includes(i) ? sliders_css.dragging : null,
             keyboard_focus == i ? sliders_css.focus_visible : null,
           )}
-          tabIndex={disabled.value ? -1 : 0}
+          tabIndex={disabled ? -1 : 0}
           style={{"--at": `${at}`}}
           aria-disabled={disabled}
           aria-orientation={orientation}
@@ -543,7 +544,7 @@ export abstract class AbstractSliderView<T> extends OrientedControlView {
           role="slider"
           id={span_id}
           class={cls(sliders_css.span, sliders_css.draggable, keyboard_focus == "span" ? sliders_css.focus_visible : null)}
-          tabIndex={disabled.value ? -1 : 0}
+          tabIndex={disabled ? -1 : 0}
           style={{"--start": start, "--end": end}}
           aria-disabled={disabled}
           aria-orientation={orientation}
@@ -606,7 +607,7 @@ export abstract class AbstractSliderView<T> extends OrientedControlView {
   // TODO redesign this using UIGestures
   @bind protected _on_pointer_down(event: TargetedPointerEvent): void {
     this._pointer_interaction = true
-    if (this.values.disabled || this._drag_session.is_active) {
+    if (this.is_disabled.value || this._drag_session.is_active) {
       return
     }
     if (!event.isPrimary || event.button != 0) {
@@ -668,7 +669,7 @@ export abstract class AbstractSliderView<T> extends OrientedControlView {
   @bind protected _on_pointer_move(event: TargetedPointerEvent): void {
     const state = this._drag_by(event.pointerId)
     if (state != null) {
-      if (this.values.disabled) {
+      if (this.is_disabled.value) {
         this._end_drag()
       } else {
         this._drag(event, state.target, state.snapshot)
@@ -679,7 +680,7 @@ export abstract class AbstractSliderView<T> extends OrientedControlView {
   @bind protected _on_pointer_up(event: TargetedPointerEvent): void {
     const state = this._drag_by(event.pointerId)
     if (state != null) {
-      if (!this.values.disabled) {
+      if (!this.is_disabled.value) {
         this._drag(event, state.target, state.snapshot)
       }
       this._end_drag()
@@ -758,7 +759,7 @@ export abstract class AbstractSliderView<T> extends OrientedControlView {
   }
 
   @bind protected _on_wheel(event: TargetedWheelEvent): void {
-    if (this.values.disabled) {
+    if (this.is_disabled.value) {
       return
     }
 
@@ -785,7 +786,7 @@ export abstract class AbstractSliderView<T> extends OrientedControlView {
   }
 
   @bind protected _on_keydown(event: KeyboardEvent): void {
-    if (this.values.disabled) {
+    if (this.is_disabled.value) {
       return
     }
     const target = this.hit_target(event)

@@ -42,11 +42,15 @@ class CumSum(Expression):
 
 class _StackInit(_ExpressionInit, total=False):
     fields: Sequence[str]
+    weights: Sequence[float] | None
+    propagate_missing: bool
 
 class Stack(Expression):
     def __init__(self, **kwargs: Unpack[_StackInit]) -> None: ...
 
     fields: Sequence[str] = ...
+    weights: Sequence[float] | None = ...
+    propagate_missing: bool = ...
 
 class _IndexedLookupInit(_ExpressionInit, total=False):
     source: IndexedDataSource

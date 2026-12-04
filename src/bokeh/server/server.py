@@ -60,7 +60,7 @@ from .. import __version__
 from ..core.property.container import List
 from ..core.property.nullable import Nullable
 from ..core.property.primitive import Bool, Int, String
-from ..resources import DEFAULT_SERVER_PORT, server_url
+from ..resources import DEFAULT_SERVER_PORT, is_ipv6_address, server_url
 from ..server.auth_provider import AuthModule, AuthProvider, NullAuth
 from ..settings import settings
 from ..util.options import Options
@@ -340,7 +340,10 @@ class BaseServer:
         address_string = 'localhost'
         if self.address is not None and self.address != '':
             address_string = self.address
-        url = f"http://{address_string}:{self.port}{self.prefix}{app_path}"
+        if is_ipv6_address(address_string):
+            address_string = f"[{address_string}]"
+        protocol = "https" if self._http.ssl_options is not None else "http"
+        url = f"{protocol}://{address_string}:{self.port}{self.prefix}{app_path}"
 
         from bokeh.util.browser import view
         view(url, browser=browser, new=new)
@@ -664,7 +667,7 @@ class Server(BaseServer):
 # documentation elsewhere)
 class _ServerOpts(Options):
 
-    num_procs: int = Int(default=1, help="""
+    num_procs = Int(default=1, help="""
     The number of worker processes to start for the HTTP server. If an explicit
     ``io_loop`` is also configured, then ``num_procs=1`` is the only compatible
     value. Use ``BaseServer`` to coordinate an explicit ``IOLoop`` with a
@@ -675,60 +678,60 @@ class _ServerOpts(Options):
     Note that due to limitations inherent in Tornado, Windows does not support
     ``num_procs`` values greater than one! In this case consider running
     multiple Bokeh server instances behind a load balancer.
-    """)  # type: ignore[assignment]
+    """)
 
-    address : str | None = Nullable(String, help="""
+    address = Nullable(String, help="""
     The address the server should listen on for HTTP requests.
-    """)  # type: ignore[assignment]
+    """)
 
-    port: int = Int(default=DEFAULT_SERVER_PORT, help="""
+    port = Int(default=DEFAULT_SERVER_PORT, help="""
     The port number the server should listen on for HTTP requests.
-    """)  # type: ignore[assignment]
+    """)
 
-    unix_socket : str | None = Nullable(String, help="""
+    unix_socket = Nullable(String, help="""
     The unix socket the server should bind to. Other network args
     such as port, address, ssl options etc are incompatible with unix sockets.
     Unix socket support is not available on windows.
-    """)  # type: ignore[assignment]
+    """)
 
-    prefix: str = String(default="", help="""
+    prefix = String(default="", help="""
     A URL prefix to use for all Bokeh server paths.
-    """)  # type: ignore[assignment]
+    """)
 
-    index: str | None = Nullable(String, help="""
+    index = Nullable(String, help="""
     A path to a Jinja2 template to use for the index "/"
-    """)  # type: ignore[assignment]
+    """)
 
-    allow_websocket_origin: list[str] | None = Nullable(List(String), help="""
+    allow_websocket_origin = Nullable(List(String), help="""
     A list of hosts that can connect to the websocket.
 
     This is typically required when embedding a Bokeh server app in an external
     web site using :func:`~bokeh.embed.embed_server` or similar.
 
     If None, "localhost" is used.
-    """)  # type: ignore[assignment]
+    """)
 
-    use_xheaders: bool = Bool(default=False, help="""
+    use_xheaders = Bool(default=False, help="""
     Whether to have the Bokeh server override the remote IP and URI scheme
     and protocol for all requests with ``X-Real-Ip``, ``X-Forwarded-For``,
     ``X-Scheme``, ``X-Forwarded-Proto`` headers (if they are provided).
-    """)  # type: ignore[assignment]
+    """)
 
-    ssl_certfile: str | None = Nullable(String, help="""
+    ssl_certfile = Nullable(String, help="""
     The path to a certificate file for SSL termination.
-    """)  # type: ignore[assignment]
+    """)
 
-    ssl_keyfile: str | None = Nullable(String, help="""
+    ssl_keyfile = Nullable(String, help="""
     The path to a private key file for SSL termination.
-    """)  # type: ignore[assignment]
+    """)
 
-    ssl_password: str | None = Nullable(String, help="""
+    ssl_password = Nullable(String, help="""
     A password to decrypt the SSL keyfile, if necessary.
-    """)  # type: ignore[assignment]
+    """)
 
-    websocket_max_message_size: int = Int(default=DEFAULT_WEBSOCKET_MAX_MESSAGE_SIZE_BYTES, help="""
+    websocket_max_message_size = Int(default=DEFAULT_WEBSOCKET_MAX_MESSAGE_SIZE_BYTES, help="""
     Set the Tornado ``websocket_max_message_size`` value.
-    """)  # type: ignore[assignment]
+    """)
 
 #-----------------------------------------------------------------------------
 # Code

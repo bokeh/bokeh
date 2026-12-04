@@ -34,8 +34,8 @@ except ModuleNotFoundError as e:
 if TYPE_CHECKING:
     import numpy.typing as npt
 
-    from .glyph_api import (
-        GlyphAPI,
+    from .glyph_api import GlyphAPI
+    from .glyph_api_types import (
         LineArgs,
         MultiLineArgs,
         MultiPolygonsArgs,

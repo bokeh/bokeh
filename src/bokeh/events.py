@@ -85,7 +85,7 @@ if TYPE_CHECKING:
     from .models.plots import Plot
     from .models.widgets.buttons import AbstractButton
     from .models.widgets.groups import ToggleButtonGroup
-    from .models.widgets.inputs import FileInput, TextInput
+    from .models.widgets.inputs import FileInput, InputWidget
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -368,19 +368,25 @@ class MenuItemClick(ModelEvent):
         super().__init__(model=model)
 
 class ValueSubmit(ModelEvent):
-    ''' Announce a value being submitted on a text input widget.
+    ''' Announce a value being submitted on an input widget, e.g. by pressing
+    ``Enter`` in a text input.
+
+    The submitted value is widget's committed value converted to a string, e.g.
+    ``"1.5"`` in a :class:`~bokeh.models.NumericInput`. Input widgets that don't
+    support submitting their values (e.g. :class:`~bokeh.models.Select`) never
+    emit this event.
 
     '''
     event_name = 'value_submit'
 
     value: str
 
-    def __init__(self, model: TextInput | None, value: str) -> None:
+    def __init__(self, model: InputWidget | None, value: str) -> None:
         from .models import Model
-        from .models.widgets import TextInput
-        if model is not None and not isinstance(cast(Model, model), TextInput):
+        from .models.widgets import InputWidget
+        if model is not None and not isinstance(cast(Model, model), InputWidget):
             clsname = self.__class__.__name__
-            raise ValueError(f"{clsname} event only applies to text input models")
+            raise ValueError(f"{clsname} event only applies to input widget models")
         super().__init__(model=model)
         self.value = value
 

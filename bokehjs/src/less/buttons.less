@@ -3,15 +3,6 @@
 :host {
   --button-outline-offset: var(--outline-offset);
 
-  --file: var(--default-color);
-  --file-border: var(--default-border-color);
-  --file-hover: var(--default-hover-color);
-  --file-hover-border: var(--default-hover-color);
-  --file-active: var(--default-active-color);
-  --file-active-border: var(--default-active-color);
-  --file-disabled: var(--default-disabled-color);
-  --file-disabled-border: var(--default-disabled-border-color);
-
   --default: var(--default-color);
   --default-border: var(--default-border-color);
   --default-hover: var(--default-hover-color);
@@ -67,7 +58,7 @@
   --light-disabled-border: var(--default-disabled-color);
 }
 
-.bk-btn, ::file-selector-button {
+.bk-btn {
   height: 100%;
   display: inline-block;
   text-align: center;
@@ -150,20 +141,6 @@
     background-color: @active-background;
     border-color: @active-border;
   }
-}
-
-::file-selector-button {
-  .button-variant(
-    var(--color);
-    var(--file);
-    var(--file-border);
-    var(--file-hover);
-    var(--file-hover-border);
-    var(--file-active);
-    var(--file-active-border);
-    var(--file-disabled);
-    var(--file-disabled-border);
-  );
 }
 
 .bk-btn-default {

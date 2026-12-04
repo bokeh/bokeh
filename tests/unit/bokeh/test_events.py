@@ -25,6 +25,7 @@ from bokeh.models import (
     Legend,
     LegendItem,
     LinearAxis,
+    NumericInput,
     TextInput,
     XYPlot,
 )
@@ -258,6 +259,17 @@ def test_buttonclick_constructor_div() -> None:
 def test_buttonclick_constructor_plot() -> None:
     with pytest.raises(ValueError):
         events.ButtonClick(XYPlot())
+
+@pytest.mark.parametrize("model", [TextInput, NumericInput])
+def test_valuesubmit_constructor_input_widget(model: type[TextInput | NumericInput]) -> None:
+    widget = model()
+    event = events.ValueSubmit(widget, "1")
+    assert event.model == widget
+    assert event.value == "1"
+
+def test_valuesubmit_constructor_button() -> None:
+    with pytest.raises(ValueError):
+        events.ValueSubmit(Button(), "1") # type: ignore[arg-type]
 
 def test_lodstart_constructor_button() -> None:
     with pytest.raises(ValueError):
