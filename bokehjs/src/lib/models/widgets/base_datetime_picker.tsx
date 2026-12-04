@@ -2,8 +2,17 @@ import {BaseDatePicker, BaseDatePickerView} from "./base_date_picker"
 import {Clock} from "core/enums"
 import type * as p from "core/properties"
 import type {VNode} from "core/vdom"
+import type {Time} from "core/util/calendar"
 import {to_time} from "core/util/calendar"
 import {TimeEditor, calendar_css} from "core/util/calendar_view"
+
+export type TimeRowOptions = {
+  label?: string
+  value: Time
+  on_change: (value: Time) => void
+  min_time?: Time | null
+  max_time?: Time | null
+}
 
 /**
  * Base view of datetime pickers, which pick days in a calendar and edit their
@@ -27,15 +36,23 @@ export abstract class BaseDatetimePickerView extends BaseDatePickerView {
    * picked date (if `null` or not picked yet).
    */
   protected _time_editor(index: number | null, label?: string): VNode {
-    const {seconds, clock, hour_increment, minute_increment, second_increment} = this.values
     const dates = this.dates.value
     const value = index != null && index < dates.length ? to_time(dates[index])! : this._pending_time.value
+    return this._time_row({label, value, on_change: (value) => this._change_time(index, value)})
+  }
+
+  /** A (possibly labeled) time editor. */
+  protected _time_row(options: TimeRowOptions): VNode {
+    const {label, value, on_change, min_time = null, max_time = null} = options
+    const {seconds, clock, hour_increment, minute_increment, second_increment} = this.values
     return (
       <div class={calendar_css.time_row}>
         {label != null ? <span class={calendar_css.time_label}>{label}</span> : null}
         <TimeEditor
           value={value}
-          on_change={(value) => this._change_time(index, value)}
+          on_change={on_change}
+          min_time={min_time}
+          max_time={max_time}
           seconds={seconds}
           clock={clock}
           hour_increment={hour_increment}
