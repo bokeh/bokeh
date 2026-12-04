@@ -355,7 +355,7 @@ type CardinalDirectionType = Literal["east", "north", "west", "south"]
 #: Specify one of the four cardinal directions.
 CardinalDirection = _string_enumeration(CardinalDirectionType)
 
-type ColorSchemeType = Literal["auto", "light", "dark"]
+type ColorSchemeType = Literal["system", "light", "dark"]
 #: Specify a color scheme for the document.
 ColorScheme = _string_enumeration(ColorSchemeType)
 

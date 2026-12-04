@@ -54,7 +54,7 @@ export type Clock = Infer<typeof Clock>
 export const CoordinateUnits = Enum("canvas", "screen", "data")
 export type CoordinateUnits = Infer<typeof CoordinateUnits>
 
-export const ColorScheme = Enum("auto", "light", "dark")
+export const ColorScheme = Enum("system", "light", "dark")
 export type ColorScheme = Infer<typeof ColorScheme>
 
 export const ContextWhich = Enum("start", "center", "end", "all")

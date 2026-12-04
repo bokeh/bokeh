@@ -512,6 +512,10 @@ API changes
   and returns nothing, and ``sorted()``, which returns a sorted copy. Use them
   in place of ``Array.prototype.sort()`` without a comparator, which compares
   numbers as strings, e.g. ``[10, 9].sort()`` gives ``[10, 9]``.
+* The ``"auto"`` value of the ``ColorScheme`` enum was renamed to ``"system"``,
+  so ``Document.config.color_scheme`` now defaults to ``"system"``. Replace
+  ``color_scheme = "auto"`` with ``color_scheme = "system"`` and
+  ``ColorScheme.auto`` with ``ColorScheme.system``.
 
 Bug fixes
 ---------

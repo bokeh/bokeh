@@ -24,7 +24,7 @@ export class DocumentConfig extends Model {
       reconnect_session: [ Bool, true ],
       notify_connection_status: [ Bool, true ],
       notifications: [ Nullable(Ref(Notifications)), () => Notifications.create() ],
-      color_scheme: [ ColorScheme, "auto"],
+      color_scheme: [ ColorScheme, "system" ],
     }))
   }
 }

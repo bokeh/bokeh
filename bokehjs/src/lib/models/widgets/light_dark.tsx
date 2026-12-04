@@ -30,7 +30,7 @@ export class LightDarkView extends SwitchView {
     const {active, document} = this.model
     if (document != null) {
       const is_system = active === null
-      const scheme = !is_system && active ? "light" : is_system ? "auto" : "dark"
+      const scheme = !is_system && active ? "light" : is_system ? "system" : "dark"
       document.config.color_scheme = scheme
     }
   }

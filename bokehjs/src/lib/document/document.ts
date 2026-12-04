@@ -926,7 +926,7 @@ export class Document implements Equatable {
 
   set_color_scheme(color_scheme: ColorScheme): void {
     const system_scheme = this._system_scheme.matches ? "dark" : "light"
-    const scheme = color_scheme == "auto" ? system_scheme : color_scheme
+    const scheme = color_scheme == "system" ? system_scheme : color_scheme
     if (this.views_manager != null) {
       for (const view of this.views_manager) {
         if (view instanceof DOMComponentView && view.is_top_level) {
