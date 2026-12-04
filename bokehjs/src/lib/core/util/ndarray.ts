@@ -343,7 +343,9 @@ export class ObjectNDArray<T=unknown> extends Array<T> implements NDArrayType<T>
       }
     }
 
-    this._shape = shape ?? (is_NDArray(init) ? init.shape : undefined)
+    const source_shape = shape ?? (is_NDArray(init) ? init.shape : undefined)
+    // A one-dimensional object array with a matching shape can grow or shrink.
+    this._shape = source_shape?.length == 1 && source_shape[0] == size ? undefined : source_shape
   }
 
   [equals](that: this, cmp: Comparator): boolean {
