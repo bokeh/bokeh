@@ -25,6 +25,12 @@ class TextOrientationSpec extends p.DataSpec<TextOrientation> {
   }
 }
 
+class SignedOffsetSpec extends p.DistanceSpec {
+  override get default_units(): "screen" {
+    return "screen"
+  }
+}
+
 type LabelCulling = {
   bounds: BBox
   base_font_size: number
@@ -165,6 +171,38 @@ export class AttachedLabelsView extends RowAttachmentView {
     return false
   }
 
+  private _offset_position(anchor: XY & {angle?: number}, dx: number, dy: number, normal: number): XY | null {
+    const {x_offset, y_offset, normal_offset} = this.model.properties
+    const {xscale, yscale} = this.parent
+    const tangent = anchor.angle ?? 0
+    const nx = sin(tangent)
+    const ny = -cos(tangent)
+    const normal_data = anchor.angle != null && normal != 0 && normal_offset.units == "data"
+    const x_data = normal_data || (dx != 0 && x_offset.units == "data") ? xscale.invert(anchor.x) : null
+    const y_data = normal_data || (dy != 0 && y_offset.units == "data") ? yscale.invert(anchor.y) : null
+    if ((x_data != null && !Number.isFinite(x_data)) || (y_data != null && !Number.isFinite(y_data))) {
+      return null
+    }
+    let data_dx = x_offset.units == "data" ? dx : 0
+    let data_dy = y_offset.units == "data" ? dy : 0
+    if (normal_data) {
+      const ux = xscale.invert(anchor.x + nx) - x_data!
+      const uy = yscale.invert(anchor.y + ny) - y_data!
+      const length = hypot(ux, uy)
+      if (!(length > 0) || !Number.isFinite(length)) {
+        return null
+      }
+      data_dx += normal*ux/length
+      data_dy += normal*uy/length
+    }
+    const screen_normal = anchor.angle != null && normal_offset.units == "screen" ? normal : 0
+    const sx = (data_dx != 0 ? xscale.compute(x_data! + data_dx) : anchor.x) +
+      (x_offset.units == "screen" ? dx : 0) + screen_normal*nx
+    const sy = (data_dy != 0 ? yscale.compute(y_data! + data_dy) : anchor.y) -
+      (y_offset.units == "screen" ? dy : 0) + screen_normal*ny
+    return Number.isFinite(sx + sy) ? {x: sx, y: sy} : null
+  }
+
   private _prepare_labels(glyph: GlyphView, indices: Int32Array): TextBox[] {
     const {model} = this
     const {data_source, view} = this.parent.model
@@ -215,15 +253,17 @@ export class AttachedLabelsView extends RowAttachmentView {
       if (!Number.isFinite(dx + dy + normal)) {
         continue
       }
-      const tangent = anchor.angle ?? 0
-      const sx = anchor.x + dx + normal*sin(tangent)
-      const sy = anchor.y - dy - normal*cos(tangent)
+      const position = this._offset_position(anchor, dx, dy, normal)
+      if (position == null) {
+        continue
+      }
+      const {x: sx, y: sy} = position
       const auto = at_value == "auto" && anchor_at != "center" && dx == 0 && dy == 0
       if (this._is_culled(label, row, sx, sy, auto, orientation_value, culling)) {
         continue
       }
       const angle = (() => {
-        const angle = orientation_value == "path" ? tangent : 0
+        const angle = orientation_value == "path" ? anchor.angle ?? 0 : 0
         return model.keep_upright ? upright_angle(angle) : angle
       })()
       const box = new TextBox({text: label})
@@ -244,9 +284,9 @@ export class AttachedLabelsView extends RowAttachmentView {
 export namespace AttachedLabels {
   export type Props = RowAttachment.Props & TextVector & {
     text: p.NullStringSpec
-    x_offset: p.NumberSpec
-    y_offset: p.NumberSpec
-    normal_offset: p.NumberSpec
+    x_offset: SignedOffsetSpec
+    y_offset: SignedOffsetSpec
+    normal_offset: SignedOffsetSpec
     background_fill_color: p.Property<Color | null>
     background_fill_alpha: p.Property<number>
     padding: p.Property<number>
@@ -269,9 +309,9 @@ export class AttachedLabels extends RowAttachment {
     this.mixins<TextVector>(TextVector)
     this.define<AttachedLabels.Props>(({Alpha, Bool, Color, Float, NonNegative, Nullable}) => ({
       text: [p.NullStringSpec, null],
-      x_offset: [p.NumberSpec, 0],
-      y_offset: [p.NumberSpec, 0],
-      normal_offset: [p.NumberSpec, 0],
+      x_offset: [SignedOffsetSpec, 0],
+      y_offset: [SignedOffsetSpec, 0],
+      normal_offset: [SignedOffsetSpec, 0],
       background_fill_color: [Nullable(Color), null],
       background_fill_alpha: [Alpha, 1],
       padding: [NonNegative(Float), 3],

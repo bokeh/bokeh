@@ -147,3 +147,24 @@ def test_source_backed_placement_requires_explicit_field(options) -> None:
     segments = figure().segment(x0=[0], y0=[0], x1=[1], y1=[1])
     with pytest.raises(ValueError):
         segments.add_labels(value("edge"), **options)
+
+
+def test_signed_data_unit_offsets_round_trip() -> None:
+    segments = figure().segment(x0=[0], y0=[0], x1=[1], y1=[1])
+    labels = segments.add_labels(value("edge"), x_offset=-2, x_offset_units="data",
+                                 y_offset={"value": -3, "units": "data"}, normal_offset=-4,
+                                 normal_offset_units="data")
+    assert labels.x_offset == -2
+    assert labels.x_offset_units == "data"
+    assert labels.y_offset == value(-3)
+    assert labels.y_offset_units == "data"
+    assert labels.normal_offset == -4
+    assert labels.normal_offset_units == "data"
+
+    doc = Document()
+    doc.add_root(segments)
+    restored, = Document.from_json(doc.to_json()).roots
+    restored_labels, = restored.attachments
+    assert restored_labels.x_offset == value(-2, units="data")
+    assert restored_labels.y_offset == value(-3, units="data")
+    assert restored_labels.normal_offset == value(-4, units="data")

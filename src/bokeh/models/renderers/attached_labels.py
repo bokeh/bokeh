@@ -13,7 +13,7 @@ from ...core.enums import Anchor, TextOrientation, enumeration
 from ...core.has_props import abstract
 from ...core.property.color import Color
 from ...core.property.container import List, Seq
-from ...core.property.dataspec import DataSpec, NullStringSpec, NumberSpec
+from ...core.property.dataspec import DataSpec, DistanceSpec, NullStringSpec, NumberSpec
 from ...core.property.either import Either
 from ...core.property.enum import Enum
 from ...core.property.exceptions import ValidationError
@@ -22,6 +22,7 @@ from ...core.property.numeric import NonNegative, Percent
 from ...core.property.override import Override
 from ...core.property.primitive import Bool, Float, Int
 from ...core.property.vectorization import Value
+from ...core.property_aliases import SpatialUnits
 from ...core.property_mixins import TextProps
 from ...util.dataclasses import Unspecified
 from ._glyph_attachment import GlyphAttachment
@@ -58,6 +59,12 @@ class TextOrientationSpec(NamedSpec):
         if isinstance(value, str) and not self.value_type.is_valid(value):
             raise ValidationError(f"unknown label orientation {value!r}. Use field({value!r}) for a source column")
         super().validate(value, detail)
+
+
+class SignedOffsetSpec(DistanceSpec):
+    def prepare_value(self, owner: Any, name: str, value: Any, *, hint: Any = None) -> Any:
+        # Offsets use distance units but can move in either direction.
+        return NumberSpec.prepare_value(self, owner, name, value, hint=hint)
 
 
 @abstract
@@ -102,17 +109,23 @@ class AttachedLabels(RowAttachment, TextProps):
     literal text. Empty or null entries are skipped.
     """)
 
-    x_offset = NumberSpec(default=0, help="Horizontal offset in pixels, positive to the right.")
+    x_offset = SignedOffsetSpec(default=0, help="Horizontal offset in screen pixels or data units.")
+    x_offset_units = SpatialUnits(default="screen")
 
-    y_offset = NumberSpec(default=0, help="Vertical offset in pixels, positive upwards.")
+    y_offset = SignedOffsetSpec(default=0, help="Vertical offset in screen pixels or data units.")
+    y_offset_units = SpatialUnits(default="screen")
 
-    normal_offset = NumberSpec(default=0, help="""
-    Offset from a segment, multi-line, arc, wedge, annular wedge or Bézier path
-    along its local normal in screen pixels. Positive values move to the left of the directed path
-    from start to end. Negative values move to its right. This is independent
-    of text orientation and keep_upright, and is added to x_offset and y_offset.
-    It has no effect on glyphs without a path tangent.
+    normal_offset = SignedOffsetSpec(default=0, help="""
+    Offset from a path along its local screen normal. Positive values move to
+    the left of the directed path from start to end. Screen units measure pixels.
+    Data units measure Euclidean distance in x/y data coordinates at the anchor.
+    The direction is obtained by inverse-mapping a one-pixel screen normal.
+    Nonlinear scales map the full data displacement. Offsets are combined in
+    data coordinates before screen-pixel offsets are added. This is independent
+    of text orientation and keep_upright. It has no effect on glyphs without
+    a path tangent.
     """)
+    normal_offset_units = SpatialUnits(default="screen")
 
     background_fill_color = Nullable(Color, help="Color of the label background.")
 

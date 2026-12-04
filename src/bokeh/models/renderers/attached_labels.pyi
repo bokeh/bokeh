@@ -6,9 +6,9 @@
 
 from typing import Literal, Sequence, Unpack
 
-from ..._specs import FieldDict, NullStringSpec, NumberSpec
+from ..._specs import DataSpecWithUnits, FieldDict, NullStringSpec
 from ..._types import Color
-from ...core.enums import AnchorType, TextOrientationType
+from ...core.enums import AnchorType, SpatialUnitsType, TextOrientationType
 from ...core.property.vectorization import Field
 from ...core.property_mixins import TextProps, TextPropsInit
 from ...model.model import ModelInit
@@ -17,6 +17,7 @@ from ._glyph_attachment import GlyphAttachment
 __all__ = ("AttachedLabels",)
 
 type AttachmentAnchorType = float | AnchorType | Literal["auto", "start", "middle", "end"]
+type SignedOffsetSpec = DataSpecWithUnits[float, SpatialUnitsType]
 
 class _RowAttachmentOptions(ModelInit, total=False):
     at: AttachmentAnchorType | Field | FieldDict[float]
@@ -31,9 +32,12 @@ class RowAttachment(GlyphAttachment):
 class AttachedLabelsOptions(_RowAttachmentOptions, TextPropsInit, total=False):
     orientation: TextOrientationType | Field | FieldDict[TextOrientationType]
     keep_upright: bool
-    x_offset: NumberSpec
-    y_offset: NumberSpec
-    normal_offset: NumberSpec
+    x_offset: SignedOffsetSpec
+    x_offset_units: SpatialUnitsType
+    y_offset: SignedOffsetSpec
+    y_offset_units: SpatialUnitsType
+    normal_offset: SignedOffsetSpec
+    normal_offset_units: SpatialUnitsType
     background_fill_color: Color | None
     background_fill_alpha: float
     padding: float
@@ -48,9 +52,12 @@ class AttachedLabels(RowAttachment, TextProps):
     keep_upright: bool = ...
 
     text: NullStringSpec = ...
-    x_offset: NumberSpec = ...
-    y_offset: NumberSpec = ...
-    normal_offset: NumberSpec = ...
+    x_offset: SignedOffsetSpec = ...
+    x_offset_units: SpatialUnitsType = ...
+    y_offset: SignedOffsetSpec = ...
+    y_offset_units: SpatialUnitsType = ...
+    normal_offset: SignedOffsetSpec = ...
+    normal_offset_units: SpatialUnitsType = ...
     background_fill_color: Color | None = ...
     background_fill_alpha: float = ...
     padding: float = ...
