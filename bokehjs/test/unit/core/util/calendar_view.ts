@@ -262,6 +262,45 @@ describe("core/util/calendar_view module", () => {
       })
     })
 
+    it("which doesn't allow any interaction when disabled", async () => {
+      const selections: string[][] = []
+      const {el, dispose} = await mount(Calendar, props({mode: "range", on_select: (s) => selections.push(s.map(cal.to_iso)), disabled: true}))
+      try {
+        const [prev, next] = el.querySelectorAll<HTMLButtonElement>(".bk-nav")
+        expect(prev.disabled).to.be.true
+        expect(next.disabled).to.be.true
+        next.click()
+        await paint()
+        expect(el.querySelector(".bk-month")?.textContent).to.be.equal("March 2024")
+
+        expect(days(el).every((day) => day.disabled)).to.be.true
+        const day = day_el(el, "2024-03-05")
+        day.click()
+        const pointer = (type: string, at: HTMLElement) => {
+          const {left, top, width, height} = at.getBoundingClientRect()
+          const buttons = type == "pointerup" ? 0 : MouseButton.Left
+          const init = {clientX: left + width/2, clientY: top + height/2, isPrimary: true, pointerType: "mouse", pointerId: 1, buttons, bubbles: true, composed: true}
+          day.dispatchEvent(new PointerEvent(type, init))
+        }
+        pointer("pointerdown", day)
+        pointer("pointerup", day)
+        pointer("pointerdown", day)
+        pointer("pointermove", day_el(el, "2024-03-09"))
+        pointer("pointerup", day_el(el, "2024-03-09"))
+        await paint()
+        expect(el.querySelectorAll(".bk-in-range").length).to.be.equal(0)
+
+        const grid = el.querySelector(".bk-days")!
+        grid.dispatchEvent(new KeyboardEvent("keydown", {key: "ArrowDown", bubbles: true}))
+        grid.dispatchEvent(new KeyboardEvent("keydown", {key: "Enter", bubbles: true}))
+        await paint()
+        expect(el.querySelector<HTMLElement>("[tabindex='0']")?.dataset.date).to.be.equal("2024-03-13")
+        expect(selections).to.be.equal([])
+      } finally {
+        dispose()
+      }
+    })
+
     it("which supports keyboard navigation and selection", async () => {
       const selections: string[][] = []
       const {el, dispose} = await mount(Calendar, props({on_select: (s) => selections.push(s.map(cal.to_iso))}))
@@ -324,6 +363,26 @@ describe("core/util/calendar_view module", () => {
         minute_up.click()
         hour_down.click()
         expect(changes).to.be.equal(["09:40:00", "08:30:00"])
+      } finally {
+        dispose()
+      }
+    })
+
+    it("which doesn't allow any interaction when disabled", async () => {
+      const {el, dispose, changes} = await mount_time({clock: "12h", disabled: true})
+      try {
+        expect(inputs(el).every((input) => input.disabled)).to.be.true
+        const buttons = [...el.querySelectorAll<HTMLButtonElement>("button")]
+        expect(buttons.length).to.be.equal(5)
+        expect(buttons.every((button) => button.disabled)).to.be.true
+        for (const button of buttons) {
+          button.click()
+        }
+        const [hour] = inputs(el)
+        hour.dispatchEvent(new KeyboardEvent("keydown", {key: "ArrowUp", bubbles: true}))
+        hour.value = "3"
+        hour.dispatchEvent(new Event("change", {bubbles: true}))
+        expect(changes).to.be.equal([])
       } finally {
         dispose()
       }

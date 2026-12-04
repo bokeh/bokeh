@@ -771,6 +771,10 @@ describe("Widgets", () => {
         await display(DatePicker.create({value, inline: true, width: 400}), [500, 400])
       })
 
+      it("with inline=true and disabled=true", async () => {
+        await display(DatePicker.create({value, inline: true, disabled: true, width: 400}), [500, 400])
+      })
+
       it("with position=above when opened", async () => {
         const picker = DatePicker.create({value, position: "above", width: 400})
         const spacer = Div.create({width: 400, height: 350})
