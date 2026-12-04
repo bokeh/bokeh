@@ -306,6 +306,7 @@ class DocumentViewHandle:
 
     def _attach(self, source_document: Document, *, output_root: bool = False) -> None:
         self._source_document = source_document
+        self._refresh_models()
         if output_root:
             self._output_root_key = _claim_output_root(source_document, self._root)
         source_document.callbacks.on_change_dispatch_to(self)
@@ -438,11 +439,17 @@ class DocumentViewHandle:
     # These dispatch methods receive changes from the source document. Only
     # events for models represented by this output belong to this handle.
 
+    def _document_patched(self, event: DocumentPatchedEvent) -> None:
+        from ..document.events import ThemeChangedEvent
+
+        if isinstance(event, ThemeChangedEvent):
+            self._record(event)
+
     def _document_model_changed(self, event: ModelChangedEvent) -> None:
         if self._belongs(event.model):
             self._record(event)
             if event.model.lookup(event.attr).property.has_ref:
-                self._models = {self._root, *self._root.references()}
+                self._refresh_models()
 
     def _column_data_changed(self, event: ColumnDataChangedEvent) -> None:
         if self._belongs(event.model):
@@ -458,6 +465,13 @@ class DocumentViewHandle:
 
     def _belongs(self, model: Model) -> bool:
         return model in self._models
+
+    def _refresh_models(self) -> None:
+        self._models = {self._root, *self._root.references()}
+        if self._source_document is not None:
+            config = self._source_document.config
+            self._models.add(config)
+            self._models.update(config.references())
 
     def _record(self, event: DocumentPatchedEvent) -> None:
         if self._hold_depth > 0:

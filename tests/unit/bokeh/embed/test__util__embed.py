@@ -11,9 +11,10 @@ from threading import Event, Thread, current_thread
 
 import pytest
 
+from bokeh.core.property.descriptors import UnsetValueError
 from bokeh.document import Document
 from bokeh.embed import HostTheme, HostTokens
-from bokeh.models import Button, Div
+from bokeh.models import Button, Div, LinearColorMapper
 from bokeh.plotting import figure
 from bokeh.themes import Theme, default
 
@@ -47,6 +48,15 @@ def test_host_theme_is_a_mount_setting() -> None:
         beu.embed(plot, host_theme={"variables": {"surface": "app-panel"}})
 
 
+def test_mui_preset_is_portable_to_both_embed_entry_points() -> None:
+    plot = figure()
+    assert beu.embed(plot, host_theme="mui").metadata["embedding"]["host_theme"] == "mui"
+    server = beu.embed_server("http://localhost:5006", host_theme="mui")
+    assert server.metadata["embedding"]["host_theme"] == "mui"
+    with pytest.raises(beu.EmbedBuildError, match="host_theme"):
+        beu.embed(plot, host_theme="unknown")
+
+
 def test_typed_host_theme_uses_the_same_options_for_each_embed() -> None:
     plot = figure()
     host = HostTheme(
@@ -69,6 +79,23 @@ def test_typed_host_theme_uses_the_same_options_for_each_embed() -> None:
         HostTheme(**{"sufrace": "--app-panel"})
     with pytest.raises(beu.EmbedBuildError, match="invalid host_theme setting 'variables'"):
         beu.embed(plot, host_theme=HostTheme(surface="app-panel"))
+
+
+def test_embedding_restores_a_required_value_supplied_by_the_theme() -> None:
+    mapper = LinearColorMapper(theme_role="load")
+    theme = Theme(json={"roles": {"load": {"palette": ["red", "blue"]}}})
+    result = beu.embed(mapper, theme=theme)
+    assert "palette" not in result.source["documents"][0]["roots"][0]
+    assert mapper.document is None
+    with pytest.raises(UnsetValueError):
+        assert mapper.palette
+
+    doc = Document(theme=theme)
+    doc.add_root(mapper)
+    assert mapper.palette
+    doc.remove_root(mapper)
+    with pytest.raises(UnsetValueError):
+        assert mapper.palette
 
 
 def test_overlapping_embeds_preserve_model_ownership(monkeypatch: pytest.MonkeyPatch) -> None:

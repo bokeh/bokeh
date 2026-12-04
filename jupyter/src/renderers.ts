@@ -23,6 +23,7 @@ import {
   renderDisplay,
   renderLoading,
 } from "./runtime"
+import type {WatchAppearance} from "./runtime"
 
 export class ResourceRenderer extends Widget implements IRenderMime.IRenderer {
   constructor(_options: IRenderMime.IRendererOptions, private manager: ContextManager) {super()}
@@ -72,7 +73,8 @@ export class DisplayRenderer extends Widget implements IRenderMime.IRenderer {
   private generation = 0
   private payload?: DisplayPayload
 
-  constructor(private options: IRenderMime.IRendererOptions, private manager: ContextManager) {
+  constructor(private options: IRenderMime.IRendererOptions, private manager: ContextManager,
+      private readonly watchAppearance?: WatchAppearance) {
     super()
     manager.add(this)
   }
@@ -92,7 +94,8 @@ export class DisplayRenderer extends Widget implements IRenderMime.IRenderer {
     const html = (model.data["text/html"] as string | undefined) ?? ""
     renderLoading(this.node, payload.source_kind === "server" ? "Connecting to Bokeh ASGI application…" : "Rendering Bokeh artifact…")
     try {
-      const cleanup = await renderDisplay(this.node, payload, html, kernelProxy(this.manager), this.controller.signal)
+      const cleanup = await renderDisplay(this.node, payload, html, kernelProxy(this.manager), this.controller.signal,
+        this.watchAppearance)
       if (generation === this.generation && !this.isDisposed) this.cleanup = cleanup
       else cleanup()
     } catch (error) {
