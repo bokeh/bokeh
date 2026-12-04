@@ -103,6 +103,7 @@ __all__ = (
     'ButtonType',
     'CalendarPosition',
     'ColorScheme',
+    'ContrastMode',
     'ContextWhich',
     'CoordinateUnits',
     'CorrectionPolicy',
@@ -353,6 +354,10 @@ CalendarPosition = _string_enumeration(CalendarPositionType)
 type ColorSchemeType = Literal["auto", "light", "dark"]
 #: Specify a color scheme for the document.
 ColorScheme = _string_enumeration(ColorSchemeType)
+
+type ContrastModeType = Literal["auto", "normal", "high"]
+#: Specify the contrast mode for a document theme.
+ContrastMode = _string_enumeration(ContrastModeType)
 
 type ContextWhichType = Literal["start", "center", "end", "all"]
 #: Specify which tick to add additional context to.

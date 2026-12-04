@@ -775,6 +775,10 @@ class HasProps(Serializable):
         '''
         return getattr(self, '__themed_values__', None)
 
+    def instance_default(self, name: str, fallback: Any) -> Any:
+        """Return a generated default for this instance, when one is present."""
+        return fallback
+
     def apply_theme(self, property_values: dict[str, Any]) -> None:
         ''' Apply a set of theme values which will be used rather than
         defaults, but will not override application-set values.

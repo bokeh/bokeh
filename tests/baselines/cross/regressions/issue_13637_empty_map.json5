@@ -3,6 +3,7 @@
     $type: "DocumentConfig",
     $id: "p1016",
     name: null,
+    theme_role: null,
     user_data: null,
     tags: [],
     _js_event_callbacks: {
@@ -27,6 +28,7 @@
       $type: "Notifications",
       $id: "p1017",
       name: null,
+      theme_role: null,
       user_data: null,
       tags: [],
       _js_event_callbacks: {
@@ -61,12 +63,14 @@
       context_menu: null,
     },
     color_scheme: "auto",
+    contrast: "auto",
   },
   roots: [
     {
       $type: "XYPlot",
       $id: "p1014",
       name: null,
+      theme_role: null,
       user_data: null,
       tags: [],
       _js_event_callbacks: {
@@ -119,6 +123,7 @@
         $type: "Title",
         $id: "p1018",
         name: null,
+        theme_role: null,
         user_data: null,
         tags: [],
         _js_event_callbacks: {
@@ -207,6 +212,7 @@
           $type: "GlyphRenderer",
           $id: "p1008",
           name: null,
+          theme_role: null,
           user_data: null,
           tags: [],
           _js_event_callbacks: {
@@ -250,6 +256,7 @@
             $type: "ColumnDataSource",
             $id: "p1007",
             name: null,
+            theme_role: null,
             user_data: null,
             tags: [],
             _js_event_callbacks: {
@@ -272,6 +279,7 @@
               $type: "Selection",
               $id: "p1026",
               name: null,
+              theme_role: null,
               user_data: null,
               tags: [],
               _js_event_callbacks: {
@@ -301,6 +309,7 @@
               $type: "UnionRenderers",
               $id: "p1027",
               name: null,
+              theme_role: null,
               user_data: null,
               tags: [],
               _js_event_callbacks: {
@@ -331,6 +340,7 @@
             $type: "IndexedSubset",
             $id: "p1024",
             name: null,
+            theme_role: null,
             user_data: null,
             tags: [],
             _js_event_callbacks: {
@@ -353,6 +363,7 @@
               $type: "AllIndices",
               $id: "p1028",
               name: null,
+              theme_role: null,
               user_data: null,
               tags: [],
               _js_event_callbacks: {
@@ -377,6 +388,7 @@
             $type: "Rect",
             $id: "p1006",
             name: null,
+            theme_role: null,
             user_data: null,
             tags: [],
             _js_event_callbacks: {
@@ -487,6 +499,7 @@
           $type: "GlyphRenderer",
           $id: "p1013",
           name: null,
+          theme_role: null,
           user_data: null,
           tags: [],
           _js_event_callbacks: {
@@ -530,6 +543,7 @@
             $type: "ColumnDataSource",
             $id: "p1011",
             name: null,
+            theme_role: null,
             user_data: null,
             tags: [],
             _js_event_callbacks: {
@@ -552,6 +566,7 @@
               $type: "Selection",
               $id: "p1010",
               name: null,
+              theme_role: null,
               user_data: null,
               tags: [],
               _js_event_callbacks: {
@@ -581,6 +596,7 @@
               $type: "UnionRenderers",
               $id: "p1029",
               name: null,
+              theme_role: null,
               user_data: null,
               tags: [],
               _js_event_callbacks: {
@@ -611,6 +627,7 @@
             $type: "IndexedSubset",
             $id: "p1025",
             name: null,
+            theme_role: null,
             user_data: null,
             tags: [],
             _js_event_callbacks: {
@@ -633,6 +650,7 @@
               $type: "AllIndices",
               $id: "p1030",
               name: null,
+              theme_role: null,
               user_data: null,
               tags: [],
               _js_event_callbacks: {
@@ -658,6 +676,7 @@
             $id: "p1009",
             path_markings: [],
             name: null,
+            theme_role: null,
             user_data: null,
             tags: [],
             _js_event_callbacks: {
@@ -732,6 +751,7 @@
         $type: "Toolbar",
         $id: "p1019",
         name: null,
+        theme_role: null,
         user_data: null,
         tags: [],
         _js_event_callbacks: {
@@ -832,6 +852,7 @@
         $type: "CartesianMapping",
         $id: "p1015",
         name: null,
+        theme_role: null,
         user_data: null,
         tags: [],
         _js_event_callbacks: {
@@ -855,6 +876,7 @@
         $type: "DataRange1d",
         $id: "p1020",
         name: null,
+        theme_role: null,
         user_data: null,
         tags: [],
         _js_event_callbacks: {
@@ -897,6 +919,7 @@
         $type: "DataRange1d",
         $id: "p1021",
         name: null,
+        theme_role: null,
         user_data: null,
         tags: [],
         _js_event_callbacks: {
@@ -939,6 +962,7 @@
         $type: "LinearScale",
         $id: "p1022",
         name: null,
+        theme_role: null,
         user_data: null,
         tags: [],
         _js_event_callbacks: {
@@ -962,6 +986,7 @@
         $type: "LinearScale",
         $id: "p1023",
         name: null,
+        theme_role: null,
         user_data: null,
         tags: [],
         _js_event_callbacks: {

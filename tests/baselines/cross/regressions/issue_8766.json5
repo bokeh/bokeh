@@ -78,8 +78,12 @@
                     all: {
                       $type: "AreaVisuals",
                       $id: "p1102",
+                      line_color: "black",
+                      line_alpha: 1.0,
                       fill_color: "white",
+                      fill_alpha: 1.0,
                       hover_fill_color: "lightgray",
+                      hover_fill_alpha: 1.0,
                     },
                   },
                 },
@@ -125,8 +129,12 @@
                     all: {
                       $type: "AreaVisuals",
                       $id: "p1113",
+                      line_color: "black",
+                      line_alpha: 1.0,
                       fill_color: "white",
+                      fill_alpha: 1.0,
                       hover_fill_color: "lightgray",
+                      hover_fill_alpha: 1.0,
                     },
                   },
                 },
@@ -172,8 +180,12 @@
                     all: {
                       $type: "AreaVisuals",
                       $id: "p1124",
+                      line_color: "black",
+                      line_alpha: 1.0,
                       fill_color: "white",
+                      fill_alpha: 1.0,
                       hover_fill_color: "lightgray",
+                      hover_fill_alpha: 1.0,
                     },
                   },
                 },
@@ -268,9 +280,25 @@
                     type: "value",
                     value: "#1f77b4",
                   },
+                  line_alpha: {
+                    type: "value",
+                    value: 1.0,
+                  },
                   fill_color: {
                     type: "field",
                     field: "fill_color",
+                  },
+                  fill_alpha: {
+                    type: "value",
+                    value: 1.0,
+                  },
+                  hatch_color: {
+                    type: "value",
+                    value: "black",
+                  },
+                  hatch_alpha: {
+                    type: "value",
+                    value: 1.0,
                   },
                 },
                 nonselection_glyph: {
@@ -303,6 +331,10 @@
                   fill_alpha: {
                     type: "value",
                     value: 0.1,
+                  },
+                  hatch_color: {
+                    type: "value",
+                    value: "black",
                   },
                   hatch_alpha: {
                     type: "value",
@@ -339,6 +371,10 @@
                   fill_alpha: {
                     type: "value",
                     value: 0.2,
+                  },
+                  hatch_color: {
+                    type: "value",
+                    value: "black",
                   },
                   hatch_alpha: {
                     type: "value",
@@ -522,9 +558,25 @@
                     type: "value",
                     value: "#1f77b4",
                   },
+                  line_alpha: {
+                    type: "value",
+                    value: 1.0,
+                  },
                   fill_color: {
                     type: "field",
                     field: "fill_color",
+                  },
+                  fill_alpha: {
+                    type: "value",
+                    value: 1.0,
+                  },
+                  hatch_color: {
+                    type: "value",
+                    value: "black",
+                  },
+                  hatch_alpha: {
+                    type: "value",
+                    value: 1.0,
                   },
                 },
                 nonselection_glyph: {
@@ -557,6 +609,10 @@
                   fill_alpha: {
                     type: "value",
                     value: 0.1,
+                  },
+                  hatch_color: {
+                    type: "value",
+                    value: "black",
                   },
                   hatch_alpha: {
                     type: "value",
@@ -593,6 +649,10 @@
                   fill_alpha: {
                     type: "value",
                     value: 0.2,
+                  },
+                  hatch_color: {
+                    type: "value",
+                    value: "black",
                   },
                   hatch_alpha: {
                     type: "value",
@@ -776,9 +836,25 @@
                     type: "value",
                     value: "#1f77b4",
                   },
+                  line_alpha: {
+                    type: "value",
+                    value: 1.0,
+                  },
                   fill_color: {
                     type: "field",
                     field: "fill_color",
+                  },
+                  fill_alpha: {
+                    type: "value",
+                    value: 1.0,
+                  },
+                  hatch_color: {
+                    type: "value",
+                    value: "black",
+                  },
+                  hatch_alpha: {
+                    type: "value",
+                    value: 1.0,
                   },
                 },
                 nonselection_glyph: {
@@ -811,6 +887,10 @@
                   fill_alpha: {
                     type: "value",
                     value: 0.1,
+                  },
+                  hatch_color: {
+                    type: "value",
+                    value: "black",
                   },
                   hatch_alpha: {
                     type: "value",
@@ -847,6 +927,10 @@
                   fill_alpha: {
                     type: "value",
                     value: 0.2,
+                  },
+                  hatch_color: {
+                    type: "value",
+                    value: "black",
                   },
                   hatch_alpha: {
                     type: "value",

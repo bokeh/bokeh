@@ -58,6 +58,16 @@ export function use_theme(theme: Theme | null = null): void {
   global_theme = theme
 }
 
+export function with_theme<T>(theme: Theme, fn: () => T): T {
+  const previous = global_theme
+  global_theme = theme
+  try {
+    return fn()
+  } finally {
+    global_theme = previous
+  }
+}
+
 //
 // Property base class
 //
@@ -186,11 +196,12 @@ export abstract class Property<T = unknown> {
           if (value !== undefined) {
             attr_value = value
             themed = true
+            this._initial_theme = true
           }
         }
 
         if (!themed) {
-          attr_value = this.default_value(this.obj)
+          attr_value = this._default_for_instance()
         }
       }
     }
@@ -244,6 +255,39 @@ export abstract class Property<T = unknown> {
   private _dirty: boolean = false
   get dirty(): boolean {
     return this._dirty
+  }
+
+  private _unthemed_value: T | Unset = unset
+  private _has_unthemed_value: boolean = false
+  private _initial_theme: boolean = false
+
+  private _default_for_instance(): T | Unset {
+    const value = this.obj.instance_default(this.attr)
+    return value === unset ? this.default_value(this.obj) : value as T
+  }
+
+  set_theme_value(value: T | undefined): boolean {
+    if (this._dirty) {
+      return false
+    }
+    if (!this._has_unthemed_value) {
+      if (value === undefined && !this._initial_theme) {
+        return false
+      }
+      if (!this._initial_theme || value === undefined) {
+        this._unthemed_value = this._initial_theme ? this._default_for_instance() : this._value
+        this._has_unthemed_value = true
+      }
+    }
+    const next = value === undefined ? this._unthemed_value : value
+    if (next === unset) {
+      throw new UnsetValueError(`applying theme would unset ${this}`)
+    }
+    if (Object.is(this._value, next)) {
+      return false
+    }
+    this._update(next)
+    return true
   }
 
   readonly may_have_refs: boolean

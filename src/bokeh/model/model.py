@@ -377,6 +377,13 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
 
     """)
 
+    theme_role = Nullable(String, help="""
+    A semantic role used to select model-specific defaults from a theme's
+    ``roles`` section. Models may share a role, and this value is independent
+    of ``name``, which identifies models in document queries.
+
+    """)
+
     user_data = Nullable(Instance("bokeh.model.DataModel"), help="""
     Optional user-supplied data associated with this model. The data model
     travels with this model when it is included in a document.
@@ -999,7 +1006,9 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
     def _create_model_changed_event(self, document: Document, attr: str, new: Any,
             setter: Setter | None = None, callback_invoker: Invoker | None = None) -> ModelChangedEvent:
         from ..document.events import ModelChangedEvent
-        return ModelChangedEvent(document, self, attr, new, setter, callback_invoker, self._callback_policy_for_change(attr))
+        return ModelChangedEvent(document, self, attr, new, setter, callback_invoker,
+                                 self._callback_policy_for_change(attr),
+                                 themed=document.applying_theme and attr not in self._property_values)
 
     def trigger(self, attr: str, old: Any, new: Any,
             hint: DocumentPatchedEvent | None = None) -> None:

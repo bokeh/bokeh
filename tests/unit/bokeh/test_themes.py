@@ -22,9 +22,10 @@ from bokeh.core.properties import Int, String
 from bokeh.core.property_mixins import FillProps, LineProps, TextProps
 from bokeh.document import Document
 from bokeh.model import Model
+from bokeh.util.warnings import BokehUserWarning
 
 # Module under test
-from bokeh.themes import Theme, built_in_themes, DARK_MINIMAL, LIGHT_MINIMAL # isort:skip
+from bokeh.themes import Theme, built_in_themes, MINIMAL # isort:skip
 
 #-----------------------------------------------------------------------------
 # Setup
@@ -39,6 +40,7 @@ class SomeModel(Model):
 
 class ThemedModel(Model):
     number = Int(42)
+    line_width = Int(default=42)
     string = String("hello")
 
 class SubOfThemedModel(ThemedModel):
@@ -60,7 +62,7 @@ class TestThemes:
         from bokeh.plotting import figure
 
         theme = built_in_themes[name]
-        values = theme._json.get("attrs", {}).get("Plot", {})
+        values = theme.json.get("variants", {}).get(theme.canonical_scheme, theme.json).get("attrs", {}).get("Plot", {})
         assert set(values) <= set(Plot.properties())
         p = figure()
         mapping = p.coordinate_system
@@ -86,6 +88,60 @@ class TestThemes:
         # create and apply empty theme with no exception thrown
         theme = Theme(json=dict())
         theme.apply_to_model(ThemedModel())
+
+    def test_variant_light_is_python_default(self) -> None:
+        theme = Theme(json={
+            "attrs": {"ThemedModel": {"line_width": 10}},
+            "variants": {
+                "light": {"attrs": {"ThemedModel": {"line_width": 20}}},
+                "dark": {"attrs": {"ThemedModel": {"line_width": 30}}},
+            },
+        })
+        model = ThemedModel()
+        theme.apply_to_model(model)
+        assert model.line_width == 20
+        model.line_width = 40
+        assert model.line_width == 40
+
+    def test_role_theme_defaults_keep_light_python_value(self) -> None:
+        theme = Theme(json={
+            "roles": {"volume-palette": {"line_width": 21}, "variance-palette": {"line_width": 42}},
+            "variants": {
+                "light": {"roles": {"volume-palette": {"line_width": 25}}},
+                "dark": {"roles": {"volume-palette": {"line_width": 85}}},
+            },
+        })
+        volume = ThemedModel(theme_role="volume-palette", name="volume-model")
+        variance = ThemedModel(theme_role="variance-palette")
+        named_only = ThemedModel(name="volume-palette")
+        theme.apply_to_model(volume)
+        theme.apply_to_model(variance)
+        theme.apply_to_model(named_only)
+        assert volume.line_width == 25
+        assert variance.line_width == 42
+        assert named_only.line_width == 42
+        variance.line_width = 50
+        theme.apply_to_model(variance)
+        assert variance.line_width == 50
+
+    def test_invalid_variant(self) -> None:
+        with pytest.raises(ValueError, match="variants must contain light, dark, light-high or dark-high"):
+            Theme(json={"variants": {"system": {"attrs": {}}}})
+        with pytest.raises(ValueError, match="document appearance selection cannot vary"):
+            Theme(json={"variants": {"dark": {"attrs": {"DocumentConfig": {"color_scheme": "light"}}}}})
+        with pytest.raises(ValueError, match="document appearance selection cannot vary"):
+            Theme(json={"variants": {"light-high": {"attrs": {"DocumentConfig": {"contrast": "high"}}}}})
+        with pytest.raises(ValueError, match="use light-high and dark-high under variants"):
+            Theme(json={"contrast": {"light": {}}})
+
+    @pytest.mark.parametrize("variants", [
+        {"light": {}, "dark": {"extends": "light"}},
+        {"dark-high": {"extends": "dark"}},
+        {"light-high": {"extends": "dark-high"}, "dark-high": {}},
+    ])
+    def test_invalid_variant_parent(self, variants) -> None:
+        with pytest.raises(ValueError, match="only higher-contrast variants can extend an existing light or dark variant"):
+            Theme(json={"variants": variants})
 
     def test_construct_no_json_or_filename(self) -> None:
         with pytest.raises(ValueError) as exc:
@@ -282,9 +338,7 @@ class TestThemes:
         else:
             raise RuntimeError("Could not find class for " + model_name)
 
-    def test_default_theme_is_empty(self) -> None:
-        # this is kind of a silly test once we fix default.yaml to be empty :-)
-        # the point is to list all the things to fix.
+    def test_default_theme_uses_model_defaults_for_light(self) -> None:
         doc = Document()
 
         # before each assertion, we print out why it's going to fail.
@@ -300,20 +354,158 @@ class TestThemes:
 
         self._compare_dict_to_model_class_defaults(doc.theme._line_defaults, LineProps)
         assert 0 == len(doc.theme._line_defaults)
+        assert doc.theme.json["variants"]["light"]["attrs"] == {}
+        assert doc.theme.json["variants"]["dark"]["attrs"]["Plot"]["background_fill_color"] == "#242b34"
+        assert built_in_themes["default_dark"].json["attrs"]["Plot"]["background_fill_color"] == "#20262b"
+        assert Document.from_json(doc.to_json()).theme.json["variants"]["dark"] == doc.theme.json["variants"]["dark"]
+
+    @pytest.mark.parametrize(("name", "scheme"), [
+        ("default", "auto"),
+        ("minimal", "auto"),
+        ("caliber", "auto"),
+        ("carbon", "auto"),
+        ("contrast", "light"),
+        ("dark_minimal", "dark"),
+        ("default_dark", "dark"),
+        ("default_light", "light"),
+        ("light_minimal", "light"),
+        ("night_sky", "dark"),
+        ("plum", "auto"),
+    ])
+    def test_builtin_theme_selects_matching_color_scheme(self, name: str, scheme: str) -> None:
+        theme = built_in_themes[name]
+        doc = Document(theme=theme)
+        assert doc.config.color_scheme == scheme
+        assert Document.from_json(doc.to_json()).config.color_scheme == scheme
+
+        explicit = Document()
+        explicit_scheme = "dark" if scheme == "light" else "light"
+        explicit.config.color_scheme = explicit_scheme
+        explicit.theme = theme
+        assert explicit.config.color_scheme == explicit_scheme
+
+    @pytest.mark.parametrize("name", ["default", "minimal", "caliber", "carbon", "plum"])
+    def test_builtin_family_has_four_appearances(self, name: str) -> None:
+        theme = built_in_themes[name]
+        variants = theme.json["variants"]
+        assert set(variants) == {"light", "dark", "light-high", "dark-high"}
+        assert variants["light-high"]["extends"] == "light"
+        assert variants["dark-high"]["extends"] == "dark"
+        for layer in variants.values():
+            assert "roles" not in layer
+            assert "series_palette" not in layer
+        doc = Document(theme=theme)
+        assert doc.config.color_scheme == "auto"
+        assert theme.canonical_scheme == "light"
+        assert doc.config.contrast == "auto"
+        copy = Document.from_json(doc.to_json())
+        assert copy.theme.json["variants"] == variants
+        assert copy.config.contrast == "auto"
+
+    def test_python_read_stays_at_standard_light_with_high_contrast_selected(self) -> None:
+        from bokeh.plotting import figure
+
+        plot = figure()
+        doc = Document(theme=built_in_themes["default"])
+        doc.add_root(plot)
+        doc.config.color_scheme = "dark"
+        doc.config.contrast = "high"
+        assert plot.background_fill_color == "#ffffff"
+
+    def test_legacy_contrast_name_keeps_fixed_appearance(self) -> None:
+        doc = Document(theme=built_in_themes["contrast"])
+        assert doc.config.color_scheme == "light"
+        assert doc.config.contrast == "auto"
+        assert doc.theme.json["attrs"]["Plot"]["background_fill_color"] == "#000000"
+
+    def test_legacy_night_sky_keeps_original_dark_paint(self) -> None:
+        theme = built_in_themes["night_sky"]
+        assert theme.is_legacy
+        assert theme.json["attrs"]["Plot"]["background_fill_color"] == "#2C001E"
+        assert built_in_themes["plum"].json["variants"]["dark"]["attrs"]["Plot"]["background_fill_color"] == "#2C001E"
+
+    def test_builtin_theme_registry_matches_bokehjs(self) -> None:
+        from tools.scripts.generate_themes import TARGET, generate
+
+        assert TARGET.read_text() == generate()
+
+    def test_adaptive_themes_warn_for_python_only_class_names(self) -> None:
+        with pytest.warns(BokehUserWarning, match="LineGlyph.*only exists in Python"):
+            Theme(json={"variants": {"dark": {"attrs": {"LineGlyph": {"line_color": "white"}}}}})
+
+    @pytest.mark.parametrize("level", ["normal", "high"])
+    @pytest.mark.parametrize("scheme", ["light", "dark"])
+    @pytest.mark.parametrize("name", ["default", "minimal", "caliber", "carbon", "plum"])
+    def test_preset_plot_contrast(self, name: str, scheme: str, level: str) -> None:
+        from bokeh.models import LinearAxis, XYPlot
+
+        def luminance(color: str) -> float:
+            channels = [int(color[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+            linear = [value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055)**2.4 for value in channels]
+            return sum(value * weight for value, weight in zip(linear, (0.2126, 0.7152, 0.0722)))
+
+        def contrast(first: str, second: str) -> float:
+            light, dark = sorted(map(luminance, (first, second)), reverse=True)
+            return (light + 0.05) / (dark + 0.05)
+
+        definition = built_in_themes[name].json
+        variants = definition["variants"]
+        layers = [definition["attrs"], variants[scheme]["attrs"]]
+        if level == "high":
+            layer = variants[f"{scheme}-high"]
+            layers.append(layer["attrs"])
+            tokens = layer["tokens"]
+            assert contrast(tokens["surface"], tokens["focus"]) >= 3
+            assert contrast(tokens["accent"], tokens["accent-text"]) >= 7
+            assert contrast(tokens["active-surface"], tokens["active-text"]) >= 7
+            for status in ("success", "warning", "error", "info"):
+                assert contrast(tokens[status], tokens[f"{status}-text"]) >= 7
+
+        def resolved(model: str, prop: str, fallback: str) -> str:
+            color = next((attrs[model][prop] for attrs in reversed(layers) if prop in attrs.get(model, {})), fallback)
+            return {"black": "#000000", "white": "#ffffff"}.get(color, color)
+
+        axis = LinearAxis()
+        surface = resolved("Plot", "background_fill_color", XYPlot().background_fill_color)
+        assert contrast(surface, resolved("Axis", "major_label_text_color", axis.major_label_text_color)) >= (7 if level == "high" else 4.5)
+        assert contrast(surface, resolved("Axis", "axis_line_color", axis.axis_line_color)) >= 3
+        assert contrast(surface, resolved("Axis", "major_tick_line_color", axis.major_tick_line_color)) >= 3
+
+    def test_roles_supply_required_mapper_palettes_at_attachment(self) -> None:
+        from bokeh.models import ColorBar, LinearColorMapper
+        from bokeh.palettes import RdBu5, Viridis5
+        from bokeh.plotting import figure
+
+        plot = figure()
+        load = LinearColorMapper(theme_role="sequential", low=0, high=1)
+        risk = LinearColorMapper(theme_role="diverging", low=0, high=1)
+        bars = [ColorBar(color_mapper=mapper) for mapper in (load, risk)]
+        for bar in bars:
+            plot.add_layout(bar, "right")
+        theme = Theme(json={
+            **built_in_themes["caliber"].json,
+            "roles": {"sequential": {"palette": Viridis5}, "diverging": {"palette": RdBu5}},
+        })
+        doc = Document(theme=theme)
+        doc.add_root(plot)
+
+        assert load.palette != risk.palette
+        assert bars[0].color_mapper.palette == load.palette
+        assert bars[1].color_mapper.palette == risk.palette
 
     def test_setting_built_in_theme_obj(self) -> None:
         obj = SomeModel()
         doc = Document()
         doc.add_root(obj)
-        doc.theme = built_in_themes[LIGHT_MINIMAL]
-        assert "#5B5B5B" == doc.theme._json['attrs']['BaseColorBar']['title_text_color']
+        doc.theme = built_in_themes[MINIMAL]
+        assert "#5B5B5B" == doc.theme.json['variants']['light']['attrs']['BaseColorBar']['title_text_color']
 
     def test_setting_built_in_theme_str(self) -> None:
         obj = SomeModel()
         doc = Document()
         doc.add_root(obj)
-        doc.theme = DARK_MINIMAL
-        assert "#20262B" == doc.theme._json['attrs']['Plot']['background_fill_color']
+        doc.theme = MINIMAL
+        assert "#20262B" == doc.theme.json['variants']['dark']['attrs']['Plot']['background_fill_color']
 
     def test_setting_built_in_theme_missing(self) -> None:
         obj = SomeModel()

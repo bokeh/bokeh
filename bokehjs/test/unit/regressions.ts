@@ -872,13 +872,14 @@ describe("Bug", () => {
       const obj = ModelWithUnsetReadonly.create()
       const doc = new Document()
       doc.add_root(obj)
-      expect(doc.to_json()).to.be.equal({
+      expect(doc.to_json(true)).to.be.equal({
         version,
         title: "Bokeh Application",
         config: {
           $type: "DocumentConfig",
           $id: doc.config.id,
           name: null,
+          theme_role: null,
           _js_property_callbacks: {type: "map"},
           _js_property_callback_policies: {type: "map"},
           _js_event_callbacks: {type: "map"},
@@ -893,6 +894,7 @@ describe("Bug", () => {
             $type: "Notifications",
             $id: doc.config.notifications!.id,
             name: null,
+            theme_role: null,
             _js_property_callbacks: {type: "map"},
             _js_property_callback_policies: {type: "map"},
             _js_event_callbacks: {type: "map"},
@@ -911,11 +913,13 @@ describe("Bug", () => {
             context_menu: null,
           },
           color_scheme: "auto",
+          contrast: "auto",
         },
         roots: [{
           $type: "ModelWithUnsetReadonly",
           $id: obj.id,
           name: null,
+          theme_role: null,
           _js_property_callbacks: {type: "map"},
           _js_property_callback_policies: {type: "map"},
           _js_event_callbacks: {type: "map"},

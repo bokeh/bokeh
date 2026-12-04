@@ -5,15 +5,19 @@ import * as sinon from "sinon"
 
 import type {DocJson, Patch} from "@bokehjs/document"
 import {Document, DEFAULT_TITLE, documents} from "@bokehjs/document"
+import {DocumentTheme} from "@bokehjs/document/theme"
 import * as ev from "@bokehjs/document/events"
 import {version as js_version} from "@bokehjs/version"
-import {register_models} from "@bokehjs/base"
+import {default_resolver, register_models} from "@bokehjs/base"
+import {ModelResolver} from "@bokehjs/core/resolvers"
 import type {HasProps} from "@bokehjs/core/has_props"
 import type {Data} from "@bokehjs/core/types"
 import {Model} from "@bokehjs/model"
 import * as logging from "@bokehjs/core/logging"
 import type * as p from "@bokehjs/core/properties"
-import {ColumnDataSource} from "@bokehjs/models"
+import {with_theme} from "@bokehjs/core/properties"
+import {ColumnDataSource, LinearAxis} from "@bokehjs/models"
+import {Figure} from "@bokehjs/models/plots/figure"
 import {DocumentReady} from "@bokehjs/core/bokeh_events"
 import {Slice} from "@bokehjs/core/util/slice"
 import {unique_id} from "@bokehjs/core/util/string"
@@ -24,6 +28,7 @@ namespace AnotherModel {
   export type Attrs = p.AttrsOf<Props>
   export type Props = Model.Props & {
     bar: p.Property<number>
+    line_width: p.Property<number>
   }
 }
 
@@ -39,11 +44,31 @@ class AnotherModel extends Model {
   static {
     this.define<AnotherModel.Props>(({Float}) => ({
       bar: [ Float, 1 ],
+      line_width: [Float, 1],
     }))
   }
 }
 
 register_models({AnotherModel})
+
+namespace RequiredThemeModel {
+  export type Attrs = p.AttrsOf<Props>
+  export type Props = Model.Props & {
+    line_color: p.Property<string>
+  }
+}
+
+interface RequiredThemeModel extends RequiredThemeModel.Attrs {}
+
+class RequiredThemeModel extends Model {
+  declare properties: RequiredThemeModel.Props
+
+  static {
+    this.define<RequiredThemeModel.Props>(({Str}) => ({
+      line_color: [Str],
+    }))
+  }
+}
 
 namespace SomeModel {
   export type Attrs = p.AttrsOf<Props>
@@ -160,6 +185,235 @@ describe("Document", () => {
     expect(doc.roots().length).to.be.equal(1)
     expect(doc.all_models.size).to.be.equal(4)
     expect(doc.all_models).to.be.equal(new Set([root, child, doc.config, doc.config.notifications!]))
+  })
+
+  it("resolves document theme variants without making defaults explicit", () => {
+    const plot = Figure.create()
+    const doc = new Document({roots: [plot]})
+    doc.theme = new DocumentTheme({
+      attrs: {Plot: {background_fill_color: "#eeeeee"}},
+      variants: {
+        light: {attrs: {Plot: {background_fill_color: "#fefefe"}}},
+        dark: {attrs: {Plot: {background_fill_color: "#111111"}}},
+      },
+    })
+    doc.config.color_scheme = "dark"
+    expect(plot.background_fill_color).to.be.equal("#111111")
+    expect(plot.properties.background_fill_color.dirty).to.be.false
+
+    const json = doc.to_json()
+    expect(json.theme?.variants?.dark?.attrs?.Plot.background_fill_color).to.be.equal("#111111")
+    const copy = Document.from_json(json)
+    const copied_plot = copy.roots()[0] as Figure
+    expect(copied_plot.background_fill_color).to.be.equal("#111111")
+    expect(copied_plot.properties.background_fill_color.dirty).to.be.false
+
+    copy.config.color_scheme = "light"
+    copy.config.contrast = "high"
+    expect(copied_plot.background_fill_color).to.be.equal("#fefefe")
+    copied_plot.background_fill_color = "#123456"
+    copy.config.color_scheme = "dark"
+    expect(copied_plot.background_fill_color).to.be.equal("#123456")
+  })
+
+  it("uses theme roles for instances of the same class", () => {
+    const volume = AnotherModel.create({theme_role: "volume-palette", name: "volume-model"})
+    const variance = AnotherModel.create({theme_role: "variance-palette"})
+    const named_only = AnotherModel.create({name: "volume-palette"})
+    const doc = new Document({roots: [volume, variance, named_only]})
+    doc.theme = new DocumentTheme({
+      roles: {"volume-palette": {line_width: 21}, "variance-palette": {line_width: 42}},
+      variants: {
+        light: {roles: {"volume-palette": {line_width: 25}}},
+        dark: {roles: {"volume-palette": {line_width: 85}, "variance-palette": {line_width: 90}}},
+      },
+    })
+    expect(volume.line_width).to.be.equal(25)
+    expect(variance.line_width).to.be.equal(42)
+    expect(named_only.line_width).to.be.equal(1)
+    doc.config.color_scheme = "dark"
+    expect(volume.line_width).to.be.equal(85)
+    expect(variance.line_width).to.be.equal(90)
+    variance.line_width = 50
+    doc.config.color_scheme = "light"
+    expect(volume.line_width).to.be.equal(25)
+    expect(variance.line_width).to.be.equal(50)
+  })
+
+  it("selects contrast independently of light and dark", () => {
+    const axis = LinearAxis.create()
+    const plot = Figure.create({below: [axis]})
+    const doc = new Document({roots: [plot]})
+    doc.theme = new DocumentTheme({
+      attrs: {Axis: {major_tick_in: 3, major_tick_out: 9}},
+      variants: {
+        light: {attrs: {Plot: {background_fill_color: "#fefefe"}}},
+        dark: {attrs: {Plot: {background_fill_color: "#20262b", border_fill_color: "#161a24"}}},
+        "light-high": {extends: "light", attrs: {Plot: {background_fill_color: "#ffffff"}}},
+        "dark-high": {extends: "dark", attrs: {Plot: {background_fill_color: "#000000"}}},
+      },
+    })
+    expect(plot.background_fill_color).to.be.equal("#fefefe")
+    expect(axis.major_tick_in).to.be.equal(3)
+    doc.config.contrast = "high"
+    expect(plot.background_fill_color).to.be.equal("#ffffff")
+    doc.config.color_scheme = "dark"
+    expect(plot.background_fill_color).to.be.equal("#000000")
+    expect(plot.border_fill_color).to.be.equal("#161a24")
+    expect(axis.major_tick_in).to.be.equal(3)
+    expect(axis.major_tick_out).to.be.equal(9)
+    doc.config.contrast = "normal"
+    expect(plot.background_fill_color).to.be.equal("#20262b")
+    plot.background_fill_color = "#123456"
+    doc.config.contrast = "high"
+    expect(plot.background_fill_color).to.be.equal("#123456")
+    const copy = Document.from_json(doc.to_json())
+    expect(copy.config.contrast).to.be.equal("high")
+    expect(copy.theme.json.variants?.["dark-high"]?.extends).to.be.equal("dark")
+    expect(copy.theme.json.variants?.["dark-high"]?.attrs?.Plot.background_fill_color).to.be.equal("#000000")
+  })
+
+  it("uses the declared parent for variant properties, roles, and tokens", () => {
+    const plot = Figure.create({theme_role: "chart"})
+    const theme = new DocumentTheme({
+      attrs: {Plot: {border_fill_color: "#cccccc"}},
+      variants: {
+        light: {attrs: {Plot: {border_fill_color: "#eeeeee"}}, roles: {chart: {outline_line_color: "#333333"}}, tokens: {"muted-text": "#444444"}},
+        dark: {attrs: {Plot: {border_fill_color: "#222222"}}},
+        "dark-high": {extends: "light", attrs: {Plot: {background_fill_color: "#000000"}}},
+        "light-high": {attrs: {Plot: {background_fill_color: "#ffffff"}}},
+      },
+    })
+    const doc = new Document({roots: [plot], theme})
+    doc.config.color_scheme = "dark"
+    doc.config.contrast = "high"
+    expect(plot.border_fill_color).to.be.equal("#eeeeee")
+    expect(plot.outline_line_color).to.be.equal("#333333")
+    expect(theme.tokens(doc.appearance)["muted-text"]).to.be.equal("#444444")
+
+    doc.config.color_scheme = "light"
+    expect(plot.border_fill_color).to.be.equal("#cccccc")
+    expect(theme.tokens(doc.appearance)["muted-text"]).to.be.undefined
+  })
+
+  it("rejects inheritance on ordinary variants and missing parents", () => {
+    const message = "only higher-contrast variants can extend an existing light or dark variant"
+    expect(() => new DocumentTheme({variants: {light: {}, dark: {extends: "light"}}})).to.throw(Error, message)
+    expect(() => new DocumentTheme({variants: {"dark-high": {extends: "dark"}}})).to.throw(Error, message)
+  })
+
+  it("applies a role default when constructing a model under a theme", () => {
+    const theme = new DocumentTheme({roles: {"volume-role": {bar: 27}}})
+    const model = with_theme(theme, () => AnotherModel.create({theme_role: "volume-role"}))
+    expect(model.bar).to.be.equal(27)
+    expect(model.properties.bar.dirty).to.be.false
+  })
+
+  it("uses a dark plot palette for the default theme", () => {
+    const plot = Figure.create()
+    const doc = new Document({roots: [plot]})
+    doc.config.color_scheme = "dark"
+    expect(plot.background_fill_color).to.be.equal("#242b34")
+    doc.config.color_scheme = "light"
+    expect(plot.background_fill_color).to.be.equal("#ffffff")
+  })
+
+  it("lets the browser choose the scheme for each built-in theme family", () => {
+    const system_scheme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
+    for (const theme of ["default", "minimal", "caliber", "carbon", "plum"] as const) {
+      const doc = new Document({theme})
+      expect(doc.config.color_scheme).to.be.equal("auto")
+      expect(doc.appearance.color_scheme).to.be.equal(system_scheme)
+      doc.config.color_scheme = system_scheme == "dark" ? "light" : "dark"
+      expect(doc.appearance.color_scheme).to.be.equal(doc.config.color_scheme)
+      doc.destroy()
+    }
+  })
+
+  it("keeps legacy plot colors under either browser scheme", () => {
+    const axis = LinearAxis.create()
+    const plot = Figure.create({below: [axis]})
+    const doc = new Document({roots: [plot], theme: new DocumentTheme({attrs: {figure: {background_fill_color: "white"}}})})
+    const default_labels = axis.major_label_text_color
+    doc.config.color_scheme = "dark"
+    doc.config.contrast = "high"
+    expect(plot.background_fill_color).to.be.equal("white")
+    expect(axis.major_label_text_color).to.be.equal(default_labels)
+  })
+
+  it("constructs document configuration from a common theme value", () => {
+    const doc = Document.from_json({
+      version: js_version,
+      theme: {attrs: {DocumentConfig: {color_scheme: "dark"}}},
+      config: {$type: "DocumentConfig", $id: "themed-config"},
+      roots: [],
+    })
+    expect(doc.config.color_scheme).to.be.equal("dark")
+  })
+
+  it("applies a changed theme to document configuration", () => {
+    const doc = new Document()
+    doc.theme = new DocumentTheme({attrs: {DocumentConfig: {color_scheme: "dark"}}})
+    expect(doc.config.color_scheme).to.be.equal("dark")
+    doc.config.color_scheme = "light"
+    doc.theme = new DocumentTheme({attrs: {DocumentConfig: {color_scheme: "dark"}}})
+    expect(doc.config.color_scheme).to.be.equal("light")
+  })
+
+  it("constructs a model whose required value comes from a theme variant", () => {
+    const model = RequiredThemeModel.create()
+    const doc = new Document({roots: [model]})
+    doc.theme = new DocumentTheme({variants: {
+      light: {attrs: {RequiredThemeModel: {line_color: "light"}}},
+      dark: {attrs: {RequiredThemeModel: {line_color: "dark"}}},
+    }})
+    doc.config.color_scheme = "dark"
+    const copy = Document.from_json(doc.to_json(), {resolver: new ModelResolver(default_resolver, [RequiredThemeModel])})
+    const copied_model = copy.roots()[0] as RequiredThemeModel
+    expect(copied_model.line_color).to.be.equal("dark")
+    expect(copied_model.properties.line_color.dirty).to.be.false
+    copy.config.color_scheme = "light"
+    expect(copied_model.line_color).to.be.equal("light")
+  })
+
+  it("constructs a required themed value when a server patch adds a root", () => {
+    const doc = new Document({resolver: new ModelResolver(default_resolver, [RequiredThemeModel])})
+    doc.config.color_scheme = "dark"
+    doc.apply_json_patch({events: [
+      {kind: "ThemeChanged", theme: {variants: {dark: {attrs: {RequiredThemeModel: {line_color: "dark"}}}}}},
+      {kind: "RootAdded", model: {$type: "RequiredThemeModel", $id: "required-theme-root"}},
+    ]})
+    expect((doc.roots()[0] as RequiredThemeModel).line_color).to.be.equal("dark")
+  })
+
+  it("applies server theme patches without freezing themed values", () => {
+    const plot = Figure.create()
+    const doc = new Document({roots: [plot]})
+    doc.config.color_scheme = "dark"
+    doc.apply_json_patch({events: [
+      {kind: "ThemeChanged", theme: {variants: {dark: {attrs: {Plot: {background_fill_color: "#111111"}}}}}},
+      {kind: "ModelChanged", model: plot.ref(), attr: "background_fill_color", new: "#ffffff", themed: true},
+    ]})
+    expect(plot.background_fill_color).to.be.equal("#111111")
+    expect(plot.properties.background_fill_color.dirty).to.be.false
+  })
+
+  it("synchronizes a client theme change as a document patch", () => {
+    const plot = Figure.create()
+    const doc = new Document({roots: [plot]})
+    const peer = Document.from_json(doc.to_json())
+    const events: ev.DocumentChangedEvent[] = []
+    doc.on_change((event) => {
+      if (event instanceof ev.DocumentChangedEvent) {
+        events.push(event)
+      }
+    })
+    doc.theme = new DocumentTheme({variants: {dark: {attrs: {Plot: {background_fill_color: "#112233"}}}}})
+    expect(events.length).to.be.equal(1)
+    expect(events[0]).to.be.instanceof(ev.ThemeChangedEvent)
+    peer.apply_json_patch(doc.create_json_patch(events))
+    peer.config.color_scheme = "dark"
+    expect((peer.roots()[0] as Figure).background_fill_color).to.be.equal("#112233")
   })
 
   it("has working add_root", () => {

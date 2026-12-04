@@ -100,6 +100,7 @@ from typing import (
     overload,
 )
 
+from ..appearance import can_pin_default
 from .exceptions import PropertyError
 from .singletons import OldValueUnavailable, Undefined
 from .wrappers import PropertyValueColumnData, PropertyValueContainer
@@ -488,7 +489,12 @@ class PropertyDescriptor[GetType, SetType = GetType]:
             object
 
         """
-        return self.property.themed_default(obj.__class__, self.name, obj.themed_values())
+        themed_values = obj.themed_values()
+        if themed_values is None or self.name not in themed_values:
+            generated = obj.instance_default(self.name, Undefined)
+            if generated is not Undefined:
+                return self.property.prepare_value(obj.__class__, self.name, generated)
+        return self.property.themed_default(obj.__class__, self.name, themed_values)
 
     def get_value(self, obj: HasProps) -> Any:
         """ Produce the value used for serialization.
@@ -594,7 +600,8 @@ class PropertyDescriptor[GetType, SetType = GetType]:
     def _effective_raw_default(self, obj: HasProps, themed_values: dict[str, Any] | None) -> Any:
         if themed_values is not None and self.name in themed_values:
             return themed_values[self.name]
-        return cast(_HasOverriddenDefaults, obj)._overridden_defaults().get(self.name, self.property._default)
+        fallback = cast(_HasOverriddenDefaults, obj)._overridden_defaults().get(self.name, self.property._default)
+        return obj.instance_default(self.name, fallback)
 
     def default_is_unset(self, obj: HasProps, themed_values: dict[str, Any] | None = None) -> bool:
         if themed_values is None:
@@ -610,7 +617,8 @@ class PropertyDescriptor[GetType, SetType = GetType]:
 
         themed_values = obj.themed_values()
         if themed_values is not None and self.name in themed_values:
-            return True
+            document = getattr(obj, 'document', None)
+            return document is None or document.theme.is_legacy
 
         default = self._effective_raw_default(obj, None)
         return callable(default) or _value_has_ref(default)
@@ -730,17 +738,17 @@ class PropertyDescriptor[GetType, SetType = GetType]:
         # Normally we want a "no-op" if the new value and old value are identical
         # but some hinted events are in-place. This check will allow those cases
         # to continue on to the notification machinery
-        if self.property.matches(value, old) and (hint is None):
-            return
-
         was_set = self.name in obj._property_values
+        pinning_default = not was_set and can_pin_default(self.name)
+        if self.property.matches(value, old) and hint is None and not pinning_default:
+            return
 
         # "old" is the logical old value, but it may not be the actual current
         # attribute value if our value was mutated behind our back and we got
         # _notify_mutated.
         old_attr_value = obj._property_values[self.name] if was_set else old
 
-        if old_attr_value is not value:
+        if old_attr_value is not value or pinning_default:
             if isinstance(old_attr_value, PropertyValueContainer):
                 old_attr_value._unregister_owner(obj, self)
             self._set_value(obj, value)

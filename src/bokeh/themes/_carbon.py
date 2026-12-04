@@ -7,7 +7,7 @@
 
 json = {
     "attrs": {
-        "figure": {
+        "Plot": {
             "background_fill_color": "#1b1e23",
             "border_fill_color": "#1b1e23",
             "outline_line_alpha": 0,
@@ -18,11 +18,11 @@ json = {
         },
         "Axis": {
             # tick color and alpha
-            "major_tick_line_color": "#4d4f51",
+            "major_tick_line_color": "#686c71",
             "minor_tick_line_alpha": 0,
             # tick labels
             "major_label_text_font": "Courier New",
-            "major_label_text_color": "#808080",
+            "major_label_text_color": "#B9C4CC",
             "major_label_text_align": "left",
             "major_label_text_font_size": "0.95em",
             "major_label_text_font_style": "normal",
@@ -31,14 +31,14 @@ json = {
             "axis_label_text_font_style": "normal",
             "axis_label_text_font_size": "1.15em",
             "axis_label_text_color": "lightgrey",
-            "axis_line_color": "#4d4f51",
+            "axis_line_color": "#686c71",
         },
         "Legend": {
             "spacing": 8,
             "glyph_width": 15,
 
             "label_standoff": 8,
-            "label_text_color": "#808080",
+            "label_text_color": "#B9C4CC",
             "label_text_font": "Courier New",
             "label_text_font_size": "0.95em",
             "label_text_font_style": "bold",
@@ -54,7 +54,7 @@ json = {
             "title_text_font_size": "0.95em",
             "title_text_font_style": "normal",
             # tick labels
-            "major_label_text_color": "#808080",
+            "major_label_text_color": "#B9C4CC",
             "major_label_text_font": "Courier New",
             "major_label_text_font_size": "0.95em",
             "major_label_text_font_style": "normal",

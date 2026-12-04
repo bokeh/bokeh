@@ -71,6 +71,7 @@ from bokeh.document.events import (
     RootRemovedEvent,
     SessionCallbackAdded,
     SessionCallbackRemoved,
+    ThemeChangedEvent,
     TitleChangedEvent,
 )
 from bokeh.document.json import ModelChanged, PatchJson
@@ -86,6 +87,7 @@ from bokeh.models import (
 from bokeh.models.ui.notifications import Notifications
 from bokeh.protocol import patch_doc
 from bokeh.server.contexts import BokehSessionContext
+from bokeh.themes import Theme
 from bokeh.util.logconfig import basicConfig
 
 from _util_document import (
@@ -349,6 +351,27 @@ class TestDocument:
         assert copy.config.notifications is not None
         assert copy.config.notifications.document is copy
         assert copy.config.notifications.id in copy.models
+
+    def test_theme_change_patch_preserves_variant_and_default(self) -> None:
+        from bokeh.plotting import figure
+
+        source = document.Document()
+        source.add_root(figure())
+        target = document.Document.from_json(source.to_json())
+
+        events = []
+        source.on_change(events.append)
+        source.theme = Theme(json={
+            "attrs": {"Plot": {"outline_line_alpha": 0.7}},
+            "variants": {"dark": {"attrs": {"Plot": {"outline_line_alpha": 0.9}}}},
+        })
+
+        assert isinstance(events[0], ThemeChangedEvent)
+        assert any(isinstance(event, ModelChangedEvent) and event.themed for event in events)
+        target.apply_json_patch(patch_doc(events).content)
+        assert target.theme.json["variants"]["dark"]["attrs"]["Plot"]["outline_line_alpha"] == 0.9
+        assert target.roots[0].outline_line_alpha == 0.7
+        assert "outline_line_alpha" not in target.roots[0]._property_values
 
     def test_config_patch_preserves_setter(self) -> None:
         d = document.Document()

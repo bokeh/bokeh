@@ -7,6 +7,7 @@
 
 json = {
     "attrs": {
+        "DocumentConfig": {"color_scheme": "light"},
         "Plot": {
             "background_fill_color": "#000000",
             "border_fill_color": "#FFFFFF",

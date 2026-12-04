@@ -1,4 +1,5 @@
 import {logger} from "./logging"
+import {can_pin_default} from "./appearance"
 import type {View} from "./view"
 import type {Class} from "./class"
 import type {Attrs, Data, Dict} from "./types"
@@ -379,6 +380,10 @@ export abstract class HasProps extends Signalable() implements Equatable, Printa
     return attrs
   }
 
+  instance_default(_attr: string): unknown {
+    return p.unset
+  }
+
   [clone](cloner: Cloner): this {
     const attrs = new Map<string, unknown>()
     for (const prop of this) {
@@ -672,7 +677,7 @@ export abstract class HasProps extends Signalable() implements Equatable, Printa
     try {
       const cmp = new Comparator({no_fail: true})
       for (const [prop, value] of changes) {
-        if (check_eq === false || prop.is_unset || !cmp.eq(prop.get_value(), value)) {
+        if (check_eq === false || prop.is_unset || !cmp.eq(prop.get_value(), value) || (!prop.dirty && can_pin_default(prop.attr))) {
           prop.set_value(value)
           changed.add(prop)
         }

@@ -20,11 +20,14 @@ log = logging.getLogger(__name__)
 # Imports
 #-----------------------------------------------------------------------------
 
+from copy import deepcopy
 from typing import TYPE_CHECKING, Any, overload
 
 import yaml
 
+from ..core.appearance import is_paint_property
 from ..core.has_props import HasProps
+from ..util.warnings import BokehUserWarning, warn
 
 if TYPE_CHECKING:
     from ..core.types import PathLike
@@ -68,10 +71,8 @@ class Theme:
     The ``Theme`` class can be constructed either from a YAML file or from a
     JSON dict (but not both). Examples of both formats are shown below.
 
-    The plotting API defaults override some theme properties. Namely:
-    `fill_alpha`, `fill_color`, `line_alpha`, `line_color`, `text_alpha` and
-    `text_color`. Those properties should therefore be set explicitly when
-    using the plotting API.
+    Model values supplied by the author take precedence over themes.
+    Embedding applications can opt in to host CSS tokens separately.
 
     Args:
         filename (str, optional) : path to a YAML theme file
@@ -86,6 +87,22 @@ class Theme:
         Themes are specified by providing a top-level key ``attrs`` which
         has blocks for Model types to be themed. Each block has keys and
         values that specify the new property defaults for that type.
+
+        The optional ``variants`` key accepts ``light``, ``dark``,
+        ``light-high``, and ``dark-high`` layers. Each accepts the same
+        ``attrs``, ``line_defaults``, ``fill_defaults``, and ``text_defaults``
+        keys as the top level. Set ``extends`` on a higher-contrast variant
+        to inherit the defaults of an existing ``light`` or ``dark`` variant.
+        Without a higher-contrast variant, Bokeh uses the ordinary scheme.
+        A ``roles`` section in any layer can give a model with a matching
+        ``theme_role`` its own defaults. For example, two color mappers of the
+        same class can have different semantic palette roles.
+        Python property reads use the light layer. BokehJS selects a layer
+        using the document's color scheme and the browser preference.
+
+        An optional ``host`` section can bind model properties and named
+        renderers to CSS variables. This section has no effect on Python
+        property reads.
 
         Take note of the fact that YAML interprets the value `None` as
         a string, which is not usually what you want. To give `None` as a
@@ -143,6 +160,8 @@ class Theme:
     _text_defaults: dict[str, Any]
 
     _json: dict[str, Any]
+    _variants: dict[str, dict[str, Any]]
+    _host: dict[str, Any] | None
 
     @overload
     def __init__(self, filename: PathLike) -> None: ...
@@ -163,17 +182,36 @@ class Theme:
         if json is None:
             raise ValueError("Theme requires json or a filename to construct")
 
-        self._json = json
+        self._json = deepcopy(json)
 
-        if 'attrs' not in self._json:
-            self._json['attrs'] = {}
+        self._validate_layer(self._json)
+        if 'contrast' in self._json:
+            raise ValueError("theme problem: use light-high and dark-high under variants for higher contrast")
+        variants = self._json.get('variants', {})
+        if not isinstance(variants, dict):
+            raise ValueError("theme problem: variants should be a dictionary")
+        for name, layer in variants.items():
+            if name not in ('light', 'dark', 'light-high', 'dark-high') or not isinstance(layer, dict):
+                raise ValueError("theme problem: variants must contain light, dark, light-high or dark-high theme layers")
+            if 'extends' in layer:
+                parent = layer['extends']
+                if name in ('light', 'dark') or parent not in ('light', 'dark') or parent not in variants:
+                    raise ValueError("theme problem: only higher-contrast variants can extend an existing light or dark variant")
+            self._validate_layer(layer)
+            if {'color_scheme', 'contrast'} & layer['attrs'].get('DocumentConfig', {}).keys():
+                raise ValueError("theme problem: document appearance selection cannot vary by theme variant")
+            self._validate_paint(layer)
+        self._variants = variants
 
-        if not isinstance(self._json['attrs'], dict):
-            raise ValueError(f"theme problem: attrs field should be a dictionary of class names, not {self._json['attrs']!r}")
+        if 'host' in self._json:
+            raise ValueError("theme problem: configure host tokens at the embed or mount")
 
-        for key, value in self._json['attrs'].items():
-            if not isinstance(value, dict):
-                raise ValueError(f"theme problem: attrs.{key} should be a dictionary of properties, not {value!r}")
+        if not self.is_legacy:
+            python_only = {'ConnectedXYGlyph', 'FillGlyph', 'HatchGlyph', 'LineGlyph', 'TextGlyph'}
+            for layer in (self._json, *variants.values()):
+                for name in sorted(python_only.intersection(layer['attrs'])):
+                    warn(f"The {name!r} theme class only exists in Python. Use a concrete glyph class "
+                         "or the shared glyph default sections for browser appearance.", BokehUserWarning)
 
         self._line_defaults = self._json.get('line_defaults', _empty_dict)
         self._fill_defaults = self._json.get('fill_defaults', _empty_dict)
@@ -184,26 +222,71 @@ class Theme:
         # class.
         self._by_class_cache = {}
 
-    def _add_glyph_defaults(self, cls: type[HasProps], props: dict[str, Any]) -> None:
+    @staticmethod
+    def _validate_layer(layer: dict[str, Any]) -> None:
+        if 'attrs' not in layer:
+            layer['attrs'] = {}
+        if not isinstance(layer['attrs'], dict):
+            raise ValueError(f"theme problem: attrs field should be a dictionary of class names, not {layer['attrs']!r}")
+        for key, value in layer['attrs'].items():
+            if not isinstance(value, dict):
+                raise ValueError(f"theme problem: attrs.{key} should be a dictionary of properties, not {value!r}")
+        for key in ('line_defaults', 'fill_defaults', 'text_defaults'):
+            if key in layer and not isinstance(layer[key], dict):
+                raise ValueError(f"theme problem: {key} should be a dictionary")
+        roles = layer.get('roles', {})
+        if not isinstance(roles, dict) or any(
+            not isinstance(role, str) or not isinstance(values, dict)
+            for role, values in roles.items()
+        ):
+            raise ValueError("theme problem: roles should map theme roles to property dictionaries")
+
+    @property
+    def json(self) -> dict[str, Any]:
+        """The theme definition carried with a serialized document."""
+        return self._json
+
+    @property
+    def canonical_scheme(self) -> str:
+        """The native scheme of a pinned preset, or light for an adaptive theme."""
+        scheme = self._json['attrs'].get('DocumentConfig', {}).get('color_scheme')
+        return 'dark' if scheme == 'dark' else 'light'
+
+    @property
+    def is_legacy(self) -> bool:
+        """Whether the existing Python defaults must be materialized on the wire."""
+        return not (self._variants or self._json.get('roles'))
+
+    @staticmethod
+    def _validate_paint(layer: dict[str, Any]) -> None:
+        sections = [*layer['attrs'].values(), *layer.get('roles', {}).values()]
+        sections.extend(layer.get(name, {}) for name in ('line_defaults', 'fill_defaults', 'text_defaults'))
+        for section in sections:
+            for attr in section:
+                if not isinstance(attr, str) or not is_paint_property(attr):
+                    raise ValueError(f"theme problem: appearance layers can only change paint properties, got {attr!r}")
+
+    def _add_glyph_defaults(self, cls: type[HasProps], props: dict[str, Any], layer: dict[str, Any]) -> None:
         from ..models.glyph import Glyph
         if issubclass(cls, Glyph):
             if hasattr(cls, "line_alpha"):
-                props.update(self._line_defaults)
+                props.update(layer.get('line_defaults', _empty_dict))
             if hasattr(cls, "fill_alpha"):
-                props.update(self._fill_defaults)
+                props.update(layer.get('fill_defaults', _empty_dict))
             if hasattr(cls, "text_alpha"):
-                props.update(self._text_defaults)
+                props.update(layer.get('text_defaults', _empty_dict))
 
     def _for_class(self, cls: type[Model]) -> dict[str, Any]:
         if cls.__name__ not in self._by_class_cache:
-            attrs = self._json['attrs']
             combined: dict[str, Any] = {}
-            # we go in reverse order so that subclass props override base class
-            for base in cls.__mro__[-2::-1]:
-                if not issubclass(base, HasProps):
-                    continue
-                self._add_glyph_defaults(base, combined)
-                combined.update(attrs.get(base.__name__, _empty_dict))
+            for layer in (self._json, self._variants.get(self.canonical_scheme, _empty_dict)):
+                attrs = layer.get('attrs', _empty_dict)
+                # Apply each layer from base class to subclass.
+                for base in cls.__mro__[-2::-1]:
+                    if not issubclass(base, HasProps):
+                        continue
+                    self._add_glyph_defaults(base, combined, layer)
+                    combined.update(attrs.get(base.__name__, _empty_dict))
             if len(combined) == 0:
                 combined = _empty_dict
             self._by_class_cache[cls.__name__] = combined
@@ -217,7 +300,13 @@ class Theme:
             on the |Document| the model is a part of.
 
         '''
-        model.apply_theme(self._for_class(model.__class__))
+        values = self._for_class(model.__class__)
+        layers = (self._json, self._variants.get(self.canonical_scheme, _empty_dict))
+        if model.theme_role is not None:
+            values = dict(values)
+            for layer in layers:
+                values.update(layer.get('roles', {}).get(model.theme_role, {}))
+        model.apply_theme(values)
 
         # a little paranoia because it would be Bad(tm) to mess
         # this up... would be nicer if python had a way to freeze
