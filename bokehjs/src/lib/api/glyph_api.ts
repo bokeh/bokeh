@@ -34,6 +34,7 @@ import {
   MathMLGlyph as MathML,
   MultiLine,
   MultiPolygons,
+  MultiScatter,
   Ngon,
   Patch,
   Patches,
@@ -236,6 +237,7 @@ export type LineArgs          = GlyphArgs<Line.Props>          & AuxLine
 export type MarkerArgs        = GlyphArgs<Marker.Props>        & AuxLine & AuxFill & AuxHatch
 export type MathMLArgs        = GlyphArgs<MathML.Props>                                       & AuxText & AuxTextBox
 export type MultiLineArgs     = GlyphArgs<MultiLine.Props>     & AuxLine
+export type MultiScatterArgs  = Omit<GlyphArgs<MultiScatter.Props>, "source"> & AuxLine & AuxFill & AuxHatch
 export type MultiPolygonsArgs = GlyphArgs<MultiPolygons.Props> & AuxLine & AuxFill & AuxHatch
 export type NgonArgs          = GlyphArgs<Ngon.Props>          & AuxLine & AuxFill & AuxHatch
 export type PatchArgs         = GlyphArgs<Patch.Props>         & AuxLine & AuxFill & AuxHatch
@@ -650,6 +652,19 @@ export abstract class GlyphAPI {
     args?: GlyphOptions<MultiPolygonsArgs, Source>): GlyphRendererWithSource<MultiPolygons, SourceOf<Source>>
   multi_polygons(...args: unknown[]): GlyphRenderer<MultiPolygons> {
     return this._glyph(MultiPolygons, "multi_polygons", ["xs", "ys"], args)
+  }
+
+  multi_scatter(): GlyphRendererWithSource<MultiScatter, ColumnDataSource>
+  multi_scatter<Source extends ColumnarDataSource | ColumnarDataSource["data"] = ColumnDataSource>(args: GlyphOptions<MultiScatterArgs, Source>): GlyphRendererWithSource<MultiScatter, SourceOf<Source>>
+  multi_scatter<Source extends ColumnarDataSource | ColumnarDataSource["data"] = ColumnDataSource>(
+    xs: MultiScatterArgs["xs"],
+    ys: MultiScatterArgs["ys"],
+    size: MultiScatterArgs["size"],
+    angle: MultiScatterArgs["angle"],
+    marker: MultiScatterArgs["marker"],
+    args?: GlyphOptions<MultiScatterArgs, Source>): GlyphRendererWithSource<MultiScatter, SourceOf<Source>>
+  multi_scatter(...args: unknown[]): GlyphRenderer<MultiScatter> {
+    return this._glyph(MultiScatter, "multi_scatter", ["xs", "ys", "size", "angle", "marker"], args)
   }
 
   ngon(): GlyphRendererWithSource<Ngon, ColumnDataSource>

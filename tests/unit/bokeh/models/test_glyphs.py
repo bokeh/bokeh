@@ -719,6 +719,27 @@ def test_area_glyphs_have_scalar_hatch_properties(glyph_type: type[m.Glyph]) -> 
     # BokehJS declares hatch properties of area glyphs as scalars (mixins.HatchScalar)
     assert set(HATCH).isdisjoint(glyph_type.dataspecs())
 
+def test_MultiScatter() -> None:
+    glyph = m.MultiScatter()
+    assert glyph.xs == field("xs")
+    assert glyph.ys == field("ys")
+    assert glyph.size == 4
+    assert glyph.angle == 0
+    assert glyph.marker == "circle"
+    assert glyph.hit_dilation == 1.0
+    check_line_properties(glyph)
+    check_fill_properties(glyph)
+    check_hatch_properties(glyph)
+    check_properties_existence(glyph, [
+        "xs",
+        "ys",
+        "size",
+        "angle",
+        "angle_units",
+        "marker",
+        "hit_dilation",
+    ], LINE, FILL, HATCH)
+
 #-----------------------------------------------------------------------------
 # Dev API
 #-----------------------------------------------------------------------------

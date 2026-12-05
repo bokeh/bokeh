@@ -157,3 +157,22 @@ def test__parse_modifiers() -> None:
 #-----------------------------------------------------------------------------
 # Code
 #-----------------------------------------------------------------------------
+
+
+def test_multi_scatter_edit_sources() -> None:
+    from bokeh.models import (
+        ColumnDataSource,
+        GeometryDataSource,
+        GlyphRenderer,
+        MultiScatter,
+        PolyDrawTool,
+        PolyEditTool,
+    )
+
+    renderer = GlyphRenderer(glyph=MultiScatter(), data_source=ColumnDataSource())
+    for cls in (PolyDrawTool, PolyEditTool):
+        tool = cls(renderers=[renderer])
+        assert tool._check_edit_sources() == []
+        renderer.data_source = GeometryDataSource()
+        assert tool._check_edit_sources()[0].code == 1033
+        renderer.data_source = ColumnDataSource()

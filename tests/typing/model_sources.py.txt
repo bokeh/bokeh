@@ -5,14 +5,17 @@
 # because of issue #15763.
 
 from collections.abc import Mapping, Sequence
-from typing import Any
+from typing import Any, assert_type
 
+from bokeh.models.glyphs import MultiScatter
 from bokeh.models.layouts import Column, Row
 from bokeh.models.plots import XYPlot
 from bokeh.models.ranges import Range1d
+from bokeh.models.renderers import GlyphRenderer
 from bokeh.models.renderers.tile_renderer import TileRenderer
-from bokeh.models.sources import ColumnDataSource
-from bokeh.models.tools import PanTool, Toolbar
+from bokeh.models.sources import ColumnDataSource, GeometryDataSource
+from bokeh.models.tools import PanTool, PolyDrawTool, PolyEditTool, Toolbar
+from bokeh.plotting import figure
 
 # ColumnDataSource.stream() accepts any mapping of columns.
 source = ColumnDataSource()
@@ -41,3 +44,14 @@ plot.renderers = renderers  # KNOWN GAP # mypy: assignment; pyright: reportAttri
 plot.extra_x_ranges = ranges  # KNOWN GAP # mypy: assignment; pyright: reportAttributeAccessIssue
 Toolbar().tools = tools  # KNOWN GAP # mypy: assignment; pyright: reportAttributeAccessIssue
 XYPlot(renderers=renderers, extra_x_ranges=ranges)  # KNOWN GAP # mypy: arg-type,arg-type; pyright: reportArgumentType,reportArgumentType
+
+# MultiScatter keeps one selectable feature per column-source row.
+p = figure()
+scatters = p.multi_scatter([[1, 3]], [[2, 4]], size=12)
+assert_type(scatters, GlyphRenderer[MultiScatter])
+PolyDrawTool(renderers=[scatters])
+PolyEditTool(renderers=[scatters])
+PolyDrawTool().renderers = [scatters]
+PolyEditTool().renderers = [scatters]
+geometry_source = GeometryDataSource(geometries=[{"type": "Point", "coordinates": [1, 2]}])
+p.multi_scatter(source=geometry_source)  # mypy: arg-type # pyright: reportArgumentType

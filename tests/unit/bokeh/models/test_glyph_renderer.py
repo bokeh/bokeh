@@ -426,3 +426,24 @@ def test_path_markings_field_and_state_markings() -> None:
     assert selected.path_markings[0].positions == field("positions")
     assert selected.path_markings[0].marking is selection_head
     assert renderer.glyph.path_markings == [markings]
+
+
+@pytest.mark.parametrize("auxiliary", [False, True])
+def test_multi_scatter_source_contract(auxiliary: bool) -> None:
+    from bokeh.models import (
+        ColumnDataSource,
+        GeometryDataSource,
+        GlyphRenderer,
+        MultiScatter,
+        Scatter,
+    )
+
+    valid = ColumnDataSource()
+    invalid = GeometryDataSource()
+    renderer = GlyphRenderer(glyph=MultiScatter(), data_source=valid)
+    assert renderer._check_glyph_source() == []
+    if auxiliary:
+        renderer.glyph = Scatter()
+        renderer.selection_glyph = MultiScatter()
+    renderer.data_source = invalid
+    assert renderer._check_glyph_source()[0].code == 1034
