@@ -890,7 +890,7 @@ class ColumnDataPropertyDescriptor(PropertyDescriptor[Any]):
         old = self._get(obj)
         self._set(obj, old, value, hint=hint, setter=setter)
 
-class DataSpecPropertyDescriptor(PropertyDescriptor[Any]):
+class DataSpecPropertyDescriptor[GetType, SetType = GetType](PropertyDescriptor[GetType, SetType]):
     """ A ``PropertyDescriptor`` for Bokeh |DataSpec| properties that serialize to
     field/value dictionaries.
 
@@ -902,7 +902,7 @@ class DataSpecPropertyDescriptor(PropertyDescriptor[Any]):
         """
         return cast(_DataSpecProperty, self.property).to_serializable(obj, self.name, getattr(obj, self.name))
 
-    def __set__(self, obj: HasProps, value: Any, *, setter: Setter | None = None) -> None:
+    def __set__(self, obj: HasProps, value: SetType, *, setter: Setter | None = None) -> None:
         value = self._extract_units(obj, value)
         super().__set__(obj, value, setter=setter)
 

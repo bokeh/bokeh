@@ -17,7 +17,8 @@ if sys.version_info[:2] >= (3, 14):
 from ..core.enums import AutoType as Auto
 from ..core.has_props import HasProps
 from ..core.types import PathLike
-from ..model.model import Model, _ModelInit
+from ..inits import ModelInit as _ModelInit
+from ..model.model import Model
 from ..models.ui import Dialog, UIElement
 
 class _CallbackInit(_ModelInit, total=False):

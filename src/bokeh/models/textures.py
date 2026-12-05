@@ -20,6 +20,8 @@ log = logging.getLogger(__name__)
 # Imports
 #-----------------------------------------------------------------------------
 
+from typing import TYPE_CHECKING
+
 from ..core.enums import TextureRepetition
 from ..core.has_props import abstract
 from ..core.property.enum import Enum
@@ -27,6 +29,18 @@ from ..core.property.primitive import String
 from ..core.property.required import Required
 from ..core.property.visual import Image
 from ..model import Model
+
+# <generated: tools/codegen/inits.py>
+if TYPE_CHECKING:
+    from abc import abstractmethod
+    from typing import Unpack
+
+    from ..inits import (
+        CanvasTextureInit,
+        ImageURLTextureInit,
+        TextureInit,
+    )
+# </generated>
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -52,6 +66,12 @@ class Texture(Model):
 
     """)
 
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        @abstractmethod
+        def __init__(self, **kwargs: Unpack[TextureInit]) -> None: ...
+    # </generated>
+
 class CanvasTexture(Texture):
     '''
 
@@ -60,6 +80,11 @@ class CanvasTexture(Texture):
     code = Required(String, help="""
     A snippet of JavaScript code to execute in the browser.
     """)
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[CanvasTextureInit]) -> None: ...
+    # </generated>
 
 class ImageURLTexture(Texture):
     '''
@@ -75,6 +100,11 @@ class ImageURLTexture(Texture):
 
     NumPy 2D arrays are also supported and use ``data:`` encoding as well.
     """)
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[ImageURLTextureInit]) -> None: ...
+    # </generated>
 
 #-----------------------------------------------------------------------------
 # Dev API

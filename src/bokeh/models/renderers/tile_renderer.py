@@ -21,11 +21,20 @@ log = logging.getLogger(__name__)
 # Imports
 #-----------------------------------------------------------------------------
 
+from typing import TYPE_CHECKING
+
 from ...core.property.instance import Instance, InstanceDefault
 from ...core.property.override import Override
 from ...core.property.primitive import Bool, Float
 from ..tiles import TileSource, WMTSTileSource
 from .renderer import Renderer
+
+# <generated: tools/codegen/inits.py>
+if TYPE_CHECKING:
+    from typing import Unpack
+
+    from ...inits import TileRendererInit
+# </generated>
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -61,6 +70,11 @@ class TileRenderer(Renderer):
     """)
 
     _level = Override(default="image")
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[TileRendererInit]) -> None: ...
+    # </generated>
 
 #-----------------------------------------------------------------------------
 # Dev API

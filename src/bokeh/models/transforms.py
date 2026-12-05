@@ -20,6 +20,8 @@ log = logging.getLogger(__name__)
 # Imports
 #-----------------------------------------------------------------------------
 
+from typing import TYPE_CHECKING
+
 from ..core.enums import JitterRandomDistribution, StepMode
 from ..core.has_props import abstract
 from ..core.property.any import AnyRef
@@ -32,6 +34,25 @@ from ..core.property.primitive import Bool, Float, String
 from ..core.property.required import Required
 from ..model import Model
 from .sources import IndexedDataSource
+
+# <generated: tools/codegen/inits.py>
+if TYPE_CHECKING:
+    from abc import abstractmethod
+    from typing import Unpack
+
+    from ..inits import (
+        CustomJSTransformInit,
+        DodgeInit,
+        InterpolatorInit,
+        JitterInit,
+        LinearInterpolatorInit,
+        StepInterpolatorInit,
+        TransformInit,
+    )
+# </generated>
+
+if TYPE_CHECKING:
+    from .ranges import Range  # noqa: F401 (used in a type argument)
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -69,6 +90,12 @@ class Transform(Model):
         }
 
     '''
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        @abstractmethod
+        def __init__(self, **kwargs: Unpack[TransformInit]) -> None: ...
+    # </generated>
 
 
 class CustomJSTransform(Transform):
@@ -126,6 +153,11 @@ class CustomJSTransform(Transform):
         same length as the input ``xs`` array.
     """)
 
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[CustomJSTransformInit]) -> None: ...
+    # </generated>
+
 
 class Dodge(Transform):
     ''' Apply either fixed dodge amount to data.
@@ -136,10 +168,15 @@ class Dodge(Transform):
     The amount to dodge the input data.
     """)
 
-    range = Nullable(Instance("bokeh.models.ranges.Range"), help="""
+    range = Nullable(Instance["Range"]("bokeh.models.ranges.Range"), help="""
     When applying ``Dodge`` to categorical data values, the corresponding
     ``FactorRange`` must be supplied as the ``range`` property.
     """)
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[DodgeInit]) -> None: ...
+    # </generated>
 
 
 class Jitter(Transform):
@@ -160,10 +197,15 @@ class Jitter(Transform):
     The random distribution upon which to pull the random scatter
     """)
 
-    range = Nullable(Instance("bokeh.models.ranges.Range"), help="""
+    range = Nullable(Instance["Range"]("bokeh.models.ranges.Range"), help="""
     When applying Jitter to Categorical data values, the corresponding
     ``FactorRange`` must be supplied as the ``range`` property.
     """)
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[JitterInit]) -> None: ...
+    # </generated>
 
 @abstract
 class Interpolator(Transform):
@@ -214,12 +256,23 @@ class Interpolator(Transform):
     If this is set to False, it will return the most value of the closest point.
     """)
 
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        @abstractmethod
+        def __init__(self, **kwargs: Unpack[InterpolatorInit]) -> None: ...
+    # </generated>
+
 
 class LinearInterpolator(Interpolator):
     ''' Compute a linear interpolation between the control points provided through
     the ``x``, ``y``, and ``data`` parameters.
 
     '''
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[LinearInterpolatorInit]) -> None: ...
+    # </generated>
 
 
 class StepInterpolator(Interpolator):
@@ -235,6 +288,11 @@ class StepInterpolator(Interpolator):
     * ``before``: Assume the y-value associated with the nearest x-value which is greater than the point to transform.
     * ``center``: Assume the y-value associated with the nearest x-value to the point to transform.
     """)
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[StepInterpolatorInit]) -> None: ...
+    # </generated>
 
 #-----------------------------------------------------------------------------
 # Dev API

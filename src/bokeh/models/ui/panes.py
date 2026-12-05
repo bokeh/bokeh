@@ -18,11 +18,20 @@ log = logging.getLogger(__name__)
 # Imports
 #-----------------------------------------------------------------------------
 
+from typing import TYPE_CHECKING
+
 from ...core.property.container import List
 from ...core.property.either import Either
 from ...core.property.instance import Instance
 from ..dom import DOMNode
 from .ui_element import UIElement
+
+# <generated: tools/codegen/inits.py>
+if TYPE_CHECKING:
+    from typing import Unpack
+
+    from ...inits import PaneInit
+# </generated>
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -52,6 +61,11 @@ class Pane(UIElement):
     This can include floating elements like tooltips, allowing to establish
     a parent-child relationship between this and other UI elements.
     """)
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[PaneInit]) -> None: ...
+    # </generated>
 
 #-----------------------------------------------------------------------------
 # Dev API

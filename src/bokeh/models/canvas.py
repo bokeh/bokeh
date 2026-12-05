@@ -17,9 +17,18 @@ log = logging.getLogger(__name__)
 # Imports
 #-----------------------------------------------------------------------------
 
+from typing import TYPE_CHECKING
+
 from ..core.enums import OutputBackend
 from ..core.property.enum import Enum
 from .ui import UIElement
+
+# <generated: tools/codegen/inits.py>
+if TYPE_CHECKING:
+    from typing import Unpack
+
+    from ..inits import CanvasInit
+# </generated>
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -43,6 +52,11 @@ class Canvas(UIElement):
         When set to ``webgl``, glyphs without a WebGL rendering implementation
         will fall back to rendering onto 2D canvas.
     """)
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[CanvasInit]) -> None: ...
+    # </generated>
 
 #-----------------------------------------------------------------------------
 # Dev API

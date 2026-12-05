@@ -27,6 +27,7 @@ from bokeh.models import (
     ColumnDataSource,
     CustomJS,
     Div,
+    FactorRange,
     Range1d,
     Row,
     SetValue,
@@ -857,6 +858,49 @@ def test_select() -> None:
 def test_args_pass_through():
     with pytest.raises(ValueError, match=r"positional arguments are not allowed"):
         SomeModel(1, b="a")
+
+class Test_init_args:
+    class Fixed(Model, Local):
+        _init_args = ("a", "b")
+        a = Int(12)
+        b = String("hello")
+
+    class Variadic(Model, Local):
+        _init_args = ("a", "*c")
+        a = Int(12)
+        c = List(Int)
+
+    def test_positional(self) -> None:
+        obj = self.Fixed(1, "x")
+        assert (obj.a, obj.b) == (1, "x")
+        assert self.Fixed(1, b="y").b == "y"
+        assert self.Fixed(a=2).a == 2
+
+    def test_variadic(self) -> None:
+        obj = self.Variadic(1, 2, 3)
+        assert (obj.a, obj.c) == (1, [2, 3])
+        assert self.Variadic(1).c == []
+
+    def test_too_many(self) -> None:
+        with pytest.raises(TypeError, match=r"takes at most 2 positional argument\(s\) but 3 were given"):
+            self.Fixed(1, "x", 2)
+
+    def test_multiple_values(self) -> None:
+        with pytest.raises(TypeError, match=r"got multiple values for argument 'a'"):
+            self.Fixed(1, a=2)
+        with pytest.raises(TypeError, match=r"got multiple values for argument 'c'"):
+            self.Variadic(1, 2, c=[3])
+
+    def test_signature(self) -> None:
+        # Signatures are synthesized only for models in bokeh.models.
+        params = list(signature(Range1d).parameters.values())
+        assert [(param.name, param.kind) for param in params[:3]] == [
+            ("start", Parameter.POSITIONAL_OR_KEYWORD),
+            ("end", Parameter.POSITIONAL_OR_KEYWORD),
+            ("bounds", Parameter.KEYWORD_ONLY),
+        ]
+        first = next(iter(signature(FactorRange).parameters.values()))
+        assert (first.name, first.kind) == ("args", Parameter.VAR_POSITIONAL)
 
 class Test_clear_extensions:
     def test_ext_with___css__(self):

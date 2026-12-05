@@ -8,10 +8,10 @@
 from inspect import Parameter
 from typing import (
     Any,
+    ClassVar,
     Iterable,
     Literal,
     Self,
-    TypedDict,
     Unpack,
 )
 
@@ -28,6 +28,7 @@ from ..core.types import ID
 from ..document import Document
 from ..document.events import DocumentPatchedEvent, Invoker, ModelChangedEvent
 from ..events import Event
+from ..inits import ModelInit as _ModelInit
 from ..models.callbacks import (
     Callback as JSEventCallback,
     CustomCode as JSChangeCallback,
@@ -50,15 +51,15 @@ class Committed: ...
 type CallbackPolicy = Immediate | Throttle | Debounce | Committed
 type _CallbackPolicy = tuple[Literal["immediate", "committed"], None] | tuple[Literal["throttle", "debounce"], float]
 
-class _ModelInit(TypedDict, total=False):
-    name: str | None
-    tags: list[Any]
-    syncable: bool
-
 class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackManager):
 
     # TODO Final[ID]
     id: ID = ...
+
+    # a canonical order for positional args that can be
+    # used for any functions derived from this class
+    _args: ClassVar[tuple[str, ...]] = ...
+    _init_args: ClassVar[tuple[str, ...]] = ...
 
     def __init__(self, **kwargs: Unpack[_ModelInit]) -> None: ...
 

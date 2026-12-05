@@ -10,7 +10,8 @@ from typing import Unpack
 
 from .._types import JSON, Bytes
 from ..core.enums import MapTypeType as MapType
-from ..model.model import Model, _ModelInit
+from ..inits import ModelInit as _ModelInit
+from ..model.model import Model
 from .plots import XYPlot, _XYPlotInit
 
 class _MapOptionsInit(_ModelInit, total=False):

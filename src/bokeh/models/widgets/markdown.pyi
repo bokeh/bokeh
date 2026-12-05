@@ -8,8 +8,9 @@
 from collections.abc import Mapping
 from typing import Any, Protocol, Unpack
 
+from ...inits import WidgetInit as _WidgetInit
 from ..layouts import LayoutDOM
-from .widget import Widget, _WidgetInit
+from .widget import Widget
 
 class _SupportsMarkdown(Protocol):
     def _repr_markdown_(self) -> str | tuple[str, Mapping[str, Any]] | None: ...

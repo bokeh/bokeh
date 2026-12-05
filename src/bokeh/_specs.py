@@ -4,44 +4,75 @@
 #
 # The full license is in the file LICENSE.txt, distributed with this software.
 #-----------------------------------------------------------------------------
+""" Type aliases of values of Bokeh's data specifications (|DataSpec|).
+
+``SpecValue[GetValue, SetValue]`` is the type of values of data spec properties
+and ``SpecInput[SetValue, Units]`` is the type of values that can be assigned
+to them. ``*Spec`` aliases are ``SpecInput`` of their respective value types
+and ``*Arg`` aliases additionally accept vectors of values, as glyph methods
+of ``figure`` do.
+
+These aliases are evaluated lazily, so they can refer to models without
+importing them at runtime.
+
+"""
+
+#-----------------------------------------------------------------------------
+# Boilerplate
+#-----------------------------------------------------------------------------
+from __future__ import annotations
+
+import logging # isort:skip
+log = logging.getLogger(__name__)
+
+#-----------------------------------------------------------------------------
+# Imports
+#-----------------------------------------------------------------------------
 
 from typing import (
+    TYPE_CHECKING,
     Never,
     NotRequired,
-    Sequence,
     TypedDict,
 )
 
-import numpy as np
-import numpy.typing as npt
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
-from ._types import (
-    Color,
-    Datetime,
-    FontSize,
-    FontStyle,
-    NonNegative,
-    TimeDelta,
-)
-from .core.enums import (
-    AngleUnitsType as AngleUnits,
-    CoordinateUnitsType as CoordinateUnits,
-    HatchPatternAbbreviationType as HatchPatternAbbreviation,
-    HatchPatternType as HatchPattern,
-    LineCapType as LineCap,
-    LineJoinType as LineJoin,
-    MarkerTypeType as MarkerType,
-    OutlineShapeNameType as OutlineShapeName,
-    SpatialUnitsType as SpatialUnits,
-    TextAlignType as TextAlign,
-    TextBaselineType as TextBaseline,
-)
-from .core.property.vectorization import Expr, Field, Value
-from .core.property.visual import DashPatternType as DashPattern
-from .core.property_aliases import TextAnchorType as TextAnchor
-from .core.types import FactorSeqType
-from .models.expressions import Expression
-from .models.transforms import Transform
+    import numpy as np
+    import numpy.typing as npt
+
+    from ._types import (
+        Color,
+        Datetime,
+        FontSize,
+        FontStyle,
+        NonNegative,
+        TimeDelta,
+    )
+    from .core.enums import (
+        AngleUnitsType as AngleUnits,
+        CoordinateUnitsType as CoordinateUnits,
+        HatchPatternAbbreviationType as HatchPatternAbbreviation,
+        HatchPatternType as HatchPattern,
+        LineCapType as LineCap,
+        LineJoinType as LineJoin,
+        MarkerTypeType as MarkerType,
+        OutlineShapeNameType as OutlineShapeName,
+        SpatialUnitsType as SpatialUnits,
+        TextAlignType as TextAlign,
+        TextBaselineType as TextBaseline,
+    )
+    from .core.property.vectorization import Expr, Field, Value
+    from .core.property.visual import DashPatternType as DashPattern
+    from .core.property_aliases import TextAnchorType as TextAnchor
+    from .core.types import FactorSeqType
+    from .models.expressions import Expression
+    from .models.transforms import Transform
+
+#-----------------------------------------------------------------------------
+# General API
+#-----------------------------------------------------------------------------
 
 type FieldName = str
 
@@ -66,6 +97,15 @@ type VectorLike[ValueType, UnitsType = Never] = VectorInit[ValueType] | VectorDi
 
 type Vectorized[ValueType, UnitsType = Never] = FieldName | ValueType | VectorLike[ValueType, UnitsType]
 
+# Values of data spec properties. Assigned dicts are converted to ``Value``,
+# ``Field`` and ``Expr``, expressions are wrapped in ``Expr`` and units are
+# moved to ``*_units`` properties. Literal values can be converted, e.g. dates
+# to numbers, though values wrapped in ``Value`` are preserved as assigned.
+type SpecValue[GetValue, SetValue = GetValue] = FieldName | GetValue | Value[SetValue] | Field | Expr
+
+# Values that can be assigned to data spec properties.
+type SpecInput[SetValue, Units = Never] = Vectorized[SetValue, Units] | Expression
+
 type IntArray = npt.NDArray[np.integer]
 type FloatArray = npt.NDArray[np.floating]
 type NumberArray = FloatArray | npt.NDArray[np.datetime64] | npt.NDArray[np.timedelta64]
@@ -74,8 +114,11 @@ type Number2dArray = NumberArray # TODO shape
 type Number3dArray = NumberArray # TODO shape
 type StringArray = npt.NDArray[np.str_]
 
-type DataSpec[T] = Vectorized[T]
-type DataSpecWithUnits[T, U] = Vectorized[T, U]
+type DataSpec[T] = SpecInput[T]
+type DataSpecWithUnits[T, U] = SpecInput[T, U]
+
+type BoolVal = bool
+type BoolSpec = DataSpec[BoolVal]
 
 type IntVal = int
 type IntSpec = DataSpec[IntVal]
@@ -191,3 +234,15 @@ type DistanceArg = FieldName | DistanceVal | DistanceSpec | Sequence[DistanceVal
 type NullDistanceVal = DistanceVal | None
 type NullDistanceSpec = DataSpecWithUnits[NullDistanceVal, SpatialUnits]
 type NullDistanceArg = FieldName | NullDistanceVal | NullDistanceSpec | Sequence[NullDistanceVal] | NumberArray
+
+#-----------------------------------------------------------------------------
+# Dev API
+#-----------------------------------------------------------------------------
+
+#-----------------------------------------------------------------------------
+# Private API
+#-----------------------------------------------------------------------------
+
+#-----------------------------------------------------------------------------
+# Code
+#-----------------------------------------------------------------------------

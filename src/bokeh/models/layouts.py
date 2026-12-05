@@ -448,14 +448,7 @@ class FlexBox(LayoutDOM):
 
     '''
 
-    def __init__(self, *args, **kwargs) -> None:
-
-        if len(args) > 0 and "children" in kwargs:
-            raise ValueError("'children' keyword cannot be used with positional arguments")
-        elif len(args) > 0:
-            kwargs["children"] = list(args)
-
-        super().__init__(**kwargs)
+    _init_args = ("*children",)
 
     @warning(EMPTY_LAYOUT)
     def _check_empty_layout(self):

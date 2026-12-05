@@ -22,10 +22,11 @@ from ..._types import (
 from ...core.enums import AutoType as Auto
 from ...core.property_aliases import IconLikeType as IconLike
 from ...events import ModelEvent
+from ...inits import WidgetInit as _WidgetInit
 from ..dom import HTML
 from ..formatters import TickFormatter
 from ..ui import Tooltip
-from .widget import Widget, _WidgetInit
+from .widget import Widget
 
 class ClearInput(ModelEvent):
     def __init__(self, model: InputWidget) -> None: ...

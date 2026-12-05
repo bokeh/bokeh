@@ -8,7 +8,7 @@
 
 from __future__ import annotations
 
-from typing import Any, cast
+from typing import TYPE_CHECKING
 
 from ...core.has_props import abstract
 from ...core.property.color import Color
@@ -24,10 +24,37 @@ from ...core.property_mixins import ScalarTextProps
 from ...model import Model
 from ..formatters import PrintfTickFormatter, TickFormatter
 
+# <generated: tools/codegen/inits.py>
+if TYPE_CHECKING:
+    from abc import abstractmethod
+    from typing import Unpack
+
+    from ...inits import (
+        ContourLabelsInit,
+        GlyphAttachmentInit,
+    )
+# </generated>
+
+if TYPE_CHECKING:
+    from ...core.property.color import ColorType
+    from ...inits import GlyphAttachmentInit, ScalarTextPropsInit
+
+    class _ContourLabelStyle(GlyphAttachmentInit, ScalarTextPropsInit, total=False):
+        """ Keyword arguments of ``ContourLabels`` that style labels. """
+        visible: bool
+        background_fill_color: ColorType | None
+        background_fill_alpha: float
+
 
 @abstract
 class GlyphAttachment(Model):
     """ Internal base class for models painted by a glyph renderer. """
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        @abstractmethod
+        def __init__(self, **kwargs: Unpack[GlyphAttachmentInit]) -> None: ...
+    # </generated>
 
 class ContourLabels(GlyphAttachment, ScalarTextProps):
     """ Public model for labels on contour lines.
@@ -43,7 +70,7 @@ class ContourLabels(GlyphAttachment, ScalarTextProps):
     each row's contour level.
     """)
 
-    formatter = Instance(TickFormatter, default=cast(Any, InstanceDefault(PrintfTickFormatter, format="%.3g")), help="""
+    formatter = Instance(TickFormatter, default=InstanceDefault(PrintfTickFormatter, format="%.3g"), help="""
     Formatter for contour levels when automatic text is used.
     """)
 
@@ -73,6 +100,11 @@ class ContourLabels(GlyphAttachment, ScalarTextProps):
 
     background_fill_alpha = Percent(default=1, help="Opacity of the label background.")
 
-    text_font_size = Override(default="9pt")  # pyright: ignore[reportAssignmentType]
-    text_align = Override(default="center")  # pyright: ignore[reportAssignmentType]
-    text_baseline = Override(default="middle")  # pyright: ignore[reportAssignmentType]
+    _text_font_size = Override(default="9pt")
+    _text_align = Override(default="center")
+    _text_baseline = Override(default="middle")
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[ContourLabelsInit]) -> None: ...
+    # </generated>

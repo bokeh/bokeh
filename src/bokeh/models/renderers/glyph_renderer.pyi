@@ -17,6 +17,7 @@ from ..._specs import (
 )
 from ...core.enums import AngleReferenceType as AngleReference, AutoType as Auto
 from ...core.property.vectorization import Field
+from ...inits import DataRendererInit as _DataRendererInit
 from ..annotations import ArrowHead, ColorBar
 from ..glyph import Glyph, SupportsPathMarking, XYGlyph
 from ..glyphs import Bezier, LRTBGlyph, MultiLine, Segment
@@ -24,7 +25,7 @@ from ..graphics import Marking, PathPlacement
 from ..sources import IndexedDataSource, IndexedSubset
 from ._glyph_attachment import GlyphAttachment
 from .attached_labels import AttachedLabels, AttachedLabelsOptions
-from .renderer import DataRenderer, _DataRendererInit
+from .renderer import DataRenderer
 
 # A read-only host allows receivers with supported glyph subclasses and unions.
 class _RendererOf[Host](Protocol):

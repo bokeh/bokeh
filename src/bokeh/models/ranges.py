@@ -96,17 +96,7 @@ class Range1d(NumericalRange):
 
     '''
 
-    def __init__(self, *args, **kwargs) -> None:
-        if args and ('start' in kwargs or 'end' in kwargs):
-            raise ValueError("'start' and 'end' keywords cannot be used with positional arguments")
-        if args and len(args) != 2:
-            raise ValueError('Only Range1d(start, end) acceptable when using positional arguments')
-
-        if args:
-            kwargs['start'] = args[0]
-            kwargs['end'] = args[1]
-
-        super().__init__(**kwargs)
+    _init_args = ("start", "end")
 
     reset_start = Either(Null, Float, Datetime, TimeDelta, help="""
     The start of the range to apply after reset. If set to ``None`` defaults
@@ -452,12 +442,7 @@ class FactorRange(Range):
     padding properties and whether or not factors are grouped.
     """)
 
-    def __init__(self, *args, **kwargs) -> None:
-        if args and "factors" in kwargs:
-            raise ValueError("'factors' keyword cannot be used with positional arguments")
-        elif args:
-            kwargs['factors'] = list(args)
-        super().__init__(**kwargs)
+    _init_args = ("*factors",)
 
     @error(DUPLICATE_FACTORS)
     def _check_duplicate_factors(self):

@@ -9,7 +9,8 @@ from abc import abstractmethod
 from typing import ClassVar, Literal, Unpack
 
 from .._types import CoordinateLike
-from ..model.model import Model, _ModelInit
+from ..inits import ModelInit as _ModelInit
+from ..model.model import Model
 from .glyph import Glyph
 from .renderers import GlyphRenderer
 

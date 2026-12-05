@@ -58,7 +58,8 @@ from ...core.property_mixins import (
     _ScalarMinorTickLinePropsInit,
     _ScalarTitleTextPropsInit,
 )
-from ...model.model import Model, _ModelInit
+from ...inits import AnnotationInit as _AnnotationInit, ModelInit as _ModelInit
+from ...model.model import Model
 from ...util.callback_manager import EventCallback as PyEventCallback
 from ..callbacks import Callback as JsEventCallback
 from ..formatters import TickFormatter
@@ -68,7 +69,7 @@ from ..mappers import ColorMapper
 from ..ranges import Range
 from ..renderers import GlyphRenderer
 from ..tickers import Ticker
-from .annotation import Annotation, _AnnotationInit
+from .annotation import Annotation
 from .dimensional import Dimensional
 
 class _BaseColorBarInit(_AnnotationInit, _ScalarTitleTextPropsInit, _ScalarMajorLabelTextPropsInit, _ScalarMajorTickLinePropsInit,

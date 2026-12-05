@@ -24,7 +24,8 @@ from ..core.enums import (
     RoundingFunctionType as RoundingFunction,
     SIPrefixType as SIPrefix,
 )
-from ..model.model import Model, _ModelInit
+from ..inits import ModelInit as _ModelInit
+from ..model.model import Model
 from .tickers import ScaledTicker, Ticker
 
 class _TickFormatterInit(_ModelInit, total=False):

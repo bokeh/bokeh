@@ -21,19 +21,31 @@ log = logging.getLogger(__name__)
 # Imports
 #-----------------------------------------------------------------------------
 
-from typing import Any
+
+from typing import TYPE_CHECKING
 
 from ...core.enums import ToolIcon
 from ...core.has_props import abstract
-from ...core.property.bases import ModelInit
 from ...core.property.color import Color
 from ...core.property.either import Either
 from ...core.property.enum import Enum
 from ...core.property.primitive import Int, String
 from ...core.property.required import Required
-from ...core.property.singletons import _NotGiven
 from ...core.property.visual import FontSize
 from .ui_element import UIElement
+
+# <generated: tools/codegen/inits.py>
+if TYPE_CHECKING:
+    from abc import abstractmethod
+    from typing import Unpack
+
+    from ...inits import (
+        BuiltinIconInit,
+        IconInit,
+        SVGIconInit,
+        TablerIconInit,
+    )
+# </generated>
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -65,14 +77,16 @@ class Icon(UIElement):
     length string (see https://developer.mozilla.org/en-US/docs/Web/CSS/length).
     """)
 
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        @abstractmethod
+        def __init__(self, **kwargs: Unpack[IconInit]) -> None: ...
+    # </generated>
+
 class BuiltinIcon(Icon):
     """ Built-in icons included with BokehJS. """
 
-    # explicit __init__ to support Init signatures
-    def __init__(self, icon_name: ModelInit[str] = _NotGiven, **kwargs: Any) -> None:
-        if icon_name is not _NotGiven:
-            kwargs["icon_name"] = icon_name
-        super().__init__(**kwargs)
+    _init_args = ("icon_name",)
 
     icon_name = Required(Either(Enum(ToolIcon), String), help="""
     The name of a built-in icon to use. Currently, the following icon names are
@@ -99,18 +113,24 @@ class BuiltinIcon(Icon):
     Color to use for the icon.
     """)
 
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, icon_name: str = ..., /, **kwargs: Unpack[BuiltinIconInit]) -> None: ...  # pyright: ignore[reportGeneralTypeIssues]
+    # </generated>
+
 class SVGIcon(Icon):
     """ SVG icons with inline definitions. """
 
-    # explicit __init__ to support Init signatures
-    def __init__(self, svg: ModelInit[str] = _NotGiven, **kwargs: Any) -> None:
-        if svg is not _NotGiven:
-            kwargs["svg"] = svg
-        super().__init__(**kwargs)
+    _init_args = ("svg",)
 
     svg = Required(String, help="""
     The SVG definition of an icon.
     """)
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, svg: str = ..., /, **kwargs: Unpack[SVGIconInit]) -> None: ...  # pyright: ignore[reportGeneralTypeIssues]
+    # </generated>
 
 class TablerIcon(Icon):
     """
@@ -128,15 +148,16 @@ class TablerIcon(Icon):
 
     """
 
-    # explicit __init__ to support Init signatures
-    def __init__(self, icon_name: ModelInit[str] = _NotGiven, **kwargs: Any) -> None:
-        if icon_name is not _NotGiven:
-            kwargs["icon_name"] = icon_name
-        super().__init__(**kwargs)
+    _init_args = ("icon_name",)
 
     icon_name = Required(String, help="""
     The name of the icon. See https://tabler-icons.io/ for the list of names.
     """)
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, icon_name: str = ..., /, **kwargs: Unpack[TablerIconInit]) -> None: ...  # pyright: ignore[reportGeneralTypeIssues]
+    # </generated>
 
 #-----------------------------------------------------------------------------
 # Private API

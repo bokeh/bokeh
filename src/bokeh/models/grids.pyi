@@ -26,8 +26,9 @@ from ..core.property_mixins import (
     _ScalarHoverMinorGridLinePropsInit,
     _ScalarMinorGridLinePropsInit,
 )
+from ..inits import GuideRendererInit as _GuideRendererInit
 from .axes import Axis
-from .renderers.renderer import GuideRenderer, _GuideRendererInit
+from .renderers.renderer import GuideRenderer
 from .tickers import Ticker
 
 class _GridInit(_GuideRendererInit, _ScalarGridLinePropsInit, _ScalarMinorGridLinePropsInit, _ScalarBandFillPropsInit,

@@ -15,7 +15,8 @@ from ..core.enums import (
     StartEndType as StartEnd,
 )
 from ..core.property.visual import Bounds, MinMaxBoundsType as MinMaxBounds
-from ..model.model import Model, _ModelInit
+from ..inits import ModelInit as _ModelInit
+from ..model.model import Model
 
 type Value = float | DateTime | TimeDelta
 

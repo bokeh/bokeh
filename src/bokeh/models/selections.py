@@ -19,7 +19,8 @@ log = logging.getLogger(__name__)
 # Imports
 #-----------------------------------------------------------------------------
 
-from typing import TYPE_CHECKING, Any, cast
+from collections.abc import Sequence
+from typing import TYPE_CHECKING, Any, TypedDict, cast
 
 import numpy as np
 
@@ -30,6 +31,19 @@ from ..core.property.struct import Struct
 from ..core.property.wrappers import PropertyValueDict
 from ..model import Model
 from ._selection import SelectionPayload, normalize, validate
+
+# <generated: tools/codegen/inits.py>
+if TYPE_CHECKING:
+    from abc import abstractmethod
+    from typing import Unpack
+
+    from ..inits import (
+        IntersectRenderersInit,
+        SelectionInit,
+        SelectionPolicyInit,
+        UnionRenderersInit,
+    )
+# </generated>
 
 if TYPE_CHECKING:
     from ..core.has_props import HasProps, Setter
@@ -51,6 +65,13 @@ __all__ = (
 #-----------------------------------------------------------------------------
 # General API
 #-----------------------------------------------------------------------------
+
+class ImageIndex(TypedDict):
+    """ An index of a selected pixel of an image glyph. """
+    index: int
+    i: int
+    j: int
+    flat_index: int
 
 class _SelectionIndices(List[int]):
     def prepare_value(self, owner: HasProps | type[HasProps], name: str, value: Any, *,
@@ -79,7 +100,7 @@ class _MultilineMap(PropertyValueDict[list[int]]):
     """ Distinguish selection maps from other observed dictionary inputs. """
 
 
-class _MultilineIndices(Dict[int, list[int]]):
+class _MultilineIndices(Dict[int, list[int], int, Sequence[int]]):
     def prepare_value(self, owner: HasProps | type[HasProps], name: str, value: Any, *,
             hint: DocumentPatchedEvent | None = None) -> dict[int, list[int]]:
         if isinstance(value, dict):
@@ -155,7 +176,7 @@ class Selection(Model):
     keys of this dictionary (converted to ints).
     """)
 
-    image_indices = List(Struct(index=Int, i=Int, j=Int, flat_index=Int), help="""
+    image_indices = List(Struct[ImageIndex](index=Int, i=Int, j=Int, flat_index=Int), help="""
 
     """)
 
@@ -173,11 +194,22 @@ class Selection(Model):
             event._representation = SelectionPayload(new, multiline=attr == "multiline_indices")
         return event
 
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[SelectionInit]) -> None: ...
+    # </generated>
+
 @abstract
 class SelectionPolicy(Model):
     '''
 
     '''
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        @abstractmethod
+        def __init__(self, **kwargs: Unpack[SelectionPolicyInit]) -> None: ...
+    # </generated>
 
 
 class IntersectRenderers(SelectionPolicy):
@@ -188,6 +220,11 @@ class IntersectRenderers(SelectionPolicy):
 
     '''
 
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[IntersectRenderersInit]) -> None: ...
+    # </generated>
+
 
 class UnionRenderers(SelectionPolicy):
     '''
@@ -196,6 +233,11 @@ class UnionRenderers(SelectionPolicy):
     selection is made from the union of hit test results from all renderers.
 
     '''
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[UnionRenderersInit]) -> None: ...
+    # </generated>
 
 
 #-----------------------------------------------------------------------------

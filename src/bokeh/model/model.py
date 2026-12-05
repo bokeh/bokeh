@@ -228,7 +228,12 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
 
     # a canonical order for positional args that can be
     # used for any functions derived from this class
-    _args = ()
+    _args: ClassVar[tuple[str, ...]] = ()
+
+    # Names of properties, which can be initialized with positional arguments,
+    # in their order. The last name may be ``"*name"`` of a list property, which
+    # is initialized with all remaining positional arguments.
+    _init_args: ClassVar[tuple[str, ...]] = ()
 
     _extra_kws = {}
 
@@ -282,6 +287,13 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
                                   if param.kind != Parameter.VAR_KEYWORD)
             property_parameters = [entry[0] for entry in cls.parameters()]
             property_names = {param.name for param in property_parameters}
+            if cls._init_args:
+                by_name = {param.name: param for param in property_parameters}
+                for name in cls._init_args:
+                    if name.startswith("*"):
+                        parameters.append(Parameter(name[1:], Parameter.VAR_POSITIONAL))
+                    else:
+                        parameters.append(by_name[name].replace(kind=Parameter.POSITIONAL_OR_KEYWORD))
             names = property_names | {param.name for param in parameters}
             # A variadic argument's local name is not a caller-facing keyword.
             # Rename it in the displayed signature when a property uses that name.
@@ -333,12 +345,31 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         if args:
-            raise ValueError("positional arguments are not allowed")
+            kwargs = self._kwargs_from_args(args, kwargs)
         if "id" in kwargs:
             raise ValueError("initializing 'id' is not allowed")
 
         super().__init__(**kwargs)
         default_theme.apply_to_model(self)
+
+    @classmethod
+    def _kwargs_from_args(cls, args: tuple[Any, ...], kwargs: dict[str, Any]) -> dict[str, Any]:
+        """ Merge positional arguments, as given by ``_init_args``, into ``kwargs``. """
+        if not cls._init_args:
+            raise ValueError("positional arguments are not allowed")
+        names = [name for name in cls._init_args if not name.startswith("*")]
+        rest = cls._init_args[-1][1:] if cls._init_args[-1].startswith("*") else None
+        if len(args) > len(names) and rest is None:
+            raise TypeError(f"{cls.__name__}() takes at most {len(names)} positional argument(s) but {len(args)} were given")
+        result = dict(kwargs)
+        given = dict(zip(names, args, strict=False))
+        if rest is not None and len(args) > len(names):
+            given[rest] = list(args[len(names):])
+        for name, value in given.items():
+            if name in result:
+                raise TypeError(f"{cls.__name__}() got multiple values for argument {name!r}")
+            result[name] = value
+        return result
 
     def __str__(self) -> str:
         name = self.__class__.__name__

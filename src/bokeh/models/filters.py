@@ -125,11 +125,7 @@ class IndexFilter(Filter):
     A list of integer indices representing the subset of data to select.
     """)
 
-    def __init__(self, *args, **kwargs) -> None:
-        if len(args) == 1 and "indices" not in kwargs:
-            kwargs["indices"] = args[0]
-
-        super().__init__(**kwargs)
+    _init_args = ("indices",)
 
 class BooleanFilter(Filter):
     ''' A ``BooleanFilter`` filters data by returning the subset of data corresponding to indices
@@ -140,11 +136,7 @@ class BooleanFilter(Filter):
     A list of booleans indicating which rows of data to select.
     """)
 
-    def __init__(self, *args, **kwargs) -> None:
-        if len(args) == 1 and "booleans" not in kwargs:
-            kwargs["booleans"] = args[0]
-
-        super().__init__(**kwargs)
+    _init_args = ("booleans",)
 
 class GroupFilter(Filter):
     ''' A ``GroupFilter`` represents records of an ``IndexedDataSource`` where the
@@ -160,12 +152,7 @@ class GroupFilter(Filter):
     record's shape and values.
     """)
 
-    def __init__(self, *args, **kwargs) -> None:
-        if len(args) == 2 and "field_name" not in kwargs and "group" not in kwargs:
-            kwargs["field_name"] = args[0]
-            kwargs["group"] = args[1]
-
-        super().__init__(**kwargs)
+    _init_args = ("field_name", "group")
 
 class CustomJSFilter(Filter):
     ''' Filter data sources with a custom defined JavaScript function.

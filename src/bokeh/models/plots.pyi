@@ -23,7 +23,7 @@ from ..core.enums import (
     ResetPolicyType as ResetPolicy,
     WindowAxisType as WindowAxis,
 )
-from ..core.property_aliases import LRTB
+from ..core.property_aliases import LRTBType as LRTB
 from ..core.property_mixins import (
     ScalarBackgroundFillProps as BackgroundFill,
     ScalarBackgroundHatchProps as BackgroundHatch,

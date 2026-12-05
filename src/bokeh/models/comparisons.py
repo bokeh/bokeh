@@ -22,11 +22,25 @@ log = logging.getLogger(__name__)
 # Imports
 #-----------------------------------------------------------------------------
 
+from typing import TYPE_CHECKING
+
 from ..core.has_props import abstract
 from ..core.property.any import AnyRef
 from ..core.property.container import Dict
 from ..core.property.primitive import Bool, String
 from ..model import Model
+
+# <generated: tools/codegen/inits.py>
+if TYPE_CHECKING:
+    from abc import abstractmethod
+    from typing import Unpack
+
+    from ..inits import (
+        ComparisonInit,
+        CustomJSCompareInit,
+        NanCompareInit,
+    )
+# </generated>
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -57,6 +71,12 @@ class Comparison(Model):
 
     '''
 
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        @abstractmethod
+        def __init__(self, **kwargs: Unpack[ComparisonInit]) -> None: ...
+    # </generated>
+
 
 class CustomJSCompare(Comparison):
     ''' A client-side comparison performed by evaluating a user-supplied
@@ -84,6 +104,11 @@ class CustomJSCompare(Comparison):
     are available as parameters that the code can use. Must return -1, 0, or 1.
     """)
 
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[CustomJSCompareInit]) -> None: ...
+    # </generated>
+
 class NanCompare(Comparison):
     ''' A client-side comparison that can sort NaN values first or last. This
     comparison can be useful for DataTable columns.
@@ -93,6 +118,11 @@ class NanCompare(Comparison):
     ascending_first = Bool(default=False, help="""
     Whether NaN values should appear first or last in an ascending sort.
     """)
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[NanCompareInit]) -> None: ...
+    # </generated>
 
 #-----------------------------------------------------------------------------
 # Dev API

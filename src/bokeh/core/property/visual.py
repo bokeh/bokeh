@@ -27,7 +27,7 @@ import tempfile
 from collections.abc import Sequence
 from io import BytesIO
 from pathlib import Path
-from typing import Any, BinaryIO, Literal
+from typing import TYPE_CHECKING, Any, BinaryIO, Literal
 from urllib.parse import quote
 
 from ...util.serialization import convert_datetime_type
@@ -43,6 +43,11 @@ from .nullable import Nullable
 from .numeric import Float, Int
 from .primitive import String
 from .string import Regex
+
+if TYPE_CHECKING:
+    import numpy as np
+    import numpy.typing as npt
+    import PIL.Image
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -149,7 +154,9 @@ class HatchPatternType(Either[HatchPatternTypeType]):
     def __str__(self) -> str:
         return self.__class__.__name__
 
-class Image(Property[str]):
+type ImageType = str | Path | PIL.Image.Image | npt.NDArray[np.uint8]
+
+class Image(Property[str, ImageType]):
     """ Accept image file types, e.g. PNG, JPEG, TIFF, etc.
 
     This property can be configured with:

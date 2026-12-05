@@ -19,6 +19,8 @@ log = logging.getLogger(__name__)
 # Imports
 #-----------------------------------------------------------------------------
 
+from typing import TYPE_CHECKING
+
 from ...core.enums import RenderLevel
 from ...core.has_props import abstract
 from ...core.property.container import List
@@ -31,6 +33,24 @@ from ...core.property.primitive import Bool, String
 from ...model import Model
 from ..coordinates import CoordinateMapping
 from ..ui.ui_element import StyledElement
+
+# <generated: tools/codegen/inits.py>
+if TYPE_CHECKING:
+    from abc import abstractmethod
+    from typing import Unpack
+
+    from ...inits import (
+        CompositeRendererInit,
+        DataRendererInit,
+        GuideRendererInit,
+        RendererGroupInit,
+        RendererInit,
+    )
+# </generated>
+
+if TYPE_CHECKING:
+    from ..dom import DOMNode  # noqa: F401 (used in a type argument)
+    from ..ui import Menu, UIElement  # noqa: F401 (used in a type argument)
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -56,6 +76,11 @@ class RendererGroup(Model):
     visible = Bool(default=True, help="""
     Makes all grouped renderers visible or not.
     """)
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[RendererGroupInit]) -> None: ...
+    # </generated>
 
 #-----------------------------------------------------------------------------
 # Dev API
@@ -99,12 +124,18 @@ class Renderer(StyledElement):
         This property is experimental and may change at any point.
     """)
 
-    context_menu = Nullable(Instance(".models.ui.Menu"), default=None, help="""
+    context_menu = Nullable(Instance["Menu"](".models.ui.Menu"), default=None, help="""
     A menu to display when user right clicks on the component.
 
     .. note::
         Use shift key when right clicking to display the native context menu.
     """)
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        @abstractmethod
+        def __init__(self, **kwargs: Unpack[RendererInit]) -> None: ...
+    # </generated>
 
 @abstract
 class CompositeRenderer(Renderer):
@@ -121,8 +152,8 @@ class CompositeRenderer(Renderer):
 
     elements = List(
         Either(
-            Instance(".models.ui.UIElement"),
-            Instance(".models.dom.DOMNode"),
+            Instance["UIElement"](".models.ui.UIElement"),
+            Instance["DOMNode"](".models.dom.DOMNode"),
         ),
     )(default=[], help="""
     A collection of DOM-based UI elements attached to this renderer.
@@ -134,6 +165,12 @@ class CompositeRenderer(Renderer):
         This property is an equivalent of ``Pane.elements`` in DOM-based UIs.
     """)
 
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        @abstractmethod
+        def __init__(self, **kwargs: Unpack[CompositeRendererInit]) -> None: ...
+    # </generated>
+
 @abstract
 class DataRenderer(Renderer):
     """ An abstract base class for data renderer types (e.g. ``GlyphRenderer``, ``GraphRenderer``).
@@ -141,6 +178,12 @@ class DataRenderer(Renderer):
     """
 
     _level = Override(Renderer.level, default="glyph")
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        @abstractmethod
+        def __init__(self, **kwargs: Unpack[DataRendererInit]) -> None: ...
+    # </generated>
 
 @abstract
 class GuideRenderer(Renderer):
@@ -150,6 +193,12 @@ class GuideRenderer(Renderer):
     """
 
     _level = Override(Renderer.level, default="guide")
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        @abstractmethod
+        def __init__(self, **kwargs: Unpack[GuideRendererInit]) -> None: ...
+    # </generated>
 
 #-----------------------------------------------------------------------------
 # Private API

@@ -12,10 +12,11 @@ from .._types import Color
 from ..core.enums import MarkerTypeType as MarkerType, PaletteType as Palette
 from ..core.has_props import HasProps
 from ..core.property.visual import HatchPatternType as HatchPattern
+from ..inits import TransformInit as _TransformInit
 from .glyph import Glyph
 from .ranges import FactorSeq
 from .renderers import GlyphRenderer
-from .transforms import Transform, _TransformInit
+from .transforms import Transform
 
 class _MapperInit(_TransformInit, total=False):
     ...

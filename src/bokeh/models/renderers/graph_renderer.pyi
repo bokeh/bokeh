@@ -8,6 +8,7 @@
 from typing import Unpack
 
 from ..._specs import VectorLike
+from ...inits import DataRendererInit as _DataRendererInit
 from ..glyph import XYGlyph
 from ..glyphs import (
     Bezier,
@@ -19,7 +20,7 @@ from ..graphs import GraphHitTestPolicy, LayoutProvider
 from ..sources import GraphDataSource
 from .attached_labels import AttachedLabels, AttachedLabelsOptions
 from .glyph_renderer import GlyphRenderer
-from .renderer import DataRenderer, _DataRendererInit
+from .renderer import DataRenderer
 
 class _GraphRendererInit(_DataRendererInit, total=False):
     data_source: GraphDataSource

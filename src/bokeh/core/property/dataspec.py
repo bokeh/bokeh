@@ -21,8 +21,16 @@ log = logging.getLogger(__name__)
 #-----------------------------------------------------------------------------
 
 from copy import copy
-from typing import TYPE_CHECKING, Any
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Never,
+    Self,
+    cast,
+    overload,
+)
 
+from ... import _specs
 from ...util.dataclasses import Unspecified
 from ...util.serialization import convert_datetime_type, convert_timedelta_type
 from .. import enums
@@ -63,6 +71,7 @@ from .visual import (
 if TYPE_CHECKING:
     from ...core.has_props import HasProps
     from ...document.events import DocumentPatchedEvent
+    from .bases import Init, TypeOrInst
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -96,7 +105,8 @@ __all__ = (
 # General API
 #-----------------------------------------------------------------------------
 
-class DataSpec(Either[Any]):
+class DataSpec[GetValue = Any, SetValue = GetValue, Units = Never](
+        Either[_specs.SpecValue[GetValue, SetValue], _specs.SpecInput[SetValue, Units]]):
     """ Base class for properties that accept either a fixed value, or a
     string name that references a column in a
     :class:`~bokeh.models.sources.ColumnDataSource`.
@@ -179,11 +189,30 @@ class DataSpec(Either[Any]):
 
             color = ColorSpec(help="docs for color") # defaults to None
 
+    Type parameters:
+
+    ``GetValue``
+        The type of literal values of this property, e.g. ``float``.
+
+    ``SetValue``
+        The type of literal values that can be assigned to this property,
+        e.g. ``float | datetime``. Defaults to ``GetValue``.
+
+    ``Units``
+        The type of units that can be given in assigned values, e.g.
+        ``AngleUnitsType``. Defaults to ``Never``, i.e. no units.
+
     """
 
     _units_enum: Any | None = None
 
-    def __init__(self, value_type: Any, default: Any, *, help: str | None = None) -> None:
+    # Infer GetValue = SetValue from ``value_type`` when constructing data specs
+    # directly, e.g. DataSpec(Float, default=0). Subclasses use the second overload.
+    @overload
+    def __init__[T](self: DataSpec[T, T], value_type: TypeOrInst[Property[T, Any]], default: Init[_specs.SpecInput[T]], *, help: str | None = ...) -> None: ...
+    @overload
+    def __init__(self, value_type: TypeOrInst[Property[Any]], default: Init[_specs.SpecInput[SetValue, Units]], *, help: str | None = ...) -> None: ...  # pyright: ignore[reportInvalidTypeVarUse]
+    def __init__(self, value_type: TypeOrInst[Property[Any]], default: Init[Any], *, help: str | None = None) -> None:
         super().__init__(
             String,
             value_type,
@@ -208,6 +237,17 @@ class DataSpec(Either[Any]):
         self.value_type: Property[Any] = self._validate_type_param(value_type)
         self.accepts(Instance("bokeh.models.expressions.Expression"), lambda obj: Expr(obj))
 
+    if TYPE_CHECKING:
+        # Narrow descriptors of data specs (see Property.__get__()).
+        @overload
+        def __get__(self, obj: HasProps, owner: type[HasProps] | None) -> _specs.SpecValue[GetValue, SetValue]: ...
+        @overload
+        def __get__(self, obj: None, owner: type[HasProps] | None) -> DataSpecPropertyDescriptor[
+            _specs.SpecValue[GetValue, SetValue], _specs.SpecInput[SetValue, Units]]: ...
+        @overload
+        def __get__(self, obj: object, owner: type[object] | None) -> Self: ...
+        def __get__(self, obj: object, owner: type[object] | None) -> Any: ...
+
     def transform(self, value: Any) -> Any:
         if isinstance(value, dict):
             if "value" in value:
@@ -219,7 +259,7 @@ class DataSpec(Either[Any]):
 
         return super().transform(value)
 
-    def make_descriptor(self, name: str) -> DataSpecPropertyDescriptor:
+    def make_descriptor(self, name: str) -> DataSpecPropertyDescriptor[_specs.SpecValue[GetValue, SetValue], _specs.SpecInput[SetValue, Units]]:
         """Return the descriptor used to delegate access to this DataSpec.
 
         Args:
@@ -251,19 +291,19 @@ class DataSpec(Either[Any]):
 
         return val
 
-class BoolSpec(DataSpec):
-    def __init__(self, default: Any, *, help: str | None = None) -> None:
+class BoolSpec(DataSpec[_specs.BoolVal, _specs.BoolVal]):
+    def __init__(self, default: Init[_specs.BoolSpec], *, help: str | None = None) -> None:
         super().__init__(Bool, default=default, help=help)
 
-class IntSpec(DataSpec):
-    def __init__(self, default: Any, *, help: str | None = None) -> None:
+class IntSpec(DataSpec[_specs.IntVal, _specs.IntVal]):
+    def __init__(self, default: Init[_specs.IntSpec], *, help: str | None = None) -> None:
         super().__init__(Int, default=default, help=help)
 
-class FloatSpec(DataSpec):
-    def __init__(self, default: Any, *, help: str | None = None) -> None:
+class FloatSpec(DataSpec[_specs.FloatVal, _specs.FloatVal]):
+    def __init__(self, default: Init[_specs.FloatSpec], *, help: str | None = None) -> None:
         super().__init__(Float, default=default, help=help)
 
-class NumberSpec(DataSpec):
+class NumberSpec[GetValue = float, SetValue = _specs.NumberVal, Units = Never](DataSpec[GetValue, SetValue, Units]):
     """ A |DataSpec| property that accepts numeric, datetime, and timedelta fixed values.
 
     Date and datetime values are converted to milliseconds since the epoch.
@@ -277,22 +317,31 @@ class NumberSpec(DataSpec):
 
     """
 
-    def __init__(self, default: Any = Undefined, *, help: str | None = None) -> None:
+    # Use default type parameters when constructing number specs directly, e.g.
+    # NumberSpec(default=0) is NumberSpec[float, NumberVal] and not NumberSpec[float, int].
+    # Subclasses with other type parameters use the second overload.
+    @overload
+    def __init__(self: NumberSpec[float, _specs.NumberVal, Never], default: Init[_specs.NumberSpec] = ..., *, help: str | None = ...) -> None: ...
+    @overload
+    def __init__(self, default: Init[_specs.SpecInput[SetValue, Units]] = ..., *, help: str | None = ...) -> None: ...
+    def __init__(self, default: Init[Any] = Undefined, *, help: str | None = None) -> None:
         super().__init__(Float, default=default, help=help)
-        self.accepts(TimeDelta, convert_timedelta_type)
-        self.accepts(Datetime, convert_datetime_type)
+        # Values of numeric specs are floats, though their GetValue can also be nullable.
+        number_spec = cast("NumberSpec[float, Any, Any]", self)
+        number_spec.accepts(TimeDelta, convert_timedelta_type)
+        number_spec.accepts(Datetime, convert_datetime_type)
 
 class AlphaSpec(FloatSpec):
 
-    def __init__(self, default: Any = 1.0, *, help: str | None = None) -> None:
+    def __init__(self, default: Init[_specs.AlphaSpec] = 1.0, *, help: str | None = None) -> None:
         help = f"{help or ''}\n{ALPHA_DEFAULT_HELP}"
         super().__init__(default=default, help=help)
 
-class NullStringSpec(DataSpec):
-    def __init__(self, default: Any = None, *, help: str | None = None) -> None:
+class NullStringSpec(DataSpec[_specs.NullStringVal, _specs.NullStringVal]):
+    def __init__(self, default: Init[_specs.NullStringSpec] = None, *, help: str | None = None) -> None:
         super().__init__(Nullable(String), default=default, help=help)
 
-class StringSpec(DataSpec):
+class StringSpec(DataSpec[_specs.StringVal, _specs.StringVal]):
     """ A |DataSpec| property that accepts string fixed values.
 
     Because acceptable fixed values and field names are both strings, it can
@@ -307,10 +356,10 @@ class StringSpec(DataSpec):
         m.title = "foo"        # field
 
     """
-    def __init__(self, default: Any, *, help: str | None = None) -> None:
+    def __init__(self, default: Init[_specs.StringSpec], *, help: str | None = None) -> None:
         super().__init__(String, default=default, help=help)
 
-class FontSizeSpec(DataSpec):
+class FontSizeSpec(DataSpec[_specs.FontSizeVal, _specs.FontSizeVal]):
     """ A |DataSpec| property that accepts font-size fixed values.
 
     The ``FontSizeSpec`` property attempts to first interpret string values as
@@ -331,7 +380,7 @@ class FontSizeSpec(DataSpec):
 
     """
 
-    def __init__(self, default: Any, *, help: str | None = None) -> None:
+    def __init__(self, default: Init[_specs.FontSizeSpec], *, help: str | None = None) -> None:
         super().__init__(FontSize, default=default, help=help)
 
     def validate(self, value: Any, detail: bool = True) -> None:
@@ -344,31 +393,31 @@ class FontSizeSpec(DataSpec):
                 msg = "" if not detail else f"{value!r} is not a valid font size value"
                 raise ValidationError(msg)
 
-class FontStyleSpec(DataSpec):
-    def __init__(self, default: Any, *, help: str | None = None) -> None:
+class FontStyleSpec(DataSpec[_specs.FontStyleVal, _specs.FontStyleVal]):
+    def __init__(self, default: Init[_specs.FontStyleSpec], *, help: str | None = None) -> None:
         super().__init__(Enum(enums.FontStyle), default=default, help=help)
 
-class TextAlignSpec(DataSpec):
-    def __init__(self, default: Any, *, help: str | None = None) -> None:
+class TextAlignSpec(DataSpec[_specs.TextAlignVal, _specs.TextAlignVal]):
+    def __init__(self, default: Init[_specs.TextAlignSpec], *, help: str | None = None) -> None:
         super().__init__(Enum(enums.TextAlign), default=default, help=help)
 
-class TextBaselineSpec(DataSpec):
-    def __init__(self, default: Any, *, help: str | None = None) -> None:
+class TextBaselineSpec(DataSpec[_specs.TextBaselineVal, _specs.TextBaselineVal]):
+    def __init__(self, default: Init[_specs.TextBaselineSpec], *, help: str | None = None) -> None:
         super().__init__(Enum(enums.TextBaseline), default=default, help=help)
 
-class LineJoinSpec(DataSpec):
-    def __init__(self, default: Any, *, help: str | None = None) -> None:
+class LineJoinSpec(DataSpec[_specs.LineJoinVal, _specs.LineJoinVal]):
+    def __init__(self, default: Init[_specs.LineJoinSpec], *, help: str | None = None) -> None:
         super().__init__(Enum(enums.LineJoin), default=default, help=help)
 
-class LineCapSpec(DataSpec):
-    def __init__(self, default: Any, *, help: str | None = None) -> None:
+class LineCapSpec(DataSpec[_specs.LineCapVal, _specs.LineCapVal]):
+    def __init__(self, default: Init[_specs.LineCapSpec], *, help: str | None = None) -> None:
         super().__init__(Enum(enums.LineCap), default=default, help=help)
 
-class DashPatternSpec(DataSpec):
-    def __init__(self, default: Any, *, help: str | None = None) -> None:
+class DashPatternSpec(DataSpec[_specs.DashPatternVal, _specs.DashPatternVal]):
+    def __init__(self, default: Init[_specs.DashPatternSpec], *, help: str | None = None) -> None:
         super().__init__(DashPattern, default=default, help=help)
 
-class HatchPatternSpec(DataSpec):
+class HatchPatternSpec(DataSpec[_specs.HatchPatternVal, _specs.HatchPatternVal]):
     """ A |DataSpec| property that accepts hatch pattern types as fixed values.
 
     The ``HatchPatternSpec`` property attempts to first interpret string values
@@ -385,10 +434,10 @@ class HatchPatternSpec(DataSpec):
 
     """
 
-    def __init__(self, default: Any, *, help: str | None = None) -> None:
+    def __init__(self, default: Init[_specs.HatchPatternSpec], *, help: str | None = None) -> None:
         super().__init__(Nullable(HatchPatternType), default=default, help=help)
 
-class MarkerSpec(DataSpec):
+class MarkerSpec(DataSpec[_specs.MarkerVal, _specs.MarkerVal]):
     """ A |DataSpec| property that accepts marker types as fixed values.
 
     The ``MarkerSpec`` property attempts to first interpret string values as
@@ -405,10 +454,10 @@ class MarkerSpec(DataSpec):
 
     """
 
-    def __init__(self, default: Any, *, help: str | None = None) -> None:
+    def __init__(self, default: Init[_specs.MarkerSpec], *, help: str | None = None) -> None:
         super().__init__(Either(MarkerType, Regex("^@.*$")), default=default, help=help)
 
-class AngleSpec(NumberSpec):
+class AngleSpec(NumberSpec[_specs.AngleVal, _specs.AngleVal, enums.AngleUnitsType]):
     """A |DataSpec| property that accepts numeric values with angle units.
 
     Acceptable values for units are ``"deg"``, ``"rad"``, ``"grad"`` and ``"turn"``.
@@ -419,7 +468,7 @@ class AngleSpec(NumberSpec):
     _units_alias = "AngleUnits"
     _units_enum = enums.AngleUnits
 
-class CoordinateSpec(NumberSpec):
+class CoordinateSpec(NumberSpec[float, _specs.CoordinateVal, enums.CoordinateUnitsType]):
     """A |DataSpec| property that accepts numeric values with coordinate units.
 
     Acceptable values for units are ``"canvas"``, ``"screen"`` and ``"data"``.
@@ -430,7 +479,7 @@ class CoordinateSpec(NumberSpec):
     _units_alias = "CoordinateUnits"
     _units_enum = enums.CoordinateUnits
 
-class DistanceSpec(NumberSpec):
+class DistanceSpec[GetValue = float, SetValue = _specs.DistanceVal](NumberSpec[GetValue, SetValue, enums.SpatialUnitsType]):
     """ A |DataSpec| property that accepts numeric fixed values or strings
     that refer to columns in a :class:`~bokeh.models.sources.ColumnDataSource`.
     Acceptable values for units are ``"screen"`` and ``"data"``.
@@ -441,6 +490,14 @@ class DistanceSpec(NumberSpec):
     _units_alias = "SpatialUnits"
     _units_enum = enums.SpatialUnits
 
+    # See NumberSpec.__init__().
+    @overload
+    def __init__(self: DistanceSpec[float, _specs.DistanceVal], default: Init[_specs.DistanceSpec] = ..., *, help: str | None = ...) -> None: ...
+    @overload
+    def __init__(self, default: Init[_specs.SpecInput[SetValue, enums.SpatialUnitsType]] = ..., *, help: str | None = ...) -> None: ...
+    def __init__(self, default: Init[Any] = Undefined, *, help: str | None = None) -> None:
+        super().__init__(default=default, help=help)
+
     def prepare_value(self, owner: HasProps | type[HasProps], name: str, value: Any, *, hint: DocumentPatchedEvent | None = None) -> Any:
         try:
             if value < 0:
@@ -449,9 +506,9 @@ class DistanceSpec(NumberSpec):
             pass
         return super().prepare_value(owner, name, value, hint=hint)
 
-class NullDistanceSpec(DistanceSpec):
+class NullDistanceSpec(DistanceSpec[float | None, _specs.NullDistanceVal]):
 
-    def __init__(self, default: Any = None, *, help: str | None = None) -> None:
+    def __init__(self, default: Init[_specs.NullDistanceSpec] = None, *, help: str | None = None) -> None:
         super().__init__(default=default, help=help)
         self.value_type = Nullable(Float)
         self._type_params = [Null(), *self._type_params]
@@ -464,7 +521,7 @@ class NullDistanceSpec(DistanceSpec):
             pass
         return super().prepare_value(owner, name, value, hint=hint)
 
-class SizeSpec(NumberSpec):
+class SizeSpec(NumberSpec[float, _specs.SizeVal]):
     """ A |DataSpec| property that accepts non-negative numeric fixed values
     for size values or strings that refer to columns in a
     :class:`~bokeh.models.sources.ColumnDataSource`.
@@ -478,7 +535,7 @@ class SizeSpec(NumberSpec):
             pass
         return super().prepare_value(owner, name, value, hint=hint)
 
-class ColorSpec(DataSpec):
+class ColorSpec(DataSpec[_specs.ColorVal, _specs.ColorVal]):
     """ A |DataSpec| property that accepts |Color| fixed values.
 
     The ``ColorSpec`` property attempts to first interpret string values as
@@ -504,7 +561,7 @@ class ColorSpec(DataSpec):
 
     """
 
-    def __init__(self, default: Any, *, help: str | None = None) -> None:
+    def __init__(self, default: Init[_specs.ColorSpec], *, help: str | None = None) -> None:
         help = f"{help or ''}\n{COLOR_DEFAULT_HELP}"
         super().__init__(Nullable(Color), default=default, help=help)
 

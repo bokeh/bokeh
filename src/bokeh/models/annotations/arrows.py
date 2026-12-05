@@ -22,12 +22,28 @@ log = logging.getLogger(__name__)
 # Imports
 #-----------------------------------------------------------------------------
 
+from typing import TYPE_CHECKING
+
 from ...core.has_props import abstract
 from ...core.property.dataspec import NumberSpec
 from ...core.property.include import Include
 from ...core.property.override import Override
 from ...core.property_mixins import FillProps, HatchProps, LineProps
 from ..graphics import Marking
+
+# <generated: tools/codegen/inits.py>
+if TYPE_CHECKING:
+    from abc import abstractmethod
+    from typing import Unpack
+
+    from ...inits import (
+        ArrowHeadInit,
+        NormalHeadInit,
+        OpenHeadInit,
+        TeeHeadInit,
+        VeeHeadInit,
+    )
+# </generated>
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -55,6 +71,12 @@ class ArrowHead(Marking):
     The size, in pixels, of the arrow head.
     """)
 
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        @abstractmethod
+        def __init__(self, **kwargs: Unpack[ArrowHeadInit]) -> None: ...
+    # </generated>
+
     # TODO: reversed = Bool(default=False)
 
 class OpenHead(ArrowHead):
@@ -66,6 +88,11 @@ class OpenHead(ArrowHead):
 
     The {prop} values for the arrow head outline.
     """)
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[OpenHeadInit]) -> None: ...
+    # </generated>
 
 def auto_arrowhead() -> OpenHead:
     return OpenHead(inherit_visuals=["line_color", "line_alpha", "line_width"])
@@ -89,6 +116,11 @@ class NormalHead(ArrowHead):
 
     _fill_color = Override(default="black")
 
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[NormalHeadInit]) -> None: ...
+    # </generated>
+
 class TeeHead(ArrowHead):
     ''' Render a tee-style arrow head.
 
@@ -97,6 +129,11 @@ class TeeHead(ArrowHead):
     line_props = Include(LineProps, help="""
     The {prop} values for the arrow head outline.
     """)
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[TeeHeadInit]) -> None: ...
+    # </generated>
 
 class VeeHead(ArrowHead):
     ''' Render a vee-style arrow head.
@@ -116,6 +153,11 @@ class VeeHead(ArrowHead):
     """)
 
     _fill_color = Override(default="black")
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[VeeHeadInit]) -> None: ...
+    # </generated>
 
 #-----------------------------------------------------------------------------
 # Dev API

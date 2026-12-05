@@ -18,6 +18,8 @@ log = logging.getLogger(__name__)
 # Imports
 #-----------------------------------------------------------------------------
 
+from typing import TYPE_CHECKING
+
 from ...core.enums import Location
 from ...core.property.either import Either
 from ...core.property.enum import Enum
@@ -25,6 +27,13 @@ from ...core.property.primitive import Bool, Float
 from ...core.property.required import Required
 from ...core.property.visual import CSSLength
 from .panes import Pane
+
+# <generated: tools/codegen/inits.py>
+if TYPE_CHECKING:
+    from typing import Unpack
+
+    from ...inits import DrawerInit
+# </generated>
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -63,6 +72,11 @@ class Drawer(Pane):
     resizable = Bool(default=False, help="""
     Whether the component is resizable by dragging its interactive edge.
     """)
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Unpack[DrawerInit]) -> None: ...
+    # </generated>
 
 #-----------------------------------------------------------------------------
 # Dev API

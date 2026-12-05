@@ -27,11 +27,31 @@ log = logging.getLogger(__name__)
 # Imports
 #-----------------------------------------------------------------------------
 
+from typing import TYPE_CHECKING
+
 from ..core.has_props import HasProps, abstract
 from ..core.property.container import List
 from ..core.property.instance import Instance
 from ..model import Model
 from .graphics import PathPlacement
+
+# <generated: tools/codegen/inits.py>
+if TYPE_CHECKING:
+    from abc import abstractmethod
+    from typing import Unpack
+
+    from ..inits import (
+        ConnectedXYGlyphInit,
+        FillGlyphInit,
+        GlyphInit,
+        HatchGlyphInit,
+        LineGlyphInit,
+        RadialGlyphInit,
+        SupportsPathMarkingInit,
+        TextGlyphInit,
+        XYGlyphInit,
+    )
+# </generated>
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -59,11 +79,23 @@ class Glyph(Model):
 
     '''
 
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        @abstractmethod
+        def __init__(self, **kwargs: Unpack[GlyphInit]) -> None: ...
+    # </generated>
+
 @abstract
 class XYGlyph(Glyph):
     ''' Base class of glyphs with `x` and `y` coordinate attributes.
 
     '''
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        @abstractmethod
+        def __init__(self, **kwargs: Unpack[XYGlyphInit]) -> None: ...
+    # </generated>
 
 @abstract
 class RadialGlyph(XYGlyph):
@@ -72,6 +104,12 @@ class RadialGlyph(XYGlyph):
 
     '''
 
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        @abstractmethod
+        def __init__(self, **kwargs: Unpack[RadialGlyphInit]) -> None: ...
+    # </generated>
+
 @abstract
 class ConnectedXYGlyph(XYGlyph):
     ''' Base class of glyphs with `x` and `y` coordinate attributes and
@@ -79,11 +117,23 @@ class ConnectedXYGlyph(XYGlyph):
 
     '''
 
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        @abstractmethod
+        def __init__(self, **kwargs: Unpack[ConnectedXYGlyphInit]) -> None: ...
+    # </generated>
+
 @abstract
 class LineGlyph(HasProps):
     ''' Glyphs with line properties
 
     '''
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        @abstractmethod
+        def __init__(self, **kwargs: Unpack[LineGlyphInit]) -> None: ...
+    # </generated>
 
 @abstract
 class FillGlyph(HasProps):
@@ -91,17 +141,35 @@ class FillGlyph(HasProps):
 
     '''
 
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        @abstractmethod
+        def __init__(self, **kwargs: Unpack[FillGlyphInit]) -> None: ...
+    # </generated>
+
 @abstract
 class TextGlyph(HasProps):
     ''' Glyphs with text properties
 
     '''
 
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        @abstractmethod
+        def __init__(self, **kwargs: Unpack[TextGlyphInit]) -> None: ...
+    # </generated>
+
 @abstract
 class HatchGlyph(HasProps):
     ''' Glyphs with Hatch properties
 
     '''
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        @abstractmethod
+        def __init__(self, **kwargs: Unpack[HatchGlyphInit]) -> None: ...
+    # </generated>
 
 @abstract
 class SupportsPathMarking(HasProps):
@@ -114,6 +182,12 @@ class SupportsPathMarking(HasProps):
     and their renderer states. Use this property when finer control is needed.
     Path markings participate in hit testing and select their host glyph item.
     """)
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        @abstractmethod
+        def __init__(self, **kwargs: Unpack[SupportsPathMarkingInit]) -> None: ...
+    # </generated>
 
 #-----------------------------------------------------------------------------
 # Dev API

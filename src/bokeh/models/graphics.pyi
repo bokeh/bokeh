@@ -22,7 +22,8 @@ from ..core.property_mixins import (
     _HatchPropsInit,
     _LinePropsInit,
 )
-from ..model.model import Model, _ModelInit
+from ..inits import ModelInit as _ModelInit
+from ..model.model import Model
 
 class _MarkingInit(_ModelInit, total=False):
     inherit_visuals: list[str]

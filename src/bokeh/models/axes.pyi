@@ -82,12 +82,13 @@ from ..core.property_mixins import (
     _ScalarSeparatorLinePropsInit as _SeparatorLineInit,
     _ScalarSubgroupTextPropsInit as _SubgroupTextInit,
 )
+from ..inits import GuideRendererInit as _GuideRendererInit
 from .formatters import (
     TickFormatter,
 )
 from .labeling import LabelingPolicy
 from .ranges import Factor
-from .renderers.renderer import GuideRenderer, _GuideRendererInit
+from .renderers.renderer import GuideRenderer
 from .tickers import (
     Ticker,
 )

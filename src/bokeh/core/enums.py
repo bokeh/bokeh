@@ -200,6 +200,7 @@ class Enumeration[T: str | int]:
     _default: T
     _case_sensitive: bool
     _quote: bool
+    _alias: TypeAliasType | None
 
     def __iter__(self) -> Iterator[T]:
         return iter(self._values)
@@ -281,6 +282,8 @@ def enumeration[T: str | int](*values: T | TypeAliasType, case_sensitive: bool =
         "_default": resolved_values[0],
         "_case_sensitive": case_sensitive,
         "_quote": quote,
+        # The type alias of values, if given, e.g. ``AnchorType`` (used by tools/codegen).
+        "_alias": values[0] if len(values) == 1 and isinstance(values[0], TypeAliasType) else None,
     })
 
     return cast(Enumeration[T], type("Enumeration", (Enumeration,), attrs)())
@@ -634,7 +637,7 @@ StartEnd = _string_enumeration(StartEndType)
 
 type StepModeType = Literal["before", "after", "center"]
 #: Specify a mode for stepwise interpolation.
-StepMode = enumeration(*["before", "after", "center"])
+StepMode = _string_enumeration(StepModeType)
 
 type TeXDisplayType = Literal["inline", "block", "auto"]
 #: Display mode in TeX.
