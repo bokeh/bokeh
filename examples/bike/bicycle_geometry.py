@@ -43,6 +43,7 @@ from pathlib import Path
 from types import NoneType, UnionType
 from typing import Any, Literal, NamedTuple, get_args, get_origin, get_type_hints
 
+from bokeh.core.properties import field
 from bokeh.io import save
 from bokeh.layouts import column, row
 from bokeh.models import (
@@ -533,12 +534,13 @@ def build(g: Geometry, show_values: bool = True) -> Drawing:
     # Guides of different parameters along the same ``line`` start at the same
     # point and only differ in length, so only the longest one that's turned on
     # is drawn, instead of overlapping dashes.
-    # Arrows carry their labels: along the arrow (``text``) or horizontally
-    # beside it (``side_text``), each also with only the value (``value_text``).
-    # Offsets are in mm here, and converted to screen pixels in ``make_plot()``.
+    # Arrows carry their labels (``text``, or ``value_text`` with only the value):
+    # along the arrow (``orientation="path"``) or horizontally beside it. Normal
+    # offsets are in screen pixels, so labels keep their distance from arrows
+    # when zooming. Horizontal labels sit at a point given by x/y offsets in mm.
     arrows: Columns = dict(
         x0=[], y0=[], x1=[], y1=[], color=[], params=[],
-        text=[], value_text=[], side_text=[], side_value_text=[],
+        text=[], value_text=[], orientation=[], align=[],
         normal_offset=[], x_offset=[], y_offset=[],
     )
     guides: Columns = dict(xs=[], ys=[], params=[], line=[], length=[])
@@ -558,7 +560,7 @@ def build(g: Geometry, show_values: bool = True) -> Drawing:
         table["value"].append(value if show_values else "—")
         table["color"].append(color)
 
-    def dim(name: str, key: str, p0: Point, p1: Point, label_offset: float = 14, at: Point | None = None) -> None:
+    def dim(name: str, key: str, p0: Point, p1: Point, label_offset: float = 8, at: Point | None = None) -> None:
         """ Dimension arrow from ``p0`` to ``p1``, labeled along the arrow or, if
         ``at`` is given, horizontally to the right of that point. """
         is_derived = show_values and key in derived
@@ -573,18 +575,19 @@ def build(g: Geometry, show_values: bool = True) -> Drawing:
         table_row(key, name, f"{'≈ ' if is_derived else ''}{value:g} mm", color)
         value_text = f"{'≈ ' if is_derived else ''}{value:g}" if show_values else name.upper()
         text = f"{name.upper()} {value_text}" if show_values else value_text
-        texts = [text, value_text]
+        arrows["text"].append(text)
+        arrows["value_text"].append(value_text)
         mid = Point((p0.x + p1.x)/2, (p0.y + p1.y)/2)
         if at is not None:
-            path_texts, side_texts = ["", ""], texts
+            orientation, align = "screen", "left"
             normal, offset = 0.0, Point(at.x - mid.x, at.y - mid.y)
         else:
             # ``label_offset`` is above upright text, which is flipped when the arrow points left.
             flipped = abs(atan2(p1.y - p0.y, p1.x - p0.x)) > pi/2
-            path_texts, side_texts = texts, ["", ""]
+            orientation, align = "path", "center"
             normal, offset = -label_offset if flipped else label_offset, Point(0, 0)
-        for name, item in zip(["text", "value_text", "side_text", "side_value_text"], [*path_texts, *side_texts]):
-            arrows[name].append(item)
+        arrows["orientation"].append(orientation)
+        arrows["align"].append(align)
         arrows["normal_offset"].append(normal)
         arrows["x_offset"].append(offset.x)
         arrows["y_offset"].append(offset.y)
@@ -610,14 +613,14 @@ def build(g: Geometry, show_values: bool = True) -> Drawing:
     dim("Reach", "reach", Point(0, reach_y), Point(g.reach, reach_y))
 
     # Stack, straight up from the BB.
-    dim("Stack", "stack", bb, Point(0, g.stack), label_offset=-14)
+    dim("Stack", "stack", bb, Point(0, g.stack), label_offset=-8)
 
     # Actual top tube, from the top of the seat tube to the top of the head tube,
     # inside the main triangle.
     p0, p1 = parallel(st_top, ht_top, tt_down, 55)
     guide(st_top, add(p0, tt_down, 8), params=["actual_top_tube"])
     guide(ht_top, add(p1, tt_down, 8), params=["actual_top_tube"])
-    dim("Actual top tube", "actual_top_tube", p0, p1, label_offset=-14)
+    dim("Actual top tube", "actual_top_tube", p0, p1, label_offset=-8)
 
     # Seat tube center-to-center, center-to-top and effective, behind the seat tube.
     for i, (name, key, length) in enumerate([
@@ -635,16 +638,16 @@ def build(g: Geometry, show_values: bool = True) -> Drawing:
     p0, p1 = parallel(ht_bottom, ht_top, n, 60)
     guide(ht_top, add(p1, n, 8), params=["head_tube_length"])
     guide(ht_bottom, add(p0, n, 8), params=["head_tube_length"])
-    dim("Head tube", "head_tube_length", p0, p1, label_offset=-14)
+    dim("Head tube", "head_tube_length", p0, p1, label_offset=-8)
     fp0, fp1 = parallel(crown, axle_on_axis, n, offset + 55)
     guide(crown, add(fp0, n, 8), params=["fork_length"])
     guide(front, add(fp1, n, 8), params=["fork_length"])
-    dim("Fork length", "fork_length", fp0, fp1, label_offset=-14)
+    dim("Fork length", "fork_length", fp0, fp1, label_offset=-8)
 
     # Down tube, below the tube.
     if g.down_tube is not None:
         dt_angle = atan2(dt_end.y, dt_end.x)
-        dim("Down tube", "down_tube", *parallel(bb, dt_end, Point(-sin(dt_angle), cos(dt_angle)), -50), label_offset=-14)
+        dim("Down tube", "down_tube", *parallel(bb, dt_end, Point(-sin(dt_angle), cos(dt_angle)), -50), label_offset=-8)
 
     # BB drop and height, next to the BB.
     # The BB drop and height arrows meet at the BB center, and the stack arrow starts there.
@@ -660,7 +663,7 @@ def build(g: Geometry, show_values: bool = True) -> Drawing:
         p0, p1 = parallel(bb, axle, down, 60)
         guide(bb, add(bb, down, 68), params=[key])
         guide(axle, add(axle, down, 68), params=[key])
-        dim(name, key, p0, p1, label_offset=-14)
+        dim(name, key, p0, p1, label_offset=-8)
 
     # Wheelbase, across the wheels.
     wb_y = drop - 0.62*wheel_radius
@@ -671,7 +674,7 @@ def build(g: Geometry, show_values: bool = True) -> Drawing:
     # Fork offset and trail.
     dim("Fork offset", "fork_offset", axle_on_axis, front, at=add(front, Point(1, 0), 45))
     trail_y = ground - GROUND_DEPTH - 30
-    dim("Trail", "trail", Point(front.x, trail_y), Point(steering_ground.x, trail_y), label_offset=-16)
+    dim("Trail", "trail", Point(front.x, trail_y), Point(steering_ground.x, trail_y), label_offset=-9)
 
     # --- angles --------------------------------------------------------------
     head_center = add(ht_top, u, (g.stack - drop)/sin(hta))
@@ -679,7 +682,7 @@ def build(g: Geometry, show_values: bool = True) -> Drawing:
     # Arcs carry their labels, at their middle. The head angle's label is just
     # outside its arc (to the right of the arc, which runs counterclockwise).
     # The seat angle's goes over the seat tube, above the BB, as the seat tube
-    # dimensions cross its arc. Offsets are in mm, as for the arrows.
+    # dimensions cross its arc. Offsets are in pixels and mm, as for the arrows.
     arcs: Columns = dict(
         x=[], y=[], radius=[], start_angle=[], end_angle=[], params=[],
         text=[], value_text=[], align=[], normal_offset=[], x_offset=[], y_offset=[],
@@ -687,19 +690,19 @@ def build(g: Geometry, show_values: bool = True) -> Drawing:
     seat_mid = add(seat_center, Point(cos(pi - sta/2), sin(pi - sta/2)), ARC_RADIUS)
     seat_at = add(add(add(seat_center, st, 30/sin(sta)), st_n, 22), Point(-1, 0), 58)
     for name, key, center, angle, value, align, normal, offset in [
-        ("Head angle", "head_tube_angle", head_center, hta, g.head_tube_angle, "center", -40.0, Point(0, 0)),
+        ("Head angle", "head_tube_angle", head_center, hta, g.head_tube_angle, "center", -22.0, Point(0, 0)),
         ("Seat angle", "seat_tube_angle", seat_center, sta, g.seat_tube_angle, "left", 0.0,
          Point(seat_at.x - seat_mid.x, seat_at.y - seat_mid.y)),
     ]:
         value_text = f"{value:g}°" if show_values else name.upper()
         text = f"{name.upper()}\n{value_text}" if show_values else value_text
-        for field, item in [
+        for col, item in [
             ("x", center.x), ("y", center.y), ("radius", ARC_RADIUS),
             ("start_angle", pi - angle), ("end_angle", pi), ("params", [key]),
             ("text", text), ("value_text", value_text), ("align", align),
             ("normal_offset", normal), ("x_offset", offset.x), ("y_offset", offset.y),
         ]:
-            arcs[field].append(item)
+            arcs[col].append(item)
         table_row(key, name, f"{value:g}°")
 
     # The ground, wide enough to span the plot.
@@ -779,14 +782,6 @@ def make_plot() -> Column:
     frame_width = 1100
     frame_height = int(frame_width*(y1 - y0)/(x1 - x0))
 
-    # Labels are offset from their arrows and arcs in screen pixels, so they keep
-    # their distance when zooming. Use the initial scale.
-    px_per_mm = frame_width/(x1 - x0)
-    for d in [generic, *drawings.values()]:
-        for key in ("arrows", "arcs"):
-            for name in ("normal_offset", "x_offset", "y_offset"):
-                d[key][name] = [px_per_mm*v for v in d[key][name]]
-
     title = "Bicycle geometry (select a bike to see its values)"
     sources = {key: ColumnDataSource({**value}) for key, value in generic.items()}
     sources["guides"] = ColumnDataSource({**longest_guides(generic["guides"])})
@@ -837,14 +832,16 @@ def make_plot() -> Column:
         text_color="color", text_font_size="11px", text_font_style="bold", padding=2,
         background_fill_color="white", background_fill_alpha=0.85,
     )
-    arrows.add_labels("text", at="middle", orientation="path", normal_offset="normal_offset", **label_style)
-    arrows.add_labels("side_text", at="middle", x_offset="x_offset", y_offset="y_offset",
-                      text_align="left", **label_style)
+    offsets = dict(
+        normal_offset="normal_offset", x_offset="x_offset", y_offset="y_offset",
+        x_offset_units="data", y_offset_units="data",
+    )
+    arrows.add_labels("text", at="middle", orientation=field("orientation"), text_align="align",
+                      **offsets, **label_style)
     # Labels are drawn with their glyph, so the angle labels go on invisible
     # arcs over the arrows, and the arcs stay under the arrows' labels.
     arc_labels = p.arc(**arc_coords, line_alpha=0)
-    arc_labels.add_labels("text", at="middle", normal_offset="normal_offset", x_offset="x_offset", y_offset="y_offset",
-                          text_align="align", **{**label_style, "text_color": DIM_COLOR})
+    arc_labels.add_labels("text", at="middle", text_align="align", **offsets, **{**label_style, "text_color": DIM_COLOR})
 
     # Hovering an arrow or arc highlights it, together with all other arrows
     # and arcs of the same parameter.
@@ -948,12 +945,8 @@ def make_plot() -> Column:
                     shown = [...longest.values()]
                 }
                 const columns = {...data}
-                if (values_only) {
-                    for (const name of ["text", "side_text"]) {
-                        if (name in data) {
-                            columns[name] = data[name.replace("text", "value_text")]
-                        }
-                    }
+                if (values_only && "value_text" in data) {
+                    columns.text = data.value_text
                 }
                 source.data = Object.fromEntries(Object.entries(columns).map(([name, column]) => [name, shown.map((i) => column[i])]))
             }
