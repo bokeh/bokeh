@@ -696,6 +696,46 @@ describe("core/has_props module", () => {
     })
   })
 
+  for (const kind of ["property", "model"] as const) {
+    it(`should recover change notifications after a ${kind} listener throws`, () => {
+      const obj = SubclassWithProps.create()
+      const signal = kind == "property" ? obj.properties.foo.change : obj.change
+      const fail = () => { throw new Error("listener failed") }
+      signal.connect(fail)
+      expect(() => { obj.foo = 1 }).to.throw(Error, "listener failed")
+      signal.disconnect(fail)
+      expect(obj.foo).to.be.equal(1)
+
+      let changes = 0
+      obj.change.connect(() => changes++)
+      obj.foo = 2
+      obj.foo = 3
+      expect(changes).to.be.equal(2)
+    })
+  }
+
+  it("should preserve nested change bookkeeping when a caught listener throws", () => {
+    const obj = SubclassWithProps.create()
+    const events: string[] = []
+    const fail = () => { throw new Error("listener failed") }
+    obj.properties.bar.change.connect(fail)
+    obj.change.connect(() => {
+      events.push(`change:${obj.foo}`)
+      if (obj.foo == 1) {
+        expect(() => { obj.bar = false }).to.throw(Error, "listener failed")
+        expect(obj.bar).to.be.false
+        obj.properties.bar.change.disconnect(fail)
+        events.push("after nested exception")
+        obj.foo = 2
+      }
+    })
+
+    obj.foo = 1
+    expect(events).to.be.equal(["change:1", "after nested exception", "change:2"])
+    obj.foo = 3
+    expect(events).to.be.equal(["change:1", "after nested exception", "change:2", "change:3"])
+  })
+
   describe("property signals", () => {
     it("should follow updates of plain properties", () => {
       const obj = SubclassWithProps.create({foo: 1})
