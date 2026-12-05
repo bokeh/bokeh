@@ -1,58 +1,67 @@
-import type {FlatpickrOptions} from "../../external/flatpickr"
-
 import {BaseDatePicker, BaseDatePickerView} from "./base_date_picker"
 import {Clock} from "core/enums"
 import type * as p from "core/properties"
+import type {VNode} from "core/vdom"
+import type {Time} from "core/util/calendar"
+import {to_time} from "core/util/calendar"
+import {TimeEditor, calendar_css} from "core/util/calendar_view"
 
+export type TimeRowOptions = {
+  label?: string
+  value: Time
+  on_change: (value: Time) => void
+  min_time?: Time | null
+  max_time?: Time | null
+}
+
+/**
+ * Base view of datetime pickers, which pick days in a calendar and edit their
+ * times.
+ */
 export abstract class BaseDatetimePickerView extends BaseDatePickerView {
-  declare model: BaseDatetimePicker
+  declare readonly model: BaseDatetimePicker
+  declare readonly signals: p.SignalsOf<BaseDatetimePicker.Props>
+  declare readonly values: BaseDatetimePicker.Attrs
 
-  override connect_signals(): void {
-    super.connect_signals()
-
-    const {
-      value, hour_increment,
-      minute_increment, second_increment, seconds, clock,
-    } = this.model.properties
-
-    this.connect(value.change, () => {
-      const {value} = this.model
-      if (value != null) {
-        this.picker.setDate(value)
-      } else {
-        this.picker.clear()
-      }
-    })
-    this.connect(hour_increment.change, () => this.picker.set("hourIncrement", this.model.hour_increment))
-    this.connect(minute_increment.change, () => this.picker.set("minuteIncrement", this.model.minute_increment))
-    this.connect(second_increment.change, () => this._update_second_increment())
-    this.connect(seconds.change, () => this.picker.set("enableSeconds", this.model.seconds))
-    this.connect(clock.change, () => this.picker.set("time_24hr", this.model.clock == "24h"))
+  protected override get _value_format(): string {
+    return "Y-m-dTH:i:S"
   }
 
-  protected override get flatpickr_options(): FlatpickrOptions {
-    const {hour_increment, minute_increment, seconds, clock} = this.model
-
-    const options = super.flatpickr_options
-    options.enableTime = true
-    options.dateFormat = "Y-m-dTH:i:S"
-
-    options.hourIncrement = hour_increment
-    options.minuteIncrement = minute_increment
-    options.enableSeconds = seconds
-    options.time_24hr = clock == "24h"
-
-    return options
+  protected override get _with_time(): boolean {
+    return true
   }
 
-  protected override _build_picker(host: HTMLElement): void {
-    super._build_picker(host)
-    this._update_second_increment()
+  /**
+   * An editor of the time of a picked date (by its index), or of the next
+   * picked date (if `null` or not picked yet).
+   */
+  protected _time_editor(index: number | null, label?: string): VNode {
+    const dates = this.dates.value
+    const value = index != null && index < dates.length ? to_time(dates[index])! : this._pending_time.value
+    return this._time_row({label, value, on_change: (value) => this._change_time(index, value)})
   }
 
-  protected _update_second_increment(): void {
-    const {second_increment} = this.model
-    this.picker.secondElement?.setAttribute("step", second_increment.toString())
+  /** A (possibly labeled) time editor. */
+  protected _time_row(options: TimeRowOptions): VNode {
+    const {label, value, on_change, min_time = null, max_time = null} = options
+    const {seconds, clock, hour_increment, minute_increment, second_increment} = this.values
+    return (
+      <div class={calendar_css.time_row}>
+        {label != null ? <span class={calendar_css.time_label}>{label}</span> : null}
+        <TimeEditor
+          value={value}
+          on_change={on_change}
+          min_time={min_time}
+          max_time={max_time}
+          seconds={seconds}
+          clock={clock}
+          hour_increment={hour_increment}
+          minute_increment={minute_increment}
+          second_increment={second_increment}
+          disabled={this.is_disabled.value}
+        />
+      </div>
+    )
   }
 }
 

@@ -1,0 +1,419 @@
+/**
+ * Calendar logic of date pickers, independent of rendering.
+ *
+ * Dates are represented as calendar days (year, month, day), so that this
+ * module doesn't depend on time zones. Conversion from `Date` objects and
+ * timestamps uses local time.
+ */
+
+import {isString, isNumber, isArray} from "./types"
+
+const {floor, min, ceil} = Math
+
+export type Day = {
+  readonly year: number
+  /** 1-based month, i.e. 1 is January. */
+  readonly month: number
+  /** 1-based day of the month. */
+  readonly day: number
+}
+
+/** 0 is Sunday, like in `Date.getDay()`. */
+export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6
+
+export function day(year: number, month: number, day: number): Day {
+  return {year, month, day}
+}
+
+export function is_leap_year(year: number): boolean {
+  return (year % 4 == 0 && year % 100 != 0) || year % 400 == 0
+}
+
+export function days_in_month(year: number, month: number): number {
+  switch (month) {
+    case 2: return is_leap_year(year) ? 29 : 28
+    case 4: case 6: case 9: case 11: return 30
+    default: return 31
+  }
+}
+
+/** Days since 1970-01-01, which allows simple arithmetic and comparison. */
+export function to_ordinal({year, month, day}: Day): number {
+  // https://howardhinnant.github.io/date_algorithms.html#days_from_civil
+  const y = month <= 2 ? year - 1 : year
+  const era = floor(y / 400)
+  const yoe = y - era*400
+  const doy = floor((153*(month + (month > 2 ? -3 : 9)) + 2) / 5) + day - 1
+  const doe = yoe*365 + floor(yoe/4) - floor(yoe/100) + doy
+  return era*146097 + doe - 719468
+}
+
+export function from_ordinal(ordinal: number): Day {
+  // https://howardhinnant.github.io/date_algorithms.html#civil_from_days
+  const z = ordinal + 719468
+  const era = floor(z / 146097)
+  const doe = z - era*146097
+  const yoe = floor((doe - floor(doe/1460) + floor(doe/36524) - floor(doe/146096)) / 365)
+  const doy = doe - (365*yoe + floor(yoe/4) - floor(yoe/100))
+  const mp = floor((5*doy + 2) / 153)
+  const d = doy - floor((153*mp + 2) / 5) + 1
+  const m = mp < 10 ? mp + 3 : mp - 9
+  return {year: yoe + era*400 + (m <= 2 ? 1 : 0), month: m, day: d}
+}
+
+export function weekday(date: Day): Weekday {
+  // 1970-01-01 was a Thursday
+  return ((to_ordinal(date) % 7 + 11) % 7) as Weekday
+}
+
+export function compare(a: Day, b: Day): number {
+  return to_ordinal(a) - to_ordinal(b)
+}
+
+export function is_equal(a: Day, b: Day): boolean {
+  return a.year == b.year && a.month == b.month && a.day == b.day
+}
+
+export function add_days(date: Day, n: number): Day {
+  return from_ordinal(to_ordinal(date) + n)
+}
+
+/**
+ * Adds months, keeping the day of the month, unless the target month is
+ * shorter, e.g. one month after January 31 is the last day of February.
+ */
+export function add_months(date: Day, n: number): Day {
+  const index = date.year*12 + (date.month - 1) + n
+  const year = floor(index / 12)
+  const month = index - year*12 + 1
+  return {year, month, day: min(date.day, days_in_month(year, month))}
+}
+
+export function today(): Day {
+  return from_date(new Date())
+}
+
+export function from_date(date: Date): Day {
+  return {year: date.getFullYear(), month: date.getMonth() + 1, day: date.getDate()}
+}
+
+export function to_date({year, month, day}: Day): Date {
+  return new Date(year, month - 1, day)
+}
+
+/** Formats a day as ISO 8601 date (`YYYY-MM-DD`). */
+export function to_iso({year, month, day}: Day): string {
+  const pad = (n: number, width: number) => `${n}`.padStart(width, "0")
+  return `${pad(year, 4)}-${pad(month, 2)}-${pad(day, 2)}`
+}
+
+const iso_date = /^(\d{4})-(\d{2})-(\d{2})/
+
+/**
+ * Converts a date like value (`Date`, timestamp in milliseconds or a string
+ * starting with an ISO 8601 date) to a day, or `null` if it isn't valid.
+ */
+export function to_day(value: Date | string | number): Day | null {
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : from_date(value)
+  } else if (isNumber(value)) {
+    return Number.isFinite(value) ? from_date(new Date(value)) : null
+  } else {
+    const match = iso_date.exec(value.trim())
+    if (match == null) {
+      return null
+    }
+    const [, y, m, d] = match
+    const date = {year: Number(y), month: Number(m), day: Number(d)}
+    const valid = 1 <= date.month && date.month <= 12 && 1 <= date.day && date.day <= days_in_month(date.year, date.month)
+    return valid ? date : null
+  }
+}
+
+export type MonthGridCell = {
+  readonly date: Day
+  /** Whether the day belongs to the displayed month. */
+  readonly in_month: boolean
+}
+
+/**
+ * Days shown in a month view, i.e. 6 weeks starting on `first_weekday` on
+ * or before the first day of the month, including days of the neighboring
+ * months. The number of weeks is fixed, so that the view's height doesn't
+ * change between months.
+ */
+export function month_grid(year: number, month: number, first_weekday: Weekday = 0): MonthGridCell[][] {
+  const first = day(year, month, 1)
+  const offset = (weekday(first) - first_weekday + 7) % 7
+  const start = to_ordinal(first) - offset
+  const weeks: MonthGridCell[][] = []
+  for (let w = 0; w < 6; w++) {
+    const week: MonthGridCell[] = []
+    for (let d = 0; d < 7; d++) {
+      const date = from_ordinal(start + w*7 + d)
+      week.push({date, in_month: date.year == year && date.month == month})
+    }
+    weeks.push(week)
+  }
+  return weeks
+}
+
+/** Weekdays in the order shown in a month view. */
+export function weekdays(first_weekday: Weekday = 0): Weekday[] {
+  return [0, 1, 2, 3, 4, 5, 6].map((i) => ((first_weekday + i) % 7) as Weekday)
+}
+
+type DateLike = Date | string | number
+
+/** A date, or an inclusive range of dates, like in `disabled_dates` and `enabled_dates`. */
+/**
+ * The ISO 8601 week number of a day, i.e. weeks start on Monday and the first
+ * week of a year is the one with its first Thursday (so a few days at the
+ * start or the end of a year may belong to a week of the adjacent year).
+ */
+export function iso_week(date: Day): number {
+  // the Thursday of the (Monday based) week determines its year
+  const thursday = add_days(date, 3 - (weekday(date) + 6) % 7)
+  const day_of_year = to_ordinal(thursday) - to_ordinal(day(thursday.year, 1, 1)) + 1
+  return ceil(day_of_year/7)
+}
+
+export type DateSpec = DateLike | [DateLike, DateLike] | {from: DateLike, to: DateLike}
+
+/** Inclusive ranges of ordinals (see `to_ordinal()`). */
+type Ranges = [number, number][]
+
+function to_ranges(specs: readonly DateSpec[]): Ranges {
+  const ranges: Ranges = []
+  for (const spec of specs) {
+    const [from, to] = (() => {
+      if (isArray(spec)) {
+        return spec
+      } else if (isString(spec) || isNumber(spec) || spec instanceof Date) {
+        return [spec, spec]
+      } else {
+        return [spec.from, spec.to]
+      }
+    })()
+    const from_day = to_day(from)
+    const to_day_ = to_day(to)
+    if (from_day != null && to_day_ != null) {
+      ranges.push([to_ordinal(from_day), to_ordinal(to_day_)])
+    }
+  }
+  return ranges
+}
+
+export type Constraints = {
+  min_date?: DateLike | null
+  max_date?: DateLike | null
+  /** Days that can't be selected. */
+  disabled_dates?: DateSpec[] | null
+  /** If given, only these days can be selected (and `disabled_dates` is ignored). */
+  enabled_dates?: DateSpec[] | null
+}
+
+/**
+ * A predicate telling whether a day can be selected, given the constraints
+ * of a date picker.
+ */
+export function selectable(constraints: Constraints): (date: Day) => boolean {
+  const min_day = constraints.min_date != null ? to_day(constraints.min_date) : null
+  const max_day = constraints.max_date != null ? to_day(constraints.max_date) : null
+  const min_ordinal = min_day != null ? to_ordinal(min_day) : -Infinity
+  const max_ordinal = max_day != null ? to_ordinal(max_day) : Infinity
+  const enabled = constraints.enabled_dates != null ? to_ranges(constraints.enabled_dates) : null
+  const disabled = constraints.disabled_dates != null ? to_ranges(constraints.disabled_dates) : []
+
+  return (date: Day) => {
+    const ordinal = to_ordinal(date)
+    if (ordinal < min_ordinal || ordinal > max_ordinal) {
+      return false
+    } else if (enabled != null) {
+      return in_ranges(ordinal, enabled)
+    } else {
+      return !in_ranges(ordinal, disabled)
+    }
+  }
+}
+
+function in_ranges(ordinal: number, ranges: Ranges): boolean {
+  return ranges.some(([from, to]) => from <= ordinal && ordinal <= to)
+}
+
+/** Marks days in a calendar, e.g. holidays. */
+export type Marker = {
+  /** A description of marked days, e.g. shown as a tooltip. */
+  label?: string | null
+  /** A CSS color of the marker. */
+  color?: string | null
+  /** CSS classes added to marked days. */
+  classes?: readonly string[]
+}
+
+export type MarkerSpec = Marker & {
+  /** Marked days or ranges of days. */
+  dates: readonly DateSpec[]
+}
+
+/**
+ * A function giving markers of a day (in the given order).
+ */
+export function markers_of(specs: readonly MarkerSpec[]): (date: Day) => Marker[] {
+  const compiled = specs.map(({dates, ...marker}) => ({marker, ranges: to_ranges(dates)}))
+  return (date: Day) => {
+    const ordinal = to_ordinal(date)
+    return compiled.filter(({ranges}) => in_ranges(ordinal, ranges)).map(({marker}) => marker)
+  }
+}
+
+export type SelectionMode = "single" | "range" | "multiple"
+
+/**
+ * Updates a selection when a day is picked, i.e. in single mode replaces it,
+ * in range mode starts or completes a range (an incomplete range has one day,
+ * a complete one two sorted days, possibly equal), and in multiple mode toggles
+ * the day (keeping days sorted).
+ */
+export function select(mode: SelectionMode, selection: readonly Day[], date: Day): Day[] {
+  switch (mode) {
+    case "single": {
+      return [date]
+    }
+    case "range": {
+      if (selection.length == 1) {
+        const [start] = selection
+        return compare(date, start) < 0 ? [date, start] : [start, date]
+      } else {
+        return [date]
+      }
+    }
+    case "multiple": {
+      const selected = selection.some((d) => is_equal(d, date))
+      const days = selected ? selection.filter((d) => !is_equal(d, date)) : [...selection, date]
+      return days.sort(compare)
+    }
+  }
+}
+
+/**
+ * Whether a day is selected, or lies within a (complete) selected range.
+ */
+export function is_selected(mode: SelectionMode, selection: readonly Day[], date: Day): boolean {
+  if (mode == "range" && selection.length == 2) {
+    const [from, to] = selection
+    return compare(from, date) <= 0 && compare(date, to) <= 0
+  } else {
+    return selection.some((d) => is_equal(d, date))
+  }
+}
+
+export type NavigationKey = "ArrowLeft" | "ArrowRight" | "ArrowUp" | "ArrowDown" | "PageUp" | "PageDown" | "Home" | "End"
+
+/**
+ * Moves the focused day of a month view in response to a key press: arrows by
+ * a day or a week, PageUp/PageDown by a month (by a year with Shift), and
+ * Home/End to the first/last day of the week. Returns `null` for other keys.
+ */
+export function navigate(date: Day, key: string, options: {shift?: boolean, first_weekday?: Weekday} = {}): Day | null {
+  const {shift=false, first_weekday=0} = options
+  switch (key as NavigationKey) {
+    case "ArrowLeft":  return add_days(date, -1)
+    case "ArrowRight": return add_days(date, 1)
+    case "ArrowUp":    return add_days(date, -7)
+    case "ArrowDown":  return add_days(date, 7)
+    case "PageUp":     return add_months(date, shift ? -12 : -1)
+    case "PageDown":   return add_months(date, shift ? 12 : 1)
+    case "Home":       return add_days(date, -((weekday(date) - first_weekday + 7) % 7))
+    case "End":        return add_days(date, 6 - (weekday(date) - first_weekday + 7) % 7)
+    default:           return null
+  }
+}
+
+/** A time of day. */
+export type Time = {
+  /** 0–23 */
+  readonly hour: number
+  readonly minute: number
+  readonly second: number
+}
+
+export type TimeUnit = "hour" | "minute" | "second"
+
+const unit_seconds: {[unit in TimeUnit]: number} = {hour: 3600, minute: 60, second: 1}
+const seconds_per_day = 86400
+
+export function time(hour: number, minute: number = 0, second: number = 0): Time {
+  return {hour, minute, second}
+}
+
+/** Seconds since midnight. */
+export function time_to_seconds({hour, minute, second}: Time): number {
+  return hour*3600 + minute*60 + second
+}
+
+export function time_from_seconds(seconds: number): Time {
+  const s = ((seconds % seconds_per_day) + seconds_per_day) % seconds_per_day
+  return {hour: floor(s / 3600), minute: floor(s % 3600 / 60), second: s % 60}
+}
+
+const iso_time = /^(?:\d{4}-\d{2}-\d{2}[T ])?(\d{1,2}):(\d{2})(?::(\d{2}))?/
+
+/**
+ * Converts a time like value (`Date`, timestamp in milliseconds or a string
+ * with ISO 8601 time, optionally preceded by a date) to a time of day, or
+ * `null` if it isn't valid.
+ */
+export function to_time(value: Date | string | number): Time | null {
+  if (value instanceof Date || isNumber(value)) {
+    const date = value instanceof Date ? value : new Date(value)
+    return Number.isNaN(date.getTime()) ? null : {hour: date.getHours(), minute: date.getMinutes(), second: date.getSeconds()}
+  } else {
+    const match = iso_time.exec(value.trim())
+    if (match == null) {
+      return null
+    }
+    const [, h, m] = match
+    const s = match[3] as string | undefined // optional group
+    const result = {hour: Number(h), minute: Number(m), second: s != null ? Number(s) : 0}
+    return result.hour < 24 && result.minute < 60 && result.second < 60 ? result : null
+  }
+}
+
+/** Formats a time as ISO 8601 time (`HH:MM:SS`). */
+export function to_iso_time({hour, minute, second}: Time): string {
+  const pad = (n: number) => `${n}`.padStart(2, "0")
+  return `${pad(hour)}:${pad(minute)}:${pad(second)}`
+}
+
+/**
+ * Steps a time by `delta` increments of a unit, carrying into larger units
+ * and wrapping around midnight, e.g. 23:59 plus one minute is 00:00.
+ */
+export function step_time(value: Time, unit: TimeUnit, delta: number, increment: number = 1): Time {
+  return time_from_seconds(time_to_seconds(value) + delta*increment*unit_seconds[unit])
+}
+
+/** Limits a time to the given (inclusive) bounds. */
+export function clamp_time(value: Time, min_time: Time | null, max_time: Time | null): Time {
+  const seconds = time_to_seconds(value)
+  if (min_time != null && seconds < time_to_seconds(min_time)) {
+    return min_time
+  } else if (max_time != null && seconds > time_to_seconds(max_time)) {
+    return max_time
+  } else {
+    return value
+  }
+}
+
+export type Meridiem = "AM" | "PM"
+
+/** The hour on a 12-hour clock (1–12) and the meridiem. */
+export function to_12h(hour: number): {hour: number, meridiem: Meridiem} {
+  return {hour: hour % 12 == 0 ? 12 : hour % 12, meridiem: hour < 12 ? "AM" : "PM"}
+}
+
+/** The hour on a 24-hour clock (0–23), given an hour on a 12-hour clock and the meridiem. */
+export function from_12h(hour: number, meridiem: Meridiem): number {
+  return hour % 12 + (meridiem == "PM" ? 12 : 0)
+}

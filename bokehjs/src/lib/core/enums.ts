@@ -57,6 +57,9 @@ export type ColorScheme = Infer<typeof ColorScheme>
 export const ContextWhich = Enum("start", "center", "end", "all")
 export type ContextWhich = Infer<typeof ContextWhich>
 
+export const DayOfWeek = Enum("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+export type DayOfWeek = Infer<typeof DayOfWeek>
+
 export const Dimension = Enum("width", "height")
 export type Dimension = Infer<typeof Dimension>
 

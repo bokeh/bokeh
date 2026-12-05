@@ -116,6 +116,7 @@ describe("default model resolver", () => {
       "DataTable",
       "DateEditor",
       "DateFormatter",
+      "DateMarker",
       "DatePicker",
       "DateRangePicker",
       "DateRangeSlider",

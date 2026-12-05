@@ -1,0 +1,339 @@
+@import "./_mixins.less";
+
+// Sizes are large enough for touch input.
+.bk-calendar {
+  --day-size: 36px;
+  --week-number-size: 28px;
+
+  display: inline-flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+
+  font-size: var(--font-size);
+  color: var(--inherit-color);
+  background-color: var(--background-color);
+  .no-user-select();
+}
+
+.bk-header {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.bk-month {
+  flex: 1;
+  text-align: center;
+  font-weight: bold;
+}
+
+.bk-nav {
+  width: var(--day-size);
+  height: var(--day-size);
+  padding: 0;
+  border: 0;
+  border-radius: var(--border-radius);
+  background-color: transparent;
+  cursor: pointer;
+
+  &::before {
+    content: "";
+    display: block;
+    width: 16px;
+    height: 16px;
+    margin: auto;
+  }
+
+  &:hover:not(:disabled) {
+    background-color: var(--surface-background-color);
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+}
+
+.bk-prev::before {
+  .icon-mask(var(--bokeh-icon-chevron-left), var(--inherit-color));
+}
+
+.bk-next::before {
+  .icon-mask(var(--bokeh-icon-chevron-right), var(--inherit-color));
+}
+
+.bk-days {
+  display: flex;
+  flex-direction: column;
+
+  // dragging a range with touch mustn't scroll the page
+  &.bk-draggable {
+    touch-action: none;
+  }
+}
+
+.bk-weekdays, .bk-week {
+  display: grid;
+  grid-template-columns: repeat(7, var(--day-size));
+
+  .bk-with-week-numbers & {
+    grid-template-columns: var(--week-number-size) repeat(7, var(--day-size));
+  }
+}
+
+// ISO week numbers, shown in front of weeks
+.bk-week-number {
+  align-self: center;
+  text-align: center;
+  font-size: 0.85em;
+  color: var(--placeholder-color);
+}
+
+.bk-weekday {
+  text-align: center;
+  font-size: 0.85em;
+  color: var(--placeholder-color);
+}
+
+.bk-day {
+  position: relative;
+  height: var(--day-size);
+  padding: 0;
+  border: var(--border-width) var(--border-style) transparent;
+  border-radius: var(--border-radius);
+  background-color: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+
+  &:hover {
+    background-color: var(--surface-background-color);
+  }
+
+  &:focus-visible {
+    outline: var(--outline);
+    outline-offset: -2px;
+  }
+
+  &.bk-other-month {
+    color: var(--placeholder-color);
+  }
+
+  &.bk-today {
+    border-color: var(--border-color);
+  }
+
+  &.bk-in-range {
+    border-radius: 0;
+    background-color: var(--surface-background-color);
+  }
+
+  &.bk-selected {
+    background-color: var(--primary-color);
+    color: var(--inverted-color);
+  }
+
+  &.bk-range-start:not(.bk-range-end) {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  &.bk-range-end:not(.bk-range-start) {
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+  }
+
+  &[aria-disabled="true"] {
+    color: var(--disabled-color);
+    background-color: transparent;
+    text-decoration: line-through;
+    cursor: not-allowed;
+  }
+
+  // the whole calendar is disabled, e.g. of a disabled inline picker
+  &:disabled {
+    color: var(--disabled-color);
+    cursor: not-allowed;
+
+    &:hover:not(.bk-in-range, .bk-selected) {
+      background-color: transparent;
+    }
+
+    &.bk-selected {
+      background-color: var(--disabled-color);
+      color: var(--inverted-color);
+    }
+  }
+}
+
+// Dots under the number of a marked day, e.g. a holiday.
+.bk-marked > .bk-markers {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 4px;
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+  pointer-events: none;
+}
+
+.bk-marker {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background-color: var(--marker-color, var(--primary-color));
+
+  .bk-selected > .bk-markers > & {
+    background-color: var(--inverted-color);
+  }
+
+  .bk-day[aria-disabled="true"] > .bk-markers > & {
+    opacity: 0.5;
+  }
+}
+
+.bk-time {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px;
+
+  font-size: var(--font-size);
+  color: var(--inherit-color);
+  background-color: var(--background-color);
+}
+
+// A field with stacked step buttons, like a spinner.
+.bk-field {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  height: 36px;
+  border: var(--border);
+  border-radius: var(--border-radius);
+
+  &:focus-within {
+    border-color: var(--input-focus-border-color);
+  }
+}
+
+.bk-value {
+  width: 2.5em;
+  padding: 0;
+  border: 0;
+  background-color: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 1.1em;
+  text-align: center;
+
+  &:focus {
+    outline: 0;
+  }
+}
+
+.bk-steps {
+  display: flex;
+  flex-direction: column;
+  border-left: var(--border);
+}
+
+.bk-step {
+  flex: 1 1 0;
+  width: 20px;
+  padding: 0;
+  border: 0;
+  background-color: transparent;
+  cursor: pointer;
+
+  &::before {
+    content: "";
+    display: block;
+    width: 10px;
+    height: 10px;
+    margin: auto;
+  }
+
+  &:hover:not(:disabled) {
+    background-color: var(--surface-background-color);
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+  }
+}
+
+.bk-up::before {
+  .icon-mask(var(--bokeh-icon-chevron-up), var(--inherit-color));
+}
+
+.bk-down::before {
+  .icon-mask(var(--bokeh-icon-chevron-down), var(--inherit-color));
+}
+
+.bk-separator {
+  font-size: 1.2em;
+  font-weight: bold;
+}
+
+.bk-meridiem {
+  height: 36px;
+  min-width: 44px;
+  border: var(--border);
+  border-radius: var(--border-radius);
+  background-color: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background-color: var(--surface-background-color);
+  }
+}
+
+// Controls of a picker, e.g. a calendar and time editors.
+.bk-picker {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.bk-time-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  border-top: var(--border);
+}
+
+.bk-time-label {
+  // the same width in all rows, so that their fields are aligned
+  width: 3em;
+  text-align: right;
+  color: var(--placeholder-color);
+}
+
+// A drop-down pane with picker's controls, as wide as its contents.
+.bk-pane {
+  min-width: 0;
+  width: max-content;
+  cursor: default;
+}
+
+// Picker's controls shown below the input.
+.bk-inline {
+  margin-top: 4px;
+  width: max-content;
+  border: var(--border);
+  border-radius: var(--border-radius);
+}
+
+// Clip the controls' backgrounds to the rounded corners.
+.bk-pane, .bk-inline {
+  overflow: hidden;
+}

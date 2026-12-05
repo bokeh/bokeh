@@ -1,96 +1,255 @@
-import type {FlatpickrDateLimit, FlatpickrOptions} from "../../external/flatpickr"
-
 import {PickerBase, PickerBaseView} from "./picker_base"
 import type * as p from "core/properties"
-import {isArray} from "core/util/types"
-import {Or, Tuple, Str, Float, List, Ref, Struct} from "core/kinds"
-import type {Infer} from "core/kinds"
+import {Str, List, Ref} from "core/kinds"
+import {DateMarker, DateLike, DateLikeList} from "./date_marker"
+import type {VNode} from "core/vdom"
+import type {Day, SelectionMode, Time, DateSpec, Weekday} from "core/util/calendar"
+import {from_date, selectable, markers_of, is_equal, to_time, time, to_day, today, compare} from "core/util/calendar"
+import {color2css} from "core/util/color"
+import {DayOfWeek} from "core/enums"
+import {Calendar, calendar_css} from "core/util/calendar_view"
+import {format_date, parse_date} from "../../external/flatpickr"
 
-export type DateLike = Infer<typeof DateLike>
-export const DateLike = Or(Ref(Date), Str, Float)
+import {signal, computed} from "@preact/signals"
 
-export type DateLikeList = Infer<typeof DateLikeList>
-export const DateLikeList = List(Or(DateLike, Tuple(DateLike, DateLike), Struct({from: DateLike, to: DateLike})))
+export {DateLike, DateLikeList}
 
+function to_specs(list: DateLikeList): DateSpec[]
+function to_specs(list: DateLikeList | null): DateSpec[] | null
+function to_specs(list: DateLikeList | null): DateSpec[] | null {
+  return list?.map((item) => item instanceof Array ? [item[0], item[1]] as [DateLike, DateLike] : item) ?? null
+}
+
+/** Calendar's weekday numbers (0 is Sunday). */
+const weekday_of: {[key in DayOfWeek]: Weekday} = {
+  sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6,
+}
+
+/** The time of a newly picked date, if there is no time to keep (like flatpickr's default). */
+export const default_time = time(12, 0, 0)
+
+export function with_time({year, month, day}: Day, {hour, minute, second}: Time): Date {
+  return new Date(year, month - 1, day, hour, minute, second)
+}
+
+/**
+ * Base view of date (and datetime) pickers, which pick days in a calendar.
+ * Subclasses define how picked dates are stored in the model's value.
+ */
 export abstract class BaseDatePickerView extends PickerBaseView {
-  declare model: BaseDatePicker
+  declare readonly model: BaseDatePicker
+  declare readonly signals: p.SignalsOf<BaseDatePicker.Props>
+  declare readonly values: BaseDatePicker.Attrs
 
-  protected _format_date(date: Date): string {
-    const {picker} = this
-    return picker.formatDate(date, picker.config.dateFormat)
+  /** How days are picked. */
+  abstract get mode(): SelectionMode
+
+  /** Picked dates, as stored in the model's value (in order). */
+  protected abstract _value_dates(): unknown[]
+
+  /** Stores picked dates (in order) in the model's value. */
+  protected abstract _set_value(dates: Date[]): void
+
+  /** Format of dates in the model's value. */
+  protected get _value_format(): string {
+    return "Y-m-d"
   }
 
-  override connect_signals(): void {
-    super.connect_signals()
-
-    const {value, min_date, max_date, disabled_dates, enabled_dates, date_format} = this.model.properties
-    this.connect(value.change, () => {
-      const {value} = this.model
-      if (value != null) {
-        this.picker.setDate(value)
-      } else {
-        this.picker.clear()
-      }
-    })
-    this.connect(min_date.change, () => this.picker.set("minDate", this.model.min_date))
-    this.connect(max_date.change, () => this.picker.set("maxDate", this.model.max_date))
-    this.connect(disabled_dates.change, () => {
-      const {disabled_dates} = this.model
-      this.picker.set("disable", disabled_dates != null ? this._convert_date_list(disabled_dates) : [])
-    })
-    this.connect(enabled_dates.change, () => {
-      const {enabled_dates} = this.model
-      if (enabled_dates != null) {
-        this.picker.set("enable", this._convert_date_list(enabled_dates))
-      } else {
-        // this reimplements `set()` for the `undefined` case
-        this.picker.config._enable = undefined
-        this.picker.redraw()
-        this.picker.updateValue(true)
-      }
-    })
-    this.connect(date_format.change, () => this.picker.set("altFormat", this.model.date_format))
+  /** Separates dates in the input. */
+  protected get _separator(): string {
+    return ", "
   }
 
-  protected override get flatpickr_options(): FlatpickrOptions {
-    const {value, min_date, max_date, disabled_dates, enabled_dates, date_format} = this.model
-
-    const options = super.flatpickr_options
-
-    options.altInput = true
-    options.altFormat = date_format
-    options.dateFormat = "Y-m-d"
-
-    if (value != null) {
-      options.defaultDate = value
-    }
-    if (min_date != null) {
-      options.minDate = min_date
-    }
-    if (max_date != null) {
-      options.maxDate = max_date
-    }
-    if (disabled_dates != null) {
-      options.disable = this._convert_date_list(disabled_dates)
-    }
-    if (enabled_dates != null) {
-      options.enable = this._convert_date_list(enabled_dates)
-    }
-
-    return options
+  /** Whether picked dates include time, which can be edited. */
+  protected get _with_time(): boolean {
+    return false
   }
 
-  protected _convert_date_list(value: DateLikeList): FlatpickrDateLimit[] {
-    const result: FlatpickrDateLimit[] = []
-    for (const item of value) {
-      if (isArray(item)) {
-        const [from, to] = item
-        result.push({from, to})
-      } else {
-        result.push(item)
+  /** In range mode, the first picked day, until the range is complete. */
+  protected readonly _pending = signal<Day[] | null>(null)
+
+  /** Time of the next picked date, if edited before any date was picked. */
+  protected readonly _pending_time = signal<Time>(default_time)
+
+  /** Picked dates, parsed from the model's value. */
+  readonly dates = computed<Date[]>(() => {
+    const format = this._value_format
+    const dates: Date[] = []
+    for (const value of this._value_dates()) {
+      const date = parse_date(value as Date | string | number, format)
+      if (date != null) {
+        dates.push(date)
       }
     }
-    return result
+    return dates
+  })
+
+  /** Days selected in the calendar, including an incomplete range. */
+  readonly selection = computed<Day[]>(() => this._pending.value ?? this.dates.value.map(from_date))
+
+  readonly is_selectable = computed(() => {
+    const {min_date, max_date, disabled_dates, enabled_dates} = this.values
+    return selectable({min_date, max_date, disabled_dates: to_specs(disabled_dates), enabled_dates: to_specs(enabled_dates)})
+  })
+
+  /** Markers of days, e.g. holidays. */
+  readonly markers = computed(() => {
+    // reading markers' attributes tracks them, so that changes to them are shown
+    const specs = this.values.markers.map((marker) => {
+      const {dates, label, color, css_classes} = marker
+      return {dates: to_specs(dates), label, color: color != null ? color2css(color) : null, classes: css_classes}
+    })
+    return markers_of(specs)
+  })
+
+  protected _format_value(): string {
+    const {date_format} = this.values
+    return this.dates.value.map((date) => format_date(date, date_format)).join(this._separator)
+  }
+
+  protected _parse_value(text: string): boolean {
+    if (text == "") {
+      this._set_value([])
+      return true
+    }
+    const {date_format} = this.values
+    const parts = this.mode == "single" ? [text] : text.split(this._separator.trim()).map((part) => part.trim())
+    const dates: Date[] = []
+    for (const part of parts) {
+      const date = parse_date(part, date_format)
+      if (date == null || !this.is_selectable.peek()(from_date(date))) {
+        return false
+      }
+      dates.push(date)
+    }
+    if (this.mode == "range" && dates.length != 2) {
+      return false
+    }
+    this._pending.value = null
+    this._set_value(this.mode == "single" ? dates.slice(0, 1) : dates.sort((a, b) => a.getTime() - b.getTime()))
+    return true
+  }
+
+  /** The time of the given picked date, or of the next one. */
+  protected _time_of(date: Date | undefined): Time {
+    return date != null ? to_time(date)! : this._pending_time.peek()
+  }
+
+  /** Times of a newly picked range, by default the times of the current range. */
+  protected _range_times(): [Time, Time] {
+    const dates = this.dates.peek()
+    return [this._time_of(dates[0]), this._time_of(dates[1])]
+  }
+
+  protected _on_select(selection: Day[]): void {
+    const dates = this.dates.peek()
+    switch (this.mode) {
+      case "single": {
+        const [day] = selection
+        this._set_value([with_time(day, this._time_of(dates[0]))])
+        if (!this._with_time) {
+          this.close()
+        }
+        break
+      }
+      case "range": {
+        if (selection.length == 1) {
+          this._pending.value = selection
+        } else {
+          const [from, to] = selection
+          const [from_time, to_time] = this._range_times()
+          this._pending.value = null
+          // a range within a day can't end before it starts
+          const start = with_time(from, from_time)
+          const end = with_time(to, to_time)
+          this._set_value(start <= end ? [start, end] : [with_time(from, to_time), with_time(to, from_time)])
+          if (!this._with_time) {
+            this.close()
+          }
+        }
+        break
+      }
+      case "multiple": {
+        // keep times of already picked dates; new dates get the time of the last one
+        const last = dates.at(-1)
+        this._set_value(selection.map((day) => {
+          const date = dates.find((date) => is_equal(from_date(date), day))
+          return with_time(day, this._time_of(date ?? last))
+        }))
+        break
+      }
+    }
+  }
+
+  protected override _on_close(): void {
+    if (this._pending.peek() != null) {
+      // an incomplete range is treated as no selection
+      this._pending.value = null
+      this._set_value([])
+    }
+  }
+
+  /**
+   * The day shown when nothing is picked, i.e. today, limited to `min_date`
+   * and `max_date` (like in flatpickr).
+   */
+  readonly initial_date = computed<Day>(() => {
+    const {min_date, max_date} = this.values
+    const min = min_date != null ? to_day(min_date) : null
+    const max = max_date != null ? to_day(max_date) : null
+    const date = today()
+    if (min != null && compare(date, min) < 0) {
+      return min
+    } else if (max != null && compare(date, max) > 0) {
+      return max
+    } else {
+      return date
+    }
+  })
+
+  protected _calendar(): VNode {
+    return (
+      <Calendar
+        mode={this.mode}
+        selection={this.selection.value}
+        on_select={(selection) => this._on_select(selection)}
+        is_selectable={this.is_selectable.value}
+        initial_date={this.initial_date.value}
+        markers={this.markers.value}
+        first_weekday={weekday_of[this.values.first_day_of_week]}
+        week_numbers={this.values.week_numbers}
+        disabled={this.is_disabled.value}
+      />
+    )
+  }
+
+  /** Editors of times of picked dates (see datetime pickers). */
+  protected _time_editors(): VNode | null {
+    return null
+  }
+
+  protected _controls(): VNode {
+    return (
+      <div class={calendar_css.picker}>
+        {this._calendar()}
+        {this._time_editors()}
+      </div>
+    )
+  }
+
+  /** Updates the time of a picked date (or of the next picked date). */
+  protected _change_time(index: number | null, value: Time): void {
+    const dates = this.dates.peek()
+    if (index == null || index >= dates.length) {
+      this._pending_time.value = value
+    } else {
+      const updated = dates.map((date, i) => i == index ? with_time(from_date(date), value) : date)
+      this._set_value(updated)
+    }
+  }
+
+  protected _format_for_value(date: Date): string {
+    return format_date(date, this._value_format)
   }
 }
 
@@ -103,6 +262,9 @@ export namespace BaseDatePicker {
     max_date:       p.Property<DateLike | null>
     disabled_dates: p.Property<DateLikeList | null>
     enabled_dates:  p.Property<DateLikeList | null>
+    markers:        p.Property<DateMarker[]>
+    first_day_of_week: p.Property<DayOfWeek>
+    week_numbers:   p.Property<boolean>
     date_format:    p.Property<string>
   }
 }
@@ -114,11 +276,14 @@ export abstract class BaseDatePicker extends PickerBase {
   declare __view_type__: BaseDatePickerView
 
   static {
-    this.define<BaseDatePicker.Props>(({Nullable}) => ({
+    this.define<BaseDatePicker.Props>(({Nullable, Bool}) => ({
       min_date:       [ Nullable(DateLike), null ],
       max_date:       [ Nullable(DateLike), null ],
       disabled_dates: [ Nullable(DateLikeList), null ],
       enabled_dates:  [ Nullable(DateLikeList), null ],
+      markers:        [ List(Ref(DateMarker)), [] ],
+      first_day_of_week: [ DayOfWeek, "monday" ],
+      week_numbers:   [ Bool, false ],
       date_format:    [ Str, "Y-m-d" ],
     }))
   }
