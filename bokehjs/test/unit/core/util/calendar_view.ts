@@ -22,6 +22,18 @@ async function mount<P>(component: (props: P) => preact.VNode, props: P): Promis
 
 const d = (iso: string): Day => cal.to_day(iso)!
 
+/** The month and the year shown in calendar's header. */
+function shown_month(el: HTMLElement): string {
+  const month = el.querySelector("[role=combobox]")?.textContent
+  const year = el.querySelector<HTMLInputElement>(".bk-year input")?.value
+  return `${month} ${year}`
+}
+
+function press(button: HTMLButtonElement): void {
+  button.dispatchEvent(new MouseEvent("mousedown", {bubbles: true}))
+  button.dispatchEvent(new MouseEvent("mouseup", {bubbles: true}))
+}
+
 describe("core/util/calendar_view module", () => {
   describe("should support Calendar", () => {
     function days(el: HTMLElement): HTMLButtonElement[] {
@@ -39,7 +51,7 @@ describe("core/util/calendar_view module", () => {
     it("which shows the month of the selected day", async () => {
       const {el, dispose} = await mount(Calendar, props())
       try {
-        expect(el.querySelector(".bk-month")?.textContent).to.be.equal("March 2024")
+        expect(shown_month(el)).to.be.equal("March 2024")
         expect(days(el).length).to.be.equal(42)
         expect(days(el)[0].dataset.date).to.be.equal("2024-02-25")
         expect([...el.querySelectorAll(".bk-weekday")].map((e) => e.textContent)).to.be.equal(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"])
@@ -99,6 +111,40 @@ describe("core/util/calendar_view module", () => {
       }
     })
 
+    it("which picks a month and a year in its header", async () => {
+      const {el, dispose} = await mount(Calendar, props())
+      try {
+        const month = el.querySelector<HTMLButtonElement>("[role=combobox]")!
+        month.click()
+        await paint()
+        const options = [...el.querySelectorAll<HTMLElement>("[role=option]")]
+        expect(options.map((option) => option.textContent)).to.be.equal([
+          "January", "February", "March", "April", "May", "June",
+          "July", "August", "September", "October", "November", "December",
+        ])
+        options[9].click()
+        await paint()
+        expect(shown_month(el)).to.be.equal("October 2024")
+
+        const year = el.querySelector<HTMLInputElement>(".bk-year input")!
+        const key = async (key: string) => {
+          year.dispatchEvent(new KeyboardEvent("keydown", {key, bubbles: true}))
+          await paint()
+        }
+        await key("ArrowUp")
+        expect(shown_month(el)).to.be.equal("October 2025")
+        await key("PageDown")
+        expect(shown_month(el)).to.be.equal("October 2015")
+        year.value = "1999"
+        year.dispatchEvent(new Event("change", {bubbles: true}))
+        await paint()
+        expect(shown_month(el)).to.be.equal("October 1999")
+        expect(day_el(el, "1999-10-13").tabIndex).to.be.equal(0)
+      } finally {
+        dispose()
+      }
+    })
+
     it("which starts weeks on first_weekday", async () => {
       const {el, dispose} = await mount(Calendar, props({first_weekday: 1}))
       try {
@@ -114,11 +160,11 @@ describe("core/util/calendar_view module", () => {
       try {
         el.querySelector<HTMLButtonElement>(".bk-next")!.click()
         await paint()
-        expect(el.querySelector(".bk-month")?.textContent).to.be.equal("April 2024")
+        expect(shown_month(el)).to.be.equal("April 2024")
         el.querySelector<HTMLButtonElement>(".bk-prev")!.click()
         el.querySelector<HTMLButtonElement>(".bk-prev")!.click()
         await paint()
-        expect(el.querySelector(".bk-month")?.textContent).to.be.equal("February 2024")
+        expect(shown_month(el)).to.be.equal("February 2024")
       } finally {
         dispose()
       }
@@ -154,7 +200,7 @@ describe("core/util/calendar_view module", () => {
       const {el, update, dispose} = await mount(Calendar, props())
       try {
         await update(props({selection: [d("2024-06-02")]}))
-        expect(el.querySelector(".bk-month")?.textContent).to.be.equal("June 2024")
+        expect(shown_month(el)).to.be.equal("June 2024")
         expect(el.querySelector<HTMLElement>("[tabindex='0']")?.dataset.date).to.be.equal("2024-06-02")
       } finally {
         dispose()
@@ -288,7 +334,7 @@ describe("core/util/calendar_view module", () => {
         expect(next.disabled).to.be.true
         next.click()
         await paint()
-        expect(el.querySelector(".bk-month")?.textContent).to.be.equal("March 2024")
+        expect(shown_month(el)).to.be.equal("March 2024")
 
         expect(days(el).every((day) => day.disabled)).to.be.true
         const day = day_el(el, "2024-03-05")
@@ -330,7 +376,7 @@ describe("core/util/calendar_view module", () => {
         await key("ArrowDown")
         await key("ArrowDown")
         await key("ArrowDown")
-        expect(el.querySelector(".bk-month")?.textContent).to.be.equal("April 2024")
+        expect(shown_month(el)).to.be.equal("April 2024")
         expect(el.querySelector<HTMLElement>("[tabindex='0']")?.dataset.date).to.be.equal("2024-04-03")
         await key("Enter")
         expect(selections).to.be.equal([["2024-04-03"]])
@@ -342,7 +388,7 @@ describe("core/util/calendar_view module", () => {
 
   describe("should support TimeEditor", () => {
     function inputs(el: HTMLElement): HTMLInputElement[] {
-      return [...el.querySelectorAll<HTMLInputElement>("input.bk-value")]
+      return [...el.querySelectorAll<HTMLInputElement>("input.bk-number-input")]
     }
 
     async function mount_time(overrides: Partial<TimeProps> = {}) {
@@ -377,8 +423,8 @@ describe("core/util/calendar_view module", () => {
       try {
         const [, minute_up] = [...el.querySelectorAll<HTMLButtonElement>("button.bk-up")]
         const [hour_down] = [...el.querySelectorAll<HTMLButtonElement>("button.bk-down")]
-        minute_up.click()
-        hour_down.click()
+        press(minute_up)
+        press(hour_down)
         expect(changes).to.be.equal(["09:40:00", "08:30:00"])
       } finally {
         dispose()
@@ -393,6 +439,7 @@ describe("core/util/calendar_view module", () => {
         expect(buttons.length).to.be.equal(5)
         expect(buttons.every((button) => button.disabled)).to.be.true
         for (const button of buttons) {
+          press(button)
           button.click()
         }
         const [hour] = inputs(el)

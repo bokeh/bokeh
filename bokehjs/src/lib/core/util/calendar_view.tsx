@@ -6,6 +6,8 @@ import {
 import {cls} from "../vdom"
 import type {GestureHandlers} from "../ui_gestures"
 import {UIGestures} from "../ui_gestures"
+import {NumberControl} from "../../ui/number"
+import {SelectControl} from "../../ui/select"
 import * as calendar_css from "styles/calendar.css"
 
 import type {VNode, TargetedKeyboardEvent} from "preact"
@@ -83,6 +85,8 @@ export function Calendar(props: CalendarProps): VNode {
 
   const {year, month} = focused
   const month_name = new Intl.DateTimeFormat(locale, {month: "long", year: "numeric"}).format(to_date({year, month, day: 1}))
+  const month_label = new Intl.DateTimeFormat(locale, {month: "long"})
+  const month_names = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((month) => month_label.format(to_date({year: 2023, month, day: 1})))
   const weekday_name = new Intl.DateTimeFormat(locale, {weekday: "short"})
   const day_name = new Intl.DateTimeFormat(locale, {dateStyle: "full"})
   const current = today()
@@ -228,7 +232,29 @@ export function Calendar(props: CalendarProps): VNode {
     <div class={cls(calendar_css.calendar, week_numbers ? calendar_css.with_week_numbers : null)}>
       <div class={calendar_css.header}>
         <button type="button" class={cls(calendar_css.nav, calendar_css.prev)} aria-label="Previous month" disabled={disabled} onClick={() => go_to_month(-1)}/>
-        <div class={calendar_css.month} aria-live="polite">{month_name}</div>
+        <div class={calendar_css.month_year}>
+          <SelectControl
+            options={month_names.map((label) => ({label}))}
+            active={month - 1}
+            title="Month"
+            disabled={disabled}
+            on_change={(i) => set_focused((date) => add_months(date, i + 1 - date.month))}
+          />
+          <div class={calendar_css.year}>
+            <NumberControl
+              framed
+              value={year}
+              on_change={(value) => value != null && set_focused((date) => add_months(date, 12*(value - date.year)))}
+              low={1}
+              high={9999}
+              bounds="reject"
+              step={1}
+              on_step={(delta) => go_to_month(12*delta)}
+              title="Year"
+              disabled={disabled}
+            />
+          </div>
+        </div>
         <button type="button" class={cls(calendar_css.nav, calendar_css.next)} aria-label="Next month" disabled={disabled} onClick={() => go_to_month(1)}/>
       </div>
       <div class={calendar_css.weekdays} aria-hidden="true">
@@ -338,46 +364,31 @@ export function TimeEditor(props: TimeProps): VNode {
   const twelve = clock == "12h"
   const {hour: hour_12, meridiem} = to_12h(value.hour)
 
-  const set_field = (unit: TimeUnit, text: string) => {
-    const n = parseInt(text, 10)
-    if (Number.isNaN(n)) {
-      return
-    }
-    const hour = twelve ? from_12h(n, meridiem) : n
-    const limit = unit == "hour" ? (twelve ? 12 : 23) : 59
-    if (n < (unit == "hour" && twelve ? 1 : 0) || n > limit) {
-      return
-    }
-    change(unit == "hour" ? {...value, hour} : {...value, [unit]: n})
+  // typed values are within the field's bounds (see below)
+  const set_field = (unit: TimeUnit, n: number) => {
+    change(unit == "hour" ? {...value, hour: twelve ? from_12h(n, meridiem) : n} : {...value, [unit]: n})
   }
 
   // a function and not a component, so that inputs aren't remounted (and don't lose focus) on changes
-  const field = (unit: TimeUnit, shown: number) => (
-    <div class={calendar_css.field}>
-      <input
-        type="text"
-        inputMode="numeric"
-        class={calendar_css.value}
-        aria-label={unit}
-        value={pad(shown)}
+  const field = (unit: TimeUnit, shown: number) => {
+    const [low, high] = unit != "hour" ? [0, 59] : twelve ? [1, 12] : [0, 23]
+    return (
+      <NumberControl
+        framed
+        value={shown}
+        on_change={(n) => n != null && set_field(unit, n)}
+        format={pad}
+        low={low}
+        high={high}
+        bounds="reject"
+        step={1}
+        // steps carry over to other units, e.g. minutes to hours
+        on_step={(delta) => step(unit, delta)}
+        title={unit}
         disabled={disabled}
-        maxLength={2}
-        onChange={(event) => set_field(unit, event.currentTarget.value)}
-        onKeyDown={(event) => {
-          if (event.key == "ArrowUp" || event.key == "ArrowDown") {
-            event.preventDefault()
-            step(unit, event.key == "ArrowUp" ? 1 : -1)
-          }
-        }}
       />
-      <div class={calendar_css.steps}>
-        <button type="button" class={cls(calendar_css.step, calendar_css.up)} tabIndex={-1} disabled={disabled}
-          aria-label={`Increase ${unit}`} onClick={() => step(unit, 1)}/>
-        <button type="button" class={cls(calendar_css.step, calendar_css.down)} tabIndex={-1} disabled={disabled}
-          aria-label={`Decrease ${unit}`} onClick={() => step(unit, -1)}/>
-      </div>
-    </div>
-  )
+    )
+  }
 
   const toggle_meridiem = () => {
     const other: Meridiem = meridiem == "AM" ? "PM" : "AM"

@@ -10,6 +10,9 @@ import type * as p from "core/properties"
 
 import * as inputs_css from "styles/widgets/inputs.css"
 import * as panes_css from "styles/panes.css"
+import * as buttons_css from "styles/buttons.css"
+import * as select_css from "styles/ui/select.css"
+import * as number_css from "styles/ui/number.css"
 
 import type {TargetedEvent, TargetedKeyboardEvent} from "preact"
 import {createRef} from "preact"
@@ -34,7 +37,8 @@ export abstract class PickerBaseView extends InputWidgetView {
   readonly is_open = signal<boolean>(false)
 
   override stylesheets(): StyleSheetLike[] {
-    return [...super.stylesheets(), panes_css.default, calendar_css.default]
+    // calendar's controls are buttons, selects and inputs (included by input widgets)
+    return [...super.stylesheets(), panes_css.default, buttons_css.default, select_css.default, number_css.default, calendar_css.default]
   }
 
   override connect_signals(): void {

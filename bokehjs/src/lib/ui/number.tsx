@@ -4,6 +4,7 @@ import type {VNode, TargetedEvent} from "core/vdom"
 import {clamp} from "core/util/math"
 import {isFunction} from "core/util/types"
 import * as inputs_css from "styles/widgets/inputs.css"
+import * as number_css from "styles/ui/number.css"
 
 import type {Ref} from "preact"
 import {Component} from "preact"
@@ -61,6 +62,11 @@ export type NumberControlProps = {
   /** The value of the input's `aria-describedby`. */
   described_by?: string
   disabled?: boolean
+  /**
+   * Whether to render in its own frame with chevron step buttons, or (by
+   * default) as parts of an input's layout.
+   */
+  framed?: boolean
 }
 
 type TimeoutHandle = ReturnType<typeof setTimeout>
@@ -72,8 +78,10 @@ type IntervalHandle = ReturnType<typeof setInterval>
  * the mouse wheel (when focused) and step buttons, which repeat stepping
  * with an increasing rate when held down.
  *
- * Renders an input and step buttons, which are meant to be placed in an
- * input's layout. Use with `styles/widgets/inputs.css`.
+ * By default renders an input and step buttons, which are meant to be placed
+ * in an input's layout. Use with `styles/widgets/inputs.css`. If `framed`,
+ * renders a standalone control instead. Use with `styles/ui/number.css`. Its
+ * width can be adjusted with `--number-width` CSS variable (the input's width).
  */
 export class NumberControl extends Component<NumberControlProps> {
   protected _input_el: HTMLInputElement | null = null
@@ -314,11 +322,14 @@ export class NumberControl extends Component<NumberControlProps> {
   }
 
   protected _step_button(sign: 1 | -1): VNode {
-    const {disabled = false} = this.props
+    const {disabled = false, framed = false} = this.props
+    const classes = framed
+      ? cls(number_css.step, sign == 1 ? number_css.up : number_css.down)
+      : cls(inputs_css.spin_btn, sign == 1 ? inputs_css.spin_btn_up : inputs_css.spin_btn_down)
     return (
       <button
         type="button"
-        class={cls(inputs_css.spin_btn, sign == 1 ? inputs_css.spin_btn_up : inputs_css.spin_btn_down)}
+        class={classes}
         aria-label={sign == 1 ? "Increment" : "Decrement"}
         tabIndex={-1} // the input handles arrow keys
         disabled={disabled}
@@ -330,7 +341,7 @@ export class NumberControl extends Component<NumberControlProps> {
   }
 
   render(): VNode {
-    const {value, mode = "int", step = null, id, name, placeholder, title, described_by, disabled = false} = this.props
+    const {value, mode = "int", step = null, id, name, placeholder, title, described_by, disabled = false, framed = false} = this.props
     this._value = value
     const input = (
       <input
@@ -341,7 +352,7 @@ export class NumberControl extends Component<NumberControlProps> {
         name={name}
         aria-label={title}
         aria-describedby={described_by}
-        class={inputs_css.input}
+        class={framed ? number_css.number_input : inputs_css.input}
         disabled={disabled}
         placeholder={placeholder}
         onKeyDown={this._on_key_down}
@@ -353,11 +364,15 @@ export class NumberControl extends Component<NumberControlProps> {
       />
     )
     const buttons = step != null ? (
-      <div class={inputs_css.buttons}>
+      <div class={framed ? number_css.steps : inputs_css.buttons}>
         {this._step_button(1)}
         {this._step_button(-1)}
       </div>
     ) : null
-    return <>{input}{buttons}</>
+    if (framed) {
+      return <div class={cls(number_css.number, disabled ? number_css.disabled : null)}>{input}{buttons}</div>
+    } else {
+      return <>{input}{buttons}</>
+    }
   }
 }
