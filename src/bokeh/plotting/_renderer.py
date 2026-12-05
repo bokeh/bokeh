@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 
+from ..core.diagnostics import strict
 from ..core.property.dataspec import ColorSpec, DashPattern, DashPatternSpec
 from ..models.renderers import GlyphRenderer
 from ..models.sources import ColumnDataSource, IndexedDataSource
@@ -250,7 +251,8 @@ def _convert_data_source(kwargs: Attrs) -> bool:
         if not isinstance(source, IndexedDataSource):
             try:
                 # try converting the source to ColumnDataSource
-                source = ColumnDataSource(source)
+                with strict():
+                    source = ColumnDataSource(source)
             except ValueError as err:
                 msg = f"Failed to auto-convert {type(source)} to ColumnDataSource.\n Original error: {err}"
                 raise ValueError(msg).with_traceback(sys.exc_info()[2])

@@ -11,6 +11,9 @@ The following subcommands are available:
 build
     Manage and build a bokeh extension
 
+check
+    Run a Bokeh script and report all problems with its models at once
+
 info
     Print information about Bokeh and Bokeh server configuration
 

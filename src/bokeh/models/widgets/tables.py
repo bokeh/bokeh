@@ -25,6 +25,7 @@ log = logging.getLogger(__name__)
 # Public constructor types live in the stubs; declarations below cover local calls.
 from typing import TYPE_CHECKING, Any
 
+from ...core.diagnostics import strict
 from ...core.enums import (
     AutosizeMode,
     DateFormat,
@@ -789,7 +790,8 @@ class DataTable(TableWidget):
             source = data.clone()
         else:
             try:
-                source = ColumnDataSource(data)
+                with strict():
+                    source = ColumnDataSource(data)
             except ValueError as e:
                 raise ValueError("Expected a ColumnDataSource or something a ColumnDataSource can be created from like a dict or a DataFrame") from e
 
