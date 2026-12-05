@@ -2,8 +2,9 @@ import type {Range} from "../ranges/range"
 import type {Bounds} from "../ranges/data_range1d"
 import {DataRange1d} from "../ranges/data_range1d"
 import type {CartesianFrameView} from "../canvas/cartesian_frame"
-import type {CoordinateMapping} from "../coordinates/coordinate_mapping"
+import type {PlotView} from "./plot_canvas"
 import type {XYPlotView} from "./xy_plot_canvas"
+import {CoordinateMapping} from "../coordinates/coordinate_mapping"
 import type {Interval} from "core/types"
 import {logger} from "core/logging"
 import {clamp} from "core/util/math"
@@ -34,18 +35,12 @@ export class RangeManager {
 
   invalidate_dataranges: boolean = true
 
-  update(range_info: RangeInfo, options: Partial<RangeOptions> = {}): void {
+  static update(range_info: RangeInfo, options: Partial<RangeOptions> = {}): void {
     const panning = options.panning ?? false
     const scrolling = options.scrolling ?? false
     const maintain_focus = options.maintain_focus ?? false
 
-    const range_state: RangeState = new Map()
-    for (const [range, interval] of range_info.xrs) {
-      range_state.set(range, interval)
-    }
-    for (const [range, interval] of range_info.yrs) {
-      range_state.set(range, interval)
-    }
+    const range_state: RangeState = new Map([...range_info.xrs, ...range_info.yrs])
 
     if (scrolling && maintain_focus) {
       this._update_ranges_together(range_state)   // apply interval bounds while keeping aspect
@@ -66,8 +61,8 @@ export class RangeManager {
     for (const renderer of this.parent.model.data_renderers) {
       const {coordinates} = renderer
       if (coordinates != null) {
-        x_ranges.add(coordinates.x_source)
-        y_ranges.add(coordinates.y_source)
+        x_ranges.add(coordinates.ranges[0])
+        y_ranges.add(coordinates.ranges[1])
       }
     }
 
@@ -89,17 +84,21 @@ export class RangeManager {
   }
 
   protected _update_dataranges(frame: CartesianFrameView | CoordinateMapping): void {
+    const [x_ranges, y_ranges] = frame instanceof CoordinateMapping
+      ? [[frame.ranges[0]], [frame.ranges[1]]]
+      : [[...frame.x_ranges.values()], [...frame.y_ranges.values()]]
+
     // Update any DataRange1ds here
     const bounds: Bounds = new Map()
     const log_bounds: Bounds = new Map()
 
     let calculate_log_bounds = false
-    for (const [, xr] of frame.x_ranges) {
+    for (const xr of x_ranges) {
       if (xr instanceof DataRange1d && xr.scale_hint == "log") {
         calculate_log_bounds = true
       }
     }
-    for (const [, yr] of frame.y_ranges) {
+    for (const yr of y_ranges) {
       if (yr instanceof DataRange1d && yr.scale_hint == "log") {
         calculate_log_bounds = true
       }
@@ -118,16 +117,15 @@ export class RangeManager {
     let follow_enabled = false
     let has_bounds = false
 
-    //const {width, height} = frame.bbox
-    const width = frame.x_target.span
-    const height = frame.y_target.span
+    const {width, height} = frame instanceof CoordinateMapping
+      ? {width: frame.x_target.span, height: frame.y_target.span} : frame.bbox
 
     let r: number | undefined
     if (this.parent.model.match_aspect && width != 0 && height != 0) {
       r = (1/this.parent.model.aspect_scale)*(width/height)
     }
 
-    for (const [, xr] of frame.x_ranges) {
+    for (const xr of x_ranges) {
       if (xr instanceof DataRange1d) {
         const bounds_to_use = xr.scale_hint == "log" ? log_bounds : bounds
         xr.update(bounds_to_use, 0, this.parent, r)
@@ -140,7 +138,7 @@ export class RangeManager {
       }
     }
 
-    for (const [, yr] of frame.y_ranges) {
+    for (const yr of y_ranges) {
       if (yr instanceof DataRange1d) {
         const bounds_to_use = yr.scale_hint == "log" ? log_bounds : bounds
         yr.update(bounds_to_use, 1, this.parent, r)
@@ -155,10 +153,10 @@ export class RangeManager {
 
     if (follow_enabled && has_bounds) {
       logger.warn("Follow enabled so bounds are unset.")
-      for (const [, xr] of frame.x_ranges) {
+      for (const xr of x_ranges) {
         xr.bounds = null
       }
-      for (const [, yr] of frame.y_ranges) {
+      for (const yr of y_ranges) {
         yr.bounds = null
       }
     }
@@ -177,26 +175,6 @@ export class RangeManager {
     if (this.compute_initial() != null) {
       this.invalidate_dataranges = false
     }
-  }
-
-  constrain_interval(rng: Range): RangeInfo | null {
-    const range_info = this._constrain_interval(rng)
-    if (range_info == null) {
-      return null
-    }
-
-    const {x_ranges, y_ranges} = this.ranges()
-    const xrs: Map<Range, Interval> = new Map()
-    const yrs: Map<Range, Interval> = new Map()
-
-    if (x_ranges.includes(rng)) {
-      xrs.set(rng, range_info)
-    }
-    if (y_ranges.includes(rng)) {
-      yrs.set(rng, range_info)
-    }
-
-    return {xrs, yrs}
   }
 
   compute_initial(warn: boolean = this.warn_initial_ranges): RangeInfo | null {
@@ -233,17 +211,13 @@ export class RangeManager {
     }
   }
 
-  protected _constrain_interval(rng: Range): Interval | null {
+  static constrained_interval(rng: Range): Interval | null {
     const old_interval = abs(rng.end - rng.start)
     const min_interval = rng.min_interval ?? 0
-    let max_interval = rng.max_interval ?? Infinity
-
     const [min_bound, max_bound] = rng.computed_bounds
-
-    if (rng.bounds != null) {
-      if (isFinite(min_bound) && isFinite(max_bound)) {
-        max_interval = min(max_interval, abs(max_bound - min_bound))
-      }
+    let max_interval = rng.max_interval ?? Infinity
+    if (rng.bounds != null && isFinite(min_bound) && isFinite(max_bound)) {
+      max_interval = min(max_interval, abs(max_bound - min_bound))
     }
 
     const new_interval = clamp(old_interval, min(min_interval, max_interval), max_interval)
@@ -264,7 +238,7 @@ export class RangeManager {
     }
   }
 
-  protected _update_ranges_together(range_state: RangeState): void {
+  protected static _update_ranges_together(range_state: RangeState): void {
     // Get weight needed to scale the diff of the range to honor interval limits
     let weight = 1.0
     for (const [rng, range_info] of range_state) {
@@ -279,7 +253,7 @@ export class RangeManager {
     }
   }
 
-  protected _update_ranges_individually(range_state: RangeState, options: RangeOptions): void {
+  protected static _update_ranges_individually(range_state: RangeState, options: RangeOptions): void {
     const {panning, scrolling, maintain_focus} = options
 
     let hit_bound = false
@@ -354,7 +328,7 @@ export class RangeManager {
     }
   }
 
-  protected _get_weight_to_constrain_interval(rng: Range, range_info: Interval): number {
+  protected static _get_weight_to_constrain_interval(rng: Range, range_info: Interval): number {
     // Get the weight by which a range-update can be applied
     // to still honor the interval limits (including the implicit
     // max interval imposed by the bounds)
@@ -385,4 +359,45 @@ export class RangeManager {
     }
     return weight
   }
+}
+
+export function connect_range_signals(view: PlotView, frame: CartesianFrameView, on_ranges_replaced: () => void): void {
+  const connections = new Map<Range, () => void>()
+  const repaint = () => view.request_repaint()
+  const update_connections = () => {
+    const {ranges} = frame
+    const changed = ranges.size != connections.size || [...ranges].some((range) => !connections.has(range))
+    if (changed && connections.size != 0) {
+      on_ranges_replaced()
+    }
+    for (const [range, constrain] of connections) {
+      if (!ranges.has(range)) {
+        view.disconnect(range.change, repaint)
+        view.disconnect(range.properties.min_interval.change, constrain)
+        view.disconnect(range.properties.max_interval.change, constrain)
+        connections.delete(range)
+      }
+    }
+    for (const range of ranges) {
+      if (!connections.has(range)) {
+        const constrain = () => {
+          const interval = RangeManager.constrained_interval(range)
+          if (interval != null) {
+            const xrs = [...frame.x_ranges.values()].includes(range) ? new Map([[range, interval]]) : new Map()
+            const yrs = [...frame.y_ranges.values()].includes(range) ? new Map([[range, interval]]) : new Map()
+            view.update_range({xrs, yrs})
+          }
+        }
+        view.connect(range.change, repaint)
+        view.connect(range.properties.min_interval.change, constrain)
+        view.connect(range.properties.max_interval.change, constrain)
+        connections.set(range, constrain)
+      }
+    }
+  }
+  update_connections()
+  view.connect(frame.model.change, () => {
+    update_connections()
+    view.invalidate_dataranges = true
+  })
 }

@@ -669,38 +669,42 @@ export abstract class HasProps extends Signalable() implements Equatable, Printa
     const changing   = this._changing
     this._changing = true
 
-    const cmp = new Comparator({no_fail: true})
-    for (const [prop, value] of changes) {
-      if (check_eq === false || prop.is_unset || !cmp.eq(prop.get_value(), value)) {
-        prop.set_value(value)
-        changed.add(prop)
-      }
-    }
-
-    // Trigger all relevant attribute changes.
-    if (changed.size > 0) {
-      this._clear_watchers()
-      this._pending = true
-    }
-    for (const prop of changed) {
-      prop.change.emit()
-    }
-
-    // You might be wondering why there's a `while` loop here. Changes can
-    // be recursively nested within `"change"` events.
-    if (!changing) {
-      if (!(options.no_change ?? false)) {
-        while (this._pending) {
-          this._pending = false
-          this.change.emit()
+    try {
+      const cmp = new Comparator({no_fail: true})
+      for (const [prop, value] of changes) {
+        if (check_eq === false || prop.is_unset || !cmp.eq(prop.get_value(), value)) {
+          prop.set_value(value)
+          changed.add(prop)
         }
       }
 
-      this._pending = false
-      this._changing = false
-    }
+      // Trigger all relevant attribute changes.
+      if (changed.size > 0) {
+        this._clear_watchers()
+        this._pending = true
+      }
+      for (const prop of changed) {
+        prop.change.emit()
+      }
 
-    return changed
+      // You might be wondering why there's a `while` loop here. Changes can
+      // be recursively nested within `"change"` events.
+      if (!changing) {
+        if (!(options.no_change ?? false)) {
+          while (this._pending) {
+            this._pending = false
+            this.change.emit()
+          }
+        }
+      }
+
+      return changed
+    } finally {
+      if (!changing) {
+        this._pending = false
+        this._changing = false
+      }
+    }
   }
 
   setv<T extends Attrs>(changed_attrs: Partial<T> | Map<string, unknown>, options: HasProps.SetOptions = {}): void {

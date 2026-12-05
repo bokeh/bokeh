@@ -394,6 +394,10 @@ class Test_figure:
 NONCIRCLE_MARKERS = sorted(set(MarkerType) - {"circle"})
 
 class TestMarkers:
+    def test_markers_lists_shortcuts(self, capsys: pytest.CaptureFixture[str]) -> None:
+        bpf.markers()
+        assert "'o': circle" in capsys.readouterr().out
+
     @pytest.mark.parametrize('marker', NONCIRCLE_MARKERS)
     def test_mixed_inputs(self, marker) -> None:
         p = bpf.figure()
@@ -460,6 +464,11 @@ class TestMarkers:
 
 
 class Test_scatter:
+    def test_marker_shortcut(self) -> None:
+        plot = bpf.figure()
+        renderer = plot.scatter([1], [2], marker="o+")
+        assert renderer.glyph.marker == "circle_cross"
+
     @pytest.mark.parametrize('marker', NONCIRCLE_MARKERS)
     def test_marker_value(self, marker) -> None:
         p = bpf.figure()

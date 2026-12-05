@@ -54,6 +54,7 @@ import {BBox} from "core/util/bbox"
 import type {XY} from "core/util/bbox"
 import {parse_css_font_size} from "core/util/text"
 import type {RangeInfo, RangeOptions} from "./range_manager"
+import {RangeManager} from "./range_manager"
 import type {StateInfo} from "./state_manager"
 import {StateManager} from "./state_manager"
 import {settings} from "core/settings"
@@ -89,13 +90,24 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
 
   abstract get coordinate_source_properties(): readonly Property[]
 
-  abstract update_range(range_info: RangeInfo, options?: Partial<RangeOptions>): void
+  update_range(range_info: RangeInfo, options?: Partial<RangeOptions>): void {
+    this.pause()
+    RangeManager.update(range_info, options)
+    this.unpause()
+  }
 
   abstract reset_range(): void
 
   abstract trigger_ranges_update_event(extra_ranges?: Range[]): void
 
   abstract ranges_update_event(): RangesUpdate
+
+  protected _emit_linked_ranges_update(ranges: Range[]): void {
+    const linked = new Set(ranges.flatMap((range) => [...range.linked_plots]))
+    for (const view of linked) {
+      view.model.trigger_event(view.ranges_update_event())
+    }
+  }
 
   visuals: Plot.Visuals
 

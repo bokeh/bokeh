@@ -380,11 +380,11 @@ describe("in api/plotting module", () => {
       expect(empty.grids.first).to.be.undefined
       expect(empty.legends.first).to.be.undefined
       expect(empty.hovers.first).to.be.undefined
-      expect(() => empty.xaxis).to.throw(Error, /Use figure\.xaxes/)
-      expect(() => empty.yaxis).to.throw(Error, /Use figure\.yaxes/)
-      expect(() => empty.grid).to.throw(Error, /Use figure\.grids/)
-      expect(() => empty.legend).to.throw(Error, /Use figure\.legends/)
-      expect(() => empty.hover).to.throw(Error, /Use figure\.hovers/)
+      expect(() => empty.xaxis).to.throw(Error, /Use plot\.xaxes/)
+      expect(() => empty.yaxis).to.throw(Error, /Use plot\.yaxes/)
+      expect(() => empty.grid).to.throw(Error, /Use plot\.grids/)
+      expect(() => empty.legend).to.throw(Error, /Use plot\.legends/)
+      expect(() => empty.hover).to.throw(Error, /Use plot\.hovers/)
     })
 
     it("should order legend_group items like Python", () => {

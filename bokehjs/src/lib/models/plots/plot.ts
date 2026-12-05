@@ -1,3 +1,6 @@
+import type {HasProps, HasPropsClass} from "core/has_props"
+import {many} from "core/collections"
+import type {Many} from "core/collections"
 import * as mixins from "core/property_mixins"
 import type * as visuals from "core/visuals"
 import * as p from "core/properties"
@@ -224,6 +227,19 @@ export abstract class Plot extends LayoutDOM {
 
   remove_tools(...tools: Tool[]): void {
     this.toolbar.tools = [...difference(new Set(this.toolbar.tools), new Set(tools))]
+  }
+
+  _guides<T extends Renderer>(cls: HasPropsClass<T>, ...names: ("renderers" | "above" | "below" | "left" | "right" | "center")[]): Many<T> {
+    const sources = names.length == 0 ? [this.renderers, this.panels] : names.map((name) => this[name])
+    return many([...new Set(sources.flat())].filter((renderer): renderer is T => renderer instanceof cls))
+  }
+
+  protected _first<T extends HasProps>(items: Many<T>, description: string, plural_accessor: string): T {
+    const {first} = items
+    if (first == null) {
+      throw new Error(`This plot has no ${description}. Use plot.${plural_accessor} to access the collection, including when it is empty.`)
+    }
+    return first
   }
 
   get panels(): (Annotation | Axis | Grid | StyledElement)[] {
