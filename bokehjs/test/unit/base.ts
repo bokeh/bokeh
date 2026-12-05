@@ -257,6 +257,7 @@ describe("default model resolver", () => {
       "MultiChoice",
       "MultiLine",
       "MultiPolygons",
+      "MultiScatter",
       "MultiSelect",
       "MultiValuedSlider",
       "MultipleDatePicker",

@@ -35,14 +35,10 @@ export class PolyEditToolView extends PolyToolView {
     }
     if (this._vertex_source != null) {
       const source = this._vertex_source
-      this.disconnect(source.properties.data.change,
-        this._vertices_changed)
       this.disconnect(source.data_changed, this._vertices_changed)
     }
     this._vertex_source = source
     if (source != null) {
-      this.connect(source.properties.data.change,
-        this._vertices_changed)
       this.connect(source.data_changed, this._vertices_changed)
     }
   }
