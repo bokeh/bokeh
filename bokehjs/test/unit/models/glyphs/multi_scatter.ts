@@ -5,6 +5,8 @@ import {MultiScatter} from "@bokehjs/models/glyphs/multi_scatter"
 import {GroupedMarkerGL} from "@bokehjs/models/glyphs/webgl/grouped_marker"
 import type {ReglWrapper} from "@bokehjs/models/glyphs/webgl/regl_wrap"
 
+const {abs} = Math
+
 describe("MultiScatter", () => {
   it("treats each nested coordinate sequence as one feature", async () => {
     const glyph = MultiScatter.create({
@@ -54,8 +56,8 @@ describe("MultiScatter", () => {
     const view = await create_glyph_view(MultiScatter.create(), {xs: [[1, 2], []], ys: [[1, 2], []]})
     const project = view as unknown as {_project_data(): void}
     project._project_data()
-    expect(Math.abs(view.xs.get(0)[0] - 111319.490793) < 0.01).to.be.true
-    expect(Math.abs(view.ys.get(0)[0] - 111325.142866) < 0.01).to.be.true
+    expect(abs(view.xs.get(0)[0] - 111319.490793) < 0.01).to.be.true
+    expect(abs(view.ys.get(0)[0] - 111325.142866) < 0.01).to.be.true
     expect(view.xs.get(1).length).to.be.equal(0)
     expect(view.renderer.model.data_source.get_field("xs")).to.be.equal([[1, 2], []])
   })
