@@ -200,10 +200,16 @@ class DocumentCallbackManager:
 
         actual_callback: Callback
         if one_shot:
+            # callback_obj stores this wrapper, so a strong reference here would
+            # make a reference cycle that only the cyclic GC can free. While the
+            # callback is pending, _session_callbacks keeps callback_obj alive.
+            callback_ref = weakref.ref(callback_obj)
+
             @wraps(callback)
             def remove_then_invoke() -> None | Awaitable[None]:
-                if callback_obj in self._session_callbacks:
-                    self.remove_session_callback(callback_obj)
+                obj = callback_ref()
+                if obj is not None and obj in self._session_callbacks:
+                    self.remove_session_callback(obj)
                 return callback()
             actual_callback = remove_then_invoke
         else:

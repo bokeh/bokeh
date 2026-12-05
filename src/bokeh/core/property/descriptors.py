@@ -88,7 +88,7 @@ log = logging.getLogger(__name__)
 # Imports
 #-----------------------------------------------------------------------------
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from copy import copy
 from typing import (
     TYPE_CHECKING,
@@ -129,36 +129,51 @@ class _DataSpecProperty(Protocol):
     def to_serializable(self, obj: HasProps, name: str, val: Any) -> Any: ...
 
 
+_END = object()
+
 def _value_has_ref(value: Any) -> bool:
     from dataclasses import fields, is_dataclass
+    from functools import partial
+    from itertools import chain
+    from operator import attrgetter
     from types import SimpleNamespace
 
     from ..has_props import HasProps
 
+    # Walk with an explicit stack rather than a recursive closure: a nested
+    # function that calls itself refers to itself through its closure cell,
+    # so every call would leave a reference cycle for the cyclic GC. The stack
+    # holds iterators so that items are visited in order and the walk stops at
+    # the first model, without first loading every item of a large container.
     seen: set[int] = set()
+    stack: list[Iterator[Any]] = [iter((value,))]
+    while stack:
+        value = next(stack[-1], _END)
+        if value is _END:
+            stack.pop()
+            continue
 
-    def has_ref(value: Any) -> bool:
         if isinstance(value, HasProps):
             return True
 
         if not isinstance(value, (list, tuple, set, frozenset, dict, SimpleNamespace)) \
                 and (not is_dataclass(value) or isinstance(value, type)):
-            return False
+            continue
 
         value_id = id(value)
         if value_id in seen:
-            return False
+            continue
         seen.add(value_id)
 
         if isinstance(value, (list, tuple, set, frozenset)):
-            return any(has_ref(item) for item in value)
-        if isinstance(value, dict):
-            return any(has_ref(key) or has_ref(item) for key, item in value.items())
-        if isinstance(value, SimpleNamespace):
-            return any(has_ref(item) for item in vars(value).values())
-        return any(has_ref(getattr(value, field.name)) for field in fields(value))
-
-    return has_ref(value)
+            stack.append(iter(value))
+        elif isinstance(value, dict):
+            stack.append(chain.from_iterable(value.items()))
+        elif isinstance(value, SimpleNamespace):
+            stack.append(iter(vars(value).values()))
+        else:
+            stack.append(map(partial(getattr, value), map(attrgetter("name"), fields(value))))
+    return False
 
 #-----------------------------------------------------------------------------
 # Globals and constants
