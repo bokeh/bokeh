@@ -4406,6 +4406,94 @@
       type: "map",
     },
   },
+  MultiScatter: {
+    __extends__: [
+      "Glyph",
+      "LineGlyph",
+      "FillGlyph",
+      "HatchGlyph",
+    ],
+    xs: {
+      type: "field",
+      field: "xs",
+    },
+    ys: {
+      type: "field",
+      field: "ys",
+    },
+    hit_dilation: 1.0,
+    size: {
+      type: "value",
+      value: 4,
+    },
+    angle: {
+      type: "value",
+      value: 0.0,
+    },
+    marker: {
+      type: "value",
+      value: "circle",
+    },
+    line_color: {
+      type: "value",
+      value: "black",
+    },
+    line_alpha: {
+      type: "value",
+      value: 1.0,
+    },
+    line_width: {
+      type: "value",
+      value: 1,
+    },
+    line_join: {
+      type: "value",
+      value: "bevel",
+    },
+    line_cap: {
+      type: "value",
+      value: "butt",
+    },
+    line_dash: {
+      type: "value",
+      value: "solid",
+    },
+    line_dash_offset: {
+      type: "value",
+      value: 0,
+    },
+    fill_color: {
+      type: "value",
+      value: "gray",
+    },
+    fill_alpha: {
+      type: "value",
+      value: 1.0,
+    },
+    hatch_color: {
+      type: "value",
+      value: "black",
+    },
+    hatch_alpha: {
+      type: "value",
+      value: 1.0,
+    },
+    hatch_scale: {
+      type: "value",
+      value: 12.0,
+    },
+    hatch_pattern: {
+      type: "value",
+      value: null,
+    },
+    hatch_weight: {
+      type: "value",
+      value: 1.0,
+    },
+    hatch_extra: {
+      type: "map",
+    },
+  },
   Ngon: {
     __extends__: "RadialGlyph",
     x: {

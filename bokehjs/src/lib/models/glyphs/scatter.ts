@@ -1,6 +1,5 @@
 import {Marker, MarkerView} from "./marker"
-import {MarkerType} from "core/enums"
-import {marker_funcs} from "./defs"
+import {is_MarkerType, marker_funcs} from "./defs"
 import type {VectorVisuals} from "./defs"
 import type {Rect, KeyVal} from "core/types"
 import * as p from "core/properties"
@@ -12,10 +11,6 @@ import {CustomJS} from "../callbacks/customjs"
 import {execute_sync} from "core/util/callbacks"
 import type {SyncExecutableLike} from "core/util/callbacks"
 import {dict, is_empty} from "core/util/object"
-
-function is_MarkerType(type: string | null): type is MarkerType {
-  return MarkerType.valid(type)
-}
 
 export interface ScatterView extends Scatter.Data {}
 

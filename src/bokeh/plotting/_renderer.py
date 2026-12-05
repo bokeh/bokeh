@@ -25,6 +25,7 @@ import numpy as np
 
 from ..core.property.dataspec import ColorSpec, DashPattern, DashPatternSpec
 from ..models.renderers import GlyphRenderer
+from ..models.renderers.glyph_renderer import glyph_source_error
 from ..models.sources import ColumnDataSource, IndexedDataSource
 from ._legends import pop_legend_kwarg, update_legend
 
@@ -121,6 +122,8 @@ def create_renderer(glyphclass: type[Glyph], plot: Plot, **kwargs: Any) -> Glyph
     hover_glyph = make_glyph(glyphclass, kwargs, hover_visuals)
     muted_glyph = make_glyph(glyphclass, kwargs, muted_visuals)
     assert glyph is not None
+    if message := glyph_source_error(glyph, source):
+        raise ValueError(message)
 
     glyph_renderer = GlyphRenderer(
         glyph=glyph,

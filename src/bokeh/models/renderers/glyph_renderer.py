@@ -41,6 +41,7 @@ from ...core.property.singletons import _NotGiven
 from ...core.validation import error
 from ...core.validation.errors import (
     BAD_COLUMN_NAME,
+    INCOMPATIBLE_GLYPH_SOURCE,
     INDEXEDSUBSET_FILTERS_WITH_CONNECTED,
 )
 from ..filters import AllIndices
@@ -58,6 +59,7 @@ from ..glyphs import (
 )
 from ..graphics import Marking, PathPlacement
 from ..sources import (
+    ColumnarDataSource,
     ColumnDataSource,
     IndexedDataSource,
     IndexedSubset,
@@ -84,10 +86,24 @@ __all__ = (
 #-----------------------------------------------------------------------------
 
 
+def glyph_source_error(glyph: Glyph, source: IndexedDataSource) -> str | None:
+    from ..glyphs import MultiScatter
+
+    if isinstance(glyph, MultiScatter) and not isinstance(source, ColumnarDataSource):
+        return "MultiScatter requires a ColumnarDataSource"
+    return None
+
+
 class GlyphRenderer(DataRenderer):
     '''
 
     '''
+
+    @error(INCOMPATIBLE_GLYPH_SOURCE)
+    def _check_glyph_source(self):
+        for glyph in (self.glyph, self.selection_glyph, self.nonselection_glyph, self.hover_glyph, self.muted_glyph):
+            if isinstance(glyph, Glyph) and (message := glyph_source_error(glyph, self.data_source)):
+                return f"{message} {{renderer: {self}}}"
 
     @error(INDEXEDSUBSET_FILTERS_WITH_CONNECTED)
     def _check_indexed_subset_filters_with_connected(self):

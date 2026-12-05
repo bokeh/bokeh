@@ -11,7 +11,7 @@ import {DEFAULT_TOOLS} from "@bokehjs/api/figure"
 import {construct} from "@bokehjs/core/has_props"
 import type {HasProps, HasPropsClass, ModelAttrs} from "@bokehjs/core/has_props"
 import {
-  Circle, ColumnDataSource, HoverTool, LinearAxis,
+  Circle, ColumnDataSource, GeometryDataSource, HoverTool, LinearAxis,
   NormalHead, Segment, Text, Toolbar,
 } from "@bokehjs/models"
 
@@ -406,5 +406,40 @@ describe("in api/plotting module", () => {
     it("should throw if multiple legend_* attributes are provided", () => {
       expect(() => figure().scatter(0, 0, {legend_label: "circle", legend_field: "circle"})).to.throw()
     })
+  })
+})
+
+describe("MultiScatter plotting API", () => {
+  it("creates grouped column sources and preserves an explicit source", () => {
+    const p = figure()
+    const source = ColumnDataSource.create({data: {xs: [[1, 3]], ys: [[2, 4]]}})
+    const explicit: ColumnDataSource = p.multi_scatter({source}).data_source
+    expect(explicit).to.be.identical(source)
+    const default_source: ColumnDataSource = p.multi_scatter().data_source
+    expect(default_source).to.be.instanceof(ColumnDataSource)
+    const grouped: ColumnDataSource = p.multi_scatter([[1, 3]], [[2, 4]], 12, 0.25, "square").data_source
+    expect(grouped.data).to.be.equal({xs: [[1, 3]], ys: [[2, 4]]})
+  })
+
+  it("rejects geometry sources without changing their attributes", () => {
+    const p = figure()
+    const source = GeometryDataSource.create({geometries: [{type: "Point", coordinates: [1, 2]}], data: {name: ["site"]}})
+    const original = source.data
+    // @ts-expect-error MultiScatter requires a column source
+    expect(() => p.multi_scatter({source, fill_color: ["red"]})).to.throw()
+    expect(source.data).to.be.identical(original)
+    expect(source.data).to.be.equal({name: ["site"]})
+    expect(p.renderers).to.be.equal([])
+  })
+
+  it("rejects geometry arguments without changing column data", () => {
+    const p = figure()
+    const source = ColumnDataSource.create({data: {xs: [[1]], ys: [[2]]}})
+    const original = source.data
+    // @ts-expect-error MultiScatter has no geometry input
+    expect(() => p.multi_scatter({source, geometry: "geometry", fill_color: ["red"]})).to.throw()
+    expect(source.data).to.be.identical(original)
+    expect(source.data).to.be.equal({xs: [[1]], ys: [[2]]})
+    expect(p.renderers).to.be.equal([])
   })
 })

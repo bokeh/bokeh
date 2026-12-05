@@ -105,6 +105,7 @@ from .glyphs import (
     Line,
     LRTBGlyph,
     MultiLine,
+    MultiScatter,
     Patches,
     Rect,
     VStrip,
@@ -1839,9 +1840,9 @@ class PointDrawTool(EditTool, Drag, Tap):
 class PolyDrawTool(PolyTool, Drag, Tap):
     ''' *toolbar icon*: |poly_draw_icon|
 
-    The PolyDrawTool allows drawing, selecting and deleting ``Patches`` and
-    ``MultiLine`` glyphs on one or more renderers by editing the underlying
-    ``ColumnDataSource`` data. Like other drawing tools, the renderers that
+    The PolyDrawTool allows drawing, selecting and deleting ``Patches``,
+    ``MultiLine`` and ``MultiScatter`` glyphs on one or more renderers by
+    editing the underlying ``ColumnDataSource`` data. Like other drawing tools, the renderers that
     are to be edited must be supplied explicitly.
 
     The tool will modify the columns on the data source corresponding to the
@@ -1872,7 +1873,7 @@ class PolyDrawTool(PolyTool, Drag, Tap):
 
     '''
 
-    renderers = List(GlyphRendererOf(MultiLine, Patches), help="""
+    renderers = List(GlyphRendererOf(MultiLine, Patches, MultiScatter), help="""
     A list of renderers corresponding to glyphs that may be edited.
     """)
 
@@ -1925,8 +1926,8 @@ class FreehandDrawTool(EditTool, Drag, Tap):
 class PolyEditTool(PolyTool, Drag, Tap):
     ''' *toolbar icon*: |poly_edit_icon|
 
-    The PolyEditTool allows editing the vertices of one or more ``Patches`` or
-    ``MultiLine`` glyphs. Glyphs to be edited are defined via the ``renderers``
+    The PolyEditTool allows editing the vertices of ``Patches``, ``MultiLine``
+    and ``MultiScatter`` glyphs. Glyphs to be edited are defined via the ``renderers``
     property and a renderer for the vertices is set via the ``vertex_renderer``
     property (must render a point-like Glyph (a subclass of ``XYGlyph``).
 
@@ -1955,7 +1956,7 @@ class PolyEditTool(PolyTool, Drag, Tap):
 
     '''
 
-    renderers = List(GlyphRendererOf(MultiLine, Patches), help="""
+    renderers = List(GlyphRendererOf(MultiLine, Patches, MultiScatter), help="""
     A list of renderers corresponding to glyphs that may be edited.
     """)
 

@@ -1,3 +1,4 @@
+import {GroupedMarker} from "../models/glyphs/grouped_marker"
 import type {Plot} from "../models/plots/plot"
 import type {HasProps, HasPropsClass, HasPropsFactory} from "../core/has_props"
 import type {Attrs} from "../core/types"
@@ -301,14 +302,12 @@ export abstract class GlyphBuilder {
       attrs[to] = attrs[from]
     }
 
-    if (source instanceof ColumnarDataSource) {
-      source.data = data
-    } else if (data_dict.size != 0) {
-      throw new Error("literal arrays require a ColumnDataSource, use fields with an indexed source")
-    }
-
     const _make_glyph = (cls: HasPropsFactory<Glyph>, attrs: Attrs, extra_attrs: Attrs) => {
-      return cls.create({...attrs, ...extra_attrs})
+      const glyph = cls.create({...attrs, ...extra_attrs})
+      if (glyph instanceof GroupedMarker) {
+        glyph.check_source(source)
+      }
+      return glyph
     }
 
     const glyph  = _make_glyph(cls, attrs, glyph_ca)
@@ -316,6 +315,12 @@ export abstract class GlyphBuilder {
     const sglyph = !is_empty(sglyph_ca) ? _make_glyph(cls, attrs, sglyph_ca) : "auto"
     const hglyph = !is_empty(hglyph_ca) ? _make_glyph(cls, attrs, hglyph_ca) : undefined
     const mglyph = !is_empty(mglyph_ca) ? _make_glyph(cls, attrs, mglyph_ca) : "auto"
+
+    if (source instanceof ColumnarDataSource) {
+      source.data = data
+    } else if (data_dict.size != 0) {
+      throw new Error("literal arrays require a ColumnDataSource, use fields with an indexed source")
+    }
 
     const glyph_renderer = GlyphRenderer.create({
       data_source:        source,
