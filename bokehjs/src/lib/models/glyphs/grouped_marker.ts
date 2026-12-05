@@ -14,6 +14,8 @@ import {Glyph, GlyphView} from "./glyph"
 import {Selection} from "../selections/selection"
 import type {GroupedMarkerGL} from "./webgl/grouped_marker"
 
+const {abs, hypot, max, min} = Math
+
 export interface GroupedMarkerView extends GroupedMarker.Data {}
 
 export abstract class GroupedMarkerView extends GlyphView {
@@ -70,7 +72,7 @@ export abstract class GroupedMarkerView extends GlyphView {
       const sx_i = sxs.get(i)
       const sy_i = sys.get(i)
       const r = size_i/2
-      const n = Math.min(sx_i.length, sy_i.length)
+      const n = min(sx_i.length, sy_i.length)
       for (let j = 0; j < n; j++) {
         const sx = sx_i[j]
         const sy = sy_i[j]
@@ -95,7 +97,7 @@ export abstract class GroupedMarkerView extends GlyphView {
     for (const i of candidates) {
       const sx_i = this.sxs.get(i)
       const sy_i = this.sys.get(i)
-      const n = Math.min(sx_i.length, sy_i.length)
+      const n = min(sx_i.length, sy_i.length)
       for (let j = 0; j < n; j++) {
         if (hit(i, sx_i[j], sy_i[j])) {
           indices.push(i)
@@ -114,7 +116,7 @@ export abstract class GroupedMarkerView extends GlyphView {
     const candidates = this.index.indices({x0, x1, y0, y1})
     return this._hit_features(candidates, (i, px, py) => {
       const hit_radius = this.size.get(i)*this.model.hit_dilation/2
-      return Math.abs(px - sx) <= hit_radius && Math.abs(py - sy) <= hit_radius
+      return abs(px - sx) <= hit_radius && abs(py - sy) <= hit_radius
     })
   }
 
@@ -130,15 +132,15 @@ export abstract class GroupedMarkerView extends GlyphView {
       const radius = this.size.get(i)/2
       const value = geometry.direction == "h" ? px : py
       const target = geometry.direction == "h" ? sx : sy
-      return Math.abs(value - target) <= radius
+      return abs(value - target) <= radius
     })
   }
 
   protected override _hit_rect(geometry: RectGeometry): Selection {
-    const sx0 = Math.min(geometry.sx0, geometry.sx1)
-    const sx1 = Math.max(geometry.sx0, geometry.sx1)
-    const sy0 = Math.min(geometry.sy0, geometry.sy1)
-    const sy1 = Math.max(geometry.sy0, geometry.sy1)
+    const sx0 = min(geometry.sx0, geometry.sx1)
+    const sx1 = max(geometry.sx0, geometry.sx1)
+    const sy0 = min(geometry.sy0, geometry.sy1)
+    const sy1 = max(geometry.sy0, geometry.sy1)
     const [x0, x1] = this.renderer.xscale.r_invert(sx0, sx1)
     const [y0, y1] = this.renderer.yscale.r_invert(sy0, sy1)
     const candidates = this.index.indices({x0, x1, y0, y1})
@@ -161,7 +163,7 @@ export abstract class GroupedMarkerView extends GlyphView {
     const sy_i = this.sys.get(i)
     let nearest: [number, number] = [sx, sy]
     let shortest = Infinity
-    const n = Math.min(sx_i.length, sy_i.length)
+    const n = min(sx_i.length, sy_i.length)
     for (let j = 0; j < n; j++) {
       if (!isFinite(sx_i[j] + sy_i[j])) {
         continue
@@ -169,7 +171,7 @@ export abstract class GroupedMarkerView extends GlyphView {
       if (!isFinite(sx + sy)) {
         return [sx_i[j], sy_i[j]]
       }
-      const distance = Math.hypot(sx_i[j] - sx, sy_i[j] - sy)
+      const distance = hypot(sx_i[j] - sx, sy_i[j] - sy)
       if (distance < shortest) {
         nearest = [sx_i[j], sy_i[j]]
         shortest = distance
@@ -185,7 +187,7 @@ export abstract class GroupedMarkerView extends GlyphView {
     }
     const sx = (x0 + x1)/2
     const sy = (y0 + y1)/2
-    const r = Math.min(Math.abs(x1 - x0), Math.abs(y1 - y0))*0.2
+    const r = min(abs(x1 - x0), abs(y1 - y0))*0.2
     ctx.save()
     ctx.beginPath()
     ctx.translate(sx, sy)

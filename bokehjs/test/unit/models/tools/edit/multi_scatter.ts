@@ -1,3 +1,4 @@
+import {isArray} from "@bokehjs/core/util/types"
 import {entries} from "@bokehjs/core/util/object"
 import {assert} from "@bokehjs/core/util/assert"
 import {ScatterView} from "@bokehjs/models/glyphs/scatter"
@@ -7,10 +8,12 @@ import {expect} from "#framework/assertions"
 import {display} from "#framework/layouts"
 import {actions, xy} from "#framework/interactive"
 import {
-  ColumnDataSource, GlyphRenderer, MultiScatter, Plot, Range1d, Scatter,
+  ColumnDataSource, GlyphRenderer, MultiScatter, XYPlot, Range1d, Scatter,
   Selection, PolyEditTool, PolyDrawTool, MultiLine, Patches, RecordDataSource,
 } from "@bokehjs/models"
 import {make_key_event, make_pan_event, make_tap_event, make_move_event} from "./_util"
+
+const {floor} = Math
 
 async function testcase(source = ColumnDataSource.create({data: {
   xs: [[0, 1, 2]], ys: [[0, 1, 0]], name: ["group"],
@@ -19,9 +22,9 @@ async function testcase(source = ColumnDataSource.create({data: {
   const vertex_source = ColumnDataSource.create({data: {x: [], y: []}})
   const vertex_renderer = GlyphRenderer.create({glyph: Scatter.create(), data_source: vertex_source})
   const tool = PolyEditTool.create({renderers: [renderer], vertex_renderer, active: true})
-  const plot = Plot.create({output_backend: backend,
-                            x_range: Range1d.create({start: -1, end: 10}), y_range: Range1d.create({start: -1, end: 10}),
-                            renderers: [renderer, vertex_renderer]})
+  const plot = XYPlot.create({output_backend: backend,
+                              x_range: Range1d.create({start: -1, end: 10}), y_range: Range1d.create({start: -1, end: 10}),
+                              renderers: [renderer, vertex_renderer]})
   plot.add_tools(tool)
   const {view} = await display(plot)
   const tool_view = view.owner.get_one(tool)
@@ -44,6 +47,29 @@ async function drawing_testcase(source?: ColumnDataSource, backend: "canvas" | "
 }
 
 describe("MultiScatter editing", () => {
+  it("refreshes handles once per source update and disconnects on deactivation", async () => {
+    const t = await testcase()
+    let updates = 0
+    t.vertex_source.change.connect(() => updates++)
+    t.source.data = {xs: [[4, 5]], ys: [[6, 7]], name: ["updated"]}
+    expect(updates).to.be.equal(1)
+    expect(t.vertex_source.data).to.be.equal({x: [4, 5], y: [6, 7]})
+    updates = 0
+    t.source.stream({xs: [[8]], ys: [[9]], name: ["appended"]})
+    expect(updates).to.be.equal(1)
+    expect(t.vertex_source.data).to.be.equal({x: [4, 5], y: [6, 7]})
+    updates = 0
+    t.source.patch({xs: [[0, [2, 3]]], ys: [[0, [4, 5]]]})
+    expect(updates).to.be.equal(1)
+    expect(t.vertex_source.data).to.be.equal({x: [2, 3], y: [4, 5]})
+    t.tool.active = false
+    updates = 0
+    t.source.data = {xs: [[1]], ys: [[2]], name: ["later"]}
+    expect(updates).to.be.equal(0)
+    expect(t.vertex_source.data).to.be.equal({x: [], y: []})
+    await t.view.ready
+  })
+
   for (const backend of ["canvas", "webgl"] as const) {
     it(`renders hittable editing handles and moves a member on ${backend}`, async () => {
       const t = await testcase(undefined, backend, false)
@@ -61,10 +87,10 @@ describe("MultiScatter editing", () => {
       const sy = handles.sy[0]
       expect(handles.hit_test({type: "point", sx, sy})?.indices).to.be.equal([0])
       const {ctx, pixel_ratio} = t.view.canvas_view.primary
-      expect(Array.from(ctx.getImageData(Math.floor(sx*pixel_ratio), Math.floor(sy*pixel_ratio), 1, 1).data)).to.be.equal([255, 0, 0, 255])
+      expect(Array.from(ctx.getImageData(floor(sx*pixel_ratio), floor(sy*pixel_ratio), 1, 1).data)).to.be.equal([255, 0, 0, 255])
       t.vertex_renderer.glyph.setv({size: 14, fill_color: "white", line_color: "black", line_width: 2})
       await t.view.ready
-      expect(Array.from(ctx.getImageData(Math.floor(sx*pixel_ratio), Math.floor(sy*pixel_ratio), 1, 1).data)).to.be.equal([255, 255, 255, 255])
+      expect(Array.from(ctx.getImageData(floor(sx*pixel_ratio), floor(sy*pixel_ratio), 1, 1).data)).to.be.equal([255, 255, 255, 255])
       const {x_scale, y_scale} = t.view.owner.get_one(t.vertex_renderer).coordinates
       await actions(t.view, {pause: 0}).pan(xy(0, 0), xy(x_scale.invert(sx + 20), y_scale.invert(sy - 20)), 2)
       expect(t.source.get_array<number[]>("xs")[0][0]).to.be.similar(x_scale.invert(sx + 20))
@@ -188,7 +214,7 @@ describe("MultiScatter editing", () => {
         t.draw._tap(make_tap_event(310, 310))
         t.source.data = Object.fromEntries(entries(t.source.data).map(([key, values]) => [key,
                                                                                           Array.from(trim ? values.slice(1) : values, (value) =>
-            Array.isArray(value) ? typed ? Float64Array.from(value) : value.slice() : value),
+            isArray(value) ? typed ? Float64Array.from(value) : value.slice() : value),
         ]))
         expect(t.draw._drawing).to.be.true
         t.draw._move(make_move_event(330, 330))

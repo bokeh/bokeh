@@ -1,6 +1,6 @@
 import {expect, expect_condition} from "#framework/assertions"
 import {IndexedSubset, IndexFilter} from "@bokehjs/models"
-import type {PlotView} from "@bokehjs/models/plots/plot_canvas"
+import type {XYPlotView} from "@bokehjs/models/plots/xy_plot_canvas"
 import {xy} from "#framework/interactive"
 import {display, fig} from "#framework/layouts"
 import {WebGLScenario, require_glglyph} from "#framework/webgl"
@@ -8,6 +8,8 @@ import type {Uint8Buffer} from "@bokehjs/models/glyphs/webgl/buffer"
 import {ColumnDataSource} from "@bokehjs/models/sources/column_data_source"
 import {GlyphRenderer} from "@bokehjs/models/renderers/glyph_renderer"
 import {MultiScatter} from "@bokehjs/models/glyphs/multi_scatter"
+
+const {abs, floor} = Math
 
 describe("MultiScatter WebGL", () => {
   it.no_image("should preserve feature colors, selection, and mappings through updates and remaps", async () => {
@@ -87,16 +89,31 @@ describe("MultiScatter WebGL", () => {
   })
 })
 
-function pixel(view: PlotView, x: number, y: number): number[] {
+function pixel(view: XYPlotView, x: number, y: number): number[] {
   const {ctx, pixel_ratio} = view.canvas_view.primary
   return Array.from(ctx.getImageData(
-    Math.floor(view.frame.x_scale.compute(x)*pixel_ratio),
-    Math.floor(view.frame.y_scale.compute(y)*pixel_ratio), 1, 1,
+    floor(view.frame.x_scale.compute(x)*pixel_ratio),
+    floor(view.frame.y_scale.compute(y)*pixel_ratio), 1, 1,
   ).data)
 }
 
 describe("MultiScatter backend parity", () => {
   for (const backend of ["canvas", "webgl"] as const) {
+    it(`renders grouped styles and feature selection on ${backend}`, async () => {
+      const p = fig([400, 300], {output_backend: backend, x_range: [0, 8], y_range: [0, 8]})
+      const source = ColumnDataSource.create({data: {
+        xs: [[1, 2, 3], [4, 5, 6, 7], [7]], ys: [[5, 6, 5], [2, 3, 2, 3], [6]],
+        color: ["#7c3aed", "#15803d", "#c2410c"],
+        marker: ["circle", "diamond", "square"], size: [22, 26, 24], angle: [0, 0.2, 0.4],
+      }})
+      source.selected.indices = [1]
+      p.multi_scatter({source, fill_color: {field: "color"}, marker: {field: "marker"},
+                       size: {field: "size"}, angle: {field: "angle"},
+                       line_color: "white", line_width: 2, nonselection_alpha: 0.2})
+      const {view} = await display(p)
+      await new WebGLScenario(view).settle()
+    })
+
     it.no_image(`renders feature-indexed filtering and updates on ${backend}`, async () => {
       const source = ColumnDataSource.create({data: {
         xs: [[1, 2], [3], [5, 6]], ys: [[1, 2], [3], [5, 6]],
@@ -105,8 +122,8 @@ describe("MultiScatter backend parity", () => {
       const filter = IndexFilter.create({indices: [0, 2]})
       const p = fig([400, 300], {output_backend: backend, x_range: [0, 8], y_range: [0, 8],
                                  x_axis_type: null, y_axis_type: null, outline_line_color: null})
-      p.xgrid.visible = false
-      p.ygrid.visible = false
+      p.xgrids.visible = false
+      p.ygrids.visible = false
       const renderer = p.multi_scatter({
         source, view: IndexedSubset.create({filter}),
         fill_color: {field: "color"}, line_color: null, size: {field: "size"}, angle: {field: "angle"}, marker: "square",
@@ -116,7 +133,7 @@ describe("MultiScatter backend parity", () => {
       await scenario.settle()
       const check = (x: number, y: number, color: number[]) => {
         const actual = pixel(view, x, y)
-        expect_condition(actual.every((v, i) => Math.abs(v - color[i]) <= 2), `pixel ${x},${y}: ${actual}, expected ${color}`)
+        expect_condition(actual.every((v, i) => abs(v - color[i]) <= 2), `pixel ${x},${y}: ${actual}, expected ${color}`)
       }
       check(1, 1, [255, 0, 0, 255])
       check(2, 2, [255, 0, 0, 255])

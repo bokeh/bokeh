@@ -5,6 +5,8 @@ import type {Uniform} from "core/uniforms"
 import {ColorUniformVector, UniformVector} from "core/uniforms"
 import type {uint32} from "core/types"
 
+const {min} = Math
+
 export class GroupedMarkerGL extends BaseMultiMarkerGL<GroupedMarkerView> {
   private _feature_indices = new Uint32Array(0)
   private _point_offsets = new Uint32Array(1)
@@ -13,7 +15,7 @@ export class GroupedMarkerGL extends BaseMultiMarkerGL<GroupedMarkerView> {
     const nfeatures = this.glyph.data_size
     let nvertices = 0
     for (let i = 0; i < nfeatures; i++) {
-      nvertices += Math.min(this.glyph.xs.get(i).length, this.glyph.ys.get(i).length)
+      nvertices += min(this.glyph.xs.get(i).length, this.glyph.ys.get(i).length)
     }
     if (nvertices != this.nvertices) {
       this.nvertices = nvertices
@@ -74,7 +76,7 @@ export class GroupedMarkerGL extends BaseMultiMarkerGL<GroupedMarkerView> {
       }
       const sx = this.glyph.sxs.get(feature_index)
       const sy = this.glyph.sys.get(feature_index)
-      const n = Math.min(sx.length, sy.length)
+      const n = min(sx.length, sy.length)
       for (let j = 0; j < n; j++) {
         const x = sx[j]
         const y = sy[j]
