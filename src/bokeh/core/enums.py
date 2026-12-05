@@ -506,7 +506,7 @@ LegendLocationType = AnchorType
 #: Specify a fixed location for a legend.
 LegendLocation = Anchor
 
-type LightDarkControlType = Literal["switch", "toggle", "button_group"]
+type LightDarkControlType = Literal["switch", "toggle", "button_group", "dropdown"]
 #: Specify how a color scheme selector is rendered.
 LightDarkControl = _string_enumeration(LightDarkControlType)
 

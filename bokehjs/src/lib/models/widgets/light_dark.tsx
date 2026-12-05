@@ -8,6 +8,7 @@ import {SwitchControl} from "ui/switch"
 import type {SwitchState} from "ui/switch"
 import {ToggleControl} from "ui/toggle"
 import {ButtonGroupControl} from "ui/button_group"
+import {SelectControl} from "ui/select"
 import {color_schemes, next_scheme} from "core/util/color_scheme"
 import type {StyleSheetLike} from "core/stylesheets"
 import type * as p from "core/properties"
@@ -16,6 +17,8 @@ import * as switch_css from "styles/widgets/switch.css"
 import * as buttons_css from "styles/buttons.css"
 import * as toggle_css from "styles/ui/toggle.css"
 import * as button_group_css from "styles/ui/button_group.css"
+import * as panes_css from "styles/panes.css"
+import * as select_css from "styles/ui/select.css"
 import * as light_dark_css from "styles/light_dark.css"
 
 import {signal} from "@preact/signals"
@@ -38,7 +41,7 @@ export class LightDarkView extends WidgetView {
   protected readonly _scheme = signal<ColorScheme | null>(null)
 
   override stylesheets(): StyleSheetLike[] {
-    return [...super.stylesheets(), icons_css.default, switch_css.default, buttons_css.default, toggle_css.default, button_group_css.default, light_dark_css.default]
+    return [...super.stylesheets(), icons_css.default, switch_css.default, buttons_css.default, toggle_css.default, button_group_css.default, panes_css.default, select_css.default, light_dark_css.default]
   }
 
   override connect_signals(): void {
@@ -92,6 +95,7 @@ export class LightDarkView extends WidgetView {
         case "switch":
         case "toggle":
         case "button_group": return false
+        case "dropdown": return true
       }
     } else {
       return show_labels
@@ -103,6 +107,7 @@ export class LightDarkView extends WidgetView {
       case "switch": return this._switch_component()
       case "toggle": return this._toggle_component()
       case "button_group": return this._button_group_component()
+      case "dropdown": return this._dropdown_component()
     }
   }
 
@@ -173,6 +178,27 @@ export class LightDarkView extends WidgetView {
           disabled={disabled}
           on_change={(i) => this.change_scheme(options[i].scheme)}>
         </ButtonGroupControl>
+      </UIComponent>
+    )
+  }
+
+  protected _dropdown_component(): VNode {
+    const {scheme, disabled} = this._current()
+    const {options} = this
+    const {show_icons, show_labels} = this
+    return (
+      <UIComponent parent={this.resolved_props}>
+        <SelectControl
+          options={options.map(({icon, label}) => ({
+            icon: show_icons ? icon : null,
+            label: show_labels ? label : null,
+            title: label,
+          }))}
+          active={options.findIndex((option) => option.scheme == scheme)}
+          title="Color scheme"
+          disabled={disabled}
+          on_change={(i) => this.change_scheme(options[i].scheme)}>
+        </SelectControl>
       </UIComponent>
     )
   }

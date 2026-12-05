@@ -3,6 +3,7 @@ import {tap, mouse_click, mouse_enter, mouse_down} from "#framework/interactive"
 import {expect, expect_not_null} from "#framework/assertions"
 
 import {range} from "@bokehjs/core/util/array"
+import {paint} from "@bokehjs/core/util/defer"
 import {ButtonType} from "@bokehjs/core/enums"
 import type {ColorScheme} from "@bokehjs/core/enums"
 import type {Color} from "@bokehjs/core/types"
@@ -1007,6 +1008,35 @@ describe("Widgets", () => {
           doc.config.color_scheme = color_scheme
           doc.add_root(Column.create({children: groups, stylesheets: [":host { background-color: var(--background-color); }"]}))
           await display(doc, [300, 160])
+        })
+      }
+    })
+
+    describe("with control=dropdown", () => {
+      for (const color_scheme of ["light", "dark", "system"] as const) {
+        it(`and color_scheme=${color_scheme}`, async () => {
+          const dropdowns = [
+            LightDark.create({control: "dropdown"}),
+            LightDark.create({control: "dropdown", show_labels: false}),
+            LightDark.create({control: "dropdown", show_icons: false}),
+            LightDark.create({control: "dropdown", disabled: true}),
+          ]
+          const doc = new Document()
+          doc.config.color_scheme = color_scheme
+          doc.add_root(Column.create({children: dropdowns, stylesheets: [":host { background-color: var(--background-color); }"]}))
+          await display(doc, [200, 160])
+        })
+
+        it(`and color_scheme=${color_scheme} when open`, async () => {
+          const light_dark = LightDark.create({control: "dropdown"})
+          const doc = new Document()
+          doc.config.color_scheme = color_scheme
+          doc.add_root(Column.create({children: [light_dark], stylesheets: [":host { background-color: var(--background-color); }"]}))
+          const {views: [view]} = await display(doc, [200, 160])
+          const button = view.owner.get_one(light_dark).shadow_el.querySelector("button")
+          expect_not_null(button)
+          button.click()
+          await paint()
         })
       }
     })

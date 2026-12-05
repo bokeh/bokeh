@@ -42,7 +42,7 @@ class TestLightDark:
         assert not hasattr(obj, "active")
         assert not hasattr(obj, "value")
 
-    @pytest.mark.parametrize("control", ["switch", "toggle", "button_group"])
+    @pytest.mark.parametrize("control", ["switch", "toggle", "button_group", "dropdown"])
     @pytest.mark.parametrize("show_icons", [True, False, "auto"])
     @pytest.mark.parametrize("show_labels", [True, False, "auto"])
     def test_icons_and_labels_validation(self, control: str, show_icons: bool | str, show_labels: bool | str) -> None:
