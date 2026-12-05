@@ -1,11 +1,36 @@
 import type * as v from "core/visuals"
 import type {Context2d} from "core/util/canvas"
 import type {Rect} from "core/types"
+import type {PathVisitor} from "core/util/polygon"
+import type {SpatialIndex} from "core/util/spatial"
 import type {PointGeometry, SpanGeometry} from "core/geometry"
 import * as hittest from "core/hittest"
 import type {GlyphRendererView} from "../renderers/glyph_renderer"
 
 const {abs, max, min} = Math
+
+/** Add one feature's finite path bounds, keeping empty feature rows aligned. */
+export function index_paths(index: SpatialIndex, paths: (visit: PathVisitor) => boolean): void {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
+  paths((x, y, start, end) => {
+    for (let i = start; i < end; i++) {
+      const xi = x[i]
+      const yi = y[i]
+      if (isFinite(xi) && isFinite(yi)) {
+        x0 = min(x0, xi)
+        y0 = min(y0, yi)
+        x1 = max(x1, xi)
+        y1 = max(y1, yi)
+      }
+    }
+    return true
+  })
+  if (x0 <= x1 && y0 <= y1) {
+    index.add_rect(x0, y0, x1, y1)
+  } else {
+    index.add_empty()
+  }
+}
 
 export function generic_line_scalar_legend(visuals: {line: v.LineScalar},
     ctx: Context2d, {x0, x1, y0, y1}: Rect): void {

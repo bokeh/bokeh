@@ -1,3 +1,4 @@
+import {BBox} from "core/util/bbox"
 import type {Transform} from "./base"
 import {BaseGLGlyph} from "./base"
 import {Float32Buffer, NormalizedUint8Buffer, Uint8Buffer, expand_to_per_vertex} from "./buffer"
@@ -222,6 +223,11 @@ export class PatchesGL extends BaseGLGlyph {
         }
 
         const rings = poly_data.line_rings[i]
+        // Composite the feature once so translucent strokes on touching rings
+        // do not apply the line alpha twice.
+        const [framebuffer, tex] = this.regl_wrapper.framebuffer_and_texture
+        this.regl_wrapper.clear_framebuffer(framebuffer)
+        let bounds: BBox | null = null
 
         for (const ring of rings) {
           if (ring.nline < 2) {
@@ -234,8 +240,11 @@ export class PatchesGL extends BaseGLGlyph {
             ring.points, line_bounds_padding(linewidth_value), transform.pixel_ratio,
           )
 
-          const [framebuffer, tex] = this.regl_wrapper.framebuffer_and_texture
-          this.regl_wrapper.clear_framebuffer(framebuffer)
+          if (scissor.width == 0 || scissor.height == 0) {
+            continue
+          }
+          const ring_bounds = new BBox({x: scissor.x!, y: scissor.y!, width: scissor.width!, height: scissor.height!})
+          bounds = bounds == null ? ring_bounds : bounds.union(ring_bounds)
 
           // Upload this ring's line data
           if (this._line_points_buf == null) {
@@ -291,9 +300,10 @@ export class PatchesGL extends BaseGLGlyph {
           } else {
             this.regl_wrapper.solid_line()(solid_props)
           }
-
+        }
+        if (bounds != null) {
           const accumulate_props: AccumulateProps = {
-            scissor,
+            scissor: bounds.box,
             viewport: this.regl_wrapper.viewport,
             framebuffer_tex: tex,
           }
@@ -304,7 +314,6 @@ export class PatchesGL extends BaseGLGlyph {
   }
 
   _set_data(data_changed: boolean = true): void {
-    const {sxs, sys} = this.glyph
     const npoly = this.glyph.data_size
     const {scales} = this.glyph.renderer.coordinates
     // Changing scale types is not an affine remapping of cached intersections.
@@ -333,9 +342,7 @@ export class PatchesGL extends BaseGLGlyph {
     let total_elements = 0
 
     for (let i = 0; i < npoly; i++) {
-      const sx = sxs.get(i)
-      const sy = sys.get(i)
-      const rings = split_rings(sx, sy)
+      const rings = split_rings(this.glyph.sxs.get(i), this.glyph.sys.get(i))
 
       line_rings[i] = []
 

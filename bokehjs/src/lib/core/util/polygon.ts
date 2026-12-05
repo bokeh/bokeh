@@ -9,29 +9,79 @@ const {abs, max, min, sign, sqrt} = Math
  *  smoothstep fade range equals the skirt geometry extent. */
 export const POLYGON_AA_WIDTH = 0.75
 
-/** Split x/y coordinate arrays on non-finite values into rings (sub-paths).
- *  Each ring is a flat array of interleaved [x0, y0, x1, y1, ...] values. */
-export function split_rings(sx: Arrayable<number>, sy: Arrayable<number>): number[][] {
+/** Return false to stop visiting paths. Ranges refer to the original coordinate arrays. */
+export type PathVisitor = (x: Arrayable<number>, y: Arrayable<number>, start: number, end: number) => boolean
+
+function finite_run_end(x: Arrayable<number>, y: Arrayable<number>, start: number, end: number, finite: boolean): number {
+  while (start < end && isFinite(x[start] + y[start]) == finite) {
+    start++
+  }
+  return start
+}
+
+/** Yield the half-open bounds of contiguous finite screen coordinates. */
+export function* ring_ranges(sx: Arrayable<number>, sy: Arrayable<number>): Iterable<[number, number]> {
   const n = min(sx.length, sy.length)
-  const rings: number[][] = []
-  let current_ring: number[] = []
-
-  for (let i = 0; i < n; i++) {
-    const x = sx[i]
-    const y = sy[i]
-    if (!isFinite(x + y)) {
-      if (current_ring.length > 0) {
-        rings.push(current_ring)
-        current_ring = []
-      }
-    } else {
-      current_ring.push(x, y)
+  for (let i = 0; i < n;) {
+    const start = finite_run_end(sx, sy, i, n, false)
+    const end = finite_run_end(sx, sy, start, n, true)
+    if (start < end) {
+      yield [start, end]
     }
+    i = end + 1
   }
-  if (current_ring.length > 0) {
-    rings.push(current_ring)
-  }
+}
 
+/** Visit finite ranges without coordinate copies. False stops before scanning the next ring. */
+export function visit_ring_ranges(x: Arrayable<number>, y: Arrayable<number>,
+    visit: (start: number, end: number) => boolean,
+    start: number = 0, end: number = min(x.length, y.length)): boolean {
+  const n = min(end, x.length, y.length)
+  for (let i = start; i < n;) {
+    const start = finite_run_end(x, y, i, n, false)
+    const end = finite_run_end(x, y, start, n, true)
+    if (start < end && !visit(start, end)) {
+      return false
+    }
+    i = end + 1
+  }
+  return true
+}
+
+/** Vertex-average hover anchor, or null when the range has no paired coordinates. */
+export function ring_center(x: Arrayable<number>, y: Arrayable<number>,
+    start: number = 0, end: number = min(x.length, y.length)): [number, number] | null {
+  const length = min(end, x.length, y.length) - start
+  if (length <= 0) {
+    return null
+  }
+  const last = start + length - 1
+  const closed = length > 1 && x[start] == x[last] && y[start] == y[last]
+  const n = length - Number(closed)
+  let sx = 0, sy = 0
+  for (let i = start; i < start + n; i++) {
+    sx += x[i]
+    sy += y[i]
+  }
+  return [sx/n, sy/n]
+}
+
+/** Interleave paired axes without allocating intermediate coordinate tuples. */
+export function interleave_coordinates(x: Arrayable<number>, y: Arrayable<number>,
+    start: number = 0, end: number = min(x.length, y.length)): number[] {
+  const result: number[] = []
+  for (let i = start; i < end; i++) {
+    result.push(x[i], y[i])
+  }
+  return result
+}
+
+/** Split x/y coordinates into rings of interleaved x/y pairs. */
+export function split_rings(sx: Arrayable<number>, sy: Arrayable<number>): number[][] {
+  const rings: number[][] = []
+  for (const [start, end] of ring_ranges(sx, sy)) {
+    rings.push(interleave_coordinates(sx, sy, start, end))
+  }
   return rings
 }
 

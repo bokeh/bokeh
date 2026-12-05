@@ -147,6 +147,58 @@ a higher level API and some additional user friendly options.
 .. _Discourse: https://discourse.bokeh.org
 .. _xyzservices: https://xyzservices.readthedocs.org
 
+.. _ug_topics_geo_geometry_data:
+
+When to use geometry data
+-------------------------
+
+Use geometry data when each row represents a complete feature, such as a
+country, delivery route, or service area. This is useful for data from Shapely,
+GeoPandas, or GeoJSON, and for shapes with holes, disconnected parts, or mixed
+geometry types. Geometry data can also describe shapes in ordinary plots.
+
+A :class:`~bokeh.models.GeometryDataSource` stores each feature's shape alongside
+its attributes. The :class:`~bokeh.models.Geometry` glyph draws those features.
+All parts of a feature share its styling, hover attributes, and selection
+index. For example, selecting either island of a multipart region selects the
+same feature row.
+
+For data organized as separate coordinate columns, existing glyph methods such
+as ``scatter()``, ``line()``, ``multi_line()``, and ``patches()`` remain useful.
+Use these when you want to bind coordinate columns directly to a particular
+glyph type.
+
+The :mod:`bokeh.geometry` module provides typed GeoJSON mappings and
+convenience constructors. Helpers such as :func:`~bokeh.geometry.line_string`
+create ordinary dictionaries describing the shape. The ``Geometry`` glyph
+model controls how the shape is displayed and styled. The constructors preserve the supplied coordinates.
+They do not validate topology or close rings.
+
+.. _ug_topics_geo_geometry_terminology:
+
+Geometry terminology
+~~~~~~~~~~~~~~~~~~~~
+
+Geometry type names follow the `GeoJSON specification
+<https://datatracker.ietf.org/doc/html/rfc7946#section-3.1>`_ and are also used by
+libraries such as `Shapely
+<https://shapely.readthedocs.io/en/stable/reference/shapely.LineString.html>`_.
+Some names may be unfamiliar:
+
+* ``LineString`` is a connected path through an ordered sequence of coordinate
+  positions. Here, "string" refers to the sequence of connected line segments.
+* ``MultiLineString`` groups several paths into one geometry. The paths can be
+  disconnected.
+* ``Polygon`` contains an exterior ring followed by any interior rings (holes).
+* ``MultiPolygon`` groups several polygon parts into one geometry. Each part
+  has its own exterior ring and any holes.
+* ``GeometryCollection`` groups geometries, which can have different types.
+
+These names describe geometry data. For example,
+``bokeh.geometry.line_string()`` creates a ``LineString`` mapping, while the
+``Geometry`` glyph renders it using line visuals. A geometry type is distinct
+from a glyph model such as ``Line`` or ``MultiLine``.
+
 Updating geometry records
 -------------------------
 
@@ -165,11 +217,6 @@ followed by the coordinate path within that feature. LineString paths are
 within one ring. Part and ring boundaries and extra coordinate dimensions are
 retained. When changing a closed ring, update both its first and last positions
 if they must remain equal.
-
-The :mod:`bokeh.geometry` module provides typed GeoJSON mappings and convenience
-constructors for each geometry type. The constructors return ordinary
-dictionaries and preserve the supplied coordinates. They do not validate
-topology or close rings.
 
 In this example, each LineString is a delivery route. Its attributes give the
 destination and estimated travel time in minutes:

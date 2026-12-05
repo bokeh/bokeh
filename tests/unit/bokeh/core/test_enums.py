@@ -49,6 +49,7 @@ ALL = (
     'Direction',
     'FlowMode',
     'FontStyle',
+    'GeometryFamily',
     'HAlign',
     'HatchPattern',
     'HatchPatternAbbreviation',
@@ -215,6 +216,9 @@ class Test_bce:
 
     def test_BuiltinFormatter(self) -> None:
         assert tuple(bce.BuiltinFormatter) == ("raw", "basic", "numeral", "printf", "datetime")
+
+    def test_GeometryFamily(self) -> None:
+        assert tuple(bce.GeometryFamily) == ("point", "line", "polygon")
 
     def test_HatchPattern(self) -> None:
         assert tuple(bce.HatchPattern) == (

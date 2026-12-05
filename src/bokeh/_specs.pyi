@@ -6,6 +6,8 @@
 #-----------------------------------------------------------------------------
 
 from typing import (
+    Any,
+    Mapping,
     Never,
     NotRequired,
     Sequence,
@@ -40,6 +42,15 @@ from .core.property.vectorization import Expr, Field, Value
 from .core.property.visual import DashPatternType as DashPattern
 from .core.property_aliases import TextAnchorType as TextAnchor
 from .core.types import FactorSeqType
+from .geometry import (
+    GeometryCollection,
+    LineString,
+    MultiLineString,
+    MultiPoint,
+    MultiPolygon,
+    Point,
+    Polygon,
+)
 from .models.expressions import Expression
 from .models.transforms import Transform
 
@@ -76,6 +87,13 @@ type StringArray = npt.NDArray[np.str_]
 
 type DataSpec[T] = Vectorized[T]
 type DataSpecWithUnits[T, U] = Vectorized[T, U]
+
+# Value is invariant, so concrete typed mappings need their own arms.
+type _TypedGeometryValue = (
+    Value[Point] | Value[MultiPoint] | Value[LineString] | Value[MultiLineString] |
+    Value[Polygon] | Value[MultiPolygon] | Value[GeometryCollection]
+)
+type GeometrySpec = DataSpec[Mapping[str, object] | None] | Value[dict[str, Any]] | _TypedGeometryValue
 
 type IntVal = int
 type IntSpec = DataSpec[IntVal]

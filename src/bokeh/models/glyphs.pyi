@@ -6,13 +6,14 @@
 #-----------------------------------------------------------------------------
 
 from abc import abstractmethod
-from typing import Unpack
+from typing import Sequence, Unpack
 
 from .._specs import (
     AngleSpec,
     DataSpec,
     DistanceSpec,
     FloatSpec,
+    GeometrySpec,
     MarkerSpec,
     NullDistanceSpec,
     NumberSpec,
@@ -21,7 +22,9 @@ from .._specs import (
 )
 from .._types import NonNegative
 from ..core.enums import (
+    AngleUnitsType as AngleUnits,
     DirectionType as Direction,
+    GeometryFamilyType as GeometryFamily,
     HexTileOrientationType as HexTileOrientation,
     ImageOriginType as ImageOrigin,
     OutlineShapeNameType as OutlineShapeName,
@@ -220,6 +223,25 @@ class Ellipse(XYGlyph, LineProps, FillProps, HatchProps):
     width: DistanceSpec = ...
     height: DistanceSpec = ...
     angle: AngleSpec = ...
+
+class _GeometryInit(_GlyphInit, _LinePropsInit, _FillPropsInit, _HatchPropsInit, total=False):
+    geometry: GeometrySpec
+    geometry_types: Sequence[GeometryFamily]
+    size: SizeSpec
+    angle: AngleSpec
+    angle_units: AngleUnits
+    marker: MarkerSpec
+    defs: dict[str, CustomJS]
+
+class Geometry(Glyph, LineProps, FillProps, HatchProps):
+    def __init__(self, **kwargs: Unpack[_GeometryInit]) -> None: ...
+    geometry: GeometrySpec = ...
+    geometry_types: Sequence[GeometryFamily] = ...
+    size: SizeSpec = ...
+    angle: AngleSpec = ...
+    angle_units: AngleUnits = ...
+    marker: MarkerSpec = ...
+    defs: dict[str, CustomJS] = ...
 
 class _HAreaInit(_GlyphInit, _ScalarFillPropsInit, _ScalarHatchPropsInit, total=False):
     x1: NumberSpec

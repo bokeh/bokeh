@@ -28,6 +28,7 @@ log = logging.getLogger(__name__)
 
 from ..core.enums import (
     Direction,
+    GeometryFamily,
     HexTileOrientation,
     ImageOrigin,
     OutlineShapeName,
@@ -36,7 +37,8 @@ from ..core.enums import (
     StepMode,
 )
 from ..core.has_props import abstract
-from ..core.property.container import Dict, Tuple
+from ..core.property.any import Any as AnyVal
+from ..core.property.container import Dict, List, Tuple
 from ..core.property.dataspec import (
     AngleSpec,
     DataSpec,
@@ -52,6 +54,7 @@ from ..core.property.either import Either
 from ..core.property.enum import Enum
 from ..core.property.include import Include
 from ..core.property.instance import Instance, InstanceDefault
+from ..core.property.nullable import Nullable
 from ..core.property.numeric import NonNegative, Size
 from ..core.property.override import Override
 from ..core.property.primitive import (
@@ -107,6 +110,7 @@ __all__ = (
     'Circle',
     'ConnectedXYGlyph',
     'Ellipse',
+    'Geometry',
     'Glyph',
     'HArea',
     'HAreaStep',
@@ -549,6 +553,75 @@ class Ellipse(XYGlyph, LineGlyph, FillGlyph, HatchGlyph):
 
     hatch_props = Include(HatchProps, help="""
     The {prop} values for the ellipses.
+    """)
+
+class Geometry(Glyph, LineGlyph, FillGlyph, HatchGlyph):
+    ''' Render geometry features with one styling and selection row per feature.
+
+    Point and MultiPoint values use markers. LineString and MultiLineString
+    values use strokes. Polygon and MultiPolygon values retain their exterior
+    rings, holes, and separate parts. A GeometryCollection stored in one source
+    row shares that row's styling, hover attributes, and selection identity.
+
+    Polygon fills and point hits use the even-odd rule across rings, regardless
+    of winding. Overlapping holes fill again. Box and lasso selection test finite
+    vertices across all members and rings. A line crossing the selection without
+    a vertex inside is not selected in greedy mode.
+    '''
+
+    __example__ = "examples/reference/models/Geometry.py"
+    _args = ("geometry",)
+
+    geometry = DataSpec(Nullable(Dict(String, AnyVal)), default=value(None), help="""
+    Geometry values for each selectable feature, using GeoJSON geometry mappings.
+    """)
+
+    geometry_types = List(Enum(GeometryFamily), default=list(GeometryFamily), help="""
+    Geometry families to display and hit test. Valid values are:
+
+    * ``"point"`` includes ``Point`` and ``MultiPoint``, drawn as markers.
+    * ``"line"`` includes ``LineString`` and ``MultiLineString``, drawn as strokes.
+    * ``"polygon"`` includes ``Polygon`` and ``MultiPolygon``, drawn with
+      fill, hatch, and line visuals.
+
+    All three families are enabled by default. An empty list hides every geometry.
+    Members of a ``GeometryCollection`` are filtered by their individual families
+    while retaining the collection's source row. This filter also applies to
+    selection, nonselection, hover and muted views.
+    """)
+
+    size = SizeSpec(default=8, help="""
+    Marker diameter in screen pixels for Point and MultiPoint members.
+    """)
+
+    angle = AngleSpec(default=0.0, help="""
+    Rotation of Point and MultiPoint markers.
+    """)
+
+    angle_units = AngleUnits
+
+    marker = MarkerSpec(default="circle", help="""
+    Marker design for Point and MultiPoint members.
+    """)
+
+    defs = Dict(Regex("^@.*$"), Instance(CustomJS))(default={}, help="""
+    CustomJS definitions for custom Point and MultiPoint markers. Use the same
+    ``"@"``-prefixed names and callback contract as
+    :attr:`~bokeh.models.Scatter.defs`. Custom markers support Canvas and SVG.
+    When a custom marker is displayed with the WebGL backend, the entire
+    Geometry glyph falls back to Canvas rendering.
+    """)
+
+    line_props = Include(LineProps, help="""
+    The {prop} values for geometry strokes and boundaries.
+    """)
+
+    fill_props = Include(FillProps, help="""
+    The {prop} values for markers and polygon interiors.
+    """)
+
+    hatch_props = Include(HatchProps, help="""
+    The {prop} values for markers and polygon interiors.
     """)
 
 class HArea(Glyph, FillGlyph, HatchGlyph):

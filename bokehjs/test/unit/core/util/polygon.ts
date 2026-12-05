@@ -1,6 +1,6 @@
 import {expect} from "#framework/assertions"
 
-import {split_rings, build_line_from_ring, generate_skirt_geometry} from "@bokehjs/core/util/polygon"
+import {split_rings, ring_center, ring_ranges, visit_ring_ranges, build_line_from_ring, generate_skirt_geometry} from "@bokehjs/core/util/polygon"
 
 const {min, sqrt} = Math
 
@@ -567,5 +567,71 @@ describe("polygon_utils", () => {
         expect(geom.edge_distance[i]).to.be.equal(0)
       }
     })
+  })
+})
+
+describe("ring hover anchors", () => {
+  it("counts the closing vertex once for closed GeoJSON rings", () => {
+    expect(ring_center([0, 4, 4, 0], [0, 0, 4, 4])).to.be.equal([2, 2])
+    expect(ring_center([0, 4, 4, 0, 0], [0, 0, 4, 4, 0])).to.be.equal([2, 2])
+  })
+
+  for (const [x, y] of [[[], []], [[1], []], [[], [1]]]) {
+    it(`has no center for unpaired coordinates ${JSON.stringify([x, y])}`, () => {
+      expect(ring_center(x, y)).to.be.null
+    })
+  }
+
+  it("retains a single point as its center", () => {
+    expect(ring_center([2], [3])).to.be.equal([2, 3])
+  })
+})
+
+describe("finite ring traversal", () => {
+  it("shares finite ranges with the iterator, including either-axis separators", () => {
+    const x = [NaN, 0, 1, NaN, 2, 3, 4, NaN]
+    const y = [0, 0, 1, 0, 2, 3, Infinity, NaN]
+    const ranges: [number, number][] = []
+    expect(visit_ring_ranges(x, y, (start, end) => {
+      ranges.push([start, end])
+      return true
+    })).to.be.true
+    expect(ranges).to.be.equal([[1, 3], [4, 6]])
+    expect(ranges).to.be.equal([...ring_ranges(x, y)])
+  })
+
+  it("stops before reading coordinates in a later ring", () => {
+    const x = [0, 1, NaN, 2]
+    Object.defineProperty(x, 3, {get() { throw new Error("visited a later ring") }})
+    const ranges: [number, number][] = []
+    expect(visit_ring_ranges(x, [0, 1, NaN, 2], (start, end) => {
+      ranges.push([start, end])
+      return false
+    })).to.be.false
+    expect(ranges).to.be.equal([[0, 2]])
+  })
+
+  it("restricts visits to the requested paired-coordinate range", () => {
+    const ranges: [number, number][] = []
+    visit_ring_ranges([99, 0, 1, NaN, 2, 99], [99, 0, 1, NaN, 2], (start, end) => {
+      ranges.push([start, end])
+      return true
+    }, 1, 100)
+    expect(ranges).to.be.equal([[1, 3], [4, 5]])
+  })
+
+  it("does not call the visitor for empty or unpaired ranges", () => {
+    const visit = () => { throw new Error("visited an empty range") }
+    expect(visit_ring_ranges([], [], visit)).to.be.true
+    expect(visit_ring_ranges([1], [], visit)).to.be.true
+    expect(visit_ring_ranges([1, 2], [1, 2], visit, 1, 1)).to.be.true
+  })
+
+  it("centers a closed ring in its original arrays without including neighboring paths", () => {
+    const x = [99, 0, 4, 4, 0, 0, 99]
+    const y = [99, 0, 0, 4, 4, 0, 99]
+    expect(ring_center(x, y, 1, 6)).to.be.equal([2, 2])
+    expect(ring_center(x, y, 1, 1)).to.be.null
+    expect(ring_center(x, y, 20)).to.be.null
   })
 })
