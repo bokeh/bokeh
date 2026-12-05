@@ -2,6 +2,7 @@ import type {Keys} from "../dom"
 import type {Size} from "../types"
 import type {LRTB} from "./bbox"
 import {omit} from "./object"
+import {remove} from "./array"
 
 import type {VNode, ComponentChildren, CSSProperties, HTMLAttributes} from "preact"
 import {useLayoutEffect, useRef} from "preact/hooks"
@@ -119,6 +120,9 @@ function _anchor_of(el: HTMLElement): Element | null {
  * visibility, dismissal and optionally placement of the pane, but not its
  * appearance.
  */
+/** Open panes, in the order they were opened. */
+const open_panes: object[] = []
+
 export function DropPane(props: DropPaneProps): VNode {
   const {open, children} = props
   const attributes: DropPaneAttributes = omit(props,
@@ -130,6 +134,9 @@ export function DropPane(props: DropPaneProps): VNode {
   props_ref.current = props
 
   const el_ref = useRef<HTMLDivElement>(null)
+
+  // Identifies this pane among open panes.
+  const token = useRef({})
 
   // A layout effect, so that listeners are attached as soon as the pane is shown.
   useLayoutEffect(() => {
@@ -160,8 +167,10 @@ export function DropPane(props: DropPaneProps): VNode {
         dismiss()
       }
     }
+    // Escape dismisses only the last opened pane, e.g. a menu opened in another pane.
+    open_panes.push(token.current)
     const on_keydown = (event: KeyboardEvent) => {
-      if ((event.key as Keys) == "Escape") {
+      if ((event.key as Keys) == "Escape" && open_panes.at(-1) === token.current) {
         dismiss()
       }
     }
@@ -171,7 +180,10 @@ export function DropPane(props: DropPaneProps): VNode {
     document.addEventListener("mousedown", on_mousedown, {signal})
     document.addEventListener("keydown", on_keydown, {signal})
     window.addEventListener("blur", dismiss, {signal})
-    return () => controller.abort()
+    return () => {
+      controller.abort()
+      remove(open_panes, token.current)
+    }
   }, [open])
 
   // Show the pane in (or remove it from) the top layer.
