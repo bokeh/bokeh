@@ -431,6 +431,9 @@ class Test__value_has_ref:
         assert bcpd._value_has_ref([Div(), _Unvisited()]) is True
         assert bcpd._value_has_ref({"a": Div(), "b": _Unvisited()}) is True
         assert bcpd._value_has_ref(_Pair([Div()], _Unvisited())) is True
+        pair = _Pair(Div(), 1)
+        del pair.second
+        assert bcpd._value_has_ref(pair) is True
 
     def test_leaves_no_garbage(self) -> None:
         cases = self._cases()

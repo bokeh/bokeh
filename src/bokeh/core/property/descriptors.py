@@ -133,7 +133,9 @@ _END = object()
 
 def _value_has_ref(value: Any) -> bool:
     from dataclasses import fields, is_dataclass
+    from functools import partial
     from itertools import chain
+    from operator import attrgetter
     from types import SimpleNamespace
 
     from ..has_props import HasProps
@@ -170,7 +172,7 @@ def _value_has_ref(value: Any) -> bool:
         elif isinstance(value, SimpleNamespace):
             stack.append(iter(vars(value).values()))
         else:
-            stack.append(iter([getattr(value, field.name) for field in fields(value)]))
+            stack.append(map(partial(getattr, value), map(attrgetter("name"), fields(value))))
     return False
 
 #-----------------------------------------------------------------------------
