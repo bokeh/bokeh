@@ -413,6 +413,13 @@ class AutocompleteInput(TextInput):
     user upon typing the beginning of a desired value.
     """)
 
+    completions_url = Nullable(String, help="""
+    URL of an endpoint returning a JSON array of completion strings.
+    The input text is sent as the ``term`` query parameter. When set, remote
+    results take precedence over local ``completions``. The endpoint filters
+    the results.
+    """)
+
     max_completions = Nullable(Positive(Int), help="""
     Optional maximum number of completions displayed.
     """)

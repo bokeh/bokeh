@@ -5,6 +5,18 @@ import {AutocompleteInput} from "@bokehjs/models/widgets"
 import {ValueSubmit} from "@bokehjs/core/bokeh_events"
 
 describe("AutocompleteInput", () => {
+  it("updates local completions before arrow navigation", async () => {
+    const obj = AutocompleteInput.create({completions: ["aaa", "aab", "aac"], min_characters: 0})
+    const {view} = await display(obj, [500, 300])
+    const input_el = view.shadow_el.querySelector<HTMLInputElement>("input")
+    expect_not_null(input_el)
+    input_el.dispatchEvent(new FocusEvent("focusin"))
+    input_el.dispatchEvent(new KeyboardEvent("keyup", {key: "ArrowDown"}))
+    input_el.dispatchEvent(new KeyboardEvent("keyup", {key: "ArrowDown"}))
+    await view.ready
+    expect(view.shadow_el.querySelector(".bk-menu > .bk-active")?.textContent).to.be.equal("aac")
+  })
+
   it("should support search_strategy='starts_with'", async () => {
     const completions = ["123", "1123", "231", "1324", "3211"]
     const obj = AutocompleteInput.create({completions, search_strategy: "starts_with"})
@@ -96,5 +108,35 @@ describe("AutocompleteInput", () => {
     await type("a", "Escape")
     expect(input_el.getAttribute("aria-expanded")).to.be.equal("false")
     expect(input_el.getAttribute("aria-activedescendant")).to.be.null
+  })
+
+  it("shows completions returned by an endpoint", async () => {
+    const original_fetch = globalThis.fetch
+    try {
+      let requests = 0
+      globalThis.fetch = async () => {
+        requests += 1
+        return Response.json(["remote result"])
+      }
+      const obj = AutocompleteInput.create({completions_url: "/complete", min_characters: 1})
+      const {view} = await display(obj, [500, 300])
+      const input_el = view.shadow_el.querySelector<HTMLInputElement>("input")
+      expect_not_null(input_el)
+      input_el.focus()
+      input_el.value = "r"
+      input_el.dispatchEvent(new Event("input", {bubbles: true}))
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      await view.ready
+      expect(requests).to.be.equal(1)
+      expect(view.shadow_el.textContent.includes("remote result")).to.be.true
+      const item = view.shadow_el.querySelector<HTMLElement>("[role=option]")!
+      item.dispatchEvent(new PointerEvent("pointerdown", {bubbles: true}))
+      item.click()
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect(obj.value).to.be.equal("remote result")
+      expect(requests).to.be.equal(1)
+    } finally {
+      globalThis.fetch = original_fetch
+    }
   })
 })

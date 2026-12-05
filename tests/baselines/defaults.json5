@@ -7838,6 +7838,7 @@
   AutocompleteInput: {
     __extends__: "TextInput",
     completions: [],
+    completions_url: null,
     max_completions: null,
     min_characters: 2,
     case_sensitive: true,
@@ -8275,6 +8276,7 @@
   StringEditor: {
     __extends__: "CellEditor",
     completions: [],
+    completions_url: null,
   },
   StringFormatter: {
     __extends__: "CellFormatter",

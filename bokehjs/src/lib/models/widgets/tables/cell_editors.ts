@@ -1,13 +1,20 @@
 import type * as p from "core/properties"
-import {input, textarea, select, option} from "core/dom"
+import type {StyleSheetLike} from "core/dom"
+import {input, textarea, select, option, div, button} from "core/dom"
 import {isInteger, isString} from "core/util/types"
+import {clamp} from "core/util/math"
+import {unique_id} from "core/util/string"
+import {DropPane} from "core/util/panes"
+import {fetch_completions} from "../completions"
+import {h, render} from "preact"
 
 import {DOMComponentView} from "core/dom_view"
 import {Model} from "../../../model"
 import type {Item} from "./definitions"
 import {DTINDEX_NAME} from "./definitions"
 
-import * as tables from "styles/widgets/tables.css"
+import tables_css, * as tables from "styles/widgets/tables.css"
+import dropdown_css, * as dropdown from "styles/dropdown.css"
 
 export abstract class CellEditorView extends DOMComponentView {
   declare model: CellEditor
@@ -148,22 +155,264 @@ export class StringEditorView extends CellEditorView {
 
   declare inputEl: HTMLInputElement
 
+  declare protected _completions: string[]
+  declare protected _menu_host: HTMLDivElement
+  declare protected _menu_id: string
+  declare protected _toggle: HTMLButtonElement
+  declare protected _menu_requested: boolean
+  declare protected _hidden: boolean
+  declare protected _loading: boolean
+  declare protected _hover_index: number
+  declare protected _request: AbortController | null
+
   override get emptyValue(): string {
     return ""
   }
 
+  override stylesheets(): StyleSheetLike[] {
+    return [...super.stylesheets(), tables_css, dropdown_css]
+  }
+
   protected _createInput(): HTMLInputElement {
+    this._request = null
+    this._completions = []
+    this._menu_requested = false
+    this._hidden = false
+    this._loading = false
+    this._hover_index = -1
+    this._menu_id = unique_id()
     return input({type: "text"})
   }
 
   override renderEditor(): void {
-    //completions = @model.completions
-    //if completions.length != 0
-    //  @inputEl.classList.add("bk-cell-editor-completion")
-    //  $(@inputEl).autocomplete({source: completions})
-    //  $(@inputEl).autocomplete("widget")
+    this._apply_stylesheets()
+    this.el.style.setProperty("--data-table-font-size", "inherit")
+    this._toggle = button({type: "button", class: tables.cell_editor_completion_toggle}, "▾")
+    this._toggle.setAttribute("aria-label", "Show completions")
+    this._toggle.tabIndex = -1
+    this._toggle.addEventListener("pointerdown", (event) => event.preventDefault())
+    this._toggle.addEventListener("click", () => {
+      this._menu_requested = !this._menu_requested
+      this._sync_menu()
+      this.inputEl.focus()
+    })
+    this._menu_host = div({class: tables.cell_editor_completion_host})
+    const control = div({class: tables.cell_editor_completion}, this.inputEl, this._toggle, this._menu_host)
+    this.shadow_el.append(control)
+    this._toggle.setAttribute("aria-controls", this._menu_id)
+
+    this._update_completions(this.model.completions_url == null ? this.model.completions : [])
+    this.inputEl.addEventListener("input", () => {
+      this._menu_requested = this._has_completions()
+      void this._refresh_completions()
+    })
+    this.inputEl.addEventListener("keydown", (event) => {
+      switch (event.key) {
+        case "ArrowDown":
+        case "ArrowUp": {
+          if (!this._has_completions()) {
+            break
+          }
+          this._menu_requested = true
+          this._sync_menu()
+          this._bump_hover(this._hover_index + (event.key == "ArrowDown" ? 1 : -1))
+          event.preventDefault()
+          event.stopImmediatePropagation()
+          break
+        }
+        case "Enter": {
+          if (this._menu_requested && this._hover_index >= 0) {
+            this._select_completion(this._completions[this._hover_index])
+            event.preventDefault()
+            event.stopImmediatePropagation()
+          }
+          break
+        }
+        case "Escape": {
+          if (this._menu_open()) {
+            this._dismiss_menu()
+            event.stopImmediatePropagation()
+          }
+          break
+        }
+      }
+    }, {capture: true})
+    this.inputEl.addEventListener("blur", () => {
+      this._dismiss_menu()
+    })
+    window.addEventListener("scroll", () => this._position_menu(), {capture: true, signal: this.abort_signal})
+    window.addEventListener("resize", () => this._position_menu(), {signal: this.abort_signal})
+    this.connect(this.model.properties.completions.change, () => {
+      if (this.model.completions_url == null) {
+        void this._refresh_completions()
+      }
+    })
+    this.connect(this.model.properties.completions_url.change, () => {
+      this._request?.abort()
+      void this._refresh_completions()
+    })
     this.inputEl.focus()
     this.inputEl.select()
+    void this._refresh_completions()
+  }
+
+  override remove(): void {
+    this._request?.abort()
+    const menu = this._menu_element()
+    if (menu?.matches(":popover-open") == true) {
+      menu.hidePopover()
+    }
+    render(null, this._menu_host)
+    super.remove()
+  }
+
+  override hide(): void {
+    this._hidden = true
+    this._sync_menu()
+  }
+
+  override show(): void {
+    this._hidden = false
+    this._sync_menu()
+  }
+
+  override position(): void {
+    this._position_menu()
+  }
+
+  protected _menu_element(): HTMLDivElement | null {
+    return this.shadow_el.getElementById(this._menu_id) as HTMLDivElement | null
+  }
+
+  protected _position_menu(): void {
+    const menu = this._menu_element()
+    if (menu?.matches(":popover-open") == true) {
+      const rect = this.inputEl.getBoundingClientRect()
+      menu.style.left = `${rect.left}px`
+      menu.style.top = `${rect.bottom}px`
+      menu.style.width = `${rect.width}px`
+    }
+  }
+
+  protected _has_completions(): boolean {
+    return this.model.completions_url != null || this.model.completions.length != 0
+  }
+
+  protected _menu_open(): boolean {
+    return !this._hidden && this._menu_requested && (this._loading || this._completions.length != 0)
+  }
+
+  protected _dismiss_menu(): void {
+    this._menu_requested = false
+    this._sync_menu()
+  }
+
+  protected _update_completions(completions: string[]): void {
+    this._loading = false
+    this._completions = completions
+    this._hover_index = -1
+    this.inputEl.removeAttribute("aria-activedescendant")
+    this._sync_menu()
+  }
+
+  protected _select_completion(value: string): void {
+    this.inputEl.value = value
+    this._menu_requested = false
+    this._sync_menu()
+    this.inputEl.focus()
+    void this._refresh_completions()
+  }
+
+  protected _bump_hover(index: number): void {
+    const n = this._completions.length
+    if (n != 0) {
+      this._hover_index = clamp(index, 0, n - 1)
+      this._sync_menu()
+      this.shadow_el.getElementById(`${this._menu_id}-option-${this._hover_index}`)?.scrollIntoView({block: "nearest"})
+    }
+  }
+
+  protected _sync_menu(): void {
+    const has_completions = this._has_completions()
+    this._toggle.hidden = !has_completions
+    if (has_completions) {
+      this.inputEl.setAttribute("role", "combobox")
+      this.inputEl.setAttribute("aria-autocomplete", "list")
+      this.inputEl.setAttribute("aria-controls", this._menu_id)
+    } else {
+      this.inputEl.removeAttribute("role")
+      this.inputEl.removeAttribute("aria-autocomplete")
+      this.inputEl.removeAttribute("aria-controls")
+    }
+    const open = this._menu_open()
+    const items = this._loading
+      ? [h("div", {role: "status"}, "Loading…")]
+      : this._completions.map((value, i) => h("div", {
+        id: `${this._menu_id}-option-${i}`,
+        role: "option",
+        "aria-selected": i == this._hover_index,
+        class: i == this._hover_index ? dropdown.active : undefined,
+        onClick: () => this._select_completion(value),
+        onMouseOver: () => this._bump_hover(i),
+      }, value))
+    render(h(DropPane, {
+      open,
+      on_dismiss: () => this._dismiss_menu(),
+      ignore: this.el,
+      on_mouse_down: (event: MouseEvent) => event.preventDefault(),
+      popover: "manual",
+      class: `${dropdown.menu} ${tables.cell_editor_completion_menu}`,
+      id: this._menu_id,
+      role: "listbox",
+    }, items), this._menu_host)
+    const menu = this._menu_element()
+    // SlickGrid clips cell contents, so show the pane in the browser's top layer.
+    if (open && menu != null && !menu.matches(":popover-open")) {
+      menu.showPopover()
+    } else if (!open && menu?.matches(":popover-open") == true) {
+      menu.hidePopover()
+    }
+    this._position_menu()
+    const expanded = `${open}`
+    this._toggle.setAttribute("aria-expanded", expanded)
+    if (has_completions) {
+      this.inputEl.setAttribute("aria-expanded", expanded)
+      if (this._hover_index >= 0 && open) {
+        this.inputEl.setAttribute("aria-activedescendant", `${this._menu_id}-option-${this._hover_index}`)
+      } else {
+        this.inputEl.removeAttribute("aria-activedescendant")
+      }
+    } else {
+      this.inputEl.removeAttribute("aria-expanded")
+    }
+  }
+
+  protected async _refresh_completions(): Promise<void> {
+    this._request?.abort()
+    const {completions_url} = this.model
+    if (completions_url == null) {
+      const term = this.inputEl.value.toLowerCase()
+      this._update_completions(this.model.completions.filter((value) => value.toLowerCase().includes(term)))
+      return
+    }
+    this._loading = true
+    this._completions = []
+    this._hover_index = -1
+    this.inputEl.removeAttribute("aria-activedescendant")
+    this._sync_menu()
+    const request = new AbortController()
+    this._request = request
+    try {
+      const completions = await fetch_completions(completions_url, this.inputEl.value, request.signal)
+      if (!request.signal.aborted) {
+        this._update_completions(completions)
+      }
+    } catch (error) {
+      if (!request.signal.aborted) {
+        console.warn(error)
+        this._update_completions([])
+      }
+    }
   }
 
   override loadValue(item: Item): void {
@@ -178,6 +427,7 @@ export namespace StringEditor {
 
   export type Props = CellEditor.Props & {
     completions: p.Property<string[]>
+    completions_url: p.Property<string | null>
   }
 }
 
@@ -189,8 +439,9 @@ export class StringEditor extends CellEditor {
 
   static {
     this.prototype.default_view = StringEditorView
-    this.define<StringEditor.Props>(({Str, List}) => ({
+    this.define<StringEditor.Props>(({Str, List, Nullable}) => ({
       completions: [ List(Str), [] ],
+      completions_url: [ Nullable(Str), null ],
     }))
   }
 }
