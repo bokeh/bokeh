@@ -206,6 +206,18 @@ class TestModelChangedEvent:
         assert e.new == "new2"
         assert e.callback_invoker == "invoker2"
 
+    def test_combine_keeps_callbacks_for_different_callback_attr(self) -> None:
+        doc = Document()
+        calls: list[str] = []
+        e = bde.ModelChangedEvent(doc, "model", "attr", "new", callback_invoker=lambda: calls.append("attr"))
+        e2 = bde.ModelChangedEvent(doc, "model", "attr", "new2", callback_invoker=lambda: calls.append("attr_units"))
+        e2.callback_attr = "attr_units"
+        assert e.combine(e2) is True
+        assert e.new == "new2"
+        assert e.callback_invoker is not None
+        e.callback_invoker()
+        assert calls == ["attr", "attr_units"]
+
     @patch("bokeh.document.events.ColumnsStreamedEvent.combine")
     def test_combine_with_defers(self, mock_combine: MagicMock) -> None:
         mock_combine.return_value = False
