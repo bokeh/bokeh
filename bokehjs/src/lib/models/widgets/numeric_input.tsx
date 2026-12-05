@@ -7,90 +7,46 @@ import {isString} from "core/util/types"
 import {logger} from "core/logging"
 import {clamp} from "core/util/math"
 import type * as p from "core/properties"
-import * as inputs_css from "styles/widgets/inputs.css"
-
-import type {TargetedKeyboardEvent, TargetedWheelEvent, TargetedFocusEvent} from "preact"
-import {computed} from "@preact/signals"
-
-const int_regex = /^[-+]?\d*$/
-const float_regex = /^[-+]?\d*\.?\d*(?:(?:\d|\d.)[eE][-+]?)*\d*$/
+import {NumberControl} from "ui/number"
+import type {NumberControlProps} from "ui/number"
 
 export class NumericInputView extends InputWidgetView {
   declare readonly model: NumericInput
   declare readonly signals: p.SignalsOf<NumericInput.Props>
   declare readonly values: NumericInput.Attrs
 
-  /**
-   * The last valid text of the input, to restore when an invalid character is entered.
-   */
-  protected old_value: string = ""
-
-  override connect_signals(): void {
-    super.connect_signals()
-
-    // The input's text is reset to the formatted value when it changes, so keep track of it.
-    this.effect(() => {
-      this.old_value = this.format_value
-    })
+  /** Props of the number control specific to a kind of numeric input. */
+  protected _control_props(): Partial<NumberControlProps> {
+    return {bounds: "clamp"}
   }
-
-  private _format_value = computed<string>(() => {
-    const {value} = this.values
-    return value != null ? this.model.pretty(value) : ""
-  })
-  get format_value(): string {
-    return this._format_value.value
-  }
-
-  protected override get text_value(): string {
-    return this.format_value
-  }
-
-  protected _buttons?(): VNode
 
   override component(): VNode {
-    const {placeholder} = this.signals
-    const disabled = this.is_disabled.value
-    const {name, mode} = this.values
-
-    const input_filter = (() => {
-      const regex = mode == "int" ? int_regex : float_regex
-      return (value: string) => regex.test(value)
-    })()
-
+    const {placeholder, name, mode, low, high, format} = this.values
+    const pretty = format != null ? (value: number) => this.model.pretty(value) : undefined
     const InputLayout = this._input_layout
     return (
       <InputLayout>
-        <input
-          ref={this._text_ref}
-          type="text"
+        <NumberControl
+          value={this.values.value}
+          on_change={(value) => this.model.value = value}
+          mode={mode}
+          format={pretty}
+          low={low}
+          high={high}
+          on_key_up={(event) => this._key_up(event)}
+          input_ref={this._text_ref}
           id={this.input_id}
-          aria-describedby={this.described_by}
-          class={inputs_css.input}
           name={name ?? undefined}
-          disabled={disabled}
           placeholder={placeholder}
-          onKeyDown={(event) => this._key_down(event)}
-          onKeyUp={(event) => this._key_up(event)}
-          onWheel={(event) => this._wheel(event)}
-          onChange={(event) => this.change_value(event.currentTarget)}
-          onInput={(event) => this.filter_value(event.currentTarget, input_filter)}
-          onFocusOut={(event) => this._focus_out(event)}
+          described_by={this.described_by}
+          disabled={this.is_disabled.value}
+          {...this._control_props()}
         />
-        {this._buttons != null ? <div class={inputs_css.buttons}>{this._buttons()}</div> : null}
       </InputLayout>
     )
   }
 
-  protected _key_down(_event: TargetedKeyboardEvent<HTMLInputElement>): void {}
-
-  protected _wheel(_event: TargetedWheelEvent<HTMLInputElement>): void {}
-
-  protected _focus_out(event: TargetedFocusEvent<HTMLInputElement>): void {
-    event.currentTarget.value = this.format_value
-  }
-
-  protected _key_up(event: TargetedKeyboardEvent<HTMLInputElement>): void {
+  protected _key_up(event: KeyboardEvent): void {
     if (this._is_submit_key(event)) {
       this.submit()
     }
@@ -99,35 +55,6 @@ export class NumericInputView extends InputWidgetView {
   protected override get submitted_value(): string {
     const {value} = this.model
     return value != null ? `${value}` : ""
-  }
-
-  bound_value(value: number): number {
-    const {low, high} = this.model
-    return clamp(value, low ?? -Infinity, high ?? Infinity)
-  }
-
-  change_value(input_el: HTMLInputElement): void {
-    const {value} = input_el
-    const num = value != "" ? this.bound_value(Number(value)) : null
-
-    if (num == null) {
-      this.model.value = null
-    } else if (!Number.isNaN(num)) {
-      this.model.value = num
-    }
-  }
-
-  filter_value(input_el: HTMLInputElement, input_filter: (value: string) => boolean): void {
-    const {selectionStart: start, selectionEnd: end} = input_el
-    if (!input_filter(input_el.value)) { // an invalid character is entered
-      const difflen = this.old_value.length - input_el.value.length
-      input_el.value = this.old_value
-      if (start != null && end != null) {
-        input_el.setSelectionRange(start-1, end + difflen)
-      }
-    } else {
-      this.old_value = input_el.value
-    }
   }
 }
 
