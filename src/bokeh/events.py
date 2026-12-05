@@ -443,10 +443,10 @@ class RangesUpdate(PlotEvent):
     event_name = 'rangesupdate'
 
     def __init__(self, model: Plot | None, *,
-            x0: float | None,
-            x1: float | None,
-            y0: float | None,
-            y1: float | None):
+            x0: float,
+            x1: float,
+            y0: float,
+            y1: float):
         self.x0 = x0
         self.x1 = x1
         self.y0 = y0
@@ -496,11 +496,11 @@ class PointEvent(PlotEvent):
     def __init__(
         self,
         model: Plot | None,
-        sx: float | None,
-        sy: float | None,
-        x: float | None,
-        y: float | None,
-        modifiers: KeyModifiers | None,
+        sx: float,
+        sy: float,
+        x: float,
+        y: float,
+        modifiers: KeyModifiers,
     ):
         self.sx = sx
         self.sy = sy
@@ -627,11 +627,11 @@ class MouseWheel(PointEvent):
     def __init__(self,
             model: Plot | None,
             *,
-            delta: float | None,
-            sx: float | None,
-            sy: float | None,
-            x: float | None,
-            y: float | None,
+            delta: float,
+            sx: float,
+            sy: float,
+            x: float,
+            y: float,
             modifiers: KeyModifiers | None):
         self.delta = delta
         super().__init__(model, sx=sx, sy=sy, x=x, y=y, modifiers=modifiers)
@@ -654,14 +654,14 @@ class Pan(PointEvent):
     def __init__(self,
             model: Plot | None,
             *,
-            delta_x: float | None,
-            delta_y: float | None,
-            direction: Literal[-1, -1] | None,
-            sx: float | None,
-            sy: float | None,
-            x: float | None,
-            y: float | None,
-            modifiers: KeyModifiers | None):
+            delta_x: float,
+            delta_y: float,
+            direction: Literal[-1, -1],
+            sx: float,
+            sy: float,
+            x: float,
+            y: float,
+            modifiers: KeyModifiers):
         self.delta_x = delta_x
         self.delta_y = delta_y
         self.direction = direction
@@ -710,12 +710,12 @@ class Pinch(PointEvent):
     def __init__(self,
             model: Plot | None,
             *,
-            scale: float | None,
-            sx: float | None,
-            sy: float | None,
-            x: float | None,
-            y: float | None,
-            modifiers: KeyModifiers | None):
+            scale: float,
+            sx: float,
+            sy: float,
+            x: float,
+            y: float,
+            modifiers: KeyModifiers):
         self.scale = scale
         super().__init__(model, sx=sx, sy=sy, x=x, y=y, modifiers=modifiers)
 
@@ -768,12 +768,12 @@ class Rotate(PointEvent):
     def __init__(self,
             model: Plot | None,
             *,
-            rotation: float | None,
-            sx: float | None,
-            sy: float | None,
-            x: float | None,
-            y: float | None,
-            modifiers: KeyModifiers | None):
+            rotation: float,
+            sx: float,
+            sy: float,
+            x: float,
+            y: float,
+            modifiers: KeyModifiers):
         self.rotation = rotation
         super().__init__(model, sx=sx, sy=sy, x=x, y=y, modifiers=modifiers)
 
