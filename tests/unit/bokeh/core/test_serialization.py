@@ -55,8 +55,8 @@ from bokeh.core.serialization import (
     SetRep,
     SliceRep,
     TypedArrayRep,
-    _collect_serialized_models,
     collect_model_types,
+    collect_serialized_models,
 )
 from bokeh.document import Document
 from bokeh.model import Model
@@ -156,7 +156,7 @@ def test_collect_serialized_models_tracks_instances_and_definition_types(monkeyp
         nested = Instance(SomeModel, default=default_nested)
 
     root = CustomJS(args={"value": [any_nested]}, code="")
-    objs, types = _collect_serialized_models(Holder, root)
+    objs, types = collect_serialized_models(Holder, root)
 
     assert set(objs) == {default_nested, root, any_nested}
     assert {Holder, CustomJS, SomeModel} <= set(types)

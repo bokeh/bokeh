@@ -174,8 +174,8 @@ def _build_result(spec: EmbedSpec) -> EmbedResult:
                 else document.to_json(deferred=False)
             )
         if captured.captured:
-            from .resources import _requirements_for_models
-            requirements = _requirements_for_models(captured.model_objects, captured.model_types)
+            from .resources import requirements_for_models
+            requirements = requirements_for_models(captured.model_objects, captured.model_types)
         else:
             from .resources import requirements_for_objs
             requirements = requirements_for_objs([document])

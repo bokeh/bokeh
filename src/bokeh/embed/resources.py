@@ -33,7 +33,7 @@ from ..core.property.bases import ParameterizedProperty, Property
 from ..core.property.container import Dict, Seq, Tuple
 from ..core.property.descriptors import UnsetValueError
 from ..core.property.string import MathString
-from ..core.serialization import _collect_serialized_models
+from ..core.serialization import collect_serialized_models
 from ..document import Document
 from ..model import collect_models
 from ..resources import (
@@ -653,17 +653,18 @@ def _serialized_objects_and_types(objs: Sequence[HasProps | Document]) -> tuple[
         else:
             direct_objs.append(obj)
     if direct_objs:
-        serialized_objs, serialized_types = _collect_serialized_models(*direct_objs)
+        serialized_objs, serialized_types = collect_serialized_models(*direct_objs)
         all_objects.update(serialized_objs)
         model_types.update(serialized_types)
     model_types.update(obj.__class__ for obj in all_objects)
     return all_objects, model_types
 
 
-def _requirements_for_models(
+def requirements_for_models(
     all_objects: set[HasProps],
     model_types: set[type[HasProps]],
 ) -> ResourceRequirements:
+    '''Inspect model instances and types to determine their component and extension requirements.'''
     components: list[ResourceComponent] = ["bokeh/core"]
     if use_widgets(all_objects, model_types):
         components.append("bokeh/widgets")
@@ -679,7 +680,7 @@ def _requirements_for_models(
 def requirements_for_objs(objs: Sequence[HasProps | Document]) -> ResourceRequirements:
     '''Inspect Bokeh objects and return their exact component/extension requirements.'''
     all_objects, model_types = _serialized_objects_and_types(objs)
-    return _requirements_for_models(all_objects, model_types)
+    return requirements_for_models(all_objects, model_types)
 
 
 def requirements_for_all_models(*, include_custom_models: bool = True,
@@ -795,6 +796,7 @@ __all__ = (
     "ResourceAssetRequirement",
     "ResourceRequirements",
     "requirements_for_all_models",
+    "requirements_for_models",
     "requirements_for_objs",
     "server_extension_model_types",
     "server_extension_resources",

@@ -76,6 +76,7 @@ __all__ = (
     "SerializationError",
     "Serializer",
     "collect_model_types",
+    "collect_serialized_models",
 )
 
 _MAX_SAFE_INT = 2**53 - 1
@@ -631,7 +632,7 @@ def collect_model_types(*values: Any) -> tuple[type[HasProps], ...]:
     return tuple(_collect_serialization_refs(*values).model_types)
 
 
-def _collect_serialized_models(*values: Any) -> tuple[tuple[HasProps, ...], tuple[type[HasProps], ...]]:
+def collect_serialized_models(*values: Any) -> tuple[tuple[HasProps, ...], tuple[type[HasProps], ...]]:
     '''Inspect serialized model instances and classes without constructing a payload.'''
     collector = _collect_serialization_refs(*values, allow_unset=True)
     return tuple(collector.model_objects.values()), tuple(collector.model_types)

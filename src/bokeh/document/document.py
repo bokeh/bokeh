@@ -60,8 +60,8 @@ from ..core.serialization import (
     Serialized,
     Serializer,
     UnknownReferenceError,
-    _collect_serialized_models,
     collect_model_types,
+    collect_serialized_models,
 )
 from ..core.templates import FILE
 from ..core.validation import check_integrity, process_validation_issues
@@ -1036,7 +1036,7 @@ side of a communications channel while it was being removed on the other end.\
     def _serialization_models(self,
             registered_model_types: Iterable[type[HasProps]] | None = None) -> tuple[tuple[HasProps, ...], tuple[type[HasProps], ...]]:
         '''Inspect model instances and classes required by serialized content.'''
-        return _collect_serialized_models(*self._serialization_inputs(registered_model_types))
+        return collect_serialized_models(*self._serialization_inputs(registered_model_types))
 
     @contextmanager
     def _capture_serialization_models(self) -> Iterator[_SerializationModelCapture]:
