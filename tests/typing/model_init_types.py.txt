@@ -144,7 +144,13 @@ from bokeh.models.selections import (
     SelectionPolicy,
     UnionRenderers,
 )
-from bokeh.models.selectors import Selector
+from bokeh.models.selectors import (
+    ByClass,
+    ByCSS,
+    ByID,
+    ByXPath,
+    Selector,
+)
 from bokeh.models.sources import IndexedDataSource
 from bokeh.models.textures import (
     CanvasTexture,
@@ -172,6 +178,12 @@ from bokeh.models.transforms import (
 from bokeh.models.ui.dialogs import Dialog
 from bokeh.models.ui.examiner import Examiner
 from bokeh.models.ui.floating import Drawer
+from bokeh.models.ui.icons import (
+    BuiltinIcon,
+    Icon,
+    SVGIcon,
+    TablerIcon,
+)
 from bokeh.models.ui.menus import (
     DividerItem,
     Menu,
@@ -583,6 +595,8 @@ assert_type(Selection.image_indices, PropertyDescriptor[list[ImageIndex], Sequen
 
 # bokeh.models.selections.SelectionPolicy
 
+# bokeh.models.selectors.Selector
+
 # bokeh.models.textures.Texture
 assert_type(Texture.repetition, PropertyDescriptor[TextureRepetitionType, TextureRepetitionType])  # KNOWN GAP # pyright: reportAssertTypeFailure
 
@@ -660,6 +674,18 @@ assert_type(ContourLabels.background_fill_alpha, PropertyDescriptor[float, float
 # bokeh.models.selections.IntersectRenderers
 
 # bokeh.models.selections.UnionRenderers
+
+# bokeh.models.selectors.ByCSS
+assert_type(ByCSS.query, PropertyDescriptor[str, str])
+
+# bokeh.models.selectors.ByClass
+assert_type(ByClass.query, PropertyDescriptor[str, str])
+
+# bokeh.models.selectors.ByID
+assert_type(ByID.query, PropertyDescriptor[str, str])
+
+# bokeh.models.selectors.ByXPath
+assert_type(ByXPath.query, PropertyDescriptor[str, str])
 
 # bokeh.models.textures.CanvasTexture
 assert_type(CanvasTexture.code, PropertyDescriptor[str, str])
@@ -779,6 +805,9 @@ assert_type(Dialog.right_limit, PropertyDescriptor[Node | None, Node | None])
 # bokeh.models.ui.examiner.Examiner
 assert_type(Examiner.target, PropertyDescriptor[HasProps | None, HasProps | None])
 
+# bokeh.models.ui.icons.Icon
+assert_type(Icon.size, PropertyDescriptor[int | str, int | str])
+
 # bokeh.models.ui.menus.Menu
 assert_type(Menu.items, PropertyDescriptor[list[MenuItem | DividerItem | None], Sequence[MenuItem | DividerItem | None]])
 assert_type(Menu.reversed, PropertyDescriptor[bool, bool])
@@ -802,6 +831,16 @@ assert_type(Tooltip.interactive, PropertyDescriptor[bool, bool])
 # bokeh.models.scales.LogScale
 
 # bokeh.models.annotations.annotation.Annotation
+
+# bokeh.models.ui.icons.BuiltinIcon
+assert_type(BuiltinIcon.icon_name, PropertyDescriptor[str, str])
+assert_type(BuiltinIcon.color, PropertyDescriptor[ColorType, ColorType])
+
+# bokeh.models.ui.icons.SVGIcon
+assert_type(SVGIcon.svg, PropertyDescriptor[str, str])
+
+# bokeh.models.ui.icons.TablerIcon
+assert_type(TablerIcon.icon_name, PropertyDescriptor[str, str])
 
 # bokeh.models.ui.floating.Drawer
 assert_type(Drawer.location, PropertyDescriptor[LocationType, LocationType])

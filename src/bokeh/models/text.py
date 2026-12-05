@@ -48,11 +48,7 @@ class BaseText(Model):
     Base class for renderers of text content of various kinds.
     """
 
-    def __init__(self, *args, **kwargs) -> None:
-        if len(args) == 1 and "text" not in kwargs:
-            kwargs["text"] = args[0]
-
-        super().__init__(**kwargs)
+    _init_args = ("text",)
 
     text = Required(String, help="""
     The text value to render.

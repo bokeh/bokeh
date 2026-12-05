@@ -26,8 +26,10 @@ from __future__ import annotations
 import ast
 import builtins
 import graphlib
+import inspect
 import re
 import sys
+import textwrap
 import types
 import typing
 from argparse import ArgumentParser
@@ -71,12 +73,14 @@ STUB_MODULES: tuple[str, ...] = (
     "bokeh.models.renderers.tile_renderer",
     "bokeh.models.scales",
     "bokeh.models.selections",
+    "bokeh.models.selectors",
     "bokeh.models.textures",
     "bokeh.models.tiles",
     "bokeh.models.transforms",
     "bokeh.models.ui.dialogs",
     "bokeh.models.ui.examiner",
     "bokeh.models.ui.floating",
+    "bokeh.models.ui.icons",
     "bokeh.models.ui.menus",
     "bokeh.models.ui.notifications",
     "bokeh.models.ui.panels",
@@ -136,6 +140,8 @@ class Imports:
     """
 
     package: str | None = None
+    # The module itself, whose names are used without imports.
+    own_module: str | None = None
     by_symbol: dict[tuple[str, str], str] = field(default_factory=dict)
     local_names: set[str] = field(default_factory=set)
     # Symbols of optional dependencies, which are imported only if available.
@@ -143,7 +149,7 @@ class Imports:
 
     def name(self, module: str, name: str) -> str:
         """ Import ``name`` from ``module`` and return its local name. """
-        if module == "builtins":
+        if module == "builtins" or module == self.own_module:
             return name
         key = (module, name)
         package = module.split(".")[0]
@@ -548,6 +554,42 @@ class ModelInfo:
         from bokeh.core.has_props import is_abstract
         return is_abstract(self.cls)
 
+
+def declared_arguments(init: Callable[..., None]) -> ast.arguments:
+    """ Arguments of ``init`` as declared (models get synthesized ``__signature__``). """
+    [node] = ast.parse(textwrap.dedent(inspect.getsource(init))).body
+    assert isinstance(node, ast.FunctionDef)
+    return node.args
+
+def check_own_init(model: ModelInfo) -> None:
+    """ Require ``**kwargs: Unpack[<Model>Init]`` in declared ``__init__()``. """
+    kwarg = declared_arguments(model.cls.__dict__["__init__"]).kwarg
+    expected = f"Unpack[{model.init_name}]"
+    if kwarg is None or kwarg.annotation is None or ast.unparse(kwarg.annotation) != expected:
+        raise ValueError(f"{model.cls.__qualname__}.__init__() in {model.module} must accept **kwargs: {expected}")
+
+def init_args(renderer: TypeRenderer, model: ModelInfo) -> list[str]:
+    """ Positional-only parameters of properties named in ``_init_args``. """
+    from bokeh.core.has_props import HasProps
+    cls = model.cls
+    assert issubclass(cls, HasProps)
+    params: list[str] = []
+    names: tuple[str, ...] = getattr(cls, "_init_args", ())
+    for name in names:
+        if name.startswith("*"):
+            prop = cls.lookup(name[1:]).property
+            item_type = getattr(prop, "item_type", None)
+            if item_type is None:
+                raise ValueError(f"{model.cls.__qualname__}._init_args: {name[1:]} isn't a list property")
+            _, set_type = renderer.property_types(item_type)
+            params.append(f"*{name[1:]}: {set_type}")
+        else:
+            _, set_type = renderer.property_types(cls.lookup(name).property)
+            params.append(f"{name}: {set_type} = ...")
+    if params and not params[-1].startswith("*"):
+        params.append("/")
+    return params
+
 def collect_models() -> list[ModelInfo]:
     """ Collect all ``HasProps`` subclasses, with bases before subclasses. """
     for module in ROOT_MODULES:
@@ -688,14 +730,18 @@ def generate_inits(models: list[ModelInfo]) -> tuple[str, list[str]]:
 # Stubs in model modules
 #-----------------------------------------------------------------------------
 
-def stub_block(model: ModelInfo, indent: str) -> list[str]:
+def stub_block(model: ModelInfo, indent: str, imports: Imports) -> list[str]:
     if model.has_own_init:
+        check_own_init(model)
         return []
+    params = ["self", *init_args(TypeRenderer(imports), model), f"**kwargs: Unpack[{model.init_name}]"]
+    # PEP 692 allows positional-only parameters named like keys, but pyright rejects them.
+    ignore = "  # pyright: ignore[reportGeneralTypeIssues]" if len(params) > 2 else ""
     lines = [f"{indent}{GENERATED_HEADER}", f"{indent}if TYPE_CHECKING:"]
     inner = indent + "    "
     if model.is_abstract:
         lines.append(f"{inner}@abstractmethod")
-    lines.append(f"{inner}def __init__(self, **kwargs: Unpack[{model.init_name}]) -> None: ...")
+    lines.append(f"{inner}def __init__({', '.join(params)}) -> None: ...{ignore}")
     lines.append(f"{indent}{GENERATED_FOOTER}")
     return lines
 
@@ -724,6 +770,7 @@ def generate_stubs(module: str, models: list[ModelInfo]) -> tuple[Path, str]:
         raise ValueError(f"{module} must import TYPE_CHECKING from typing")
 
     module_models = {model.cls.__name__: model for model in models if model.module == module}
+    imports = Imports(package=module.rsplit(".", 1)[0], own_module=module)
     insertions: list[tuple[int, list[str]]] = []
     for node in tree.body:
         if isinstance(node, ast.ClassDef) and node.name in module_models:
@@ -731,12 +778,12 @@ def generate_stubs(module: str, models: list[ModelInfo]) -> tuple[Path, str]:
             last = node.body[-1]
             end = last.end_lineno or last.lineno
             indent = " " * node.body[0].col_offset
-            if block := stub_block(model, indent):
+            if block := stub_block(model, indent, imports):
                 insertions.append((end, ["", *block]))
 
     # imports, placed after the last top-level import statement
+    imports.prune("\n".join(line for _, block in insertions for line in block))
     init_names = sorted(model.init_name for model in module_models.values() if not model.has_own_init)
-    imports = Imports(package=module.rsplit(".", 1)[0])
     if any(model.is_abstract and not model.has_own_init for model in module_models.values()):
         imports.name("abc", "abstractmethod")
     if init_names:

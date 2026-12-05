@@ -89,12 +89,12 @@ class Test_Range1d:
         assert range1d.bounds is None
 
     def test_cannot_initialize_with_both_keyword_and_positional_arguments(self) -> None:
-        with pytest.raises(ValueError):
+        with pytest.raises(TypeError):
             Range1d(1, 2, start=1, end=2)
 
 
     def test_cannot_initialize_with_three_positional_arguments(self) -> None:
-        with pytest.raises(ValueError):
+        with pytest.raises(TypeError):
             Range1d(1, 2, 3)
 
 
@@ -223,7 +223,7 @@ class Test_FactorRange:
         assert factor_range.factors == ["a", "b", "c", "d", "e"]
 
     def test_cannot_initialize_with_both_keyword_and_positional_arguments(self) -> None:
-        with pytest.raises(ValueError):
+        with pytest.raises(TypeError):
             FactorRange(["a", "b", "c"], factors=["a", "b", "c"])
 
     def test_duplicate_factors_raises_validation_error(self) -> None:

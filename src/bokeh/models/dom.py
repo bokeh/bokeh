@@ -26,7 +26,6 @@ from typing import Any
 
 from ..core.enums import BuiltinFormatter
 from ..core.has_props import HasProps, abstract
-from ..core.property.bases import ModelInit
 from ..core.property.container import Dict, List
 from ..core.property.either import Either
 from ..core.property.enum import Enum
@@ -34,7 +33,6 @@ from ..core.property.instance import Instance
 from ..core.property.nullable import Nullable
 from ..core.property.primitive import Bool, String
 from ..core.property.required import Required
-from ..core.property.singletons import _NotGiven
 from ..core.validation import error
 from ..core.validation.errors import NOT_A_PROPERTY_OF
 from ..model import Model, Qualified
@@ -106,12 +104,7 @@ class Placeholder(DOMElement):
 class ValueOf(Placeholder):
     """ A placeholder for the value of a model's property. """
 
-    def __init__(self, obj: ModelInit[HasProps] = _NotGiven, attr: ModelInit[str] = _NotGiven, **kwargs) -> None:
-        if obj is not _NotGiven:
-            kwargs["obj"] = obj
-        if attr is not _NotGiven:
-            kwargs["attr"] = attr
-        super().__init__(**kwargs)
+    _init_args = ("obj", "attr")
 
     obj = Required(Instance(HasProps), help="""
     The object whose property will be observed.
@@ -204,14 +197,7 @@ class ColorRef(ValueRef):
 class HTML(DOMElement):
     """ A parsed HTML fragment with optional references to DOM nodes and UI elements. """
 
-    def __init__(self, *html: str | DOMNode | UIElement, **kwargs: Any) -> None:
-        if html and "html" in kwargs:
-            raise TypeError("'html' argument specified multiple times")
-
-        if html:
-            kwargs["html"] = list(html)
-
-        super().__init__(**kwargs)
+    _init_args = ("*html",)
 
     html = Required(Either(String, List(Either(String, Instance(DOMNode), Instance(UIElement)))), help="""
     Either a parsed HTML string with optional references to Bokeh objects using

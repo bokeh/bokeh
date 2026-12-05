@@ -95,10 +95,7 @@ class PaletteMixin(HasProps):
 
     '''
 
-    def __init__(self, *args, **kwargs) -> None:
-        if len(args) == 1:
-            kwargs['palette'] = args[0]
-        super().__init__(**kwargs)
+    _init_args = ("palette",)
 
     palette = Seq(Color, help="""
     A sequence of colors to use as the target palette for mapping.

@@ -20,14 +20,27 @@ log = logging.getLogger(__name__)
 # Imports
 #-----------------------------------------------------------------------------
 
-from typing import Any
+
+from typing import TYPE_CHECKING
 
 from ..core.has_props import abstract
-from ..core.property.bases import ModelInit
 from ..core.property.primitive import String
 from ..core.property.required import Required
-from ..core.property.singletons import _NotGiven
 from ..model import Model
+
+# <generated: tools/codegen/inits.py>
+if TYPE_CHECKING:
+    from abc import abstractmethod
+    from typing import Unpack
+
+    from ..inits import (
+        ByClassInit,
+        ByCSSInit,
+        ByIDInit,
+        ByXPathInit,
+        SelectorInit,
+    )
+# </generated>
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -48,57 +61,67 @@ __all__ = (
 class Selector(Model):
     """ Base class for selector queries. """
 
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        @abstractmethod
+        def __init__(self, **kwargs: Unpack[SelectorInit]) -> None: ...
+    # </generated>
+
 class ByID(Selector):
     """ Represents a CSS ID selector query. """
 
-    # explicit __init__ to support Init signatures
-    def __init__(self, query: ModelInit[str] = _NotGiven, **kwargs: Any) -> None:
-        if query is not _NotGiven:
-            kwargs["query"] = query
-        super().__init__(**kwargs)
+    _init_args = ("query",)
 
     query = Required(String, help="""
     Element CSS ID without ``#`` prefix. Alternatively use ``ByCSS("#id")``.
     """)
 
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, query: str = ..., /, **kwargs: Unpack[ByIDInit]) -> None: ...  # pyright: ignore[reportGeneralTypeIssues]
+    # </generated>
+
 class ByClass(Selector):
     """ Represents a CSS class selector query. """
 
-    # explicit __init__ to support Init signatures
-    def __init__(self, query: ModelInit[str] = _NotGiven, **kwargs: Any) -> None:
-        if query is not _NotGiven:
-            kwargs["query"] = query
-        super().__init__(**kwargs)
+    _init_args = ("query",)
 
     query = Required(String, help="""
     CSS class name without ``.`` prefix. Alternatively use ``ByCSS(".class")``.
     """)
 
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, query: str = ..., /, **kwargs: Unpack[ByClassInit]) -> None: ...  # pyright: ignore[reportGeneralTypeIssues]
+    # </generated>
+
 class ByCSS(Selector):
     """ Represents a CSS selector query. """
 
-    # explicit __init__ to support Init signatures
-    def __init__(self, query: ModelInit[str] = _NotGiven, **kwargs: Any) -> None:
-        if query is not _NotGiven:
-            kwargs["query"] = query
-        super().__init__(**kwargs)
+    _init_args = ("query",)
 
     query = Required(String, help="""
     CSS selector query (see https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_Selectors).
     """)
 
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, query: str = ..., /, **kwargs: Unpack[ByCSSInit]) -> None: ...  # pyright: ignore[reportGeneralTypeIssues]
+    # </generated>
+
 class ByXPath(Selector):
     """ Represents an XPath selector query. """
 
-    # explicit __init__ to support Init signatures
-    def __init__(self, query: ModelInit[str] = _NotGiven, **kwargs: Any) -> None:
-        if query is not _NotGiven:
-            kwargs["query"] = query
-        super().__init__(**kwargs)
+    _init_args = ("query",)
 
     query = Required(String, help="""
     XPath selector query (see https://developer.mozilla.org/en-US/docs/Web/XPath).
     """)
+
+    # <generated: tools/codegen/inits.py>
+    if TYPE_CHECKING:
+        def __init__(self, query: str = ..., /, **kwargs: Unpack[ByXPathInit]) -> None: ...  # pyright: ignore[reportGeneralTypeIssues]
+    # </generated>
 
 #-----------------------------------------------------------------------------
 # Dev API
