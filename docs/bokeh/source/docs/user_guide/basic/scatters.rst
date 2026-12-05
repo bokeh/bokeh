@@ -62,3 +62,32 @@ point.
 .. |circle|    replace:: :func:`~bokeh.plotting.figure.circle`
 .. |image_url| replace:: :func:`~bokeh.plotting.figure.image_url`
 .. |scatter|   replace:: :func:`~bokeh.plotting.figure.scatter`
+
+
+.. _ug_basic_scatters_grouped:
+
+Grouped scatter markers
+-----------------------
+
+Use :func:`~bokeh.plotting.figure.multi_scatter` when each row of a
+:class:`~bokeh.models.sources.ColumnDataSource` represents several markers.
+The ``xs`` and ``ys`` columns contain nested coordinate sequences, with one
+sequence per row. Marker shape, size, angle and visual properties apply to
+all members of that row. Selecting any member selects the entire group, and
+hover tooltips use the group's metadata and row index.
+
+A shared source can link flat site coordinates rendered by ``scatter()`` to
+nested measurements rendered by ``multi_scatter()`` without extra sources or
+selection callbacks. ``MultiScatter`` requires a columnar source and does not
+accept a ``GeometryDataSource``.
+
+.. bokeh-plot:: __REPO__/examples/interaction/tools/multi_scatter.py
+    :source-position: below
+
+:class:`~bokeh.models.tools.PolyDrawTool` creates, moves and deletes whole
+groups. :class:`~bokeh.models.tools.PolyEditTool` edits individual members
+through vertex handles. Browser changes synchronize with Python in a server
+session. Removing all members retains the source row and its attributes.
+
+.. bokeh-plot:: __REPO__/examples/interaction/tools/multi_scatter_edit.py
+    :source-position: below

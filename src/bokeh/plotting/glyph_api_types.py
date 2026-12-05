@@ -65,7 +65,7 @@ if TYPE_CHECKING:
     from ..models.callbacks import CustomJS
     from ..models.coordinates import CoordinateMapping
     from ..models.graphics import PathPlacement
-    from ..models.sources import DataDictLike, IndexedDataSource, IndexedSubset
+    from ..models.sources import ColumnarDataSource, DataDictLike, IndexedDataSource, IndexedSubset
     from ..models.textures import Texture
 
 #-----------------------------------------------------------------------------
@@ -115,6 +115,7 @@ __all__ = (
     "MathMLArgs",
     "MultiLineArgs",
     "MultiPolygonsArgs",
+    "MultiScatterArgs",
     "NgonArgs",
     "PatchArgs",
     "PatchesArgs",
@@ -317,7 +318,6 @@ class AuxGlyphArgs(TypedDict, total=False):
     visible: bool
 
     # GlyphRenderer
-    source: IndexedDataSource | DataDictLike
     view: IndexedSubset
     muted: bool
 
@@ -328,7 +328,7 @@ class AuxGlyphArgs(TypedDict, total=False):
     legend_group: str
 
 class GlyphArgs(AuxGlyphArgs, AuxVisuals, total=False):
-    pass
+    source: IndexedDataSource | DataDictLike
 
 class AnnularWedgeArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total=False):
     # x: PositionArg
@@ -525,6 +525,11 @@ class MultiPolygonsArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total
     # xs: Number3dArg
     # ys: Number3dArg
     pass
+
+class MultiScatterArgs(AuxGlyphArgs, AuxVisuals, LineVisuals, FillVisuals, HatchVisuals, total=False):
+    source: ColumnarDataSource | DataDictLike
+    hit_dilation: NonNegative[float]
+    angle_units: AngleUnits
 
 class NgonArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total=False):
     # x: PositionArg

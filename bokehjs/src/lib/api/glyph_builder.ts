@@ -1,3 +1,4 @@
+import {GroupedMarker} from "../models/glyphs/grouped_marker"
 import type {Plot} from "../models/plots/plot"
 import type {HasProps, HasPropsClass, HasPropsFactory} from "../core/has_props"
 import type {Attrs, Data} from "../core/types"
@@ -309,7 +310,11 @@ export abstract class GlyphBuilder {
     }
 
     const _make_glyph = (cls: HasPropsFactory<Glyph>, attrs: Attrs, extra_attrs: Attrs) => {
-      return cls.create({...attrs, ...extra_attrs})
+      const glyph = cls.create({...attrs, ...extra_attrs})
+      if (glyph instanceof GroupedMarker) {
+        glyph.check_source(source)
+      }
+      return glyph
     }
 
     const glyph  = _make_glyph(cls, attrs, glyph_ca)
