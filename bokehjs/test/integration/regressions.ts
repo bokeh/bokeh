@@ -36,6 +36,8 @@ import {
   Dialog,
   Legend, LegendItem, ScaleBar, SizeBar,
   XYPlot,
+  LogAxis,
+  LogScale,
 } from "@bokehjs/models"
 
 import {
@@ -5931,6 +5933,87 @@ describe("Bug", () => {
       await scroll(view.owner.get_one(p2), "in", 5)
       const [u0, u1] = ranges(p2)
       expect(u1/u0 < x1/x0).to.be.true
+    })
+
+    it("should apply min_interval before rejecting a zoom past precision limits", async () => {
+      const x: [number, number] = [1e12, 1e12 + 1]
+      const p0 = plot("initial", "linear", x, [1, 2])
+      const p1 = plot("one big zoom step", "linear", x, [1, 2])
+      for (const p of [p0, p1]) {
+        (p.x_range as Range1d).min_interval = 0.5
+        // a single step proposes a span below the precision limit
+        ;(p.toolbar.tools[0] as WheelZoomTool).speed = 1
+      }
+      const {view} = await display(row([p0, p1]))
+
+      await scroll(view.owner.get_one(p1), "in", 1)
+      const [x0, x1] = ranges(p1)
+      expect(x1 - x0).to.be.similar(0.5, 1e-3)
+    })
+
+    it("should stop zooming in before linear scale coefficients overflow", async () => {
+      const x: [number, number] = [-1e-305, 1e-305]
+      const p0 = plot("initial", "linear", x, [0, 2])
+      const p1 = plot("max zoomed in", "linear", x, [0, 2])
+      const p2 = plot("zoomed back out", "linear", x, [0, 2])
+      const {view} = await display(row([p0, p1, p2]))
+
+      await scroll(view.owner.get_one(p1), "in", 30)
+      const at_limit = ranges(p1)
+      await scroll(view.owner.get_one(p1), "in", 5)
+      expect(ranges(p1)).to.be.equal(at_limit)
+
+      const [x0, x1] = at_limit
+      const {width} = view.owner.get_one(p1).frame.bbox
+      expect(isFinite(width/(x1 - x0))).to.be.true
+
+      await scroll(view.owner.get_one(p2), "in", 30)
+      await scroll(view.owner.get_one(p2), "out", 5)
+      const [u0, u1] = ranges(p2)
+      expect(u1 - u0 > 2*(x1 - x0)).to.be.true
+    })
+
+    it("should respect limits of log scales of sub-coordinates", async () => {
+      function subplot(title: string) {
+        const x_source = Range1d.create({start: 1e-100, end: 1e100})
+        const p = fig([300, 400], {title, x_range: [0, 1], y_range: [0, 2], tools: ""})
+        const renderer = p.subplot({
+          x_source, x_scale: LogScale.create(), x_target: Range1d.create({start: 0, end: 1}),
+          y_source: Range1d.create({start: 0, end: 2}), y_target: Range1d.create({start: 0, end: 2}),
+        }).scatter({x: [1], y: [1], size: 20})
+        const tool = WheelZoomTool.create({dimensions: "width", level: 1, renderers: [renderer]})
+        p.add_tools(tool)
+        p.toolbar.active_scroll = tool
+        // show the axis of the sub-coordinates instead of the frame's
+        p.xaxis.visible = false
+        const axis = LogAxis.create({coordinates: renderer.coordinates, major_label_orientation: "vertical"})
+        p.add_layout(axis, "below")
+        return {p, x_source}
+      }
+
+      const s0 = subplot("initial")
+      const s1 = subplot("max zoomed out")
+      const s2 = subplot("zoomed back in")
+      const {view} = await display(row([s0.p, s1.p, s2.p]))
+
+      await scroll(view.owner.get_one(s1.p), "out", 30)
+      const {start, end} = s1.x_source
+      await scroll(view.owner.get_one(s1.p), "out", 5)
+      expect([s1.x_source.start, s1.x_source.end]).to.be.equal([start, end])
+      expect(isFinite(end/start)).to.be.true
+      expect(end/start > 1e200).to.be.true // it did zoom out before stopping
+
+      await scroll(view.owner.get_one(s2.p), "out", 30)
+      await scroll(view.owner.get_one(s2.p), "in", 5)
+      expect(s2.x_source.end/s2.x_source.start < end/start).to.be.true
+    })
+
+    it.no_image("should not allow the categorical scale coefficient to overflow", async () => {
+      const plot = fig([600, 300], {x_range: ["a", "b", "c"]})
+      const {view} = await display(plot)
+      view.update_range({xrs: new Map([[plot.x_range, {start: 0, end: 1e-307}]]), yrs: new Map()})
+      await view.ready
+      expect(plot.x_range.end).to.be.equal(3)
     })
   })
 })
