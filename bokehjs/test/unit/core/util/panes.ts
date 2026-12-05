@@ -116,5 +116,31 @@ describe("core/util/panes module", () => {
         dispose()
       }
     })
+
+    it("which dismisses only the last opened pane with Escape", async () => {
+      const dismissed: string[] = []
+      const el = div()
+      document.body.append(el)
+      const panes = (inner_open: boolean) => h(DropPane, {open: true, on_dismiss: () => dismissed.push("outer")},
+        h(DropPane, {open: inner_open, on_dismiss: () => dismissed.push("inner")}),
+      )
+      try {
+        // the inner pane is opened after the outer one, e.g. a menu in a pane
+        render(panes(false), el)
+        await paint()
+        render(panes(true), el)
+        await paint()
+        const escape = () => document.dispatchEvent(new KeyboardEvent("keydown", {key: "Escape"}))
+        escape()
+        expect(dismissed).to.be.equal(["inner"])
+        render(panes(false), el)
+        await paint()
+        escape()
+        expect(dismissed).to.be.equal(["inner", "outer"])
+      } finally {
+        render(null, el)
+        el.remove()
+      }
+    })
   })
 })
