@@ -24,7 +24,7 @@ const d = (iso: string): Day => cal.to_day(iso)!
 
 /** The month and the year shown in calendar's header. */
 function shown_month(el: HTMLElement): string {
-  const month = el.querySelector("[role=combobox]")?.textContent
+  const month = el.querySelector("[role=combobox] .bk-value")?.textContent
   const year = el.querySelector<HTMLInputElement>(".bk-year input")?.value
   return `${month} ${year}`
 }

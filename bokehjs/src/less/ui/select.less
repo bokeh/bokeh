@@ -14,8 +14,23 @@
   gap: 0.5em;
 }
 
-.bk-value {
+// The selected value and (invisible) all options stacked on top of each
+// other, so that the control is as wide as its widest option.
+.bk-values {
+  display: inline-grid;
+
+  & > * {
+    grid-area: 1 / 1;
+  }
+}
+
+.bk-value, .bk-sizer {
   .icon-label(~".bk-icon", ~".bk-label");
+  justify-content: flex-start;
+}
+
+.bk-sizer {
+  visibility: hidden;
 }
 
 .bk-chevron {
