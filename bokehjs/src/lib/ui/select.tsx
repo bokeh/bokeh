@@ -207,8 +207,13 @@ export class SelectControl extends Component<SelectControlProps, SelectControlSt
           onClick={() => open ? this.close() : this.open()}
           onKeyDown={this._on_key_down}
           onWheel={this._on_wheel}>
-          <span class={select_css.value}>
-            {selected != null ? this._content(selected) : null}
+          <span class={select_css.values}>
+            <span class={select_css.value}>
+              {selected != null ? this._content(selected) : null}
+            </span>
+            {options.map((option) => (
+              <span class={select_css.sizer} aria-hidden="true">{this._content(option)}</span>
+            ))}
           </span>
           <span class={select_css.chevron}></span>
         </button>

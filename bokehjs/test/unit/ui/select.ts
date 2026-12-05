@@ -2,14 +2,16 @@ import {expect, expect_not_null} from "#framework/assertions"
 
 import {SelectControl} from "@bokehjs/ui/select"
 import type {SelectControlProps} from "@bokehjs/ui/select"
-import {div} from "@bokehjs/core/dom"
+import {div, style} from "@bokehjs/core/dom"
 import {paint} from "@bokehjs/core/util/defer"
+import select_css from "@bokehjs/styles/ui/select.css"
 
 import {h, render} from "preact"
 
 async function mount(props: Partial<SelectControlProps> = {}) {
   const el = div()
-  document.body.append(el)
+  const styles = style({}, select_css)
+  document.body.append(styles, el)
   const changes: number[] = []
   let current: SelectControlProps = {
     options: [{label: "a"}, {label: "b"}, {label: "c"}],
@@ -31,7 +33,7 @@ async function mount(props: Partial<SelectControlProps> = {}) {
   await update(props)
   const button = el.querySelector<HTMLButtonElement>("[role=combobox]")
   expect_not_null(button)
-  return {el, button, changes, update, dispose: () => { render(null, el); el.remove() }}
+  return {el, button, changes, update, dispose: () => { render(null, el); el.remove(); styles.remove() }}
 }
 
 function wheel(target: HTMLElement, deltaY: number): void {
@@ -40,6 +42,21 @@ function wheel(target: HTMLElement, deltaY: number): void {
 
 describe("ui/select module", () => {
   describe("should support SelectControl", () => {
+    it("which is as wide as its widest option", async () => {
+      const options = [{label: "May"}, {label: "September"}]
+      const {button, update, dispose} = await mount({options, active: 0})
+      try {
+        const {width} = button.getBoundingClientRect()
+        await update({active: 1})
+        expect(button.getBoundingClientRect().width).to.be.equal(width)
+        expect(button.querySelector(".bk-value")?.textContent).to.be.equal("September")
+        const sizers = [...button.querySelectorAll(".bk-sizer")]
+        expect(sizers.map((sizer) => sizer.getAttribute("aria-hidden"))).to.be.equal(["true", "true"])
+      } finally {
+        dispose()
+      }
+    })
+
     it("which changes the selection with the mouse wheel when focused", async () => {
       const {button, changes, dispose} = await mount()
       try {
