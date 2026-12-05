@@ -6,6 +6,7 @@ import type {LightDarkView} from "@bokehjs/models/widgets/light_dark"
 import {Row} from "@bokehjs/models/layouts"
 import {Document} from "@bokehjs/document"
 import type {ColorScheme} from "@bokehjs/core/enums"
+import {paint} from "@bokehjs/core/util/defer"
 
 describe("LightDark", () => {
   async function render(attrs: Partial<LightDark.Attrs> = {}, color_scheme: ColorScheme = "system") {
@@ -289,6 +290,165 @@ describe("LightDark", () => {
       obj.disabled = false
       await view.ready
       expect(buttons(view).map((button) => button.disabled)).to.be.equal([false, false, false])
+    })
+  })
+
+  describe("with control=dropdown", () => {
+    function button(view: LightDarkView): HTMLButtonElement {
+      const el = view.shadow_el.querySelector<HTMLButtonElement>("button[role=combobox]")
+      expect_not_null(el)
+      return el
+    }
+
+    function listbox(view: LightDarkView): HTMLElement {
+      const el = view.shadow_el.querySelector<HTMLElement>("[role=listbox]")
+      expect_not_null(el)
+      return el
+    }
+
+    function options(view: LightDarkView): HTMLElement[] {
+      return [...listbox(view).querySelectorAll<HTMLElement>("[role=option]")]
+    }
+
+    function is_open(view: LightDarkView): boolean {
+      const expanded = button(view).getAttribute("aria-expanded") == "true"
+      const visible = listbox(view).style.display != "none"
+      expect(expanded).to.be.equal(visible)
+      return expanded
+    }
+
+    function value(view: LightDarkView): string | null {
+      return button(view).querySelector(".bk-value")?.textContent ?? null
+    }
+
+    function highlighted(view: LightDarkView): number | null {
+      const id = button(view).getAttribute("aria-activedescendant")
+      if (id == null) {
+        return null
+      }
+      const i = options(view).findIndex((option) => option.id == id)
+      expect(options(view)[i].classList.contains("bk-highlighted")).to.be.true
+      return i
+    }
+
+    async function key(view: LightDarkView, key: string): Promise<void> {
+      const el = button(view)
+      el.focus()
+      el.dispatchEvent(new KeyboardEvent("keydown", {key, bubbles: true, composed: true}))
+      await paint()
+    }
+
+    async function click(el: HTMLElement): Promise<void> {
+      el.click()
+      await paint()
+    }
+
+    it("should render a closed list with the current color scheme selected", async () => {
+      const {view} = await render({control: "dropdown"}, "dark")
+      expect(is_open(view)).to.be.false
+      expect(value(view)).to.be.equal("Dark")
+      expect(button(view).querySelector(".bk-icon")).to.not.be.null
+      expect(button(view).getAttribute("aria-haspopup")).to.be.equal("listbox")
+      expect(button(view).getAttribute("aria-controls")).to.be.equal(listbox(view).id)
+      expect(options(view).map((option) => option.textContent)).to.be.equal(["System", "Light", "Dark"])
+      expect(options(view).map((option) => option.getAttribute("aria-selected"))).to.be.equal(["false", "false", "true"])
+    })
+
+    it("should open and select a color scheme with the pointer", async () => {
+      const {doc, view} = await render({control: "dropdown"}, "light")
+
+      await click(button(view))
+      expect(is_open(view)).to.be.true
+
+      await click(options(view)[0])
+      expect(is_open(view)).to.be.false
+      expect(doc.config.color_scheme).to.be.equal("system")
+      expect(value(view)).to.be.equal("System")
+    })
+
+    it("should close when clicking the button again or outside", async () => {
+      const {view} = await render({control: "dropdown"}, "light")
+
+      await click(button(view))
+      expect(is_open(view)).to.be.true
+      button(view).dispatchEvent(new MouseEvent("mousedown", {bubbles: true, composed: true}))
+      await click(button(view))
+      expect(is_open(view)).to.be.false
+
+      await click(button(view))
+      expect(is_open(view)).to.be.true
+      document.body.dispatchEvent(new MouseEvent("mousedown", {bubbles: true}))
+      await paint()
+      expect(is_open(view)).to.be.false
+    })
+
+    it("should support keyboard navigation", async () => {
+      const {doc, view} = await render({control: "dropdown"}, "light")
+
+      await key(view, "ArrowDown")
+      expect(is_open(view)).to.be.true
+      expect(highlighted(view)).to.be.equal(1)
+
+      await key(view, "ArrowDown")
+      expect(highlighted(view)).to.be.equal(2)
+      await key(view, "ArrowDown")
+      expect(highlighted(view)).to.be.equal(2)
+      await key(view, "Home")
+      expect(highlighted(view)).to.be.equal(0)
+      await key(view, "ArrowUp")
+      expect(highlighted(view)).to.be.equal(0)
+      await key(view, "End")
+      expect(highlighted(view)).to.be.equal(2)
+
+      await key(view, "Enter")
+      expect(is_open(view)).to.be.false
+      expect(highlighted(view)).to.be.null
+      expect(doc.config.color_scheme).to.be.equal("dark")
+      expect(view.shadow_el.activeElement).to.be.equal(button(view))
+
+      await key(view, " ")
+      expect(is_open(view)).to.be.true
+      expect(highlighted(view)).to.be.equal(2)
+      await key(view, "ArrowUp")
+      await key(view, "Escape")
+      expect(is_open(view)).to.be.false
+      expect(doc.config.color_scheme).to.be.equal("dark")
+    })
+
+    it("should follow changes of the document's color scheme", async () => {
+      const {doc, view} = await render({control: "dropdown"}, "light")
+      doc.config.color_scheme = "system"
+      await view.ready
+      expect(value(view)).to.be.equal("System")
+      expect(options(view).map((option) => option.getAttribute("aria-selected"))).to.be.equal(["true", "false", "false"])
+    })
+
+    it("should support show_icons and show_labels", async () => {
+      const {obj, view} = await render({control: "dropdown", show_icons: false}, "light")
+      expect(view.shadow_el.querySelector(".bk-icon")).to.be.null
+      expect(value(view)).to.be.equal("Light")
+
+      obj.setv({show_icons: true, show_labels: false})
+      await view.ready
+      expect(value(view)).to.be.equal("")
+      expect(button(view).querySelector(".bk-icon")).to.not.be.null
+      expect(options(view).map((option) => option.getAttribute("aria-label"))).to.be.equal(["System", "Light", "Dark"])
+    })
+
+    it("should be disabled when the widget is disabled", async () => {
+      const {obj, doc, view} = await render({control: "dropdown"}, "light")
+      await click(button(view))
+      expect(is_open(view)).to.be.true
+
+      obj.disabled = true
+      await view.ready
+      await paint()
+      expect(button(view).disabled).to.be.true
+      expect(is_open(view)).to.be.false
+
+      await click(button(view))
+      expect(is_open(view)).to.be.false
+      expect(doc.config.color_scheme).to.be.equal("light")
     })
   })
 })
