@@ -237,12 +237,14 @@ export function Calendar(props: CalendarProps): VNode {
             options={month_names.map((label) => ({label}))}
             active={month - 1}
             title="Month"
+            wheel="hover"
             disabled={disabled}
             on_change={(i) => set_focused((date) => add_months(date, i + 1 - date.month))}
           />
           <div class={calendar_css.year}>
             <NumberControl
               framed
+              wheel="hover"
               value={year}
               on_change={(value) => value != null && set_focused((date) => add_months(date, 12*(value - date.year)))}
               low={1}
@@ -375,6 +377,7 @@ export function TimeEditor(props: TimeProps): VNode {
     return (
       <NumberControl
         framed
+        wheel="hover"
         value={shown}
         on_change={(n) => n != null && set_field(unit, n)}
         format={pad}

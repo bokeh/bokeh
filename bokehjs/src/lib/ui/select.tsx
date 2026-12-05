@@ -21,6 +21,13 @@ export type SelectOption = {
   title?: string
 }
 
+/**
+ * When the mouse wheel selects the previous or the next option (when the list
+ * is closed): only when the control is focused, also when it's hovered over,
+ * or never.
+ */
+export type SelectWheelPolicy = "focused" | "hover" | "none"
+
 export type SelectControlProps = {
   options: SelectOption[]
   /** Index of the selected option, if any. */
@@ -29,6 +36,8 @@ export type SelectControlProps = {
   title?: string
   button_type?: ButtonType
   disabled?: boolean
+  /** When the mouse wheel changes the selection (`"focused"` by default). */
+  wheel?: SelectWheelPolicy
   on_change: (i: number) => void
 }
 
@@ -148,6 +157,23 @@ export class SelectControl extends Component<SelectControlProps, SelectControlSt
     }
   }
 
+  protected _on_wheel = (event: TargetedEvent<HTMLButtonElement, WheelEvent>): void => {
+    const {options, active, wheel = "focused"} = this.props
+    if (this.is_open || this.is_disabled || wheel == "none" || event.deltaY == 0 || options.length == 0) {
+      return
+    }
+    const button = event.currentTarget
+    const root = button.getRootNode() as Document | ShadowRoot
+    if (wheel == "hover" || root.activeElement === button) {
+      event.preventDefault()
+      const last = options.length - 1
+      const i = active == null ? (event.deltaY > 0 ? 0 : last) : clamp(active + (event.deltaY > 0 ? 1 : -1), 0, last)
+      if (i != active) {
+        this.props.on_change(i)
+      }
+    }
+  }
+
   protected _content(option: SelectOption): VNode {
     const {icon, label} = option
     return (
@@ -179,7 +205,8 @@ export class SelectControl extends Component<SelectControlProps, SelectControlSt
           title={selected?.title ?? title}
           disabled={disabled}
           onClick={() => open ? this.close() : this.open()}
-          onKeyDown={this._on_key_down}>
+          onKeyDown={this._on_key_down}
+          onWheel={this._on_wheel}>
           <span class={select_css.value}>
             {selected != null ? this._content(selected) : null}
           </span>

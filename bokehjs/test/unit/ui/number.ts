@@ -138,6 +138,35 @@ describe("ui/number module", () => {
       }
     })
 
+    it("which steps the value with the mouse wheel", async () => {
+      const {el, input, log, update, dispose} = await mount({value: 5, step: 1})
+      try {
+        const wheel = (target: HTMLElement, deltaY: number) => {
+          target.dispatchEvent(new WheelEvent("wheel", {deltaY, bubbles: true, cancelable: true}))
+        }
+        wheel(input, -100) // not focused
+        input.focus()
+        wheel(input, -100)
+        wheel(input, 100)
+        expect(log.changes).to.be.equal([6, 5])
+        input.blur()
+
+        await update({framed: true, wheel: "hover"})
+        const [down] = [...el.querySelectorAll<HTMLButtonElement>("button")].slice(1)
+        wheel(input, -100)
+        wheel(down, 100) // the whole frame handles the wheel
+        expect(log.changes).to.be.equal([6, 5, 6, 5])
+
+        await update({wheel: "none"})
+        wheel(input, -100)
+        await update({wheel: "hover", disabled: true})
+        wheel(input, -100)
+        expect(log.changes).to.be.equal([6, 5, 6, 5])
+      } finally {
+        dispose()
+      }
+    })
+
     it("which rejects invalid characters", async () => {
       const {input, dispose} = await mount({value: 12, mode: "int"})
       try {
