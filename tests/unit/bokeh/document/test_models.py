@@ -14,13 +14,22 @@ from __future__ import annotations
 # Imports
 #-----------------------------------------------------------------------------
 import gc
+import random
 import weakref
+from contextlib import nullcontext
+from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
 
 from bokeh.core.has_props import Local
-from bokeh.core.properties import Instance, Nullable
+from bokeh.core.properties import (
+    Dict,
+    Instance,
+    List,
+    Nullable,
+    String,
+)
 from bokeh.core.types import ID
 from bokeh.document import Document
 from bokeh.model import Model
@@ -32,6 +41,35 @@ import bokeh.document.models as bdm # isort:skip
 #-----------------------------------------------------------------------------
 # Setup
 #-----------------------------------------------------------------------------
+
+class Node(Model, Local):
+    child = Nullable(Instance(Model), default=None)
+    children = List(Instance(Model), default=[])
+    mapping = Dict(String, Instance(Model), default={})
+
+def _counted_references(doc: Document) -> dict[ID, int]:
+    counts: dict[ID, int] = {}
+    for root in doc._all_roots:
+        counts[root.id] = counts.get(root.id, 0) + 1
+    for model in doc.models:
+        for ref in bdm._references(model):
+            counts[ref.id] = counts.get(ref.id, 0) + 1
+    return counts
+
+def _state(doc: Document, nodes: list[Node]) -> dict[str, Any]:
+    label = {node.id: i for i, node in enumerate(nodes)}
+    def labels(models: Any) -> list[Any]:
+        return sorted(str(label.get(m.id, m.__class__.__name__)) for m in models)
+    dm = doc.models
+    return dict(
+        models=labels(dm),
+        ids={id == m.id for id, m in dm._models.items()},
+        by_name={name: labels(dm.get_all_by_name(name)) for name in ("a", "b")},
+        attached=[i for i, node in enumerate(nodes) if node.document is doc],
+        seen=[i for i, node in enumerate(nodes) if dm.seen(node.id)],
+        new=labels(m for m in dm._new_models if m.id in label),
+        synced=labels(dm.synced_references),
+    )
 
 #-----------------------------------------------------------------------------
 # General API
@@ -354,6 +392,246 @@ class TestDocumentModelManager:
         d.models.flush_synced(lambda model: model.child is not None)
         assert d.models._new_models == {child2}
         assert d.models.synced_references == config_refs | {child0, child1}
+
+class TestIncrementalUpdates:
+
+    def _doc(self, n: int) -> tuple[Document, Row, list[Row]]:
+        d = Document()
+        rows = [Row(children=[Div(), Div()]) for _ in range(n)]
+        col = Row(children=list(rows))
+        d.add_root(col)
+        d.models.flush_synced()
+        return d, col, rows
+
+    def test_removal_only_visits_removed_models(self) -> None:
+        d, col, rows = self._doc(10)
+        with patch.object(bdm, "_references", wraps=bdm._references) as refs, \
+             patch.object(d.models, "recompute", wraps=d.models.recompute) as recompute:
+            col.children.pop()
+        assert not recompute.called
+        assert {c.args[0] for c in refs.call_args_list} == {rows[-1], *rows[-1].children}
+        assert rows[-1].document is None
+        assert all(m.document is None for m in rows[-1].children)
+        assert all(d.models.seen(m.id) for m in [rows[-1], *rows[-1].children])
+        assert len(d.models) == len(d.models._refcounts) == 2 + 1 + 9*3
+        assert d.models._refcounts == _counted_references(d)
+
+    def test_addition_only_visits_added_models(self) -> None:
+        d, col, _ = self._doc(10)
+        row = Row(children=[Div(name="a")])
+        with patch.object(d.models, "recompute", wraps=d.models.recompute) as recompute:
+            col.children.append(row)
+        assert not recompute.called
+        assert row.document is d and row.children[0].document is d
+        assert d.models._new_models == {row, row.children[0]}
+        assert d.models.get_one_by_name("a") is row.children[0]
+        assert d.models._refcounts == _counted_references(d)
+
+    def test_shared_model_stays_attached(self) -> None:
+        d, col, rows = self._doc(2)
+        shared = Div(name="a")
+        rows[0].children.append(shared)
+        rows[1].children.append(shared)
+        d.models.flush_synced()
+
+        col.children.remove(rows[0])
+        assert rows[0].document is None
+        assert shared.document is d
+        assert not d.models.seen(shared.id)
+        assert shared in d.models.synced_references
+        assert d.models.get_one_by_name("a") is shared
+
+        col.children.remove(rows[1])
+        assert shared.document is None
+        assert d.models.seen(shared.id)
+        assert d.models.get_one_by_name("a") is None
+
+    def test_model_referenced_twice_by_one_value(self) -> None:
+        d = Document()
+        div = Div()
+        node = Node(children=[div, div])
+        d.add_root(node)
+        node.children = [div]
+        assert div.document is d
+        node.children = []
+        assert div.document is None
+
+    def test_cycle_is_detached(self) -> None:
+        d = Document()
+        a, b = Node(), Node()
+        a.child = b
+        b.child = a
+        root = Node(children=[a])
+        d.add_root(root)
+        assert a.document is d and b.document is d
+
+        with patch.object(d.models, "recompute", wraps=d.models.recompute) as recompute:
+            root.children = []
+        assert not recompute.called
+        assert a.document is None and b.document is None
+        assert set(d.models) == {root, *d.config.references()}
+
+    def test_cycle_reachable_from_elsewhere_stays_attached(self) -> None:
+        d = Document()
+        a, b = Node(), Node()
+        a.child = b
+        b.child = a
+        root = Node(children=[a], child=b)
+        d.add_root(root)
+
+        root.children = []
+        assert a.document is d and b.document is d
+        root.child = None
+        assert a.document is None and b.document is None
+
+    def test_readded_model_is_new(self) -> None:
+        d, col, _ = self._doc(3)
+        row = col.children.pop()
+        assert d.models.seen(row.id)
+        col.children.append(row)
+        assert row.document is d
+        assert row in d.models._new_models
+        assert row not in d.models.synced_references
+
+    def test_moved_model_stays_synced(self) -> None:
+        d, _, rows = self._doc(3)
+        div = rows[0].children[0]
+        with d.models.freeze():
+            rows[0].children = []
+            rows[1].children.append(div)
+        assert div.document is d
+        assert not d.models.seen(div.id)
+        assert div in d.models.synced_references
+        assert rows[0].children == [] and rows[0].document is d
+
+    def test_model_added_and_removed_while_frozen(self) -> None:
+        d, col, _ = self._doc(3)
+        row = Row(children=[Div()])
+        with d.models.freeze():
+            col.children.append(row)
+            col.children.remove(row)
+        assert row.document is None
+        assert not d.models.seen(row.id)
+        assert row not in d.models._new_models
+        assert d.models._refcounts == _counted_references(d)
+
+    def test_model_added_to_removed_model_while_frozen(self) -> None:
+        d = Document()
+        node = Node()
+        root = Node(child=node)
+        d.add_root(root)
+        div = Div()
+        with d.models.freeze():
+            root.child = None
+            node.child = div
+        assert node.document is None
+        assert div.document is None
+        assert div not in d.models._new_models
+        assert not d.models.seen(div.id)
+
+    def test_roots_are_updated_incrementally(self) -> None:
+        d, col, rows = self._doc(3)
+        row = Row(children=[Div()])
+        with patch.object(d.models, "recompute", wraps=d.models.recompute) as recompute:
+            d.add_root(row)
+            d.remove_root(col)
+        assert not recompute.called
+        assert row.document is d
+        assert col.document is None and all(r.document is None for r in rows)
+        assert d.models._refcounts == _counted_references(d)
+
+    def test_freeze_without_changes_does_not_recompute(self) -> None:
+        d, _, _ = self._doc(3)
+        with patch.object(d.models, "recompute") as recompute:
+            with d.models.freeze():
+                pass
+        assert not recompute.called
+
+    def test_setitem_falls_back_to_recompute(self) -> None:
+        d, col, _ = self._doc(3)
+        div = Div()
+        d.models[div.id] = div
+        with patch.object(d.models, "recompute", wraps=d.models.recompute) as recompute:
+            col.children.pop()
+        assert recompute.called
+        assert div.id not in d.models
+
+    def test_inconsistent_change_falls_back_to_recompute(self) -> None:
+        d, _, rows = self._doc(3)
+        div = Div()
+        # an untracked change to the graph, referencing a model that isn't attached
+        list.append(rows[0].children, div)
+        with patch.object(d.models, "recompute", wraps=d.models.recompute) as recompute:
+            rows[0].children = []
+        assert recompute.called
+        assert div.document is None
+        assert d.models._refcounts == _counted_references(d)
+
+    @pytest.mark.parametrize("seed", range(20))
+    def test_matches_recompute(self, seed: int) -> None:
+        """ Apply the same random changes with and without incremental updates
+        and compare the managers after every change.
+
+        """
+        def run(incremental: bool) -> tuple[list[dict[str, Any]], int]:
+            rng = random.Random(seed)
+            nodes = [Node(name=rng.choice([None, "a", "b"])) for _ in range(20)]
+            d = Document()
+            d.add_root(nodes[0])
+            dm = d.models
+            states: list[dict[str, Any]] = []
+            recomputes = 0
+            recompute = dm.recompute
+            def counting_recompute() -> None:
+                nonlocal recomputes
+                recomputes += 1
+                recompute()
+            dm.recompute = counting_recompute  # type: ignore[method-assign]
+            if not incremental:
+                dm._apply_pending = lambda document: False  # type: ignore[method-assign]
+
+            def change() -> None:
+                node = rng.choice(nodes)
+                other = rng.choice(nodes)
+                op = rng.randrange(9)
+                if op == 0:
+                    node.child = other
+                elif op == 1:
+                    node.child = None
+                elif op == 2:
+                    node.children.append(other)
+                elif op == 3 and node.children:
+                    node.children.pop(rng.randrange(len(node.children)))
+                elif op == 4:
+                    node.children = rng.sample(nodes, rng.randrange(4))
+                elif op == 5:
+                    node.mapping[rng.choice("xyz")] = other
+                elif op == 6 and node.mapping:
+                    del node.mapping[rng.choice(list(node.mapping))]
+                elif op == 7:
+                    d.add_root(other)
+                elif op == 8 and len(d.roots) > 1:
+                    d.remove_root(rng.choice(d.roots))
+                if rng.random() < 0.1:
+                    node.name = rng.choice([None, "a", "b"])
+
+            for _ in range(150):
+                frozen = rng.random() < 0.3
+                with dm.freeze() if frozen else nullcontext():
+                    for _ in range(rng.randrange(1, 5) if frozen else 1):
+                        change()
+                if rng.random() < 0.2:
+                    dm.flush_synced()
+                states.append(_state(d, nodes))
+                if incremental and dm._refcounts is not None:
+                    assert dm._refcounts == _counted_references(d)
+            return states, recomputes
+
+        incremental, recomputes = run(True)
+        full, _ = run(False)
+        for step, (a, b) in enumerate(zip(incremental, full)):
+            assert a == b, f"step {step}"
+        assert recomputes == 0
 
 #-----------------------------------------------------------------------------
 # Dev API
