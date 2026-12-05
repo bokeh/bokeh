@@ -903,7 +903,7 @@ class DataSpecPropertyDescriptor(PropertyDescriptor[Any]):
         return cast(_DataSpecProperty, self.property).to_serializable(obj, self.name, getattr(obj, self.name))
 
     def __set__(self, obj: HasProps, value: Any, *, setter: Setter | None = None) -> None:
-        value = self._extract_units(obj, value)
+        value = self._extract_units(obj, value, setter)
         super().__set__(obj, value, setter=setter)
 
     def set_from_json(self, obj: HasProps, value: Any, *, setter: Setter | None = None) -> None:
@@ -928,7 +928,7 @@ class DataSpecPropertyDescriptor(PropertyDescriptor[Any]):
             None
 
         """
-        value = self._extract_units(obj, value)
+        value = self._extract_units(obj, value, setter)
 
         if isinstance(value, dict):
             # we want to try to keep the "format" of the data spec as string, dict, or number,
@@ -946,17 +946,18 @@ class DataSpecPropertyDescriptor(PropertyDescriptor[Any]):
 
         super().set_from_json(obj, value, setter=setter)
 
-    def _extract_units(self, obj: HasProps, value: Any) -> Any:
+    def _extract_units(self, obj: HasProps, value: Any, setter: Setter | None = None) -> Any:
         property = cast(_DataSpecProperty, self.property)
         if property._units_enum is None or not isinstance(value, dict) or "units" not in value:
             return value
 
         units_descriptor = obj.lookup(f"{self.name}_units")
+        assert isinstance(units_descriptor, PropertyDescriptor)
 
         value = copy(value)
         units = value.pop("units")
         if units:
-            units_descriptor.__set__(obj, units)
+            units_descriptor.__set__(obj, units, setter=setter)
         return value
 
 #-----------------------------------------------------------------------------

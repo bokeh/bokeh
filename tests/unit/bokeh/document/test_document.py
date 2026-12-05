@@ -1236,6 +1236,81 @@ class TestDocument:
         assert patch_test(71) == 71
         assert 'screen' == root1.foo_units
 
+    def test_units_change_notifies_spec_property(self) -> None:
+        d = document.Document()
+        root1 = ModelWithSpecInTestDocument(foo=42)
+        d.add_root(root1)
+        copy = document.Document.from_json(d.to_json())
+        root2 = copy.get_model_by_id(root1.id)
+        assert isinstance(root2, ModelWithSpecInTestDocument)
+
+        events: list[ModelChangedEvent] = []
+        d.on_change(lambda event: events.append(event))
+
+        def check(value: Value) -> None:
+            assert [(e.attr, e.new) for e in events] == [("foo", value)]
+            copy.apply_json_patch(patch_doc(events).content)
+            assert root2.lookup("foo").get_value(root2) == value
+            events.clear()
+
+        root1.foo_units = "screen"
+        check(Value(42, units="screen"))
+
+        root1.foo_units = "data"
+        check(Value(42))
+
+        root1.foo = dict(value=40, units="screen")
+        assert [e.attr for e in events] == ["foo", "foo"]
+        assert events[-1].new == Value(40, units="screen")
+        copy.apply_json_patch(patch_doc(events).content)
+        assert root2.lookup("foo").get_value(root2) == Value(40, units="screen")
+
+    def test_units_change_invokes_units_callbacks(self) -> None:
+        d = document.Document()
+        root1 = ModelWithSpecInTestDocument(foo=42)
+        d.add_root(root1)
+
+        calls: list[tuple[str, Any, Any]] = []
+        root1.on_change("foo", lambda attr, old, new: calls.append((attr, old, new)))
+        root1.on_change("foo_units", lambda attr, old, new: calls.append((attr, old, new)))
+
+        root1.foo_units = "screen"
+        assert calls == [("foo_units", "data", "screen")]
+        calls.clear()
+
+        d.hold("combine")
+        root1.foo = 43
+        root1.foo_units = "data"
+        assert calls == []
+        d.unhold()
+        assert calls == [("foo", 42, 43), ("foo_units", "screen", "data")]
+        calls.clear()
+
+        # only the last callback of each property runs, as for any other combined change
+        d.hold("combine")
+        root1.foo_units = "screen"
+        root1.foo = 44
+        root1.foo_units = "data"
+        root1.foo = 45
+        d.unhold()
+        assert calls == [("foo_units", "screen", "data"), ("foo", 44, 45)]
+
+    def test_units_patch_preserves_setter(self) -> None:
+        d = document.Document()
+        root1 = ModelWithSpecInTestDocument(foo=42)
+        d.add_root(root1)
+        events: list[ModelChangedEvent] = []
+        d.on_change(lambda event: events.append(event))
+        setter = object()
+        event = ModelChangedEvent(d, root1, "foo", dict(value=58, units="screen"))
+        patch = patch_doc([event]).content
+
+        d._apply_json_patch(patch, setter=setter)
+
+        assert root1.lookup("foo").get_value(root1) == Value(58, units="screen")
+        assert [e.attr for e in events] == ["foo", "foo"]
+        assert all(e.setter is setter for e in events)
+
     def test_patch_reference_property(self) -> None:
         d = document.Document()
         assert not d.roots

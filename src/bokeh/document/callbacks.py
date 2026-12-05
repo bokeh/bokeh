@@ -266,8 +266,12 @@ class DocumentCallbackManager:
 
         event: DocumentPatchedEvent
         if hint is None:
-            new = model.lookup(attr).get_value(model)
-            event = model._create_model_changed_event(doc, attr, new, setter, callback_invoker)
+            # Units properties (e.g. ``width_units``) are not serialized on their own. Their value
+            # is sent as part of the dataspec, so notify a change of the dataspec (e.g. ``width``).
+            spec = _units_spec_name(model, attr)
+            new = model.lookup(spec or attr).get_value(model)
+            event = model._create_model_changed_event(doc, spec or attr, new, setter, callback_invoker)
+            event.callback_attr = attr
         else:
             assert hint.callback_invoker is None
             hint.callback_invoker = callback_invoker
@@ -576,6 +580,17 @@ def _combine_document_events(new_event: DocumentChangedEvent, old_events: list[D
 
     # no combination was possible
     old_events.append(new_event)
+
+def _units_spec_name(model: Model, attr: str) -> str | None:
+    ''' Return the name of the dataspec that ``attr`` is the units property of, if any.
+
+    '''
+    if not attr.endswith("_units") or model.lookup(attr).serialized:
+        return None
+    spec = model.lookup(attr.removesuffix("_units"), raises=False)
+    if spec is None or getattr(spec.property, "_units_enum", None) is None:
+        return None
+    return spec.name
 
 def _wrap_with_curdoc(doc: Document, f: Callable[..., Any]) -> Callable[..., Any]:
     @wraps(f)

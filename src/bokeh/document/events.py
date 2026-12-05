@@ -328,6 +328,7 @@ class ModelChangedEvent(DocumentPatchedEvent, kind="ModelChanged"):
 
     new: Any
     callback_invoker: Invoker | None
+    callback_attr: str
 
     def __init__(self, document: Document, model: Model, attr: str, new: Any,
             setter: Setter | None = None, callback_invoker: Invoker | None = None,
@@ -366,6 +367,10 @@ class ModelChangedEvent(DocumentPatchedEvent, kind="ModelChanged"):
         self.attr = attr
         self.new = new
         self.callback_policy = callback_policy
+        # The property whose callbacks ``callback_invoker`` runs. This differs from ``attr``
+        # when e.g. a change of ``width_units`` is sent as a change of ``width``.
+        self.callback_attr = attr
+        self._combined_invokers: dict[str, Invoker | None] | None = None
         self._representation: Any = Unspecified
 
     def combine(self, event: DocumentChangedEvent) -> bool:
@@ -383,10 +388,21 @@ class ModelChangedEvent(DocumentPatchedEvent, kind="ModelChanged"):
                 self.setter = None
             self.new = event.new
             self._representation = event._representation
-            self.callback_invoker = event.callback_invoker
+            # Keep the latest callbacks of each property, e.g. of both ``width`` and ``width_units``
+            invokers = {**self._callback_invokers(), **event._callback_invokers()}
+            if len(invokers) == 1:
+                self.callback_invoker = event.callback_invoker
+            else:
+                self._combined_invokers = invokers
+                self.callback_invoker = _chain_invokers(*invokers.values())
             return True
 
         return False
+
+    def _callback_invokers(self) -> dict[str, Invoker | None]:
+        if self._combined_invokers is not None:
+            return self._combined_invokers
+        return {self.callback_attr: self.callback_invoker}
 
     def dispatch(self, receiver: Any) -> None:
         ''' Dispatch handling of this event to a receiver.
@@ -1038,6 +1054,13 @@ DocumentChangeCallback = Callable[[DocumentChangedEvent], None]
 #-----------------------------------------------------------------------------
 # Private API
 #-----------------------------------------------------------------------------
+
+def _chain_invokers(*invokers: Invoker | None) -> Invoker:
+    def invoke() -> None:
+        for invoker in invokers:
+            if invoker is not None:
+                invoker()
+    return invoke
 
 #-----------------------------------------------------------------------------
 # Code
