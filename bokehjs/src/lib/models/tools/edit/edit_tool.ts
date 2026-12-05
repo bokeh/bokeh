@@ -15,6 +15,8 @@ import {ColumnarDataSource} from "../../sources/columnar_data_source"
 import type {GlyphRenderer} from "../../renderers/glyph_renderer"
 import {GestureTool, GestureToolView} from "../gestures/gesture_tool"
 
+const {min, max} = Math
+
 export abstract class EditToolView extends GestureToolView<XYPlotView> {
   declare model: EditTool
 
@@ -122,15 +124,23 @@ export abstract class EditToolView extends GestureToolView<XYPlotView> {
       return
     }
     const [bx, by] = this._basepoint
+    // Clamp the pointer to the frame (with 5px padding to have something to grab).
+    // Otherwise the base point would keep following the cursor outside of the frame
+    // while the points stay put, leaving them permanently offset from the cursor once it comes back.
+    const {x0, x1, y0, y1} = this.plot_view.frame.bbox
+    const padding = 5
+    const sx = min(max(ev.sx, x0 + padding), x1 - padding)
+    const sy = min(max(ev.sy, y0 + padding), y1 - padding)
+    // Apply the movement in screen space, so that it is correct for
+    // non-linear (e.g. log) scales, where a constant data-space delta does
+    // not correspond to a constant on-screen displacement.
+    const [dsx, dsy] = [sx - bx, sy - by]
     for (const renderer of renderers) {
-      const basepoint = this._map_drag(bx, by, renderer)
-      const point = this._map_drag(ev.sx, ev.sy, renderer)
-      if (point == null || basepoint == null) {
+      const renderer_view = this.plot_view.views.find_one(renderer)
+      if (renderer_view == null) {
         continue
       }
-      const [x, y] = point
-      const [px, py] = basepoint
-      const [dx, dy] = [x-px, y-py]
+      const {x_scale, y_scale} = renderer_view.coordinates
       // Type once dataspecs are typed
       const {glyph} = renderer
       const cds = this._data_source(renderer)
@@ -138,18 +148,18 @@ export abstract class EditToolView extends GestureToolView<XYPlotView> {
       const xkey = isField(glyph.x) ? glyph.x.field : null
       const ykey = isField(glyph.y) ? glyph.y.field : null
       for (const index of cds.selected.indices) {
-        if (xkey != null && (dim == "width" || dim == "both")) {
+        if (xkey != null && (dim == "width" || dim == "both") && dsx != 0) {
           const column = (data.get(xkey) ?? []) as number[]
-          column[index] += dx
+          column[index] = x_scale.invert(x_scale.compute(column[index]) + dsx)
         }
-        if (ykey != null && (dim == "height" || dim == "both")) {
+        if (ykey != null && (dim == "height" || dim == "both") && dsy != 0) {
           const column = (data.get(ykey) ?? []) as number[]
-          column[index] += dy
+          column[index] = y_scale.invert(y_scale.compute(column[index]) + dsy)
         }
       }
       cds.change.emit()
     }
-    this._basepoint = [ev.sx, ev.sy]
+    this._basepoint = [sx, sy]
   }
 
   _pad_empty_columns(cds: ColumnarDataSource, coord_columns: (string | null)[]): void {
