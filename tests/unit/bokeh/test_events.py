@@ -91,6 +91,33 @@ def test_common_decode_json() -> None:
             entries.append(["value", ""])
             entries.append(["filename", ""])
             entries.append(["mime_type", ""])
+        if issubclass(event_cls, events.AxisClick):
+            entries.append(["value", 0])
+        if issubclass(event_cls, events.MenuItemClick):
+            entries.append(["item", ""])
+        if issubclass(event_cls, events.RangesUpdate):
+            entries.append(["x0", 0.0])
+            entries.append(["x1", 1.0])
+            entries.append(["y0", 0.0])
+            entries.append(["y1", 1.0])
+        if issubclass(event_cls, events.SelectionGeometry):
+            entries.append(["geometry", {}])
+        if issubclass(event_cls, events.PointEvent):
+            entries.append(["sx", 3])
+            entries.append(["sy", -2])
+            entries.append(["x", 10])
+            entries.append(["y", 100])
+            entries.append(["modifiers", dict(shift=False, ctrl=False, alt=False)])
+        if issubclass(event_cls, events.MouseWheel):
+            entries.append(["delta", 1.0])
+        if issubclass(event_cls, events.Pan):
+            entries.append(["delta_x", 1.0])
+            entries.append(["delta_y", 1.0])
+            entries.append(["direction", 1])
+        if issubclass(event_cls, events.Pinch):
+            entries.append(["scale", 1.0])
+        if issubclass(event_cls, events.Rotate):
+            entries.append(["rotation", 1.0])
 
         decoder = Deserializer(references=[model, legend_item])
         event = decoder.decode(dict(
@@ -149,6 +176,8 @@ def test_panevent_decode_json() -> None:
                 ["sy", -2],
                 ["x", 10],
                 ["y", 100],
+                ["direction", 1],
+                ["modifiers", dict(shift=False, ctrl=False, alt=False)],
             ],
         ),
     ))
@@ -193,6 +222,7 @@ def test_mousewheelevent_decode_json() -> None:
                 ["sy", -2],
                 ["x", 10],
                 ["y", 100],
+                ["modifiers", dict(shift=False, ctrl=False, alt=False)],
             ],
         ),
     ))
@@ -220,6 +250,7 @@ def test_pinchevent_decode_json() -> None:
                 ["sy", -2],
                 ["x", 10],
                 ["y", 100],
+                ["modifiers", dict(shift=False, ctrl=False, alt=False)],
             ],
         ),
     ))
@@ -301,7 +332,7 @@ def test_plotevent_constructor_plot() -> None:
 
 def test_pointEvent_constructor_plot() -> None:
     model = Plot()
-    event = events.PointEvent(model, sx=3, sy=-2, x=10, y=100)
+    event = events.PointEvent(model, sx=3, sy=-2, x=10, y=100, modifiers=events.KeyModifiers())
     assert event.model == model
     assert event.sx == 3
     assert event.sy == -2
@@ -310,11 +341,11 @@ def test_pointEvent_constructor_plot() -> None:
 
 def test_pointevent_constructor_button() -> None:
     with pytest.raises(ValueError):
-        events.PointEvent(Button(), sx=3, sy=-2, x=10, y=100)
+        events.PointEvent(Button(), sx=3, sy=-2, x=10, y=100, modifiers=events.KeyModifiers())
 
 def test_pointevent_constructor_div() -> None:
     with pytest.raises(ValueError):
-        events.PointEvent(Div(), sx=3, sy=-2, x=10, y=100)
+        events.PointEvent(Div(), sx=3, sy=-2, x=10, y=100, modifiers=events.KeyModifiers())
 
 def test_pointevent_subclass_constructor_plot() -> None:
     model = Plot()
@@ -371,8 +402,8 @@ def test_pointevent_callbacks() -> None:
 
 def test_mousewheel_callbacks() -> None:
     plot = Plot()
-    payload = dict(sx=3, sy=-2, x=10, y=100, delta=5)
-    test_callback = EventCallback(['sx','sy','x','y', 'delta'])
+    payload = dict(sx=3, sy=-2, x=10, y=100, delta=5,modifiers=events.KeyModifiers())
+    test_callback = EventCallback(['sx','sy','x','y', 'delta','modifiers'])
     plot.on_event(events.MouseWheel, test_callback)
     assert test_callback.event_name is None
     plot._trigger_event(events.MouseWheel(plot, **payload))
@@ -381,8 +412,8 @@ def test_mousewheel_callbacks() -> None:
 
 def test_pan_callbacks() -> None:
     plot = Plot()
-    payload = dict(sx=3, sy=-2, x=10, y=100, delta_x=2, delta_y=3.2)
-    test_callback = EventCallback(['sx','sy','x','y', 'delta_x', 'delta_y'])
+    payload = dict(sx=3, sy=-2, x=10, y=100, delta_x=2, delta_y=3.2,direction=1, modifiers=events.KeyModifiers())
+    test_callback = EventCallback(['sx','sy','x','y', 'delta_x', 'delta_y', 'direction', 'modifiers'])
     plot.on_event(events.Pan, test_callback)
     assert test_callback.event_name is None
     plot._trigger_event(events.Pan(plot, **payload))
@@ -391,8 +422,8 @@ def test_pan_callbacks() -> None:
 
 def test_pinch_callbacks() -> None:
     plot = Plot()
-    payload = dict(sx=3, sy=-2, x=10, y=100, scale=42)
-    test_callback = EventCallback(['sx','sy','x','y', 'scale'])
+    payload = dict(sx=3, sy=-2, x=10, y=100, scale=42, modifiers=events.KeyModifiers())
+    test_callback = EventCallback(['sx','sy','x','y', 'scale','modifiers'])
     plot.on_event(events.Pinch, test_callback)
     assert test_callback.event_name is None
     plot._trigger_event(events.Pinch(plot, **payload))

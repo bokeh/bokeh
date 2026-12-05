@@ -301,7 +301,7 @@ class AxisClick(ModelEvent):
 
     value: float | FactorType | None
 
-    def __init__(self, model: Axis | None, value: float | FactorType | None = None) -> None:
+    def __init__(self, model: Axis | None, value: float | FactorType | None) -> None:
         from .models import Model
         from .models.axes import Axis
         if model is not None and not isinstance(cast(Model, model), Axis):
@@ -363,7 +363,7 @@ class MenuItemClick(ModelEvent):
     '''
     event_name = 'menu_item_click'
 
-    def __init__(self, model: Model, item: str | None = None) -> None:
+    def __init__(self, model: Model, item: str | None) -> None:
         self.item = item
         super().__init__(model=model)
 
@@ -437,10 +437,10 @@ class RangesUpdate(PlotEvent):
     event_name = 'rangesupdate'
 
     def __init__(self, model: Plot | None, *,
-            x0: float | None = None,
-            x1: float | None = None,
-            y0: float | None = None,
-            y1: float | None = None):
+            x0: float | None,
+            x1: float | None,
+            y0: float | None,
+            y1: float | None):
         self.x0 = x0
         self.x1 = x1
         self.y0 = y0
@@ -459,7 +459,7 @@ class SelectionGeometry(PlotEvent):
     '''
     event_name = "selectiongeometry"
 
-    def __init__(self, model: Plot | None, geometry: GeometryData | None = None, final: bool = True) -> None:
+    def __init__(self, model: Plot | None, geometry: GeometryData | None, final: bool = True) -> None:
         self.geometry = geometry
         self.final = final
         super().__init__(model=model)
@@ -490,11 +490,11 @@ class PointEvent(PlotEvent):
     def __init__(
         self,
         model: Plot | None,
-        sx: float | None = None,
-        sy: float | None = None,
-        x: float | None = None,
-        y: float | None = None,
-        modifiers: KeyModifiers | None = None,
+        sx: float | None,
+        sy: float | None,
+        x: float | None,
+        y: float | None,
+        modifiers: KeyModifiers | None,
     ):
         self.sx = sx
         self.sy = sy
@@ -621,12 +621,12 @@ class MouseWheel(PointEvent):
     def __init__(self,
             model: Plot | None,
             *,
-            delta: float | None = None,
-            sx: float | None = None,
-            sy: float | None = None,
-            x: float | None = None,
-            y: float | None = None,
-            modifiers: KeyModifiers | None = None):
+            delta: float | None,
+            sx: float | None,
+            sy: float | None,
+            x: float | None,
+            y: float | None,
+            modifiers: KeyModifiers | None):
         self.delta = delta
         super().__init__(model, sx=sx, sy=sy, x=x, y=y, modifiers=modifiers)
 
@@ -648,14 +648,14 @@ class Pan(PointEvent):
     def __init__(self,
             model: Plot | None,
             *,
-            delta_x: float | None = None,
-            delta_y: float | None = None,
-            direction: Literal[-1, -1] | None = None,
-            sx: float | None = None,
-            sy: float | None = None,
-            x: float | None = None,
-            y: float | None = None,
-            modifiers: KeyModifiers | None = None):
+            delta_x: float | None,
+            delta_y: float | None,
+            direction: Literal[-1, -1] | None,
+            sx: float | None,
+            sy: float | None,
+            x: float | None,
+            y: float | None,
+            modifiers: KeyModifiers | None):
         self.delta_x = delta_x
         self.delta_y = delta_y
         self.direction = direction
@@ -704,12 +704,12 @@ class Pinch(PointEvent):
     def __init__(self,
             model: Plot | None,
             *,
-            scale: float | None = None,
-            sx: float | None = None,
-            sy: float | None = None,
-            x: float | None = None,
-            y: float | None = None,
-            modifiers: KeyModifiers | None = None):
+            scale: float | None,
+            sx: float | None,
+            sy: float | None,
+            x: float | None,
+            y: float | None,
+            modifiers: KeyModifiers | None):
         self.scale = scale
         super().__init__(model, sx=sx, sy=sy, x=x, y=y, modifiers=modifiers)
 
@@ -762,12 +762,12 @@ class Rotate(PointEvent):
     def __init__(self,
             model: Plot | None,
             *,
-            rotation: float | None = None,
-            sx: float | None = None,
-            sy: float | None = None,
-            x: float | None = None,
-            y: float | None = None,
-            modifiers: KeyModifiers | None = None):
+            rotation: float | None,
+            sx: float | None,
+            sy: float | None,
+            x: float | None,
+            y: float | None,
+            modifiers: KeyModifiers | None):
         self.rotation = rotation
         super().__init__(model, sx=sx, sy=sy, x=x, y=y, modifiers=modifiers)
 
