@@ -430,7 +430,7 @@ class Property[GetType = Any, SetType = GetType]:
             value = self.transform(value)
         else:
             obj_repr = owner if isinstance(owner, HasProps) else owner.__name__
-            raise ValidationError(f"failed to validate {obj_repr}.{name}: {error}")
+            raise ValidationError(f"failed to validate {obj_repr}.{name}: {error}", detail=str(error), value=value)
 
         if isinstance(owner, HasProps):
             obj = owner

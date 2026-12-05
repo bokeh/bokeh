@@ -50,12 +50,15 @@ from weakref import WeakSet
 
 from ..settings import settings
 from ..util.strings import append_docstring
+from . import diagnostics
+from .diagnostics import SourceSite, capture_site
 from .property.descriptors import (
     AliasPropertyDescriptor,
     PropertyDescriptor,
     UnsetValueError,
 )
 from .property.enum import Enum
+from .property.exceptions import UnknownPropertyError, ValidationError
 from .property.serialized import NotSerialized
 from .property.singletons import Undefined
 from .serialization import (
@@ -371,6 +374,9 @@ class HasProps(Serializable):
     '''
     _initialized: bool = False
 
+    _source_site: SourceSite | None = None
+    _property_sites: dict[str, SourceSite] | None = None
+
     _property_values: dict[str, Any]
     _materialized_defaults: dict[str, Any]
     _materialized_themed_defaults: dict[str, Any]
@@ -418,8 +424,11 @@ class HasProps(Serializable):
         self._materialized_defaults = {}
         self._materialized_themed_defaults = {}
 
+        site = capture_site() if settings.source_locations() else None
+        self._source_site = site
+
         for name, value in properties.items():
-            setattr(self, name, value)
+            self._set_property(name, value, site)
 
         self._initialized = True
 
@@ -441,15 +450,36 @@ class HasProps(Serializable):
         if name.startswith("_"):
             return super().__setattr__(name, value)
 
-        properties = self.properties()
-        if name in properties:
-            return super().__setattr__(name, value)
+        self._set_property(name, value, None)
 
-        descriptor = getattr(self.__class__, name, None)
-        if isinstance(descriptor, property): # Python property
-            return super().__setattr__(name, value)
+    def _set_property(self, name: str, value: Any, site: SourceSite | None) -> None:
+        ''' Set a property, or a Python property, on behalf of user code.
 
-        self._raise_attribute_error_with_matches(name, properties)
+        Invalid values and unknown properties are reported through
+        ``bokeh.core.diagnostics``, pointing at ``site`` (or the calling user
+        code, if not given). In collect mode the assignment is skipped.
+
+        '''
+        try:
+            properties = self.properties()
+            if name in properties:
+                super().__setattr__(name, value)
+            else:
+                descriptor = getattr(self.__class__, name, None)
+                if isinstance(descriptor, property): # Python property
+                    super().__setattr__(name, value)
+                else:
+                    self._raise_attribute_error_with_matches(name, properties)
+        except (ValidationError, UnknownPropertyError) as error:
+            diagnostics.handle_property_error(self, name, error, site)
+            return
+
+        if self._initialized and settings.source_locations():
+            set_site = capture_site()
+            if set_site is not None:
+                if self._property_sites is None:
+                    self._property_sites = {}
+                self._property_sites[name] = set_site
 
     def __getattr__(self, name: str) -> Any:
         ''' Intercept attribute setting on HasProps in order to special case
@@ -480,16 +510,17 @@ class HasProps(Serializable):
 
     def _raise_attribute_error_with_matches(self, name: str, properties: Iterable[str]) -> NoReturn:
         if not settings.perform_error_diagnostics():
-            raise AttributeError(f"unexpected attribute {name!r} to {self.__class__.__name__}")
+            raise UnknownPropertyError(f"unexpected attribute {name!r} to {self.__class__.__name__}")
 
-        matches, text = difflib.get_close_matches(name.lower(), properties), "similar"
-
-        if not matches:
-            matches, text = sorted(properties), "possible"
+        similar = difflib.get_close_matches(name.lower(), properties)
+        matches, text = (similar, "similar") if similar else (sorted(properties), "possible")
 
         from ..util.strings import nice_join
 
-        raise AttributeError(f"unexpected attribute {name!r} to {self.__class__.__name__}, {text} attributes are {nice_join(matches)}")
+        raise UnknownPropertyError(
+            f"unexpected attribute {name!r} to {self.__class__.__name__}, {text} attributes are {nice_join(matches)}",
+            suggestions=similar,
+        )
 
     def __str__(self) -> str:
         name = self.__class__.__name__

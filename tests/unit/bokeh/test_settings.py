@@ -50,6 +50,7 @@ _expected_settings = (
     'default_server_port',
     'docs_cdn',
     'docs_version',
+    'error_mode',
     'ico_path',
     'log_level',
     'minified',
@@ -64,6 +65,8 @@ _expected_settings = (
     'serialize_include_defaults',
     'sign_sessions',
     'simple_ids',
+    'source_context',
+    'source_locations',
     'ssl_certfile',
     'ssl_keyfile',
     'ssl_password',
@@ -92,15 +95,19 @@ class TestSettings:
         assert bs.settings.perform_document_validation.convert_type == "Bool"
         assert bs.settings.perform_error_diagnostics.convert_type == "Bool"
         assert bs.settings.simple_ids.convert_type == "Bool"
+        assert bs.settings.source_locations.convert_type == "Bool"
         assert bs.settings.xsrf_cookies.convert_type == "Bool"
 
         assert bs.settings.default_server_port.convert_type == "Int"
+        assert bs.settings.source_context.convert_type == "Int"
 
         assert bs.settings.compression_level.convert_type == "Compression Level (0-9)"
 
         assert bs.settings.py_log_level.convert_type == "Log Level"
 
         assert bs.settings.validation_level.convert_type == "Validation Level"
+
+        assert bs.settings.error_mode.convert_type == "Error Mode"
 
         assert bs.settings.allowed_ws_origin.convert_type == "List[String]"
 
@@ -110,12 +117,15 @@ class TestSettings:
             'allowed_ws_origin',
             'compression_level',
             'default_server_port',
+            'error_mode',
             'ico_path',
             'minified',
             'perform_document_validation',
             'perform_error_diagnostics',
             'py_log_level',
             'simple_ids',
+            'source_context',
+            'source_locations',
             'validation_level',
             'xsrf_cookies',
         }
