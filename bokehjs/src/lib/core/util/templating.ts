@@ -151,6 +151,18 @@ export function get_formatter(spec: string, format?: string, formatters?: Format
 
 export const MISSING = "???"
 
+export function format_placeholder(value: unknown, spec: string, format: string | undefined,
+    formatters?: Formatters, special_vars: Vars = {}, default_formatter: FormatterFunc = DEFAULT_FORMATTERS.basic): string {
+  if (value == null) {
+    return MISSING
+  } else if (isNumber(value) && isNaN(value)) {
+    return "NaN"
+  } else {
+    const formatter = format == null ? default_formatter : get_formatter(spec, format, formatters)
+    return `${formatter(value, format ?? "", special_vars)}`
+  }
+}
+
 function _get_special_value(name: string, special_vars: Vars) {
   if (name in special_vars) {
     return special_vars[name]
@@ -311,17 +323,7 @@ export function replace_placeholders_html(input: string, data_source: IndexedDat
         return escape(`${result}`)
       }
     } else {
-      const result = (() => {
-        if (value == null) {
-          return MISSING
-        } else if (isNumber(value) && isNaN(value)) {
-          return "NaN"
-        } else {
-          const formatter = format == null ? default_formatter : get_formatter(spec, format, formatters)
-          return `${formatter(value, format ?? "", special_vars)}`
-        }
-      })()
-      return escape(result)
+      return escape(format_placeholder(value, spec, format, formatters, special_vars, default_formatter))
     }
   })
 
@@ -357,16 +359,7 @@ export function replace_placeholders(content: string | {html: string}, data_sour
         return `${value}`
       }
     } else {
-      const result = (() => {
-        if (value == null) {
-          return MISSING
-        } else if (isNumber(value) && isNaN(value)) {
-          return "NaN"
-        } else {
-          const formatter = get_formatter(spec, format, formatters)
-          return `${formatter(value, format ?? "", special_vars)}`
-        }
-      })()
+      const result = format_placeholder(value, spec, format, formatters, special_vars)
       return encode != null ? encode(result) : result
     }
   })
@@ -388,14 +381,22 @@ export function replace_placeholders(content: string | {html: string}, data_sour
  * - full vars: ${one two}
  * - full names: @{one two} (@{anything except curly brackets}
  * - optional formatting: $x{format}, ${x}{format}, @x{format}, @{one two}{format}
+ *
+ * With `escape` enabled, a backslash before a placeholder prints it literally.
+ * The default retains HoverTool's existing parsing behavior.
  */
 const regex = /(@\$|@|\$)((?:[\p{Letter}\p{Number}_]+)|(?:\{(?:[^{}]+)\}))(?:\{([^{}]+)\})?/gu
+const escaped_regex = /\\?(@\$|@|\$)((?:[\p{Letter}\p{Number}_]+)|(?:\{(?:[^{}]+)\}))(?:\{([^{}]+)\})?/gu
 
 export type PlaceholderReplacer = (type: PlaceholderType, name: string, format: string | undefined, i: number, spec: string) => string | null | undefined
 
-export function process_placeholders(text: string, fn: PlaceholderReplacer): string {
+export function process_placeholders(text: string, fn: PlaceholderReplacer, escape = false): string {
   let i = 0 // this var is used for testing purposes
-  return text.replace(regex, (_match: string, type: PlaceholderType, content: string, format: string | undefined) => {
+  return text.replace(escape ? escaped_regex : regex, (match: string, type: PlaceholderType, content: string,
+      format: string | undefined) => {
+    if (escape && match.startsWith("\\")) {
+      return match.slice(1)
+    }
     const name = content.replace(/^{/, "").replace(/}$/, "").trim()
     const spec = `${type}${content}`
     return fn(type, name, format, i++, spec) ?? MISSING

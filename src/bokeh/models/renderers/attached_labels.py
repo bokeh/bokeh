@@ -7,7 +7,11 @@
 
 from __future__ import annotations
 
-from ...core.enums import Anchor, TextOrientation, enumeration
+from ...core.enums import (
+    Anchor,
+    TextOrientation,
+    enumeration,
+)
 from ...core.has_props import abstract
 from ...core.property.color import Color
 from ...core.property.container import List, Seq
@@ -38,13 +42,18 @@ class RowAttachment(GlyphAttachment):
     visible = Bool(default=True, help="Whether to draw this attachment.")
 
     at = Either(Enum(AttachmentAnchor), Percent, default="auto", help="""
-    Anchor on the host glyph. By default, use the end of a bar, the midpoint
-    of a path, or the point at the source row. On Line, Step,
-    and Patch glyphs, each source row is a vertex. Bars and quads also accept
-    screen-side and corner names.
-    Bars, segments, multi-lines, arcs and Bézier curves accept start, middle and end.
-    Segments, multi-lines, arcs and Bézier curves also accept a fraction from 0 to 1
-    measured along the mapped screen path.
+    Anchor on the host glyph. By default, use the end of a bar or the point at
+    the source row. On Line, Step, and Patch glyphs, each source row is a vertex.
+    Bars and quads also accept screen-side and corner names. Lines, segments,
+    multi-lines, arcs, and Bézier curves accept start, middle, and end. These
+    path glyphs also accept a fraction from 0 to 1 measured along the mapped
+    screen path.
+
+    For example, on labels returned by ``add_labels()``::
+
+        path_labels.at = "end"  # path endpoint
+        path_labels.at = 0.5    # halfway along the mapped path
+        bar_labels.at = "top"   # top edge of a bar
     """)
 
 

@@ -471,5 +471,12 @@ describe("templating module", () => {
         ["@$", "name", "format"],
       ])
     })
+
+    it("optionally treats backslashes as placeholder escapes without changing the default", () => {
+      const input = "\\@name \\$value @name \uE000 \uE001"
+      const replace = (_type: string, name: string) => `[${name}]`
+      expect(tmpl.process_placeholders(input, replace, true)).to.be.equal("@name $value [name] \uE000 \uE001")
+      expect(tmpl.process_placeholders(input, replace)).to.be.equal("\\[name] \\[value] [name] \uE000 \uE001")
+    })
   })
 })

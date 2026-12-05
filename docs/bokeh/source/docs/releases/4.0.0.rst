@@ -38,6 +38,9 @@ New features
 * Added ``GlyphRenderer.add_labels()`` for text that follows the renderer's
   glyphs, including graph node and edge label helpers with optional upright path rotation
   and offsets along the local edge normal.
+* Added ``AxisLabel`` with ``GlyphRenderer.add_axis_labels()`` and
+  ``CrosshairTool.add_axis_labels()`` for persistent frame-edge labels and
+  transient coordinate readouts.
 * Added :class:`~bokeh.models.IndexedStackColorMapper` for ``ImageStack``
   glyphs. It color maps the 2D array selected by ``index`` with a
   ``slice_color_mapper``, scanning just that array or, with

@@ -7,6 +7,17 @@ import * as p from "core/properties"
 import {Nullable} from "core/kinds"
 import type {VisualUniforms} from "core/visuals/visual"
 import {Indices} from "core/types"
+import type {GlyphRendererView} from "./glyph_renderer"
+
+export function selected_attachment_indices(parent: GlyphRendererView, rows: number[] | null, indices: Int32Array): Int32Array {
+  if (rows == null) {
+    return indices
+  }
+  // Connected glyphs and LOD passes may bypass the renderer's attachment masks.
+  const allowed = new Set(rows)
+  const {indices_array} = parent.model.view
+  return indices.filter((i) => allowed.has(indices_array[i]))
+}
 
 export abstract class RowAttachmentView extends GlyphAttachmentView {
   declare model: RowAttachment
@@ -44,14 +55,7 @@ export abstract class RowAttachmentView extends GlyphAttachmentView {
   }
 
   protected selected_indices(indices: Int32Array): Int32Array {
-    const {rows} = this.model
-    if (rows == null) {
-      return indices
-    }
-    // Connected glyphs and LOD passes may bypass the renderer's attachment masks.
-    const allowed = new Set(rows)
-    const {indices_array} = this.parent.model.view
-    return indices.filter((i) => allowed.has(indices_array[i]))
+    return selected_attachment_indices(this.parent, this.model.rows, indices)
   }
 
   protected set_visuals(source: IndexedDataSource, ...visuals: VisualUniforms[]): void {

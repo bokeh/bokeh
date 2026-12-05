@@ -165,6 +165,124 @@ With centered text anchors, they measure distance to the label center, not
 minimum clearance between the text box and the curve. See
 :ref:`ug_topics_graph_edge_labels` for examples.
 
+.. _ug_basic_annotations_axis_labels:
+
+Axis labels and crosshair readouts
+----------------------------------
+
+An :class:`~bokeh.models.GlyphAxisLabel` displays text from a glyph anchor on an
+axis rule or frame edge. Create one with
+:meth:`~bokeh.models.GlyphRenderer.add_axis_labels`. For a transient cursor
+readout, :meth:`~bokeh.models.CrosshairTool.add_axis_labels` returns a
+:class:`~bokeh.models.CrosshairAxisLabel`. Both helpers return a model that
+you can update later.
+
+Set ``axis`` to target an axis rule, including one with a fixed location or an
+extra range. Set ``side`` to ``"left"``, ``"right"``, ``"above"``, or
+``"below"`` to target a frame edge. These options are mutually exclusive.
+An explicit axis supplies its scale and tick formatter. A frame side uses the
+renderer coordinate range and a matching axis formatter when available.
+
+The ``template`` property of either model uses a plain-text subset of the
+:ref:`HoverTool field syntax <ug_interaction_tools_formatting_tooltip_fields>`,
+with ``$value`` for the projected coordinate:
+
+.. list-table::
+    :header-rows: 1
+    :widths: 23 52 25
+
+    * - Template syntax
+      - Meaning
+      - Example
+    * - Literal text
+      - Prints exactly as written.
+      - ``"Peak"``
+    * - ``@field``
+      - Reads a column from the attached renderer's data source at the anchor's source row.
+      - ``@series``
+    * - ``@{field name}``
+      - Reads a source column whose name contains spaces.
+      - ``@{series name}``
+    * - ``$value``
+      - Uses the projected coordinate. Without a format, it uses the target axis formatter.
+      - ``$value``
+    * - ``{format}``
+      - Appends a format to a placeholder. Map that placeholder to ``"numeral"``, ``"datetime"``, or ``"printf"`` in ``formatters`` when needed.
+      - ``$value{%F}``
+    * - ``\@`` or ``\$``
+      - Prints a placeholder-like character literally.
+      - ``r"\@name"``
+
+For a date readout, use ``template="$value{%F}"`` with
+``formatters={"$value": "datetime"}``.
+Each renderer anchor retains its source row. For a path position on a single
+``Line``, the nearest source vertex provides that row. ``rows`` filters those
+source rows. If it excludes the vertex nearest a fractional anchor, that
+anchor has no label.
+Interpolated content remains text rather than HTML.
+
+.. note::
+
+    Crosshair readouts have no renderer source row. Their templates can use
+    ``$value``, but cannot use ``@field`` or ``@{field name}``.
+
+Style either helper's returned model with the usual text properties, such as
+``text_font_size``, ``text_font_style``, ``text_color``, and ``text_alpha``.
+For source-backed colors, pass a column name such as ``color="color"``. You
+can also reuse a glyph's color spec, for example
+``color=line.glyph.line_color``.
+``background_fill_color``, ``background_fill_alpha``, and ``padding`` control
+the text box. Crosshair readouts use a dark fill and light text by default.
+You can update these properties on the returned model after display.
+
+.. _ug_basic_annotations_axis_labels_line_ends:
+
+Labels at line ends
+~~~~~~~~~~~~~~~~~~~
+
+The ``at`` and ``rows`` options select host anchors and source rows. Multi-line,
+segment, arc, and Bézier paths accept named endpoints, fractions of mapped path
+length, lists of fractions, and a source field containing a list per row.
+Persistent labels reserve space at the targeted frame side. Set
+``avoid_overlap=True`` to move colliding boxes from the same GlyphAxisLabel along
+that edge. A label with no free position is hidden. The projected coordinate
+and displayed value stay fixed. Each visible anchor creates a text box, so use
+``rows`` to limit labels on large sources.
+
+.. bokeh-plot:: __REPO__/examples/basic/annotations/axis_labels_line_ends.py
+    :source-position: above
+
+.. _ug_basic_annotations_axis_labels_paths:
+
+Labels at path attachments
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+An axis label can follow any supported path attachment, including a point
+between the endpoints. On a single ``Line``, a fraction measures position along
+the whole rendered path. Give a path marking, an attached text label, and an
+axis label the same ``at`` value to keep them at one point as the line changes.
+The example uses ``at=0.5`` for the midpoint. The renderer helper defaults to
+the line end when ``at`` is omitted.
+
+.. bokeh-plot:: __REPO__/examples/basic/annotations/axis_labels_midpoint.py
+    :source-position: above
+
+.. _ug_basic_annotations_axis_labels_crosshair:
+
+Crosshair readouts
+~~~~~~~~~~~~~~~~~~
+
+A crosshair supplies its coordinate automatically, so it does not accept
+``at``, ``rows``, or source fields. Its labels sit in the axis area by default.
+Set ``inside=True`` to place a text box just inside the frame instead. Set an
+individual readout's ``visible`` property to control it from code. The
+crosshair toolbar menu changes ``show_axis_labels`` to show or hide all its
+readouts together. Individual ``CrosshairAxisLabel.visible`` settings remain
+independent. Visible readouts are included in plot exports.
+
+.. bokeh-plot:: __REPO__/examples/basic/annotations/axis_labels_crosshair.py
+    :source-position: above
+
 .. _ug_basic_annotations_titles:
 
 Titles

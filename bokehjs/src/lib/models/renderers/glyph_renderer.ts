@@ -1,8 +1,9 @@
+import {is_path_node} from "../graphics/path_placement"
 import type {PathNode} from "../graphics/path_placement"
 import {RendererView} from "./renderer"
 import {DataRenderer, DataRendererView} from "./data_renderer"
 import type {LegendEntry} from "../annotations/legend"
-import {LineView} from "../glyphs/line"
+import {Line, LineView} from "../glyphs/line"
 import {StepView} from "../glyphs/step"
 import {PatchView} from "../glyphs/patch"
 import {HAreaStepView} from "../glyphs/harea_step"
@@ -28,6 +29,8 @@ import type {ChildView} from "core/build_views"
 import {build_view, build_views, remove_views} from "core/build_views"
 import {GlyphAttachment} from "./glyph_attachment"
 import {AttachedLabels} from "./attached_labels"
+import {GlyphAxisLabel} from "./axis_label"
+import {AttachmentAnchor} from "../common/kinds"
 import type {RowAttachment} from "./row_attachment"
 import {attachment_anchor, supports_attachments} from "./attachment_anchor"
 import type {RowAttachmentHost} from "./attachment_anchor"
@@ -628,6 +631,14 @@ export class GlyphRendererView extends DataRendererView {
     }
   }
 
+  override paint_export_overlay(ctx: Context2d): void {
+    if (this.displayed && this.is_renderable) {
+      for (const attachment of this._attachments.values()) {
+        attachment.paint_export_overlay(ctx)
+      }
+    }
+  }
+
   protected _paint(ctx: Context2d): void {
     const {has_webgl} = this
 
@@ -794,6 +805,10 @@ export class GlyphRendererView extends DataRendererView {
     }
 
     ctx.restore()
+
+    for (const attachment of this._attachments.values()) {
+      attachment.finish_paint()
+    }
   }
 
   get_reference_point(field: string | null, value?: unknown): number {
@@ -936,8 +951,7 @@ export class GlyphRenderer<
       throw new Error("inset requires at='start' or at='end'")
     }
     const positions = isNumber(at) ? [at] : at
-    if (positions !== "start" && positions !== "middle" && positions !== "end" &&
-        !isArrayable(positions) && !(isField(positions) && isString(positions.field))) {
+    if (!is_path_node(positions) && !isArrayable(positions) && !(isField(positions) && isString(positions.field))) {
       throw new Error("at must be 'start', 'middle', 'end', a fraction, a sequence of fractions, or a field spec")
     }
     const path_marking = PathPlacement.create({
@@ -955,6 +969,28 @@ export class GlyphRenderer<
       options: Partial<Omit<AttachedLabels.Attrs, "text">> = {}): AttachedLabels {
     const labels = AttachedLabels.create({...options, text: isString(text) ? {field: text} : text})
     return this._add_row_attachment("add_labels", labels)
+  }
+
+  add_axis_labels(this: RowAttachmentRenderer, attrs: Partial<GlyphAxisLabel.Attrs> = {}): GlyphAxisLabel {
+    const {glyph} = this
+    if (!supports_attachments(glyph)) {
+      throw new Error("add_axis_labels() does not support this glyph")
+    }
+    const at = attrs.at ?? (glyph instanceof Line ? "end" : "auto")
+    const label = GlyphAxisLabel.create({...attrs, at})
+    if (label.axis != null && label.side != null) {
+      throw new Error("axis and side are mutually exclusive")
+    }
+    const vectorized = isArrayable(at) || isField(at)
+    if (vectorized) {
+      if (!supports_path_marking(glyph) || glyph instanceof Line && isField(at)) {
+        throw new Error(`add_axis_labels() does not support at=${at} for ${glyph.type}`)
+      }
+    } else if (!AttachmentAnchor.valid(at) || attachment_anchor(glyph, at) == null) {
+      throw new Error(`add_axis_labels() does not support at=${at} for ${glyph.type}`)
+    }
+    this.attachments = [...this.attachments, label]
+    return label
   }
 
   private _add_row_attachment<T extends RowAttachment>(operation: string, attachment: T): T {

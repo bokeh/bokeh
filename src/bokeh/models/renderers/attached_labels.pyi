@@ -8,12 +8,21 @@ from typing import Literal, Sequence, Unpack
 
 from ..._specs import NullStringSpec, NumberSpec
 from ..._types import Color
-from ...core.enums import AnchorType, TextOrientationType
-from ...core.property_mixins import TextProps, TextPropsInit
+from ...core.enums import (
+    AnchorType,
+    Enumeration,
+    TextOrientationType,
+)
+from ...core.property_mixins import (
+    TextProps,
+    TextPropsInit,
+)
 from ...model.model import ModelInit
 from ._glyph_attachment import GlyphAttachment
 
 __all__ = ("AttachedLabels",)
+
+AttachmentAnchor: Enumeration[str]
 
 type AttachmentAnchorType = float | AnchorType | Literal["auto", "start", "middle", "end"]
 
