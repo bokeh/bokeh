@@ -27,7 +27,7 @@ from typing import TYPE_CHECKING, Any, Literal
 
 import numpy as np
 
-from bokeh.core.property.vectorization import Field
+from bokeh.core.property.vectorization import Expr, Field, Value
 
 from ...core.enums import Anchor
 from ...core.property.auto import Auto
@@ -45,7 +45,17 @@ from ...core.validation.errors import (
 )
 from ..filters import AllIndices
 from ..glyph import ConnectedXYGlyph, Glyph, SupportsPathMarking, XYGlyph
-from ..glyphs import Arc, Bezier, HBar, LRTBGlyph, MultiLine, Segment, VBar
+from ..glyphs import (
+    AnnularWedge,
+    Arc,
+    Bezier,
+    HBar,
+    LRTBGlyph,
+    MultiLine,
+    Segment,
+    VBar,
+    Wedge,
+)
 from ..graphics import Marking, PathPlacement
 from ..sources import (
     ColumnDataSource,
@@ -238,7 +248,8 @@ class GlyphRenderer(DataRenderer):
         """ Attach text from a source column or a literal wrapped in ``value()``.
 
         Use ``rows`` to limit labels to particular source rows and ``at`` to
-        choose a host anchor. Offsets are measured in screen pixels. See
+        choose a host anchor. Offsets use screen pixels by default and also
+        accept data units. See
         :ref:`ug_basic_annotations_attached_options` for the complete options
         table, including normal offsets and path rotation, and
         :ref:`ug_topics_graph_edge_labels` for graph label examples.
@@ -256,12 +267,19 @@ class GlyphRenderer(DataRenderer):
         allowed: tuple[str, ...] = ("auto", "middle", *Anchor) if isinstance(glyph, LRTBGlyph) else (
             "auto", "middle", "center", "center_center",
         )
-        if isinstance(glyph, (HBar, VBar, MultiLine, Segment, Bezier, Arc)):
+        if isinstance(glyph, (HBar, VBar, MultiLine, Segment, Bezier, Arc, Wedge, AnnularWedge)):
             allowed += ("start", "end")
 
-        fractional = isinstance(attachment.at, (int, float)) and not isinstance(attachment.at, bool)
-        if not (fractional and isinstance(glyph, (MultiLine, Segment, Bezier, Arc))) and attachment.at not in allowed:
-            raise ValueError(f"{operation}() does not support at={attachment.at!r} for {glyph_name}.")
+        path = isinstance(glyph, (MultiLine, Segment, Bezier, Arc, Wedge, AnnularWedge))
+        at = attachment.at
+        if isinstance(at, (Field, Expr)):
+            if not path:
+                raise ValueError(f"{operation}() does not support at={at!r} for {glyph_name}.")
+        else:
+            at = at.value if isinstance(at, Value) else at
+            fractional = isinstance(at, (int, float)) and not isinstance(at, bool)
+            if not (fractional and path) and at not in allowed:
+                raise ValueError(f"{operation}() does not support at={at!r} for {glyph_name}.")
 
         self.attachments.append(attachment)
 

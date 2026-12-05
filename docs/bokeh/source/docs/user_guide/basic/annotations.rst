@@ -20,11 +20,12 @@ By default, labels use the value end of a bar, the midpoint of a path,
 or the position of the source row. On Line, Step, and Patch
 glyphs, each row corresponds to a vertex. Set ``at`` to choose a different
 anchor, such as ``"top_right"`` on a bar or ``"end"`` on a segment. Segments,
-multi-lines, arcs and Bézier curves also accept a fraction between 0 and 1,
+multi-lines, arcs, wedges, annular wedges and Bézier curves also accept a fraction between 0 and 1,
 measured along the mapped screen path. Use
-``x_offset`` and ``y_offset`` to position text in
-screen pixels, positive to the right and up. For segment, multi-line, arc and Bézier
-paths, ``normal_offset`` moves text perpendicular to the local path direction.
+``x_offset`` and ``y_offset`` to position text. They use screen pixels by
+default, positive to the right and up. For segment, multi-line, arc, wedge,
+annular wedge and Bézier paths, ``normal_offset`` moves text perpendicular to
+the local path direction. All three offsets also accept data units.
 ``rows`` selects source row
 indices. Filtering the renderer also hides the corresponding labels. The helper
 checks that the glyph supports the requested anchor when you call it.
@@ -62,22 +63,22 @@ later.
       - Source column name, or literal text wrapped in ``value()``. Null and empty entries are skipped.
     * - ``at``
       - ``"auto"``
-      - Host anchor. Bars use their value end, points their source position, and paths their screen-space midpoint. See placement details below.
+      - Host anchor. Bars use their value end, points their source position, and paths their screen-space midpoint. Use ``field()`` for per-row path fractions. See placement details below.
     * - ``rows``
       - ``None``
       - Source row indices to label. By default all rows in the filtered renderer view are eligible.
     * - ``x_offset``
       - ``0``
-      - Screen-pixel offset, positive right.
+      - Horizontal offset. Screen pixels by default, positive right. Data units follow the x scale.
     * - ``y_offset``
       - ``0``
-      - Screen-pixel offset, positive up.
+      - Vertical offset. Screen pixels by default, positive up. Data units follow the y scale.
     * - ``normal_offset``
       - ``0``
-      - Screen-pixel offset perpendicular to a Segment, MultiLine, Arc or Bézier path. Positive is left of the directed path from start to end, negative is right. Added to x/y offsets and ignored on other glyphs.
+      - Offset to the left of the directed path. Screen pixels by default. Data units measure distance in x/y data coordinates. Ignored on glyphs without a path tangent.
     * - ``orientation``
       - ``"screen"``
-      - ``"screen"`` keeps text horizontal. ``"path"`` follows the local tangent on Segment, MultiLine, Arc and Bézier paths. Other glyphs remain horizontal.
+      - ``"screen"`` keeps text horizontal. ``"path"`` follows the local tangent on Segment, MultiLine, Arc, Wedge, AnnularWedge and Bézier paths. Use ``field()`` for per-row orientation. Other glyphs remain horizontal.
     * - ``keep_upright``
       - ``True``
       - Flip path-oriented text when necessary to avoid upside-down labels. Does not change the normal-offset direction.
@@ -134,16 +135,34 @@ later.
       - Synchronize browser-side model changes with a Bokeh server.
 
 The three offsets and the text style properties support source-backed values.
-Use explicit ``field()`` or ``value()`` specifications when needed to distinguish
-column names from literals.
+Set ``x_offset_units``, ``y_offset_units`` or ``normal_offset_units`` to
+``"data"`` to change an offset's units. Screen units remain the default.
+Data-unit x and y offsets add to the inverse-mapped anchor coordinates before
+the scales map them back to the screen. Positive data offsets follow the data
+axes, including reversed axes. A data-unit normal offset has Euclidean length
+in x/y data coordinates. Its direction comes from inverse-mapping a one-pixel
+screen normal at the anchor. On nonlinear scales, the full data displacement
+is mapped back through the scales. Data offsets are combined before any
+screen-pixel offsets are added. Data-unit offsets require numeric axes.
+
+``at`` and ``orientation`` also accept ``field()`` specifications. A placement
+field on a path glyph supplies fractions from 0 to 1. Other values skip that
+row. An orientation field supplies ``"screen"`` or ``"path"``. Null or unknown
+orientations also skip the row. Named scalar anchors and
+orientations remain literal values. Use explicit ``field()`` or ``value()``
+specifications when needed to distinguish column names from literals.
 
 Bars and quads accept side and corner anchors, such as ``"top"``,
 ``"center_left"`` and ``"top_right"``. Bars also accept ``"start"``,
-``"middle"`` and ``"end"``. Segment, MultiLine, Arc and Bézier paths accept those
+``"middle"`` and ``"end"``. Segment, MultiLine, Arc, Wedge, AnnularWedge and Bézier paths accept those
 three positions or a fraction from 0 to 1 measured along the mapped screen
-path, rather than the Bézier parameter. ``add_edge_labels()`` defaults to
-``at="middle"``. Other XY glyphs use their source row position and accept
+path. For Bézier paths, this measures path length rather than the curve
+parameter. ``add_edge_labels()`` defaults to ``at="middle"``. Other XY glyphs use their source row position and accept
 ``"auto"``, ``"middle"``, ``"center"`` and ``"center_center"``.
+
+Wedge and AnnularWedge path placement follows the outer circular boundary.
+``"middle"`` and fractional positions use that boundary. ``"center"`` keeps
+the interior anchor, and ``"auto"`` retains the default interior placement.
 
 Arc placement follows the rendered sweep, including its direction and wrapping
 across a full turn. Fractions measure distance along the circular arc, and

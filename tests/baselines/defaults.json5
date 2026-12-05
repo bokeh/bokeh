@@ -6195,7 +6195,10 @@
       type: "value",
       value: "middle",
     },
-    orientation: "screen",
+    orientation: {
+      type: "value",
+      value: "screen",
+    },
     keep_upright: true,
     text: {
       type: "value",
@@ -6221,7 +6224,10 @@
     __extends__: "GlyphAttachment",
     rows: null,
     visible: true,
-    at: "auto",
+    at: {
+      type: "value",
+      value: "auto",
+    },
   },
   ContourRenderer: {
     __extends__: "DataRenderer",

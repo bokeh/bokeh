@@ -7,7 +7,9 @@ import {LRTB, LRTBView} from "../glyphs/lrtb"
 import {XYGlyph, XYGlyphView} from "../glyphs/xy_glyph"
 import {Segment, SegmentView} from "../glyphs/segment"
 import {MultiLine, MultiLineView} from "../glyphs/multi_line"
-import {Arc, ArcView} from "../glyphs/arc"
+import {Arc, ArcView, point_on_arc} from "../glyphs/arc"
+import {Wedge, WedgeView} from "../glyphs/wedge"
+import {AnnularWedge, AnnularWedgeView} from "../glyphs/annular_wedge"
 import {Bezier, BezierView} from "../glyphs/bezier"
 import {path_length, point_on_path} from "../glyphs/marked_path"
 import type {Glyph, GlyphView} from "../glyphs/glyph"
@@ -27,7 +29,8 @@ export function attachment_anchor(glyph: Glyph, at: AttachmentAnchor): ResolvedA
   if (!supports_attachments(glyph)) {
     return null
   }
-  const path = glyph instanceof Segment || glyph instanceof MultiLine || glyph instanceof Bezier || glyph instanceof Arc
+  const wedge = glyph instanceof Wedge || glyph instanceof AnnularWedge
+  const path = glyph instanceof Segment || glyph instanceof MultiLine || glyph instanceof Bezier || glyph instanceof Arc || wedge
   if (isNumber(at)) {
     return Number.isFinite(at) && at >= 0 && at <= 1 && path ? at : null
   }
@@ -36,6 +39,7 @@ export function attachment_anchor(glyph: Glyph, at: AttachmentAnchor): ResolvedA
     case "auto":
       return bar ? "end" : "center"
     case "middle":
+      return wedge ? 0.5 : "center"
     case "center_center":
     case "center":
       return "center"
@@ -56,6 +60,16 @@ export function attachment_anchor(glyph: Glyph, at: AttachmentAnchor): ResolvedA
   }
 }
 
+function wedge_boundary_anchor(glyph: WedgeView | AnnularWedgeView, i: number, fraction: number):
+    (XY & {angle: number}) | null {
+  const x = glyph.sx[i]
+  const y = glyph.sy[i]
+  const radius = glyph instanceof WedgeView ? glyph.sradius[i] : glyph.souter_radius[i]
+  const start = glyph.start_angle.get(i)
+  const end = glyph.end_angle.get(i)
+  return point_on_arc(x, y, radius, start, end, glyph.model.direction == "anticlock", fraction)
+}
+
 export function resolve_anchor(glyph: GlyphView, i: number, at: ResolvedAnchor): (XY & {angle?: number}) | null {
   const point = (() => {
     // Rectangle edges are clamped for painting. Keep labels at the actual value endpoints.
@@ -70,6 +84,12 @@ export function resolve_anchor(glyph: GlyphView, i: number, at: ResolvedAnchor):
     if (glyph instanceof ArcView) {
       const fraction = isNumber(at) ? at : at == "start" ? 0 : at == "end" ? 1 : 0.5
       return glyph.point_on_path(i, fraction)
+    }
+    if (glyph instanceof WedgeView || glyph instanceof AnnularWedgeView) {
+      if (isNumber(at) || at == "start" || at == "end") {
+        const fraction = isNumber(at) ? at : at == "start" ? 0 : 1
+        return wedge_boundary_anchor(glyph, i, fraction)
+      }
     }
     if (glyph instanceof SegmentView || glyph instanceof MultiLineView || glyph instanceof BezierView) {
       const path = glyph.screen_path(i)

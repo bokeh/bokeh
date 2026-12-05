@@ -7,23 +7,64 @@
 
 from __future__ import annotations
 
+from typing import Any
+
+from ...core import enums
 from ...core.enums import Anchor, TextOrientation, enumeration
 from ...core.has_props import abstract
 from ...core.property.color import Color
 from ...core.property.container import List, Seq
-from ...core.property.dataspec import NullStringSpec, NumberSpec
+from ...core.property.dataspec import DataSpec, NullStringSpec, NumberSpec
 from ...core.property.either import Either
 from ...core.property.enum import Enum
+from ...core.property.exceptions import ValidationError
 from ...core.property.nullable import Nullable
 from ...core.property.numeric import NonNegative, Percent
 from ...core.property.override import Override
 from ...core.property.primitive import Bool, Float, Int
+from ...core.property.vectorization import Value
+from ...core.property_aliases import SpatialUnits
 from ...core.property_mixins import TextProps
+from ...util.dataclasses import Unspecified
 from ._glyph_attachment import GlyphAttachment
 
 __all__ = ("AttachedLabels",)
 
 AttachmentAnchor = enumeration("auto", "start", "middle", "end", *Anchor)
+
+
+class NamedSpec(DataSpec):
+    def transform(self, value: Any) -> Any:
+        result = super().transform(value)
+        if (isinstance(result, Value) and isinstance(result.value, str) and
+                result.transform is Unspecified and result.units is Unspecified):
+            return result.value
+        return result
+
+
+class AttachmentAnchorSpec(NamedSpec):
+    def __init__(self, *, default: str = "auto", help: str | None = None) -> None:
+        super().__init__(Either(Enum(AttachmentAnchor), Percent), default=default, help=help)
+
+    def validate(self, value: Any, detail: bool = True) -> None:
+        if isinstance(value, str) and value not in AttachmentAnchor:
+            raise ValidationError(f"unknown attachment anchor {value!r}. Use field({value!r}) for a source column")
+        super().validate(value, detail)
+
+
+class TextOrientationSpec(NamedSpec):
+    def __init__(self, *, default: str = "screen", help: str | None = None) -> None:
+        super().__init__(Enum(TextOrientation), default=default, help=help)
+
+    def validate(self, value: Any, detail: bool = True) -> None:
+        if isinstance(value, str) and not self.value_type.is_valid(value):
+            raise ValidationError(f"unknown label orientation {value!r}. Use field({value!r}) for a source column")
+        super().validate(value, detail)
+
+
+class SignedOffsetSpec(NumberSpec):
+    _units_alias = "SpatialUnits"
+    _units_enum = enums.SpatialUnits
 
 
 @abstract
@@ -37,23 +78,26 @@ class RowAttachment(GlyphAttachment):
 
     visible = Bool(default=True, help="Whether to draw this attachment.")
 
-    at = Either(Enum(AttachmentAnchor), Percent, default="auto", help="""
+    at = AttachmentAnchorSpec(help="""
     Anchor on the host glyph. By default, use the end of a bar, the midpoint
     of a path, or the point at the source row. On Line, Step,
     and Patch glyphs, each source row is a vertex. Bars and quads also accept
     screen-side and corner names.
-    Bars, segments, multi-lines, arcs and Bézier curves accept start, middle and end.
-    Segments, multi-lines, arcs and Bézier curves also accept a fraction from 0 to 1
-    measured along the mapped screen path.
+    Bars, segments, multi-lines, arcs, wedges, annular wedges and Bézier curves
+    accept start, middle and end. Paths also accept a fraction from 0 to 1
+    measured along the mapped screen path. Wedges and annular wedges use their
+    outer circular boundary for path placement. Use ``field()`` to take path
+    fractions from a source column. Rows with null or invalid fractions are skipped.
     """)
 
 
 class AttachedLabels(RowAttachment, TextProps):
     """ Labels anchored to rows of a glyph renderer. """
 
-    orientation = Enum(TextOrientation, default="screen", help="""
+    orientation = TextOrientationSpec(help="""
     Keep text horizontal or follow the local tangent of a segment, multi-line,
-    arc or Bézier path. Other glyphs use horizontal text.
+    arc, wedge, annular wedge or Bézier path. Other glyphs use horizontal text.
+    Use ``field()`` for per-row orientations. Null or invalid values skip the row.
     """)
 
     keep_upright = Bool(default=True, help="""
@@ -65,17 +109,23 @@ class AttachedLabels(RowAttachment, TextProps):
     literal text. Empty or null entries are skipped.
     """)
 
-    x_offset = NumberSpec(default=0, help="Horizontal offset in pixels, positive to the right.")
+    x_offset = SignedOffsetSpec(default=0, help="Horizontal offset in screen pixels or data units.")
+    x_offset_units = SpatialUnits(default="screen")
 
-    y_offset = NumberSpec(default=0, help="Vertical offset in pixels, positive upwards.")
+    y_offset = SignedOffsetSpec(default=0, help="Vertical offset in screen pixels or data units.")
+    y_offset_units = SpatialUnits(default="screen")
 
-    normal_offset = NumberSpec(default=0, help="""
-    Offset from a segment, multi-line, arc or Bézier path along its local normal,
-    in screen pixels. Positive values move to the left of the directed path
-    from start to end. Negative values move to its right. This is independent
-    of text orientation and keep_upright, and is added to x_offset and y_offset.
-    It has no effect on glyphs without a path tangent.
+    normal_offset = SignedOffsetSpec(default=0, help="""
+    Offset from a path along its local screen normal. Positive values move to
+    the left of the directed path from start to end. Screen units measure pixels.
+    Data units measure Euclidean distance in x/y data coordinates at the anchor.
+    The direction is obtained by inverse-mapping a one-pixel screen normal.
+    Nonlinear scales map the full data displacement. Offsets are combined in
+    data coordinates before screen-pixel offsets are added. This is independent
+    of text orientation and keep_upright. It has no effect on glyphs without
+    a path tangent.
     """)
+    normal_offset_units = SpatialUnits(default="screen")
 
     background_fill_color = Nullable(Color, help="Color of the label background.")
 

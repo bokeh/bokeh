@@ -27,6 +27,20 @@ import {isNumber} from "core/util/types"
 
 const {PI, abs, acos, atan2, ceil, cos, hypot, max, min, sin} = Math
 
+export function point_on_arc(x: number, y: number, radius: number, start: number, end: number,
+    anticlock: boolean, fraction: number): {x: number, y: number, angle: number} | null {
+  if (radius < 0 || !isFinite(x + y + radius + start + end)) {
+    return null
+  }
+  const angle = start + fraction*arc_sweep(start, end, anticlock)
+  const direction = anticlock ? -1 : 1
+  return {
+    x: x + radius*cos(angle),
+    y: y + radius*sin(angle),
+    angle: atan2(direction*cos(angle), -direction*sin(angle)),
+  }
+}
+
 export interface ArcView extends Arc.Data {}
 
 export class ArcView extends XYGlyphView {
@@ -118,22 +132,8 @@ export class ArcView extends XYGlyphView {
   }
 
   point_on_path(i: number, fraction: number): {x: number, y: number, angle: number} | null {
-    const radius = this.sradius[i]
-    const start = this.start_angle.get(i)
-    const end = this.end_angle.get(i)
-    const x = this.sx[i]
-    const y = this.sy[i]
-    if (radius < 0 || !isFinite(x + y + radius + start + end)) {
-      return null
-    }
-    const anticlock = this.model.direction == "anticlock"
-    const angle = start + fraction*arc_sweep(start, end, anticlock)
-    const direction = anticlock ? -1 : 1
-    return {
-      x: x + radius*cos(angle),
-      y: y + radius*sin(angle),
-      angle: atan2(direction*cos(angle), -direction*sin(angle)),
-    }
+    return point_on_arc(this.sx[i], this.sy[i], this.sradius[i], this.start_angle.get(i),
+      this.end_angle.get(i), this.model.direction == "anticlock", fraction)
   }
 
   protected override _index_data(index: SpatialIndex): void {
