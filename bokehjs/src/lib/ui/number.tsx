@@ -20,6 +20,12 @@ const float_regex = /^[-+]?\d*\.?\d*(?:(?:\d|\d.)[eE][-+]?)*\d*$/
  */
 export type NumberBounds = "clamp" | "reject"
 
+/**
+ * When the mouse wheel changes the value: only when the control is focused,
+ * also when it's hovered over, or never.
+ */
+export type WheelPolicy = "focused" | "hover" | "none"
+
 export type NumberControlProps = {
   value: number | null
   on_change: (value: number | null) => void
@@ -43,6 +49,8 @@ export type NumberControlProps = {
    * or carrying over to other values (like minutes to hours).
    */
   on_step?: (delta: number) => void
+  /** When the mouse wheel steps the value (`"focused"` by default). */
+  wheel?: WheelPolicy
   /** How long (in ms) after the last wheel event a change is committed. */
   wheel_wait?: number
   /**
@@ -268,14 +276,14 @@ export class NumberControl extends Component<NumberControlProps> {
     this.props.on_key_up?.(event)
   }
 
-  protected _on_wheel = (event: TargetedEvent<HTMLInputElement, WheelEvent>): void => {
-    const {step, wheel_wait = 100} = this.props
-    if (step == null) {
+  protected _on_wheel = (event: TargetedEvent<HTMLElement, WheelEvent>): void => {
+    const {step, wheel = "focused", wheel_wait = 100, disabled = false} = this.props
+    if (step == null || wheel == "none" || disabled || event.deltaY == 0) {
       return
     }
-    const input_el = event.currentTarget
-    const root = input_el.getRootNode() as Document | ShadowRoot
-    if (root.activeElement === input_el) {
+    const input_el = this._input_el
+    const root = input_el?.getRootNode() as Document | ShadowRoot | undefined
+    if (wheel == "hover" || (input_el != null && root?.activeElement === input_el)) {
       event.preventDefault()
       this.props.on_begin?.()
       this.increment(event.deltaY > 0 ? -step : step)
@@ -357,7 +365,7 @@ export class NumberControl extends Component<NumberControlProps> {
         placeholder={placeholder}
         onKeyDown={this._on_key_down}
         onKeyUp={this._on_key_up}
-        onWheel={this._on_wheel}
+        onWheel={framed ? undefined : this._on_wheel}
         onChange={this._on_change}
         onInput={this._on_input}
         onFocusOut={this._on_focus_out}
@@ -370,7 +378,8 @@ export class NumberControl extends Component<NumberControlProps> {
       </div>
     ) : null
     if (framed) {
-      return <div class={cls(number_css.number, disabled ? number_css.disabled : null)}>{input}{buttons}</div>
+      // the whole frame handles the wheel, including step buttons
+      return <div class={cls(number_css.number, disabled ? number_css.disabled : null)} onWheel={this._on_wheel}>{input}{buttons}</div>
     } else {
       return <>{input}{buttons}</>
     }
