@@ -12,7 +12,6 @@
 
   font-size: var(--font-size);
   color: var(--inherit-color);
-  background-color: var(--background-color);
   .no-user-select();
 }
 
@@ -23,10 +22,20 @@
   justify-content: space-between;
 }
 
-.bk-month {
+.bk-month-year {
   flex: 1;
-  text-align: center;
-  font-weight: bold;
+  display: flex;
+  flex-direction: row;
+  // the month's button and the year's input box have the same height
+  align-items: stretch;
+  justify-content: center;
+  gap: 4px;
+}
+
+.bk-year {
+  display: flex;
+  // 4 digits of a year
+  --number-width: calc(4ch + 16px);
 }
 
 .bk-nav {
@@ -205,75 +214,6 @@
 
   font-size: var(--font-size);
   color: var(--inherit-color);
-  background-color: var(--background-color);
-}
-
-// A field with stacked step buttons, like a spinner.
-.bk-field {
-  display: flex;
-  flex-direction: row;
-  align-items: stretch;
-  height: 36px;
-  border: var(--border);
-  border-radius: var(--border-radius);
-
-  &:focus-within {
-    border-color: var(--input-focus-border-color);
-  }
-}
-
-.bk-value {
-  width: 2.5em;
-  padding: 0;
-  border: 0;
-  background-color: transparent;
-  color: inherit;
-  font: inherit;
-  font-size: 1.1em;
-  text-align: center;
-
-  &:focus {
-    outline: 0;
-  }
-}
-
-.bk-steps {
-  display: flex;
-  flex-direction: column;
-  border-left: var(--border);
-}
-
-.bk-step {
-  flex: 1 1 0;
-  width: 20px;
-  padding: 0;
-  border: 0;
-  background-color: transparent;
-  cursor: pointer;
-
-  &::before {
-    content: "";
-    display: block;
-    width: 10px;
-    height: 10px;
-    margin: auto;
-  }
-
-  &:hover:not(:disabled) {
-    background-color: var(--surface-background-color);
-  }
-
-  &:disabled {
-    cursor: not-allowed;
-  }
-}
-
-.bk-up::before {
-  .icon-mask(var(--bokeh-icon-chevron-up), var(--inherit-color));
-}
-
-.bk-down::before {
-  .icon-mask(var(--bokeh-icon-chevron-down), var(--inherit-color));
 }
 
 .bk-separator {
@@ -282,7 +222,8 @@
 }
 
 .bk-meridiem {
-  height: 36px;
+  // as tall as fields
+  align-self: stretch;
   min-width: 44px;
   border: var(--border);
   border-radius: var(--border-radius);
@@ -331,9 +272,5 @@
   width: max-content;
   border: var(--border);
   border-radius: var(--border-radius);
-}
-
-// Clip the controls' backgrounds to the rounded corners.
-.bk-pane, .bk-inline {
-  overflow: hidden;
+  background-color: var(--background-color);
 }

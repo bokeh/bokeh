@@ -1,0 +1,83 @@
+@import "../_mixins.less";
+
+// A framed number control, i.e. an input and stacked step buttons.
+.bk-number {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: stretch;
+  min-height: 36px;
+  border: var(--border);
+  border-radius: var(--border-radius);
+  background-color: var(--background-color);
+  color: var(--inherit-color);
+
+  &:focus-within {
+    border-color: var(--input-focus-border-color);
+  }
+
+  &.bk-disabled {
+    cursor: not-allowed;
+    opacity: 0.65;
+  }
+}
+
+.bk-number-input {
+  // can be adjusted by the container, e.g. to fit 4 digits
+  width: var(--number-width, 2.5em);
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background-color: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 1.1em;
+  text-align: center;
+
+  &:focus {
+    outline: 0;
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+  }
+}
+
+.bk-steps {
+  display: flex;
+  flex-direction: column;
+  border-left: var(--border);
+}
+
+.bk-step {
+  flex: 1 1 0;
+  width: 20px;
+  padding: 0;
+  border: 0;
+  background-color: transparent;
+  cursor: pointer;
+
+  &::before {
+    content: "";
+    display: block;
+    width: 10px;
+    height: 10px;
+    margin: auto;
+  }
+
+  &:hover:not(:disabled) {
+    background-color: var(--surface-background-color);
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+  }
+}
+
+.bk-up::before {
+  .icon-mask(var(--bokeh-icon-chevron-up), var(--inherit-color));
+}
+
+.bk-down::before {
+  .icon-mask(var(--bokeh-icon-chevron-down), var(--inherit-color));
+}
