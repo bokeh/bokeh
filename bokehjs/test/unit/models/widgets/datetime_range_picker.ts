@@ -19,7 +19,7 @@ describe("DatetimeRangePicker", () => {
   function rows(view: DatetimeRangePickerView): {label: string | null, fields: HTMLInputElement[]}[] {
     return [...view.shadow_el.querySelectorAll(".bk-time-row")].map((row) => ({
       label: row.querySelector(".bk-time-label")?.textContent ?? null,
-      fields: [...row.querySelectorAll<HTMLInputElement>("input.bk-value")],
+      fields: [...row.querySelectorAll<HTMLInputElement>("input.bk-number-input")],
     }))
   }
 
