@@ -7,8 +7,10 @@ import type {XYPlotView} from "./xy_plot_canvas"
 import type {Interval} from "core/types"
 import {logger} from "core/logging"
 import {clamp} from "core/util/math"
+import {LogScale, CompositeScale, LinearScale, CategoricalScale, LinearInterpolationScale} from "../scales"
+import type {Scale} from "../scales"
 
-const {abs, max, min} = Math
+const {abs, log, max, min} = Math
 
 export type RangeState = Map<Range, Interval>
 
@@ -346,12 +348,78 @@ export class RangeManager {
       return
     }
 
+    // Cancel the whole update if any range, after applying its constraints,
+    // would still exceed floating-point limits. This preserves aspect and focus.
+    const scales = this._source_scales()
+    for (const [rng, range_info] of range_state) {
+      if (this._exceeds_limits(rng, range_info, scales)) {
+        return
+      }
+    }
+
     for (const [rng, range_info] of range_state) {
       rng.have_updated_interactively = true
       if (rng.start != range_info.start || rng.end != range_info.end) {
         rng.setv(range_info)
       }
     }
+  }
+
+  // All scales that map from data space, including those of sub-coordinates
+  protected _source_scales(): Scale[] {
+    const scales: Scale[] = [...this.frame.x_scales.values(), ...this.frame.y_scales.values()]
+
+    for (const renderer of this.parent.model.data_renderers) {
+      if (renderer.coordinates == null) {
+        continue
+      }
+      const rv = this.parent.views.find_one(renderer)
+      if (rv == null) {
+        continue
+      }
+      const {x_scale, y_scale} = rv.coordinates
+      for (const scale of [x_scale, y_scale]) {
+        scales.push(scale instanceof CompositeScale ? scale.source_scale : scale)
+      }
+    }
+
+    return scales
+  }
+
+  protected _exceeds_limits(rng: Range, range_info: Interval, all_scales: Scale[]): boolean {
+    const MIN_NORMAL = 2.2250738585072014e-308
+    const MIN_PRECISION_STEPS = 1000
+    const scales = all_scales.filter((scale) => scale.source_range == rng)
+    const is_log = scales.some((scale) => scale instanceof LogScale)
+    const {start, end} = range_info
+
+    // Zooming in too far: the coefficients of a linear scale overflow
+    for (const scale of scales) {
+      if (scale instanceof LinearScale || scale instanceof CategoricalScale || scale instanceof LinearInterpolationScale) {
+        const {start: t0, end: t1} = scale.target_range
+        const is_finite = (s0: number, s1: number) => LinearScale.linear_compute(s0, s1, t0, t1).every((v) => isFinite(v))
+        if (is_finite(rng.start, rng.end) && !is_finite(start, end)) {
+          return true
+        }
+      }
+    }
+
+    // Zooming out too far: values underflow toward 0 on log scales
+    if (is_log && !(start >= MIN_NORMAL && end >= MIN_NORMAL)) {
+      return true
+    }
+
+    // Zooming out too far: values or the span (end/start for log) overflow
+    const span = (a: number, b: number) => abs(is_log ? log(b / a) : b - a)
+    const new_span = span(start, end)
+    if (!isFinite(start) || !isFinite(end) || !isFinite(new_span)) {
+      return true
+    }
+
+    // Zooming in too far: span is below what floating point can resolve
+    const transform = is_log ? log : (x: number) => x
+    const magnitude = max(abs(transform(start)), abs(transform(end)), is_log ? 1 : 0)
+    return new_span < span(rng.start, rng.end) && new_span < MIN_PRECISION_STEPS*Number.EPSILON*magnitude
   }
 
   protected _get_weight_to_constrain_interval(rng: Range, range_info: Interval): number {

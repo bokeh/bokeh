@@ -525,3 +525,4 @@ Bug fixes
   of the widget.
 * Fixed a ``Tooltip`` description of an input widget ignoring its ``target``
   when it was set after the widget was rendered.
+* Fixed plots getting stuck or breaking after extreme zooming in or out (:bokeh-pull:`15938`).
