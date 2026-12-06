@@ -41,7 +41,7 @@ source = ColumnDataSource(dict(
 p = polar_figure(
     title="Synthetic wind observations",
     width=620, height=530,
-    radial_range=Range1d(0, 16), coordinate_system=PolarMapping(zero_direction='north', direction='clock'),
+    radial_range=Range1d(0, 16), coordinate_system=PolarMapping(zero_angle='north', direction='clock'),
     tools="pan,wheel_zoom,box_select,lasso_select,tap,reset,save",
     active_scroll="wheel_zoom",
     background_fill_color="#fbfcfe",

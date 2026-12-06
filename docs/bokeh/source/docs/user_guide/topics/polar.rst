@@ -15,7 +15,7 @@ Bokeh properties:
     p.scatter(radius=[2, 4, 6], theta=[0, 45, 90], size=10)
 
 The default angular range is 0 to 360 degrees. Angle zero points east, and
-angles increase counterclockwise. Set ``zero_direction`` and ``direction``
+angles increase counterclockwise. Set ``zero_angle`` and ``direction``
 on the mapping to change these conventions. ``angle_units`` accepts
 ``"deg"``, ``"rad"``, ``"grad"``, or ``"turn"``. Set angular range bounds
 in the same units as the data. When changing ``angle_units``, supply
@@ -23,11 +23,11 @@ in the same units as the data. When changing ``angle_units``, supply
 ``angular_range=Range1d(0, 2*pi)``. The default angular range always uses
 numeric bounds of 0 and 360.
 
-``zero_direction`` also accepts a finite numeric angle in ``angle_units``,
-measured counterclockwise from east. For example, ``zero_direction=30`` in
+``zero_angle`` also accepts a finite numeric angle in ``angle_units``,
+measured counterclockwise from east. For example, ``zero_angle=30`` in
 degrees puts the zero spoke 30 degrees counterclockwise from east.
 ``direction`` controls how ``theta`` increases from that spoke and does not
-change the meaning of ``zero_direction``.
+change the meaning of ``zero_angle``.
 
 Sectors and invalid data
 ------------------------
@@ -59,9 +59,11 @@ Ticks share the axis line style and have a fixed length of five screen pixels.
 For either dimension, assigning a sequence such as ``axis.ticker = [0, 5, 10]``
 creates a :class:`~bokeh.models.tickers.FixedTicker` at those locations.
 
-Two :class:`~bokeh.models.grids.PolarGrid` renderers draw rings and spokes
-using the corresponding axis tickers. Customize their ``grid_line_*``
-properties, or set ``visible=False`` to hide a guide. The mapping's ``padding``
+Each :class:`~bokeh.models.grids.PolarGrid` draws one kind of grid line.
+A grid attached to a radial axis draws rings, and a grid attached to an
+angular axis draws spokes. Polar figures create two separate grid instances,
+so their colors, line styles, and visibility are independent. Customize each
+grid's ``grid_line_*`` properties, or set ``visible=False`` to hide it. The mapping's ``padding``
 reserves space inside the rectangular frame for tick labels. Increase it for
 longer labels or larger fonts. Guides are clipped at the frame boundary.
 
@@ -150,7 +152,7 @@ in screen pixels.
 Angular direction and orientation
 ---------------------------------
 
-For compass bearings, set ``zero_direction="north"`` and ``direction="clock"``
+For compass bearings, set ``zero_angle="north"`` and ``direction="clock"``
 on the mapping. This example plots synthetic wind observations with speed as
 ``radius`` and bearing as ``theta``. Color shows temperature, and marker size shows
 the gust increment above the sustained speed. Hover over a marker to inspect

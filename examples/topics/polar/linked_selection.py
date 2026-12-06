@@ -42,7 +42,7 @@ tools = "pan,wheel_zoom,box_select,lasso_select,tap,reset,save"
 polar = polar_figure(
     title="Wind direction and speed",
     width=480, height=440,
-    radial_range=Range1d(0, 11), coordinate_system=PolarMapping(zero_direction='north', direction='clock'),
+    radial_range=Range1d(0, 11), coordinate_system=PolarMapping(zero_angle='north', direction='clock'),
     tools=tools, active_drag="box_select", active_scroll="wheel_zoom",
     background_fill_color="#fbfcfe",
 )

@@ -30,7 +30,7 @@ def test_polar_ranges_and_guides() -> None:
     assert not {"x_range", "y_range", "x_scale", "y_scale"} & set(plot.properties())
     assert not {"radial_range", "angular_range"} & set(plot.coordinate_system.properties())
     assert plot.coordinate_system.angle_units == "deg"
-    assert plot.coordinate_system.zero_direction == "east"
+    assert plot.coordinate_system.zero_angle == "east"
     assert plot.coordinate_system.direction == "anticlock"
     axes = list(plot.select(PolarAxis))
     grids = list(plot.select(PolarGrid))
@@ -54,13 +54,13 @@ def test_polar_scatter_and_serialization() -> None:
     assert renderer.data_source.data == dict(x=[1, 2], y=[0, 90])
     axis = plot.select_one(AngularAxis)
     axis.major_label_overrides = {0: "N", 90: "E"}
-    plot.coordinate_system.zero_direction = 22.5
+    plot.coordinate_system.zero_angle = 22.5
     document = Document()
     document.add_root(plot)
     restored = Document.from_json(document.to_json()).roots[0]
     assert isinstance(restored, polar_figure)
     assert restored.radial_range.end == 10
-    assert restored.coordinate_system.zero_direction == 22.5
+    assert restored.coordinate_system.zero_angle == 22.5
     assert len(list(restored.select(PolarAxis))) == 2
     restored_axis = restored.select_one(AngularAxis)
     assert restored_axis.major_label_overrides == {0: "N", 90: "E"}

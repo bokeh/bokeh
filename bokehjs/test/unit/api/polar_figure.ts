@@ -114,8 +114,10 @@ describe("polar_figure()", () => {
   })
 
   it("uses 45-degree ticks on a default full-circle figure", async () => {
-    const p = polar_figure({...polar_options({radial_range: Range1d.create({start: 0, end: 10})}),
-                            width: 300, height: 300})
+    const p = polar_figure({
+      ...polar_options({radial_range: Range1d.create({start: 0, end: 10})}),
+      width: 300, height: 300,
+    })
     const {view} = await display(p)
     const axis = p.renderers.find((r): r is AngularAxis => r instanceof AngularAxis)!
     expect(polar_ticks(axis, view.polar_transform)).to.be.equal([0, 45, 90, 135, 180, 225, 270, 315])
