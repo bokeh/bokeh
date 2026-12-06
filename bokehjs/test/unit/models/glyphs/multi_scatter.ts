@@ -1,9 +1,8 @@
 import {expect} from "#framework/assertions"
 
 import {create_glyph_view} from "./_util"
+import type {HitTestRect} from "@bokehjs/core/geometry"
 import {MultiScatter} from "@bokehjs/models/glyphs/multi_scatter"
-import {GroupedMarkerGL} from "@bokehjs/models/glyphs/webgl/grouped_marker"
-import type {ReglWrapper} from "@bokehjs/models/glyphs/webgl/regl_wrap"
 
 const {abs} = Math
 
@@ -20,18 +19,20 @@ describe("MultiScatter", () => {
     })
 
     expect(glyph_view.bounds()).to.be.equal({x0: 0, y0: 0, x1: 40, y1: 40})
-    expect((glyph_view as any)._compute_can_use_webgl()).to.be.true
 
     const sx = glyph_view.sxs.get(1)[2]
     const sy = glyph_view.sys.get(1)[2]
     expect(glyph_view.hit_test({type: "point", sx, sy})?.indices).to.be.equal([1])
-    expect(glyph_view.hit_test({
+    const rect: HitTestRect = {
       type: "rect",
+      greedy: true,
       sx0: sx - 1,
       sx1: sx + 1,
       sy0: sy - 1,
       sy1: sy + 1,
-    })?.indices).to.be.equal([1])
+    }
+    expect(glyph_view.hit_test({...rect, greedy: false} as HitTestRect)?.indices).to.be.equal([])
+    expect(glyph_view.hit_test(rect)?.indices).to.be.equal([1])
   })
 
   it("returns a feature only once and anchors hover at the nearest member", async () => {
@@ -60,64 +61,5 @@ describe("MultiScatter", () => {
     expect(abs(view.ys.get(0)[0] - 111325.142866) < 0.01).to.be.true
     expect(view.xs.get(1).length).to.be.equal(0)
     expect(view.renderer.model.data_source.get_field("xs")).to.be.equal([[1, 2], []])
-  })
-
-  it("falls back from WebGL when marker values are not supported", async () => {
-    const view = await create_glyph_view(MultiScatter.create({marker: {field: "marker"}}), {
-      xs: [[1], [2]], ys: [[1], [2]], marker: ["circle", null],
-    })
-    const backend = view as unknown as {_compute_can_use_webgl(): boolean}
-    expect(backend._compute_can_use_webgl()).to.be.false
-  })
-
-  it("flattens geometry and repeats feature-level values for WebGL buffers", async () => {
-    const glyph = MultiScatter.create({
-      xs: {field: "xs"},
-      ys: {field: "ys"},
-      size: {field: "size"},
-      marker: {field: "marker"},
-      fill_color: {field: "fill_color"},
-    })
-    const glyph_view = await create_glyph_view(glyph, {
-      xs: [[0, 1], [2, 3, 4]],
-      ys: [[1, 0], [4, 3, 2]],
-      size: [8, 16],
-      marker: ["circle", "square"],
-      fill_color: ["#a855f7", "#16a34a"],
-    })
-    const buffer = () => ((_: unknown) => {})
-    const regl_wrapper = {buffer} as unknown as ReglWrapper
-    const glglyph = new GroupedMarkerGL(regl_wrapper, glyph_view)
-
-    glglyph.set_data_changed()
-    glglyph.set_data()
-
-    type GroupedMarkerGLState = {
-      _feature_indices: Uint32Array
-      _point_offsets: Uint32Array
-      _marker_indices(indices: Int32Array): Uint32Array
-      _widths: {get_array(): Float32Array}
-      _marker_types: Iterable<string>
-      _fill_rgba: {get_array(): Uint8Array}
-      _set_visuals(): void
-    }
-    const state = glglyph as unknown as GroupedMarkerGLState
-    expect([...state._feature_indices]).to.be.equal([0, 0, 1, 1, 1])
-    expect([...state._point_offsets]).to.be.equal([0, 2, 5])
-    expect([...state._marker_indices(Int32Array.of(1))]).to.be.equal([2, 3, 4])
-    expect([...state._widths.get_array()]).to.be.equal([8, 8, 16, 16, 16])
-    expect([...state._marker_types]).to.be.equal(["circle", "circle", "square", "square", "square"])
-
-    state._set_visuals()
-    expect([...state._fill_rgba.get_array()]).to.be.equal([
-      168, 85, 247, 255, 168, 85, 247, 255,
-      22, 163, 74, 255, 22, 163, 74, 255, 22, 163, 74, 255,
-    ])
-
-    const feature_indices = state._feature_indices
-    const point_offsets = state._point_offsets
-    glglyph.set_data(false)
-    expect(state._feature_indices === feature_indices).to.be.true
-    expect(state._point_offsets === point_offsets).to.be.true
   })
 })

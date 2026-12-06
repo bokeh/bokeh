@@ -53,6 +53,7 @@ from ..glyphs import (
     HBar,
     LRTBGlyph,
     MultiLine,
+    MultiScatter,
     Segment,
     VBar,
     Wedge,
@@ -84,14 +85,6 @@ __all__ = (
 #-----------------------------------------------------------------------------
 # General API
 #-----------------------------------------------------------------------------
-
-
-def glyph_source_error(glyph: Glyph, source: IndexedDataSource) -> str | None:
-    from ..glyphs import MultiScatter
-
-    if isinstance(glyph, MultiScatter) and not isinstance(source, ColumnarDataSource):
-        return "MultiScatter requires a ColumnarDataSource"
-    return None
 
 
 class GlyphRenderer(DataRenderer):
@@ -385,6 +378,13 @@ class GlyphRenderer(DataRenderer):
 #-----------------------------------------------------------------------------
 # Dev API
 #-----------------------------------------------------------------------------
+
+def glyph_source_error(glyph: Glyph | type[Glyph], source: IndexedDataSource) -> str | None:
+    glyph_type = glyph if isinstance(glyph, type) else type(glyph)
+    if issubclass(glyph_type, MultiScatter) and not isinstance(source, ColumnarDataSource):
+        return "MultiScatter requires a ColumnarDataSource"
+    return None
+
 
 #-----------------------------------------------------------------------------
 # Private API

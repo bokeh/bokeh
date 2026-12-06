@@ -237,8 +237,8 @@ export type LineArgs          = GlyphArgs<Line.Props>          & AuxLine
 export type MarkerArgs        = GlyphArgs<Marker.Props>        & AuxLine & AuxFill & AuxHatch
 export type MathMLArgs        = GlyphArgs<MathML.Props>                                       & AuxText & AuxTextBox
 export type MultiLineArgs     = GlyphArgs<MultiLine.Props>     & AuxLine
-export type MultiScatterArgs  = Omit<GlyphArgs<MultiScatter.Props>, "source"> & AuxLine & AuxFill & AuxHatch
 export type MultiPolygonsArgs = GlyphArgs<MultiPolygons.Props> & AuxLine & AuxFill & AuxHatch
+export type MultiScatterArgs  = Omit<GlyphArgs<MultiScatter.Props>, "source"> & AuxLine & AuxFill & AuxHatch
 export type NgonArgs          = GlyphArgs<Ngon.Props>          & AuxLine & AuxFill & AuxHatch
 export type PatchArgs         = GlyphArgs<Patch.Props>         & AuxLine & AuxFill & AuxHatch
 export type PatchesArgs       = GlyphArgs<Patches.Props>       & AuxLine & AuxFill & AuxHatch
@@ -659,12 +659,9 @@ export abstract class GlyphAPI {
   multi_scatter<Source extends ColumnarDataSource | ColumnarDataSource["data"] = ColumnDataSource>(
     xs: MultiScatterArgs["xs"],
     ys: MultiScatterArgs["ys"],
-    size: MultiScatterArgs["size"],
-    angle: MultiScatterArgs["angle"],
-    marker: MultiScatterArgs["marker"],
     args?: GlyphOptions<MultiScatterArgs, Source>): GlyphRendererWithSource<MultiScatter, SourceOf<Source>>
   multi_scatter(...args: unknown[]): GlyphRenderer<MultiScatter> {
-    return this._glyph(MultiScatter, "multi_scatter", ["xs", "ys", "size", "angle", "marker"], args)
+    return this._glyph(MultiScatter, "multi_scatter", ["xs", "ys"], args)
   }
 
   ngon(): GlyphRendererWithSource<Ngon, ColumnDataSource>

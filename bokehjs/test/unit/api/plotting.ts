@@ -415,9 +415,10 @@ describe("MultiScatter plotting API", () => {
     const source = ColumnDataSource.create({data: {xs: [[1, 3]], ys: [[2, 4]]}})
     const explicit: ColumnDataSource = p.multi_scatter({source}).data_source
     expect(explicit).to.be.identical(source)
+    expect(p.multi_scatter([[1]], [[2]]).data_source.data).to.be.equal({xs: [[1]], ys: [[2]]})
     const default_source: ColumnDataSource = p.multi_scatter().data_source
     expect(default_source).to.be.instanceof(ColumnDataSource)
-    const grouped: ColumnDataSource = p.multi_scatter([[1, 3]], [[2, 4]], 12, 0.25, "square").data_source
+    const grouped: ColumnDataSource = p.multi_scatter([[1, 3]], [[2, 4]], {size: 12, angle: 0.25, marker: "square"}).data_source
     expect(grouped.data).to.be.equal({xs: [[1, 3]], ys: [[2, 4]]})
   })
 
@@ -426,7 +427,7 @@ describe("MultiScatter plotting API", () => {
     const source = GeometryDataSource.create({geometries: [{type: "Point", coordinates: [1, 2]}], data: {name: ["site"]}})
     const original = source.data
     // @ts-expect-error MultiScatter requires a column source
-    expect(() => p.multi_scatter({source, fill_color: ["red"]})).to.throw()
+    expect(() => p.multi_scatter({source})).to.throw(Error, /requires a ColumnarDataSource/)
     expect(source.data).to.be.identical(original)
     expect(source.data).to.be.equal({name: ["site"]})
     expect(p.renderers).to.be.equal([])
@@ -437,7 +438,7 @@ describe("MultiScatter plotting API", () => {
     const source = ColumnDataSource.create({data: {xs: [[1]], ys: [[2]]}})
     const original = source.data
     // @ts-expect-error MultiScatter has no geometry input
-    expect(() => p.multi_scatter({source, geometry: "geometry", fill_color: ["red"]})).to.throw()
+    expect(() => p.multi_scatter({source, geometry: "geometry", fill_color: ["red"]})).to.throw(Error, /unknown property MultiScatter.geometry/)
     expect(source.data).to.be.identical(original)
     expect(source.data).to.be.equal({xs: [[1]], ys: [[2]]})
     expect(p.renderers).to.be.equal([])

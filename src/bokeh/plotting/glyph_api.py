@@ -736,7 +736,7 @@ Examples:
 """
         raise NotImplementedError
 
-    @glyph_method(glyphs.MultiScatter)
+    @glyph_method(glyphs.MultiScatter, preprocess=_resolve_marker_shortcut)
     def multi_scatter(self,
         xs: Position1dArg = "xs",
         ys: Position1dArg = "ys",
@@ -757,6 +757,10 @@ Examples:
                       size=[12, 18], color=["navy", "firebrick"])
 
         show(p)
+
+.. note::
+    Markers with multiple marker types may be drawn in a different order on
+    the WebGL backend, as a trade-off for performance.
 
 """
         raise NotImplementedError

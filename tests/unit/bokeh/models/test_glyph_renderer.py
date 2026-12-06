@@ -24,12 +24,15 @@ from bokeh.models import (
     ColorBar,
     ColumnDataSource,
     GeoJSONDataSource,
+    GeometryDataSource,
+    GlyphRenderer,
     Image,
     ImageRGBA,
     ImageStack,
     IndexFilter,
     Line,
     MultiLine,
+    MultiScatter,
     NormalHead,
     OpenHead,
     Patch,
@@ -430,14 +433,6 @@ def test_path_markings_field_and_state_markings() -> None:
 
 @pytest.mark.parametrize("auxiliary", [False, True])
 def test_multi_scatter_source_contract(auxiliary: bool) -> None:
-    from bokeh.models import (
-        ColumnDataSource,
-        GeometryDataSource,
-        GlyphRenderer,
-        MultiScatter,
-        Scatter,
-    )
-
     valid = ColumnDataSource()
     invalid = GeometryDataSource()
     renderer = GlyphRenderer(glyph=MultiScatter(), data_source=valid)

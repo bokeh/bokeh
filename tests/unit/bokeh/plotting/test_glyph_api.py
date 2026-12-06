@@ -425,6 +425,8 @@ def test_multi_scatter() -> None:
     assert positional.glyph.size == 12
     assert positional.glyph.angle == 0.25
     assert positional.glyph.marker == "square"
+    shortcut = p.multi_scatter([[0, 1]], [[1, 0]], marker="^")
+    assert shortcut.glyph.marker == "triangle"
 
 
 def test_multi_scatter_rejects_geometry_source() -> None:

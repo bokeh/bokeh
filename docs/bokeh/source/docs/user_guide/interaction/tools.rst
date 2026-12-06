@@ -1132,26 +1132,27 @@ PolyDrawTool
 * menu icon: |poly_draw_icon|
 
 The ``PolyDrawTool()`` allows you to draw, select, and delete
-``Patches`` and ``MultiLine`` glyphs on one or more renderers by
+``Patches``, ``MultiLine`` and ``MultiScatter`` glyphs on one or more renderers by
 editing the underlying ``ColumnDataSource`` data. Like other drawing tools,
-you must pass the renderers to be edited as a list.
+you must pass the renderers to be edited as a list. See
+:ref:`ug_basic_scatters_grouped` for a marker-group example.
 
 The tool automatically modifies the columns on the data source
 corresponding to the ``xs`` and ``ys`` values of the glyph. Any
 additional columns in the data source will be padded in accordance
 to :ref:`ug_interaction_tools_default_values` procedure when adding
-a new point. Any newly added patch or multi-line will be inserted in
+a new point. Newly added patches, multi-lines and marker groups go in
 the ``ColumnDataSource`` of the first supplied renderer.
 
 It is also often useful to limit the number of elements that can be
 drawn. For example, when specifying a specific number of regions of interest.
 Using the ``num_objects`` property, you can ensure that once the limit
-has been reached the oldest patch/multi-line will be popped off the
-queue to make space for the new patch/multi-line being added.
+has been reached the oldest object will be removed to make space for
+the new patch, multi-line or marker group.
 
 If a ``vertex_renderer`` with a point-like glyph is supplied, the
 PolyDrawTool will use it to display the vertices of the
-multi-lines/patches on all supplied renderers. This also enables the
+multi-lines, patches and marker groups on all supplied renderers. This also enables the
 ability to snap to existing vertices while drawing.
 
 .. raw:: html
@@ -1162,20 +1163,20 @@ ability to snap to existing vertices while drawing.
 The animation above shows the supported tool actions, highlighting
 mouse actions with a circle around the cursor, and key strokes by
 showing the pressed keys. The ``PolyDrawTool`` can **Add**, **Move**,
-and **Delete** patches and multi-lines:
+and **Delete** patches, multi-lines and marker groups:
 
-Add patch/multi-line
+Add an object
   Press tap to add the first vertex, then use tap to add each
   subsequent vertex. To finalize the draw action, press tap to insert
   the final vertex or press the ESC key.
 
-Move patch/multi-line
-  Tap and drag an existing patch/multi-line. The point will be dropped
+Move an object
+  Tap and drag an existing patch, multi-line or marker group. The point will be dropped
   once you let go of the mouse button.
 
-Delete patch/multi-line
-  Tap a patch/multi-line to select it, then press the BACKSPACE key while
-  the mouse is within the plot area.
+Delete an object
+  Tap a patch, multi-line or marker group to select it, then press BACKSPACE
+  while the mouse is within the plot area.
 
 .. bokeh-plot:: __REPO__/examples/interaction/tools/poly_draw.py
     :source-position: none
@@ -1188,10 +1189,11 @@ PolyEditTool
 * menu icon: |poly_edit_icon|
 
 The PolyEditTool() allows you to edit the vertices of one or more
-``Patches`` or ``MultiLine`` glyphs. You can define the glyphs to be
-edited with the ``renderers`` property. You can define the renderer
+``Patches``, ``MultiLine`` or ``MultiScatter`` glyphs. Define the glyphs to
+edit with the ``renderers`` property. You can define the renderer
 for the vertices with the ``vertex_renderer``. It must
-render a point-like Glyph (of ``XYGlyph`` type).
+render a point-like glyph (of ``XYGlyph`` type). See
+:ref:`ug_basic_scatters_grouped` for a marker-group example.
 
 The tool automatically modifies the columns on the data source
 corresponding to the ``xs`` and ``ys`` values of the glyph. Any
@@ -1207,10 +1209,10 @@ a new point.
 The animation above shows the supported tool actions, highlighting
 mouse actions with a circle around the cursor, and key strokes by
 showing the pressed keys. The ``PolyEditTool`` can **Add**, **Move**,
-and **Delete** vertices on existing patches and multi-lines:
+and **Delete** vertices on existing patches, multi-lines and marker groups:
 
 Show vertices
-  Press tap an existing patch or multi-line.
+  Press an existing patch, multi-line or marker group.
 
 Add vertex
   Press tap an existing vertex to select it. The tool will draw the

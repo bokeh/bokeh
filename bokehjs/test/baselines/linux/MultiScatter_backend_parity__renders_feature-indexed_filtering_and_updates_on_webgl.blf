@@ -1,5 +1,5 @@
 Figure bbox=[0, 0, 430, 330]
   Canvas bbox=[0, 0, 430, 330]
   CartesianFrame bbox=[5, 5, 420, 320]
-  GlyphRenderer bbox=[163, 205, 0, 0]
-    MultiScatter bbox=[163, 205, 0, 0]
+  GlyphRenderer bbox=[180, 205, 0, 0]
+    MultiScatter bbox=[180, 205, 0, 0]

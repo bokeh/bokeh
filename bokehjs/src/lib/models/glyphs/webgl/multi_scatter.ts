@@ -1,21 +1,27 @@
 import {BaseMarkerGL} from "./base_marker"
 import {BaseMultiMarkerGL} from "./multi_marker"
-import type {GroupedMarkerView} from "../grouped_marker"
+import type {MultiScatterView} from "../multi_scatter"
 import type {Uniform} from "core/uniforms"
 import {ColorUniformVector, UniformVector} from "core/uniforms"
 import type {uint32} from "core/types"
 
 const {min} = Math
 
-export class GroupedMarkerGL extends BaseMultiMarkerGL<GroupedMarkerView> {
+export class MultiScatterGL extends BaseMultiMarkerGL<MultiScatterView> {
   private _feature_indices = new Uint32Array(0)
   private _point_offsets = new Uint32Array(1)
 
   override set_data_changed(): void {
     const nfeatures = this.glyph.data_size
-    let nvertices = 0
+    const offsets = new Uint32Array(nfeatures + 1)
     for (let i = 0; i < nfeatures; i++) {
-      nvertices += min(this.glyph.xs.get(i).length, this.glyph.ys.get(i).length)
+      offsets[i + 1] = offsets[i] + min(this.glyph.xs.get(i).length, this.glyph.ys.get(i).length)
+    }
+    const nvertices = offsets[nfeatures]
+    this._feature_indices = new Uint32Array(nvertices)
+    this._point_offsets = offsets
+    for (let i = 0; i < nfeatures; i++) {
+      this._feature_indices.fill(i, offsets[i], offsets[i + 1])
     }
     if (nvertices != this.nvertices) {
       this.nvertices = nvertices
@@ -61,37 +67,22 @@ export class GroupedMarkerGL extends BaseMultiMarkerGL<GroupedMarkerView> {
     return marker_indices
   }
 
-  protected override _set_centers(nmarkers: number, data_changed: boolean): void {
+  protected override _set_centers(nmarkers: number): void {
     const nfeatures = this.glyph.data_size
-    const rebuild_mapping = data_changed || this._feature_indices.length != nmarkers ||
-      this._point_offsets.length != nfeatures + 1
-    const feature_indices = rebuild_mapping ? new Uint32Array(nmarkers) : this._feature_indices
-    const point_offsets = rebuild_mapping ? new Uint32Array(nfeatures + 1) : this._point_offsets
     const centers = this._centers.get_sized_array(2*nmarkers)
 
     let point_index = 0
     for (let feature_index = 0; feature_index < nfeatures; feature_index++) {
-      if (rebuild_mapping) {
-        point_offsets[feature_index] = point_index
-      }
       const sx = this.glyph.sxs.get(feature_index)
       const sy = this.glyph.sys.get(feature_index)
-      const n = min(sx.length, sy.length)
+      const n = this._point_offsets[feature_index + 1] - this._point_offsets[feature_index]
       for (let j = 0; j < n; j++) {
         const x = sx[j]
         const y = sy[j]
         centers[2*point_index] = isFinite(x + y) ? x : BaseMarkerGL.missing_point
         centers[2*point_index + 1] = isFinite(x + y) ? y : BaseMarkerGL.missing_point
-        if (rebuild_mapping) {
-          feature_indices[point_index] = feature_index
-        }
         point_index++
       }
-    }
-    if (rebuild_mapping) {
-      point_offsets[nfeatures] = point_index
-      this._feature_indices = feature_indices
-      this._point_offsets = point_offsets
     }
     this._centers.update()
   }

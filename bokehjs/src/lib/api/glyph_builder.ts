@@ -1,4 +1,3 @@
-import {GroupedMarker} from "../models/glyphs/grouped_marker"
 import type {Plot} from "../models/plots/plot"
 import type {HasProps, HasPropsClass, HasPropsFactory} from "../core/has_props"
 import type {Attrs} from "../core/types"
@@ -14,7 +13,7 @@ import {isNumber, isString, isArray, isPlainObject} from "../core/util/types"
 import {enumerate} from "core/util/iterator"
 import * as nd from "../core/util/ndarray"
 import type {Glyph, Renderer} from "./models"
-import {ColumnDataSource, ColumnarDataSource, IndexedDataSource, GlyphRenderer} from "./models"
+import {ColumnDataSource, ColumnarDataSource, IndexedDataSource, GlyphRenderer, MultiScatter} from "./models"
 import {Legend} from "../models/annotations/legend"
 import {HoverTool} from "../models/tools/inspectors/hover_tool"
 import {LegendItem} from "../models/annotations/legend_item"
@@ -303,14 +302,13 @@ export abstract class GlyphBuilder {
     }
 
     const _make_glyph = (cls: HasPropsFactory<Glyph>, attrs: Attrs, extra_attrs: Attrs) => {
-      const glyph = cls.create({...attrs, ...extra_attrs})
-      if (glyph instanceof GroupedMarker) {
-        glyph.check_source(source)
-      }
-      return glyph
+      return cls.create({...attrs, ...extra_attrs})
     }
 
     const glyph  = _make_glyph(cls, attrs, glyph_ca)
+    if (glyph instanceof MultiScatter) {
+      glyph.check_source(source)
+    }
     const nglyph = !is_empty(nglyph_ca) ? _make_glyph(cls, attrs, nglyph_ca) : "auto"
     const sglyph = !is_empty(sglyph_ca) ? _make_glyph(cls, attrs, sglyph_ca) : "auto"
     const hglyph = !is_empty(hglyph_ca) ? _make_glyph(cls, attrs, hglyph_ca) : undefined

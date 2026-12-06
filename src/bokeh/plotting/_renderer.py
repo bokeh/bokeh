@@ -87,6 +87,8 @@ def create_renderer(glyphclass: type[Glyph], plot: Plot, **kwargs: Any) -> Glyph
     # need to check if user source is present before pop_renderer_args
     renderer_kws = _pop_renderer_args(kwargs)
     source = renderer_kws['data_source']
+    if message := glyph_source_error(glyphclass, source):
+        raise ValueError(message)
 
     # handle the main glyph, need to process literals
     glyph_visuals = pop_visuals(glyphclass, kwargs)
@@ -122,8 +124,6 @@ def create_renderer(glyphclass: type[Glyph], plot: Plot, **kwargs: Any) -> Glyph
     hover_glyph = make_glyph(glyphclass, kwargs, hover_visuals)
     muted_glyph = make_glyph(glyphclass, kwargs, muted_visuals)
     assert glyph is not None
-    if message := glyph_source_error(glyph, source):
-        raise ValueError(message)
 
     glyph_renderer = GlyphRenderer(
         glyph=glyph,

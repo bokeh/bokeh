@@ -1115,6 +1115,13 @@ class MultiScatter(Glyph, LineGlyph, FillGlyph, HatchGlyph):
     feature in a ColumnarDataSource. Use Scatter when every marker should be
     an independent item.
 
+    Box and lasso selections enclose all members by default. Use a greedy
+    selection tool to select a group when any member is enclosed. Tapping a
+    member always selects the whole group.
+
+    Only built-in marker shapes are supported. Custom marker definitions
+    are available on Scatter and Geometry.
+
     '''
 
     _args = ('xs', 'ys', 'size', 'angle', 'marker')
