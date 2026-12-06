@@ -158,6 +158,9 @@
         "bokeh/math-destructuring": "error",
         "bokeh/type-queries": "error",
         "bokeh/model-structure": "error",
+        "bokeh/assert-message": "error",
+        "bokeh/loop-length": "error",
+        "bokeh/repeated-index": "error",
 
         // Import rules
         "import/consistent-type-specifier-style": ["error", "prefer-top-level"],

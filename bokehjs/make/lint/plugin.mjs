@@ -816,6 +816,426 @@ const model_structure = {
   },
 }
 
+const unparen = (expr) => {
+  while (expr.type == "ParenthesizedExpression" || expr.type == "TSNonNullExpression" || expr.type == "TSAsExpression") {
+    expr = expr.expression
+  }
+  return expr
+}
+
+const is_function = (node) => {
+  return node.type == "FunctionDeclaration" || node.type == "FunctionExpression" || node.type == "ArrowFunctionExpression"
+}
+
+// Is `expr` a side effect free reference, like `x`, `this.x` or `a.b[0]`?
+const is_reference = (expr) => {
+  expr = unparen(expr)
+  switch (expr.type) {
+    case "Identifier":
+    case "ThisExpression":
+      return true
+    case "MemberExpression":
+      return !expr.optional && is_reference(expr.object) &&
+        (!expr.computed || expr.property.type == "Literal" || is_reference(expr.property))
+    default:
+      return false
+  }
+}
+
+// Root identifier of a reference (`a` in `a.b[0]`), or `null` for `this.*`.
+const reference_root = (expr) => {
+  expr = unparen(expr)
+  while (expr.type == "MemberExpression") {
+    expr = unparen(expr.object)
+  }
+  return expr.type == "Identifier" ? expr : null
+}
+
+// Calls `visit(node, parent)` for each node under `node`, not descending into `skip(node)` nodes.
+const walk = (node, visit, skip = () => false) => {
+  const visit_node = (child, parent) => {
+    if (child == null || typeof child.type != "string") {
+      return
+    }
+    visit(child, parent)
+    if (!skip(child)) {
+      walk_children(child)
+    }
+  }
+  const walk_children = (node) => {
+    for (const key in node) {
+      if (key == "parent" || key == "range" || key == "loc") {
+        continue
+      }
+      const value = node[key]
+      if (Array.isArray(value)) {
+        for (const item of value) {
+          visit_node(item, node)
+        }
+      } else if (value != null && typeof value == "object") {
+        visit_node(value, node)
+      }
+    }
+  }
+  walk_children(node)
+}
+
+// Is `node` written to (assigned, updated, deleted or a destructuring target)?
+const is_written = (node) => {
+  let child = node
+  let {parent} = node
+  while (parent?.type == "ParenthesizedExpression" || parent?.type == "TSNonNullExpression" || parent?.type == "TSAsExpression") {
+    child = parent
+    parent = parent.parent
+  }
+  switch (parent?.type) {
+    case "AssignmentExpression":
+      return parent.left == child
+    case "UpdateExpression":
+      return true
+    case "UnaryExpression":
+      return parent.operator == "delete"
+    case "ForInStatement":
+    case "ForOfStatement":
+      return parent.left == child
+    case "ArrayPattern":
+    case "RestElement":
+    case "AssignmentPattern":
+      return true
+    case "Property":
+      return parent.value == child && parent.parent?.type == "ObjectPattern"
+    default:
+      return false
+  }
+}
+
+// Methods that change arrays, typed arrays, sets and maps in place.
+const mutators = new Set(["push", "pop", "shift", "unshift", "splice", "fill", "copyWithin", "reverse", "sort", "set", "add", "delete", "clear"])
+
+const is_assert_module = (filename, source) => {
+  if (source.startsWith(".")) {
+    return path.resolve(path.dirname(filename), source).endsWith(`${path.sep}src${path.sep}lib${path.sep}core${path.sep}util${path.sep}assert`)
+  } else {
+    return source == "core/util/assert" || source == "@bokehjs/core/util/assert"
+  }
+}
+
+/**
+ * Disallow messages of `assert()`, `assert_debug()` and `assert_not_null()`
+ * from `core/util/assert` that need to be computed, e.g. template literals
+ * with substitutions, concatenations or function calls.
+ *
+ * Arguments are evaluated before the call, so the message is computed even
+ * when the assertion holds, which is costly in hot paths. Use an explicit
+ * `if (...) { throw new AssertionError(...) }` instead.
+ *
+ * Literals, template literals without substitutions and plain references
+ * (e.g. `message` or `this.message`) are allowed.
+ */
+const assert_message = {
+  meta: {
+    type: "problem",
+    messages: {
+      computed: "The message of `{{name}}()` is computed even when the assertion holds. Use `if ({{condition}}) { throw new AssertionError(...) }` instead.",
+    },
+    schema: [],
+  },
+  create(context) {
+    const {sourceCode} = context
+    const filename = context.physicalFilename ?? context.filename
+    const functions = new Set(["assert", "assert_debug", "assert_not_null"])
+
+    const imported_name = (id) => {
+      for (let scope = sourceCode.getScope(id); scope != null; scope = scope.upper) {
+        const variable = scope.set.get(id.name)
+        if (variable != null) {
+          const [def] = variable.defs
+          if (variable.defs.length != 1 || def.type != "ImportBinding" || def.node.type != "ImportSpecifier" ||
+              !is_assert_module(filename, def.parent.source.value)) {
+            return null
+          }
+          return def.node.imported.name ?? def.node.imported.value
+        }
+      }
+      return null
+    }
+
+    const is_cheap = (expr) => {
+      expr = unparen(expr)
+      return (expr.type == "Literal") || (expr.type == "TemplateLiteral" && expr.expressions.length == 0) || is_reference(expr)
+    }
+
+    return {
+      CallExpression(node) {
+        const {callee, arguments: args} = node
+        if (callee.type != "Identifier" || args.length < 2 || args[1].type == "SpreadElement" || is_cheap(args[1])) {
+          return
+        }
+        const name = imported_name(callee)
+        if (name == null || !functions.has(name)) {
+          return
+        }
+        const condition = name == "assert_not_null" ? "value == null" : "!condition"
+        context.report({node: args[1], messageId: "computed", data: {name: callee.name, condition}})
+      },
+    }
+  },
+}
+
+/**
+ * Enforce caching of the length of the iterated collection in `for` loops,
+ * i.e. `for (let i = 0, n = xs.length; i < n; i++)` instead of
+ * `for (let i = 0; i < xs.length; i++)`, which evaluates `xs.length`
+ * on every iteration.
+ *
+ * Only `i < ref.length` and `i <= ref.length` tests are considered, where
+ * `ref` is a side effect free reference (e.g. `xs` or `this.xs`). Loops
+ * that (visibly) change the collection or the reference are skipped, e.g.
+ * loops that call `xs.push()` or assign to `xs`. Changes by other means
+ * (e.g. indirectly through a method call) aren't detected, as such code
+ * isn't acceptable in the codebase anyway.
+ *
+ * The fix appends `n = ref.length` to the loop's `let` declaration, if
+ * `n` (or `n_<index>` otherwise) isn't used in the enclosing function.
+ */
+const loop_length = {
+  meta: {
+    type: "suggestion",
+    fixable: "code",
+    messages: {
+      length: "`{{ref}}.length` is evaluated on every iteration. Cache it, e.g. `for (let {{index}} = ..., {{n}} = {{ref}}.length; {{index}} {{operator}} {{n}}; ...)`.",
+    },
+    schema: [],
+  },
+  create(context) {
+    const {sourceCode} = context
+
+    const text = (node) => sourceCode.getText(unparen(node))
+
+    // Does `loop` (visibly) change `ref` or the collection it refers to?
+    const is_changed = (loop, ref) => {
+      const ref_text = text(ref)
+      // `xs`, `this.xs`, `this` in `this.xs`, etc.
+      const prefixes = new Set()
+      for (let expr = unparen(ref); ; expr = unparen(expr.object)) {
+        prefixes.add(text(expr))
+        if (expr.type != "MemberExpression") {
+          break
+        }
+      }
+      let changed = false
+      walk(loop, (node) => {
+        if (changed) {
+          return
+        }
+        if ((node.type == "Identifier" || node.type == "MemberExpression") && is_written(node)) {
+          const written = text(node)
+          // Writes to `xs`, `this.xs`, `xs.length` or `this`.
+          if (prefixes.has(written) || written == `${ref_text}.length`) {
+            changed = true
+          }
+        } else if (node.type == "CallExpression") {
+          const callee = unparen(node.callee)
+          if (callee.type == "MemberExpression" && !callee.computed && callee.property.type == "Identifier" &&
+              mutators.has(callee.property.name) && text(callee.object) == ref_text) {
+            changed = true
+          }
+        }
+      })
+      return changed
+    }
+
+    const enclosing_function = (node) => {
+      for (let parent = node.parent; parent != null; parent = parent.parent) {
+        if (is_function(parent)) {
+          return parent
+        }
+      }
+      return sourceCode.ast
+    }
+
+    const identifiers = new Map()
+    const used_identifiers = (fn) => {
+      let names = identifiers.get(fn)
+      if (names == null) {
+        names = new Set(sourceCode.getTokens(fn).filter((token) => token.type == "Identifier").map((token) => token.value))
+        identifiers.set(fn, names)
+      }
+      return names
+    }
+
+    // Names introduced by fixes, per loop.
+    const introduced = new Map()
+
+    return {
+      ForStatement(node) {
+        const {init, test} = node
+        if (test == null) {
+          return
+        }
+        const cond = unparen(test)
+        if (cond.type != "BinaryExpression" || !["<", "<="].includes(cond.operator)) {
+          return
+        }
+        const index = unparen(cond.left)
+        const length = unparen(cond.right)
+        if (index.type != "Identifier" || length.type != "MemberExpression" || length.computed || length.optional ||
+            length.property.type != "Identifier" || length.property.name != "length" || !is_reference(length.object)) {
+          return
+        }
+        const ref = length.object
+        if (is_changed(node, ref)) {
+          return
+        }
+
+        let n = "n"
+        let fix = null
+        if (init?.type == "VariableDeclaration" && init.kind == "let") {
+          const used = used_identifiers(enclosing_function(node))
+          const taken = (name) => {
+            if (used.has(name)) {
+              return true
+            }
+            for (let parent = node.parent; parent != null && !is_function(parent); parent = parent.parent) {
+              if (introduced.get(parent) == name) {
+                return true
+              }
+            }
+            return false
+          }
+          const name = ["n", `n_${index.name}`].find((name) => !taken(name))
+          if (name != null) {
+            n = name
+            introduced.set(node, name)
+            fix = (fixer) => [
+              fixer.insertTextAfter(init, `, ${name} = ${text(length)}`),
+              fixer.replaceText(cond.right, name),
+            ]
+          }
+        }
+
+        context.report({
+          node: cond.right,
+          messageId: "length",
+          data: {ref: text(ref), index: index.name, operator: cond.operator, n},
+          fix,
+        })
+      },
+    }
+  },
+}
+
+/**
+ * Disallow reading the same indexed element (e.g. `xs[i]`), where `i` is
+ * the index of the enclosing `for` loop, many times in the loop's body.
+ * Read it once into a local, e.g. `const xi = xs[i]`, instead.
+ *
+ * Loops that write to the collection (e.g. `xs[j] = ...` or `xs.splice()`),
+ * to the reference itself or to the index in the body are skipped. Reads in
+ * nested functions aren't counted.
+ *
+ * Options: `{min: number}`, the number of reads to report (default: 3).
+ */
+const repeated_index = {
+  meta: {
+    type: "suggestion",
+    messages: {
+      repeated: "`{{element}}` is read {{count}} times in this loop. Read it once, e.g. `const {{local}} = {{element}}`.",
+    },
+    schema: [{
+      type: "object",
+      properties: {
+        min: {type: "integer", minimum: 2},
+      },
+      additionalProperties: false,
+    }],
+  },
+  create(context) {
+    const {sourceCode} = context
+    const min = context.options[0]?.min ?? 3
+
+    const text = (node) => sourceCode.getText(unparen(node))
+
+    const declared_indices = (init) => {
+      if (init?.type == "VariableDeclaration") {
+        return init.declarations.map((decl) => decl.id).filter((id) => id.type == "Identifier").map((id) => id.name)
+      } else if (init?.type == "AssignmentExpression" && init.left.type == "Identifier") {
+        return [init.left.name]
+      } else {
+        return []
+      }
+    }
+
+    const local_name = (element) => {
+      const root = reference_root(element.object)
+      const base = root != null ? root.name : "value"
+      const index = unparen(element.property).name
+      return base.length == 1 && index.length == 1 ? `${base}${index}` : `${base}_${index}`
+    }
+
+    return {
+      ForStatement(node) {
+        const indices = new Set(declared_indices(node.init))
+        if (indices.size == 0) {
+          return
+        }
+
+        const reads = new Map()          // "xs[i]" -> [nodes]
+        const written = new Set()        // "xs", "this.xs", ... (written as a whole or by element)
+        const written_indices = new Set()
+
+
+        walk(node.body, (child) => {
+          if (child.type == "Identifier" && indices.has(child.name) && is_written(child)) {
+            written_indices.add(child.name)
+          } else if (child.type == "CallExpression") {
+            const callee = unparen(child.callee)
+            if (callee.type == "MemberExpression" && !callee.computed && callee.property.type == "Identifier" &&
+                mutators.has(callee.property.name)) {
+              written.add(text(callee.object))
+            }
+          } else if (child.type == "MemberExpression") {
+            if (is_written(child)) {
+              // Element writes (`xs[...] = ...`) change `xs`, other writes (`this.xs = ...`) change `this.xs`.
+              written.add(text(child.computed ? child.object : child))
+              return
+            }
+            const property = unparen(child.property)
+            if (child.computed && !child.optional && property.type == "Identifier" && indices.has(property.name) &&
+                is_reference(child.object)) {
+              const key = text(child)
+              const nodes = reads.get(key)
+              if (nodes != null) {
+                nodes.push(child)
+              } else {
+                reads.set(key, [child])
+              }
+            }
+          }
+        }, is_function)
+
+        for (const [key, nodes] of reads) {
+          const [first] = nodes
+          const property = unparen(first.property).name
+          if (nodes.length < min || written_indices.has(property)) {
+            continue
+          }
+          // A write to the collection or to any of its prefixes (e.g. `this.xs = ...` for `this.xs.ys[i]`).
+          const object = text(first.object)
+          if ([...written].some((target) => object == target || object.startsWith(`${target}.`) || object.startsWith(`${target}[`))) {
+            continue
+          }
+          context.report({
+            node: first,
+            messageId: "repeated",
+            data: {element: key, count: nodes.length, local: local_name(first)},
+          })
+        }
+      },
+    }
+  },
+}
+
 export default {
   meta: {
     name: "bokeh",
@@ -824,5 +1244,8 @@ export default {
     "math-destructuring": math_destructuring,
     "type-queries": type_queries,
     "model-structure": model_structure,
+    "assert-message": assert_message,
+    "loop-length": loop_length,
+    "repeated-index": repeated_index,
   },
 }
