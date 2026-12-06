@@ -19,8 +19,6 @@ log = logging.getLogger(__name__)
 # Imports
 #-----------------------------------------------------------------------------
 
-from math import isfinite
-
 from ..core.enums import AngleUnits, CardinalDirection, Direction
 from ..core.has_props import abstract
 from ..core.property.either import Either
@@ -28,8 +26,6 @@ from ..core.property.enum import Enum
 from ..core.property.instance import Instance, InstanceDefault
 from ..core.property.numeric import NonNegative
 from ..core.property.primitive import Float
-from ..core.validation import error
-from ..core.validation.errors import INVALID_PROPERTY_VALUE
 from ..model import Model
 from .ranges import DataRange1d, Range
 from .scales import LinearScale, Scale
@@ -118,13 +114,6 @@ class PolarMapping(PlotMapping):
     Increase this for long labels or larger fonts. Labels are clipped at the
     frame boundary. Sectors retain the full-circle center and radius.
     """)
-
-    @error(INVALID_PROPERTY_VALUE)
-    def _check_zero_direction(self) -> str | None:
-        if not isinstance(self.zero_direction, str) and not isfinite(self.zero_direction):
-            return f"PolarMapping.zero_direction must be finite [{self}]"
-        return None
-
 
 #-----------------------------------------------------------------------------
 # Dev API

@@ -55,12 +55,6 @@ def test_polar_range_errors_use_normal_validation() -> None:
     assert any("nonnegative" in issue.extra for issue in check_integrity(plot.references()).error)
 
 
-@pytest.mark.parametrize("value", [float("nan"), float("inf"), -float("inf")])
-def test_polar_zero_direction_requires_finite_angles(value) -> None:
-    mapping = PolarMapping(zero_direction=value)
-    assert any("zero_direction must be finite" in issue.extra for issue in check_integrity([mapping]).error)
-
-
 @pytest.mark.parametrize("kind", ["glyph", "guide"])
 def test_renderer_coordinates_require_cartesian_parent(kind) -> None:
     plot = PolarPlot(radial_range=Range1d(0, 10))
