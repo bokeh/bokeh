@@ -1064,7 +1064,7 @@ export class SVGRenderingContext2D implements BaseCanvasRenderingContext2D {
     */
   __parseFont(): FontData {
     const regex = /^\s*(?=(?:(?:[-a-z]+\s*){0,2}(italic|oblique))?)(?=(?:(?:[-a-z]+\s*){0,2}(small-caps))?)(?=(?:(?:[-a-z]+\s*){0,2}(bold(?:er)?|lighter|[1-9]00))?)(?:(?:normal|\1|\2|\3)\s*){0,3}((?:xx?-)?(?:small|large)|medium|smaller|larger|[.\d]+(?:\%|in|[cem]m|ex|p[ctx]))(?:\s*\/\s*(normal|[.\d]+(?:\%|in|[cem]m|ex|p[ctx])))?\s*([-,\'\"\sa-z0-9]+?)\s*$/i
-    const [, style, decoration, weight, size,, family] = regex.exec(this.font)! as (string | undefined)[] // XXX: RegExpExecArray is incorrecdt
+    const [, style, decoration, weight, size,, family] = regex.exec(this.font)! as (string | undefined)[] // XXX: RegExpExecArray is incorrect
     const data: FontData = {
       style: style ?? "normal",
       size: size ?? "10px",
