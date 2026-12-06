@@ -644,7 +644,7 @@ export abstract class LayoutDOM extends Pane {
 
   static {
     this.define<LayoutDOM.Props>((types) => {
-      const {Bool, Float, Auto, Tuple, Or, Null, Nullable} = types
+      const {Auto, Bool, Float, Null, Nullable, Or, Tuple} = types
       const Number2 = Tuple(Float, Float)
       const Number4 = Tuple(Float, Float, Float, Float)
       return {

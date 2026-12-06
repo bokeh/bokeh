@@ -825,7 +825,7 @@ export class Legend extends Annotation {
       ["item_background_", mixins.Hatch],
     ])
 
-    this.define<Legend.Props>(({Float, Int, Str, List, Tuple, Or, Ref, Nullable, Positive, Auto}) => ({
+    this.define<Legend.Props>(({Auto, Float, Int, List, Nullable, Or, Positive, Ref, Str, Tuple}) => ({
       orientation:      [ Orientation, "vertical" ],
       ncols:            [ Or(Positive(Int), Auto), "auto" ],
       nrows:            [ Or(Positive(Int), Auto), "auto" ],

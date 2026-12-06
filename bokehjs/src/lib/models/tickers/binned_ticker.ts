@@ -22,7 +22,7 @@ export class BinnedTicker extends Ticker {
   declare properties: BinnedTicker.Props
 
   static {
-    this.define<BinnedTicker.Props>(({Float, Ref, Or, Auto}) => ({
+    this.define<BinnedTicker.Props>(({Auto, Float, Or, Ref}) => ({
       mapper: [ Ref(ScanningColorMapper) ],
       num_major_ticks: [ Or(Float, Auto), 8 ],
     }))

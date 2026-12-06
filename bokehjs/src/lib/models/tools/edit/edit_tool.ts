@@ -217,7 +217,7 @@ export abstract class EditTool extends GestureTool {
   declare __view_type__: EditToolView
 
   static {
-    this.define<EditTool.Props>(({Unknown, Dict}) => ({
+    this.define<EditTool.Props>(({Dict, Unknown}) => ({
       default_overrides: [ Dict(Unknown), {} ],
       empty_value: [ Unknown, 0 ],
     }))

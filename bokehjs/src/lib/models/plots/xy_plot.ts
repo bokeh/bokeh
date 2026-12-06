@@ -96,7 +96,7 @@ export class XYPlot extends Plot {
   static {
     this.prototype.default_view = XYPlotView
 
-    this.define<XYPlot.Props>(({Bool, Float, Dict, Ref}) => ({
+    this.define<XYPlot.Props>(({Bool, Dict, Float, Ref}) => ({
       coordinate_system: [ Ref(CartesianMapping), () => CartesianMapping.create(), {once: true} ],
 
       x_range:           [ Ref(Range), () => DataRange1d.create() ],

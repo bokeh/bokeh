@@ -203,8 +203,8 @@ export abstract class LRTB extends Glyph {
   static {
     this.mixins<LRTB.Mixins>([LineVector, FillVector, HatchVector])
 
-    this.define<LRTB.Props>(() => ({
+    this.define<LRTB.Props>({
       border_radius: [ BorderRadius, 0 ],
-    }))
+    })
   }
 }

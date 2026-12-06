@@ -164,7 +164,7 @@ export abstract class SelectTool extends GestureTool {
   declare mode: SelectionMode
 
   static {
-    this.define<SelectTool.Props>(({List, Ref, Or, Auto}) => ({
+    this.define<SelectTool.Props>(({Auto, List, Or, Ref}) => ({
       renderers: [ Or(List(Ref(DataRenderer)), Auto), "auto" ],
     }))
   }

@@ -31,7 +31,7 @@ export class ToolProxy<T extends Tool> extends Model {
   declare __view_type__: ToolView
 
   static {
-    this.define<ToolProxy.Props<Tool>, ToolProxy<Tool>>(({Bool, List, Ref, Or}) => ({
+    this.define<ToolProxy.Props<Tool>, ToolProxy<Tool>>(({Bool, List, Or, Ref}) => ({
       tools:    [ List(Or(Ref(Tool), Ref(ToolProxy))), [] ],
       visible:  [ Bool, (self) => some(self.tools, (tool) => tool.visible) ],
       active:   [ Bool, (self) => some(self.tools, (tool) => tool.active) ],

@@ -26,7 +26,7 @@ export abstract class RangeTransform extends Transform {
   }
 
   static {
-    this.define<RangeTransform.Props>(({Ref, Nullable}) => ({
+    this.define<RangeTransform.Props>(({Nullable, Ref}) => ({
       range: [ Nullable(Ref(Range)), null ],
     }))
   }

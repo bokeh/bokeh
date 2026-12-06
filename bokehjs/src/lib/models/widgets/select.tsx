@@ -163,11 +163,9 @@ export class Select extends InputWidget {
   static {
     this.prototype.default_view = SelectView
 
-    this.define<Select.Props>(() => {
-      return {
-        value:   [ Value, NotSelected ],
-        options: [ Or(Options, OptionsGroups), [] ],
-      }
+    this.define<Select.Props>({
+      value:   [ Value, NotSelected ],
+      options: [ Or(Options, OptionsGroups), [] ],
     })
   }
 }

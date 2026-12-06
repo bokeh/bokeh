@@ -159,8 +159,8 @@ export class VSpan extends Glyph {
 
     this.mixins<VSpan.Mixins>([LineVector])
 
-    this.define<VSpan.Props>(() => ({
+    this.define<VSpan.Props>({
       x: [ p.XCoordinateSpec, {field: "x"} ],
-    }))
+    })
   }
 }

@@ -113,7 +113,7 @@ export abstract class ZoomBaseTool extends PlotActionTool {
   declare __view_type__: ZoomBaseToolView
 
   static {
-    this.define<ZoomBaseTool.Props>(({Percent, Or, List, Ref, Auto, NonNegative, Int}) => ({
+    this.define<ZoomBaseTool.Props>(({Auto, Int, List, NonNegative, Or, Percent, Ref}) => ({
       factor:     [ Percent,    0.1    ],
       dimensions: [ Dimensions, "both" ],
       renderers:  [ Or(List(Ref(DataRenderer)), Auto), "auto" ],

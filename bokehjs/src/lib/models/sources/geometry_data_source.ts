@@ -433,7 +433,7 @@ export class GeometryDataSource extends IndexedDataSource {
   }
 
   static {
-    this.define<GeometryDataSource.Props>(({List, Unknown, Dict, Arrayable, Nullable, Str}) => ({
+    this.define<GeometryDataSource.Props>(({Arrayable, Dict, List, Nullable, Str, Unknown}) => ({
       geometries: [ List(Unknown) as Kind<GeometryValue[]>, [] ],
       data:       [ Dict(Arrayable(Unknown)), {} ],
       crs:        [ Nullable(Str), null ],

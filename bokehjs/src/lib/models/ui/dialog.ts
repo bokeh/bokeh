@@ -627,7 +627,7 @@ export class Dialog extends UIElement {
   static {
     this.prototype.default_view = DialogView
 
-    this.define<Dialog.Props>(({Bool, Str, Ref, Or, Nullable, Enum}) => ({
+    this.define<Dialog.Props>(({Bool, Enum, Nullable, Or, Ref, Str}) => ({
       title: [ Nullable(Or(Str, Ref(DOMNode), Ref(UIElement))), null ],
       content: [ Or(Str, Ref(DOMNode), Ref(UIElement)) ],
 

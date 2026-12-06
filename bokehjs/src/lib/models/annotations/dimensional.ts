@@ -40,7 +40,7 @@ export abstract class Dimensional extends Model {
   abstract get_basis(): Dict<[number, string, string?]>
 
   static {
-    this.define<Dimensional.Props>(({Nullable, List, Str, Float}) => ({
+    this.define<Dimensional.Props>(({Float, List, Nullable, Str}) => ({
       ticks: [ List(Float) ],
       include: [ Nullable(List(Str)), null ],
       exclude: [ List(Str), [] ],
@@ -110,7 +110,7 @@ export abstract class CustomDimensional extends Dimensional {
   declare properties: CustomDimensional.Props
 
   static {
-    this.define<CustomDimensional.Props>(({Dict, Tuple, Float, Str, Or}) => ({
+    this.define<CustomDimensional.Props>(({Dict, Float, Or, Str, Tuple}) => ({
       basis: [ Dict(Or(Tuple(Float, Str), Tuple(Float, Str, Str))) ],
     }))
   }
@@ -134,7 +134,7 @@ export class Metric extends Dimensional {
   declare properties: Metric.Props
 
   static {
-    this.define<Metric.Props>(({Str, Nullable}) => ({
+    this.define<Metric.Props>(({Nullable, Str}) => ({
       base_unit: [ Str ],
       full_unit: [ Nullable(Str), null ],
     }))

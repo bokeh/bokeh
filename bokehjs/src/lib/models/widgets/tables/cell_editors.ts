@@ -189,7 +189,7 @@ export class StringEditor extends CellEditor {
 
   static {
     this.prototype.default_view = StringEditorView
-    this.define<StringEditor.Props>(({Str, List}) => ({
+    this.define<StringEditor.Props>(({List, Str}) => ({
       completions: [ List(Str), [] ],
     }))
   }
@@ -260,7 +260,7 @@ export class SelectEditor extends CellEditor {
 
   static {
     this.prototype.default_view = SelectEditorView
-    this.define<SelectEditor.Props>(({Str, List}) => ({
+    this.define<SelectEditor.Props>(({List, Str}) => ({
       options: [ List(Str), [] ],
     }))
   }

@@ -27,7 +27,7 @@ export class WeightedStackColorMapper extends StackColorMapper {
   declare properties: WeightedStackColorMapper.Props
 
   static {
-    this.define<WeightedStackColorMapper.Props>(({List, Nullable, Float, Ref, Str, Color, Palette}) => ({
+    this.define<WeightedStackColorMapper.Props>(({Color, Float, List, Nullable, Palette, Ref, Str}) => ({
       palette:        [ Palette ],
       nan_color:      [ Color, "gray" ],
       alpha_mapper:   [ Ref(ContinuousColorMapper) ],

@@ -567,7 +567,7 @@ export class DataTable extends TableWidget {
   static {
     this.prototype.default_view = DataTableView
 
-    this.define<DataTable.Props>(({List, Bool, Int, Ref, Str, Enum, Or, Nullable}) => ({
+    this.define<DataTable.Props>(({Bool, Enum, Int, List, Nullable, Or, Ref, Str}) => ({
       autosize_mode:       [ Enum("fit_columns", "fit_viewport", "none", "force_fit", "ignore_viewport"), "force_fit" ],
       auto_edit:           [ Bool, false ],
       columns:             [ List(Ref(TableColumn)), [] ],

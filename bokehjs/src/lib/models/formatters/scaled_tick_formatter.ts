@@ -71,7 +71,7 @@ export class ScaledTickFormatter extends TickFormatter {
   }
 
   static {
-    this.define<ScaledTickFormatter.Props>(({Bool, Int, Str, Ref, Or, Nullable, Positive, Enum}) => ({
+    this.define<ScaledTickFormatter.Props>(({Bool, Enum, Int, Nullable, Or, Positive, Ref, Str}) => ({
       ticker:          [ Nullable(Ref(ScaledTicker)), null ],
       formatter:       [ Ref(TickFormatter), () => BasicTickFormatter.create() ],
       origin_label:    [ Or(Str, Ref(BaseText)), "" ],

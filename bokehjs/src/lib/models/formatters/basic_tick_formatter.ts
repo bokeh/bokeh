@@ -33,7 +33,7 @@ export class BasicTickFormatter extends TickFormatter {
   declare properties: BasicTickFormatter.Props
 
   static {
-    this.define<BasicTickFormatter.Props>(({Bool, Int, Auto, Or}) => ({
+    this.define<BasicTickFormatter.Props>(({Auto, Bool, Int, Or}) => ({
       precision:        [ Or(Int, Auto), "auto" ],
       use_scientific:   [ Bool, true],
       power_limit_high: [ Int, 5 ],

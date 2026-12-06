@@ -70,7 +70,7 @@ export class CustomAction extends ActionTool {
   static {
     this.prototype.default_view = CustomActionView
 
-    this.define<CustomAction.Props>(({Func, Nullable, Ref, Or, Auto}) => ({
+    this.define<CustomAction.Props>(({Auto, Func, Nullable, Or, Ref}) => ({
       callback: [ Nullable(Or(Ref(CustomJS), Func())), null ],
       active_callback: [ Nullable(Or(Ref(CustomJS), Func(), Auto)), null ],
     }))

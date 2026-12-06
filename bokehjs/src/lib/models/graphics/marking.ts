@@ -126,7 +126,7 @@ export abstract class Marking extends Model {
   declare __view_type__: MarkingView
 
   static {
-    this.define<Marking.Props>(({List, Enum}) => ({
+    this.define<Marking.Props>(({Enum, List}) => ({
       inherit_visuals: [ List(Enum("line_color", "line_alpha", "line_width", "line_join", "line_cap",
         "line_dash", "line_dash_offset", "fill_color", "fill_alpha")), [] ],
     }))

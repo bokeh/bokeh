@@ -161,7 +161,7 @@ export class DatetimeTickFormatter extends TickFormatter {
   declare properties: DatetimeTickFormatter.Props
 
   static {
-    this.define<DatetimeTickFormatter.Props>(({Bool, Nullable, Or, Ref, Str, Arrayable}) => ({
+    this.define<DatetimeTickFormatter.Props>(({Arrayable, Bool, Nullable, Or, Ref, Str}) => ({
       microseconds: [ Str, "%fus" ],
       milliseconds: [ Str, "%3Nms" ],
       seconds: [ Str, "%Ss" ],

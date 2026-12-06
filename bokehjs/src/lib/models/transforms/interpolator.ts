@@ -23,7 +23,7 @@ export abstract class Interpolator extends Transform {
   declare properties: Interpolator.Props
 
   static {
-    this.define<Interpolator.Props>(({Bool, Float, Str, Ref, List, Or, Nullable}) => ({
+    this.define<Interpolator.Props>(({Bool, Float, List, Nullable, Or, Ref, Str}) => ({
       x:    [ Or(Str, List(Float)) ],
       y:    [ Or(Str, List(Float)) ],
       data: [ Nullable(Ref(IndexedDataSource)), null ],

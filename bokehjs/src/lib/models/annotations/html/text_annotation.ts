@@ -192,9 +192,9 @@ export abstract class TextAnnotation extends Annotation {
   declare __view_type__: TextAnnotationView
 
   static {
-    this.define<TextAnnotation.Props>(() => ({
+    this.define<TextAnnotation.Props>({
       padding: [ Padding, 0 ],
       border_radius: [ BorderRadius, 0 ],
-    }))
+    })
   }
 }

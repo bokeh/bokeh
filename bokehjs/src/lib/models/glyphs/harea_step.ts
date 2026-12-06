@@ -170,11 +170,11 @@ export class HAreaStep extends Area {
   static {
     this.prototype.default_view = HAreaStepView
 
-    this.define<HAreaStep.Props>(({}) => ({
+    this.define<HAreaStep.Props>({
       x1:        [ p.XCoordinateSpec, {field: "x1"} ],
       x2:        [ p.XCoordinateSpec, {field: "x2"} ],
       y:         [ p.YCoordinateSpec, {field: "y"} ],
       step_mode: [ StepMode, "before" ],
-    }))
+    })
   }
 }

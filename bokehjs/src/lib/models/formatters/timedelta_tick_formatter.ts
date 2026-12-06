@@ -175,7 +175,7 @@ export class TimedeltaTickFormatter extends TickFormatter {
   declare properties: TimedeltaTickFormatter.Props
 
   static {
-    this.define<TimedeltaTickFormatter.Props>(({Bool, Nullable, Or, Ref, Str, Arrayable}) => ({
+    this.define<TimedeltaTickFormatter.Props>(({Arrayable, Bool, Nullable, Or, Ref, Str}) => ({
       nanoseconds: [ Str, "%NSns" ],
       microseconds: [ Str, "%USus" ],
       milliseconds: [ Str, "%MSms" ],

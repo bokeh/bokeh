@@ -941,7 +941,7 @@ export abstract class AbstractSlider<T> extends OrientedControl {
   declare __view_type__: AbstractSliderView<T>
 
   static {
-    this.define<AbstractSlider.Props>(({Unknown, Bool, Int, Str, Nullable, Positive, Percent}) => ({
+    this.define<AbstractSlider.Props>(({Bool, Int, Nullable, Percent, Positive, Str, Unknown}) => ({
       title:                 [ Nullable(Str), "" ],
       show_value:            [ Bool, true ],
       value:                 [ Unknown ],

@@ -1468,7 +1468,7 @@ export abstract class Axis extends GuideRenderer {
       ["hover_background_",             mixins.Hatch],
     ])
 
-    this.define<Axis.Props>(({Any, Int, Float, Str, Ref, Tuple, Or, Nullable, Auto, Enum}) => ({
+    this.define<Axis.Props>(({Any, Auto, Enum, Float, Int, Nullable, Or, Ref, Str, Tuple}) => ({
       dimension:                [ Or(Enum(0, 1), Auto), "auto" ],
       face:                     [ Or(Face, Auto), "auto" ],
       bounds:                   [ Or(Tuple(Float, Float), Auto), "auto" ],

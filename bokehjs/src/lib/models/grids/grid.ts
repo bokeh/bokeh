@@ -378,7 +378,7 @@ export class Grid extends GuideRenderer {
       ["hover_band_",       mixins.Hatch],
     ])
 
-    this.define<Grid.Props>(({Float, Auto, Enum, Ref, Tuple, Or, Nullable}) => ({
+    this.define<Grid.Props>(({Auto, Enum, Float, Nullable, Or, Ref, Tuple}) => ({
       bounds:    [ Or(Tuple(Float, Float), Auto), "auto" ],
       cross_bounds: [ Or(Tuple(Float, Float), Auto), "auto" ],
       dimension: [ Enum(0, 1), 0 ],

@@ -286,7 +286,7 @@ export class ContourLabels extends GlyphAttachment {
   static {
     this.prototype.default_view = ContourLabelsView
     this.mixins<ContourLabels.Props>(Text)
-    this.define<ContourLabels.Props>(({List, Percent, Str, Nullable, Or, Bool, NonNegative, Float, Color, Ref}) => ({
+    this.define<ContourLabels.Props>(({Bool, Color, Float, List, NonNegative, Nullable, Or, Percent, Ref, Str}) => ({
       text:                  [ p.NullStringSpec, null ],
       formatter:             [ Ref(TickFormatter), () => PrintfTickFormatter.create({format: "%.3g"}) ],
       positions:             [ Nullable(Or(List(Percent), Str)), null ],

@@ -80,7 +80,7 @@ export abstract class PolyTool extends EditTool {
   declare __view_type__: PolyToolView
 
   static {
-    this.define<PolyTool.Props>(({Ref, Nullable}) => ({
+    this.define<PolyTool.Props>(({Nullable, Ref}) => ({
       vertex_renderer: [ Nullable(Ref(GlyphRenderer<XYGlyph>)), null ],
     }))
   }

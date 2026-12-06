@@ -113,11 +113,11 @@ export class Block extends LRTB {
   static {
     this.prototype.default_view = BlockView
 
-    this.define<Block.Props>(({}) => ({
+    this.define<Block.Props>({
       x:      [ p.XCoordinateSpec, {field: "x"} ],
       y:      [ p.YCoordinateSpec, {field: "y"} ],
       width:  [ p.DistanceSpec,    {value: 1}   ],
       height: [ p.DistanceSpec,    {value: 1}   ],
-    }))
+    })
   }
 }

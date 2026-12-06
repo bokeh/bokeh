@@ -84,7 +84,7 @@ export class CustomLabelingPolicy extends LabelingPolicy {
   declare properties: CustomLabelingPolicy.Props
 
   static {
-    this.define<CustomLabelingPolicy.Props>(({Unknown, Str, Dict}) => ({
+    this.define<CustomLabelingPolicy.Props>(({Dict, Str, Unknown}) => ({
       args: [ Dict(Unknown), {} ],
       code: [ Str, "" ],
     }))

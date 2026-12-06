@@ -39,7 +39,7 @@ export class CustomJS extends Callback {
   declare properties: CustomJS.Props
 
   static {
-    this.define<CustomJS.Props>(({Unknown, Str, Dict, Auto, Or, Bool}) => ({
+    this.define<CustomJS.Props>(({Auto, Bool, Dict, Or, Str, Unknown}) => ({
       args: [ Dict(Unknown), {} ],
       code: [ Str ],
       module: [ Or(Auto, Bool), "auto" ],

@@ -45,7 +45,7 @@ export class GeoJSONDataSource extends ColumnarDataSource {
       geojson: [ Str ],
     }))
 
-    this.internal<GeoJSONDataSource.Props>(({Unknown, Dict, Arrayable}) => ({
+    this.internal<GeoJSONDataSource.Props>(({Arrayable, Dict, Unknown}) => ({
       data: [ Dict(Arrayable(Unknown)), {} ], // TODO computed property geojson
     }))
   }

@@ -79,7 +79,7 @@ export abstract class BaseBar extends Annotation {
       ["bar_",         mixins.Line],
     ])
 
-    this.define<BaseBar.Props>(({Float, Str, Tuple, Or, Ref, Enum, Auto, Nullable}) => ({
+    this.define<BaseBar.Props>(({Auto, Enum, Float, Nullable, Or, Ref, Str, Tuple}) => ({
       location:              [ Or(Anchor, Tuple(Float, Float)), "top_right" ],
       orientation:           [ Or(Orientation, Auto), "auto" ],
 

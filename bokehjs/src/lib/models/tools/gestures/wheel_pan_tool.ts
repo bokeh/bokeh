@@ -95,10 +95,10 @@ export class WheelPanTool extends GestureTool {
   static {
     this.prototype.default_view = WheelPanToolView
 
-    this.define<WheelPanTool.Props>(() => ({
+    this.define<WheelPanTool.Props>({
       dimension: [ Dimension, "width" ],
       modifiers: [ Modifiers, {} ],
-    }))
+    })
 
     this.internal<WheelPanTool.Props>(({Float}) => ({
       speed: [ Float, 1/1000 ],
