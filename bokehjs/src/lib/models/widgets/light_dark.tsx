@@ -41,7 +41,25 @@ export class LightDarkView extends WidgetView {
   protected readonly _scheme = signal<ColorScheme | null>(null)
 
   override stylesheets(): StyleSheetLike[] {
-    return [...super.stylesheets(), icons_css.default, switch_css.default, buttons_css.default, toggle_css.default, button_group_css.default, panes_css.default, select_css.default, light_dark_css.default]
+    return [...super.stylesheets(), icons_css.default, light_dark_css.default]
+  }
+
+  /**
+   * Includes stylesheets of the current control only, to avoid conflicts
+   * between controls' styles. These are updated when the control changes,
+   * because the component re-renders (and re-applies its stylesheets) then.
+   */
+  override static_stylesheets(): StyleSheetLike[] {
+    return [...super.static_stylesheets(), ...this._control_stylesheets()]
+  }
+
+  protected _control_stylesheets(): StyleSheetLike[] {
+    switch (this.values.control) {
+      case "switch":       return [switch_css.default]
+      case "toggle":       return [buttons_css.default, toggle_css.default]
+      case "button_group": return [buttons_css.default, button_group_css.default]
+      case "dropdown":     return [buttons_css.default, panes_css.default, select_css.default]
+    }
   }
 
   override connect_signals(): void {
