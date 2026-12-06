@@ -4,7 +4,7 @@
 #
 # The full license is in the file LICENSE.txt, distributed with this software.
 #-----------------------------------------------------------------------------
-''' Internal helpers for polygon geometry. '''
+''' Internal helpers for geometry coordinates. '''
 from __future__ import annotations
 
 from collections.abc import Iterable
@@ -12,7 +12,13 @@ from collections.abc import Iterable
 import numpy as np
 from numpy.typing import ArrayLike
 
-from ..geometry import MultiPolygon, multi_polygon
+from ..geometry import MultiLineString, MultiPolygon, multi_line_string, multi_polygon
+
+
+def multi_line_geometry(xs: ArrayLike, ys: ArrayLike) -> MultiLineString:
+    xs = np.asarray(xs)
+    ys = np.asarray(ys)
+    return multi_line_string([np.column_stack((xs, ys))] if len(xs) else [])
 
 
 def multi_polygon_geometry(

@@ -1071,7 +1071,11 @@ def geometry_records(value: Any, *, expand_collections: bool = True) -> tuple[li
         else:
             records = [value]
     else:
-        records = list(value)
+        try:
+            records = iter(value)
+        except TypeError as exc:
+            raise ValueError("expected a GeoJSON geometry, feature, or sequence of features") from exc
+        records = list(records)
 
     geometries: list[dict[str, Any] | None] = []
     properties: list[dict[str, Any]] = []

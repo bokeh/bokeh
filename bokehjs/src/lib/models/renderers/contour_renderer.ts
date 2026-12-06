@@ -2,6 +2,7 @@ import {DataRenderer, DataRendererView} from "./data_renderer"
 import type {GlyphRendererView} from "./glyph_renderer"
 import {ContourLabels} from "./contour_labels"
 import {GlyphRenderer} from "./glyph_renderer"
+import {Geometry as GeometryGlyph} from "../glyphs/geometry"
 import type {GlyphView} from "../glyphs/glyph"
 import type * as p from "core/properties"
 import type {ChildView} from "core/build_views"
@@ -10,6 +11,7 @@ import type {SelectionManager} from "core/selection_manager"
 import type {Geometry} from "core/geometry"
 import type {HitTestResult} from "core/hittest"
 import type {Context2d} from "core/util/canvas"
+import {isField} from "core/vectorization"
 
 type ContourLabelOptions = Omit<Partial<ContourLabels.Attrs>, "text">
 
@@ -85,12 +87,15 @@ export class ContourRenderer extends DataRenderer {
 
   /** Label the current levels by default, or use the supplied text spec. */
   add_labels(text: ContourLabels.Attrs["text"] = null, options: ContourLabelOptions = {}): ContourLabels {
+    const {line_renderer} = this
+    if (!(line_renderer.glyph instanceof GeometryGlyph) || !isField(line_renderer.glyph.geometry)) {
+      throw new Error("ContourRenderer.line_renderer requires a Geometry glyph with a geometry field")
+    }
     const labels = ContourLabels.create({
       background_fill_color: options.inline_gap === true ? null : "white",
       ...options,
       text,
     })
-    const {line_renderer} = this
     line_renderer.attachments = [...line_renderer.attachments, labels]
     return labels
   }

@@ -23,6 +23,7 @@ from bokeh.document import Document
 from bokeh.models import ContourLabels, PrintfTickFormatter
 from bokeh.plotting import figure
 from bokeh.plotting.contour import (
+    ContourData,
     FillData,
     LineData,
     contour_data,
@@ -167,44 +168,39 @@ class Test_from_contour:
         assert np.allclose(cr.levels, levels)
 
         fill_data = cr.fill_renderer.data_source.data
-        assert list(fill_data.keys()) == ["xs", "ys", "lower_levels", "upper_levels", "geometry"]
+        assert list(fill_data.keys()) == ["lower_levels", "upper_levels", "geometry"]
         if want_fill:
             assert np.allclose(fill_data["lower_levels"], [-0.5, 1.5])
             assert np.allclose(fill_data["upper_levels"], [1.5, 3.5])
-            assert len(fill_data["xs"]) == 2
-            assert len(fill_data["ys"]) == 2
+            assert len(fill_data["geometry"]) == 2
             geometry = fill_data["geometry"][0]
             assert geometry["type"] == "MultiPolygon"
             ring = geometry["coordinates"][0][0]
             assert isinstance(ring, np.ndarray)
             assert np.allclose(ring, [(0, 0), (1, 0), (1.5, 0), (1, 0.5), (0.5, 1), (0, 1), (0, 0)])
-            assert np.allclose(fill_data["xs"][0], [0, 1, 1.5, 1, 0.5, 0, 0])
-            assert np.allclose(fill_data["ys"][0], [0, 0, 0, 0.5, 1, 1, 0])
-            assert np.allclose(fill_data["xs"][1], [0.5, 1, 1.5, 2, 2, 1, 0.5])
-            assert np.allclose(fill_data["ys"][1], [1, 0.5, 0, 0, 1, 1, 1])
+            assert np.allclose(fill_data["geometry"][1]["coordinates"][0][0], [
+                (0.5, 1), (1, 0.5), (1.5, 0), (2, 0), (2, 1), (1, 1), (0.5, 1),
+            ])
 
             glyph = cr.fill_renderer.glyph
             assert glyph.fill_color == "red"
             assert glyph.line_width == 0
         else:
-            assert fill_data == dict(xs=[], ys=[], lower_levels=[], upper_levels=[], geometry=[])
+            assert fill_data == dict(lower_levels=[], upper_levels=[], geometry=[])
 
         line_data = cr.line_renderer.data_source.data
-        assert list(line_data.keys()) == ["xs", "ys", "levels"]
+        assert list(line_data.keys()) == ["levels", "geometry"]
         if want_line:
             assert np.allclose(line_data["levels"], [-0.5, 1.5, 3.5])
-            assert len(line_data["xs"]) == 3
-            assert len(line_data["ys"]) == 3
-            assert np.allclose(line_data["xs"][0], [])
-            assert np.allclose(line_data["ys"][0], [])
-            assert np.allclose(line_data["xs"][1], [0.5, 1, 1.5])
-            assert np.allclose(line_data["ys"][1], [1, 0.5, 0])
-            assert np.allclose(line_data["xs"][2], [])
-            assert np.allclose(line_data["ys"][2], [])
+            assert len(line_data["geometry"]) == 3
+            assert all(geometry["type"] == "MultiLineString" for geometry in line_data["geometry"])
+            assert line_data["geometry"][0]["coordinates"] == []
+            assert np.allclose(line_data["geometry"][1]["coordinates"][0], [(0.5, 1), (1, 0.5), (1.5, 0)])
+            assert line_data["geometry"][2]["coordinates"] == []
 
             assert cr.line_renderer.glyph.line_color == "green"
         else:
-            assert line_data == dict(xs=[], ys=[], levels=[])
+            assert line_data == dict(levels=[], geometry=[])
 
     def test_neither(self, xyz_levels: XYZ_Levels) -> None:
         _, _, z, levels = xyz_levels
@@ -232,6 +228,16 @@ class Test_from_contour:
         # Required length less than min dict key
         cr = from_contour(x, y, z, [1, 2], line_color=colors_dict)
         assert cr.line_renderer.data_source.data["line_color"] == ("#ff0000", "#0000ff")
+
+    def test_line_and_vector_fill_hatch_columns(self, xyz_levels: XYZ_Levels) -> None:
+        x, y, z, levels = xyz_levels
+        cr = from_contour(x, y, z, levels, line_color="black", line_width=[1, 2, 3],
+                          fill_color=["red", "blue"], hatch_pattern=["/", "x"])
+        assert cr.fill_renderer.data_source.data["fill_color"] == ["red", "blue"]
+        assert cr.fill_renderer.data_source.data["hatch_pattern"] == ["/", "x"]
+        assert "fill_color" not in cr.line_renderer.data_source.data
+        assert "hatch_pattern" not in cr.line_renderer.data_source.data
+        assert cr.line_renderer.data_source.data["line_width"] == [1, 2, 3]
 
     def test_color_dict_empty(self, xyz_levels: XYZ_Levels) -> None:
         x, y, z, levels = xyz_levels
@@ -343,14 +349,58 @@ def test_contour_updates_custom_geometry_field(xyz_levels: XYZ_Levels) -> None:
     x, y, z, levels = xyz_levels
     cr = from_contour(x, y, z, levels, fill_color="red", line_color="black")
     cr.fill_renderer.glyph = Geometry(geometry="shape")
+    cr.line_renderer.glyph = Geometry(geometry="line_shape", geometry_types=["line"])
     cr.fill_renderer.data_source.data["custom_fill"] = ["red", "blue"]
+    cr.fill_renderer.data_source.data["xs"] = [[], []]
+    cr.fill_renderer.data_source.data["ys"] = [[], []]
     cr.line_renderer.data_source.data["custom_line"] = ["black"] * len(levels)
+    cr.line_renderer.data_source.data["xs"] = [[], [], []]
+    cr.line_renderer.data_source.data["ys"] = [[], [], []]
     cr.set_data(contour_data(x, y, z, levels))
     assert cr.fill_renderer.data_source.data["custom_fill"] == ["red", "blue"]
     assert cr.line_renderer.data_source.data["custom_line"] == ["black"] * len(levels)
+    assert "geometry" not in cr.line_renderer.data_source.data
+    assert "xs" not in cr.line_renderer.data_source.data
+    assert "ys" not in cr.line_renderer.data_source.data
+    assert len(cr.line_renderer.data_source.data["line_shape"]) == len(levels)
     assert "geometry" not in cr.fill_renderer.data_source.data
+    assert "xs" not in cr.fill_renderer.data_source.data
+    assert "ys" not in cr.fill_renderer.data_source.data
     geometries = cr.fill_renderer.data_source.data["shape"]
     assert len(geometries) == len(levels) - 1
     assert isinstance(geometries[0]["coordinates"][0][0], np.ndarray)
     cr.set_data(contour_data(x, y, z, levels, want_fill=False))
     assert cr.fill_renderer.data_source.data["shape"] == []
+
+
+def test_contour_line_geometry_preserves_disconnected_path_breaks() -> None:
+    cr = from_contour(z=[[0, 1], [1, 2]], levels=[0, 1], line_color="black")
+    cr.set_data(ContourData(fill_data=None, line_data=LineData(
+        xs=[np.array([0, 1, np.nan, 2, 3]), np.array([1e308, 1e308])],
+        ys=[np.array([0, 1, np.nan, 2, 3]), np.array([1e308, 1e308])],
+        levels=[1, 2],
+    )))
+    geometry = cr.line_renderer.data_source.data["geometry"][0]
+    assert len(geometry["coordinates"]) == 1
+    assert isinstance(geometry["coordinates"][0], np.ndarray)
+    assert np.allclose(geometry["coordinates"][0], [(0, 0), (1, 1), (np.nan, np.nan), (2, 2), (3, 3)], equal_nan=True)
+    assert np.allclose(cr.line_renderer.data_source.data["geometry"][1]["coordinates"][0], [(1e308, 1e308), (1e308, 1e308)])
+
+
+def test_contour_set_data_requires_geometry_glyphs(xyz_levels: XYZ_Levels) -> None:
+    from bokeh.models import MultiLine, Patches
+
+    x, y, z, levels = xyz_levels
+    data = contour_data(x, y, z, levels)
+    cr = from_contour(x, y, z, levels, fill_color="red", line_color="black")
+    original_fill = cr.fill_renderer.data_source.data
+    cr.line_renderer.glyph = MultiLine()
+    with pytest.raises(ValueError, match=r"ContourRenderer\.line_renderer requires a Geometry glyph"):
+        cr.add_labels()
+    with pytest.raises(ValueError, match=r"ContourRenderer\.line_renderer requires a Geometry glyph"):
+        cr.set_data(data)
+    assert cr.fill_renderer.data_source.data is original_fill
+
+    cr.fill_renderer.glyph = Patches()
+    with pytest.raises(ValueError, match=r"ContourRenderer\.fill_renderer requires a Geometry glyph"):
+        cr.set_data(data)

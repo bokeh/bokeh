@@ -7,7 +7,7 @@ import {restorable, spy_instance} from "#framework/util"
 import {assert} from "@bokehjs/core/util/assert"
 import type {CanvasLayer} from "@bokehjs/core/util/canvas"
 import {TextBox} from "@bokehjs/core/graphics"
-import {ColumnDataSource, ContourRenderer, GlyphRenderer, IndexedSubset, IndexFilter, MultiLine, MultiPolygons, PrintfTickFormatter} from "@bokehjs/models"
+import {ColumnDataSource, ContourRenderer, Geometry, GlyphRenderer, IndexedSubset, IndexFilter, MultiLine, PrintfTickFormatter} from "@bokehjs/models"
 import type {OutputBackend} from "@bokehjs/core/enums"
 import {Range1d} from "@bokehjs/models/ranges/range1d"
 
@@ -21,21 +21,24 @@ function pixel(layer: CanvasLayer, sx: number, sy: number): number[] {
 function contours(output_backend: OutputBackend = "canvas") {
   const source = ColumnDataSource.create({
     data: {
-      xs: [[10, 0], [10, 0], [10, 8, NaN, 2, 0]],
-      ys: [[2, 2], [4, 4], [6, 6, NaN, 6, 6]],
+      geometry: [
+        {type: "LineString", coordinates: [[10, 2], [0, 2]]},
+        {type: "LineString", coordinates: [[10, 4], [0, 4]]},
+        {type: "MultiLineString", coordinates: [[[10, 6], [8, 6], [NaN, NaN], [2, 6], [0, 6]]]},
+      ],
       levels: [1.234, 4.567, 8.901],
       names: ["low", "middle", "high"],
       positions: [[0.5], [0.5], [0.25, 0.75]],
     },
   })
   const line = GlyphRenderer.create({
-    glyph: MultiLine.create({line_color: "red", line_width: 4}),
-    selection_glyph: MultiLine.create({line_color: "red", line_alpha: 0.6, line_width: 4}),
-    muted_glyph: MultiLine.create({line_color: "red", line_alpha: 0.3, line_width: 4}),
+    glyph: Geometry.create({geometry: {field: "geometry"}, geometry_types: ["line"], line_color: "red", line_width: 4}),
+    selection_glyph: Geometry.create({geometry: {field: "geometry"}, geometry_types: ["line"], line_color: "red", line_alpha: 0.6, line_width: 4}),
+    muted_glyph: Geometry.create({geometry: {field: "geometry"}, geometry_types: ["line"], line_color: "red", line_alpha: 0.3, line_width: 4}),
     data_source: source,
     view: IndexedSubset.create(),
   })
-  const fill = GlyphRenderer.create({visible: false, glyph: MultiPolygons.create(), data_source: ColumnDataSource.create()})
+  const fill = GlyphRenderer.create({visible: false, glyph: Geometry.create({geometry: {field: "geometry"}}), data_source: ColumnDataSource.create()})
   const contour = ContourRenderer.create({line_renderer: line, fill_renderer: fill, levels: [1.234, 4.567, 8.901]})
   const x_range = Range1d.create({start: 0, end: 10})
   const plot = fig([300, 220], {
@@ -50,6 +53,14 @@ function contours(output_backend: OutputBackend = "canvas") {
 }
 
 describe("Contour labels", () => {
+  it("rejects a non-Geometry line glyph before attaching labels", () => {
+    const {contour, line} = contours()
+    const unsupported = GlyphRenderer.create({glyph: MultiLine.create(), data_source: line.data_source})
+    contour.line_renderer = unsupported
+    expect(() => contour.add_labels()).to.throw(Error, /requires a Geometry glyph/)
+    expect(unsupported.attachments).to.be.equal([])
+  })
+
   it("uses mapped paths and current levels, filters rows, and follows glyph state", async () => {
     const {plot, contour, source, line, x_range} = contours()
     const filter = IndexFilter.create({indices: [1, 2]})
@@ -74,7 +85,7 @@ describe("Contour labels", () => {
     const {sx, sy} = initial[0].position
     expect(sy).to.be.equal(view.frame.y_scale.compute(4))
 
-    source.patch({levels: [[1, 1.234]], ys: [[1, [5, 5]]]})
+    source.patch({levels: [[1, 1.234]], geometry: [[1, {type: "LineString", coordinates: [[10, 5], [0, 5]]}]]})
     filter.indices = [1]
     await view.ready
     const updated = render()
@@ -136,7 +147,7 @@ describe("Contour labels", () => {
 
   it("places an automatic label when zooming into a short visible part of a line", async () => {
     const {plot, contour, source, line, x_range} = contours()
-    source.patch({xs: [[0, [0, 1000]]]})
+    source.patch({geometry: [[0, {type: "LineString", coordinates: [[0, 2], [1000, 2]]}]]})
     line.view.filter = IndexFilter.create({indices: [0]})
     x_range.setv({start: 504, end: 506})
     contour.add_labels()
@@ -155,10 +166,9 @@ describe("Contour labels", () => {
   it("labels visible paths separately and skips overlapping labels", async () => {
     const {plot, contour, source, line} = contours()
     line.view.filter = IndexFilter.create({indices: [0]})
-    source.patch({
-      xs: [[0, [1, 1.1, NaN, 1, 1.1, NaN, 8, 9, NaN, 20, 21]]],
-      ys: [[0, [2, 2, NaN, 2, 2, NaN, 2, 2, NaN, 2, 2]]],
-    })
+    source.patch({geometry: [[0, {type: "MultiLineString", coordinates: [
+      [[1, 2], [1.1, 2]], [[1, 2], [1.1, 2]], [[8, 2], [9, 2]], [[20, 2], [21, 2]],
+    ]}]]})
     const labels = contour.add_labels()
     using paint = restorable(sinon.stub(TextBox.prototype, "paint"))
     const {view} = await display(plot)

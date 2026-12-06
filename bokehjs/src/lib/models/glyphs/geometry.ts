@@ -23,11 +23,13 @@ import {ColumnDataSource} from "../sources/column_data_source"
 import type {IndexedDataSource} from "../sources/indexed_data_source"
 import {coordinate_paths} from "../sources/geometry_data_source"
 import {Selection} from "../selections/selection"
-import {index_paths} from "./utils"
+import {generic_area_vector_legend, generic_line_vector_legend, index_paths} from "./utils"
 import {Glyph, GlyphView} from "./glyph"
 import {Scatter, CustomMarkerDefs, compile_custom_marker_defs} from "./scatter"
 import {MultiLine, MultiLineView} from "./multi_line"
 import {polygon_glyph} from "./geometry_polygon"
+import {path_segments} from "./marked_path"
+import type {PathSegment} from "./marked_path"
 import type {Transform} from "./webgl/base"
 import type {GeometryGL} from "./webgl/geometry"
 
@@ -300,6 +302,20 @@ export class GeometryView extends GlyphView {
     return result
   }
 
+  screen_path(i: number): PathSegment[] {
+    const result: PathSegment[] = []
+    let offset = 0
+    this._visit_paths(i, true, (x, y, start, end) => {
+      for (const segment of path_segments(x.slice(start, end), y.slice(start, end))) {
+        segment.index += offset
+        result.push(segment)
+      }
+      offset += end - start + 1
+      return true
+    })
+    return result
+  }
+
   protected _index_data(index: SpatialIndex): void {
     for (let i = 0, n = this.data_size; i < n; i++) {
       index_paths(index, (visit) => this._visit_paths(i, false, visit))
@@ -425,6 +441,10 @@ export class GeometryView extends GlyphView {
     const command = this._prepared.commands[index]?.find(({start, end}) => end > start)
     if (command != null) {
       this._components[command.kind].view.draw_legend_for_index(ctx, bbox, command.start)
+    } else if (this.model.geometry_types.length == 1 && this.model.geometry_types[0] == "line") {
+      generic_line_vector_legend(this.visuals, ctx, bbox, index)
+    } else if (this.model.geometry_types.length == 1 && this.model.geometry_types[0] == "polygon") {
+      generic_area_vector_legend(this.visuals, ctx, bbox, index)
     }
   }
 }

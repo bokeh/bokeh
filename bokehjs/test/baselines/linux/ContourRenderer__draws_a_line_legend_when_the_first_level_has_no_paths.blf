@@ -1,0 +1,6 @@
+Figure bbox=[0, 0, 300, 200]
+  Canvas bbox=[0, 0, 300, 200]
+  CartesianFrame bbox=[29, 5, 119, 173]
+  LinearAxis bbox=[29, 178, 119, 22]
+  LinearAxis bbox=[0, 5, 29, 173]
+  Legend bbox=[158, 15, 132, 65]

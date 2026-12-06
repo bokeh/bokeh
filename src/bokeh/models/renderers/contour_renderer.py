@@ -21,13 +21,13 @@ log = logging.getLogger(__name__)
 # Imports
 #-----------------------------------------------------------------------------
 
-from typing import TYPE_CHECKING, Sequence, Unpack
+from typing import TYPE_CHECKING, Any, Sequence, Unpack, cast
 
 from ...core.property.container import Seq
 from ...core.property.instance import Instance
 from ...core.property.numeric import Float
 from ...core.property.vectorization import Field
-from ...util.polygons import multi_polygon_geometry
+from ...util.polygons import multi_line_geometry, multi_polygon_geometry
 from ..glyphs import Geometry
 from ._glyph_attachment import ContourLabels
 from .glyph_renderer import GlyphRenderer
@@ -35,7 +35,7 @@ from .renderer import DataRenderer
 
 if TYPE_CHECKING:
     from ..._specs import NullStringSpec
-    from ...plotting.contour import ContourData, FillData
+    from ...plotting.contour import ContourData, FillData, LineData
     from ..annotations import ContourColorBar
     from ..formatters import TickFormatter
     from ..sources import DataDict
@@ -53,9 +53,17 @@ __all__ = (
 # General API
 #-----------------------------------------------------------------------------
 
-def _with_style_columns(columns: DataDict, old_columns: DataDict, excluded: tuple[str, ...] = ()) -> DataDict:
+def _with_style_columns(columns: DataDict, old_columns: DataDict, excluded: tuple[str, ...]) -> DataDict:
     """Keep styling columns while replacing coordinates and level values."""
     return {name: values for name, values in old_columns.items() if name not in excluded} | columns
+
+
+def _geometry_field(renderer: GlyphRenderer, role: str) -> str:
+    glyph = renderer.glyph
+    spec = glyph.lookup("geometry").get_value(glyph) if isinstance(glyph, Geometry) else None
+    if not isinstance(spec, Field):
+        raise ValueError(f"ContourRenderer.{role} requires a Geometry glyph with a geometry field, got {type(glyph).__name__}")
+    return spec.field
 
 
 class ContourRenderer(DataRenderer):
@@ -84,26 +92,32 @@ class ContourRenderer(DataRenderer):
         is returned from :func:`~bokeh.plotting.contour.contour_data`.
 
         '''
-        self.fill_renderer.data_source.data = self._fill_columns(data.fill_data)
-        line_columns: DataDict = data.line_data.asdict() if data.line_data is not None else dict(xs=[], ys=[], levels=[])
-        if data.line_data is not None:
-            line_columns = _with_style_columns(line_columns, self.line_renderer.data_source.data)
+        fill_columns = self._fill_columns(data.fill_data)
+        line_columns = self._line_columns(data.line_data)
+        self.fill_renderer.data_source.data = fill_columns
         self.line_renderer.data_source.data = line_columns
 
-    def _fill_columns(self, data: FillData | None) -> DataDict:
-        glyph = self.fill_renderer.glyph
-        spec = glyph.lookup("geometry").get_value(glyph) if isinstance(glyph, Geometry) else None
-        field = spec.field if isinstance(spec, Field) else None
-        columns: DataDict = data.asdict() if data is not None else dict(xs=[], ys=[], lower_levels=[], upper_levels=[])
-        if field is not None:
-            columns[field] = [] if data is None else [
-                multi_polygon_geometry(xs, ys) for xs, ys in zip(data.xs, data.ys, strict=True)
-            ]
+    def _line_columns(self, data: LineData | None) -> DataDict:
+        field = _geometry_field(self.line_renderer, "line_renderer")
+        columns: DataDict = {"levels": [], field: []}
         if data is None:
             return columns
-        # A custom binding replaces the default geometry column.
-        excluded = ("geometry",) if field is not None else ()
-        return _with_style_columns(columns, self.fill_renderer.data_source.data, excluded)
+        columns["levels"] = cast(Sequence[Any], data.levels)
+        columns[field] = [multi_line_geometry(xs, ys) for xs, ys in zip(data.xs, data.ys, strict=True)]
+        return _with_style_columns(columns, self.line_renderer.data_source.data, ("xs", "ys", "geometry"))
+
+    def _fill_columns(self, data: FillData | None) -> DataDict:
+        field = _geometry_field(self.fill_renderer, "fill_renderer")
+        columns: DataDict = {"lower_levels": [], "upper_levels": [], field: []}
+        if data is None:
+            return columns
+        columns["lower_levels"] = cast(Sequence[Any], data.lower_levels)
+        columns["upper_levels"] = cast(Sequence[Any], data.upper_levels)
+        columns[field] = [
+            multi_polygon_geometry(xs, ys) for xs, ys in zip(data.xs, data.ys, strict=True)
+        ]
+        # Coordinate columns from an earlier source must not survive an update.
+        return _with_style_columns(columns, self.fill_renderer.data_source.data, ("xs", "ys", "geometry"))
 
     def add_labels(
         self,
@@ -146,6 +160,7 @@ class ContourRenderer(DataRenderer):
         ``background_fill_alpha`` to customize the background. A color of
         ``None`` makes the background transparent.
         """
+        _geometry_field(self.line_renderer, "line_renderer")
         if "background_fill_color" not in style:
             style["background_fill_color"] = None if inline_gap else "white"
         labels = ContourLabels(
