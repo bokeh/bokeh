@@ -27,17 +27,27 @@ import {isNumber} from "core/util/types"
 
 const {PI, abs, acos, atan2, ceil, cos, hypot, max, min, sin} = Math
 
+export type ArcAnchor = {
+  x: number
+  y: number
+  angle: number
+  radial: {x: number, y: number}
+}
+
 export function point_on_arc(x: number, y: number, radius: number, start: number, end: number,
-    anticlock: boolean, fraction: number): {x: number, y: number, angle: number} | null {
+    anticlock: boolean, fraction: number): ArcAnchor | null {
   if (radius < 0 || !isFinite(x + y + radius + start + end)) {
     return null
   }
   const angle = start + fraction*arc_sweep(start, end, anticlock)
   const direction = anticlock ? -1 : 1
+  const rx = cos(angle)
+  const ry = sin(angle)
   return {
-    x: x + radius*cos(angle),
-    y: y + radius*sin(angle),
-    angle: atan2(direction*cos(angle), -direction*sin(angle)),
+    x: x + radius*rx,
+    y: y + radius*ry,
+    angle: atan2(direction*rx, -direction*ry),
+    radial: {x: rx, y: ry},
   }
 }
 
@@ -131,7 +141,7 @@ export class ArcView extends XYGlyphView {
     return Selection.create({indices})
   }
 
-  point_on_path(i: number, fraction: number): {x: number, y: number, angle: number} | null {
+  point_on_path(i: number, fraction: number): ArcAnchor | null {
     return point_on_arc(this.sx[i], this.sy[i], this.sradius[i], this.start_angle.get(i),
       this.end_angle.get(i), this.model.direction == "anticlock", fraction)
   }

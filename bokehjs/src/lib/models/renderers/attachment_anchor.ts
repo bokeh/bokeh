@@ -8,6 +8,7 @@ import {XYGlyph, XYGlyphView} from "../glyphs/xy_glyph"
 import {Segment, SegmentView} from "../glyphs/segment"
 import {MultiLine, MultiLineView} from "../glyphs/multi_line"
 import {Arc, ArcView, point_on_arc} from "../glyphs/arc"
+import type {ArcAnchor} from "../glyphs/arc"
 import {Wedge, WedgeView} from "../glyphs/wedge"
 import {AnnularWedge, AnnularWedgeView} from "../glyphs/annular_wedge"
 import {Bezier, BezierView} from "../glyphs/bezier"
@@ -61,7 +62,7 @@ export function attachment_anchor(glyph: Glyph, at: AttachmentAnchor): ResolvedA
 }
 
 function wedge_boundary_anchor(glyph: WedgeView | AnnularWedgeView, i: number, fraction: number):
-    (XY & {angle: number}) | null {
+    ArcAnchor | null {
   const x = glyph.sx[i]
   const y = glyph.sy[i]
   const radius = glyph instanceof WedgeView ? glyph.sradius[i] : glyph.souter_radius[i]
@@ -70,7 +71,8 @@ function wedge_boundary_anchor(glyph: WedgeView | AnnularWedgeView, i: number, f
   return point_on_arc(x, y, radius, start, end, glyph.model.direction == "anticlock", fraction)
 }
 
-export function resolve_anchor(glyph: GlyphView, i: number, at: ResolvedAnchor): (XY & {angle?: number}) | null {
+export function resolve_anchor(glyph: GlyphView, i: number, at: ResolvedAnchor):
+    (XY & {angle?: number, radial?: XY}) | null {
   const point = (() => {
     // Rectangle edges are clamped for painting. Keep labels at the actual value endpoints.
     if (glyph instanceof HBarView && (at == "start" || at == "end")) {

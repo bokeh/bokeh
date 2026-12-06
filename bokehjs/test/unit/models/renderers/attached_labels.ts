@@ -481,4 +481,143 @@ describe("Attached labels", () => {
     await view.ready
     expect(render()).to.be.equal([])
   })
+
+  for (const kind of ["arc", "wedge", "annular_wedge"] as const) {
+    it(`offsets ${kind} labels radially outward and inward regardless of sweep direction`, async () => {
+      const render_offset = async (direction: "clock" | "anticlock", radial_offset: number, normal_offset: number = 0) => {
+        const plot = figure({width: 300, height: 300, x_range: [-2, 2], y_range: [-2, 2],
+                             x_axis_type: null, y_axis_type: null})
+        const common = {x: 0, y: 0, start_angle: 0, end_angle: PI/2, direction}
+        const renderer = kind == "arc"
+          ? plot.arc({...common, radius: 1})
+          : kind == "wedge"
+            ? plot.wedge({...common, radius: 1})
+            : plot.annular_wedge({...common, inner_radius: 0.5, outer_radius: 1})
+        renderer.add_labels({value: "R"}, {at: "middle", orientation: "path", radial_offset, normal_offset})
+        using paint = restorable(sinon.stub(TextBox.prototype, "paint"))
+        const {view} = await display(plot)
+        paint.resetHistory()
+        view.export("png")
+        const glyph = view.owner.get_one(renderer).glyph
+        const anchor = resolve_anchor(glyph, 0, kind == "arc" ? "center" : 0.5)!
+        const box = paint.firstCall.thisValue as TextBox
+        return {box, anchor, cx: view.frame.x_scale.compute(0), cy: view.frame.y_scale.compute(0)}
+      }
+
+      const clock_out = await render_offset("clock", 12)
+      const anticlock_out = await render_offset("anticlock", 12)
+      const clock_in = await render_offset("clock", -12)
+      const anticlock_in = await render_offset("anticlock", -12)
+
+      // Positive radial_offset sits outside the circular path, negative sits inside.
+      const dist = (pos: {sx: number, sy: number}, cx: number, cy: number) => hypot(pos.sx - cx, pos.sy - cy)
+      const radius_px = dist({sx: clock_out.anchor.x, sy: clock_out.anchor.y}, clock_out.cx, clock_out.cy)
+      expect(abs(dist(clock_out.box.position, clock_out.cx, clock_out.cy) - (radius_px + 12)) < 1e-9).to.be.true
+      expect(abs(dist(clock_in.box.position, clock_in.cx, clock_in.cy) - (radius_px - 12)) < 1e-9).to.be.true
+
+      // Opposite sweep directions through the same curve point match for radial_offset.
+      const anticlock_rev = await (async () => {
+        const plot = figure({width: 300, height: 300, x_range: [-2, 2], y_range: [-2, 2],
+                             x_axis_type: null, y_axis_type: null})
+        const common = {x: 0, y: 0, start_angle: PI/2, end_angle: 0, direction: "anticlock" as const}
+        const renderer = kind == "arc"
+          ? plot.arc({...common, radius: 1})
+          : kind == "wedge"
+            ? plot.wedge({...common, radius: 1})
+            : plot.annular_wedge({...common, inner_radius: 0.5, outer_radius: 1})
+        renderer.add_labels({value: "R"}, {at: "middle", orientation: "path", radial_offset: 12})
+        using paint = restorable(sinon.stub(TextBox.prototype, "paint"))
+        const {view} = await display(plot)
+        paint.resetHistory()
+        view.export("png")
+        return paint.firstCall.thisValue as TextBox
+      })()
+      expect(abs(clock_out.box.position.sx - anticlock_rev.position.sx) < 1e-9).to.be.true
+      expect(abs(clock_out.box.position.sy - anticlock_rev.position.sy) < 1e-9).to.be.true
+
+      // Positive radial_offset on anticlock arc over negative data-angles also moves outward.
+      const r_anticlock_out = dist(anticlock_out.box.position, anticlock_out.cx, anticlock_out.cy)
+      const r_anticlock_in = dist(anticlock_in.box.position, anticlock_in.cx, anticlock_in.cy)
+      expect(abs(r_anticlock_out - (radius_px + 12)) < 1e-9).to.be.true
+      expect(abs(r_anticlock_in - (radius_px - 12)) < 1e-9).to.be.true
+
+      // normal_offset retains its directed-path behavior while combining cleanly with radial_offset.
+      const combined = await render_offset("anticlock", 10, 10)
+      expect(abs(combined.box.position.sx - combined.anchor.x) < 1e-9).to.be.true
+      expect(abs(combined.box.position.sy - combined.anchor.y) < 1e-9).to.be.true
+    })
+  }
+
+  for (const reversed of [false, true]) {
+    it(`maps data-unit radial offsets radially on unequal scales (reversed=${reversed})`, async () => {
+      const plot = figure({width: 400, height: 220,
+                           x_range: reversed ? [10, 0] : [0, 10],
+                           y_range: reversed ? [10, 0] : [0, 10],
+                           x_axis_type: null, y_axis_type: null})
+      const arcs = plot.arc({x: [5], y: [5], radius: [2], start_angle: [0], end_angle: [PI/2], direction: "anticlock"})
+      arcs.add_labels({value: "rad"}, {at: "middle", radial_offset: {value: 0.5, units: "data"}})
+      using paint = restorable(sinon.stub(TextBox.prototype, "paint"))
+      const {view} = await display(plot)
+      const anchor = resolve_anchor(view.owner.get_one(arcs).glyph, 0, 0.5)!
+      paint.resetHistory()
+      view.export("png")
+      const box = paint.firstCall.thisValue as TextBox
+      const data_dx = view.frame.x_scale.invert(box.position.sx) - view.frame.x_scale.invert(anchor.x)
+      const data_dy = view.frame.y_scale.invert(box.position.sy) - view.frame.y_scale.invert(anchor.y)
+      expect(abs(hypot(data_dx, data_dy) - 0.5) < 1e-9).to.be.true
+      const screen_dx = box.position.sx - anchor.x
+      const screen_dy = box.position.sy - anchor.y
+      expect(abs(screen_dx*anchor.radial!.y - screen_dy*anchor.radial!.x) < 1e-9).to.be.true
+      expect(screen_dx*anchor.radial!.x + screen_dy*anchor.radial!.y > 0).to.be.true
+    })
+  }
+
+  it("ignores radial_offset on non-circular paths and non-path wedge center anchors", async () => {
+    const plot = figure({width: 300, height: 300, x_range: [-2, 4], y_range: [-2, 4],
+                         x_axis_type: null, y_axis_type: null})
+    const segments = plot.segment([0], [0], [2], [2])
+    segments.add_labels({value: "seg"}, {at: "middle", radial_offset: 25})
+    const wedges = plot.wedge({x: [0], y: [0], radius: [1], start_angle: [0], end_angle: [PI/2]})
+    wedges.add_labels({value: "center"}, {at: "center", radial_offset: 25})
+    using paint = restorable(sinon.stub(TextBox.prototype, "paint"))
+    const {view} = await display(plot)
+    paint.resetHistory()
+    view.export("png")
+    const [seg_box, wedge_box] = paint.thisValues as TextBox[]
+    const seg_anchor = resolve_anchor(view.owner.get_one(segments).glyph, 0, "center")!
+    const wedge_anchor = resolve_anchor(view.owner.get_one(wedges).glyph, 0, "center")!
+    expect(seg_box.position.sx).to.be.equal(seg_anchor.x)
+    expect(seg_box.position.sy).to.be.equal(seg_anchor.y)
+    expect(wedge_box.position.sx).to.be.equal(wedge_anchor.x)
+    expect(wedge_box.position.sy).to.be.equal(wedge_anchor.y)
+  })
+
+  it("supports source-backed radial offsets through column updates", async () => {
+    const source = ColumnDataSource.create({data: {
+      x: [0], y: [0], radius: [2], start: [0], end: [PI/2], radial: [14],
+    }})
+    const plot = figure({width: 300, height: 300, x_range: [-4, 4], y_range: [-4, 4],
+                         x_axis_type: null, y_axis_type: null})
+    const arcs = plot.arc({field: "x"}, {field: "y"}, {field: "radius"}, {field: "start"}, {field: "end"}, {source})
+    arcs.add_labels({value: "arc"}, {at: "middle", radial_offset: {field: "radial"}})
+    using paint = restorable(sinon.stub(TextBox.prototype, "paint"))
+    const {view} = await display(plot)
+    const cx = view.frame.x_scale.compute(0)
+    const cy = view.frame.y_scale.compute(0)
+    const glyph = view.owner.get_one(arcs).glyph
+    const anchor = resolve_anchor(glyph, 0, 0.5)!
+    const base_r = hypot(anchor.x - cx, anchor.y - cy)
+
+    paint.resetHistory()
+    view.export("png")
+    let box = paint.firstCall.thisValue as TextBox
+    expect(abs(hypot(box.position.sx - cx, box.position.sy - cy) - (base_r + 14)) < 1e-9).to.be.true
+
+    source.patch({radial: [[0, -10]]})
+    await view.ready
+    paint.resetHistory()
+    view.export("png")
+    box = paint.firstCall.thisValue as TextBox
+    expect(abs(hypot(box.position.sx - cx, box.position.sy - cy) - (base_r - 10)) < 1e-9).to.be.true
+  })
 })

@@ -174,37 +174,53 @@ export class AttachedLabelsView extends RowAttachmentView {
     return false
   }
 
-  private _offset_position(anchor: XY & {angle?: number}, dx: number, dy: number, normal: number): XY | null {
-    const {x_offset, y_offset, normal_offset} = this.model.properties
+  private _offset_position(anchor: XY & {angle?: number, radial?: XY}, dx: number, dy: number,
+      normal: number, radial: number): XY | null {
+    const {x_offset, y_offset, normal_offset, radial_offset} = this.model.properties
     const {xscale, yscale} = this.parent
     const tangent = anchor.angle ?? 0
     const nx = sin(tangent)
     const ny = -cos(tangent)
+    const rx = anchor.radial?.x ?? 0
+    const ry = anchor.radial?.y ?? 0
     const x_in_data = x_offset.units == "data"
     const y_in_data = y_offset.units == "data"
     let data_dx = x_in_data ? dx : 0
     let data_dy = y_in_data ? dy : 0
     const normal_data = anchor.angle != null && normal != 0 && normal_offset.units == "data"
-    const x_data = normal_data || data_dx != 0 ? xscale.invert(anchor.x) : null
-    const y_data = normal_data || data_dy != 0 ? yscale.invert(anchor.y) : null
+    const radial_data = anchor.radial != null && radial != 0 && radial_offset.units == "data"
+    const any_vector_data = normal_data || radial_data
+    const x_data = any_vector_data || data_dx != 0 ? xscale.invert(anchor.x) : null
+    const y_data = any_vector_data || data_dy != 0 ? yscale.invert(anchor.y) : null
     if ((x_data != null && !Number.isFinite(x_data)) || (y_data != null && !Number.isFinite(y_data))) {
       return null
     }
-    if (normal_data && x_data != null && y_data != null) {
-      const ux = xscale.invert(anchor.x + nx) - x_data
-      const uy = yscale.invert(anchor.y + ny) - y_data
+    const add_data_vector = (vx: number, vy: number, magnitude: number): boolean => {
+      if (x_data == null || y_data == null) {
+        return false
+      }
+      const ux = xscale.invert(anchor.x + vx) - x_data
+      const uy = yscale.invert(anchor.y + vy) - y_data
       const length = hypot(ux, uy)
       if (!(length > 0) || !Number.isFinite(length)) {
-        return null
+        return false
       }
-      data_dx += normal*ux/length
-      data_dy += normal*uy/length
+      data_dx += magnitude*ux/length
+      data_dy += magnitude*uy/length
+      return true
+    }
+    if (normal_data && !add_data_vector(nx, ny, normal)) {
+      return null
+    }
+    if (radial_data && !add_data_vector(rx, ry, radial)) {
+      return null
     }
     const screen_normal = anchor.angle != null && normal_offset.units == "screen" ? normal : 0
+    const screen_radial = anchor.radial != null && radial_offset.units == "screen" ? radial : 0
     const sx = (x_data != null && data_dx != 0 ? xscale.compute(x_data + data_dx) : anchor.x) +
-      (x_in_data ? 0 : dx) + screen_normal*nx
+      (x_in_data ? 0 : dx) + screen_normal*nx + screen_radial*rx
     const sy = (y_data != null && data_dy != 0 ? yscale.compute(y_data + data_dy) : anchor.y) -
-      (y_in_data ? 0 : dy) + screen_normal*ny
+      (y_in_data ? 0 : dy) + screen_normal*ny + screen_radial*ry
     return Number.isFinite(sx + sy) ? {x: sx, y: sy} : null
   }
 
@@ -212,7 +228,7 @@ export class AttachedLabelsView extends RowAttachmentView {
     const {model} = this
     const {data_source, view} = this.parent.model
     const style = this._text
-    const {text, at, orientation, x_offset, y_offset, normal_offset} = model.properties
+    const {text, at, orientation, x_offset, y_offset, normal_offset, radial_offset} = model.properties
     const anchors = at.uniform(data_source)
     const scalar_at = anchors.is_Scalar() ? anchors.value : null
     const scalar_anchor = scalar_at == null ? null : attachment_anchor(glyph.model, scalar_at)
@@ -225,6 +241,7 @@ export class AttachedLabelsView extends RowAttachmentView {
     const x_offsets = x_offset.uniform(data_source)
     const y_offsets = y_offset.uniform(data_source)
     const normal_offsets = normal_offset.uniform(data_source)
+    const radial_offsets = radial_offset.uniform(data_source)
     const {padding} = model
     const {plot_view} = this.parent
     const base_font_size = plot_view.base_font_size ?? TextBox.default_base_font_size
@@ -259,10 +276,11 @@ export class AttachedLabelsView extends RowAttachmentView {
         continue
       }
       const normal = anchor.angle == null ? 0 : normal_offsets.get(row)
-      if (!Number.isFinite(dx + dy + normal)) {
+      const radial = anchor.radial == null ? 0 : radial_offsets.get(row)
+      if (!Number.isFinite(dx + dy + normal + radial)) {
         continue
       }
-      const position = this._offset_position(anchor, dx, dy, normal)
+      const position = this._offset_position(anchor, dx, dy, normal, radial)
       if (position == null) {
         continue
       }
@@ -296,6 +314,7 @@ export namespace AttachedLabels {
     x_offset: SignedOffsetSpec
     y_offset: SignedOffsetSpec
     normal_offset: SignedOffsetSpec
+    radial_offset: SignedOffsetSpec
     background_fill_color: p.Property<Color | null>
     background_fill_alpha: p.Property<number>
     padding: p.Property<number>
@@ -321,6 +340,7 @@ export class AttachedLabels extends RowAttachment {
       x_offset: [SignedOffsetSpec, 0],
       y_offset: [SignedOffsetSpec, 0],
       normal_offset: [SignedOffsetSpec, 0],
+      radial_offset: [SignedOffsetSpec, 0],
       background_fill_color: [Nullable(Color), null],
       background_fill_alpha: [Alpha, 1],
       padding: [NonNegative(Float), 3],

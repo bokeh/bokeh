@@ -46,5 +46,7 @@ assert_type(GraphRenderer().add_edge_labels("weight", at=0.75, normal_offset="ga
 
 assert_type(curves.add_labels("weight", normal_offset=18), AttachedLabels)
 assert_type(curves.add_labels("weight", normal_offset=value(-2, units="data"), x_offset_units="data"), AttachedLabels)
+assert_type(curves.add_labels("weight", radial_offset=12), AttachedLabels)
+assert_type(curves.add_labels("weight", radial_offset=value(-2, units="data"), radial_offset_units="data"), AttachedLabels)
 
 assert_type(GraphRenderer().add_node_labels("name", rows=[0], y_offset=18, text_color="navy"), AttachedLabels)
