@@ -8,7 +8,7 @@ import {CoordinateMapping} from "../coordinates/coordinate_mapping"
 import type {Interval} from "core/types"
 import {logger} from "core/logging"
 import {clamp} from "core/util/math"
-import {LogScale, CompositeScale, LinearScale, CategoricalScale, LinearInterpolationScale} from "../scales"
+import {LogScale, LinearScale, CategoricalScale, LinearInterpolationScale} from "../scales"
 import type {Scale} from "../scales"
 
 const {abs, log, max, min} = Math
@@ -37,7 +37,7 @@ export class RangeManager {
 
   invalidate_dataranges: boolean = true
 
-  static update(range_info: RangeInfo, options: Partial<RangeOptions> = {}): void {
+  static update(range_info: RangeInfo, scales: Scale[], options: Partial<RangeOptions> = {}): void {
     const panning = options.panning ?? false
     const scrolling = options.scrolling ?? false
     const maintain_focus = options.maintain_focus ?? false
@@ -47,7 +47,7 @@ export class RangeManager {
     if (scrolling && maintain_focus) {
       this._update_ranges_together(range_state)   // apply interval bounds while keeping aspect
     }
-    this._update_ranges_individually(range_state, {panning, scrolling, maintain_focus})
+    this._update_ranges_individually(range_state, scales, {panning, scrolling, maintain_focus})
   }
 
   ranges(): {x_ranges: Range[], y_ranges: Range[]} {
@@ -255,7 +255,7 @@ export class RangeManager {
     }
   }
 
-  protected static _update_ranges_individually(range_state: RangeState, options: RangeOptions): void {
+  protected static _update_ranges_individually(range_state: RangeState, scales: Scale[], options: RangeOptions): void {
     const {panning, scrolling, maintain_focus} = options
 
     let hit_bound = false
@@ -324,7 +324,6 @@ export class RangeManager {
 
     // Cancel the whole update if any range, after applying its constraints,
     // would still exceed floating-point limits. This preserves aspect and focus.
-    const scales = this._source_scales()
     for (const [rng, range_info] of range_state) {
       if (this._exceeds_limits(rng, range_info, scales)) {
         return
@@ -339,28 +338,7 @@ export class RangeManager {
     }
   }
 
-  // All scales that map from data space, including those of sub-coordinates
-  protected _source_scales(): Scale[] {
-    const scales: Scale[] = [...this.frame.x_scales.values(), ...this.frame.y_scales.values()]
-
-    for (const renderer of this.parent.model.data_renderers) {
-      if (renderer.coordinates == null) {
-        continue
-      }
-      const rv = this.parent.views.find_one(renderer)
-      if (rv == null) {
-        continue
-      }
-      const {x_scale, y_scale} = rv.coordinates
-      for (const scale of [x_scale, y_scale]) {
-        scales.push(scale instanceof CompositeScale ? scale.source_scale : scale)
-      }
-    }
-
-    return scales
-  }
-
-  protected _exceeds_limits(rng: Range, range_info: Interval, all_scales: Scale[]): boolean {
+  protected static _exceeds_limits(rng: Range, range_info: Interval, all_scales: Scale[]): boolean {
     const MIN_NORMAL = 2.2250738585072014e-308
     const MIN_PRECISION_STEPS = 1000
     const scales = all_scales.filter((scale) => scale.source_range == rng)
