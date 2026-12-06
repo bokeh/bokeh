@@ -184,31 +184,38 @@ describe("Legend annotation", () => {
             legends: [{
               title: "This is a long title\nwith two lines",
               title_location,
-            }]})
+            }],
+          })
         })
 
         it("should display title with standoff correctly", async () => {
-          await plot({legends: [{
-            title: "title",
-            title_location,
-            title_standoff: 20,
-          }]})
+          await plot({
+            legends: [{
+              title: "title",
+              title_location,
+              title_standoff: 20,
+            }],
+          })
         })
       })
     }
 
     it("should display labels with standoff correctly", async () => {
-      await plot({legends: [{
-        title: "title",
-        label_standoff: 20,
-      }]})
+      await plot({
+        legends: [{
+          title: "title",
+          label_standoff: 20,
+        }],
+      })
     })
 
     it("should display glyph_height correctly", async () => {
-      await plot({legends: [{
-        title: "title",
-        glyph_height: 50,
-      }]})
+      await plot({
+        legends: [{
+          title: "title",
+          glyph_height: 50,
+        }],
+      })
     })
 
     it("should display glyph_width correctly", async () => {
@@ -222,10 +229,12 @@ describe("Legend annotation", () => {
     })
 
     it("should display label_height correctly", async () => {
-      await plot({legends: [{
-        title: "title",
-        label_height: 50,
-      }]})
+      await plot({
+        legends: [{
+          title: "title",
+          label_height: 50,
+        }],
+      })
     })
 
     it("should display label_width correctly", async () => {
@@ -239,10 +248,12 @@ describe("Legend annotation", () => {
     })
 
     it("should display margin correctly", async () => {
-      await plot({legends: [{
-        title: "title",
-        margin: 0,
-      }]})
+      await plot({
+        legends: [{
+          title: "title",
+          margin: 0,
+        }],
+      })
     })
 
     it("should display padding correctly", async () => {
@@ -256,10 +267,12 @@ describe("Legend annotation", () => {
     })
 
     it("should display spacing correctly", async () => {
-      await plot({legends: [{
-        title: "title",
-        spacing: 20,
-      }]})
+      await plot({
+        legends: [{
+          title: "title",
+          spacing: 20,
+        }],
+      })
     })
 
     it("should support multi-line labels", async () => {

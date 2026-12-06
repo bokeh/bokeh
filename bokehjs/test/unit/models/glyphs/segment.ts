@@ -13,9 +13,11 @@ describe("Segment", () => {
   for (const [Head, distance] of [[OpenHead, 15], [VeeHead, 28]] as const) {
     for (const placement of ["start", "end"] as const) {
       it(`should keep the shaft connected to ${Head.name} at the ${placement}`, async () => {
-        const glyph = Segment.create({path_markings: [
-          PathPlacement.create({positions: placement, marking: Head.create({size: 40})}),
-        ]})
+        const glyph = Segment.create({
+          path_markings: [
+            PathPlacement.create({positions: placement, marking: Head.create({size: 40})}),
+          ],
+        })
         const view = await create_glyph_view(glyph, {x0: [0], y0: [50], x1: [100], y1: [50]})
         const sx = placement == "end" ? view.sx1[0] - distance : view.sx0[0] + distance
         expect(view.hit_test({type: "point", sx, sy: view.sy0[0]})?.indices).to.be.equal([0])
@@ -61,9 +63,11 @@ describe("Segment", () => {
   for (const placement of ["start", "end"] as const) {
     for (const [inset, x1] of [[-20, 150], [250, 150], [20, 50]]) {
       it(`should preserve ${placement} painting and hits for inset=${inset}, x1=${x1}`, async () => {
-        const glyph = Segment.create({path_markings: [
-          PathPlacement.create({positions: placement, inset, marking: NormalHead.create({size: 12})}),
-        ]})
+        const glyph = Segment.create({
+          path_markings: [
+            PathPlacement.create({positions: placement, inset, marking: NormalHead.create({size: 12})}),
+          ],
+        })
         const view = await create_glyph_view(glyph, {x0: [50], y0: [50], x1: [x1], y1: [50]})
         const [path_marking] = view.path_markings.values()
         const ctx = view.canvas.create_layer().ctx

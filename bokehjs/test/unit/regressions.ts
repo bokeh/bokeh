@@ -2229,7 +2229,9 @@ ${view.host_selector} {
     it("doesn't preserve a manually updated y_range when toggling a legend item after x-only zoom", async () => {
       const {p, r2, source} = plot()
       const {x_range, y_range, legend} = p
-      const autoscale = CustomJS.create({args: {y_range, source}, code: `
+      const autoscale = CustomJS.create({
+        args: {y_range, source},
+        code: `
         const i = Math.max(Math.floor(cb_obj.start), 0)
         const j = Math.min(Math.ceil(cb_obj.end), source.data.y1.length)
         if (j > i) {
@@ -2238,7 +2240,8 @@ ${view.host_selector} {
           y_range.start = Math.min(...vis_y1, ...vis_y2) - 1
           y_range.end = Math.max(...vis_y1, ...vis_y2) + 1
         }
-      `})
+      `,
+      })
       x_range._js_property_callbacks = {"change:end": [autoscale]}
 
       const {view} = await display(p)
@@ -2689,15 +2692,24 @@ ${view.host_selector} {
 
       expect(doc.create_json_patch(events)).to.be.equal({
         events: [
-          {kind: "ModelChanged", model: {id: glyph.id}, attr: "line_width", new: {
-            type: "value", value: 3, transform: {$type: "Dodge", $id: transform.id, value: 1},
-          }},
-          {kind: "ModelChanged", model: {id: glyph.id}, attr: "line_dash_offset", new: {
-            type: "value", value: 2, units: "screen",
-          }},
-          {kind: "ModelChanged", model: {id: glyph.id}, attr: "line_alpha", new: {
-            type: "expr", expr: {$type: "Maximum", $id: expr.id, field: "y"},
-          }},
+          {
+            kind: "ModelChanged", model: {id: glyph.id}, attr: "line_width",
+            new: {
+              type: "value", value: 3, transform: {$type: "Dodge", $id: transform.id, value: 1},
+            },
+          },
+          {
+            kind: "ModelChanged", model: {id: glyph.id}, attr: "line_dash_offset",
+            new: {
+              type: "value", value: 2, units: "screen",
+            },
+          },
+          {
+            kind: "ModelChanged", model: {id: glyph.id}, attr: "line_alpha",
+            new: {
+              type: "expr", expr: {$type: "Maximum", $id: expr.id, field: "y"},
+            },
+          },
         ],
       })
     })

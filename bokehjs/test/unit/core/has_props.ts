@@ -802,10 +802,13 @@ describe("construction-only conversion", () => {
       declare fixed: number[]
       static {
         this.define<{fixed: p.Property<number[]>}>(({List, Float}) => ({
-          fixed: [List(Float), [1], {once: true, convert: (value) => {
-            conversions++
-            return [...value]
-          }}],
+          fixed: [List(Float), [1], {
+            once: true,
+            convert: (value) => {
+              conversions++
+              return [...value]
+            },
+          }],
         }))
       }
     }

@@ -122,9 +122,11 @@ export namespace Xkcd {
     Column.create({children: [light_dark, w0, w1, w2, w3, w4, w5, w6]}),
     Column.create({children: [w7, w8, w9, w10, w11, w12, p]}),
   ]
-  const layout = Row.create({children: w_columns, sizing_mode: "stretch_both", stylesheets: [
-    font_style,
-    `
+  const layout = Row.create({
+    children: w_columns, sizing_mode: "stretch_both",
+    stylesheets: [
+      font_style,
+      `
     :host {
       --bokeh-base-font: XKCD;
       --border-color: var(--color);
@@ -140,7 +142,8 @@ export namespace Xkcd {
       text-transform: uppercase;
       background-color: var(--background-color);
     }`,
-  ]})
+    ],
+  })
 
   const doc = new Bokeh.Document()
   doc.add_root(layout)

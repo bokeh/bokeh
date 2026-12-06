@@ -282,10 +282,12 @@ describe("data_table module", () => {
     })
 
     it("should support sorting NaNs and infinities", async () => {
-      const source = ColumnDataSource.create({data: {
-        index: ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"],
-        col0: [3.4, -Infinity, NaN, 1.21, 1.2, -Infinity, Infinity, 0, NaN, -10],
-      }})
+      const source = ColumnDataSource.create({
+        data: {
+          index: ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"],
+          col0: [3.4, -Infinity, NaN, 1.21, 1.2, -Infinity, Infinity, 0, NaN, -10],
+        },
+      })
       const view = IndexedSubset.create()
       await build(view, source)
       const dp = new TableDataProvider(source, view)

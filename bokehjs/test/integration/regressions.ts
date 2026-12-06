@@ -371,10 +371,12 @@ describe("Bug", () => {
 
   describe("in issue #10219", () => {
     it("disallows correct placement of Rect glyph with partial categorical ranges", async () => {
-      const source = ColumnDataSource.create({data: {
-        x: ["A", "A", "A", "B", "B", "B", "C", "C", "C"],
-        y: ["A", "B", "C", "A", "B", "C", "A", "B", "C"],
-      }})
+      const source = ColumnDataSource.create({
+        data: {
+          x: ["A", "A", "A", "B", "B", "B", "C", "C", "C"],
+          y: ["A", "B", "C", "A", "B", "C", "A", "B", "C"],
+        },
+      })
 
       const p = fig([300, 300], {x_range: ["B", "C"], y_range: ["C", "B"]})
 
@@ -570,11 +572,13 @@ describe("Bug", () => {
       const labels1 = LabelSet.create({x: {value: "X3"}, y: {value: "Y1"}, text: {value: "L1"}, text_color: "green"})
       p.add_layout(labels1)
 
-      const source = ColumnDataSource.create({data: {
-        x: ["X1", "X2", "X3"],
-        y: ["Y1", "Y2", "Y3"],
-        text: ["L20", "L21", "L22"],
-      }})
+      const source = ColumnDataSource.create({
+        data: {
+          x: ["X1", "X2", "X3"],
+          y: ["Y1", "Y2", "Y3"],
+          text: ["L20", "L21", "L22"],
+        },
+      })
       const labels2 = LabelSet.create({x: {field: "x"}, y: {field: "y"}, text: {field: "text"}, source, text_color: "blue"})
       p.add_layout(labels2)
 
@@ -596,12 +600,14 @@ describe("Bug", () => {
         line_color: "green",
       })
 
-      const source = ColumnDataSource.create({data: {
-        x_start: ["X2", "X2", "X2", "X2"],
-        y_start: ["Y2", "Y2", "Y2", "Y2"],
-        x_end: ["X3", "X2", "X1", "X2"],
-        y_end: ["Y2", "Y3", "Y2", "Y1"],
-      }})
+      const source = ColumnDataSource.create({
+        data: {
+          x_start: ["X2", "X2", "X2", "X2"],
+          y_start: ["Y2", "Y2", "Y2", "Y2"],
+          x_end: ["X3", "X2", "X1", "X2"],
+          y_end: ["Y2", "Y3", "Y2", "Y1"],
+        },
+      })
       p.arrow({
         x_start: {field: "x_start"},
         y_start: {field: "y_start"},
@@ -619,9 +625,11 @@ describe("Bug", () => {
     it("prevents correct rendering of overlapping arrows", async () => {
       const p = fig([200, 100], {x_range: [0, 3], y_range: [0, 2]})
 
-      const source = ColumnDataSource.create({data: {
-        x_end: [1, 2, 3],
-      }})
+      const source = ColumnDataSource.create({
+        data: {
+          x_end: [1, 2, 3],
+        },
+      })
       const head = OpenHead.create({size: 30, line_width: 3})
       p.arrow({
         end: head,
@@ -753,11 +761,13 @@ describe("Bug", () => {
       const N = 10
       const columns = ["Apple", "Pear", "Banana"]
 
-      const source = ColumnDataSource.create({data: {
-        Apple: random.floats(N),
-        Pear: random.floats(N),
-        Banana: random.floats(N),
-      }})
+      const source = ColumnDataSource.create({
+        data: {
+          Apple: random.floats(N),
+          Pear: random.floats(N),
+          Banana: random.floats(N),
+        },
+      })
 
       const choices = MultiChoice.create({options: columns})
       const button = Button.create({label: "A button"})
@@ -841,9 +851,11 @@ describe("Bug", () => {
   describe("in issue #10488", () => {
     it("disallows correct placement of Rect glyph with datetime values", async () => {
       const t0 = 1600755745624.793
-      const source = ColumnDataSource.create({data: {
-        x: linspace(t0, t0 + 2*3600*1000, 50),
-      }})
+      const source = ColumnDataSource.create({
+        data: {
+          x: linspace(t0, t0 + 2*3600*1000, 50),
+        },
+      })
       const p = fig([800, 300])
       p.rect({x: {field: "x"}, y: 0, width: 100000, height: 1, line_color: "red", fill_alpha: 0.5, line_alpha: 0.5, source})
       await display(p)
@@ -895,10 +907,12 @@ describe("Bug", () => {
 
   describe("in issue #10589", () => {
     it("prevents correctly filtering out indices when using MultiLine glyph", async () => {
-      const source = ColumnDataSource.create({data: {
-        xs: [[0, 0], [1, 1], [2, 2]],
-        ys: [[0, 1], [0, 1], [0, 1]],
-      }})
+      const source = ColumnDataSource.create({
+        data: {
+          xs: [[0, 0], [1, 1], [2, 2]],
+          ys: [[0, 1], [0, 1], [0, 1]],
+        },
+      })
       const filter = IndexFilter.create({indices: [0, 2]})
       const view = IndexedSubset.create({filter})
 
@@ -1918,11 +1932,13 @@ describe("Bug", () => {
         y_range: Range1d.create({start: -1, end: 2}),
       })
 
-      const source = ColumnDataSource.create({data: {
-        a: [0, 0, 1, 1],
-        b: [0, 1, 0, 1],
-        c: [6, 7, 8, 9],
-      }})
+      const source = ColumnDataSource.create({
+        data: {
+          a: [0, 0, 1, 1],
+          b: [0, 1, 0, 1],
+          c: [6, 7, 8, 9],
+        },
+      })
 
       const labels = LabelSet.create({
         x: {field: "a"},
@@ -4601,16 +4617,20 @@ describe("Bug", () => {
 
   describe("in issue #14536", () => {
     it("doesn't allow a responsive overflowing child layout to fit into the parent flex container", async () => {
-      const html = Pane.create({elements: [
-        HTML.create({html: `
+      const html = Pane.create({
+        elements: [
+          HTML.create({
+            html: `
           <div style="display: flex; flex-direction: row; width: 300px; height: 50px; background-color: pink;">
             <div style="height: 25px; background-color: red; ">Aaaaaaaaaaaaaa</div>
             <div style="height: 25px; background-color: green; ">Baaaaaaaaaaaaa</div>
             <div style="height: 25px; background-color: blue; ">Caaaaaaaaaaaaa</div>
             <div style="height: 25px; background-color: yellow; flex: 1; min-width: 0">Daaaaaaaaaaaaa</div>
           </div>
-        `}),
-      ]})
+        `,
+          }),
+        ],
+      })
 
       const text = (content: string) => HTML.create({html: content, style: {display: "inline"}})
 
@@ -4987,10 +5007,12 @@ describe("Bug", () => {
 
   describe("in issue #13244", () => {
     it("doesn't render DataTable when an IndexedSubset with BooleanFilter is shared with a plot that renders first", async () => {
-      const source = ColumnDataSource.create({data: {
-        x: [1, 2, 3, 4, 5],
-        y: [10, 11, 12, 13, 14],
-      }})
+      const source = ColumnDataSource.create({
+        data: {
+          x: [1, 2, 3, 4, 5],
+          y: [10, 11, 12, 13, 14],
+        },
+      })
 
       const view = IndexedSubset.create({filter: BooleanFilter.create({booleans: [true, true, false, true, false]})})
 

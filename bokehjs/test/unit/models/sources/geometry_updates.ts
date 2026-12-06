@@ -174,9 +174,11 @@ describe("GeometryDataSource updates", () => {
   })
 
   it("publishes fresh fields to property and selection callbacks", () => {
-    const data = GeometryDataSource.create({geometries: [
-      point([1, 2]), point([3, 4]),
-    ]})
+    const data = GeometryDataSource.create({
+      geometries: [
+        point([1, 2]), point([3, 4]),
+      ],
+    })
     expect(data.get_field("x")).to.be.equal([1, 3])
     data.selected.indices = [1]
     const seen: unknown[] = []
@@ -283,9 +285,11 @@ describe("GeometryDataSource updates", () => {
   })
 
   it("uses the feature axis for shaped empty attributes and rollover", () => {
-    const source = GeometryDataSource.create({geometries: [
-      point([0, 0]), point([1, 1]),
-    ], data: {empty: ndarray(new Float64Array(), {shape: [2, 0, 3]})}})
+    const source = GeometryDataSource.create({
+      geometries: [
+        point([0, 0]), point([1, 1]),
+      ], data: {empty: ndarray(new Float64Array(), {shape: [2, 0, 3]})},
+    })
     source.replace({geometries: source.geometries, data: source.data})
     source.stream({
       geometries: [point([2, 2])],
@@ -441,10 +445,12 @@ describe("GeometryDataSource updates", () => {
     const events: DocumentChangedEvent[] = []
     doc.on_change(event => events.push(event))
 
-    data.patch({geometry: [
-      [[0, 0, new Slice({start: 3, stop: 3})], [[2, 3]]],
-      [[0, 0, 3], [4, 5]],
-    ]})
+    data.patch({
+      geometry: [
+        [[0, 0, new Slice({start: 3, stop: 3})], [[2, 3]]],
+        [[0, 0, 3], [4, 5]],
+      ],
+    })
     receiver.apply_json_patch(doc.create_json_patch(events))
 
     expect(events.length).to.be.equal(1)
@@ -463,11 +469,13 @@ describe("GeometryDataSource updates", () => {
     const events: DocumentChangedEvent[] = []
     doc.on_change(event => events.push(event))
 
-    data.patch({geometry: [
-      [0, polygon([[[0, 0], [1, 0], [0, 1]]])],
-      [[0, 0, new Slice({start: 3, stop: 3})], [[2, 3]]],
-      [[0, 0, 3], [4, 5]],
-    ]})
+    data.patch({
+      geometry: [
+        [0, polygon([[[0, 0], [1, 0], [0, 1]]])],
+        [[0, 0, new Slice({start: 3, stop: 3})], [[2, 3]]],
+        [[0, 0, 3], [4, 5]],
+      ],
+    })
     receiver.apply_json_patch(doc.create_json_patch(events))
 
     expect(events.length).to.be.equal(1)
@@ -483,10 +491,12 @@ describe("GeometryDataSource updates", () => {
     const original_ring = ring(data)
     let changed = 0
     data.data_changed.connect(() => changed++)
-    expect(() => data.patch({geometry: [
-      [[0, 0, new Slice({start: 0, stop: 1})], []],
-      [[0, 0, 2], [4, 5]],
-    ]})).to.throw(Error)
+    expect(() => data.patch({
+      geometry: [
+        [[0, 0, new Slice({start: 0, stop: 1})], []],
+        [[0, 0, 2], [4, 5]],
+      ],
+    })).to.throw(Error)
     expect(original_ring).to.be.equal([[0, 0], [1, 0], [0, 1]])
     expect(changed).to.be.equal(0)
   })

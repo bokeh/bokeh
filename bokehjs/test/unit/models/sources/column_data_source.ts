@@ -18,14 +18,18 @@ describe("column_data_source module", () => {
       const second = new ObjectNDArray([4, 5, 6, 7], [2, 2])
       let first_reads = 0
       let second_reads = 0
-      Object.defineProperty(first, "2", {get: () => {
-        first_reads++
-        return 2
-      }})
-      Object.defineProperty(second, "2", {get: () => {
-        second_reads++
-        return 6
-      }})
+      Object.defineProperty(first, "2", {
+        get: () => {
+          first_reads++
+          return 2
+        },
+      })
+      Object.defineProperty(second, "2", {
+        get: () => {
+          second_reads++
+          return 6
+        },
+      })
       const source = ColumnDataSource.create({data: {first, second, label: ["a", "b"]}})
       const row = source.get_row(1)
       expect(Object.keys(row)).to.be.equal(["first", "second", "label"])
@@ -48,10 +52,12 @@ describe("column_data_source module", () => {
     it("should allow replacing or deleting shaped row values without reading the column", () => {
       const values = new ObjectNDArray([0, 1, 2, 3], [2, 2])
       let reads = 0
-      Object.defineProperty(values, "2", {get: () => {
-        reads++
-        return 2
-      }})
+      Object.defineProperty(values, "2", {
+        get: () => {
+          reads++
+          return 2
+        },
+      })
       const source = ColumnDataSource.create({data: {values}})
       const row = source.get_row(1)
       const replacement = [10, 20]
