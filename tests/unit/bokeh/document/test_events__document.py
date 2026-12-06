@@ -218,6 +218,21 @@ class TestModelChangedEvent:
         e.callback_invoker()
         assert calls == ["attr", "attr_units"]
 
+    def test_combine_does_not_restore_cleared_callbacks(self) -> None:
+        doc = Document()
+        calls: list[str] = []
+        e = bde.ModelChangedEvent(doc, "model", "attr", "new", callback_invoker=lambda: calls.append("attr"))
+        e2 = bde.ModelChangedEvent(doc, "model", "attr", "new2", callback_invoker=lambda: calls.append("attr_units"))
+        e2.callback_attr = "attr_units"
+        assert e.combine(e2) is True
+        # e.g. the callbacks already ran during an ordered dispatch
+        e.callback_invoker = None
+        e3 = bde.ModelChangedEvent(doc, "model", "attr", "new3", callback_invoker=lambda: calls.append("attr3"))
+        assert e.combine(e3) is True
+        assert e.callback_invoker is not None
+        e.callback_invoker()
+        assert calls == ["attr3"]
+
     @patch("bokeh.document.events.ColumnsStreamedEvent.combine")
     def test_combine_with_defers(self, mock_combine: MagicMock) -> None:
         mock_combine.return_value = False

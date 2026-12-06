@@ -370,7 +370,6 @@ class ModelChangedEvent(DocumentPatchedEvent, kind="ModelChanged"):
         # The property whose callbacks ``callback_invoker`` runs. This differs from ``attr``
         # when e.g. a change of ``width_units`` is sent as a change of ``width``.
         self.callback_attr = attr
-        self._combined_invokers: dict[str, Invoker | None] | None = None
         self._representation: Any = Unspecified
 
     def combine(self, event: DocumentChangedEvent) -> bool:
@@ -393,15 +392,16 @@ class ModelChangedEvent(DocumentPatchedEvent, kind="ModelChanged"):
             if len(invokers) == 1:
                 self.callback_invoker = event.callback_invoker
             else:
-                self._combined_invokers = invokers
-                self.callback_invoker = _chain_invokers(*invokers.values())
+                self.callback_invoker = _CombinedInvoker(invokers)
             return True
 
         return False
 
     def _callback_invokers(self) -> dict[str, Invoker | None]:
-        if self._combined_invokers is not None:
-            return self._combined_invokers
+        # Read the invokers back from ``callback_invoker``, so that once it is cleared
+        # (e.g. after its callbacks ran), they can't be restored by a later combination.
+        if isinstance(self.callback_invoker, _CombinedInvoker):
+            return self.callback_invoker.invokers
         return {self.callback_attr: self.callback_invoker}
 
     def dispatch(self, receiver: Any) -> None:
@@ -1055,12 +1055,18 @@ DocumentChangeCallback = Callable[[DocumentChangedEvent], None]
 # Private API
 #-----------------------------------------------------------------------------
 
-def _chain_invokers(*invokers: Invoker | None) -> Invoker:
-    def invoke() -> None:
-        for invoker in invokers:
+class _CombinedInvoker:
+    ''' Invoke the callbacks of several properties of a combined ``ModelChangedEvent``.
+
+    '''
+
+    def __init__(self, invokers: dict[str, Invoker | None]) -> None:
+        self.invokers = invokers
+
+    def __call__(self) -> None:
+        for invoker in self.invokers.values():
             if invoker is not None:
                 invoker()
-    return invoke
 
 #-----------------------------------------------------------------------------
 # Code

@@ -165,6 +165,9 @@ def test_signed_data_unit_offsets_round_trip() -> None:
     doc.add_root(segments)
     restored, = Document.from_json(doc.to_json()).roots
     restored_labels, = restored.attachments
-    assert restored_labels.x_offset == value(-2, units="data")
-    assert restored_labels.y_offset == value(-3, units="data")
-    assert restored_labels.normal_offset == value(-4, units="data")
+    assert restored_labels.x_offset == value(-2)
+    assert restored_labels.x_offset_units == "data"
+    assert restored_labels.y_offset == value(-3)
+    assert restored_labels.y_offset_units == "data"
+    assert restored_labels.normal_offset == value(-4)
+    assert restored_labels.normal_offset_units == "data"

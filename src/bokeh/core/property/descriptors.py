@@ -100,8 +100,10 @@ from typing import (
     overload,
 )
 
+from ...util.dataclasses import Unspecified
 from .exceptions import PropertyError
 from .singletons import OldValueUnavailable, Undefined
+from .vectorization import Expr, Field, Value
 from .wrappers import PropertyValueColumnData, PropertyValueContainer
 
 if TYPE_CHECKING:
@@ -903,7 +905,7 @@ class DataSpecPropertyDescriptor(PropertyDescriptor[Any]):
         return cast(_DataSpecProperty, self.property).to_serializable(obj, self.name, getattr(obj, self.name))
 
     def __set__(self, obj: HasProps, value: Any, *, setter: Setter | None = None) -> None:
-        value = self._extract_units(obj, value, setter)
+        value = self._extract_and_set_units(obj, value, setter)
         super().__set__(obj, value, setter=setter)
 
     def set_from_json(self, obj: HasProps, value: Any, *, setter: Setter | None = None) -> None:
@@ -928,7 +930,7 @@ class DataSpecPropertyDescriptor(PropertyDescriptor[Any]):
             None
 
         """
-        value = self._extract_units(obj, value, setter)
+        value = self._extract_and_set_units(obj, value, setter, from_json=True)
 
         if isinstance(value, dict):
             # we want to try to keep the "format" of the data spec as string, dict, or number,
@@ -946,16 +948,34 @@ class DataSpecPropertyDescriptor(PropertyDescriptor[Any]):
 
         super().set_from_json(obj, value, setter=setter)
 
-    def _extract_units(self, obj: HasProps, value: Any, setter: Setter | None = None) -> Any:
+    def _extract_and_set_units(self, obj: HasProps, value: Any, setter: Setter | None, *, from_json: bool = False) -> Any:
+        """ Set the companion units property (e.g. ``width_units``) from the
+        units in ``value``, and return ``value`` without them.
+
+        A serialized spec value (``Value``, ``Field`` or ``Expr``) leaves out
+        the default units, so if ``from_json`` is set, such a value without
+        units resets the units property to its default.
+
+        """
         property = cast(_DataSpecProperty, self.property)
-        if property._units_enum is None or not isinstance(value, dict) or "units" not in value:
+        if property._units_enum is None:
+            return value
+
+        if isinstance(value, dict) and "units" in value:
+            value = copy(value)
+            units = value.pop("units")
+        elif from_json and isinstance(value, Value | Field | Expr):
+            units = value.units
+            value = copy(value)
+            value.units = Unspecified
+        else:
             return value
 
         units_descriptor = obj.lookup(f"{self.name}_units")
         assert isinstance(units_descriptor, PropertyDescriptor)
 
-        value = copy(value)
-        units = value.pop("units")
+        if units is Unspecified:
+            units = units_descriptor.property._default
         if units:
             units_descriptor.__set__(obj, units, setter=setter)
         return value

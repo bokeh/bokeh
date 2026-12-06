@@ -587,10 +587,11 @@ def _units_spec_name(model: Model, attr: str) -> str | None:
     '''
     if not attr.endswith("_units") or model.lookup(attr).serialized:
         return None
-    spec = model.lookup(attr.removesuffix("_units"), raises=False)
-    if spec is None or getattr(spec.property, "_units_enum", None) is None:
+    name = attr.removesuffix("_units")
+    spec = model.dataspecs().get(name)
+    if spec is None or spec._units_enum is None:
         return None
-    return spec.name
+    return name
 
 def _wrap_with_curdoc(doc: Document, f: Callable[..., Any]) -> Callable[..., Any]:
     @wraps(f)
