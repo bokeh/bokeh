@@ -1,7 +1,6 @@
 import type {Glyph} from "../glyphs/glyph"
 import type {Tool} from "../tools/tool"
 import type {CoordinateMapping} from "../coordinates/coordinate_mapping"
-import {is_polar_glyph, polar_tool_error} from "../coordinates/compatibility"
 import {Plot} from "./plot"
 import {PolarPlotView} from "./polar_plot_canvas"
 import {PolarMapping} from "../coordinates/polar_mapping"
@@ -29,11 +28,11 @@ export class PolarPlot extends Plot {
   }
 
   override glyph_error(glyph: Glyph, coordinates: CoordinateMapping | null = null): string | null {
-    return this.coordinates_error(coordinates) ?? (is_polar_glyph(glyph) ? null : `${glyph.type} is not supported by PolarMapping`)
+    return this.coordinates_error(coordinates) ?? glyph.coordinate_error(this.coordinate_system)
   }
 
   override tool_error(tool: Tool): string | null {
-    return polar_tool_error(tool)
+    return tool.coordinate_error(this.coordinate_system)
   }
 
   static {

@@ -239,6 +239,11 @@ export abstract class Marker extends XYGlyph {
   declare properties: Marker.Props
   declare __view_type__: MarkerView
 
+  // Marker geometry is screen-sized. Only its center needs paired coordinate mapping.
+  override coordinate_error(): string | null {
+    return null
+  }
+
   static {
     this.mixins<Marker.Mixins>([LineVector, FillVector, HatchVector])
     this.define<Marker.Props>(({Float}) => ({

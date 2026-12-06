@@ -1,3 +1,5 @@
+import type {PlotMapping} from "../../coordinates/plot_mapping"
+import {require_separable_coordinates} from "../../coordinates/compatibility"
 import type {XYPlotView} from "../../plots/xy_plot_canvas"
 import type * as p from "core/properties"
 import {isField} from "core/vectorization"
@@ -215,6 +217,10 @@ export interface EditTool extends EditTool.Attrs {}
 export abstract class EditTool extends GestureTool {
   declare properties: EditTool.Props
   declare __view_type__: EditToolView
+
+  override coordinate_error(mapping: PlotMapping): string | null {
+    return require_separable_coordinates(this, mapping)
+  }
 
   static {
     this.define<EditTool.Props>(({Dict, Unknown}) => ({

@@ -1,3 +1,5 @@
+import type {PlotMapping} from "../../coordinates/plot_mapping"
+import {require_separable_coordinates} from "../../coordinates/compatibility"
 import type {XYPlotView} from "../../plots/xy_plot_canvas"
 import {PlotActionTool, PlotActionToolView} from "./plot_action_tool"
 import {DataRenderer} from "../../renderers/data_renderer"
@@ -111,6 +113,10 @@ export interface ZoomBaseTool extends ZoomBaseTool.Attrs {}
 export abstract class ZoomBaseTool extends PlotActionTool {
   declare properties: ZoomBaseTool.Props
   declare __view_type__: ZoomBaseToolView
+
+  override coordinate_error(mapping: PlotMapping): string | null {
+    return require_separable_coordinates(this, mapping)
+  }
 
   static {
     this.define<ZoomBaseTool.Props>(({Auto, Int, List, NonNegative, Or, Percent, Ref}) => ({

@@ -188,6 +188,10 @@ export interface PolarMapping extends PolarMapping.Attrs {}
 export class PolarMapping extends PlotMapping {
   declare properties: PolarMapping.Props
 
+  override get is_separable(): boolean {
+    return false
+  }
+
   static {
     this.define<PolarMapping.Props>(({Float, NonNegative, Or}) => ({
       angle_units: [AngleUnits, "deg"],

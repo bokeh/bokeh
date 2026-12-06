@@ -1,3 +1,4 @@
+import type {PlotMapping} from "../../coordinates/plot_mapping"
 import type {PolarPlotView} from "../../plots/polar_plot_canvas"
 import type {XYPlotView} from "../../plots/xy_plot_canvas"
 import type {PolarViewport} from "../../coordinates/polar_mapping"
@@ -208,6 +209,11 @@ export interface PanTool extends PanTool.Attrs {}
 export class PanTool extends GestureTool {
   declare properties: PanTool.Props
   declare __view_type__: PanToolView
+
+  override coordinate_error(mapping: PlotMapping): string | null {
+    return !mapping.is_separable && this.dimensions != "both"
+      ? `${mapping.type} requires pan and wheel zoom tools with dimensions='both'` : null
+  }
 
   static {
     this.prototype.default_view = PanToolView

@@ -1,3 +1,5 @@
+import type {PlotMapping} from "../coordinates/plot_mapping"
+import {require_separable_coordinates} from "../coordinates/compatibility"
 import type {HitTestResult} from "core/hittest"
 import * as p from "core/properties"
 import * as bbox from "core/util/bbox"
@@ -714,6 +716,11 @@ export interface Glyph extends Glyph.Attrs {}
 export abstract class Glyph extends Model {
   declare properties: Glyph.Props
   declare __view_type__: GlyphView
+
+  /** Override alongside geometry mapping when paired coordinate transforms are supported. */
+  coordinate_error(mapping: PlotMapping): string | null {
+    return require_separable_coordinates(this, mapping)
+  }
 }
 
 export type SupportsPathMarking = {
