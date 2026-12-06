@@ -142,24 +142,23 @@ def create_renderer(glyphclass: type[Glyph], plot: Plot, **kwargs: Any) -> Glyph
     # handle the mute glyph, we always set one
     muted_visuals = pop_visuals(glyphclass, kwargs, prefix='muted_', defaults=glyph_visuals, override_defaults={'alpha':0.2})
 
-    if glyphclass is Geometry:
-        for prefix, visuals in (("nonselection_", nonselection_visuals), ("selection_", selection_visuals),
-                                ("hover_", hover_visuals), ("muted_", muted_visuals)):
-            if visuals is not None:
-                explicit_visuals = {}
-                aliases = {}
-                if is_user_source:
-                    prop_names = glyphclass.properties()
-                    for name, value in visuals.items():
-                        _, trait = _split_feature_trait(name)
-                        if prefix + name in explicit_visual_names:
-                            explicit_visuals[name] = value
-                        elif trait is not None and trait not in prop_names and prefix + trait in explicit_visual_names:
-                            explicit_visuals[name] = value
-                            aliases[prefix + name] = prefix + trait
-                names = _process_sequence_literals(glyphclass, explicit_visuals if is_user_source else visuals,
-                                                   source, is_user_source, name_prefix=prefix)
-                incompatible_literal_spec_values += [aliases.get(name, name) for name in names]
+    for prefix, visuals in (("nonselection_", nonselection_visuals), ("selection_", selection_visuals),
+                            ("hover_", hover_visuals), ("muted_", muted_visuals)):
+        if visuals is not None:
+            explicit_visuals = {}
+            aliases = {}
+            if is_user_source:
+                prop_names = glyphclass.properties()
+                for name, value in visuals.items():
+                    _, trait = _split_feature_trait(name)
+                    if prefix + name in explicit_visual_names:
+                        explicit_visuals[name] = value
+                    elif trait is not None and trait not in prop_names and prefix + trait in explicit_visual_names:
+                        explicit_visuals[name] = value
+                        aliases[prefix + name] = prefix + trait
+            names = _process_sequence_literals(glyphclass, explicit_visuals if is_user_source else visuals,
+                                               source, is_user_source, name_prefix=prefix)
+            incompatible_literal_spec_values += [aliases.get(name, name) for name in names]
     if incompatible_literal_spec_values:
         from ..util.strings import nice_join
         raise RuntimeError(_GLYPH_SOURCE_MSG % nice_join(list(dict.fromkeys(incompatible_literal_spec_values)), conjunction="and"))
