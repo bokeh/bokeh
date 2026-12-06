@@ -29,7 +29,7 @@ describe("DaysTicker Model", () => {
     const ticks = ticker.get_ticks_no_defaults(Date.UTC(2001, 2, 15), Date.UTC(2001, 3, 9), NaN, 5)
     const expected_major = [
       Date.UTC(2001, 2, 16), Date.UTC(2001, 2, 19), Date.UTC(2001, 2, 22), Date.UTC(2001, 2, 25),
-      Date.UTC(2001, 2, 28),  // this should not be here but JS date is boken
+      Date.UTC(2001, 2, 28),  // this should not be here but JS date is broken
       Date.UTC(2001, 3, 1),  Date.UTC(2001, 3, 4),  Date.UTC(2001, 3, 7)]
     expect(ticks.major).to.be.equal(expected_major)
     expect(ticks.minor).to.be.equal([])
