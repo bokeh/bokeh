@@ -65,7 +65,7 @@ function replace_vertices(vertices: unknown[], start: number, stop: number, repl
     }
     vertices.length += delta
   }
-  for (let i = 0; i < replacement.length; i++) {
+  for (let i = 0, n = replacement.length; i < n; i++) {
     vertices[start + i] = replacement[i]
   }
 }

@@ -319,7 +319,7 @@ export class NodesAndAdjacentNodes extends GraphHitTestPolicy {
 
     const adjacent_nodes = []
     const selected_nodes = []
-    for (let i = 0; i < start.length; i++) {
+    for (let i = 0, n = start.length; i < n; i++) {
       if (contains(selected_node_indices, start[i])) {
         adjacent_nodes.push(end[i])
         selected_nodes.push(start[i])
@@ -329,7 +329,7 @@ export class NodesAndAdjacentNodes extends GraphHitTestPolicy {
         selected_nodes.push(end[i])
       }
     }
-    for (let i = 0; i < selected_nodes.length; i++) {
+    for (let i = 0, n = selected_nodes.length; i < n; i++) {
       adjacent_nodes.push(selected_nodes[i])
     }
 

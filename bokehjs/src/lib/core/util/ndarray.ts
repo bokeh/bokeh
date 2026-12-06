@@ -338,7 +338,7 @@ export class ObjectNDArray<T=unknown> extends Array<T> implements NDArrayType<T>
     super(size)
 
     if (!isNumber(init)) {
-      for (let i = 0; i < init.length; i++) {
+      for (let i = 0, n = init.length; i < n; i++) {
         this[i] = init[i] as T
       }
     }

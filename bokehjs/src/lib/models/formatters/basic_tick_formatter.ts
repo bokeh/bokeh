@@ -87,7 +87,7 @@ export class BasicTickFormatter extends TickFormatter {
     outer: for (let x = last_precision; asc ? x <= 15 : x >= 1; asc ? x++ : x--) {
       if (need_sci) {
         labels[0] = ticks[0].toExponential(x)
-        for (let i = 1; i < ticks.length; i++) {
+        for (let i = 1, n = ticks.length; i < n; i++) {
           labels[i] = ticks[i].toExponential(x)
           if (labels[i] == labels[i-1]) {
             continue outer
@@ -97,7 +97,7 @@ export class BasicTickFormatter extends TickFormatter {
         break
       } else {
         labels[0] = to_fixed(ticks[0], x)
-        for (let i = 1; i < ticks.length; i++) {
+        for (let i = 1, n = ticks.length; i < n; i++) {
           labels[i] = to_fixed(ticks[i], x)
           if (labels[i] == labels[i-1]) {
             continue outer

@@ -469,7 +469,7 @@ export class LegendView extends AnnotationView {
         }
         // Compute extra patterns rules
         let extra_patterns = ""
-        for (let index = 0; index < dash.length; index++) {
+        for (let index = 0, n = dash.length; index < n; index++) {
           if (index !== 0 && index % 2 === 0) {
             extra_patterns += `,
             linear-gradient(to right, ${color} ${dash[index]}px, transparent ${dash[index]}px) ${sum(dash.slice(0, index))}px top/var(--border-line-full-length) ${width}px repeat-x,

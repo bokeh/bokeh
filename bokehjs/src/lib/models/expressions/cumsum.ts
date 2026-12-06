@@ -29,7 +29,7 @@ export class CumSum extends Expression {
     const column = (source.get_field(this.field) ?? []) as number[]
     const offset = this.include_zero ? 1 : 0
     result[0] = this.include_zero ? 0 : column[0]
-    for (let i = 1; i < result.length; i++) {
+    for (let i = 1, n = result.length; i < n; i++) {
       result[i] = result[i-1] + column[i-offset]
     }
     return result

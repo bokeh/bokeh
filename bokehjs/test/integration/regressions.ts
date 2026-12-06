@@ -5326,7 +5326,7 @@ describe("Bug", () => {
       const table = DataTable.create({source, columns, index_position: null, width: 320, height: 180})
       const {view} = await display(table, [350, 200])
       const values = source.get_array<number>("value")
-      for (let i = 0; i < values.length; i++) {
+      for (let i = 0, n = values.length; i < n; i++) {
         values[i] = values[i] + 1
       }
       source.change.emit()

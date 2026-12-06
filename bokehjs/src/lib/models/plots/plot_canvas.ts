@@ -499,7 +499,7 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
         let push_toolbar = true
 
         if (this.model.toolbar_sticky) {
-          for (let i = 0; i < panels.length; i++) {
+          for (let i = 0, n = panels.length; i < n; i++) {
             const panel = panels[i]
             if (panel instanceof Title) {
               if (location == "above" || location == "below") {

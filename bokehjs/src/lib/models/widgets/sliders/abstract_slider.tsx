@@ -211,7 +211,7 @@ export abstract class AbstractSliderView<T> extends OrientedControlView {
    */
   protected nearest_handle(values: number[], value: number): number {
     let nearest = 0
-    for (let i = 1; i < values.length; i++) {
+    for (let i = 1, n = values.length; i < n; i++) {
       const d = abs(values[i] - value)
       const d_nearest = abs(values[nearest] - value)
       if (d < d_nearest || (d == d_nearest && value > values[i])) {

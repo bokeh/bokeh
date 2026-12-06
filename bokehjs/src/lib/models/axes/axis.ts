@@ -62,7 +62,7 @@ export async function init_label_overrides(parent: GuideRendererView, views: Lab
 
 export function apply_label_overrides(ticks: number[], labels: GraphicsBox[], views: LabelViews): void {
   const visited = new Set()
-  for (let i = 0; i < ticks.length; i++) {
+  for (let i = 0, n = ticks.length; i < n; i++) {
     const override = views.get(ticks[i])
     if (override != null) {
       visited.add(override)
@@ -802,7 +802,7 @@ export abstract class AxisView extends GuideRendererView {
     const [nxout, nyout] = [nx * tout, ny * tout]
 
     const ticks: TickGeometry = {positions: [], coords: []}
-    for (let i = 0; i < sxs.length; i++) {
+    for (let i = 0, n = sxs.length; i < n; i++) {
       const sx0 = round(sxs[i] + nxout)
       const sy0 = round(sys[i] + nyout)
       const sx1 = round(sxs[i] + nxin)
@@ -825,7 +825,7 @@ export abstract class AxisView extends GuideRendererView {
       }
       line.set_value(ctx)
       ctx.beginPath()
-      for (let i = 0; i < ticks.coords.length; i++) {
+      for (let i = 0, n = ticks.coords.length; i < n; i++) {
         if (hovered[i] == which) {
           const [sx0, sy0, sx1, sy1] = ticks.coords[i]
           ctx.moveTo(sx0, sy0)
@@ -864,7 +864,7 @@ export abstract class AxisView extends GuideRendererView {
     labels.angle = angle
     labels.base_font_size = this.plot_view.base_font_size
 
-    for (let i = 0; i < labels.length; i++) {
+    for (let i = 0, n_i = labels.length; i < n_i; i++) {
       const label = labels.items[i]
       label.position = {
         sx: sxs[i] + nxd,
@@ -1060,7 +1060,7 @@ export abstract class AxisView extends GuideRendererView {
     const threshold = line_threshold(visuals.line_width.get_value())
     const pt = {x: sx, y: sy}
     const hit = []
-    for (let i = 0; i < ticks.positions.length; i++) {
+    for (let i = 0, n = ticks.positions.length; i < n; i++) {
       const [sx0, sy0, sx1, sy1] = ticks.coords[i]
       if (dist_to_segment(pt, {x: sx0, y: sy0}, {x: sx1, y: sy1}) <= threshold) {
         hit.push(ticks.positions[i])
@@ -1249,7 +1249,7 @@ export abstract class AxisView extends GuideRendererView {
 
     const [range_min, range_max] = [range.min, range.max]
 
-    for (let ii = 0; ii < majors.length; ii++) {
+    for (let ii = 0, n = majors.length; ii < n; ii++) {
       if (majors[ii] < range_min || majors[ii] > range_max) {
         continue
       }
@@ -1257,7 +1257,7 @@ export abstract class AxisView extends GuideRendererView {
       coords[j].push(this.loc)
     }
 
-    for (let ii = 0; ii < minors.length; ii++) {
+    for (let ii = 0, n = minors.length; ii < n; ii++) {
       if (minors[ii] < range_min || minors[ii] > range_max) {
         continue
       }

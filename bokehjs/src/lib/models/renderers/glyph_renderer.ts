@@ -771,7 +771,7 @@ export class GlyphRendererView extends DataRendererView {
       let n_selected = 0
       let n_nonselected = 0
 
-      for (let k = 0; k < source.length; k++) {
+      for (let k = 0, n = source.length; k < n; k++) {
         const i = source[k]
         // Line/Step: i is in full data space; otherwise it's in subset space
         const full_index = is_line_or_step ? i : all_indices[i]

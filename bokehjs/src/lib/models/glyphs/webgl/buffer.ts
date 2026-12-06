@@ -282,7 +282,7 @@ export function expand_to_per_vertex(
   }
   const dst_arr = dst.get_sized_array(total * components)
   let offset = 0
-  for (let i = 0; i < vertex_counts.length; i++) {
+  for (let i = 0, n_i = vertex_counts.length; i < n_i; i++) {
     const src_offset = src.is_scalar_value ? 0 : i * components
     for (let j = 0; j < vertex_counts[i]; j++) {
       for (let c = 0; c < components; c++) {

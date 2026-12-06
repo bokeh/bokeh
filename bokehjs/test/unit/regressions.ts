@@ -2476,7 +2476,7 @@ ${view.host_selector} {
       expect(gl.isContextLost()).to.be.false
       const px = pixels(small_view)
       let visible = 0
-      for (let i = 3; i < px.length; i += 4) {
+      for (let i = 3, n = px.length; i < n; i += 4) {
         if (px[i] > 0) {
           visible++
         }
@@ -2499,7 +2499,7 @@ ${view.host_selector} {
 
       function count_red_dominant(img_data: Uint8ClampedArray): number {
         let count = 0
-        for (let i = 0; i < img_data.length; i += 4) {
+        for (let i = 0, n = img_data.length; i < n; i += 4) {
           const r = img_data[i], g = img_data[i + 1], b = img_data[i + 2], a = img_data[i + 3]
           if (a > 0 && r > 30 && r > g + 20 && r > b + 20) {
             count++

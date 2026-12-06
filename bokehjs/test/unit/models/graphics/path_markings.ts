@@ -65,7 +65,7 @@ describe("Path markings", () => {
     const source = ColumnDataSource.create({data: {positions}})
     path_marking.set_data(source, BitSet.all_set(positions.length))
     expect(path_marking.placements(0)).to.be.equal([])
-    for (let i = 1; i < positions.length; i++) {
+    for (let i = 1, n = positions.length; i < n; i++) {
       expect(() => path_marking.placements(i)).to.throw(Error, "lists of finite fractions")
     }
   })

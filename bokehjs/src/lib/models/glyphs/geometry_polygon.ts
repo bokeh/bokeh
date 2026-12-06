@@ -110,7 +110,7 @@ export class PolygonGeometryView extends PatchesView {
         const sx = x_scale.v_compute(x)
         const sy = y_scale.v_compute(y)
         const ring: Ring<number[]> = {x: [], y: []}
-        for (let i = 0; i < sx.length; i++) {
+        for (let i = 0, n = sx.length; i < n; i++) {
           if (finite_point(sx[i], sy[i])) {
             ring.x.push(sx[i])
             ring.y.push(sy[i])
@@ -126,7 +126,7 @@ export class PolygonGeometryView extends PatchesView {
             x.push(NaN)
             y.push(NaN)
           }
-          for (let i = 0; i < ring.x.length; i++) {
+          for (let i = 0, n = ring.x.length; i < n; i++) {
             x.push(ring.x[i])
             y.push(ring.y[i])
           }

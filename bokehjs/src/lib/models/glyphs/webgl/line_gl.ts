@@ -37,7 +37,7 @@ export class LineGL extends SingleLineGL {
         show_array[iprev] = main_show_array[iprev] // Start of first line
       }
 
-      for (let k = 1; k < indices.length; k++) {
+      for (let k = 1, n_k = indices.length; k < n_k; k++) {
         const i = indices[k]
 
         if (i == iprev+1) {

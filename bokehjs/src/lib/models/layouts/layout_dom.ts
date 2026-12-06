@@ -182,7 +182,7 @@ export abstract class LayoutDOMView extends PaneView {
       return view === undefined ? [] : [view]
     })
     let matching_index = null
-    for (let i = 0; i < current_views.length; i++) {
+    for (let i = 0, n = current_views.length; i < n; i++) {
       if (current_views[i] === this.child_views[i]) {
         matching_index = i
       } else {

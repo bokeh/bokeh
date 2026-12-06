@@ -42,7 +42,7 @@ export abstract class RangeTransform extends Transform {
     }
 
     const result = new (infer_type(xs))(xs.length)
-    for (let i = 0; i < xs.length; i++) {
+    for (let i = 0, n = xs.length; i < n; i++) {
       const x = xs[i]
       result[i] = this._compute(x)
     }

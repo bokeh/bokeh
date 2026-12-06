@@ -428,7 +428,7 @@ export const sorted_index = bisect_left
 export function bin_counts(data: Arrayable<number>, bin_edges: Arrayable<number>): Arrayable<number> {
   const nbins = bin_edges.length - 1
   const counts = Array(nbins).fill(0)
-  for (let i = 0; i < data.length; i++) {
+  for (let i = 0, n = data.length; i < n; i++) {
     const sample = data[i]
     const index = sorted_index(bin_edges, sample)
     const bin = clamp(index - 1, 0, nbins - 1)

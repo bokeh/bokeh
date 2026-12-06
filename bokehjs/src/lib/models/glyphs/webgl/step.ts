@@ -39,7 +39,7 @@ export class StepGL extends SingleLineGL {
       const idx_offset = pad_before != 0 ? 1 : 0
 
       if (indices.length > 1) {
-        for (let k = 0; k < indices.length; k++) {
+        for (let k = 0, n_k = indices.length; k < n_k; k++) {
           const i = indices[k]
           const inext = indices[k+1]
           const idx = i*(2+offset)+1 + idx_offset

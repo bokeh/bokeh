@@ -76,7 +76,7 @@ export class GridView extends GuideRendererView {
     const [xs, ys] = this.grid_coords(location)
     const positions = []
     const coords: [number[], number[]][] = []
-    for (let i = 0; i < xs.length; i++) {
+    for (let i = 0, n = xs.length; i < n; i++) {
       const [sx, sy] = this.coordinates.map_to_screen(xs[i], ys[i])
       coords.push([[...sx].map(round), [...sy].map(round)])
       positions.push(this.guide_dimension == 0 ? sx[0] : sy[0])
@@ -128,13 +128,13 @@ export class GridView extends GuideRendererView {
       }
       line.set_value(ctx)
       ctx.beginPath()
-      for (let i = 0; i < lines.coords.length; i++) {
+      for (let i = 0, n = lines.coords.length; i < n; i++) {
         if (hovered[i] != which) {
           continue
         }
         const [sx, sy] = lines.coords[i]
         ctx.moveTo(sx[0], sy[0])
-        for (let j = 1; j < sx.length; j++) {
+        for (let j = 1, n_j = sx.length; j < n_j; j++) {
           ctx.lineTo(sx[j], sy[j])
         }
       }
@@ -159,7 +159,7 @@ export class GridView extends GuideRendererView {
     const threshold = line_threshold(visuals.line_width.get_value())
     const [along, across] = this.guide_dimension == 0 ? [sx, sy] : [sy, sx]
     const hit = []
-    for (let i = 0; i < lines.positions.length; i++) {
+    for (let i = 0, n = lines.positions.length; i < n; i++) {
       const [line_sx, line_sy] = lines.coords[i]
       const [line_along, line_across] = this.guide_dimension == 0 ? [line_sx, line_sy] : [line_sy, line_sx]
       const start = min(...line_across)
@@ -303,7 +303,7 @@ export class GridView extends GuideRendererView {
       }
     }
 
-    for (let ii = 0; ii < ticks.length; ii++) {
+    for (let ii = 0, n_ii = ticks.length; ii < n_ii; ii++) {
       if ((ticks[ii] == min || ticks[ii] == max) && exclude_ends) {
         continue
       }

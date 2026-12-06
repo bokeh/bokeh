@@ -75,7 +75,7 @@ export abstract class EditToolView extends GestureToolView<XYPlotView> {
     const indices = cds.selected.indices.slice().sort((a, b) => a - b)
     for (const column of cds.columns()) {
       const values = cds.get_array(column)
-      for (let index = 0; index < indices.length; index++) {
+      for (let index = 0, n = indices.length; index < n; index++) {
         const ind = indices[index]
         values.splice(ind-index, 1)
       }

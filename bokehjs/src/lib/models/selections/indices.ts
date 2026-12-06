@@ -54,7 +54,7 @@ export function normalize_indices(values: unknown): number[] {
   }
   let increasing = true
   let previous = -1
-  for (let i = 0; i < values.length; i++) {
+  for (let i = 0, n_i = values.length; i < n_i; i++) {
     const value = values[i]
     if (!isNumber(value) || !Number.isInteger(value) || value < 0 || value > MAX_INDEX) {
       throw new Error("selection indices must be nonnegative int32 integers")
@@ -251,7 +251,7 @@ function unpack(meta: {mode: unknown, count: unknown, origin?: unknown, span?: u
     return values
   }
   const values: number[] = []
-  for (let i = 0; i < data.length; i++) {
+  for (let i = 0, n = data.length; i < n; i++) {
     let word = data[i]
     while (word != 0) {
       if (values.length == count) {

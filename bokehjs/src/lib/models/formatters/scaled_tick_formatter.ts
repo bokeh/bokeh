@@ -348,7 +348,7 @@ export class ScaledTickFormatter extends TickFormatter {
     const finite = values.filter((value) => Number.isFinite(value)).sort((a, b) => a - b)
     let magnitude = 1
     let spacing = 0
-    for (let i = 0; i < finite.length; i++) {
+    for (let i = 0, n = finite.length; i < n; i++) {
       magnitude = max(magnitude, abs(finite[i]))
       if (i != 0) {
         spacing = max(spacing, abs(finite[i] - finite[i - 1]))

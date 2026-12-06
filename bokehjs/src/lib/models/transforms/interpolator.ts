@@ -51,7 +51,7 @@ export abstract class Interpolator extends Transform {
   v_compute(xs: Arrayable<number>): Arrayable<number> {
     const ArrayType = infer_type(xs)
     const result = new ArrayType(xs.length)
-    for (let i = 0; i < xs.length; i++) {
+    for (let i = 0, n = xs.length; i < n; i++) {
       const x = xs[i]
       result[i] = this.compute(x)
     }

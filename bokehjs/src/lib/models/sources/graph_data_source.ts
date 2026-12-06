@@ -195,7 +195,7 @@ function graph_id_key(id: unknown): string {
 
 function build_node_index(ids: Arrayable, require_unique = false) {
   const index = new Map<string, number>()
-  for (let i = 0; i < ids.length; i++) {
+  for (let i = 0, n = ids.length; i < n; i++) {
     const key = graph_id_key(ids[i])
     if (!index.has(key)) {
       index.set(key, i)

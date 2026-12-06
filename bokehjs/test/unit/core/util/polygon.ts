@@ -139,7 +139,7 @@ describe("polygon_utils", () => {
 
       // show array length = nline + 1 = 4, all ones
       expect(result.show.length).to.be.equal(4)
-      for (let i = 0; i < result.show.length; i++) {
+      for (let i = 0, n = result.show.length; i < n; i++) {
         expect(result.show[i]).to.be.equal(1)
       }
 
@@ -217,7 +217,7 @@ describe("polygon_utils", () => {
       const result = build_line_from_ring(ring)
 
       expect(result.show.length).to.be.equal(result.nline + 1)
-      for (let i = 0; i < result.show.length; i++) {
+      for (let i = 0, n = result.show.length; i < n; i++) {
         expect(result.show[i]).to.be.equal(1)
       }
     })
@@ -348,7 +348,7 @@ describe("polygon_utils", () => {
       const geom = generate_skirt_geometry(flat_coords, rings, SQUARE_INDICES, 1.5)
 
       // Fill indices should remain at the start of the element array.
-      for (let i = 0; i < SQUARE_INDICES.length; i++) {
+      for (let i = 0, n = SQUARE_INDICES.length; i < n; i++) {
         expect(geom.indices[i]).to.be.equal(SQUARE_INDICES[i])
       }
     })
@@ -489,7 +489,7 @@ describe("polygon_utils", () => {
       const tri_indices = [5, 6, 0, 0, 1, 2, 2, 3, 4, 4, 5, 0, 0, 2, 4]
       const geom = generate_skirt_geometry(flat_coords, rings, tri_indices, aa)
 
-      for (let i = 0; i < flat_coords.length; i++) {
+      for (let i = 0, n = flat_coords.length; i < n; i++) {
         expect(geom.positions[i]).to.be.similar(flat_coords[i], 1e-6)
       }
     })
@@ -532,12 +532,12 @@ describe("polygon_utils", () => {
       expect(geom.ntriangles).to.be.equal(0)
 
       // All edge_distance values should be finite
-      for (let i = 0; i < geom.edge_distance.length; i++) {
+      for (let i = 0, n = geom.edge_distance.length; i < n; i++) {
         expect(isFinite(geom.edge_distance[i])).to.be.equal(true)
       }
 
       // All positions should be finite
-      for (let i = 0; i < geom.positions.length; i++) {
+      for (let i = 0, n = geom.positions.length; i < n; i++) {
         expect(isFinite(geom.positions[i])).to.be.equal(true)
       }
     })
