@@ -133,6 +133,20 @@ New features
 
 * Added ``figure.quiver()`` for plotting vector fields from positions and
   vector components (:bokeh-issue:`15522`).
+* Added support for light and dark color schemes, configured with
+  ``Document.config.color_scheme`` (``"system"``, ``"light"`` or ``"dark"``),
+  and a ``LightDark`` widget to change it. The widget displays and updates the
+  document's color scheme, so all ``LightDark`` widgets of a document stay in
+  sync. Its ``control`` property selects the UI:
+
+  * ``"button_group"`` (the default), a button per color scheme,
+  * ``"switch"``, a switch with three positions,
+  * ``"toggle"``, a single button showing the current color scheme,
+  * ``"dropdown"``, a list of color schemes.
+
+  Icons and labels of color schemes are configured with ``light_icon``,
+  ``dark_icon``, ``system_icon``, ``light_label``, ``dark_label`` and
+  ``system_label``, and shown with ``show_icons`` and ``show_labels``.
 
 * Added ``PolarPlot`` and ``polar_figure`` for native polar plotting with
   plot-owned radial and angular ranges, ``PolarMapping`` configuration, polar
