@@ -91,7 +91,7 @@ export abstract class MarkingView extends DOMComponentView implements visuals.Pa
       if (!(prop instanceof p.VectorSpec || prop instanceof p.ScalarSpec)) {
         continue
       }
-      const uniform = prop.uniform(source).select(indices)
+      const uniform = prop.uniform(source, indices).select(indices)
       self[`${prop.attr}`] = uniform
     }
   }

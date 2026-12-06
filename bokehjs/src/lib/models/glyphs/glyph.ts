@@ -492,7 +492,7 @@ export abstract class GlyphView extends DOMComponentView {
       if (base_glyph != null && this._can_inherit_from(prop, base_glyph)) {
         this._inherit_from(prop.attr, base_glyph)
       } else {
-        const uniform = prop.uniform(source).select(indices)
+        const uniform = prop.uniform(source, indices).select(indices)
         this._define_attr(prop.attr, uniform)
       }
     }
@@ -572,10 +572,10 @@ export abstract class GlyphView extends DOMComponentView {
       } else {
         if (prop instanceof p.BaseCoordinateSpec) {
           const range = prop.dimension == "x" ? this.renderer.coordinates.x_source : this.renderer.coordinates.y_source
-          const array = this._transform_array(prop, indices.select(prop.array(source, !(range instanceof FactorRange))))
+          const array = this._transform_array(prop, indices.select(prop.array(source, !(range instanceof FactorRange), indices)))
           this._define_attr(prop.attr, array)
         } else {
-          const uniform = prop.uniform(source).select(indices)
+          const uniform = prop.uniform(source, indices).select(indices)
           this._define_attr(prop.attr, uniform)
 
           if (prop instanceof p.DistanceSpec || prop instanceof p.ScreenSizeSpec) {

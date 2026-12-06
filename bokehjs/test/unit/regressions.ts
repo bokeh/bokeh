@@ -30,6 +30,7 @@ import {
   EqHistColorMapper,
   FactorRange,
   GlyphRenderer,
+  GroupFilter,
   HArea,
   HoverTool,
   Image,
@@ -60,6 +61,8 @@ import {
   XYPlot,
 } from "@bokehjs/models"
 import {MenuView} from "@bokehjs/models/ui/menus/menu"
+import {CumSum} from "@bokehjs/models/expressions/cumsum"
+import type {VBarView} from "@bokehjs/models/glyphs/vbar"
 
 import {
   GlobalImportedStyleSheet,
@@ -2833,6 +2836,43 @@ ${view.host_selector} {
       renderer.glyph.color_mapper = LinearColorMapper.create({palette: ["#00ff00", "#ff00ff"]})
       await view.ready
       expect_colors(view, green, magenta)
+    })
+  })
+
+  describe("in issue #8023", () => {
+    it("doesn't take into account CDSView in CumSum expression", async () => {
+      const source = ColumnDataSource.create({
+        data: {
+          value: [10, 20, 30, 5, 5, 30, 10, 35, 15, 15, 15, 10],
+          year: ["2015", "2015", "2015", "2015", "2015", "2015", "2016", "2016", "2016", "2016", "2016", "2016"],
+        },
+      })
+      const view_2015 = IndexedSubset.create({filter: GroupFilter.create({field_name: "year", group: "2015"})})
+      const filter_2016 = GroupFilter.create({field_name: "year", group: "2016"})
+      const view_2016 = IndexedSubset.create({filter: filter_2016})
+
+      const bottom = CumSum.create({field: "value", include_zero: true})
+      const top = CumSum.create({field: "value"})
+
+      const p = fig([300, 300], {x_range: ["2015", "2016"], tools: ""})
+      const r0 = p.vbar({x: {field: "year"}, width: 0.5, bottom: {expr: bottom}, top: {expr: top}, source, view: view_2015})
+      const r1 = p.vbar({x: {field: "year"}, width: 0.5, bottom: {expr: bottom}, top: {expr: top}, source, view: view_2016})
+
+      const {view} = await display(p)
+      const rv0 = view.owner.get_one(r0)
+      const rv1 = view.owner.get_one(r1)
+      const gv0 = rv0.glyph as VBarView
+      const gv1 = rv1.glyph as VBarView
+
+      expect(gv0.bottom).to.be.equal(new Float64Array([0, 10, 30, 60, 65, 70]))
+      expect(gv0.top).to.be.equal(new Float64Array([10, 30, 60, 65, 70, 100]))
+      expect(gv1.bottom).to.be.equal(new Float64Array([0, 10, 45, 60, 75, 90]))
+      expect(gv1.top).to.be.equal(new Float64Array([10, 45, 60, 75, 90, 100]))
+
+      filter_2016.group = "2015"
+      await view.ready
+      expect(gv1.bottom).to.be.equal(new Float64Array([0, 10, 30, 60, 65, 70]))
+      expect(gv1.top).to.be.equal(new Float64Array([10, 30, 60, 65, 70, 100]))
     })
   })
 })
