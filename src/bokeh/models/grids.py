@@ -142,14 +142,21 @@ class Grid(GuideRenderer):
     _level = Override(default="underlay")
 
 class PolarGrid(GuideRenderer):
-    """ Rings or spokes at the major ticks of a polar axis. """
+    """ Draw rings or spokes at the major ticks of one polar axis.
+
+    A radial axis produces rings, and an angular axis produces spokes. Use
+    separate ``PolarGrid`` instances to style the two independently. Polar
+    figures create both, available as ``radial_grid`` and ``angular_grid``.
+    """
 
     axis = Instance(PolarAxis, help="""
-    Axis supplying the dimension and tick locations.
+    Axis supplying the tick locations and determining the grid shape. A
+    RadialAxis produces rings, and an AngularAxis produces spokes.
     """)
 
     grid_props = Include(ScalarLineProps, prefix="grid", help="""
-    Appearance of the grid lines.
+    Appearance of this grid's lines. Other PolarGrid instances have independent
+    visuals, so rings and spokes can have different colors and line styles.
     """)
 
     _grid_line_color = Override(default="#e5e5e5")
