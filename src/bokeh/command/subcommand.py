@@ -26,6 +26,7 @@ from argparse import ArgumentParser, Namespace
 from dataclasses import dataclass
 from typing import (
     Any,
+    Callable,
     ClassVar,
     Literal,
     Sequence,
@@ -60,6 +61,13 @@ class Argument:
     required: NotRequired[bool] = Unspecified
     help: NotRequired[str] = Unspecified
     metavar: NotRequired[str] = Unspecified
+    #: How shells should complete the value(s) of this argument: ``"files"``,
+    #: ``"none"``, or a list of words (or a function returning one, called when
+    #: a completion script is generated). By default, positional arguments
+    #: complete files, and options complete their ``choices`` or nothing.
+    complete: NotRequired[Complete] = Unspecified
+
+type Complete = Literal["files", "none"] | Sequence[str] | Callable[[], Sequence[str]]
 
 type Arg = tuple[str | tuple[str, ...], Argument]
 type Args = tuple[Arg, ...]
@@ -139,8 +147,11 @@ class Subcommand(metaclass=ABCMeta):
                 kwargs = dict(entries(spec))
             else:
                 # NOTE: allow dict for run time backwards compatibility, but don't include in types
-                kwargs = spec
-            self.parser.add_argument(*flags, **kwargs)
+                kwargs = dict(spec)
+            complete = kwargs.pop("complete", None)
+            action = self.parser.add_argument(*flags, **kwargs)
+            if complete is not None:
+                action.complete = complete # type: ignore[attr-defined]
 
     @abstractmethod
     def invoke(self, args: Namespace) -> bool | None:

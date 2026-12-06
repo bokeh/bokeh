@@ -113,6 +113,7 @@ class FileOutputSubcommand(Subcommand):
         return (
             (('-o', '--output'), Argument(
                 metavar='FILENAME',
+                complete='files',
                 action='append',
                 type=str,
                 help="Name of the output file or - for standard output.",
