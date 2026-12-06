@@ -44,7 +44,7 @@ export class CoordinateMapping extends CoordinateContext {
   override connect_signals(): void {
     super.connect_signals()
     for (const property of [this.properties.x_source, this.properties.y_source]) {
-      this.on_transitive_change(property, () => this.source_change.emit())
+      this.on_transitive_change(property, () => this.transform_change.emit())
     }
   }
 

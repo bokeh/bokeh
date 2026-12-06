@@ -321,6 +321,12 @@ export abstract class GlyphView extends DOMComponentView {
   protected _hit_poly?(geometry: geometry.PolyGeometry): Selection
 
   hit_test(geometry: geometry.Geometry): HitTestResult {
+    if (geometry.type == "point") {
+      const transform = this.renderer.polar_transform
+      if (transform != null && !transform.contains(geometry.sx, geometry.sy)) {
+        return Selection.create()
+      }
+    }
     const hit = (() => {
       switch (geometry.type) {
         case "point": return this._hit_point?.(geometry)

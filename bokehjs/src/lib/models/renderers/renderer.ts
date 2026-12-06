@@ -8,6 +8,7 @@ import {isNumber} from "core/util/types"
 import type {CanvasLayer, Context2d} from "core/util/canvas"
 import type {Plot, PlotView} from "../plots/plot"
 import type {CanvasView} from "../canvas/canvas"
+import {PolarSubplot} from "../coordinates/polar_subplot"
 import {CoordinateContext} from "../coordinates/coordinate_context"
 import type {CoordinateTransform} from "../coordinates/coordinate_transform"
 import type {PlotMapping} from "../coordinates/plot_mapping"
@@ -58,6 +59,10 @@ export abstract class RendererView extends StyledElementView implements visuals.
 
   get uses_plot_coordinate_system(): boolean {
     return false
+  }
+
+  get has_polar_context(): boolean {
+    return this.plot_view.polar_transform != null || this.model.coordinates instanceof PolarSubplot
   }
 
   invalidate_coordinates(): void {
@@ -118,7 +123,7 @@ export abstract class RendererView extends StyledElementView implements visuals.
       this.request_paint()
     })
     this.on_transitive_change(this.model.properties.coordinates, () => this.request_paint(), {
-      signals: (obj) => obj instanceof CoordinateContext ? [obj.source_change] : [],
+      signals: (obj) => obj instanceof CoordinateContext ? [obj.transform_change] : [],
       on_replace: null,
     })
     for (const dimension of ["x", "y"] as const) {

@@ -11,7 +11,6 @@ import * as p from "core/properties"
 import type {Context2d} from "core/util/canvas"
 import {minmax2} from "core/util/arrayable"
 import {SpatialIndex} from "core/util/spatial"
-import {PolarCoordinateTransform} from "../coordinates/polar_mapping"
 import {Selection} from "../selections/selection"
 
 const {abs, min, max} = Math
@@ -120,10 +119,6 @@ export abstract class MarkerView extends XYGlyphView {
 
     const sy0 = sy - max_size*hit_dilation
     const sy1 = sy + max_size*hit_dilation
-    const {coordinates} = this.renderer
-    if (coordinates instanceof PolarCoordinateTransform && !coordinates.contains(sx, sy)) {
-      return Selection.create()
-    }
     const candidates = this._candidates({x0: sx0, x1: sx1, y0: sy0, y1: sy1})
     const indices: number[] = []
 

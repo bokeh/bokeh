@@ -23,12 +23,24 @@ export class PolarSectorView extends GlyphView {
   declare model: PolarSector
   declare visuals: PolarSector.Visuals
 
+  private _index_period: number | null = null
+
+  override get index(): SpatialIndex {
+    const transform = this.renderer.coordinates
+    // Angular index bounds depend on units even when the data stays unchanged.
+    if (this.base_glyph == null && transform instanceof PolarCoordinateTransform && this._index_period != transform.period) {
+      this.index_data()
+    }
+    return super.index
+  }
+
   override get bbox(): BBox {
     return this.renderer.plot_view.frame.bbox
   }
 
   protected _index_data(index: SpatialIndex): void {
     const t = this.renderer.coordinates
+    this._index_period = t instanceof PolarCoordinateTransform ? t.period : null
     if (!(t instanceof PolarCoordinateTransform)) {
       for (let i = 0; i < this.data_size; i++) {
         index.add_empty()
@@ -115,7 +127,7 @@ export class PolarSectorView extends GlyphView {
   protected override _hit_point({sx, sy}: PointGeometry): Selection {
     const t = this.renderer.coordinates
     const indices: number[] = []
-    if (t instanceof PolarCoordinateTransform && t.contains(sx, sy)) {
+    if (t instanceof PolarCoordinateTransform) {
       const [radius, angle] = t.invert(sx, sy)
       const theta = t.normalize(angle, 0)
       const candidates = this.index.indices({x0: radius, x1: radius, y0: isNaN(theta) ? 0 : theta, y1: isNaN(theta) ? t.period : theta})

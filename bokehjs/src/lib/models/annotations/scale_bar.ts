@@ -60,6 +60,10 @@ export class ScaleBarView extends AnnotationView {
     return view
   }
 
+  protected override get coordinate_error(): string | null {
+    return super.coordinate_error ?? (this.has_polar_context ? "requires a Cartesian coordinate system" : null)
+  }
+
   declare visuals: ScaleBar.Visuals
 
   protected _bbox: BBox = new BBox()

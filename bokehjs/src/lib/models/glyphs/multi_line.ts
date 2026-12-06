@@ -32,10 +32,8 @@ export class MultiLineView extends GlyphView {
     return this.renderer.coordinates.is_separable ? super.bbox : this.renderer.plot_view.frame.bbox
   }
 
-  protected override _map_data(): void {
-    if (!this.renderer.coordinates.is_separable) {
-      this._map_coupled<MultiLine.Data>("xs", "ys", "sxs", "sys")
-    }
+  protected override _map_coordinates(): void {
+    this._map_coupled<MultiLine.Data>("xs", "ys", "sxs", "sys")
   }
 
   override async load_glglyph() {

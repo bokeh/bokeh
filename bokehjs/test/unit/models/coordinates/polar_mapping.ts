@@ -7,13 +7,9 @@ import {ScaleBar} from "@bokehjs/models/annotations/scale_bar"
 import {AttachedLabels} from "@bokehjs/models/renderers/attached_labels"
 import {isFunction} from "@bokehjs/core/util/types"
 import {MenuItem} from "@bokehjs/models/ui/menus/menu_item"
-import {Label} from "@bokehjs/models/annotations/label"
 import {Span} from "@bokehjs/models/annotations/span"
 import {Band} from "@bokehjs/models/annotations/band"
 import {Slope} from "@bokehjs/models/annotations/slope"
-import {MultiLine} from "@bokehjs/models/glyphs/multi_line"
-import {Patch} from "@bokehjs/models/glyphs/patch"
-import {Line} from "@bokehjs/models/glyphs/line"
 import {RadialAxis} from "@bokehjs/models/axes/radial_axis"
 import {AngularAxis} from "@bokehjs/models/axes/angular_axis"
 import {logger} from "@bokehjs/core/logging"
@@ -403,11 +399,11 @@ describe("PolarMapping", () => {
   })
 
   it("rejects Cartesian annotation data units at initialization and on changes", async () => {
-    const label = Label.create({x: 10, y: 10, x_units: "screen", y_units: "screen", text: "screen label"})
+    const annotation = Span.create({location: 5, location_units: "screen"})
     const {plot} = scatter_models()
-    plot.add_renderers(label)
+    plot.add_renderers(annotation)
     const {view} = await display(plot)
-    expect(() => label.x_units = "data").to.throw(Error, "not supported by PolarMapping")
+    expect(() => annotation.location_units = "data").to.throw(Error, "not supported by PolarMapping")
     view.remove()
     const {plot: invalid} = scatter_models()
     invalid.add_renderers(Span.create({location: 5}))

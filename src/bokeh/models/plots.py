@@ -870,7 +870,7 @@ class PolarPlot(Plot):
 
     @error(INVALID_PROPERTY_VALUE)
     def _check_polar_ranges(self) -> str | None:
-        return polar_range_error(self.radial_range, self.angular_range, self.coordinate_system, "PolarPlot")
+        return polar_range_error(self.radial_range, self.angular_range, self.coordinate_system, "PolarPlot", self)
 
 
 class XYPlot(Plot):

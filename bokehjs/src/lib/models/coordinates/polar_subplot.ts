@@ -30,9 +30,9 @@ export class PolarSubplot extends CoordinateContext {
 
   override connect_signals(): void {
     super.connect_signals()
-    this.on_transitive_change(this.properties.coordinate_system, () => this.change.emit())
+    this.on_transitive_change(this.properties.coordinate_system, () => this.transform_change.emit())
     for (const property of [this.properties.radial_range, this.properties.angular_range]) {
-      this.on_transitive_change(property, () => this.source_change.emit())
+      this.on_transitive_change(property, () => this.transform_change.emit())
     }
   }
 

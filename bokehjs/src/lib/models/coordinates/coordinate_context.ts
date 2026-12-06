@@ -22,7 +22,7 @@ export abstract class CoordinateContext extends Model {
 
   readonly x_target_change = new Signal0(this, "x_target_change")
   readonly y_target_change = new Signal0(this, "y_target_change")
-  readonly source_change = new Signal0(this, "source_change")
+  readonly transform_change = new Signal0(this, "transform_change")
 
   static {
     this.define<CoordinateContext.Props>(({Ref}) => ({

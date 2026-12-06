@@ -151,18 +151,19 @@ def mapping_json_guard(owner: Model, name: str, kind: str) -> None:
         raise RuntimeError(f"{kind}.coordinate_system is a readonly property. Set it during construction")
 
 
-def polar_range_error(r: Range1d, a: Range1d, mapping: PolarMapping, kind: str) -> str | None:
+def polar_range_error(r: Range1d, a: Range1d, mapping: PolarMapping, kind: str, owner: Model) -> str | None:
     values = (r.start, r.end, a.start, a.end)
     if not all(isinstance(value, Real) for value in values):
-        return f"{kind} range limits must be numeric"
+        return f"{kind} range limits must be numeric [{owner}]"
     r0, r1, a0, a1 = (float(value) for value in values)
     period = dict(deg=360, rad=2*pi, grad=400, turn=1)[mapping.angle_units]
     if not all(isfinite(v) for v in (r0, r1, a0, a1)):
-        return f"{kind} range limits must be finite"
+        return f"{kind} range limits must be finite [{owner}]"
     if r0 < 0 or r1 <= r0:
-        return f"{kind} radial limits must be nonnegative and increasing"
+        return f"{kind} radial limits must be nonnegative and increasing [{owner}]"
     if not 0 < a1 - a0 <= period*(1 + 1e-10):
-        return f"{kind} angular limits must increase and span at most one revolution in angle_units. Set angular_range explicitly when changing angle_units"
+        return (f"{kind} angular limits must increase and span at most one revolution in angle_units. "
+                f"Set angular_range explicitly when changing angle_units [{owner}]")
     return None
 
 
@@ -191,4 +192,4 @@ class PolarSubplot(CoordinateContext):
 
     @error(INVALID_PROPERTY_VALUE)
     def _check_polar_ranges(self) -> str | None:
-        return polar_range_error(self.radial_range, self.angular_range, self.coordinate_system, "PolarSubplot")
+        return polar_range_error(self.radial_range, self.angular_range, self.coordinate_system, "PolarSubplot", self)

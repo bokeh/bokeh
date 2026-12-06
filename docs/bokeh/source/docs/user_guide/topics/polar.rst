@@ -102,8 +102,9 @@ when it is empty or contains multiple grids.
     p.angular_grid.grid_line_alpha = 0.3
     show(p)
 
-Polar axes and grids require a polar coordinate mapping. BokehJS raises an error if these
-guides are attached to a Cartesian plot.
+Polar axes and grids require a polar coordinate mapping. On a Cartesian
+parent, attach them to a ``PolarSubplot`` context. BokehJS raises an error
+if they use the parent's Cartesian coordinates.
 
 Degree-based polar figures use 45-degree spacing around a full circle by
 default. Angular labels wrap into a single revolution starting at zero, so
@@ -202,8 +203,11 @@ screen or canvas coordinates, with neither dimension in data units.
 Polar data labels require numeric positions. Mixed data and screen units
 and symbolic data positions produce a validation error. BokehJS warns and
 skips these labels so other renderers can still paint.
-Other annotations using data coordinates are not supported on polar plots. Legends and color bars retain their
-own layout and coordinate contexts.
+Other annotations using data coordinates are not supported in polar contexts.
+Cartesian axes, grids, ``Slope``, and ``ScaleBar`` require Cartesian coordinates,
+including on a Cartesian parent when the guide or annotation itself is
+assigned a ``PolarSubplot`` context. Legends and color bars retain their own layout and coordinate contexts.
+Attached labels accept screen offsets. Data offsets are unsupported.
 
 A polar parent cannot host renderers with a different coordinate mapping.
 Cartesian subplots continue to use ``figure.subplot`` and ``CoordinateMapping``.

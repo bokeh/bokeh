@@ -87,7 +87,7 @@ describe("Polar paths and sectors", () => {
       const sy = (ay + by)/2
       const hit = rv.hit_test({type: "point", sx, sy: cls == Line ? sy : sy + 5})!
       expect(hit.is_empty()).to.be.false
-      expect(rv.hit_test({type: "point", sx: -1, sy: -1})).to.be.null
+      expect(rv.hit_test({type: "point", sx: -1, sy: -1})!.is_empty()).to.be.true
       if (cls == Line) {
         const line = rv.glyph as LineView
         expect(line.hit_test({type: "span", direction: "h", sx, sy})!.line_indices).to.be.equal([0, 2])
@@ -189,7 +189,7 @@ describe("Polar paths and sectors", () => {
     expect(pixel(2, 0)).to.be.equal([255, 255, 255, 255])
     expect(pixel(5, 180)).to.be.equal([0, 0, 0, 0])
     const [sx, sy] = t.position(t.radius/2, 180)
-    expect(rv.hit_test({type: "point", sx, sy})).to.be.null
+    expect(rv.hit_test({type: "point", sx, sy})!.is_empty()).to.be.true
   })
 
   it("maps multiple trajectories independently and retains screen-space selection and hover", async () => {
@@ -272,7 +272,7 @@ describe("Polar paths and sectors", () => {
     const sy = (ay + by)/2
     const box = {type: "rect" as const, sx0: sx - 4, sx1: sx + 4, sy0: sy - 3, sy1: sy + 3}
     expect(rv.hit_test(box)!.indices).to.be.equal([])
-    expect(rv.hit_test({type: "point", sx, sy})).to.be.null
+    expect(rv.hit_test({type: "point", sx, sy})!.is_empty()).to.be.true
     for (const renderer of [rv, view.owner.get_one(line)]) {
       expect(renderer.hit_test({type: "span", direction: "h", sx, sy})!.is_empty()).to.be.true
       expect(renderer.hit_test({type: "span", direction: "v", sx, sy})!.is_empty()).to.be.true
