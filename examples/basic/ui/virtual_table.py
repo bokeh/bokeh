@@ -52,7 +52,7 @@ table = VirtualTable(
         VirtualColumn(field="price", title="Price", width=80, align="right", format="$0,0.00"),
         VirtualColumn(field="total", title="Total", width=100, align="right", format="$0,0.00"),
         VirtualColumn(field="change", title="Change", width=90, align="right", format="%+.2f%%", formatter="printf", text_color="change_color"),
-        VirtualColumn(field="shipped", title="Shipped", width=80, align="center", editable=False),
+        VirtualColumn(field="shipped", title="Shipped", width=80, align="center"),
     ],
     selectable="checkbox",
     show_index=True,

@@ -134,7 +134,8 @@ class VirtualTable(Widget):
 
     Rows can be selected (synchronized with the data source's selection),
     sorted by a column and, if enabled, edited as plain text. Edits of numeric
-    columns are converted to numbers.
+    columns are converted to numbers, and edits of boolean columns accept
+    ``true`` or ``false`` (in any case) and ``1`` or ``0``.
 
     '''
 

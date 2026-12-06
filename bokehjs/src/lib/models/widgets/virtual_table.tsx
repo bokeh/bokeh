@@ -12,7 +12,8 @@ import {TextAlign, BuiltinFormatter} from "core/enums"
 import * as p from "core/properties"
 import {isValue, isField} from "core/vectorization"
 import {color2css} from "core/util/color"
-import {isNumber} from "core/util/types"
+import {isNumber, isBoolean} from "core/util/types"
+import {is_NDArray} from "core/util/ndarray"
 import {range} from "core/util/array"
 import {clamp} from "core/util/math"
 import {DEFAULT_FORMATTERS} from "core/util/templating"
@@ -70,6 +71,34 @@ function to_text(value: unknown): string {
     return "NaN"
   } else {
     return `${value}`
+  }
+}
+
+/**
+ * Parses text of a cell editor into a value of the same type as the edited value.
+ * Returns `undefined` for text that doesn't parse, which discards the edit.
+ *
+ * Booleans accept `true`/`false` (in any case) and `1`/`0`. This includes columns
+ * of NumPy booleans, which are stored as numbers.
+ */
+function parse_value(text: string, old_value: unknown, column: Arrayable<unknown> | null): unknown {
+  const trimmed = text.trim()
+  if (isBoolean(old_value) || (is_NDArray(column) && column.dtype == "bool")) {
+    switch (trimmed.toLowerCase()) {
+      case "true":
+      case "1":
+        return true
+      case "false":
+      case "0":
+        return false
+      default:
+        return undefined
+    }
+  } else if (isNumber(old_value)) {
+    const value = Number(trimmed)
+    return trimmed == "" || (Number.isNaN(value) && trimmed != "NaN") ? undefined : value
+  } else {
+    return text
   }
 }
 
@@ -364,8 +393,8 @@ export class VirtualTableView extends WidgetView {
   }
 
   /**
-   * Commits text of a cell editor to the data source. Numeric columns get numbers,
-   * and text that doesn't parse as a number is discarded.
+   * Commits text of a cell editor to the data source. Numeric and boolean columns
+   * get numbers and booleans, and text that doesn't parse as such is discarded.
    */
   protected _commit(cell: Cell, text: string): void {
     const editing = this._editing.value
@@ -381,15 +410,7 @@ export class VirtualTableView extends WidgetView {
     }
     const data = this.model.source.get_column(column.field)
     const old_value = data?.[index]
-    const new_value = (() => {
-      if (isNumber(old_value)) {
-        const trimmed = text.trim()
-        const value = Number(trimmed)
-        return trimmed == "" || (Number.isNaN(value) && trimmed != "NaN") ? undefined : value
-      } else {
-        return text
-      }
-    })()
+    const new_value = parse_value(text, old_value, data ?? null)
     if (new_value !== undefined && new_value !== old_value) {
       const patches: PatchSet<unknown> = new Map([[column.field, [[index, new_value]]]])
       this.model.source.patch(patches)

@@ -362,6 +362,28 @@ describe("VirtualTable", () => {
       expect(table.source.get_column("value")).to.be.equal([0, 12.5, 2])
     })
 
+    it("of booleans", async () => {
+      const source = ColumnDataSource.create({data: {flag: [true, false, true]}})
+      const columns = [VirtualColumn.create({field: "flag"})]
+      const table = VirtualTable.create({source, columns, editable: true, width: 300, height: 200})
+      const view = await render(table)
+
+      const input = await edit(view, 0, 0)
+      input!.value = "False"
+      key(input!, "Enter")
+      expect(table.source.get_column("flag")).to.be.equal([false, false, true])
+
+      const input2 = await edit(view, 1, 0)
+      input2!.value = "1"
+      key(input2!, "Enter")
+      expect(table.source.get_column("flag")).to.be.equal([false, true, true])
+
+      const input3 = await edit(view, 2, 0)
+      input3!.value = "not a boolean"
+      key(input3!, "Enter")
+      expect(table.source.get_column("flag")).to.be.equal([false, true, true])
+    })
+
     it("and cancel with escape", async () => {
       const table = make_table(3, {editable: true})
       const view = await render(table)
