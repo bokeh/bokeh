@@ -17,6 +17,7 @@ the script finishes, pointing at the offending code. ``show()`` doesn't open
 a browser.
 
 The exit status is 1 if there were any errors (or the script failed), else 0.
+See :ref:`ug_advanced_diagnostics_check` in the user guide.
 
 '''
 

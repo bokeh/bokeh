@@ -74,6 +74,13 @@ New features
   restored value. Interactions with tools, e.g. panning a plot, aren't
   affected.
 
+* Errors, warnings and validation issues now point at the code that caused
+  them, showing the source line with the offending code highlighted, the
+  expected type and the given value. With ``BOKEH_ERROR_MODE=collect`` or the
+  new ``bokeh check`` command, all problems are reported at once instead of
+  stopping at the first one. See :ref:`ug_advanced_diagnostics`
+  (:bokeh-issue:`15946`).
+
 * The documentation is now also available as Markdown, for AI coding agents
   and other tools. Every page has a Markdown version at the same URL with a
   ``.md`` suffix instead of ``.html``, and an ``llms.txt`` index lists these

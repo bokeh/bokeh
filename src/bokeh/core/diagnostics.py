@@ -12,18 +12,22 @@ are rendered with the offending code highlighted, e.g.:
 
 .. code-block:: text
 
-    error[invalid-property-value]: invalid value for Figure.x_range
-      --> app.py:12:12
+    error[invalid-property-value]: invalid value for Slider.step
+      --> app.py:12:43-49
        |
-    12 | p = figure(x_range="abc", width=400)
-       |            ^^^^^^^^^^^^^ expected an instance of type Range, got abc of type str
+    12 | slider = Slider(start=0, end=10, value=5, step=-1, title="Size")
+       |                                           ^^^^^^^
        |
+       = expected: either None or a value of type Positive(Float)
+       = got: -1
 
 With ``BOKEH_ERROR_MODE=collect`` (or inside ``collecting()``), invalid property
 values and unknown properties don't raise. The assignment is skipped, so the
 property keeps its previous value (or default), and a diagnostic is recorded.
 All diagnostics are reported together when a document is validated, e.g. in
 ``show()`` or ``save()``, and then a single ``DiagnosticsError`` is raised.
+
+See :ref:`ug_advanced_diagnostics` in the user guide.
 
 '''
 
