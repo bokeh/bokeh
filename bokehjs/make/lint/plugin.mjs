@@ -2,6 +2,76 @@
 
 import path from "node:path"
 
+// Is `source` (an import's module specifier) the BokehJS module `name`, e.g. `core/util/types`?
+const is_lib_module = (filename, source, name) => {
+  if (source.startsWith(".")) {
+    const module_path = path.sep + path.join("src", "lib", ...name.split("/"))
+    return path.resolve(path.dirname(filename), source).endsWith(module_path)
+  } else {
+    return source == name || source == `@bokehjs/${name}`
+  }
+}
+
+// The module specifier to import BokehJS module `name` with, following the file's import style.
+const lib_module_path = (filename, imports, name) => {
+  // Module specifiers use `/` on all platforms, so work with POSIX paths.
+  filename = filename.split(path.sep).join(path.posix.sep)
+  if (/(^|\/)test\//.test(filename)) {
+    return `@bokehjs/${name}`
+  }
+  const lib_dir = filename.match(/^(.*\/src\/lib)\//)?.[1]
+  if (lib_dir != null && imports.length != 0 && imports.every((node) => node.source.value.startsWith("."))) {
+    const relative = path.posix.relative(path.posix.dirname(filename), path.posix.join(lib_dir, ...name.split("/")))
+    return relative.startsWith(".") ? relative : `./${relative}`
+  }
+  return name
+}
+
+// Does `name` at `node` refer to the binding imported from BokehJS module `module` (or nothing)?
+const resolves_to_import = (sourceCode, filename, node, name, module) => {
+  for (let scope = sourceCode.getScope(node); scope != null; scope = scope.upper) {
+    const variable = scope.set.get(name)
+    if (variable != null && variable.defs.length != 0) {
+      return variable.defs.every((def) => def.type == "ImportBinding" && is_lib_module(filename, def.parent.source.value, module) &&
+        def.node.type == "ImportSpecifier" && (def.node.imported.name ?? def.node.imported.value) == name)
+    }
+  }
+  return true
+}
+
+// Fixes importing `names` from BokehJS module `module`, extending an existing import if possible.
+const import_fixes = (fixer, sourceCode, filename, program, module, names) => {
+  const imports = program.body.filter((node) => node.type == "ImportDeclaration")
+  const existing = imports.find((node) => node.importKind != "type" && is_lib_module(filename, node.source.value, module) &&
+    node.specifiers.every((spec) => spec.type == "ImportSpecifier"))
+  const imported = new Set(existing?.specifiers.map((spec) => spec.imported.name ?? spec.imported.value) ?? [])
+  const required = [...new Set(names)].filter((name) => !imported.has(name))
+  if (required.length == 0) {
+    return []
+  }
+  if (existing != null) {
+    const {specifiers} = existing
+    const all = [...specifiers.map((spec) => sourceCode.getText(spec)), ...required]
+    const first = specifiers.at(0)
+    const last = specifiers.at(-1)
+    const {text} = sourceCode
+    const open = text.lastIndexOf("{", first?.range[0] ?? existing.source.range[0])
+    const close = text.indexOf("}", last?.range[1] ?? open)
+    const multiline = text.slice(open, close).includes("\n")
+    const list = multiline ? `{\n${all.map((name) => `  ${name},\n`).join("")}}` : `{${all.join(", ")}}`
+    return [fixer.replaceTextRange([open, close + 1], list)]
+  } else {
+    const sorted = required.sort((a, b) => a.localeCompare(b, "en", {sensitivity: "base"}))
+    const stmt = `import {${sorted.join(", ")}} from "${lib_module_path(filename, imports, module)}"`
+    const last_import = imports.at(-1)
+    if (last_import != null) {
+      return [fixer.insertTextAfter(last_import, `\n${stmt}`)]
+    } else {
+      return [fixer.insertTextBefore(program.body[0], `${stmt}\n\n`)]
+    }
+  }
+}
+
 /**
  * Enforce `const {min, max, ...} = Math` at module level, instead of
  * `Math.min()`, `Math.max()`, etc., and instead of destructuring `Math`
@@ -286,28 +356,6 @@ const type_queries = {
     ])
 
     const filename = context.physicalFilename ?? context.filename
-    const is_test = /(^|\/)test\//.test(filename)
-
-    const is_types_module = (source) => {
-      if (source.startsWith(".")) {
-        return path.resolve(path.dirname(filename), source).endsWith(`${path.sep}src${path.sep}lib${path.sep}core${path.sep}util${path.sep}types`)
-      } else {
-        return source == "core/util/types" || source == "@bokehjs/core/util/types"
-      }
-    }
-
-    // Follow the file's import style, i.e. relative imports if all of them are relative.
-    const types_module_path = (imports) => {
-      if (is_test) {
-        return "@bokehjs/core/util/types"
-      }
-      const lib_dir = filename.match(/^(.*\/src\/lib)\//)?.[1]
-      if (lib_dir != null && imports.length != 0 && imports.every((node) => node.source.value.startsWith("."))) {
-        const relative = path.relative(path.dirname(filename), path.join(lib_dir, "core", "util", "types"))
-        return relative.startsWith(".") ? relative : `./${relative}`
-      }
-      return "core/util/types"
-    }
 
     const find_ref = (id) => {
       for (let scope = sourceCode.getScope(id); scope != null; scope = scope.upper) {
@@ -334,17 +382,7 @@ const type_queries = {
       return variable == null || variable.defs.length == 0 || variable.defs.every(is_ambient)
     }
 
-    // Does `name` at `node` refer to the type query imported from `core/util/types` (or nothing)?
-    const resolves_to_query = (node, name) => {
-      for (let scope = sourceCode.getScope(node); scope != null; scope = scope.upper) {
-        const variable = scope.set.get(name)
-        if (variable != null && variable.defs.length != 0) {
-          return variable.defs.every((def) => def.type == "ImportBinding" && is_types_module(def.parent.source.value) &&
-            def.node.type == "ImportSpecifier" && (def.node.imported.name ?? def.node.imported.value) == name)
-        }
-      }
-      return true
-    }
+    const resolves_to_query = (node, name) => resolves_to_import(sourceCode, filename, node, name, "core/util/types")
 
     const unparen = (expr) => {
       while (expr.type == "ParenthesizedExpression" || expr.type == "TSNonNullExpression") {
@@ -476,45 +514,11 @@ const type_queries = {
         }
 
         const fixable = problems.filter((problem) => problem.fixable)
-        const imports = program.body.filter((node) => node.type == "ImportDeclaration")
-        const types_import = imports.find((node) => node.importKind != "type" && is_types_module(node.source.value) &&
-          node.specifiers.every((spec) => spec.type == "ImportSpecifier"))
-        const imported = new Set(types_import?.specifiers.map((spec) => spec.imported.name ?? spec.imported.value) ?? [])
-        const required = [...new Set(fixable.map((problem) => problem.query))].filter((query) => !imported.has(query))
 
-        const fixer_fn = (fixer) => {
-          const result = []
-
-          for (const {node, replacement} of fixable) {
-            result.push(fixer.replaceText(node, replacement))
-          }
-
-          if (required.length != 0) {
-            if (types_import != null) {
-              const {specifiers} = types_import
-              const names = [...specifiers.map((spec) => sourceCode.getText(spec)), ...required]
-              const first = specifiers.at(0)
-              const last = specifiers.at(-1)
-              const {text} = sourceCode
-              const open = text.lastIndexOf("{", first?.range[0] ?? types_import.source.range[0])
-              const close = text.indexOf("}", last?.range[1] ?? open)
-              const multiline = text.slice(open, close).includes("\n")
-              const list = multiline ? `{\n${names.map((name) => `  ${name},\n`).join("")}}` : `{${names.join(", ")}}`
-              result.push(fixer.replaceTextRange([open, close + 1], list))
-            } else {
-              const names = required.sort((a, b) => a.localeCompare(b, "en", {sensitivity: "base"}))
-              const stmt = `import {${names.join(", ")}} from "${types_module_path(imports)}"`
-              const last_import = imports.at(-1)
-              if (last_import != null) {
-                result.push(fixer.insertTextAfter(last_import, `\n${stmt}`))
-              } else {
-                result.push(fixer.insertTextBefore(program.body[0], `${stmt}\n\n`))
-              }
-            }
-          }
-
-          return result
-        }
+        const fixer_fn = (fixer) => [
+          ...fixable.map(({node, replacement}) => fixer.replaceText(node, replacement)),
+          ...import_fixes(fixer, sourceCode, filename, program, "core/util/types", fixable.map((problem) => problem.query)),
+        ]
 
         // Attach the (whole file) fix to the first fixable problem only.
         let fix_used = false
@@ -993,14 +997,6 @@ const is_written = (node) => {
 // Methods that change arrays, typed arrays, sets and maps in place.
 const mutators = new Set(["push", "pop", "shift", "unshift", "splice", "fill", "copyWithin", "reverse", "sort", "set", "add", "delete", "clear"])
 
-const is_assert_module = (filename, source) => {
-  if (source.startsWith(".")) {
-    return path.resolve(path.dirname(filename), source).endsWith(`${path.sep}src${path.sep}lib${path.sep}core${path.sep}util${path.sep}assert`)
-  } else {
-    return source == "core/util/assert" || source == "@bokehjs/core/util/assert"
-  }
-}
-
 /**
  * Disallow messages of `assert()`, `assert_debug()` and `assert_not_null()`
  * from `core/util/assert` that need to be computed, e.g. template literals
@@ -1032,7 +1028,7 @@ const assert_message = {
         if (variable != null) {
           const [def] = variable.defs
           if (variable.defs.length != 1 || def.type != "ImportBinding" || def.node.type != "ImportSpecifier" ||
-              !is_assert_module(filename, def.parent.source.value)) {
+              !is_lib_module(filename, def.parent.source.value, "core/util/assert")) {
             return null
           }
           return def.node.imported.name ?? def.node.imported.value
