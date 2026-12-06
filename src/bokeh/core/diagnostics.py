@@ -53,6 +53,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
+from functools import lru_cache
 from itertools import dropwhile, islice
 from os.path import dirname, relpath
 from types import CodeType, FrameType
@@ -64,6 +65,7 @@ from typing import (
 )
 
 from rich.console import Console
+from rich.syntax import Syntax
 from rich.text import Text
 
 from ..settings import settings
@@ -299,8 +301,8 @@ def _render(diagnostic: Diagnostic, *, context: int | None, width: int) -> Text:
         for line_no in shown_by_file[filename]:
             if prev is not None and line_no > prev + 1:
                 out.append(Text("...", "blue"))
-            text = _source_line(filename, line_no).rstrip().expandtabs(_TAB_SIZE)
-            out.append(Text.assemble((str(line_no).rjust(gutter), "blue"), " ", bar, f" {text}" if text else ""))
+            code = _highlighted_line(filename, line_no)
+            out.append(Text.assemble((str(line_no).rjust(gutter), "blue"), " ", bar, *((" ", code) if code else ())))
             for start, end, primary, message in marks.get(line_no, []):
                 underline = ("^" if primary else "-") * (end - start)
                 suffix = f" {message}" if message else ""
@@ -531,6 +533,28 @@ def _format_location(filename: str, span: Span) -> str:
 
 def _source_line(filename: str, line: int) -> str:
     return linecache.getline(filename, line).rstrip("\n")
+
+def _highlighted_line(filename: str, line: int) -> Text:
+    ''' A source line with Python syntax highlighting, tabs expanded and
+    trailing whitespace removed.
+
+    '''
+    lines = _highlighted_lines(tuple(linecache.getlines(filename)))
+    if not 1 <= line <= len(lines):
+        return Text()
+    return lines[line - 1]
+
+@lru_cache(maxsize=16)
+def _highlighted_lines(lines: tuple[str, ...]) -> tuple[Text, ...]:
+    # Highlight the whole file, so that e.g. lines inside multi-line strings
+    # are highlighted correctly. The ANSI theme uses the terminal's palette.
+    source = "".join(line.expandtabs(_TAB_SIZE) for line in lines)
+    highlighted = Syntax("", "python", theme="ansi_dark").highlight(source)
+    result = []
+    for text in highlighted.split("\n", include_separator=False)[:len(lines)]:
+        text.rstrip()
+        result.append(text)
+    return tuple(result)
 
 def _char_col(text: str, byte_col: int) -> int:
     ''' Convert a UTF-8 byte offset to a character offset. '''
