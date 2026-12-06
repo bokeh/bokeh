@@ -170,6 +170,7 @@
         "bokeh/assert-message": "error",
         "bokeh/loop-length": "error",
         "bokeh/repeated-index": "error",
+        "bokeh/natural-sort": "error",
 
         // Import rules
         "import/consistent-type-specifier-style": ["error", "prefer-top-level"],
@@ -201,7 +202,16 @@
       ],
       "jsPlugins": ["./make/lint/plugin.mjs"],
       "rules": {
-        "bokeh/type-queries": "off"
+        "bokeh/type-queries": "off",
+        "bokeh/natural-sort": "off"
+      }
+    },
+    {
+      // Code that defines sorting utilities
+      "files": ["src/lib/core/util/array.ts"],
+      "jsPlugins": ["./make/lint/plugin.mjs"],
+      "rules": {
+        "bokeh/natural-sort": "off"
       }
     },
     {

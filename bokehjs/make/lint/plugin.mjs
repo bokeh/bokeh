@@ -1313,6 +1313,135 @@ const repeated_index = {
   },
 }
 
+/**
+ * Enforce `sort()` and `sorted()` from `core/util/array` for sorting
+ * numbers or strings in their natural order, i.e. `.sort()` without a
+ * comparator or with `(a, b) => a - b`:
+ *
+ *   - `xs.sort()` as a statement becomes `sort(xs)` (in place, returns
+ *     nothing),
+ *   - `xs.sort()` whose result is used becomes `sorted(xs)` (a copy),
+ *   - `[...xs].sort()`, `xs.slice().sort()` and `Array.from(xs).sort()`
+ *     become `sorted(xs)` (a copy).
+ *
+ * Code that uses both the result and the array sorted in place is out of
+ * scope, as relying on the mutation there is unclear anyway. Sorting with
+ * other comparators is allowed.
+ *
+ * The fix is applied to the whole file at once, adding missing imports
+ * and skipping names that resolve to other bindings.
+ */
+const natural_sort = {
+  meta: {
+    type: "suggestion",
+    fixable: "code",
+    messages: {
+      sort: "Use `sort()` from `core/util/array` to sort in natural order in place.",
+      sorted: "Use `sorted()` from `core/util/array` to get a copy sorted in natural order.",
+    },
+    schema: [],
+  },
+  create(context) {
+    const {sourceCode} = context
+    const filename = context.physicalFilename ?? context.filename
+
+    const is_identifier = (node, name) => node?.type == "Identifier" && (name == null || node.name == name)
+
+    // `(a, b) => a - b` or `function(a, b) { return a - b }`
+    const is_natural_comparator = (fn) => {
+      if (fn.type != "ArrowFunctionExpression" && fn.type != "FunctionExpression") {
+        return false
+      }
+      const [a, b] = fn.params
+      if (fn.params.length != 2 || !is_identifier(a) || !is_identifier(b)) {
+        return false
+      }
+      let {body} = fn
+      if (body.type == "BlockStatement") {
+        const [stmt] = body.body
+        if (body.body.length != 1 || stmt.type != "ReturnStatement" || stmt.argument == null) {
+          return false
+        }
+        body = stmt.argument
+      }
+      body = unparen(body)
+      return body.type == "BinaryExpression" && body.operator == "-" &&
+        is_identifier(unparen(body.left), a.name) && is_identifier(unparen(body.right), b.name)
+    }
+
+    const is_global_array = (node) => {
+      if (!is_identifier(node, "Array")) {
+        return false
+      }
+      for (let scope = sourceCode.getScope(node); scope != null; scope = scope.upper) {
+        const variable = scope.set.get("Array")
+        if (variable != null && variable.defs.length != 0) {
+          return false
+        }
+      }
+      return true
+    }
+
+    // `xs` of `[...xs]`, `xs.slice()` or `Array.from(xs)`, otherwise `null`.
+    const copied = (expr) => {
+      expr = unparen(expr)
+      if (expr.type == "ArrayExpression" && expr.elements.length == 1 && expr.elements[0]?.type == "SpreadElement") {
+        return expr.elements[0].argument
+      }
+      if (expr.type == "CallExpression" && !expr.optional && expr.callee.type == "MemberExpression" &&
+          !expr.callee.computed && !expr.callee.optional) {
+        const {object, property} = expr.callee
+        if (property.name == "slice" && expr.arguments.length == 0) {
+          return object
+        }
+        if (property.name == "from" && is_global_array(object) && expr.arguments.length == 1 &&
+            expr.arguments[0].type != "SpreadElement") {
+          return expr.arguments[0]
+        }
+      }
+      return null
+    }
+
+    const problems = []
+
+    return {
+      CallExpression(node) {
+        const {callee, arguments: args} = node
+        if (node.optional || callee.type != "MemberExpression" || callee.computed || callee.optional ||
+            callee.property.name != "sort" || callee.object.type == "ThisExpression" || callee.object.type == "Super") {
+          return
+        }
+        if (!(args.length == 0 || (args.length == 1 && is_natural_comparator(args[0])))) {
+          return
+        }
+        // `sort()` returns nothing, so use it only when the result isn't used.
+        const source = copied(callee.object)
+        const query = source != null || node.parent.type != "ExpressionStatement" ? "sorted" : "sort"
+        const target = source ?? callee.object
+        const fixable = resolves_to_import(sourceCode, filename, node, query, "core/util/array")
+        problems.push({node, query, replacement: `${query}(${sourceCode.getText(target)})`, fixable})
+      },
+      "Program:exit"(program) {
+        const fixable = problems.filter((problem) => problem.fixable)
+        const fixer_fn = (fixer) => [
+          ...fixable.map(({node, replacement}) => fixer.replaceText(node, replacement)),
+          ...import_fixes(fixer, sourceCode, filename, program, "core/util/array", fixable.map((problem) => problem.query)),
+        ]
+        // Attach the (whole file) fix to the first fixable problem only.
+        let fix_used = false
+        for (const problem of problems) {
+          let fix = undefined
+          if (problem.fixable && !fix_used) {
+            fix_used = true
+            fix = fixer_fn
+          }
+          context.report({node: problem.node, messageId: problem.query, fix})
+        }
+      },
+    }
+  },
+}
+
 export default {
   meta: {
     name: "bokeh",
@@ -1324,5 +1453,6 @@ export default {
     "assert-message": assert_message,
     "loop-length": loop_length,
     "repeated-index": repeated_index,
+    "natural-sort": natural_sort,
   },
 }
