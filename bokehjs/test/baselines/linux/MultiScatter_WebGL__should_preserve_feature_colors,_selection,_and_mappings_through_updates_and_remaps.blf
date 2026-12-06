@@ -1,7 +1,0 @@
-Figure bbox=[0, 0, 400, 300]
-  Canvas bbox=[0, 0, 400, 300]
-  CartesianFrame bbox=[26, 5, 369, 273]
-  GlyphRenderer bbox=[72, 73, 277, 137]
-    MultiScatter bbox=[72, 73, 277, 137]
-  LinearAxis bbox=[26, 278, 369, 22]
-  LinearAxis bbox=[0, 5, 26, 273]
