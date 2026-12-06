@@ -41,6 +41,7 @@ log = logging.getLogger(__name__)
 
 import ast
 import atexit
+import io
 import linecache
 import os
 import re
@@ -61,6 +62,9 @@ from typing import (
     NamedTuple,
     TextIO,
 )
+
+from rich.console import Console
+from rich.text import Text
 
 from ..settings import settings
 
@@ -222,7 +226,7 @@ def render(diagnostic: Diagnostic, *, color: bool = False, context: int | None =
     ''' Render a diagnostic with the offending code highlighted.
 
     Args:
-        color (bool, optional) : whether to use ANSI colors (default: False)
+        color (bool, optional) : whether to use colors (default: False)
 
         context (int, optional) :
             The number of source lines to show above and below highlighted
@@ -233,15 +237,21 @@ def render(diagnostic: Diagnostic, *, color: bool = False, context: int | None =
             Source lines are never cut or wrapped.
 
     '''
-    if context is None:
-        context = settings.source_context()
     if width is None:
         width = shutil.get_terminal_size().columns
+    console = _console(io.StringIO(), color=color, width=width)
+    return _to_str(console, _render(diagnostic, context=context, width=width))
 
-    c = _Colors(color)
-    sev_color = c.red if diagnostic.severity == "error" else c.yellow
+def _render(diagnostic: Diagnostic, *, context: int | None, width: int) -> Text:
+    if context is None:
+        context = settings.source_context()
 
-    out: list[str] = [f"{c.bold(sev_color(f'{diagnostic.severity}[{diagnostic.code}]'))}{c.bold(f': {diagnostic.message}')}"]
+    severity_style = "red" if diagnostic.severity == "error" else "yellow"
+
+    out: list[Text] = [Text.assemble(
+        (f"{diagnostic.severity}[{diagnostic.code}]", f"bold {severity_style}"),
+        (f": {diagnostic.message}", "bold"),
+    )]
 
     by_file: dict[str, list[tuple[int, Label, Span]]] = {}
     for i, label in enumerate(diagnostic.labels):
@@ -257,10 +267,10 @@ def render(diagnostic: Diagnostic, *, color: bool = False, context: int | None =
         for i, label, span in items:
             for line_no in range(span.line, span.end_line + 1):
                 text = _source_line(filename, line_no)
-                stripped = len(text.rstrip())
-                indent = len(text) - len(text.lstrip())
-                start = _char_col(text, span.col) if line_no == span.line and span.col is not None else indent
-                end = _char_col(text, span.end_col) if line_no == span.end_line and span.end_col is not None else stripped
+                stripped = _display_col(text, len(text.rstrip()))
+                indent = _display_col(text, len(text) - len(text.lstrip()))
+                start = _display_col(text, _char_col(text, span.col)) if line_no == span.line and span.col is not None else indent
+                end = _display_col(text, _char_col(text, span.end_col)) if line_no == span.end_line and span.end_col is not None else stripped
                 message = label.message if line_no == span.end_line else ""
                 marks.setdefault(line_no, []).append((start, max(end, start + 1), i == 0, message))
         n_lines = len(linecache.getlines(filename))
@@ -276,33 +286,34 @@ def render(diagnostic: Diagnostic, *, color: bool = False, context: int | None =
 
     gutter = max((len(str(lines[-1])) for lines in shown_by_file.values() if lines), default=1)
     pad = " " * gutter
-    bar = c.blue("|")
+    bar = ("|", "blue")
 
     for n, (filename, items) in enumerate(by_file.items()):
         _, _, first_span = items[0]
         arrow = "-->" if n == 0 else ":::"
-        out.append(f"{pad}{c.blue(arrow)} {_format_location(filename, first_span)}")
-        out.append(f"{pad} {bar}")
+        out.append(Text.assemble(pad, (arrow, "blue"), f" {_format_location(filename, first_span)}"))
+        out.append(Text.assemble(f"{pad} ", bar))
 
         marks = marks_by_file[filename]
         prev: int | None = None
         for line_no in shown_by_file[filename]:
             if prev is not None and line_no > prev + 1:
-                out.append(c.blue("..."))
-            text = _source_line(filename, line_no).rstrip()
-            out.append(f"{c.blue(str(line_no).rjust(gutter))} {bar}{' ' + text if text else ''}")
+                out.append(Text("...", "blue"))
+            text = _source_line(filename, line_no).rstrip().expandtabs(_TAB_SIZE)
+            out.append(Text.assemble((str(line_no).rjust(gutter), "blue"), " ", bar, f" {text}" if text else ""))
             for start, end, primary, message in marks.get(line_no, []):
                 underline = ("^" if primary else "-") * (end - start)
-                mark_color = sev_color if primary else c.blue
                 suffix = f" {message}" if message else ""
-                out.append(f"{pad} {bar} {' ' * start}{mark_color(underline + suffix)}")
+                out.append(Text.assemble(f"{pad} ", bar, " " * (start + 1), (underline + suffix, severity_style if primary else "blue")))
             prev = line_no
-        out.append(f"{pad} {bar}")
+        out.append(Text.assemble(f"{pad} ", bar))
 
     for note in diagnostic.notes:
-        out.extend(_wrap_note(note, prefix=f"{pad} {c.blue('=')} ", indent=len(pad) + 3, width=width))
+        lines = _wrap_note(note, width=width - len(pad) - 3)
+        out.append(Text.assemble(f"{pad} ", ("=", "blue"), f" {lines[0]}" if lines[0] else ""))
+        out.extend(Text(f"{pad}   {line}") for line in lines[1:])
 
-    return "\n".join(out)
+    return Text("\n").join(out)
 
 def report(*, stream: TextIO | None = None) -> None:
     ''' Print pending diagnostics and raise ``DiagnosticsError`` if any of them are errors. '''
@@ -375,18 +386,19 @@ def handle_property_error(obj: HasProps, name: str, error: Exception, site: Sour
 
     if labels and not getattr(error, "_bokeh_diagnostic", False):
         setattr(error, "_bokeh_diagnostic", True)
-        error.add_note(render(diagnostic, color=_use_color(sys.stderr)))
+        console = _console(sys.stderr)
+        error.add_note(_to_str(console, _render(diagnostic, context=None, width=console.width)))
     raise error
 
 def print_report(diagnostics: list[Diagnostic], stream: TextIO) -> None:
-    color = _use_color(stream)
+    console = _console(stream)
     for d in sorted(diagnostics, key=lambda d: d.sort_key):
-        print(render(d, color=color), file=stream)
-        print(file=stream)
+        console.print(_render(d, context=None, width=console.width))
+        console.print()
     n_errors = sum(1 for d in diagnostics if d.severity == "error")
     n_warnings = len(diagnostics) - n_errors
     parts = [_plural(n, kind) for n, kind in ((n_errors, "error"), (n_warnings, "warning")) if n]
-    print(f"Found {' and '.join(parts)}.", file=stream)
+    console.print(Text(f"Found {' and '.join(parts)}.", "bold"))
 
 def model_label(model: HasProps, message: str | None = None) -> Label | None:
     site: SourceSite | None = getattr(model, "_source_site", None)
@@ -486,15 +498,19 @@ def _nice_join(items: list[str]) -> str:
     quoted = [repr(item) for item in items]
     return quoted[0] if len(quoted) == 1 else f"{', '.join(quoted[:-1])} or {quoted[-1]}"
 
-def _wrap_note(note: str, *, prefix: str, indent: int, width: int) -> list[str]:
+def _wrap_note(note: str, *, width: int) -> list[str]:
     ''' Wrap a note to ``width``, aligning continuation lines after its ``key:``. '''
     key, sep, _ = note.partition(": ")
     hang = len(key) + len(sep) if sep and " " not in key else 0
-    lines = textwrap.wrap(note, width=max(width - indent, 20), subsequent_indent=" " * hang,
+    lines = textwrap.wrap(note, width=max(width, 20), subsequent_indent=" " * hang,
         break_long_words=False, break_on_hyphens=False)
-    if not lines:
-        return [prefix.rstrip()]
-    return [prefix + lines[0], *(" " * indent + line for line in lines[1:])]
+    return lines or [""]
+
+_TAB_SIZE = 4
+
+def _display_col(text: str, col: int) -> int:
+    ''' The column at which character ``col`` of ``text`` is shown, with tabs expanded. '''
+    return len(text[:col].expandtabs(_TAB_SIZE))
 
 def _format_location(filename: str, span: Span) -> str:
     ''' Format ``path:line:col-end_col``, or ``path:line:col-end_line:end_col``
@@ -573,32 +589,23 @@ def _narrow_to_keyword(filename: str, span: Span, name: str) -> Span | None:
     end_line, end_col = absolute(kw.end_lineno, kw.end_col_offset)
     return Span(line, col, end_line, end_col)
 
-def _use_color(stream: TextIO) -> bool:
-    if os.environ.get("NO_COLOR"):
-        return False
-    if os.environ.get("FORCE_COLOR"):
-        return True
-    isatty = getattr(stream, "isatty", None)
-    return bool(isatty and isatty())
+def _console(file: TextIO, *, color: bool | None = None, width: int | None = None) -> Console:
+    ''' A console that writes text as is: source lines are never wrapped, and
+    nothing is interpreted as markup or emoji, or highlighted.
 
-class _Colors:
-    def __init__(self, enabled: bool) -> None:
-        self.enabled = enabled
+    With ``color=None``, rich decides whether to use colors from ``file`` and
+    the environment (``NO_COLOR``, ``FORCE_COLOR``, etc.).
 
-    def _wrap(self, code: str, text: str) -> str:
-        return f"\x1b[{code}m{text}\x1b[0m" if self.enabled else text
+    '''
+    if color is None:
+        return Console(file=file, width=width, soft_wrap=True, markup=False, emoji=False, highlight=False, force_jupyter=False)
+    return Console(file=file, width=width, soft_wrap=True, markup=False, emoji=False, highlight=False, force_jupyter=False,
+        force_terminal=color, color_system="standard" if color else None)
 
-    def bold(self, text: str) -> str:
-        return self._wrap("1", text)
-
-    def red(self, text: str) -> str:
-        return self._wrap("31", text)
-
-    def yellow(self, text: str) -> str:
-        return self._wrap("33", text)
-
-    def blue(self, text: str) -> str:
-        return self._wrap("34", text)
+def _to_str(console: Console, text: Text) -> str:
+    with console.capture() as capture:
+        console.print(text)
+    return capture.get().removesuffix("\n")
 
 #-----------------------------------------------------------------------------
 # Code
