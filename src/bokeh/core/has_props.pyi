@@ -21,6 +21,7 @@ from typing import (
 
 from ..document.origin import Setter as Setter
 from ..util.compiler import Implementation
+from .diagnostics import SourceSite
 from .property.bases import Property
 from .property.dataspec import DataSpec
 from .property.descriptors import AliasPropertyDescriptor, PropertyDescriptor
@@ -60,6 +61,9 @@ class HasProps(Serializable):
     _property_values: dict[str, Any] = ...
     _materialized_defaults: dict[str, Any] = ...
     _materialized_themed_defaults: dict[str, Any] = ...
+
+    _source_site: SourceSite | None = ...
+    _property_sites: dict[str, SourceSite] | None = ...
 
     model_class_reverse_map: ClassVar[dict[str, type[HasProps]]]
 

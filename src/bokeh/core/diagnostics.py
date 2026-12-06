@@ -68,13 +68,12 @@ from typing import (
     TextIO,
 )
 
-from rich.console import Console
-from rich.syntax import Syntax
-from rich.text import Text
-
 from ..settings import settings
 
 if TYPE_CHECKING:
+    from rich.console import Console
+    from rich.text import Text
+
     from .has_props import HasProps
     from .property.exceptions import ValidationError
 
@@ -249,6 +248,8 @@ def render(diagnostic: Diagnostic, *, color: bool = False, context: int | None =
     return _to_str(console, _render(diagnostic, context=context, width=width))
 
 def _render(diagnostic: Diagnostic, *, context: int | None, width: int) -> Text:
+    from rich.text import Text
+
     if context is None:
         context = settings.source_context()
 
@@ -330,8 +331,7 @@ def report(*, stream: TextIO | None = None) -> None:
     if not diagnostics:
         return
 
-    stream = stream if stream is not None else sys.stderr
-    print_report(diagnostics, stream)
+    print_report(diagnostics, stream if stream is not None else sys.stderr)
 
     errors = [d for d in diagnostics if d.severity == "error"]
     if errors:
@@ -404,6 +404,7 @@ def print_report(diagnostics: list[Diagnostic], stream: TextIO) -> None:
     n_errors = sum(1 for d in diagnostics if d.severity == "error")
     n_warnings = len(diagnostics) - n_errors
     parts = [_plural(n, kind) for n, kind in ((n_errors, "error"), (n_warnings, "warning")) if n]
+    from rich.text import Text
     console.print(Text(f"Found {' and '.join(parts)}.", "bold"))
 
 def model_label(model: HasProps, message: str | None = None) -> Label | None:
@@ -543,6 +544,8 @@ def _highlighted_line(filename: str, line: int) -> Text:
     trailing whitespace removed.
 
     '''
+    from rich.text import Text
+
     lines = _highlighted_lines(tuple(linecache.getlines(filename)))
     if not 1 <= line <= len(lines):
         return Text()
@@ -550,6 +553,8 @@ def _highlighted_line(filename: str, line: int) -> Text:
 
 @lru_cache(maxsize=16)
 def _highlighted_lines(lines: tuple[str, ...]) -> tuple[Text, ...]:
+    from rich.syntax import Syntax
+
     # Highlight the whole file, so that e.g. lines inside multi-line strings
     # are highlighted correctly. The ANSI theme uses the terminal's palette.
     source = "".join(line.expandtabs(_TAB_SIZE) for line in lines)
@@ -625,6 +630,8 @@ def _console(file: TextIO, *, color: bool | None = None, width: int | None = Non
     the environment (``NO_COLOR``, ``FORCE_COLOR``, etc.).
 
     '''
+    from rich.console import Console
+
     if color is None:
         return Console(file=file, width=width, soft_wrap=True, markup=False, emoji=False, highlight=False, force_jupyter=False)
     return Console(file=file, width=width, soft_wrap=True, markup=False, emoji=False, highlight=False, force_jupyter=False,
