@@ -23,7 +23,6 @@ type DrawingState = {
 export class PolyDrawToolView extends PolyToolView {
   declare model: PolyDrawTool
   _drawing: boolean = false
-  _initialized: boolean = false
 
   private _drawing_state: DrawingState | null = null
   private _watched_renderers = new Set<GlyphRenderer<EditablePolyGlyph>>()
@@ -31,10 +30,7 @@ export class PolyDrawToolView extends PolyToolView {
 
   override connect_signals(): void {
     super.connect_signals()
-    this.on_change(this.model.properties.renderers, () => {
-      this._reset_drawing()
-      this._connect_renderers()
-    })
+    this.on_change(this.model.properties.renderers, () => this._connect_renderers())
     this._connect_renderers()
   }
 
@@ -55,7 +51,7 @@ export class PolyDrawToolView extends PolyToolView {
       this.disconnect(source.data_changed, this._data_changed)
     }
     this._watched_sources = new Set(this.model.renderers.flatMap((renderer) => {
-      const source = this._data_source(renderer, false)
+      const source = this._editable_source(renderer)
       return source == null ? [] : [source]
     }))
     for (const source of this._watched_sources) {
@@ -119,8 +115,8 @@ export class PolyDrawToolView extends PolyToolView {
       }
       const current = source.get_array(key)[index]
       // Server callbacks can replace coordinate rows while the provisional point moves locally.
-      return current === row || (isArrayable(current) && isArrayable(row) && current.length == row.length &&
-        is_similar(Array.from(current).slice(0, -1), Array.from(row).slice(0, -1), 1e-6))
+      return current === row || (isArrayable(current) && isArrayable(row) && current.length >= 2 && current.length <= row.length &&
+        is_similar(Array.from(current).slice(0, -1), Array.from(row).slice(0, current.length - 1), 1e-6))
     }
     return same_row(xkey, xrow) && same_row(ykey, yrow)
   }
@@ -130,13 +126,14 @@ export class PolyDrawToolView extends PolyToolView {
     let changed = false
     for (const [key, attr] of [[xkey, "xrow"], [ykey, "yrow"]] as const) {
       if (key != null) {
-        const current = source.get_array<number[]>(key)[index]
+        const column = source.get_array<number[]>(key)
+        const current = column[index]
         if (current !== state[attr]) {
           const previous = state[attr]
           if (current.length != 0 && isArrayable(previous)) {
-            current[current.length - 1] = previous[previous.length - 1] as number
+            column[index] = [...Array.from(current).slice(0, -1), ...Array.from(previous).slice(current.length - 1)] as number[]
           }
-          state[attr] = current
+          state[attr] = column[index]
           changed = true
         }
       }
@@ -177,20 +174,16 @@ export class PolyDrawToolView extends PolyToolView {
     const renderer = this.model.renderers[0]
     const point = this._map_drag(ev.sx, ev.sy, renderer)
 
-    if (!this._initialized) {
-      this.activate() // Ensure that activate has been called
-    }
-
     if (point == null) {
       return
     }
 
-    if (mode != "new" && !this._is_current_drawing()) {
-      this._reset_drawing()
-      return
-    }
-    if (mode != "new" && this._drawing_state != null) {
-      this._adopt_drawing_row(this._drawing_state)
+    if (mode != "new") {
+      if (!this._is_current_drawing()) {
+        this._reset_drawing()
+        return
+      }
+      this._adopt_drawing_row(this._drawing_state!)
     }
     const [x, y] = this._snap_to_vertex(ev, ...point)
 
@@ -266,7 +259,7 @@ export class PolyDrawToolView extends PolyToolView {
     for (let i = 0, n = this.model.renderers.length; i < n; i++) {
       const renderer = this.model.renderers[i]
       const {glyph} = renderer
-      const data_source = this._data_source(renderer, false)
+      const data_source = this._editable_source(renderer)
       if (data_source == null) {
         continue
       }
@@ -283,7 +276,7 @@ export class PolyDrawToolView extends PolyToolView {
         }
       }
 
-      if (this._drawing && (i == (this.model.renderers.length-1))) {
+      if (this._drawing && i == 0) {
         // Skip currently drawn vertex
         xs.splice(xs.length-1, 1)
         ys.splice(ys.length-1, 1)
@@ -311,10 +304,6 @@ export class PolyDrawToolView extends PolyToolView {
     }
   }
 
-  _remove(): void {
-    this._reset_drawing()
-  }
-
   override _keyup(ev: KeyEvent): void {
     if (!this.model.active || !this._mouse_in_frame) {
       return
@@ -323,10 +312,7 @@ export class PolyDrawToolView extends PolyToolView {
       if (ev.key == "Backspace") {
         this._delete_selected(renderer)
       } else if (ev.key == "Escape") {
-        if (this._drawing) {
-          this._remove()
-          this._drawing = false
-        }
+        this._reset_drawing()
         this._data_source(renderer).selection_manager.clear()
       }
     }
@@ -403,26 +389,22 @@ export class PolyDrawToolView extends PolyToolView {
   }
 
   override activate(): void {
-    this._initialized = true
     if (this.model.vertex_renderer != null) {
       this._show_vertices()
     }
   }
 
   override deactivate(): void {
-    if (this._drawing) {
-      this._remove()
-      this._drawing = false
-    }
+    this._reset_drawing()
     if (this.model.vertex_renderer != null) {
       this._hide_vertices()
     }
   }
+
   override remove(): void {
     this._reset_drawing()
     super.remove()
   }
-
 }
 
 export namespace PolyDrawTool {

@@ -1842,30 +1842,30 @@ class PolyDrawTool(PolyTool, Drag, Tap):
 
     The PolyDrawTool allows drawing, selecting and deleting ``Patches``,
     ``MultiLine`` and ``MultiScatter`` glyphs on one or more renderers by
-    editing the underlying ``ColumnDataSource`` data. Like other drawing tools, the renderers that
-    are to be edited must be supplied explicitly.
+    editing the underlying ``ColumnDataSource`` data. Renderers to be edited
+    must be supplied explicitly.
 
     The tool will modify the columns on the data source corresponding to the
     ``xs`` and ``ys`` values of the glyph. Any additional columns in the data
     source will be padded with the declared ``empty_value``, when adding a new
     point.
 
-    If a ``vertex_renderer`` with an point-like glyph is supplied then the
-    ``PolyDrawTool`` will use it to display the vertices of the multi-lines or
-    patches on all supplied renderers. This also enables the ability to snap
-    to existing vertices while drawing.
+    If a ``vertex_renderer`` with a point-like glyph is supplied then the
+    ``PolyDrawTool`` will display the vertices of multi-lines, patches and
+    marker groups on all supplied renderers. This also enables snapping to
+    existing vertices while drawing.
 
     The supported actions include:
 
-    * Add patch or multi-line: press to add the first vertex, then use tap
+    * Add an object: press to add the first vertex, then use tap
       to add each subsequent vertex, to finalize the draw action press to
       insert the final vertex or press the ESC key.
 
-    * Move patch or multi-line: Tap and drag an existing patch/multi-line, the
-      point will be dropped once you let go of the mouse button.
+    * Move an object: Tap and drag a patch, multi-line or marker group, then
+      release the mouse button.
 
-    * Delete patch or multi-line: Tap a patch/multi-line to select it then
-      press BACKSPACE key while the mouse is within the plot area.
+    * Delete an object: Tap a patch, multi-line or marker group to select it.
+      Then press BACKSPACE while the mouse is within the plot area.
 
     .. |poly_draw_icon| image:: /_images/icons/poly-draw.svg
         :height: 24px
@@ -1878,14 +1878,15 @@ class PolyDrawTool(PolyTool, Drag, Tap):
     """)
 
     drag = Bool(default=True, help="""
-    Enables dragging of existing patches and multi-lines on pan events.
+    Enables dragging of existing patches, multi-lines and marker groups on
+    pan events.
     """)
 
     num_objects = Int(default=0, help="""
-    Defines a limit on the number of patches or multi-lines that can be drawn.
+    Defines a limit on the number of patches, multi-lines or marker groups
+    that can be drawn.
     By default there is no limit on the number of objects, but if enabled the
-    oldest drawn patch or multi-line will be dropped to make space for the new
-    patch or multi-line.
+    oldest drawn object will be dropped to make space for the new object.
     """)
 
 class FreehandDrawTool(EditTool, Drag, Tap):
@@ -1927,9 +1928,10 @@ class PolyEditTool(PolyTool, Drag, Tap):
     ''' *toolbar icon*: |poly_edit_icon|
 
     The PolyEditTool allows editing the vertices of ``Patches``, ``MultiLine``
-    and ``MultiScatter`` glyphs. Glyphs to be edited are defined via the ``renderers``
-    property and a renderer for the vertices is set via the ``vertex_renderer``
-    property (must render a point-like Glyph (a subclass of ``XYGlyph``).
+    and ``MultiScatter`` glyphs. Glyphs to be edited are defined via the
+    ``renderers`` property. A renderer for the vertices is set via the
+    ``vertex_renderer`` property and must render a point-like glyph
+    (a subclass of ``XYGlyph``).
 
     The tool will modify the columns on the data source corresponding to the
     ``xs`` and ``ys`` values of the glyph. Any additional columns in the data
@@ -1938,7 +1940,7 @@ class PolyEditTool(PolyTool, Drag, Tap):
 
     The supported actions include:
 
-    * Show vertices: press an existing patch or multi-line
+    * Show vertices: press an existing patch, multi-line or marker group
 
     * Add vertex: press an existing vertex to select it, the tool will
       draw the next point, to add it tap in a new location. To finish editing

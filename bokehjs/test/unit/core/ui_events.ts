@@ -167,8 +167,8 @@ describe("UIEventBus", () => {
     expect(events).to.be.equal(["press", "panstart", "panend"])
   })
 
-  for (const remove of [false, true]) {
-    it(`recovers a stale pan at its last position with removal=${remove}`, async () => {
+  for (const action of ["none", "reset", "remove"]) {
+    it(`recovers a stale pan at its last position with action=${action}`, async () => {
       const {view} = await display(plot())
       const el = view.canvas.events_el
       const capture = sinon.stub(el, "setPointerCapture")
@@ -177,8 +177,10 @@ describe("UIEventBus", () => {
       const gestures = new UIGestures(el, {
         on_pan_end: (event) => {
           ended(event.native.clientX)
-          if (remove) {
+          if (action == "remove") {
             gestures.remove()
+          } else if (action == "reset") {
+            gestures.reset()
           }
         },
         on_press: pressed,
@@ -194,7 +196,7 @@ describe("UIEventBus", () => {
         emit("pointerdown", 80)
         await delay(UIGestures.press_threshold + 50)
         expect(ended.calledOnceWithExactly(60)).to.be.true
-        expect(pressed.callCount).to.be.equal(remove ? 0 : 1)
+        expect(pressed.callCount).to.be.equal(action == "none" ? 1 : 0)
       } finally {
         gestures.remove()
         capture.restore()

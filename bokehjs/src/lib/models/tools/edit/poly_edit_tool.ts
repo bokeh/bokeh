@@ -1,8 +1,10 @@
 import type {PanEvent, TapEvent, MoveEvent, KeyEvent, UIEvent} from "core/ui_events"
 import {isField, isValue} from "core/vectorization"
 import {assert} from "core/util/assert"
-import {isArray} from "core/util/types"
-import {dict} from "core/util/object"
+import {isArray, isArrayable} from "core/util/types"
+import type {Arrayable} from "core/types"
+import {dict, entries} from "core/util/object"
+import {is_equal} from "core/util/eq"
 import {GlyphRenderer} from "../../renderers/glyph_renderer"
 import {PolyTool, PolyToolView} from "./poly_tool"
 import type {EditablePolyGlyph} from "./common"
@@ -16,35 +18,96 @@ export class PolyEditToolView extends PolyToolView {
   _selected_renderer: GlyphRenderer<EditablePolyGlyph> | null
   _drawing: boolean = false
   _cur_index: number | null = null
-  private _vertex_source: ColumnarDataSource | null = null
-  private _vertex_renderer: GlyphRenderer<EditablePolyGlyph> | null = null
+  private _edited_source: ColumnarDataSource | null = null
+  private _edited_renderer: GlyphRenderer<EditablePolyGlyph> | null = null
+
+  private _edited_row: {x: number[], y: number[], matches: (data: Map<string, Arrayable<unknown>>, index: number) => boolean} | null = null
+
+  private _resolve_edited_row(): boolean {
+    const renderer = this._selected_renderer
+    const row = this._edited_row
+    if (renderer == null || row == null) {
+      return false
+    }
+    const source = this._data_source(renderer)
+    const {xs, ys} = renderer.glyph
+    const xkey = isField(xs) ? xs.field : null
+    const ykey = isField(ys) ? ys.field : null
+    const xcolumn = xkey == null ? null : source.get_array(xkey)
+    const ycolumn = ykey == null ? null : source.get_array(ykey)
+    const n = source.length
+    const same_identity = (i: number) => (xcolumn == null || xcolumn[i] === row.x) && (ycolumn == null || ycolumn[i] === row.y)
+    if (this._cur_index != null && this._cur_index < n && same_identity(this._cur_index)) {
+      return true
+    }
+    const data = dict(source.data)
+    const matches: number[] = []
+    for (let i = 0; i < n; i++) {
+      if (same_identity(i)) {
+        this._cur_index = i
+        return true
+      }
+      // Fresh server coordinates can retain a feature's unique attributes.
+      const same = row.matches(data, i)
+      if (same) {
+        matches.push(i)
+      }
+    }
+    if (matches.length == 1) {
+      this._cur_index = matches[0]
+      return true
+    }
+    return false
+  }
 
   private readonly _vertices_changed = () => {
-    if (this._selected_renderer != null && this._basepoint == null) {
-      this._update_vertices(this._selected_renderer)
+    if (this._selected_renderer != null) {
+      if (this._resolve_edited_row()) {
+        if (this._drawing || this._basepoint != null) {
+          const source = this._data_source(this._selected_renderer)
+          const row = this._edited_row!
+          const {xs, ys} = this._selected_renderer.glyph
+          let changed = false
+          for (const [spec, values] of [[xs, row.x], [ys, row.y]] as const) {
+            if (isField(spec)) {
+              const column = source.get_array<number[]>(spec.field)
+              if (column[this._cur_index!] !== values) {
+                column[this._cur_index!] = values
+                changed = true
+              }
+            }
+          }
+          if (changed) {
+            source.change.emit()
+          }
+        } else {
+          this._update_vertices(this._selected_renderer)
+        }
+      } else {
+        this._clear_vertices()
+      }
     }
   }
 
   private _watch_vertices(source: ColumnarDataSource | null): void {
-    if (this._vertex_renderer != null) {
-      this.disconnect(this._vertex_renderer.properties.data_source.change, this._clear_vertices)
+    if (this._edited_renderer != null) {
+      this.disconnect(this._edited_renderer.properties.data_source.change, this._clear_vertices)
     }
-    this._vertex_renderer = source == null ? null : this._selected_renderer
-    if (this._vertex_renderer != null) {
-      this.connect(this._vertex_renderer.properties.data_source.change, this._clear_vertices)
+    this._edited_renderer = source == null ? null : this._selected_renderer
+    if (this._edited_renderer != null) {
+      this.connect(this._edited_renderer.properties.data_source.change, this._clear_vertices)
     }
-    if (this._vertex_source != null) {
-      const source = this._vertex_source
-      this.disconnect(source.data_changed, this._vertices_changed)
+    if (this._edited_source != null) {
+      this.disconnect(this._edited_source.data_changed, this._vertices_changed)
     }
-    this._vertex_source = source
+    this._edited_source = source
     if (source != null) {
       this.connect(source.data_changed, this._vertices_changed)
     }
   }
 
   private _clear_vertices(): void {
-    const source = this._vertex_source
+    const source = this._edited_source
     this._watch_vertices(null)
     if (source != null) {
       if (this._drawing) {
@@ -55,6 +118,7 @@ export class PolyEditToolView extends PolyToolView {
     }
     this._selected_renderer = null
     this._cur_index = null
+    this._edited_row = null
     this._drawing = false
     this._basepoint = null
     if (this.model.vertex_renderer != null) {
@@ -169,6 +233,27 @@ export class PolyEditToolView extends PolyToolView {
     }
 
     this._selected_renderer = renderer
+    const attributes = entries(source.data).filter(([key]) => key != xkey && key != ykey).map(([key, column]) => [key, column[index]] as const)
+    const coordinates = [[xkey, xs], [ykey, ys]] as const
+    const matches = (data: Map<string, Arrayable<unknown>>, i: number) => {
+      if (attributes.length != 0) {
+        return attributes.every(([key, value]) => is_equal(data.get(key)?.[i], value))
+      }
+      return coordinates.every(([key, values]) => {
+        const row = key == null ? values : data.get(key)?.[i]
+        return isArrayable(row) && is_equal(Array.from(row), values)
+      })
+    }
+    const data = dict(source.data)
+    const n = source.length
+    let count = 0
+    for (let i = 0; i < n; i++) {
+      if (matches(data, i) && ++count > 1) {
+        break
+      }
+    }
+    // A replacement must be identifiable both before and after the update.
+    this._edited_row = {x: xs, y: ys, matches: count == 1 ? matches : () => false}
     this._set_vertices(xs, ys)
   }
 
