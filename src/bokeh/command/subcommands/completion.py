@@ -16,30 +16,8 @@ choices (e.g. ``--log-level``), file names and setting names. It's generated
 from the command's argument parser, so it matches the installed version of
 Bokeh, and doesn't run Python when completing.
 
-Bokeh's conda package installs these scripts where conda-forge's
-``bash-completion`` and ``zsh`` packages look for them, so completion works
-out of the box when those come from the same environment. Otherwise, to enable
-completion in bash, save the script where bash-completion looks for it, and
-start a new shell:
-
-.. code-block:: sh
-
-    mkdir -p ~/.local/share/bash-completion/completions
-    bokeh completion bash > ~/.local/share/bash-completion/completions/bokeh
-
-In zsh, save the script as ``_bokeh`` in a directory on ``fpath``, before
-``compinit`` is called in ``~/.zshrc``:
-
-.. code-block:: sh
-
-    mkdir -p ~/.zfunc
-    bokeh completion zsh > ~/.zfunc/_bokeh
-    # in ~/.zshrc: fpath=(~/.zfunc $fpath) before compinit
-
-Alternatively, load the script in each new shell, e.g. by adding
-``eval "$(bokeh completion bash)"`` to ``~/.bashrc``, at the cost of starting
-Python every time a shell starts. Generate the script again after upgrading
-Bokeh.
+Bokeh's conda package installs these scripts. To enable completion after
+installing Bokeh with ``pip``, see :ref:`install_completion`.
 
 '''
 
