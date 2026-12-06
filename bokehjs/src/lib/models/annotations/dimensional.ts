@@ -3,7 +3,8 @@ import type {Dict} from "core/types"
 import type * as p from "core/properties"
 import {assert} from "core/util/assert"
 import {entries} from "core/util/object"
-import {bisect_right, bisect_right_by, sort_by} from "core/util/arrayable"
+import {bisect_right, bisect_right_by} from "core/util/arrayable"
+import {sort_by} from "core/util/array"
 import {si_prefixes} from "core/util/si"
 
 const {min} = Math

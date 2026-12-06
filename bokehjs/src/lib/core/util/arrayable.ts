@@ -231,33 +231,6 @@ export function reduce<T>(array: Arrayable<T>, fn: (previous: T, current: T, ind
   return value
 }
 
-/**
- * Return a copy of an array stably sorted by keys, in their natural order,
- * i.e. numbers numerically and strings by UTF-16 code units.
- */
-export function sort_by<T>(array: T[], key: (item: T) => number | string): T[]
-export function sort_by<T>(array: Arrayable<T>, key: (item: T) => number | string): Arrayable<T>
-
-export function sort_by<T>(array: Arrayable<T>, key: (item: T) => number | string): Arrayable<T> {
-  const tmp = Array.from(array, (value, index) => {
-    return {index, key: key(value)}
-  })
-  tmp.sort((left, right) => {
-    const a = left.key
-    const b = right.key
-    if (a !== b) {
-      if (a > b) {
-        return  1
-      }
-      if (a < b) {
-        return -1
-      }
-    }
-    return left.index - right.index
-  })
-  return map(array, (_, i) => array[tmp[i].index])
-}
-
 export function minmax2(arr: Arrayable<number>, brr: Arrayable<number>): [number, number, number, number] {
   let a: number
   let b: number
