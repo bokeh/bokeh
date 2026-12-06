@@ -11,7 +11,7 @@ import {clamp} from "core/util/math"
 import * as hittest from "core/hittest"
 import type {GlyphRendererView} from "../renderers/glyph_renderer"
 
-const {abs, max, min} = Math
+const {abs, hypot, max, min} = Math
 
 /** Add one feature's finite path bounds, keeping empty feature rows aligned. */
 export function index_paths(index: SpatialIndex, paths: (visit: PathVisitor) => boolean): void {
@@ -110,7 +110,7 @@ export function clip_path_to_sector(segments: PathSegment[], coordinates: Coordi
     return pieces.map(([p0, p1]) => ({
       ...segment,
       sx0: p0.x, sy0: p0.y, sx1: p1.x, sy1: p1.y,
-      length: Math.hypot(p1.x - p0.x, p1.y - p0.y),
+      length: hypot(p1.x - p0.x, p1.y - p0.y),
       move: true,
     }))
   })
@@ -143,10 +143,10 @@ export function line_interpolation(renderer: GlyphRendererView, geometry: PointG
     // The +/- adjustments here are to handle cases such as purely horizontal or vertical lines
     if (geometry.direction == "v") {
       [y0, y1] = invert_y(sy, sy)
-      ;[x0, x1] = [Math.min(x2-1, x3-1), Math.max(x2+1, x3+1)]
+      ;[x0, x1] = [min(x2-1, x3-1), max(x2+1, x3+1)]
     } else {
       [x0, x1] = invert_x(sx, sx)
-      ;[y0, y1] = [Math.min(y2-1, y3-1), Math.max(y2+1, y3+1)]
+      ;[y0, y1] = [min(y2-1, y3-1), max(y2+1, y3+1)]
     }
   }
 

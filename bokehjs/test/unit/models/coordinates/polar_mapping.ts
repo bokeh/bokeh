@@ -634,15 +634,6 @@ describe("PolarMapping", () => {
     expect(renderer.hit_test({type: "point", sx, sy})!.indices).to.be.equal([1])
   })
 
-  it("rejects deferred path glyphs in raw renderers", async () => {
-    const p = PolarPlot.create(polar_options())
-    const renderers = [Line.create(), Patch.create(), MultiLine.create()].map((glyph) => {
-      return GlyphRenderer.create({glyph, data_source: ColumnDataSource.create()})
-    })
-    p.add_renderers(...renderers)
-    await expect(async () => await display(p)).to.throw(Error, "not supported by PolarMapping")
-  })
-
   it("preserves custom renderer coordinates when the mapping changes", async () => {
     const {view, mapping, renderer} = await scatter_plot()
     const coordinates = new CoordinateTransform(view.frame.x_scale, view.frame.y_scale)

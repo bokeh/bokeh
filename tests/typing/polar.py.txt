@@ -3,7 +3,7 @@
 
 from typing import assert_type
 
-from bokeh.models import FactorRange, Scatter
+from bokeh.models import FactorRange, Line, MultiLine, Patch, PolarSector, Scatter, Text
 from bokeh.models.renderers import GlyphRenderer
 from bokeh.plotting import polar_figure
 from bokeh.plotting._polar_figure import PolarFigureOptions
@@ -17,3 +17,9 @@ assert_type(categorical.scatter([2, 4], ["N", "S"]), GlyphRenderer[Scatter])
 
 options: PolarFigureOptions = {"tools": "pan,hover", "active_drag": "pan", "tooltips": [("Radius", "$x")]}
 polar_figure(**options)
+
+assert_type(p.line(radius=[2, 4], theta=[0, 90]), GlyphRenderer[Line])
+assert_type(p.patch(radius=[2, 4, 2], theta=[0, 90, 180]), GlyphRenderer[Patch])
+assert_type(p.multi_line([[2, 4]], [[0, 90]]), GlyphRenderer[MultiLine])
+assert_type(p.polar_sector(0, 4, 350, 370), GlyphRenderer[PolarSector])
+assert_type(p.text(radius=[1], theta=[90], text=["North"], angle=0.2), GlyphRenderer[Text])

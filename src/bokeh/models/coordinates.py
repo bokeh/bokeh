@@ -21,7 +21,7 @@ log = logging.getLogger(__name__)
 
 from math import isfinite, pi
 from numbers import Real
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from ..core.enums import AngleUnits, CardinalDirection, Direction
 from ..core.has_props import abstract
@@ -36,6 +36,9 @@ from ..core.validation.errors import INVALID_PROPERTY_VALUE
 from ..model import Model
 from .ranges import DataRange1d, Range, Range1d
 from .scales import LinearScale, Scale
+
+if TYPE_CHECKING:
+    from ..document.origin import Setter
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -182,7 +185,7 @@ class PolarSubplot(CoordinateContext):
         mapping_theme_guard(property_values, "PolarSubplot")
         super().apply_theme(property_values)
 
-    def _set_from_json(self, name: str, value: Any, *, setter: Any = None) -> None:
+    def _set_from_json(self, name: str, value: Any, *, setter: Setter | None = None) -> None:
         mapping_json_guard(self, name, "PolarSubplot")
         super()._set_from_json(name, value, setter=setter)
 

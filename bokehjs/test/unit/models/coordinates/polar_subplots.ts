@@ -9,6 +9,7 @@ import {PolarSubplot} from "@bokehjs/models/coordinates/polar_subplot"
 import {CoordinateMapping} from "@bokehjs/models/coordinates/coordinate_mapping"
 import {Range1d} from "@bokehjs/models/ranges/range1d"
 import {DataRange1d} from "@bokehjs/models/ranges/data_range1d"
+import {RadialAxis} from "@bokehjs/models/axes/radial_axis"
 import {PolarAxis} from "@bokehjs/models/axes/polar_axis"
 import {ColumnDataSource} from "@bokehjs/models/sources/column_data_source"
 import {Scatter} from "@bokehjs/models/glyphs/scatter"
@@ -178,11 +179,9 @@ describe("Polar subplot source owners", () => {
       const p = polar_figure({radial_range: [0, 10], tools: []})
       expect(() => p.scatter([0.5], [0.5], {coordinates: context})).to.throw(Error, "Cartesian parent")
       const raw = GlyphRenderer.create({glyph: Scatter.create(), coordinates: context, data_source: ColumnDataSource.create()})
-      const guide = PolarAxis.create({coordinates: context})
+      const guide = RadialAxis.create({coordinates: context})
       p.add_renderers(raw, guide)
-      const {view} = await display(p)
-      expect(view.owner.get_one(raw).is_renderable).to.be.false
-      expect(view.owner.get_one(guide).is_renderable).to.be.false
+      await expect(async () => { await display(p) }).to.throw(Error, "Cartesian parent")
     }
   })
 })

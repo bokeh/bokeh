@@ -2,9 +2,9 @@ import type {Range} from "../ranges/range"
 import type {Bounds} from "../ranges/data_range1d"
 import {DataRange1d} from "../ranges/data_range1d"
 import type {CartesianFrameView} from "../canvas/cartesian_frame"
-import {CoordinateContext} from "../coordinates/coordinate_context"
 import type {PlotView} from "./plot_canvas"
 import type {XYPlotView} from "./xy_plot_canvas"
+import {CoordinateContext} from "../coordinates/coordinate_context"
 import type {Interval} from "core/types"
 import {logger} from "core/logging"
 import {clamp} from "core/util/math"
@@ -12,6 +12,8 @@ import {LogScale, LinearScale, CategoricalScale, LinearInterpolationScale} from 
 import type {Scale} from "../scales"
 
 const {abs, log, max, min} = Math
+
+const {abs, max, min} = Math
 
 export type RangeState = Map<Range, Interval>
 
@@ -42,13 +44,7 @@ export class RangeManager {
     const scrolling = options.scrolling ?? false
     const maintain_focus = options.maintain_focus ?? false
 
-    const range_state: RangeState = new Map()
-    for (const [range, interval] of range_info.xrs) {
-      range_state.set(range, interval)
-    }
-    for (const [range, interval] of range_info.yrs) {
-      range_state.set(range, interval)
-    }
+    const range_state: RangeState = new Map([...range_info.xrs, ...range_info.yrs])
 
     if (scrolling && maintain_focus) {
       this._update_ranges_together(range_state)   // apply interval bounds while keeping aspect
@@ -175,27 +171,7 @@ export class RangeManager {
     }
   }
 
-  constrain_interval(rng: Range): RangeInfo | null {
-    const range_info = this._constrain_interval(rng)
-    if (range_info == null) {
-      return null
-    }
-
-    const {x_ranges, y_ranges} = this.ranges()
-    const xrs: Map<Range, Interval> = new Map()
-    const yrs: Map<Range, Interval> = new Map()
-
-    if (x_ranges.includes(rng)) {
-      xrs.set(rng, range_info)
-    }
-    if (y_ranges.includes(rng)) {
-      yrs.set(rng, range_info)
-    }
-
-    return {xrs, yrs}
-  }
-
-  compute_initial(): RangeInfo | null {
+  compute_initial(warn: boolean = this.warn_initial_ranges): RangeInfo | null {
     // check for good values for ranges before setting initial range
     let good_vals = true
     const {x_ranges, y_ranges} = this.frame
@@ -222,27 +198,23 @@ export class RangeManager {
     if (good_vals) {
       return {xrs, yrs}
     } else {
-      if (this.warn_initial_ranges) {
+      if (warn) {
         logger.warn("could not set initial ranges")
       }
       return null
     }
   }
 
-  protected _constrain_interval(rng: Range): Interval | null {
-    const old_interval = Math.abs(rng.end - rng.start)
+  static constrained_interval(rng: Range): Interval | null {
+    const old_interval = abs(rng.end - rng.start)
     const min_interval = rng.min_interval ?? 0
-    let max_interval = rng.max_interval ?? Infinity
-
     const [min_bound, max_bound] = rng.computed_bounds
-
-    if (rng.bounds != null) {
-      if (isFinite(min_bound) && isFinite(max_bound)) {
-        max_interval = Math.min(max_interval, Math.abs(max_bound - min_bound))
-      }
+    let max_interval = rng.max_interval ?? Infinity
+    if (rng.bounds != null && isFinite(min_bound) && isFinite(max_bound)) {
+      max_interval = min(max_interval, abs(max_bound - min_bound))
     }
 
-    const new_interval = clamp(old_interval, Math.min(min_interval, max_interval), max_interval)
+    const new_interval = clamp(old_interval, min(min_interval, max_interval), max_interval)
     if (new_interval == old_interval) {
       return null
     }
@@ -260,11 +232,11 @@ export class RangeManager {
     }
   }
 
-  protected _update_ranges_together(range_state: RangeState): void {
+  protected static _update_ranges_together(range_state: RangeState): void {
     // Get weight needed to scale the diff of the range to honor interval limits
     let weight = 1.0
     for (const [rng, range_info] of range_state) {
-      weight = Math.min(weight, this._get_weight_to_constrain_interval(rng, range_info))
+      weight = min(weight, this._get_weight_to_constrain_interval(rng, range_info))
     }
     // Apply shared weight to all ranges
     if (weight < 1) {
@@ -297,8 +269,8 @@ export class RangeManager {
         // Make sure the "new_interval" isn't larger than the distance between the bounds, otherwise
         // the bound could be ignored, see issue #14568
         const new_interval = Math.min(
-          Math.abs(range_info.end - range_info.start),
-          Math.abs(max - min),
+          abs(range_info.end - range_info.start),
+          abs(max - min),
         )
         if (rng.is_reversed) {
           if (min > range_info.end) {
@@ -406,23 +378,64 @@ export class RangeManager {
     if (rng.bounds != null && rng.bounds != "auto") { // check `auto` for type-checking purpose
       const [min, max] = rng.bounds
       if (min != null && max != null) {
-        const max_interval2 = Math.abs(max - min)
+        const max_interval2 = abs(max - min)
         max_interval = max_interval != null ? Math.min(max_interval, max_interval2) : max_interval2
       }
     }
 
     let weight = 1.0
     if (min_interval != null || max_interval != null) {
-      const old_interval = Math.abs(rng.end - rng.start)
-      const new_interval = Math.abs(range_info.end - range_info.start)
+      const old_interval = abs(rng.end - rng.start)
+      const new_interval = abs(range_info.end - range_info.start)
       if (min_interval != null && min_interval > 0 && new_interval < min_interval) {
         weight = (old_interval - min_interval) / (old_interval - new_interval)
       }
       if (max_interval != null && max_interval > 0 && new_interval > max_interval) {
         weight = (max_interval - old_interval) / (new_interval - old_interval)
       }
-      weight = Math.max(0.0, Math.min(1.0, weight))
+      weight = max(0.0, min(1.0, weight))
     }
     return weight
   }
+}
+
+export function connect_range_signals(view: PlotView, frame: CartesianFrameView, on_ranges_replaced: () => void): void {
+  const connections = new Map<Range, () => void>()
+  const repaint = () => view.request_repaint()
+  const update_connections = () => {
+    const {ranges} = frame
+    const changed = ranges.size != connections.size || [...ranges].some((range) => !connections.has(range))
+    if (changed && connections.size != 0) {
+      on_ranges_replaced()
+    }
+    for (const [range, constrain] of connections) {
+      if (!ranges.has(range)) {
+        view.disconnect(range.change, repaint)
+        view.disconnect(range.properties.min_interval.change, constrain)
+        view.disconnect(range.properties.max_interval.change, constrain)
+        connections.delete(range)
+      }
+    }
+    for (const range of ranges) {
+      if (!connections.has(range)) {
+        const constrain = () => {
+          const interval = RangeManager.constrained_interval(range)
+          if (interval != null) {
+            const xrs = [...frame.x_ranges.values()].includes(range) ? new Map([[range, interval]]) : new Map()
+            const yrs = [...frame.y_ranges.values()].includes(range) ? new Map([[range, interval]]) : new Map()
+            view.update_range({xrs, yrs})
+          }
+        }
+        view.connect(range.change, repaint)
+        view.connect(range.properties.min_interval.change, constrain)
+        view.connect(range.properties.max_interval.change, constrain)
+        connections.set(range, constrain)
+      }
+    }
+  }
+  update_connections()
+  view.connect(frame.model.change, () => {
+    update_connections()
+    view.invalidate_dataranges = true
+  })
 }

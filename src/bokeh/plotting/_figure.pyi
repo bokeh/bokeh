@@ -64,9 +64,9 @@ from ..models.tools import (
 )
 from ..util.datatypes import SequenceLike
 from ._geo_feature import GeoMultiPolygonsArgs
+from ._polar_figure import PolarGlyphAPI
 from .glyph_api import GlyphAPI
 from .glyph_api_types import LineArgs, MultiLineArgs
-from ._polar_figure import PolarGlyphAPI
 
 type EagerDataFrame = IntoDataFrame
 type EagerSeries = IntoSeries

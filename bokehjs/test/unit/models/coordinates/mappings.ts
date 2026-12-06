@@ -202,10 +202,10 @@ describe("Coordinate mappings", () => {
     const {view} = await display(p)
     const rv = view.owner.get_one(r)
     expect(rv.coordinates.compute(10, 0.5)[0]).to.be.below(view.frame.bbox.hcenter)
-    r.coordinates!.x_scale = LogScale.create()
+    sub.coordinates.x_scale = LogScale.create()
     await view.ready
     expect(rv.coordinates.compute(10, 0.5)).to.be.similar([view.frame.bbox.hcenter, view.frame.bbox.vcenter])
-    r.coordinates!.x_source = Range1d.create({start: 1, end: 1000})
+    sub.coordinates.x_source = Range1d.create({start: 1, end: 1000})
     await view.ready
     expect(rv.coordinates.compute(10, 0.5)).to.be.similar([view.frame.x_scale.compute(1/3), view.frame.bbox.vcenter])
   })

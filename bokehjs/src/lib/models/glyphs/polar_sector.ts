@@ -15,6 +15,8 @@ import * as p from "core/properties"
 import * as mixins from "core/property_mixins"
 import type * as visuals from "core/visuals"
 
+const {max, min} = Math
+
 export interface PolarSectorView extends PolarSector.Data {}
 
 export class PolarSectorView extends GlyphView {
@@ -61,7 +63,7 @@ export class PolarSectorView extends GlyphView {
     const range = t.source.angular_range
     const a = t.normalize(start)
     return [a, a - t.period]
-      .map((a): [number, number] => [Math.max(range.start, a), Math.min(range.end, a + end - start)])
+      .map((a): [number, number] => [max(range.start, a), min(range.end, a + end - start)])
       .filter(([lo, hi]) => hi > lo)
   }
 
@@ -78,8 +80,8 @@ export class PolarSectorView extends GlyphView {
     if (this._angular_intersection(t, start, end).length == 0) {
       return null
     }
-    const r0 = Math.max(inner, t.source.radial_range.start)
-    const r1 = Math.min(outer, t.source.radial_range.end)
+    const r0 = max(inner, t.source.radial_range.start)
+    const r1 = min(outer, t.source.radial_range.end)
     return r1 > r0 ? [r0, r1, start, end] : null
   }
 

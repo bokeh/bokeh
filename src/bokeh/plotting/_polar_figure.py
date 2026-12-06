@@ -13,26 +13,23 @@ from ..core.property.override import Override
 from ..models import (
     AdaptiveTicker,
     AngularAxis,
-    CategoricalTicker,
-    CategoricalTickFormatter,
-    FactorRange,
-    PolarGrid,
-    PolarPlot,
-    RadialAxis,
-    Range1d,
     Line,
     MultiLine,
     Patch,
     Plot,
+    PolarGrid,
     PolarMapping,
+    PolarPlot,
     PolarSector,
     PolarSubplot,
-    Text,
+    RadialAxis,
+    Range1d,
     Scatter,
+    Text,
 )
-from ._decorators import glyph_method, handle_polar_coordinates
+from ._decorators import glyph_method
 from ._tools import BaseFigureOptions, configure_tools
-from .glyph_api import MARKER_SHORTCUTS
+from .glyph_api import resolve_marker_shortcut
 
 if TYPE_CHECKING:
     from .._specs import NumberArg
@@ -55,6 +52,21 @@ def process_polar_guides(plot: Plot, system: PolarMapping, coordinates: PolarSub
         plot.renderers.extend([PolarGrid(axis=axis, coordinates=coordinates), axis])
 
 
+def normalize_polar_coordinates(kwargs: dict[str, Any]) -> None:
+    if "radius" in kwargs or "theta" in kwargs:
+        if "x" in kwargs or "y" in kwargs:
+            raise ValueError("Use either radius and theta or x and y for polar coordinates")
+        if "radius" not in kwargs or "theta" not in kwargs:
+            raise ValueError("Polar glyph requires radius and theta together")
+        kwargs["x"] = kwargs.pop("radius")
+        kwargs["y"] = kwargs.pop("theta")
+
+
+def normalize_polar_scatter(kwargs: dict[str, Any]) -> None:
+    normalize_polar_coordinates(kwargs)
+    resolve_marker_shortcut(kwargs)
+
+
 class PolarGlyphAPI:
     """ The supported polar glyph API, shared by figures and local contexts. """
 
@@ -72,57 +84,35 @@ class PolarGlyphAPI:
     def coordinates(self) -> PolarSubplot | None:
         return self._coordinates
 
-    @glyph_method(Scatter)
-    def _scatter(self, **kwargs: Any) -> Any:
-        pass
+    @glyph_method(Scatter, preprocess=normalize_polar_scatter)
+    def scatter(self, *args: NumberArg, **kwargs: Any) -> GlyphRenderer[Scatter]:
+        """ Add screen-sized markers at radius and theta positions. Use angle for marker rotation. """
+        raise NotImplementedError
 
-    def scatter(self, *args: Any, **kwargs: Any) -> Any:
-        """ Add screen-sized markers at radius and theta positions. """
-        handle_polar_coordinates(args, kwargs)
-        marker = kwargs.pop("marker", "circle")
-        if isinstance(marker, str):
-            marker = MARKER_SHORTCUTS.get(marker, marker)
-        return self._scatter(*args, marker=marker, **kwargs)
+    @glyph_method(Text, preprocess=normalize_polar_coordinates)
+    def text(self, *args: object, **kwargs: Any) -> GlyphRenderer[Text]:
+        """ Draw screen-sized text at radius and theta positions. Use angle for text rotation. """
+        raise NotImplementedError
 
-    @glyph_method(Text)
-    def _text(self, **kwargs: Any) -> Any:
-        pass
-
-    def text(self, *args: Any, **kwargs: Any) -> Any:
-        """ Draw screen-sized text at radius and theta positions.
-
-        Use ``angle`` for text rotation, independently of position.
-        """
-        handle_polar_coordinates(args, kwargs)
-        return self._text(*args, **kwargs)
-
-    @glyph_method(Line)
-    def _line(self, **kwargs: Any) -> Any:
-        pass
-
-    def line(self, *args: Any, **kwargs: Any) -> Any:
+    @glyph_method(Line, preprocess=normalize_polar_coordinates)
+    def line(self, *args: NumberArg, **kwargs: Any) -> GlyphRenderer[Line]:
         """ Join polar vertices with straight screen-space chords. """
-        handle_polar_coordinates(args, kwargs)
-        return self._line(*args, **kwargs)
+        raise NotImplementedError
 
-    @glyph_method(Patch)
-    def _patch(self, **kwargs: Any) -> Any:
-        pass
-
-    def patch(self, *args: Any, **kwargs: Any) -> Any:
+    @glyph_method(Patch, preprocess=normalize_polar_coordinates)
+    def patch(self, *args: NumberArg, **kwargs: Any) -> GlyphRenderer[Patch]:
         """ Fill polar subpaths joined by straight screen-space chords. """
-        handle_polar_coordinates(args, kwargs)
-        return self._patch(*args, **kwargs)
+        raise NotImplementedError
 
     @glyph_method(MultiLine)
-    def multi_line(self, *args: Any, **kwargs: Any) -> Any:
-        """ Draw independent trajectories from matching radius and angle rows. """
-        pass
+    def multi_line(self, *args: object, **kwargs: Any) -> GlyphRenderer[MultiLine]:
+        """ Draw independent trajectories from matching radius and theta rows. """
+        raise NotImplementedError
 
     @glyph_method(PolarSector)
-    def polar_sector(self, *args: Any, **kwargs: Any) -> Any:
+    def polar_sector(self, *args: NumberArg, **kwargs: Any) -> GlyphRenderer[PolarSector]:
         """ Draw annular cells using the context's polar ranges and mapping. """
-        pass
+        raise NotImplementedError
 
 
 class polar_figure(PolarPlot, PolarGlyphAPI):
@@ -162,4 +152,3 @@ class polar_figure(PolarPlot, PolarGlyphAPI):
     @property
     def coordinates(self) -> None:
         return None
-

@@ -186,6 +186,7 @@ class AuxLineVisuals(TypedDict, total=False):
 
     hover_line_color: ColorArg
     hover_line_alpha: AlphaArg
+    hover_line_width: FloatArg
 
     muted_line_color: ColorArg
     muted_line_alpha: AlphaArg

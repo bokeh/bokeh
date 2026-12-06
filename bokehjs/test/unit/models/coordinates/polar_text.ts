@@ -15,8 +15,8 @@ import type {TextView} from "@bokehjs/models/glyphs/text"
 describe("Polar text and labels", () => {
   it("maps text anchors together and keeps rotation independent of position", async () => {
     const p = polar_figure({radial_range: Range1d.create({start: 0, end: 10}), tools: []})
-    const r = p.text({radius: [4, 6, -1], angle: [45, 90, 0], text: ["A", "B", "invalid"], text_angle: 0.3})
-    const positional = p.text([3], [180], ["C"], {text_angle: 0.5})
+    const r = p.text({radius: [4, 6, -1], theta: [45, 90, 0], text: ["A", "B", "invalid"], angle: 0.3})
+    const positional = p.text([3], [180], ["C"], {angle: 0.5})
     const {view} = await display(p)
     const rv = view.owner.get_one(r)
     const glyph = rv.glyph as TextView
@@ -70,18 +70,18 @@ describe("Polar text and labels", () => {
       label.y_units = "screen"
       labels.y_units = "screen"
       await view.ready
-      expect(lv.is_renderable).to.be.false
-      expect(lsv.is_renderable).to.be.false
+      expect(lv.has_valid_data).to.be.false
+      expect(lsv.has_valid_data).to.be.false
       expect(Number.isNaN(lv.origin.sx)).to.be.true
       label.y_units = "data"
       labels.y_units = "data"
       label.x = Node.create({target: "frame", symbol: "left"})
       await view.ready
-      expect(lv.is_renderable).to.be.false
-      expect(lsv.is_renderable).to.be.true
+      expect(lv.has_valid_data).to.be.false
+      expect(lsv.has_valid_data).to.be.true
       label.x = 7
       await view.ready
-      expect(lv.is_renderable).to.be.true
+      expect(lv.has_valid_data).to.be.true
       check()
     })
   }

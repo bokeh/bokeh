@@ -21,16 +21,16 @@ p = polar_figure(
     coordinate_system=PolarMapping(zero_direction="north", direction="clock", padding=45),
     tools="pan,wheel_zoom,reset,save",
 )
-p.scatter(radius="radius", angle="bearing", source=source, size=11, color="#2878b5")
+p.scatter(radius="radius", theta="bearing", source=source, size=11, color="#2878b5")
 p.add_layout(LabelSet(
     x="radius", y="bearing", text="station", source=source,
     x_offset=9, y_offset=7, text_font_size="12px", text_color="#23415b",
 ))
-p.scatter(radius=[9], angle=[120], size=13, marker="diamond", color="#d97830")
+p.scatter(radius=[9], theta=[120], size=13, marker="diamond", color="#d97830")
 p.add_layout(Label(
     x=9, y=120, text="Reference", x_offset=10, y_offset=-5,
     text_font_size="12px", text_color="#ad581d",
 ))
-p.text(radius=[0], angle=[0], text=["Base"], text_align="center", text_baseline="middle",
+p.text(radius=[0], theta=[0], text=["Base"], text_align="center", text_baseline="middle",
        text_font_size="13px", text_font_style="bold", text_color="#23415b")
 show(p)

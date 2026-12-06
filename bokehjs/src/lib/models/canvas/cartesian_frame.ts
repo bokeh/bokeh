@@ -94,8 +94,14 @@ export class CartesianFrameView extends FrameView {
   protected _coordinate_ranges = new Set<Range>()
 
   update_coordinate_ranges(ranges: Iterable<Range>): void {
-    this._unregister_frame()
-    this._coordinate_ranges = new Set(ranges)
+    const current = new Set(ranges)
+    const root = this.ranges
+    for (const range of this._coordinate_ranges) {
+      if (!current.has(range) && !root.has(range)) {
+        this._unregister_range(range)
+      }
+    }
+    this._coordinate_ranges = current
     this._register_frame()
   }
 
@@ -107,10 +113,14 @@ export class CartesianFrameView extends FrameView {
 
   protected _unregister_frame(): void {
     for (const range of [...this.ranges, ...this._coordinate_ranges]) {
-      range.frames.delete(this)
-      if (range instanceof DataRange1d) {
-        range.remove_plot(this.plot_view)
-      }
+      this._unregister_range(range)
+    }
+  }
+
+  protected _unregister_range(range: Range): void {
+    range.frames.delete(this)
+    if (range instanceof DataRange1d) {
+      range.remove_plot(this.plot_view)
     }
   }
 

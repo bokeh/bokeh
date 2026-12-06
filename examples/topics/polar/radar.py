@@ -12,7 +12,6 @@
 from bokeh.models import (
     CustomJSTickFormatter,
     FixedTicker,
-    PolarAxis,
     PolarMapping,
     Range1d,
 )
@@ -30,14 +29,13 @@ for name, scores, color in [
     ("Service A", [8, 9, 6, 7, 5], "#2878b5"),
     ("Service B", [6, 7, 9, 5, 8], "#e1812c"),
 ]:
-    p.patch(radius=scores, angle=angle, color=color, alpha=0.2, legend_label=name)
-    p.line(radius=[*scores, scores[0]], angle=[*angle, 360], color=color, line_width=2)
-    p.scatter(radius=scores, angle=angle, color=color, size=7)
+    p.patch(radius=scores, theta=angle, color=color, alpha=0.2, legend_label=name)
+    p.line(radius=[*scores, scores[0]], theta=[*angle, 360], color=color, line_width=2)
+    p.scatter(radius=scores, theta=angle, color=color, size=7)
 
-for axis in p.select(PolarAxis):
-    if isinstance(axis, PolarAxis) and axis.dimension == "angular":
-        axis.ticker = FixedTicker(ticks=list(angle))
-        axis.formatter = CustomJSTickFormatter(args=dict(features=features), code="return features[Math.round(tick/72)]")
+for axis in p.angular_axes:
+    axis.ticker = FixedTicker(ticks=list(angle))
+    axis.formatter = CustomJSTickFormatter(args=dict(features=features), code="return features[Math.round(tick/72)]")
 p.legend.location = "bottom_right"
 
 show(p)

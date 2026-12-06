@@ -113,6 +113,7 @@ export abstract class RendererView extends StyledElementView implements visuals.
 
     this.on_transitive_change(this.model.properties.coordinates, () => {
       this.invalidate_coordinates()
+      this.validate_coordinates()
       this.plot_view.invalidate_dataranges = true
       this.request_paint()
     })
@@ -123,8 +124,7 @@ export abstract class RendererView extends StyledElementView implements visuals.
     for (const dimension of ["x", "y"] as const) {
       this.on_transitive_change(this.model.properties.coordinates, () => {
         const {coordinates} = this.model
-        const ranges = this.plot_view.frame[`${dimension}_ranges`]
-        if (coordinates != null && ![...ranges.values()].includes(coordinates[`${dimension}_target`])) {
+        if (coordinates != null && !this.plot_view.has_coordinate_range(coordinates[`${dimension}_target`], dimension)) {
           this.plot_view.invalidate_dataranges = true
         }
         this.request_paint()

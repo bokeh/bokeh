@@ -15,7 +15,7 @@ import {AngleUnits, CardinalDirection, Direction} from "core/enums"
 import {compute_angle, invert_angle, to_radians_coeff} from "core/util/math"
 import type * as p from "core/properties"
 
-const {abs, atan2, cos, hypot, max, min, PI, sin} = Math
+const {PI, abs, atan2, cos, hypot, max, min, sin} = Math
 
 export type PolarSource = {
   readonly radial_range: Range1d
@@ -173,7 +173,7 @@ export class PolarCoordinateTransform extends CoordinateTransform {
       const [sx, sy] = this.position(this.radius, angle)
       const intersection = check_2_segments_intersect(p0.x, p0.y, p1.x, p1.y, cx, cy, sx, sy, true)
       if (intersection.hit) {
-        cuts.push(Math.abs(dx) >= Math.abs(dy) ? (intersection.x! - p0.x)/dx : (intersection.y! - p0.y)/dy)
+        cuts.push(abs(dx) >= abs(dy) ? (intersection.x! - p0.x)/dx : (intersection.y! - p0.y)/dy)
       }
     }
     cuts.sort((a, b) => a - b)

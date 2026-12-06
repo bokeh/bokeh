@@ -1,3 +1,7 @@
+import {PolarPlot} from "@bokehjs/models/plots/polar_plot"
+import {ColumnDataSource} from "@bokehjs/models/sources/column_data_source"
+import {MultiLine} from "@bokehjs/models/glyphs/multi_line"
+import {Text} from "@bokehjs/models/glyphs/text"
 import * as sinon from "sinon"
 import {restorable} from "#framework/util"
 import {expect} from "#framework/assertions"
@@ -16,12 +20,34 @@ import {WheelZoomTool} from "@bokehjs/models/tools/gestures/wheel_zoom_tool"
 import {HoverTool} from "@bokehjs/models/tools/inspectors/hover_tool"
 import {settings} from "@bokehjs/core/settings"
 
+const {PI, floor, round, sqrt} = Math
+
 function polar_options(attrs: Partial<PolarMapping.Attrs> & {radial_range?: Range1d, angular_range?: Range1d} = {}) {
   const {radial_range = Range1d.create({start: 0, end: 10}), angular_range = Range1d.create({start: 0, end: 360}), ...settings} = attrs
   return {radial_range, angular_range, coordinate_system: PolarMapping.create(settings)}
 }
 
 describe("Polar paths and sectors", () => {
+  it("maps supported glyphs on a low-level PolarPlot without the figure factory", async () => {
+    const p = PolarPlot.create({radial_range: Range1d.create({start: 0, end: 10})})
+    const source = ColumnDataSource.create({data: {
+      r: [2, 4], t: [45, 90], rs: [[2, 4], [3, 5]], ts: [[45, 90], [90, 180]], text: ["A", "B"],
+    }})
+    const line = p.add_glyph(Line.create({x: {field: "r"}, y: {field: "t"}}), source)
+    p.add_glyph(Patch.create({x: {field: "r"}, y: {field: "t"}}), source)
+    p.add_glyph(MultiLine.create({xs: {field: "rs"}, ys: {field: "ts"}}), source)
+    p.add_glyph(Text.create({x: {field: "r"}, y: {field: "t"}, text: {field: "text"}}), source)
+    p.add_glyph(PolarSector.create({inner_radius: 0, outer_radius: 5, start_angle: 180, end_angle: 270}), source)
+    const {view} = await display(p)
+    const renderer = view.owner.get_one(line)
+    const glyph = renderer.glyph as LineView
+    expect([glyph.sx[0], glyph.sy[0]]).to.be.similar(renderer.coordinates.compute(2, 45))
+    p.radial_range = Range1d.create({start: 0, end: 20})
+    await view.ready
+    expect(renderer.coordinates.x_source).to.be.identical(p.radial_range)
+    expect([glyph.sx[0], glyph.sy[0]]).to.be.similar(renderer.coordinates.compute(2, 45))
+  })
+
   it("keeps filled paths intact through view zoom", async () => {
     const p = polar_figure({...polar_options({radial_range: Range1d.create({start: 0, end: 10})}), tools: []})
     const r = p.patch([2, 8, 7, 3], [0, 90, 180, 270])
@@ -31,7 +57,7 @@ describe("Polar paths and sectors", () => {
     const rv = view.owner.get_one(r)
     const glyph = rv.glyph as LineView
     const before = [...glyph.sx].map((sx, i) => [sx, glyph.sy[i]])
-    const center = view.polar_transform!.center
+    const center = view.polar_transform.center
     view.owner.get_one(wheel).zoom(...center, 300)
     await view.ready
     const ratio = view.polar_viewport.scale
@@ -66,7 +92,7 @@ describe("Polar paths and sectors", () => {
         const line = rv.glyph as LineView
         expect(line.hit_test({type: "span", direction: "h", sx, sy})!.line_indices).to.be.equal([0, 2])
         const [radius, angle] = line.get_interpolation_hit(0, {type: "point", sx, sy})
-        expect([radius, angle]).to.be.similar([6/Math.sqrt(2), 45])
+        expect([radius, angle]).to.be.similar([6/sqrt(2), 45])
         const hover = HoverTool.create({renderers: [r], line_policy: "interp"})
         p.add_tools(hover)
         await view.ready
@@ -102,7 +128,7 @@ describe("Polar paths and sectors", () => {
     const {ctx, pixel_ratio} = view.canvas_view.primary
     const pixel = (radius: number) => {
       const [sx, sy] = rv.coordinates.compute(radius, 45)
-      return [...ctx.getImageData(Math.round(sx*pixel_ratio), Math.round(sy*pixel_ratio), 1, 1).data]
+      return [...ctx.getImageData(round(sx*pixel_ratio), round(sy*pixel_ratio), 1, 1).data]
     }
     expect(pixel(6)).to.be.equal([255, 0, 0, 255])
     expect(pixel(2)).to.be.equal([0, 0, 0, 0])
@@ -131,17 +157,17 @@ describe("Polar paths and sectors", () => {
     expect(hit(1, 0)).to.be.equal([])
     expect(hit(5, 45)).to.be.equal([])
     const [sx, sy] = rv.coordinates.compute(5, 0)
-    expect([...ctx.getImageData(Math.round(sx*pixel_ratio), Math.round(sy*pixel_ratio), 1, 1).data]).to.be.equal([255, 0, 0, 255])
+    expect([...ctx.getImageData(round(sx*pixel_ratio), round(sy*pixel_ratio), 1, 1).data]).to.be.equal([255, 0, 0, 255])
     p.radial_range.start = 4
     await view.ready
     expect(hit(5, 0)).to.be.equal([0])
     expect(hit(9, 0)).to.be.equal([])
-    r.data_source.data = {inner_radius: [4], outer_radius: [8], start_angle: [-Math.PI/8], end_angle: [Math.PI/8]}
+    r.data_source.data = {inner_radius: [4], outer_radius: [8], start_angle: [-PI/8], end_angle: [PI/8]}
     p.coordinate_system.angle_units = "rad"
-    p.angular_range = Range1d.create({start: 0, end: 2*Math.PI})
+    p.angular_range = Range1d.create({start: 0, end: 2*PI})
     await view.ready
     expect(hit(5, 0.1)).to.be.equal([0])
-    expect(hit(5, Math.PI)).to.be.equal([])
+    expect(hit(5, PI)).to.be.equal([])
   })
 
   it("clips a polar cell to a sector and preserves a full annulus hole", async () => {
@@ -152,11 +178,11 @@ describe("Polar paths and sectors", () => {
     const r = p.polar_sector(3, 12, 0, 360, {fill_color: "blue", fill_alpha: 1, line_color: null})
     const {view} = await display(p)
     const rv = view.owner.get_one(r)
-    const t = view.polar_transform!
+    const t = view.polar_transform
     const {ctx, pixel_ratio} = view.canvas_view.primary
     const pixel = (radius: number, angle: number) => {
       const [sx, sy] = t.position(radius*t.radius/10, angle)
-      return [...ctx.getImageData(Math.round(sx*pixel_ratio), Math.round(sy*pixel_ratio), 1, 1).data]
+      return [...ctx.getImageData(round(sx*pixel_ratio), round(sy*pixel_ratio), 1, 1).data]
     }
     expect(t.contains(...rv.glyph.scenterxy(0, NaN, NaN))).to.be.true
     expect(pixel(5, 0)).to.be.equal([0, 0, 255, 255])
@@ -197,7 +223,7 @@ describe("Polar paths and sectors", () => {
     const hv = view.owner.get_one(hover)
     hv._inspect(sx, sy, "xy")
     const entry = hv.render_entries(r, geometry)[0]
-    expect([entry.vars.snap_x, entry.vars.snap_y]).to.be.similar([6/Math.sqrt(2), 45])
+    expect([entry.vars.snap_x, entry.vars.snap_y]).to.be.similar([6/sqrt(2), 45])
     expect([entry.vars.snap_sx, entry.vars.snap_sy]).to.be.similar([sx, sy])
     for (const [policy, angle] of [["prev", 0], ["next", 90]] as const) {
       hover.line_policy = policy
@@ -221,7 +247,7 @@ describe("Polar paths and sectors", () => {
   it("uses the cell index to narrow hover candidates", async () => {
     const p = polar_figure({...polar_options({radial_range: Range1d.create({start: 0, end: 10})}), tools: []})
     const indices = Array.from({length: 120}, (_, i) => i)
-    const r = p.polar_sector(indices.map((i) => Math.floor(i/12)), indices.map((i) => Math.floor(i/12) + 1),
+    const r = p.polar_sector(indices.map((i) => floor(i/12)), indices.map((i) => floor(i/12) + 1),
       indices.map((i) => i%12*30), indices.map((i) => i%12*30 + 28))
     const {view} = await display(p)
     const rv = view.owner.get_one(r)
@@ -263,12 +289,13 @@ describe("Polar paths and sectors", () => {
     }
   })
 
-  it("skips Cartesian renderers with polar-only visual states", async () => {
+  it("rejects polar-only visual states on Cartesian renderers", async () => {
     const p = figure({width: 200, height: 200, tools: []})
     const r: GlyphRenderer = p.scatter([1], [1])
-    r.selection_glyph = PolarSector.create({inner_radius: 0, outer_radius: 2, start_angle: 0, end_angle: 90})
-    const {view} = await display(p)
-    expect(view.owner.get_one(r).is_renderable).to.be.false
+    await display(p)
+    expect(() => { r.selection_glyph = PolarSector.create({inner_radius: 0, outer_radius: 2, start_angle: 0, end_angle: 90}) }).to.throw(Error, "requires a PolarMapping")
+    r.selection_glyph = "auto"
+
   })
 
   it("maps mismatched trajectory lengths without pairing across rows", async () => {

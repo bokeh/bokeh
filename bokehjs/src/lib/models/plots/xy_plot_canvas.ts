@@ -20,6 +20,10 @@ export class XYPlotView extends PlotView {
       : this.model.coordinate_system.get_transform(this.frame, x_range_name, y_range_name)
   }
 
+  override has_coordinate_range(range: Range, dimension: "x" | "y"): boolean {
+    return [...this.frame[`${dimension}_ranges`].values()].includes(range)
+  }
+
   override get coordinate_source_properties() {
     const {x_range, y_range, extra_x_ranges, extra_y_ranges} = this._frame.properties
     return [x_range, y_range, extra_x_ranges, extra_y_ranges]

@@ -24,7 +24,7 @@ spiral = p.polar_subplot(
     radial_range=Range1d(0, 10), coordinate_system=PolarMapping(padding=40),
     x_target=Range1d(0, 1), y_target=Range1d(0, 1),
 )
-spiral.line(radius=np.linspace(0, 9, 400), angle=np.linspace(0, 720, 400), color="navy", line_width=2)
+spiral.line(radius=np.linspace(0, 9, 400), theta=np.linspace(0, 720, 400), color="navy", line_width=2)
 
 sectors = p.polar_subplot(
     radial_range=Range1d(0, 10), coordinate_system=PolarMapping(zero_direction="north", direction="clock", padding=40),

@@ -89,7 +89,7 @@ def test_polar_scatter_and_serialization() -> None:
     assert not {"radial_range", "angular_range"} & set(restored.coordinate_system.properties())
 
 
-@pytest.mark.parametrize("name", ["segment", "line", "patch", "multi_line", "graph", "contour", "add_tile", "subplot"])
+@pytest.mark.parametrize("name", ["segment", "graph", "contour", "add_tile", "subplot"])
 def test_polar_api_only_exposes_supported_methods(name) -> None:
     assert not hasattr(polar_figure(), name)
 

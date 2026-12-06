@@ -92,6 +92,10 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
 
   abstract get_coordinates(renderer?: RendererView): CoordinateTransform
 
+  has_coordinate_range(range: Range, dimension: "x" | "y"): boolean {
+    return this.get_coordinates().ranges[dimension == "x" ? 0 : 1] == range
+  }
+
   abstract get coordinate_source_properties(): readonly Property[]
 
   abstract get source_scales(): Scale[]

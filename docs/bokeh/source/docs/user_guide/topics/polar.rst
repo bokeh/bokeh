@@ -180,3 +180,169 @@ when ``wrap_labels=True``, and unwrapped values otherwise.
 
 .. bokeh-plot:: __REPO__/examples/topics/polar/wind_observations.py
     :source-position: below
+
+
+Supported combinations
+----------------------
+
+Native polar plotting supports ``Scatter``, ``Text``, ``Line``, ``Patch``, ``MultiLine``
+and ``PolarSector``, linear radial scaling, and canvas rendering. Plots
+requesting WebGL use canvas for polar glyphs. Other glyphs remain unsupported.
+Browser-side compatibility checks reject unsupported renderers and tools
+during initialization and later configuration changes. The small
+``polar_figure`` API exposes only the supported polar methods. Use
+:class:`~bokeh.plotting.figure` for Cartesian plotting.
+
+``Text`` glyphs, ``Label``, and ``LabelSet`` support polar data positions.
+For text glyphs, use ``radius`` and ``theta`` for position and ``angle``
+for rotation. For labels, ``x`` is radius and ``y`` is angle, with both
+``x_units`` and ``y_units`` set to ``"data"``. Text sizes, rotation, and
+pixel offsets retain their usual screen-space meaning. Labels may also use
+screen or canvas coordinates, with neither dimension in data units.
+Polar data labels require numeric positions. Mixed data and screen units
+and symbolic data positions produce a validation error. BokehJS warns and
+skips these labels so other renderers can still paint.
+Other annotations using data coordinates are not supported on polar plots. Legends and color bars retain their
+own layout and coordinate contexts.
+
+A polar parent cannot host renderers with a different coordinate mapping.
+Cartesian subplots continue to use ``figure.subplot`` and ``CoordinateMapping``.
+The existing ``PolarTransform`` expressions remain available for plotting
+polar data on Cartesian figures, including signed radii.
+
+Lines and filled regions
+------------------------
+
+``line`` and ``patch`` accept the same ``radius`` and ``theta`` aliases as
+``scatter``. Each vertex is mapped independently. Adjacent vertices connect
+with straight segments in screen space. Sample curves densely to draw arcs,
+spirals, and curved boundaries. A line with endpoints at angles 0 and 360
+has coincident endpoints rather than a full circular arc.
+
+``patch`` closes each subpath with a straight segment and uses the usual
+even-odd fill rule. Construct a filled band by following its outer boundary
+and then its inner boundary in reverse order. Invalid or out-of-range
+vertices break a line and separate patch subpaths. Subpaths are closed
+independently. Geometry is clipped to the circular frame or sector.
+
+Angles wrap for each vertex. A densely sampled line can wind through several
+turns even though the displayed angular range spans at most one turn.
+
+.. bokeh-plot:: __REPO__/examples/topics/polar/lines.py
+    :source-position: above
+
+Sectors and multiple trajectories
+---------------------------------
+
+Use ``polar_sector(inner_radius, outer_radius, start_angle, end_angle)`` for
+wind-rose bars and annular heatmap cells. Each row defines an annular sector
+centered on the plot origin. An inner radius of zero produces a bar. Nonzero
+inner radii produce stacked bars or heatmap rings. Bar height represents
+radius rather than equal area.
+
+Angular bounds use the mapping's units and direction. They must increase and
+span at most one turn. Use bounds such as 350 and 370 for a cell crossing zero.
+Radial bounds must be finite, nonnegative, and increasing. Invalid cells are
+omitted. Cells that intersect the visible radial or angular ranges are clipped
+to those ranges. Hover and tap operate on the visible cell area, including
+its curved edges and excluding its central hole. Rectangle and lasso selection
+are not implemented for cells.
+
+``AnnularWedge`` draws the same shape but has a separate center, angle units,
+and direction. ``PolarSector`` describes bounds in the plot's coordinate system
+and inherits its radial limits and angular convention. The two glyphs share the
+same annular-wedge path construction.
+
+Use ``multi_line(xs=radii, ys=angles)`` for multiple trajectories. Each source
+row contains a sequence of radii and a matching sequence of angles. Colors,
+widths, hover, and selection apply to individual trajectories. The straight
+segment and invalid-vertex rules for ``line`` also apply to ``multi_line``.
+Source streaming and patching update the mapped paths.
+
+.. bokeh-plot:: __REPO__/examples/topics/polar/wind_rose.py
+    :source-position: above
+
+.. bokeh-plot:: __REPO__/examples/topics/polar/heatmap.py
+    :source-position: above
+
+.. bokeh-plot:: __REPO__/examples/topics/polar/trajectories.py
+    :source-position: above
+
+Custom angular labels
+---------------------
+
+Use ``FixedTicker`` and a tick formatter to label angular positions with
+categories or times. These examples compare service scores and show a
+synthetic daily traffic profile. The radar profiles connect their vertices
+with straight segments, while the daily profile samples the curve densely.
+
+.. bokeh-plot:: __REPO__/examples/topics/polar/radar.py
+    :source-position: above
+
+.. bokeh-plot:: __REPO__/examples/topics/polar/daily_profile.py
+    :source-position: above
+
+Native polar subplots
+---------------------
+
+Use ``figure.polar_subplot`` to embed a polar context in a Cartesian figure.
+The target ranges describe a rectangle in the parent's data coordinates.
+The returned small polar glyph API creates paths, markers and sectors in
+local radius and angle coordinates:
+
+.. code-block:: python
+
+    from bokeh.models import PolarMapping, Range1d
+    from bokeh.plotting import figure
+
+    parent = figure(x_range=(0, 2), y_range=(0, 1))
+    sub = parent.polar_subplot(
+        radial_range=(0, 10),
+        coordinate_system=PolarMapping(zero_direction="north"),
+        x_target=Range1d(0, 1), y_target=Range1d(0, 1),
+    )
+    sub.line(radius=[2, 5, 8], theta=[0, 90, 180])
+
+The :class:`~bokeh.models.coordinates.PolarSubplot` context is available as
+``sub.coordinates``. It owns real ``radial_range`` and ``angular_range``
+properties, including callbacks, links and serialization. Assign a range or
+change its bounds directly. Its required ``coordinate_system`` is fixed at
+construction and contains only orientation, units and padding settings.
+Sharing a mapping shares those settings, while each context keeps its own
+range properties. Share a range object explicitly to link data limits.
+
+Each polar context creates local axes and grids and clips its data to its
+circular frame or angular sector. Hover and selection resolve coordinates
+from the renderer's own context. Parent pan and zoom move the target
+rectangles without changing local polar limits. A subplot has no separate
+canvas, toolbar or view camera. The parent must be Cartesian.
+
+Cartesian subplots continue to use ``figure.subplot`` and
+:class:`~bokeh.models.coordinates.CoordinateMapping`, with ``x_source``,
+``y_source`` and local scales. Their source ranges can auto-range independently.
+Parent auto-ranging uses target rectangles. A source range shared by several
+contexts or the parent auto-ranges over the union of associated renderers.
+
+.. bokeh-plot:: __REPO__/examples/topics/polar/subplots.py
+    :source-position: above
+
+Existing polar transforms
+-------------------------
+
+:class:`~bokeh.models.expressions.PolarTransform` remains useful for projecting
+polar values into ordinary Cartesian coordinates, including signed radii.
+The existing ``examples/plotting/polar.py`` and
+``examples/plotting/polar_subcoordinates.py`` retain their Cartesian guides
+and interaction semantics. ``PolarTransform`` defaults to radians.
+Native ``polar_figure`` defaults to degrees and rejects negative radii.
+
+Labeled observations
+--------------------
+
+Use a shared source to keep point labels aligned with observations as data
+changes. ``Label`` highlights a single reference point, ``LabelSet`` names
+each station, and a text glyph marks the base. Labels follow polar pan,
+zoom, and source range changes.
+
+.. bokeh-plot:: __REPO__/examples/topics/polar/labeled_points.py
+    :source-position: above

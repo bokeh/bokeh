@@ -18,7 +18,7 @@ angle = np.linspace(0, 690, 240)
 radius = np.linspace(1, 8, len(angle))
 source = ColumnDataSource(dict(
     radius=[radius + 0.5*np.sin(np.deg2rad(angle + i*50)) for i in range(5)],
-    angle=[angle + i*60 for i in range(5)],
+    theta=[angle + i*60 for i in range(5)],
     color=Category10[5], name=[f"Track {i + 1}" for i in range(5)],
 ))
 
@@ -27,7 +27,7 @@ p = polar_figure(
     radial_range=Range1d(0, 10), coordinate_system=PolarMapping(),
     tools="pan,wheel_zoom,tap,box_select,reset,save",
 )
-renderer = p.multi_line("radius", "angle", source=source, line_color="color", line_width=2.5,
+renderer = p.multi_line("radius", "theta", source=source, line_color="color", line_width=2.5,
                         hover_line_width=5, nonselection_line_alpha=0.15)
 p.add_tools(HoverTool(renderers=[renderer], line_policy="interp", tooltips=[("Track", "@name")]))
 

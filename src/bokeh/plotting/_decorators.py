@@ -44,16 +44,6 @@ __all__ = (
 
 type GlyphPreprocessor = Callable[[dict[str, Any]], None]
 
-def handle_polar_coordinates(args: tuple[object, ...], kwargs: dict[str, Any]) -> None:
-    if "radius" in kwargs or "theta" in kwargs:
-        if args or "x" in kwargs or "y" in kwargs:
-            raise ValueError("Use either radius and theta or x and y for polar coordinates")
-        if "radius" not in kwargs or "theta" not in kwargs:
-            raise ValueError("Polar glyph requires radius and theta together")
-        kwargs["x"] = kwargs.pop("radius")
-        kwargs["y"] = kwargs.pop("theta")
-
-
 def glyph_method[F: Callable[..., Any]](glyphclass: Any, *, preprocess: GlyphPreprocessor | None = None) -> Callable[[F], F]:
     ''' Replace a method with one that creates a renderer for ``glyphclass``.
 

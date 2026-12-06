@@ -1,4 +1,4 @@
-from typing import Any, Unpack
+from typing import Unpack
 
 from .._specs import AngleArg, FloatArg, MarkerArg, NumberArg, PositionArg, SizeArg, StringArg
 from ..models.coordinates import PolarMapping, PolarSubplot
@@ -7,7 +7,17 @@ from ..models.plots import Plot, PlotInit, PolarPlot
 from ..models.ranges import FactorRange, Range1d
 from ..models.renderers import GlyphRenderer
 from ._figure import BaseFigureOptions
-from .glyph_api_types import ScatterArgs, TextArgs, LineArgs, PatchArgs, MultiLineArgs, GlyphArgs, LineVisuals, FillVisuals, HatchVisuals
+from .glyph_api_types import (
+    FillVisuals,
+    GlyphArgs,
+    HatchVisuals,
+    LineArgs,
+    LineVisuals,
+    MultiLineArgs,
+    PatchArgs,
+    ScatterArgs,
+    TextArgs,
+)
 
 class PolarScatterArgs(ScatterArgs, total=False):
     x: NumberArg
@@ -34,10 +44,14 @@ class PolarTextArgs(TextArgs, total=False):
     y_offset: FloatArg
 
 class PolarLineArgs(LineArgs, total=False):
+    x: NumberArg
+    y: NumberArg
     radius: NumberArg
     theta: NumberArg
 
 class PolarPatchArgs(PatchArgs, total=False):
+    x: NumberArg
+    y: NumberArg
     radius: NumberArg
     theta: NumberArg
 
@@ -46,13 +60,13 @@ class PolarSectorArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total=F
 
 class PolarGlyphAPI:
     def __init__(self, plot: Plot, coordinates: PolarSubplot) -> None: ...
-    def scatter(self, *args: Any, **kwargs: Unpack[PolarScatterArgs]) -> GlyphRenderer[Scatter]: ...
-    def text(self, *args: Any, **kwargs: Unpack[PolarTextArgs]) -> GlyphRenderer[Text]: ...
-    def line(self, *args: Any, **kwargs: Unpack[PolarLineArgs]) -> GlyphRenderer[Line]: ...
-    def patch(self, *args: Any, **kwargs: Unpack[PolarPatchArgs]) -> GlyphRenderer[Patch]: ...
-    def multi_line(self, xs: Any = ..., ys: Any = ..., **kwargs: Unpack[MultiLineArgs]) -> GlyphRenderer[MultiLine]: ...
+    def scatter(self, *args: NumberArg, **kwargs: Unpack[PolarScatterArgs]) -> GlyphRenderer[Scatter]: ...
+    def text(self, *args: object, **kwargs: Unpack[PolarTextArgs]) -> GlyphRenderer[Text]: ...
+    def line(self, *args: object, **kwargs: Unpack[PolarLineArgs]) -> GlyphRenderer[Line]: ...
+    def patch(self, *args: object, **kwargs: Unpack[PolarPatchArgs]) -> GlyphRenderer[Patch]: ...
+    def multi_line(self, xs: object = ..., ys: object = ..., **kwargs: Unpack[MultiLineArgs]) -> GlyphRenderer[MultiLine]: ...
     def polar_sector(self, inner_radius: NumberArg = ..., outer_radius: NumberArg = ...,
-                     start_theta: NumberArg = ..., end_theta: NumberArg = ...,
+                     start_angle: NumberArg = ..., end_angle: NumberArg = ...,
                      **kwargs: Unpack[PolarSectorArgs]) -> GlyphRenderer[PolarSector]: ...
     @property
     def plot(self) -> Plot: ...

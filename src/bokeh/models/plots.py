@@ -73,13 +73,23 @@ from ..core.validation.errors import (
 )
 from ..core.validation.warnings import MISSING_RENDERERS
 from ..model import Model
-from .annotations import Annotation, Legend, Title
+from .annotations import Annotation, Label, LabelSet, Legend, Title
 from .axes import AngularAxis, Axis, PolarAxis, RadialAxis
-from .coordinates import CartesianMapping, CoordinateContext, PlotMapping, PolarMapping, mapping_json_guard, mapping_theme_guard, polar_range_error
+from .coordinates import (
+    CartesianMapping,
+    CoordinateContext,
+    PlotMapping,
+    PolarMapping,
+    PolarSubplot,
+    mapping_json_guard,
+    mapping_theme_guard,
+    polar_range_error,
+)
 from .dom import HTML
 from .glyph import Glyph
 from .grids import Grid, PolarGrid
 from .layouts import GridCommon, LayoutDOM
+from .nodes import Coordinate
 from .ranges import (
     DataRange1d,
     FactorRange,
@@ -168,6 +178,17 @@ class Plot(LayoutDOM):
                 yield renderer
             if isinstance(renderer, CompositeRenderer):
                 pending.extend(renderer.renderers)
+
+    @error(INVALID_PROPERTY_VALUE)
+    def _check_coordinate_labels(self) -> str | None:
+        for renderer in self._iter_renderers():
+            polar = isinstance(renderer.coordinates, PolarSubplot) or (renderer.coordinates is None and isinstance(self, PolarPlot))
+            if polar and isinstance(renderer, (Label, LabelSet)):
+                if (renderer.x_units == "data") != (renderer.y_units == "data"):
+                    return "Polar labels require both x_units and y_units to be data, or neither"
+                if isinstance(renderer, Label) and renderer.x_units == "data" and (isinstance(renderer.x, Coordinate) or isinstance(renderer.y, Coordinate)):
+                    return "Polar data labels require numeric radius and angle positions"
+        return None
 
     def apply_theme(self, property_values: dict[str, Any]) -> None:
         mapping_theme_guard(property_values, "Plot")
