@@ -320,13 +320,15 @@ export class NodesAndAdjacentNodes extends GraphHitTestPolicy {
     const adjacent_nodes = []
     const selected_nodes = []
     for (let i = 0, n = start.length; i < n; i++) {
-      if (contains(selected_node_indices, start[i])) {
-        adjacent_nodes.push(end[i])
-        selected_nodes.push(start[i])
+      const start_i = start[i]
+      const end_i = end[i]
+      if (contains(selected_node_indices, start_i)) {
+        adjacent_nodes.push(end_i)
+        selected_nodes.push(start_i)
       }
-      if (contains(selected_node_indices, end[i])) {
-        adjacent_nodes.push(start[i])
-        selected_nodes.push(end[i])
+      if (contains(selected_node_indices, end_i)) {
+        adjacent_nodes.push(start_i)
+        selected_nodes.push(end_i)
       }
     }
     for (let i = 0, n = selected_nodes.length; i < n; i++) {

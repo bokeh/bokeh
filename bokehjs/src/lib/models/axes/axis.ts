@@ -803,11 +803,13 @@ export abstract class AxisView extends GuideRendererView {
 
     const ticks: TickGeometry = {positions: [], coords: []}
     for (let i = 0, n = sxs.length; i < n; i++) {
-      const sx0 = round(sxs[i] + nxout)
-      const sy0 = round(sys[i] + nyout)
-      const sx1 = round(sxs[i] + nxin)
-      const sy1 = round(sys[i] + nyin)
-      ticks.positions.push(this.dimension == 0 ? sxs[i] : sys[i])
+      const sx = sxs[i]
+      const sy = sys[i]
+      const sx0 = round(sx + nxout)
+      const sy0 = round(sy + nyout)
+      const sx1 = round(sx + nxin)
+      const sy1 = round(sy + nyin)
+      ticks.positions.push(this.dimension == 0 ? sx : sy)
       ticks.coords.push([sx0, sy0, sx1, sy1])
     }
 
@@ -1250,18 +1252,20 @@ export abstract class AxisView extends GuideRendererView {
     const [range_min, range_max] = [range.min, range.max]
 
     for (let ii = 0, n = majors.length; ii < n; ii++) {
-      if (majors[ii] < range_min || majors[ii] > range_max) {
+      const major = majors[ii]
+      if (major < range_min || major > range_max) {
         continue
       }
-      coords[i].push(majors[ii])
+      coords[i].push(major)
       coords[j].push(this.loc)
     }
 
     for (let ii = 0, n = minors.length; ii < n; ii++) {
-      if (minors[ii] < range_min || minors[ii] > range_max) {
+      const minor = minors[ii]
+      if (minor < range_min || minor > range_max) {
         continue
       }
-      minor_coords[i].push(minors[ii])
+      minor_coords[i].push(minor)
       minor_coords[j].push(this.loc)
     }
 

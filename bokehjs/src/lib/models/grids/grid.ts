@@ -304,7 +304,8 @@ export class GridView extends GuideRendererView {
     }
 
     for (let ii = 0, n_ii = ticks.length; ii < n_ii; ii++) {
-      if ((ticks[ii] == min || ticks[ii] == max) && exclude_ends) {
+      const tick = ticks[ii]
+      if ((tick == min || tick == max) && exclude_ends) {
         continue
       }
       const dim_i: number[] = []
@@ -312,7 +313,7 @@ export class GridView extends GuideRendererView {
       const N = 2
       for (let n = 0; n < N; n++) {
         const loc = cmin + (cmax-cmin)/(N-1)*n
-        dim_i.push(ticks[ii])
+        dim_i.push(tick)
         dim_j.push(loc)
       }
       coords[i].push(dim_i)

@@ -58,10 +58,12 @@ export class ContourColorBarView extends BaseColorBarView {
       ctx.save()
       for (let i = 0; i < nfill; i++) {
         ctx.beginPath()
+        const level = scaled_levels[i]
+        const size = scaled_levels[i+1] - level
         if (vertical) {
-          ctx.rect(bbox.left, scaled_levels[i], bbox.width, scaled_levels[i+1] - scaled_levels[i])
+          ctx.rect(bbox.left, level, bbox.width, size)
         } else {
-          ctx.rect(scaled_levels[i], bbox.top, scaled_levels[i+1] - scaled_levels[i], bbox.height)
+          ctx.rect(level, bbox.top, size, bbox.height)
         }
         multi_polygons.visuals.fill.apply(ctx, i)
         multi_polygons.visuals.hatch.apply(ctx, i)
@@ -76,12 +78,13 @@ export class ContourColorBarView extends BaseColorBarView {
       ctx.save()
       for (let i = 0; i < nline; i++) {
         ctx.beginPath()
+        const level = scaled_levels[i]
         if (vertical) {
-          ctx.moveTo(bbox.left, scaled_levels[i])
-          ctx.lineTo(bbox.right, scaled_levels[i])
+          ctx.moveTo(bbox.left, level)
+          ctx.lineTo(bbox.right, level)
         } else {
-          ctx.moveTo(scaled_levels[i], bbox.bottom)
-          ctx.lineTo(scaled_levels[i], bbox.top)
+          ctx.moveTo(level, bbox.bottom)
+          ctx.lineTo(level, bbox.top)
         }
         multi_line.visuals.line.set_vectorize(ctx, i)
         ctx.stroke()

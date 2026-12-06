@@ -471,11 +471,13 @@ export class LegendView extends AnnotationView {
         let extra_patterns = ""
         for (let index = 0, n = dash.length; index < n; index++) {
           if (index !== 0 && index % 2 === 0) {
+            const length = dash[index]
+            const offset = sum(dash.slice(0, index))
             extra_patterns += `,
-            linear-gradient(to right, ${color} ${dash[index]}px, transparent ${dash[index]}px) ${sum(dash.slice(0, index))}px top/var(--border-line-full-length) ${width}px repeat-x,
-            linear-gradient(to right, ${color} ${dash[index]}px, transparent ${dash[index]}px) ${sum(dash.slice(0, index))}px bottom/var(--border-line-full-length) ${width}px repeat-x,
-            linear-gradient(to bottom, ${color} ${dash[index]}px, transparent ${dash[index]}px) right ${sum(dash.slice(0, index))}px/${width}px var(--border-line-full-length) repeat-y,
-            linear-gradient(to bottom, ${color} ${dash[index]}px, transparent ${dash[index]}px) left ${sum(dash.slice(0, index))}px/${width}px var(--border-line-full-length) repeat-y`
+            linear-gradient(to right, ${color} ${length}px, transparent ${length}px) ${offset}px top/var(--border-line-full-length) ${width}px repeat-x,
+            linear-gradient(to right, ${color} ${length}px, transparent ${length}px) ${offset}px bottom/var(--border-line-full-length) ${width}px repeat-x,
+            linear-gradient(to bottom, ${color} ${length}px, transparent ${length}px) right ${offset}px/${width}px var(--border-line-full-length) repeat-y,
+            linear-gradient(to bottom, ${color} ${length}px, transparent ${length}px) left ${offset}px/${width}px var(--border-line-full-length) repeat-y`
           }
         }
 
