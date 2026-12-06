@@ -9,6 +9,7 @@ import {keys} from "@bokehjs/core/util/object"
 import {Selection} from "@bokehjs/models/selections/selection"
 import {ColumnDataSource} from "@bokehjs/models/sources/column_data_source"
 import {Int32NDArray, Float32NDArray, Float64NDArray, ObjectNDArray, ndarray} from "@bokehjs/core/util/ndarray"
+import {sorted} from "@bokehjs/core/util/array"
 
 describe("column_data_source module", () => {
 
@@ -132,7 +133,7 @@ describe("column_data_source module", () => {
     })
 
     it("should return all columns", () => {
-      expect((r.columns()).sort()).to.be.equal(["bar", "foo"])
+      expect(sorted(r.columns())).to.be.equal(["bar", "foo"])
     })
   })
 

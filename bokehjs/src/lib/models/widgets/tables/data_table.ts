@@ -10,7 +10,7 @@ import type {Arrayable} from "core/types"
 import {dict} from "core/util/object"
 import {unique_id} from "core/util/string"
 import {isString, isNumber} from "core/util/types"
-import {some, range} from "core/util/array"
+import {some, range, sort, sorted} from "core/util/array"
 import {filter} from "core/util/arrayable"
 import {is_NDArray} from "core/util/ndarray"
 import type {DOMBoxSizing} from "../../layouts/layout_dom"
@@ -333,7 +333,7 @@ export class DataTableView extends WidgetView {
         permuted_indices.push(pos)
       }
     }
-    permuted_indices.sort((a, b) => a - b)
+    sort(permuted_indices)
 
     this._in_selection_update = true
     try {
@@ -489,7 +489,7 @@ export class DataTableView extends WidgetView {
         const in_view_selected_indices = args.rows.map((i: number) => this.data.index[i])
         const visible_indices = new Set(this.data.index)
         const hidden_selected_indices = filter(this.model.source.selected.indices, (i) => !visible_indices.has(i))
-        this.model.source.selected.indices = [...in_view_selected_indices, ...hidden_selected_indices].sort((a, b) => a - b)
+        this.model.source.selected.indices = sorted([...in_view_selected_indices, ...hidden_selected_indices])
       })
 
       this.updateSelection()
@@ -526,7 +526,7 @@ export class DataTableView extends WidgetView {
   }
 
   get_selected_rows(): number[] {
-    return this.grid.getSelectedRows().sort((a, b) => a - b)
+    return sorted(this.grid.getSelectedRows())
   }
 }
 

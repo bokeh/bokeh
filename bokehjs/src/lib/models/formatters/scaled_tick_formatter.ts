@@ -11,6 +11,7 @@ import {MathText, TeX} from "../text/math_text"
 import {parse_delimited_string} from "../text/utils"
 import type {Dict} from "core/types"
 import type * as p from "core/properties"
+import {sorted} from "core/util/array"
 
 const {abs, max, round} = Math
 
@@ -345,7 +346,7 @@ export class ScaledTickFormatter extends TickFormatter {
   }
 
   protected tolerance(values: number[], opts: TickFormatter.Context): number {
-    const finite = values.filter((value) => Number.isFinite(value)).sort((a, b) => a - b)
+    const finite = sorted(values.filter((value) => Number.isFinite(value)))
     let magnitude = 1
     let spacing = 0
     for (let i = 0, n = finite.length; i < n; i++) {

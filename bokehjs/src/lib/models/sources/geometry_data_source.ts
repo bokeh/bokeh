@@ -13,7 +13,7 @@ import {construct} from "core/has_props"
 import type {HasProps, HasPropsClass, ModelAttrs} from "core/has_props"
 import type {Kind} from "core/kinds"
 import type {Arrayable, Attrs, Data, PlainObject} from "core/types"
-import {zip} from "core/util/array"
+import {zip, sorted} from "core/util/array"
 import {is_equal} from "core/util/eq"
 import {is_NDArray, to_nested_array, get_array_item} from "core/util/ndarray"
 import {dict, entries, keys} from "core/util/object"
@@ -554,7 +554,7 @@ export class GeometryDataSource extends IndexedDataSource {
     const incoming_fields = new Set(keys(incoming.data))
     const missing = [...existing_fields].filter((field) => !incoming_fields.has(field))
     if (missing.length != 0 && incoming.geometries.length != 0) {
-      throw new Error(`must stream updates to all existing attributes (missing: ${missing.sort().join(", ")})`)
+      throw new Error(`must stream updates to all existing attributes (missing: ${sorted(missing).join(", ")})`)
     }
 
     const geometries = rollover == 0 ? [] : stream_to_column(this.geometries, incoming.geometries, rollover)
@@ -590,7 +590,7 @@ export class GeometryDataSource extends IndexedDataSource {
     const valid_fields = new Set(["geometry", ...keys(this.data)])
     const extra = keys(patches).filter((field) => !valid_fields.has(field))
     if (extra.length != 0) {
-      throw new Error(`can only patch existing geometry fields (extra: ${extra.sort().join(", ")})`)
+      throw new Error(`can only patch existing geometry fields (extra: ${sorted(extra).join(", ")})`)
     }
 
     return Object.fromEntries(

@@ -10,6 +10,7 @@ import {Deserializer} from "core/serialization/deserializer"
 import {Kind, Arrayable, Int, Mapping} from "core/kinds"
 import {isArrayable, isNumber, isObject, isArray} from "core/util/types"
 import type {OpaqueIndices, OpaqueMultiIndices} from "./selection"
+import {sort} from "core/util/array"
 
 const {ceil, clz32} = Math
 
@@ -69,7 +70,7 @@ export function normalize_indices(values: unknown): number[] {
   }
   const result = Array.from(values) as number[]
   if (!increasing) {
-    result.sort((a, b) => a - b)
+    sort(result)
     let n = 0
     for (const value of result) {
       if (n == 0 || value != result[n - 1]) {

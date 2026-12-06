@@ -14,6 +14,7 @@ import {Stack} from "@bokehjs/models/expressions/stack"
 import {dict} from "@bokehjs/core/util/object"
 import {Document} from "@bokehjs/document"
 import {ModelChangedEvent} from "@bokehjs/document/events"
+import {sorted} from "@bokehjs/core/util/array"
 
 function source(): RecordDataSource {
   return RecordDataSource.create({
@@ -256,7 +257,7 @@ describe("IndexedDataSource", () => {
     const plot = fig([300, 300])
     plot.scatter({source: records, x: {field: "x"}, y: {field: "y"}})
     await display(plot)
-    expect([...new Set(get_field.args.map(([name]) => name))].sort()).to.be.equal(["x", "y"])
+    expect(sorted(new Set(get_field.args.map(([name]) => name)))).to.be.equal(["x", "y"])
   })
 
   it("should remove tooltip views and inspection subscriptions when tooltips are disabled", async () => {
