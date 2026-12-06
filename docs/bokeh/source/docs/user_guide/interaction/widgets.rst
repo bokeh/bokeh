@@ -370,6 +370,30 @@ the configuration to set the initial color scheme or to react to its changes:
 .. bokeh-plot:: __REPO__/examples/interaction/widgets/light_dark.py
     :source-position: below
 
+The widget can use one of the following controls, selected with the ``control``
+property:
+
+* ``"switch"`` (the default), a switch with three positions,
+* ``"toggle"``, a single button showing the current color scheme, which
+  advances to the next one when clicked,
+* ``"button_group"``, a group of three buttons, one per color scheme, with the
+  current one selected,
+* ``"dropdown"``, a button showing the current color scheme, which opens a list
+  of color schemes to choose from.
+
+All widgets of a document display and change the same color scheme, so they are
+always in sync:
+
+.. bokeh-plot:: __REPO__/examples/interaction/widgets/light_dark_controls.py
+    :source-position: below
+
+Each color scheme is represented by an icon and a label, configured with
+``light_icon``, ``dark_icon``, ``system_icon`` and ``light_label``,
+``dark_label``, ``system_label``. Use ``show_icons`` and ``show_labels`` to
+choose which of them are displayed. By default (``"auto"``), icons are shown by
+all controls, and labels only by ``"dropdown"``. Labels that aren't displayed
+are still used as tooltips and accessible names of color schemes.
+
 More information can be found in the reference guide entry for |LightDark|.
 
 .. _ug_interaction_widgets_examples_markdown:
