@@ -481,4 +481,117 @@ describe("Attached labels", () => {
     await view.ready
     expect(render()).to.be.equal([])
   })
+
+  it("offsets labels perpendicular to the displayed baseline across reversed paths, vertical baselines, and screen orientation", async () => {
+    const plot = fig([360, 260], {
+      min_border: 0, x_axis_type: null, y_axis_type: null,
+      x_range: Range1d.create({start: 0, end: 10}), y_range: Range1d.create({start: 0, end: 10}),
+    })
+    const segments = plot.segment(
+      [1, 5, 1, 5, 7, 7],
+      [2, 4, 6, 8, 2, 8],
+      [5, 1, 5, 1, 7, 7],
+      [4, 2, 8, 6, 8, 2],
+    )
+    const labels = segments.add_labels({value: "L"}, {
+      at: "middle", orientation: "path", keep_upright: true, baseline_offset: 12,
+    })
+
+    using paint = restorable(sinon.stub(TextBox.prototype, "paint"))
+    const {view} = await display(plot)
+    const render = () => {
+      paint.resetHistory()
+      view.export("png")
+      return paint.thisValues as TextBox[]
+    }
+
+    const boxes = render()
+    expect(boxes.length).to.be.equal(6)
+    // Forward and reversed tilted arrows keep the exact same displayed baseline side (above text).
+    expect(boxes[0].position.sx).to.be.similar(boxes[1].position.sx, 1e-6)
+    expect(boxes[0].position.sy).to.be.similar(boxes[1].position.sy, 1e-6)
+    expect(boxes[0].angle).to.be.similar(boxes[1].angle, 1e-9)
+    const glyph = view.owner.get_one(segments).glyph
+    const forward_anchor = resolve_anchor(glyph, 0, 0.5)!
+    expect(boxes[0].position.sy < forward_anchor.y).to.be.true
+
+    // Vertical upward (row 4, angle=-PI/2) shifts left (-x); vertical downward (row 5, angle=+PI/2) shifts right (+x).
+    const up_anchor = resolve_anchor(glyph, 4, 0.5)!
+    const down_anchor = resolve_anchor(glyph, 5, 0.5)!
+    expect(boxes[4].angle).to.be.similar(-PI/2, 1e-9)
+    expect(boxes[4].position.sx).to.be.similar(up_anchor.x - 12, 1e-6)
+    expect(boxes[4].position.sy).to.be.similar(up_anchor.y, 1e-6)
+    expect(boxes[5].angle).to.be.similar(PI/2, 1e-9)
+    expect(boxes[5].position.sx).to.be.similar(down_anchor.x + 12, 1e-6)
+    expect(boxes[5].position.sy).to.be.similar(down_anchor.y, 1e-6)
+
+    // With keep_upright=false on reversed left-pointing arrow, baseline_offset stays above the flipped text baseline.
+    labels.keep_upright = false
+    await view.ready
+    const unflipped = render()
+    expect(unflipped[1].position.sy > resolve_anchor(glyph, 1, 0.5)!.y).to.be.true
+    expect(unflipped[1].position.sy).to.not.be.similar(unflipped[0].position.sy, 1)
+
+    // orientation="screen" offsets straight up above horizontal baseline while normal_offset stays directed-path.
+    labels.keep_upright = true
+    labels.orientation = "screen"
+    labels.normal_offset = 10
+    await view.ready
+    const screen_boxes = render()
+    const a1 = resolve_anchor(glyph, 1, 0.5)!
+    expect(screen_boxes[1].angle).to.be.equal(0)
+    expect(screen_boxes[1].position.sx).to.be.similar(a1.x + 10*sin(a1.angle!), 1e-6)
+    expect(screen_boxes[1].position.sy).to.be.similar(a1.y - 10*cos(a1.angle!) - 12, 1e-6)
+
+    // Field-backed orientation and baseline_offset handle mixed per-row screen/path modes.
+    const ds = ColumnDataSource.create({data: {
+      x0: [1, 5], y0: [2, 4], x1: [5, 1], y1: [4, 2],
+      dir: ["path", "screen"], boff: [15, -8],
+    }})
+    const mixed = plot.segment({field: "x0"}, {field: "y0"}, {field: "x1"}, {field: "y1"}, {source: ds})
+    mixed.add_labels({value: "M"}, {
+      at: "middle", orientation: {field: "dir"}, baseline_offset: {field: "boff"},
+    })
+    await view.ready
+    const all_boxes = render()
+    const mixed_boxes = all_boxes.filter((box) => box.text == "M")
+    const mglyph = view.owner.get_one(mixed).glyph
+    const m0 = resolve_anchor(mglyph, 0, 0.5)!
+    const m1 = resolve_anchor(mglyph, 1, 0.5)!
+    const ma0 = upright_angle(m0.angle!)
+    expect(mixed_boxes[0].position.sx).to.be.similar(m0.x + 15*sin(ma0), 1e-6)
+    expect(mixed_boxes[0].position.sy).to.be.similar(m0.y - 15*cos(ma0), 1e-6)
+    expect(mixed_boxes[1].position.sx).to.be.similar(m1.x, 1e-6)
+    expect(mixed_boxes[1].position.sy).to.be.similar(m1.y + 8, 1e-6)
+  })
+
+  it("supports baseline_offset on scatter glyphs and in data units on unequal/reversed scales", async () => {
+    const plot = fig([360, 240], {
+      min_border: 0, x_axis_type: null, y_axis_type: null,
+      x_range: Range1d.create({start: 0, end: 10}), y_range: Range1d.create({start: 10, end: 0}),
+    })
+    const points = plot.scatter([5], [5])
+    points.add_labels({value: "pt"}, {
+      baseline_offset: {value: 2, units: "data"},
+    })
+    const segs = plot.segment([7, 3], [7, 3], [3, 7], [3, 7])
+    segs.add_labels({value: "seg"}, {
+      at: "middle", orientation: "path",
+      baseline_offset: {value: 2, units: "data"},
+    })
+
+    using paint = restorable(sinon.stub(TextBox.prototype, "paint"))
+    const {view} = await display(plot)
+    paint.resetHistory()
+    view.export("png")
+    const boxes = paint.thisValues as TextBox[]
+    expect(boxes.length).to.be.equal(3)
+    // On scatter (horizontal baseline), positive baseline_offset shifts up on screen (lower y on reversed axis).
+    expect(boxes[0].position.sx).to.be.equal(view.frame.x_scale.compute(5))
+    expect(boxes[0].position.sy).to.be.similar(view.frame.y_scale.compute(3), 1e-6)
+    // Reversed segments in data units produce the exact same final position.
+    expect(boxes[1].position.sx).to.be.similar(boxes[2].position.sx, 1e-6)
+    expect(boxes[1].position.sy).to.be.similar(boxes[2].position.sy, 1e-6)
+    expect(boxes[1].position.sy < view.frame.y_scale.compute(5)).to.be.true
+  })
 })

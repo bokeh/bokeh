@@ -32,6 +32,7 @@ spans.add_labels("name")  # mypy: misc; pyright: reportAttributeAccessIssue
 points.add_labels("name", at="typo")  # mypy: arg-type; pyright: reportArgumentType
 bars.add_labels("name", text_colour="navy")  # mypy: call-arg | pyright: reportCallIssue
 bars.add_labels("name", padding=object())  # mypy: arg-type | pyright: reportArgumentType
+bars.add_labels("name", baseline_offset=object())  # mypy: arg-type | pyright: reportArgumentType
 
 def unsupported_union(renderer: GlyphRenderer[HBar | HSpan]) -> None:
     renderer.add_labels("name")  # mypy: misc; pyright: reportAttributeAccessIssue
@@ -46,5 +47,7 @@ assert_type(GraphRenderer().add_edge_labels("weight", at=0.75, normal_offset="ga
 
 assert_type(curves.add_labels("weight", normal_offset=18), AttachedLabels)
 assert_type(curves.add_labels("weight", normal_offset=value(-2, units="data"), x_offset_units="data"), AttachedLabels)
+assert_type(curves.add_labels("weight", baseline_offset=14), AttachedLabels)
+assert_type(curves.add_labels("weight", baseline_offset=value(4, units="data"), baseline_offset_units="data"), AttachedLabels)
 
 assert_type(GraphRenderer().add_node_labels("name", rows=[0], y_offset=18, text_color="navy"), AttachedLabels)
