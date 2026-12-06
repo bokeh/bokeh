@@ -6,7 +6,7 @@ import type * as p from "core/properties"
 import type {Arrayable, ArrayableOf, Color, uint32} from "core/types"
 import {RGBAArray} from "core/types"
 import {min} from "core/util/arrayable"
-import {assert} from "core/util/assert"
+import {AssertionError} from "core/util/assert"
 import {byte, decode_rgba, encode_rgba} from "core/util/color"
 
 const {max} = Math
@@ -116,7 +116,9 @@ export class WeightedStackColorMapper extends StackColorMapper {
     const n = values.length
     const ncolor = palette.length
     const nstack = data.length / n
-    assert(nstack == ncolor, `Expected ${nstack} not ${ncolor} colors in palette`)
+    if (nstack != ncolor) {
+      throw new AssertionError(`Expected ${nstack} not ${ncolor} colors in palette`)
+    }
 
     // Color mixing is performed separately on each RGBA component, decode them just once
     const palette_as_rgba = new RGBAArray(ncolor*4)
