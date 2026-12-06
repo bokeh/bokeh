@@ -1,21 +1,21 @@
 @import "../_mixins.less";
 
-// Content of a button showing an icon and/or a label.
-.icon-label(@icon, @label) {
-  display: inline-flex;
+// Content of an element showing an icon (`.bk-icon`) and/or a label
+// (`.bk-label`) in a row. The element has to be a flex container, i.e.
+// its `display` is left to the user of this mixin.
+.icon-label() {
   flex-direction: row;
   align-items: center;
-  justify-content: center;
   gap: 0.5em;
 
-  & > @{icon} {
+  & > .bk-icon {
     flex-shrink: 0;
     width: 1.2em;
     height: 1.2em;
     .icon-mask-base(currentColor);
   }
 
-  & > @{label} {
+  & > .bk-label {
     white-space: nowrap;
   }
 }

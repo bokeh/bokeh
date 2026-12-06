@@ -15,7 +15,8 @@
 }
 
 .bk-value {
-  .icon-label(~".bk-icon", ~".bk-label");
+  display: inline-flex;
+  .icon-label();
 }
 
 .bk-chevron {
@@ -31,10 +32,9 @@
 }
 
 .bk-option {
-  .icon-label(~".bk-icon", ~".bk-label");
-  // fill the whole width of the list (the mixin makes it inline)
+  // fill the whole width of the list
   display: flex;
-  justify-content: flex-start;
+  .icon-label();
   padding: var(--padding-vertical) var(--padding-horizontal);
 
   &.bk-highlighted {
