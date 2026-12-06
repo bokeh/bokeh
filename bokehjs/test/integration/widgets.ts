@@ -4,6 +4,7 @@ import {expect, expect_not_null} from "#framework/assertions"
 
 import {range} from "@bokehjs/core/util/array"
 import {paint} from "@bokehjs/core/util/defer"
+import {color_schemes} from "@bokehjs/core/util/color_scheme"
 import {ButtonType} from "@bokehjs/core/enums"
 import type {ColorScheme} from "@bokehjs/core/enums"
 import type {Color} from "@bokehjs/core/types"
@@ -979,7 +980,7 @@ describe("Widgets", () => {
     }
 
     describe("with control=toggle", () => {
-      for (const color_scheme of ["light", "dark", "system"] as const) {
+      for (const color_scheme of color_schemes) {
         it(`and color_scheme=${color_scheme}`, async () => {
           const toggles = [
             LightDark.create({control: "toggle"}),
@@ -996,7 +997,7 @@ describe("Widgets", () => {
     })
 
     describe("with control=button_group", () => {
-      for (const color_scheme of ["light", "dark", "system"] as const) {
+      for (const color_scheme of color_schemes) {
         it(`and color_scheme=${color_scheme}`, async () => {
           const groups = [
             LightDark.create({control: "button_group"}),
@@ -1013,7 +1014,7 @@ describe("Widgets", () => {
     })
 
     describe("with control=dropdown", () => {
-      for (const color_scheme of ["light", "dark", "system"] as const) {
+      for (const color_scheme of color_schemes) {
         it(`and color_scheme=${color_scheme}`, async () => {
           const dropdowns = [
             LightDark.create({control: "dropdown"}),

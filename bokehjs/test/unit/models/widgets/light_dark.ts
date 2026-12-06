@@ -7,6 +7,7 @@ import {Row} from "@bokehjs/models/layouts"
 import {Document} from "@bokehjs/document"
 import type {ColorScheme} from "@bokehjs/core/enums"
 import {paint} from "@bokehjs/core/util/defer"
+import {color_schemes} from "@bokehjs/core/util/color_scheme"
 import * as switch_css from "@bokehjs/styles/widgets/switch.css"
 import * as buttons_css from "@bokehjs/styles/buttons.css"
 import * as toggle_css from "@bokehjs/styles/ui/toggle.css"
@@ -64,7 +65,7 @@ describe("LightDark", () => {
     }
 
     it("should display the document's color scheme", async () => {
-      for (const color_scheme of ["light", "dark", "system"] as const) {
+      for (const color_scheme of color_schemes) {
         const {view} = await render({control: "switch"}, color_scheme)
         expect(view.scheme).to.be.equal(color_scheme)
         expect(state(view)).to.be.equal(color_scheme)
