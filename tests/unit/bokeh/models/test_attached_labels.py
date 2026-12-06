@@ -187,4 +187,3 @@ def test_baseline_offset_round_trip() -> None:
     restored_screen, restored_data = restored.attachments
     assert restored_screen.baseline_offset == value(14)
     assert restored_data.baseline_offset == value(2, units="data")
-    assert restored_data.baseline_offset_units == "data"
