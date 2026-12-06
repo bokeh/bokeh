@@ -556,7 +556,13 @@ const type_queries = {
  * `DataModel`, a model class in the same module, or if it has any model
  * specific features (e.g. `declare properties` or `this.define()`).
  *
- * This rule isn't fixable.
+ * Additionally, in `this.define()`, `this.internal()` and `this.override()`:
+ *
+ *   - calls that don't define anything are disallowed, e.g. `this.define({})`,
+ *   - kinds must be used if requested, i.e. `this.define({...})` instead of
+ *     `this.define(() => ({...}))` or `this.define(({}) => ({...}))` (fixable),
+ *   - requested kinds must be sorted, e.g. `({Bool, Float, Str}) => ...`,
+ *     also when destructured from a named parameter (fixable).
  */
 const model_structure = {
   meta: {
@@ -574,7 +580,11 @@ const model_structure = {
       view_type: "Model `{{name}}` sets `default_view = {{view}}`, so it requires `declare __view_type__: {{view}}`.",
       view_model: "View `{{view}}` of model `{{name}}` requires `declare model: {{name}}`.",
       type_arg: "`this.{{method}}<{{actual}}>()` in model `{{name}}` must refer to `{{name}}.{{member}}`.",
+      empty: "`this.{{method}}()` in model `{{name}}` doesn't define anything. Remove it.",
+      no_kinds: "`this.{{method}}()` in model `{{name}}` doesn't use kinds. Pass an object instead, i.e. `this.{{method}}({...})`.",
+      kinds_order: "Kinds in `this.{{method}}()` in model `{{name}}` must be sorted, i.e. `{{expected}}`.",
     },
+    fixable: "code",
     schema: [],
   },
   create(context) {
@@ -634,6 +644,76 @@ const model_structure = {
     }
 
     const type_text = (node) => context.sourceCode.getText(node)
+
+    const {sourceCode} = context
+    const compare_names = (a, b) => a.localeCompare(b, "en", {sensitivity: "base"})
+
+    // The object of definitions, either passed directly or returned from `(kinds) => ({...})`.
+    const definitions = (arg) => {
+      if (arg?.type == "ObjectExpression") {
+        return arg
+      }
+      if (arg?.type == "ArrowFunctionExpression" && arg.body.type == "ObjectExpression") {
+        return arg.body
+      }
+      return null
+    }
+
+    // Destructuring patterns of kinds, i.e. `({A, B}) => ...` or `(kinds) => { const {A, B} = kinds; ... }`.
+    const kinds_patterns = (fn) => {
+      const [param] = fn.params
+      if (param?.type == "ObjectPattern") {
+        return [param]
+      }
+      if (param?.type == "Identifier" && fn.body.type == "BlockStatement") {
+        return fn.body.body
+          .filter((stmt) => stmt.type == "VariableDeclaration")
+          .flatMap((stmt) => stmt.declarations)
+          .filter((decl) => decl.id.type == "ObjectPattern" && decl.init?.type == "Identifier" && decl.init.name == param.name)
+          .map((decl) => decl.id)
+      }
+      return []
+    }
+
+    const check_definitions = (call, report) => {
+      const method = call.callee.property.name
+      if (method == "mixins") {
+        return
+      }
+      const [arg] = call.arguments
+      const defs = definitions(arg)
+      if (defs != null && defs.properties.length == 0) {
+        report(call, "empty", {method})
+        return
+      }
+      if (arg?.type != "ArrowFunctionExpression") {
+        return
+      }
+      const [param] = arg.params
+      if (param == null || (param.type == "ObjectPattern" && param.properties.length == 0)) {
+        const fix = arg.body.type == "ObjectExpression" ? (fixer) => fixer.replaceText(arg, sourceCode.getText(arg.body)) : null
+        report(param ?? arg, "no_kinds", {method}, fix)
+        return
+      }
+      for (const pattern of kinds_patterns(arg)) {
+        const {properties} = pattern
+        const names = properties.map((prop) => prop.type == "Property" && !prop.computed ? (prop.key.name ?? prop.key.value) : null)
+        if (names.includes(null) || names.length < 2) {
+          continue
+        }
+        const sorted = [...names].sort(compare_names)
+        if (names.every((name, i) => name == sorted[i])) {
+          continue
+        }
+        const first = properties.at(0)
+        const last = properties.at(-1)
+        const range = [first.range[0], last.range[1]]
+        const text = sourceCode.text.slice(...range)
+        const simple = properties.every((prop) => prop.shorthand) && !text.includes("\n") && sourceCode.getCommentsInside(pattern).length == 0
+        const fix = simple ? (fixer) => fixer.replaceTextRange(range, sorted.join(", ")) : null
+        report(pattern, "kinds_order", {method, expected: `{${sorted.join(", ")}}`}, fix)
+      }
+    }
 
     return {
       Program(program) {
@@ -717,7 +797,7 @@ const model_structure = {
             continue
           }
 
-          const report = (node, messageId, data = {}) => context.report({node, messageId, data: {name, base, ...data}})
+          const report = (node, messageId, data = {}, fix = null) => context.report({node, messageId, data: {name, base, ...data}, fix})
 
           // namespace
           const ns = namespaces.get(name)
@@ -793,6 +873,7 @@ const model_structure = {
                 report(arg, "type_arg", {method: call.callee.property.name, actual: type_text(arg), member: match[2]})
               }
             }
+            check_definitions(call, report)
           }
 
           // default_view and __view_type__
