@@ -527,10 +527,12 @@ API changes
   ``light_icon``, ``dark_icon`` and ``system_icon``, and their visibility with
   ``show_icons``. Labels of color schemes can be shown with ``show_labels``
   and configured with ``light_label``, ``dark_label`` and ``system_label``.
-  The control used is selected with ``control``, either ``"switch"`` (the
-  default), ``"toggle"`` (a single button showing the current color scheme),
-  ``"button_group"`` (a button per color scheme) or ``"dropdown"`` (a list of
-  color schemes).
+  The control used is selected with ``control``, one of:
+
+  * ``"button_group"`` (the default), a button per color scheme,
+  * ``"switch"``, a switch with three positions, i.e. the previous appearance,
+  * ``"toggle"``, a single button showing the current color scheme,
+  * ``"dropdown"``, a list of color schemes.
 
 Bug fixes
 ---------

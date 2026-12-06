@@ -248,7 +248,7 @@ export class LightDark extends Widget {
     this.prototype.default_view = LightDarkView
 
     this.define<LightDark.Props>(({Bool, Str, Or, Auto, Nullable}) => ({
-      control:      [ LightDarkControl, "switch" ],
+      control:      [ LightDarkControl, "button_group" ],
       show_icons:   [ Or(Bool, Auto), "auto" ],
       show_labels:  [ Or(Bool, Auto), "auto" ],
       light_icon:   [ Nullable(IconLike), "light_theme" ],

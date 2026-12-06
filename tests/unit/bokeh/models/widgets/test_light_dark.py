@@ -31,7 +31,7 @@ import bokeh.models.widgets.inputs as mwi # isort:skip
 class TestLightDark:
     def test_defaults(self) -> None:
         obj = mwi.LightDark()
-        assert obj.control == "switch"
+        assert obj.control == "button_group"
         assert obj.show_icons == "auto"
         assert obj.show_labels == "auto"
         assert (obj.light_icon, obj.dark_icon, obj.system_icon) == ("light_theme", "dark_theme", "system_theme")

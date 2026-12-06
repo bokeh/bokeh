@@ -347,16 +347,16 @@ class LightDark(Widget):
 
     """
 
-    control = Enum(LightDarkControl, default="switch", help="""
+    control = Enum(LightDarkControl, default="button_group", help="""
     The control used to display and change the color scheme.
 
     Supported controls:
 
+    * ``"button_group"`` - a group of three buttons, one per color scheme, with
+      the current one selected
     * ``"switch"`` - a switch with three positions
     * ``"toggle"`` - a single button showing the current color scheme, which
       advances to the next one when clicked
-    * ``"button_group"`` - a group of three buttons, one per color scheme, with
-      the current one selected
     * ``"dropdown"`` - a button showing the current color scheme, which opens
       a list of color schemes to choose from
     """)

@@ -65,14 +65,14 @@ describe("LightDark", () => {
 
     it("should display the document's color scheme", async () => {
       for (const color_scheme of ["light", "dark", "system"] as const) {
-        const {view} = await render({}, color_scheme)
+        const {view} = await render({control: "switch"}, color_scheme)
         expect(view.scheme).to.be.equal(color_scheme)
         expect(state(view)).to.be.equal(color_scheme)
       }
     })
 
     it("should follow changes of the document's color scheme", async () => {
-      const {doc, view} = await render({}, "light")
+      const {doc, view} = await render({control: "switch"}, "light")
 
       doc.config.color_scheme = "dark"
       await view.ready
@@ -84,7 +84,7 @@ describe("LightDark", () => {
     })
 
     it("should cycle through color schemes and update the document", async () => {
-      const {doc, view} = await render({}, "light")
+      const {doc, view} = await render({control: "switch"}, "light")
 
       const schemes = []
       for (let i = 0; i < 3; i++) {
@@ -96,14 +96,14 @@ describe("LightDark", () => {
     })
 
     it("should not change the color scheme when disabled", async () => {
-      const {doc, view} = await render({disabled: true}, "light")
+      const {doc, view} = await render({control: "switch", disabled: true}, "light")
       body(view).click()
       expect(doc.config.color_scheme).to.be.equal("light")
     })
 
     it("should keep multiple widgets in sync", async () => {
-      const ld0 = LightDark.create()
-      const ld1 = LightDark.create()
+      const ld0 = LightDark.create({control: "switch"})
+      const ld1 = LightDark.create({control: "switch"})
       const doc = new Document()
       doc.config.color_scheme = "light"
       doc.add_root(Row.create({children: [ld0, ld1]}))
@@ -119,7 +119,7 @@ describe("LightDark", () => {
     })
 
     it("should support show_icons and show_labels", async () => {
-      const {obj, view} = await render({}, "dark")
+      const {obj, view} = await render({control: "switch"}, "dark")
       const icon = () => view.shadow_el.querySelector(".bk-icon")
       const label = () => view.shadow_el.querySelector(".bk-label")
 

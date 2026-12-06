@@ -58,7 +58,7 @@ switch_style =  InlineStyleSheet(css="""
   }
 """)
 
-light_dark = w.LightDark(stylesheets=[switch_style])
+light_dark = w.LightDark(control="switch", stylesheets=[switch_style])
 
 button_style = InlineStyleSheet(css="""
   .bk-btn {
