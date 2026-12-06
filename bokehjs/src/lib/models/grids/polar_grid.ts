@@ -1,13 +1,14 @@
-import {GuideRenderer, GuideRendererView} from "../renderers/guide_renderer"
+import {PolarGuideView} from "../renderers/polar_guide"
+import {GuideRenderer} from "../renderers/guide_renderer"
 import {trace_polar_arc} from "../renderers/polar"
 import {PolarAxis, polar_ticks} from "../axes/polar_axis"
-import {PolarCoordinateTransform} from "../coordinates/polar_mapping"
+import type {PolarCoordinateTransform} from "../coordinates/polar_mapping"
 import * as mixins from "core/property_mixins"
 import type * as visuals from "core/visuals"
 import type * as p from "core/properties"
 import type {Context2d} from "core/util/canvas"
 
-export class PolarGridView extends GuideRendererView {
+export class PolarGridView extends PolarGuideView {
   declare model: PolarGrid
   declare visuals: PolarGrid.Visuals
 
@@ -15,40 +16,12 @@ export class PolarGridView extends GuideRendererView {
     return this.model.axis.dimension == "radial" ? 0 : 1
   }
 
-  override get has_hover(): boolean {
-    return false
-  }
-
-  protected override _update_hover(_sx: number, _sy: number): void {}
-
-  protected override _clear_hover(): void {}
-
-  override get needs_clip(): boolean {
-    return true
-  }
-
-  override get uses_plot_coordinate_system(): boolean {
-    return true
-  }
-
-  protected override get requires_polar_coordinates(): boolean {
-    return true
-  }
-
   override connect_signals(): void {
     super.connect_signals()
-    this.connect(this.model.change, () => this.request_paint())
     this.on_transitive_change(this.model.properties.axis, () => this.request_paint())
   }
 
-  protected _paint(ctx: Context2d): void {
-    const transform = this.coordinates
-    if (!(transform instanceof PolarCoordinateTransform)) {
-      return
-    }
-    if (!transform.validate()) {
-      return
-    }
+  protected _paint_polar(ctx: Context2d, transform: PolarCoordinateTransform): void {
     ctx.beginPath()
     for (const tick of polar_ticks(this.model.axis, transform)) {
       switch (this.model.axis.dimension) {

@@ -203,7 +203,7 @@ export abstract class RendererView extends StyledElementView implements visuals.
       return problem
     }
     if (this.requires_polar_coordinates && !(this.coordinates instanceof PolarCoordinateTransform)) {
-      return `${this.model.type} requires a PolarMapping`
+      return "requires a PolarMapping"
     }
     return null
   }

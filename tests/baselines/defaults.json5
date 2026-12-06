@@ -1646,6 +1646,10 @@
       type: "map",
     },
   },
+  AngularAxis: {
+    __extends__: "PolarAxis",
+    wrap_labels: true,
+  },
   Axis: {
     __extends__: "GuideRenderer",
     dimension: "auto",
@@ -2194,13 +2198,6 @@
       },
     },
   },
-  RadialAxis: {
-    __extends__: "PolarAxis",
-  },
-  AngularAxis: {
-    __extends__: "PolarAxis",
-    wrap_labels: true,
-  },
   PolarAxis: {
     __extends__: "GuideRenderer",
     ticker: {
@@ -2233,6 +2230,9 @@
     major_label_text_align: "center",
     major_label_text_baseline: "middle",
     major_label_text_line_height: 1.2,
+  },
+  RadialAxis: {
+    __extends__: "PolarAxis",
   },
   TimedeltaAxis: {
     __extends__: "LinearAxis",

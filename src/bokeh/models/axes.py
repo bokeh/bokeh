@@ -82,16 +82,16 @@ from .tickers import (
 #-----------------------------------------------------------------------------
 
 __all__ = (
-    'Axis',
-    'PolarAxis',
-    'RadialAxis',
     'AngularAxis',
+    'Axis',
     'CategoricalAxis',
     'ContinuousAxis',
     'DatetimeAxis',
     'LinearAxis',
     'LogAxis',
     'MercatorAxis',
+    'PolarAxis',
+    'RadialAxis',
     'TimedeltaAxis',
 )
 
@@ -577,7 +577,8 @@ class PolarAxis(GuideRenderer):
     """ A radial spoke or angular circumference with ticks and labels.
 
     Polar axes are drawn inside the frame. ``PolarMapping.padding`` reserves
-    space for their labels.
+    space for their labels. Ticks share the axis line style and have a fixed
+    length of 5 pixels. Radial and angular label standoffs are 14 and 20 pixels.
     """
 
     ticker = Instance(Ticker, default=InstanceDefault(BasicTicker), help="""
@@ -601,9 +602,9 @@ class PolarAxis(GuideRenderer):
     Appearance of tick labels.
     """)
 
-    major_label_text_font_size = Override(default="10px")
-    major_label_text_align = Override(default="center")
-    major_label_text_baseline = Override(default="middle")
+    _major_label_text_font_size = Override(default="10px")
+    _major_label_text_align = Override(default="center")
+    _major_label_text_baseline = Override(default="middle")
 
 class RadialAxis(PolarAxis):
     """ A radial spoke with ticks and labels. """

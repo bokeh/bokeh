@@ -1,3 +1,18 @@
+import {ColorBar} from "@bokehjs/models/annotations/color_bar"
+import {LinearColorMapper} from "@bokehjs/models/mappers/linear_color_mapper"
+import {LinearAxis} from "@bokehjs/models/axes/linear_axis"
+import {Grid} from "@bokehjs/models/grids/grid"
+import {ScaleBar} from "@bokehjs/models/annotations/scale_bar"
+import {AttachedLabels} from "@bokehjs/models/renderers/attached_labels"
+import {isFunction} from "@bokehjs/core/util/types"
+import {MenuItem} from "@bokehjs/models/ui/menus/menu_item"
+import {Label} from "@bokehjs/models/annotations/label"
+import {Span} from "@bokehjs/models/annotations/span"
+import {Band} from "@bokehjs/models/annotations/band"
+import {Slope} from "@bokehjs/models/annotations/slope"
+import {MultiLine} from "@bokehjs/models/glyphs/multi_line"
+import {Patch} from "@bokehjs/models/glyphs/patch"
+import {Line} from "@bokehjs/models/glyphs/line"
 import {RadialAxis} from "@bokehjs/models/axes/radial_axis"
 import {AngularAxis} from "@bokehjs/models/axes/angular_axis"
 import {logger} from "@bokehjs/core/logging"
@@ -309,6 +324,103 @@ describe("PolarMapping", () => {
     expect(origin[0].vars.y).to.be.NaN
   })
 
+  it("clears hover and tap selections outside the polar disk", async () => {
+    const {renderer, hover, source, view} = await scatter_plot()
+    const [sx, sy] = renderer.coordinates.compute(5, 90)
+    hover._inspect(sx, sy, "xy")
+    expect(source.inspected.indices).to.be.equal([1])
+    hover._clear()
+    expect(source.inspected.indices).to.be.equal([])
+    const manager = source.selection_manager
+    manager.select([renderer], {type: "point", sx, sy}, true, "replace")
+    expect(source.selected.indices).to.be.equal([1])
+    const {left, top} = view.frame.bbox
+    manager.select([renderer], {type: "point", sx: left, sy: top}, true, "replace")
+    expect(source.selected.indices).to.be.equal([])
+  })
+
+  it("disables dimension-restricted pan menu choices on polar plots", async () => {
+    const {pan} = await scatter_plot()
+    const items = pan.model.menu
+    for (const item of items.slice(1)) {
+      expect_instanceof(item, MenuItem)
+      expect(isFunction(item.disabled) && item.disabled()).to.be.true
+    }
+  })
+
+  it("disables merged pan menu choices if any underlying plot rejects them", async () => {
+    const {plot: polar, pan} = scatter_models()
+    const cartesian = PanTool.create()
+    const plot = XYPlot.create({width: 200, height: 200})
+    plot.add_tools(cartesian)
+    const {view} = await display(Row.create({children: [plot, polar]}))
+    for (const tools of [[cartesian, pan], [pan, cartesian]]) {
+      const proxy = ToolProxy.create({tools})
+      const items = proxy.menu!
+      for (const item of items.slice(1)) {
+        expect_instanceof(item, MenuItem)
+        expect(isFunction(item.disabled) && item.disabled()).to.be.true
+      }
+    }
+    view.remove()
+  })
+
+  it("rejects Cartesian annotation data units at initialization and on changes", async () => {
+    const label = Label.create({x: 10, y: 10, x_units: "screen", y_units: "screen", text: "screen label"})
+    const {plot} = scatter_models()
+    plot.add_renderers(label)
+    const {view} = await display(plot)
+    expect(() => label.x_units = "data").to.throw(Error, "not supported by PolarMapping")
+    view.remove()
+    const {plot: invalid} = scatter_models()
+    invalid.add_renderers(Span.create({location: 5}))
+    await expect(async () => await display(invalid)).to.throw(Error, "not supported by PolarMapping")
+  })
+
+  it("preserves the independent Cartesian context of color-bar guides", async () => {
+    const {plot} = scatter_models()
+    const color_bar = ColorBar.create({color_mapper: LinearColorMapper.create({palette: ["red", "blue"], low: 0, high: 10})})
+    plot.add_layout(color_bar, "right")
+    const {view} = await display(plot)
+    expect(view.owner.get_one(color_bar).bbox!.width).to.be.above(0)
+  })
+
+  it("rejects Cartesian guides and slopes in a polar frame", async () => {
+    for (const guide of [LinearAxis.create(), Grid.create(), Slope.create({gradient: 1, y_intercept: 0})]) {
+      const {plot} = scatter_models()
+      plot.add_renderers(guide)
+      await expect(async () => await display(plot)).to.throw(Error, "Cartesian")
+    }
+  })
+
+  it("rejects scale bars with an error naming the scale bar", async () => {
+    const {plot} = scatter_models()
+    plot.add_renderers(ScaleBar.create())
+    await expect(async () => await display(plot)).to.throw(Error, "ScaleBar requires a Cartesian plot context")
+  })
+
+  it("preserves screen units on coordinate specifications", async () => {
+    const spec = (field: string, units: "screen" | "data") => ({field, units})
+    const band = Band.create({base: spec("base", "screen"), lower: spec("lower", "screen"), upper: spec("upper", "screen"),
+                              source: ColumnDataSource.create({data: {base: [20, 30], lower: [40, 40], upper: [60, 60]}})})
+    const {plot} = scatter_models()
+    plot.add_renderers(band)
+    const {view} = await display(plot)
+    expect(() => band.base = spec("base", "data")).to.throw(Error, "base in data units is not supported by PolarMapping")
+    band.base = spec("base", "screen")
+    await view.ready
+  })
+
+  it("rejects data offsets on attached labels and accepts screen offsets", async () => {
+    const labels = AttachedLabels.create({text: {value: "point"}})
+    const {plot, renderer} = scatter_models()
+    renderer.attachments = [labels]
+    const {view} = await display(plot)
+    expect(() => labels.x_offset = {value: 1, units: "data"}).to.throw(Error, "data offsets are not supported by PolarMapping")
+    labels.x_offset = {value: 10, units: "screen"}
+    await view.ready
+  })
+
   it("keeps linked polar ranges and screen hits synchronized", async () => {
     const a = scatter_models()
     const b = scatter_models(polar_options({radial_range: a.mapping.radial_range, padding: 20}))
@@ -457,10 +569,7 @@ describe("PolarMapping", () => {
     expect(renderer.hit_test({type: "point", sx, sy})!.indices).to.be.equal([1])
   })
 
-  it("rejects deferred path glyphs through figure and raw renderer entry points", async () => {
-    const {Line} = await import("@bokehjs/models/glyphs/line")
-    const {Patch} = await import("@bokehjs/models/glyphs/patch")
-    const {MultiLine} = await import("@bokehjs/models/glyphs/multi_line")
+  it("rejects deferred path glyphs in raw renderers", async () => {
     const p = PolarPlot.create({...polar_options({radial_range: Range1d.create({start: 0, end: 10})})})
     const renderers = [Line.create(), Patch.create(), MultiLine.create()].map((glyph) => {
       return GlyphRenderer.create({glyph, data_source: ColumnDataSource.create()})
@@ -511,6 +620,15 @@ describe("PolarMapping", () => {
     const [sx, sy] = renderer.coordinates.compute(5, 90)
     expect(renderer.hit_test({type: "point", sx, sy})!.indices).to.be.equal([1])
     expect(finish.callCount).to.be.equal(1)
+    view.request_repaint()
+    await view.ready
+    renderer.hit_test({type: "point", sx, sy})
+    expect(finish.callCount).to.be.equal(1)
+    view.model.coordinate_system.zero_direction = "north"
+    await view.ready
+    const [nx, ny] = renderer.coordinates.compute(5, 90)
+    expect(renderer.hit_test({type: "point", sx: nx, sy: ny})!.indices).to.be.equal([1])
+    expect(finish.callCount).to.be.equal(2)
   })
 
   it("clips the sector background and markers crossing a sector edge", async () => {
@@ -696,7 +814,7 @@ describe("PolarMapping", () => {
     }
   })
 
-  it("invalidates coordinate caches throughout nested renderer trees", async () => {
+  it("updates coordinates throughout nested renderer trees", async () => {
     const mapping = polar_options({radial_range: Range1d.create({start: 0, end: 10}), padding: 20})
     const renderer = GlyphRenderer.create({glyph: Scatter.create({x: {value: 5}, y: {value: 0}}),
                                            data_source: ColumnDataSource.create({data: {index: [0]}})})
@@ -709,7 +827,7 @@ describe("PolarMapping", () => {
     const original = rv.coordinates
     mapping.coordinate_system.zero_direction = "north"
     await view.ready
-    expect(rv.coordinates).to.not.be.identical(original)
+    expect(rv.coordinates).to.be.identical(original)
     const [sx, sy] = view.polar_transform.compute(5, 0)
     expect(rv.coordinates.compute(5, 0)).to.be.similar([sx, sy])
     expect(rv.hit_test({type: "point", sx, sy})!.indices).to.be.equal([0])

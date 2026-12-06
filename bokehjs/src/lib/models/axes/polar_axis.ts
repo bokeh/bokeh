@@ -1,5 +1,5 @@
-import type {AngularAxis} from "./angular_axis"
-import {GuideRenderer, GuideRendererView} from "../renderers/guide_renderer"
+import {PolarGuideView} from "../renderers/polar_guide"
+import {GuideRenderer} from "../renderers/guide_renderer"
 import {trace_polar_frame} from "../renderers/polar"
 import {PolarCoordinateTransform} from "../coordinates/polar_mapping"
 import {Ticker} from "../tickers/ticker"
@@ -15,7 +15,7 @@ import type * as p from "core/properties"
 import type {GraphicsBox} from "core/graphics"
 import type {Context2d} from "core/util/canvas"
 
-const {abs, cos, max, PI, sin, sqrt} = Math
+const {cos, PI, sin} = Math
 
 export function polar_ticks(axis: PolarAxis, transform: PolarCoordinateTransform): number[] {
   const range = axis.dimension == "radial" ? transform.source.radial_range : transform.source.angular_range
@@ -24,7 +24,7 @@ export function polar_ticks(axis: PolarAxis, transform: PolarCoordinateTransform
     !(axis.dimension == "angular" && transform.full_circle && tick == range.end))
 }
 
-export class PolarAxisView extends GuideRendererView {
+export class PolarAxisView extends PolarGuideView {
   declare model: PolarAxis
   declare visuals: PolarAxis.Visuals
 
@@ -43,29 +43,8 @@ export class PolarAxisView extends GuideRendererView {
     return this.model.dimension == "radial" ? 0 : 1
   }
 
-  override get has_hover(): boolean {
-    return false
-  }
-
-  protected override _update_hover(_sx: number, _sy: number): void {}
-
-  protected override _clear_hover(): void {}
-
-  override get needs_clip(): boolean {
-    return true
-  }
-
-  override get uses_plot_coordinate_system(): boolean {
-    return true
-  }
-
-  protected override get requires_polar_coordinates(): boolean {
-    return true
-  }
-
   override connect_signals(): void {
     super.connect_signals()
-    this.connect(this.model.change, () => this.request_paint())
     this.on_change(this.model.properties.major_label_overrides, async () => {
       await init_label_overrides(this, this._major_label_views, this.model.major_label_overrides)
       this.request_paint()
@@ -86,30 +65,26 @@ export class PolarAxisView extends GuideRendererView {
       (this.model.dimension == "radial" && tick == transform.source.radial_range.start) || view.has_finished())
   }
 
-  compute_labels(ticks: number[]): GraphicsBox[] {
-    const transform = this.coordinates
-    const values = this.model.dimension == "angular" && (this.model as AngularAxis).wrap_labels && transform instanceof PolarCoordinateTransform
-      ? ticks.map((tick) => transform.normalize(tick, 0)) : ticks
+  protected label_values(ticks: number[], _transform: PolarCoordinateTransform): number[] {
+    return ticks
+  }
+
+  compute_labels(ticks: number[], transform = this.coordinates): GraphicsBox[] {
+    const values = transform instanceof PolarCoordinateTransform ? this.label_values(ticks, transform) : ticks
     const labels = this.model.formatter.format_graphics(values, {loc: 0, ticker: this.model.ticker})
     apply_label_overrides(values, labels, this._major_label_views)
     return labels
   }
 
-  protected _paint(ctx: Context2d): void {
-    const transform = this.coordinates
-    if (!(transform instanceof PolarCoordinateTransform)) {
-      return
-    }
-    if (!transform.validate()) {
-      return
-    }
+  protected _paint_polar(ctx: Context2d, transform: PolarCoordinateTransform): void {
     const ticks = polar_ticks(this.model, transform)
-    const labels = this.compute_labels(ticks)
+    const labels = this.compute_labels(ticks, transform)
 
     if (this.model.dimension == "radial") {
       const {radial_range, angular_range} = transform.source
       const theta = angular_range.start
-      const angle = transform.angle(theta) + PI/2
+      const side = transform.mapping.direction == "anticlock" ? 1 : -1
+      const angle = transform.angle(theta) + side*PI/2
 
       ctx.beginPath()
       ctx.moveTo(...transform.center)
@@ -121,7 +96,7 @@ export class PolarAxisView extends GuideRendererView {
         const radius = transform.x_scale.compute(tick)*transform.radius
         const position = transform.position(radius, theta)
         const label = tick == radial_range.start ? null : labels[i]
-        this._paint_tick(ctx, position, angle, label, 14, tick == radial_range.end ? transform.radius : null)
+        this._paint_tick(ctx, position, angle, label, 14)
       }
     } else {
       ctx.beginPath()
@@ -137,7 +112,7 @@ export class PolarAxisView extends GuideRendererView {
     }
   }
 
-  private _paint_tick(ctx: Context2d, [sx, sy]: [number, number], angle: number, label: GraphicsBox | null, standoff: number, boundary_radius: number | null = null): void {
+  private _paint_tick(ctx: Context2d, [sx, sy]: [number, number], angle: number, label: GraphicsBox | null, standoff: number): void {
     const dx = cos(angle)
     const dy = sin(angle)
     ctx.beginPath()
@@ -147,16 +122,7 @@ export class PolarAxisView extends GuideRendererView {
     if (label != null && this.visuals.major_label_text.doit) {
       label.base_font_size = this.plot_view.base_font_size
       label.visuals = this.visuals.major_label_text.values()
-      const offset = (() => {
-        if (boundary_radius == null) {
-          return 0
-        }
-        const {width, height} = label.size()
-        const perpendicular = standoff + (abs(dx)*width + abs(dy)*height)/2
-        const curvature = boundary_radius - sqrt(max(boundary_radius**2 - perpendicular**2, 0))
-        return curvature + (abs(dy)*width + abs(dx)*height)/2 + 2
-      })()
-      label.position = {sx: sx + standoff*dx - offset*dy, sy: sy + standoff*dy + offset*dx}
+      label.position = {sx: sx + standoff*dx, sy: sy + standoff*dy}
       label.paint(ctx)
     }
   }

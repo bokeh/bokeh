@@ -73,10 +73,6 @@ export class PolarPlotView extends PlotView {
       this._frame.setv({x_range: this.model.radial_range, y_range: this.model.angular_range})
     })
     this.on_transitive_change(this.model.properties.coordinate_system, () => {
-      this._coordinate_transform = null
-      for (const renderer of this.computed_renderer_views) {
-        renderer.invalidate_coordinates()
-      }
       this.request_repaint()
     })
 

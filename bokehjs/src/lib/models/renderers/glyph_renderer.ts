@@ -835,10 +835,6 @@ export class GlyphRendererView extends DataRendererView {
       return null
     }
 
-    const transform = this.polar_transform
-    if (transform != null && geometry.type == "point" && !transform.contains(geometry.sx, geometry.sy)) {
-      return null
-    }
     const hit_test_result = this.glyph.hit_test(geometry)
 
     // glyphs that don't have hit-testing implemented will return null

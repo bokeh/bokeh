@@ -1,4 +1,3 @@
-import {PolarMapping} from "../coordinates/polar_mapping"
 import type {Tile} from "./tile_source"
 import type {Extent, Bounds} from "./tile_utils"
 import {TileSource} from "./tile_source"
@@ -52,7 +51,7 @@ export class TileRendererView extends RendererView {
   declare model: TileRenderer
 
   protected override get coordinate_error(): string | null {
-    return super.coordinate_error ?? (this.plot_view.model.coordinate_system instanceof PolarMapping
+    return super.coordinate_error ?? (this.plot_view.polar_transform != null
       ? "tiles are not supported by PolarMapping" : null)
   }
 

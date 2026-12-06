@@ -1,12 +1,12 @@
 import type {PolarPlotView} from "../../plots/polar_plot_canvas"
 import type {XYPlotView} from "../../plots/xy_plot_canvas"
 import type {PolarViewport} from "../../coordinates/polar_mapping"
-import {is_equal} from "core/util/eq"
 import {GestureTool, GestureToolView} from "./gesture_tool"
 import type {RangeInfo, RangeState} from "../../plots/range_manager"
 import {MenuItem} from "../../ui/menus"
 import type {MenuItemLike} from "../../ui/menus"
 import type {IconLike} from "../../common/kinds"
+import {is_equal} from "core/util/eq"
 import type * as p from "core/properties"
 import type {PanEvent} from "core/ui_events"
 import {assert} from "core/util/assert"
@@ -34,6 +34,16 @@ export class PanToolView extends GestureToolView<XYPlotView | PolarPlotView> {
 
   protected state: {last_dx: number, last_dy: number, dims: Dimensions, initial_viewport?: PolarViewport} | null = null
 
+  override initialize(): void {
+    super.initialize()
+    this.model.views.add(this)
+  }
+
+  override remove(): void {
+    this.model.views.delete(this)
+    super.remove()
+  }
+
   override cursor(sx: number, sy: number): string | null {
     if (this.state != null) {
       const {dims} = this.state
@@ -49,7 +59,7 @@ export class PanToolView extends GestureToolView<XYPlotView | PolarPlotView> {
   protected _interactive_dims({sx, sy}: SXY): Dimensions | null {
     const polar = this.plot_view.polar_transform
     if (polar != null) {
-      return this.model.dimensions == "both" && this.plot_view.frame.bbox.contains(sx, sy) ? "both" : null
+      return this.plot_view.frame.bbox.contains(sx, sy) ? "both" : null
     }
     const {dimensions} = this.model
     const {plot_view} = this
@@ -129,7 +139,7 @@ export class PanToolView extends GestureToolView<XYPlotView | PolarPlotView> {
 
     const polar = this.plot_view.polar_transform
     if (polar != null) {
-      if (this.model.dimensions != "both" || !polar.is_valid || polar.radius == 0) {
+      if (!polar.is_valid || polar.radius == 0) {
         return
       }
       const viewport = this.plot_view.polar_viewport
@@ -229,7 +239,11 @@ export class PanTool extends GestureTool {
     }
   }
 
+  // A shared tool must respect the coordinate systems of all its views.
+  readonly views = new Set<PanToolView>()
+
   override get menu(): MenuItemLike[] {
+    const has_polar_view = () => [...this.views].some((view) => view.plot_view.polar_transform != null)
     return [
       MenuItem.create({
         icon: `.${icons.tool_icon_pan}`,
@@ -244,6 +258,7 @@ export class PanTool extends GestureTool {
       MenuItem.create({
         icon: `.${icons.tool_icon_x_pan}`,
         label: "X-only",
+        disabled: has_polar_view,
         tooltip: "Pan in x-dimension",
         checked: () => this.dimensions == "width",
         action: () => {
@@ -254,6 +269,7 @@ export class PanTool extends GestureTool {
       MenuItem.create({
         icon: `.${icons.tool_icon_y_pan}`,
         label: "Y-only",
+        disabled: has_polar_view,
         tooltip: "Pan in y-dimension",
         checked: () => this.dimensions == "height",
         action: () => {

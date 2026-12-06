@@ -56,7 +56,7 @@ export class WheelZoomToolView extends GestureToolView<XYPlotView | PolarPlotVie
 
     const polar = this.plot_view.polar_transform
     if (polar != null) {
-      if (this.model.dimensions != "both" || !polar.is_valid || polar.radius == 0) {
+      if (!polar.is_valid || polar.radius == 0) {
         return
       }
       const factor = clamp(this.model.speed*delta, -0.95, 0.95)

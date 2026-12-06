@@ -4,7 +4,8 @@ import type {PointGeometry, SpanGeometry, RectGeometry, PolyGeometry} from "core
 import {LineVector, FillVector, HatchVector} from "core/property_mixins"
 import type * as visuals from "core/visuals"
 import {Indices} from "core/types"
-import type {Rect} from "core/types"
+import type {Arrayable, Rect} from "core/types"
+import {is_equal} from "core/util/eq"
 import * as hittest from "core/hittest"
 import * as p from "core/properties"
 import type {Context2d} from "core/util/canvas"
@@ -21,10 +22,9 @@ export abstract class MarkerView extends XYGlyphView {
   declare model: Marker
   declare visuals: Marker.Visuals
 
-  private _screen_index?: {index?: SpatialIndex, valid: Indices}
+  private _screen_index?: {index?: SpatialIndex, valid: Indices, sx: Arrayable<number>, sy: Arrayable<number>}
 
   protected override _map_data(): void {
-    super._map_data()
     const {coordinates} = this.renderer
     if (!coordinates.is_separable) {
       const {base_glyph} = this
@@ -33,11 +33,15 @@ export abstract class MarkerView extends XYGlyphView {
         return
       }
       const {sx, sy} = this
+      const cached = this._screen_index
+      if (cached != null && is_equal(sx, cached.sx) && is_equal(sy, cached.sy)) {
+        return
+      }
       const valid = new Indices(this.data_size)
       for (let i = 0; i < this.data_size; i++) {
         valid.set(i, isFinite(sx[i]) && isFinite(sy[i]))
       }
-      this._screen_index = {valid}
+      this._screen_index = {valid, sx, sy}
     } else {
       this._screen_index = undefined
     }

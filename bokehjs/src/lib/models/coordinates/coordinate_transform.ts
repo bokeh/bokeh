@@ -1,6 +1,6 @@
 import type {Arrayable, ScreenArray, FloatArray} from "core/types"
-import type {Range} from "../ranges/range"
 import type {Scale} from "../scales/scale"
+import type {Range} from "../ranges/range"
 
 export class CoordinateTransform {
   get is_separable(): boolean {

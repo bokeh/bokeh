@@ -67,7 +67,7 @@ describe("PolarPlot", () => {
   })
 
   it("should render clockwise radians with a numeric zero direction", async () => {
-    const {plot, angular} = polar_plot({width: 350, height: 350, radial_range: [0, 10], angular_range: [0, 2*PI],
+    const {plot, angular} = polar_plot({width: 350, height: 350, radial_range: [0, 10], angular_range: [0, 3*PI/2],
                                         coordinate_system: PolarMapping.create({angle_units: "rad", zero_direction: PI/2, direction: "clock"})})
     angular.ticker = FixedTicker.create({ticks: [0, PI/2, PI, 3*PI/2, 2*PI]})
     angular.major_label_overrides = new Map([[0, "N"], [PI/2, "E"], [PI, "S"], [3*PI/2, "W"]])

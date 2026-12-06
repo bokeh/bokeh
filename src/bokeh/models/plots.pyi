@@ -41,7 +41,7 @@ from ..core.property_mixins import (
 from ..model import Model
 from .annotations import Legend, Title
 from .axes import AngularAxis, Axis, PolarAxis, RadialAxis
-from .coordinates import CartesianMapping, CoordinateMapping, PlotMapping, PolarMapping
+from .coordinates import CartesianMapping, PlotMapping, PolarMapping
 from .dom import HTML
 from .glyph import Glyph
 from .grids import Grid, PolarGrid
@@ -97,7 +97,6 @@ class _PlotInit(_LayoutDOMInit, _BackgroundFillInit, _BackgroundHatchInit, _Bord
 PlotInit = _PlotInit
 
 class Plot(LayoutDOM, BackgroundFill, BackgroundHatch, BorderLine, BorderFill, BorderHatch, OutlineLine):
-    def _coordinates_error(self, coordinates: CoordinateMapping | None) -> str | None: ...
     @abstractmethod
     def __init__(self, **kwargs: Unpack[_PlotInit]) -> None: ...
 

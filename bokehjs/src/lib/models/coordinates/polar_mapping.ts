@@ -20,6 +20,12 @@ export type PolarSource = {
 
 export type PolarViewport = {x: number, y: number, scale: number}
 
+const cardinal_angles = {east: 0, north: -PI/2, west: -PI, south: PI/2}
+
+/** Paired polar coordinates. The inherited scales normalize ranges to [0, 1].
+ * Use compute/invert or the paired array methods for screen coordinates.
+ * The individual scales are not screen-space Cartesian mappings.
+ */
 export class PolarCoordinateTransform extends CoordinateTransform {
   constructor(
     readonly mapping: PolarMapping,
@@ -83,12 +89,13 @@ export class PolarCoordinateTransform extends CoordinateTransform {
   angle(theta: number): number {
     const {zero_direction, angle_units} = this.mapping
     const offset = isNumber(zero_direction) ? compute_angle(this.normalize(zero_direction, 0), angle_units)
-      : {east: 0, north: -PI/2, west: -PI, south: PI/2}[zero_direction]
+      : cardinal_angles[zero_direction]
     return offset + compute_angle(theta, this.mapping.angle_units, this.mapping.direction)
   }
 
   normalize(theta: number, start: number = this.source.angular_range.start): number {
-    return start + ((theta - start)%this.period + this.period)%this.period
+    const {period} = this
+    return start + ((theta - start)%period + period)%period
   }
 
   position(rho: number, theta: number): [number, number] {
@@ -97,13 +104,26 @@ export class PolarCoordinateTransform extends CoordinateTransform {
     return [cx + rho*cos(phi), cy + rho*sin(phi)]
   }
 
-  override compute(r: number, theta: number): [number, number] {
-    const a = this.normalize(theta)
+  private _mapper(): (r: number, theta: number) => [number, number] {
     const {radial_range, angular_range} = this.source
-    if ((!isFinite(r) || !isFinite(theta)) || r < 0 || r < radial_range.start || r > radial_range.end || (!this.full_circle && a > angular_range.end)) {
-      return [NaN, NaN]
+    const {start, end} = angular_range
+    const {period, full_circle, radius} = this
+    const [cx, cy] = this.center
+    const offset = this.angle(0)
+    const coefficient = compute_angle(1, this.mapping.angle_units, this.mapping.direction)
+    return (r, theta) => {
+      const a = start + ((theta - start)%period + period)%period
+      if (!isFinite(r) || !isFinite(theta) || r < radial_range.start || r > radial_range.end || (!full_circle && a > end)) {
+        return [NaN, NaN]
+      }
+      const rho = this.x_scale.compute(r)*radius
+      const phi = offset + a*coefficient
+      return [cx + rho*cos(phi), cy + rho*sin(phi)]
     }
-    return this.position(this.x_scale.compute(r)*this.radius, a)
+  }
+
+  override compute(r: number, theta: number): [number, number] {
+    return this._mapper()(r, theta)
   }
 
   override invert(sx: number, sy: number): [number, number] {
@@ -136,8 +156,9 @@ export class PolarCoordinateTransform extends CoordinateTransform {
       sy.fill(NaN)
       return [sx, sy]
     }
+    const compute = this._mapper()
     for (let i = 0; i < rs.length; i++) {
-      [sx[i], sy[i]] = this.compute(rs[i], angles[i])
+      [sx[i], sy[i]] = compute(rs[i], angles[i])
     }
     return [sx, sy]
   }

@@ -16,17 +16,15 @@ export abstract class XYGlyphView extends GlyphView {
     return this.renderer.coordinates.is_separable ? super.bbox : this.renderer.plot_view.frame.bbox
   }
 
-  protected override _map_data(): void {
-    if (!this.renderer.coordinates.is_separable) {
-      const {base_glyph} = this
-      if (base_glyph != null && this._is_inherited("x") && this._is_inherited("y")) {
-        this._inherit_from<XYGlyph.Data>("sx", base_glyph)
-        this._inherit_from<XYGlyph.Data>("sy", base_glyph)
-      } else {
-        const [sx, sy] = this.renderer.coordinates.map_to_screen(this.x, this.y)
-        this._define_attr<XYGlyph.Data>("sx", sx)
-        this._define_attr<XYGlyph.Data>("sy", sy)
-      }
+  protected override _map_coordinates(): void {
+    const {base_glyph} = this
+    if (base_glyph != null && this._is_inherited("x") && this._is_inherited("y")) {
+      this._inherit_from<XYGlyph.Data>("sx", base_glyph)
+      this._inherit_from<XYGlyph.Data>("sy", base_glyph)
+    } else {
+      const [sx, sy] = this.renderer.coordinates.map_to_screen(this.x, this.y)
+      this._define_attr<XYGlyph.Data>("sx", sx)
+      this._define_attr<XYGlyph.Data>("sy", sy)
     }
   }
 

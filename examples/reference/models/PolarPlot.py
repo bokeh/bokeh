@@ -4,7 +4,7 @@
     :title: PolarPlot
     :keywords: polar, reference
     :apis: bokeh.models.PolarPlot, bokeh.models.PolarGrid, bokeh.models.RadialAxis, bokeh.models.AngularAxis
-    :example-ref: bokeh.models.plots.PolarPlot
+    :example-ref: bokeh.models.plots.polarplot
 '''
 
 from bokeh.io import show
@@ -21,7 +21,7 @@ from bokeh.models import (
 
 source = ColumnDataSource(data=dict(radius=[2, 4, 6, 8], theta=[0, 90, 180, 270]))
 radial_axis = RadialAxis()
-angular_axis = AngularAxis()
+angular_axis = AngularAxis(ticker=list(range(0, 360, 45)))
 plot = PolarPlot(
     width=400,
     height=400,

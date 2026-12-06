@@ -8,6 +8,11 @@ export class SlopeView extends AnnotationView {
   declare model: Slope
   declare visuals: Slope.Visuals
 
+  protected override get coordinate_error(): string | null {
+    return super.coordinate_error ?? (this.plot_view.polar_transform != null
+      ? "requires a Cartesian coordinate system" : null)
+  }
+
   override connect_signals(): void {
     super.connect_signals()
     this.connect(this.model.change, () => this.request_paint())

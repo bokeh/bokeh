@@ -81,10 +81,9 @@ def test_cartesian_root_rejects_polar_mapping(factory) -> None:
         factory(coordinate_system=PolarMapping())
 
 
-@pytest.mark.parametrize("factory", [PolarPlot])
-def test_polar_root_rejects_cartesian_mapping(factory) -> None:
+def test_polar_root_rejects_cartesian_mapping() -> None:
     with pytest.raises(ValueError, match="coordinate_system"):
-        factory(coordinate_system=CartesianMapping())
+        PolarPlot(coordinate_system=CartesianMapping())
 
 
 @pytest.mark.parametrize("factory", [figure, PolarPlot])

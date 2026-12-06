@@ -1,5 +1,18 @@
+#-----------------------------------------------------------------------------
+# Copyright (c) Anaconda, Inc., and Bokeh Contributors.
+# All rights reserved.
+#
+# The full license is in the file LICENSE.txt, distributed with this software.
+#-----------------------------------------------------------------------------
+
+#-----------------------------------------------------------------------------
+# Boilerplate
+#-----------------------------------------------------------------------------
 from __future__ import annotations
 
+#-----------------------------------------------------------------------------
+# Imports
+#-----------------------------------------------------------------------------
 import pytest
 
 from bokeh.core.validation import check_integrity
@@ -13,6 +26,9 @@ from bokeh.models import (
     Range1d,
 )
 
+#-----------------------------------------------------------------------------
+# General API
+#-----------------------------------------------------------------------------
 
 def test_polar_plot_ranges_and_mapping() -> None:
     plot = PolarPlot(radial_range=Range1d(0, 10))

@@ -158,19 +158,6 @@ class Plot(LayoutDOM):
     def _coordinates_error(self, coordinates: CoordinateMapping | None) -> str | None:
         return None
 
-    def _iter_renderers(self) -> Generator[Renderer]:
-        pending = [*self.renderers, *self.center, *self.above, *self.below, *self.left, *self.right]
-        seen: set[Model] = set()
-        while pending:
-            renderer = pending.pop()
-            if renderer in seen:
-                continue
-            seen.add(renderer)
-            if isinstance(renderer, Renderer):
-                yield renderer
-            if isinstance(renderer, CompositeRenderer):
-                pending.extend(renderer.renderers)
-
     def apply_theme(self, property_values: dict[str, Any]) -> None:
         if "coordinate_system" in property_values:
             raise RuntimeError("Plot.coordinate_system is a readonly property. Set it during construction")
@@ -740,7 +727,26 @@ class Plot(LayoutDOM):
     _context_menu = Override(default="auto")
 
 class PolarPlot(Plot):
-    """ A plot with radial and angular data ranges and a polar transform. """
+    """ A plot with radial and angular data ranges and a polar transform.
+
+    Pan and wheel zoom move a screen-space viewport owned by each plot view.
+    They preserve the data ranges and do not link navigation between views.
+    The viewport resets when a view is rebuilt. Range updates remain ordinary
+    Bokeh property changes.
+    """
+
+    def _iter_renderers(self) -> Generator[Renderer]:
+        pending = [*self.renderers, *self.center, *self.above, *self.below, *self.left, *self.right]
+        seen: set[Model] = set()
+        while pending:
+            renderer = pending.pop()
+            if renderer in seen:
+                continue
+            seen.add(renderer)
+            if isinstance(renderer, Renderer):
+                yield renderer
+            if isinstance(renderer, CompositeRenderer):
+                pending.extend(renderer.renderers)
 
     def _coordinates_error(self, coordinates: CoordinateMapping | None) -> str | None:
         return "Subplots and renderer-level coordinate systems require a Cartesian parent plot" if coordinates is not None else None
@@ -749,17 +755,25 @@ class PolarPlot(Plot):
     def _check_coordinate_renderers(self) -> str | None:
         for renderer in self._iter_renderers():
             if (problem := self._coordinates_error(renderer.coordinates)) is not None:
-                return problem
+                return f"{problem}: {renderer} [{self}]"
         return None
 
     @property
     def axis(self) -> PolarAxis:
-        """ The first polar axis. Use axes for optional or multiple axes. """
+        """ The first polar axis. Use axes for optional or multiple guides.
+
+        Raises:
+            LookupError: If no matching guide exists.
+        """
         return self._first(self.axes, "axis", "axes")
 
     @property
     def grid(self) -> PolarGrid:
-        """ The first polar grid. Use grids for optional or multiple grids. """
+        """ The first polar grid. Use grids for optional or multiple guides.
+
+        Raises:
+            LookupError: If no matching guide exists.
+        """
         return self._first(self.grids, "grid", "grids")
 
     @property
@@ -774,27 +788,39 @@ class PolarPlot(Plot):
 
     @property
     def radial_axis(self) -> RadialAxis:
-        """ The first radial axis. """
+        """ The first radial axis. Use radial_axes for optional or multiple guides.
+
+        Raises:
+            LookupError: If no matching guide exists.
+        """
         return self._first(self.radial_axes, "radial axis", "radial_axes")
 
     @property
     def radial_axes(self) -> Many[RadialAxis]:
         """ The radial axes owned by this plot. """
-        return Many(axis for axis in self.axes if isinstance(axis, RadialAxis))
+        return self._guides(RadialAxis)
 
     @property
     def angular_axis(self) -> AngularAxis:
-        """ The first angular axis. """
+        """ The first angular axis. Use angular_axes for optional or multiple guides.
+
+        Raises:
+            LookupError: If no matching guide exists.
+        """
         return self._first(self.angular_axes, "angular axis", "angular_axes")
 
     @property
     def angular_axes(self) -> Many[AngularAxis]:
         """ The angular axes owned by this plot. """
-        return Many(axis for axis in self.axes if isinstance(axis, AngularAxis))
+        return self._guides(AngularAxis)
 
     @property
     def radial_grid(self) -> PolarGrid:
-        """ The first ring grid. Use radial_grids for optional or multiple grids. """
+        """ The first ring grid. Use radial_grids for optional or multiple guides.
+
+        Raises:
+            LookupError: If no matching guide exists.
+        """
         return self._first(self.radial_grids, "radial grid", "radial_grids")
 
     @property
@@ -804,7 +830,11 @@ class PolarPlot(Plot):
 
     @property
     def angular_grid(self) -> PolarGrid:
-        """ The first spoke grid. Use angular_grids for optional or multiple grids. """
+        """ The first spoke grid. Use angular_grids for optional or multiple guides.
+
+        Raises:
+            LookupError: If no matching guide exists.
+        """
         return self._first(self.angular_grids, "angular grid", "angular_grids")
 
     @property
@@ -829,15 +859,16 @@ class PolarPlot(Plot):
         r, a = self.radial_range, self.angular_range
         values = (r.start, r.end, a.start, a.end)
         if not all(isinstance(value, Real) for value in values):
-            return "PolarPlot range limits must be numeric"
+            return f"PolarPlot range limits must be numeric [{self}]"
         if not all(isfinite(value) for value in values):
-            return "PolarPlot range limits must be finite"
+            return f"PolarPlot range limits must be finite [{self}]"
         r0, r1, a0, a1 = values
         if r0 < 0 or r1 <= r0:
-            return "PolarPlot radial limits must be nonnegative and increasing"
+            return f"PolarPlot radial limits must be nonnegative and increasing [{self}]"
         period = dict(deg=360, rad=2*pi, grad=400, turn=1)[self.coordinate_system.angle_units]
         if not 0 < a1 - a0 <= period*(1 + 1e-10):
-            return "PolarPlot angular limits must increase and span at most one revolution in angle_units. Set angular_range explicitly when changing angle_units"
+            return (f"PolarPlot angular limits must increase and span at most one revolution in angle_units. "
+                    f"Set angular_range explicitly when changing angle_units [{self}]")
         return None
 
 

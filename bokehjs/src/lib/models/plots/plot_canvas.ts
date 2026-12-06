@@ -1,7 +1,7 @@
-import type {PolarCoordinateTransform, PolarViewport} from "../coordinates/polar_mapping"
 import type {FrameView} from "../canvas/frame"
 import {Frame} from "../canvas/frame"
 import type {CoordinateTransform} from "../coordinates/coordinate_transform"
+import type {PolarCoordinateTransform, PolarViewport} from "../coordinates/polar_mapping"
 import {CanvasPanel} from "../canvas/canvas_panel"
 import type {CanvasView} from "../canvas/canvas"
 import {Canvas} from "../canvas/canvas"

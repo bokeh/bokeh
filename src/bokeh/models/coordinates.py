@@ -115,12 +115,14 @@ class PolarMapping(PlotMapping):
 
     padding = NonNegative(Float, default=40, help="""
     Space in screen pixels reserved inside the frame for polar tick labels.
+    Increase this for long labels or larger fonts. Labels are clipped at the
+    frame boundary. Sectors retain the full-circle center and radius.
     """)
 
     @error(INVALID_PROPERTY_VALUE)
     def _check_zero_direction(self) -> str | None:
         if not isinstance(self.zero_direction, str) and not isfinite(self.zero_direction):
-            return "PolarMapping.zero_direction must be finite"
+            return f"PolarMapping.zero_direction must be finite [{self}]"
         return None
 
 

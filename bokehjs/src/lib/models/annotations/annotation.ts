@@ -1,12 +1,42 @@
+import {Coordinate} from "../coordinates/coordinate"
 import {CompositeRenderer, CompositeRendererView} from "../renderers/composite_renderer"
 import type {Size} from "core/layout"
 import type {BBox} from "core/util/bbox"
-import type * as p from "core/properties"
+import * as p from "core/properties"
 
 const {round} = Math
 
 export abstract class AnnotationView extends CompositeRendererView {
   declare model: Annotation
+
+  protected override get coordinate_error(): string | null {
+    const problem = super.coordinate_error
+    const polar = this.plot_view.polar_transform != null
+    if (problem != null || !polar || this.uses_plot_coordinate_system) {
+      return problem
+    }
+    // Tool overlays use the frame's Cartesian coordinate context.
+    if ([...this.plot_view.tool_views.values()].some((tool) => tool.overlays.includes(this.model))) {
+      return null
+    }
+    const properties: Partial<{[key: string]: p.Property}> = this.model.properties
+    for (const prop of this.model) {
+      if (prop.attr.endsWith("_units") && prop.get_value() == "data") {
+        const coordinate = properties[prop.attr.slice(0, -6)]
+        const value = coordinate?.get_value()
+        if (value != null && !(value instanceof Coordinate)) {
+          return `${prop.attr}='data' is not supported by PolarMapping`
+        }
+      }
+      if (prop instanceof p.BaseCoordinateSpec) {
+        const units = properties[`${prop.attr}_units`]?.get_value() ?? ("units" in prop ? prop.units : "data")
+        if (units == "data") {
+          return `${prop.attr} in data units is not supported by PolarMapping`
+        }
+      }
+    }
+    return null
+  }
 
   update_layout?(): void
   after_layout?(): void

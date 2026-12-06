@@ -27,6 +27,11 @@ export abstract class GuideRendererView extends RendererView implements Moveable
   declare model: GuideRenderer
   declare visuals: GuideRenderer.Visuals
 
+  protected override get coordinate_error(): string | null {
+    return super.coordinate_error ?? (!this.requires_polar_coordinates && this.plot_view.polar_transform != null
+      ? "requires a Cartesian coordinate system" : null)
+  }
+
   /**
    * The dimension along which this guide's ticks are laid out.
    */

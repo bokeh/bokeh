@@ -669,6 +669,8 @@ export abstract class GlyphView extends DOMComponentView {
           }
         }
       }
+    } else {
+      this._map_coordinates()
     }
 
     this._map_data()
@@ -676,6 +678,9 @@ export abstract class GlyphView extends DOMComponentView {
       this.glglyph.set_data_mapped()
     }
   }
+
+  // Map paired coordinates before shape calculations for non-separable transforms.
+  protected _map_coordinates(): void {}
 
   // This is where specs not included in coords are computed, e.g. radius.
   protected _map_data(): void {}

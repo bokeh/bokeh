@@ -152,8 +152,8 @@ class PolarGrid(GuideRenderer):
     Appearance of the grid lines.
     """)
 
-    grid_line_color = Override(default="#e5e5e5")
-    level = Override(default="underlay")
+    _grid_line_color = Override(default="#e5e5e5")
+    _level = Override(default="underlay")
 
 #-----------------------------------------------------------------------------
 # Dev API
