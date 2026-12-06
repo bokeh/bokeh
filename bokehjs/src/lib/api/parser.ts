@@ -446,7 +446,7 @@ export class Parser {
   }
 
   /**
-   * Gobble properties of of identifiers/strings/arrays/groups.
+   * Gobble properties of identifiers/strings/arrays/groups.
    * e.g. `foo`, `bar.baz`, `foo['bar'].baz`
    * It also gobbles function calls:
    * e.g. `Math.acos(obj.angle)`
