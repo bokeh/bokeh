@@ -4,6 +4,9 @@ import {display} from "#framework/layouts"
 import {VirtualTable, VirtualColumn} from "@bokehjs/models/widgets/virtual_table"
 import type {VirtualTableView} from "@bokehjs/models/widgets/virtual_table"
 import {ColumnDataSource} from "@bokehjs/models/sources/column_data_source"
+import {IndexedSubset} from "@bokehjs/models/sources/indexed_subset"
+import {IndexFilter} from "@bokehjs/models/filters/index_filter"
+import {GroupFilter} from "@bokehjs/models/filters/group_filter"
 import {CustomJSHover} from "@bokehjs/models/tools/inspectors/customjs_hover"
 import {range} from "@bokehjs/core/util/array"
 import {defer} from "@bokehjs/core/util/defer"
@@ -325,6 +328,92 @@ describe("VirtualTable", () => {
       click(query(view, ".bk-header-cell")[1])
       await defer()
       expect(texts(view, 1)).to.be.equal(["0", "2", "4", "1", "3"])
+    })
+  })
+
+  describe("should support filtering", () => {
+
+    function filtered(indices: number[]): IndexedSubset {
+      return IndexedSubset.create({filter: IndexFilter.create({indices})})
+    }
+
+    it("by displaying only rows of the view", async () => {
+      const table = make_table(5, {view: filtered([1, 3, 4])})
+      const view = await render(table)
+      expect(texts(view, 0)).to.be.equal(["item 1", "item 3", "item 4"])
+    })
+
+    it("and update when the filter changes", async () => {
+      const table = make_table(5, {view: filtered([1, 3, 4])})
+      const view = await render(table)
+      table.view.filter = IndexFilter.create({indices: [0, 2]})
+      await defer()
+      expect(texts(view, 0)).to.be.equal(["item 0", "item 2"])
+      const filter = IndexFilter.create({indices: [1]})
+      table.view.filter = filter
+      await defer()
+      expect(texts(view, 0)).to.be.equal(["item 1"])
+      filter.indices = [4]
+      await defer()
+      expect(texts(view, 0)).to.be.equal(["item 4"])
+    })
+
+    it("and update when the view is replaced", async () => {
+      const table = make_table(5, {view: filtered([1, 3, 4])})
+      const view = await render(table)
+      table.view = filtered([2])
+      await view.ready
+      await defer()
+      expect(texts(view, 0)).to.be.equal(["item 2"])
+    })
+
+    it("and update after streaming", async () => {
+      const source = ColumnDataSource.create({data: {name: ["a", "b", "c"], kind: ["x", "y", "x"]}})
+      const columns = [VirtualColumn.create({field: "name"})]
+      const subset = IndexedSubset.create({filter: GroupFilter.create({field_name: "kind", group: "x"})})
+      const table = VirtualTable.create({source, columns, view: subset, width: 300, height: 200})
+      const view = await render(table)
+      expect(texts(view, 0)).to.be.equal(["a", "c"])
+      source.stream({name: ["d", "e"], kind: ["y", "x"]})
+      await defer()
+      expect(texts(view, 0)).to.be.equal(["a", "c", "e"])
+    })
+
+    it("and sort only displayed rows", async () => {
+      // values: [0, 2, 4, 1, 3]
+      const table = make_table(5, {view: filtered([0, 1, 3, 4])})
+      const view = await render(table)
+      click(query(view, ".bk-header-cell")[1])
+      await defer()
+      expect(texts(view, 1)).to.be.equal(["0", "1", "2", "3"])
+      expect(texts(view, 0)).to.be.equal(["item 0", "item 3", "item 1", "item 4"])
+    })
+
+    it("and keep selection of rows that are filtered out", async () => {
+      const table = make_table(5, {view: filtered([1, 3, 4]), selectable: "checkbox"})
+      table.source.selected.indices = [0]
+      const view = await render(table)
+
+      const [all] = query<HTMLInputElement>(view, ".bk-header input[type=checkbox]")
+      expect(all.checked).to.be.false
+      expect(all.indeterminate).to.be.false
+
+      click(rows(view)[1].querySelector("input[type=checkbox]")!)
+      expect(table.source.selected.indices).to.be.equal([0, 3])
+      click(all)
+      expect(table.source.selected.indices).to.be.equal([0, 1, 3, 4])
+      await defer()
+      expect(all.checked).to.be.true
+      click(all)
+      expect(table.source.selected.indices).to.be.equal([0])
+    })
+
+    it("and replace selection when not multi_selectable", async () => {
+      const table = make_table(5, {view: filtered([1, 3, 4]), multi_selectable: false, select_on_activate: true})
+      table.source.selected.indices = [0]
+      const view = await render(table)
+      click(rows(view)[1])
+      expect(table.source.selected.indices).to.be.equal([3])
     })
   })
 

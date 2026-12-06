@@ -13,7 +13,7 @@ from ...core.enums import (
     TextAlignType as TextAlign,
 )
 from ...model.model import Model, _ModelInit
-from ..sources import ColumnarDataSource
+from ..sources import ColumnarDataSource, IndexedSubset
 from ..tools import CustomJSHover
 from .widget import Widget, _WidgetInit
 
@@ -47,6 +47,7 @@ class VirtualColumn(Model):
 
 class _VirtualTableInit(_WidgetInit, total=False):
     source: ColumnarDataSource
+    view: IndexedSubset
     columns: list[VirtualColumn]
     selectable: bool | Literal["checkbox"]
     multi_selectable: bool
@@ -64,6 +65,7 @@ class VirtualTable(Widget):
     def __init__(self, **kwargs: Unpack[_VirtualTableInit]) -> None: ...
 
     source: ColumnarDataSource = ...
+    view: IndexedSubset = ...
     columns: list[VirtualColumn] = ...
     selectable: bool | Literal["checkbox"] = ...
     multi_selectable: bool = ...

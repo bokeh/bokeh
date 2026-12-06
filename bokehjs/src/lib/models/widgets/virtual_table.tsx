@@ -2,6 +2,9 @@ import {Widget, WidgetView} from "./widget"
 import {Model} from "../../model"
 import {ColumnarDataSource} from "../sources/columnar_data_source"
 import {ColumnDataSource} from "../sources/column_data_source"
+import {IndexedSubset} from "../sources/indexed_subset"
+import type {ChildView, ViewStorage} from "core/build_views"
+import {build_views, remove_views} from "core/build_views"
 import type {VNode, TargetedEvent} from "core/vdom"
 import {UIComponent, cls} from "core/vdom"
 import type {StyleSheetLike} from "core/dom"
@@ -14,7 +17,6 @@ import {isValue, isField} from "core/vectorization"
 import {color2css} from "core/util/color"
 import {isNumber, isBoolean} from "core/util/types"
 import {is_NDArray} from "core/util/ndarray"
-import {range} from "core/util/array"
 import {clamp} from "core/util/math"
 import {DEFAULT_FORMATTERS} from "core/util/templating"
 import {logger} from "core/logging"
@@ -155,11 +157,18 @@ export class VirtualTableView extends WidgetView {
   /** Set while this view updates the selection, to not scroll to it. */
   protected _in_selection_update = false
 
-  /** Data indices in display order. */
+  protected readonly _subset_views: ViewStorage<IndexedSubset> = new Map()
+
+  /** The data source of the view's subset (see `IndexedSubsetView`). */
+  get data_source(): p.Property<ColumnarDataSource> {
+    return this.model.properties.source
+  }
+
+  /** Data indices in display order, i.e. of rows that weren't filtered out, possibly sorted. */
   protected readonly _order = computed((): number[] => {
     void this._version.value
-    const {source} = this.model
-    const order = range(0, source.get_length() ?? 0)
+    const {source, view} = this.model
+    const order = [...view.indices_array]
     const sort = this._sort.value
     if (sort != null) {
       const column = source.get_column(sort.column.field)
@@ -170,6 +179,9 @@ export class VirtualTableView extends WidgetView {
     }
     return order
   })
+
+  /** Data indices of displayed rows. */
+  protected readonly _displayed = computed((): Set<number> => new Set(this._order.value))
 
   /** First rendered row position. */
   protected readonly _first_row = computed((): number => {
@@ -190,8 +202,25 @@ export class VirtualTableView extends WidgetView {
     return [...super.stylesheets(), virtual_table_css.default]
   }
 
+  override _children_views(): ChildView[] {
+    return [...super._children_views(), ...this._subset_views.values()]
+  }
+
+  override async lazy_initialize(): Promise<void> {
+    await super.lazy_initialize()
+    await build_views(this._subset_views, [this.model.view], {parent: this})
+  }
+
   override connect_signals(): void {
     super.connect_signals()
+
+    const {view} = this.model.properties
+    this.on_change(view, async () => {
+      await build_views(this._subset_views, [this.model.view], {parent: this})
+    })
+    this.on_transitive_change(view, () => this._on_filter(), {
+      signals: () => [this.model.view.properties.indices.change],
+    })
 
     const {source} = this.model.properties
     this.on_transitive_change(source, () => this._version.value += 1, {
@@ -210,6 +239,7 @@ export class VirtualTableView extends WidgetView {
   }
 
   override remove(): void {
+    remove_views(this._subset_views)
     this._viewport_observer?.disconnect()
     this._viewport_observer = null
     super.remove()
@@ -297,10 +327,42 @@ export class VirtualTableView extends WidgetView {
     }
   }
 
+  /** Updates the displayed rows after the view's filter or data source changed. */
+  protected _on_filter(): void {
+    this._version.value += 1
+    this._editing.value = null
+    this._anchor = null
+  }
+
+  /** The number of displayed rows that are selected. */
+  protected _n_selected(selected: Iterable<number>): number {
+    const displayed = this._displayed.value
+    let n = 0
+    for (const index of selected) {
+      if (displayed.has(index)) {
+        n++
+      }
+    }
+    return n
+  }
+
+  /**
+   * Sets the selection of displayed rows. If `multi_selectable`, rows that are
+   * filtered out keep their selection, otherwise the selection is replaced.
+   */
   protected _select(indices: Iterable<number>): void {
+    const selection = new Set(indices)
+    if (this.model.multi_selectable) {
+      const displayed = this._displayed.value
+      for (const index of this.model.source.selected.indices) {
+        if (!displayed.has(index)) {
+          selection.add(index)
+        }
+      }
+    }
     this._in_selection_update = true
     try {
-      this.model.source.selected.indices = [...indices].sort((a, b) => a - b)
+      this.model.source.selected.indices = [...selection].sort((a, b) => a - b)
     } finally {
       this._in_selection_update = false
     }
@@ -354,7 +416,7 @@ export class VirtualTableView extends WidgetView {
       return
     }
     const order = this._order.value
-    const all_selected = this.model.source.selected.indices.length == order.length
+    const all_selected = this._n_selected(this.model.source.selected.indices) == order.length
     this._select(all_selected ? [] : order)
     this._anchor = null
   }
@@ -625,8 +687,8 @@ export class VirtualTableView extends WidgetView {
         tracks.push(`${index_width}px`)
         min_width += index_width
       } else {
-        // Fit the largest index, which doesn't depend on which rows are rendered.
-        const digits = `${max(n_rows - 1, 0)}`.length
+        // Fit the largest index, which doesn't depend on which rows are rendered or filtered out.
+        const digits = `${max((source.get_length() ?? 0) - 1, 0)}`.length
         tracks.push(`calc(${digits}ch + 9px)`)
         min_width += 8*digits + 9
       }
@@ -653,7 +715,7 @@ export class VirtualTableView extends WidgetView {
       if (!show_header) {
         return null
       }
-      const n_selected = selected.size
+      const n_selected = this._n_selected(selected)
       const all_selected = n_rows != 0 && n_selected == n_rows
       const set_indeterminate = (el: HTMLInputElement | null) => {
         if (el != null) {
@@ -842,6 +904,7 @@ export namespace VirtualTable {
 
   export type Props = Widget.Props & {
     source: p.Property<ColumnarDataSource>
+    view: p.Property<IndexedSubset>
     columns: p.Property<VirtualColumn[]>
     selectable: p.Property<boolean | "checkbox">
     multi_selectable: p.Property<boolean>
@@ -868,6 +931,7 @@ export class VirtualTable extends Widget {
 
     this.define<VirtualTable.Props>(({Bool, Int, Str, List, Ref, Or, Enum, Positive, NonNegative, Nullable}) => ({
       source:              [ Ref(ColumnarDataSource), () => ColumnDataSource.create() ],
+      view:                [ Ref(IndexedSubset), () => IndexedSubset.create() ],
       columns:             [ List(Ref(VirtualColumn)), [] ],
       selectable:          [ Or(Bool, Enum("checkbox")), true ],
       multi_selectable:    [ Bool, true ],

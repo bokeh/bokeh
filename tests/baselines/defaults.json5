@@ -8627,6 +8627,17 @@
         },
       },
     },
+    view: {
+      type: "object",
+      name: "IndexedSubset",
+      attributes: {
+        filter: {
+          type: "object",
+          name: "AllIndices",
+          attributes: {},
+        },
+      },
+    },
     columns: [],
     selectable: true,
     multi_selectable: true,

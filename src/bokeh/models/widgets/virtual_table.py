@@ -38,7 +38,7 @@ from ...core.property.override import Override
 from ...core.property.primitive import Bool, Int, String
 from ...core.property.required import Required
 from ...model import Model
-from ..sources import ColumnarDataSource, ColumnDataSource
+from ..sources import ColumnarDataSource, ColumnDataSource, IndexedSubset
 from .widget import Widget
 
 #-----------------------------------------------------------------------------
@@ -132,10 +132,10 @@ class VirtualTable(Widget):
     and columns have widths that don't depend on their contents, which allows
     to display large data sets efficiently.
 
-    Rows can be selected (synchronized with the data source's selection),
-    sorted by a column and, if enabled, edited as plain text. Edits of numeric
-    columns are converted to numbers, and edits of boolean columns accept
-    ``true`` or ``false`` (in any case) and ``1`` or ``0``.
+    Rows can be filtered (with ``view``), selected (synchronized with the data
+    source's selection), sorted by a column and, if enabled, edited as plain
+    text. Edits of numeric columns are converted to numbers, and edits of
+    boolean columns accept ``true`` or ``false`` (in any case) and ``1`` or ``0``.
 
     '''
 
@@ -144,6 +144,15 @@ class VirtualTable(Widget):
 
     source = Instance(ColumnarDataSource, default=InstanceDefault(ColumnDataSource), help="""
     The data source of the table.
+    """)
+
+    view = Instance(IndexedSubset, default=InstanceDefault(IndexedSubset), help="""
+    A view into the data source, which determines which rows are displayed.
+
+    By default all rows are displayed. Use a filter, e.g. ``BooleanFilter``,
+    ``IndexFilter`` or ``CustomJSFilter``, to display only some of them. Rows
+    that are filtered out keep their selection, unless the table is not
+    ``multi_selectable`` and a row is selected in the table.
     """)
 
     columns = List(Instance(VirtualColumn), help="""
