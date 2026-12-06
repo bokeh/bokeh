@@ -373,11 +373,11 @@ the configuration to set the initial color scheme or to react to its changes:
 The widget can use one of the following controls, selected with the ``control``
 property:
 
-* ``"switch"`` (the default), a switch with three positions,
+* ``"button_group"`` (the default), a group of three buttons, one per color
+  scheme, with the current one selected,
+* ``"switch"``, a switch with three positions,
 * ``"toggle"``, a single button showing the current color scheme, which
   advances to the next one when clicked,
-* ``"button_group"``, a group of three buttons, one per color scheme, with the
-  current one selected,
 * ``"dropdown"``, a button showing the current color scheme, which opens a list
   of color schemes to choose from.
 

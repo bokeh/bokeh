@@ -975,7 +975,7 @@ describe("Widgets", () => {
       const doc = new Document()
       doc.config.color_scheme = color_scheme
       doc.add_root(layout)
-      return display(doc, [540, 350])
+      return display(doc, [540, 360])
     }
 
     describe("with control=toggle", () => {

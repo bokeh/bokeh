@@ -58,7 +58,7 @@ export namespace Office {
     }
   `
 
-  const light_dark = LightDark.create({stylesheets: [switch_style]})
+  const light_dark = LightDark.create({control: "switch", stylesheets: [switch_style]})
 
   const button_style = `
     .bk-btn {

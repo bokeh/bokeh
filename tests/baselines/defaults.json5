@@ -8100,7 +8100,7 @@
   },
   LightDark: {
     __extends__: "Widget",
-    control: "switch",
+    control: "button_group",
     show_icons: "auto",
     show_labels: "auto",
     light_icon: "light_theme",
