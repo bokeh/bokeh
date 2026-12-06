@@ -16,8 +16,11 @@ choices (e.g. ``--log-level``), file names and setting names. It's generated
 from the command's argument parser, so it matches the installed version of
 Bokeh, and doesn't run Python when completing.
 
-To enable completion in bash, save the script where bash-completion looks for
-it, and start a new shell:
+Bokeh's conda package installs these scripts where conda-forge's
+``bash-completion`` and ``zsh`` packages look for them, so completion works
+out of the box when those come from the same environment. Otherwise, to enable
+completion in bash, save the script where bash-completion looks for it, and
+start a new shell:
 
 .. code-block:: sh
 
