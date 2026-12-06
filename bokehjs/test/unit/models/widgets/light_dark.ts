@@ -7,6 +7,12 @@ import {Row} from "@bokehjs/models/layouts"
 import {Document} from "@bokehjs/document"
 import type {ColorScheme} from "@bokehjs/core/enums"
 import {paint} from "@bokehjs/core/util/defer"
+import * as switch_css from "@bokehjs/styles/widgets/switch.css"
+import * as buttons_css from "@bokehjs/styles/buttons.css"
+import * as toggle_css from "@bokehjs/styles/ui/toggle.css"
+import * as button_group_css from "@bokehjs/styles/ui/button_group.css"
+import * as panes_css from "@bokehjs/styles/panes.css"
+import * as select_css from "@bokehjs/styles/ui/select.css"
 
 describe("LightDark", () => {
   async function render(attrs: Partial<LightDark.Attrs> = {}, color_scheme: ColorScheme = "system") {
@@ -17,6 +23,33 @@ describe("LightDark", () => {
     const {views: [view]} = await display(doc, null)
     return {obj, doc, view: view as LightDarkView}
   }
+
+  it("should apply stylesheets of the current control only", async () => {
+    const controls = {
+      switch: [switch_css],
+      toggle: [buttons_css, toggle_css],
+      button_group: [buttons_css, button_group_css],
+      dropdown: [buttons_css, panes_css, select_css],
+    } as const
+    const all = new Set(Object.values(controls).flat().map((css) => css.default))
+
+    function adopted(view: LightDarkView): string {
+      return view.shadow_el.adoptedStyleSheets.flatMap((sheet) => [...sheet.cssRules].map((rule) => rule.cssText)).join("\n")
+    }
+
+    const {obj, view} = await render({control: "switch"}, "light")
+    for (const control of ["toggle", "button_group", "dropdown", "switch"] as const) {
+      obj.control = control
+      await view.ready
+      const expected = controls[control].map((css) => css.default)
+      expect(view.static_stylesheets().filter((css) => all.has(css as string))).to.be.equal(expected)
+      // a rule specific to each control's stylesheet is applied only with that control
+      expect(adopted(view).includes(".bk-body")).to.be.equal(control == "switch")
+      expect(adopted(view).includes(".bk-toggle")).to.be.equal(control == "toggle")
+      expect(adopted(view).includes(".bk-btn-group > .bk-option")).to.be.equal(control == "button_group")
+      expect(adopted(view).includes(".bk-drop-pane")).to.be.equal(control == "dropdown")
+    }
+  })
 
   describe("with control=switch", () => {
     function state(view: LightDarkView) {
