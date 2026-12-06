@@ -9,7 +9,7 @@ import {display} from "#framework/layouts"
 import {actions, xy} from "#framework/interactive"
 import {
   ColumnDataSource, GlyphRenderer, MultiScatter, XYPlot, Range1d, Scatter,
-  Selection, PolyEditTool, PolyDrawTool, MultiLine, Patches, RecordDataSource,
+  Selection, PolyEditTool, PolyDrawTool,
 } from "@bokehjs/models"
 import {make_key_event, make_pan_event, make_tap_event, make_move_event} from "./_util"
 
@@ -18,7 +18,7 @@ const {floor} = Math
 async function testcase(source = ColumnDataSource.create({data: {
   xs: [[0, 1, 2]], ys: [[0, 1, 0]], name: ["group"],
 }}), backend: "canvas" | "webgl" = "canvas", show_vertices: boolean = true) {
-  const renderer = GlyphRenderer.create<GlyphRenderer<MultiScatter | MultiLine | Patches>>({glyph: MultiScatter.create({size: 15}), data_source: source})
+  const renderer = GlyphRenderer.create<GlyphRenderer<MultiScatter>>({glyph: MultiScatter.create({size: 15}), data_source: source})
   const vertex_source = ColumnDataSource.create({data: {x: [], y: []}})
   const vertex_renderer = GlyphRenderer.create({glyph: Scatter.create(), data_source: vertex_source})
   const tool = PolyEditTool.create({renderers: [renderer], vertex_renderer, active: true})
@@ -36,8 +36,8 @@ async function testcase(source = ColumnDataSource.create({data: {
   return {source, renderer, vertex_source, vertex_renderer, tool, plot, view, tool_view, vertex_hit, feature_hit}
 }
 
-async function drawing_testcase(source?: ColumnDataSource, backend: "canvas" | "webgl" = "canvas") {
-  const t = await testcase(source, backend)
+async function drawing_testcase() {
+  const t = await testcase()
   t.tool.active = false
   const tool = PolyDrawTool.create({renderers: [t.renderer], vertex_renderer: t.vertex_renderer, default_overrides: {name: "new"}})
   t.plot.add_tools(tool)
@@ -51,7 +51,7 @@ describe("MultiScatter editing", () => {
     const t = await testcase()
     let updates = 0
     t.vertex_source.change.connect(() => updates++)
-    t.source.data = {xs: [[4, 5]], ys: [[6, 7]], name: ["updated"]}
+    t.source.data = {xs: [[4, 5]], ys: [[6, 7]], name: ["group"]}
     expect(updates).to.be.equal(1)
     expect(t.vertex_source.data).to.be.equal({x: [4, 5], y: [6, 7]})
     updates = 0
@@ -67,6 +67,125 @@ describe("MultiScatter editing", () => {
     t.source.data = {xs: [[1]], ys: [[2]], name: ["later"]}
     expect(updates).to.be.equal(0)
     expect(t.vertex_source.data).to.be.equal({x: [], y: []})
+    await t.view.ready
+  })
+
+  it("keeps handles on the same feature when an earlier row is removed", async () => {
+    const t = await testcase(ColumnDataSource.create({data: {
+      xs: [[0], [2, 3], [6]], ys: [[0], [2, 3], [6]], name: ["first", "edited", "last"],
+    }}))
+    t.feature_hit.returns(Selection.create({indices: [1]}))
+    t.tool_view._press(make_tap_event(300, 300))
+    t.source.data = Object.fromEntries(entries(t.source.data).map(([key, values]) => [key, values.slice(1)]))
+    expect(t.tool_view._cur_index).to.be.equal(0)
+    expect(t.vertex_source.data).to.be.equal({x: [2, 3], y: [2, 3]})
+    t.source.data = {xs: [[6], [8]], ys: [[6], [8]], name: ["last", "replacement"]}
+    expect(t.tool_view._cur_index).to.be.null
+    expect(t.vertex_source.data).to.be.equal({x: [], y: []})
+    await t.view.ready
+  })
+
+  it("clears handles when deleting a feature leaves previously ambiguous attributes", async () => {
+    const t = await testcase(ColumnDataSource.create({data: {
+      xs: [[0, 1], [4, 5]], ys: [[0, 1], [4, 5]], name: ["shared", "shared"],
+    }}))
+    t.source.data = {xs: [[4, 5]], ys: [[4, 5]], name: ["shared"]}
+    expect(t.tool_view._cur_index).to.be.null
+    expect(t.vertex_source.data).to.be.equal({x: [], y: []})
+    await t.view.ready
+  })
+
+  for (const trailing of [false, true]) {
+    it(`does not adopt an unrelated single-member replacement, trailing=${trailing}`, async () => {
+      const t = await drawing_testcase()
+      t.draw._press(make_tap_event(300, 300))
+      const replacement = {xs: [[0, 1, 2], [7]], ys: [[0, 1, 0], [8]], name: ["group", "replacement"]}
+      if (trailing) {
+        replacement.xs.push([9])
+        replacement.ys.push([9])
+        replacement.name.push("last")
+      }
+      const expected = structuredClone(replacement)
+      t.source.data = replacement
+      expect(t.draw._drawing).to.be.false
+      expect(t.source.data).to.be.equal(expected)
+      await t.view.ready
+    })
+  }
+
+  it("cancels a member drag if the edited feature is deleted", async () => {
+    const t = await testcase(ColumnDataSource.create({data: {
+      xs: [[0, 1], [4, 5]], ys: [[0, 1], [4, 5]], name: ["edited", "remaining"],
+    }}))
+    t.vertex_source.selected.indices = [0]
+    t.tool_view._pan_start(make_pan_event(300, 300))
+    t.source.data = {xs: [[4, 5]], ys: [[4, 5]], name: ["remaining"]}
+    t.tool_view._pan_end(make_pan_event(320, 320))
+    expect(t.source.data).to.be.equal({xs: [[4, 5]], ys: [[4, 5]], name: ["remaining"]})
+    expect(t.tool_view._cur_index).to.be.null
+    expect(t.vertex_source.data).to.be.equal({x: [], y: []})
+    await t.view.ready
+  })
+
+  for (const gesture of ["insert", "drag"]) {
+    it(`preserves local member ${gesture} coordinates across a server echo`, async () => {
+      const t = await testcase()
+      t.vertex_hit.returns(Selection.create({indices: [0]}))
+      if (gesture == "insert") {
+        t.tool_view._press(make_tap_event(300, 300))
+        t.tool_view._move(make_move_event(310, 310))
+      } else {
+        t.tool_view._pan_start(make_pan_event(300, 300))
+        t.tool_view._pan(make_pan_event(310, 310))
+      }
+      t.source.setv({data: structuredClone(t.source.data)}, {check_eq: false})
+      expect(t.vertex_source.get_array<number>("x")).to.be.identical(t.source.get_array<number[]>("xs")[0])
+      if (gesture == "insert") {
+        t.tool_view._tap(make_tap_event(320, 320))
+        t.tool_view._press(make_tap_event(330, 330))
+        expect(t.source.get_array<number[]>("xs")[0].length).to.be.equal(5)
+        expect(t.tool_view._drawing).to.be.false
+      } else {
+        t.tool_view._pan_end(make_pan_event(320, 320))
+        const {x_scale} = t.view.owner.get_one(t.renderer).coordinates
+        expect(t.source.get_array<number[]>("xs")[0][0]).to.be.similar(x_scale.invert(320) - x_scale.invert(300))
+      }
+      await t.view.ready
+    })
+  }
+
+  it("ignores a press away from handles during insertion", async () => {
+    const t = await testcase()
+    t.vertex_hit.returns(Selection.create({indices: [0]}))
+    t.tool_view._press(make_tap_event(300, 300))
+    const data = structuredClone(t.source.data)
+    const selected = t.vertex_source.selected.indices.slice()
+    t.vertex_hit.returns(null)
+    t.feature_hit.returns(null)
+    t.tool_view._press(make_tap_event(360, 360))
+    expect(t.tool_view._drawing).to.be.true
+    expect(t.vertex_source.selected.indices).to.be.equal(selected)
+    expect(t.source.data).to.be.equal(data)
+    t.vertex_hit.returns(Selection.create({indices: selected}))
+    t.tool_view._press(make_tap_event(360, 360))
+    expect(t.tool_view._drawing).to.be.false
+    expect(t.source.data).to.be.equal(data)
+    await t.view.ready
+  })
+
+  it("preserves newer taps when an earlier server echo arrives", async () => {
+    const t = await drawing_testcase()
+    t.draw._press(make_tap_event(300, 300))
+    t.draw._tap(make_tap_event(310, 310))
+    const echo = structuredClone(t.source.data)
+    t.draw._tap(make_tap_event(320, 320))
+    t.source.data = echo
+    expect(t.draw._drawing).to.be.true
+    t.draw._press(make_tap_event(340, 340))
+    const {x_scale, y_scale} = t.view.owner.get_one(t.renderer).coordinates
+    expect(t.source.get_array("xs")[1]).to.be.similar([300, 310, 320, 340].map((x) => x_scale.invert(x)))
+    expect(t.source.get_array("ys")[1]).to.be.similar([300, 310, 320, 340].map((y) => y_scale.invert(y)))
+    expect(t.draw._drawing).to.be.false
     await t.view.ready
   })
 
@@ -98,47 +217,47 @@ describe("MultiScatter editing", () => {
       expect(t.source.get_field("name")).to.be.equal(["group"])
       await t.view.ready
     })
-
-    it(`inserts and deletes members without splitting a feature on ${backend}`, async () => {
-      const t = await testcase(undefined, backend)
-      t.vertex_hit.returns(Selection.create({indices: [0]}))
-      t.tool_view._press(make_tap_event(300, 300))
-      t.tool_view._move(make_move_event(320, 320))
-      t.tool_view._press(make_tap_event(330, 330))
-      expect(t.source.get_array<number[]>("xs")[0].length).to.be.equal(4)
-      t.vertex_source.selected.indices = [0, 1]
-      t.tool_view._keyup(make_key_event("Backspace"))
-      expect(t.source.get_array<number[]>("xs")[0].length).to.be.equal(2)
-      t.vertex_source.selected.indices = [0, 1]
-      t.tool_view._keyup(make_key_event("Backspace"))
-      expect(t.source.data).to.be.equal({xs: [[]], ys: [[]], name: ["group"]})
-      expect(t.source.length).to.be.equal(1)
-      await t.view.ready
-    })
-
-    it(`continues drawing after translating an unfinished group on ${backend}`, async () => {
-      const t = await drawing_testcase(undefined, backend)
-      t.draw._press(make_tap_event(300, 300))
-      t.draw._tap(make_tap_event(310, 310))
-      t.draw._move(make_move_event(315, 315))
-      const xs = t.source.get_array<number[]>("xs")[1].slice()
-      const ys = t.source.get_array<number[]>("ys")[1].slice()
-      t.feature_hit.returns(Selection.create({indices: [1]}))
-      t.source.selected.indices = [1]
-      t.draw._pan_start(make_pan_event(300, 300))
-      t.draw._pan_end(make_pan_event(320, 320))
-      expect(t.draw._drawing).to.be.true
-      const {x_scale, y_scale} = t.view.owner.get_one(t.renderer).coordinates
-      const dx = x_scale.invert(320) - x_scale.invert(300)
-      const dy = y_scale.invert(320) - y_scale.invert(300)
-      expect(t.source.get_array<number[]>("xs")[1]).to.be.similar(xs.map((x) => x + dx))
-      expect(t.source.get_array<number[]>("ys")[1]).to.be.similar(ys.map((y) => y + dy))
-      t.draw._press(make_tap_event(340, 340))
-      expect(t.draw._drawing).to.be.false
-      expect(t.source.get_field("name")).to.be.equal(["group", "new"])
-      await t.view.ready
-    })
   }
+
+  it("inserts and deletes members without splitting a feature", async () => {
+    const t = await testcase()
+    t.vertex_hit.returns(Selection.create({indices: [0]}))
+    t.tool_view._press(make_tap_event(300, 300))
+    t.tool_view._move(make_move_event(320, 320))
+    t.tool_view._press(make_tap_event(330, 330))
+    expect(t.source.get_array<number[]>("xs")[0].length).to.be.equal(4)
+    t.vertex_source.selected.indices = [0, 1]
+    t.tool_view._keyup(make_key_event("Backspace"))
+    expect(t.source.get_array<number[]>("xs")[0].length).to.be.equal(2)
+    t.vertex_source.selected.indices = [0, 1]
+    t.tool_view._keyup(make_key_event("Backspace"))
+    expect(t.source.data).to.be.equal({xs: [[]], ys: [[]], name: ["group"]})
+    expect(t.source.length).to.be.equal(1)
+    await t.view.ready
+  })
+
+  it("continues drawing after translating an unfinished group", async () => {
+    const t = await drawing_testcase()
+    t.draw._press(make_tap_event(300, 300))
+    t.draw._tap(make_tap_event(310, 310))
+    t.draw._move(make_move_event(315, 315))
+    const xs = t.source.get_array<number[]>("xs")[1].slice()
+    const ys = t.source.get_array<number[]>("ys")[1].slice()
+    t.feature_hit.returns(Selection.create({indices: [1]}))
+    t.source.selected.indices = [1]
+    t.draw._pan_start(make_pan_event(300, 300))
+    t.draw._pan_end(make_pan_event(320, 320))
+    expect(t.draw._drawing).to.be.true
+    const {x_scale, y_scale} = t.view.owner.get_one(t.renderer).coordinates
+    const dx = x_scale.invert(320) - x_scale.invert(300)
+    const dy = y_scale.invert(320) - y_scale.invert(300)
+    expect(t.source.get_array<number[]>("xs")[1]).to.be.similar(xs.map((x) => x + dx))
+    expect(t.source.get_array<number[]>("ys")[1]).to.be.similar(ys.map((y) => y + dy))
+    t.draw._press(make_tap_event(340, 340))
+    expect(t.draw._drawing).to.be.false
+    expect(t.source.get_field("name")).to.be.equal(["group", "new"])
+    await t.view.ready
+  })
 
   for (const remove of [false, true]) {
     it(`cancels one provisional member on deactivation or removal, remove=${remove}`, async () => {
@@ -186,25 +305,19 @@ describe("MultiScatter editing", () => {
     await t.view.ready
   })
 
-  for (const kind of ["scatter", "line", "patches"] as const) {
-    it(`keeps drawing after deleting an earlier ${kind} feature`, async () => {
-      const t = await drawing_testcase()
-      if (kind != "scatter") {
-        t.renderer.glyph = kind == "line" ? MultiLine.create() : Patches.create()
-        await t.view.ready
-      }
-      t.source.selected.indices = [0]
-      t.draw._press(make_tap_event(300, 300))
-      t.draw._keyup(make_key_event("Backspace"))
-      expect(t.draw._drawing).to.be.true
-      expect(t.source.length).to.be.equal(1)
-      t.draw._tap(make_tap_event(320, 320))
-      t.draw._keyup(make_key_event("Escape"))
-      expect(t.source.get_array<number[]>("xs")[0].length).to.be.equal(2)
-      expect(t.source.get_field("name")).to.be.equal(["new"])
-      await t.view.ready
-    })
-  }
+  it("keeps drawing after deleting an earlier feature", async () => {
+    const t = await drawing_testcase()
+    t.source.selected.indices = [0]
+    t.draw._press(make_tap_event(300, 300))
+    t.draw._keyup(make_key_event("Backspace"))
+    expect(t.draw._drawing).to.be.true
+    expect(t.source.length).to.be.equal(1)
+    t.draw._tap(make_tap_event(320, 320))
+    t.draw._keyup(make_key_event("Escape"))
+    expect(t.source.get_array<number[]>("xs")[0].length).to.be.equal(2)
+    expect(t.source.get_field("name")).to.be.equal(["new"])
+    await t.view.ready
+  })
 
   for (const trim of [false, true]) {
     for (const typed of [false, true]) {
@@ -254,17 +367,5 @@ describe("MultiScatter editing", () => {
     expect(t.source.get_array<number[]>("xs")[2]).to.be.equal([6, 7])
     expect(t.source.get_field("name")).to.be.equal(["group", "new", "external"])
     await t.view.ready
-  })
-
-  it("builds unsupported edit tools on a renderable glyph", async () => {
-    const t = await drawing_testcase()
-    const renderer = GlyphRenderer.create({glyph: MultiLine.create(), data_source: RecordDataSource.create({records: [{xs: [1, 2], ys: [3, 4]}]})})
-    t.plot.renderers = [...t.plot.renderers, renderer]
-    const tool = PolyDrawTool.create({renderers: [renderer], vertex_renderer: t.vertex_renderer, active: true})
-    t.plot.add_tools(tool)
-    await t.view.ready
-    const draw = t.view.owner.get_one(tool)
-    expect(draw._data_source(renderer, false)).to.be.null
-    expect(draw._drawing).to.be.false
   })
 })

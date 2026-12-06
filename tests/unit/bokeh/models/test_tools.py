@@ -25,8 +25,12 @@ from bokeh.models import (
     Block,
     Circle,
     ColumnDataSource,
+    GeometryDataSource,
     GlyphRenderer,
     HBar,
+    MultiScatter,
+    PolyDrawTool,
+    PolyEditTool,
     Quad,
     Rect,
     VBar,
@@ -122,6 +126,15 @@ def test_PointDrawTool_with_Circle() -> None:
     c = GlyphRenderer(glyph=Circle(), data_source=ColumnDataSource())
     t.PointDrawTool(renderers=[c])
 
+def test_multi_scatter_edit_sources() -> None:
+    renderer = GlyphRenderer(glyph=MultiScatter(), data_source=ColumnDataSource())
+    for cls in (PolyDrawTool, PolyEditTool):
+        tool = cls(renderers=[renderer])
+        assert tool._check_edit_sources() == []
+        renderer.data_source = GeometryDataSource()
+        assert tool._check_edit_sources()[0].code == 1033
+        renderer.data_source = ColumnDataSource()
+
 #-----------------------------------------------------------------------------
 # Dev API
 #-----------------------------------------------------------------------------
@@ -157,22 +170,3 @@ def test__parse_modifiers() -> None:
 #-----------------------------------------------------------------------------
 # Code
 #-----------------------------------------------------------------------------
-
-
-def test_multi_scatter_edit_sources() -> None:
-    from bokeh.models import (
-        ColumnDataSource,
-        GeometryDataSource,
-        GlyphRenderer,
-        MultiScatter,
-        PolyDrawTool,
-        PolyEditTool,
-    )
-
-    renderer = GlyphRenderer(glyph=MultiScatter(), data_source=ColumnDataSource())
-    for cls in (PolyDrawTool, PolyEditTool):
-        tool = cls(renderers=[renderer])
-        assert tool._check_edit_sources() == []
-        renderer.data_source = GeometryDataSource()
-        assert tool._check_edit_sources()[0].code == 1033
-        renderer.data_source = ColumnDataSource()
