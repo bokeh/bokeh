@@ -26,6 +26,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 from ..core.templates import FILE
 from ..document import DEFAULT_TITLE, Document
+from ..document.config import DocumentConfig
 from ..model import Model, collect_models
 from ..resources import DEFAULT_SERVER_HTTP_URL
 from ..settings import settings
@@ -362,6 +363,31 @@ def _complete_source_document(models: Sequence[Model]) -> Document | None:
     return document if set(models) == set(document.roots) else None
 
 
+def _resolve_config(models: Sequence[Model]) -> DocumentConfig:
+    """Resolve the config for a staged document, sharing the source model.
+
+    The config is document-wide, so when every model belongs to a single
+    document, that document's config applies even if the models are only
+    some of its roots or descendants of them. Models without a document
+    fall back to ``curdoc()``'s config, consistently with JS event
+    callbacks. Models from different documents have no single config to
+    share, so the default config is used and a warning is logged.
+    Sharing (not copying) the config model lets config changes made after
+    staging propagate to the live output.
+    """
+    documents = {model.document for model in models if model.document is not None}
+    if len(documents) == 1:
+        return documents.pop().config
+    if not documents:
+        from ..io import curdoc
+        return curdoc().config
+    log.warning(
+        "standalone embedding cannot share a single document config, "
+        "because the models belong to different documents; using the default config",
+    )
+    return DocumentConfig()
+
+
 @contextmanager
 def _staged_document(models: Sequence[Model], theme: ThemeSource) -> Iterator[Document]:
     """Stage roots in an ephemeral document without changing their ownership."""
@@ -376,8 +402,9 @@ def _staged_document_locked(models: Sequence[Model], theme: ThemeSource) -> Iter
     source = _complete_source_document(models)
     document = Document(title=source.title if source is not None else DEFAULT_TITLE)
 
+    document._config = _resolve_config(models)
+
     if source is not None:
-        document._config = source.config
         callbacks = source.callbacks.js_event_callbacks
     else:
         from ..io import curdoc
