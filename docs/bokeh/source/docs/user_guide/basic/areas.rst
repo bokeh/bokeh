@@ -190,6 +190,8 @@ alone.
 .. bokeh-plot:: __REPO__/examples/basic/areas/strips.py
     :source-position: above
 
+.. _ug_basic_areas_ellipses:
+
 Ellipses
 --------
 
@@ -198,6 +200,25 @@ ellipse shapes.
 
 .. bokeh-plot:: __REPO__/examples/basic/areas/ellipses.py
     :source-position: above
+
+The |ellipse| glyph draws an ellipse that is symmetric about its center on
+the screen. For example, an unrotated ellipse centered at ``x=10`` with a width
+of 16 data units extends from 2 to 18 in data coordinates. On a log x-axis,
+2 is farther from 10 than 18 is, so the glyph cannot line up with both
+endpoints.
+
+To approximate the ellipse in data coordinates, sample its boundary and pass
+the points to |patch|. Bokeh then applies the log scale to each point.
+
+.. code-block:: python
+
+    import numpy as np
+    from bokeh.plotting import figure, show
+
+    p = figure(x_axis_type="log")
+    theta = np.linspace(0, 2 * np.pi, 201)
+    p.patch(10 + 8 * np.cos(theta), np.sin(theta))
+    show(p)
 
 .. |block|             replace:: :func:`~bokeh.plotting.figure.block`
 .. |ellipse|           replace:: :func:`~bokeh.plotting.figure.ellipse`
