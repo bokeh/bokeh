@@ -197,6 +197,8 @@ layout = row(children=w_columns, sizing_mode="stretch_width", stylesheets=[
 ])
 
 curdoc().config.color_scheme = "light"
+# The layout has to be the only root of curdoc(), so that show() respects
+# curdoc().config (see https://github.com/bokeh/bokeh/issues/15958).
 curdoc().add_root(layout)
 
 show(layout)

@@ -88,6 +88,8 @@ layout = row(
         ":host { background-color: var(--background-color); color: var(--color);}",
     ],
 )
+# The layout has to be the only root of curdoc(), so that show() respects
+# curdoc().config (see https://github.com/bokeh/bokeh/issues/15958).
 doc.add_root(layout)
 
 show(layout)
