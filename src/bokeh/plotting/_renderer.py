@@ -97,6 +97,8 @@ def create_renderer(glyphclass: type[Glyph], plot: Plot, **kwargs: Any) -> Glyph
     literal_geometry = glyphclass is Geometry and geometry is not None and not isinstance(geometry, (Field, Expr, Value)) and (
         not isinstance(geometry, str) or geometry.lstrip().startswith(("{", "["))
     )
+    if literal_geometry and isinstance(geometry, IndexedDataSource):
+        raise ValueError(f"geometry() received {type(geometry).__name__} as geometry, pass it using source=")
     if literal_geometry and is_user_source:
         raise ValueError("provide either literal geometry or a source")
     geometries = None

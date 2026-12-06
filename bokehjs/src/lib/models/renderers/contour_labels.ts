@@ -1,6 +1,6 @@
 import {GlyphAttachment, GlyphAttachmentView} from "./glyph_attachment"
 import type {PreparedAttachment} from "./glyph_attachment"
-import {MultiLineView} from "../glyphs/multi_line"
+import {GeometryView} from "../glyphs/geometry"
 import type {GlyphView} from "../glyphs/glyph"
 import {path_length, point_on_path} from "../glyphs/marked_path"
 import type {PathNode, PathSegment} from "../glyphs/marked_path"
@@ -152,7 +152,10 @@ export class ContourLabelsView extends GlyphAttachmentView {
 
   override prepare_attachment(glyph: GlyphView, indices: Int32Array): PreparedAttachment | null {
     const {model} = this
-    if (!model.visible || !(glyph instanceof MultiLineView) || !glyph.visuals.line.doit || indices.length == 0) {
+    if (!model.visible || indices.length == 0) {
+      return null
+    }
+    if (!(glyph instanceof GeometryView) || !glyph.visuals.line.doit) {
       return null
     }
 

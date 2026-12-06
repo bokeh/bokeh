@@ -178,9 +178,9 @@ To exclude grid points from the contour calculation then either use a NumPy
 masked array for ``z`` with the excluded grid points masked out, or set the
 ``z`` values of those grid points to ``np.nan``.
 
-Contour lines are implemented using a :class:`~bokeh.models.glyphs.MultiLine`
-glyph and filled contour polygons as a :class:`~bokeh.models.glyphs.Geometry`
-glyph with the ``line_width`` set to zero.
+Contour lines and filled contour polygons are both implemented using the
+:class:`~bokeh.models.glyphs.Geometry` glyph. The filled polygons have their
+``line_width`` set to zero so their boundaries are drawn only by the contour lines.
 
 The calculation of contours is performed by ``ContourPy``. For information
 about this see the `ContourPy documentation <https://contourpy.readthedocs.io>`_.

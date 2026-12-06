@@ -12,6 +12,7 @@ from bokeh.models import (
     CustomJSTransform,
     Geometry,
     GeometryDataSource,
+    GraphDataSource,
 )
 from bokeh.plotting import figure
 
@@ -33,6 +34,27 @@ def test_geometry_spec_forms_and_literal_source_conflict() -> None:
     assert figure().geometry(value(shape)).glyph.geometry == value(shape)
     with pytest.raises(ValueError, match="provide either literal geometry or a source"):
         figure().geometry(shape, source=source)
+
+
+@pytest.mark.parametrize("source_type", [ColumnDataSource, GeometryDataSource])
+def test_geometry_invalid_positional_input_errors(source_type) -> None:
+    shape = dict(type="Point", coordinates=[1, 2])
+    source = source_type([shape]) if source_type is GeometryDataSource else source_type(dict(geometry=[shape]))
+    with pytest.raises(ValueError, match=r"pass it using source="):
+        figure().geometry(source)
+    with pytest.raises(ValueError, match="expected a GeoJSON geometry, feature, or sequence of features"):
+        figure().geometry(42)
+
+
+def test_geometry_invalid_input_does_not_hide_iterator_error() -> None:
+    def broken_geometry():
+        yield dict(type="Point", coordinates=[1, 2])
+        raise TypeError("geometry generation failed")
+
+    with pytest.raises(TypeError, match="geometry generation failed"):
+        figure().geometry(broken_geometry())
+    with pytest.raises(ValueError, match="expected a GeoJSON geometry"):
+        figure().geometry(GraphDataSource())
 
 
 def test_literal_geo_input_keeps_crs() -> None:

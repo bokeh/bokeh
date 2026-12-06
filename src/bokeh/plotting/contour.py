@@ -28,7 +28,7 @@ from typing import (
 import numpy as np
 
 from ..core.property_mixins import FillProps, HatchProps, LineProps
-from ..models.glyphs import Geometry, MultiLine
+from ..models.glyphs import Geometry
 from ..models.renderers import ContourRenderer, GlyphRenderer
 from ..models.sources import ColumnDataSource
 from ..palettes import interp_palette
@@ -212,13 +212,12 @@ def from_contour(
         # Handle possible callback or interpolation for line_color.
         visuals["line_color"] = _color(visuals["line_color"], nlevels)
 
-        _process_sequence_literals(MultiLine, visuals, line_cds, False)
-
         # Remove line visuals identified from visuals dict.
         for name in LineProps.properties():
             prop = visuals.pop(name, None)
             if prop is not None:
                 line_visuals[name] = prop
+        _process_sequence_literals(Geometry, line_visuals, line_cds, False)
     else:
         visuals.pop("line_color", None)
 
@@ -243,8 +242,8 @@ def from_contour(
 
     # Will be other possibilities here like logarithmic....
     contour_renderer = ContourRenderer(
-        fill_renderer=GlyphRenderer(glyph=Geometry(geometry="geometry"), data_source=ColumnDataSource()),
-        line_renderer=GlyphRenderer(glyph=MultiLine(), data_source=ColumnDataSource()),
+        fill_renderer=GlyphRenderer(glyph=Geometry(geometry="geometry", geometry_types=["polygon"]), data_source=ColumnDataSource()),
+        line_renderer=GlyphRenderer(glyph=Geometry(geometry="geometry", geometry_types=["line"]), data_source=ColumnDataSource()),
         levels=list(levels))
     contour_renderer.set_data(new_contour_data)
 
