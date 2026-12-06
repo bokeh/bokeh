@@ -23,6 +23,7 @@ log = logging.getLogger(__name__)
 
 import contextlib
 import weakref
+from collections import deque
 from typing import (
     TYPE_CHECKING,
     Callable,
@@ -263,18 +264,21 @@ class DocumentModelManager:
         roots = document._all_roots
         refcounts: dict[ID, int] = {}
         new_models: dict[ID, Model] = {}
-        stack: list[Model] = []
+        # Breadth first from one root at a time, like ``Model.references()``,
+        # so that lazily created defaults are created (and numbered) in the
+        # same order
         for root in roots:
             refcounts[root.id] = refcounts.get(root.id, 0) + 1
-            if root.id not in new_models:
-                new_models[root.id] = root
-                stack.append(root)
-        while stack:
-            for ref in _references(stack.pop()):
-                refcounts[ref.id] = refcounts.get(ref.id, 0) + 1
-                if ref.id not in new_models:
-                    new_models[ref.id] = ref
-                    stack.append(ref)
+            if root.id in new_models:
+                continue
+            new_models[root.id] = root
+            queue = deque([root])
+            while queue:
+                for ref in _references(queue.popleft()):
+                    refcounts[ref.id] = refcounts.get(ref.id, 0) + 1
+                    if ref.id not in new_models:
+                        new_models[ref.id] = ref
+                        queue.append(ref)
 
         old_models = self._models
 
@@ -408,9 +412,9 @@ class DocumentModelManager:
         # Models that are referenced for the first time, along with everything
         # they reference that isn't part of the Document yet
         discovered: dict[ID, Model] = {}
-        stack = added
-        while stack:
-            model = stack.pop()
+        queue = deque(added)
+        while queue:
+            model = queue.popleft()
             known = models.get(model.id, discovered.get(model.id))
             if known is model:
                 continue
@@ -420,7 +424,7 @@ class DocumentModelManager:
             refs = _references(model)
             for ref in refs:
                 delta[ref.id] = delta.get(ref.id, 0) + 1
-            stack.extend(refs)
+            queue.extend(refs)
 
         candidates: dict[ID, list[Model]] = {}
         stack = removed
