@@ -187,7 +187,7 @@ describe("Polar paths and sectors", () => {
     expect(t.contains(...rv.glyph.scenterxy(0, NaN, NaN))).to.be.true
     expect(pixel(5, 0)).to.be.equal([0, 0, 255, 255])
     expect(pixel(2, 0)).to.be.equal([255, 255, 255, 255])
-    expect(pixel(5, 180)).to.be.equal([0, 0, 0, 0])
+    expect(pixel(5, 180)).to.be.equal([255, 255, 255, 255])
     const [sx, sy] = t.position(t.radius/2, 180)
     expect(rv.hit_test({type: "point", sx, sy})!.is_empty()).to.be.true
   })

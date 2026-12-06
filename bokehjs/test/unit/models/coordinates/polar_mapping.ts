@@ -1,5 +1,8 @@
 import type {PlotView} from "@bokehjs/models/plots/plot"
 import {ColorBar} from "@bokehjs/models/annotations/color_bar"
+import {canvas} from "@bokehjs/core/dom"
+import {load_image} from "@bokehjs/core/util/image"
+import {SVGRenderingContext2D} from "@bokehjs/core/util/svg"
 import {LinearColorMapper} from "@bokehjs/models/mappers/linear_color_mapper"
 import {LinearAxis} from "@bokehjs/models/axes/linear_axis"
 import {Grid} from "@bokehjs/models/grids/grid"
@@ -111,7 +114,7 @@ function clipping_plot(attrs: Partial<PolarPlot.Attrs> = {}, glyph_attrs: Partia
   const renderer = GlyphRenderer.create({glyph, data_source: ColumnDataSource.create({data: {index: [0]}})})
   return PolarPlot.create({
     ...polar_options({padding: 20}), width: 200, height: 200, min_border: 0,
-    toolbar_location: null, outline_line_color: null, renderers: [renderer], ...attrs,
+    toolbar_location: null, border_fill_alpha: 0, outline_line_color: null, renderers: [renderer], ...attrs,
   })
 }
 
@@ -905,6 +908,18 @@ describe("PolarMapping", () => {
     expect(view.state.can_undo).to.be.false
   })
 
+  it("fills the border outside the polar frame without compositing under its background", async () => {
+    const p = PolarPlot.create({...polar_options({padding: 20}), width: 200, height: 200,
+                                min_border: 0, toolbar_location: null, outline_line_color: null,
+                                background_fill_color: "red", background_fill_alpha: 0.5,
+                                border_fill_color: "blue"})
+    const {view} = await display(p)
+    const {ctx, pixel_ratio} = view.canvas_view.primary
+    const pixel = (x: number, y: number) => [...ctx.getImageData(x*pixel_ratio, y*pixel_ratio, 1, 1).data]
+    expect(pixel(5, 5)).to.be.equal([0, 0, 255, 255])
+    expect(pixel(100, 100)).to.be.equal([255, 0, 0, 128])
+  })
+
   it("clips translated and magnified polar backgrounds and guides to the viewport", async () => {
     const p = PolarPlot.create({
       ...polar_options({padding: 20}),
@@ -922,5 +937,32 @@ describe("PolarMapping", () => {
       expect(view.owner.get_one(model).needs_clip).to.be.true
     }
   })
+
+  for (const output_backend of ["canvas", "svg"] as const) {
+    it(`paints a translucent polar border once after panning and zooming on ${output_backend}`, async () => {
+      const p = PolarPlot.create({...polar_options({padding: 20}), width: 300, height: 300,
+                                  min_border: 50, toolbar_location: null, outline_line_color: null, output_backend,
+                                  background_fill_color: "red", background_fill_alpha: 0.5,
+                                  border_fill_color: "blue", border_fill_alpha: 0.5})
+      const {view} = await display(p)
+      view.set_polar_viewport({x: 0, y: -100, scale: 2})
+      await view.ready
+      const {ctx, pixel_ratio} = view.canvas_view.primary
+      const [pixels, ratio] = await (async () => {
+        if (ctx instanceof SVGRenderingContext2D) {
+          const image = await load_image(`data:image/svg+xml,${encodeURIComponent(ctx.get_serialized_svg(true))}`)
+          const raster = canvas({width: 300, height: 300}).getContext("2d")!
+          raster.drawImage(image, 0, 0)
+          return [raster, 1] as const
+        } else {
+          return [ctx, pixel_ratio] as const
+        }
+      })()
+      const pixel = (x: number, y: number) => [...pixels.getImageData(x*ratio, y*ratio, 1, 1).data]
+      expect(pixel(150, 25)).to.be.equal([0, 0, 255, 128])
+      expect(pixel(60, 240)).to.be.equal([0, 0, 255, 128])
+      expect(pixel(150, 100)).to.be.equal([255, 0, 0, 128])
+    })
+  }
 
 })
