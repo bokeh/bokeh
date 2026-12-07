@@ -103,7 +103,7 @@ export class PolarAxisView extends PolarGuideView {
     ctx.lineTo(...transform.position(transform.radius, theta))
     this.visuals.axis_line.apply(ctx)
 
-    for (let i = 0; i < ticks.length; i++) {
+    for (let i = 0, n = ticks.length; i < n; i++) {
       const tick = ticks[i]
       const radius = transform.x_scale.compute(tick)*transform.radius
       const position = transform.position(radius, theta)
@@ -117,7 +117,7 @@ export class PolarAxisView extends PolarGuideView {
     trace_polar_frame(ctx, transform)
     this.visuals.axis_line.apply(ctx)
 
-    for (let i = 0; i < ticks.length; i++) {
+    for (let i = 0, n = ticks.length; i < n; i++) {
       const tick = ticks[i]
       const position = transform.position(transform.radius, tick)
       const angle = transform.angle(tick)

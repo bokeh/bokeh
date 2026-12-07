@@ -85,8 +85,10 @@ function scatter_models(mapping?: PolarOptions) {
   const source = ColumnDataSource.create({data: {x: [5, 5, 5, -1, NaN, 5], y: [0, 90, 359, 30, 30, 180]}})
   const renderer = GlyphRenderer.create({glyph: Scatter.create({x: {field: "x"}, y: {field: "y"}, size: 10}), data_source: source})
   const axes = [RadialAxis.create(), AngularAxis.create()]
-  const plot = PolarPlot.create({width: 300, height: 300, min_border: 0, toolbar_location: null, ...mapping,
-                                 renderers: [...axes.map((axis) => PolarGrid.create({axis})), ...axes, renderer]})
+  const plot = PolarPlot.create({
+    width: 300, height: 300, min_border: 0, toolbar_location: null, ...mapping,
+    renderers: [...axes.map((axis) => PolarGrid.create({axis})), ...axes, renderer],
+  })
   const wheel = WheelZoomTool.create()
   const pan = PanTool.create()
   const hover = HoverTool.create({renderers: [renderer]})
@@ -101,11 +103,15 @@ async function scatter_plot(mapping?: PolarOptions) {
 }
 
 function clipping_plot(attrs: Partial<PolarPlot.Attrs> = {}, glyph_attrs: Partial<Scatter.Attrs> = {}): PolarPlot {
-  const glyph = Scatter.create({x: {value: 10}, y: {value: 0}, size: 40,
-                                fill_color: "red", line_color: null, ...glyph_attrs})
+  const glyph = Scatter.create({
+    x: {value: 10}, y: {value: 0}, size: 40,
+    fill_color: "red", line_color: null, ...glyph_attrs,
+  })
   const renderer = GlyphRenderer.create({glyph, data_source: ColumnDataSource.create({data: {index: [0]}})})
-  return PolarPlot.create({...polar_options({padding: 20}), width: 200, height: 200, min_border: 0,
-                           toolbar_location: null, outline_line_color: null, renderers: [renderer], ...attrs})
+  return PolarPlot.create({
+    ...polar_options({padding: 20}), width: 200, height: 200, min_border: 0,
+    toolbar_location: null, outline_line_color: null, renderers: [renderer], ...attrs,
+  })
 }
 
 function pixel(view: PlotView, x: number, y: number): number[] {
@@ -427,8 +433,10 @@ describe("PolarMapping", () => {
 
   it("preserves screen units on coordinate specifications", async () => {
     const spec = (field: string, units: "screen" | "data") => ({field, units})
-    const band = Band.create({base: spec("base", "screen"), lower: spec("lower", "screen"), upper: spec("upper", "screen"),
-                              source: ColumnDataSource.create({data: {base: [20, 30], lower: [40, 40], upper: [60, 60]}})})
+    const band = Band.create({
+      base: spec("base", "screen"), lower: spec("lower", "screen"), upper: spec("upper", "screen"),
+      source: ColumnDataSource.create({data: {base: [20, 30], lower: [40, 40], upper: [60, 60]}}),
+    })
     const {plot} = scatter_models()
     plot.add_renderers(band)
     const {view} = await display(plot)
@@ -543,8 +551,10 @@ describe("PolarMapping", () => {
   })
 
   it("selects only visible points in a seam-crossing sector", async () => {
-    const {renderer, view} = await scatter_plot(polar_options({radial_range: Range1d.create({start: 0, end: 10}),
-                                                               angular_range: Range1d.create({start: 300, end: 420})}))
+    const {renderer, view} = await scatter_plot(polar_options({
+      radial_range: Range1d.create({start: 0, end: 10}),
+      angular_range: Range1d.create({start: 300, end: 420}),
+    }))
     const {left: sx0, right: sx1, top: sy0, bottom: sy1} = view.frame.bbox
     expect(renderer.hit_test({type: "rect", sx0, sx1, sy0, sy1})!.indices).to.be.equal([0, 2])
   })
@@ -719,8 +729,10 @@ describe("PolarMapping", () => {
   })
 
   it("wraps sector tick labels while retaining their unwrapped tick positions", async () => {
-    const mapping = polar_options({radial_range: Range1d.create({start: 0, end: 10}),
-                                   angular_range: Range1d.create({start: 300, end: 420})})
+    const mapping = polar_options({
+      radial_range: Range1d.create({start: 0, end: 10}),
+      angular_range: Range1d.create({start: 300, end: 420}),
+    })
     const models = scatter_models(mapping)
     const axis = models.plot.renderers.find((r): r is AngularAxis => r instanceof AngularAxis)!
     axis.ticker = FixedTicker.create({ticks: [300, 330, 360, 390, 420]})
@@ -827,12 +839,16 @@ describe("PolarMapping", () => {
 
   it("updates coordinates throughout nested renderer trees", async () => {
     const mapping = polar_options({padding: 20})
-    const renderer = GlyphRenderer.create({glyph: Scatter.create({x: {value: 5}, y: {value: 0}}),
-                                           data_source: ColumnDataSource.create({data: {index: [0]}})})
+    const renderer = GlyphRenderer.create({
+      glyph: Scatter.create({x: {value: 5}, y: {value: 0}}),
+      data_source: ColumnDataSource.create({data: {index: [0]}}),
+    })
     const inner = BoxAnnotation.create({fill_color: null, line_color: null, renderers: [renderer]})
     const outer = BoxAnnotation.create({fill_color: null, line_color: null, renderers: [inner]})
-    const p = PolarPlot.create({...mapping, width: 200, height: 200, min_border: 0,
-                                toolbar_location: null, renderers: [outer]})
+    const p = PolarPlot.create({
+      ...mapping, width: 200, height: 200, min_border: 0,
+      toolbar_location: null, renderers: [outer],
+    })
     const {view} = await display(p)
     const rv = view.owner.get_one(renderer)
     const original = rv.coordinates
@@ -887,9 +903,11 @@ describe("PolarMapping", () => {
   })
 
   it("clips translated and magnified polar backgrounds and guides to the viewport", async () => {
-    const p = PolarPlot.create({...polar_options({padding: 20}),
-                                width: 300, height: 300, min_border: 50, toolbar_location: null,
-                                background_fill_color: "red", border_fill_color: "white"})
+    const p = PolarPlot.create({
+      ...polar_options({padding: 20}),
+      width: 300, height: 300, min_border: 50, toolbar_location: null,
+      background_fill_color: "red", border_fill_color: "white",
+    })
     const {view} = await display(p)
     view.set_polar_viewport({x: 0, y: -view.frame.bbox.height/2, scale: 2})
     await view.ready

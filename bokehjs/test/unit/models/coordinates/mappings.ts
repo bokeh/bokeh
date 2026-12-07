@@ -87,10 +87,12 @@ describe("Coordinate mappings", () => {
 
   it("rejects foreign renderer coordinate systems in a polar parent", async () => {
     const p = PolarPlot.create({radial_range: Range1d.create({start: 0, end: 10})})
-    const coordinates = CoordinateMapping.create({x_source: Range1d.create({start: 0, end: 1}),
-                                                  y_source: Range1d.create({start: 0, end: 1}),
-                                                  x_target: Range1d.create({start: 0, end: 1}),
-                                                  y_target: Range1d.create({start: 0, end: 1})})
+    const coordinates = CoordinateMapping.create({
+      x_source: Range1d.create({start: 0, end: 1}),
+      y_source: Range1d.create({start: 0, end: 1}),
+      x_target: Range1d.create({start: 0, end: 1}),
+      y_target: Range1d.create({start: 0, end: 1}),
+    })
     const glyph = Scatter.create({x: 0.5, y: 0.5})
     const raw = GlyphRenderer.create({glyph, coordinates, data_source: ColumnDataSource.create()})
     p.add_renderers(raw)
@@ -145,8 +147,10 @@ describe("Coordinate mappings", () => {
 
   it("applies the live polar viewport to plot-coordinate renderers", async () => {
     const p = PolarPlot.create({radial_range: Range1d.create({start: 0, end: 10})})
-    const r = GlyphRenderer.create({glyph: Scatter.create({x: {value: 5}, y: {value: 90}}),
-                                    data_source: ColumnDataSource.create({data: {index: [0]}})})
+    const r = GlyphRenderer.create({
+      glyph: Scatter.create({x: {value: 5}, y: {value: 90}}),
+      data_source: ColumnDataSource.create({data: {index: [0]}}),
+    })
     p.add_renderers(r)
     const {view} = await display(p)
     const rv = view.owner.get_one(r)

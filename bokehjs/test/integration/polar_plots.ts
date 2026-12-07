@@ -31,10 +31,12 @@ function polar_plot(attrs: {
   }
   const radial_grid = PolarGrid.create({axis: radial})
   const angular_grid = PolarGrid.create({axis: angular})
-  const plot = PolarPlot.create({...rest, radial_range: Range1d.create({start: radial_range[0], end: radial_range[1]}),
-                                 angular_range: Range1d.create({start: angular_range[0], end: angular_range[1]}),
-                                 ...(coordinate_system == null ? {} : {coordinate_system}), toolbar_location: null,
-                                 outline_line_color: null, renderers: [radial_grid, radial, angular_grid, angular]})
+  const plot = PolarPlot.create({
+    ...rest, radial_range: Range1d.create({start: radial_range[0], end: radial_range[1]}),
+    angular_range: Range1d.create({start: angular_range[0], end: angular_range[1]}),
+    ...(coordinate_system == null ? {} : {coordinate_system}), toolbar_location: null,
+    outline_line_color: null, renderers: [radial_grid, radial, angular_grid, angular],
+  })
   return {plot, radial, angular, radial_grid, angular_grid}
 }
 
@@ -67,8 +69,10 @@ describe("PolarPlot", () => {
   })
 
   it("should render clockwise radians with a numeric zero angle", async () => {
-    const {plot, angular} = polar_plot({width: 350, height: 350, radial_range: [0, 10], angular_range: [0, 3*PI/2],
-                                        coordinate_system: PolarMapping.create({angle_units: "rad", zero_angle: PI/2, direction: "clock"})})
+    const {plot, angular} = polar_plot({
+      width: 350, height: 350, radial_range: [0, 10], angular_range: [0, 3*PI/2],
+      coordinate_system: PolarMapping.create({angle_units: "rad", zero_angle: PI/2, direction: "clock"}),
+    })
     angular.ticker = FixedTicker.create({ticks: [0, PI/2, PI, 3*PI/2, 2*PI]})
     angular.major_label_overrides = new Map([[0, "N"], [PI/2, "E"], [PI, "S"], [3*PI/2, "W"]])
     scatter(plot, [4, 6, 8, 5], [PI/6, PI/2, PI, 3*PI/2],
@@ -77,8 +81,10 @@ describe("PolarPlot", () => {
   })
 
   it("should style radial and angular guides independently", async () => {
-    const {plot, radial, angular, radial_grid, angular_grid} = polar_plot({width: 350, height: 350,
-                                                                           radial_range: [2, 12], background_fill_color: "#f5f5f5"})
+    const {plot, radial, angular, radial_grid, angular_grid} = polar_plot({
+      width: 350, height: 350,
+      radial_range: [2, 12], background_fill_color: "#f5f5f5",
+    })
     radial.ticker = FixedTicker.create({ticks: [2, 4, 8, 12]})
     angular.ticker = FixedTicker.create({ticks: [0, 90, 180, 270, 360]})
     angular.major_label_overrides = new Map([[0, "East"], [90, "North"], [180, "West"], [270, "South"]])

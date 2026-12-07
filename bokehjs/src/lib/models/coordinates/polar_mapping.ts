@@ -157,7 +157,7 @@ export class PolarCoordinateTransform extends CoordinateTransform {
       return [sx, sy]
     }
     const compute = this._mapper()
-    for (let i = 0; i < rs.length; i++) {
+    for (let i = 0, n = rs.length; i < n; i++) {
       [sx[i], sy[i]] = compute(rs[i], angles[i])
     }
     return [sx, sy]
@@ -166,7 +166,7 @@ export class PolarCoordinateTransform extends CoordinateTransform {
   override map_from_screen(sx: Arrayable<number>, sy: Arrayable<number>): [FloatArray, FloatArray] {
     const r = new Float64Array(sx.length)
     const theta = new Float64Array(sx.length)
-    for (let i = 0; i < sx.length; i++) {
+    for (let i = 0, n = sx.length; i < n; i++) {
       [r[i], theta[i]] = this.invert(sx[i], sy[i])
     }
     return [r, theta]
