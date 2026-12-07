@@ -328,7 +328,6 @@ class ModelChangedEvent(DocumentPatchedEvent, kind="ModelChanged"):
 
     new: Any
     callback_invoker: Invoker | None
-    callback_attr: str
 
     def __init__(self, document: Document, model: Model, attr: str, new: Any,
             setter: Setter | None = None, callback_invoker: Invoker | None = None,
@@ -367,10 +366,10 @@ class ModelChangedEvent(DocumentPatchedEvent, kind="ModelChanged"):
         self.attr = attr
         self.new = new
         self.callback_policy = callback_policy
-        # The property whose callbacks ``callback_invoker`` runs. This differs from ``attr``
-        # when e.g. a change of ``width_units`` is sent as a change of ``width``.
-        self.callback_attr = attr
         self._representation: Any = Unspecified
+        # The property this change is sent as. This differs from ``attr`` e.g. for a change of
+        # ``width_units``, which is sent as a change of ``width`` (see ``Model._create_model_changed_event``).
+        self._serialized_attr = attr
 
     def combine(self, event: DocumentChangedEvent) -> bool:
         '''
@@ -387,22 +386,10 @@ class ModelChangedEvent(DocumentPatchedEvent, kind="ModelChanged"):
                 self.setter = None
             self.new = event.new
             self._representation = event._representation
-            # Keep the latest callbacks of each property, e.g. of both ``width`` and ``width_units``
-            invokers = {**self._callback_invokers(), **event._callback_invokers()}
-            if len(invokers) == 1:
-                self.callback_invoker = event.callback_invoker
-            else:
-                self.callback_invoker = _CombinedInvoker(invokers)
+            self.callback_invoker = event.callback_invoker
             return True
 
         return False
-
-    def _callback_invokers(self) -> dict[str, Invoker | None]:
-        # Read the invokers back from ``callback_invoker``, so that once it is cleared
-        # (e.g. after its callbacks ran), they can't be restored by a later combination.
-        if isinstance(self.callback_invoker, _CombinedInvoker):
-            return self.callback_invoker.invokers
-        return {self.callback_attr: self.callback_invoker}
 
     def dispatch(self, receiver: Any) -> None:
         ''' Dispatch handling of this event to a receiver.
@@ -425,7 +412,7 @@ class ModelChangedEvent(DocumentPatchedEvent, kind="ModelChanged"):
         event = ModelChanged(
             kind  = self.kind,
             model = self.model.ref,
-            attr  = self.attr,
+            attr  = self._serialized_attr,
             new   = serializer.encode(self.new if self._representation is Unspecified else self._representation),
         )
         if self.callback_policy is not None:
@@ -1054,19 +1041,6 @@ DocumentChangeCallback = Callable[[DocumentChangedEvent], None]
 #-----------------------------------------------------------------------------
 # Private API
 #-----------------------------------------------------------------------------
-
-class _CombinedInvoker:
-    ''' Invoke the callbacks of several properties of a combined ``ModelChangedEvent``.
-
-    '''
-
-    def __init__(self, invokers: dict[str, Invoker | None]) -> None:
-        self.invokers = invokers
-
-    def __call__(self) -> None:
-        for invoker in self.invokers.values():
-            if invoker is not None:
-                invoker()
 
 #-----------------------------------------------------------------------------
 # Code

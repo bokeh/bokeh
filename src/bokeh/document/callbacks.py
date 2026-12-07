@@ -266,12 +266,8 @@ class DocumentCallbackManager:
 
         event: DocumentPatchedEvent
         if hint is None:
-            # Units properties (e.g. ``width_units``) are not serialized on their own. Their value
-            # is sent as part of the dataspec, so notify a change of the dataspec (e.g. ``width``).
-            spec = _units_spec_name(model, attr)
-            new = model.lookup(spec or attr).get_value(model)
-            event = model._create_model_changed_event(doc, spec or attr, new, setter, callback_invoker)
-            event.callback_attr = attr
+            new = model.lookup(attr).get_value(model)
+            event = model._create_model_changed_event(doc, attr, new, setter, callback_invoker)
         else:
             assert hint.callback_invoker is None
             hint.callback_invoker = callback_invoker
@@ -570,6 +566,11 @@ def _combine_document_events(new_event: DocumentChangedEvent, old_events: list[D
     for event in reversed(old_events):
         if event.combine(new_event):
             return
+        # Changes of a dataspec and of its units (e.g. ``width`` and ``width_units``) are both sent
+        # as changes of the dataspec, so they must not be reordered by combining across each other.
+        if isinstance(new_event, ModelChangedEvent) and isinstance(event, ModelChangedEvent) and event.model is new_model:
+            if event.attr != new_event.attr and event._serialized_attr == new_event._serialized_attr:
+                break
         # Composite geometry edits must retain their order relative to property replacements.
         # A ModelChanged event for "records" is an ordinary property update.
         if new_eligible and getattr(event, "model", None) is new_model:
@@ -580,18 +581,6 @@ def _combine_document_events(new_event: DocumentChangedEvent, old_events: list[D
 
     # no combination was possible
     old_events.append(new_event)
-
-def _units_spec_name(model: Model, attr: str) -> str | None:
-    ''' Return the name of the dataspec that ``attr`` is the units property of, if any.
-
-    '''
-    if not attr.endswith("_units") or model.lookup(attr).serialized:
-        return None
-    name = attr.removesuffix("_units")
-    spec = model.dataspecs().get(name)
-    if spec is None or spec._units_enum is None:
-        return None
-    return name
 
 def _wrap_with_curdoc(doc: Document, f: Callable[..., Any]) -> Callable[..., Any]:
     @wraps(f)
