@@ -9,13 +9,7 @@ hover labels.
     :refs: :ref:`ug_basic_areas_polygons`, :ref:`ug_basic_data_filtering_index`
 '''
 from bokeh.core.properties import field
-from bokeh.models import (
-    ColorBar,
-    GeometryDataSource,
-    HoverTool,
-    IndexFilter,
-    LinearColorMapper,
-)
+from bokeh.models import HoverTool, IndexFilter, LinearColorMapper
 from bokeh.palettes import Viridis11
 from bokeh.plotting import figure, show
 from bokeh.sampledata.us_states import records
@@ -29,11 +23,10 @@ january_2021 = dict(
     WY= 5.1,
 )
 
-states = records()
-codes = [state["code"] for state in states]
-source = GeometryDataSource(geometries=[state["geometry"] for state in states], data=dict(
-    code=codes, rate=[january_2021[code] for code in codes],
-))
+states = [
+    dict(geometry=state["geometry"], code=state["code"], rate=january_2021[state["code"]])
+    for state in records()
+]
 
 p = figure(
     title="US unemployment January 2021 (by state)",
@@ -43,27 +36,20 @@ p = figure(
 )
 p.grids.grid_line_color = None
 
-color_mapper = LinearColorMapper(palette=Viridis11)
 r = p.geometry(
-    source=source,
+    states,
     line_color="white", hover_line_color="black",
-    fill_color=field("rate", color_mapper),
+    fill_color=field("rate", LinearColorMapper(palette=Viridis11)),
 )
 
-HI_i = codes.index("HI")
-AK_i = codes.index("AK")
-
-filter = ~IndexFilter(indices=[HI_i, AK_i])
-r.view.filter &= filter
+excluded = [i for i, state in enumerate(states) if state["code"] in {"AK", "HI"}]
+r.view.filter = ~IndexFilter(indices=excluded)
 
 p.add_tools(HoverTool(
     tooltips=[("state", "@code"), ("rate", "@rate{0.0}%")],
     renderers=[r],
 ))
 
-p.add_layout(ColorBar(
-    color_mapper=color_mapper,
-    location="bottom_right", orientation="vertical", height=200,
-), "center")
+p.add_layout(r.construct_color_bar(location="bottom_right", orientation="vertical", height=200), "center")
 
 show(p)
