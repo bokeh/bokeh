@@ -486,6 +486,17 @@ describe("core/util/ndarray module", () => {
     expect(nd3.shape).to.not.be.identical(nd2.shape)
   })
 
+  it("should update the shape of a one-dimensional ObjectNDArray after edits", () => {
+    const colors = new ObjectNDArray(["red", "green", "yellow"], [3])
+
+    colors.push("black")
+    expect(colors.shape).to.be.equal([4])
+
+    colors.splice(1, 1)
+    expect(colors.shape).to.be.equal([3])
+    expect(Array.from(colors)).to.be.equal(["red", "yellow", "black"])
+  })
+
   it("should support ndarray() function without dtype", () => {
     const nd0 = ndarray([1, 2, 3, 4, 5, 6])
     expect(is_NDArray(nd0)).to.be.true
