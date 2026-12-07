@@ -115,7 +115,7 @@ export class Bundle {
 
     const safe_id = (module: ModuleInfo): string => {
       const {id} = module
-      return typeof id == "number" ? id.toString() : JSON.stringify(id)
+      return typeof id === "number" ? id.toString() : JSON.stringify(id)
     }
 
     const {entry, artifacts, plugin} = this

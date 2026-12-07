@@ -12,7 +12,7 @@ export function walk(node: unknown, visit: (node: Node, parent: Node | null) => 
     for (const child of node) {
       walk(child, visit, parent)
     }
-  } else if (node != null && typeof node == "object" && typeof (node as Node).type == "string") {
+  } else if (node != null && typeof node === "object" && typeof (node as Node).type === "string") {
     visit(node as Node, parent)
     for (const key in node) {
       if (key != "type" && key != "start" && key != "end" && key != "range") {
@@ -48,7 +48,7 @@ export function parse_script(file: string, code: string): Program {
 type Require = {call: Node, arg: Node, dep: string}
 
 function is_string(node: Node | undefined): node is Node & {value: string} {
-  return node != null && node.type == "Literal" && typeof node.value == "string"
+  return node != null && node.type == "Literal" && typeof node.value === "string"
 }
 
 /** Finds `require("dep")` calls. */
@@ -137,7 +137,7 @@ export function link_module(file: string, code: string, module_name: string, res
   for (const {call, arg, dep} of find_requires(program)) {
     const id = resolve(dep)
     if (id != null) {
-      str.overwrite(arg.start, arg.end, typeof id == "string" ? JSON.stringify(id) : `${id}`)
+      str.overwrite(arg.start, arg.end, typeof id === "string" ? JSON.stringify(id) : `${id}`)
       str.appendLeft(call.end, ` /* ${dep.replaceAll("*/", "*\\/")} */`)
     }
   }

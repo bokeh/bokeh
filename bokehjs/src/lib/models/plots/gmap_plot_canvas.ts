@@ -21,7 +21,7 @@ declare global {
 }
 
 function has_maps_API(): boolean {
-  return typeof google != "undefined" && typeof google.maps != "undefined"
+  return typeof google !== "undefined" && typeof google.maps !== "undefined"
 }
 
 const gmaps_ready = new Signal0({}, "gmaps_ready")

@@ -33,7 +33,7 @@ import Sortable from "sortablejs"
 const {abs, ceil, max, min} = Math
 
 // Explicitly attach it to the window so SlickGrid can see it
-if (typeof window != "undefined") {
+if (typeof window !== "undefined") {
   (window as any).Sortable = Sortable
 }
 

@@ -99,7 +99,7 @@ export class Logger {
 
 function _method_factory(method_name: LogMethod, prefix: string): (...args: unknown[]) => void  {
   const method = console[method_name]
-  const fn = typeof method != "undefined" ? method : console.log
+  const fn = typeof method !== "undefined" ? method : console.log
   return fn.bind(console, prefix)
 }
 

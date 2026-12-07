@@ -41,7 +41,7 @@ export function parse_token(token: string): Token {
 // unnecessary reconnect attempt and a UI notification just before page reloads.
 let _prevent_reconnect: boolean = false
 
-if (typeof addEventListener != "undefined") {
+if (typeof addEventListener !== "undefined") {
   addEventListener("beforeunload", () => {
     _prevent_reconnect = true
   })

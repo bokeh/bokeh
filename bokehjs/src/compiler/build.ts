@@ -28,7 +28,7 @@ export function isObject(obj: unknown): obj is object {
 }
 
 export function isPlainObject<T>(obj: unknown): obj is {[key: string]: T} {
-  return isObject(obj) && (typeof obj.constructor == "undefined" || obj.constructor === Object)
+  return isObject(obj) && (typeof obj.constructor === "undefined" || obj.constructor === Object)
 }
 
 function print(str: string): void {

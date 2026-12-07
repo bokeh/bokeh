@@ -34,7 +34,7 @@ export function isPrimitive(obj: unknown): obj is Primitive {
 }
 
 export function isFunction(obj: unknown): obj is Function {
-  return typeof obj == "function" || obj instanceof Function
+  return typeof obj === "function" || obj instanceof Function
 }
 
 export function isArray<T>(obj: unknown): obj is T[] {

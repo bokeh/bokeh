@@ -75,7 +75,7 @@ function parse_version(version: string): Version | null {
     }
   })()
   // typeof due to bad stdlib typings or enable exactOptionalPropertyTypes
-  const revision = typeof groups.revision == "undefined" ? 0 : Number(groups.revision)
-  const build = typeof groups.build == "undefined" ? 0 : Number(groups.build)
+  const revision = typeof groups.revision === "undefined" ? 0 : Number(groups.revision)
+  const build = typeof groups.build === "undefined" ? 0 : Number(groups.build)
   return new Version(major, minor, patch, type, revision, build)
 }
