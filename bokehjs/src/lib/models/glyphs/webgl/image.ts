@@ -86,9 +86,7 @@ export class ImageGL extends BaseGLGlyph {
         continue
       }
 
-      if (this._bounds[i] == null) {
-        this._bounds[i] = new Float32Buffer(this.regl_wrapper)
-      }
+      this._bounds[i] ??= new Float32Buffer(this.regl_wrapper)
       const bounds_array = this._bounds[i]!.get_sized_array(4)
 
       bounds_array[0] = sx_i + sw_i*(0.5*(1 - xy_scale.x) - xy_anchor.x)*xy_sign.x

@@ -416,27 +416,25 @@ export function ndarray<K extends NDDataType, S extends number[]>(init: number |
 export function ndarray<S extends number[]>(init: ArrayLike<unknown>, options?: {dtype: "object", shape?: S}): NDArrayTypes["object"]["ndarray"] & ArrayNd<S>
 
 export function ndarray(init: number | ArrayBufferLike | ArrayLike<unknown>, {dtype, shape}: {dtype?: NDDataType, shape?: number[]} = {}): NDArray {
-  if (dtype == null) {
-    dtype = (() => {
-      switch (true) {
-        case init instanceof Uint8Array:   return "uint8"
-        case init instanceof Int8Array:    return "int8"
-        case init instanceof Uint16Array:  return "uint16"
-        case init instanceof Int16Array:   return "int16"
-        case init instanceof Uint32Array:  return "uint32"
-        case init instanceof Int32Array:   return "int32"
-        case init instanceof Float32Array: return "float32"
-        case init instanceof Float64Array: return "float64"
-        default: {
-          if (is_ArrayBufferLike(init)) {
-            return "float64"
-          } else {
-            return "object"
-          }
+  dtype ??= (() => {
+    switch (true) {
+      case init instanceof Uint8Array:   return "uint8"
+      case init instanceof Int8Array:    return "int8"
+      case init instanceof Uint16Array:  return "uint16"
+      case init instanceof Int16Array:   return "int16"
+      case init instanceof Uint32Array:  return "uint32"
+      case init instanceof Int32Array:   return "int32"
+      case init instanceof Float32Array: return "float32"
+      case init instanceof Float64Array: return "float64"
+      default: {
+        if (is_ArrayBufferLike(init)) {
+          return "float64"
+        } else {
+          return "object"
         }
       }
-    })()
-  }
+    }
+  })()
 
   switch (dtype) {
     case "bool":    return new BoolNDArray(init as Init<number>, shape)

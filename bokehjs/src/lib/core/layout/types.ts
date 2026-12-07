@@ -14,8 +14,8 @@ export class Sizeable implements Size {
   height: number
 
   constructor(size: Partial<Size> = {}) {
-    this.width = size.width != null ? size.width : 0
-    this.height = size.height != null ? size.height : 0
+    this.width = size.width ?? 0
+    this.height = size.height ?? 0
   }
 
   bounded_to({width, height}: Partial<Size>): Sizeable {
@@ -64,7 +64,7 @@ export class Sizeable implements Size {
   map(w_fn: (v: number) => number, h_fn?: (v: number) => number): Sizeable {
     return new Sizeable({
       width: w_fn(this.width),
-      height: (h_fn != null ? h_fn : w_fn)(this.height),
+      height: (h_fn ?? w_fn)(this.height),
     })
   }
 }

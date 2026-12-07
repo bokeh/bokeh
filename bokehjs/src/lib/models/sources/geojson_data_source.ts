@@ -34,7 +34,7 @@ export namespace GeoJSONDataSource {
 export interface GeoJSONDataSource extends GeoJSONDataSource.Attrs {}
 
 function orNaN(v: number | undefined): number {
-  return v != null ? v : NaN
+  return v ?? NaN
 }
 
 export class GeoJSONDataSource extends ColumnarDataSource {

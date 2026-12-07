@@ -47,7 +47,7 @@ function rows_source(records: object[]): ColumnDataSource {
       throw new Error("can't mix scalar and non-scalar values for graph attributes")
     }
     data[field] = nested
-      ? values.map((value) => value == null ? [] : value)
+      ? values.map((value) => value ?? [])
       : values.map((value) => value ?? null)
   }
   return ColumnDataSource.create({data})

@@ -99,16 +99,12 @@ export class CustomJS extends Callback {
   }
 
   async compile(): Promise<void> {
-    if (this._state == null) {
-      this._state = await this._compile()
-    }
+    this._state ??= await this._compile()
   }
 
   private _state: State | null = null
   async state(): Promise<State> {
-    if (this._state == null) {
-      this._state = await this._compile()
-    }
+    this._state ??= await this._compile()
     return this._state
   }
 

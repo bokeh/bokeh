@@ -278,12 +278,8 @@ export async function build(base_dir: Path, bokehjs_dir: Path, base_setup: Build
 
   const metadata = (() => {
     let obj = read_json(metadata_path) as any
-    if (obj == null) {
-      obj = {}
-    }
-    if (obj.signatures == null) {
-      obj.signatures = {}
-    }
+    obj ??= {}
+    obj.signatures ??= {}
     return obj as Metadata
   })()
 

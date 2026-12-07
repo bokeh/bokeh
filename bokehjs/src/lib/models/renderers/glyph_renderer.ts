@@ -252,19 +252,17 @@ export class GlyphRendererView extends DataRendererView {
     let view_revision = 0
     const render = () => this.request_paint()
     const update_later = () => {
-      if (pending_update == null) {
-        pending_update = (async () => {
-          await Promise.resolve()
-          pending_update = null
-          if (this.is_destroyed || this.subset_view.model != this.model.view) {
-            return
-          }
-          // IndexedSubset has rebound by now. Keep its callbacks ahead of ours.
-          disconnect_source(source)
-          connect_source(source)
-          this.update_data()
-        })()
-      }
+      pending_update ??= (async () => {
+        await Promise.resolve()
+        pending_update = null
+        if (this.is_destroyed || this.subset_view.model != this.model.view) {
+          return
+        }
+        // IndexedSubset has rebound by now. Keep its callbacks ahead of ours.
+        disconnect_source(source)
+        connect_source(source)
+        this.update_data()
+      })()
       return pending_update
     }
     const update_data = (indices?: number[]) => {

@@ -188,7 +188,7 @@ export class DatetimeTickFormatter extends TickFormatter {
 
     const span = abs(ticks[ticks.length-1] - ticks[0])/1000.0
     const r = span / (ticks.length - 1)
-    const resolution = _resolution == null ? _get_resolution(r, span) : _resolution
+    const resolution = _resolution ?? _get_resolution(r, span)
 
     let base_labels: string[] = []
     for (const tick of ticks) {

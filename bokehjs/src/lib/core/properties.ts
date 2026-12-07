@@ -253,9 +253,7 @@ export abstract class Property<T = unknown> {
   private _signal: VSignal<T> | null = null
   get signal(): VSignal<T> {
     if (this._value !== unset) {
-      if (this._signal == null) {
-        this._signal = vsignal(this._value, {name: this.attr})
-      }
+      this._signal ??= vsignal(this._value, {name: this.attr})
       return this._signal
     } else {
       throw new UnsetValueError(`${this} is unset`)

@@ -132,7 +132,7 @@ export class WeightedStackColorMapper extends StackColorMapper {
 
     // If color_baseline not specified, use nan-aware minimum of data.
     const color_baseline = this.color_baseline
-    const baseline = color_baseline == null ? min(data) : color_baseline
+    const baseline = color_baseline ?? min(data)
 
     // Mix colors based on weights.
     const {nan_color} = colors

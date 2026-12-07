@@ -72,8 +72,8 @@ export class StringFormatter extends CellFormatter {
 
     if (Number.isNaN(value)) {
       value = this.nan_format
-    } else if (value == null) {
-      value = this.null_format
+    } else {
+      value ??= this.null_format
     }
 
     const text = div(value == null ? "" : `${value}`)
