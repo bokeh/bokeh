@@ -28,7 +28,7 @@ function createNamedToNumberedLookup(input: string, radix?: number): Map<string,
   const items = input.split(",")
   radix = radix ?? 10
   // Map from named to numbered entities.
-  for (let i = 0; i < items.length; i += 2) {
+  for (let i = 0, n = items.length; i < n; i += 2) {
     const entity = `&${items[i + 1]};`
     const base10 = parseInt(items[i], radix)
     lookup.set(entity, `&#${base10};`)

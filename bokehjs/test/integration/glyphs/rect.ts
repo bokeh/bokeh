@@ -14,14 +14,22 @@ describe("Rect glyph", () => {
     function make_plot(output_backend: OutputBackend) {
       const p = fig([300, 300], {output_backend, title: output_backend})
 
-      p.rect({x, y: 3, width, height, angle: 0.0, line_join: "round", fill_color,
-              hatch_pattern: [".", "o", "-", "|"], line_color, line_alpha: 1.0, line_width})
-      p.rect({x, y: 2, width, height, angle: 0.2, line_join: "miter", fill_color,
-              hatch_pattern: ["+", '"', ":", "@"], line_color, line_alpha: 0.7, line_width})
-      p.rect({x, y: 1, width, height, angle: 0.4, line_join: "bevel", fill_color,
-              hatch_pattern: ["/", "\\", "x", ","], line_color, line_alpha: 0.4, line_width})
-      p.rect({x, y: 0, width, height, angle: 0.6, line_join: "round", fill_color,
-              hatch_pattern: ["`", "v", ">", "*"], line_color, line_alpha: 0, line_width})
+      p.rect({
+        x, y: 3, width, height, angle: 0.0, line_join: "round", fill_color,
+        hatch_pattern: [".", "o", "-", "|"], line_color, line_alpha: 1.0, line_width,
+      })
+      p.rect({
+        x, y: 2, width, height, angle: 0.2, line_join: "miter", fill_color,
+        hatch_pattern: ["+", '"', ":", "@"], line_color, line_alpha: 0.7, line_width,
+      })
+      p.rect({
+        x, y: 1, width, height, angle: 0.4, line_join: "bevel", fill_color,
+        hatch_pattern: ["/", "\\", "x", ","], line_color, line_alpha: 0.4, line_width,
+      })
+      p.rect({
+        x, y: 0, width, height, angle: 0.6, line_join: "round", fill_color,
+        hatch_pattern: ["`", "v", ">", "*"], line_color, line_alpha: 0, line_width,
+      })
 
       return p
     }

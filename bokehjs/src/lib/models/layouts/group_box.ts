@@ -84,7 +84,7 @@ export class GroupBox extends LayoutDOM {
   static {
     this.prototype.default_view = GroupBoxView
 
-    this.define<GroupBox.Props>(({Bool, Str, Nullable, Ref}) => ({
+    this.define<GroupBox.Props>(({Bool, Nullable, Ref, Str}) => ({
       title: [ Nullable(Str), null ],
       child: [ Ref(UIElement) ],
       checkable: [ Bool, false ],

@@ -253,9 +253,11 @@ describe("IndexedLookup replacement lifecycle", () => {
   })
 
   it("streams when patches use the same source for coordinates and indices", async () => {
-    const source = ColumnDataSource.create({data: {
-      x: [0, 1, 0], y: [0, 0, 1], vertices: [[0, 1, 2], [1, 2, 0], [2, 0, 1]],
-    }})
+    const source = ColumnDataSource.create({
+      data: {
+        x: [0, 1, 0], y: [0, 0, 1], vertices: [[0, 1, 2], [1, 2, 0], [2, 0, 1]],
+      },
+    })
     const p = fig([200, 200], {x_range: [-1, 3], y_range: [-1, 3]})
     const renderer = p.patches({
       xs: {expr: IndexedLookup.create({source, field: "x", indices: "vertices"})},

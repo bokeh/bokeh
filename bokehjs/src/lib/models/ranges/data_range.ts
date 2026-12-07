@@ -16,7 +16,7 @@ export abstract class DataRange extends NumericalRange {
   declare properties: DataRange.Props
 
   static {
-    this.define<DataRange.Props>(({List, AnyRef, Or, Auto}) => ({
+    this.define<DataRange.Props>(({AnyRef, Auto, List, Or}) => ({
       renderers: [ Or(List(AnyRef<DataRenderer>()), Auto), [] ],
     }))
 

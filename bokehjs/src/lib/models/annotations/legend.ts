@@ -469,13 +469,15 @@ export class LegendView extends AnnotationView {
         }
         // Compute extra patterns rules
         let extra_patterns = ""
-        for (let index = 0; index < dash.length; index++) {
+        for (let index = 0, n = dash.length; index < n; index++) {
           if (index !== 0 && index % 2 === 0) {
+            const length = dash[index]
+            const offset = sum(dash.slice(0, index))
             extra_patterns += `,
-            linear-gradient(to right, ${color} ${dash[index]}px, transparent ${dash[index]}px) ${sum(dash.slice(0, index))}px top/var(--border-line-full-length) ${width}px repeat-x,
-            linear-gradient(to right, ${color} ${dash[index]}px, transparent ${dash[index]}px) ${sum(dash.slice(0, index))}px bottom/var(--border-line-full-length) ${width}px repeat-x,
-            linear-gradient(to bottom, ${color} ${dash[index]}px, transparent ${dash[index]}px) right ${sum(dash.slice(0, index))}px/${width}px var(--border-line-full-length) repeat-y,
-            linear-gradient(to bottom, ${color} ${dash[index]}px, transparent ${dash[index]}px) left ${sum(dash.slice(0, index))}px/${width}px var(--border-line-full-length) repeat-y`
+            linear-gradient(to right, ${color} ${length}px, transparent ${length}px) ${offset}px top/var(--border-line-full-length) ${width}px repeat-x,
+            linear-gradient(to right, ${color} ${length}px, transparent ${length}px) ${offset}px bottom/var(--border-line-full-length) ${width}px repeat-x,
+            linear-gradient(to bottom, ${color} ${length}px, transparent ${length}px) right ${offset}px/${width}px var(--border-line-full-length) repeat-y,
+            linear-gradient(to bottom, ${color} ${length}px, transparent ${length}px) left ${offset}px/${width}px var(--border-line-full-length) repeat-y`
           }
         }
 
@@ -823,7 +825,7 @@ export class Legend extends Annotation {
       ["item_background_", mixins.Hatch],
     ])
 
-    this.define<Legend.Props>(({Float, Int, Str, List, Tuple, Or, Ref, Nullable, Positive, Auto}) => ({
+    this.define<Legend.Props>(({Auto, Float, Int, List, Nullable, Or, Positive, Ref, Str, Tuple}) => ({
       orientation:      [ Orientation, "vertical" ],
       ncols:            [ Or(Positive(Int), Auto), "auto" ],
       nrows:            [ Or(Positive(Int), Auto), "auto" ],

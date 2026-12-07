@@ -375,7 +375,7 @@ export class PolyAnnotation extends Annotation {
       ["hover_", mixins.Hatch],
     ])
 
-    this.define<PolyAnnotation.Props>(({Bool, Float, Arrayable}) => ({
+    this.define<PolyAnnotation.Props>(({Arrayable, Bool, Float}) => ({
       xs:       [ Arrayable(Float), [] ],
       ys:       [ Arrayable(Float), [] ],
       xs_units: [ CoordinateUnits, "data" ],

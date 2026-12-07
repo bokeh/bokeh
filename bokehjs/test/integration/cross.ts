@@ -115,7 +115,7 @@ describe("Bug", () => {
 
       expect(dates.length).to.be.equal(10)
       expect(Number.isNaN(dates[0])).to.be.true
-      for (let i = 1; i < dates.length; i++) {
+      for (let i = 1, n = dates.length; i < n; i++) {
         const day = String(i + 1).padStart(2, "0")
         expect(dates[i]).to.be.equal(`2014-03-${day}`)
       }

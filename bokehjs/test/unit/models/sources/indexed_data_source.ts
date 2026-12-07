@@ -14,13 +14,16 @@ import {Stack} from "@bokehjs/models/expressions/stack"
 import {dict} from "@bokehjs/core/util/object"
 import {Document} from "@bokehjs/document"
 import {ModelChangedEvent} from "@bokehjs/document/events"
+import {sorted} from "@bokehjs/core/util/array"
 
 function source(): RecordDataSource {
-  return RecordDataSource.create({records: [
-    {x: 1, y: 2, name: "alpha", color: "red", size: 12, group: "a"},
-    {x: 3, y: 4, name: "beta", color: "blue", size: 18, group: "b"},
-    {x: 5, y: 6, name: "gamma", color: "green", size: 24, group: "a"},
-  ]})
+  return RecordDataSource.create({
+    records: [
+      {x: 1, y: 2, name: "alpha", color: "red", size: 12, group: "a"},
+      {x: 3, y: 4, name: "beta", color: "blue", size: 18, group: "b"},
+      {x: 5, y: 6, name: "gamma", color: "green", size: 24, group: "a"},
+    ],
+  })
 }
 
 describe("IndexedDataSource", () => {
@@ -42,11 +45,13 @@ describe("IndexedDataSource", () => {
 
   it("reads literal fields from heterogeneous records", () => {
     const nested = {active: true}
-    const records = RecordDataSource.create({records: [
-      {"point.x": 2, nested},
-      new Map<string, unknown>([["y", null], ["point.x", 4]]),
-      {},
-    ]})
+    const records = RecordDataSource.create({
+      records: [
+        {"point.x": 2, nested},
+        new Map<string, unknown>([["y", null], ["point.x", 4]]),
+        {},
+      ],
+    })
     expect(records.get_length()).to.be.equal(3)
     expect(records.fields()).to.be.equal(["point.x", "nested", "y"])
     expect(records.get_field("point.x")).to.be.equal([2, 4, undefined])
@@ -252,7 +257,7 @@ describe("IndexedDataSource", () => {
     const plot = fig([300, 300])
     plot.scatter({source: records, x: {field: "x"}, y: {field: "y"}})
     await display(plot)
-    expect([...new Set(get_field.args.map(([name]) => name))].sort()).to.be.equal(["x", "y"])
+    expect(sorted(new Set(get_field.args.map(([name]) => name)))).to.be.equal(["x", "y"])
   })
 
   it("should remove tooltip views and inspection subscriptions when tooltips are disabled", async () => {

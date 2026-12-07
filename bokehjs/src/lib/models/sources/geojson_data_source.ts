@@ -45,7 +45,7 @@ export class GeoJSONDataSource extends ColumnarDataSource {
       geojson: [ Str ],
     }))
 
-    this.internal<GeoJSONDataSource.Props>(({Unknown, Dict, Arrayable}) => ({
+    this.internal<GeoJSONDataSource.Props>(({Arrayable, Dict, Unknown}) => ({
       data: [ Dict(Arrayable(Unknown)), {} ], // TODO computed property geojson
     }))
   }
@@ -99,7 +99,7 @@ export class GeoJSONDataSource extends ColumnarDataSource {
       }
       case "LineString": {
         const {coordinates} = geometry
-        for (let j = 0; j < coordinates.length; j++) {
+        for (let j = 0, n = coordinates.length; j < n; j++) {
           const [x, y, z] = coordinates[j]
           data.xs[i][j] = x
           data.ys[i][j] = y
@@ -113,7 +113,7 @@ export class GeoJSONDataSource extends ColumnarDataSource {
         }
 
         const exterior_ring = geometry.coordinates[0]
-        for (let j = 0; j < exterior_ring.length; j++) {
+        for (let j = 0, n = exterior_ring.length; j < n; j++) {
           const [x, y, z] = exterior_ring[j]
           data.xs[i][j] = x
           data.ys[i][j] = y
@@ -127,7 +127,7 @@ export class GeoJSONDataSource extends ColumnarDataSource {
       }
       case "MultiLineString": {
         const coordinates = geometry.coordinates.reduce(flatten)
-        for (let j = 0; j < coordinates.length; j++) {
+        for (let j = 0, n = coordinates.length; j < n; j++) {
           const [x, y, z] = coordinates[j]
           data.xs[i][j] = x
           data.ys[i][j] = y
@@ -145,7 +145,7 @@ export class GeoJSONDataSource extends ColumnarDataSource {
         }
 
         const coordinates = exterior_rings.reduce(flatten)
-        for (let j = 0; j < coordinates.length; j++) {
+        for (let j = 0, n = coordinates.length; j < n; j++) {
           const [x, y, z] = coordinates[j]
           data.xs[i][j] = x
           data.ys[i][j] = y

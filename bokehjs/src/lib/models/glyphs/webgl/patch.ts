@@ -298,7 +298,7 @@ export class PatchGL extends BaseGLGlyph {
         ed_offset += geom.edge_distance.length
 
         if (elem_array != null) {
-          for (let j = 0; j < geom.indices.length; j++) {
+          for (let j = 0, n = geom.indices.length; j < n; j++) {
             elem_array[elem_offset + j] = geom.indices[j] + vertex_offset
           }
         }

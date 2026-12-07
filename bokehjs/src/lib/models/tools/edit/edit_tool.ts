@@ -5,7 +5,7 @@ import type {PointGeometry} from "core/geometry"
 import type {UIEvent, MoveEvent} from "core/ui_events"
 import type {Dimensions, SelectionMode} from "core/enums"
 import type {Dict} from "core/types"
-import {includes} from "core/util/array"
+import {includes, sorted} from "core/util/array"
 import {dict} from "core/util/object"
 import {isArray} from "core/util/types"
 import {unreachable} from "core/util/assert"
@@ -72,10 +72,10 @@ export abstract class EditToolView extends GestureToolView<XYPlotView> {
   _delete_selected(renderer: GlyphRenderer): void {
     // Deletes all selected rows in the ColumnDataSource
     const cds = this._data_source(renderer)
-    const indices = cds.selected.indices.slice().sort((a, b) => a - b)
+    const indices = sorted(cds.selected.indices)
     for (const column of cds.columns()) {
       const values = cds.get_array(column)
-      for (let index = 0; index < indices.length; index++) {
+      for (let index = 0, n = indices.length; index < n; index++) {
         const ind = indices[index]
         values.splice(ind-index, 1)
       }
@@ -217,7 +217,7 @@ export abstract class EditTool extends GestureTool {
   declare __view_type__: EditToolView
 
   static {
-    this.define<EditTool.Props>(({Unknown, Dict}) => ({
+    this.define<EditTool.Props>(({Dict, Unknown}) => ({
       default_overrides: [ Dict(Unknown), {} ],
       empty_value: [ Unknown, 0 ],
     }))

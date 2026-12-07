@@ -161,7 +161,7 @@ export class DatetimeTickFormatter extends TickFormatter {
   declare properties: DatetimeTickFormatter.Props
 
   static {
-    this.define<DatetimeTickFormatter.Props>(({Bool, Nullable, Or, Ref, Str, Arrayable}) => ({
+    this.define<DatetimeTickFormatter.Props>(({Arrayable, Bool, Nullable, Or, Ref, Str}) => ({
       microseconds: [ Str, "%fus" ],
       milliseconds: [ Str, "%3Nms" ],
       seconds: [ Str, "%Ss" ],
@@ -278,7 +278,7 @@ export class DatetimeTickFormatter extends TickFormatter {
 
     const which = this.context_which
     const N = context_labels.length
-    for (let i=0; i<context_labels.length; i++) {
+    for (let i=0, n = context_labels.length; i<n; i++) {
       if ((which == "start" && i != 0) ||
         (which == "end" && i != N-1) ||
         (which == "center" && i != floor(N/2))) {
@@ -296,7 +296,7 @@ export class DatetimeTickFormatter extends TickFormatter {
       return base_labels
     }
 
-    for (let i=0; i<base_labels.length; i++) {
+    for (let i=0, n = base_labels.length; i<n; i++) {
       const label = base_labels[i]
       const context = context_labels[i]
 
@@ -323,7 +323,7 @@ export class DatetimeTickFormatter extends TickFormatter {
 
     const labels_h: string[] = [labels[0]]
     let index_first_entry = 0
-    for (let i=1; i<labels.length; i++) {
+    for (let i=1, n = labels.length; i<n; i++) {
       if (labels[index_first_entry] == labels[i]) {
         labels_h.push("")
       } else {

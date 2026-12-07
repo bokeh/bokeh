@@ -58,9 +58,11 @@ describe("Arc path_markings", () => {
   for (const direction of ["clock", "anticlock"] as const) {
     for (const placement of ["start", "end"] as const) {
       it(`should preserve endpoint tangents and inset for ${placement} on ${direction} arcs`, async () => {
-        const glyph = Arc.create({direction, path_markings: [
-          PathPlacement.create({positions: placement, inset: 10, marking: NormalHead.create({size: 20})}),
-        ]})
+        const glyph = Arc.create({
+          direction, path_markings: [
+            PathPlacement.create({positions: placement, inset: 10, marking: NormalHead.create({size: 20})}),
+          ],
+        })
         const view = await create_glyph_view(glyph, {x: [0], y: [0], radius: [100], start_angle: [0], end_angle: [pi]})
         const ctx = view.canvas.create_layer().ctx
         using translate = restorable(sinon.spy(ctx, "translate"))
@@ -83,8 +85,10 @@ describe("Arc path_markings", () => {
 
   for (const direction of ["clock", "anticlock"] as const) {
     it(`should keep zero-radius fractional markings finite for ${direction}`, async () => {
-      const glyph = Arc.create({direction, path_markings: [0, 0.5, 1].map(placement =>
-        PathPlacement.create({positions: [placement], marking: NormalHead.create({size: 20})}))})
+      const glyph = Arc.create({
+        direction, path_markings: [0, 0.5, 1].map(placement =>
+          PathPlacement.create({positions: [placement], marking: NormalHead.create({size: 20})})),
+      })
       const view = await create_glyph_view(glyph, {x: [0], y: [0], radius: [0], start_angle: [0], end_angle: [pi]})
       const ctx = view.canvas.create_layer().ctx
       using translate = restorable(sinon.spy(ctx, "translate"))

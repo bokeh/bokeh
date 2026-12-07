@@ -191,7 +191,7 @@ export namespace Kinds {
         return false
       }
 
-      for (let i = 0; i < this.types.length; i++) {
+      for (let i = 0, n = this.types.length; i < n; i++) {
         const type = this.types[i]
         const item = value[i]
         if (!type.valid(item)) {

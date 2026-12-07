@@ -10,12 +10,16 @@ import {render_geometry} from "./_geometry"
 
 describe("Geometry", () => {
   it("skips malformed point, line and collection rows without hiding valid features", async () => {
-    const source = ColumnDataSource.create({data: {geometry: [
-      {type: "Point"}, {type: "MultiPoint"}, {type: "LineString"},
-      {type: "MultiLineString"}, {type: "GeometryCollection"},
-      {type: "MultiLineString", coordinates: [null, [[2, 2], [3, 3]]]},
-      {type: "Point", coordinates: [7, 7]},
-    ]}})
+    const source = ColumnDataSource.create({
+      data: {
+        geometry: [
+          {type: "Point"}, {type: "MultiPoint"}, {type: "LineString"},
+          {type: "MultiLineString"}, {type: "GeometryCollection"},
+          {type: "MultiLineString", coordinates: [null, [[2, 2], [3, 3]]]},
+          {type: "Point", coordinates: [7, 7]},
+        ],
+      },
+    })
     const {glyph} = await render_geometry("canvas", source)
     const {xscale, yscale} = glyph.renderer
     expect(glyph.hit_test({type: "point", sx: xscale.compute(7), sy: yscale.compute(7)})!.indices).to.be.equal([6])
@@ -24,10 +28,14 @@ describe("Geometry", () => {
   })
 
   it("uses the first finite line segment for index-based anchors", async () => {
-    const source = ColumnDataSource.create({data: {geometry: [
-      {type: "LineString", coordinates: [[NaN, NaN], [1, 1], [3, 3], [NaN, NaN], [8, 8]]},
-      {type: "MultiLineString", coordinates: [[], [[5, 5], [7, 7]]]},
-    ]}})
+    const source = ColumnDataSource.create({
+      data: {
+        geometry: [
+          {type: "LineString", coordinates: [[NaN, NaN], [1, 1], [3, 3], [NaN, NaN], [8, 8]]},
+          {type: "MultiLineString", coordinates: [[], [[5, 5], [7, 7]]]},
+        ],
+      },
+    })
     const {glyph} = await render_geometry("canvas", source)
     const {xscale, yscale} = glyph.renderer
     expect(glyph.scenterxy(0, NaN, NaN)).to.be.similar([xscale.compute(2), yscale.compute(2)])
@@ -36,10 +44,13 @@ describe("Geometry", () => {
 
   for (const backend of ["canvas", "webgl"] as const) {
     it(`anchors an island inside another part's hole on ${backend}`, async () => {
-      const geometry: MultiPolygon = {type: "MultiPolygon", coordinates: [
-        [[[0, 0], [8, 0], [8, 8], [0, 8]], [[1, 1], [7, 1], [7, 7], [1, 7]]],
-        [[[2, 2], [4, 2], [4, 4], [2, 4]]],
-      ]}
+      const geometry: MultiPolygon = {
+        type: "MultiPolygon",
+        coordinates: [
+          [[[0, 0], [8, 0], [8, 8], [0, 8]], [[1, 1], [7, 1], [7, 7], [1, 7]]],
+          [[[2, 2], [4, 2], [4, 4], [2, 4]]],
+        ],
+      }
       const source = GeometryDataSource.create({geometries: [geometry]})
       const {view, glyph} = await render_geometry(backend, source)
       const {xscale, yscale} = glyph.renderer
@@ -87,10 +98,17 @@ describe("Geometry", () => {
     })
 
     it(`renders explicit holes and disjoint parts with feature identity on ${backend}`, async () => {
-      const source = ColumnDataSource.create({data: {geometry: [{type: "MultiPolygon", coordinates: [
-        [[[0, 0], [4, 0], [4, 4], [0, 4]], [[1, 1], [3, 1], [3, 3], [1, 3]]],
-        [[[6, 0], [8, 0], [8, 2], [6, 2]]],
-      ]}]}})
+      const source = ColumnDataSource.create({
+        data: {
+          geometry: [{
+            type: "MultiPolygon",
+            coordinates: [
+              [[[0, 0], [4, 0], [4, 4], [0, 4]], [[1, 1], [3, 1], [3, 3], [1, 3]]],
+              [[[6, 0], [8, 0], [8, 2], [6, 2]]],
+            ],
+          }],
+        },
+      })
       const {view, glyph, renderer} = await render_geometry(backend, source)
       expect(glyph.has_webgl()).to.be.equal(backend == "webgl")
       const hit = (x: number, y: number) => glyph.hit_test({type: "point", sx: glyph.renderer.xscale.compute(x), sy: glyph.renderer.yscale.compute(y)})!.indices
@@ -124,11 +142,14 @@ describe("Geometry mixed features", () => {
         {type: "MultiLineString", coordinates: [[[1, 4], [2, 4]], [[3, 4], [4, 4]]]},
         {type: "Polygon", coordinates: [[[5, 1], [7, 1], [7, 3], [5, 3]], [[5.5, 1.5], [6.5, 1.5], [6.5, 2.5], [5.5, 2.5]]]},
         {type: "MultiPolygon", coordinates: [[[[5, 4], [6, 4], [5, 5]]], [[[7, 4], [8, 4], [7, 5]]]]},
-        {type: "GeometryCollection", geometries: [
-          {type: "Point", coordinates: [1, 7]},
-          {type: "LineString", coordinates: [[2, 7], [3, 7]]},
-          {type: "Polygon", coordinates: [[[4, 6], [5, 6], [4, 7]]]},
-        ]},
+        {
+          type: "GeometryCollection",
+          geometries: [
+            {type: "Point", coordinates: [1, 7]},
+            {type: "LineString", coordinates: [[2, 7], [3, 7]]},
+            {type: "Polygon", coordinates: [[[4, 6], [5, 6], [4, 7]]]},
+          ],
+        },
       ]
       const source = ColumnDataSource.create({data: {geometry, color: Array(7).fill("navy")}})
       const plot = fig([400, 400], {x_range: [0, 9], y_range: [0, 9], output_backend: backend})

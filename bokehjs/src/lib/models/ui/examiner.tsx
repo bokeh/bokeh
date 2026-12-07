@@ -558,7 +558,7 @@ export class Examiner extends UIElement {
   static {
     this.prototype.default_view = ExaminerView
 
-    this.define<Examiner.Props>(({Ref, Nullable}) => ({
+    this.define<Examiner.Props>(({Nullable, Ref}) => ({
       target: [ Nullable(Ref(HasProps)), null ],
     }))
   }

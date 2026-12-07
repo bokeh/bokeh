@@ -113,7 +113,7 @@ export abstract class DOMElement extends DOMNode {
   declare __view_type__: DOMElementView
 
   static {
-    this.define<DOMElement.Props>(({Str, List, Or, Ref}) => {
+    this.define<DOMElement.Props>(({List, Or, Ref, Str}) => {
       return {
         style: [ StylesLike, {} ],
         children: [ List(Or(Str, Ref(DOMNode), Ref(UIElement))), [] ],

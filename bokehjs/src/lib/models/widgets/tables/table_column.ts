@@ -108,7 +108,7 @@ export class TableColumn extends Model {
   static {
     this.prototype.default_view = TableColumnView
 
-    this.define<TableColumn.Props>(({Bool, Float, Str, Nullable, Ref, Or}) => ({
+    this.define<TableColumn.Props>(({Bool, Float, Nullable, Or, Ref, Str}) => ({
       field:        [ Str ],
       title:        [ Nullable(Or(Str, Ref(HTML))), null ],
       width:        [ Float, 300 ],

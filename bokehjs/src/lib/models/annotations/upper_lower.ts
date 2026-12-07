@@ -112,11 +112,11 @@ export class UpperLower extends DataAnnotation {
   declare properties: UpperLower.Props
 
   static {
-    this.define<UpperLower.Props>(() => ({
+    this.define<UpperLower.Props>({
       dimension: [ Dimension, "height" ],
       lower:     [ XOrYCoordinateSpec, {field: "lower"} ],
       upper:     [ XOrYCoordinateSpec, {field: "upper"} ],
       base:      [ XOrYCoordinateSpec, {field: "base"} ],
-    }))
+    })
   }
 }

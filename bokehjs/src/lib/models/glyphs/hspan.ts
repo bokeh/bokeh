@@ -159,8 +159,8 @@ export class HSpan extends Glyph {
 
     this.mixins<HSpan.Mixins>([LineVector])
 
-    this.define<HSpan.Props>(() => ({
+    this.define<HSpan.Props>({
       y: [ p.YCoordinateSpec, {field: "y"} ],
-    }))
+    })
   }
 }

@@ -231,10 +231,12 @@ describe("LegendView", () => {
         const r0 = p.scatter([1], [1])
         const r1 = p.scatter([2], [2])
         const r2 = p.scatter([3], [3])
-        const legend = ModelDrivenLegend.create({click_policy, items: [
-          LegendItem.create({label: "Shared", renderers: [r0, r1]}),
-          LegendItem.create({label: "Other", renderers: [r2]}),
-        ]})
+        const legend = ModelDrivenLegend.create({
+          click_policy, items: [
+            LegendItem.create({label: "Shared", renderers: [r0, r1]}),
+            LegendItem.create({label: "Other", renderers: [r2]}),
+          ],
+        })
         p.add_layout(legend, "left")
         const {view} = await display(p)
         const legend_view = view.owner.get_one(legend)

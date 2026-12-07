@@ -18,7 +18,7 @@ class IDSource extends RecordDataSource {
     }
     const positions = new Map<unknown, number>()
     const target_ids = target.get("id")
-    for (let i = 0; i < target_ids.length; i++) {
+    for (let i = 0, n = target_ids.length; i < n; i++) {
       positions.set(target_ids[i], i)
     }
     return Array.from(ids, (id) => positions.get(id))

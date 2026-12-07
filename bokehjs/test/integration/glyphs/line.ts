@@ -16,8 +16,8 @@ describe("Line glyph", () => {
       const X = () => [x+=0.15, 1+x, 2+x, 3+x, 3.5+x]
       const Y = () => [10 - (y+=5), 20-y, 14-y, 12-y, 40-y]
 
-      for (let i = 0; i < colors.length; i++) {
-        for (let j = 0; j < linewidths.length; j++) {
+      for (let i = 0, n = colors.length; i < n; i++) {
+        for (let j = 0, n_j = linewidths.length; j < n_j; j++) {
           p.line(X(), Y(), {
             line_width: linewidths[j],
             line_color: colors[i],
@@ -46,8 +46,8 @@ describe("Line glyph", () => {
       const X = () => [x+=0.15, 1+x, 2+x, 3+x, 3.5+x]
       const Y = () => [10 - (y+=5), 20-y, 14-y, 12-y, 40-y]
 
-      for (let i = 0; i < colors.length; i++) {
-        for (let j = 0; j < linewidths.length; j++) {
+      for (let i = 0, n = colors.length; i < n; i++) {
+        for (let j = 0, n_j = linewidths.length; j < n_j; j++) {
           const x2 = X()
           const y2 = Y()
           if (i == 0) {
@@ -85,7 +85,7 @@ describe("Line glyph", () => {
       let y = 0
       const Y = () => [-(y+=1.5), -y, 1-y, 1-y, -y]
 
-      for (let i = 0; i < colors.length; i++) {
+      for (let i = 0, n = colors.length; i < n; i++) {
         p.line(x, Y(), {
           line_width: 20,
           line_color: colors[i],
@@ -114,7 +114,7 @@ describe("Line glyph", () => {
       const X = () => [(x+=3), 10+x, x, 10+x, x, x+3]
       const Y = () => [-(y+=5), 5-y, 5-y, 1-y, 2-y, 4-y]
 
-      for (let i = 0; i < colors.length; i++) {
+      for (let i = 0, n = colors.length; i < n; i++) {
         p.line(X(), Y(), {
           line_width: 10,
           line_color: colors[i],
@@ -145,8 +145,8 @@ describe("Line glyph", () => {
       // Note first pattern has odd length so pattern will be repeated.
       const dashes = [[4], [10, 5, 10, 13], [20, 10]]
 
-      for (let i = 0; i < colors.length; i++) {
-        for (let j = 0; j < linewidths.length; j++) {
+      for (let i = 0, n = colors.length; i < n; i++) {
+        for (let j = 0, n_j = linewidths.length; j < n_j; j++) {
           p.line(X(), Y(), {
             line_width: linewidths[j],
             line_color: colors[i],
@@ -178,8 +178,8 @@ describe("Line glyph", () => {
 
       const dashes: LineDash[] = ["solid", "dashed", "dotdash"]
 
-      for (let i = 0; i < colors.length; i++) {
-        for (let j = 0; j < linewidths.length; j++) {
+      for (let i = 0, n = colors.length; i < n; i++) {
+        for (let j = 0, n_j = linewidths.length; j < n_j; j++) {
           p.line(X(), Y(), {
             line_width: linewidths[j],
             line_color: colors[i],
@@ -212,8 +212,8 @@ describe("Line glyph", () => {
       const dashes = [[4, 4], [10, 5, 10, 10], [20, 10]]
       const offsets = [0, 5, 10, -10]
 
-      for (let i = 0; i < colors.length; i++) {
-        for (let j = 0; j < offsets.length; j++) {
+      for (let i = 0, n = colors.length; i < n; i++) {
+        for (let j = 0, n_j = offsets.length; j < n_j; j++) {
           p.line(x, Y(), {
             line_width: 5,
             line_color: colors[i],
@@ -246,8 +246,8 @@ describe("Line glyph", () => {
 
       const dashes = [[5, 16], [10, 25], [20, 40]]
 
-      for (let i = 0; i < colors.length; i++) {
-        for (let j = 0; j < linewidths.length; j++) {
+      for (let i = 0, n = colors.length; i < n; i++) {
+        for (let j = 0, n_j = linewidths.length; j < n_j; j++) {
           p.line(X(), Y(), {
             line_width: linewidths[j],
             line_color: colors[i],
@@ -279,8 +279,8 @@ describe("Line glyph", () => {
 
       const dashes = [[5, 16], [10, 25], [20, 40]]
 
-      for (let i = 0; i < colors.length; i++) {
-        for (let j = 0; j < linewidths.length; j++) {
+      for (let i = 0, n = colors.length; i < n; i++) {
+        for (let j = 0, n_j = linewidths.length; j < n_j; j++) {
           p.line(X(), Y(), {
             line_width: linewidths[j],
             line_color: colors[i],
@@ -312,8 +312,8 @@ describe("Line glyph", () => {
 
       const dashes = [[], [30, 10], [40, 20]]
 
-      for (let i = 0; i < colors.length; i++) {
-        for (let j = 0; j < linewidths.length; j++) {
+      for (let i = 0, n = colors.length; i < n; i++) {
+        for (let j = 0, n_j = linewidths.length; j < n_j; j++) {
           p.line(x, Y(), {
             line_width: linewidths[j],
             line_color: colors[i],

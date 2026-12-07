@@ -1,4 +1,5 @@
 import type {HasProps} from "./has_props"
+import {sorted} from "./util/array"
 
 export class ModelResolver {
   protected _known_models: Map<string, typeof HasProps> = new Map()
@@ -27,6 +28,6 @@ export class ModelResolver {
   }
 
   get names(): string[] {
-    return [...this._known_models.keys()].sort()
+    return sorted(this._known_models.keys())
   }
 }

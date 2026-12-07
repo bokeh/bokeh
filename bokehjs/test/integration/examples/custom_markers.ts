@@ -14,7 +14,8 @@ describe("Examples", () => {
     const random = new Random(1)
 
     // custom marker producing a Path2D object
-    const bowtie = CustomJS.create({code: `\
+    const bowtie = CustomJS.create({
+      code: `\
     const SQ3 = Math.sqrt(3)
 
     export default (args, obj, {r}) => {
@@ -31,10 +32,12 @@ describe("Examples", () => {
 
         return path
     }
-    `})
+    `,
+    })
 
     // custom marker painting using Context2d and visuals
-    const wheel = CustomJS.create({code: `\
+    const wheel = CustomJS.create({
+      code: `\
     const {PI} = Math
 
     export default (args, obj, {ctx, i, r, visuals}) => {
@@ -51,7 +54,8 @@ describe("Examples", () => {
         visuals.hatch.apply(ctx, i)
         visuals.line.apply(ctx, i)
     }
-    `})
+    `,
+    })
 
     const y_range = DataRange1d.create({flipped: true})
     const p = figure({title: "Bokeh & Custom Markers", y_range, toolbar_location: null, width: 600, height: 800})

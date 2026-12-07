@@ -296,11 +296,11 @@ export class Arc extends XYGlyph {
     this.mixins<Arc.Mixins>(LineVector)
     this.define<SupportsPathMarking>(SupportsPathMarking)
 
-    this.define<Arc.Props>(({}) => ({
+    this.define<Arc.Props>({
       direction:   [ Direction, "anticlock" ],
       radius:      [ p.DistanceSpec, {field: "radius"} ],
       start_angle: [ p.AngleSpec, {field: "start_angle"} ],
       end_angle:   [ p.AngleSpec, {field: "end_angle"} ],
-    }))
+    })
   }
 }

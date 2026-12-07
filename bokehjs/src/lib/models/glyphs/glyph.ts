@@ -526,7 +526,7 @@ export abstract class GlyphView extends DOMComponentView {
       if (prop instanceof p.CoordinateSpec) {
         array = range.v_synthetic(array as Arrayable<number | Factor>)
       } else if (prop instanceof p.CoordinateSeqSpec) {
-        for (let i = 0; i < array.length; i++) {
+        for (let i = 0, n = array.length; i < n; i++) {
           array[i] = range.v_synthetic(array[i] as Arrayable<number | Factor>)
         }
       } else if (prop instanceof p.CoordinateSeqSeqSeqSpec) {

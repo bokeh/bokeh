@@ -66,7 +66,7 @@ export class CategoricalAxisView extends AxisView {
     for (let i = 0; i < tops.length - 1; i++) {
       let first: Factor, last: Factor
 
-      for (let j = ind; j < factors.length; j++) {
+      for (let j = ind, n = factors.length; j < n; j++) {
         if (factors[j][0] == tops[i+1]) {
           [first, last] = [factors[j-1], factors[j]]
           ind = j
@@ -90,7 +90,7 @@ export class CategoricalAxisView extends AxisView {
     const correction_policy = this.model.axis_label_correction_policy
 
     let standoff = extents.tick + this.model.major_label_standoff
-    for (let i = 0; i < info.length; i++) {
+    for (let i = 0, n = info.length; i < n; i++) {
       const [labels, coords, orient, style] = info[i]
       this._draw_oriented_labels(ctx, labels, coords, orient, standoff, style, correction_policy)
       standoff += extents.tick_labels[i]

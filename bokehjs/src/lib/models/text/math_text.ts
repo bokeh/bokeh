@@ -636,7 +636,7 @@ export class TeX extends MathText {
   static {
     this.prototype.default_view = TeXView
 
-    this.define<TeX.Props>(({Bool, Float, Str, Dict, Tuple, Or}) => ({
+    this.define<TeX.Props>(({Bool, Dict, Float, Or, Str, Tuple}) => ({
       macros: [ Dict(Or(Str, Tuple(Str, Float))), {} ],
       inline: [ Bool, false ],
     }))

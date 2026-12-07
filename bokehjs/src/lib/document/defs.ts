@@ -152,7 +152,7 @@ export function decode_def(def: ModelDef, deserializer: Deserializer): typeof Ha
 
 export function decode_defs(defs: ModelDef[], deserializer: Deserializer, buffers?: Map<ID, ArrayBuffer>): (typeof HasProps)[] {
   const models = defs.map((def) => create_def(def, deserializer))
-  for (let i = 0; i < defs.length; i++) {
+  for (let i = 0, n = defs.length; i < n; i++) {
     finalize_def(defs[i], models[i], deserializer, buffers)
   }
   return models

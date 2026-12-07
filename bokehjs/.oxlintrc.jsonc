@@ -73,6 +73,15 @@
         "@stylistic/no-multiple-empty-lines": ["error", {"max": 1, "maxBOF": 0, "maxEOF": 0}],
         "@stylistic/no-trailing-spaces": "error",
         "@stylistic/no-whitespace-before-property": "error",
+        // Object literals are either on a single line, or have braces on their own lines.
+        "@stylistic/object-curly-newline": ["error", {
+          "ObjectExpression": {"multiline": true, "consistent": true},
+          "ObjectPattern": {"consistent": true},
+          "ImportDeclaration": {"consistent": true},
+          "ExportDeclaration": {"consistent": true},
+          "TSTypeLiteral": {"consistent": true},
+          "TSInterfaceBody": {"consistent": true}
+        }],
         "@stylistic/object-curly-spacing": ["error", "never"],
         "@stylistic/quote-props": ["error", "as-needed"],
         "@stylistic/quotes": ["error", "double", {
@@ -158,6 +167,10 @@
         "bokeh/math-destructuring": "error",
         "bokeh/type-queries": "error",
         "bokeh/model-structure": "error",
+        "bokeh/assert-message": "error",
+        "bokeh/loop-length": "error",
+        "bokeh/repeated-index": "error",
+        "bokeh/natural-sort": "error",
 
         // Import rules
         "import/consistent-type-specifier-style": ["error", "prefer-top-level"],
@@ -189,7 +202,16 @@
       ],
       "jsPlugins": ["./make/lint/plugin.mjs"],
       "rules": {
-        "bokeh/type-queries": "off"
+        "bokeh/type-queries": "off",
+        "bokeh/natural-sort": "off"
+      }
+    },
+    {
+      // Code that defines sorting utilities
+      "files": ["src/lib/core/util/array.ts"],
+      "jsPlugins": ["./make/lint/plugin.mjs"],
+      "rules": {
+        "bokeh/natural-sort": "off"
       }
     },
     {

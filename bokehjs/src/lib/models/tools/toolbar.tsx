@@ -639,7 +639,7 @@ export class Toolbar extends UIElement {
   static {
     this.prototype.default_view = ToolbarView
 
-    this.define<Toolbar.Props>(({Bool, List, Or, Ref, Nullable, Auto}) => ({
+    this.define<Toolbar.Props>(({Auto, Bool, List, Nullable, Or, Ref}) => ({
       tools:          [ List(Or(Ref(Tool), Ref(ToolProxy))), [] ],
       logo:           [ Nullable(Logo), "normal" ],
       autohide:       [ Bool, false ],
@@ -652,7 +652,7 @@ export class Toolbar extends UIElement {
       active_multi:   [ Nullable(Or(GestureToolLike, Auto)), "auto" ],
     }))
 
-    this.internal<Toolbar.Props>(({List, Bool, Ref, Or, Null, Auto}) => {
+    this.internal<Toolbar.Props>(({Auto, Bool, List, Null, Or, Ref}) => {
       return {
         buttons:    [ Or(List(Or(Ref(ToolButton), Null)), Auto), "auto" ],
         location:   [ Location, "right" ],

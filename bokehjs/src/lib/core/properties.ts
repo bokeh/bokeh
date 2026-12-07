@@ -698,7 +698,7 @@ export function convert_date_strings(array: Arrayable<unknown>, depth: number): 
   }
 
   let result: Arrayable<unknown> | null = null
-  for (let i = 0; i < array.length; i++) {
+  for (let i = 0, n = array.length; i < n; i++) {
     const value = array[i]
     const converted = depth > 0
       ? isArrayable(value) ? convert_date_strings(value, depth - 1) : value

@@ -110,7 +110,7 @@ export class HTMLLabel extends TextAnnotation {
       ["background_", mixins.Hatch],
     ])
 
-    this.define<HTMLLabel.Props>(({Float, Str, Angle}) => ({
+    this.define<HTMLLabel.Props>(({Angle, Float, Str}) => ({
       x:           [ Float ],
       x_units:     [ CoordinateUnits, "data" ],
       y:           [ Float ],

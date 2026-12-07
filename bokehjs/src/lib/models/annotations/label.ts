@@ -193,7 +193,7 @@ export class Label extends TextAnnotation {
   static {
     this.prototype.default_view = LabelView
 
-    this.define<Label.Props>(({Bool, Float, Angle, Or, Ref}) => ({
+    this.define<Label.Props>(({Angle, Bool, Float, Or, Ref}) => ({
       anchor:      [ TextAnchor, "auto" ],
       x:           [ Or(Float, Ref(Coordinate)) ],
       y:           [ Or(Float, Ref(Coordinate)) ],

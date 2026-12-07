@@ -656,7 +656,7 @@ export abstract class BaseColorBar extends Annotation {
       ["background_",  mixins.Hatch],
     ])
 
-    this.define<BaseColorBar.Props>(({Float, Str, Tuple, Or, Ref, Auto, Nullable}) => ({
+    this.define<BaseColorBar.Props>(({Auto, Float, Nullable, Or, Ref, Str, Tuple}) => ({
       location:              [ Or(Anchor, Tuple(Float, Float)), "top_right" ],
       orientation:           [ Or(Orientation, Auto), "auto" ],
       title:                 [ Nullable(Or(Str, Ref(BaseText))), null ],

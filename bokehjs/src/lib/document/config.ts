@@ -20,7 +20,7 @@ export class DocumentConfig extends Model {
   declare properties: DocumentConfig.Props
 
   static {
-    this.define<DocumentConfig.Props>(({Bool, Ref, Nullable}) => ({
+    this.define<DocumentConfig.Props>(({Bool, Nullable, Ref}) => ({
       reconnect_session: [ Bool, true ],
       notify_connection_status: [ Bool, true ],
       notifications: [ Nullable(Ref(Notifications)), () => Notifications.create() ],

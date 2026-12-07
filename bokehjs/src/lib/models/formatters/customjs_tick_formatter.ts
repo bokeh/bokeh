@@ -19,7 +19,7 @@ export class CustomJSTickFormatter extends TickFormatter {
   declare properties: CustomJSTickFormatter.Props
 
   static {
-    this.define<CustomJSTickFormatter.Props>(({Unknown, Str, Dict}) => ({
+    this.define<CustomJSTickFormatter.Props>(({Dict, Str, Unknown}) => ({
       args: [ Dict(Unknown), {} ],
       code: [ Str, "" ],
     }))

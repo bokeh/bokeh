@@ -182,7 +182,7 @@ export abstract class LayoutDOMView extends PaneView {
       return view === undefined ? [] : [view]
     })
     let matching_index = null
-    for (let i = 0; i < current_views.length; i++) {
+    for (let i = 0, n = current_views.length; i < n; i++) {
       if (current_views[i] === this.child_views[i]) {
         matching_index = i
       } else {
@@ -644,7 +644,7 @@ export abstract class LayoutDOM extends Pane {
 
   static {
     this.define<LayoutDOM.Props>((types) => {
-      const {Bool, Float, Auto, Tuple, Or, Null, Nullable} = types
+      const {Auto, Bool, Float, Null, Nullable, Or, Tuple} = types
       const Number2 = Tuple(Float, Float)
       const Number4 = Tuple(Float, Float, Float, Float)
       return {

@@ -12,10 +12,13 @@ import {expect_pixel} from "#framework/pixels"
 export async function test_geometry_visuals(output_backend: OutputBackend,
     create_renderer: (p: Figure, shapes: (Polygon | MultiPolygon)[], columns: {[key: string]: string[]}) => GlyphRenderer): Promise<void> {
   const shapes: (Polygon | MultiPolygon)[] = [
-    {type: "MultiPolygon", coordinates: [
-      [[[0, 0], [3, 0], [3, 3], [0, 3]], [[1, 1], [2, 1], [2, 2], [1, 2]]],
-      [[[4, 0], [5, 0], [5, 1], [4, 1]]],
-    ]},
+    {
+      type: "MultiPolygon",
+      coordinates: [
+        [[[0, 0], [3, 0], [3, 3], [0, 3]], [[1, 1], [2, 1], [2, 2], [1, 2]]],
+        [[[4, 0], [5, 0], [5, 1], [4, 1]]],
+      ],
+    },
     {type: "Polygon", coordinates: [[[6, 0], [8, 0], [6, 3]]]},
   ]
   const columns = {
@@ -24,8 +27,10 @@ export async function test_geometry_visuals(output_backend: OutputBackend,
     muted_fill_color: ["black", "black"],
   }
   const hover = HoverTool.create({tooltips: [["feature", "$index"]]})
-  const p = fig([400, 300], {x_range: [-1, 9], y_range: [-1, 4], output_backend,
-                             background_fill_color: "white", tools: [hover]})
+  const p = fig([400, 300], {
+    x_range: [-1, 9], y_range: [-1, 4], output_backend,
+    background_fill_color: "white", tools: [hover],
+  })
   p.axes.visible = false
   p.grids.visible = false
   const renderer = create_renderer(p, shapes, columns)
@@ -50,9 +55,11 @@ export async function test_geometry_visuals(output_backend: OutputBackend,
   check_colors([0, 128, 0], [128, 128, 128])
   const rview = view.owner.get_one(renderer)
   const hover_view = view.owner.get_one(hover)
-  const inspect = (x: number, y: number) => hover_view._move({type: "move",
-                                                              sx: rview.xscale.compute(x), sy: rview.yscale.compute(y),
-                                                              modifiers: {shift: false, ctrl: false, alt: false}, native: new PointerEvent("pointermove")})
+  const inspect = (x: number, y: number) => hover_view._move({
+    type: "move",
+    sx: rview.xscale.compute(x), sy: rview.yscale.compute(y),
+    modifiers: {shift: false, ctrl: false, alt: false}, native: new PointerEvent("pointermove"),
+  })
   inspect(6.5, 0.5)
   await settle_webgl(view)
   check_colors([0, 128, 0], [165, 42, 42])

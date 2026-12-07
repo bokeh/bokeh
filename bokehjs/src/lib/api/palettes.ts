@@ -931,12 +931,16 @@ export const Sunset         = {Sunset3, Sunset4, Sunset5, Sunset6, Sunset7, Suns
 export const BuRd           = {BuRd3, BuRd4, BuRd5, BuRd6, BuRd7, BuRd8, BuRd9}
 export const TolPRGn        = {TolPRGn3, TolPRGn4, TolPRGn5, TolPRGn6, TolPRGn7, TolPRGn8, TolPRGn9}
 export const TolYlOrBr      = {TolYlOrBr3, TolYlOrBr4, TolYlOrBr5, TolYlOrBr6, TolYlOrBr7, TolYlOrBr8, TolYlOrBr9}
-export const Iridescent     = {Iridescent3, Iridescent4, Iridescent5, Iridescent6, Iridescent7, Iridescent8, Iridescent9, Iridescent10,
-                               Iridescent11, Iridescent12, Iridescent13, Iridescent14, Iridescent15, Iridescent16, Iridescent17, Iridescent18,
-                               Iridescent19, Iridescent20, Iridescent21, Iridescent22, Iridescent23}
-export const TolRainbow     = {TolRainbow3, TolRainbow4, TolRainbow5, TolRainbow6, TolRainbow7, TolRainbow8, TolRainbow9, TolRainbow10,
-                               TolRainbow11, TolRainbow12, TolRainbow13, TolRainbow14, TolRainbow15, TolRainbow16, TolRainbow17, TolRainbow18,
-                               TolRainbow19, TolRainbow20, TolRainbow21, TolRainbow22, TolRainbow23}
+export const Iridescent     = {
+  Iridescent3, Iridescent4, Iridescent5, Iridescent6, Iridescent7, Iridescent8, Iridescent9, Iridescent10,
+  Iridescent11, Iridescent12, Iridescent13, Iridescent14, Iridescent15, Iridescent16, Iridescent17, Iridescent18,
+  Iridescent19, Iridescent20, Iridescent21, Iridescent22, Iridescent23,
+}
+export const TolRainbow     = {
+  TolRainbow3, TolRainbow4, TolRainbow5, TolRainbow6, TolRainbow7, TolRainbow8, TolRainbow9, TolRainbow10,
+  TolRainbow11, TolRainbow12, TolRainbow13, TolRainbow14, TolRainbow15, TolRainbow16, TolRainbow17, TolRainbow18,
+  TolRainbow19, TolRainbow20, TolRainbow21, TolRainbow22, TolRainbow23,
+}
 
 export const brewer = {
   YlGn,

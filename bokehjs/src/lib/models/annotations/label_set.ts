@@ -132,7 +132,7 @@ export class LabelSet extends DataAnnotation {
       ["background_", mixins.HatchVector],
     ])
 
-    this.define<LabelSet.Props>(() => ({
+    this.define<LabelSet.Props>({
       x:            [ p.XCoordinateSpec, {field: "x"} ],
       y:            [ p.YCoordinateSpec, {field: "y"} ],
       x_units:      [ CoordinateUnits, "data" ],
@@ -141,7 +141,7 @@ export class LabelSet extends DataAnnotation {
       angle:        [ p.AngleSpec, 0 ],
       x_offset:     [ p.NumberSpec, {value: 0} ],
       y_offset:     [ p.NumberSpec, {value: 0} ],
-    }))
+    })
 
     this.override<LabelSet.Props>({
       background_fill_color: null,

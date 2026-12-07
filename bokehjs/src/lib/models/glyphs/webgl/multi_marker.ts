@@ -82,7 +82,7 @@ export abstract class BaseMultiMarkerGL<G extends MultiMarkerView> extends BaseM
         if (single_marker_type != null) {
           const buffer = this._show_by_type.has(single_marker_type) ? this._show_by_type.get(single_marker_type)! : new Uint8Buffer(this.regl_wrapper)
           const array = buffer.get_sized_array(nmarkers).fill(0)
-          for (let i = 0; i < marker_indices.length; i++) {
+          for (let i = 0, n = marker_indices.length; i < n; i++) {
             array[marker_indices[i]] = 255
           }
           this._show_by_type.set(single_marker_type, buffer)

@@ -21,11 +21,11 @@ export class PolarTransform extends CoordinateTransform {
   declare properties: PolarTransform.Props
 
   static {
-    this.define<PolarTransform.Props>(({}) => ({
+    this.define<PolarTransform.Props>({
       radius: [ p.DistanceSpec, {field: "radius"} ],
       angle: [ p.AngleSpec, {field: "angle"} ],
       direction: [ Direction, "anticlock" ],
-    }))
+    })
   }
 
   protected _v_compute(source: IndexedDataSource) {

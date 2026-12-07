@@ -38,7 +38,7 @@ export class MultipleDatePicker extends BaseDatePicker {
   static {
     this.prototype.default_view = MultipleDatePickerView
 
-    this.define<MultipleDatePicker.Props>(({Str, List}) => ({
+    this.define<MultipleDatePicker.Props>(({List, Str}) => ({
       value: [ List(DateLike), [] ],
       separator: [ Str, ", " ],
     }))
