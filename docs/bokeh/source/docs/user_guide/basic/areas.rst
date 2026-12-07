@@ -3,7 +3,14 @@
 Area glyphs
 ===========
 
-.. TODO: some comments
+.. note::
+    On a log x-axis, |ellipse| and |vbar| extend equally far to the left and
+    right of their center on screen. These distances differ in data coordinates.
+    The same applies to |ellipse| and |hbar| along a log y-axis.
+
+    To specify the edges of a bar in data coordinates, use |quad|. To approximate
+    an ellipse defined in data coordinates, sample its boundary and pass the
+    points to |patch|.
 
 .. _ug_basic_areas_rects:
 
@@ -190,8 +197,6 @@ alone.
 .. bokeh-plot:: __REPO__/examples/basic/areas/strips.py
     :source-position: above
 
-.. _ug_basic_areas_ellipses:
-
 Ellipses
 --------
 
@@ -200,12 +205,6 @@ ellipse shapes.
 
 .. bokeh-plot:: __REPO__/examples/basic/areas/ellipses.py
     :source-position: above
-
-.. note::
-    On a log axis, the |ellipse| glyph stays symmetric about its center on
-    the screen. To approximate an ellipse defined in data coordinates, sample
-    its boundary and pass the points to |patch|. Bokeh then applies the log
-    scale to each point.
 
 .. |block|             replace:: :func:`~bokeh.plotting.figure.block`
 .. |ellipse|           replace:: :func:`~bokeh.plotting.figure.ellipse`
