@@ -507,7 +507,8 @@ export class DataTableView extends WidgetView {
   }
 
   private _is_grid_initialized(): boolean {
-    return typeof this.grid !== "undefined"
+    // `grid` is assigned in `render()`, which its type doesn't reflect
+    return (this.grid as SlickGrid<Item> | undefined) !== undefined
   }
 
   private _calculate_width(): void {
