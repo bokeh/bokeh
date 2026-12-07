@@ -56,12 +56,22 @@ export class Version implements Equatable {
   }
 }
 
+type VersionGroups = {
+  major: string
+  minor: string
+  patch: string
+  type?: string
+  revision?: string
+  build?: string
+}
+
 function parse_version(version: string): Version | null {
   const result = version_re.exec(version)
   if (result == null || result.groups == null) {
     return null
   }
-  const {groups} = result
+  // stdlib typings don't reflect that `type`, `revision` and `build` are optional groups
+  const groups = result.groups as VersionGroups
   const major = Number(groups.major)
   const minor = Number(groups.minor)
   const patch = Number(groups.patch)
@@ -74,8 +84,7 @@ function parse_version(version: string): Version | null {
       default:     return ReleaseType.Release
     }
   })()
-  // typeof due to bad stdlib typings or enable exactOptionalPropertyTypes
-  const revision = typeof groups.revision === "undefined" ? 0 : Number(groups.revision)
-  const build = typeof groups.build === "undefined" ? 0 : Number(groups.build)
+  const revision = Number(groups.revision ?? 0)
+  const build = Number(groups.build ?? 0)
   return new Version(major, minor, patch, type, revision, build)
 }
