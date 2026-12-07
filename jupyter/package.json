@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@jupyterlab/application": "^4",
+    "@jupyterlab/apputils": "^4",
     "@jupyterlab/cells": "^4",
     "@jupyterlab/docregistry": "^4",
     "@jupyterlab/rendermime": "^4",
@@ -42,6 +43,11 @@
     "outputDir": "../src/bokeh/jupyter/labextension",
     "webpackConfig": "webpack.labextension.config.js",
     "sharedPackages": {
+      "@jupyterlab/apputils": {
+        "bundled": false,
+        "singleton": true,
+        "requiredVersion": "^4"
+      },
       "@jupyterlab/rendermime": {
         "bundled": false,
         "singleton": true,

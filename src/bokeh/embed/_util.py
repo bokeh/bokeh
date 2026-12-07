@@ -30,6 +30,7 @@ from ..model import Model, collect_models
 from ..resources import DEFAULT_SERVER_HTTP_URL
 from ..settings import settings
 from ..themes import Theme, ThemeLike
+from .host_theme import HostTheme
 
 if TYPE_CHECKING:
     from jinja2 import Template
@@ -55,6 +56,8 @@ class ThemePolicy(Enum):
 
 
 type ThemeSource = ThemeLike | ThemePolicy
+type HostThemeSettings = bool | Literal["mui", "jupyter"] | Mapping[str, Any] | None
+type HostThemeSource = HostTheme | HostThemeSettings
 
 
 def escape_json_surrogates(value: str) -> str:
@@ -99,6 +102,7 @@ class EmbedSpec:
     callback_policy: CallbackPolicy = "warn"
     metadata: Mapping[str, Any] | None = None
     serialization: SerializationPolicy = "static"
+    host_theme: HostThemeSource = None
 
     def __post_init__(self) -> None:
         if not self.models:
@@ -120,32 +124,64 @@ class EmbedSpec:
 
 
 def embed(models: EmbedInput, *, theme: ThemeSource = None, callback_policy: CallbackPolicy = "warn",
-        metadata: Mapping[str, Any] | None = None) -> EmbedResult:
+        metadata: Mapping[str, Any] | None = None, host_theme: HostThemeSource = None) -> EmbedResult:
     """Build one portable embed result from standalone Bokeh content.
 
     Mapping keys become stable logical root keys. Sequences receive ordinal
     keys, and a single model receives ``"root"``. The result records exact
     resource requirements but does not choose how a host delivers them.
+    ``host_theme`` configures the CSS tokens read from the mount target. Pass a
+    ``HostTheme`` or a settings mapping to name the page's CSS variables.
+    Pass ``True`` for the standard token names or ``"mui"`` for Material UI.
+    The document theme supplies fallbacks.
     """
     spec = _build_embed_spec(
         models, theme=theme, callback_policy=callback_policy, metadata=metadata,
+        host_theme=host_theme,
     )
     return _build_result(spec)
 
 
 def embed_protocol(models: EmbedInput, *, theme: ThemeSource = None,
-        callback_policy: CallbackPolicy = "warn", metadata: Mapping[str, Any] | None = None) -> EmbedResult:
+        callback_policy: CallbackPolicy = "warn", metadata: Mapping[str, Any] | None = None,
+        host_theme: HostThemeSource = None) -> EmbedResult:
     """Build an ID-full embed result for a live protocol boundary.
 
     Static embedding should use :func:`embed`. Notebook comms and other live
     transports need canonical model IDs so subsequent patches can address the
     initial graph without maintaining a second serialization contract.
+    ``host_theme`` has the same meaning as in :func:`embed`.
     """
     spec = _build_embed_spec(
         models, theme=theme, callback_policy=callback_policy, metadata=metadata,
-        serialization="protocol",
+        serialization="protocol", host_theme=host_theme,
     )
     return _build_result(spec)
+
+
+def _host_theme_options(selection: HostThemeSource) -> HostThemeSettings:
+    if selection is None or isinstance(selection, bool):
+        return selection
+    if isinstance(selection, str) and selection in ("mui", "jupyter"):
+        return selection
+    if isinstance(selection, HostTheme):
+        selection = selection.to_options()
+    if not isinstance(selection, Mapping):
+        raise EmbedBuildError("host_theme must be a HostTheme, boolean, host preset, or settings mapping")
+
+    options: dict[str, Any] = {}
+    for name, value in selection.items():
+        if name == "follow_scheme" and isinstance(value, bool):
+            options[name] = value
+            continue
+        if name not in ("variables", "contrast_variables") or not isinstance(value, Mapping) or any(
+            not isinstance(role, str) or re.fullmatch(r"[a-z][a-z0-9-]*", role) is None
+            or not isinstance(variable, str) or re.fullmatch(r"--[A-Za-z_][A-Za-z0-9_-]*", variable) is None
+            for role, variable in value.items()
+        ):
+            raise EmbedBuildError(f"invalid host_theme setting {name!r}")
+        options[name] = dict(value)
+    return options
 
 
 def _build_result(spec: EmbedSpec) -> EmbedResult:
@@ -185,6 +221,7 @@ def _build_result(spec: EmbedSpec) -> EmbedResult:
         "callback_policy": spec.callback_policy,
         "input_shape": spec.input_shape,
         "model_ids": "graph-minimal" if spec.serialization == "static" else "protocol-full",
+        **({"host_theme": _host_theme_options(spec.host_theme)} if spec.host_theme is not None else {}),
     }
     return EmbedResult(
         source={"kind": "standalone", "documents": [document_json]},
@@ -198,12 +235,15 @@ def embed_server(url: str = "default", *, session_id: str | None = None,
         roots: Mapping[str, ServerRoot] | None = None, arguments: Mapping[str, str] | None = None,
         headers: Mapping[str, str] | None = None, with_credentials: bool = False,
         relative_urls: bool = False, metadata: Mapping[str, Any] | None = None,
+        host_theme: HostThemeSource = None,
         token: str | None = None) -> EmbedResult:
     """Create a server-source embed result for a new or existing Bokeh session.
 
     ``session_id`` identifies an existing session by ID. ``token`` identifies a
     trusted existing session with its signed token. Either value is sent to the
     server bootstrap endpoint in an HTTP header before the WebSocket opens.
+    ``host_theme`` configures host tokens for this mount, with the server
+    document theme supplying the fallback values.
     """
     from .result import EmbedResult, EmbedRoot
 
@@ -241,6 +281,7 @@ def embed_server(url: str = "default", *, session_id: str | None = None,
     result_metadata["embedding"] = {
         "source": "server",
         "resource_requirements": "dynamic-conservative",
+        **({"host_theme": _host_theme_options(host_theme)} if host_theme is not None else {}),
     }
     return EmbedResult(
         source=source,
@@ -280,7 +321,7 @@ def server_page_for_session(session: ServerSession, resources: Resources, title:
 
 
 def _build_embed_spec(models: EmbedInput, *, theme: ThemeSource, callback_policy: CallbackPolicy,
-        metadata: Mapping[str, Any] | None,
+        metadata: Mapping[str, Any] | None, host_theme: HostThemeSource = None,
         serialization: SerializationPolicy = "static") -> EmbedSpec:
     roots: list[Model] = []
     keys: list[str] = []
@@ -331,7 +372,7 @@ def _build_embed_spec(models: EmbedInput, *, theme: ThemeSource, callback_policy
         raise EmbedBuildError("logical embed root keys must be unique")
     return EmbedSpec(
         tuple(roots), tuple(keys), input_shape, theme, callback_policy, metadata,
-        serialization,
+        serialization, host_theme,
     )
 
 
@@ -381,7 +422,10 @@ def _staged_document_locked(models: Sequence[Model], theme: ThemeSource) -> Iter
         callbacks = source.callbacks.js_event_callbacks
     else:
         from ..io import curdoc
-        callbacks = curdoc().callbacks.js_event_callbacks
+        current = curdoc()
+        if theme in (ThemePolicy.CURDOC, ThemePolicy.SOURCE_OR_CURDOC):
+            document._config = current.config
+        callbacks = current.callbacks.js_event_callbacks
 
     document.callbacks._js_event_callbacks.update(
         (event, list(event_callbacks)) for event, event_callbacks in callbacks.items()
@@ -407,8 +451,10 @@ def _staged_document_locked(models: Sequence[Model], theme: ThemeSource) -> Iter
         yield document
     finally:
         for model, previous_document, previous_theme in previous:
-            model.apply_theme(previous_theme or {})
-            model._temp_document = previous_document
+            try:
+                model.restore_theme(previous_theme or {})
+            finally:
+                model._temp_document = previous_document
 
 
 def _resolve_theme(theme: ThemeSource, source: Document | None) -> ThemeLike:

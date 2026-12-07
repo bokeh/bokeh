@@ -11,6 +11,7 @@ import {PanTool} from "@bokehjs/models/tools/gestures/pan_tool"
 import {TapTool} from "@bokehjs/models/tools/gestures/tap_tool"
 import {build_view} from "@bokehjs/core/build_views"
 import {gridplot} from "@bokehjs/api/gridplot"
+import {DocumentTheme} from "@bokehjs/document/theme"
 import {ExamineTool, UndoTool, CustomAction, Legend, LegendItem, CustomJS, Range1d, XYPlot} from "@bokehjs/models"
 import * as tb_css from "@bokehjs/styles/tool_button.css"
 import * as toolbar_css from "@bokehjs/styles/toolbar.css"
@@ -21,6 +22,42 @@ import type {Location} from "@bokehjs/core/enums"
 const {max} = Math
 
 describe("Toolbar", () => {
+
+  it("matches a plot's border fill and updates with it", async () => {
+    const p = fig([200, 200], {tools: "pan", toolbar_location: "above", border_fill_color: "#f1e8d5"})
+    const {view} = await display(p)
+    const toolbar_view = view.owner.get_one(p.toolbar)
+    expect(getComputedStyle(toolbar_view.el).backgroundColor).to.be.equal("rgb(241, 232, 213)")
+
+    p.border_fill_color = "#15121d"
+    await view.ready
+    expect(getComputedStyle(toolbar_view.el).backgroundColor).to.be.equal("rgb(21, 18, 29)")
+  })
+
+  it("matches a plot's background fill for an inner toolbar", async () => {
+    const p = fig([200, 200], {
+      tools: "pan", toolbar_location: "above", toolbar_inner: true,
+      border_fill_color: "#f1e8d5", background_fill_color: "#221c2a",
+    })
+    const {view} = await display(p)
+    const toolbar_view = view.owner.get_one(p.toolbar)
+    expect(getComputedStyle(toolbar_view.el).backgroundColor).to.be.equal("rgb(34, 28, 42)")
+  })
+
+  it("follows a plot's theme variant when the scheme changes", async () => {
+    const p = fig([200, 200], {tools: "pan", toolbar_location: "above"})
+    const {view, doc} = await display(p)
+    const toolbar_view = view.owner.get_one(p.toolbar)
+    doc.theme = new DocumentTheme({variants: {
+      light: {attrs: {Plot: {border_fill_color: "#f1e8d5"}}},
+      dark: {attrs: {Plot: {border_fill_color: "#15121d"}}},
+    }})
+    expect(getComputedStyle(toolbar_view.el).backgroundColor).to.be.equal("rgb(241, 232, 213)")
+
+    doc.config.color_scheme = "dark"
+    await view.ready
+    expect(getComputedStyle(toolbar_view.el).backgroundColor).to.be.equal("rgb(21, 18, 29)")
+  })
 
   describe("_active_change method", () => {
     let pan_1: PanTool

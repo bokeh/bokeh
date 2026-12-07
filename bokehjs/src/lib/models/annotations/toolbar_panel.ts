@@ -54,6 +54,12 @@ export class ToolbarPanelView extends AnnotationView {
   override connect_signals(): void {
     super.connect_signals()
 
+    const {border_fill_color, border_fill_alpha, background_fill_color, background_fill_alpha} = this.plot_view.model.properties
+    const {inner} = this.model.toolbar.properties
+    this.on_change([border_fill_color, border_fill_alpha, background_fill_color, background_fill_alpha, inner], () => {
+      this._update_style()
+    })
+
     this.plot_view.mouseenter.connect(() => {
       this.toolbar_view.set_visibility(true)
     })
@@ -83,6 +89,9 @@ export class ToolbarPanelView extends AnnotationView {
   }
 
   protected _update_style(): void {
+    const fill = this.model.toolbar.inner ? this.plot_view.visuals.background_fill : this.plot_view.visuals.border_fill
+    this.el.style.setProperty("--bokeh-toolbar-background-color", fill.computed_values().color)
+
     const {style} = this.toolbar_view.el
     if (this.is_horizontal) {
       style.width = "100%"

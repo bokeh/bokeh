@@ -21,7 +21,7 @@ from unittest import mock
 import numpy as np
 import pytest
 
-from bokeh.core.properties import Int
+from bokeh.core.properties import Color, Int
 from bokeh.document import Document
 from bokeh.document.origin import Setter
 from bokeh.io import curdoc
@@ -30,6 +30,7 @@ from bokeh.models import ColumnDataSource
 from bokeh.protocol import pull_doc_req
 from bokeh.server.connection import ServerConnection
 from bokeh.server.executor import _ServerExecutor
+from bokeh.themes import Theme
 
 # Module under test
 import bokeh.server.session as bss # isort:skip
@@ -44,6 +45,7 @@ import bokeh.server.session as bss # isort:skip
 
 class SomeModelInTestServerSession(Model):
     value = Int(default=0)
+    text_color = Color(default="black")
 
 class TrackingConstructor:
 
@@ -278,6 +280,31 @@ async def test_patch_messages_preserve_event_order() -> None:
             message.content["events"][0]["new"]
             for message in socket.messages
         ] == [1, 2]
+    finally:
+        executor.shutdown()
+
+async def test_theme_change_patch_reaches_client() -> None:
+    executor = _ServerExecutor(max_workers=1)
+    document = Document()
+    document.add_root(SomeModelInTestServerSession())
+    client = Document.from_json(document.to_json())
+    session, socket, _ = make_connection(document, executor)
+
+    try:
+        theme = Theme(json={
+            "attrs": {"SomeModelInTestServerSession": {"text_color": "red"}},
+            "variants": {"dark": {"attrs": {"SomeModelInTestServerSession": {"text_color": "pink"}}}},
+        })
+        await session.with_document_locked(lambda: setattr(document, "theme", theme))
+
+        events = [event for message in socket.messages for event in message.content["events"]]
+        assert events[0]["kind"] == "ThemeChanged"
+        assert any(event["kind"] == "ModelChanged" and event["themed"] for event in events)
+        for message in socket.messages:
+            client.apply_json_patch(message.payload)
+        assert client.roots[0].text_color == "red"
+        assert "text_color" not in client.roots[0]._property_values
+        assert client.theme.json["variants"]["dark"]["attrs"]["SomeModelInTestServerSession"]["text_color"] == "pink"
     finally:
         executor.shutdown()
 

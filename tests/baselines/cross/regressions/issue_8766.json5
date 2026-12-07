@@ -78,8 +78,12 @@
                     all: {
                       $type: "AreaVisuals",
                       $id: "p1102",
+                      line_color: "black",
+                      line_alpha: 1.0,
                       fill_color: "white",
+                      fill_alpha: 1.0,
                       hover_fill_color: "lightgray",
+                      hover_fill_alpha: 1.0,
                     },
                   },
                 },
@@ -125,8 +129,12 @@
                     all: {
                       $type: "AreaVisuals",
                       $id: "p1113",
+                      line_color: "black",
+                      line_alpha: 1.0,
                       fill_color: "white",
+                      fill_alpha: 1.0,
                       hover_fill_color: "lightgray",
+                      hover_fill_alpha: 1.0,
                     },
                   },
                 },
@@ -172,8 +180,12 @@
                     all: {
                       $type: "AreaVisuals",
                       $id: "p1124",
+                      line_color: "black",
+                      line_alpha: 1.0,
                       fill_color: "white",
+                      fill_alpha: 1.0,
                       hover_fill_color: "lightgray",
+                      hover_fill_alpha: 1.0,
                     },
                   },
                 },
@@ -252,6 +264,20 @@
                 glyph: {
                   $type: "Scatter",
                   $id: "p1031",
+                  generated_colors: {
+                    type: "map",
+                    entries: [
+                      [
+                        "line_color",
+                        "#1f77b4",
+                      ],
+                      [
+                        "hatch_color",
+                        "black",
+                      ],
+                    ],
+                  },
+                  series_index: 0,
                   x: {
                     type: "field",
                     field: "x",
@@ -264,18 +290,40 @@
                     type: "value",
                     value: 10,
                   },
-                  line_color: {
+                  line_alpha: {
                     type: "value",
-                    value: "#1f77b4",
+                    value: 1.0,
                   },
                   fill_color: {
                     type: "field",
                     field: "fill_color",
                   },
+                  fill_alpha: {
+                    type: "value",
+                    value: 1.0,
+                  },
+                  hatch_alpha: {
+                    type: "value",
+                    value: 1.0,
+                  },
                 },
                 nonselection_glyph: {
                   $type: "Scatter",
                   $id: "p1032",
+                  generated_colors: {
+                    type: "map",
+                    entries: [
+                      [
+                        "line_color",
+                        "#1f77b4",
+                      ],
+                      [
+                        "hatch_color",
+                        "black",
+                      ],
+                    ],
+                  },
+                  series_index: 0,
                   x: {
                     type: "field",
                     field: "x",
@@ -287,10 +335,6 @@
                   size: {
                     type: "value",
                     value: 10,
-                  },
-                  line_color: {
-                    type: "value",
-                    value: "#1f77b4",
                   },
                   line_alpha: {
                     type: "value",
@@ -312,6 +356,20 @@
                 muted_glyph: {
                   $type: "Scatter",
                   $id: "p1033",
+                  generated_colors: {
+                    type: "map",
+                    entries: [
+                      [
+                        "line_color",
+                        "#1f77b4",
+                      ],
+                      [
+                        "hatch_color",
+                        "black",
+                      ],
+                    ],
+                  },
+                  series_index: 0,
                   x: {
                     type: "field",
                     field: "x",
@@ -323,10 +381,6 @@
                   size: {
                     type: "value",
                     value: 10,
-                  },
-                  line_color: {
-                    type: "value",
-                    value: "#1f77b4",
                   },
                   line_alpha: {
                     type: "value",
@@ -506,6 +560,20 @@
                 glyph: {
                   $type: "Scatter",
                   $id: "p1060",
+                  generated_colors: {
+                    type: "map",
+                    entries: [
+                      [
+                        "line_color",
+                        "#1f77b4",
+                      ],
+                      [
+                        "hatch_color",
+                        "black",
+                      ],
+                    ],
+                  },
+                  series_index: 0,
                   x: {
                     type: "field",
                     field: "x",
@@ -518,18 +586,40 @@
                     type: "value",
                     value: 10,
                   },
-                  line_color: {
+                  line_alpha: {
                     type: "value",
-                    value: "#1f77b4",
+                    value: 1.0,
                   },
                   fill_color: {
                     type: "field",
                     field: "fill_color",
                   },
+                  fill_alpha: {
+                    type: "value",
+                    value: 1.0,
+                  },
+                  hatch_alpha: {
+                    type: "value",
+                    value: 1.0,
+                  },
                 },
                 nonselection_glyph: {
                   $type: "Scatter",
                   $id: "p1061",
+                  generated_colors: {
+                    type: "map",
+                    entries: [
+                      [
+                        "line_color",
+                        "#1f77b4",
+                      ],
+                      [
+                        "hatch_color",
+                        "black",
+                      ],
+                    ],
+                  },
+                  series_index: 0,
                   x: {
                     type: "field",
                     field: "x",
@@ -541,10 +631,6 @@
                   size: {
                     type: "value",
                     value: 10,
-                  },
-                  line_color: {
-                    type: "value",
-                    value: "#1f77b4",
                   },
                   line_alpha: {
                     type: "value",
@@ -566,6 +652,20 @@
                 muted_glyph: {
                   $type: "Scatter",
                   $id: "p1062",
+                  generated_colors: {
+                    type: "map",
+                    entries: [
+                      [
+                        "line_color",
+                        "#1f77b4",
+                      ],
+                      [
+                        "hatch_color",
+                        "black",
+                      ],
+                    ],
+                  },
+                  series_index: 0,
                   x: {
                     type: "field",
                     field: "x",
@@ -577,10 +677,6 @@
                   size: {
                     type: "value",
                     value: 10,
-                  },
-                  line_color: {
-                    type: "value",
-                    value: "#1f77b4",
                   },
                   line_alpha: {
                     type: "value",
@@ -760,6 +856,20 @@
                 glyph: {
                   $type: "Scatter",
                   $id: "p1089",
+                  generated_colors: {
+                    type: "map",
+                    entries: [
+                      [
+                        "line_color",
+                        "#1f77b4",
+                      ],
+                      [
+                        "hatch_color",
+                        "black",
+                      ],
+                    ],
+                  },
+                  series_index: 0,
                   x: {
                     type: "field",
                     field: "x",
@@ -772,18 +882,40 @@
                     type: "value",
                     value: 10,
                   },
-                  line_color: {
+                  line_alpha: {
                     type: "value",
-                    value: "#1f77b4",
+                    value: 1.0,
                   },
                   fill_color: {
                     type: "field",
                     field: "fill_color",
                   },
+                  fill_alpha: {
+                    type: "value",
+                    value: 1.0,
+                  },
+                  hatch_alpha: {
+                    type: "value",
+                    value: 1.0,
+                  },
                 },
                 nonselection_glyph: {
                   $type: "Scatter",
                   $id: "p1090",
+                  generated_colors: {
+                    type: "map",
+                    entries: [
+                      [
+                        "line_color",
+                        "#1f77b4",
+                      ],
+                      [
+                        "hatch_color",
+                        "black",
+                      ],
+                    ],
+                  },
+                  series_index: 0,
                   x: {
                     type: "field",
                     field: "x",
@@ -795,10 +927,6 @@
                   size: {
                     type: "value",
                     value: 10,
-                  },
-                  line_color: {
-                    type: "value",
-                    value: "#1f77b4",
                   },
                   line_alpha: {
                     type: "value",
@@ -820,6 +948,20 @@
                 muted_glyph: {
                   $type: "Scatter",
                   $id: "p1091",
+                  generated_colors: {
+                    type: "map",
+                    entries: [
+                      [
+                        "line_color",
+                        "#1f77b4",
+                      ],
+                      [
+                        "hatch_color",
+                        "black",
+                      ],
+                    ],
+                  },
+                  series_index: 0,
                   x: {
                     type: "field",
                     field: "x",
@@ -831,10 +973,6 @@
                   size: {
                     type: "value",
                     value: 10,
-                  },
-                  line_color: {
-                    type: "value",
-                    value: "#1f77b4",
                   },
                   line_alpha: {
                     type: "value",

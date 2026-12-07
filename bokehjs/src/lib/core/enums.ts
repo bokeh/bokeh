@@ -54,6 +54,9 @@ export type CoordinateUnits = Infer<typeof CoordinateUnits>
 export const ColorScheme = Enum("auto", "light", "dark")
 export type ColorScheme = Infer<typeof ColorScheme>
 
+export const ContrastMode = Enum("auto", "normal", "high")
+export type ContrastMode = Infer<typeof ContrastMode>
+
 export const ContextWhich = Enum("start", "center", "end", "all")
 export type ContextWhich = Infer<typeof ContextWhich>
 

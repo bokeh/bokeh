@@ -109,10 +109,14 @@ const rgb_modern = /^rgba?\(\s*(?<r>[^\s,/]+)\s+(?<g>[^\s,/]+)\s+(?<b>[^\s,/]+)(
 const rgb_legacy = /^rgba?\(\s*(?<r>[^\s,]+?)\s*,\s*(?<g>[^\s,]+?)\s*,\s*(?<b>[^\s,]+?)(?:\s*,\s*(?<a>[^\s,]+?))?\s*\)$/
 
 // Defer canvas setup so importing this module doesn't require a DOM.
-let _css4_normalize: ((color: string) => string | null) | null = null
+let _css4_rasterize: ((color: string) => RGBAf | null) | null = null
+const _css4_raster_cache = new Map<string, RGBAf | null>()
 
-function css4_normalize(color: string): string | null {
-  if (_css4_normalize == null) {
+function css4_rasterize(color: string): RGBAf | null {
+  if (_css4_raster_cache.has(color)) {
+    return _css4_raster_cache.get(color) ?? null
+  }
+  if (_css4_rasterize == null) {
     if (typeof document == "undefined") {
       return null
     }
@@ -120,17 +124,31 @@ function css4_normalize(color: string): string | null {
     const canvas = document.createElement("canvas")
     canvas.width = 1
     canvas.height = 1
-    const ctx = canvas.getContext("2d")!
+    const ctx = canvas.getContext("2d", {willReadFrequently: true})!
     const gradient = ctx.createLinearGradient(0, 0, 1, 1)
-    _css4_normalize = (color) => {
+    _css4_rasterize = (color) => {
       ctx.fillStyle = gradient
       const sentinel = ctx.fillStyle
       ctx.fillStyle = color
-      const style = ctx.fillStyle
-      return (style as typeof ctx["fillStyle"]) != sentinel ? style : null
+      const style = ctx.fillStyle as typeof ctx["fillStyle"]
+      if (style == sentinel) {
+        return null
+      }
+      if (isString(style) && (style.startsWith("rgb") || style.startsWith("#") || style == "transparent")) {
+        return css4_parse(style)
+      }
+      ctx.clearRect(0, 0, 1, 1)
+      ctx.fillRect(0, 0, 1, 1)
+      const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data
+      return [r, g, b, a/255]
     }
   }
-  return _css4_normalize(color)
+  const parsed = _css4_rasterize(color)
+  if (_css4_raster_cache.size >= 128) {
+    _css4_raster_cache.delete(_css4_raster_cache.keys().next().value!)
+  }
+  _css4_raster_cache.set(color, parsed)
+  return parsed
 }
 
 export function css4_parse(color: string): RGBAf | null {
@@ -235,10 +253,7 @@ export function css4_parse(color: string): RGBAf | null {
       return [R, G, B, A]
     }
   } else {
-    const style = css4_normalize(color)
-    if (style != null) {
-      return css4_parse(style)
-    }
+    return css4_rasterize(color)
   }
 
   return null

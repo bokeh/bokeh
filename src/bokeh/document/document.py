@@ -85,6 +85,7 @@ from .events import (
     DocumentPatchedEvent,
     RootAddedEvent,
     RootRemovedEvent,
+    ThemeChangedEvent,
     TitleChangedEvent,
 )
 from .models import DocumentModelManager
@@ -240,6 +241,8 @@ class Document:
         self._template = FILE
         self._template_variables = {}
         self._theme = theme
+        self._theme.apply_to_model(self._config)
+        self._applying_theme = False
         self._title = title # avoid triggering title event
 
         self._session_context = None
@@ -338,6 +341,10 @@ class Document:
 
     @theme.setter
     def theme(self, theme: ThemeLike | None) -> None:
+        self.set_theme(theme)
+
+    def set_theme(self, theme: ThemeLike | None, setter: Setter | None = None) -> None:
+        '''Set the document theme and notify connected clients.'''
         theme = default_theme if theme is None else theme
 
         if isinstance(theme, str):
@@ -355,9 +362,19 @@ class Document:
             return
 
         self._theme = theme
+        self.callbacks.trigger_on_change(ThemeChangedEvent(self, theme, setter))
+        applying_theme = self._applying_theme
+        self._applying_theme = True
+        try:
+            for model in self.models:
+                self._theme.apply_to_model(model)
+        finally:
+            self._applying_theme = applying_theme
 
-        for model in self.models:
-            self._theme.apply_to_model(model)
+    @property
+    def applying_theme(self) -> bool:
+        '''Whether theme defaults are currently being applied to models.'''
+        return self._applying_theme
 
     @property
     def title(self) -> str:
@@ -618,7 +635,8 @@ side of a communications channel while it was being removed on the other end.\
         roots = doc_struct["roots"]
         title = doc_struct["title"]
 
-        doc = Document()
+        theme_json = doc_struct.get("theme")
+        doc = Document(theme=Theme(json=theme_json) if theme_json is not None else default_theme)
         doc._set_config(config)
 
         for root in roots:
@@ -1065,6 +1083,8 @@ side of a communications channel while it was being removed on the other end.\
             roots=encoded_roots,
         )
 
+        if self.theme is not default_theme:
+            doc_json["theme"] = self.theme.json
         if data_models:
             doc_json["defs"] = defs
         if callbacks:
@@ -1111,6 +1131,7 @@ side of a communications channel while it was being removed on the other end.\
         if self._config is config:
             return
 
+        self._theme.apply_to_model(config)
         with self.models.freeze():
             self._config = config
 

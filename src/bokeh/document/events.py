@@ -76,6 +76,7 @@ from .json import (
     ModelChanged,
     RootAdded,
     RootRemoved,
+    ThemeChanged,
     TitleChanged,
 )
 
@@ -87,6 +88,7 @@ if TYPE_CHECKING:
     from ..model import Model
     from ..models.sources import DataDict, Patches
     from ..server.callbacks import SessionCallback
+    from ..themes import Theme
     from .document import Document
 
 #-----------------------------------------------------------------------------
@@ -105,6 +107,7 @@ __all__ = (
     'SessionCallbackAdded',
     'SessionCallbackRemoved',
     'TitleChangedEvent',
+    'ThemeChangedEvent',
     'MessageSentEvent',
 )
 
@@ -127,6 +130,7 @@ type PatchEventKind = Literal[
     "ColumnsStreamed",
     "ColumnsPatched",
     "TitleChanged",
+    "ThemeChanged",
     "RootAdded",
     "RootRemoved",
 ]
@@ -331,7 +335,7 @@ class ModelChangedEvent(DocumentPatchedEvent, kind="ModelChanged"):
 
     def __init__(self, document: Document, model: Model, attr: str, new: Any,
             setter: Setter | None = None, callback_invoker: Invoker | None = None,
-            callback_policy: tuple[str, float | None] | None = None):
+            callback_policy: tuple[str, float | None] | None = None, *, themed: bool = False):
         '''
 
         Args:
@@ -366,6 +370,7 @@ class ModelChangedEvent(DocumentPatchedEvent, kind="ModelChanged"):
         self.attr = attr
         self.new = new
         self.callback_policy = callback_policy
+        self.themed = themed
         self._representation: Any = Unspecified
 
     def combine(self, event: DocumentChangedEvent) -> bool:
@@ -384,6 +389,7 @@ class ModelChangedEvent(DocumentPatchedEvent, kind="ModelChanged"):
             self.new = event.new
             self._representation = event._representation
             self.callback_invoker = event.callback_invoker
+            self.themed = event.themed
             return True
 
         return False
@@ -414,10 +420,14 @@ class ModelChangedEvent(DocumentPatchedEvent, kind="ModelChanged"):
         )
         if self.callback_policy is not None:
             event["callback_policy"] = list(self.callback_policy)
+        if self.themed:
+            event["themed"] = True
         return event
 
     @classmethod
     def _handle_json(cls, doc: Document, setter: Setter | None, event_data: dict[str, Any]) -> None:
+        if event_data.get("themed", False):
+            return
         callback_policy = event_data.get("callback_policy")
         event = cls(
             document=doc,
@@ -840,6 +850,30 @@ class TitleChangedEvent(DocumentPatchedEvent, kind="TitleChanged"):
     @staticmethod
     def _handle_event(doc: Document, event: TitleChangedEvent) -> None:
         doc._set_title(event.title, setter=event.setter)
+
+class ThemeChangedEvent(DocumentPatchedEvent, kind="ThemeChanged"):
+    '''A change to the theme definition carried by a document.'''
+
+    kind: ClassVar[Literal["ThemeChanged"]] = "ThemeChanged"
+
+    def __init__(self, document: Document, theme: Theme, setter: Setter | None = None):
+        super().__init__(document, setter)
+        self.theme = theme
+
+    def combine(self, event: DocumentChangedEvent) -> bool:
+        if not isinstance(event, ThemeChangedEvent) or self.setter != event.setter or self.document != event.document:
+            return False
+        self.theme = event.theme
+        return True
+
+    def to_serializable(self, _serializer: Serializer) -> ThemeChanged:
+        return ThemeChanged(kind=self.kind, theme=self.theme.json)
+
+    @classmethod
+    def _handle_json(cls, doc: Document, setter: Setter | None, event_data: dict[str, Any]) -> None:
+        from ..themes import Theme
+        doc.set_theme(Theme(json=event_data["theme"]), setter)
+
 
 class RootAddedEvent(DocumentPatchedEvent, kind="RootAdded"):
     ''' A concrete event representing a change to add a new Model to a

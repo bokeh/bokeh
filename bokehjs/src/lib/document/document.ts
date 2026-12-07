@@ -2,8 +2,9 @@ import {default_resolver} from "../base"
 import {version as js_version} from "../version"
 import {logger} from "../core/logging"
 import type {Class} from "core/class"
-import type {ColorScheme} from "core/enums"
+import type {ColorScheme, ContrastMode} from "core/enums"
 import {HasProps} from "core/has_props"
+import {with_theme} from "core/properties"
 import {ModelResolver} from "core/resolvers"
 import type {ModelRep} from "core/serialization"
 import {Serializer} from "core/serialization"
@@ -24,13 +25,15 @@ import type {SyncPolicyKind} from "core/util/sync_policy"
 import {assert} from "core/util/assert"
 import {Model} from "model"
 import {DocumentConfig} from "./config"
+import {DocumentTheme, appearance_tokens} from "./theme"
+import type {Appearance, BuiltinTheme, ThemeJson} from "./theme"
 import type {ModelDef} from "./defs"
 import {decode_def, decode_defs} from "./defs"
 import type {BokehEvent, BokehEventType, BokehEventMap} from "core/bokeh_events"
 import {ModelEvent} from "core/bokeh_events"
 import {DocumentReady, LODStart, LODEnd} from "core/bokeh_events"
 import type {DocumentEvent, DocumentChangedEvent, Decoded, DocumentChanged} from "./events"
-import {DocumentEventBatch, RootRemovedEvent, TitleChangedEvent, MessageSentEvent, RootAddedEvent} from "./events"
+import {DocumentEventBatch, ModelChangedEvent, RootRemovedEvent, TitleChangedEvent, ThemeChangedEvent, MessageSentEvent, RootAddedEvent} from "./events"
 import type {ViewManager} from "core/view_manager"
 import {DOMComponentView} from "core/dom_view"
 
@@ -76,6 +79,7 @@ export type DocJson = {
   title?: string
   defs?: ModelDef[]
   config?: ModelRep
+  theme?: ThemeJson
   roots: ModelRep[]
   callbacks?: {[key: string]: ModelRep[]}
 }
@@ -192,6 +196,7 @@ function models_with_ids(values: unknown[]): Set<HasProps> {
 }
 
 export type DocumentOptions = {
+  theme?: BuiltinTheme | DocumentTheme
   roots?: Iterable<HasProps>
   resolver?: ModelResolver
   recompute_timeout?: number
@@ -230,10 +235,35 @@ export class Document implements Equatable {
   protected _interactive_finalize: (() => void) | null
   protected _recompute_timeout: number
   protected _system_scheme: MediaQueryList
+  private readonly _system_contrast: MediaQueryList
+  private readonly _forced_colors: MediaQueryList
+  private _frontend_appearance: Partial<Appearance> = {}
+  private _host_appearance: Partial<Appearance> = {}
+  private _viewer_appearance: Partial<Appearance> = {}
+  private _appearance: Appearance = {color_scheme: "light", contrast: "normal"}
+  readonly appearance_changed = new Signal<Appearance, this>(this, "appearance_changed")
   protected readonly _on_system_scheme_change: () => void
   protected _destroyed: boolean = false
 
   private _config?: DocumentConfig
+  private _theme: DocumentTheme = new DocumentTheme()
+  get theme(): DocumentTheme {
+    return this._theme
+  }
+  set theme(theme: DocumentTheme) {
+    this.set_theme(theme)
+  }
+  set_theme(theme: DocumentTheme, {sync = true}: {sync?: boolean} = {}): void {
+    if (this._theme == theme) {
+      return
+    }
+    this._theme = theme
+    this._apply_theme()
+    this._on_system_scheme_change()
+    if (sync) {
+      this._trigger_on_change(new ThemeChangedEvent(this, theme.json))
+    }
+  }
   get config(): DocumentConfig {
     assert(this._config != null, "configuration is missing")
     return this._config
@@ -269,14 +299,25 @@ export class Document implements Equatable {
       this.event_manager.trigger(event)
     })
     this._system_scheme = matchMedia("(prefers-color-scheme: dark)")
+    this._system_contrast = matchMedia("(prefers-contrast: more)")
+    this._forced_colors = matchMedia("(forced-colors: active)")
     this._on_system_scheme_change = () => this.set_color_scheme(this.config.color_scheme)
     this.config = DocumentConfig.create()
+    if (options.theme != null) {
+      this.set_theme(isString(options.theme) ? new DocumentTheme(options.theme) : options.theme, {sync: false})
+    }
+    this.set_color_scheme(this.config.color_scheme)
     this._system_scheme.addEventListener("change", this._on_system_scheme_change)
+    this._system_contrast.addEventListener("change", this._on_system_scheme_change)
+    this._forced_colors.addEventListener("change", this._on_system_scheme_change)
     this.config.on_change(this.config.properties.color_scheme, this._on_system_scheme_change)
+    this.config.on_change(this.config.properties.contrast, this._on_system_scheme_change)
     this.on_event("document_ready", this._on_system_scheme_change)
     this.on_change((event: DocumentChangedEvent) => {
       if (event instanceof RootAddedEvent) {
         this._on_system_scheme_change()
+      } else if (event instanceof ModelChangedEvent && event.attr == "theme_role") {
+        this._apply_theme_to(event.model)
       }
     })
   }
@@ -333,6 +374,8 @@ export class Document implements Equatable {
     this.views_manager?.clear()
     this.views_manager = undefined
     this._system_scheme.removeEventListener("change", this._on_system_scheme_change)
+    this._system_contrast.removeEventListener("change", this._on_system_scheme_change)
+    this._forced_colors.removeEventListener("change", this._on_system_scheme_change)
     this._cancel_recompute_all_models()
 
     const config = this._config
@@ -435,8 +478,11 @@ export class Document implements Equatable {
     }
 
     dest_doc.config = config
+    dest_doc.set_theme(this.theme, {sync: false})
     config.disconnect(config.properties.color_scheme.change, this._on_system_scheme_change)
     config.on_change(config.properties.color_scheme, dest_doc._on_system_scheme_change)
+    config.disconnect(config.properties.contrast.change, this._on_system_scheme_change)
+    config.on_change(config.properties.contrast, dest_doc._on_system_scheme_change)
 
     for (const root of roots) {
       dest_doc.add_root(root)
@@ -519,6 +565,9 @@ export class Document implements Equatable {
     for (const model of to_attach) {
       model.attach_document(this)
       this._new_models.add(model)
+      if (this._config != null) {
+        this._apply_theme_to(model)
+      }
     }
     this._all_models = recomputed
   }
@@ -531,6 +580,7 @@ export class Document implements Equatable {
         ref.attach_document(this)
         this._new_models.add(ref)
         this._all_models.set(ref.id, ref)
+        this._apply_theme_to(ref)
       }
     }
     this._schedule_recompute_all_models()
@@ -706,11 +756,13 @@ export class Document implements Equatable {
     this._document_callbacks.set(name, [...existing, ...added])
   }
 
-  to_json_string(include_defaults: boolean = true): string {
+  /** Omit defaults by default so theme variants stay live after a round trip. */
+  to_json_string(include_defaults: boolean = false): string {
     return JSON.stringify(this.to_json(include_defaults))
   }
 
-  to_json(include_defaults: boolean = true): DocJson {
+  /** Pass `true` only for a snapshot with model defaults materialized. */
+  to_json(include_defaults: boolean = false): DocJson {
     return this._to_json(include_defaults)
   }
 
@@ -730,17 +782,21 @@ export class Document implements Equatable {
     return this._to_json(include_defaults, "minimal", models_with_ids)
   }
 
-  _to_json(include_defaults: boolean = true, model_ids: "always" | "minimal" = "always", extra_models_with_ids: Iterable<HasProps> = []): DocJson {
+  _to_json(include_defaults: boolean = false, model_ids: "always" | "minimal" = "always", extra_models_with_ids: Iterable<HasProps> = []): DocJson {
     const ids = model_ids == "minimal" ? new Set([...models_with_ids([this.config, this._roots]), ...extra_models_with_ids]) : null
     const serializer = new Serializer({include_defaults, models_with_ids: ids, compact: model_ids == "minimal"})
     const config = serializer.encode(this.config)
     const roots = serializer.encode(this._roots)
-    return {
+    const result: DocJson = {
       version: js_version,
       title: this._title,
       config,
       roots,
     }
+    if (!this.theme.is_default) {
+      result.theme = this.theme.json
+    }
+    return result
   }
 
   static from_json_string(s: string, options?: DocumentFromJsonOptions): Document {
@@ -779,6 +835,7 @@ export class Document implements Equatable {
     }
 
     const doc = new Document({resolver})
+    doc.set_theme(new DocumentTheme(doc_json.theme), {sync: false})
     doc._push_all_models_freeze()
 
     const listener = (event: DocumentEvent) => events?.push(event)
@@ -787,19 +844,21 @@ export class Document implements Equatable {
       try {
         const deserializer = new Deserializer(resolver, doc._all_models, (obj) => obj.attach_document(doc))
 
-        const config = deserializer.decode(doc_json.config, buffers)
+        const config = with_theme(doc.theme, () => deserializer.decode(doc_json.config, buffers))
         assert(config instanceof DocumentConfig || config == null)
         if (config != null) {
           doc.config = config
           doc.set_color_scheme(config.color_scheme)
           config.on_change(config.properties.color_scheme, doc._on_system_scheme_change)
+          config.on_change(config.properties.contrast, doc._on_system_scheme_change)
         }
 
-        const roots = deserializer.decode(doc_json.roots, buffers) as Model[]
+        const appearance = doc.theme.at(doc.appearance.color_scheme, doc.appearance.contrast)
+        const roots = with_theme(appearance, () => deserializer.decode(doc_json.roots, buffers)) as Model[]
 
         const callbacks = (() => {
           if (doc_json.callbacks != null) {
-            return deserializer.decode(doc_json.callbacks, buffers) as {[key: string]: DocumentEventCallback[]}
+            return with_theme(doc.theme, () => deserializer.decode(doc_json.callbacks, buffers)) as {[key: string]: DocumentEventCallback[]}
           } else {
             return {}
           }
@@ -821,6 +880,7 @@ export class Document implements Equatable {
       } finally {
         doc._pop_all_models_freeze()
       }
+      doc._apply_theme()
     } catch (error) {
       doc.remove_on_change(listener)
       doc.destroy()
@@ -879,7 +939,10 @@ export class Document implements Equatable {
       }
     }
     const deserializer = new Deserializer(this.resolver, this._all_models, finalize)
-    const events = deserializer.decode(patch.events, buffers) as Decoded.DocumentChanged[]
+    const incoming_theme = [...patch.events].reverse().find((event) => event.kind == "ThemeChanged")
+    const decode_theme = incoming_theme?.kind == "ThemeChanged" ? new DocumentTheme(incoming_theme.theme) : this.theme
+    const appearance = decode_theme.at(this.appearance.color_scheme, this.appearance.contrast)
+    const events = with_theme(appearance, () => deserializer.decode(patch.events, buffers)) as Decoded.DocumentChanged[]
 
     for (const event of events) {
       switch (event.kind) {
@@ -889,8 +952,17 @@ export class Document implements Equatable {
           break
         }
         case "ModelChanged": {
-          const {model, attr, new: value} = event
-          model.setv({[attr]: value}, {sync: false})
+          const {model, attr, new: value, themed} = event
+          if (themed != true) {
+            model.setv({[attr]: value}, {sync: false})
+            if (attr == "theme_role") {
+              this._apply_theme_to(model)
+            }
+          }
+          break
+        }
+        case "ThemeChanged": {
+          this.set_theme(new DocumentTheme(event.theme), {sync: false})
           break
         }
         case "ColumnDataChanged": {
@@ -924,17 +996,103 @@ export class Document implements Equatable {
     }
   }
 
+  get appearance(): Readonly<Appearance> {
+    return this._appearance
+  }
+
+  /** Apply a viewer selection in this browser without modifying document configuration. */
+  set_appearance(appearance: Partial<Appearance>): void {
+    this._viewer_appearance = {...appearance}
+    this._on_system_scheme_change()
+  }
+
+  /** Supply the ambient appearance of the mount or the notebook frontend. */
+  set_host_appearance(appearance: Partial<Appearance>, source: "mount" | "frontend" = "mount"): void {
+    const previous = source == "mount" ? this._host_appearance : this._frontend_appearance
+    if (previous.color_scheme == appearance.color_scheme && previous.contrast == appearance.contrast) {
+      return
+    }
+    if (source == "mount") {
+      this._host_appearance = {...appearance}
+    } else {
+      this._frontend_appearance = {...appearance}
+    }
+    this._on_system_scheme_change()
+  }
+
+  private _resolve_color_scheme(scheme: ColorScheme): Appearance["color_scheme"] {
+    if (this._viewer_appearance.color_scheme != null) {
+      return this._viewer_appearance.color_scheme
+    }
+    if (scheme != "auto" && this.config.properties.color_scheme.dirty) {
+      return scheme
+    }
+    return this._host_appearance.color_scheme ?? this._frontend_appearance.color_scheme ??
+      (scheme == "auto" ? this._system_scheme.matches ? "dark" : "light" : scheme)
+  }
+
+  private _resolve_contrast(contrast: ContrastMode): Appearance["contrast"] {
+    return this._viewer_appearance.contrast ?? (contrast != "auto" ? contrast :
+      this._host_appearance.contrast ?? this._frontend_appearance.contrast ??
+      (this._system_contrast.matches || this._forced_colors.matches ? "high" : "normal"))
+  }
+
   set_color_scheme(color_scheme: ColorScheme): void {
-    const system_scheme = this._system_scheme.matches ? "dark" : "light"
-    const scheme = color_scheme == "auto" ? system_scheme : color_scheme
+    const scheme = this._resolve_color_scheme(color_scheme)
+    const contrast = this._resolve_contrast(this.config.contrast)
+    const changed = scheme != this._appearance.color_scheme || contrast != this._appearance.contrast
+    if (changed) {
+      this._appearance = {color_scheme: scheme, contrast}
+      this._apply_theme()
+    }
+    const tokens = this.theme.tokens(this.appearance)
+    const apply_appearance = (el: HTMLElement): void => {
+      el.style.setProperty("--bokeh-color-scheme", scheme)
+      for (const token of appearance_tokens) {
+        const variable = `--bk-theme-${token}`
+        if (Object.hasOwn(tokens, token)) {
+          el.style.setProperty(variable, tokens[token])
+        } else {
+          el.style.removeProperty(variable)
+        }
+      }
+    }
+    if (changed) {
+      this.appearance_changed.emit(this._appearance)
+    }
+    if (document.documentElement.hasAttribute("data-bokeh-standalone")) {
+      apply_appearance(document.documentElement)
+    }
     if (this.views_manager != null) {
       for (const view of this.views_manager) {
         if (view instanceof DOMComponentView && view.is_top_level) {
-          view.el.style.setProperty("--bokeh-color-scheme", scheme)
+          apply_appearance(view.el)
         }
       }
-    } else {
-      document.documentElement.style.setProperty("--bokeh-color-scheme", scheme)
+    }
+  }
+
+  private _apply_theme(): void {
+    if (this._config == null) {
+      return
+    }
+    for (const model of this._all_models.values()) {
+      this._apply_theme_to(model)
+    }
+  }
+
+  private _apply_theme_to(model: HasProps): void {
+    const scheme = this._resolve_color_scheme(this.config.color_scheme)
+    const values = this.theme.values_for(model, scheme, this._resolve_contrast(this.config.contrast))
+    let changed = false
+    for (const [attr, prop] of Object.entries(model.properties)) {
+      if (prop.set_theme_value(values.get(attr))) {
+        prop.change.emit()
+        changed = true
+      }
+    }
+    if (changed) {
+      model.change.emit()
     }
   }
 }

@@ -9,11 +9,12 @@ import type {NotebookModel, NotebookPanel} from "./notebook_types"
 import {DISPLAY_MIME_TYPE, DisplayPayload, FILE_MIME_TYPE, RESOURCES_MIME_TYPE, ResourcePayload} from "./protocol"
 import {DisplayRenderer, FileRenderer, ResourceRenderer} from "./renderers"
 import {FrontendDocumentSnapshot, loadResources, resetResourceRegistry} from "./runtime"
+import type {WatchAppearance} from "./runtime"
 
 const VIEW_RELEASE_GRACE_MS = 30_000
 
 export class NotebookExtension implements DocumentRegistry.IWidgetExtension<NotebookPanel, NotebookModel> {
-  constructor(private readonly contents: Contents.IManager) {}
+  constructor(private readonly contents: Contents.IManager, private readonly watchAppearance?: WatchAppearance) {}
 
   private readonly managers = new Set<ContextManager>()
   private readonly viewOwners = new Map<string, number>()
@@ -49,7 +50,7 @@ export class NotebookExtension implements DocumentRegistry.IWidgetExtension<Note
     panel.content.rendermime.addFactory({
       safe: false,
       mimeTypes: [DISPLAY_MIME_TYPE],
-      createRenderer: (options) => new DisplayRenderer(options, manager),
+      createRenderer: (options) => new DisplayRenderer(options, manager, this.watchAppearance),
     }, -20)
     const ownedViews = new Set<string>()
     const cellViews = new Map<ICodeCellModel, Set<string>>()

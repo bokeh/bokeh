@@ -122,6 +122,7 @@ describe("server_document()", () => {
             credentials: "include",
             relative_urls: true,
             register_builtin_models: false,
+            host_theme: {variables: {surface: "--app-panel"}},
           })
           await mounted.ready
           const endpoint = new URL(`${fetch.firstCall.args[0]}`)
@@ -130,6 +131,7 @@ describe("server_document()", () => {
           expect(endpoint.origin).to.be.equal(new URL(document.baseURI).origin)
           expect(endpoint.pathname).to.be.equal("/prefix/app/embed.json")
           expect(endpoint.searchParams.get("account")).to.be.equal("one & two")
+          expect(endpoint.searchParams.has("host_theme")).to.be.false
           expect(endpoint.searchParams.has("bokeh-token")).to.be.false
           expect(headers.get("Authorization")).to.be.equal("Bearer application-auth")
           expect(headers.get("Bokeh-Session-Id")).to.be.equal(identity.session_id ?? null)

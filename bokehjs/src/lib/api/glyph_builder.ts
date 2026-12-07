@@ -24,6 +24,7 @@ const _default_alpha = 1.0
 
 export abstract class GlyphBuilder {
   abstract readonly panels: Plot["panels"]
+  abstract readonly renderers: Plot["renderers"]
   abstract readonly toolbar: Plot["toolbar"]
   abstract add_layout: Plot["add_layout"]
   abstract add_renderers(...renderers: Renderer[]): void
@@ -58,7 +59,7 @@ export abstract class GlyphBuilder {
   }
 
   _pop_visuals(cls: HasPropsClass<HasProps>, props: Attrs, prefix: string = "",
-      defaults: Attrs = {}, override_defaults: Attrs = {}): Attrs {
+      defaults: Attrs = {}, override_defaults: Attrs = {}, generated_colors: Record<string, string> = {}): Attrs {
 
     const _visual_features = ["line", "fill", "hatch", "text", "global"]
 
@@ -89,13 +90,6 @@ export abstract class GlyphBuilder {
     const trait_defaults_proxy = dict(trait_defaults)
     const override_defaults_proxy = dict(override_defaults)
 
-    if (!defaults_proxy.has("text_color")) {
-      defaults.text_color = "black"
-    }
-    if (!defaults_proxy.has("hatch_color")) {
-      defaults.hatch_color = "black"
-    }
-
     if (!trait_defaults_proxy.has("color")) {
       trait_defaults.color = _default_color
     }
@@ -121,8 +115,14 @@ export abstract class GlyphBuilder {
           result[pname] = override_defaults[trait]
         } else if (defaults_proxy.has(pname)) {
           result[pname] = defaults[pname]
+        } else if (pname == "text_color" || pname == "hatch_color") {
+          generated_colors[pname] = "black"
         } else if (allows_alias && trait_defaults_proxy.has(trait)) {
-          result[pname] = trait_defaults[trait]
+          if (trait == "color") {
+            generated_colors[pname] = _default_color
+          } else {
+            result[pname] = trait_defaults[trait]
+          }
         }
         if (!prototype_props_proxy.has(trait)) {
           traits.add(trait)
@@ -267,6 +267,9 @@ export abstract class GlyphBuilder {
     const name = attrs.name
     delete attrs.name
 
+    const theme_role = isString(attrs.theme_role) ? attrs.theme_role : null
+    delete attrs.theme_role
+
     const level = attrs.level
     delete attrs.level
 
@@ -282,11 +285,12 @@ export abstract class GlyphBuilder {
     const coordinates = attrs.coordinates
     delete attrs.coordinates
 
-    const glyph_ca  = this._pop_visuals(cls, attrs)
-    const nglyph_ca = this._pop_visuals(cls, attrs, "nonselection_", glyph_ca, {alpha: 0.1})
-    const sglyph_ca = this._pop_visuals(cls, attrs, "selection_", glyph_ca)
-    const hglyph_ca = this._pop_visuals(cls, attrs, "hover_", glyph_ca)
-    const mglyph_ca = this._pop_visuals(cls, attrs, "muted_", glyph_ca, {alpha: 0.2})
+    const colors: Record<string, string>[] = [{}, {}, {}, {}, {}]
+    const glyph_ca  = this._pop_visuals(cls, attrs, "", {}, {}, colors[0])
+    const nglyph_ca = this._pop_visuals(cls, attrs, "nonselection_", glyph_ca, {alpha: 0.1}, colors[1])
+    const sglyph_ca = this._pop_visuals(cls, attrs, "selection_", glyph_ca, {}, colors[2])
+    const hglyph_ca = this._pop_visuals(cls, attrs, "hover_", glyph_ca, {}, colors[3])
+    const mglyph_ca = this._pop_visuals(cls, attrs, "muted_", glyph_ca, {alpha: 0.2}, colors[4])
 
     const data_dict = dict(data)
     this._fixup_values(cls, data_dict,  glyph_ca)
@@ -307,15 +311,21 @@ export abstract class GlyphBuilder {
       throw new Error("literal arrays require a ColumnDataSource, use fields with an indexed source")
     }
 
-    const _make_glyph = (cls: HasPropsFactory<Glyph>, attrs: Attrs, extra_attrs: Attrs) => {
-      return cls.create({...attrs, ...extra_attrs})
+    const index = this.renderers.filter((renderer) => renderer instanceof GlyphRenderer).length
+    const _make_glyph = (extra_attrs: Attrs, generated_colors: Record<string, string>) => {
+      return cls.create({
+        ...attrs, ...extra_attrs,
+        ...(!is_empty(generated_colors) ? {generated_colors} : {}),
+        ...("line_color" in generated_colors || "fill_color" in generated_colors ? {series_index: index} : {}),
+        ...(theme_role != null ? {theme_role} : {}),
+      })
     }
 
-    const glyph  = _make_glyph(cls, attrs, glyph_ca)
-    const nglyph = !is_empty(nglyph_ca) ? _make_glyph(cls, attrs, nglyph_ca) : "auto"
-    const sglyph = !is_empty(sglyph_ca) ? _make_glyph(cls, attrs, sglyph_ca) : "auto"
-    const hglyph = !is_empty(hglyph_ca) ? _make_glyph(cls, attrs, hglyph_ca) : undefined
-    const mglyph = !is_empty(mglyph_ca) ? _make_glyph(cls, attrs, mglyph_ca) : "auto"
+    const glyph  = _make_glyph(glyph_ca, colors[0])
+    const nglyph = !is_empty(nglyph_ca) ? _make_glyph(nglyph_ca, colors[1]) : "auto"
+    const sglyph = !is_empty(sglyph_ca) ? _make_glyph(sglyph_ca, colors[2]) : "auto"
+    const hglyph = !is_empty(hglyph_ca) ? _make_glyph(hglyph_ca, colors[3]) : undefined
+    const mglyph = !is_empty(mglyph_ca) ? _make_glyph(mglyph_ca, colors[4]) : "auto"
 
     const glyph_renderer = GlyphRenderer.create({
       data_source:        source,
@@ -326,6 +336,7 @@ export abstract class GlyphBuilder {
       hover_glyph:        hglyph,
       muted_glyph:        mglyph,
       name,
+      theme_role,
       level,
       visible,
       x_range_name,
@@ -419,4 +430,4 @@ export abstract class GlyphBuilder {
   }
 }
 
-export type GlyphBuilderAPI = Omit<GlyphBuilder, "panels" | "toolbar" | "add_layout" | "add_renderers" | "_first">
+export type GlyphBuilderAPI = Omit<GlyphBuilder, "panels" | "renderers" | "toolbar" | "add_layout" | "add_renderers" | "_first">

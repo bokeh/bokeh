@@ -27,9 +27,14 @@ log = logging.getLogger(__name__)
 # Imports
 #-----------------------------------------------------------------------------
 
+from typing import Any
+
 from ..core.has_props import HasProps, abstract
-from ..core.property.container import List
+from ..core.property.color import Color
+from ..core.property.container import Dict, List
 from ..core.property.instance import Instance
+from ..core.property.nullable import Nullable
+from ..core.property.primitive import Int, String
 from ..model import Model
 from .graphics import PathPlacement
 
@@ -58,6 +63,21 @@ class Glyph(Model):
     ''' Base class for all glyph models.
 
     '''
+
+    generated_colors = Dict(String, Color, help="""
+    Colors chosen by the plotting API as defaults for this glyph. An authored
+    property value takes precedence over both the theme and these defaults.
+    """)
+
+    series_index = Nullable(Int, help="""
+    The position of this series in the plot's theme color cycle, if assigned
+    by the plotting API.
+    """)
+
+    def instance_default(self, name: str, fallback: Any) -> Any:
+        if name == "generated_colors":
+            return fallback
+        return self.generated_colors.get(name, fallback)
 
 @abstract
 class XYGlyph(Glyph):

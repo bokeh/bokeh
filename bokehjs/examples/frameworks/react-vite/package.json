@@ -9,6 +9,9 @@
   "dependencies": {
     "@bokeh/bokehjs": "4.0.0-dev.11",
     "@bokeh/react": "4.0.0-dev.11",
+    "@emotion/react": "11.14.0",
+    "@emotion/styled": "11.14.1",
+    "@mui/material": "7.3.11",
     "react": "^19.2.8",
     "react-dom": "^19.2.8"
   },

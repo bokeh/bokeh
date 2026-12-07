@@ -5,6 +5,20 @@ import {Select} from "@bokehjs/models/widgets/select"
 
 describe("Select", () => {
 
+  it("uses the themed foreground for both the label and the caret", async () => {
+    const s = Select.create({title: "Sites", value: "North", options: ["North", "South"]})
+    const {view} = await display(s, null)
+    view.el.style.colorScheme = "dark"
+    view.el.style.setProperty("--bk-theme-text", "#e4b7dc")
+
+    const select = view.shadow_el.querySelector("select")!
+    const label = view.shadow_el.querySelector("label")!
+    const caret_container = view.shadow_el.querySelector(".bk-inner")!
+    expect(getComputedStyle(select).color).to.be.equal("rgb(228, 183, 220)")
+    expect(getComputedStyle(label).color).to.be.equal("rgb(228, 183, 220)")
+    expect(getComputedStyle(caret_container, "::after").backgroundColor).to.be.equal("rgb(228, 183, 220)")
+  })
+
   it("should update value when the user changes selection", async () => {
     const s = Select.create({
       value: "foo",

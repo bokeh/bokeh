@@ -43,7 +43,7 @@ __all__ = (
 )
 
 RENDERER_ARGS = ['name', 'coordinates', 'x_range_name', 'y_range_name',
-                 'level', 'view', 'visible', 'muted']
+                 'level', 'view', 'visible', 'muted', 'theme_role']
 
 type Attrs = dict[str, Any]
 
@@ -88,7 +88,8 @@ def create_renderer(glyphclass: type[Glyph], plot: Plot, **kwargs: Any) -> Glyph
     source = renderer_kws['data_source']
 
     # handle the main glyph, need to process literals
-    glyph_visuals = pop_visuals(glyphclass, kwargs)
+    generated: dict[str, str] = {}
+    glyph_visuals = pop_visuals(glyphclass, kwargs, generated_colors=generated)
     incompatible_literal_spec_values: list[str] = []
     incompatible_literal_spec_values += _process_sequence_literals(glyphclass, kwargs, source, is_user_source)
     incompatible_literal_spec_values += _process_sequence_literals(glyphclass, glyph_visuals, source, is_user_source)
@@ -97,29 +98,38 @@ def create_renderer(glyphclass: type[Glyph], plot: Plot, **kwargs: Any) -> Glyph
 
         raise RuntimeError(_GLYPH_SOURCE_MSG % nice_join(incompatible_literal_spec_values, conjunction="and"))
 
-    # handle the nonselection glyph, we always set one
-    nonselection_visuals = pop_visuals(glyphclass, kwargs, prefix='nonselection_', defaults=glyph_visuals, override_defaults={'alpha':0.1})
+    def variant_visuals(prefix: str, *, alpha: float | None = None) -> tuple[Attrs, dict[str, str]]:
+        colors: dict[str, str] = {}
+        values = pop_visuals(glyphclass, kwargs, prefix=prefix, defaults=glyph_visuals,
+                             override_defaults={} if alpha is None else {'alpha': alpha}, generated_colors=colors)
+        return values, colors
 
-    # handle the selection glyph, if any properties were given
-    if any(x.startswith('selection_') for x in kwargs):
-        selection_visuals = pop_visuals(glyphclass, kwargs, prefix='selection_', defaults=glyph_visuals)
-    else:
-        selection_visuals = None
+    nonselection = variant_visuals('nonselection_', alpha=0.1)
+    selection = variant_visuals('selection_') if any(key.startswith('selection_') for key in kwargs) else None
+    hover = variant_visuals('hover_') if any(key.startswith('hover_') for key in kwargs) else None
+    muted = variant_visuals('muted_', alpha=0.2)
 
-    # handle the hover glyph, if any properties were given
-    if any(x.startswith('hover_') for x in kwargs):
-        hover_visuals = pop_visuals(glyphclass, kwargs, prefix='hover_', defaults=glyph_visuals)
-    else:
-        hover_visuals = None
+    series_index = sum(isinstance(renderer, GlyphRenderer) for renderer in plot.renderers)
 
-    # handle the mute glyph, we always set one
-    muted_visuals = pop_visuals(glyphclass, kwargs, prefix='muted_', defaults=glyph_visuals, override_defaults={'alpha':0.2})
+    def create_glyph(visuals: tuple[Attrs, dict[str, str]] | None) -> Glyph | None:
+        if visuals is None:
+            return None
+        values, colors = visuals
+        result = make_glyph(glyphclass, kwargs, values)
+        assert result is not None
+        if colors:
+            result.generated_colors = colors
+            if "line_color" in colors or "fill_color" in colors:
+                result.series_index = series_index
+        if (role := renderer_kws.get('theme_role')) is not None:
+            result.theme_role = role
+        return result
 
-    glyph = make_glyph(glyphclass, kwargs, glyph_visuals)
-    nonselection_glyph = make_glyph(glyphclass, kwargs, nonselection_visuals)
-    selection_glyph = make_glyph(glyphclass, kwargs, selection_visuals)
-    hover_glyph = make_glyph(glyphclass, kwargs, hover_visuals)
-    muted_glyph = make_glyph(glyphclass, kwargs, muted_visuals)
+    glyph = create_glyph((glyph_visuals, generated))
+    nonselection_glyph = create_glyph(nonselection)
+    selection_glyph = create_glyph(selection)
+    hover_glyph = create_glyph(hover)
+    muted_glyph = create_glyph(muted)
     assert glyph is not None
 
     glyph_renderer = GlyphRenderer(
@@ -146,7 +156,8 @@ def make_glyph(glyphclass: type[Glyph], kws: Attrs, extra: Attrs | None) -> Glyp
     kws.update(extra)
     return glyphclass(**kws)
 
-def pop_visuals(glyphclass: type[Glyph], props: Attrs, *, prefix: str = "", defaults: Attrs = {}, override_defaults: Attrs = {}) -> Attrs:
+def pop_visuals(glyphclass: type[Glyph], props: Attrs, *, prefix: str = "", defaults: Attrs = {},
+        override_defaults: Attrs = {}, generated_colors: dict[str, str] | None = None) -> Attrs:
     """
     Applies basic cascading logic to deduce properties for a glyph.
 
@@ -191,8 +202,7 @@ def pop_visuals(glyphclass: type[Glyph], props: Attrs, *, prefix: str = "", defa
     """
     defaults = defaults.copy()
     override_defaults = override_defaults.copy()
-    defaults.setdefault('text_color', 'black')
-    defaults.setdefault('hatch_color', 'black')
+    special_colors = {'text_color': 'black', 'hatch_color': 'black'}
 
     trait_defaults: Attrs = {}
     trait_defaults.setdefault('color', get_default_color())
@@ -227,9 +237,18 @@ def pop_visuals(glyphclass: type[Glyph], props: Attrs, *, prefix: str = "", defa
         elif name in defaults:
             result[name] = defaults[name]
 
+        elif name in special_colors:
+            if generated_colors is not None:
+                generated_colors[name] = special_colors[name]
+            else:
+                result[name] = special_colors[name]
+
         # e.g. not specified anywhere else
         elif allows_alias and trait in trait_defaults:
-            result[name] = trait_defaults[trait]
+            if trait == "color" and generated_colors is not None:
+                generated_colors[name] = trait_defaults[trait]
+            else:
+                result[name] = trait_defaults[trait]
 
         if trait not in prop_names:
             traits.add(trait)

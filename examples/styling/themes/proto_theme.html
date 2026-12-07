@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PROTO THEME · Operations overview</title>
+  __RESOURCES__
+  <style>
+    :root { font-family: Inter, ui-sans-serif, system-ui, sans-serif; color-scheme: light dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    button, select, input { font: inherit; }
+    .app {
+      --page-bg: #edf3f6; --page-card: #ffffff; --page-ink: #173846;
+      --page-muted: #476473; --page-line: #bdced8; --page-grid: #dce7ed;
+      --page-accent: #126d91; --page-observed: #087c95; --page-forecast: #c2693c;
+      --page-scheme: light; --page-focus: #005e97;
+      min-height: 100vh; padding: 28px clamp(16px, 3vw, 46px) 64px;
+      background: var(--page-bg); color: var(--page-ink); color-scheme: var(--page-scheme);
+    }
+    @media (prefers-color-scheme: dark) {
+      .app:not([data-scheme="light"]) {
+        --page-bg: #0e1c26; --page-card: #142633; --page-ink: #f3f8fa;
+        --page-muted: #c1d6e0; --page-line: #607d8c; --page-grid: #486171;
+        --page-accent: #82d8ed; --page-observed: #89dce8; --page-forecast: #f2b18b;
+        --page-scheme: dark; --page-focus: #b8ecfa;
+      }
+    }
+    .app[data-scheme="dark"] {
+      --page-bg: #0e1c26; --page-card: #142633; --page-ink: #f3f8fa;
+      --page-muted: #c1d6e0; --page-line: #607d8c; --page-grid: #486171;
+      --page-accent: #82d8ed; --page-observed: #89dce8; --page-forecast: #f2b18b;
+      --page-scheme: dark; --page-focus: #b8ecfa;
+    }
+    .app[data-contrast="on"] {
+      --page-bg: #ffffff; --page-card: #ffffff; --page-ink: #001927;
+      --page-muted: #143746; --page-line: #001927; --page-grid: #849eac;
+      --page-accent: #005b9f; --page-observed: #005b9f; --page-forecast: #9c3200;
+      --page-focus: #a0005a;
+    }
+    @media (prefers-color-scheme: dark) {
+      .app[data-contrast="on"]:not([data-scheme="light"]) {
+        --page-bg: #000000; --page-card: #000000; --page-ink: #ffffff;
+        --page-muted: #ffffff; --page-line: #ffffff; --page-grid: #d4e9f4;
+        --page-accent: #a7eeff; --page-observed: #a7eeff; --page-forecast: #ffbb00;
+        --page-focus: #ffbb00;
+      }
+    }
+    .app[data-contrast="on"][data-scheme="dark"] {
+      --page-bg: #000000; --page-card: #000000; --page-ink: #ffffff;
+      --page-muted: #ffffff; --page-line: #ffffff; --page-grid: #d4e9f4;
+      --page-accent: #a7eeff; --page-observed: #a7eeff; --page-forecast: #ffbb00;
+      --page-focus: #ffbb00;
+    }
+    .app[data-host="on"] {
+      --theme-surface: var(--page-card); --theme-text: var(--page-ink);
+      --theme-muted: var(--page-muted); --theme-border: var(--page-line);
+      --theme-grid: var(--page-grid); --theme-observed: var(--user-observed, var(--page-observed));
+      --theme-forecast: var(--page-forecast); --theme-color-scheme: var(--page-scheme);
+      --theme-hover: var(--page-bg); --theme-raised-surface: var(--page-card);
+      --theme-active-surface: var(--page-bg); --theme-muted-surface: var(--page-bg);
+      --theme-accent-text: var(--page-card); --theme-accent-hover: var(--page-accent);
+      --theme-focus-halo: var(--page-focus); --theme-disabled-text: var(--page-muted);
+      --theme-disabled-surface: var(--page-bg);
+    }
+    .chart-card[data-card-style="plum"] {
+      --theme-surface: #f7effa; --theme-text: #3e234a; --theme-muted: #613f6c;
+      --theme-border: #9c75a9; --theme-grid: #d7bee0; --theme-observed: #74449a;
+      --theme-forecast: #a84a73; --theme-color-scheme: light;
+      --theme-hover: #eadcf0; --theme-raised-surface: #f7effa;
+    }
+    .chart-card[data-card-style="slate"] {
+      --theme-surface: #202b36; --theme-text: #ffffff; --theme-muted: #e0e8ef;
+      --theme-border: #9aabb8; --theme-grid: #8b9dad; --theme-observed: #7ee7db;
+      --theme-forecast: #ffc493; --theme-color-scheme: dark;
+      --theme-hover: #344452; --theme-raised-surface: #202b36;
+    }
+    :focus-visible { outline: 3px solid var(--page-focus); outline-offset: 3px; }
+    .shell { max-width: 1320px; margin: 0 auto; }
+    .masthead, .section-heading, .chart-heading, .control-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; }
+    .eyebrow { margin: 0 0 7px; color: var(--page-accent); font-size: .76rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: clamp(2rem, 3.4vw, 3.4rem); line-height: 1.06; letter-spacing: -.04em; }
+    .subtitle { margin: 12px 0 0; color: var(--page-muted); max-width: 70ch; }
+    .badge { display: inline-block; padding: 8px 11px; border: 1px solid var(--page-line); border-radius: 999px; color: var(--page-accent); font-size: .78rem; font-weight: 700; white-space: nowrap; }
+    .control-panel, .metric, .chart-card, .note-card, .data-card { background: var(--page-card); border: 1px solid var(--page-line); border-radius: 15px; box-shadow: 0 3px 16px #102b3b0b; }
+    .control-panel { margin: 26px 0 18px; padding: 20px 22px; }
+    .control-panel h2 { margin: 0 0 5px; font-size: 1.06rem; }
+    .control-panel p { margin: 0; color: var(--page-muted); font-size: .9rem; }
+    .controls { display: flex; flex-wrap: wrap; align-items: end; gap: 16px 26px; margin-top: 17px; }
+    .field { display: grid; gap: 5px; color: var(--page-muted); font-size: .84rem; font-weight: 650; }
+    select { min-width: 136px; padding: 9px 30px 9px 11px; border-radius: 8px; border: 1px solid var(--page-line); background: var(--page-card); color: var(--page-ink); }
+    input[type="color"] { width: 61px; height: 42px; padding: 3px; border: 1px solid var(--page-line); border-radius: 8px; background: var(--page-card); cursor: pointer; }
+    button { padding: 10px 12px; border: 1px solid var(--page-line); border-radius: 8px; background: var(--page-card); color: var(--page-ink); cursor: pointer; }
+    button:hover { border-color: var(--page-accent); }
+    .check { display: flex; align-items: center; gap: 8px; min-height: 42px; color: var(--page-ink); font-size: .9rem; font-weight: 650; }
+    .check input { width: 19px; height: 19px; accent-color: var(--page-accent); }
+    .scope { padding: 11px 13px; margin-top: 16px; border-radius: 8px; border: 1px solid var(--page-line); color: var(--page-muted); font-size: .86rem; }
+    .metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin-bottom: 27px; }
+    .metric { padding: 17px 20px; }
+    .metric .label { color: var(--page-muted); font-size: .85rem; font-weight: 700; }
+    .metric strong { display: block; margin: 8px 0 2px; font-size: 2rem; letter-spacing: -.04em; }
+    .metric small { color: var(--page-muted); }
+    .section-heading { margin: 28px 0 12px; align-items: end; }
+    .section-heading h2 { margin: 0; font-size: 1.28rem; }
+    .section-heading p { margin: 0; color: var(--page-muted); font-size: .87rem; }
+    .chart-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .chart-card { min-width: 0; padding: 18px; }
+    .chart-card[data-card-style] { background: var(--theme-surface); color: var(--theme-text); border-color: var(--theme-border); }
+    .chart-card[data-card-style] .chart-heading p { color: var(--theme-muted); }
+    .chart-heading { align-items: center; margin-bottom: 10px; }
+    .chart-heading h3 { margin: 0 0 3px; font-size: 1.03rem; }
+    .chart-heading p { margin: 0; font-size: .8rem; color: var(--page-muted); }
+    .chart-host { min-height: 305px; overflow: hidden; }
+    .chart-host .bk-embed-root { min-height: 300px; }
+    .role-pills { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 5px; }
+    .role-pill { display: flex; gap: 6px; align-items: center; padding: 5px 8px; border-radius: 99px; border: 1px solid var(--page-line); color: var(--page-muted); font-size: .77rem; }
+    .chart-card[data-card-style] .role-pill { color: var(--theme-muted); border-color: var(--theme-border); }
+    .role-pill i { width: 13px; height: 13px; border-radius: 3px; background: var(--role-color, var(--page-accent)); border: 1px solid #0005; }
+    .lower-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; margin-top: 18px; }
+    .data-card, .note-card { padding: 20px 22px; }
+    .data-card h2, .note-card h2 { margin: 0 0 10px; font-size: 1.05rem; }
+    table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+    th, td { text-align: left; padding: 9px 7px; border-bottom: 1px solid var(--page-line); }
+    th { color: var(--page-muted); }
+    .note-card p, .note-card li { color: var(--page-muted); font-size: .87rem; line-height: 1.5; }
+    .note-card ul { padding-left: 20px; margin-bottom: 0; }
+    details { margin-top: 20px; }
+    summary { cursor: pointer; font-weight: 700; }
+    code { overflow-wrap: anywhere; }
+    .theme-values { max-height: 380px; overflow: auto; padding: 14px; border: 1px solid var(--page-line); border-radius: 8px; background: var(--page-card); color: var(--page-ink); font-size: .78rem; }
+    .theme-values code { overflow-wrap: normal; }
+    #status { margin: 10px 0 0; min-height: 1.25em; color: var(--page-muted); font-size: .83rem; }
+    @media (max-width: 1040px) { .chart-grid, .lower-grid { grid-template-columns: 1fr; } .chart-host { overflow-x: auto; } }
+    @media (max-width: 720px) { .metrics { grid-template-columns: 1fr; } .masthead, .control-head { display: block; } .badge { margin-top: 13px; } }
+  </style>
+</head>
+<body>
+  <main id="app" class="app" data-host="on" data-contrast="__INITIAL_CONTRAST__">
+    <div class="shell">
+      <header class="masthead">
+        <div><p class="eyebrow">Operations intelligence / design review</p><h1>PROTO THEME</h1>
+          <p class="subtitle">One Bokeh document, four chart views, and host CSS styling you can switch on or off.</p>
+          <p><a href="built-in-themes.html">Compare the built-in theme families</a> · <a href="caliber-host.html">See Caliber with page values</a></p></div>
+        <span class="badge">Bokeh 4.0 behavior prototype</span>
+      </header>
+
+      <section class="control-panel" aria-labelledby="appearance-heading">
+        <div class="control-head"><div><h2 id="appearance-heading">Appearance controls</h2><p>Use Tab to reach each control. The chart toolbar also supports keyboard focus.</p></div><span class="badge">Viewer choices</span></div>
+        <div class="controls">
+          <label class="field" for="scheme">Document appearance
+            <select id="scheme"><option value="auto">Automatic (system)</option><option value="light">Light</option><option value="dark">Dark</option></select>
+          </label>
+          <label class="check" for="contrast"><input id="contrast" type="checkbox" __CONTRAST_CHECKED__>Higher contrast</label>
+          <label class="check" for="host"><input id="host" type="checkbox" checked>Use host styling</label>
+          <label class="field" for="observed-color">Observed host CSS color
+            <input id="observed-color" type="color" value="#087c95">
+          </label>
+          <button id="reset-color" type="button">Reset CSS color</button>
+          <label class="field" for="card-style">Risk chart host style
+            <select id="card-style"><option value="inherit">Inherit page</option><option value="plum">Plum card</option><option value="slate">Slate card</option></select>
+          </label>
+        </div>
+        <div class="scope"><strong>Scope:</strong> The document selects the appearance for all four plots. Each heatmap keeps its data palette. The risk card can use its own host CSS tokens.</div>
+        <p id="status" role="status" aria-live="polite">Loading Bokeh views…</p>
+      </section>
+
+      <section class="metrics" aria-label="Operations summary">
+        <article class="metric"><span class="label">Units processed</span><strong>104k</strong><small>Latest month · 4% above last month</small></article>
+        <article class="metric"><span class="label">Forecast</span><strong>107k</strong><small>Latest month · 3k above observed</small></article>
+        <article class="metric"><span class="label">Service target</span><strong>95k</strong><small>Fixed explicit line in the trend plot</small></article>
+      </section>
+
+      <div class="section-heading"><h2>Demand and throughput</h2><p>Shared document data, separate plot views</p></div>
+      <div class="chart-grid">
+        <section class="chart-card" aria-label="Monthly throughput plot"><div class="chart-heading"><div><h3>Throughput trend</h3><p>Observed, forecast, and explicit target</p></div></div><div class="chart-host">__TREND__</div></section>
+        <section class="chart-card" aria-label="Last six months bar plot"><div class="chart-heading"><div><h3>Month comparison</h3><p>Two host series roles</p></div></div><div class="chart-host">__BARS__</div></section>
+      </div>
+
+      <div class="section-heading"><h2>Station health</h2><p>Same mapper class, explicit palettes and matching color bars</p></div>
+      <div class="chart-grid">
+        <section class="chart-card" aria-label="Equipment load heatmap"><div class="chart-heading"><div><h3>Equipment load</h3><p><code>LinearColorMapper(palette=Viridis5)</code></p></div></div><div class="chart-host">__LOAD__</div><div class="role-pills" aria-label="Load palette"><span class="role-pill"><i id="load-low"></i>Low load</span><span class="role-pill"><i id="load-high"></i>High load</span></div></section>
+        <section id="risk-card" class="chart-card" aria-label="Service risk heatmap"><div class="chart-heading"><div><h3>Service risk</h3><p><code>LinearColorMapper(palette=RdBu5)</code></p></div></div><div class="chart-host">__RISK__</div><div class="role-pills" aria-label="Risk palette"><span class="role-pill"><i id="risk-low"></i>Low risk</span><span class="role-pill"><i id="risk-high"></i>High risk</span></div></section>
+      </div>
+
+      <div class="lower-grid">
+        <section class="data-card" aria-labelledby="recent-heading"><h2 id="recent-heading">Recent monthly data</h2><table><thead><tr><th>Month</th><th>Observed</th><th>Forecast</th><th>Target</th></tr></thead><tbody><tr><td>10</td><td>96k</td><td>97k</td><td>95k</td></tr><tr><td>11</td><td>100k</td><td>101k</td><td>95k</td></tr><tr><td>12</td><td>104k</td><td>107k</td><td>95k</td></tr></tbody></table></section>
+        <aside class="note-card"><h2>What to inspect</h2><ul><li>Switch Light and Dark. Both heatmaps keep their chosen data colors.</li><li>Turn on higher contrast to change the labels and chart furniture.</li><li>Edit the observed CSS color. Both series views change without editing their models.</li><li>Set a local risk card style. Only that view follows its local CSS roles.</li><li>The magenta target line keeps its authored model color.</li></ul></aside>
+      </div>
+      <details><summary>Prototype API</summary><p><code>Theme(json={"variants": {"light": …, "dark": …, "light-high": {"extends": "light", …}, "dark-high": {"extends": "dark", …}}})</code> travels with the document. The browser selects the scheme and contrast for all four charts. Python reads this theme's standard light values. The page opts in to CSS tokens per mount through <code>embed(plots, theme=theme, host_theme={"variables": …})</code>.</p></details>
+      <details><summary>Inspect current Bokeh theme values (JSON)</summary><p>The <code>light-high</code> and <code>dark-high</code> variants use <code>extends</code> to inherit the corresponding ordinary variant. Each heatmap supplies its palette directly to its mapper.</p><pre class="theme-values"><code id="theme-definition"></code></pre></details>
+    </div>
+  </main>
+  __EMBED_SCRIPT__
+  <script>
+    (async () => {
+      const app = document.getElementById("app")
+      const scheme = document.getElementById("scheme")
+      const contrast = document.getElementById("contrast")
+      const host = document.getElementById("host")
+      const observedColor = document.getElementById("observed-color")
+      const resetColor = document.getElementById("reset-color")
+      const cardStyle = document.getElementById("card-style")
+      const riskCard = document.getElementById("risk-card")
+      const status = document.getElementById("status")
+      try {
+        const target = document.querySelector('[data-bokeh-root="trend"]')
+        const mount = await Bokeh.when_mounted(target)
+        await mount.ready
+        const doc = mount.document
+
+        function showPalette(name, lowId, highId) {
+          const palette = doc.get_model_by_name(name).palette
+          document.getElementById(lowId).style.setProperty("--role-color", palette[0])
+          document.getElementById(highId).style.setProperty("--role-color", palette[palette.length - 1])
+        }
+        showPalette("load-palette", "load-low", "load-high")
+        showPalette("risk-palette", "risk-low", "risk-high")
+
+        function update() {
+          document.getElementById("theme-definition").textContent = JSON.stringify(doc.theme.json, null, 2)
+          if (scheme.value == "auto") app.removeAttribute("data-scheme")
+          else app.dataset.scheme = scheme.value
+          app.dataset.contrast = contrast.checked ? "on" : "off"
+          app.dataset.host = host.checked ? "on" : "off"
+          if (cardStyle.value == "inherit") riskCard.removeAttribute("data-card-style")
+          else riskCard.dataset.cardStyle = cardStyle.value
+          doc.set_appearance({
+            color_scheme: scheme.value == "auto" ? undefined : scheme.value,
+            contrast: contrast.checked ? "high" : "normal",
+          })
+          mount.refresh_host_theme()
+          const effective = doc.appearance.color_scheme
+          status.textContent = `One document · ${effective} variant · ${contrast.checked ? "higher contrast" : "standard contrast"} · ${host.checked ? "host roles on" : "host roles off"} · risk card: ${cardStyle.value}`
+        }
+
+        function resetObservedColor() {
+          app.style.removeProperty("--user-observed")
+          update()
+          observedColor.value = getComputedStyle(app).getPropertyValue("--page-observed").trim()
+        }
+
+        for (const control of [host, cardStyle]) control.addEventListener("change", update)
+        for (const control of [scheme, contrast]) control.addEventListener("change", resetObservedColor)
+        observedColor.addEventListener("input", () => {
+          app.style.setProperty("--user-observed", observedColor.value)
+          mount.refresh_host_theme()
+        })
+        resetColor.addEventListener("click", resetObservedColor)
+        matchMedia("(prefers-color-scheme: dark)").addEventListener("change", update)
+        resetObservedColor()
+      } catch (error) {
+        status.textContent = `Could not mount the Bokeh document: ${error}`
+        console.error(error)
+      }
+    })()
+  </script>
+</body>
+</html>
