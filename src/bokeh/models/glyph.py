@@ -27,6 +27,8 @@ log = logging.getLogger(__name__)
 # Imports
 #-----------------------------------------------------------------------------
 
+from typing import TYPE_CHECKING
+
 from ..core.has_props import HasProps, abstract
 from ..core.property.container import List
 from ..core.property.instance import Instance
@@ -35,6 +37,9 @@ from ..core.property.override import Override
 from ..model import Model
 from .coordinates import PlotMapping, PolarMapping
 from .graphics import PathPlacement
+
+if TYPE_CHECKING:
+    from .sources import IndexedDataSource
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -65,8 +70,15 @@ class Glyph(Model):
 
     '''
 
+
     def coordinate_error(self, mapping: PlotMapping) -> str | None:
         return None if mapping.is_separable else f"{type(self).__name__} is not supported by {type(mapping).__name__}"
+
+
+    @classmethod
+    def check_source(cls, source: IndexedDataSource) -> None:
+        ''' Raise an error if the source is incompatible with this glyph. '''
+
 
 @abstract
 class XYGlyph(Glyph):

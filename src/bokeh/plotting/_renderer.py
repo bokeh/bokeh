@@ -25,7 +25,6 @@ import numpy as np
 
 from ..core.property.dataspec import ColorSpec, DashPattern, DashPatternSpec
 from ..models.renderers import GlyphRenderer
-from ..models.renderers.glyph_renderer import glyph_source_error
 from ..models.sources import (
     ColumnDataSource,
     GeometryDataSource,
@@ -94,8 +93,7 @@ def create_renderer(glyphclass: type[Glyph], plot: Plot, *, implicit_source: Ind
 
     renderer_kws = _pop_renderer_args(kwargs, implicit_source=implicit_source)
     source = renderer_kws['data_source']
-    if message := glyph_source_error(glyphclass, source):
-        raise ValueError(message)
+    glyphclass.check_source(source)
 
     # handle the main glyph, need to process literals
     glyph_visuals = pop_visuals(glyphclass, kwargs)

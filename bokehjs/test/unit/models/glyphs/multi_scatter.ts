@@ -1,8 +1,13 @@
-import {expect} from "#framework/assertions"
+import {expect, expect_instanceof} from "#framework/assertions"
+
+import {display} from "#framework/layouts"
+import {XYPlot} from "@bokehjs/models/plots/xy_plot"
+import {GlyphRenderer} from "@bokehjs/models/renderers/glyph_renderer"
+import {ColumnDataSource} from "@bokehjs/models/sources/column_data_source"
 
 import {create_glyph_view} from "./_util"
 import type {HitTestRect} from "@bokehjs/core/geometry"
-import {MultiScatter} from "@bokehjs/models/glyphs/multi_scatter"
+import {MultiScatter, MultiScatterView} from "@bokehjs/models/glyphs/multi_scatter"
 
 const {abs} = Math
 
@@ -54,9 +59,15 @@ describe("MultiScatter", () => {
   })
 
   it("projects grouped coordinates without changing source data", async () => {
-    const view = await create_glyph_view(MultiScatter.create(), {xs: [[1, 2], []], ys: [[1, 2], []]})
-    const project = view as unknown as {_project_data(): void}
-    project._project_data()
+    class ProjectedPlot extends XYPlot {
+      override use_map = true
+    }
+    const source = ColumnDataSource.create({data: {xs: [[1, 2], []], ys: [[1, 2], []]}})
+    const renderer = GlyphRenderer.create({glyph: MultiScatter.create(), data_source: source})
+    const plot = ProjectedPlot.create({width: 200, height: 200, renderers: [renderer]})
+    const {view: plot_view} = await display(plot)
+    const view = plot_view.owner.get_one(renderer).glyph
+    expect_instanceof(view, MultiScatterView)
     expect(abs(view.xs.get(0)[0] - 111319.490793) < 0.01).to.be.true
     expect(abs(view.ys.get(0)[0] - 111325.142866) < 0.01).to.be.true
     expect(view.xs.get(1).length).to.be.equal(0)
