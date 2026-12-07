@@ -785,8 +785,8 @@ export class HoverToolView extends InspectToolView {
 
     const rows = []
     for (const [label, value] of tooltips) {
-      const swatch_match = value.match(SWATCH_RE)
-      const color_match = value.match(COLOR_RE)
+      const swatch_match = SWATCH_RE.exec(value)
+      const color_match = COLOR_RE.exec(value)
 
       const value_el = (() => {
         if (swatch_match == null && color_match == null) {

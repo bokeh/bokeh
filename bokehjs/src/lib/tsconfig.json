@@ -15,5 +15,5 @@
     "tsBuildInfoFile": "../../build/js/bokehjs.tsbuildinfo"
   },
   "extends": "../../tsconfig.base",
-  "include": ["./**/*.ts", "../../build/dts"]
+  "include": ["./**/*.ts", "./**/*.tsx", "../../build/dts"]
 }
