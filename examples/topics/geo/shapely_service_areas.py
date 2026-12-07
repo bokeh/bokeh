@@ -48,7 +48,7 @@ p = figure(width=760, height=620, match_aspect=True,
            title="Delivery service areas · Shapely buffers minus exclusions",
            tools=["pan", "wheel_zoom", *selection_tools, "reset"], active_drag=selection_tools[0])
 
-p.geometry([exclusions], fill_color="#dfe5e8", line_color="#8797a1", fill_alpha=0.8,
+p.geometry(exclusions, fill_color="#dfe5e8", line_color="#8797a1", fill_alpha=0.8,
            hatch_pattern="/", hatch_color="#8797a1", hatch_alpha=0.4,
            legend_label="Excluded corridor and protected sites")
 

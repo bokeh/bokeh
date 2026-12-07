@@ -5,7 +5,7 @@ eclipse across the United States. This example demonstrates using a
 .. bokeh-example-metadata::
     :title: Solar eclipse path
     :keywords: colorbar, label, map, geometry
-    :apis: bokeh.plotting.figure.geometry, bokeh.models.GeometryDataSource, bokeh.models.mappers.LinearColorMapper, bokeh.models.ColorBar
+    :apis: bokeh.plotting.figure.geometry, bokeh.transform.linear_cmap, bokeh.models.ColorBar
     :sampledata: us_states
     :refs: :ref:`ug_basic_annotations_color_bars`
     :gallery: A plot of US states overlaid with a trajectory marking the path of the August 2017 solar eclipse.
@@ -13,14 +13,13 @@ eclipse across the United States. This example demonstrates using a
 .. _Google search interest data: https://www.reddit.com/r/dataisbeautiful/comments/6qnkg0/google_search_interest_follows_the_path_of_the/
 
 '''
-from os.path import dirname, join, realpath
+from pathlib import Path
 
 import pandas as pd
 import shapefile as shp
 
 from bokeh.models import (
     BoxSelectTool,
-    GeometryDataSource,
     HoverTool,
     Label,
     LassoSelectTool,
@@ -30,16 +29,15 @@ from bokeh.plotting import figure, show
 from bokeh.sampledata.us_states import records
 from bokeh.transform import linear_cmap
 
-ROOT = dirname(realpath(__file__))
+data_dir = Path(__file__).resolve().with_name("eclipse_data")
 
-states = pd.DataFrame(records()).set_index("code")
-states.drop(["AK", "HI"], inplace=True)
+trends = pd.read_csv(data_dir / "trends.csv", index_col="Region")["solar eclipse"]
+states = [
+    dict(geometry=state["geometry"], name=state["name"], trend=trends[state["name"]])
+    for state in records() if state["code"] not in {"AK", "HI"}
+]
 
-trends = pd.read_csv(join(ROOT, "eclipse_data/trends.csv"))
-
-df = states.merge(trends, left_on="name", right_on="Region")
-
-totality_path = shp.Reader(join(ROOT, "eclipse_data/upath17")).shapes()[0]
+totality_path = shp.Reader(data_dir / "upath17").shapes()[0]
 
 p = figure(
     width=1000, height=600, background_fill_color="#333344",
@@ -53,13 +51,8 @@ p.title.align = "center"
 p.title.text_font_size = "21px"
 p.title.text_color = "#333344"
 
-source = GeometryDataSource(geometries=df["geometry"], data=dict(
-    name=df["name"],
-    trend=df["solar eclipse"],
-))
-
 us = p.geometry(
-    source=source,
+    states,
     fill_color=linear_cmap("trend", palette="TolYlOrBr5", low=0, high=100),
     line_color="#333344", line_width=1,
 )

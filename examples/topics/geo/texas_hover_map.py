@@ -11,24 +11,18 @@ demonstrates using a ``LogColorMapper`` and hover tool.
     :gallery: A color-mapped map plot based on Texas unemployment rate per county, colormapped using the Viridis palette.
 
 '''
-from bokeh.models import GeometryDataSource, LogColorMapper
-from bokeh.palettes import Viridis6 as palette
+from bokeh.core.properties import field
+from bokeh.models import LogColorMapper
+from bokeh.palettes import Viridis6
 from bokeh.plotting import figure, show
-from bokeh.sampledata.unemployment import data as unemployment
+from bokeh.sampledata.unemployment import by_fips as unemployment
 from bokeh.sampledata.us_counties import records
 
-palette = tuple(reversed(palette))
-
-counties = records(state="TX")
-
-county_names = [county['name'] for county in counties]
-county_rates = [unemployment[(int(county["state_fips"]), int(county["county_fips"]))] for county in counties]
-color_mapper = LogColorMapper(palette=palette)
-
-source = GeometryDataSource(geometries=[county["geometry"] for county in counties], data=dict(
-    name=county_names,
-    rate=county_rates,
-))
+counties = [
+    dict(geometry=county["geometry"], name=county["name"], rate=unemployment[county["fips"]])
+    for county in records(state="TX")
+]
+color_mapper = LogColorMapper(palette=Viridis6[::-1])
 
 TOOLS = "pan,wheel_zoom,tap,box_select,lasso_select,reset,hover,save"
 
@@ -41,8 +35,7 @@ p = figure(
 p.grids.grid_line_color = None
 p.hover.point_policy = "follow_mouse"
 
-p.geometry(source=source,
-           fill_color={'field': 'rate', 'transform': color_mapper},
+p.geometry(counties, fill_color=field("rate", color_mapper),
            fill_alpha=0.7, line_color="white", line_width=0.5)
 
 show(p)
