@@ -42,7 +42,7 @@ export class HTMLLabelView extends TextAnnotationView {
     const {angle, angle_units} = this.model
     const rotation = compute_angle(angle, angle_units)
 
-    const panel = this.layout != null ? this.layout : this.plot_view.frame
+    const panel = this.layout ?? this.plot_view.frame
 
     const xscale = this.coordinates.x_scale
     const yscale = this.coordinates.y_scale

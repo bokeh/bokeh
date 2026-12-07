@@ -120,14 +120,12 @@ describe("Legend annotation", () => {
       const y1 = random.floats(10)
       const y2 = random.floats(10)
 
-      if (glyphs == null) {
-        glyphs = [
-          {type: "circle", x, y: y0, options: {fill_color: "red"}},
-          {type: "circle", x, y: y1, options: {fill_color: "blue"}},
-          {type: "line", x, y: y1, options: {line_color: "orange"}},
-          {type: "circle", x, y: y2, options: {fill_color: "green"}},
-        ]
-      }
+      glyphs ??= [
+        {type: "circle", x, y: y0, options: {fill_color: "red"}},
+        {type: "circle", x, y: y1, options: {fill_color: "blue"}},
+        {type: "line", x, y: y1, options: {line_color: "orange"}},
+        {type: "circle", x, y: y2, options: {fill_color: "green"}},
+      ]
 
       const gls = glyphs.map(({x, y, type, options}) => {
         if (type == "line") {
@@ -137,13 +135,11 @@ describe("Legend annotation", () => {
         }
       })
 
-      if (legend_items == null) {
-        legend_items = [
-          {label: "#0", renderers: [0]},
-          {label: "#1", renderers: [1, 2]},
-          {label: "#2", renderers: [3]},
-        ]
-      }
+      legend_items ??= [
+        {label: "#0", renderers: [0]},
+        {label: "#1", renderers: [1, 2]},
+        {label: "#2", renderers: [3]},
+      ]
 
       const items = legend_items.map(({label, renderers, visible}) => {
         return LegendItem.create({label, renderers: renderers.map(r => gls[r]), visible})

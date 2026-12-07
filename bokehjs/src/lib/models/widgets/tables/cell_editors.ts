@@ -110,7 +110,7 @@ export abstract class CellEditorView extends DOMComponentView {
 
   loadValue(item: Item): void {
     const value = item[this.args.column.field]
-    this.defaultValue = value != null ? value : this.emptyValue
+    this.defaultValue = value ?? this.emptyValue
     this.setValue(this.defaultValue)
   }
 

@@ -33,7 +33,7 @@ import Sortable from "sortablejs"
 const {abs, ceil, max, min} = Math
 
 // Explicitly attach it to the window so SlickGrid can see it
-if (typeof window != "undefined") {
+if (typeof window !== "undefined") {
   (window as any).Sortable = Sortable
 }
 
@@ -118,7 +118,7 @@ export class TableDataProvider implements Partial<SlickDataView<Item>> {
   }
 
   slice(start: number, end: number | null, step: number = 1): Item[] {
-    end = end ?? this.getLength()
+    end ??= this.getLength()
     return range(start, end, step).map((i) => this.getItem(i))
   }
 
@@ -507,7 +507,8 @@ export class DataTableView extends WidgetView {
   }
 
   private _is_grid_initialized(): boolean {
-    return typeof this.grid !== "undefined"
+    // `grid` is assigned in `render()`, which its type doesn't reflect
+    return (this.grid as SlickGrid<Item> | undefined) !== undefined
   }
 
   private _calculate_width(): void {

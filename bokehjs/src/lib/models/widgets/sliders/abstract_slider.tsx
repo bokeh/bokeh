@@ -323,7 +323,7 @@ export abstract class AbstractSliderView<T> extends OrientedControlView {
   protected step_offset(factor: number): number {
     const {span, step} = this.meta
     // sliders without step use a fraction of span
-    const computed_step = step == null ? this.values.default_step*span : step
+    const computed_step = step ?? this.values.default_step*span
     return factor*computed_step
   }
 

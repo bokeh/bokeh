@@ -185,21 +185,15 @@ export abstract class BaseLineGL extends BaseGLGlyph {
     this._dash_tex = []
 
     if (this._is_dashed) {
-      if (this._dash_offset == null) {
-        this._dash_offset = new Float32Buffer(this.regl_wrapper)
-      }
+      this._dash_offset ??= new Float32Buffer(this.regl_wrapper)
       this._dash_offset.set_from_prop(line_visuals.line_dash_offset)
 
       const n = dash_count
 
-      if (this._dash_tex_info == null) {
-        this._dash_tex_info = new Float32Buffer(this.regl_wrapper, 4)
-      }
+      this._dash_tex_info ??= new Float32Buffer(this.regl_wrapper, 4)
       const dash_tex_info = this._dash_tex_info.get_sized_array(4*n)
 
-      if (this._dash_scale == null) {
-        this._dash_scale = new Float32Buffer(this.regl_wrapper)
-      }
+      this._dash_scale ??= new Float32Buffer(this.regl_wrapper)
       const dash_scale = this._dash_scale.get_sized_array(n)
 
       for (let i = 0; i < n; i++) {

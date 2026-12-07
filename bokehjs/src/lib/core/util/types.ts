@@ -5,20 +5,7 @@
  * Underscore may be freely distributed under the MIT license.
  */
 
-import type {Arrayable, TypedArray, Dict} from "../types"
-
-export function is_undefined(obj: unknown): obj is undefined {
-  return typeof obj === "undefined"
-}
-
-export function is_defined<T>(obj: T): obj is (T extends undefined ? never : T) {
-  return typeof obj !== "undefined"
-}
-
-// XXX: use only to work around strict conditional expressions
-export function is_nullish(obj: unknown): obj is null | undefined {
-  return obj == null
-}
+import type {Arrayable, TypedArray, Dict, PlainObject} from "../types"
 
 export function isBoolean(obj: unknown): obj is boolean {
   return obj === true || obj === false || typeof obj === "boolean" || obj instanceof Boolean
@@ -47,7 +34,7 @@ export function isPrimitive(obj: unknown): obj is Primitive {
 }
 
 export function isFunction(obj: unknown): obj is Function {
-  return typeof obj == "function" || obj instanceof Function
+  return typeof obj === "function" || obj instanceof Function
 }
 
 export function isArray<T>(obj: unknown): obj is T[] {
@@ -87,11 +74,11 @@ export function isObject(obj: unknown): obj is object {
   return tp === "function" || tp === "object" && !!obj
 }
 
-export function isBasicObject<T>(obj: unknown): obj is {[key: string]: T} {
-  return isObject(obj) && is_nullish(obj.constructor)
+export function isBasicObject<T>(obj: unknown): obj is PlainObject<T> {
+  return isObject(obj) && Object.getPrototypeOf(obj) == null
 }
 
-export function isPlainObject<T>(obj: unknown): obj is {[key: string]: T} {
+export function isPlainObject<T>(obj: unknown): obj is PlainObject<T> {
   if (!isObject(obj)) {
     return false
   }

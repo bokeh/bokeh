@@ -528,9 +528,7 @@ export abstract class LayoutDOMView extends PaneView {
           const sizing = layout_parent.box_sizing()
           width_policy = sizing.width_policy
           height_policy = sizing.height_policy
-          if (aspect_ratio == null) {
-            aspect_ratio = sizing.aspect_ratio
-          }
+          aspect_ratio ??= sizing.aspect_ratio
         }
       } else if (sizing_mode == "fixed") {
         width_policy = height_policy = "fixed"
@@ -541,9 +539,7 @@ export abstract class LayoutDOMView extends PaneView {
       } else if (sizing_mode == "stretch_height") {
         height_policy = "max"
       } else {
-        if (aspect_ratio == null) {
-          aspect_ratio = "auto"
-        }
+        aspect_ratio ??= "auto"
 
         switch (sizing_mode) {
           case "scale_width":

@@ -82,9 +82,9 @@ export function slice(ind: number | Slice, length: number): [number, number, num
     stop  = ind + 1
     step  = 1
   } else {
-    start = ind.start != null ? ind.start : 0
-    stop  = ind.stop  != null ? ind.stop  : length
-    step  = ind.step  != null ? ind.step  : 1
+    start = ind.start ?? 0
+    stop  = ind.stop ?? length
+    step  = ind.step ?? 1
   }
 
   return [start, stop, step]

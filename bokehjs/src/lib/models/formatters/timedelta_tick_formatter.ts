@@ -2,7 +2,7 @@ import {ContextWhich, Location, TimedeltaResolutionType} from "core/enums"
 import type * as p from "core/properties"
 import {assert} from "core/util/assert"
 import {sprintf} from "core/util/templating"
-import {isString, isArray, isBoolean, is_undefined} from "core/util/types"
+import {isString, isArray, isBoolean} from "core/util/types"
 import type {Arrayable} from "core/types"
 import {TickFormatter} from "models/formatters/tick_formatter"
 import {ONE_DAY, ONE_HOUR, ONE_MICRO, ONE_MILLI, ONE_MINUTE, ONE_NANO, ONE_SECOND} from "models/tickers/util"
@@ -114,11 +114,11 @@ export function _ns(t: number, factor_next: number | null): string {
 }
 
 function _str_tick_value(v: number, factor_next: number | null) {
-  return factor_next !== null? sprintf(`%0${`${factor_next-1}`.length}d`, v) : String(v)
+  return factor_next != null ? sprintf(`%0${`${factor_next-1}`.length}d`, v) : String(v)
 }
 
 function _calc_tick_value(t: number, factor_transform: number, factor_next: number | null) {
-  if (factor_next !== null) {
+  if (factor_next != null) {
     return _time_since_last_next(t, factor_transform, factor_next)
   } else {
     return _time_total(t, factor_transform)
@@ -200,7 +200,7 @@ export class TimedeltaTickFormatter extends TickFormatter {
 
     const span = abs(ticks[ticks.length-1] - ticks[0])/1000.0
     const r = span / (ticks.length - 1)
-    const resolution = is_undefined(_resolution) ? _get_resolution(r, span) : _resolution
+    const resolution = _resolution ?? _get_resolution(r, span)
 
     let base_labels: string[] = []
     for (const tick of ticks) {

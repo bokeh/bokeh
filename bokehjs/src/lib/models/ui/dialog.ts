@@ -430,9 +430,7 @@ export class DialogView extends UIElementView {
       if (!this._collapsed) {
         this._minimize(false)
         this._maximize(false)
-        if (this._normal_bbox == null) {
-          this._normal_bbox = bounding_box(this.el)
-        }
+        this._normal_bbox ??= bounding_box(this.el)
         const {left, top, width} = this._normal_bbox
         return {left, top, width, height: "max-content"}
       } else {
@@ -460,9 +458,7 @@ export class DialogView extends UIElementView {
         this._pin(false)
         this._collapse(false)
         this._maximize(false)
-        if (this._normal_bbox == null) {
-          this._normal_bbox = bounding_box(this.el)
-        }
+        this._normal_bbox ??= bounding_box(this.el)
         return {width: "auto", height: "max-content"}
       } else {
         const {_normal_bbox} = this
@@ -491,9 +487,7 @@ export class DialogView extends UIElementView {
       if (!this._maximized) {
         this._collapse(false)
         this._minimize(false)
-        if (this._normal_bbox == null) {
-          this._normal_bbox = bounding_box(this.el)
-        }
+        this._normal_bbox ??= bounding_box(this.el)
         return {left: 0, top: 0, width: "100%", height: "100%"}
       } else {
         const {_normal_bbox} = this

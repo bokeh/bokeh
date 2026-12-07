@@ -24,7 +24,7 @@ export class LabelSetView extends DataAnnotationView {
 
   map_data(): void {
     const {x_scale, y_scale} = this.coordinates
-    const panel = this.layout != null ? this.layout : this.plot_view.frame
+    const panel = this.layout ?? this.plot_view.frame
 
     this.sx = (() => {
       switch (this.model.x_units) {
