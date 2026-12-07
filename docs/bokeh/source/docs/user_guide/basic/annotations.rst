@@ -260,8 +260,9 @@ Labels at line ends
 ~~~~~~~~~~~~~~~~~~~
 
 The ``at`` and ``rows`` options select host anchors and source rows. Multi-line,
-segment, arc, and Bézier paths accept named endpoints, fractions of mapped path
-length, lists of fractions, and a source field containing a list per row.
+segment, arc, Bézier, wedge, and annular wedge paths accept named endpoints,
+fractions of mapped path length, lists of fractions, and a source field
+containing a list per row. Wedge placements follow the outer circular boundary.
 Persistent labels reserve space at the targeted frame side. Set
 ``avoid_overlap=True`` to move colliding boxes from the same GlyphAxisLabel along
 that edge. A label with no free position is hidden. The projected coordinate

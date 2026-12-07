@@ -49,11 +49,10 @@ from ..filters import AllIndices
 from ..glyph import ConnectedXYGlyph, Glyph, SupportsPathMarking, XYGlyph
 from ..glyphs import (
     AnnularWedge,
-    Arc,
     Bezier,
     HBar,
-    LRTBGlyph,
     Line,
+    LRTBGlyph,
     MultiLine,
     Segment,
     VBar,
@@ -112,6 +111,10 @@ def _normalize_at(at: Any, operation: str) -> _AtSpec:
     if isinstance(at, (int, float)) and not isinstance(at, bool):
         return _AtSpec(at, _AtKind.FRACTION)
     return _AtSpec(at, _AtKind.OTHER)
+
+
+def _supports_fractional_anchor(glyph: Glyph) -> bool:
+    return isinstance(glyph, (SupportsPathMarking, Wedge, AnnularWedge))
 
 
 #-----------------------------------------------------------------------------
@@ -300,7 +303,7 @@ class GlyphRenderer(DataRenderer):
             kwargs.setdefault("at", "end")
         at = kwargs.get("at", "auto")
         at_spec = _normalize_at(at, "axis label")
-        if at_spec.kind in (_AtKind.FRACTION, _AtKind.SEQUENCE, _AtKind.FIELD) and not isinstance(glyph, SupportsPathMarking):
+        if at_spec.kind in (_AtKind.FRACTION, _AtKind.SEQUENCE, _AtKind.FIELD) and not _supports_fractional_anchor(glyph):
             raise ValueError(f"add_axis_labels() does not support at={at!r} for {type(glyph).__name__}.")
         if isinstance(glyph, Line) and at_spec.kind == _AtKind.FIELD:
             raise ValueError("Line axis labels require a fixed path placement, not a source field")
@@ -325,10 +328,10 @@ class GlyphRenderer(DataRenderer):
         allowed: tuple[str, ...] = ("auto", "middle", *Anchor) if isinstance(glyph, LRTBGlyph) else (
             "auto", "middle", "center", "center_center",
         )
-        if isinstance(glyph, (HBar, VBar, MultiLine, Segment, Bezier, Arc, Wedge, AnnularWedge)):
+        path = _supports_fractional_anchor(glyph)
+        if isinstance(glyph, (HBar, VBar)) or path:
             allowed += ("start", "end")
 
-        path = isinstance(glyph, (SupportsPathMarking, Wedge, AnnularWedge))
         if isinstance(at, (Field, Expr)):
             if not path:
                 raise ValueError(f"{operation}() does not support at={at!r} for {glyph_name}.")

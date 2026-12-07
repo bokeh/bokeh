@@ -984,7 +984,7 @@ export class GlyphRenderer<
     }
     const vectorized = isArrayable(at) || isField(at)
     if (vectorized) {
-      if (!supports_path_marking(glyph) || glyph instanceof Line && isField(at)) {
+      if (attachment_anchor(glyph, 0.5) == null || glyph instanceof Line && isField(at)) {
         throw new Error(`add_axis_labels() does not support at=${at} for ${glyph.type}`)
       }
     } else if (!AttachmentAnchor.valid(at) || attachment_anchor(glyph, at) == null) {

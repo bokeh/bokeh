@@ -6224,7 +6224,10 @@
     __extends__: "GlyphAttachment",
     rows: null,
     visible: true,
-    at: "auto",
+    at: {
+      type: "value",
+      value: "auto",
+    },
   },
   AxisLabelProps: {
     __extends__: "ScalarTextProps",
@@ -6243,15 +6246,6 @@
     padding: 3,
     background_fill_color: "white",
     background_fill_alpha: 1.0,
-  },
-  RowAttachment: {
-    __extends__: "GlyphAttachment",
-    rows: null,
-    visible: true,
-    at: {
-      type: "value",
-      value: "auto",
-    },
   },
   CrosshairAxisLabel: {
     __extends__: [

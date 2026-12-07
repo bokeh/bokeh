@@ -8,7 +8,7 @@ import {AxisLabelController} from "@bokehjs/models/renderers/axis_label"
 import {ScatterMarking} from "@bokehjs/models/graphics/scatter_marking"
 import {MenuItem} from "@bokehjs/models/ui/menus"
 
-const {abs, round} = Math
+const {abs, PI, round} = Math
 
 function labels(plot: HTMLElement): HTMLDivElement[] {
   return [...plot.querySelectorAll<HTMLDivElement>("[data-axis-label-anchor]")]
@@ -49,12 +49,16 @@ describe("Axis labels", () => {
   })
 
   it("resolves source-backed colors for each attached label", async () => {
-    const source = ColumnDataSource.create({data: {
-      xs: [[0, 3], [0, 3]], ys: [[1, 1], [3, 3]], name: ["A", "B"],
-      color: ["#3573a3", "#c45f53"],
-    }})
-    const plot = fig([360, 260], {x_range: Range1d.create({start: 0, end: 4}),
-                                  y_range: Range1d.create({start: 0, end: 4})})
+    const source = ColumnDataSource.create({
+      data: {
+        xs: [[0, 3], [0, 3]], ys: [[1, 1], [3, 3]], name: ["A", "B"],
+        color: ["#3573a3", "#c45f53"],
+      },
+    })
+    const plot = fig([360, 260], {
+      x_range: Range1d.create({start: 0, end: 4}),
+      y_range: Range1d.create({start: 0, end: 4}),
+    })
     const paths = plot.multi_line({field: "xs"}, {field: "ys"}, {source, line_color: {field: "color"}})
     paths.add_axis_labels({at: "end", side: "right", template: "@name", color: {field: "color"}})
     const {view} = await display(plot)
@@ -70,11 +74,15 @@ describe("Axis labels", () => {
   })
 
   it("falls back to text_color when color is absent or a field value is null", async () => {
-    const source = ColumnDataSource.create({data: {
-      xs: [[0, 3], [0, 3]], ys: [[1, 1], [3, 3]], color: [null, "#3573a3"],
-    }})
-    const plot = fig([360, 260], {x_range: Range1d.create({start: 0, end: 4}),
-                                  y_range: Range1d.create({start: 0, end: 4})})
+    const source = ColumnDataSource.create({
+      data: {
+        xs: [[0, 3], [0, 3]], ys: [[1, 1], [3, 3]], color: [null, "#3573a3"],
+      },
+    })
+    const plot = fig([360, 260], {
+      x_range: Range1d.create({start: 0, end: 4}),
+      y_range: Range1d.create({start: 0, end: 4}),
+    })
     const paths = plot.multi_line({field: "xs"}, {field: "ys"}, {source})
     const label = paths.add_axis_labels({at: "end", side: "right", template: "constant", text_color: "#c45f53"})
     const {view} = await display(plot)
@@ -93,16 +101,20 @@ describe("Axis labels", () => {
   })
 
   it("renders field and formatted values at projected path ends and updates with data", async () => {
-    const source = ColumnDataSource.create({data: {
-      xs: [[0, 3], [0, 3]], ys: [[1, 2], [1, 2.1]], series: ["North", "South"],
-      "series name": ["Northern", "Southern"],
-    }})
+    const source = ColumnDataSource.create({
+      data: {
+        xs: [[0, 3], [0, 3]], ys: [[1, 2], [1, 2.1]], series: ["North", "South"],
+        "series name": ["Northern", "Southern"],
+      },
+    })
     const plot = fig([360, 260], {
       x_range: Range1d.create({start: 0, end: 4}), y_range: Range1d.create({start: 0, end: 4}),
     })
     const paths = plot.multi_line({field: "xs"}, {field: "ys"}, {source})
-    const label = paths.add_axis_labels({at: "end", side: "right", template: "@series: $value{0.0}",
-                                         formatters: {$value: "numeral"}, avoid_overlap: true})
+    const label = paths.add_axis_labels({
+      at: "end", side: "right", template: "@series: $value{0.0}",
+      formatters: {$value: "numeral"}, avoid_overlap: true,
+    })
     const {view} = await display(plot)
     await view.ready
     await Promise.resolve()
@@ -141,10 +153,12 @@ describe("Axis labels", () => {
   })
 
   it("uses vectorized path fractions and live row subsets", async () => {
-    const source = ColumnDataSource.create({data: {
-      xs: [[0, 4], [0, 4]], ys: [[1, 3], [2, 2]],
-      fractions: [[0.25, 0.75], [0.5]], name: ["A", "B"],
-    }})
+    const source = ColumnDataSource.create({
+      data: {
+        xs: [[0, 4], [0, 4]], ys: [[1, 3], [2, 2]],
+        fractions: [[0.25, 0.75], [0.5]], name: ["A", "B"],
+      },
+    })
     const plot = fig([360, 260], {
       x_range: Range1d.create({start: 0, end: 4}),
       y_range: Range1d.create({start: 0, end: 4}),
@@ -170,13 +184,34 @@ describe("Axis labels", () => {
     expect(labels(view.canvas_view.overlays_el)).to.be.empty
   })
 
+  for (const kind of ["wedge", "annular_wedge"] as const) {
+    it(`projects ${kind} axis labels from fractions on the outer arc`, async () => {
+      const plot = fig([300, 300], {
+        x_range: Range1d.create({start: -2, end: 2}),
+        y_range: Range1d.create({start: -2, end: 2}),
+      })
+      const common = {x: 0, y: 0, start_angle: 0, end_angle: PI/2, direction: "anticlock" as const}
+      const renderer = kind == "wedge"
+        ? plot.wedge({...common, radius: 1})
+        : plot.annular_wedge({...common, inner_radius: 0.5, outer_radius: 1})
+      renderer.add_axis_labels({at: [0.25, 0.75], side: "right", template: "outer"})
+
+      const {view} = await display(plot)
+      await view.ready
+      await Promise.resolve()
+      expect(labels(view.canvas_view.overlays_el).map((el) => el.textContent)).to.be.equal(["outer", "outer"])
+    })
+  }
+
   it("uses a target axis scale for crosshair values and cleans up transient DOM", async () => {
     const plot = fig([360, 260], {
       x_range: Range1d.create({start: 0, end: 4}), y_range: Range1d.create({start: 0, end: 4}),
     })
     const crosshair = CrosshairTool.create()
-    const label = crosshair.add_axis_labels({side: "right", template: "X=$value{0.0}",
-                                             formatters: {$value: "numeral"}})
+    const label = crosshair.add_axis_labels({
+      side: "right", template: "X=$value{0.0}",
+      formatters: {$value: "numeral"},
+    })
     plot.add_tools(crosshair)
     const {view} = await display(plot)
     const controller = new AxisLabelController(label, view, null)
@@ -197,13 +232,17 @@ describe("Axis labels", () => {
   })
 
   it("keeps a default crosshair readout visible on the left axis area", async () => {
-    const plot = fig([360, 260], {x_range: Range1d.create({start: 0, end: 4}),
-                                  y_range: Range1d.create({start: 0, end: 4})})
+    const plot = fig([360, 260], {
+      x_range: Range1d.create({start: 0, end: 4}),
+      y_range: Range1d.create({start: 0, end: 4}),
+    })
     const label = CrosshairTool.create().add_axis_labels()
     const {view} = await display(plot)
     const controller = new AxisLabelController(label, view, null)
-    controller.render([{anchor: {x: view.frame.x_scale.compute(2), y: view.frame.y_scale.compute(3)},
-                        row: null, source: null}], true)
+    controller.render([{
+      anchor: {x: view.frame.x_scale.compute(2), y: view.frame.y_scale.compute(3)},
+      row: null, source: null,
+    }], true)
     const [el] = labels(view.canvas_view.overlays_el)
     expect(el.textContent).to.be.equal("3")
     expect(parseFloat(el.style.left) >= 0).to.be.true
@@ -221,17 +260,21 @@ describe("Axis labels", () => {
     const label = CrosshairTool.create().add_axis_labels({axis})
     const {view} = await display(plot)
     const controller = new AxisLabelController(label, view, null)
-    controller.render([{anchor: {x: view.frame.x_scale.compute(1), y: view.frame.y_scale.compute(2)},
-                        row: null, source: null}], true)
+    controller.render([{
+      anchor: {x: view.frame.x_scale.compute(1), y: view.frame.y_scale.compute(2)},
+      row: null, source: null,
+    }], true)
     expect(labels(view.canvas_view.overlays_el).map((el) => el.textContent)).to.be.equal(["150.0"])
     controller.remove()
   })
 
   it("keeps renderer side and explicit fixed-axis values in the extra range", async () => {
     const source = ColumnDataSource.create({data: {xs: [[0, 1]], ys: [[120, 150]]}})
-    const plot = fig([360, 260], {x_range: Range1d.create({start: 0, end: 2}),
-                                  y_range: Range1d.create({start: 0, end: 4}),
-                                  extra_y_ranges: new Map([["other", Range1d.create({start: 100, end: 200})]])})
+    const plot = fig([360, 260], {
+      x_range: Range1d.create({start: 0, end: 2}),
+      y_range: Range1d.create({start: 0, end: 4}),
+      extra_y_ranges: new Map([["other", Range1d.create({start: 100, end: 200})]]),
+    })
     const formatter = PrintfTickFormatter.create({format: "%.0f u"})
     const edge = LinearAxis.create({y_range_name: "other", formatter})
     const fixed = LinearAxis.create({y_range_name: "other", formatter, fixed_location: 1.5})
@@ -256,22 +299,33 @@ describe("Axis labels", () => {
   it("formats a datetime cursor value as plain text", async () => {
     const day = 24*60*60*1000
     const start = Date.UTC(2026, 0, 1)
-    const plot = fig([360, 260], {x_range: Range1d.create({start, end: start + 6*day}),
-                                  y_range: Range1d.create({start: 0, end: 4})})
+    const plot = fig([360, 260], {
+      x_range: Range1d.create({start, end: start + 6*day}),
+      y_range: Range1d.create({start: 0, end: 4}),
+    })
     const axis = DatetimeAxis.create()
     plot.add_layout(axis, "below")
-    const label = CrosshairTool.create().add_axis_labels({axis, template: "$value{%F}",
-                                                          formatters: {$value: "datetime"}})
+    const label = CrosshairTool.create().add_axis_labels({
+      axis, template: "$value{%F}",
+      formatters: {$value: "datetime"},
+    })
     const {view} = await display(plot)
     const controller = new AxisLabelController(label, view, null)
-    controller.render([{anchor: {x: view.frame.x_scale.compute(start + 2*day), y: view.frame.y_scale.compute(2)},
-                        row: null, source: null}], true)
+    controller.render([{
+      anchor: {x: view.frame.x_scale.compute(start + 2*day), y: view.frame.y_scale.compute(2)},
+      row: null, source: null,
+    }], true)
     expect(labels(view.canvas_view.overlays_el).map((el) => el.textContent)).to.be.equal(["2026-01-03"])
     controller.remove()
     const automatic = CrosshairTool.create().add_axis_labels({axis})
     const automatic_controller = new AxisLabelController(automatic, view, null)
-    automatic_controller.render([{anchor: {x: view.frame.x_scale.compute(start + 2*day),
-                                           y: view.frame.y_scale.compute(2)}, row: null, source: null}], true)
+    automatic_controller.render([{
+      anchor: {
+        x: view.frame.x_scale.compute(start + 2*day),
+        y: view.frame.y_scale.compute(2),
+      },
+      row: null, source: null,
+    }], true)
     expect(labels(view.canvas_view.overlays_el).map((el) => el.textContent)).to.be.equal(["01/03"])
     automatic_controller.remove()
   })
@@ -284,8 +338,10 @@ describe("Axis labels", () => {
     const label = CrosshairTool.create().add_axis_labels({axis})
     const {view} = await display(plot)
     const controller = new AxisLabelController(label, view, null)
-    controller.render([{anchor: {x: view.frame.x_scale.compute(1), y: view.frame.y_scale.compute(range.synthetic("B"))},
-                        row: null, source: null}], true)
+    controller.render([{
+      anchor: {x: view.frame.x_scale.compute(1), y: view.frame.y_scale.compute(range.synthetic("B"))},
+      row: null, source: null,
+    }], true)
     expect(labels(view.canvas_view.overlays_el).map((el) => el.textContent)).to.be.equal(["B"])
     controller.remove()
 
@@ -296,16 +352,22 @@ describe("Axis labels", () => {
     const nested_label = CrosshairTool.create().add_axis_labels({axis: nested_axis, template: "$value{0.0}"})
     const {view: nested_view} = await display(nested_plot)
     const nested_controller = new AxisLabelController(nested_label, nested_view, null)
-    nested_controller.render([{anchor: {x: nested_view.frame.x_scale.compute(1),
-                                        y: nested_view.frame.y_scale.compute(nested_range.synthetic(["Group", "Y"]))},
-                               row: null, source: null}], true)
+    nested_controller.render([{
+      anchor: {
+        x: nested_view.frame.x_scale.compute(1),
+        y: nested_view.frame.y_scale.compute(nested_range.synthetic(["Group", "Y"])),
+      },
+      row: null, source: null,
+    }], true)
     expect(labels(nested_view.canvas_view.overlays_el).map((el) => el.textContent)).to.be.equal(["Group / Y"])
     nested_controller.remove()
   })
 
   it("renders distinct crosshair defaults at the axis and removes them on exit", async () => {
-    const plot = fig([360, 260], {x_range: Range1d.create({start: 0, end: 4}),
-                                  y_range: Range1d.create({start: 0, end: 4})})
+    const plot = fig([360, 260], {
+      x_range: Range1d.create({start: 0, end: 4}),
+      y_range: Range1d.create({start: 0, end: 4}),
+    })
     const formatter = PrintfTickFormatter.create({format: "%.0f u"})
     const axis = LinearAxis.create({formatter})
     plot.add_layout(axis, "below")
@@ -314,8 +376,10 @@ describe("Axis labels", () => {
     plot.add_tools(crosshair)
     const {view} = await display(plot)
     const tool_view = view.owner.get_one(crosshair)
-    const event = {type: "move" as const, sx: view.frame.x_scale.compute(2), sy: view.frame.y_scale.compute(1),
-                   modifiers: {shift: false, ctrl: false, alt: false}, native: new PointerEvent("pointermove")}
+    const event = {
+      type: "move" as const, sx: view.frame.x_scale.compute(2), sy: view.frame.y_scale.compute(1),
+      modifiers: {shift: false, ctrl: false, alt: false}, native: new PointerEvent("pointermove"),
+    }
     tool_view._move(event)
     const [el] = labels(view.canvas_view.overlays_el)
     expect(el.textContent).to.be.equal("cursor=2 u")
@@ -355,13 +419,17 @@ describe("Axis labels", () => {
 
   it("tracks the same midpoint as a marking and attached label on a single Line", async () => {
     const source = ColumnDataSource.create({data: {x: [0, 1, 2], y: [0, 2, 0], name: ["A", "B", "C"]}})
-    const plot = fig([360, 260], {x_range: Range1d.create({start: 0, end: 2}),
-                                  y_range: Range1d.create({start: 0, end: 4})})
+    const plot = fig([360, 260], {
+      x_range: Range1d.create({start: 0, end: 2}),
+      y_range: Range1d.create({start: 0, end: 4}),
+    })
     const line = plot.line({field: "x"}, {field: "y"}, {source})
     line.add_path_marking(ScatterMarking.create({marker: "circle", size: 8}), {at: 0.5})
     line.add_labels({field: "name"}, {at: 0.5})
-    line.add_axis_labels({at: [0.5], side: "right", rows: [1], template: "@name: $value{0.0}",
-                          formatters: {$value: "numeral"}, background_fill_color: "red", text_color: "white"})
+    line.add_axis_labels({
+      at: [0.5], side: "right", rows: [1], template: "@name: $value{0.0}",
+      formatters: {$value: "numeral"}, background_fill_color: "red", text_color: "white",
+    })
     const {view} = await display(plot)
     await view.ready
     await Promise.resolve()
@@ -381,11 +449,15 @@ describe("Axis labels", () => {
   })
 
   it("uses source rows for filtered single-Line path labels and paints them once with a selection", async () => {
-    const source = ColumnDataSource.create({data: {
-      x: [0, 1, 2, 3], y: [0, 1, 2, 3], name: ["A", "B", "C", "D"],
-    }})
-    const plot = fig([360, 260], {x_range: Range1d.create({start: 0, end: 4}),
-                                  y_range: Range1d.create({start: 0, end: 4})})
+    const source = ColumnDataSource.create({
+      data: {
+        x: [0, 1, 2, 3], y: [0, 1, 2, 3], name: ["A", "B", "C", "D"],
+      },
+    })
+    const plot = fig([360, 260], {
+      x_range: Range1d.create({start: 0, end: 4}),
+      y_range: Range1d.create({start: 0, end: 4}),
+    })
     const filter = IndexFilter.create({indices: [1, 2, 3]})
     const line = plot.line({field: "x"}, {field: "y"}, {source, view: IndexedSubset.create({filter})})
     line.add_labels({field: "name"}, {at: 0.5, rows: [2]})
@@ -409,8 +481,10 @@ describe("Axis labels", () => {
 
   it("clears stale labels when the source becomes empty", async () => {
     const source = ColumnDataSource.create({data: {xs: [[0, 1]], ys: [[1, 2]], name: ["A"]}})
-    const plot = fig([360, 260], {x_range: Range1d.create({start: 0, end: 2}),
-                                  y_range: Range1d.create({start: 0, end: 3})})
+    const plot = fig([360, 260], {
+      x_range: Range1d.create({start: 0, end: 2}),
+      y_range: Range1d.create({start: 0, end: 3}),
+    })
     plot.multi_line({field: "xs"}, {field: "ys"}, {source})
       .add_axis_labels({at: "end", side: "right", template: "@name"})
     const {view} = await display(plot)
@@ -426,8 +500,10 @@ describe("Axis labels", () => {
 
   it("shrinks reserved space after shortening a label", async () => {
     const source = ColumnDataSource.create({data: {xs: [[0, 1]], ys: [[1, 2]]}})
-    const plot = fig([360, 260], {x_range: Range1d.create({start: 0, end: 2}),
-                                  y_range: Range1d.create({start: 0, end: 3})})
+    const plot = fig([360, 260], {
+      x_range: Range1d.create({start: 0, end: 2}),
+      y_range: Range1d.create({start: 0, end: 3}),
+    })
     const label = plot.multi_line({field: "xs"}, {field: "ys"}, {source})
       .add_axis_labels({at: "end", side: "right", template: "A very long label"})
     const {view} = await display(plot)
@@ -445,9 +521,11 @@ describe("Axis labels", () => {
 
   it("keeps a right-side toolbar clear of persistent labels", async () => {
     const source = ColumnDataSource.create({data: {xs: [[0, 1]], ys: [[1, 2]]}})
-    const plot = fig([400, 260], {toolbar_location: "right",
-                                  x_range: Range1d.create({start: 0, end: 2}),
-                                  y_range: Range1d.create({start: 0, end: 3})})
+    const plot = fig([400, 260], {
+      toolbar_location: "right",
+      x_range: Range1d.create({start: 0, end: 2}),
+      y_range: Range1d.create({start: 0, end: 3}),
+    })
     plot.multi_line({field: "xs"}, {field: "ys"}, {source})
       .add_axis_labels({at: "end", side: "right", template: "A long right-side label"})
     const {view} = await display(plot)

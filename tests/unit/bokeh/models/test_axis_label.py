@@ -70,6 +70,19 @@ def test_renderer_fractional_placements_and_early_validation() -> None:
     assert points.attachments == []
 
 
+@pytest.mark.parametrize("kind", ["wedge", "annular_wedge"])
+def test_wedge_axis_labels_accept_fractional_placements(kind: str) -> None:
+    plot = figure()
+    common = dict(x=[0], y=[0], start_angle=0, end_angle=1)
+    renderer = (plot.wedge(**common, radius=1) if kind == "wedge" else
+                plot.annular_wedge(**common, inner_radius=0.5, outer_radius=1))
+
+    assert renderer.add_axis_labels(at="middle").at == "middle"
+    assert renderer.add_axis_labels(at=0.5).at == 0.5
+    assert renderer.add_axis_labels(at=[0.25, 0.75]).at == [0.25, 0.75]
+    assert renderer.add_axis_labels(at=field("fractions")).at == field("fractions")
+
+
 def test_crosshair_axis_labels_validate_before_attach() -> None:
     plot = figure()
     tool = CrosshairTool()

@@ -223,7 +223,7 @@ export class AxisLabelController {
       const {bbox} = this.plot.frame
       const low = target.dimension == 0 ? bbox.left : bbox.top
       const high = target.dimension == 0 ? bbox.right : bbox.bottom
-      for (let i = 0; i < prepared.length; i++) {
+      for (let i = 0, n = prepared.length; i < n; i++) {
         const {anchor, coordinate, text, color, el} = prepared[i]
         const {width, height} = sizes[i]
         const placement = this._place(el, width, height, anchor, coordinate, target, low, high, transient)
@@ -235,7 +235,7 @@ export class AxisLabelController {
         }
       }
     }
-    for (let i = prepared.length; i < this._els.length; i++) {
+    for (let i = prepared.length, n = this._els.length; i < n; i++) {
       this._els[i].style.display = "none"
     }
     if (reserve_margin) {
@@ -276,14 +276,16 @@ export class AxisLabelController {
   }
 
   private _element(index: number): HTMLDivElement {
-    const el = this._els[index] ?? div({style: {
-      position: "absolute",
-      boxSizing: "border-box",
-      width: "max-content",
-      whiteSpace: "pre",
-      pointerEvents: "none",
-      zIndex: "2",
-    }})
+    const el = this._els[index] ?? div({
+      style: {
+        position: "absolute",
+        boxSizing: "border-box",
+        width: "max-content",
+        whiteSpace: "pre",
+        pointerEvents: "none",
+        zIndex: "2",
+      },
+    })
     if (index == this._els.length) {
       this._els.push(el)
       this.plot.canvas_view.overlays_el.append(el)
