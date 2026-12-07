@@ -31,17 +31,92 @@ export class SelectionManager {
       }
     }
 
-    let did_hit = false
+    const primary_updates = new Map<IndexedDataSource, {selection: Selection, emit: boolean, use_source_policy: boolean}>()
+    const add_update = (
+      updates: Map<IndexedDataSource, {selection: Selection, emit: boolean, use_source_policy: boolean}>,
+      source: IndexedDataSource,
+      selection: Selection,
+      emit: boolean = false,
+      use_source_policy: boolean = false,
+    ): void => {
+      const entry = updates.get(source)
+      if (entry == null) {
+        const combined = Selection.create()
+        combined.update_through_union(selection)
+        updates.set(source, {selection: combined, emit, use_source_policy})
+      } else {
+        const view = entry.selection.view ?? selection.view
+        entry.selection.update_through_union(selection)
+        entry.selection.view = view
+        entry.emit ||= emit
+        entry.use_source_policy ||= use_source_policy
+      }
+    }
 
-    // graph renderer case
+    const batched_graphs: GraphRendererView[] = []
+    const custom_graphs: Array<{view: GraphRendererView, hit_test_result: Selection | null}> = []
+
+    // 1. Run all hit tests first without short-circuiting
     for (const r of graph_renderer_views) {
       const hit_test_result = r.model.selection_policy.hit_test(geometry, r)
-      did_hit ||= r.model.selection_policy.do_selection(hit_test_result, r.model, final, mode)
+      const updates = r.model.selection_policy.compute_selection(hit_test_result, r.model)
+      if (updates == null) {
+        custom_graphs.push({view: r, hit_test_result})
+      } else {
+        batched_graphs.push(r)
+        for (const {source, selection, emit = false} of updates) {
+          add_update(primary_updates, source, selection, emit)
+        }
+      }
     }
-    // glyph renderers
     if (glyph_renderer_views.length > 0) {
       const hit_test_result = this.source.selection_policy.hit_test(geometry, glyph_renderer_views)
-      did_hit ||= this.source.selection_policy.do_selection(hit_test_result, this.source, final, mode)
+      if (hit_test_result != null) {
+        add_update(primary_updates, this.source, hit_test_result, true, true)
+      }
+    }
+
+    let did_hit = false
+
+    // 2. Apply primary selections (preserving custom SelectionPolicy.do_selection)
+    for (const [source, {selection, emit, use_source_policy}] of primary_updates) {
+      if (use_source_policy && source === this.source) {
+        if (this.source.selection_policy.do_selection(selection, this.source, final, mode)) {
+          did_hit = true
+        }
+      } else {
+        source.selected.update(selection, final, mode)
+        if (emit) {
+          source._select.emit()
+        }
+        if (!source.selected.is_empty()) {
+          did_hit = true
+        }
+      }
+    }
+
+    // 3. Compute and apply linked graph selections after primary selections are updated
+    const linked_updates = new Map<IndexedDataSource, {selection: Selection, emit: boolean, use_source_policy: boolean}>()
+    for (const r of batched_graphs) {
+      for (const {source, selection, emit = false} of r.model.selection_policy.compute_linked_selection(r.model)) {
+        add_update(linked_updates, source, selection, emit)
+      }
+    }
+    for (const [source, {selection, emit}] of linked_updates) {
+      source.selected.update(selection, final, mode)
+      if (emit) {
+        source._select.emit()
+      }
+      if (!source.selected.is_empty()) {
+        did_hit = true
+      }
+    }
+
+    // 4. Fallback for custom GraphHitTestPolicy subclasses that only implement do_selection()
+    for (const {view, hit_test_result} of custom_graphs) {
+      if (view.model.selection_policy.do_selection(hit_test_result, view.model, final, mode)) {
+        did_hit = true
+      }
     }
 
     return did_hit
