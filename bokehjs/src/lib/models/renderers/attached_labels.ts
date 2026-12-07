@@ -79,8 +79,9 @@ export class AttachedLabelsView extends RowAttachmentView {
 
   private _validate_coordinates(): void {
     const {x_offset, y_offset, normal_offset} = this.model.properties
-    if (this.parent.polar_transform != null && [x_offset, y_offset, normal_offset].some((prop) => prop.units == "data")) {
-      throw new Error("AttachedLabels data offsets are not supported by PolarMapping. Use screen offsets")
+    const {mapping} = this.parent
+    if (!mapping.is_separable && [x_offset, y_offset, normal_offset].some((prop) => prop.units == "data")) {
+      throw new Error(`AttachedLabels data offsets are not supported by ${mapping.type}. Use screen offsets`)
     }
   }
 
