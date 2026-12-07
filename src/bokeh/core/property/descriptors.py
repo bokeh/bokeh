@@ -439,16 +439,26 @@ class PropertyDescriptor[GetType, SetType = GetType]:
             class_name = obj.__class__.__name__
             raise RuntimeError(f"{class_name}.{self.name} is a readonly property")
 
-        if self.name not in obj._property_values:
+        dirty = getattr(obj, "_dirty_properties", None)
+        was_set = self.name in obj._property_values
+        was_dirty = dirty is not None and self.name in dirty
+
+        if not was_set and not was_dirty:
             self._clear_materialized_defaults(obj)
             return
 
         if self.default_is_unset(obj):
             raise UnsetValueError(f"can't reset {obj}.{self.name} because it doesn't have a default")
 
-        old_value = obj._property_values.pop(self.name, Undefined)
-        if isinstance(old_value, PropertyValueContainer):
-            old_value._unregister_owner(obj, self)
+        if was_set:
+            old_value = obj._property_values.pop(self.name, Undefined)
+            if isinstance(old_value, PropertyValueContainer):
+                old_value._unregister_owner(obj, self)
+        else:
+            old_value = self._get(obj)
+
+        if dirty is not None:
+            dirty.discard(self.name)
 
         self._clear_materialized_defaults(obj)
 
@@ -488,7 +498,9 @@ class PropertyDescriptor[GetType, SetType = GetType]:
             object
 
         """
-        return self.property.themed_default(obj.__class__, self.name, obj.themed_values())
+        dirty = getattr(obj, "_dirty_properties", None)
+        theme_overrides = None if dirty is not None and self.name in dirty else obj.themed_values()
+        return self.property.themed_default(obj.__class__, self.name, theme_overrides)
 
     def get_value(self, obj: HasProps) -> Any:
         """ Produce the value used for serialization.
@@ -602,7 +614,12 @@ class PropertyDescriptor[GetType, SetType = GetType]:
         return self._effective_raw_default(obj, themed_values) is Undefined
 
     def value_is_unset(self, obj: HasProps) -> bool:
-        return self.name not in obj._property_values and self.default_is_unset(obj)
+        dirty = getattr(obj, "_dirty_properties", None)
+        return (
+            self.name not in obj._property_values
+            and (dirty is None or self.name not in dirty)
+            and self.default_is_unset(obj)
+        )
 
     def value_must_be_serialized(self, obj: HasProps) -> bool:
         if self.name in obj._property_values:
@@ -655,7 +672,8 @@ class PropertyDescriptor[GetType, SetType = GetType]:
             raise RuntimeError("Bokeh internal error, does not handle the case of self.name already in _property_values")
 
         themed_values = obj.themed_values()
-        is_themed = themed_values is not None and self.name in themed_values
+        dirty = getattr(obj, "_dirty_properties", None)
+        is_themed = themed_values is not None and self.name in themed_values and (dirty is None or self.name not in dirty)
 
         materialized_defaults = obj._materialized_themed_defaults if is_themed else obj._materialized_defaults
 
@@ -727,10 +745,21 @@ class PropertyDescriptor[GetType, SetType = GetType]:
         if value is Undefined:
             raise RuntimeError("internal error attempting to set Undefined value")
 
+        dirty = getattr(obj, "_dirty_properties", None)
+        if dirty is not None:
+            dirty.add(self.name)
+
         # Normally we want a "no-op" if the new value and old value are identical
         # but some hinted events are in-place. This check will allow those cases
         # to continue on to the notification machinery
         if self.property.matches(value, old) and (hint is None):
+            themed_values = obj.themed_values()
+            if (
+                themed_values is not None
+                and self.name in themed_values
+                and self.name not in obj._property_values
+            ):
+                self._set_value(obj, value)
             return
 
         was_set = self.name in obj._property_values

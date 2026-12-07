@@ -372,6 +372,7 @@ class HasProps(Serializable):
     _initialized: bool = False
 
     _property_values: dict[str, Any]
+    _dirty_properties: set[str]
     _materialized_defaults: dict[str, Any]
     _materialized_themed_defaults: dict[str, Any]
 
@@ -415,6 +416,7 @@ class HasProps(Serializable):
         '''
         super().__init__()
         self._property_values = {}
+        self._dirty_properties = set()
         self._materialized_defaults = {}
         self._materialized_themed_defaults = {}
 
@@ -807,7 +809,11 @@ class HasProps(Serializable):
             descriptor = self.lookup(k)
             if not isinstance(descriptor, PropertyDescriptor):
                 continue
-            if k not in self._property_values and descriptor.default_is_unset(self, property_values):
+            if (
+                k not in self._property_values
+                and k not in self._dirty_properties
+                and descriptor.default_is_unset(self, property_values)
+            ):
                 raise UnsetValueError(f"applying this theme would unset {self}.{k}")
             old_values[k] = descriptor._get(self)
 
@@ -848,7 +854,9 @@ class HasProps(Serializable):
         attrs = self.properties_with_values(include_defaults=False, include_undefined=True)
         existing = {key: val for key, val in attrs.items() if val is not Undefined}
         properties = {**existing, **overrides}
-        return self.__class__(**properties)
+        cloned = self.__class__(**properties)
+        cloned._dirty_properties.update(self._dirty_properties)
+        return cloned
 
 type PrimitiveKindRef = Literal["Any", "Unknown", "Bool", "Float", "Int", "Bytes", "Str", "Null"]
 type KindRef = (

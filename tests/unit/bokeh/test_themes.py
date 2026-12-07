@@ -329,6 +329,81 @@ class TestThemes:
         with pytest.raises(ValueError):
             doc.theme = 1337
 
+    def test_explicit_default_preserved_under_theme(self) -> None:
+        theme = Theme(json={
+            'attrs' : {
+                'ThemedModel' : {
+                    'string' : 'w00t',
+                },
+            },
+        })
+
+        # Assigned to unthemed default after construction
+        obj_attr = ThemedModel()
+        obj_attr.string = 'hello'
+
+        # Passed explicitly to __init__
+        obj_init = ThemedModel(string='hello')
+
+        # Cloned before theming
+        obj_cloned = obj_init.clone()
+
+        for obj in (obj_attr, obj_init, obj_cloned):
+            assert 'string' not in obj.properties_with_values(include_defaults=False)
+
+            doc = Document(theme=theme)
+            doc.add_root(obj)
+
+            assert obj.string == 'hello'
+            assert obj.properties_with_values(include_defaults=False)['string'] == 'hello'
+
+            del obj.string
+            assert obj.string == 'w00t'
+
+    def test_grid_line_alpha_explicit_default_in_standalone_embed(self) -> None:
+        from bokeh.embed import embed
+        from bokeh.plotting import figure
+
+        fig = figure()
+        fig.line([1, 2, 3], [1, 2, 3])
+        fig.xgrid.grid_line_alpha = 1.0
+
+        result = embed(fig, theme=built_in_themes[DARK_MINIMAL])
+        decoded = Document.from_json(result.source["documents"][0])
+        decoded_plot = decoded.roots[0]
+
+        assert decoded_plot.xgrid.grid_line_alpha == 1.0
+        assert decoded_plot.ygrid.grid_line_alpha == 0.25
+
+        # Detached model remains unthemed cleanly across repeated embeds
+        assert fig.xgrid.grid_line_alpha == 1.0
+        assert fig.ygrid.grid_line_alpha == 1.0
+
+        result2 = embed(fig, theme=None)
+        decoded2_plot = Document.from_json(result2.source["documents"][0]).roots[0]
+        assert decoded2_plot.xgrid.grid_line_alpha == 1.0
+        assert "grid_line_alpha" not in decoded2_plot.xgrid.properties_with_values(include_defaults=False)
+
+        result3 = embed(fig, theme=built_in_themes[DARK_MINIMAL])
+        decoded3_plot = Document.from_json(result3.source["documents"][0]).roots[0]
+        assert decoded3_plot.xgrid.grid_line_alpha == 1.0
+        assert decoded3_plot.ygrid.grid_line_alpha == 0.25
+
+    def test_explicit_set_to_active_themed_value_is_preserved(self) -> None:
+        theme = Theme(json={'attrs': {'ThemedModel': {'string': 'w00t'}}})
+        obj = ThemedModel()
+        doc = Document(theme=theme)
+        doc.add_root(obj)
+        assert obj.string == 'w00t'
+
+        obj.string = 'w00t'
+        assert obj.string == 'w00t'
+
+        doc.theme = None
+        assert obj.string == 'w00t'
+
+        del obj.string
+        assert obj.string == 'hello'
 
 #-----------------------------------------------------------------------------
 # Dev API

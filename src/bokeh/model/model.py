@@ -353,6 +353,7 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
         self._document = None
         self._temp_document = None
         self._property_values.clear()
+        self._dirty_properties.clear()
 
     @property
     def id(self) -> ID:
