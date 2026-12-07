@@ -1,6 +1,5 @@
 import {isField} from "@bokehjs/core/vectorization"
 import {expect} from "#framework/assertions"
-import {restorable} from "#framework/util"
 import {spy} from "sinon"
 import type {Feature, GeometryCollection, Polygon} from "geojson"
 import {display, fig} from "#framework/layouts"
@@ -18,19 +17,49 @@ describe("Geometry plotting API", () => {
     expect(renderer.data_source.get_field("name")).to.be.equal(["one"])
   })
 
-  it("preserves literal collection rows across GeoJSON input forms", () => {
-    const collection: GeometryCollection = {type: "GeometryCollection", geometries: [
-      {type: "Point", coordinates: [1, 1]}, {type: "LineString", coordinates: [[1, 1], [2, 2]]},
-    ]}
+  it("keeps literal collection members individually selectable across GeoJSON input forms", () => {
+    const collection: GeometryCollection = {
+      type: "GeometryCollection",
+      geometries: [
+        {type: "Point", coordinates: [1, 1]}, {type: "LineString", coordinates: [[1, 1], [2, 2]]},
+      ],
+    }
     const feature: Feature = {type: "Feature", geometry: collection, properties: {name: "station"}}
-    const inputs: GeometryInput[] = [collection, [collection], feature,
-                                     {type: "FeatureCollection", features: [feature]}, JSON.stringify(collection), [{geometry: collection, name: "station"}]]
+    const inputs: Exclude<GeometryInput, string>[] = [
+      collection, [collection], feature,
+      {type: "FeatureCollection", features: [feature]}, [{geometry: collection, name: "station"}],
+    ]
     for (const input of inputs) {
-      const renderer = fig([300, 300]).geometry({geometry: input, fill_color: ["red"]})
-      expect(renderer.data_source.get_field("geometry")).to.be.equal([collection])
-      expect(renderer.data_source.length).to.be.equal(1)
+      const renderer = fig([300, 300]).geometry({geometry: input, fill_color: ["red", "blue"]})
+      expect(renderer.data_source.get_field("geometry")).to.be.equal(collection.geometries)
+      expect(renderer.data_source.get_field("fill_color")).to.be.equal(["red", "blue"])
+      expect(renderer.data_source.length).to.be.equal(2)
     }
     expect(GeometryDataSource.create(collection).length).to.be.equal(2)
+  })
+
+  it("reserves JSON text for GeometryDataSource", () => {
+    const shape: Polygon = {type: "Polygon", coordinates: [[[0, 0], [1, 0], [0, 1]]]}
+    const text = JSON.stringify(shape)
+    const plot = fig([300, 300])
+    expect(() => Reflect.apply(plot.geometry, plot, [text])).to.throw(Error, "pass JSON geometry text to GeometryDataSource")
+    expect(GeometryDataSource.create(text).geometries).to.be.equal([shape])
+  })
+
+  it("keeps collection rows consistent after stream and replace", () => {
+    const collection: GeometryCollection = {
+      type: "GeometryCollection",
+      geometries: [
+        {type: "Point", coordinates: [1, 2]}, {type: "Point", coordinates: [3, 4]},
+      ],
+    }
+    const source = fig([300, 300]).geometry([collection]).data_source
+    expect(source.length).to.be.equal(2)
+    source.stream([collection])
+    expect(source.length).to.be.equal(4)
+    source.replace([collection])
+    expect(source.length).to.be.equal(2)
+    expect(source.get_field("geometry")).to.be.equal(collection.geometries)
   })
 
   it("preserves attributes supplied with a geometry record", () => {
@@ -42,8 +71,11 @@ describe("Geometry plotting API", () => {
   })
 
   it("keeps feature attributes distinct from literal visual columns", () => {
-    const feature: Feature = {type: "Feature", geometry: {type: "Point", coordinates: [1, 2]},
-                              properties: {size: 5, size__1: 7, hover_fill_color: "habitat", hover_fill_color__1: "protected"}}
+    const feature: Feature = {
+      type: "Feature",
+      geometry: {type: "Point", coordinates: [1, 2]},
+      properties: {size: 5, size__1: 7, hover_fill_color: "habitat", hover_fill_color__1: "protected"},
+    }
     const renderer = fig([300, 300]).geometry(feature, {size: [10], hover_fill_color: ["red"]})
     expect(renderer.data_source.get_field("size")).to.be.equal([5])
     expect(renderer.data_source.get_field("hover_fill_color")).to.be.equal(["habitat"])
@@ -75,21 +107,18 @@ describe("Geometry scalar geometry specifications", () => {
   it("stores literal geometry and visual columns in a GeometryDataSource", async () => {
     const plot = fig([300, 300], {x_range: [-1, 5], y_range: [-1, 5]})
     const shape: Polygon = {type: "Polygon", coordinates: [[[0, 0], [4, 0], [0, 4]]]}
-    const renderer = plot.geometry([shape], {fill_color: ["red"]})
+    const renderer = plot.geometry([shape], {fill_color: ["red"], hover_fill_color: ["blue"]})
     expect(renderer.data_source instanceof GeometryDataSource).to.be.true
     expect(renderer.data_source.get_field("geometry")).to.be.equal([shape])
     expect(renderer.data_source.get_field("fill_color")).to.be.equal(["red"])
+    const hover_color = (renderer.hover_glyph as Geometry).fill_color
+    if (!isField(hover_color)) {
+      throw new Error("expected a field for the literal hover colors")
+    }
+    expect(renderer.data_source.get_field(hover_color.field)).to.be.equal(["blue"])
     const {view} = await display(plot)
     const glyph = view.owner.get_one(renderer).glyph as GeometryView
     expect(glyph.screen_coordinates(0)[0].length).to.be.equal(6)
-  })
-
-  it("constructs the implicit source with its visual columns already prepared", () => {
-    using create = restorable(spy(GeometryDataSource, "create"))
-    const shape: Polygon = {type: "Polygon", coordinates: [[[0, 0], [4, 0], [0, 4]]]}
-    const renderer = fig([300, 300]).geometry([shape], {fill_color: ["red"], hover_fill_color: ["blue"]})
-    expect(create.callCount).to.be.equal(1)
-    expect(create.firstCall.args[0]).to.be.equal({geometries: [shape], data: renderer.data_source.data})
   })
 
   for (const source_type of [ColumnDataSource, GeometryDataSource]) {
@@ -110,6 +139,14 @@ describe("Geometry scalar geometry specifications", () => {
       expect(changed.callCount).to.be.equal(0)
     })
   }
+
+  it("does not add literal visual columns to a supplied plain source", () => {
+    const shape: Polygon = {type: "Polygon", coordinates: [[[0, 0], [1, 0], [0, 1]]]}
+    const source = {geometry: [shape]}
+    expect(() => fig([300, 300]).geometry({source, fill_color: ["red"]}))
+      .to.throw(Error, "use fields or scalar values")
+    expect(source).to.be.equal({geometry: [shape]})
+  })
 
   it("retains literal-column behavior for other glyphs with a supplied CDS", () => {
     const source = ColumnDataSource.create({data: {}})

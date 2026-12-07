@@ -149,9 +149,8 @@ export function is_geometry_records(value: unknown): value is GeometryRecords {
   return isArray(geometries) && isDict(data)
 }
 
-export function is_geometry_literal(value: unknown): value is GeometryInput {
-  return isArray(value) || is_geometry_records(value) || (isPlainObject(value) && ("type" in value || "geometry" in value)) ||
-    (isString(value) && (value.trimStart().startsWith("{") || value.trimStart().startsWith("[")))
+export function is_geometry_literal(value: unknown): value is Exclude<GeometryInput, string> {
+  return isArray(value) || is_geometry_records(value) || (isPlainObject(value) && ("type" in value || "geometry" in value))
 }
 
 export function coordinate_paths(geometry: GeometryValue): Position[][] {
@@ -272,11 +271,10 @@ function append_geometry(
   properties: {[key: string]: unknown},
   geometries: GeometryValue[],
   rows: {[key: string]: unknown}[],
-  expand_collections: boolean,
 ): void {
-  if (expand_collections && geometry?.type == "GeometryCollection") {
+  if (geometry?.type == "GeometryCollection") {
     for (const item of geometry.geometries) {
-      append_geometry(item, properties, geometries, rows, expand_collections)
+      append_geometry(item, properties, geometries, rows)
     }
   } else {
     geometries.push(geometry)
@@ -330,7 +328,6 @@ function geometry_value(value: unknown): GeometryValue {
 /** Convert GeoJSON to feature-indexed geometry and attribute storage. */
 export function geojson_to_geometry_records(
   geojson: GeometryInput,
-  {expand_collections=true}: {expand_collections?: boolean} = {},
 ): GeometryRecords {
   if (isString(geojson)) {
     geojson = JSON.parse(geojson) as Exclude<GeometryInput, string>
@@ -345,16 +342,16 @@ export function geojson_to_geometry_records(
 
   const append = (item: Feature | GeometryValue | GeometryRecord): void => {
     if (item == null) {
-      append_geometry(null, {}, geometries, rows, expand_collections)
+      append_geometry(null, {}, geometries, rows)
     } else if ("geometry" in item && item.type != "Feature") {
       const {geometry, ...properties} = item as GeometryRecord
-      append_geometry(geometry_value(geometry), properties, geometries, rows, expand_collections)
+      append_geometry(geometry_value(geometry), properties, geometries, rows)
     } else {
       const value = item as Feature | Geometry
       if (value.type == "Feature") {
-        append_geometry(geometry_value(value), value.properties ?? {}, geometries, rows, expand_collections)
+        append_geometry(geometry_value(value), value.properties ?? {}, geometries, rows)
       } else {
-        append_geometry(geometry_value(value), {}, geometries, rows, expand_collections)
+        append_geometry(geometry_value(value), {}, geometries, rows)
       }
     }
   }

@@ -343,34 +343,28 @@ def xyz_levels() -> XYZ_Levels:
     return [0, 1, 2], [0, 1], [[0, 1, 2], [1, 2, 3]], [-0.5, 1.5, 3.5]
 
 
-def test_contour_updates_custom_geometry_field(xyz_levels: XYZ_Levels) -> None:
+def test_contour_rejects_custom_geometry_field(xyz_levels: XYZ_Levels) -> None:
     from bokeh.models import Geometry
 
     x, y, z, levels = xyz_levels
     cr = from_contour(x, y, z, levels, fill_color="red", line_color="black")
-    cr.fill_renderer.glyph = Geometry(geometry="shape")
+    data = contour_data(x, y, z, levels)
+    original_fill = cr.fill_renderer.data_source.data
+    original_line = cr.line_renderer.data_source.data
     cr.line_renderer.glyph = Geometry(geometry="line_shape", geometry_types=["line"])
-    cr.fill_renderer.data_source.data["custom_fill"] = ["red", "blue"]
-    cr.fill_renderer.data_source.data["xs"] = [[], []]
-    cr.fill_renderer.data_source.data["ys"] = [[], []]
-    cr.line_renderer.data_source.data["custom_line"] = ["black"] * len(levels)
-    cr.line_renderer.data_source.data["xs"] = [[], [], []]
-    cr.line_renderer.data_source.data["ys"] = [[], [], []]
-    cr.set_data(contour_data(x, y, z, levels))
-    assert cr.fill_renderer.data_source.data["custom_fill"] == ["red", "blue"]
-    assert cr.line_renderer.data_source.data["custom_line"] == ["black"] * len(levels)
-    assert "geometry" not in cr.line_renderer.data_source.data
-    assert "xs" not in cr.line_renderer.data_source.data
-    assert "ys" not in cr.line_renderer.data_source.data
-    assert len(cr.line_renderer.data_source.data["line_shape"]) == len(levels)
-    assert "geometry" not in cr.fill_renderer.data_source.data
-    assert "xs" not in cr.fill_renderer.data_source.data
-    assert "ys" not in cr.fill_renderer.data_source.data
-    geometries = cr.fill_renderer.data_source.data["shape"]
-    assert len(geometries) == len(levels) - 1
-    assert isinstance(geometries[0]["coordinates"][0][0], np.ndarray)
-    cr.set_data(contour_data(x, y, z, levels, want_fill=False))
-    assert cr.fill_renderer.data_source.data["shape"] == []
+    with pytest.raises(ValueError, match="bound to the geometry field"):
+        cr.add_labels()
+    with pytest.raises(ValueError, match="bound to the geometry field"):
+        cr.set_data(data)
+    assert cr.fill_renderer.data_source.data is original_fill
+    assert cr.line_renderer.data_source.data is original_line
+
+    cr.line_renderer.glyph = Geometry(geometry="geometry", geometry_types=["line"])
+    cr.fill_renderer.glyph = Geometry(geometry="shape")
+    with pytest.raises(ValueError, match="bound to the geometry field"):
+        cr.set_data(data)
+    assert cr.fill_renderer.data_source.data is original_fill
+    assert cr.line_renderer.data_source.data is original_line
 
 
 def test_contour_line_geometry_preserves_disconnected_path_breaks() -> None:

@@ -88,8 +88,9 @@ export class ContourRenderer extends DataRenderer {
   /** Label the current levels by default, or use the supplied text spec. */
   add_labels(text: ContourLabels.Attrs["text"] = null, options: ContourLabelOptions = {}): ContourLabels {
     const {line_renderer} = this
-    if (!(line_renderer.glyph instanceof GeometryGlyph) || !isField(line_renderer.glyph.geometry)) {
-      throw new Error("ContourRenderer.line_renderer requires a Geometry glyph with a geometry field")
+    if (!(line_renderer.glyph instanceof GeometryGlyph) || !isField(line_renderer.glyph.geometry) ||
+        line_renderer.glyph.geometry.field != "geometry") {
+      throw new Error("ContourRenderer.line_renderer requires a Geometry glyph bound to the geometry field")
     }
     const labels = ContourLabels.create({
       background_fill_color: options.inline_gap === true ? null : "white",

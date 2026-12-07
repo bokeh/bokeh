@@ -5,14 +5,34 @@
 # The full license is in the file LICENSE.txt, distributed with this software.
 #-----------------------------------------------------------------------------
 ''' Internal helpers for geometry coordinates. '''
+
+#-----------------------------------------------------------------------------
+# Boilerplate
+#-----------------------------------------------------------------------------
 from __future__ import annotations
 
+#-----------------------------------------------------------------------------
+# Imports
+#-----------------------------------------------------------------------------
 from collections.abc import Iterable
 
 import numpy as np
 from numpy.typing import ArrayLike
 
 from ..geometry import MultiLineString, MultiPolygon, multi_line_string, multi_polygon
+
+#-----------------------------------------------------------------------------
+# Globals and constants
+#-----------------------------------------------------------------------------
+
+__all__ = (
+    "multi_line_geometry",
+    "multi_polygon_geometry",
+)
+
+#-----------------------------------------------------------------------------
+# General API
+#-----------------------------------------------------------------------------
 
 
 def multi_line_geometry(xs: ArrayLike, ys: ArrayLike) -> MultiLineString:

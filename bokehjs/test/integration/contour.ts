@@ -80,13 +80,15 @@ describe("ContourRenderer", () => {
     const levels = [0, 1]
     const line_renderer = GlyphRenderer.create({
       glyph: Geometry.create({geometry: {field: "geometry"}, geometry_types: ["line"], line_color: "#d55e00", line_width: 4}),
-      data_source: ColumnDataSource.create({data: {
-        geometry: [
-          {type: "MultiLineString", coordinates: []},
-          {type: "LineString", coordinates: [[0, 0], [1, 1]]},
-        ],
-        levels,
-      }}),
+      data_source: ColumnDataSource.create({
+        data: {
+          geometry: [
+            {type: "MultiLineString", coordinates: []},
+            {type: "LineString", coordinates: [[0, 0], [1, 1]]},
+          ],
+          levels,
+        },
+      }),
     })
     const fill_renderer = GlyphRenderer.create({
       glyph: Geometry.create({geometry: {field: "geometry"}, geometry_types: ["polygon"], fill_color: "#009e73"}),
@@ -94,10 +96,12 @@ describe("ContourRenderer", () => {
     })
     const p = fig([300, 200], {x_range: [-0.1, 1.1], y_range: [-0.1, 1.1]})
     p.add_renderers(ContourRenderer.create({fill_renderer, line_renderer, levels}))
-    p.add_layout(Legend.create({items: [
-      LegendItem.create({label: "Contour lines", renderers: [line_renderer]}),
-      LegendItem.create({label: "Empty fill band", renderers: [fill_renderer]}),
-    ]}), "right")
+    p.add_layout(Legend.create({
+      items: [
+        LegendItem.create({label: "Contour lines", renderers: [line_renderer]}),
+        LegendItem.create({label: "Empty fill band", renderers: [fill_renderer]}),
+      ],
+    }), "right")
     await display(p)
   })
 
@@ -155,8 +159,11 @@ describe("ContourRenderer", () => {
         glyph: Geometry.create({geometry: {field: "geometry"}, geometry_types: ["line"], line_color: "#254a68", line_width: 3}),
         data_source: ColumnDataSource.create({
           data: {
-            geometry: [{type: "MultiLineString", coordinates: centers.map((center) =>
-              xs.map((x, i) => [x*(center == 0 ? 0.65 : 1) + center, center == 0 ? ys[i]*0.65 : ys[i]]))}],
+            geometry: [{
+              type: "MultiLineString",
+              coordinates: centers.map((center) =>
+                xs.map((x, i) => [x*(center == 0 ? 0.65 : 1) + center, center == 0 ? ys[i]*0.65 : ys[i]])),
+            }],
             levels,
           },
         }),
