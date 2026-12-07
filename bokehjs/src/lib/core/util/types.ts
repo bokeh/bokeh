@@ -5,7 +5,7 @@
  * Underscore may be freely distributed under the MIT license.
  */
 
-import type {Arrayable, TypedArray, Dict} from "../types"
+import type {Arrayable, TypedArray, Dict, PlainObject} from "../types"
 
 export function isBoolean(obj: unknown): obj is boolean {
   return obj === true || obj === false || typeof obj === "boolean" || obj instanceof Boolean
@@ -74,11 +74,11 @@ export function isObject(obj: unknown): obj is object {
   return tp === "function" || tp === "object" && !!obj
 }
 
-export function isBasicObject<T>(obj: unknown): obj is {[key: string]: T} {
-  return isObject(obj) && (obj.constructor as unknown) == null
+export function isBasicObject<T>(obj: unknown): obj is PlainObject<T> {
+  return isObject(obj) && Object.getPrototypeOf(obj) == null
 }
 
-export function isPlainObject<T>(obj: unknown): obj is {[key: string]: T} {
+export function isPlainObject<T>(obj: unknown): obj is PlainObject<T> {
   if (!isObject(obj)) {
     return false
   }
