@@ -1485,6 +1485,93 @@ const typeof_comparison = {
   },
 }
 
+/**
+ * Disallow `typeof x === "undefined"` checks on values that are always declared, i.e.
+ * local (non-ambient) variables and parameters, `this.x` and members of those. `typeof`
+ * is only needed for globals that may not exist at runtime (e.g. `typeof document`)
+ * or for feature detection on such globals (e.g. `typeof Uint8Array.fromBase64`).
+ *
+ * The fix rewrites the check as `x === undefined` (or `x !== undefined`), which is
+ * equivalent. Prefer `x == null` or `??` where `null` is handled the same way.
+ */
+const typeof_undefined = {
+  meta: {
+    type: "suggestion",
+    fixable: "code",
+    messages: {
+      declared: "`{{name}}` is always declared. Use `{{replacement}}` instead of `typeof`.",
+    },
+    schema: [],
+  },
+  create(context) {
+    const {sourceCode} = context
+
+    const is_ambient = (def) => {
+      for (let node = def.node; node != null; node = node.parent) {
+        if (node.declare === true) {
+          return true
+        }
+      }
+      return false
+    }
+
+    // Is `id` bound to a local, non-ambient declaration?
+    const is_declared = (id) => {
+      for (let scope = sourceCode.getScope(id); scope != null; scope = scope.upper) {
+        const variable = scope.set.get(id.name)
+        if (variable != null) {
+          return variable.defs.length != 0 && !variable.defs.some(is_ambient)
+        }
+      }
+      return false
+    }
+
+    const root_of = (expr) => {
+      expr = unparen(expr)
+      while (expr.type == "MemberExpression") {
+        expr = unparen(expr.object)
+      }
+      return expr
+    }
+
+    const is_typeof = (expr) => {
+      expr = unparen(expr)
+      return expr.type == "UnaryExpression" && expr.operator == "typeof"
+    }
+    const is_undefined_str = (expr) => {
+      expr = unparen(expr)
+      return expr.type == "Literal" && expr.value == "undefined"
+    }
+
+    return {
+      BinaryExpression(node) {
+        const {operator, left, right} = node
+        if (!(operator == "===" || operator == "!==" || operator == "==" || operator == "!=")) {
+          return
+        }
+        const typeof_expr = is_typeof(left) && is_undefined_str(right) ? unparen(left) :
+                            is_typeof(right) && is_undefined_str(left) ? unparen(right) : null
+        if (typeof_expr == null) {
+          return
+        }
+        const {argument} = typeof_expr
+        const root = root_of(argument)
+        if (!(root.type == "ThisExpression" || (root.type == "Identifier" && is_declared(root)))) {
+          return
+        }
+        const name = sourceCode.getText(argument)
+        const replacement = `${name} ${operator.startsWith("!") ? "!==" : "==="} undefined`
+        context.report({
+          node,
+          messageId: "declared",
+          data: {name, replacement},
+          fix: (fixer) => fixer.replaceText(node, replacement),
+        })
+      },
+    }
+  },
+}
+
 export default {
   meta: {
     name: "bokeh",
@@ -1498,5 +1585,6 @@ export default {
     "repeated-index": repeated_index,
     "natural-sort": natural_sort,
     "typeof-comparison": typeof_comparison,
+    "typeof-undefined": typeof_undefined,
   },
 }
