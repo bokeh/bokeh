@@ -98,9 +98,7 @@ export class Logger {
 }
 
 function _method_factory(method_name: LogMethod, prefix: string): (...args: unknown[]) => void  {
-  const method = console[method_name]
-  const fn = typeof method !== "undefined" ? method : console.log
-  return fn.bind(console, prefix)
+  return console[method_name].bind(console, prefix)
 }
 
 export const logger = Logger.get(`bokeh ${version}`)
