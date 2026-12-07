@@ -1,7 +1,7 @@
 import type {Equatable} from "./eq"
 import {equals} from "./eq"
 
-const version_re = /^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)(?:(?<type>-dev\.|-rc\.|.dev|rc)(?<revision>\d+))?(?:\+(?<build>\d+)\..+)?$/
+const version_re = /^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)(?:(?<type>-dev\.|-rc\.|\.dev|rc)(?<revision>\d+))?(?:\+(?<build>\d+)\..+)?$/
 
 export enum ReleaseType {
   Dev = 0,
