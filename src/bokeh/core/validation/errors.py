@@ -100,9 +100,6 @@ validation checks.
 1033 *(INCOMPATIBLE_EDIT_SOURCE)*
     Edit tool renderers require a ``ColumnarDataSource``.
 
-1034 *(INCOMPATIBLE_GLYPH_SOURCE)*
-    A glyph renderer has an incompatible data source.
-
 9999 *(EXT)*
     Indicates that a custom error check has failed.
 
@@ -254,10 +251,6 @@ INCOMPATIBLE_EDIT_SOURCE = Error(
     1033,
     "INCOMPATIBLE_EDIT_SOURCE",
     "Edit tool renderers require a ColumnarDataSource")
-INCOMPATIBLE_GLYPH_SOURCE = Error(
-    1034,
-    "INCOMPATIBLE_GLYPH_SOURCE",
-    "Glyph renderer has an incompatible data source")
 EXT = Error(
     9999,
     "EXT",

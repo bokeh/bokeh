@@ -105,6 +105,10 @@ single |figure|.
 This principle applies to all |bokeh.plotting| glyph methods. You can add as
 many glyphs to a Bokeh plot as you want.
 
+For multiple lines with markers, combine ``multi_line()`` and
+``multi_scatter()`` using shared nested coordinate columns, as shown in
+:ref:`ug_basic_scatters_grouped`.
+
 Specialized glyphs
 ------------------
 
