@@ -36,12 +36,12 @@ export class SelectionManager {
     // graph renderer case
     for (const r of graph_renderer_views) {
       const hit_test_result = r.model.selection_policy.hit_test(geometry, r)
-      did_hit = did_hit || r.model.selection_policy.do_selection(hit_test_result, r.model, final, mode)
+      did_hit ||= r.model.selection_policy.do_selection(hit_test_result, r.model, final, mode)
     }
     // glyph renderers
     if (glyph_renderer_views.length > 0) {
       const hit_test_result = this.source.selection_policy.hit_test(geometry, glyph_renderer_views)
-      did_hit = did_hit || this.source.selection_policy.do_selection(hit_test_result, this.source, final, mode)
+      did_hit ||= this.source.selection_policy.do_selection(hit_test_result, this.source, final, mode)
     }
 
     return did_hit

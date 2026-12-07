@@ -604,7 +604,7 @@ export class BBox implements Rect, Equatable {
   private _x_percent?: CoordinateMapper
   get x_percent(): CoordinateMapper {
     const self = this
-    return this._x_percent ?? (this._x_percent = {
+    return this._x_percent ??= {
       compute(x: number): number {
         return self.left + x*self.width
       },
@@ -625,13 +625,13 @@ export class BBox implements Rect, Equatable {
       get target_range(): Interval {
         return self.x_range
       },
-    })
+    }
   }
 
   private _y_percent?: CoordinateMapper
   get y_percent(): CoordinateMapper {
     const self = this
-    return this._y_percent ?? (this._y_percent = {
+    return this._y_percent ??= {
       compute(y: number): number {
         return self.top + y*self.height
       },
@@ -652,13 +652,13 @@ export class BBox implements Rect, Equatable {
       get target_range(): Interval {
         return self.y_range
       },
-    })
+    }
   }
 
   private _x_screen?: CoordinateMapper
   get x_screen(): CoordinateMapper {
     const self = this
-    return this._x_screen ?? (this._x_screen = {
+    return this._x_screen ??= {
       compute(x: number): number {
         return self.left + x
       },
@@ -679,13 +679,13 @@ export class BBox implements Rect, Equatable {
       get target_range(): Interval {
         return self.x_range
       },
-    })
+    }
   }
 
   private _y_screen?: CoordinateMapper
   get y_screen(): CoordinateMapper {
     const self = this
-    return this._y_screen ?? (this._y_screen = {
+    return this._y_screen ??= {
       compute(y: number): number {
         return self.top + y
       },
@@ -706,13 +706,13 @@ export class BBox implements Rect, Equatable {
       get target_range(): Interval {
         return self.y_range
       },
-    })
+    }
   }
 
   private _x_view?: CoordinateMapper
   get x_view(): CoordinateMapper {
     const self = this
-    return this._x_view ?? (this._x_view = {
+    return this._x_view ??= {
       compute(x: number): number {
         return self.left + x
       },
@@ -733,13 +733,13 @@ export class BBox implements Rect, Equatable {
       get target_range(): Interval {
         return self.x_range
       },
-    })
+    }
   }
 
   private _y_view?: CoordinateMapper
   get y_view(): CoordinateMapper {
     const self = this
-    return this._y_view ?? (this._y_view = {
+    return this._y_view ??= {
       compute(y: number): number {
         return self.bottom - y
       },
@@ -760,7 +760,7 @@ export class BBox implements Rect, Equatable {
       get target_range(): Interval {
         return {start: self.bottom, end: self.top}
       },
-    })
+    }
   }
 
   get xview(): CoordinateMapper {

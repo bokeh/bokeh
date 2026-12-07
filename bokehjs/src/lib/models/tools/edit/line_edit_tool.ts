@@ -138,9 +138,8 @@ export class LineEditToolView extends LineToolView {
   override deactivate(): void {
     if (this._selected_renderer == null) {
       return
-    } else if (this._drawing) {
-      this._drawing = false
     }
+    this._drawing = false
     this._hide_intersections()
   }
 }

@@ -118,7 +118,7 @@ export class TableDataProvider implements Partial<SlickDataView<Item>> {
   }
 
   slice(start: number, end: number | null, step: number = 1): Item[] {
-    end = end ?? this.getLength()
+    end ??= this.getLength()
     return range(start, end, step).map((i) => this.getItem(i))
   }
 

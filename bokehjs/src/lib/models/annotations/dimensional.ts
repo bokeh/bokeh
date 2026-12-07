@@ -75,7 +75,7 @@ export abstract class Dimensional extends Model {
       }
     })()
 
-    exact = exact ?? ticks.length == 0
+    exact ??= ticks.length == 0
 
     const preferred_value = (() => {
       if (exact) {
