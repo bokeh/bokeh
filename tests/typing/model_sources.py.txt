@@ -14,7 +14,7 @@ from bokeh.models.ranges import Range1d
 from bokeh.models.renderers import GlyphRenderer
 from bokeh.models.renderers.tile_renderer import TileRenderer
 from bokeh.models.sources import ColumnDataSource, GeometryDataSource
-from bokeh.models.tools import PanTool, PolyDrawTool, PolyEditTool, Toolbar
+from bokeh.models.tools import PanTool, Toolbar
 from bokeh.plotting import figure
 
 # ColumnDataSource.stream() accepts any mapping of columns.
@@ -49,9 +49,5 @@ XYPlot(renderers=renderers, extra_x_ranges=ranges)  # KNOWN GAP # mypy: arg-type
 p = figure()
 scatters = p.multi_scatter([[1, 3]], [[2, 4]], size=12)
 assert_type(scatters, GlyphRenderer[MultiScatter])
-PolyDrawTool(renderers=[scatters])
-PolyEditTool(renderers=[scatters])
-PolyDrawTool().renderers = [scatters]
-PolyEditTool().renderers = [scatters]
 geometry_source = GeometryDataSource(geometries=[{"type": "Point", "coordinates": [1, 2]}])
 p.multi_scatter(source=geometry_source)  # mypy: arg-type # pyright: reportArgumentType

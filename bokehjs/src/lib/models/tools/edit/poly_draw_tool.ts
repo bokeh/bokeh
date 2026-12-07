@@ -1,166 +1,17 @@
 import type {UIEvent, PanEvent, TapEvent, MoveEvent, KeyEvent} from "core/ui_events"
 import type * as p from "core/properties"
 import {isField} from "core/vectorization"
-import {isArray, isArrayable} from "core/util/types"
 import {dict} from "core/util/object"
-import {is_similar} from "core/util/eq"
+import {isArray} from "core/util/types"
 import {GlyphRenderer} from "../../renderers/glyph_renderer"
-import type {ColumnarDataSource} from "../../sources/columnar_data_source"
 import {PolyTool, PolyToolView} from "./poly_tool"
-import type {EditablePolyGlyph} from "./common"
+import type {XsYsGlyph} from "./common"
 import {tool_icon_poly_draw} from "styles/icons.css"
-
-type DrawingState = {
-  renderer: GlyphRenderer<EditablePolyGlyph>
-  source: ColumnarDataSource
-  index: number
-  xkey: string | null
-  ykey: string | null
-  xrow: unknown
-  yrow: unknown
-}
 
 export class PolyDrawToolView extends PolyToolView {
   declare model: PolyDrawTool
   _drawing: boolean = false
-
-  private _drawing_state: DrawingState | null = null
-  private _watched_renderers = new Set<GlyphRenderer<EditablePolyGlyph>>()
-  private _watched_sources = new Set<ColumnarDataSource>()
-
-  override connect_signals(): void {
-    super.connect_signals()
-    this.on_change(this.model.properties.renderers, () => this._connect_renderers())
-    this._connect_renderers()
-  }
-
-  private _connect_renderers(): void {
-    for (const renderer of this._watched_renderers) {
-      this.disconnect(renderer.properties.data_source.change, this._source_changed)
-    }
-    this._watched_renderers = new Set(this.model.renderers)
-    for (const renderer of this._watched_renderers) {
-      this.connect(renderer.properties.data_source.change, this._source_changed)
-    }
-    this._source_changed()
-  }
-
-  private readonly _source_changed = () => {
-    this._reset_drawing()
-    for (const source of this._watched_sources) {
-      this.disconnect(source.data_changed, this._data_changed)
-    }
-    this._watched_sources = new Set(this.model.renderers.flatMap((renderer) => {
-      const source = this._editable_source(renderer)
-      return source == null ? [] : [source]
-    }))
-    for (const source of this._watched_sources) {
-      this.connect(source.data_changed, this._data_changed)
-    }
-    this._data_changed()
-  }
-
-  private readonly _data_changed = () => {
-    const state = this._drawing_state
-    if (state != null) {
-      if (!this._is_current_drawing()) {
-        this._reset_drawing()
-      } else if (this._adopt_drawing_row(state)) {
-        state.source.change.emit()
-      }
-    }
-    if (this.model.vertex_renderer != null) {
-      this._show_vertices()
-    }
-  }
-
-  private _is_current_drawing(): boolean {
-    const state = this._drawing_state
-    return state != null && state.renderer == this.model.renderers[0] &&
-      state.renderer.data_source == state.source && this._resolve_drawing_row(state) && state.source.length == state.index + 1
-  }
-
-  private _resolve_drawing_row(state: DrawingState): boolean {
-    const {source, index, xkey, ykey, xrow, yrow} = state
-    const current_index = (() => {
-      const xs = xkey == null ? null : source.get_array(xkey)
-      const ys = ykey == null ? null : source.get_array(ykey)
-      if ((xs == null || xs[index] === xrow) && (ys == null || ys[index] === yrow)) {
-        return index
-      } else if (xs != null) {
-        return xs.findIndex((row, i) => row === xrow && (ys == null || ys[i] === yrow))
-      } else if (ys != null) {
-        return ys.indexOf(yrow)
-      }
-      return -1
-    })()
-    if (current_index != -1) {
-      state.index = current_index
-      return true
-    }
-    // Retention callbacks can echo the last row at a new position with fresh coordinate objects.
-    for (const candidate of [index, source.length - 1]) {
-      if (candidate >= 0 && this._same_drawing_coordinates(state, candidate)) {
-        state.index = candidate
-        return true
-      }
-    }
-    return false
-  }
-
-  private _same_drawing_coordinates({source, xkey, ykey, xrow, yrow}: DrawingState, index: number): boolean {
-    const same_row = (key: string | null, row: unknown) => {
-      if (key == null) {
-        return true
-      }
-      const current = source.get_array(key)[index]
-      // Server callbacks can replace coordinate rows while the provisional point moves locally.
-      return current === row || (isArrayable(current) && isArrayable(row) && current.length >= 2 && current.length <= row.length &&
-        is_similar(Array.from(current).slice(0, -1), Array.from(row).slice(0, current.length - 1), 1e-6))
-    }
-    return same_row(xkey, xrow) && same_row(ykey, yrow)
-  }
-
-  private _adopt_drawing_row(state: DrawingState): boolean {
-    const {source, index, xkey, ykey} = state
-    let changed = false
-    for (const [key, attr] of [[xkey, "xrow"], [ykey, "yrow"]] as const) {
-      if (key != null) {
-        const column = source.get_array<number[]>(key)
-        const current = column[index]
-        if (current !== state[attr]) {
-          const previous = state[attr]
-          if (current.length != 0 && isArrayable(previous)) {
-            column[index] = [...Array.from(current).slice(0, -1), ...Array.from(previous).slice(current.length - 1)] as number[]
-          }
-          state[attr] = column[index]
-          changed = true
-        }
-      }
-    }
-    return changed
-  }
-
-  private _reset_drawing(): void {
-    const state = this._drawing_state
-    this._drawing_state = null
-    this._drawing = false
-    if (state == null || !this._resolve_drawing_row(state)) {
-      return
-    }
-    const {source, index, xkey, ykey} = state
-    for (const key of [xkey, ykey]) {
-      if (key != null) {
-        const column = source.get_array<number[]>(key)
-        const row = column[index]
-        const coordinates = isArray<number>(row) ? row : Array.from<number>(row)
-        coordinates.pop()
-        column[index] = coordinates
-      }
-    }
-
-    this._emit_cds_changes(source, true, false)
-  }
+  _initialized: boolean = false
 
   override _tap(ev: TapEvent): void {
     if (this._drawing) {
@@ -174,17 +25,14 @@ export class PolyDrawToolView extends PolyToolView {
     const renderer = this.model.renderers[0]
     const point = this._map_drag(ev.sx, ev.sy, renderer)
 
+    if (!this._initialized) {
+      this.activate() // Ensure that activate has been called
+    }
+
     if (point == null) {
       return
     }
 
-    if (mode != "new") {
-      if (!this._is_current_drawing()) {
-        this._reset_drawing()
-        return
-      }
-      this._adopt_drawing_row(this._drawing_state!)
-    }
     const [x, y] = this._snap_to_vertex(ev, ...point)
 
     const cds = this._data_source(renderer)
@@ -238,16 +86,7 @@ export class PolyDrawToolView extends PolyToolView {
         ys.push(ny)
       }
     }
-    const index = cds.length - 1
-    this._drawing_state = {
-      renderer, source: cds, index, xkey, ykey,
-      xrow: xkey == null ? null : cds.get_array(xkey)[index],
-      yrow: ykey == null ? null : cds.get_array(ykey)[index],
-    }
     this._emit_cds_changes(cds, true, false, emit)
-    if (!this._drawing) {
-      this._drawing_state = null
-    }
   }
 
   _show_vertices(): void {
@@ -259,10 +98,7 @@ export class PolyDrawToolView extends PolyToolView {
     for (let i = 0, n = this.model.renderers.length; i < n; i++) {
       const renderer = this.model.renderers[i]
       const {glyph} = renderer
-      const data_source = this._editable_source(renderer)
-      if (data_source == null) {
-        continue
-      }
+      const data_source = this._data_source(renderer)
       const xkey = isField(glyph.xs) ? glyph.xs.field : null
       const ykey = isField(glyph.ys) ? glyph.ys.field : null
       if (xkey != null) {
@@ -275,8 +111,7 @@ export class PolyDrawToolView extends PolyToolView {
           ys.push(...array)
         }
       }
-
-      if (this._drawing && i == 0) {
+      if (this._drawing && (i == (this.model.renderers.length-1))) {
         // Skip currently drawn vertex
         xs.splice(xs.length-1, 1)
         ys.splice(ys.length-1, 1)
@@ -304,6 +139,28 @@ export class PolyDrawToolView extends PolyToolView {
     }
   }
 
+  _remove(): void {
+    const renderer = this.model.renderers[0]
+    const {glyph} = renderer
+    const data_source = this._data_source(renderer)
+    const xkey = isField(glyph.xs) ? glyph.xs.field : null
+    const ykey = isField(glyph.ys) ? glyph.ys.field : null
+    const data = dict(data_source.data)
+    if (xkey != null) {
+      const column = data.get(xkey) ?? []
+      const xidx = column.length-1
+      const xs = data_source.get_array<number[]>(xkey)[xidx]
+      xs.splice(xs.length-1, 1)
+    }
+    if (ykey != null) {
+      const column = data.get(ykey) ?? []
+      const yidx = column.length-1
+      const ys = data_source.get_array<number[]>(ykey)[yidx]
+      ys.splice(ys.length-1, 1)
+    }
+    this._emit_cds_changes(data_source)
+  }
+
   override _keyup(ev: KeyEvent): void {
     if (!this.model.active || !this._mouse_in_frame) {
       return
@@ -312,7 +169,10 @@ export class PolyDrawToolView extends PolyToolView {
       if (ev.key == "Backspace") {
         this._delete_selected(renderer)
       } else if (ev.key == "Escape") {
-        this._reset_drawing()
+        if (this._drawing) {
+          this._remove()
+          this._drawing = false
+        }
         this._data_source(renderer).selection_manager.clear()
       }
     }
@@ -339,24 +199,25 @@ export class PolyDrawToolView extends PolyToolView {
         continue
       }
 
-      const source = this._data_source(renderer)
+      const cds = this._data_source(renderer)
       const {glyph} = renderer
-      const [x, y] = point
-      const [px, py] = basepoint
-      const [dx, dy] = [x-px, y-py]
       const xkey = isField(glyph.xs) ? glyph.xs.field : null
       const ykey = isField(glyph.ys) ? glyph.ys.field : null
       if (xkey == null && ykey == null) {
         continue
       }
-      for (const index of source.selected.indices) {
+      const [x, y] = point
+      const [px, py] = basepoint
+      const [dx, dy] = [x-px, y-py]
+      const data = dict(cds.data)
+      for (const index of cds.selected.indices) {
         let length, xs: any, ys: any
         if (xkey != null) {
-          const column = source.get_array<number[]>(xkey)
+          const column = data.get(xkey) ?? []
           xs = column[index]
         }
         if (ykey != null) {
-          const column = source.get_array<number[]>(ykey)
+          const column = data.get(ykey) ?? []
           ys = column[index]
           length = ys.length
         } else {
@@ -371,8 +232,7 @@ export class PolyDrawToolView extends PolyToolView {
           }
         }
       }
-
-      source.change.emit()
+      cds.change.emit()
     }
     this._basepoint = [ev.sx, ev.sy]
   }
@@ -389,21 +249,27 @@ export class PolyDrawToolView extends PolyToolView {
   }
 
   override activate(): void {
-    if (this.model.vertex_renderer != null) {
-      this._show_vertices()
+    if (this.model.vertex_renderer == null || !this.model.active) {
+      return
     }
+    this._show_vertices()
+    if (!this._initialized) {
+      for (const renderer of this.model.renderers) {
+        const cds = this._data_source(renderer)
+        cds.connect(cds.properties.data.change, () => this._show_vertices())
+      }
+    }
+    this._initialized = true
   }
 
   override deactivate(): void {
-    this._reset_drawing()
+    if (this._drawing) {
+      this._remove()
+      this._drawing = false
+    }
     if (this.model.vertex_renderer != null) {
       this._hide_vertices()
     }
-  }
-
-  override remove(): void {
-    this._reset_drawing()
-    super.remove()
   }
 }
 
@@ -413,7 +279,7 @@ export namespace PolyDrawTool {
   export type Props = PolyTool.Props & {
     drag: p.Property<boolean>
     num_objects: p.Property<number>
-    renderers: p.Property<GlyphRenderer<EditablePolyGlyph>[]>
+    renderers: p.Property<GlyphRenderer<XsYsGlyph>[]>
   }
 }
 
@@ -429,7 +295,7 @@ export class PolyDrawTool extends PolyTool {
     this.define<PolyDrawTool.Props>(({Bool, Int, List, Ref}) => ({
       drag:        [ Bool, true ],
       num_objects: [ Int, 0 ],
-      renderers:   [ List(Ref(GlyphRenderer<EditablePolyGlyph>)), [] ],
+      renderers:   [ List(Ref(GlyphRenderer<XsYsGlyph>)), [] ],
     }))
   }
 

@@ -82,17 +82,9 @@ group when any member is enclosed. Tapping a member selects its whole group.
 Only built-in marker shapes are supported by ``MultiScatter``. Custom
 marker definitions are available on ``Scatter`` and ``Geometry``.
 MultiScatter supports both the Canvas and WebGL backends.
+Drawing and editing tools are not supported.
 
 .. bokeh-plot:: __REPO__/examples/interaction/tools/multi_scatter.py
-    :source-position: below
-
-:class:`~bokeh.models.tools.PolyDrawTool` creates, moves and deletes whole
-groups. :class:`~bokeh.models.tools.PolyEditTool` edits individual members
-through vertex handles. In a server application, browser changes synchronize
-with Python. The example below uses standalone output. Removing all members
-retains the source row and its attributes.
-
-.. bokeh-plot:: __REPO__/examples/interaction/tools/multi_scatter_edit.py
     :source-position: below
 
 .. |circle|    replace:: :func:`~bokeh.plotting.figure.circle`

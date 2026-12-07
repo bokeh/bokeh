@@ -7,14 +7,11 @@ import {build_view} from "@bokehjs/core/build_views"
 import type {Arrayable} from "@bokehjs/core/types"
 
 import type {PatchesView} from "@bokehjs/models/glyphs/patches"
-import {Scatter} from "@bokehjs/models/glyphs/scatter"
-import {MultiLine} from "@bokehjs/models/glyphs/multi_line"
 import {Patches} from "@bokehjs/models/glyphs/patches"
 import {XYPlot} from "@bokehjs/models/plots/xy_plot"
 import {Range1d} from "@bokehjs/models/ranges/range1d"
 import {Selection} from "@bokehjs/models/selections/selection"
 import {GlyphRenderer} from "@bokehjs/models/renderers/glyph_renderer"
-import {RecordDataSource} from "@bokehjs/models/sources/record_data_source"
 import {ColumnDataSource} from "@bokehjs/models/sources/column_data_source"
 import type {PolyDrawToolView} from "@bokehjs/models/tools/edit/poly_draw_tool"
 import {PolyDrawTool} from "@bokehjs/models/tools/edit/poly_draw_tool"
@@ -85,34 +82,6 @@ describe("PolyDrawTool", (): void => {
   })
 
   describe("View", () => {
-
-    for (const kind of ["MultiLine", "Patches"]) {
-      it(`keeps drawing after deleting an earlier ${kind} feature`, async () => {
-        const {data_source: source, draw_tool_view: tool} = await make_testcase()
-        tool.model.renderers[0].glyph = kind == "MultiLine" ? MultiLine.create() : Patches.create()
-        source.selected.indices = [0]
-        tool._press(make_tap_event(300, 300))
-        tool._keyup(make_key_event("Backspace"))
-        expect(tool._drawing).to.be.true
-        tool._tap(make_tap_event(320, 320))
-        tool._keyup(make_key_event("Escape"))
-        expect(source.get_array<number[]>("xs")[1].length).to.be.equal(2)
-        expect(source.length).to.be.equal(2)
-      })
-    }
-
-    it("builds unsupported edit tools on a renderable glyph", async () => {
-      const source = RecordDataSource.create({records: [{xs: [1, 2], ys: [3, 4]}]})
-      const renderer = GlyphRenderer.create({glyph: MultiLine.create(), data_source: source})
-      const vertices = GlyphRenderer.create({glyph: Scatter.create(), data_source: ColumnDataSource.create({data: {x: [], y: []}})})
-      const tool = PolyDrawTool.create({renderers: [renderer], vertex_renderer: vertices, active: true})
-      const plot = XYPlot.create({renderers: [renderer, vertices]})
-      plot.add_tools(tool)
-      const {view} = await display(plot)
-      const draw = view.owner.get_one(tool)
-      expect(draw._editable_source(renderer)).to.be.null
-      expect(draw._drawing).to.be.false
-    })
 
     it("should select patches on tap", async () => {
       const testcase = await make_testcase()
