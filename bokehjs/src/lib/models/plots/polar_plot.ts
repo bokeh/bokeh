@@ -1,5 +1,3 @@
-import type {Glyph} from "../glyphs/glyph"
-import type {Tool} from "../tools/tool"
 import type {CoordinateMapping} from "../coordinates/coordinate_mapping"
 import {Plot} from "./plot"
 import {PolarPlotView} from "./polar_plot_canvas"
@@ -25,14 +23,6 @@ export class PolarPlot extends Plot {
 
   override coordinates_error(coordinates: CoordinateMapping | null): string | null {
     return coordinates != null ? "Subplots and renderer-level coordinate systems require a Cartesian parent plot" : null
-  }
-
-  override glyph_error(glyph: Glyph, coordinates: CoordinateMapping | null = null): string | null {
-    return this.coordinates_error(coordinates) ?? glyph.coordinate_error(this.coordinate_system)
-  }
-
-  override tool_error(tool: Tool): string | null {
-    return tool.coordinate_error(this.coordinate_system)
   }
 
   static {

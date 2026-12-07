@@ -215,8 +215,9 @@ export abstract class Plot extends LayoutDOM {
     return null
   }
 
-  glyph_error(_glyph: Glyph, _coordinates: CoordinateMapping | null = null): string | null {
-    return null
+  glyph_error(glyph: Glyph, coordinates: CoordinateMapping | null = null): string | null {
+    const mapping = coordinates?.get_mapping(this.coordinate_system) ?? this.coordinate_system
+    return this.coordinates_error(coordinates) ?? glyph.coordinate_error(mapping)
   }
 
   add_glyph<BaseGlyph extends Glyph>(glyph: BaseGlyph, source?: ColumnDataSource,
@@ -234,13 +235,9 @@ export abstract class Plot extends LayoutDOM {
     return renderer
   }
 
-  tool_error(_tool: Tool): string | null {
-    return null
-  }
-
   validate_tool(tool: ToolLike<Tool>): void {
     if (tool instanceof Tool) {
-      const problem = this.tool_error(tool)
+      const problem = tool.coordinate_error(this.coordinate_system)
       if (problem != null) {
         throw new Error(problem)
       }

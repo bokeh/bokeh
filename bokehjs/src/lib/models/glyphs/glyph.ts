@@ -58,7 +58,7 @@ export abstract class GlyphView extends DOMComponentView {
   async load_glglyph?(): Promise<typeof BaseGLGlyph>
 
   has_webgl(): this is {glglyph: BaseGLGlyph} {
-    return this.glglyph != null && this._can_use_webgl
+    return this.glglyph != null && this._can_use_webgl && this.renderer.coordinates.is_separable
   }
 
   private _can_use_webgl: boolean = false
@@ -689,6 +689,9 @@ export abstract class GlyphView extends DOMComponentView {
 
   override get bbox(): BBox | undefined {
     if (this.base_glyph == null) {
+      if (!this.renderer.coordinates.is_separable) {
+        return this.renderer.plot_view.frame.bbox
+      }
       const {x0, y0, x1, y1} = this.index.bbox
       const {x_scale, y_scale} = this.renderer.coordinates
       const [sx0, sx1] = x_scale.r_compute(x0, x1)
@@ -717,7 +720,7 @@ export abstract class Glyph extends Model {
   declare properties: Glyph.Props
   declare __view_type__: GlyphView
 
-  /** Override alongside geometry mapping when paired coordinate transforms are supported. */
+  /** Geometry requirement for this glyph type, independent of its property values. */
   coordinate_error(mapping: PlotMapping): string | null {
     return require_separable_coordinates(this, mapping)
   }

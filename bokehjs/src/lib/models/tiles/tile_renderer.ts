@@ -51,8 +51,8 @@ export class TileRendererView extends RendererView {
   declare model: TileRenderer
 
   protected override get coordinate_error(): string | null {
-    return super.coordinate_error ?? (this.plot_view.polar_transform != null
-      ? "tiles are not supported by PolarMapping" : null)
+    return super.coordinate_error ?? (!this.mapping.is_separable
+      ? `tiles are not supported by ${this.mapping.type}` : null)
   }
 
   protected extent: Extent

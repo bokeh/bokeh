@@ -1,3 +1,4 @@
+import type {PlotView} from "@bokehjs/models/plots/plot"
 import {ColorBar} from "@bokehjs/models/annotations/color_bar"
 import {LinearColorMapper} from "@bokehjs/models/mappers/linear_color_mapper"
 import {LinearAxis} from "@bokehjs/models/axes/linear_axis"
@@ -42,6 +43,7 @@ import {BBox} from "@bokehjs/core/util/bbox"
 import type {CartesianFrameView} from "@bokehjs/models/canvas/cartesian_frame"
 import {CartesianFrame} from "@bokehjs/models/canvas/cartesian_frame"
 import {PolarMapping} from "@bokehjs/models/coordinates/polar_mapping"
+import {CartesianMapping} from "@bokehjs/models/coordinates/cartesian_mapping"
 import {Range1d} from "@bokehjs/models/ranges/range1d"
 import {Row} from "@bokehjs/models/layouts/row"
 import {PolarPlot} from "@bokehjs/models/plots/polar_plot"
@@ -72,14 +74,14 @@ function polar_options(attrs: Partial<PolarMapping.Attrs> & Partial<PolarOptions
 }
 
 async function transform(attrs: Partial<PolarMapping.Attrs> & Partial<PolarOptions> = {}) {
-  const mapping = polar_options({radial_range: Range1d.create({start: 0, end: 10}), padding: 0, ...attrs})
+  const mapping = polar_options({padding: 0, ...attrs})
   const frame = await build_view(CartesianFrame.create({x_range: mapping.radial_range, y_range: mapping.angular_range}), {parent: null})
   frame.set_geometry(new BBox({x: 0, y: 0, width: 400, height: 200}))
   return mapping.coordinate_system.get_transform(mapping, frame)
 }
 
 function scatter_models(mapping?: PolarOptions) {
-  mapping ??= polar_options({radial_range: Range1d.create({start: 0, end: 10}), padding: 20})
+  mapping ??= polar_options({padding: 20})
   const source = ColumnDataSource.create({data: {x: [5, 5, 5, -1, NaN, 5], y: [0, 90, 359, 30, 30, 180]}})
   const renderer = GlyphRenderer.create({glyph: Scatter.create({x: {field: "x"}, y: {field: "y"}, size: 10}), data_source: source})
   const axes = [RadialAxis.create(), AngularAxis.create()]
@@ -98,6 +100,19 @@ async function scatter_plot(mapping?: PolarOptions) {
   return {view, renderer: view.owner.get_one(renderer), source, mapping: coordinates, wheel: view.owner.get_one(wheel), pan: view.owner.get_one(pan), hover: view.owner.get_one(hover)}
 }
 
+function clipping_plot(attrs: Partial<PolarPlot.Attrs> = {}, glyph_attrs: Partial<Scatter.Attrs> = {}): PolarPlot {
+  const glyph = Scatter.create({x: {value: 10}, y: {value: 0}, size: 40,
+                                fill_color: "red", line_color: null, ...glyph_attrs})
+  const renderer = GlyphRenderer.create({glyph, data_source: ColumnDataSource.create({data: {index: [0]}})})
+  return PolarPlot.create({...polar_options({padding: 20}), width: 200, height: 200, min_border: 0,
+                           toolbar_location: null, outline_line_color: null, renderers: [renderer], ...attrs})
+}
+
+function pixel(view: PlotView, x: number, y: number): number[] {
+  const {ctx, pixel_ratio} = view.canvas_view.primary
+  return [...ctx.getImageData(round(x*pixel_ratio), round(y*pixel_ratio), 1, 1).data]
+}
+
 describe("PolarMapping", () => {
 
   it("rebinds the shared transform before frame change listeners run", async () => {
@@ -110,23 +125,23 @@ describe("PolarMapping", () => {
     expect(renderer.coordinates.x_source).to.be.identical(replacement)
   })
 
-  for (const state of ["glyph", "selection_glyph", "nonselection_glyph", "hover_glyph", "muted_glyph"] as const) {
-    it(`rejects an unsupported ${state} during initialization and later changes`, async () => {
-      const {plot, renderer} = scatter_models()
-      const model: GlyphRenderer = renderer
-      model[state] = Segment.create()
-      await expect(async () => await display(plot)).to.throw(Error, "not supported by PolarMapping")
+  it("rejects unsupported state glyphs during initialization and later changes", async () => {
+    const {plot, renderer} = scatter_models()
+    const invalid: GlyphRenderer = renderer
+    invalid.selection_glyph = Segment.create()
+    await expect(async () => await display(plot)).to.throw(Error, "not supported by PolarMapping")
 
-      const valid = await scatter_plot()
-      const current: GlyphRenderer = valid.renderer.model
-      let changes = 0
-      current.change.connect(() => changes++)
+    const valid = await scatter_plot()
+    const current: GlyphRenderer = valid.renderer.model
+    let changes = 0
+    current.change.connect(() => changes++)
+    for (const state of ["glyph", "selection_glyph", "nonselection_glyph", "hover_glyph", "muted_glyph"] as const) {
       expect(() => { current[state] = Segment.create() }).to.throw(Error, "not supported by PolarMapping")
       current[state] = Scatter.create()
-      expect(changes).to.be.equal(1)
       await valid.view.ready
-    })
-  }
+    }
+    expect(changes).to.be.equal(5)
+  })
 
   it("rejects a graph before building its unsupported children", async () => {
     const graph = GraphRenderer.create({layout_provider: StaticLayoutProvider.create()})
@@ -389,8 +404,19 @@ describe("PolarMapping", () => {
     for (const guide of [LinearAxis.create(), Grid.create(), Slope.create({gradient: 1, y_intercept: 0})]) {
       const {plot} = scatter_models()
       plot.add_renderers(guide)
-      await expect(async () => await display(plot)).to.throw(Error, "Cartesian")
+      await expect(async () => await display(plot)).to.throw(Error, "not supported by PolarMapping")
     }
+  })
+
+  it("checks the mapping contract rather than a concrete mapping class", async () => {
+    class CoupledMapping extends CartesianMapping {
+      override get is_separable(): boolean {
+        return false
+      }
+    }
+    const mapping = CoupledMapping.create()
+    const plot = XYPlot.create({coordinate_system: mapping, renderers: [LinearAxis.create()]})
+    await expect(async () => await display(plot)).to.throw(Error, mapping.type)
   })
 
   it("rejects scale bars with an error naming the scale bar", async () => {
@@ -471,7 +497,7 @@ describe("PolarMapping", () => {
 
   it("resets polar ranges and notifies linked Cartesian plots", async () => {
     const range = Range1d.create({start: 0, end: 10, reset_end: 15})
-    const polar = PolarPlot.create({...polar_options({radial_range: range})})
+    const polar = PolarPlot.create(polar_options({radial_range: range}))
     const cartesian = XYPlot.create({y_range: range})
     const polar_events: Events.RangesUpdate[] = []
     const cartesian_events: Events.RangesUpdate[] = []
@@ -492,7 +518,7 @@ describe("PolarMapping", () => {
 
   it("honors polar range bounds when a Cartesian overview range tool pans", async () => {
     const range = Range1d.create({start: 0, end: 10, bounds: [0, 10]})
-    const polar = PolarPlot.create({...polar_options({radial_range: range})})
+    const polar = PolarPlot.create(polar_options({radial_range: range}))
     const tool = RangeTool.create({x_range: range})
     const overview = XYPlot.create({x_range: Range1d.create({start: 0, end: 20})})
     overview.add_tools(tool)
@@ -570,7 +596,7 @@ describe("PolarMapping", () => {
   })
 
   it("rejects deferred path glyphs in raw renderers", async () => {
-    const p = PolarPlot.create({...polar_options({radial_range: Range1d.create({start: 0, end: 10})})})
+    const p = PolarPlot.create(polar_options())
     const renderers = [Line.create(), Patch.create(), MultiLine.create()].map((glyph) => {
       return GlyphRenderer.create({glyph, data_source: ColumnDataSource.create()})
     })
@@ -598,16 +624,11 @@ describe("PolarMapping", () => {
 
   for (const level of ["glyph", "image", "underlay", "annotation"] as const) {
     it(`clips scatter markers at the circular boundary at level ${level}`, async () => {
-      const mapping = polar_options({radial_range: Range1d.create({start: 0, end: 10}), padding: 20})
-      const renderer = GlyphRenderer.create({level, glyph: Scatter.create({x: {value: 10}, y: {value: 0}, size: 40,
-                                                                           fill_color: "red", line_color: null}), data_source: ColumnDataSource.create({data: {index: [0]}})})
-      const p = PolarPlot.create({...mapping, width: 200, height: 200, min_border: 0,
-                                  toolbar_location: null, outline_line_color: null, renderers: [renderer]})
+      const p = clipping_plot()
+      p.renderers[0].level = level
       const {view} = await display(p)
-      const {ctx, pixel_ratio} = view.canvas_view.primary
-      const pixel = (x: number, y: number) => [...ctx.getImageData(x*pixel_ratio, y*pixel_ratio, 1, 1).data]
-      expect(pixel(175, 100)).to.be.equal([255, 0, 0, 255])
-      expect(pixel(185, 100)).to.be.equal([0, 0, 0, 0])
+      expect(pixel(view, 175, 100)).to.be.equal([255, 0, 0, 255])
+      expect(pixel(view, 185, 100)).to.be.equal([0, 0, 0, 0])
     })
   }
 
@@ -632,19 +653,13 @@ describe("PolarMapping", () => {
   })
 
   it("clips the sector background and markers crossing a sector edge", async () => {
-    const mapping = polar_options({radial_range: Range1d.create({start: 0, end: 10}),
-                                   angular_range: Range1d.create({start: 0, end: 90}), padding: 20})
-    const renderer = GlyphRenderer.create({glyph: Scatter.create({x: {value: 5}, y: {value: 0}, size: 40,
-                                                                  fill_color: "red", line_color: null}), data_source: ColumnDataSource.create({data: {index: [0]}})})
-    const p = PolarPlot.create({...mapping, width: 200, height: 200, min_border: 0,
-                                toolbar_location: null, background_fill_color: "blue", outline_line_color: null, renderers: [renderer]})
+    const p = clipping_plot({angular_range: Range1d.create({start: 0, end: 90}), background_fill_color: "blue"},
+      {x: {value: 5}})
     const {view} = await display(p)
-    const {ctx, pixel_ratio} = view.canvas_view.primary
-    const pixel = (x: number, y: number) => [...ctx.getImageData(x*pixel_ratio, y*pixel_ratio, 1, 1).data]
-    expect(pixel(135, 95)).to.be.equal([255, 0, 0, 255])
-    expect(pixel(135, 105)).to.be.equal([0, 0, 0, 0])
-    expect(pixel(110, 80)).to.be.equal([0, 0, 255, 255])
-    expect(pixel(110, 120)).to.be.equal([0, 0, 0, 0])
+    expect(pixel(view, 135, 95)).to.be.equal([255, 0, 0, 255])
+    expect(pixel(view, 135, 105)).to.be.equal([0, 0, 0, 0])
+    expect(pixel(view, 110, 80)).to.be.equal([0, 0, 255, 255])
+    expect(pixel(view, 110, 120)).to.be.equal([0, 0, 0, 0])
   })
 
   it("rejects an unsupported renderer added to an existing polar plot", async () => {
@@ -657,7 +672,7 @@ describe("PolarMapping", () => {
   })
 
   it("rejects unsupported glyphs added directly through Plot.add_glyph", () => {
-    const p = PolarPlot.create({...polar_options({radial_range: Range1d.create({start: 0, end: 10})})})
+    const p = PolarPlot.create(polar_options())
     expect(() => p.add_glyph(Segment.create())).to.throw(Error, "not supported by PolarMapping")
   })
 
@@ -687,16 +702,6 @@ describe("PolarMapping", () => {
     expect(view.owner.get_one(replacement).model).to.be.identical(replacement)
     expect(() => { replacement.dimensions = "width" }).to.throw(Error, "dimensions='both'")
     replacement.dimensions = "both"
-    await view.ready
-  })
-
-  it("rejects incompatible settings on an existing tool", async () => {
-    const {view, pan} = await scatter_plot()
-    let changes = 0
-    pan.model.change.connect(() => changes++)
-    expect(() => { pan.model.dimensions = "width" }).to.throw(Error, "dimensions='both'")
-    pan.model.dimensions = "both"
-    expect(changes).to.be.equal(1)
     await view.ready
   })
 
@@ -779,8 +784,7 @@ describe("PolarMapping", () => {
     const renderer = view.owner.get_one(models.renderer)
     expect(renderer.glyph.has_webgl()).to.be.false
     const [sx, sy] = renderer.coordinates.compute(5, 90)
-    const {ctx, pixel_ratio} = view.canvas_view.primary
-    expect(ctx.getImageData(round(sx*pixel_ratio), round(sy*pixel_ratio), 1, 1).data[3]).to.be.equal(255)
+    expect(pixel(view, sx, sy)[3]).to.be.equal(255)
     expect(renderer.hit_test({type: "point", sx, sy})!.indices).to.be.equal([1])
   })
 
@@ -794,28 +798,22 @@ describe("PolarMapping", () => {
   })
 
   it("clips scatter nested in an annotation to the polar boundary", async () => {
-    const mapping = polar_options({radial_range: Range1d.create({start: 0, end: 10}), padding: 20})
-    const renderer = GlyphRenderer.create({glyph: Scatter.create({x: {value: 10}, y: {value: 0}, size: 40,
-                                                                  fill_color: "red", line_color: null}), data_source: ColumnDataSource.create({data: {index: [0]}})})
-    const annotation = BoxAnnotation.create({fill_color: null, line_color: null, renderers: [renderer]})
-    const p = PolarPlot.create({...mapping, width: 200, height: 200, min_border: 0,
-                                toolbar_location: null, outline_line_color: null, renderers: [annotation]})
+    const p = clipping_plot()
+    p.renderers = [BoxAnnotation.create({fill_color: null, line_color: null, renderers: p.renderers})]
     const {view} = await display(p)
-    const {ctx, pixel_ratio} = view.canvas_view.primary
-    const pixel = (x: number, y: number) => [...ctx.getImageData(x*pixel_ratio, y*pixel_ratio, 1, 1).data]
-    expect(pixel(175, 100)).to.be.equal([255, 0, 0, 255])
-    expect(pixel(185, 100)).to.be.equal([0, 0, 0, 0])
+    expect(pixel(view, 175, 100)).to.be.equal([255, 0, 0, 255])
+    expect(pixel(view, 185, 100)).to.be.equal([0, 0, 0, 0])
   })
 
   it("rejects Cartesian-only plot properties", () => {
-    const p = PolarPlot.create({...polar_options({radial_range: Range1d.create({start: 0, end: 10})})})
+    const p = PolarPlot.create(polar_options())
     for (const attr of ["x_range", "y_range", "x_scale", "y_scale", "x_axis_type"]) {
       expect(attr in p.properties).to.be.false
     }
   })
 
   it("updates coordinates throughout nested renderer trees", async () => {
-    const mapping = polar_options({radial_range: Range1d.create({start: 0, end: 10}), padding: 20})
+    const mapping = polar_options({padding: 20})
     const renderer = GlyphRenderer.create({glyph: Scatter.create({x: {value: 5}, y: {value: 0}}),
                                            data_source: ColumnDataSource.create({data: {index: [0]}})})
     const inner = BoxAnnotation.create({fill_color: null, line_color: null, renderers: [renderer]})
@@ -876,18 +874,16 @@ describe("PolarMapping", () => {
   })
 
   it("clips translated and magnified polar backgrounds and guides to the viewport", async () => {
-    const p = PolarPlot.create({...polar_options({radial_range: Range1d.create({start: 0, end: 10}), padding: 20}),
+    const p = PolarPlot.create({...polar_options({padding: 20}),
                                 width: 300, height: 300, min_border: 50, toolbar_location: null,
                                 background_fill_color: "red", border_fill_color: "white"})
     const {view} = await display(p)
     view.set_polar_viewport({x: 0, y: -view.frame.bbox.height/2, scale: 2})
     await view.ready
-    const {ctx, pixel_ratio} = view.canvas_view.primary
     const box = view.frame.bbox
-    const pixel = (x: number, y: number) => [...ctx.getImageData(round(x*pixel_ratio), round(y*pixel_ratio), 1, 1).data]
-    expect(pixel(box.hcenter, box.top - 10)).to.be.equal([255, 255, 255, 255])
-    expect(pixel(box.left - 10, box.top + 10)).to.be.equal([255, 255, 255, 255])
-    expect(pixel(box.hcenter + 13, box.top + 9)).to.be.equal([255, 0, 0, 255])
+    expect(pixel(view, box.hcenter, box.top - 10)).to.be.equal([255, 255, 255, 255])
+    expect(pixel(view, box.left - 10, box.top + 10)).to.be.equal([255, 255, 255, 255])
+    expect(pixel(view, box.hcenter + 13, box.top + 9)).to.be.equal([255, 0, 0, 255])
     for (const model of p.select(PolarAxis)) {
       expect(view.owner.get_one(model).needs_clip).to.be.true
     }

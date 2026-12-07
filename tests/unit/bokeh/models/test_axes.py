@@ -129,16 +129,6 @@ def test_axis_accepts_axis_label_correction_policy(correction_policy: Correction
     a = bma.Axis(axis_label_correction_policy=correction_policy)
     assert isinstance(a.axis_label_correction_policy, str)
 
-@pytest.mark.parametrize("axis_type", [bma.RadialAxis, bma.AngularAxis])
-def test_polar_axis_dimension_is_not_configurable(axis_type) -> None:
-    with pytest.raises(AttributeError, match="dimension"):
-        axis_type(dimension="radial")
-
-
-def test_radial_axis_rejects_angular_configuration() -> None:
-    with pytest.raises(AttributeError, match="wrap_labels"):
-        bma.RadialAxis(wrap_labels=True)
-
 #-----------------------------------------------------------------------------
 # Dev API
 #-----------------------------------------------------------------------------

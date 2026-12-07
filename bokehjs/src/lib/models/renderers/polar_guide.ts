@@ -19,8 +19,8 @@ export abstract class PolarGuideView extends GuideRendererView {
     return true
   }
 
-  protected override get requires_polar_coordinates(): boolean {
-    return true
+  protected override get coordinate_error(): string | null {
+    return super.coordinate_error ?? (this.coordinates instanceof PolarCoordinateTransform ? null : "requires a PolarMapping")
   }
 
   override connect_signals(): void {

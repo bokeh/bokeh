@@ -80,13 +80,14 @@ def test_polar_root_rejects_cartesian_mapping() -> None:
         PolarPlot(coordinate_system=CartesianMapping())
 
 
-@pytest.mark.parametrize("factory", [figure, PolarPlot])
+def polar_plot_with_guides() -> PolarPlot:
+    axis = RadialAxis()
+    return PolarPlot(renderers=[PolarGrid(axis=axis), axis])
+
+
+@pytest.mark.parametrize("factory", [figure, polar_plot_with_guides])
 def test_guide_accessors_ignore_callback_references(factory) -> None:
     plot, other = factory(), factory()
-    if factory is PolarPlot:
-        for item in (plot, other):
-            axis = RadialAxis()
-            item.renderers.extend([PolarGrid(axis=axis), axis])
     axes, grids = list(plot.axes), list(plot.grids)
     plot.js_on_change("width", CustomJS(args=dict(other=other), code=""))
     assert list(plot.axes) == axes

@@ -32,15 +32,15 @@ export abstract class DataRendererView extends RendererView implements AutoRange
 
   protected override get coordinate_error(): string | null {
     const problem = super.coordinate_error
-    if (problem != null || this.polar_transform == null) {
+    if (problem != null) {
       return problem
     }
     const glyphs = this._glyph_models
     if (glyphs == null) {
-      return "is not supported by PolarMapping"
+      return this.mapping.is_separable ? null : `is not supported by ${this.mapping.type}`
     }
     for (const glyph of glyphs) {
-      const problem = this.plot_view.model.glyph_error(glyph, this.model.coordinates)
+      const problem = glyph.coordinate_error(this.mapping)
       if (problem != null) {
         return problem
       }

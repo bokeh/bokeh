@@ -1,5 +1,6 @@
 import type {FrameView} from "../canvas/frame"
 import {Frame} from "../canvas/frame"
+import type {PlotMapping} from "../coordinates/plot_mapping"
 import type {CoordinateTransform} from "../coordinates/coordinate_transform"
 import type {PolarCoordinateTransform, PolarViewport} from "../coordinates/polar_mapping"
 import {CanvasPanel} from "../canvas/canvas_panel"
@@ -121,6 +122,10 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
       Object.assign(current, viewport)
       this.request_repaint()
     }
+  }
+
+  get coordinate_system(): PlotMapping {
+    return this.model.coordinate_system
   }
 
   get polar_transform(): PolarCoordinateTransform | null {
@@ -960,7 +965,7 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
     for (const tool of tool_models) {
       this.model.validate_tool(tool)
     }
-    const {created} = await build_views(this.tool_views, [...tool_models], {parent: this})
+    const {created} = await build_views(this.tool_views, tool_models, {parent: this})
     for (const tool_view of created) {
       tool_view.on_change([...tool_view.model], () => this.model.validate_tool(tool_view.model))
       this.canvas_view.ui_event_bus.register_tool(tool_view)

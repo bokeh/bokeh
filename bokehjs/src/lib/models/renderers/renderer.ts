@@ -10,7 +10,7 @@ import type {Plot, PlotView} from "../plots/plot"
 import type {CanvasView} from "../canvas/canvas"
 import {CoordinateMapping} from "../coordinates/coordinate_mapping"
 import type {CoordinateTransform} from "../coordinates/coordinate_transform"
-import {PolarCoordinateTransform} from "../coordinates/polar_mapping"
+import type {PlotMapping} from "../coordinates/plot_mapping"
 import type {Node} from "../coordinates/node"
 import type {XY} from "core/util/bbox"
 import {Menu} from "../ui/menus/menu"
@@ -192,20 +192,14 @@ export abstract class RendererView extends StyledElementView implements visuals.
     return this.model.visible
   }
 
-  protected get requires_polar_coordinates(): boolean {
-    return false
+  get mapping(): PlotMapping {
+    const {coordinate_system} = this.plot_view
+    return this.model.coordinates?.get_mapping(coordinate_system) ?? coordinate_system
   }
 
   protected get coordinate_error(): string | null {
     const {coordinates} = this.model
-    const problem = coordinates != null ? this.plot_view.model.coordinates_error(coordinates) : null
-    if (problem != null) {
-      return problem
-    }
-    if (this.requires_polar_coordinates && !(this.coordinates instanceof PolarCoordinateTransform)) {
-      return "requires a PolarMapping"
-    }
-    return null
+    return coordinates != null ? this.plot_view.model.coordinates_error(coordinates) : null
   }
 
   validate_coordinates(): void {

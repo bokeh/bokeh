@@ -11,8 +11,7 @@ export abstract class AnnotationView extends CompositeRendererView {
 
   protected override get coordinate_error(): string | null {
     const problem = super.coordinate_error
-    const polar = this.plot_view.polar_transform != null
-    if (problem != null || !polar || this.uses_plot_coordinate_system) {
+    if (problem != null || this.mapping.is_separable || this.uses_plot_coordinate_system) {
       return problem
     }
     // Tool overlays use the frame's Cartesian coordinate context.
@@ -25,13 +24,13 @@ export abstract class AnnotationView extends CompositeRendererView {
         const coordinate = properties[prop.attr.slice(0, -6)]
         const value = coordinate?.get_value()
         if (value != null && !(value instanceof Coordinate)) {
-          return `${prop.attr}='data' is not supported by PolarMapping`
+          return `${prop.attr}='data' is not supported by ${this.mapping.type}`
         }
       }
       if (prop instanceof p.BaseCoordinateSpec) {
         const units = properties[`${prop.attr}_units`]?.get_value() ?? ("units" in prop ? prop.units : "data")
         if (units == "data") {
-          return `${prop.attr} in data units is not supported by PolarMapping`
+          return `${prop.attr} in data units is not supported by ${this.mapping.type}`
         }
       }
     }
