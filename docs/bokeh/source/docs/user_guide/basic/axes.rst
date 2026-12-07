@@ -119,8 +119,7 @@ For information on how to set your own ranges, see
 .. bokeh-plot:: __REPO__/examples/basic/axes/log_scale_axis.py
     :source-position: above
 
-If you need the boundary of an ellipse to follow the log scale, see
-:ref:`ug_basic_areas_ellipses` for an example using a polygon.
+See :ref:`how a log scale affects ellipses <ug_basic_areas_ellipses>`.
 
 Mercator axes
 ~~~~~~~~~~~~~
