@@ -961,21 +961,19 @@ class DataSpecPropertyDescriptor(PropertyDescriptor[Any]):
         if property._units_enum is None:
             return value
 
+        units_descriptor = obj.lookup(f"{self.name}_units")
+        assert isinstance(units_descriptor, PropertyDescriptor)
+
         if isinstance(value, dict) and "units" in value:
             value = copy(value)
             units = value.pop("units")
         elif from_json and isinstance(value, Value | Field | Expr):
-            units = value.units
+            units = units_descriptor.property._default if value.units is Unspecified else value.units
             value = copy(value)
             value.units = Unspecified
         else:
             return value
 
-        units_descriptor = obj.lookup(f"{self.name}_units")
-        assert isinstance(units_descriptor, PropertyDescriptor)
-
-        if units is Unspecified:
-            units = units_descriptor.property._default
         if units:
             units_descriptor.__set__(obj, units, setter=setter)
         return value
