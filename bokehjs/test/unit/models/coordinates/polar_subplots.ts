@@ -1,3 +1,4 @@
+import {PointDrawTool} from "@bokehjs/models/tools/edit/point_draw_tool"
 import * as sinon from "sinon"
 import {restorable} from "#framework/util"
 import {expect} from "#framework/assertions"
@@ -21,6 +22,24 @@ import {ZoomInTool} from "@bokehjs/models/tools/actions/zoom_in_tool"
 const interval = (start = 0, end = 1) => Range1d.create({start, end})
 
 describe("Polar subplot source owners", () => {
+  it("rejects edit targets that use coupled coordinates before editing data", async () => {
+    const p = figure({tools: []})
+    const sub = p.polar_subplot({x_target: interval(), y_target: interval()})
+    const polar = sub.scatter([0.5], [90])
+    const cartesian = p.scatter([0.5], [0.5])
+    const tool = PointDrawTool.create({renderers: [polar]})
+    expect(() => p.add_tools(tool)).to.throw(Error, "PointDrawTool")
+    tool.renderers = [cartesian]
+    p.add_tools(tool)
+    const {view} = await display(p)
+    expect(() => { tool.renderers = [polar] }).to.throw(Error, "PointDrawTool")
+    tool.renderers = [cartesian]
+    await view.ready
+    expect(() => { cartesian.coordinates = sub.coordinates }).to.throw(Error, "PointDrawTool")
+    cartesian.coordinates = null
+    await view.ready
+  })
+
   it("embeds paths, sectors and guides with local hover and selection", async () => {
     const p = figure({x_range: [0, 2], y_range: [0, 1], width: 500, height: 300, tools: []})
     const sub = p.polar_subplot({radial_range: interval(0, 10), coordinate_system: PolarMapping.create({padding: 10}),
