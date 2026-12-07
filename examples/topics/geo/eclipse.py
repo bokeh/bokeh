@@ -66,10 +66,7 @@ us = p.geometry(
 
 p.x_range.renderers = p.y_range.renderers = [us]
 
-p.geometry(
-    [totality_path.__geo_interface__],
-    fill_color="black", fill_alpha=0.7, line_color=None,
-)
+p.geometry(totality_path, fill_color="black", fill_alpha=0.7, line_color=None)
 
 p.add_tools(HoverTool(renderers=[us], tooltips=[("State", "@name"), ("Search interest", "@trend")]))
 for tool in p.select(type=(TapTool, BoxSelectTool, LassoSelectTool)):
