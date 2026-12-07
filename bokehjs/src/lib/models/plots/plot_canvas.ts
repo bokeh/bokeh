@@ -1381,10 +1381,12 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
   protected _paint_outline(ctx: Context2d, frame_box: BBox): void {
     const {outline_line} = this.visuals
     if (outline_line.doit) {
+      // Preserve the stroke state used by existing renderers while scoping frame clipping.
+      outline_line.set_value(ctx)
       ctx.save()
       try {
         this._trace_frame(ctx, frame_box, true)
-        outline_line.apply(ctx)
+        ctx.stroke()
       } finally {
         ctx.restore()
       }
