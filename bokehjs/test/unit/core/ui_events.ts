@@ -22,7 +22,6 @@ import {Range1d} from "@bokehjs/models/ranges/range1d"
 //import type {UIEvent, PanEvent, TapEvent} from "@bokehjs/core/ui_events"
 import type {UIEvent} from "@bokehjs/core/ui_events"
 import type {UIEventBus} from "@bokehjs/core/ui_events"
-import {delay} from "@bokehjs/core/util/defer"
 import {UIGestures} from "@bokehjs/core/ui_gestures"
 //import {build_view} from "@bokehjs/core/build_views"
 import {BBox} from "@bokehjs/core/util/bbox"
@@ -57,18 +56,6 @@ describe("UIEventBus", () => {
     await actions(view).tap(xy(5, 5))
 
     expect(events.map((ev) => ev.event_name)).to.be.equal(["tap"])
-  })
-
-  it("keeps tap handling inside a closed shadow root", async () => {
-    const p = plot()
-    const events: string[] = []
-    p.on_event(Events.Tap, () => events.push("tap"))
-    const {view} = await display(p)
-    const host = dom.div()
-    view.el.parentElement!.appendChild(host)
-    host.attachShadow({mode: "closed"}).appendChild(view.el)
-    await actions(view, {pause: 0}).tap(xy(5, 5))
-    expect(events).to.be.equal(["tap"])
   })
 
   it("should support doubletap gesture", async () => {
@@ -106,140 +93,6 @@ describe("UIEventBus", () => {
 
     expect(events.map((ev) => ev.event_name)).to.be.equal(["press", "pressup"])
   })
-
-  for (const release of ["pointerup", "pointercancel"]) {
-    it(`accepts the next drag after a held ${release} outside the hit area`, async () => {
-      const p = plot()
-      const events: string[] = []
-      p.on_event(Events.Press, () => events.push("press"))
-      p.on_event(Events.PressUp, () => events.push("pressup"))
-      p.on_event(Events.PanStart, () => events.push("panstart"))
-      p.on_event(Events.PanEnd, () => events.push("panend"))
-      const {view} = await display(p)
-      const el = view.canvas.events_el
-      const {left, top} = el.getBoundingClientRect()
-      const pointer = {
-        bubbles: true, composed: true, isPrimary: true, pointerType: "mouse", pointerId: 1,
-        button: 0, clientX: left + 50, clientY: top + 50,
-      }
-      el.dispatchEvent(new PointerEvent("pointerdown", {...pointer, buttons: dom.MouseButton.Left}))
-      await delay(UIGestures.press_threshold + 50)
-      document.body.dispatchEvent(new PointerEvent(release, {...pointer, buttons: 0}))
-      const released = release == "pointerup" ? ["press", "pressup"] : ["press"]
-      expect(events).to.be.equal(released)
-      expect(el.style.userSelect).to.be.equal("")
-      await actions(view, {pause: 0}).pan(xy(4, 4), xy(6, 6), 2)
-      expect(events).to.be.equal([...released, "panstart", "panend"])
-    })
-  }
-
-  it("cancels a pending held press when gesture listeners are removed", async () => {
-    const p = plot()
-    const events: string[] = []
-    p.on_event(Events.Press, () => events.push("press"))
-    const {view} = await display(p)
-    const el = view.canvas.events_el
-    const {left, top} = el.getBoundingClientRect()
-    el.dispatchEvent(new PointerEvent("pointerdown", {
-      bubbles: true, composed: true, isPrimary: true, pointerType: "mouse", pointerId: 1,
-      buttons: dom.MouseButton.Left, button: 0, clientX: left + 50, clientY: top + 50,
-    }))
-    view.canvas_view.ui_event_bus.ui_gestures.remove()
-    await delay(UIGestures.press_threshold + 50)
-    expect(events).to.be.equal([])
-  })
-
-  it("recovers when a fresh mouse down reuses a pointer whose release was missed", async () => {
-    const p = plot()
-    const events: string[] = []
-    p.on_event(Events.Press, () => events.push("press"))
-    p.on_event(Events.PanStart, () => events.push("panstart"))
-    p.on_event(Events.PanEnd, () => events.push("panend"))
-    const {view} = await display(p)
-    const el = view.canvas.events_el
-    const {left, top} = el.getBoundingClientRect()
-    el.dispatchEvent(new PointerEvent("pointerdown", {
-      bubbles: true, composed: true, isPrimary: true, pointerType: "mouse", pointerId: 1,
-      buttons: dom.MouseButton.Left, button: 0, clientX: left + 50, clientY: top + 50,
-    }))
-    await delay(UIGestures.press_threshold + 50)
-    await actions(view, {pause: 0}).pan(xy(4, 4), xy(6, 6), 2)
-    expect(events).to.be.equal(["press", "panstart", "panend"])
-  })
-
-  for (const action of ["none", "reset", "remove"]) {
-    it(`recovers a stale pan at its last position with action=${action}`, async () => {
-      const {view} = await display(plot())
-      const el = view.canvas.events_el
-      const capture = sinon.stub(el, "setPointerCapture")
-      const ended = sinon.spy()
-      const pressed = sinon.spy()
-      const gestures = new UIGestures(el, {
-        on_pan_end: (event) => {
-          ended(event.native.clientX)
-          if (action == "remove") {
-            gestures.remove()
-          } else if (action == "reset") {
-            gestures.reset()
-          }
-        },
-        on_press: pressed,
-      })
-      gestures.connect_signals()
-      const emit = (type: string, x: number) => el.dispatchEvent(new PointerEvent(type, {
-        bubbles: true, composed: true, pointerType: "mouse", pointerId: 1, isPrimary: true,
-        buttons: dom.MouseButton.Left, clientX: x, clientY: 50,
-      }))
-      try {
-        emit("pointerdown", 40)
-        emit("pointermove", 60)
-        emit("pointerdown", 80)
-        await delay(UIGestures.press_threshold + 50)
-        expect(ended.calledOnceWithExactly(60)).to.be.true
-        expect(pressed.callCount).to.be.equal(action == "none" ? 1 : 0)
-      } finally {
-        gestures.remove()
-        capture.restore()
-      }
-    })
-  }
-
-  for (const kind of ["pinch", "rotate"]) {
-    it(`can remove a recognizer synchronously during ${kind} end`, async () => {
-      const {view} = await display(plot())
-      const el = view.canvas.events_el
-      const capture = sinon.stub(el, "setPointerCapture")
-      const ended = sinon.spy()
-      const gestures = new UIGestures(el, {
-        on_pinch_end: () => {
-          ended()
-          gestures.remove()
-        },
-        on_rotate_end: () => {
-          ended()
-          gestures.remove()
-        },
-      }, {must_be_target: true})
-      gestures.connect_signals()
-      const {left, top} = el.getBoundingClientRect()
-      const emit = (type: string, id: number, x: number, y: number) => el.dispatchEvent(new PointerEvent(type, {
-        bubbles: true, composed: true, pointerType: "touch", pointerId: id, isPrimary: id == 1,
-        buttons: type == "pointerup" ? 0 : dom.MouseButton.Left, clientX: left + x, clientY: top + y,
-      }))
-      try {
-        emit("pointerdown", 1, 40, 50)
-        emit("pointerdown", 2, 60, 50)
-        const [x, y] = kind == "pinch" ? [80, 50] : [40, 70]
-        emit("pointermove", 2, x, y)
-        emit("pointerup", 2, x, y)
-        emit("pointerup", 1, 40, 50)
-        expect(ended.calledOnce).to.be.true
-      } finally {
-        gestures.remove()
-        capture.restore()
-      }
-    })
-  }
 
   it("should support pan gesture", async () => {
     const p = plot()

@@ -61,17 +61,12 @@ export abstract class EditToolView extends GestureToolView<XYPlotView> {
     return [x, y]
   }
 
-  _editable_source(renderer: GlyphRenderer): ColumnarDataSource | null {
-    const {data_source} = renderer
-    return data_source instanceof ColumnarDataSource ? data_source : null
-  }
-
   _data_source(renderer: GlyphRenderer): ColumnarDataSource {
-    const source = this._editable_source(renderer)
-    if (source == null) {
+    const {data_source} = renderer
+    if (!(data_source instanceof ColumnarDataSource)) {
       throw new Error(`${this.model} requires a ColumnarDataSource`)
     }
-    return source
+    return data_source
   }
 
   _delete_selected(renderer: GlyphRenderer): void {
@@ -192,7 +187,7 @@ export abstract class EditToolView extends GestureToolView<XYPlotView> {
     const selected = []
     for (const renderer of renderers) {
       const sm = renderer.get_selection_manager()
-      const cds = renderer.data_source
+      const cds = this._data_source(renderer)
       const view = this.plot_view.views.find_one(renderer)
       if (view != null) {
         const did_hit = sm.select([view], geometry, true, mode)

@@ -170,7 +170,6 @@ export class UIGestures {
     return !this.must_be_target || this._self_is_target(event)
   }
 
-  protected _reset_count = 0
   protected phase: GesturePhase = "idle"
   protected readonly pointers: Map<PointerId, Pointer> = new Map()
   protected press_timer: number | null = null
@@ -180,9 +179,7 @@ export class UIGestures {
   protected last_rotation: number | null = null
 
   reset(): void {
-    this._reset_count++
     this._cancel_timeout()
-    this._disconnect_pointer_release()
     this._user_select(true)
     this._listen_escape(false)
 
@@ -317,45 +314,23 @@ export class UIGestures {
     }
   }
 
-  protected _connect_pointer_release(): void {
-    // Keep the hit-area handlers primary, with a fallback when pointer capture is lost.
-    const doc = this.hit_area.ownerDocument
-    doc.addEventListener("pointerup", this._pointer_up)
-    doc.addEventListener("pointercancel", this._pointer_cancel)
-  }
-
-  protected _disconnect_pointer_release(): void {
-    const doc = this.hit_area.ownerDocument
-    doc.removeEventListener("pointerup", this._pointer_up)
-    doc.removeEventListener("pointercancel", this._pointer_cancel)
-  }
-
   protected _pointer_down(event: PointerEvent): void {
     if (!this._is_event_target(event)) {
       return
     }
-    if (event.isPrimary && event.pointerType == "mouse" && (event.buttons as MouseButton) != MouseButton.Left) {
+    if (this._is_multi_gesture) {
       return
     }
     if (this.pointers.has(event.pointerId)) {
-      if (event.isPrimary && event.pointerType == "mouse") {
-        const reset_count = this._reset_count
-        this._pointer_cancel(this.pointers.get(event.pointerId)!.last)
-        if (this._reset_count != reset_count) {
-          return
-        }
-      } else {
-        return
-      }
+      return
     }
-    if (this._is_multi_gesture) {
+    if (event.isPrimary && event.pointerType == "mouse" && (event.buttons as MouseButton) != MouseButton.Left) {
       return
     }
     if (!this.hit_area.isConnected) {
       return
     }
     this._capture(event)
-    this._connect_pointer_release()
     this._user_select(false)
     switch (this.phase) {
       case "idle": {
@@ -457,6 +432,9 @@ export class UIGestures {
   }
 
   protected _pointer_up(event: PointerEvent): void {
+    if (!this._is_event_target(event)) {
+      return
+    }
     const pointer = this.pointers.get(event.pointerId)
     if (pointer == null) {
       return
@@ -570,13 +548,15 @@ export class UIGestures {
    */
   protected _finish(pointer_id: PointerId): void {
     this._release(pointer_id)
-    if (this.pointers.size == 0) {
-      this.phase = "idle"
-      this._disconnect_pointer_release()
-      this._user_select(true)
-    } else if (this.phase == "transitional") {
+    if (this.phase == "transitional") {
       const [ptr] = this.pointers.values()
       ptr.init = ptr.last
+    }
+    if (this.pointers.size == 0) {
+      if (this.phase == "cancelled") {
+        this.phase = "idle"
+      }
+      this._user_select(true)
     }
   }
 

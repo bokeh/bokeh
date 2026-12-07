@@ -49,7 +49,6 @@ from .glyphs import (
     Line,
     LRTBGlyph,
     MultiLine,
-    MultiScatter,
     Patches,
     Rect,
     VStrip,
@@ -558,14 +557,14 @@ class PointDrawTool(EditTool, Drag, Tap):
     num_objects: int = ...
 
 class _PolyDrawToolInit(_PolyToolInit, _DragInit, _TapInit, total=False):
-    renderers: list[GlyphRenderer[MultiLine] | GlyphRenderer[Patches] | GlyphRenderer[MultiScatter]]
+    renderers: list[GlyphRenderer[MultiLine | Patches]]
     drag: bool
     num_objects: int
 
 class PolyDrawTool(PolyTool, Drag, Tap):
     def __init__(self, **kwargs: Unpack[_PolyDrawToolInit]) -> None: ...
 
-    renderers: list[GlyphRenderer[MultiLine] | GlyphRenderer[Patches] | GlyphRenderer[MultiScatter]] = ...
+    renderers: list[GlyphRenderer[MultiLine | Patches]] = ...
     drag: bool = ...
     num_objects: int = ...
 
@@ -580,12 +579,12 @@ class FreehandDrawTool(EditTool, Drag, Tap):
     num_objects: int = ...
 
 class _PolyEditToolInit(_PolyToolInit, _DragInit, _TapInit, total=False):
-    renderers: list[GlyphRenderer[MultiLine] | GlyphRenderer[Patches] | GlyphRenderer[MultiScatter]]
+    renderers: list[GlyphRenderer[MultiLine | Patches]]
 
 class PolyEditTool(PolyTool, Drag, Tap):
     def __init__(self, **kwargs: Unpack[_PolyEditToolInit]) -> None: ...
 
-    renderers: list[GlyphRenderer[MultiLine] | GlyphRenderer[Patches] | GlyphRenderer[MultiScatter]] = ...
+    renderers: list[GlyphRenderer[MultiLine | Patches]] = ...
 
 class _LineEditToolInit(_EditToolInit, _DragInit, _TapInit, total=False):
     renderers: list[GlyphRenderer[Line]]

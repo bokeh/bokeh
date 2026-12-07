@@ -102,19 +102,6 @@ describe("PolyEditTool", (): void => {
 
   describe("View", () => {
 
-    it("retains a coordinate-only editing target across a typed-array echo", async () => {
-      const t = await make_testcase({xs: [[0, 0.5, 1]], ys: [[0, -0.5, -1]]})
-      sinon.stub(t.glyph_view, "hit_test").returns(Selection.create({indices: [0]}))
-      sinon.stub(t.vertex_glyph_view, "hit_test").returns(null)
-      t.draw_tool_view._press(make_tap_event(300, 300))
-      t.data_source.setv({data: {xs: [Float64Array.of(0, 0.5, 1)], ys: [Float64Array.of(0, -0.5, -1)]}}, {check_eq: false})
-      expect(t.draw_tool_view._cur_index).to.be.equal(0)
-      expect(t.vertex_source.data).to.be.equal({x: [0, 0.5, 1], y: [0, -0.5, -1]})
-      t.vertex_source.selected.indices = [1]
-      t.draw_tool_view._keyup(make_key_event("Backspace"))
-      expect(t.data_source.data).to.be.equal({xs: [[0, 1]], ys: [[0, -1]]})
-    })
-
     it("should select patches on tap", async () => {
       const testcase = await make_testcase()
       const hit_test_stub = sinon.stub(testcase.glyph_view, "hit_test")

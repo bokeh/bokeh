@@ -1120,7 +1120,8 @@ class MultiScatter(Glyph, LineGlyph, FillGlyph, HatchGlyph):
     member always selects the whole group.
 
     Only built-in marker shapes are supported. Custom marker definitions
-    are available on Scatter and Geometry.
+    are available on Scatter and Geometry. Drawing and editing tools are
+    not supported.
 
     '''
 

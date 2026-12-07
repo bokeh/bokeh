@@ -17,7 +17,7 @@ New features
 * Added :class:`~bokeh.models.MultiScatter` and
   :func:`~bokeh.plotting.figure.multi_scatter` for grouped markers stored in
   nested coordinate columns. Selection, filtering and hover operate on each
-  group. ``PolyDrawTool`` edits whole groups and ``PolyEditTool`` edits members.
+  group.
 * Added explicit immediate delivery and configurable throttling, debouncing,
   and committed-only delivery to ``Model.on_change()`` and
   ``Model.js_on_change()`` callbacks.
