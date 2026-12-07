@@ -67,7 +67,7 @@ type VersionGroups = {
 
 function parse_version(version: string): Version | null {
   const result = version_re.exec(version)
-  if (result == null || result.groups == null) {
+  if (result?.groups == null) {
     return null
   }
   // stdlib typings don't reflect that `type`, `revision` and `build` are optional groups

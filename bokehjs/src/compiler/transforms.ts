@@ -48,7 +48,7 @@ export function parse_script(file: string, code: string): Program {
 type Require = {call: Node, arg: Node, dep: string}
 
 function is_string(node: Node | undefined): node is Node & {value: string} {
-  return node != null && node.type == "Literal" && typeof node.value === "string"
+  return node?.type == "Literal" && typeof node.value === "string"
 }
 
 /** Finds `require("dep")` calls. */

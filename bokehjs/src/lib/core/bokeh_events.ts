@@ -21,7 +21,7 @@ import type {FileInputChange} from "../models/widgets/file_input"
 
 Deserializer.register("event", (rep: BokehEventRep, deserializer: Deserializer): BokehEvent => {
   const cls = deserializable_events.get(rep.name)
-  if (cls !== undefined && cls.from_values != null) {
+  if (cls?.from_values != null) {
     const values = deserializer.decode(rep.values)
     assert(isPlainObject(values))
     return cls.from_values(values)
