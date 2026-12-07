@@ -7,7 +7,6 @@ import {PolarCoordinateTransform} from "../coordinates/polar_mapping"
 import {Selection} from "../selections/selection"
 import type {SpatialIndex} from "core/util/spatial"
 import {max_by} from "core/util/arrayable"
-import type {BBox} from "core/util/bbox"
 import type {Context2d} from "core/util/canvas"
 import type {PointGeometry} from "core/geometry"
 import type {Rect} from "core/types"
@@ -32,10 +31,6 @@ export class PolarSectorView extends GlyphView {
       this.index_data()
     }
     return super.index
-  }
-
-  override get bbox(): BBox {
-    return this.renderer.plot_view.frame.bbox
   }
 
   protected _index_data(index: SpatialIndex): void {

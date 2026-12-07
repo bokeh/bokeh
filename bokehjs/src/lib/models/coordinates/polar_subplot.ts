@@ -20,6 +20,10 @@ export interface PolarSubplot extends PolarSubplot.Attrs {}
 export class PolarSubplot extends CoordinateContext {
   declare properties: PolarSubplot.Props
 
+  override get_mapping(): PolarMapping {
+    return this.coordinate_system
+  }
+
   static {
     this.define<PolarSubplot.Props>(({Ref}) => ({
       coordinate_system: [Ref(PolarMapping), () => PolarMapping.create(), {once: true}],

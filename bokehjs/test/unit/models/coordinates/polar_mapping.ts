@@ -914,10 +914,8 @@ describe("PolarMapping", () => {
                                 background_fill_color: "red", background_fill_alpha: 0.5,
                                 border_fill_color: "blue"})
     const {view} = await display(p)
-    const {ctx, pixel_ratio} = view.canvas_view.primary
-    const pixel = (x: number, y: number) => [...ctx.getImageData(x*pixel_ratio, y*pixel_ratio, 1, 1).data]
-    expect(pixel(5, 5)).to.be.equal([0, 0, 255, 255])
-    expect(pixel(100, 100)).to.be.equal([255, 0, 0, 128])
+    expect(pixel(view, 5, 5)).to.be.equal([0, 0, 255, 255])
+    expect(pixel(view, 100, 100)).to.be.equal([255, 0, 0, 128])
   })
 
   it("clips translated and magnified polar backgrounds and guides to the viewport", async () => {

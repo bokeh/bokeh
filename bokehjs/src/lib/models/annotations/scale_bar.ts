@@ -61,7 +61,7 @@ export class ScaleBarView extends AnnotationView {
   }
 
   protected override get coordinate_error(): string | null {
-    return super.coordinate_error ?? (this.has_polar_context ? "requires a Cartesian coordinate system" : null)
+    return super.coordinate_error ?? (!this.mapping.is_separable ? `is not supported by ${this.mapping.type}` : null)
   }
 
   declare visuals: ScaleBar.Visuals

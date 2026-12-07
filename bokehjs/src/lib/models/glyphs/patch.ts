@@ -24,10 +24,6 @@ export class PatchView extends XYGlyphView {
     return PatchGL
   }
 
-  protected override _compute_can_use_webgl(): boolean {
-    return this.renderer.coordinates.is_separable
-  }
-
   protected _paint(ctx: Context2d, indices: Int32Array, data?: Partial<Patch.Data>): void {
     const {sx, sy} = {...this, ...data}
 

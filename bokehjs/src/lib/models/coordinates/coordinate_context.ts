@@ -1,3 +1,4 @@
+import type {PlotMapping} from "./plot_mapping"
 import {Model} from "../../model"
 import {Range} from "../ranges/range"
 import {BBox} from "core/util/bbox"
@@ -42,6 +43,10 @@ export abstract class CoordinateContext extends Model {
     const [x0, x1] = frame.x_scale.r_compute(this.x_target.start, this.x_target.end)
     const [y0, y1] = frame.y_scale.r_compute(this.y_target.start, this.y_target.end)
     return BBox.from_rect({x0, x1, y0, y1})
+  }
+
+  get_mapping(parent: PlotMapping): PlotMapping {
+    return parent
   }
 
   abstract get ranges(): readonly [Range, Range]

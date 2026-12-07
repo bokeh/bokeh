@@ -28,7 +28,7 @@ export class LineView extends XYGlyphView {
   }
 
   protected override _compute_can_use_webgl(): boolean {
-    return this.renderer.coordinates.is_separable && this.model.path_markings.length == 0
+    return this.model.path_markings.length == 0
   }
 
   protected _paint(ctx: Context2d, indices: Int32Array, data?: Partial<Line.Data>): void {

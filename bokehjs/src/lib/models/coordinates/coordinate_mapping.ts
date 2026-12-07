@@ -1,5 +1,4 @@
 import {compose_scale} from "../scales/util"
-import type {PlotMapping} from "./plot_mapping"
 import {CoordinateContext} from "./coordinate_context"
 import {Scale} from "../scales/scale"
 import {LinearScale} from "../scales/linear_scale"
@@ -27,10 +26,6 @@ export interface CoordinateMapping extends CoordinateMapping.Attrs {}
 
 export class CoordinateMapping extends CoordinateContext {
   declare properties: CoordinateMapping.Props
-
-  get_mapping(parent: PlotMapping): PlotMapping {
-    return parent
-  }
 
   static {
     this.define<CoordinateMapping.Props>(({Ref}) => ({

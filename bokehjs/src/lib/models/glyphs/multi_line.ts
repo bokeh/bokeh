@@ -1,4 +1,3 @@
-import type {BBox} from "core/util/bbox"
 import type {SpatialIndex} from "core/util/spatial"
 import type {PointGeometry, RectGeometry, SpanGeometry} from "core/geometry"
 import {LineVector} from "core/property_mixins"
@@ -28,10 +27,6 @@ export class MultiLineView extends GlyphView {
   /** @internal */
   declare glglyph?: MultiLineGL
 
-  override get bbox(): BBox | undefined {
-    return this.renderer.coordinates.is_separable ? super.bbox : this.renderer.plot_view.frame.bbox
-  }
-
   protected override _map_coordinates(): void {
     this._map_coupled<MultiLine.Data>("xs", "ys", "sxs", "sys")
   }
@@ -45,7 +40,7 @@ export class MultiLineView extends GlyphView {
     // Path markings are painted on the canvas. Until the WebGL path can shorten
     // its line geometry to matching start and end insets, keep both the shaft
     // and its path_markings on the same backend.
-    return this.renderer.coordinates.is_separable && this.model.path_markings.length == 0
+    return this.model.path_markings.length == 0
   }
 
   protected override _project_data(): void {
