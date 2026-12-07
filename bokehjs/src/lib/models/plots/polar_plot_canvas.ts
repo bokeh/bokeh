@@ -6,6 +6,7 @@ import {CoordinateTransform} from "../coordinates/coordinate_transform"
 import type {PolarCoordinateTransform} from "../coordinates/polar_mapping"
 import type {RendererView} from "../renderers/renderer"
 import type {Range} from "../ranges/range"
+import type {Scale} from "../scales/scale"
 import {trace_polar_frame} from "../renderers/polar"
 import {connect_range_signals} from "./range_manager"
 import {RangesUpdate} from "core/bokeh_events"
@@ -25,6 +26,10 @@ export class PolarPlotView extends PlotView {
 
   override get coordinate_source_properties() {
     return [this._frame.properties.x_range, this._frame.properties.y_range]
+  }
+
+  override get source_scales(): Scale[] {
+    return [...this.polar_transform.scales]
   }
 
   override get polar_transform(): PolarCoordinateTransform {

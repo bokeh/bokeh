@@ -495,6 +495,19 @@ describe("PolarMapping", () => {
     await view.ready
   })
 
+  it("rejects range updates that overflow the polar normalization scales", async () => {
+    const {view, mapping} = await scatter_plot()
+    const range = mapping.radial_range
+    const update = (end: number) => view.update_range({
+      xrs: new Map([[range, {start: 0, end}]]), yrs: new Map(),
+    })
+    update(Number.MIN_VALUE)
+    expect(range.end).to.be.equal(10)
+    update(20)
+    expect(range.end).to.be.equal(20)
+    await view.ready
+  })
+
   it("resets polar ranges and notifies linked Cartesian plots", async () => {
     const range = Range1d.create({start: 0, end: 10, reset_end: 15})
     const polar = PolarPlot.create(polar_options({radial_range: range}))
