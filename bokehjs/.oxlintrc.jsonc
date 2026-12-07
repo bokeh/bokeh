@@ -130,6 +130,7 @@
           }
         }],
         "typescript/no-unnecessary-boolean-literal-compare": "error",
+        "eslint/logical-assignment-operators": ["error", "always", {"enforceForIfStatements": true}],
         "typescript/prefer-nullish-coalescing": ["error", {"ignorePrimitives": {"boolean": true}}],
         "typescript/no-unnecessary-condition": ["error", {"allowConstantLoopConditions": true}],
         "typescript/no-unnecessary-qualifier": "error",
