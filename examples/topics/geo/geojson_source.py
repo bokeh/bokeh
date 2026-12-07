@@ -1,5 +1,7 @@
 ''' Plot GeoJSON points over a tile basemap and inspect their properties on hover.
 
+Set ``CARTO_API_KEY`` to display the label-free basemap.
+
 .. bokeh-example-metadata::
     :title: Geojson source
     :keywords: geojson, geometry, color, map
@@ -8,6 +10,9 @@
     :refs:  :ref:`ug_topics_geo`
 '''
 
+from os import getenv
+
+import xyzservices.providers as xyz
 from pyproj import Transformer
 
 from bokeh.geometry import point
@@ -34,7 +39,10 @@ p = figure(
 )
 p.grid.visible = False
 
-p.add_tile("OpenTopoMap", alpha=0.75)
+tile_provider = xyz.CartoDB.PositronNoLabels(
+    url=xyz.CartoDB.PositronNoLabels.url + "?key=" + getenv("CARTO_API_KEY", "CARTO_API_KEY"),
+)
+p.add_tile(tile_provider, retina=True)
 points = p.geometry(source=source, size=12, fill_color="#245995", line_color="white")
 p.add_tools(HoverTool(renderers=[points], tooltips=[("Organisation", "@OrganisationName")]))
 for tool in p.select(type=(TapTool, BoxSelectTool, LassoSelectTool)):
