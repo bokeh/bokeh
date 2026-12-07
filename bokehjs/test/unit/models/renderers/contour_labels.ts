@@ -61,6 +61,13 @@ describe("Contour labels", () => {
     expect(unsupported.attachments).to.be.equal([])
   })
 
+  it("rejects a custom geometry field before attaching labels", () => {
+    const {contour, line} = contours()
+    line.glyph = Geometry.create({geometry: {field: "line_shape"}, geometry_types: ["line"]})
+    expect(() => contour.add_labels()).to.throw(Error, /bound to the geometry field/)
+    expect(line.attachments).to.be.equal([])
+  })
+
   it("uses mapped paths and current levels, filters rows, and follows glyph state", async () => {
     const {plot, contour, source, line, x_range} = contours()
     const filter = IndexFilter.create({indices: [1, 2]})
@@ -166,9 +173,14 @@ describe("Contour labels", () => {
   it("labels visible paths separately and skips overlapping labels", async () => {
     const {plot, contour, source, line} = contours()
     line.view.filter = IndexFilter.create({indices: [0]})
-    source.patch({geometry: [[0, {type: "MultiLineString", coordinates: [
-      [[1, 2], [1.1, 2]], [[1, 2], [1.1, 2]], [[8, 2], [9, 2]], [[20, 2], [21, 2]],
-    ]}]]})
+    source.patch({
+      geometry: [[0, {
+        type: "MultiLineString",
+        coordinates: [
+          [[1, 2], [1.1, 2]], [[1, 2], [1.1, 2]], [[8, 2], [9, 2]], [[20, 2], [21, 2]],
+        ],
+      }]],
+    })
     const labels = contour.add_labels()
     using paint = restorable(sinon.stub(TextBox.prototype, "paint"))
     const {view} = await display(plot)

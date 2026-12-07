@@ -53,19 +53,6 @@ __all__ = (
 # General API
 #-----------------------------------------------------------------------------
 
-def _with_style_columns(columns: DataDict, old_columns: DataDict, excluded: tuple[str, ...]) -> DataDict:
-    """Keep styling columns while replacing coordinates and level values."""
-    return {name: values for name, values in old_columns.items() if name not in excluded} | columns
-
-
-def _geometry_field(renderer: GlyphRenderer, role: str) -> str:
-    glyph = renderer.glyph
-    spec = glyph.lookup("geometry").get_value(glyph) if isinstance(glyph, Geometry) else None
-    if not isinstance(spec, Field):
-        raise ValueError(f"ContourRenderer.{role} requires a Geometry glyph with a geometry field, got {type(glyph).__name__}")
-    return spec.field
-
-
 class ContourRenderer(DataRenderer):
     ''' Renderer for contour plots composed of filled polygons and/or lines.
 
@@ -98,22 +85,22 @@ class ContourRenderer(DataRenderer):
         self.line_renderer.data_source.data = line_columns
 
     def _line_columns(self, data: LineData | None) -> DataDict:
-        field = _geometry_field(self.line_renderer, "line_renderer")
-        columns: DataDict = {"levels": [], field: []}
+        _require_geometry_field(self.line_renderer, "line_renderer")
+        columns: DataDict = {"levels": [], "geometry": []}
         if data is None:
             return columns
         columns["levels"] = cast(Sequence[Any], data.levels)
-        columns[field] = [multi_line_geometry(xs, ys) for xs, ys in zip(data.xs, data.ys, strict=True)]
+        columns["geometry"] = [multi_line_geometry(xs, ys) for xs, ys in zip(data.xs, data.ys, strict=True)]
         return _with_style_columns(columns, self.line_renderer.data_source.data, ("xs", "ys", "geometry"))
 
     def _fill_columns(self, data: FillData | None) -> DataDict:
-        field = _geometry_field(self.fill_renderer, "fill_renderer")
-        columns: DataDict = {"lower_levels": [], "upper_levels": [], field: []}
+        _require_geometry_field(self.fill_renderer, "fill_renderer")
+        columns: DataDict = {"lower_levels": [], "upper_levels": [], "geometry": []}
         if data is None:
             return columns
         columns["lower_levels"] = cast(Sequence[Any], data.lower_levels)
         columns["upper_levels"] = cast(Sequence[Any], data.upper_levels)
-        columns[field] = [
+        columns["geometry"] = [
             multi_polygon_geometry(xs, ys) for xs, ys in zip(data.xs, data.ys, strict=True)
         ]
         # Coordinate columns from an earlier source must not survive an update.
@@ -160,7 +147,7 @@ class ContourRenderer(DataRenderer):
         ``background_fill_alpha`` to customize the background. A color of
         ``None`` makes the background transparent.
         """
-        _geometry_field(self.line_renderer, "line_renderer")
+        _require_geometry_field(self.line_renderer, "line_renderer")
         if "background_fill_color" not in style:
             style["background_fill_color"] = None if inline_gap else "white"
         labels = ContourLabels(
@@ -196,6 +183,17 @@ class ContourRenderer(DataRenderer):
 #-----------------------------------------------------------------------------
 # Private API
 #-----------------------------------------------------------------------------
+
+def _with_style_columns(columns: DataDict, old_columns: DataDict, excluded: tuple[str, ...]) -> DataDict:
+    """Keep styling columns while replacing coordinates and level values."""
+    return {name: values for name, values in old_columns.items() if name not in excluded} | columns
+
+
+def _require_geometry_field(renderer: GlyphRenderer, role: str) -> None:
+    glyph = renderer.glyph
+    spec = glyph.lookup("geometry").get_value(glyph) if isinstance(glyph, Geometry) else None
+    if not isinstance(spec, Field) or spec.field != "geometry":
+        raise ValueError(f"ContourRenderer.{role} requires a Geometry glyph bound to the geometry field, got {type(glyph).__name__}")
 
 #-----------------------------------------------------------------------------
 # Code

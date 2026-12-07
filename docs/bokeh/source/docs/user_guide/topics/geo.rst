@@ -100,11 +100,17 @@ Use :class:`~bokeh.models.GeometryDataSource` to ingest GeoJSON and
 :meth:`~bokeh.plotting.figure.geometry` to draw its geometry. Each feature
 occupies one source row, with properties available for visual mappings, hover,
 and selection. Polygon holes and multipart features retain their structure.
+Pass parsed GeoJSON objects directly to ``figure.geometry()``. For JSON text,
+construct a ``GeometryDataSource`` first and pass it as ``source``.
+Members of a ``GeometryCollection`` supplied as a literal are separate
+selectable rows. A multipart geometry such as ``MultiPolygon`` remains one row.
 
 .. bokeh-plot:: __REPO__/examples/topics/geo/geojson_source.py
     :source-position: above
 
 ``GeometryDataSource`` also accepts Shapely geometries and GeoPandas objects.
+Pass a GeoPandas object as ``source`` to ``figure.geometry()`` to retain its
+feature attributes and CRS.
 For example, the ``records()`` functions in the ``us_states`` and
 ``us_counties`` sampledata modules provide Shapely boundaries ready to pass to
 ``figure.geometry()``. See :ref:`ug_basic_areas_polygons` for polygon examples.
@@ -168,6 +174,8 @@ its attributes. The :class:`~bokeh.models.Geometry` glyph draws those features.
 All parts of a feature share its styling, hover attributes, and selection
 index. For example, selecting either island of a multipart region selects the
 same feature row.
+The explicit ``GeometryDataSource(geometries=..., data=...)`` form preserves
+each supplied geometry value as one row, including a collection value.
 
 For data organized as separate coordinate columns, existing glyph methods such
 as ``scatter()``, ``line()``, ``multi_line()``, and ``patches()`` remain useful.

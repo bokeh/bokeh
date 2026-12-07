@@ -22,7 +22,9 @@ from math import pi
 from typing import TYPE_CHECKING, Any
 
 from ..core.enums import Dimension
+from ..core.property.vectorization import Expr, Field, Value
 from ..models import glyphs
+from ..models.sources import GeometryDataSource, IndexedDataSource
 from ._decorators import glyph_method
 
 if TYPE_CHECKING:
@@ -130,7 +132,10 @@ def _resolve_marker_shortcut(kwargs: dict[str, Any]) -> None:
         kwargs["marker"] = MARKER_SHORTCUTS[marker]
 
 
-def _prepare_geometry(kwargs: dict[str, Any]) -> None:
+def _prepare_geometry(kwargs: dict[str, Any]) -> GeometryDataSource | None:
+    source = kwargs.get("source")
+    if source is not None and hasattr(type(source), "__geo_interface__"):
+        source = kwargs["source"] = GeometryDataSource(source)
     geometry = kwargs.get("geometry")
     if isinstance(geometry, dict) and len(geometry.keys() - {"transform"}) == 1:
         spec_type = next((spec for spec in ("value", "field", "expr") if spec in geometry), None)
@@ -138,6 +143,19 @@ def _prepare_geometry(kwargs: dict[str, Any]) -> None:
             geometry = kwargs["geometry"] = glyphs.Geometry.lookup("geometry").property.transform(geometry)
     if geometry is None:
         kwargs["geometry"] = "geometry"
+        return None
+    if isinstance(geometry, str):
+        if geometry.lstrip().startswith(("{", "[")):
+            raise ValueError("pass JSON geometry text to GeometryDataSource and use source= with geometry()")
+        return None
+    if isinstance(geometry, (Field, Expr, Value)):
+        return None
+    if isinstance(geometry, IndexedDataSource):
+        raise ValueError(f"geometry() received {type(geometry).__name__} as geometry, pass it using source=")
+    if source is not None:
+        raise ValueError("provide either literal geometry or a source")
+    kwargs["geometry"] = "geometry"
+    return GeometryDataSource(geometry)
 
 class GlyphAPI:
     """ Convenience API for bundling glyph renderers. """
@@ -426,6 +444,8 @@ Examples:
 
         Supply GeoJSON geometry values through ``geometry``, or bind
         ``geometry`` to an existing source field.
+        Pass JSON text to ``GeometryDataSource`` and supply it with ``source``.
+        Literal collections expand to one selectable row per member.
         """
         raise NotImplementedError
 

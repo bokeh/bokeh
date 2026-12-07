@@ -24,15 +24,11 @@ from typing import TYPE_CHECKING, Any, cast
 import numpy as np
 
 from ..core.property.dataspec import ColorSpec, DashPattern, DashPatternSpec
-from ..core.property.vectorization import Expr, Field, Value
-from ..models.glyphs import Geometry
 from ..models.renderers import GlyphRenderer
 from ..models.sources import (
     ColumnDataSource,
     GeometryDataSource,
     IndexedDataSource,
-    geometry_input_crs,
-    geometry_records,
 )
 from ._legends import pop_legend_kwarg, update_legend
 
@@ -84,45 +80,25 @@ def get_default_color(plot: Plot | None = None) -> str:
 # Dev API
 #-----------------------------------------------------------------------------
 
-def create_renderer(glyphclass: type[Glyph], plot: Plot, **kwargs: Any) -> GlyphRenderer[Glyph]:
+def create_renderer(glyphclass: type[Glyph], plot: Plot, *, implicit_source: IndexedDataSource | None = None,
+                    **kwargs: Any) -> GlyphRenderer[Glyph]:
     # convert data source, if necessary
     is_user_source = _convert_data_source(kwargs)
 
     # save off legend kwargs before we get going
     legend_kwarg, legend_name = pop_legend_kwarg(kwargs)
 
-    # Geometry prepares implicit columns before constructing its source.
-    renderer_kws: Attrs | None = None
-    geometry = kwargs.get("geometry")
-    literal_geometry = glyphclass is Geometry and geometry is not None and not isinstance(geometry, (Field, Expr, Value)) and (
-        not isinstance(geometry, str) or geometry.lstrip().startswith(("{", "["))
-    )
-    if literal_geometry and isinstance(geometry, IndexedDataSource):
-        raise ValueError(f"geometry() received {type(geometry).__name__} as geometry, pass it using source=")
-    if literal_geometry and is_user_source:
-        raise ValueError("provide either literal geometry or a source")
-    geometries = None
-    crs = None
-    if glyphclass is Geometry and not is_user_source:
-        if literal_geometry:
-            # Collections supplied as glyph geometry keep one feature row.
-            geometries, data = geometry_records(geometry, expand_collections=False)
-            crs = geometry_input_crs(geometry)
-            kwargs["geometry"] = "geometry"
-            source = data
-        else:
-            source = {}
-    else:
-        renderer_kws = _pop_renderer_args(kwargs)
-        source = renderer_kws['data_source']
-
-    explicit_visual_names = set(kwargs)
+    renderer_kws = _pop_renderer_args(kwargs, implicit_source=implicit_source)
+    source = renderer_kws['data_source']
 
     # handle the main glyph, need to process literals
     glyph_visuals = pop_visuals(glyphclass, kwargs)
     incompatible_literal_spec_values: list[str] = []
     incompatible_literal_spec_values += _process_sequence_literals(glyphclass, kwargs, source, is_user_source)
     incompatible_literal_spec_values += _process_sequence_literals(glyphclass, glyph_visuals, source, is_user_source)
+    if is_user_source and incompatible_literal_spec_values:
+        from ..util.strings import nice_join
+        raise RuntimeError(_GLYPH_SOURCE_MSG % nice_join(list(dict.fromkeys(incompatible_literal_spec_values)), conjunction="and"))
 
     # handle the nonselection glyph, we always set one
     nonselection_visuals = pop_visuals(glyphclass, kwargs, prefix='nonselection_', defaults=glyph_visuals, override_defaults={'alpha':0.1})
@@ -145,29 +121,11 @@ def create_renderer(glyphclass: type[Glyph], plot: Plot, **kwargs: Any) -> Glyph
     for prefix, visuals in (("nonselection_", nonselection_visuals), ("selection_", selection_visuals),
                             ("hover_", hover_visuals), ("muted_", muted_visuals)):
         if visuals is not None:
-            explicit_visuals = {}
-            aliases = {}
-            if is_user_source:
-                prop_names = glyphclass.properties()
-                for name, value in visuals.items():
-                    _, trait = _split_feature_trait(name)
-                    if prefix + name in explicit_visual_names:
-                        explicit_visuals[name] = value
-                    elif trait is not None and trait not in prop_names and prefix + trait in explicit_visual_names:
-                        explicit_visuals[name] = value
-                        aliases[prefix + name] = prefix + trait
-            names = _process_sequence_literals(glyphclass, explicit_visuals if is_user_source else visuals,
-                                               source, is_user_source, name_prefix=prefix)
-            incompatible_literal_spec_values += [aliases.get(name, name) for name in names]
+            incompatible_literal_spec_values += _process_sequence_literals(glyphclass, visuals, source, is_user_source,
+                                                                            name_prefix=prefix)
     if incompatible_literal_spec_values:
         from ..util.strings import nice_join
         raise RuntimeError(_GLYPH_SOURCE_MSG % nice_join(list(dict.fromkeys(incompatible_literal_spec_values)), conjunction="and"))
-
-    if glyphclass is Geometry and not is_user_source:
-        kwargs["source"] = (GeometryDataSource(geometries=geometries, data=source, crs=crs)
-                            if geometries is not None else ColumnDataSource(data=source))
-        renderer_kws = _pop_renderer_args(kwargs)
-    assert renderer_kws is not None
 
     glyph = make_glyph(glyphclass, kwargs, glyph_visuals)
     nonselection_glyph = make_glyph(glyphclass, kwargs, nonselection_visuals)
@@ -314,9 +272,11 @@ def _convert_data_source(kwargs: Attrs) -> bool:
 
     return is_user_source
 
-def _pop_renderer_args(kwargs: Attrs) -> Attrs:
+def _pop_renderer_args(kwargs: Attrs, *, implicit_source: IndexedDataSource | None = None) -> Attrs:
     result = {attr: kwargs.pop(attr) for attr in RENDERER_ARGS if attr in kwargs}
-    result['data_source'] = kwargs.pop('source') if 'source' in kwargs else ColumnDataSource()
+    source = kwargs.pop('source', None)
+    result['data_source'] = (source if source is not None else
+                             implicit_source if implicit_source is not None else ColumnDataSource())
     return result
 
 def _is_scalar_dash_pattern(val: Any) -> bool:
@@ -341,7 +301,7 @@ def _validate_color_array(val: np.ndarray, var: str) -> None:
             f"({var} is {val.dtype}[{', '.join(map(str, val.shape))}])",
         )
 
-def _process_sequence_literals(glyphclass: type[Glyph], kwargs: Attrs, source: IndexedDataSource | dict[str, Any],
+def _process_sequence_literals(glyphclass: type[Glyph], kwargs: Attrs, source: IndexedDataSource,
                                is_user_source: bool, *, name_prefix: str = "") -> list[str]:
     incompatible_literal_spec_values: list[str] = []
     dataspecs = glyphclass.dataspecs()
@@ -383,17 +343,14 @@ def _process_sequence_literals(glyphclass: type[Glyph], kwargs: Attrs, source: I
         if is_user_source:
             incompatible_literal_spec_values.append(name_prefix + var)
         else:
+            assert isinstance(source, (ColumnDataSource, GeometryDataSource))
             name = name_prefix + var
-            if isinstance(source, dict):
-                # Preserve feature attributes when a visual literal uses their name.
-                if name in source and source[name] is not val:
-                    i = 1
-                    while f"{name}__{i}" in source:
-                        i += 1
-                    name = f"{name}__{i}"
-                source[name] = val
-            else:
-                assert isinstance(source, ColumnDataSource)
+            if name in source.data and source.data[name] is not val:
+                i = 1
+                while f"{name}__{i}" in source.data:
+                    i += 1
+                name = f"{name}__{i}"
+            if name not in source.data:
                 source.add(cast(Sequence[Any], val), name=name)
             kwargs[var] = name
 

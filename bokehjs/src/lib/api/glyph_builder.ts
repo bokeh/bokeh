@@ -1,6 +1,6 @@
 import type {Plot} from "../models/plots/plot"
 import type {HasProps, HasPropsClass, HasPropsFactory} from "../core/has_props"
-import type {Attrs} from "../core/types"
+import type {Attrs, Data} from "../core/types"
 import type {Many} from "../core/collections"
 import {many} from "../core/collections"
 import type {Value, Field, Vector} from "../core/vectorization"
@@ -18,7 +18,11 @@ import {Legend} from "../models/annotations/legend"
 import {HoverTool} from "../models/tools/inspectors/hover_tool"
 import {LegendItem} from "../models/annotations/legend_item"
 import type {NamesOf, AuxGlyph} from "./glyph_api"
-import {GlyphSourcePlan} from "./glyph_api"
+
+/** Defer construction of an implicit source until glyph literals become columns. */
+export class GlyphSourcePlan {
+  constructor(readonly data: Data, readonly finish: (data: Data) => IndexedDataSource) {}
+}
 
 const _default_color = "#1f77b4"
 const _default_alpha = 1.0
@@ -245,7 +249,6 @@ export abstract class GlyphBuilder {
     })()
     const data = source instanceof GlyphSourcePlan ? source.data
       : source instanceof ColumnarDataSource ? clone(source.data) : {}
-    const initial_columns = keys(data).length
     delete attrs.source
 
     const {view} = attrs
@@ -303,7 +306,7 @@ export abstract class GlyphBuilder {
 
     const data_source = (() => {
       if (source instanceof GlyphSourcePlan) {
-        return source.finish(data, data_dict.size - initial_columns)
+        return source.finish(data)
       }
       if (source instanceof ColumnarDataSource) {
         source.data = data

@@ -238,10 +238,12 @@ columns, hover attributes and selection indices belong to feature rows.
 
 A ``GeometryCollection`` in a source row shares that row across every member,
 even when it mixes geometry types. Literal collections passed to
-``figure.geometry()`` also retain one feature row, including collections
-inside GeoJSON Features. In the survey below, tapping any part of
-the survey station selects the entire station. Each group of sensors and each
-pair of islands also shares a feature row.
+``figure.geometry()`` and positional ``GeometryDataSource`` input expand to one
+selectable row per member, including collections inside GeoJSON Features.
+The survey below uses explicit ``geometries=`` storage, which keeps its station
+collection in one row. A ``{geometries: ..., data: ...}`` records mapping also
+preserves its supplied rows. Tapping any part selects the entire station. Each
+group of sensors and each pair of islands also shares a feature row.
 
 .. bokeh-plot:: __REPO__/examples/topics/geo/mixed_geometry.py
     :source-position: above

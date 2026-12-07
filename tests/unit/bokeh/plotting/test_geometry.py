@@ -1,3 +1,18 @@
+#-----------------------------------------------------------------------------
+# Copyright (c) Anaconda, Inc., and Bokeh Contributors.
+# All rights reserved.
+#
+# The full license is in the file LICENSE.txt, distributed with this software.
+#-----------------------------------------------------------------------------
+
+#-----------------------------------------------------------------------------
+# Boilerplate
+#-----------------------------------------------------------------------------
+from __future__ import annotations
+
+#-----------------------------------------------------------------------------
+# Imports
+#-----------------------------------------------------------------------------
 import runpy
 from inspect import signature
 from pathlib import Path
@@ -15,6 +30,10 @@ from bokeh.models import (
     GraphDataSource,
 )
 from bokeh.plotting import figure
+
+#-----------------------------------------------------------------------------
+# General API
+#-----------------------------------------------------------------------------
 
 
 def test_geometry_default_signature_and_docstring() -> None:
@@ -64,6 +83,36 @@ def test_literal_geo_input_keeps_crs() -> None:
 
     geographic = GeoObject()
     assert figure().geometry(geographic).data_source.crs == GeometryDataSource(geographic).crs == "EPSG:4326"
+
+
+def test_geographic_object_supplied_as_source() -> None:
+    class GeoObject:
+        __geo_interface__ = dict(type="FeatureCollection", features=[dict(
+            type="Feature", geometry=dict(type="Point", coordinates=[1, 2]), properties=dict(name="A"),
+        )])
+        crs = "EPSG:4326"
+
+    geographic = GeoObject()
+    renderer = figure().geometry(source=geographic, fill_color="red")
+    source = renderer.data_source
+    assert isinstance(source, GeometryDataSource)
+    assert source.crs == "EPSG:4326"
+    assert source.geometries == [dict(type="Point", coordinates=[1, 2])]
+    assert source.data["name"] == ["A"]
+    assert check_integrity([renderer]).error == []
+
+
+def test_geopandas_frame_supplied_as_source() -> None:
+    geopandas = pytest.importorskip("geopandas")
+    shapely = pytest.importorskip("shapely.geometry")
+
+    frame = geopandas.GeoDataFrame({"name": ["A", "B"]}, geometry=[shapely.Point(1, 2), shapely.Point(3, 4)], crs="EPSG:4326")
+    renderer = figure().geometry(source=frame)
+    source = renderer.data_source
+    assert isinstance(source, GeometryDataSource)
+    assert source.crs == "EPSG:4326"
+    assert source.data["name"] == ["A", "B"]
+    assert source.geometries == [dict(type="Point", coordinates=(1.0, 2.0)), dict(type="Point", coordinates=(3.0, 4.0))]
 
 
 def test_explicit_polygon_geometry_field() -> None:
@@ -127,6 +176,15 @@ def test_literal_geometry_uses_geometry_source_with_visual_columns() -> None:
     assert check_integrity([renderer]).error == []
 
 
+def test_literal_geometry_treats_source_none_as_implicit() -> None:
+    shape = dict(type="Point", coordinates=[1, 2])
+    renderer = figure().geometry([shape], source=None, fill_color=["red"])
+    source = renderer.data_source
+    assert isinstance(source, GeometryDataSource)
+    assert source.geometries == [shape]
+    assert list(source.data["fill_color"]) == ["red"]
+
+
 def test_geometry_uses_geometry_source_from_xy() -> None:
     source = GeometryDataSource.from_xy([0, 1, 0], [0, 0, 1])
     renderer = figure().geometry(source=source)
@@ -150,36 +208,21 @@ def test_supplied_source_is_unchanged(source_type, visual) -> None:
     figure().geometry(source=source, fill_color="color", hover_fill_color="color")
     assert source.data is data
     assert changes == []
-    with pytest.raises(RuntimeError, match=rf"\b{visual}\b.*source") as exc_info:
+    with pytest.raises(RuntimeError, match="source") as exc_info:
         figure().geometry(source=source, **{visual: ["blue"]})
-    assert exc_info.value.args[0].count(visual) == 1
+    if visual in ("selection_color", "nonselection_color", "hover_alpha", "muted_color"):
+        prefix, trait = visual.split("_", 1)
+        for feature in ("line", "fill", "hatch"):
+            assert f"{prefix}_{feature}_{trait}" in exc_info.value.args[0]
+    else:
+        assert exc_info.value.args[0].count(visual) == 1
     assert source.data is data
     assert set(data) == ({"geometry", "color"} if source_type is ColumnDataSource else {"color"})
     assert changes == []
 
 
-def test_literal_source_is_constructed_with_all_visual_columns(monkeypatch) -> None:
-    initial_data = []
-    changes = []
-    original_init = GeometryDataSource.__init__
-
-    def initialize(self, *args, **kwargs):
-        initial_data.append(kwargs["data"].copy())
-        original_init(self, *args, **kwargs)
-        self.on_change("data", lambda attr, old, new: changes.append(new))
-
-    monkeypatch.setattr(GeometryDataSource, "__init__", initialize)
-    shape = dict(type="Polygon", coordinates=[[[0, 0], [1, 0], [0, 1]]])
-    renderer = figure().geometry([shape], fill_color=["red"], hover_fill_color=["blue"])
-    assert initial_data == [dict(fill_color=["red"], hover_fill_color=["blue"])]
-    assert renderer.data_source.data == initial_data[0]
-    assert changes == []
-
-
-@pytest.mark.parametrize("form", ["mapping", "list", "feature", "features", "json", "record", "interface"])
-def test_literal_collection_remains_one_feature(form: str) -> None:
-    import json
-
+@pytest.mark.parametrize("form", ["mapping", "list", "feature", "features", "record", "interface"])
+def test_literal_collection_members_remain_individually_selectable(form: str) -> None:
     from bokeh.geometry import geometry_collection, line_string, point
 
     collection = geometry_collection([point([1, 1]), line_string([[1, 1], [2, 2]])])
@@ -190,15 +233,39 @@ def test_literal_collection_remains_one_feature(form: str) -> None:
 
     inputs = dict(mapping=collection, list=[collection], feature=feature,
                   features=dict(type="FeatureCollection", features=[feature]),
-                  json=json.dumps(collection), record=[dict(geometry=collection, name="station")], interface=GeoObject())
-    source = figure().geometry(inputs[form], fill_color=["red"]).data_source
+                  record=[dict(geometry=collection, name="station")], interface=GeoObject())
+    source = figure().geometry(inputs[form], fill_color=["red", "blue"]).data_source
     assert isinstance(source, GeometryDataSource)
-    assert source.geometries == [collection]
-    assert source.length == 1
+    assert source.geometries == collection["geometries"]
+    assert source.length == 2
+    assert list(source.data["fill_color"]) == ["red", "blue"]
     if form in ("feature", "features", "record"):
-        assert source.data["name"] == ["station"]
-    # The source's positional ingestion still expands collections by default.
-    assert GeometryDataSource(collection).length == 2
+        assert source.data["name"] == ["station", "station"]
+    assert GeometryDataSource(collection).geometries == source.geometries
+
+
+def test_json_text_belongs_to_geometry_source() -> None:
+    import json
+
+    shape = dict(type="Point", coordinates=[1, 2])
+    text = json.dumps(shape)
+    with pytest.raises(ValueError, match="pass JSON geometry text to GeometryDataSource"):
+        figure().geometry(text)
+    assert GeometryDataSource(text).geometries == [shape]
+
+
+def test_literal_collection_selection_rows_survive_stream_and_replace() -> None:
+    from bokeh.geometry import geometry_collection, point
+
+    collection = geometry_collection([point([1, 2]), point([3, 4])])
+    source = figure().geometry([collection]).data_source
+    assert isinstance(source, GeometryDataSource)
+    assert source.length == 2
+    source.stream([collection])
+    assert source.length == 4
+    source.replace([collection])
+    assert source.length == 2
+    assert source.geometries == collection["geometries"]
 
 
 def test_literal_visual_columns_preserve_geojson_attributes() -> None:
@@ -234,8 +301,8 @@ def test_geometry_family_filter() -> None:
     shape = geometry_collection([point([1, 1]), line_string([[1, 1], [2, 2]])])
     renderer = figure().geometry([shape], geometry_types=[GeometryFamily.point, GeometryFamily.polygon])
     assert renderer.glyph.geometry_types == ["point", "polygon"]
-    assert renderer.data_source.geometries == [shape]
+    assert renderer.data_source.geometries == shape["geometries"]
     renderer.glyph.geometry_types = []
-    assert renderer.data_source.length == 1
+    assert renderer.data_source.length == 2
     with pytest.raises(ValueError):
         renderer.glyph.geometry_types = ["MultiPolygon"]

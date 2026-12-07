@@ -1038,7 +1038,7 @@ def _coordinate_nesting(xs: Sequence[Any], ys: Sequence[Any]) -> bool:
 def _is_geometry_records(value: Any) -> TypeGuard[Mapping[str, Any]]:
     return isinstance(value, Mapping) and "geometry" not in value and "geometries" in value and "data" in value
 
-def geometry_input_crs(value: Any) -> str | None:
+def _geometry_input_crs(value: Any) -> str | None:
     """Return CRS metadata carried by a geographic input object."""
     if hasattr(type(value), "__geo_interface__"):
         crs = getattr(value, "crs", None)
@@ -1047,7 +1047,7 @@ def geometry_input_crs(value: Any) -> str | None:
     return None
 
 
-def geometry_records(value: Any, *, expand_collections: bool = True) -> tuple[list[dict[str, Any] | None], DataDict]:
+def _geometry_records(value: Any) -> tuple[list[dict[str, Any] | None], DataDict]:
     """Normalize geometry input into feature rows and aligned attributes."""
     data: DataDict
     if isinstance(value, str):
@@ -1090,7 +1090,7 @@ def geometry_records(value: Any, *, expand_collections: bool = True) -> tuple[li
             append(record.get("geometry"), dict(record.get("properties") or {}))
         elif "geometry" in record:
             append(record["geometry"], {key: value for key, value in record.items() if key != "geometry"})
-        elif expand_collections and record.get("type") == "GeometryCollection":
+        elif record.get("type") == "GeometryCollection":
             members = record.get("geometries")
             if not isinstance(members, (list, tuple)):
                 raise ValueError("GeometryCollection must contain a geometries array")
@@ -1240,10 +1240,10 @@ class GeometryDataSource(IndexedDataSource):
             if raw_geometries is not None or raw_data is not None:
                 raise ValueError("provide either positional geometry data or geometries/data keywords")
             geo_input = args[0]
-            geometries, data = geometry_records(geo_input)
+            geometries, data = _geometry_records(geo_input)
         elif raw_geometries is None and raw_data is not None and not isinstance(raw_data, Mapping):
             geo_input = raw_data
-            geometries, data = geometry_records(geo_input)
+            geometries, data = _geometry_records(geo_input)
         elif raw_geometries is None and isinstance(raw_data, Mapping) and "geometry" in raw_data:
             columns = dict(raw_data)
             raw_geometries = columns.pop("geometry")
@@ -1258,7 +1258,7 @@ class GeometryDataSource(IndexedDataSource):
         # Only geo inputs carry CRS metadata. Checking the type avoids building
         # a second __geo_interface__, and skips DataFrame columns named "crs".
         if "crs" not in kwargs:
-            crs = geometry_input_crs(geo_input)
+            crs = _geometry_input_crs(geo_input)
             if crs is not None:
                 kwargs["crs"] = crs
 
@@ -1344,7 +1344,7 @@ class GeometryDataSource(IndexedDataSource):
         self._replace(data)
 
     def _replace(self, data: Any, *, setter: Setter | None = None) -> None:
-        geometries, attributes = geometry_records(data)
+        geometries, attributes = _geometry_records(data)
         hint = None
         if self.document is not None:
             from ..document.events import ColumnDataChangedEvent
@@ -1433,7 +1433,7 @@ class GeometryDataSource(IndexedDataSource):
         if rollover is not None and (not isinstance(rollover, (int, np.integer)) or isinstance(rollover, bool) or rollover < 0):
             raise ValueError("rollover must be a non-negative integer")
         rollover = int(rollover) if rollover is not None else None
-        geometries, data = geometry_records(new_data)
+        geometries, data = _geometry_records(new_data)
         geometries = [_geometry_mapping(geometry) for geometry in geometries]
         _validate_geometry_attributes(geometries, data)
         descriptor = self.lookup("data")

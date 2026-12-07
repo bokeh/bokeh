@@ -13,7 +13,8 @@ New features
   document. This also works for plots displayed with ``show(plot)``.
 * Added :class:`~bokeh.models.Geometry` and
   :func:`~bokeh.plotting.figure.geometry` for point, line, polygon and mixed
-  collection features with one styling and selection row per feature.
+  collection features. Multipart geometries share one styling and selection
+  row, while members of a literal ``GeometryCollection`` are separate rows.
   Use ``add_glyph()`` with an explicit geometry field or ``figure.geometry()``
   with a field or literal geometry.
 * Added explicit immediate delivery and configurable throttling, debouncing,
@@ -300,7 +301,8 @@ API changes
   the region. Non-greedy selection requires every vertex inside. Contour line
   and filled sources use a ``geometry`` column in place of ``xs`` and ``ys``.
   The line glyph is ``Geometry(geometry_types=["line"])``. Contour labels and
-  ``ContourRenderer.set_data`` require ``Geometry`` glyphs with a geometry field.
+  ``ContourRenderer.set_data`` require ``Geometry`` glyphs bound to the
+  ``geometry`` field.
   The new ``add_path_marking()``, ``add_arrowheads()`` and
   ``GlyphRenderer.add_labels()`` helpers do not apply to contour line renderers.
   Use ``ContourRenderer.add_labels()`` for contour labels.
