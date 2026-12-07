@@ -6,11 +6,12 @@
 '''
 
 from i18n import I18n
+from language_dropdown import LanguageDropdown
 from translatable_text import TranslatableText
 
 from bokeh.io import show
 from bokeh.layouts import column
-from bokeh.models import Button, CustomJS, Legend, LegendItem, Title
+from bokeh.models import Label, Legend, LegendItem, Title
 from bokeh.plotting import figure
 
 locales_codes = ["en", "es-CO", "pl-PL", "fr-FR", "de-DE", "hi-IN", "pt-BR", "ar"]
@@ -20,35 +21,29 @@ i18n = I18n(
     translations={
         "en": {
             "plot": { "title": "Multiline colors plot (EN)" },
-            "Available colors": "Available colors",
+            "A translatable label": "A translatable label",
         },
         "es-CO": {
             "plot": {"title": "Gráfico multilínea de colores (ES-CO)" },
-            "Available colors": "Colores disponibles",
+            "A translatable label": "Una etiqueta traducible",
         },
         "pl-PL": {
             "plot": {"title": "Paleta kolorów wieloliniowa (PL-PL)" },
-            "Available colors": "",
         },
         "fr-FR": {
             "plot": {"title": "Graphique multiligne en couleur (FR-FR)" },
-            "Available colors": "",
         },
         "de-DE": {
             "plot": {"title": "Mehrfarbiges Mehrlinien-Diagramm (DE-DE)" },
-            "Available colors": "",
         },
         "hi-IN": {
             "plot": {"title": "बहु-पंक्ति रंग चार्ट (HI-IN)" },
-            "Available colors": "",
         },
         "pt-BR": {
             "plot": {"title": "Gráfico multilinha colorido (PT-BR)" },
-            "Available colors": "",
         },
         "ar": {
             "plot": {"title": "مخطط ألوان متعدد الخطوط (AR)" },
-            "Available colors": "",
         },
     },
     languages=[
@@ -82,18 +77,13 @@ legend = Legend(
 )
 p.add_layout(legend)
 
-button = Button(label="Change to a random language!")
-button.js_on_event(
-    "button_click",
-    CustomJS(
-        args=dict(i18n=i18n, p=p),
-        code=f"""
-    const available_locales = {locales_codes}
-    const locale_selection = available_locales[Math.floor(Math.random() * available_locales.length)]
-
-    i18n.locale = locale_selection
-    """,
-    ),
+translatable_label = Label(
+    x=2.2,
+    y=1.5,
+    text=TranslatableText(text="A translatable label", i18n=i18n),
 )
+p.add_layout(translatable_label)
 
-show(column(button, p))
+language_dropdown = LanguageDropdown(i18n=i18n)
+
+show(column(language_dropdown, p))

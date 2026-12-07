@@ -13,7 +13,6 @@ from bokeh.core.property.any import Any as AnyProperty
 from bokeh.core.property.container import Dict
 from bokeh.core.property.either import Either
 from bokeh.core.property.instance import Instance
-from bokeh.core.property.nullable import Nullable
 from bokeh.core.property.primitive import String
 from bokeh.models.text import BaseText
 
@@ -28,6 +27,4 @@ class TranslatableText(BaseText):
     Dictionary with all the defined options to further config how to translate text.
     """)
 
-    i18n = Nullable(Instance(I18n), help="""
-    Allows to configure i18n logic.
-    """)
+    i18n = Instance(I18n, help="I18n logic handler instance.")

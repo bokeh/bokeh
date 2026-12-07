@@ -24,12 +24,10 @@ export class TranslatableTextView extends BaseTextView {
     })
 
     const {i18n} = this.model
-    if (i18n != null) {
-      this.connect(i18n.change_locale_config, async () => {
-        await this._build_text()
-        await this.parent.request_paint()
-      })
-    }
+    this.connect(i18n.change_locale_config, async () => {
+      await this._build_text()
+      await this.parent.request_paint()
+    })
   }
 
   override async lazy_initialize(): Promise<void> {
@@ -49,7 +47,7 @@ export class TranslatableTextView extends BaseTextView {
 
   protected async _build_text(): Promise<void> {
     const {text, options, i18n} = this.model
-    this.translated_text = i18n ? await i18n.t(text, options) : text
+    this.translated_text = await i18n.t(text, options)
     this.text_box.text = this.translated_text
   }
 }
@@ -58,7 +56,7 @@ export namespace TranslatableText {
   export type Attrs = p.AttrsOf<Props>
   export type Props = BaseText.Props & {
     options: p.Property<Dict<Dict<string | any>>>
-    i18n: p.Property<any | null>
+    i18n: p.Property<any>
   }
 }
 
@@ -75,9 +73,9 @@ export class TranslatableText extends BaseText {
   static {
     this.prototype.default_view = TranslatableTextView
 
-    this.define<TranslatableText.Props>(({Str, Dict, Any, Or, Nullable}) => ({
+    this.define<TranslatableText.Props>(({Str, Dict, Any, Or}) => ({
       options: [ Dict(Dict(Or(Str, Any))), {} ],
-      i18n: [ Nullable(Any), null ], // TODO: I18n class not being recognized?
+      i18n: [ Any ], // TODO: `Ref(I18n)` fails with Failed to mount Bokeh embed BokehMountError: failed to decode standalone Bokeh embed payload: Error: TranslatableText(B835469F88F74950A01CE44766887BB0).i18n given invalid value: I18n(p1006)
     }))
   }
 }
