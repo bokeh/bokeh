@@ -171,6 +171,7 @@
         "bokeh/loop-length": "error",
         "bokeh/repeated-index": "error",
         "bokeh/natural-sort": "error",
+        "bokeh/typeof-comparison": "error",
 
         // Import rules
         "import/consistent-type-specifier-style": ["error", "prefer-top-level"],

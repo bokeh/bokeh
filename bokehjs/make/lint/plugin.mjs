@@ -1442,6 +1442,49 @@ const natural_sort = {
   },
 }
 
+/**
+ * Enforce strict (in)equality in `typeof` comparisons, i.e. `typeof x === "undefined"`
+ * instead of `typeof x == "undefined"`. Loose (in)equality is still allowed elsewhere,
+ * e.g. in `x == null`.
+ *
+ * The fix replaces the operator, which is safe because `typeof` always yields a string.
+ */
+const typeof_comparison = {
+  meta: {
+    type: "suggestion",
+    fixable: "code",
+    messages: {
+      loose: "Use `{{strict}}` instead of `{{loose}}` when comparing the result of `typeof`.",
+    },
+    schema: [],
+  },
+  create(context) {
+    const {sourceCode} = context
+    const is_typeof = (expr) => {
+      expr = unparen(expr)
+      return expr.type == "UnaryExpression" && expr.operator == "typeof"
+    }
+
+    return {
+      BinaryExpression(node) {
+        const {operator: loose, left, right} = node
+        if (!(loose == "==" || loose == "!=") || !(is_typeof(left) || is_typeof(right))) {
+          return
+        }
+        const strict = `${loose}=`
+        const [start, end] = [left.range[1], right.range[0]]
+        const offset = sourceCode.text.slice(start, end).indexOf(loose)
+        context.report({
+          node,
+          messageId: "loose",
+          data: {loose, strict},
+          fix: offset == -1 ? null : (fixer) => fixer.replaceTextRange([start + offset, start + offset + loose.length], strict),
+        })
+      },
+    }
+  },
+}
+
 export default {
   meta: {
     name: "bokeh",
@@ -1454,5 +1497,6 @@ export default {
     "loop-length": loop_length,
     "repeated-index": repeated_index,
     "natural-sort": natural_sort,
+    "typeof-comparison": typeof_comparison,
   },
 }
