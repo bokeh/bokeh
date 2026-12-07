@@ -27,11 +27,16 @@ log = logging.getLogger(__name__)
 # Imports
 #-----------------------------------------------------------------------------
 
+from typing import TYPE_CHECKING
+
 from ..core.has_props import HasProps, abstract
 from ..core.property.container import List
 from ..core.property.instance import Instance
 from ..model import Model
 from .graphics import PathPlacement
+
+if TYPE_CHECKING:
+    from .sources import IndexedDataSource
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -58,6 +63,10 @@ class Glyph(Model):
     ''' Base class for all glyph models.
 
     '''
+
+    @classmethod
+    def check_source(cls, source: IndexedDataSource) -> None:
+        ''' Raise an error if the source is incompatible with this glyph. '''
 
 @abstract
 class XYGlyph(Glyph):

@@ -96,6 +96,7 @@ from .glyph import (
     XYGlyph,
 )
 from .mappers import ColorMapper, LinearColorMapper, StackColorMapper
+from .sources import ColumnarDataSource, IndexedDataSource
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -1124,6 +1125,11 @@ class MultiScatter(Glyph, LineGlyph, FillGlyph, HatchGlyph):
     not supported.
 
     '''
+
+    @classmethod
+    def check_source(cls, source: IndexedDataSource) -> None:
+        if not isinstance(source, ColumnarDataSource):
+            raise ValueError("MultiScatter requires a ColumnarDataSource")
 
     _args = ('xs', 'ys', 'size', 'angle', 'marker')
 

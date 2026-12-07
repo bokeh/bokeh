@@ -70,6 +70,8 @@ The ``xs`` and ``ys`` columns contain nested coordinate sequences, with one
 sequence per row. Marker shape, size, angle and visual properties apply to
 all members of that row. Selection and hover operate on whole groups.
 Hover tooltips use the group's metadata and row index.
+If a row has different numbers of x- and y-coordinates, extra coordinates
+in the longer sequence are ignored.
 
 A shared source can link flat site coordinates rendered by ``scatter()`` to
 nested measurements rendered by ``multi_scatter()`` without extra sources or

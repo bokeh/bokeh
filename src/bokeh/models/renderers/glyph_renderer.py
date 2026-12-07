@@ -52,14 +52,12 @@ from ..glyphs import (
     HBar,
     LRTBGlyph,
     MultiLine,
-    MultiScatter,
     Segment,
     VBar,
     Wedge,
 )
 from ..graphics import Marking, PathPlacement
 from ..sources import (
-    ColumnarDataSource,
     ColumnDataSource,
     IndexedDataSource,
     IndexedSubset,
@@ -371,13 +369,6 @@ class GlyphRenderer(DataRenderer):
 #-----------------------------------------------------------------------------
 # Dev API
 #-----------------------------------------------------------------------------
-
-def glyph_source_error(glyph: Glyph | type[Glyph], source: IndexedDataSource) -> str | None:
-    glyph_type = glyph if isinstance(glyph, type) else type(glyph)
-    if issubclass(glyph_type, MultiScatter) and not isinstance(source, ColumnarDataSource):
-        return "MultiScatter requires a ColumnarDataSource"
-    return None
-
 
 #-----------------------------------------------------------------------------
 # Private API

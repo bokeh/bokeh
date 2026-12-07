@@ -16,52 +16,66 @@ function pixel(view: XYPlotView, x: number, y: number): number[] {
   ).data)
 }
 
+async function setup(backend: "canvas" | "webgl") {
+  const source = ColumnDataSource.create({
+    data: {
+      xs: [[1, 2], [3], [5, 6]], ys: [[1, 2], [3], [5, 6]],
+      color: ["red", "blue", "green"], size: [24, 28, 32], angle: [0.2, 0, 0.4],
+    },
+  })
+  const filter = IndexFilter.create({indices: [0, 2]})
+  const p = fig([400, 300], {
+    output_backend: backend, x_range: [0, 8], y_range: [0, 8],
+    x_axis_type: null, y_axis_type: null, outline_line_color: null,
+  })
+  p.xgrids.visible = false
+  p.ygrids.visible = false
+  const renderer = p.multi_scatter({
+    source, view: IndexedSubset.create({filter}),
+    fill_color: {field: "color"}, line_color: null, size: {field: "size"}, angle: {field: "angle"}, marker: "square",
+    nonselection_alpha: 0.2, muted_alpha: 0.25,
+  })
+  const {view} = await display(p)
+  const scenario = new WebGLScenario(view)
+  await scenario.settle()
+  const check = (x: number, y: number, color: number[]) => {
+    const actual = pixel(view, x, y)
+    expect_condition(actual.every((v, i) => abs(v - color[i]) <= 2), `pixel ${x},${y}: ${actual}, expected ${color}`)
+  }
+  if (backend == "webgl") {
+    require_glglyph(view.owner.get_one(renderer).glyph)
+  }
+  return {source, filter, p, renderer, view, scenario, check}
+}
+
 describe("MultiScatter backend parity", () => {
   for (const backend of ["canvas", "webgl"] as const) {
     it(`renders grouped styles and feature selection on ${backend}`, async () => {
       const p = fig([400, 300], {output_backend: backend, x_range: [0, 8], y_range: [0, 8]})
-      const source = ColumnDataSource.create({data: {
-        xs: [[1, 2, 3], [4, 5, 6, 7], [7]], ys: [[5, 6, 5], [2, 3, 2, 3], [6]],
-        color: ["#7c3aed", "#15803d", "#c2410c"],
-        marker: ["circle", "diamond", "square"], size: [22, 26, 24], angle: [0, 0.2, 0.4],
-      }})
+      const source = ColumnDataSource.create({
+        data: {
+          xs: [[1, 2, 3], [4, 5, 6, 7], [7]], ys: [[5, 6, 5], [2, 3, 2, 3], [6]],
+          color: ["#7c3aed", "#15803d", "#c2410c"],
+          marker: ["circle", "diamond", "square"], size: [22, 26, 24], angle: [0, 0.2, 0.4],
+        },
+      })
       source.selected.indices = [1]
-      p.multi_scatter({source, fill_color: {field: "color"}, marker: {field: "marker"},
-                       size: {field: "size"}, angle: {field: "angle"},
-                       line_color: "white", line_width: 2, nonselection_alpha: 0.2})
+      p.multi_scatter({
+        source, fill_color: {field: "color"}, marker: {field: "marker"},
+        size: {field: "size"}, angle: {field: "angle"},
+        line_color: "white", line_width: 2, nonselection_alpha: 0.2,
+      })
       const {view} = await display(p)
       await new WebGLScenario(view).settle()
     })
 
-    it.no_image(`renders feature-indexed filtering and updates on ${backend}`, async () => {
-      const source = ColumnDataSource.create({data: {
-        xs: [[1, 2], [3], [5, 6]], ys: [[1, 2], [3], [5, 6]],
-        color: ["red", "blue", "green"], size: [24, 28, 32], angle: [0.2, 0, 0.4],
-      }})
-      const filter = IndexFilter.create({indices: [0, 2]})
-      const p = fig([400, 300], {output_backend: backend, x_range: [0, 8], y_range: [0, 8],
-                                 x_axis_type: null, y_axis_type: null, outline_line_color: null})
-      p.xgrids.visible = false
-      p.ygrids.visible = false
-      const renderer = p.multi_scatter({
-        source, view: IndexedSubset.create({filter}),
-        fill_color: {field: "color"}, line_color: null, size: {field: "size"}, angle: {field: "angle"}, marker: "square",
-        nonselection_alpha: 0.2, muted_alpha: 0.25})
-      const {view} = await display(p)
-      const scenario = new WebGLScenario(view)
-      await scenario.settle()
-      const check = (x: number, y: number, color: number[]) => {
-        const actual = pixel(view, x, y)
-        expect_condition(actual.every((v, i) => abs(v - color[i]) <= 2), `pixel ${x},${y}: ${actual}, expected ${color}`)
-      }
+    it.no_image(`renders feature-indexed filtering, selection and muting on ${backend}`, async () => {
+      const {source, renderer, view, scenario, check} = await setup(backend)
       check(1, 1, [255, 0, 0, 255])
       check(2, 2, [255, 0, 0, 255])
       check(3, 3, [255, 255, 255, 255])
       check(6, 6, [0, 128, 0, 255])
       const glyph = view.owner.get_one(renderer).glyph
-      if (backend == "webgl") {
-        require_glglyph(glyph)
-      }
       const sx = view.frame.x_scale.compute(6)
       const sy = view.frame.y_scale.compute(6)
       expect(glyph.hit_test({type: "point", sx, sy})?.indices).to.be.equal([1])
@@ -74,10 +88,16 @@ describe("MultiScatter backend parity", () => {
       await scenario.mutate(() => { source.selected.indices = []; renderer.muted = true })
       check(6, 6, [191, 223, 191, 255])
       await scenario.mutate(() => { renderer.muted = false })
+      check(6, 6, [0, 128, 0, 255])
+    })
 
+    it.no_image(`updates grouped coordinates and marker styles on ${backend}`, async () => {
+      const {source, filter, p, renderer, view, scenario, check} = await setup(backend)
+      const glyph = view.owner.get_one(renderer).glyph
       await scenario.mutate(() => {
-        source.data = {...source.data,
-                       xs: [[1], [3], [4, 5, 6]], ys: [[2], [3], [5, 6, 5]],
+        source.data = {
+          ...source.data,
+          xs: [[1], [3], [4, 5, 6]], ys: [[2], [3], [5, 6, 5]],
         }
       })
       check(1, 1, [255, 255, 255, 255])

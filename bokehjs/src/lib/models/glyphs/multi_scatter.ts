@@ -164,15 +164,17 @@ export class MultiScatterView extends GlyphView {
     let shortest = Infinity
     const n = num_points(sx_i, sy_i)
     for (let j = 0; j < n; j++) {
-      if (!isFinite(sx_i[j] + sy_i[j])) {
+      const px = sx_i[j]
+      const py = sy_i[j]
+      if (!isFinite(px + py)) {
         continue
       }
       if (!isFinite(sx + sy)) {
-        return [sx_i[j], sy_i[j]]
+        return [px, py]
       }
-      const distance = hypot(sx_i[j] - sx, sy_i[j] - sy)
+      const distance = hypot(px - sx, py - sy)
       if (distance < shortest) {
-        nearest = [sx_i[j], sy_i[j]]
+        nearest = [px, py]
         shortest = distance
       }
     }
@@ -219,7 +221,7 @@ export class MultiScatter extends Glyph {
   declare properties: MultiScatter.Props
   declare __view_type__: MultiScatterView
 
-  check_source(source: IndexedDataSource): void {
+  override check_source(source: IndexedDataSource): void {
     if (!(source instanceof ColumnarDataSource)) {
       throw new Error("MultiScatter requires a ColumnarDataSource")
     }

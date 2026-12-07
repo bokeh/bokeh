@@ -25,7 +25,6 @@ import numpy as np
 
 from ..core.property.dataspec import ColorSpec, DashPattern, DashPatternSpec
 from ..models.renderers import GlyphRenderer
-from ..models.renderers.glyph_renderer import glyph_source_error
 from ..models.sources import ColumnDataSource, IndexedDataSource
 from ._legends import pop_legend_kwarg, update_legend
 
@@ -87,8 +86,7 @@ def create_renderer(glyphclass: type[Glyph], plot: Plot, **kwargs: Any) -> Glyph
     # need to check if user source is present before pop_renderer_args
     renderer_kws = _pop_renderer_args(kwargs)
     source = renderer_kws['data_source']
-    if message := glyph_source_error(glyphclass, source):
-        raise ValueError(message)
+    glyphclass.check_source(source)
 
     # handle the main glyph, need to process literals
     glyph_visuals = pop_visuals(glyphclass, kwargs)

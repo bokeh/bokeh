@@ -707,6 +707,8 @@ export interface Glyph extends Glyph.Attrs {}
 export abstract class Glyph extends Model {
   declare properties: Glyph.Props
   declare __view_type__: GlyphView
+
+  check_source(_source: IndexedDataSource): void {}
 }
 
 export type SupportsPathMarking = {
