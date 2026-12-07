@@ -69,8 +69,8 @@ export class PolarCoordinateTransform extends CoordinateTransform {
 
   get is_valid(): boolean {
     const {radial_range: r, angular_range: a} = this.source
-    const {zero_direction} = this.mapping
-    return (!isNumber(zero_direction) || isFinite(zero_direction)) &&
+    const {zero_angle} = this.mapping
+    return (!isNumber(zero_angle) || isFinite(zero_angle)) &&
       [r.start, r.end, a.start, a.end].every(isFinite) && r.start >= 0 && r.end > r.start &&
       a.end > a.start && a.span <= this.period*(1 + 1e-10)
   }
@@ -80,16 +80,16 @@ export class PolarCoordinateTransform extends CoordinateTransform {
   validate(): boolean {
     const valid = this.is_valid
     if (!valid && !this._reported_invalid) {
-      logger.warn("Skipping invalid PolarMapping: use a finite zero_direction, finite increasing nonnegative radial limits and angular limits spanning at most one revolution in angle_units")
+      logger.warn("Skipping invalid PolarMapping: use a finite zero_angle, finite increasing nonnegative radial limits and angular limits spanning at most one revolution in angle_units")
     }
     this._reported_invalid = !valid
     return valid
   }
 
   angle(theta: number): number {
-    const {zero_direction, angle_units} = this.mapping
-    const offset = isNumber(zero_direction) ? compute_angle(this.normalize(zero_direction, 0), angle_units)
-      : cardinal_angles[zero_direction]
+    const {zero_angle, angle_units} = this.mapping
+    const offset = isNumber(zero_angle) ? compute_angle(this.normalize(zero_angle, 0), angle_units)
+      : cardinal_angles[zero_angle]
     return offset + compute_angle(theta, this.mapping.angle_units, this.mapping.direction)
   }
 
@@ -177,7 +177,7 @@ export namespace PolarMapping {
   export type Attrs = p.AttrsOf<Props>
   export type Props = PlotMapping.Props & {
     angle_units: p.Property<AngleUnits>
-    zero_direction: p.Property<CardinalDirection | number>
+    zero_angle: p.Property<CardinalDirection | number>
     direction: p.Property<Direction>
     padding: p.Property<number>
   }
@@ -195,7 +195,7 @@ export class PolarMapping extends PlotMapping {
   static {
     this.define<PolarMapping.Props>(({Float, NonNegative, Or}) => ({
       angle_units: [AngleUnits, "deg"],
-      zero_direction: [Or(CardinalDirection, Float), "east"],
+      zero_angle: [Or(CardinalDirection, Float), "east"],
       direction: [Direction, "anticlock"],
       padding: [NonNegative(Float), 40],
     }))

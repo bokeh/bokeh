@@ -184,8 +184,8 @@ describe("PolarMapping", () => {
     expect(angles).to.be.similar(new Float64Array([45, 270]))
   })
 
-  it("supports clockwise angles, other zero directions, and radians", async () => {
-    const t = await transform({zero_direction: "north", direction: "clock", angle_units: "rad", angular_range: Range1d.create({start: 0, end: 2*PI})})
+  it("supports clockwise angles, other zero angles, and radians", async () => {
+    const t = await transform({zero_angle: "north", direction: "clock", angle_units: "rad", angular_range: Range1d.create({start: 0, end: 2*PI})})
     expect(t.compute(10, 0)).to.be.similar([200, 0])
     expect(t.compute(10, PI/2)).to.be.similar([300, 100])
     expect(t.invert(...t.compute(3, PI))).to.be.similar([3, PI])
@@ -193,31 +193,31 @@ describe("PolarMapping", () => {
 
   for (const [angle_units, period] of [["deg", 360], ["rad", 2*PI], ["grad", 400], ["turn", 1]] as const) {
     for (const direction of ["clock", "anticlock"] as const) {
-      it(`supports numeric zero direction in ${angle_units} with ${direction} angles`, async () => {
+      it(`supports numeric zero angle in ${angle_units} with ${direction} angles`, async () => {
         const options = {angle_units, direction, angular_range: Range1d.create({start: 0, end: period})}
-        const t = await transform({...options, zero_direction: period/12})
+        const t = await transform({...options, zero_angle: period/12})
         expect(t.compute(10, 0)).to.be.similar([200 + 100*cos(PI/6), 100 - 100*sin(PI/6)])
         expect(t.invert(...t.compute(3, period/5))).to.be.similar([3, period/5])
-        const north = await transform({...options, zero_direction: "north"})
-        const numeric_north = await transform({...options, zero_direction: period/4})
+        const north = await transform({...options, zero_angle: "north"})
+        const numeric_north = await transform({...options, zero_angle: period/4})
         expect(north.compute(5, period/8)).to.be.similar(numeric_north.compute(5, period/8))
       })
     }
   }
 
-  it("normalizes large and negative zero directions and warns once for nonfinite values", async () => {
+  it("normalizes large and negative zero angles and warns once for nonfinite values", async () => {
     using warn = restorable(sinon.stub(logger, "warn"))
-    const t = await transform({zero_direction: -30})
+    const t = await transform({zero_angle: -30})
     expect(t.invert(...t.compute(3, 45))).to.be.similar([3, 45])
-    t.mapping.zero_direction = 1e300
+    t.mapping.zero_angle = 1e300
     expect(t.invert(...t.compute(3, 45))).to.be.similar([3, 45])
-    t.mapping.zero_direction = NaN
+    t.mapping.zero_angle = NaN
     expect(t.validate()).to.be.false
     expect(t.validate()).to.be.false
     expect(warn.callCount).to.be.equal(1)
-    t.mapping.zero_direction = 30
+    t.mapping.zero_angle = 30
     expect(t.validate()).to.be.true
-    t.mapping.zero_direction = Infinity
+    t.mapping.zero_angle = Infinity
     expect(t.validate()).to.be.false
     expect(warn.callCount).to.be.equal(2)
   })
@@ -621,14 +621,14 @@ describe("PolarMapping", () => {
     const {view, mapping, renderer} = await scatter_plot()
     const coordinates = new CoordinateTransform(view.frame.x_scale, view.frame.y_scale)
     renderer.coordinates = coordinates
-    mapping.coordinate_system.zero_direction = "north"
+    mapping.coordinate_system.zero_angle = "north"
     await view.ready
     expect(renderer.coordinates).to.be.identical(coordinates)
   })
 
   it("updates geometry when the mapping orientation changes", async () => {
     const {view, mapping, renderer} = await scatter_plot()
-    mapping.coordinate_system.zero_direction = "north"
+    mapping.coordinate_system.zero_angle = "north"
     await view.ready
     const [cx, cy] = view.polar_transform.center
     expect(renderer.coordinates.compute(5, 0)).to.be.similar([cx, cy - 65])
@@ -658,7 +658,7 @@ describe("PolarMapping", () => {
     await view.ready
     renderer.hit_test({type: "point", sx, sy})
     expect(finish.callCount).to.be.equal(1)
-    view.model.coordinate_system.zero_direction = "north"
+    view.model.coordinate_system.zero_angle = "north"
     await view.ready
     const [nx, ny] = renderer.coordinates.compute(5, 90)
     expect(renderer.hit_test({type: "point", sx: nx, sy: ny})!.indices).to.be.equal([1])
@@ -836,7 +836,7 @@ describe("PolarMapping", () => {
     const {view} = await display(p)
     const rv = view.owner.get_one(renderer)
     const original = rv.coordinates
-    mapping.coordinate_system.zero_direction = "north"
+    mapping.coordinate_system.zero_angle = "north"
     await view.ready
     expect(rv.coordinates).to.be.identical(original)
     const [sx, sy] = view.polar_transform.compute(5, 0)

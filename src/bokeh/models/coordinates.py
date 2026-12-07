@@ -100,9 +100,9 @@ class PolarMapping(PlotMapping):
     Units for input angles and angular range bounds.
     """)
 
-    zero_direction = Either(Enum(CardinalDirection), Float, default="east", help="""
-    Direction of angle zero. Numeric values use angle_units, measured
-    counterclockwise from east, independently of direction.
+    zero_angle = Either(Enum(CardinalDirection), Float, default="east", help="""
+    Position of angle zero. Accepts a cardinal name or a numeric angle in
+    angle_units, measured counterclockwise from east, independently of direction.
     """)
 
     direction = Enum(Direction, default="anticlock", help="""

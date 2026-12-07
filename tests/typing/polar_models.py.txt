@@ -7,10 +7,10 @@ from bokeh.core.collections import Many
 from bokeh.core.enums import CardinalDirectionType
 from bokeh.models import AngularAxis, PolarAxis, PolarGrid, PolarMapping, PolarPlot, RadialAxis, Ticker
 
-mapping = PolarMapping(zero_direction=22.5)
-assert_type(mapping.zero_direction, CardinalDirectionType | float)
-mapping.zero_direction = "north"
-mapping.zero_direction = -30
+mapping = PolarMapping(zero_angle=22.5)
+assert_type(mapping.zero_angle, CardinalDirectionType | float)
+mapping.zero_angle = "north"
+mapping.zero_angle = -30
 
 plot = PolarPlot()
 assert_type(plot.axis, PolarAxis)

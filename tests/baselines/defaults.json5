@@ -2459,7 +2459,7 @@
   PolarMapping: {
     __extends__: "PlotMapping",
     angle_units: "deg",
-    zero_direction: "east",
+    zero_angle: "east",
     direction: "anticlock",
     padding: 40,
   },
