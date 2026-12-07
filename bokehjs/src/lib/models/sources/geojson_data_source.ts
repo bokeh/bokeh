@@ -7,7 +7,7 @@ import {ColumnarDataSource} from "./columnar_data_source"
 import {logger} from "core/logging"
 import type * as p from "core/properties"
 import type {Arrayable} from "core/types"
-import {is_undefined} from "core/util/types"
+import {isArray} from "core/util/types"
 import {range} from "core/util/array"
 import {dict} from "core/util/object"
 
@@ -164,11 +164,11 @@ export class GeoJSONDataSource extends ColumnarDataSource {
     let items: (Feature<GeoItem> | GeoItem)[]
     switch (geojson.type) {
       case "GeometryCollection": {
-        if (is_undefined(geojson.geometries)) {
+        if (!isArray(geojson.geometries)) {
           throw new Error("No geometries found in GeometryCollection")
         }
 
-        if (geojson.geometries.length === 0) {
+        if (geojson.geometries.length == 0) {
           throw new Error("geojson.geometries must have one or more items")
         }
 
@@ -176,7 +176,7 @@ export class GeoJSONDataSource extends ColumnarDataSource {
         break
       }
       case "FeatureCollection": {
-        if (is_undefined(geojson.features)) {
+        if (!isArray(geojson.features)) {
           throw new Error("No features found in FeaturesCollection")
         }
 

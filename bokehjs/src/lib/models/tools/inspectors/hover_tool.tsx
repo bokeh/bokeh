@@ -17,7 +17,7 @@ import {execute, execute_sync} from "core/util/callbacks"
 import {CustomJS} from "../../callbacks/customjs"
 import type {Formatters, Index} from "core/util/templating"
 import {replace_placeholders_html, get_value, tooltip_formatter, Skip} from "core/util/templating"
-import {isFunction, isArray, isNumber, isBoolean, isString, is_undefined} from "core/util/types"
+import {isFunction, isArray, isNumber, isBoolean, isString} from "core/util/types"
 import {tool_icon_hover} from "styles/icons.css"
 import * as hover_tool_css from "styles/hover_tool.css"
 import {Tooltip} from "../../ui/tooltip"
@@ -742,7 +742,7 @@ export class HoverToolView extends InspectToolView {
     }
 
     const tooltip = this.ttmodels.get(renderer)
-    if (is_undefined(tooltip)) {
+    if (tooltip == null) {
       return
     }
 

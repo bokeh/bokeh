@@ -7,19 +7,6 @@
 
 import type {Arrayable, TypedArray, Dict} from "../types"
 
-export function is_undefined(obj: unknown): obj is undefined {
-  return typeof obj === "undefined"
-}
-
-export function is_defined<T>(obj: T): obj is (T extends undefined ? never : T) {
-  return typeof obj !== "undefined"
-}
-
-// XXX: use only to work around strict conditional expressions
-export function is_nullish(obj: unknown): obj is null | undefined {
-  return obj == null
-}
-
 export function isBoolean(obj: unknown): obj is boolean {
   return obj === true || obj === false || typeof obj === "boolean" || obj instanceof Boolean
 }
@@ -88,7 +75,7 @@ export function isObject(obj: unknown): obj is object {
 }
 
 export function isBasicObject<T>(obj: unknown): obj is {[key: string]: T} {
-  return isObject(obj) && is_nullish(obj.constructor)
+  return isObject(obj) && (obj.constructor as unknown) == null
 }
 
 export function isPlainObject<T>(obj: unknown): obj is {[key: string]: T} {
