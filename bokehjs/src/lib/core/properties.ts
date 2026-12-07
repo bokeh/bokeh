@@ -41,11 +41,13 @@ function valueToString(value: any): string {
   }
 }
 
-export function isSpec(obj: any): boolean {
-  return isPlainObject(obj) &&
-          ((obj.value === undefined ? 0 : 1) +
-           (obj.field === undefined ? 0 : 1) +
-           (obj.expr  === undefined ? 0 : 1) == 1) // garbage JS XOR
+export function isSpec(obj: unknown): boolean {
+  if (!isPlainObject(obj)) {
+    return false
+  }
+  // exactly one of `value`, `field` and `expr` must be defined
+  const {value, field, expr} = obj
+  return [value, field, expr].filter((item) => item !== undefined).length == 1
 }
 
 export interface Theme {

@@ -114,11 +114,11 @@ export function _ns(t: number, factor_next: number | null): string {
 }
 
 function _str_tick_value(v: number, factor_next: number | null) {
-  return factor_next !== null? sprintf(`%0${`${factor_next-1}`.length}d`, v) : String(v)
+  return factor_next != null ? sprintf(`%0${`${factor_next-1}`.length}d`, v) : String(v)
 }
 
 function _calc_tick_value(t: number, factor_transform: number, factor_next: number | null) {
-  if (factor_next !== null) {
+  if (factor_next != null) {
     return _time_since_last_next(t, factor_transform, factor_next)
   } else {
     return _time_total(t, factor_transform)
