@@ -87,6 +87,13 @@ Drawing and editing tools are not supported.
 .. bokeh-plot:: __REPO__/examples/interaction/tools/multi_scatter.py
     :source-position: below
 
+Overlay ``multi_scatter()`` on ``multi_line()`` to draw lines with markers.
+Both renderers share the same nested coordinate columns and selection,
+so selecting a marker highlights its entire line and marker group.
+
+.. bokeh-plot:: __REPO__/examples/basic/lines/multi_line_scatter.py
+    :source-position: below
+
 .. |circle|    replace:: :func:`~bokeh.plotting.figure.circle`
 .. |image_url| replace:: :func:`~bokeh.plotting.figure.image_url`
 .. |scatter|   replace:: :func:`~bokeh.plotting.figure.scatter`
