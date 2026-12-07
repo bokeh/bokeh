@@ -7,6 +7,8 @@
     :no-index:
 '''
 
+from i18n import I18n
+
 from bokeh.core.property.any import Any as AnyProperty
 from bokeh.core.property.container import Dict
 from bokeh.core.property.either import Either
@@ -14,7 +16,6 @@ from bokeh.core.property.instance import Instance
 from bokeh.core.property.nullable import Nullable
 from bokeh.core.property.primitive import String
 from bokeh.models.text import BaseText
-from i18n import I18n
 
 
 class TranslatableText(BaseText):

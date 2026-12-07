@@ -5,13 +5,13 @@
     :keywords: i18n
 '''
 
+from i18n import I18n
 from translatable_text import TranslatableText
 
 from bokeh.io import show
 from bokeh.layouts import column
 from bokeh.models import Button, CustomJS, Legend, LegendItem, Title
 from bokeh.plotting import figure
-from i18n import I18n
 
 locales_codes = ["en", "es-CO", "pl-PL", "fr-FR", "de-DE", "hi-IN", "pt-BR", "ar"]
 i18n = I18n(
