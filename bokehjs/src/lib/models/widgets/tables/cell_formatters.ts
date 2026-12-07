@@ -289,9 +289,9 @@ export class BooleanFormatter extends CellFormatter {
   declare properties: BooleanFormatter.Props
 
   static {
-    this.define<BooleanFormatter.Props>(() => ({
+    this.define<BooleanFormatter.Props>({
       icon: [ BooleanIcon, "check" ],
-    }))
+    })
   }
 
   override doFormat(_row: any, _cell: any, value: any, _columnDef: any, _dataContext: any): string {

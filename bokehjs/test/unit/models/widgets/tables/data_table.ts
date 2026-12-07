@@ -359,7 +359,7 @@ describe("data_table module", () => {
       expect(true_cells.length).to.be.equal(icons.length)
       expect(false_cells.length).to.be.equal(icons.length)
 
-      for (let j = 0; j < icons.length; j++) {
+      for (let j = 0, n = icons.length; j < n; j++) {
         const icon_el = true_cells[j].querySelector("i")
         expect(icon_el).to.not.be.null
         expect(icon_el!.classList.contains(icons[j])).to.be.true
