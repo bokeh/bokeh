@@ -7,8 +7,9 @@ import * as hittest from "core/hittest"
 import * as p from "core/properties"
 import {minmax2} from "core/util/arrayable"
 import type {Context2d} from "core/util/canvas"
-import {Glyph, GlyphView, SupportsPathMarking} from "./glyph"
-import {generic_line_vector_legend, line_interpolation} from "./utils"
+import {Glyph, GlyphView, SupportsPathMarking, SupportsStrokeHitDilation} from "./glyph"
+import type {SupportsHitDilation} from "./glyph"
+import {generic_line_vector_legend, line_interpolation, path_hit_threshold} from "./utils"
 import {Selection} from "../selections/selection"
 import type {MultiLineGL} from "./webgl/multi_line"
 
@@ -106,10 +107,11 @@ export class MultiLineView extends GlyphView {
   protected override _hit_point(geometry: PointGeometry): Selection {
     const point = {x: geometry.sx, y: geometry.sy}
     let shortest = 9999
+    const hit_dilation = this.model.hit_dilation
 
     const hits: Map<number, number[]> = new Map()
     for (let i = 0, end = this.sxs.length; i < end; i++) {
-      const threshold = hittest.line_threshold(this.line_width.get(i))
+      const threshold = path_hit_threshold(this.line_width.get(i), hit_dilation)
 
       const sxsi = this.sxs.get(i)
       const sysi = this.sys.get(i)
@@ -133,7 +135,7 @@ export class MultiLineView extends GlyphView {
       }
 
       for (const path_marking of this.path_markings.values()) {
-        const index = hit_path_marking(point, path_marking, i, segments)
+        const index = hit_path_marking(point, path_marking, i, segments, hit_dilation)
         if (index != null) {
           shortest = 0
           points = [index]
@@ -246,7 +248,7 @@ export namespace MultiLine {
   export type Props = Glyph.Props & {
     xs: p.CoordinateSeqSpec
     ys: p.CoordinateSeqSpec
-  } & Mixins & SupportsPathMarking
+  } & Mixins & SupportsPathMarking & SupportsHitDilation
 
   export type Mixins = LineVector
 
@@ -270,5 +272,6 @@ export class MultiLine extends Glyph {
     })
     this.mixins<MultiLine.Mixins>(LineVector)
     this.define<SupportsPathMarking>(SupportsPathMarking)
+    this.define<SupportsHitDilation>(SupportsStrokeHitDilation)
   }
 }

@@ -14,6 +14,10 @@ New features
 * Added :class:`~bokeh.models.Geometry` for point, line, polygon and mixed
   collection features with one styling and selection row per feature.
   Use it with ``add_glyph()`` and an explicit geometry field.
+* Added ``hit_dilation`` to supported stroked glyphs, including ``Arc``, for
+  expanding point hits by a screen-pixel radius. The default is ``3`` for
+  stroked glyphs and ``0`` for markers and circles. Rendering and region
+  selection are unchanged.
 * Added explicit immediate delivery and configurable throttling, debouncing,
   and committed-only delivery to ``Model.on_change()`` and
   ``Model.js_on_change()`` callbacks.
@@ -297,6 +301,12 @@ Removals
 API changes
 -----------
 
+* ``Marker.hit_dilation`` and ``Circle.hit_dilation`` now add a screen-pixel
+  radius to point hits instead of multiplying the glyph radius. Their default
+  is ``0``.
+* Point hits on supported stroked glyphs now extend ``3`` screen pixels beyond
+  the stroke by default. Previously, thin strokes used a minimum point-hit
+  radius of ``2`` pixels. Existing hover and tap targets may therefore grow.
 * Selection indices now use ascending order with duplicates removed. This
   applies to ``indices``, ``line_indices``, and the index lists in
   ``multiline_indices`` in Python and BokehJS. For example, assigning

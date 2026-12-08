@@ -65,6 +65,20 @@ from _util_models import (
 # General API
 #-----------------------------------------------------------------------------
 
+def test_stroked_glyph_hit_dilation() -> None:
+    for glyph_type in (m.Arc, m.Line, m.MultiLine, m.Segment, m.Bezier, m.Step, m.HSpan, m.VSpan):
+        glyph = glyph_type()
+        assert glyph.hit_dilation == 3
+        glyph.hit_dilation = 6
+        assert glyph.hit_dilation == 6
+
+    for glyph_type in (m.Circle, m.Scatter):
+        glyph = glyph_type()
+        assert glyph.hit_dilation == 0
+        glyph.hit_dilation = 2
+        assert glyph.hit_dilation == 2
+
+
 def test_AnnularWedge() -> None:
     glyph = m.AnnularWedge()
     assert glyph.x == field("x")
@@ -130,7 +144,7 @@ def test_Arc() -> None:
         "end_angle",
         "end_angle_units",
         "direction",
-    ], LINE, ["path_markings"])
+    ], LINE, ["path_markings", "hit_dilation"])
 
 
 def test_Bezier() -> None:
@@ -153,7 +167,7 @@ def test_Bezier() -> None:
         "cy0",
         "cx1",
         "cy1",
-    ], LINE, ["path_markings"])
+    ], LINE, ["path_markings", "hit_dilation"])
 
 
 def test_Block() -> None:
@@ -355,7 +369,7 @@ def test_Line() -> None:
     check_properties_existence(glyph, [
         "x",
         "y",
-    ], LINE, ["path_markings"])
+    ], LINE, ["path_markings", "hit_dilation"])
 
 
 def test_MultiLine() -> None:
@@ -366,7 +380,7 @@ def test_MultiLine() -> None:
     check_properties_existence(glyph, [
         "xs",
         "ys",
-    ], LINE, ["path_markings"])
+    ], LINE, ["path_markings", "hit_dilation"])
 
 
 def test_Geometry() -> None:
@@ -540,7 +554,7 @@ def test_Segment() -> None:
         "y0",
         "x1",
         "y1",
-    ], LINE, ["path_markings"])
+    ], LINE, ["path_markings", "hit_dilation"])
 
 
 def test_Step() -> None:
@@ -555,7 +569,7 @@ def test_Step() -> None:
         "mode",
         "pad_before",
         "pad_after",
-    ], LINE)
+    ], LINE, ["hit_dilation"])
 
 
 def test_Text() -> None:

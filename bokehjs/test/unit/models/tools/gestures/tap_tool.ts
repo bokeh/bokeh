@@ -9,7 +9,7 @@ import type {XYPlotView} from "@bokehjs/models/plots/xy_plot_canvas"
 import {XYPlot} from "@bokehjs/models/plots/xy_plot"
 import {GlyphRenderer} from "@bokehjs/models/renderers"
 import {ColumnDataSource} from "@bokehjs/models/sources"
-import {Quad} from "@bokehjs/models/glyphs"
+import {Line, Quad} from "@bokehjs/models/glyphs"
 import type {TapEvent, KeyModifiers} from "@bokehjs/core/ui_events"
 
 describe("TapTool", () => {
@@ -45,6 +45,30 @@ describe("TapTool", () => {
     const {ui_event_bus} = plot_view.canvas_view
     ui_event_bus._trigger(ui_event_bus.doubletap, event)
   }
+
+  it("uses glyph hit dilation for a thin line", async () => {
+    let hits = 0
+    const tool = TapTool.create({behavior: "inspect", callback: () => hits++})
+    const source = ColumnDataSource.create({data: {x: [-0.5, 0.5], y: [0, 0]}})
+    const glyph = Line.create({x: {field: "x"}, y: {field: "y"}, line_width: 1})
+    const renderer = GlyphRenderer.create({glyph, data_source: source})
+    const plot = XYPlot.create({
+      x_range: Range1d.create({start: -1, end: 1}),
+      y_range: Range1d.create({start: -1, end: 1}),
+      width: 200, height: 200, min_border: 0, title: null, toolbar_location: null,
+      renderers: [renderer],
+    })
+    plot.add_tools(tool)
+    const {view} = await display(plot)
+    const glyph_view = view.owner.get_one(glyph)
+    const sx = (glyph_view.sx[0] + glyph_view.sx[1])/2
+    const sy = glyph_view.sy[0] + 5
+    tap(view, sx, sy)
+    expect(hits).to.be.equal(0)
+    glyph.hit_dilation = 6
+    tap(view, sx, sy)
+    expect(hits).to.be.equal(1)
+  })
 
   describe("should support 'tap' gesture", () => {
     it("and trigger on 'tap' event", async () => {

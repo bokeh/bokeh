@@ -30,6 +30,8 @@ log = logging.getLogger(__name__)
 from ..core.has_props import HasProps, abstract
 from ..core.property.container import List
 from ..core.property.instance import Instance
+from ..core.property.numeric import Size
+from ..core.property.override import Override
 from ..model import Model
 from .graphics import PathPlacement
 
@@ -44,6 +46,8 @@ __all__ = (
     'HatchGlyph',
     'LineGlyph',
     'RadialGlyph',
+    'SupportsHitDilation',
+    'SupportsStrokeHitDilation',
     'SupportsPathMarking',
     'TextGlyph',
     'XYGlyph',
@@ -114,6 +118,21 @@ class SupportsPathMarking(HasProps):
     and their renderer states. Use this property when finer control is needed.
     Path markings participate in hit testing and select their host glyph item.
     """)
+
+@abstract
+class SupportsHitDilation(HasProps):
+    '''Point hit tolerance for supported glyphs.'''
+
+    hit_dilation = Size(default=0, help="""
+    Extra screen-pixel radius around a point for hit testing this glyph.
+    This does not change rendering or region selection.
+    """)
+
+@abstract
+class SupportsStrokeHitDilation(SupportsHitDilation):
+    '''Default point-hit expansion for stroked glyphs.'''
+
+    hit_dilation = Override(default=3)
 
 #-----------------------------------------------------------------------------
 # Dev API

@@ -1,6 +1,8 @@
 import type {PointGeometry, SpanGeometry} from "core/geometry"
 import {XYGlyph, XYGlyphView} from "./xy_glyph"
-import {generic_line_scalar_legend} from "./utils"
+import {SupportsStrokeHitDilation} from "./glyph"
+import type {SupportsHitDilation} from "./glyph"
+import {generic_line_scalar_legend, path_hit_threshold} from "./utils"
 import {Selection} from "../selections/selection"
 import * as hittest from "core/hittest"
 import * as mixins from "core/property_mixins"
@@ -188,7 +190,7 @@ export class StepView extends XYGlyphView {
   protected override _hit_point(geometry: PointGeometry): Selection {
     const result = Selection.create()
     const point = {x: geometry.sx, y: geometry.sy}
-    const threshold = hittest.line_threshold(this.line_width.value)
+    const threshold = path_hit_threshold(this.line_width.value, this.model.hit_dilation)
     const mode = this.model.mode
     const n = min(this.sx.length, this.sy.length)
 
@@ -295,7 +297,7 @@ export namespace Step {
     mode: p.Property<StepMode>
     pad_before: p.Property<number>
     pad_after: p.Property<number>
-  } & Mixins
+  } & Mixins & SupportsHitDilation
 
   export type Mixins = mixins.LineScalar
 
@@ -314,6 +316,7 @@ export class Step extends XYGlyph {
     this.prototype.default_view = StepView
 
     this.mixins<Step.Mixins>(mixins.LineScalar)
+    this.define<SupportsHitDilation>(SupportsStrokeHitDilation)
     this.define<Step.Props>(({Float, NonNegative}) => ({
       mode: [ StepMode, "before" ],
       pad_before: [ NonNegative(Float), 0 ],

@@ -84,6 +84,7 @@ from bokeh.models import (
     VAreaStep,
 )
 from bokeh.models.ui.notifications import Notifications
+from bokeh.plotting import figure
 from bokeh.protocol import patch_doc
 from bokeh.server.contexts import BokehSessionContext
 from bokeh.util.logconfig import basicConfig
@@ -349,6 +350,16 @@ class TestDocument:
         assert copy.config.notifications is not None
         assert copy.config.notifications.document is copy
         assert copy.config.notifications.id in copy.models
+
+    def test_hit_dilation_roundtrips_with_document(self) -> None:
+        d = document.Document()
+        plot = figure()
+        plot.line([0, 1], [0, 1], hit_dilation=6)
+        d.add_root(plot)
+
+        copy = document.Document.from_json(d.to_json())
+
+        assert copy.roots[0].renderers[0].glyph.hit_dilation == 6
 
     def test_config_patch_preserves_setter(self) -> None:
         d = document.Document()

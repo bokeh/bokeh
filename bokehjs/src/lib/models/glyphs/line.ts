@@ -1,8 +1,9 @@
-import {SupportsPathMarking} from "./glyph"
+import {SupportsPathMarking, SupportsStrokeHitDilation} from "./glyph"
+import type {SupportsHitDilation} from "./glyph"
 import {path_segments, trim_path, trace_path, paint_path_markings, hit_path_marking,
         span_path_indices, path_marking_hits_span} from "./marked_path"
 import {XYGlyph, XYGlyphView} from "./xy_glyph"
-import {generic_line_scalar_legend, line_interpolation} from "./utils"
+import {generic_line_scalar_legend, line_interpolation, path_hit_threshold} from "./utils"
 import type {PointGeometry, SpanGeometry} from "core/geometry"
 import type {Arrayable, Rect} from "core/types"
 import type * as p from "core/properties"
@@ -117,7 +118,7 @@ export class LineView extends XYGlyphView {
     const result = Selection.create()
     const point = {x: geometry.sx, y: geometry.sy}
     let shortest = 9999
-    const threshold = hittest.line_threshold(this.line_width.value)
+    const threshold = path_hit_threshold(this.line_width.value, this.model.hit_dilation)
 
     if (this.path_markings.size != 0) {
       const segments = path_segments(this.sx, this.sy)
@@ -131,7 +132,7 @@ export class LineView extends XYGlyphView {
         }
       }
       for (const path_marking of this.path_markings.values()) {
-        const index = hit_path_marking(point, path_marking, 0, segments)
+        const index = hit_path_marking(point, path_marking, 0, segments, this.model.hit_dilation)
         if (index != null) {
           result.line_indices = [index]
         }
@@ -224,7 +225,7 @@ export class LineView extends XYGlyphView {
 export namespace Line {
   export type Attrs = p.AttrsOf<Props>
 
-  export type Props = XYGlyph.Props & Mixins & SupportsPathMarking
+  export type Props = XYGlyph.Props & Mixins & SupportsPathMarking & SupportsHitDilation
 
   export type Mixins = mixins.LineScalar
 
@@ -244,5 +245,6 @@ export class Line extends XYGlyph {
 
     this.mixins<Line.Mixins>(mixins.LineScalar)
     this.define<SupportsPathMarking>(SupportsPathMarking)
+    this.define<SupportsHitDilation>(SupportsStrokeHitDilation)
   }
 }

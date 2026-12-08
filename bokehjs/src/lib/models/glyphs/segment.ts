@@ -9,8 +9,9 @@ import {Indices} from "core/types"
 import type {SpatialIndex} from "core/util/spatial"
 import type {Context2d} from "core/util/canvas"
 import {atan2} from "core/util/math"
-import {Glyph, GlyphView, SupportsPathMarking} from "./glyph"
-import {generic_line_vector_legend} from "./utils"
+import {Glyph, GlyphView, SupportsPathMarking, SupportsStrokeHitDilation} from "./glyph"
+import type {SupportsHitDilation} from "./glyph"
+import {generic_line_vector_legend, path_hit_threshold} from "./utils"
 import type {PathPlacementView} from "../graphics/path_placement"
 import {Selection} from "../selections/selection"
 import {isNumber} from "core/util/types"
@@ -25,6 +26,11 @@ export interface SegmentView extends Segment.Data {}
 export class SegmentView extends GlyphView {
   declare model: Segment
   declare visuals: Segment.Visuals
+
+  override after_visuals(): void {
+    super.after_visuals()
+    this.max_line_width = uniforms.max(this.line_width)
+  }
 
   protected override _project_data(): void {
     this._project_xy<Segment.Data>("x0", this.x0, "y0", this.y0)
@@ -141,7 +147,7 @@ export class SegmentView extends GlyphView {
         const dy = point.y - sy
         const c = cos(angle)
         const s = sin(angle)
-        if (path_marking.marking.contains(c*dx + s*dy, -s*dx + c*dy, i)) {
+        if (path_marking.marking.contains(c*dx + s*dy, -s*dx + c*dy, i, this.model.hit_dilation)) {
           return true
         }
       }
@@ -152,14 +158,14 @@ export class SegmentView extends GlyphView {
   protected override _hit_point(geometry: PointGeometry): Selection {
     const {sx, sy} = geometry
     const point = {x: sx, y: sy}
+    const hit_dilation = this.model.hit_dilation
 
     const candidates = (() => {
       // Markings can extend beyond the shaft's data-space bounding box.
       if (this.path_markings.size != 0) {
         return Indices.all_set(this.data_size)
       }
-      // Query wide enough for the widest line to be hit.
-      const threshold = hittest.line_threshold(uniforms.max(this.line_width))
+      const threshold = path_hit_threshold(this.max_line_width, hit_dilation)
       const [x0, x1] = this.renderer.xscale.r_invert(sx - threshold, sx + threshold)
       const [y0, y1] = this.renderer.yscale.r_invert(sy - threshold, sy + threshold)
       return this.index.indices({x0, y0, x1, y1})
@@ -167,7 +173,7 @@ export class SegmentView extends GlyphView {
     const indices = []
 
     for (const i of candidates) {
-      const threshold2 = hittest.line_threshold(this.line_width.get(i))**2
+      const threshold2 = path_hit_threshold(this.line_width.get(i), hit_dilation)**2
       const [p0, p1] = this._visible_segment(i)
       const dist2 = hittest.dist_to_segment_squared(point, p0, p1)
       if (dist2 < threshold2 || this._hit_path_marking(point, i)) {
@@ -223,13 +229,15 @@ export namespace Segment {
     y0: p.CoordinateSpec
     x1: p.CoordinateSpec
     y1: p.CoordinateSpec
-  } & Mixins & SupportsPathMarking
+  } & Mixins & SupportsPathMarking & SupportsHitDilation
 
   export type Mixins = LineVector
 
   export type Visuals = Glyph.Visuals & {line: visuals.LineVector}
 
-  export type Data = p.GlyphDataOf<Props>
+  export type Data = p.GlyphDataOf<Props> & {
+    max_line_width: number
+  }
 }
 
 export interface Segment extends Segment.Attrs {}
@@ -249,5 +257,6 @@ export class Segment extends Glyph {
     })
     this.mixins<Segment.Mixins>(LineVector)
     this.define<SupportsPathMarking>(SupportsPathMarking)
+    this.define<SupportsHitDilation>(SupportsStrokeHitDilation)
   }
 }

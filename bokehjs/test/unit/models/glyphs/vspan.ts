@@ -54,7 +54,7 @@ describe("VSpan", () => {
       expect(result4?.indices).to.be.equal([])
     })
 
-    it("should use half of line_width as threshold", async () => {
+    it("should add hit dilation to half of line_width", async () => {
       const glyph = VSpan.create({line_width: 10})
       const data = {x: [50]} satisfies DataOf<VSpan>
       const glyph_view = await create_glyph_view(glyph, data, {axis_type: "linear"})
@@ -63,6 +63,10 @@ describe("VSpan", () => {
       const sx = x_scale.compute(50)
       const sy = y_scale.compute(50)
 
+      expect(glyph_view.hit_test({type: "point", sx: sx + 7.5, sy})?.indices).to.be.equal([0])
+      expect(glyph_view.hit_test({type: "point", sx: sx + 8.5, sy})?.indices).to.be.equal([])
+
+      glyph.hit_dilation = 0
       expect(glyph_view.hit_test({type: "point", sx: sx + 4, sy})?.indices).to.be.equal([0])
       expect(glyph_view.hit_test({type: "point", sx: sx + 6, sy})?.indices).to.be.equal([])
     })

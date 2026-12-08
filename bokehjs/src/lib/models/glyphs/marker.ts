@@ -13,6 +13,7 @@ import {minmax2} from "core/util/arrayable"
 import {SpatialIndex} from "core/util/spatial"
 import {PolarCoordinateTransform} from "../coordinates/polar_mapping"
 import {Selection} from "../selections/selection"
+import {SupportsHitDilation} from "./glyph"
 
 const {abs, min, max} = Math
 
@@ -115,11 +116,11 @@ export abstract class MarkerView extends XYGlyphView {
     const {max_size} = this
     const {hit_dilation} = this.model
 
-    const sx0 = sx - max_size*hit_dilation
-    const sx1 = sx + max_size*hit_dilation
+    const sx0 = sx - max_size/2 - hit_dilation
+    const sx1 = sx + max_size/2 + hit_dilation
+    const sy0 = sy - max_size/2 - hit_dilation
+    const sy1 = sy + max_size/2 + hit_dilation
 
-    const sy0 = sy - max_size*hit_dilation
-    const sy1 = sy + max_size*hit_dilation
     const {coordinates} = this.renderer
     if (coordinates instanceof PolarCoordinateTransform && !coordinates.contains(sx, sy)) {
       return Selection.create()
@@ -128,7 +129,7 @@ export abstract class MarkerView extends XYGlyphView {
     const indices: number[] = []
 
     for (const i of candidates) {
-      const s2 = this.size.get(i)/2*hit_dilation
+      const s2 = this.size.get(i)/2 + hit_dilation
       if (abs(this.sx[i] - sx) <= s2 && abs(this.sy[i] - sy) <= s2) {
         indices.push(i)
       }
@@ -223,8 +224,7 @@ export namespace Marker {
   export type Props = XYGlyph.Props & {
     size: p.DistanceSpec
     angle: p.AngleSpec
-    hit_dilation: p.Property<number>
-  } & Mixins
+  } & Mixins & SupportsHitDilation
 
   export type Mixins = LineVector & FillVector & HatchVector
 
@@ -246,10 +246,10 @@ export abstract class Marker extends XYGlyph {
 
   static {
     this.mixins<Marker.Mixins>([LineVector, FillVector, HatchVector])
-    this.define<Marker.Props>(({Float}) => ({
+    this.define<SupportsHitDilation>(SupportsHitDilation)
+    this.define<Marker.Props>({
       size:  [ p.ScreenSizeSpec, {value: 4} ],
       angle: [ p.AngleSpec, 0  ],
-      hit_dilation: [ Float, 1.0 ],
-    }))
+    })
   }
 }

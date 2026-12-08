@@ -58,7 +58,7 @@ export abstract class MarkingView extends DOMComponentView implements visuals.Pa
     return null
   }
 
-  contains(x: number, y: number, i: number): boolean {
+  contains(x: number, y: number, i: number, hit_dilation: number = 0): boolean {
     const geometry = this.hit_geometry(i)
     if (geometry == null) {
       return false
@@ -76,7 +76,7 @@ export abstract class MarkingView extends DOMComponentView implements visuals.Pa
     const n = type == "polygon" ? xs.length : xs.length - 1
     for (let j = 0; j < n; j++) {
       const k = (j + 1) % xs.length
-      if (dist_to_segment(point, {x: xs[j], y: ys[j]}, {x: xs[k], y: ys[k]}) <= 2) {
+      if (dist_to_segment(point, {x: xs[j], y: ys[j]}, {x: xs[k], y: ys[k]}) <= 2 + hit_dilation) {
         return true
       }
     }
