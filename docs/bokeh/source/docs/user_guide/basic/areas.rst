@@ -4,13 +4,15 @@ Area glyphs
 ===========
 
 .. note::
-    On a log x-axis, |ellipse| and |vbar| extend equally far to the left and
-    right of their center on screen. These distances differ in data coordinates.
-    The same applies to |ellipse| and |hbar| along a log y-axis.
+    On nonlinear scales, equal distances on screen can represent different
+    distances in data coordinates. For example, |ellipse| draws a shape that
+    is symmetric about its center on screen. Its edges may fall at different
+    data coordinates than you expect.
 
-    To specify the edges of a bar in data coordinates, use |quad|. To approximate
-    an ellipse defined in data coordinates, sample its boundary and pass the
-    points to |patch|.
+    If you know points on the boundary in data coordinates, pass them to
+    |patch| in order around the shape. Bokeh maps each point to the screen
+    and connects the points with straight lines. To approximate a curved
+    boundary, sample points along the curve.
 
 .. _ug_basic_areas_rects:
 
