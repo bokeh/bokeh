@@ -4,7 +4,7 @@ helpers
 =======
 
 Besides |figure| and |gmap| the ``bokeh.plotting`` module also contains
-additional functions and attributes liste → listed in this section.
+additional functions and attributes listed in this section.
 
 The following functions and classes are imported transitively and made
 available from ``bokeh.plotting`` as a convenience:
