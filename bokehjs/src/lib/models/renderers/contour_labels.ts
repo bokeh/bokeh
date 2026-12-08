@@ -159,7 +159,7 @@ export class ContourLabelsView extends GlyphAttachmentView {
     const {data_source, view} = this.parent.model
     const auto_text = isValue(model.text) && model.text.value == null && model.text.transform == null
     const levels = auto_text ? data_source.get_field("levels") : null
-    const text = auto_text ? null : model.properties.text.uniform(data_source)
+    const text = auto_text ? null : model.properties.text.uniform(data_source, view.indices)
     const formatted_levels = new Map<number, string>()
     if (levels != null) {
       const rows: number[] = []
