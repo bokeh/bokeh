@@ -127,6 +127,19 @@ class AttachedLabels(RowAttachment, TextProps):
     """)
     normal_offset_units = SpatialUnits(default="screen")
 
+    radial_offset = SignedOffsetSpec(default=0, help="""
+    Radial offset from the center of a circular path on an ``Arc``, ``Wedge``
+    or ``AnnularWedge`` (using the outer circular boundary for wedges). Positive
+    values move away from the center and negative values move toward the center,
+    independent of sweep direction, text orientation and ``keep_upright``.
+    Screen units measure pixels. Data units measure Euclidean distance in x/y
+    data coordinates at the anchor along the inverse-mapped outward radial
+    direction. Offsets are combined in data coordinates before screen-pixel
+    offsets are added. It has no effect on other glyphs or non-path wedge
+    anchors.
+    """)
+    radial_offset_units = SpatialUnits(default="screen")
+
     background_fill_color = Nullable(Color, help="Color of the label background.")
 
     background_fill_alpha = Percent(default=1, help="Opacity of the label background.")

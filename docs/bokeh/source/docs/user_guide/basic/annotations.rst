@@ -25,7 +25,10 @@ measured along the mapped screen path. Use
 ``x_offset`` and ``y_offset`` to position text. They use screen pixels by
 default, positive to the right and up. For segment, multi-line, arc, wedge,
 annular wedge and Bézier paths, ``normal_offset`` moves text perpendicular to
-the local path direction. All three offsets also accept data units.
+the local path direction. For circular paths on arcs, wedges and annular wedges,
+``radial_offset`` moves text radially away from (positive) or toward (negative)
+the circle center, independent of sweep direction. All four offsets also accept
+data units.
 ``rows`` selects source row
 indices. Filtering the renderer also hides the corresponding labels. The helper
 checks that the glyph supports the requested anchor when you call it.
@@ -76,6 +79,9 @@ later.
     * - ``normal_offset``
       - ``0``
       - Offset to the left of the directed path. Screen pixels by default. Data units measure distance in x/y data coordinates. Ignored on glyphs without a path tangent.
+    * - ``radial_offset``
+      - ``0``
+      - Radial offset from the center of a circular path on Arc, Wedge (outer arc) and AnnularWedge (outer arc), positive outward. Screen pixels by default. Data units measure distance in x/y data coordinates. Ignored on other glyphs.
     * - ``orientation``
       - ``"screen"``
       - ``"screen"`` keeps text horizontal. ``"path"`` follows the local tangent on Segment, MultiLine, Arc, Wedge, AnnularWedge and Bézier paths. Use ``field()`` for per-row orientation. Other glyphs remain horizontal.
@@ -134,16 +140,17 @@ later.
       - ``True``
       - Synchronize browser-side model changes with a Bokeh server.
 
-The three offsets and the text style properties support source-backed values.
-Set ``x_offset_units``, ``y_offset_units`` or ``normal_offset_units`` to
-``"data"`` to change an offset's units. Screen units remain the default.
+The four offsets and the text style properties support source-backed values.
+Set ``x_offset_units``, ``y_offset_units``, ``normal_offset_units`` or
+``radial_offset_units`` to ``"data"`` to change an offset's units. Screen units remain the default.
 Data-unit x and y offsets add to the inverse-mapped anchor coordinates before
 the scales map them back to the screen. Positive data offsets follow the data
-axes, including reversed axes. A data-unit normal offset has Euclidean length
-in x/y data coordinates. Its direction comes from inverse-mapping a one-pixel
-screen normal at the anchor. On nonlinear scales, the full data displacement
-is mapped back through the scales. Data offsets are combined before any
-screen-pixel offsets are added. Data-unit offsets require numeric axes.
+axes, including reversed axes. Data-unit normal and radial offsets have
+Euclidean length in x/y data coordinates. Their direction comes from
+inverse-mapping a one-pixel screen normal or outward radial vector at the
+anchor. On nonlinear scales, the full data displacement is mapped back through
+the scales. Data offsets are combined before any screen-pixel offsets are added.
+Data-unit offsets require numeric axes.
 
 ``at`` and ``orientation`` also accept ``field()`` specifications. A placement
 field on a path glyph supplies fractions from 0 to 1. Other values skip that
