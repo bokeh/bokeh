@@ -68,7 +68,9 @@ from .glyph import (
     ConnectedXYGlyph,
     Glyph,
     RadialGlyph,
+    SupportsHitDilation,
     SupportsPathMarking,
+    SupportsStrokeHitDilation,
     XYGlyph,
     _ConnectedXYGlyphInit,
     _GlyphInit,
@@ -85,13 +87,12 @@ class _MarkerInit(_XYGlyphInit, _LinePropsInit, _FillPropsInit, _HatchPropsInit,
     size: SizeSpec
     angle: AngleSpec
 
-class Marker(XYGlyph, LineProps, FillProps, HatchProps):
+class Marker(XYGlyph, LineProps, FillProps, HatchProps, SupportsHitDilation):
     @abstractmethod
     def __init__(self, **kwargs: Unpack[_MarkerInit]) -> None: ...
 
     x: NumberSpec = ...
     y: NumberSpec = ...
-    hit_dilation: NonNegative[float] = ...
     size: SizeSpec = ...
     angle: AngleSpec = ...
 
@@ -139,6 +140,7 @@ class Annulus(XYGlyph, LineProps, FillProps, HatchProps):
     outer_radius: DistanceSpec = ...
 
 class _ArcInit(_XYGlyphInit, _LinePropsInit, _SupportsPathMarkingInit, total=False):
+    hit_dilation: NonNegative[float]
     x: NumberSpec
     y: NumberSpec
     radius: DistanceSpec
@@ -146,7 +148,7 @@ class _ArcInit(_XYGlyphInit, _LinePropsInit, _SupportsPathMarkingInit, total=Fal
     end_angle: AngleSpec
     direction: Direction
 
-class Arc(XYGlyph, LineProps, SupportsPathMarking):
+class Arc(XYGlyph, LineProps, SupportsPathMarking, SupportsStrokeHitDilation):
     def __init__(self, **kwargs: Unpack[_ArcInit]) -> None: ...
 
     x: NumberSpec = ...
@@ -157,6 +159,7 @@ class Arc(XYGlyph, LineProps, SupportsPathMarking):
     direction: Direction = ...
 
 class _BezierInit(_GlyphInit, _LinePropsInit, _SupportsPathMarkingInit, total=False):
+    hit_dilation: NonNegative[float]
     x0: NumberSpec
     y0: NumberSpec
     x1: NumberSpec
@@ -166,7 +169,7 @@ class _BezierInit(_GlyphInit, _LinePropsInit, _SupportsPathMarkingInit, total=Fa
     cx1: NumberSpec
     cy1: NumberSpec
 
-class Bezier(Glyph, LineProps, SupportsPathMarking):
+class Bezier(Glyph, LineProps, SupportsPathMarking, SupportsStrokeHitDilation):
     def __init__(self, **kwargs: Unpack[_BezierInit]) -> None: ...
 
     x0: NumberSpec = ...
@@ -199,14 +202,13 @@ class _CircleInit(_RadialGlyphInit, _LinePropsInit, _FillPropsInit, _HatchPropsI
     radius_dimension: RadiusDimension
     hit_dilation: NonNegative[float]
 
-class Circle(RadialGlyph, LineProps, FillProps, HatchProps):
+class Circle(RadialGlyph, LineProps, FillProps, HatchProps, SupportsHitDilation):
     def __init__(self, **kwargs: Unpack[_CircleInit]) -> None: ...
 
     x: NumberSpec = ...
     y: NumberSpec = ...
     radius: DistanceSpec = ...
     radius_dimension: RadiusDimension = ...
-    hit_dilation: NonNegative[float] = ...
 
 class _EllipseInit(_XYGlyphInit, _LinePropsInit, _FillPropsInit, _HatchPropsInit, total=False):
     x: NumberSpec
@@ -284,9 +286,10 @@ class HBar(LRTBGlyph):
     right: NumberSpec = ...
 
 class _HSpanInit(_GlyphInit, _LinePropsInit, total=False):
+    hit_dilation: NonNegative[float]
     y: NumberSpec
 
-class HSpan(Glyph, LineProps):
+class HSpan(Glyph, LineProps, SupportsStrokeHitDilation):
     def __init__(self, **kwargs: Unpack[_HSpanInit]) -> None: ...
 
     y: NumberSpec = ...
@@ -401,20 +404,22 @@ class ImageURL(XYGlyph):
     retry_timeout: int = ...
 
 class _LineInit(_ConnectedXYGlyphInit, _ScalarLinePropsInit, _SupportsPathMarkingInit, total=False):
+    hit_dilation: NonNegative[float]
     x: NumberSpec
     y: NumberSpec
 
-class Line(ConnectedXYGlyph, ScalarLineProps, SupportsPathMarking):
+class Line(ConnectedXYGlyph, ScalarLineProps, SupportsPathMarking, SupportsStrokeHitDilation):
     def __init__(self, **kwargs: Unpack[_LineInit]) -> None: ...
 
     x: NumberSpec = ...
     y: NumberSpec = ...
 
 class _MultiLineInit(_GlyphInit, _LinePropsInit, _SupportsPathMarkingInit, total=False):
+    hit_dilation: NonNegative[float]
     xs: NumberSpec
     ys: NumberSpec
 
-class MultiLine(Glyph, LineProps, SupportsPathMarking):
+class MultiLine(Glyph, LineProps, SupportsPathMarking, SupportsStrokeHitDilation):
     def __init__(self, **kwargs: Unpack[_MultiLineInit]) -> None: ...
 
     xs: NumberSpec = ...
@@ -545,12 +550,13 @@ class Scatter(Marker):
     defs: dict[str, CustomJS] = ...
 
 class _SegmentInit(_GlyphInit, _LinePropsInit, _SupportsPathMarkingInit, total=False):
+    hit_dilation: NonNegative[float]
     x0: NumberSpec
     y0: NumberSpec
     x1: NumberSpec
     y1: NumberSpec
 
-class Segment(Glyph, LineProps, SupportsPathMarking):
+class Segment(Glyph, LineProps, SupportsPathMarking, SupportsStrokeHitDilation):
     def __init__(self, **kwargs: Unpack[_SegmentInit]) -> None: ...
 
     x0: NumberSpec = ...
@@ -559,13 +565,14 @@ class Segment(Glyph, LineProps, SupportsPathMarking):
     y1: NumberSpec = ...
 
 class _StepInit(_XYGlyphInit, _ScalarLinePropsInit, total=False):
+    hit_dilation: NonNegative[float]
     x: NumberSpec
     y: NumberSpec
     mode: StepMode
     pad_before: NonNegative[float]
     pad_after: NonNegative[float]
 
-class Step(XYGlyph, ScalarLineProps):
+class Step(XYGlyph, ScalarLineProps, SupportsStrokeHitDilation):
     def __init__(self, **kwargs: Unpack[_StepInit]) -> None: ...
 
     x: NumberSpec = ...
@@ -664,9 +671,10 @@ class VBar(LRTBGlyph):
     top: NumberSpec = ...
 
 class _VSpanInit(_GlyphInit, _LinePropsInit, total=False):
+    hit_dilation: NonNegative[float]
     x: NumberSpec
 
-class VSpan(Glyph, LineProps):
+class VSpan(Glyph, LineProps, SupportsStrokeHitDilation):
     def __init__(self, **kwargs: Unpack[_VSpanInit]) -> None: ...
 
     x: NumberSpec = ...
