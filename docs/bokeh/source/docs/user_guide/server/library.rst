@@ -84,7 +84,9 @@ Client session reconstruction
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 An ASGI application can opt in to recovering a browser's last synchronized
-document when it reconnects to a process that no longer holds its session::
+document when it reconnects to a process that no longer holds its session:
+
+.. code-block:: python
 
    application = BokehASGI(
        {"/plot": Path("bkapp.py")},
