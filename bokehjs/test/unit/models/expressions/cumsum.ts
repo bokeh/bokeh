@@ -2,6 +2,7 @@ import {expect} from "#framework/assertions"
 
 import {ColumnDataSource} from "@bokehjs/models/sources/column_data_source"
 import {CumSum} from "@bokehjs/models/expressions/cumsum"
+import {Indices} from "@bokehjs/core/types"
 
 describe("CumSum", () => {
 
@@ -92,5 +93,21 @@ describe("CumSum", () => {
 
     s.include_zero = true
     expect(s.v_compute(source)).to.be.equal(new Float64Array([0, 1, 3]))
+  })
+
+  it("should compute only over selected subset indices", () => {
+    const source = ColumnDataSource.create({data: {foo: [10, 20, 30, 5, 10, 35, 15, 15]}})
+    const idx0 = Indices.from_indices(8, [0, 1, 2, 3])
+    const idx1 = Indices.from_indices(8, [4, 5, 6, 7])
+    const empty = Indices.all_unset(8)
+
+    const s0 = CumSum.create({field: "foo"})
+    expect(idx0.select(s0.v_compute(source, idx0))).to.be.equal(new Float64Array([10, 30, 60, 65]))
+    expect(idx1.select(s0.v_compute(source, idx1))).to.be.equal(new Float64Array([10, 45, 60, 75]))
+    expect(empty.select(s0.v_compute(source, empty))).to.be.equal(new Float64Array([]))
+
+    const s1 = CumSum.create({field: "foo", include_zero: true})
+    expect(idx0.select(s1.v_compute(source, idx0))).to.be.equal(new Float64Array([0, 10, 30, 60]))
+    expect(idx1.select(s1.v_compute(source, idx1))).to.be.equal(new Float64Array([0, 10, 45, 60]))
   })
 })

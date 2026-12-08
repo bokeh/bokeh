@@ -105,8 +105,8 @@ export class AttachedLabelsView extends RowAttachmentView {
     if (!this.is_active(glyph) || indices.length == 0) {
       return null
     }
-    const {data_source} = this.parent.model
-    this.set_visuals(data_source, this._text)
+    const {data_source, view} = this.parent.model
+    this.set_visuals(data_source, view.indices, this._text)
     const placed = this._prepare_labels(glyph, indices)
     if (placed.length == 0) {
       return null
@@ -213,18 +213,18 @@ export class AttachedLabelsView extends RowAttachmentView {
     const {data_source, view} = this.parent.model
     const style = this._text
     const {text, at, orientation, x_offset, y_offset, normal_offset} = model.properties
-    const anchors = at.uniform(data_source)
+    const anchors = at.uniform(data_source, view.indices)
     const scalar_at = anchors.is_Scalar() ? anchors.value : null
     const scalar_anchor = scalar_at == null ? null : attachment_anchor(glyph.model, scalar_at)
     if (anchors.is_scalar && scalar_anchor == null) {
       return []
     }
 
-    const labels = text.uniform(data_source)
-    const orientations = orientation.uniform(data_source)
-    const x_offsets = x_offset.uniform(data_source)
-    const y_offsets = y_offset.uniform(data_source)
-    const normal_offsets = normal_offset.uniform(data_source)
+    const labels = text.uniform(data_source, view.indices)
+    const orientations = orientation.uniform(data_source, view.indices)
+    const x_offsets = x_offset.uniform(data_source, view.indices)
+    const y_offsets = y_offset.uniform(data_source, view.indices)
+    const normal_offsets = normal_offset.uniform(data_source, view.indices)
     const {padding} = model
     const {plot_view} = this.parent
     const base_font_size = plot_view.base_font_size ?? TextBox.default_base_font_size

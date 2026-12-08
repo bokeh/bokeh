@@ -511,4 +511,50 @@ describe("Attached labels", () => {
     await view.ready
     expect(render()).to.be.equal([])
   })
+
+  it("evaluates offset and visual expressions over view.indices", async () => {
+    const data_source = ColumnDataSource.create({
+      data: {
+        x: [5, 5, 5],
+        y: [2, 5, 8],
+        values: [10, 20, 30],
+        widths: [1, 2, 3],
+        labels: ["a", "b", "c"],
+      },
+    })
+    const filter = IndexFilter.create({indices: [0, 2]})
+    const plot = fig([300, 200], {
+      min_border: 0, x_axis_type: null, y_axis_type: null,
+      x_range: Range1d.create({start: 0, end: 10}),
+      y_range: Range1d.create({start: 0, end: 10}),
+    })
+    const points = plot.scatter({field: "x"}, {field: "y"}, {source: data_source, view: IndexedSubset.create({filter})})
+    points.add_labels("labels", {
+      at: "center",
+      x_offset: {expr: CumSum.create({field: "values"})},
+      text_outline_width: {expr: CumSum.create({field: "widths"})},
+    })
+    using paint = restorable(sinon.stub(TextBox.prototype, "paint"))
+    const {view} = await display(plot)
+    const render = () => {
+      paint.resetHistory()
+      view.export("png")
+      return paint.thisValues as TextBox[]
+    }
+
+    const base_x = view.frame.x_scale.compute(5)
+    const boxes = render()
+    expect(boxes.map((box) => box.text)).to.be.equal(["a", "c"])
+    expect(boxes[0].position.sx).to.be.similar(base_x + 10)
+    expect(boxes[1].position.sx).to.be.similar(base_x + 40)
+    expect(boxes.map((box) => box.outline_width)).to.be.equal([1, 4])
+
+    filter.indices = [1, 2]
+    await view.ready
+    const updated = render()
+    expect(updated.map((box) => box.text)).to.be.equal(["b", "c"])
+    expect(updated[0].position.sx).to.be.similar(base_x + 20)
+    expect(updated[1].position.sx).to.be.similar(base_x + 50)
+    expect(updated.map((box) => box.outline_width)).to.be.equal([2, 5])
+  })
 })
