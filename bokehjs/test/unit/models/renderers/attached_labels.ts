@@ -515,8 +515,10 @@ describe("Attached labels", () => {
   for (const kind of ["arc", "wedge", "annular_wedge"] as const) {
     it(`offsets ${kind} labels radially outward and inward regardless of sweep direction`, async () => {
       const render_offset = async (direction: "clock" | "anticlock", radial_offset: number, normal_offset: number = 0) => {
-        const plot = figure({width: 300, height: 300, x_range: [-2, 2], y_range: [-2, 2],
-                             x_axis_type: null, y_axis_type: null})
+        const plot = figure({
+          width: 300, height: 300, x_range: [-2, 2], y_range: [-2, 2],
+          x_axis_type: null, y_axis_type: null,
+        })
         const common = {x: 0, y: 0, start_angle: 0, end_angle: PI/2, direction}
         const renderer = kind == "arc"
           ? plot.arc({...common, radius: 1})
@@ -547,8 +549,10 @@ describe("Attached labels", () => {
 
       // Opposite sweep directions through the same curve point match for radial_offset.
       const anticlock_rev = await (async () => {
-        const plot = figure({width: 300, height: 300, x_range: [-2, 2], y_range: [-2, 2],
-                             x_axis_type: null, y_axis_type: null})
+        const plot = figure({
+          width: 300, height: 300, x_range: [-2, 2], y_range: [-2, 2],
+          x_axis_type: null, y_axis_type: null,
+        })
         const common = {x: 0, y: 0, start_angle: PI/2, end_angle: 0, direction: "anticlock" as const}
         const renderer = kind == "arc"
           ? plot.arc({...common, radius: 1})
@@ -580,10 +584,12 @@ describe("Attached labels", () => {
 
   for (const reversed of [false, true]) {
     it(`maps data-unit radial offsets radially on unequal scales (reversed=${reversed})`, async () => {
-      const plot = figure({width: 400, height: 220,
-                           x_range: reversed ? [10, 0] : [0, 10],
-                           y_range: reversed ? [10, 0] : [0, 10],
-                           x_axis_type: null, y_axis_type: null})
+      const plot = figure({
+        width: 400, height: 220,
+        x_range: reversed ? [10, 0] : [0, 10],
+        y_range: reversed ? [10, 0] : [0, 10],
+        x_axis_type: null, y_axis_type: null,
+      })
       const arcs = plot.arc({x: [5], y: [5], radius: [2], start_angle: [0], end_angle: [PI/2], direction: "anticlock"})
       arcs.add_labels({value: "rad"}, {at: "middle", radial_offset: {value: 0.5, units: "data"}})
       using paint = restorable(sinon.stub(TextBox.prototype, "paint"))
@@ -603,8 +609,10 @@ describe("Attached labels", () => {
   }
 
   it("ignores radial_offset on non-circular paths and non-path wedge center anchors", async () => {
-    const plot = figure({width: 300, height: 300, x_range: [-2, 4], y_range: [-2, 4],
-                         x_axis_type: null, y_axis_type: null})
+    const plot = figure({
+      width: 300, height: 300, x_range: [-2, 4], y_range: [-2, 4],
+      x_axis_type: null, y_axis_type: null,
+    })
     const segments = plot.segment([0], [0], [2], [2])
     segments.add_labels({value: "seg"}, {at: "middle", radial_offset: 25})
     const wedges = plot.wedge({x: [0], y: [0], radius: [1], start_angle: [0], end_angle: [PI/2]})
@@ -623,11 +631,15 @@ describe("Attached labels", () => {
   })
 
   it("supports source-backed radial offsets through column updates", async () => {
-    const source = ColumnDataSource.create({data: {
-      x: [0], y: [0], radius: [2], start: [0], end: [PI/2], radial: [14],
-    }})
-    const plot = figure({width: 300, height: 300, x_range: [-4, 4], y_range: [-4, 4],
-                         x_axis_type: null, y_axis_type: null})
+    const source = ColumnDataSource.create({
+      data: {
+        x: [0], y: [0], radius: [2], start: [0], end: [PI/2], radial: [14],
+      },
+    })
+    const plot = figure({
+      width: 300, height: 300, x_range: [-4, 4], y_range: [-4, 4],
+      x_axis_type: null, y_axis_type: null,
+    })
     const arcs = plot.arc({field: "x"}, {field: "y"}, {field: "radius"}, {field: "start"}, {field: "end"}, {source})
     arcs.add_labels({value: "arc"}, {at: "middle", radial_offset: {field: "radial"}})
     using paint = restorable(sinon.stub(TextBox.prototype, "paint"))
