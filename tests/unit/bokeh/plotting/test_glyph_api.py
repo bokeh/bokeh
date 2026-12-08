@@ -22,6 +22,7 @@ from bokeh.core.property.singletons import Undefined
 from bokeh.core.property.vectorization import Field
 from bokeh.models import (
     ColumnDataSource,
+    GeometryDataSource,
     GlyphRenderer,
     NormalHead,
     OpenHead,
@@ -411,3 +412,26 @@ def test_scatter_marker_shortcut(args, kwargs) -> None:
     p = figure()
     renderer = p.scatter(*args, **kwargs)
     assert renderer.glyph.marker == "triangle"
+
+
+def test_multi_scatter() -> None:
+    p = figure()
+    source = ColumnDataSource(dict(xs=[[1, 3]], ys=[[2, 4]], color=["red"]))
+    renderer = p.multi_scatter(xs="xs", ys="ys", source=source, fill_color="color")
+    assert isinstance(renderer.glyph, glyphs.MultiScatter)
+    assert renderer.data_source is source
+    assert renderer.glyph.fill_color == "color"
+    positional = p.multi_scatter([[0, 1]], [[1, 0]], 12, 0.25, "square")
+    assert positional.glyph.size == 12
+    assert positional.glyph.angle == 0.25
+    assert positional.glyph.marker == "square"
+    shortcut = p.multi_scatter([[0, 1]], [[1, 0]], marker="^")
+    assert shortcut.glyph.marker == "triangle"
+
+
+def test_multi_scatter_rejects_geometry_source() -> None:
+    p = figure()
+    source = GeometryDataSource(geometries=[{"type": "Point", "coordinates": [1, 2]}])
+    with pytest.raises(ValueError, match="requires a ColumnarDataSource"):
+        p.multi_scatter(source=source)
+    assert p.renderers == []

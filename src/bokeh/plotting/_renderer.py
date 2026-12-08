@@ -86,6 +86,7 @@ def create_renderer(glyphclass: type[Glyph], plot: Plot, **kwargs: Any) -> Glyph
     # need to check if user source is present before pop_renderer_args
     renderer_kws = _pop_renderer_args(kwargs)
     source = renderer_kws['data_source']
+    glyphclass.check_source(source)
 
     # handle the main glyph, need to process literals
     glyph_visuals = pop_visuals(glyphclass, kwargs)

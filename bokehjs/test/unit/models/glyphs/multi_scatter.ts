@@ -1,0 +1,76 @@
+import {expect, expect_instanceof} from "#framework/assertions"
+
+import {display} from "#framework/layouts"
+import {XYPlot} from "@bokehjs/models/plots/xy_plot"
+import {GlyphRenderer} from "@bokehjs/models/renderers/glyph_renderer"
+import {ColumnDataSource} from "@bokehjs/models/sources/column_data_source"
+
+import {create_glyph_view} from "./_util"
+import type {HitTestRect} from "@bokehjs/core/geometry"
+import {MultiScatter, MultiScatterView} from "@bokehjs/models/glyphs/multi_scatter"
+
+const {abs} = Math
+
+describe("MultiScatter", () => {
+  it("treats each nested coordinate sequence as one feature", async () => {
+    const glyph = MultiScatter.create({
+      xs: {field: "xs"},
+      ys: {field: "ys"},
+      size: 2,
+    })
+    const glyph_view = await create_glyph_view(glyph, {
+      xs: [[0, 1], [20, 40, 30]],
+      ys: [[0, 1], [40, 20, 30]],
+    })
+
+    expect(glyph_view.bounds()).to.be.equal({x0: 0, y0: 0, x1: 40, y1: 40})
+
+    const sx = glyph_view.sxs.get(1)[2]
+    const sy = glyph_view.sys.get(1)[2]
+    expect(glyph_view.hit_test({type: "point", sx, sy})?.indices).to.be.equal([1])
+    const rect: HitTestRect = {
+      type: "rect",
+      greedy: true,
+      sx0: sx - 1,
+      sx1: sx + 1,
+      sy0: sy - 1,
+      sy1: sy + 1,
+    }
+    expect(glyph_view.hit_test({...rect, greedy: false} as HitTestRect)?.indices).to.be.equal([])
+    expect(glyph_view.hit_test(rect)?.indices).to.be.equal([1])
+  })
+
+  it("returns a feature only once and anchors hover at the nearest member", async () => {
+    const glyph = MultiScatter.create({size: 10})
+    const view = await create_glyph_view(glyph, {xs: [[10, 20, 30], [80]], ys: [[10, 20, 30], [80]]})
+    const sx = view.sxs.get(0)
+    const sy = view.sys.get(0)
+    expect(view.scenterxy(0, sx[1] + 1, sy[1] + 1)).to.be.equal([sx[1], sy[1]])
+    expect(view.scenterxy(0, NaN, NaN)).to.be.equal([sx[0], sy[0]])
+    expect(view.hit_test({type: "rect", sx0: 0, sy0: 0, sx1: 100, sy1: 200})?.indices).to.be.equal([0])
+    expect(view.hit_test({type: "span", direction: "h", sx: sx[1], sy: sy[1]})?.indices).to.be.equal([0])
+    expect(view.hit_test({type: "poly", sx: [0, 100, 100, 0], sy: [0, 0, 200, 200]})?.indices).to.be.equal([0])
+  })
+
+  it("skips missing members when resolving an indexed anchor", async () => {
+    const view = await create_glyph_view(MultiScatter.create(), {xs: [[NaN, 10], []], ys: [[NaN, 20], []]})
+    expect(view.scenterxy(0, NaN, NaN)).to.be.equal([view.sxs.get(0)[1], view.sys.get(0)[1]])
+    expect(view.scenterxy(1, NaN, NaN).every(Number.isNaN)).to.be.true
+  })
+
+  it("projects grouped coordinates without changing source data", async () => {
+    class ProjectedPlot extends XYPlot {
+      override use_map = true
+    }
+    const source = ColumnDataSource.create({data: {xs: [[1, 2], []], ys: [[1, 2], []]}})
+    const renderer = GlyphRenderer.create({glyph: MultiScatter.create(), data_source: source})
+    const plot = ProjectedPlot.create({width: 200, height: 200, renderers: [renderer]})
+    const {view: plot_view} = await display(plot)
+    const view = plot_view.owner.get_one(renderer).glyph
+    expect_instanceof(view, MultiScatterView)
+    expect(abs(view.xs.get(0)[0] - 111319.490793) < 0.01).to.be.true
+    expect(abs(view.ys.get(0)[0] - 111325.142866) < 0.01).to.be.true
+    expect(view.xs.get(1).length).to.be.equal(0)
+    expect(view.renderer.model.data_source.get_field("xs")).to.be.equal([[1, 2], []])
+  })
+})

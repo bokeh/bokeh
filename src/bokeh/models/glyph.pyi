@@ -11,6 +11,7 @@ from typing import TypedDict, Unpack
 from ..core.has_props import HasProps
 from ..model.model import Model, _ModelInit
 from .graphics import PathPlacement
+from .sources import IndexedDataSource
 
 class _GlyphInit(_ModelInit, total=False):
     ...
@@ -18,6 +19,9 @@ class _GlyphInit(_ModelInit, total=False):
 class Glyph(Model):
     @abstractmethod
     def __init__(self, **kwargs: Unpack[_GlyphInit]) -> None: ...
+
+    @classmethod
+    def check_source(cls, source: IndexedDataSource) -> None: ...
 
 class _XYGlyphInit(_GlyphInit, total=False):
     ...

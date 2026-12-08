@@ -71,6 +71,7 @@ if TYPE_CHECKING:
         MathMLArgs,
         MultiLineArgs,
         MultiPolygonsArgs,
+        MultiScatterArgs,
         NgonArgs,
         PatchArgs,
         PatchesArgs,
@@ -731,6 +732,35 @@ Examples:
                         ys=[[[[4, 3, 3, 4]]], [[[1, 3, 1], [1.5, 2, 1.5]]]],
                         color=['red', 'green'])
         show(p)
+
+"""
+        raise NotImplementedError
+
+    @glyph_method(glyphs.MultiScatter, preprocess=_resolve_marker_shortcut)
+    def multi_scatter(self,
+        xs: Position1dArg = "xs",
+        ys: Position1dArg = "ys",
+        size: SizeArg = 4,
+        angle: AngleArg = 0,
+        marker: MarkerArg = "circle",
+        **kwargs: Unpack[MultiScatterArgs],
+    ) -> GlyphRenderer[glyphs.MultiScatter]:
+        """
+Examples:
+
+    .. code-block:: python
+
+        from bokeh.plotting import figure, show
+
+        p = figure(width=300, height=300)
+        p.multi_scatter(xs=[[1, 2], [3, 4, 5]], ys=[[2, 1], [3, 5, 4]],
+                      size=[12, 18], color=["navy", "firebrick"])
+
+        show(p)
+
+.. note::
+    Markers with multiple marker types may be drawn in a different order on
+    the WebGL backend, as a trade-off for performance.
 
 """
         raise NotImplementedError

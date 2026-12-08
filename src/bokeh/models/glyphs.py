@@ -96,6 +96,7 @@ from .glyph import (
     XYGlyph,
 )
 from .mappers import ColorMapper, LinearColorMapper, StackColorMapper
+from .sources import ColumnarDataSource, IndexedDataSource
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -128,6 +129,7 @@ __all__ = (
     'MathTextGlyph',
     'MultiLine',
     'MultiPolygons',
+    'MultiScatter',
     'Ngon',
     'Patch',
     'Patches',
@@ -1105,6 +1107,70 @@ class MultiPolygons(Glyph, LineGlyph, FillGlyph, HatchGlyph):
 
     hatch_props = Include(HatchProps, help="""
     The {prop} values for the multipolygons.
+    """)
+
+class MultiScatter(Glyph, LineGlyph, FillGlyph, HatchGlyph):
+    ''' Render nested column coordinates as feature-indexed marker groups.
+
+    Each nested pair in ``xs`` and ``ys`` is one selectable and styleable
+    feature in a ColumnarDataSource. Use Scatter when every marker should be
+    an independent item.
+
+    Box and lasso selections enclose all members by default. Use a greedy
+    selection tool to select a group when any member is enclosed. Tapping a
+    member always selects the whole group.
+
+    Only built-in marker shapes are supported. Custom marker definitions
+    are available on Scatter and Geometry. Drawing and editing tools are
+    not supported.
+
+    '''
+
+    @classmethod
+    def check_source(cls, source: IndexedDataSource) -> None:
+        if not isinstance(source, ColumnarDataSource):
+            raise ValueError("MultiScatter requires a ColumnarDataSource")
+
+    _args = ('xs', 'ys', 'size', 'angle', 'marker')
+
+    __example__ = "examples/reference/models/MultiScatter.py"
+
+    xs = NumberSpec(default=field("xs"), help="""
+    The x-coordinates for each feature, given as a list of lists.
+    """)
+
+    ys = NumberSpec(default=field("ys"), help="""
+    The y-coordinates for each feature, given as a list of lists.
+    """)
+
+    hit_dilation = Size(default=1.0, help="""
+    The factor by which to dilate the hit radius used by interaction tools.
+    """)
+
+    size = SizeSpec(default=4, help="""
+    The size (diameter) values for the markers in screen space units.
+    """)
+
+    angle = AngleSpec(default=0.0, help="""
+    The angles to rotate the markers.
+    """)
+
+    angle_units = AngleUnits
+
+    marker = MarkerSpec(default="circle", help="""
+    Which marker shape to draw for each feature.
+    """)
+
+    line_props = Include(LineProps, help="""
+    The {prop} values for the markers.
+    """)
+
+    fill_props = Include(FillProps, help="""
+    The {prop} values for the markers.
+    """)
+
+    hatch_props = Include(HatchProps, help="""
+    The {prop} values for the markers.
     """)
 
 class Ngon(RadialGlyph):

@@ -59,7 +59,12 @@ if TYPE_CHECKING:
     from ..models.annotations import Legend
     from ..models.callbacks import CustomJS
     from ..models.coordinates import CoordinateMapping
-    from ..models.sources import DataDictLike, IndexedDataSource, IndexedSubset
+    from ..models.sources import (
+        ColumnarDataSource,
+        DataDictLike,
+        IndexedDataSource,
+        IndexedSubset,
+    )
     from ..models.textures import Texture
 
 #-----------------------------------------------------------------------------
@@ -84,6 +89,7 @@ __all__ = (
     "BackgroundFillVisuals",
     "BackgroundHatchVisuals",
     "BorderLineVisuals",
+    "AuxRendererArgs",
     "AuxGlyphArgs",
     "GlyphArgs",
     "AnnularWedgeArgs",
@@ -108,6 +114,7 @@ __all__ = (
     "MathMLArgs",
     "MultiLineArgs",
     "MultiPolygonsArgs",
+    "MultiScatterArgs",
     "NgonArgs",
     "PatchArgs",
     "PatchesArgs",
@@ -298,7 +305,7 @@ class BorderLineVisuals(AuxBorderLineVisuals, total=False):
     border_line_dash: DashPatternArg
     border_line_dash_offset: IntArg
 
-class AuxGlyphArgs(TypedDict, total=False):
+class AuxRendererArgs(TypedDict, total=False):
     # Model
     name: str | None
 
@@ -310,7 +317,6 @@ class AuxGlyphArgs(TypedDict, total=False):
     visible: bool
 
     # GlyphRenderer
-    source: IndexedDataSource | DataDictLike
     view: IndexedSubset
     muted: bool
 
@@ -319,6 +325,9 @@ class AuxGlyphArgs(TypedDict, total=False):
     legend_label: str
     legend_field: str
     legend_group: str
+
+class AuxGlyphArgs(AuxRendererArgs, total=False):
+    source: IndexedDataSource | DataDictLike
 
 class GlyphArgs(AuxGlyphArgs, AuxVisuals, total=False):
     pass
@@ -508,6 +517,11 @@ class MultiPolygonsArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total
     # xs: Number3dArg
     # ys: Number3dArg
     pass
+
+class MultiScatterArgs(AuxRendererArgs, AuxVisuals, LineVisuals, FillVisuals, HatchVisuals, total=False):
+    source: ColumnarDataSource | DataDictLike
+    hit_dilation: NonNegative[float]
+    angle_units: AngleUnits
 
 class NgonArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total=False):
     # x: PositionArg
