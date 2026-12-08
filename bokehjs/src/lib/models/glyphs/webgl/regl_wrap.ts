@@ -25,9 +25,7 @@ const {ceil, floor, max, min} = Math
 let regl_wrapper: ReglWrapper | null = null
 
 export function get_regl(gl: WebGLRenderingContext): ReglWrapper {
-  if (regl_wrapper == null) {
-    regl_wrapper = new ReglWrapper(gl)
-  }
+  regl_wrapper ??= new ReglWrapper(gl)
   return regl_wrapper
 }
 
@@ -152,14 +150,12 @@ export class ReglWrapper {
       this._framebuffer_texture(size)
     }
 
-    if (this._framebuffer == null) {
-      this._framebuffer = _regl.framebuffer({
-        // Auto-sizes to size of texture.
-        color: this._framebuffer_texture,
-        depth: false,
-        stencil: false,
-      })
-    }
+    this._framebuffer ??= _regl.framebuffer({
+      // Auto-sizes to size of texture.
+      color: this._framebuffer_texture,
+      depth: false,
+      stencil: false,
+    })
 
     return [this._framebuffer, this._framebuffer_texture]
   }
@@ -251,44 +247,32 @@ export class ReglWrapper {
   }
 
   public accumulate(): ReglRenderFunction {
-    if (this._accumulate == null) {
-      this._accumulate = regl_accumulate(this._regl, this._rect_geometry, this._rect_triangles)
-    }
+    this._accumulate ??= regl_accumulate(this._regl, this._rect_geometry, this._rect_triangles)
     return this._accumulate
   }
 
   public dashed_line(): ReglRenderFunction {
-    if (this._dashed_line == null) {
-      this._dashed_line = regl_dashed_line(this._regl, this._line_geometry, this._line_triangles)
-    }
+    this._dashed_line ??= regl_dashed_line(this._regl, this._line_geometry, this._line_triangles)
     return this._dashed_line
   }
 
   public get_dash(line_dash: number[]): DashReturn {
-    if (this._dash_cache == null) {
-      this._dash_cache = new DashCache(this._regl)
-    }
+    this._dash_cache ??= new DashCache(this._regl)
     return this._dash_cache.get(line_dash)
   }
 
   public image(): ReglRenderFunction {
-    if (this._image == null) {
-      this._image = regl_image(this._regl, this._rect_geometry, this._rect_triangles)
-    }
+    this._image ??= regl_image(this._regl, this._rect_geometry, this._rect_triangles)
     return this._image
   }
 
   public polygon(): ReglRenderFunction<t.PolygonGlyphProps> {
-    if (this._polygon == null) {
-      this._polygon = regl_polygon(this._regl)
-    }
+    this._polygon ??= regl_polygon(this._regl)
     return this._polygon
   }
 
   public polygon_hatch(): ReglRenderFunction<t.PolygonHatchGlyphProps> {
-    if (this._polygon_hatch == null) {
-      this._polygon_hatch = regl_polygon_hatch(this._regl)
-    }
+    this._polygon_hatch ??= regl_polygon_hatch(this._regl)
     return this._polygon_hatch
   }
 
@@ -311,9 +295,7 @@ export class ReglWrapper {
   }
 
   public solid_line(): ReglRenderFunction {
-    if (this._solid_line == null) {
-      this._solid_line = regl_solid_line(this._regl, this._line_geometry, this._line_triangles)
-    }
+    this._solid_line ??= regl_solid_line(this._regl, this._line_geometry, this._line_triangles)
     return this._solid_line
   }
 }

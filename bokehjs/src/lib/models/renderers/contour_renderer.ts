@@ -76,7 +76,7 @@ export class ContourRenderer extends DataRenderer {
   static {
     this.prototype.default_view = ContourRendererView
 
-    this.define<ContourRenderer.Props>(({List, Float, Ref}) => ({
+    this.define<ContourRenderer.Props>(({Float, List, Ref}) => ({
       fill_renderer: [ Ref(GlyphRenderer) ],
       line_renderer: [ Ref(GlyphRenderer) ],
       levels:        [ List(Float), [] ],

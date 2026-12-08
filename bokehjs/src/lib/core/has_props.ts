@@ -469,8 +469,8 @@ export abstract class HasProps extends Signalable() implements Equatable, Printa
       let property: p.Property<unknown>
 
       if (type instanceof p.PropertyAlias) {
-        const property = this.properties[type.attr]
-        if (typeof property === "undefined") {
+        const property = dict(this.properties).get(type.attr)
+        if (property == null) {
           throw new Error(`can't resolve ${type.attr} before ${name} to create an alias`)
         }
         Object.defineProperty(this.properties, name, {

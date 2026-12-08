@@ -274,7 +274,7 @@ export abstract class ContentLayoutable extends Layoutable {
     const width = (() => {
       switch (this.sizing.width_policy) {
         case "fixed":
-          return this.sizing.width != null ? this.sizing.width : content_size.width
+          return this.sizing.width ?? content_size.width
         case "min":
           return content_size.width
         case "fit":
@@ -287,7 +287,7 @@ export abstract class ContentLayoutable extends Layoutable {
     const height = (() => {
       switch (this.sizing.height_policy) {
         case "fixed":
-          return this.sizing.height != null ? this.sizing.height : content_size.height
+          return this.sizing.height ?? content_size.height
         case "min":
           return content_size.height
         case "fit":

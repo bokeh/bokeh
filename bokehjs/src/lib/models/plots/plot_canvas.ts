@@ -64,6 +64,7 @@ import type {XY as XY_} from "../coordinates/xy"
 import type {Indexed} from "../coordinates/indexed"
 import {Node} from "../coordinates/node"
 import type {StyledElement} from "../ui/styled_element"
+import type {Scale} from "../scales/scale"
 
 import * as plots_css from "styles/plots.css"
 import * as canvas_css from "styles/canvas.css"
@@ -90,9 +91,11 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
 
   abstract get coordinate_source_properties(): readonly Property[]
 
+  abstract get source_scales(): Scale[]
+
   update_range(range_info: RangeInfo, options?: Partial<RangeOptions>): void {
     this.pause()
-    RangeManager.update(range_info, options)
+    RangeManager.update(range_info, this.source_scales, options)
     this.unpause()
   }
 
@@ -499,7 +502,7 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
         let push_toolbar = true
 
         if (this.model.toolbar_sticky) {
-          for (let i = 0; i < panels.length; i++) {
+          for (let i = 0, n = panels.length; i < n; i++) {
             const panel = panels[i]
             if (panel instanceof Title) {
               if (location == "above" || location == "below") {

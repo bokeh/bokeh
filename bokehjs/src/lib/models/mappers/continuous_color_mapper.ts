@@ -26,7 +26,7 @@ export abstract class ContinuousColorMapper extends ColorMapper {
   declare properties: ContinuousColorMapper.Props
 
   static {
-    this.define<ContinuousColorMapper.Props>(({Float, Str, Ref, Color, Or, Tuple, List, Nullable, Palette}) => {
+    this.define<ContinuousColorMapper.Props>(({Color, Float, List, Nullable, Or, Palette, Ref, Str, Tuple}) => {
       return {
         palette:    [ Palette ],
         nan_color:  [ Color, "gray" ],
@@ -153,12 +153,8 @@ export abstract class ContinuousColorMapper extends ColorMapper {
 
     const {nan_color} = colors
     let {low_color, high_color} = colors
-    if (low_color == null) {
-      low_color = palette[0]
-    }
-    if (high_color == null) {
-      high_color = palette[palette.length-1]
-    }
+    low_color ??= palette[0]
+    high_color ??= palette[palette.length-1]
 
     this._scan_data = scan_data
     this.metrics_change.emit()

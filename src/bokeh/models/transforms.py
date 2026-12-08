@@ -171,7 +171,7 @@ class Interpolator(Transform):
 
     Interpolators return the value of a function which has been evaluated
     between specified (x, y) pairs of data.  As an example, if two control
-    point pairs were provided to the interpolator, a linear interpolaction
+    point pairs were provided to the interpolator, a linear interpolation
     at a specific value of 'x' would result in the value of 'y' which existed
     on the line connecting the two control points.
 

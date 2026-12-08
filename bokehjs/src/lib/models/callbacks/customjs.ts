@@ -39,7 +39,7 @@ export class CustomJS extends Callback {
   declare properties: CustomJS.Props
 
   static {
-    this.define<CustomJS.Props>(({Unknown, Str, Dict, Auto, Or, Bool}) => ({
+    this.define<CustomJS.Props>(({Auto, Bool, Dict, Or, Str, Unknown}) => ({
       args: [ Dict(Unknown), {} ],
       code: [ Str ],
       module: [ Or(Auto, Bool), "auto" ],
@@ -99,16 +99,12 @@ export class CustomJS extends Callback {
   }
 
   async compile(): Promise<void> {
-    if (this._state == null) {
-      this._state = await this._compile()
-    }
+    this._state ??= await this._compile()
   }
 
   private _state: State | null = null
   async state(): Promise<State> {
-    if (this._state == null) {
-      this._state = await this._compile()
-    }
+    this._state ??= await this._compile()
     return this._state
   }
 

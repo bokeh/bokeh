@@ -60,10 +60,10 @@ export class ClickPanTool extends PlotActionTool {
   static {
     this.prototype.default_view = ClickPanToolView
 
-    this.define<ClickPanTool.Props>(() => ({
+    this.define<ClickPanTool.Props>({
       direction: [ PanDirection ],
       factor: [ Float, 0.1 ],
-    }))
+    })
 
   }
 

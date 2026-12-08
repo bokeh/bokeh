@@ -259,7 +259,7 @@ export class BoxZoomTool extends GestureTool {
   static {
     this.prototype.default_view = BoxZoomToolView
 
-    this.define<BoxZoomTool.Props>(({Bool, Ref, Or, Auto}) => ({
+    this.define<BoxZoomTool.Props>(({Auto, Bool, Or, Ref}) => ({
       dimensions:   [ Or(Dimensions, Auto), "auto" ],
       overlay:      [ Ref(BoxAnnotation), DEFAULT_BOX_OVERLAY ],
       match_aspect: [ Bool, false ],

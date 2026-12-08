@@ -75,7 +75,7 @@ export abstract class BaseDatetimePicker extends BaseDatePicker {
   declare __view_type__: BaseDatetimePickerView
 
   static {
-    this.define<BaseDatetimePicker.Props>(({Bool, Positive, Int}) => ({
+    this.define<BaseDatetimePicker.Props>(({Bool, Int, Positive}) => ({
       hour_increment: [ Positive(Int), 1 ],
       minute_increment: [ Positive(Int), 1 ],
       second_increment: [ Positive(Int), 1 ],

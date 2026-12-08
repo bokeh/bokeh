@@ -3,7 +3,8 @@ import type {Dict} from "core/types"
 import type * as p from "core/properties"
 import {assert} from "core/util/assert"
 import {entries} from "core/util/object"
-import {bisect_right, bisect_right_by, sort_by} from "core/util/arrayable"
+import {bisect_right, bisect_right_by} from "core/util/arrayable"
+import {sort_by} from "core/util/array"
 import {si_prefixes} from "core/util/si"
 
 const {min} = Math
@@ -40,7 +41,7 @@ export abstract class Dimensional extends Model {
   abstract get_basis(): Dict<[number, string, string?]>
 
   static {
-    this.define<Dimensional.Props>(({Nullable, List, Str, Float}) => ({
+    this.define<Dimensional.Props>(({Float, List, Nullable, Str}) => ({
       ticks: [ List(Float) ],
       include: [ Nullable(List(Str)), null ],
       exclude: [ List(Str), [] ],
@@ -74,7 +75,7 @@ export abstract class Dimensional extends Model {
       }
     })()
 
-    exact = exact ?? ticks.length == 0
+    exact ??= ticks.length == 0
 
     const preferred_value = (() => {
       if (exact) {
@@ -110,7 +111,7 @@ export abstract class CustomDimensional extends Dimensional {
   declare properties: CustomDimensional.Props
 
   static {
-    this.define<CustomDimensional.Props>(({Dict, Tuple, Float, Str, Or}) => ({
+    this.define<CustomDimensional.Props>(({Dict, Float, Or, Str, Tuple}) => ({
       basis: [ Dict(Or(Tuple(Float, Str), Tuple(Float, Str, Str))) ],
     }))
   }
@@ -134,7 +135,7 @@ export class Metric extends Dimensional {
   declare properties: Metric.Props
 
   static {
-    this.define<Metric.Props>(({Str, Nullable}) => ({
+    this.define<Metric.Props>(({Nullable, Str}) => ({
       base_unit: [ Str ],
       full_unit: [ Nullable(Str), null ],
     }))

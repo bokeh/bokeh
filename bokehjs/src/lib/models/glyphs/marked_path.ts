@@ -195,7 +195,7 @@ export function transform_marking_geometry(geometry: MarkingGeometry, {sx, sy, a
   const x: number[] = []
   const y: number[] = []
 
-  for (let i = 0; i < geometry.x.length; i++) {
+  for (let i = 0, n = geometry.x.length; i < n; i++) {
     const x_i = geometry.x[i]
     const y_i = geometry.y[i]
     x.push(sx + c*x_i - s*y_i)
@@ -209,7 +209,7 @@ export function marking_intersects_rect(marking: MarkingGeometry, geometry: Rect
     return false
   }
 
-  for (let i = 0; i < marking.x.length; i++) {
+  for (let i = 0, n_i = marking.x.length; i < n_i; i++) {
     if (hittest.point_in_rect({x: marking.x[i], y: marking.y[i]}, geometry)) {
       return true
     }

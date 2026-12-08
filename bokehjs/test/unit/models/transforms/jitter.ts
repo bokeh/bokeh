@@ -58,13 +58,13 @@ describe("Jitter transform module", () => {
 
       const ret1 = transform.v_compute(val1)
       const diff1 = new (infer_type(ret1))(ret1.length)
-      for (let i = 0; i < ret1.length; i++) {
+      for (let i = 0, n = ret1.length; i < n; i++) {
         diff1[i] = ret1[i] - 5
       }
 
       const ret2 = transform.v_compute(val2)
       const diff2 = new (infer_type(ret2))(ret2.length)
-      for (let i = 0; i < ret1.length; i++) {
+      for (let i = 0, n = ret1.length; i < n; i++) {
         diff2[i] = ret2[i] - 6
       }
       expect(diff1).to.be.equal(diff2)
@@ -94,13 +94,13 @@ describe("Jitter transform module", () => {
 
       const ret1 = transform.v_compute(val1)
       const diff1 = new (infer_type(ret1))(ret1.length)
-      for (let i = 0; i < ret1.length; i++) {
+      for (let i = 0, n = ret1.length; i < n; i++) {
         diff1[i] = ret1[i] - 5
       }
 
       const ret2 = transform.v_compute(val2)
       const diff2 = new (infer_type(ret2))(ret2.length)
-      for (let i = 0; i < ret1.length; i++) {
+      for (let i = 0, n = ret1.length; i < n; i++) {
         diff2[i] = ret2[i] - 6
       }
       expect(diff1).to.be.equal(diff2)
@@ -136,14 +136,14 @@ describe("Jitter transform module", () => {
       const ret1 = transform.v_compute(val1)
       const ret1mean = sum(ret1)/N
       const diff1 = new (infer_type(ret1))(ret1.length)
-      for (let i = 0; i < ret1.length; i++) {
+      for (let i = 0, n = ret1.length; i < n; i++) {
         diff1[i] = ret1[i] - ret1mean
       }
 
       const ret2 = transform.v_compute(val2)
       const ret2mean = sum(ret2)/N
       const diff2 = new (infer_type(ret2))(ret2.length)
-      for (let i = 0; i < ret1.length; i++) {
+      for (let i = 0, n = ret1.length; i < n; i++) {
         diff2[i] = ret2[i] - ret2mean
       }
       expect(diff1).to.be.equal(diff2)

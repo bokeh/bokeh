@@ -320,7 +320,7 @@ export abstract class Renderer extends StyledElement {
   declare __view_type__: RendererView
 
   static {
-    this.define<Renderer.Props>(({Bool, Str, Ref, Nullable}) => ({
+    this.define<Renderer.Props>(({Bool, Nullable, Ref, Str}) => ({
       group:        [ Nullable(Ref(RendererGroup)), null ],
       level:        [ RenderLevel, "image" ],
       visible:      [ Bool, true ],

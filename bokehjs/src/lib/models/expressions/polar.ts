@@ -1,6 +1,7 @@
 import {CoordinateTransform} from "../expressions/coordinate_transform"
 import type {IndexedDataSource} from "../sources/indexed_data_source"
 import {Direction} from "core/enums"
+import type {Indices} from "core/types"
 import * as p from "core/properties"
 
 const {cos, min, sin} = Math
@@ -21,16 +22,16 @@ export class PolarTransform extends CoordinateTransform {
   declare properties: PolarTransform.Props
 
   static {
-    this.define<PolarTransform.Props>(({}) => ({
+    this.define<PolarTransform.Props>({
       radius: [ p.DistanceSpec, {field: "radius"} ],
       angle: [ p.AngleSpec, {field: "angle"} ],
       direction: [ Direction, "anticlock" ],
-    }))
+    })
   }
 
-  protected _v_compute(source: IndexedDataSource) {
-    const radius = this.properties.radius.uniform(source)
-    const angle = this.properties.angle.uniform(source)
+  protected _v_compute(source: IndexedDataSource, indices?: Indices) {
+    const radius = this.properties.radius.uniform(source, indices)
+    const angle = this.properties.angle.uniform(source, indices)
 
     const coeff = this.direction == "anticlock" ? -1 : 1
 

@@ -494,6 +494,14 @@ API changes
 * In BokehJS, ``DOMView.effect()`` registers a preact effect that is disposed
   with the view, and ``View.nearest_parent()`` finds the nearest ancestor view
   matching a predicate.
+* In BokehJS, ``sort_by()`` moved from ``core/util/arrayable`` to
+  ``core/util/array``. It accepts any iterable and always returns an array,
+  also for typed arrays, and keys can be numbers or strings. ``argsort()``
+  accepts typed arrays and strings as well. ``core/util/array`` adds
+  ``sort()``, which sorts numbers or strings in place in their natural order
+  and returns nothing, and ``sorted()``, which returns a sorted copy. Use them
+  in place of ``Array.prototype.sort()`` without a comparator, which compares
+  numbers as strings, e.g. ``[10, 9].sort()`` gives ``[10, 9]``.
 
 Bug fixes
 ---------
@@ -539,3 +547,4 @@ Bug fixes
   of the widget.
 * Fixed a ``Tooltip`` description of an input widget ignoring its ``target``
   when it was set after the widget was rendered.
+* Fixed plots getting stuck or breaking after extreme zooming in or out (:bokeh-pull:`15938`).

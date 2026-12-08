@@ -22,7 +22,7 @@ export class CustomJSFilter extends Filter {
   declare properties: CustomJSFilter.Props
 
   static {
-    this.define<CustomJSFilter.Props>(({Unknown, Str, Dict}) => ({
+    this.define<CustomJSFilter.Props>(({Dict, Str, Unknown}) => ({
       args: [ Dict(Unknown), {} ],
       code: [ Str, "" ],
     }))

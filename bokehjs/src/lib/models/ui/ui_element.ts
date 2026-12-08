@@ -298,7 +298,7 @@ export abstract class UIElement extends StyledElement {
   declare __view_type__: UIElementView
 
   static {
-    this.define<UIElement.Props>(({Bool, AnyRef, Nullable, Or, Auto}) => ({
+    this.define<UIElement.Props>(({AnyRef, Auto, Bool, Nullable, Or}) => ({
       visible: [ Bool, true ],
       context_menu: [ Nullable(Or(AnyRef<Menu>(), Auto)), null ],
     }))

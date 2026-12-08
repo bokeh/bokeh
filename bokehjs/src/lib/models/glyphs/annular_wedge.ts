@@ -191,12 +191,12 @@ export class AnnularWedge extends XYGlyph {
 
     this.mixins<AnnularWedge.Mixins>([LineVector, FillVector, HatchVector])
 
-    this.define<AnnularWedge.Props>(({}) => ({
+    this.define<AnnularWedge.Props>({
       direction:    [ Direction, "anticlock" ],
       inner_radius: [ p.DistanceSpec, {field: "inner_radius"} ],
       outer_radius: [ p.DistanceSpec, {field: "outer_radius"} ],
       start_angle:  [ p.AngleSpec, {field: "start_angle"} ],
       end_angle:    [ p.AngleSpec, {field: "end_angle"} ],
-    }))
+    })
   }
 }

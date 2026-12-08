@@ -38,7 +38,7 @@ export class Jitter extends RangeTransform {
       distribution: [ Distribution, "uniform" ],
     }))
 
-    this.internal<Jitter.Internal>(({Nullable, Ref, AnyRef}) => ({
+    this.internal<Jitter.Internal>(({AnyRef, Nullable, Ref}) => ({
       _generator: [ AnyRef<AbstractRandom>() ], // TODO computed property
       random_generator: [ Nullable(Ref(RandomGenerator)), null, {
         on_update(value, obj: Jitter) {

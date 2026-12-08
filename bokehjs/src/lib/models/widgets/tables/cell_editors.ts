@@ -110,7 +110,7 @@ export abstract class CellEditorView extends DOMComponentView {
 
   loadValue(item: Item): void {
     const value = item[this.args.column.field]
-    this.defaultValue = value != null ? value : this.emptyValue
+    this.defaultValue = value ?? this.emptyValue
     this.setValue(this.defaultValue)
   }
 
@@ -189,7 +189,7 @@ export class StringEditor extends CellEditor {
 
   static {
     this.prototype.default_view = StringEditorView
-    this.define<StringEditor.Props>(({Str, List}) => ({
+    this.define<StringEditor.Props>(({List, Str}) => ({
       completions: [ List(Str), [] ],
     }))
   }
@@ -260,7 +260,7 @@ export class SelectEditor extends CellEditor {
 
   static {
     this.prototype.default_view = SelectEditorView
-    this.define<SelectEditor.Props>(({Str, List}) => ({
+    this.define<SelectEditor.Props>(({List, Str}) => ({
       options: [ List(Str), [] ],
     }))
   }

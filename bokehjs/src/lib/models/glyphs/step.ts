@@ -78,7 +78,7 @@ export class StepView extends XYGlyphView {
     }
 
     // Step from data points
-    for (let k = 0; k < indices.length; k++) {
+    for (let k = 0, n = indices.length; k < n; k++) {
       const i = indices[k]
 
       if (!isFinite(sx[i] + sy[i])) {
@@ -151,7 +151,7 @@ export class StepView extends XYGlyphView {
     const {xs, ys} = this._build_step_path(indices, data)
 
     let drawing = false
-    for (let i = 0; i < xs.length; i++) {
+    for (let i = 0, n = xs.length; i < n; i++) {
       drawing = this._render_xy(ctx, drawing, xs[i], ys[i])
     }
 

@@ -78,7 +78,7 @@ later.
       - Offset to the left of the directed path. Screen pixels by default. Data units measure distance in x/y data coordinates. Ignored on glyphs without a path tangent.
     * - ``baseline_offset``
       - ``0``
-      - Offset perpendicular to the displayed text baseline after applying ``orientation`` and ``keep_upright`` (above upright text, toward the ascender side of vertical baselines, or upward on screen for ``orientation="screen"``). Screen pixels by default; data units match ``normal_offset``.
+      - Offset above the displayed text after applying ``orientation`` and ``keep_upright``. Moves upward for horizontal text and toward the top side of rotated text. Screen pixels by default. Data units match ``normal_offset``.
     * - ``orientation``
       - ``"screen"``
       - ``"screen"`` keeps text horizontal. ``"path"`` follows the local tangent on Segment, MultiLine, Arc, Wedge, AnnularWedge and Bézier paths. Use ``field()`` for per-row orientation. Other glyphs remain horizontal.

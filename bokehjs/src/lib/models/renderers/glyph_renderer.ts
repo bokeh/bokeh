@@ -252,19 +252,17 @@ export class GlyphRendererView extends DataRendererView {
     let view_revision = 0
     const render = () => this.request_paint()
     const update_later = () => {
-      if (pending_update == null) {
-        pending_update = (async () => {
-          await Promise.resolve()
-          pending_update = null
-          if (this.is_destroyed || this.subset_view.model != this.model.view) {
-            return
-          }
-          // IndexedSubset has rebound by now. Keep its callbacks ahead of ours.
-          disconnect_source(source)
-          connect_source(source)
-          this.update_data()
-        })()
-      }
+      pending_update ??= (async () => {
+        await Promise.resolve()
+        pending_update = null
+        if (this.is_destroyed || this.subset_view.model != this.model.view) {
+          return
+        }
+        // IndexedSubset has rebound by now. Keep its callbacks ahead of ours.
+        disconnect_source(source)
+        connect_source(source)
+        this.update_data()
+      })()
       return pending_update
     }
     const update_data = (indices?: number[]) => {
@@ -771,7 +769,7 @@ export class GlyphRendererView extends DataRendererView {
       let n_selected = 0
       let n_nonselected = 0
 
-      for (let k = 0; k < source.length; k++) {
+      for (let k = 0, n = source.length; k < n; k++) {
         const i = source[k]
         // Line/Step: i is in full data space; otherwise it's in subset space
         const full_index = is_line_or_step ? i : all_indices[i]
@@ -914,7 +912,7 @@ export class GlyphRenderer<
   static {
     this.prototype.default_view = GlyphRendererView
 
-    this.define<GlyphRenderer.Props<Glyph>>(({Bool, Auto, Or, Ref, Null, Nullable, List}) => ({
+    this.define<GlyphRenderer.Props<Glyph>>(({Auto, Bool, List, Null, Nullable, Or, Ref}) => ({
       data_source:        [ Ref(IndexedDataSource) ],
       view:               [ Ref(IndexedSubset), () => IndexedSubset.create() ],
       glyph:              [ Ref(Glyph) ],

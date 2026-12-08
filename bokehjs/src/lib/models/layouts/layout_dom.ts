@@ -182,7 +182,7 @@ export abstract class LayoutDOMView extends PaneView {
       return view === undefined ? [] : [view]
     })
     let matching_index = null
-    for (let i = 0; i < current_views.length; i++) {
+    for (let i = 0, n = current_views.length; i < n; i++) {
       if (current_views[i] === this.child_views[i]) {
         matching_index = i
       } else {
@@ -528,9 +528,7 @@ export abstract class LayoutDOMView extends PaneView {
           const sizing = layout_parent.box_sizing()
           width_policy = sizing.width_policy
           height_policy = sizing.height_policy
-          if (aspect_ratio == null) {
-            aspect_ratio = sizing.aspect_ratio
-          }
+          aspect_ratio ??= sizing.aspect_ratio
         }
       } else if (sizing_mode == "fixed") {
         width_policy = height_policy = "fixed"
@@ -541,9 +539,7 @@ export abstract class LayoutDOMView extends PaneView {
       } else if (sizing_mode == "stretch_height") {
         height_policy = "max"
       } else {
-        if (aspect_ratio == null) {
-          aspect_ratio = "auto"
-        }
+        aspect_ratio ??= "auto"
 
         switch (sizing_mode) {
           case "scale_width":
@@ -644,7 +640,7 @@ export abstract class LayoutDOM extends Pane {
 
   static {
     this.define<LayoutDOM.Props>((types) => {
-      const {Bool, Float, Auto, Tuple, Or, Null, Nullable} = types
+      const {Auto, Bool, Float, Null, Nullable, Or, Tuple} = types
       const Number2 = Tuple(Float, Float)
       const Number4 = Tuple(Float, Float, Float, Float)
       return {

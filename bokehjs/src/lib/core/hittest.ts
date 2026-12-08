@@ -50,7 +50,7 @@ export function point_in_poly(x: number, y: number, px: Arrayable<number>, py: A
   let x1 = px[px.length-1]
   let y1 = py[py.length-1]
 
-  for (let i = 0; i < px.length; i++) {
+  for (let i = 0, n = px.length; i < n; i++) {
     const x2 = px[i]
     const y2 = py[i]
     if ((y1 < y) != (y2 < y)) {
@@ -166,12 +166,12 @@ export function check_2_segments_intersect(
 // Given two polygons, is any vertex of one inside the other
 export function vertex_overlap(x0: Arrayable<number>, y0: Arrayable<number>, x1: Arrayable<number>, y1: Arrayable<number>): boolean {
   // need to check "both directions" to handle total inclusion cases
-  for (let i = 0; i < x0.length; i++) {
+  for (let i = 0, n = x0.length; i < n; i++) {
     if (point_in_poly(x0[i], y0[i], x1, y1)) {
       return true
     }
   }
-  for (let i = 0; i < x1.length; i++) {
+  for (let i = 0, n = x1.length; i < n; i++) {
     if (point_in_poly(x1[i], y1[i], x0, y0)) {
       return true
     }

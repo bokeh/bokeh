@@ -226,9 +226,9 @@ export class VStrip extends Glyph {
 
     this.mixins<VStrip.Mixins>([LineVector, FillVector, HatchVector])
 
-    this.define<VStrip.Props>(() => ({
+    this.define<VStrip.Props>({
       x0: [ p.XCoordinateSpec, {field: "x0"} ],
       x1: [ p.XCoordinateSpec, {field: "x1"} ],
-    }))
+    })
   }
 }

@@ -47,11 +47,11 @@ export class Quad extends LRTB {
   static {
     this.prototype.default_view = QuadView
 
-    this.define<Quad.Props>(({}) => ({
+    this.define<Quad.Props>({
       right:  [ p.XCoordinateSpec, {field: "right"} ],
       bottom: [ p.YCoordinateSpec, {field: "bottom"} ],
       left:   [ p.XCoordinateSpec, {field: "left"} ],
       top:    [ p.YCoordinateSpec, {field: "top"} ],
-    }))
+    })
   }
 }

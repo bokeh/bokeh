@@ -88,7 +88,7 @@ export function tooltip_formatter(value: unknown, format: string, special_vars: 
   const visit = (array: Arrayable): {truncated: boolean, nested: boolean} => {
     let nested = false
     parts.push("[")
-    for (let i = 0; i < array.length; i++) {
+    for (let i = 0, n = array.length; i < n; i++) {
       if (remaining_entries == 0 || remaining_chars == 0) {
         parts.push(i == 0 ? "…]" : ",…]")
         return {truncated: true, nested}

@@ -36,9 +36,11 @@ describe("Whisker glyph", () => {
 
   it("should render whiskers with hierarchical categorical ranges on either axis", async () => {
     const factors: [string, string, string][] = [["A", "01", "AA"], ["A", "01", "AB"], ["B", "02", "BA"]]
-    const source = ColumnDataSource.create({data: {
-      base: factors, lower: [1, 2, 1], upper: [4, 5, 3], point: [2, 4, 2],
-    }})
+    const source = ColumnDataSource.create({
+      data: {
+        base: factors, lower: [1, 2, 1], upper: [4, 5, 3], point: [2, 4, 2],
+      },
+    })
     const vertical = fig([270, 220], {x_range: FactorRange.create({factors}), y_range: [0, 6]})
     vertical.whisker({source})
     vertical.scatter({source, x: {field: "base"}, y: {field: "point"}})

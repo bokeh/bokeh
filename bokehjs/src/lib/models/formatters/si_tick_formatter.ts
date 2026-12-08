@@ -48,7 +48,7 @@ export class SITickFormatter extends TickFormatter {
 
   static {
     const fixed_prefixes = si_prefix_symbols.filter((symbol): symbol is FixedSIPrefix => symbol != "")
-    this.define<SITickFormatter.Props>(({Float, Positive, Str, Ref, Or, Auto, Enum, Nullable}) => ({
+    this.define<SITickFormatter.Props>(({Auto, Enum, Float, Nullable, Or, Positive, Ref, Str}) => ({
       formatter:   [ Ref(TickFormatter), () => BasicTickFormatter.create() ],
       input_scale: [ Positive(Float), 1.0 ],
       unit:        [ Or(Str, Ref(BaseText)), "" ],

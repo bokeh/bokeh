@@ -609,10 +609,13 @@ describe("ClientSession property synchronization policies", () => {
     model.end = 9
     expect(connection.messages.length).to.be.equal(0)
 
-    const changed = {type: "map", entries: [
-      ["start", [["committed", null]]],
-      ["end", [["throttle", 1000]]],
-    ]}
+    const changed = {
+      type: "map",
+      entries: [
+        ["start", [["committed", null]]],
+        ["end", [["throttle", 1000]]],
+      ],
+    }
     session.handle(server_patch(model, "_subscribed_changes", changed))
 
     expect(connection.messages.length).to.be.equal(1)

@@ -23,7 +23,7 @@ export class CustomJSExpr extends Expression {
   declare properties: CustomJSExpr.Props
 
   static {
-    this.define<CustomJSExpr.Props>(({Unknown, Str, Dict}) => ({
+    this.define<CustomJSExpr.Props>(({Dict, Str, Unknown}) => ({
       args: [ Dict(Unknown), {} ],
       code: [ Str, "" ],
     }))

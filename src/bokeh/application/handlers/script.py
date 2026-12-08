@@ -21,7 +21,7 @@ As an example, consider the following Python module ``myapp.py``
 
     import sys
 
-    from bokeh.io import cudoc
+    from bokeh.io import curdoc
     from bokeh.plotting import figure
 
     p = figure(x_range=(10, 10), y_range=(10, 10), title=sys.argv[1])

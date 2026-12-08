@@ -182,7 +182,7 @@ export class CartesianFrame extends Frame {
   static {
     this.prototype.default_view = CartesianFrameView
 
-    this.define<CartesianFrame.Props>(({Bool, Float, Dict, Ref}) => ({
+    this.define<CartesianFrame.Props>(({Bool, Dict, Float, Ref}) => ({
       x_range:        [ Ref(Range), () => DataRange1d.create() ],
       y_range:        [ Ref(Range), () => DataRange1d.create() ],
 

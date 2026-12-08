@@ -271,7 +271,7 @@ export class WheelZoomTool extends GestureTool {
   static {
     this.prototype.default_view = WheelZoomToolView
 
-    this.define<WheelZoomTool.Props>(({Bool, Float, NonNegative, Int, Ref, Or}) => ({
+    this.define<WheelZoomTool.Props>(({Bool, Float, Int, NonNegative, Or, Ref}) => ({
       dimensions:     [ Dimensions, "both" ],
       renderers:      [ Renderers, "auto" ],
       level:          [ NonNegative(Int), 0 ],

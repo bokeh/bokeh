@@ -10,6 +10,7 @@ import {Deserializer} from "core/serialization/deserializer"
 import {Kind, Arrayable, Int, Mapping} from "core/kinds"
 import {isArrayable, isNumber, isObject, isArray} from "core/util/types"
 import type {OpaqueIndices, OpaqueMultiIndices} from "./selection"
+import {sort} from "core/util/array"
 
 const {ceil, clz32} = Math
 
@@ -54,7 +55,7 @@ export function normalize_indices(values: unknown): number[] {
   }
   let increasing = true
   let previous = -1
-  for (let i = 0; i < values.length; i++) {
+  for (let i = 0, n_i = values.length; i < n_i; i++) {
     const value = values[i]
     if (!isNumber(value) || !Number.isInteger(value) || value < 0 || value > MAX_INDEX) {
       throw new Error("selection indices must be nonnegative int32 integers")
@@ -69,7 +70,7 @@ export function normalize_indices(values: unknown): number[] {
   }
   const result = Array.from(values) as number[]
   if (!increasing) {
-    result.sort((a, b) => a - b)
+    sort(result)
     let n = 0
     for (const value of result) {
       if (n == 0 || value != result[n - 1]) {
@@ -251,7 +252,7 @@ function unpack(meta: {mode: unknown, count: unknown, origin?: unknown, span?: u
     return values
   }
   const values: number[] = []
-  for (let i = 0; i < data.length; i++) {
+  for (let i = 0, n = data.length; i < n; i++) {
     let word = data[i]
     while (word != 0) {
       if (values.length == count) {

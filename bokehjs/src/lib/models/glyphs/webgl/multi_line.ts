@@ -90,9 +90,7 @@ export class MultiLineGL extends BaseLineGL {
     const line_count = this.glyph.data_size
     const total_point_count =  this.glyph.sxs.data.length
 
-    if (this._points == null) {
-      this._points = new Float32Buffer(this.regl_wrapper)
-    }
+    this._points ??= new Float32Buffer(this.regl_wrapper)
     const points_array = this._points.get_sized_array((total_point_count + 2*line_count)*2)
 
     let point_offset = 0
@@ -117,9 +115,7 @@ export class MultiLineGL extends BaseLineGL {
     this._points.update()
 
     if (data_changed) {
-      if (this._show == null) {
-        this._show = new Uint8Buffer(this.regl_wrapper)
-      }
+      this._show ??= new Uint8Buffer(this.regl_wrapper)
       const show_array = this._show.get_sized_array(total_point_count + line_count)
 
       let point_offset = 0
@@ -149,9 +145,7 @@ export class MultiLineGL extends BaseLineGL {
     const points_array = this._points!.get_array()
     const show_array = this._show!.get_array()
 
-    if (this._length_so_far == null) {
-      this._length_so_far = new Float32Buffer(this.regl_wrapper)
-    }
+    this._length_so_far ??= new Float32Buffer(this.regl_wrapper)
     const length_so_far = this._length_so_far.get_sized_array(total_point_count - line_count)
 
     let point_offset = 0

@@ -222,7 +222,7 @@ export class SessionMountController {
     }
     const planned = new Map<string, {reference: BokehRootReference, slot: {target: BokehTarget}}>()
     for (const [reference, slot] of this._slots) {
-      const roots = [...mounted.roots].filter(([, model]) => typeof reference == "string"
+      const roots = [...mounted.roots].filter(([, model]) => typeof reference === "string"
         ? model instanceof Model && model.name == reference
         : model == reference)
       if (roots.length > 1) {

@@ -121,9 +121,9 @@ export class PathPlacementView extends View {
   set_data(source: IndexedDataSource, indices: Indices): void {
     this._source = source
     this._indices = indices
-    this.inset = this.model.properties.inset.uniform(source).select(indices)
-    this.positions = this.model.properties.positions.uniform(source).select(indices)
-    this.angle = this.model.properties.angle.uniform(source).select(indices)
+    this.inset = this.model.properties.inset.uniform(source, indices).select(indices)
+    this.positions = this.model.properties.positions.uniform(source, indices).select(indices)
+    this.angle = this.model.properties.angle.uniform(source, indices).select(indices)
     this.marking.set_data(source, indices)
   }
 }

@@ -209,7 +209,7 @@ function description(suites: Suite[], test: Test, sep: string = " "): string {
  * The name of the current test suite (e.g. `unit` for `/unit/run`), if known.
  */
 function current_suite(): string | undefined {
-  if (typeof location == "undefined") {
+  if (typeof location === "undefined") {
     return undefined
   }
   const [suite] = location.pathname.split("/").filter((segment) => segment.length != 0)

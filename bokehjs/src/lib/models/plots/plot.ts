@@ -126,7 +126,7 @@ export abstract class Plot extends LayoutDOM {
       ["border_",     mixins.Hatch],
     ])
 
-    this.define<Plot.Props>(({Bool, Float, Str, List, Or, Ref, Null, Nullable, Struct, Opt}) => ({
+    this.define<Plot.Props>(({Bool, Float, List, Null, Nullable, Opt, Or, Ref, Str, Struct}) => ({
       toolbar:           [ Ref(Toolbar), () => Toolbar.create() ],
       toolbar_location:  [ Nullable(Location), "right" ],
       toolbar_sticky:    [ Bool, true ],

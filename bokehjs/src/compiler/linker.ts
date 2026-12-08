@@ -115,7 +115,7 @@ export class Bundle {
 
     const safe_id = (module: ModuleInfo): string => {
       const {id} = module
-      return typeof id == "number" ? id.toString() : JSON.stringify(id)
+      return typeof id === "number" ? id.toString() : JSON.stringify(id)
     }
 
     const {entry, artifacts, plugin} = this
@@ -375,7 +375,7 @@ export class Linker {
     const main_bundle = new Bundle(main, await artifacts(main_modules), this.plugin)
 
     const plugin_bundles: Bundle[] = []
-    for (let j = 0; j < plugins.length; j++) {
+    for (let j = 0, n = plugins.length; j < n; j++) {
       const plugin_bundle = new Bundle(plugins[j], await artifacts(plugin_modules[j]), true)
       plugin_bundles.push(plugin_bundle)
     }

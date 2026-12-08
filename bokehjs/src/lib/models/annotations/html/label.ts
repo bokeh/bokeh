@@ -42,7 +42,7 @@ export class HTMLLabelView extends TextAnnotationView {
     const {angle, angle_units} = this.model
     const rotation = compute_angle(angle, angle_units)
 
-    const panel = this.layout != null ? this.layout : this.plot_view.frame
+    const panel = this.layout ?? this.plot_view.frame
 
     const xscale = this.coordinates.x_scale
     const yscale = this.coordinates.y_scale
@@ -110,7 +110,7 @@ export class HTMLLabel extends TextAnnotation {
       ["background_", mixins.Hatch],
     ])
 
-    this.define<HTMLLabel.Props>(({Float, Str, Angle}) => ({
+    this.define<HTMLLabel.Props>(({Angle, Float, Str}) => ({
       x:           [ Float ],
       x_units:     [ CoordinateUnits, "data" ],
       y:           [ Float ],

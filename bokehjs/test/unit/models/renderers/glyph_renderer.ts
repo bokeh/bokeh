@@ -285,10 +285,13 @@ describe("GlyphRendererView", () => {
 
   // Fill red when the IndexedSubset's published mask is exactly the given index, otherwise blue.
   function masked_color(view: IndexedSubset, index: number): CustomJSTransform {
-    return CustomJSTransform.create({args: {view}, v_func: `
+    return CustomJSTransform.create({
+      args: {view},
+      v_func: `
       const color = view.masked != null && view.masked.count == 1 && view.masked.get(${index}) ? "red" : "blue"
       return xs.map(() => color)
-    `})
+    `,
+    })
   }
 
   // Mount a plot and return helpers that read canvas pixels and wait, with bounds, for painting to stop.
@@ -770,12 +773,14 @@ describe("GlyphRendererView", () => {
   })
 
   it("tracks an active pass and a later failed source update through ready, then recovers", async () => {
-    const transform = CustomJSTransform.create({v_func: `
+    const transform = CustomJSTransform.create({
+      v_func: `
       if (xs[0] == 99) {
         throw new Error("invalid coordinate")
       }
       return xs.map((x) => 2*x)
-    `})
+    `,
+    })
     const renderer = mkrenderer(Scatter.create({x: {field: "x", transform}, y: {field: "y"}}))
     const {view} = await display(XYPlot.create({renderers: [renderer]}))
     const grv = view.owner.get_one(renderer)

@@ -34,7 +34,7 @@ export abstract class TileSource extends Model {
   declare properties: TileSource.Props
 
   static {
-    this.define<TileSource.Props>(({Float, Str, Dict, Nullable /*, Null, Or, Ref*/}) => ({
+    this.define<TileSource.Props>(({Dict, Float, Nullable, Str}) => ({
       url:                [ Str, "", {convert: (url) => TileSource._normalize_case(url)} ],
       tile_size:          [ Float, 256 ],
       pixel_ratio:        [ Float, 1 ],

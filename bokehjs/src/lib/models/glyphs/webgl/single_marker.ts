@@ -63,7 +63,7 @@ export abstract class SingleMarkerGL extends BaseMarkerGL {
         this._show_indices = null
       } else {
         show_array.fill(0)
-        for (let i = 0; i < indices.length; i++) {
+        for (let i = 0, n = indices.length; i < n; i++) {
           show_array[indices[i]] = 255
         }
         this._show_indices = indices.slice()

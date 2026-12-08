@@ -201,7 +201,7 @@ def visit_value_and_its_immediate_references(obj: Any, visitor: Callable[[Model]
     down Model subclasses).
 
     The ordering in this function is to optimize performance.  We check the
-    most comomn types (int, float, str) first so that we can quickly return in
+    most common types (int, float, str) first so that we can quickly return in
     the common case.  We avoid isinstance and issubclass checks in a couple
     places with `type` checks because isinstance checks can be slow.
     '''

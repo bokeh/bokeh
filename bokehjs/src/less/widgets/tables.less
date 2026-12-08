@@ -1,3 +1,5 @@
+@import "../_mixins.less";
+
 :host {
   --data-table-font-size: var(--font-size);
 
@@ -117,4 +119,28 @@
 
 .bk-cell-editor-completion {
   font-size: var(--data-table-font-size);
+}
+
+.bk-boolean-icon {
+  display: inline-block;
+  vertical-align: middle;
+  width: 1.25em;
+  height: 1.25em;
+  .icon-mask-base();
+
+  &.check {
+    .mask-image(var(--bokeh-icon-check));
+  }
+  &.check-circle {
+    .mask-image(var(--bokeh-icon-circle-check-filled));
+  }
+  &.check-circle-o {
+    .mask-image(var(--bokeh-icon-circle-check));
+  }
+  &.check-square {
+    .mask-image(var(--bokeh-icon-square-check-filled));
+  }
+  &.check-square-o {
+    .mask-image(var(--bokeh-icon-square-check));
+  }
 }

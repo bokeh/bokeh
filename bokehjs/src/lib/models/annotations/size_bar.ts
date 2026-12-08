@@ -410,7 +410,7 @@ export class SizeBar extends BaseBar {
       glyph_line_color: null,
     })
 
-    this.define<SizeBar.Props>(({Ref, Auto, Or, Float, Tuple}) => ({
+    this.define<SizeBar.Props>(({Auto, Float, Or, Ref, Tuple}) => ({
       renderer: [ Or(Ref(GlyphRenderer), Auto), "auto" ],
       bounds: [ Or(Tuple(Float, Float), Auto), "auto" ],
     }))
