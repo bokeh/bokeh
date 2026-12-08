@@ -1,7 +1,7 @@
 import type {Equatable, Comparator} from "./eq"
 import {equals} from "./eq"
 import type {Arrayable, ArrayableNew} from "../types"
-import {assert} from "./assert"
+import {assert, AssertionError} from "./assert"
 import {has_refs} from "core/util/refs"
 import {logger} from "core/logging"
 import {isNumber} from "core/util/types"
@@ -218,7 +218,9 @@ export class BitSet implements Equatable {
   }
 
   private _check_size(other: BitSet): void {
-    assert(this.size == other.size, `Size mismatch (${this.size} != ${other.size})`)
+    if (this.size != other.size) {
+      throw new AssertionError(`Size mismatch (${this.size} != ${other.size})`)
+    }
   }
 
   invert(): void {

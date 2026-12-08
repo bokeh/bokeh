@@ -45,9 +45,9 @@ export abstract class XYGlyph extends Glyph {
   declare __view_type__: XYGlyphView
 
   static {
-    this.define<XYGlyph.Props>(() => ({
+    this.define<XYGlyph.Props>({
       x: [ p.XCoordinateSpec, {field: "x"} ],
       y: [ p.YCoordinateSpec, {field: "y"} ],
-    }))
+    })
   }
 }

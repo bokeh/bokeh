@@ -31,7 +31,7 @@ function place_label(box: TextBox, {sx, sy, angle}: PathNode): void {
 
 function* contour_paths(segments: PathSegment[]): IterableIterator<PathSegment[]> {
   let start = 0
-  for (let i = 1; i < segments.length; i++) {
+  for (let i = 1, n = segments.length; i < n; i++) {
     if (segments[i].move) {
       yield segments.slice(start, i)
       start = i
@@ -159,12 +159,12 @@ export class ContourLabelsView extends GlyphAttachmentView {
     const {data_source, view} = this.parent.model
     const auto_text = isValue(model.text) && model.text.value == null && model.text.transform == null
     const levels = auto_text ? data_source.get_field("levels") : null
-    const text = auto_text ? null : model.properties.text.uniform(data_source)
+    const text = auto_text ? null : model.properties.text.uniform(data_source, view.indices)
     const formatted_levels = new Map<number, string>()
     if (levels != null) {
       const rows: number[] = []
       const finite_levels: number[] = []
-      for (let row = 0; row < levels.length; row++) {
+      for (let row = 0, n = levels.length; row < n; row++) {
         const level = levels[row]
         if (isNumber(level) && Number.isFinite(level)) {
           rows.push(row)
@@ -286,7 +286,7 @@ export class ContourLabels extends GlyphAttachment {
   static {
     this.prototype.default_view = ContourLabelsView
     this.mixins<ContourLabels.Props>(Text)
-    this.define<ContourLabels.Props>(({List, Percent, Str, Nullable, Or, Bool, NonNegative, Float, Color, Ref}) => ({
+    this.define<ContourLabels.Props>(({Bool, Color, Float, List, NonNegative, Nullable, Or, Percent, Ref, Str}) => ({
       text:                  [ p.NullStringSpec, null ],
       formatter:             [ Ref(TickFormatter), () => PrintfTickFormatter.create({format: "%.3g"}) ],
       positions:             [ Nullable(Or(List(Percent), Str)), null ],

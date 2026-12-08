@@ -60,11 +60,11 @@ export abstract class RowAttachmentView extends GlyphAttachmentView {
     return indices.filter((i) => allowed.has(indices_array[i]))
   }
 
-  protected set_visuals(source: IndexedDataSource, ...visuals: VisualUniforms[]): void {
+  protected set_visuals(source: IndexedDataSource, indices: Indices, ...visuals: VisualUniforms[]): void {
     for (const visual of visuals) {
       for (const prop of visual) {
         if (prop instanceof p.VectorSpec || prop instanceof p.ScalarSpec) {
-          Object.assign(this, {[prop.attr]: prop.uniform(source)})
+          Object.assign(this, {[prop.attr]: prop.uniform(source, indices)})
         }
       }
     }

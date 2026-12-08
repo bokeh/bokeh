@@ -257,7 +257,7 @@ export class RangeTool extends GestureTool {
   static {
     this.prototype.default_view = RangeToolView
 
-    this.define<RangeTool.Props>(({Bool, Ref, Nullable}) => ({
+    this.define<RangeTool.Props>(({Bool, Nullable, Ref}) => ({
       x_range:        [ Nullable(Ref(Range)), null ],
       y_range:        [ Nullable(Ref(Range)), null ],
       x_interaction:  [ Bool, true ],

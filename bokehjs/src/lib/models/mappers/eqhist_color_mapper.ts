@@ -28,8 +28,8 @@ export class EqHistColorMapper extends ScanningColorMapper {
 
   // Public for unit tests
   /*protected*/ scan(data: Arrayable<number>, n: number): ScanningScanData {
-    const low = this.low != null ? this.low : min(data)
-    const high = this.high != null ? this.high : max(data)
+    const low = this.low ?? min(data)
+    const high = this.high ?? max(data)
 
     const nbins = this.bins
     const eq_bin_edges = linspace(low, high, nbins+1)

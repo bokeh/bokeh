@@ -18,9 +18,9 @@ export abstract class Texture extends Model {
   declare properties: Texture.Props
 
   static {
-    this.define<Texture.Props>(() => ({
+    this.define<Texture.Props>({
       repetition: [ TextureRepetition, "repeat" ],
-    }))
+    })
   }
 
   abstract get_pattern(color: Color, alpha: number, scale: number, weight: number): PatternSource | Promise<PatternSource>

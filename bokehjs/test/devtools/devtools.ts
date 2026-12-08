@@ -353,7 +353,7 @@ async function run_tests(browser: BrowserManager, ctx: TestRunContext): Promise<
 
         const baselines = await load_baselines(baseline_paths, ref)
 
-        for (let i = 0; i < baselines.length; i++) {
+        for (let i = 0, n = baselines.length; i < n; i++) {
           const [,, status] = selected_tests[i]
           const baseline = baselines[i]
           if (baseline.blf != null) {

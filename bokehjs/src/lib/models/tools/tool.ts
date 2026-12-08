@@ -148,7 +148,7 @@ export abstract class Tool extends Model {
   static {
     this.prototype._known_aliases = new Map()
 
-    this.define<Tool.Props>(({Bool, Or, Str, Nullable}) => ({
+    this.define<Tool.Props>(({Bool, Nullable, Or, Str}) => ({
       icon: [ Nullable(IconLike), null ],
       label: [ Nullable(Str), null ],
       description: [ Nullable(Str), null ],

@@ -30,6 +30,7 @@ import {
   EqHistColorMapper,
   FactorRange,
   GlyphRenderer,
+  GroupFilter,
   HArea,
   HoverTool,
   Image,
@@ -60,6 +61,8 @@ import {
   XYPlot,
 } from "@bokehjs/models"
 import {MenuView} from "@bokehjs/models/ui/menus/menu"
+import {CumSum} from "@bokehjs/models/expressions/cumsum"
+import type {VBarView} from "@bokehjs/models/glyphs/vbar"
 
 import {
   GlobalImportedStyleSheet,
@@ -2229,7 +2232,9 @@ ${view.host_selector} {
     it("doesn't preserve a manually updated y_range when toggling a legend item after x-only zoom", async () => {
       const {p, r2, source} = plot()
       const {x_range, y_range, legend} = p
-      const autoscale = CustomJS.create({args: {y_range, source}, code: `
+      const autoscale = CustomJS.create({
+        args: {y_range, source},
+        code: `
         const i = Math.max(Math.floor(cb_obj.start), 0)
         const j = Math.min(Math.ceil(cb_obj.end), source.data.y1.length)
         if (j > i) {
@@ -2238,7 +2243,8 @@ ${view.host_selector} {
           y_range.start = Math.min(...vis_y1, ...vis_y2) - 1
           y_range.end = Math.max(...vis_y1, ...vis_y2) + 1
         }
-      `})
+      `,
+      })
       x_range._js_property_callbacks = {"change:end": [autoscale]}
 
       const {view} = await display(p)
@@ -2476,7 +2482,7 @@ ${view.host_selector} {
       expect(gl.isContextLost()).to.be.false
       const px = pixels(small_view)
       let visible = 0
-      for (let i = 3; i < px.length; i += 4) {
+      for (let i = 3, n = px.length; i < n; i += 4) {
         if (px[i] > 0) {
           visible++
         }
@@ -2499,7 +2505,7 @@ ${view.host_selector} {
 
       function count_red_dominant(img_data: Uint8ClampedArray): number {
         let count = 0
-        for (let i = 0; i < img_data.length; i += 4) {
+        for (let i = 0, n = img_data.length; i < n; i += 4) {
           const r = img_data[i], g = img_data[i + 1], b = img_data[i + 2], a = img_data[i + 3]
           if (a > 0 && r > 30 && r > g + 20 && r > b + 20) {
             count++
@@ -2689,15 +2695,24 @@ ${view.host_selector} {
 
       expect(doc.create_json_patch(events)).to.be.equal({
         events: [
-          {kind: "ModelChanged", model: {id: glyph.id}, attr: "line_width", new: {
-            type: "value", value: 3, transform: {$type: "Dodge", $id: transform.id, value: 1},
-          }},
-          {kind: "ModelChanged", model: {id: glyph.id}, attr: "line_dash_offset", new: {
-            type: "value", value: 2, units: "screen",
-          }},
-          {kind: "ModelChanged", model: {id: glyph.id}, attr: "line_alpha", new: {
-            type: "expr", expr: {$type: "Maximum", $id: expr.id, field: "y"},
-          }},
+          {
+            kind: "ModelChanged", model: {id: glyph.id}, attr: "line_width",
+            new: {
+              type: "value", value: 3, transform: {$type: "Dodge", $id: transform.id, value: 1},
+            },
+          },
+          {
+            kind: "ModelChanged", model: {id: glyph.id}, attr: "line_dash_offset",
+            new: {
+              type: "value", value: 2, units: "screen",
+            },
+          },
+          {
+            kind: "ModelChanged", model: {id: glyph.id}, attr: "line_alpha",
+            new: {
+              type: "expr", expr: {$type: "Maximum", $id: expr.id, field: "y"},
+            },
+          },
         ],
       })
     })
@@ -2821,6 +2836,43 @@ ${view.host_selector} {
       renderer.glyph.color_mapper = LinearColorMapper.create({palette: ["#00ff00", "#ff00ff"]})
       await view.ready
       expect_colors(view, green, magenta)
+    })
+  })
+
+  describe("in issue #8023", () => {
+    it("doesn't take into account CDSView in CumSum expression", async () => {
+      const source = ColumnDataSource.create({
+        data: {
+          value: [10, 20, 30, 5, 5, 30, 10, 35, 15, 15, 15, 10],
+          year: ["2015", "2015", "2015", "2015", "2015", "2015", "2016", "2016", "2016", "2016", "2016", "2016"],
+        },
+      })
+      const view_2015 = IndexedSubset.create({filter: GroupFilter.create({field_name: "year", group: "2015"})})
+      const filter_2016 = GroupFilter.create({field_name: "year", group: "2016"})
+      const view_2016 = IndexedSubset.create({filter: filter_2016})
+
+      const bottom = CumSum.create({field: "value", include_zero: true})
+      const top = CumSum.create({field: "value"})
+
+      const p = fig([300, 300], {x_range: ["2015", "2016"], tools: ""})
+      const r0 = p.vbar({x: {field: "year"}, width: 0.5, bottom: {expr: bottom}, top: {expr: top}, source, view: view_2015})
+      const r1 = p.vbar({x: {field: "year"}, width: 0.5, bottom: {expr: bottom}, top: {expr: top}, source, view: view_2016})
+
+      const {view} = await display(p)
+      const rv0 = view.owner.get_one(r0)
+      const rv1 = view.owner.get_one(r1)
+      const gv0 = rv0.glyph as VBarView
+      const gv1 = rv1.glyph as VBarView
+
+      expect(gv0.bottom).to.be.equal(new Float64Array([0, 10, 30, 60, 65, 70]))
+      expect(gv0.top).to.be.equal(new Float64Array([10, 30, 60, 65, 70, 100]))
+      expect(gv1.bottom).to.be.equal(new Float64Array([0, 10, 45, 60, 75, 90]))
+      expect(gv1.top).to.be.equal(new Float64Array([10, 45, 60, 75, 90, 100]))
+
+      filter_2016.group = "2015"
+      await view.ready
+      expect(gv1.bottom).to.be.equal(new Float64Array([0, 10, 30, 60, 65, 70]))
+      expect(gv1.top).to.be.equal(new Float64Array([10, 30, 60, 65, 70, 100]))
     })
   })
 })

@@ -182,7 +182,7 @@ function parse_report(jsonl: string): Report {
 
 function using_report(fn: (report: Report, platform: string, req: express.Request, res: express.Response) => void) {
   return async_handler(async (req: express.Request, res: express.Response) => {
-    const platform = typeof req.query.platform == "string" ? req.query.platform : sys.platform
+    const platform = typeof req.query.platform === "string" ? req.query.platform : sys.platform
     switch (platform) {
       case "linux":
       case "macos":

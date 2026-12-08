@@ -1,6 +1,6 @@
 import {isPlainObject} from "./util/types"
 import {size} from "./util/object"
-import type {Arrayable} from "./types"
+import type {Arrayable, Indices} from "./types"
 import type {HasProps} from "./has_props"
 import type {Signal0} from "./signaling"
 import type {IndexedDataSource} from "../models/sources/indexed_data_source"
@@ -17,7 +17,7 @@ export type ScalarExpression<Out> = {
 }
 
 export type VectorExpression<Out> = {
-  v_compute(source: IndexedDataSource): Arrayable<Out>
+  v_compute(source: IndexedDataSource, indices?: Indices): Arrayable<Out>
   change: Signal0<HasProps>
 }
 

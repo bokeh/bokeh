@@ -48,9 +48,11 @@ describe("Attached labels", () => {
   })
 
   it("follows source patches, filter changes and attachment updates", async () => {
-    const data_source = ColumnDataSource.create({data: {
-      x: [1, 2, 3], top: [2, 4, 5], total: ["Two", "Four", "Five"],
-    }})
+    const data_source = ColumnDataSource.create({
+      data: {
+        x: [1, 2, 3], top: [2, 4, 5], total: ["Two", "Four", "Five"],
+      },
+    })
     const filter = IndexFilter.create({indices: [0, 2]})
     const bars = GlyphRenderer.create<GlyphRenderer<VBar>>({
       glyph: VBar.create({width: 0.5}), data_source, view: IndexedSubset.create({filter}),
@@ -120,8 +122,10 @@ describe("Attached labels", () => {
         const coordinate = [0.01, 0.333333, 0.99]
         const values = [2, -2, 0]
         const value_range: [number, number] = reversed ? [4, -4] : [-4, 4]
-        const plot = figure({width: 300, height: 250, x_axis_type: null, y_axis_type: null,
-                             x_range: vertical ? [0, 1] : value_range, y_range: vertical ? value_range : [0, 1]})
+        const plot = figure({
+          width: 300, height: 250, x_axis_type: null, y_axis_type: null,
+          x_range: vertical ? [0, 1] : value_range, y_range: vertical ? value_range : [0, 1],
+        })
         const bars = vertical
           ? plot.vbar({x: coordinate, top: values, bottom: 0, width: 0.6})
           : plot.hbar({y: coordinate, right: values, left: 0, height: 0.6})
@@ -145,8 +149,10 @@ describe("Attached labels", () => {
     }
 
     it(`uses unclamped endpoints of ${vertical ? "vertical" : "horizontal"} bars`, async () => {
-      const plot = figure({width: 300, height: 250, x_axis_type: null, y_axis_type: null,
-                           x_range: [0, 10], y_range: [0, 10]})
+      const plot = figure({
+        width: 300, height: 250, x_axis_type: null, y_axis_type: null,
+        x_range: [0, 10], y_range: [0, 10],
+      })
       const bars = vertical
         ? plot.vbar({x: [5], top: [50], bottom: -50, width: 1})
         : plot.hbar({y: [5], right: [50], left: -50, height: 1})
@@ -177,9 +183,11 @@ describe("Attached labels", () => {
   })
 
   it("updates arc labels with the mapped radius, tangent and source-row offsets", async () => {
-    const source = ColumnDataSource.create({data: {
-      x: [0, 1], y: [0, 1], radius: [20, 40], start: [0, 0], end: [1, 2], gap: [5, 12],
-    }})
+    const source = ColumnDataSource.create({
+      data: {
+        x: [0, 1], y: [0, 1], radius: [20, 40], start: [0, 0], end: [1, 2], gap: [5, 12],
+      },
+    })
     const filter = IndexFilter.create({indices: [1]})
     const plot = figure({width: 300, height: 300, x_range: [-2, 3], y_range: [-2, 3], x_axis_type: null, y_axis_type: null})
     const arcs = plot.arc({field: "x"}, {field: "y"}, {field: "radius", units: "screen"},
@@ -211,8 +219,10 @@ describe("Attached labels", () => {
 
   for (const kind of ["wedge", "annular_wedge"] as const) {
     it(`places ${kind} labels on the outer arc with path orientation`, async () => {
-      const plot = figure({width: 300, height: 300, x_range: [-2, 2], y_range: [-2, 2],
-                           x_axis_type: null, y_axis_type: null})
+      const plot = figure({
+        width: 300, height: 300, x_range: [-2, 2], y_range: [-2, 2],
+        x_axis_type: null, y_axis_type: null,
+      })
       const common = {x: 0, y: 0, start_angle: 0, end_angle: PI/2, direction: "anticlock" as const}
       const renderer = kind == "wedge"
         ? plot.wedge({...common, radius: 1})
@@ -237,14 +247,18 @@ describe("Attached labels", () => {
   }
 
   it("uses source-row placement and orientation through patches, filtering and streaming", async () => {
-    const source = ColumnDataSource.create({data: {
-      x0: [0, 0, 0], y0: [0, 1, 2], x1: [1, 1, 1], y1: [1, 2, 3],
-      label: ["first", "second", "third"], fraction: [0.25, 1.25, null],
-      orientation: ["path", "screen", null],
-    }})
+    const source = ColumnDataSource.create({
+      data: {
+        x0: [0, 0, 0], y0: [0, 1, 2], x1: [1, 1, 1], y1: [1, 2, 3],
+        label: ["first", "second", "third"], fraction: [0.25, 1.25, null],
+        orientation: ["path", "screen", null],
+      },
+    })
     const filter = IndexFilter.create({indices: [0, 1, 2]})
-    const plot = figure({width: 300, height: 300, x_range: [-1, 2], y_range: [-1, 4],
-                         x_axis_type: null, y_axis_type: null})
+    const plot = figure({
+      width: 300, height: 300, x_range: [-1, 2], y_range: [-1, 4],
+      x_axis_type: null, y_axis_type: null,
+    })
     const segments = plot.segment({field: "x0"}, {field: "y0"}, {field: "x1"}, {field: "y1"},
       {source, view: IndexedSubset.create({filter})})
     segments.add_labels("label", {at: {field: "fraction"}, orientation: {field: "orientation"}})
@@ -272,8 +286,10 @@ describe("Attached labels", () => {
     expect(boxes[0].angle).to.be.equal(0)
     expect(boxes[1].angle).to.be.equal(upright_angle(resolve_anchor(glyph, 1, 0.5)!.angle!))
 
-    source.stream({x0: [0], y0: [3], x1: [1], y1: [4], label: ["fourth"],
-                   fraction: [0.5], orientation: ["path"]})
+    source.stream({
+      x0: [0], y0: [3], x1: [1], y1: [4], label: ["fourth"],
+      fraction: [0.5], orientation: ["path"],
+    })
     filter.indices = [1, 2, 3]
     await view.ready
     expect(render().map((box) => box.text)).to.be.equal(["second", "third", "fourth"])
@@ -282,8 +298,10 @@ describe("Attached labels", () => {
   for (const reversed of [false, true]) {
     it(`maps signed x/y data offsets at the anchor (reversed=${reversed})`, async () => {
       const range: [number, number] = reversed ? [10, 0] : [0, 10]
-      const plot = figure({width: 360, height: 240, x_range: range, y_range: range,
-                           x_axis_type: null, y_axis_type: null})
+      const plot = figure({
+        width: 360, height: 240, x_range: range, y_range: range,
+        x_axis_type: null, y_axis_type: null,
+      })
       const points = plot.scatter([2], [3])
       points.add_labels({value: "moved"}, {
         x_offset: {value: 1, units: "data"}, y_offset: {value: -2, units: "data"},
@@ -299,8 +317,10 @@ describe("Attached labels", () => {
   }
 
   it("maps mixed data and screen offsets on nonlinear scales", async () => {
-    const plot = figure({width: 320, height: 260, x_range: [1, 100], y_range: [1, 100],
-                         x_axis_type: "log", y_axis_type: "log"})
+    const plot = figure({
+      width: 320, height: 260, x_range: [1, 100], y_range: [1, 100],
+      x_axis_type: "log", y_axis_type: "log",
+    })
     const points = plot.scatter([10], [10])
     points.add_labels({value: "mixed"}, {
       x_offset: {value: 10, units: "data"}, y_offset: -6,
@@ -319,10 +339,12 @@ describe("Attached labels", () => {
 
   for (const reversed of [false, true]) {
     it(`keeps data normal offsets perpendicular locally with unequal scales (reversed=${reversed})`, async () => {
-      const plot = figure({width: 400, height: 220,
-                           x_range: reversed ? [10, 0] : [0, 10],
-                           y_range: reversed ? [10, 0] : [0, 10],
-                           x_axis_type: null, y_axis_type: null})
+      const plot = figure({
+        width: 400, height: 220,
+        x_range: reversed ? [10, 0] : [0, 10],
+        y_range: reversed ? [10, 0] : [0, 10],
+        x_axis_type: null, y_axis_type: null,
+      })
       const segments = plot.segment([2], [3], [5], [7])
       segments.add_labels({value: "normal"}, {at: 0.5, normal_offset: {value: 0.5, units: "data"}})
       using paint = restorable(sinon.stub(TextBox.prototype, "paint"))
@@ -344,8 +366,10 @@ describe("Attached labels", () => {
   }
 
   it("measures normal data offsets in data space on logarithmic scales", async () => {
-    const plot = figure({width: 360, height: 260, x_range: [1, 100], y_range: [1, 100],
-                         x_axis_type: "log", y_axis_type: "log"})
+    const plot = figure({
+      width: 360, height: 260, x_range: [1, 100], y_range: [1, 100],
+      x_axis_type: "log", y_axis_type: "log",
+    })
     const segments = plot.segment([5], [10], [20], [50])
     segments.add_labels({value: "normal"}, {at: 0.5, normal_offset: {value: 2, units: "data"}})
     using paint = restorable(sinon.stub(TextBox.prototype, "paint"))
@@ -386,12 +410,16 @@ describe("Attached labels", () => {
 
   it("reuses exact offscreen measurements beyond the former text-cache limit while panning", async () => {
     const count = 200_000
-    const source = ColumnDataSource.create({data: {
-      x: Array.from({length: count}, (_, i) => i + 1000),
-      y: Array(count).fill(5), label: Array.from({length: count}, (_, i) => `Row ${i}`),
-    }})
-    const plot = figure({width: 200, height: 200, x_range: [0, 10], y_range: [0, 10],
-                         x_axis_type: null, y_axis_type: null})
+    const source = ColumnDataSource.create({
+      data: {
+        x: Array.from({length: count}, (_, i) => i + 1000),
+        y: Array(count).fill(5), label: Array.from({length: count}, (_, i) => `Row ${i}`),
+      },
+    })
+    const plot = figure({
+      width: 200, height: 200, x_range: [0, 10], y_range: [0, 10],
+      x_axis_type: null, y_axis_type: null,
+    })
     plot.scatter({field: "x"}, {field: "y"}, {source}).add_labels("label")
     using measure = restorable(sinon.spy(TextBox, "text_reach"))
     const {view} = await display(plot)
@@ -413,8 +441,10 @@ describe("Attached labels", () => {
 
   it("invalidates row measurements for text, font, source and transform updates", async () => {
     const source = ColumnDataSource.create({data: {x: [-100], y: [5], label: ["Short"]}})
-    const plot = figure({width: 200, height: 200, x_range: [0, 10], y_range: [0, 10],
-                         x_axis_type: null, y_axis_type: null})
+    const plot = figure({
+      width: 200, height: 200, x_range: [0, 10], y_range: [0, 10],
+      x_axis_type: null, y_axis_type: null,
+    })
     const points = plot.scatter({field: "x"}, {field: "y"}, {source})
     const labels = points.add_labels("label")
     const {view} = await display(plot)
@@ -619,5 +649,51 @@ describe("Attached labels", () => {
     view.export("png")
     box = paint.firstCall.thisValue as TextBox
     expect(abs(hypot(box.position.sx - cx, box.position.sy - cy) - (base_r - 10)) < 1e-9).to.be.true
+  })
+
+  it("evaluates offset and visual expressions over view.indices", async () => {
+    const data_source = ColumnDataSource.create({
+      data: {
+        x: [5, 5, 5],
+        y: [2, 5, 8],
+        values: [10, 20, 30],
+        widths: [1, 2, 3],
+        labels: ["a", "b", "c"],
+      },
+    })
+    const filter = IndexFilter.create({indices: [0, 2]})
+    const plot = fig([300, 200], {
+      min_border: 0, x_axis_type: null, y_axis_type: null,
+      x_range: Range1d.create({start: 0, end: 10}),
+      y_range: Range1d.create({start: 0, end: 10}),
+    })
+    const points = plot.scatter({field: "x"}, {field: "y"}, {source: data_source, view: IndexedSubset.create({filter})})
+    points.add_labels("labels", {
+      at: "center",
+      x_offset: {expr: CumSum.create({field: "values"})},
+      text_outline_width: {expr: CumSum.create({field: "widths"})},
+    })
+    using paint = restorable(sinon.stub(TextBox.prototype, "paint"))
+    const {view} = await display(plot)
+    const render = () => {
+      paint.resetHistory()
+      view.export("png")
+      return paint.thisValues as TextBox[]
+    }
+
+    const base_x = view.frame.x_scale.compute(5)
+    const boxes = render()
+    expect(boxes.map((box) => box.text)).to.be.equal(["a", "c"])
+    expect(boxes[0].position.sx).to.be.similar(base_x + 10)
+    expect(boxes[1].position.sx).to.be.similar(base_x + 40)
+    expect(boxes.map((box) => box.outline_width)).to.be.equal([1, 4])
+
+    filter.indices = [1, 2]
+    await view.ready
+    const updated = render()
+    expect(updated.map((box) => box.text)).to.be.equal(["b", "c"])
+    expect(updated[0].position.sx).to.be.similar(base_x + 20)
+    expect(updated[1].position.sx).to.be.similar(base_x + 50)
+    expect(updated.map((box) => box.outline_width)).to.be.equal([2, 5])
   })
 })

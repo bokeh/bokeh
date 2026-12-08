@@ -177,7 +177,7 @@ export class Bezier extends Glyph {
   static {
     this.prototype.default_view = BezierView
 
-    this.define<Bezier.Props>(({}) => ({
+    this.define<Bezier.Props>({
       x0:  [ p.XCoordinateSpec, {field: "x0"} ],
       y0:  [ p.YCoordinateSpec, {field: "y0"} ],
       x1:  [ p.XCoordinateSpec, {field: "x1"} ],
@@ -186,7 +186,7 @@ export class Bezier extends Glyph {
       cy0: [ p.YCoordinateSpec, {field: "cy0"} ],
       cx1: [ p.XCoordinateSpec, {field: "cx1"} ],
       cy1: [ p.YCoordinateSpec, {field: "cy1"} ],
-    }))
+    })
     this.mixins<Bezier.Mixins>(LineVector)
     this.define<SupportsPathMarking>(SupportsPathMarking)
   }

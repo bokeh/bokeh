@@ -543,7 +543,7 @@ export class Text extends XYGlyph {
       ["background_", mixins.HatchVector],
     ])
 
-    this.define<Text.Props>(() => ({
+    this.define<Text.Props>({
       text: [ p.NullStringSpec, {field: "text"} ],
       angle: [ p.AngleSpec, 0 ],
       x_offset: [ p.NumberSpec, 0 ],
@@ -552,7 +552,7 @@ export class Text extends XYGlyph {
       padding: [ Padding, 0 ],
       border_radius: [ BorderRadius, 0 ],
       outline_shape: [ OutlineShapeSpec, "box" ],
-    }))
+    })
 
     this.override<Text.Props>({
       border_line_color: null,

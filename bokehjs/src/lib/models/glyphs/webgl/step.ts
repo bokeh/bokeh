@@ -29,9 +29,7 @@ export class StepGL extends SingleLineGL {
     if (indices.length != expected_full_length) {
       const main_show_array = main_show.get_sized_array(n)   // equal to npoints+1
 
-      if (this._show == null) {
-        this._show = new Uint8Buffer(this.regl_wrapper)
-      }
+      this._show ??= new Uint8Buffer(this.regl_wrapper)
       const show_array = this._show.get_sized_array(n)
       show_array.fill(0)
 
@@ -39,7 +37,7 @@ export class StepGL extends SingleLineGL {
       const idx_offset = pad_before != 0 ? 1 : 0
 
       if (indices.length > 1) {
-        for (let k = 0; k < indices.length; k++) {
+        for (let k = 0, n_k = indices.length; k < n_k; k++) {
           const i = indices[k]
           const inext = indices[k+1]
           const idx = i*(2+offset)+1 + idx_offset
@@ -76,9 +74,7 @@ export class StepGL extends SingleLineGL {
     const nstep_points = mode == "center" ? 3*npoints-2 : 2*npoints-1
     const total_points = nstep_points + (pad_before != 0 ? 1 : 0) + (pad_after != 0 ? 1 : 0)
 
-    if (this._points == null) {
-      this._points = new Float32Buffer(this.regl_wrapper)
-    }
+    this._points ??= new Float32Buffer(this.regl_wrapper)
     const points_array = this._points.get_sized_array((total_points+2)*2)
 
     // WebGL renderer needs just one of (x, y) coordinates of inserted step points
@@ -96,36 +92,40 @@ export class StepGL extends SingleLineGL {
     points_array[j++] = sy[0]
 
     for (let i = 0; i < npoints-1; i++) {
-      const next_finite = isFinite(sx[i+1] + sy[i+1])
+      const sx_i = sx[i]
+      const sy_i = sy[i]
+      const sx_next = sx[i+1]
+      const sy_next = sy[i+1]
+      const next_finite = isFinite(sx_next + sy_next)
       switch (mode) {
         case "before":
-          points_array[j++] = is_finite && next_finite ? sx[i] : NaN
-          points_array[j++] = sy[i+1]
-          points_array[j++] = next_finite ? sx[i+1] : NaN
-          points_array[j++] = sy[i+1]
+          points_array[j++] = is_finite && next_finite ? sx_i : NaN
+          points_array[j++] = sy_next
+          points_array[j++] = next_finite ? sx_next : NaN
+          points_array[j++] = sy_next
           break
         case "after":
-          points_array[j++] = is_finite && next_finite ? sx[i+1] : NaN
-          points_array[j++] = sy[i]
-          points_array[j++] = next_finite ? sx[i+1] : NaN
-          points_array[j++] = sy[i+1]
+          points_array[j++] = is_finite && next_finite ? sx_next : NaN
+          points_array[j++] = sy_i
+          points_array[j++] = next_finite ? sx_next : NaN
+          points_array[j++] = sy_next
           break
         case "center":
           if (is_finite && next_finite) {
-            const midx = (sx[i] + sx[i+1])/2
+            const midx = (sx_i + sx_next)/2
             points_array[j++] = midx
-            points_array[j++] = sy[i]
+            points_array[j++] = sy_i
             points_array[j++] = midx
-            points_array[j++] = sy[i+1]
-            points_array[j++] = sx[i+1]
-            points_array[j++] = sy[i+1]
+            points_array[j++] = sy_next
+            points_array[j++] = sx_next
+            points_array[j++] = sy_next
           } else {
-            points_array[j++] = is_finite ? sx[i] : NaN
-            points_array[j++] = sy[i]
+            points_array[j++] = is_finite ? sx_i : NaN
+            points_array[j++] = sy_i
             points_array[j++] = NaN
             points_array[j++] = NaN
-            points_array[j++] = next_finite ? sx[i+1] : NaN
-            points_array[j++] = sy[i+1]
+            points_array[j++] = next_finite ? sx_next : NaN
+            points_array[j++] = sy_next
           }
           break
         default:

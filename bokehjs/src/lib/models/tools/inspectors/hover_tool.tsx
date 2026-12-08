@@ -17,7 +17,7 @@ import {execute, execute_sync} from "core/util/callbacks"
 import {CustomJS} from "../../callbacks/customjs"
 import type {Formatters, Index} from "core/util/templating"
 import {replace_placeholders_html, get_value, tooltip_formatter, Skip} from "core/util/templating"
-import {isFunction, isArray, isNumber, isBoolean, isString, is_undefined} from "core/util/types"
+import {isFunction, isArray, isNumber, isBoolean, isString} from "core/util/types"
 import {tool_icon_hover} from "styles/icons.css"
 import * as hover_tool_css from "styles/hover_tool.css"
 import {Tooltip} from "../../ui/tooltip"
@@ -742,7 +742,7 @@ export class HoverToolView extends InspectToolView {
     }
 
     const tooltip = this.ttmodels.get(renderer)
-    if (is_undefined(tooltip)) {
+    if (tooltip == null) {
       return
     }
 
@@ -785,8 +785,8 @@ export class HoverToolView extends InspectToolView {
 
     const rows = []
     for (const [label, value] of tooltips) {
-      const swatch_match = value.match(SWATCH_RE)
-      const color_match = value.match(COLOR_RE)
+      const swatch_match = SWATCH_RE.exec(value)
+      const color_match = COLOR_RE.exec(value)
 
       const value_el = (() => {
         if (swatch_match == null && color_match == null) {
@@ -905,7 +905,7 @@ export class HoverTool extends InspectTool {
   static {
     this.prototype.default_view = HoverToolView
 
-    this.define<HoverTool.Props>(({Any, Bool, Int, Str, Positive, List, Tuple, Dict, Or, Ref, Func, Auto, Nullable}) => ({
+    this.define<HoverTool.Props>(({Any, Auto, Bool, Dict, Func, Int, List, Nullable, Or, Positive, Ref, Str, Tuple}) => ({
       tooltips: [ Nullable(Or(Ref(DOMElement), Str, List(Tuple(Str, Str)), Func<[IndexedDataSource, TooltipVars], HTMLElement>())), [
         ["index",         "$index"    ],
         ["data (x, y)",   "($x, $y)"  ],

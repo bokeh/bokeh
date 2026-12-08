@@ -54,7 +54,7 @@ export abstract class BaseNumericalSlider extends AbstractSlider<number> {
   protected abstract _enforce_bounds(): void
 
   static {
-    this.define<BaseNumericalSlider.Props>(({Float, Str, Or, Ref, Nullable}) => {
+    this.define<BaseNumericalSlider.Props>(({Float, Nullable, Or, Ref, Str}) => {
       return {
         start:  [ Float, p.unset ],
         end:    [ Float, p.unset ],

@@ -19,13 +19,15 @@ function pixel(layer: CanvasLayer, sx: number, sy: number): number[] {
 }
 
 function contours(output_backend: OutputBackend = "canvas") {
-  const source = ColumnDataSource.create({data: {
-    xs: [[10, 0], [10, 0], [10, 8, NaN, 2, 0]],
-    ys: [[2, 2], [4, 4], [6, 6, NaN, 6, 6]],
-    levels: [1.234, 4.567, 8.901],
-    names: ["low", "middle", "high"],
-    positions: [[0.5], [0.5], [0.25, 0.75]],
-  }})
+  const source = ColumnDataSource.create({
+    data: {
+      xs: [[10, 0], [10, 0], [10, 8, NaN, 2, 0]],
+      ys: [[2, 2], [4, 4], [6, 6, NaN, 6, 6]],
+      levels: [1.234, 4.567, 8.901],
+      names: ["low", "middle", "high"],
+      positions: [[0.5], [0.5], [0.25, 0.75]],
+    },
+  })
   const line = GlyphRenderer.create({
     glyph: MultiLine.create({line_color: "red", line_width: 4}),
     selection_glyph: MultiLine.create({line_color: "red", line_alpha: 0.6, line_width: 4}),

@@ -160,8 +160,6 @@ export class XYPlotView extends PlotView {
   }
 
   protected override _capture_initial_ranges(): void {
-    if (this._initial_state.range == null) {
-      this._initial_state.range = this._range_manager.compute_initial() ?? undefined
-    }
+    this._initial_state.range ??= this._range_manager.compute_initial() ?? undefined
   }
 }

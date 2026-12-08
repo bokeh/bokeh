@@ -509,15 +509,21 @@ export class Grid<T extends Layoutable = Layoutable> extends Layoutable {
     const {row_heights, col_widths, size_hints} = this._measure_grid(outer)
 
     const rows = this._state.rows.map((row, r): RowSpec & {top: number, height: number, bottom: number} => {
-      return {...row, top: 0, height: row_heights[r], get bottom() {
-        return this.top + this.height
-      }}
+      return {
+        ...row, top: 0, height: row_heights[r],
+        get bottom() {
+          return this.top + this.height
+        },
+      }
     })
 
     const cols = this._state.cols.map((col, c): ColSpec & {left: number, width: number, right: number} => {
-      return {...col, left: 0, width: col_widths[c], get right() {
-        return this.left + this.width
-      }}
+      return {
+        ...col, left: 0, width: col_widths[c],
+        get right() {
+          return this.left + this.width
+        },
+      }
     })
 
     const items = size_hints.map((_, item) => {

@@ -235,7 +235,7 @@ function is_embed_target(target: unknown): target is EmbedTarget {
 }
 
 function is_jquery_target(target: unknown): target is Jq {
-  return typeof $ == "function" && $.prototype != null && target instanceof $
+  return typeof $ === "function" && $.prototype != null && target instanceof $
 }
 
 function is_mount_target(target: MountTargets): target is MountTarget {

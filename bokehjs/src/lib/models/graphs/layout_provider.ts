@@ -31,9 +31,10 @@ export abstract class LayoutProvider extends Model {
       return columns as [Arrayable<number>, Arrayable<number>, Arrayable<number>, Arrayable<number>]
     }
     const controls = [[], [], [], []] as number[][]
-    for (let i = 0; i < xs.length; i++) {
-      const x0 = xs[i][0], x1 = xs[i][xs[i].length - 1]
-      const y0 = ys[i][0], y1 = ys[i][ys[i].length - 1]
+    for (let i = 0, n = xs.length; i < n; i++) {
+      const xs_i = xs[i], ys_i = ys[i]
+      const x0 = xs_i[0], x1 = xs_i[xs_i.length - 1]
+      const y0 = ys_i[0], y1 = ys_i[ys_i.length - 1]
       controls[0].push(x0 + (x1 - x0)/3)
       controls[1].push(y0 + (y1 - y0)/3)
       controls[2].push(x0 + 2*(x1 - x0)/3)

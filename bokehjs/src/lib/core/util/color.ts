@@ -113,7 +113,7 @@ let _css4_normalize: ((color: string) => string | null) | null = null
 
 function css4_normalize(color: string): string | null {
   if (_css4_normalize == null) {
-    if (typeof document == "undefined") {
+    if (typeof document === "undefined") {
       return null
     }
 

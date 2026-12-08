@@ -50,8 +50,10 @@ describe("Coordinate mappings", () => {
   })
 
   it("uses named extra ranges and fresh frame scales in explicit Cartesian figures", async () => {
-    const p = figure({coordinate_system: CartesianMapping.create(), x_range: [0, 10], y_range: [0, 10],
-                      extra_y_ranges: {foo: Range1d.create({start: 0, end: 100})}, width: 300, height: 300, tools: []})
+    const p = figure({
+      coordinate_system: CartesianMapping.create(), x_range: [0, 10], y_range: [0, 10],
+      extra_y_ranges: {foo: Range1d.create({start: 0, end: 100})}, width: 300, height: 300, tools: [],
+    })
     const r = p.scatter([5], [50], {y_range_name: "foo"})
     const {view} = await display(p)
     const rv = view.owner.get_one(r)
@@ -78,15 +80,19 @@ describe("Coordinate mappings", () => {
 
   it("rejects an embedding as the root coordinate system through property validation", () => {
     const p = figure({tools: []})
-    const coordinates = CoordinateMapping.create({x_target: Range1d.create({start: 0, end: 1}),
-                                                  y_target: Range1d.create({start: 0, end: 1})})
+    const coordinates = CoordinateMapping.create({
+      x_target: Range1d.create({start: 0, end: 1}),
+      y_target: Range1d.create({start: 0, end: 1}),
+    })
     expect(() => p.setv({coordinate_system: coordinates})).to.throw(Error)
   })
 
   it("updates Cartesian subplot target scales without reloading glyph data", async () => {
     const p = figure({x_range: [0, 10], y_range: [0, 10], tools: []})
-    const sub = p.subplot({x_source: Range1d.create({start: 0, end: 1}), y_source: Range1d.create({start: 0, end: 1}),
-                           x_target: p.x_range, y_target: p.y_range})
+    const sub = p.subplot({
+      x_source: Range1d.create({start: 0, end: 1}), y_source: Range1d.create({start: 0, end: 1}),
+      x_target: p.x_range, y_target: p.y_range,
+    })
     const renderer = sub.scatter([0.5], [0.5])
     const {view} = await display(p)
     const rv = view.owner.get_one(renderer)
@@ -117,8 +123,10 @@ describe("Coordinate mappings", () => {
     expect([...transform.v_compute(source).x]).to.be.similar([-2, -2])
     expect([...transform.v_compute(source).y]).to.be.similar([0, 0])
     const p = figure({x_range: [0, 1], y_range: [0, 1], tools: []})
-    const sub = p.subplot({x_source: Range1d.create({start: -3, end: 3}), y_source: Range1d.create({start: -3, end: 3}),
-                           x_target: Range1d.create({start: 0, end: 1}), y_target: Range1d.create({start: 0, end: 1})})
+    const sub = p.subplot({
+      x_source: Range1d.create({start: -3, end: 3}), y_source: Range1d.create({start: -3, end: 3}),
+      x_target: Range1d.create({start: 0, end: 1}), y_target: Range1d.create({start: 0, end: 1}),
+    })
     const r = sub.scatter({x: {expr: transform.x}, y: {expr: transform.y}, source})
     const {view} = await display(p)
     const rv = view.owner.get_one(r)
@@ -142,8 +150,10 @@ describe("Coordinate mappings", () => {
 
   it("invalidates cached coordinates when a subplot scale or source changes", async () => {
     const p = figure({x_range: [0, 1], y_range: [0, 1], tools: []})
-    const sub = p.subplot({x_source: Range1d.create({start: 1, end: 100}), y_source: Range1d.create({start: 0, end: 1}),
-                           x_target: p.x_range, y_target: p.y_range})
+    const sub = p.subplot({
+      x_source: Range1d.create({start: 1, end: 100}), y_source: Range1d.create({start: 0, end: 1}),
+      x_target: p.x_range, y_target: p.y_range,
+    })
     const r = sub.scatter([10], [0.5])
     const {view} = await display(p)
     const rv = view.owner.get_one(r)

@@ -75,11 +75,16 @@ describe("HoverTool", () => {
     it("should preview large arrays while preserving full filter and formatter values", async () => {
       const values = new Float64NDArray(Array.from({length: 2000}, (_, i) => i), [2, 1000])
       const source = ColumnDataSource.create({data: {x: [0, 1], y: [0, 1], values}})
-      const hover = HoverTool.create({tooltips: [["values", "@values"]], filters: {"@values": (_, {value, row}) => {
-        expect((value as number[]).length).to.be.equal(1000)
-        expect((row.values as number[])[999]).to.be.equal(1999)
-        return true
-      }}})
+      const hover = HoverTool.create({
+        tooltips: [["values", "@values"]],
+        filters: {
+          "@values": (_, {value, row}) => {
+            expect((value as number[]).length).to.be.equal(1000)
+            expect((row.values as number[])[999]).to.be.equal(1999)
+            return true
+          },
+        },
+      })
       const p = fig([200, 200], {tools: [hover]})
       p.scatter({x: {field: "x"}, y: {field: "y"}, source})
       const {view} = await display(p)
@@ -114,12 +119,14 @@ describe("HoverTool", () => {
       const hover = HoverTool.create({
         tooltips: [["preview", "@values"], ["full", "@values{custom}"]],
         formatters: {"@values": formatter},
-        filters: {"@values": (_, {value, row, vars}) => {
-          const expected = Array.from({length: 3}, (_, i) => Array.from({length: 6}, (_, j) => Number(vars.index)*18 + i*6 + j))
-          expect(value).to.be.equal(expected)
-          expect(row.values).to.be.equal(expected)
-          return true
-        }},
+        filters: {
+          "@values": (_, {value, row, vars}) => {
+            const expected = Array.from({length: 3}, (_, i) => Array.from({length: 6}, (_, j) => Number(vars.index)*18 + i*6 + j))
+            expect(value).to.be.equal(expected)
+            expect(row.values).to.be.equal(expected)
+            return true
+          },
+        },
       })
       const p = fig([200, 200], {tools: [hover]})
       p.scatter({x: {field: "x"}, y: {field: "y"}, source})
@@ -143,10 +150,13 @@ describe("HoverTool", () => {
 
     it("should preview arrays in DOM hover templates without truncating formatter inputs", async () => {
       const source = ColumnDataSource.create({data: {x: [0], y: [0], values: [Array.from({length: 1000}, (_, i) => i)]}})
-      const ref = ValueRef.create({field: "values", filter: (_, {value}) => {
-        expect((value as number[]).length).to.be.equal(1000)
-        return true
-      }})
+      const ref = ValueRef.create({
+        field: "values",
+        filter: (_, {value}) => {
+          expect((value as number[]).length).to.be.equal(1000)
+          return true
+        },
+      })
       const hover = HoverTool.create({tooltips: Template.create({children: [ref]})})
       const p = fig([200, 200], {tools: [hover]})
       p.scatter({x: {field: "x"}, y: {field: "y"}, source})
@@ -182,20 +192,26 @@ describe("HoverTool", () => {
       expect(outer_dom(el).querySelector(".bk-tooltip-row-value")?.textContent.trim()).to.be.equal("0,2,3")
       expect(Array.from(values)).to.be.equal([0, 1, 2, 0, 2, 3])
 
-      hover.filters = {"@values": (_, {value, row}) => {
-        expect(value).to.be.equal([0, 2, 3])
-        expect(row.values).to.be.equal(value)
-        return true
-      }}
+      hover.filters = {
+        "@values": (_, {value, row}) => {
+          expect(value).to.be.equal([0, 2, 3])
+          expect(row.values).to.be.equal(value)
+          return true
+        },
+      }
       await hv.ready
       hv._move_exit()
       await hover_actions.hover(xy(1, 1))
       expect(hv._current_entries.map(({vars}) => vars.index)).to.be.equal([1])
 
-      hover.filters = {"@values": CustomJS.create({code: `
+      hover.filters = {
+        "@values": CustomJS.create({
+          code: `
         export default (args, tool, {value, row}) =>
           Array.isArray(row.values) && JSON.stringify(row.values) == JSON.stringify(value)
-      `})}
+      `,
+        }),
+      }
       await hv.ready
       hv._move_exit()
       await hover_actions.hover(xy(1, 1))

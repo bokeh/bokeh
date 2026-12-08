@@ -82,7 +82,7 @@ export function map_one_level(
 ): L1MappingSpec {
   const mapping: L1Mapping = new Map()
 
-  for (let i = 0; i < factors.length; i++) {
+  for (let i = 0, n = factors.length; i < n; i++) {
     const factor = factors[i]
     if (mapping.has(factor)) {
       throw new Error(`duplicate factor or subfactor: ${factor}`)

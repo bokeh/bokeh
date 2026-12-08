@@ -117,6 +117,38 @@ describe("core/util/array module", () => {
     expect(input).to.be.equal([2, 1])
   })
 
+  it("sort() should sort in place in natural order", () => {
+    const numbers = [10, 9, 1, 100]
+    array.sort(numbers)
+    expect(numbers).to.be.equal([1, 9, 10, 100])
+
+    const strings = ["b", "c", "a", "B"]
+    array.sort(strings)
+    expect(strings).to.be.equal(["B", "a", "b", "c"])
+
+    const typed = new Float64Array([10, NaN, 9, -1])
+    array.sort(typed)
+    expect(typed).to.be.equal(new Float64Array([-1, 9, 10, NaN]))
+  })
+
+  it("sort_by() should return a copy stably sorted by keys in natural order", () => {
+    expect(array.sort_by([], (x: number) => x)).to.be.equal([])
+    expect(array.sort_by([10, 9, 1, 100], (x) => x)).to.be.equal([1, 9, 10, 100])
+    expect(array.sort_by(["b", "c", "a"], (x) => x)).to.be.equal(["a", "b", "c"])
+    expect(array.sort_by([{k: 2, v: "a"}, {k: 1, v: "b"}, {k: 2, v: "c"}], ({k}) => k))
+      .to.be.equal([{k: 1, v: "b"}, {k: 2, v: "a"}, {k: 2, v: "c"}])
+    expect(array.sort_by(new Float32Array([3, 10, 2]), (x) => x)).to.be.equal([2, 3, 10])
+    expect(array.sort_by(new Set(["bb", "a", "ccc"]), (x) => -x.length)).to.be.equal(["ccc", "bb", "a"])
+
+    let calls = 0
+    array.sort_by([3, 1, 2], (x) => (calls++, x))
+    expect(calls).to.be.equal(3)
+
+    const input = [2, 1]
+    expect(array.sort_by(input, (x) => x)).to.be.equal([1, 2])
+    expect(input).to.be.equal([2, 1])
+  })
+
   it("uniq should return only the uniq values of an array", () => {
     expect(array.uniq([0, 1, 2])).to.be.equal([0, 1, 2])
     expect(array.uniq([0, 1, 2, 1, 2])).to.be.equal([0, 1, 2])
@@ -259,6 +291,9 @@ describe("core/util/array module", () => {
     expect(array.argsort([1, 2, 3, 4])).to.be.equal([0, 1, 2, 3])
     expect(array.argsort([4, 3, 2, 1])).to.be.equal([3, 2, 1, 0])
     expect(array.argsort([2, 4, 1, 3])).to.be.equal([2, 0, 3, 1])
+    expect(array.argsort([2, 1, 2, 1])).to.be.equal([1, 3, 0, 2])
+    expect(array.argsort(["b", "c", "a"])).to.be.equal([2, 0, 1])
+    expect(array.argsort(new Float64Array([10, 9, 100]))).to.be.equal([1, 0, 2])
   })
 
   it("should support resize() function", () => {

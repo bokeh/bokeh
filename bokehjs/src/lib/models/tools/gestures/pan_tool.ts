@@ -171,9 +171,9 @@ export class PanTool extends GestureTool {
   static {
     this.prototype.default_view = PanToolView
 
-    this.define<PanTool.Props>(() => ({
+    this.define<PanTool.Props>({
       dimensions: [ Dimensions, "both" ],
-    }))
+    })
 
   }
 

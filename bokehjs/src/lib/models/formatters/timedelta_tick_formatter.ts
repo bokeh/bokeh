@@ -2,7 +2,7 @@ import {ContextWhich, Location, TimedeltaResolutionType} from "core/enums"
 import type * as p from "core/properties"
 import {assert} from "core/util/assert"
 import {sprintf} from "core/util/templating"
-import {isString, isArray, isBoolean, is_undefined} from "core/util/types"
+import {isString, isArray, isBoolean} from "core/util/types"
 import type {Arrayable} from "core/types"
 import {TickFormatter} from "models/formatters/tick_formatter"
 import {ONE_DAY, ONE_HOUR, ONE_MICRO, ONE_MILLI, ONE_MINUTE, ONE_NANO, ONE_SECOND} from "models/tickers/util"
@@ -114,11 +114,11 @@ export function _ns(t: number, factor_next: number | null): string {
 }
 
 function _str_tick_value(v: number, factor_next: number | null) {
-  return factor_next !== null? sprintf(`%0${`${factor_next-1}`.length}d`, v) : String(v)
+  return factor_next != null ? sprintf(`%0${`${factor_next-1}`.length}d`, v) : String(v)
 }
 
 function _calc_tick_value(t: number, factor_transform: number, factor_next: number | null) {
-  if (factor_next !== null) {
+  if (factor_next != null) {
     return _time_since_last_next(t, factor_transform, factor_next)
   } else {
     return _time_total(t, factor_transform)
@@ -175,7 +175,7 @@ export class TimedeltaTickFormatter extends TickFormatter {
   declare properties: TimedeltaTickFormatter.Props
 
   static {
-    this.define<TimedeltaTickFormatter.Props>(({Bool, Nullable, Or, Ref, Str, Arrayable}) => ({
+    this.define<TimedeltaTickFormatter.Props>(({Arrayable, Bool, Nullable, Or, Ref, Str}) => ({
       nanoseconds: [ Str, "%NSns" ],
       microseconds: [ Str, "%USus" ],
       milliseconds: [ Str, "%MSms" ],
@@ -200,7 +200,7 @@ export class TimedeltaTickFormatter extends TickFormatter {
 
     const span = abs(ticks[ticks.length-1] - ticks[0])/1000.0
     const r = span / (ticks.length - 1)
-    const resolution = is_undefined(_resolution) ? _get_resolution(r, span) : _resolution
+    const resolution = _resolution ?? _get_resolution(r, span)
 
     let base_labels: string[] = []
     for (const tick of ticks) {
@@ -251,7 +251,7 @@ export class TimedeltaTickFormatter extends TickFormatter {
 
     const which = this.context_which
     const N = context_labels.length
-    for (let i=0; i<context_labels.length; i++) {
+    for (let i=0, n = context_labels.length; i<n; i++) {
       if ((which == "start" && i != 0) ||
         (which == "end" && i != N-1) ||
         (which == "center" && i != floor(N/2))) {
@@ -269,7 +269,7 @@ export class TimedeltaTickFormatter extends TickFormatter {
       return base_labels
     }
 
-    for (let i=0; i<base_labels.length; i++) {
+    for (let i=0, n = base_labels.length; i<n; i++) {
       const label = base_labels[i]
       const context = context_labels[i]
 
@@ -296,7 +296,7 @@ export class TimedeltaTickFormatter extends TickFormatter {
 
     const labels_h: string[] = [labels[0]]
     let index_first_entry = 0
-    for (let i=1; i<labels.length; i++) {
+    for (let i=1, n = labels.length; i<n; i++) {
       if (labels[index_first_entry] == labels[i]) {
         labels_h.push("")
       } else {

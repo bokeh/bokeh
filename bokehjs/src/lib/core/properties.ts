@@ -2,7 +2,7 @@ import {Signal0} from "./signaling"
 import {logger} from "./logging"
 import type {HasProps} from "./has_props"
 import * as enums from "./enums"
-import type {Arrayable, IntArray, FloatArray, TypedArray, uint32, Dict} from "./types"
+import type {Arrayable, IntArray, FloatArray, TypedArray, uint32, Dict, Indices} from "./types"
 import {RGBAArray, ColorArray} from "./types"
 import type * as types from "./types"
 import {includes, repeat} from "./util/array"
@@ -41,11 +41,13 @@ function valueToString(value: any): string {
   }
 }
 
-export function isSpec(obj: any): boolean {
-  return isPlainObject(obj) &&
-          ((obj.value === undefined ? 0 : 1) +
-           (obj.field === undefined ? 0 : 1) +
-           (obj.expr  === undefined ? 0 : 1) == 1) // garbage JS XOR
+export function isSpec(obj: unknown): boolean {
+  if (!isPlainObject(obj)) {
+    return false
+  }
+  // exactly one of `value`, `field` and `expr` must be defined
+  const {value, field, expr} = obj
+  return [value, field, expr].filter((item) => item !== undefined).length == 1
 }
 
 export interface Theme {
@@ -253,9 +255,7 @@ export abstract class Property<T = unknown> {
   private _signal: VSignal<T> | null = null
   get signal(): VSignal<T> {
     if (this._value !== unset) {
-      if (this._signal == null) {
-        this._signal = vsignal(this._value, {name: this.attr})
-      }
+      this._signal ??= vsignal(this._value, {name: this.attr})
       return this._signal
     } else {
       throw new UnsetValueError(`${this} is unset`)
@@ -423,7 +423,7 @@ export abstract class ScalarSpec<T, S extends Scalar<T> = Scalar<T>> extends Pro
     return new UniformScalar(value, n)
   }
 
-  uniform(source: IndexedDataSource): UniformScalar<T/*T_out!!!*/> {
+  uniform(source: IndexedDataSource, _indices?: Indices): UniformScalar<T/*T_out!!!*/> {
     const obj = this.get_value()
     const n = source.get_length() ?? 1
     if (isExpr(obj)) {
@@ -542,7 +542,7 @@ export abstract class VectorSpec<T, V extends Vector<T> = Vector<T>> extends Pro
     return new UniformVector(values)
   }
 
-  uniform(source: IndexedDataSource): Uniform<T/*T_out!!!*/> {
+  uniform(source: IndexedDataSource, indices?: Indices): Uniform<T/*T_out!!!*/> {
     const obj = this.get_value()
     const n = source.get_length() ?? 1
     if (isField(obj)) {
@@ -565,7 +565,7 @@ export abstract class VectorSpec<T, V extends Vector<T> = Vector<T>> extends Pro
       }
     } else if (isExpr(obj)) {
       const {expr, transform} = obj
-      let array = (expr as VectorExpression<T>).v_compute(source)
+      let array = (expr as VectorExpression<T>).v_compute(source, indices)
       if (transform != null) {
         array = transform.v_compute(array)
       }
@@ -584,7 +584,7 @@ export abstract class VectorSpec<T, V extends Vector<T> = Vector<T>> extends Pro
     }
   }
 
-  protected _array(source: IndexedDataSource): Arrayable<unknown> {
+  protected _array(source: IndexedDataSource, indices?: Indices): Arrayable<unknown> {
     let array: Arrayable
 
     const length = source.get_length() ?? 1
@@ -608,7 +608,7 @@ export abstract class VectorSpec<T, V extends Vector<T> = Vector<T>> extends Pro
       }
     } else if (isExpr(obj)) {
       const {expr} = obj
-      array = this.normalize((expr as VectorExpression<T>).v_compute(source))
+      array = this.normalize((expr as VectorExpression<T>).v_compute(source, indices))
     } else {
       const value = this.normalize([obj.value])[0]
       if (isNumber(value)) {
@@ -698,7 +698,7 @@ export function convert_date_strings(array: Arrayable<unknown>, depth: number): 
   }
 
   let result: Arrayable<unknown> | null = null
-  for (let i = 0; i < array.length; i++) {
+  for (let i = 0, n = array.length; i < n; i++) {
     const value = array[i]
     const converted = depth > 0
       ? isArrayable(value) ? convert_date_strings(value, depth - 1) : value
@@ -714,8 +714,8 @@ export function convert_date_strings(array: Arrayable<unknown>, depth: number): 
 export abstract class BaseCoordinateSpec<T> extends DataSpec<T> {
   abstract get dimension(): "x" | "y"
 
-  override array(source: IndexedDataSource, materialize_dates = false): Arrayable<unknown> {
-    let array = this._array(source)
+  override array(source: IndexedDataSource, materialize_dates = false, indices?: Indices): Arrayable<unknown> {
+    let array = this._array(source, indices)
     const {transform} = this.get_value()
     const materialize_dates_before = (transform as {materialize_dates_before?: boolean} | undefined)?.materialize_dates_before ?? false
     if (materialize_dates && materialize_dates_before) {

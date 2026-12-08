@@ -15,11 +15,13 @@ describe("Line path_markings", () => {
       [[0, 90, NaN, 95, 100], [0, 1]],
     ]) {
       it(`should select the ${placement} head with its actual path segment for x=${x}`, async () => {
-        const glyph = Line.create({path_markings: [
+        const glyph = Line.create({
+          path_markings: [
           isNumber(placement)
             ? PathPlacement.create({positions: [placement], marking: NormalHead.create({size: 12})})
             : PathPlacement.create({positions: placement, marking: NormalHead.create({size: 12})}),
-        ]})
+          ],
+        })
         const view = await create_glyph_view(glyph, {x, y: x.map(value => isFinite(value) ? 50 : NaN)})
         const {renderer} = view
         const selected_marking = [...renderer.selection_glyph.path_markings.values()][0].marking
@@ -47,9 +49,12 @@ describe("Line path_markings", () => {
 
   for (const placement of ["start", "end"] as const) {
     it(`should hit visible heads and trimmed shafts without losing Line selection indices at ${placement}`, async () => {
-      const glyph = Line.create({x: {field: "x"}, y: {field: "y"}, path_markings: [
-        PathPlacement.create({positions: placement, inset: 20, marking: NormalHead.create({size: 12})}),
-      ]})
+      const glyph = Line.create({
+        x: {field: "x"}, y: {field: "y"},
+        path_markings: [
+          PathPlacement.create({positions: placement, inset: 20, marking: NormalHead.create({size: 12})}),
+        ],
+      })
       const view = await create_glyph_view(glyph, {x: [0, 50, 100], y: [50, 50, 50]})
       const sx = placement == "end" ? view.sx[2] : view.sx[0], sy = view.sy[2]
       const sign = placement == "end" ? -1 : 1

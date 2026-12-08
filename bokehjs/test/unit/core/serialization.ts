@@ -95,7 +95,8 @@ describe("core/serialization module", () => {
       const val0 = {}
       expect(to_serializable(val0)).to.be.equal({
         rep: {type: "map"},
-        json: '{"type":"map"}'},
+        json: '{"type":"map"}',
+      },
       )
       /*
       expect(to_serializable(val0)).to.be.equal({rep: {}, json: "{}"})
@@ -117,7 +118,8 @@ describe("core/serialization module", () => {
       const val0 = Object.create(null)
       expect(to_serializable(val0)).to.be.equal({
         rep: {type: "map"},
-        json: '{"type":"map"}'},
+        json: '{"type":"map"}',
+      },
       )
       const val1 = Object.create(null)
       val1.key0 = 0
@@ -132,7 +134,8 @@ describe("core/serialization module", () => {
       const val0 = new Map<number, string>()
       expect(to_serializable(val0)).to.be.equal({
         rep: {type: "map"},
-        json: '{"type":"map"}'},
+        json: '{"type":"map"}',
+      },
       )
       const val1 = new Map([[1.1, "a"], [2.2, "b"]])
       expect(to_serializable(val1)).to.be.equal({
@@ -145,7 +148,8 @@ describe("core/serialization module", () => {
       const val0 = new Set<number>()
       expect(to_serializable(val0)).to.be.equal({
         rep: {type: "set"},
-        json: '{"type":"set"}'},
+        json: '{"type":"set"}',
+      },
       )
       const val1 = new Set([1.1, 2.2, 3.3])
       expect(to_serializable(val1)).to.be.equal({

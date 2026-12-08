@@ -386,7 +386,7 @@ export class FileInput extends InputWidget {
   static {
     this.prototype.default_view = FileInputView
 
-    this.define<FileInput.Props>(({Bool, Str, List, Or}) => ({
+    this.define<FileInput.Props>(({Bool, List, Or, Str}) => ({
       value:     [ Or(Str, List(Str)), p.unset, {readonly: true} ],
       mime_type: [ Or(Str, List(Str)), p.unset, {readonly: true} ],
       filename:  [ Or(Str, List(Str)), p.unset, {readonly: true} ],

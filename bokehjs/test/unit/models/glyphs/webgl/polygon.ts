@@ -22,7 +22,7 @@ describe("polygon topology helpers", () => {
     function directed_edges(cycles: number[][]): [string, number][] {
       const edges = new Map<string, number>()
       for (const cycle of cycles) {
-        for (let i = 0; i < cycle.length; i++) {
+        for (let i = 0, n = cycle.length; i < n; i++) {
           const a = cycle[i], b = cycle[(i + 1) % cycle.length]
           const key = a < b ? `${a}:${b}` : `${b}:${a}`
           const direction = a < b ? 1 : -1
@@ -108,7 +108,7 @@ describe("polygon topology helpers", () => {
 function area(geometries: SkirtGeometry[]): number {
   let area = 0
   for (const {positions, indices} of geometries) {
-    for (let i = 0; i < indices.length; i += 3) {
+    for (let i = 0, n = indices.length; i < n; i += 3) {
       const a = 2*indices[i], b = 2*indices[i + 1], c = 2*indices[i + 2]
       area += abs((positions[b] - positions[a])*(positions[c + 1] - positions[a + 1]) -
                       (positions[c] - positions[a])*(positions[b + 1] - positions[a + 1])) / 2
@@ -119,7 +119,7 @@ function area(geometries: SkirtGeometry[]): number {
 
 function covers(geometries: SkirtGeometry[], x: number, y: number): boolean {
   for (const {positions, indices} of geometries) {
-    for (let i = 0; i < indices.length; i += 3) {
+    for (let i = 0, n = indices.length; i < n; i += 3) {
       const a = 2*indices[i], b = 2*indices[i + 1], c = 2*indices[i + 2]
       const ax = positions[a], ay = positions[a + 1]
       const bx = positions[b], by = positions[b + 1]
@@ -201,7 +201,7 @@ describe("PolygonTopology", () => {
   it("should preserve the fill when subdividing long self-intersecting contours", () => {
     const corners = [[0, 0], [200, 200], [0, 200], [200, 0]]
     const ring: number[] = []
-    for (let i = 0; i < corners.length; i++) {
+    for (let i = 0, n = corners.length; i < n; i++) {
       const [x0, y0] = corners[i]
       const [x1, y1] = corners[(i + 1) % corners.length]
       for (let j = 0; j < 100; j++) {
@@ -294,7 +294,7 @@ describe("PolygonTopology", () => {
     const x = 6.044331181328744, y = 2.7202809555456042
     let count = 0
     for (const geometry of geometries) {
-      for (let i = 0; i < geometry.indices.length; i += 3) {
+      for (let i = 0, n = geometry.indices.length; i < n; i += 3) {
         const triangle = {...geometry, indices: geometry.indices.slice(i, i + 3)}
         count += covers([triangle], x, y) ? 1 : 0
       }
@@ -315,7 +315,7 @@ describe("PolygonTopology", () => {
     expect(vertices.length).to.be.equal(boundaries.reduce((count, ring) => count + ring.length, 0))
     expect(new Set(vertices).size).to.be.below(vertices.length)
     expect(preserve_vertices).to.be.equal(true)
-    for (let i = 0; i < antialiased.length; i++) {
+    for (let i = 0, n = antialiased.length; i < n; i++) {
       const geometry = antialiased[i]
       const fill_vertices = geometry.edge_distance.findIndex((v) => v == 0)
       expect(fill_vertices).to.be.equal(vertices.length)
@@ -386,7 +386,7 @@ describe("PolygonTopology", () => {
     }
     const vertices = Array.from({length: 3}, (_, i): Point =>
       [200*cos(PI/2 + i*2*PI/3), 200*sin(PI/2 + i*2*PI/3)])
-    for (let i = 0; i < vertices.length; i++) {
+    for (let i = 0, n = vertices.length; i < n; i++) {
       koch(vertices[i], vertices[(i + 1) % vertices.length], 5)
     }
     const ring = points.flatMap(([x, y]) => [fround(260 + x), fround(260 - y)])

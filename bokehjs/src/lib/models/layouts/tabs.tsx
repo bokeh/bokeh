@@ -401,7 +401,7 @@ export class Tabs extends LayoutDOM {
   static {
     this.prototype.default_view = TabsView
 
-    this.define<Tabs.Props>(({Int, List, Ref, Bool}) => ({
+    this.define<Tabs.Props>(({Bool, Int, List, Ref}) => ({
       tabs:          [ List(Ref(TabPanel)), [] ],
       tabs_location: [ Location, "above" ],
       active:        [ Int, 0 ],

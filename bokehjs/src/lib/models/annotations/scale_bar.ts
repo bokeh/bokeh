@@ -682,7 +682,7 @@ export class ScaleBar extends Annotation {
       ["title_",      mixins.Text],
     ])
 
-    this.define<ScaleBar.Props>(({NonNegative, Float, Str, Ref, Or, Auto}) => ({
+    this.define<ScaleBar.Props>(({Auto, Float, NonNegative, Or, Ref, Str}) => ({
       anchor:           [ AutoAnchor, "auto" ],
       bar_length:       [ NonNegative(Float), 0.2 ],
       bar_length_units: [ LengthUnits, "screen" ],

@@ -147,7 +147,7 @@ export class CrosshairTool extends InspectTool {
   static {
     this.prototype.default_view = CrosshairToolView
 
-    this.define<CrosshairTool.Props>(({Alpha, Float, Color, Auto, Tuple, Ref, Or}) => ({
+    this.define<CrosshairTool.Props>(({Alpha, Auto, Color, Float, Or, Ref, Tuple}) => ({
       overlay: [ Or(Auto, Ref(Span), Tuple(Ref(Span), Ref(Span))), "auto" ],
       dimensions: [ Dimensions, "both" ],
       line_color: [ Color, "black" ],
