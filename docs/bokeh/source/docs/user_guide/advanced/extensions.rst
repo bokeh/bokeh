@@ -155,7 +155,7 @@ Bokeh doesn't type-check TypeScript implementations. It only removes their
 types and reports syntax errors. To type-check your code, use a
 :ref:`pre-built extension <ug_advanced_extensions_prebuilt>`.
 
-In case of an incline implementation, specify the language for the source
+In case of an inline implementation, specify the language for the source
 code by using the classes ``JavaScript`` or ``TypeScript``. Here's an
 example:
 

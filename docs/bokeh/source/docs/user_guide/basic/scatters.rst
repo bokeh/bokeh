@@ -38,7 +38,7 @@ All the markers have the same set of properties: ``x``, ``y``, ``size`` (in
 |screen units|), and ``angle`` (in radians by default). The |circle| marker is
 an exception: this method accepts an additional ``radius`` property that you can
 use with |data units|. This exception is not available when using "circle" as a
-maker in a |scatter| call.
+marker in a |scatter| call.
 
 .. _ug_basic_scatters_urls:
 

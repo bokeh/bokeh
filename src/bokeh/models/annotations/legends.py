@@ -461,7 +461,7 @@ class Legend(Annotation):
     """)
 
     click_policy = Enum(LegendClickPolicy, default="none", help="""
-    Defines what happens when a lengend's item is clicked.
+    Defines what happens when a legend's item is clicked.
     """)
 
     item_background_policy = Enum(AlternationPolicy, default="none", help="""
