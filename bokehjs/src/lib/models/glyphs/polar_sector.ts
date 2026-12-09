@@ -182,12 +182,12 @@ export class PolarSector extends Glyph {
 
   static {
     this.prototype.default_view = PolarSectorView
-    this.define<PolarSector.Props>(() => ({
+    this.define<PolarSector.Props>({
       inner_radius: [p.NumberSpec, 0],
       outer_radius: [p.NumberSpec, {field: "outer_radius"}],
       start_angle: [p.NumberSpec, {field: "start_angle"}],
       end_angle: [p.NumberSpec, {field: "end_angle"}],
-    }))
+    })
     this.mixins<PolarSector.Mixins>([mixins.LineVector, mixins.FillVector, mixins.HatchVector])
   }
 }

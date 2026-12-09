@@ -24,7 +24,7 @@ source = ColumnDataSource(dict(
 
 p = polar_figure(
     title="Wind rose", width=440, height=450,
-    radial_range=Range1d(0, 12), coordinate_system=PolarMapping(zero_direction="north", direction="clock"),
+    radial_range=Range1d(0, 12), coordinate_system=PolarMapping(zero_angle="north", direction="clock"),
     tools="pan,wheel_zoom,tap,hover,reset,save",
     tooltips=[("Direction", "@direction°"), ("Lower speed", "@slow{0.0}%"), ("Total", "@total{0.0}%")],
 )

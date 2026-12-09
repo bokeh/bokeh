@@ -13,8 +13,6 @@ import type {Scale} from "../scales"
 
 const {abs, log, max, min} = Math
 
-const {abs, max, min} = Math
-
 export type RangeState = Map<Range, Interval>
 
 export type RangeInfo = {

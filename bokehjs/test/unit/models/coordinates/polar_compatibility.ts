@@ -47,8 +47,10 @@ describe("Effective polar subplot compatibility", () => {
 
     it(`validates ordinary Cartesian ${name} without allocating its transform`, async () => {
       const p = figure({x_range: [0, 10], y_range: [0, 10], tools: []})
-      const coordinates = CoordinateMapping.create({x_target: p.x_range, y_target: p.y_range,
-                                                    x_source: range(), y_source: range()})
+      const coordinates = CoordinateMapping.create({
+x_target: p.x_range, y_target: p.y_range,
+                                                    x_source: range(), y_source: range()
+})
       const model = create(coordinates)
       if (model instanceof LinearAxis) {
         p.add_layout(model, "below")
@@ -96,7 +98,7 @@ describe("Effective polar subplot compatibility", () => {
     await view.ready
     hit()
     expect(finish.callCount).to.be.equal(1)
-    sub.coordinates.coordinate_system.zero_direction = "north"
+    sub.coordinates.coordinate_system.zero_angle = "north"
     await view.ready
     expect(renderer.coordinates).to.be.identical(coordinates)
     expect(update.callCount).to.be.equal(0)
@@ -108,8 +110,10 @@ describe("Effective polar subplot compatibility", () => {
   })
   it("rejects tiles before requests or local range rewriting", async () => {
     const p = figure({x_range: [0, 10], y_range: [0, 10], tools: []})
-    const coordinates = PolarSubplot.create({radial_range: range(), angular_range: range(0, 360),
-                                             x_target: range(), y_target: range()})
+    const coordinates = PolarSubplot.create({
+radial_range: range(), angular_range: range(0, 360),
+                                             x_target: range(), y_target: range()
+})
     const tile_source = WMTSTileSource.create({url: "https://example.invalid/{Z}/{X}/{Y}.png"})
     p.add_renderers(TileRenderer.create({tile_source, coordinates}))
     using requests = restorable(sinon.stub(WMTSTileSource.prototype, "get_image_url").throws(new Error("unexpected tile request")))
@@ -144,7 +148,7 @@ describe("Effective polar subplot compatibility", () => {
         expect(renderer.hit_test({type: "point", sx, sy})!.indices).to.be.equal([0])
       }
       hit()
-      owner.coordinate_system.zero_direction = "north"
+      owner.coordinate_system.zero_angle = "north"
       await view.ready
       expect(renderer.glyph.index).to.be.identical(index)
       owner.coordinate_system.angle_units = "rad"

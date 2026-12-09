@@ -25,7 +25,7 @@ angle = hour*15
 
 p = polar_figure(
     title="Traffic through the day", width=550, height=500,
-    radial_range=Range1d(0, 120), coordinate_system=PolarMapping(zero_direction="north", direction="clock"),
+    radial_range=Range1d(0, 120), coordinate_system=PolarMapping(zero_angle="north", direction="clock"),
     tools="pan,wheel_zoom,reset,save",
 )
 p.patch(radius=[0, *traffic, 0], theta=[0, *angle, 360], color="#56a69a", alpha=0.3, line_color=None)

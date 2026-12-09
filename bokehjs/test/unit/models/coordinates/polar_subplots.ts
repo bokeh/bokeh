@@ -42,8 +42,10 @@ describe("Polar subplot source owners", () => {
 
   it("embeds paths, sectors and guides with local hover and selection", async () => {
     const p = figure({x_range: [0, 2], y_range: [0, 1], width: 500, height: 300, tools: []})
-    const sub = p.polar_subplot({radial_range: interval(0, 10), coordinate_system: PolarMapping.create({padding: 10}),
-                                 x_target: interval(), y_target: interval()})
+    const sub = p.polar_subplot({
+radial_range: interval(0, 10), coordinate_system: PolarMapping.create({padding: 10}),
+                                 x_target: interval(), y_target: interval()
+})
     const r = sub.scatter([5], [90], {size: 12})
     sub.line([1, 8], [0, 90])
     const sector = sub.polar_sector(0, 8, 180, 270)
@@ -65,7 +67,7 @@ describe("Polar subplot source owners", () => {
     const entry = hv.render_entries(r, {type: "point", sx, sy})[0]
     expect([entry.vars.x, entry.vars.y]).to.be.similar([5, 90])
     expect(p.renderers.filter((renderer) => renderer instanceof PolarAxis).length).to.be.equal(2)
-    sub.coordinates.coordinate_system.zero_direction = "north"
+    sub.coordinates.coordinate_system.zero_angle = "north"
     await view.ready
     expect(rv.coordinates.compute(5, 0)).to.be.similar([transform.center[0], transform.center[1] - transform.radius/2])
   })

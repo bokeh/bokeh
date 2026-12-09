@@ -30,9 +30,11 @@ function polar_options(attrs: Partial<PolarMapping.Attrs> & {radial_range?: Rang
 describe("Polar paths and sectors", () => {
   it("maps supported glyphs on a low-level PolarPlot without the figure factory", async () => {
     const p = PolarPlot.create({radial_range: Range1d.create({start: 0, end: 10})})
-    const source = ColumnDataSource.create({data: {
+    const source = ColumnDataSource.create({
+data: {
       r: [2, 4], t: [45, 90], rs: [[2, 4], [3, 5]], ts: [[45, 90], [90, 180]], text: ["A", "B"],
-    }})
+    }
+})
     const line = p.add_glyph(Line.create({x: {field: "r"}, y: {field: "t"}}), source)
     p.add_glyph(Patch.create({x: {field: "r"}, y: {field: "t"}}), source)
     p.add_glyph(MultiLine.create({xs: {field: "rs"}, ys: {field: "ts"}}), source)
@@ -71,8 +73,10 @@ describe("Polar paths and sectors", () => {
       using fallback = restorable(sinon.stub(settings, "force_webgl"))
       fallback.get(() => false)
       const mapping = polar_options({radial_range: Range1d.create({start: 0, end: 10}), padding: 20})
-      const p = polar_figure({...mapping, width: 300, height: 300, min_border: 0,
-                              toolbar_location: null, output_backend: "webgl", tools: []})
+      const p = polar_figure({
+...mapping, width: 300, height: 300, min_border: 0,
+                              toolbar_location: null, output_backend: "webgl", tools: []
+})
       const r = cls == Line ? p.line([6, 6, 6, 6], [0, 90, 180, 0], {line_width: 4})
                            : p.patch([6, 6, 6, 6], [0, 90, 180, 0], {fill_color: "red"})
       const {view} = await display(p)
@@ -117,8 +121,10 @@ describe("Polar paths and sectors", () => {
   it("keeps a filled polar band's hole empty", async () => {
     using fallback = restorable(sinon.stub(settings, "force_webgl"))
     fallback.get(() => false)
-    const p = polar_figure({...polar_options({radial_range: Range1d.create({start: 0, end: 10}), padding: 20}),
-                            width: 300, height: 300, min_border: 0, toolbar_location: null, tools: []})
+    const p = polar_figure({
+...polar_options({radial_range: Range1d.create({start: 0, end: 10}), padding: 20}),
+                            width: 300, height: 300, min_border: 0, toolbar_location: null, tools: []
+})
     p.setv({renderers: [], background_fill_color: null, border_fill_color: null, outline_line_color: null})
     const angles = Array.from({length: 73}, (_, i) => i*5)
     const r = p.patch([...angles.map(() => 8), ...angles.map(() => 4)], [...angles, ...angles.toReversed()],
@@ -139,8 +145,10 @@ describe("Polar paths and sectors", () => {
   })
 
   it("renders cells across zero with the mapping's units, origin, and direction", async () => {
-    const mapping = polar_options({radial_range: Range1d.create({start: 0, end: 10}), padding: 20,
-                                   zero_direction: "north", direction: "clock"})
+    const mapping = polar_options({
+radial_range: Range1d.create({start: 0, end: 10}), padding: 20,
+                                   zero_angle: "north", direction: "clock"
+})
     const p = polar_figure({...mapping, width: 300, height: 300, min_border: 0, toolbar_location: null, tools: []})
     p.renderers = []
     const r = p.polar_sector([2, -1, 2, 2], [8, 8, 8, 8], [350, 0, 20, 0], [370, 20, 10, 400],
@@ -171,8 +179,10 @@ describe("Polar paths and sectors", () => {
   })
 
   it("clips a polar cell to a sector and preserves a full annulus hole", async () => {
-    const mapping = polar_options({radial_range: Range1d.create({start: 0, end: 10}), padding: 20,
-                                   angular_range: Range1d.create({start: 300, end: 420})})
+    const mapping = polar_options({
+radial_range: Range1d.create({start: 0, end: 10}), padding: 20,
+                                   angular_range: Range1d.create({start: 300, end: 420})
+})
     const p = polar_figure({...mapping, width: 300, height: 300, min_border: 0, toolbar_location: null, tools: []})
     p.renderers = []
     const r = p.polar_sector(3, 12, 0, 360, {fill_color: "blue", fill_alpha: 1, line_color: null})
@@ -196,8 +206,10 @@ describe("Polar paths and sectors", () => {
     using fallback = restorable(sinon.stub(settings, "force_webgl"))
     fallback.get(() => false)
     const mapping = polar_options({radial_range: Range1d.create({start: 0, end: 10}), padding: 20})
-    const p = polar_figure({...mapping, width: 300, height: 300, min_border: 0,
-                            toolbar_location: null, output_backend: "webgl", tools: []})
+    const p = polar_figure({
+...mapping, width: 300, height: 300, min_border: 0,
+                            toolbar_location: null, output_backend: "webgl", tools: []
+})
     const r = p.multi_line([[6, 6], [], [3, -1, 3]], [[0, 90], [], [180, 200, 270]], {line_color: ["red", "blue", "green"]})
     const hover = HoverTool.create({renderers: [r], line_policy: "interp"})
     p.add_tools(hover)
@@ -259,8 +271,10 @@ describe("Polar paths and sectors", () => {
   })
 
   it("excludes clipped line segments from rectangle selection and span inspection in wide sectors", async () => {
-    const mapping = polar_options({radial_range: Range1d.create({start: 0, end: 10}),
-                                   angular_range: Range1d.create({start: 0, end: 270}), padding: 20})
+    const mapping = polar_options({
+radial_range: Range1d.create({start: 0, end: 10}),
+                                   angular_range: Range1d.create({start: 0, end: 270}), padding: 20
+})
     const p = polar_figure({...mapping, width: 300, height: 300, min_border: 0, toolbar_location: null, tools: []})
     const r = p.multi_line([[8, 8]], [[10, 260]])
     const line = p.line([8, 8], [10, 260])

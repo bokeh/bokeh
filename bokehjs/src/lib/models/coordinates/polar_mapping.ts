@@ -14,6 +14,7 @@ import {isNumber} from "core/util/types"
 import {AngleUnits, CardinalDirection, Direction} from "core/enums"
 import {compute_angle, invert_angle, to_radians_coeff} from "core/util/math"
 import type * as p from "core/properties"
+import {sort} from "core/util/array"
 
 const {PI, abs, atan2, cos, hypot, max, min, sin} = Math
 
@@ -176,10 +177,10 @@ export class PolarCoordinateTransform extends CoordinateTransform {
         cuts.push(abs(dx) >= abs(dy) ? (intersection.x! - p0.x)/dx : (intersection.y! - p0.y)/dy)
       }
     }
-    cuts.sort((a, b) => a - b)
+    sort(cuts)
     const point = (t: number): Point => ({x: p0.x + t*dx, y: p0.y + t*dy})
     const visible: [Point, Point][] = []
-    for (let i = 1; i < cuts.length; i++) {
+    for (let i = 1, n = cuts.length; i < n; i++) {
       const a = cuts[i - 1]
       const b = cuts[i]
       const midpoint = point((a + b)/2)

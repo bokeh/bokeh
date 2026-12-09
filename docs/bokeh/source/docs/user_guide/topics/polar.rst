@@ -302,7 +302,7 @@ local radius and angle coordinates:
     parent = figure(x_range=(0, 2), y_range=(0, 1))
     sub = parent.polar_subplot(
         radial_range=(0, 10),
-        coordinate_system=PolarMapping(zero_direction="north"),
+        coordinate_system=PolarMapping(zero_angle="north"),
         x_target=Range1d(0, 1), y_target=Range1d(0, 1),
     )
     sub.line(radius=[2, 5, 8], theta=[0, 90, 180])

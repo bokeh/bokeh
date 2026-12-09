@@ -22,7 +22,7 @@ angle = list(range(0, 360, 72))
 
 p = polar_figure(
     title="Service comparison", width=550, height=500,
-    radial_range=Range1d(0, 10), coordinate_system=PolarMapping(zero_direction="north", direction="clock", padding=65),
+    radial_range=Range1d(0, 10), coordinate_system=PolarMapping(zero_angle="north", direction="clock", padding=65),
     tools="pan,wheel_zoom,reset,save",
 )
 for name, scores, color in [

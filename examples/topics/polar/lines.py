@@ -33,7 +33,7 @@ spiral = polar_plot("Archimedean spiral · three turns")
 theta = np.linspace(0, 1080, 900)
 spiral.line(radius=np.linspace(0.3, 9.5, len(theta)), theta=theta, line_width=3, color="#5365c9")
 
-radar = polar_plot("Radar · two profiles", zero_direction="north", direction="clock", padding=60)
+radar = polar_plot("Radar · two profiles", zero_angle="north", direction="clock", padding=60)
 angles = np.arange(0, 361, 60, dtype=float)
 for values, color, name in [
     ([8, 5, 7, 9, 4, 6, 8], "#287ea3", "Profile A"),

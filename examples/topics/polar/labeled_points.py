@@ -18,7 +18,7 @@ source = ColumnDataSource(data=dict(
 ))
 p = polar_figure(
     title="Field stations", width=600, height=550, radial_range=(0, 10),
-    coordinate_system=PolarMapping(zero_direction="north", direction="clock", padding=45),
+    coordinate_system=PolarMapping(zero_angle="north", direction="clock", padding=45),
     tools="pan,wheel_zoom,reset,save",
 )
 p.scatter(radius="radius", theta="bearing", source=source, size=11, color="#2878b5")

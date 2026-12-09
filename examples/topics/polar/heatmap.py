@@ -31,7 +31,7 @@ mapper = LinearColorMapper(palette=Cividis256, low=5, high=25)
 
 p = polar_figure(
     title="Directional heatmap", width=440, height=450,
-    radial_range=Range1d(0, 5), coordinate_system=PolarMapping(zero_direction="north", direction="clock"),
+    radial_range=Range1d(0, 5), coordinate_system=PolarMapping(zero_angle="north", direction="clock"),
     tools="pan,wheel_zoom,tap,hover,reset,save", tooltips=[("Value", "@value{0.0}")],
 )
 p.polar_sector("inner", "outer", "start", "end", source=source,
