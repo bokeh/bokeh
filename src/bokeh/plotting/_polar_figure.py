@@ -84,7 +84,7 @@ class polar_figure(PolarPlot):
 
     @glyph_method(Scatter)
     def _scatter(self, *args: NumberArg, **kwargs: Any) -> GlyphRenderer[Scatter]:
-        pass
+        raise NotImplementedError
 
     def scatter(self, *args: NumberArg, **kwargs: Any) -> GlyphRenderer[Scatter]:
         """ Add screen-sized markers at radius and theta positions. Use angle for marker rotation. """
