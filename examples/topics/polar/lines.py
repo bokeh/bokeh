@@ -3,7 +3,8 @@
 .. bokeh-example-metadata::
     :title: Polar lines and filled regions
     :keywords: polar, radius, angle, line, patch, spiral, radar, uncertainty band
-    :apis: bokeh.models.PolarMapping, bokeh.plotting.polar_figure.line, bokeh.plotting.polar_figure.patch, bokeh.plotting.polar_figure.scatter
+    :apis: bokeh.models.FactorRange, bokeh.models.PolarMapping, bokeh.plotting.polar_figure.line,
+        bokeh.plotting.polar_figure.patch, bokeh.plotting.polar_figure.scatter
     :refs: :ref:`ug_topics_polar`
     :gallery: A sampled spiral winding three times around a circular polar grid.
 
@@ -13,19 +14,18 @@ import numpy as np
 from bokeh.io import show
 from bokeh.layouts import gridplot
 from bokeh.models import (
-    CustomJSTickFormatter,
-    FixedTicker,
+    FactorRange,
     PolarMapping,
     Range1d,
 )
 from bokeh.plotting import polar_figure
 
 
-def polar_plot(title, maximum=10, **mapping_options):
+def polar_plot(title, maximum=10, angular_range=(0, 360), tooltips=None, **mapping_options):
     return polar_figure(
         title=title, width=430, height=420,
-        radial_range=Range1d(0, maximum), coordinate_system=PolarMapping(**mapping_options),
-        tools="pan,wheel_zoom,reset,save,hover", toolbar_location="right",
+        radial_range=Range1d(0, maximum), angular_range=angular_range, coordinate_system=PolarMapping(**mapping_options),
+        tools="pan,wheel_zoom,reset,save,hover", toolbar_location="right", tooltips=tooltips,
     )
 
 
@@ -33,21 +33,17 @@ spiral = polar_plot("Archimedean spiral · three turns")
 theta = np.linspace(0, 1080, 900)
 spiral.line(radius=np.linspace(0.3, 9.5, len(theta)), theta=theta, line_width=3, color="#5365c9")
 
-radar = polar_plot("Radar · two profiles", zero_angle="north", direction="clock", padding=60)
-angles = np.arange(0, 361, 60, dtype=float)
+features = ["Speed", "Range", "Control", "Power", "Endurance", "Precision"]
+radar = polar_plot("Radar · two profiles", angular_range=FactorRange(factors=features),
+                   tooltips=[("Feature", "@y"), ("Score", "@x")],
+                   zero_angle="north", direction="clock", padding=60)
 for values, color, name in [
     ([8, 5, 7, 9, 4, 6, 8], "#287ea3", "Profile A"),
     ([5, 8, 6, 4, 8, 7, 5], "#db7750", "Profile B"),
 ]:
-    radar.patch(radius=values, theta=angles, fill_color=color, fill_alpha=0.22,
+    radar.patch(radius=values, theta=[*features, features[0]], fill_color=color, fill_alpha=0.22,
                 line_color=color, line_width=2, legend_label=name)
-    radar.scatter(radius=values[:-1], theta=angles[:-1], size=6, color=color)
-angular_axis = radar.angular_axis
-angular_axis.ticker = FixedTicker(ticks=angles[:-1].tolist())
-angular_axis.formatter = CustomJSTickFormatter(code='''
-    const labels = ["Speed", "Range", "Control", "Power", "Endurance", "Precision"]
-    return labels[Math.round(tick / 60) % labels.length]
-''')
+    radar.scatter(radius=values[:-1], theta=features, size=6, color=color)
 radar.legend.location = "bottom_left"
 radar.legend.label_text_font_size = "10px"
 

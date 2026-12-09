@@ -17,6 +17,10 @@ import type {Plot} from "../models/plots/plot"
 import {RadialAxis} from "../models/axes/radial_axis"
 import {AngularAxis} from "../models/axes/angular_axis"
 import {PolarGrid} from "../models/grids/polar_grid"
+import {FactorRange} from "../models/ranges/factor_range"
+import type {Range} from "../models/ranges/range"
+import {CategoricalTicker} from "../models/tickers/categorical_ticker"
+import {CategoricalTickFormatter} from "../models/formatters/categorical_tick_formatter"
 import {AdaptiveTicker} from "../models/tickers/adaptive_ticker"
 
 type PolarScatterArgs = ScatterArgs & {radius: MarkerArgs["x"], theta: MarkerArgs["y"]}
@@ -24,11 +28,16 @@ type PolarPathArgs<Args> = Args & {radius: MarkerArgs["x"], theta: MarkerArgs["y
 type PolarTextArgs = TextArgs & {radius: TextArgs["x"], theta: TextArgs["y"]}
 type PolarSectorArgs = GlyphArgs<PolarSector.Props> & AuxLine & AuxFill & AuxHatch
 
-export function add_polar_guides(plot: Plot, mapping: PolarMapping, coordinates: CoordinateContext | null = null): void {
+export function add_polar_guides(plot: Plot, mapping: PolarMapping, coordinates: CoordinateContext | null = null, angular_range?: Range): void {
   for (const dimension of ["radial", "angular"] as const) {
     const axis = dimension == "radial" ? RadialAxis.create({coordinates}) : AngularAxis.create({coordinates})
-    if (dimension == "angular" && mapping.angle_units == "deg") {
-      axis.ticker = AdaptiveTicker.create({mantissas: [1, 1.5, 3, 4.5]})
+    if (dimension == "angular") {
+      if (angular_range instanceof FactorRange) {
+        axis.ticker = CategoricalTicker.create()
+        axis.formatter = CategoricalTickFormatter.create()
+      } else if (mapping.angle_units == "deg") {
+        axis.ticker = AdaptiveTicker.create({mantissas: [1, 1.5, 3, 4.5]})
+      }
     }
     plot.add_renderers(PolarGrid.create({axis, coordinates}), axis)
   }

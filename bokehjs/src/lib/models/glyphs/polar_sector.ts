@@ -1,5 +1,6 @@
 import type {PlotMapping} from "../coordinates/plot_mapping"
 import {PolarMapping} from "../coordinates/polar_mapping"
+import {FactorRange} from "../ranges/factor_range"
 import {trace_annular_wedge} from "./annular_wedge"
 import {Glyph, GlyphView} from "./glyph"
 import {generic_area_vector_legend} from "./utils"
@@ -23,6 +24,13 @@ export class PolarSectorView extends GlyphView {
   declare visuals: PolarSector.Visuals
 
   private _index_period: number | null = null
+
+  protected override _map_data(): void {
+    const transform = this.renderer.coordinates
+    if (transform instanceof PolarCoordinateTransform && transform.source.angular_range instanceof FactorRange) {
+      throw new Error("PolarSector requires numeric angular ranges")
+    }
+  }
 
   override get index(): SpatialIndex {
     const transform = this.renderer.coordinates

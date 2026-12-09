@@ -23,3 +23,7 @@ assert_type(p.patch(radius=[2, 4, 2], theta=[0, 90, 180]), GlyphRenderer[Patch])
 assert_type(p.multi_line([[2, 4]], [[0, 90]]), GlyphRenderer[MultiLine])
 assert_type(p.polar_sector(0, 4, 350, 370), GlyphRenderer[PolarSector])
 assert_type(p.text(radius=[1], theta=[90], text=["North"], angle=0.2), GlyphRenderer[Text])
+
+assert_type(categorical.line(radius=[2, 4], theta=["N", "S"]), GlyphRenderer[Line])
+assert_type(categorical.patch(radius=[2, 4], theta=["N", "S"]), GlyphRenderer[Patch])
+assert_type(categorical.text(radius=[2, 4], theta=["N", "S"], text=["N", "S"]), GlyphRenderer[Text])

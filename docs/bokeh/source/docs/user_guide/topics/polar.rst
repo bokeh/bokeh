@@ -272,13 +272,18 @@ Source streaming and patching update the mapped paths.
 .. bokeh-plot:: __REPO__/examples/topics/polar/trajectories.py
     :source-position: above
 
-Custom angular labels
----------------------
+Categorical and custom angular labels
+-------------------------------------
 
-Use ``FixedTicker`` and a tick formatter to label angular positions with
-categories or times. These examples compare service scores and show a
-synthetic daily traffic profile. The radar profiles connect their vertices
-with straight segments, while the daily profile samples the curve densely.
+Use a ``FactorRange`` for named angular categories, such as the features in
+the radar profiles below. Pass feature names directly as ``theta`` values.
+Ticks and labels are configured automatically. Repeat the first factor to
+close a line around the circle.
+
+For continuous angular positions such as clock hours, use ``FixedTicker``
+and a tick formatter. The daily traffic profile samples a continuous curve
+densely, while the radar profiles connect their categories with straight
+segments.
 
 .. bokeh-plot:: __REPO__/examples/topics/polar/radar.py
     :source-position: above

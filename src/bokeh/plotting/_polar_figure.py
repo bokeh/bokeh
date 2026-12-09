@@ -13,6 +13,9 @@ from ..core.property.override import Override
 from ..models import (
     AdaptiveTicker,
     AngularAxis,
+    CategoricalTicker,
+    CategoricalTickFormatter,
+    FactorRange,
     Line,
     MultiLine,
     Patch,
@@ -44,11 +47,16 @@ class PolarFigureOptions(BaseFigureOptions):
 
     tools = Override(default=DEFAULT_TOOLS)
 
-def process_polar_guides(plot: Plot, system: PolarMapping, coordinates: PolarSubplot | None = None) -> None:
+def process_polar_guides(plot: Plot, system: PolarMapping, coordinates: PolarSubplot | None = None,
+                         angular_range: Range1d | FactorRange | None = None) -> None:
     for dimension in ("radial", "angular"):
         axis = RadialAxis(coordinates=coordinates) if dimension == "radial" else AngularAxis(coordinates=coordinates)
-        if dimension == "angular" and system.angle_units == "deg":
-            axis.ticker = AdaptiveTicker(mantissas=[1, 1.5, 3, 4.5])
+        if dimension == "angular":
+            if isinstance(angular_range, FactorRange):
+                axis.ticker = CategoricalTicker()
+                axis.formatter = CategoricalTickFormatter()
+            elif system.angle_units == "deg":
+                axis.ticker = AdaptiveTicker(mantissas=[1, 1.5, 3, 4.5])
         plot.renderers.extend([PolarGrid(axis=axis, coordinates=coordinates), axis])
 
 
@@ -141,7 +149,7 @@ class polar_figure(PolarPlot, PolarGlyphAPI):
 
         super().__init__(**kwargs)
 
-        process_polar_guides(self, self.coordinate_system)
+        process_polar_guides(self, self.coordinate_system, angular_range=self.angular_range)
 
         configure_tools(self, opts, default_tooltips=[("radius", "$x"), ("theta", "$y")])
 

@@ -37,13 +37,13 @@ describe("Polar text and labels", () => {
     it(`maps Label and LabelSet in ${local ? "subplot" : "plot"} data coordinates and updates sources`, async () => {
       const parent = figure({x_range: [0, 10], y_range: [0, 10], tools: []})
       const p = local ? parent : polar_figure({
-radial_range: Range1d.create({start: 0, end: 10}),
-                                               coordinate_system: PolarMapping.create({zero_angle: "north", direction: "clock"}), tools: []
-})
+        radial_range: Range1d.create({start: 0, end: 10}),
+        coordinate_system: PolarMapping.create({zero_angle: "north", direction: "clock"}), tools: [],
+      })
       const coordinates = local ? parent.polar_subplot({
-radial_range: Range1d.create({start: 0, end: 10}),
-                                                        x_target: Range1d.create({start: 2, end: 8}), y_target: Range1d.create({start: 2, end: 8})
-}).coordinates : null
+        radial_range: Range1d.create({start: 0, end: 10}),
+        x_target: Range1d.create({start: 2, end: 8}), y_target: Range1d.create({start: 2, end: 8}),
+      }).coordinates : null
       const source = ColumnDataSource.create({data: {r: [4, 6], a: [45, 120], text: ["A", "B"]}})
       const label = Label.create({x: 4, y: 45, text: "A", x_offset: 8, y_offset: 6, coordinates})
       const labels = LabelSet.create({x: {field: "r"}, y: {field: "a"}, text: {field: "text"}, source, coordinates})

@@ -1,6 +1,14 @@
 from typing import Unpack
 
-from .._specs import AngleArg, FloatArg, MarkerArg, NumberArg, PositionArg, SizeArg, StringArg
+from .._specs import (
+    AngleArg,
+    FloatArg,
+    MarkerArg,
+    NumberArg,
+    PositionArg,
+    SizeArg,
+    StringArg,
+)
 from ..models.coordinates import PolarMapping, PolarSubplot
 from ..models.glyphs import Line, MultiLine, Patch, PolarSector, Scatter, Text
 from ..models.plots import Plot, PlotInit, PolarPlot
@@ -21,7 +29,7 @@ from .glyph_api_types import (
 
 class PolarScatterArgs(ScatterArgs, total=False):
     x: NumberArg
-    y: NumberArg
+    y: PositionArg
     radius: NumberArg
     theta: PositionArg
     angle: AngleArg
@@ -35,9 +43,9 @@ class PolarFigureOptions(BaseFigureOptions, PlotInit, total=False):
 
 class PolarTextArgs(TextArgs, total=False):
     x: NumberArg
-    y: NumberArg
+    y: PositionArg
     radius: NumberArg
-    theta: NumberArg
+    theta: PositionArg
     angle: AngleArg
     text: StringArg
     x_offset: FloatArg
@@ -45,15 +53,15 @@ class PolarTextArgs(TextArgs, total=False):
 
 class PolarLineArgs(LineArgs, total=False):
     x: NumberArg
-    y: NumberArg
+    y: PositionArg
     radius: NumberArg
-    theta: NumberArg
+    theta: PositionArg
 
 class PolarPatchArgs(PatchArgs, total=False):
     x: NumberArg
-    y: NumberArg
+    y: PositionArg
     radius: NumberArg
-    theta: NumberArg
+    theta: PositionArg
 
 class PolarSectorArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total=False):
     pass

@@ -10,6 +10,8 @@ import {figure} from "@bokehjs/api/figure"
 import {polar_figure} from "@bokehjs/api/polar_figure"
 import {PolarMapping} from "@bokehjs/models/coordinates/polar_mapping"
 import {Range1d} from "@bokehjs/models/ranges/range1d"
+import {FactorRange} from "@bokehjs/models/ranges/factor_range"
+import type {XYGlyphView} from "@bokehjs/models/glyphs/xy_glyph"
 import {Line} from "@bokehjs/models/glyphs/line"
 import type {LineView} from "@bokehjs/models/glyphs/line"
 import {Patch} from "@bokehjs/models/glyphs/patch"
@@ -28,13 +30,45 @@ function polar_options(attrs: Partial<PolarMapping.Attrs> & {radial_range?: Rang
 }
 
 describe("Polar paths and sectors", () => {
+  it("maps categorical radar paths and text through their factor range", async () => {
+    const factors = ["North", "East", "South", "West"]
+    const angular_range = FactorRange.create({factors})
+    const p = polar_figure({angular_range, radial_range: [0, 10], tools: []})
+    const theta = [...factors, factors[0]]
+    const radius = [3, 4, 5, 6, 3]
+    const paths = [p.line(radius, theta), p.patch(radius, theta), p.text(radius, theta, theta)]
+    const multi = p.multi_line([radius], [theta])
+    const {view} = await display(p)
+    for (const renderer of paths) {
+      const rv = view.owner.get_one(renderer)
+      const glyph = rv.glyph as XYGlyphView
+      for (let i = 0, n = theta.length; i < n; i++) {
+        expect([glyph.sx[i], glyph.sy[i]]).to.be.similar(rv.coordinates.compute(radius[i], angular_range.synthetic(theta[i])))
+      }
+      expect([glyph.sx[0], glyph.sy[0]]).to.be.equal([glyph.sx[4], glyph.sy[4]])
+    }
+    const glyph = view.owner.get_one(multi).glyph as MultiLineView
+    expect([...glyph.sxs.get(0)]).to.be.equal([...(view.owner.get_one(paths[0]).glyph as XYGlyphView).sx])
+  })
+
+  it("rejects sectors with categorical angular ranges, including later range changes", async () => {
+    const p = polar_figure({radial_range: [0, 10], tools: []})
+    p.polar_sector(0, 5, 0, 90)
+    const {view} = await display(p)
+    p.angular_range = FactorRange.create({factors: ["A", "B"]})
+    await expect(async () => await view.ready).to.throw(Error, "PolarSector requires numeric angular ranges")
+    const categorical = polar_figure({angular_range: FactorRange.create({factors: ["A", "B"]}), tools: []})
+    categorical.polar_sector(0, 1, 0, 90)
+    await expect(async () => await display(categorical)).to.throw(Error, "PolarSector requires numeric angular ranges")
+  })
+
   it("maps supported glyphs on a low-level PolarPlot without the figure factory", async () => {
     const p = PolarPlot.create({radial_range: Range1d.create({start: 0, end: 10})})
     const source = ColumnDataSource.create({
-data: {
-      r: [2, 4], t: [45, 90], rs: [[2, 4], [3, 5]], ts: [[45, 90], [90, 180]], text: ["A", "B"],
-    }
-})
+      data: {
+        r: [2, 4], t: [45, 90], rs: [[2, 4], [3, 5]], ts: [[45, 90], [90, 180]], text: ["A", "B"],
+      },
+    })
     const line = p.add_glyph(Line.create({x: {field: "r"}, y: {field: "t"}}), source)
     p.add_glyph(Patch.create({x: {field: "r"}, y: {field: "t"}}), source)
     p.add_glyph(MultiLine.create({xs: {field: "rs"}, ys: {field: "ts"}}), source)
@@ -74,9 +108,9 @@ data: {
       fallback.get(() => false)
       const mapping = polar_options({radial_range: Range1d.create({start: 0, end: 10}), padding: 20})
       const p = polar_figure({
-...mapping, width: 300, height: 300, min_border: 0,
-                              toolbar_location: null, output_backend: "webgl", tools: []
-})
+        ...mapping, width: 300, height: 300, min_border: 0,
+        toolbar_location: null, output_backend: "webgl", tools: [],
+      })
       const r = cls == Line ? p.line([6, 6, 6, 6], [0, 90, 180, 0], {line_width: 4})
                            : p.patch([6, 6, 6, 6], [0, 90, 180, 0], {fill_color: "red"})
       const {view} = await display(p)
@@ -122,9 +156,9 @@ data: {
     using fallback = restorable(sinon.stub(settings, "force_webgl"))
     fallback.get(() => false)
     const p = polar_figure({
-...polar_options({radial_range: Range1d.create({start: 0, end: 10}), padding: 20}),
-                            width: 300, height: 300, min_border: 0, toolbar_location: null, tools: []
-})
+      ...polar_options({radial_range: Range1d.create({start: 0, end: 10}), padding: 20}),
+      width: 300, height: 300, min_border: 0, toolbar_location: null, tools: [],
+    })
     p.setv({renderers: [], background_fill_color: null, border_fill_color: null, outline_line_color: null})
     const angles = Array.from({length: 73}, (_, i) => i*5)
     const r = p.patch([...angles.map(() => 8), ...angles.map(() => 4)], [...angles, ...angles.toReversed()],
@@ -146,9 +180,9 @@ data: {
 
   it("renders cells across zero with the mapping's units, origin, and direction", async () => {
     const mapping = polar_options({
-radial_range: Range1d.create({start: 0, end: 10}), padding: 20,
-                                   zero_angle: "north", direction: "clock"
-})
+      radial_range: Range1d.create({start: 0, end: 10}), padding: 20,
+      zero_angle: "north", direction: "clock",
+    })
     const p = polar_figure({...mapping, width: 300, height: 300, min_border: 0, toolbar_location: null, tools: []})
     p.renderers = []
     const r = p.polar_sector([2, -1, 2, 2], [8, 8, 8, 8], [350, 0, 20, 0], [370, 20, 10, 400],
@@ -180,9 +214,9 @@ radial_range: Range1d.create({start: 0, end: 10}), padding: 20,
 
   it("clips a polar cell to a sector and preserves a full annulus hole", async () => {
     const mapping = polar_options({
-radial_range: Range1d.create({start: 0, end: 10}), padding: 20,
-                                   angular_range: Range1d.create({start: 300, end: 420})
-})
+      radial_range: Range1d.create({start: 0, end: 10}), padding: 20,
+      angular_range: Range1d.create({start: 300, end: 420}),
+    })
     const p = polar_figure({...mapping, width: 300, height: 300, min_border: 0, toolbar_location: null, tools: []})
     p.renderers = []
     const r = p.polar_sector(3, 12, 0, 360, {fill_color: "blue", fill_alpha: 1, line_color: null})
@@ -207,9 +241,9 @@ radial_range: Range1d.create({start: 0, end: 10}), padding: 20,
     fallback.get(() => false)
     const mapping = polar_options({radial_range: Range1d.create({start: 0, end: 10}), padding: 20})
     const p = polar_figure({
-...mapping, width: 300, height: 300, min_border: 0,
-                            toolbar_location: null, output_backend: "webgl", tools: []
-})
+      ...mapping, width: 300, height: 300, min_border: 0,
+      toolbar_location: null, output_backend: "webgl", tools: [],
+    })
     const r = p.multi_line([[6, 6], [], [3, -1, 3]], [[0, 90], [], [180, 200, 270]], {line_color: ["red", "blue", "green"]})
     const hover = HoverTool.create({renderers: [r], line_policy: "interp"})
     p.add_tools(hover)
@@ -272,9 +306,9 @@ radial_range: Range1d.create({start: 0, end: 10}), padding: 20,
 
   it("excludes clipped line segments from rectangle selection and span inspection in wide sectors", async () => {
     const mapping = polar_options({
-radial_range: Range1d.create({start: 0, end: 10}),
-                                   angular_range: Range1d.create({start: 0, end: 270}), padding: 20
-})
+      radial_range: Range1d.create({start: 0, end: 10}),
+      angular_range: Range1d.create({start: 0, end: 270}), padding: 20,
+    })
     const p = polar_figure({...mapping, width: 300, height: 300, min_border: 0, toolbar_location: null, tools: []})
     const r = p.multi_line([[8, 8]], [[10, 260]])
     const line = p.line([8, 8], [10, 260])

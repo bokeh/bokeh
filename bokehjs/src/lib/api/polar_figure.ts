@@ -11,6 +11,7 @@ import {PolarAxis} from "../models/axes/polar_axis"
 import {PolarGrid} from "../models/grids/polar_grid"
 import {HoverTool} from "../models/tools/inspectors/hover_tool"
 import {Tool} from "../models/tools/tool"
+import {FactorRange} from "../models/ranges/factor_range"
 import {Range1d} from "../models/ranges/range1d"
 import type {Figure, ToolName} from "./figure"
 import type {GlyphBuilderAPI} from "./glyph_builder"
@@ -118,7 +119,7 @@ export class PolarFigure extends BasePolarFigure {
 
   override initialize(): void {
     super.initialize()
-    add_polar_guides(this, this.coordinate_system)
+    add_polar_guides(this, this.coordinate_system, null, this.angular_range)
     const tools = isString(this._tools) ? this._tools.split(",").map((name) => name.trim()).filter((name) => name != "") : this._tools ?? []
     const tool_map = new Map<string, Tool>()
     const computed = tools.map((tool) => {

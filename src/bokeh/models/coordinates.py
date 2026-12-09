@@ -34,7 +34,7 @@ from ..core.property.readonly import Readonly
 from ..core.validation import error
 from ..core.validation.errors import INVALID_PROPERTY_VALUE
 from ..model import Model
-from .ranges import DataRange1d, Range, Range1d
+from .ranges import DataRange1d, FactorRange, Range, Range1d
 from .scales import LinearScale, Scale
 
 if TYPE_CHECKING:
@@ -151,16 +151,23 @@ def mapping_json_guard(owner: Model, name: str, kind: str) -> None:
         raise RuntimeError(f"{kind}.coordinate_system is a readonly property. Set it during construction")
 
 
-def polar_range_error(r: Range1d, a: Range1d, mapping: PolarMapping, kind: str, owner: Model) -> str | None:
-    values = (r.start, r.end, a.start, a.end)
+def polar_range_error(r: Range1d, a: Range1d | FactorRange, mapping: PolarMapping, kind: str, owner: Model) -> str | None:
+    if isinstance(a, FactorRange):
+        if not a.factors or not all(isinstance(factor, str) for factor in a.factors):
+            return f"{kind} angular factors must be nonempty and flat [{owner}]"
+    values = (r.start, r.end) if isinstance(a, FactorRange) else (r.start, r.end, a.start, a.end)
     if not all(isinstance(value, Real) for value in values):
         return f"{kind} range limits must be numeric [{owner}]"
-    r0, r1, a0, a1 = (float(value) for value in values)
+    limits = tuple(float(value) for value in values)
+    r0, r1 = limits[:2]
     period = dict(deg=360, rad=2*pi, grad=400, turn=1)[mapping.angle_units]
-    if not all(isfinite(v) for v in (r0, r1, a0, a1)):
+    if not all(isfinite(v) for v in limits):
         return f"{kind} range limits must be finite [{owner}]"
     if r0 < 0 or r1 <= r0:
         return f"{kind} radial limits must be nonnegative and increasing [{owner}]"
+    if isinstance(a, FactorRange):
+        return None
+    a0, a1 = limits[2:]
     if not 0 < a1 - a0 <= period*(1 + 1e-10):
         return (f"{kind} angular limits must increase and span at most one revolution in angle_units. "
                 f"Set angular_range explicitly when changing angle_units [{owner}]")

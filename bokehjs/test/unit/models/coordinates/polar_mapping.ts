@@ -910,11 +910,11 @@ describe("PolarMapping", () => {
 
   it("fills the border outside the polar frame without compositing under its background", async () => {
     const p = PolarPlot.create({
-...polar_options({padding: 20}), width: 200, height: 200,
-                                min_border: 0, toolbar_location: null, outline_line_color: null,
-                                background_fill_color: "red", background_fill_alpha: 0.5,
-                                border_fill_color: "blue"
-})
+      ...polar_options({padding: 20}), width: 200, height: 200,
+      min_border: 0, toolbar_location: null, outline_line_color: null,
+      background_fill_color: "red", background_fill_alpha: 0.5,
+      border_fill_color: "blue",
+    })
     const {view} = await display(p)
     expect(pixel(view, 5, 5)).to.be.equal([0, 0, 255, 255])
     expect(pixel(view, 100, 100)).to.be.equal([255, 0, 0, 128])
@@ -941,11 +941,11 @@ describe("PolarMapping", () => {
   for (const output_backend of ["canvas", "svg"] as const) {
     it(`paints a translucent polar border once after panning and zooming on ${output_backend}`, async () => {
       const p = PolarPlot.create({
-...polar_options({padding: 20}), width: 300, height: 300,
-                                  min_border: 50, toolbar_location: null, outline_line_color: null, output_backend,
-                                  background_fill_color: "red", background_fill_alpha: 0.5,
-                                  border_fill_color: "blue", border_fill_alpha: 0.5
-})
+        ...polar_options({padding: 20}), width: 300, height: 300,
+        min_border: 50, toolbar_location: null, outline_line_color: null, output_backend,
+        background_fill_color: "red", background_fill_alpha: 0.5,
+        border_fill_color: "blue", border_fill_alpha: 0.5,
+      })
       const {view} = await display(p)
       view.set_polar_viewport({x: 0, y: -100, scale: 2})
       await view.ready
