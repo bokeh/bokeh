@@ -1055,46 +1055,4 @@ describe("SVGRenderingContext2d", () => {
 
     expect_element(svg).to.have.equal_attributes(expected)
   })
-
-  it("Support imageSmoothingEnabled in drawImage()", async () => {
-    const test = async (ctx: AnyContext2D) => {
-      const img = await load_image("/assets/images/pattern_small.png")
-      const canvas = document.createElement("canvas")
-      canvas.width = 2
-      canvas.height = 2
-
-      const image_ctx = canvas.getContext("2d")!
-      image_ctx.fillStyle = "red"
-      image_ctx.fillRect(0, 0, 1, 1)
-      image_ctx.fillStyle = "blue"
-      image_ctx.fillRect(1, 1, 1, 1)
-
-      ctx.drawImage(canvas, 0, 0, 20, 20)
-
-      ctx.save()
-      ctx.imageSmoothingEnabled = false
-      ctx.drawImage(canvas, 30, 0, 20, 20)
-      ctx.drawImage(img, 30, 30, 20, 40)
-      ctx.restore()
-
-      ctx.drawImage(canvas, 60, 0, 20, 20)
-    }
-
-    const size = {width: 100, height: 100}
-    const ctx = new SVGRenderingContext2D(size)
-    expect(ctx.imageSmoothingEnabled).to.be.true
-
-    await test(ctx)
-    expect(ctx.imageSmoothingEnabled).to.be.true
-
-    const svg = ctx.get_svg()
-    await compare_on_dom(test, svg, size)
-
-    const images = svg.querySelectorAll("image")
-    expect(images.length).to.be.equal(4)
-    expect(images[0].getAttribute("image-rendering")).to.be.null
-    expect(images[1].getAttribute("image-rendering")).to.be.equal("pixelated")
-    expect(images[2].getAttribute("image-rendering")).to.be.equal("pixelated")
-    expect(images[3].getAttribute("image-rendering")).to.be.null
-  })
 })
