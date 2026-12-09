@@ -10,6 +10,7 @@ import {Tool} from "./tool"
 import type {ToolButton} from "./tool_button"
 import {enumerate, some} from "core/util/iterator"
 import {execute} from "core/util/callbacks"
+import {isFunction} from "core/util/types"
 
 export type ToolLike<T extends Tool> = T | ToolProxy<T>
 
@@ -144,7 +145,14 @@ export class ToolProxy<T extends Tool> extends Model {
             }
           }
         }
-        items.push(item.clone({action}))
+        const disabled = () => this.tools.some((tool) => {
+          const item = tool.menu?.[i]
+          if (!(item instanceof MenuItem)) {
+            return false
+          }
+          return isFunction(item.disabled) ? item.disabled() : item.disabled
+        })
+        items.push(item.clone({action, disabled}))
       }
     }
     return items

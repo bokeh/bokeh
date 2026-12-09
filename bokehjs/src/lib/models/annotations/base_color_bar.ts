@@ -124,6 +124,9 @@ export abstract class BaseColorBarView extends AnnotationView {
 
     const self = this
     this._plot_context = {
+      get coordinate_system() {
+        return self._coordinate_system
+      },
       get_coordinates(renderer: RendererView) {
         const {x_range_name, y_range_name} = renderer.model
         return self._coordinate_system.get_transform(self._frame_view, x_range_name, y_range_name)

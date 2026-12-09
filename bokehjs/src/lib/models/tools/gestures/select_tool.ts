@@ -1,3 +1,4 @@
+import type {PolarPlotView} from "../../plots/polar_plot_canvas"
 import type {XYPlotView} from "../../plots/xy_plot_canvas"
 import {GestureTool, GestureToolView} from "./gesture_tool"
 import {GlyphRenderer} from "../../renderers/glyph_renderer"
@@ -17,7 +18,7 @@ import {unreachable} from "core/util/assert"
 import {uniq} from "core/util/array"
 import * as icons from "styles/icons.css"
 
-export abstract class SelectToolView extends GestureToolView<XYPlotView> {
+export abstract class SelectToolView extends GestureToolView<XYPlotView | PolarPlotView> {
   declare model: SelectTool
 
   override connect_signals(): void {
@@ -110,31 +111,35 @@ export abstract class SelectToolView extends GestureToolView<XYPlotView> {
 
   protected _emit_selection_event(geometry: Geometry, final: boolean = true): void {
     const {x_scale, y_scale} = this.plot_view.frame
+    const coordinates = this.plot_view.get_coordinates()
 
     const geometry_data = (() => {
       switch (geometry.type) {
         case "point": {
           const {sx, sy} = geometry
-          const x = x_scale.invert(sx)
-          const y = y_scale.invert(sy)
+          const [x, y] = coordinates.invert(sx, sy)
           return {...geometry, x, y}
         }
         case "span": {
           const {sx, sy} = geometry
-          const x = x_scale.invert(sx)
-          const y = y_scale.invert(sy)
+          const [x, y] = coordinates.invert(sx, sy)
           return {...geometry, x, y}
         }
         case "rect": {
           const {sx0, sx1, sy0, sy1} = geometry
-          const [x0, x1] = x_scale.r_invert(sx0, sx1)
-          const [y0, y1] = y_scale.r_invert(sy0, sy1)
+          const polar = this.plot_view.polar_transform
+          const [[x0, y0], [x1, y1]] = polar != null
+            ? [polar.invert(sx0, sy0), polar.invert(sx1, sy1)]
+            : (() => {
+              const [x0, x1] = x_scale.r_invert(sx0, sx1)
+              const [y0, y1] = y_scale.r_invert(sy0, sy1)
+              return [[x0, y0], [x1, y1]]
+            })()
           return {...geometry, x0, y0, x1, y1}
         }
         case "poly": {
           const {sx, sy} = geometry
-          const x = x_scale.v_invert(sx)
-          const y = y_scale.v_invert(sy)
+          const [x, y] = coordinates.map_from_screen(sx, sy)
           return {...geometry, x, y}
         }
       }

@@ -126,6 +126,12 @@ export class GlyphRendererView extends DataRendererView {
 
   private readonly _attachments = new Map<GlyphAttachment, GlyphAttachmentView>()
 
+  protected override get _glyph_models(): Glyph[] {
+    const {glyph, selection_glyph, nonselection_glyph, hover_glyph, muted_glyph} = this.model
+    return [glyph, selection_glyph, nonselection_glyph, hover_glyph, muted_glyph]
+      .filter((state): state is Glyph => state != null && state != "auto")
+  }
+
   get glyph_view(): GlyphView {
     return this.glyph
   }

@@ -1,3 +1,5 @@
+import type {PlotMapping} from "../../coordinates/plot_mapping"
+import {require_separable_coordinates} from "../../coordinates/compatibility"
 import type {XYPlotView} from "../../plots/xy_plot_canvas"
 import {GestureTool, GestureToolView} from "./gesture_tool"
 import {Modifiers, satisfies_modifiers, print_modifiers} from "./common"
@@ -91,6 +93,10 @@ export interface WheelPanTool extends WheelPanTool.Attrs {}
 export class WheelPanTool extends GestureTool {
   declare properties: WheelPanTool.Props
   declare __view_type__: WheelPanToolView
+
+  override coordinate_error(mapping: PlotMapping): string | null {
+    return require_separable_coordinates(this, mapping)
+  }
 
   static {
     this.prototype.default_view = WheelPanToolView

@@ -72,6 +72,19 @@ export class AttachedLabelsView extends RowAttachmentView {
     this._text = new visuals.TextVector(this)
   }
 
+  override async lazy_initialize(): Promise<void> {
+    await super.lazy_initialize()
+    this._validate_coordinates()
+  }
+
+  private _validate_coordinates(): void {
+    const {x_offset, y_offset, normal_offset} = this.model.properties
+    const {mapping} = this.parent
+    if (!mapping.is_separable && [x_offset, y_offset, normal_offset].some((prop) => prop.units == "data")) {
+      throw new Error(`AttachedLabels data offsets are not supported by ${mapping.type}. Use screen offsets`)
+    }
+  }
+
   private _clear_extents(): void {
     this._extents.clear()
     this._widths = new Float64Array(0)
@@ -81,7 +94,10 @@ export class AttachedLabelsView extends RowAttachmentView {
   override connect_signals(): void {
     super.connect_signals()
     const clear = () => this._clear_extents()
-    this.connect(this.model.change, clear)
+    this.connect(this.model.change, () => {
+      this._validate_coordinates()
+      clear()
+    })
     this.connect(this.model.transformchange, clear)
     this.connect(this.model.exprchange, clear)
 

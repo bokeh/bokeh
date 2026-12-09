@@ -1,3 +1,4 @@
+import type {PlotMapping} from "../coordinates/plot_mapping"
 import type * as p from "core/properties"
 import {View} from "core/view"
 import type {HasProps} from "core/has_props"
@@ -144,6 +145,11 @@ export interface Tool extends Tool.Attrs {}
 export abstract class Tool extends Model {
   declare properties: Tool.Props
   declare __view_type__: ToolView
+
+  /** Tools that operate on independent data ranges override this requirement. */
+  coordinate_error(_mapping: PlotMapping): string | null {
+    return null
+  }
 
   static {
     this.prototype._known_aliases = new Map()

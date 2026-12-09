@@ -8,7 +8,7 @@
 # pyright: reportIncompatibleVariableOverride=false
 
 from abc import abstractmethod
-from typing import Literal, Unpack
+from typing import Literal, Sequence, Unpack
 
 from .._types import Datetime, TextLike
 from ..core.enums import (
@@ -208,3 +208,28 @@ class _TimedeltaAxisInit(_LinearAxisInit, total=False):
 
 class TimedeltaAxis(LinearAxis):
     def __init__(self, **kwargs: Unpack[_TimedeltaAxisInit]) -> None: ...
+
+class _PolarAxisInit(_GuideRendererInit, _AxisLineInit, _MajorLabelTextInit, total=False):
+    major_label_overrides: dict[float | str, TextLike]
+    ticker: Ticker | Sequence[float]
+    formatter: TickFormatter
+
+class PolarAxis(GuideRenderer, AxisLine, MajorLabelText):
+    def __init__(self, **kwargs: Unpack[_PolarAxisInit]) -> None: ...
+
+    major_label_overrides: dict[float | str, TextLike] = ...
+    @property
+    def ticker(self) -> Ticker: ...
+    @ticker.setter
+    def ticker(self, ticker: Ticker | Sequence[float]) -> None: ...
+    formatter: TickFormatter = ...
+
+class RadialAxis(PolarAxis):
+    def __init__(self, **kwargs: Unpack[_PolarAxisInit]) -> None: ...
+
+class _AngularAxisInit(_PolarAxisInit, total=False):
+    wrap_labels: bool
+
+class AngularAxis(PolarAxis):
+    def __init__(self, **kwargs: Unpack[_AngularAxisInit]) -> None: ...
+    wrap_labels: bool = ...

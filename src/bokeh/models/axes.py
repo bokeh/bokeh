@@ -41,6 +41,7 @@ from ..core.property.instance import Instance, InstanceDefault
 from ..core.property.nullable import Nullable
 from ..core.property.override import Override
 from ..core.property.primitive import (
+    Bool,
     Float,
     Int,
     Null,
@@ -81,6 +82,7 @@ from .tickers import (
 #-----------------------------------------------------------------------------
 
 __all__ = (
+    'AngularAxis',
     'Axis',
     'CategoricalAxis',
     'ContinuousAxis',
@@ -88,6 +90,8 @@ __all__ = (
     'LinearAxis',
     'LogAxis',
     'MercatorAxis',
+    'PolarAxis',
+    'RadialAxis',
     'TimedeltaAxis',
 )
 
@@ -567,6 +571,54 @@ class MercatorAxis(LinearAxis):
     _ticker = Override(Axis.ticker, default=InstanceDefault(MercatorTicker))
 
     _formatter = Override(Axis.formatter, default=InstanceDefault(MercatorTickFormatter))
+
+@abstract
+class PolarAxis(GuideRenderer):
+    """ A radial spoke or angular circumference with ticks and labels.
+
+    Polar axes are drawn inside the frame. ``PolarMapping.padding`` reserves
+    space for their labels. Ticks share the axis line style and have a fixed
+    length of 5 pixels. Radial and angular label standoffs are 14 and 20 pixels.
+    """
+
+    ticker = Instance(Ticker, default=InstanceDefault(BasicTicker), help="""
+    Ticker used to locate major ticks. A sequence of numbers is converted to
+    a FixedTicker with those tick locations, for either coordinate dimension.
+    """).accepts(Seq(Float), lambda ticks: FixedTicker(ticks=ticks))
+
+    formatter = Instance(TickFormatter, default=InstanceDefault(BasicTickFormatter), help="""
+    Formatter used for major tick labels.
+    """)
+
+    major_label_overrides = Dict(Either(Float, String), TextLike, default={}, help="""
+    Explicit labels that override the formatter at specific tick values.
+    """)
+
+    axis_props = Include(ScalarLineProps, prefix="axis", help="""
+    Appearance of the axis and its ticks.
+    """)
+
+    major_label_props = Include(ScalarTextProps, prefix="major_label", help="""
+    Appearance of tick labels.
+    """)
+
+    _major_label_text_font_size = Override(default="10px")
+    _major_label_text_align = Override(default="center")
+    _major_label_text_baseline = Override(default="middle")
+
+class RadialAxis(PolarAxis):
+    """ A radial spoke with ticks and labels. """
+
+class AngularAxis(PolarAxis):
+    """ An angular circumference with ticks and labels.
+
+    Label overrides use wrapped angles when ``wrap_labels`` is True.
+    """
+
+    wrap_labels = Bool(True, help="""
+    Whether angular tick labels wrap into a single revolution starting at zero.
+    Tick positions still use the unwrapped angular range.
+    """)
 
 #-----------------------------------------------------------------------------
 # Dev API
