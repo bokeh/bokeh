@@ -12,6 +12,9 @@ import {AdaptiveTicker} from "../models/tickers/adaptive_ticker"
 import {HoverTool} from "../models/tools/inspectors/hover_tool"
 import {Tool} from "../models/tools/tool"
 import {Range1d} from "../models/ranges/range1d"
+import {FactorRange} from "../models/ranges/factor_range"
+import {CategoricalTicker} from "../models/tickers/categorical_ticker"
+import {CategoricalTickFormatter} from "../models/formatters/categorical_tick_formatter"
 import type {ScatterArgs, GlyphOptions, GlyphSource, SourceOf, MarkerArgs} from "./glyph_api"
 import type {GlyphRendererWithSource} from "../models/renderers/glyph_renderer"
 import {Scatter} from "../models/glyphs/scatter"
@@ -30,7 +33,7 @@ type PolarScatterArgs = ScatterArgs & {radius: MarkerArgs["x"], theta: MarkerArg
 export namespace PolarFigure {
   export type Attrs = Omit<BasePolarFigure.Attrs, "radial_range" | "angular_range"> & ActiveTools & {
     radial_range: Range1d | [number, number]
-    angular_range: Range1d | [number, number]
+    angular_range: Range1d | FactorRange | [number, number]
     tools: (Tool | ToolName)[] | string | null
     tooltips: HoverTool["tooltips"]
   }
@@ -118,7 +121,7 @@ export class PolarFigure extends BasePolarFigure {
       ...(tools == null && rest.toolbar_location === undefined ? {toolbar_location: null} : {}),
       ...(rest.outline_line_color === undefined ? {outline_line_color: null} : {}),
       ...(radial_range == null ? {} : {radial_range: radial_range instanceof Range1d ? radial_range : Range1d.create({start: radial_range[0], end: radial_range[1]})}),
-      ...(angular_range == null ? {} : {angular_range: angular_range instanceof Range1d ? angular_range : Range1d.create({start: angular_range[0], end: angular_range[1]})}),
+      ...(angular_range == null ? {} : {angular_range: angular_range instanceof Range1d || angular_range instanceof FactorRange ? angular_range : Range1d.create({start: angular_range[0], end: angular_range[1]})}),
     })
     this._tools = tools
     this._tooltips = tooltips
@@ -151,8 +154,13 @@ export class PolarFigure extends BasePolarFigure {
   override initialize(): void {
     super.initialize()
     for (const axis of [RadialAxis.create(), AngularAxis.create()]) {
-      if (axis instanceof AngularAxis && this.coordinate_system.angle_units == "deg") {
-        axis.ticker = AdaptiveTicker.create({mantissas: [1, 1.5, 3, 4.5]})
+      if (axis instanceof AngularAxis) {
+        if (this.angular_range instanceof FactorRange) {
+          axis.ticker = CategoricalTicker.create()
+          axis.formatter = CategoricalTickFormatter.create()
+        } else if (this.coordinate_system.angle_units == "deg") {
+          axis.ticker = AdaptiveTicker.create({mantissas: [1, 1.5, 3, 4.5]})
+        }
       }
       this.add_renderers(PolarGrid.create({axis}), axis)
     }

@@ -13,6 +13,9 @@ from ..core.property.override import Override
 from ..models import (
     AdaptiveTicker,
     AngularAxis,
+    CategoricalTicker,
+    CategoricalTickFormatter,
+    FactorRange,
     PolarGrid,
     PolarPlot,
     RadialAxis,
@@ -64,7 +67,10 @@ class polar_figure(PolarPlot):
 
         radial_axis = RadialAxis()
         angular_axis = AngularAxis()
-        if self.coordinate_system.angle_units == "deg":
+        if isinstance(self.angular_range, FactorRange):
+            angular_axis.ticker = CategoricalTicker()
+            angular_axis.formatter = CategoricalTickFormatter()
+        elif self.coordinate_system.angle_units == "deg":
             angular_axis.ticker = AdaptiveTicker(mantissas=[1, 1.5, 3, 4.5])
 
         self.renderers.extend([

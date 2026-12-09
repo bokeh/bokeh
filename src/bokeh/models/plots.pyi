@@ -51,7 +51,7 @@ from .layouts import (
     _GridCommonInit,
     _LayoutDOMInit,
 )
-from .ranges import Range, Range1d
+from .ranges import FactorRange, Range, Range1d
 from .renderers import GlyphRenderer, Renderer, TileRenderer
 from .scales import Scale
 from .sources import IndexedDataSource
@@ -267,7 +267,7 @@ class GridPlot(GridCommon, LayoutDOM):
 
 class _PolarPlotInit(_PlotInit, total=False):
     radial_range: Range1d
-    angular_range: Range1d
+    angular_range: Range1d | FactorRange
     coordinate_system: PolarMapping
 
 class PolarPlot(Plot):
@@ -297,6 +297,6 @@ class PolarPlot(Plot):
     @property
     def angular_grids(self) -> Many[PolarGrid]: ...
     radial_range: Range1d = ...
-    angular_range: Range1d = ...
+    angular_range: Range1d | FactorRange = ...
     @property
     def coordinate_system(self) -> PolarMapping: ...

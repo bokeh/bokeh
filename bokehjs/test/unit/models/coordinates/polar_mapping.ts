@@ -45,6 +45,8 @@ import {CartesianFrame} from "@bokehjs/models/canvas/cartesian_frame"
 import {PolarMapping} from "@bokehjs/models/coordinates/polar_mapping"
 import {CartesianMapping} from "@bokehjs/models/coordinates/cartesian_mapping"
 import {Range1d} from "@bokehjs/models/ranges/range1d"
+import {FactorRange} from "@bokehjs/models/ranges/factor_range"
+import {CategoricalScale} from "@bokehjs/models/scales/categorical_scale"
 import {Row} from "@bokehjs/models/layouts/row"
 import {PolarPlot} from "@bokehjs/models/plots/polar_plot"
 import {XYPlot} from "@bokehjs/models/plots/xy_plot"
@@ -63,7 +65,7 @@ import {PlainText} from "@bokehjs/models/text/plain_text"
 import {PolarGrid} from "@bokehjs/models/grids/polar_grid"
 import {FixedTicker} from "@bokehjs/models/tickers/fixed_ticker"
 
-const {cos, PI, round, sin} = Math
+const {cos, PI, round, sin, sqrt} = Math
 
 type PolarOptions = Pick<PolarPlot.Attrs, "radial_range" | "angular_range" | "coordinate_system">
 
@@ -75,7 +77,10 @@ function polar_options(attrs: Partial<PolarMapping.Attrs> & Partial<PolarOptions
 
 async function transform(attrs: Partial<PolarMapping.Attrs> & Partial<PolarOptions> = {}) {
   const mapping = polar_options({padding: 0, ...attrs})
-  const frame = await build_view(CartesianFrame.create({x_range: mapping.radial_range, y_range: mapping.angular_range}), {parent: null})
+  const frame = await build_view(CartesianFrame.create({
+    x_range: mapping.radial_range, y_range: mapping.angular_range,
+    ...(mapping.angular_range instanceof FactorRange ? {y_scale: CategoricalScale.create()} : {}),
+  }), {parent: null})
   frame.set_geometry(new BBox({x: 0, y: 0, width: 400, height: 200}))
   return mapping.coordinate_system.get_transform(mapping, frame)
 }
@@ -120,6 +125,17 @@ function pixel(view: PlotView, x: number, y: number): number[] {
 }
 
 describe("PolarMapping", () => {
+  it("maps flat categorical factors around a full circle", async () => {
+    const range = FactorRange.create({factors: ["N", "E", "S", "W"]})
+    const t = await transform({angular_range: range})
+    expect(t.full_circle).to.be.true
+    expect(t.is_valid).to.be.true
+    const offset = 100/sqrt(2)
+    expect(t.compute(10, range.synthetic("N"))).to.be.similar([200 + offset, 100 - offset])
+    expect(t.compute(10, range.synthetic("S"))).to.be.similar([200 - offset, 100 + offset])
+    expect(t.invert(...t.compute(10, range.synthetic("E")))).to.be.similar([10, range.synthetic("E")])
+    expect((await transform({angular_range: FactorRange.create({factors: [["N", "first"]]})})).is_valid).to.be.false
+  })
 
   it("rebinds the shared transform before frame change listeners run", async () => {
     const {view, renderer, mapping} = await scatter_plot()

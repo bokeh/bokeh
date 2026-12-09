@@ -12,6 +12,9 @@ from bokeh.core.validation import check_integrity
 from bokeh.document import Document
 from bokeh.models import (
     AngularAxis,
+    CategoricalTicker,
+    CategoricalTickFormatter,
+    FactorRange,
     HoverTool,
     PolarAxis,
     PolarGrid,
@@ -45,6 +48,25 @@ def test_polar_ranges_and_guides() -> None:
     assert not plot.below and not plot.left
     assert plot.select_one(HoverTool).tooltips == [("radius", "$x"), ("theta", "$y")]
     assert not check_integrity(plot.references()).error
+
+
+def test_categorical_angular_range() -> None:
+    plot = polar_figure(radial_range=(0, 10), angular_range=FactorRange(factors=["N", "E", "S", "W"]))
+    renderer = plot.scatter(radius=[2, 4], theta=["N", "S"])
+    assert renderer.data_source.data == dict(x=[2, 4], y=["N", "S"])
+    assert isinstance(plot.angular_axis.ticker, CategoricalTicker)
+    assert isinstance(plot.angular_axis.formatter, CategoricalTickFormatter)
+    assert not check_integrity(plot.references()).error
+    document = Document()
+    document.add_root(plot)
+    restored = Document.from_json(document.to_json()).roots[0]
+    assert isinstance(restored.angular_range, FactorRange)
+    assert restored.angular_range.factors == ["N", "E", "S", "W"]
+
+
+def test_categorical_angular_range_rejects_grouped_factors() -> None:
+    plot = polar_figure(angular_range=FactorRange(factors=[("N", "first"), ("S", "second")]))
+    assert any("flat" in issue.extra for issue in check_integrity(plot.references()).error)
 
 
 def test_polar_scatter_and_serialization() -> None:

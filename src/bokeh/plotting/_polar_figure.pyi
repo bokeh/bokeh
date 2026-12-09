@@ -1,10 +1,10 @@
 from typing import Unpack
 
-from .._specs import AngleArg, MarkerArg, NumberArg, SizeArg
+from .._specs import AngleArg, MarkerArg, NumberArg, PositionArg, SizeArg
 from ..models.coordinates import PolarMapping
 from ..models.glyphs import Scatter
 from ..models.plots import PlotInit, PolarPlot
-from ..models.ranges import Range1d
+from ..models.ranges import FactorRange, Range1d
 from ..models.renderers import GlyphRenderer
 from ._figure import BaseFigureOptions
 from .glyph_api import ScatterArgs
@@ -13,19 +13,19 @@ class PolarScatterArgs(ScatterArgs, total=False):
     x: NumberArg
     y: NumberArg
     radius: NumberArg
-    theta: NumberArg
+    theta: PositionArg
     angle: AngleArg
     size: SizeArg
     marker: MarkerArg
 
 class PolarFigureOptions(BaseFigureOptions, PlotInit, total=False):
     radial_range: Range1d | tuple[float, float]
-    angular_range: Range1d | tuple[float, float]
+    angular_range: Range1d | FactorRange | tuple[float, float]
     coordinate_system: PolarMapping
 
 class polar_figure(PolarPlot):
     def __init__(self, **kwargs: Unpack[PolarFigureOptions]) -> None: ...
-    def scatter(self, *args: NumberArg, **kwargs: Unpack[PolarScatterArgs]) -> GlyphRenderer[Scatter]: ...
+    def scatter(self, *args: PositionArg, **kwargs: Unpack[PolarScatterArgs]) -> GlyphRenderer[Scatter]: ...
     @property
     def plot(self) -> polar_figure: ...
     @property

@@ -5,12 +5,16 @@ import {CustomJS} from "@bokehjs/models/callbacks/customjs"
 import {PolarGrid} from "@bokehjs/models/grids/polar_grid"
 import {HoverTool} from "@bokehjs/models/tools/inspectors/hover_tool"
 import {Range1d} from "@bokehjs/models/ranges/range1d"
+import {FactorRange} from "@bokehjs/models/ranges/factor_range"
+import {CategoricalTicker} from "@bokehjs/models/tickers/categorical_ticker"
+import {CategoricalTickFormatter} from "@bokehjs/models/formatters/categorical_tick_formatter"
 import {PolarMapping} from "@bokehjs/models/coordinates/polar_mapping"
 import type {PolarPlot} from "@bokehjs/models/plots/polar_plot"
 import {AngularAxis} from "@bokehjs/models/axes/angular_axis"
 import {polar_ticks} from "@bokehjs/models/axes/polar_axis"
 import {CoordinateMapping} from "@bokehjs/models/coordinates/coordinate_mapping"
 import {Scatter} from "@bokehjs/models/glyphs/scatter"
+import type {TextBox} from "@bokehjs/core/graphics"
 
 type PolarOptions = Pick<PolarPlot.Attrs, "radial_range" | "angular_range" | "coordinate_system">
 
@@ -121,6 +125,19 @@ describe("polar_figure()", () => {
     const {view} = await display(p)
     const axis = p.renderers.find((r): r is AngularAxis => r instanceof AngularAxis)!
     expect(polar_ticks(axis, view.polar_transform)).to.be.equal([0, 45, 90, 135, 180, 225, 270, 315])
+  })
+
+  it("uses factor ticks and labels for a categorical angular range", async () => {
+    const p = polar_figure({radial_range: [0, 10], angular_range: FactorRange.create({factors: ["N", "E", "S", "W"]}), tools: []})
+    const renderer = p.scatter({radius: [2, 4], theta: ["N", "S"]})
+    expect(renderer.data_source.get_field("y")).to.be.equal(["N", "S"])
+    expect(p.angular_axis.ticker).to.be.instanceof(CategoricalTicker)
+    expect(p.angular_axis.formatter).to.be.instanceof(CategoricalTickFormatter)
+    const {view} = await display(p)
+    const ticks = polar_ticks(p.angular_axis, view.polar_transform)
+    expect(ticks).to.be.equal([0.5, 1.5, 2.5, 3.5])
+    const axis_view = view.owner.get_one(p.angular_axis)
+    expect(axis_view.compute_labels(ticks, view.polar_transform).map((label) => (label as TextBox).text)).to.be.equal(["N", "E", "S", "W"])
   })
 
 })

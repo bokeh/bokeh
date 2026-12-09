@@ -23,6 +23,23 @@ in the same units as the data. When changing ``angle_units``, supply
 ``angular_range=Range1d(0, 2*pi)``. The default angular range always uses
 numeric bounds of 0 and 360.
 
+For a full circle with named angular positions, pass a flat
+:class:`~bokeh.models.ranges.FactorRange`. The figure chooses categorical
+ticks and labels automatically. Radii remain numeric:
+
+.. code-block:: python
+
+    from bokeh.models import FactorRange
+    from bokeh.plotting import polar_figure
+
+    p = polar_figure(radial_range=(0, 10),
+                     angular_range=FactorRange(factors=["North", "East", "South", "West"]))
+    p.scatter(radius=[2, 4, 6, 8], theta=["North", "East", "South", "West"])
+
+Factors appear in their range order around the circle. Grouped factors and
+categorical sectors are not supported. For hover to show the original factor,
+use a field reference such as ``@y`` in a tooltip.
+
 ``zero_angle`` also accepts a finite numeric angle in ``angle_units``,
 measured counterclockwise from east. For example, ``zero_angle=30`` in
 degrees puts the zero spoke 30 degrees counterclockwise from east.
