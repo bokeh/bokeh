@@ -5,6 +5,7 @@ import type {Range} from "../ranges"
 import {Range1d} from "../ranges"
 import type {GlyphRendererView} from "../renderers/glyph_renderer"
 import {GlyphRenderer} from "../renderers/glyph_renderer"
+import {derive_scale} from "../scales/util"
 import type {ChildView} from "core/build_views"
 import {build_view} from "core/build_views"
 import type * as p from "core/properties"
@@ -42,13 +43,10 @@ export class ContourColorBarView extends BaseColorBarView {
   protected _paint_colors(ctx: Context2d, bbox: BBox): void {
     const vertical = this.orientation == "vertical"
     const levels = this.model.levels
-    const scale = this._major_scale
-    scale.source_range = this._major_range
-    if (vertical) {
-      scale.target_range = Range1d.create({start: bbox.bottom, end: bbox.top})
-    } else {
-      scale.target_range = Range1d.create({start: bbox.left, end: bbox.right})
-    }
+    const target_range = vertical
+      ? Range1d.create({start: bbox.bottom, end: bbox.top})
+      : Range1d.create({start: bbox.left, end: bbox.right})
+    const scale = derive_scale(this._major_scale, this._major_range, target_range)
     const scaled_levels = scale.v_compute(levels)
 
     const multi_polygons = this._fill_view.glyph as MultiPolygonsView
