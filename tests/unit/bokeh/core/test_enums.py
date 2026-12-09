@@ -37,6 +37,7 @@ ALL = (
     'BuiltinFormatter',
     'ButtonType',
     'CalendarPosition',
+    'CardinalDirection',
     'ColorScheme',
     'ContextWhich',
     'CoordinateUnits',
@@ -210,6 +211,9 @@ class Test_bce:
 
     def test_Direction(self) -> None:
         assert tuple(bce.Direction) == ("clock", "anticlock")
+
+    def test_CardinalDirection(self) -> None:
+        assert tuple(bce.CardinalDirection) == ("east", "north", "west", "south")
 
     def test_FontStyle(self) -> None:
         assert tuple(bce.FontStyle) == ('normal', 'italic', 'bold', 'bold italic')

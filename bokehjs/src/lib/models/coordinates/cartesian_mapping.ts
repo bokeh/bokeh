@@ -19,6 +19,10 @@ export interface CartesianMapping extends CartesianMapping.Attrs {}
 export class CartesianMapping extends PlotMapping {
   declare properties: CartesianMapping.Props
 
+  override get is_separable(): boolean {
+    return true
+  }
+
   get_transform(source: CartesianSource, x_name = "default", y_name = "default"): CoordinateTransform {
     const x_scale = source.x_scales.get(x_name)
     const y_scale = source.y_scales.get(y_name)

@@ -27,6 +27,11 @@ export abstract class GuideRendererView extends RendererView implements Moveable
   declare model: GuideRenderer
   declare visuals: GuideRenderer.Visuals
 
+  protected override get coordinate_error(): string | null {
+    return super.coordinate_error ?? (!this.uses_plot_coordinate_system && !this.mapping.is_separable
+      ? `is not supported by ${this.mapping.type}` : null)
+  }
+
   /**
    * The dimension along which this guide's ticks are laid out.
    */

@@ -1,12 +1,13 @@
 import {RowAttachment, RowAttachmentView} from "./row_attachment"
-import {attachment_anchor, resolve_anchor} from "./attachment_anchor"
+import {attachment_anchor, is_line_path_anchor, resolve_anchor} from "./attachment_anchor"
 import type {AttachmentAnchor} from "../common/kinds"
 import {paint_label, upright_angle} from "./label_layout"
 import type {PreparedAttachment} from "./glyph_attachment"
 import {HBarView} from "../glyphs/hbar"
 import {VBarView} from "../glyphs/vbar"
+import {LineView} from "../glyphs/line"
 import type {GlyphView} from "../glyphs/glyph"
-import type {Color, Size} from "core/types"
+import type {Color, Indices, Size} from "core/types"
 import type {BBox, XY} from "core/util/bbox"
 import {TextBox} from "core/graphics"
 import {TextVector} from "core/property_mixins"
@@ -66,10 +67,24 @@ export class AttachedLabelsView extends RowAttachmentView {
   private _widths = new Float64Array(0)
   private _heights = new Float64Array(0)
   private _base_font_size?: number
+  private _line_prepared = false
 
   override initialize(): void {
     super.initialize()
     this._text = new visuals.TextVector(this)
+  }
+
+  override async lazy_initialize(): Promise<void> {
+    await super.lazy_initialize()
+    this._validate_coordinates()
+  }
+
+  private _validate_coordinates(): void {
+    const {x_offset, y_offset, normal_offset} = this.model.properties
+    const {mapping} = this.parent
+    if (!mapping.is_separable && [x_offset, y_offset, normal_offset].some((prop) => prop.units == "data")) {
+      throw new Error(`AttachedLabels data offsets are not supported by ${mapping.type}. Use screen offsets`)
+    }
   }
 
   private _clear_extents(): void {
@@ -81,7 +96,10 @@ export class AttachedLabelsView extends RowAttachmentView {
   override connect_signals(): void {
     super.connect_signals()
     const clear = () => this._clear_extents()
-    this.connect(this.model.change, clear)
+    this.connect(this.model.change, () => {
+      this._validate_coordinates()
+      clear()
+    })
     this.connect(this.model.transformchange, clear)
     this.connect(this.model.exprchange, clear)
 
@@ -98,6 +116,11 @@ export class AttachedLabelsView extends RowAttachmentView {
       clear()
       connect()
     })
+  }
+
+  override paint_candidates(glyph: GlyphView, masked: Indices): Indices {
+    this._line_prepared = false
+    return super.paint_candidates(glyph, masked)
   }
 
   override prepare_attachment(glyph: GlyphView, indices: Int32Array): PreparedAttachment | null {
@@ -237,8 +260,20 @@ export class AttachedLabelsView extends RowAttachmentView {
     }
     const culling: LabelCulling = {bounds, base_font_size, font_requests: new Set()}
     const placed: TextBox[] = []
-    for (const i of this.selected_indices(indices)) {
+    const line_path = glyph instanceof LineView && scalar_anchor != null && is_line_path_anchor(scalar_anchor)
+    if (line_path && this._line_prepared) {
+      return []
+    }
+    const line_anchor = line_path ? resolve_anchor(glyph, 0, scalar_anchor) : null
+    if (line_anchor != null) {
+      this._line_prepared = true
+    }
+    const selected = line_path ? line_anchor?.index == null ? [] : [line_anchor.index] : this.selected_indices(indices)
+    for (const i of selected) {
       const row = view.indices_array[i]
+      if (line_path && model.rows != null && !model.rows.includes(row)) {
+        continue
+      }
       const value = labels.get(row)
       if (value == null || value == "" || !style.v_doit(row)) {
         continue
@@ -252,7 +287,7 @@ export class AttachedLabelsView extends RowAttachmentView {
         continue
       }
       const label = String(value)
-      const anchor = resolve_anchor(glyph, i, anchor_at)
+      const anchor = line_path ? line_anchor : resolve_anchor(glyph, i, anchor_at)
       const dx = x_offsets.get(row)
       const dy = y_offsets.get(row)
       if (anchor == null) {

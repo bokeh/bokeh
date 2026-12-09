@@ -2,7 +2,7 @@ import {expect, expect_instanceof} from "#framework/assertions"
 
 import {
   PanTool, TapTool, SaveTool, BoxSelectTool, HoverTool,
-  ToolProxy, BoxAnnotation, GlyphRenderer,
+  ToolProxy, BoxAnnotation, GlyphRenderer, CrosshairTool, MenuItem,
 } from "@bokehjs/models"
 
 import {gridplot, group_tools} from "@bokehjs/api/gridplot"
@@ -57,6 +57,34 @@ describe("api/gridplot module", () => {
     expect(t5.filename).to.be.equal(null)
     expect(t6.tools).to.be.equal([select0, select1, select2])
     expect(t7.tools).to.be.equal([hover0, hover1, hover2])
+  })
+
+  it("merges crosshairs with readouts and keeps the proxy overflow menu working", () => {
+    const plain = CrosshairTool.create()
+    const first = CrosshairTool.create()
+    const second = CrosshairTool.create()
+    first.add_axis_labels({side: "left"})
+    second.add_axis_labels({side: "right"})
+
+    const grouped = group_tools([plain, first, second])
+    expect(grouped.length).to.be.equal(1)
+    const proxy = grouped[0]
+    expect_instanceof(proxy, ToolProxy)
+    expect(proxy.tools).to.be.equal([plain, first, second])
+
+    const item = proxy.menu_item().menu?.items[0]
+    expect_instanceof(item, MenuItem)
+    const toggle = item.action as () => void
+    toggle()
+    expect(plain.show_axis_labels).to.be.true
+    expect(first.show_axis_labels).to.be.false
+    expect(second.show_axis_labels).to.be.false
+
+    const later = CrosshairTool.create()
+    const dynamic = ToolProxy.create({tools: [CrosshairTool.create(), later]})
+    expect(dynamic.menu).to.be.null
+    later.add_axis_labels({side: "left"})
+    expect(dynamic.menu).to.not.be.null
   })
 
   describe("implements gridplot() function", () => {

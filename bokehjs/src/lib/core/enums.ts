@@ -42,6 +42,9 @@ export type ButtonType = Infer<typeof ButtonType>
 export const CalendarPosition = Enum("auto", "above", "below")
 export type CalendarPosition = Infer<typeof CalendarPosition>
 
+export const CardinalDirection = Enum("east", "north", "west", "south")
+export type CardinalDirection = Infer<typeof CardinalDirection>
+
 export const CorrectionPolicy = Enum("auto", "always", "never")
 export type CorrectionPolicy = Infer<typeof CorrectionPolicy>
 

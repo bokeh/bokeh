@@ -1,12 +1,22 @@
 from __future__ import annotations
 
+import pytest
+
+from bokeh.core.validation import check_integrity
 from bokeh.document import Document
 from bokeh.models import (
     CartesianMapping,
     CoordinateMapping,
     CustomJS,
+    GlyphRenderer,
     LogScale,
+    PolarGrid,
+    PolarMapping,
+    PolarPlot,
+    RadialAxis,
     Range1d,
+    Rect,
+    XYPlot,
 )
 from bokeh.plotting import figure
 
@@ -40,8 +50,44 @@ def test_legacy_subplot_options_and_serialization() -> None:
     assert isinstance(restored.renderers[-1].coordinates, CoordinateMapping)
 
 
-def test_guide_accessors_ignore_callback_references() -> None:
-    plot, other = figure(), figure()
+def test_polar_range_errors_use_normal_validation() -> None:
+    plot = PolarPlot(radial_range=Range1d(-1, 10))
+    assert any("nonnegative" in issue.extra for issue in check_integrity(plot.references()).error)
+
+
+@pytest.mark.parametrize("kind", ["glyph", "guide"])
+def test_renderer_coordinates_require_cartesian_parent(kind) -> None:
+    plot = PolarPlot(radial_range=Range1d(0, 10))
+    coordinates = CoordinateMapping(x_target=Range1d(0, 1), y_target=Range1d(0, 1))
+    if kind == "glyph":
+        renderer = GlyphRenderer(glyph=Rect(), coordinates=coordinates)
+        plot.renderers.append(renderer)
+        with pytest.raises(ValueError, match="require a Cartesian parent"):
+            plot.add_glyph(Rect(), coordinates=coordinates)
+    else:
+        plot.add_layout(RadialAxis(coordinates=coordinates))
+    assert "require a Cartesian parent" in plot._check_coordinate_renderers()[0].extra
+
+
+@pytest.mark.parametrize("factory", [XYPlot, figure])
+def test_cartesian_root_rejects_polar_mapping(factory) -> None:
+    with pytest.raises(ValueError, match="coordinate_system"):
+        factory(coordinate_system=PolarMapping())
+
+
+def test_polar_root_rejects_cartesian_mapping() -> None:
+    with pytest.raises(ValueError, match="coordinate_system"):
+        PolarPlot(coordinate_system=CartesianMapping())
+
+
+def polar_plot_with_guides() -> PolarPlot:
+    axis = RadialAxis()
+    return PolarPlot(renderers=[PolarGrid(axis=axis), axis])
+
+
+@pytest.mark.parametrize("factory", [figure, polar_plot_with_guides])
+def test_guide_accessors_ignore_callback_references(factory) -> None:
+    plot, other = factory(), factory()
     axes, grids = list(plot.axes), list(plot.grids)
     plot.js_on_change("width", CustomJS(args=dict(other=other), code=""))
     assert list(plot.axes) == axes

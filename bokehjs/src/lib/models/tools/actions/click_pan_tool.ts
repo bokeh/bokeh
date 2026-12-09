@@ -1,3 +1,5 @@
+import type {PlotMapping} from "../../coordinates/plot_mapping"
+import {require_separable_coordinates} from "../../coordinates/compatibility"
 import type {XYPlotView} from "../../plots/xy_plot_canvas"
 import {PlotActionTool, PlotActionToolView} from "./plot_action_tool"
 import {update_ranges} from "../gestures/pan_tool"
@@ -56,6 +58,10 @@ export interface ClickPanTool extends ClickPanTool.Attrs {}
 export class ClickPanTool extends PlotActionTool {
   declare properties: ClickPanTool.Props
   declare __view_type__: ClickPanToolView
+
+  override coordinate_error(mapping: PlotMapping): string | null {
+    return require_separable_coordinates(this, mapping)
+  }
 
   static {
     this.prototype.default_view = ClickPanToolView

@@ -10,7 +10,11 @@ from __future__ import annotations
 from typing import Any
 
 from ...core import enums
-from ...core.enums import Anchor, TextOrientation, enumeration
+from ...core.enums import (
+    Anchor,
+    TextOrientation,
+    enumeration,
+)
 from ...core.has_props import abstract
 from ...core.property.color import Color
 from ...core.property.container import List, Seq
@@ -88,6 +92,12 @@ class RowAttachment(GlyphAttachment):
     measured along the mapped screen path. Wedges and annular wedges use their
     outer circular boundary for path placement. Use ``field()`` to take path
     fractions from a source column. Rows with null or invalid fractions are skipped.
+
+    For example, on labels returned by ``add_labels()``::
+
+        path_labels.at = "end"  # path endpoint
+        path_labels.at = 0.5    # halfway along the mapped path
+        bar_labels.at = "top"   # top edge of a bar
     """)
 
 
