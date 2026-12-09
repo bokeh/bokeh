@@ -172,18 +172,14 @@ export class NodesAndLinkedEdges extends GraphHitTestPolicy {
   }
 
   get_linked_edges(node_source: IndexedDataSource, edge_source: IndexedDataSource, mode: IndicesType): Selection {
-    const selected_indices = (() => {
+    const index = node_source.get_field("index") ?? []
+
+    const node_indices = (() => {
       switch (mode) {
-        case "selection":  return node_source.selected.indices
-        case "inspection": return node_source.inspected.indices
+        case "selection":  return map(node_source.selected.indices, (i) => index[i])
+        case "inspection": return map(node_source.inspected.indices, (i) => index[i])
       }
     })()
-    return this._get_linked_edges(node_source, edge_source, selected_indices)
-  }
-
-  protected _get_linked_edges(node_source: IndexedDataSource, edge_source: IndexedDataSource, selected_indices: number[]): Selection {
-    const index = node_source.get_field("index") ?? []
-    const node_indices = map(selected_indices, (i) => index[i])
 
     const start = edge_source.get_field("start") ?? []
     const end = edge_source.get_field("end") ?? []
@@ -262,10 +258,6 @@ export class EdgesAndLinkedNodes extends GraphHitTestPolicy {
         case "inspection": return edge_source.inspected.indices
       }
     })()
-    return this._get_linked_nodes(node_source, edge_source, edge_indices)
-  }
-
-  protected _get_linked_nodes(node_source: IndexedDataSource, edge_source: IndexedDataSource, edge_indices: number[]): Selection {
 
     const start = edge_source.get_field("start") ?? []
     const end = edge_source.get_field("end") ?? []
@@ -331,18 +323,14 @@ export class NodesAndAdjacentNodes extends GraphHitTestPolicy {
   }
 
   get_adjacent_nodes(node_source: IndexedDataSource, edge_source: IndexedDataSource, mode: IndicesType): Selection {
-    const selected_indices = (() => {
+    const index = node_source.get_field("index") ?? []
+
+    const selected_node_indices = (() => {
       switch (mode) {
-        case "selection":  return node_source.selected.indices
-        case "inspection": return node_source.inspected.indices
+        case "selection":  return map(node_source.selected.indices, (i) => index[i])
+        case "inspection": return map(node_source.inspected.indices, (i) => index[i])
       }
     })()
-    return this._get_adjacent_nodes(node_source, edge_source, selected_indices)
-  }
-
-  protected _get_adjacent_nodes(node_source: IndexedDataSource, edge_source: IndexedDataSource, selected_indices: number[]): Selection {
-    const index = node_source.get_field("index") ?? []
-    const selected_node_indices = map(selected_indices, (i) => index[i])
 
     const start = edge_source.get_field("start") ?? []
     const end = edge_source.get_field("end") ?? []
