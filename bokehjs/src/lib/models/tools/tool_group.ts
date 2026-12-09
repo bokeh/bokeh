@@ -1,6 +1,7 @@
 import {ToolProxy} from "./tool_proxy"
 import type {Tool, ToolView} from "./tool"
 import type * as p from "core/properties"
+import {uniq} from "core/util/array"
 
 export namespace ToolGroup {
   export type Attrs<T extends Tool> = p.AttrsOf<Props<T>>
@@ -22,6 +23,6 @@ export class ToolGroup<T extends Tool> extends ToolProxy<T> {
   }
 
   override get tooltip(): string {
-    return this.tools.map((tool) => tool.tooltip).join("\n")
+    return uniq(this.tools.map((tool) => tool.tooltip)).join("\n")
   }
 }

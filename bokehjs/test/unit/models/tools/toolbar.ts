@@ -580,6 +580,7 @@ describe("ToolbarView", () => {
 
       expect_instanceof(tbv.tool_buttons[5].tool, ToolGroup)
       expect(tbv.tool_buttons[5].tool.tools).to.be.equal([hover0, hover1, hover2])
+      expect(tbv.tool_buttons[5].tool.tooltip).to.be.equal("Hover")
     })
 
     it("and should not group tools when Toolbar.group == false", async () => {
@@ -1177,6 +1178,19 @@ describe("ToolButtonView", () => {
     button_view.model.tooltip = "Button tooltip"
     await button_view.ready
     expect(button_view.el.title).to.be.equal("Button tooltip")
+  })
+
+  it("should keep distinct grouped tooltips in their original order", async () => {
+    const pan0 = PanTool.create({description: "Horizontal pan"})
+    const pan1 = PanTool.create({description: "Vertical pan"})
+    const pan2 = PanTool.create({description: "Horizontal pan"})
+    const group = ToolGroup.create({tools: [pan0, pan1, pan2]})
+    const {button_view} = await button(group)
+    expect(button_view.el.title).to.be.equal("Horizontal pan\nVertical pan")
+
+    pan0.description = "Vertical pan"
+    await button_view.ready
+    expect(button_view.el.title).to.be.equal("Vertical pan\nHorizontal pan")
   })
 
   it("should update icon when tool's icon changes", async () => {
