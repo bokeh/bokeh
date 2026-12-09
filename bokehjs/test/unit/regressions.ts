@@ -2875,4 +2875,22 @@ ${view.host_selector} {
       expect(gv1.top).to.be.equal(new Float64Array([10, 30, 60, 65, 70, 100]))
     })
   })
+
+  describe("in issue #15990", () => {
+    it("doesn't allow WebGL to paint Rect glyphs with zero width or zero height", async () => {
+      const p = fig([200, 200], {
+        output_backend: "webgl", x_range: [0, 10], y_range: [0, 10],
+        x_axis_type: null, y_axis_type: null, min_border: 0, outline_line_color: null,
+      })
+      p.rect({
+        x: [2, 5, 8], y: [5, 5, 5], width: [2, 0, 2], height: [4, 4, 0],
+        fill_color: "red", line_color: "black", line_width: 4,
+      })
+      const {view} = await display(p)
+
+      expect_pixel(view, [2, 5], [255, 0, 0, 255])
+      expect_pixel(view, [5, 5], [255, 255, 255, 255])
+      expect_pixel(view, [8, 5], [255, 255, 255, 255])
+    })
+  })
 })
