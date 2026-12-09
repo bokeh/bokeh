@@ -59,7 +59,10 @@ export class ToolProxy<T extends Tool> extends Model {
   }
 
   menu_item(): MenuItem {
-    return this.tools[0].menu_item()
+    const item = this.tools[0].menu_item()
+    const menu = this.menu
+    item.menu = menu == null ? null : Menu.create({items: menu})
+    return item
   }
 
   get event_type(): EventType | EventType[] | undefined {
@@ -123,7 +126,7 @@ export class ToolProxy<T extends Tool> extends Model {
   }
 
   get menu(): MenuItemLike[] | null {
-    const {menu} = this.tools[0]
+    const menu = this.tools.map((tool) => tool.menu).find((menu) => menu != null)
     if (menu == null) {
       return null
     }

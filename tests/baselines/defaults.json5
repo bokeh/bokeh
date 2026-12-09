@@ -6311,6 +6311,47 @@
       value: "auto",
     },
   },
+  AxisLabelProps: {
+    __extends__: "ScalarTextProps",
+    text_font_size: "10pt",
+    text_align: "center",
+    text_baseline: "middle",
+    axis: null,
+    side: null,
+    inside: false,
+    template: "$value",
+    formatters: {
+      type: "map",
+    },
+    avoid_overlap: false,
+    angle: 0,
+    padding: 3,
+    background_fill_color: "white",
+    background_fill_alpha: 1.0,
+  },
+  CrosshairAxisLabel: {
+    __extends__: [
+      "Renderer",
+      "AxisLabelProps",
+    ],
+    level: "overlay",
+  },
+  GlyphAxisLabel: {
+    __extends__: [
+      "GlyphAttachment",
+      "AxisLabelProps",
+    ],
+    rows: null,
+    visible: true,
+    at: {
+      type: "value",
+      value: "auto",
+    },
+    color: {
+      type: "value",
+      value: null,
+    },
+  },
   ContourRenderer: {
     __extends__: "DataRenderer",
     line_renderer: {
@@ -7353,6 +7394,8 @@
     line_color: "black",
     line_alpha: 1.0,
     line_width: 1,
+    axis_labels: [],
+    show_axis_labels: true,
   },
   CustomAction: {
     __extends__: "ActionTool",

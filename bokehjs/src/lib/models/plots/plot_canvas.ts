@@ -47,6 +47,7 @@ import {flat_map} from "core/util/iterator"
 import type {Context2d} from "core/util/canvas"
 import {CanvasLayer, is_Exportable} from "core/util/canvas"
 import type {Layoutable} from "core/layout"
+import type {Margin} from "core/layout/types"
 import {ElementLayout} from "core/layout"
 import {HStack, VStack, NodeLayout} from "core/layout/alignments"
 import {BorderLayout} from "core/layout/border"
@@ -608,6 +609,25 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
       const layouts: Layoutable[] = []
 
       for (const panel of panels) {
+        const has_toolbar = panel instanceof ToolbarPanel || isArray(panel) &&
+          panel.some((item) => item instanceof ToolbarPanel)
+        if (has_toolbar && !this.model.toolbar_inner) {
+          const depth = this._axis_label_depth(side)
+          const occupied = layouts.reduce((total, item) => {
+            const size = item.measure({width: 0, height: 0})
+            return total + (horizontal ? size.height : size.width)
+          }, 0)
+          const gap = max(0, depth - occupied)
+          if (gap > 0) {
+            const spacer = new NodeLayout()
+            if (horizontal) {
+              spacer.set_sizing({width_policy: "fixed", width: 0, height_policy: "fixed", height: gap})
+            } else {
+              spacer.set_sizing({width_policy: "fixed", width: gap, height_policy: "fixed", height: 0})
+            }
+            layouts.push(spacer)
+          }
+        }
         if (isArray(panel)) {
           const items = panel.map((subpanel) => {
             const item = set_layout(side, subpanel)
@@ -643,13 +663,7 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
       return layouts
     }
 
-    const min_border = this.model.min_border ?? 0
-    layout.min_border = {
-      left:   this.model.min_border_left   ?? min_border,
-      top:    this.model.min_border_top    ?? min_border,
-      right:  this.model.min_border_right  ?? min_border,
-      bottom: this.model.min_border_bottom ?? min_border,
-    }
+    layout.min_border = this._axis_label_border()
 
     const center_panel = new NodeLayout()
 
@@ -871,6 +885,55 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
 
   private _needs_layout: boolean = false
 
+  private readonly _axis_label_margins = new Map<object, {side: Side, depth: number}>()
+
+  private _axis_label_depth(side: Side): number {
+    let depth = 0
+    for (const margin of this._axis_label_margins.values()) {
+      if (margin.side == side) {
+        depth = max(depth, margin.depth)
+      }
+    }
+    return depth
+  }
+
+  private _axis_label_border(): Margin {
+    const min_border = this.model.min_border ?? 0
+    const border: Margin = {
+      left:   this.model.min_border_left   ?? min_border,
+      top:    this.model.min_border_top    ?? min_border,
+      right:  this.model.min_border_right  ?? min_border,
+      bottom: this.model.min_border_bottom ?? min_border,
+    }
+    for (const {side, depth} of this._axis_label_margins.values()) {
+      const key = side == "above" ? "top" : side == "below" ? "bottom" : side
+      border[key] = max(border[key], depth)
+    }
+    return border
+  }
+
+  private _update_axis_label_border(): void {
+    this.invalidate_layout()
+  }
+
+  set_axis_label_margin(owner: object, side: Side, depth: number): void {
+    const previous = this._axis_label_margins.get(owner)
+    // Animated values and temporary culling should not make the frame edge jump.
+    if (previous?.side == side && previous.depth >= depth) {
+      return
+    }
+    this._axis_label_margins.set(owner, {side, depth})
+    this._update_axis_label_border()
+  }
+
+  clear_axis_label_margin(owner: object): void {
+    if (this._axis_label_margins.delete(owner)) {
+      if (!this.is_destroyed && !this.abort_signal.aborted) {
+        this._update_axis_label_border()
+      }
+    }
+  }
+
   protected _invalidate_layout_if_needed(): void {
     const needs_layout = (() => {
       if (this._needs_layout) {
@@ -954,6 +1017,11 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
     }
 
     this.r_after_render()
+  }
+
+  async refresh_tool_overlays(): Promise<void> {
+    await this._update_renderers()
+    this.request_repaint()
   }
 
   async build_renderer_views(): Promise<void> {
@@ -1426,6 +1494,9 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
         const ctx = composite.prepare()
         this._paint_primary(ctx)
         this._paint_overlays(ctx)
+        for (const renderer_view of this.computed_renderer_views) {
+          renderer_view.paint_export_overlay(ctx)
+        }
         composite.finish()
       })
 
