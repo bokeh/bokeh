@@ -4,6 +4,7 @@ import {actions, xy} from "#framework/interactive"
 
 import {PointDrawTool} from "@bokehjs/models/tools/edit/point_draw_tool"
 import type {XYPlotView} from "@bokehjs/models/plots/xy_plot_canvas"
+import {isFunction} from "@bokehjs/core/util/types"
 
 type YAxis = "linear" | "log"
 
@@ -13,7 +14,7 @@ type Case = {
   title: string
   xs: number[]
   // y values, in the middle of the frame by default
-  ys?: number[]
+  ys?: number[] | ((y_axis_type: YAxis) => number[])
   selected?: number[]
   // pointer path in screen coordinates, given the screen position of the
   // first point and the frame of the plot
@@ -35,9 +36,15 @@ describe("PointDrawTool", () => {
     return y_axis_type == "log" ? 1 : 50
   }
 
+  // y values that place a point about 1.5px inside of the top/bottom edge of the frame
+  const near_top = 99
+  function near_bottom(y_axis_type: YAxis): number {
+    return y_axis_type == "log" ? 0.011 : 1
+  }
+
   function make_plot(y_axis_type: YAxis, c: Case) {
     // dragging modifies the data in place, so don't share arrays between plots or tests
-    const ys = c.ys ?? c.xs.map(() => middle(y_axis_type))
+    const ys = isFunction(c.ys) ? c.ys(y_axis_type) : c.ys ?? c.xs.map(() => middle(y_axis_type))
     const data = () => ({x: [...c.xs], y: [...ys]})
 
     const tool = PointDrawTool.create({add: false})
@@ -180,12 +187,67 @@ describe("PointDrawTool", () => {
     },
   ]
 
+  // The points are about 1.5px inside of the frame, i.e. in the padding zone
+  // that the pointer is not allowed to enter. Dragging them by a few pixels
+  // must move them by exactly that much, without a jump to the padding
+  // boundary and without the point detaching from the pointer.
+  const edge_cases: Case[] = [
+    {
+      title: "left edge, 2px in",
+      xs: [1],
+      path: (start) => [start, xy(start.x + 2, start.y)],
+    },
+    {
+      title: "left edge, 7px in",
+      xs: [1],
+      path: (start) => [start, xy(start.x + 2, start.y), xy(start.x + 7, start.y)],
+    },
+    {
+      title: "left edge, out",
+      xs: [1],
+      path: (start) => [start, xy(start.x - 20, start.y)],
+    },
+    {
+      title: "right edge, 2px in",
+      xs: [99],
+      path: (start) => [start, xy(start.x - 2, start.y)],
+    },
+    {
+      title: "top edge, 2px in",
+      xs: [50],
+      ys: () => [near_top],
+      path: (start) => [start, xy(start.x, start.y + 2)],
+    },
+    {
+      title: "top edge, 7px in",
+      xs: [50],
+      ys: () => [near_top],
+      path: (start) => [start, xy(start.x, start.y + 2), xy(start.x, start.y + 7)],
+    },
+    {
+      title: "bottom edge, 2px in",
+      xs: [50],
+      ys: (t) => [near_bottom(t)],
+      path: (start) => [start, xy(start.x, start.y - 2)],
+    },
+    {
+      title: "corner, 3px in",
+      xs: [1],
+      ys: () => [near_top],
+      path: (start) => [start, xy(start.x + 3, start.y + 3)],
+    },
+  ]
+
   for (const y_axis_type of ["linear", "log"] as const) {
     it(`should support dragging points on a ${y_axis_type} axis`, async () => {
       await drag_points(y_axis_type, drag_cases, 3)
     })
 
-    it(`should keep points in the frame when dragging them past its boundary on a ${y_axis_type} axis`, async () => {
+    it(`should not jump when dragging points from the edge of the frame on a ${y_axis_type} axis`, async () => {
+      await drag_points(y_axis_type, edge_cases, 4)
+    })
+
+    it(`should follow the pointer when dragging points past the frame boundary on a ${y_axis_type} axis`, async () => {
       await drag_points(y_axis_type, boundary_cases, 4)
     })
   }
