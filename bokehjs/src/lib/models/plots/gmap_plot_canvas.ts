@@ -102,7 +102,9 @@ export class GMapPlotView extends XYPlotView {
     super.remove()
   }
 
-  override update_range(range_info: GMapRangeInfo | null, options?: Partial<RangeOptions>): void {
+  override update_range(range_info: GMapRangeInfo | null, options?: Partial<RangeOptions>): boolean {
+    let updated = true
+
     // RESET -------------------------
     if (range_info == null) {
       this.map.setCenter({lat: this.initial_lat, lng: this.initial_lng})
@@ -111,38 +113,42 @@ export class GMapPlotView extends XYPlotView {
 
     // PAN ----------------------------
     } else if (range_info.sdx != null || range_info.sdy != null) {
-      this.map.panBy(range_info.sdx ?? 0, range_info.sdy ?? 0)
-      super.update_range(range_info, options)
+      updated = super.update_range(range_info, options)
+      if (updated) {
+        this.map.panBy(range_info.sdx ?? 0, range_info.sdy ?? 0)
+      }
 
     // ZOOM ---------------------------
     } else if (range_info.factor != null) {
       // The zoom count decreases the sensitivity of the zoom. (We could make this user configurable)
       if (this.zoom_count !== 10) {
         this.zoom_count += 1
-        return
+        return false
       }
       this.zoom_count = 0
 
       this.pause()
 
-      super.update_range(range_info, options)
+      updated = super.update_range(range_info, options)
 
-      const zoom_change = range_info.factor < 0 ?  -1 : 1
+      if (updated) {
+        const zoom_change = range_info.factor < 0 ?  -1 : 1
 
-      const old_map_zoom = this.map.getZoom()
-      const bounds = this.map.getBounds()
+        const old_map_zoom = this.map.getZoom()
+        const bounds = this.map.getBounds()
 
-      if (old_map_zoom != null && bounds != null) {
-        const new_map_zoom = old_map_zoom + zoom_change
+        if (old_map_zoom != null && bounds != null) {
+          const new_map_zoom = old_map_zoom + zoom_change
 
-        // Zooming out too far causes problems
-        if (new_map_zoom >= 2) {
-          this.map.setZoom(new_map_zoom)
+          // Zooming out too far causes problems
+          if (new_map_zoom >= 2) {
+            this.map.setZoom(new_map_zoom)
 
-          // Check we haven't gone out of bounds, and if we have undo the zoom
-          const [proj_xstart, proj_xend] = this._get_projected_bounds(bounds)
-          if (proj_xend - proj_xstart < 0) {
-            this.map.setZoom(old_map_zoom)
+            // Check we haven't gone out of bounds, and if we have undo the zoom
+            const [proj_xstart, proj_xend] = this._get_projected_bounds(bounds)
+            if (proj_xend - proj_xstart < 0) {
+              this.map.setZoom(old_map_zoom)
+            }
           }
         }
       }
@@ -151,7 +157,10 @@ export class GMapPlotView extends XYPlotView {
     }
 
     // Finally re-center
-    this._set_bokeh_ranges()
+    if (updated) {
+      this._set_bokeh_ranges()
+    }
+    return updated
   }
 
   protected _build_map(): void {

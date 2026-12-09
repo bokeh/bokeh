@@ -257,12 +257,12 @@ export class WheelZoomToolView extends GestureToolView<XYPlotView | PolarPlotVie
 
     const zoom_info = scale_range(x_scales, y_scales, x_target, y_target, factor, x_axis, y_axis, center)
 
-    this.plot_view.state.push("wheel_zoom", {range: zoom_info})
-
     const {maintain_focus} = this.model
-    this.plot_view.update_range(zoom_info, {scrolling: true, maintain_focus})
-
-    this.model.document?.interactive_start(this.plot_view.model, () => this.plot_view.trigger_ranges_update_event())
+    const updated = this.plot_view.update_range(zoom_info, {scrolling: true, maintain_focus})
+    if (updated) {
+      this.plot_view.state.push("wheel_zoom", {range: zoom_info})
+      this.model.document?.interactive_start(this.plot_view.model, () => this.plot_view.trigger_ranges_update_event())
+    }
   }
 }
 
