@@ -375,6 +375,26 @@ class Test_figure:
         assert m is not None
         assert set(m.groups()) == {"fill_color", "hatch_color", "line_color"}
 
+    def test_prefixed_visual_literals_use_implicit_source(self) -> None:
+        p = bpf.figure()
+        renderer = p.scatter(x=[1, 2], y=[3, 4], hover_fill_color=["red", "blue"],
+                             selection_color=["green", "yellow"])
+
+        source = renderer.data_source
+        assert isinstance(source, ColumnDataSource)
+        assert source.data["hover_fill_color"] == ["red", "blue"]
+        assert source.data["selection_fill_color"] == ["green", "yellow"]
+        assert renderer.hover_glyph.fill_color == "hover_fill_color"
+        assert renderer.selection_glyph.fill_color == "selection_fill_color"
+
+    def test_prefixed_visual_literals_reject_supplied_source(self) -> None:
+        source = ColumnDataSource(dict(x=[1, 2], y=[3, 4]))
+        data = source.data
+        with pytest.raises(RuntimeError, match=r"hover_fill_color.*source"):
+            bpf.figure().scatter(x="x", y="y", source=source, hover_fill_color=["red", "blue"])
+        assert source.data is data
+        assert set(source.data) == {"x", "y"}
+
     def test_context_menu(self) -> None:
         plot = bpf.figure()
         assert plot.context_menu == "auto"

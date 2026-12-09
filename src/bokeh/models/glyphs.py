@@ -559,7 +559,8 @@ class Geometry(Glyph, LineGlyph, FillGlyph, HatchGlyph):
     ''' Render geometry features with one styling and selection row per feature.
 
     Point and MultiPoint values use markers. LineString and MultiLineString
-    values use strokes. Polygon and MultiPolygon values retain their exterior
+    values use strokes. Non-finite line positions break a stroke into separate
+    paths. Polygon and MultiPolygon values retain their exterior
     rings, holes, and separate parts. A GeometryCollection stored in one source
     row shares that row's styling, hover attributes, and selection identity.
 

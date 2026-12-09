@@ -1,54 +1,42 @@
-''' This example shows an unemployment map by county of the United States of America in 2009.
-It demonstrates drawing shapes using polygonal data, as well as using color scales to indicate different integer ranges
+''' A map of US county unemployment rates in 2009 using polygon features and a color mapper.
 
 .. bokeh-example-metadata::
     :title: Choropleth
     :keywords: colormap, shapes, vector, polygon
-    :apis: bokeh.plotting.figure.patches, bokeh.palettes.Viridis6, bokeh.plotting.show
+    :apis: bokeh.plotting.figure.geometry, bokeh.transform.linear_cmap, bokeh.palettes.Viridis6
     :sampledata: us_counties, us_states, unemployment
-    :refs: :ref:`ug_basic_areas_patches`
+    :refs: :ref:`ug_basic_areas_polygons`
 '''
 
+from math import nan
+
+from bokeh.models import BoxSelectTool, HoverTool, LassoSelectTool, TapTool
 from bokeh.palettes import Viridis6
 from bokeh.plotting import figure, show
-from bokeh.sampledata.unemployment import data as unemployment
-from bokeh.sampledata.us_counties import data as counties
-from bokeh.sampledata.us_states import data as states
+from bokeh.sampledata.unemployment import by_fips as unemployment
+from bokeh.sampledata.us_counties import records as county_records
+from bokeh.sampledata.us_states import records as state_records
+from bokeh.transform import linear_cmap
 
-states = states.copy()
-
-del states["HI"]
-del states["AK"]
-
-EXCLUDED = ("ak", "hi", "pr", "gu", "vi", "mp", "as")
-
-state_xs = [states[code]["lons"] for code in states]
-state_ys = [states[code]["lats"] for code in states]
-
-county_xs = [counties[code]["lons"] for code in counties if counties[code]["state"] not in EXCLUDED]
-county_ys = [counties[code]["lats"] for code in counties if counties[code]["state"] not in EXCLUDED]
-
-county_colors = []
-for county_id in counties:
-    if counties[county_id]["state"] in EXCLUDED:
-        continue
-    try:
-        rate = unemployment[county_id]
-        idx = int(rate/6)
-        county_colors.append(Viridis6[idx])
-    except KeyError:
-        county_colors.append("black")
+excluded_states = {"AK", "HI", "PR", "GU", "VI", "MP", "AS"}
+counties = [
+    dict(geometry=county["geometry"], name=county["detailed_name"], rate=unemployment.get(county["fips"], nan))
+    for county in county_records() if county["state"] not in excluded_states
+]
+state_outlines = [state["geometry"] for state in state_records() if state["code"] not in excluded_states]
 
 p = figure(title="US Unemployment 2009",
            x_axis_location=None, y_axis_location=None,
-           width=1000, height=600)
+           width=1000, height=600, tools="pan,wheel_zoom,tap,box_select,lasso_select,reset,save")
 p.grids.grid_line_color = None
 
-p.patches(county_xs, county_ys,
-          fill_color=county_colors, fill_alpha=0.7,
-          line_color="white", line_width=0.5)
-
-p.patches(state_xs, state_ys, fill_alpha=0.0,
-          line_color="#884444", line_width=2, line_alpha=0.3)
+areas = p.geometry(
+    counties, fill_color=linear_cmap("rate", Viridis6, low=0, high=36, nan_color="black"),
+    fill_alpha=0.7, line_color="white", line_width=0.5,
+)
+p.geometry(state_outlines, fill_alpha=0.0, line_color="#884444", line_width=2, line_alpha=0.3)
+p.add_tools(HoverTool(renderers=[areas], tooltips=[("County", "@name"), ("Unemployment", "@rate{0.0}%")]))
+for tool in p.select(type=(TapTool, BoxSelectTool, LassoSelectTool)):
+    tool.renderers = [areas]
 
 show(p)

@@ -25,7 +25,11 @@ import numpy as np
 
 from ..core.property.dataspec import ColorSpec, DashPattern, DashPatternSpec
 from ..models.renderers import GlyphRenderer
-from ..models.sources import ColumnDataSource, IndexedDataSource
+from ..models.sources import (
+    ColumnDataSource,
+    GeometryDataSource,
+    IndexedDataSource,
+)
 from ._legends import pop_legend_kwarg, update_legend
 
 if TYPE_CHECKING:
@@ -76,15 +80,15 @@ def get_default_color(plot: Plot | None = None) -> str:
 # Dev API
 #-----------------------------------------------------------------------------
 
-def create_renderer(glyphclass: type[Glyph], plot: Plot, **kwargs: Any) -> GlyphRenderer[Glyph]:
+def create_renderer(glyphclass: type[Glyph], plot: Plot, *, implicit_source: IndexedDataSource | None = None,
+                    **kwargs: Any) -> GlyphRenderer[Glyph]:
     # convert data source, if necessary
     is_user_source = _convert_data_source(kwargs)
 
     # save off legend kwargs before we get going
     legend_kwarg, legend_name = pop_legend_kwarg(kwargs)
 
-    # need to check if user source is present before pop_renderer_args
-    renderer_kws = _pop_renderer_args(kwargs)
+    renderer_kws = _pop_renderer_args(kwargs, implicit_source=implicit_source)
     source = renderer_kws['data_source']
 
     # handle the main glyph, need to process literals
@@ -92,10 +96,9 @@ def create_renderer(glyphclass: type[Glyph], plot: Plot, **kwargs: Any) -> Glyph
     incompatible_literal_spec_values: list[str] = []
     incompatible_literal_spec_values += _process_sequence_literals(glyphclass, kwargs, source, is_user_source)
     incompatible_literal_spec_values += _process_sequence_literals(glyphclass, glyph_visuals, source, is_user_source)
-    if incompatible_literal_spec_values:
+    if is_user_source and incompatible_literal_spec_values:
         from ..util.strings import nice_join
-
-        raise RuntimeError(_GLYPH_SOURCE_MSG % nice_join(incompatible_literal_spec_values, conjunction="and"))
+        raise RuntimeError(_GLYPH_SOURCE_MSG % nice_join(list(dict.fromkeys(incompatible_literal_spec_values)), conjunction="and"))
 
     # handle the nonselection glyph, we always set one
     nonselection_visuals = pop_visuals(glyphclass, kwargs, prefix='nonselection_', defaults=glyph_visuals, override_defaults={'alpha':0.1})
@@ -114,6 +117,15 @@ def create_renderer(glyphclass: type[Glyph], plot: Plot, **kwargs: Any) -> Glyph
 
     # handle the mute glyph, we always set one
     muted_visuals = pop_visuals(glyphclass, kwargs, prefix='muted_', defaults=glyph_visuals, override_defaults={'alpha':0.2})
+
+    for prefix, visuals in (("nonselection_", nonselection_visuals), ("selection_", selection_visuals),
+                            ("hover_", hover_visuals), ("muted_", muted_visuals)):
+        if visuals is not None:
+            incompatible_literal_spec_values += _process_sequence_literals(glyphclass, visuals, source, is_user_source,
+                                                                            name_prefix=prefix)
+    if incompatible_literal_spec_values:
+        from ..util.strings import nice_join
+        raise RuntimeError(_GLYPH_SOURCE_MSG % nice_join(list(dict.fromkeys(incompatible_literal_spec_values)), conjunction="and"))
 
     glyph = make_glyph(glyphclass, kwargs, glyph_visuals)
     nonselection_glyph = make_glyph(glyphclass, kwargs, nonselection_visuals)
@@ -260,9 +272,11 @@ def _convert_data_source(kwargs: Attrs) -> bool:
 
     return is_user_source
 
-def _pop_renderer_args(kwargs: Attrs) -> Attrs:
+def _pop_renderer_args(kwargs: Attrs, *, implicit_source: IndexedDataSource | None = None) -> Attrs:
     result = {attr: kwargs.pop(attr) for attr in RENDERER_ARGS if attr in kwargs}
-    result['data_source'] = kwargs.pop('source') if 'source' in kwargs else ColumnDataSource()
+    source = kwargs.pop('source', None)
+    result['data_source'] = (source if source is not None else
+                             implicit_source if implicit_source is not None else ColumnDataSource())
     return result
 
 def _is_scalar_dash_pattern(val: Any) -> bool:
@@ -287,7 +301,8 @@ def _validate_color_array(val: np.ndarray, var: str) -> None:
             f"({var} is {val.dtype}[{', '.join(map(str, val.shape))}])",
         )
 
-def _process_sequence_literals(glyphclass: type[Glyph], kwargs: Attrs, source: IndexedDataSource, is_user_source: bool) -> list[str]:
+def _process_sequence_literals(glyphclass: type[Glyph], kwargs: Attrs, source: IndexedDataSource,
+                               is_user_source: bool, *, name_prefix: str = "") -> list[str]:
     incompatible_literal_spec_values: list[str] = []
     dataspecs = glyphclass.dataspecs()
     all_properties = glyphclass.properties()
@@ -326,11 +341,18 @@ def _process_sequence_literals(glyphclass: type[Glyph], kwargs: Attrs, source: I
 
         # Add sequence to data source or mark as incompatible
         if is_user_source:
-            incompatible_literal_spec_values.append(var)
+            incompatible_literal_spec_values.append(name_prefix + var)
         else:
-            assert isinstance(source, ColumnDataSource) # a source created by bokeh, see _pop_renderer_args()
-            source.add(cast(Sequence[Any], val), name=var)
-            kwargs[var] = var
+            assert isinstance(source, (ColumnDataSource, GeometryDataSource))
+            name = name_prefix + var
+            if name in source.data and source.data[name] is not val:
+                i = 1
+                while f"{name}__{i}" in source.data:
+                    i += 1
+                name = f"{name}__{i}"
+            if name not in source.data:
+                source.add(cast(Sequence[Any], val), name=name)
+            kwargs[var] = name
 
     return incompatible_literal_spec_values
 

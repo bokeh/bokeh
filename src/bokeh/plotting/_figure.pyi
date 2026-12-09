@@ -62,7 +62,7 @@ from ..models.tools import (
     Tool,
 )
 from ..util.datatypes import SequenceLike
-from ._geo_feature import GeoMultiPolygonsArgs
+from ._geo_feature import GeoGeometryArgs
 from .glyph_api import GlyphAPI
 from .glyph_api_types import LineArgs, MultiLineArgs
 
@@ -170,21 +170,21 @@ class figure(XYPlot, GlyphAPI):
         self,
         projection: ccrs.Projection,
         scale: str = "110m",
-        **poly_kwargs: Unpack[GeoMultiPolygonsArgs],
+        **poly_kwargs: Unpack[GeoGeometryArgs],
     ) -> None: ...
 
     def lakes(
         self,
         projection: ccrs.Projection,
         scale: str = "110m",
-        **poly_kwargs: Unpack[GeoMultiPolygonsArgs],
+        **poly_kwargs: Unpack[GeoGeometryArgs],
     ) -> None: ...
 
     def ocean(
         self,
         projection: ccrs.Projection,
         scale: str = "110m",
-        **poly_kwargs: Unpack[GeoMultiPolygonsArgs],
+        **poly_kwargs: Unpack[GeoGeometryArgs],
     ) -> None: ...
 
     def rivers(
@@ -211,7 +211,7 @@ class figure(XYPlot, GlyphAPI):
         self,
         projection: ccrs.Projection,
         scale: str = "110m",
-        **poly_kwargs: Unpack[GeoMultiPolygonsArgs],
+        **poly_kwargs: Unpack[GeoGeometryArgs],
     ) -> None: ...
 
 

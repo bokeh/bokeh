@@ -1,14 +1,19 @@
+import {geojson_to_geometry_records, is_geometry_literal} from "../models/sources/geometry_data_source"
+import type {GeometryInput, GeometryRecord} from "../models/sources/geometry_data_source"
 import type {HasProps, HasPropsFactory} from "../core/has_props"
-import type {Color, Arrayable} from "../core/types"
+import type {Color, Arrayable, Data} from "../core/types"
 import type {Vector} from "../core/vectorization"
 import {isVectorized} from "../core/vectorization"
 import {isArrayableOf, isNumber, isPlainObject, isString} from "../core/util/types"
+import {keys} from "../core/util/object"
 import type {VectorSpec, ScalarSpec, ColorSpec, UnitsSpec, Property} from "../core/properties"
 import type {Dimension, RenderLevel} from "../core/enums"
 import {is_NDArray} from "core/util/ndarray"
 import type * as nd from "core/util/ndarray"
 
-import type {Glyph, GlyphRenderer, IndexedDataSource, ColumnarDataSource, ColumnDataSource, IndexedSubset, CoordinateMapping} from "./models"
+import type {Glyph, GlyphRenderer, ColumnarDataSource, IndexedSubset, CoordinateMapping} from "./models"
+import {ColumnDataSource, GeometryDataSource, IndexedDataSource} from "./models"
+import {GlyphSourcePlan} from "./glyph_builder"
 
 import type {GlyphRendererWithSource} from "../models/renderers/glyph_renderer"
 
@@ -37,6 +42,7 @@ import {
   Ngon,
   Patch,
   Patches,
+  Geometry,
   Quad,
   Quadratic,
   Ray,
@@ -222,6 +228,7 @@ export type BezierArgs        = GlyphArgs<Bezier.Props>        & AuxLine
 export type BlockArgs         = GlyphArgs<Block.Props>         & AuxLine & AuxFill & AuxHatch
 export type CircleArgs        = GlyphArgs<Circle.Props>        & AuxLine & AuxFill & AuxHatch
 export type EllipseArgs       = GlyphArgs<Ellipse.Props>       & AuxLine & AuxFill & AuxHatch
+export type GeometryArgs      = GlyphArgs<Geometry.Props>      & AuxLine & AuxFill & AuxHatch
 export type HAreaArgs         = GlyphArgs<HArea.Props>                   & AuxFill & AuxHatch
 export type HAreaStepArgs     = GlyphArgs<HAreaStep.Props>               & AuxFill & AuxHatch
 export type HBarArgs          = GlyphArgs<HBar.Props>          & AuxLine & AuxFill & AuxHatch
@@ -493,6 +500,66 @@ export abstract class GlyphAPI {
     args?: GlyphOptions<EllipseArgs, Source>): GlyphRendererWithSource<Ellipse, SourceOf<Source>>
   ellipse(...args: unknown[]): GlyphRenderer<Ellipse> {
     return this._glyph(Ellipse, "ellipse", ["x", "y", "width", "height"], args)
+  }
+
+  geometry(): GlyphRendererWithSource<Geometry, ColumnDataSource>
+  geometry(geometry: Exclude<GeometryInput, string | GeometryRecord>, args?: Omit<GlyphOptions<GeometryArgs, GeometryDataSource>, "source">): GlyphRendererWithSource<Geometry, GeometryDataSource>
+  geometry(args: Omit<GlyphOptions<GeometryArgs, GeometryDataSource>, "source" | "geometry"> & {geometry: Exclude<GeometryInput, string>}): GlyphRendererWithSource<Geometry, GeometryDataSource>
+  geometry<Source extends GlyphSource = ColumnDataSource>(args: GlyphOptions<GeometryArgs, Source>): GlyphRendererWithSource<Geometry, SourceOf<Source>>
+  geometry<Source extends GlyphSource = ColumnDataSource>(
+    geometry: GeometryArgs["geometry"],
+    args?: GlyphOptions<GeometryArgs, Source>): GlyphRendererWithSource<Geometry, SourceOf<Source>>
+  geometry(...args: unknown[]): GlyphRenderer<Geometry> {
+    const [first, second] = args
+
+    if (args.length > 2) {
+      throw new Error("wrong number of arguments for geometry")
+    }
+    const options: Record<string, unknown> = (() => {
+      if (args.length == 0) {
+        return {}
+      }
+      // A single object with a geometry key is the options form. To pass one
+      // attribute record, wrap it in an array or supply it as options.geometry.
+      const is_options = args.length == 1 && isPlainObject(first) && "geometry" in first && first.type != "Feature"
+      if ((!is_options && is_geometry_literal(first)) || isVectorized(first) || isString(first)) {
+        if (second != null && (!isPlainObject(second) || isVectorized(second))) {
+          throw new Error("expected optional arguments for geometry")
+        }
+        return {...second as Record<string, unknown>, geometry: first}
+      }
+      if (args.length == 1 && isPlainObject(first)) {
+        return {...first}
+      }
+      throw new Error("expected a geometry value or spec for geometry(geometry, args?)")
+    })()
+    const {geometry} = options
+    if (isString(geometry) && (geometry.trimStart().startsWith("{") || geometry.trimStart().startsWith("["))) {
+      throw new Error("pass JSON geometry text to GeometryDataSource and use source with geometry()")
+    }
+    if (!("geometry" in options)) {
+      options.geometry = {field: "geometry"}
+    } else if (isString(geometry)) {
+      options.geometry = {field: geometry}
+    }
+    const source = options.source
+    if (is_geometry_literal(geometry)) {
+      if (source != null) {
+        throw new Error("provide either literal geometry or a source")
+      }
+      const records = geojson_to_geometry_records(geometry)
+      options.geometry = {field: "geometry"}
+      options.source = new GlyphSourcePlan(records.data, () => GeometryDataSource.create(records))
+    } else if (source != null) {
+      const supplied = source instanceof IndexedDataSource ? source : ColumnDataSource.create({data: source as Data})
+      options.source = new GlyphSourcePlan({}, (data) => {
+        if (keys(data).length != 0) {
+          throw new Error("use fields or scalar values when supplying a source to geometry()")
+        }
+        return supplied
+      })
+    }
+    return this._glyph(Geometry, "geometry", [], [options])
   }
 
   harea(): GlyphRendererWithSource<HArea, ColumnDataSource>

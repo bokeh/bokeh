@@ -11,9 +11,12 @@ New features
 * Added ``Model.user_data`` to attach an optional user-defined
   :class:`~bokeh.model.DataModel` to any model and include it in the model's
   document. This also works for plots displayed with ``show(plot)``.
-* Added :class:`~bokeh.models.Geometry` for point, line, polygon and mixed
-  collection features with one styling and selection row per feature.
-  Use it with ``add_glyph()`` and an explicit geometry field.
+* Added :class:`~bokeh.models.Geometry` and
+  :func:`~bokeh.plotting.figure.geometry` for point, line, polygon and mixed
+  collection features. Multipart geometries share one styling and selection
+  row, while members of a literal ``GeometryCollection`` are separate rows.
+  Use ``add_glyph()`` with an explicit geometry field or ``figure.geometry()``
+  with a field or literal geometry.
 * Added explicit immediate delivery and configurable throttling, debouncing,
   and committed-only delivery to ``Model.on_change()`` and
   ``Model.js_on_change()`` callbacks.
@@ -290,6 +293,22 @@ Removals
 
 API changes
 -----------
+
+* Contour lines, filled contours, and Cartopy polygon helpers now render with
+  :class:`~bokeh.models.Geometry`. Existing ``MultiPolygons``, ``Patch`` and
+  ``Patches`` APIs remain available. When opting into ``figure.geometry()``,
+  supply paired-coordinate geometries or a geometry field on an indexed source.
+  Box and lasso selection consider every finite vertex, including interior
+  rings and disconnected parts. This differs from ``MultiPolygons``, whose
+  selection checks exterior rings. Greedy selection requires any vertex inside
+  the region. Non-greedy selection requires every vertex inside. Contour line
+  and filled sources use a ``geometry`` column in place of ``xs`` and ``ys``.
+  The line glyph is ``Geometry(geometry_types=["line"])``. Contour labels and
+  ``ContourRenderer.set_data`` require ``Geometry`` glyphs bound to the
+  ``geometry`` field.
+  The new ``add_path_marking()``, ``add_arrowheads()`` and
+  ``GlyphRenderer.add_labels()`` helpers do not apply to contour line renderers.
+  Use ``ContourRenderer.add_labels()`` for contour labels.
 
 * Selection indices now use ascending order with duplicates removed. This
   applies to ``indices``, ``line_indices``, and the index lists in
