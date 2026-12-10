@@ -361,6 +361,13 @@ export class RangeManager {
       return true
     }
 
+    if (is_log) {
+      const ratio = end / start
+      if (!isFinite(ratio) || ratio === 0) {
+        return true
+      }
+    }
+
     // Zooming out too far: values or the span (end/start for log) overflow
     const span = (a: number, b: number) => abs(is_log ? log(b) - log(a) : b - a)
     const new_span = span(start, end)
