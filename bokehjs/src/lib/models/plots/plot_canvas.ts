@@ -192,6 +192,8 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
   protected _needs_paint: boolean = true
   protected _invalidated_painters: Set<RendererView> = new Set()
   protected _invalidate_all: boolean = true
+  protected _primary_attachment_painters: Set<RendererView> = new Set()
+  protected _overlay_attachment_painters: Set<RendererView> = new Set()
 
   protected _state_manager: StateManager
 
@@ -302,7 +304,7 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
           return this.views.get_one(item)
         }
       })()
-      this._invalidated_painters.add(view)
+      this._invalidated_painters.add(view.host_renderer)
     }
   }
 
@@ -1291,9 +1293,10 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
     } else {
       for (const painter of this._invalidated_painters) {
         const {level} = painter.model
-        if (level != "overlay") {
+        if (level != "overlay" || painter.has_primary_attachments() || this._primary_attachment_painters.has(painter)) {
           do_primary = true
-        } else {
+        }
+        if (level == "overlay" || painter.has_attachments_at("overlay") || this._overlay_attachment_painters.has(painter)) {
           do_overlays = true
         }
         if (do_primary && do_overlays) {
@@ -1332,6 +1335,7 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
   }
 
   protected _paint_primary(ctx: Context2d): void {
+    this._primary_attachment_painters.clear()
     const frame_box = this.frame.bbox
     this.canvas_view.prepare_webgl(frame_box)
 
@@ -1346,6 +1350,7 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
   }
 
   protected _paint_overlays(ctx: Context2d): void {
+    this._overlay_attachment_painters.clear()
     const frame_box = this.frame.bbox
     this._paint_levels(ctx, "overlay", frame_box, false)
     if (settings.wireframe) {
@@ -1355,22 +1360,43 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
 
   protected _paint_levels(ctx: Context2d, level: RenderLevel, clip_box: BBox, global_clip: boolean): void {
     for (const renderer_view of this.computed_renderer_views) {
-      if (renderer_view.model.level != level) {
+      const is_host_level = renderer_view.model.level == level
+      const has_deferred = renderer_view.has_attachments_at(level)
+      if (!is_host_level && !has_deferred) {
         continue
       }
 
-      ctx.save()
-      if (global_clip || renderer_view.needs_clip) {
-        ctx.beginPath()
-        ctx.rect(...clip_box.args)
-        ctx.clip()
+      if (is_host_level) {
+        ctx.save()
+        if (global_clip || renderer_view.needs_clip) {
+          ctx.beginPath()
+          ctx.rect(...clip_box.args)
+          ctx.clip()
+        }
+
+        renderer_view.paint(ctx)
+        ctx.restore()
+
+        if (renderer_view.has_webgl) {
+          this.canvas_view.blit_webgl(ctx)
+        }
       }
 
-      renderer_view.paint(ctx)
-      ctx.restore()
+      if (has_deferred) {
+        if (level == "overlay") {
+          this._overlay_attachment_painters.add(renderer_view)
+        } else {
+          this._primary_attachment_painters.add(renderer_view)
+        }
+        ctx.save()
+        if (global_clip || renderer_view.needs_clip || renderer_view.attachment_needs_clip(level)) {
+          ctx.beginPath()
+          ctx.rect(...clip_box.args)
+          ctx.clip()
+        }
 
-      if (renderer_view.has_webgl) {
-        this.canvas_view.blit_webgl(ctx)
+        renderer_view.paint_attachments(ctx, level)
+        ctx.restore()
       }
     }
   }

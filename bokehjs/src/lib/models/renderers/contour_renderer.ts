@@ -1,4 +1,5 @@
 import {DataRenderer, DataRendererView} from "./data_renderer"
+import type {RendererView} from "./renderer"
 import type {GlyphRendererView} from "./glyph_renderer"
 import {ContourLabels} from "./contour_labels"
 import {GlyphRenderer} from "./glyph_renderer"
@@ -45,6 +46,10 @@ export class ContourRendererView extends DataRendererView {
 
   override get has_webgl(): boolean {
     return (this.fill_view.displayed && this.fill_view.has_webgl) || (this.line_view.displayed && this.line_view.has_webgl)
+  }
+
+  protected override _attachment_renderers(): Iterable<RendererView> {
+    return [this.fill_view, this.line_view]
   }
 
   protected _paint(ctx: Context2d): void {

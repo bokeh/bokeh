@@ -15,7 +15,7 @@ import * as visuals from "core/visuals"
 import * as p from "core/properties"
 import {isNumber} from "core/util/types"
 import type {Vector} from "core/vectorization"
-import {SpatialUnits, TextOrientation} from "core/enums"
+import {SpatialUnits, RenderLevel, TextOrientation} from "core/enums"
 
 const {abs, cos, hypot, max, sin} = Math
 
@@ -85,6 +85,10 @@ export class AttachedLabelsView extends RowAttachmentView {
     if (!mapping.is_separable && [x_offset, y_offset, normal_offset].some((prop) => prop.units == "data")) {
       throw new Error(`AttachedLabels data offsets are not supported by ${mapping.type}. Use screen offsets`)
     }
+  }
+
+  override get paint_level(): RenderLevel | null {
+    return this.model.level
   }
 
   private _clear_extents(): void {
@@ -327,6 +331,7 @@ export class AttachedLabelsView extends RowAttachmentView {
 
 export namespace AttachedLabels {
   export type Props = RowAttachment.Props & TextVector & {
+    level: p.Property<RenderLevel | null>
     text: p.NullStringSpec
     x_offset: SignedOffsetSpec
     y_offset: SignedOffsetSpec
@@ -352,6 +357,7 @@ export class AttachedLabels extends RowAttachment {
     this.prototype.default_view = AttachedLabelsView
     this.mixins<TextVector>(TextVector)
     this.define<AttachedLabels.Props>(({Alpha, Bool, Color, Float, NonNegative, Nullable}) => ({
+      level: [Nullable(RenderLevel), null],
       text: [p.NullStringSpec, null],
       x_offset: [SignedOffsetSpec, 0],
       y_offset: [SignedOffsetSpec, 0],

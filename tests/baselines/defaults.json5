@@ -6301,6 +6301,7 @@
     background_fill_color: null,
     background_fill_alpha: 1,
     padding: 3,
+    level: null,
   },
   RowAttachment: {
     __extends__: "GlyphAttachment",

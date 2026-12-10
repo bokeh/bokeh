@@ -168,3 +168,32 @@ def test_signed_data_unit_offsets_round_trip() -> None:
     assert restored_labels.x_offset == value(-2, units="data")
     assert restored_labels.y_offset == value(-3, units="data")
     assert restored_labels.normal_offset == value(-4, units="data")
+
+
+def test_attached_label_level_round_trip() -> None:
+    from bokeh.models import GraphRenderer, StaticLayoutProvider
+
+    plot = figure()
+    bars = plot.vbar(x=[0], top=[1], width=0.5)
+    inline = bars.add_labels(value("inline"))
+    deferred = bars.add_labels(value("above"), level="annotation")
+    assert inline.level is None
+    assert deferred.level == "annotation"
+
+    graph = GraphRenderer(layout_provider=StaticLayoutProvider())
+    edge_labels = graph.add_edge_labels("weight", level="overlay")
+    node_labels = graph.add_node_labels("name", level="annotation")
+    assert edge_labels.level == "overlay"
+    assert node_labels.level == "annotation"
+
+    doc = Document()
+    doc.add_root(plot)
+    doc.add_root(graph)
+    restored_plot, restored_graph = Document.from_json(doc.to_json()).roots
+    restored_bars = restored_plot.renderers[0]
+    assert [a.level for a in restored_bars.attachments] == [None, "annotation"]
+    assert restored_graph.edge_renderer.attachments[0].level == "overlay"
+    assert restored_graph.node_renderer.attachments[0].level == "annotation"
+
+    with pytest.raises(ValueError):
+        bars.add_labels(value("bad"), level="invalid")  # type: ignore[arg-type]

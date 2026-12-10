@@ -11,6 +11,7 @@ from ..._types import Color
 from ...core.enums import (
     AnchorType,
     Enumeration,
+    RenderLevelType,
     SpatialUnitsType,
     TextOrientationType,
 )
@@ -51,6 +52,7 @@ class AttachedLabelsOptions(_RowAttachmentOptions, TextPropsInit, total=False):
     background_fill_color: Color | None
     background_fill_alpha: float
     padding: float
+    level: RenderLevelType | None
 
 class _AttachedLabelsInit(AttachedLabelsOptions, total=False):
     text: NullStringSpec
@@ -71,3 +73,4 @@ class AttachedLabels(RowAttachment, TextProps):
     background_fill_color: Color | None = ...
     background_fill_alpha: float = ...
     padding: float = ...
+    level: RenderLevelType | None = ...
