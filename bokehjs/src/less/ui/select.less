@@ -1,0 +1,47 @@
+@import "../_mixins.less";
+@import "./_icon_label.less";
+
+.bk-select {
+  // the anchor of the drop pane
+  position: relative;
+  display: inline-flex;
+}
+
+.bk-trigger {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5em;
+}
+
+.bk-value {
+  display: inline-flex;
+  .icon-label();
+}
+
+.bk-chevron {
+  flex-shrink: 0;
+  width: 12px;
+  height: 12px;
+  .icon-mask(var(--bokeh-icon-chevron-down), currentColor);
+}
+
+.bk-listbox {
+  padding: 2px 0;
+  color: var(--inherit-color);
+}
+
+.bk-option {
+  // fill the whole width of the list
+  display: flex;
+  .icon-label();
+  padding: var(--padding-vertical) var(--padding-horizontal);
+
+  &.bk-highlighted {
+    background-color: var(--hover-color);
+  }
+
+  &[aria-selected="true"] {
+    font-weight: bold;
+  }
+}

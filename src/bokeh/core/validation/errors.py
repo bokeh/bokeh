@@ -100,6 +100,9 @@ validation checks.
 1033 *(INCOMPATIBLE_EDIT_SOURCE)*
     Edit tool renderers require a ``ColumnarDataSource``.
 
+1034 *(LIGHT_DARK_WITHOUT_ICONS_AND_LABELS)*
+    A ``LightDark`` control (other than ``"switch"``) must show icons, labels or both.
+
 9999 *(EXT)*
     Indicates that a custom error check has failed.
 
@@ -251,6 +254,10 @@ INCOMPATIBLE_EDIT_SOURCE = Error(
     1033,
     "INCOMPATIBLE_EDIT_SOURCE",
     "Edit tool renderers require a ColumnarDataSource")
+LIGHT_DARK_WITHOUT_ICONS_AND_LABELS = Error(
+    1034,
+    "LIGHT_DARK_WITHOUT_ICONS_AND_LABELS",
+    "LightDark control must show icons, labels or both")
 EXT = Error(
     9999,
     "EXT",

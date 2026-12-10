@@ -72,8 +72,8 @@ class DocumentConfig(Model):
     Allows to configure or replace the notifications UI and logic.
     """)
 
-    color_scheme = Enum(ColorScheme, default="auto", help="""
-    Allows to configure UI color scheme to use (auto, light or dark).
+    color_scheme = Enum(ColorScheme, default="system", help="""
+    Allows to configure UI color scheme to use (system, light or dark).
     """)
 
 #-----------------------------------------------------------------------------

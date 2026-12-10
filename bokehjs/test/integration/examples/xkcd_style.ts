@@ -1,5 +1,7 @@
 import {display} from "#framework/layouts"
 
+import {Document} from "@bokehjs/document"
+
 import {figure} from "@bokehjs/api/plotting"
 import {Column, Row, GlobalInlineStyleSheet} from "@bokehjs/models"
 import {
@@ -40,7 +42,7 @@ describe("Examples", () => {
       }
     `
 
-    const light_dark = LightDark.create({active: true, stylesheets: [switch_style]})
+    const light_dark = LightDark.create({control: "switch", stylesheets: [switch_style]})
 
     const button_style = `
       .bk-btn {
@@ -135,6 +137,9 @@ describe("Examples", () => {
       ],
     })
 
-    await display(layout, [920, 920])
+    const doc = new Document()
+    doc.config.color_scheme = "light"
+    doc.add_root(layout)
+    await display(doc, [920, 920])
   })
 })

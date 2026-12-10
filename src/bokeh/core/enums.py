@@ -130,6 +130,7 @@ __all__ = (
     'LatLon',
     'LegendClickPolicy',
     'LegendLocation',
+    'LightDarkControl',
     'LineCap',
     'LineDash',
     'LineJoin',
@@ -355,7 +356,7 @@ type CardinalDirectionType = Literal["east", "north", "west", "south"]
 #: Specify one of the four cardinal directions.
 CardinalDirection = _string_enumeration(CardinalDirectionType)
 
-type ColorSchemeType = Literal["auto", "light", "dark"]
+type ColorSchemeType = Literal["system", "light", "dark"]
 #: Specify a color scheme for the document.
 ColorScheme = _string_enumeration(ColorSchemeType)
 
@@ -504,6 +505,10 @@ LegendClickPolicy = _string_enumeration(LegendClickPolicyType)
 LegendLocationType = AnchorType
 #: Specify a fixed location for a legend.
 LegendLocation = Anchor
+
+type LightDarkControlType = Literal["switch", "toggle", "button_group", "dropdown"]
+#: Specify how a color scheme selector is rendered.
+LightDarkControl = _string_enumeration(LightDarkControlType)
 
 type LineCapType = Literal["butt", "round", "square"]
 #: Specify how stroked lines should be terminated.

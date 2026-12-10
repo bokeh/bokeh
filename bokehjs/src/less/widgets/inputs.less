@@ -146,6 +146,13 @@ option {
   padding: 0;
 }
 
+// The dropdown of a native <select> doesn't render select's transparent
+// background, so text of unselected options (inherited, e.g. light in dark
+// color schemes) would be drawn over the browser's default (light) background.
+select.bk-input:not([multiple], [size]) > option {
+  background-color: var(--background-color);
+}
+
 select[multiple], select[size], textarea {
   &.bk-input {
     height: auto;
