@@ -77,6 +77,7 @@ def main(argv: Sequence[str]) -> None:
     be the name of one of the available subcommands:
 
     * :ref:`build <bokeh.command.subcommands.build>`
+    * :ref:`completion <bokeh.command.subcommands.completion>`
     * :ref:`file_output <bokeh.command.subcommands.file_output>`
     * :ref:`info <bokeh.command.subcommands.info>`
     * :ref:`init <bokeh.command.subcommands.init>`
@@ -92,19 +93,7 @@ def main(argv: Sequence[str]) -> None:
 
         die(f"Must specify subcommand, one of: {nice_join(x.name for x in subcommands.all)}")
 
-    parser = argparse.ArgumentParser(
-        prog=argv[0],
-        epilog="See '<command> --help' to read about a specific subcommand.")
-
-    parser.add_argument('-v', '--version', action='version', version=__version__)
-
-    subs = parser.add_subparsers(help="Sub-commands")
-
-    for cls in subcommands.all:
-        subparser = subs.add_parser(cls.name, help=cls.help)
-        subcommand = cls(parser=subparser)
-        subparser.set_defaults(invoke=subcommand.invoke)
-
+    parser = build_parser(argv[0])
     args = parser.parse_args(argv[1:])
     try:
         ret = args.invoke(args)
@@ -122,6 +111,23 @@ def main(argv: Sequence[str]) -> None:
 #-----------------------------------------------------------------------------
 # Dev API
 #-----------------------------------------------------------------------------
+
+def build_parser(prog: str = "bokeh") -> argparse.ArgumentParser:
+    ''' Create the parser for the Bokeh command and all its subcommands. '''
+    parser = argparse.ArgumentParser(
+        prog=prog,
+        epilog="See '<command> --help' to read about a specific subcommand.")
+
+    parser.add_argument('-v', '--version', action='version', version=__version__)
+
+    subs = parser.add_subparsers(help="Sub-commands")
+
+    for cls in subcommands.all:
+        subparser = subs.add_parser(cls.name, help=cls.help)
+        subcommand = cls(parser=subparser)
+        subparser.set_defaults(invoke=subcommand.invoke)
+
+    return parser
 
 #-----------------------------------------------------------------------------
 # Private API

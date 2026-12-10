@@ -48,7 +48,7 @@ def test_no_subcommand(capsys: Capture) -> None:
     with pytest.raises(SystemExit):
         main(["bokeh"])
     out, err = capsys.readouterr()
-    assert err == "ERROR: Must specify subcommand, one of: build, info, init, json, secret, serve, settings or static\n"
+    assert err == "ERROR: Must specify subcommand, one of: build, completion, info, init, json, secret, serve, settings or static\n"
     assert out == ""
 
 def test_version(capsys: Capture) -> None:

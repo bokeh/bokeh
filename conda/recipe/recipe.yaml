@@ -20,11 +20,25 @@ build:
       - bokeh = bokeh.__main__:main
   script:
     - python -m pip install --no-deps --no-build-isolation -vv *.whl
+    # Shell completion scripts, where conda-forge's bash-completion and zsh look for them.
+    - mkdir -p $PREFIX/share/bash-completion/completions $PREFIX/share/zsh/site-functions
+    - python -m bokeh completion bash > $PREFIX/share/bash-completion/completions/bokeh
+    - python -m bokeh completion zsh > $PREFIX/share/zsh/site-functions/_bokeh
 
 requirements:
   host:
     - python >=3.13
     - pip
+    # Generating completion scripts imports Bokeh, so it needs the run requirements.
+    # Keep these constraints synchronized with [project.dependencies].
+    - jinja2 >=2.9
+    - narwhals >=1.13
+    - numpy >=2.1
+    - packaging >=16.8
+    - pillow >=7.1.0
+    - pyyaml >=3.10
+    - tornado >=6.4.2
+    - xyzservices >=2021.09.1
   run:
     - python >=3.13
     # Keep these constraints synchronized with [project.dependencies].
@@ -44,6 +58,8 @@ tests:
       pip_check: true
   - script:
       - bokeh info
+      - test -s $PREFIX/share/bash-completion/completions/bokeh
+      - test -s $PREFIX/share/zsh/site-functions/_bokeh
 
 about:
   license: BSD-3-Clause
