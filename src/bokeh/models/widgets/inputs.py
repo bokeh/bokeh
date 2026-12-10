@@ -22,7 +22,7 @@ log = logging.getLogger(__name__)
 # Imports
 #-----------------------------------------------------------------------------
 
-from math import inf
+from sys import float_info
 
 from ...core.has_props import abstract
 from ...core.property.any import AnyRef
@@ -280,11 +280,11 @@ class Spinner(NumericInput):
 
     _mode = Override(NumericInput.mode, default="float")
 
-    step = Interval(Float, start=1e-16, end=inf, default=1, help="""
+    step = Interval(Float, start=1e-16, end=float_info.max, default=1, help="""
     The step added or subtracted to the current value.
     """)
 
-    page_step_multiplier = Interval(Float, start=0, end=inf, default=10, help="""
+    page_step_multiplier = Interval(Float, start=0, end=float_info.max, default=10, help="""
     Defines the multiplication factor applied to step when the page up and page
     down keys are pressed.
     """)

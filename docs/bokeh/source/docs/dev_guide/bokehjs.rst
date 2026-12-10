@@ -337,7 +337,7 @@ Kind                       JavaScript/TypeScript type             Bokeh property
 =========================  =====================================  =========================
 ``Bool``                   ``boolean``                            ``Bool``
 ``Int``                    ``number`` (an integer)                ``Int``
-``Float``                  ``number``                             ``Float``
+``Float``                  finite ``number``                      ``Float``
 ``Str``                    ``string``                             ``String``
 ``Null``                   ``null``                               ``Null``
 ``Unknown``                ``unknown``                            ``Any``
@@ -362,6 +362,11 @@ Kind                       JavaScript/TypeScript type             Bokeh property
 ``Ref(SomeModel)``         ``SomeModel``                          ``Instance(SomeModel)``
 ``Func()``                 function                               N/A (BokehJS only)
 =========================  =====================================  =========================
+
+``Float`` rejects ``NaN`` and infinities by default. When a property uses
+these values intentionally, configure the Python property with
+``Float(allow_nan=True)`` or ``Float(allow_inf=True)``. In BokehJS, use
+``Float.with({allow_nan: true})`` or ``Float.with({allow_inf: true})``.
 
 Kinds compose like their Python counterparts. For example, ``Either(Instance(Range), Auto)``
 in Python corresponds to ``Or(Ref(Range), Auto)`` in BokehJS, and the TypeScript type

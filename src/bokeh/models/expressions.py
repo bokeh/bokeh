@@ -234,14 +234,14 @@ class Minimum(ScalarExpression):
     """ Computes minimum value of a data source's column. """
 
     field = Required(String)
-    initial = Nullable(Float, default=inf)
+    initial = Nullable(Float(allow_inf=True), default=inf)
 
 
 class Maximum(ScalarExpression):
     """ Computes maximum value of a data source's column. """
 
     field = Required(String)
-    initial = Nullable(Float, default=-inf)
+    initial = Nullable(Float(allow_inf=True), default=-inf)
 
 
 @abstract

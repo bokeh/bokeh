@@ -15,6 +15,7 @@ from __future__ import annotations
 #-----------------------------------------------------------------------------
 import logging
 from datetime import UTC, date, datetime
+from math import inf, nan
 
 import pytest
 
@@ -89,6 +90,14 @@ class TestAbstractSlider:
                 setattr(s, prop, 2.5)
 
 class TestSlider:
+    @pytest.mark.parametrize("value", [nan, inf, -inf])
+    def test_rejects_nonfinite_values(self, value: float) -> None:
+        slider = mws.Slider(start=0, end=10, value=5)
+
+        for name in ("start", "end", "value", "step"):
+            with pytest.raises(ValueError):
+                setattr(slider, name, value)
+
     def test_value(self) -> None:
         s0 = mws.Slider(start=0, end=10)
         with pytest.raises(UnsetValueError):
@@ -98,6 +107,10 @@ class TestSlider:
         assert s1.value == 5
 
 class TestRangeSlider:
+    def test_rejects_nonfinite_value(self) -> None:
+        with pytest.raises(ValueError):
+            mws.RangeSlider(start=0, end=10, value=(1, nan))
+
     def test_value(self) -> None:
         s0 = mws.RangeSlider(start=0, end=10)
         with pytest.raises(UnsetValueError):

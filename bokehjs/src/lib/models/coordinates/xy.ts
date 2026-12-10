@@ -16,8 +16,8 @@ export class XY extends Coordinate {
 
   static {
     this.define<XY.Props>(({Float}) => ({
-      x: [ Float ],
-      y: [ Float ],
+      x: [ Float.with({allow_nan: true}) ],
+      y: [ Float.with({allow_nan: true}) ],
     }))
   }
 }

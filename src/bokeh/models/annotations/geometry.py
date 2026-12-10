@@ -229,14 +229,14 @@ class BoxAnnotation(Annotation, AreaVisuals):
         This property is experimental and may change at any point.
     """)
 
-    max_width = Positive(Float, default=inf, help="""
+    max_width = Positive(Float(allow_inf=True), default=inf, help="""
     Allows to set the minimum height of the box.
 
     .. note::
         This property is experimental and may change at any point.
     """)
 
-    max_height = Positive(Float, default=inf, help="""
+    max_height = Positive(Float(allow_inf=True), default=inf, help="""
     Allows to set the maximum height of the box.
 
     .. note::

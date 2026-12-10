@@ -297,6 +297,13 @@ Removals
 API changes
 -----------
 
+* ``Float`` properties now reject ``NaN`` and infinities by default in Python
+  and BokehJS. For custom properties that intentionally accept these values,
+  use ``Float(allow_nan=True)`` or ``Float(allow_inf=True)`` in Python, and
+  ``Float.with({allow_nan: true})`` or ``Float.with({allow_inf: true})`` in
+  BokehJS. Data specs, coordinate and range sentinels, and unbounded limits
+  retain their nonfinite values (:bokeh-issue:`16018`).
+
 * Selection indices now use ascending order with duplicates removed. This
   applies to ``indices``, ``line_indices``, and the index lists in
   ``multiline_indices`` in Python and BokehJS. For example, assigning

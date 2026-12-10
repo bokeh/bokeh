@@ -13,6 +13,8 @@ from __future__ import annotations
 # -----------------------------------------------------------------------------
 # Imports
 # -----------------------------------------------------------------------------
+from math import inf, nan
+
 import pytest
 
 from _util_models import check_properties_existence
@@ -72,6 +74,13 @@ class Test_ContinousTicker:
 
 
 class Test_ScaledTicker:
+
+    @pytest.mark.parametrize("value", [nan, inf, -inf])
+    def test_nonfinite_scale_or_origin(self, value: float) -> None:
+        with pytest.raises(ValueError):
+            bmt.ScaledTicker(scale=value)
+        with pytest.raises(ValueError):
+            bmt.ScaledTicker(origin=value)
 
     def test_defaults(self) -> None:
         ticker = bmt.ScaledTicker()

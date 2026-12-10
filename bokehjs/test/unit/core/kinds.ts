@@ -36,14 +36,31 @@ describe("core/kinds module", () => {
   it("should support Float kind", () => {
     const tp = k.Float
     expect(`${tp}`).to.be.equal("Float")
-    expect(tp.valid(NaN)).to.be.true
-    expect(tp.valid(Infinity)).to.be.true
-    expect(tp.valid(-Infinity)).to.be.true
+    expect(tp.valid(NaN)).to.be.false
+    expect(tp.valid(Infinity)).to.be.false
+    expect(tp.valid(-Infinity)).to.be.false
     expect(tp.valid(0)).to.be.true
     expect(tp.valid(0.1)).to.be.true
     expect(tp.valid(-0.1)).to.be.true
     expect(tp.valid("a")).to.be.false
     expect(tp.may_have_refs()).to.be.equal(false)
+  })
+
+  it("should configure Float to accept NaN and infinities separately", () => {
+    const nan_only = k.Float.with({allow_nan: true})
+    const inf_only = k.Float.with({allow_inf: true})
+    const both = k.Float.with({allow_nan: true, allow_inf: true})
+
+    expect(`${nan_only}`).to.be.equal("Float(allow_nan=true)")
+    expect(`${inf_only}`).to.be.equal("Float(allow_inf=true)")
+    expect(nan_only.valid(NaN)).to.be.true
+    expect(nan_only.valid(Infinity)).to.be.false
+    expect(inf_only.valid(NaN)).to.be.false
+    expect(inf_only.valid(Infinity)).to.be.true
+    expect(inf_only.valid(-Infinity)).to.be.true
+    expect(both.valid(NaN)).to.be.true
+    expect(both.valid(Infinity)).to.be.true
+    expect(both.valid("1")).to.be.false
   })
 
   it("should support Int kind", () => {

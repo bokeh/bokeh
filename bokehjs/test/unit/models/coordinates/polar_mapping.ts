@@ -227,19 +227,27 @@ describe("PolarMapping", () => {
     }
   }
 
-  it("normalizes large and negative zero angles and warns once for nonfinite values", async () => {
-    using warn = restorable(sinon.stub(logger, "warn"))
+  it("normalizes large and negative zero angles and rejects nonfinite zero angles", async () => {
     const t = await transform({zero_angle: -30})
     expect(t.invert(...t.compute(3, 45))).to.be.similar([3, 45])
     t.mapping.zero_angle = 1e300
     expect(t.invert(...t.compute(3, 45))).to.be.similar([3, 45])
-    t.mapping.zero_angle = NaN
+
+    for (const value of [NaN, Infinity, -Infinity]) {
+      expect(() => { t.mapping.zero_angle = value }).to.throw()
+    }
+  })
+
+  it("warns once for nonfinite radial limits until the range is valid again", async () => {
+    using warn = restorable(sinon.stub(logger, "warn"))
+    const t = await transform()
+    t.source.radial_range.start = NaN
     expect(t.validate()).to.be.false
     expect(t.validate()).to.be.false
     expect(warn.callCount).to.be.equal(1)
-    t.mapping.zero_angle = 30
+    t.source.radial_range.start = 0
     expect(t.validate()).to.be.true
-    t.mapping.zero_angle = Infinity
+    t.source.radial_range.end = NaN
     expect(t.validate()).to.be.false
     expect(warn.callCount).to.be.equal(2)
   })

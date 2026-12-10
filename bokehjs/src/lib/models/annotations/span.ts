@@ -259,7 +259,7 @@ export class Span extends Annotation {
     ])
 
     this.define<Span.Props>(({Bool, Float, Nullable}) => ({
-      location:       [ Nullable(Float), null ],
+      location:       [ Nullable(Float.with({allow_nan: true})), null ],
       location_units: [ CoordinateUnits, "data" ],
       dimension:      [ Dimension, "width" ],
       editable:       [ Bool, false ],
