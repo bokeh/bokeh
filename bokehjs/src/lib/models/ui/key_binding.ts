@@ -43,9 +43,21 @@ export class KeyBinding extends Model {
     }))
   }
 
+  override initialize(): void {
+    super.initialize()
+    void this.compile()
+  }
+
+  override connect_signals(): void {
+    super.connect_signals()
+    this.on_change(this.properties.when, () => void this.compile())
+  }
+
   /**
    * Prepares callbacks that are executed synchronously, i.e. `when`.
-   * This must be called before the binding is used.
+   *
+   * This happens automatically when a binding is created or its `when`
+   * changes. Await this to make sure a binding can be used.
    */
   async compile(): Promise<void> {
     const {when} = this
