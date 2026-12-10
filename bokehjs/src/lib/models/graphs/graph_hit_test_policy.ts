@@ -34,7 +34,7 @@ export abstract class GraphHitTestPolicy extends Model {
       return null
     }
 
-    const hit_test_result = renderer_view.glyph.hit_test(geometry)
+    const hit_test_result = renderer_view.hit_test_subset(geometry)
 
     if (hit_test_result == null) {
       return null

@@ -1,12 +1,16 @@
 import {RowAttachment, RowAttachmentView} from "./row_attachment"
 import {attachment_anchor, is_line_path_anchor, resolve_anchor} from "./attachment_anchor"
 import type {AttachmentAnchor} from "../common/kinds"
-import {paint_label, upright_angle} from "./label_layout"
+import {label_hit_geometry, label_hits_geometry, paint_label, upright_angle} from "./label_layout"
+import type {LabelHitGeometry} from "./label_layout"
 import type {PreparedAttachment} from "./glyph_attachment"
 import {HBarView} from "../glyphs/hbar"
 import {VBarView} from "../glyphs/vbar"
 import {LineView} from "../glyphs/line"
 import type {GlyphView} from "../glyphs/glyph"
+import {FactorRange} from "../ranges/factor_range"
+import type {Range} from "../ranges/range"
+import type {Geometry} from "core/geometry"
 import type {Color, Indices, Size} from "core/types"
 import type {BBox, XY} from "core/util/bbox"
 import {TextBox} from "core/graphics"
@@ -41,6 +45,31 @@ type LabelCulling = {
   font_requests: Set<string>
 }
 
+type HitSnapshot = {
+  canvas_left: number
+  canvas_top: number
+  canvas_right: number
+  canvas_bottom: number
+  x_source_range: Range
+  x_start: number
+  x_end: number
+  x_target_start: number
+  x_target_end: number
+  y_source_range: Range
+  y_start: number
+  y_end: number
+  y_target_start: number
+  y_target_end: number
+  base_font_size: number
+  fonts_ready: Promise<FontFaceSet>
+  fonts_status: FontFaceSetLoadStatus
+}
+
+type PreparedLabel = {
+  box: TextBox
+  hit: LabelHitGeometry | null
+}
+
 function position_label(box: TextBox, anchor: XY, start: XY, glyph: HBarView | VBarView, padding: number): void {
   const vertical = glyph instanceof VBarView
   const scale = vertical ? glyph.renderer.yscale : glyph.renderer.xscale
@@ -68,6 +97,10 @@ export class AttachedLabelsView extends RowAttachmentView {
   private _heights = new Float64Array(0)
   private _base_font_size?: number
   private _line_prepared = false
+  private _hit_targets: LabelHitGeometry[] = []
+  private _hits_valid = false
+  private _in_hit_pass = false
+  private _hit_snapshot?: HitSnapshot
 
   override initialize(): void {
     super.initialize()
@@ -93,9 +126,89 @@ export class AttachedLabelsView extends RowAttachmentView {
     this._heights = new Float64Array(0)
   }
 
+  private _invalidate_hits(): void {
+    this._hits_valid = false
+  }
+
+  override clear_hits(): void {
+    this._hit_targets = []
+    this._hits_valid = false
+    this._in_hit_pass = false
+    delete this._hit_snapshot
+  }
+
+  override begin_hit_pass(): void {
+    this._hit_targets = []
+    this._hits_valid = false
+    this._in_hit_pass = true
+  }
+
+  override end_hit_pass(): void {
+    this._in_hit_pass = false
+    this._hits_valid = true
+    this._hit_snapshot = this._capture_hit_snapshot()
+  }
+
+  private _capture_hit_snapshot(): HitSnapshot {
+    const {bbox} = this.canvas
+    const {xscale, yscale, plot_view} = this.parent
+    return {
+      canvas_left: bbox.left,
+      canvas_top: bbox.top,
+      canvas_right: bbox.right,
+      canvas_bottom: bbox.bottom,
+      x_source_range: xscale.source_range,
+      x_start: xscale.source_range.start,
+      x_end: xscale.source_range.end,
+      x_target_start: xscale.target_range.start,
+      x_target_end: xscale.target_range.end,
+      y_source_range: yscale.source_range,
+      y_start: yscale.source_range.start,
+      y_end: yscale.source_range.end,
+      y_target_start: yscale.target_range.start,
+      y_target_end: yscale.target_range.end,
+      base_font_size: plot_view.base_font_size ?? TextBox.default_base_font_size,
+      fonts_ready: document.fonts.ready,
+      fonts_status: document.fonts.status,
+    }
+  }
+
+  private _is_hit_cache_current(): boolean {
+    const snap = this._hit_snapshot
+    if (snap == null) {
+      return false
+    }
+    const {bbox} = this.canvas
+    const {xscale, yscale, plot_view} = this.parent
+    const base_font_size = plot_view.base_font_size ?? TextBox.default_base_font_size
+    return (
+      snap.canvas_left == bbox.left &&
+      snap.canvas_top == bbox.top &&
+      snap.canvas_right == bbox.right &&
+      snap.canvas_bottom == bbox.bottom &&
+      snap.x_source_range == xscale.source_range &&
+      snap.x_start == xscale.source_range.start &&
+      snap.x_end == xscale.source_range.end &&
+      snap.x_target_start == xscale.target_range.start &&
+      snap.x_target_end == xscale.target_range.end &&
+      snap.y_source_range == yscale.source_range &&
+      snap.y_start == yscale.source_range.start &&
+      snap.y_end == yscale.source_range.end &&
+      snap.y_target_start == yscale.target_range.start &&
+      snap.y_target_end == yscale.target_range.end &&
+      snap.base_font_size == base_font_size &&
+      snap.fonts_ready == document.fonts.ready &&
+      snap.fonts_status == document.fonts.status
+    )
+  }
+
   override connect_signals(): void {
     super.connect_signals()
-    const clear = () => this._clear_extents()
+    const clear = () => {
+      this._clear_extents()
+      this._invalidate_hits()
+    }
+    const invalidate = () => this._invalidate_hits()
     this.connect(this.model.change, () => {
       this._validate_coordinates()
       clear()
@@ -103,19 +216,45 @@ export class AttachedLabelsView extends RowAttachmentView {
     this.connect(this.model.transformchange, clear)
     this.connect(this.model.exprchange, clear)
 
-    let source = this.parent.model.data_source
+    const {parent} = this
+    let source = parent.model.data_source
     const connect = () => {
       this.connect(source.change, clear)
       this.connect(source.data_changed, clear)
+      this.connect(source.selected.change, invalidate)
     }
     connect()
-    this.on_change(this.parent.model.properties.data_source, () => {
+    this.on_change(parent.model.properties.data_source, () => {
       this.disconnect(source.change, clear)
       this.disconnect(source.data_changed, clear)
-      source = this.parent.model.data_source
+      this.disconnect(source.selected.change, invalidate)
+      source = parent.model.data_source
       clear()
       connect()
     })
+    this.on_change([
+      parent.model.properties.visible,
+      parent.model.properties.x_range_name,
+      parent.model.properties.y_range_name,
+      parent.model.properties.coordinates,
+    ], invalidate)
+    this.on_transitive_change(parent.model.properties.view, invalidate, {
+      signals: (view) => [view.change, view.properties.indices.change],
+    })
+    this.connect(parent.glyph.model.change, invalidate)
+    this.connect(parent.glyph.model.transformchange, invalidate)
+    this.connect(parent.glyph.model.exprchange, invalidate)
+    for (const variant of [parent.selection_glyph, parent.nonselection_glyph, parent.hover_glyph, parent.muted_glyph]) {
+      if (variant != null) {
+        this.connect(variant.model.change, invalidate)
+      }
+    }
+    this.connect(parent.plot_view.frame.model.change, invalidate)
+    for (const property of parent.plot_view.coordinate_source_properties) {
+      this.on_transitive_change(property, invalidate, {
+        signals: (range) => range instanceof FactorRange ? [range.change, range.invalidate_synthetic] : [range.change],
+      })
+    }
   }
 
   override paint_candidates(glyph: GlyphView, masked: Indices): Indices {
@@ -125,23 +264,65 @@ export class AttachedLabelsView extends RowAttachmentView {
 
   override prepare_attachment(glyph: GlyphView, indices: Int32Array): PreparedAttachment | null {
     const {model} = this
-    if (!this.is_active(glyph) || indices.length == 0) {
+    if (!this.is_active(glyph)) {
+      if (!this._in_hit_pass) {
+        this.clear_hits()
+      }
+      return null
+    }
+    if (indices.length == 0) {
+      if (!this._in_hit_pass) {
+        this._hit_targets = []
+        this._hits_valid = true
+        this._hit_snapshot = this._capture_hit_snapshot()
+      }
       return null
     }
     const {data_source, view} = this.parent.model
     this.set_visuals(data_source, view.indices, this._text)
-    const placed = this._prepare_labels(glyph, indices)
-    if (placed.length == 0) {
+    const prepared = this._prepare_labels(glyph, indices)
+    if (!this._in_hit_pass) {
+      this._hit_targets = []
+      this._hits_valid = true
+      this._hit_snapshot = this._capture_hit_snapshot()
+    }
+    for (const {hit} of prepared) {
+      if (hit != null) {
+        this._hit_targets.push(hit)
+      }
+    }
+    if (prepared.length == 0) {
       return null
     }
     const {padding, background_fill_color, background_fill_alpha} = model
     return {
       paint: (ctx) => {
-        for (const box of placed) {
+        for (const {box} of prepared) {
           paint_label(ctx, box, background_fill_color, background_fill_alpha, padding)
         }
       },
     }
+  }
+
+  override hit_test(geometry: Geometry): number[] | null {
+    const {parent} = this
+    if (!this.is_active(parent.glyph) || !parent.displayed || !parent.is_renderable) {
+      this.clear_hits()
+      return null
+    }
+    if (!this._hits_valid || !this._is_hit_cache_current()) {
+      parent.sync_attachment_hits()
+    }
+    if (this._hit_targets.length == 0) {
+      return null
+    }
+    const hits: number[] = []
+    for (const target of this._hit_targets) {
+      if (label_hits_geometry(target, geometry)) {
+        hits.push(target.index)
+      }
+    }
+    return hits.length > 0 ? hits : null
   }
 
   private _text_reach(label: string, row: number, base_font_size: number, font_requests: Set<string>): Size {
@@ -231,7 +412,7 @@ export class AttachedLabelsView extends RowAttachmentView {
     return Number.isFinite(sx + sy) ? {x: sx, y: sy} : null
   }
 
-  private _prepare_labels(glyph: GlyphView, indices: Int32Array): TextBox[] {
+  private _prepare_labels(glyph: GlyphView, indices: Int32Array): PreparedLabel[] {
     const {model} = this
     const {data_source, view} = this.parent.model
     const style = this._text
@@ -248,7 +429,7 @@ export class AttachedLabelsView extends RowAttachmentView {
     const x_offsets = x_offset.uniform(data_source, view.indices)
     const y_offsets = y_offset.uniform(data_source, view.indices)
     const normal_offsets = normal_offset.uniform(data_source, view.indices)
-    const {padding} = model
+    const {padding, background_fill_color, background_fill_alpha} = model
     const {plot_view} = this.parent
     const base_font_size = plot_view.base_font_size ?? TextBox.default_base_font_size
     const bounds = this.canvas.bbox
@@ -259,7 +440,7 @@ export class AttachedLabelsView extends RowAttachmentView {
       this._fonts_ready = fonts_ready
     }
     const culling: LabelCulling = {bounds, base_font_size, font_requests: new Set()}
-    const placed: TextBox[] = []
+    const placed: PreparedLabel[] = []
     const line_path = glyph instanceof LineView && scalar_anchor != null && is_line_path_anchor(scalar_anchor)
     if (line_path && this._line_prepared) {
       return []
@@ -319,7 +500,8 @@ export class AttachedLabelsView extends RowAttachmentView {
         const start = resolve_anchor(glyph, i, "start") ?? anchor
         position_label(box, anchor, start, glyph, padding)
       }
-      placed.push(box)
+      const hit = label_hit_geometry(i, box, background_fill_color, background_fill_alpha, padding)
+      placed.push({box, hit})
     }
     return placed
   }
