@@ -3,7 +3,6 @@ import {
   Combobox,
   CompletionList,
   SearchStrategy,
-  filter_completions,
 } from "./completions"
 import type {VNode} from "core/vdom"
 import type {StyleSheetLike} from "core/stylesheets"
@@ -89,11 +88,6 @@ export class AutocompleteInputView extends TextInputView {
     this.model.value = text
     this._text_el.peek()?.focus()
     this._completions.hide()
-  }
-
-  compute_completions(value: string): string[] {
-    const {completions, case_sensitive, search_strategy} = this.model
-    return filter_completions(completions, value, {case_sensitive, search_strategy})
   }
 
   @bind

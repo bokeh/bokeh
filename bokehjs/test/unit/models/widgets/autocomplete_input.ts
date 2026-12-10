@@ -5,24 +5,6 @@ import {AutocompleteInput} from "@bokehjs/models/widgets"
 import {ValueSubmit} from "@bokehjs/core/bokeh_events"
 
 describe("AutocompleteInput", () => {
-  it("should support search_strategy='starts_with'", async () => {
-    const completions = ["123", "1123", "231", "1324", "3211"]
-    const obj = AutocompleteInput.create({completions, search_strategy: "starts_with"})
-    const {view} = await display(obj, [500, 300])
-
-    expect(view.compute_completions("23")).to.be.equal(["231"])
-    expect(view.compute_completions("32")).to.be.equal(["3211"])
-  })
-
-  it("should support search_strategy='includes'", async () => {
-    const completions = ["123", "1123", "231", "1324", "3211"]
-    const obj = AutocompleteInput.create({completions, search_strategy: "includes"})
-    const {view} = await display(obj, [500, 300])
-
-    expect(view.compute_completions("23")).to.be.equal(["123", "1123", "231"])
-    expect(view.compute_completions("32")).to.be.equal(["1324", "3211"])
-  })
-
   // Typing changes the text (`input`), while other keys are pressed (`keydown` and `keyup`).
   function typing(view: {shadow_el: ShadowRoot, ready: Promise<void>}) {
     const input_el = view.shadow_el.querySelector<HTMLInputElement>("input")
@@ -41,6 +23,34 @@ describe("AutocompleteInput", () => {
     }
     return {input_el, type, press}
   }
+
+  function offered(view: {shadow_el: ShadowRoot}): string[] {
+    return [...view.shadow_el.querySelectorAll("[role=option]")].map((el) => el.textContent)
+  }
+
+  it("should support search_strategy='starts_with'", async () => {
+    const completions = ["123", "1123", "231", "1324", "3211"]
+    const obj = AutocompleteInput.create({completions, search_strategy: "starts_with"})
+    const {view} = await display(obj, [500, 300])
+    const {type} = typing(view)
+
+    await type("23")
+    expect(offered(view)).to.be.equal(["231"])
+    await type("32")
+    expect(offered(view)).to.be.equal(["3211"])
+  })
+
+  it("should support search_strategy='includes'", async () => {
+    const completions = ["123", "1123", "231", "1324", "3211"]
+    const obj = AutocompleteInput.create({completions, search_strategy: "includes"})
+    const {view} = await display(obj, [500, 300])
+    const {type} = typing(view)
+
+    await type("23")
+    expect(offered(view)).to.be.equal(["123", "1123", "231"])
+    await type("32")
+    expect(offered(view)).to.be.equal(["1324", "3211"])
+  })
 
   it("should select the first completion after completions changed", async () => {
     const completions = ["apple", "apricot", "avocado"]
