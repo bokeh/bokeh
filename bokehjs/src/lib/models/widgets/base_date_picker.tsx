@@ -7,7 +7,8 @@ import type {Day, SelectionMode, Time, DateSpec, Weekday} from "core/util/calend
 import {from_date, selectable, markers_of, is_equal, to_time, time, to_day, today, compare} from "core/util/calendar"
 import {color2css} from "core/util/color"
 import {DayOfWeek} from "core/enums"
-import {Calendar, calendar_css} from "core/util/calendar_view"
+import {CalendarControl} from "ui/calendar"
+import * as pickers_css from "styles/widgets/pickers.css"
 import {format_date, parse_date} from "../../external/flatpickr"
 
 import {signal, computed} from "@preact/signals"
@@ -209,7 +210,7 @@ export abstract class BaseDatePickerView extends PickerBaseView {
 
   protected _calendar(): VNode {
     return (
-      <Calendar
+      <CalendarControl
         mode={this.mode}
         selection={this.selection.value}
         on_select={(selection) => this._on_select(selection)}
@@ -230,7 +231,7 @@ export abstract class BaseDatePickerView extends PickerBaseView {
 
   protected _controls(): VNode {
     return (
-      <div class={calendar_css.picker}>
+      <div class={pickers_css.picker}>
         {this._calendar()}
         {this._time_editors()}
       </div>

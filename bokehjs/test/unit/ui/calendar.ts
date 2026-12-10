@@ -1,19 +1,20 @@
 import {expect, expect_not_null} from "#framework/assertions"
 
-import {Calendar, TimeEditor} from "@bokehjs/core/util/calendar_view"
-import type {CalendarProps, TimeProps} from "@bokehjs/core/util/calendar_view"
+import {CalendarControl} from "@bokehjs/ui/calendar"
+import type {CalendarControlProps} from "@bokehjs/ui/calendar"
 import * as cal from "@bokehjs/core/util/calendar"
-import type {Day, Time} from "@bokehjs/core/util/calendar"
+import type {Day} from "@bokehjs/core/util/calendar"
 import {div, MouseButton} from "@bokehjs/core/dom"
 import {paint} from "@bokehjs/core/util/defer"
 
 import {h, render} from "preact"
+import type {ComponentType} from "preact"
 
-async function mount<P>(component: (props: P) => preact.VNode, props: P): Promise<{el: HTMLElement, update: (props: P) => Promise<void>, dispose: () => void}> {
+async function mount<P>(component: ComponentType<P>, props: P): Promise<{el: HTMLElement, update: (props: P) => Promise<void>, dispose: () => void}> {
   const el = div()
   document.body.append(el)
   const update = async (props: P) => {
-    render(h(component as preact.FunctionComponent<P>, props as P & {}), el)
+    render(h(component, props as P & {}), el)
     await paint()
   }
   await update(props)
@@ -29,13 +30,8 @@ function shown_month(el: HTMLElement): string {
   return `${month} ${year}`
 }
 
-function press(button: HTMLButtonElement): void {
-  button.dispatchEvent(new MouseEvent("mousedown", {bubbles: true}))
-  button.dispatchEvent(new MouseEvent("mouseup", {bubbles: true}))
-}
-
-describe("core/util/calendar_view module", () => {
-  describe("should support Calendar", () => {
+describe("ui/calendar module", () => {
+  describe("should support CalendarControl", () => {
     function days(el: HTMLElement): HTMLButtonElement[] {
       return [...el.querySelectorAll<HTMLButtonElement>("button.bk-day")]
     }
@@ -44,12 +40,12 @@ describe("core/util/calendar_view module", () => {
       expect_not_null(button)
       return button
     }
-    function props(overrides: Partial<CalendarProps> = {}): CalendarProps {
+    function props(overrides: Partial<CalendarControlProps> = {}): CalendarControlProps {
       return {mode: "single", selection: [d("2024-03-13")], on_select: () => {}, ...overrides}
     }
 
     it("which shows the month of the selected day", async () => {
-      const {el, dispose} = await mount(Calendar, props())
+      const {el, dispose} = await mount(CalendarControl, props())
       try {
         expect(shown_month(el)).to.be.equal("March 2024")
         expect(days(el).length).to.be.equal(42)
@@ -71,7 +67,7 @@ describe("core/util/calendar_view module", () => {
         {dates: ["2024-03-15"]},
         {dates: ["2024-03-15"], label: ""},
       ])
-      const {el, dispose} = await mount(Calendar, props({markers}))
+      const {el, dispose} = await mount(CalendarControl, props({markers}))
       try {
         const marked = day_el(el, "2024-03-15")
         expect(marked.classList.contains("bk-marked")).to.be.true
@@ -96,7 +92,7 @@ describe("core/util/calendar_view module", () => {
 
     it("which shows week numbers", async () => {
       const week_numbers = (el: HTMLElement) => [...el.querySelectorAll(".bk-week .bk-week-number")].map((e) => e.textContent)
-      const {el, update, dispose} = await mount(Calendar, props({selection: [d("2024-12-11")], week_numbers: true, first_weekday: 1}))
+      const {el, update, dispose} = await mount(CalendarControl, props({selection: [d("2024-12-11")], week_numbers: true, first_weekday: 1}))
       try {
         expect(el.querySelector(".bk-weekdays")?.firstElementChild?.textContent).to.be.equal("Wk")
         // December 2024 starts on Sunday, the last day of week 48
@@ -112,7 +108,7 @@ describe("core/util/calendar_view module", () => {
     })
 
     it("which picks a month and a year in its header", async () => {
-      const {el, dispose} = await mount(Calendar, props())
+      const {el, dispose} = await mount(CalendarControl, props())
       try {
         const month = el.querySelector<HTMLButtonElement>("[role=combobox]")!
         month.click()
@@ -146,7 +142,7 @@ describe("core/util/calendar_view module", () => {
     })
 
     it("which starts weeks on first_weekday", async () => {
-      const {el, dispose} = await mount(Calendar, props({first_weekday: 1}))
+      const {el, dispose} = await mount(CalendarControl, props({first_weekday: 1}))
       try {
         expect(days(el)[0].dataset.date).to.be.equal("2024-02-26")
         expect(el.querySelector(".bk-weekday")?.textContent).to.be.equal("Mon")
@@ -156,7 +152,7 @@ describe("core/util/calendar_view module", () => {
     })
 
     it("which navigates between months", async () => {
-      const {el, dispose} = await mount(Calendar, props())
+      const {el, dispose} = await mount(CalendarControl, props())
       try {
         el.querySelector<HTMLButtonElement>(".bk-next")!.click()
         await paint()
@@ -173,7 +169,7 @@ describe("core/util/calendar_view module", () => {
     it("which selects days, except those that aren't selectable", async () => {
       const selections: string[][] = []
       const is_selectable = cal.selectable({max_date: "2024-03-20"})
-      const {el, dispose} = await mount(Calendar, props({on_select: (s) => selections.push(s.map(cal.to_iso)), is_selectable}))
+      const {el, dispose} = await mount(CalendarControl, props({on_select: (s) => selections.push(s.map(cal.to_iso)), is_selectable}))
       try {
         day_el(el, "2024-03-15").click()
         day_el(el, "2024-03-21").click()
@@ -185,7 +181,7 @@ describe("core/util/calendar_view module", () => {
     })
 
     it("which shows a selected range", async () => {
-      const {el, dispose} = await mount(Calendar, props({mode: "range", selection: [d("2024-03-10"), d("2024-03-13")]}))
+      const {el, dispose} = await mount(CalendarControl, props({mode: "range", selection: [d("2024-03-10"), d("2024-03-13")]}))
       try {
         expect(day_el(el, "2024-03-10").classList.contains("bk-range-start")).to.be.true
         expect(day_el(el, "2024-03-11").classList.contains("bk-in-range")).to.be.true
@@ -197,7 +193,7 @@ describe("core/util/calendar_view module", () => {
     })
 
     it("which follows selection changed from outside", async () => {
-      const {el, update, dispose} = await mount(Calendar, props())
+      const {el, update, dispose} = await mount(CalendarControl, props())
       try {
         await update(props({selection: [d("2024-06-02")]}))
         expect(shown_month(el)).to.be.equal("June 2024")
@@ -216,9 +212,9 @@ describe("core/util/calendar_view module", () => {
         el.dispatchEvent(new PointerEvent(type, init))
       }
 
-      async function mount_range(overrides: Partial<CalendarProps> = {}) {
+      async function mount_range(overrides: Partial<CalendarControlProps> = {}) {
         const selections: string[][] = []
-        const mounted = await mount(Calendar, props({
+        const mounted = await mount(CalendarControl, props({
           mode: "range", selection: [], initial_date: d("2024-03-13"),
           on_select: (s) => selections.push(s.map(cal.to_iso)), ...overrides,
         }))
@@ -316,7 +312,7 @@ describe("core/util/calendar_view module", () => {
       })
 
       it("dragging only in range mode", async () => {
-        const {el, dispose} = await mount(Calendar, props({mode: "single"}))
+        const {el, dispose} = await mount(CalendarControl, props({mode: "single"}))
         try {
           expect(el.querySelector(".bk-days")?.classList.contains("bk-draggable")).to.be.false
         } finally {
@@ -327,7 +323,7 @@ describe("core/util/calendar_view module", () => {
 
     it("which doesn't allow any interaction when disabled", async () => {
       const selections: string[][] = []
-      const {el, dispose} = await mount(Calendar, props({mode: "range", on_select: (s) => selections.push(s.map(cal.to_iso)), disabled: true}))
+      const {el, dispose} = await mount(CalendarControl, props({mode: "range", on_select: (s) => selections.push(s.map(cal.to_iso)), disabled: true}))
       try {
         const [prev, next] = el.querySelectorAll<HTMLButtonElement>(".bk-nav")
         expect(prev.disabled).to.be.true
@@ -366,7 +362,7 @@ describe("core/util/calendar_view module", () => {
 
     it("which supports keyboard navigation and selection", async () => {
       const selections: string[][] = []
-      const {el, dispose} = await mount(Calendar, props({on_select: (s) => selections.push(s.map(cal.to_iso))}))
+      const {el, dispose} = await mount(CalendarControl, props({on_select: (s) => selections.push(s.map(cal.to_iso))}))
       try {
         const grid = el.querySelector(".bk-days")!
         const key = async (key: string, shift = false) => {
@@ -380,89 +376,6 @@ describe("core/util/calendar_view module", () => {
         expect(el.querySelector<HTMLElement>("[tabindex='0']")?.dataset.date).to.be.equal("2024-04-03")
         await key("Enter")
         expect(selections).to.be.equal([["2024-04-03"]])
-      } finally {
-        dispose()
-      }
-    })
-  })
-
-  describe("should support TimeEditor", () => {
-    function inputs(el: HTMLElement): HTMLInputElement[] {
-      return [...el.querySelectorAll<HTMLInputElement>("input.bk-number-input")]
-    }
-
-    async function mount_time(overrides: Partial<TimeProps> = {}) {
-      const changes: string[] = []
-      const props: TimeProps = {value: cal.time(9, 30), on_change: (t: Time) => changes.push(cal.to_iso_time(t)), ...overrides}
-      const mounted = await mount(TimeEditor, props)
-      return {...mounted, changes}
-    }
-
-    it("which shows hours and minutes on a 24-hour clock", async () => {
-      const {el, dispose} = await mount_time()
-      try {
-        expect(inputs(el).map((i) => i.value)).to.be.equal(["09", "30"])
-        expect(el.querySelector(".bk-meridiem")).to.be.null
-      } finally {
-        dispose()
-      }
-    })
-
-    it("which shows seconds and AM/PM on a 12-hour clock", async () => {
-      const {el, dispose} = await mount_time({value: cal.time(13, 5, 7), seconds: true, clock: "12h"})
-      try {
-        expect(inputs(el).map((i) => i.value)).to.be.equal(["01", "05", "07"])
-        expect(el.querySelector(".bk-meridiem")?.textContent).to.be.equal("PM")
-      } finally {
-        dispose()
-      }
-    })
-
-    it("which steps time by increments within bounds", async () => {
-      const {el, dispose, changes} = await mount_time({minute_increment: 15, max_time: cal.time(9, 40)})
-      try {
-        const [, minute_up] = [...el.querySelectorAll<HTMLButtonElement>("button.bk-up")]
-        const [hour_down] = [...el.querySelectorAll<HTMLButtonElement>("button.bk-down")]
-        press(minute_up)
-        press(hour_down)
-        expect(changes).to.be.equal(["09:40:00", "08:30:00"])
-      } finally {
-        dispose()
-      }
-    })
-
-    it("which doesn't allow any interaction when disabled", async () => {
-      const {el, dispose, changes} = await mount_time({clock: "12h", disabled: true})
-      try {
-        expect(inputs(el).every((input) => input.disabled)).to.be.true
-        const buttons = [...el.querySelectorAll<HTMLButtonElement>("button")]
-        expect(buttons.length).to.be.equal(5)
-        expect(buttons.every((button) => button.disabled)).to.be.true
-        for (const button of buttons) {
-          press(button)
-          button.click()
-        }
-        const [hour] = inputs(el)
-        hour.dispatchEvent(new KeyboardEvent("keydown", {key: "ArrowUp", bubbles: true}))
-        hour.value = "3"
-        hour.dispatchEvent(new Event("change", {bubbles: true}))
-        expect(changes).to.be.equal([])
-      } finally {
-        dispose()
-      }
-    })
-
-    it("which accepts typed values and arrow keys", async () => {
-      const {el, dispose, changes} = await mount_time({clock: "12h", value: cal.time(14, 0)})
-      try {
-        const [hour, minute] = inputs(el)
-        hour.value = "3"
-        hour.dispatchEvent(new Event("change"))
-        minute.value = "75"
-        minute.dispatchEvent(new Event("change"))
-        minute.dispatchEvent(new KeyboardEvent("keydown", {key: "ArrowUp"}))
-        el.querySelector<HTMLButtonElement>(".bk-meridiem")!.click()
-        expect(changes).to.be.equal(["15:00:00", "14:01:00", "02:00:00"])
       } finally {
         dispose()
       }

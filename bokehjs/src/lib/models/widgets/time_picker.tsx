@@ -6,7 +6,8 @@ import type * as p from "core/properties"
 import type {VNode} from "core/vdom"
 import type {Time} from "core/util/calendar"
 import {to_time, time} from "core/util/calendar"
-import {TimeEditor, calendar_css} from "core/util/calendar_view"
+import {TimeControl} from "ui/time"
+import * as pickers_css from "styles/widgets/pickers.css"
 import {format_date, parse_date} from "../../external/flatpickr"
 
 import {computed} from "@preact/signals"
@@ -65,8 +66,8 @@ export class TimePickerView extends PickerBaseView {
     const min = min_time != null ? this._to_time(min_time) : null
     const max = max_time != null ? this._to_time(max_time) : null
     return (
-      <div class={calendar_css.picker}>
-        <TimeEditor
+      <div class={pickers_css.picker}>
+        <TimeControl
           value={this.time.value ?? min ?? time(12, 0, 0)}
           on_change={(time) => this._set_time(time)}
           seconds={seconds}
