@@ -1078,10 +1078,6 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
 
     this._register_key_scope()
 
-    this.on_change(this.model.properties.key_bindings, async () => {
-      await this._compile_key_bindings()
-    })
-
     const {above, below, left, right, center, renderers} = this.model.properties
     this.on_change([above, below, left, right, center, renderers], async () => {
       await this._update_renderers()
