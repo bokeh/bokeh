@@ -855,7 +855,7 @@ export class BoxAnnotation extends Annotation {
       ["hover_", mixins.Hatch],
     ])
 
-    this.define<BoxAnnotation.Props>(({Bool, Float, NonNegative, Positive, Ref}) => ({
+    this.define<BoxAnnotation.Props>(({Bool, NonNegative, Number, Positive, Ref}) => ({
       top:          [ CoordinateLike, () => Node.create({target: "frame", symbol: "top"}) ],
       bottom:       [ CoordinateLike, () => Node.create({target: "frame", symbol: "bottom"}) ],
       left:         [ CoordinateLike, () => Node.create({target: "frame", symbol: "left"}) ],
@@ -871,8 +871,8 @@ export class BoxAnnotation extends Annotation {
       left_limit:   [ Box.Limit, null ],
       right_limit:  [ Box.Limit, null ],
 
-      min_width:    [ NonNegative(Float), 0 ],
-      min_height:   [ NonNegative(Float), 0 ],
+      min_width:    [ NonNegative(Number), 0 ],
+      min_height:   [ NonNegative(Number), 0 ],
       max_width:    [ Positive(Float), Infinity ],
       max_height:   [ Positive(Float), Infinity ],
 

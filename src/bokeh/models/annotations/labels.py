@@ -35,7 +35,7 @@ from ...core.property.enum import Enum
 from ...core.property.include import Include
 from ...core.property.numeric import Angle
 from ...core.property.override import Override
-from ...core.property.primitive import Bool, Float
+from ...core.property.primitive import Bool, Number
 from ...core.property.required import Required
 from ...core.property.text_like import TextLike
 from ...core.property.vectorization import field
@@ -164,14 +164,14 @@ class Label(TextAnnotation):
     default. This doesn't have any effect if ``y`` is a node.
     """)
 
-    x_offset = Float(default=0, help="""
+    x_offset = Number(default=0, help="""
     Offset value to apply to the x-coordinate.
 
     This is useful, for instance, if it is desired to "float" text a fixed
     distance in |screen units| from a given data position.
     """)
 
-    y_offset = Float(default=0, help="""
+    y_offset = Number(default=0, help="""
     Offset value to apply to the y-coordinate.
 
     This is useful, for instance, if it is desired to "float" text a fixed
@@ -302,7 +302,7 @@ class Title(TextAnnotation):
     Alignment of the text in its enclosing space, *along* the direction of the text.
     """)
 
-    offset = Float(default=0, help="""
+    offset = Number(default=0, help="""
     Offset the text by a number of pixels (can be positive or negative). Shifts the text in
     different directions based on the location of the title:
 
@@ -313,7 +313,7 @@ class Title(TextAnnotation):
 
     """)
 
-    standoff = Float(default=10, help="""
+    standoff = Number(default=10, help="""
     """)
 
     _text_font_size = Override(default="13px")

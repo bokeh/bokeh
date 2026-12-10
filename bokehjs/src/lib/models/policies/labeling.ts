@@ -50,8 +50,8 @@ export class NoOverlap extends LabelingPolicy {
   declare properties: NoOverlap.Props
 
   static {
-    this.define<NoOverlap.Props>(({Float}) => ({
-      min_distance: [ Float, 5 ],
+    this.define<NoOverlap.Props>(({Number}) => ({
+      min_distance: [ Number, 5 ],
     }))
   }
 

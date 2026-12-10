@@ -25,7 +25,7 @@ from ..core.property.either import Either
 from ..core.property.enum import Enum
 from ..core.property.instance import Instance, InstanceDefault
 from ..core.property.numeric import NonNegative
-from ..core.property.primitive import Float
+from ..core.property.primitive import Number
 from ..model import Model
 from .ranges import DataRange1d, Range
 from .scales import LinearScale, Scale
@@ -100,7 +100,7 @@ class PolarMapping(PlotMapping):
     Units for input angles and angular range bounds.
     """)
 
-    zero_angle = Either(Enum(CardinalDirection), Float, default="east", help="""
+    zero_angle = Either(Enum(CardinalDirection), Number, default="east", help="""
     Position of angle zero. Accepts a cardinal name or a numeric angle in
     angle_units, measured counterclockwise from east, independently of direction.
     """)
@@ -109,7 +109,7 @@ class PolarMapping(PlotMapping):
     Direction of increasing angles.
     """)
 
-    padding = NonNegative(Float, default=40, help="""
+    padding = NonNegative(Number, default=40, help="""
     Space in screen pixels reserved inside the frame for polar tick labels.
     Increase this for long labels or larger fonts. Labels are clipped at the
     frame boundary. Sectors retain the full-circle center and radius.

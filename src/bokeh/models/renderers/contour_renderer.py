@@ -25,7 +25,7 @@ from typing import TYPE_CHECKING, Any, Sequence, Unpack, cast
 
 from ...core.property.container import Seq
 from ...core.property.instance import Instance
-from ...core.property.numeric import Float
+from ...core.property.primitive import Number
 from ...core.property.vectorization import Field
 from ...util.polygons import multi_line_geometry, multi_polygon_geometry
 from ..glyphs import Geometry
@@ -69,7 +69,7 @@ class ContourRenderer(DataRenderer):
     Glyph renderer used for filled contour polygons.
     """)
 
-    levels = Seq(Float, default=[], help="""
+    levels = Seq(Number, default=[], help="""
     Levels at which the contours are calculated.
     """)
 

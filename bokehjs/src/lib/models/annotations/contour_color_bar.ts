@@ -115,10 +115,10 @@ export class ContourColorBar extends BaseColorBar {
   static {
     this.prototype.default_view = ContourColorBarView
 
-    this.define<ContourColorBar.Props>(({Float, List, Ref}) => ({
+    this.define<ContourColorBar.Props>(({List, Number, Ref}) => ({
       fill_renderer: [ Ref(GlyphRenderer) ],
       line_renderer: [ Ref(GlyphRenderer) ],
-      levels:        [ List(Float), [] ],
+      levels:        [ List(Number), [] ],
     }))
   }
 }

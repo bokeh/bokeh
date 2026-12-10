@@ -26,8 +26,8 @@ from ..core.property.nullable import Nullable
 from ..core.property.override import Override
 from ..core.property.primitive import (
     Bool,
-    Float,
     Int,
+    Number,
     String,
 )
 from ..core.property.required import Required
@@ -67,7 +67,7 @@ class TileSource(Model):
     Tile size in pixels (e.g. 256)
     """)
 
-    pixel_ratio = Float(default=1.0, help="""
+    pixel_ratio = Number(default=1.0, help="""
     The number of image pixels a tile provides per tile pixel.
 
     Tile services commonly offer higher resolution ("retina" or ``@2x``) tiles,
@@ -95,15 +95,15 @@ class TileSource(Model):
     Data provider attribution content. This can include HTML content.
     """)
 
-    x_origin_offset = Required(Float, help="""
+    x_origin_offset = Required(Number, help="""
     An x-offset in plot coordinates
     """)
 
-    y_origin_offset = Required(Float, help="""
+    y_origin_offset = Required(Number, help="""
     A y-offset in plot coordinates
     """)
 
-    initial_resolution = Nullable(Float, help="""
+    initial_resolution = Nullable(Number, help="""
     Resolution (plot_units / pixels) of minimum zoom level of tileset
     projection. None to auto-compute.
     """)

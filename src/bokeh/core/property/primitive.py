@@ -21,11 +21,14 @@ log = logging.getLogger(__name__)
 #-----------------------------------------------------------------------------
 
 import numbers
+from math import inf
+from typing import Any
 
 import numpy as np
 
 from ._sphinx import property_link, register_type_link
 from .bases import Init, PrimitiveProperty
+from .exceptions import ValidationError
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -41,6 +44,7 @@ __all__ = (
     'Float',
     'Int',
     'Null',
+    'Number',
     'String',
 )
 
@@ -178,6 +182,21 @@ class Float(PrimitiveProperty[float]):
 
     def __init__(self, default: Init[float] = 0.0, *, help: str | None = None) -> None:
         super().__init__(default=default, help=help)
+
+class Number(Float):
+    """ Accept finite real numbers, excluding ``NaN`` and infinities. """
+
+    def validate(self, value: Any, detail: bool = True) -> None:
+        super().validate(value, detail)
+
+        try:
+            finite = -inf < value < inf
+        except TypeError:
+            # NumPy timedelta64 is a Real subclass but cannot be compared to infinities.
+            finite = True
+        if not finite:
+            msg = "" if not detail else f"expected a finite real number, got {value!r}"
+            raise ValidationError(msg)
 
 class Bytes(PrimitiveProperty[bytes]):
     """ Accept bytes values.
