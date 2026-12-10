@@ -328,6 +328,9 @@ class figure(XYPlot, GlyphAPI):
 
         bins = hexbin(x, y, size, cast(Any, orientation), aspect_scale=aspect_scale)
 
+        if len(bins.counts) == 0:
+            raise ValueError("hexbin() requires at least one observation")
+
         if fill_color is None:
             fill_color = linear_cmap('c', palette, 0, max(bins.counts))
 

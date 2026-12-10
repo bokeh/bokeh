@@ -52,6 +52,13 @@ from bokeh.plotting import _figure as bpf # isort:skip
 
 class Test_figure:
 
+    @pytest.mark.parametrize("fill_color", [None, "red"])
+    def test_hexbin_rejects_empty_data(self, fill_color) -> None:
+        plot = bpf.figure()
+
+        with pytest.raises(ValueError, match=r"hexbin\(\) requires at least one observation"):
+            plot.hexbin(np.array([]), np.array([]), size=0.5, fill_color=fill_color)
+
     def test_quiver_arrays(self) -> None:
         plot = bpf.figure()
         renderer = plot.quiver([1, 2], [3, 4], [-2, 0], [0, 3], scale=0.5, line_width=2)
