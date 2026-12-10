@@ -1,20 +1,31 @@
 ''' A lightweight table with 100,000 rows of different types of data.
 
-Only rows in the table's viewport are rendered, so scrolling, sorting
-and selecting stay fast regardless of the number of rows. Click a column
-title to sort, use the checkboxes, Space or Enter to select rows, and
-double click a cell (or press F2) to edit it.
+Only rows in the table's viewport are rendered, so scrolling, sorting,
+filtering and selecting stay fast regardless of the number of rows. Pick
+a region to filter rows, click a column title to sort, use the checkboxes,
+Space or Enter to select rows, and double click a cell (or press F2) to
+edit it.
 
 .. bokeh-example-metadata::
     :title: Virtual table
-    :keywords: table, virtual, rows, selection, sorting, editing
-    :apis: bokeh.models.ColumnDataSource, bokeh.models.CustomJS, bokeh.models.Div, bokeh.models.VirtualColumn, bokeh.models.VirtualTable
+    :keywords: table, virtual, rows, selection, sorting, filtering, editing
+    :apis: bokeh.models.ColumnDataSource, bokeh.models.CustomJS, bokeh.models.GroupFilter, bokeh.models.IndexedSubset,
+        bokeh.models.Select, bokeh.models.VirtualColumn, bokeh.models.VirtualTable
 '''
 
 import numpy as np
 
 from bokeh.io import show
-from bokeh.models import ColumnDataSource, CustomJS, VirtualColumn, VirtualTable
+from bokeh.models import (
+    AllIndices,
+    ColumnDataSource,
+    CustomJS,
+    GroupFilter,
+    IndexedSubset,
+    Select,
+    VirtualColumn,
+    VirtualTable,
+)
 from bokeh.models.dom import HTML
 
 N = 100_000
@@ -41,8 +52,11 @@ source = ColumnDataSource(data=dict(
     shipped=(rng.random(size=N) < 0.7).tolist(),
 ))
 
+view = IndexedSubset()
+
 table = VirtualTable(
     source=source,
+    view=view,
     columns=[
         VirtualColumn(field="order", title="Order", width=110, editable=False),
         VirtualColumn(field="date", title="Date", width=100, format="%b %d, %Y", formatter="datetime", editable=False),
@@ -70,4 +84,21 @@ source.selected.js_on_change("indices", CustomJS(
     """,
 ))
 
-show([info, table]) # TODO column([info, table]) when HTML is a UIElement/UIFragment
+select = Select(title="Region", value="All", options=["All", *regions.tolist()])
+select.js_on_change("value", CustomJS(
+    args=dict(
+        view=view,
+        all_rows=AllIndices(),
+        region=GroupFilter(field_name="region", group=str(regions[0])),
+    ),
+    code="""
+    if (cb_obj.value == "All") {
+      view.filter = all_rows
+    } else {
+      region.group = cb_obj.value
+      view.filter = region
+    }
+    """,
+))
+
+show([select, info, table]) # TODO column([select, info, table]) when HTML is a UIElement/UIFragment
