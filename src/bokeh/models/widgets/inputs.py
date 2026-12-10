@@ -400,7 +400,12 @@ class LightDark(Widget):
 
     @error(LIGHT_DARK_WITHOUT_ICONS_AND_LABELS)
     def _check_icons_and_labels(self) -> str | None:
-        if self.control != "switch" and self.show_icons is False and self.show_labels is False:
+        if self.control == "switch":
+            return None
+        # Resolve "auto" the same way as LightDarkView does in bokehjs.
+        show_icons = True if self.show_icons == "auto" else self.show_icons
+        show_labels = self.control == "dropdown" if self.show_labels == "auto" else self.show_labels
+        if not show_icons and not show_labels:
             return f"{self!s} with control={self.control!r}"
         return None
 

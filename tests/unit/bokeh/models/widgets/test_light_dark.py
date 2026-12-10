@@ -49,10 +49,17 @@ class TestLightDark:
         obj = mwi.LightDark(control=control, show_icons=show_icons, show_labels=show_labels)
         issues = check_integrity([obj])
         codes = [issue.code for issue in issues.error]
-        if control != "switch" and show_icons is False and show_labels is False:
+        effective_show_labels = control == "dropdown" if show_labels == "auto" else show_labels
+        if control != "switch" and show_icons is False and effective_show_labels is False:
             assert codes == [1034]
         else:
             assert codes == []
+
+    def test_icons_and_labels_validation_default_control_without_icons(self) -> None:
+        # button_group (the default control) doesn't show labels with show_labels="auto"
+        obj = mwi.LightDark(show_icons=False)
+        issues = check_integrity([obj])
+        assert [issue.code for issue in issues.error] == [1034]
 
 #-----------------------------------------------------------------------------
 # Dev API
