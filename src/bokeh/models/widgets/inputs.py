@@ -24,6 +24,7 @@ log = logging.getLogger(__name__)
 
 from math import inf
 
+from ...core.enums import SearchStrategy
 from ...core.has_props import abstract
 from ...core.property.any import AnyRef
 from ...core.property.auto import Auto
@@ -429,11 +430,19 @@ class AutocompleteInput(TextInput):
     Set to False in order to allow users to enter text that is not present in the list of completion strings.
     """)
 
-    search_strategy = Enum("starts_with", "includes", help="""
+    search_strategy = Enum(SearchStrategy, default="starts_with", help="""
     Define how to search the list of completion strings. The default option
     ``"starts_with"`` means that the user's text must match the start of a
-    completion string. Using ``"includes"`` means that the user's text can
+    completion string. Using ``"ends_with"`` means that the user's text must
+    match the end of a completion string, and ``"includes"`` means that it can
     match any substring of a completion string.
+
+    Using ``"regex"`` means that the user's text is a JavaScript regular
+    expression, which has to match any substring of a completion string (use
+    ``^`` and ``$`` to anchor it). Text that isn't a valid regular expression
+    (e.g. while it is being typed) is matched like with ``"includes"``.
+
+    Matching respects ``case_sensitive`` with all strategies.
     """)
 
     dropdown_button = Bool(default=False, help="""

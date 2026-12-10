@@ -19,13 +19,34 @@ describe("models/widgets/completions module", () => {
       expect(filter_completions(completions, "app", options)).to.be.equal(["Apple", "pineapple"])
     })
 
+    it("should support search_strategy='ends_with'", () => {
+      expect(filter_completions(completions, "pple", {search_strategy: "ends_with"})).to.be.equal(["Apple", "pineapple"])
+      expect(filter_completions(completions, "APPLE", {search_strategy: "ends_with"})).to.be.equal([])
+      expect(filter_completions(completions, "APPLE", {search_strategy: "ends_with", case_sensitive: false})).to.be.equal(["Apple", "pineapple"])
+    })
+
+    it("should support search_strategy='regex'", () => {
+      const options = {search_strategy: "regex"} as const
+      expect(filter_completions(completions, "^a|e$", options)).to.be.equal(["Apple", "apricot", "pineapple"])
+      expect(filter_completions(completions, "an{2}|ot$", options)).to.be.equal(["apricot"])
+      expect(filter_completions(completions, "^a", {...options, case_sensitive: false})).to.be.equal(["Apple", "apricot"])
+    })
+
+    it("should match invalid regular expressions literally with search_strategy='regex'", () => {
+      const options = {search_strategy: "regex"} as const
+      expect(filter_completions(["f(x)", "f(y)", "g(x)"], "f(", options)).to.be.equal(["f(x)", "f(y)"])
+      expect(filter_completions(["a[1", "a1"], "a[", options)).to.be.equal(["a[1"])
+    })
+
     it("should support max_completions", () => {
       const options = {search_strategy: "includes", max_completions: 2} as const
       expect(filter_completions(completions, "a", options)).to.be.equal(["apricot", "banana"])
     })
 
     it("should match everything with an empty term", () => {
-      expect(filter_completions(completions, "")).to.be.equal(completions)
+      for (const search_strategy of ["starts_with", "ends_with", "includes", "regex"] as const) {
+        expect(filter_completions(completions, "", {search_strategy})).to.be.equal(completions)
+      }
     })
   })
 
@@ -40,6 +61,21 @@ describe("models/widgets/completions module", () => {
       const options = {case_sensitive: false, search_strategy: "includes"} as const
       expect(match_completion("Pineapple", "APP", options)).to.be.equal([4, 7])
       expect(match_completion("Pineapple", "pear", options)).to.be.null
+    })
+
+    it("should find the matching suffix with search_strategy='ends_with'", () => {
+      const options = {case_sensitive: false, search_strategy: "ends_with"} as const
+      expect(match_completion("Pineapple", "APPLE", options)).to.be.equal([4, 9])
+      expect(match_completion("Pineapple", "pine", options)).to.be.null
+    })
+
+    it("should find the first match of a regular expression with search_strategy='regex'", () => {
+      const options = {search_strategy: "regex"} as const
+      expect(match_completion("Pineapple", "p+l", options)).to.be.equal([5, 8])
+      expect(match_completion("Pineapple", "P.N", {...options, case_sensitive: false})).to.be.equal([0, 3])
+      expect(match_completion("Pineapple", "x", options)).to.be.null
+      expect(match_completion("Pineapple", "x*", options)).to.be.equal([0, 0])
+      expect(match_completion("f(x)", "(x", options)).to.be.equal([1, 3])
     })
 
     it("should match without a range when changing case changes the length", () => {

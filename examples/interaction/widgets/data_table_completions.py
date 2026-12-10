@@ -6,8 +6,9 @@ them. Use the arrow keys and Enter, or the mouse, to choose a suggestion,
 and Enter again to commit the edit. Escape closes the suggestions first and
 cancels the edit second. The "Notes" column has no suggestions.
 
-The buttons next to the text input switch its case sensitivity (Aa) and
-whether suggestions start with ([…) or include ([…]) the typed text.
+The buttons next to the text input switch its case sensitivity (Aa) and cycle
+through its search strategies: suggestions start with ([…), end with (…]) or
+include ([…]) the typed text, or match it as a regular expression (.*).
 
 .. bokeh-example-metadata::
     :title: Data table completions
@@ -20,6 +21,7 @@ from bokeh.layouts import column, row
 from bokeh.models import (
     AutocompleteInput,
     BuiltinIcon,
+    Button,
     ColumnDataSource,
     CustomJS,
     DataTable,
@@ -69,17 +71,24 @@ case_sensitive = Toggle(
 )
 case_sensitive.js_link("active", auto_complete, "case_sensitive")
 
-# The icon shows the current strategy: "[…" for starts with and "[…]" for includes.
-strategy_icons = dict(starts_with="brackets-contain-start", includes="brackets-contain")
-includes = Toggle(
+# The icon shows the current strategy: "[…" for starts with, "…]" for ends with,
+# "[…]" for includes and ".*" for regular expressions. Clicking cycles through them.
+strategy_icons = {
+    "starts_with": "brackets-contain-start",
+    "ends_with": "brackets-contain-end",
+    "includes": "brackets-contain",
+    "regex": "regex",
+}
+strategy = Button(
     label="",
     icon=BuiltinIcon(icon_name=strategy_icons[auto_complete.search_strategy], size=icon_size),
-    active=auto_complete.search_strategy == "includes",
     align="end",
 )
-includes.js_on_change("active", CustomJS(args=dict(input=auto_complete, icons=strategy_icons), code="""
-    input.search_strategy = cb_obj.active ? "includes" : "starts_with"
-    cb_obj.icon.icon_name = icons[input.search_strategy]
+strategy.js_on_event("button_click", CustomJS(args=dict(input=auto_complete, icons=strategy_icons), code="""
+    const strategies = Object.keys(icons)
+    const i = strategies.indexOf(input.search_strategy)
+    input.search_strategy = strategies[(i + 1) % strategies.length]
+    cb_obj.origin.icon.icon_name = icons[input.search_strategy]
 """))
 
 log = Div(text="Edits will be listed here.")
@@ -92,4 +101,4 @@ auto_complete.js_on_change("value", CustomJS(args=dict(log=log), code="""
     log.text = `AutocompleteInput value: ${cb_obj.value}`
 """))
 
-show(column(row(auto_complete, case_sensitive, includes), table, log))
+show(column(row(auto_complete, case_sensitive, strategy), table, log))

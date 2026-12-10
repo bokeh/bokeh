@@ -19,7 +19,7 @@ from ..._types import (
     NonNegative,
     Positive,
 )
-from ...core.enums import AutoType as Auto
+from ...core.enums import AutoType as Auto, SearchStrategyType as SearchStrategy
 from ...core.property_aliases import IconLikeType as IconLike
 from ...events import ModelEvent
 from ..dom import HTML
@@ -179,7 +179,7 @@ class _AutocompleteInputInit(_TextInputInit, total=False):
     min_characters: NonNegative[int]
     case_sensitive: bool
     restrict: bool
-    search_strategy: Literal["starts_with", "includes"]
+    search_strategy: SearchStrategy
     dropdown_button: bool
 
 class AutocompleteInput(TextInput):
@@ -190,7 +190,7 @@ class AutocompleteInput(TextInput):
     min_characters: NonNegative[int] = ...
     case_sensitive: bool = ...
     restrict: bool = ...
-    search_strategy: Literal["starts_with", "includes"] = ...
+    search_strategy: SearchStrategy = ...
     dropdown_button: bool = ...
 
 type Options = list[str | tuple[Any, str]]
