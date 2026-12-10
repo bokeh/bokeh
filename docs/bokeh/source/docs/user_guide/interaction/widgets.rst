@@ -332,6 +332,11 @@ FileInput
 
 A widget allowing users to choose a file and store its contents.
 
+The ``filename``, ``value``, and ``mime_type`` properties are updated
+when a file upload completes successfully. Cancelling the file-chooser
+dialog does not clear the previously uploaded file data, even if the
+browser displays a "No file selected" message.
+
 .. bokeh-plot:: __REPO__/examples/interaction/widgets/fileinput.py
     :source-position: below
 
