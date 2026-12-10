@@ -33,6 +33,7 @@ export class AutocompleteInputView extends TextInputView {
       max_length,
       completions,
       case_sensitive,
+      ignore_diacritics,
       search_strategy,
       min_characters,
       max_completions,
@@ -52,6 +53,7 @@ export class AutocompleteInputView extends TextInputView {
           maxLength={max_length ?? undefined}
           completions={completions}
           case_sensitive={case_sensitive}
+          ignore_diacritics={ignore_diacritics}
           search_strategy={search_strategy}
           min_characters={min_characters}
           max_completions={max_completions}
@@ -108,6 +110,7 @@ export namespace AutocompleteInput {
     min_characters: p.Property<number>
     max_completions: p.Property<number | null>
     case_sensitive: p.Property<boolean>
+    ignore_diacritics: p.Property<boolean>
     restrict: p.Property<boolean>
     search_strategy: p.Property<SearchStrategy>
     dropdown_button: p.Property<boolean>
@@ -128,6 +131,7 @@ export class AutocompleteInput extends TextInput {
       min_characters: [ NonNegative(Int), 2 ],
       max_completions: [ Nullable(Positive(Int)), null ],
       case_sensitive: [ Bool, true ],
+      ignore_diacritics: [ Bool, false ],
       restrict: [ Bool, true ],
       search_strategy: [ SearchStrategy, "starts_with" ],
       dropdown_button: [ Bool, false ],

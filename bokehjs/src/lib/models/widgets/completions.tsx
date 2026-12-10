@@ -7,6 +7,7 @@ import {clamp} from "core/util/math"
 import {is_equal} from "core/util/eq"
 import type {Align, Placement} from "core/util/panes"
 import {DropPane} from "core/util/panes"
+import {strip_diacritics} from "core/util/diacritics"
 import {Enum} from "core/kinds"
 import type {Infer} from "core/kinds"
 
@@ -22,6 +23,11 @@ export type SearchStrategy = Infer<typeof SearchStrategy>
 
 export type FilterOptions = {
   case_sensitive?: boolean
+  /**
+   * Whether letters without diacritics match letters with diacritics, e.g. "s"
+   * matches "ś" and "l" matches "ł", but not vice versa.
+   */
+  ignore_diacritics?: boolean
   search_strategy?: SearchStrategy
   max_completions?: number | null
 }
@@ -34,62 +40,206 @@ export type MatchRange = [start: number, end: number]
 export type Matcher = (text: string) => MatchRange | null
 
 /**
+ * Matching of completions against a term: `test()` tells whether a completion
+ * matches, which is all that filtering needs, and `find()` also tells where,
+ * which highlighting needs (only for completions that are shown).
+ */
+type Search = {
+  test: (text: string) => boolean
+  find: Matcher
+}
+
+/**
  * Returns a function finding the part of a completion matching `term`, or
  * `null` if the completion doesn't match. Use this to match many completions
  * against the same term.
  */
 export function completion_matcher(term: string, options: FilterOptions = {}): Matcher {
-  const {case_sensitive=true, search_strategy="starts_with"} = options
+  return search(term, options).find
+}
+
+function search(term: string, options: FilterOptions): Search {
+  const {case_sensitive=true, ignore_diacritics=false, search_strategy="starts_with"} = options
   switch (search_strategy) {
     case "regex": {
       // A pattern that isn't valid (yet), e.g. `(a|` while typing `(a|b)`, is
       // matched literally (like in browsers' devtools), so that the list of
       // completions doesn't flicker while typing.
-      return regex_matcher(term, case_sensitive) ?? text_matcher(term, case_sensitive, "includes")
+      return regex_search(term, case_sensitive, ignore_diacritics) ?? text_search(term, case_sensitive, ignore_diacritics, "includes")
     }
     default: {
-      return text_matcher(term, case_sensitive, search_strategy)
+      return text_search(term, case_sensitive, ignore_diacritics, search_strategy)
     }
   }
 }
 
-function regex_matcher(pattern: string, case_sensitive: boolean): Matcher | null {
+/**
+ * A character of a text with its combining marks, if any (e.g. "s\u0301"),
+ * and where it is in the text, as `[start, end)`.
+ */
+type Char = {text: string, start: number, end: number}
+
+function* chars_of(text: string): Iterable<Char> {
+  // A character followed by combining marks, or combining marks at the start.
+  for (const match of text.matchAll(/[^\p{M}]\p{M}*|\p{M}+/gsu)) {
+    const start = match.index
+    yield {text: match[0], start, end: start + match[0].length}
+  }
+}
+
+function regex_search(pattern: string, case_sensitive: boolean, ignore_diacritics: boolean): Search | null {
   let regex: RegExp
   try {
     regex = new RegExp(pattern, case_sensitive ? "u" : "iu")
   } catch {
     return null
   }
-  return (text: string) => {
+  const exec = (text: string): MatchRange | null => {
     const match = regex.exec(text)
     return match == null ? null : [match.index, match.index + match[0].length]
   }
+  if (!ignore_diacritics) {
+    return {test: (text) => regex.test(text), find: exec}
+  }
+  // A pattern can't be matched one-way, i.e. its letters without diacritics
+  // matching letters with them, so a completion is matched as it is and
+  // without diacritics, which positions are then mapped to the completion.
+  return {
+    test: (text) => regex.test(text) || regex.test(strip_diacritics(text)),
+    find: (text) => {
+      const direct = exec(text)
+      if (direct != null) {
+        return direct
+      }
+      let stripped = ""
+      const starts: number[] = []
+      const ends: number[] = []
+      for (const char of chars_of(text)) {
+        const base = strip_diacritics(char.text)
+        for (let i = 0, n = base.length; i < n; i++) {
+          starts.push(char.start)
+          ends.push(char.end)
+        }
+        stripped += base
+      }
+      const range = exec(stripped)
+      if (range == null) {
+        return null
+      }
+      const [start, end] = range
+      const text_start = starts[start] ?? text.length
+      return start == end ? [text_start, text_start] : [text_start, ends[end - 1]]
+    },
+  }
 }
 
-function text_matcher(term: string, case_sensitive: boolean, strategy: "starts_with" | "ends_with" | "includes"): Matcher {
-  const normalize = case_sensitive ? (text: string) => text : (text: string) => text.toLowerCase()
-  const find = (() => {
-    switch (strategy) {
-      case "starts_with": return (text: string, value: string) => text.startsWith(value) ? 0 : -1
-      case "ends_with":   return (text: string, value: string) => text.endsWith(value) ? text.length - value.length : -1
-      case "includes":    return (text: string, value: string) => text.indexOf(value)
-    }
-  })()
+type TextStrategy = "starts_with" | "ends_with" | "includes"
 
+/**
+ * Returns where `term` is in `text` given `strategy`, or -1.
+ */
+function find_in(strategy: TextStrategy): (text: string, term: string) => number {
+  switch (strategy) {
+    case "starts_with": return (text, term) => text.startsWith(term) ? 0 : -1
+    case "ends_with":   return (text, term) => text.endsWith(term) ? text.length - term.length : -1
+    case "includes":    return (text, term) => text.indexOf(term)
+  }
+}
+
+function text_search(term: string, case_sensitive: boolean, ignore_diacritics: boolean, strategy: TextStrategy): Search {
+  return ignore_diacritics ? folding_text_search(term, case_sensitive, strategy) : plain_text_search(term, case_sensitive, strategy)
+}
+
+function plain_text_search(term: string, case_sensitive: boolean, strategy: TextStrategy): Search {
+  const normalize = case_sensitive ? (text: string) => text : (text: string) => text.toLowerCase()
+  const find = find_in(strategy)
   const normalized_term = normalize(term)
-  return (text: string) => {
-    const normalized_text = normalize(text)
-    const start = find(normalized_text, normalized_term)
-    if (start == -1) {
-      return null
-    } else if (normalized_text.length != text.length) {
-      // Changing case changed the length (e.g. of "İ"), so positions in the normalized
-      // text don't correspond to positions in the completion. It matches, but where
-      // isn't known.
-      return [0, 0]
-    } else {
-      return [start, start + normalized_term.length]
+  return {
+    test: (text) => find(normalize(text), normalized_term) != -1,
+    find: (text) => {
+      const normalized_text = normalize(text)
+      const start = find(normalized_text, normalized_term)
+      if (start == -1) {
+        return null
+      } else if (normalized_text.length != text.length) {
+        // Changing case changed the length (e.g. of "İ"), so positions in the normalized
+        // text don't correspond to positions in the completion. It matches, but where
+        // isn't known.
+        return [0, 0]
+      } else {
+        return [start, start + normalized_term.length]
+      }
+    },
+  }
+}
+
+/**
+ * Matches characters one by one, so that a character of the term without
+ * diacritics matches a character of a completion with diacritics, and so that
+ * the positions of characters (which normalization changes) are known.
+ *
+ * As this is slow, completions are first matched without diacritics, which
+ * they must match to match at all, and if the term has no diacritics (which is
+ * usual), it is sufficient.
+ */
+function folding_text_search(term: string, case_sensitive: boolean, strategy: TextStrategy): Search {
+  const normalize_case = case_sensitive ? (text: string) => text : (text: string) => text.toLowerCase()
+  const normalize = (text: string) => normalize_case(text.normalize("NFC"))
+  const strip = (text: string) => normalize_case(strip_diacritics(text))
+
+  // A character of the term without diacritics matches a character of a completion
+  // without diacritics, otherwise it matches only the same character.
+  const term_chars = [...chars_of(term)].map((char) => {
+    const exact = normalize(char.text)
+    return {exact, base: exact == strip(char.text)}
+  })
+  const n = term_chars.length
+
+  const find_stripped = find_in(strategy)
+  const stripped_term = strip(term)
+  const has_diacritics = term_chars.some((char) => !char.base)
+
+  const find = (text: string): MatchRange | null => {
+    const chars = [...chars_of(text)].map((char) => ({...char, exact: normalize(char.text), stripped: strip(char.text)}))
+    const matches_at = (offset: number) => {
+      for (let i = 0; i < n; i++) {
+        const term_char = term_chars[i]
+        const char = chars[offset + i]
+        if (term_char.exact != (term_char.base ? char.stripped : char.exact)) {
+          return false
+        }
+      }
+      return true
     }
+    const find_offset = () => {
+      const last = chars.length - n
+      switch (strategy) {
+        case "starts_with": return last >= 0 && matches_at(0) ? 0 : -1
+        case "ends_with":   return last >= 0 && matches_at(last) ? last : -1
+        case "includes": {
+          for (let offset = 0; offset <= last; offset++) {
+            if (matches_at(offset)) {
+              return offset
+            }
+          }
+          return -1
+        }
+      }
+    }
+    const offset = find_offset()
+    if (offset == -1) {
+      return null
+    } else if (n == 0) {
+      const start = chars[offset]?.start ?? text.length
+      return [start, start]
+    } else {
+      return [chars[offset].start, chars[offset + n - 1].end]
+    }
+  }
+
+  return {
+    test: (text) => find_stripped(strip(text), stripped_term) != -1 && (!has_diacritics || find(text) != null),
+    find,
   }
 }
 
@@ -106,11 +256,11 @@ export function match_completion(text: string, term: string, options: FilterOpti
  */
 export function filter_completions(completions: Iterable<string>, term: string, options: FilterOptions = {}): string[] {
   const {max_completions=null} = options
-  const match = completion_matcher(term, options)
+  const {test} = search(term, options)
 
   const selected = function* () {
     for (const text of completions) {
-      if (match(text) != null) {
+      if (test(text)) {
         yield text
       }
     }
@@ -344,6 +494,7 @@ export function Combobox(props: ComboboxProps): VNode {
   const {
     completions: _completions,
     case_sensitive: _case_sensitive,
+    ignore_diacritics: _ignore_diacritics,
     search_strategy: _search_strategy,
     max_completions: _max_completions,
     min_characters: _min_characters,
@@ -391,12 +542,12 @@ export function Combobox(props: ComboboxProps): VNode {
     if (el == null) {
       return
     }
-    const {completions, case_sensitive, search_strategy, max_completions, min_characters=0} = props_ref.current
+    const {completions, case_sensitive, ignore_diacritics, search_strategy, max_completions, min_characters=0} = props_ref.current
     if (!force && el.value.length < min_characters) {
       list.hide()
     } else {
       const term = el.value
-      const options = {case_sensitive, search_strategy, max_completions}
+      const options = {case_sensitive, ignore_diacritics, search_strategy, max_completions}
       list.update(filter_completions(completions, term, options), completion_matcher(term, options))
     }
   }

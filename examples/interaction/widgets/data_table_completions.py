@@ -4,7 +4,8 @@ Double-click a cell in the "City" column to edit it. Type to filter the
 suggestions, or press the down arrow (or the toggle button) to show all of
 them. Use the arrow keys and Enter, or the mouse, to choose a suggestion,
 and Enter again to commit the edit. Escape closes the suggestions first and
-cancels the edit second. The "Notes" column has no suggestions.
+cancels the edit second. The "Notes" column has no suggestions. Letters
+without diacritics match letters with them, e.g. "lodz" suggests "Łódź".
 
 The buttons next to the text input switch its case sensitivity (Aa) and cycle
 through its search strategies: suggestions start with ([…), end with (…]) or
@@ -33,10 +34,11 @@ from bokeh.models import (
 
 cities = [
     "Amsterdam", "Athens", "Austin", "Berlin", "Boston", "Buenos Aires",
-    "Cairo", "Chicago", "Denver", "Dublin", "Lisbon", "London", "Los Angeles",
-    "Madrid", "Mexico City", "Montreal", "Paris", "Prague", "Rome",
-    "San Antonio", "San Diego", "San Francisco", "San Jose", "Santa Fe",
-    "Santiago", "Seattle", "Sydney", "Tokyo", "Toronto", "Warsaw",
+    "Cairo", "Chicago", "Denver", "Dublin", "Gdańsk", "Kraków", "Lisbon",
+    "London", "Los Angeles", "Łódź", "Madrid", "Malmö", "Mexico City",
+    "Montréal", "Paris", "Prague", "Reykjavík", "Rome", "San Antonio",
+    "San Diego", "San Francisco", "San Jose", "Santa Fe", "Santiago",
+    "São Paulo", "Seattle", "Sydney", "Tokyo", "Toronto", "Warsaw", "Zürich",
 ]
 
 # Enough rows for the table to scroll, to check that the suggestions follow the cell.
@@ -57,6 +59,7 @@ auto_complete = AutocompleteInput(
     completions=cities,
     min_characters=1,
     case_sensitive=False,
+    ignore_diacritics=True,
     search_strategy="includes",
     width=300,
 )

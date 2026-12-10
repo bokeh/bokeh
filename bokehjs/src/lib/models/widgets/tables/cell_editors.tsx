@@ -204,6 +204,7 @@ export class StringEditorView extends CellEditorView {
           onKeyDown={onKeyDown}
           completions={completions}
           case_sensitive={false}
+          ignore_diacritics={true}
           search_strategy="includes"
           toggle={true}
           top_layer={true} // SlickGrid clips the contents of cells
