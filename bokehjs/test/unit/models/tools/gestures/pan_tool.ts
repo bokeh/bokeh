@@ -8,8 +8,10 @@ import {restorable} from "#framework/util"
 
 import type {Tool} from "@bokehjs/models/tools/tool"
 import {PanTool} from "@bokehjs/models/tools/gestures/pan_tool"
+import {WheelZoomTool} from "@bokehjs/models/tools/gestures/wheel_zoom_tool"
 import type {XYPlotView} from "@bokehjs/models/plots/xy_plot_canvas"
 import {Range1d, LinearAxis, XYPlot} from "@bokehjs/models"
+import {figure} from "@bokehjs/api/figure"
 import {no_repeated} from "@bokehjs/core/util/iterator"
 
 describe("PanTool", () => {
@@ -64,6 +66,55 @@ describe("PanTool", () => {
     const expected = await pan(false)
     expect(expected).to.not.be.similar([0, 1])
     expect(await pan(true)).to.be.similar(expected)
+  })
+
+  for (const [start, end] of [[0, 10], [10, 0]]) {
+    it(`should pan [${start}, ${end}] after zooming to a fractional minimum interval`, async () => {
+      const x_range = Range1d.create({start, end, min_interval: 0.1})
+      const pan = PanTool.create({dimensions: "width"})
+      const zoom = WheelZoomTool.create({dimensions: "width"})
+      const plot = figure({
+        x_range, y_range: [0, 10], width: 420, height: 350, min_border: 0,
+        toolbar_location: null, tools: [pan, zoom],
+      })
+      plot.toolbar.active_drag = pan
+      plot.toolbar.active_scroll = zoom
+      const {view} = await display(plot)
+      const ac = actions(view, {units: "screen"})
+      const from = xy(210, 175)
+      const to = xy(154, 175)
+      // Zoom across a power of two so the endpoints have different precisions.
+      const focus = xy(342, 175)
+
+      await ac.scroll(focus, -700)
+      await ac.scroll(focus, -700)
+      expect(x_range.span).to.be.similar(0.1, 1e-12)
+
+      const [x0, x1] = x_range.interval
+      await ac.scroll(focus, -700)
+      expect(x_range.interval).to.be.similar([x0, x1], 1e-12)
+
+      const offset = (to.x - from.x)*(x1 - x0)/view.frame.bbox.width
+      await ac.pan(from, to, 5)
+      expect(x_range.interval).to.be.similar([x0 - offset, x1 - offset], 1e-12)
+
+      await ac.pan(to, from, 5)
+      expect(x_range.interval).to.be.similar([x0, x1], 1e-12)
+    })
+  }
+
+  it("should enforce the minimum interval when a log pan changes the span", async () => {
+    const x_range = Range1d.create({start: 1, end: 10, min_interval: 9})
+    const plot = figure({x_range, x_axis_type: "log", y_range: [0, 1], tools: [PanTool.create({dimensions: "width"})]})
+    const {view} = await display(plot)
+    const ac = actions(view, {units: "screen"})
+    const from = xy(200, 200)
+    const to = xy(260, 200)
+
+    await ac.pan(from, to, 5)
+    expect(x_range.interval).to.be.similar([1, 10], 1e-12)
+    await ac.pan(to, from, 5)
+    expect(x_range.span).to.be.above(9)
   })
 
   describe("should support cursor", () => {
