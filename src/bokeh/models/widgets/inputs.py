@@ -134,6 +134,11 @@ class FileInput(InputWidget):
     Files can also be dropped onto the widget, in which case only files
     matching ``accept`` are loaded (and only the first one, unless ``multiple``
     is set). Directories can only be chosen with the file-chooser dialog.
+    
+    When files are loaded, the ``filename``, ``value``, and
+    ``mime_type`` properties are updated. Cancelling the file-chooser
+    dialog without changing the selection leaves the loaded data
+    unchanged. The Clear button explicitly resets these properties.
     '''
 
     value = Readonly(Either(String, List(String)), help='''
