@@ -50,6 +50,11 @@ function extent_changed(current: Extent, target: Extent): boolean {
 export class TileRendererView extends RendererView {
   declare model: TileRenderer
 
+  protected override get coordinate_error(): string | null {
+    return super.coordinate_error ?? (!this.mapping.is_separable
+      ? `tiles are not supported by ${this.mapping.type}` : null)
+  }
+
   protected extent: Extent
   protected map_initialized: boolean = false
 

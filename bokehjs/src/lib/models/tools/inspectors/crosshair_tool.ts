@@ -2,6 +2,9 @@ import type {XYPlotView} from "../../plots/xy_plot_canvas"
 import {InspectTool, InspectToolView} from "./inspect_tool"
 import type {Renderer} from "../../renderers/renderer"
 import {Span} from "../../annotations/span"
+import {CrosshairAxisLabel} from "../../renderers/axis_label"
+import {MenuItem} from "../../ui/menus"
+import type {MenuItemLike} from "../../ui/menus/menu"
 import type {Dimension} from "core/enums"
 import {Dimensions} from "core/enums"
 import type {MoveEvent} from "core/ui_events"
@@ -10,18 +13,28 @@ import type {Color} from "core/types"
 import {isArray} from "core/util/types"
 import {tool_icon_crosshair} from "styles/icons.css"
 
+type CrosshairAxisLabelOptions = Partial<Omit<CrosshairAxisLabel.Attrs, keyof Renderer.Attrs>> & {
+  visible?: boolean
+  at?: never
+  rows?: never
+  color?: never
+}
+
 export class CrosshairToolView extends InspectToolView<XYPlotView> {
   declare model: CrosshairTool
 
   protected _spans: Span[]
+  private _cursor = {x: NaN, y: NaN}
+  private _shown_labels: CrosshairAxisLabel[] = []
 
   override get overlays(): Renderer[] {
-    return [...super.overlays, ...this._spans]
+    return [...super.overlays, ...this._spans, ...this.model.axis_labels]
   }
 
   override initialize(): void {
     super.initialize()
     this._update_overlays()
+    this._shown_labels = [...this.model.axis_labels]
   }
 
   override connect_signals(): void {
@@ -32,6 +45,31 @@ export class CrosshairToolView extends InspectToolView<XYPlotView> {
       this._update_overlays()
       // TODO: notify change
     })
+    // Tool views can also be built without a plot to inspect their overlays.
+    const plot_view = this.parent as XYPlotView | null
+    if (plot_view != null) {
+      this.on_change(this.model.properties.axis_labels, async () => {
+        for (const label of this._shown_labels) {
+          if (!this.model.axis_labels.includes(label)) {
+            plot_view.views.find_one(label)?.set_cursor({x: NaN, y: NaN})
+          }
+        }
+        this._shown_labels = [...this.model.axis_labels]
+        await plot_view.refresh_tool_overlays()
+        this._render_axis_labels()
+      })
+      this.on_change(this.model.properties.active, () => this._render_axis_labels())
+      this.on_change(this.model.properties.show_axis_labels, () => this._render_axis_labels())
+    }
+  }
+
+  private _render_axis_labels(): void {
+    const {x, y} = this._cursor
+    const cursor = this.model.active && this.model.show_axis_labels ? {x, y} : {x: NaN, y: NaN}
+    for (const label of this.model.axis_labels) {
+      const view = this.plot_view.views.find_one(label)
+      view?.set_cursor(cursor)
+    }
   }
 
   protected _update_overlays(): void {
@@ -94,10 +132,14 @@ export class CrosshairToolView extends InspectToolView<XYPlotView> {
     })()
 
     this._update_spans(sx, sy)
+    this._cursor = {x: sx, y: sy}
+    this._render_axis_labels()
   }
 
   override _move_exit(_e: MoveEvent): void {
     this._update_spans(NaN, NaN)
+    this._cursor = {x: NaN, y: NaN}
+    this._render_axis_labels()
   }
 
   _update_spans(sx: number, sy: number): void {
@@ -135,6 +177,8 @@ export namespace CrosshairTool {
     line_color: p.Property<Color>
     line_width: p.Property<number>
     line_alpha: p.Property<number>
+    axis_labels: p.Property<CrosshairAxisLabel[]>
+    show_axis_labels: p.Property<boolean>
   }
 }
 
@@ -143,16 +187,19 @@ export interface CrosshairTool extends CrosshairTool.Attrs {}
 export class CrosshairTool extends InspectTool {
   declare properties: CrosshairTool.Props
   declare __view_type__: CrosshairToolView
+  private _axis_label_menu_item?: MenuItem
 
   static {
     this.prototype.default_view = CrosshairToolView
 
-    this.define<CrosshairTool.Props>(({Alpha, Auto, Color, Float, Or, Ref, Tuple}) => ({
+    this.define<CrosshairTool.Props>(({Alpha, Auto, Bool, Color, Float, List, Or, Ref, Tuple}) => ({
       overlay: [ Or(Auto, Ref(Span), Tuple(Ref(Span), Ref(Span))), "auto" ],
       dimensions: [ Dimensions, "both" ],
       line_color: [ Color, "black" ],
       line_width: [ Float, 1 ],
       line_alpha: [ Alpha, 1 ],
+      axis_labels: [ List(Ref(CrosshairAxisLabel)), [] ],
+      show_axis_labels: [ Bool, true ],
     }))
 
   }
@@ -162,5 +209,28 @@ export class CrosshairTool extends InspectTool {
 
   override get tooltip(): string {
     return this._get_dim_tooltip(this.dimensions)
+  }
+
+  override get menu(): MenuItemLike[] | null {
+    if (this.axis_labels.length == 0) {
+      return null
+    }
+    this._axis_label_menu_item ??= MenuItem.create({
+      icon: `.${tool_icon_crosshair}`,
+      label: "Show axis readouts",
+      tooltip: "Show axis readouts",
+      checked: () => this.show_axis_labels,
+      action: () => this.show_axis_labels = !this.show_axis_labels,
+    })
+    return [this._axis_label_menu_item]
+  }
+
+  add_axis_labels(attrs: CrosshairAxisLabelOptions = {}): CrosshairAxisLabel {
+    if ("at" in attrs || "rows" in attrs || "color" in attrs) {
+      throw new Error("crosshair axis labels do not accept at, rows, or color")
+    }
+    const label = CrosshairAxisLabel.create({background_fill_color: "#263746", text_color: "white", padding: 4, ...attrs})
+    this.axis_labels = [...this.axis_labels, label]
+    return label
   }
 }

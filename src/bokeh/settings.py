@@ -56,7 +56,7 @@ user-specified config override file
 
     .. code-block:: python
 
-        settings.load_config("/path/to/bokeh.yaml)
+        settings.load_config("/path/to/bokeh.yaml")
 
     Any values from ``bokeh.yaml`` will take precedence over the sources
     below. Applications may offer command line arguments to load such a

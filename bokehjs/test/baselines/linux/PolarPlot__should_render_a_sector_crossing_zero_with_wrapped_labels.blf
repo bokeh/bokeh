@@ -1,0 +1,6 @@
+PolarPlot bbox=[0, 0, 400, 300]
+  Canvas bbox=[0, 0, 400, 300]
+  CartesianFrame bbox=[5, 5, 390, 290]
+  GlyphRenderer bbox=[5, 5, 390, 290]
+    Scatter bbox=[5, 5, 390, 290]
+  Title bbox=[5, 5, 390, 0]

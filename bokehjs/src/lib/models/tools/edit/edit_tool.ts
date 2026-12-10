@@ -1,3 +1,5 @@
+import type {PlotMapping} from "../../coordinates/plot_mapping"
+import {require_separable_coordinates} from "../../coordinates/compatibility"
 import type {XYPlotView} from "../../plots/xy_plot_canvas"
 import type * as p from "core/properties"
 import {isField} from "core/vectorization"
@@ -17,6 +19,14 @@ import {GestureTool, GestureToolView} from "../gestures/gesture_tool"
 
 export abstract class EditToolView extends GestureToolView<XYPlotView> {
   declare model: EditTool
+
+  override connect_signals(): void {
+    super.connect_signals()
+    this.on_transitive_change(this.model.property("renderers"), () => this.plot_view.model.validate_tool(this.model), {
+      signals: (renderer) => [renderer.property("coordinates").change],
+      on_replace: null,
+    })
+  }
 
   _basepoint: [number, number] | null
   _mouse_in_frame: boolean = true
@@ -215,6 +225,18 @@ export interface EditTool extends EditTool.Attrs {}
 export abstract class EditTool extends GestureTool {
   declare properties: EditTool.Props
   declare __view_type__: EditToolView
+
+  override coordinate_error(mapping: PlotMapping): string | null {
+    const renderers = this.property("renderers").get_value() as GlyphRenderer[]
+    const mappings = [mapping, ...renderers.map((renderer) => renderer.coordinates?.get_mapping(mapping) ?? mapping)]
+    for (const target of mappings) {
+      const problem = require_separable_coordinates(this, target)
+      if (problem != null) {
+        return problem
+      }
+    }
+    return null
+  }
 
   static {
     this.define<EditTool.Props>(({Dict, Unknown}) => ({

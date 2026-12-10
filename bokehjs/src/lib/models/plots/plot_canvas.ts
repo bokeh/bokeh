@@ -1,6 +1,8 @@
 import type {FrameView} from "../canvas/frame"
 import {Frame} from "../canvas/frame"
+import type {PlotMapping} from "../coordinates/plot_mapping"
 import type {CoordinateTransform} from "../coordinates/coordinate_transform"
+import type {PolarCoordinateTransform, PolarViewport} from "../coordinates/polar_mapping"
 import {CanvasPanel} from "../canvas/canvas_panel"
 import type {CanvasView} from "../canvas/canvas"
 import {Canvas} from "../canvas/canvas"
@@ -45,6 +47,7 @@ import {flat_map} from "core/util/iterator"
 import type {Context2d} from "core/util/canvas"
 import {CanvasLayer, is_Exportable} from "core/util/canvas"
 import type {Layoutable} from "core/layout"
+import type {Margin} from "core/layout/types"
 import {ElementLayout} from "core/layout"
 import {HStack, VStack, NodeLayout} from "core/layout/alignments"
 import {BorderLayout} from "core/layout/border"
@@ -110,6 +113,24 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
     for (const view of linked) {
       view.model.trigger_event(view.ranges_update_event())
     }
+  }
+
+  readonly polar_viewport: PolarViewport = {x: 0, y: 0, scale: 1}
+
+  set_polar_viewport(viewport: PolarViewport): void {
+    const current = this.polar_viewport
+    if (current.x != viewport.x || current.y != viewport.y || current.scale != viewport.scale) {
+      Object.assign(current, viewport)
+      this.request_repaint()
+    }
+  }
+
+  get coordinate_system(): PlotMapping {
+    return this.model.coordinate_system
+  }
+
+  get polar_transform(): PolarCoordinateTransform | null {
+    return null
   }
 
   visuals: Plot.Visuals
@@ -178,7 +199,7 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
     return this._state_manager
   }
 
-  abstract set invalidate_dataranges(value: boolean)
+  set invalidate_dataranges(_value: boolean) {}
 
   protected lod_started: boolean
 
@@ -326,11 +347,13 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
 
   protected abstract _initialize_coordinates(): void
 
-  protected abstract _update_coordinate_ranges(): boolean
+  protected _update_coordinate_ranges(): boolean {
+    return false
+  }
 
-  protected abstract _after_coordinate_layout(): void
+  protected _after_coordinate_layout(): void {}
 
-  protected abstract _capture_initial_ranges(): void
+  protected _capture_initial_ranges(): void {}
 
   override initialize(): void {
     this.pause()
@@ -586,6 +609,25 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
       const layouts: Layoutable[] = []
 
       for (const panel of panels) {
+        const has_toolbar = panel instanceof ToolbarPanel || isArray(panel) &&
+          panel.some((item) => item instanceof ToolbarPanel)
+        if (has_toolbar && !this.model.toolbar_inner) {
+          const depth = this._axis_label_depth(side)
+          const occupied = layouts.reduce((total, item) => {
+            const size = item.measure({width: 0, height: 0})
+            return total + (horizontal ? size.height : size.width)
+          }, 0)
+          const gap = max(0, depth - occupied)
+          if (gap > 0) {
+            const spacer = new NodeLayout()
+            if (horizontal) {
+              spacer.set_sizing({width_policy: "fixed", width: 0, height_policy: "fixed", height: gap})
+            } else {
+              spacer.set_sizing({width_policy: "fixed", width: gap, height_policy: "fixed", height: 0})
+            }
+            layouts.push(spacer)
+          }
+        }
         if (isArray(panel)) {
           const items = panel.map((subpanel) => {
             const item = set_layout(side, subpanel)
@@ -621,13 +663,7 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
       return layouts
     }
 
-    const min_border = this.model.min_border ?? 0
-    layout.min_border = {
-      left:   this.model.min_border_left   ?? min_border,
-      top:    this.model.min_border_top    ?? min_border,
-      right:  this.model.min_border_right  ?? min_border,
-      bottom: this.model.min_border_bottom ?? min_border,
-    }
+    layout.min_border = this._axis_label_border()
 
     const center_panel = new NodeLayout()
 
@@ -849,6 +885,55 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
 
   private _needs_layout: boolean = false
 
+  private readonly _axis_label_margins = new Map<object, {side: Side, depth: number}>()
+
+  private _axis_label_depth(side: Side): number {
+    let depth = 0
+    for (const margin of this._axis_label_margins.values()) {
+      if (margin.side == side) {
+        depth = max(depth, margin.depth)
+      }
+    }
+    return depth
+  }
+
+  private _axis_label_border(): Margin {
+    const min_border = this.model.min_border ?? 0
+    const border: Margin = {
+      left:   this.model.min_border_left   ?? min_border,
+      top:    this.model.min_border_top    ?? min_border,
+      right:  this.model.min_border_right  ?? min_border,
+      bottom: this.model.min_border_bottom ?? min_border,
+    }
+    for (const {side, depth} of this._axis_label_margins.values()) {
+      const key = side == "above" ? "top" : side == "below" ? "bottom" : side
+      border[key] = max(border[key], depth)
+    }
+    return border
+  }
+
+  private _update_axis_label_border(): void {
+    this.invalidate_layout()
+  }
+
+  set_axis_label_margin(owner: object, side: Side, depth: number): void {
+    const previous = this._axis_label_margins.get(owner)
+    // Animated values and temporary culling should not make the frame edge jump.
+    if (previous?.side == side && previous.depth >= depth) {
+      return
+    }
+    this._axis_label_margins.set(owner, {side, depth})
+    this._update_axis_label_border()
+  }
+
+  clear_axis_label_margin(owner: object): void {
+    if (this._axis_label_margins.delete(owner)) {
+      if (!this.is_destroyed && !this.abort_signal.aborted) {
+        this._update_axis_label_border()
+      }
+    }
+  }
+
   protected _invalidate_layout_if_needed(): void {
     const needs_layout = (() => {
       if (this._needs_layout) {
@@ -934,14 +1019,25 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
     this.r_after_render()
   }
 
+  async refresh_tool_overlays(): Promise<void> {
+    await this._update_renderers()
+    this.request_repaint()
+  }
+
   async build_renderer_views(): Promise<void> {
     await this._build_renderers()
   }
 
   async build_tool_views(): Promise<void> {
-    const tool_models = flat_map(this.model.toolbar.tools, (item) => item instanceof ToolProxy ? item.tools : [item])
-    const {created} = await build_views(this.tool_views, [...tool_models], {parent: this})
-    created.map((tool_view) => this.canvas_view.ui_event_bus.register_tool(tool_view))
+    const tool_models = [...flat_map(this.model.toolbar.tools, (item) => item instanceof ToolProxy ? item.tools : [item])]
+    for (const tool of tool_models) {
+      this.model.validate_tool(tool)
+    }
+    const {created} = await build_views(this.tool_views, tool_models, {parent: this})
+    for (const tool_view of created) {
+      tool_view.on_change([...tool_view.model], () => this.model.validate_tool(tool_view.model))
+      this.canvas_view.ui_event_bus.register_tool(tool_view)
+    }
   }
 
   override connect_signals(): void {
@@ -957,10 +1053,15 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
       this.invalidate_layout()
     })
 
-    this.connect(this.model.toolbar.properties.tools.change, async () => {
-      await this.build_tool_views()
-      await this._update_renderers()
-    })
+    this.on_transitive_change(this.model.toolbar.properties.tools, () => {
+      for (const tool of this.model.toolbar.tools) {
+        this.model.validate_tool(tool)
+      }
+      return (async () => {
+        await this.build_tool_views()
+        await this._update_renderers()
+      })()
+    }, {signals: (model) => model instanceof ToolProxy ? [model.properties.tools.change] : []})
 
     const {frame_width, frame_height, frame_align} = this.model.properties
     this.on_change([frame_width, frame_height, frame_align], () => this.invalidate_layout())
@@ -1329,18 +1430,34 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
 
     const {background_fill, background_hatch} = this.visuals
     if (background_fill.doit || background_hatch.doit) {
-      ctx.beginPath()
-      ctx.rect_bbox(frame_box)
-      background_fill.apply(ctx)
-      background_hatch.apply(ctx)
+      ctx.save()
+      try {
+        ctx.beginPath()
+        this._trace_frame(ctx, frame_box)
+        background_fill.apply(ctx)
+        background_hatch.apply(ctx)
+      } finally {
+        ctx.restore()
+      }
     }
+  }
+
+  protected _trace_frame(ctx: Context2d, frame_box: BBox, outline: boolean = false): void {
+    ctx.rect_bbox(outline ? this._shrink_to_canvas(frame_box) : frame_box)
   }
 
   protected _paint_outline(ctx: Context2d, frame_box: BBox): void {
     const {outline_line} = this.visuals
     if (outline_line.doit) {
-      ctx.rect_bbox(this._shrink_to_canvas(frame_box))
-      outline_line.apply(ctx)
+      // Preserve the stroke state used by existing renderers while scoping frame clipping.
+      outline_line.set_value(ctx)
+      ctx.save()
+      try {
+        this._trace_frame(ctx, frame_box, true)
+        ctx.stroke()
+      } finally {
+        ctx.restore()
+      }
     }
   }
 
@@ -1377,6 +1494,9 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
         const ctx = composite.prepare()
         this._paint_primary(ctx)
         this._paint_overlays(ctx)
+        for (const renderer_view of this.computed_renderer_views) {
+          renderer_view.paint_export_overlay(ctx)
+        }
         composite.finish()
       })
 

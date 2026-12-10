@@ -19,8 +19,13 @@ log = logging.getLogger(__name__)
 # Imports
 #-----------------------------------------------------------------------------
 
+from ..core.enums import AngleUnits, CardinalDirection, Direction
 from ..core.has_props import abstract
+from ..core.property.either import Either
+from ..core.property.enum import Enum
 from ..core.property.instance import Instance, InstanceDefault
+from ..core.property.numeric import NonNegative
+from ..core.property.primitive import Float
 from ..model import Model
 from .ranges import DataRange1d, Range
 from .scales import LinearScale, Scale
@@ -33,6 +38,7 @@ __all__ = (
     "CartesianMapping",
     "CoordinateMapping",
     "PlotMapping",
+    "PolarMapping",
 )
 
 #-----------------------------------------------------------------------------
@@ -81,6 +87,32 @@ class CoordinateMapping(Model):
 
     y_target = Instance(Range, help="""
     The vertical range to map y-coordinates in the target coordinate space.
+    """)
+
+class PolarMapping(PlotMapping):
+    """ Configure a polar transform using ranges owned by a PolarPlot.
+
+    Glyph x values represent radii and y values represent angles in
+    ``angle_units``. This mapping owns orientation and padding settings.
+    """
+
+    angle_units = Enum(AngleUnits, default="deg", help="""
+    Units for input angles and angular range bounds.
+    """)
+
+    zero_angle = Either(Enum(CardinalDirection), Float, default="east", help="""
+    Position of angle zero. Accepts a cardinal name or a numeric angle in
+    angle_units, measured counterclockwise from east, independently of direction.
+    """)
+
+    direction = Enum(Direction, default="anticlock", help="""
+    Direction of increasing angles.
+    """)
+
+    padding = NonNegative(Float, default=40, help="""
+    Space in screen pixels reserved inside the frame for polar tick labels.
+    Increase this for long labels or larger fonts. Labels are clipped at the
+    frame boundary. Sectors retain the full-circle center and radius.
     """)
 
 #-----------------------------------------------------------------------------
