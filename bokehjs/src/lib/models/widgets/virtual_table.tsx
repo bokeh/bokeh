@@ -13,14 +13,16 @@ import type {Arrayable, Color} from "core/types"
 import type {PatchSet} from "core/patching"
 import {TextAlign, BuiltinFormatter} from "core/enums"
 import * as p from "core/properties"
-import {isValue, isField} from "core/vectorization"
+import {isValue} from "core/vectorization"
 import {color2css} from "core/util/color"
 import {isNumber, isBoolean} from "core/util/types"
 import {is_NDArray} from "core/util/ndarray"
 import {clamp} from "core/util/math"
+import {sorted} from "core/util/array"
 import {DEFAULT_FORMATTERS} from "core/util/templating"
 import {logger} from "core/logging"
 import {CustomJSHover} from "../tools/inspectors/customjs_hover"
+import type {ReadonlySignal} from "@preact/signals"
 import {signal, computed} from "@preact/signals"
 import * as virtual_table_css from "styles/widgets/virtual_table.css"
 
@@ -43,6 +45,15 @@ type Cell = {
   row: number
   /** Column position among visible columns. */
   col: number
+}
+
+/**
+ * Colors of all rows of a column, resolved from fields or expressions (with their
+ * transforms, e.g. color mappers), or `null` when a column has a single color.
+ */
+type ColumnColors = {
+  text: Arrayable<unknown> | null
+  background: Arrayable<unknown> | null
 }
 
 type SortKey = {
@@ -323,7 +334,7 @@ export class VirtualTableView extends WidgetView {
     const first = ceil(el.scrollTop/row_height)
     const last = floor((el.scrollTop + el.clientHeight - header_height)/row_height)
     let nearest: number | null = null
-    for (let row = 0; row < order.length; row++) {
+    for (let row = 0, n = order.length; row < n; row++) {
       if (selected.has(order[row])) {
         if (first <= row && row < last) {
           return
@@ -371,7 +382,7 @@ export class VirtualTableView extends WidgetView {
     }
     this._in_selection_update = true
     try {
-      this.model.source.selected.indices = [...selection].sort((a, b) => a - b)
+      this.model.source.selected.indices = sorted(selection)
     } finally {
       this._in_selection_update = false
     }
@@ -628,25 +639,48 @@ export class VirtualTableView extends WidgetView {
     }
   }
 
+  protected readonly _column_colors = new WeakMap<VirtualColumn, ReadonlySignal<ColumnColors>>()
+
+  /**
+   * Resolves colors of a column for all rows at once, because transforms like color
+   * mappers without `low` and `high` depend on all values. The result is recomputed
+   * when data, the column's colors or their transforms change.
+   */
+  protected _colors(column: VirtualColumn): ColumnColors {
+    let colors = this._column_colors.get(column)
+    if (colors == null) {
+      const resolve = (property: p.ColorSpec): Arrayable<unknown> | null => {
+        const spec = property.signal.value
+        if (isValue(spec) && spec.transform == null) {
+          return null
+        }
+        return property.array(this.model.source)
+      }
+      colors = computed((): ColumnColors => {
+        void this._version.value
+        const {text_color, background_color} = column.properties
+        return {text: resolve(text_color), background: resolve(background_color)}
+      })
+      this._column_colors.set(column, colors)
+    }
+    return colors.value
+  }
+
   protected _cell_style(column: VirtualColumn, index: number): {[key: string]: string} {
     const style: {[key: string]: string} = {}
     const {text_color, background_color} = column
-    const resolve = (spec: typeof text_color): unknown => {
-      if (isValue(spec)) {
-        return spec.value
-      } else if (isField(spec)) {
-        return this.model.source.get_column(spec.field)?.[index]
-      } else {
-        return null
-      }
+    const colors = this._colors(column)
+    const resolve = (spec: typeof text_color, values: Arrayable<unknown> | null): Color | null => {
+      const color = values != null ? values[index] : isValue(spec) ? spec.value : null
+      return color == null || (isNumber(color) && Number.isNaN(color)) ? null : color as Color
     }
-    const color = resolve(text_color)
+    const color = resolve(text_color, colors.text)
     if (color != null) {
-      style.color = color2css(color as Color)
+      style.color = color2css(color)
     }
-    const bg_color = resolve(background_color)
+    const bg_color = resolve(background_color, colors.background)
     if (bg_color != null) {
-      style.backgroundColor = color2css(bg_color as Color)
+      style.backgroundColor = color2css(bg_color)
     }
     if (column.align != "left") {
       style.textAlign = column.align
@@ -904,7 +938,7 @@ export class VirtualColumn extends Model {
   declare properties: VirtualColumn.Props
 
   static {
-    this.define<VirtualColumn.Props>(({Bool, Str, NonNegative, Int, Nullable, Or, Ref}) => ({
+    this.define<VirtualColumn.Props>(({Bool, Int, NonNegative, Nullable, Or, Ref, Str}) => ({
       field:            [ Str ],
       title:            [ Nullable(Str), null ],
       width:            [ Nullable(NonNegative(Int)), null ],
@@ -950,7 +984,7 @@ export class VirtualTable extends Widget {
   static {
     this.prototype.default_view = VirtualTableView
 
-    this.define<VirtualTable.Props>(({Bool, Int, Str, List, Ref, Or, Enum, Positive, NonNegative, Nullable}) => ({
+    this.define<VirtualTable.Props>(({Bool, Enum, Int, List, NonNegative, Nullable, Or, Positive, Ref, Str}) => ({
       source:              [ Ref(ColumnarDataSource), () => ColumnDataSource.create() ],
       view:                [ Ref(IndexedSubset), () => IndexedSubset.create() ],
       columns:             [ List(Ref(VirtualColumn)), [] ],

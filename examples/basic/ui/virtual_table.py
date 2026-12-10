@@ -4,13 +4,14 @@ Only rows in the table's viewport are rendered, so scrolling, sorting,
 filtering and selecting stay fast regardless of the number of rows. Pick
 a region to filter rows, click a column title to sort, use the checkboxes,
 Space or Enter to select rows, and double click a cell (or press F2) to
-edit it.
+edit it. Region, quantity and change cells are colored with color mappers.
 
 .. bokeh-example-metadata::
     :title: Virtual table
     :keywords: table, virtual, rows, selection, sorting, filtering, editing
     :apis: bokeh.models.ColumnDataSource, bokeh.models.CustomJS, bokeh.models.GroupFilter, bokeh.models.IndexedSubset,
-        bokeh.models.Select, bokeh.models.VirtualColumn, bokeh.models.VirtualTable
+        bokeh.models.LinearColorMapper, bokeh.models.Select, bokeh.models.VirtualColumn, bokeh.models.VirtualTable,
+        bokeh.transform.factor_cmap, bokeh.transform.linear_cmap, bokeh.transform.transform
 '''
 
 import numpy as np
@@ -21,11 +22,14 @@ from bokeh.models import (
     CustomJS,
     GroupFilter,
     IndexedSubset,
+    LinearColorMapper,
     Select,
     VirtualColumn,
     VirtualTable,
 )
 from bokeh.models.dom import HTML
+from bokeh.palettes import Blues9, Category10_5
+from bokeh.transform import factor_cmap, linear_cmap, transform
 
 N = 100_000
 
@@ -47,9 +51,12 @@ source = ColumnDataSource(data=dict(
     price=price,
     total=(price*quantity).round(2),
     change=change,
-    change_color=np.where(change < 0, "firebrick", "seagreen").tolist(),
     shipped=(rng.random(size=N) < 0.7).tolist(),
 ))
+
+# no low and high, so the range comes from all quantities
+quantity_cmap = transform("quantity", LinearColorMapper(palette=Blues9[4:][::-1]))
+change_cmap = linear_cmap("change", ["firebrick", "dimgray", "seagreen"], low=-2, high=2)
 
 region = GroupFilter(field_name="region", group="All", all_value="All")
 
@@ -59,12 +66,12 @@ table = VirtualTable(
     columns=[
         VirtualColumn(field="order", title="Order", width=110, editable=False),
         VirtualColumn(field="date", title="Date", width=100, format="%b %d, %Y", formatter="datetime", editable=False),
-        VirtualColumn(field="region", title="Region"),
+        VirtualColumn(field="region", title="Region", text_color=factor_cmap("region", Category10_5, regions)),
         VirtualColumn(field="product", title="Product"),
-        VirtualColumn(field="quantity", title="Qty", width=60, align="right"),
+        VirtualColumn(field="quantity", title="Qty", width=60, align="right", background_color=quantity_cmap),
         VirtualColumn(field="price", title="Price", width=80, align="right", format="$0,0.00"),
         VirtualColumn(field="total", title="Total", width=100, align="right", format="$0,0.00"),
-        VirtualColumn(field="change", title="Change", width=90, align="right", format="%+.2f%%", formatter="printf", text_color="change_color"),
+        VirtualColumn(field="change", title="Change", width=90, align="right", format="%+.2f%%", formatter="printf", text_color=change_cmap),
         VirtualColumn(field="shipped", title="Shipped", width=80, align="center"),
     ],
     selectable="checkbox",

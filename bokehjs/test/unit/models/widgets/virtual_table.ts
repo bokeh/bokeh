@@ -8,6 +8,8 @@ import {IndexedSubset} from "@bokehjs/models/sources/indexed_subset"
 import {IndexFilter} from "@bokehjs/models/filters/index_filter"
 import {GroupFilter} from "@bokehjs/models/filters/group_filter"
 import {CustomJSHover} from "@bokehjs/models/tools/inspectors/customjs_hover"
+import {LinearColorMapper} from "@bokehjs/models/mappers/linear_color_mapper"
+import {CategoricalColorMapper} from "@bokehjs/models/mappers/categorical_color_mapper"
 import {range} from "@bokehjs/core/util/array"
 import {defer} from "@bokehjs/core/util/defer"
 
@@ -605,11 +607,55 @@ describe("VirtualTable", () => {
     })
   })
 
-  it("should support per-row text colors", async () => {
-    const source = ColumnDataSource.create({data: {name: ["a", "b"], color: ["red", "blue"]}})
-    const columns = [VirtualColumn.create({field: "name", text_color: {field: "color"}})]
-    const view = await render(VirtualTable.create({source, columns, width: 300, height: 200}))
-    const colors = rows(view).map((row) => row.querySelector<HTMLElement>(".bk-cell")!.style.color)
-    expect(colors).to.be.equal(["red", "blue"])
+  describe("should support per-row colors", () => {
+
+    function text_colors(view: VirtualTableView): string[] {
+      return rows(view).map((row) => row.querySelector<HTMLElement>(".bk-cell")!.style.color)
+    }
+
+    function background_colors(view: VirtualTableView): string[] {
+      return rows(view).map((row) => row.querySelector<HTMLElement>(".bk-cell")!.style.backgroundColor)
+    }
+
+    it("from a field", async () => {
+      const source = ColumnDataSource.create({data: {name: ["a", "b", "c"], color: ["red", null, "blue"]}})
+      const columns = [VirtualColumn.create({field: "name", text_color: {field: "color"}})]
+      const view = await render(VirtualTable.create({source, columns, width: 300, height: 200}))
+      expect(text_colors(view)).to.be.equal(["red", "", "blue"])
+    })
+
+    it("with a linear color mapper without low and high", async () => {
+      const source = ColumnDataSource.create({data: {value: [0, 5, 10]}})
+      const mapper = LinearColorMapper.create({palette: ["#ff0000", "#00ff00", "#0000ff"]})
+      const columns = [VirtualColumn.create({field: "value", text_color: {field: "value", transform: mapper}})]
+      const view = await render(VirtualTable.create({source, columns, width: 300, height: 200}))
+      expect(text_colors(view)).to.be.equal(["rgb(255, 0, 0)", "rgb(0, 255, 0)", "rgb(0, 0, 255)"])
+
+      source.stream({value: [20]})
+      await defer()
+      expect(text_colors(view)).to.be.equal(["rgb(255, 0, 0)", "rgb(255, 0, 0)", "rgb(0, 255, 0)", "rgb(0, 0, 255)"])
+
+      mapper.palette = ["#000000", "#ffffff"]
+      await defer()
+      expect(text_colors(view)).to.be.equal(["rgb(0, 0, 0)", "rgb(0, 0, 0)", "rgb(255, 255, 255)", "rgb(255, 255, 255)"])
+    })
+
+    it("with a categorical color mapper", async () => {
+      const source = ColumnDataSource.create({data: {kind: ["x", "y", "z"]}})
+      const mapper = CategoricalColorMapper.create({factors: ["x", "y"], palette: ["#ff0000", "#0000ff"], nan_color: "#808080"})
+      const columns = [VirtualColumn.create({field: "kind", background_color: {field: "kind", transform: mapper}})]
+      const view = await render(VirtualTable.create({source, columns, width: 300, height: 200}))
+      expect(background_colors(view)).to.be.equal(["rgb(255, 0, 0)", "rgb(0, 0, 255)", "rgb(128, 128, 128)"])
+    })
+
+    it("when the column's color changes", async () => {
+      const source = ColumnDataSource.create({data: {name: ["a", "b"], color: ["red", "blue"]}})
+      const column = VirtualColumn.create({field: "name", text_color: "green"})
+      const view = await render(VirtualTable.create({source, columns: [column], width: 300, height: 200}))
+      expect(text_colors(view)).to.be.equal(["green", "green"])
+      column.text_color = {field: "color"}
+      await defer()
+      expect(text_colors(view)).to.be.equal(["red", "blue"])
+    })
   })
 })

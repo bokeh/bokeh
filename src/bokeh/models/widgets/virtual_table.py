@@ -83,12 +83,20 @@ class VirtualColumn(Model):
 
     text_color = ColorSpec(default=None, help="""
     The color of the text of this column's cells. A field name can be used to
-    give each row its own color.
+    give each row its own color, also with a color mapper, e.g.
+    ``linear_cmap("price", "Viridis256", low=0, high=100)``.
+
+    Color mappers without ``low`` and ``high`` map values of all rows of the
+    data source, also of those that are filtered out.
     """)
 
     background_color = ColorSpec(default=None, help="""
     The background color of this column's cells. A field name can be used to
-    give each row its own color.
+    give each row its own color, also with a color mapper, e.g.
+    ``factor_cmap("region", "Category10_5", regions)``.
+
+    Color mappers without ``low`` and ``high`` map values of all rows of the
+    data source, also of those that are filtered out.
     """)
 
     format = Nullable(String, help="""
