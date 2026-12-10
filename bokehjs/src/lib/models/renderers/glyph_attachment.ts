@@ -1,5 +1,6 @@
 import {Model} from "../../model"
 import {DOMComponentView} from "core/dom_view"
+import type {RenderLevel} from "core/enums"
 import type {Context2d} from "core/util/canvas"
 import type {Indices} from "core/types"
 import type {GlyphView} from "../glyphs/glyph"
@@ -24,6 +25,11 @@ export abstract class GlyphAttachmentView extends DOMComponentView {
 
   get canvas() {
     return this.parent.canvas
+  }
+
+  /** Render level override for this attachment, or `null` to paint with its host renderer. */
+  get paint_level(): RenderLevel | null {
+    return null
   }
 
   request_paint(): void {

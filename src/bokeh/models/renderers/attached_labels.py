@@ -12,6 +12,7 @@ from typing import Any
 from ...core import enums
 from ...core.enums import (
     Anchor,
+    RenderLevel,
     TextOrientation,
     enumeration,
 )
@@ -142,6 +143,13 @@ class AttachedLabels(RowAttachment, TextProps):
     background_fill_alpha = Percent(default=1, help="Opacity of the label background.")
 
     padding = NonNegative(Float, default=3, help="Padding around the text, in pixels.")
+
+    level = Nullable(Enum(RenderLevel), default=None, help="""
+    Render level at which to paint these labels, or ``None`` to paint with
+    the host renderer. Set to a higher level such as ``"annotation"`` or
+    ``"overlay"`` to paint labels above later glyph renderers while
+    preserving host ownership, visibility, filtering, and selection state.
+    """)
 
     _text_font_size = Override(default="10pt")
     _text_align = Override(default="center")
