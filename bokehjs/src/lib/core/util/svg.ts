@@ -1129,6 +1129,10 @@ export class SVGRenderingContext2D implements BaseCanvasRenderingContext2D {
     if (!isFinite(x + y)) {
       return
     }
+    const {strokeStyle, globalAlpha} = this
+    if (globalAlpha == 0 || (isString(strokeStyle) && css4_parse(strokeStyle)?.[3] == 0)) {
+      return
+    }
     this.__applyText(text, x, y, "stroke")
   }
 

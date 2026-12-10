@@ -66,6 +66,29 @@ describe("SVGRenderingContext2d", () => {
     expect_element(svg).to.have.equal_attributes(expected)
   })
 
+  it("should omit invisible text strokes from SVG", () => {
+    const ctx = new SVGRenderingContext2D({width: 50, height: 50})
+    ctx.fillText("TEST", 0, 16)
+
+    ctx.strokeStyle = "rgba(0, 0, 0, 0)"
+    ctx.strokeText("TEST", 0, 16)
+    ctx.strokeStyle = "transparent"
+    ctx.strokeText("TEST", 0, 16)
+    ctx.strokeStyle = "#123456"
+    ctx.globalAlpha = 0
+    ctx.strokeText("TEST", 0, 16)
+
+    const text = () => [...ctx.get_svg().querySelectorAll("text")]
+    expect(text().length).to.be.equal(1)
+    expect(text()[0].textContent).to.be.equal("TEST")
+
+    ctx.globalAlpha = 0.5
+    ctx.strokeText("TEST", 0, 16)
+    expect(text().length).to.be.equal(2)
+    expect(text()[1].getAttribute("stroke")).to.be.equal("#123456")
+    expect(text()[1].getAttribute("stroke-opacity")).to.be.equal("0.5")
+  })
+
   it("should stroke text correctly", async () => {
     const test = (ctx: AnyContext2D) => {
       ctx.font = "16px serif"
