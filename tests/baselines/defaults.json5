@@ -3001,6 +3001,7 @@
       type: "symbol",
       name: "unset",
     },
+    all_value: null,
   },
   IndexFilter: {
     __extends__: "Filter",

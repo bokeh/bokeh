@@ -160,6 +160,23 @@ class GroupFilter(Filter):
     record's shape and values.
     """)
 
+    all_value = AnyRef(default=None, help="""
+    A value of ``group`` that matches all records, if not ``None``.
+
+    This allows to select all records with the same widget that selects
+    a group, e.g.:
+
+    .. code-block:: python
+
+        group_filter = GroupFilter(field_name="region", group="All", all_value="All")
+        select = Select(value="All", options=["All", "North", "South"])
+        select.js_link("value", group_filter, "group")
+
+    Use a value that doesn't occur in the field, because records with that
+    value can't be selected on their own. ``None`` can't be used, because
+    it means that no value of ``group`` matches all records.
+    """)
+
     def __init__(self, *args, **kwargs) -> None:
         if len(args) == 2 and "field_name" not in kwargs and "group" not in kwargs:
             kwargs["field_name"] = args[0]

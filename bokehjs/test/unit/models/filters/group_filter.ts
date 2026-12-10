@@ -42,6 +42,19 @@ describe("GroupFilter", () => {
       })
     }
 
+    it("returns all indices when group is all_value", () => {
+      const group_filter = GroupFilter.create({field_name: "x", group: "all", all_value: "all"})
+      expect([...group_filter.compute_indices(cds)]).to.be.equal([0, 1, 2, 3, 4])
+      group_filter.group = "b"
+      expect([...group_filter.compute_indices(cds)]).to.be.equal([2, 3, 4])
+    })
+
+    it("doesn't match all indices when all_value is null", () => {
+      const source = ColumnDataSource.create({data: {x: ["a", null, "b"]}})
+      const group_filter = GroupFilter.create({field_name: "x", group: null})
+      expect([...group_filter.compute_indices(source)]).to.be.equal([1])
+    })
+
     it("returns null when field_name is not in the data source", () => {
       const group_filter = GroupFilter.create({field_name: "z", group: "c"})
       expect([...group_filter.compute_indices(cds)]).to.be.equal([0, 1, 2, 3, 4])

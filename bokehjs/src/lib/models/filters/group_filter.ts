@@ -12,6 +12,7 @@ export namespace GroupFilter {
   export type Props = Filter.Props & {
     field_name: p.Property<string>
     group: p.Property<unknown>
+    all_value: p.Property<unknown>
   }
 }
 
@@ -24,12 +25,17 @@ export class GroupFilter extends Filter {
     this.define<GroupFilter.Props>(({Str, Unknown}) => ({
       field_name: [ Str ],
       group:       [ Unknown ],
+      all_value:   [ Unknown, null ],
     }))
   }
 
   compute_indices(source: IndexedDataSource): Indices {
-    const field = source.get_field(this.field_name)
     const size = source.get_length() ?? 1
+    const cmp = new FieldValueComparator()
+    if (this.all_value != null && cmp.eq(this.group, this.all_value)) {
+      return Indices.all_set(size)
+    }
+    const field = source.get_field(this.field_name)
     if (field == null) {
       logger.warn(`${this}: group field '${this.field_name}' not found in the data source`)
       switch (source.missing_group_field_policy) {
@@ -40,7 +46,6 @@ export class GroupFilter extends Filter {
       }
     } else {
       const indices = new Indices(size, 0)
-      const cmp = new FieldValueComparator()
       for (let i = 0; i < indices.size; i++) {
         if (cmp.eq(get_array_item(field, i), this.group)) {
           indices.set(i)
