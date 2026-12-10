@@ -90,7 +90,7 @@ class CodeRunner:
                 A sequence of string arguments to make available as ``sys.argv``
                 when the code executes
 
-            package (bool) :
+            package (ModuleType | None) :
                 An optional package module to configure
 
             optimize (int) :
