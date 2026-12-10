@@ -1,4 +1,4 @@
-@import "./_mixins.less";
+@import "../_mixins.less";
 
 // Sizes are large enough for touch input.
 .bk-calendar {
@@ -202,75 +202,4 @@
   .bk-day[aria-disabled="true"] > .bk-markers > & {
     opacity: 0.5;
   }
-}
-
-.bk-time {
-  display: inline-flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  padding: 8px;
-
-  font-size: var(--font-size);
-  color: var(--inherit-color);
-}
-
-.bk-separator {
-  font-size: 1.2em;
-  font-weight: bold;
-}
-
-.bk-meridiem {
-  // as tall as fields
-  align-self: stretch;
-  min-width: 44px;
-  border: var(--border);
-  border-radius: var(--border-radius);
-  background-color: transparent;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-
-  &:hover:not(:disabled) {
-    background-color: var(--surface-background-color);
-  }
-}
-
-// Controls of a picker, e.g. a calendar and time editors.
-.bk-picker {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: stretch;
-}
-
-.bk-time-row {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: center;
-  border-top: var(--border);
-}
-
-.bk-time-label {
-  // the same width in all rows, so that their fields are aligned
-  width: 3em;
-  text-align: right;
-  color: var(--placeholder-color);
-}
-
-// A drop-down pane with picker's controls, as wide as its contents.
-.bk-pane {
-  min-width: 0;
-  width: max-content;
-  cursor: default;
-}
-
-// Picker's controls shown below the input.
-.bk-inline {
-  margin-top: 4px;
-  width: max-content;
-  border: var(--border);
-  border-radius: var(--border-radius);
-  background-color: var(--background-color);
 }
