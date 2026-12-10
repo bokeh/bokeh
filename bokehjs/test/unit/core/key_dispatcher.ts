@@ -7,6 +7,14 @@ import {CommandRegistry} from "@bokehjs/core/commands"
 import {Int} from "@bokehjs/core/kinds"
 import {Document} from "@bokehjs/document"
 import {div, input} from "@bokehjs/core/dom"
+import {display} from "#framework/layouts"
+import {XYPlot} from "@bokehjs/models/plots/xy_plot"
+import {Range1d} from "@bokehjs/models/ranges/range1d"
+import {Row} from "@bokehjs/models/layouts/row"
+import {Div} from "@bokehjs/models/widgets/div"
+import {KeyBinding} from "@bokehjs/models/ui/key_binding"
+import {CustomJS} from "@bokehjs/models/callbacks/customjs"
+import {mount} from "@bokehjs/embed/mount"
 
 describe("core/key_dispatcher module", () => {
   describe("is_editable() function", () => {
@@ -322,6 +330,90 @@ describe("core/key_dispatcher module", () => {
       const x = press(el, "x")
       expect(calls).to.be.equal([])
       expect(x.keydown.defaultPrevented).to.be.false
+    })
+  })
+
+  describe("with mounted documents", () => {
+    function press(target: EventTarget, key: string, init: KeyboardEventInit = {}): KeyboardEvent {
+      const keydown = new KeyboardEvent("keydown", {key, bubbles: true, composed: true, cancelable: true, ...init})
+      target.dispatchEvent(keydown)
+      target.dispatchEvent(new KeyboardEvent("keyup", {key, bubbles: true, composed: true, cancelable: true, ...init}))
+      return keydown
+    }
+
+    function plot(attrs: Partial<XYPlot.Attrs> = {}): XYPlot {
+      return XYPlot.create({
+        x_range: Range1d.create({start: 0, end: 10}),
+        y_range: Range1d.create({start: 0, end: 10}),
+        width: 200,
+        height: 200,
+        ...attrs,
+      })
+    }
+
+    it("should execute document's key bindings anywhere on the page with the document as the object", async () => {
+      const objects: unknown[] = []
+      const p = plot()
+      const text = Div.create({text: "text"})
+      const doc = new Document({roots: [Row.create({children: [p, text]})]})
+      doc.config.key_bindings = [KeyBinding.create({keys: "Ctrl+x", action: (obj) => { objects.push(obj) }})]
+      const {views: [view]} = await display(doc)
+
+      const plot_view = view.owner.get_one(p)
+      const text_view = view.owner.get_one(text)
+
+      press(plot_view.canvas_view.events_el, "x", {ctrlKey: true})
+      press(text_view.shadow_el, "x", {ctrlKey: true})
+      press(document.body, "x", {ctrlKey: true})
+
+      expect(objects).to.be.equal([doc, doc, doc])
+    })
+
+    it("should prefer plot's key bindings over document's key bindings", async () => {
+      const calls: string[] = []
+      const p = plot({key_bindings: [KeyBinding.create({keys: "Ctrl+x", action: () => { calls.push("plot") }})]})
+      const doc = new Document({roots: [p]})
+      doc.config.key_bindings = [KeyBinding.create({keys: "Ctrl+x", action: () => { calls.push("document") }})]
+      const {views: [view]} = await display(doc)
+
+      const plot_view = view.owner.get_one(p)
+      press(plot_view.canvas_view.events_el, "x", {ctrlKey: true})
+      press(document.body, "x", {ctrlKey: true})
+
+      expect(calls).to.be.equal(["plot", "document"])
+    })
+
+    it("should support key bindings added after the document was mounted", async () => {
+      const calls: string[] = []
+      const doc = new Document({roots: [plot()]})
+      await display(doc)
+
+      const when = CustomJS.create({code: "export default () => true"})
+      const binding = KeyBinding.create({keys: "Ctrl+x", when, action: () => { calls.push("added") }})
+      doc.config.key_bindings = [binding]
+      await binding.compile()
+
+      press(document.body, "x", {ctrlKey: true})
+      expect(calls).to.be.equal(["added"])
+    })
+
+    it("should stop executing document's key bindings after the document was unmounted", async () => {
+      const calls: string[] = []
+      const doc = new Document({roots: [plot()]})
+      doc.config.key_bindings = [KeyBinding.create({keys: "Ctrl+x", action: () => { calls.push("document") }})]
+      const el = div()
+      document.body.append(el)
+      try {
+        const mounted = mount(doc, el)
+        await mounted.ready
+        press(document.body, "x", {ctrlKey: true})
+        await mounted.dispose()
+        const keydown = press(document.body, "x", {ctrlKey: true})
+        expect(calls).to.be.equal(["document"])
+        expect(keydown.defaultPrevented).to.be.false
+      } finally {
+        el.remove()
+      }
     })
   })
 })
