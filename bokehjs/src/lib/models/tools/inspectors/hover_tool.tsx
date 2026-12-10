@@ -25,6 +25,7 @@ import {DOMElement} from "../../dom/dom_element"
 import {PlaceholderView} from "../../dom/placeholder"
 import {TemplateView} from "../../dom/template"
 import type {GlyphView} from "../../glyphs/glyph"
+import {BezierView} from "../../glyphs/bezier"
 import {HAreaView} from "../../glyphs/harea"
 import {HAreaStepView} from "../../glyphs/harea_step"
 import {ImageBaseView} from "../../glyphs/image_base"
@@ -489,7 +490,7 @@ export class HoverToolView extends InspectToolView {
     } else {
       for (const i of subset_indices.indices) {
         // multiglyphs set additional indices, e.g. multiline_indices for different tooltips
-        if (glyph instanceof MultiLineView && subset_indices.multiline_indices.size != 0) {
+        if (glyph instanceof MultiLineView && subset_indices.multiline_indices.has(i)) {
           const {line_policy} = this.model
           for (const j of subset_indices.multiline_indices.get(i) ?? []) {
             const [[snap_x, snap_y], [snap_sx, snap_sy], jj] = (() => {
@@ -534,7 +535,7 @@ export class HoverToolView extends InspectToolView {
 
           const {point_policy, anchor} = this.model
           const [snap_sx, snap_sy] = (function() {
-            if (point_policy == "snap_to_data") {
+            if (point_policy == "snap_to_data" && !(glyph instanceof MultiLineView || glyph instanceof BezierView)) {
               const pt = glyph.get_anchor_point(anchor, i, [sx, sy])
               if (pt != null) {
                 return [pt.x, pt.y]

@@ -1,5 +1,6 @@
 import {Model} from "../../model"
 import {DOMComponentView} from "core/dom_view"
+import type {Geometry} from "core/geometry"
 import type {Context2d} from "core/util/canvas"
 import type {Indices} from "core/types"
 import type {GlyphView} from "../glyphs/glyph"
@@ -46,6 +47,20 @@ export abstract class GlyphAttachmentView extends DOMComponentView {
   finish_paint(): void {}
 
   paint_export_overlay(_ctx: Context2d): void {}
+
+  /** Reset retained hit-test state before a host pass collects geometry. */
+  begin_hit_pass(): void {}
+
+  /** Finish collecting retained hit-test geometry from one host pass. */
+  end_hit_pass(): void {}
+
+  /** Clear any retained hit-test geometry. */
+  clear_hits(): void {}
+
+  /** Hit-test retained attachment geometry against `geometry`, returning subset indices. */
+  hit_test(_geometry: Geometry): number[] | null {
+    return null
+  }
 
   /**
    * Prepare clipping and painting for one pass of the mapped glyph.
