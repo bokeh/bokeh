@@ -1059,7 +1059,7 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
       }
       return (async () => {
         await this.build_tool_views()
-        await this._update_renderers()
+        await this.refresh_tool_overlays()
       })()
     }, {signals: (model) => model instanceof ToolProxy ? [model.properties.tools.change] : []})
 
