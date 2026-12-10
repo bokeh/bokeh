@@ -134,6 +134,12 @@ New features
 * Added ``figure.quiver()`` for plotting vector fields from positions and
   vector components (:bokeh-issue:`15522`).
 
+* Added ``PolarPlot`` and ``polar_figure`` for native polar plotting with
+  plot-owned radial and angular ranges, ``PolarMapping`` configuration, polar
+  guides, scatter markers, and local view navigation. The polar plotting API
+  exposes supported glyph methods while preserving range property callbacks,
+  linking, and serialization. See :ref:`ug_topics_polar` for supported interactions.
+
 Removals
 --------
 
@@ -309,6 +315,7 @@ API changes
   an x-axis is expected. For example, replace the broadcast
   ``plot.axis.visible = False`` with ``plot.axes.visible = False``, and replace
   ``plot.xaxis[0]`` with ``plot.xaxis``.
+
 
 * Generic property base classes and ``Value`` now default their type parameter
   to ``Any`` when it is omitted. Explicit type arguments and constructor

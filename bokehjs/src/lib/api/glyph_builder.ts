@@ -13,7 +13,7 @@ import {isNumber, isString, isArray, isPlainObject} from "../core/util/types"
 import {enumerate} from "core/util/iterator"
 import * as nd from "../core/util/ndarray"
 import type {Glyph, Renderer} from "./models"
-import {ColumnDataSource, ColumnarDataSource, IndexedDataSource, GlyphRenderer} from "./models"
+import {ColumnDataSource, ColumnarDataSource, IndexedDataSource, GlyphRenderer, CoordinateMapping} from "./models"
 import {Legend} from "../models/annotations/legend"
 import {HoverTool} from "../models/tools/inspectors/hover_tool"
 import {LegendItem} from "../models/annotations/legend_item"
@@ -27,6 +27,7 @@ export abstract class GlyphBuilder {
   abstract readonly toolbar: Plot["toolbar"]
   abstract add_layout: Plot["add_layout"]
   abstract add_renderers(...renderers: Renderer[]): void
+  abstract glyph_error(glyph: Glyph, coordinates?: CoordinateMapping | null): string | null
 
   abstract _first<T extends HasProps>(items: Many<T>, description: string, plural_accessor: string): T
 
@@ -235,6 +236,7 @@ export abstract class GlyphBuilder {
     }
 
     attrs = {...attrs, ...overrides}
+
     const source = (() => {
       const {source} = attrs
       if (source == null) {
@@ -301,12 +303,6 @@ export abstract class GlyphBuilder {
       attrs[to] = attrs[from]
     }
 
-    if (source instanceof ColumnarDataSource) {
-      source.data = data
-    } else if (data_dict.size != 0) {
-      throw new Error("literal arrays require a ColumnDataSource, use fields with an indexed source")
-    }
-
     const _make_glyph = (cls: HasPropsFactory<Glyph>, attrs: Attrs, extra_attrs: Attrs) => {
       return cls.create({...attrs, ...extra_attrs})
     }
@@ -316,6 +312,17 @@ export abstract class GlyphBuilder {
     const sglyph = !is_empty(sglyph_ca) ? _make_glyph(cls, attrs, sglyph_ca) : "auto"
     const hglyph = !is_empty(hglyph_ca) ? _make_glyph(cls, attrs, hglyph_ca) : undefined
     const mglyph = !is_empty(mglyph_ca) ? _make_glyph(cls, attrs, mglyph_ca) : "auto"
+
+    const problem = this.glyph_error(glyph, coordinates instanceof CoordinateMapping ? coordinates : null)
+    if (problem != null) {
+      throw new Error(problem)
+    }
+
+    if (source instanceof ColumnarDataSource) {
+      source.data = data
+    } else if (data_dict.size != 0) {
+      throw new Error("literal arrays require a ColumnDataSource, use fields with an indexed source")
+    }
 
     const glyph_renderer = GlyphRenderer.create({
       data_source:        source,
@@ -419,4 +426,4 @@ export abstract class GlyphBuilder {
   }
 }
 
-export type GlyphBuilderAPI = Omit<GlyphBuilder, "panels" | "toolbar" | "add_layout" | "add_renderers" | "_first">
+export type GlyphBuilderAPI = Omit<GlyphBuilder, "panels" | "toolbar" | "add_layout" | "add_renderers" | "_first" | "glyph_error">

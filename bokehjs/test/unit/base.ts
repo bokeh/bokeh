@@ -298,6 +298,7 @@ describe("default model resolver", () => {
       "PlotMapping",
       "PointDrawTool",
       "PolarAxis",
+      "PolarFigure",
       "PolarGrid",
       "PolarMapping",
       "PolarPlot",

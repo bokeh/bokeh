@@ -850,21 +850,30 @@ class PolarPlot(Plot):
     Finite, increasing radial limits. The lower limit must be nonnegative.
     """)
 
-    angular_range = Instance(Range1d, default=InstanceDefault(Range1d, start=0, end=360), help="""
-    Increasing angular limits in the mapping's angle units, spanning at most one revolution.
+    angular_range = Either(Instance(Range1d), Instance(FactorRange), default=InstanceDefault(Range1d, start=0, end=360), help="""
+    Increasing angular limits in the mapping's angle units, spanning at most one revolution,
+    or a flat FactorRange covering a full circle.
     """)
 
     @error(INVALID_PROPERTY_VALUE)
     def _check_polar_ranges(self) -> str | None:
         r, a = self.radial_range, self.angular_range
-        values = (r.start, r.end, a.start, a.end)
+        if isinstance(a, FactorRange):
+            if not a.factors or not all(isinstance(factor, str) for factor in a.factors):
+                return f"PolarPlot angular factors must be nonempty and flat [{self}]"
+            values = (r.start, r.end)
+        else:
+            values = (r.start, r.end, a.start, a.end)
         if not all(isinstance(value, Real) for value in values):
             return f"PolarPlot range limits must be numeric [{self}]"
         if not all(isfinite(value) for value in values):
             return f"PolarPlot range limits must be finite [{self}]"
-        r0, r1, a0, a1 = values
+        r0, r1 = r.start, r.end
         if r0 < 0 or r1 <= r0:
             return f"PolarPlot radial limits must be nonnegative and increasing [{self}]"
+        if isinstance(a, FactorRange):
+            return None
+        a0, a1 = a.start, a.end
         period = dict(deg=360, rad=2*pi, grad=400, turn=1)[self.coordinate_system.angle_units]
         if not 0 < a1 - a0 <= period*(1 + 1e-10):
             return (f"PolarPlot angular limits must increase and span at most one revolution in angle_units. "

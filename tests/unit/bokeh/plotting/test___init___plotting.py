@@ -35,6 +35,7 @@ ALL = (
     'GMap',
     'gridplot',
     'markers',
+    'polar_figure',
     'row',
     'Row',
     'save',

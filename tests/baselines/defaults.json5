@@ -8588,6 +8588,9 @@
   Figure: {
     __extends__: "XYPlot",
   },
+  PolarFigure: {
+    __extends__: "PolarPlot",
+  },
   GMap: {
     __extends__: "GMapPlot",
   },

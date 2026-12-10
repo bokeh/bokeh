@@ -3,6 +3,8 @@ import {PlotMapping} from "./plot_mapping"
 import {CoordinateTransform} from "./coordinate_transform"
 import {Range1d} from "../ranges/range1d"
 import {LinearScale} from "../scales/linear_scale"
+import {CategoricalScale} from "../scales/categorical_scale"
+import {FactorRange} from "../ranges/factor_range"
 import type {CoordinateFrame} from "./coordinate_mapping"
 import type {Arrayable, FloatArray} from "core/types"
 import {ScreenArray} from "core/types"
@@ -15,7 +17,7 @@ const {abs, atan2, cos, hypot, max, min, PI, sin} = Math
 
 export type PolarSource = {
   readonly radial_range: Range1d
-  readonly angular_range: Range1d
+  readonly angular_range: Range1d | FactorRange
 }
 
 export type PolarViewport = {x: number, y: number, scale: number}
@@ -38,7 +40,7 @@ export class PolarCoordinateTransform extends CoordinateTransform {
         source_range: source.radial_range,
         target_range: Range1d.create({start: 0, end: 1}),
       }),
-      LinearScale.create({
+      (source.angular_range instanceof FactorRange ? CategoricalScale : LinearScale).create({
         source_range: source.angular_range,
         target_range: Range1d.create({start: 0, end: 1}),
       }),
@@ -64,7 +66,8 @@ export class PolarCoordinateTransform extends CoordinateTransform {
   }
 
   get full_circle(): boolean {
-    return abs(this.source.angular_range.span - this.period) < 1e-10*this.period
+    const range = this.source.angular_range
+    return range instanceof FactorRange || abs(range.span - this.period) < 1e-10*this.period
   }
 
   get is_valid(): boolean {
@@ -72,7 +75,8 @@ export class PolarCoordinateTransform extends CoordinateTransform {
     const {zero_angle} = this.mapping
     return (!isNumber(zero_angle) || isFinite(zero_angle)) &&
       [r.start, r.end, a.start, a.end].every(isFinite) && r.start >= 0 && r.end > r.start &&
-      a.end > a.start && a.span <= this.period*(1 + 1e-10)
+      (a instanceof FactorRange ? a.factors.length > 0 && a.mapper.levels == 1 && a.end > a.start
+        : a.end > a.start && a.span <= this.period*(1 + 1e-10))
   }
 
   private _reported_invalid = false
@@ -80,7 +84,7 @@ export class PolarCoordinateTransform extends CoordinateTransform {
   validate(): boolean {
     const valid = this.is_valid
     if (!valid && !this._reported_invalid) {
-      logger.warn("Skipping invalid PolarMapping: use a finite zero_angle, finite increasing nonnegative radial limits and angular limits spanning at most one revolution in angle_units")
+      logger.warn("Skipping invalid PolarMapping: use a finite zero_angle, finite increasing nonnegative radial limits and either numeric angular limits spanning at most one revolution or nonempty flat angular factors")
     }
     this._reported_invalid = !valid
     return valid
@@ -88,13 +92,16 @@ export class PolarCoordinateTransform extends CoordinateTransform {
 
   angle(theta: number): number {
     const {zero_angle, angle_units} = this.mapping
-    const offset = isNumber(zero_angle) ? compute_angle(this.normalize(zero_angle, 0), angle_units)
+    const offset = isNumber(zero_angle) ? compute_angle(((zero_angle%this.period) + this.period)%this.period, angle_units)
       : cardinal_angles[zero_angle]
-    return offset + compute_angle(theta, this.mapping.angle_units, this.mapping.direction)
+    const range = this.source.angular_range
+    const angle = range instanceof FactorRange ? (theta - range.start)/(range.end - range.start)*this.period : theta
+    return offset + compute_angle(angle, this.mapping.angle_units, this.mapping.direction)
   }
 
   normalize(theta: number, start: number = this.source.angular_range.start): number {
-    const {period} = this
+    const range = this.source.angular_range
+    const period = range instanceof FactorRange ? range.end - range.start : this.period
     return start + ((theta - start)%period + period)%period
   }
 
@@ -107,17 +114,18 @@ export class PolarCoordinateTransform extends CoordinateTransform {
   private _mapper(): (r: number, theta: number) => [number, number] {
     const {radial_range, angular_range} = this.source
     const {start, end} = angular_range
-    const {period, full_circle, radius} = this
+    const {full_circle, radius} = this
+    const period = angular_range instanceof FactorRange ? end - start : this.period
     const [cx, cy] = this.center
-    const offset = this.angle(0)
-    const coefficient = compute_angle(1, this.mapping.angle_units, this.mapping.direction)
+    const offset = this.angle(start)
+    const coefficient = compute_angle(angular_range instanceof FactorRange ? this.period/period : 1, this.mapping.angle_units, this.mapping.direction)
     return (r, theta) => {
       const a = start + ((theta - start)%period + period)%period
       if (!isFinite(r) || !isFinite(theta) || r < radial_range.start || r > radial_range.end || (!full_circle && a > end)) {
         return [NaN, NaN]
       }
       const rho = this.x_scale.compute(r)*radius
-      const phi = offset + a*coefficient
+      const phi = offset + (a - start)*coefficient
       return [cx + rho*cos(phi), cy + rho*sin(phi)]
     }
   }
@@ -135,7 +143,9 @@ export class PolarCoordinateTransform extends CoordinateTransform {
     const dy = sy - cy
     const rho = hypot(dx, dy)
     const r = this.x_scale.invert(rho/this.radius)
-    const theta = rho == 0 ? NaN : this.normalize(invert_angle(atan2(dy, dx) - this.angle(0), this.mapping.angle_units, this.mapping.direction))
+    const range = this.source.angular_range
+    const value = invert_angle(atan2(dy, dx) - this.angle(range.start), this.mapping.angle_units, this.mapping.direction)
+    const theta = rho == 0 ? NaN : this.normalize(range instanceof FactorRange ? range.start + value/this.period*(range.end - range.start) : range.start + value)
     return [r, theta]
   }
 

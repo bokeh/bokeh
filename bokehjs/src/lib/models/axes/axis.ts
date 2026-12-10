@@ -60,7 +60,7 @@ export async function init_label_overrides(parent: GuideRendererView, views: Lab
   }
 }
 
-export function apply_label_overrides(ticks: number[], labels: GraphicsBox[], views: LabelViews): void {
+export function apply_label_overrides(ticks: string[] | number[], labels: GraphicsBox[], views: LabelViews): void {
   const visited = new Set()
   for (let i = 0, n = ticks.length; i < n; i++) {
     const override = views.get(ticks[i])

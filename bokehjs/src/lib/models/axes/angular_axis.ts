@@ -1,4 +1,5 @@
 import type {PolarCoordinateTransform} from "../coordinates/polar_mapping"
+import {FactorRange} from "../ranges/factor_range"
 import {PolarAxis, PolarAxisView} from "./polar_axis"
 import type * as p from "core/properties"
 
@@ -6,7 +7,8 @@ export class AngularAxisView extends PolarAxisView {
   declare model: AngularAxis
 
   protected override label_values(ticks: number[], transform: PolarCoordinateTransform): number[] {
-    return this.model.wrap_labels ? ticks.map((tick) => transform.normalize(tick, 0)) : ticks
+    return this.model.wrap_labels && !(transform.source.angular_range instanceof FactorRange)
+      ? ticks.map((tick) => transform.normalize(tick, 0)) : ticks
   }
 }
 
