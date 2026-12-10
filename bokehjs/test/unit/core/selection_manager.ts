@@ -281,6 +281,39 @@ describe("SelectionManager", () => {
       expect(did_hit).to.be.true
       expect(custom_graph_policy.called).to.be.true
       expect(custom_glyph_policy.called).to.be.true
+      expect(shared_source.selected.indices).to.be.equal([1, 2])
+    })
+
+    it("should preserve glyph hit when EdgesAndLinkedNodes shares the node source in replace mode", async () => {
+      const plot = XYPlot.create({
+        x_range: Range1d.create({start: 0, end: 1}),
+        y_range: Range1d.create({start: 0, end: 1}),
+      })
+      const {view: plot_view} = await display(plot)
+
+      const node_source = ColumnDataSource.create({data: {index: [0, 1, 2], x: [1, 2, 3], y: [1, 2, 3]}})
+      const edge_source = ColumnDataSource.create({
+        data: {start: [0], end: [1], xs: [[0, 1]], ys: [[0, 1]]},
+      })
+
+      const graph = GraphRenderer.create({
+        node_renderer: GlyphRenderer.create<GlyphRendererWithSource<Scatter, ColumnDataSource>>({data_source: node_source, glyph: Scatter.create()}),
+        edge_renderer: GlyphRenderer.create<GlyphRendererWithSource<MultiLine, ColumnDataSource>>({data_source: edge_source, glyph: MultiLine.create()}),
+        layout_provider: TrivialLayoutProvider.create(),
+        selection_policy: EdgesAndLinkedNodes.create(),
+      })
+      const glyph_renderer = GlyphRenderer.create({data_source: node_source, glyph: Rect.create()})
+
+      const gv = await build_view(graph, {parent: plot_view})
+      const rv = await build_view(glyph_renderer, {parent: plot_view})
+
+      sinon.stub(gv.edge_view.glyph, "hit_test").returns(Selection.create({indices: [0]}))
+      sinon.stub(rv.glyph, "hit_test").returns(Selection.create({indices: [2]}))
+
+      const did_hit = node_source.selection_manager.select([gv, rv], {type: "point", sx: 0, sy: 0}, true, "replace")
+      expect(did_hit).to.be.true
+      expect(edge_source.selected.indices).to.be.equal([0])
+      expect(node_source.selected.indices).to.be.equal([0, 1, 2])
     })
   })
 
