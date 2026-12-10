@@ -17,7 +17,7 @@ import {signal, computed} from "@preact/signals"
 import type {JSX, Ref, TargetedEvent, TargetedKeyboardEvent} from "preact"
 import {useCallback, useLayoutEffect, useMemo, useRef} from "preact/hooks"
 
-export const SearchStrategy = Enum("starts_with", "includes")
+export const SearchStrategy = Enum("starts_with", "ends_with", "includes", "regex")
 export type SearchStrategy = Infer<typeof SearchStrategy>
 
 export type FilterOptions = {
@@ -31,17 +31,47 @@ export type FilterOptions = {
  */
 export type MatchRange = [start: number, end: number]
 
+export type Matcher = (text: string) => MatchRange | null
+
 /**
  * Returns a function finding the part of a completion matching `term`, or
- * `null` if the completion doesn't match.
+ * `null` if the completion doesn't match. Use this to match many completions
+ * against the same term.
  */
-function matcher(term: string, options: FilterOptions): (text: string) => MatchRange | null {
+export function completion_matcher(term: string, options: FilterOptions = {}): Matcher {
   const {case_sensitive=true, search_strategy="starts_with"} = options
+  switch (search_strategy) {
+    case "regex": {
+      // A pattern that isn't valid (yet), e.g. `(a|` while typing `(a|b)`, is
+      // matched literally (like in browsers' devtools), so that the list of
+      // completions doesn't flicker while typing.
+      return regex_matcher(term, case_sensitive) ?? text_matcher(term, case_sensitive, "includes")
+    }
+    default: {
+      return text_matcher(term, case_sensitive, search_strategy)
+    }
+  }
+}
 
+function regex_matcher(pattern: string, case_sensitive: boolean): Matcher | null {
+  let regex: RegExp
+  try {
+    regex = new RegExp(pattern, case_sensitive ? "u" : "iu")
+  } catch {
+    return null
+  }
+  return (text: string) => {
+    const match = regex.exec(text)
+    return match == null ? null : [match.index, match.index + match[0].length]
+  }
+}
+
+function text_matcher(term: string, case_sensitive: boolean, strategy: "starts_with" | "ends_with" | "includes"): Matcher {
   const normalize = case_sensitive ? (text: string) => text : (text: string) => text.toLowerCase()
   const find = (() => {
-    switch (search_strategy) {
+    switch (strategy) {
       case "starts_with": return (text: string, value: string) => text.startsWith(value) ? 0 : -1
+      case "ends_with":   return (text: string, value: string) => text.endsWith(value) ? text.length - value.length : -1
       case "includes":    return (text: string, value: string) => text.indexOf(value)
     }
   })()
@@ -68,7 +98,7 @@ function matcher(term: string, options: FilterOptions): (text: string) => MatchR
  * `filter_completions()`. Returns `null` if `text` doesn't match.
  */
 export function match_completion(text: string, term: string, options: FilterOptions = {}): MatchRange | null {
-  return matcher(term, options)(text)
+  return completion_matcher(term, options)(text)
 }
 
 /**
@@ -76,7 +106,7 @@ export function match_completion(text: string, term: string, options: FilterOpti
  */
 export function filter_completions(completions: Iterable<string>, term: string, options: FilterOptions = {}): string[] {
   const {max_completions=null} = options
-  const match = matcher(term, options)
+  const match = completion_matcher(term, options)
 
   const selected = function* () {
     for (const text of completions) {
@@ -98,7 +128,7 @@ export function filter_completions(completions: Iterable<string>, term: string, 
 export class CompletionList {
   readonly items = signal<string[]>([])
   /** Finds the part of a completion to highlight, if any. */
-  readonly highlight = signal<((text: string) => MatchRange | null) | null>(null)
+  readonly highlight = signal<Matcher | null>(null)
   readonly open = signal<boolean>(false)
   readonly hover_index = signal<number>(0)
 
@@ -123,7 +153,7 @@ export class CompletionList {
    * Optionally with a function finding the part of a completion to highlight,
    * e.g. the typed text.
    */
-  update(items: string[], highlight: ((text: string) => MatchRange | null) | null = null): void {
+  update(items: string[], highlight: Matcher | null = null): void {
     this.highlight.value = highlight
     if (!is_equal(items, this.items.peek())) {
       this.items.value = items
@@ -367,7 +397,7 @@ export function Combobox(props: ComboboxProps): VNode {
     } else {
       const term = el.value
       const options = {case_sensitive, search_strategy, max_completions}
-      list.update(filter_completions(completions, term, options), (text) => match_completion(text, term, options))
+      list.update(filter_completions(completions, term, options), completion_matcher(term, options))
     }
   }
 
