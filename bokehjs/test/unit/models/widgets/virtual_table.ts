@@ -311,6 +311,48 @@ describe("VirtualTable", () => {
       expect(texts(view, 1)).to.be.equal(["0", "2", "4", "1", "3"])
     })
 
+    it("by multiple columns with shift + click", async () => {
+      const source = ColumnDataSource.create({data: {group: ["b", "a", "b", "a", "a"], value: [1, 2, 3, 4, 5]}})
+      const columns = [VirtualColumn.create({field: "group"}), VirtualColumn.create({field: "value"})]
+      const table = VirtualTable.create({source, columns, width: 300, height: 200})
+      const view = await render(table)
+      const header = (col: number) => query(view, ".bk-header-cell")[col]
+      const ranks = () => query(view, ".bk-header-cell").map((cell) => cell.querySelector(".bk-sort-rank")?.textContent ?? null)
+
+      click(header(0))
+      await defer()
+      expect(texts(view, 1)).to.be.equal(["2", "4", "5", "1", "3"])
+      expect(ranks()).to.be.equal([null, null])
+
+      click(header(1), {shiftKey: true})
+      click(header(1), {shiftKey: true})
+      await defer()
+      expect(texts(view, 0)).to.be.equal(["a", "a", "a", "b", "b"])
+      expect(texts(view, 1)).to.be.equal(["5", "4", "2", "3", "1"])
+      expect(ranks()).to.be.equal(["1", "2"])
+      expect(header(0).getAttribute("aria-sort")).to.be.equal("ascending")
+      expect(header(1).getAttribute("aria-sort")).to.be.equal("none")
+
+      click(header(0), {shiftKey: true})
+      await defer()
+      expect(texts(view, 0)).to.be.equal(["b", "b", "a", "a", "a"])
+      expect(texts(view, 1)).to.be.equal(["3", "1", "5", "4", "2"])
+
+      click(header(1), {shiftKey: true})
+      await defer()
+      expect(texts(view, 1)).to.be.equal(["1", "3", "2", "4", "5"])
+      expect(ranks()).to.be.equal([null, null])
+
+      click(header(1), {shiftKey: true})
+      await defer()
+      click(header(1))
+      await defer()
+      expect(texts(view, 1)).to.be.equal(["1", "2", "3", "4", "5"])
+      expect(ranks()).to.be.equal([null, null])
+      expect(header(0).getAttribute("aria-sort")).to.be.equal("none")
+      expect(header(1).getAttribute("aria-sort")).to.be.equal("ascending")
+    })
+
     it("and select data indices of sorted rows", async () => {
       const table = make_table(5)
       const view = await render(table)

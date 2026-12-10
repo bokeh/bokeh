@@ -184,8 +184,10 @@ class VirtualTable(Widget):
 
     sortable = Bool(True, help="""
     Whether the table can be sorted by clicking column titles. Clicking cycles
-    through ascending, descending and the original order. Sorting only affects
-    the displayed order, not the data source.
+    through ascending, descending and the original order. Shift + click adds
+    a column to sort by rows that are equal in the previously sorted columns,
+    or changes its order if it's already sorted. Sorting only affects the
+    displayed order, not the data source.
     """)
 
     editable = Bool(False, help="""

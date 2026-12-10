@@ -45,7 +45,7 @@ type Cell = {
   col: number
 }
 
-type SortState = {
+type SortKey = {
   column: VirtualColumn
   ascending: boolean
 }
@@ -144,7 +144,8 @@ export class VirtualTableView extends WidgetView {
   protected readonly _scroll_top = signal(0)
   protected readonly _viewport_height = signal(0)
 
-  protected readonly _sort = signal<SortState | null>(null)
+  /** Columns to sort by, in order of priority. */
+  protected readonly _sort = signal<SortKey[]>([])
   protected readonly _active = signal<Cell | null>(null)
   protected readonly _editing = signal<Cell | null>(null)
 
@@ -169,13 +170,21 @@ export class VirtualTableView extends WidgetView {
     void this._version.value
     const {source, view} = this.model
     const order = [...view.indices_array]
-    const sort = this._sort.value
-    if (sort != null) {
-      const column = source.get_column(sort.column.field)
-      if (column != null) {
-        const sign = sort.ascending ? 1 : -1
-        order.sort((i, j) => sign*compare(column[i], column[j])) // stable, so ties keep data order
-      }
+    const keys = this._sort.value.flatMap(({column, ascending}) => {
+      const data = source.get_column(column.field)
+      return data != null ? [{data, sign: ascending ? 1 : -1}] : []
+    })
+    if (keys.length != 0) {
+      // Stable, so rows that are equal in all columns keep data order.
+      order.sort((i, j) => {
+        for (const {data, sign} of keys) {
+          const result = compare(data[i], data[j])
+          if (result != 0) {
+            return sign*result
+          }
+        }
+        return 0
+      })
     }
     return order
   })
@@ -226,7 +235,7 @@ export class VirtualTableView extends WidgetView {
     this.on_transitive_change(source, () => this._version.value += 1, {
       signals: () => [this.model.source.data_changed],
       on_replace: () => {
-        this._sort.value = null
+        this._sort.value = []
         this._active.value = null
         this._editing.value = null
         this._anchor = null
@@ -421,17 +430,25 @@ export class VirtualTableView extends WidgetView {
     this._anchor = null
   }
 
-  protected _toggle_sort(column: VirtualColumn): void {
+  /**
+   * Sorts by the given column, cycling through ascending, descending and unsorted
+   * order. Without `extend`, only this column is sorted by (starting in ascending
+   * order, unless it's the only sorted column). With `extend`, the column is added
+   * as the lowest priority column, or its order changes if it's already sorted.
+   */
+  protected _toggle_sort(column: VirtualColumn, {extend = false}: {extend?: boolean} = {}): void {
     if (!this.model.sortable || !column.sortable || this.model.disabled) {
       return
     }
     const sort = this._sort.value
-    if (sort == null || sort.column != column) {
-      this._sort.value = {column, ascending: true}
-    } else if (sort.ascending) {
-      this._sort.value = {column, ascending: false}
+    const current = extend || sort.length == 1 ? sort.find((key) => key.column == column) : undefined
+    const next = current == null ? {column, ascending: true} : current.ascending ? {column, ascending: false} : null
+    if (!extend) {
+      this._sort.value = next != null ? [next] : []
+    } else if (current == null) {
+      this._sort.value = [...sort, {column, ascending: true}]
     } else {
-      this._sort.value = null
+      this._sort.value = sort.flatMap((key) => key != current ? [key] : next != null ? [next] : [])
     }
     this._editing.value = null
     this._anchor = null
@@ -745,20 +762,24 @@ export class VirtualTableView extends WidgetView {
           ) : null}
           {columns.map((column) => {
             const is_sortable = sortable && column.sortable
-            const sorted = sort != null && sort.column == column ? (sort.ascending ? "ascending" : "descending") : null
+            const rank = sort.findIndex((key) => key.column == column)
+            const sorted = rank != -1 ? (sort[rank].ascending ? "ascending" : "descending") : null
+            // Only the primary sorted column is announced, as recommended for `aria-sort`.
+            const aria_sort = is_sortable ? (rank == 0 && sorted != null ? sorted : "none") : undefined
             const style = column.align != "left" ? {textAlign: column.align} : undefined
             return (
               <div
                 key={column.id}
                 class={cls(virtual_table_css.header_cell, is_sortable ? virtual_table_css.sortable : null)}
                 role="columnheader"
-                aria-sort={is_sortable ? (sorted ?? "none") : undefined}
+                aria-sort={aria_sort}
                 title={column.title ?? column.field}
                 style={style}
-                onClick={() => this._toggle_sort(column)}
+                onClick={(event) => this._toggle_sort(column, {extend: event.shiftKey})}
               >
                 <span class={virtual_table_css.title}>{column.title ?? column.field}</span>
                 {sorted != null ? <span class={cls(virtual_table_css.sort_indicator, sorted == "ascending" ? virtual_table_css.ascending : virtual_table_css.descending)}></span> : null}
+                {sorted != null && sort.length > 1 ? <span class={virtual_table_css.sort_rank}>{rank + 1}</span> : null}
               </div>
             )
           })}
