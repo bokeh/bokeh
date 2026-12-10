@@ -4,7 +4,8 @@ import type * as p from "core/properties"
 import type {VNode} from "core/vdom"
 import type {Time} from "core/util/calendar"
 import {to_time} from "core/util/calendar"
-import {TimeEditor, calendar_css} from "core/util/calendar_view"
+import {TimeControl} from "ui/time"
+import * as pickers_css from "styles/widgets/pickers.css"
 
 export type TimeRowOptions = {
   label?: string
@@ -46,9 +47,9 @@ export abstract class BaseDatetimePickerView extends BaseDatePickerView {
     const {label, value, on_change, min_time = null, max_time = null} = options
     const {seconds, clock, hour_increment, minute_increment, second_increment} = this.values
     return (
-      <div class={calendar_css.time_row}>
-        {label != null ? <span class={calendar_css.time_label}>{label}</span> : null}
-        <TimeEditor
+      <div class={pickers_css.time_row}>
+        {label != null ? <span class={pickers_css.time_label}>{label}</span> : null}
+        <TimeControl
           value={value}
           on_change={on_change}
           min_time={min_time}

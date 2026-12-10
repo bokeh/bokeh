@@ -5,7 +5,9 @@ import {cls} from "core/vdom"
 import {bind} from "core/class"
 import {CalendarPosition} from "core/enums"
 import {DropPane} from "core/util/panes"
-import {calendar_css} from "core/util/calendar_view"
+import * as pickers_css from "styles/widgets/pickers.css"
+import * as calendar_css from "styles/ui/calendar.css"
+import * as time_css from "styles/ui/time.css"
 import type * as p from "core/properties"
 
 import * as inputs_css from "styles/widgets/inputs.css"
@@ -38,7 +40,7 @@ export abstract class PickerBaseView extends InputWidgetView {
 
   override stylesheets(): StyleSheetLike[] {
     // calendar's controls are buttons, selects and inputs (included by input widgets)
-    return [...super.stylesheets(), panes_css.default, buttons_css.default, select_css.default, number_css.default, calendar_css.default]
+    return [...super.stylesheets(), panes_css.default, buttons_css.default, select_css.default, number_css.default, calendar_css.default, time_css.default, pickers_css.default]
   }
 
   override connect_signals(): void {
@@ -112,7 +114,7 @@ export abstract class PickerBaseView extends InputWidgetView {
 
     const Controls = this._controls_component
     const after = inline ? (
-      <div ref={this._pane_ref} class={calendar_css.inline}>
+      <div ref={this._pane_ref} class={pickers_css.inline}>
         <Controls/>
       </div>
     ) : (
@@ -122,7 +124,7 @@ export abstract class PickerBaseView extends InputWidgetView {
         ignore={this.el}
         placement={position}
         align="auto"
-        class={cls(panes_css.drop_pane, calendar_css.pane)}
+        class={cls(panes_css.drop_pane, pickers_css.pane)}
       >
         <div ref={this._pane_ref}>
           <Controls/>
