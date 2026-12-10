@@ -17,6 +17,8 @@ import {ColumnarDataSource} from "../../sources/columnar_data_source"
 import type {GlyphRenderer} from "../../renderers/glyph_renderer"
 import {GestureTool, GestureToolView} from "../gestures/gesture_tool"
 
+const {min, max} = Math
+
 export abstract class EditToolView extends GestureToolView<XYPlotView> {
   declare model: EditTool
 
@@ -29,6 +31,8 @@ export abstract class EditToolView extends GestureToolView<XYPlotView> {
   }
 
   _basepoint: [number, number] | null
+  _drag_start: [number, number] | null = null
+  _last_basepoint: [number, number] | null = null
   _mouse_in_frame: boolean = true
 
   protected _select_mode(ev: UIEvent): SelectionMode {
@@ -131,16 +135,36 @@ export abstract class EditToolView extends GestureToolView<XYPlotView> {
     if (this._basepoint == null) {
       return
     }
-    const [bx, by] = this._basepoint
+    // Every tool assigns a fresh array to `_basepoint` when a drag starts, so
+    // a different identity means that this is the first event of a new drag.
+    if (this._basepoint !== this._last_basepoint) {
+      this._drag_start = this._basepoint
+    }
+    const [ox, oy] = this._drag_start ?? this._basepoint
+
+    // Clamp the pointer to the frame, shrunk by a padding, so that a point
+    // can't be dragged out of reach. Otherwise the base point would keep
+    // following the cursor outside of the frame while the points stay put,
+    // leaving them permanently offset from the cursor once it comes back.
+    // The allowed range is widened to include the position where the drag
+    // started, so grabbing a point inside the padding doesn't make it jump.
+    const {x0, x1, y0, y1} = this.plot_view.frame.bbox
+    const padding = 5
+    const clamp_x = (sx: number) => min(max(sx, min(x0 + padding, ox)), max(x1 - padding, ox))
+    const clamp_y = (sy: number) => min(max(sy, min(y0 + padding, oy)), max(y1 - padding, oy))
+    const [bx, by] = [clamp_x(this._basepoint[0]), clamp_y(this._basepoint[1])]
+    const [sx, sy] = [clamp_x(ev.sx), clamp_y(ev.sy)]
+
+    // Apply the movement in screen space, so that it is correct for
+    // non-linear (e.g. log) scales, where a constant data-space delta does
+    // not correspond to a constant on-screen displacement.
+    const [dsx, dsy] = [sx - bx, sy - by]
     for (const renderer of renderers) {
-      const basepoint = this._map_drag(bx, by, renderer)
-      const point = this._map_drag(ev.sx, ev.sy, renderer)
-      if (point == null || basepoint == null) {
+      const renderer_view = this.plot_view.views.find_one(renderer)
+      if (renderer_view == null) {
         continue
       }
-      const [x, y] = point
-      const [px, py] = basepoint
-      const [dx, dy] = [x-px, y-py]
+      const {x_scale, y_scale} = renderer_view.coordinates
       // Type once dataspecs are typed
       const {glyph} = renderer
       const cds = this._data_source(renderer)
@@ -148,18 +172,28 @@ export abstract class EditToolView extends GestureToolView<XYPlotView> {
       const xkey = isField(glyph.x) ? glyph.x.field : null
       const ykey = isField(glyph.y) ? glyph.y.field : null
       for (const index of cds.selected.indices) {
-        if (xkey != null && (dim == "width" || dim == "both")) {
+        // Only touch an axis that actually moved, to avoid round-trip drift,
+        // and keep the old value if the result is not finite (e.g. <= 0 on a
+        // log axis).
+        if (xkey != null && (dim == "width" || dim == "both") && dsx != 0) {
           const column = (data.get(xkey) ?? []) as number[]
-          column[index] += dx
+          const value = x_scale.invert(x_scale.compute(column[index]) + dsx)
+          if (isFinite(value)) {
+            column[index] = value
+          }
         }
-        if (ykey != null && (dim == "height" || dim == "both")) {
+        if (ykey != null && (dim == "height" || dim == "both") && dsy != 0) {
           const column = (data.get(ykey) ?? []) as number[]
-          column[index] += dy
+          const value = y_scale.invert(y_scale.compute(column[index]) + dsy)
+          if (isFinite(value)) {
+            column[index] = value
+          }
         }
       }
       cds.change.emit()
     }
-    this._basepoint = [ev.sx, ev.sy]
+    this._basepoint = [sx, sy]
+    this._last_basepoint = this._basepoint
   }
 
   _pad_empty_columns(cds: ColumnarDataSource, coord_columns: (string | null)[]): void {

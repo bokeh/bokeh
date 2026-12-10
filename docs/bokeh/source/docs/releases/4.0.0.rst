@@ -558,3 +558,4 @@ Bug fixes
 * Fixed a ``Tooltip`` description of an input widget ignoring its ``target``
   when it was set after the widget was rendered.
 * Fixed plots getting stuck or breaking after extreme zooming in or out (:bokeh-pull:`15938`).
+* Fixed ``PointDrawTool`` moving points incorrectly with Log axis (:bokeh-pull:`15892`).
