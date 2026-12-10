@@ -52,6 +52,16 @@ from bokeh.plotting import _figure as bpf # isort:skip
 
 class Test_figure:
 
+    @pytest.mark.parametrize("fill_color", [None, "red"])
+    def test_hexbin_empty_input(self, fill_color) -> None:
+        plot = bpf.figure()
+        renderer, bins = plot.hexbin(np.array([]), np.array([]), size=0.5, fill_color=fill_color)
+
+        assert renderer in plot.renderers
+        assert set(renderer.data_source.data) == {"q", "r", "c"}
+        assert all(column.size == 0 for column in renderer.data_source.data.values())
+        assert bins.counts.size == 0
+
     def test_quiver_arrays(self) -> None:
         plot = bpf.figure()
         renderer = plot.quiver([1, 2], [3, 4], [-2, 0], [0, 3], scale=0.5, line_width=2)
