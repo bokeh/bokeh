@@ -1,4 +1,5 @@
 import {DataRenderer, DataRendererView} from "./data_renderer"
+import type {RendererView} from "./renderer"
 import type {GlyphRendererView} from "./glyph_renderer"
 import {GraphDataSource} from "../sources/graph_data_source"
 import type {IndexedDataSource} from "../sources/indexed_data_source"
@@ -158,6 +159,10 @@ export class GraphRendererView extends DataRendererView {
 
   override get has_webgl(): boolean {
     return this.edge_view.has_webgl || this.node_view.has_webgl
+  }
+
+  protected override _attachment_renderers(): Iterable<RendererView> {
+    return [this.edge_view, this.node_view]
   }
 
   hit_test(geometry: Geometry): HitTestResult {

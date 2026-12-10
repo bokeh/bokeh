@@ -156,7 +156,11 @@ export abstract class RendererView extends StyledElementView implements visuals.
   }
 
   request_paint(): void {
-    this.plot_view.request_paint(this)
+    if (this.parent instanceof RendererView) {
+      this.parent.request_paint()
+    } else {
+      this.plot_view.request_paint(this)
+    }
   }
 
   request_layout(): void {
@@ -179,6 +183,57 @@ export abstract class RendererView extends StyledElementView implements visuals.
 
   get has_webgl(): boolean {
     return false
+  }
+
+  /** Top-level renderer view responsible for scheduling this renderer tree on the plot canvas. */
+  get host_renderer(): RendererView {
+    return this.parent instanceof RendererView ? this.parent.host_renderer : this
+  }
+
+  /** Effective render level of this renderer tree in the plot's paint schedule. */
+  get host_level(): RenderLevel {
+    return this.host_renderer.model.level
+  }
+
+  protected _attachment_renderers(): Iterable<RendererView> {
+    return []
+  }
+
+  has_attachments_at(level: RenderLevel): boolean {
+    for (const rv of this._attachment_renderers()) {
+      if (rv.has_attachments_at(level)) {
+        return true
+      }
+    }
+    return false
+  }
+
+  has_primary_attachments(): boolean {
+    for (const rv of this._attachment_renderers()) {
+      if (rv.has_primary_attachments()) {
+        return true
+      }
+    }
+    return false
+  }
+
+  attachment_needs_clip(level: RenderLevel): boolean {
+    for (const rv of this._attachment_renderers()) {
+      if (rv.has_attachments_at(level) && rv.attachment_needs_clip(level)) {
+        return true
+      }
+    }
+    return false
+  }
+
+  paint_attachments(ctx: Context2d, level: RenderLevel): void {
+    if (this.displayed && this.is_renderable) {
+      for (const rv of this._attachment_renderers()) {
+        if (rv.has_attachments_at(level)) {
+          rv.paint_attachments(ctx, level)
+        }
+      }
+    }
   }
 
   /*

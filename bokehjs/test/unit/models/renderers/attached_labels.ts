@@ -9,9 +9,12 @@ import type {ArcView} from "@bokehjs/models/glyphs/arc"
 import {attachment_anchor, resolve_anchor} from "@bokehjs/models/renderers/attachment_anchor"
 import {upright_angle} from "@bokehjs/models/renderers/label_layout"
 import {TextBox} from "@bokehjs/core/graphics"
-import {IndexedSubset, ColumnDataSource, CumSum, GlyphRenderer, IndexFilter, Range1d, VBar} from "@bokehjs/models"
+import {
+  BoxAnnotation, ColumnDataSource, CumSum, GlyphRenderer, GraphDataSource, GraphRenderer,
+  IndexFilter, IndexedSubset, Label, Range1d, Scatter, StaticLayoutProvider, VBar,
+} from "@bokehjs/models"
 
-const {abs, cos, hypot, PI, sin} = Math
+const {abs, cos, hypot, PI, round, sin} = Math
 
 describe("Attached labels", () => {
   it("uses the plot's computed font size for relative text sizes", async () => {
@@ -510,6 +513,377 @@ describe("Attached labels", () => {
     filter.indices = [2]
     await view.ready
     expect(render()).to.be.equal([])
+  })
+
+  it("paints labels at a separate render level above later glyph renderers", async () => {
+    const plot = fig([240, 200], {
+      min_border: 0, x_axis_type: null, y_axis_type: null,
+      x_range: Range1d.create({start: 0, end: 10}), y_range: Range1d.create({start: 0, end: 10}),
+    })
+    const first = plot.scatter([5], [5], {size: 6, fill_color: "navy", line_color: null})
+    const labels = first.add_labels({value: "TOP"}, {
+      text_font_size: "18px", text_font_style: "bold",
+      text_color: "#ff0000", background_fill_color: "#ff0000", padding: 6,
+    })
+    const second = plot.rect({x: [5], y: [5], width: 8, height: 8, fill_color: "#0000ff", line_color: null})
+
+    const {view} = await display(plot)
+    const center_pixel = () => {
+      const layer = view.export("png")
+      const cx = round(view.frame.x_scale.compute(5)*layer.pixel_ratio)
+      const cy = round(view.frame.y_scale.compute(5)*layer.pixel_ratio)
+      const [r, g, b] = layer.ctx.getImageData(cx, cy, 1, 1).data
+      return [r, g, b]
+    }
+
+    // Inline labels (level=null) paint with first renderer, so second covers them in blue.
+    expect(center_pixel()).to.be.equal([0, 0, 255])
+
+    labels.level = "annotation"
+    await view.ready
+    expect(center_pixel()).to.be.equal([255, 0, 0])
+
+    // Overlay labels paint onto the overlays layer above primary renderers and clear cleanly when moved back.
+    labels.level = "overlay"
+    await view.ready
+    expect(center_pixel()).to.be.equal([255, 0, 0])
+    const overlay_cx = round(view.frame.x_scale.compute(5)*view.canvas_view.overlays.pixel_ratio)
+    const overlay_cy = round(view.frame.y_scale.compute(5)*view.canvas_view.overlays.pixel_ratio)
+    const overlay_before = [...view.canvas_view.overlays.ctx.getImageData(overlay_cx, overlay_cy, 1, 1).data]
+    expect(overlay_before[0]).to.be.equal(255)
+    expect(overlay_before[3]).to.be.equal(255)
+
+    labels.level = null
+    await view.ready
+    expect(center_pixel()).to.be.equal([0, 0, 255])
+    const overlay_after = [...view.canvas_view.overlays.ctx.getImageData(overlay_cx, overlay_cy, 1, 1).data]
+    expect(overlay_after[3]).to.be.equal(0)
+
+    expect(second.level).to.be.equal("glyph")
+  })
+
+  it("orders attachments by level, renderer order, and attachment order across state and visibility changes", async () => {
+    const plot = fig([260, 200], {
+      min_border: 0, x_axis_type: null, y_axis_type: null,
+      x_range: Range1d.create({start: 0, end: 10}), y_range: Range1d.create({start: 0, end: 10}),
+    })
+    const calls: string[] = []
+
+    const source = ColumnDataSource.create({data: {x: [-1, 5], y: [5, 5], label: ["offscreen", "main"]}})
+    const filter = IndexFilter.create({indices: [0, 1]})
+    const hover_glyph = Scatter.create({fill_color: "green"})
+    const r1 = GlyphRenderer.create({
+      glyph: Scatter.create({fill_color: "navy"}),
+      hover_glyph,
+      data_source: source,
+      view: IndexedSubset.create({filter}),
+    })
+    const l_under = r1.add_labels({value: "under"}, {rows: [1], level: "underlay"})
+    const l_inline = r1.add_labels({value: "inline"}, {rows: [1]})
+    const l_ann1 = r1.add_labels("label", {x_offset: 30, level: "annotation"})
+    const l_ann2 = r1.add_labels({value: "ann2"}, {rows: [1], level: "annotation"})
+    const r2 = plot.scatter([5], [5])
+    r2.add_labels({value: "r2_ann"}, {level: "annotation"})
+    const plot_label = Label.create({x: 5, y: 5, text: "plot_ann", level: "annotation"})
+    const box = BoxAnnotation.create({left: 2, right: 8, bottom: 2, top: 8, level: "annotation"})
+    plot.renderers = [r1, r2]
+    plot.add_layout(plot_label)
+    plot.add_layout(box)
+
+    const {view} = await display(plot)
+    const r1v = view.owner.get_one(r1)
+    const r2v = view.owner.get_one(r2)
+    const plot_label_v = view.owner.get_one(plot_label)
+    const box_v = view.owner.get_one(box)
+
+    const stub_glyph = (glyph: {paint: (...args: any[]) => void}, tag: string) =>
+      restorable(sinon.stub(glyph, "paint").callsFake((_ctx, indices: Int32Array) => {
+        if (indices.length > 0) {
+          calls.push(tag)
+        }
+      }))
+
+    using gp1 = stub_glyph(r1v.glyph, "r1:glyph")
+    using gp1h = stub_glyph(r1v.hover_glyph!, "r1:hover")
+    using gp1s = stub_glyph(r1v.selection_glyph, "r1:sel")
+    using gp1n = stub_glyph(r1v.nonselection_glyph, "r1:nonsel")
+    using gp2 = restorable(sinon.stub(r2v.glyph, "paint").callsFake(() => { calls.push("r2:glyph") }))
+    using plp = restorable(sinon.stub(plot_label_v, "paint").callsFake(() => { calls.push("plot_label") }))
+    using bp = restorable(sinon.stub(box_v, "paint").callsFake(() => { calls.push("box") }))
+    using tbp = restorable(sinon.stub(TextBox.prototype, "paint").callsFake(function(this: TextBox) {
+      calls.push(`text:${this.text}`)
+    }))
+    void [gp1, gp1h, gp1s, gp1n, gp2, plp, bp, tbp]
+
+    const render = () => {
+      calls.length = 0
+      view.export("png")
+      return [...calls]
+    }
+
+    expect(render()).to.be.equal([
+      "text:under",
+      "r1:glyph",
+      "text:inline",
+      "r2:glyph",
+      "text:offscreen",
+      "text:main",
+      "text:ann2",
+      "text:r2_ann",
+      "plot_label",
+      "box",
+    ])
+
+    // Reordering attachments updates deferred paint order within the same host and level.
+    r1.attachments = [l_under, l_inline, l_ann2, l_ann1]
+    await view.ready
+    expect(render()).to.be.equal([
+      "text:under",
+      "r1:glyph",
+      "text:inline",
+      "r2:glyph",
+      "text:ann2",
+      "text:offscreen",
+      "text:main",
+      "text:r2_ann",
+      "plot_label",
+      "box",
+    ])
+
+    // Preserves host filtering, selection, and hover state behavior.
+    // Row 0 is offscreen so only its deferred label paints during selection; row 1 is onscreen.
+    source.selected.indices = [0]
+    await view.ready
+    expect(render()).to.be.equal([
+      "text:under",
+      "r1:nonsel",
+      "text:inline",
+      "r2:glyph",
+      "text:ann2",
+      "text:main",
+      "text:offscreen",
+      "text:r2_ann",
+      "plot_label",
+      "box",
+    ])
+
+    source.selected.indices = [1]
+    await view.ready
+    expect(render()).to.be.equal([
+      "text:under",
+      "r1:sel",
+      "text:inline",
+      "r2:glyph",
+      "text:ann2",
+      "text:offscreen",
+      "text:main",
+      "text:r2_ann",
+      "plot_label",
+      "box",
+    ])
+
+    source.selected.indices = [0]
+    source.inspected.indices = [1]
+    await view.ready
+    expect(render()).to.be.equal([
+      "text:under",
+      "r1:hover",
+      "text:inline",
+      "r2:glyph",
+      "text:ann2",
+      "text:offscreen",
+      "text:main",
+      "text:r2_ann",
+      "plot_label",
+      "box",
+    ])
+
+    filter.indices = [0]
+    source.inspected.indices = []
+    await view.ready
+    expect(render()).to.be.equal([
+      "r2:glyph",
+      "text:offscreen",
+      "text:r2_ann",
+      "plot_label",
+      "box",
+    ])
+
+    // Hiding the host suppresses its deferred labels as well.
+    r1.visible = false
+    await view.ready
+    expect(render()).to.be.equal([
+      "r2:glyph",
+      "text:r2_ann",
+      "plot_label",
+      "box",
+    ])
+  })
+
+  it("clips deferred labels consistently with the host renderer's frame clipping", async () => {
+    const plot = fig([280, 200], {
+      min_border: 60, x_axis_type: null, y_axis_type: null,
+      x_range: Range1d.create({start: 0, end: 10}), y_range: Range1d.create({start: 0, end: 10}),
+    })
+    // Point at x = -1.5 sits in the left canvas margin outside frame.bbox, inside canvas.bbox.
+    const points = plot.scatter([-1.5, 5], [5, 5], {size: 4})
+    points.add_labels({value: "MARGIN"}, {
+      rows: [0], level: "annotation",
+      background_fill_color: "#00aa00", text_color: "#00aa00", padding: 6,
+    })
+    points.add_labels({value: "INSIDE"}, {
+      rows: [1], level: "annotation",
+      background_fill_color: "#ff0000", text_color: "#ff0000", padding: 6,
+    })
+
+    const {view} = await display(plot)
+    const layer = view.export("png")
+    const scale = layer.pixel_ratio
+
+    const mx = round(view.frame.x_scale.compute(-1.5)*scale)
+    const my = round(view.frame.y_scale.compute(5)*scale)
+    expect(mx < view.frame.bbox.left*scale).to.be.true
+    const margin_pixel = [...layer.ctx.getImageData(mx, my, 1, 1).data]
+    expect(margin_pixel[1]).to.not.be.equal(170)
+
+    const ix = round(view.frame.x_scale.compute(5)*scale)
+    const iy = round(view.frame.y_scale.compute(5)*scale)
+    const inside_pixel = [...layer.ctx.getImageData(ix, iy, 1, 1).data]
+    expect(inside_pixel.slice(0, 3)).to.be.equal([255, 0, 0])
+  })
+
+  it("paints GraphRenderer node and edge labels at a separate level above graph marks", async () => {
+    const graph = GraphRenderer.create({
+      data_source: GraphDataSource.create({
+        nodes: ColumnDataSource.create({data: {index: [0, 1], name: ["N0", "N1"]}}),
+        edges: ColumnDataSource.create({data: {start: [0], end: [1], weight: ["E0"]}}),
+      }),
+      layout_provider: StaticLayoutProvider.create({graph_layout: new Map([[0, [0, 0]], [1, [1, 1]]])}),
+    })
+    graph.add_edge_labels("weight", {level: "annotation"})
+    graph.add_node_labels("name", {rows: [0], level: "annotation"})
+    const later = Scatter.create({x: 0.5, y: 0.5})
+    const r2 = GlyphRenderer.create({glyph: later, data_source: ColumnDataSource.create({data: {}})})
+    const plot = fig([240, 200], {
+      min_border: 0, x_axis_type: null, y_axis_type: null,
+      renderers: [graph, r2],
+      x_range: Range1d.create({start: -1, end: 2}), y_range: Range1d.create({start: -1, end: 2}),
+    })
+
+    const {view} = await display(plot)
+    const gv = view.owner.get_one(graph)
+    const r2v = view.owner.get_one(r2)
+    const calls: string[] = []
+    using ep = restorable(sinon.stub(gv.edge_view.glyph, "paint").callsFake(() => { calls.push("edges") }))
+    using np = restorable(sinon.stub(gv.node_view.glyph, "paint").callsFake(() => { calls.push("nodes") }))
+    using lp = restorable(sinon.stub(r2v.glyph, "paint").callsFake(() => { calls.push("later") }))
+    using tbp = restorable(sinon.stub(TextBox.prototype, "paint").callsFake(function(this: TextBox) {
+      calls.push(`label:${this.text}`)
+    }))
+    void [ep, np, lp, tbp]
+
+    const render = () => {
+      calls.length = 0
+      view.export("png")
+      return [...calls]
+    }
+
+    expect(render()).to.be.equal(["edges", "nodes", "later", "label:E0", "label:N0"])
+
+    graph.edge_renderer.visible = false
+    await view.ready
+    expect(render()).to.be.equal(["nodes", "later", "label:N0"])
+
+    graph.visible = false
+    await view.ready
+    expect(render()).to.be.equal(["later"])
+  })
+
+  it("maps and paints a deferred label when its target level precedes the host renderer's level", async () => {
+    const plot = fig([240, 200], {
+      min_border: 0, x_axis_type: null, y_axis_type: null,
+      x_range: Range1d.create({start: 0, end: 10}), y_range: Range1d.create({start: 0, end: 10}),
+    })
+    const host = plot.scatter([5], [5], {level: "overlay"})
+    host.add_labels({value: "early"}, {level: "glyph"})
+
+    const {view} = await display(plot)
+    const hv = view.owner.get_one(host)
+    const calls: string[] = []
+    using hp = restorable(sinon.stub(hv.glyph, "paint").callsFake(() => { calls.push("host:overlay") }))
+    using tbp = restorable(sinon.stub(TextBox.prototype, "paint").callsFake(function(this: TextBox) {
+      calls.push(`label:${this.text}@${round(this.position.sx)}`)
+    }))
+    void [hp, tbp]
+
+    view.export("png")
+    const expected_sx = round(view.frame.x_scale.compute(5))
+    expect(calls).to.be.equal([`label:early@${expected_sx}`, "host:overlay"])
+  })
+
+  it("clears overlay pixels when moving GraphRenderer attached labels back to inline level", async () => {
+    const graph = GraphRenderer.create({
+      data_source: GraphDataSource.create({
+        nodes: ColumnDataSource.create({data: {index: [0, 1], name: ["N0", "N1"]}}),
+        edges: ColumnDataSource.create({data: {start: [0], end: [1], weight: ["E0"]}}),
+      }),
+      layout_provider: StaticLayoutProvider.create({
+        graph_layout: new Map([[0, [0, 0]], [1, [10, 10]]]),
+      }),
+    })
+    const edge_labels = graph.add_edge_labels("weight", {
+      level: "overlay",
+      text_font_size: "18px",
+      text_font_style: "bold",
+      text_color: "#ff0000",
+      background_fill_color: "#ff0000",
+      padding: 6,
+    })
+    const plot = fig([240, 200], {
+      min_border: 0, x_axis_type: null, y_axis_type: null,
+      x_range: Range1d.create({start: 0, end: 10}), y_range: Range1d.create({start: 0, end: 10}),
+    })
+    const cover = plot.rect({x: [5], y: [5], width: 8, height: 8, fill_color: "#0000ff", line_color: null})
+    plot.renderers = [graph, cover]
+
+    const {view} = await display(plot)
+    const center_pixel = () => {
+      const layer = view.export("png")
+      const cx = round(view.frame.x_scale.compute(5)*layer.pixel_ratio)
+      const cy = round(view.frame.y_scale.compute(5)*layer.pixel_ratio)
+      const [r, g, b] = layer.ctx.getImageData(cx, cy, 1, 1).data
+      return [r, g, b]
+    }
+    const overlay_pixel = () => {
+      const {overlays} = view.canvas_view
+      const ox = round(view.frame.x_scale.compute(5)*overlays.pixel_ratio)
+      const oy = round(view.frame.y_scale.compute(5)*overlays.pixel_ratio)
+      return [...overlays.ctx.getImageData(ox, oy, 1, 1).data]
+    }
+
+    expect(center_pixel()).to.be.equal([255, 0, 0])
+    expect(overlay_pixel()[0]).to.be.equal(255)
+    expect(overlay_pixel()[3]).to.be.equal(255)
+
+    edge_labels.level = null
+    await view.ready
+    expect(center_pixel()).to.be.equal([0, 0, 255])
+    expect(overlay_pixel()[3]).to.be.equal(0)
+
+    // Even when invalidation arrives with the child renderer view directly, the host's overlay is still cleared.
+    edge_labels.level = "overlay"
+    await view.ready
+    expect(overlay_pixel()[3]).to.be.equal(255)
+
+    const gv = view.owner.get_one(graph)
+    {
+      using _ = restorable(sinon.stub(gv.edge_view, "request_paint"))
+      edge_labels.level = null
+    }
+    view.request_paint(gv.edge_view)
+    await view.ready
+    expect(center_pixel()).to.be.equal([0, 0, 255])
+    expect(overlay_pixel()[3]).to.be.equal(0)
   })
 
   it("evaluates offset and visual expressions over view.indices", async () => {

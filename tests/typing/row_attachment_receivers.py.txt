@@ -33,6 +33,7 @@ spans.add_labels("name")  # mypy: misc; pyright: reportAttributeAccessIssue
 points.add_labels("name", at="typo")  # mypy: arg-type; pyright: reportArgumentType
 bars.add_labels("name", text_colour="navy")  # mypy: call-arg | pyright: reportCallIssue
 bars.add_labels("name", padding=object())  # mypy: arg-type | pyright: reportArgumentType
+bars.add_labels("name", level="invalid")  # mypy: arg-type | pyright: reportArgumentType
 
 def unsupported_union(renderer: GlyphRenderer[HBar | HSpan]) -> None:
     renderer.add_labels("name")  # mypy: misc; pyright: reportAttributeAccessIssue
@@ -49,7 +50,6 @@ assert_type(curves.add_labels("weight", normal_offset=18), AttachedLabels)
 assert_type(curves.add_labels("weight", normal_offset=value(-2, units="data"), x_offset_units="data"), AttachedLabels)
 
 assert_type(GraphRenderer().add_node_labels("name", rows=[0], y_offset=18, text_color="navy"), AttachedLabels)
-
 assert_type(curves.add_axis_labels(at="end", side="right", template="@weight", rows=[0], color=field("color")), GlyphAxisLabel)
 assert_type(curves.add_axis_labels(at=[0.25, 0.75], template="$value{0.0}"), GlyphAxisLabel)
 assert_type(CrosshairTool().add_axis_labels(axis=p.yaxis, text_color="white", padding=4), CrosshairAxisLabel)
@@ -57,3 +57,5 @@ CrosshairTool().add_axis_labels(at="end")  # mypy: call-arg | pyright: reportCal
 CrosshairTool().add_axis_labels(rows=[0])  # mypy: call-arg | pyright: reportCallIssue
 CrosshairTool().add_axis_labels(color=field("color"))  # mypy: call-arg | pyright: reportCallIssue
 CrosshairTool().add_axis_labels(text_colour="white")  # mypy: call-arg | pyright: reportCallIssue
+assert_type(bars.add_labels("name", level="annotation"), AttachedLabels)
+assert_type(GraphRenderer().add_edge_labels("weight", level="overlay"), AttachedLabels)
