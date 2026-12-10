@@ -17,7 +17,6 @@ import numpy as np
 
 from bokeh.io import show
 from bokeh.models import (
-    AllIndices,
     ColumnDataSource,
     CustomJS,
     GroupFilter,
@@ -52,11 +51,11 @@ source = ColumnDataSource(data=dict(
     shipped=(rng.random(size=N) < 0.7).tolist(),
 ))
 
-view = IndexedSubset()
+region = GroupFilter(field_name="region", group="All", all_value="All")
 
 table = VirtualTable(
     source=source,
-    view=view,
+    view=IndexedSubset(filter=region),
     columns=[
         VirtualColumn(field="order", title="Order", width=110, editable=False),
         VirtualColumn(field="date", title="Date", width=100, format="%b %d, %Y", formatter="datetime", editable=False),
@@ -85,20 +84,6 @@ source.selected.js_on_change("indices", CustomJS(
 ))
 
 select = Select(title="Region", value="All", options=["All", *regions.tolist()])
-select.js_on_change("value", CustomJS(
-    args=dict(
-        view=view,
-        all_rows=AllIndices(),
-        region=GroupFilter(field_name="region", group=str(regions[0])),
-    ),
-    code="""
-    if (cb_obj.value == "All") {
-      view.filter = all_rows
-    } else {
-      region.group = cb_obj.value
-      view.filter = region
-    }
-    """,
-))
+select.js_link("value", region, "group")
 
 show([select, info, table]) # TODO column([select, info, table]) when HTML is a UIElement/UIFragment
