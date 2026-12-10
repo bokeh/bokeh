@@ -48,6 +48,47 @@ describe("models/widgets/completions module", () => {
         expect(filter_completions(completions, "", {search_strategy})).to.be.equal(completions)
       }
     })
+
+    describe("with ignore_diacritics=true", () => {
+      const completions = ["Łódź", "Lodz", "Pieśń", "Piesn", "Kraków"]
+
+      it("should match letters with diacritics with letters without them", () => {
+        const options = {ignore_diacritics: true} as const
+        expect(filter_completions(completions, "Lodz", options)).to.be.equal(["Łódź", "Lodz"])
+        expect(filter_completions(completions, "Pies", options)).to.be.equal(["Pieśń", "Piesn"])
+      })
+
+      it("should match letters with diacritics only with the same letters", () => {
+        const options = {ignore_diacritics: true} as const
+        expect(filter_completions(completions, "Łodz", options)).to.be.equal(["Łódź"])
+        expect(filter_completions(completions, "Pieś", options)).to.be.equal(["Pieśń"])
+      })
+
+      it("should not match letters with diacritics with letters without them by default", () => {
+        expect(filter_completions(completions, "Lodz")).to.be.equal(["Lodz"])
+      })
+
+      it("should respect case_sensitive", () => {
+        expect(filter_completions(completions, "lodz", {ignore_diacritics: true})).to.be.equal([])
+        expect(filter_completions(completions, "lodz", {ignore_diacritics: true, case_sensitive: false})).to.be.equal(["Łódź", "Lodz"])
+        expect(filter_completions(completions, "łÓdŹ", {ignore_diacritics: true, case_sensitive: false})).to.be.equal(["Łódź"])
+      })
+
+      it("should support all search strategies", () => {
+        const options = {ignore_diacritics: true, case_sensitive: false} as const
+        expect(filter_completions(completions, "kra", {...options, search_strategy: "starts_with"})).to.be.equal(["Kraków"])
+        expect(filter_completions(completions, "kow", {...options, search_strategy: "ends_with"})).to.be.equal(["Kraków"])
+        expect(filter_completions(completions, "esn", {...options, search_strategy: "includes"})).to.be.equal(["Pieśń", "Piesn"])
+        expect(filter_completions(completions, "^l.dz$", {...options, search_strategy: "regex"})).to.be.equal(["Łódź", "Lodz"])
+        expect(filter_completions(completions, "^łódź$", {...options, search_strategy: "regex"})).to.be.equal(["Łódź"])
+      })
+
+      it("should match decomposed completions", () => {
+        const options = {ignore_diacritics: true} as const
+        expect(filter_completions(["Pies\u0301n\u0301"], "Piesn", options)).to.be.equal(["Pies\u0301n\u0301"])
+        expect(filter_completions(["Pies\u0301n\u0301"], "Pieśń", options)).to.be.equal(["Pies\u0301n\u0301"])
+      })
+    })
   })
 
   describe("match_completion()", () => {
@@ -82,6 +123,16 @@ describe("models/widgets/completions module", () => {
       // "İ".toLowerCase() is "i̇", i.e. two code units
       const options = {case_sensitive: false, search_strategy: "includes"} as const
       expect(match_completion("İstanbul", "stan", options)).to.be.equal([0, 0])
+    })
+
+    it("should find the matching part of the completion with ignore_diacritics=true", () => {
+      const options = {ignore_diacritics: true, case_sensitive: false} as const
+      expect(match_completion("Łódź", "od", {...options, search_strategy: "includes"})).to.be.equal([1, 3])
+      expect(match_completion("Pieśń", "sn", {...options, search_strategy: "ends_with"})).to.be.equal([3, 5])
+      // Combining marks belong to the characters they follow.
+      expect(match_completion("Pies\u0301n\u0301", "sn", {...options, search_strategy: "ends_with"})).to.be.equal([3, 7])
+      expect(match_completion("İstanbul", "stan", {...options, search_strategy: "includes"})).to.be.equal([1, 5])
+      expect(match_completion("Łódź", "o.z", {...options, search_strategy: "regex"})).to.be.equal([1, 4])
     })
   })
 

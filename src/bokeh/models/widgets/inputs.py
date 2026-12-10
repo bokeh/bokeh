@@ -426,6 +426,16 @@ class AutocompleteInput(TextInput):
     Enable or disable case sensitivity.
     """)
 
+    ignore_diacritics = Bool(default=False, help="""
+    Whether letters without diacritics match letters with diacritics, e.g.
+    ``"Lodz"`` matches ``"Łódź"``. This works one way: typed letters with
+    diacritics match only the same letters, e.g. ``"Łodz"`` doesn't match
+    ``"Lodz"``.
+
+    With ``search_strategy="regex"``, a completion matches if the regular
+    expression matches the completion or the completion without diacritics.
+    """)
+
     restrict = Bool(default=True, help="""
     Set to False in order to allow users to enter text that is not present in the list of completion strings.
     """)

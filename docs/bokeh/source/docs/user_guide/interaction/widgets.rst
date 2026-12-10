@@ -89,7 +89,9 @@ will match against the start of the possible inputs. Changing ``search_strategy`
 to ``"ends_with"`` matches against the end of the possible inputs, and
 ``"includes"`` means that matches against any substring of the possible inputs
 will be shown. With ``"regex"``, the typed text is a regular expression matched
-against the possible inputs:
+against the possible inputs. Setting ``ignore_diacritics`` to ``True`` lets
+letters without diacritics match letters with them, e.g. ``"Lodz"`` matches
+``"Łódź"``:
 
 .. bokeh-plot:: __REPO__/examples/interaction/widgets/autocompleteinput.py
     :source-position: below
