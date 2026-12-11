@@ -566,6 +566,11 @@ def _combine_document_events(new_event: DocumentChangedEvent, old_events: list[D
     for event in reversed(old_events):
         if event.combine(new_event):
             return
+        # Changes of a dataspec and of its units (e.g. ``width`` and ``width_units``) are both sent
+        # as changes of the dataspec, so they must not be reordered by combining across each other.
+        if isinstance(new_event, ModelChangedEvent) and isinstance(event, ModelChangedEvent) and event.model is new_model:
+            if event.attr != new_event.attr and event._serialized_attr == new_event._serialized_attr:
+                break
         # Composite geometry edits must retain their order relative to property replacements.
         # A ModelChanged event for "records" is an ordinary property update.
         if new_eligible and getattr(event, "model", None) is new_model:

@@ -78,6 +78,7 @@ from bokeh.io.doc import curdoc
 from bokeh.model import DataModel
 from bokeh.models import (
     ColumnDataSource,
+    GeometryDataSource,
     HArea,
     HAreaStep,
     VArea,
@@ -1235,6 +1236,177 @@ class TestDocument:
         root1.foo = 123 # so 71 gets set as a number
         assert patch_test(71) == 71
         assert 'screen' == root1.foo_units
+
+    def test_units_change_sent_as_spec_change(self) -> None:
+        d = document.Document()
+        root1 = ModelWithSpecInTestDocument(foo=42)
+        d.add_root(root1)
+        copy = document.Document.from_json(d.to_json())
+        root2 = copy.get_model_by_id(root1.id)
+        assert isinstance(root2, ModelWithSpecInTestDocument)
+
+        events: list[ModelChangedEvent] = []
+        d.on_change(lambda event: events.append(event))
+
+        def check(value: Value, units: str) -> None:
+            # the Python event is for the units property, but it is sent as a change of the spec
+            assert [(e.attr, e.new) for e in events] == [("foo_units", units)]
+            patch = patch_doc(events).content
+            assert [(e["attr"], e["new"]) for e in patch["events"]] == [("foo", Serializer().encode(value))]
+            copy.apply_json_patch(patch)
+            assert root2.lookup("foo").get_value(root2) == value
+            assert root2.foo_units == units
+            events.clear()
+
+        root1.foo_units = "screen"
+        check(Value(42, units="screen"), "screen")
+
+        root1.foo_units = "data"
+        check(Value(42), "data")
+
+        root1.foo = dict(value=40, units="screen")
+        assert [e.attr for e in events] == ["foo_units", "foo"]
+        patch = patch_doc(events).content
+        assert [e["attr"] for e in patch["events"]] == ["foo", "foo"]
+        copy.apply_json_patch(patch)
+        assert root2.lookup("foo").get_value(root2) == Value(40, units="screen")
+        assert root2.foo_units == "screen"
+
+        # the receiver's units property is in charge of its units again
+        root2.foo_units = "data"
+        assert root2.lookup("foo").get_value(root2) == Value(40)
+
+    def test_units_change_held_keeps_wire_order(self) -> None:
+        d = document.Document()
+        root1 = ModelWithSpecInTestDocument(foo=42)
+        d.add_root(root1)
+        copy = document.Document.from_json(d.to_json())
+        root2 = copy.get_model_by_id(root1.id)
+        assert isinstance(root2, ModelWithSpecInTestDocument)
+
+        events: list[ModelChangedEvent] = []
+        d.on_change(lambda event: events.append(event))
+
+        d.hold("combine")
+        root1.foo = 43
+        root1.foo_units = "screen"
+        root1.foo = 44
+        root1.foo_units = "data"
+        root1.foo_units = "screen"
+        d.unhold()
+
+        # changes of ``foo`` and ``foo_units`` don't combine across each other
+        assert [e.attr for e in events] == ["foo", "foo_units", "foo", "foo_units"]
+        copy.apply_json_patch(patch_doc(events).content)
+        assert root2.lookup("foo").get_value(root2) == Value(44, units="screen")
+        assert root2.foo_units == "screen"
+
+    def test_units_from_json_set_units_property(self) -> None:
+        d = document.Document()
+        root1 = ModelWithSpecInTestDocument(foo=42, foo_units="screen")
+        d.add_root(root1)
+        copy = document.Document.from_json(d.to_json())
+        root2 = copy.get_model_by_id(root1.id)
+        assert isinstance(root2, ModelWithSpecInTestDocument)
+        assert root2.foo_units == "screen"
+        assert root2.lookup("foo").get_value(root2) == Value(42, units="screen")
+
+    def test_units_change_invokes_units_callbacks(self) -> None:
+        d = document.Document()
+        root1 = ModelWithSpecInTestDocument(foo=42)
+        d.add_root(root1)
+
+        calls: list[tuple[str, Any, Any]] = []
+        root1.on_change("foo", lambda attr, old, new: calls.append((attr, old, new)))
+        root1.on_change("foo_units", lambda attr, old, new: calls.append((attr, old, new)))
+
+        root1.foo_units = "screen"
+        assert calls == [("foo_units", "data", "screen")]
+        calls.clear()
+
+        d.hold("combine")
+        root1.foo = 43
+        root1.foo_units = "data"
+        assert calls == []
+        d.unhold()
+        assert calls == [("foo", 42, 43), ("foo_units", "screen", "data")]
+        calls.clear()
+
+        d.hold("combine")
+        root1.foo_units = "screen"
+        root1.foo = 44
+        root1.foo_units = "data"
+        root1.foo = 45
+        d.unhold()
+        assert calls == [("foo_units", "data", "screen"), ("foo", 43, 44), ("foo_units", "screen", "data"), ("foo", 44, 45)]
+
+    def test_units_callbacks_not_replayed_after_ordered_dispatch(self) -> None:
+        d = document.Document()
+        root1 = ModelWithSpecInTestDocument(foo=42)
+        source = GeometryDataSource(geometries=[None], data={"label": ["A"]})
+        d.add_root(root1)
+        d.add_root(source)
+
+        calls: list[tuple[str, Any, Any]] = []
+        root1.on_change("foo", lambda attr, old, new: calls.append((attr, old, new)))
+        root1.on_change("foo_units", lambda attr, old, new: calls.append((attr, old, new)))
+
+        def on_data(attr: str, old: Any, new: Any) -> None:
+            d.hold("combine")
+            root1.foo = 43
+            root1.foo_units = "screen"
+            d.unhold()
+            d.hold("combine")
+        source.on_change("data", on_data)
+
+        # the stream is dispatched in order, and its callback starts a new hold
+        source.stream({"geometries": [None], "data": {"label": ["B"]}})
+        assert calls == [("foo", 42, 43), ("foo_units", "data", "screen")]
+        calls.clear()
+
+        root1.foo = 44
+        d.unhold()
+        assert calls == [("foo", 43, 44)]
+
+    def test_units_patch_preserves_setter(self) -> None:
+        d = document.Document()
+        root1 = ModelWithSpecInTestDocument(foo=42)
+        d.add_root(root1)
+        events: list[ModelChangedEvent] = []
+        d.on_change(lambda event: events.append(event))
+        setter = object()
+        event = ModelChangedEvent(d, root1, "foo", dict(value=58, units="screen"))
+        patch = patch_doc([event]).content
+
+        d._apply_json_patch(patch, setter=setter)
+
+        assert root1.lookup("foo").get_value(root1) == Value(58, units="screen")
+        assert [e.attr for e in events] == ["foo_units", "foo"]
+        assert all(e.setter is setter for e in events)
+
+    def test_units_patch_with_spec_value_sets_units_property(self) -> None:
+        d = document.Document()
+        root1 = ModelWithSpecInTestDocument(foo=42)
+        d.add_root(root1)
+        events: list[ModelChangedEvent] = []
+        d.on_change(lambda event: events.append(event))
+        setter = object()
+
+        def patch(value: Value | Field) -> None:
+            event = ModelChangedEvent(d, root1, "foo", value)
+            d._apply_json_patch(patch_doc([event]).content, setter=setter)
+
+        patch(Value(58, units="screen"))
+        assert root1.foo_units == "screen"
+        assert root1.lookup("foo").get_value(root1) == Value(58, units="screen")
+        assert events and all(e.setter is setter for e in events)
+        events.clear()
+
+        # a spec value without units has the default units
+        patch(Field("bar"))
+        assert root1.foo_units == "data"
+        assert root1.lookup("foo").get_value(root1) == Field("bar")
+        assert events and all(e.setter is setter for e in events)
 
     def test_patch_reference_property(self) -> None:
         d = document.Document()
