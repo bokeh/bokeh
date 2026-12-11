@@ -374,7 +374,7 @@ export class RangeManager {
     return new_span < span(rng.start, rng.end) && new_span < MIN_PRECISION_STEPS*Number.EPSILON*magnitude
   }
 
-  protected static _get_weight_to_constrain_interval(rng: Range, range_info: Interval, panning = false): number {
+  protected static _get_weight_to_constrain_interval(rng: Range, range_info: Interval, panning: boolean = false): number {
     // Get the weight by which a range-update can be applied
     // to still honor the interval limits (including the implicit
     // max interval imposed by the bounds)
