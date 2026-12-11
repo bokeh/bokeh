@@ -1,3 +1,4 @@
+import {expect} from "#framework/assertions"
 import {column, display, fig, row} from "#framework/layouts"
 
 import type {OutputBackend} from "@bokehjs/core/enums"
@@ -63,6 +64,13 @@ describe("HexTile glyph", () => {
     ...repeat("v", 5),
     ...repeat("`", 4),
   ]
+
+  it("should render an empty plot with empty data", async () => {
+    const p = fig([300, 300])
+    const renderer = p.hex_tile([], [])
+    const {view} = await display(p)
+    expect(view.owner.get_one(renderer).glyph.data_size).to.be.equal(0)
+  })
 
   it("should support 'pointytop' orientation", async () => {
     const p0 = fig([300, 300], {match_aspect: true, title: "pointytop"})
