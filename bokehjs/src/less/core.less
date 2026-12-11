@@ -10,6 +10,11 @@
 *, ::before, ::after {
   // box-sizing is not inherited by default, so force it to get consistent results
   box-sizing: inherit;
+}
+
+:where(*:not(svg, svg *)) {
+  // Keep font-family inheritance out of SVG elements so presentation attributes
+  // (e.g. <text font-family="Courier">) are not overridden by author rules.
   font-family: inherit;
 }
 
