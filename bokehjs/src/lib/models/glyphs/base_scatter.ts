@@ -139,7 +139,7 @@ export function scatter_view<Base extends AbstractConstructor<PositionedGlyphVie
     }
 
     protected override _compute_can_use_webgl(): boolean {
-      return is_empty(this.model.defs) || u.every(this.marker, is_MarkerType)
+      return this._render_one == null && (is_empty(this.model.defs) || u.every(this.marker, is_MarkerType))
     }
 
     protected async _update_defs(): Promise<void> {

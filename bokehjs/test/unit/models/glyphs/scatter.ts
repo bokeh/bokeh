@@ -1,4 +1,6 @@
 import {expect, expect_instanceof} from "#framework/assertions"
+import {display, fig} from "#framework/layouts"
+import {restorable} from "#framework/util"
 import * as sinon from "sinon"
 
 import {create_glyph_renderer_view, create_glyph_view} from "./_util"
@@ -7,6 +9,7 @@ import {Marker, MarkerView} from "@bokehjs/models/glyphs/marker"
 import {ColumnDataSource} from "@bokehjs/models/sources/column_data_source"
 import type {Context2d} from "@bokehjs/core/util/canvas"
 import type {VectorVisuals} from "@bokehjs/models/glyphs/defs"
+import {settings} from "@bokehjs/core/settings"
 import type {Geometry} from "@bokehjs/core/geometry"
 import {Range1d} from "@bokehjs/models/ranges/range1d"
 import {FactorRange} from "@bokehjs/models/ranges/factor_range"
@@ -99,25 +102,32 @@ describe("Glyph (using Scatter as a concrete Glyph)", () => {
 })
 
 describe("MarkerView subclasses", () => {
-  it("uses the inherited single-marker rendering hook", async () => {
-    const render_one = sinon.spy((_ctx: Context2d, _i: number, _r: number, _visuals: VectorVisuals) => {})
+  for (const output_backend of ["canvas", "webgl"] as const) {
+    it(`uses the inherited single-marker rendering hook on ${output_backend}`, async () => {
+      using _force_webgl = restorable(sinon.stub(settings, "force_webgl").get(() => false))
+      const render_one = sinon.spy((_ctx: Context2d, _i: number, _r: number, _visuals: VectorVisuals) => {})
 
-    class CustomMarkerView extends MarkerView {
-      protected override _render_one = render_one
-    }
-
-    class CustomMarker extends Marker {
-      declare __view_type__: CustomMarkerView
-
-      static {
-        this.prototype.default_view = CustomMarkerView
+      class CustomMarkerView extends MarkerView {
+        protected override _render_one = render_one
       }
-    }
 
-    const glyph = CustomMarker.create({x: {field: "x"}, y: {field: "y"}})
-    await create_glyph_view(glyph, {x: [50], y: [50]})
-    expect(render_one.called).to.be.true
-  })
+      class CustomMarker extends Marker {
+        declare __view_type__: CustomMarkerView
+
+        static {
+          this.prototype.default_view = CustomMarkerView
+        }
+      }
+
+      const plot = fig([200, 200], {x_range: [0, 100], y_range: [0, 100], output_backend})
+      const glyph = CustomMarker.create({x: {field: "x"}, y: {field: "y"}})
+      const source = ColumnDataSource.create({data: {x: [50], y: [50]}})
+      const renderer = plot.add_glyph(glyph, source)
+      const {view} = await display(plot)
+      expect(view.owner.get_one(renderer).glyph.has_webgl()).to.be.false
+      expect(render_one.called).to.be.true
+    })
+  }
 })
 
 describe("Scatter", () => {
