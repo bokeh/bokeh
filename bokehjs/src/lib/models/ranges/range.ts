@@ -32,7 +32,7 @@ export abstract class Range extends Model {
 
   static {
     this.internal<Range.Internal, Range>(({Float, Tuple}) => ({
-      computed_bounds: [ Tuple(Float, Float) ],
+      computed_bounds: [ Tuple(Float.with({allow_inf: true}), Float.with({allow_inf: true})) ],
     }))
 
     this.define<Range.Props, Range>(({Float, Nullable}) => ({

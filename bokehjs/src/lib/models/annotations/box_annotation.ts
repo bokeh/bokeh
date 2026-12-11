@@ -34,7 +34,7 @@ import {FactorLike, FactorRange} from "../ranges/factor_range"
 import {Or, Float, Ref} from "core/kinds"
 import type {Infer} from "core/kinds"
 
-const CoordinateLike = Or(Float, FactorLike, Ref(Coordinate))
+const CoordinateLike = Or(Float.with({allow_nan: true}), FactorLike, Ref(Coordinate))
 type CoordinateLike = Infer<typeof CoordinateLike>
 
 type DragSnapshot = {
@@ -873,8 +873,8 @@ export class BoxAnnotation extends Annotation {
 
       min_width:    [ NonNegative(Float), 0 ],
       min_height:   [ NonNegative(Float), 0 ],
-      max_width:    [ Positive(Float), Infinity ],
-      max_height:   [ Positive(Float), Infinity ],
+      max_width:    [ Positive(Float.with({allow_inf: true})), Infinity ],
+      max_height:   [ Positive(Float.with({allow_inf: true})), Infinity ],
 
       border_radius: [ BorderRadius, 0 ],
 

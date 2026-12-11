@@ -20,7 +20,7 @@ export class Minimum extends ScalarExpression<number> {
   static {
     this.define<Minimum.Props>(({Float, Str}) => ({
       field:   [ Str ],
-      initial: [ Float, Infinity ],
+      initial: [ Float.with({allow_inf: true}), Infinity ],
     }))
   }
 

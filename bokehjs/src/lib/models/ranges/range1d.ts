@@ -24,8 +24,8 @@ export class Range1d extends NumericalRange {
 
   static {
     this.internal<Range1d.Internal>(({Float}) => ({
-      _reset_start: [ Float ],
-      _reset_end: [ Float ],
+      _reset_start: [ Float.with({allow_nan: true, allow_inf: true}) ],
+      _reset_end: [ Float.with({allow_nan: true, allow_inf: true}) ],
     }))
 
     this.define<Range1d.Props, Range1d>(({Float, Nullable}) => ({

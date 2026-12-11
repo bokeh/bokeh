@@ -119,8 +119,35 @@ export namespace Kinds {
   }
 
   export class Float extends Primitive<number> {
+    readonly allow_nan: boolean
+    readonly allow_inf: boolean
+
+    constructor({allow_nan = false, allow_inf = false}: {allow_nan?: boolean, allow_inf?: boolean} = {}) {
+      super()
+      this.allow_nan = allow_nan
+      this.allow_inf = allow_inf
+    }
+
     valid(value: unknown): value is number {
-      return tp.isNumber(value)
+      if (!tp.isNumber(value)) {
+        return false
+      }
+
+      const number = Number(value)
+      return Number.isFinite(number) ||
+        (this.allow_nan && Number.isNaN(number)) ||
+        (this.allow_inf && (number == Infinity || number == -Infinity))
+    }
+
+    with(options: {allow_nan?: boolean, allow_inf?: boolean}): Float {
+      return new Float(options)
+    }
+
+    override get kind_args(): unknown[] {
+      return [
+        ...(this.allow_nan ? ["allow_nan=true"] : []),
+        ...(this.allow_inf ? ["allow_inf=true"] : []),
+      ]
     }
   }
 

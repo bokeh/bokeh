@@ -25,7 +25,7 @@ from typing import TYPE_CHECKING, Sequence, Unpack
 
 from ...core.property.container import Seq
 from ...core.property.instance import Instance
-from ...core.property.numeric import Float
+from ...core.property.primitive import Float
 from ._glyph_attachment import ContourLabels
 from .glyph_renderer import GlyphRenderer
 from .renderer import DataRenderer

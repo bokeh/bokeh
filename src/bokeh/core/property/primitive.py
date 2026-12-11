@@ -21,11 +21,15 @@ log = logging.getLogger(__name__)
 #-----------------------------------------------------------------------------
 
 import numbers
+from math import inf
+from typing import Any, Self, cast
 
 import numpy as np
 
 from ._sphinx import property_link, register_type_link
 from .bases import Init, PrimitiveProperty
+from .exceptions import ValidationError
+from .singletons import _NotGiven
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -145,7 +149,7 @@ class Int(PrimitiveProperty[int]):
         super().__init__(default=default, help=help)
 
 class Float(PrimitiveProperty[float]):
-    """ Accept floating point values.
+    """ Accept finite floating point values by default.
 
     Args:
         default (float, optional) :
@@ -153,6 +157,12 @@ class Float(PrimitiveProperty[float]):
 
         help (str or None, optional) :
             A documentation string for this property. (default: None)
+
+        allow_nan (bool, optional) :
+            Whether to accept ``NaN``. (default: False)
+
+        allow_inf (bool, optional) :
+            Whether to accept positive and negative infinity. (default: False)
 
     Example:
 
@@ -176,8 +186,39 @@ class Float(PrimitiveProperty[float]):
     _underlying_type = (numbers.Real,)
     _not_underlying_type = bokeh_bool_types
 
-    def __init__(self, default: Init[float] = 0.0, *, help: str | None = None) -> None:
+    def __init__(self, default: Init[float] = 0.0, *, help: str | None = None, allow_nan: bool = False, allow_inf: bool = False) -> None:
         super().__init__(default=default, help=help)
+        self.allow_nan = allow_nan
+        self.allow_inf = allow_inf
+
+    def __call__(self, *, default: Init[float] = _NotGiven, help: str | None = None) -> Self:
+        prop = cast(Self, super().__call__(default=default, help=help))
+        prop.allow_nan = self.allow_nan
+        prop.allow_inf = self.allow_inf
+        return prop
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, Float) and super().__eq__(other) and \
+            self.allow_nan == other.allow_nan and self.allow_inf == other.allow_inf
+
+    def validate(self, value: Any, detail: bool = True) -> None:
+        super().validate(value, detail)
+
+        try:
+            allowed = (self.allow_nan and value != value) or \
+                (self.allow_inf and (value == inf or value == -inf)) or \
+                -inf < value < inf
+        except TypeError:
+            # NumPy timedelta64 is a Real subclass but cannot be compared to infinities.
+            allowed = True
+        if not allowed:
+            expected = "a finite real number"
+            if self.allow_nan:
+                expected += " or NaN"
+            elif self.allow_inf:
+                expected = "a real number other than NaN"
+            msg = "" if not detail else f"expected {expected}, got {value!r}"
+            raise ValidationError(msg)
 
 class Bytes(PrimitiveProperty[bytes]):
     """ Accept bytes values.

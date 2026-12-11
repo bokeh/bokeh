@@ -76,11 +76,11 @@ class NumericalRange(Range):
 
     '''
 
-    start = Required(Either(Float, Datetime, TimeDelta), help="""
+    start = Required(Either(Float(allow_nan=True, allow_inf=True), Datetime, TimeDelta), help="""
     The start of the range.
     """)
 
-    end = Required(Either(Float, Datetime, TimeDelta), help="""
+    end = Required(Either(Float(allow_nan=True, allow_inf=True), Datetime, TimeDelta), help="""
     The end of the range.
     """)
 

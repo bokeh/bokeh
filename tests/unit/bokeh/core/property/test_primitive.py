@@ -176,10 +176,6 @@ class Test_Float:
     def test_valid(self) -> None:
         prop = bcpp.Float()
 
-        assert prop.is_valid(nan)
-        assert prop.is_valid(inf)
-        assert prop.is_valid(-inf)
-
         assert prop.is_valid(0)
         assert prop.is_valid(1)
         assert prop.is_valid(0.0)
@@ -207,6 +203,7 @@ class Test_Float:
         assert prop.is_valid(np.float32(1))
         assert prop.is_valid(np.float64(0))
         assert prop.is_valid(np.float64(1))
+        assert prop.is_valid(10**400)
 
     def test_invalid(self) -> None:
         prop = bcpp.Float()
@@ -228,6 +225,38 @@ class Test_Float:
         assert not prop.is_valid(np.complex128(1.0+1.0j))
         if hasattr(np, "complex256"):
             assert not prop.is_valid(np.complex256(1.0+1.0j))
+
+        for value in (nan, inf, -inf, np.float32(nan), np.float64(inf)):
+            assert not prop.is_valid(value)
+
+    def test_nonfinite_options(self) -> None:
+        nan_only = bcpp.Float(allow_nan=True)
+        inf_only = bcpp.Float(allow_inf=True)
+        both = bcpp.Float(allow_nan=True, allow_inf=True)
+
+        assert nan_only.is_valid(nan)
+        assert not nan_only.is_valid(inf)
+        assert inf_only.is_valid(inf)
+        assert inf_only.is_valid(-inf)
+        assert not inf_only.is_valid(nan)
+        assert all(both.is_valid(value) for value in (nan, inf, -inf, 10**400))
+        assert not both.is_valid(True)
+
+    def test_clone_options(self) -> None:
+        prop = bcpp.Float(allow_nan=True, allow_inf=False)
+        clone = prop(default=1.0, help="cloned")
+
+        assert clone.default == 1.0
+        assert clone.help == "cloned"
+        assert clone.allow_nan
+        assert not clone.allow_inf
+        assert clone.is_valid(nan)
+        assert not clone.is_valid(inf)
+
+    def test_eq_options(self) -> None:
+        assert bcpp.Float() != bcpp.Float(allow_nan=True)
+        assert bcpp.Float(allow_nan=True) == bcpp.Float(allow_nan=True)
+        assert bcpp.Float(allow_nan=True) != bcpp.Float(allow_inf=True)
 
     def test_has_ref(self) -> None:
         prop = bcpp.Float()

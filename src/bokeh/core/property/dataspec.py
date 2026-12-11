@@ -261,7 +261,7 @@ class IntSpec(DataSpec):
 
 class FloatSpec(DataSpec):
     def __init__(self, default: Any, *, help: str | None = None) -> None:
-        super().__init__(Float, default=default, help=help)
+        super().__init__(Float(allow_nan=True, allow_inf=True), default=default, help=help)
 
 class NumberSpec(DataSpec):
     """ A |DataSpec| property that accepts numeric, datetime, and timedelta fixed values.
@@ -278,7 +278,7 @@ class NumberSpec(DataSpec):
     """
 
     def __init__(self, default: Any = Undefined, *, help: str | None = None) -> None:
-        super().__init__(Float, default=default, help=help)
+        super().__init__(Float(allow_nan=True, allow_inf=True), default=default, help=help)
         self.accepts(TimeDelta, convert_timedelta_type)
         self.accepts(Datetime, convert_datetime_type)
 
@@ -453,7 +453,7 @@ class NullDistanceSpec(DistanceSpec):
 
     def __init__(self, default: Any = None, *, help: str | None = None) -> None:
         super().__init__(default=default, help=help)
-        self.value_type = Nullable(Float)
+        self.value_type = Nullable(Float(allow_nan=True, allow_inf=True))
         self._type_params = [Null(), *self._type_params]
 
     def prepare_value(self, owner: HasProps | type[HasProps], name: str, value: Any, *, hint: DocumentPatchedEvent | None = None) -> Any:

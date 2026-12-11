@@ -43,7 +43,7 @@ __all__ = (
 type CoordinateLikeType = float | datetime.date | datetime.datetime | FactorType
 
 # Multi-level factors can be assigned as lists, which are converted to tuples.
-CoordinateLike: Either[CoordinateLikeType, CoordinateLikeType | list[str]] = Either(Float, Datetime, Factor)
+CoordinateLike: Either[CoordinateLikeType, CoordinateLikeType | list[str]] = Either(Float(allow_nan=True), Datetime, Factor)
 
 #-----------------------------------------------------------------------------
 # Dev API
