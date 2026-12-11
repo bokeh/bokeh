@@ -45,6 +45,13 @@ def test_Filter_set_operators() -> None:
     assert isinstance(f4, bmf.SymmetricDifferenceFilter)
     assert len(f4.operands) == 2
 
+def test_GroupFilter_all_value() -> None:
+    f0 = bmf.GroupFilter("region", "North")
+    assert f0.all_value is None
+
+    f1 = bmf.GroupFilter(field_name="region", group="All", all_value="All")
+    assert f1.group == f1.all_value == "All"
+
 #-----------------------------------------------------------------------------
 # Dev API
 #-----------------------------------------------------------------------------

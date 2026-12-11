@@ -419,6 +419,8 @@ describe("default model resolver", () => {
       "VSpan",
       "VStrip",
       "VeeHead",
+      "VirtualColumn",
+      "VirtualTable",
       "WMTSTileSource",
       "WebDataSource",
       "Wedge",

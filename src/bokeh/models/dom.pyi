@@ -6,7 +6,7 @@
 #-----------------------------------------------------------------------------
 
 from abc import abstractmethod
-from typing import Unpack
+from typing import Unpack, overload
 
 from ..core.enums import BuiltinFormatterType as BuiltinFormatter
 from ..core.has_props import HasProps, Qualified
@@ -141,11 +141,16 @@ class ColorRef(ValueRef):
     hex: bool = ...
     swatch: bool = ...
 
-class _HTMLInit(_DOMElementInit, total=False):
-    html: str | list[str | DOMNode | UIElement]
+class _HTMLBaseInit(_DOMElementInit, total=False):
     refs: list[str | DOMNode | UIElement]
 
+class _HTMLInit(_HTMLBaseInit, total=False):
+    html: str | list[str | DOMNode | UIElement]
+
 class HTML(DOMElement):
+    @overload
+    def __init__(self, *html: str | DOMNode | UIElement, **kwargs: Unpack[_HTMLBaseInit]) -> None: ...
+    @overload
     def __init__(self, **kwargs: Unpack[_HTMLInit]) -> None: ...
 
     html: str | list[str | DOMNode | UIElement] = ...
