@@ -5,19 +5,22 @@ filtering and selecting stay fast regardless of the number of rows. Pick
 a region to filter rows, click a column title to sort, use the checkboxes,
 Space or Enter to select rows, Ctrl or Cmd + C to copy them (add Shift
 to copy raw values), and double click a cell (or press F2) to edit it.
-Region, quantity and change cells are colored with color mappers.
+Drag the right edge of a column title to resize the column (use the switch
+to toggle resizing). Region, quantity and change cells are colored with
+color mappers.
 
 .. bokeh-example-metadata::
     :title: Virtual table
-    :keywords: table, virtual, rows, selection, sorting, filtering, editing, copying
+    :keywords: table, virtual, rows, selection, sorting, filtering, editing, copying, resizing
     :apis: bokeh.models.ColumnDataSource, bokeh.models.CustomJS, bokeh.models.GroupFilter, bokeh.models.IndexedSubset,
-        bokeh.models.LinearColorMapper, bokeh.models.Select, bokeh.models.VirtualColumn, bokeh.models.VirtualTable,
-        bokeh.transform.factor_cmap, bokeh.transform.linear_cmap, bokeh.transform.transform
+        bokeh.models.LinearColorMapper, bokeh.models.Select, bokeh.models.Switch, bokeh.models.VirtualColumn,
+        bokeh.models.VirtualTable, bokeh.transform.factor_cmap, bokeh.transform.linear_cmap, bokeh.transform.transform
 '''
 
 import numpy as np
 
 from bokeh.io import show
+from bokeh.layouts import row
 from bokeh.models import (
     ColumnDataSource,
     CustomJS,
@@ -25,6 +28,7 @@ from bokeh.models import (
     IndexedSubset,
     LinearColorMapper,
     Select,
+    Switch,
     VirtualColumn,
     VirtualTable,
 )
@@ -76,6 +80,7 @@ table = VirtualTable(
         VirtualColumn(field="shipped", title="Shipped", width=80, align="center"),
     ],
     selectable="checkbox",
+    resizable_columns=False,
     show_index=True,
     editable=True,
     width=900,
@@ -94,4 +99,9 @@ source.selected.js_on_change("indices", CustomJS(
 select = Select(title="Region", value="All", options=["All", *regions.tolist()])
 select.js_link("value", region, "group")
 
-show([select, info, table]) # TODO column([select, info, table]) when HTML is a UIElement/UIFragment
+resizable = Switch(label="Resizable columns", active=table.resizable_columns)
+resizable.js_link("active", table, "resizable_columns")
+
+settings = row(select, resizable)
+
+show([settings, info, table]) # TODO column([settings, info, table]) when HTML is a UIElement/UIFragment

@@ -13,6 +13,9 @@ import {CategoricalColorMapper} from "@bokehjs/models/mappers/categorical_color_
 import {range} from "@bokehjs/core/util/array"
 import {defer} from "@bokehjs/core/util/defer"
 import {stub} from "sinon"
+import {MouseButton} from "@bokehjs/core/dom"
+
+const {round} = Math
 
 function make_table(n: number, attrs: Partial<VirtualTable.Attrs> = {}): VirtualTable {
   const source = ColumnDataSource.create({
@@ -763,6 +766,113 @@ describe("VirtualTable", () => {
       await defer()
       expect(copy(viewport(view))).to.be.equal("4.00")
       expect(await copy_raw(viewport(view))).to.be.equal("4")
+    })
+  })
+
+  describe("should support resizing columns", () => {
+
+    function pointer(type: string, x: number): PointerEvent {
+      return new PointerEvent(type, {
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+        isPrimary: true,
+        pointerType: "mouse",
+        pointerId: 1,
+        buttons: type == "pointerdown" ? MouseButton.Left : 0,
+        clientX: x,
+        clientY: 0,
+      })
+    }
+
+    function handles(view: VirtualTableView): HTMLElement[] {
+      return query(view, ".bk-resize-handle")
+    }
+
+    function header_width(view: VirtualTableView, col: number): number {
+      return query(view, ".bk-header-cell")[col].getBoundingClientRect().width
+    }
+
+    it("by dragging the right edge of a column's title", async () => {
+      const table = make_table(5, {resizable_columns: true})
+      const view = await render(table)
+      const [name] = table.columns
+      expect(handles(view).length).to.be.equal(2)
+      const initial = header_width(view, 0)
+
+      const [handle] = handles(view)
+      handle.dispatchEvent(pointer("pointerdown", 100))
+      handle.dispatchEvent(pointer("pointermove", 120))
+      handle.dispatchEvent(pointer("pointermove", 70))
+      await defer()
+      // only the rendered width changes while dragging
+      expect(name.width).to.be.null
+      expect(header_width(view, 0)).to.be.equal(round(initial) - 30)
+
+      handle.dispatchEvent(pointer("pointerup", 70))
+      await defer()
+      expect(name.width).to.be.equal(round(initial) - 30)
+      expect(header_width(view, 0)).to.be.equal(round(initial) - 30)
+    })
+
+    it("with a minimum width", async () => {
+      const table = make_table(5, {resizable_columns: true})
+      const view = await render(table)
+      const [, value] = table.columns
+      const [, handle] = handles(view)
+      handle.dispatchEvent(pointer("pointerdown", 100))
+      handle.dispatchEvent(pointer("pointermove", -500))
+      handle.dispatchEvent(pointer("pointerup", -500))
+      await defer()
+      expect(value.width).to.be.equal(20)
+    })
+
+    it("and restore the width when cancelled with Escape", async () => {
+      const table = make_table(5, {resizable_columns: true})
+      const view = await render(table)
+      const [, value] = table.columns
+      const [, handle] = handles(view)
+      handle.dispatchEvent(pointer("pointerdown", 100))
+      handle.dispatchEvent(pointer("pointermove", 150))
+      await defer()
+      expect(header_width(view, 1)).to.be.equal(130)
+
+      document.dispatchEvent(new KeyboardEvent("keydown", {key: "Escape", bubbles: true, cancelable: true}))
+      handle.dispatchEvent(pointer("pointerup", 150))
+      await defer()
+      expect(value.width).to.be.equal(80)
+      expect(header_width(view, 1)).to.be.equal(80)
+    })
+
+    it("without sorting", async () => {
+      const table = make_table(5, {resizable_columns: true})
+      const view = await render(table)
+      const [, handle] = handles(view)
+      handle.dispatchEvent(pointer("pointerdown", 100))
+      handle.dispatchEvent(pointer("pointermove", 120))
+      handle.dispatchEvent(pointer("pointerup", 120))
+      click(handle)
+      await defer()
+      expect(query(view, ".bk-header-cell")[1].getAttribute("aria-sort")).to.be.equal("none")
+    })
+
+    it("only if enabled", async () => {
+      const table = make_table(5)
+      const view = await render(table)
+      expect(handles(view).length).to.be.equal(0)
+      table.resizable_columns = true
+      await defer()
+      expect(handles(view).length).to.be.equal(2)
+      table.columns[0].resizable = false
+      await defer()
+      expect(handles(view).length).to.be.equal(1)
+      table.resizable_columns = false
+      await defer()
+      expect(handles(view).length).to.be.equal(0)
+      table.resizable_columns = true
+      table.disabled = true
+      await defer()
+      expect(handles(view).length).to.be.equal(0)
     })
   })
 })

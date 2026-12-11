@@ -21,12 +21,14 @@ import {clamp} from "core/util/math"
 import {sorted} from "core/util/array"
 import {DEFAULT_FORMATTERS} from "core/util/templating"
 import {logger} from "core/logging"
+import type {GestureHandlers, PanEvent} from "core/ui_gestures"
+import {UIGestures} from "core/ui_gestures"
 import {CustomJSHover} from "../tools/inspectors/customjs_hover"
 import type {ReadonlySignal} from "@preact/signals"
 import {signal, computed} from "@preact/signals"
 import * as virtual_table_css from "styles/widgets/virtual_table.css"
 
-const {min, max, floor, ceil} = Math
+const {min, max, floor, ceil, round} = Math
 
 /** Rows rendered above and below the viewport, to avoid flicker when scrolling. */
 const OVERSCAN = 8
@@ -36,6 +38,9 @@ const MIN_COLUMN_WIDTH = 80
 
 /** Maximum number of rows that determine the natural height of the table, when its height isn't constrained. */
 const MAX_NATURAL_ROWS = 10
+
+/** Minimum width of a column when resizing it. */
+const MIN_RESIZED_WIDTH = 20
 
 /** Width of the column with row selection checkboxes. */
 const CHECKBOX_COLUMN_WIDTH = 28
@@ -168,6 +173,9 @@ export class VirtualTableView extends WidgetView {
   protected readonly _active = signal<Cell | null>(null)
   protected readonly _editing = signal<Cell | null>(null)
 
+  /** Width of a column that is being resized, until the drag ends and sets its `width`. */
+  protected readonly _resizing = signal<{column: VirtualColumn, width: number} | null>(null)
+
   /** Row position where a Shift-extended selection starts. */
   protected _anchor: number | null = null
 
@@ -270,6 +278,10 @@ export class VirtualTableView extends WidgetView {
     remove_views(this._subset_views)
     this._viewport_observer?.disconnect()
     this._viewport_observer = null
+    for (const gestures of this._resize_gestures.values()) {
+      gestures.remove()
+    }
+    this._resize_gestures.clear()
     super.remove()
   }
 
@@ -471,6 +483,60 @@ export class VirtualTableView extends WidgetView {
     }
     this._editing.value = null
     this._anchor = null
+  }
+
+  /** Gestures of resize handles of columns, while the handles are mounted. */
+  protected readonly _resize_gestures = new Map<VirtualColumn, UIGestures>()
+  protected readonly _resize_refs = new WeakMap<VirtualColumn, (el: HTMLElement | null) => void>()
+
+  /**
+   * A (stable) ref of a column's resize handle, which connects the handle's gestures
+   * when it's mounted and removes them when it's unmounted.
+   */
+  protected _resize_ref(column: VirtualColumn): (el: HTMLElement | null) => void {
+    let ref = this._resize_refs.get(column)
+    if (ref == null) {
+      ref = (el: HTMLElement | null) => {
+        this._resize_gestures.get(column)?.remove()
+        this._resize_gestures.delete(column)
+        if (el != null) {
+          const gestures = new UIGestures(el, this._resize_handlers(column, el))
+          gestures.connect_signals()
+          this._resize_gestures.set(column, gestures)
+        }
+      }
+      this._resize_refs.set(column, ref)
+    }
+    return ref
+  }
+
+  /**
+   * Resizes a column by dragging the right edge of its header cell. While dragging,
+   * only the rendered width changes, and the column's `width` is set when the drag
+   * ends, to not update the model (and possibly the server) on every pointer move.
+   * Escape or a canceled pointer restores the original width.
+   */
+  protected _resize_handlers(column: VirtualColumn, handle: HTMLElement): GestureHandlers {
+    let start_width = 0
+    return {
+      on_pan_start: () => {
+        start_width = handle.parentElement?.getBoundingClientRect().width ?? column.width ?? MIN_COLUMN_WIDTH
+        this._resizing.value = {column, width: round(start_width)}
+      },
+      on_pan: (event: PanEvent) => {
+        this._resizing.value = {column, width: max(MIN_RESIZED_WIDTH, round(start_width + event.dx))}
+      },
+      on_pan_end: () => {
+        const resizing = this._resizing.value
+        this._resizing.value = null
+        if (resizing != null) {
+          column.width = resizing.width
+        }
+      },
+      on_pan_cancel: () => {
+        this._resizing.value = null
+      },
+    }
   }
 
   protected _is_editable(column: VirtualColumn): boolean {
@@ -798,7 +864,7 @@ export class VirtualTableView extends WidgetView {
   override component(): VNode {
     const {
       source, row_height, show_header, show_index, index_header, index_width,
-      selectable, multi_selectable, sortable, disabled,
+      selectable, multi_selectable, sortable, resizable_columns, disabled,
     } = this.model
 
     const columns = this.visible_columns
@@ -829,8 +895,9 @@ export class VirtualTableView extends WidgetView {
         min_width += 8*digits + 9
       }
     }
+    const resizing = this._resizing.value
     for (const column of columns) {
-      const {width} = column
+      const width = resizing?.column == column ? resizing.width : column.width
       tracks.push(width != null ? `${width}px` : `minmax(${MIN_COLUMN_WIDTH}px, 1fr)`)
       min_width += width ?? MIN_COLUMN_WIDTH
     }
@@ -885,6 +952,7 @@ export class VirtualTableView extends WidgetView {
             const sorted = rank != -1 ? (sort[rank].ascending ? "ascending" : "descending") : null
             // Only the primary sorted column is announced, as recommended for `aria-sort`.
             const aria_sort = is_sortable ? (rank == 0 && sorted != null ? sorted : "none") : undefined
+            const is_resizable = resizable_columns && column.resizable && !disabled
             const style = column.align != "left" ? {textAlign: column.align} : undefined
             return (
               <div
@@ -899,6 +967,17 @@ export class VirtualTableView extends WidgetView {
                 <span class={virtual_table_css.title}>{column.title ?? column.field}</span>
                 {sorted != null ? <span class={cls(virtual_table_css.sort_indicator, sorted == "ascending" ? virtual_table_css.ascending : virtual_table_css.descending)}></span> : null}
                 {sorted != null && sort.length > 1 ? <span class={virtual_table_css.sort_rank}>{rank + 1}</span> : null}
+                {is_resizable ? (
+                  <div
+                    class={virtual_table_css.resize_handle}
+                    role="separator"
+                    aria-orientation="vertical"
+                    aria-label={`Resize column ${column.title ?? column.field}`}
+                    ref={this._resize_ref(column)}
+                    onClick={(event) => event.stopPropagation()}
+                    onDblClick={(event) => event.stopPropagation()}
+                  />
+                ) : null}
               </div>
             )
           })}
@@ -1013,6 +1092,7 @@ export namespace VirtualColumn {
     format: p.Property<string | null>
     formatter: p.Property<BuiltinFormatter | CustomJSHover>
     sortable: p.Property<boolean>
+    resizable: p.Property<boolean>
     editable: p.Property<boolean>
     visible: p.Property<boolean>
   }
@@ -1034,6 +1114,7 @@ export class VirtualColumn extends Model {
       format:           [ Nullable(Str), null ],
       formatter:        [ Or(BuiltinFormatter, Ref(CustomJSHover)), "numeral" ],
       sortable:         [ Bool, true ],
+      resizable:        [ Bool, true ],
       editable:         [ Bool, true ],
       visible:          [ Bool, true ],
     }))
@@ -1051,6 +1132,7 @@ export namespace VirtualTable {
     multi_selectable: p.Property<boolean>
     select_on_activate: p.Property<boolean>
     sortable: p.Property<boolean>
+    resizable_columns: p.Property<boolean>
     editable: p.Property<boolean>
     show_header: p.Property<boolean>
     show_index: p.Property<boolean>
@@ -1078,6 +1160,7 @@ export class VirtualTable extends Widget {
       multi_selectable:    [ Bool, true ],
       select_on_activate:  [ Bool, false ],
       sortable:            [ Bool, true ],
+      resizable_columns:   [ Bool, false ],
       editable:            [ Bool, false ],
       show_header:         [ Bool, true ],
       show_index:          [ Bool, false ],

@@ -626,6 +626,8 @@ Additionally, the table supports:
 * filtering rows with ``view``, e.g. ``view=IndexedSubset(filter=GroupFilter(...))``,
 * selecting rows with clicks, checkboxes (``selectable="checkbox"``) or the keyboard,
 * editing cells by double click or by pressing F2 (``editable=True``),
+* resizing columns by dragging the right edge of their titles
+  (``resizable_columns=True``),
 * copying selected rows with Ctrl or Cmd + C, as tab-separated text that can be
   pasted into spreadsheet applications (add Shift to copy raw values).
 

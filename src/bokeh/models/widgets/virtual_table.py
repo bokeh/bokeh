@@ -75,6 +75,9 @@ class VirtualColumn(Model):
 
     If not set, the column takes a share of the remaining width of the table,
     but no less than a minimum width.
+
+    Resizing the column by dragging the right edge of its title sets this
+    property, when the drag ends.
     """)
 
     align = Enum(TextAlign, default="left", help="""
@@ -123,6 +126,11 @@ class VirtualColumn(Model):
     to be sortable as well.
     """)
 
+    resizable = Bool(True, help="""
+    Whether this column can be resized by dragging the right edge of its title.
+    The table has to have ``resizable_columns`` enabled as well.
+    """)
+
     editable = Bool(True, help="""
     Whether cells of this column can be edited. The table has to be editable
     as well.
@@ -141,9 +149,11 @@ class VirtualTable(Widget):
     to display large data sets efficiently.
 
     Rows can be filtered (with ``view``), selected (synchronized with the data
-    source's selection), sorted by a column and, if enabled, edited as plain
-    text. Edits of numeric columns are converted to numbers, and edits of
-    boolean columns accept ``true`` or ``false`` (in any case) and ``1`` or ``0``.
+    source's selection), sorted by one or more columns and, if enabled, edited
+    as plain text. Edits of numeric columns are converted to numbers, and edits
+    of boolean columns accept ``true`` or ``false`` (in any case) and ``1`` or
+    ``0``. If enabled, columns can be resized by dragging the right edges of
+    their titles.
 
     Ctrl or Cmd + C copies selected rows (or the active cell, if no rows are
     selected) as tab-separated text with a header row, which can be pasted into
@@ -202,6 +212,12 @@ class VirtualTable(Widget):
     a column to sort by rows that are equal in the previously sorted columns,
     or changes its order if it's already sorted. Sorting only affects the
     displayed order, not the data source.
+    """)
+
+    resizable_columns = Bool(False, help="""
+    Whether columns can be resized by dragging the right edge of their titles,
+    which sets their ``width`` when the drag ends. Only columns that are
+    resizable themselves can be resized.
     """)
 
     editable = Bool(False, help="""
