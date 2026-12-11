@@ -6,6 +6,7 @@ import type * as p from "core/properties"
 import type {Indices, Rect} from "core/types"
 import type {SpanGeometry} from "core/geometry"
 import {Selection} from "../selections/selection"
+import type {RenderOne} from "./defs"
 
 export interface MarkerView extends Marker.Data {
   load_glglyph(): ReturnType<BaseScatterView["load_glglyph"]>
@@ -13,6 +14,7 @@ export interface MarkerView extends Marker.Data {
 
 export abstract class MarkerView extends scatter_view(XYGlyphView) {
   declare model: Marker
+  declare protected _render_one: RenderOne
 
   protected override _candidates(rect: Rect): Indices {
     const [x0, x1] = this.renderer.xscale.r_invert(rect.x0, rect.x1)
@@ -55,6 +57,7 @@ export namespace Marker {
   export type Attrs = p.AttrsOf<Props>
   export type Props = XYGlyph.Props & BaseScatter.Props
   export type Visuals = XYGlyph.Visuals & BaseScatter.Visuals
+  export type Mixins = BaseScatter.Mixins
   export type Data = p.GlyphDataOf<Props> & BaseScatter.Data & XYGlyph.Data
 }
 
