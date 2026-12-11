@@ -332,6 +332,11 @@ FileInput
 
 A widget allowing users to choose a file and store its contents.
 
+The ``filename``, ``value``, and ``mime_type`` properties reflect the
+loaded files. Cancelling the file-chooser dialog without changing the
+selection leaves the loaded data unchanged. Users can explicitly
+remove loaded files using the Clear button.
+
 .. bokeh-plot:: __REPO__/examples/interaction/widgets/fileinput.py
     :source-position: below
 
