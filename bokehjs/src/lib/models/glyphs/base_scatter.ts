@@ -14,7 +14,7 @@ import {Selection} from "../selections/selection"
 
 import {MarkerType} from "core/enums"
 import {marker_funcs} from "./defs"
-import type {VectorVisuals} from "./defs"
+import type {RenderOne, VectorVisuals} from "./defs"
 import * as k from "core/kinds"
 import * as u from "core/uniforms"
 import type {MultiMarkerGL} from "./webgl/multi_marker"
@@ -40,6 +40,7 @@ declare abstract class BaseScatterViewSurface extends PositionedGlyphView {
   /** @internal */
   glglyph?: MultiMarkerGL
   protected _paint(ctx: Context2d, indices: Int32Array, data?: Partial<BaseScatter.Data>): void
+  protected _render_one?: RenderOne
   protected _hit_point(geometry: PointGeometry): Selection
   protected _hit_rect(geometry: RectGeometry): Selection
   protected _hit_poly(geometry: PolyGeometry): Selection
@@ -60,6 +61,7 @@ export function scatter_view<Base extends AbstractConstructor<PositionedGlyphVie
   abstract class BaseScatterView extends Base {
     declare model: BaseScatter
     declare visuals: BaseScatter.Visuals
+    protected _render_one?: RenderOne
 
     protected abstract _candidates(rect: Rect): Indices
 
@@ -167,7 +169,7 @@ export function scatter_view<Base extends AbstractConstructor<PositionedGlyphVie
         const angle_i = angle.get(i)
         const marker_i = marker.get(i)
 
-        if (!isFinite(sx_i + sy_i + size_i + angle_i) || marker_i == null) {
+        if (!isFinite(sx_i + sy_i + size_i + angle_i) || (marker_i == null && this._render_one == null)) {
           continue
         }
 
@@ -180,9 +182,11 @@ export function scatter_view<Base extends AbstractConstructor<PositionedGlyphVie
 
         const r = size_i/2
 
-        if (is_MarkerType(marker_i)) {
+        if (this._render_one != null) {
+          this._render_one(ctx, i, r, visuals)
+        } else if (marker_i != null && is_MarkerType(marker_i)) {
           marker_funcs[marker_i](ctx, i, r, visuals)
-        } else {
+        } else if (marker_i != null) {
           const fn = defs.get(marker_i)
           if (fn != null) {
             // Definitions are typed for their owning model, which is this.model.

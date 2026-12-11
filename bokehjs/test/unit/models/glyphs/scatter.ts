@@ -3,7 +3,10 @@ import * as sinon from "sinon"
 
 import {create_glyph_renderer_view, create_glyph_view} from "./_util"
 import {Scatter, ScatterView} from "@bokehjs/models/glyphs/scatter"
+import {Marker, MarkerView} from "@bokehjs/models/glyphs/marker"
 import {ColumnDataSource} from "@bokehjs/models/sources/column_data_source"
+import type {Context2d} from "@bokehjs/core/util/canvas"
+import type {VectorVisuals} from "@bokehjs/models/glyphs/defs"
 import type {Geometry} from "@bokehjs/core/geometry"
 import {Range1d} from "@bokehjs/models/ranges/range1d"
 import {FactorRange} from "@bokehjs/models/ranges/factor_range"
@@ -92,6 +95,28 @@ describe("Glyph (using Scatter as a concrete Glyph)", () => {
       expect(result2?.indices).to.be.equal([1])
       expect(result3?.indices).to.be.equal([])
     })
+  })
+})
+
+describe("MarkerView subclasses", () => {
+  it("uses the inherited single-marker rendering hook", async () => {
+    const render_one = sinon.spy((_ctx: Context2d, _i: number, _r: number, _visuals: VectorVisuals) => {})
+
+    class CustomMarkerView extends MarkerView {
+      protected override _render_one = render_one
+    }
+
+    class CustomMarker extends Marker {
+      declare __view_type__: CustomMarkerView
+
+      static {
+        this.prototype.default_view = CustomMarkerView
+      }
+    }
+
+    const glyph = CustomMarker.create({x: {field: "x"}, y: {field: "y"}})
+    await create_glyph_view(glyph, {x: [50], y: [50]})
+    expect(render_one.called).to.be.true
   })
 })
 

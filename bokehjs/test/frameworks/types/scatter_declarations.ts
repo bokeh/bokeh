@@ -1,4 +1,5 @@
 import {Scatter, ScatterView} from "../../../build/js/lib/models/glyphs/scatter.js"
+import {Marker, MarkerView} from "../../../build/js/lib/models/glyphs/marker.js"
 import {PolarScatter, PolarScatterView} from "../../../build/js/lib/models/glyphs/polar_scatter.js"
 import {polar_figure} from "../../../build/js/lib/api/polar_figure.js"
 import type {PointGeometry, SpanGeometry, RectGeometry, PolyGeometry} from "../../../build/js/lib/core/geometry.js"
@@ -7,6 +8,19 @@ import type {Context2d} from "../../../build/js/lib/core/util/canvas.js"
 import type {Indices, Rect} from "../../../build/js/lib/core/types.js"
 import type {BaseScatter} from "../../../build/js/lib/models/glyphs/base_scatter.js"
 import type {MultiMarkerGL} from "../../../build/js/lib/models/glyphs/webgl/multi_marker.js"
+import type {RenderOne} from "../../../build/js/lib/models/glyphs/defs.js"
+
+class CustomMarkerView extends MarkerView {
+  protected override _render_one: RenderOne = () => {}
+}
+
+class CustomMarker extends Marker {
+  declare __view_type__: CustomMarkerView
+
+  static {
+    this.prototype.default_view = CustomMarkerView
+  }
+}
 
 class CustomScatter extends Scatter {
   protected constructor(attrs: Partial<Scatter.Attrs> = {}) {
@@ -91,6 +105,7 @@ class CustomPolarScatterView extends PolarScatterView {
 }
 
 const cartesian: Scatter = CustomScatter.create({x: 1, y: 2, marker: "circle"})
+const marker: Marker = CustomMarker.create({x: 1, y: 2})
 const polar: PolarScatter = CustomPolarScatter.create({radius: 1, theta: 90, marker: "circle"})
 const cartesian_name: string = CustomScatter.__qualified__
 const polar_name: string = CustomPolarScatter.__qualified__
@@ -105,4 +120,4 @@ figure.scatter({radius: [1], theta: [90], defs: {"@wrong": (owner: Scatter) => {
 PolarScatter.create({defs: {"@wrong": (owner: Scatter) => { owner.x }}})
 // @ts-expect-error Native polar glyphs do not have an x property.
 PolarScatter.create({x: 1})
-void [cartesian, polar, cartesian_name, polar_name, CustomScatterView, CustomPolarScatterView]
+void [cartesian, marker, polar, cartesian_name, polar_name, CustomScatterView, CustomPolarScatterView]
