@@ -178,7 +178,7 @@ export class UIEventBus {
     this.on_focus = this.on_focus.bind(this)
     this.on_blur = this.on_blur.bind(this)
 
-    this.ui_gestures = new UIGestures(this.hit_area, this, {must_be_target: true})
+    this.ui_gestures = new UIGestures(this.hit_area, this, {must_be_target: true, touch_action: false})
     this.ui_gestures.connect_signals()
 
     this.hit_area.addEventListener("contextmenu", this.on_context_menu)

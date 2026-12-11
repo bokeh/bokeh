@@ -255,5 +255,13 @@ describe("models/ui/dialog module", () => {
       const {right, bottom} = bounding_box(view.el)
       expect({right, bottom}).to.be.equal({right: innerWidth - inset, bottom: innerHeight - inset})
     })
+
+    it("should set touch-action on drag and resize handles", async () => {
+      const {handle} = await new_dialog()
+      const title_el = handle(dialogs.title)
+      expect(getComputedStyle(title_el).touchAction).to.be.equal("pinch-zoom")
+      const resize_el = handle(dialogs.resize_bottom_right)
+      expect(getComputedStyle(resize_el).touchAction).to.be.equal("pinch-zoom")
+    })
   })
 })
