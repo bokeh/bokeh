@@ -84,6 +84,10 @@ class CustomPolarScatterView extends PolarScatterView {
   protected override _candidates(rect: Rect): Indices {
     return super._candidates(rect)
   }
+
+  override load_glglyph(): Promise<typeof MultiMarkerGL> {
+    return super.load_glglyph()
+  }
 }
 
 const cartesian: Scatter = CustomScatter.create({x: 1, y: 2, marker: "circle"})

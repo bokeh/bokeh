@@ -163,8 +163,9 @@ Add :class:`~bokeh.models.glyphs.PolarScatter` to a low-level polar plot.
 Scatter markers
 ---------------
 
-Use ``radius`` and ``theta`` together, or pass radius and theta as the first
-and second positional arguments to ``scatter``. The ``angle`` argument controls
+Pass ``radius`` and ``theta`` as keywords or as the first two positional
+arguments to ``scatter``. An omitted coordinate keeps its default field
+reference, ``radius`` or ``theta``. The ``angle`` argument controls
 marker rotation, as it does for Cartesian scatter plots. Marker sizes remain
 in screen pixels.
 
