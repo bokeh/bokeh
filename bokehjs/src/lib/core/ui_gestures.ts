@@ -105,6 +105,12 @@ export type Options = {
    * events reach `hit_area`. Defaults to `hit_area`.
    */
   capture_target?: (event: PointerEvent) => HTMLElement
+
+  /**
+   * Whether `UIGestures` manages CSS `touch-action` on `hit_area` based on
+   * configured pan/pinch/rotate handlers. Defaults to `true`.
+   */
+  touch_action?: boolean
 }
 
 type PointerId = typeof PointerEvent.prototype["pointerId"]
@@ -123,10 +129,13 @@ type GesturePhase =
 export class UIGestures {
   readonly must_be_target: boolean
   readonly capture_target: ((event: PointerEvent) => HTMLElement) | null
+  readonly manage_touch_action: boolean
+  protected _prev_touch_action: string | null = null
 
   constructor(readonly hit_area: HTMLElement, readonly handlers: GestureHandlers, options: Options = {}) {
     this.must_be_target = options.must_be_target ?? false
     this.capture_target = options.capture_target ?? null
+    this.manage_touch_action = options.touch_action ?? true
 
     this._pointer_over = this._pointer_over.bind(this)
     this._pointer_out = this._pointer_out.bind(this)
@@ -138,7 +147,36 @@ export class UIGestures {
     this._key_down = this._key_down.bind(this)
   }
 
+  protected _required_touch_action(): string | null {
+    const {
+      on_pan_start, on_pan, on_pan_end, on_pan_cancel,
+      on_pinch_start, on_pinch, on_pinch_end,
+      on_rotate_start, on_rotate, on_rotate_end,
+    } = this.handlers
+    const has_pan = on_pan_start != null || on_pan != null || on_pan_end != null || on_pan_cancel != null
+    const has_pinch = (
+      on_pinch_start != null || on_pinch != null || on_pinch_end != null ||
+      on_rotate_start != null || on_rotate != null || on_rotate_end != null
+    )
+    if (!has_pan && !has_pinch) {
+      return null
+    } else if (!has_pan) {
+      return "pan-x pan-y"
+    } else if (!has_pinch) {
+      return "pinch-zoom"
+    } else {
+      return "none"
+    }
+  }
+
   connect_signals(): void {
+    if (this.manage_touch_action) {
+      const touch_action = this._required_touch_action()
+      if (touch_action != null) {
+        this._prev_touch_action ??= this.hit_area.style.touchAction
+        this.hit_area.style.touchAction = touch_action
+      }
+    }
     this.hit_area.addEventListener("pointerover", this._pointer_over)
     this.hit_area.addEventListener("pointerout", this._pointer_out)
     this.hit_area.addEventListener("pointerdown", this._pointer_down)
@@ -148,6 +186,10 @@ export class UIGestures {
   }
 
   disconnect_signals(): void {
+    if (this._prev_touch_action != null) {
+      this.hit_area.style.touchAction = this._prev_touch_action
+      this._prev_touch_action = null
+    }
     this.hit_area.removeEventListener("pointerover", this._pointer_over)
     this.hit_area.removeEventListener("pointerout", this._pointer_out)
     this.hit_area.removeEventListener("pointerdown", this._pointer_down)
