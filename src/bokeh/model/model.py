@@ -1024,16 +1024,21 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
         # assumption does not hold for future hinted events (e.g. the hint
         # could specify explicitly whether to do normal invalidation or not)
         descriptor = self.lookup(attr)
-        if hint is None and descriptor.property.has_ref:
-            dirty_count = 0
-            def mark_dirty(_: HasProps):
-                nonlocal dirty_count
-                dirty_count += 1
-            if self._document is not None:
-                visit_value_and_its_immediate_references(new, mark_dirty)
-                visit_value_and_its_immediate_references(old, mark_dirty)
-                if dirty_count > 0:
-                    self.document.models.invalidate()
+        if descriptor.property.has_ref and self._document is not None:
+            models = self.document.models
+            if hint is not None:
+                # Hinted changes don't update the model graph, but the
+                # references they change are only known to a recompute
+                models._discard_refcounts()
+            elif old is OldValueUnavailable:
+                models.invalidate()
+            else:
+                old_refs: list[Model] = []
+                new_refs: list[Model] = []
+                visit_value_and_its_immediate_references(old, old_refs.append)
+                visit_value_and_its_immediate_references(new, new_refs.append)
+                if old_refs or new_refs:
+                    models.references_changed(self, old_refs, new_refs)
         # chain up to invoke callbacks
         super()._trigger(descriptor.name, old, new, hint=hint, setter=setter)
         self._update_callback_policy_values(descriptor.name, new)
