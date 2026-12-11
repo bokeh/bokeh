@@ -44,6 +44,34 @@ describe("AutocompleteInput", () => {
     expect(obj.value).to.be.equal("apple")
   })
 
+  for (const method of ["Enter", "click"] as const) {
+    it(`should restore a sole completion matching the committed value on ${method}`, async () => {
+      const obj = AutocompleteInput.create({completions: ["apple", "banana"], value: "apple"})
+      const {view} = await display(obj, [500, 300])
+      const input_el = view.shadow_el.querySelector<HTMLInputElement>("input")
+      expect_not_null(input_el)
+
+      input_el.focus()
+      input_el.value = "ap"
+      input_el.dispatchEvent(new Event("input", {bubbles: true}))
+      input_el.dispatchEvent(new KeyboardEvent("keyup", {key: "p", bubbles: true}))
+      await view.ready
+
+      const options = view.shadow_el.querySelectorAll<HTMLElement>("[role=option]")
+      expect(options.length).to.be.equal(1)
+      if (method == "Enter") {
+        input_el.dispatchEvent(new KeyboardEvent("keyup", {key: "Enter", bubbles: true}))
+      } else {
+        options[0].click()
+      }
+      await view.ready
+
+      expect(input_el.value).to.be.equal("apple")
+      expect(obj.value).to.be.equal("apple")
+      expect(input_el.getAttribute("aria-expanded")).to.be.equal("false")
+    })
+  }
+
   it("should submit the chosen completion", async () => {
     const completions = ["apple", "apricot", "avocado"]
     const obj = AutocompleteInput.create({completions, min_characters: 1})
