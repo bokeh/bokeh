@@ -102,6 +102,7 @@ type StyleAttr =
   | "shadowBlur"
   | "lineDash"
   | "lineDashOffset"
+  | "imageSmoothingEnabled"
   | "direction"
   | "font"
   | "fontKerning"
@@ -182,6 +183,9 @@ const STYLES: StyleState = {
     canvas: 0,
     svg: 0,
     apply: "stroke",
+  },
+  imageSmoothingEnabled: {
+    canvas: true,
   },
   direction: {
     canvas: "inherit",
@@ -370,7 +374,7 @@ export class SVGRenderingContext2D implements BaseCanvasRenderingContext2D {
   lineDash: string | number[] | null
   lineDashOffset: number
   filter: string // TODO: implement
-  imageSmoothingEnabled: boolean // TODO: implement
+  imageSmoothingEnabled: boolean
   imageSmoothingQuality: ImageSmoothingQuality // TODO: implement
 
   direction: CanvasDirection // TODO
@@ -620,6 +624,12 @@ export class SVGRenderingContext2D implements BaseCanvasRenderingContext2D {
   private _apply_global_alpha(element: Element): void {
     if (this.globalAlpha != 1.0) {
       element.setAttribute("opacity", `${this.globalAlpha}`)
+    }
+  }
+
+  private _apply_image_smoothing(element: Element): void {
+    if (!this.imageSmoothingEnabled) {
+      element.setAttribute("image-rendering", "pixelated")
     }
   }
 
@@ -1341,6 +1351,7 @@ export class SVGRenderingContext2D implements BaseCanvasRenderingContext2D {
       if (this.globalAlpha != 1.0) {
         svgImage.setAttribute("opacity", `${this.globalAlpha}`)
       }
+      this._apply_image_smoothing(svgImage)
 
       if (sx != 0 || sy != 0 || sw !== image.width || sh !== image.height) {
         // crop the image using a temporary canvas
@@ -1348,6 +1359,7 @@ export class SVGRenderingContext2D implements BaseCanvasRenderingContext2D {
         canvas.width = dw
         canvas.height = dh
         const context = canvas.getContext("2d")!
+        context.imageSmoothingEnabled = this.imageSmoothingEnabled
         context.drawImage(image, sx, sy, sw, sh, 0, 0, dw, dh)
         image = canvas
       }
@@ -1371,6 +1383,7 @@ export class SVGRenderingContext2D implements BaseCanvasRenderingContext2D {
       if (this.globalAlpha != 1.0) {
         svgImage.setAttribute("opacity", `${this.globalAlpha}`)
       }
+      this._apply_image_smoothing(svgImage)
 
       // draw canvas onto temporary canvas so that smoothing can be handled
       const canvas = this.__document.createElement("canvas")
