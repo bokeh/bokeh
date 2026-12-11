@@ -68,6 +68,9 @@ import type {Indexed} from "../coordinates/indexed"
 import {Node} from "../coordinates/node"
 import type {StyledElement} from "../ui/styled_element"
 import type {Scale} from "../scales/scale"
+import type {InternalKeyBinding} from "core/keyboard"
+import {key_dispatcher} from "core/key_dispatcher"
+import type {Command} from "core/commands"
 
 import * as plots_css from "styles/plots.css"
 import * as canvas_css from "styles/canvas.css"
@@ -461,6 +464,7 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
 
     this.canvas_view = this._element_views.get(this._canvas)! as CanvasView
     this.canvas_view.plot_views = [this]
+    await this._compile_key_bindings()
 
     this.frame_view = this._element_views.get(this._frame)! as FrameView
 
@@ -1040,8 +1044,39 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
     }
   }
 
+  protected async _compile_key_bindings(): Promise<void> {
+    await Promise.all(this.model.key_bindings.map((binding) => binding.compile()))
+  }
+
+  protected _unregister_key_scope: (() => void) | null = null
+
+  protected _register_key_scope(): void {
+    const {ui_event_bus} = this.canvas
+    const {model} = this
+    this._unregister_key_scope = key_dispatcher().register({
+      el: this.el,
+      get document() {
+        return model.document
+      },
+      commands: ui_event_bus.commands,
+      feedback: {
+        key_strokes: (keys) => ui_event_bus.key_strokes.emit(keys),
+        notify: (message) => ui_event_bus.notifications.emit(message),
+      },
+      key_bindings: () => this.computed_key_bindings,
+    })
+  }
+
+  override remove(): void {
+    this._unregister_key_scope?.()
+    this._unregister_key_scope = null
+    super.remove()
+  }
+
   override connect_signals(): void {
     super.connect_signals()
+
+    this._register_key_scope()
 
     const {above, below, left, right, center, renderers} = this.model.properties
     this.on_change([above, below, left, right, center, renderers], async () => {
@@ -1110,6 +1145,18 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
         }
       }, {signal: this.abort_signal})
     }
+
+    const notification = Div.create({children: [], style: {display: "none"}})
+    this._notifications.elements = [...this._notifications.elements, notification]
+
+    this.canvas.ui_event_bus.key_strokes.connect((keys) => {
+      notification.children = [keys]
+      notification.style = {display: keys.length == 0 ? "none" : "block"}
+    })
+
+    this.canvas.ui_event_bus.notifications.connect((message) => {
+      this.notify_about(message, "warning")
+    })
   }
 
   protected _update_touch_action(): void {
@@ -1548,11 +1595,20 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
 
   protected _messages: Map<string, number> = new Map()
 
-  notify_about(message: string): void {
+  notify_about(message: string, type: "message" | "info" | "success" | "warning" | "error" = "message"): void {
     if (this._messages.has(message)) {
       return
     }
-    const el = Div.create({children: [message]})
+    const bg = (() => {
+      switch (type) {
+        case "message": return "white"
+        case "info":    return "rgb(207, 244, 252)"
+        case "success": return "rgb(209, 231, 221)"
+        case "warning": return "rgb(255, 243, 205)"
+        case "error":   return "rgb(248, 215, 218)"
+      }
+    })()
+    const el = Div.create({children: [message], style: {background_color: bg}})
     const timer = setTimeout(() => {
       this._messages.delete(message)
       this._notifications.elements = this._notifications.elements.filter((item) => item != el)
@@ -1565,5 +1621,21 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
   override serializable_children(): View[] {
     // TODO temporarily remove CanvasPanel views to reduce baseline noise
     return super.serializable_children().filter((view) => view.model instanceof Frame || !(view.model instanceof CanvasPanel))
+  }
+
+  /**
+   * Plot's own key bindings followed by key bindings of its tools.
+   */
+  override get computed_key_bindings(): InternalKeyBinding[] {
+    const tool_bindings = [...this.tool_views.values()].flatMap((tool_view) => tool_view.key_bindings())
+    return [...super.computed_key_bindings, ...this.key_bindings, ...tool_bindings]
+  }
+
+  override get computed_commands(): Command[] {
+    return [...super.computed_commands, ...this.canvas.ui_event_bus.commands.commands]
+  }
+
+  override get key_bindings(): InternalKeyBinding[] {
+    return [...super.key_bindings, ...this.model.key_bindings.map((kb) => kb.to_internal(this.model))]
   }
 }

@@ -160,6 +160,7 @@
       attributes: {},
     },
     color_scheme: "auto",
+    key_bindings: [],
   },
   DataModel: {
     __extends__: "Model",
@@ -6103,6 +6104,7 @@
     reset_policy: "standard",
     hold_render: false,
     attribution: [],
+    key_bindings: [],
   },
   PolarPlot: {
     __extends__: "Plot",
@@ -7894,6 +7896,29 @@
       type: "symbol",
       name: "unset",
     },
+  },
+  KeyBinding: {
+    __extends__: "Model",
+    description: null,
+    keys: {
+      type: "symbol",
+      name: "unset",
+    },
+    command: null,
+    args: {
+      type: "map",
+    },
+    when: null,
+    action: null,
+    priority: 0,
+  },
+  KeyboardShortcuts: {
+    __extends__: "UIElement",
+    source: {
+      type: "symbol",
+      name: "unset",
+    },
+    editable: false,
   },
   DividerItem: {
     __extends__: "Model",

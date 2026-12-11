@@ -57,6 +57,7 @@ from .scales import Scale
 from .sources import IndexedDataSource
 from .tiles import TileSource
 from .tools import HoverTool, Tool, Toolbar, ToolProxy
+from .ui.keyboard import KeyBinding
 from .ui.ui_element import StyledElement
 
 if TYPE_CHECKING:
@@ -93,6 +94,7 @@ class _PlotInit(_LayoutDOMInit, _BackgroundFillInit, _BackgroundHatchInit, _Bord
     reset_policy: ResetPolicy
     hold_render: bool
     attribution: list[HTML | str]
+    key_bindings: list[KeyBinding]
 
 PlotInit = _PlotInit
 
@@ -138,6 +140,7 @@ class Plot(LayoutDOM, BackgroundFill, BackgroundHatch, BorderLine, BorderFill, B
     reset_policy: ResetPolicy = ...
     hold_render: bool = ...
     attribution: list[HTML | str] = ...
+    key_bindings: list[KeyBinding] = ...
 
     @property
     def inner_width(self) -> int: ...

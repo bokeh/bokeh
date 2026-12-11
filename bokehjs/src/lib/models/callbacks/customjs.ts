@@ -5,18 +5,17 @@ import {HasProps} from "core/has_props"
 import {unzip} from "core/util/array"
 import {use_strict} from "core/util/string"
 
-import type {Model} from "../../model"
 import {logger} from "core/logging"
 import type {Dict} from "core/types"
 import {isFunction} from "core/util/types"
 import type {ViewManager} from "core/view_manager"
-import {index} from "embed/standalone"
+import {index} from "embed/views_index"
 
 type KV = {[key: string]: unknown}
 type Context = {index: ViewManager}
 
-type ESFunc = (args: KV, obj: Model, data: KV, context: Context) => Promise<unknown> | unknown
-type JSFunc = (this: Model, obj: Model, data: KV, context: Context) => Promise<unknown> | unknown
+type ESFunc = (args: KV, obj: unknown, data: KV, context: Context) => Promise<unknown> | unknown
+type JSFunc = (this: unknown, obj: unknown, data: KV, context: Context) => Promise<unknown> | unknown
 
 type ESState = {func: ESFunc, module: true}
 type JSState = {func: JSFunc, module: false}
@@ -35,7 +34,7 @@ export namespace CustomJS {
 
 export interface CustomJS extends CustomJS.Attrs {}
 
-export class CustomJS extends Callback {
+export class CustomJS<_Args extends unknown[] = [], Ret = unknown> extends Callback {
   declare properties: CustomJS.Props
 
   static {
@@ -108,21 +107,21 @@ export class CustomJS extends Callback {
     return this._state
   }
 
-  async execute(obj: Model, data: KV = {}): Promise<unknown> {
+  async execute(obj: unknown, data: KV = {}): Promise<Ret> {
     const {func, module} = await this.state()
     const context = {index}
     try {
       if (module) {
-        return await func(to_object(this.args), obj, data, context)
+        return await func(to_object(this.args), obj, data, context) as Ret
       } else {
-        return await func.call(obj, obj, data, context)
+        return await func.call(obj, obj, data, context) as Ret
       }
     } catch (error) {
       throw this._explain(error, obj)
     }
   }
 
-  execute_sync(obj: Model, data: KV = {}): unknown {
+  execute_sync(obj: unknown, data: KV = {}): Ret {
     if (this._state == null) {
       throw new Error(`${this.type} needs to be compiled first`)
     }
@@ -142,9 +141,9 @@ export class CustomJS extends Callback {
     if (result instanceof Promise) {
       return result.catch((error: unknown) => {
         throw this._explain(error, obj)
-      })
+      }) as Ret
     } else {
-      return result
+      return result as Ret
     }
   }
 
@@ -153,7 +152,7 @@ export class CustomJS extends Callback {
    * when assigning `div.txt = "..."` instead of `div.text = "..."`. The error
    * doesn't tell which object refused the attribute, so this is only a hint.
    */
-  protected _explain(error: unknown, obj: Model): unknown {
+  protected _explain(error: unknown, obj: unknown): unknown {
     if (!(error instanceof TypeError) || !/not extensible/i.test(error.message)) {
       return error
     }

@@ -1,5 +1,6 @@
 import {to_string} from "core/util/pretty"
 import {HasProps} from "core/has_props"
+import {Document} from "document"
 import {isBoolean, isNumber, isString, isSymbol, isArray, isIterable, isObject, isPlainObject} from "core/util/types"
 import type {PlainObject} from "core/types"
 import {entries} from "core/util/object"
@@ -10,6 +11,21 @@ import * as p from "core/properties"
 import * as pretty from "styles/pretty.css"
 
 import type {VNode} from "preact"
+
+/**
+ * Abbreviates long (UUID-like) IDs to their first and last 4 characters, e.g.
+ * `17C0661BC33341E59A559C6B0E6AFDB7` to `17C0…FDB7`. These 8 characters carry
+ * 32 random bits, so models are very unlikely to be confused (the chance of
+ * a collision among `n` models is about `n**2/2**33`). IDs of at most 16
+ * characters, like `p1006`, are returned as is.
+ */
+export function abbreviate_id(id: string): string {
+  if (id.length <= 16) {
+    return id
+  } else {
+    return `${id.slice(0, 4)}\u2026${id.slice(-4)}`
+  }
+}
 
 export abstract class BasePrinter {
 
@@ -310,7 +326,12 @@ export class KindPrinter extends BasePrinter {
 }
 
 export class ValuePrinter extends BasePrinter {
-  protected readonly visited = new WeakSet()
+  /**
+   * Objects that are currently being printed, i.e. ancestors of the printed
+   * value. Only these indicate circular references. Objects that were already
+   * printed elsewhere (e.g. repeated items) are printed again.
+   */
+  protected readonly ancestors = new WeakSet()
   protected depth = 0
 
   constructor(readonly click?: (obj: unknown) => void, readonly max_items: number = 5, readonly max_depth: number = 3) {
@@ -319,13 +340,21 @@ export class ValuePrinter extends BasePrinter {
 
   to_html(obj: unknown): VNode<HTMLElement> {
     if (isObject(obj)) {
-      if (this.visited.has(obj)) {
+      if (this.ancestors.has(obj)) {
         return <span>circular</span>
-      } else {
-        this.visited.add(obj)
       }
+      this.ancestors.add(obj)
+      try {
+        return this._to_html(obj)
+      } finally {
+        this.ancestors.delete(obj)
+      }
+    } else {
+      return this._to_html(obj)
     }
+  }
 
+  protected _to_html(obj: unknown): VNode<HTMLElement> {
     if (obj == null) {
       return this.null()
     } else if (isBoolean(obj)) {
@@ -338,6 +367,8 @@ export class ValuePrinter extends BasePrinter {
       return this.symbol(obj)
     } else if (obj instanceof HasProps) {
       return this.model(obj)
+    } else if (obj instanceof Document) {
+      return this.document(obj)
     } else if (obj instanceof p.Property) {
       return this.property(obj)
     } else if (isPlainObject(obj)) {
@@ -391,9 +422,27 @@ export class ValuePrinter extends BasePrinter {
     const {click} = this
     return (
       <span class={`${pretty.model} ${click != null ? "ref" : ""}`} onClick={() => click?.(obj)}>
-        {obj.constructor.__qualified__}{T("(")}{this.to_html(obj.id)}{T(")")}
+        {obj.constructor.__qualified__}{T("(")}{this.model_id(obj.id)}{T(")")}
       </span>
     )
+  }
+
+  /**
+   * Prints a model's ID, abbreviating long (UUID-like) IDs to their first and
+   * last few characters, with the full ID available as a tooltip. Short IDs,
+   * like `p1006`, are printed as is.
+   */
+  model_id(id: string): VNode<HTMLElement> {
+    const abbreviated = abbreviate_id(id)
+    if (abbreviated == id) {
+      return this.string(id)
+    } else {
+      return <span title={id}>{this.string(abbreviated)}</span>
+    }
+  }
+
+  document(_obj: Document): VNode<HTMLElement> {
+    return <span class={pretty.model}>Document</span>
   }
 
   property(obj: p.Property): VNode<HTMLElement> {

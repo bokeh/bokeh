@@ -108,7 +108,7 @@ from .tools import (
     Toolbar,
     ToolProxy,
 )
-from .ui import StyledElement
+from .ui import KeyBinding, StyledElement
 
 if TYPE_CHECKING:
     import xyzservices
@@ -722,6 +722,10 @@ class Plot(LayoutDOM):
 
     .. note::
         This feature is experimental and may change in the short term.
+    """)
+
+    key_bindings = List(Instance(KeyBinding), default=[], help="""
+    Allows to define custom key bindings.
     """)
 
     _context_menu = Override(default="auto")
