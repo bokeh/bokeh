@@ -84,20 +84,24 @@ describe("Segment", () => {
     }
   }
 
-  it("should hit thick segments within half of their line width", async () => {
+  it("should query and hit segments within half their line width plus hit dilation", async () => {
     // A horizontal segment has a zero-height bounding box, so the spatial
     // query has to reach as far as the widest line's threshold.
     const glyph = Segment.create({line_width: {field: "line_width"}})
     const view = await create_glyph_view(glyph, {x0: [0, 0], y0: [50, 20], x1: [100, 100], y1: [50, 20], line_width: [10, 1]})
     const sx = (view.sx0[0] + view.sx1[0])/2
     const sy = view.sy0[0]
-    expect(view.hit_test({type: "point", sx, sy: sy - 4})?.indices).to.be.equal([0])
+    expect(view.hit_test({type: "point", sx, sy: sy - 7.5})?.indices).to.be.equal([0])
+    expect(view.hit_test({type: "point", sx, sy: sy + 8.5})?.indices).to.be.equal([])
+    const thin = view.sy0[1]
+    expect(view.hit_test({type: "point", sx, sy: thin - 3})?.indices).to.be.equal([1])
+    expect(view.hit_test({type: "point", sx, sy: thin - 4})?.indices).to.be.equal([])
+
+    glyph.hit_dilation = 0
     expect(view.hit_test({type: "point", sx, sy: sy + 4.5})?.indices).to.be.equal([0])
     expect(view.hit_test({type: "point", sx, sy: sy - 6})?.indices).to.be.equal([])
-    // Thin lines are still hit within 2px.
-    const thin = view.sy0[1]
-    expect(view.hit_test({type: "point", sx, sy: thin - 1.5})?.indices).to.be.equal([1])
-    expect(view.hit_test({type: "point", sx, sy: thin - 3})?.indices).to.be.equal([])
+    expect(view.hit_test({type: "point", sx, sy: thin - 0.25})?.indices).to.be.equal([1])
+    expect(view.hit_test({type: "point", sx, sy: thin - 1.5})?.indices).to.be.equal([])
   })
 
   it("should hit segments parallel to a span within the line threshold", async () => {

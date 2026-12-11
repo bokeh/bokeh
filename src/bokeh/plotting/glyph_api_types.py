@@ -345,6 +345,7 @@ class AnnulusArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total=False
     outer_radius_units: SpatialUnits
 
 class ArcArgs(GlyphArgs, LineVisuals, total=False):
+    hit_dilation: NonNegative[float]
     # x: PositionArg
     # y: PositionArg
     # radius: DistanceArg
@@ -356,6 +357,7 @@ class ArcArgs(GlyphArgs, LineVisuals, total=False):
     # direction: Direction
 
 class BezierArgs(GlyphArgs, LineVisuals, total=False):
+    hit_dilation: NonNegative[float]
     # x0: PositionArg
     # y0: PositionArg
     # x1: PositionArg
@@ -364,7 +366,6 @@ class BezierArgs(GlyphArgs, LineVisuals, total=False):
     # cy0: PositionArg
     # cx1: PositionArg
     # cy1: PositionArg
-    pass
 
 class BlockArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total=False):
     # x: PositionArg
@@ -413,7 +414,7 @@ class HBarArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total=False):
 
 class HSpanArgs(GlyphArgs, LineVisuals, total=False):
     # y: PositionArg
-    pass
+    hit_dilation: NonNegative[float]
 
 class HStripArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total=False):
     # y0: PositionArg
@@ -474,7 +475,7 @@ class ImageURLArgs(GlyphArgs, total=False):
 class LineArgs(GlyphArgs, LineVisuals, total=False):
     # x: PositionArg
     # y: PositionArg
-    pass
+    hit_dilation: NonNegative[float]
 
 class MarkerArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total=False):
     # x: PositionArg
@@ -502,7 +503,7 @@ class MathMLArgs(TextArgs, total=False):
 class MultiLineArgs(GlyphArgs, LineVisuals, total=False):
     # xs: Position1dArg
     # ys: Position1dArg
-    pass
+    hit_dilation: NonNegative[float]
 
 class MultiPolygonsArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total=False):
     # xs: Number3dArg
@@ -574,12 +575,13 @@ class SegmentArgs(GlyphArgs, LineVisuals, total=False):
     # y0: PositionArg
     # x1: PositionArg
     # y1: PositionArg
-    pass
+    hit_dilation: NonNegative[float]
 
 class StepArgs(GlyphArgs, LineVisuals, total=False):
     # x: PositionArg
     # y: PositionArg
     mode: StepMode
+    hit_dilation: NonNegative[float]
 
 class TeXArgs(TextArgs, total=False):
     macros: dict[str, str | tuple[str, int]]
@@ -606,7 +608,7 @@ class VBarArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total=False):
 
 class VSpanArgs(GlyphArgs, LineVisuals, total=False):
     # x: PositionArg
-    pass
+    hit_dilation: NonNegative[float]
 
 class VStripArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total=False):
     # x0: PositionArg

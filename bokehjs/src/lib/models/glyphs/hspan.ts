@@ -1,5 +1,6 @@
-import {Glyph, GlyphView} from "./glyph"
-import {generic_line_vector_legend} from "./utils"
+import {Glyph, GlyphView, SupportsStrokeHitDilation} from "./glyph"
+import type {SupportsHitDilation} from "./glyph"
+import {generic_line_vector_legend, path_hit_threshold, screen_rounding_margin} from "./utils"
 import {Selection} from "../selections/selection"
 import {LineVector} from "core/property_mixins"
 import type {PointGeometry, SpanGeometry, RectGeometry} from "core/geometry"
@@ -71,9 +72,8 @@ export class HSpanView extends GlyphView {
     }
   }
 
-  protected _get_candidates(sy0: number, sy1?: number): Iterable<number> {
-    const {max_line_width} = this
-    const [y0, y1] = this.renderer.yscale.r_invert(sy0 - max_line_width, (sy1 ?? sy0) + max_line_width)
+  protected _get_candidates(sy0: number, sy1?: number, margin: number = this.max_line_width): Iterable<number> {
+    const [y0, y1] = this.renderer.yscale.r_invert(sy0 - margin, (sy1 ?? sy0) + margin)
     return this.index.indices({x0: 0, x1: 0, y0, y1})
   }
 
@@ -94,9 +94,11 @@ export class HSpanView extends GlyphView {
 
   protected override _hit_point(geometry: PointGeometry): Selection {
     const {sy: gsy} = geometry
-    const candidates = this._get_candidates(gsy)
+    const hit_dilation = this.model.hit_dilation
+    const threshold = (line_width: number) => path_hit_threshold(line_width, hit_dilation)
+    const candidates = this._get_candidates(gsy, undefined, threshold(this.max_line_width) + screen_rounding_margin)
     const indices = this._find_spans(candidates, (sy, line_width) => {
-      return abs(sy - gsy) <= line_threshold(line_width)
+      return abs(sy - gsy) <= threshold(line_width)
     })
     return Selection.create({indices})
   }
@@ -137,7 +139,7 @@ export namespace HSpan {
 
   export type Props = Glyph.Props & {
     y: p.CoordinateSpec
-  } & Mixins
+  } & Mixins & SupportsHitDilation
 
   export type Mixins = LineVector
 
@@ -158,6 +160,7 @@ export class HSpan extends Glyph {
     this.prototype.default_view = HSpanView
 
     this.mixins<HSpan.Mixins>([LineVector])
+    this.define<SupportsHitDilation>(SupportsStrokeHitDilation)
 
     this.define<HSpan.Props>({
       y: [ p.YCoordinateSpec, {field: "y"} ],

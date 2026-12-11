@@ -31,7 +31,7 @@ import {Selection} from "../selections/selection"
 import type {GlyphRendererView} from "../renderers/glyph_renderer"
 import type {IndexedDataSource} from "../sources/indexed_data_source"
 import {PathPlacement} from "../graphics/path_placement"
-import {List, Ref} from "core/kinds"
+import {Float, List, NonNegative, Ref} from "core/kinds"
 import type {BaseGLGlyph, BaseGLGlyphConstructor} from "./webgl/base"
 
 const {abs, ceil, max} = Math
@@ -728,6 +728,18 @@ export abstract class Glyph extends Model {
 
 export type SupportsPathMarking = {
   path_markings: p.Property<PathPlacement[]>
+}
+
+export type SupportsHitDilation = {
+  hit_dilation: p.Property<number>
+}
+
+export const SupportsHitDilation: p.DefineOf<SupportsHitDilation> = {
+  hit_dilation: [NonNegative(Float), 0],
+}
+
+export const SupportsStrokeHitDilation: p.DefineOf<SupportsHitDilation> = {
+  hit_dilation: [NonNegative(Float), 3],
 }
 
 export const SupportsPathMarking: p.DefineOf<SupportsPathMarking> = {
