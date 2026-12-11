@@ -26,6 +26,13 @@ class XYGlyph(Glyph):
     @abstractmethod
     def __init__(self, **kwargs: Unpack[_XYGlyphInit]) -> None: ...
 
+class _RThetaGlyphInit(_GlyphInit, total=False):
+    ...
+
+class RThetaGlyph(Glyph):
+    @abstractmethod
+    def __init__(self, **kwargs: Unpack[_RThetaGlyphInit]) -> None: ...
+
 class _RadialGlyphInit(_XYGlyphInit, total=False):
     ...
 

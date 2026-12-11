@@ -11,7 +11,7 @@ import pytest
 from bokeh.core.properties import field, value
 from bokeh.document import Document
 from bokeh.models import AttachedLabels, ColumnDataSource
-from bokeh.plotting import figure
+from bokeh.plotting import figure, polar_figure
 
 
 @pytest.mark.parametrize("rows", [(0, 1), range(2), np.array([0, 1])])
@@ -62,6 +62,14 @@ def test_label_anchor_validation_preserves_existing_attachments() -> None:
     with pytest.raises(ValueError, match=r"add_labels\(\) does not support at='top_right' for Scatter"):
         points.add_labels("name", at="top_right")
     assert points.attachments == [labels]
+
+
+def test_polar_scatter_labels() -> None:
+    points = polar_figure().scatter(radius=[1], theta=[90])
+    labels = points.add_labels(value("point"), at="center")
+    assert points.attachments == [labels]
+    with pytest.raises(ValueError, match=r"add_labels\(\) does not support at='top_right' for PolarScatter"):
+        points.add_labels("name", at="top_right")
 
 
 def test_fractional_path_labels_and_graph_helper() -> None:

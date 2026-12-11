@@ -18,16 +18,16 @@ from ..models import (
     FactorRange,
     PolarGrid,
     PolarPlot,
+    PolarScatter,
     RadialAxis,
     Range1d,
-    Scatter,
 )
 from ._decorators import glyph_method
 from ._tools import BaseFigureOptions, configure_tools
-from .glyph_api import MARKER_SHORTCUTS
+from .glyph_api import resolve_marker_shortcut
 
 if TYPE_CHECKING:
-    from .._specs import NumberArg
+    from .._specs import AngleArg, MarkerArg, NumberArg, PositionArg, SizeArg
     from ..models.renderers import GlyphRenderer
 
 __all__ = ("polar_figure",)
@@ -88,20 +88,14 @@ class polar_figure(PolarPlot):
     def coordinates(self) -> None:
         return None
 
-    @glyph_method(Scatter)
-    def _scatter(self, *args: NumberArg, **kwargs: Any) -> GlyphRenderer[Scatter]:
-        raise NotImplementedError
-
-    def scatter(self, *args: NumberArg, **kwargs: Any) -> GlyphRenderer[Scatter]:
+    @glyph_method(PolarScatter, preprocess=resolve_marker_shortcut)
+    def scatter(self,
+        radius: NumberArg = "radius",
+        theta: PositionArg = "theta",
+        size: SizeArg = 4,
+        angle: AngleArg = 0.0,
+        marker: MarkerArg = "circle",
+        **kwargs: Any,
+    ) -> GlyphRenderer[PolarScatter]:
         """ Add screen-sized markers at radius and theta positions. Use angle for marker rotation. """
-        if "radius" in kwargs or "theta" in kwargs:
-            if args or "x" in kwargs or "y" in kwargs:
-                raise ValueError("Use either radius and theta or x and y for polar coordinates")
-            if "radius" not in kwargs or "theta" not in kwargs:
-                raise ValueError("Polar scatter requires radius and theta together")
-            kwargs["x"] = kwargs.pop("radius")
-            kwargs["y"] = kwargs.pop("theta")
-        marker = kwargs.pop("marker", "circle")
-        if isinstance(marker, str):
-            marker = MARKER_SHORTCUTS.get(marker, marker)
-        return self._scatter(*args, marker=marker, **kwargs)
+        raise NotImplementedError

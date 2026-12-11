@@ -44,6 +44,7 @@ __all__ = (
     'HatchGlyph',
     'LineGlyph',
     'RadialGlyph',
+    'RThetaGlyph',
     'SupportsPathMarking',
     'TextGlyph',
     'XYGlyph',
@@ -62,6 +63,12 @@ class Glyph(Model):
 @abstract
 class XYGlyph(Glyph):
     ''' Base class of glyphs with `x` and `y` coordinate attributes.
+
+    '''
+
+@abstract
+class RThetaGlyph(Glyph):
+    ''' Base class of glyphs with `radius` and `theta` coordinate attributes.
 
     '''
 

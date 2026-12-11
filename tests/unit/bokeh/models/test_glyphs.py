@@ -528,6 +528,44 @@ def test_Rect() -> None:
     ], LINE, FILL, HATCH)
 
 
+def test_PolarScatter() -> None:
+    glyph = m.PolarScatter()
+    assert isinstance(glyph, m.BaseScatter)
+    assert isinstance(glyph, m.RThetaGlyph)
+    assert isinstance(glyph, m.PolarMarker)
+    assert not isinstance(glyph, m.XYGlyph)
+    assert glyph.radius == field("radius")
+    assert glyph.theta == field("theta")
+    assert glyph.size == 4
+    assert glyph.angle == 0
+    assert glyph.marker == "circle"
+    assert glyph.defs == {}
+    assert not {"x", "y"} & set(glyph.properties())
+    check_line_properties(glyph)
+    check_fill_properties(glyph)
+    check_hatch_properties(glyph)
+    check_properties_existence(glyph, [
+        "radius",
+        "theta",
+        "size",
+        "angle",
+        "angle_units",
+        "hit_dilation",
+        "marker",
+        "defs",
+    ], LINE, FILL, HATCH)
+
+
+def test_Scatter_keeps_xy_ancestry() -> None:
+    glyph = m.Scatter()
+    assert isinstance(glyph, m.XYGlyph)
+    assert isinstance(glyph, m.BaseScatter)
+    assert not isinstance(glyph, m.RThetaGlyph)
+    assert glyph.x == field("x")
+    assert glyph.y == field("y")
+    assert glyph.marker == "circle"
+
+
 def test_Segment() -> None:
     glyph = m.Segment()
     assert glyph.x0 == field("x0")

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import pytest
 
+from bokeh.core.property.vectorization import field
 from bokeh.core.validation import check_integrity
 from bokeh.document import Document
 from bokeh.models import (
@@ -15,10 +16,12 @@ from bokeh.models import (
     CategoricalTicker,
     CategoricalTickFormatter,
     FactorRange,
+    GlyphRenderer,
     HoverTool,
     PolarAxis,
     PolarGrid,
     PolarPlot,
+    PolarScatter,
     RadialAxis,
 )
 from bokeh.plotting import polar_figure
@@ -53,7 +56,7 @@ def test_polar_ranges_and_guides() -> None:
 def test_categorical_angular_range() -> None:
     plot = polar_figure(radial_range=(0, 10), angular_range=FactorRange(factors=["N", "E", "S", "W"]))
     renderer = plot.scatter(radius=[2, 4], theta=["N", "S"])
-    assert renderer.data_source.data == dict(x=[2, 4], y=["N", "S"])
+    assert renderer.data_source.data == dict(radius=[2, 4], theta=["N", "S"])
     assert isinstance(plot.angular_axis.ticker, CategoricalTicker)
     assert isinstance(plot.angular_axis.formatter, CategoricalTickFormatter)
     assert not check_integrity(plot.references()).error
@@ -72,8 +75,9 @@ def test_categorical_angular_range_rejects_grouped_factors() -> None:
 def test_polar_scatter_and_serialization() -> None:
     plot = polar_figure(radial_range=(0, 10))
     renderer = plot.scatter(radius=[1, 2], theta=[0, 90], angle=0.5)
+    assert isinstance(renderer.glyph, PolarScatter)
     assert renderer.glyph.angle == 0.5
-    assert renderer.data_source.data == dict(x=[1, 2], y=[0, 90])
+    assert renderer.data_source.data == dict(radius=[1, 2], theta=[0, 90])
     axis = plot.select_one(AngularAxis)
     axis.major_label_overrides = {0: "N", 90: "E"}
     plot.coordinate_system.zero_angle = 22.5
@@ -87,6 +91,11 @@ def test_polar_scatter_and_serialization() -> None:
     restored_axis = restored.select_one(AngularAxis)
     assert restored_axis.major_label_overrides == {0: "N", 90: "E"}
     assert not {"radial_range", "angular_range"} & set(restored.coordinate_system.properties())
+    restored_glyph = next(r.glyph for r in restored.renderers if isinstance(r, GlyphRenderer))
+    assert isinstance(restored_glyph, PolarScatter)
+    assert restored_glyph.radius == field("radius")
+    assert restored_glyph.theta == field("theta")
+    assert not {"x", "y"} & set(restored_glyph.properties())
 
 
 @pytest.mark.parametrize("name", ["segment", "line", "patch", "multi_line", "graph", "contour", "add_tile", "subplot"])
@@ -109,21 +118,28 @@ def test_polar_validates_invalid_ranges(radial, angular) -> None:
     assert any("PolarPlot" in issue.extra for issue in check_integrity(plot.references()).error)
 
 
-@pytest.mark.parametrize("kwargs", [dict(radius=[1]), dict(theta=[90]), dict(radius=[1], angle=[90]), dict(x=[1], y=[90], radius=[1], theta=[90])])
-def test_polar_rejects_ambiguous_or_incomplete_coordinates(kwargs) -> None:
-    with pytest.raises(ValueError):
+@pytest.mark.parametrize("kwargs", [dict(x=[1], y=[90]), dict(radius=[1], theta=[90], x=[1])])
+def test_polar_rejects_cartesian_coordinates(kwargs) -> None:
+    with pytest.raises(AttributeError, match="unexpected attribute 'x' to PolarScatter"):
         polar_figure().scatter(**kwargs)
 
 
 def test_polar_marker_rotation() -> None:
     plot = polar_figure()
     assert plot.scatter([1], [90], angle=0.5).glyph.angle == 0.5
-    assert plot.scatter(x=[1], y=[90], angle=0.5).glyph.angle == 0.5
+
+
+@pytest.mark.parametrize("args, kwargs", [
+    ((), dict(radius=[1], theta=[90], marker="^")),
+    (([1], [90], 4, 0, "^"), {}),
+])
+def test_polar_marker_shortcut(args, kwargs) -> None:
+    assert polar_figure().scatter(*args, **kwargs).glyph.marker == "triangle"
 
 
 def test_polar_marker_rotation_array_is_distinct_from_theta() -> None:
     renderer = polar_figure().scatter(radius=[1, 2], theta=[0, 90], angle=[0.25, 0.5])
-    assert renderer.data_source.data == dict(x=[1, 2], y=[0, 90], angle=[0.25, 0.5])
+    assert renderer.data_source.data == dict(radius=[1, 2], theta=[0, 90], angle=[0.25, 0.5])
     assert renderer.glyph.angle == "angle"
 
 

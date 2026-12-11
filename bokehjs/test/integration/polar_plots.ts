@@ -5,7 +5,7 @@ import {Range1d} from "@bokehjs/models/ranges/range1d"
 import {RadialAxis} from "@bokehjs/models/axes/radial_axis"
 import {AngularAxis} from "@bokehjs/models/axes/angular_axis"
 import {PolarGrid} from "@bokehjs/models/grids/polar_grid"
-import {Scatter} from "@bokehjs/models/glyphs/scatter"
+import {PolarScatter} from "@bokehjs/models/glyphs/polar_scatter"
 import {GlyphRenderer} from "@bokehjs/models/renderers/glyph_renderer"
 import {ColumnDataSource} from "@bokehjs/models/sources/column_data_source"
 import {FixedTicker} from "@bokehjs/models/tickers/fixed_ticker"
@@ -48,8 +48,8 @@ function scatter(plot: PolarPlot, radius: number[], theta: number[], attrs: {
   marker?: MarkerType
   angle?: number
 }) {
-  const source = ColumnDataSource.create({data: {x: radius, y: theta}})
-  plot.add_renderers(GlyphRenderer.create({data_source: source, glyph: Scatter.create({x: {field: "x"}, y: {field: "y"}, ...attrs})}))
+  const source = ColumnDataSource.create({data: {radius, theta}})
+  plot.add_renderers(GlyphRenderer.create({data_source: source, glyph: PolarScatter.create({radius: {field: "radius"}, theta: {field: "theta"}, ...attrs})}))
 }
 
 describe("PolarPlot", () => {

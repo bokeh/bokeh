@@ -91,6 +91,7 @@ from .glyph import (
     HatchGlyph,
     LineGlyph,
     RadialGlyph,
+    RThetaGlyph,
     SupportsPathMarking,
     TextGlyph,
     XYGlyph,
@@ -105,6 +106,7 @@ __all__ = (
     'AnnularWedge',
     'Annulus',
     'Arc',
+    'BaseScatter',
     'Bezier',
     'Block',
     'Circle',
@@ -131,10 +133,13 @@ __all__ = (
     'Ngon',
     'Patch',
     'Patches',
+    'PolarMarker',
+    'PolarScatter',
     'Quad',
     'Quadratic',
     'Ray',
     'Rect',
+    'RThetaGlyph',
     'Scatter',
     'Segment',
     'Step',
@@ -154,30 +159,16 @@ __all__ = (
 #-----------------------------------------------------------------------------
 
 @abstract
-class Marker(XYGlyph, LineGlyph, FillGlyph, HatchGlyph):
-    ''' Base class for glyphs that are simple markers with line and
-    fill properties, located at an (x, y) location with a specified
-    size.
+class BaseScatter(Glyph, LineGlyph, FillGlyph, HatchGlyph):
+    ''' Shared screen-sized marker properties, independent of coordinate names.
 
-    See :class:`~bokeh.models.glyphs.Scatter` for an overview
-    of all the builtin marker types.
+    See :class:`~bokeh.models.glyphs.Scatter` for an overview of all the
+    built-in marker types.
 
     .. note::
-        For simplicity, all markers have both line and fill properties
-        declared, however some marker types (`asterisk`, `cross`, `x`)
-        only draw lines. For these markers, the fill values are simply
-        ignored.
+        All markers declare line and fill properties, although ``asterisk``,
+        ``cross``, and ``x`` only draw lines. Their fill values are ignored.
     '''
-
-    _args = ('x', 'y', 'size', 'angle')
-
-    x = NumberSpec(default=field("x"), help="""
-    The x-axis coordinates for the center of the markers.
-    """)
-
-    y = NumberSpec(default=field("y"), help="""
-    The y-axis coordinates for the center of the markers.
-    """)
 
     hit_dilation = Size(default=1.0, help="""
     The factor by which to dilate the hit radius
@@ -206,6 +197,83 @@ class Marker(XYGlyph, LineGlyph, FillGlyph, HatchGlyph):
 
     hatch_props = Include(HatchProps, help="""
     The {prop} values for the markers.
+    """)
+
+    marker = MarkerSpec(default="circle", help="""
+    Which marker to render. This can be the name of any built in marker,
+    e.g. "circle", or a reference to a data column containing such names.
+    """)
+
+    defs = Dict(Regex("^@.*$"), Instance(CustomJS))(default={}, help="""
+    A collection of custom marker definitions.
+
+    There are two ways to define a custom marker:
+
+    * construct and return an instance of ``Path2D``:
+
+    .. code:: python
+
+        CustomJS(code='''
+            export default (args, obj, {ctx, i, r, visuals}) => {
+                const path = new Path2D()
+                path.arc(0, 0, r, 0, 2*Math.PI, false)
+                return path
+            }
+        ''')
+
+    * paint directly to an instance of ``Context2d``:
+
+    .. code:: python
+
+        CustomJS(code='''
+            export default (args, obj, {ctx, i, r, visuals}) => {
+                ctx.arc(0, 0, r, 0, 2*Math.PI, false)
+                visuals.fill.apply(ctx, i)
+                visuals.hatch.apply(ctx, i)
+                visuals.line.apply(ctx, i)
+            }
+        ''')
+
+    .. note::
+
+        Custom marker's names must start with `"@"` prefix, e.g. `"@my_marker"`.
+
+    .. note::
+
+        Custom markers are only supported with ``"canvas"`` and ``"svg"`` backends.
+
+    """)
+
+@abstract
+class Marker(BaseScatter, XYGlyph):
+    """ Base class for screen-sized markers at Cartesian x and y coordinates.
+
+    """
+
+    _args = ('x', 'y', 'size', 'angle')
+
+    x = NumberSpec(default=field("x"), help="""
+    The x-axis coordinates for the center of the markers.
+    """)
+
+    y = NumberSpec(default=field("y"), help="""
+    The y-axis coordinates for the center of the markers.
+    """)
+
+@abstract
+class PolarMarker(BaseScatter, RThetaGlyph):
+    """ Base class for screen-sized markers at polar radius and theta coordinates.
+
+    """
+
+    _args = ('radius', 'theta', 'size', 'angle')
+
+    radius = NumberSpec(default=field("radius"), help="""
+    The radial coordinates for the centers of the markers.
+    """)
+
+    theta = NumberSpec(default=field("theta"), help="""
+    The angular coordinates for the centers of the markers.
     """)
 
 @abstract
@@ -1253,6 +1321,17 @@ class Patches(Glyph, LineGlyph, FillGlyph, HatchGlyph):
     The {prop} values for the patches.
     """)
 
+class PolarScatter(PolarMarker):
+    """ Render screen-sized markers at polar radius and theta coordinates.
+
+    Theta uses the plot's angular units and may reference categorical factors.
+    The ``angle`` property rotates the marker itself.
+    """
+
+    __example__ = "examples/reference/models/PolarPlot.py"
+
+    _args = ('radius', 'theta', 'size', 'angle', 'marker')
+
 class Quad(LRTBGlyph):
     ''' Render axis-aligned quads.
 
@@ -1489,51 +1568,6 @@ class Scatter(Marker):
     __example__ = "examples/reference/models/Scatter.py"
 
     _args = ('x', 'y', 'size', 'angle', 'marker')
-
-    marker = MarkerSpec(default="circle", help="""
-    Which marker to render. This can be the name of any built in marker,
-    e.g. "circle", or a reference to a data column containing such names.
-    """)
-
-    defs = Dict(Regex("^@.*$"), Instance(CustomJS))(default={}, help="""
-    A collection of custom marker definitions.
-
-    There are two ways to define a custom marker:
-
-    * construct and return an instance of ``Path2D``:
-
-    .. code:: python
-
-        CustomJS(code='''
-            export default (args, obj, {ctx, i, r, visuals}) => {
-                const path = new Path2D()
-                path.arc(0, 0, r, 0, 2*Math.PI, false)
-                return path
-            }
-        ''')
-
-    * paint directly to an instance of ``Context2d``:
-
-    .. code:: python
-
-        CustomJS(code='''
-            export default (args, obj, {ctx, i, r, visuals}) => {
-                ctx.arc(0, 0, r, 0, 2*Math.PI, false)
-                visuals.fill.apply(ctx, i)
-                visuals.hatch.apply(ctx, i)
-                visuals.line.apply(ctx, i)
-            }
-        ''')
-
-    .. note::
-
-        Custom marker's names must start with `"@"` prefix, e.g. `"@my_marker"`.
-
-    .. note::
-
-        Custom markers are only supported with ``"canvas"`` and ``"svg"`` backends.
-
-    """)
 
 class Segment(Glyph, LineGlyph, SupportsPathMarking):
     ''' Render segments.
