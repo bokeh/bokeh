@@ -11,11 +11,6 @@ from ._figure import BaseFigureOptions
 from .glyph_api_types import MarkerArgs
 
 class PolarScatterArgs(MarkerArgs, total=False):
-    radius: NumberArg
-    theta: PositionArg
-    angle: AngleArg
-    size: SizeArg
-    marker: MarkerArg
     defs: dict[str, CustomJS]
 
 class PolarFigureOptions(BaseFigureOptions, PlotInit, total=False):
@@ -25,7 +20,14 @@ class PolarFigureOptions(BaseFigureOptions, PlotInit, total=False):
 
 class polar_figure(PolarPlot):
     def __init__(self, **kwargs: Unpack[PolarFigureOptions]) -> None: ...
-    def scatter(self, *args: PositionArg, **kwargs: Unpack[PolarScatterArgs]) -> GlyphRenderer[PolarScatter]: ...
+    def scatter(self,
+        radius: NumberArg = "radius",
+        theta: PositionArg = "theta",
+        size: SizeArg = 4,
+        angle: AngleArg = 0.0,
+        marker: MarkerArg = "circle",
+        **kwargs: Unpack[PolarScatterArgs],
+    ) -> GlyphRenderer[PolarScatter]: ...
     @property
     def plot(self) -> polar_figure: ...
     @property
