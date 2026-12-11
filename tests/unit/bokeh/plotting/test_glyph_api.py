@@ -30,7 +30,7 @@ from bokeh.models import (
     glyphs,
 )
 from bokeh.plotting import figure, glyph_api_types
-from bokeh.plotting.glyph_api import GlyphAPI
+from bokeh.plotting.glyph_api import GlyphAPI, resolve_marker_shortcut
 
 #-----------------------------------------------------------------------------
 # Setup
@@ -411,3 +411,9 @@ def test_scatter_marker_shortcut(args, kwargs) -> None:
     p = figure()
     renderer = p.scatter(*args, **kwargs)
     assert renderer.glyph.marker == "triangle"
+
+
+def test_resolve_marker_shortcut() -> None:
+    attrs = {"marker": "^"}
+    resolve_marker_shortcut(attrs)
+    assert attrs == {"marker": "triangle"}

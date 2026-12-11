@@ -302,6 +302,7 @@ describe("default model resolver", () => {
       "PolarGrid",
       "PolarMapping",
       "PolarPlot",
+      "PolarScatter",
       "PolarTransform",
       "PolyAnnotation",
       "PolyDrawTool",

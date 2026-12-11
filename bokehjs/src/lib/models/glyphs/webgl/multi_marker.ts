@@ -4,7 +4,7 @@ import {BaseMarkerGL} from "./base_marker"
 import type {ReglWrapper} from "./regl_wrap"
 import {interleave} from "./webgl_utils"
 import {Uint8Buffer} from "./buffer"
-import type {ScatterView} from "../scatter"
+import type {BaseScatterView} from "../base_scatter"
 import type {GlyphView} from "../glyph"
 import {MarkerType} from "core/enums"
 import type {Uniform} from "core/uniforms"
@@ -154,7 +154,7 @@ export abstract class BaseMultiMarkerGL<G extends MultiMarkerView> extends BaseM
   }
 }
 
-export class MultiMarkerGL extends BaseMultiMarkerGL<ScatterView> {
+export class MultiMarkerGL extends BaseMultiMarkerGL<BaseScatterView> {
   protected override _set_centers(nmarkers: number, _data_changed: boolean): void {
     const centers = this._centers.get_sized_array(2*nmarkers)
     interleave(this.glyph.sx, this.glyph.sy, nmarkers, BaseMarkerGL.missing_point, centers)

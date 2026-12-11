@@ -4,7 +4,7 @@ import {construct} from "../core/has_props"
 import type {HasProps, HasPropsClass, ModelAttrs} from "../core/has_props"
 import type {Attrs} from "../core/types"
 import {extend} from "../core/class"
-import {isArray, isPlainObject, isString} from "../core/util/types"
+import {isArray, isString} from "../core/util/types"
 import {PolarFigure as BasePolarFigure} from "../models/plots/polar_figure"
 import {PolarAxis} from "../models/axes/polar_axis"
 import {PolarGrid} from "../models/grids/polar_grid"
@@ -15,9 +15,9 @@ import {Range1d} from "../models/ranges/range1d"
 import {FactorRange} from "../models/ranges/factor_range"
 import {CategoricalTicker} from "../models/tickers/categorical_ticker"
 import {CategoricalTickFormatter} from "../models/formatters/categorical_tick_formatter"
-import type {ScatterArgs, GlyphOptions, GlyphSource, SourceOf, MarkerArgs} from "./glyph_api"
+import type {GlyphArgs, AuxLine, AuxFill, AuxHatch, GlyphOptions, GlyphSource, SourceOf} from "./glyph_api"
 import type {GlyphRendererWithSource} from "../models/renderers/glyph_renderer"
-import {Scatter} from "../models/glyphs/scatter"
+import {PolarScatter} from "../models/glyphs/polar_scatter"
 import type {ColumnDataSource, GlyphRenderer} from "./models"
 import type {Figure, ToolName} from "./figure"
 import type {GlyphBuilderAPI} from "./glyph_builder"
@@ -27,7 +27,7 @@ import {many} from "../core/collections"
 import type {ModelSelector} from "../model"
 
 type ActiveTools = Pick<Figure.Attrs, "active_drag" | "active_inspect" | "active_scroll" | "active_tap" | "active_multi">
-type PolarScatterArgs = ScatterArgs & {radius: MarkerArgs["x"], theta: MarkerArgs["y"]}
+type PolarScatterArgs = GlyphArgs<PolarScatter.Props> & AuxLine & AuxFill & AuxHatch
 
 /* oxlint-disable bokeh/model-structure */
 export namespace PolarFigure {
@@ -40,9 +40,9 @@ export namespace PolarFigure {
 }
 
 export interface PolarFigure extends GlyphBuilderAPI {
-  scatter(): GlyphRendererWithSource<Scatter, ColumnDataSource>
-  scatter<Source extends GlyphSource = ColumnDataSource>(args: GlyphOptions<PolarScatterArgs, Source>): GlyphRendererWithSource<Scatter, SourceOf<Source>>
-  scatter<Source extends GlyphSource = ColumnDataSource>(radius: MarkerArgs["x"], theta: MarkerArgs["y"], args?: GlyphOptions<ScatterArgs, Source>): GlyphRendererWithSource<Scatter, SourceOf<Source>>
+  scatter(): GlyphRendererWithSource<PolarScatter, ColumnDataSource>
+  scatter<Source extends GlyphSource = ColumnDataSource>(args: GlyphOptions<PolarScatterArgs, Source>): GlyphRendererWithSource<PolarScatter, SourceOf<Source>>
+  scatter<Source extends GlyphSource = ColumnDataSource>(radius: PolarScatterArgs["radius"], theta: PolarScatterArgs["theta"], args?: GlyphOptions<PolarScatterArgs, Source>): GlyphRendererWithSource<PolarScatter, SourceOf<Source>>
 }
 
 export class PolarFigure extends BasePolarFigure {
@@ -128,27 +128,8 @@ export class PolarFigure extends BasePolarFigure {
     this._active = {active_drag, active_inspect, active_scroll, active_tap, active_multi}
   }
 
-  scatter(...args: unknown[]): GlyphRenderer<Scatter> {
-    const positional = args.length > 1
-    const options = positional ? args[2] : args[0]
-    if (!isPlainObject(options)) {
-      return this._build_glyph(Scatter, "scatter", ["x", "y"], args)
-    }
-    const attrs = {...options}
-    if ("radius" in attrs || "theta" in attrs) {
-      if (positional || "x" in attrs || "y" in attrs) {
-        throw new Error("Use either radius and theta or x and y for polar coordinates")
-      }
-      if (!("radius" in attrs && "theta" in attrs)) {
-        throw new Error("Polar scatter requires radius and theta together")
-      }
-      attrs.x = attrs.radius
-      attrs.y = attrs.theta
-      delete attrs.radius
-      delete attrs.theta
-    }
-    const normalized = positional ? [args[0], args[1], attrs] : [attrs]
-    return this._build_glyph(Scatter, "scatter", ["x", "y"], normalized)
+  scatter(...args: unknown[]): GlyphRenderer<PolarScatter> {
+    return this._build_glyph(PolarScatter, "scatter", ["radius", "theta"], args)
   }
 
   override initialize(): void {

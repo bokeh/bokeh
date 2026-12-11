@@ -3375,6 +3375,89 @@
       value: 0,
     },
   },
+  BaseScatter: {
+    __extends__: [
+      "Glyph",
+      "LineGlyph",
+      "FillGlyph",
+      "HatchGlyph",
+    ],
+    hit_dilation: 1.0,
+    size: {
+      type: "value",
+      value: 4,
+    },
+    angle: {
+      type: "value",
+      value: 0.0,
+    },
+    line_color: {
+      type: "value",
+      value: "black",
+    },
+    line_alpha: {
+      type: "value",
+      value: 1.0,
+    },
+    line_width: {
+      type: "value",
+      value: 1,
+    },
+    line_join: {
+      type: "value",
+      value: "bevel",
+    },
+    line_cap: {
+      type: "value",
+      value: "butt",
+    },
+    line_dash: {
+      type: "value",
+      value: "solid",
+    },
+    line_dash_offset: {
+      type: "value",
+      value: 0,
+    },
+    fill_color: {
+      type: "value",
+      value: "gray",
+    },
+    fill_alpha: {
+      type: "value",
+      value: 1.0,
+    },
+    hatch_color: {
+      type: "value",
+      value: "black",
+    },
+    hatch_alpha: {
+      type: "value",
+      value: 1.0,
+    },
+    hatch_scale: {
+      type: "value",
+      value: 12.0,
+    },
+    hatch_pattern: {
+      type: "value",
+      value: null,
+    },
+    hatch_weight: {
+      type: "value",
+      value: 1.0,
+    },
+    hatch_extra: {
+      type: "map",
+    },
+    marker: {
+      type: "value",
+      value: "circle",
+    },
+    defs: {
+      type: "map",
+    },
+  },
   Bezier: {
     __extends__: [
       "Glyph",
@@ -4247,10 +4330,8 @@
   },
   Marker: {
     __extends__: [
+      "BaseScatter",
       "XYGlyph",
-      "LineGlyph",
-      "FillGlyph",
-      "HatchGlyph",
     ],
     x: {
       type: "field",
@@ -4259,74 +4340,6 @@
     y: {
       type: "field",
       field: "y",
-    },
-    hit_dilation: 1.0,
-    size: {
-      type: "value",
-      value: 4,
-    },
-    angle: {
-      type: "value",
-      value: 0.0,
-    },
-    line_color: {
-      type: "value",
-      value: "black",
-    },
-    line_alpha: {
-      type: "value",
-      value: 1.0,
-    },
-    line_width: {
-      type: "value",
-      value: 1,
-    },
-    line_join: {
-      type: "value",
-      value: "bevel",
-    },
-    line_cap: {
-      type: "value",
-      value: "butt",
-    },
-    line_dash: {
-      type: "value",
-      value: "solid",
-    },
-    line_dash_offset: {
-      type: "value",
-      value: 0,
-    },
-    fill_color: {
-      type: "value",
-      value: "gray",
-    },
-    fill_alpha: {
-      type: "value",
-      value: 1.0,
-    },
-    hatch_color: {
-      type: "value",
-      value: "black",
-    },
-    hatch_alpha: {
-      type: "value",
-      value: 1.0,
-    },
-    hatch_scale: {
-      type: "value",
-      value: 12.0,
-    },
-    hatch_pattern: {
-      type: "value",
-      value: null,
-    },
-    hatch_weight: {
-      type: "value",
-      value: 1.0,
-    },
-    hatch_extra: {
-      type: "map",
     },
   },
   MathMLGlyph: {
@@ -4644,6 +4657,17 @@
       type: "map",
     },
   },
+  PolarScatter: {
+    __extends__: "BaseScatter",
+    radius: {
+      type: "field",
+      field: "radius",
+    },
+    theta: {
+      type: "field",
+      field: "theta",
+    },
+  },
   Quad: {
     __extends__: "LRTBGlyph",
     left: {
@@ -4921,13 +4945,6 @@
   },
   Scatter: {
     __extends__: "Marker",
-    marker: {
-      type: "value",
-      value: "circle",
-    },
-    defs: {
-      type: "map",
-    },
   },
   Segment: {
     __extends__: [

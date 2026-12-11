@@ -4,7 +4,9 @@ import type {XY} from "core/util/bbox"
 import {HBar, HBarView} from "../glyphs/hbar"
 import {VBar, VBarView} from "../glyphs/vbar"
 import {LRTB, LRTBView} from "../glyphs/lrtb"
-import {XYGlyph, XYGlyphView} from "../glyphs/xy_glyph"
+import {XYGlyph} from "../glyphs/xy_glyph"
+import {PositionedGlyphView} from "../glyphs/positioned_glyph"
+import {PolarScatter} from "../glyphs/polar_scatter"
 import {Segment, SegmentView} from "../glyphs/segment"
 import {MultiLine, MultiLineView} from "../glyphs/multi_line"
 import {ArcView, point_on_arc} from "../glyphs/arc"
@@ -20,7 +22,7 @@ import type {PathNode} from "../graphics/path_placement"
 
 const {atan2, hypot} = Math
 
-const row_attachment_hosts = [LRTB, XYGlyph, Segment, MultiLine, Bezier] as const
+const row_attachment_hosts = [LRTB, XYGlyph, PolarScatter, Segment, MultiLine, Bezier] as const
 export type RowAttachmentHost = (typeof row_attachment_hosts)[number]["prototype"]
 
 export function supports_attachments(glyph: Glyph): glyph is RowAttachmentHost {
@@ -134,7 +136,7 @@ export function resolve_anchor(glyph: GlyphView, i: number, at: ResolvedAnchor):
       }
       return {x: sx, y: sy, angle}
     }
-    if (glyph instanceof LRTBView || glyph instanceof XYGlyphView) {
+    if (glyph instanceof LRTBView || glyph instanceof PositionedGlyphView) {
       return isNumber(at) || at == "start" || at == "end" || at == "middle" ? null :
         glyph.get_anchor_point(at, i, [NaN, NaN])
     }

@@ -17,6 +17,7 @@ import {CategoricalScale} from "@bokehjs/models/scales/categorical_scale"
 import {ColumnDataSource} from "@bokehjs/models/sources/column_data_source"
 import {PolarTransform} from "@bokehjs/models/expressions/polar"
 import {Scatter} from "@bokehjs/models/glyphs/scatter"
+import {PolarScatter} from "@bokehjs/models/glyphs/polar_scatter"
 import {GlyphRenderer} from "@bokehjs/models/renderers/glyph_renderer"
 
 const {PI} = Math
@@ -93,7 +94,7 @@ describe("Coordinate mappings", () => {
       x_target: Range1d.create({start: 0, end: 1}),
       y_target: Range1d.create({start: 0, end: 1}),
     })
-    const glyph = Scatter.create({x: 0.5, y: 0.5})
+    const glyph = PolarScatter.create({radius: 0.5, theta: 0.5})
     const raw = GlyphRenderer.create({glyph, coordinates, data_source: ColumnDataSource.create()})
     p.add_renderers(raw)
     const axis = RadialAxis.create({coordinates})
@@ -148,7 +149,7 @@ describe("Coordinate mappings", () => {
   it("applies the live polar viewport to plot-coordinate renderers", async () => {
     const p = PolarPlot.create({radial_range: Range1d.create({start: 0, end: 10})})
     const r = GlyphRenderer.create({
-      glyph: Scatter.create({x: {value: 5}, y: {value: 90}}),
+      glyph: PolarScatter.create({radius: {value: 5}, theta: {value: 90}}),
       data_source: ColumnDataSource.create({data: {index: [0]}}),
     })
     p.add_renderers(r)

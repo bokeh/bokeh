@@ -13,7 +13,7 @@ import type {PolarPlot} from "@bokehjs/models/plots/polar_plot"
 import {AngularAxis} from "@bokehjs/models/axes/angular_axis"
 import {polar_ticks} from "@bokehjs/models/axes/polar_axis"
 import {CoordinateMapping} from "@bokehjs/models/coordinates/coordinate_mapping"
-import {Scatter} from "@bokehjs/models/glyphs/scatter"
+import {PolarScatter} from "@bokehjs/models/glyphs/polar_scatter"
 import type {TextBox} from "@bokehjs/core/graphics"
 
 type PolarOptions = Pick<PolarPlot.Attrs, "radial_range" | "angular_range" | "coordinate_system">
@@ -33,27 +33,32 @@ describe("polar_figure()", () => {
       x_target: Range1d.create({start: 0, end: 1}),
       y_target: Range1d.create({start: 0, end: 1}),
     })
-    expect(() => p.add_glyph(Scatter.create(), undefined, {coordinates})).to.throw(Error, "require a Cartesian parent")
+    expect(() => p.add_glyph(PolarScatter.create(), undefined, {coordinates})).to.throw(Error, "require a Cartesian parent")
     expect(() => p.scatter([0.5], [0.5], {coordinates})).to.throw(Error, "require a Cartesian parent")
   })
 
-  it("normalizes polar keyword coordinates without confusing marker rotation", () => {
+  it("uses native polar coordinates without confusing marker rotation", () => {
     const p = polar_figure({radial_range: [0, 10], tools: []})
     const r = p.scatter({radius: [1, 2], theta: [0, 90], angle: 0.5})
-    expect(r.data_source.get_field("x")).to.be.equal([1, 2])
-    expect(r.data_source.get_field("y")).to.be.equal([0, 90])
+    expect(r.glyph).to.be.instanceof(PolarScatter)
+    expect(r.data_source.get_field("radius")).to.be.equal([1, 2])
+    expect(r.data_source.get_field("theta")).to.be.equal([0, 90])
     expect(r.glyph.angle).to.be.equal({value: 0.5})
     const rotated = p.scatter({radius: [1, 2], theta: [0, 90], angle: [0.25, 0.5]})
-    expect(rotated.data_source.get_field("y")).to.be.equal([0, 90])
+    expect(rotated.data_source.get_field("theta")).to.be.equal([0, 90])
     expect(rotated.data_source.get_field("angle")).to.be.equal([0.25, 0.5])
     expect(rotated.glyph.angle).to.be.equal({field: "angle"})
     const options = {angle: 0.25}
     expect(p.scatter([1], [90], options).glyph.angle).to.be.equal({value: 0.25})
     expect(options).to.be.equal({angle: 0.25})
-    expect(() => p.scatter({radius: [1]})).to.throw(Error, "together")
-    expect(p.scatter({x: [1], y: [90], angle: 0.5}).glyph.angle).to.be.equal({value: 0.5})
-    expect(() => p.scatter({theta: [90]})).to.throw(Error, "together")
-    expect(() => p.scatter({radius: [1], theta: [90], x: [1], y: [90]})).to.throw(Error, "either")
+    // @ts-expect-error Polar scatter has no Cartesian x property.
+    expect(() => p.scatter({radius: [1], theta: [90], x: [1]})).to.throw(Error, "unknown property PolarScatter.x")
+  })
+
+  it("accepts partial polar scatter coordinates with native field defaults", () => {
+    const p = polar_figure({tools: []})
+    expect(p.scatter({radius: [1]}).data_source.get_field("radius")).to.be.equal([1])
+    expect(p.scatter({theta: [90]}).data_source.get_field("theta")).to.be.equal([90])
   })
 
   it("styles rings and spokes with singular and plural grid accessors", () => {
@@ -130,7 +135,7 @@ describe("polar_figure()", () => {
   it("uses factor ticks and labels for a categorical angular range", async () => {
     const p = polar_figure({radial_range: [0, 10], angular_range: FactorRange.create({factors: ["N", "E", "S", "W"]}), tools: []})
     const renderer = p.scatter({radius: [2, 4], theta: ["N", "S"]})
-    expect(renderer.data_source.get_field("y")).to.be.equal(["N", "S"])
+    expect(renderer.data_source.get_field("theta")).to.be.equal(["N", "S"])
     expect(p.angular_axis.ticker).to.be.instanceof(CategoricalTicker)
     expect(p.angular_axis.formatter).to.be.instanceof(CategoricalTickFormatter)
     const {view} = await display(p)
