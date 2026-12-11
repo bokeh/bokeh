@@ -213,7 +213,7 @@ export class ColorBarView extends BaseColorBarView {
     }
 
     this._set_canvas_image()
-    this.plot_view.request_layout() // this.request_paint()
+    this.plot_view.request_layout(true)
   }
 
   override _paint_colors(ctx: Context2d, bbox: BBox): void {
