@@ -230,6 +230,40 @@ describe("UIElement", () => {
       await view.resized
       expect(view.bbox.size).to.be.equal({width: 100, height: 75})
     })
+
+    it("without causing ResizeObserver loop errors when _after_resize changes size", async () => {
+      class AutoHeightView extends UIView {
+        protected override _after_resize(): void {
+          super._after_resize()
+          this.el.style.height = `${this.bbox.width + 20}px`
+        }
+      }
+      class AutoHeight extends UI {
+        static {
+          this.prototype.default_view = AutoHeightView
+        }
+      }
+
+      const errors: string[] = []
+      const on_error = (event: ErrorEvent) => {
+        errors.push(event.message)
+      }
+      window.addEventListener("error", on_error)
+
+      try {
+        const ui = AutoHeight.create({styles: {width: "60px", height: "40px"}})
+        const {view} = await display(ui, [200, 200])
+
+        view.el.style.width = "120px"
+        await view.resized
+        await view.resized
+
+        expect(view.bbox.size).to.be.equal({width: 120, height: 140})
+        expect(errors).to.be.equal([])
+      } finally {
+        window.removeEventListener("error", on_error)
+      }
+    })
   })
 
   it("should support html_id", async () => {

@@ -13,6 +13,7 @@ import type {XY} from "core/util/bbox"
 import {BBox} from "core/util/bbox"
 import {isNumber} from "core/util/types"
 import {defer} from "core/util/defer"
+import {DebouncedResizeObserver} from "core/util/resize_observer"
 import type * as p from "core/properties"
 import ui_css from "styles/ui.css"
 
@@ -114,7 +115,7 @@ export abstract class UIElementView extends StyledElementView {
     return changed
   }
 
-  protected _resize_observer: ResizeObserver
+  protected _resize_observer: DebouncedResizeObserver
 
   protected _context_menu: ViewOf<Menu> | null = null
 
@@ -132,7 +133,9 @@ export abstract class UIElementView extends StyledElementView {
   override initialize(): void {
     super.initialize()
 
-    this._resize_observer = new ResizeObserver((_entries) => this.after_resize())
+    this._resize_observer = new DebouncedResizeObserver(() => this.after_resize(), {
+      on_schedule: (pending) => this._await_ready(pending),
+    })
     this._resize_observer.observe(this.el, {box: "border-box"})
   }
 
@@ -237,7 +240,7 @@ export abstract class UIElementView extends StyledElementView {
         // In case after_resize() wasn't called (see regression test for issue
         // #9113), then wait one macro task and consider this view finished.
         void defer().then(() => {
-          if (!this._resized) {
+          if (!this._resized && !this._resize_observer.is_pending) {
             this.finish()
           }
         })

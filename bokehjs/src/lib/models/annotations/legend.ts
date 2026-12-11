@@ -15,6 +15,7 @@ import {every, some, sum} from "core/util/array"
 import {dict} from "core/util/object"
 import {FieldValueComparator} from "core/util/eq"
 import {isString} from "core/util/types"
+import {DebouncedResizeObserver} from "core/util/resize_observer"
 import {zip} from "core/util/iterator"
 import type {Context2d, CanvasLayer} from "core/util/canvas"
 import {LegendItemClick} from "core/bokeh_events"
@@ -77,7 +78,7 @@ export class LegendView extends AnnotationView {
 
   override initialize(): void {
     super.initialize()
-    this._resize_observer = new ResizeObserver((_entries) => this.request_layout())
+    this._resize_observer = new DebouncedResizeObserver((_entries) => this.request_layout())
     this._resize_observer.observe(this.el, {box: "border-box"})
   }
 
