@@ -440,12 +440,12 @@ class AutocompleteInput(TextInput):
     Set to False in order to allow users to enter text that is not present in the list of completion strings.
     """)
 
-    search_strategy = Enum(SearchStrategy, default="starts_with", help="""
+    search_strategy = Enum(SearchStrategy, default="includes", help="""
     Define how to search the list of completion strings. The default option
-    ``"starts_with"`` means that the user's text must match the start of a
-    completion string. Using ``"ends_with"`` means that the user's text must
-    match the end of a completion string, and ``"includes"`` means that it can
-    match any substring of a completion string.
+    ``"includes"`` means that the user's text can match any substring of a
+    completion string. Using ``"starts_with"`` means that the user's text must
+    match the start of a completion string, and ``"ends_with"`` means that it
+    must match the end of a completion string.
 
     Using ``"regex"`` means that the user's text is a JavaScript regular
     expression, which has to match any substring of a completion string (use

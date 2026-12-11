@@ -6,12 +6,12 @@ describe("models/widgets/completions module", () => {
   describe("filter_completions()", () => {
     const completions = ["Apple", "apricot", "banana", "pineapple"]
 
-    it("should match prefixes case-sensitively by default", () => {
-      expect(filter_completions(completions, "ap")).to.be.equal(["apricot"])
+    it("should match substrings case-sensitively by default", () => {
+      expect(filter_completions(completions, "ap")).to.be.equal(["apricot", "pineapple"])
     })
 
     it("should support case_sensitive=false", () => {
-      expect(filter_completions(completions, "ap", {case_sensitive: false})).to.be.equal(["Apple", "apricot"])
+      expect(filter_completions(completions, "ap", {case_sensitive: false})).to.be.equal(["Apple", "apricot", "pineapple"])
     })
 
     it("should support search_strategy='includes'", () => {
@@ -44,7 +44,7 @@ describe("models/widgets/completions module", () => {
     })
 
     it("should match everything with an empty term", () => {
-      for (const search_strategy of ["starts_with", "ends_with", "includes", "regex"] as const) {
+      for (const search_strategy of ["includes", "starts_with", "ends_with", "regex"] as const) {
         expect(filter_completions(completions, "", {search_strategy})).to.be.equal(completions)
       }
     })
@@ -129,10 +129,11 @@ describe("models/widgets/completions module", () => {
   })
 
   describe("match_completion()", () => {
-    it("should find the matching prefix", () => {
-      expect(match_completion("apricot", "apr")).to.be.equal([[0, 3]])
-      expect(match_completion("Apricot", "apr")).to.be.null
-      expect(match_completion("Apricot", "apr", {case_sensitive: false})).to.be.equal([[0, 3]])
+    it("should find the matching prefix with search_strategy='starts_with'", () => {
+      const options = {search_strategy: "starts_with"} as const
+      expect(match_completion("apricot", "apr", options)).to.be.equal([[0, 3]])
+      expect(match_completion("Apricot", "apr", options)).to.be.null
+      expect(match_completion("Apricot", "apr", {...options, case_sensitive: false})).to.be.equal([[0, 3]])
     })
 
     it("should find the first matching substring with search_strategy='includes'", () => {

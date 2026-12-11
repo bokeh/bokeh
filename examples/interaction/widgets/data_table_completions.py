@@ -76,13 +76,13 @@ case_sensitive = Toggle(
 )
 case_sensitive.js_link("active", auto_complete, "case_sensitive")
 
-# The icon shows the current strategy: "[…" for starts with, "…]" for ends with,
-# "[…]" for includes, "ab+" for regular expressions and "[~]" for fuzzy
+# The icon shows the current strategy: "[…]" for includes, "[…" for starts with,
+# "…]" for ends with, "ab+" for regular expressions and "[~]" for fuzzy
 # matching. Clicking cycles through them.
 strategy_icons = {
+    "includes": "brackets-contain",
     "starts_with": "brackets-contain-start",
     "ends_with": "brackets-contain-end",
-    "includes": "brackets-contain",
     "regex": "text-regex-plus",
     "fuzzy": "brackets-contain-tilde",
 }

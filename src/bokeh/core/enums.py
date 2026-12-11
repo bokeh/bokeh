@@ -611,7 +611,7 @@ type ScrollbarPolicyType = Literal["auto", "visible", "hidden"]
 #: Scrollbar policies.
 ScrollbarPolicy = _string_enumeration(ScrollbarPolicyType)
 
-type SearchStrategyType = Literal["starts_with", "ends_with", "includes", "regex", "fuzzy"]
+type SearchStrategyType = Literal["includes", "starts_with", "ends_with", "regex", "fuzzy"]
 #: Specify how completions are matched against the typed text.
 SearchStrategy = _string_enumeration(SearchStrategyType)
 

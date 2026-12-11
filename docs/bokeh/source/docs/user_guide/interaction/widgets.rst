@@ -84,11 +84,10 @@ AutocompleteInput
 The AutocompleteInput widget is a general-purpose text input widget that uses
 a list of possible inputs to provide autocomplete while typing.
 
-The default value for ``search_strategy`` property is ``"starts_with"``, which
-will match against the start of the possible inputs. Changing ``search_strategy``
-to ``"ends_with"`` matches against the end of the possible inputs, and
-``"includes"`` means that matches against any substring of the possible inputs
-will be shown. With ``"regex"``, the typed text is a regular expression matched
+The default value for ``search_strategy`` property is ``"includes"``, which
+will match against any substring of the possible inputs. Changing
+``search_strategy`` to ``"starts_with"`` matches against the start of the
+possible inputs, and ``"ends_with"`` against the end of them. With ``"regex"``, the typed text is a regular expression matched
 against the possible inputs, and with ``"fuzzy"``, its characters have to appear
 in the possible inputs in the same order (e.g. ``"sf"`` matches
 ``"San Francisco"``), which are then ordered from the best match to the worst. Setting ``ignore_diacritics`` to ``True`` lets

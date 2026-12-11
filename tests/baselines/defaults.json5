@@ -8065,7 +8065,7 @@
     case_sensitive: true,
     ignore_diacritics: false,
     restrict: true,
-    search_strategy: "starts_with",
+    search_strategy: "includes",
     dropdown_button: false,
   },
   Checkbox: {
