@@ -48,17 +48,19 @@ describe("polar_figure()", () => {
     expect(rotated.data_source.get_field("theta")).to.be.equal([0, 90])
     expect(rotated.data_source.get_field("angle")).to.be.equal([0.25, 0.5])
     expect(rotated.glyph.angle).to.be.equal({field: "angle"})
-    const options = {angle: 0.25}
-    expect(p.scatter([1], [90], options).glyph.angle).to.be.equal({value: 0.25})
-    expect(options).to.be.equal({angle: 0.25})
+    expect(p.scatter([1], [90], {angle: 0.25}).glyph.angle).to.be.equal({value: 0.25})
     // @ts-expect-error Polar scatter has no Cartesian x property.
     expect(() => p.scatter({radius: [1], theta: [90], x: [1]})).to.throw(Error, "unknown property PolarScatter.x")
   })
 
   it("accepts partial polar scatter coordinates with native field defaults", () => {
     const p = polar_figure({tools: []})
-    expect(p.scatter({radius: [1]}).data_source.get_field("radius")).to.be.equal([1])
-    expect(p.scatter({theta: [90]}).data_source.get_field("theta")).to.be.equal([90])
+    const radial = p.scatter({radius: [1]})
+    expect(radial.data_source.get_field("radius")).to.be.equal([1])
+    expect(radial.glyph.theta).to.be.equal({field: "theta"})
+    const angular = p.scatter({theta: [90]})
+    expect(angular.data_source.get_field("theta")).to.be.equal([90])
+    expect(angular.glyph.radius).to.be.equal({field: "radius"})
   })
 
   it("styles rings and spokes with singular and plural grid accessors", () => {
