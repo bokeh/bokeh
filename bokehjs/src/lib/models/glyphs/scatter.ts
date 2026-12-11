@@ -7,6 +7,8 @@ export type CustomMarkerDefs = BaseCustomMarkerDefs<Scatter>
 export const CustomMarkerDefs = custom_marker_defs<Scatter>()
 export {compile_custom_marker_defs} from "./base_scatter"
 
+export interface ScatterView extends Scatter.Data {}
+
 export class ScatterView extends MarkerView {
   declare model: Scatter
 }
@@ -15,7 +17,7 @@ export namespace Scatter {
   export type Attrs = p.AttrsOf<Props>
   export type Props = Omit<Marker.Props, "defs"> & CustomMarkerDefs
   export type Visuals = Marker.Visuals
-  export type Data = p.GlyphDataOf<Props>
+  export type Data = p.GlyphDataOf<Props> & Marker.Data
 }
 
 export interface Scatter extends Scatter.Attrs {}

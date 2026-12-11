@@ -55,7 +55,7 @@ export namespace Marker {
   export type Attrs = p.AttrsOf<Props>
   export type Props = XYGlyph.Props & BaseScatter.Props
   export type Visuals = XYGlyph.Visuals & BaseScatter.Visuals
-  export type Data = p.GlyphDataOf<Props> & BaseScatter.Data
+  export type Data = p.GlyphDataOf<Props> & BaseScatter.Data & XYGlyph.Data
 }
 
 export interface Marker extends Marker.Attrs {}

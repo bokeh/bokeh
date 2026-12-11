@@ -1326,6 +1326,8 @@ class PolarScatter(PolarMarker):
     The ``angle`` property rotates the marker itself.
     """
 
+    __example__ = "examples/reference/models/PolarPlot.py"
+
     _args = ('radius', 'theta', 'size', 'angle', 'marker')
 
 class Quad(LRTBGlyph):
