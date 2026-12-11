@@ -1,8 +1,8 @@
 import {TextInput, TextInputView} from "./text_input"
 import {
   Combobox,
-  CompletionList,
-  CompletionCommon,
+  CompletionsList,
+  CompletionsCommon,
 } from "./completions"
 import type {VNode} from "core/vdom"
 import type {StyleSheetLike} from "core/stylesheets"
@@ -20,7 +20,7 @@ export class AutocompleteInputView extends TextInputView {
   declare readonly signals: p.SignalsOf<AutocompleteInput.Props>
   declare readonly values: AutocompleteInput.Attrs
 
-  protected readonly _completions = new CompletionList("menu")
+  protected readonly _completions = new CompletionsList("menu")
 
   override stylesheets(): StyleSheetLike[] {
     return [...super.stylesheets(), dropdown_css.default, completions_css.default]
@@ -105,7 +105,7 @@ export class AutocompleteInputView extends TextInputView {
 export namespace AutocompleteInput {
   export type Attrs = p.AttrsOf<Props>
 
-  export type Props = TextInput.Props & CompletionCommon.Props & {
+  export type Props = TextInput.Props & CompletionsCommon.Props & {
     restrict: p.Property<boolean>
   }
 }
@@ -119,7 +119,7 @@ export class AutocompleteInput extends TextInput {
   static {
     this.prototype.default_view = AutocompleteInputView
 
-    this.define<AutocompleteInput.Props>(CompletionCommon)
+    this.define<AutocompleteInput.Props>(CompletionsCommon)
     this.define<AutocompleteInput.Props>(({Bool}) => ({
       restrict: [ Bool, true ],
     }))

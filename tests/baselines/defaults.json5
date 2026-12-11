@@ -8102,7 +8102,7 @@
   AutocompleteInput: {
     __extends__: [
       "TextInput",
-      "CompletionCommon",
+      "CompletionsCommon",
     ],
     restrict: true,
   },
@@ -8113,7 +8113,7 @@
     __extends__: "InputWidget",
     color: "#000000",
   },
-  CompletionCommon: {
+  CompletionsCommon: {
     completions: [],
     max_completions: null,
     min_characters: 2,
@@ -8550,7 +8550,7 @@
   StringEditor: {
     __extends__: [
       "CellEditor",
-      "CompletionCommon",
+      "CompletionsCommon",
     ],
     min_characters: 0,
     case_sensitive: false,

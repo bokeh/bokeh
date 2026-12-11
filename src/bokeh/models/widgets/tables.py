@@ -50,7 +50,7 @@ from ...model import Model
 from ..comparisons import Comparison
 from ..dom import HTML
 from ..sources import ColumnDataSource, IndexedSubset
-from .inputs import CompletionCommon
+from .inputs import CompletionsCommon
 from .widget import Widget
 
 #-----------------------------------------------------------------------------
@@ -504,7 +504,7 @@ class HTMLTemplateFormatter(CellFormatter):
     Template string to be used by Underscore's template method.
     """)
 
-class StringEditor(CellEditor, CompletionCommon):
+class StringEditor(CellEditor, CompletionsCommon):
     ''' Basic string cell editor with auto-completion.
 
     Completions are offered only if ``completions`` isn't empty. Unlike

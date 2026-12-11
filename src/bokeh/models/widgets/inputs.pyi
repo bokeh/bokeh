@@ -33,7 +33,7 @@ from ..formatters import TickFormatter
 from ..ui import Tooltip
 from .widget import Widget, _WidgetInit
 
-class _CompletionCommonInit(TypedDict, total=False):
+class _CompletionsCommonInit(TypedDict, total=False):
     completions: list[str]
     max_completions: Positive[int] | None
     min_characters: NonNegative[int]
@@ -42,9 +42,9 @@ class _CompletionCommonInit(TypedDict, total=False):
     search_strategy: SearchStrategy
     dropdown_button: bool
 
-class CompletionCommon(HasProps):
+class CompletionsCommon(HasProps):
     @abstractmethod
-    def __init__(self, **kwargs: Unpack[_CompletionCommonInit]) -> None: ...
+    def __init__(self, **kwargs: Unpack[_CompletionsCommonInit]) -> None: ...
 
     completions: list[str] = ...
     max_completions: Positive[int] | None = ...
@@ -218,10 +218,10 @@ class _PasswordInputInit(_TextInputInit, total=False):
 class PasswordInput(TextInput):
     def __init__(self, **kwargs: Unpack[_PasswordInputInit]) -> None: ...
 
-class _AutocompleteInputInit(_TextInputInit, _CompletionCommonInit, total=False):
+class _AutocompleteInputInit(_TextInputInit, _CompletionsCommonInit, total=False):
     restrict: bool
 
-class AutocompleteInput(TextInput, CompletionCommon):
+class AutocompleteInput(TextInput, CompletionsCommon):
     def __init__(self, **kwargs: Unpack[_AutocompleteInputInit]) -> None: ...
 
     restrict: bool = ...

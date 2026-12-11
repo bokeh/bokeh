@@ -3,7 +3,7 @@ import type {StyleSheetLike} from "core/dom"
 import type {VNode} from "core/vdom"
 import {UIComponent} from "core/vdom"
 import {isInteger, isString} from "core/util/types"
-import {Combobox, CompletionCommon} from "../completions"
+import {Combobox, CompletionsCommon} from "../completions"
 
 import {DOMComponentView} from "core/dom_view"
 import {Model} from "../../../model"
@@ -238,7 +238,7 @@ export class StringEditorView extends CellEditorView {
 export namespace StringEditor {
   export type Attrs = p.AttrsOf<Props>
 
-  export type Props = CellEditor.Props & CompletionCommon.Props
+  export type Props = CellEditor.Props & CompletionsCommon.Props
 }
 
 export interface StringEditor extends StringEditor.Attrs {}
@@ -250,7 +250,7 @@ export class StringEditor extends CellEditor {
   static {
     this.prototype.default_view = StringEditorView
 
-    this.define<StringEditor.Props>(CompletionCommon)
+    this.define<StringEditor.Props>(CompletionsCommon)
     this.override<StringEditor.Props>({
       min_characters: 0,
       case_sensitive: false,

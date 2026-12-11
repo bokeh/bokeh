@@ -1,6 +1,6 @@
 import {expect} from "#framework/assertions"
 
-import {CompletionList, filter_completions, match_completion} from "@bokehjs/models/widgets/completions"
+import {CompletionsList, filter_completions, match_completion} from "@bokehjs/models/widgets/completions"
 
 describe("models/widgets/completions module", () => {
   describe("filter_completions()", () => {
@@ -192,9 +192,9 @@ describe("models/widgets/completions module", () => {
     })
   })
 
-  describe("CompletionList", () => {
+  describe("CompletionsList", () => {
     it("should show non-empty completions and hide empty ones", () => {
-      const list = new CompletionList("menu")
+      const list = new CompletionsList("menu")
       list.update(["a", "b"])
       expect(list.open.value).to.be.true
       expect(list.active.value).to.be.equal("a")
@@ -204,7 +204,7 @@ describe("models/widgets/completions module", () => {
     })
 
     it("should navigate within bounds and reset the highlight when completions change", () => {
-      const list = new CompletionList("menu")
+      const list = new CompletionsList("menu")
       list.update(["a", "b", "c"])
       expect(list.navigate("ArrowUp")).to.be.true
       expect(list.active.value).to.be.equal("a")
@@ -219,13 +219,13 @@ describe("models/widgets/completions module", () => {
     })
 
     it("should not consume keys when hidden", () => {
-      const list = new CompletionList("menu")
+      const list = new CompletionsList("menu")
       expect(list.navigate("ArrowDown")).to.be.false
       expect(list.navigate("Escape")).to.be.false
     })
 
     it("should expose the ID of the active option", () => {
-      const list = new CompletionList("menu")
+      const list = new CompletionsList("menu")
       list.update(["a", "b"])
       list.navigate("ArrowDown")
       expect(list.active_id.value).to.be.equal("menu-option-1")

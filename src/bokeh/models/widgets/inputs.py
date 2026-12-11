@@ -111,7 +111,7 @@ class InputWidget(Widget):
     """)
 
 @abstract
-class CompletionCommon(HasProps):
+class CompletionsCommon(HasProps):
     ''' Common properties of models offering completions, e.g.
     :class:`~bokeh.models.AutocompleteInput` and
     :class:`~bokeh.models.StringEditor`.
@@ -532,7 +532,7 @@ class PasswordInput(TextInput):
     '''
 
 
-class AutocompleteInput(TextInput, CompletionCommon):
+class AutocompleteInput(TextInput, CompletionsCommon):
     ''' Single-line input widget with auto-completion.
 
     '''

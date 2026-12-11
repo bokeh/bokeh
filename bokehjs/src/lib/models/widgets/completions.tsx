@@ -28,7 +28,7 @@ export type SearchStrategy = Infer<typeof SearchStrategy>
  * Properties of models offering completions, e.g. `AutocompleteInput` and
  * `StringEditor`. Define them with `completion_common()`.
  */
-export namespace CompletionCommon {
+export namespace CompletionsCommon {
   export type Props = {
     completions: p.Property<string[]>
     min_characters: p.Property<number>
@@ -40,7 +40,7 @@ export namespace CompletionCommon {
   }
 }
 
-export const CompletionCommon: p.DefineOf<CompletionCommon.Props> = {
+export const CompletionsCommon: p.DefineOf<CompletionsCommon.Props> = {
   completions: [ List(Str), [] ],
   min_characters: [ NonNegative(Int), 2 ],
   max_completions: [ Nullable(Positive(Int)), null ],
@@ -442,7 +442,7 @@ export function filter_completions(completions: Iterable<string>, term: string, 
  * inputs offering completions, which differ only in when and which completions
  * they offer and how they handle a selected completion.
  */
-export class CompletionList {
+export class CompletionsList {
   readonly items = signal<string[]>([])
   /** Finds the part of a completion to highlight, if any. */
   readonly highlight = signal<Matcher | null>(null)
@@ -546,8 +546,8 @@ function CompletionText({text, ranges}: {text: string, ranges: MatchRange[] | nu
   return <>{parts}</>
 }
 
-export type CompletionMenuProps = {
-  list: CompletionList
+export type CompletionsMenuProps = {
+  list: CompletionsList
   on_select: (text: string) => void
   /** Element (e.g. the combobox and its toggle) or a predicate, which don't dismiss the menu. */
   ignore?: Element | ((event: UIEvent) => boolean)
@@ -562,7 +562,7 @@ export type CompletionMenuProps = {
  * A listbox of completions. Its owner has to provide `styles/dropdown.css`
  * and `styles/completions.css`.
  */
-export function CompletionMenu(props: CompletionMenuProps): VNode {
+export function CompletionsMenu(props: CompletionsMenuProps): VNode {
   const {list, on_select} = props
   const items = list.items.value
   const hover_index = list.hover_index.value
@@ -629,7 +629,7 @@ export type ComboboxProps = InputAttributes & FilterOptions & {
    * The state of the list of completions, if the owner needs it, e.g. to
    * commit the highlighted completion. Otherwise the combobox has its own.
    */
-  list?: CompletionList
+  list?: CompletionsList
   input_ref?: Ref<HTMLInputElement>
   /** Called after a completion was put into the input. */
   on_select?: (text: string) => void
@@ -677,7 +677,7 @@ export function Combobox(props: ComboboxProps): VNode {
     ...attributes
   } = props
 
-  const own_list = useMemo(() => new CompletionList(unique_id()), [])
+  const own_list = useMemo(() => new CompletionsList(unique_id()), [])
   const list = props.list ?? own_list
 
   // Keep the latest props, so that handlers don't have to be recreated.
@@ -818,7 +818,7 @@ export function Combobox(props: ComboboxProps): VNode {
       {toggle && (
         <button
           type="button"
-          class={completions_css.completion_toggle}
+          class={completions_css.completions_toggle}
           tabIndex={-1}
           aria-label="Show completions"
           aria-controls={list.menu_id}
@@ -829,14 +829,14 @@ export function Combobox(props: ComboboxProps): VNode {
           onClick={on_toggle}
         >{"\u25be"}</button>
       )}
-      <CompletionMenu
+      <CompletionsMenu
         list={list}
         on_select={select}
         ignore={ignore}
         placement={placement}
         align={align}
         top_layer={top_layer}
-        class={completions_css.completion_menu}
+        class={completions_css.completions_menu}
       />
     </>
   )
