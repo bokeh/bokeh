@@ -104,16 +104,6 @@ describe("Bug", () => {
     })
   })
 
-  describe("in issue #15981", () => {
-    it.no_image("mounts an empty hexbin serialized by Python", async () => {
-      const {views: [view]} = await test("regressions/issue_15981.json5")
-      expect_instanceof(view, XYPlotView)
-      const [renderer] = view.model.renderers
-      expect_instanceof(renderer, GlyphRenderer)
-      expect(renderer.data_source.get_length()).to.be.equal(0)
-    })
-  })
-
   describe("in issue #12187", () => {
     it("displays dates as zero epoch in a DataTable if one element isn't a date", async () => {
       const {views} = await test("regressions/issue_12187.json5")
@@ -134,6 +124,14 @@ describe("Bug", () => {
 })
 
 describe("Cross-language definitions", () => {
+  it.no_image("mounts an empty hexbin serialized by Python", async () => {
+    const {views: [view]} = await test("empty_hexbin.json5")
+    expect_instanceof(view, XYPlotView)
+    const [renderer] = view.model.renderers
+    expect_instanceof(renderer, GlyphRenderer)
+    expect(renderer.data_source.get_length()).to.be.equal(0)
+  })
+
   it.no_image("decode Python-generated DataModel definitions", async () => {
     await test("data_models.json5")
   })
