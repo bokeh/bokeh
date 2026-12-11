@@ -191,6 +191,21 @@ describe("Widgets", () => {
     await display(obj, [100, 30])
   })
 
+  it("should allow Switch with active=false and disabled=true", async () => {
+    const obj = Switch.create({active: false, disabled: true})
+    await display(obj, [100, 30])
+  })
+
+  it("should allow Switch with active=true and disabled=true", async () => {
+    const obj = Switch.create({active: true, disabled: true})
+    await display(obj, [100, 30])
+  })
+
+  it("should allow Switch with active=null and disabled=true", async () => {
+    const obj = Switch.create({active: null, disabled: true})
+    await display(obj, [100, 30])
+  })
+
   it("should allow Switch with active=false and off_icon", async () => {
     const obj = Switch.create({active: false, off_icon: "dark_theme"})
     await display(obj, [100, 30])
