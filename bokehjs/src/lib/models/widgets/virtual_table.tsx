@@ -115,6 +115,14 @@ function parse_value(text: string, old_value: unknown, column: Arrayable<unknown
   }
 }
 
+/**
+ * Quotes a value for tab-separated text, if it contains tabs, line breaks or quotes,
+ * like spreadsheet applications do.
+ */
+function quote_tsv(text: string): string {
+  return /[\t\n\r"]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text
+}
+
 /** Columns that failed to format a value, to warn only once per column. */
 const failed_columns = new WeakSet<VirtualColumn>()
 
@@ -160,7 +168,7 @@ export class VirtualTableView extends WidgetView {
   protected readonly _active = signal<Cell | null>(null)
   protected readonly _editing = signal<Cell | null>(null)
 
-  /** Row position where a shift-extended selection starts. */
+  /** Row position where a Shift-extended selection starts. */
   protected _anchor: number | null = null
 
   protected _viewport_el: HTMLElement | null = null
@@ -538,6 +546,12 @@ export class VirtualTableView extends WidgetView {
     const page = el == null ? 10 : max(1, floor((el.clientHeight - (show_header ? row_height : 0))/row_height) - 1)
     const extend = event.shiftKey
 
+    if ((event.ctrlKey || event.metaKey) && event.shiftKey && !event.altKey && event.key.toLowerCase() == "c") {
+      this._copy_raw()
+      event.preventDefault()
+      return
+    }
+
     switch (event.key as Keys) {
       case "ArrowUp": {
         this._move_active(active.row - 1, active.col, {extend})
@@ -573,7 +587,7 @@ export class VirtualTableView extends WidgetView {
       }
       case " ":
       case "Enter": {
-        // Toggle the active row, or with shift add the range from the anchor row.
+        // Toggle the active row, or with Shift add the range from the anchor row.
         if (this._active.value != null) {
           this._select_row(this._active.value.row, {toggle: !extend, extend, additive: true})
         }
@@ -625,7 +639,7 @@ export class VirtualTableView extends WidgetView {
 
   /**
    * A click selects the row only with `select_on_activate`. Otherwise it only activates
-   * (highlights) the row, and ctrl/cmd + click or shift + click change the selection.
+   * (highlights) the row, and Ctrl/Cmd + click or Shift + click change the selection.
    */
   protected _on_row_click(row: number, event: MouseEvent): void {
     // A clicked cell already set the active column, so keep it.
@@ -636,6 +650,77 @@ export class VirtualTableView extends WidgetView {
       this._select_row(row, {toggle, extend})
     } else if (toggle || extend) {
       this._select_row(row, {toggle, extend, additive: true})
+    }
+  }
+
+  /**
+   * Text to copy to the clipboard: selected (displayed) rows in display order, with a
+   * header row of column titles, or the active cell if no rows are selected. Values
+   * are formatted as displayed, unless `raw`, and rows are separated by line breaks
+   * and columns by tabs, so that they can be pasted into spreadsheet applications.
+   */
+  protected _copy_text({raw = false}: {raw?: boolean} = {}): string | null {
+    const {source} = this.model
+    const columns = this.visible_columns
+    const data_columns = columns.map((column) => source.get_column(column.field) ?? [])
+    const text = (column: VirtualColumn, value: unknown, index: number) => {
+      return raw ? to_text(value) : format_value(column, value, index)
+    }
+
+    const selected = new Set(source.selected.indices)
+    const indices = this._order.value.filter((index) => selected.has(index))
+
+    if (indices.length != 0) {
+      const lines = [columns.map((column) => quote_tsv(column.title ?? column.field)).join("\t")]
+      for (const index of indices) {
+        const values = columns.map((column, col) => text(column, data_columns[col][index], index))
+        lines.push(values.map(quote_tsv).join("\t"))
+      }
+      return lines.join("\n")
+    }
+
+    const active = this._active.value
+    if (active != null) {
+      const index = this._order.value.at(active.row)
+      const col = columns.at(active.col)
+      if (index != null && col != null) {
+        return text(col, data_columns[active.col][index], index)
+      }
+    }
+
+    return null
+  }
+
+  /**
+   * Copies raw (unformatted) values on Ctrl/Cmd + Shift + C. Unlike Ctrl/Cmd + C, this
+   * doesn't trigger a `copy` event, so the clipboard is written to directly.
+   */
+  protected _copy_raw(): void {
+    const text = this._copy_text({raw: true})
+    if (text == null) {
+      return
+    }
+    // Not available in insecure contexts, i.e. served over plain HTTP but not from localhost.
+    if (typeof navigator.clipboard === "undefined") {
+      logger.warn("can't copy values, because the clipboard isn't available in insecure contexts")
+      return
+    }
+    navigator.clipboard.writeText(text).catch((error) => logger.warn(`failed to copy values: ${error}`))
+  }
+
+  protected _on_copy(event: TargetedEvent<HTMLElement, ClipboardEvent>): void {
+    // Copy the cell editor's text or text selected by the user as usual.
+    if (this._editing.value != null || event.clipboardData == null) {
+      return
+    }
+    const selection = document.getSelection()
+    if (selection != null && !selection.isCollapsed) {
+      return
+    }
+    const text = this._copy_text()
+    if (text != null) {
+      event.clipboardData.setData("text/plain", text)
+      event.preventDefault()
     }
   }
 
@@ -903,6 +988,7 @@ export class VirtualTableView extends WidgetView {
           aria-multiselectable={selectable !== false && multi_selectable}
           onScroll={(event) => this._on_scroll(event)}
           onKeyDown={(event) => this._on_key_down(event)}
+          onCopy={(event) => this._on_copy(event)}
         >
           {header}
           <div class={virtual_table_css.body} role="rowgroup" style={{height: `${n_rows*row_height}px`}}>

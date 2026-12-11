@@ -12,6 +12,7 @@ import {LinearColorMapper} from "@bokehjs/models/mappers/linear_color_mapper"
 import {CategoricalColorMapper} from "@bokehjs/models/mappers/categorical_color_mapper"
 import {range} from "@bokehjs/core/util/array"
 import {defer} from "@bokehjs/core/util/defer"
+import {stub} from "sinon"
 
 function make_table(n: number, attrs: Partial<VirtualTable.Attrs> = {}): VirtualTable {
   const source = ColumnDataSource.create({
@@ -50,7 +51,7 @@ function texts(view: VirtualTableView, col: number): string[] {
   return rows(view).map((row) => row.querySelectorAll(".bk-cell")[col].textContent)
 }
 
-type Modifiers = {shiftKey?: boolean, ctrlKey?: boolean}
+type Modifiers = {shiftKey?: boolean, ctrlKey?: boolean, metaKey?: boolean}
 
 function click(el: Element, modifiers: Modifiers = {}): void {
   el.dispatchEvent(new MouseEvent("click", {bubbles: true, composed: true, ...modifiers}))
@@ -62,6 +63,25 @@ function dblclick(el: Element): void {
 
 function key(el: Element, key: string, modifiers: Modifiers = {}): void {
   el.dispatchEvent(new KeyboardEvent("keydown", {key, bubbles: true, composed: true, cancelable: true, ...modifiers}))
+}
+
+/** Presses Ctrl/Cmd + Shift + C and returns the text written to the clipboard, if any. */
+async function copy_raw(el: Element, modifiers: Modifiers = {ctrlKey: true}): Promise<string | null> {
+  const write_text = stub(navigator.clipboard, "writeText").resolves()
+  try {
+    key(el, "C", {shiftKey: true, ...modifiers})
+    await defer()
+    return write_text.calledOnce ? write_text.firstCall.args[0] : null
+  } finally {
+    write_text.restore()
+  }
+}
+
+/** Dispatches a copy event and returns the copied text, or `null` if the table didn't handle it. */
+function copy(el: Element): string | null {
+  const event = new ClipboardEvent("copy", {bubbles: true, composed: true, cancelable: true, clipboardData: new DataTransfer()})
+  el.dispatchEvent(event)
+  return event.defaultPrevented ? event.clipboardData!.getData("text/plain") : null
 }
 
 async function scroll_to(view: VirtualTableView, top: number): Promise<void> {
@@ -138,7 +158,7 @@ describe("VirtualTable", () => {
 
   describe("should support selection", () => {
 
-    it("not with click, but with ctrl + click and shift + click", async () => {
+    it("not with click, but with Ctrl + click and Shift + click", async () => {
       const table = make_table(10)
       const view = await render(table)
 
@@ -177,7 +197,7 @@ describe("VirtualTable", () => {
       click(rows(view)[8], {ctrlKey: true})
       expect(table.source.selected.indices).to.be.equal([2, 3, 5, 6, 8])
 
-      // ctrl + click moves the anchor of shift + click
+      // Ctrl + click moves the anchor of Shift + click
       click(rows(view)[9], {shiftKey: true})
       expect(table.source.selected.indices).to.be.equal([8, 9])
     })
@@ -313,7 +333,7 @@ describe("VirtualTable", () => {
       expect(texts(view, 1)).to.be.equal(["0", "2", "4", "1", "3"])
     })
 
-    it("by multiple columns with shift + click", async () => {
+    it("by multiple columns with Shift + click", async () => {
       const source = ColumnDataSource.create({data: {group: ["b", "a", "b", "a", "a"], value: [1, 2, 3, 4, 5]}})
       const columns = [VirtualColumn.create({field: "group"}), VirtualColumn.create({field: "value"})]
       const table = VirtualTable.create({source, columns, width: 300, height: 200})
@@ -656,6 +676,93 @@ describe("VirtualTable", () => {
       column.text_color = {field: "color"}
       await defer()
       expect(text_colors(view)).to.be.equal(["red", "blue"])
+    })
+  })
+
+  describe("should support copying", () => {
+
+    it("of selected rows in display order with a header", async () => {
+      const table = make_table(5)
+      const view = await render(table)
+      table.source.selected.indices = [3, 1]
+      await defer()
+      expect(copy(viewport(view))).to.be.equal("Name\tValue\nitem 1\t2\nitem 3\t1")
+
+      click(query(view, ".bk-header-cell")[1]) // sort by value
+      await defer()
+      expect(copy(viewport(view))).to.be.equal("Name\tValue\nitem 3\t1\nitem 1\t2")
+    })
+
+    it("of only displayed rows and visible columns", async () => {
+      const table = make_table(5, {view: IndexedSubset.create({filter: IndexFilter.create({indices: [0, 1, 2]})})})
+      table.columns[1].visible = false
+      const view = await render(table)
+      table.source.selected.indices = [1, 4]
+      await defer()
+      expect(copy(viewport(view))).to.be.equal("Name\nitem 1")
+    })
+
+    it("of formatted values", async () => {
+      const source = ColumnDataSource.create({data: {price: [1234.5]}})
+      const columns = [VirtualColumn.create({field: "price", format: "$0,0.00"})]
+      const view = await render(VirtualTable.create({source, columns, width: 300, height: 200}))
+      source.selected.indices = [0]
+      await defer()
+      expect(copy(viewport(view))).to.be.equal("price\n$1,234.50")
+    })
+
+    it("of values with tabs, line breaks and quotes quoted", async () => {
+      const source = ColumnDataSource.create({data: {text: ["a\tb", "c\nd", 'e "f"', "g"]}})
+      const columns = [VirtualColumn.create({field: "text", title: "Text"})]
+      const view = await render(VirtualTable.create({source, columns, width: 300, height: 200}))
+      source.selected.indices = [0, 1, 2, 3]
+      await defer()
+      expect(copy(viewport(view))).to.be.equal('Text\n"a\tb"\n"c\nd"\n"e ""f"""\ng')
+    })
+
+    it("of the active cell without selected rows", async () => {
+      const view = await render(make_table(5))
+      expect(copy(viewport(view))).to.be.null
+      click(rows(view)[2].querySelectorAll(".bk-cell")[1])
+      await defer()
+      expect(copy(viewport(view))).to.be.equal("4")
+    })
+
+    it("except when editing", async () => {
+      const table = make_table(5, {editable: true})
+      const view = await render(table)
+      table.source.selected.indices = [0]
+      dblclick(rows(view)[0].querySelectorAll(".bk-cell")[0])
+      await defer()
+      const [editor] = query(view, ".bk-cell-editor")
+      expect(copy(editor)).to.be.null
+      expect(await copy_raw(editor)).to.be.null
+    })
+
+    it("of raw values with Ctrl/Cmd + Shift + C", async () => {
+      const source = ColumnDataSource.create({data: {name: ["a\tb", "c"], price: [1234.5, NaN], ok: [true, null]}})
+      const columns = [
+        VirtualColumn.create({field: "name", title: "Name"}),
+        VirtualColumn.create({field: "price", title: "Price", format: "$0,0.00"}),
+        VirtualColumn.create({field: "ok", title: "OK"}),
+      ]
+      const view = await render(VirtualTable.create({source, columns, width: 300, height: 200}))
+      expect(await copy_raw(viewport(view))).to.be.null
+
+      source.selected.indices = [0, 1]
+      await defer()
+      const expected = 'Name\tPrice\tOK\n"a\tb"\t1234.5\ttrue\nc\tNaN\t'
+      expect(await copy_raw(viewport(view))).to.be.equal(expected)
+      expect(await copy_raw(viewport(view), {metaKey: true})).to.be.equal(expected)
+      expect(copy(viewport(view))).to.be.equal('Name\tPrice\tOK\n"a\tb"\t$1,234.50\ttrue\nc\t$NaN\t')
+    })
+
+    it("of the active cell's raw value with Ctrl/Cmd + Shift + C", async () => {
+      const view = await render(make_table(5, {columns: [VirtualColumn.create({field: "value", format: "0.00"})]}))
+      click(rows(view)[2].querySelectorAll(".bk-cell")[0])
+      await defer()
+      expect(copy(viewport(view))).to.be.equal("4.00")
+      expect(await copy_raw(viewport(view))).to.be.equal("4")
     })
   })
 })

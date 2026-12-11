@@ -3,12 +3,13 @@
 Only rows in the table's viewport are rendered, so scrolling, sorting,
 filtering and selecting stay fast regardless of the number of rows. Pick
 a region to filter rows, click a column title to sort, use the checkboxes,
-Space or Enter to select rows, and double click a cell (or press F2) to
-edit it. Region, quantity and change cells are colored with color mappers.
+Space or Enter to select rows, Ctrl or Cmd + C to copy them (add Shift
+to copy raw values), and double click a cell (or press F2) to edit it.
+Region, quantity and change cells are colored with color mappers.
 
 .. bokeh-example-metadata::
     :title: Virtual table
-    :keywords: table, virtual, rows, selection, sorting, filtering, editing
+    :keywords: table, virtual, rows, selection, sorting, filtering, editing, copying
     :apis: bokeh.models.ColumnDataSource, bokeh.models.CustomJS, bokeh.models.GroupFilter, bokeh.models.IndexedSubset,
         bokeh.models.LinearColorMapper, bokeh.models.Select, bokeh.models.VirtualColumn, bokeh.models.VirtualTable,
         bokeh.transform.factor_cmap, bokeh.transform.linear_cmap, bokeh.transform.transform

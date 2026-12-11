@@ -145,6 +145,12 @@ class VirtualTable(Widget):
     text. Edits of numeric columns are converted to numbers, and edits of
     boolean columns accept ``true`` or ``false`` (in any case) and ``1`` or ``0``.
 
+    Ctrl or Cmd + C copies selected rows (or the active cell, if no rows are
+    selected) as tab-separated text with a header row, which can be pasted into
+    spreadsheet applications. Values are copied as displayed, i.e. formatted,
+    or with Ctrl or Cmd + Shift + C as raw values, e.g. numbers without units
+    or thousands separators and dates as timestamps.
+
     '''
 
     if TYPE_CHECKING:
@@ -174,8 +180,8 @@ class VirtualTable(Widget):
 
     By default, clicking a row or moving to it with arrow keys, Page Up/Down,
     Home or End only activates (highlights) it. Space or Enter toggles the
-    selection of the active row, and ctrl or cmd + click toggles a clicked row.
-    Shift + click, shift + Space and shift + Enter add the range of rows from
+    selection of the active row, and Ctrl or Cmd + click toggles a clicked row.
+    Shift + click, Shift + Space and Shift + Enter add the range of rows from
     the row of the previous selection change. See ``select_on_activate`` for
     selecting rows on activation.
     """)
@@ -186,8 +192,8 @@ class VirtualTable(Widget):
 
     select_on_activate = Bool(False, help="""
     Whether activating a row (by clicking it or moving to it with the keyboard)
-    also selects it, replacing the selection. Ctrl or cmd + click then toggles
-    a row, and shift + click or shift + arrow keys select a range of rows.
+    also selects it, replacing the selection. Ctrl or Cmd + click then toggles
+    a row, and Shift + click or Shift + arrow keys select a range of rows.
     """)
 
     sortable = Bool(True, help="""
