@@ -3,7 +3,16 @@
 Area glyphs
 ===========
 
-.. TODO: some comments
+.. note::
+    On nonlinear scales, equal distances on screen can represent different
+    distances in data coordinates. For example, |ellipse| draws a shape that
+    is symmetric about its center on screen. Its edges may fall at different
+    data coordinates than you expect.
+
+    If you know points on the boundary in data coordinates, pass them to
+    |patch| in order around the shape. Bokeh maps each point to the screen
+    and connects the points with straight lines. To approximate a curved
+    boundary, sample points along the curve.
 
 .. _ug_basic_areas_rects:
 
