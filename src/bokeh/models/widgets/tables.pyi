@@ -23,6 +23,7 @@ from ..sources import (
     DataDictLike,
     IndexedSubset,
 )
+from .inputs import CompletionCommon, _CompletionCommonInit
 from .widget import Widget, _WidgetInit
 
 class _CellFormatterInit(_ModelInit, total=False):
@@ -105,13 +106,11 @@ class HTMLTemplateFormatter(CellFormatter):
 
     template: str = ...
 
-class _StringEditorInit(_CellEditorInit, total=False):
-    completions: list[str]
+class _StringEditorInit(_CellEditorInit, _CompletionCommonInit, total=False):
+    ...
 
-class StringEditor(CellEditor):
+class StringEditor(CellEditor, CompletionCommon):
     def __init__(self, **kwargs: Unpack[_StringEditorInit]) -> None: ...
-
-    completions: list[str] = ...
 
 class _TextEditorInit(_CellEditorInit, total=False):
     ...

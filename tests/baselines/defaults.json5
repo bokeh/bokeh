@@ -8100,15 +8100,11 @@
     description: null,
   },
   AutocompleteInput: {
-    __extends__: "TextInput",
-    completions: [],
-    max_completions: null,
-    min_characters: 2,
-    case_sensitive: true,
-    ignore_diacritics: false,
+    __extends__: [
+      "TextInput",
+      "CompletionCommon",
+    ],
     restrict: true,
-    search_strategy: "includes",
-    dropdown_button: false,
   },
   Checkbox: {
     __extends__: "ToggleInput",
@@ -8116,6 +8112,15 @@
   ColorPicker: {
     __extends__: "InputWidget",
     color: "#000000",
+  },
+  CompletionCommon: {
+    completions: [],
+    max_completions: null,
+    min_characters: 2,
+    case_sensitive: true,
+    ignore_diacritics: false,
+    search_strategy: "includes",
+    dropdown_button: false,
   },
   FileInput: {
     __extends__: "InputWidget",
@@ -8543,8 +8548,14 @@
     options: [],
   },
   StringEditor: {
-    __extends__: "CellEditor",
-    completions: [],
+    __extends__: [
+      "CellEditor",
+      "CompletionCommon",
+    ],
+    min_characters: 0,
+    case_sensitive: false,
+    ignore_diacritics: true,
+    dropdown_button: true,
   },
   StringFormatter: {
     __extends__: "CellFormatter",

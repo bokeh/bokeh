@@ -3,7 +3,7 @@ import type {StyleSheetLike} from "core/dom"
 import type {VNode} from "core/vdom"
 import {UIComponent} from "core/vdom"
 import {isInteger, isString} from "core/util/types"
-import {Combobox} from "../completions"
+import {Combobox, CompletionCommon} from "../completions"
 
 import {DOMComponentView} from "core/dom_view"
 import {Model} from "../../../model"
@@ -194,7 +194,15 @@ export class StringEditorView extends CellEditorView {
   }
 
   protected input({ref, onKeyDown}: EditorInputProps): VNode {
-    const {completions} = this.model
+    const {
+      completions,
+      case_sensitive,
+      ignore_diacritics,
+      search_strategy,
+      min_characters,
+      max_completions,
+      dropdown_button,
+    } = this.model
     if (completions.length == 0) {
       return <input type="text" ref={ref} onKeyDown={onKeyDown}/>
     } else {
@@ -203,10 +211,12 @@ export class StringEditorView extends CellEditorView {
           input_ref={ref}
           onKeyDown={onKeyDown}
           completions={completions}
-          case_sensitive={false}
-          ignore_diacritics={true}
-          search_strategy="includes"
-          toggle={true}
+          case_sensitive={case_sensitive}
+          ignore_diacritics={ignore_diacritics}
+          search_strategy={search_strategy}
+          min_characters={min_characters}
+          max_completions={max_completions}
+          toggle={dropdown_button}
           top_layer={true} // SlickGrid clips the contents of cells
         />
       )
@@ -228,9 +238,7 @@ export class StringEditorView extends CellEditorView {
 export namespace StringEditor {
   export type Attrs = p.AttrsOf<Props>
 
-  export type Props = CellEditor.Props & {
-    completions: p.Property<string[]>
-  }
+  export type Props = CellEditor.Props & CompletionCommon.Props
 }
 
 export interface StringEditor extends StringEditor.Attrs {}
@@ -241,9 +249,14 @@ export class StringEditor extends CellEditor {
 
   static {
     this.prototype.default_view = StringEditorView
-    this.define<StringEditor.Props>(({List, Str}) => ({
-      completions: [ List(Str), [] ],
-    }))
+
+    this.define<StringEditor.Props>(CompletionCommon)
+    this.override<StringEditor.Props>({
+      min_characters: 0,
+      case_sensitive: false,
+      ignore_diacritics: true,
+      dropdown_button: true,
+    })
   }
 }
 

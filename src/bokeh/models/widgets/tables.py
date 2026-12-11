@@ -50,6 +50,7 @@ from ...model import Model
 from ..comparisons import Comparison
 from ..dom import HTML
 from ..sources import ColumnDataSource, IndexedSubset
+from .inputs import CompletionCommon
 from .widget import Widget
 
 #-----------------------------------------------------------------------------
@@ -503,14 +504,23 @@ class HTMLTemplateFormatter(CellFormatter):
     Template string to be used by Underscore's template method.
     """)
 
-class StringEditor(CellEditor):
+class StringEditor(CellEditor, CompletionCommon):
     ''' Basic string cell editor with auto-completion.
+
+    Completions are offered only if ``completions`` isn't empty. Unlike
+    :class:`~bokeh.models.AutocompleteInput`, matching is case-insensitive and
+    ignores diacritics by default, and completions are offered from the first
+    typed character.
 
     '''
 
-    completions = List(String, help="""
-    An optional list of completion strings.
-    """)
+    _min_characters = Override(default=0)
+
+    _case_sensitive = Override(default=False)
+
+    _ignore_diacritics = Override(default=True)
+
+    _dropdown_button = Override(default=True)
 
 class TextEditor(CellEditor):
     ''' Multi-line string cell editor.

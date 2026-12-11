@@ -2,7 +2,7 @@ import {TextInput, TextInputView} from "./text_input"
 import {
   Combobox,
   CompletionList,
-  SearchStrategy,
+  CompletionCommon,
 } from "./completions"
 import type {VNode} from "core/vdom"
 import type {StyleSheetLike} from "core/stylesheets"
@@ -105,15 +105,8 @@ export class AutocompleteInputView extends TextInputView {
 export namespace AutocompleteInput {
   export type Attrs = p.AttrsOf<Props>
 
-  export type Props = TextInput.Props & {
-    completions: p.Property<string[]>
-    min_characters: p.Property<number>
-    max_completions: p.Property<number | null>
-    case_sensitive: p.Property<boolean>
-    ignore_diacritics: p.Property<boolean>
+  export type Props = TextInput.Props & CompletionCommon.Props & {
     restrict: p.Property<boolean>
-    search_strategy: p.Property<SearchStrategy>
-    dropdown_button: p.Property<boolean>
   }
 }
 
@@ -126,15 +119,9 @@ export class AutocompleteInput extends TextInput {
   static {
     this.prototype.default_view = AutocompleteInputView
 
-    this.define<AutocompleteInput.Props>(({Bool, Int, List, NonNegative, Nullable, Positive, Str}) => ({
-      completions:    [ List(Str), [] ],
-      min_characters: [ NonNegative(Int), 2 ],
-      max_completions: [ Nullable(Positive(Int)), null ],
-      case_sensitive: [ Bool, true ],
-      ignore_diacritics: [ Bool, false ],
+    this.define<AutocompleteInput.Props>(CompletionCommon)
+    this.define<AutocompleteInput.Props>(({Bool}) => ({
       restrict: [ Bool, true ],
-      search_strategy: [ SearchStrategy, "includes" ],
-      dropdown_button: [ Bool, false ],
     }))
   }
 }

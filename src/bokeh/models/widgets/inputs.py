@@ -25,7 +25,7 @@ log = logging.getLogger(__name__)
 from sys import float_info
 
 from ...core.enums import LightDarkControl, SearchStrategy
-from ...core.has_props import abstract
+from ...core.has_props import HasProps, abstract
 from ...core.property.any import AnyRef
 from ...core.property.auto import Auto
 from ...core.property.color import Color, ColorHex
@@ -108,6 +108,67 @@ class InputWidget(Widget):
     suffix = Nullable(String, help="""
     An optional string suffix to display after the input. This is useful to
     indicate e.g. the units of measurement of the entered value.
+    """)
+
+@abstract
+class CompletionCommon(HasProps):
+    ''' Common properties of models offering completions, e.g.
+    :class:`~bokeh.models.AutocompleteInput` and
+    :class:`~bokeh.models.StringEditor`.
+
+    '''
+
+    completions = List(String, help="""
+    A list of completion strings, which are offered to the user while typing.
+    """)
+
+    max_completions = Nullable(Positive(Int), help="""
+    Optional maximum number of completions displayed.
+    """)
+
+    min_characters = NonNegative(Int, default=2, help="""
+    The number of characters a user must type before completions are presented.
+    """)
+
+    case_sensitive = Bool(default=True, help="""
+    Enable or disable case sensitivity.
+    """)
+
+    ignore_diacritics = Bool(default=False, help="""
+    Whether letters without diacritics match letters with diacritics, e.g.
+    ``"Lodz"`` matches ``"Łódź"``. This works one way: typed letters with
+    diacritics match only the same letters, e.g. ``"Łodz"`` doesn't match
+    ``"Lodz"``.
+
+    With ``search_strategy="regex"``, a completion matches if the regular
+    expression matches the completion or the completion without diacritics.
+    """)
+
+    search_strategy = Enum(SearchStrategy, default="includes", help="""
+    Define how to search the list of completion strings. The default option
+    ``"includes"`` means that the user's text can match any substring of a
+    completion string. Using ``"starts_with"`` means that the user's text must
+    match the start of a completion string, and ``"ends_with"`` means that it
+    must match the end of a completion string.
+
+    Using ``"regex"`` means that the user's text is a JavaScript regular
+    expression, which has to match any substring of a completion string (use
+    ``^`` and ``$`` to anchor it). Text that isn't a valid regular expression
+    (e.g. while it is being typed) is matched like with ``"includes"``.
+
+    Using ``"fuzzy"`` means that the characters of the user's text must appear
+    in a completion string in the same order, but not necessarily next to each
+    other, e.g. ``"sf"`` matches ``"San Francisco"``. Completion strings are
+    then ordered from the best match to the worst, preferring matches at the
+    starts of words and of consecutive characters. Other strategies preserve
+    the order of completion strings.
+
+    Matching respects ``case_sensitive`` with all strategies.
+    """)
+
+    dropdown_button = Bool(default=False, help="""
+    Whether to show a button that toggles the list of completions, which shows
+    completions matching the text typed so far, regardless of ``min_characters``.
     """)
 
 #-----------------------------------------------------------------------------
@@ -471,67 +532,13 @@ class PasswordInput(TextInput):
     '''
 
 
-class AutocompleteInput(TextInput):
+class AutocompleteInput(TextInput, CompletionCommon):
     ''' Single-line input widget with auto-completion.
 
     '''
 
-    completions = List(String, help="""
-    A list of completion strings. This will be used to guide the
-    user upon typing the beginning of a desired value.
-    """)
-
-    max_completions = Nullable(Positive(Int), help="""
-    Optional maximum number of completions displayed.
-    """)
-
-    min_characters = NonNegative(Int, default=2, help="""
-    The number of characters a user must type before completions are presented.
-    """)
-
-    case_sensitive = Bool(default=True, help="""
-    Enable or disable case sensitivity.
-    """)
-
-    ignore_diacritics = Bool(default=False, help="""
-    Whether letters without diacritics match letters with diacritics, e.g.
-    ``"Lodz"`` matches ``"Łódź"``. This works one way: typed letters with
-    diacritics match only the same letters, e.g. ``"Łodz"`` doesn't match
-    ``"Lodz"``.
-
-    With ``search_strategy="regex"``, a completion matches if the regular
-    expression matches the completion or the completion without diacritics.
-    """)
-
     restrict = Bool(default=True, help="""
     Set to False in order to allow users to enter text that is not present in the list of completion strings.
-    """)
-
-    search_strategy = Enum(SearchStrategy, default="includes", help="""
-    Define how to search the list of completion strings. The default option
-    ``"includes"`` means that the user's text can match any substring of a
-    completion string. Using ``"starts_with"`` means that the user's text must
-    match the start of a completion string, and ``"ends_with"`` means that it
-    must match the end of a completion string.
-
-    Using ``"regex"`` means that the user's text is a JavaScript regular
-    expression, which has to match any substring of a completion string (use
-    ``^`` and ``$`` to anchor it). Text that isn't a valid regular expression
-    (e.g. while it is being typed) is matched like with ``"includes"``.
-
-    Using ``"fuzzy"`` means that the characters of the user's text must appear
-    in a completion string in the same order, but not necessarily next to each
-    other, e.g. ``"sf"`` matches ``"San Francisco"``. Completion strings are
-    then ordered from the best match to the worst, preferring matches at the
-    starts of words and of consecutive characters. Other strategies preserve
-    the order of completion strings.
-
-    Matching respects ``case_sensitive`` with all strategies.
-    """)
-
-    dropdown_button = Bool(default=False, help="""
-    Whether to show a button that toggles the list of completions, which shows
-    completions matching the text typed so far, regardless of ``min_characters``.
     """)
 
 Options = List(Either(String, Tuple(AnyRef, String)))

@@ -11,6 +11,8 @@ import {strip_diacritics} from "core/util/diacritics"
 import {fuzzy_match, bonus_of} from "./fuzzy"
 import {Enum} from "core/kinds"
 import type {Infer} from "core/kinds"
+import {Bool, Int, List, NonNegative, Nullable, Positive, Str} from "core/kinds"
+import type * as p from "core/properties"
 
 import * as dropdown_css from "styles/dropdown.css"
 import * as completions_css from "styles/completions.css"
@@ -21,6 +23,32 @@ import {useCallback, useLayoutEffect, useMemo, useRef} from "preact/hooks"
 
 export const SearchStrategy = Enum("includes", "starts_with", "ends_with", "regex", "fuzzy")
 export type SearchStrategy = Infer<typeof SearchStrategy>
+
+/**
+ * Properties of models offering completions, e.g. `AutocompleteInput` and
+ * `StringEditor`. Define them with `completion_common()`.
+ */
+export namespace CompletionCommon {
+  export type Props = {
+    completions: p.Property<string[]>
+    min_characters: p.Property<number>
+    max_completions: p.Property<number | null>
+    case_sensitive: p.Property<boolean>
+    ignore_diacritics: p.Property<boolean>
+    search_strategy: p.Property<SearchStrategy>
+    dropdown_button: p.Property<boolean>
+  }
+}
+
+export const CompletionCommon: p.DefineOf<CompletionCommon.Props> = {
+  completions: [ List(Str), [] ],
+  min_characters: [ NonNegative(Int), 2 ],
+  max_completions: [ Nullable(Positive(Int)), null ],
+  case_sensitive: [ Bool, true ],
+  ignore_diacritics: [ Bool, false ],
+  search_strategy: [ SearchStrategy, "includes" ],
+  dropdown_button: [ Bool, false ],
+}
 
 export type FilterOptions = {
   case_sensitive?: boolean

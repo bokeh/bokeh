@@ -10,6 +10,7 @@ from typing import (
     Any,
     Literal,
     Sequence,
+    TypedDict,
     Unpack,
 )
 
@@ -24,12 +25,34 @@ from ...core.enums import (
     LightDarkControlType as LightDarkControl,
     SearchStrategyType as SearchStrategy,
 )
+from ...core.has_props import HasProps
 from ...core.property_aliases import IconLikeType as IconLike
 from ...events import ModelEvent
 from ..dom import HTML
 from ..formatters import TickFormatter
 from ..ui import Tooltip
 from .widget import Widget, _WidgetInit
+
+class _CompletionCommonInit(TypedDict, total=False):
+    completions: list[str]
+    max_completions: Positive[int] | None
+    min_characters: NonNegative[int]
+    case_sensitive: bool
+    ignore_diacritics: bool
+    search_strategy: SearchStrategy
+    dropdown_button: bool
+
+class CompletionCommon(HasProps):
+    @abstractmethod
+    def __init__(self, **kwargs: Unpack[_CompletionCommonInit]) -> None: ...
+
+    completions: list[str] = ...
+    max_completions: Positive[int] | None = ...
+    min_characters: NonNegative[int] = ...
+    case_sensitive: bool = ...
+    ignore_diacritics: bool = ...
+    search_strategy: SearchStrategy = ...
+    dropdown_button: bool = ...
 
 class ClearInput(ModelEvent):
     def __init__(self, model: InputWidget) -> None: ...
@@ -195,27 +218,13 @@ class _PasswordInputInit(_TextInputInit, total=False):
 class PasswordInput(TextInput):
     def __init__(self, **kwargs: Unpack[_PasswordInputInit]) -> None: ...
 
-class _AutocompleteInputInit(_TextInputInit, total=False):
-    completions: list[str]
-    max_completions: Positive[int] | None
-    min_characters: NonNegative[int]
-    case_sensitive: bool
-    ignore_diacritics: bool
+class _AutocompleteInputInit(_TextInputInit, _CompletionCommonInit, total=False):
     restrict: bool
-    search_strategy: SearchStrategy
-    dropdown_button: bool
 
-class AutocompleteInput(TextInput):
+class AutocompleteInput(TextInput, CompletionCommon):
     def __init__(self, **kwargs: Unpack[_AutocompleteInputInit]) -> None: ...
 
-    completions: list[str] = ...
-    max_completions: Positive[int] | None = ...
-    min_characters: NonNegative[int] = ...
-    case_sensitive: bool = ...
-    ignore_diacritics: bool = ...
     restrict: bool = ...
-    search_strategy: SearchStrategy = ...
-    dropdown_button: bool = ...
 
 type Options = list[str | tuple[Any, str]]
 type OptionsGroups = dict[str, Options]
