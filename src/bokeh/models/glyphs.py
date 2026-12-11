@@ -246,7 +246,9 @@ class BaseScatter(Glyph, LineGlyph, FillGlyph, HatchGlyph):
 
 @abstract
 class Marker(BaseScatter, XYGlyph):
-    """ Base class for screen-sized markers at Cartesian x and y coordinates. """
+    """ Base class for screen-sized markers at Cartesian x and y coordinates.
+
+    """
 
     _args = ('x', 'y', 'size', 'angle')
 
@@ -260,7 +262,9 @@ class Marker(BaseScatter, XYGlyph):
 
 @abstract
 class PolarMarker(BaseScatter, RThetaGlyph):
-    """ Base class for screen-sized markers at polar radius and theta coordinates. """
+    """ Base class for screen-sized markers at polar radius and theta coordinates.
+
+    """
 
     _args = ('radius', 'theta', 'size', 'angle')
 
