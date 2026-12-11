@@ -174,4 +174,48 @@ describe("DivView", () => {
       }
     })
   })
+
+  describe("in issue #13981", () => {
+    it("should respect font-family presentation attributes on SVG elements while preserving defaults", async () => {
+      const svg = `
+        <svg xmlns="http://www.w3.org/2000/svg" width="200" height="200">
+          <text id="courier-text" x="10" y="30" font-family="Courier">hello</text>
+          <text id="default-text" x="10" y="60">world</text>
+        </svg>
+        <svg id="parent-font-svg" xmlns="http://www.w3.org/2000/svg" font-family="Courier" width="200" height="50">
+          <text id="inherited-text" x="10" y="30">inherited</text>
+        </svg>
+        <pre id="mono-pre">code</pre>
+        <button id="form-btn" type="button">btn</button>
+      `
+      const div = Div.create({text: svg, width: 200, height: 280})
+      const {view} = await display(div, [220, 300])
+
+      const courier_el = view.shadow_el.getElementById("courier-text")
+      const default_el = view.shadow_el.getElementById("default-text")
+      const inherited_el = view.shadow_el.getElementById("inherited-text")
+      const pre_el = view.shadow_el.getElementById("mono-pre")
+      const btn_el = view.shadow_el.getElementById("form-btn")
+      expect_not_null(courier_el)
+      expect_not_null(default_el)
+      expect_not_null(inherited_el)
+      expect_not_null(pre_el)
+      expect_not_null(btn_el)
+
+      const host_font = getComputedStyle(view.el).fontFamily
+      const courier_font = getComputedStyle(courier_el).fontFamily
+      const default_font = getComputedStyle(default_el).fontFamily
+      const inherited_font = getComputedStyle(inherited_el).fontFamily
+      const pre_font = getComputedStyle(pre_el).fontFamily
+      const btn_font = getComputedStyle(btn_el).fontFamily
+
+      expect(courier_font).to.match(/courier/i)
+      expect(inherited_font).to.match(/courier/i)
+      expect(default_font).to.be.equal(host_font)
+      expect(btn_font).to.be.equal(host_font)
+      const mono_var = getComputedStyle(view.el).getPropertyValue("--bokeh-mono-font").trim()
+      expect(pre_font).to.be.equal(mono_var !== "" ? mono_var : "monospace")
+      expect(pre_font).to.not.be.equal(host_font)
+    })
+  })
 })
