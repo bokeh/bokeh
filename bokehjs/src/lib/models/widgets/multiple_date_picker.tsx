@@ -1,21 +1,25 @@
-import type {FlatpickrOptions} from "../../external/flatpickr"
-
 import {BaseDatePicker, BaseDatePickerView, DateLike} from "./base_date_picker"
 import type * as p from "core/properties"
+import type {SelectionMode} from "core/util/calendar"
 
 export class MultipleDatePickerView extends BaseDatePickerView {
-  declare model: MultipleDatePicker
+  declare readonly model: MultipleDatePicker
+  declare readonly values: MultipleDatePicker.Attrs
 
-  protected override get flatpickr_options(): FlatpickrOptions {
-    return {
-      ...super.flatpickr_options,
-      mode: "multiple",
-      conjunction: this.model.separator,
-    }
+  get mode(): SelectionMode {
+    return "multiple"
   }
 
-  protected override _on_change(selected: Date[]): void {
-    this.model.value = selected.map((datetime) => this._format_date(datetime))
+  protected override get _separator(): string {
+    return this.values.separator
+  }
+
+  protected _value_dates(): unknown[] {
+    return this.values.value as DateLike[]
+  }
+
+  protected _set_value(dates: Date[]): void {
+    this.model.value = dates.map((date) => this._format_for_value(date))
   }
 }
 

@@ -1,0 +1,62 @@
+@import "../_mixins.less";
+@import "./_icon_label.less";
+
+.bk-select {
+  // the anchor of the drop pane
+  position: relative;
+  display: inline-flex;
+}
+
+.bk-trigger {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5em;
+}
+
+// The selected value and (invisible) all options stacked on top of each
+// other, so that the control is as wide as its widest option.
+.bk-values {
+  display: inline-grid;
+
+  & > * {
+    grid-area: 1 / 1;
+  }
+}
+
+.bk-value, .bk-sizer {
+  .icon-label(~".bk-icon", ~".bk-label");
+  justify-content: flex-start;
+}
+
+.bk-sizer {
+  visibility: hidden;
+}
+
+.bk-chevron {
+  flex-shrink: 0;
+  width: 12px;
+  height: 12px;
+  .icon-mask(var(--bokeh-icon-chevron-down), currentColor);
+}
+
+.bk-listbox {
+  padding: 2px 0;
+  color: var(--inherit-color);
+}
+
+.bk-option {
+  .icon-label(~".bk-icon", ~".bk-label");
+  // fill the whole width of the list (the mixin makes it inline)
+  display: flex;
+  justify-content: flex-start;
+  padding: var(--padding-vertical) var(--padding-horizontal);
+
+  &.bk-highlighted {
+    background-color: var(--hover-color);
+  }
+
+  &[aria-selected="true"] {
+    font-weight: bold;
+  }
+}

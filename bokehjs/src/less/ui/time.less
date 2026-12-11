@@ -1,0 +1,32 @@
+.bk-time {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px;
+
+  font-size: var(--font-size);
+  color: var(--inherit-color);
+}
+
+.bk-separator {
+  font-size: 1.2em;
+  font-weight: bold;
+}
+
+.bk-meridiem {
+  // as tall as fields
+  align-self: stretch;
+  min-width: 44px;
+  border: var(--border);
+  border-radius: var(--border-radius);
+  background-color: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background-color: var(--surface-background-color);
+  }
+}
