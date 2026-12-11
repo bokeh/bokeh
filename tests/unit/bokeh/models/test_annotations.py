@@ -116,7 +116,7 @@ def test_Legend() -> None:
     assert legend.label_height == "auto"
     assert legend.glyph_width == 20
     assert legend.glyph_height == 20
-    assert legend.padding == 10
+    assert legend.padding == 5
     assert legend.spacing == 3
     assert legend.margin == 10
     assert legend.items == []

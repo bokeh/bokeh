@@ -512,7 +512,7 @@ class Legend(Annotation):
     Amount of margin around the legend.
     """)
 
-    padding = Padding(default=10, help="""
+    padding = Padding(default=5, help="""
     Amount of padding between the contents of the legend and its border.
 
     Only applicable when border is visible.

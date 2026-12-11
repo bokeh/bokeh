@@ -839,7 +839,7 @@ export class Legend extends Annotation {
       label_width:      [ Float, 20 ],
       label_height:     [ Or(Float, Auto), "auto" ],
       margin:           [ Float, 10 ],
-      padding:          [ Padding, 10 ],
+      padding:          [ Padding, 5 ],
       border_radius:    [ BorderRadius, 0 ],
       spacing:          [ Float, 3 ],
       items:            [ List(Ref(LegendItem)), [] ],
