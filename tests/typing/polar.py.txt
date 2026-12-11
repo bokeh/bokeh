@@ -3,17 +3,17 @@
 
 from typing import assert_type
 
-from bokeh.models import FactorRange, Scatter
+from bokeh.models import FactorRange, PolarScatter
 from bokeh.models.renderers import GlyphRenderer
 from bokeh.plotting import polar_figure
 from bokeh.plotting._polar_figure import PolarFigureOptions
 
 p = polar_figure(radial_range=(0, 10))
-assert_type(p.scatter(radius=[2, 4], theta=[0, 90], angle=0.5), GlyphRenderer[Scatter])
-assert_type(p.scatter([2, 4], [0, 90], angle=0.5), GlyphRenderer[Scatter])
+assert_type(p.scatter(radius=[2, 4], theta=[0, 90], angle=0.5), GlyphRenderer[PolarScatter])
+assert_type(p.scatter([2, 4], [0, 90], angle=0.5), GlyphRenderer[PolarScatter])
 categorical = polar_figure(angular_range=FactorRange(factors=["N", "S"]))
-assert_type(categorical.scatter(radius=[2, 4], theta=["N", "S"]), GlyphRenderer[Scatter])
-assert_type(categorical.scatter([2, 4], ["N", "S"]), GlyphRenderer[Scatter])
+assert_type(categorical.scatter(radius=[2, 4], theta=["N", "S"]), GlyphRenderer[PolarScatter])
+assert_type(categorical.scatter([2, 4], ["N", "S"]), GlyphRenderer[PolarScatter])
 
 options: PolarFigureOptions = {"tools": "pan,hover", "active_drag": "pan", "tooltips": [("Radius", "$x")]}
 polar_figure(**options)

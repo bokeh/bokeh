@@ -14,6 +14,10 @@ Bokeh properties:
     p = polar_figure(radial_range=(0, 10))
     p.scatter(radius=[2, 4, 6], theta=[0, 45, 90], size=10)
 
+The ``scatter`` method creates a :class:`~bokeh.models.glyphs.PolarScatter`
+with ``radius`` and ``theta`` coordinate properties. Its ``angle`` property
+rotates each marker independently of its polar position.
+
 The default angular range is 0 to 360 degrees. Angle zero points east, and
 angles increase counterclockwise. Set ``zero_angle`` and ``direction``
 on the mapping to change these conventions. ``angle_units`` accepts
@@ -38,7 +42,7 @@ ticks and labels automatically. Radii remain numeric:
 
 Factors appear in their range order around the circle. Grouped factors and
 categorical sectors are not supported. For hover to show the original factor,
-use a field reference such as ``@y`` in a tooltip.
+use a field reference such as ``@theta`` in a tooltip.
 
 ``zero_angle`` also accepts a finite numeric angle in ``angle_units``,
 measured counterclockwise from east. For example, ``zero_angle=30`` in
@@ -154,6 +158,7 @@ The plot owns ``radial_range`` and ``angular_range``. Assign a new range or
 update its bounds to change the data limits. These are Bokeh properties, so
 ``on_change``, ``js_on_change``, and linking work normally. For low-level
 construction, use :class:`~bokeh.models.plots.PolarPlot`.
+Add :class:`~bokeh.models.glyphs.PolarScatter` to a low-level polar plot.
 
 Scatter markers
 ---------------
