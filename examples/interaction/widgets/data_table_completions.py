@@ -9,7 +9,9 @@ without diacritics match letters with them, e.g. "lodz" suggests "Łódź".
 
 The buttons next to the text input switch its case sensitivity (Aa) and cycle
 through its search strategies: suggestions start with ([…), end with (…]) or
-include ([…]) the typed text, or match it as a regular expression (.*).
+include ([…]) the typed text, match it as a regular expression (.*), or include
+its letters in the same order, best matches first (e.g. "sf" suggests "San
+Francisco" and "Santa Fe").
 
 .. bokeh-example-metadata::
     :title: Data table completions
@@ -75,12 +77,14 @@ case_sensitive = Toggle(
 case_sensitive.js_link("active", auto_complete, "case_sensitive")
 
 # The icon shows the current strategy: "[…" for starts with, "…]" for ends with,
-# "[…]" for includes and ".*" for regular expressions. Clicking cycles through them.
+# "[…]" for includes, "ab+" for regular expressions and "[~]" for fuzzy
+# matching. Clicking cycles through them.
 strategy_icons = {
     "starts_with": "brackets-contain-start",
     "ends_with": "brackets-contain-end",
     "includes": "brackets-contain",
-    "regex": "regex",
+    "regex": "text-regex-plus",
+    "fuzzy": "brackets-contain-tilde",
 }
 strategy = Button(
     label="",
