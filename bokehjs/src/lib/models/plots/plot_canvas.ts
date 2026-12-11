@@ -1021,7 +1021,7 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
 
   async refresh_tool_overlays(): Promise<void> {
     await this._update_renderers()
-    this.request_repaint()
+    this.invalidate_layout()
   }
 
   async build_renderer_views(): Promise<void> {
