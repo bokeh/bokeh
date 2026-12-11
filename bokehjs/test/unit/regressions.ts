@@ -2163,6 +2163,49 @@ ${view.host_selector} {
     })
   })
 
+  describe("in issue #14545", () => {
+    it("clears a removed RangeTool's overlay and keeps the toolbar in its panel", async () => {
+      const pan = PanTool.create()
+      const p = fig([400, 200], {
+        x_range: [0, 10],
+        y_range: [0, 2],
+        toolbar_location: "right",
+        tools: [pan],
+      })
+      p.line([0, 10], [0, 2])
+      const {view: row_view} = await display(row([p]))
+      const view = row_view.owner.get_one(p)
+      const toolbar = view.toolbar_panel
+      expect_not_null(toolbar)
+
+      function overlay_alpha(): number {
+        const {ctx, pixel_ratio} = view.canvas_view.overlays
+        const {hcenter, vcenter} = view.frame.bbox
+        const {data} = ctx.getImageData(floor(hcenter*pixel_ratio), floor(vcenter*pixel_ratio), 1, 1)
+        return data[3]
+      }
+
+      expect(view.right_panel.shadow_el.contains(toolbar.el)).to.be.true
+      expect(overlay_alpha()).to.be.equal(0)
+
+      for (let i = 0; i < 2; i++) {
+        const x_range = Range1d.create({start: 2, end: 8})
+        const range = RangeTool.create({x_range, visible: false})
+        p.add_tools(range)
+        await view.ready
+        await row_view.ready
+        expect(overlay_alpha()).to.be.above(0)
+
+        p.remove_tools(range)
+        await view.ready
+        await row_view.ready
+        expect(overlay_alpha()).to.be.equal(0)
+        expect(view.right_panel.shadow_el.contains(toolbar.el)).to.be.true
+        expect(p.toolbar.tools).to.be.equal([pan])
+      }
+    })
+  })
+
   describe("in issue #14593", () => {
     it("doesn't allow a plot's context menu to work after a toolbar property changed", async () => {
       const pan = PanTool.create()
