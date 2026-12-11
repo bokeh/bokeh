@@ -600,6 +600,41 @@ widget, the toggle button can also use an :class:`~bokeh.models.Icon` (such as
 
 More information can be found in the reference guide entry for |Toggle|.
 
+.. _ug_interaction_widgets_examples_virtualtable:
+
+VirtualTable
+~~~~~~~~~~~~
+
+A lightweight table, which renders only the rows in its viewport, so it stays
+fast with hundreds of thousands of rows. Unlike |DataTable|, it doesn't depend
+on any external libraries, so it doesn't require the ``bokeh-tables`` bundle,
+and it's styled like other Bokeh widgets. Rows have a fixed height, and widths
+of columns don't depend on their contents.
+
+Like with |DataTable|, the table is configured with a data source, so selections
+are linked between the table and any plots that share the same data source:
+
+.. bokeh-plot:: __REPO__/examples/interaction/widgets/virtual_table.py
+    :source-position: below
+
+Columns are configured with |VirtualColumn| models, which format values (e.g.
+with ``format="$0,0.00"`` or ``formatter="datetime"``), align them and color
+cells, including with color mappers (e.g. ``text_color=linear_cmap(...)``).
+Additionally, the table supports:
+
+* sorting by clicking column titles, and by multiple columns with Shift + click,
+* filtering rows with ``view``, e.g. ``view=IndexedSubset(filter=GroupFilter(...))``,
+* selecting rows with clicks, checkboxes (``selectable="checkbox"``) or the keyboard,
+* editing cells by double click or by pressing F2 (``editable=True``),
+* copying selected rows with Ctrl or Cmd + C, as tab-separated text that can be
+  pasted into spreadsheet applications (add Shift to copy raw values).
+
+See :ref:`example_virtual_table_basic/ui` for a table with 100,000 rows that
+uses all of these features.
+
+More information can be found in the reference guide entries for |VirtualTable|
+and |VirtualColumn|.
+
 .. |AutocompleteInput|      replace:: :class:`~bokeh.models.widgets.inputs.AutocompleteInput`
 .. |Button|                 replace:: :class:`~bokeh.models.widgets.buttons.Button`
 .. |CheckboxButtonGroup|    replace:: :class:`~bokeh.models.widgets.groups.CheckboxButtonGroup`
@@ -639,3 +674,5 @@ More information can be found in the reference guide entry for |Toggle|.
 .. |TextAreaInput|          replace:: :class:`~bokeh.models.widgets.inputs.TextAreaInput`
 .. |TextInput|              replace:: :class:`~bokeh.models.widgets.inputs.TextInput`
 .. |Toggle|                 replace:: :class:`~bokeh.models.widgets.buttons.Toggle`
+.. |VirtualColumn|          replace:: :class:`~bokeh.models.widgets.virtual_table.VirtualColumn`
+.. |VirtualTable|           replace:: :class:`~bokeh.models.widgets.virtual_table.VirtualTable`
