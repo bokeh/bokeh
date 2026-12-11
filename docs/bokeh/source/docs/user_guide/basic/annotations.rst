@@ -76,6 +76,9 @@ later.
     * - ``normal_offset``
       - ``0``
       - Offset to the left of the directed path. Screen pixels by default. Data units measure distance in x/y data coordinates. Ignored on glyphs without a path tangent.
+    * - ``baseline_offset``
+      - ``0``
+      - Offset above the displayed text after applying ``orientation`` and ``keep_upright``. Moves upward for horizontal text and toward the top side of rotated text. Screen pixels by default. Data units match ``normal_offset``.
     * - ``orientation``
       - ``"screen"``
       - ``"screen"`` keeps text horizontal. ``"path"`` follows the local tangent on Segment, MultiLine, Arc, Wedge, AnnularWedge and Bézier paths. Use ``field()`` for per-row orientation. Other glyphs remain horizontal.
@@ -134,9 +137,9 @@ later.
       - ``True``
       - Synchronize browser-side model changes with a Bokeh server.
 
-The three offsets and the text style properties support source-backed values.
-Set ``x_offset_units``, ``y_offset_units`` or ``normal_offset_units`` to
-``"data"`` to change an offset's units. Screen units remain the default.
+The offsets and the text style properties support source-backed values.
+Set ``x_offset_units``, ``y_offset_units``, ``normal_offset_units`` or
+``baseline_offset_units`` to ``"data"`` to change an offset's units. Screen units remain the default.
 Data-unit x and y offsets add to the inverse-mapped anchor coordinates before
 the scales map them back to the screen. Positive data offsets follow the data
 axes, including reversed axes. A data-unit normal offset has Euclidean length

@@ -168,3 +168,22 @@ def test_signed_data_unit_offsets_round_trip() -> None:
     assert restored_labels.x_offset == value(-2, units="data")
     assert restored_labels.y_offset == value(-3, units="data")
     assert restored_labels.normal_offset == value(-4, units="data")
+
+
+def test_baseline_offset_round_trip() -> None:
+    segments = figure().segment(x0=[0], y0=[0], x1=[1], y1=[1])
+    labels = segments.add_labels(value("edge"), orientation="path", baseline_offset=14)
+    data_labels = segments.add_labels(value("edge"), orientation="path",
+                                      baseline_offset={"value": 2, "units": "data"},
+                                      baseline_offset_units="data")
+    assert labels.baseline_offset == 14
+    assert labels.baseline_offset_units == "screen"
+    assert data_labels.baseline_offset == value(2)
+    assert data_labels.baseline_offset_units == "data"
+
+    doc = Document()
+    doc.add_root(segments)
+    restored, = Document.from_json(doc.to_json()).roots
+    restored_screen, restored_data = restored.attachments
+    assert restored_screen.baseline_offset == value(14)
+    assert restored_data.baseline_offset == value(2, units="data")

@@ -6298,6 +6298,10 @@
       type: "value",
       value: 0,
     },
+    baseline_offset: {
+      type: "value",
+      value: 0,
+    },
     background_fill_color: null,
     background_fill_alpha: 1,
     padding: 3,
