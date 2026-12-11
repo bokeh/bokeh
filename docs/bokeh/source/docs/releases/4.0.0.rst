@@ -171,6 +171,12 @@ Removals
   Integrations that need to identify their own incoming patches can pass a
   ``Setter()`` to ``Document._apply_json_patch()`` and compare
   the resulting event's ``setter`` with the same instance to suppress echoes.
+* Removed ``NullStringSpec`` and ``NullDistanceSpec``. Use
+  ``Nullable(StringSpec)`` and ``Nullable(DistanceSpec)`` instead. In BokehJS,
+  use ``p.Nullable(p.StringSpec)`` and ``p.Nullable(p.DistanceSpec)`` with
+  property types ``p.NullableSpec<p.StringSpec>`` and
+  ``p.NullableSpec<p.DistanceSpec>``. Replace ``p.NullStringScalar`` with
+  ``p.Nullable(p.StringScalar)``.
 
 * Removed support for Python 3.12. Bokeh now requires Python 3.13 or newer.
 
@@ -315,6 +321,19 @@ API changes
   an x-axis is expected. For example, replace the broadcast
   ``plot.axis.visible = False`` with ``plot.axes.visible = False``, and replace
   ``plot.xaxis[0]`` with ``plot.xaxis``.
+* ``Nullable`` now composes with DataSpec properties, including unit-aware
+  specs such as ``Nullable(AngleSpec)``. For newly nullable specs, null values
+  in literals, source columns, and expression results remain null during
+  BokehJS materialization. Transforms receive nullable inputs and must handle
+  them explicitly.
+  ``Nullable`` dispatches to ``NullableProp`` or ``NullableSpec``. Both share
+  the ``Nullable`` base, so existing ``isinstance(prop, Nullable)`` checks and
+  ``Nullable[T]`` annotations continue to work. Already-nullable color specs
+  retain their existing transparent color encoding and specialized uniforms.
+
+* ``ImageURL`` now includes image anchor coordinates in automatic ranges when
+  ``w`` or ``h`` is ``None``, matching null entries in dimension columns. Images
+  continue to render at their natural size for unspecified dimensions.
 
 
 * Generic property base classes and ``Value`` now default their type parameter
