@@ -80,6 +80,13 @@ export type DropPaneProps = DropPaneAttributes & {
    */
   align?: Align | "auto"
   /**
+   * Whether to show the pane in the browser's top layer (as a manual popover)
+   * and position it in viewport coordinates, when `placement` is given. Use
+   * this when an ancestor clips the pane, e.g. a table cell. The anchor is
+   * then the pane's parent element.
+   */
+  top_layer?: boolean
+  /**
    * CSS classes of the pane, which determine its appearance and position
    * (e.g. `.bk-drop-pane` from `styles/panes.css`). The pane is rendered in
    * its owner's DOM, so the owner has to provide the relevant stylesheets.
@@ -115,7 +122,8 @@ function _anchor_of(el: HTMLElement): Element | null {
 export function DropPane(props: DropPaneProps): VNode {
   const {open, children} = props
   const attributes: DropPaneAttributes = omit(props,
-    ["open", "on_dismiss", "ignore", "on_mouse_down", "placement", "align", "class", "style", "children"])
+    ["open", "on_dismiss", "ignore", "on_mouse_down", "placement", "align", "top_layer", "class", "style", "children"])
+  const top_layer = props.top_layer ?? false
 
   // Keep the latest props, so that listeners don't have to be reattached on each render.
   const props_ref = useRef(props)
@@ -166,6 +174,20 @@ export function DropPane(props: DropPaneProps): VNode {
     return () => controller.abort()
   }, [open])
 
+  // Show the pane in (or remove it from) the top layer.
+  useLayoutEffect(() => {
+    const {current: el} = el_ref
+    if (!top_layer || el == null) {
+      return
+    }
+    const is_shown = el.matches(":popover-open")
+    if (open && !is_shown) {
+      el.showPopover()
+    } else if (!open && is_shown) {
+      el.hidePopover()
+    }
+  }, [open, top_layer])
+
   // A layout effect, so that the pane is positioned before it's painted.
   useLayoutEffect(() => {
     const {current: el} = el_ref
@@ -173,23 +195,33 @@ export function DropPane(props: DropPaneProps): VNode {
       return
     }
 
+    // A pane in the top layer has no offset parent.
+    const anchor_of = (el: HTMLElement): Element | null => top_layer ? el.parentElement : _anchor_of(el)
+
     const position = () => {
       const {placement="below", align="start"} = props_ref.current
-      const anchor = _anchor_of(el)
+      const anchor = anchor_of(el)
       if (anchor == null) {
         return
       }
       const viewport = {width: document.documentElement.clientWidth, height: window.innerHeight}
       const pane = {width: el.offsetWidth, height: el.offsetHeight}
-      const resolved = resolve_position(anchor.getBoundingClientRect(), pane, viewport, placement, align)
+      const anchor_box = anchor.getBoundingClientRect()
+      const resolved = resolve_position(anchor_box, pane, viewport, placement, align)
       el.dataset.placement = resolved.placement
       el.dataset.align = resolved.align
       const below = resolved.placement == "below"
       const start = resolved.align == "start"
-      el.style.top = below ? "100%" : "auto"
-      el.style.bottom = below ? "auto" : "100%"
-      el.style.left = start ? "0" : "auto"
-      el.style.right = start ? "auto" : "0"
+      if (top_layer) {
+        el.style.top = below ? `${anchor_box.bottom}px` : `${anchor_box.top - pane.height}px`
+        el.style.left = start ? `${anchor_box.left}px` : `${anchor_box.right - pane.width}px`
+        el.style.minWidth = `${anchor_box.width}px`
+      } else {
+        el.style.top = below ? "100%" : "auto"
+        el.style.bottom = below ? "auto" : "100%"
+        el.style.left = start ? "0" : "auto"
+        el.style.right = start ? "auto" : "0"
+      }
     }
 
     position()
@@ -198,17 +230,33 @@ export function DropPane(props: DropPaneProps): VNode {
     const observer = new ResizeObserver(() => position())
     observer.observe(el)
     const controller = new AbortController()
-    window.addEventListener("resize", position, {signal: controller.signal})
+    const {signal} = controller
+    window.addEventListener("resize", position, {signal})
+    if (top_layer) {
+      // The anchor moves in the viewport when any of its ancestors scrolls.
+      window.addEventListener("scroll", position, {signal, capture: true})
+    }
     return () => {
       observer.disconnect()
       controller.abort()
     }
-  }, [open, props.placement, props.align])
+  }, [open, props.placement, props.align, top_layer])
 
-  const style = {...props.style, display: open ? undefined : "none"}
+  // Undo user agent's styles of popovers (centered in the viewport) and don't
+  // scroll the viewport when the pane is scrolled to its end.
+  const top_layer_style: CSSProperties = top_layer ? {
+    position: "fixed", inset: "auto", margin: 0, width: "auto", overscrollBehavior: "contain",
+  } : {}
+
+  // A pane in the top layer is still a descendant of its owner in the DOM, so
+  // don't let the owner (or its ancestors, e.g. a data table) handle wheel events
+  // meant for the pane.
+  const on_wheel = top_layer ? (event: WheelEvent) => event.stopPropagation() : undefined
+  const style = {...top_layer_style, ...props.style, display: open ? undefined : "none"}
 
   return (
-    <div {...attributes} ref={el_ref} class={props.class} style={style} onMouseDown={props.on_mouse_down}>
+    <div {...attributes} ref={el_ref} class={props.class} style={style} onMouseDown={props.on_mouse_down}
+      onWheel={on_wheel} popover={top_layer ? "manual" : undefined}>
       {children}
     </div>
   )

@@ -3668,8 +3668,8 @@ describe("Bug", () => {
       const {view} = await display(widget, [300, 200])
       const input_el = view.shadow_el.querySelector("input")!
       input_el.dispatchEvent(new FocusEvent("focusin"))
-      input_el.dispatchEvent(new KeyboardEvent("keyup", {key: "ArrowDown" satisfies Keys}))
-      input_el.dispatchEvent(new KeyboardEvent("keyup", {key: "ArrowDown" satisfies Keys}))
+      input_el.dispatchEvent(new KeyboardEvent("keydown", {key: "ArrowDown" satisfies Keys, cancelable: true}))
+      input_el.dispatchEvent(new KeyboardEvent("keydown", {key: "ArrowDown" satisfies Keys, cancelable: true}))
       await view.ready
     })
   })

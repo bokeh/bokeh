@@ -1,13 +1,30 @@
 import type * as p from "core/properties"
-import {input, textarea, select, option} from "core/dom"
+import type {StyleSheetLike} from "core/dom"
+import type {VNode} from "core/vdom"
+import {UIComponent} from "core/vdom"
 import {isInteger, isString} from "core/util/types"
+import {Combobox} from "../completions"
 
 import {DOMComponentView} from "core/dom_view"
 import {Model} from "../../../model"
 import type {Item} from "./definitions"
 import {DTINDEX_NAME} from "./definitions"
 
-import * as tables from "styles/widgets/tables.css"
+import tables_css, * as tables from "styles/widgets/tables.css"
+import dropdown_css from "styles/dropdown.css"
+import completions_css from "styles/completions.css"
+
+import type {TargetedKeyboardEvent} from "preact"
+
+/**
+ * Props of an editor's input element, which connect it to the editor.
+ */
+export type EditorInputProps = {
+  ref: (el: EditorInput | null) => void
+  onKeyDown: (event: TargetedKeyboardEvent<EditorInput>) => void
+}
+
+type EditorInput = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
 
 export abstract class CellEditorView extends DOMComponentView {
   declare model: CellEditor
@@ -18,11 +35,15 @@ export abstract class CellEditorView extends DOMComponentView {
     return null
   }
 
-  inputEl: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+  /** The input element, rendered by `input()`. */
+  declare inputEl: EditorInput
 
   protected args: any
 
-  protected abstract _createInput(): HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+  /**
+   * Renders the input element, which has to be given `props`.
+   */
+  protected abstract input(props: EditorInputProps): VNode
 
   constructor(options: any) {
     const {model, parent} = options.column
@@ -34,7 +55,6 @@ export abstract class CellEditorView extends DOMComponentView {
 
   override initialize(): void {
     super.initialize()
-    this.inputEl = this._createInput()
     this.defaultValue = null
   }
 
@@ -46,31 +66,48 @@ export abstract class CellEditorView extends DOMComponentView {
     return super.css_classes().concat(tables.cell_editor)
   }
 
+  override stylesheets(): StyleSheetLike[] {
+    return [...super.stylesheets(), tables_css]
+  }
+
+  // Stable, so that preact doesn't call it on every render.
+  protected readonly _input_ref = (el: EditorInput | null): void => {
+    if (el != null) {
+      this.inputEl = el
+    }
+  }
+
+  // Keep the cursor's navigation keys in the editor, instead of moving to another cell.
+  protected readonly _key_down = (event: TargetedKeyboardEvent<EditorInput>): void => {
+    switch (event.key) {
+      case "ArrowLeft":
+      case "ArrowRight":
+      case "ArrowUp":
+      case "ArrowDown":
+      case "PageUp":
+      case "PageDown": {
+        event.stopImmediatePropagation()
+        break
+      }
+    }
+  }
+
+  override component(): VNode {
+    const input = this.input({ref: this._input_ref, onKeyDown: this._key_down})
+    return (
+      <UIComponent parent={this.resolved_props}>
+        <div class={tables.cell_editor_content}>{input}</div>
+      </UIComponent>
+    )
+  }
+
   override render(): void {
-    this.args.container.append(this.el)
-    this.shadow_el.appendChild(this.inputEl)
+    this.args.container.append(this.el) // vDOM is rendered in place of this element
+    super.render() // renders synchronously, so `inputEl` is available here
     this.renderEditor()
-    this.disableNavigation()
   }
 
   renderEditor(): void {}
-
-  disableNavigation(): void {
-    // XXX: without cast `event` is of non-specific type `Event`
-    (this.inputEl as HTMLElement).addEventListener("keydown", (event) => {
-      switch (event.key) {
-        case "ArrowLeft":
-        case "ArrowRight":
-        case "ArrowUp":
-        case "ArrowDown":
-        case "PageUp":
-        case "PageDown": {
-          event.stopImmediatePropagation()
-          break
-        }
-      }
-    })
-  }
 
   destroy(): void {
     this.remove()
@@ -152,16 +189,31 @@ export class StringEditorView extends CellEditorView {
     return ""
   }
 
-  protected _createInput(): HTMLInputElement {
-    return input({type: "text"})
+  override stylesheets(): StyleSheetLike[] {
+    return [...super.stylesheets(), dropdown_css, completions_css]
+  }
+
+  protected input({ref, onKeyDown}: EditorInputProps): VNode {
+    const {completions} = this.model
+    if (completions.length == 0) {
+      return <input type="text" ref={ref} onKeyDown={onKeyDown}/>
+    } else {
+      return (
+        <Combobox
+          input_ref={ref}
+          onKeyDown={onKeyDown}
+          completions={completions}
+          case_sensitive={false}
+          ignore_diacritics={true}
+          search_strategy="includes"
+          toggle={true}
+          top_layer={true} // SlickGrid clips the contents of cells
+        />
+      )
+    }
   }
 
   override renderEditor(): void {
-    //completions = @model.completions
-    //if completions.length != 0
-    //  @inputEl.classList.add("bk-cell-editor-completion")
-    //  $(@inputEl).autocomplete({source: completions})
-    //  $(@inputEl).autocomplete("widget")
     this.inputEl.focus()
     this.inputEl.select()
   }
@@ -200,8 +252,8 @@ export class TextEditorView extends CellEditorView {
 
   declare inputEl: HTMLTextAreaElement
 
-  protected _createInput(): HTMLTextAreaElement {
-    return textarea()
+  protected input(props: EditorInputProps): VNode {
+    return <textarea {...props}/>
   }
 
   override renderEditor(): void {
@@ -232,14 +284,15 @@ export class SelectEditorView extends CellEditorView {
 
   declare inputEl: HTMLSelectElement
 
-  protected _createInput(): HTMLSelectElement {
-    return select()
+  protected input(props: EditorInputProps): VNode {
+    return (
+      <select {...props}>
+        {this.model.options.map((opt) => <option value={opt}>{opt}</option>)}
+      </select>
+    )
   }
 
   override renderEditor(): void {
-    for (const opt of this.model.options) {
-      this.inputEl.appendChild(option({value: opt}, opt))
-    }
     this.focus()
   }
 }
@@ -271,8 +324,8 @@ export class PercentEditorView extends CellEditorView {
 
   declare inputEl: HTMLInputElement
 
-  protected _createInput(): HTMLInputElement {
-    return input({type: "text"})
+  protected input(props: EditorInputProps): VNode {
+    return <input type="text" {...props}/>
   }
 }
 
@@ -298,8 +351,8 @@ export class CheckboxEditorView extends CellEditorView {
 
   declare inputEl: HTMLInputElement
 
-  protected _createInput(): HTMLInputElement {
-    return input({type: "checkbox"})
+  protected input(props: EditorInputProps): VNode {
+    return <input type="checkbox" {...props}/>
   }
 
   override renderEditor(): void {
@@ -338,8 +391,8 @@ export class IntEditorView extends CellEditorView {
 
   declare inputEl: HTMLInputElement
 
-  protected _createInput(): HTMLInputElement {
-    return input({type: "text"})
+  protected input(props: EditorInputProps): VNode {
+    return <input type="text" {...props}/>
   }
 
   override renderEditor(): void {
@@ -404,8 +457,8 @@ export class NumberEditorView extends CellEditorView {
 
   declare inputEl: HTMLInputElement
 
-  protected _createInput(): HTMLInputElement {
-    return input({type: "text"})
+  protected input(props: EditorInputProps): VNode {
+    return <input type="text" {...props}/>
   }
 
   override renderEditor(): void {
@@ -466,8 +519,8 @@ export class TimeEditorView extends CellEditorView {
 
   declare inputEl: HTMLInputElement
 
-  protected _createInput(): HTMLInputElement {
-    return input({type: "text"})
+  protected input(props: EditorInputProps): VNode {
+    return <input type="text" {...props}/>
   }
 }
 
@@ -493,8 +546,8 @@ export class DateEditorView extends CellEditorView {
 
   declare inputEl: HTMLInputElement
 
-  protected _createInput(): HTMLInputElement {
-    return input({type: "text"})
+  protected input(props: EditorInputProps): VNode {
+    return <input type="text" {...props}/>
   }
 
   override get emptyValue(): Date {

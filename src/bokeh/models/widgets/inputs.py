@@ -24,6 +24,7 @@ log = logging.getLogger(__name__)
 
 from math import inf
 
+from ...core.enums import SearchStrategy
 from ...core.has_props import abstract
 from ...core.property.any import AnyRef
 from ...core.property.auto import Auto
@@ -425,15 +426,45 @@ class AutocompleteInput(TextInput):
     Enable or disable case sensitivity.
     """)
 
+    ignore_diacritics = Bool(default=False, help="""
+    Whether letters without diacritics match letters with diacritics, e.g.
+    ``"Lodz"`` matches ``"Łódź"``. This works one way: typed letters with
+    diacritics match only the same letters, e.g. ``"Łodz"`` doesn't match
+    ``"Lodz"``.
+
+    With ``search_strategy="regex"``, a completion matches if the regular
+    expression matches the completion or the completion without diacritics.
+    """)
+
     restrict = Bool(default=True, help="""
     Set to False in order to allow users to enter text that is not present in the list of completion strings.
     """)
 
-    search_strategy = Enum("starts_with", "includes", help="""
+    search_strategy = Enum(SearchStrategy, default="includes", help="""
     Define how to search the list of completion strings. The default option
-    ``"starts_with"`` means that the user's text must match the start of a
-    completion string. Using ``"includes"`` means that the user's text can
-    match any substring of a completion string.
+    ``"includes"`` means that the user's text can match any substring of a
+    completion string. Using ``"starts_with"`` means that the user's text must
+    match the start of a completion string, and ``"ends_with"`` means that it
+    must match the end of a completion string.
+
+    Using ``"regex"`` means that the user's text is a JavaScript regular
+    expression, which has to match any substring of a completion string (use
+    ``^`` and ``$`` to anchor it). Text that isn't a valid regular expression
+    (e.g. while it is being typed) is matched like with ``"includes"``.
+
+    Using ``"fuzzy"`` means that the characters of the user's text must appear
+    in a completion string in the same order, but not necessarily next to each
+    other, e.g. ``"sf"`` matches ``"San Francisco"``. Completion strings are
+    then ordered from the best match to the worst, preferring matches at the
+    starts of words and of consecutive characters. Other strategies preserve
+    the order of completion strings.
+
+    Matching respects ``case_sensitive`` with all strategies.
+    """)
+
+    dropdown_button = Bool(default=False, help="""
+    Whether to show a button that toggles the list of completions, which shows
+    completions matching the text typed so far, regardless of ``min_characters``.
     """)
 
 Options = List(Either(String, Tuple(AnyRef, String)))

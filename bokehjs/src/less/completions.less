@@ -1,0 +1,29 @@
+// The toggle and the list of completions of a combobox (see `Combobox`).
+
+.bk-completion-toggle {
+  flex: none;
+  align-self: stretch;
+  width: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+
+  &:disabled {
+    cursor: inherit;
+  }
+}
+
+.bk-completion-menu {
+  box-sizing: border-box;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+// The part of a completion matching the typed text.
+.bk-completion-match {
+  background-color: transparent;
+  color: inherit;
+  font-weight: bold;
+}
