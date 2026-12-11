@@ -19,7 +19,7 @@ import {signal, computed} from "@preact/signals"
 import type {JSX, Ref, TargetedEvent, TargetedKeyboardEvent} from "preact"
 import {useCallback, useLayoutEffect, useMemo, useRef} from "preact/hooks"
 
-export const SearchStrategy = Enum("starts_with", "ends_with", "includes", "regex", "fuzzy")
+export const SearchStrategy = Enum("includes", "starts_with", "ends_with", "regex", "fuzzy")
 export type SearchStrategy = Infer<typeof SearchStrategy>
 
 export type FilterOptions = {
@@ -67,7 +67,7 @@ export function completion_matcher(term: string, options: FilterOptions = {}): M
 }
 
 function search(term: string, options: FilterOptions): Search {
-  const {case_sensitive=true, ignore_diacritics=false, search_strategy="starts_with"} = options
+  const {case_sensitive=true, ignore_diacritics=false, search_strategy="includes"} = options
   const matching = char_matching(term, case_sensitive, ignore_diacritics)
   switch (search_strategy) {
     case "regex": {

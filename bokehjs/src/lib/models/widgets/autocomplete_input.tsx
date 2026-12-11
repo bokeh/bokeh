@@ -133,7 +133,7 @@ export class AutocompleteInput extends TextInput {
       case_sensitive: [ Bool, true ],
       ignore_diacritics: [ Bool, false ],
       restrict: [ Bool, true ],
-      search_strategy: [ SearchStrategy, "starts_with" ],
+      search_strategy: [ SearchStrategy, "includes" ],
       dropdown_button: [ Bool, false ],
     }))
   }
