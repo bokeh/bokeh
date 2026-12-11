@@ -8,6 +8,7 @@ import {is_equal} from "core/util/eq"
 import type {Align, Placement} from "core/util/panes"
 import {DropPane} from "core/util/panes"
 import {strip_diacritics} from "core/util/diacritics"
+import {fuzzy_match, bonus_of} from "./fuzzy"
 import {Enum} from "core/kinds"
 import type {Infer} from "core/kinds"
 
@@ -18,7 +19,7 @@ import {signal, computed} from "@preact/signals"
 import type {JSX, Ref, TargetedEvent, TargetedKeyboardEvent} from "preact"
 import {useCallback, useLayoutEffect, useMemo, useRef} from "preact/hooks"
 
-export const SearchStrategy = Enum("starts_with", "ends_with", "includes", "regex")
+export const SearchStrategy = Enum("starts_with", "ends_with", "includes", "regex", "fuzzy")
 export type SearchStrategy = Infer<typeof SearchStrategy>
 
 export type FilterOptions = {
@@ -33,24 +34,31 @@ export type FilterOptions = {
 }
 
 /**
- * The part of a completion matching the typed text, as `[start, end)`.
+ * A part of a completion matching the typed text, as `[start, end)`.
  */
 export type MatchRange = [start: number, end: number]
 
-export type Matcher = (text: string) => MatchRange | null
+/**
+ * Finds the parts of a completion matching the typed text, or returns `null`
+ * if the completion doesn't match. The parts may be empty, e.g. if a regular
+ * expression matched an empty string.
+ */
+export type Matcher = (text: string) => MatchRange[] | null
 
 /**
  * Matching of completions against a term: `test()` tells whether a completion
  * matches, which is all that filtering needs, and `find()` also tells where,
- * which highlighting needs (only for completions that are shown).
+ * which highlighting needs (only for completions that are shown). Completions
+ * are ordered by `rank()`, if given, which scores matching completions.
  */
 type Search = {
   test: (text: string) => boolean
   find: Matcher
+  rank?: (text: string) => number | null
 }
 
 /**
- * Returns a function finding the part of a completion matching `term`, or
+ * Returns a function finding the parts of a completion matching `term`, or
  * `null` if the completion doesn't match. Use this to match many completions
  * against the same term.
  */
@@ -60,17 +68,25 @@ export function completion_matcher(term: string, options: FilterOptions = {}): M
 
 function search(term: string, options: FilterOptions): Search {
   const {case_sensitive=true, ignore_diacritics=false, search_strategy="starts_with"} = options
+  const matching = char_matching(term, case_sensitive, ignore_diacritics)
   switch (search_strategy) {
     case "regex": {
       // A pattern that isn't valid (yet), e.g. `(a|` while typing `(a|b)`, is
       // matched literally (like in browsers' devtools), so that the list of
       // completions doesn't flicker while typing.
-      return regex_search(term, case_sensitive, ignore_diacritics) ?? text_search(term, case_sensitive, ignore_diacritics, "includes")
+      return regex_search(term, case_sensitive, ignore_diacritics) ?? text_search(matching, "includes")
+    }
+    case "fuzzy": {
+      return fuzzy_search(matching)
     }
     default: {
-      return text_search(term, case_sensitive, ignore_diacritics, search_strategy)
+      return text_search(matching, search_strategy)
     }
   }
+}
+
+function is_ascii(text: string): boolean {
+  return /^[\x00-\x7f]*$/.test(text)
 }
 
 /**
@@ -79,11 +95,82 @@ function search(term: string, options: FilterOptions): Search {
  */
 type Char = {text: string, start: number, end: number}
 
-function* chars_of(text: string): Iterable<Char> {
+function code_units_of(text: string): Char[] {
+  return Array.from({length: text.length}, (_, i) => ({text: text[i], start: i, end: i + 1}))
+}
+
+function chars_of(text: string): Char[] {
+  if (is_ascii(text)) {
+    return code_units_of(text)
+  }
   // A character followed by combining marks, or combining marks at the start.
-  for (const match of text.matchAll(/[^\p{M}]\p{M}*|\p{M}+/gsu)) {
+  return Array.from(text.matchAll(/[^\p{M}]\p{M}*|\p{M}+/gsu), (match) => {
     const start = match.index
-    yield {text: match[0], start, end: start + match[0].length}
+    return {text: match[0], start, end: start + match[0].length}
+  })
+}
+
+/**
+ * A character of a term, normalized, and whether it has no diacritics.
+ */
+type TermChar = {exact: string, base: boolean}
+
+/**
+ * A character of a completion, normalized, also without diacritics.
+ */
+type TextChar = Char & {exact: string, stripped: string}
+
+/**
+ * Matching of characters of a completion to characters of a term, respecting
+ * case sensitivity and diacritics. A character of the term without diacritics
+ * matches a character of a completion without diacritics, if diacritics are
+ * ignored, otherwise it matches only the same character.
+ *
+ * As this is slow, completions are first matched as whole strings, folded (i.e.
+ * normalized and possibly without diacritics), which completions must match to
+ * match at all, and which is sufficient if the term has no diacritics.
+ */
+type CharMatching = {
+  term: TermChar[]
+  folded_term: string
+  /** Whether the term has diacritics, which have to match exactly. */
+  has_diacritics: boolean
+  ignore_diacritics: boolean
+  fold: (text: string) => string
+  chars: (text: string) => TextChar[]
+  matches: (term_char: TermChar, char: TextChar) => boolean
+}
+
+function char_matching(term: string, case_sensitive: boolean, ignore_diacritics: boolean): CharMatching {
+  const normalize_case = case_sensitive ? (text: string) => text : (text: string) => text.toLowerCase()
+  const normalize = (text: string) => normalize_case(text.normalize("NFC"))
+  const strip = (text: string) => normalize_case(strip_diacritics(text))
+  const fold = ignore_diacritics ? strip : normalize
+
+  const term_chars = chars_of(term).map(({text}) => {
+    const exact = normalize(text)
+    return {exact, base: !ignore_diacritics || exact == strip(text)}
+  })
+
+  return {
+    term: term_chars,
+    folded_term: fold(term),
+    has_diacritics: term_chars.some((char) => !char.base),
+    ignore_diacritics,
+    fold,
+    chars: (text) => {
+      return chars_of(text).map((char) => {
+        // Normalization and diacritics don't apply to ASCII characters, which are
+        // usual, so skip these.
+        const ascii = char.text.length == 1 && char.text.charCodeAt(0) < 128
+        const exact = ascii ? normalize_case(char.text) : normalize(char.text)
+        const stripped = ascii || !ignore_diacritics ? exact : strip(char.text)
+        return {...char, exact, stripped}
+      })
+    },
+    matches: ignore_diacritics ?
+      (term_char, char) => term_char.exact == (term_char.base ? char.stripped : char.exact) :
+      (term_char, char) => term_char.exact == char.exact,
   }
 }
 
@@ -98,8 +185,11 @@ function regex_search(pattern: string, case_sensitive: boolean, ignore_diacritic
     const match = regex.exec(text)
     return match == null ? null : [match.index, match.index + match[0].length]
   }
+  const ranges = (range: MatchRange | null): MatchRange[] | null => {
+    return range == null ? null : range[0] == range[1] ? [] : [range]
+  }
   if (!ignore_diacritics) {
-    return {test: (text) => regex.test(text), find: exec}
+    return {test: (text) => regex.test(text), find: (text) => ranges(exec(text))}
   }
   // A pattern can't be matched one-way, i.e. its letters without diacritics
   // matching letters with them, so a completion is matched as it is and
@@ -109,7 +199,7 @@ function regex_search(pattern: string, case_sensitive: boolean, ignore_diacritic
     find: (text) => {
       const direct = exec(text)
       if (direct != null) {
-        return direct
+        return ranges(direct)
       }
       let stripped = ""
       const starts: number[] = []
@@ -127,8 +217,7 @@ function regex_search(pattern: string, case_sensitive: boolean, ignore_diacritic
         return null
       }
       const [start, end] = range
-      const text_start = starts[start] ?? text.length
-      return start == end ? [text_start, text_start] : [text_start, ends[end - 1]]
+      return start == end ? [] : ranges([starts[start], ends[end - 1]])
     },
   }
 }
@@ -146,66 +235,16 @@ function find_in(strategy: TextStrategy): (text: string, term: string) => number
   }
 }
 
-function text_search(term: string, case_sensitive: boolean, ignore_diacritics: boolean, strategy: TextStrategy): Search {
-  return ignore_diacritics ? folding_text_search(term, case_sensitive, strategy) : plain_text_search(term, case_sensitive, strategy)
-}
+function text_search(matching: CharMatching, strategy: TextStrategy): Search {
+  const {term, folded_term, has_diacritics, fold, chars: chars_of, matches} = matching
+  const n = term.length
+  const find_folded = find_in(strategy)
 
-function plain_text_search(term: string, case_sensitive: boolean, strategy: TextStrategy): Search {
-  const normalize = case_sensitive ? (text: string) => text : (text: string) => text.toLowerCase()
-  const find = find_in(strategy)
-  const normalized_term = normalize(term)
-  return {
-    test: (text) => find(normalize(text), normalized_term) != -1,
-    find: (text) => {
-      const normalized_text = normalize(text)
-      const start = find(normalized_text, normalized_term)
-      if (start == -1) {
-        return null
-      } else if (normalized_text.length != text.length) {
-        // Changing case changed the length (e.g. of "İ"), so positions in the normalized
-        // text don't correspond to positions in the completion. It matches, but where
-        // isn't known.
-        return [0, 0]
-      } else {
-        return [start, start + normalized_term.length]
-      }
-    },
-  }
-}
-
-/**
- * Matches characters one by one, so that a character of the term without
- * diacritics matches a character of a completion with diacritics, and so that
- * the positions of characters (which normalization changes) are known.
- *
- * As this is slow, completions are first matched without diacritics, which
- * they must match to match at all, and if the term has no diacritics (which is
- * usual), it is sufficient.
- */
-function folding_text_search(term: string, case_sensitive: boolean, strategy: TextStrategy): Search {
-  const normalize_case = case_sensitive ? (text: string) => text : (text: string) => text.toLowerCase()
-  const normalize = (text: string) => normalize_case(text.normalize("NFC"))
-  const strip = (text: string) => normalize_case(strip_diacritics(text))
-
-  // A character of the term without diacritics matches a character of a completion
-  // without diacritics, otherwise it matches only the same character.
-  const term_chars = [...chars_of(term)].map((char) => {
-    const exact = normalize(char.text)
-    return {exact, base: exact == strip(char.text)}
-  })
-  const n = term_chars.length
-
-  const find_stripped = find_in(strategy)
-  const stripped_term = strip(term)
-  const has_diacritics = term_chars.some((char) => !char.base)
-
-  const find = (text: string): MatchRange | null => {
-    const chars = [...chars_of(text)].map((char) => ({...char, exact: normalize(char.text), stripped: strip(char.text)}))
+  const find = (text: string): MatchRange[] | null => {
+    const chars = chars_of(text)
     const matches_at = (offset: number) => {
       for (let i = 0; i < n; i++) {
-        const term_char = term_chars[i]
-        const char = chars[offset + i]
-        if (term_char.exact != (term_char.base ? char.stripped : char.exact)) {
+        if (!matches(term[i], chars[offset + i])) {
           return false
         }
       }
@@ -230,33 +269,133 @@ function folding_text_search(term: string, case_sensitive: boolean, strategy: Te
     if (offset == -1) {
       return null
     } else if (n == 0) {
-      const start = chars[offset]?.start ?? text.length
-      return [start, start]
+      return []
     } else {
-      return [chars[offset].start, chars[offset + n - 1].end]
+      return [[chars[offset].start, chars[offset + n - 1].end]]
     }
   }
 
   return {
-    test: (text) => find_stripped(strip(text), stripped_term) != -1 && (!has_diacritics || find(text) != null),
+    test: (text) => find_folded(fold(text), folded_term) != -1 && (!has_diacritics || find(text) != null),
     find,
   }
 }
 
 /**
- * Finds the part of `text` matching `term`, given the same options as
+ * Whether characters of `term` appear in `text` in the same order.
+ */
+function is_subsequence(term: string, text: string): boolean {
+  const n = term.length
+  let i = 0
+  for (let j = 0, m = text.length; i < n && j < m; j++) {
+    if (text[j] == term[i]) {
+      i++
+    }
+  }
+  return i == n
+}
+
+function fuzzy_search(matching: CharMatching): Search {
+  const {term, folded_term, has_diacritics, ignore_diacritics, fold, chars: chars_of, matches} = matching
+
+  /**
+   * The best match of the term in a completion, with the positions of matching
+   * characters (if asked for) as ranges of the completion.
+   */
+  const match = (text: string, positions: boolean): {score: number, ranges: MatchRange[]} | null => {
+    // Completions must match folded to match at all, which is fast to check.
+    const folded = fold(text)
+    if (!is_subsequence(folded_term, folded)) {
+      return null
+    }
+
+    // If characters of the text are code units (i.e. it has no combining marks
+    // and no surrogate pairs) and folding didn't change its length, then each
+    // character of the folded text is the folded character of the text, which
+    // is faster to use than to prepare characters of the text. Unless characters
+    // of the term with diacritics are matched exactly, which needs these.
+    let m: number
+    let matches_at: (i: number, j: number) => boolean
+    let char_at: (j: number) => string
+    let range_of: (j: number) => MatchRange
+    if ((!has_diacritics || !ignore_diacritics) && folded.length == text.length && !/[\p{M}\uD800-\uDFFF]/u.test(text)) {
+      m = text.length
+      matches_at = (i, j) => term[i].exact == folded[j]
+      char_at = (j) => text[j]
+      range_of = (j) => [j, j + 1]
+    } else {
+      const chars = chars_of(text)
+      m = chars.length
+      matches_at = (i, j) => matches(term[i], chars[j])
+      char_at = (j) => chars[j].text
+      range_of = (j) => [chars[j].start, chars[j].end]
+    }
+
+    // Bonuses are needed only where characters match, which is usually rare.
+    const bonuses = new Float64Array(m).fill(NaN)
+    const bonus = (j: number) => {
+      const value = bonuses[j]
+      return !isNaN(value) ? value : bonuses[j] = bonus_of(j == 0 ? null : char_at(j - 1), char_at(j))
+    }
+
+    const result = fuzzy_match({n: term.length, m, matches: matches_at, bonus}, positions)
+    if (result == null) {
+      return null
+    }
+
+    // Merge consecutive matching characters into ranges.
+    const ranges: MatchRange[] = []
+    for (const j of result.positions) {
+      const [start, end] = range_of(j)
+      const last = ranges.at(-1)
+      if (last != null && last[1] == start) {
+        last[1] = end
+      } else {
+        ranges.push([start, end])
+      }
+    }
+    return {score: result.score, ranges}
+  }
+
+  const rank = (text: string) => match(text, false)?.score ?? null
+
+  return {
+    test: (text) => rank(text) != null,
+    rank,
+    find: (text) => match(text, true)?.ranges ?? null,
+  }
+}
+
+/**
+ * Finds the parts of `text` matching `term`, given the same options as
  * `filter_completions()`. Returns `null` if `text` doesn't match.
  */
-export function match_completion(text: string, term: string, options: FilterOptions = {}): MatchRange | null {
+export function match_completion(text: string, term: string, options: FilterOptions = {}): MatchRange[] | null {
   return completion_matcher(term, options)(text)
 }
 
 /**
- * Selects completions matching `term`, preserving their order.
+ * Selects completions matching `term`, preserving their order, unless the
+ * search strategy ranks them (i.e. `"fuzzy"`), in which case the best matches
+ * come first (and equally good ones in their order).
  */
 export function filter_completions(completions: Iterable<string>, term: string, options: FilterOptions = {}): string[] {
   const {max_completions=null} = options
-  const {test} = search(term, options)
+  const {test, rank} = search(term, options)
+
+  if (rank != null) {
+    const ranked: {text: string, score: number}[] = []
+    for (const text of completions) {
+      const score = rank(text)
+      if (score != null) {
+        ranked.push({text, score})
+      }
+    }
+    // The sort is stable, so equally good matches keep their order.
+    ranked.sort((a, b) => b.score - a.score)
+    const selected = ranked.map(({text}) => text)
+    return max_completions != null ? selected.slice(0, max_completions) : selected
+  }
 
   const selected = function* () {
     for (const text of completions) {
@@ -364,18 +503,19 @@ export class CompletionList {
 /**
  * A completion with its part matching the typed text marked.
  */
-function CompletionText({text, range}: {text: string, range: MatchRange | null}): VNode {
-  if (range == null || range[0] == range[1]) {
+function CompletionText({text, ranges}: {text: string, ranges: MatchRange[] | null}): VNode {
+  if (ranges == null || ranges.length == 0) {
     return <>{text}</>
   }
-  const [start, end] = range
-  return (
-    <>
-      {text.slice(0, start)}
-      <mark class={completions_css.completion_match}>{text.slice(start, end)}</mark>
-      {text.slice(end)}
-    </>
-  )
+  const parts: (string | VNode)[] = []
+  let end = 0
+  for (const [start, range_end] of ranges) {
+    parts.push(text.slice(end, start))
+    parts.push(<mark class={completions_css.completion_match}>{text.slice(start, range_end)}</mark>)
+    end = range_end
+  }
+  parts.push(text.slice(end))
+  return <>{parts}</>
 }
 
 export type CompletionMenuProps = {
@@ -443,7 +583,7 @@ export function CompletionMenu(props: CompletionMenuProps): VNode {
           class={cls(i == hover_index ? dropdown_css.active : null)}
           onClick={() => on_select(text)}
           onMouseOver={() => list.hover(i)}
-        ><CompletionText text={text} range={highlight?.(text) ?? null}/></div>
+        ><CompletionText text={text} ranges={highlight?.(text) ?? null}/></div>
       ))}
     </DropPane>
   )

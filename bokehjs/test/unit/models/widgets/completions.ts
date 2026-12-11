@@ -49,6 +49,43 @@ describe("models/widgets/completions module", () => {
       }
     })
 
+    describe("with search_strategy='fuzzy'", () => {
+      const fuzzy = {search_strategy: "fuzzy", case_sensitive: false} as const
+      const cities = ["Seattle", "San Francisco", "Santa Fe", "Salt Lake City", "Atlanta", "Los Angeles"]
+
+      it("should match characters in order, but not necessarily consecutive", () => {
+        expect(filter_completions(cities, "sf", fuzzy)).to.be.equal(["Santa Fe", "San Francisco"])
+        expect(filter_completions(cities, "ef", fuzzy)).to.be.equal([])
+      })
+
+      it("should rank matches at the starts of words first", () => {
+        // Other matches are ranked by the lengths of gaps, i.e. characters skipped.
+        expect(filter_completions(cities, "an", fuzzy)).to.be.equal(["Los Angeles", "Atlanta", "Santa Fe", "San Francisco"])
+        expect(filter_completions(["foobar", "fooBar"], "fb", fuzzy)).to.be.equal(["fooBar", "foobar"])
+      })
+
+      it("should rank equal completions first", () => {
+        expect(filter_completions(["Paris Hilton", "Paris"], "paris", fuzzy)).to.be.equal(["Paris", "Paris Hilton"])
+      })
+
+      it("should keep the order of equally good matches", () => {
+        expect(filter_completions(["xa", "ya", "za"], "a", fuzzy)).to.be.equal(["xa", "ya", "za"])
+        expect(filter_completions(cities, "", fuzzy)).to.be.equal(cities)
+      })
+
+      it("should apply max_completions after ranking", () => {
+        expect(filter_completions(cities, "an", {...fuzzy, max_completions: 1})).to.be.equal(["Los Angeles"])
+      })
+
+      it("should respect case_sensitive and ignore_diacritics", () => {
+        expect(filter_completions(cities, "sf", {search_strategy: "fuzzy"})).to.be.equal([])
+        expect(filter_completions(cities, "SF", {search_strategy: "fuzzy"})).to.be.equal(["Santa Fe", "San Francisco"])
+        expect(filter_completions(["Łódź", "Lodz"], "ldz", fuzzy)).to.be.equal(["Lodz"])
+        expect(filter_completions(["Łódź", "Lodz"], "ldz", {...fuzzy, ignore_diacritics: true})).to.be.equal(["Łódź", "Lodz"])
+        expect(filter_completions(["Łódź", "Lodz"], "łdz", {...fuzzy, ignore_diacritics: true})).to.be.equal(["Łódź"])
+      })
+    })
+
     describe("with ignore_diacritics=true", () => {
       const completions = ["Łódź", "Lodz", "Pieśń", "Piesn", "Kraków"]
 
@@ -93,46 +130,64 @@ describe("models/widgets/completions module", () => {
 
   describe("match_completion()", () => {
     it("should find the matching prefix", () => {
-      expect(match_completion("apricot", "apr")).to.be.equal([0, 3])
+      expect(match_completion("apricot", "apr")).to.be.equal([[0, 3]])
       expect(match_completion("Apricot", "apr")).to.be.null
-      expect(match_completion("Apricot", "apr", {case_sensitive: false})).to.be.equal([0, 3])
+      expect(match_completion("Apricot", "apr", {case_sensitive: false})).to.be.equal([[0, 3]])
     })
 
     it("should find the first matching substring with search_strategy='includes'", () => {
       const options = {case_sensitive: false, search_strategy: "includes"} as const
-      expect(match_completion("Pineapple", "APP", options)).to.be.equal([4, 7])
+      expect(match_completion("Pineapple", "APP", options)).to.be.equal([[4, 7]])
       expect(match_completion("Pineapple", "pear", options)).to.be.null
     })
 
     it("should find the matching suffix with search_strategy='ends_with'", () => {
       const options = {case_sensitive: false, search_strategy: "ends_with"} as const
-      expect(match_completion("Pineapple", "APPLE", options)).to.be.equal([4, 9])
+      expect(match_completion("Pineapple", "APPLE", options)).to.be.equal([[4, 9]])
       expect(match_completion("Pineapple", "pine", options)).to.be.null
     })
 
     it("should find the first match of a regular expression with search_strategy='regex'", () => {
       const options = {search_strategy: "regex"} as const
-      expect(match_completion("Pineapple", "p+l", options)).to.be.equal([5, 8])
-      expect(match_completion("Pineapple", "P.N", {...options, case_sensitive: false})).to.be.equal([0, 3])
+      expect(match_completion("Pineapple", "p+l", options)).to.be.equal([[5, 8]])
+      expect(match_completion("Pineapple", "P.N", {...options, case_sensitive: false})).to.be.equal([[0, 3]])
       expect(match_completion("Pineapple", "x", options)).to.be.null
-      expect(match_completion("Pineapple", "x*", options)).to.be.equal([0, 0])
-      expect(match_completion("f(x)", "(x", options)).to.be.equal([1, 3])
+      expect(match_completion("Pineapple", "x*", options)).to.be.equal([])
+      expect(match_completion("f(x)", "(x", options)).to.be.equal([[1, 3]])
     })
 
-    it("should match without a range when changing case changes the length", () => {
+    it("should find the matching part when changing case changes the length", () => {
       // "İ".toLowerCase() is "i̇", i.e. two code units
       const options = {case_sensitive: false, search_strategy: "includes"} as const
-      expect(match_completion("İstanbul", "stan", options)).to.be.equal([0, 0])
+      expect(match_completion("İstanbul", "stan", options)).to.be.equal([[1, 5]])
+    })
+
+    it("should find the best matching characters with search_strategy='fuzzy'", () => {
+      const options = {search_strategy: "fuzzy", case_sensitive: false} as const
+      // Starts of words rather than the first characters matching.
+      expect(match_completion("Salt Lake City", "slc", options)).to.be.equal([[0, 1], [5, 6], [10, 11]])
+      expect(match_completion("San Jose", "sj", options)).to.be.equal([[0, 1], [4, 5]])
+      // Consecutive characters rather than the first characters matching.
+      expect(match_completion("Toronto", "on", options)).to.be.equal([[3, 5]])
+      expect(match_completion("London", "lndn", options)).to.be.equal([[0, 1], [2, 4], [5, 6]])
+      expect(match_completion("London", "x", options)).to.be.null
+      expect(match_completion("London", "", options)).to.be.equal([])
+    })
+
+    it("should find the matching characters with search_strategy='fuzzy' and ignore_diacritics=true", () => {
+      const options = {search_strategy: "fuzzy", case_sensitive: false, ignore_diacritics: true} as const
+      expect(match_completion("Łódź", "ldz", options)).to.be.equal([[0, 1], [2, 4]])
+      expect(match_completion("Pies\u0301n\u0301", "psn", options)).to.be.equal([[0, 1], [3, 7]])
     })
 
     it("should find the matching part of the completion with ignore_diacritics=true", () => {
       const options = {ignore_diacritics: true, case_sensitive: false} as const
-      expect(match_completion("Łódź", "od", {...options, search_strategy: "includes"})).to.be.equal([1, 3])
-      expect(match_completion("Pieśń", "sn", {...options, search_strategy: "ends_with"})).to.be.equal([3, 5])
+      expect(match_completion("Łódź", "od", {...options, search_strategy: "includes"})).to.be.equal([[1, 3]])
+      expect(match_completion("Pieśń", "sn", {...options, search_strategy: "ends_with"})).to.be.equal([[3, 5]])
       // Combining marks belong to the characters they follow.
-      expect(match_completion("Pies\u0301n\u0301", "sn", {...options, search_strategy: "ends_with"})).to.be.equal([3, 7])
-      expect(match_completion("İstanbul", "stan", {...options, search_strategy: "includes"})).to.be.equal([1, 5])
-      expect(match_completion("Łódź", "o.z", {...options, search_strategy: "regex"})).to.be.equal([1, 4])
+      expect(match_completion("Pies\u0301n\u0301", "sn", {...options, search_strategy: "ends_with"})).to.be.equal([[3, 7]])
+      expect(match_completion("İstanbul", "stan", {...options, search_strategy: "includes"})).to.be.equal([[1, 5]])
+      expect(match_completion("Łódź", "o.z", {...options, search_strategy: "regex"})).to.be.equal([[1, 4]])
     })
   })
 
