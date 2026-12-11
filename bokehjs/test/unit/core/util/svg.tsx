@@ -1,5 +1,7 @@
 import {expect, expect_element} from "#framework/assertions"
 import {compare_on_dom} from "#framework/framework"
+import {TextBox} from "@bokehjs/core/graphics"
+import {CanvasLayer} from "@bokehjs/core/util/canvas"
 import {SVGRenderingContext2D} from "@bokehjs/core/util/svg"
 import {Random} from "@bokehjs/core/util/random"
 import {load_image} from "@bokehjs/core/util/image"
@@ -87,6 +89,29 @@ describe("SVGRenderingContext2d", () => {
     expect(text().length).to.be.equal(2)
     expect(text()[1].getAttribute("stroke")).to.be.equal("#123456")
     expect(text()[1].getAttribute("stroke-opacity")).to.be.equal("0.5")
+  })
+
+  it("should combine visible outline and fill in SVG graphics text", () => {
+    const layer = new CanvasLayer("svg")
+    const box = new TextBox({text: "Outlined title"})
+    box.color = "rgba(10, 20, 30, 0.8)"
+    box.outline_color = "rgba(90, 80, 70, 0.4)"
+    box.outline_width = 6
+    box.font = "normal 32px serif"
+    box.line_height = 1.2
+    box.position = {sx: 20, sy: 50}
+
+    box.paint(layer.ctx)
+
+    const elements = Array.from(layer.canvas.querySelectorAll("text"))
+    expect(elements.length).to.be.equal(1)
+    const [text] = elements
+    expect(text.textContent).to.be.equal("Outlined title")
+    expect(text.getAttribute("fill")).to.be.equal("rgb(10,20,30)")
+    expect(text.getAttribute("fill-opacity")).to.be.equal("0.8")
+    expect(text.getAttribute("stroke")).to.be.equal("rgb(90,80,70)")
+    expect(text.getAttribute("stroke-opacity")).to.be.equal("0.4")
+    expect(text.getAttribute("stroke-width")).to.be.equal("6")
   })
 
   it("should stroke text correctly", async () => {

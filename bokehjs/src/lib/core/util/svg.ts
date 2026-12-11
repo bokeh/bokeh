@@ -1079,7 +1079,7 @@ export class SVGRenderingContext2D implements BaseCanvasRenderingContext2D {
   /**
     * Fills or strokes text
     */
-  __applyText(text: string, x: number, y: number, action: "fill" | "stroke"): void {
+  __applyText(text: string, x: number, y: number, action: "fill" | "stroke" | "fill-and-stroke"): void {
     const font = this.__parseFont()
 
     const text_el = this.__createElement("text", {
@@ -1097,7 +1097,13 @@ export class SVGRenderingContext2D implements BaseCanvasRenderingContext2D {
     text_el.appendChild(this.__document.createTextNode(text))
     this._apply_transform(text_el)
     this.__currentElement = text_el
-    this.__applyStyleToCurrentElement(action)
+    if (action == "fill-and-stroke") {
+      this.__applyStyleToCurrentElement("fill")
+      this.__applyStyleToCurrentElement("stroke")
+      text_el.setAttribute("paint-order", "fill")
+    } else {
+      this.__applyStyleToCurrentElement(action)
+    }
 
     const el = (() => {
       if (this._clip_path != null) {
@@ -1126,14 +1132,20 @@ export class SVGRenderingContext2D implements BaseCanvasRenderingContext2D {
     * Strokes text
     */
   strokeText(text: string, x: number, y: number): void {
-    if (!isFinite(x + y)) {
-      return
+    if (isFinite(x + y) && this._visible_text_stroke()) {
+      this.__applyText(text, x, y, "stroke")
     }
+  }
+
+  fillAndStrokeText(text: string, x: number, y: number): void {
+    if (isFinite(x + y)) {
+      this.__applyText(text, x, y, this._visible_text_stroke() ? "fill-and-stroke" : "fill")
+    }
+  }
+
+  private _visible_text_stroke(): boolean {
     const {strokeStyle, globalAlpha} = this
-    if (globalAlpha == 0 || (isString(strokeStyle) && css4_parse(strokeStyle)?.[3] == 0)) {
-      return
-    }
-    this.__applyText(text, x, y, "stroke")
+    return globalAlpha != 0 && !(isString(strokeStyle) && css4_parse(strokeStyle)?.[3] == 0)
   }
 
   /**
