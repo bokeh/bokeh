@@ -316,6 +316,32 @@ def convert_validation(value: str | ValidationLevel) -> ValidationLevel:
 
     raise ValueError(f"Cannot convert {value!r} to validation level, valid values are: {VALID_LEVELS!r}")
 
+type ErrorMode = Literal["raise", "collect"]
+
+def convert_error_mode(value: str | ErrorMode) -> ErrorMode:
+    '''Convert a string to an error mode
+
+    If an error mode is passed in, it is returned as-is.
+
+    Args:
+        value (str):
+            A string value to convert to an error mode
+
+    Returns:
+        string
+
+    Raises:
+        ValueError
+
+    '''
+    VALID_MODES = {"raise", "collect"}
+
+    lowered = value.lower()
+    if lowered in VALID_MODES:
+        return cast(ErrorMode, lowered)
+
+    raise ValueError(f"Cannot convert {value!r} to error mode, valid values are: {VALID_MODES!r}")
+
 def convert_ico_path(value: str) -> str:
     '''Convert a string to an .ico path
 
@@ -546,6 +572,8 @@ class PrioritizedSetting[T]:
             return "List[String]"
         if self._convert is convert_validation:
             return "Validation Level"
+        if self._convert is convert_error_mode:
+            return "Error Mode"
         if self._convert is convert_ico_path:
             return "Ico Path"
         raise RuntimeError("unreachable")
@@ -696,6 +724,18 @@ class Settings:
     fixes or changes.
     """)
 
+    error_mode = PrioritizedSetting[ErrorMode]("error_mode", "BOKEH_ERROR_MODE", default="raise", convert=convert_error_mode, help="""
+    How Bokeh should handle invalid property values and unknown properties.
+
+    Valid values are:
+
+    - ``raise``: raise an exception immediately (default)
+    - ``collect``: reject the value (the property keeps its previous value or
+      default), record a diagnostic, and report all diagnostics together when
+      the document is validated (e.g. in ``show()`` or ``save()``)
+
+    """)
+
     ico_path: PrioritizedSetting[str] = PrioritizedSetting("ico_path", "BOKEH_ICO_PATH",
         default="default", dev_default="default-dev", convert=convert_ico_path, help="""
     Configure the file path to a .ico file for the Bokeh server to use as a
@@ -816,6 +856,11 @@ class Settings:
 
     If False, Bokeh will use UUIDs for object identifiers. This might be needed,
     e.g., if multiple processes are contributing to a single Bokeh Document.
+    """)
+
+    source_context = PrioritizedSetting[int]("source_context", "BOKEH_SOURCE_CONTEXT", convert=convert_int, default=1, help="""
+    The number of source lines shown above and below the highlighted code in
+    diagnostics.
     """)
 
     ssl_certfile = PrioritizedSetting[str | None]("ssl_certfile", "BOKEH_SSL_CERTFILE", default=None, help="""
