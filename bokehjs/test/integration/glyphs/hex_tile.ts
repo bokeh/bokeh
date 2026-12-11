@@ -64,6 +64,12 @@ describe("HexTile glyph", () => {
     ...repeat("`", 4),
   ]
 
+  it("should render an empty plot with empty data", async () => {
+    const p = fig([300, 300])
+    p.hex_tile([], [])
+    await display(p)
+  })
+
   it("should support 'pointytop' orientation", async () => {
     const p0 = fig([300, 300], {match_aspect: true, title: "pointytop"})
     p0.hex_tile(pr, pq, {line_color: "white", fill_color: colors, orientation: "pointytop"})

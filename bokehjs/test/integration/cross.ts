@@ -124,14 +124,6 @@ describe("Bug", () => {
 })
 
 describe("Cross-language definitions", () => {
-  it.no_image("mounts an empty hexbin serialized by Python", async () => {
-    const {views: [view]} = await test("empty_hexbin.json5")
-    expect_instanceof(view, XYPlotView)
-    const [renderer] = view.model.renderers
-    expect_instanceof(renderer, GlyphRenderer)
-    expect(renderer.data_source.get_length()).to.be.equal(0)
-  })
-
   it.no_image("decode Python-generated DataModel definitions", async () => {
     await test("data_models.json5")
   })

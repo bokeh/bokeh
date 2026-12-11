@@ -58,9 +58,10 @@ class Test_figure:
         renderer, bins = plot.hexbin(np.array([]), np.array([]), size=0.5, fill_color=fill_color)
 
         assert renderer in plot.renderers
+        assert renderer.glyph.fill_color == fill_color
         assert set(renderer.data_source.data) == {"q", "r", "c"}
         assert all(column.size == 0 for column in renderer.data_source.data.values())
-        assert bins.counts.size == 0
+        assert bins.q.size == bins.r.size == bins.counts.size == 0
 
     def test_quiver_arrays(self) -> None:
         plot = bpf.figure()
