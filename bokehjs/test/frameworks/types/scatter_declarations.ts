@@ -1,11 +1,12 @@
 import {Scatter, ScatterView} from "../../../build/js/lib/models/glyphs/scatter.js"
 import {PolarScatter, PolarScatterView} from "../../../build/js/lib/models/glyphs/polar_scatter.js"
 import {polar_figure} from "../../../build/js/lib/api/polar_figure.js"
-import type {PointGeometry, SpanGeometry} from "../../../build/js/lib/core/geometry.js"
+import type {PointGeometry, SpanGeometry, RectGeometry, PolyGeometry} from "../../../build/js/lib/core/geometry.js"
 import type {Selection} from "../../../build/js/lib/models/selections/selection.js"
 import type {Context2d} from "../../../build/js/lib/core/util/canvas.js"
-import type {Rect} from "../../../build/js/lib/core/types.js"
-import type {Indices} from "../../../build/js/lib/core/types.js"
+import type {Indices, Rect} from "../../../build/js/lib/core/types.js"
+import type {BaseScatter} from "../../../build/js/lib/models/glyphs/base_scatter.js"
+import type {MultiMarkerGL} from "../../../build/js/lib/models/glyphs/webgl/multi_marker.js"
 
 class CustomScatter extends Scatter {
   protected constructor(attrs: Partial<Scatter.Attrs> = {}) {
@@ -37,8 +38,28 @@ class CustomScatterView extends ScatterView {
     return super._hit_span(geometry)
   }
 
+  protected override _hit_rect(geometry: RectGeometry): Selection {
+    return super._hit_rect(geometry)
+  }
+
+  protected override _hit_poly(geometry: PolyGeometry): Selection {
+    return super._hit_poly(geometry)
+  }
+
+  protected override _paint(ctx: Context2d, indices: Int32Array, data?: Partial<BaseScatter.Data>): void {
+    super._paint(ctx, indices, data)
+  }
+
+  protected override _compute_can_use_webgl(): boolean {
+    return super._compute_can_use_webgl()
+  }
+
   protected override _candidates(rect: Rect): Indices {
     return super._candidates(rect)
+  }
+
+  override load_glglyph(): Promise<typeof MultiMarkerGL> {
+    return super.load_glglyph()
   }
 }
 
