@@ -91,6 +91,7 @@ from .glyph import (
     HatchGlyph,
     LineGlyph,
     RadialGlyph,
+    RThetaGlyph,
     SupportsPathMarking,
     TextGlyph,
     XYGlyph,
@@ -132,11 +133,13 @@ __all__ = (
     'Ngon',
     'Patch',
     'Patches',
+    'PolarMarker',
     'PolarScatter',
     'Quad',
     'Quadratic',
     'Ray',
     'Rect',
+    'RThetaGlyph',
     'Scatter',
     'Segment',
     'Step',
@@ -253,6 +256,20 @@ class Marker(BaseScatter, XYGlyph):
 
     y = NumberSpec(default=field("y"), help="""
     The y-axis coordinates for the center of the markers.
+    """)
+
+@abstract
+class PolarMarker(BaseScatter, RThetaGlyph):
+    """ Base class for screen-sized markers at polar radius and theta coordinates. """
+
+    _args = ('radius', 'theta', 'size', 'angle')
+
+    radius = NumberSpec(default=field("radius"), help="""
+    The radial coordinates for the centers of the markers.
+    """)
+
+    theta = NumberSpec(default=field("theta"), help="""
+    The angular coordinates for the centers of the markers.
     """)
 
 @abstract
@@ -1300,7 +1317,7 @@ class Patches(Glyph, LineGlyph, FillGlyph, HatchGlyph):
     The {prop} values for the patches.
     """)
 
-class PolarScatter(BaseScatter):
+class PolarScatter(PolarMarker):
     """ Render screen-sized markers at polar radius and theta coordinates.
 
     Theta uses the plot's angular units and may reference categorical factors.
@@ -1308,14 +1325,6 @@ class PolarScatter(BaseScatter):
     """
 
     _args = ('radius', 'theta', 'size', 'angle', 'marker')
-
-    radius = NumberSpec(default=field("radius"), help="""
-    The radial coordinates for the centers of the markers.
-    """)
-
-    theta = NumberSpec(default=field("theta"), help="""
-    The angular coordinates for the centers of the markers.
-    """)
 
 class Quad(LRTBGlyph):
     ''' Render axis-aligned quads.

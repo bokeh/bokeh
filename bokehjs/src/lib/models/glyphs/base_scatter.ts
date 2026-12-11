@@ -1,20 +1,16 @@
-import type {AbstractConstructor, ViewMixin} from "core/class"
-import {Glyph} from "./glyph"
+import type {Constructor} from "core/class"
+import type {Glyph} from "./glyph"
 import type {PositionedGlyphView} from "./positioned_glyph"
 import type {PositionedGlyphData} from "./positioned_glyph"
-import type {PointGeometry, SpanGeometry, RectGeometry, PolyGeometry} from "core/geometry"
+import type {PointGeometry, RectGeometry, PolyGeometry} from "core/geometry"
 import {LineVector, FillVector, HatchVector} from "core/property_mixins"
 import type * as visuals from "core/visuals"
-import {Indices} from "core/types"
-import type {Arrayable, Rect, KeyVal} from "core/types"
-import {is_equal} from "core/util/eq"
+import type {Indices, Rect, KeyVal} from "core/types"
 import * as hittest from "core/hittest"
 import * as p from "core/properties"
 import type {Context2d} from "core/util/canvas"
 import {minmax2} from "core/util/arrayable"
-import {SpatialIndex} from "core/util/spatial"
 import {Selection} from "../selections/selection"
-import {PolarCoordinateTransform} from "../coordinates/polar_mapping"
 
 import {MarkerType} from "core/enums"
 import {marker_funcs} from "./defs"
@@ -29,6 +25,10 @@ import {dict, is_empty} from "core/util/object"
 
 const {abs, min, max} = Math
 
+type AbstractConstructor<T = object> = abstract new (...args: ConstructorParameters<Constructor>) => T
+type ViewMixin<Base extends AbstractConstructor, Surface> =
+  (abstract new (...args: ConstructorParameters<Base>) => Surface & InstanceType<Base>) & Omit<Base, "prototype">
+
 function is_MarkerType(type: string | null): type is MarkerType {
   return MarkerType.valid(type)
 }
@@ -41,16 +41,12 @@ declare abstract class BaseScatterViewSurface extends PositionedGlyphView {
   glglyph?: MultiMarkerGL
   protected _paint(ctx: Context2d, indices: Int32Array, data?: Partial<BaseScatter.Data>): void
   protected _hit_point(geometry: PointGeometry): Selection
-  protected _hit_span(geometry: SpanGeometry): Selection
   protected _hit_rect(geometry: RectGeometry): Selection
   protected _hit_poly(geometry: PolyGeometry): Selection
-  protected _map_data(): void
-  protected _mask_data(): Indices
+  protected abstract _candidates(rect: Rect): Indices
   protected _compute_can_use_webgl(): boolean
   protected _update_defs(): Promise<void>
   _get_legend_args(rect: Rect, index: number): Partial<BaseScatter.Data>
-  private _screen_index?: {index?: SpatialIndex, valid: Indices, sx: Arrayable<number>, sy: Arrayable<number>}
-  private _candidates(rect: Rect): Indices
   load_glglyph(): Promise<typeof MultiMarkerGL>
 }
 interface BaseScatterViewSurface extends BaseScatter.Data {}
@@ -65,67 +61,10 @@ export function scatter_view<Base extends AbstractConstructor<PositionedGlyphVie
     declare model: BaseScatter
     declare visuals: BaseScatter.Visuals
 
-    private _screen_index?: {index?: SpatialIndex, valid: Indices, sx: Arrayable<number>, sy: Arrayable<number>}
-
-    protected override _map_data(): void {
-      const {coordinates} = this.renderer
-      if (!coordinates.is_separable) {
-        const {base_glyph} = this
-        const [x, y] = this.coordinate_props
-        if (base_glyph != null && this._is_inherited(x) && this._is_inherited(y)) {
-          this._screen_index = base_glyph._screen_index
-          return
-        }
-        const {sx, sy} = this
-        const cached = this._screen_index
-        if (cached != null && is_equal(sx, cached.sx) && is_equal(sy, cached.sy)) {
-          return
-        }
-        const valid = new Indices(this.data_size)
-        for (let i = 0; i < this.data_size; i++) {
-          valid.set(i, isFinite(sx[i]) && isFinite(sy[i]))
-        }
-        this._screen_index = {valid, sx, sy}
-      } else {
-        this._screen_index = undefined
-      }
-    }
-
-    private _candidates(rect: Rect): Indices {
-      if (this._screen_index != null) {
-        const data = this._screen_index
-        if (data.index == null) {
-          const index = new SpatialIndex(this.data_size)
-          for (let i = 0; i < this.data_size; i++) {
-            index.add_point(this.sx[i], this.sy[i])
-          }
-          index.finish()
-          data.index = index
-        }
-        const {index, valid} = data
-        // Whole-node spatial queries can include empty leaves.
-        return index.indices(rect).intersection(valid)
-      }
-      const [x0, x1] = this.renderer.xscale.r_invert(rect.x0, rect.x1)
-      const [y0, y1] = this.renderer.yscale.r_invert(rect.y0, rect.y1)
-      return this.index.indices({x0, x1, y0, y1})
-    }
-
-    protected override _mask_data(): Indices {
-      if (this._screen_index != null) {
-        return this._screen_index.valid
-      }
-      const {bbox} = this.renderer.plot_view.frame
-      const d = this.max_size
-      return this._candidates({x0: bbox.left - d, x1: bbox.right + d, y0: bbox.top - d, y1: bbox.bottom + d})
-    }
+    protected abstract _candidates(rect: Rect): Indices
 
     protected override _hit_point(geometry: PointGeometry): Selection {
       const {sx, sy} = geometry
-      const {coordinates} = this.renderer
-      if (coordinates instanceof PolarCoordinateTransform && !coordinates.contains(sx, sy)) {
-        return Selection.create()
-      }
       const {max_size} = this
       const {hit_dilation} = this.model
 
@@ -144,38 +83,6 @@ export function scatter_view<Base extends AbstractConstructor<PositionedGlyphVie
         }
       }
 
-      return Selection.create({indices})
-    }
-
-    protected override _hit_span(geometry: SpanGeometry): Selection {
-      const {sx, sy} = geometry
-      const half_size = this.max_size/2
-      if (this._screen_index != null) {
-        const {left, right, top, bottom} = this.renderer.plot_view.frame.bbox
-        const rect = geometry.direction == "h"
-          ? {x0: sx - half_size, x1: sx + half_size, y0: top, y1: bottom}
-          : {x0: left, x1: right, y0: sy - half_size, y1: sy + half_size}
-        return Selection.create({indices: [...this._candidates(rect)]})
-      }
-      const bounds = this.bounds()
-
-      const [x0, x1, y0, y1] = (() => {
-        if (geometry.direction == "h") {
-          const {y0, y1} = bounds
-          const sx0 = sx - half_size
-          const sx1 = sx + half_size
-          const [x0, x1] = this.renderer.xscale.r_invert(sx0, sx1)
-          return [x0, x1, y0, y1]
-        } else {
-          const {x0, x1} = bounds
-          const sy0 = sy - half_size
-          const sy1 = sy + half_size
-          const [y0, y1] = this.renderer.yscale.r_invert(sy0, sy1)
-          return [x0, x1, y0, y1]
-        }
-      })()
-
-      const indices = [...this.index.indices({x0, x1, y0, y1})]
       return Selection.create({indices})
     }
 
@@ -351,15 +258,8 @@ export namespace BaseScatter {
   export type Data = p.GlyphDataOf<Props> & PositionedGlyphData
 }
 
-export interface BaseScatter extends BaseScatter.Attrs {}
-
-export abstract class BaseScatter extends Glyph {
-  declare properties: BaseScatter.Props
-  declare __view_type__: BaseScatterViewSurface
-
-  static {
-    define_scatter(this)
-  }
+export interface BaseScatter extends Glyph, BaseScatter.Attrs {
+  properties: BaseScatter.Props
 }
 
 export function define_scatter(cls: typeof Glyph): void {

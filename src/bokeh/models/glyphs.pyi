@@ -68,6 +68,7 @@ from .glyph import (
     ConnectedXYGlyph,
     Glyph,
     RadialGlyph,
+    RThetaGlyph,
     SupportsPathMarking,
     XYGlyph,
     _ConnectedXYGlyphInit,
@@ -105,6 +106,17 @@ class Marker(BaseScatter, XYGlyph):
 
     x: NumberSpec = ...
     y: NumberSpec = ...
+
+class _PolarMarkerInit(_BaseScatterInit, total=False):
+    radius: NumberSpec
+    theta: NumberSpec
+
+class PolarMarker(BaseScatter, RThetaGlyph):
+    @abstractmethod
+    def __init__(self, **kwargs: Unpack[_PolarMarkerInit]) -> None: ...
+
+    radius: NumberSpec = ...
+    theta: NumberSpec = ...
 
 class _LRTBGlyphInit(_GlyphInit, _LinePropsInit, _FillPropsInit, _HatchPropsInit, total=False):
     border_radius: BorderRadius
@@ -479,15 +491,8 @@ class Patches(Glyph, LineProps, FillProps, HatchProps):
     xs: NumberSpec = ...
     ys: NumberSpec = ...
 
-class _PolarScatterInit(_BaseScatterInit, total=False):
-    radius: NumberSpec
-    theta: NumberSpec
-
-class PolarScatter(BaseScatter):
-    def __init__(self, **kwargs: Unpack[_PolarScatterInit]) -> None: ...
-
-    radius: NumberSpec = ...
-    theta: NumberSpec = ...
+class PolarScatter(PolarMarker):
+    def __init__(self, **kwargs: Unpack[_PolarMarkerInit]) -> None: ...
 
 class _QuadInit(_LRTBGlyphInit, total=False):
     left: NumberSpec

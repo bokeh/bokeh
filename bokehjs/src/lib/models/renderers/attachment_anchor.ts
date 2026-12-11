@@ -22,6 +22,7 @@ import type {PathNode} from "../graphics/path_placement"
 
 const {atan2, hypot} = Math
 
+// Only scatter markers are supported on polar plots at present.
 const row_attachment_hosts = [LRTB, XYGlyph, PolarScatter, Segment, MultiLine, Bezier] as const
 export type RowAttachmentHost = (typeof row_attachment_hosts)[number]["prototype"]
 

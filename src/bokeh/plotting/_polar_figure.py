@@ -27,7 +27,7 @@ from ._tools import BaseFigureOptions, configure_tools
 from .glyph_api import resolve_marker_shortcut
 
 if TYPE_CHECKING:
-    from .._specs import NumberArg
+    from .._specs import AngleArg, MarkerArg, NumberArg, PositionArg, SizeArg
     from ..models.renderers import GlyphRenderer
 
 __all__ = ("polar_figure",)
@@ -89,6 +89,13 @@ class polar_figure(PolarPlot):
         return None
 
     @glyph_method(PolarScatter, preprocess=resolve_marker_shortcut)
-    def scatter(self, *args: NumberArg, **kwargs: Any) -> GlyphRenderer[PolarScatter]:
+    def scatter(self,
+        radius: NumberArg = "radius",
+        theta: PositionArg = "theta",
+        size: SizeArg = 4,
+        angle: AngleArg = 0.0,
+        marker: MarkerArg = "circle",
+        **kwargs: Any,
+    ) -> GlyphRenderer[PolarScatter]:
         """ Add screen-sized markers at radius and theta positions. Use angle for marker rotation. """
         raise NotImplementedError

@@ -7,6 +7,8 @@ import {CustomJS} from "@bokehjs/models/callbacks/customjs"
 import {Scatter, ScatterView} from "@bokehjs/models/glyphs/scatter"
 import {MarkerView} from "@bokehjs/models/glyphs/marker"
 import {XYGlyph, XYGlyphView} from "@bokehjs/models/glyphs/xy_glyph"
+import {RThetaGlyph, RThetaGlyphView} from "@bokehjs/models/glyphs/rtheta_glyph"
+import {PolarMarker, PolarMarkerView} from "@bokehjs/models/glyphs/polar_marker"
 import {PolarMapping} from "@bokehjs/models/coordinates/polar_mapping"
 import {CartesianMapping} from "@bokehjs/models/coordinates/cartesian_mapping"
 import {PolarPlot} from "@bokehjs/models/plots/polar_plot"
@@ -20,7 +22,10 @@ describe("PolarScatter", () => {
     const scatter = Scatter.create()
     const polar = PolarScatter.create()
     expect(scatter).to.be.instanceof(XYGlyph)
+    expect(scatter).to.not.be.instanceof(RThetaGlyph)
     expect(polar).to.not.be.instanceof(XYGlyph)
+    expect(polar).to.be.instanceof(RThetaGlyph)
+    expect(polar).to.be.instanceof(PolarMarker)
     expect(polar.radius).to.be.equal({field: "radius"})
     expect(polar.theta).to.be.equal({field: "theta"})
     expect("x" in polar.properties).to.be.false
@@ -28,6 +33,8 @@ describe("PolarScatter", () => {
     expect(ScatterView.prototype).to.be.instanceof(XYGlyphView)
     expect(ScatterView.prototype).to.be.instanceof(MarkerView)
     expect(PolarScatterView.prototype).to.not.be.instanceof(XYGlyphView)
+    expect(PolarScatterView.prototype).to.be.instanceof(RThetaGlyphView)
+    expect(PolarScatterView.prototype).to.be.instanceof(PolarMarkerView)
   })
 
   it("checks coordinate compatibility at the model boundary", () => {

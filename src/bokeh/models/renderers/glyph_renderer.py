@@ -323,6 +323,7 @@ class GlyphRenderer(DataRenderer):
     def _validate_attachment_anchor(self, operation: str, at: Any) -> None:
         glyph = self.glyph
         glyph_name = type(glyph).__name__
+        # Only scatter markers are supported on polar plots at present.
         if not isinstance(glyph, (LRTBGlyph, XYGlyph, PolarScatter, MultiLine, Segment, Bezier)):
             raise ValueError(f"{operation}() does not support {glyph_name}.")
 

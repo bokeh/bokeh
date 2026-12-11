@@ -1,41 +1,26 @@
-import type {BaseScatterView} from "./base_scatter"
-import {PositionedGlyphView} from "./positioned_glyph"
+import {PolarMarker, PolarMarkerView} from "./polar_marker"
+import type {RThetaGlyph} from "./rtheta_glyph"
 import type {CustomMarkerDefs} from "./base_scatter"
-import {BaseScatter, scatter_view} from "./base_scatter"
-import * as p from "core/properties"
+import type * as p from "core/properties"
 import {require_polar_mapping} from "../coordinates/compatibility"
 import type {PlotMapping} from "../coordinates/plot_mapping"
 
-const polar_coordinate_props = ["radius", "theta"] as const
+export interface PolarScatterView extends PolarScatter.Data {}
 
-type PolarCoordinates = {radius: p.CoordinateSpec, theta: p.CoordinateSpec}
-const PolarCoordinates: p.DefineOf<PolarCoordinates> = {
-  radius: [p.XCoordinateSpec, {field: "radius"}],
-  theta: [p.YCoordinateSpec, {field: "theta"}],
-}
-
-export interface PolarScatterView extends PolarScatter.Data {
-  load_glglyph(): ReturnType<BaseScatterView["load_glglyph"]>
-}
-
-export class PolarScatterView extends scatter_view(PositionedGlyphView) {
+export class PolarScatterView extends PolarMarkerView {
   declare model: PolarScatter
-
-  override get coordinate_props(): typeof polar_coordinate_props {
-    return polar_coordinate_props
-  }
 }
 
 export namespace PolarScatter {
   export type Attrs = p.AttrsOf<Props>
-  export type Props = Omit<BaseScatter.Props, "defs"> & CustomMarkerDefs<PolarScatter> & PolarCoordinates
-  export type Visuals = BaseScatter.Visuals
-  export type Data = Omit<p.GlyphDataOf<Props>, "sradius" | "stheta" | "inherited_sradius" | "inherited_stheta"> & BaseScatter.Data
+  export type Props = Omit<PolarMarker.Props, "defs"> & CustomMarkerDefs<PolarScatter>
+  export type Visuals = PolarMarker.Visuals
+  export type Data = RThetaGlyph.DataOf<Props> & PolarMarker.Data
 }
 
 export interface PolarScatter extends PolarScatter.Attrs {}
 
-export class PolarScatter extends BaseScatter {
+export class PolarScatter extends PolarMarker {
   declare defs: PolarScatter.Attrs["defs"]
   declare properties: PolarScatter.Props
   declare __view_type__: PolarScatterView
@@ -46,6 +31,5 @@ export class PolarScatter extends BaseScatter {
 
   static {
     this.prototype.default_view = PolarScatterView
-    this.define<PolarScatter.Props>(PolarCoordinates)
   }
 }

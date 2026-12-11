@@ -3134,6 +3134,9 @@
   },
   HatchGlyph: {},
   LineGlyph: {},
+  RThetaGlyph: {
+    __extends__: "Glyph",
+  },
   RadialGlyph: {
     __extends__: "XYGlyph",
   },
@@ -4657,8 +4660,11 @@
       type: "map",
     },
   },
-  PolarScatter: {
-    __extends__: "BaseScatter",
+  PolarMarker: {
+    __extends__: [
+      "BaseScatter",
+      "RThetaGlyph",
+    ],
     radius: {
       type: "field",
       field: "radius",
@@ -4667,6 +4673,9 @@
       type: "field",
       field: "theta",
     },
+  },
+  PolarScatter: {
+    __extends__: "PolarMarker",
   },
   Quad: {
     __extends__: "LRTBGlyph",
