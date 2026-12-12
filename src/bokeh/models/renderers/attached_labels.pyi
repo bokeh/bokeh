@@ -6,7 +6,7 @@
 
 from typing import Literal, Sequence, Unpack
 
-from ..._specs import DataSpecWithUnits, FieldDict, NullStringSpec
+from ..._specs import DataSpec, DataSpecWithUnits, FieldDict, NullStringSpec, NumberVal
 from ..._types import Color
 from ...core.enums import (
     AnchorType,
@@ -14,11 +14,11 @@ from ...core.enums import (
     SpatialUnitsType,
     TextOrientationType,
 )
-from ...core.property.vectorization import Field
 from ...core.property_mixins import (
     TextProps,
     TextPropsInit,
 )
+from ...core.property.vectorization import Field
 from ...model.model import ModelInit
 from ._glyph_attachment import GlyphAttachment
 
@@ -28,6 +28,7 @@ AttachmentAnchor: Enumeration[str]
 
 type AttachmentAnchorType = float | AnchorType | Literal["auto", "start", "middle", "end"]
 type SignedOffsetSpec = DataSpecWithUnits[float, SpatialUnitsType]
+type CoordinateSpec = DataSpec[NumberVal | None]
 
 class _RowAttachmentOptions(ModelInit, total=False):
     at: AttachmentAnchorType | Field | FieldDict[float]
@@ -40,6 +41,8 @@ class RowAttachment(GlyphAttachment):
     visible: bool = ...
 
 class AttachedLabelsOptions(_RowAttachmentOptions, TextPropsInit, total=False):
+    x: CoordinateSpec
+    y: CoordinateSpec
     orientation: TextOrientationType | Field | FieldDict[TextOrientationType]
     keep_upright: bool
     x_offset: SignedOffsetSpec
@@ -62,6 +65,8 @@ class AttachedLabels(RowAttachment, TextProps):
     keep_upright: bool = ...
 
     text: NullStringSpec = ...
+    x: CoordinateSpec = ...
+    y: CoordinateSpec = ...
     x_offset: SignedOffsetSpec = ...
     x_offset_units: SpatialUnitsType = ...
     y_offset: SignedOffsetSpec = ...
