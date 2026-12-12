@@ -14,11 +14,11 @@ from ...core.enums import (
     SpatialUnitsType,
     TextOrientationType,
 )
+from ...core.property.vectorization import Field
 from ...core.property_mixins import (
     TextProps,
     TextPropsInit,
 )
-from ...core.property.vectorization import Field
 from ...model.model import ModelInit
 from ._glyph_attachment import GlyphAttachment
 
