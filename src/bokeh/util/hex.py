@@ -209,11 +209,14 @@ def hexbin(
         hexagon tile locations in axial coordinates, and a column *counts* that
         provides the count for each tile.
 
+    Points with a NaN or infinite coordinate are skipped.
+
     .. warning::
         Hex binning only functions on linear scales, i.e. not on log plots.
 
     '''
-    q, r = cartesian_to_axial(x, y, size, orientation, aspect_scale=aspect_scale)
+    finite = np.isfinite(x) & np.isfinite(y)
+    q, r = cartesian_to_axial(x[finite], y[finite], size, orientation, aspect_scale=aspect_scale)
 
     dtype = [("q", q.dtype), ("r", r.dtype)]
     qr = np.empty(q.shape[0], dtype=dtype)
