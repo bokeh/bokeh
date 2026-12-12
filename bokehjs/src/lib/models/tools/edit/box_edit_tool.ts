@@ -13,7 +13,8 @@ import {HStrip} from "../../glyphs/hstrip"
 import {VStrip} from "../../glyphs/vstrip"
 import {GlyphRenderer} from "../../renderers/glyph_renderer"
 import type {IndexedDataSource} from "../../sources/indexed_data_source"
-import {EditTool, EditToolView} from "./edit_tool"
+import type {Scale} from "../../scales/scale"
+import {EditTool, EditToolView, shift_interval, shift_value} from "./edit_tool"
 import {tool_icon_box_edit} from "styles/icons.css"
 import {unreachable} from "core/util/assert"
 import {entries, keys, dict} from "core/util/object"
@@ -221,97 +222,145 @@ export class BoxEditToolView extends EditToolView {
   }
 
   override _drag_points(ev: UIEvent, renderers: GlyphRenderer[], dim: Dimensions = "both"): void {
-    if (this._basepoint == null) {
+    const delta = this._drag_delta(ev)
+    if (delta == null) {
       return
     }
-    const [bx, by] = this._basepoint
+    const dx = dim == "width" || dim == "both" ? delta[0] : 0
+    const dy = dim == "height" || dim == "both" ? delta[1] : 0
+
     for (const renderer of renderers) {
-      const basepoint = this._map_drag(bx, by, renderer)
-      const point = this._map_drag(ev.sx, ev.sy, renderer)
-      if (point == null || basepoint == null) {
+      const renderer_view = this.plot_view.views.find_one(renderer)
+      if (renderer_view == null) {
         continue
       }
-      const [x, y] = point
-      const [px, py] = basepoint
-
-      const dx = dim == "width" || dim == "both" ? x - px : 0
-      const dy = dim == "height" || dim == "both" ? y - py : 0
-
+      const {x_scale, y_scale} = renderer_view.coordinates
       const {glyph} = renderer
       const cds = this._data_source(renderer)
       const data = dict(cds.data)
+      const column = (field: string) => (data.get(field) ?? []) as number[]
+      const {indices} = cds.selected
 
-      const fields: {[key: string]: number} = {}
-      if (glyph instanceof XYGlyph) {
-        const {x, y} = glyph
-        if (isField(x)) {
-          fields[x.field] = dx
+      // The movement is applied in screen space, so that it is correct for
+      // non-linear (e.g. log) scales. Only an axis that actually moved is touched.
+
+      // A value, e.g. the x coordinate of a point.
+      const move_value = (scale: Scale, d: number, field: string) => {
+        if (d == 0) {
+          return
         }
-        if (isField(y)) {
-          fields[y.field] = dy
+        const values = column(field)
+        for (const i of indices) {
+          values[i] = shift_value(scale, values[i], d)
+        }
+      }
+      // An interval given by two edges, e.g. left and right.
+      const move_edges = (scale: Scale, d: number, lo: string, hi: string) => {
+        if (d == 0) {
+          return
+        }
+        const los = column(lo)
+        const his = column(hi)
+        for (const i of indices) {
+          const span = shift_interval(scale, los[i], his[i], d)
+          if (span != null) {
+            [los[i], his[i]] = span
+          }
+        }
+      }
+      // An interval given by a position and a size. The interval covers
+      // [pos + from*size, pos + to*size], e.g. from=-0.5 and to=0.5 if the
+      // position is the center. The size is in data units, so on a non-linear
+      // scale it has to be updated as well to keep the extent on screen.
+      const move_sized = (scale: Scale, d: number, pos: string, size: string | null, from: number, to: number) => {
+        if (d == 0) {
+          return
+        }
+        if (size == null) {
+          move_value(scale, d, pos)
+          return
+        }
+        const ps = column(pos)
+        const ss = column(size)
+        for (const i of indices) {
+          const span = shift_interval(scale, ps[i] + from*ss[i], ps[i] + to*ss[i], d)
+          if (span != null) {
+            const new_size = (span[1] - span[0])/(to - from)
+            ss[i] = new_size
+            ps[i] = span[0] - from*new_size
+          }
+        }
+      }
+      const field_of = (spec: unknown): string | null => isField(spec) ? spec.field : null
+
+      if (glyph instanceof Rect) {
+        const {x, y, width, height} = glyph
+        const [xf, yf] = [field_of(x), field_of(y)]
+        if (xf != null) {
+          move_sized(x_scale, dx, xf, field_of(width), -0.5, 0.5)
+        }
+        if (yf != null) {
+          move_sized(y_scale, dy, yf, field_of(height), -0.5, 0.5)
+        }
+      } else if (glyph instanceof XYGlyph) {
+        const [xf, yf] = [field_of(glyph.x), field_of(glyph.y)]
+        if (xf != null) {
+          move_value(x_scale, dx, xf)
+        }
+        if (yf != null) {
+          move_value(y_scale, dy, yf)
         }
       } else if (glyph instanceof Block) {
-        const {x, y} = glyph
-        if (isField(x)) {
-          fields[x.field] = dx
+        const {x, y, width, height} = glyph
+        const [xf, yf] = [field_of(x), field_of(y)]
+        if (xf != null) {
+          move_sized(x_scale, dx, xf, field_of(width), 0, 1)
         }
-        if (isField(y)) {
-          fields[y.field] = dy
+        if (yf != null) {
+          move_sized(y_scale, dy, yf, field_of(height), 0, 1)
         }
       } else if (glyph instanceof Quad) {
         const {right, bottom, left, top} = glyph
         if (isField(left) && isField(right)) {
-          fields[left.field]  = dx
-          fields[right.field] = dx
+          move_edges(x_scale, dx, left.field, right.field)
         }
         if (isField(top) && isField(bottom)) {
-          fields[top.field]    = dy
-          fields[bottom.field] = dy
+          move_edges(y_scale, dy, bottom.field, top.field)
         }
       } else if (glyph instanceof HBar) {
-        const {left, right, y} = glyph
+        const {left, right, y, height} = glyph
         if (isField(left) && isField(right)) {
-          fields[left.field]  = dx
-          fields[right.field] = dx
+          move_edges(x_scale, dx, left.field, right.field)
         }
-        if (isField(y)) {
-          fields[y.field] = dy
+        const yf = field_of(y)
+        if (yf != null) {
+          move_sized(y_scale, dy, yf, field_of(height), -0.5, 0.5)
         }
       } else if (glyph instanceof VBar) {
-        const {x, top, bottom} = glyph
-        if (isField(x)) {
-          fields[x.field] = dx
+        const {x, width, top, bottom} = glyph
+        const xf = field_of(x)
+        if (xf != null) {
+          move_sized(x_scale, dx, xf, field_of(width), -0.5, 0.5)
         }
         if (isField(top) && isField(bottom)) {
-          fields[top.field]    = dy
-          fields[bottom.field] = dy
+          move_edges(y_scale, dy, bottom.field, top.field)
         }
       } else if (glyph instanceof HStrip) {
         const {y0, y1} = glyph
         if (isField(y0) && isField(y1)) {
-          fields[y0.field] = dy
-          fields[y1.field] = dy
+          move_edges(y_scale, dy, y0.field, y1.field)
         }
       } else if (glyph instanceof VStrip) {
         const {x0, x1} = glyph
         if (isField(x0) && isField(x1)) {
-          fields[x0.field] = dx
-          fields[x1.field] = dx
+          move_edges(x_scale, dx, x0.field, x1.field)
         }
       } else {
         unreachable(`'${glyph.type}' is not supported"`)
       }
 
-      for (const index of cds.selected.indices) {
-        for (const [key, val] of entries(fields)) {
-          const column = (data.get(key) ?? []) as number[]
-          column[index] += val
-        }
-      }
-
       cds.change.emit()
     }
-    this._basepoint = [ev.sx, ev.sy]
   }
 
   override _pan_end(ev: PanEvent): void {
