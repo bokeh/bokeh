@@ -30,6 +30,28 @@ the local path direction. All three offsets also accept data units.
 indices. Filtering the renderer also hides the corresponding labels. The helper
 checks that the glyph supports the requested anchor when you call it.
 
+To place labels at explicit data coordinates while keeping them attached to
+their source rows, provide both ``x`` and ``y``. Each can be a scalar or a
+source field. ``at`` still supplies path information for path-oriented text
+and normal offsets, while the explicit coordinates determine the label's
+position.
+
+.. code-block:: python
+
+    from bokeh.core.properties import field
+    from bokeh.models import ColumnDataSource
+    from bokeh.plotting import figure
+
+    source = ColumnDataSource(data={
+        "x": [0, 1], "y": [0, 0], "radius": [1, 1.5],
+        "start_angle": [0, 0], "end_angle": [1.5, 2.5],
+        "label": ["A", "B"], "label_x": [2, 3], "label_y": [2, 1],
+    })
+    p = figure()
+    arcs = p.arc(x="x", y="y", radius="radius", start_angle="start_angle",
+                 end_angle="end_angle", source=source)
+    arcs.add_labels("label", x=field("label_x"), y=field("label_y"), at="middle")
+
 .. bokeh-plot:: __REPO__/examples/basic/annotations/attached_labels.py
     :source-position: above
 
@@ -64,6 +86,9 @@ later.
     * - ``at``
       - ``"auto"``
       - Host anchor. Bars use their value end, points their source position, and paths their screen-space midpoint. Use ``field()`` for per-row path fractions. See placement details below.
+    * - ``x``, ``y``
+      - ``None``
+      - Paired explicit data coordinates for the label position. Each accepts a scalar or source field. When supplied, ``at`` still provides host path information for orientation and normal offsets.
     * - ``rows``
       - ``None``
       - Source row indices to label. By default all rows in the filtered renderer view are eligible.

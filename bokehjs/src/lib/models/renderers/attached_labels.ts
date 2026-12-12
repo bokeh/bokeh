@@ -15,6 +15,7 @@ import * as visuals from "core/visuals"
 import * as p from "core/properties"
 import {isNumber} from "core/util/types"
 import type {Vector} from "core/vectorization"
+import {isValue} from "core/vectorization"
 import {SpatialUnits, TextOrientation} from "core/enums"
 
 const {abs, cos, hypot, max, sin} = Math
@@ -22,6 +23,16 @@ const {abs, cos, hypot, max, sin} = Math
 class TextOrientationSpec extends p.DataSpec<TextOrientation> {
   override valid(value: unknown): boolean {
     return TextOrientation.valid(value)
+  }
+}
+
+class NullableNumberSpec extends p.DataSpec<number | null> {
+  override valid(value: unknown): boolean {
+    return value == null || isNumber(value)
+  }
+
+  override materialize(value: number | null): number {
+    return value ?? NaN
   }
 }
 
@@ -235,7 +246,15 @@ export class AttachedLabelsView extends RowAttachmentView {
     const {model} = this
     const {data_source, view} = this.parent.model
     const style = this._text
-    const {text, at, orientation, x_offset, y_offset, normal_offset} = model.properties
+    const {text, x, y, at, orientation, x_offset, y_offset, normal_offset} = model.properties
+    const x_spec = x.get_value()
+    const y_spec = y.get_value()
+    const has_x = !(isValue(x_spec) && x_spec.value == null)
+    const has_y = !(isValue(y_spec) && y_spec.value == null)
+    const has_explicit_position = has_x && has_y
+    if (has_x != has_y) {
+      throw new Error("AttachedLabels x and y coordinates must be supplied together.")
+    }
     const anchors = at.uniform(data_source, view.indices)
     const scalar_at = anchors.is_Scalar() ? anchors.value : null
     const scalar_anchor = scalar_at == null ? null : attachment_anchor(glyph.model, scalar_at)
@@ -244,6 +263,8 @@ export class AttachedLabelsView extends RowAttachmentView {
     }
 
     const labels = text.uniform(data_source, view.indices)
+    const xs = x.uniform(data_source, view.indices)
+    const ys = y.uniform(data_source, view.indices)
     const orientations = orientation.uniform(data_source, view.indices)
     const x_offsets = x_offset.uniform(data_source, view.indices)
     const y_offsets = y_offset.uniform(data_source, view.indices)
@@ -260,7 +281,7 @@ export class AttachedLabelsView extends RowAttachmentView {
     }
     const culling: LabelCulling = {bounds, base_font_size, font_requests: new Set()}
     const placed: TextBox[] = []
-    const line_path = glyph instanceof LineView && scalar_anchor != null && is_line_path_anchor(scalar_anchor)
+    const line_path = !has_explicit_position && glyph instanceof LineView && scalar_anchor != null && is_line_path_anchor(scalar_anchor)
     if (line_path && this._line_prepared) {
       return []
     }
@@ -287,14 +308,27 @@ export class AttachedLabelsView extends RowAttachmentView {
         continue
       }
       const label = String(value)
-      const anchor = line_path ? line_anchor : resolve_anchor(glyph, i, anchor_at)
+      const reference = line_path ? line_anchor : resolve_anchor(glyph, i, anchor_at)
       const dx = x_offsets.get(row)
       const dy = y_offsets.get(row)
-      if (anchor == null) {
+      if (!has_explicit_position && reference == null) {
         continue
       }
-      const normal = anchor.angle == null ? 0 : normal_offsets.get(row)
+      const normal = reference?.angle == null ? 0 : normal_offsets.get(row)
       if (!Number.isFinite(dx + dy + normal)) {
+        continue
+      }
+      const anchor = has_explicit_position ? (() => {
+        const data_x = xs.get(row)
+        const data_y = ys.get(row)
+        if (data_x == null || data_y == null || !Number.isFinite(data_x + data_y)) {
+          return null
+        }
+        const sx = this.parent.xscale.compute(data_x)
+        const sy = this.parent.yscale.compute(data_y)
+        return Number.isFinite(sx + sy) ? {x: sx, y: sy, angle: reference?.angle} : null
+      })() : reference
+      if (anchor == null) {
         continue
       }
       const position = this._offset_position(anchor, dx, dy, normal)
@@ -302,7 +336,7 @@ export class AttachedLabelsView extends RowAttachmentView {
         continue
       }
       const {x: sx, y: sy} = position
-      const auto = scalar_at == "auto" && anchor_at != "center" && dx == 0 && dy == 0
+      const auto = !has_explicit_position && scalar_at == "auto" && anchor_at != "center" && dx == 0 && dy == 0
       if (this._is_culled(label, row, sx, sy, auto, orientation_value, culling)) {
         continue
       }
@@ -328,6 +362,8 @@ export class AttachedLabelsView extends RowAttachmentView {
 export namespace AttachedLabels {
   export type Props = RowAttachment.Props & TextVector & {
     text: p.NullStringSpec
+    x: NullableNumberSpec
+    y: NullableNumberSpec
     x_offset: SignedOffsetSpec
     y_offset: SignedOffsetSpec
     normal_offset: SignedOffsetSpec
@@ -353,6 +389,8 @@ export class AttachedLabels extends RowAttachment {
     this.mixins<TextVector>(TextVector)
     this.define<AttachedLabels.Props>(({Alpha, Bool, Color, Float, NonNegative, Nullable}) => ({
       text: [p.NullStringSpec, null],
+      x: [NullableNumberSpec, null],
+      y: [NullableNumberSpec, null],
       x_offset: [SignedOffsetSpec, 0],
       y_offset: [SignedOffsetSpec, 0],
       normal_offset: [SignedOffsetSpec, 0],

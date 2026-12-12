@@ -116,6 +116,22 @@ describe("Glyph models", () => {
     await display(row([p("canvas"), p("svg")]))
   })
 
+  it("should position Arc labels at explicit coordinates", async () => {
+    const source = ColumnDataSource.create({data: {
+      x: [2, 4], y: [4, 4], radius: [1, 1], start_angle: [0.2, 2.8], end_angle: [2.2, 5.2],
+      label: ["Upper label", "Lower label"], label_x: [7.5, 7.5], label_y: [8, 1],
+    }})
+    const p = fig([300, 300], {x_range: [0, 10], y_range: [0, 10]})
+    const arcs = p.arc({
+      x: {field: "x"}, y: {field: "y"}, radius: {field: "radius"},
+      start_angle: {field: "start_angle"}, end_angle: {field: "end_angle"}, source,
+    })
+    arcs.add_labels("label", {
+      x: {field: "label_x"}, y: {field: "label_y"}, at: "middle", orientation: "path",
+    })
+    await display(p)
+  })
+
   it("should support Bezier", async () => {
     function p(output_backend: OutputBackend) {
       const p = fig([200, 300], {output_backend, title: output_backend})

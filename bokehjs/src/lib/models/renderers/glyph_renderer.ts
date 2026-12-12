@@ -589,11 +589,15 @@ export class GlyphRendererView extends DataRendererView {
     }
 
     const glyph_indices = masks == null ? indices : filter(indices, (i) => masks.glyph.get(i))
+    const is_line_or_step = glyph instanceof LineView || glyph instanceof StepView
+    const index_map = this.model.view.indices_map
+    const attachment_input = is_line_or_step ? index_map.convert_indices_to_subset(indices) : indices
+    const attachment_glyph_indices = is_line_or_step ? index_map.convert_indices_to_subset(glyph_indices) : glyph_indices
     const prepared: PreparedAttachment[] = []
     for (const attachment of this._attachments.values()) {
       const mask = masks?.attachments.get(attachment)
-      const attachment_indices = mask == null ? glyph_indices :
-        mask.count == mask.size ? indices : filter(indices, (i) => mask.get(i))
+      const attachment_indices = mask == null ? attachment_glyph_indices :
+        mask.count == mask.size ? attachment_input : filter(attachment_input, (i) => mask.get(i))
       const pass = attachment.prepare_attachment(glyph, attachment_indices)
       if (pass != null) {
         prepared.push(pass)
@@ -1002,6 +1006,16 @@ export class GlyphRenderer<
     const {glyph} = this
     if (!supports_attachments(glyph)) {
       throw new Error(`${operation}() does not support ${glyph.type}.`)
+    }
+
+    if (attachment instanceof AttachedLabels) {
+      const x = attachment.properties.x.get_value()
+      const y = attachment.properties.y.get_value()
+      const has_x = !(isValue(x) && x.value == null)
+      const has_y = !(isValue(y) && y.value == null)
+      if (has_x != has_y) {
+        throw new Error("AttachedLabels x and y coordinates must be supplied together.")
+      }
     }
 
     const spec = attachment.properties.at.get_value()
