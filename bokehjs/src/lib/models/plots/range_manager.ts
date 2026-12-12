@@ -13,7 +13,9 @@ import type {Scale} from "../scales"
 
 const {abs, log, max, min} = Math
 
-export type RangeState = Map<Range, Interval>
+// Range.setv() consumes only the string keys of a proposal.
+export const log_pan = Symbol("log_pan")
+export type RangeState = Map<Range, Interval & {[log_pan]?: true}>
 
 export type RangeInfo = {
   xrs: RangeState
@@ -263,7 +265,7 @@ export class RangeManager {
       // Limit range interval first. Note that for scroll events,
       // the interval has already been limited for all ranges simultaneously
       if (!scrolling || maintain_focus) {
-        const weight = this._get_weight_to_constrain_interval(rng, range_info)
+        const weight = this._get_weight_to_constrain_interval(rng, range_info, panning && !range_info[log_pan])
         if (weight < 1) {
           range_info.start = weight*range_info.start + (1 - weight)*rng.start
           range_info.end = weight*range_info.end + (1 - weight)*rng.end
@@ -374,7 +376,7 @@ export class RangeManager {
     return new_span < span(rng.start, rng.end) && new_span < MIN_PRECISION_STEPS*Number.EPSILON*magnitude
   }
 
-  protected static _get_weight_to_constrain_interval(rng: Range, range_info: Interval): number {
+  protected static _get_weight_to_constrain_interval(rng: Range, range_info: Interval, panning: boolean = false): number {
     // Get the weight by which a range-update can be applied
     // to still honor the interval limits (including the implicit
     // max interval imposed by the bounds)
@@ -395,6 +397,13 @@ export class RangeManager {
     if (min_interval != null || max_interval != null) {
       const old_interval = abs(rng.end - rng.start)
       const new_interval = abs(range_info.end - range_info.start)
+      if (panning) {
+        // Translating the endpoints can change their computed span by roundoff.
+        const magnitude = max(abs(rng.start), abs(rng.end), abs(range_info.start), abs(range_info.end))
+        if (isFinite(magnitude) && abs(new_interval - old_interval) <= Number.EPSILON*magnitude) {
+          return 1
+        }
+      }
       if (min_interval != null && min_interval > 0 && new_interval < min_interval) {
         weight = (old_interval - min_interval) / (old_interval - new_interval)
       }

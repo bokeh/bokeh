@@ -4,6 +4,7 @@ import type {XYPlotView} from "../../plots/xy_plot_canvas"
 import type {PolarViewport} from "../../coordinates/polar_mapping"
 import {GestureTool, GestureToolView} from "./gesture_tool"
 import type {RangeInfo, RangeState} from "../../plots/range_manager"
+import {log_pan} from "../../plots/range_manager"
 import {MenuItem} from "../../ui/menus"
 import type {MenuItemLike} from "../../ui/menus"
 import type {IconLike} from "../../common/kinds"
@@ -13,14 +14,68 @@ import type {PanEvent} from "core/ui_events"
 import {assert} from "core/util/assert"
 import {Dimensions} from "core/enums"
 import type {SXY} from "core/util/bbox"
+import type {Interval} from "core/types"
+import type {Range} from "models/ranges/range"
 import type {Scale} from "models/scales/scale"
+import {CategoricalScale, LinearScale, LogScale} from "models/scales"
 import * as icons from "styles/icons.css"
 
-export function update_ranges(scales: Map<string, Scale>, p0: number, p1: number): RangeState {
+const {abs, max, min, sign} = Math
+
+function affine_pan_interval(range: Range, start: number, end: number): Interval {
+  const {min_interval, max_interval} = range
+  const min_width = min_interval != null && min_interval > 0 ? min_interval : 0
+  const max_width = max_interval != null && max_interval > 0 ? max_interval : Infinity
+  const proposed = abs(end - start)
+  const width = range.span
+  if ((min_width <= proposed && proposed <= max_width) || !isFinite(proposed) || !isFinite(width)) {
+    return {start, end}
+  }
+
+  const nominal = max(min_width, min(max_width, width))
+  const tolerance = Number.EPSILON*max(abs(range.start), abs(range.end), width)
+  if (abs(nominal - width) > tolerance || min_width > max_width) {
+    return {start, end}
+  }
+
+  // Reconstruct the smaller endpoint from the signed data span. A range
+  // crossing zero can recover its width exactly this way.
+  const first = abs(start) >= abs(end)
+  const anchor = first ? start : end
+  const span = sign(first ? range.end - range.start : range.start - range.end)*nominal
+  let other = anchor + span
+  if (!isFinite(other)) {
+    return {start, end}
+  }
+  const rounded = abs(other - anchor)
+  if (rounded < min_width || rounded > max_width) {
+    // The limit can lie between two representable widths at this coordinate.
+    const direction = (rounded < min_width ? +1 : -1)*sign(span)
+    const step = direction*max(Number.MIN_VALUE, (Number.EPSILON/2)*abs(other))
+    const next = other + step
+    const adjusted = next != other ? next : other + 2*step
+    const adjusted_width = abs(adjusted - anchor)
+    if (!isFinite(adjusted) || adjusted_width < min_width || adjusted_width > max_width) {
+      return {start, end}
+    }
+    other = adjusted
+  }
+  return first ? {start: anchor, end: other} : {start: other, end: anchor}
+}
+
+export function update_ranges(scales: Map<string, Scale>, p0: number, p1: number, panning: boolean = false): RangeState {
   const r: RangeState = new Map()
-  for (const [, scale] of scales) {
+  for (const scale of scales.values()) {
+    const range = scale.source_range
     const [start, end] = scale.r_invert(p0, p1)
-    r.set(scale.source_range, {start, end})
+    if (panning && (scale.constructor == LinearScale || scale.constructor == CategoricalScale)) {
+      r.set(range, affine_pan_interval(range, start, end))
+    } else if (panning && scale.constructor == LogScale) {
+      // Even a very small logarithmic pan can really change the data span.
+      r.set(range, {start, end, [log_pan]: true})
+    } else {
+      r.set(range, {start, end})
+    }
   }
   return r
 }
@@ -172,7 +227,7 @@ export class PanToolView extends GestureToolView<XYPlotView | PolarPlotView> {
     let xrs: RangeState
     if ((dims == "width" || dims == "both") && !y_axis_only) {
       sdx = -new_dx
-      xrs = update_ranges(x_scales, sx_low, sx_high)
+      xrs = update_ranges(x_scales, sx_low, sx_high, sdx != 0)
     } else {
       sdx = 0
       xrs = new Map()
@@ -182,7 +237,7 @@ export class PanToolView extends GestureToolView<XYPlotView | PolarPlotView> {
     let yrs: RangeState
     if ((dims == "height" || dims == "both") && !x_axis_only) {
       sdy = -new_dy
-      yrs = update_ranges(y_scales, sy_low, sy_high)
+      yrs = update_ranges(y_scales, sy_low, sy_high, sdy != 0)
     } else {
       sdy = 0
       yrs = new Map()
