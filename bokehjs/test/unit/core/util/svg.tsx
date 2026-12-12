@@ -114,6 +114,26 @@ describe("SVGRenderingContext2d", () => {
     expect(text.getAttribute("stroke-width")).to.be.equal("6")
   })
 
+  it("should omit a transparent outline from SVG graphics text", () => {
+    const layer = new CanvasLayer("svg")
+    const box = new TextBox({text: "Plain title"})
+    box.color = "#123456"
+    box.outline_color = "rgba(0, 0, 0, 0)"
+    box.outline_width = 6
+    box.font = "normal 32px serif"
+    box.line_height = 1.2
+    box.position = {sx: 20, sy: 50}
+
+    box.paint(layer.ctx)
+
+    const elements = Array.from(layer.canvas.querySelectorAll("text"))
+    expect(elements.length).to.be.equal(1)
+    const [text] = elements
+    expect(text.textContent).to.be.equal("Plain title")
+    expect(text.getAttribute("fill")).to.be.equal("#123456")
+    expect(text.getAttribute("stroke")).to.be.equal("none")
+  })
+
   it("should stroke text correctly", async () => {
     const test = (ctx: AnyContext2D) => {
       ctx.font = "16px serif"

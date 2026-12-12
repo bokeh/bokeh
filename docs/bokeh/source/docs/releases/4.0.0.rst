@@ -516,6 +516,8 @@ API changes
 Bug fixes
 ---------
 
+* Fixed SVG export emitting duplicate text elements for outlined text, including
+  fully transparent outlines (:bokeh-pull:`16010`).
 * Fixed ``bokeh.palettes.__palettes__`` listing invalid names for palette
   groups whose names end in a digit, e.g. ``Category203`` instead of
   ``Category20_3``. The exported names are now recovered from the palette
