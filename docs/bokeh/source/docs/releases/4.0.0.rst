@@ -517,6 +517,10 @@ API changes
 * ``value_input`` of text inputs (e.g. :class:`~bokeh.models.TextInput`) is
   read-only. It's set by the widget as the user types and can't be assigned.
   Set ``value`` to change the displayed text.
+* ``AutocompleteInput.search_strategy`` now defaults to ``"includes"``
+  instead of ``"starts_with"``, so completions match the typed text anywhere,
+  not only at their start. Set ``search_strategy="starts_with"`` to keep the
+  previous behavior.
 * In BokehJS, input widgets render with virtual DOM (:bokeh-pull:`15025`).
   This only affects extensions and custom stylesheets:
 
@@ -546,6 +550,22 @@ API changes
     variables. ``FileInput`` is styled like other inputs.
   - The ``models/widgets/multiselect`` module was renamed to
     ``models/widgets/multi_select``.
+* In BokehJS, ``AutocompleteInputView`` renders its input and the list of
+  completions with the ``Combobox`` component from
+  ``models/widgets/completions``. ``compute_completions()`` was removed, use
+  ``filter_completions()`` from that module instead. The methods managing the
+  list, i.e. ``_menu()``, ``_toggle_menu()``, ``_show_menu()``,
+  ``_hide_menu()``, ``_bump_hover()``, ``_option_id()`` and ``_focus_in()``,
+  were removed as well.
+* In BokehJS, cell editors render with virtual DOM. This only affects
+  extensions and custom stylesheets:
+
+  - Views derived from ``CellEditorView`` implement ``input(props)``, which
+    returns the editor's input element as a virtual DOM node given ``props``,
+    in place of ``_createInput()``. ``disableNavigation()`` was removed, as
+    ``props`` keep the arrow and page keys in the editor.
+  - Inputs of editors are rendered in a ``.bk-cell-editor-content`` element,
+    which replaces the ``.bk-cell-editor-completion`` class.
 * In BokehJS, the ``disabled`` signal of ``LayoutDOMView`` was removed. Use
   ``DOMView.is_disabled``, a preact signal which also accounts for disabled
   ancestors. Views define their own disabled state by overriding
