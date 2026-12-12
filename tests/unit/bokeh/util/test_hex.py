@@ -96,6 +96,12 @@ class Test_hexbin:
         np.testing.assert_array_equal(bins.r, [0, -1, 0, -2, -1, -2])
         np.testing.assert_array_equal(bins.counts, [57, 95, 8, 14, 324, 2])
 
+    def test_skips_nonfinite(self) -> None:
+        bins = buh.hexbin(np.array([1.0, np.nan, 2.0, 3.0]), np.array([1.0, 2.0, np.inf, 1.0]), 0.5)
+        np.testing.assert_array_equal(bins.q, [2, 4])
+        np.testing.assert_array_equal(bins.r, [-1, -1])
+        np.testing.assert_array_equal(bins.counts, [1, 1])
+
 #-----------------------------------------------------------------------------
 # Dev API
 #-----------------------------------------------------------------------------
