@@ -33,6 +33,7 @@ from ..core.property.instance import Instance
 from ..core.property.numeric import Size
 from ..core.property.override import Override
 from ..model import Model
+from .coordinates import PlotMapping, PolarMapping
 from .graphics import PathPlacement
 
 #-----------------------------------------------------------------------------
@@ -64,6 +65,9 @@ class Glyph(Model):
 
     '''
 
+    def coordinate_error(self, mapping: PlotMapping) -> str | None:
+        return None if mapping.is_separable else f"{type(self).__name__} is not supported by {type(mapping).__name__}"
+
 @abstract
 class XYGlyph(Glyph):
     ''' Base class of glyphs with `x` and `y` coordinate attributes.
@@ -75,6 +79,9 @@ class RThetaGlyph(Glyph):
     ''' Base class of glyphs with `radius` and `theta` coordinate attributes.
 
     '''
+
+    def coordinate_error(self, mapping: PlotMapping) -> str | None:
+        return None if isinstance(mapping, PolarMapping) else f"{type(self).__name__} requires PolarMapping"
 
 @abstract
 class RadialGlyph(XYGlyph):

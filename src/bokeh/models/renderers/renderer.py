@@ -29,7 +29,7 @@ from ...core.property.nullable import Nullable
 from ...core.property.override import Override
 from ...core.property.primitive import Bool, String
 from ...model import Model
-from ..coordinates import CoordinateMapping
+from ..coordinates import CoordinateMapping, PlotMapping
 from ..ui.ui_element import StyledElement
 
 #-----------------------------------------------------------------------------
@@ -139,6 +139,9 @@ class DataRenderer(Renderer):
     """ An abstract base class for data renderer types (e.g. ``GlyphRenderer``, ``GraphRenderer``).
 
     """
+
+    def coordinate_error(self, mapping: PlotMapping) -> str | None:
+        return None if mapping.is_separable else f"{type(self).__name__} is not supported by {type(mapping).__name__}"
 
     _level = Override(Renderer.level, default="glyph")
 

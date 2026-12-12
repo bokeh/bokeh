@@ -34,6 +34,7 @@ from bokeh.models import (
     OpenHead,
     Patch,
     PathPlacement,
+    PolarScatter,
     Scatter,
     ScatterMarking,
     Segment,
@@ -271,6 +272,35 @@ class TestGlyphRenderer_construct_color_bar:
             renderer.construct_color_bar()
 
 class TestGlyphRenderer_check_bad_column_name:
+
+    @pytest.mark.parametrize("glyph_type, data, missing", [
+        (Scatter, dict(x=[1]), "y"),
+        (Scatter, dict(y=[2]), "x"),
+        (PolarScatter, dict(radius=[1]), "theta"),
+        (PolarScatter, dict(theta=[90]), "radius"),
+    ])
+    def test_missing_default_coordinate_field(self, glyph_type, data, missing) -> None:
+        renderer = bmr.GlyphRenderer(data_source=ColumnDataSource(data=data), glyph=glyph_type())
+        issues = renderer._check_bad_column_name()
+        assert len(issues) == 1
+        assert issues[0].name == "BAD_COLUMN_NAME"
+        assert f"{missing}='{missing}'" in issues[0].extra
+
+    @pytest.mark.parametrize("glyph_type, data", [
+        (Scatter, dict(x=[1], y=[2])),
+        (PolarScatter, dict(radius=[1], theta=[90])),
+    ])
+    def test_default_coordinate_fields_present(self, glyph_type, data) -> None:
+        renderer = bmr.GlyphRenderer(data_source=ColumnDataSource(data=data), glyph=glyph_type())
+        assert renderer._check_bad_column_name() == []
+
+    def test_missing_default_coordinate_field_is_deferred_for_empty_source(self) -> None:
+        renderer = bmr.GlyphRenderer(data_source=ColumnDataSource(data=dict(radius=[])), glyph=PolarScatter())
+        assert renderer._check_bad_column_name() == []
+
+    def test_constant_coordinate_does_not_require_a_source_field(self) -> None:
+        renderer = bmr.GlyphRenderer(data_source=ColumnDataSource(data=dict(radius=[1])), glyph=PolarScatter(theta=90))
+        assert renderer._check_bad_column_name() == []
 
     def test_web_data_source(self) -> None:
         renderer = bmr.GlyphRenderer(data_source=WebDataSource())

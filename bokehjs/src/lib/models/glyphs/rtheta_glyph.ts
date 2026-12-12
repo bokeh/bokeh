@@ -2,6 +2,8 @@ import * as p from "core/properties"
 import {PositionedGlyphView} from "./positioned_glyph"
 import type {PositionedGlyphData} from "./positioned_glyph"
 import {Glyph} from "./glyph"
+import {require_polar_mapping} from "../coordinates/compatibility"
+import type {PlotMapping} from "../coordinates/plot_mapping"
 
 const rtheta_coordinate_props = ["radius", "theta"] as const
 
@@ -32,6 +34,10 @@ export interface RThetaGlyph extends RThetaGlyph.Attrs {}
 export abstract class RThetaGlyph extends Glyph {
   declare properties: RThetaGlyph.Props
   declare __view_type__: RThetaGlyphView
+
+  override coordinate_error(mapping: PlotMapping): string | null {
+    return require_polar_mapping(this, mapping)
+  }
 
   static {
     this.define<RThetaGlyph.Props>({

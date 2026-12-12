@@ -90,6 +90,7 @@ from .ranges import (
 )
 from .renderers import (
     CompositeRenderer,
+    DataRenderer,
     GlyphRenderer,
     Renderer,
     TileRenderer,
@@ -156,6 +157,34 @@ class Plot(LayoutDOM):
     coordinate_system: PlotMapping
 
     def _coordinates_error(self, coordinates: CoordinateMapping | None) -> str | None:
+        return None
+
+    def _iter_renderers(self) -> Generator[Renderer]:
+        pending = [*self.renderers, *self.center, *self.above, *self.below, *self.left, *self.right]
+        seen: set[Model] = set()
+        while pending:
+            renderer = pending.pop()
+            if renderer in seen:
+                continue
+            seen.add(renderer)
+            if isinstance(renderer, Renderer):
+                yield renderer
+            if isinstance(renderer, CompositeRenderer):
+                pending.extend(renderer.renderers)
+
+    def _renderer_coordinate_error(self, renderer: Renderer) -> str | None:
+        if (problem := self._coordinates_error(renderer.coordinates)) is not None:
+            return problem
+        if isinstance(renderer, DataRenderer):
+            mapping = renderer.coordinates.get_mapping(self.coordinate_system) if renderer.coordinates is not None else self.coordinate_system
+            return renderer.coordinate_error(mapping)
+        return None
+
+    @error(INVALID_PROPERTY_VALUE)
+    def _check_coordinate_renderers(self) -> str | None:
+        for renderer in self._iter_renderers():
+            if (problem := self._renderer_coordinate_error(renderer)) is not None:
+                return f"{problem}: {renderer} [{self}]"
         return None
 
     def apply_theme(self, property_values: dict[str, Any]) -> None:
@@ -400,9 +429,9 @@ class Plot(LayoutDOM):
         if not isinstance(glyph, Glyph):
             raise ValueError("'glyph' argument to add_glyph() must be Glyph subclass")
 
-        if (problem := self._coordinates_error(kwargs.get("coordinates"))) is not None:
-            raise ValueError(problem)
         g = GlyphRenderer(data_source=source, glyph=glyph, **kwargs)
+        if (problem := self._renderer_coordinate_error(g)) is not None:
+            raise ValueError(problem)
         self.renderers.append(g)
         return g
 
@@ -735,28 +764,8 @@ class PolarPlot(Plot):
     Bokeh property changes.
     """
 
-    def _iter_renderers(self) -> Generator[Renderer]:
-        pending = [*self.renderers, *self.center, *self.above, *self.below, *self.left, *self.right]
-        seen: set[Model] = set()
-        while pending:
-            renderer = pending.pop()
-            if renderer in seen:
-                continue
-            seen.add(renderer)
-            if isinstance(renderer, Renderer):
-                yield renderer
-            if isinstance(renderer, CompositeRenderer):
-                pending.extend(renderer.renderers)
-
     def _coordinates_error(self, coordinates: CoordinateMapping | None) -> str | None:
         return "Subplots and renderer-level coordinate systems require a Cartesian parent plot" if coordinates is not None else None
-
-    @error(INVALID_PROPERTY_VALUE)
-    def _check_coordinate_renderers(self) -> str | None:
-        for renderer in self._iter_renderers():
-            if (problem := self._coordinates_error(renderer.coordinates)) is not None:
-                return f"{problem}: {renderer} [{self}]"
-        return None
 
     @property
     def axis(self) -> PolarAxis:

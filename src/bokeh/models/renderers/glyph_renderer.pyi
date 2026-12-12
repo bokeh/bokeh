@@ -19,6 +19,7 @@ from ...core.enums import AngleReferenceType as AngleReference, AutoType as Auto
 from ...core.property.vectorization import Field
 from ..annotations import ArrowHead, ColorBar
 from ..axes import Axis
+from ..coordinates import PlotMapping
 from ..glyph import Glyph, SupportsPathMarking, XYGlyph
 from ..glyphs import Bezier, Geometry, LRTBGlyph, MultiLine, PolarScatter, Segment
 from ..graphics import Marking, PathPlacement
@@ -64,6 +65,8 @@ class _GlyphRendererInit[GlyphType: Glyph](_DataRendererInit, total=False):
 
 class GlyphRenderer[GlyphType: Glyph](DataRenderer):
     def __init__(self, **kwargs: Unpack[_GlyphRendererInit[GlyphType]]) -> None: ...
+
+    def coordinate_error(self, mapping: PlotMapping) -> str | None: ...
 
     data_source: IndexedDataSource = ...
     view: IndexedSubset = ...

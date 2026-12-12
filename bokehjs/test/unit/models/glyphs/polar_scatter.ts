@@ -45,6 +45,13 @@ describe("PolarScatter", () => {
     expect(Scatter.create().coordinate_error(polar)).to.be.equal("Scatter is not supported by PolarMapping")
   })
 
+  it("inherits the polar mapping rule in custom marker subclasses", () => {
+    class CustomPolarMarker extends PolarMarker {}
+    const marker = CustomPolarMarker.create()
+    expect(marker.coordinate_error(PolarMapping.create())).to.be.null
+    expect(marker.coordinate_error(CartesianMapping.create())).to.be.equal("CustomPolarMarker requires PolarMapping")
+  })
+
   it("maps categorical theta fields and selects the matching point", async () => {
     const source = ColumnDataSource.create({data: {distance: [5, 8], bearing: ["N", "E"]}})
     const glyph = PolarScatter.create({radius: {field: "distance"}, theta: {field: "bearing"}, size: 10})

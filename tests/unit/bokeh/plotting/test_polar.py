@@ -15,6 +15,7 @@ from bokeh.models import (
     AngularAxis,
     CategoricalTicker,
     CategoricalTickFormatter,
+    ColumnDataSource,
     FactorRange,
     GlyphRenderer,
     HoverTool,
@@ -96,6 +97,24 @@ def test_polar_scatter_and_serialization() -> None:
     assert restored_glyph.radius == field("radius")
     assert restored_glyph.theta == field("theta")
     assert not {"x", "y"} & set(restored_glyph.properties())
+
+
+@pytest.mark.parametrize("coordinates, missing", [
+    (dict(radius=[1, 2]), "theta"),
+    (dict(theta=[0, 90]), "radius"),
+])
+def test_polar_scatter_reports_missing_default_coordinate(coordinates, missing) -> None:
+    plot = polar_figure()
+    plot.scatter(**coordinates)
+    issues = check_integrity(plot.references()).error
+    assert any(issue.name == "BAD_COLUMN_NAME" and f"{missing}='{missing}'" in issue.extra for issue in issues)
+
+
+def test_polar_scatter_uses_default_coordinate_fields_from_source() -> None:
+    source = ColumnDataSource(data=dict(radius=[1, 2], theta=[0, 90]))
+    plot = polar_figure()
+    plot.scatter(radius="radius", source=source)
+    assert not check_integrity(plot.references()).error
 
 
 @pytest.mark.parametrize("name", ["segment", "line", "patch", "multi_line", "graph", "contour", "add_tile", "subplot"])
