@@ -5,6 +5,8 @@
 #-----------------------------------------------------------------------------
 from __future__ import annotations
 
+import datetime
+
 import numpy as np
 import pytest
 
@@ -47,6 +49,46 @@ def test_labels_round_trip() -> None:
     assert literal.rows == [1]
     assert literal.at == "top_right"
     assert literal.normal_offset == value(12)
+
+
+def test_explicit_coordinates_round_trip() -> None:
+    segments = figure().segment(x0=[0], y0=[0], x1=[1], y1=[1])
+    scalar = segments.add_labels(value("point"), x=2, y=3)
+    source = ColumnDataSource(dict(x=[2], y=[3], label=["point"]))
+    renderer = figure().scatter(x="x", y="y", source=source)
+    backed = renderer.add_labels("label", x=field("x"), y=field("y"))
+    doc = Document()
+    doc.add_root(segments)
+    doc.add_root(renderer)
+    restored_segments, restored_points = Document.from_json(doc.to_json()).roots
+    scalar, = restored_segments.attachments
+    backed, = restored_points.attachments
+    assert scalar.x == value(2)
+    assert scalar.y == value(3)
+    assert backed.x == field("x")
+    assert backed.y == field("y")
+
+
+@pytest.mark.parametrize("coordinates", [{"x": 1}, {"y": 2}])
+def test_explicit_coordinates_must_be_supplied_together(coordinates) -> None:
+    with pytest.raises(ValueError, match="x and y coordinates must be supplied together"):
+        AttachedLabels(**coordinates)
+
+
+@pytest.mark.parametrize(("coordinate", "expected"), [
+    (datetime.datetime(2016, 5, 11), 1462924800000.0),
+    (datetime.timedelta(days=3, seconds=54), 259254000.0),
+])
+def test_explicit_coordinate_specs_accept_datetime_and_timedelta(coordinate, expected) -> None:
+    labels = AttachedLabels(x=coordinate, y=coordinate)
+    assert labels.x == expected
+    assert labels.y == expected
+
+
+def test_explicit_coordinate_specs_accept_none() -> None:
+    labels = AttachedLabels(x=None, y=None)
+    assert labels.x is None
+    assert labels.y is None
 
 
 def test_unsupported_host_does_not_attach() -> None:

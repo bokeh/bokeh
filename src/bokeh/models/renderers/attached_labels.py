@@ -25,7 +25,7 @@ from ...core.property.exceptions import ValidationError
 from ...core.property.nullable import Nullable
 from ...core.property.numeric import NonNegative, Percent
 from ...core.property.override import Override
-from ...core.property.primitive import Bool, Float, Int
+from ...core.property.primitive import Bool, Float, Int, Null
 from ...core.property.vectorization import Value
 from ...core.property_aliases import SpatialUnits
 from ...core.property_mixins import TextProps
@@ -64,6 +64,13 @@ class TextOrientationSpec(NamedSpec):
         if isinstance(value, str) and not self.value_type.is_valid(value):
             raise ValidationError(f"unknown label orientation {value!r}. Use field({value!r}) for a source column")
         super().validate(value, detail)
+
+
+class NullNumberSpec(NumberSpec):
+    def __init__(self, default: Any = None, *, help: str | None = None) -> None:
+        super().__init__(default=default, help=help)
+        self.value_type = Nullable(Float)
+        self._type_params = [Null(), *self._type_params]
 
 
 class SignedOffsetSpec(NumberSpec):
@@ -119,6 +126,9 @@ class AttachedLabels(RowAttachment, TextProps):
     literal text. Empty or null entries are skipped.
     """)
 
+    x = NullNumberSpec(help="Explicit x-coordinate in data units, or a source field. Supply together with y.")
+    y = NullNumberSpec(help="Explicit y-coordinate in data units, or a source field. Supply together with x.")
+
     x_offset = SignedOffsetSpec(default=0, help="Horizontal offset in screen pixels or data units.")
     x_offset_units = SpatialUnits(default="screen")
 
@@ -146,3 +156,8 @@ class AttachedLabels(RowAttachment, TextProps):
     _text_font_size = Override(default="10pt")
     _text_align = Override(default="center")
     _text_baseline = Override(default="middle")
+
+    def __init__(self, **kwargs: Any) -> None:
+        if ("x" in kwargs) != ("y" in kwargs):
+            raise ValueError("AttachedLabels x and y coordinates must be supplied together.")
+        super().__init__(**kwargs)

@@ -6286,6 +6286,14 @@
       type: "value",
       value: null,
     },
+    x: {
+      type: "value",
+      value: null,
+    },
+    y: {
+      type: "value",
+      value: null,
+    },
     x_offset: {
       type: "value",
       value: 0,
