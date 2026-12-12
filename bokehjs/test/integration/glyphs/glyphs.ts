@@ -117,10 +117,12 @@ describe("Glyph models", () => {
   })
 
   it("should position Arc labels at explicit coordinates", async () => {
-    const source = ColumnDataSource.create({data: {
-      x: [2, 4], y: [4, 4], radius: [1, 1], start_angle: [0.2, 2.8], end_angle: [2.2, 5.2],
-      label: ["Upper label", "Lower label"], label_x: [7.5, 7.5], label_y: [8, 1],
-    }})
+    const source = ColumnDataSource.create({
+      data: {
+        x: [2, 4], y: [4, 4], radius: [1, 1], start_angle: [0.2, 2.8], end_angle: [2.2, 5.2],
+        label: ["Upper label", "Lower label"], label_x: [7.5, 7.5], label_y: [8, 1],
+      },
+    })
     const p = fig([300, 300], {x_range: [0, 10], y_range: [0, 10]})
     const arcs = p.arc({
       x: {field: "x"}, y: {field: "y"}, radius: {field: "radius"},

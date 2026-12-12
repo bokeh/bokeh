@@ -218,12 +218,16 @@ describe("Attached labels", () => {
   })
 
   it("places arc labels at explicit coordinates with path orientation", async () => {
-    const source = ColumnDataSource.create({data: {
-      x: [0, 1], y: [0, 0], radius: [1, 1.5], start: [0, 0], end: [PI/2, PI/2],
-      label: ["first", "second"], label_x: [2, 4], label_y: [3, 2],
-    }})
-    const plot = figure({width: 320, height: 280, x_range: [-2, 5], y_range: [-2, 5],
-      x_axis_type: null, y_axis_type: null})
+    const source = ColumnDataSource.create({
+      data: {
+        x: [0, 1], y: [0, 0], radius: [1, 1.5], start: [0, 0], end: [PI/2, PI/2],
+        label: ["first", "second"], label_x: [2, 4], label_y: [3, 2],
+      },
+    })
+    const plot = figure({
+      width: 320, height: 280, x_range: [-2, 5], y_range: [-2, 5],
+      x_axis_type: null, y_axis_type: null,
+    })
     const arcs = plot.arc({field: "x"}, {field: "y"}, {field: "radius"},
       {field: "start"}, {field: "end"}, {source})
     arcs.add_labels("label", {x: {field: "label_x"}, y: {field: "label_y"}, at: "middle", orientation: "path"})
@@ -234,11 +238,12 @@ describe("Attached labels", () => {
     const boxes = paint.thisValues as TextBox[]
     const glyph = view.owner.get_one(arcs).glyph as ArcView
     expect(boxes.map((box) => box.text)).to.be.equal(["first", "second"])
-    for (let i = 0; i < boxes.length; i++) {
-      expect(boxes[i].position.sx).to.be.equal(view.frame.x_scale.compute(source.get_array<number>("label_x")[i]))
-      expect(boxes[i].position.sy).to.be.equal(view.frame.y_scale.compute(source.get_array<number>("label_y")[i]))
+    for (let i = 0, n = boxes.length; i < n; i++) {
+      const box = boxes[i]
+      expect(box.position.sx).to.be.equal(view.frame.x_scale.compute(source.get_array<number>("label_x")[i]))
+      expect(box.position.sy).to.be.equal(view.frame.y_scale.compute(source.get_array<number>("label_y")[i]))
       const anchor = resolve_anchor(glyph, i, "middle")!
-      expect(boxes[i].angle).to.be.equal(upright_angle(anchor.angle!))
+      expect(box.angle).to.be.equal(upright_angle(anchor.angle!))
     }
   })
 
@@ -321,16 +326,22 @@ describe("Attached labels", () => {
   })
 
   it("places explicit coordinates per Line row and preserves source mapping", async () => {
-    const source = ColumnDataSource.create({data: {
-      x: [0, 1, 2, 3], y: [0, 1, 0, 1], label_x: [2, 3, 4, 5], label_y: [2, 3, 4, 5],
-      label: ["zero", "one", "two", "three"], fraction: [0.2, 0.4, 0.6, 0.8],
-    }})
+    const source = ColumnDataSource.create({
+      data: {
+        x: [0, 1, 2, 3], y: [0, 1, 0, 1], label_x: [2, 3, 4, 5], label_y: [2, 3, 4, 5],
+        label: ["zero", "one", "two", "three"], fraction: [0.2, 0.4, 0.6, 0.8],
+      },
+    })
     const filter = IndexFilter.create({indices: [1, 2, 3]})
-    const plot = figure({width: 320, height: 260, x_range: [-1, 7], y_range: [-1, 7],
-      x_axis_type: null, y_axis_type: null})
+    const plot = figure({
+      width: 320, height: 260, x_range: [-1, 7], y_range: [-1, 7],
+      x_axis_type: null, y_axis_type: null,
+    })
     const line = plot.line({field: "x"}, {field: "y"}, {source, view: IndexedSubset.create({filter})})
-    line.add_labels("label", {x: {field: "label_x"}, y: {field: "label_y"}, at: "middle", rows: [1, 3, 4],
-      orientation: "path"})
+    line.add_labels("label", {
+      x: {field: "label_x"}, y: {field: "label_y"}, at: "middle", rows: [1, 3, 4],
+      orientation: "path",
+    })
     using paint = restorable(sinon.stub(TextBox.prototype, "paint"))
     const {view} = await display(plot)
     const render = () => {
@@ -362,15 +373,21 @@ describe("Attached labels", () => {
   })
 
   it("uses per-row Line anchors with explicit coordinates and field at", async () => {
-    const source = ColumnDataSource.create({data: {
-      x: [0, 1, 2], y: [0, 1, 0], label_x: [3, 4, 5], label_y: [3, 4, 5],
-      label: ["a", "b", "c"], fraction: [0, 0.5, 1],
-    }})
-    const plot = figure({width: 320, height: 260, x_range: [-1, 6], y_range: [-1, 6],
-      x_axis_type: null, y_axis_type: null})
+    const source = ColumnDataSource.create({
+      data: {
+        x: [0, 1, 2], y: [0, 1, 0], label_x: [3, 4, 5], label_y: [3, 4, 5],
+        label: ["a", "b", "c"], fraction: [0, 0.5, 1],
+      },
+    })
+    const plot = figure({
+      width: 320, height: 260, x_range: [-1, 6], y_range: [-1, 6],
+      x_axis_type: null, y_axis_type: null,
+    })
     const line = plot.line({field: "x"}, {field: "y"}, {source})
-    line.add_labels("label", {x: {field: "label_x"}, y: {field: "label_y"}, at: {field: "fraction"},
-      orientation: "path"})
+    line.add_labels("label", {
+      x: {field: "label_x"}, y: {field: "label_y"}, at: {field: "fraction"},
+      orientation: "path",
+    })
     using paint = restorable(sinon.stub(TextBox.prototype, "paint"))
     const {view} = await display(plot)
     paint.resetHistory()
@@ -379,17 +396,21 @@ describe("Attached labels", () => {
     expect(boxes.map((box) => box.text)).to.be.equal(["a", "b", "c"])
     expect(boxes.map((box) => box.position.sx)).to.be.equal([3, 4, 5].map((x) => view.frame.x_scale.compute(x)))
     const glyph = view.owner.get_one(line).glyph
-    for (let i = 0; i < boxes.length; i++) {
+    for (let i = 0, n = boxes.length; i < n; i++) {
       expect(boxes[i].angle).to.be.equal(upright_angle(resolve_anchor(glyph, i, [0, 0.5, 1][i])!.angle!))
     }
   })
 
   it("applies offsets at explicit coordinates using host path normals", async () => {
-    const plot = figure({width: 360, height: 260, x_range: [0, 10], y_range: [0, 10],
-      x_axis_type: null, y_axis_type: null})
+    const plot = figure({
+      width: 360, height: 260, x_range: [0, 10], y_range: [0, 10],
+      x_axis_type: null, y_axis_type: null,
+    })
     const segments = plot.segment([1], [1], [5], [6])
-    segments.add_labels({value: "point"}, {x: 3, y: 4, at: 0.5, orientation: "path",
-      x_offset: {value: 1, units: "data"}, y_offset: -5, normal_offset: 4})
+    segments.add_labels({value: "point"}, {
+      x: 3, y: 4, at: 0.5, orientation: "path",
+      x_offset: {value: 1, units: "data"}, y_offset: -5, normal_offset: 4,
+    })
     using paint = restorable(sinon.stub(TextBox.prototype, "paint"))
     const {view} = await display(plot)
     view.export("png")
