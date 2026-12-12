@@ -38,8 +38,8 @@ export class ClickPanToolView extends PlotActionToolView<XYPlotView> {
 
     const bbox = frame.bbox.translate(x_offset, y_offset)
 
-    const xrs = update_ranges(frame.x_scales, bbox.x0, bbox.x1)
-    const yrs = update_ranges(frame.y_scales, bbox.y0, bbox.y1)
+    const xrs = update_ranges(frame.x_scales, bbox.x0, bbox.x1, x_offset != 0)
+    const yrs = update_ranges(frame.y_scales, bbox.y0, bbox.y1, y_offset != 0)
     this.plot_view.update_range({xrs, yrs}, {panning: true})
   }
 }

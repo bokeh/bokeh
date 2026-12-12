@@ -13,7 +13,9 @@ import type {Scale} from "../scales"
 
 const {abs, log, max, min} = Math
 
-export type RangeState = Map<Range, Interval>
+// Range.setv() consumes only the string keys of a proposal.
+export const log_pan = Symbol("log_pan")
+export type RangeState = Map<Range, Interval & {[log_pan]?: true}>
 
 export type RangeInfo = {
   xrs: RangeState
@@ -263,7 +265,7 @@ export class RangeManager {
       // Limit range interval first. Note that for scroll events,
       // the interval has already been limited for all ranges simultaneously
       if (!scrolling || maintain_focus) {
-        const weight = this._get_weight_to_constrain_interval(rng, range_info, panning)
+        const weight = this._get_weight_to_constrain_interval(rng, range_info, panning && !range_info[log_pan])
         if (weight < 1) {
           range_info.start = weight*range_info.start + (1 - weight)*rng.start
           range_info.end = weight*range_info.end + (1 - weight)*rng.end
