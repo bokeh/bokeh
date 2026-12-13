@@ -1,13 +1,15 @@
 import * as sinon from "sinon"
 
 import {expect, expect_not_null} from "#framework/assertions"
+import {actions} from "#framework/interactive"
 import {display, fig} from "#framework/layouts"
 import {restorable, spy_instance} from "#framework/util"
 
 import {assert} from "@bokehjs/core/util/assert"
 import type {CanvasLayer} from "@bokehjs/core/util/canvas"
+import {ndarray} from "@bokehjs/core/util/ndarray"
 import {TextBox} from "@bokehjs/core/graphics"
-import {ColumnDataSource, ContourRenderer, Geometry, GlyphRenderer, IndexedSubset, IndexFilter, MultiLine, PrintfTickFormatter} from "@bokehjs/models"
+import {ColumnDataSource, ContourRenderer, Geometry, GlyphRenderer, IndexedSubset, IndexFilter, MultiLine, PrintfTickFormatter, TapTool} from "@bokehjs/models"
 import type {OutputBackend} from "@bokehjs/core/enums"
 import {Range1d} from "@bokehjs/models/ranges/range1d"
 
@@ -168,6 +170,46 @@ describe("Contour labels", () => {
     const {sx, sy} = boxes[0].position
     expect(view.frame.bbox.contains(sx, sy)).to.be.true
     expect(round(sx)).to.be.equal(round(view.frame.x_scale.compute(505)))
+  })
+
+  it("draws and labels disconnected paths while selecting their shared level", async () => {
+    const {plot, contour, source, line} = contours()
+    const paths = [0, 4, 8].map((x) => ndarray([x, 6, x + 2, 6], {shape: [2, 2]}))
+    source.data = {
+      geometry: [
+        {type: "MultiLineString", coordinates: []},
+        {type: "MultiLineString", coordinates: paths},
+        {type: "MultiLineString", coordinates: []},
+      ],
+      levels: [-1, 0.5, 2],
+    }
+    plot.add_tools(TapTool.create({renderers: [line]}))
+    const {view} = await display(plot)
+    const renderer = view.owner.get_one(line)
+    const sy = view.frame.y_scale.compute(6)
+    const sx = (x: number) => view.frame.x_scale.compute(x)
+    const hit = (x: number) => renderer.hit_test({type: "point", sx: sx(x), sy})!.indices
+    const color = (x: number) => pixel(view.canvas_view.primary, sx(x), sy)
+    for (const x of [1, 5, 9]) {
+      expect(hit(x)).to.be.equal([1])
+      expect(color(x)).to.be.equal([255, 0, 0, 255])
+    }
+    for (const x of [3, 7]) {
+      expect(hit(x)).to.be.equal([])
+      expect(color(x)).to.be.equal([255, 255, 255, 255])
+    }
+    await actions(view).tap({x: 5, y: 6})
+    await view.ready
+    expect(source.selected.indices).to.be.equal([1])
+    for (const x of [1, 5, 9]) {
+      expect(color(x)).to.be.equal([255, 102, 102, 255])
+    }
+
+    contour.add_labels(null, {label_all_paths: true})
+    await view.ready
+    using paint = restorable(sinon.stub(TextBox.prototype, "paint"))
+    view.export("png")
+    expect((paint.thisValues as TextBox[]).map((box) => box.text)).to.be.equal(["0.5", "0.5", "0.5"])
   })
 
   it("labels visible paths separately and skips overlapping labels", async () => {

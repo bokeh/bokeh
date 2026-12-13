@@ -40,6 +40,16 @@ There is a colorbar on the right of the plot which is obtained using
 :meth:`~bokeh.models.ContourRenderer.construct_color_bar`. It automatically
 displays the same fill and line visual properties as the contour plot.
 
+The line renderer stores one ``MultiLineString`` per contour level. Each
+disconnected path has its own coordinate array. A level with no lines has
+an empty list of paths. To select a whole level by tapping any of its paths,
+target the line renderer explicitly::
+
+    from bokeh.models import TapTool
+
+    contours = p.contour(x, y, z, levels, line_color="black")
+    p.add_tools(TapTool(renderers=[contours.line_renderer]))
+
 Contour labels
 --------------
 

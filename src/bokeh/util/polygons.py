@@ -36,9 +36,12 @@ __all__ = (
 
 
 def multi_line_geometry(xs: ArrayLike, ys: ArrayLike) -> MultiLineString:
-    xs = np.asarray(xs)
-    ys = np.asarray(ys)
-    return multi_line_string([np.column_stack((xs, ys))] if len(xs) else [])
+    """Turn a contour level's NaN-separated coordinates into distinct paths."""
+    points = np.column_stack((xs, ys))
+    finite = np.isfinite(points).all(axis=1)
+    # Each transition starts or ends a finite run, even at the array boundaries.
+    bounds = np.flatnonzero(np.diff(finite, prepend=False, append=False))
+    return multi_line_string([points[start:end] for start, end in bounds.reshape(-1, 2)])
 
 
 def multi_polygon_geometry(

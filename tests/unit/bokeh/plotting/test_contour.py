@@ -396,18 +396,40 @@ def test_contour_rejects_custom_geometry_field(xyz_levels: XYZ_Levels) -> None:
     assert cr.line_renderer.data_source.data is original_line
 
 
-def test_contour_line_geometry_preserves_disconnected_path_breaks() -> None:
-    cr = from_contour(z=[[0, 1], [1, 2]], levels=[0, 1], line_color="black")
+def test_disconnected_contour_paths_roundtrip_in_one_level() -> None:
+    plot = figure()
+    cr = plot.contour(z=[[0, 1, 0, 1], [0, 1, 0, 1]], levels=[-1, 0.5, 2], line_color="black")
+    cr.add_labels(label_all_paths=True)
+    cr.line_renderer.data_source.selected.indices = [1]
+    doc = Document()
+    doc.add_root(plot)
+    restored = Document.from_json(doc.to_json()).get_model_by_id(cr.line_renderer.id)
+    assert restored.attachments[0].label_all_paths
+    assert list(restored.data_source.selected.indices) == [1]
+    data = restored.data_source.data
+    assert list(data["levels"]) == [-1, 0.5, 2]
+    below, middle, above = data["geometry"]
+    assert below["coordinates"] == above["coordinates"] == []
+    assert middle["type"] == "MultiLineString"
+    paths = middle["coordinates"]
+    assert len(paths) == 3
+    for path, x in zip(paths, [0.5, 1.5, 2.5], strict=True):
+        assert isinstance(path, np.ndarray)
+        assert np.array_equal(path[:, 0], [x, x])
+        assert sorted(path[:, 1]) == [0, 1]
+
+
+def test_contour_line_geometry_skips_empty_parts() -> None:
+    cr = from_contour(z=[[0, 1], [1, 2]], levels=[1, 2, 3], line_color="black")
     cr.set_data(ContourData(fill_data=None, line_data=LineData(
-        xs=[np.array([0, 1, np.nan, 2, 3]), np.array([1e308, 1e308])],
-        ys=[np.array([0, 1, np.nan, 2, 3]), np.array([1e308, 1e308])],
-        levels=[1, 2],
+        xs=[np.array([np.nan, 0, 1, np.nan, 0, 2, 3, np.nan]), np.array([1e308, 1e308]), np.array([np.nan])],
+        ys=[np.array([np.nan, 0, 1, 0, np.nan, 2, 3, np.nan]), np.array([1e308, 1e308]), np.array([np.nan])],
+        levels=[1, 2, 3],
     )))
-    geometry = cr.line_renderer.data_source.data["geometry"][0]
-    assert len(geometry["coordinates"]) == 1
-    assert isinstance(geometry["coordinates"][0], np.ndarray)
-    assert np.allclose(geometry["coordinates"][0], [(0, 0), (1, 1), (np.nan, np.nan), (2, 2), (3, 3)], equal_nan=True)
-    assert np.allclose(cr.line_renderer.data_source.data["geometry"][1]["coordinates"][0], [(1e308, 1e308), (1e308, 1e308)])
+    split, large, empty = cr.line_renderer.data_source.data["geometry"]
+    assert np.array_equal(split["coordinates"], [[(0, 0), (1, 1)], [(2, 2), (3, 3)]])
+    assert np.array_equal(large["coordinates"][0], [(1e308, 1e308), (1e308, 1e308)])
+    assert empty["coordinates"] == []
 
 
 def test_contour_set_data_requires_geometry_glyphs(xyz_levels: XYZ_Levels) -> None:
