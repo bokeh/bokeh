@@ -84,7 +84,7 @@ export default async function({cities, latency, log}, _obj, {term, options, sign
 """)
 
 auto_complete_input = AutocompleteInput(
-    title="Enter a city:",
+    prefix="City",
     completions=completions,
     min_characters=1,
     max_completions=20,
