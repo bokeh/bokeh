@@ -548,8 +548,9 @@ API changes
   instead of ``"starts_with"``, so completions match the typed text anywhere,
   not only at their start. Set ``search_strategy="starts_with"`` to keep the
   previous behavior.
-* Completions of :class:`~bokeh.models.AutocompleteInput` ignore diacritics by
-  default. Set ``ignore_diacritics=False`` to keep the previous behavior.
+* Completions of :class:`~bokeh.models.AutocompleteInput` ignore case and
+  diacritics by default. Set ``case_sensitive=True`` and
+  ``ignore_diacritics=False`` to keep the previous behavior.
 * Clearing :class:`~bokeh.models.AutocompleteInput` clears its ``value``, also
   with ``restrict=True``, and choosing a completion updates ``value_input`` as
   well.

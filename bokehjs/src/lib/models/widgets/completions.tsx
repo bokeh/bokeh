@@ -55,7 +55,7 @@ export const CompletionsCommon: p.DefineOf<CompletionsCommon.Props> = {
   completions: [ Or(List(Str), RefOf(CompletionsProvider), RefOf(CustomJS)), [] ],
   min_characters: [ NonNegative(Int), 2 ],
   max_completions: [ Nullable(Positive(Int)), null ],
-  case_sensitive: [ Bool, true ],
+  case_sensitive: [ Bool, false ],
   ignore_diacritics: [ Bool, true ],
   search_strategy: [ SearchStrategy, "includes" ],
   dropdown_button: [ Bool, false ],

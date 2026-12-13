@@ -19,11 +19,12 @@ match it as a regular expression (ab+), or include its letters in the same
 order, best matches first ([~]).
 
 .. bokeh-example-metadata::
-    :sampledata: world_cities
     :title: Data table completions
     :keywords: autocomplete, completions, data, table, editor, input, filter
     :apis: bokeh.models.AutocompleteInput, bokeh.models.BooleanFilter, bokeh.models.CheckboxEditor, bokeh.models.DataSourceCompletions,
         bokeh.models.DataTable, bokeh.models.IndexedSubset, bokeh.models.StringEditor, bokeh.models.TableColumn
+    :sampledata: world_cities
+    :gallery: A text input above a table of trips, suggesting Santa Fe, San Francisco, São Paulo, and Santiago for the typed text "sa".
 '''
 
 from bokeh.io import show
@@ -79,7 +80,6 @@ city_input = AutocompleteInput(
     placeholder="All cities",
     completions=DataSourceCompletions(source=source, column="city"),
     min_characters=1,
-    case_sensitive=False,
     search_buttons=True,
     width=300,
 )

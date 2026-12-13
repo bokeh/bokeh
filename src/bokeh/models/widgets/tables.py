@@ -508,15 +508,13 @@ class StringEditor(CellEditor, CompletionsCommon):
     ''' Basic string cell editor with auto-completion.
 
     Completions are offered only if ``completions`` isn't empty. Unlike
-    :class:`~bokeh.models.AutocompleteInput`, matching is case-insensitive by
-    default, completions are offered from the first typed character, and no
-    search buttons are shown, so that they don't take space from narrow cells.
+    :class:`~bokeh.models.AutocompleteInput`, completions are offered from the
+    first typed character, and no search buttons are shown, so that they don't
+    take space from narrow cells.
 
     '''
 
     _min_characters = Override(default=0)
-
-    _case_sensitive = Override(default=False)
 
     _dropdown_button = Override(default=True)
 

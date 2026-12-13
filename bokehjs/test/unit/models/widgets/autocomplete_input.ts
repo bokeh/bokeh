@@ -405,7 +405,7 @@ describe("AutocompleteInput", () => {
 
     it("should filter provided completions and ignore stale ones", async () => {
       const {calls, completions} = provider()
-      const obj = AutocompleteInput.create({completions, min_characters: 1})
+      const obj = AutocompleteInput.create({completions, min_characters: 1, case_sensitive: true})
       const {view} = await display(obj, [500, 300])
       const {type} = typing(view)
 
@@ -457,7 +457,7 @@ describe("AutocompleteInput", () => {
 
     it("should offer filtered completions as they are", async () => {
       const {calls, completions} = provider()
-      const obj = AutocompleteInput.create({completions, min_characters: 1, max_completions: 3})
+      const obj = AutocompleteInput.create({completions, min_characters: 1, max_completions: 3, case_sensitive: true})
       const {view} = await display(obj, [500, 300])
       const {type} = typing(view)
 

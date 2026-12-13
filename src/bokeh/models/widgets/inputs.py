@@ -164,7 +164,7 @@ class CompletionsCommon(HasProps):
     The number of characters a user must type before completions are presented.
     """)
 
-    case_sensitive = Bool(default=True, help="""
+    case_sensitive = Bool(default=False, help="""
     Enable or disable case sensitivity.
     """)
 

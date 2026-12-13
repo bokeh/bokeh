@@ -89,7 +89,6 @@ export class StringEditor extends CellEditor {
     this.define<StringEditor.Props>(CompletionsCommon)
     this.override<StringEditor.Props>({
       min_characters: 0,
-      case_sensitive: false,
       dropdown_button: true,
       search_buttons: [],
     })

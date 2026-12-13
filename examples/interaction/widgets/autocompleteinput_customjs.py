@@ -28,6 +28,7 @@ In a real application, the callback would fetch completions, e.g.:
     :keywords: autocomplete, completions, customjs, remote, text, input
     :apis: bokeh.models.AutocompleteInput, bokeh.models.CustomJS
     :sampledata: world_cities
+    :gallery: A text input with a "City" prefix, suggesting cities that contain the typed text "san".
 '''
 
 from bokeh.io import show
@@ -88,7 +89,6 @@ auto_complete_input = AutocompleteInput(
     completions=completions,
     min_characters=1,
     max_completions=20,
-    case_sensitive=False,
     width=300,
 )
 
