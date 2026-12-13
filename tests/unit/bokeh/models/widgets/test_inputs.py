@@ -15,7 +15,12 @@ from __future__ import annotations
 #-----------------------------------------------------------------------------
 import pytest
 
-from bokeh.models import CustomJS, StringEditor
+from bokeh.models import (
+    ColumnDataSource,
+    CustomJS,
+    DataSourceCompletions,
+    StringEditor,
+)
 
 # Module under test
 import bokeh.models.widgets.inputs as mwi # isort:skip
@@ -53,3 +58,9 @@ def test_completions_accepts_CustomJS(model_type: type[mwi.CompletionsCommon]) -
     assert model.completions is callback
     with pytest.raises(ValueError):
         model_type(completions=[1, 2, 3])
+
+@pytest.mark.parametrize("model_type", [mwi.AutocompleteInput, StringEditor])
+def test_completions_accepts_CompletionsProvider(model_type: type[mwi.CompletionsCommon]) -> None:
+    provider = DataSourceCompletions(source=ColumnDataSource(data=dict(city=["Kraków"])), column="city")
+    model = model_type(completions=provider)
+    assert model.completions is provider

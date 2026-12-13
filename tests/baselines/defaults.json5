@@ -8053,6 +8053,21 @@
     label: "Toggle",
     active: false,
   },
+  CompletionsProvider: {
+    __extends__: "Model",
+    filtered: null,
+  },
+  DataSourceCompletions: {
+    __extends__: "CompletionsProvider",
+    source: {
+      type: "symbol",
+      name: "unset",
+    },
+    column: {
+      type: "symbol",
+      name: "unset",
+    },
+  },
   AbstractGroup: {
     __extends__: "Widget",
     labels: [],

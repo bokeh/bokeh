@@ -17,6 +17,7 @@ import type {Infer} from "core/kinds"
 import {Bool, Int, List, NonNegative, Nullable, Or, Positive, Ref as RefOf, Str} from "core/kinds"
 import type * as p from "core/properties"
 import {CustomJS} from "../callbacks/customjs"
+import {CompletionsProvider} from "./completions_provider"
 import type {Model} from "../../model"
 
 import * as dropdown_css from "styles/dropdown.css"
@@ -39,7 +40,7 @@ export type SearchButton = Infer<typeof SearchButton>
  */
 export namespace CompletionsCommon {
   export type Props = {
-    completions: p.Property<string[] | CustomJS>
+    completions: p.Property<string[] | CompletionsProvider | CustomJS>
     min_characters: p.Property<number>
     max_completions: p.Property<number | null>
     case_sensitive: p.Property<boolean>
@@ -51,7 +52,7 @@ export namespace CompletionsCommon {
 }
 
 export const CompletionsCommon: p.DefineOf<CompletionsCommon.Props> = {
-  completions: [ Or(List(Str), RefOf(CustomJS)), [] ],
+  completions: [ Or(List(Str), RefOf(CompletionsProvider), RefOf(CustomJS)), [] ],
   min_characters: [ NonNegative(Int), 2 ],
   max_completions: [ Nullable(Positive(Int)), null ],
   case_sensitive: [ Bool, true ],
@@ -676,7 +677,7 @@ export type ProvidedCompletions = Iterable<string> | {completions: Iterable<stri
  * apply (see `ProvidedCompletions`). `signal` is aborted when completions are
  * no longer needed, e.g. because the text has changed since.
  */
-export type CompletionsProvider = (term: string, options: Required<FilterOptions>, signal: AbortSignal) =>
+export type ProvideCompletions = (term: string, options: Required<FilterOptions>, signal: AbortSignal) =>
   ProvidedCompletions | Promise<ProvidedCompletions>
 
 function is_provided_completions(obj: unknown): obj is ProvidedCompletions {
@@ -691,15 +692,29 @@ function is_provided_completions(obj: unknown): obj is ProvidedCompletions {
 }
 
 /**
- * Completions of a model, i.e. a fixed list, or a provider calling a `CustomJS`
- * callback with the model as `cb_obj` and `{term, options, signal}` as
- * `cb_data`, which returns an array of strings, or `{completions, filtered}`
- * (see `ProvidedCompletions`), or a promise of either.
+ * Completions of a model, i.e. a fixed list, or a function calling a
+ * `CompletionsProvider`, or a `CustomJS` callback with the model as `cb_obj`
+ * and `{term, options, signal}` as `cb_data`, which returns an array of
+ * strings, or `{completions, filtered}` (see `ProvidedCompletions`), or a
+ * promise of either.
  */
-export function completions_of(model: Model & {completions: string[] | CustomJS}): string[] | CompletionsProvider {
+export function completions_of(model: Model & {completions: string[] | CompletionsProvider | CustomJS}): string[] | ProvideCompletions {
   const {completions} = model
   if (isArray(completions)) {
     return completions
+  } else if (completions instanceof CompletionsProvider) {
+    const {filtered} = completions
+    // Whether completions are filtered can be overridden by the provider's model.
+    const override = (provided: ProvidedCompletions): ProvidedCompletions => {
+      if (filtered == null) {
+        return provided
+      }
+      return {completions: isIterable(provided) ? provided : provided.completions, filtered}
+    }
+    return (term, options, signal) => {
+      const provided = completions.provide(term, options, signal)
+      return provided instanceof Promise ? provided.then(override) : override(provided)
+    }
   } else {
     return async (term, options, signal) => {
       const result = await completions.execute(model, {term, options, signal})
@@ -719,7 +734,7 @@ export type ComboboxProps = InputAttributes & FilterOptions & {
    * All completions, or a provider of them, filtered by the text of the input.
    * A provider is called whenever completions are offered.
    */
-  completions: string[] | CompletionsProvider
+  completions: string[] | ProvideCompletions
   /** The number of characters to type before completions are offered. */
   min_characters?: number
   /**

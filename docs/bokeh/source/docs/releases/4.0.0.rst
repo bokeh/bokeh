@@ -139,11 +139,14 @@ New features
     ``SearchButton`` enum, or use ``True`` for all buttons). These options can
     also be switched with ``Alt+C``, ``Alt+D`` and ``Alt+S`` (``Alt+Shift+S``
     backwards).
-  - ``completions`` can be provided by a :class:`~bokeh.models.CustomJS`
-    callback, given the typed text, the options and an ``AbortSignal``, e.g.
-    to fetch completions from a remote source. Callbacks can return
-    completions already filtered, and slow callbacks are indicated with a
-    progress line along the input.
+  - ``completions`` can be provided by a
+    :class:`~bokeh.models.CompletionsProvider`, e.g.
+    :class:`~bokeh.models.DataSourceCompletions`, which offers the distinct
+    values of a column of a data source, or by a
+    :class:`~bokeh.models.CustomJS` callback, given the typed text, the
+    options and an ``AbortSignal``, e.g. to fetch completions from a remote
+    source. Providers can return completions already filtered, and slow
+    providers are indicated with a progress line along the input.
 * :class:`~bokeh.models.CustomJS` callbacks get ``utils`` in their context,
   with ``delay(ms, signal)``, which returns a promise resolved after ``ms``
   milliseconds, or rejected when ``signal`` is aborted.

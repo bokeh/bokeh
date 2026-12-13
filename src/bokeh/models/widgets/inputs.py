@@ -58,6 +58,7 @@ from ..callbacks import CustomJS
 from ..dom import HTML
 from ..formatters import TickFormatter
 from ..ui import Tooltip
+from .completions import CompletionsProvider
 from .widget import Widget
 
 #-----------------------------------------------------------------------------
@@ -119,8 +120,9 @@ class CompletionsCommon(HasProps):
 
     '''
 
-    completions = Either(List(String), Instance(CustomJS), default=[], help="""
+    completions = Either(List(String), Instance(CompletionsProvider), Instance(CustomJS), default=[], help="""
     A list of completion strings, which are offered to the user while typing,
+    or a provider of them, e.g. :class:`~bokeh.models.DataSourceCompletions`,
     or a ``CustomJS`` callback providing them, e.g. computed or fetched from a
     server.
 

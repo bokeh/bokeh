@@ -3,6 +3,9 @@ import {display} from "#framework/layouts"
 
 import {AutocompleteInput} from "@bokehjs/models/widgets"
 import {CustomJS} from "@bokehjs/models/callbacks"
+import {CompletionsProvider, DataSourceCompletions} from "@bokehjs/models/widgets"
+import type {ProvidedCompletions} from "@bokehjs/models/widgets/completions"
+import {ColumnDataSource} from "@bokehjs/models/sources/column_data_source"
 import {delay} from "@bokehjs/core/util/defer"
 import {ValueSubmit} from "@bokehjs/core/bokeh_events"
 
@@ -528,6 +531,107 @@ describe("AutocompleteInput", () => {
       await type("ap")
       await settled(view)
       expect(offered(view)).to.be.equal([])
+    })
+  })
+
+  describe("with completions provided by a CompletionsProvider", () => {
+    class TestCompletions extends CompletionsProvider {
+      provided: ProvidedCompletions = ["apple", "apricot", "banana"]
+      is_async: boolean = false
+      terms: string[] = []
+
+      provide(term: string): ProvidedCompletions | Promise<ProvidedCompletions> {
+        this.terms.push(term)
+        return this.is_async ? Promise.resolve(this.provided) : this.provided
+      }
+    }
+
+    async function settled(view: {ready: Promise<void>}): Promise<void> {
+      await new Promise((resolve) => setTimeout(resolve))
+      await view.ready
+    }
+
+    it("should filter provided completions by default", async () => {
+      const completions = TestCompletions.create()
+      const obj = AutocompleteInput.create({completions, min_characters: 1})
+      const {view} = await display(obj, [500, 300])
+      const {type} = typing(view)
+
+      await type("ap")
+      expect(completions.terms).to.be.equal(["ap"])
+      expect(offered(view)).to.be.equal(["apple", "apricot"])
+    })
+
+    it("should support asynchronous providers", async () => {
+      const completions = TestCompletions.create()
+      completions.is_async = true
+      const obj = AutocompleteInput.create({completions, min_characters: 1})
+      const {view} = await display(obj, [500, 300])
+      const {type} = typing(view)
+
+      await type("ap")
+      await settled(view)
+      expect(offered(view)).to.be.equal(["apple", "apricot"])
+    })
+
+    it("should support filtered=true", async () => {
+      for (const is_async of [false, true]) {
+        const completions = TestCompletions.create({filtered: true})
+        completions.is_async = is_async
+        const obj = AutocompleteInput.create({completions, min_characters: 1, max_completions: 2})
+        const {view} = await display(obj, [500, 300])
+        const {type} = typing(view)
+
+        await type("ap")
+        await settled(view)
+        expect(offered(view)).to.be.equal(["apple", "apricot"])
+        await type("ba")
+        await settled(view)
+        // taken as they are, though at most max_completions of them
+        expect(offered(view)).to.be.equal(["apple", "apricot"])
+        await type("an")
+        await settled(view)
+        expect(offered(view)).to.be.equal(["apple", "apricot"])
+      }
+    })
+
+    it("should support filtered=false", async () => {
+      const completions = TestCompletions.create({filtered: false})
+      completions.provided = {completions: ["apple", "apricot", "banana"], filtered: true}
+      const obj = AutocompleteInput.create({completions, min_characters: 1})
+      const {view} = await display(obj, [500, 300])
+      const {type} = typing(view)
+
+      await type("ban")
+      expect(offered(view)).to.be.equal(["banana"])
+    })
+
+    it("should respect filtered of provided completions with filtered=null", async () => {
+      const completions = TestCompletions.create()
+      completions.provided = {completions: ["apple", "banana"], filtered: true}
+      const obj = AutocompleteInput.create({completions, min_characters: 1})
+      const {view} = await display(obj, [500, 300])
+      const {type} = typing(view)
+
+      await type("ban")
+      expect(offered(view)).to.be.equal(["apple", "banana"])
+    })
+
+    it("should support DataSourceCompletions", async () => {
+      const source = ColumnDataSource.create({data: {city: ["Kraków", "Łódź", "Kraków", "Toruń"]}})
+      const completions = DataSourceCompletions.create({source, column: "city"})
+      const obj = AutocompleteInput.create({completions, min_characters: 1, case_sensitive: false})
+      const {view} = await display(obj, [500, 300])
+      const {type} = typing(view)
+
+      await type("o")
+      expect(offered(view)).to.be.equal(["Kraków", "Łódź", "Toruń"])
+      await type("kr")
+      expect(offered(view)).to.be.equal(["Kraków"])
+
+      source.stream({city: ["Kraśnik"]})
+      await type("kra")
+      expect(offered(view)).to.be.equal(["Kraków", "Kraśnik"])
     })
   })
 })
