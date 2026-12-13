@@ -14,10 +14,12 @@ import {Selection} from "../selections/selection"
 import type {MultiLineGL} from "./webgl/multi_line"
 
 import {
-  path_segments, trim_path, trace_path, paint_path_markings, hit_path_marking,
+  path_segments, trim_path, paint_line_path, paint_path_markings, hit_line_path,
   span_path_indices, path_marking_hits_span, path_marking_hits_rect,
 } from "./marked_path"
 import type {PathSegment} from "./marked_path"
+
+const {min} = Math
 
 export interface MultiLineView extends MultiLine.Data {}
 
@@ -76,23 +78,8 @@ export class MultiLineView extends GlyphView {
     const {sxs, sys} = {...this, ...data}
 
     for (const i of indices) {
-      const sx = sxs.get(i)
-      const sy = sys.get(i)
-
-      const segments = path_segments(sx, sy)
-      if (segments.length != 0) {
-        const {start, end} = this._path_marking_insets(i)
-        const visible = trim_path(segments, start, end)
-
-        if (this.visuals.line.doit) {
-          ctx.beginPath()
-          trace_path(ctx, visible)
-          this.visuals.line.set_vectorize(ctx, i)
-          ctx.stroke()
-        }
-
-        paint_path_markings(ctx, this.path_markings.values(), i, segments)
-      }
+      const segments = path_segments(sxs.get(i), sys.get(i))
+      paint_line_path(ctx, this.visuals.line, i, segments, this.path_markings.values(), this._path_marking_insets(i))
     }
   }
 
@@ -111,38 +98,12 @@ export class MultiLineView extends GlyphView {
 
     const hits: Map<number, number[]> = new Map()
     for (let i = 0, end = this.sxs.length; i < end; i++) {
-      const threshold = path_hit_threshold(this.line_width.get(i), hit_dilation)
-
-      const sxsi = this.sxs.get(i)
-      const sysi = this.sys.get(i)
-      const segments = path_segments(sxsi, sysi)
-      if (segments.length == 0) {
-        continue
-      }
-
-      const {start, end} = this._path_marking_insets(i)
-      const visible = trim_path(segments, start, end)
-
-      let points: number[] | null = null
-      for (const segment of visible) {
-        const p0 = {x: segment.sx0, y: segment.sy0}
-        const p1 = {x: segment.sx1, y: segment.sy1}
-        const dist = hittest.dist_to_segment(point, p0, p1)
-        if (dist < threshold && dist < shortest) {
-          shortest = dist
-          points = [segment.index]
-        }
-      }
-
-      for (const path_marking of this.path_markings.values()) {
-        const index = hit_path_marking(point, path_marking, i, segments, hit_dilation)
-        if (index != null) {
-          shortest = 0
-          points = [index]
-        }
-      }
-      if (points != null) {
-        hits.set(i, points)
+      const threshold = min(shortest, path_hit_threshold(this.line_width.get(i), hit_dilation))
+      const hit = hit_line_path(point, i, this.screen_path(i), threshold, hit_dilation,
+        this.path_markings.values(), this._path_marking_insets(i))
+      if (hit != null) {
+        shortest = hit.distance
+        hits.set(i, [hit.index])
       }
     }
 

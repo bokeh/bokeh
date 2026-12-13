@@ -40,6 +40,7 @@ from ..core.enums import (
 )
 from ..models.dom import Template
 from ..models.glyphs import (
+    Geometry,
     HArea,
     HBar,
     HexTile,
@@ -150,7 +151,7 @@ class figure(XYPlot, GlyphAPI):
         z: npt.ArrayLike | np.ma.MaskedArray[Any, Any] | None = None,
         levels: npt.ArrayLike | None = None,
         **visuals: Any,
-    ) -> ContourRenderer: ...
+    ) -> ContourRenderer[Geometry]: ...
 
     def borders(
         self,

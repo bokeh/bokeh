@@ -3703,6 +3703,7 @@
       "LineGlyph",
       "FillGlyph",
       "HatchGlyph",
+      "SupportsPathMarking",
     ],
     geometry: {
       type: "value",

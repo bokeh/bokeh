@@ -65,6 +65,7 @@ if TYPE_CHECKING:
     from numpy.typing import ArrayLike
 
     from ..models.glyphs import (
+        Geometry,
         HArea,
         HBar,
         Line,
@@ -687,7 +688,7 @@ class figure(XYPlot, GlyphAPI):
         z: ArrayLike | np.ma.MaskedArray | None = None,
         levels: ArrayLike | None = None,
         **visuals,
-    ) -> ContourRenderer:
+    ) -> ContourRenderer[Geometry]:
         ''' Creates a contour plot of filled polygons and/or contour lines.
 
         Filled contour polygons are calculated if ``fill_color`` is set,

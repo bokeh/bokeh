@@ -13,16 +13,14 @@ New features
   document. This also works for plots displayed with ``show(plot)``.
 * Added :class:`~bokeh.models.Geometry` and
   :func:`~bokeh.plotting.figure.geometry` for point, line, polygon and mixed
-  collection features with one styling and selection row per feature.
-  Use it with ``add_glyph()`` and an explicit geometry field.
-* Added ``hit_dilation`` to supported stroked glyphs, including ``Arc``, for
-  expanding point hits by a screen-pixel radius. The default is ``3`` for
-  stroked glyphs and ``0`` for markers and circles. Rendering and region
-  selection are unchanged.
   collection features. Multipart geometries share one styling and selection
   row, while members of a literal ``GeometryCollection`` are separate rows.
   Use ``add_glyph()`` with an explicit geometry field or ``figure.geometry()``
   with a field or literal geometry.
+* Added ``hit_dilation`` to supported stroked glyphs, including ``Arc``, for
+  expanding point hits by a screen-pixel radius. The default is ``3`` for
+  stroked glyphs and ``0`` for markers and circles. Rendering and region
+  selection are unchanged.
 * Added explicit immediate delivery and configurable throttling, debouncing,
   and committed-only delivery to ``Model.on_change()`` and
   ``Model.js_on_change()`` callbacks.
@@ -326,7 +324,6 @@ API changes
 * Point hits on supported stroked glyphs now extend ``3`` screen pixels beyond
   the stroke by default. Previously, thin strokes used a minimum point-hit
   radius of ``2`` pixels. Existing hover and tap targets may therefore grow.
-* Filled contours and Cartopy polygon helpers now render with
 * Contour lines, filled contours, and Cartopy polygon helpers now render with
   :class:`~bokeh.models.Geometry`. Existing ``MultiPolygons``, ``Patch`` and
   ``Patches`` APIs remain available. When opting into ``figure.geometry()``,
@@ -339,9 +336,10 @@ API changes
   The line glyph is ``Geometry(geometry_types=["line"])``. Contour labels and
   ``ContourRenderer.set_data`` require ``Geometry`` glyphs bound to the
   ``geometry`` field.
-  The new ``add_path_marking()``, ``add_arrowheads()`` and
-  ``GlyphRenderer.add_labels()`` helpers do not apply to contour line renderers.
-  Use ``ContourRenderer.add_labels()`` for contour labels.
+  Line features, including contour lines, support ``add_path_marking()``,
+  ``add_arrowheads()``, ``add_labels()`` and ``add_axis_labels()`` on the glyph
+  renderer. Use ``ContourRenderer.add_labels()`` for automatic contour labels
+  and inline gaps.
 
 * Selection indices now use ascending order with duplicates removed. This
   applies to ``indices``, ``line_indices``, and the index lists in

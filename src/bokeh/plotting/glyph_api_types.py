@@ -64,6 +64,7 @@ if TYPE_CHECKING:
     from ..models.annotations import Legend
     from ..models.callbacks import CustomJS
     from ..models.coordinates import CoordinateMapping
+    from ..models.graphics import PathPlacement
     from ..models.sources import DataDictLike, IndexedDataSource, IndexedSubset
     from ..models.textures import Texture
 
@@ -401,6 +402,7 @@ class EllipseArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total=False
 
 class GeometryArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total=False):
     geometry_types: Sequence[GeometryFamily]
+    path_markings: list[PathPlacement]
     size: SizeArg
     angle: AngleArg
     angle_units: AngleUnits

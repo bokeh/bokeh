@@ -545,7 +545,7 @@ class Ellipse(XYGlyph, LineGlyph, FillGlyph, HatchGlyph):
     The {prop} values for the ellipses.
     """)
 
-class Geometry(Glyph, LineGlyph, FillGlyph, HatchGlyph):
+class Geometry(Glyph, LineGlyph, FillGlyph, HatchGlyph, SupportsPathMarking):
     ''' Render geometry features with one styling and selection row per feature.
 
     Point and MultiPoint values use markers. LineString and MultiLineString
@@ -553,6 +553,11 @@ class Geometry(Glyph, LineGlyph, FillGlyph, HatchGlyph):
     paths. Polygon and MultiPolygon values retain their exterior
     rings, holes, and separate parts. A GeometryCollection stored in one source
     row shares that row's styling, hover attributes, and selection identity.
+
+    Path markings, arrowheads, attached labels and axis labels follow only
+    line members. Positions are measured along each feature's combined
+    screen-space line length, excluding gaps between parts. Features with
+    no visible line segments have no attachment anchors.
 
     Polygon fills and point hits use the even-odd rule across rings, regardless
     of winding. Overlapping holes fill again. Box and lasso selection test finite

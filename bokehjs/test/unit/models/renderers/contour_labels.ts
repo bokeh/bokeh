@@ -9,7 +9,7 @@ import {assert} from "@bokehjs/core/util/assert"
 import type {CanvasLayer} from "@bokehjs/core/util/canvas"
 import {ndarray} from "@bokehjs/core/util/ndarray"
 import {TextBox} from "@bokehjs/core/graphics"
-import {ColumnDataSource, ContourRenderer, Geometry, GlyphRenderer, IndexedSubset, IndexFilter, MultiLine, PrintfTickFormatter, TapTool} from "@bokehjs/models"
+import {ColumnDataSource, ContourRenderer, Geometry, GlyphRenderer, IndexedSubset, IndexFilter, MultiLine, PrintfTickFormatter, ScatterMarking, TapTool} from "@bokehjs/models"
 import type {OutputBackend} from "@bokehjs/core/enums"
 import {Range1d} from "@bokehjs/models/ranges/range1d"
 
@@ -55,11 +55,28 @@ function contours(output_backend: OutputBackend = "canvas") {
 }
 
 describe("Contour labels", () => {
+  it("keeps line renderer attachments alongside automatic contour labels", async () => {
+    const {plot, contour} = contours()
+    const line = contour.line_renderer
+    const dot = line.add_path_marking(ScatterMarking.create({size: 12, fill_color: "blue"}), {at: 0.25})
+    const arrow = line.add_arrowheads()
+    const text = line.add_labels("names", {at: 0.75, y_offset: 12})
+    const axis = line.add_axis_labels({side: "right", at: "end", template: "@names"})
+    const levels = contour.add_labels(null, {positions: [0.5], inline_gap: true})
+    expect(line.glyph.path_markings).to.be.equal([dot, arrow])
+    expect(line.attachments).to.be.equal([text, axis, levels])
+    const {view} = await display(plot)
+    const {x_scale, y_scale} = view.frame
+    const layer = view.export("png")
+    expect(pixel(layer, x_scale.compute(7.5), y_scale.compute(2))).to.be.equal([0, 0, 255, 255])
+    expect(pixel(layer, x_scale.compute(5), y_scale.compute(2))).to.be.equal([255, 255, 255, 255])
+  })
+
   it("rejects a non-Geometry line glyph before attaching labels", () => {
     const {contour, line} = contours()
     const unsupported = GlyphRenderer.create({glyph: MultiLine.create(), data_source: line.data_source})
-    contour.line_renderer = unsupported
-    expect(() => contour.add_labels()).to.throw(Error, /requires a Geometry glyph/)
+    const custom = ContourRenderer.create({line_renderer: unsupported, fill_renderer: contour.fill_renderer, levels: contour.levels})
+    expect(() => custom.add_labels()).to.throw(Error, /requires a Geometry glyph/)
     expect(unsupported.attachments).to.be.equal([])
   })
 

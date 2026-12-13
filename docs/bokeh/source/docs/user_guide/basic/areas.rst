@@ -271,6 +271,29 @@ retain their original feature row and selection index. An empty list hides
 all geometry. Change ``renderer.glyph.geometry_types`` to update the filter.
 Use ``IndexedSubset`` to filter feature rows independently.
 
+.. _ug_basic_areas_geometry_lines:
+
+Marking and labeling lines
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The renderer returned by ``figure.geometry()`` supports arrowheads, path
+markings, text labels and axis labels on lines.
+
+.. code-block:: python
+
+    from bokeh.geometry import multi_line_string
+
+    route = multi_line_string([[[1, 1], [3, 2]], [[5, 2], [7, 3]]])
+    routes = p.geometry([route], line_width=3)
+    routes.add_arrowheads(at="end")
+    routes.add_axis_labels(at="end", side="right")
+
+Each feature gets one set of placements. A ``MultiLineString`` gets one
+arrowhead at the end of its last path. Fractions measure the combined
+length of the lines on screen, excluding gaps. In a mixed collection,
+only line members contribute. Points, polygon rings and features without
+line segments receive no markings or labels.
+
 Strips
 ~~~~~~
 

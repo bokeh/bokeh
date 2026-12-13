@@ -20,7 +20,13 @@ import pytest
 
 from bokeh.core.properties import value
 from bokeh.document import Document
-from bokeh.models import ContourLabels, PrintfTickFormatter
+from bokeh.models import (
+    ContourLabels,
+    Geometry,
+    GlyphRenderer,
+    PrintfTickFormatter,
+    ScatterMarking,
+)
 from bokeh.plotting import figure
 from bokeh.plotting.contour import (
     ContourData,
@@ -113,6 +119,28 @@ class Test_contour_data:
             contour_data(levels=[1])
 
 class Test_contour_labels:
+    def test_line_attachments(self, xyz_levels: XYZ_Levels) -> None:
+        plot = figure()
+        contours = plot.contour(*xyz_levels, line_color="black")
+        line = contours.line_renderer
+        dot = line.add_path_marking(ScatterMarking(), at=0.25)
+        head = line.add_arrowheads()
+        label = line.add_labels("levels", at=0.6)
+        axis = line.add_axis_labels(at="end", side="right")
+        gap = contours.add_labels(inline_gap=True)
+
+        doc = Document()
+        doc.add_root(plot)
+        restored = Document.from_json(doc.to_json())
+        renderer = restored.get_model_by_id(line.id)
+        assert isinstance(renderer, GlyphRenderer)
+        assert isinstance(renderer.glyph, Geometry)
+        assert renderer.glyph.geometry_types == ["line"]
+        assert [item.id for item in renderer.glyph.path_markings] == [dot.id, head.id]
+        assert [item.id for item in renderer.attachments] == [label.id, axis.id, gap.id]
+        assert contours.fill_renderer.glyph.path_markings == []
+        assert contours.fill_renderer.attachments == []
+
     def test_roundtrip(self, xyz_levels: XYZ_Levels) -> None:
         x, y, z, levels = xyz_levels
         plot = figure()
@@ -373,8 +401,6 @@ def xyz_levels() -> XYZ_Levels:
 
 
 def test_contour_rejects_custom_geometry_field(xyz_levels: XYZ_Levels) -> None:
-    from bokeh.models import Geometry
-
     x, y, z, levels = xyz_levels
     cr = from_contour(x, y, z, levels, fill_color="red", line_color="black")
     data = contour_data(x, y, z, levels)

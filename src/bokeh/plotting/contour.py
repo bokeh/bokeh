@@ -150,7 +150,7 @@ def from_contour(
     z: ArrayLike | np.ma.MaskedArray | None = None,
     levels: ArrayLike | None = None,
     **visuals: Any,  # This is union of LineProps, FillProps and HatchProps
-) -> ContourRenderer:
+) -> ContourRenderer[Geometry]:
     ''' Creates a :class:`bokeh.models.ContourRenderer` containing filled
     polygons and/or contour lines.
 

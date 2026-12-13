@@ -50,6 +50,23 @@ target the line renderer explicitly::
     contours = p.contour(x, y, z, levels, line_color="black")
     p.add_tools(TapTool(renderers=[contours.line_renderer]))
 
+For explicit placements, use the same renderer helpers as for other
+:ref:`Geometry lines <ug_basic_areas_geometry_lines>`. This example marks the
+quarter point, labels the midpoint and shows the endpoint of each level.
+
+.. code-block:: python
+
+    from bokeh.models import ScatterMarking
+
+    lines = contours.line_renderer
+    lines.add_path_marking(ScatterMarking(size=10), at=0.25)
+    lines.add_labels("levels", at=0.5, y_offset=12)
+    lines.add_arrowheads(at="end")
+    lines.add_axis_labels(at="end", side="right")
+
+Each position is measured across the paths of a single level. Empty
+levels are skipped.
+
 Contour labels
 --------------
 

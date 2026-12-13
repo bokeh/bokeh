@@ -1,13 +1,14 @@
 import type {Arrayable} from "core/types"
 import type {RectGeometry, SpanDirection} from "core/geometry"
 import type {Context2d} from "core/util/canvas"
+import type {LineVector} from "core/visuals"
 import * as hittest from "core/hittest"
 import {atan2} from "core/util/math"
 import type {PathPlacementView} from "../graphics/path_placement"
 import type {MarkingGeometry} from "../graphics/marking"
 import {isNumber} from "core/util/types"
 
-const {cos, hypot, max, min, PI, sin} = Math
+const {cos, hypot, max, min, PI, sin, sqrt} = Math
 
 export type PathSegment = {
   index: number
@@ -240,6 +241,22 @@ export function marking_intersects_rect(marking: MarkingGeometry, geometry: Rect
   return false
 }
 
+/** Trim and place markings over the whole path, even when painting a subset of its parts. */
+export function paint_line_path(ctx: Context2d, line: LineVector, i: number, segments: PathSegment[],
+    markings: Iterable<PathPlacementView>, insets: {start: number, end: number}, visible?: (segment: {index: number}) => boolean): void {
+  if (segments.length == 0) {
+    return
+  }
+  if (line.doit) {
+    const shaft = trim_path(segments, insets.start, insets.end)
+    ctx.beginPath()
+    trace_path(ctx, visible == null ? shaft : shaft.filter(visible))
+    line.set_vectorize(ctx, i)
+    ctx.stroke()
+  }
+  paint_path_markings(ctx, markings, i, segments, visible)
+}
+
 export function paint_path_markings(ctx: Context2d, path_markings: Iterable<PathPlacementView>, i: number, segments: PathSegment[],
     visible: (positioned: PositionedPathMarking) => boolean = () => true): void {
   if (segments.length == 0) {
@@ -273,6 +290,28 @@ export function hit_path_marking(point: ScreenPoint, path_marking: PathPlacement
     }
   }
   return null
+}
+
+/** Return the closest visible segment and its hover anchor, including hits on a marking. */
+export function hit_line_path(point: ScreenPoint, i: number, segments: PathSegment[], threshold: number, hit_dilation: number,
+    markings: Iterable<PathPlacementView>, insets: {start: number, end: number}): {index: number, distance: number, anchor: ScreenPoint} | null {
+  let hit = null
+  for (const {index, sx0, sy0, sx1, sy1} of trim_path(segments, insets.start, insets.end)) {
+    const anchor = hittest.closest_point_on_segment(point, {x: sx0, y: sy0}, {x: sx1, y: sy1})
+    const distance = sqrt(hittest.dist_2_pts(point, anchor))
+    if (distance < threshold) {
+      threshold = distance
+      hit = {index, distance, anchor}
+    }
+  }
+  // Markings paint over the shaft, with the last matching marking on top.
+  for (const marking of markings) {
+    const index = hit_path_marking(point, marking, i, segments, hit_dilation)
+    if (index != null) {
+      hit = {index, distance: 0, anchor: point}
+    }
+  }
+  return hit
 }
 
 // Hit testing of a marking already positioned on a path, so that glyphs that

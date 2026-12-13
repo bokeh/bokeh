@@ -5,6 +5,7 @@ import {GlyphRenderer} from "./glyph_renderer"
 import {Geometry as GeometryGlyph} from "../glyphs/geometry"
 import type {GlyphView} from "../glyphs/glyph"
 import type * as p from "core/properties"
+import type {HasPropsClass, ModelAttrs} from "core/has_props"
 import type {ChildView} from "core/build_views"
 import {build_view} from "core/build_views"
 import type {SelectionManager} from "core/selection_manager"
@@ -74,6 +75,13 @@ export interface ContourRenderer extends ContourRenderer.Attrs {}
 export class ContourRenderer extends DataRenderer {
   declare properties: ContourRenderer.Props
   declare __view_type__: ContourRendererView
+
+  // Preserve the line glyph's attachment capabilities through the composite renderer.
+  declare static create: {
+    <Renderer extends ContourRenderer, Lines extends GlyphRenderer>(
+      this: HasPropsClass<Renderer>, attrs: ModelAttrs<Renderer> & {line_renderer: Lines},
+    ): Renderer & {line_renderer: Lines}
+  } & typeof DataRenderer.create
 
   static {
     this.prototype.default_view = ContourRendererView

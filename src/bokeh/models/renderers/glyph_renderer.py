@@ -50,6 +50,7 @@ from ..glyph import ConnectedXYGlyph, Glyph, SupportsPathMarking, XYGlyph
 from ..glyphs import (
     AnnularWedge,
     Bezier,
+    Geometry,
     HBar,
     Line,
     LRTBGlyph,
@@ -329,7 +330,7 @@ class GlyphRenderer(DataRenderer):
     def _validate_attachment_anchor(self, operation: str, at: Any) -> None:
         glyph = self.glyph
         glyph_name = type(glyph).__name__
-        if not isinstance(glyph, (LRTBGlyph, XYGlyph, MultiLine, Segment, Bezier)):
+        if not isinstance(glyph, (LRTBGlyph, XYGlyph, MultiLine, Segment, Bezier, Geometry)):
             raise ValueError(f"{operation}() does not support {glyph_name}.")
 
         allowed: tuple[str, ...] = ("auto", "middle", *Anchor) if isinstance(glyph, LRTBGlyph) else (
