@@ -285,6 +285,17 @@ def test_literal_visual_columns_preserve_geojson_attributes() -> None:
     assert feature["properties"]["size"] == 5
 
 
+def test_literal_visual_inherits_resolved_field_unless_overridden() -> None:
+    feature = dict(type="Feature", geometry=dict(type="Point", coordinates=[1, 2]), properties=dict(fill_color="orange"))
+    renderer = figure().geometry(feature, fill_color=["red"], selection_fill_color=["green"], hover_alpha=0.6)
+    source = renderer.data_source
+    assert source.data == dict(fill_color=["orange"], fill_color__1=["red"], selection_fill_color=["green"])
+    source.data = dict(source.data, fill_color__1=["blue"])
+    for glyph in (renderer.glyph, renderer.nonselection_glyph, renderer.hover_glyph, renderer.muted_glyph):
+        assert source.data[glyph.fill_color] == ["blue"]
+    assert source.data[renderer.selection_glyph.fill_color] == ["green"]
+
+
 def test_literal_visual_reuses_the_same_attribute_array() -> None:
     sizes = [10]
     record = dict(geometries=[dict(type="Point", coordinates=[1, 2])], data=dict(size=sizes))

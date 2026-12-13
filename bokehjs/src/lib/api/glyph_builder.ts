@@ -287,14 +287,16 @@ export abstract class GlyphBuilder {
     const coordinates = attrs.coordinates
     delete attrs.coordinates
 
-    const glyph_ca  = this._pop_visuals(cls, attrs)
+    const data_dict = dict(data)
+    const glyph_ca = this._pop_visuals(cls, attrs)
+    // Inherit resolved fields even when a source attribute already owns the visual name.
+    this._fixup_values(cls, data_dict, glyph_ca)
+
     const nglyph_ca = this._pop_visuals(cls, attrs, "nonselection_", glyph_ca, {alpha: 0.1})
     const sglyph_ca = this._pop_visuals(cls, attrs, "selection_", glyph_ca)
     const hglyph_ca = this._pop_visuals(cls, attrs, "hover_", glyph_ca)
     const mglyph_ca = this._pop_visuals(cls, attrs, "muted_", glyph_ca, {alpha: 0.2})
 
-    const data_dict = dict(data)
-    this._fixup_values(cls, data_dict,  glyph_ca)
     this._fixup_values(cls, data_dict, nglyph_ca)
     this._fixup_values(cls, data_dict, sglyph_ca)
     this._fixup_values(cls, data_dict, hglyph_ca)

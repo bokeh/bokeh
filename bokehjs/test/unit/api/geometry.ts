@@ -1,4 +1,6 @@
 import {isField} from "@bokehjs/core/vectorization"
+import {keys, to_object} from "@bokehjs/core/util/object"
+import {Document} from "@bokehjs/document/document"
 import {expect} from "#framework/assertions"
 import {spy} from "sinon"
 import type {Feature, GeometryCollection, Polygon} from "geojson"
@@ -87,6 +89,35 @@ describe("Geometry plotting API", () => {
     }
     expect(renderer.data_source.get_field(hover_color.field)).to.be.equal(["red"])
   })
+
+  for (const override of [false, true]) {
+    it(`shares inherited color fields across states with selection override=${override}`, () => {
+      const feature: Feature = {
+        type: "Feature", geometry: {type: "Point", coordinates: [1, 2]}, properties: {fill_color: "orange"},
+      }
+      const selection = override ? {selection_fill_color: ["green"]} : {}
+      const renderer = fig([300, 300]).geometry(feature, {fill_color: ["red"], ...selection})
+      const source = renderer.data_source
+      expect(keys(source.data).length).to.be.equal(override ? 3 : 2)
+      expect(source.get_field("fill_color__1")).to.be.equal(["red"])
+      source.data = {...to_object(source.data), fill_color__1: ["blue"]}
+
+      const doc = new Document()
+      doc.add_root(renderer)
+      const restored = Document.from_json(doc.to_json()).roots()[0] as typeof renderer
+      for (const r of [renderer, restored]) {
+        expect(r.data_source.get_field("fill_color")).to.be.equal(["orange"])
+        for (const glyph of [r.glyph, r.selection_glyph, r.nonselection_glyph, r.hover_glyph, r.muted_glyph]) {
+          const color = (glyph as Geometry).fill_color
+          if (!isField(color)) {
+            throw new Error("expected a field for the literal colors")
+          }
+          const selected = override && glyph == r.selection_glyph
+          expect(r.data_source.get_field(color.field)).to.be.equal([selected ? "green" : "blue"])
+        }
+      }
+    })
+  }
 
   it("validates ordinary glyph API arguments", () => {
     const plot = fig([300, 300])
