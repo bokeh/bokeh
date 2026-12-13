@@ -81,29 +81,18 @@ throttling and styling, see :ref:`ug_interaction_sliders`.
 AutocompleteInput
 ~~~~~~~~~~~~~~~~~
 
-The AutocompleteInput widget is a general-purpose text input widget that uses
-a list of possible inputs to provide autocomplete while typing.
-
-The default value for ``search_strategy`` property is ``"includes"``, which
-will match against any substring of the possible inputs. Changing
-``search_strategy`` to ``"starts_with"`` matches against the start of the
-possible inputs, and ``"ends_with"`` against the end of them. With
-``"regex"``, the typed text is a regular expression matched against the
-possible inputs, and with ``"fuzzy"``, its characters have to appear in the
-possible inputs in the same order (e.g. ``"sf"`` matches ``"San Francisco"``),
-which are then ordered from the best match to the worst. Letters without
-diacritics match letters with them, e.g. ``"Lodz"`` matches ``"Łódź"``, unless
-``ignore_diacritics`` is set to ``False``. Buttons inside the input let users
-switch ``case_sensitive`` and cycle through search strategies, also with
-:kbd:`Alt+C` and :kbd:`Alt+S` (:kbd:`Alt+Shift+S` cycles backwards), and
-:kbd:`Alt+D` switches ``ignore_diacritics``. ``search_buttons`` lists the
-buttons to show: ``True`` adds a button for ``ignore_diacritics``, and
-``False`` hides them all:
+The AutocompleteInput widget is a general-purpose text input widget that
+suggests completions while typing, from a list or a provider of them. Buttons
+inside the input switch how the typed text matches completions, e.g. case
+sensitivity or the search strategy:
 
 .. bokeh-plot:: __REPO__/examples/interaction/widgets/autocompleteinput.py
     :source-position: below
 
-More information about buttons can be found in the reference guide entry for
+See :ref:`ug_interaction_completions` for matching options, keyboard shortcuts
+and providers of completions.
+
+More information can be found in the reference guide entry for
 |AutocompleteInput|.
 
 .. _ug_interaction_widgets_examples_button:
@@ -180,6 +169,9 @@ in static HTML documents).
 
 .. bokeh-plot:: __REPO__/examples/interaction/widgets/data_table.py
     :source-position: below
+
+Cells are edited with editors given to columns, e.g. a |StringEditor| for
+text, which can suggest completions (see :ref:`ug_interaction_completions`).
 
 More information can be found in the reference guide entry for |DataTable|.
 
@@ -672,6 +664,7 @@ More information can be found in the reference guide entry for |Toggle|.
 .. |Select|                 replace:: :class:`~bokeh.models.widgets.inputs.Select`
 .. |Slider|                 replace:: :class:`~bokeh.models.widgets.sliders.Slider`
 .. |Spinner|                replace:: :class:`~bokeh.models.widgets.inputs.Spinner`
+.. |StringEditor|           replace:: :class:`~bokeh.models.widgets.tables.StringEditor`
 .. |Switch|                 replace:: :class:`~bokeh.models.widgets.inputs.Switch`
 .. |Tabs|                   replace:: :class:`~bokeh.models.layouts.Tabs`
 .. |TextAreaInput|          replace:: :class:`~bokeh.models.widgets.inputs.TextAreaInput`
