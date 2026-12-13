@@ -41,20 +41,8 @@ latency = Slider(title="Latency (ms)", start=0, end=2000, step=50, value=500, wi
 
 log = Div(text="Requests will be listed here.", styles={"font-family": "monospace", "white-space": "pre"})
 
-# Simulates a request to a server, which returns cities containing the typed
-# text, after a delay.
+# Simulates a request to a server, which returns cities containing the typed text, after a delay.
 completions = CustomJS(args=dict(cities=cities, latency=latency, log=log), code=r"""
-// Waits like a request to a remote server, unless it's cancelled.
-function sleep(ms, signal) {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(resolve, ms)
-    signal.addEventListener("abort", () => {
-      clearTimeout(timer)
-      reject(signal.reason)
-    })
-  })
-}
-
 // Lists the latest requests, newest first.
 function report(log, term, status) {
   const lines = log.text.startsWith("Requests") ? [] : log.text.split("\n")
@@ -62,13 +50,14 @@ function report(log, term, status) {
   log.text = lines.slice(0, 10).join("\n")
 }
 
-export default async function({cities, latency, log}, _obj, {term, options, signal}) {
+export default async function({cities, latency, log}, _obj, {term, options, signal}, {utils}) {
   const {case_sensitive, ignore_diacritics, search_strategy, max_completions} = options
   const start = performance.now()
   const elapsed = () => `${Math.round(performance.now() - start)} ms`
 
+  // Waits like a request to a remote server, unless it's cancelled.
   try {
-    await sleep(latency.value, signal)
+    await utils.delay(latency.value, signal)
   } catch (error) {
     report(log, term, "cancelled")
     throw error
