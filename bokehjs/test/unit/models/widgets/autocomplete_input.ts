@@ -222,17 +222,17 @@ describe("AutocompleteInput", () => {
 
     obj.search_buttons = ["search_strategy", "ignore_diacritics", "case_sensitive"]
     await view.ready
-    expect(labels()).to.be.equal(["Includes pattern", "Match diacritics", "Match case"])
+    expect(labels()).to.be.equal(["Includes pattern", "Ignore diacritics", "Match case"])
 
     obj.search_buttons = ["ignore_diacritics"]
     await view.ready
-    expect(labels()).to.be.equal(["Match diacritics"])
+    expect(labels()).to.be.equal(["Ignore diacritics"])
 
-    const diacritics_el = view.shadow_el.querySelector<HTMLButtonElement>("button[aria-label='Match diacritics']")
+    const diacritics_el = view.shadow_el.querySelector<HTMLButtonElement>("button[aria-label='Ignore diacritics']")
     expect_not_null(diacritics_el)
-    expect(diacritics_el.getAttribute("aria-pressed")).to.be.equal("false")
+    expect(diacritics_el.getAttribute("aria-pressed")).to.be.equal("true")
     expect(diacritics_el.getAttribute("aria-keyshortcuts")).to.be.equal("Alt+D")
-    expect(diacritics_el.getAttribute("title")).to.be.equal("Match diacritics (Alt+D)")
+    expect(diacritics_el.getAttribute("title")).to.be.equal("Ignore diacritics (Alt+D)")
     expect(diacritics_el.getAttribute("tabindex")).to.be.equal("-1")
 
     await type("lodz")
@@ -241,7 +241,7 @@ describe("AutocompleteInput", () => {
     diacritics_el.click()
     await view.ready
     expect(obj.ignore_diacritics).to.be.false
-    expect(diacritics_el.getAttribute("aria-pressed")).to.be.equal("true")
+    expect(diacritics_el.getAttribute("aria-pressed")).to.be.equal("false")
     expect(offered(view)).to.be.equal(["Lodz"])
   })
 

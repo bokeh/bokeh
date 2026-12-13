@@ -919,15 +919,14 @@ export function Combobox(props: ComboboxProps): VNode {
         )
       }
       case "ignore_diacritics": {
-        // Pressed means that diacritics have to match, like with "Match case".
         return (
           <button
             {...common}
-            class={cls(completions_css.search_button, completions_css.match_diacritics)}
-            title="Match diacritics (Alt+D)"
-            aria-label="Match diacritics"
+            class={cls(completions_css.search_button, completions_css.ignore_diacritics)}
+            title="Ignore diacritics (Alt+D)"
+            aria-label="Ignore diacritics"
             aria-keyshortcuts="Alt+D"
-            aria-pressed={!ignore_diacritics}
+            aria-pressed={ignore_diacritics}
             onClick={() => props_ref.current.on_ignore_diacritics?.(!ignore_diacritics)}
           ><div class={completions_css.icon}/></button>
         )
