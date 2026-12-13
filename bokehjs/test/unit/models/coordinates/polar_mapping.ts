@@ -468,6 +468,8 @@ describe("PolarMapping", () => {
     const {view} = await display(plot)
     expect(() => labels.x_offset = {value: 1, units: "data"}).to.throw(Error, "data offsets are not supported by PolarMapping")
     labels.x_offset = {value: 10, units: "screen"}
+    expect(() => labels.radial_offset = {value: 1, units: "data"}).to.throw(Error, "data offsets are not supported by PolarMapping")
+    labels.radial_offset = {value: 10, units: "screen"}
     await view.ready
   })
 
