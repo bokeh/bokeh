@@ -3,6 +3,7 @@ import {display} from "#framework/layouts"
 
 import {AutocompleteInput} from "@bokehjs/models/widgets"
 import {CustomJS} from "@bokehjs/models/callbacks"
+import {delay} from "@bokehjs/core/util/defer"
 import {ValueSubmit} from "@bokehjs/core/bokeh_events"
 
 describe("AutocompleteInput", () => {
@@ -414,6 +415,90 @@ describe("AutocompleteInput", () => {
       calls[1].resolve({completions: ["grape", "Apple", "apricot"], filtered: false})
       await settled(view)
       expect(offered(view)).to.be.equal([])
+    })
+
+    // An indeterminate progress line along the bottom of the input box.
+    function searching_bar(view: {shadow_el: ShadowRoot}) {
+      const bar_el = view.shadow_el.querySelector(".bk-searching-bar")
+      return {
+        exists: bar_el != null,
+        active: bar_el?.classList.contains("bk-active") ?? false,
+        status: view.shadow_el.querySelector("[role=status]")?.textContent,
+        busy: view.shadow_el.querySelector("[role=listbox]")?.getAttribute("aria-busy"),
+      }
+    }
+
+    it("should show that completions are being searched for, if it takes a while", async () => {
+      const {calls, completions} = provider()
+      const obj = AutocompleteInput.create({completions, min_characters: 1})
+      const {view} = await display(obj, [500, 300])
+      const {type} = typing(view)
+
+      await type("ap")
+      await settled(view)
+      expect(searching_bar(view)).to.be.equal({exists: true, active: false, status: "", busy: "false"})
+
+      await delay(250)
+      await view.ready
+      expect(searching_bar(view)).to.be.equal({exists: true, active: true, status: "Searching…", busy: "true"})
+      // The list isn't shown just for searching.
+      expect(view.shadow_el.querySelector("input")?.getAttribute("aria-expanded")).to.be.equal("false")
+
+      calls[0].resolve(["apple", "apricot"])
+      await settled(view)
+      expect(searching_bar(view)).to.be.equal({exists: true, active: false, status: "", busy: "false"})
+      expect(offered(view)).to.be.equal(["apple", "apricot"])
+
+      // Offered completions are kept while searching.
+      await type("apr")
+      await delay(250)
+      await view.ready
+      expect(searching_bar(view).active).to.be.true
+      expect(offered(view)).to.be.equal(["apple", "apricot"])
+
+      calls[1].resolve(["apricot"])
+      await settled(view)
+      expect(searching_bar(view).active).to.be.false
+      expect(offered(view)).to.be.equal(["apricot"])
+    })
+
+    it("should not show searching, if completions are provided quickly", async () => {
+      const {calls, completions} = provider()
+      const obj = AutocompleteInput.create({completions, min_characters: 1})
+      const {view} = await display(obj, [500, 300])
+      const {type} = typing(view)
+
+      await type("ap")
+      await settled(view)
+      calls[0].resolve(["apple"])
+      await settled(view)
+      expect(offered(view)).to.be.equal(["apple"])
+
+      await delay(250)
+      await view.ready
+      expect(searching_bar(view).active).to.be.false
+      expect(offered(view)).to.be.equal(["apple"])
+    })
+
+    it("should stop showing searching with Escape", async () => {
+      const {completions} = provider()
+      const obj = AutocompleteInput.create({completions, min_characters: 1})
+      const {view} = await display(obj, [500, 300])
+      const {type, press} = typing(view)
+
+      await type("ap")
+      await delay(250)
+      await view.ready
+      expect(searching_bar(view).active).to.be.true
+
+      await press("Escape")
+      expect(searching_bar(view).active).to.be.false
+    })
+
+    it("should show the searching bar only for providers", async () => {
+      const obj = AutocompleteInput.create({completions: ["apple"]})
+      const {view} = await display(obj, [500, 300])
+      expect(searching_bar(view).exists).to.be.false
     })
 
     it("should cancel calls with Escape and when losing focus", async () => {

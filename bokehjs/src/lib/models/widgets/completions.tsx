@@ -9,6 +9,7 @@ import {is_equal} from "core/util/eq"
 import type {Align, Placement} from "core/util/panes"
 import {DropPane} from "core/util/panes"
 import {strip_diacritics} from "core/util/diacritics"
+import {delay} from "core/util/defer"
 import {fuzzy_match, bonus_of} from "./fuzzy"
 import {InputButton} from "ui/input_button"
 import {Enum} from "core/kinds"
@@ -458,6 +459,8 @@ export class CompletionsList {
   readonly highlight = signal<Matcher | null>(null)
   readonly open = signal<boolean>(false)
   readonly hover_index = signal<number>(0)
+  /** Whether completions are being searched for, e.g. by a slow provider. */
+  readonly searching = signal<boolean>(false)
 
   /** The highlighted completion, if the list is shown. */
   readonly active = computed<string | null>(() => {
@@ -481,6 +484,7 @@ export class CompletionsList {
    * e.g. the typed text.
    */
   update(items: string[], highlight: Matcher | null = null): void {
+    this.searching.value = false
     this.highlight.value = highlight
     if (!is_equal(items, this.items.peek())) {
       this.items.value = items
@@ -502,6 +506,12 @@ export class CompletionsList {
 
   hide(): void {
     this.open.value = false
+    this.searching.value = false
+  }
+
+  /** Marks that completions are being searched for, until updated or hidden. */
+  search(): void {
+    this.searching.value = true
   }
 
   hover(index: number): void {
@@ -578,6 +588,7 @@ export function CompletionsMenu(props: CompletionsMenuProps): VNode {
   const hover_index = list.hover_index.value
   const open = list.open.value
   const highlight = list.highlight.value
+  const searching = list.searching.value
 
   // Keep the highlighted option visible when navigating with the keyboard. This
   // scrolls only the menu, unlike `scrollIntoView()`, which would also scroll its
@@ -611,6 +622,7 @@ export function CompletionsMenu(props: CompletionsMenuProps): VNode {
       class={cls(dropdown_css.menu, props.class)}
       id={list.menu_id}
       role="listbox"
+      aria-busy={searching}
     >
       {items.map((text, i) => (
         <div
@@ -646,6 +658,9 @@ function next_strategy(strategy: SearchStrategy, backwards: boolean = false): Se
   const i = strategies.indexOf(strategy)
   return strategies[(i + (backwards ? length - 1 : 1)) % length]
 }
+
+/** How long to wait for a provider, before showing that completions are being searched for. */
+const searching_delay = 200
 
 /**
  * Completions given by a provider. By default, they're candidates, which are
@@ -799,11 +814,13 @@ export function Combobox(props: ComboboxProps): VNode {
     }
   }, [disabled, list])
 
-  // A pending call of a completions provider.
+  // A pending call of a completions provider, which is shown as searching
+  // after `searching_delay`, unless it's done by then.
   const request_ref = useRef<AbortController | null>(null)
   const cancel = () => {
     request_ref.current?.abort()
     request_ref.current = null
+    list.searching.value = false
   }
   useLayoutEffect(() => cancel, [])
 
@@ -866,6 +883,11 @@ export function Combobox(props: ComboboxProps): VNode {
       return
     }
     request_ref.current = request
+    delay(searching_delay, signal).then(() => {
+      if (request_ref.current == request) {
+        list.search()
+      }
+    }, () => {})
     void result.then(
       (completions) => {
         if (current()) {
@@ -875,6 +897,7 @@ export function Combobox(props: ComboboxProps): VNode {
       (error: unknown) => {
         if (!signal.aborted) {
           logger.error("failed to provide completions", error)
+          list.update(list.items.peek(), list.highlight.peek())
         }
       },
     ).finally(() => {
@@ -1051,6 +1074,8 @@ export function Combobox(props: ComboboxProps): VNode {
     }
   }
 
+  const searching = list.searching.value
+
   return (
     <>
       <input
@@ -1083,6 +1108,11 @@ export function Combobox(props: ComboboxProps): VNode {
           onClick={on_toggle}
         >{"\u25be"}</button>
       )}
+      {isFunction(props.completions) && (
+        // An indeterminate progress line along the bottom of the input box.
+        <div class={cls(completions_css.searching_bar, searching ? completions_css.active : null)} aria-hidden="true"/>
+      )}
+      <span role="status" class={completions_css.status}>{searching ? "Searching…" : ""}</span>
       <CompletionsMenu
         list={list}
         on_select={select}
