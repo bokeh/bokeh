@@ -334,17 +334,19 @@ class TestClientServer:
             with pull_session(session_id=ID("test_client_changes_sent_before_close"),
                               url=url(server),
                               io_loop=server.io_loop) as client_session:
+                assert not server.io_loop.asyncio_loop.is_running()
                 client_root = next(iter(client_session.document.roots))
                 client_root.foo = 57
                 client_session.document.title = "Client Title"
+
+            client_session.close()  # closing twice is harmless
+            client_session._loop_until_closed()
+            assert not client_session.connected
 
             server_session = server.get_session('/', client_session.id)
             server_root = next(iter(server_session.document.roots))
             assert server_root.foo == 57
             assert server_session.document.title == "Client Title"
-
-            client_session._loop_until_closed()
-            assert not client_session.connected
 
     def test_pull_large_document(self, ManagedServerLoop: MSL) -> None:
         application = Application()
