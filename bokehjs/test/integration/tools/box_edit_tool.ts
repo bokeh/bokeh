@@ -141,7 +141,7 @@ describe("BoxEditTool", () => {
   async function drag_boxes(y_axis_type: YAxis, cases: Case[], columns: number) {
     const plots = cases.map((c) => make_plot(y_axis_type, c))
     const rows = []
-    for (let i = 0; i < plots.length; i += columns) {
+    for (let i = 0, n = plots.length; i < n; i += columns) {
       rows.push(plots.slice(i, i + columns).map(({p}) => p))
     }
     const {view} = await display(grid(rows))
