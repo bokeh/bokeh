@@ -161,7 +161,7 @@ describe("AutocompleteInput", () => {
     const {type} = typing(view)
 
     const case_button = () => view.shadow_el.querySelector<HTMLButtonElement>("button[aria-label='Match case']")
-    const strategy_button = () => view.shadow_el.querySelector<HTMLButtonElement>("button[aria-label^='Search strategy']")
+    const strategy_button = () => view.shadow_el.querySelector<HTMLButtonElement>("button[data-strategy]")
     expect(case_button()).to.be.null
     expect(strategy_button()).to.be.null
 
@@ -172,7 +172,7 @@ describe("AutocompleteInput", () => {
     expect_not_null(case_el)
     expect_not_null(strategy_el)
     expect(case_el.getAttribute("aria-pressed")).to.be.equal("true")
-    expect(strategy_el.getAttribute("aria-label")).to.be.equal("Search strategy: includes")
+    expect(strategy_el.getAttribute("aria-label")).to.be.equal("Includes pattern")
 
     await type("ap")
     expect(offered(view)).to.be.equal(["apricot", "grape"])
@@ -186,7 +186,7 @@ describe("AutocompleteInput", () => {
     strategy_el.click()
     await view.ready
     expect(obj.search_strategy).to.be.equal("starts_with")
-    expect(strategy_el.getAttribute("aria-label")).to.be.equal("Search strategy: starts with")
+    expect(strategy_el.getAttribute("aria-label")).to.be.equal("Starts with pattern")
     expect(offered(view)).to.be.equal(["Apple", "apricot"])
 
     const strategies = []
@@ -252,10 +252,10 @@ describe("AutocompleteInput", () => {
     expect(case_el.getAttribute("aria-keyshortcuts")).to.be.equal("Alt+C")
     expect(case_el.getAttribute("title")).to.be.equal("Match case (Alt+C)")
     expect(case_el.getAttribute("tabindex")).to.be.equal("-1")
-    const strategy_el = view.shadow_el.querySelector("button[aria-label^='Search strategy']")
+    const strategy_el = view.shadow_el.querySelector("button[data-strategy]")
     expect_not_null(strategy_el)
     expect(strategy_el.getAttribute("aria-keyshortcuts")).to.be.equal("Alt+S Alt+Shift+S")
-    expect(strategy_el.getAttribute("title")).to.be.equal("Search strategy: starts with (Alt+S)")
+    expect(strategy_el.getAttribute("title")).to.be.equal("Starts with pattern (Alt+S)")
     expect(strategy_el.getAttribute("tabindex")).to.be.equal("-1")
   })
 })

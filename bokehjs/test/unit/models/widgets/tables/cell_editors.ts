@@ -69,7 +69,7 @@ describe("StringEditor", () => {
   it("should support search_buttons", async () => {
     const {model, editor, type, options, cleanup} = create_editor(["San Diego", "San Jose", "Boston"])
     try {
-      const buttons = () => editor.shadow_el.querySelectorAll<HTMLButtonElement>("button[aria-label='Match case'], button[aria-label^='Search strategy']")
+      const buttons = () => editor.shadow_el.querySelectorAll<HTMLButtonElement>("button[aria-label='Match case'], button[data-strategy]")
       expect(buttons().length).to.be.equal(0)
       model.search_buttons = true
       await rendered()

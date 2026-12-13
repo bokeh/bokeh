@@ -619,12 +619,13 @@ export function CompletionsMenu(props: CompletionsMenuProps): VNode {
   )
 }
 
+/** Labels of the search strategy button, describing the current strategy. */
 const strategy_labels: {[K in SearchStrategy]: string} = {
-  includes: "includes",
-  starts_with: "starts with",
-  ends_with: "ends with",
-  regex: "regular expression",
-  fuzzy: "fuzzy",
+  includes: "Includes pattern",
+  starts_with: "Starts with pattern",
+  ends_with: "Ends with pattern",
+  regex: "Matches a regex",
+  fuzzy: "Fuzzy match",
 }
 
 /**
@@ -914,8 +915,8 @@ export function Combobox(props: ComboboxProps): VNode {
             class={completions_css.search_button}
             data-strategy={search_strategy}
             tabIndex={-1}
-            title={`Search strategy: ${strategy_labels[search_strategy]} (Alt+S)`}
-            aria-label={`Search strategy: ${strategy_labels[search_strategy]}`}
+            title={`${strategy_labels[search_strategy]} (Alt+S)`}
+            aria-label={strategy_labels[search_strategy]}
             aria-keyshortcuts="Alt+S Alt+Shift+S"
             aria-controls={list.menu_id}
             disabled={disabled}
