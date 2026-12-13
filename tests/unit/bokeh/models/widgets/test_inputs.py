@@ -1,0 +1,45 @@
+#-----------------------------------------------------------------------------
+# Copyright (c) Anaconda, Inc., and Bokeh Contributors.
+# All rights reserved.
+#
+# The full license is in the file LICENSE.txt, distributed with this software.
+#-----------------------------------------------------------------------------
+
+#-----------------------------------------------------------------------------
+# Boilerplate
+#-----------------------------------------------------------------------------
+from __future__ import annotations
+
+#-----------------------------------------------------------------------------
+# Imports
+#-----------------------------------------------------------------------------
+import pytest
+
+from bokeh.models import StringEditor
+
+# Module under test
+import bokeh.models.widgets.inputs as mwi # isort:skip
+
+#-----------------------------------------------------------------------------
+# General API
+#-----------------------------------------------------------------------------
+
+@pytest.mark.parametrize("model_type", [mwi.AutocompleteInput, StringEditor])
+class Test_search_buttons:
+
+    def test_default(self, model_type: type[mwi.CompletionsCommon]) -> None:
+        assert model_type().search_buttons == ["case_sensitive", "search_strategy"]
+
+    def test_accepts_bool(self, model_type: type[mwi.CompletionsCommon]) -> None:
+        model = model_type(search_buttons=True)
+        assert model.search_buttons == ["case_sensitive", "ignore_diacritics", "search_strategy"]
+        model.search_buttons = False
+        assert model.search_buttons == []
+
+    def test_keeps_order(self, model_type: type[mwi.CompletionsCommon]) -> None:
+        model = model_type(search_buttons=["search_strategy", "case_sensitive"])
+        assert model.search_buttons == ["search_strategy", "case_sensitive"]
+
+    def test_rejects_unknown_buttons(self, model_type: type[mwi.CompletionsCommon]) -> None:
+        with pytest.raises(ValueError):
+            model_type(search_buttons=["regex"])

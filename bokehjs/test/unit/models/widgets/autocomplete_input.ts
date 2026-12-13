@@ -140,10 +140,11 @@ describe("AutocompleteInput", () => {
     const {view} = await display(obj, [500, 300])
     const {input_el} = typing(view)
 
-    expect(view.shadow_el.querySelector("button")).to.be.null
+    const toggle_button = () => view.shadow_el.querySelector<HTMLButtonElement>("button[aria-label='Show completions']")
+    expect(toggle_button()).to.be.null
     obj.dropdown_button = true
     await view.ready
-    const button_el = view.shadow_el.querySelector("button")
+    const button_el = toggle_button()
     expect_not_null(button_el)
     button_el.click()
     await view.ready
@@ -162,10 +163,15 @@ describe("AutocompleteInput", () => {
 
     const case_button = () => view.shadow_el.querySelector<HTMLButtonElement>("button[aria-label='Match case']")
     const strategy_button = () => view.shadow_el.querySelector<HTMLButtonElement>("button[data-strategy]")
+    expect_not_null(case_button())
+    expect_not_null(strategy_button())
+
+    obj.search_buttons = []
+    await view.ready
     expect(case_button()).to.be.null
     expect(strategy_button()).to.be.null
 
-    obj.search_buttons = true
+    obj.search_buttons = ["case_sensitive", "search_strategy"]
     await view.ready
     const case_el = case_button()
     const strategy_el = strategy_button()
@@ -203,9 +209,45 @@ describe("AutocompleteInput", () => {
     expect(obj.search_strategy).to.be.equal("fuzzy")
   })
 
+  it("should support search_buttons with ignore_diacritics, in the given order", async () => {
+    const completions = ["Łódź", "Lodz", "Kraków"]
+    const obj = AutocompleteInput.create({completions, min_characters: 1, case_sensitive: false})
+    const {view} = await display(obj, [500, 300])
+    const {type} = typing(view)
+
+    const labels = () => {
+      const buttons = view.shadow_el.querySelectorAll("button[aria-pressed], button[data-strategy]")
+      return [...buttons].map((el) => el.getAttribute("aria-label"))
+    }
+
+    obj.search_buttons = ["search_strategy", "ignore_diacritics", "case_sensitive"]
+    await view.ready
+    expect(labels()).to.be.equal(["Includes pattern", "Match diacritics", "Match case"])
+
+    obj.search_buttons = ["ignore_diacritics"]
+    await view.ready
+    expect(labels()).to.be.equal(["Match diacritics"])
+
+    const diacritics_el = view.shadow_el.querySelector<HTMLButtonElement>("button[aria-label='Match diacritics']")
+    expect_not_null(diacritics_el)
+    expect(diacritics_el.getAttribute("aria-pressed")).to.be.equal("false")
+    expect(diacritics_el.getAttribute("aria-keyshortcuts")).to.be.equal("Alt+D")
+    expect(diacritics_el.getAttribute("title")).to.be.equal("Match diacritics (Alt+D)")
+    expect(diacritics_el.getAttribute("tabindex")).to.be.equal("-1")
+
+    await type("lodz")
+    expect(offered(view)).to.be.equal(["Łódź", "Lodz"])
+
+    diacritics_el.click()
+    await view.ready
+    expect(obj.ignore_diacritics).to.be.false
+    expect(diacritics_el.getAttribute("aria-pressed")).to.be.equal("true")
+    expect(offered(view)).to.be.equal(["Lodz"])
+  })
+
   it("should switch search options with left Alt+C, Alt+D, Alt+S and Alt+Shift+S, but not with AltGr", async () => {
     const completions = ["apple", "apricot"]
-    const obj = AutocompleteInput.create({completions, case_sensitive: true})
+    const obj = AutocompleteInput.create({completions, case_sensitive: true, search_buttons: []})
     const {view} = await display(obj, [500, 300])
     const {input_el} = typing(view)
 
@@ -220,7 +262,8 @@ describe("AutocompleteInput", () => {
     expect((await keydown("KeyC", {key: "c", altKey: true})).defaultPrevented).to.be.false
     expect(obj.case_sensitive).to.be.true
 
-    obj.search_buttons = true
+    // Also for options without a button.
+    obj.search_buttons = ["case_sensitive", "search_strategy"]
     await view.ready
 
     expect((await keydown("KeyC", {key: "c", altKey: true})).defaultPrevented).to.be.true

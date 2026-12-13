@@ -24,7 +24,7 @@ log = logging.getLogger(__name__)
 
 from sys import float_info
 
-from ...core.enums import LightDarkControl, SearchStrategy
+from ...core.enums import LightDarkControl, SearchButton, SearchStrategy
 from ...core.has_props import HasProps, abstract
 from ...core.property.any import AnyRef
 from ...core.property.auto import Auto
@@ -171,20 +171,27 @@ class CompletionsCommon(HasProps):
     completions matching the text typed so far, regardless of ``min_characters``.
     """)
 
-    search_buttons = Bool(default=False, help="""
-    Whether to show buttons in the input box, which let users switch
-    ``case_sensitive`` and cycle through search strategies (``search_strategy``),
-    similarly to search boxes of code editors. These buttons update the
-    respective properties.
+    search_buttons = List(Enum(SearchButton), default=["case_sensitive", "search_strategy"], help="""
+    Buttons to show in the input box, in the given order, which let users
+    switch search options, similarly to search boxes of code editors:
+
+    * ``"case_sensitive"`` switches ``case_sensitive``
+    * ``"ignore_diacritics"`` switches ``ignore_diacritics``
+    * ``"search_strategy"`` cycles through search strategies (``search_strategy``)
+
+    These buttons update the respective properties. By default, the
+    ``"case_sensitive"`` and ``"search_strategy"`` buttons are shown. ``True``
+    shows all buttons and ``False`` none.
 
     The buttons aren't reachable with Tab, so that they don't get in the way of
-    moving between inputs. Instead, while the input has focus, ``Alt+C`` switches
-    case sensitivity, and ``Alt+S`` and ``Alt+Shift+S`` cycle through search
-    strategies forwards and backwards (like clicking and Shift-clicking the
-    button). Additionally, ``Alt+D`` switches ``ignore_diacritics``, which has
-    no button. Only the left Alt key counts, because the right one (AltGr) is used
-    to type characters on many keyboard layouts.
-    """)
+    moving between inputs. Instead, while the input has focus, ``Alt+C``
+    switches case sensitivity, ``Alt+D`` switches ignoring diacritics, and
+    ``Alt+S`` and ``Alt+Shift+S`` cycle through search strategies forwards and
+    backwards (like clicking and Shift-clicking the button). These shortcuts
+    work if any of the buttons is shown, also for options without a button.
+    Only the left Alt key counts, because the right one (AltGr) is used to type
+    characters on many keyboard layouts.
+    """).accepts(Bool, lambda value: list(SearchButton) if value else [])
 
 #-----------------------------------------------------------------------------
 # General API

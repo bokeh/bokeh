@@ -8,10 +8,11 @@ cancels the edit second. The "Notes" column has no suggestions. Letters
 without diacritics match letters with them, e.g. "lodz" suggests "Łódź".
 
 The buttons inside the text input and the "City" cells switch case
-sensitivity (Aa) and cycle through search strategies: suggestions include
-([…]), start with ([…) or end with (…]) the typed text, match it as a regular
-expression (ab+), or include its letters in the same order, best matches first
-([~], e.g. "sf" suggests "Santa Fe" and "San Francisco").
+sensitivity (Aa, Alt+C) and diacritics sensitivity (áa, Alt+D), and cycle
+through search strategies (Alt+S): suggestions include ([…]), start with ([…)
+or end with (…]) the typed text, match it as a regular expression (ab+), or
+include its letters in the same order, best matches first ([~], e.g. "sf"
+suggests "Santa Fe" and "San Francisco").
 
 .. bokeh-example-metadata::
     :title: Data table completions

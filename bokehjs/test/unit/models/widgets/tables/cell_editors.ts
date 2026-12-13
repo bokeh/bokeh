@@ -70,8 +70,11 @@ describe("StringEditor", () => {
     const {model, editor, type, options, cleanup} = create_editor(["San Diego", "San Jose", "Boston"])
     try {
       const buttons = () => editor.shadow_el.querySelectorAll<HTMLButtonElement>("button[aria-label='Match case'], button[data-strategy]")
+      expect(buttons().length).to.be.equal(2)
+      model.search_buttons = []
+      await rendered()
       expect(buttons().length).to.be.equal(0)
-      model.search_buttons = true
+      model.search_buttons = ["case_sensitive", "search_strategy"]
       await rendered()
       const [case_el, strategy_el] = buttons()
       expect(case_el.getAttribute("aria-pressed")).to.be.equal("false")

@@ -23,6 +23,7 @@ from ..._types import (
 from ...core.enums import (
     AutoType as Auto,
     LightDarkControlType as LightDarkControl,
+    SearchButtonType as SearchButton,
     SearchStrategyType as SearchStrategy,
 )
 from ...core.has_props import HasProps
@@ -41,7 +42,7 @@ class _CompletionsCommonInit(TypedDict, total=False):
     ignore_diacritics: bool
     search_strategy: SearchStrategy
     dropdown_button: bool
-    search_buttons: bool
+    search_buttons: list[SearchButton] | bool
 
 class CompletionsCommon(HasProps):
     @abstractmethod
@@ -54,7 +55,11 @@ class CompletionsCommon(HasProps):
     ignore_diacritics: bool = ...
     search_strategy: SearchStrategy = ...
     dropdown_button: bool = ...
-    search_buttons: bool = ...
+
+    @property
+    def search_buttons(self) -> list[SearchButton]: ...
+    @search_buttons.setter
+    def search_buttons(self, search_buttons: list[SearchButton] | bool) -> None: ...
 
 class ClearInput(ModelEvent):
     def __init__(self, model: InputWidget) -> None: ...

@@ -156,6 +156,7 @@ __all__ = (
     'RoundingFunction',
     'SIPrefix',
     'ScrollbarPolicy',
+    'SearchButton',
     'SearchStrategy',
     'SelectionMode',
     'SizingMode',
@@ -615,6 +616,10 @@ SIPrefix = _string_enumeration(SIPrefixType)
 type ScrollbarPolicyType = Literal["auto", "visible", "hidden"]
 #: Scrollbar policies.
 ScrollbarPolicy = _string_enumeration(ScrollbarPolicyType)
+
+type SearchButtonType = Literal["case_sensitive", "ignore_diacritics", "search_strategy"]
+#: Specify buttons switching search options of completion inputs.
+SearchButton = _string_enumeration(SearchButtonType)
 
 type SearchStrategyType = Literal["includes", "starts_with", "ends_with", "regex", "fuzzy"]
 #: Specify how completions are matched against the typed text.
