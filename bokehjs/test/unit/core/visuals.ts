@@ -9,6 +9,8 @@ import {IndexedSubset} from "@bokehjs/models/sources/indexed_subset"
 import {IndexFilter} from "@bokehjs/models/filters/index_filter"
 import type {ScatterView} from "@bokehjs/models/glyphs/scatter"
 import {Scatter} from "@bokehjs/models/glyphs/scatter"
+import type {TextView} from "@bokehjs/models/glyphs/text"
+import {Text as TextGlyph} from "@bokehjs/models/glyphs/text"
 import {defer} from "@bokehjs/core/util/defer"
 
 import {Model} from "@bokehjs/model"
@@ -304,6 +306,57 @@ describe("core/visuals", () => {
         const {text} = view.visuals
         expect(text.doit).to.be.true
       })
+
+      it("should be true if text_color is transparent but text_outline_color is visible", async () => {
+        for (const text_color of [null, "#00000000", "rgba(0,0,0,0)"]) {
+          const model = SomeModel.create({text_color, text_outline_color: "black", text_outline_width: 1, text_alpha: 1})
+          const view = await build_view(model)
+          expect(view.visuals.text.doit).to.be.true
+        }
+      })
+
+      it("should be false if text_outline_color is set with text_outline_width=0 or text_alpha=0", async () => {
+        const zero_width = SomeModel.create({text_color: null, text_outline_color: "black", text_outline_width: 0})
+        const zero_alpha = SomeModel.create({text_color: null, text_outline_color: "black", text_outline_width: 1, text_alpha: 0})
+        const transparent_no_outline = SomeModel.create({text_color: "rgba(0,0,0,0)", text_outline_color: null})
+        expect((await build_view(zero_width)).visuals.text.doit).to.be.false
+        expect((await build_view(zero_alpha)).visuals.text.doit).to.be.false
+        expect((await build_view(transparent_no_outline)).visuals.text.doit).to.be.false
+      })
+    })
+  })
+
+  describe("TextVector", () => {
+    it("should respect text_outline_color and text_alpha in doit and v_doit", async () => {
+      const text_glyph = TextGlyph.create({
+        text: {field: "text"},
+        text_color: {field: "text_color"},
+        text_outline_color: "black",
+        text_alpha: 0.5,
+      })
+      const data = {
+        text: ["a", "b", "c", "d"],
+        text_color: [null, "#00000000", "rgba(0,0,0,0)", "white"],
+      }
+      const renderer_view = await create_glyph_renderer_view(text_glyph, data)
+      const glyph_view = renderer_view.glyph as TextView
+      expect(glyph_view.visuals.text.doit).to.be.true
+      for (let i = 0; i < 4; i++) {
+        expect(glyph_view.visuals.text.v_doit(i)).to.be.true
+      }
+
+      const no_outline = TextGlyph.create({
+        text: {field: "text"},
+        text_color: {field: "text_color"},
+        text_outline_color: null,
+        text_alpha: 0.5,
+      })
+      const no_outline_rv = await create_glyph_renderer_view(no_outline, data)
+      const no_outline_gv = no_outline_rv.glyph as TextView
+      expect(no_outline_gv.visuals.text.v_doit(0)).to.be.false
+      expect(no_outline_gv.visuals.text.v_doit(1)).to.be.false
+      expect(no_outline_gv.visuals.text.v_doit(2)).to.be.false
+      expect(no_outline_gv.visuals.text.v_doit(3)).to.be.true
     })
   })
 

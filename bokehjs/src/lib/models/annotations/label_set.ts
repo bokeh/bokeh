@@ -72,17 +72,17 @@ export class LabelSetView extends DataAnnotationView {
     graphics.position = {sx, sy}
     graphics.visuals = this.visuals.text.values(i)
 
-    const {background_fill, background_hatch, border_line} = this.visuals
-    if (background_fill.doit || background_hatch.doit || border_line.doit) {
-      ctx.beginPath()
-      trace_rect(ctx, graphics.rect())
+    if (this.visuals.text.v_doit(i) && text != "") {
+      const {background_fill, background_hatch, border_line} = this.visuals
+      if (background_fill.v_doit(i) || background_hatch.v_doit(i) || border_line.v_doit(i)) {
+        ctx.beginPath()
+        trace_rect(ctx, graphics.rect())
 
-      this.visuals.background_fill.apply(ctx, i)
-      this.visuals.background_hatch.apply(ctx, i)
-      this.visuals.border_line.apply(ctx, i)
-    }
+        this.visuals.background_fill.apply(ctx, i)
+        this.visuals.background_hatch.apply(ctx, i)
+        this.visuals.border_line.apply(ctx, i)
+      }
 
-    if (this.visuals.text.doit) {
       graphics.paint(ctx)
     }
   }

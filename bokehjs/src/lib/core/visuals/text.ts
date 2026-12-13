@@ -4,7 +4,7 @@ import type {uint32, Color} from "../types"
 import type * as p from "../properties"
 import * as mixins from "../property_mixins"
 import {FontStyle, TextAlign, TextBaseline} from "../enums"
-import {color2css} from "../util/color"
+import {color2css, color2rgba} from "../util/color"
 import type {Context2d} from "../util/canvas"
 
 const _font_cache: Map<string, WeakSet<Paintable>> = new Map()
@@ -26,13 +26,20 @@ function load_font(font: string, obj: Paintable): void {
   }
 }
 
+function has_visible_color(color: Color | null): boolean {
+  return color != null && color2rgba(color)[3] != 0
+}
+
 export interface Text extends Readonly<mixins.Text> {}
 export class Text extends VisualProperties {
   get doit(): boolean {
-    const color = this.get_text_color()
     const alpha = this.get_text_alpha()
-
-    return !(color == null || alpha == 0)
+    if (alpha == 0) {
+      return false
+    }
+    const has_fill = has_visible_color(this.get_text_color())
+    const has_outline = has_visible_color(this.get_text_outline_color()) && this.get_text_outline_width() > 0
+    return has_fill || has_outline
   }
 
   override update(): void {
@@ -214,9 +221,11 @@ export class TextScalar extends VisualUniforms {
 
   get doit(): boolean {
     const color = this.text_color.value
+    const outline_color = this.text_outline_color.value
+    const outline_width = this.text_outline_width.value
     const alpha = this.text_alpha.value
 
-    return !(color == 0 || alpha == 0)
+    return alpha != 0 && (color != 0 || (outline_color != 0 && outline_width > 0))
   }
 
   override update(): void {
@@ -304,25 +313,25 @@ export class TextVector extends VisualUniforms {
   }
 
   get doit(): boolean {
-    const {text_color} = this
-    if (text_color.is_Scalar() && text_color.value == 0) {
-      return false
-    }
     const {text_alpha} = this
     if (text_alpha.is_Scalar() && text_alpha.value == 0) {
       return false
     }
-    return true
+    const {text_color, text_outline_color, text_outline_width} = this
+    const no_fill = text_color.is_Scalar() && text_color.value == 0
+    const no_outline =
+      (text_outline_color.is_Scalar() && text_outline_color.value == 0) ||
+      (text_outline_width.is_Scalar() && text_outline_width.value <= 0)
+    return !(no_fill && no_outline)
   }
 
   v_doit(i: number): boolean {
-    if (this.text_color.get(i) == 0) {
-      return false
-    }
     if (this.text_alpha.get(i) == 0) {
       return false
     }
-    return true
+    const has_fill = this.text_color.get(i) != 0
+    const has_outline = this.text_outline_color.get(i) != 0 && this.text_outline_width.get(i) > 0
+    return has_fill || has_outline
   }
 
   apply(ctx: Context2d, i: number): boolean {
