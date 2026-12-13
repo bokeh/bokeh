@@ -33,6 +33,9 @@
 .bk-prefix {
   position: relative;
   flex: 0 1 auto;
+  // center vertically, like the input, e.g. when it's multiline or has buttons
+  display: flex;
+  align-items: center;
   border-right: var(--border);
   border-top-left-radius: var(--border-radius);
   border-bottom-left-radius: var(--border-radius);
@@ -92,6 +95,9 @@
 .bk-suffix {
   position: relative;
   flex: 0 1 auto;
+  // center vertically, like the input, e.g. when it's multiline or has buttons
+  display: flex;
+  align-items: center;
   border-left: var(--border);
   border-top-right-radius: var(--border-radius);
   border-bottom-right-radius: var(--border-radius);
