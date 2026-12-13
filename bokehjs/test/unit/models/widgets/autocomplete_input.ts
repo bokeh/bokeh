@@ -203,7 +203,7 @@ describe("AutocompleteInput", () => {
     expect(obj.search_strategy).to.be.equal("fuzzy")
   })
 
-  it("should switch search options with left Alt+C, Alt+S and Alt+Shift+S, but not with AltGr", async () => {
+  it("should switch search options with left Alt+C, Alt+D, Alt+S and Alt+Shift+S, but not with AltGr", async () => {
     const completions = ["apple", "apricot"]
     const obj = AutocompleteInput.create({completions, case_sensitive: true})
     const {view} = await display(obj, [500, 300])
@@ -239,6 +239,12 @@ describe("AutocompleteInput", () => {
     // Alt+Shift+C isn't a shortcut.
     expect((await keydown("KeyC", {key: "C", altKey: true, shiftKey: true})).defaultPrevented).to.be.false
     expect(obj.case_sensitive).to.be.false
+
+    expect(obj.ignore_diacritics).to.be.true
+    expect((await keydown("KeyD", {key: "d", altKey: true})).defaultPrevented).to.be.true
+    expect(obj.ignore_diacritics).to.be.false
+    expect((await keydown("KeyD", {key: "d", altKey: true})).defaultPrevented).to.be.true
+    expect(obj.ignore_diacritics).to.be.true
 
     // AltGr, as reported on Linux and on Windows (also as Ctrl+Alt), types characters.
     expect((await keydown("KeyC", {key: "ć", modifierAltGraph: true})).defaultPrevented).to.be.false

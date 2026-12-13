@@ -49,6 +49,7 @@ export class StringEditorView extends CellEditorView {
           toggle={dropdown_button}
           search_buttons={search_buttons}
           on_case_sensitive={(value) => this.model.case_sensitive = value}
+          on_ignore_diacritics={(value) => this.model.ignore_diacritics = value}
           on_search_strategy={(value) => this.model.search_strategy = value}
           top_layer={true} // SlickGrid clips the contents of cells
         />

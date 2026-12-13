@@ -181,7 +181,8 @@ class CompletionsCommon(HasProps):
     moving between inputs. Instead, while the input has focus, ``Alt+C`` switches
     case sensitivity, and ``Alt+S`` and ``Alt+Shift+S`` cycle through search
     strategies forwards and backwards (like clicking and Shift-clicking the
-    button). Only the left Alt key counts, because the right one (AltGr) is used
+    button). Additionally, ``Alt+D`` switches ``ignore_diacritics``, which has
+    no button. Only the left Alt key counts, because the right one (AltGr) is used
     to type characters on many keyboard layouts.
     """)
 

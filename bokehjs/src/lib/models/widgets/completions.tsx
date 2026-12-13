@@ -670,11 +670,13 @@ export type ComboboxProps = InputAttributes & FilterOptions & {
   /**
    * Whether to show buttons switching `case_sensitive` and cycling through
    * search strategies, also with Alt+C and Alt+S (Alt+Shift+S cycles
-   * backwards), which report the new values to `on_case_sensitive` and
-   * `on_search_strategy`. The owner is expected to pass them back.
+   * backwards), and to switch `ignore_diacritics` with Alt+D. New values are
+   * reported to `on_case_sensitive`, `on_search_strategy` and
+   * `on_ignore_diacritics`. The owner is expected to pass them back.
    */
   search_buttons?: boolean
   on_case_sensitive?: (case_sensitive: boolean) => void
+  on_ignore_diacritics?: (ignore_diacritics: boolean) => void
   on_search_strategy?: (search_strategy: SearchStrategy) => void
   /** Whether to offer completions when the input gets focus. */
   open_on_focus?: boolean
@@ -713,6 +715,7 @@ export function Combobox(props: ComboboxProps): VNode {
     toggle=false,
     search_buttons=false,
     on_case_sensitive: _on_case_sensitive,
+    on_ignore_diacritics: _on_ignore_diacritics,
     on_search_strategy: _on_search_strategy,
     open_on_focus: _open_on_focus,
     placement,
@@ -783,12 +786,12 @@ export function Combobox(props: ComboboxProps): VNode {
   }
 
   /**
-   * Handles shortcuts of search buttons, i.e. Alt+C, and Alt+S and Alt+Shift+S
-   * (backwards). Physical keys (`code`) are used, so that shortcuts work with
+   * Handles shortcuts of search options, i.e. Alt+C, Alt+D, and Alt+S and
+   * Alt+Shift+S (backwards). Physical keys (`code`) are used, so that shortcuts work with
    * any keyboard layout.
    */
   const search_shortcut = (event: TargetedKeyboardEvent<HTMLInputElement>): boolean => {
-    const {search_buttons=false, case_sensitive=true, search_strategy="includes"} = props_ref.current
+    const {search_buttons=false, case_sensitive=true, ignore_diacritics=true, search_strategy="includes"} = props_ref.current
     if (!search_buttons || !is_alt_only(event)) {
       return false
     }
@@ -798,6 +801,13 @@ export function Combobox(props: ComboboxProps): VNode {
           return false
         }
         props_ref.current.on_case_sensitive?.(!case_sensitive)
+        return true
+      }
+      case "KeyD": {
+        if (event.shiftKey) {
+          return false
+        }
+        props_ref.current.on_ignore_diacritics?.(!ignore_diacritics)
         return true
       }
       case "KeyS": {
