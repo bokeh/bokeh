@@ -3,6 +3,7 @@ import {restorable} from "#framework/util"
 import {spy} from "sinon"
 import {TableColumn} from "@bokehjs/models/widgets/tables/table_column"
 import {BooleanFormatter} from "@bokehjs/models/widgets/tables/cell_formatters"
+import {StringEditor} from "@bokehjs/models/widgets/tables/cell_editors"
 import {IndexFilter} from "@bokehjs/models/filters/index_filter"
 import {expect} from "#framework/assertions"
 
@@ -59,6 +60,26 @@ describe("data_table module", () => {
     await view.ready
     expect(state.data.index).to.be.equal([0, 2])
     expect(state.data.getField(1, "x")).to.be.equal(30)
+  })
+
+  it("re-renders when columns change, but not when their editors change", async () => {
+    const source = ColumnDataSource.create({data: {x: ["a", "b"]}})
+    const editor = StringEditor.create({completions: ["a", "b"]})
+    const column = TableColumn.create({field: "x", editor})
+    const table = DataTable.create({source, columns: [column], editable: true, width: 300, height: 200})
+    const {view} = await display(table)
+    using rerender = restorable(spy(view, "rerender"))
+    // Changing an editor while editing would cancel the edit if the table re-rendered.
+    editor.case_sensitive = !editor.case_sensitive
+    await view.ready
+    expect(rerender.callCount).to.be.equal(0)
+    column.title = "X"
+    await view.ready
+    expect(rerender.called).to.be.true
+    rerender.resetHistory()
+    column.editor = StringEditor.create()
+    await view.ready
+    expect(rerender.called).to.be.true
   })
 
   it("cancels pending table data and column view replacements when the table is removed", async () => {
