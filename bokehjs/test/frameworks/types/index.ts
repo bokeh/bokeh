@@ -9,6 +9,9 @@ import {
   mount, publish_mount_error, register_models, register_standard_models, server_document, when_mounted,
 } from "@bokeh/bokehjs"
 import type {BokehMount, ClientSession, ServerDocumentOptions, properties as p} from "@bokeh/bokehjs"
+import type {AngleUnits, SpatialUnits} from "@bokeh/bokehjs/build/js/lib/core/enums.js"
+import type {Factor} from "@bokeh/bokehjs/build/js/lib/models/ranges/factor_range.js"
+
 import {SessionMountController} from "@bokeh/framework"
 import type {BokehSessionSource} from "@bokeh/framework"
 import {Bokeh as ReactBokeh, BokehDocument as ReactBokehDocument, BokehRoot as ReactBokehRoot, BokehSession as ReactBokehSession} from "@bokeh/react"
@@ -19,8 +22,45 @@ import type {useBokeh as useVueBokeh} from "@bokeh/vue"
 import {defineBokehDocumentElement, defineBokehElement, defineBokehRootElement, defineBokehSessionElement} from "@bokeh/web-component"
 import type {BokehDocumentElement, BokehElement, BokehRootElement, BokehSessionElement} from "@bokeh/web-component"
 
+type NullableGlyphProps = {
+  x: p.BaseCoordinateSpec<number | Factor | null> & {readonly dimension: "x"}
+  y: p.YCoordinateSpec
+  angle: p.UnitsSpec<number | null, AngleUnits>
+  distance: p.UnitsSpec<number | null, SpatialUnits>
+  text: p.VectorSpec<string | null>
+}
+declare const nullable_data: p.GlyphDataOf<NullableGlyphProps>
+nullable_data.x.indexOf(null)
+nullable_data.sx.indexOf(0)
+nullable_data.y.indexOf(0)
+// @ts-expect-error Screen coordinates stay numeric.
+nullable_data.sx.indexOf(null)
+// @ts-expect-error Ordinary data coordinates stay numeric.
+nullable_data.y.indexOf(null)
+const nullable_angle: number | null = nullable_data.angle.get(0)
+// @ts-expect-error A nullable angle uniform can return null.
+const nonnullable_angle: number = nullable_data.angle.get(0)
+const screen_distance: number = nullable_data.sdistance[0]
+const maximum_distance: number = nullable_data.max_distance
+const nullable_attrs: p.AttrsOf<NullableGlyphProps> = {
+  x: null, y: 0, angle: {value: null, units: "deg"}, distance: null, text: {value: null},
+}
+// @ts-expect-error Angle values must remain numeric or null.
+const invalid_nullable_angle: p.AttrsOf<NullableGlyphProps>["angle"] = {value: "invalid"}
+// @ts-expect-error Composing nullability must preserve angle-unit validation.
+const invalid_nullable_units: p.AttrsOf<NullableGlyphProps>["angle"] = {value: null, units: "screen"}
+void nullable_angle
+void nonnullable_angle
+void screen_distance
+void maximum_distance
+void nullable_attrs
+void invalid_nullable_angle
+void invalid_nullable_units
+
 const source = ColumnDataSource.create({data: {x: [0, 1], y: [1, 0]}})
 const plot = Plotting.figure({tools: []})
+plot.text([0, 1], [1, 0], ["first", null])
+plot.image_url({url: ["a"], x: [0], y: [0], w: [null], h: null, h_units: "screen"})
 plot.line({field: "x"}, {field: "y"}, {source})
 const detail = Plotting.figure({tools: [], x_range: plot.x_range})
 detail.scatter({field: "x"}, {field: "y"}, {source})

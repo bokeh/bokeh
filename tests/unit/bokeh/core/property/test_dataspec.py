@@ -21,6 +21,7 @@ import numpy as np
 import pytest
 
 from bokeh.core.has_props import HasProps, Local
+from bokeh.core.property.nullable import Nullable
 from bokeh.core.property.override import Override
 from bokeh.core.property.vectorization import (
     Field,
@@ -66,7 +67,7 @@ UNIT_SPECS = (
     (bcpd.AngleSpec, AngleUnits, "rad", "deg"),
     (bcpd.CoordinateSpec, CoordinateUnits, "data", "screen"),
     (bcpd.DistanceSpec, SpatialUnits, "data", "screen"),
-    (bcpd.NullDistanceSpec, SpatialUnits, "data", "screen"),
+    (Nullable(bcpd.DistanceSpec), SpatialUnits, "data", "screen"),
 )
 
 UNIT_SPEC_IDS = ("angle", "coordinate", "distance", "null-distance")

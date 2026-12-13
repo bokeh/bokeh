@@ -1,6 +1,7 @@
 import {Signal0} from "./signaling"
 import {logger} from "./logging"
 import type {HasProps} from "./has_props"
+import type {Constructor} from "./class"
 import * as enums from "./enums"
 import type {Arrayable, IntArray, FloatArray, TypedArray, uint32, Dict, Indices} from "./types"
 import {RGBAArray, ColorArray} from "./types"
@@ -67,39 +68,43 @@ export function use_theme(theme: Theme | null = null): void {
 /* eslint-disable @stylistic/indent */
 export type UniformsOf<Props> = {
   [Key in keyof Props as
-    Props[Key] extends BaseCoordinateSpec<any> ? never   :
-    Props[Key] extends VectorSpec<any, any>    ? Key     :
-    Props[Key] extends ScalarSpec<any, any>    ? Key     : never]:
-      Props[Key] extends VectorSpec<infer T, any> ? Uniform<T>       :
-      Props[Key] extends ScalarSpec<infer T, any> ? UniformScalar<T> : never
+    Props[Key] extends BaseCoordinateSpec<unknown> ? never :
+    Props[Key] extends VectorSpec<unknown>         ? Key   :
+    Props[Key] extends ScalarSpec<unknown>         ? Key   : never]:
+      Props[Key] extends VectorSpec<infer T> ? Uniform<T>       :
+      Props[Key] extends ScalarSpec<infer T> ? UniformScalar<T> : never
 }
 
+type CoordinateProperty = BaseCoordinateSpec<number | Factor | null>
+type DistanceProperty = UnitsSpec<number | null, enums.SpatialUnits>
+
 export type MaxAttrsOf<Props> = {
-  [Key in keyof Props & string as Props[Key] extends DistanceSpec ? `max_${Key}` : never]: number
+  [Key in keyof Props & string as Props[Key] extends DistanceProperty ? `max_${Key}` : never]: number
 }
 
 export type CoordsAttrsOf<Props> = {
-  [Key in keyof Props & string as Props[Key] extends BaseCoordinateSpec<any> ? Key : never]:
+  [Key in keyof Props & string as Props[Key] extends BaseCoordinateSpec<unknown> ? Key : never]:
     Props[Key] extends CoordinateSpec          ? Arrayable<number> :
+    Props[Key] extends CoordinateProperty      ? Arrayable<number | null> :
     Props[Key] extends CoordinateSeqSpec       ? RaggedArray<FloatArray> :
     Props[Key] extends CoordinateSeqSeqSeqSpec ? Arrayable<Arrayable<Arrayable<Arrayable<number>>>> : never
 }
 
 export type ScreenAttrsOf<Props> = {
-  [Key in keyof Props & string as Props[Key] extends BaseCoordinateSpec<any> | DistanceSpec ? `s${Key}` : never]:
-    Props[Key] extends CoordinateSpec | DistanceSpec ? Arrayable<number> :
-    Props[Key] extends CoordinateSeqSpec             ? RaggedArray<FloatArray> :
-    Props[Key] extends CoordinateSeqSeqSeqSpec       ? Arrayable<Arrayable<Arrayable<Arrayable<number>>>> : never
+  [Key in keyof Props & string as Props[Key] extends BaseCoordinateSpec<unknown> | DistanceProperty ? `s${Key}` : never]:
+    Props[Key] extends CoordinateProperty | DistanceProperty ? Arrayable<number> :
+    Props[Key] extends CoordinateSeqSpec                     ? RaggedArray<FloatArray> :
+    Props[Key] extends CoordinateSeqSeqSeqSpec               ? Arrayable<Arrayable<Arrayable<Arrayable<number>>>> : never
 }
 export type InheritedAttrsOf<Props> = {
   [Key in keyof Props & string as
-    Props[Key] extends VectorSpec<any, any> ? `inherited_${Key}` :
-    Props[Key] extends ScalarSpec<any, any> ? `inherited_${Key}` : never]: boolean
+    Props[Key] extends VectorSpec<unknown> ? `inherited_${Key}` :
+    Props[Key] extends ScalarSpec<unknown> ? `inherited_${Key}` : never]: boolean
 }
 /* eslint-enable @stylistic/indent */
 
 export type InheritedScreenOf<Props> = {
-  [Key in keyof Props & string as Props[Key] extends BaseCoordinateSpec<any> | DistanceSpec ? `inherited_s${Key}` : never]: boolean
+  [Key in keyof Props & string as Props[Key] extends BaseCoordinateSpec<unknown> | DistanceProperty ? `inherited_s${Key}` : never]: boolean
 }
 
 export type InheritedOf<Props> = InheritedAttrsOf<Props> & InheritedScreenOf<Props>
@@ -150,7 +155,15 @@ export type Unset = typeof unset
 export class UnsetValueError extends Error {}
 
 export abstract class Property<T = unknown> {
+  /** Preserve the null representation of specs that already support it. */
+  static readonly inherently_nullable: boolean = false
+
   __value__: T
+
+  /** Whether the spec class explicitly supports null values. */
+  get is_nullable(): boolean {
+    return (this.constructor as typeof Property).inherently_nullable
+  }
 
   get syncable(): boolean {
     return !this.internal
@@ -447,10 +460,11 @@ export abstract class ScalarSpec<T, S extends Scalar<T> = Scalar<T>> extends Pro
 }
 
 export class DictScalar<T> extends ScalarSpec<Dict<T>> {}
-export class ColorScalar extends ScalarSpec<types.Color | null> {}
+export class ColorScalar extends ScalarSpec<types.Color | null> {
+  static override readonly inherently_nullable = true
+}
 export class NumberScalar extends ScalarSpec<number> {}
 export class StringScalar extends ScalarSpec<string> {}
-export class NullStringScalar extends ScalarSpec<string | null> {}
 export class ArrayScalar extends ScalarSpec<any[]> {}
 export class LineJoinScalar extends ScalarSpec<enums.LineJoin> {}
 export class LineCapScalar extends ScalarSpec<enums.LineCap> {}
@@ -464,6 +478,8 @@ export class FontSizeScalar extends ScalarSpec<string> {}
 export class FontStyleScalar extends ScalarSpec<enums.FontStyle> {}
 export class TextAlignScalar extends ScalarSpec<enums.TextAlign> {}
 export class TextBaselineScalar extends ScalarSpec<enums.TextBaseline> {}
+
+type ConvertedArray<T, A extends TypedArray> = A | (null extends T ? (number | null)[] : never)
 
 export abstract class VectorSpec<T, V extends Vector<T> = Vector<T>> extends Property<T | V> {
   declare __value__: T
@@ -542,6 +558,10 @@ export abstract class VectorSpec<T, V extends Vector<T> = Vector<T>> extends Pro
     return new UniformVector(values)
   }
 
+  protected _uniform_vector(values: Arrayable<T>): UniformVector<T> {
+    return this.vector(this.v_materialize(values))
+  }
+
   uniform(source: IndexedDataSource, indices?: Indices): Uniform<T/*T_out!!!*/> {
     const obj = this.get_value()
     const n = source.get_length() ?? 1
@@ -552,8 +572,7 @@ export abstract class VectorSpec<T, V extends Vector<T> = Vector<T>> extends Pro
         if (transform != null) {
           array = transform.v_compute(array)
         }
-        array = this.v_materialize(array)
-        return this.vector(array)
+        return this._uniform_vector(array)
       } else {
         const message = `attempted to retrieve property array for nonexistent field '${field}'`
         if (settings.force_fields) {
@@ -569,8 +588,7 @@ export abstract class VectorSpec<T, V extends Vector<T> = Vector<T>> extends Pro
       if (transform != null) {
         array = transform.v_compute(array)
       }
-      array = this.v_materialize(array)
-      return this.vector(array)
+      return this._uniform_vector(array)
     } else if (isValue(obj)) {
       const {value, transform} = obj
       let result = value
@@ -631,9 +649,107 @@ export abstract class VectorSpec<T, V extends Vector<T> = Vector<T>> extends Pro
     }
     return array
   }
+
+  protected _convert_array<A extends TypedArray>(values: Arrayable<number>, type: new (values: Arrayable<number>) => A): ConvertedArray<T, A> {
+    return new type(values)
+  }
 }
 
 export abstract class DataSpec<T> extends VectorSpec<T> {}
+
+/** Preserve null values while delegating conversion to the wrapped spec. */
+export function Nullable<P extends ScalarSpec<unknown> | VectorSpec<unknown>>(
+  base: Constructor<P> & {readonly inherently_nullable: true},
+): Constructor<P>
+export function Nullable<T, Units>(base: Constructor<UnitsSpec<T, Units>>): Constructor<UnitsSpec<T | null, Units>>
+export function Nullable<T, Dim extends "x" | "y">(
+  base: Constructor<BaseCoordinateSpec<T> & {readonly dimension: Dim}>,
+): Constructor<BaseCoordinateSpec<T | null> & {readonly dimension: Dim}>
+export function Nullable<T>(base: Constructor<VectorSpec<T>>): Constructor<VectorSpec<T | null>>
+export function Nullable<T>(base: Constructor<ScalarSpec<T>>): Constructor<ScalarSpec<T | null>>
+export function Nullable(
+  base: (Constructor<ScalarSpec<unknown>> | Constructor<VectorSpec<unknown>>) & {
+    readonly inherently_nullable?: boolean
+  },
+): Constructor {
+  if (base.inherently_nullable === true) {
+    return base
+  }
+  return is_vector_spec(base) ? nullable_vector(base) : nullable_scalar(base)
+}
+
+function is_vector_spec(base: Constructor): base is Constructor<VectorSpec<unknown>> {
+  return base.prototype instanceof VectorSpec
+}
+
+function nullable_scalar(Base: Constructor<ScalarSpec<unknown>>) {
+  return class extends Base {
+    static readonly inherently_nullable = true
+
+    override valid(value: unknown): boolean {
+      return value === null || super.valid(value)
+    }
+
+    override materialize(value: unknown): unknown {
+      return value === null ? null : super.materialize(value)
+    }
+  }
+}
+
+function nullable_vector(Base: Constructor<VectorSpec<unknown>>) {
+  function all_present<T>(values: Arrayable<T | null>): values is Arrayable<T> {
+    return !includes(values, null)
+  }
+
+  // Typed conversions can coerce null to zero. Convert just the present values
+  // and read them back through the spec's uniform to preserve custom encodings.
+  function convert_present<T, U>(values: Arrayable<T | null>, convert: (present: T[]) => UniformVector<U>): (U | null)[] {
+    const present: T[] = []
+    for (const value of values) {
+      if (value !== null) {
+        present.push(value)
+      }
+    }
+    const converted = convert(present)
+    let i = 0
+    return Array.from(values, (value) => value === null ? null : converted.get(i++))
+  }
+
+  return class extends Base {
+    static readonly inherently_nullable = true
+
+    override valid(value: unknown): boolean {
+      return value === null || super.valid(value)
+    }
+
+    override materialize(value: unknown): unknown {
+      return value === null ? null : super.materialize(value)
+    }
+
+    protected override _uniform_vector(values: Arrayable<unknown>): UniformVector<unknown> {
+      if (all_present(values)) {
+        return super.vector(super.v_materialize(values))
+      }
+
+      const converted = convert_present(values, (present) => super.vector(super.v_materialize(present)))
+      return new UniformVector(converted)
+    }
+
+    override v_materialize(values: Arrayable<unknown>): Arrayable<unknown> {
+      return this._uniform_vector(values).array
+    }
+
+    protected override _convert_array<A extends TypedArray>(
+      values: Arrayable<number | null>, type: new (values: Arrayable<number>) => A,
+    ): A | (number | null)[] {
+      if (all_present(values)) {
+        return super._convert_array(values, type)
+      }
+
+      return convert_present(values, (present) => new UniformVector(super._convert_array(present, type)))
+    }
+  }
+}
 
 export abstract class UnitsSpec<T, Units> extends VectorSpec<T, Dimensional<Vector<T>, Units>> {
   abstract get default_units(): Units
@@ -641,7 +757,7 @@ export abstract class UnitsSpec<T, Units> extends VectorSpec<T, Dimensional<Vect
 
   protected override _value: this["__vector__"] | Unset = unset
 
-  override _update(attr_value: any): void {
+  override _update(attr_value: T | Dimensional<Vector<T>, Units>): void {
     super._update(attr_value)
 
     if (this._value !== unset) {
@@ -671,7 +787,7 @@ export abstract class UnitsSpec<T, Units> extends VectorSpec<T, Dimensional<Vect
 
 export abstract class NumberUnitsSpec<Units> extends UnitsSpec<number, Units> {
   override array(source: IndexedDataSource): FloatArray {
-    return new Float64Array(super.array(source) as Arrayable<number>)
+    return this._convert_array(super.array(source) as Arrayable<number>, Float64Array)
   }
 }
 
@@ -799,19 +915,13 @@ export class DistanceSpec extends NumberUnitsSpec<enums.SpatialUnits> {
   }
 }
 
-export class NullDistanceSpec extends DistanceSpec { // TODO: T = number | null
-  override materialize(value: number | null): number {
-    return value ?? NaN
-  }
-}
-
 export class BooleanSpec extends DataSpec<boolean> {
   override v_materialize(values: Arrayable<boolean>): Arrayable<boolean> /* Uint8Array */ {
     return new Uint8Array(values as any) as any
   }
 
   override array(source: IndexedDataSource): Uint8Array {
-    return new Uint8Array(super.array(source) as any)
+    return this._convert_array(super.array(source) as Arrayable<number>, Uint8Array)
   }
 }
 
@@ -821,7 +931,7 @@ export class IntSpec extends DataSpec<number> {
   }
 
   override array(source: IndexedDataSource): IntArray {
-    return new Int32Array(super.array(source) as Arrayable<number>)
+    return this._convert_array(super.array(source) as Arrayable<number>, Int32Array)
   }
 }
 
@@ -831,7 +941,7 @@ export class NumberSpec extends DataSpec<number> {
   }
 
   override array(source: IndexedDataSource): FloatArray {
-    return new Float64Array(super.array(source) as Arrayable<number>)
+    return this._convert_array(super.array(source) as Arrayable<number>, Float64Array)
   }
 }
 
@@ -842,6 +952,8 @@ export class ScreenSizeSpec extends NumberSpec {
 }
 
 export class ColorSpec extends DataSpec<types.Color | null> {
+  static override readonly inherently_nullable = true
+
   override materialize(color: types.Color | null): uint32 {
     return encode_rgba(color2rgba(color))
   }
@@ -946,7 +1058,6 @@ export class ColorSpec extends DataSpec<types.Color | null> {
 export class NDArraySpec extends DataSpec<NDArrayType<number>> {}
 
 export class StringSpec extends DataSpec<string> {}
-export class NullStringSpec extends DataSpec<string | null> {}
 export class ArraySpec extends DataSpec<any[]> {}
 
 export const ExtMarkerType = PrefixedStr("@")
