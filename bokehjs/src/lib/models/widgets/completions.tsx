@@ -9,6 +9,7 @@ import type {Align, Placement} from "core/util/panes"
 import {DropPane} from "core/util/panes"
 import {strip_diacritics} from "core/util/diacritics"
 import {fuzzy_match, bonus_of} from "./fuzzy"
+import {InputButton} from "ui/input_button"
 import {Enum} from "core/kinds"
 import type {Infer} from "core/kinds"
 import {Bool, Int, List, NonNegative, Nullable, Positive, Str} from "core/kinds"
@@ -633,16 +634,6 @@ const strategy_labels: {[K in SearchStrategy]: string} = {
 }
 
 /**
- * Whether only (left) Alt is held, possibly with Shift, e.g. for Alt+C or
- * Alt+Shift+S. Right Alt (AltGr) doesn't count, because it's used to type
- * characters, e.g. AltGr+C types "ć" in Polish. It's reported as `AltGraph`,
- * on Windows also with Ctrl and Alt.
- */
-function is_alt_only(event: KeyboardEvent): boolean {
-  return event.altKey && !event.ctrlKey && !event.metaKey && !event.getModifierState("AltGraph")
-}
-
-/**
  * The search strategy following `strategy` in the order of `SearchStrategy`,
  * or preceding it if `backwards`, wrapping around.
  */
@@ -798,7 +789,7 @@ export function Combobox(props: ComboboxProps): VNode {
    */
   const search_shortcut = (event: TargetedKeyboardEvent<HTMLInputElement>): boolean => {
     const {search_buttons=[], case_sensitive=true, ignore_diacritics=true, search_strategy="includes"} = props_ref.current
-    if (search_buttons.length == 0 || !is_alt_only(event)) {
+    if (search_buttons.length == 0 || !InputButton.is_alt_only(event)) {
       return false
     }
     switch (event.code) {
@@ -895,54 +886,42 @@ export function Combobox(props: ComboboxProps): VNode {
   const open = list.open.value
 
   const search_button = (button: SearchButton): VNode => {
-    const common = {
-      key: button,
-      type: "button",
-      tabIndex: -1,
-      "aria-controls": list.menu_id,
-      disabled,
-      // Keep the focus in the input.
-      onPointerDown: (event: PointerEvent) => event.preventDefault(),
-    } as const
+    const common = {key: button, "aria-controls": list.menu_id, disabled}
     switch (button) {
       case "case_sensitive": {
         return (
-          <button
+          <InputButton
             {...common}
-            class={cls(completions_css.search_button, completions_css.case_sensitive)}
-            title="Match case (Alt+C)"
-            aria-label="Match case"
-            aria-keyshortcuts="Alt+C"
-            aria-pressed={case_sensitive}
+            class={completions_css.case_sensitive}
+            label="Match case"
+            shortcuts={["Alt+C"]}
+            pressed={case_sensitive}
             onClick={() => props_ref.current.on_case_sensitive?.(!case_sensitive)}
-          ><div class={completions_css.icon}/></button>
+          />
         )
       }
       case "ignore_diacritics": {
         return (
-          <button
+          <InputButton
             {...common}
-            class={cls(completions_css.search_button, completions_css.ignore_diacritics)}
-            title="Ignore diacritics (Alt+D)"
-            aria-label="Ignore diacritics"
-            aria-keyshortcuts="Alt+D"
-            aria-pressed={ignore_diacritics}
+            class={completions_css.ignore_diacritics}
+            label="Ignore diacritics"
+            shortcuts={["Alt+D"]}
+            pressed={ignore_diacritics}
             onClick={() => props_ref.current.on_ignore_diacritics?.(!ignore_diacritics)}
-          ><div class={completions_css.icon}/></button>
+          />
         )
       }
       case "search_strategy": {
         return (
-          <button
+          <InputButton
             {...common}
-            class={completions_css.search_button}
             data-strategy={search_strategy}
-            title={`${strategy_labels[search_strategy]} (Alt+S)`}
-            aria-label={strategy_labels[search_strategy]}
-            aria-keyshortcuts="Alt+S Alt+Shift+S"
+            label={strategy_labels[search_strategy]}
+            shortcuts={["Alt+S", "Alt+Shift+S"]}
             // Shift+click cycles backwards, like Alt+Shift+S.
             onClick={(event) => props_ref.current.on_search_strategy?.(next_strategy(search_strategy, event.shiftKey))}
-          ><div class={completions_css.icon}/></button>
+          />
         )
       }
     }

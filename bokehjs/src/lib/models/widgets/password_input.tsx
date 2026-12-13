@@ -3,10 +3,12 @@ import type {StyleSheetLike} from "core/stylesheets"
 import type {VNode} from "core/vdom"
 import type * as p from "core/properties"
 import {bind} from "core/class"
+import {InputButton} from "ui/input_button"
 import * as password_input_css from "styles/widgets/password_input.css"
 import * as inputs_css from "styles/widgets/inputs.css"
 
 import {signal} from "@preact/signals"
+import type {TargetedKeyboardEvent} from "preact"
 
 export class PasswordInputView extends TextInputView {
   declare readonly model: PasswordInput
@@ -14,7 +16,7 @@ export class PasswordInputView extends TextInputView {
   declare readonly values: PasswordInput.Attrs
 
   override stylesheets(): StyleSheetLike[] {
-    return [...super.stylesheets(), password_input_css.default]
+    return [...super.stylesheets(), InputButton.stylesheet, password_input_css.default]
   }
 
   readonly unprotected = signal(false)
@@ -22,6 +24,15 @@ export class PasswordInputView extends TextInputView {
   @bind
   protected _toggle_click(): void {
     this.unprotected.value = !this.unprotected.value
+  }
+
+  /** Alt+S shows or hides the password, like clicking the toggle. */
+  @bind
+  protected _key_down(event: TargetedKeyboardEvent<HTMLInputElement>): void {
+    if (InputButton.is_alt_only(event) && !event.shiftKey && event.code == "KeyS") {
+      event.preventDefault()
+      this._toggle_click()
+    }
   }
 
   override component(): VNode {
@@ -41,21 +52,20 @@ export class PasswordInputView extends TextInputView {
           disabled={disabled}
           placeholder={placeholder}
           maxLength={max_length ?? undefined}
+          onKeyDown={this._key_down}
           onKeyUp={this._key_up}
           onChange={(event) => this.model.value = event.currentTarget.value}
           onInput={(event) => this.model.value_input = event.currentTarget.value}
         />
-        <button
-          type="button"
+        <InputButton
           class={password_input_css.toggle}
-          aria-label="Show password"
-          aria-pressed={unprotected}
+          label="Show password"
+          shortcuts={["Alt+S"]}
+          pressed={unprotected}
           aria-controls={this.input_id}
           disabled={disabled}
           onClick={this._toggle_click}
-        >
-          <div class={password_input_css.icon}></div>
-        </button>
+        />
       </InputLayout>
     )
   }

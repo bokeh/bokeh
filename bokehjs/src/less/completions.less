@@ -18,46 +18,8 @@
   }
 }
 
-// Buttons switching case sensitivity and cycling through search strategies,
-// shown inside the input box (like the toggle of a password input).
-.bk-search-button {
-  flex: none;
-  align-self: center;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  margin: 0 1px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: 3px;
-  background: transparent;
-  cursor: pointer;
-
-  .bk-icon {
-    width: 14px;
-    height: 14px;
-    .icon-mask-base(var(--icon-color));
-  }
-
-  &:hover:not(:disabled) {
-    background-color: var(--active-tool-background);
-  }
-
-  &[aria-pressed="true"] {
-    border-color: var(--active-tool-border-color);
-    background-color: var(--active-tool-background);
-  }
-
-  &:disabled {
-    cursor: inherit;
-
-    .bk-icon {
-      .mask-color(var(--icon-color-disabled));
-    }
-  }
-
+// Icons of buttons switching search options (see `InputButton`).
+.bk-input-button {
   &.bk-case-sensitive .bk-icon {
     .mask-image(var(--bokeh-icon-letter-case));
   }

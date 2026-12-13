@@ -5,6 +5,7 @@ import {Combobox, CompletionsCommon} from "../../completions"
 import type {Item} from "../definitions"
 import {CellEditor, CellEditorView} from "./cell_editor"
 import type {EditorInputProps} from "./cell_editor"
+import {InputButton} from "ui/input_button"
 
 import dropdown_css from "styles/dropdown.css"
 import completions_css from "styles/completions.css"
@@ -19,7 +20,7 @@ export class StringEditorView extends CellEditorView {
   }
 
   override stylesheets(): StyleSheetLike[] {
-    return [...super.stylesheets(), dropdown_css, completions_css]
+    return [...super.stylesheets(), dropdown_css, InputButton.stylesheet, completions_css]
   }
 
   protected input({ref, onKeyDown}: EditorInputProps): VNode {

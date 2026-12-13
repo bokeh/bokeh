@@ -8,6 +8,7 @@ import type {VNode} from "core/vdom"
 import type {StyleSheetLike} from "core/stylesheets"
 import type * as p from "core/properties"
 import {bind} from "core/class"
+import {InputButton} from "ui/input_button"
 
 import * as inputs_css from "styles/widgets/inputs.css"
 import * as dropdown_css from "styles/dropdown.css"
@@ -23,7 +24,7 @@ export class AutocompleteInputView extends TextInputView {
   protected readonly _completions = new CompletionsList("menu")
 
   override stylesheets(): StyleSheetLike[] {
-    return [...super.stylesheets(), dropdown_css.default, completions_css.default]
+    return [...super.stylesheets(), dropdown_css.default, InputButton.stylesheet, completions_css.default]
   }
 
   override component(): VNode {

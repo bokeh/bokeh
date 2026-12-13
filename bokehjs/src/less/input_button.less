@@ -1,0 +1,42 @@
+@import "./_mixins.less";
+
+// A small icon button shown inside an input box (see `InputButton`), e.g. the
+// show/hide button of a password input or the search buttons of a combobox.
+.bk-input-button {
+  flex: none;
+  align-self: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin: 0 1px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  cursor: pointer;
+
+  .bk-icon {
+    width: 14px;
+    height: 14px;
+    .icon-mask-base(var(--icon-color));
+  }
+
+  &:hover:not(:disabled) {
+    background-color: var(--active-tool-background);
+  }
+
+  &[aria-pressed="true"] {
+    border-color: var(--active-tool-border-color);
+    background-color: var(--active-tool-background);
+  }
+
+  &:disabled {
+    cursor: inherit;
+
+    .bk-icon {
+      .mask-color(var(--icon-color-disabled));
+    }
+  }
+}
