@@ -7,12 +7,12 @@ and Enter again to commit the edit. Escape closes the suggestions first and
 cancels the edit second. The "Notes" column has no suggestions. Letters
 without diacritics match letters with them, e.g. "lodz" suggests "Łódź".
 
-The buttons inside the text input and the "City" cells switch case
-sensitivity (Aa, Alt+C) and diacritics sensitivity (áa, Alt+D), and cycle
-through search strategies (Alt+S): suggestions include ([…]), start with ([…)
-or end with (…]) the typed text, match it as a regular expression (ab+), or
-include its letters in the same order, best matches first ([~], e.g. "sf"
-suggests "Santa Fe" and "San Francisco").
+The buttons inside the text input switch case sensitivity (Aa, Alt+C) and
+ignoring diacritics (áa, Alt+D), and cycle through search strategies (Alt+S):
+suggestions include ([…]), start with ([…) or end with (…]) the typed text,
+match it as a regular expression (ab+), or include its letters in the same
+order, best matches first ([~], e.g. "sf" suggests "Santa Fe" and "San
+Francisco").
 
 .. bokeh-example-metadata::
     :title: Data table completions
@@ -49,7 +49,7 @@ source = ColumnDataSource(data=dict(
 ))
 
 columns = [
-    TableColumn(field="city", title="City", editor=StringEditor(completions=cities, search_buttons=True)),
+    TableColumn(field="city", title="City", editor=StringEditor(completions=cities)),
     TableColumn(field="notes", title="Notes", editor=StringEditor()),
 ]
 table = DataTable(source=source, columns=columns, editable=True, width=500, height=300)
