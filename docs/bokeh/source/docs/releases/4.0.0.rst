@@ -123,6 +123,30 @@ New features
   are labelled.
 * :class:`~bokeh.models.FileInput` now looks like a text input showing the
   chosen files, and accepts files dropped onto it.
+* Improved completions of :class:`~bokeh.models.AutocompleteInput`, and
+  implemented completions of :class:`~bokeh.models.StringEditor`, which share
+  the same options:
+
+  - ``search_strategy`` supports ``"ends_with"``, ``"regex"`` and ``"fuzzy"``,
+    in addition to ``"includes"`` and ``"starts_with"`` (see the
+    ``SearchStrategy`` enum).
+  - ``ignore_diacritics`` matches letters regardless of their diacritics, e.g.
+    ``"Krakow"`` matches ``"Kraków"``.
+  - Matched text is highlighted in the list of completions.
+  - ``dropdown_button`` adds a button for showing all completions.
+  - ``search_buttons`` adds buttons to the input for switching
+    ``case_sensitive``, ``ignore_diacritics`` and ``search_strategy`` (see the
+    ``SearchButton`` enum, or use ``True`` for all buttons). These options can
+    also be switched with ``Alt+C``, ``Alt+D`` and ``Alt+S`` (``Alt+Shift+S``
+    backwards).
+  - ``completions`` can be provided by a :class:`~bokeh.models.CustomJS`
+    callback, given the typed text, the options and an ``AbortSignal``, e.g.
+    to fetch completions from a remote source. Callbacks can return
+    completions already filtered, and slow callbacks are indicated with a
+    progress line along the input.
+* :class:`~bokeh.models.CustomJS` callbacks get ``utils`` in their context,
+  with ``delay(ms, signal)``, which returns a promise resolved after ``ms``
+  milliseconds, or rejected when ``signal`` is aborted.
 * Widgets and layouts are disabled when any of their ancestors (e.g. a
   :class:`~bokeh.models.GroupBox`) is disabled. This now includes sliders,
   checkbox and radio groups, the toggle of a split
@@ -521,6 +545,21 @@ API changes
   instead of ``"starts_with"``, so completions match the typed text anywhere,
   not only at their start. Set ``search_strategy="starts_with"`` to keep the
   previous behavior.
+* Completions of :class:`~bokeh.models.AutocompleteInput` ignore diacritics by
+  default. Set ``ignore_diacritics=False`` to keep the previous behavior.
+* :class:`~bokeh.models.AutocompleteInput` shows buttons for switching
+  ``case_sensitive`` and ``search_strategy`` by default, which take some of
+  the width of the input. Set ``search_buttons=False`` to hide them.
+* The button showing the password of :class:`~bokeh.models.PasswordInput` is
+  no longer reachable with ``Tab``. Use ``Alt+S`` instead. The button is
+  slightly wider and appears pressed while the password is shown.
+* Text of input widgets uses the font of the widget, i.e. ``--bokeh-font-size``
+  (12px by default) and the font family of the theme, instead of the
+  browser's default font of form controls. Inputs without a fixed width are
+  narrower and the height of multiline inputs, e.g.
+  :class:`~bokeh.models.TextAreaInput` and
+  :class:`~bokeh.models.MultiSelect`, changed. ``prefix`` and ``suffix`` are
+  centered vertically.
 * In BokehJS, input widgets render with virtual DOM (:bokeh-pull:`15025`).
   This only affects extensions and custom stylesheets:
 
