@@ -46,7 +46,7 @@ export const CompletionsCommon: p.DefineOf<CompletionsCommon.Props> = {
   min_characters: [ NonNegative(Int), 2 ],
   max_completions: [ Nullable(Positive(Int)), null ],
   case_sensitive: [ Bool, true ],
-  ignore_diacritics: [ Bool, false ],
+  ignore_diacritics: [ Bool, true ],
   search_strategy: [ SearchStrategy, "includes" ],
   dropdown_button: [ Bool, false ],
   search_buttons: [ Bool, false ],
@@ -56,7 +56,7 @@ export type FilterOptions = {
   case_sensitive?: boolean
   /**
    * Whether letters without diacritics match letters with diacritics, e.g. "s"
-   * matches "ś" and "l" matches "ł", but not vice versa.
+   * matches "ś" and "l" matches "ł", but not vice versa. Enabled by default.
    */
   ignore_diacritics?: boolean
   search_strategy?: SearchStrategy
@@ -97,7 +97,7 @@ export function completion_matcher(term: string, options: FilterOptions = {}): M
 }
 
 function search(term: string, options: FilterOptions): Search {
-  const {case_sensitive=true, ignore_diacritics=false, search_strategy="includes"} = options
+  const {case_sensitive=true, ignore_diacritics=true, search_strategy="includes"} = options
   const matching = char_matching(term, case_sensitive, ignore_diacritics)
   switch (search_strategy) {
     case "regex": {
@@ -765,7 +765,7 @@ export function Combobox(props: ComboboxProps): VNode {
   }
 
   // Offer completions again when matching changes, e.g. using search buttons.
-  const {case_sensitive=true, ignore_diacritics=false, search_strategy="includes"} = props
+  const {case_sensitive=true, ignore_diacritics=true, search_strategy="includes"} = props
   useLayoutEffect(() => {
     if (list.open.peek()) {
       refresh(true)

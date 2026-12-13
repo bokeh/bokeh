@@ -8118,7 +8118,7 @@
     max_completions: null,
     min_characters: 2,
     case_sensitive: true,
-    ignore_diacritics: false,
+    ignore_diacritics: true,
     search_strategy: "includes",
     dropdown_button: false,
     search_buttons: false,
@@ -8555,7 +8555,6 @@
     ],
     min_characters: 0,
     case_sensitive: false,
-    ignore_diacritics: true,
     dropdown_button: true,
   },
   StringFormatter: {

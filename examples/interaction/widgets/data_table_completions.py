@@ -58,7 +58,6 @@ auto_complete = AutocompleteInput(
     completions=cities,
     min_characters=1,
     case_sensitive=False,
-    ignore_diacritics=True,
     search_buttons=True,
     width=300,
 )

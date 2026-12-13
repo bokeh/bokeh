@@ -80,9 +80,9 @@ describe("models/widgets/completions module", () => {
       it("should respect case_sensitive and ignore_diacritics", () => {
         expect(filter_completions(cities, "sf", {search_strategy: "fuzzy"})).to.be.equal([])
         expect(filter_completions(cities, "SF", {search_strategy: "fuzzy"})).to.be.equal(["Santa Fe", "San Francisco"])
-        expect(filter_completions(["Łódź", "Lodz"], "ldz", fuzzy)).to.be.equal(["Lodz"])
-        expect(filter_completions(["Łódź", "Lodz"], "ldz", {...fuzzy, ignore_diacritics: true})).to.be.equal(["Łódź", "Lodz"])
-        expect(filter_completions(["Łódź", "Lodz"], "łdz", {...fuzzy, ignore_diacritics: true})).to.be.equal(["Łódź"])
+        expect(filter_completions(["Łódź", "Lodz"], "ldz", {...fuzzy, ignore_diacritics: false})).to.be.equal(["Lodz"])
+        expect(filter_completions(["Łódź", "Lodz"], "ldz", fuzzy)).to.be.equal(["Łódź", "Lodz"])
+        expect(filter_completions(["Łódź", "Lodz"], "łdz", fuzzy)).to.be.equal(["Łódź"])
       })
     })
 
@@ -101,8 +101,12 @@ describe("models/widgets/completions module", () => {
         expect(filter_completions(completions, "Pieś", options)).to.be.equal(["Pieśń"])
       })
 
-      it("should not match letters with diacritics with letters without them by default", () => {
-        expect(filter_completions(completions, "Lodz")).to.be.equal(["Lodz"])
+      it("should match letters with diacritics with letters without them by default", () => {
+        expect(filter_completions(completions, "Lodz")).to.be.equal(["Łódź", "Lodz"])
+      })
+
+      it("should not match letters with diacritics with letters without them with ignore_diacritics=false", () => {
+        expect(filter_completions(completions, "Lodz", {ignore_diacritics: false})).to.be.equal(["Lodz"])
       })
 
       it("should respect case_sensitive", () => {
