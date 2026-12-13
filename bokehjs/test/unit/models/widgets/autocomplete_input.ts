@@ -196,5 +196,66 @@ describe("AutocompleteInput", () => {
       strategies.push(obj.search_strategy)
     }
     expect(strategies).to.be.equal(["ends_with", "regex", "fuzzy", "includes"])
+
+    // Shift+click cycles backwards.
+    strategy_el.dispatchEvent(new MouseEvent("click", {shiftKey: true, bubbles: true}))
+    await view.ready
+    expect(obj.search_strategy).to.be.equal("fuzzy")
+  })
+
+  it("should switch search options with left Alt+C, Alt+S and Alt+Shift+S, but not with AltGr", async () => {
+    const completions = ["apple", "apricot"]
+    const obj = AutocompleteInput.create({completions, case_sensitive: true})
+    const {view} = await display(obj, [500, 300])
+    const {input_el} = typing(view)
+
+    const keydown = async (code: string, init: KeyboardEventInit) => {
+      const event = new KeyboardEvent("keydown", {code, bubbles: true, cancelable: true, ...init})
+      input_el.dispatchEvent(event)
+      await view.ready
+      return event
+    }
+
+    // Not without search buttons.
+    expect((await keydown("KeyC", {key: "c", altKey: true})).defaultPrevented).to.be.false
+    expect(obj.case_sensitive).to.be.true
+
+    obj.search_buttons = true
+    await view.ready
+
+    expect((await keydown("KeyC", {key: "c", altKey: true})).defaultPrevented).to.be.true
+    expect(obj.case_sensitive).to.be.false
+    expect((await keydown("KeyS", {key: "s", altKey: true})).defaultPrevented).to.be.true
+    expect(obj.search_strategy).to.be.equal("starts_with")
+    expect((await keydown("KeyS", {key: "S", altKey: true, shiftKey: true})).defaultPrevented).to.be.true
+    expect(obj.search_strategy).to.be.equal("includes")
+    expect((await keydown("KeyS", {key: "S", altKey: true, shiftKey: true})).defaultPrevented).to.be.true
+    expect(obj.search_strategy).to.be.equal("fuzzy")
+    expect((await keydown("KeyS", {key: "s", altKey: true})).defaultPrevented).to.be.true
+    expect(obj.search_strategy).to.be.equal("includes")
+    expect((await keydown("KeyS", {key: "s", altKey: true})).defaultPrevented).to.be.true
+    expect(obj.search_strategy).to.be.equal("starts_with")
+
+    // Alt+Shift+C isn't a shortcut.
+    expect((await keydown("KeyC", {key: "C", altKey: true, shiftKey: true})).defaultPrevented).to.be.false
+    expect(obj.case_sensitive).to.be.false
+
+    // AltGr, as reported on Linux and on Windows (also as Ctrl+Alt), types characters.
+    expect((await keydown("KeyC", {key: "ć", modifierAltGraph: true})).defaultPrevented).to.be.false
+    expect((await keydown("KeyC", {key: "ć", altKey: true, ctrlKey: true, modifierAltGraph: true})).defaultPrevented).to.be.false
+    expect((await keydown("KeyC", {key: "c", altKey: true, ctrlKey: true})).defaultPrevented).to.be.false
+    expect(obj.case_sensitive).to.be.false
+    expect(obj.search_strategy).to.be.equal("starts_with")
+
+    const case_el = view.shadow_el.querySelector("button[aria-label='Match case']")
+    expect_not_null(case_el)
+    expect(case_el.getAttribute("aria-keyshortcuts")).to.be.equal("Alt+C")
+    expect(case_el.getAttribute("title")).to.be.equal("Match case (Alt+C)")
+    expect(case_el.getAttribute("tabindex")).to.be.equal("-1")
+    const strategy_el = view.shadow_el.querySelector("button[aria-label^='Search strategy']")
+    expect_not_null(strategy_el)
+    expect(strategy_el.getAttribute("aria-keyshortcuts")).to.be.equal("Alt+S Alt+Shift+S")
+    expect(strategy_el.getAttribute("title")).to.be.equal("Search strategy: starts with (Alt+S)")
+    expect(strategy_el.getAttribute("tabindex")).to.be.equal("-1")
   })
 })

@@ -627,11 +627,25 @@ const strategy_labels: {[K in SearchStrategy]: string} = {
   fuzzy: "fuzzy",
 }
 
-/** The search strategy following `strategy`, in the order of `SearchStrategy`. */
-function next_strategy(strategy: SearchStrategy): SearchStrategy {
+/**
+ * Whether only (left) Alt is held, possibly with Shift, e.g. for Alt+C or
+ * Alt+Shift+S. Right Alt (AltGr) doesn't count, because it's used to type
+ * characters, e.g. AltGr+C types "ć" in Polish. It's reported as `AltGraph`,
+ * on Windows also with Ctrl and Alt.
+ */
+function is_alt_only(event: KeyboardEvent): boolean {
+  return event.altKey && !event.ctrlKey && !event.metaKey && !event.getModifierState("AltGraph")
+}
+
+/**
+ * The search strategy following `strategy` in the order of `SearchStrategy`,
+ * or preceding it if `backwards`, wrapping around.
+ */
+function next_strategy(strategy: SearchStrategy, backwards: boolean = false): SearchStrategy {
   const strategies = [...SearchStrategy]
+  const {length} = strategies
   const i = strategies.indexOf(strategy)
-  return strategies[(i + 1) % strategies.length]
+  return strategies[(i + (backwards ? length - 1 : 1)) % length]
 }
 
 type InputAttributes = Omit<JSX.InputHTMLAttributes<HTMLInputElement>,
@@ -654,8 +668,9 @@ export type ComboboxProps = InputAttributes & FilterOptions & {
   toggle?: boolean
   /**
    * Whether to show buttons switching `case_sensitive` and cycling through
-   * search strategies, which report the new values to `on_case_sensitive`
-   * and `on_search_strategy`. The owner is expected to pass them back.
+   * search strategies, also with Alt+C and Alt+S (Alt+Shift+S cycles
+   * backwards), which report the new values to `on_case_sensitive` and
+   * `on_search_strategy`. The owner is expected to pass them back.
    */
   search_buttons?: boolean
   on_case_sensitive?: (case_sensitive: boolean) => void
@@ -766,8 +781,35 @@ export function Combobox(props: ComboboxProps): VNode {
     props_ref.current.on_select?.(text)
   }
 
+  /**
+   * Handles shortcuts of search buttons, i.e. Alt+C, and Alt+S and Alt+Shift+S
+   * (backwards). Physical keys (`code`) are used, so that shortcuts work with
+   * any keyboard layout.
+   */
+  const search_shortcut = (event: TargetedKeyboardEvent<HTMLInputElement>): boolean => {
+    const {search_buttons=false, case_sensitive=true, search_strategy="includes"} = props_ref.current
+    if (!search_buttons || !is_alt_only(event)) {
+      return false
+    }
+    switch (event.code) {
+      case "KeyC": {
+        if (event.shiftKey) {
+          return false
+        }
+        props_ref.current.on_case_sensitive?.(!case_sensitive)
+        return true
+      }
+      case "KeyS": {
+        props_ref.current.on_search_strategy?.(next_strategy(search_strategy, event.shiftKey))
+        return true
+      }
+      default:
+        return false
+    }
+  }
+
   const on_key_down = (event: TargetedKeyboardEvent<HTMLInputElement>) => {
-    const handled = (() => {
+    const handled = search_shortcut(event) || (() => {
       switch (event.key) {
         case "ArrowUp":
         case "ArrowDown": {
@@ -857,8 +899,9 @@ export function Combobox(props: ComboboxProps): VNode {
             type="button"
             class={cls(completions_css.search_button, completions_css.case_sensitive)}
             tabIndex={-1}
-            title="Match case"
+            title="Match case (Alt+C)"
             aria-label="Match case"
+            aria-keyshortcuts="Alt+C"
             aria-pressed={case_sensitive}
             aria-controls={list.menu_id}
             disabled={disabled}
@@ -871,12 +914,14 @@ export function Combobox(props: ComboboxProps): VNode {
             class={completions_css.search_button}
             data-strategy={search_strategy}
             tabIndex={-1}
-            title={`Search strategy: ${strategy_labels[search_strategy]}`}
+            title={`Search strategy: ${strategy_labels[search_strategy]} (Alt+S)`}
             aria-label={`Search strategy: ${strategy_labels[search_strategy]}`}
+            aria-keyshortcuts="Alt+S Alt+Shift+S"
             aria-controls={list.menu_id}
             disabled={disabled}
             onPointerDown={(event) => event.preventDefault()}
-            onClick={() => props_ref.current.on_search_strategy?.(next_strategy(search_strategy))}
+            // Shift+click cycles backwards, like Alt+Shift+S.
+            onClick={(event) => props_ref.current.on_search_strategy?.(next_strategy(search_strategy, event.shiftKey))}
           ><div class={completions_css.icon}/></button>
         </>
       )}

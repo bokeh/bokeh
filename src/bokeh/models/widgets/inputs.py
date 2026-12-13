@@ -176,6 +176,13 @@ class CompletionsCommon(HasProps):
     ``case_sensitive`` and cycle through search strategies (``search_strategy``),
     similarly to search boxes of code editors. These buttons update the
     respective properties.
+
+    The buttons aren't reachable with Tab, so that they don't get in the way of
+    moving between inputs. Instead, while the input has focus, ``Alt+C`` switches
+    case sensitivity, and ``Alt+S`` and ``Alt+Shift+S`` cycle through search
+    strategies forwards and backwards (like clicking and Shift-clicking the
+    button). Only the left Alt key counts, because the right one (AltGr) is used
+    to type characters on many keyboard layouts.
     """)
 
 #-----------------------------------------------------------------------------

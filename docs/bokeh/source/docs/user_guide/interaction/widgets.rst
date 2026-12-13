@@ -95,7 +95,8 @@ which are then ordered from the best match to the worst. Setting
 ``ignore_diacritics`` to ``True`` lets letters without diacritics match letters
 with them, e.g. ``"Lodz"`` matches ``"Łódź"``. With ``search_buttons=True``,
 buttons inside the input let users switch ``case_sensitive`` and cycle through
-search strategies:
+search strategies, also with :kbd:`Alt+C` and :kbd:`Alt+S` (:kbd:`Alt+Shift+S`
+cycles backwards):
 
 .. bokeh-plot:: __REPO__/examples/interaction/widgets/autocompleteinput.py
     :source-position: below
