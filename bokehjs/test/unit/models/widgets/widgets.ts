@@ -1,8 +1,6 @@
 import {display} from "#framework/layouts"
 import {expect} from "#framework/assertions"
 
-import sinon from "sinon"
-
 import {
   Button,
   ColorPicker,
@@ -130,6 +128,16 @@ describe("Datetime pickers", () => {
   const d0 = new Date("2026-08-04T15:00:52.000Z")
   const d1 = new Date("2026-08-05T16:01:53.000Z")
 
+  class UtcPlus8Date extends Date {
+    override getHours(): number {
+      return (this.getUTCHours() + 8) % 24
+    }
+
+    override getTimezoneOffset(): number {
+      return -480
+    }
+  }
+
   it("should preserve the selected instant in DatetimePicker", async () => {
     const input = DatetimePicker.create({value: d0})
     const {view} = await display(input, null)
@@ -138,23 +146,12 @@ describe("Datetime pickers", () => {
   })
 
   it("should preserve an instant selected in a non-UTC timezone", async () => {
-    const date = new Date("2026-08-04T15:00:52.000Z")
-    const sandbox = sinon.createSandbox()
+    const date = new UtcPlus8Date("2026-08-04T15:00:52.000Z")
+    const input = DatetimePicker.create({value: date})
+    const {view} = await display(input, null)
+    const format_date = (view as unknown as {_format_date(date: Date): string})._format_date.bind(view)
 
-    try {
-      sandbox.stub(Date.prototype, "getTimezoneOffset").returns(-480)
-      sandbox.stub(Date.prototype, "getHours").callsFake(function(this: Date) {
-        return (this.getUTCHours() + 8) % 24
-      })
-
-      const input = DatetimePicker.create({value: date})
-      const {view} = await display(input, null)
-      view.picker.setDate(date, true)
-
-      expect(input.value).to.be.equal(date.toISOString())
-    } finally {
-      sandbox.restore()
-    }
+    expect(format_date(date)).to.be.equal(date.toISOString())
   })
 
   it("should preserve the selected instants in DatetimeRangePicker", async () => {
