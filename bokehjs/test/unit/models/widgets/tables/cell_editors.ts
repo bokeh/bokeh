@@ -17,8 +17,8 @@ async function rendered(): Promise<void> {
 }
 
 describe("StringEditor", () => {
-  function create_editor(completions: string[]) {
-    const model = StringEditor.create({completions})
+  function create_editor(completions: string[], attrs: Partial<StringEditor.Attrs> = {}) {
+    const model = StringEditor.create({completions, ...attrs})
     const container = document.createElement("div")
     document.body.append(container)
     const editor = new StringEditorView({column: {model, parent: null}, container})
@@ -37,7 +37,7 @@ describe("StringEditor", () => {
       editor.remove()
       container.remove()
     }
-    return {editor, input_el, keydown, type, options, cleanup}
+    return {model, editor, input_el, keydown, type, options, cleanup}
   }
 
   it("should not offer completions without any", () => {
@@ -61,6 +61,38 @@ describe("StringEditor", () => {
       expect_not_null(menu_el)
       expect(menu_el.matches(":popover-open")).to.be.true
       expect(input_el.getAttribute("aria-expanded")).to.be.equal("true")
+    } finally {
+      cleanup()
+    }
+  })
+
+  it("should support search_buttons", async () => {
+    const {model, editor, type, options, cleanup} = create_editor(["San Diego", "San Jose", "Boston"])
+    try {
+      const buttons = () => editor.shadow_el.querySelectorAll<HTMLButtonElement>("button[aria-label='Match case'], button[aria-label^='Search strategy']")
+      expect(buttons().length).to.be.equal(0)
+      model.search_buttons = true
+      await rendered()
+      const [case_el, strategy_el] = buttons()
+      expect(case_el.getAttribute("aria-pressed")).to.be.equal("false")
+
+      type("jose")
+      await rendered()
+      expect(options()).to.be.equal(["San Jose"])
+
+      strategy_el.click()
+      await rendered()
+      expect(model.search_strategy).to.be.equal("starts_with")
+      expect(options()).to.be.equal([])
+
+      type("san")
+      await rendered()
+      expect(options()).to.be.equal(["San Diego", "San Jose"])
+
+      case_el.click()
+      await rendered()
+      expect(model.case_sensitive).to.be.true
+      expect(options()).to.be.equal([])
     } finally {
       cleanup()
     }

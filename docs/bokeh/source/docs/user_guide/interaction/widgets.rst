@@ -93,7 +93,9 @@ possible inputs, and with ``"fuzzy"``, its characters have to appear in the
 possible inputs in the same order (e.g. ``"sf"`` matches ``"San Francisco"``),
 which are then ordered from the best match to the worst. Setting
 ``ignore_diacritics`` to ``True`` lets letters without diacritics match letters
-with them, e.g. ``"Lodz"`` matches ``"Łódź"``:
+with them, e.g. ``"Lodz"`` matches ``"Łódź"``. With ``search_buttons=True``,
+buttons inside the input let users switch ``case_sensitive`` and cycle through
+search strategies:
 
 .. bokeh-plot:: __REPO__/examples/interaction/widgets/autocompleteinput.py
     :source-position: below

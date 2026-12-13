@@ -171,6 +171,13 @@ class CompletionsCommon(HasProps):
     completions matching the text typed so far, regardless of ``min_characters``.
     """)
 
+    search_buttons = Bool(default=False, help="""
+    Whether to show buttons in the input box, which let users switch
+    ``case_sensitive`` and cycle through search strategies (``search_strategy``),
+    similarly to search boxes of code editors. These buttons update the
+    respective properties.
+    """)
+
 #-----------------------------------------------------------------------------
 # General API
 #-----------------------------------------------------------------------------

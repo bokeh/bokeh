@@ -7,11 +7,11 @@ and Enter again to commit the edit. Escape closes the suggestions first and
 cancels the edit second. The "Notes" column has no suggestions. Letters
 without diacritics match letters with them, e.g. "lodz" suggests "Łódź".
 
-The buttons next to the text input switch its case sensitivity (Aa) and cycle
-through its search strategies: suggestions include ([…]), start with ([…) or
-end with (…]) the typed text, match it as a regular expression (ab+), or
-include its letters in the same order, best matches first ([~], e.g. "sf"
-suggests "Santa Fe" and "San Francisco").
+The buttons inside the text input and the "City" cells switch case
+sensitivity (Aa) and cycle through search strategies: suggestions include
+([…]), start with ([…) or end with (…]) the typed text, match it as a regular
+expression (ab+), or include its letters in the same order, best matches first
+([~], e.g. "sf" suggests "Santa Fe" and "San Francisco").
 
 .. bokeh-example-metadata::
     :title: Data table completions
@@ -20,18 +20,15 @@ suggests "Santa Fe" and "San Francisco").
 '''
 
 from bokeh.io import show
-from bokeh.layouts import column, row
+from bokeh.layouts import column
 from bokeh.models import (
     AutocompleteInput,
-    BuiltinIcon,
-    Button,
     ColumnDataSource,
     CustomJS,
     DataTable,
     Div,
     StringEditor,
     TableColumn,
-    Toggle,
 )
 
 cities = [
@@ -51,7 +48,7 @@ source = ColumnDataSource(data=dict(
 ))
 
 columns = [
-    TableColumn(field="city", title="City", editor=StringEditor(completions=cities)),
+    TableColumn(field="city", title="City", editor=StringEditor(completions=cities, search_buttons=True)),
     TableColumn(field="notes", title="Notes", editor=StringEditor()),
 ]
 table = DataTable(source=source, columns=columns, editable=True, width=500, height=300)
@@ -62,41 +59,9 @@ auto_complete = AutocompleteInput(
     min_characters=1,
     case_sensitive=False,
     ignore_diacritics=True,
-    search_strategy="includes",
+    search_buttons=True,
     width=300,
 )
-
-icon_size = "1.2em"
-
-case_sensitive = Toggle(
-    label="",
-    icon=BuiltinIcon(icon_name="letter-case", size=icon_size),
-    active=auto_complete.case_sensitive,
-    align="end",
-)
-case_sensitive.js_link("active", auto_complete, "case_sensitive")
-
-# The icon shows the current strategy: "[…]" for includes, "[…" for starts with,
-# "…]" for ends with, "ab+" for regular expressions and "[~]" for fuzzy
-# matching. Clicking cycles through them.
-strategy_icons = {
-    "includes": "brackets-contain",
-    "starts_with": "brackets-contain-start",
-    "ends_with": "brackets-contain-end",
-    "regex": "text-regex-plus",
-    "fuzzy": "brackets-contain-tilde",
-}
-strategy = Button(
-    label="",
-    icon=BuiltinIcon(icon_name=strategy_icons[auto_complete.search_strategy], size=icon_size),
-    align="end",
-)
-strategy.js_on_event("button_click", CustomJS(args=dict(input=auto_complete, icons=strategy_icons), code="""
-    const strategies = Object.keys(icons)
-    const i = strategies.indexOf(input.search_strategy)
-    input.search_strategy = strategies[(i + 1) % strategies.length]
-    cb_obj.origin.icon.icon_name = icons[input.search_strategy]
-"""))
 
 log = Div(text="Edits will be listed here.")
 
@@ -108,4 +73,4 @@ auto_complete.js_on_change("value", CustomJS(args=dict(log=log), code="""
     log.text = `AutocompleteInput value: ${cb_obj.value}`
 """))
 
-show(column(row(auto_complete, case_sensitive, strategy), table, log))
+show(column(auto_complete, table, log))

@@ -8121,6 +8121,7 @@
     ignore_diacritics: false,
     search_strategy: "includes",
     dropdown_button: false,
+    search_buttons: false,
   },
   FileInput: {
     __extends__: "InputWidget",

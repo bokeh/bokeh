@@ -38,6 +38,7 @@ export class AutocompleteInputView extends TextInputView {
       min_characters,
       max_completions,
       dropdown_button,
+      search_buttons,
     } = this.values
     const InputLayout = this._input_layout
     return (
@@ -58,6 +59,9 @@ export class AutocompleteInputView extends TextInputView {
           min_characters={min_characters}
           max_completions={max_completions}
           toggle={dropdown_button}
+          search_buttons={search_buttons}
+          on_case_sensitive={(value) => this.model.case_sensitive = value}
+          on_search_strategy={(value) => this.model.search_strategy = value}
           open_on_focus={true}
           on_select={this._select}
           onKeyUp={this._key_up}

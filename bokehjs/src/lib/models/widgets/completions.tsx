@@ -37,6 +37,7 @@ export namespace CompletionsCommon {
     ignore_diacritics: p.Property<boolean>
     search_strategy: p.Property<SearchStrategy>
     dropdown_button: p.Property<boolean>
+    search_buttons: p.Property<boolean>
   }
 }
 
@@ -48,6 +49,7 @@ export const CompletionsCommon: p.DefineOf<CompletionsCommon.Props> = {
   ignore_diacritics: [ Bool, false ],
   search_strategy: [ SearchStrategy, "includes" ],
   dropdown_button: [ Bool, false ],
+  search_buttons: [ Bool, false ],
 }
 
 export type FilterOptions = {
@@ -617,6 +619,21 @@ export function CompletionsMenu(props: CompletionsMenuProps): VNode {
   )
 }
 
+const strategy_labels: {[K in SearchStrategy]: string} = {
+  includes: "includes",
+  starts_with: "starts with",
+  ends_with: "ends with",
+  regex: "regular expression",
+  fuzzy: "fuzzy",
+}
+
+/** The search strategy following `strategy`, in the order of `SearchStrategy`. */
+function next_strategy(strategy: SearchStrategy): SearchStrategy {
+  const strategies = [...SearchStrategy]
+  const i = strategies.indexOf(strategy)
+  return strategies[(i + 1) % strategies.length]
+}
+
 type InputAttributes = Omit<JSX.InputHTMLAttributes<HTMLInputElement>,
   "ref" | "type" | "role" | "value" | "autocomplete" | "list" | "children">
 
@@ -635,6 +652,14 @@ export type ComboboxProps = InputAttributes & FilterOptions & {
   on_select?: (text: string) => void
   /** Whether to show a button that toggles the list of completions. */
   toggle?: boolean
+  /**
+   * Whether to show buttons switching `case_sensitive` and cycling through
+   * search strategies, which report the new values to `on_case_sensitive`
+   * and `on_search_strategy`. The owner is expected to pass them back.
+   */
+  search_buttons?: boolean
+  on_case_sensitive?: (case_sensitive: boolean) => void
+  on_search_strategy?: (search_strategy: SearchStrategy) => void
   /** Whether to offer completions when the input gets focus. */
   open_on_focus?: boolean
   /** See `DropPaneProps`. */
@@ -670,6 +695,9 @@ export function Combobox(props: ComboboxProps): VNode {
     input_ref,
     on_select: _on_select,
     toggle=false,
+    search_buttons=false,
+    on_case_sensitive: _on_case_sensitive,
+    on_search_strategy: _on_search_strategy,
     open_on_focus: _open_on_focus,
     placement,
     align,
@@ -719,6 +747,14 @@ export function Combobox(props: ComboboxProps): VNode {
       list.update(filter_completions(completions, term, options), completion_matcher(term, options))
     }
   }
+
+  // Offer completions again when matching changes, e.g. using search buttons.
+  const {case_sensitive=true, ignore_diacritics=false, search_strategy="includes"} = props
+  useLayoutEffect(() => {
+    if (list.open.peek()) {
+      refresh(true)
+    }
+  }, [case_sensitive, ignore_diacritics, search_strategy])
 
   const select = (text: string) => {
     const {current: el} = el_ref
@@ -815,6 +851,35 @@ export function Combobox(props: ComboboxProps): VNode {
         onFocusIn={on_focus_in}
         onBlur={on_blur}
       />
+      {search_buttons && (
+        <>
+          <button
+            type="button"
+            class={cls(completions_css.search_button, completions_css.case_sensitive)}
+            tabIndex={-1}
+            title="Match case"
+            aria-label="Match case"
+            aria-pressed={case_sensitive}
+            aria-controls={list.menu_id}
+            disabled={disabled}
+            // Keep the focus in the input.
+            onPointerDown={(event) => event.preventDefault()}
+            onClick={() => props_ref.current.on_case_sensitive?.(!case_sensitive)}
+          ><div class={completions_css.icon}/></button>
+          <button
+            type="button"
+            class={completions_css.search_button}
+            data-strategy={search_strategy}
+            tabIndex={-1}
+            title={`Search strategy: ${strategy_labels[search_strategy]}`}
+            aria-label={`Search strategy: ${strategy_labels[search_strategy]}`}
+            aria-controls={list.menu_id}
+            disabled={disabled}
+            onPointerDown={(event) => event.preventDefault()}
+            onClick={() => props_ref.current.on_search_strategy?.(next_strategy(search_strategy))}
+          ><div class={completions_css.icon}/></button>
+        </>
+      )}
       {toggle && (
         <button
           type="button"

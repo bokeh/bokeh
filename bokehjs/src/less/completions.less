@@ -1,4 +1,7 @@
-// The toggle and the list of completions of a combobox (see `Combobox`).
+@import "./_mixins.less";
+
+// The toggle, the search buttons and the list of completions of a combobox
+// (see `Combobox`).
 
 .bk-completions-toggle {
   flex: none;
@@ -12,6 +15,67 @@
 
   &:disabled {
     cursor: inherit;
+  }
+}
+
+// Buttons switching case sensitivity and cycling through search strategies,
+// shown inside the input box (like the toggle of a password input).
+.bk-search-button {
+  flex: none;
+  align-self: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin: 0 1px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  cursor: pointer;
+
+  .bk-icon {
+    width: 14px;
+    height: 14px;
+    .icon-mask-base(var(--icon-color));
+  }
+
+  &:hover:not(:disabled) {
+    background-color: var(--active-tool-background);
+  }
+
+  &[aria-pressed="true"] {
+    border-color: var(--active-tool-border-color);
+    background-color: var(--active-tool-background);
+  }
+
+  &:disabled {
+    cursor: inherit;
+
+    .bk-icon {
+      .mask-color(var(--icon-color-disabled));
+    }
+  }
+
+  &.bk-case-sensitive .bk-icon {
+    .mask-image(var(--bokeh-icon-letter-case));
+  }
+
+  &[data-strategy="includes"] .bk-icon {
+    .mask-image(var(--bokeh-icon-brackets-contain));
+  }
+  &[data-strategy="starts_with"] .bk-icon {
+    .mask-image(var(--bokeh-icon-brackets-contain-start));
+  }
+  &[data-strategy="ends_with"] .bk-icon {
+    .mask-image(var(--bokeh-icon-brackets-contain-end));
+  }
+  &[data-strategy="regex"] .bk-icon {
+    .mask-image(var(--bokeh-icon-text-regex-plus));
+  }
+  &[data-strategy="fuzzy"] .bk-icon {
+    .mask-image(var(--bokeh-icon-brackets-contain-tilde));
   }
 }
 

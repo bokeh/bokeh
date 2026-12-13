@@ -31,6 +31,7 @@ export class StringEditorView extends CellEditorView {
       min_characters,
       max_completions,
       dropdown_button,
+      search_buttons,
     } = this.model
     if (completions.length == 0) {
       return <input type="text" ref={ref} onKeyDown={onKeyDown}/>
@@ -46,6 +47,9 @@ export class StringEditorView extends CellEditorView {
           min_characters={min_characters}
           max_completions={max_completions}
           toggle={dropdown_button}
+          search_buttons={search_buttons}
+          on_case_sensitive={(value) => this.model.case_sensitive = value}
+          on_search_strategy={(value) => this.model.search_strategy = value}
           top_layer={true} // SlickGrid clips the contents of cells
         />
       )

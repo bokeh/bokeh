@@ -153,4 +153,48 @@ describe("AutocompleteInput", () => {
     await view.ready
     expect(input_el.getAttribute("aria-expanded")).to.be.equal("false")
   })
+
+  it("should support search_buttons", async () => {
+    const completions = ["Apple", "apricot", "grape"]
+    const obj = AutocompleteInput.create({completions, min_characters: 1, case_sensitive: true})
+    const {view} = await display(obj, [500, 300])
+    const {type} = typing(view)
+
+    const case_button = () => view.shadow_el.querySelector<HTMLButtonElement>("button[aria-label='Match case']")
+    const strategy_button = () => view.shadow_el.querySelector<HTMLButtonElement>("button[aria-label^='Search strategy']")
+    expect(case_button()).to.be.null
+    expect(strategy_button()).to.be.null
+
+    obj.search_buttons = true
+    await view.ready
+    const case_el = case_button()
+    const strategy_el = strategy_button()
+    expect_not_null(case_el)
+    expect_not_null(strategy_el)
+    expect(case_el.getAttribute("aria-pressed")).to.be.equal("true")
+    expect(strategy_el.getAttribute("aria-label")).to.be.equal("Search strategy: includes")
+
+    await type("ap")
+    expect(offered(view)).to.be.equal(["apricot", "grape"])
+
+    case_el.click()
+    await view.ready
+    expect(obj.case_sensitive).to.be.false
+    expect(case_el.getAttribute("aria-pressed")).to.be.equal("false")
+    expect(offered(view)).to.be.equal(["Apple", "apricot", "grape"])
+
+    strategy_el.click()
+    await view.ready
+    expect(obj.search_strategy).to.be.equal("starts_with")
+    expect(strategy_el.getAttribute("aria-label")).to.be.equal("Search strategy: starts with")
+    expect(offered(view)).to.be.equal(["Apple", "apricot"])
+
+    const strategies = []
+    for (let i = 0; i < 4; i++) {
+      strategy_el.click()
+      await view.ready
+      strategies.push(obj.search_strategy)
+    }
+    expect(strategies).to.be.equal(["ends_with", "regex", "fuzzy", "includes"])
+  })
 })
