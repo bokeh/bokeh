@@ -321,6 +321,31 @@ class TestClientServer:
             client_session._loop_until_closed()
             assert not client_session.connected
 
+    def test_client_changes_sent_before_close(self, ManagedServerLoop: MSL) -> None:
+        application = Application()
+        def add_roots(doc: Document):
+            doc.add_root(SomeModelInTestClientServer(foo=42))
+        handler = FunctionHandler(add_roots)
+        application.add(handler)
+
+        with ManagedServerLoop(application) as server:
+            # customize a pulled session and close it without any explicit sync,
+            # as in the documented pull_session() + embed_server() pattern
+            with pull_session(session_id=ID("test_client_changes_sent_before_close"),
+                              url=url(server),
+                              io_loop=server.io_loop) as client_session:
+                client_root = next(iter(client_session.document.roots))
+                client_root.foo = 57
+                client_session.document.title = "Client Title"
+
+            server_session = server.get_session('/', client_session.id)
+            server_root = next(iter(server_session.document.roots))
+            assert server_root.foo == 57
+            assert server_session.document.title == "Client Title"
+
+            client_session._loop_until_closed()
+            assert not client_session.connected
+
     def test_pull_large_document(self, ManagedServerLoop: MSL) -> None:
         application = Application()
         def add_roots(doc):
