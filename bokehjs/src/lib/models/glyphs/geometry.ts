@@ -25,7 +25,8 @@ import {coordinate_paths} from "../sources/geometry_data_source"
 import {Selection} from "../selections/selection"
 import {generic_area_vector_legend, generic_line_vector_legend, index_paths} from "./utils"
 import {Glyph, GlyphView} from "./glyph"
-import {Scatter, CustomMarkerDefs, compile_custom_marker_defs} from "./scatter"
+import {Scatter, ScatterView, CustomMarkerDefs, compile_custom_marker_defs} from "./scatter"
+import type {CustomMarkerArgs} from "./scatter"
 import {MultiLine, MultiLineView} from "./multi_line"
 import {polygon_glyph} from "./geometry_polygon"
 import {path_segments} from "./marked_path"
@@ -250,6 +251,9 @@ export class GeometryView extends GlyphView {
     await compile_custom_marker_defs(this.model.defs)
     for (const [kind, component] of this._components.entries()) {
       component.data = this._prepared.components[kind]
+      if (component.view instanceof ScatterView) {
+        component.view.marker_owner = {model: this.model, rows: component.data.rows}
+      }
       const base = this.base_glyph != null && this._is_inherited("geometry") ? this.base_glyph._components[kind].view : component.view
       component.view.set_base_glyph(base)
       // Each handler owns its materialized columns. The renderer's source is never edited.
@@ -450,6 +454,10 @@ export class GeometryView extends GlyphView {
 }
 
 export namespace Geometry {
+  export type MarkerData = CustomMarkerArgs & {
+    /** Original source row, shared by all markers in a feature. Use i for drawing. */
+    feature_index: number
+  }
   export type Attrs = p.AttrsOf<Props>
   export type Props = Glyph.Props & {
     geometry: GeometrySpec
@@ -457,7 +465,7 @@ export namespace Geometry {
     size: p.ScreenSizeSpec
     angle: p.AngleSpec
     marker: p.MarkerSpec
-  } & Mixins & CustomMarkerDefs
+  } & Mixins & CustomMarkerDefs<Geometry, MarkerData>
   export type Mixins = LineVector & FillVector & HatchVector
   export type Visuals = Glyph.Visuals & {line: visuals.LineVector, fill: visuals.FillVector, hatch: visuals.HatchVector}
   export type Data = p.GlyphDataOf<Props>

@@ -596,9 +596,15 @@ class Geometry(Glyph, LineGlyph, FillGlyph, HatchGlyph):
     """)
 
     defs = Dict(Regex("^@.*$"), Instance(CustomJS))(default={}, help="""
-    CustomJS definitions for custom Point and MultiPoint markers. Use the same
-    ``"@"``-prefixed names and callback contract as
-    :attr:`~bokeh.models.Scatter.defs`. Custom markers support Canvas and SVG.
+    CustomJS definitions for Point and MultiPoint markers. Use the same
+    ``"@"``-prefixed names and drawing methods as :attr:`~bokeh.models.Scatter.defs`.
+    The callback receives the owning ``Geometry`` as ``obj`` and
+    ``{ctx, i, r, visuals, feature_index}`` as its data. Use ``feature_index``
+    to read the original source row, even with a filter. All points of a
+    MultiPoint share that row. Use ``i`` for drawing, as in
+    ``visuals.fill.apply(ctx, i)``.
+
+    Custom markers support Canvas and SVG.
     When a custom marker is displayed with the WebGL backend, the entire
     Geometry glyph falls back to Canvas rendering.
     """)
