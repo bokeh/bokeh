@@ -1,76 +1,96 @@
-''' Suggest completions when editing table cells and in a text input.
+''' Suggest completions in a text input filtering a table, and when editing
+cells of the table.
 
-Double-click a cell in the "City" column to edit it. Type to filter the
-suggestions, or press the down arrow (or the toggle button) to show all of
-them. Use the arrow keys and Enter, or the mouse, to choose a suggestion,
-and Enter again to commit the edit. Escape closes the suggestions first and
-cancels the edit second. The "Notes" column has no suggestions. Letters
-without diacritics match letters with them, e.g. "lodz" suggests "Łódź".
+The table lists trips. Type in the text input to get suggestions of the cities
+in the table (with ``DataSourceCompletions``), and choose one to show only the
+trips to that city. Clear the input to show all trips again.
+
+Double-click a cell in the "City" column to change the city of a trip, with
+suggestions of world cities starting with the typed text. Letters without
+diacritics match letters with them, e.g. "lodz" suggests "Łódź". Use the arrow
+keys and Enter, or the mouse, to choose a suggestion, and Enter again to commit
+the edit. Escape closes the suggestions first and cancels the edit second.
+Changed cities are suggested in the text input.
 
 The buttons inside the text input switch case sensitivity (Aa, Alt+C) and
 ignoring diacritics (áa, Alt+D), and cycle through search strategies (Alt+S):
 suggestions include ([…]), start with ([…) or end with (…]) the typed text,
 match it as a regular expression (ab+), or include its letters in the same
-order, best matches first ([~], e.g. "sf" suggests "Santa Fe" and "San
-Francisco").
+order, best matches first ([~]).
 
 .. bokeh-example-metadata::
+    :sampledata: world_cities
     :title: Data table completions
-    :keywords: autocomplete, completions, data, table, editor, input
-    :apis: bokeh.models.AutocompleteInput, bokeh.models.DataTable, bokeh.models.StringEditor, bokeh.models.TableColumn
+    :keywords: autocomplete, completions, data, table, editor, input, filter
+    :apis: bokeh.models.AutocompleteInput, bokeh.models.BooleanFilter, bokeh.models.CheckboxEditor, bokeh.models.DataSourceCompletions,
+        bokeh.models.DataTable, bokeh.models.IndexedSubset, bokeh.models.StringEditor, bokeh.models.TableColumn
 '''
 
 from bokeh.io import show
 from bokeh.layouts import column
 from bokeh.models import (
     AutocompleteInput,
+    BooleanFilter,
+    BooleanFormatter,
+    CheckboxEditor,
     ColumnDataSource,
     CustomJS,
+    DataSourceCompletions,
     DataTable,
-    Div,
+    IndexedSubset,
+    IntEditor,
     StringEditor,
     TableColumn,
 )
+from bokeh.sampledata.world_cities import data
 
-cities = [
-    "Amsterdam", "Athens", "Austin", "Berlin", "Boston", "Buenos Aires",
-    "Cairo", "Chicago", "Denver", "Dublin", "Gdańsk", "Kraków", "Lisbon",
-    "London", "Los Angeles", "Łódź", "Madrid", "Malmö", "Mexico City",
-    "Montréal", "Paris", "Prague", "Reykjavík", "Rome", "San Antonio",
-    "San Diego", "San Francisco", "San Jose", "Santa Fe", "Santiago",
-    "São Paulo", "Seattle", "Sydney", "Tokyo", "Toronto", "Warsaw", "Zürich",
+world_cities = data["name"].drop_duplicates().tolist()
+
+destinations = [
+    "Kraków", "Łódź", "Gdańsk", "Wrocław", "Malmö", "Zürich", "São Paulo",
+    "Montréal", "Reykjavík", "San Francisco", "Santa Fe", "Santiago", "Paris",
+    "Prague", "Tokyo", "Lisbon", "Köln", "Bogotá",
 ]
 
-# Enough rows for the table to scroll, to check that the suggestions follow the cell.
-n = 25
+# Enough trips for some cities to repeat, and for the table to scroll.
+n = 30
 source = ColumnDataSource(data=dict(
-    city=[cities[(7*i) % len(cities)] for i in range(n)],
-    notes=["" for _ in range(n)],
+    city=[destinations[(5*i) % len(destinations)] for i in range(n)],
+    year=[2018 + (3*i) % 8 for i in range(n)],
+    visited=[i % 4 != 0 for i in range(n)],
 ))
 
-columns = [
-    TableColumn(field="city", title="City", editor=StringEditor(completions=cities)),
-    TableColumn(field="notes", title="Notes", editor=StringEditor()),
-]
-table = DataTable(source=source, columns=columns, editable=True, width=500, height=300)
+trips_filter = BooleanFilter()
+view = IndexedSubset(filter=trips_filter)
 
-auto_complete = AutocompleteInput(
-    title="City (AutocompleteInput):",
-    completions=cities,
+columns = [
+    TableColumn(field="city", title="City", editor=StringEditor(
+        completions=world_cities,
+        search_strategy="starts_with",
+        max_completions=50,
+    )),
+    TableColumn(field="year", title="Year", editor=IntEditor()),
+    TableColumn(field="visited", title="Visited", formatter=BooleanFormatter(), editor=CheckboxEditor()),
+]
+table = DataTable(source=source, view=view, columns=columns, editable=True, width=500, height=300)
+
+city_input = AutocompleteInput(
+    title="Show trips to:",
+    placeholder="All cities",
+    completions=DataSourceCompletions(source=source, column="city"),
     min_characters=1,
     case_sensitive=False,
     search_buttons=True,
     width=300,
 )
 
-log = Div(text="Edits will be listed here.")
+# Show only the trips to the chosen city, also after cities in the table change,
+# or all trips when the input is cleared.
+filter_trips = CustomJS(args=dict(city_input=city_input, source=source, trips_filter=trips_filter), code="""
+    const {value} = city_input
+    trips_filter.booleans = value == "" ? null : Array.from(source.data.city, (city) => city == value)
+""")
+city_input.js_on_change("value", filter_trips)
+source.js_on_change("patching", filter_trips)
 
-# Table edits patch the data source.
-source.js_on_change("patching", CustomJS(args=dict(log=log), code="""
-    log.text = `Cities: ${cb_obj.data.city.join(", ")}`
-"""))
-auto_complete.js_on_change("value", CustomJS(args=dict(log=log), code="""
-    log.text = `AutocompleteInput value: ${cb_obj.value}`
-"""))
-
-show(column(auto_complete, table, log))
+show(column(city_input, table))
