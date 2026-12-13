@@ -235,6 +235,9 @@ class AliasPropertyDescriptor[GetType, SetType = GetType]:
     def __delete__(self, obj: HasProps) -> None:
         delattr(obj, self.aliased_name)
 
+    def initialize_from_json(self, obj: HasProps, value: Any, *, setter: Setter | None = None) -> None:
+        obj.lookup(self.aliased_name).initialize_from_json(obj, value, setter=setter)
+
     def set_from_json(self, obj: HasProps, value: Any, *, setter: Setter | None = None) -> None:
         obj.lookup(self.aliased_name).set_from_json(obj, value, setter=setter)
 
@@ -505,6 +508,10 @@ class PropertyDescriptor[GetType, SetType = GetType]:
 
         """
         return self.__get__(obj, obj.__class__)
+
+    def initialize_from_json(self, obj: HasProps, value: Any, *, setter: Setter | None = None) -> None:
+        """Initialize a newly decoded model using the descriptor's normal JSON conversion."""
+        self.set_from_json(obj, value, setter=setter)
 
     def set_from_json(self, obj: HasProps, value: Any, *, setter: Setter | None = None) -> None:
         """Sets the value of this property from a JSON value.

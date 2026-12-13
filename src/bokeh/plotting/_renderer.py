@@ -17,7 +17,6 @@ log = logging.getLogger(__name__)
 # Imports
 #-----------------------------------------------------------------------------
 
-import sys
 from collections.abc import Iterable, Sequence
 from typing import TYPE_CHECKING, Any, cast
 
@@ -86,14 +85,19 @@ def create_renderer(glyphclass: type[Glyph], plot: Plot, *, implicit_source: Ind
     if (problem := plot._coordinates_error(kwargs.get("coordinates"))) is not None:
         raise ValueError(problem)
 
-    # convert data source, if necessary
-    is_user_source = _convert_data_source(kwargs)
+    source_arg = kwargs.pop('source', None)
+    is_user_source = source_arg is not None
+    if is_user_source:
+        source = _convert_data_source(source_arg)
+    elif implicit_source is not None:
+        source = implicit_source
+    else:
+        source = ColumnDataSource()
 
     # save off legend kwargs before we get going
     legend_kwarg, legend_name = pop_legend_kwarg(kwargs)
 
-    renderer_kws = _pop_renderer_args(kwargs, implicit_source=implicit_source)
-    source = renderer_kws['data_source']
+    renderer_kws = {attr: kwargs.pop(attr) for attr in RENDERER_ARGS if attr in kwargs}
 
     # handle the main glyph, need to process literals
     glyph_visuals = pop_visuals(glyphclass, kwargs)
@@ -140,6 +144,7 @@ def create_renderer(glyphclass: type[Glyph], plot: Plot, *, implicit_source: Ind
 
     glyph_renderer = GlyphRenderer(
         glyph=glyph,
+        data_source=source,
         nonselection_glyph=nonselection_glyph or "auto",
         selection_glyph=selection_glyph or "auto",
         hover_glyph=hover_glyph,
@@ -259,29 +264,15 @@ def pop_visuals(glyphclass: type[Glyph], props: Attrs, *, prefix: str = "", defa
 # Private API
 #-----------------------------------------------------------------------------
 
-def _convert_data_source(kwargs: Attrs) -> bool:
-    is_user_source = kwargs.get('source', None) is not None
-    if is_user_source:
-        source = kwargs['source']
-        if not isinstance(source, IndexedDataSource):
-            try:
-                # try converting the source to ColumnDataSource
-                source = ColumnDataSource(source)
-            except ValueError as err:
-                msg = f"Failed to auto-convert {type(source)} to ColumnDataSource.\n Original error: {err}"
-                raise ValueError(msg).with_traceback(sys.exc_info()[2])
+def _convert_data_source(source: Any) -> IndexedDataSource:
+    if isinstance(source, IndexedDataSource):
+        return source
 
-            # update kwargs so that others can use the new source
-            kwargs['source'] = source
-
-    return is_user_source
-
-def _pop_renderer_args(kwargs: Attrs, *, implicit_source: IndexedDataSource | None = None) -> Attrs:
-    result = {attr: kwargs.pop(attr) for attr in RENDERER_ARGS if attr in kwargs}
-    source = kwargs.pop('source', None)
-    result['data_source'] = (source if source is not None else
-                             implicit_source if implicit_source is not None else ColumnDataSource())
-    return result
+    try:
+        return ColumnDataSource(source)
+    except ValueError as err:
+        msg = f"Failed to auto-convert {type(source)} to ColumnDataSource.\n Original error: {err}"
+        raise ValueError(msg) from err
 
 def _is_scalar_dash_pattern(val: Any) -> bool:
     """Check if value should be treated as a scalar dash pattern (not per-glyph data)."""

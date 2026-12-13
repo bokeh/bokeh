@@ -461,9 +461,8 @@ describe("Attached labels", () => {
     }
     await check(() => source.patch({label: [[0, "A much longer label"]]}))
     await check(() => { labels.text_font_size = "24px" })
-    const replacement = ColumnDataSource.create({data: {x: [-100], y: [5], label: ["Replacement"]}})
-    await check(() => { points.data_source = replacement })
-    await check(() => replacement.stream({x: [-200], y: [5], label: ["Streamed"]}))
+    await check(() => { source.data = {x: [-100], y: [5], label: ["Replacement"]} })
+    await check(() => source.stream({x: [-200], y: [5], label: ["Streamed"]}))
     await check(() => { view.el.style.fontSize = "20px" })
     await check(() => labels.transformchange.emit())
     await check(() => labels.exprchange.emit())

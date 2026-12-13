@@ -22,7 +22,9 @@ from bokeh.core.property.singletons import Undefined
 from bokeh.core.property.vectorization import Field
 from bokeh.models import (
     ColumnDataSource,
+    GeometryDataSource,
     GlyphRenderer,
+    IndexedDataSource,
     NormalHead,
     OpenHead,
     PathPlacement,
@@ -348,7 +350,7 @@ GLYPH_METHODS = sorted(name for name, member in vars(GlyphAPI).items() if hasatt
 
 def _glyph_class(name: str) -> type[glyphs.Glyph]:
     sig = signature(getattr(GlyphAPI, name).__wrapped__)
-    match = re.fullmatch(r"GlyphRenderer\[glyphs\.(\w+)\]", sig.return_annotation)
+    match = re.fullmatch(r"GlyphRenderer\[glyphs\.(\w+), SourceType\]", sig.return_annotation)
     assert match is not None
     return getattr(glyphs, match.group(1))
 
@@ -356,8 +358,18 @@ def _glyph_class(name: str) -> type[glyphs.Glyph]:
 def test_glyph_method_signature_matches_glyph(name: str) -> None:
     # The typed signatures in glyph_api.py are not used at runtime, so verify
     # that they agree with the glyph classes they create renderers for.
-    sig = signature(getattr(GlyphAPI, name).__wrapped__)
+    method = getattr(GlyphAPI, name).__wrapped__
+    sig = signature(method)
     glyphclass = _glyph_class(name)
+
+    source_type, = method.__type_params__
+    assert source_type.__bound__ is IndexedDataSource
+    if name == "geometry":
+        assert source_type.__default__ == ColumnDataSource | GeometryDataSource
+    else:
+        assert source_type.__default__ is ColumnDataSource
+    assert sig.parameters["source"].kind == Parameter.KEYWORD_ONLY
+    assert sig.parameters["source"].default is None
 
     params = [param for param in list(sig.parameters.values())[1:] if param.kind == Parameter.POSITIONAL_OR_KEYWORD]
     assert tuple(param.name for param in params) == glyphclass._args[:len(params)]

@@ -28,8 +28,13 @@ import numpy as np
 import pytest
 
 from bokeh.colors import RGB
-from bokeh.core.has_props import HasProps
+from bokeh.core.has_props import HasProps, Local
 from bokeh.core.properties import (
+    Any as AnyProperty,
+    Array,
+    Bool,
+    Dict,
+    InitOnly,
     Instance,
     Int,
     List,
@@ -37,7 +42,8 @@ from bokeh.core.properties import (
     Required,
     String,
 )
-from bokeh.core.property.descriptors import UnsetValueError
+from bokeh.core.property.bases import Property
+from bokeh.core.property.descriptors import PropertyDescriptor, UnsetValueError
 from bokeh.core.property.wrappers import PropertyValueColumnData
 from bokeh.core.serialization import (
     Buffer,
@@ -58,7 +64,9 @@ from bokeh.core.serialization import (
     collect_model_types,
     collect_serialized_models,
 )
+from bokeh.core.types import ID
 from bokeh.document import Document
+from bokeh.document.origin import Setter
 from bokeh.model import Model
 from bokeh.models import ColumnDataSource, CustomJS
 from bokeh.util.dataclasses import NotRequired, Unspecified
@@ -89,6 +97,17 @@ class SomeModel(Model):
 
 class SomeModelUnset(SomeModel):
     p4 = Required(Int)
+
+class CustomDescriptor(PropertyDescriptor[int]):
+    def set_from_json(self, obj: HasProps, value: Any, *, setter: Setter | None = None) -> None:
+        super().set_from_json(obj, value + 1, setter=setter)
+
+class CustomInt(Int):
+    def make_descriptor(self, name: str) -> PropertyDescriptor[int]:
+        return CustomDescriptor(name, self)
+
+class CustomDescriptorModel(Model):
+    value = CustomInt()
 
 
 def test_collect_model_types_follows_nested_serialized_values() -> None:
@@ -1219,6 +1238,65 @@ class TestSerializer:
         encoder.encode(p) # no SerializationError("circular reference") error raised here
 
 class TestDeserializer:
+
+    def test_init_only_numpy_scalar_replay(self) -> None:
+        class Fixed(HasProps, Local):
+            count = InitOnly(Int)
+            enabled = InitOnly(Bool)
+
+        count = np.int64(1000)
+        enabled = np.bool_(True)
+        obj = Fixed(count=count, enabled=enabled)
+        obj.set_from_json("count", 1000)
+        obj.set_from_json("enabled", True)
+        assert obj.count is count
+        assert obj.enabled is enabled
+        with pytest.raises(RuntimeError, match="can only be set during initialization"):
+            obj.set_from_json("enabled", 1)
+
+    @pytest.mark.parametrize("original", [b"payload", memoryview(b"payload")])
+    def test_init_only_replay_requires_the_same_buffer(self, original: bytes | memoryview[int]) -> None:
+        class Fixed(Model, Local):
+            payload = InitOnly(AnyProperty)
+
+        obj = Fixed(payload=original)
+        doc = Document()
+        doc.add_root(obj)
+
+        with patch.object(Property, "matches", side_effect=AssertionError("compared buffer contents")):
+            doc.apply_json_patch({"events": [{
+                "kind": "ModelChanged",
+                "model": obj.ref,
+                "attr": "payload",
+                "new": BytesRep(type="bytes", data=Buffer(ID("buffer"), original)),
+                "callback_policy": ["throttle", 50],
+            }]})
+            for other in (memoryview(original), memoryview(original).tobytes()):
+                with pytest.raises(RuntimeError, match="can only be set during initialization"):
+                    obj.set_from_json("payload", other)
+        assert obj.payload is original
+
+    def test_init_only_replay_requires_the_same_container(self) -> None:
+        class Fixed(HasProps, Local):
+            items = InitOnly(List(Int))
+            mapping = InitOnly(Dict(String, Int))
+            array = InitOnly(Array(Int))
+
+        obj = Fixed(items=[1], mapping={"x": 1}, array=np.arange(3))
+        for name in ("items", "mapping", "array"):
+            original = getattr(obj, name)
+            obj.set_from_json(name, original)
+            with pytest.raises(RuntimeError, match="can only be set during initialization"):
+                obj.set_from_json(name, original.copy())
+            assert getattr(obj, name) is original
+
+    def test_custom_descriptor_handles_initialization_and_patches(self) -> None:
+        encoded = Serializer().encode(CustomDescriptorModel(value=1))
+        decoded = Deserializer().decode(encoded)
+        assert isinstance(decoded, CustomDescriptorModel)
+        assert decoded.value == 2
+        decoded.set_from_json("value", 3)
+        assert decoded.value == 4
 
     def test_slice(self) -> None:
         decoder = Deserializer()

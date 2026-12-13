@@ -117,15 +117,10 @@ class TestGraphRenderer:
         with pytest.raises(ValueError, match="must use the same edge source"):
             bmr.GraphRenderer(data_source=source, edge_renderer=edge_renderer)
 
-    def test_validation_detects_replaced_child_source(self) -> None:
+    def test_child_source_is_readonly(self) -> None:
         renderer = bmr.GraphRenderer()
-        renderer.edge_renderer.data_source = ColumnDataSource(data=dict(start=[], end=[]))
-
-        errors = renderer._check_malformed_graph_source()
-
-        assert len(errors) == 1
-        assert errors[0].name == "MALFORMED_GRAPH_SOURCE"
-        assert "sources must match GraphDataSource.nodes and GraphDataSource.edges" in errors[0].extra
+        with pytest.raises(RuntimeError, match="readonly property"):
+            renderer.edge_renderer.data_source = ColumnDataSource(data=dict(start=[], end=[]))
 
     def test_check_malformed_graph_source_no_errors(self) -> None:
         renderer = bmr.GraphRenderer()

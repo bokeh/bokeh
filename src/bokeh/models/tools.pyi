@@ -45,7 +45,7 @@ from .annotations import BoxAnnotation, PolyAnnotation, Span
 from .axes import Axis
 from .callbacks import Callback, CustomJS
 from .dom import DOMElement
-from .glyph import XYGlyph
+from .glyph import Glyph, XYGlyph
 from .glyphs import (
     HStrip,
     Line,
@@ -57,8 +57,9 @@ from .glyphs import (
 )
 from .misc.group_by import GroupBy
 from .ranges import Range
-from .renderers import CrosshairAxisLabel, DataRenderer, GlyphRenderer
+from .renderers import CrosshairAxisLabel, DataRenderer
 from .renderers.axis_label import AxisLabelStyleOptions
+from .renderers.glyph_renderer import ColumnarSourceRenderer, EditableRenderer
 from .ui.menus import Menu, _MenuInit
 from .ui.ui_element import UIElement, _UIElementInit
 
@@ -531,78 +532,128 @@ class EditTool(GestureTool):
     empty_value: bool | int | float | Date | Datetime | Color | str = ...
 
 class _PolyToolInit(_EditToolInit, total=False):
-    vertex_renderer: GlyphRenderer[XYGlyph] | None
+    vertex_renderer: EditableRenderer[XYGlyph] | None
 
 class PolyTool(EditTool):
     @abstractmethod
     def __init__(self, **kwargs: Unpack[_PolyToolInit]) -> None: ...
 
-    vertex_renderer: GlyphRenderer[XYGlyph] | None = ...
+    @property
+    def vertex_renderer(self) -> ColumnarSourceRenderer[XYGlyph] | None: ...
 
-class _BoxEditToolInit(_EditToolInit, _DragInit, _TapInit, total=False):
-    renderers: list[GlyphRenderer[LRTBGlyph | Rect | HStrip | VStrip]]
+    @vertex_renderer.setter
+    def vertex_renderer(self, vertex_renderer: EditableRenderer[XYGlyph] | None) -> None: ...
+
+type _BoxGlyph = LRTBGlyph | Rect | HStrip | VStrip
+type _PolyGlyph = MultiLine | Patches
+
+# list[R] accepts prebuilt lists. Keeping R in the second alternative lets
+# mypy check mixed list literals against the glyph family without inferring list[object].
+type _RendererList[G: Glyph, R] = list[R] | list[EditableRenderer[G] | R]
+
+# Accept the same glyph subclasses on append as on assignment, while keeping
+# the full GlyphRenderer API available when reading items.
+class _EditRenderers[G: Glyph](list[ColumnarSourceRenderer[G]]):
+    def append(self, renderer: EditableRenderer[G], /) -> None: ...
+
+class _BoxEditToolInit[RendererType](_EditToolInit, _DragInit, _TapInit, total=False):
+    renderers: _RendererList[_BoxGlyph, RendererType]
     dimensions: Dimensions
     num_objects: int
 
 class BoxEditTool(EditTool, Drag, Tap):
-    def __init__(self, **kwargs: Unpack[_BoxEditToolInit]) -> None: ...
+    def __init__[RendererType: EditableRenderer[_BoxGlyph]](self, **kwargs: Unpack[_BoxEditToolInit[RendererType]]) -> None: ...
 
-    renderers: list[GlyphRenderer[LRTBGlyph | Rect | HStrip | VStrip]] = ...
+    @property
+    def renderers(self) -> _EditRenderers[_BoxGlyph]: ...
+
+    @renderers.setter
+    def renderers[RendererType: EditableRenderer[_BoxGlyph]](self, renderers: _RendererList[_BoxGlyph, RendererType]) -> None: ...
+
     dimensions: Dimensions = ...
     num_objects: int = ...
 
-class _PointDrawToolInit(_EditToolInit, _DragInit, _TapInit, total=False):
-    renderers: list[GlyphRenderer[XYGlyph]]
+class _PointDrawToolInit[RendererType](_EditToolInit, _DragInit, _TapInit, total=False):
+    renderers: _RendererList[XYGlyph, RendererType]
     add: bool
     drag: bool
     num_objects: int
 
 class PointDrawTool(EditTool, Drag, Tap):
-    def __init__(self, **kwargs: Unpack[_PointDrawToolInit]) -> None: ...
+    def __init__[RendererType: EditableRenderer[XYGlyph]](self, **kwargs: Unpack[_PointDrawToolInit[RendererType]]) -> None: ...
 
-    renderers: list[GlyphRenderer[XYGlyph]] = ...
+    @property
+    def renderers(self) -> _EditRenderers[XYGlyph]: ...
+
+    @renderers.setter
+    def renderers[RendererType: EditableRenderer[XYGlyph]](self, renderers: _RendererList[XYGlyph, RendererType]) -> None: ...
+
     add: bool = ...
     drag: bool = ...
     num_objects: int = ...
 
-class _PolyDrawToolInit(_PolyToolInit, _DragInit, _TapInit, total=False):
-    renderers: list[GlyphRenderer[MultiLine | Patches]]
+class _PolyDrawToolInit[RendererType](_PolyToolInit, _DragInit, _TapInit, total=False):
+    renderers: _RendererList[_PolyGlyph, RendererType]
     drag: bool
     num_objects: int
 
 class PolyDrawTool(PolyTool, Drag, Tap):
-    def __init__(self, **kwargs: Unpack[_PolyDrawToolInit]) -> None: ...
+    def __init__[RendererType: EditableRenderer[_PolyGlyph]](self, **kwargs: Unpack[_PolyDrawToolInit[RendererType]]) -> None: ...
 
-    renderers: list[GlyphRenderer[MultiLine | Patches]] = ...
+    @property
+    def renderers(self) -> _EditRenderers[_PolyGlyph]: ...
+
+    @renderers.setter
+    def renderers[RendererType: EditableRenderer[_PolyGlyph]](self, renderers: _RendererList[_PolyGlyph, RendererType]) -> None: ...
+
     drag: bool = ...
     num_objects: int = ...
 
-class _FreehandDrawToolInit(_EditToolInit, _DragInit, _TapInit, total=False):
-    renderers: list[GlyphRenderer[MultiLine | Patches]]
+class _FreehandDrawToolInit[RendererType](_EditToolInit, _DragInit, _TapInit, total=False):
+    renderers: _RendererList[_PolyGlyph, RendererType]
     num_objects: int
 
 class FreehandDrawTool(EditTool, Drag, Tap):
-    def __init__(self, **kwargs: Unpack[_FreehandDrawToolInit]) -> None: ...
+    def __init__[RendererType: EditableRenderer[_PolyGlyph]](self, **kwargs: Unpack[_FreehandDrawToolInit[RendererType]]) -> None: ...
 
-    renderers: list[GlyphRenderer[MultiLine | Patches]] = ...
+    @property
+    def renderers(self) -> _EditRenderers[_PolyGlyph]: ...
+
+    @renderers.setter
+    def renderers[RendererType: EditableRenderer[_PolyGlyph]](self, renderers: _RendererList[_PolyGlyph, RendererType]) -> None: ...
+
     num_objects: int = ...
 
-class _PolyEditToolInit(_PolyToolInit, _DragInit, _TapInit, total=False):
-    renderers: list[GlyphRenderer[MultiLine | Patches]]
+class _PolyEditToolInit[RendererType](_PolyToolInit, _DragInit, _TapInit, total=False):
+    renderers: _RendererList[_PolyGlyph, RendererType]
 
 class PolyEditTool(PolyTool, Drag, Tap):
-    def __init__(self, **kwargs: Unpack[_PolyEditToolInit]) -> None: ...
+    def __init__[RendererType: EditableRenderer[_PolyGlyph]](self, **kwargs: Unpack[_PolyEditToolInit[RendererType]]) -> None: ...
 
-    renderers: list[GlyphRenderer[MultiLine | Patches]] = ...
+    @property
+    def renderers(self) -> _EditRenderers[_PolyGlyph]: ...
 
-class _LineEditToolInit(_EditToolInit, _DragInit, _TapInit, total=False):
-    renderers: list[GlyphRenderer[Line]]
-    intersection_renderer: GlyphRenderer[Line]
+    @renderers.setter
+    def renderers[RendererType: EditableRenderer[_PolyGlyph]](self, renderers: _RendererList[_PolyGlyph, RendererType]) -> None: ...
+
+class _LineEditToolInit[RendererType](_EditToolInit, _DragInit, _TapInit, total=False):
+    renderers: _RendererList[Line, RendererType]
+    intersection_renderer: EditableRenderer[XYGlyph]
     dimensions: Dimensions
 
 class LineEditTool(EditTool, Drag, Tap):
-    def __init__(self, **kwargs: Unpack[_LineEditToolInit]) -> None: ...
+    def __init__[RendererType: EditableRenderer[Line]](self, **kwargs: Unpack[_LineEditToolInit[RendererType]]) -> None: ...
 
-    renderers: list[GlyphRenderer[Line]] = ...
-    intersection_renderer: GlyphRenderer[Line] = ...
+    @property
+    def renderers(self) -> _EditRenderers[Line]: ...
+
+    @renderers.setter
+    def renderers[RendererType: EditableRenderer[Line]](self, renderers: _RendererList[Line, RendererType]) -> None: ...
+
+    @property
+    def intersection_renderer(self) -> ColumnarSourceRenderer[XYGlyph]: ...
+
+    @intersection_renderer.setter
+    def intersection_renderer(self, intersection_renderer: EditableRenderer[XYGlyph]) -> None: ...
+
     dimensions: Dimensions = ...

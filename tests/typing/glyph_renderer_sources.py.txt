@@ -1,0 +1,200 @@
+# Copyright (c) Anaconda, Inc., and Bokeh Contributors.
+# All rights reserved. The full license is in the file LICENSE.txt.
+
+from typing import assert_type
+
+from bokeh._specs import NumberSpec
+from bokeh.models import (
+    AjaxDataSource,
+    BoxEditTool,
+    ColumnarDataSource,
+    ColumnDataSource,
+    FreehandDrawTool,
+    GeoJSONDataSource,
+    GeometryDataSource,
+    LineEditTool,
+    PointDrawTool,
+    PolyDrawTool,
+    PolyEditTool,
+    RecordDataSource,
+    ServerSentDataSource,
+    WebDataSource,
+)
+from bokeh.models.glyph import XYGlyph
+from bokeh.models.glyphs import Circle, Ellipse, Geometry, HArea, Image, Line, MultiLine, MultiPolygons, Patches, Segment, Text
+from bokeh.models.plots import XYPlot
+from bokeh.models.renderers import GlyphRenderer, GraphRenderer
+from bokeh.models.renderers.contour_renderer import ContourFillRenderer, ContourLineRenderer
+from bokeh.models.renderers.glyph_renderer import (
+    AjaxSourceRenderer,
+    ColumnarSourceRenderer,
+    ColumnSourceRenderer,
+    GeoJSONSourceRenderer,
+    GeometrySourceRenderer,
+    RecordSourceRenderer,
+    ServerSentSourceRenderer,
+    WebSourceRenderer,
+)
+from bokeh.models.renderers.graph_renderer import GraphEdgeRenderer, GraphNodeRenderer
+from bokeh.plotting import figure
+
+columns = ColumnDataSource()
+geometry = GeometryDataSource()
+records = RecordDataSource()
+plot = figure()
+
+constructed = GlyphRenderer(glyph=Circle(), data_source=geometry)
+assert_type(constructed, GlyphRenderer[Circle, GeometryDataSource])
+assert_type(constructed.data_source, GeometryDataSource)
+assert_type(plot.circle(source=geometry), GeometrySourceRenderer[Circle])
+assert_type(plot.geometry(source=geometry), GeometrySourceRenderer[Geometry])
+assert_type(plot.geometry(source=columns), ColumnSourceRenderer[Geometry])
+assert_type(plot.geometry(source=records), RecordSourceRenderer[Geometry])
+assert_type(plot.geometry([]).data_source, ColumnDataSource | GeometryDataSource)
+assert_type(plot.geometry().data_source, ColumnDataSource | GeometryDataSource)
+assert_type(plot.circle(source=records), RecordSourceRenderer[Circle])
+assert_type(plot.ellipse(source=records), RecordSourceRenderer[Ellipse])
+assert_type(plot.line(source=records), RecordSourceRenderer[Line])
+assert_type(plot.text(source=records), RecordSourceRenderer[Text])
+assert_type(plot.image(source=records), RecordSourceRenderer[Image])
+assert_type(plot.multi_polygons(source=records), RecordSourceRenderer[MultiPolygons])
+assert_type(plot.circle(), ColumnSourceRenderer[Circle])
+assert_type(plot.circle(source=None), ColumnSourceRenderer[Circle])
+assert_type(plot.circle(source={"x": [1]}), GlyphRenderer[Circle, ColumnDataSource])
+assert_type(plot.scatter([1], [2]).data_source, ColumnDataSource)
+assert_type(plot.scatter(source=records).data_source, RecordDataSource)
+assert_type(plot.arrow(source=records), RecordSourceRenderer[Segment])
+assert_type(plot.harea_stack(["x"]), list[ColumnSourceRenderer[HArea]])
+assert_type(plot.harea_stack(["x"], source={"x": [1]}), list[ColumnSourceRenderer[HArea]])
+assert_type(plot.harea_stack(["x"], source=geometry), list[GeometrySourceRenderer[HArea]])
+assert_type(plot.circle(source=GeoJSONDataSource()), GeoJSONSourceRenderer[Circle])
+assert_type(plot.circle(source=AjaxDataSource()), AjaxSourceRenderer[Circle])
+assert_type(plot.circle(source=ServerSentDataSource()), ServerSentSourceRenderer[Circle])
+
+def web_points(source: WebDataSource) -> WebSourceRenderer[Circle]:
+    return plot.circle(source=source)
+
+def maybe_geometry(source: GeometryDataSource | None) -> GlyphRenderer[Circle, GeometryDataSource | ColumnDataSource]:
+    return plot.circle(source=source)
+
+points = plot.circle()
+geometry_points: GeometrySourceRenderer[Circle] = points  # mypy: assignment | pyright: reportAssignmentType
+
+base_plot = XYPlot()
+assert_type(base_plot.add_glyph(Circle()), GlyphRenderer[Circle, ColumnDataSource])
+assert_type(base_plot.add_glyph(source_or_glyph=Circle()), ColumnSourceRenderer[Circle])
+assert_type(base_plot.add_glyph(geometry, Geometry()), GeometrySourceRenderer[Geometry])
+assert_type(base_plot.add_glyph(records, Geometry(geometry="geometry")), RecordSourceRenderer[Geometry])
+assert_type(base_plot.add_glyph(records, glyph=Line()), RecordSourceRenderer[Line])
+assert_type(base_plot.add_glyph(source_or_glyph=records, glyph=Line()), RecordSourceRenderer[Line])
+
+graph = GraphRenderer()
+assert_type(graph.node_renderer, GraphNodeRenderer)
+assert_type(graph.edge_renderer, GraphEdgeRenderer)
+
+contours = plot.contour(x=[0, 1], y=[0, 1], z=[[0, 1], [1, 0]], levels=[0, 1])
+color_bar = contours.construct_color_bar()
+assert_type(contours.line_renderer, ContourLineRenderer)
+assert_type(color_bar.fill_renderer, ContourFillRenderer)
+assert_type(contours.line_renderer.data_source, ColumnDataSource)
+assert_type(contours.fill_renderer, ColumnSourceRenderer[Geometry])
+
+scatters = [plot.scatter()]
+draw = PointDrawTool(renderers=[plot.scatter()])
+draw.renderers = scatters
+PointDrawTool(renderers=scatters)
+draw.renderers.append(plot.scatter())
+draw.renderers.append(plot.circle(radius=1, source=GeoJSONDataSource()))
+point_renderers: list[ColumnarSourceRenderer[XYGlyph]] = draw.renderers
+assert_type(draw.renderers[0], ColumnarSourceRenderer[XYGlyph])
+assert_type(draw.renderers[0].data_source, ColumnarDataSource)
+
+quads = [plot.quad()]
+boxes = BoxEditTool(renderers=quads)
+boxes.renderers = [plot.quad(), plot.rect()]
+boxes.renderers.append(plot.quad())
+
+paths = [plot.multi_line()]
+poly = PolyDrawTool(renderers=paths, vertex_renderer=plot.scatter())
+poly.renderers.append(plot.patches())
+assert_type(poly.vertex_renderer, ColumnarSourceRenderer[XYGlyph] | None)
+poly.vertex_renderer = plot.circle(radius=1, source=GeoJSONDataSource())
+poly.vertex_renderer = None
+polygons = PolyEditTool(renderers=[plot.patches()], vertex_renderer=plot.scatter())
+polygons.renderers = paths
+polygons.renderers.append(plot.multi_line())
+freehand = FreehandDrawTool(renderers=[plot.multi_line(), plot.patches()])
+
+# Without context, mypy infers list[object] for a list of different glyph types.
+mixed_paths: list[ColumnSourceRenderer[MultiLine] | ColumnSourceRenderer[Patches]] = [plot.multi_line(), plot.patches()]
+freehand.renderers = mixed_paths
+PolyEditTool(renderers=mixed_paths)
+freehand.renderers.append(plot.patches())
+assert_type(freehand.renderers[0], ColumnarSourceRenderer[MultiLine | Patches])
+
+scatter_tuple = (plot.scatter(),)
+PointDrawTool(renderers=scatter_tuple)  # mypy: arg-type | pyright: reportArgumentType
+draw.renderers = scatter_tuple  # mypy: arg-type,assignment | pyright: reportAttributeAccessIssue
+PointDrawTool(renderers=quads)  # mypy: type-var | pyright: reportArgumentType
+draw.renderers.append(plot.quad())  # mypy: arg-type | pyright: reportArgumentType
+boxes.renderers = scatters  # mypy: type-var | pyright: reportAttributeAccessIssue
+PolyEditTool(renderers=[plot.multi_line(), plot.scatter()])  # mypy: list-item | pyright: reportArgumentType
+poly.vertex_renderer = plot.quad()  # mypy: assignment | pyright: reportAttributeAccessIssue
+
+record_scatter = plot.scatter(source=records)
+PointDrawTool(renderers=[record_scatter])  # mypy: type-var | pyright: reportArgumentType
+draw.renderers.append(record_scatter)  # mypy: arg-type | pyright: reportArgumentType
+PolyDrawTool(vertex_renderer=record_scatter)  # mypy: arg-type | pyright: reportArgumentType
+polygons.vertex_renderer = record_scatter  # mypy: assignment | pyright: reportAttributeAccessIssue
+freehand.renderers = [plot.patches(source=records)]  # mypy: type-var | pyright: reportAttributeAccessIssue
+
+lines = [plot.line()]
+edit = LineEditTool(renderers=lines, intersection_renderer=plot.scatter())
+edit.renderers = lines
+edit.intersection_renderer = plot.scatter()
+assert_type(edit.intersection_renderer, ColumnarSourceRenderer[XYGlyph])
+assert_type(edit.intersection_renderer.glyph.x, NumberSpec)
+assert_type(edit.intersection_renderer.glyph.y, NumberSpec)
+edit.intersection_renderer.glyph.x = "longitude"
+edit.intersection_renderer.glyph.y = "latitude"
+edit.intersection_renderer.glyph.x = [1]  # mypy: assignment | pyright: reportAttributeAccessIssue
+edit.intersection_renderer.glyph.y = [2]  # mypy: assignment | pyright: reportAttributeAccessIssue
+assert_type(edit.renderers[0], ColumnarSourceRenderer[Line])
+assert_type(edit.renderers[0].glyph.x, NumberSpec)
+assert_type(edit.renderers[0].glyph.y, NumberSpec)
+assert_type(edit.renderers[0].data_source, ColumnarDataSource)
+edit.renderers.append(plot.scatter())  # mypy: arg-type | pyright: reportArgumentType
+LineEditTool(intersection_renderer=plot.quad())  # mypy: arg-type | pyright: reportArgumentType
+edit.intersection_renderer = record_scatter  # mypy: assignment | pyright: reportAttributeAccessIssue
+
+mixed_lines: list[ColumnSourceRenderer[Line] | GeoJSONSourceRenderer[Line]] = [plot.line(), plot.line(source=GeoJSONDataSource())]
+LineEditTool(renderers=mixed_lines)
+edit.renderers = mixed_lines
+
+class CustomLine(Line):
+    pass
+
+custom_line = GlyphRenderer(glyph=CustomLine(), data_source=columns)
+LineEditTool(renderers=[custom_line], intersection_renderer=custom_line)
+edit.renderers.append(custom_line)
+edit.intersection_renderer = custom_line
+record_line = plot.line(source=records)
+edit.intersection_renderer = record_line  # mypy: assignment | pyright: reportAttributeAccessIssue
+
+line_tuple = (plot.line(),)
+LineEditTool(renderers=line_tuple)  # mypy: arg-type | pyright: reportArgumentType
+edit.renderers = line_tuple  # mypy: arg-type,assignment | pyright: reportAttributeAccessIssue
+
+def accepts_indexed(renderer: GlyphRenderer[Circle]) -> None:
+    pass
+
+accepts_indexed(constructed)
+accepts_indexed(plot.circle(source=columns))
+
+# Field contents, rather than the glyph class alone, determine whether this pair is useful.
+assert_type(GlyphRenderer(glyph=Geometry(), data_source=columns), ColumnSourceRenderer[Geometry])
+
+constructed.data_source = columns  # mypy: misc,assignment | pyright: reportAttributeAccessIssue
+GlyphRenderer(glyph=Circle())  # mypy: call-arg | pyright: reportCallIssue
+
+from bokeh.models import ColumnSourceRenderer as ExportedRenderer  # mypy: attr-defined | pyright: reportAttributeAccessIssue

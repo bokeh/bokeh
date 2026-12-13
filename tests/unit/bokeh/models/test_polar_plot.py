@@ -174,6 +174,16 @@ def test_polar_plot_guides_and_serialization() -> None:
     assert len(restored.grids) == 2
 
 
+def test_polar_mapping_is_fixed_after_initialization() -> None:
+    mapping = PolarMapping()
+    plot = PolarPlot(coordinate_system=mapping)
+    with pytest.raises(RuntimeError, match="can only be set during initialization"):
+        plot.set_from_json("coordinate_system", PolarMapping())
+    with pytest.raises(RuntimeError, match=r"Cannot theme PolarPlot\.coordinate_system"):
+        plot.apply_theme({"coordinate_system": PolarMapping()})
+    assert plot.coordinate_system is mapping
+
+
 def test_polar_grid_styles_are_independent() -> None:
     radial = PolarGrid(axis=RadialAxis())
     angular = PolarGrid(axis=AngularAxis())

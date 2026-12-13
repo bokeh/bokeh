@@ -52,6 +52,7 @@ if TYPE_CHECKING:
     from ..models.graphics import Marking
     from ..models.plots import Plot
     from ..models.renderers import GlyphRenderer
+    from ..models.sources import DataDictLike
     from .glyph_api_types import (
         AnnularWedgeArgs,
         AnnulusArgs,
@@ -174,7 +175,7 @@ class GlyphAPI:
         self._coordinates = coordinates
 
     @glyph_method(glyphs.AnnularWedge)
-    def annular_wedge(self,
+    def annular_wedge[SourceType: IndexedDataSource = ColumnDataSource](self,
         x: PositionArg = "x",
         y: PositionArg = "y",
         inner_radius: DistanceArg = "inner_radius",
@@ -182,18 +183,22 @@ class GlyphAPI:
         start_angle: AngleArg = "start_angle",
         end_angle: AngleArg = "end_angle",
         direction: Direction = "anticlock",
+        *,
+        source: SourceType | DataDictLike | None = None,
         **kwargs: Unpack[AnnularWedgeArgs],
-    ) -> GlyphRenderer[glyphs.AnnularWedge]:
+    ) -> GlyphRenderer[glyphs.AnnularWedge, SourceType]:
         raise NotImplementedError
 
     @glyph_method(glyphs.Annulus)
-    def annulus(self,
+    def annulus[SourceType: IndexedDataSource = ColumnDataSource](self,
         x: PositionArg = "x",
         y: PositionArg = "y",
         inner_radius: DistanceArg = "inner_radius",
         outer_radius: DistanceArg = "outer_radius",
+        *,
+        source: SourceType | DataDictLike | None = None,
         **kwargs: Unpack[AnnulusArgs],
-    ) -> GlyphRenderer[glyphs.Annulus]:
+    ) -> GlyphRenderer[glyphs.Annulus, SourceType]:
         """
 Examples:
 
@@ -210,7 +215,7 @@ Examples:
 """
         raise NotImplementedError
 
-    def arrow(self,
+    def arrow[SourceType: IndexedDataSource = ColumnDataSource](self,
         x_start: PositionArg = "x_start",
         y_start: PositionArg = "y_start",
         x_end: PositionArg = "x_end",
@@ -220,8 +225,9 @@ Examples:
         end: Marking | Literal["auto"] | None = "auto",
         start_inset: NumberSpec = 0,
         end_inset: NumberSpec = 0,
+        source: SourceType | DataDictLike | None = None,
         **kwargs: Unpack[SegmentArgs],
-    ) -> GlyphRenderer[glyphs.Segment]:
+    ) -> GlyphRenderer[glyphs.Segment, SourceType]:
         """Configure and add arrows to this figure.
 
         Arrows are rendered as :class:`~bokeh.models.glyphs.Segment` glyphs
@@ -249,7 +255,7 @@ Examples:
         kwargs.setdefault("level", "annotation")
         renderer = self.segment(
             x_start, y_start, x_end, y_end,
-            **kwargs,
+            source=source, **kwargs,
         )
         if start is not None:
             renderer.add_path_marking(start, at="start", inset=start_inset)
@@ -259,7 +265,7 @@ Examples:
             renderer.add_path_marking(end, at="end", inset=end_inset)
         return renderer
 
-    def quiver(self,
+    def quiver[SourceType: IndexedDataSource = ColumnDataSource](self,
         x: NumberArg,
         y: NumberArg,
         u: NumberArg,
@@ -270,8 +276,9 @@ Examples:
         end: Marking | Literal["auto"] | None = "auto",
         start_inset: NumberSpec = 0,
         end_inset: NumberSpec = 0,
+        source: SourceType | DataDictLike | None = None,
         **kwargs: Unpack[SegmentArgs],
-    ) -> GlyphRenderer[glyphs.Segment]:
+    ) -> GlyphRenderer[glyphs.Segment, SourceType]:
         """Draw a vector field with arrows anchored at their tails.
 
         For each point ``(x, y)``, the components ``(u, v)`` define
@@ -283,7 +290,7 @@ Examples:
         the source data changes. Arrow styling and markings are forwarded
         to :meth:`arrow`.
         """
-        if kwargs.get("source") is not None:
+        if source is not None:
             from ..core.property.vectorization import Expr
             from ..models.expressions import Stack
 
@@ -296,7 +303,7 @@ Examples:
             return self.arrow(
                 x, y, endpoint(x, u), endpoint(y, v),
                 start=start, end=end, start_inset=start_inset, end_inset=end_inset,
-                **kwargs,
+                source=source, **kwargs,
             )
 
         import numpy as np
@@ -311,15 +318,16 @@ Examples:
             **kwargs,
         )
 
-    def whisker(self,
+    def whisker[SourceType: IndexedDataSource = ColumnDataSource](self,
         base: PositionArg = "base",
         lower: PositionArg = "lower",
         upper: PositionArg = "upper",
         *,
         dimension: DimensionType = "height",
         cap_size: NumberSpec = 10,
+        source: SourceType | DataDictLike | None = None,
         **kwargs: Unpack[SegmentArgs],
-    ) -> GlyphRenderer[glyphs.Segment]:
+    ) -> GlyphRenderer[glyphs.Segment, SourceType]:
         """Draw data-coordinate intervals with perpendicular caps.
 
         For vertical whiskers, ``base`` gives the x-coordinates and ``lower``
@@ -337,32 +345,34 @@ Examples:
         cap = TeeHead(size=cap_size, inherit_visuals=["line_color", "line_alpha", "line_width"])
         kwargs.setdefault("level", "underlay")
         # Segment turns a literal base into the x0 or y0 source column.
-        literal_base = kwargs.get("source") is None and isinstance(base, Iterable) and not isinstance(base, (str, dict))
+        literal_base = source is None and isinstance(base, Iterable) and not isinstance(base, (str, dict))
         if dimension == "height":
-            renderer = self.segment(base, lower, "x0" if literal_base else base, upper, **kwargs)
+            renderer = self.segment(base, lower, "x0" if literal_base else base, upper, source=source, **kwargs)
             angle = 0.0
         else:
-            renderer = self.segment(lower, base, upper, "y0" if literal_base else base, **kwargs)
+            renderer = self.segment(lower, base, upper, "y0" if literal_base else base, source=source, **kwargs)
             angle = -pi/2
         for node in ("start", "end"):
             renderer.add_path_marking(cap, at=node, angle=angle, angle_reference="screen")
         return renderer
 
     @glyph_method(glyphs.Arc)
-    def arc(self,
+    def arc[SourceType: IndexedDataSource = ColumnDataSource](self,
         x: PositionArg = "x",
         y: PositionArg = "y",
         radius: DistanceArg = "radius",
         start_angle: AngleArg = "start_angle",
         end_angle: AngleArg = "end_angle",
         direction: Direction = "anticlock",
+        *,
+        source: SourceType | DataDictLike | None = None,
         **kwargs: Unpack[ArcArgs],
-    ) -> GlyphRenderer[glyphs.Arc]:
+    ) -> GlyphRenderer[glyphs.Arc, SourceType]:
         raise NotImplementedError
 
 
     @glyph_method(glyphs.Bezier)
-    def bezier(self,
+    def bezier[SourceType: IndexedDataSource = ColumnDataSource](self,
         x0: PositionArg = "x0",
         y0: PositionArg = "y0",
         x1: PositionArg = "x1",
@@ -371,17 +381,21 @@ Examples:
         cy0: PositionArg = "cy0",
         cx1: PositionArg = "cx1",
         cy1: PositionArg = "cy1",
+        *,
+        source: SourceType | DataDictLike | None = None,
         **kwargs: Unpack[BezierArgs],
-    ) -> GlyphRenderer[glyphs.Bezier]:
+    ) -> GlyphRenderer[glyphs.Bezier, SourceType]:
         raise NotImplementedError
 
     @glyph_method(glyphs.Circle)
-    def circle(self,
+    def circle[SourceType: IndexedDataSource = ColumnDataSource](self,
         x: PositionArg = "x",
         y: PositionArg = "y",
         radius: DistanceArg = "radius",
+        *,
+        source: SourceType | DataDictLike | None = None,
         **kwargs: Unpack[CircleArgs],
-    ) -> GlyphRenderer[glyphs.Circle]:
+    ) -> GlyphRenderer[glyphs.Circle, SourceType]:
         """ Configure and add :class:`~bokeh.models.glyphs.Circle` glyphs to this figure.
 
         Args:
@@ -414,13 +428,15 @@ Examples:
         raise NotImplementedError
 
     @glyph_method(glyphs.Block)
-    def block(self,
+    def block[SourceType: IndexedDataSource = ColumnDataSource](self,
         x: PositionArg = "x",
         y: PositionArg = "y",
         width: DistanceArg = 1,
         height: DistanceArg = 1,
+        *,
+        source: SourceType | DataDictLike | None = None,
         **kwargs: Unpack[BlockArgs],
-    ) -> GlyphRenderer[glyphs.Block]:
+    ) -> GlyphRenderer[glyphs.Block, SourceType]:
         """
 Examples:
 
@@ -437,10 +453,12 @@ Examples:
         raise NotImplementedError
 
     @glyph_method(glyphs.Geometry, preprocess=_prepare_geometry, parameter_defaults={"geometry": "geometry"})
-    def geometry(self,
+    def geometry[SourceType: IndexedDataSource = ColumnDataSource | GeometryDataSource](self,
         geometry: GeometryArg = "geometry",
+        *,
+        source: SourceType | DataDictLike | None = None,
         **kwargs: Unpack[GeometryArgs],
-    ) -> GlyphRenderer[glyphs.Geometry]:
+    ) -> GlyphRenderer[glyphs.Geometry, SourceType]:
         """ Render point, line, polygon and mixed collection features.
 
         Supply GeoJSON geometry values through ``geometry``, or bind
@@ -453,12 +471,14 @@ Examples:
         raise NotImplementedError
 
     @glyph_method(glyphs.HArea)
-    def harea(self,
+    def harea[SourceType: IndexedDataSource = ColumnDataSource](self,
         x1: PositionArg = "x1",
         x2: PositionArg = "x2",
         y: PositionArg = "y",
+        *,
+        source: SourceType | DataDictLike | None = None,
         **kwargs: Unpack[HAreaArgs],
-    ) -> GlyphRenderer[glyphs.HArea]:
+    ) -> GlyphRenderer[glyphs.HArea, SourceType]:
         """
 Examples:
 
@@ -476,12 +496,14 @@ Examples:
         raise NotImplementedError
 
     @glyph_method(glyphs.HAreaStep)
-    def harea_step(self,
+    def harea_step[SourceType: IndexedDataSource = ColumnDataSource](self,
         x1: PositionArg = "x1",
         x2: PositionArg = "x2",
         y: PositionArg = "y",
+        *,
+        source: SourceType | DataDictLike | None = None,
         **kwargs: Unpack[HAreaStepArgs],
-    ) -> GlyphRenderer[glyphs.HAreaStep]:
+    ) -> GlyphRenderer[glyphs.HAreaStep, SourceType]:
         """
 Examples:
 
@@ -499,13 +521,15 @@ Examples:
         raise NotImplementedError
 
     @glyph_method(glyphs.HBar)
-    def hbar(self,
+    def hbar[SourceType: IndexedDataSource = ColumnDataSource](self,
         y: PositionArg = "y",
         height: DistanceArg = 1,
         right: PositionArg = "right",
         left: PositionArg = 0,
+        *,
+        source: SourceType | DataDictLike | None = None,
         **kwargs: Unpack[HBarArgs],
-    ) -> GlyphRenderer[glyphs.HBar]:
+    ) -> GlyphRenderer[glyphs.HBar, SourceType]:
         """
 Examples:
 
@@ -522,10 +546,12 @@ Examples:
         raise NotImplementedError
 
     @glyph_method(glyphs.HSpan)
-    def hspan(self,
+    def hspan[SourceType: IndexedDataSource = ColumnDataSource](self,
         y: PositionArg = "y",
+        *,
+        source: SourceType | DataDictLike | None = None,
         **kwargs: Unpack[HSpanArgs],
-    ) -> GlyphRenderer[glyphs.HSpan]:
+    ) -> GlyphRenderer[glyphs.HSpan, SourceType]:
         """
 Examples:
 
@@ -542,11 +568,13 @@ Examples:
         raise NotImplementedError
 
     @glyph_method(glyphs.HStrip)
-    def hstrip(self,
+    def hstrip[SourceType: IndexedDataSource = ColumnDataSource](self,
         y0: PositionArg = "y0",
         y1: PositionArg = "y1",
+        *,
+        source: SourceType | DataDictLike | None = None,
         **kwargs: Unpack[HStripArgs],
-    ) -> GlyphRenderer[glyphs.HStrip]:
+    ) -> GlyphRenderer[glyphs.HStrip, SourceType]:
         """
 Examples:
 
@@ -563,14 +591,16 @@ Examples:
         raise NotImplementedError
 
     @glyph_method(glyphs.Ellipse)
-    def ellipse(self,
+    def ellipse[SourceType: IndexedDataSource = ColumnDataSource](self,
         x: PositionArg = "x",
         y: PositionArg = "y",
         width: DistanceArg = "width",
         height: DistanceArg = "height",
         angle: AngleArg = 0.0,
+        *,
+        source: SourceType | DataDictLike | None = None,
         **kwargs: Unpack[EllipseArgs],
-    ) -> GlyphRenderer[glyphs.Ellipse]:
+    ) -> GlyphRenderer[glyphs.Ellipse, SourceType]:
         """
 Examples:
 
@@ -588,11 +618,13 @@ Examples:
         raise NotImplementedError
 
     @glyph_method(glyphs.HexTile)
-    def hex_tile(self,
+    def hex_tile[SourceType: IndexedDataSource = ColumnDataSource](self,
         q: NumberArg = "q",
         r: NumberArg = "r",
+        *,
+        source: SourceType | DataDictLike | None = None,
         **kwargs: Unpack[HexTileArgs],
-    ) -> GlyphRenderer[glyphs.HexTile]:
+    ) -> GlyphRenderer[glyphs.HexTile, SourceType]:
         """
 Examples:
 
@@ -609,15 +641,17 @@ Examples:
         raise NotImplementedError
 
     @glyph_method(glyphs.Image)
-    def image(self,
+    def image[SourceType: IndexedDataSource = ColumnDataSource](self,
         image: Image2dArg = "image",
         x: PositionArg = "x",
         y: PositionArg = "y",
         dw: DistanceArg = "dw",
         dh: DistanceArg = "dh",
         dilate: bool = False,
+        *,
+        source: SourceType | DataDictLike | None = None,
         **kwargs: Unpack[ImageArgs],
-    ) -> GlyphRenderer[glyphs.Image]:
+    ) -> GlyphRenderer[glyphs.Image, SourceType]:
         """
 .. note::
     If both ``palette`` and ``color_mapper`` are passed, a ``ValueError``
@@ -628,15 +662,17 @@ Examples:
         raise NotImplementedError
 
     @glyph_method(glyphs.ImageRGBA)
-    def image_rgba(self,
+    def image_rgba[SourceType: IndexedDataSource = ColumnDataSource](self,
         image: Image2dArg = "image",
         x: PositionArg = "x",
         y: PositionArg = "y",
         dw: DistanceArg = "dw",
         dh: DistanceArg = "dh",
         dilate: bool = False,
+        *,
+        source: SourceType | DataDictLike | None = None,
         **kwargs: Unpack[ImageRGBAArgs],
-    ) -> GlyphRenderer[glyphs.ImageRGBA]:
+    ) -> GlyphRenderer[glyphs.ImageRGBA, SourceType]:
         """
 .. note::
     The ``image_rgba`` method accepts images as a two-dimensional array of RGBA
@@ -646,19 +682,21 @@ Examples:
         raise NotImplementedError
 
     @glyph_method(glyphs.ImageStack)
-    def image_stack(self,
+    def image_stack[SourceType: IndexedDataSource = ColumnDataSource](self,
         image: Image3dArg = "image",
         x: PositionArg = "x",
         y: PositionArg = "y",
         dw: DistanceArg = "dw",
         dh: DistanceArg = "dh",
         dilate: bool = False,
+        *,
+        source: SourceType | DataDictLike | None = None,
         **kwargs: Unpack[ImageStackArgs],
-    ) -> GlyphRenderer[glyphs.ImageStack]:
+    ) -> GlyphRenderer[glyphs.ImageStack, SourceType]:
         raise NotImplementedError
 
     @glyph_method(glyphs.ImageURL)
-    def image_url(self,
+    def image_url[SourceType: IndexedDataSource = ColumnDataSource](self,
         url: StringArg = "url",
         x: PositionArg = "x",
         y: PositionArg = "y",
@@ -666,17 +704,21 @@ Examples:
         h: NullDistanceArg = "h",
         angle: AngleArg = 0,
         dilate: bool = False,
+        *,
+        source: SourceType | DataDictLike | None = None,
         **kwargs: Unpack[ImageURLArgs],
-    ) -> GlyphRenderer[glyphs.ImageURL]:
+    ) -> GlyphRenderer[glyphs.ImageURL, SourceType]:
         raise NotImplementedError
 
 
     @glyph_method(glyphs.Line)
-    def line(self,
+    def line[SourceType: IndexedDataSource = ColumnDataSource](self,
         x: PositionArg = "x",
         y: PositionArg = "y",
+        *,
+        source: SourceType | DataDictLike | None = None,
         **kwargs: Unpack[LineArgs],
-    ) -> GlyphRenderer[glyphs.Line]:
+    ) -> GlyphRenderer[glyphs.Line, SourceType]:
         """
 Examples:
 
@@ -693,15 +735,17 @@ Examples:
         raise NotImplementedError
 
     @glyph_method(glyphs.MathMLGlyph)
-    def mathml(self,
+    def mathml[SourceType: IndexedDataSource = ColumnDataSource](self,
         x: PositionArg = "x",
         y: PositionArg = "y",
         text: StringArg = "text",
         angle: AngleArg = 0,
         x_offset: FloatArg = 0,
         y_offset: FloatArg = 0,
+        *,
+        source: SourceType | DataDictLike | None = None,
         **kwargs: Unpack[MathMLArgs],
-    ) -> GlyphRenderer[glyphs.MathMLGlyph]:
+    ) -> GlyphRenderer[glyphs.MathMLGlyph, SourceType]:
         """
 Examples:
 
@@ -731,11 +775,13 @@ Examples:
         raise NotImplementedError
 
     @glyph_method(glyphs.MultiLine)
-    def multi_line(self,
+    def multi_line[SourceType: IndexedDataSource = ColumnDataSource](self,
         xs: Position1dArg = "xs",
         ys: Position1dArg = "ys",
+        *,
+        source: SourceType | DataDictLike | None = None,
         **kwargs: Unpack[MultiLineArgs],
-    ) -> GlyphRenderer[glyphs.MultiLine]:
+    ) -> GlyphRenderer[glyphs.MultiLine, SourceType]:
         """
 .. note::
     For this glyph, the data is not simply an array of scalars, it is an
@@ -757,11 +803,13 @@ Examples:
         raise NotImplementedError
 
     @glyph_method(glyphs.MultiPolygons)
-    def multi_polygons(self,
+    def multi_polygons[SourceType: IndexedDataSource = ColumnDataSource](self,
         xs: Number3dArg = "xs",
         ys: Number3dArg = "ys",
+        *,
+        source: SourceType | DataDictLike | None = None,
         **kwargs: Unpack[MultiPolygonsArgs],
-    ) -> GlyphRenderer[glyphs.MultiPolygons]:
+    ) -> GlyphRenderer[glyphs.MultiPolygons, SourceType]:
         """
 .. note::
     For this glyph, the data is not simply an array of scalars, it is a
@@ -783,12 +831,14 @@ Examples:
         raise NotImplementedError
 
     @glyph_method(glyphs.Ngon)
-    def ngon(self,
+    def ngon[SourceType: IndexedDataSource = ColumnDataSource](self,
         x: PositionArg = "x",
         y: PositionArg = "y",
         radius: DistanceArg = "radius",
+        *,
+        source: SourceType | DataDictLike | None = None,
         **kwargs: Unpack[NgonArgs],
-    ) -> GlyphRenderer[glyphs.Ngon]:
+    ) -> GlyphRenderer[glyphs.Ngon, SourceType]:
         """
 Examples:
 
@@ -805,11 +855,13 @@ Examples:
         raise NotImplementedError
 
     @glyph_method(glyphs.Patch)
-    def patch(self,
+    def patch[SourceType: IndexedDataSource = ColumnDataSource](self,
         x: PositionArg = "x",
         y: PositionArg = "y",
+        *,
+        source: SourceType | DataDictLike | None = None,
         **kwargs: Unpack[PatchArgs],
-    ) -> GlyphRenderer[glyphs.Patch]:
+    ) -> GlyphRenderer[glyphs.Patch, SourceType]:
         """
 Examples:
 
@@ -826,11 +878,13 @@ Examples:
         raise NotImplementedError
 
     @glyph_method(glyphs.Patches)
-    def patches(self,
+    def patches[SourceType: IndexedDataSource = ColumnDataSource](self,
         xs: Position1dArg = "xs",
         ys: Position1dArg = "ys",
+        *,
+        source: SourceType | DataDictLike | None = None,
         **kwargs: Unpack[PatchesArgs],
-    ) -> GlyphRenderer[glyphs.Patches]:
+    ) -> GlyphRenderer[glyphs.Patches, SourceType]:
         """
 .. note::
     For this glyph, the data is not simply an array of scalars, it is an
@@ -853,13 +907,15 @@ Examples:
 
 
     @glyph_method(glyphs.Quad)
-    def quad(self,
+    def quad[SourceType: IndexedDataSource = ColumnDataSource](self,
         left: PositionArg = "left",
         right: PositionArg = "right",
         top: PositionArg = "top",
         bottom: PositionArg = "bottom",
+        *,
+        source: SourceType | DataDictLike | None = None,
         **kwargs: Unpack[QuadArgs],
-    ) -> GlyphRenderer[glyphs.Quad]:
+    ) -> GlyphRenderer[glyphs.Quad, SourceType]:
         """
 Examples:
 
@@ -877,25 +933,29 @@ Examples:
         raise NotImplementedError
 
     @glyph_method(glyphs.Quadratic)
-    def quadratic(self,
+    def quadratic[SourceType: IndexedDataSource = ColumnDataSource](self,
         x0: PositionArg = "x0",
         y0: PositionArg = "y0",
         x1: PositionArg = "x1",
         y1: PositionArg = "y1",
         cx: PositionArg = "cx",
         cy: PositionArg = "cy",
+        *,
+        source: SourceType | DataDictLike | None = None,
         **kwargs: Unpack[QuadraticArgs],
-    ) -> GlyphRenderer[glyphs.Quadratic]:
+    ) -> GlyphRenderer[glyphs.Quadratic, SourceType]:
         raise NotImplementedError
 
     @glyph_method(glyphs.Ray)
-    def ray(self,
+    def ray[SourceType: IndexedDataSource = ColumnDataSource](self,
         x: PositionArg = "x",
         y: PositionArg = "y",
         length: DistanceArg = 0,
         angle: AngleArg = 0,
+        *,
+        source: SourceType | DataDictLike | None = None,
         **kwargs: Unpack[RayArgs],
-    ) -> GlyphRenderer[glyphs.Ray]:
+    ) -> GlyphRenderer[glyphs.Ray, SourceType]:
         """
 Examples:
 
@@ -913,15 +973,17 @@ Examples:
         raise NotImplementedError
 
     @glyph_method(glyphs.Rect)
-    def rect(self,
+    def rect[SourceType: IndexedDataSource = ColumnDataSource](self,
         x: PositionArg = "x",
         y: PositionArg = "y",
         width: DistanceArg = "width",
         height: DistanceArg = "height",
         angle: AngleArg = 0.0,
         dilate: bool = False,
+        *,
+        source: SourceType | DataDictLike | None = None,
         **kwargs: Unpack[RectArgs],
-    ) -> GlyphRenderer[glyphs.Rect]:
+    ) -> GlyphRenderer[glyphs.Rect, SourceType]:
         """
 Examples:
 
@@ -944,11 +1006,13 @@ Examples:
         raise NotImplementedError
 
     @glyph_method(glyphs.Step)
-    def step(self,
+    def step[SourceType: IndexedDataSource = ColumnDataSource](self,
         x: PositionArg = "x",
         y: PositionArg = "y",
+        *,
+        source: SourceType | DataDictLike | None = None,
         **kwargs: Unpack[StepArgs],
-    ) -> GlyphRenderer[glyphs.Step]:
+    ) -> GlyphRenderer[glyphs.Step, SourceType]:
         """
 Examples:
 
@@ -965,13 +1029,15 @@ Examples:
         raise NotImplementedError
 
     @glyph_method(glyphs.Segment)
-    def segment(self,
+    def segment[SourceType: IndexedDataSource = ColumnDataSource](self,
         x0: PositionArg = "x0",
         y0: PositionArg = "y0",
         x1: PositionArg = "x1",
         y1: PositionArg = "y1",
+        *,
+        source: SourceType | DataDictLike | None = None,
         **kwargs: Unpack[SegmentArgs],
-    ) -> GlyphRenderer[glyphs.Segment]:
+    ) -> GlyphRenderer[glyphs.Segment, SourceType]:
         """
 Examples:
 
@@ -990,15 +1056,17 @@ Examples:
         raise NotImplementedError
 
     @glyph_method(glyphs.TeXGlyph)
-    def tex(self,
+    def tex[SourceType: IndexedDataSource = ColumnDataSource](self,
         x: PositionArg = "x",
         y: PositionArg = "y",
         text: StringArg = "text",
         angle: AngleArg = 0,
         x_offset: FloatArg = 0,
         y_offset: FloatArg = 0,
+        *,
+        source: SourceType | DataDictLike | None = None,
         **kwargs: Unpack[TeXArgs],
-    ) -> GlyphRenderer[glyphs.TeXGlyph]:
+    ) -> GlyphRenderer[glyphs.TeXGlyph, SourceType]:
         """
 Examples:
 
@@ -1015,15 +1083,17 @@ Examples:
         raise NotImplementedError
 
     @glyph_method(glyphs.Text)
-    def text(self,
+    def text[SourceType: IndexedDataSource = ColumnDataSource](self,
         x: PositionArg = "x",
         y: PositionArg = "y",
         text: StringArg = "text",
         angle: AngleArg = 0,
         x_offset: FloatArg = 0,
         y_offset: FloatArg = 0,
+        *,
+        source: SourceType | DataDictLike | None = None,
         **kwargs: Unpack[TextArgs],
-    ) -> GlyphRenderer[glyphs.Text]:
+    ) -> GlyphRenderer[glyphs.Text, SourceType]:
         """
 .. note::
     The location and angle of the text relative to the ``x``, ``y`` coordinates
@@ -1033,12 +1103,14 @@ Examples:
         raise NotImplementedError
 
     @glyph_method(glyphs.VArea)
-    def varea(self,
+    def varea[SourceType: IndexedDataSource = ColumnDataSource](self,
         x: PositionArg = "x",
         y1: PositionArg = "y1",
         y2: PositionArg = "y2",
+        *,
+        source: SourceType | DataDictLike | None = None,
         **kwargs: Unpack[VAreaArgs],
-    ) -> GlyphRenderer[glyphs.VArea]:
+    ) -> GlyphRenderer[glyphs.VArea, SourceType]:
         """
 Examples:
 
@@ -1056,12 +1128,14 @@ Examples:
         raise NotImplementedError
 
     @glyph_method(glyphs.VAreaStep)
-    def varea_step(self,
+    def varea_step[SourceType: IndexedDataSource = ColumnDataSource](self,
         x: PositionArg = "x",
         y1: PositionArg = "y1",
         y2: PositionArg = "y2",
+        *,
+        source: SourceType | DataDictLike | None = None,
         **kwargs: Unpack[VAreaStepArgs],
-    ) -> GlyphRenderer[glyphs.VAreaStep]:
+    ) -> GlyphRenderer[glyphs.VAreaStep, SourceType]:
         """
 Examples:
 
@@ -1079,13 +1153,15 @@ Examples:
         raise NotImplementedError
 
     @glyph_method(glyphs.VBar)
-    def vbar(self,
+    def vbar[SourceType: IndexedDataSource = ColumnDataSource](self,
         x: PositionArg = "x",
         width: DistanceArg = 1,
         top: PositionArg = "top",
         bottom: PositionArg = 0,
+        *,
+        source: SourceType | DataDictLike | None = None,
         **kwargs: Unpack[VBarArgs],
-    ) -> GlyphRenderer[glyphs.VBar]:
+    ) -> GlyphRenderer[glyphs.VBar, SourceType]:
         """
 Examples:
 
@@ -1102,10 +1178,12 @@ Examples:
         raise NotImplementedError
 
     @glyph_method(glyphs.VSpan)
-    def vspan(self,
+    def vspan[SourceType: IndexedDataSource = ColumnDataSource](self,
         x: PositionArg = "x",
+        *,
+        source: SourceType | DataDictLike | None = None,
         **kwargs: Unpack[VSpanArgs],
-    ) -> GlyphRenderer[glyphs.VSpan]:
+    ) -> GlyphRenderer[glyphs.VSpan, SourceType]:
         """
 Examples:
 
@@ -1122,11 +1200,13 @@ Examples:
         raise NotImplementedError
 
     @glyph_method(glyphs.VStrip)
-    def vstrip(self,
+    def vstrip[SourceType: IndexedDataSource = ColumnDataSource](self,
         x0: PositionArg = "x0",
         x1: PositionArg = "x1",
+        *,
+        source: SourceType | DataDictLike | None = None,
         **kwargs: Unpack[VStripArgs],
-    ) -> GlyphRenderer[glyphs.VStrip]:
+    ) -> GlyphRenderer[glyphs.VStrip, SourceType]:
         """
 Examples:
 
@@ -1143,15 +1223,17 @@ Examples:
         raise NotImplementedError
 
     @glyph_method(glyphs.Wedge)
-    def wedge(self,
+    def wedge[SourceType: IndexedDataSource = ColumnDataSource](self,
         x: PositionArg = "x",
         y: PositionArg = "y",
         radius: DistanceArg = "radius",
         start_angle: AngleArg = "start_angle",
         end_angle: AngleArg = "end_angle",
         direction: Direction = "anticlock",
+        *,
+        source: SourceType | DataDictLike | None = None,
         **kwargs: Unpack[WedgeArgs],
-    ) -> GlyphRenderer[glyphs.Wedge]:
+    ) -> GlyphRenderer[glyphs.Wedge, SourceType]:
         """
 Examples:
 
@@ -1169,14 +1251,16 @@ Examples:
         raise NotImplementedError
 
     @glyph_method(glyphs.Scatter, preprocess=resolve_marker_shortcut)
-    def scatter(self,
+    def scatter[SourceType: IndexedDataSource = ColumnDataSource](self,
         x: PositionArg = "x",
         y: PositionArg = "y",
         size: SizeArg = 4,
         angle: AngleArg = 0.0,
         marker: MarkerArg = "circle",
+        *,
+        source: SourceType | DataDictLike | None = None,
         **kwargs: Unpack[ScatterArgs],
-    ) -> GlyphRenderer[glyphs.Scatter]:
+    ) -> GlyphRenderer[glyphs.Scatter, SourceType]:
         ''' Creates a scatter plot of the given x and y items.
 
         Args:

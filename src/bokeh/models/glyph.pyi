@@ -8,8 +8,10 @@
 from abc import abstractmethod
 from typing import TypedDict, Unpack
 
+from .._specs import NumberSpec
 from .._types import NonNegative
 from ..core.has_props import HasProps
+from ..core.property.bases import Property
 from ..model.model import Model, _ModelInit
 from .coordinates import PlotMapping
 from .graphics import PathPlacement
@@ -29,6 +31,9 @@ class _XYGlyphInit(_GlyphInit, total=False):
 class XYGlyph(Glyph):
     @abstractmethod
     def __init__(self, **kwargs: Unpack[_XYGlyphInit]) -> None: ...
+
+    x: Property[NumberSpec] = ...
+    y: Property[NumberSpec] = ...
 
 class _RThetaGlyphInit(_GlyphInit, total=False):
     ...
