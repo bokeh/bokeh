@@ -10,6 +10,7 @@ import {
   StringEditor,
   StringEditorView,
 } from "@bokehjs/models/widgets/tables/cell_editors"
+import {CustomJS} from "@bokehjs/models/callbacks"
 
 // Preact re-renders components asynchronously after their signals change.
 async function rendered(): Promise<void> {
@@ -17,7 +18,7 @@ async function rendered(): Promise<void> {
 }
 
 describe("StringEditor", () => {
-  function create_editor(completions: string[], attrs: Partial<StringEditor.Attrs> = {}) {
+  function create_editor(completions: string[] | CustomJS, attrs: Partial<StringEditor.Attrs> = {}) {
     const model = StringEditor.create({completions, ...attrs})
     const container = document.createElement("div")
     document.body.append(container)
@@ -61,6 +62,20 @@ describe("StringEditor", () => {
       expect_not_null(menu_el)
       expect(menu_el.matches(":popover-open")).to.be.true
       expect(input_el.getAttribute("aria-expanded")).to.be.equal("true")
+    } finally {
+      cleanup()
+    }
+  })
+
+  it("should support completions provided by CustomJS", async () => {
+    const completions = CustomJS.create({code: "return Promise.resolve(['San Diego', 'San Jose', 'Boston'])"})
+    const {model, type, options, cleanup} = create_editor(completions)
+    try {
+      type("san")
+      await rendered()
+      await rendered()
+      expect(options()).to.be.equal(["San Diego", "San Jose"])
+      expect(model.completions).to.be.equal(completions)
     } finally {
       cleanup()
     }

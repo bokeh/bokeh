@@ -1,7 +1,8 @@
 import type * as p from "core/properties"
 import type {StyleSheetLike} from "core/dom"
 import type {VNode} from "core/vdom"
-import {Combobox, CompletionsCommon} from "../../completions"
+import {Combobox, CompletionsCommon, completions_of} from "../../completions"
+import {isArray} from "core/util/types"
 import type {Item} from "../definitions"
 import {CellEditor, CellEditorView} from "./cell_editor"
 import type {EditorInputProps} from "./cell_editor"
@@ -34,14 +35,14 @@ export class StringEditorView extends CellEditorView {
       dropdown_button,
       search_buttons,
     } = this.model
-    if (completions.length == 0) {
+    if (isArray(completions) && completions.length == 0) {
       return <input type="text" ref={ref} onKeyDown={onKeyDown}/>
     } else {
       return (
         <Combobox
           input_ref={ref}
           onKeyDown={onKeyDown}
-          completions={completions}
+          completions={completions_of(this.model)}
           case_sensitive={case_sensitive}
           ignore_diacritics={ignore_diacritics}
           search_strategy={search_strategy}

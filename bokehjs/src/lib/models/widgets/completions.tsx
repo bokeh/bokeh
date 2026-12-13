@@ -1,7 +1,8 @@
 import type {VNode} from "core/vdom"
 import {cls} from "core/vdom"
 import {unique_id} from "core/util/string"
-import {isFunction} from "core/util/types"
+import {isArray, isArrayOf, isBoolean, isFunction, isIterable, isPlainObject, isString} from "core/util/types"
+import {logger} from "core/logging"
 import {take} from "core/util/iterator"
 import {clamp} from "core/util/math"
 import {is_equal} from "core/util/eq"
@@ -12,8 +13,10 @@ import {fuzzy_match, bonus_of} from "./fuzzy"
 import {InputButton} from "ui/input_button"
 import {Enum} from "core/kinds"
 import type {Infer} from "core/kinds"
-import {Bool, Int, List, NonNegative, Nullable, Positive, Str} from "core/kinds"
+import {Bool, Int, List, NonNegative, Nullable, Or, Positive, Ref as RefOf, Str} from "core/kinds"
 import type * as p from "core/properties"
+import {CustomJS} from "../callbacks/customjs"
+import type {Model} from "../../model"
 
 import * as dropdown_css from "styles/dropdown.css"
 import * as completions_css from "styles/completions.css"
@@ -31,11 +34,11 @@ export type SearchButton = Infer<typeof SearchButton>
 
 /**
  * Properties of models offering completions, e.g. `AutocompleteInput` and
- * `StringEditor`. Define them with `completion_common()`.
+ * `StringEditor`. Define them with `this.define(CompletionsCommon)`.
  */
 export namespace CompletionsCommon {
   export type Props = {
-    completions: p.Property<string[]>
+    completions: p.Property<string[] | CustomJS>
     min_characters: p.Property<number>
     max_completions: p.Property<number | null>
     case_sensitive: p.Property<boolean>
@@ -47,7 +50,7 @@ export namespace CompletionsCommon {
 }
 
 export const CompletionsCommon: p.DefineOf<CompletionsCommon.Props> = {
-  completions: [ List(Str), [] ],
+  completions: [ Or(List(Str), RefOf(CustomJS)), [] ],
   min_characters: [ NonNegative(Int), 2 ],
   max_completions: [ Nullable(Positive(Int)), null ],
   case_sensitive: [ Bool, true ],
@@ -644,12 +647,64 @@ function next_strategy(strategy: SearchStrategy, backwards: boolean = false): Se
   return strategies[(i + (backwards ? length - 1 : 1)) % length]
 }
 
+/**
+ * Completions given by a provider. By default, they're candidates, which are
+ * filtered and ordered like a fixed list, so all search options apply. With
+ * `filtered`, they're already filtered and ordered according to the options,
+ * and are offered as they are. Either way, at most `max_completions` of them.
+ */
+export type ProvidedCompletions = Iterable<string> | {completions: Iterable<string>, filtered?: boolean}
+
+/**
+ * Provides completions for the text of an input (`term`), e.g. computed or
+ * fetched from a server, given the search options, which the provider may
+ * apply (see `ProvidedCompletions`). `signal` is aborted when completions are
+ * no longer needed, e.g. because the text has changed since.
+ */
+export type CompletionsProvider = (term: string, options: Required<FilterOptions>, signal: AbortSignal) =>
+  ProvidedCompletions | Promise<ProvidedCompletions>
+
+function is_provided_completions(obj: unknown): obj is ProvidedCompletions {
+  if (isArrayOf(obj, isString)) {
+    return true
+  } else if (isPlainObject(obj)) {
+    const {completions, filtered} = obj
+    return isArrayOf(completions, isString) && (filtered === undefined || isBoolean(filtered))
+  } else {
+    return false
+  }
+}
+
+/**
+ * Completions of a model, i.e. a fixed list, or a provider calling a `CustomJS`
+ * callback with the model as `cb_obj` and `{term, options, signal}` as
+ * `cb_data`, which returns an array of strings, or `{completions, filtered}`
+ * (see `ProvidedCompletions`), or a promise of either.
+ */
+export function completions_of(model: Model & {completions: string[] | CustomJS}): string[] | CompletionsProvider {
+  const {completions} = model
+  if (isArray(completions)) {
+    return completions
+  } else {
+    return async (term, options, signal) => {
+      const result = await completions.execute(model, {term, options, signal})
+      if (!is_provided_completions(result)) {
+        throw new Error(`expected an array of strings or {completions, filtered}, got ${result}`)
+      }
+      return result
+    }
+  }
+}
+
 type InputAttributes = Omit<JSX.InputHTMLAttributes<HTMLInputElement>,
   "ref" | "type" | "role" | "value" | "autocomplete" | "list" | "children">
 
 export type ComboboxProps = InputAttributes & FilterOptions & {
-  /** All completions, filtered by the text of the input. */
-  completions: string[]
+  /**
+   * All completions, or a provider of them, filtered by the text of the input.
+   * A provider is called whenever completions are offered.
+   */
+  completions: string[] | CompletionsProvider
   /** The number of characters to type before completions are offered. */
   min_characters?: number
   /**
@@ -744,6 +799,14 @@ export function Combobox(props: ComboboxProps): VNode {
     }
   }, [disabled, list])
 
+  // A pending call of a completions provider.
+  const request_ref = useRef<AbortController | null>(null)
+  const cancel = () => {
+    request_ref.current?.abort()
+    request_ref.current = null
+  }
+  useLayoutEffect(() => cancel, [])
+
   /**
    * Offers completions matching the text of the input. With `force`, even
    * when fewer than `min_characters` were typed.
@@ -753,14 +816,72 @@ export function Combobox(props: ComboboxProps): VNode {
     if (el == null) {
       return
     }
-    const {completions, case_sensitive, ignore_diacritics, search_strategy, max_completions, min_characters=0} = props_ref.current
-    if (!force && el.value.length < min_characters) {
+    cancel()
+    const {completions, min_characters=0} = props_ref.current
+    const term = el.value
+    if (!force && term.length < min_characters) {
       list.hide()
-    } else {
-      const term = el.value
-      const options = {case_sensitive, ignore_diacritics, search_strategy, max_completions}
-      list.update(filter_completions(completions, term, options), completion_matcher(term, options))
+      return
     }
+    const {
+      case_sensitive=true,
+      ignore_diacritics=true,
+      search_strategy="includes",
+      max_completions=null,
+    } = props_ref.current
+    const options = {case_sensitive, ignore_diacritics, search_strategy, max_completions}
+    const show = (provided: ProvidedCompletions) => {
+      const items = (() => {
+        if (isIterable(provided)) {
+          return filter_completions(provided, term, options)
+        }
+        const {completions, filtered=false} = provided
+        if (filtered) {
+          // Providers may ignore `max_completions`.
+          return [...max_completions != null ? take(completions, max_completions) : completions]
+        } else {
+          return filter_completions(completions, term, options)
+        }
+      })()
+      list.update(items, completion_matcher(term, options))
+    }
+    if (!isFunction(completions)) {
+      show(completions)
+      return
+    }
+    const request = new AbortController()
+    const {signal} = request
+    // Ignore completions which are no longer needed, e.g. after more typing
+    // (calls are also cancelled when the input loses focus or by `Escape`).
+    const current = () => !signal.aborted && el.value == term
+    const result = (() => {
+      try {
+        return completions(term, {...options}, signal)
+      } catch (error) {
+        return Promise.reject(error)
+      }
+    })()
+    if (!(result instanceof Promise)) {
+      show(result)
+      return
+    }
+    request_ref.current = request
+    void result.then(
+      (completions) => {
+        if (current()) {
+          show(completions)
+        }
+      },
+      (error: unknown) => {
+        if (!signal.aborted) {
+          logger.error("failed to provide completions", error)
+        }
+      },
+    ).finally(() => {
+      if (request_ref.current == request) {
+        request_ref.current = null
+      }
+    })
   }
 
   // Offer completions again when matching changes, e.g. using search buttons.
@@ -836,6 +957,7 @@ export function Combobox(props: ComboboxProps): VNode {
           return false
         }
         case "Escape":
+          cancel()
           return list.navigate(event.key)
         default:
           return false
@@ -862,6 +984,7 @@ export function Combobox(props: ComboboxProps): VNode {
   }
 
   const on_blur = (event: TargetedEvent<HTMLInputElement, FocusEvent>) => {
+    cancel()
     list.hide()
     props_ref.current.onBlur?.(event)
   }
@@ -871,6 +994,7 @@ export function Combobox(props: ComboboxProps): VNode {
     // Before toggling, because focusing may offer completions (`open_on_focus`).
     el_ref.current?.focus()
     if (was_open) {
+      cancel()
       list.hide()
     } else {
       refresh(true)

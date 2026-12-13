@@ -15,7 +15,7 @@ from __future__ import annotations
 #-----------------------------------------------------------------------------
 import pytest
 
-from bokeh.models import StringEditor
+from bokeh.models import CustomJS, StringEditor
 
 # Module under test
 import bokeh.models.widgets.inputs as mwi # isort:skip
@@ -44,3 +44,12 @@ class Test_search_buttons:
     def test_rejects_unknown_buttons(self, model_type: type[mwi.CompletionsCommon]) -> None:
         with pytest.raises(ValueError):
             model_type(search_buttons=["regex"])
+
+@pytest.mark.parametrize("model_type", [mwi.AutocompleteInput, StringEditor])
+def test_completions_accepts_CustomJS(model_type: type[mwi.CompletionsCommon]) -> None:
+    assert model_type().completions == []
+    callback = CustomJS(code="return [cb_data.term]")
+    model = model_type(completions=callback)
+    assert model.completions is callback
+    with pytest.raises(ValueError):
+        model_type(completions=[1, 2, 3])

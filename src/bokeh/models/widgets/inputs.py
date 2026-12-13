@@ -54,6 +54,7 @@ from ...core.property_aliases import IconLike
 from ...core.validation import error
 from ...core.validation.errors import LIGHT_DARK_WITHOUT_ICONS_AND_LABELS
 from ...events import ModelEvent
+from ..callbacks import CustomJS
 from ..dom import HTML
 from ..formatters import TickFormatter
 from ..ui import Tooltip
@@ -118,8 +119,39 @@ class CompletionsCommon(HasProps):
 
     '''
 
-    completions = List(String, help="""
-    A list of completion strings, which are offered to the user while typing.
+    completions = Either(List(String), Instance(CustomJS), default=[], help="""
+    A list of completion strings, which are offered to the user while typing,
+    or a ``CustomJS`` callback providing them, e.g. computed or fetched from a
+    server.
+
+    The callback is called whenever completions are offered, with the widget
+    as ``obj`` (``cb_obj``) and with ``data`` (``cb_data``) containing:
+
+    * ``term``: the typed text
+    * ``options``: the search options, i.e. ``case_sensitive``,
+      ``ignore_diacritics``, ``search_strategy`` and ``max_completions``
+    * ``signal``: an ``AbortSignal``, which is aborted when the completions are
+      no longer needed, e.g. to cancel a ``fetch()``
+
+    It returns an array of strings, which are then filtered and ordered like a
+    fixed list, i.e. all search options apply. Alternatively, it returns
+    ``{completions, filtered: true}``, if the completions are already filtered
+    and ordered (e.g. by a server, which may apply the search options), which
+    are then offered as they are. A promise of either is also accepted. At most
+    ``max_completions`` completions are offered, even if more are provided.
+
+    Example:
+
+    .. code-block:: python
+
+        completions = CustomJS(code='''
+            export default async function(args, obj, {term, options, signal}) {
+                const params = new URLSearchParams({term, limit: options.max_completions ?? 100})
+                const response = await fetch(`/cities?${params}`, {signal})
+                return {completions: await response.json(), filtered: true}
+            }
+        ''')
+
     """)
 
     max_completions = Nullable(Positive(Int), help="""

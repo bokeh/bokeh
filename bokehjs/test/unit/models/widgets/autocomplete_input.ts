@@ -2,6 +2,7 @@ import {expect, expect_not_null} from "#framework/assertions"
 import {display} from "#framework/layouts"
 
 import {AutocompleteInput} from "@bokehjs/models/widgets"
+import {CustomJS} from "@bokehjs/models/callbacks"
 import {ValueSubmit} from "@bokehjs/core/bokeh_events"
 
 describe("AutocompleteInput", () => {
@@ -306,5 +307,142 @@ describe("AutocompleteInput", () => {
     expect(strategy_el.getAttribute("aria-keyshortcuts")).to.be.equal("Alt+S Alt+Shift+S")
     expect(strategy_el.getAttribute("title")).to.be.equal("Starts with pattern (Alt+S)")
     expect(strategy_el.getAttribute("tabindex")).to.be.equal("-1")
+  })
+
+  describe("with completions provided by CustomJS", () => {
+    type Call = {term: string, options: unknown, signal: AbortSignal, resolve: (completions: unknown) => void}
+
+    // Calls are resolved by tests, to control the order of responses.
+    function provider() {
+      const calls: Call[] = []
+      const completions = CustomJS.create({
+        args: {calls},
+        code: `
+          const {term, options, signal} = cb_data
+          return new Promise((resolve) => calls.push({term, options, signal, resolve, obj: cb_obj}))
+        `,
+      })
+      return {calls, completions}
+    }
+
+    async function settled(view: {ready: Promise<void>}): Promise<void> {
+      await new Promise((resolve) => setTimeout(resolve))
+      await view.ready
+    }
+
+    it("should support synchronous callbacks", async () => {
+      const completions = CustomJS.create({code: "return ['apple', 'apricot', 'avocado', cb_data.term + '!']"})
+      const obj = AutocompleteInput.create({completions, min_characters: 1})
+      const {view} = await display(obj, [500, 300])
+      const {type} = typing(view)
+
+      await type("ap")
+      await settled(view)
+      expect(offered(view)).to.be.equal(["apple", "apricot", "ap!"])
+    })
+
+    it("should filter provided completions and ignore stale ones", async () => {
+      const {calls, completions} = provider()
+      const obj = AutocompleteInput.create({completions, min_characters: 1})
+      const {view} = await display(obj, [500, 300])
+      const {type} = typing(view)
+
+      await type("a")
+      await type("ap")
+      expect(calls.map(({term}) => term)).to.be.equal(["a", "ap"])
+      const [first, second] = calls
+      expect(first.signal.aborted).to.be.true
+      expect(second.signal.aborted).to.be.false
+      expect((second as Call & {obj: unknown}).obj).to.be.equal(obj)
+
+      second.resolve(["apple", "Apricot", "banana"])
+      await settled(view)
+      expect(offered(view)).to.be.equal(["apple"])
+
+      // A response to an earlier call doesn't replace current completions.
+      first.resolve(["avocado"])
+      await settled(view)
+      expect(offered(view)).to.be.equal(["apple"])
+
+      // Search options apply to provided completions.
+      obj.case_sensitive = false
+      await settled(view)
+      expect(calls.map(({term}) => term)).to.be.equal(["a", "ap", "ap"])
+      calls[2].resolve(["apple", "Apricot", "banana"])
+      await settled(view)
+      expect(offered(view)).to.be.equal(["apple", "Apricot"])
+    })
+
+    it("should pass search options and limit completions to max_completions", async () => {
+      const {calls, completions} = provider()
+      const obj = AutocompleteInput.create({completions, min_characters: 1, max_completions: 2, case_sensitive: false})
+      const {view} = await display(obj, [500, 300])
+      const {type} = typing(view)
+
+      await type("ap")
+      await settled(view)
+      expect(calls[0].options).to.be.equal({
+        case_sensitive: false,
+        ignore_diacritics: true,
+        search_strategy: "includes",
+        max_completions: 2,
+      })
+      // The provider doesn't respect max_completions.
+      calls[0].resolve(["apple", "apricot", "grape", "papaya"])
+      await settled(view)
+      expect(offered(view)).to.be.equal(["apple", "apricot"])
+    })
+
+    it("should offer filtered completions as they are", async () => {
+      const {calls, completions} = provider()
+      const obj = AutocompleteInput.create({completions, min_characters: 1, max_completions: 3})
+      const {view} = await display(obj, [500, 300])
+      const {type} = typing(view)
+
+      await type("ap")
+      await settled(view)
+      // E.g. a server matching synonyms and ranking the results itself.
+      calls[0].resolve({completions: ["grape", "Apple", "apricot", "papaya"], filtered: true})
+      await settled(view)
+      expect(offered(view)).to.be.equal(["grape", "Apple", "apricot"])
+      // Matching parts are still highlighted, if any (not in "Apple", because of case_sensitive).
+      const marks = [...view.shadow_el.querySelectorAll("[role=option]")].map((el) => el.querySelector("mark")?.textContent ?? null)
+      expect(marks).to.be.equal(["ap", null, "ap"])
+
+      await type("app")
+      await settled(view)
+      calls[1].resolve({completions: ["grape", "Apple", "apricot"], filtered: false})
+      await settled(view)
+      expect(offered(view)).to.be.equal([])
+    })
+
+    it("should cancel calls with Escape and when losing focus", async () => {
+      const {calls, completions} = provider()
+      const obj = AutocompleteInput.create({completions, min_characters: 1})
+      const {view} = await display(obj, [500, 300])
+      const {input_el, type, press} = typing(view)
+
+      await type("ap")
+      await press("Escape")
+      expect(calls[0].signal.aborted).to.be.true
+      calls[0].resolve(["apple"])
+      await settled(view)
+      expect(offered(view)).to.be.equal([])
+
+      await type("app")
+      input_el.dispatchEvent(new FocusEvent("blur"))
+      expect(calls[1].signal.aborted).to.be.true
+    })
+
+    it("should report invalid completions", async () => {
+      const completions = CustomJS.create({code: "return [1, 2, 3]"})
+      const obj = AutocompleteInput.create({completions, min_characters: 1})
+      const {view} = await display(obj, [500, 300])
+      const {type} = typing(view)
+
+      await type("ap")
+      await settled(view)
+      expect(offered(view)).to.be.equal([])
+    })
   })
 })

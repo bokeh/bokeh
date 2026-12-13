@@ -29,13 +29,14 @@ from ...core.enums import (
 from ...core.has_props import HasProps
 from ...core.property_aliases import IconLikeType as IconLike
 from ...events import ModelEvent
+from ..callbacks import CustomJS
 from ..dom import HTML
 from ..formatters import TickFormatter
 from ..ui import Tooltip
 from .widget import Widget, _WidgetInit
 
 class _CompletionsCommonInit(TypedDict, total=False):
-    completions: list[str]
+    completions: list[str] | CustomJS
     max_completions: Positive[int] | None
     min_characters: NonNegative[int]
     case_sensitive: bool
@@ -48,7 +49,7 @@ class CompletionsCommon(HasProps):
     @abstractmethod
     def __init__(self, **kwargs: Unpack[_CompletionsCommonInit]) -> None: ...
 
-    completions: list[str] = ...
+    completions: list[str] | CustomJS = ...
     max_completions: Positive[int] | None = ...
     min_characters: NonNegative[int] = ...
     case_sensitive: bool = ...

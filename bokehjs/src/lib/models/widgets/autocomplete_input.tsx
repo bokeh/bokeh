@@ -3,6 +3,7 @@ import {
   Combobox,
   CompletionsList,
   CompletionsCommon,
+  completions_of,
 } from "./completions"
 import type {VNode} from "core/vdom"
 import type {StyleSheetLike} from "core/stylesheets"
@@ -32,7 +33,6 @@ export class AutocompleteInputView extends TextInputView {
     const disabled = this.is_disabled.value
     const {
       max_length,
-      completions,
       case_sensitive,
       ignore_diacritics,
       search_strategy,
@@ -53,7 +53,7 @@ export class AutocompleteInputView extends TextInputView {
           disabled={disabled}
           placeholder={placeholder}
           maxLength={max_length ?? undefined}
-          completions={completions}
+          completions={completions_of(this.model)}
           case_sensitive={case_sensitive}
           ignore_diacritics={ignore_diacritics}
           search_strategy={search_strategy}
