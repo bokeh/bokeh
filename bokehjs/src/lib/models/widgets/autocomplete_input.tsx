@@ -68,6 +68,7 @@ export class AutocompleteInputView extends TextInputView {
           on_select={this._select}
           onKeyUp={this._key_up}
           onChange={this._change}
+          onBlur={this._blur}
           onInput={(event) => this.model.value_input = event.currentTarget.value}
         />
       </InputLayout>
@@ -79,11 +80,22 @@ export class AutocompleteInputView extends TextInputView {
     this._commit(event.currentTarget.value)
   }
 
+  @bind
+  protected _blur(event: TargetedEvent<HTMLInputElement, FocusEvent>): void {
+    // `change` isn't dispatched if the input was cleared after a completion was
+    // selected, if it was empty when focused, so clear the value here as well.
+    const {value} = event.currentTarget
+    if (value == "" && this.model.value != "") {
+      this.model.value = ""
+    }
+  }
+
   protected _commit(input_value: string): void {
     const completion = this._completions.active.peek()
     if (completion != null) {
       this._select(completion)
-    } else if (!this.values.restrict) {
+    } else if (!this.values.restrict || input_value == "") {
+      // Clearing the input clears the value, also when restricted to completions.
       this.model.value = input_value
     }
   }
@@ -93,7 +105,8 @@ export class AutocompleteInputView extends TextInputView {
     if (this.is_disabled.peek()) {
       return
     }
-    this.model.value = text
+    // The input shows the selected completion, so update `value_input` as well.
+    this.model.setv({value: text, value_input: text})
     this._text_el.peek()?.focus()
     this._completions.hide()
   }

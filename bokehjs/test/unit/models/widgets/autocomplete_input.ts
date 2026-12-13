@@ -71,6 +71,64 @@ describe("AutocompleteInput", () => {
     expect(obj.value).to.be.equal("apple")
   })
 
+  it("should update value_input when a completion is chosen", async () => {
+    const completions = ["apple", "apricot", "avocado"]
+    const obj = AutocompleteInput.create({completions, min_characters: 1})
+    const {view} = await display(obj, [500, 300])
+    const {type, press, input_el} = typing(view)
+
+    await type("ap")
+    expect(obj.value_input).to.be.equal("ap")
+    await press("Enter")
+    expect(obj.value).to.be.equal("apple")
+    expect(obj.value_input).to.be.equal("apple")
+    expect(input_el.value).to.be.equal("apple")
+  })
+
+  it("should support restrict=true", async () => {
+    const completions = ["apple", "apricot", "avocado"]
+    const obj = AutocompleteInput.create({completions, min_characters: 1, restrict: true})
+    const {view} = await display(obj, [500, 300])
+    const {type, press} = typing(view)
+
+    await type("ap")
+    await press("Enter")
+    expect(obj.value).to.be.equal("apple")
+
+    await type("banana")
+    await press("Enter")
+    expect(obj.value).to.be.equal("apple")
+
+    // Clearing the input clears the value.
+    await type("")
+    await press("Enter")
+    expect(obj.value).to.be.equal("")
+
+    // Also when the input loses focus, which doesn't dispatch `change` here.
+    await type("ap")
+    await press("Enter")
+    expect(obj.value).to.be.equal("apple")
+    await type("")
+    view.shadow_el.querySelector("input")?.dispatchEvent(new FocusEvent("blur"))
+    await view.ready
+    expect(obj.value).to.be.equal("")
+  })
+
+  it("should support restrict=false", async () => {
+    const completions = ["apple", "apricot", "avocado"]
+    const obj = AutocompleteInput.create({completions, min_characters: 1, restrict: false})
+    const {view} = await display(obj, [500, 300])
+    const {type, press} = typing(view)
+
+    await type("banana")
+    await press("Enter")
+    expect(obj.value).to.be.equal("banana")
+
+    await type("")
+    await press("Enter")
+    expect(obj.value).to.be.equal("")
+  })
+
   it("should submit the chosen completion", async () => {
     const completions = ["apple", "apricot", "avocado"]
     const obj = AutocompleteInput.create({completions, min_characters: 1})

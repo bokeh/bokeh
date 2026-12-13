@@ -550,6 +550,9 @@ API changes
   previous behavior.
 * Completions of :class:`~bokeh.models.AutocompleteInput` ignore diacritics by
   default. Set ``ignore_diacritics=False`` to keep the previous behavior.
+* Clearing :class:`~bokeh.models.AutocompleteInput` clears its ``value``, also
+  with ``restrict=True``, and choosing a completion updates ``value_input`` as
+  well.
 * :class:`~bokeh.models.AutocompleteInput` shows buttons for switching
   ``case_sensitive`` and ``search_strategy`` by default, which take some of
   the width of the input. Set ``search_buttons=False`` to hide them.

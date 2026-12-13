@@ -595,6 +595,8 @@ class AutocompleteInput(TextInput, CompletionsCommon):
 
     restrict = Bool(default=True, help="""
     Set to False in order to allow users to enter text that is not present in the list of completion strings.
+
+    Clearing the input clears the value, also when restricted to completions.
     """)
 
 Options = List(Either(String, Tuple(AnyRef, String)))
