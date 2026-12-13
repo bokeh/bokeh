@@ -16,6 +16,7 @@ from bokeh.models import (
     ColumnDataSource,
     FactorRange,
     GlyphAxisLabel,
+    IndexedDataSource,
     PolarLine,
     PolarMultiLine,
     PolarPatch,
@@ -35,8 +36,15 @@ class Test_PolarGlyphAPI:
     ))
     def test_typed_signature_matches_glyph(self, name, glyph) -> None:
         # Typed declarations must agree with the glyph metadata used at runtime.
-        sig = signature(getattr(bpga.PolarGlyphAPI, name).__wrapped__)
-        params = list(sig.parameters.values())[1:-1]
+        method = getattr(bpga.PolarGlyphAPI, name).__wrapped__
+        sig = signature(method)
+        source_type, = method.__type_params__
+        assert source_type.__bound__ is IndexedDataSource
+        assert source_type.__default__ is ColumnDataSource
+        *params, source = list(sig.parameters.values())[1:-1]
+        assert source.name == "source"
+        assert source.kind == Parameter.KEYWORD_ONLY
+        assert source.default is None
         assert all(param.kind == Parameter.POSITIONAL_OR_KEYWORD for param in params)
         assert tuple(param.name for param in params) == glyph._args
         for param, (native, _, _) in zip(params, glyph.parameters()):

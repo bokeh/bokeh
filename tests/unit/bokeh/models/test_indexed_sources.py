@@ -51,6 +51,8 @@ def test_record_source_plotting() -> None:
                             view=IndexedSubset(filter=GroupFilter(field_name="name", group="first")))
     assert renderer.data_source is source
     assert plot.add_glyph(source, Scatter()).data_source is source
+    assert plot.add_glyph(source_or_glyph=source, glyph=Line()).data_source is source
+    assert isinstance(plot.add_glyph(source_or_glyph=Line()).data_source, ColumnDataSource)
     assert isinstance(renderer.view.filter, GroupFilter)
     assert renderer.view.filter.field_name == "name"
     assert check_integrity([renderer]).error == []
@@ -210,8 +212,8 @@ def test_edit_tools_validate_columnar_sources(tool_type: type[EditTool], glyph_t
     assert len(errors) == 1
     assert errors[0].name == "INCOMPATIBLE_EDIT_SOURCE"
     assert str(renderer) in errors[0].extra
-    renderer.data_source = ColumnDataSource()
-    assert check_integrity([tool]).error == []
+    valid_renderer = GlyphRenderer(data_source=ColumnDataSource(), glyph=glyph_type())
+    assert check_integrity([tool_type(renderers=[valid_renderer])]).error == []
 
 
 @pytest.mark.parametrize(("tool_type", "property_name"), [
@@ -226,8 +228,8 @@ def test_edit_tools_validate_auxiliary_sources(tool_type: type[EditTool], proper
     errors = check_integrity([tool]).error
     assert len(errors) == 1
     assert errors[0].name == "INCOMPATIBLE_EDIT_SOURCE"
-    renderer.data_source = ColumnDataSource()
-    assert check_integrity([tool]).error == []
+    valid_renderer = GlyphRenderer(data_source=ColumnDataSource(), glyph=Scatter())
+    assert check_integrity([tool_type(**{property_name: valid_renderer})]).error == []
 
 
 def test_record_legend_group_reports_column_requirement() -> None:

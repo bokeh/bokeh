@@ -51,8 +51,6 @@ def reset(new_delta, new_gamma, new_omega):
     cds0.data = dict(x=[0], xdot=[0])
     cds1.data = dict(x=[], xdot=[])
 
-    line.data_source = cds0
-    circle.data_source = cds1
 
 def slider_callback(_attr, _old, _new):
     reset(delta_slider.value, gamma_slider.value, omega_slider.value)

@@ -94,6 +94,7 @@ ALL = (
     'HatchPatternType',
     'Image',
     'Include',
+    'InitOnly',
     'Instance',
     'InstanceDefault',
     'Int',

@@ -4,35 +4,36 @@
 from typing import assert_type
 
 from bokeh._specs import NumberSpec
-from bokeh.models import FactorRange, PolarLine, PolarMultiLine, PolarPatch, PolarScatter, PolarSector, PolarText
-from bokeh.models.renderers import GlyphRenderer
+from bokeh.models import FactorRange, PolarLine, PolarMultiLine, PolarPatch, PolarScatter, PolarSector, PolarText, RecordDataSource
 from bokeh.models.renderers.attached_labels import AttachedLabels
+from bokeh.models.renderers.glyph_renderer import ColumnSourceRenderer, RecordSourceRenderer
 from bokeh.plotting import polar_figure
 from bokeh.plotting._polar_figure import PolarFigureOptions
 
 p = polar_figure(radial_range=(0, 10))
-assert_type(p.scatter(radius=[2, 4], theta=[0, 90], angle=0.5), GlyphRenderer[PolarScatter])
-assert_type(p.scatter([2, 4], [0, 90], angle=0.5), GlyphRenderer[PolarScatter])
-assert_type(p.scatter([2, 4], [0, 90], 6, 0.5, "triangle"), GlyphRenderer[PolarScatter])
+assert_type(p.scatter(radius=[2, 4], theta=[0, 90], angle=0.5), ColumnSourceRenderer[PolarScatter])
+assert_type(p.scatter([2, 4], [0, 90], angle=0.5), ColumnSourceRenderer[PolarScatter])
+assert_type(p.scatter([2, 4], [0, 90], 6, 0.5, "triangle"), ColumnSourceRenderer[PolarScatter])
+assert_type(p.scatter(radius="r", theta="t", source=RecordDataSource()), RecordSourceRenderer[PolarScatter])
 categorical = polar_figure(angular_range=FactorRange(factors=["N", "S"]))
-assert_type(categorical.scatter(radius=[2, 4], theta=["N", "S"]), GlyphRenderer[PolarScatter])
-assert_type(categorical.scatter([2, 4], ["N", "S"]), GlyphRenderer[PolarScatter])
+assert_type(categorical.scatter(radius=[2, 4], theta=["N", "S"]), ColumnSourceRenderer[PolarScatter])
+assert_type(categorical.scatter([2, 4], ["N", "S"]), ColumnSourceRenderer[PolarScatter])
 
 options: PolarFigureOptions = {"tools": "pan,hover", "active_drag": "pan", "tooltips": [("Radius", "$radius")]}
 polar_figure(**options)
 
-assert_type(p.line(radius=[2, 4], theta=[0, 90]), GlyphRenderer[PolarLine])
-assert_type(p.patch(radius=[2, 4, 2], theta=[0, 90, 180]), GlyphRenderer[PolarPatch])
-assert_type(p.multi_line([[2, 4]], [[0, 90]]), GlyphRenderer[PolarMultiLine])
-assert_type(p.polar_sector(0, 4, 350, 370), GlyphRenderer[PolarSector])
-assert_type(p.text(radius=[1], theta=[90], text=["North"], angle=0.2), GlyphRenderer[PolarText])
+assert_type(p.line(radius=[2, 4], theta=[0, 90]), ColumnSourceRenderer[PolarLine])
+assert_type(p.patch(radius=[2, 4, 2], theta=[0, 90, 180]), ColumnSourceRenderer[PolarPatch])
+assert_type(p.multi_line([[2, 4]], [[0, 90]]), ColumnSourceRenderer[PolarMultiLine])
+assert_type(p.polar_sector(0, 4, 350, 370), ColumnSourceRenderer[PolarSector])
+assert_type(p.text(radius=[1], theta=[90], text=["North"], angle=0.2), ColumnSourceRenderer[PolarText])
 
-assert_type(categorical.line(radius=[2, 4], theta=["N", "S"]), GlyphRenderer[PolarLine])
-assert_type(categorical.patch(radius=[2, 4], theta=["N", "S"]), GlyphRenderer[PolarPatch])
-assert_type(categorical.text(radius=[2, 4], theta=["N", "S"], text=["N", "S"]), GlyphRenderer[PolarText])
+assert_type(categorical.line(radius=[2, 4], theta=["N", "S"]), ColumnSourceRenderer[PolarLine])
+assert_type(categorical.patch(radius=[2, 4], theta=["N", "S"]), ColumnSourceRenderer[PolarPatch])
+assert_type(categorical.text(radius=[2, 4], theta=["N", "S"], text=["N", "S"]), ColumnSourceRenderer[PolarText])
 
-assert_type(p.multi_line(radius=[[2, 4]], theta=[[0, 90]]), GlyphRenderer[PolarMultiLine])
-assert_type(categorical.multi_line(radius=[[2, 4]], theta=[["N", "S"]]), GlyphRenderer[PolarMultiLine])
+assert_type(p.multi_line(radius=[[2, 4]], theta=[[0, 90]]), ColumnSourceRenderer[PolarMultiLine])
+assert_type(categorical.multi_line(radius=[[2, 4]], theta=[["N", "S"]]), ColumnSourceRenderer[PolarMultiLine])
 p.scatter(x=[1])  # mypy: call-arg | pyright: reportCallIssue
 p.line(y=[90])  # mypy: call-arg | pyright: reportCallIssue
 p.multi_line(xs=[[1]])  # mypy: call-arg | pyright: reportCallIssue

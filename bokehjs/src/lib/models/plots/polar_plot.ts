@@ -9,7 +9,7 @@ import type * as p from "core/properties"
 export namespace PolarPlot {
   export type Attrs = p.AttrsOf<Props>
   export type Props = Omit<Plot.Props, "coordinate_system"> & {
-    coordinate_system: p.Property<PolarMapping>
+    coordinate_system: p.InitOnly<PolarMapping>
     radial_range: p.Property<Range1d>
     angular_range: p.Property<Range1d | FactorRange>
   }
@@ -28,8 +28,8 @@ export class PolarPlot extends Plot {
 
   static {
     this.prototype.default_view = PolarPlotView
-    this.define<PolarPlot.Props>(({Or, Ref}) => ({
-      coordinate_system: [ Ref(PolarMapping), () => PolarMapping.create(), {once: true} ],
+    this.define<PolarPlot.Props>(({InitOnly, Or, Ref}) => ({
+      coordinate_system: [ InitOnly(Ref(PolarMapping)), () => PolarMapping.create() ],
       radial_range: [ Ref(Range1d), () => Range1d.create({start: 0, end: 1}) ],
       angular_range: [ Or(Ref(Range1d), Ref(FactorRange)), () => Range1d.create({start: 0, end: 360}) ],
     }))

@@ -89,7 +89,7 @@ class HasProps(Serializable):
     def _to_serializable(self, serializer: Serializer, overrides: dict[str, Any] | None = None) -> ObjectRep: ...
 
     def set_from_json(self, name: str, value: Any) -> None: ...
-    def _set_from_json(self, name: str, value: Any, *, setter: Setter | None = None) -> None: ...
+    def _set_from_json(self, name: str, value: Any, *, setter: Setter | None = None, initializing: bool = False) -> None: ...
 
     def update(self, **kwargs: Any) -> None: ...
 
@@ -148,6 +148,7 @@ type KindRef = (
 
 class PropertyDef(TypedDict):
     name: str
+    type: NotRequired[Literal["InitOnly"]]
     kind: KindRef
     default: NotRequired[Any]
 
