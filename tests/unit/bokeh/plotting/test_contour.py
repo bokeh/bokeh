@@ -312,11 +312,12 @@ class Test_from_contour:
         else:
             assert line_len > 0
 
-def test_update_filled_contour_geometry(xyz_levels: XYZ_Levels) -> None:
+def test_update_contour_geometry(xyz_levels: XYZ_Levels) -> None:
     x, y, z, levels = xyz_levels
-    cr = from_contour(x, y, z, levels, fill_color=["blue", "red"])
+    cr = from_contour(x, y, z, levels, fill_color=["blue", "red"], line_color="black")
     source = cr.fill_renderer.data_source
     original = source.data["geometry"]
+    original_lines = cr.line_renderer.data_source.data["geometry"]
 
     cr.set_data(contour_data(x, y, np.asarray(z) + 0.5, levels))
 
@@ -324,6 +325,34 @@ def test_update_filled_contour_geometry(xyz_levels: XYZ_Levels) -> None:
     assert not np.array_equal(source.data["geometry"][0]["coordinates"][0][0], original[0]["coordinates"][0][0])
     assert list(source.data["fill_color"]) == ["blue", "red"]
     assert list(source.data["lower_levels"]) == levels[:-1]
+    lines = cr.line_renderer.data_source.data["geometry"]
+    assert not np.array_equal(lines[1]["coordinates"][0], original_lines[1]["coordinates"][0])
+
+
+@pytest.mark.parametrize("role", ["fill_renderer", "line_renderer"])
+def test_contour_rejects_incompatible_source_before_update(xyz_levels: XYZ_Levels, role: str) -> None:
+    x, y, z, levels = xyz_levels
+    cr = from_contour(x, y, z, levels, fill_color="red", line_color="black")
+    replacement = figure().geometry([], geometry_types=["line" if role == "line_renderer" else "polygon"])
+    setattr(cr, role, replacement)
+    fill = cr.fill_renderer.data_source.data
+    line = cr.line_renderer.data_source.data
+
+    with pytest.raises(ValueError, match=f"{role} requires a ColumnDataSource"):
+        cr.set_data(contour_data(x, y, np.asarray(z) + 0.5, levels))
+
+    assert cr.fill_renderer.data_source.data is fill
+    assert cr.line_renderer.data_source.data is line
+
+
+def test_contour_rejects_shared_source_before_update(xyz_levels: XYZ_Levels) -> None:
+    x, y, z, levels = xyz_levels
+    cr = from_contour(x, y, z, levels, fill_color="red", line_color="black")
+    source = cr.line_renderer.data_source = cr.fill_renderer.data_source
+    original = source.data
+    with pytest.raises(ValueError, match="separate fill and line sources"):
+        cr.set_data(contour_data(x, y, np.asarray(z) + 0.5, levels))
+    assert source.data is original
 
 
 def test_contour_colorbar(xyz_levels: XYZ_Levels) -> None:

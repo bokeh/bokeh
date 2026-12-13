@@ -29,6 +29,7 @@ from ...core.property.numeric import Float
 from ...core.property.vectorization import Field
 from ...util.polygons import multi_line_geometry, multi_polygon_geometry
 from ..glyphs import Geometry
+from ..sources import ColumnDataSource
 from ._glyph_attachment import ContourLabels
 from .glyph_renderer import GlyphRenderer
 from .renderer import DataRenderer
@@ -78,7 +79,17 @@ class ContourRenderer(DataRenderer):
         Accepts a :class:`~bokeh.plotting.contour.ContourData` object, such as
         is returned from :func:`~bokeh.plotting.contour.contour_data`.
 
+        The fill and line renderers must use separate
+        :class:`~bokeh.models.ColumnDataSource` instances with a writable
+        ``geometry`` column, as provided by :func:`~bokeh.plotting.figure.contour`.
+
         '''
+        for role, renderer in (("fill_renderer", self.fill_renderer), ("line_renderer", self.line_renderer)):
+            if not isinstance(renderer.data_source, ColumnDataSource):
+                raise ValueError(f"ContourRenderer.{role} requires a ColumnDataSource for set_data()")
+        if self.fill_renderer.data_source is self.line_renderer.data_source:
+            raise ValueError("ContourRenderer.set_data() requires separate fill and line sources")
+
         fill_columns = self._fill_columns(data.fill_data)
         line_columns = self._line_columns(data.line_data)
         self.fill_renderer.data_source.data = fill_columns
