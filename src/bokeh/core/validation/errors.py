@@ -89,7 +89,7 @@ validation checks.
     The ``LineEditTool`` renderers may only reference ``MultiLine`` and ``Line`` glyph models.
 
 1026 *(INCOMPATIBLE_LINE_EDIT_INTERSECTION_RENDERER)*
-    The ``LineEditTool`` intersection_enderer may only reference ``LineGlyph`` models.
+    The ``LineEditTool`` intersection renderer must use an ``XYGlyph``.
 
 1027 *(REPEATED_LAYOUT_CHILD)*
     The same model can't be used multiple times in a layout.
@@ -225,7 +225,7 @@ INCOMPATIBLE_LINE_EDIT_RENDERER = Error(
 INCOMPATIBLE_LINE_EDIT_INTERSECTION_RENDERER = Error(
     1026,
     "INCOMPATIBLE_LINE_EDIT_INTERSECTION_RENDERER",
-    "LineEditTool intersection_renderer may only reference LineGlyph models")
+    "LineEditTool intersection_renderer must use an XYGlyph")
 REPEATED_LAYOUT_CHILD = Error(
     1027,
     "REPEATED_LAYOUT_CHILD",

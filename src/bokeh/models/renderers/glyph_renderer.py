@@ -35,6 +35,7 @@ from ...core.enums import Anchor
 from ...core.property.auto import Auto
 from ...core.property.container import List
 from ...core.property.either import Either
+from ...core.property.init_only import InitOnly
 from ...core.property.instance import Instance, InstanceDefault
 from ...core.property.nullable import Nullable
 from ...core.property.primitive import Bool
@@ -189,8 +190,9 @@ class GlyphRenderer(DataRenderer):
     to add attachments rather than setting this property directly.
     """)
 
-    data_source = Required(Instance(IndexedDataSource), help="""
-    Local data source to use when rendering glyphs on the plot.
+    data_source = InitOnly(Instance(IndexedDataSource), help="""
+    Local data source to use when rendering glyphs on the plot. Set this
+    property when constructing the renderer.
     """)
 
     view = Instance(IndexedSubset, default=InstanceDefault(IndexedSubset), help="""

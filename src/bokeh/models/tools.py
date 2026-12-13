@@ -103,7 +103,7 @@ from .annotations import BoxAnnotation, PolyAnnotation, Span
 from .callbacks import Callback, CustomJS
 from .common.properties import GlyphRendererOf
 from .dom import DOMElement
-from .glyph import LineGlyph, XYGlyph
+from .glyph import XYGlyph
 from .glyphs import (
     HStrip,
     Line,
@@ -1982,9 +1982,8 @@ class LineEditTool(EditTool, Drag, Tap):
     ''' *toolbar icon*: |line_edit_icon|
 
     The LineEditTool allows editing the intersection points of one or more ``Line`` glyphs.
-    Glyphs to be edited are defined via the ``renderers``
-    property and a renderer for the intersections is set via the ``intersection_renderer``
-    property (must render a point-like Glyph (a subclass of ``XYGlyph``).
+    Set ``renderers`` to the line renderers to edit. Use a renderer with an
+    ``XYGlyph``, such as ``Scatter``, for ``intersection_renderer``.
 
     The tool will modify the columns on the data source corresponding to the
     ``x`` and ``y`` values of the glyph. Any additional columns in the data
@@ -2008,8 +2007,8 @@ class LineEditTool(EditTool, Drag, Tap):
     A list of renderers corresponding to glyphs that may be edited.
     """)
 
-    intersection_renderer = GlyphRendererOf(LineGlyph)(help="""
-    The renderer used to render the intersections of a selected line
+    intersection_renderer = GlyphRendererOf(XYGlyph)(help="""
+    The renderer that marks intersections using its glyph's ``x`` and ``y`` coordinates.
     """)
 
     dimensions = Enum(Dimensions, default="both", help="""

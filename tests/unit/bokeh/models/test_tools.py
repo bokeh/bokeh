@@ -29,6 +29,8 @@ from bokeh.models import (
     HBar,
     Quad,
     Rect,
+    Scatter,
+    Text,
     VBar,
 )
 
@@ -121,6 +123,18 @@ def test_BoxEditTool_renderers() -> None:
 def test_PointDrawTool_with_Circle() -> None:
     c = GlyphRenderer(glyph=Circle(), data_source=ColumnDataSource())
     t.PointDrawTool(renderers=[c])
+
+
+def test_LineEditTool_intersection_renderer() -> None:
+    source = ColumnDataSource()
+    points = GlyphRenderer(glyph=Scatter(), data_source=source)
+    tool = t.LineEditTool(intersection_renderer=points)
+    assert tool.intersection_renderer is points
+
+    # Text has x and y but no line visuals. Quad has line visuals but no x and y.
+    tool.intersection_renderer = GlyphRenderer(glyph=Text(), data_source=source)
+    with pytest.raises(ValueError, match="XYGlyph"):
+        tool.intersection_renderer = GlyphRenderer(glyph=Quad(), data_source=source)
 
 #-----------------------------------------------------------------------------
 # Dev API

@@ -65,12 +65,7 @@ if TYPE_CHECKING:
     from ..models.callbacks import CustomJS
     from ..models.coordinates import CoordinateMapping
     from ..models.graphics import PathPlacement
-    from ..models.sources import (
-        ColumnarDataSource,
-        DataDictLike,
-        IndexedDataSource,
-        IndexedSubset,
-    )
+    from ..models.sources import IndexedSubset
     from ..models.textures import Texture
 
 #-----------------------------------------------------------------------------
@@ -334,7 +329,7 @@ class AuxRendererArgs(TypedDict, total=False):
     legend_group: str
 
 class AuxGlyphArgs(AuxRendererArgs, total=False):
-    source: IndexedDataSource | DataDictLike
+    pass
 
 class GlyphArgs(AuxGlyphArgs, AuxVisuals, total=False):
     pass
@@ -535,8 +530,7 @@ class MultiPolygonsArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total
     # ys: Number3dArg
     pass
 
-class MultiScatterArgs(AuxRendererArgs, AuxVisuals, LineVisuals, FillVisuals, HatchVisuals, total=False):
-    source: ColumnarDataSource | DataDictLike
+class MultiScatterArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total=False):
     hit_dilation: NonNegative[float]
     angle_units: AngleUnits
 

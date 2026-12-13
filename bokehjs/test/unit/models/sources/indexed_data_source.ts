@@ -147,7 +147,7 @@ describe("IndexedDataSource", () => {
     })
   }
 
-  it("renders record tooltips and reconnects inspection after source replacement", async () => {
+  it("renders record tooltips and updates inspection", async () => {
     const records = source()
     const plot = fig([300, 300])
     const renderer = plot.scatter({source: records})
@@ -168,11 +168,7 @@ describe("IndexedDataSource", () => {
       expect(get_field.callCount).to.be.equal(0)
     }
     using update = restorable(spy(hover_view, "_update"))
-    const replacement = source()
-    renderer.data_source = replacement
-    await view.ready
-    replacement.selection_manager.inspect(renderer_view, geometry)
-    records.inspect.emit([renderer, {geometry}])
+    records.selection_manager.inspect(renderer_view, geometry)
     expect(update.callCount).to.be.equal(1)
   })
 
@@ -200,10 +196,10 @@ describe("IndexedDataSource", () => {
     expect([...(renderer_view.glyph as ScatterView).x]).to.be.equal([17, 50])
   })
 
-  it("prunes selection on shrink and disconnects replaced renderer sources", async () => {
+  it("prunes selection on shrink", async () => {
     const records = source()
     const plot = fig([300, 300])
-    const renderer = plot.scatter({source: records})
+    plot.scatter({source: records})
     const {view} = await display(plot)
     records.selected.indices = [0, 2]
     records.inspected.indices = [2]
@@ -211,14 +207,6 @@ describe("IndexedDataSource", () => {
     await view.ready
     expect(records.selected.indices).to.be.equal([0])
     expect(records.inspected.indices).to.be.equal([])
-    const replacement = RecordDataSource.create({records: [{x: 9, y: 10}]})
-    renderer.data_source = replacement
-    await view.ready
-    using prepare = restorable(spy(view.owner.get_one(renderer), "_set_data"))
-    records.records = []
-    await view.ready
-    expect(prepare.callCount).to.be.equal(0)
-    expect([...(view.owner.get_one(renderer).glyph as ScatterView).x]).to.be.equal([9])
   })
 
   it("invalidates expressions for in-place record updates", () => {
@@ -276,8 +264,6 @@ describe("IndexedDataSource", () => {
     expect(tooltip_view.is_destroyed).to.be.true
     records.inspect.emit([renderer, {geometry: {type: "point", sx: 0, sy: 0}}])
     expect(update.callCount).to.be.equal(0)
-    renderer.data_source = source()
-    await view.ready
     expect(hover_view.ttmodels.size).to.be.equal(0)
     hover.tooltips = [["name", "@name"]]
     await view.ready

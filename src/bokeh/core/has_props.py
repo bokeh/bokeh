@@ -56,6 +56,7 @@ from .property.descriptors import (
     UnsetValueError,
 )
 from .property.enum import Enum
+from .property.init_only import InitOnly
 from .property.serialized import NotSerialized
 from .property.singletons import Undefined
 from .serialization import (
@@ -577,11 +578,14 @@ class HasProps(Serializable):
         '''
         self._set_from_json(name, value)
 
-    def _set_from_json(self, name: str, value: Any, *, setter: Setter | None = None) -> None:
+    def _set_from_json(self, name: str, value: Any, *, setter: Setter | None = None, initializing: bool = False) -> None:
         if name in self.properties():
             log.trace("Patching attribute %r of %r with %r", name, self, value) # type: ignore[attr-defined]
             descriptor = self.lookup(name)
-            descriptor.set_from_json(self, value, setter=setter)
+            if initializing:
+                descriptor.initialize_from_json(self, value, setter=setter)
+            else:
+                descriptor.set_from_json(self, value, setter=setter)
         else:
             log.warning("JSON had attr %r on obj %r, which is a client-only or invalid attribute that shouldn't have been sent", name, self)
 
@@ -796,6 +800,10 @@ class HasProps(Serializable):
         if old_dict is property_values:
             return
 
+        for name in property_values:
+            if isinstance(self.properties().get(name), InitOnly):
+                raise RuntimeError(f"Cannot theme {type(self).__name__}.{name} because it can only be set during initialization")
+
         removed: set[str] = set()
         # we're doing a little song-and-dance to avoid storing __themed_values__ or
         # an empty dict, if there's no theme that applies to this HasProps instance.
@@ -868,6 +876,7 @@ type KindRef = (
 
 class PropertyDef(TypedDict):
     name: str
+    type: NotRequired[Literal["InitOnly"]]
     kind: KindRef
     default: NotRequired[Any]
 
@@ -1054,6 +1063,8 @@ def _HasProps_to_serializable(cls: type[HasProps], serializer: Serializer) -> Re
         else:
             prop_def = PropertyDef(name=prop_name, kind=kind, default=_encode_default(descriptor, default, serializer))
 
+        if isinstance(prop, InitOnly):
+            prop_def["type"] = "InitOnly"
         properties.append(prop_def)
 
     for prop_name, default in cls._overridden_defaults().items():
