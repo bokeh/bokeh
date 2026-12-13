@@ -509,7 +509,8 @@ class StringEditor(CellEditor, CompletionsCommon):
 
     Completions are offered only if ``completions`` isn't empty. Unlike
     :class:`~bokeh.models.AutocompleteInput`, matching is case-insensitive by
-    default, and completions are offered from the first typed character.
+    default, completions are offered from the first typed character, and no
+    search buttons are shown, so that they don't take space from narrow cells.
 
     '''
 
@@ -518,6 +519,8 @@ class StringEditor(CellEditor, CompletionsCommon):
     _case_sensitive = Override(default=False)
 
     _dropdown_button = Override(default=True)
+
+    _search_buttons = Override(default=[])
 
 class TextEditor(CellEditor):
     ''' Multi-line string cell editor.

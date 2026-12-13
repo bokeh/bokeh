@@ -24,11 +24,12 @@ import bokeh.models.widgets.inputs as mwi # isort:skip
 # General API
 #-----------------------------------------------------------------------------
 
+def test_search_buttons_default() -> None:
+    assert mwi.AutocompleteInput().search_buttons == ["case_sensitive", "search_strategy"]
+    assert StringEditor().search_buttons == []
+
 @pytest.mark.parametrize("model_type", [mwi.AutocompleteInput, StringEditor])
 class Test_search_buttons:
-
-    def test_default(self, model_type: type[mwi.CompletionsCommon]) -> None:
-        assert model_type().search_buttons == ["case_sensitive", "search_strategy"]
 
     def test_accepts_bool(self, model_type: type[mwi.CompletionsCommon]) -> None:
         model = model_type(search_buttons=True)

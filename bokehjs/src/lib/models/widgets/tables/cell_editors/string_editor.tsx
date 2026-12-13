@@ -89,6 +89,7 @@ export class StringEditor extends CellEditor {
       min_characters: 0,
       case_sensitive: false,
       dropdown_button: true,
+      search_buttons: [],
     })
   }
 }
