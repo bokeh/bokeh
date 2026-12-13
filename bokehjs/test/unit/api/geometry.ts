@@ -121,13 +121,16 @@ describe("Geometry plotting API", () => {
 
   it("validates ordinary glyph API arguments", () => {
     const plot = fig([300, 300])
-    expect(plot.geometry().glyph.geometry).to.be.equal({field: "geometry"})
+    const empty = plot.geometry()
+    expect(empty.glyph.geometry).to.be.equal({field: "geometry"})
+    expect(empty.data_source.get_field("geometry")).to.be.equal([])
     expect(() => Reflect.apply(plot.geometry, plot, [1])).to.throw(Error, "expected a geometry value or spec")
     expect(() => Reflect.apply(plot.geometry, plot, [{field: "shape"}, {}, {}])).to.throw(Error, "wrong number of arguments")
     const source = ColumnDataSource.create()
     const renderer = plot.geometry({field: "shape"}, {source})
     expect(renderer.glyph.geometry).to.be.equal({field: "shape"})
     expect(renderer.data_source).to.be.identical(source)
+    expect(source.get_field("shape")).to.be.null
     const shape: Polygon = {type: "Polygon", coordinates: [[[0, 0], [1, 0], [0, 1]]]}
     expect(() => plot.geometry(shape, {source})).to.throw(Error, "provide either literal geometry or a source")
   })

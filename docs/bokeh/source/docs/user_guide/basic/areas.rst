@@ -213,7 +213,10 @@ separate coordinate fields or expressions.
 Low-level ``Geometry`` models take an explicit field binding, for example
 ``p.add_glyph(source, Geometry(geometry="geometry"))``. The
 ``figure.geometry()`` method supplies that binding when given a source
-and no geometry argument.
+and no geometry argument. On a ``GeometryDataSource``, the field name is
+``"geometry"``, while ``source.geometries`` stores the full sequence.
+With no arguments, ``p.geometry()`` creates a ``ColumnDataSource`` with an
+empty ``geometry`` column that you can populate later.
 
 Mixed geometry features
 ~~~~~~~~~~~~~~~~~~~~~~~

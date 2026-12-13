@@ -20,10 +20,11 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from bokeh.core.properties import value
+from bokeh.core.properties import expr, field, value
 from bokeh.core.validation import check_integrity
 from bokeh.models import (
     ColumnDataSource,
+    CustomJSExpr,
     CustomJSTransform,
     Geometry,
     GeometryDataSource,
@@ -40,6 +41,43 @@ def test_geometry_default_signature_and_docstring() -> None:
     method = figure().geometry
     assert signature(method).parameters["geometry"].default == "geometry"
     assert "(default: 'geometry')" in method.__doc__
+
+
+def test_empty_geometry_has_a_writable_default_field() -> None:
+    renderer = figure().geometry()
+    source = renderer.data_source
+    assert isinstance(source, ColumnDataSource)
+    assert source.data == {"geometry": []}
+    assert check_integrity([renderer]).error == []
+    source.stream(dict(geometry=[dict(type="Point", coordinates=[1, 2])]))
+    assert source.data["geometry"][0]["coordinates"] == [1, 2]
+
+
+def test_geometry_validates_fields_after_deferred_input() -> None:
+    source = GeometryDataSource()
+    renderer = figure().geometry("geometries", source=source)
+    assert check_integrity([renderer]).error == []
+    point = dict(type="Point", coordinates=[1, 2])
+    source.replace([point])
+    error, = check_integrity([renderer]).error
+    assert error.name == "BAD_COLUMN_NAME"
+    assert "geometry='geometries' [closest match: 'geometry']" in error.extra
+    assert source.data == {}
+    source.add([point], "geometries")
+    assert check_integrity([renderer]).error == []
+
+
+def test_geometry_validates_virtual_fields_and_specs() -> None:
+    point = dict(type="Point", coordinates=[1, 2])
+    source = GeometryDataSource(geometries=[point], data={"shape": [point], "^": ["square"]})
+    plot = figure()
+    for spec in ("geometry", field("shape"), value(point), expr(CustomJSExpr(code="return this.geometries"))):
+        renderer = plot.geometry(spec, source=source, marker="^")
+        assert renderer.glyph.marker == "triangle"
+        assert check_integrity([renderer]).error == []
+    assert plot.geometry(source=source, marker=field("^")).glyph.marker == field("^")
+    for name in ("x", "y", "z", "xs", "ys", "zs"):
+        assert check_integrity([plot.geometry(source=source, size=name)]).error == []
 
 
 def test_geometry_spec_forms_and_literal_source_conflict() -> None:

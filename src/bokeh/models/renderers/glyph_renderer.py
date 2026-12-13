@@ -61,6 +61,7 @@ from ..glyphs import (
 from ..graphics import Marking, PathPlacement
 from ..sources import (
     ColumnDataSource,
+    GeometryDataSource,
     IndexedDataSource,
     IndexedSubset,
     WebDataSource,
@@ -136,10 +137,16 @@ class GlyphRenderer(DataRenderer):
     def _check_bad_column_name(self):
         source = self.data_source
 
-        if not isinstance(source, ColumnDataSource) or isinstance(source, WebDataSource):
+        if isinstance(source, GeometryDataSource):
+            # A deferred source can acquire attribute fields with its first records.
+            if source.length == 0:
+                return
+            # BokehJS also derives coordinate fields from geometry values.
+            colnames = [*source.column_names, "x", "y", "z", "xs", "ys", "zs"]
+        elif isinstance(source, ColumnDataSource) and not isinstance(source, WebDataSource):
+            colnames = source.column_names
+        else:
             return
-
-        colnames = source.column_names
 
         props = self.glyph.properties_with_values(include_defaults=False)
         specs = self.glyph.dataspecs().keys() & props.keys()

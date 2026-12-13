@@ -537,7 +537,7 @@ export abstract class GlyphAPI {
     if (isString(geometry) && (geometry.trimStart().startsWith("{") || geometry.trimStart().startsWith("["))) {
       throw new Error("pass JSON geometry text to GeometryDataSource and use source with geometry()")
     }
-    if (!("geometry" in options)) {
+    if (geometry === undefined) {
       options.geometry = {field: "geometry"}
     } else if (isString(geometry)) {
       options.geometry = {field: geometry}
@@ -558,6 +558,8 @@ export abstract class GlyphAPI {
         }
         return supplied
       })
+    } else if (geometry === undefined) {
+      options.source = {geometry: []}
     }
     return this._glyph(Geometry, "geometry", [], [options])
   }

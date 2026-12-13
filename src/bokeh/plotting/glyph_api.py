@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING, Any
 from ..core.enums import Dimension
 from ..core.property.vectorization import Expr, Field, Value
 from ..models import glyphs
-from ..models.sources import GeometryDataSource, IndexedDataSource
+from ..models.sources import ColumnDataSource, GeometryDataSource, IndexedDataSource
 from ._decorators import glyph_method
 
 if TYPE_CHECKING:
@@ -132,7 +132,8 @@ def _resolve_marker_shortcut(kwargs: dict[str, Any]) -> None:
         kwargs["marker"] = MARKER_SHORTCUTS[marker]
 
 
-def _prepare_geometry(kwargs: dict[str, Any]) -> GeometryDataSource | None:
+def _prepare_geometry(kwargs: dict[str, Any]) -> IndexedDataSource | None:
+    _resolve_marker_shortcut(kwargs)
     source = kwargs.get("source")
     if source is not None and hasattr(type(source), "__geo_interface__"):
         source = kwargs["source"] = GeometryDataSource(source)
@@ -143,7 +144,7 @@ def _prepare_geometry(kwargs: dict[str, Any]) -> GeometryDataSource | None:
             geometry = kwargs["geometry"] = glyphs.Geometry.lookup("geometry").property.transform(geometry)
     if geometry is None:
         kwargs["geometry"] = "geometry"
-        return None
+        return ColumnDataSource(data={"geometry": []}) if source is None else None
     if isinstance(geometry, str):
         if geometry.lstrip().startswith(("{", "[")):
             raise ValueError("pass JSON geometry text to GeometryDataSource and use source= with geometry()")
@@ -446,6 +447,8 @@ Examples:
         ``geometry`` to an existing source field.
         Pass JSON text to ``GeometryDataSource`` and supply it with ``source``.
         Literal collections expand to one selectable row per member.
+        With no arguments, the source starts with an empty ``geometry`` column.
+        Point markers accept the same shortcuts as ``scatter()``.
         """
         raise NotImplementedError
 
