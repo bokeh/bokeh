@@ -1,3 +1,5 @@
+import {defer} from "./defer"
+
 export namespace DebouncedResizeObserver {
   export type Options = {
     on_schedule?: (pending: Promise<void>) => void
@@ -5,8 +7,8 @@ export namespace DebouncedResizeObserver {
 }
 
 /**
- * A `ResizeObserver` wrapper that defers and coalesces notifications to the
- * next animation frame, preventing `"ResizeObserver loop completed with
+ * A `ResizeObserver` wrapper that defers and coalesces notifications to a
+ * subsequent task, preventing `"ResizeObserver loop completed with
  * undelivered notifications"` errors when callbacks trigger layout changes.
  */
 export class DebouncedResizeObserver implements ResizeObserver {
@@ -14,7 +16,7 @@ export class DebouncedResizeObserver implements ResizeObserver {
   private readonly _callback: ResizeObserverCallback
   private readonly _on_schedule?: (pending: Promise<void>) => void
 
-  private _raf_id: number | null = null
+  private _scheduled: object | null = null
   private _entries: ResizeObserverEntry[] = []
   private _pending: {
     promise: Promise<void>
@@ -29,7 +31,7 @@ export class DebouncedResizeObserver implements ResizeObserver {
   }
 
   get is_pending(): boolean {
-    return this._raf_id != null
+    return this._scheduled != null
   }
 
   observe(target: Element, options?: ResizeObserverOptions): void {
@@ -46,10 +48,7 @@ export class DebouncedResizeObserver implements ResizeObserver {
   }
 
   private _cancel(): void {
-    if (this._raf_id != null) {
-      cancelAnimationFrame(this._raf_id)
-      this._raf_id = null
-    }
+    this._scheduled = null
     this._entries = []
     const pending = this._pending
     if (pending != null) {
@@ -60,9 +59,6 @@ export class DebouncedResizeObserver implements ResizeObserver {
 
   private _schedule(entries: ResizeObserverEntry[]): void {
     this._entries = entries
-    if (this._raf_id != null) {
-      cancelAnimationFrame(this._raf_id)
-    }
     if (this._pending == null && this._on_schedule != null) {
       let resolve!: () => void
       let reject!: (error: unknown) => void
@@ -73,22 +69,29 @@ export class DebouncedResizeObserver implements ResizeObserver {
       this._pending = {promise, resolve, reject}
       this._on_schedule(promise)
     }
-    this._raf_id = requestAnimationFrame(() => {
-      this._raf_id = null
-      const pending_entries = this._entries
-      this._entries = []
-      const pending = this._pending
-      this._pending = null
-      try {
-        this._callback(pending_entries, this)
-        pending?.resolve()
-      } catch (error) {
-        if (pending != null) {
-          pending.reject(error)
-        } else {
-          throw error
+    if (this._scheduled == null) {
+      const token = {}
+      this._scheduled = token
+      void defer().then(() => {
+        if (this._scheduled !== token) {
+          return
         }
-      }
-    })
+        this._scheduled = null
+        const pending_entries = this._entries
+        this._entries = []
+        const pending = this._pending
+        this._pending = null
+        try {
+          this._callback(pending_entries, this)
+          pending?.resolve()
+        } catch (error) {
+          if (pending != null) {
+            pending.reject(error)
+          } else {
+            throw error
+          }
+        }
+      })
+    }
   }
 }

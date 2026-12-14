@@ -15,7 +15,7 @@ describe("core/util/resize_observer module", () => {
     })
   }
 
-  it("should defer and coalesce resize notifications onto the next animation frame", async () => {
+  it("should defer and coalesce resize notifications to a subsequent task", async () => {
     const el0 = div({style: {width: "50px", height: "50px"}})
     const el1 = div({style: {width: "50px", height: "50px"}})
     document.body.append(el0, el1)
@@ -62,7 +62,7 @@ describe("core/util/resize_observer module", () => {
     }
   })
 
-  it("should coalesce repeated observations scheduled before the next animation frame", async () => {
+  it("should coalesce repeated observations scheduled before the deferred task runs", async () => {
     const el0 = div({style: {width: "50px", height: "50px"}})
     const el1 = div({style: {width: "50px", height: "50px"}})
     document.body.append(el0, el1)
