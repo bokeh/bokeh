@@ -45,7 +45,7 @@ describe("CompositeTicker Model", () => {
         tickers: [MonthsTicker.create({months: range(0, 12)})],
       })
       // one day is well below the interval of the only configured ticker
-      const one_day = 24*60*60*1000
+      const one_day = 24 * 60 * 60 * 1000
       expect(() => ticker.get_ticks_no_defaults(0, one_day, 0, 5, 0)).to.throw(Error, /none of the configured tickers is suitable/)
     })
 
