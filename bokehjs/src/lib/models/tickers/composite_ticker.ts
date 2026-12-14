@@ -78,7 +78,7 @@ export class CompositeTicker extends ContinuousTicker {
       throw new Error(
         `${this}.get_best_ticker(): none of the configured tickers is suitable for the ` +
         `range [${data_low}, ${data_high}] with ${desired_n_ticks} desired ticks. ` +
-        `Configure tickers whose min_interval and max_interval cover every range that may be displayed.`,
+        "Configure tickers whose min_interval and max_interval cover every range that may be displayed.",
       )
     }
 
