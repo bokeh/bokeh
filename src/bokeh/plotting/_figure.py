@@ -53,18 +53,9 @@ from ..models import (
     Scale,
     XYPlot,
 )
-from ..models.dom import Template
 from ..models.renderers import GraphRenderer
 from ..models.sources import GraphDataSource
-from ..models.tools import (
-    Drag,
-    GestureTool,
-    InspectTool,
-    Scroll,
-    Tap,
-)
 from ..transform import linear_cmap
-from ..util.options import Options
 from ._graph import make_graph_renderer
 from ._plot import get_range, get_scale, process_axis_and_grid
 from ._stack import double_stack, single_stack
