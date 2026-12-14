@@ -64,6 +64,12 @@ describe("SingleIntervalTicker Model", () => {
       expect(minor[14]).to.be.equal(0.7)
     })
 
+    it("should keep distinct ticks at large offsets", () => {
+      const ticker = SingleIntervalTicker.create({interval: 0.25, num_minor_ticks: 0})
+      const {major} = ticker.get_ticks(1e15, 1e15 + 1, range, NaN)
+      expect(major.map((tick) => tick - 1e15)).to.be.equal([0, 0.25, 0.5, 0.75, 1])
+    })
+
     it("should not add ticks outside of the range", () => {
       const ticker = SingleIntervalTicker.create({interval: 0.1, num_minor_ticks: 0})
       const {major} = ticker.get_ticks(0.05, 0.29, range, NaN)

@@ -5,7 +5,7 @@ import type * as p from "core/properties"
 import {range} from "core/util/array"
 import {logger} from "core/logging"
 
-const {abs, ceil, floor, max} = Math
+const {abs, ceil, floor, max, min} = Math
 
 // The base class for all Ticker objects. It needs to be subclassed before
 // being used. The simplest subclass is SingleIntervalTicker.
@@ -80,8 +80,11 @@ export abstract class ContinuousTicker extends Ticker {
     }
     // `factor*interval` carries rounding error (e.g. 6*0.05 is 0.30000000000000004), so a
     // tick within a few ulps of a bound counts as being on that bound and is snapped to it.
-    const eps = 4*Number.EPSILON*max(abs(data_low), abs(data_high))
-    const clip = (tick: number): number | null => {
+    // The tolerance is capped at a quarter of the tick spacing, so at large offsets (where a
+    // few ulps can exceed the spacing) distinct ticks are never snapped onto the same bound.
+    const ulps = 4*Number.EPSILON*max(abs(data_low), abs(data_high))
+    const clip = (tick: number, spacing: number): number | null => {
+      const eps = min(ulps, spacing/4)
       if (abs(tick - data_low) <= eps) {
         return data_low
       } else if (abs(tick - data_high) <= eps) {
@@ -94,7 +97,7 @@ export abstract class ContinuousTicker extends Ticker {
     }
     const ticks: number[] = []
     for (const factor of factors) {
-      const tick = clip(factor*interval)
+      const tick = clip(factor*interval, interval)
       if (tick != null) {
         ticks.push(tick)
       }
@@ -104,14 +107,14 @@ export abstract class ContinuousTicker extends Ticker {
       const minor_interval = interval / num_minor_ticks
       const minor_offsets = range(0, num_minor_ticks).map((i) => i*minor_interval)
       for (const x of minor_offsets.slice(1)) {
-        const mt = clip(ticks[0] - x)
+        const mt = clip(ticks[0] - x, minor_interval)
         if (mt != null) {
           minor_ticks.push(mt)
         }
       }
       for (const tick of ticks) {
         for (const x of minor_offsets) {
-          const mt = clip(tick + x)
+          const mt = clip(tick + x, minor_interval)
           if (mt != null) {
             minor_ticks.push(mt)
           }
