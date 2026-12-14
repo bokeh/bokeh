@@ -55,6 +55,7 @@ declare abstract class BaseScatterViewSurface extends PositionedGlyphView {
 interface BaseScatterViewSurface extends BaseScatter.Data {}
 export type {BaseScatterViewSurface as BaseScatterView}
 
+// Mix-in pattern for TypeScript, see https://www.typescriptlang.org/docs/handbook/mixins.html
 export function scatter_view<Base extends AbstractConstructor<PositionedGlyphView>>(
   Base: Base,
 ): ViewMixin<Base, BaseScatterViewSurface> {
