@@ -391,7 +391,21 @@ class ClientSession:
         self._connection.connect()
 
     def close(self, why: str = "closed") -> None:
-        ''' Close the connection to the server. '''
+        ''' Close the connection to the server.
+
+        Changes to ``session.document`` that are still waiting to be sent are
+        delivered to the server, and applied there, before the connection is
+        closed.
+
+        '''
+        if self.connected and not self._connection._loop_is_running():
+            # Document changes are sent from callbacks queued on the IOLoop,
+            # which only runs while this client waits on the server. Do a round
+            # trip so they are sent and applied before the socket is closed.
+            try:
+                self._connection.force_roundtrip()
+            except RuntimeError as e:
+                log.debug("Could not send pending changes before closing: %s", e)
         self._connection.close(why)
 
     def force_roundtrip(self) -> None:
