@@ -482,6 +482,14 @@ export class TextBaselineScalar extends ScalarSpec<enums.TextBaseline> {}
 type ConvertedArray<T, A extends TypedArray> = A | (null extends T ? (number | null)[] : never)
 
 export abstract class VectorSpec<T, V extends Vector<T> = Vector<T>> extends Property<T | V> {
+  /** Whether vector materialization accepts and preserves null entries.
+   *
+   * Override this to return false if a subclass's materializer cannot preserve nulls.
+   */
+  protected get materializes_nulls(): boolean {
+    return false
+  }
+
   declare __value__: T
   __vector__: V
 
@@ -698,21 +706,27 @@ function nullable_scalar(Base: Constructor<ScalarSpec<unknown>>) {
 
 function nullable_vector(Base: Constructor<VectorSpec<unknown>>) {
   function all_present<T>(values: Arrayable<T | null>): values is Arrayable<T> {
-    return !includes(values, null)
+    return isTypedArray(values) || !includes(values, null)
   }
 
   // Typed conversions can coerce null to zero. Convert just the present values
   // and read them back through the spec's uniform to preserve custom encodings.
   function convert_present<T, U>(values: Arrayable<T | null>, convert: (present: T[]) => UniformVector<U>): (U | null)[] {
+    const n = values.length
     const present: T[] = []
-    for (const value of values) {
+    for (let i = 0; i < n; i++) {
+      const value = values[i]
       if (value !== null) {
         present.push(value)
       }
     }
+
     const converted = convert(present)
-    let i = 0
-    return Array.from(values, (value) => value === null ? null : converted.get(i++))
+    const result = new Array<U | null>(n)
+    for (let i = 0, j = 0; i < n; i++) {
+      result[i] = values[i] === null ? null : converted.get(j++)
+    }
+    return result
   }
 
   return class extends Base {
@@ -727,7 +741,7 @@ function nullable_vector(Base: Constructor<VectorSpec<unknown>>) {
     }
 
     protected override _uniform_vector(values: Arrayable<unknown>): UniformVector<unknown> {
-      if (all_present(values)) {
+      if (this.materializes_nulls || all_present(values)) {
         return super.vector(super.v_materialize(values))
       }
 
@@ -907,6 +921,10 @@ export class AngleSpec extends NumberUnitsSpec<enums.AngleUnits> {
 }
 
 export class DistanceSpec extends NumberUnitsSpec<enums.SpatialUnits> {
+  protected override get materializes_nulls(): boolean {
+    return true
+  }
+
   get default_units(): enums.SpatialUnits {
     return "data"
   }
@@ -1057,7 +1075,11 @@ export class ColorSpec extends DataSpec<types.Color | null> {
 
 export class NDArraySpec extends DataSpec<NDArrayType<number>> {}
 
-export class StringSpec extends DataSpec<string> {}
+export class StringSpec extends DataSpec<string> {
+  protected override get materializes_nulls(): boolean {
+    return true
+  }
+}
 export class ArraySpec extends DataSpec<any[]> {}
 
 export const ExtMarkerType = PrefixedStr("@")

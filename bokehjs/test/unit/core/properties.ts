@@ -62,9 +62,12 @@ namespace Some {
     direction: p.Property<enums.Direction>
     angle_spec: p.AngleSpec
     nullable_angle_spec: p.UnitsSpec<number | null, enums.AngleUnits>
+    nullable_distance_spec: p.UnitsSpec<number | null, enums.SpatialUnits>
     nullable_int_spec: p.VectorSpec<number | null>
+    nullable_number_spec: p.VectorSpec<number | null>
     nullable_size_spec: p.VectorSpec<number | null>
     nullable_string_scalar: p.ScalarSpec<string | null>
+    nullable_string_spec: p.VectorSpec<string | null>
     nullable_color_spec: p.ColorSpec
     nullable_coordinate_spec: p.BaseCoordinateSpec<number | Factor | null> & {readonly dimension: "x"}
     boolean_spec: p.BooleanSpec
@@ -107,9 +110,12 @@ class Some extends HasProps {
       direction: [ enums.Direction ],
       angle_spec: [ p.AngleSpec ],
       nullable_angle_spec: [ p.Nullable(p.AngleSpec), null ],
+      nullable_distance_spec: [ p.Nullable(p.DistanceSpec), null ],
       nullable_int_spec: [ p.Nullable(p.IntSpec), null ],
+      nullable_number_spec: [ p.Nullable(p.NumberSpec), null ],
       nullable_size_spec: [ p.Nullable(p.ScreenSizeSpec), null ],
       nullable_string_scalar: [ p.Nullable(p.StringScalar), null ],
+      nullable_string_spec: [ p.Nullable(p.StringSpec), null ],
       nullable_color_spec: [ p.Nullable(p.ColorSpec), null ],
       nullable_coordinate_spec: [ p.Nullable(p.XCoordinateSpec), null ],
       boolean_spec: [ p.BooleanSpec ],
@@ -147,6 +153,17 @@ describe("properties module", () => {
       source.data = {ints: [1.8, 2.2], dates: ["2026-01-01", "2026-01-02"]}
       expect(obj.properties.nullable_int_spec.array(source)).to.be.equal(new Int32Array([1, 2]))
       expect(obj.properties.nullable_coordinate_spec.array(source, true)).to.be.equal([1767225600000, 1767312000000])
+    })
+
+    it("should retain numeric precision and integer conversion across nulls", () => {
+      const {nullable_number_spec: numbers, nullable_int_spec: ints} = Some.create().properties
+      const values = [1.75, -2.25, 2**31]
+      expect(numbers.v_materialize(values)).to.be.equal(new Float64Array(values))
+      expect(ints.v_materialize(values)).to.be.equal(new Int32Array(values))
+
+      const mixed = [null, 1.75, -2.25, null, null, 2**31, null]
+      expect(numbers.v_materialize(mixed)).to.be.equal(mixed)
+      expect(ints.v_materialize(mixed)).to.be.equal([null, 1, -2, null, null, -(2**31), null])
     })
 
     it("should decode a custom vector exactly once when restoring nulls", () => {
@@ -193,6 +210,40 @@ describe("properties module", () => {
       expect(obj.properties.nullable_color_spec.uniform(source).get(0)).to.be.equal(obj.properties.color_spec.uniform(source).get(0))
       obj.nullable_color_spec = {value: null}
       expect(obj.properties.nullable_color_spec.uniform(source).get(0)).to.be.equal(0)
+    })
+
+    it("should reuse string and distance columns with nulls", () => {
+      const obj = Some.create({nullable_string_spec: {field: "text"}, nullable_distance_spec: {field: "width"}})
+      const source = ColumnDataSource.create({data: {text: ["a", null, "b"], width: [1, null, 3]}})
+      const {nullable_string_spec, nullable_distance_spec} = obj.properties
+      const text = nullable_string_spec.uniform(source)
+      const width = nullable_distance_spec.uniform(source)
+      expect(text).to.be.instanceof(p.UniformVector)
+      expect(width).to.be.instanceof(p.UniformVector)
+      if (text.is_Vector() && width.is_Vector()) {
+        expect(source.get_column("text")).to.be.identical(text.array)
+        expect(source.get_column("width")).to.be.identical(width.array)
+      }
+      expect(nullable_distance_spec.array(source)).to.be.equal([1, null, 3])
+    })
+
+    it("should skip null checks on typed arrays", () => {
+      class Column extends Int32Array {
+        override indexOf(): number {
+          throw new Error("unexpected search in a typed array")
+        }
+
+        override [Symbol.iterator](): never {
+          throw new Error("unexpected iteration over a typed array")
+        }
+      }
+
+      const values = new Column([1, 2])
+      const prop = Some.create().properties.nullable_int_spec
+      expect(prop.v_materialize(values)).to.be.identical(values)
+      const source = ColumnDataSource.create({data: {x: values}})
+      prop.set_value({field: "x"})
+      expect(prop.array(source)).to.be.equal(new Int32Array([1, 2]))
     })
 
     it("should serialize explicit null values with units", () => {
