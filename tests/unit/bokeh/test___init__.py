@@ -104,6 +104,21 @@ assert warnings.filters == filters
 assert warnings.formatwarning is formatter
 """], check=True)
 
+def test_import_preserves_random_state() -> None:
+    # Seeded user code must get the same random numbers with or without Bokeh.
+    run([sys.executable, "-c", """
+import random
+
+random.seed(1)
+state = random.getstate()
+
+import bokeh.io
+import bokeh.models
+import bokeh.plotting
+
+assert random.getstate() == state
+"""], check=True)
+
 #-----------------------------------------------------------------------------
 # Dev API
 #-----------------------------------------------------------------------------

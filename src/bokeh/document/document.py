@@ -52,6 +52,7 @@ from typing import (
 
 from jinja2 import Template
 
+from ..core import diagnostics
 from ..core.enums import HoldPolicyType
 from ..core.has_props import _data_models_in_dependency_order, is_DataModel
 from ..core.query import find, is_single_string_selector
@@ -1104,6 +1105,8 @@ side of a communications channel while it was being removed on the other end.\
             issues = check_integrity(refs)
 
             process_validation_issues(issues)
+
+        diagnostics.report()
 
     # Private methods ---------------------------------------------------------
 

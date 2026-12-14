@@ -32,6 +32,8 @@ from typing import (
 
 from ...model import Model
 from ...settings import settings
+from .. import diagnostics
+from ..has_props import HasProps
 from .issue import Warning
 
 #-----------------------------------------------------------------------------
@@ -59,6 +61,7 @@ class ValidationIssue:
     name: str
     text: str
     extra: str = field(default="", compare=False)
+    model: HasProps | None = field(default=None, compare=False, repr=False)
 
 @dataclass
 class ValidationIssues:
@@ -223,15 +226,22 @@ def process_validation_issues(issues: ValidationIssues) -> None:
     errors = issues.error
     warnings = [issue for issue in issues.warning if not is_silenced(Warning.get_by_code(issue.code))]
 
+    if diagnostics.is_collecting():
+        kinds: tuple[tuple[diagnostics.Severity, list[ValidationIssue]], ...] = (("warning", warnings), ("error", errors))
+        for kind, items in kinds:
+            for issue in items:
+                diagnostics.defer(_issue_diagnostic(issue, kind))
+        return
+
     warning_messages: list[str] = []
     for warning in sorted(warnings, key=lambda warning: warning.code):
-        msg = f"W-{warning.code} ({warning.name}): {warning.text}: {warning.extra}"
+        msg = f"W-{warning.code} ({warning.name}): {warning.text}: {warning.extra}{_location(warning)}"
         warning_messages.append(msg)
         log.warning(msg)
 
     error_messages: list[str] = []
     for error in sorted(errors, key=lambda error: error.code):
-        msg = f"E-{error.code} ({error.name}): {error.text}: {error.extra}"
+        msg = f"E-{error.code} ({error.name}): {error.text}: {error.extra}{_location(error)}"
         error_messages.append(msg)
         log.error(msg)
 
@@ -249,6 +259,18 @@ def process_validation_issues(issues: ValidationIssues) -> None:
 #-----------------------------------------------------------------------------
 # Private API
 #-----------------------------------------------------------------------------
+
+def _location(issue: ValidationIssue) -> str:
+    site = issue.model._source_site if issue.model is not None else None
+    return f" (created at {site})" if site is not None else ""
+
+def _issue_diagnostic(issue: ValidationIssue, kind: diagnostics.Severity) -> diagnostics.Diagnostic:
+    prefix = "W" if kind == "warning" else "E"
+    labels: list[diagnostics.Label] = []
+    if issue.model is not None and (label := diagnostics.model_label(issue.model)) is not None:
+        labels.append(label)
+    notes = [f"{issue.extra}"] if issue.extra else []
+    return diagnostics.Diagnostic(kind, f"{prefix}-{issue.code} {issue.name}", issue.text, labels, notes)
 
 #-----------------------------------------------------------------------------
 # Code

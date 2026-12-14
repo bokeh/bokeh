@@ -15,6 +15,7 @@ dependencies = [
     "packaging >=16.8",
     "pillow >=7.1.0",
     "pyyaml >=3.10",
+    "rich >=13",
     "tornado >=6.4.2; sys_platform != 'emscripten'",
     "xyzservices >=2021.09.1",
 ]

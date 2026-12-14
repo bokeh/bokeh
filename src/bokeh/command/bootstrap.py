@@ -77,6 +77,7 @@ def main(argv: Sequence[str]) -> None:
     be the name of one of the available subcommands:
 
     * :ref:`build <bokeh.command.subcommands.build>`
+    * :ref:`check <bokeh.command.subcommands.check>`
     * :ref:`file_output <bokeh.command.subcommands.file_output>`
     * :ref:`info <bokeh.command.subcommands.info>`
     * :ref:`init <bokeh.command.subcommands.init>`

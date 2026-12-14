@@ -22,6 +22,7 @@ log = logging.getLogger(__name__)
 
 from typing import Any, Callable, cast
 
+from ..has_props import HasProps
 from .check import ValidationIssue, Validator, ValidatorType
 from .issue import Error, Issue, Warning
 
@@ -79,7 +80,8 @@ def _validator(code_or_name: int | str | Issue, validator_type: ValidatorType) -
                 name = issue.name
             code = issue.code
             text = issue.description
-            return [ValidationIssue(code, name, text, extra)]
+            model = args[0] if args and isinstance(args[0], HasProps) else None
+            return [ValidationIssue(code, name, text, extra, model)]
 
         wrapper = cast(Validator, _wrapper)
         wrapper.validator_type = validator_type

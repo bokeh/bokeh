@@ -22,6 +22,7 @@ from typing import TYPE_CHECKING, Any, Literal
 
 import numpy as np
 
+from ..core.diagnostics import strict
 from ..core.property.datetime import Datetime
 from ..core.property.exceptions import PropertyError
 from ..models import (
@@ -89,7 +90,8 @@ def get_range(range_input: Range | tuple[float, float] | npt.NDArray[Any] | Sequ
                     properties["start"] = start
                 if end is not None:
                     properties["end"] = end
-                return Range1d(**properties)
+                with strict():
+                    return Range1d(**properties)
             except PropertyError:
                 pass
     elif uses_pandas(range_input):
