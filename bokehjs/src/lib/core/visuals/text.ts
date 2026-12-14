@@ -4,7 +4,7 @@ import type {uint32, Color} from "../types"
 import type * as p from "../properties"
 import * as mixins from "../property_mixins"
 import {FontStyle, TextAlign, TextBaseline} from "../enums"
-import {color2css, color2rgba} from "../util/color"
+import {color2css} from "../util/color"
 import type {Context2d} from "../util/canvas"
 
 const _font_cache: Map<string, WeakSet<Paintable>> = new Map()
@@ -26,20 +26,15 @@ function load_font(font: string, obj: Paintable): void {
   }
 }
 
-function has_visible_color(color: Color | null): boolean {
-  return color != null && color2rgba(color)[3] != 0
-}
-
 export interface Text extends Readonly<mixins.Text> {}
 export class Text extends VisualProperties {
   get doit(): boolean {
+    const color = this.get_text_color()
+    const outline_color = this.get_text_outline_color()
+    const outline_width = this.get_text_outline_width()
     const alpha = this.get_text_alpha()
-    if (alpha == 0) {
-      return false
-    }
-    const has_fill = has_visible_color(this.get_text_color())
-    const has_outline = has_visible_color(this.get_text_outline_color()) && this.get_text_outline_width() > 0
-    return has_fill || has_outline
+
+    return alpha != 0 && (color != null || (outline_color != null && outline_width > 0))
   }
 
   override update(): void {

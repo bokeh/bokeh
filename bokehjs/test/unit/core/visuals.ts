@@ -318,10 +318,35 @@ describe("core/visuals", () => {
       it("should be false if text_outline_color is set with text_outline_width=0 or text_alpha=0", async () => {
         const zero_width = SomeModel.create({text_color: null, text_outline_color: "black", text_outline_width: 0})
         const zero_alpha = SomeModel.create({text_color: null, text_outline_color: "black", text_outline_width: 1, text_alpha: 0})
-        const transparent_no_outline = SomeModel.create({text_color: "rgba(0,0,0,0)", text_outline_color: null})
         expect((await build_view(zero_width)).visuals.text.doit).to.be.false
         expect((await build_view(zero_alpha)).visuals.text.doit).to.be.false
-        expect((await build_view(transparent_no_outline)).visuals.text.doit).to.be.false
+      })
+
+      it("should preserve doit=true for non-null transparent colors without an outline", async () => {
+        for (const text_color of ["transparent", "#00000000", "rgba(0,0,0,0)"]) {
+          const model = SomeModel.create({text_color, text_outline_color: null})
+          const view = await build_view(model)
+          expect(view.visuals.text.doit).to.be.true
+        }
+      })
+
+      it("should handle oklch() and color-mix() CSS color variables in doit", async () => {
+        for (const css_color of ["oklch(0.7 0.1 180)", "color-mix(in srgb, black 50%, white)"]) {
+          const model = SomeModel.create({text_color: null, text_outline_color: null})
+          const view = await build_view(model)
+          document.body.appendChild(view.el)
+          try {
+            view.el.style.setProperty("--bk-text-color", css_color)
+            expect(view.visuals.text.doit).to.be.true
+
+            view.el.style.removeProperty("--bk-text-color")
+            view.el.style.setProperty("--bk-text-outline-color", css_color)
+            view.visuals.text.update()
+            expect(view.visuals.text.doit).to.be.true
+          } finally {
+            view.remove()
+          }
+        }
       })
     })
   })
