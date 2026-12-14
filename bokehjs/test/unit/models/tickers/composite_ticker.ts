@@ -1,7 +1,9 @@
 import {expect} from "#framework/assertions"
 
+import {range} from "@bokehjs/core/util/array"
 import {AdaptiveTicker} from "@bokehjs/models/tickers/adaptive_ticker"
 import {CompositeTicker} from "@bokehjs/models/tickers/composite_ticker"
+import {MonthsTicker} from "@bokehjs/models/tickers/months_ticker"
 
 describe("CompositeTicker Model", () => {
 
@@ -36,6 +38,15 @@ describe("CompositeTicker Model", () => {
       const best_ticker = ticker.get_best_ticker(1, 6e5, 5) // ten minute range
       expect(best_ticker).to.be.instanceof(AdaptiveTicker)
       expect((best_ticker as AdaptiveTicker).base).to.be.equal(24)
+    })
+
+    it("should raise a clear error if no configured ticker covers the range", () => {
+      const ticker = CompositeTicker.create({
+        tickers: [MonthsTicker.create({months: range(0, 12)})],
+      })
+      // one day is well below the interval of the only configured ticker
+      const one_day = 24*60*60*1000
+      expect(() => ticker.get_ticks_no_defaults(0, one_day, 0, 5, 0)).to.throw(Error, /none of the configured tickers is suitable/)
     })
 
     it("should return the first ticker if start/end are NaNs", () => {
