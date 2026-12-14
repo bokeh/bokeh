@@ -202,6 +202,35 @@ def test_cartopy_polygon_geometries_keep_holes_colors_and_borders() -> None:
     assert list(border.data_source.data[border.glyph.xs][0]) == [x for x, _ in exterior]
 
 
+def test_cartopy_polygon_geometries_group_legend_by_color() -> None:
+    crs = pytest.importorskip("cartopy.crs")
+    feature = pytest.importorskip("cartopy.feature")
+    shapely = pytest.importorskip("shapely.geometry")
+    from bokeh.models import MultiLine
+    from bokeh.plotting._geo_feature import add_polygon_geometries
+
+    projection = crs.PlateCarree()
+    polygons = [shapely.box(x, 0, x + 1, 1) for x in range(3)]
+    features = feature.ShapelyFeature(polygons, projection)
+    plot = figure()
+    add_polygon_geometries(plot, projection, features, color=["red", "blue", "red"],
+                           legend_group="fill_color", draw_polygon_border=True)
+
+    fill, border = plot.renderers
+    assert [item.label for item in plot.legend.items] == [value("blue"), value("red")]
+    assert [item.index for item in plot.legend.items] == [1, 0]
+    assert all(item.renderers == [fill] for item in plot.legend.items)
+    assert isinstance(border.glyph, MultiLine)
+
+
+@pytest.mark.parametrize("name", ["geometry", "missing"])
+def test_geometry_legend_group_rejects_non_attributes(name: str) -> None:
+    plot = figure()
+    source = GeometryDataSource.from_xy([0, 1, 0], [0, 0, 1])
+    with pytest.raises(ValueError, match="Column to be grouped does not exist"):
+        plot.geometry(source=source, legend_group=name)
+
+
 def test_literal_geometry_uses_geometry_source_with_visual_columns() -> None:
     shape = dict(type="Polygon", coordinates=[[[0, 0], [1, 0], [0, 1]]])
     renderer = figure().geometry([shape, shape], fill_color=["red", "blue"], hover_fill_color=["black", "gray"])
