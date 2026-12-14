@@ -70,6 +70,15 @@ describe("SingleIntervalTicker Model", () => {
       expect(major.map((tick) => tick - 1e15)).to.be.equal([0, 0.25, 0.5, 0.75, 1])
     })
 
+    it("should not snap ticks across zero when the bound is a near-zero float artifact", () => {
+      // `start + width` arithmetic can place data_high a few ulps below zero (e.g. -2.8e-17).
+      // The 0 tick must stay at +0, not snap to data_high, to avoid a -0 label.
+      const ticker = SingleIntervalTicker.create({interval: 0.1, num_minor_ticks: 0})
+      const {major} = ticker.get_ticks(-0.7, -2.8e-17, range, NaN)
+      expect(major.includes(0)).to.be.true
+      expect(major.some(t => Object.is(t, -0))).to.be.false
+    })
+
     it("should not add ticks outside of the range", () => {
       const ticker = SingleIntervalTicker.create({interval: 0.1, num_minor_ticks: 0})
       const {major} = ticker.get_ticks(0.05, 0.29, range, NaN)

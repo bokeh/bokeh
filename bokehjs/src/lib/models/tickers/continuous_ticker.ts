@@ -86,9 +86,11 @@ export abstract class ContinuousTicker extends Ticker {
     const clip = (tick: number, spacing: number): number | null => {
       const eps = min(ulps, spacing/4)
       if (abs(tick - data_low) <= eps) {
-        return data_low
+        // Don't snap across zero (e.g. tick=0 snapping to data_low=2.8e-17 would produce -0 for negative ranges)
+        return (tick >= 0) !== (data_low >= 0) ? tick : data_low
       } else if (abs(tick - data_high) <= eps) {
-        return data_high
+        // Don't snap across zero (e.g. tick=0 snapping to data_high=-2.8e-17 would produce -0)
+        return (tick >= 0) !== (data_high >= 0) ? tick : data_high
       } else if (data_low <= tick && tick <= data_high) {
         return tick
       } else {
