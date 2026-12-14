@@ -74,6 +74,7 @@ import {
 import {
   Button,
   CategoricalSlider,
+  TimePicker,
 } from "@bokehjs/models/widgets"
 
 import {version} from "@bokehjs/version"
@@ -2873,6 +2874,55 @@ ${view.host_selector} {
       await view.ready
       expect(gv1.bottom).to.be.equal(new Float64Array([0, 10, 30, 60, 65, 70]))
       expect(gv1.top).to.be.equal(new Float64Array([10, 30, 60, 65, 70, 100]))
+    })
+  })
+
+  describe("in issue #13768", () => {
+    const milliseconds_since_midnight = (hours: number, minutes: number, seconds: number = 0): number => {
+      return ((hours*60 + minutes)*60 + seconds)*1000
+    }
+
+    it("displays serialized times in the browser's local time", async () => {
+      const picker = TimePicker.create({
+        value: milliseconds_since_midnight(12, 59, 31),
+        min_time: milliseconds_since_midnight(9, 0),
+        max_time: milliseconds_since_midnight(17, 0),
+        seconds: true,
+        time_format: "H:i:S",
+      })
+      const {view} = await display(picker, null)
+      const displayed_time = () => view.shadow_el.querySelector<HTMLInputElement>("input[type=text]")?.value
+
+      expect(displayed_time()).to.be.equal("12:59:31")
+      expect(view.picker.config.minTime?.getHours()).to.be.equal(9)
+      expect(view.picker.config.maxTime?.getHours()).to.be.equal(17)
+
+      picker.value = milliseconds_since_midnight(8, 7, 6)
+      picker.min_time = milliseconds_since_midnight(8, 0)
+      picker.max_time = milliseconds_since_midnight(18, 0)
+      await view.ready
+
+      expect(displayed_time()).to.be.equal("08:07:06")
+      expect(view.picker.config.minTime?.getHours()).to.be.equal(8)
+      expect(view.picker.config.maxTime?.getHours()).to.be.equal(18)
+
+      picker.value = null
+      picker.min_time = null
+      picker.max_time = null
+      await view.ready
+
+      expect(displayed_time()).to.be.equal("")
+      expect(view.picker.config.minTime).to.be.undefined
+      expect(view.picker.config.maxTime).to.be.undefined
+
+      picker.value = "10:11:12"
+      picker.min_time = "08:00"
+      picker.max_time = "18:00"
+      await view.ready
+
+      expect(displayed_time()).to.be.equal("10:11:12")
+      expect(view.picker.config.minTime?.getHours()).to.be.equal(8)
+      expect(view.picker.config.maxTime?.getHours()).to.be.equal(18)
     })
   })
 })
