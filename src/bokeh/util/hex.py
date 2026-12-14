@@ -184,6 +184,8 @@ def hexbin(
     individual tiles proportional to some other quantity, consider using
     HoloViews.
 
+    Points where either coordinate is NaN or infinite are ignored.
+
     Args:
         x (array[float]) :
             A NumPy array of x-coordinates for binning
@@ -224,6 +226,10 @@ def hexbin(
         Hex binning only functions on linear scales, i.e. not on log plots.
 
     '''
+    x, y = np.asarray(x), np.asarray(y)
+    finite = np.isfinite(x) & np.isfinite(y)
+    x, y = x[finite], y[finite]
+
     q, r = cartesian_to_axial(x, y, size, orientation, aspect_scale=aspect_scale)
 
     dtype = [("q", q.dtype), ("r", r.dtype)]
