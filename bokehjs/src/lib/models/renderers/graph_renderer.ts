@@ -323,8 +323,11 @@ export class GraphRenderer extends DataRenderer {
       const edge = edge_renderer as GlyphRenderer<MultiLine>
       const start = edge.add_path_marking(ScatterMarking.create({size: 0}), {at: "start", inset: 0})
       start.node_boundary = "start"
-      const end = edge.add_path_marking(NormalHead.create({size: 12, line_color: null,
-                                                           inherit_visuals: ["fill_color", "fill_alpha"]}), {at: "end", inset: 0})
+      const end = edge.add_path_marking(NormalHead.create({
+        size: 12,
+        line_color: null,
+        inherit_visuals: ["fill_color", "fill_alpha"],
+      }), {at: "end", inset: 0})
       end.node_boundary = "end"
     }
   }

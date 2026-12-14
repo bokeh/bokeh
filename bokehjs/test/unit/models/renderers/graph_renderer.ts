@@ -72,15 +72,18 @@ async function create_graph_document(edge_glyph: MultiLine | Segment | Bezier = 
 
 describe("GraphRenderer", () => {
   it("updates boundary lookup after replacing graph records", async () => {
-    const nodes = RecordDataSource.create({records: [
-      {index: "A", size: 20}, {index: "B", size: 30},
-    ]})
+    const nodes = RecordDataSource.create({
+      records: [{index: "A", size: 20}, {index: "B", size: 30}],
+    })
     const edges = RecordDataSource.create({records: [{start: "A", end: "B"}]})
     const graph = GraphRenderer.create({
-      data_source: GraphDataSource.create({nodes, edges}), directed: true,
-      layout_provider: StaticLayoutProvider.create({graph_layout: new Map([
-        ["A", [0, 0]], ["B", [1, 0]], ["C", [1, 0]],
-      ])}),
+      data_source: GraphDataSource.create({nodes, edges}),
+      directed: true,
+      layout_provider: StaticLayoutProvider.create({
+        graph_layout: new Map([
+          ["A", [0, 0]], ["B", [1, 0]], ["C", [1, 0]],
+        ]),
+      }),
     })
     graph.node_renderer.glyph = Scatter.create({size: {field: "size"}, line_color: null})
     const {view} = await display(XYPlot.create({renderers: [graph]}))
@@ -101,8 +104,10 @@ describe("GraphRenderer", () => {
   })
   it("tracks data-unit circle boundaries when the range changes", async () => {
     const source = GraphDataSource.create({nodes: [0, 1], edges: [[0, 1]]})
-    const graph = GraphRenderer.create({data_source: source, directed: true,
-                                        layout_provider: StaticLayoutProvider.create({graph_layout: new Map([[0, [0, 0]], [1, [1, 0]]])}),
+    const graph = GraphRenderer.create({
+      data_source: source,
+      directed: true,
+      layout_provider: StaticLayoutProvider.create({graph_layout: new Map([[0, [0, 0]], [1, [1, 0]]])}),
     })
     graph.node_renderer.glyph = Circle.create({radius: 0.1, line_color: null})
     const x_range = Range1d.create({start: -0.5, end: 1.5})
