@@ -88,6 +88,11 @@ class TestGraphRenderer:
             renderer.add_directed_edges(gap=-1)
         assert renderer.edge_renderer.glyph.path_markings == []
 
+    def test_add_directed_edges_rejects_unsupported_edge_glyph(self) -> None:
+        renderer = bmr.GraphRenderer(edge_renderer=bmr.GlyphRenderer(glyph=Patches(), data_source=ColumnDataSource()))
+        with pytest.raises(ValueError, match="requires MultiLine, Segment or Bezier edges"):
+            renderer.add_directed_edges()
+
     def test_record_backed_directed_constructor(self) -> None:
         source = GraphDataSource(nodes=RecordDataSource(records=[{"index": "a"}, {"index": "b"}]),
                                  edges=RecordDataSource(records=[{"start": "a", "end": "b"}]))
