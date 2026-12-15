@@ -3,7 +3,7 @@ import {tap, mouse_click, mouse_enter, mouse_down} from "#framework/interactive"
 import {expect, expect_not_null} from "#framework/assertions"
 
 import {range} from "@bokehjs/core/util/array"
-import {paint} from "@bokehjs/core/util/defer"
+import {delay, paint} from "@bokehjs/core/util/defer"
 import {color_schemes} from "@bokehjs/core/util/color_scheme"
 import {ButtonType} from "@bokehjs/core/enums"
 import type {ColorScheme} from "@bokehjs/core/enums"
@@ -1025,6 +1025,23 @@ describe("Widgets", () => {
     it("with time in range mode", async () => {
       const selection: Calendar.Attrs["selection"] = [["2024-03-11T09:00:00", "2024-03-15T17:30:00"]]
       await display(Calendar.create({mode: "range", time: true, seconds: true, clock: "12h", selection}), [330, 450])
+    })
+
+    it("with a started range previewed up to the hovered day", async () => {
+      const selection: Calendar.Attrs["selection"] = [["2024-03-04", "2024-03-06"]]
+      const {view} = await display(Calendar.create({mode: "ranges", selection}), [300, 330])
+      const pointer = async (type: string, iso: string) => {
+        const el = view.shadow_el.querySelector(`[data-date="${iso}"]`)!
+        const {left, top, width, height} = el.getBoundingClientRect()
+        const clientX = left + width/2
+        const clientY = top + height/2
+        el.dispatchEvent(new PointerEvent(type, {bubbles: true, composed: true, clientX, clientY, pointerType: "mouse", isPrimary: true, pointerId: 1, buttons: type == "pointerdown" ? 1 : 0}))
+        await paint()
+      }
+      await pointer("pointerdown", "2024-03-13")
+      await pointer("pointerup", "2024-03-13")
+      await delay(300) // past the double tap threshold
+      await pointer("pointermove", "2024-03-20")
     })
 
     it("with disabled=true", async () => {

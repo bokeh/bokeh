@@ -260,6 +260,56 @@ describe("ui/calendar module", () => {
       }
     })
 
+    it("which previews a started range up to the pointed day", async () => {
+      const selection = [d("2024-03-04"), d("2024-03-06"), d("2024-03-13")]
+      const {el, update, dispose} = await mount(CalendarControl, props({mode: "ranges", selection}))
+      const classes = (iso: string) => {
+        const {classList} = day_el(el, iso)
+        return ["bk-selected", "bk-in-range", "bk-preview", "bk-preview-end"].filter((name) => classList.contains(name))
+      }
+      const point = async (iso: string | null) => {
+        const target = iso != null ? day_el(el, iso) : el
+        const {left, top, width, height} = target.getBoundingClientRect()
+        const clientX = iso != null ? left + width/2 : -1
+        const clientY = iso != null ? top + height/2 : -1
+        target.dispatchEvent(new PointerEvent(iso != null ? "pointermove" : "pointerleave", {bubbles: true, clientX, clientY, pointerType: "mouse"}))
+        await paint()
+      }
+      try {
+        // the started range is outlined
+        expect(classes("2024-03-13")).to.be.equal(["bk-selected", "bk-in-range", "bk-preview"])
+        expect(classes("2024-03-04")).to.be.equal(["bk-selected", "bk-in-range"])
+
+        await point("2024-03-16")
+        expect(classes("2024-03-13")).to.be.equal(["bk-selected", "bk-in-range", "bk-preview"])
+        expect(classes("2024-03-14")).to.be.equal(["bk-in-range", "bk-preview"])
+        expect(classes("2024-03-16")).to.be.equal(["bk-in-range", "bk-preview", "bk-preview-end"])
+        expect(classes("2024-03-17")).to.be.equal([])
+
+        // backwards, over a selected range
+        await point("2024-03-05")
+        expect(classes("2024-03-05")).to.be.equal(["bk-in-range"])
+        expect(classes("2024-03-06")).to.be.equal(["bk-selected", "bk-in-range"])
+        expect(classes("2024-03-08")).to.be.equal(["bk-in-range", "bk-preview"])
+
+        await point(null)
+        expect(classes("2024-03-14")).to.be.equal([])
+
+        // with the keyboard, from the focused day (the first selected one)
+        day_el(el, "2024-03-04").dispatchEvent(new KeyboardEvent("keydown", {key: "ArrowDown", bubbles: true}))
+        await paint()
+        expect(classes("2024-03-11")).to.be.equal(["bk-in-range", "bk-preview", "bk-preview-end"])
+        expect(classes("2024-03-12")).to.be.equal(["bk-in-range", "bk-preview"])
+
+        // nothing is previewed without a started range
+        await update(props({mode: "ranges", selection: selection.slice(0, 2)}))
+        await point("2024-03-16")
+        expect(el.querySelectorAll(".bk-preview").length).to.be.equal(0)
+      } finally {
+        dispose()
+      }
+    })
+
     it("which follows selection changed from outside", async () => {
       const {el, update, dispose} = await mount(CalendarControl, props())
       try {
