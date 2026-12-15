@@ -1028,7 +1028,7 @@ describe("Widgets", () => {
     })
 
     it("with disabled=true", async () => {
-      await display(Calendar.create({mode: "range", time: true, selection: [["2024-03-11", "2024-03-15"]], disabled: true}), [300, 400])
+      await display(Calendar.create({mode: "range", time: true, selection: [["2024-03-11", "2024-03-15"]], disabled: true}), [300, 450])
     })
   })
 
