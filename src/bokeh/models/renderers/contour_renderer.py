@@ -25,7 +25,7 @@ from typing import TYPE_CHECKING, Any, Sequence, Unpack, cast
 
 from ...core.property.container import Seq
 from ...core.property.instance import Instance
-from ...core.property.primitive import Number
+from ...core.property.primitive import Float
 from ...core.property.vectorization import Field
 from ...util.polygons import multi_line_geometry, multi_polygon_geometry
 from ..glyphs import Geometry
@@ -69,8 +69,9 @@ class ContourRenderer(DataRenderer):
     Glyph renderer used for filled contour polygons.
     """)
 
-    levels = Seq(Number, default=[], help="""
-    Levels at which the contours are calculated.
+    levels = Seq(Float, default=[], help="""
+    Levels at which the contours are calculated. Infinite endpoints define
+    open-ended filled bands.
     """)
 
     def set_data(self, data: ContourData) -> None:

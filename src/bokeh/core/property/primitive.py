@@ -184,7 +184,7 @@ class Float(PrimitiveProperty[float]):
         super().__init__(default=default, help=help)
 
 class Number(Float):
-    """ Accept finite real numbers, excluding ``NaN`` and infinities. """
+    """ Accept finite real numbers, excluding ``NaN``, infinities, and ``NaT`` durations. """
 
     def validate(self, value: Any, detail: bool = True) -> None:
         super().validate(value, detail)
@@ -193,7 +193,7 @@ class Number(Float):
             finite = -inf < value < inf
         except TypeError:
             # NumPy timedelta64 is a Real subclass but cannot be compared to infinities.
-            finite = True
+            finite = not np.isnat(value) if isinstance(value, np.timedelta64) else True
         if not finite:
             msg = "" if not detail else f"expected a finite real number, got {value!r}"
             raise ValidationError(msg)

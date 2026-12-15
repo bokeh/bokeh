@@ -15,7 +15,10 @@ from __future__ import annotations
 # -----------------------------------------------------------------------------
 from math import inf, nan
 
+import numpy as np
 import pytest
+
+from bokeh.document import Document
 
 from _util_models import check_properties_existence
 
@@ -95,6 +98,22 @@ class Test_ScaledTicker:
     def test_invalid_scale(self, scale: float) -> None:
         with pytest.raises(ValueError):
             bmt.ScaledTicker(scale=scale)
+
+
+class Test_SingleIntervalTicker:
+
+    def test_rejects_nat_interval(self) -> None:
+        with pytest.raises(ValueError, match="finite real number"):
+            bmt.SingleIntervalTicker(interval=np.timedelta64("NaT", "ms"))
+
+    @pytest.mark.parametrize("interval", [np.timedelta64(250, "ms"), 250.0])
+    def test_finite_interval_roundtrip(self, interval: np.timedelta64 | float) -> None:
+        doc = Document()
+        doc.add_root(bmt.SingleIntervalTicker(interval=interval))
+
+        assert doc.to_json().content["roots"][0]["interval"] == 250.0
+        [restored] = Document.from_json(doc.to_json()).roots
+        assert restored.interval == 250.0
 
 
 # -----------------------------------------------------------------------------

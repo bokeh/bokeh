@@ -241,12 +241,12 @@ class Test_Float:
 class Test_Number:
     def test_valid(self) -> None:
         prop = bcpp.Number()
-        for value in (0, 1, 0.0, 1.0, np.float32(1), np.float64(1), 10**400):
+        for value in (0, 1, 0.0, 1.0, np.float32(1), np.float64(1), np.timedelta64(250, "ms"), 10**400):
             assert prop.is_valid(value)
 
     def test_invalid(self) -> None:
         prop = bcpp.Number()
-        for value in (nan, inf, -inf, np.float32(nan), np.float64(inf), None, True, "1"):
+        for value in (nan, inf, -inf, np.float32(nan), np.float64(inf), np.timedelta64("NaT", "ms"), None, True, "1"):
             assert not prop.is_valid(value)
 
     def test_clone(self) -> None:
