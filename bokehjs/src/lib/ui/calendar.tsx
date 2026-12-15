@@ -409,7 +409,6 @@ export class CalendarControl extends Component<CalendarControlProps, CalendarCon
                 const range = range_at(date)
                 const range_start = range != null && is_equal(date, range[0])
                 const range_end = range != null && is_equal(date, range[1])
-                const in_range = range != null && compare(range[0], date) < 0 && compare(date, range[1]) < 0
                 const day_markers = markers(date)
                 const labels = day_markers.map((marker) => marker.label).filter((label) => label != null && label != "")
                 const name = day_name.format(to_date(date))
@@ -421,8 +420,8 @@ export class CalendarControl extends Component<CalendarControlProps, CalendarCon
                       calendar_css.day,
                       !in_month ? calendar_css.other_month : null,
                       is_equal(date, current) ? calendar_css.today : null,
-                      selected && !in_range ? calendar_css.selected : null,
-                      in_range ? calendar_css.in_range : null,
+                      (range != null ? range_start || range_end : selected) ? calendar_css.selected : null,
+                      range != null ? calendar_css.in_range : null,
                       range_start ? calendar_css.range_start : null,
                       range_end ? calendar_css.range_end : null,
                       day_markers.length != 0 ? calendar_css.marked : null,
