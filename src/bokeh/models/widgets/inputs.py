@@ -24,6 +24,7 @@ log = logging.getLogger(__name__)
 
 from math import inf
 
+from ...core.enums import LightDarkControl
 from ...core.has_props import abstract
 from ...core.property.any import AnyRef
 from ...core.property.auto import Auto
@@ -50,6 +51,8 @@ from ...core.property.primitive import (
 from ...core.property.readonly import Readonly
 from ...core.property.required import Required
 from ...core.property_aliases import IconLike
+from ...core.validation import error
+from ...core.validation.errors import LIGHT_DARK_WITHOUT_ICONS_AND_LABELS
 from ...events import ModelEvent
 from ..dom import HTML
 from ..formatters import TickFormatter
@@ -328,18 +331,83 @@ class Switch(ToggleInput):
     Icon to represent widget indeterminate state (``active = None``).
     """)
 
-class LightDark(Switch):
-    """ A switch widget to change between themes (light and dark). """
+class LightDark(Widget):
+    """ A widget to switch between light, dark and system color schemes.
 
-    _active = Override(ToggleInput.active, default=None)
+    The color scheme is stored in the document's configuration (see
+    ``Document.config.color_scheme``), which is the source of truth. This
+    widget displays it and updates it when interacted with. To set the
+    initial color scheme or to react to its changes, use the document's
+    configuration, e.g.:
 
-    _on_icon = Override(Switch.on_icon, default="light_theme")
+    .. code-block:: python
 
-    _off_icon = Override(Switch.off_icon, default="dark_theme")
+        doc.config.color_scheme = "dark"
+        doc.config.on_change("color_scheme", callback)
 
-    _indeterminate_icon = Override(Switch.indeterminate_icon, default="system_theme")
+    """
 
-    _tri_state = Override(ToggleInput.tri_state, default=True)
+    control = Enum(LightDarkControl, default="button_group", help="""
+    The control used to display and change the color scheme.
+
+    Supported controls:
+
+    * ``"button_group"`` - a group of three buttons, one per color scheme, with
+      the current one selected
+    * ``"switch"`` - a switch with three positions
+    * ``"toggle"`` - a single button showing the current color scheme, which
+      advances to the next one when clicked
+    * ``"dropdown"`` - a button showing the current color scheme, which opens
+      a list of color schemes to choose from
+    """)
+
+    show_icons = Either(Bool, Auto, default="auto", help="""
+    Whether to show icons of color schemes.
+
+    If ``"auto"``, then icons are shown by all controls.
+    """)
+
+    show_labels = Either(Bool, Auto, default="auto", help="""
+    Whether to show labels of color schemes.
+
+    If ``"auto"``, then labels are shown only by the ``"dropdown"`` control.
+    Labels are used as accessible names and tooltips when they aren't shown.
+    """)
+
+    light_icon = Nullable(IconLike, default="light_theme", help="""
+    The icon representing the light color scheme.
+    """)
+
+    dark_icon = Nullable(IconLike, default="dark_theme", help="""
+    The icon representing the dark color scheme.
+    """)
+
+    system_icon = Nullable(IconLike, default="system_theme", help="""
+    The icon representing the system color scheme.
+    """)
+
+    light_label = String(default="Light", help="""
+    The label of the light color scheme.
+    """)
+
+    dark_label = String(default="Dark", help="""
+    The label of the dark color scheme.
+    """)
+
+    system_label = String(default="System", help="""
+    The label of the system color scheme.
+    """)
+
+    @error(LIGHT_DARK_WITHOUT_ICONS_AND_LABELS)
+    def _check_icons_and_labels(self) -> str | None:
+        if self.control == "switch":
+            return None
+        # Resolve "auto" the same way as LightDarkView does in bokehjs.
+        show_icons = True if self.show_icons == "auto" else self.show_icons
+        show_labels = self.control == "dropdown" if self.show_labels == "auto" else self.show_labels
+        if not show_icons and not show_labels:
+            return f"{self!s} with control={self.control!r}"
+        return None
 
 class TextLikeInput(InputWidget):
     ''' Base class for text-like input widgets.
