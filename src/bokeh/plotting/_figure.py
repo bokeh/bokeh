@@ -662,12 +662,14 @@ class figure(XYPlot, GlyphAPI):
         return self._line_stack(stackers, "y", **kw)
 
     def graph(self, source: GraphDataSource, *, layout: LayoutProvider | Mapping[Any, Any],
-            edge_gap: float = 0, **kwargs: Any) -> GraphRenderer:
+            edge_gap: float = 0, arrowheads: bool | None = None, **kwargs: Any) -> GraphRenderer:
         ''' Add a graph data source to this plot.
 
-        Directed sources get arrowheads. Edges are trimmed for circular
-        ``Scatter`` and ``Circle`` nodes, including vectorized sizes and
-        data-unit radii. Other node shapes get arrowheads without trimming.
+        Directed sources show arrowheads by default. ``arrowheads=False``
+        hides the generated heads without changing graph topology. Directed
+        edges are trimmed around ``Scatter`` and ``Circle`` nodes, including
+        vectorized sizes and data-unit radii. Built-in noncircular markers use an
+        enclosing circular bound.
 
         Args:
             source (:class:`~bokeh.models.GraphDataSource`) : Node and edge records.
@@ -677,6 +679,8 @@ class figure(XYPlot, GlyphAPI):
 
             edge_gap : Gap in screen pixels for trimmed edge ends.
 
+            arrowheads : Whether to show generated arrowheads on directed edges.
+
             **kwargs: ``node_`` and ``edge_`` glyph properties and graph renderer options.
 
         '''
@@ -684,7 +688,8 @@ class figure(XYPlot, GlyphAPI):
             raise TypeError("source must be a GraphDataSource")
         if "directed" in kwargs:
             raise TypeError("set directed on GraphDataSource, not figure.graph()")
-        graph_renderer = make_graph_renderer(source, layout, edge_gap=edge_gap, **kwargs)
+        graph_renderer = make_graph_renderer(source, layout, edge_gap=edge_gap,
+                                             arrowheads=arrowheads, **kwargs)
         self.renderers.append(graph_renderer)
         return graph_renderer
 

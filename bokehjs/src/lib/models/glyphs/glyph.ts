@@ -16,7 +16,7 @@ import {build_views, remove_views} from "core/build_views"
 import {logger} from "core/logging"
 import type {Arrayable, Rect, FloatArray} from "core/types"
 import {ScreenArray, Indices} from "core/types"
-import {isArrayable, isString} from "core/util/types"
+import {isArrayable, isFunction, isString} from "core/util/types"
 import {RaggedArray} from "core/util/ragged_array"
 import {every} from "core/util/array"
 import {inplace, project_xy} from "core/util/projections"
@@ -108,7 +108,7 @@ export abstract class GlyphView extends DOMComponentView {
     await build_views(this.path_markings, models, {parent: this})
   }
 
-  protected _path_marking_insets(i: number, segments?: PathSegment[]): {start: number, end: number} {
+  protected _path_marking_insets(i: number, segments?: PathSegment[], hit_padding: number = 0): {start: number, end: number} {
     let start = 0
     let end = 0
 
@@ -119,6 +119,13 @@ export abstract class GlyphView extends DOMComponentView {
       } else if (path_marking.node == "end") {
         end = max(end, inset)
       }
+    }
+
+    const parent = this.renderer.parent as {graph_edge_insets?: (i: number, segments: PathSegment[], hit_padding: number) => {start: number, end: number}}
+    if (segments != null && isFunction(parent.graph_edge_insets)) {
+      const boundary = parent.graph_edge_insets(i, segments, hit_padding)
+      start = max(start, boundary.start)
+      end = max(end, boundary.end)
     }
 
     return {start, end}

@@ -53,10 +53,11 @@ RENDERER_ARGS = ['name', 'level', 'visible', 'x_range_name', 'y_range_name',
 #-----------------------------------------------------------------------------
 
 def make_graph_renderer(data_source: GraphDataSource, layout: LayoutProvider | Mapping[Any, Any], *,
-                        edge_gap: float = 0, **kwargs: Any) -> GraphRenderer:
+                        edge_gap: float = 0, arrowheads: bool | None = None, **kwargs: Any) -> GraphRenderer:
     layout_provider = layout if isinstance(layout, LayoutProvider) else StaticLayoutProvider(graph_layout=dict(layout))
     graph_kwargs = get_graph_kwargs(data_source, **kwargs)
-    return GraphRenderer(layout_provider=layout_provider, edge_gap=edge_gap, **graph_kwargs)
+    return GraphRenderer(layout_provider=layout_provider, edge_gap=edge_gap,
+                         arrowheads=data_source.directed if arrowheads is None else arrowheads, **graph_kwargs)
 
 def get_graph_kwargs(data_source: GraphDataSource, **kwargs: Any) -> dict[str, Any]:
     node_source = data_source.nodes

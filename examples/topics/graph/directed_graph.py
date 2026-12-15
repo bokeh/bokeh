@@ -10,8 +10,11 @@
 '''
 from bokeh.layouts import column
 from bokeh.models import (
+    ColumnDataSource,
     CustomJS,
     Div,
+    GlyphRenderer,
+    GraphDataSource,
     GraphRenderer,
     LabelSet,
     MultiLine,
@@ -41,28 +44,25 @@ for start, end, bend in zip(starts, ends, [0.15, -0.15, 0.15, -0.15, 0.15, -0.15
     xs.append([(1-t)**2*x0 + 2*(1-t)*t*cx + t**2*x1 for t in steps])
     ys.append([(1-t)**2*y0 + 2*(1-t)*t*cy + t**2*y1 for t in steps])
 
-graph = GraphRenderer(layout_provider=StaticLayoutProvider(graph_layout=positions))
-nodes = graph.node_renderer.data_source
-nodes.name = "directed-nodes"
-nodes.data = dict(
+nodes = ColumnDataSource(name="directed-nodes", data=dict(
     index=list(positions), label=["Input", "A", "B", "C", "D", "Output"],
     x=[xy[0] for xy in positions.values()], y=[xy[1] for xy in positions.values()],
     base_size=base_size, size=base_size,
     color=["#0072B2", "#009E73", "#009E73", "#CC79A7", "#CC79A7", "#0072B2"],
-)
+))
 node_glyph = Scatter(marker="circle", size="size", fill_color="color",
                      line_color="white", line_width=2)
-graph.node_renderer.glyph = node_glyph
-graph.node_renderer.selection_glyph = node_glyph.clone(line_color="#E69F00", line_width=3)
+node_renderer = GlyphRenderer(data_source=nodes, glyph=node_glyph,
+    selection_glyph=node_glyph.clone(line_color="#E69F00", line_width=3))
 
-edges = graph.edge_renderer.data_source
-edges.name = "directed-edges"
-edges.data = dict(start=starts, end=ends, xs=xs, ys=ys)
+edges = ColumnDataSource(name="directed-edges", data=dict(start=starts, end=ends, xs=xs, ys=ys))
 edge_glyph = MultiLine(line_color="#52667a", line_width=2)
-graph.edge_renderer.glyph = edge_glyph
-graph.edge_renderer.selection_glyph = edge_glyph.clone(line_color="#E69F00", line_width=3)
-graph.edge_renderer.nonselection_glyph = edge_glyph.clone(line_alpha=0.25)
-graph.add_directed_edges(gap=2)
+edge_renderer = GlyphRenderer(data_source=edges, glyph=edge_glyph,
+    selection_glyph=edge_glyph.clone(line_color="#E69F00", line_width=3),
+    nonselection_glyph=edge_glyph.clone(line_alpha=0.25))
+graph = GraphRenderer(data_source=GraphDataSource(nodes=nodes, edges=edges, directed=True),
+    node_renderer=node_renderer, edge_renderer=edge_renderer,
+    layout_provider=StaticLayoutProvider(graph_layout=positions), edge_gap=2)
 graph.selection_policy = NodesAndLinkedEdges()
 
 p = figure(width=750, height=500, x_range=(-2.5, 2.7), y_range=(-1.7, 1.7),

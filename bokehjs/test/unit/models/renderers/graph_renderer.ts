@@ -30,7 +30,7 @@ import {restorable} from "#framework/util"
 import {defer} from "@bokehjs/core/util/defer"
 import {logger} from "@bokehjs/core/logging"
 
-const {abs, cos, hypot, PI, sin} = Math
+const {abs, cos, hypot, PI, sin, SQRT2} = Math
 
 type GraphComponents = {
   test_graph: GraphRenderer
@@ -71,14 +71,17 @@ async function create_graph_document(edge_glyph: MultiLine | Segment | Bezier = 
 }
 
 describe("GraphRenderer", () => {
+  it("rejects arrowheads on undirected sources", () => {
+    expect("directed" in GraphRenderer.create().properties).to.be.false
+    expect(() => GraphRenderer.create({data_source: GraphDataSource.create(), arrowheads: true})).to.throw(Error)
+  })
   it("updates boundary lookup after replacing graph records", async () => {
     const nodes = RecordDataSource.create({
       records: [{index: "A", size: 20}, {index: "B", size: 30}],
     })
     const edges = RecordDataSource.create({records: [{start: "A", end: "B"}]})
     const graph = GraphRenderer.create({
-      data_source: GraphDataSource.create({nodes, edges}),
-      directed: true,
+      data_source: GraphDataSource.create({nodes, edges, directed: true}),
       layout_provider: StaticLayoutProvider.create({
         graph_layout: new Map([
           ["A", [0, 0]], ["B", [1, 0]], ["C", [1, 0]],
@@ -103,10 +106,9 @@ describe("GraphRenderer", () => {
     expect(abs(graph_view.node_boundary_inset(0, "end", path()) - 25) < 1e-6).to.be.equal(true)
   })
   it("tracks data-unit circle boundaries when the range changes", async () => {
-    const source = GraphDataSource.create({nodes: [0, 1], edges: [[0, 1]]})
+    const source = GraphDataSource.create({nodes: [0, 1], edges: [[0, 1]], directed: true})
     const graph = GraphRenderer.create({
       data_source: source,
-      directed: true,
       layout_provider: StaticLayoutProvider.create({graph_layout: new Map([[0, [0, 0]], [1, [1, 0]]])}),
     })
     graph.node_renderer.glyph = Circle.create({radius: 0.1, line_color: null})
@@ -136,7 +138,7 @@ describe("GraphRenderer", () => {
     const nodes = ColumnDataSource.create({data: {index: [0, 1], size: [20, 40]}})
     const edges = ColumnDataSource.create({data: {start: [0], end: [1]}})
     const graph = GraphRenderer.create({
-      data_source: GraphDataSource.create({nodes, edges}), layout_provider, directed: true,
+      data_source: GraphDataSource.create({nodes, edges, directed: true}), layout_provider,
     })
     graph.node_renderer.glyph = Scatter.create({size: {field: "size"}, line_color: null})
     const plot = XYPlot.create({renderers: [graph]})
@@ -170,6 +172,57 @@ describe("GraphRenderer", () => {
     nodes.data = {index: [0, 1], size: [sx1 - sx0, sx1 - sx0]}
     await view.ready
     expect(edge_view.hit_test({type: "point", sx: (sx0 + sx1)/2, sy})?.indices).to.be.equal([])
+  })
+  it("keeps generated heads reactive while preserving clipped edge hits", async () => {
+    const source = GraphDataSource.create({nodes: [0, 1], edges: [[0, 1]], directed: true})
+    const graph = GraphRenderer.create({
+      data_source: source,
+      layout_provider: StaticLayoutProvider.create({graph_layout: new Map([[0, [0, 0]], [1, [1, 0]]])}),
+    })
+    graph.node_renderer.glyph = Scatter.create({size: 20, line_color: null})
+    graph.node_renderer.selection_glyph = Scatter.create({size: 60, line_color: null})
+    const {view} = await display(XYPlot.create({renderers: [graph]}))
+    const graph_view = view.owner.get_one(graph)
+    const node = graph_view.node_view.glyph
+    assert(node instanceof ScatterView)
+    const [sx0, sx1] = node.sx
+    const sy = node.sy[0]
+    const segments = [{index: 0, sx0, sy0: sy, sx1, sy1: sy, length: sx1 - sx0, move: true}]
+    const head = [...graph_view.edge_view.glyph.path_markings.values()][0]
+
+    expect(graph.arrowheads).to.be.true
+    expect(head.active).to.be.true
+    expect(abs(graph_view.node_boundary_inset(0, "start", segments) - 30) < 1e-6).to.be.true
+    expect(graph_view.edge_view.glyph.hit_test({type: "point", sx: sx0 + 25, sy})?.indices).to.be.equal([])
+    expect(graph_view.edge_view.glyph.hit_test({type: "point", sx: sx0 + 29, sy})?.indices).to.be.equal([])
+
+    graph.arrowheads = false
+    graph.edge_gap = 5
+    await view.ready
+    expect(head.active).to.be.false
+    expect(graph_view.graph_edge_insets(0, segments).start).to.be.equal(35)
+    expect(graph_view.edge_view.glyph.hit_test({type: "point", sx: sx0 + 25, sy})?.indices).to.be.equal([])
+
+    graph.arrowheads = true
+    await view.ready
+    expect(head.active).to.be.true
+    expect(head.inset_for(0, segments)).to.be.equal(graph_view.node_boundary_inset(0, "end", segments) + 5)
+  })
+  it("clips edges outside noncircular marker bounds", async () => {
+    const graph = GraphRenderer.create({
+      data_source: GraphDataSource.create({nodes: [0, 1], edges: [[0, 1]], directed: true}),
+      layout_provider: StaticLayoutProvider.create({graph_layout: new Map([[0, [0, 0]], [1, [1, 0]]])}),
+    })
+    graph.node_renderer.glyph = Scatter.create({marker: "square", size: 40, line_color: null})
+    const {view} = await display(XYPlot.create({renderers: [graph]}))
+    const graph_view = view.owner.get_one(graph)
+    const node = graph_view.node_view.glyph
+    assert(node instanceof ScatterView)
+    const [sx0, sx1] = node.sx
+    const sy = node.sy[0]
+    const segments = [{index: 0, sx0, sy0: sy, sx1, sy1: sy, length: sx1 - sx0, move: true}]
+    expect(abs(graph_view.node_boundary_inset(0, "start", segments) - 40/SQRT2) < 1e-6).to.be.true
+    expect(graph_view.edge_view.glyph.hit_test({type: "point", sx: sx0 + 15, sy})?.indices).to.be.equal([])
   })
   it("couples renderer sources in a GraphDataSource", () => {
     const node_source = ColumnDataSource.create({data: {index: [0, 1]}})
