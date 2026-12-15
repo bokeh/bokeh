@@ -656,6 +656,7 @@
           glyph: {
             $type: "MultiLine",
             $id: "p1009",
+            hit_dilation: 3,
             path_markings: [],
             name: null,
             user_data: null,

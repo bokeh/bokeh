@@ -8,6 +8,7 @@
 from abc import abstractmethod
 from typing import TypedDict, Unpack
 
+from .._types import NonNegative
 from ..core.has_props import HasProps
 from ..model.model import Model, _ModelInit
 from .graphics import PathPlacement
@@ -85,3 +86,8 @@ class _SupportsPathMarkingInit(TypedDict, total=False):
 
 class SupportsPathMarking(HasProps):
     path_markings: list[PathPlacement] = ...
+
+class SupportsHitDilation(HasProps):
+    hit_dilation: NonNegative[float] = ...
+
+class SupportsStrokeHitDilation(SupportsHitDilation): ...

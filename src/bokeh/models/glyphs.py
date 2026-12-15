@@ -55,7 +55,7 @@ from ..core.property.enum import Enum
 from ..core.property.include import Include
 from ..core.property.instance import Instance, InstanceDefault
 from ..core.property.nullable import Nullable
-from ..core.property.numeric import NonNegative, Size
+from ..core.property.numeric import NonNegative
 from ..core.property.override import Override
 from ..core.property.primitive import (
     Bool,
@@ -91,7 +91,9 @@ from .glyph import (
     HatchGlyph,
     LineGlyph,
     RadialGlyph,
+    SupportsHitDilation,
     SupportsPathMarking,
+    SupportsStrokeHitDilation,
     TextGlyph,
     XYGlyph,
 )
@@ -154,7 +156,7 @@ __all__ = (
 #-----------------------------------------------------------------------------
 
 @abstract
-class Marker(XYGlyph, LineGlyph, FillGlyph, HatchGlyph):
+class Marker(XYGlyph, LineGlyph, FillGlyph, HatchGlyph, SupportsHitDilation):
     ''' Base class for glyphs that are simple markers with line and
     fill properties, located at an (x, y) location with a specified
     size.
@@ -177,13 +179,6 @@ class Marker(XYGlyph, LineGlyph, FillGlyph, HatchGlyph):
 
     y = NumberSpec(default=field("y"), help="""
     The y-axis coordinates for the center of the markers.
-    """)
-
-    hit_dilation = Size(default=1.0, help="""
-    The factor by which to dilate the hit radius
-    which is responsible for defining the range in which a
-    marker responds to interactions with the Hover and Tap
-    tools.
     """)
 
     size = SizeSpec(default=4, help="""
@@ -317,7 +312,7 @@ class Annulus(XYGlyph, LineGlyph, FillGlyph, HatchGlyph):
     The {prop} values for the annuli.
     """)
 
-class Arc(XYGlyph, LineGlyph, SupportsPathMarking):
+class Arc(XYGlyph, LineGlyph, SupportsPathMarking, SupportsStrokeHitDilation):
     ''' Render arcs.
 
     '''
@@ -360,7 +355,7 @@ class Arc(XYGlyph, LineGlyph, SupportsPathMarking):
     The {prop} values for the arcs.
     """)
 
-class Bezier(Glyph, LineGlyph, SupportsPathMarking):
+class Bezier(Glyph, LineGlyph, SupportsPathMarking, SupportsStrokeHitDilation):
     ''' Render Bezier curves.
 
     For more information consult the `Wikipedia article for Bezier curve`_.
@@ -450,7 +445,7 @@ class Block(LRTBGlyph):
     The {prop} values for the blocks.
     """)
 
-class Circle(RadialGlyph, LineGlyph, FillGlyph, HatchGlyph):
+class Circle(RadialGlyph, LineGlyph, FillGlyph, HatchGlyph, SupportsHitDilation):
     ''' Render circle markers. '''
 
     __example__ = "examples/reference/models/Circle.py"
@@ -489,11 +484,6 @@ class Circle(RadialGlyph, LineGlyph, FillGlyph, HatchGlyph):
 
     Setting this dimension to 'max' will calculate the radius on both the x
     and y dimensions and use the maximum of the two, 'min' selects the minimum.
-    """)
-
-    hit_dilation = Size(default=1.0, help="""
-    The factor by which to dilate the hit radius for hover and tap tools.
-    Making this value larger makes the tools "more sensitive".
     """)
 
     line_props = Include(LineProps, help="""
@@ -1007,7 +997,7 @@ class ImageURL(XYGlyph):
     specified URL. Default is zero ms.
     """)
 
-class Line(ConnectedXYGlyph, LineGlyph, SupportsPathMarking):
+class Line(ConnectedXYGlyph, LineGlyph, SupportsPathMarking, SupportsStrokeHitDilation):
     ''' Render a single line.
 
     The ``Line`` glyph is different from most other glyphs in that the vector
@@ -1037,7 +1027,7 @@ class Line(ConnectedXYGlyph, LineGlyph, SupportsPathMarking):
     The {prop} values for the line.
     """)
 
-class MultiLine(Glyph, LineGlyph, SupportsPathMarking):
+class MultiLine(Glyph, LineGlyph, SupportsPathMarking, SupportsStrokeHitDilation):
     ''' Render several lines.
 
     The data for the ``MultiLine`` glyph is different in that the vector of
@@ -1535,7 +1525,7 @@ class Scatter(Marker):
 
     """)
 
-class Segment(Glyph, LineGlyph, SupportsPathMarking):
+class Segment(Glyph, LineGlyph, SupportsPathMarking, SupportsStrokeHitDilation):
     ''' Render segments.
 
     '''
@@ -1564,7 +1554,7 @@ class Segment(Glyph, LineGlyph, SupportsPathMarking):
     The {prop} values for the segments.
     """)
 
-class Step(XYGlyph, LineGlyph):
+class Step(XYGlyph, LineGlyph, SupportsStrokeHitDilation):
     ''' Render step lines.
 
     Step levels can be draw before, after, or centered on each point, according
@@ -1939,7 +1929,7 @@ class Wedge(XYGlyph, LineGlyph, FillGlyph, HatchGlyph):
     The {prop} values for the wedges.
     """)
 
-class HSpan(Glyph, LineGlyph):
+class HSpan(Glyph, LineGlyph, SupportsStrokeHitDilation):
     """ Horizontal lines of infinite width. """
 
     __example__ = "examples/reference/models/HSpan.py"
@@ -1954,7 +1944,7 @@ class HSpan(Glyph, LineGlyph):
     The {prop} values for the spans.
     """)
 
-class VSpan(Glyph, LineGlyph):
+class VSpan(Glyph, LineGlyph, SupportsStrokeHitDilation):
     """ Vertical lines of infinite height. """
 
     __example__ = "examples/reference/models/VSpan.py"

@@ -261,14 +261,14 @@ export function paint_path_markings(ctx: Context2d, path_markings: Iterable<Path
   }
 }
 
-export function hit_path_marking(point: ScreenPoint, path_marking: PathPlacementView, i: number, segments: PathSegment[]): number | null {
+export function hit_path_marking(point: ScreenPoint, path_marking: PathPlacementView, i: number, segments: PathSegment[], hit_dilation: number = 0): number | null {
   if (segments.length == 0) {
     return null
   }
   const length = path_length(segments)
   for (const placement of path_marking.placements(i)) {
     const positioned = position_path_marking(path_marking, i, segments, length, placement)
-    if (marking_hits_point(positioned, i, point)) {
+    if (marking_hits_point(positioned, i, point, hit_dilation)) {
       return positioned.index
     }
   }
@@ -278,12 +278,12 @@ export function hit_path_marking(point: ScreenPoint, path_marking: PathPlacement
 // Hit testing of a marking already positioned on a path, so that glyphs that
 // position markings themselves (e.g. along exact arcs) hit what they paint.
 
-export function marking_hits_point(positioned: PositionedPathMarking, i: number, point: ScreenPoint): boolean {
+export function marking_hits_point(positioned: PositionedPathMarking, i: number, point: ScreenPoint, hit_dilation: number = 0): boolean {
   const dx = point.x - positioned.sx
   const dy = point.y - positioned.sy
   const c = cos(positioned.angle)
   const s = sin(positioned.angle)
-  return positioned.path_marking.marking.contains(c*dx + s*dy, -s*dx + c*dy, i)
+  return positioned.path_marking.marking.contains(c*dx + s*dy, -s*dx + c*dy, i, hit_dilation)
 }
 
 export function marking_hits_span(positioned: PositionedPathMarking, i: number, direction: SpanDirection, value: number): boolean {
@@ -404,9 +404,9 @@ export function path_hits_rect(segments: PathSegment[], rect: RectGeometry): boo
   return false
 }
 
-export function markings_hit_point(markings: PositionedPathMarking[], i: number, point: ScreenPoint): boolean {
+export function markings_hit_point(markings: PositionedPathMarking[], i: number, point: ScreenPoint, hit_dilation: number = 0): boolean {
   for (const positioned of markings) {
-    if (marking_hits_point(positioned, i, point)) {
+    if (marking_hits_point(positioned, i, point, hit_dilation)) {
       return true
     }
   }
