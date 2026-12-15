@@ -1,11 +1,12 @@
 import {Marker, MarkerView} from "./marker"
 import {custom_marker_defs} from "./base_scatter"
-import type {CustomMarkerDefs as BaseCustomMarkerDefs} from "./base_scatter"
+import type {CustomMarkerArgs, CustomMarkerDefs as BaseCustomMarkerDefs} from "./base_scatter"
 import type * as p from "core/properties"
 
-export type CustomMarkerDefs = BaseCustomMarkerDefs<Scatter>
+export type {CustomMarkerArgs} from "./base_scatter"
+export type CustomMarkerDefs<Obj = Scatter, Args = CustomMarkerArgs> = BaseCustomMarkerDefs<Obj, Args>
 export const CustomMarkerDefs = custom_marker_defs<Scatter>()
-export {compile_custom_marker_defs} from "./base_scatter"
+export {compile_custom_marker_defs, custom_marker_defs} from "./base_scatter"
 
 export interface ScatterView extends Scatter.Data {}
 

@@ -1,5 +1,6 @@
 import type {Constructor} from "core/class"
-import {Glyph, SupportsHitDilation} from "./glyph"
+import type {Glyph} from "./glyph"
+import {SupportsHitDilation} from "./glyph"
 import type {PositionedGlyphView} from "./positioned_glyph"
 import type {PositionedGlyphData} from "./positioned_glyph"
 import type {PointGeometry, RectGeometry, PolyGeometry} from "core/geometry"

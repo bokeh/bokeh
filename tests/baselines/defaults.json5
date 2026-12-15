@@ -3392,8 +3392,8 @@
       "LineGlyph",
       "FillGlyph",
       "HatchGlyph",
+      "SupportsHitDilation",
     ],
-    hit_dilation: 1.0,
     size: {
       type: "value",
       value: 4,

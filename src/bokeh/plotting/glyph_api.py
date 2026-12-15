@@ -133,7 +133,7 @@ def resolve_marker_shortcut(kwargs: dict[str, Any]) -> None:
 
 
 def _prepare_geometry(kwargs: dict[str, Any]) -> IndexedDataSource | None:
-    _resolve_marker_shortcut(kwargs)
+    resolve_marker_shortcut(kwargs)
     source = kwargs.get("source")
     if source is not None and hasattr(type(source), "__geo_interface__"):
         source = kwargs["source"] = GeometryDataSource(source)
