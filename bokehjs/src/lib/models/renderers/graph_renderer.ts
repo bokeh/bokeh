@@ -259,6 +259,8 @@ export class GraphRendererView extends DataRendererView {
   }
 
   protected _paint(ctx: Context2d): void {
+    // Edge endpoints depend on mapped node bounds, while edges paint before nodes.
+    this.node_view.map_data()
     this.edge_view.paint(ctx)
     this.node_view.paint(ctx)
   }

@@ -5,8 +5,7 @@ import {expect} from "#framework/assertions"
 import {display, fig} from "#framework/layouts"
 
 import {ColumnDataSource} from "@bokehjs/models/sources/column_data_source"
-import type {GraphRendererView} from "@bokehjs/models/renderers/graph_renderer"
-import {GraphRenderer} from "@bokehjs/models/renderers/graph_renderer"
+import {GraphRenderer, GraphRendererView} from "@bokehjs/models/renderers/graph_renderer"
 import {GraphDataSource} from "@bokehjs/models/sources/graph_data_source"
 import {RecordDataSource} from "@bokehjs/models/sources/record_data_source"
 import {GlyphRenderer} from "@bokehjs/models/renderers/glyph_renderer"
@@ -19,6 +18,7 @@ import {Bezier} from "@bokehjs/models/glyphs/bezier"
 import {Scatter, MultiLine, Circle} from "@bokehjs/models/glyphs"
 import {ScatterView} from "@bokehjs/models/glyphs/scatter"
 import {CircleView} from "@bokehjs/models/glyphs/circle"
+import {NormalHeadView} from "@bokehjs/models/annotations/arrow_head"
 import {Range1d} from "@bokehjs/models/ranges/range1d"
 import {XYPlot} from "@bokehjs/models/plots"
 import {Document} from "@bokehjs/document"
@@ -174,6 +174,8 @@ describe("GraphRenderer", () => {
     expect(edge_view.hit_test({type: "point", sx: (sx0 + sx1)/2, sy})?.indices).to.be.equal([])
   })
   it("keeps generated heads reactive while preserving clipped edge hits", async () => {
+    using paint_head = restorable(sinon.spy(NormalHeadView.prototype, "paint"))
+    using boundary = restorable(sinon.spy(GraphRendererView.prototype, "node_boundary_inset"))
     const source = GraphDataSource.create({nodes: [0, 1], edges: [[0, 1]], directed: true})
     const graph = GraphRenderer.create({
       data_source: source,
@@ -182,6 +184,11 @@ describe("GraphRenderer", () => {
     graph.node_renderer.glyph = Scatter.create({size: 20, line_color: null})
     graph.node_renderer.selection_glyph = Scatter.create({size: 60, line_color: null})
     const {view} = await display(XYPlot.create({renderers: [graph]}))
+    expect(paint_head.callCount > 0).to.be.true
+    expect(boundary.returnValues.some((value) => value > 0)).to.be.true
+    const first_head = paint_head.thisValues[0] as NormalHeadView
+    expect(first_head.visuals.fill.doit).to.be.true
+    expect(first_head.size.get(0)).to.be.equal(12)
     const graph_view = view.owner.get_one(graph)
     const node = graph_view.node_view.glyph
     assert(node instanceof ScatterView)
