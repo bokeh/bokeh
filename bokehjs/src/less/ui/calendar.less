@@ -110,6 +110,7 @@
   // a range's band and a selected day's fill are drawn under the day's number
   --range-color: color-mix(in srgb, var(--primary-color) 25%, transparent);
   --selected-color: var(--primary-color);
+  --preview-color: color-mix(in srgb, var(--primary-color) 10%, transparent);
 
   position: relative;
   isolation: isolate;
@@ -165,6 +166,31 @@
     right: 2px;
     border-top-right-radius: var(--border-radius);
     border-bottom-right-radius: var(--border-radius);
+  }
+
+  // A started range (its first day) and, while pointing at another day, the
+  // range it would become, are outlined with dashes, because they aren't
+  // selected yet.
+  &.bk-preview::before {
+    border: 1px dashed var(--selected-color);
+    border-left-width: 0;
+    border-right-width: 0;
+    background-color: var(--preview-color);
+  }
+
+  &.bk-preview.bk-range-start::before, .bk-week > &.bk-preview:first-of-type::before {
+    border-left-width: 1px;
+  }
+
+  &.bk-preview.bk-range-end::before, .bk-week > &.bk-preview:last-of-type::before {
+    border-right-width: 1px;
+  }
+
+  // The day a started range would end on.
+  &.bk-preview-end::after {
+    inset: 4px;
+    border: 2px solid var(--selected-color);
+    border-radius: var(--border-radius);
   }
 
   // Selected days and ends of ranges.
