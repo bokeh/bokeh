@@ -146,6 +146,8 @@ class GraphRenderer(DataRenderer):
             raise ValueError("gap must be nonnegative")
 
         edge = self.edge_renderer
+        if not isinstance(edge.glyph, (MultiLine, Segment, Bezier)):
+            raise ValueError("add_directed_edges() requires MultiLine, Segment or Bezier edges")
         if any(marking.node_boundary != "none" for marking in edge.glyph.path_markings):
             raise ValueError("directed edge markings are already configured")
         start = edge.add_path_marking(ScatterMarking(size=0), at="start", inset=gap)
