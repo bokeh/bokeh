@@ -2877,7 +2877,7 @@ ${view.host_selector} {
   })
 
   describe("in issue #15990", () => {
-    it("doesn't allow WebGL to paint Rect glyphs with zero width or zero height", async () => {
+    it("does allow WebGL to paint Rect glyphs with zero width or zero height", async () => {
       const p = fig([200, 200], {
         output_backend: "webgl", x_range: [0, 10], y_range: [0, 10],
         x_axis_type: null, y_axis_type: null, min_border: 0, outline_line_color: null,
