@@ -5,7 +5,7 @@
 # The full license is in the file LICENSE.txt, distributed with this software.
 #-----------------------------------------------------------------------------
 
-from typing import Any, Unpack
+from typing import Unpack
 
 from ..._specs import VectorLike
 from ..glyph import XYGlyph
@@ -28,8 +28,7 @@ class _GraphRendererInit(_DataRendererInit, total=False):
     edge_renderer: GlyphRenderer[MultiLine | Patches | Segment | Bezier]
     selection_policy: GraphHitTestPolicy
     inspection_policy: GraphHitTestPolicy
-    directed: bool
-    node_size: Any
+    arrowheads: bool
     edge_gap: float
 
 class GraphRenderer(DataRenderer):
@@ -47,4 +46,4 @@ class GraphRenderer(DataRenderer):
     edge_renderer: GlyphRenderer[MultiLine | Patches | Segment | Bezier] = ...
     selection_policy: GraphHitTestPolicy = ...
     inspection_policy: GraphHitTestPolicy = ...
-    directed: bool = ...
+    arrowheads: bool = ...

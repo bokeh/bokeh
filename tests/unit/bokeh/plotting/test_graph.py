@@ -60,16 +60,21 @@ def test_from_networkx_infers_directed_edges(nx) -> None:
     undirected = bpg.from_networkx(nx.Graph([("a", "b")]), positions)
 
     assert directed.node_renderer.glyph.size == 32
-    assert [marking.node_boundary for marking in directed.edge_renderer.glyph.path_markings] == ["start", "end"]
-    assert [marking.inset for marking in directed.edge_renderer.glyph.path_markings] == [2, 2]
+    assert [marking.node_boundary for marking in directed.edge_renderer.glyph.path_markings] == ["end"]
+    assert directed.edge_gap == 2
     assert undirected.edge_renderer.glyph.path_markings == []
 
 def test_from_networkx_direction_override(nx) -> None:
     positions = {"a": (0, 0), "b": (1, 0)}
     graph = bpg.from_networkx(nx.DiGraph([("a", "b")]), positions, directed=False)
     assert graph.edge_renderer.glyph.path_markings == []
+    without_heads = bpg.from_networkx(nx.DiGraph([("a", "b")]), positions, arrowheads=False)
+    assert without_heads.data_source.directed is True
+    assert without_heads.arrowheads is False
     with pytest.raises(ValueError, match="directed=True cannot be specified"):
         bpg.from_networkx(nx.Graph([("a", "b")]), positions, directed=True)
+    with pytest.raises(ValueError, match="arrowheads require a directed graph source"):
+        bpg.from_networkx(nx.Graph([("a", "b")]), positions, arrowheads=True)
 
 def test_from_networkx_node_size_field(nx) -> None:
     network = nx.DiGraph()
@@ -94,6 +99,18 @@ def test_from_networkx_accepts_graph_styles_and_layout_options(nx) -> None:
     assert graph.node_renderer.selection_glyph.fill_color == "orange"
     assert "line_color" not in graph.node_renderer.glyph._property_values
     assert_allclose(graph.layout_provider.graph_layout["a"], np.array([2.0, 0.0]), atol=1e-7)
+
+
+def test_from_networkx_forwards_named_layout_parameters(nx) -> None:
+    received = {}
+
+    def layout(graph, *, node_mass=None, node_size=None):
+        received.update(node_mass=node_mass, node_size=node_size)
+        return {node: (index, 0) for index, node in enumerate(graph)}
+
+    bpg.from_networkx(nx.Graph([("a", "b")]), layout,
+                     node_mass={"a": 2, "b": 3}, node_size=16)
+    assert received == {"node_mass": {"a": 2, "b": 3}, "node_size": 16}
 
 
 def test_from_networkx_with_scalar_attributes(nx) -> None:

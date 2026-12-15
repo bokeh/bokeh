@@ -121,15 +121,16 @@ class Test_figure:
         assert p.renderers == [graph]
         assert graph.data_source is source
         assert source.directed is True
-        assert graph.directed is True
+        assert graph.arrowheads is True
         assert graph.node_renderer.glyph.size == "size"
         assert graph.edge_renderer.glyph.line_color == "navy"
-        assert [marking.inset for marking in graph.edge_renderer.glyph.path_markings] == [2, 2]
+        assert graph.edge_gap == 2
 
         undirected = p.graph(GraphDataSource.from_networkx(nx.Graph([("a", "b")])), layout=positions)
-        assert undirected.directed is False
+        assert undirected.arrowheads is False
         assert undirected in p.renderers
-        assert p.graph(GraphDataSource.from_networkx(network, directed=False), layout=positions).directed is False
+        assert p.graph(GraphDataSource.from_networkx(network, directed=False), layout=positions).arrowheads is False
+        assert p.graph(source, layout=positions, arrowheads=False).arrowheads is False
 
     def test_networkx_graph_layout_is_computed_separately(self, nx) -> None:
         p = bpf.figure()
@@ -151,16 +152,16 @@ class Test_figure:
                         layout=StaticLayoutProvider(graph_layout={"a": (0, 0), "b": (1, 0)}),
                         node_size=32, edge_gap=2)
         assert graph in p.renderers
-        assert [marking.node_boundary for marking in graph.edge_renderer.glyph.path_markings] == ["start", "end"]
-        assert [marking.inset for marking in graph.edge_renderer.glyph.path_markings] == [2, 2]
+        assert [marking.node_boundary for marking in graph.edge_renderer.glyph.path_markings] == ["end"]
+        assert graph.edge_gap == 2
 
-    def test_directed_graph_with_non_circular_nodes_is_untrimmed(self) -> None:
+    def test_directed_graph_with_non_circular_nodes_has_arrowheads(self) -> None:
         p = bpf.figure()
         graph = p.graph(GraphDataSource.from_records(["a", "b"], [("a", "b")], directed=True),
                         layout=StaticLayoutProvider(graph_layout={"a": (0, 0), "b": (1, 0)}),
                         node_marker="square", node_size=32)
         markings = graph.edge_renderer.glyph.path_markings
-        assert [marking.node_boundary for marking in markings] == ["start", "end"]
+        assert [marking.node_boundary for marking in markings] == ["end"]
 
     def test_directed_graph_with_node_size_field(self) -> None:
         p = bpf.figure()
@@ -169,7 +170,7 @@ class Test_figure:
                         layout=StaticLayoutProvider(graph_layout={"a": (0, 0), "b": (1, 0)}),
                         node_size="size")
         assert graph.node_renderer.glyph.size == "size"
-        assert graph.directed is True
+        assert graph.arrowheads is True
 
     def test_graph_preserves_model_visual_defaults(self) -> None:
         p = bpf.figure()

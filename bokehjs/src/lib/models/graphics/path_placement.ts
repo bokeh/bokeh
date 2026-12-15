@@ -15,6 +15,13 @@ import type {PathSegment} from "../glyphs/marked_path"
 
 const {max, PI} = Math
 
+type GraphPathGeometry = {
+  graph_arrowheads?: () => boolean
+  graph_edge_gap?: () => number
+  node_boundary_inset?: (i: number, endpoint: "start" | "end", segments: PathSegment[]) => number
+  node_boundaries_overlap?: (i: number, segments: PathSegment[], gap: number) => boolean
+}
+
 export class PathPlacementView extends View {
   declare model: PathPlacement
   visuals: visuals.Visuals
@@ -25,6 +32,10 @@ export class PathPlacementView extends View {
   inset: p.Uniform<number>
   angle: p.Uniform<number>
   private positions: p.Uniform<PathNode | Arrayable<number>>
+
+  private get graph(): GraphPathGeometry {
+    return this.parent.renderer.parent as unknown as GraphPathGeometry
+  }
 
   resolve_angle(i: number, automatic: number, tangent: number): number {
     const offset = this.angle.get(i)
@@ -43,22 +54,24 @@ export class PathPlacementView extends View {
    * because the marking's rear extent may point away from the shaft.
    */
   inset_for(i: number, segments?: PathSegment[]): number {
-    const inset = this.inset.get(i)
+    if (!this.active) {
+      return 0
+    }
+    const inset = this.model.graph_arrowhead ? this.graph.graph_edge_gap?.() ?? this.inset.get(i) : this.inset.get(i)
     const {node_boundary} = this.model
     if (node_boundary == "none" || segments == null) {
       return inset
     }
-    const graph = this.parent.renderer.parent as unknown as {
-      node_boundary_inset?: (i: number, endpoint: "start" | "end", segments: PathSegment[]) => number
-      node_boundaries_overlap?: (i: number, segments: PathSegment[], gap: number) => boolean
-    }
-    if (graph.node_boundaries_overlap?.(i, segments, inset) == true) {
+    if (this.graph.node_boundaries_overlap?.(i, segments, inset) == true) {
       return Infinity
     }
-    return inset + (graph.node_boundary_inset?.(i, node_boundary, segments) ?? 0)
+    return inset + (this.graph.node_boundary_inset?.(i, node_boundary, segments) ?? 0)
   }
 
   shaft_inset(i: number, segments?: PathSegment[]): number {
+    if (!this.active) {
+      return 0
+    }
     return this.model.angle_reference == "auto" && this.angle.get(i) == 0
       ? max(0, this.inset_for(i, segments) + this.marking.line_extent(i))
       : 0
@@ -69,7 +82,17 @@ export class PathPlacementView extends View {
     return "value" in spec && isString(spec.value) ? spec.value : null
   }
 
+  get active(): boolean {
+    if (!this.model.graph_arrowhead) {
+      return true
+    }
+    return this.graph.graph_arrowheads?.() ?? true
+  }
+
   placements(i: number): (PathNode | number)[] {
+    if (!this.active) {
+      return []
+    }
     const positions = this.positions.get(i)
     if (this.node != null) {
       return [this.node]
@@ -170,6 +193,7 @@ export namespace PathPlacement {
     positions: PositionsSpec
     inset: p.NumberSpec
     node_boundary: p.Property<"none" | "start" | "end">
+    graph_arrowhead: p.Property<boolean>
   }
 }
 export interface PathPlacement extends PathPlacement.Attrs {}
@@ -178,13 +202,14 @@ export class PathPlacement extends Model {
   declare __view_type__: PathPlacementView
   static {
     this.prototype.default_view = PathPlacementView
-    this.define<PathPlacement.Props>(({Enum, Ref}) => ({
+    this.define<PathPlacement.Props>(({Bool, Enum, Ref}) => ({
       angle: [p.AngleSpec, 0],
       angle_reference: [AngleReference, "auto"],
       marking: [Ref(Marking)],
       positions: [PositionsSpec, [0.5]],
       inset: [p.NumberSpec, 0],
       node_boundary: [Enum("none", "start", "end"), "none"],
+      graph_arrowhead: [Bool, false],
     }))
   }
 }

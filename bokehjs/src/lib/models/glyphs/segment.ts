@@ -120,7 +120,7 @@ export class SegmentView extends GlyphView {
     }
   }
 
-  protected _visible_segment(i: number): [{x: number, y: number}, {x: number, y: number}] {
+  protected _visible_segment(i: number, hit_padding: number = 0): [{x: number, y: number}, {x: number, y: number}] {
     const sx0 = this.sx0[i]
     const sy0 = this.sy0[i]
     const sx1 = this.sx1[i]
@@ -128,7 +128,7 @@ export class SegmentView extends GlyphView {
     const length = hypot(sx1 - sx0, sy1 - sy0)
     const ux = length == 0 ? 0 : (sx1 - sx0)/length
     const uy = length == 0 ? 0 : (sy1 - sy0)/length
-    const {start, end} = this._path_marking_insets(i, path_segments([sx0, sx1], [sy0, sy1]))
+    const {start, end} = this._path_marking_insets(i, path_segments([sx0, sx1], [sy0, sy1]), hit_padding)
     const line_start = min(start, length)
     const line_end = max(line_start, length - min(end, length))
     return [
@@ -175,8 +175,9 @@ export class SegmentView extends GlyphView {
     const indices = []
 
     for (const i of candidates) {
-      const threshold2 = path_hit_threshold(this.line_width.get(i), hit_dilation)**2
-      const [p0, p1] = this._visible_segment(i)
+      const threshold = path_hit_threshold(this.line_width.get(i), hit_dilation)
+      const threshold2 = threshold**2
+      const [p0, p1] = this._visible_segment(i, threshold)
       const dist2 = hittest.dist_to_segment_squared(point, p0, p1)
       if (dist2 < threshold2 || this._hit_path_marking(point, i)) {
         indices.push(i)

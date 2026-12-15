@@ -100,8 +100,8 @@ export class BezierView extends GlyphView {
     const hit_dilation = this.model.hit_dilation
     for (let i = 0; i < this.data_size; i++) {
       const segments = this.screen_path(i)
-      const {start, end} = this._path_marking_insets(i, segments)
       const threshold = path_hit_threshold(this.line_width.get(i), hit_dilation)
+      const {start, end} = this._path_marking_insets(i, segments, threshold)
       const shaft = trim_path(segments, start, end).some(segment => dist_to_segment(point,
         {x: segment.sx0, y: segment.sy0}, {x: segment.sx1, y: segment.sy1}) < threshold)
       const marking = [...this.path_markings.values()].some(path_marking => hit_path_marking(point, path_marking, i, segments, hit_dilation) != null)

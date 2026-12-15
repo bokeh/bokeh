@@ -90,16 +90,19 @@ Construct a :class:`~bokeh.models.GraphDataSource` with ``from_networkx()``
 or ``from_records()``, then pass it to ``figure.graph()``. The returned
 renderer is already attached to the plot. Direction is inferred when the source
 is constructed from NetworkX. For records, set ``directed=True`` on the source.
-Directed edges get arrowheads and are trimmed at the boundaries
-of circular ``Scatter`` or ``Circle`` nodes. This includes node sizes supplied
+Directed edges get arrowheads by default and are trimmed at the boundaries
+of ``Scatter`` or ``Circle`` nodes. Built-in noncircular markers use an enclosing
+circular bound so their shafts stop outside the node. This includes sizes supplied
 from source fields and ``Circle`` radii in data units. Trimming is resolved in
 screen space as the graph is drawn, so size changes and zoom do not require
 updates to the edge source.
 
 Use ``node_`` and ``edge_`` keyword arguments to style glyphs. Compute layouts
 separately, then pass positions or a layout provider as ``layout``. A NetworkX
-``DiGraph`` may be rendered without direction by passing ``directed=False`` to
-``from_networkx()``. A regular NetworkX ``Graph`` is always undirected.
+``DiGraph`` may be rendered without generated arrowheads by passing
+``arrowheads=False`` to ``figure.graph()``. This preserves directed topology
+and edge clipping. Pass ``directed=False`` to ``GraphDataSource.from_networkx()``
+to treat a ``DiGraph`` as undirected. A regular NetworkX ``Graph`` is always undirected.
 ``from_networkx()`` remains available when you need a renderer without
 attaching it to a plot.
 
@@ -116,8 +119,8 @@ For node and edge records:
     graph = p.graph(source, layout=positions, node_size="size")
 
 The default arrowhead inherits the active edge line color and alpha, including
-selection and hover states. Noncircular node glyphs still get arrowheads, but
-their edges are not trimmed. For custom arrowheads or node shapes, use
+selection and hover states. Set ``graph.arrowheads`` to show or hide the
+generated heads at runtime. For custom arrowheads or node shapes, use
 :meth:`~bokeh.models.GlyphRenderer.add_path_marking` with explicit insets.
 
 This example changes node sizes with a client-side callback. The arrow tips

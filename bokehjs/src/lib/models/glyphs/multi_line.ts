@@ -101,7 +101,7 @@ export class MultiLineView extends GlyphView {
       const threshold = min(shortest, path_hit_threshold(this.line_width.get(i), hit_dilation))
       const segments = this.screen_path(i)
       const hit = hit_line_path(point, i, segments, threshold, hit_dilation,
-        this.path_markings.values(), this._path_marking_insets(i, segments))
+        this.path_markings.values(), this._path_marking_insets(i, segments, threshold))
       if (hit != null) {
         shortest = hit.distance
         hits.set(i, [hit.index])
