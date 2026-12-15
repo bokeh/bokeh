@@ -58,6 +58,7 @@ describe("default model resolver", () => {
       "ByClass",
       "ByID",
       "ByXPath",
+      "Calendar",
       "Canvas",
       "CanvasTexture",
       "CartesianFrame",

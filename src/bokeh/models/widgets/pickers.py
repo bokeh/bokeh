@@ -4,7 +4,7 @@
 #
 # The full license is in the file LICENSE.txt, distributed with this software.
 #-----------------------------------------------------------------------------
-""" Various kinds of date, time and date/time picker widgets.
+""" Various kinds of date, time and date/time picker widgets, and a calendar.
 
 """
 
@@ -22,6 +22,9 @@ log = logging.getLogger(__name__)
 # Imports
 #-----------------------------------------------------------------------------
 
+import datetime as dt
+from typing import Any
+
 from ...core.enums import CalendarPosition, DayOfWeek
 from ...core.has_props import HasProps, abstract
 from ...core.property.color import Color
@@ -34,14 +37,21 @@ from ...core.property.nullable import Nullable
 from ...core.property.numeric import Positive
 from ...core.property.override import Override
 from ...core.property.primitive import Bool, Int, String
+from ...core.validation import error
+from ...core.validation.errors import (
+    CALENDAR_INVALID_MONTH,
+    CALENDAR_SELECTION_MISMATCH,
+)
 from ...model import Model
 from .inputs import InputWidget
+from .widget import Widget
 
 #-----------------------------------------------------------------------------
 # Globals and constants
 #-----------------------------------------------------------------------------
 
 __all__ = (
+    "Calendar",
     "DateMarker",
     "DatePicker",
     "DateRangePicker",
@@ -151,8 +161,8 @@ class DateMarker(Model):
     """)
 
 @abstract
-class DateCommon(HasProps):
-    """ Common properties for date-like picker widgets. """
+class CalendarCommon(HasProps):
+    """ Common properties of widgets showing a calendar. """
 
     disabled_dates = Nullable(List(Either(Date, Tuple(Date, Date))), default=None, help="""
     A list of dates of ``(start, end)`` date ranges to make unavailable for
@@ -185,6 +195,10 @@ class DateCommon(HasProps):
     is the week with the year's first Thursday. If weeks don't start on
     Monday, a week is numbered by its Thursday.
     """)
+
+@abstract
+class DateCommon(CalendarCommon):
+    """ Common properties for date-like picker widgets. """
 
     date_format = String(default="Y-m-d", help="""
     Formatting specification for the display of the picked date.
@@ -294,6 +308,85 @@ class MultipleDatetimePicker(BaseDatetimePicker):
     The separator between displayed dates and times.
     """)
 
+class Calendar(Widget, CalendarCommon, TimeCommon):
+    """ A calendar for selecting days, multiple days, a range of days or multiple
+    ranges of days, optionally with times.
+
+    Unlike date pickers, a calendar is always shown and isn't an input widget,
+    i.e. it doesn't have a text input. Clicks on days, including days that can't
+    be selected, are announced with :class:`~bokeh.events.DayClick` events.
+
+    """
+
+    # explicit __init__ to support Init signatures
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+
+    mode = Enum("single", "multiple", "range", "ranges", default="single", help="""
+    How days are selected:
+
+    * ``"single"``: a single day,
+    * ``"multiple"``: any number of days, where clicking a day toggles it,
+    * ``"range"``: a range of days, picked by clicking both of its ends or by
+      dragging from one end to the other,
+    * ``"ranges"``: any number of ranges, picked like in ``"range"`` mode, where
+      overlapping ranges are merged and clicking a day within a range removes it.
+    """)
+
+    selection = List(Either(Datetime, Tuple(Datetime, Datetime)), default=[], help="""
+    Selected days or ranges of days, depending on ``mode``.
+
+    Items are days in ``"single"`` and ``"multiple"`` modes, and ``(start, end)``
+    ranges in ``"range"`` and ``"ranges"`` modes, where a day is equivalent to
+    a single day range. With ``time`` enabled, items are dates with times, e.g.
+    ``"2024-03-15T09:30:00"``, otherwise just dates, e.g. ``"2024-03-15"``.
+    """)
+
+    month = Nullable(Tuple(Int, Int), default=None, help="""
+    The shown month as a ``(year, month)`` pair, where months are numbered from 1.
+
+    The calendar shows this month initially (by default the month of the first
+    selected day, or the current month) and updates it when the user navigates
+    to another month. Setting this property navigates the calendar.
+    """)
+
+    time = Bool(default=False, help="""
+    Whether to show editors of times of selected days.
+
+    The editors edit times of the most recently picked day or range (``From``
+    and ``To`` times for ranges), or of the next picked one.
+    """)
+
+    min_date = Nullable(Date, default=None, help="""
+    Optional earliest allowable date.
+    """)
+
+    max_date = Nullable(Date, default=None, help="""
+    Optional latest allowable date.
+    """)
+
+    @error(CALENDAR_SELECTION_MISMATCH)
+    def _check_selection(self) -> str | None:
+        is_range = [isinstance(item, tuple) for item in self.selection]
+        if self.mode in ("single", "multiple") and any(is_range):
+            return f"{self!s} with mode={self.mode!r} can only select days, not ranges"
+        if self.mode in ("single", "range") and len(self.selection) > 1:
+            return f"{self!s} with mode={self.mode!r} can select at most one item, got {len(self.selection)}"
+        for item in self.selection:
+            if isinstance(item, tuple):
+                start, end = (_to_datetime(value) for value in item)
+                if start > end:
+                    return f"{self!s} has a range ending before it starts: {item!r}"
+        return None
+
+    @error(CALENDAR_INVALID_MONTH)
+    def _check_month(self) -> str | None:
+        if self.month is not None:
+            _, month = self.month
+            if not 1 <= month <= 12:
+                return f"{self!s} with month={self.month!r}"
+        return None
+
 #-----------------------------------------------------------------------------
 # Dev API
 #-----------------------------------------------------------------------------
@@ -301,6 +394,17 @@ class MultipleDatetimePicker(BaseDatetimePicker):
 #-----------------------------------------------------------------------------
 # Private API
 #-----------------------------------------------------------------------------
+
+def _to_datetime(value: str | float | dt.date) -> dt.datetime:
+    """ Converts a value of a ``Datetime`` property, for comparisons. """
+    if isinstance(value, dt.datetime):
+        return value.replace(tzinfo=None)
+    elif isinstance(value, dt.date):
+        return dt.datetime.combine(value, dt.time())
+    elif isinstance(value, str):
+        return dt.datetime.fromisoformat(value).replace(tzinfo=None)
+    else:
+        return dt.datetime(1970, 1, 1) + dt.timedelta(milliseconds=value)
 
 #-----------------------------------------------------------------------------
 # Code
