@@ -1,7 +1,7 @@
 import type {Day, DayRange, SelectionMode, Weekday, Marker, MonthGridCell} from "core/util/calendar"
 import {
   month_grid, weekdays, weekday, iso_week, to_date, today, add_months, is_equal, is_selected,
-  compare, select, select_range, range_of, ranges_of, navigate, to_iso, to_day,
+  compare, select, select_range, range_of, ranges_of, pending_of, navigate, to_iso, to_day,
 } from "core/util/calendar"
 import {cls} from "core/vdom"
 import type {VNode, TargetedEvent} from "core/vdom"
@@ -65,6 +65,8 @@ type CalendarControlState = {
   first: string | null
   /** The day a range is being dragged to, if any. */
   drag_to: Day | null
+  /** The day pointed at (hovered or navigated to with the keyboard) after starting a range by clicking, if any. */
+  preview_to: Day | null
   /** The last `month` given in props, to follow its changes. */
   month: number | null
 }
@@ -98,6 +100,7 @@ export class CalendarControl extends Component<CalendarControlProps, CalendarCon
       focused: selection.length != 0 ? selection[0] : initial_date ?? today(),
       first: selection.length != 0 ? to_iso(selection[0]) : null,
       drag_to: null,
+      preview_to: null,
       month: null,
     }
   }
@@ -230,6 +233,25 @@ export class CalendarControl extends Component<CalendarControlProps, CalendarCon
     }
   }
 
+  // After a range is started by clicking, the range up to the hovered day is previewed.
+
+  protected _on_pointer_move = (event: TargetedEvent<HTMLDivElement, PointerEvent>): void => {
+    if (!this.is_range_mode || event.pointerType == "touch" || this._drag_from != null) {
+      return
+    }
+    const date = this._day_at(event)
+    const {preview_to} = this.state
+    if (date == null ? preview_to != null : preview_to == null || !is_equal(date, preview_to)) {
+      this.setState({preview_to: date})
+    }
+  }
+
+  protected _on_pointer_leave = (): void => {
+    if (this.state.preview_to != null) {
+      this.setState({preview_to: null})
+    }
+  }
+
   /** Pointer interaction with days is handled by UIGestures. */
   protected readonly _gesture_handlers: GestureHandlers = {
     on_tap: (event) => this._tap(event.native),
@@ -306,7 +328,7 @@ export class CalendarControl extends Component<CalendarControlProps, CalendarCon
     if (date != null) {
       event.preventDefault()
       this._move_focus = true
-      this.setState({focused: date})
+      this.setState({focused: date, preview_to: this._is_selectable(date) ? date : null})
     }
   }
 
@@ -386,6 +408,14 @@ export class CalendarControl extends Component<CalendarControlProps, CalendarCon
       return ranges.find(([from, to]) => compare(from, date) <= 0 && compare(date, to) <= 0) ?? null
     }
 
+    // A started range (i.e. its first day) and the range it would become, up to the pointed day.
+    const {preview_to} = this.state
+    const pending = this.is_range_mode && this._drag_from == null && !disabled ? pending_of(shown) : null
+    const preview = pending != null ? range_of(pending, preview_to ?? pending) : null
+    const in_preview = (date: Day): boolean => {
+      return preview != null && compare(preview[0], date) <= 0 && compare(date, preview[1]) <= 0
+    }
+
     return (
       <div class={cls(calendar_css.calendar, week_numbers ? calendar_css.with_week_numbers : null)}>
         {this._header()}
@@ -399,6 +429,8 @@ export class CalendarControl extends Component<CalendarControlProps, CalendarCon
           role="grid"
           aria-label={month_name}
           onKeyDown={this._on_key_down}
+          onPointerMove={this._on_pointer_move}
+          onPointerLeave={this._on_pointer_leave}
         >
           {month_grid(year, month, first_weekday).map((week) => (
             <div class={calendar_css.week} role="row">
@@ -406,9 +438,12 @@ export class CalendarControl extends Component<CalendarControlProps, CalendarCon
               {week.map(({date, in_month}) => {
                 const selectable = this._is_selectable(date)
                 const selected = is_selected(mode, shown, date)
-                const range = range_at(date)
+                const committed = range_at(date)
+                const previewed = committed == null && in_preview(date)
+                const range = committed ?? (previewed ? preview : null)
                 const range_start = range != null && is_equal(date, range[0])
                 const range_end = range != null && is_equal(date, range[1])
+                const preview_end = previewed && pending != null && !is_equal(date, pending) && (range_start || range_end)
                 const day_markers = markers(date)
                 const labels = day_markers.map((marker) => marker.label).filter((label) => label != null && label != "")
                 const name = day_name.format(to_date(date))
@@ -420,8 +455,10 @@ export class CalendarControl extends Component<CalendarControlProps, CalendarCon
                       calendar_css.day,
                       !in_month ? calendar_css.other_month : null,
                       is_equal(date, current) ? calendar_css.today : null,
-                      (range != null ? range_start || range_end : selected) ? calendar_css.selected : null,
+                      (committed != null ? range_start || range_end : selected && !preview_end) ? calendar_css.selected : null,
                       range != null ? calendar_css.in_range : null,
+                      previewed ? calendar_css.preview : null,
+                      preview_end ? calendar_css.preview_end : null,
                       range_start ? calendar_css.range_start : null,
                       range_end ? calendar_css.range_end : null,
                       day_markers.length != 0 ? calendar_css.marked : null,
