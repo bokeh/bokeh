@@ -20,6 +20,7 @@ from bokeh.document import Document
 from bokeh.document.events import DocumentChangedEvent, MessageSentEvent
 from bokeh.models import (
     Button,
+    Calendar,
     Div,
     FileInput,
     Legend,
@@ -74,6 +75,8 @@ def test_common_decode_json() -> None:
             model = Legend(items=[legend_item])
         elif issubclass(event_cls, events.ValueSubmit):
             model = TextInput()
+        elif issubclass(event_cls, events.DayClick):
+            model = Calendar()
         elif issubclass(event_cls, events.FileInputChange):
             model = FileInput()
         elif issubclass(event_cls, ClearInput):
@@ -88,6 +91,8 @@ def test_common_decode_json() -> None:
             entries.append(["item", legend_item.ref])
         if issubclass(event_cls, events.ValueSubmit):
             entries.append(["value", ""])
+        if issubclass(event_cls, events.DayClick):
+            entries.append(["date", "2024-03-15"])
         if issubclass(event_cls, events.FileInputChange):
             entries.append(["value", ""])
             entries.append(["filename", ""])
@@ -270,6 +275,16 @@ def test_valuesubmit_constructor_input_widget(model: type[TextInput | NumericInp
 def test_valuesubmit_constructor_button() -> None:
     with pytest.raises(ValueError):
         events.ValueSubmit(Button(), "1") # type: ignore[arg-type]
+
+def test_dayclick_constructor_calendar() -> None:
+    calendar = Calendar()
+    event = events.DayClick(calendar, "2024-03-15")
+    assert event.model == calendar
+    assert event.date == "2024-03-15"
+
+def test_dayclick_constructor_button() -> None:
+    with pytest.raises(ValueError):
+        events.DayClick(Button(), "2024-03-15") # type: ignore[arg-type]
 
 def test_lodstart_constructor_button() -> None:
     with pytest.raises(ValueError):

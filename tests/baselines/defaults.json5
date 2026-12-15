@@ -8280,12 +8280,28 @@
     min_date: null,
     max_date: null,
   },
-  DateCommon: {
+  Calendar: {
+    __extends__: [
+      "Widget",
+      "CalendarCommon",
+      "TimeCommon",
+    ],
+    mode: "single",
+    selection: [],
+    month: null,
+    time: false,
+    min_date: null,
+    max_date: null,
+  },
+  CalendarCommon: {
     disabled_dates: null,
     enabled_dates: null,
     markers: [],
     first_day_of_week: "monday",
     week_numbers: false,
+  },
+  DateCommon: {
+    __extends__: "CalendarCommon",
     date_format: "Y-m-d",
   },
   DateMarker: {

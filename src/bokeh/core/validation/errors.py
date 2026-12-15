@@ -103,6 +103,14 @@ validation checks.
 1034 *(LIGHT_DARK_WITHOUT_ICONS_AND_LABELS)*
     A ``LightDark`` control (other than ``"switch"``) must show icons, labels or both.
 
+1035 *(CALENDAR_SELECTION_MISMATCH)*
+    A ``Calendar``'s ``selection`` doesn't match its ``mode``, e.g. it has
+    ranges in ``"single"`` or ``"multiple"`` mode, more than one item in
+    ``"single"`` or ``"range"`` mode, or a range ending before it starts.
+
+1036 *(CALENDAR_INVALID_MONTH)*
+    A ``Calendar``'s ``month`` must be numbered from 1 to 12.
+
 9999 *(EXT)*
     Indicates that a custom error check has failed.
 
@@ -258,6 +266,14 @@ LIGHT_DARK_WITHOUT_ICONS_AND_LABELS = Error(
     1034,
     "LIGHT_DARK_WITHOUT_ICONS_AND_LABELS",
     "LightDark control must show icons, labels or both")
+CALENDAR_SELECTION_MISMATCH = Error(
+    1035,
+    "CALENDAR_SELECTION_MISMATCH",
+    "Calendar's selection doesn't match its mode")
+CALENDAR_INVALID_MONTH = Error(
+    1036,
+    "CALENDAR_INVALID_MONTH",
+    "Calendar's month must be from 1 to 12")
 EXT = Error(
     9999,
     "EXT",

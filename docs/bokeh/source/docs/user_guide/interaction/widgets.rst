@@ -122,6 +122,21 @@ Bokeh supports the following kinds of icons on buttons:
 
 More information about buttons can be found in the reference guide entry for |Button|.
 
+.. _ug_interaction_widgets_examples_calendar:
+
+Calendar
+~~~~~~~~
+
+A calendar that is always shown, for selecting a day, multiple days, a range
+of days or multiple ranges, optionally with times. Clicks on days, including
+days that can't be selected, are announced with :class:`~bokeh.events.DayClick`
+events.
+
+.. bokeh-plot:: __REPO__/examples/interaction/widgets/calendar_widget.py
+    :source-position: below
+
+More information can be found in the reference guide entry for |Calendar|.
+
 CheckboxButtonGroup
 ~~~~~~~~~~~~~~~~~~~
 
@@ -629,6 +644,7 @@ More information can be found in the reference guide entry for |Toggle|.
 
 .. |AutocompleteInput|      replace:: :class:`~bokeh.models.widgets.inputs.AutocompleteInput`
 .. |Button|                 replace:: :class:`~bokeh.models.widgets.buttons.Button`
+.. |Calendar|               replace:: :class:`~bokeh.models.widgets.pickers.Calendar`
 .. |CheckboxButtonGroup|    replace:: :class:`~bokeh.models.widgets.groups.CheckboxButtonGroup`
 .. |CheckboxGroup|          replace:: :class:`~bokeh.models.widgets.groups.CheckboxGroup`
 .. |ColorPicker|            replace:: :class:`~bokeh.models.widgets.inputs.ColorPicker`
