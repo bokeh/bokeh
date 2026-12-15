@@ -1,7 +1,7 @@
 import type {Geometry as GeoGeometry} from "geojson"
 import type {Attrs, Data, Indices, Rect} from "core/types"
 import type {Context2d} from "core/util/canvas"
-import type {Geometry as HitTestGeometry, HitTestPoint, HitTestRect, HitTestPoly} from "core/geometry"
+import type {Geometry as HitTestGeometry, HitTestPoint, HitTestRect, HitTestPoly, SpanGeometry} from "core/geometry"
 import type {SpatialIndex} from "core/util/spatial"
 import type * as visuals from "core/visuals"
 import * as p from "core/properties"
@@ -11,7 +11,7 @@ import {Uniform} from "core/uniforms"
 import {Indices as IndexSet} from "core/types"
 import {every, minmax2} from "core/util/arrayable"
 import {dict} from "core/util/object"
-import {sorted, unzip} from "core/util/array"
+import {sorted, uniq, unzip} from "core/util/array"
 import type {PathVisitor} from "core/util/polygon"
 import {interleave_coordinates, ring_center, visit_ring_ranges} from "core/util/polygon"
 import {isArrayable, isPlainObject} from "core/util/types"
@@ -23,11 +23,14 @@ import {ColumnDataSource} from "../sources/column_data_source"
 import type {IndexedDataSource} from "../sources/indexed_data_source"
 import {coordinate_paths} from "../sources/geometry_data_source"
 import {Selection} from "../selections/selection"
-import {index_paths} from "./utils"
-import {Glyph, GlyphView} from "./glyph"
-import {Scatter, CustomMarkerDefs, compile_custom_marker_defs} from "./scatter"
+import {generic_area_vector_legend, generic_line_vector_legend, index_paths, path_hit_threshold} from "./utils"
+import {Glyph, GlyphView, SupportsPathMarking} from "./glyph"
+import {Scatter, ScatterView, CustomMarkerDefs, compile_custom_marker_defs} from "./scatter"
+import type {CustomMarkerArgs} from "./scatter"
 import {MultiLine, MultiLineView} from "./multi_line"
 import {polygon_glyph} from "./geometry_polygon"
+import {hit_line_path, paint_line_path, path_hits_span, path_marking_hits_rect, path_marking_hits_span, trim_path} from "./marked_path"
+import type {PathSegment} from "./marked_path"
 import type {Transform} from "./webgl/base"
 import type {GeometryGL} from "./webgl/geometry"
 
@@ -41,7 +44,7 @@ class GeometrySpec extends p.DataSpec<GeoGeometry | null> {}
 
 type Command = {kind: number, start: number, end: number}
 type ComponentData = {data: Data, rows: number[]}
-type PreparedGeometry = {components: ComponentData[], commands: Command[][]}
+type PreparedGeometry = {components: ComponentData[], commands: Command[][], line_rows: number[]}
 type Component = {
   view: GlyphView
   source: ColumnDataSource
@@ -118,7 +121,7 @@ function prepare_geometry(geometry: Uniform<GeoGeometry | null>, length: number,
   for (let row = 0; row < length; row++) {
     append(geometry.get(row), row)
   }
-  return {components, commands}
+  return {components, commands, line_rows: uniq(components[LINE].rows)}
 }
 
 export interface GeometryView extends Geometry.Data {}
@@ -129,7 +132,7 @@ export class GeometryView extends GlyphView {
   declare visuals: Geometry.Visuals
   declare glglyph?: GeometryGL
 
-  private _prepared: PreparedGeometry = {components: [], commands: []}
+  private _prepared: PreparedGeometry = {components: [], commands: [], line_rows: []}
   private _components: Component[] = []
   private readonly _visual_names = new Set<string>()
   private _point_anchors: {sx: number, sy: number, anchors: Map<number, [number, number]>} | null = null
@@ -180,6 +183,9 @@ export class GeometryView extends GlyphView {
   }
 
   protected override _compute_can_use_webgl(): boolean {
+    if (this.model.path_markings.length != 0 && this._prepared.line_rows.length != 0) {
+      return false
+    }
     return this._components.every(({view, data}) => data.rows.length == 0 || view.has_webgl())
   }
 
@@ -235,7 +241,7 @@ export class GeometryView extends GlyphView {
           columns.set(field, data.rows.map(value_at))
           attrs[prop.attr] = {field, ...units}
         }
-      } else if (!visual && !(prop.attr in Glyph.prototype._props) && prop.attr in this.model.properties) {
+      } else if (!visual && prop.attr != "path_markings" && !(prop.attr in Glyph.prototype._props) && prop.attr in this.model.properties) {
         attrs[prop.attr] = this.model.properties[prop.attr as keyof Geometry.Props].get_value()
       }
     }
@@ -248,6 +254,9 @@ export class GeometryView extends GlyphView {
     await compile_custom_marker_defs(this.model.defs)
     for (const [kind, component] of this._components.entries()) {
       component.data = this._prepared.components[kind]
+      if (component.view instanceof ScatterView) {
+        component.view.marker_owner = {model: this.model, rows: component.data.rows}
+      }
       const base = this.base_glyph != null && this._is_inherited("geometry") ? this.base_glyph._components[kind].view : component.view
       component.view.set_base_glyph(base)
       // Each handler owns its materialized columns. The renderer's source is never edited.
@@ -300,6 +309,25 @@ export class GeometryView extends GlyphView {
     return result
   }
 
+  screen_path(i: number): PathSegment[] {
+    const {view} = this._components[LINE]
+    assert(view instanceof MultiLineView)
+    const result: PathSegment[] = []
+    for (const {kind, start, end} of this._prepared.commands[i] ?? []) {
+      if (kind != LINE) {
+        continue
+      }
+      for (let j = start; j < end; j++) {
+        // Track the line part so markings keep their place among other collection members.
+        for (const segment of view.screen_path(j)) {
+          segment.index = j
+          result.push(segment)
+        }
+      }
+    }
+    return result
+  }
+
   protected _index_data(index: SpatialIndex): void {
     for (let i = 0, n = this.data_size; i < n; i++) {
       index_paths(index, (visit) => this._visit_paths(i, false, visit))
@@ -341,7 +369,22 @@ export class GeometryView extends GlyphView {
 
   protected _paint(ctx: Context2d, indices: Int32Array): void {
     for (const {component, indices: members} of this._batches(indices)) {
-      component.view.paint_canvas(ctx, members)
+      if (component.view instanceof MultiLineView && this.path_markings.size != 0) {
+        // Place markings once per feature and paint only the parts in this batch.
+        const {rows} = component.data
+        for (let k = 0, n = members.length; k < n;) {
+          const first = members[k]
+          const row = rows[first]
+          do {
+            k++
+          } while (k < n && rows[members[k]] == row)
+          const last = members[k-1]
+          paint_line_path(ctx, this.visuals.line, row, this.screen_path(row), this.path_markings.values(),
+            this._path_marking_insets(row), ({index}) => first <= index && index <= last)
+        }
+      } else {
+        component.view.paint_canvas(ctx, members)
+      }
     }
   }
 
@@ -358,35 +401,49 @@ export class GeometryView extends GlyphView {
   }
 
   protected override _hit_point(geometry: HitTestPoint): Selection {
-    const indices = new Set<number>()
     const anchors = new Map<number, [number, number]>()
     // Reuse this point query without repeating component hit tests for hover anchors.
     this._point_anchors = {sx: geometry.sx, sy: geometry.sy, anchors}
     for (const {view, data} of this._components) {
+      if (view instanceof MultiLineView) {
+        const point = {x: geometry.sx, y: geometry.sy}
+        const {hit_dilation} = view.model
+        let shortest = Infinity
+        for (const row of this._prepared.line_rows) {
+          const threshold = min(shortest, path_hit_threshold(this.line_width.get(row), hit_dilation))
+          const hit = hit_line_path(point, row, this.screen_path(row), threshold, hit_dilation,
+            this.path_markings.values(), this._path_marking_insets(row))
+          if (hit != null) {
+            shortest = hit.distance
+            if (!anchors.has(row)) {
+              anchors.set(row, [hit.anchor.x, hit.anchor.y])
+            }
+          }
+        }
+        continue
+      }
       const hits = view.hit_test(geometry)
       for (const i of hits?.indices ?? []) {
         const row = data.rows[i]
-        indices.add(row)
         if (!anchors.has(row)) {
-          if (view instanceof MultiLineView) {
-            const point = hits!.multiline_indices.get(i)?.[0]
-            if (point != null) {
-              const xs = view.sxs.get(i)
-              const ys = view.sys.get(i)
-              const {x, y} = hittest.closest_point_on_segment({x: geometry.sx, y: geometry.sy},
-                {x: xs[point], y: ys[point]}, {x: xs[point+1], y: ys[point+1]})
-              anchors.set(row, isFinite(x + y) ? [x, y] : [geometry.sx, geometry.sy])
-            }
-          } else {
-            anchors.set(row, view.scenterxy(i, geometry.sx, geometry.sy))
-          }
-          if (!anchors.has(row)) {
-            anchors.set(row, this.scenterxy(row, geometry.sx, geometry.sy))
-          }
+          anchors.set(row, view.scenterxy(i, geometry.sx, geometry.sy))
         }
       }
     }
-    return Selection.create({indices: sorted(indices)})
+    return Selection.create({indices: sorted(anchors.keys())})
+  }
+
+  protected override _hit_span(geometry: SpanGeometry): Selection {
+    const {direction} = geometry
+    const value = direction == "h" ? geometry.sx : geometry.sy
+    const markings = [...this.path_markings.values()]
+    const indices = this._prepared.line_rows.filter((row) => {
+      const path = this.screen_path(row)
+      const {start, end} = this._path_marking_insets(row)
+      return path_hits_span(trim_path(path, start, end), direction, value) ||
+        markings.some((marking) => path_marking_hits_span(marking, row, path, direction, value) != null)
+    })
+    return Selection.create({indices})
   }
 
   protected override _hit_poly(geometry: HitTestPoly): Selection {
@@ -400,7 +457,23 @@ export class GeometryView extends GlyphView {
   }
 
   protected override _hit_rect(geometry: HitTestRect): Selection {
-    return this._hit_poly(hittest.rect_to_poly(geometry))
+    const {greedy = false} = geometry
+    const selection = this._hit_poly(hittest.rect_to_poly(geometry))
+    // A partial marking hit must still respect non-greedy whole-feature selection.
+    if (!greedy || this.path_markings.size == 0) {
+      return selection
+    }
+    const indices = new Set(selection.indices)
+    for (const row of this._prepared.line_rows) {
+      const path = this.screen_path(row)
+      for (const marking of this.path_markings.values()) {
+        if (path_marking_hits_rect(marking, row, path, geometry) != null) {
+          indices.add(row)
+          break
+        }
+      }
+    }
+    return Selection.create({indices: sorted(indices)})
   }
 
   scenterxy(i: number, sx: number, sy: number): [number, number] {
@@ -425,11 +498,19 @@ export class GeometryView extends GlyphView {
     const command = this._prepared.commands[index]?.find(({start, end}) => end > start)
     if (command != null) {
       this._components[command.kind].view.draw_legend_for_index(ctx, bbox, command.start)
+    } else if (this.model.geometry_types.length == 1 && this.model.geometry_types[0] == "line") {
+      generic_line_vector_legend(this.visuals, ctx, bbox, index)
+    } else if (this.model.geometry_types.length == 1 && this.model.geometry_types[0] == "polygon") {
+      generic_area_vector_legend(this.visuals, ctx, bbox, index)
     }
   }
 }
 
 export namespace Geometry {
+  export type MarkerData = CustomMarkerArgs & {
+    /** Original source row, shared by all markers in a feature. Use i for drawing. */
+    feature_index: number
+  }
   export type Attrs = p.AttrsOf<Props>
   export type Props = Glyph.Props & {
     geometry: GeometrySpec
@@ -437,7 +518,7 @@ export namespace Geometry {
     size: p.ScreenSizeSpec
     angle: p.AngleSpec
     marker: p.MarkerSpec
-  } & Mixins & CustomMarkerDefs
+  } & Mixins & CustomMarkerDefs<Geometry, MarkerData> & SupportsPathMarking
   export type Mixins = LineVector & FillVector & HatchVector
   export type Visuals = Glyph.Visuals & {line: visuals.LineVector, fill: visuals.FillVector, hatch: visuals.HatchVector}
   export type Data = p.GlyphDataOf<Props>
@@ -460,5 +541,6 @@ export class Geometry extends Glyph {
       ...CustomMarkerDefs,
     }))
     this.mixins<Geometry.Mixins>([LineVector, FillVector, HatchVector])
+    this.define<SupportsPathMarking>(SupportsPathMarking)
   }
 }

@@ -1,4 +1,5 @@
 import {Marker, MarkerView} from "./marker"
+import type {Glyph} from "./glyph"
 import {MarkerType} from "core/enums"
 import {marker_funcs} from "./defs"
 import type {VectorVisuals} from "./defs"
@@ -24,6 +25,9 @@ export class ScatterView extends MarkerView {
 
   /** @internal */
   declare glglyph?: MultiMarkerGL
+
+  /** @internal Maps flattened markers back to their owning glyph and subset rows. */
+  marker_owner?: {model: Glyph, rows: number[]}
 
   override async load_glglyph() {
     const {MultiMarkerGL} = await import("./webgl/multi_marker")
@@ -52,7 +56,7 @@ export class ScatterView extends MarkerView {
   protected override _paint(ctx: Context2d, indices: Int32Array, data?: Partial<Scatter.Data>): void {
     const {sx, sy, size, angle, marker} = {...this, ...data}
     const defs = dict(this.model.defs)
-    const {visuals} = this
+    const {visuals, marker_owner} = this
 
     for (const i of indices) {
       const sx_i = sx[i]
@@ -79,7 +83,11 @@ export class ScatterView extends MarkerView {
       } else {
         const fn = defs.get(marker_i)
         if (fn != null) {
-          const path = execute_sync(fn as CustomMarkerDef, this.model, {ctx, i, r, visuals})
+          const args: CustomMarkerArgs & {feature_index?: number} = {ctx, i, r, visuals}
+          if (marker_owner != null) {
+            args.feature_index = this.renderer.model.view.indices_array[marker_owner.rows[i]]
+          }
+          const path = execute_sync(fn as CustomMarkerDef<Glyph>, marker_owner?.model ?? this.model, args)
           if (path instanceof Path2D) {
             this.visuals.fill.apply(ctx, i, path)
             this.visuals.hatch.apply(ctx, i, path)
@@ -109,17 +117,19 @@ export class ScatterView extends MarkerView {
   }
 }
 
-type CustomMarkerDef = SyncExecutableLike<Scatter, [{ctx: Context2d, i: number, r: number, visuals: VectorVisuals}], void | Path2D>
+export type CustomMarkerArgs = {ctx: Context2d, i: number, r: number, visuals: VectorVisuals}
+type CustomMarkerDef<Obj, Args = CustomMarkerArgs> = SyncExecutableLike<Obj, [Args], void | Path2D>
+type MarkerDefinitions<Obj, Args> = KeyVal<p.ExtMarkerType, CustomMarkerDef<Obj, Args> | CustomJS>
 
-export type CustomMarkerDefs = {
-  defs: p.Property<KeyVal<p.ExtMarkerType, CustomMarkerDef | CustomJS>>
+export type CustomMarkerDefs<Obj = Scatter, Args = CustomMarkerArgs> = {
+  defs: p.Property<MarkerDefinitions<Obj, Args>>
 }
 
-export const CustomMarkerDefs: p.DefineOf<CustomMarkerDefs> = {
-  defs: [ k.KeyVal(p.ExtMarkerType, k.Or(k.Func(), k.Ref(CustomJS)) as any), {} ],
-}
+export const CustomMarkerDefs = {
+  defs: [ k.KeyVal(p.ExtMarkerType, k.Or(k.Func<unknown[], void | Path2D>(), k.Ref(CustomJS))), {} ],
+} satisfies p.DefineOf<CustomMarkerDefs>
 
-export async function compile_custom_marker_defs(defs: p.AttrsOf<CustomMarkerDefs>["defs"]): Promise<void> {
+export async function compile_custom_marker_defs<Obj, Args>(defs: MarkerDefinitions<Obj, Args>): Promise<void> {
   for (const definition of dict(defs).values()) {
     if (definition instanceof CustomJS) {
       await definition.compile()

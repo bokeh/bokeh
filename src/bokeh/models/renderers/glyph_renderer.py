@@ -50,6 +50,7 @@ from ..glyph import ConnectedXYGlyph, Glyph, SupportsPathMarking, XYGlyph
 from ..glyphs import (
     AnnularWedge,
     Bezier,
+    Geometry,
     HBar,
     Line,
     LRTBGlyph,
@@ -61,6 +62,7 @@ from ..glyphs import (
 from ..graphics import Marking, PathPlacement
 from ..sources import (
     ColumnDataSource,
+    GeometryDataSource,
     IndexedDataSource,
     IndexedSubset,
     WebDataSource,
@@ -136,10 +138,16 @@ class GlyphRenderer(DataRenderer):
     def _check_bad_column_name(self):
         source = self.data_source
 
-        if not isinstance(source, ColumnDataSource) or isinstance(source, WebDataSource):
+        if isinstance(source, GeometryDataSource):
+            # A deferred source can acquire attribute fields with its first records.
+            if source.length == 0:
+                return
+            # BokehJS also derives coordinate fields from geometry values.
+            colnames = [*source.column_names, "x", "y", "z", "xs", "ys", "zs"]
+        elif isinstance(source, ColumnDataSource) and not isinstance(source, WebDataSource):
+            colnames = source.column_names
+        else:
             return
-
-        colnames = source.column_names
 
         props = self.glyph.properties_with_values(include_defaults=False)
         specs = self.glyph.dataspecs().keys() & props.keys()
@@ -322,7 +330,7 @@ class GlyphRenderer(DataRenderer):
     def _validate_attachment_anchor(self, operation: str, at: Any) -> None:
         glyph = self.glyph
         glyph_name = type(glyph).__name__
-        if not isinstance(glyph, (LRTBGlyph, XYGlyph, MultiLine, Segment, Bezier)):
+        if not isinstance(glyph, (LRTBGlyph, XYGlyph, MultiLine, Segment, Bezier, Geometry)):
             raise ValueError(f"{operation}() does not support {glyph_name}.")
 
         allowed: tuple[str, ...] = ("auto", "middle", *Anchor) if isinstance(glyph, LRTBGlyph) else (

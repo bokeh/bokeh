@@ -81,7 +81,7 @@ class HatchGlyph(HasProps):
 # Code
 #-----------------------------------------------------------------------------
 
-class _SupportsPathMarkingInit(TypedDict, total=False):
+class SupportsPathMarkingInit(TypedDict, total=False):
     path_markings: list[PathPlacement]
 
 class SupportsPathMarking(HasProps):

@@ -545,13 +545,19 @@ class Ellipse(XYGlyph, LineGlyph, FillGlyph, HatchGlyph):
     The {prop} values for the ellipses.
     """)
 
-class Geometry(Glyph, LineGlyph, FillGlyph, HatchGlyph):
+class Geometry(Glyph, LineGlyph, FillGlyph, HatchGlyph, SupportsPathMarking):
     ''' Render geometry features with one styling and selection row per feature.
 
     Point and MultiPoint values use markers. LineString and MultiLineString
-    values use strokes. Polygon and MultiPolygon values retain their exterior
+    values use strokes. Non-finite line positions break a stroke into separate
+    paths. Polygon and MultiPolygon values retain their exterior
     rings, holes, and separate parts. A GeometryCollection stored in one source
     row shares that row's styling, hover attributes, and selection identity.
+
+    Path markings, arrowheads, attached labels and axis labels follow only
+    line members. Positions are measured along each feature's combined
+    screen-space line length, excluding gaps between parts. Features with
+    no visible line segments have no attachment anchors.
 
     Polygon fills and point hits use the even-odd rule across rings, regardless
     of winding. Overlapping holes fill again. Box and lasso selection test finite
@@ -595,9 +601,15 @@ class Geometry(Glyph, LineGlyph, FillGlyph, HatchGlyph):
     """)
 
     defs = Dict(Regex("^@.*$"), Instance(CustomJS))(default={}, help="""
-    CustomJS definitions for custom Point and MultiPoint markers. Use the same
-    ``"@"``-prefixed names and callback contract as
-    :attr:`~bokeh.models.Scatter.defs`. Custom markers support Canvas and SVG.
+    CustomJS definitions for Point and MultiPoint markers. Use the same
+    ``"@"``-prefixed names and drawing methods as :attr:`~bokeh.models.Scatter.defs`.
+    The callback receives the owning ``Geometry`` as ``obj`` and
+    ``{ctx, i, r, visuals, feature_index}`` as its data. Use ``feature_index``
+    to read the original source row, even with a filter. All points of a
+    MultiPoint share that row. Use ``i`` for drawing, as in
+    ``visuals.fill.apply(ctx, i)``.
+
+    Custom markers support Canvas and SVG.
     When a custom marker is displayed with the WebGL backend, the entire
     Geometry glyph falls back to Canvas rendering.
     """)

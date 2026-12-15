@@ -70,12 +70,12 @@ from .glyph import (
     RadialGlyph,
     SupportsHitDilation,
     SupportsPathMarking,
+    SupportsPathMarkingInit,
     SupportsStrokeHitDilation,
     XYGlyph,
     _ConnectedXYGlyphInit,
     _GlyphInit,
     _RadialGlyphInit,
-    _SupportsPathMarkingInit,
     _XYGlyphInit,
 )
 from .mappers import ColorMapper, StackColorMapper
@@ -139,7 +139,7 @@ class Annulus(XYGlyph, LineProps, FillProps, HatchProps):
     inner_radius: DistanceSpec = ...
     outer_radius: DistanceSpec = ...
 
-class _ArcInit(_XYGlyphInit, _LinePropsInit, _SupportsPathMarkingInit, total=False):
+class _ArcInit(_XYGlyphInit, _LinePropsInit, SupportsPathMarkingInit, total=False):
     hit_dilation: NonNegative[float]
     x: NumberSpec
     y: NumberSpec
@@ -158,7 +158,7 @@ class Arc(XYGlyph, LineProps, SupportsPathMarking, SupportsStrokeHitDilation):
     end_angle: AngleSpec = ...
     direction: Direction = ...
 
-class _BezierInit(_GlyphInit, _LinePropsInit, _SupportsPathMarkingInit, total=False):
+class _BezierInit(_GlyphInit, _LinePropsInit, SupportsPathMarkingInit, total=False):
     hit_dilation: NonNegative[float]
     x0: NumberSpec
     y0: NumberSpec
@@ -226,7 +226,7 @@ class Ellipse(XYGlyph, LineProps, FillProps, HatchProps):
     height: DistanceSpec = ...
     angle: AngleSpec = ...
 
-class _GeometryInit(_GlyphInit, _LinePropsInit, _FillPropsInit, _HatchPropsInit, total=False):
+class _GeometryInit(_GlyphInit, _LinePropsInit, _FillPropsInit, _HatchPropsInit, SupportsPathMarkingInit, total=False):
     geometry: GeometrySpec
     geometry_types: Sequence[GeometryFamily]
     size: SizeSpec
@@ -235,7 +235,7 @@ class _GeometryInit(_GlyphInit, _LinePropsInit, _FillPropsInit, _HatchPropsInit,
     marker: MarkerSpec
     defs: dict[str, CustomJS]
 
-class Geometry(Glyph, LineProps, FillProps, HatchProps):
+class Geometry(Glyph, LineProps, FillProps, HatchProps, SupportsPathMarking):
     def __init__(self, **kwargs: Unpack[_GeometryInit]) -> None: ...
     geometry: GeometrySpec = ...
     geometry_types: Sequence[GeometryFamily] = ...
@@ -403,7 +403,7 @@ class ImageURL(XYGlyph):
     retry_attempts: int = ...
     retry_timeout: int = ...
 
-class _LineInit(_ConnectedXYGlyphInit, _ScalarLinePropsInit, _SupportsPathMarkingInit, total=False):
+class _LineInit(_ConnectedXYGlyphInit, _ScalarLinePropsInit, SupportsPathMarkingInit, total=False):
     hit_dilation: NonNegative[float]
     x: NumberSpec
     y: NumberSpec
@@ -414,7 +414,7 @@ class Line(ConnectedXYGlyph, ScalarLineProps, SupportsPathMarking, SupportsStrok
     x: NumberSpec = ...
     y: NumberSpec = ...
 
-class _MultiLineInit(_GlyphInit, _LinePropsInit, _SupportsPathMarkingInit, total=False):
+class _MultiLineInit(_GlyphInit, _LinePropsInit, SupportsPathMarkingInit, total=False):
     hit_dilation: NonNegative[float]
     xs: NumberSpec
     ys: NumberSpec
@@ -549,7 +549,7 @@ class Scatter(Marker):
     marker: MarkerSpec = ...
     defs: dict[str, CustomJS] = ...
 
-class _SegmentInit(_GlyphInit, _LinePropsInit, _SupportsPathMarkingInit, total=False):
+class _SegmentInit(_GlyphInit, _LinePropsInit, SupportsPathMarkingInit, total=False):
     hit_dilation: NonNegative[float]
     x0: NumberSpec
     y0: NumberSpec

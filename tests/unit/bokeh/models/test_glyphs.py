@@ -386,12 +386,14 @@ def test_MultiLine() -> None:
 def test_Geometry() -> None:
     glyph = m.Geometry()
     assert glyph.geometry.value is None
+    assert glyph.path_markings == []
+    assert {"xs", "ys"}.isdisjoint(glyph.properties())
     check_line_properties(glyph)
     check_fill_properties(glyph)
     check_hatch_properties(glyph)
     check_properties_existence(glyph, [
         "geometry", "geometry_types", "size", "angle", "angle_units", "marker", "defs",
-    ], FILL, HATCH, LINE)
+    ], FILL, HATCH, LINE, ["path_markings"])
 
 
 def test_MultiPolygons() -> None:
