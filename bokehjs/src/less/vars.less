@@ -12,8 +12,8 @@
   --border-radius: var(--bokeh-border-radius, 4px);
   --border-top-left-radius: var(--bokeh-border-top-left-radius, var(--border-radius));
   --border-top-right-radius: var(--bokeh-border-top-right-radius, var(--border-radius));
-  --border-bottom-left-radius: var(--bokeh-bottom-left-radius, var(--border-radius));
-  --border-bottom-right-radius: var(--bokeh-bottom-right-radius, var(--border-radius));
+  --border-bottom-left-radius: var(--bokeh-border-bottom-left-radius, var(--border-radius));
+  --border-bottom-right-radius: var(--bokeh-border-bottom-right-radius, var(--border-radius));
 
   --padding-vertical: var(--bokeh-padding-vertical, 6px);
   --padding-horizontal: var(--bokeh-padding-horizontal, 12px);
@@ -33,7 +33,7 @@
   --highlight-color: var(--bokeh-highlight-color, #colors[highlight]);
   --active-bg: var(--bokeh-active-bg, #colors[active-background]);
   --active-background-color: var(--active-bg);
-  --active-border:var(--bokeh-active-border, #colors[active-border]);
+  --active-border: var(--bokeh-active-border, #colors[active-border]);
   --active-fg: var(--bokeh-active-fg, #colors[primary]);
   --inactive-bg: var(--bokeh-inactive-bg, #colors[surface]);
   --inactive-fg: var(--bokeh-inactive-fg, #colors[placeholder]);
@@ -55,7 +55,7 @@
   // Code blocks
   --code-background-color: var(--bokeh-code-background-color, #colors[code-background]);
   --code-color: var(--bokeh-code-color, var(--color));
-  --code-keyword-color: var(--bokeh-code-keywork-color, var(--accent-text-color));
+  --code-keyword-color: var(--bokeh-code-keyword-color, var(--accent-text-color));
   --code-string-color: var(--bokeh-code-string-color, var(--success-text-color));
   --code-number-color: var(--bokeh-code-number-color, var(--warning-text-color));
   --code-title-color: var(--bokeh-code-title-color, var(--primary-text-color));
@@ -68,7 +68,7 @@
   --box-shadow-color: var(--bokeh-box-shadow-color, light-dark(rgba(0, 0, 0, 0.175), rgba(255, 255, 255, 0.175)));
   --box-shadow-inset: var(--bokeh-box-shadow-inset, inset 0 3px 5px var(--box-shadow-color));
   --box-shadow-x-symmetric: var(--bokeh-box-shadow-x-symmetric, 0 6px 12px var(--box-shadow-color)); // symmetric about the x-axis
-  --box-shadow: var(--bokeh-shadow, 2px 4px 8px var(--box-shadow-color));
+  --box-shadow: var(--bokeh-box-shadow, 2px 4px 8px var(--box-shadow-color));
   --divider-width: var(--bokeh-divider-width, 1px);
   --divider: var(--bokeh-divider, 1px var(--divider-color) solid);
   --outline-color: var(--bokeh-outline-color, #colors[border]);
@@ -90,8 +90,8 @@
   --default-border-color: var(--bokeh-default-border-color, #colors[default-border]);
   --default-hover-color: var(--bokeh-default-hover-color, #colors[default-hover]);
   --default-active-color: var(--bokeh-default-active-color, #colors[default-active]);
-  --default-disabled-color: var(--bokeh-disabled-color, #colors[default-disabled]);
-  --default-disabled-border-color: var(--bokeh-disabled-border-color, #colors[default-border]);
+  --default-disabled-color: var(--bokeh-default-disabled-color, #colors[default-disabled]);
+  --default-disabled-border-color: var(--bokeh-default-disabled-border-color, #colors[default-border]);
 
   --primary-color: var(--bokeh-primary-color, #colors[primary]);
   --primary-hover-color: var(--bokeh-primary-hover-color, #colors[primary-hover]);

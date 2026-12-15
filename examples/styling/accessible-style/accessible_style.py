@@ -268,8 +268,8 @@ layout = row(children=w_columns, sizing_mode="stretch_width", stylesheets=[
     --bokeh-outline-style: solid;
     --bokeh-outline-width: 2px;
     --bokeh-outline-offset: 2px;
-    --bokeh-default-outline-color: #5D5E62;
     --bokeh-menu-item-hover-text-decoration: underline;
+    --default-outline-color: #5D5E62;
     background-color: var(--background-color);
   }
 """),

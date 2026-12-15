@@ -111,8 +111,8 @@ layout = row(children=w_columns, sizing_mode="stretch_width", stylesheets=[
   :host {
     --bokeh-base-font: XKCD;
     --bokeh-border-color: var(--color);
-    --bokhe-border-width: 2px;
-    --bokhe-default-border-color: var(--color);
+    --bokeh-border-width: 2px;
+    --bokeh-default-border-color: var(--color);
     --bokeh-font-size: 1rem;
     --bokeh-border-radius: 20px 5px 20px 5px/5px 20px 5px 20px;
     --bokeh-border-top-left-radius: 20px 5px;
