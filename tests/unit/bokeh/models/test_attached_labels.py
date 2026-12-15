@@ -153,13 +153,16 @@ def test_signed_data_unit_offsets_round_trip() -> None:
     segments = figure().segment(x0=[0], y0=[0], x1=[1], y1=[1])
     labels = segments.add_labels(value("edge"), x_offset=-2, x_offset_units="data",
                                  y_offset={"value": -3, "units": "data"}, normal_offset=-4,
-                                 normal_offset_units="data")
+                                 normal_offset_units="data", radial_offset=5,
+                                 radial_offset_units="data")
     assert labels.x_offset == -2
     assert labels.x_offset_units == "data"
     assert labels.y_offset == value(-3)
     assert labels.y_offset_units == "data"
     assert labels.normal_offset == -4
     assert labels.normal_offset_units == "data"
+    assert labels.radial_offset == 5
+    assert labels.radial_offset_units == "data"
 
     doc = Document()
     doc.add_root(segments)
@@ -168,3 +171,18 @@ def test_signed_data_unit_offsets_round_trip() -> None:
     assert restored_labels.x_offset == value(-2, units="data")
     assert restored_labels.y_offset == value(-3, units="data")
     assert restored_labels.normal_offset == value(-4, units="data")
+    assert restored_labels.radial_offset == value(5, units="data")
+
+
+@pytest.mark.parametrize("glyph", ["arc", "wedge", "annular_wedge"])
+def test_circular_path_radial_offset(glyph) -> None:
+    plot = figure()
+    attrs = dict(x=[0], y=[0], start_angle=0, end_angle=1)
+    renderer = (
+        plot.arc(radius=1, **attrs) if glyph == "arc" else
+        plot.wedge(radius=1, **attrs) if glyph == "wedge" else
+        plot.annular_wedge(inner_radius=0.5, outer_radius=1, **attrs)
+    )
+    labels = renderer.add_labels(value("angle"), at="middle", radial_offset=field("gap"))
+    assert labels.radial_offset == field("gap")
+    assert labels.radial_offset_units == "screen"
