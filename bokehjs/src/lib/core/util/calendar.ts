@@ -267,44 +267,132 @@ export function markers_of(specs: readonly MarkerSpec[]): (date: Day) => Marker[
   }
 }
 
-export type SelectionMode = "single" | "range" | "multiple"
+/**
+ * How days are selected: a single day, multiple days, a range of days, or
+ * multiple ranges of days.
+ */
+export type SelectionMode = "single" | "multiple" | "range" | "ranges"
+
+/** An inclusive range of days, `from <= to`. */
+export type DayRange = [Day, Day]
 
 /**
- * Updates a selection when a day is picked, i.e. in single mode replaces it,
- * in range mode starts or completes a range (an incomplete range has one day,
- * a complete one two sorted days, possibly equal), and in multiple mode toggles
- * the day (keeping days sorted).
+ * Complete ranges of a selection in `"range"` or `"ranges"` mode, where the
+ * selection is a flat list of sorted, disjoint ranges' ends, i.e. `[from_1,
+ * to_1, from_2, to_2, ...]`, followed by the start of an incomplete range,
+ * if any.
+ */
+export function ranges_of(selection: readonly Day[]): DayRange[] {
+  const ranges: DayRange[] = []
+  for (let i = 0; i + 1 < selection.length; i += 2) {
+    ranges.push([selection[i], selection[i + 1]])
+  }
+  return ranges
+}
+
+/** The start of an incomplete range of a selection in range modes, if any. */
+export function pending_of(selection: readonly Day[]): Day | null {
+  return selection.length % 2 == 1 ? selection[selection.length - 1] : null
+}
+
+/** A sorted range of two days, in any order. */
+export function range_of(a: Day, b: Day): DayRange {
+  return compare(a, b) <= 0 ? [a, b] : [b, a]
+}
+
+/**
+ * Adds a range to sorted, disjoint ranges, merging overlapping ones (i.e.
+ * sharing at least one day).
+ */
+export function add_range(ranges: readonly DayRange[], range: DayRange): DayRange[] {
+  const sorted = [...ranges, range].sort(([a], [b]) => compare(a, b))
+  const merged: DayRange[] = []
+  for (const [from, to] of sorted) {
+    const last = merged.at(-1)
+    if (last != null && compare(from, last[1]) <= 0) {
+      if (compare(to, last[1]) > 0) {
+        last[1] = to
+      }
+    } else {
+      merged.push([from, to])
+    }
+  }
+  return merged
+}
+
+function in_range([from, to]: DayRange, date: Day): boolean {
+  return compare(from, date) <= 0 && compare(date, to) <= 0
+}
+
+/**
+ * Updates a selection when a day is picked:
+ *
+ * - in `"single"` mode replaces it,
+ * - in `"multiple"` mode toggles the day (keeping days sorted),
+ * - in `"range"` mode starts or completes a range (an incomplete range has one
+ *   day, a complete one two sorted days, possibly equal),
+ * - in `"ranges"` mode completes a range (merging overlapping ones), removes a
+ *   range when a day within it is picked, or starts a new range.
+ *
+ * In range modes, the selection is a flat list of ranges' ends (see `ranges_of()`).
  */
 export function select(mode: SelectionMode, selection: readonly Day[], date: Day): Day[] {
   switch (mode) {
     case "single": {
       return [date]
     }
-    case "range": {
-      if (selection.length == 1) {
-        const [start] = selection
-        return compare(date, start) < 0 ? [date, start] : [start, date]
-      } else {
-        return [date]
-      }
-    }
     case "multiple": {
       const selected = selection.some((d) => is_equal(d, date))
       const days = selected ? selection.filter((d) => !is_equal(d, date)) : [...selection, date]
       return days.sort(compare)
     }
+    case "range": {
+      const pending = pending_of(selection)
+      return pending != null ? range_of(pending, date) : [date]
+    }
+    case "ranges": {
+      const ranges = ranges_of(selection)
+      const pending = pending_of(selection)
+      if (pending != null) {
+        return add_range(ranges, range_of(pending, date)).flat()
+      }
+      const i = ranges.findIndex((range) => in_range(range, date))
+      if (i != -1) {
+        return ranges.filter((_, j) => j != i).flat()
+      } else {
+        return [...ranges.flat(), date]
+      }
+    }
   }
 }
 
 /**
- * Whether a day is selected, or lies within a (complete) selected range.
+ * Selects a range of days, e.g. by dragging, replacing the range in `"range"`
+ * mode, or adding it in `"ranges"` mode (dropping an incomplete range).
+ */
+export function select_range(mode: "range" | "ranges", selection: readonly Day[], range: DayRange): Day[] {
+  if (mode == "range") {
+    return [...range]
+  } else {
+    return add_range(ranges_of(selection), range).flat()
+  }
+}
+
+/**
+ * Whether a day is selected, i.e. it's a selected day, lies within a
+ * (complete) selected range, or starts an incomplete range.
  */
 export function is_selected(mode: SelectionMode, selection: readonly Day[], date: Day): boolean {
-  if (mode == "range" && selection.length == 2) {
-    const [from, to] = selection
-    return compare(from, date) <= 0 && compare(date, to) <= 0
-  } else {
-    return selection.some((d) => is_equal(d, date))
+  switch (mode) {
+    case "single":
+    case "multiple": {
+      return selection.some((d) => is_equal(d, date))
+    }
+    case "range":
+    case "ranges": {
+      const pending = pending_of(selection)
+      return (pending != null && is_equal(pending, date)) || ranges_of(selection).some((range) => in_range(range, date))
+    }
   }
 }
 

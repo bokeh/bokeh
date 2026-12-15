@@ -166,6 +166,47 @@ describe("core/util/calendar module", () => {
       expect(cal.is_selected("multiple", days, d("2024-03-07"))).to.be.false
       expect(iso(cal.select("multiple", days, d("2024-03-10")))).to.be.equal(["2024-03-05"])
     })
+
+    it("in ranges mode", () => {
+      const start = cal.select("ranges", [], d("2024-03-10"))
+      expect(iso(start)).to.be.equal(["2024-03-10"])
+      const one = cal.select("ranges", start, d("2024-03-05"))
+      expect(iso(one)).to.be.equal(["2024-03-05", "2024-03-10"])
+      // starting another range keeps complete ones
+      const next = cal.select("ranges", one, d("2024-03-20"))
+      expect(iso(next)).to.be.equal(["2024-03-05", "2024-03-10", "2024-03-20"])
+      expect(cal.is_selected("ranges", next, d("2024-03-20"))).to.be.true
+      expect(cal.is_selected("ranges", next, d("2024-03-15"))).to.be.false
+      const two = cal.select("ranges", next, d("2024-03-18"))
+      expect(iso(two)).to.be.equal(["2024-03-05", "2024-03-10", "2024-03-18", "2024-03-20"])
+      expect(cal.ranges_of(two).map(iso)).to.be.equal([["2024-03-05", "2024-03-10"], ["2024-03-18", "2024-03-20"]])
+      expect(cal.pending_of(two)).to.be.null
+      // picking a day within a range removes it
+      expect(iso(cal.select("ranges", two, d("2024-03-07")))).to.be.equal(["2024-03-18", "2024-03-20"])
+      // overlapping ranges are merged
+      const pending = cal.select("ranges", two, d("2024-03-01"))
+      expect(iso(cal.select("ranges", pending, d("2024-03-19")))).to.be.equal(["2024-03-01", "2024-03-20"])
+      // a single day range
+      expect(iso(cal.select("ranges", next, d("2024-03-20")))).to.be.equal(["2024-03-05", "2024-03-10", "2024-03-20", "2024-03-20"])
+    })
+
+    it("in range modes with select_range()", () => {
+      const ranges = [d("2024-03-05"), d("2024-03-10"), d("2024-03-20")]
+      const range = cal.range_of(d("2024-03-12"), d("2024-03-08"))
+      expect(iso(cal.select_range("range", ranges, range))).to.be.equal(["2024-03-08", "2024-03-12"])
+      expect(iso(cal.select_range("ranges", ranges, range))).to.be.equal(["2024-03-05", "2024-03-12"])
+    })
+  })
+
+  it("should support add_range()", () => {
+    const r = (from: string, to: string): cal.DayRange => [d(from), d(to)]
+    const ranges = [r("2024-03-01", "2024-03-03"), r("2024-03-10", "2024-03-12")]
+    // adjacent ranges aren't merged
+    expect(cal.add_range(ranges, r("2024-03-04", "2024-03-05")).map(iso)).to.be.equal([
+      ["2024-03-01", "2024-03-03"], ["2024-03-04", "2024-03-05"], ["2024-03-10", "2024-03-12"],
+    ])
+    expect(cal.add_range(ranges, r("2024-03-03", "2024-03-10")).map(iso)).to.be.equal([["2024-03-01", "2024-03-12"]])
+    expect(cal.add_range(ranges, r("2024-03-11", "2024-03-11")).map(iso)).to.be.equal(ranges.map(iso))
   })
 
   it("should support navigate()", () => {

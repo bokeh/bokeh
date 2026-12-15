@@ -1,11 +1,11 @@
 import {BaseDatePicker, BaseDatePickerView, DateLike} from "./base_date_picker"
+import type {PickerMode} from "./base_date_picker"
 import type * as p from "core/properties"
-import type {SelectionMode} from "core/util/calendar"
 
 export class DatePickerView extends BaseDatePickerView {
   declare readonly model: DatePicker
 
-  get mode(): SelectionMode {
+  get mode(): PickerMode {
     return "single"
   }
 

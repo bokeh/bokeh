@@ -1,8 +1,9 @@
 import {BaseDatetimePicker, BaseDatetimePickerView} from "./base_datetime_picker"
+import type {PickerMode} from "./base_date_picker"
 import {DateLike, default_time} from "./base_date_picker"
 import type * as p from "core/properties"
 import type {VNode} from "core/vdom"
-import type {Day, SelectionMode, Time} from "core/util/calendar"
+import type {Day, Time} from "core/util/calendar"
 import {to_time, from_date, is_equal} from "core/util/calendar"
 
 import {signal, untracked} from "@preact/signals"
@@ -10,7 +11,7 @@ import {signal, untracked} from "@preact/signals"
 export class DatetimeRangePickerView extends BaseDatetimePickerView {
   declare readonly model: DatetimeRangePicker
 
-  get mode(): SelectionMode {
+  get mode(): PickerMode {
     return "range"
   }
 

@@ -15,14 +15,17 @@ import {signal, computed} from "@preact/signals"
 
 export {DateLike, DateLikeList}
 
-function to_specs(list: DateLikeList): DateSpec[]
-function to_specs(list: DateLikeList | null): DateSpec[] | null
-function to_specs(list: DateLikeList | null): DateSpec[] | null {
+/** How days are picked in pickers (multiple ranges aren't supported). */
+export type PickerMode = Exclude<SelectionMode, "ranges">
+
+export function to_specs(list: DateLikeList): DateSpec[]
+export function to_specs(list: DateLikeList | null): DateSpec[] | null
+export function to_specs(list: DateLikeList | null): DateSpec[] | null {
   return list?.map((item) => item instanceof Array ? [item[0], item[1]] as [DateLike, DateLike] : item) ?? null
 }
 
 /** Calendar's weekday numbers (0 is Sunday). */
-const weekday_of: {[key in DayOfWeek]: Weekday} = {
+export const weekday_of: {[key in DayOfWeek]: Weekday} = {
   sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6,
 }
 
@@ -43,7 +46,7 @@ export abstract class BaseDatePickerView extends PickerBaseView {
   declare readonly values: BaseDatePicker.Attrs
 
   /** How days are picked. */
-  abstract get mode(): SelectionMode
+  abstract get mode(): PickerMode
 
   /** Picked dates, as stored in the model's value (in order). */
   protected abstract _value_dates(): unknown[]

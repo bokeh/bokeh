@@ -192,6 +192,74 @@ describe("ui/calendar module", () => {
       }
     })
 
+    it("which shows and reports the given month", async () => {
+      const months: string[] = []
+      const on_month_change = (year: number, month: number) => months.push(`${year}-${month}`)
+      const {el, update, dispose} = await mount(CalendarControl, props({month: [2024, 6], on_month_change}))
+      try {
+        expect(shown_month(el)).to.be.equal("June 2024")
+        expect(months).to.be.equal([])
+        el.querySelector<HTMLButtonElement>(".bk-next")!.click()
+        await paint()
+        expect(shown_month(el)).to.be.equal("July 2024")
+        expect(months).to.be.equal(["2024-7"])
+        await update(props({month: [2024, 7], on_month_change}))
+        expect(shown_month(el)).to.be.equal("July 2024")
+        await update(props({month: [2025, 1], on_month_change}))
+        expect(shown_month(el)).to.be.equal("January 2025")
+        expect(months).to.be.equal(["2024-7"])
+      } finally {
+        dispose()
+      }
+    })
+
+    it("which reports the initial month, if not given", async () => {
+      const months: string[] = []
+      const {dispose} = await mount(CalendarControl, props({on_month_change: (year, month) => months.push(`${year}-${month}`)}))
+      try {
+        expect(months).to.be.equal(["2024-3"])
+      } finally {
+        dispose()
+      }
+    })
+
+    it("which reports clicks on any days", async () => {
+      const clicks: string[] = []
+      const selections: string[][] = []
+      const is_selectable = (date: Day) => date.day != 14
+      const {el, update, dispose} = await mount(CalendarControl, props({
+        is_selectable,
+        on_select: (s) => selections.push(s.map(cal.to_iso)),
+        on_day_click: (date) => clicks.push(cal.to_iso(date)),
+      }))
+      try {
+        day_el(el, "2024-03-14").click() // not selectable
+        day_el(el, "2024-03-15").click()
+        expect(clicks).to.be.equal(["2024-03-14", "2024-03-15"])
+        expect(selections).to.be.equal([["2024-03-15"]])
+        await update(props({disabled: true, on_day_click: (date) => clicks.push(cal.to_iso(date))}))
+        day_el(el, "2024-03-16").click()
+        expect(clicks).to.be.equal(["2024-03-14", "2024-03-15"])
+      } finally {
+        dispose()
+      }
+    })
+
+    it("which shows multiple selected ranges", async () => {
+      const selection = [d("2024-03-04"), d("2024-03-06"), d("2024-03-13"), d("2024-03-13"), d("2024-03-18")]
+      const {el, dispose} = await mount(CalendarControl, props({mode: "ranges", selection}))
+      try {
+        const selected = days(el).filter((day) => day.getAttribute("aria-selected") == "true").map((day) => day.dataset.date)
+        expect(selected).to.be.equal(["2024-03-04", "2024-03-05", "2024-03-06", "2024-03-13", "2024-03-18"])
+        expect(day_el(el, "2024-03-05").classList.contains("bk-in-range")).to.be.true
+        expect(day_el(el, "2024-03-13").classList.contains("bk-range-start")).to.be.true
+        expect(day_el(el, "2024-03-13").classList.contains("bk-range-end")).to.be.true
+        expect(day_el(el, "2024-03-18").classList.contains("bk-selected")).to.be.true
+      } finally {
+        dispose()
+      }
+    })
+
     it("which follows selection changed from outside", async () => {
       const {el, update, dispose} = await mount(CalendarControl, props())
       try {
@@ -266,6 +334,16 @@ describe("ui/calendar module", () => {
         try {
           await drag(el, "2024-03-05", "2024-03-12")
           expect(selections).to.be.equal([["2024-03-05", "2024-03-12"]])
+        } finally {
+          dispose()
+        }
+      })
+
+      it("by dragging another range in ranges mode", async () => {
+        const {el, dispose, selections} = await mount_range({mode: "ranges", selection: [d("2024-03-01"), d("2024-03-02")]})
+        try {
+          await drag(el, "2024-03-12", "2024-03-05")
+          expect(selections).to.be.equal([["2024-03-01", "2024-03-02", "2024-03-05", "2024-03-12"]])
         } finally {
           dispose()
         }
