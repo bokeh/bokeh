@@ -123,4 +123,14 @@ describe("Calendar", () => {
     expect(calendar.selection).to.be.equal(["2024-03-11"])
     expect(clicks).to.be.equal([])
   })
+
+  it("should show timestamps as wall-clock time in UTC", async () => {
+    // e.g. Python's naive datetimes (see #15781)
+    const selection = [Date.UTC(2024, 2, 11, 23, 30)]
+    const {calendar, view} = await display_calendar({mode: "multiple", time: true, selection})
+    expect(day_el(view, "2024-03-11").classList.contains("bk-selected")).to.be.true
+    expect(times(view)).to.be.equal(["23:30"])
+    await pick(view, "2024-03-13")
+    expect(calendar.selection).to.be.equal(["2024-03-11T23:30:00", "2024-03-13T23:30:00"])
+  })
 })
