@@ -923,10 +923,17 @@ export function Combobox(props: ComboboxProps): VNode {
   }
 
   // Offer completions again when matching changes, e.g. using search buttons.
+  // Also when none matched before, which closed the list, if the input has
+  // focus and text, e.g. when cycling through strategies until one matches.
   const {case_sensitive=true, ignore_diacritics=true, search_strategy="includes"} = props
   useLayoutEffect(() => {
     if (list.open.peek()) {
       refresh(true)
+    } else {
+      const {current: el} = el_ref
+      if (el != null && el.value != "" && (el.getRootNode() as Document | ShadowRoot).activeElement == el) {
+        refresh()
+      }
     }
   }, [case_sensitive, ignore_diacritics, search_strategy])
 

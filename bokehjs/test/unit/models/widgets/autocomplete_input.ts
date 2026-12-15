@@ -308,6 +308,33 @@ describe("AutocompleteInput", () => {
     expect(offered(view)).to.be.equal(["Lodz"])
   })
 
+  it("should offer completions again when search options change after none matched", async () => {
+    const completions = ["Paris", "Tokyo", "Lisbon"]
+    const obj = AutocompleteInput.create({completions, min_characters: 1, search_strategy: "includes"})
+    const {view} = await display(obj, [500, 300])
+    const {input_el, type} = typing(view)
+
+    input_el.focus()
+    await type("o")
+    expect(offered(view)).to.be.equal(["Tokyo", "Lisbon"])
+
+    obj.search_strategy = "starts_with"
+    await view.ready
+    expect(input_el.getAttribute("aria-expanded")).to.be.equal("false")
+
+    obj.search_strategy = "ends_with"
+    await view.ready
+    expect(input_el.getAttribute("aria-expanded")).to.be.equal("true")
+    expect(offered(view)).to.be.equal(["Tokyo"])
+
+    // Not when the input doesn't have focus.
+    input_el.blur()
+    await view.ready
+    obj.search_strategy = "includes"
+    await view.ready
+    expect(input_el.getAttribute("aria-expanded")).to.be.equal("false")
+  })
+
   it("should switch search options with left Alt+C, Alt+D, Alt+S and Alt+Shift+S, but not with AltGr", async () => {
     const completions = ["apple", "apricot"]
     const obj = AutocompleteInput.create({completions, case_sensitive: true, search_buttons: []})
