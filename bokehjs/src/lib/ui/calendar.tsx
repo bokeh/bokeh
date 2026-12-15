@@ -1,7 +1,7 @@
-import type {Day, SelectionMode, Weekday, Marker, MonthGridCell} from "core/util/calendar"
+import type {Day, DayRange, SelectionMode, Weekday, Marker, MonthGridCell} from "core/util/calendar"
 import {
   month_grid, weekdays, weekday, iso_week, to_date, today, add_months, is_equal, is_selected,
-  compare, select, navigate, to_iso, to_day,
+  compare, select, select_range, range_of, ranges_of, navigate, to_iso, to_day,
 } from "core/util/calendar"
 import {cls} from "core/vdom"
 import type {VNode, TargetedEvent} from "core/vdom"
@@ -17,8 +17,9 @@ export type CalendarControlProps = {
   /** How days are selected. */
   mode: SelectionMode
   /**
-   * Selected days. In range mode, an incomplete range has one day and a
-   * complete range two (possibly equal) days.
+   * Selected days. In range modes, these are ends of sorted, disjoint ranges
+   * (i.e. `[from_1, to_1, from_2, to_2, ...]`), followed by the start of an
+   * incomplete range, if any (see `ranges_of()`).
    */
   selection: readonly Day[]
   /** Called with the new selection when the user picks a day. */
@@ -37,6 +38,24 @@ export type CalendarControlProps = {
   disabled?: boolean
   /** Whether to show ISO 8601 week numbers in front of weeks. */
   week_numbers?: boolean
+  /**
+   * The shown month as `[year, month]` (months are 1-based). When given or
+   * changed, the calendar shows this month, otherwise the month of the selection
+   * or of `initial_date`.
+   */
+  month?: readonly [number, number] | null
+  /** Called when the shown month changes, including initially. */
+  on_month_change?: (year: number, month: number) => void
+  /**
+   * Called when the user clicks (taps or activates with the keyboard) a day,
+   * including days that can't be selected, but not when the calendar is disabled.
+   */
+  on_day_click?: (date: Day) => void
+}
+
+/** A month as a number, to compare months easily. */
+function month_index(year: number, month: number): number {
+  return 12*year + (month - 1)
 }
 
 type CalendarControlState = {
@@ -46,6 +65,8 @@ type CalendarControlState = {
   first: string | null
   /** The day a range is being dragged to, if any. */
   drag_to: Day | null
+  /** The last `month` given in props, to follow its changes. */
+  month: number | null
 }
 
 /** At most this many markers are shown on a day (all are described in its tooltip). */
@@ -53,7 +74,7 @@ const max_markers = 3
 
 /**
  * A month view of days with navigation between months, which allows picking
- * a day, a range of days (also by dragging) or multiple days. Follows the
+ * a day, multiple days, a range of days or multiple ranges (also by dragging). Follows the
  * WAI-ARIA date picker dialog pattern's grid, i.e. days are navigated with
  * the keyboard and only the focused day is in the tab order.
  *
@@ -77,23 +98,31 @@ export class CalendarControl extends Component<CalendarControlProps, CalendarCon
       focused: selection.length != 0 ? selection[0] : initial_date ?? today(),
       first: selection.length != 0 ? to_iso(selection[0]) : null,
       drag_to: null,
+      month: null,
     }
   }
 
   /**
    * Follows changes of the selection made outside of the calendar (e.g. by typing
    * a date), when rendering, so that the change is visible immediately. Changes made
-   * by picking a day are no-ops, because the picked day is already focused.
+   * by picking a day are no-ops, because the picked day is already focused. Then
+   * follows changes of the shown month given in props.
    */
   static override getDerivedStateFromProps(props: CalendarControlProps, state: CalendarControlState): Partial<CalendarControlState> | null {
-    const {selection} = props
+    const {selection, month = null} = props
+    let {focused} = state
     const first = selection.length != 0 ? to_iso(selection[0]) : null
-    if (first == state.first) {
+    if (first != state.first && selection.length != 0) {
+      focused = selection[0]
+    }
+    const shown_month = month != null ? month_index(...month) : null
+    if (shown_month != null && shown_month != state.month) {
+      focused = add_months(focused, shown_month - month_index(focused.year, focused.month))
+    }
+    if (first == state.first && shown_month == state.month) {
       return null
-    } else if (selection.length != 0 && !is_equal(selection[0], state.focused)) {
-      return {first, focused: selection[0]}
     } else {
-      return {first}
+      return {first, month: shown_month, focused: is_equal(focused, state.focused) ? state.focused : focused}
     }
   }
 
@@ -115,6 +144,14 @@ export class CalendarControl extends Component<CalendarControlProps, CalendarCon
     this._set_focused((date) => add_months(date, n))
   }
 
+  /** Clicks a day, which picks it, if it's selectable. */
+  activate(date: Day): void {
+    if (!this.is_disabled) {
+      this.props.on_day_click?.(date)
+      this.pick(date)
+    }
+  }
+
   pick(date: Day): void {
     if (!this.is_disabled && this._is_selectable(date)) {
       const {mode, selection, on_select} = this.props
@@ -123,21 +160,32 @@ export class CalendarControl extends Component<CalendarControlProps, CalendarCon
     }
   }
 
-  /** The selectable day under the pointer, if any (with touch, events target where the touch started). */
-  protected _day_at(event: PointerEvent): Day | null {
+  /** The day under the pointer, if any (with touch, events target where the touch started). */
+  protected _date_at(event: PointerEvent): Day | null {
     const root = this._grid_el?.getRootNode()
     if (!(root instanceof Document || root instanceof ShadowRoot)) {
       return null
     }
     const el = root.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>("[data-date]")
-    const date = el?.dataset.date != null ? to_day(el.dataset.date) : null
+    return el?.dataset.date != null ? to_day(el.dataset.date) : null
+  }
+
+  /** The selectable day under the pointer, if any. */
+  protected _day_at(event: PointerEvent): Day | null {
+    const date = this._date_at(event)
     return date != null && !this.is_disabled && this._is_selectable(date) ? date : null
   }
 
-  // In range mode, a range can be selected by dragging from one day to another.
+  /** Whether ranges are picked, which can be also dragged. */
+  get is_range_mode(): boolean {
+    const {mode} = this.props
+    return mode == "range" || mode == "ranges"
+  }
+
+  // In range modes, a range can be selected by dragging from one day to another.
 
   protected _start_drag(event: PointerEvent): void {
-    if (this.props.mode == "range") {
+    if (this.is_range_mode) {
       const date = this._day_at(event)
       if (date != null) {
         this._drag_from = date
@@ -167,17 +215,18 @@ export class CalendarControl extends Component<CalendarControlProps, CalendarCon
     if (to == null) {
       return
     } else if (is_equal(from, to)) {
-      this.pick(from) // releasing on the initial day is a click, which starts a range
+      this.activate(from) // releasing on the initial day is a click, which starts a range
     } else {
+      const {mode, selection, on_select} = this.props
       this.setState({focused: to})
-      this.props.on_select(compare(from, to) < 0 ? [from, to] : [to, from])
+      on_select(select_range(mode as "range" | "ranges", selection, range_of(from, to)))
     }
   }
 
   protected _tap(event: PointerEvent): void {
-    const date = this._day_at(event)
+    const date = this._date_at(event)
     if (date != null) {
-      this.pick(date)
+      this.activate(date)
     }
   }
 
@@ -214,7 +263,23 @@ export class CalendarControl extends Component<CalendarControlProps, CalendarCon
     }
   }
 
-  override componentDidUpdate(): void {
+  /** Notifies about the shown month, if it isn't the one given in props. */
+  protected _notify_month(prev: Day | null): void {
+    const {focused} = this.state
+    const {month = null, on_month_change} = this.props
+    const shown = month_index(focused.year, focused.month)
+    const changed = prev == null || shown != month_index(prev.year, prev.month)
+    if (changed && (month == null || month_index(...month) != shown)) {
+      on_month_change?.(focused.year, focused.month)
+    }
+  }
+
+  override componentDidMount(): void {
+    this._notify_month(null)
+  }
+
+  override componentDidUpdate(_prev_props: CalendarControlProps, prev_state: CalendarControlState): void {
+    this._notify_month(prev_state.focused)
     if (this._move_focus) {
       this._move_focus = false
       this._grid_el?.querySelector<HTMLElement>("[tabindex='0']")?.focus()
@@ -233,7 +298,7 @@ export class CalendarControl extends Component<CalendarControlProps, CalendarCon
     const {focused} = this.state
     if (event.key == "Enter" || event.key == " ") {
       event.preventDefault()
-      this.pick(focused)
+      this.activate(focused)
       return
     }
     const {first_weekday = 0} = this.props
@@ -290,14 +355,15 @@ export class CalendarControl extends Component<CalendarControlProps, CalendarCon
     )
   }
 
-  /** The selection, or a range being dragged in its place. */
+  /** The selection, including a range being dragged. */
   protected _shown(): readonly Day[] {
     const from = this._drag_from
     const {drag_to} = this.state
+    const {mode, selection} = this.props
     if (from != null && drag_to != null && !is_equal(from, drag_to)) {
-      return compare(from, drag_to) < 0 ? [from, drag_to] : [drag_to, from]
+      return select_range(mode as "range" | "ranges", selection, range_of(from, drag_to))
     } else {
-      return this.props.selection
+      return selection
     }
   }
 
@@ -315,7 +381,10 @@ export class CalendarControl extends Component<CalendarControlProps, CalendarCon
     const weekday_names = weekdays(first_weekday).map((weekday) => weekday_name.format(to_date({year: 2023, month: 1, day: 1 + weekday})))
 
     const shown = this._shown()
-    const range = mode == "range" && shown.length == 2 ? shown : null
+    const ranges = this.is_range_mode ? ranges_of(shown) : []
+    const range_at = (date: Day): DayRange | null => {
+      return ranges.find(([from, to]) => compare(from, date) <= 0 && compare(date, to) <= 0) ?? null
+    }
 
     return (
       <div class={cls(calendar_css.calendar, week_numbers ? calendar_css.with_week_numbers : null)}>
@@ -326,7 +395,7 @@ export class CalendarControl extends Component<CalendarControlProps, CalendarCon
         </div>
         <div
           ref={this._grid_ref}
-          class={cls(calendar_css.days, mode == "range" ? calendar_css.draggable : null)}
+          class={cls(calendar_css.days, this.is_range_mode ? calendar_css.draggable : null)}
           role="grid"
           aria-label={month_name}
           onKeyDown={this._on_key_down}
@@ -337,6 +406,7 @@ export class CalendarControl extends Component<CalendarControlProps, CalendarCon
               {week.map(({date, in_month}) => {
                 const selectable = this._is_selectable(date)
                 const selected = is_selected(mode, shown, date)
+                const range = range_at(date)
                 const range_start = range != null && is_equal(date, range[0])
                 const range_end = range != null && is_equal(date, range[1])
                 const in_range = range != null && compare(range[0], date) < 0 && compare(date, range[1]) < 0
@@ -366,7 +436,7 @@ export class CalendarControl extends Component<CalendarControlProps, CalendarCon
                     tabIndex={is_equal(date, focused) ? 0 : -1}
                     disabled={disabled}
                     // pointer clicks are handled as taps, these are e.g. from assistive technology
-                    onClick={(event) => event.detail == 0 && this.pick(date)}
+                    onClick={(event) => event.detail == 0 && this.activate(date)}
                   >
                     {date.day}
                     {day_markers.length != 0 && (
