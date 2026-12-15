@@ -1,6 +1,7 @@
 export {AbstractButton}             from "./abstract_button"
 export {AutocompleteInput}          from "./autocomplete_input"
 export {Button}                     from "./button"
+export {Calendar}                   from "./calendar"
 export {CheckboxButtonGroup}        from "./checkbox_button_group"
 export {CheckboxGroup}              from "./checkbox_group"
 export {Checkbox}                   from "./checkbox"

@@ -45,6 +45,7 @@ export type ConnectionEventType =
 export type ModelEventType =
   "axis_click" |
   "button_click" |
+  "day_click" |
   "file_input_change" |
   "legend_item_click" |
   "menu_item_click" |
@@ -88,6 +89,7 @@ export type BokehEventMap = {
   clear_input: ClearInput
   connection_lost: ConnectionLost
   client_reconnected: ClientReconnected
+  day_click: DayClick
   document_ready: DocumentReady
   doubletap: DoubleTap
   file_input_change: FileInputChange
@@ -306,6 +308,20 @@ export class MenuItemClick extends ModelEvent {
   protected override get event_values(): Attrs {
     const {item} = this
     return {...super.event_values, item}
+  }
+}
+
+@event("day_click")
+export class DayClick extends ModelEvent {
+
+  /** The clicked day as an ISO 8601 date, e.g. `"2024-03-15"`. */
+  constructor(readonly date: string) {
+    super()
+  }
+
+  protected override get event_values(): Attrs {
+    const {date} = this
+    return {...super.event_values, date}
   }
 }
 

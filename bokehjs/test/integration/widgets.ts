@@ -25,7 +25,7 @@ import {
   MultiChoice, Select, MultiSelect,
   Slider, RangeSlider, DateSlider, DateRangeSlider, CategoricalSlider,
   TimePicker,
-  DateMarker, DatePicker, DateRangePicker, MultipleDatePicker,
+  Calendar, DateMarker, DatePicker, DateRangePicker, MultipleDatePicker,
   DatetimePicker, DatetimeRangePicker, MultipleDatetimePicker,
   Paragraph, Div, PreText,
   Progress,
@@ -982,6 +982,54 @@ describe("Widgets", () => {
     })
 
     await display(obj, [320, 120])
+  })
+
+  describe("should support Calendar", () => {
+    const month: [number, number] = [2024, 3]
+
+    it("in single mode", async () => {
+      await display(Calendar.create({month, selection: ["2024-03-15"]}), [300, 330])
+    })
+
+    it("in multiple mode", async () => {
+      await display(Calendar.create({mode: "multiple", selection: ["2024-03-11", "2024-03-13", "2024-03-21"]}), [300, 330])
+    })
+
+    it("in range mode", async () => {
+      await display(Calendar.create({mode: "range", selection: [["2024-03-11", "2024-03-15"]]}), [300, 330])
+    })
+
+    it("in ranges mode", async () => {
+      const selection: Calendar.Attrs["selection"] = [["2024-03-04", "2024-03-06"], "2024-03-13", ["2024-03-18", "2024-03-22"]]
+      await display(Calendar.create({mode: "ranges", selection}), [300, 330])
+    })
+
+    it("with constraints, markers and week numbers", async () => {
+      const markers = [
+        DateMarker.create({dates: ["2024-03-17"], label: "Holiday", color: "green"}),
+        DateMarker.create({dates: [["2024-03-11", "2024-03-15"]], label: "Conference", color: "orange"}),
+      ]
+      const calendar = Calendar.create({
+        mode: "ranges",
+        selection: [["2024-03-04", "2024-03-06"]],
+        min_date: "2024-03-02",
+        max_date: "2024-03-29",
+        disabled_dates: [["2024-03-23", "2024-03-24"]],
+        markers,
+        week_numbers: true,
+        first_day_of_week: "sunday",
+      })
+      await display(calendar, [330, 330])
+    })
+
+    it("with time in range mode", async () => {
+      const selection: Calendar.Attrs["selection"] = [["2024-03-11T09:00:00", "2024-03-15T17:30:00"]]
+      await display(Calendar.create({mode: "range", time: true, seconds: true, clock: "12h", selection}), [330, 450])
+    })
+
+    it("with disabled=true", async () => {
+      await display(Calendar.create({mode: "range", time: true, selection: [["2024-03-11", "2024-03-15"]], disabled: true}), [300, 400])
+    })
   })
 
   describe("should support LightDark widget", () => {
