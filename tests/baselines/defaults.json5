@@ -4488,6 +4488,7 @@
       "LineGlyph",
       "FillGlyph",
       "HatchGlyph",
+      "SupportsHitDilation",
     ],
     xs: {
       type: "field",
@@ -4497,7 +4498,6 @@
       type: "field",
       field: "ys",
     },
-    hit_dilation: 1.0,
     size: {
       type: "value",
       value: 4,

@@ -21,9 +21,6 @@ New features
   expanding point hits by a screen-pixel radius. The default is ``3`` for
   stroked glyphs and ``0`` for markers and circles. Rendering and region
   selection are unchanged.
-* Added :class:`~bokeh.models.Geometry` for point, line, polygon and mixed
-  collection features with one styling and selection row per feature.
-  Use it with ``add_glyph()`` and an explicit geometry field.
 * Added :class:`~bokeh.models.MultiScatter` and
   :func:`~bokeh.plotting.figure.multi_scatter` for grouped markers stored in
   nested coordinate columns. Selection, filtering and hover operate on each

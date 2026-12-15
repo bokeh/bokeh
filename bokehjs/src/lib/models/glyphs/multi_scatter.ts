@@ -10,7 +10,7 @@ import * as p from "core/properties"
 import {minmax2} from "core/util/arrayable"
 import type {Context2d} from "core/util/canvas"
 import {is_MarkerType, marker_funcs} from "./defs"
-import {Glyph, GlyphView} from "./glyph"
+import {Glyph, GlyphView, SupportsHitDilation} from "./glyph"
 import {Selection} from "../selections/selection"
 import type {MultiScatterGL} from "./webgl/multi_scatter"
 
@@ -112,12 +112,12 @@ export class MultiScatterView extends GlyphView {
 
   protected override _hit_point(geometry: PointGeometry): Selection {
     const {sx, sy} = geometry
-    const radius = this.max_size*this.model.hit_dilation
+    const radius = this.max_size/2 + this.model.hit_dilation
     const [x0, x1] = this.renderer.xscale.r_invert(sx - radius, sx + radius)
     const [y0, y1] = this.renderer.yscale.r_invert(sy - radius, sy + radius)
     const candidates = this.index.indices({x0, x1, y0, y1})
     return this._hit_features(candidates, (i, px, py) => {
-      const hit_radius = this.size.get(i)*this.model.hit_dilation/2
+      const hit_radius = this.size.get(i)/2 + this.model.hit_dilation
       return abs(px - sx) <= hit_radius && abs(py - sy) <= hit_radius
     })
   }
@@ -206,8 +206,7 @@ export namespace MultiScatter {
     size: p.DistanceSpec
     angle: p.AngleSpec
     marker: p.MarkerSpec
-    hit_dilation: p.Property<number>
-  } & Mixins
+  } & Mixins & SupportsHitDilation
 
   export type Mixins = LineVector & FillVector & HatchVector
   export type Visuals = Glyph.Visuals & {line: visuals.LineVector, fill: visuals.FillVector, hatch: visuals.HatchVector}
@@ -229,14 +228,14 @@ export class MultiScatter extends Glyph {
 
   static {
     this.prototype.default_view = MultiScatterView
-    this.define<MultiScatter.Props>(({Float}) => ({
+    this.define<SupportsHitDilation>(SupportsHitDilation)
+    this.define<MultiScatter.Props>({
       xs:           [ p.XCoordinateSeqSpec, {field: "xs"} ],
       ys:           [ p.YCoordinateSeqSpec, {field: "ys"} ],
       size:         [ p.ScreenSizeSpec, {value: 4} ],
       angle:        [ p.AngleSpec, 0 ],
       marker:       [ p.MarkerSpec, {value: "circle"} ],
-      hit_dilation: [ Float, 1.0 ],
-    }))
+    })
     this.mixins<MultiScatter.Mixins>([LineVector, FillVector, HatchVector])
   }
 }

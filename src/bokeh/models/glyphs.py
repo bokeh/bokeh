@@ -1179,7 +1179,7 @@ class MultiPolygons(Glyph, LineGlyph, FillGlyph, HatchGlyph):
     The {prop} values for the multipolygons.
     """)
 
-class MultiScatter(Glyph, LineGlyph, FillGlyph, HatchGlyph):
+class MultiScatter(Glyph, LineGlyph, FillGlyph, HatchGlyph, SupportsHitDilation):
     ''' Render nested column coordinates as feature-indexed marker groups.
 
     Each nested pair in ``xs`` and ``ys`` is one selectable and styleable
@@ -1211,10 +1211,6 @@ class MultiScatter(Glyph, LineGlyph, FillGlyph, HatchGlyph):
 
     ys = NumberSpec(default=field("ys"), help="""
     The y-coordinates for each feature, given as a list of lists.
-    """)
-
-    hit_dilation = Size(default=1.0, help="""
-    The factor by which to dilate the hit radius used by interaction tools.
     """)
 
     size = SizeSpec(default=4, help="""

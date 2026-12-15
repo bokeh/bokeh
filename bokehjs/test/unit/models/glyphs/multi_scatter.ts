@@ -12,6 +12,33 @@ import {MultiScatter, MultiScatterView} from "@bokehjs/models/glyphs/multi_scatt
 const {abs} = Math
 
 describe("MultiScatter", () => {
+  for (const axis_type of ["linear", "log"] as const) {
+    it(`dilates point hits by screen pixels on ${axis_type} axes`, async () => {
+      const glyph = MultiScatter.create({size: {field: "size"}})
+      const view = await create_glyph_view(glyph, {
+        xs: [[10], [60]], ys: [[10], [60]], size: [8, 20],
+      }, {axis_type})
+      expect(glyph.hit_dilation).to.be.equal(0)
+      for (const [i, size] of [8, 20].entries()) {
+        const sx = view.sxs.get(i)[0] + size/2 + 5
+        const sy = view.sys.get(i)[0]
+        expect(view.hit_test({type: "point", sx, sy})?.indices).to.be.equal([])
+      }
+      glyph.hit_dilation = 6
+      for (const [i, size] of [8, 20].entries()) {
+        const sx = view.sxs.get(i)[0] + size/2 + 5
+        const sy = view.sys.get(i)[0]
+        expect(view.hit_test({type: "point", sx, sy})?.indices).to.be.equal([i])
+        expect(view.hit_test({type: "point", sx: sx + 2, sy})?.indices).to.be.equal([])
+        const rect: HitTestRect = {
+          type: "rect", sx0: sx - 1, sx1: sx + 1,
+          sy0: sy - 1, sy1: sy + 1, greedy: true,
+        }
+        expect(view.hit_test(rect)?.indices).to.be.equal([])
+      }
+    })
+  }
+
   it("treats each nested coordinate sequence as one feature", async () => {
     const glyph = MultiScatter.create({
       xs: {field: "xs"},

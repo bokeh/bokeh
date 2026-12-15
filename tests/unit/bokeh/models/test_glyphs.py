@@ -72,7 +72,7 @@ def test_stroked_glyph_hit_dilation() -> None:
         glyph.hit_dilation = 6
         assert glyph.hit_dilation == 6
 
-    for glyph_type in (m.Circle, m.Scatter):
+    for glyph_type in (m.Circle, m.Scatter, m.MultiScatter):
         glyph = glyph_type()
         assert glyph.hit_dilation == 0
         glyph.hit_dilation = 2
@@ -780,7 +780,7 @@ def test_MultiScatter() -> None:
     assert glyph.size == 4
     assert glyph.angle == 0
     assert glyph.marker == "circle"
-    assert glyph.hit_dilation == 1.0
+    assert glyph.hit_dilation == 0
     check_line_properties(glyph)
     check_fill_properties(glyph)
     check_hatch_properties(glyph)
