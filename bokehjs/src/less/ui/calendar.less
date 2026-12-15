@@ -107,7 +107,12 @@
 }
 
 .bk-day {
+  // a range's band and a selected day's fill are drawn under the day's number
+  --range-color: color-mix(in srgb, var(--primary-color) 25%, transparent);
+  --selected-color: var(--primary-color);
+
   position: relative;
+  isolation: isolate;
   height: var(--day-size);
   padding: 0;
   border: var(--border-width) var(--border-style) transparent;
@@ -134,24 +139,43 @@
     border-color: var(--border-color);
   }
 
-  &.bk-in-range {
-    border-radius: 0;
-    background-color: var(--surface-background-color);
+  &::before, &::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
   }
 
+  // Days of a range (with its ends) are covered by a continuous band, with
+  // rounded caps at the ends of ranges and weeks. Thus adjacent ranges and
+  // one-day ranges (a band around a selected day) are distinguishable.
+  &.bk-in-range::before {
+    // over the (transparent) border, so that bands of adjacent days connect
+    inset: 2px calc(-1 * var(--border-width));
+    background-color: var(--range-color);
+  }
+
+  &.bk-range-start::before, .bk-week > &:first-of-type::before {
+    left: 2px;
+    border-top-left-radius: var(--border-radius);
+    border-bottom-left-radius: var(--border-radius);
+  }
+
+  &.bk-range-end::before, .bk-week > &:last-of-type::before {
+    right: 2px;
+    border-top-right-radius: var(--border-radius);
+    border-bottom-right-radius: var(--border-radius);
+  }
+
+  // Selected days and ends of ranges.
   &.bk-selected {
-    background-color: var(--primary-color);
     color: var(--inverted-color);
-  }
 
-  &.bk-range-start:not(.bk-range-end) {
-    border-top-right-radius: 0;
-    border-bottom-right-radius: 0;
-  }
-
-  &.bk-range-end:not(.bk-range-start) {
-    border-top-left-radius: 0;
-    border-bottom-left-radius: 0;
+    &::after {
+      inset: 4px;
+      border-radius: var(--border-radius);
+      background-color: var(--selected-color);
+    }
   }
 
   &[aria-disabled="true"] {
@@ -166,12 +190,14 @@
     color: var(--disabled-color);
     cursor: not-allowed;
 
-    &:hover:not(.bk-in-range, .bk-selected) {
+    --range-color: color-mix(in srgb, var(--disabled-color) 25%, transparent);
+    --selected-color: var(--disabled-color);
+
+    &:hover {
       background-color: transparent;
     }
 
     &.bk-selected {
-      background-color: var(--disabled-color);
       color: var(--inverted-color);
     }
   }
@@ -182,7 +208,7 @@
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 4px;
+  bottom: 6px;
   display: flex;
   justify-content: center;
   gap: 2px;
