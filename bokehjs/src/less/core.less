@@ -12,9 +12,10 @@
   box-sizing: inherit;
 }
 
-:where(*:not(svg, svg *)) {
-  // Keep font-family inheritance out of SVG elements so presentation attributes
-  // (e.g. <text font-family="Courier">) are not overridden by author rules.
+:where(:not([font-family])) {
+  // Force inheritance to override UA fonts on form controls (e.g. button, input, select)
+  // rather than using *, so SVG [font-family] presentation attributes are not overridden
+  // and selector specificity stays at 0.
   font-family: inherit;
 }
 
