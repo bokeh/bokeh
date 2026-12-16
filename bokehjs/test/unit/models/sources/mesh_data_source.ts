@@ -1,6 +1,7 @@
 import {stub} from "sinon"
 import {expect} from "#framework/assertions"
 import {Document} from "@bokehjs/document"
+import {with_log_level} from "@bokehjs/core/logging"
 import type {Arrayable, Data} from "@bokehjs/core/types"
 import {ndarray} from "@bokehjs/core/util/ndarray"
 import {get_value} from "@bokehjs/core/util/templating"
@@ -26,6 +27,7 @@ describe("MeshDataSource", () => {
           x_field: field, connectivity_field: field,
         })
         expect(source.get(field)).to.be.equal([[0, 1, 2]])
+        expect(source.get_record(0)[field]).to.be.equal([0, 1, 2])
         expect(source.get_record(0).value).to.be.equal(7)
         expect(source.get("geometry")).to.be.equal([{type: "Polygon", coordinates: [[[0, 0], [1, 0], [0, 1]]]}])
       }
@@ -141,6 +143,20 @@ describe("MeshDataSource", () => {
     mesh.vertex_id_field = "alternate_id"
     expect(mesh.get("xs")).to.be.equal([[20, 30], [30, 50]])
     expect(lookup.v_compute(mesh)).to.be.equal([[20, 30], [30, 50]])
+  })
+
+  it("applies the reference policy to IDs beyond the shortest vertex column", () => {
+    const vertices = ColumnDataSource.create({data: {id: [10, 20, 30], x: [0, 1, 2], y: [0, 1, 0]}})
+    const mesh = MeshDataSource.create({vertices, cells: [[10, 20], [10, 30]], vertex_id_field: "id"})
+    with_log_level("error", () => {
+      vertices.data = {...vertices.data, x: [0, 1]}
+      expect(() => mesh.get("xs")).to.throw(Error, "out of bounds")
+      mesh.invalid_references = "omit"
+      expect(mesh.get("xs")).to.be.equal([[0, 1], []])
+      expect(mesh.get("ys")).to.be.equal([[0, 1], []])
+      vertices.data = {...vertices.data, x: [0, 1, 2]}
+    })
+    expect(mesh.get("xs")).to.be.equal([[0, 1], [0, 2]])
   })
 
   it("rejects a vertex ID column replaced by a shaped array", () => {

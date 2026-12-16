@@ -1932,39 +1932,42 @@ def _mesh_connectivity_rows(cells: IndexedDataSource, field: str) -> Iterable[An
             raise ValueError("mesh connectivity must contain sequences of vertex IDs or indices")
         yield cell
 
-def _validate_mesh_vertex_ids(vertices: IndexedDataSource, cells: IndexedDataSource, id_field: str, connectivity_field: str, *, omit: bool = False) -> None:
-    if not isinstance(vertices, ColumnDataSource):
-        return
+def _mesh_vertex_rows(vertices: ColumnDataSource, id_field: str) -> dict[str | int, int]:
     if id_field not in vertices.data:
         raise ValueError(f"unknown vertex ID field {id_field!r}")
-    ids: set[str | int] = set()
+    rows: dict[str | int, int] = {}
     for index, value in enumerate(vertices.data[id_field]):
         key = _mesh_vertex_id(value)
-        if key in ids:
+        if key in rows:
             raise ValueError(f"duplicate mesh vertex ID {key!r} at row {index}")
-        ids.add(key)
-    for index, cell in enumerate(_mesh_connectivity_rows(cells, connectivity_field)):
-        for value in cell:
-            key = _mesh_vertex_id(value)
-            if key not in ids and not omit:
-                raise ValueError(f"unknown mesh vertex ID {key!r} in cell {index}")
-
-def _validate_mesh_indices(vertices: IndexedDataSource, cells: IndexedDataSource, connectivity_field: str, *, omit: bool = False) -> None:
-    columns = vertices.data.values() if isinstance(vertices, ColumnDataSource) else ()
-    length = min((len(column) for column in columns), default=None)
-    for cell in _mesh_connectivity_rows(cells, connectivity_field):
-        for index in cell:
-            if isinstance(index, (bool, np.bool_)) or not isinstance(index, (int, np.integer)):
-                raise ValueError("mesh connectivity indices must be integers")
-            if not omit and (index < 0 or (length is not None and index >= length)):
-                raise ValueError(f"mesh connectivity index {index} is out of bounds")
+        rows[key] = index
+    return rows
 
 def _validate_mesh_references(vertices: IndexedDataSource, cells: IndexedDataSource, connectivity_field: str,
                               vertex_id_field: str | None, *, omit: bool) -> None:
-    if vertex_id_field is None:
-        _validate_mesh_indices(vertices, cells, connectivity_field, omit=omit)
-    else:
-        _validate_mesh_vertex_ids(vertices, cells, vertex_id_field, connectivity_field, omit=omit)
+    rows = None
+    length = None
+    if isinstance(vertices, ColumnDataSource):
+        # Match BokehJS's shortest available row count during partial column updates.
+        length = min((len(column) for column in vertices.data.values()), default=None)
+        if vertex_id_field is not None:
+            rows = _mesh_vertex_rows(vertices, vertex_id_field)
+
+    for i, cell in enumerate(_mesh_connectivity_rows(cells, connectivity_field)):
+        for value in cell:
+            if vertex_id_field is None:
+                if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, np.integer)):
+                    raise ValueError("mesh connectivity indices must be integers")
+                index = value
+            else:
+                key = _mesh_vertex_id(value)
+                if rows is None or omit:
+                    continue
+                if key not in rows:
+                    raise ValueError(f"unknown mesh vertex ID {key!r} in cell {i}")
+                index = rows[key]
+            if not omit and (index < 0 or (length is not None and index >= length)):
+                raise ValueError(f"mesh connectivity index {index} is out of bounds")
 
 class MeshDataSource(IndexedDataSource):
     ''' A cell-indexed source containing shared vertices and mesh connectivity.

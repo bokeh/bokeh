@@ -362,7 +362,7 @@ class Serializer:
         return obj
 
     def _encode_int(self, obj: int) -> AnyRep:
-        if -MAX_SAFE_INT < obj <= MAX_SAFE_INT:
+        if -MAX_SAFE_INT <= obj <= MAX_SAFE_INT:
             return obj
         else:
             from ..util.warnings import warn

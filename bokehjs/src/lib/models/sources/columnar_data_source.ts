@@ -152,11 +152,12 @@ export abstract class ColumnarDataSource extends IndexedDataSource {
   get_row(index: Index): PlainObject {
     const i = isNumber(index) ? index : index.index
     const result: PlainObject = {}
+    const row = dict(result)
     for (const [column, array] of entries(this.data)) {
       if (is_NDArray(array) && array.dimension > 1) {
         define_lazy_row_value(result, column, array, i)
       } else {
-        result[column] = array[i]
+        row.set(column, array[i])
       }
     }
     return result

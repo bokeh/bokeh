@@ -281,32 +281,48 @@ export class MeshDataSource extends IndexedDataSource {
       throw new Error("mesh connectivity must contain one-dimensional sequences")
     }
     const length = is_NDArray(indices) ? indices.shape[0] : indices.length
-    const cells = Array.from({length}, (_, i) => {
+    const vertex_length = this.vertices.get_length()
+    const rows = this.vertex_id_field == null ? null : this._vertex_rows(this.vertex_id_field)
+    this._resolved_indices = Array.from({length}, (_, i) => {
       const cell = get_array_item(indices, i)
       if (!isArrayable(cell) || (is_NDArray(cell) && cell.dimension != 1)) {
         throw new Error("mesh connectivity must contain sequences of vertex IDs or indices")
       }
-      return cell
-    })
-    if (this.vertex_id_field == null) {
-      const vertex_length = this.vertices.get_length()
-      const resolved = cells.map((cell) => {
-        const row = Array.from(cell, (index) => {
-          if (!isInteger(index)) {
+
+      const resolved = Array.from(cell, (value) => {
+        if (rows == null) {
+          if (!isInteger(value)) {
             throw new Error("mesh connectivity indices must be integers")
           }
-          return index
-        })
-        const missing = row.find((index) => index < 0 || (vertex_length != null && index >= vertex_length))
-        if (missing != null && this.invalid_references == "error") {
-          throw new Error(`mesh connectivity index ${missing} is out of bounds`)
+          return value
         }
-        return missing != null ? [] : row
+        if (!is_vertex_id(value)) {
+          throw new Error(invalid_vertex_id)
+        }
+        const index = rows.get(value)
+        if (index == null && this.invalid_references == "error") {
+          throw new Error(`unknown mesh vertex ID '${value}' in cell ${i}`)
+        }
+        return index
       })
-      this._resolved_indices = resolved
-      return this._resolved_indices
-    }
-    const id_field = this.vertex_id_field
+      // An ID can exist before its coordinate columns have caught up.
+      for (const index of resolved) {
+        if (index == null) {
+          return []
+        }
+        if (index < 0 || (vertex_length != null && index >= vertex_length)) {
+          if (this.invalid_references == "error") {
+            throw new Error(`mesh connectivity index ${index} is out of bounds`)
+          }
+          return []
+        }
+      }
+      return resolved
+    })
+    return this._resolved_indices
+  }
+
+  private _vertex_rows(id_field: string): Map<MeshDataSource.VertexID, number> {
     const ids = this.vertices.get_field(id_field)
     if (ids == null) {
       throw new Error(`unknown vertex ID field '${id_field}'`)
@@ -325,21 +341,7 @@ export class MeshDataSource extends IndexedDataSource {
       }
       rows.set(id, i)
     }
-    this._resolved_indices = cells.map((cell, i) => {
-      const resolved = Array.from(cell, (id) => {
-        if (!is_vertex_id(id)) {
-          throw new Error(invalid_vertex_id)
-        }
-        const index = rows.get(id)
-        if (index == null && this.invalid_references == "error") {
-          throw new Error(`unknown mesh vertex ID '${id}' in cell ${i}`)
-        }
-        return index
-      })
-      // An unresolved reference omits the entire cell without changing its row index.
-      return resolved.every((index) => index !== undefined) ? resolved : []
-    })
-    return this._resolved_indices
+    return rows
   }
 
   private _coordinate_field(name: CoordinateField): unknown[][] | null {
