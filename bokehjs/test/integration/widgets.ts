@@ -746,21 +746,21 @@ describe("Widgets", () => {
   })
 
   it("should allow TimePicker", async () => {
-    const t0 = "09:37:52"
+    const t0 = (9*60*60 + 37*60 + 52)*1000
     const obj = TimePicker.create({value: t0})
     const {view} = await display(obj, [500, 150])
     await open_picker(view)
   })
 
   it("should allow TimePicker with seconds", async () => {
-    const t0 = "09:37:52"
+    const t0 = (9*60*60 + 37*60 + 52)*1000
     const obj = TimePicker.create({value: t0, time_format: "H:i:S", seconds: true})
     const {view} = await display(obj, [500, 150])
     await open_picker(view)
   })
 
   it("should allow TimePicker with seconds and 12h clock", async () => {
-    const t0 = "09:37:52"
+    const t0 = (9*60*60 + 37*60 + 52)*1000
     const obj = TimePicker.create({value: t0, time_format: "H:i:S", seconds: true, clock: "12h"})
     const {view} = await display(obj, [500, 150])
     await open_picker(view)

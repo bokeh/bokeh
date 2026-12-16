@@ -6,12 +6,30 @@ import type {Infer} from "core/kinds"
 import {Clock} from "core/enums"
 import type * as p from "core/properties"
 import {assert} from "core/util/assert"
+import {isString} from "core/util/types"
 
 export type TimeLike = Infer<typeof TimeLike>
 export const TimeLike = Or(Str, Float)
 
+const {floor} = Math
+
 export class TimePickerView extends PickerBaseView {
   declare model: TimePicker
+
+  protected _to_flatpickr_time(time: TimeLike): string | Date {
+    if (isString(time)) {
+      return time
+    }
+
+    const milliseconds = time % 1000
+    const seconds = floor(time / 1000) % 60
+    const minutes = floor(time / (60*1000)) % 60
+    const hours = floor(time / (60*60*1000))
+
+    const date = new Date()
+    date.setHours(hours, minutes, seconds, milliseconds)
+    return date
+  }
 
   protected _format_time(date: Date): string {
     const {picker} = this
@@ -29,13 +47,19 @@ export class TimePickerView extends PickerBaseView {
     this.connect(value.change, () => {
       const {value} = this.model
       if (value != null) {
-        this.picker.setDate(value)
+        this.picker.setDate(this._to_flatpickr_time(value))
       } else {
         this.picker.clear()
       }
     })
-    this.connect(min_time.change, () => this.picker.set("minTime", this.model.min_time))
-    this.connect(max_time.change, () => this.picker.set("maxTime", this.model.max_time))
+    this.connect(min_time.change, () => {
+      const {min_time} = this.model
+      this.picker.set("minTime", min_time != null ? this._to_flatpickr_time(min_time) : undefined)
+    })
+    this.connect(max_time.change, () => {
+      const {max_time} = this.model
+      this.picker.set("maxTime", max_time != null ? this._to_flatpickr_time(max_time) : undefined)
+    })
     this.connect(time_format.change, () => this.picker.set("altFormat", this.model.time_format))
     this.connect(hour_increment.change, () => this.picker.set("hourIncrement", this.model.hour_increment))
     this.connect(minute_increment.change, () => this.picker.set("minuteIncrement", this.model.minute_increment))
@@ -62,13 +86,13 @@ export class TimePickerView extends PickerBaseView {
     options.time_24hr = clock == "24h"
 
     if (value != null) {
-      options.defaultDate = value
+      options.defaultDate = this._to_flatpickr_time(value)
     }
     if (min_time != null) {
-      options.minTime = min_time
+      options.minTime = this._to_flatpickr_time(min_time)
     }
     if (max_time != null) {
-      options.maxTime = max_time
+      options.maxTime = this._to_flatpickr_time(max_time)
     }
 
     return options
