@@ -128,7 +128,7 @@ describe("Datetime pickers", () => {
   const d0 = new Date("2026-08-04T15:00:52.000Z")
   const d1 = new Date("2026-08-05T16:01:53.000Z")
 
-  class UtcPlus8Date extends Date {
+  class UTCPlus8Date extends Date {
     override getHours(): number {
       return (this.getUTCHours() + 8) % 24
     }
@@ -146,7 +146,7 @@ describe("Datetime pickers", () => {
   })
 
   it("should preserve an instant selected in a non-UTC timezone", async () => {
-    const date = new UtcPlus8Date("2026-08-04T15:00:52.000Z")
+    const date = new UTCPlus8Date("2026-08-04T15:00:52.000Z")
     const input = DatetimePicker.create({value: date})
     const {view} = await display(input, null)
     const format_date = (view as unknown as {_format_date(date: Date): string})._format_date.bind(view)
