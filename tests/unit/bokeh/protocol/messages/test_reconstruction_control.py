@@ -35,6 +35,7 @@ def test_ack_can_request_client_reconstruction() -> None:
 
 def test_ack_omits_disabled_reconstruction_fields() -> None:
     assert ack().content == {}
+    assert ack(session_token="renewed").content == {"session_token": "renewed"}
 
 def test_error_can_report_safe_reconstruction_fallback() -> None:
     message = error(

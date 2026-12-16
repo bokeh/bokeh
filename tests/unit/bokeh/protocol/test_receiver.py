@@ -112,6 +112,21 @@ def test_expected_reconstruction_rejects_oversized_envelope_before_decoding() ->
 
     decode.assert_not_called()
 
+@pytest.mark.parametrize("payload", [b"", b"data"])
+def test_expected_reconstruction_limit_ends_after_first_message(payload: bytes) -> None:
+    snapshot = envelope(msgtype="RECONSTRUCT-DOC", buffers=["one"] if payload else [])
+    limit = len(snapshot.encode("utf-8")) + len(payload)
+    r = receiver.Receiver(max_reconstruction_bytes=limit, expect_reconstruction=True)
+
+    complete = r.consume(snapshot)
+    if payload:
+        assert complete is None
+        complete = r.consume(payload)
+    assert complete is not None
+
+    assert r.consume(envelope(buffers=["large"])) is None
+    assert r.consume(b"x" * (limit + 1)) is not None
+
 def test_size_limit_does_not_apply_to_other_messages() -> None:
     encoded = envelope(buffers=["buffer"])
     r = receiver.Receiver(max_reconstruction_bytes=1)

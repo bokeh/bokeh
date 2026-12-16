@@ -102,6 +102,24 @@ def test_reconstruct_doc_rejects_missing_document_content() -> None:
     with pytest.raises(SessionReconstructionError, match="has no document"):
         reconstruct_document(message, make_document("session"))
 
+@pytest.mark.parametrize(("field", "value"), [
+    ("roots", None),
+    ("roots", [{"$ref": "missing"}]),
+    ("title", None),
+])
+def test_reconstruct_doc_rejects_invalid_document_fields(field: str, value: Any) -> None:
+    client = make_document("session")
+    cast(ReconstructionRoot, client.roots[0]).value = 10
+    message = reconstruct_doc(client)
+    cast(Any, message.content["doc"])[field] = value
+    server = make_document("session")
+
+    with pytest.raises(SessionReconstructionError, match=f"invalid {field}") as error:
+        reconstruct_document(message, server)
+
+    assert error.value.code == "invalid_snapshot"
+    assert cast(ReconstructionRoot, server.roots[0]).value == 1
+
 def test_reconstruct_doc_rejects_duplicate_model_ids() -> None:
     message = reconstruct_doc(make_document("session"))
     doc_json = cast(Any, message.content["doc"])
@@ -113,14 +131,18 @@ def test_reconstruct_doc_rejects_duplicate_model_ids() -> None:
 @pytest.mark.parametrize("mutation", ["missing", "unknown"])
 def test_reconstruct_doc_rejects_missing_or_unknown_models(mutation: str) -> None:
     message = reconstruct_doc(make_document("session"))
-    doc_json = cast(Any, message.content["doc"])
+    root = cast(Any, message.content["doc"])["roots"][0]
     if mutation == "missing":
-        doc_json["roots"] = []
+        model_id = root.pop("child")["$id"]
     else:
-        doc_json["roots"][0]["$id"] = "untrusted-model"
+        model_id = "untrusted-model"
+        root["tags"] = [{"$type": root["child"]["$type"], "$id": model_id}]
 
-    with pytest.raises(SessionReconstructionError, match="does not match"):
+    with pytest.raises(SessionReconstructionError) as error:
         reconstruct_document(message, make_document("session"))
+
+    assert error.value.code == "incompatible_graph"
+    assert f"{mutation} model IDs: [{model_id!r}]" in error.value.text
 
 def test_reconstruct_doc_rejects_changed_model_types() -> None:
     message = reconstruct_doc(make_document("session"))
@@ -230,18 +252,23 @@ def test_reconstruct_doc_ignores_known_nonserialized_properties() -> None:
     assert server_scatter.name == "client"
     assert server_scatter.angle_units == "rad"
 
-def test_reconstruct_doc_validates_all_values_before_mutating() -> None:
+@pytest.mark.parametrize(("value", "reason"), [
+    ("invalid", "invalid 'value' value"),
+    ({"$ref": "missing"}, "invalid property values"),
+])
+def test_reconstruct_doc_validates_all_values_before_mutating(value: Any, reason: str) -> None:
     client = make_document("session")
     cast(ReconstructionRoot, client.roots[0]).value = 10
     message = reconstruct_doc(client)
     child = cast(Any, message.content["doc"])["roots"][0]["child"]
-    child["value"] = "invalid"
+    child["value"] = value
     server = make_document("session")
     server_root = cast(ReconstructionRoot, server.roots[0])
 
-    with pytest.raises(SessionReconstructionError, match="invalid 'value' value"):
+    with pytest.raises(SessionReconstructionError, match=reason) as error:
         reconstruct_document(message, server)
 
+    assert error.value.code == "invalid_snapshot"
     assert server_root.value == 1
     assert server_root.child.value == 2
 
@@ -458,6 +485,22 @@ def test_reconstruct_doc_preserves_an_application_hold() -> None:
     assert changes == []
     server.unhold()
     assert changes == [3, 10]
+
+def test_reconstruct_doc_preserves_callback_failure_and_releases_hold() -> None:
+    client = make_document("session")
+    server = make_document("session")
+    cast(ReconstructionRoot, client.roots[0]).value = 10
+    failure = ValueError("application callback failed")
+
+    def fail(attr: str, old: int, new: int) -> None:
+        raise failure
+
+    server.roots[0].on_change("value", fail)
+    with pytest.raises(RuntimeError, match="could not be applied") as error:
+        reconstruct_document(reconstruct_doc(client), server)
+
+    assert error.value.__cause__ is failure
+    assert server.callbacks.hold_value is None
 
 def test_reconstruct_doc_enforces_model_limit() -> None:
     with pytest.raises(SessionReconstructionError) as error:
