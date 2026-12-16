@@ -8,8 +8,18 @@ import type {ProvidedCompletions} from "@bokehjs/models/widgets/completions"
 import {ColumnDataSource} from "@bokehjs/models/sources/column_data_source"
 import {delay} from "@bokehjs/core/util/defer"
 import {ValueSubmit} from "@bokehjs/core/bokeh_events"
+import {InputButton} from "@bokehjs/ui/input_button"
 
 describe("AutocompleteInput", () => {
+  // Shortcuts differ on macOS, which is tested explicitly.
+  const {mac} = InputButton
+  before_each(() => {
+    InputButton.mac = false
+  })
+  after_each(() => {
+    InputButton.mac = mac
+  })
+
   // Typing changes the text (`input`), while other keys are pressed (`keydown` and `keyup`).
   function typing(view: {shadow_el: ShadowRoot, ready: Promise<void>}) {
     const input_el = view.shadow_el.querySelector<HTMLInputElement>("input")
@@ -335,7 +345,7 @@ describe("AutocompleteInput", () => {
     expect(input_el.getAttribute("aria-expanded")).to.be.equal("false")
   })
 
-  it("should switch search options with left Alt+C, Alt+D, Alt+S and Alt+Shift+S, but not with AltGr", async () => {
+  it("should switch search options with left Alt+C, Alt+D, Alt+S and Shift+Alt+S, but not with AltGr", async () => {
     const completions = ["apple", "apricot"]
     const obj = AutocompleteInput.create({completions, case_sensitive: true, search_buttons: []})
     const {view} = await display(obj, [500, 300])
@@ -369,7 +379,7 @@ describe("AutocompleteInput", () => {
     expect((await keydown("KeyS", {key: "s", altKey: true})).defaultPrevented).to.be.true
     expect(obj.search_strategy).to.be.equal("starts_with")
 
-    // Alt+Shift+C isn't a shortcut.
+    // Shift+Alt+C isn't a shortcut.
     expect((await keydown("KeyC", {key: "C", altKey: true, shiftKey: true})).defaultPrevented).to.be.false
     expect(obj.case_sensitive).to.be.false
 
@@ -393,9 +403,56 @@ describe("AutocompleteInput", () => {
     expect(case_el.getAttribute("tabindex")).to.be.equal("-1")
     const strategy_el = view.shadow_el.querySelector("button[data-strategy]")
     expect_not_null(strategy_el)
-    expect(strategy_el.getAttribute("aria-keyshortcuts")).to.be.equal("Alt+S Alt+Shift+S")
+    expect(strategy_el.getAttribute("aria-keyshortcuts")).to.be.equal("Alt+S Shift+Alt+S")
     expect(strategy_el.getAttribute("title")).to.be.equal("Starts with pattern (Alt+S)")
     expect(strategy_el.getAttribute("tabindex")).to.be.equal("-1")
+  })
+
+  it("should switch search options with ⌥⌘C, ⌥⌘A, ⌥⌘S and ⌥⇧⌘S on macOS, but not with Option alone", async () => {
+    const {mac} = InputButton
+    InputButton.mac = true
+    try {
+      const obj = AutocompleteInput.create({completions: ["apple"], case_sensitive: true, search_buttons: ["case_sensitive", "ignore_diacritics", "search_strategy"]})
+      const {view} = await display(obj, [500, 300])
+      const {input_el} = typing(view)
+
+      const keydown = async (code: string, init: KeyboardEventInit) => {
+        const event = new KeyboardEvent("keydown", {code, bubbles: true, cancelable: true, ...init})
+        input_el.dispatchEvent(event)
+        await view.ready
+        return event
+      }
+
+      // Option alone types characters, e.g. "ć" and "ś" in Polish Pro.
+      expect((await keydown("KeyC", {key: "ć", altKey: true})).defaultPrevented).to.be.false
+      expect((await keydown("KeyS", {key: "ś", altKey: true})).defaultPrevented).to.be.false
+      expect(obj.case_sensitive).to.be.true
+      expect(obj.search_strategy).to.be.equal("includes")
+
+      expect((await keydown("KeyC", {key: "c", altKey: true, metaKey: true})).defaultPrevented).to.be.true
+      expect(obj.case_sensitive).to.be.false
+      expect((await keydown("KeyS", {key: "s", altKey: true, metaKey: true})).defaultPrevented).to.be.true
+      expect(obj.search_strategy).to.be.equal("starts_with")
+      expect((await keydown("KeyS", {key: "s", altKey: true, metaKey: true, shiftKey: true})).defaultPrevented).to.be.true
+      expect(obj.search_strategy).to.be.equal("includes")
+
+      // ⌥⌘D shows and hides the Dock, so ⌥⌘A is used instead.
+      expect((await keydown("KeyD", {key: "d", altKey: true, metaKey: true})).defaultPrevented).to.be.false
+      expect(obj.ignore_diacritics).to.be.true
+      expect((await keydown("KeyA", {key: "a", altKey: true, metaKey: true})).defaultPrevented).to.be.true
+      expect(obj.ignore_diacritics).to.be.false
+
+      const button = (selector: string) => {
+        const el = view.shadow_el.querySelector(selector)
+        expect_not_null(el)
+        return {title: el.getAttribute("title"), shortcuts: el.getAttribute("aria-keyshortcuts")}
+      }
+      expect(button("button[aria-label='Match case']")).to.be.equal({title: "Match case (⌥⌘C)", shortcuts: "Alt+Meta+C"})
+      expect(button("button[aria-label='Ignore diacritics']")).to.be.equal({title: "Ignore diacritics (⌥⌘A)", shortcuts: "Alt+Meta+A"})
+      expect(button("button[data-strategy]")).to.be.equal({title: "Includes pattern (⌥⌘S)", shortcuts: "Alt+Meta+S Shift+Alt+Meta+S"})
+    } finally {
+      InputButton.mac = mac
+    }
   })
 
   describe("with completions provided by CustomJS", () => {

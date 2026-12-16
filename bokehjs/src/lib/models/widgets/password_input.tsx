@@ -4,6 +4,7 @@ import type {VNode} from "core/vdom"
 import type * as p from "core/properties"
 import {bind} from "core/class"
 import {InputButton} from "ui/input_button"
+import type {Shortcut} from "ui/input_button"
 import * as password_input_css from "styles/widgets/password_input.css"
 import * as inputs_css from "styles/widgets/inputs.css"
 
@@ -26,10 +27,12 @@ export class PasswordInputView extends TextInputView {
     this.unprotected.value = !this.unprotected.value
   }
 
-  /** Alt+S shows or hides the password, like clicking the toggle. */
+  /** Alt+S (⌥⌘S on macOS) shows or hides the password, like clicking the toggle. */
+  protected static readonly _toggle_shortcut: Shortcut = {key: "S"}
+
   @bind
   protected _key_down(event: TargetedKeyboardEvent<HTMLInputElement>): void {
-    if (InputButton.is_alt_only(event) && !event.shiftKey && event.code == "KeyS") {
+    if (InputButton.matches(event, PasswordInputView._toggle_shortcut)) {
       event.preventDefault()
       this._toggle_click()
     }
@@ -60,7 +63,7 @@ export class PasswordInputView extends TextInputView {
         <InputButton
           class={password_input_css.toggle}
           label="Show password"
-          shortcuts={["Alt+S"]}
+          shortcuts={[PasswordInputView._toggle_shortcut]}
           pressed={unprotected}
           aria-controls={this.input_id}
           disabled={disabled}

@@ -12,6 +12,7 @@ import {strip_diacritics} from "core/util/diacritics"
 import {delay} from "core/util/defer"
 import {fuzzy_match, bonus_of} from "./fuzzy"
 import {InputButton} from "ui/input_button"
+import type {Shortcut} from "ui/input_button"
 import {Enum} from "core/kinds"
 import type {Infer} from "core/kinds"
 import {Bool, Int, List, NonNegative, Nullable, Or, Positive, Ref as RefOf, Str} from "core/kinds"
@@ -33,6 +34,17 @@ export type SearchStrategy = Infer<typeof SearchStrategy>
 /** Buttons switching search options, named after the options they switch. */
 export const SearchButton = Enum("case_sensitive", "ignore_diacritics", "search_strategy")
 export type SearchButton = Infer<typeof SearchButton>
+
+/**
+ * Shortcuts of search buttons: Alt+C, Alt+D, and Alt+S and Shift+Alt+S
+ * (backwards), and ⌥⌘C, ⌥⌘A, and ⌥⌘S and ⌥⇧⌘S on macOS, where ⌥⌘D shows
+ * and hides the Dock.
+ */
+const search_shortcuts: {[button in SearchButton]: Shortcut[]} = {
+  case_sensitive: [{key: "C"}],
+  ignore_diacritics: [{key: "D", mac_key: "A"}],
+  search_strategy: [{key: "S"}, {key: "S", shift: true}],
+}
 
 /**
  * Properties of models offering completions, e.g. `AutocompleteInput` and
@@ -750,10 +762,9 @@ export type ComboboxProps = InputAttributes & FilterOptions & {
   /**
    * Buttons to show, in the given order, switching `case_sensitive` and
    * `ignore_diacritics`, and cycling through search strategies, also with
-   * Alt+C, Alt+D and Alt+S (Alt+Shift+S cycles backwards), if any button is
-   * shown. New values are reported to `on_case_sensitive`,
-   * `on_ignore_diacritics` and `on_search_strategy`. The owner is expected
-   * to pass them back.
+   * keyboard shortcuts (see `search_shortcuts`), if any button is shown. New
+   * values are reported to `on_case_sensitive`, `on_ignore_diacritics` and
+   * `on_search_strategy`. The owner is expected to pass them back.
    */
   search_buttons?: SearchButton[]
   on_case_sensitive?: (case_sensitive: boolean) => void
@@ -948,38 +959,29 @@ export function Combobox(props: ComboboxProps): VNode {
   }
 
   /**
-   * Handles shortcuts of search buttons, i.e. Alt+C, Alt+D, and Alt+S and
-   * Alt+Shift+S (backwards), if any of the buttons is shown, so that options
-   * without a button can be switched too. Physical keys (`code`) are used, so
-   * that shortcuts work with any keyboard layout.
+   * Handles shortcuts of search buttons (see `search_shortcuts`), if any of
+   * the buttons is shown, so that options without a button can be switched too.
    */
   const search_shortcut = (event: TargetedKeyboardEvent<HTMLInputElement>): boolean => {
     const {search_buttons=[], case_sensitive=true, ignore_diacritics=true, search_strategy="includes"} = props_ref.current
-    if (search_buttons.length == 0 || !InputButton.is_alt_only(event)) {
+    if (search_buttons.length == 0) {
       return false
     }
-    switch (event.code) {
-      case "KeyC": {
-        if (event.shiftKey) {
-          return false
-        }
-        props_ref.current.on_case_sensitive?.(!case_sensitive)
-        return true
-      }
-      case "KeyD": {
-        if (event.shiftKey) {
-          return false
-        }
-        props_ref.current.on_ignore_diacritics?.(!ignore_diacritics)
-        return true
-      }
-      case "KeyS": {
-        props_ref.current.on_search_strategy?.(next_strategy(search_strategy, event.shiftKey))
-        return true
-      }
-      default:
-        return false
+    const matches = (shortcuts: Shortcut[]) => shortcuts.some((shortcut) => InputButton.matches(event, shortcut))
+    if (matches(search_shortcuts.case_sensitive)) {
+      props_ref.current.on_case_sensitive?.(!case_sensitive)
+      return true
     }
+    if (matches(search_shortcuts.ignore_diacritics)) {
+      props_ref.current.on_ignore_diacritics?.(!ignore_diacritics)
+      return true
+    }
+    if (matches(search_shortcuts.search_strategy)) {
+      // Shift cycles backwards.
+      props_ref.current.on_search_strategy?.(next_strategy(search_strategy, event.shiftKey))
+      return true
+    }
+    return false
   }
 
   const on_key_down = (event: TargetedKeyboardEvent<HTMLInputElement>) => {
@@ -1063,7 +1065,7 @@ export function Combobox(props: ComboboxProps): VNode {
             {...common}
             class={completions_css.case_sensitive}
             label="Match case"
-            shortcuts={["Alt+C"]}
+            shortcuts={search_shortcuts.case_sensitive}
             pressed={case_sensitive}
             onClick={() => props_ref.current.on_case_sensitive?.(!case_sensitive)}
           />
@@ -1075,7 +1077,7 @@ export function Combobox(props: ComboboxProps): VNode {
             {...common}
             class={completions_css.ignore_diacritics}
             label="Ignore diacritics"
-            shortcuts={["Alt+D"]}
+            shortcuts={search_shortcuts.ignore_diacritics}
             pressed={ignore_diacritics}
             onClick={() => props_ref.current.on_ignore_diacritics?.(!ignore_diacritics)}
           />
@@ -1087,8 +1089,8 @@ export function Combobox(props: ComboboxProps): VNode {
             {...common}
             data-strategy={search_strategy}
             label={strategy_labels[search_strategy]}
-            shortcuts={["Alt+S", "Alt+Shift+S"]}
-            // Shift+click cycles backwards, like Alt+Shift+S.
+            shortcuts={search_shortcuts.search_strategy}
+            // Shift+click cycles backwards, like the shortcut with Shift.
             onClick={(event) => props_ref.current.on_search_strategy?.(next_strategy(search_strategy, event.shiftKey))}
           />
         )

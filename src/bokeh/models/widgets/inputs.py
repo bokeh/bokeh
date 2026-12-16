@@ -220,11 +220,17 @@ class CompletionsCommon(HasProps):
     The buttons aren't reachable with Tab, so that they don't get in the way of
     moving between inputs. Instead, while the input has focus, ``Alt+C``
     switches case sensitivity, ``Alt+D`` switches ignoring diacritics, and
-    ``Alt+S`` and ``Alt+Shift+S`` cycle through search strategies forwards and
+    ``Alt+S`` and ``Shift+Alt+S`` cycle through search strategies forwards and
     backwards (like clicking and Shift-clicking the button). These shortcuts
     work if any of the buttons is shown, also for options without a button.
     Only the left Alt key counts, because the right one (AltGr) is used to type
     characters on many keyboard layouts.
+
+    On macOS, where Option (Alt) alone is used to type characters, the
+    shortcuts are ``Option+Command+C``, ``Option+Command+A`` (because
+    ``Option+Command+D`` shows and hides the Dock), and ``Option+Command+S``
+    and ``Shift+Option+Command+S``. Buttons show the shortcuts of the platform
+    in their tooltips.
     """).accepts(Bool, lambda value: list(SearchButton) if value else [])
 
 #-----------------------------------------------------------------------------

@@ -13,7 +13,8 @@ the edit. Escape closes the suggestions first and cancels the edit second.
 Changed cities are suggested in the text input.
 
 The buttons inside the text input switch case sensitivity (Aa, Alt+C) and
-ignoring diacritics (áa, Alt+D), and cycle through search strategies (Alt+S):
+ignoring diacritics (áa, Alt+D), and cycle through search strategies (Alt+S),
+with Option+Command+C, A and S on macOS:
 suggestions include ([…]), start with ([…) or end with (…]) the typed text,
 match it as a regular expression (ab+), or include its letters in the same
 order, best matches first ([~]).

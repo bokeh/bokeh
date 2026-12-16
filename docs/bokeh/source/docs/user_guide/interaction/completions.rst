@@ -66,19 +66,27 @@ in |StringEditor|).
 
 ``search_buttons`` adds buttons to the input, which switch the search options:
 
-=========================  =================================================
-Button (option)            Shortcut
-=========================  =================================================
-``"case_sensitive"``       :kbd:`Alt+C`
-``"ignore_diacritics"``    :kbd:`Alt+D`
-``"search_strategy"``      :kbd:`Alt+S`, or :kbd:`Alt+Shift+S` backwards
-=========================  =================================================
+=========================  ===============================================  ===========================================================
+Button (option)            Shortcut                                         Shortcut on macOS
+=========================  ===============================================  ===========================================================
+``"case_sensitive"``       :kbd:`Alt+C`                                     :kbd:`Option+Command+C`
+``"ignore_diacritics"``    :kbd:`Alt+D`                                     :kbd:`Option+Command+A`
+``"search_strategy"``      :kbd:`Alt+S`, or :kbd:`Shift+Alt+S` backwards     :kbd:`Option+Command+S`, or :kbd:`Shift+Option+Command+S` backwards
+=========================  ===============================================  ===========================================================
 
 Buttons are shown in the given order. By default, |AutocompleteInput| shows
 the buttons for ``case_sensitive`` and ``search_strategy``, and |StringEditor|
 shows no buttons, to keep its input wide enough for table cells. Use ``True``
 for all buttons and ``False`` for none. Shortcuts work whenever any button is
-shown, also for options without a button.
+shown, also for options without a button, and are shown in the tooltips of the
+buttons.
+
+Only the left :kbd:`Alt` key counts, because the right one (:kbd:`AltGr`) is
+used to type characters on many keyboard layouts, e.g. :kbd:`AltGr+S` types
+"ś" in Polish. On macOS, :kbd:`Option` alone types characters too, so
+shortcuts use :kbd:`Option+Command` there, and :kbd:`Option+Command+A`
+switches ignoring diacritics, because :kbd:`Option+Command+D` shows and hides
+the Dock.
 
 .. bokeh-plot:: __REPO__/examples/interaction/widgets/autocompleteinput.py
     :source-position: below
