@@ -1,7 +1,10 @@
 import {Coordinate} from "../coordinates/coordinate"
 import {CompositeRenderer, CompositeRendererView} from "../renderers/composite_renderer"
+import {logger} from "core/logging"
 import type {Size} from "core/layout"
 import type {BBox} from "core/util/bbox"
+import type {CoordinateUnits} from "core/enums"
+import type {CoordinateTransform} from "../coordinates/coordinate_transform"
 import * as p from "core/properties"
 
 const {round} = Math
@@ -35,6 +38,25 @@ export abstract class AnnotationView extends CompositeRendererView {
       }
     }
     return null
+  }
+
+  protected get data_error(): string | null {
+    return null
+  }
+
+  private _reported_data_error = false
+
+  get has_valid_data(): boolean {
+    const problem = this.data_error
+    if (problem != null) {
+      if (!this._reported_data_error) {
+        logger.warn(`Skipping ${this.model.type}: ${problem}`)
+      }
+      this._reported_data_error = true
+      return false
+    }
+    this._reported_data_error = false
+    return true
   }
 
   update_layout?(): void
@@ -93,4 +115,14 @@ export abstract class Annotation extends CompositeRenderer {
       level: "annotation",
     })
   }
+}
+
+/** Coupled data positions require both coordinates, while screen positions remain independent. */
+export function label_coordinate_error(coordinates: CoordinateTransform, x_units: CoordinateUnits, y_units: CoordinateUnits): string | null {
+  return !coordinates.is_separable && (x_units == "data") != (y_units == "data")
+    ? "Polar labels require both x_units and y_units to be data, or neither" : null
+}
+
+export function uses_data_coordinates(x_units: CoordinateUnits, y_units: CoordinateUnits): boolean {
+  return x_units == "data" && y_units == "data"
 }

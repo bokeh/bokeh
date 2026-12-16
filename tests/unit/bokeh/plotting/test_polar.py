@@ -50,7 +50,7 @@ def test_polar_ranges_and_guides() -> None:
     plot.grids.grid_line_alpha = 0.25
     assert all(grid.grid_line_alpha == 0.25 for grid in grids)
     assert not plot.below and not plot.left
-    assert plot.select_one(HoverTool).tooltips == [("radius", "$x"), ("theta", "$y")]
+    assert plot.select_one(HoverTool).tooltips == [("radius", "$radius"), ("theta", "$theta")]
     assert not check_integrity(plot.references()).error
 
 
@@ -85,6 +85,9 @@ def test_polar_scatter_and_serialization() -> None:
     document = Document()
     document.add_root(plot)
     restored = Document.from_json(document.to_json()).roots[0]
+    restored_glyph = restored.renderers[-1].glyph
+    assert isinstance(restored_glyph, PolarScatter)
+    assert (restored_glyph.radius, restored_glyph.theta) == (field("radius"), field("theta"))
     assert isinstance(restored, polar_figure)
     assert restored.radial_range.end == 10
     assert restored.coordinate_system.zero_angle == 22.5
@@ -117,21 +120,21 @@ def test_polar_scatter_uses_default_coordinate_fields_from_source() -> None:
     assert not check_integrity(plot.references()).error
 
 
-@pytest.mark.parametrize("name", ["segment", "line", "patch", "multi_line", "graph", "contour", "add_tile", "subplot"])
+@pytest.mark.parametrize("name", ("segment", "graph", "contour", "add_tile", "subplot"))
 def test_polar_api_only_exposes_supported_methods(name) -> None:
     assert not hasattr(polar_figure(), name)
 
 
-@pytest.mark.parametrize("kwargs", [
+@pytest.mark.parametrize("kwargs", (
     dict(x_range=(0, 10)), dict(y_range=(0, 360)), dict(x_axis_type="log"),
     dict(x_scale=None), dict(x_axis_label="x"), dict(y_minor_ticks=3),
-])
+))
 def test_polar_rejects_cartesian_options(kwargs) -> None:
     with pytest.raises(AttributeError):
         polar_figure(**kwargs)
 
 
-@pytest.mark.parametrize("radial, angular", [((-1, 10), (0, 360)), ((10, 0), (0, 360)), ((0, 10), (0, 400)), ((0, 10), (10, 10))])
+@pytest.mark.parametrize("radial, angular", (((-1, 10), (0, 360)), ((10, 0), (0, 360)), ((0, 10), (0, 400)), ((0, 10), (10, 10))))
 def test_polar_validates_invalid_ranges(radial, angular) -> None:
     plot = polar_figure(radial_range=radial, angular_range=angular)
     assert any("PolarPlot" in issue.extra for issue in check_integrity(plot.references()).error)
@@ -177,11 +180,11 @@ def test_polar_hover_tool_configuration() -> None:
     plot = polar_figure(tools=[explicit, "hover"])
     assert explicit.tooltips == [("custom", "@value")]
     generated, = [tool for tool in plot.select(HoverTool) if tool is not explicit]
-    assert generated.tooltips == [("radius", "$x"), ("theta", "$y")]
+    assert generated.tooltips == [("radius", "$radius"), ("theta", "$theta")]
     assert polar_figure(tools="hover", tooltips=[("custom", "@value")]).select_one(HoverTool).tooltips == [("custom", "@value")]
 
 
-@pytest.mark.parametrize("tools", [None, "hover", "explicit"])
+@pytest.mark.parametrize("tools", (None, "hover", "explicit"))
 def test_polar_configured_tooltips_override_defaults(tools) -> None:
     if tools == "explicit":
         tools = [HoverTool(tooltips=[("original", "@original")])]
@@ -190,7 +193,7 @@ def test_polar_configured_tooltips_override_defaults(tools) -> None:
     assert plot.select_one(HoverTool).tooltips == tooltips
 
 
-@pytest.mark.parametrize("tools", [None, "", "pan"])
+@pytest.mark.parametrize("tools", (None, "", "pan"))
 def test_polar_explicit_tools_do_not_add_hover(tools) -> None:
     assert not list(polar_figure(tools=tools).select(HoverTool))
 

@@ -68,6 +68,8 @@ def glyph_method[F: Callable[..., Any]](glyphclass: Any, *, preprocess: GlyphPre
             if len(args) > len(glyphclass._args):
                 raise TypeError(f"{wrapped.__name__} takes {len(glyphclass._args)} positional argument but {len(args)} were given")
             for arg, param in zip(args, sigparams[1:]):
+                if param.name in kwargs:
+                    raise TypeError(f"{wrapped.__name__} got multiple values for argument {param.name!r}")
                 kwargs[param.name] = arg
             implicit_source = preprocess(kwargs) if preprocess is not None else None
             if self.coordinates is not None:

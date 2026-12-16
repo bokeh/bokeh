@@ -14,9 +14,16 @@ Bokeh properties:
     p = polar_figure(radial_range=(0, 10))
     p.scatter(radius=[2, 4, 6], theta=[0, 45, 90], size=10)
 
-The ``scatter`` method creates a :class:`~bokeh.models.glyphs.PolarScatter`
-with ``radius`` and ``theta`` coordinate properties. Its ``angle`` property
-rotates each marker independently of its polar position.
+Polar glyph methods accept ``radius`` and ``theta`` as keyword arguments or
+as the first two positional arguments. For ``multi_line``, these contain
+sequences of radii and angles for each path. The Cartesian keywords ``x``,
+``y``, ``xs``, and ``ys`` are not accepted by these methods.
+
+Literal coordinate arrays create source columns named ``radius`` and
+``theta``. Use those names when streaming or patching their data. When you
+provide a source and field references, its field names remain unchanged.
+Either coordinate may be omitted to use its default source field, ``radius``
+or ``theta``.
 
 The default angular range is 0 to 360 degrees. Angle zero points east, and
 angles increase counterclockwise. Set ``zero_angle`` and ``direction``
@@ -106,8 +113,8 @@ when it is empty or contains multiple grids.
     p.angular_grid.grid_line_alpha = 0.3
     show(p)
 
-Polar axes and grids require a polar coordinate mapping. BokehJS raises an error if these
-guides are attached to a Cartesian plot.
+Polar axes and grids require a polar parent. BokehJS raises an error
+if they use Cartesian coordinates.
 
 Degree-based polar figures use 45-degree spacing around a full circle by
 default. Angular labels wrap into a single revolution starting at zero, so
@@ -122,8 +129,8 @@ display unwrapped values instead.
 Interaction
 -----------
 
-Hover reports radius as ``$x`` and theta, the unwrapped angular coordinate,
-as ``$y``. The angle at the frame center is undefined. Use field references
+Hover reports radius as ``$radius`` and theta, the unwrapped angular coordinate,
+as ``$theta``. The angle at the frame center is undefined. Use field references
 such as ``@theta`` to display the original input angle instead.
 
 Tap, rectangle, and lasso selection operate in screen space. Dragging pans
@@ -163,14 +170,29 @@ Add :class:`~bokeh.models.glyphs.PolarScatter` to a low-level polar plot.
 Scatter markers
 ---------------
 
-Pass ``radius`` and ``theta`` as keywords or as the first two positional
-arguments to ``scatter``. An omitted coordinate keeps its default field
-reference, ``radius`` or ``theta``. The ``angle`` argument controls
+Use ``radius`` and ``theta`` as keyword arguments, or pass them as the first
+and second positional arguments to ``scatter``. The ``angle`` argument controls
 marker rotation, as it does for Cartesian scatter plots. Marker sizes remain
 in screen pixels.
 
 .. bokeh-plot:: __REPO__/examples/topics/polar/scatter.py
     :source-position: above
+
+The polar methods create native glyph models: ``scatter()`` creates
+``PolarScatter``, ``line()`` creates ``PolarLine``, ``patch()`` creates
+``PolarPatch``, ``multi_line()`` creates ``PolarMultiLine``, and ``text()`` creates
+``PolarText``. These models expose ``radius`` and ``theta`` directly, including
+nested coordinate rows for ``PolarMultiLine``. The ``angle`` property rotates
+markers or text.
+
+The native models can also be used with the low-level ``PolarPlot`` API::
+
+    from bokeh.models import ColumnDataSource, PolarPlot, PolarScatter
+
+    source = ColumnDataSource(dict(distance=[2, 4], bearing=[30, 90]))
+    plot = PolarPlot()
+    plot.add_glyph(source, PolarScatter(radius="distance", theta="bearing", size=12))
+
 
 Angular direction and orientation
 ---------------------------------
@@ -186,3 +208,140 @@ when ``wrap_labels=True``, and unwrapped values otherwise.
 
 .. bokeh-plot:: __REPO__/examples/topics/polar/wind_observations.py
     :source-position: below
+
+
+Supported combinations
+----------------------
+
+Native polar plotting supports ``PolarScatter``, ``PolarText``, ``PolarLine``,
+``PolarPatch``, ``PolarMultiLine``, and ``PolarSector``, linear radial scaling,
+and both Canvas and SVG rendering. Plots requesting WebGL use Canvas for polar glyphs.
+Other glyphs remain unsupported.
+Browser-side compatibility checks reject unsupported renderers and tools
+during initialization and later configuration changes. The small
+``polar_figure`` API exposes only the supported polar methods. Use
+:class:`~bokeh.plotting.figure` for Cartesian plotting.
+
+``PolarText`` glyphs, ``Label``, and ``LabelSet`` support polar data positions.
+For text glyphs, use ``radius`` and ``theta`` for position and ``angle``
+for rotation. For labels, ``x`` is radius and ``y`` is angle, with both
+``x_units`` and ``y_units`` set to ``"data"``. Text sizes, rotation, and
+pixel offsets retain their usual screen-space meaning. Labels may also use
+screen or canvas coordinates, with neither dimension in data units.
+Use numeric positions for ``Label``. A ``LabelSet`` can also use a field
+of factor names for ``y`` when the angular range is categorical.
+Mixed data and screen units
+and symbolic data positions produce a validation error. BokehJS warns and
+skips these labels so other renderers can still paint.
+Other annotations using data coordinates are not supported in polar contexts.
+Cartesian axes, grids, ``Slope``, and ``ScaleBar`` require Cartesian coordinates.
+Legends and color bars retain their own layout and coordinate contexts.
+Attached labels accept screen offsets. Data offsets are unsupported.
+``add_axis_labels()`` requires Cartesian axes.
+
+A polar parent cannot host renderers with a different coordinate mapping.
+Cartesian subplots continue to use ``figure.subplot`` and ``CoordinateMapping``.
+The existing ``PolarTransform`` expressions remain available for plotting
+polar data on Cartesian figures, including signed radii.
+
+Lines and filled regions
+------------------------
+
+``line`` and ``patch`` accept the same ``radius`` and ``theta`` arguments as
+``scatter``. Each vertex is mapped independently. Adjacent vertices connect
+with straight segments in screen space. Sample curves densely to draw arcs,
+spirals, and curved boundaries. A line with endpoints at angles 0 and 360
+has coincident endpoints rather than a full circular arc.
+
+``patch`` closes each subpath with a straight segment and uses the usual
+even-odd fill rule. Construct a filled band by following its outer boundary
+and then its inner boundary in reverse order. Invalid or out-of-range
+vertices break a line and separate patch subpaths. Subpaths are closed
+independently. Geometry is clipped to the circular frame or sector.
+
+Angles wrap for each vertex. A densely sampled line can wind through several
+turns even though the displayed angular range spans at most one turn.
+For line hover, ``$snap_y`` gives the original angle when snapping to a
+vertex. With ``line_policy="interp"``, the angle is computed from the
+screen position on the chord and wraps into the displayed turn. The
+angle is undefined at the origin.
+
+.. bokeh-plot:: __REPO__/examples/topics/polar/lines.py
+    :source-position: above
+
+Sectors and multiple trajectories
+---------------------------------
+
+Use ``polar_sector(inner_radius, outer_radius, start_angle, end_angle)`` for
+wind-rose bars and annular heatmap cells. Each row defines an annular sector
+centered on the plot origin. An inner radius of zero produces a bar. Nonzero
+inner radii produce stacked bars or heatmap rings. Bar height represents
+radius rather than equal area.
+
+Angular bounds use the mapping's units and direction. They must increase and
+span at most one turn. Use bounds such as 350 and 370 for a cell crossing zero.
+Radial bounds must be finite, nonnegative, and increasing. Invalid cells are
+omitted. Cells that intersect the visible radial or angular ranges are clipped
+to those ranges. Hover and tap operate on the visible cell area, including
+its curved edges and excluding its central hole. Rectangle and lasso selection
+are not implemented for cells.
+
+``AnnularWedge`` draws the same shape but has a separate center, angle units,
+and direction. ``PolarSector`` describes bounds in the plot's coordinate system
+and inherits its radial limits and angular convention. The two glyphs share the
+same annular-wedge path construction.
+
+Use ``multi_line(radius=radii, theta=angles)`` for multiple trajectories. Each source
+row contains a sequence of radii and a matching sequence of angles. Colors,
+widths, hover, and selection apply to individual trajectories. The straight
+segment and invalid-vertex rules for ``line`` also apply to ``multi_line``.
+Source streaming and patching update the mapped paths.
+
+.. bokeh-plot:: __REPO__/examples/topics/polar/wind_rose.py
+    :source-position: above
+
+.. bokeh-plot:: __REPO__/examples/topics/polar/heatmap.py
+    :source-position: above
+
+.. bokeh-plot:: __REPO__/examples/topics/polar/trajectories.py
+    :source-position: above
+
+Categorical and custom angular labels
+-------------------------------------
+
+Use a ``FactorRange`` for named angular categories, such as the features in
+the radar profiles below. Pass feature names directly as ``theta`` values.
+Ticks and labels are configured automatically. Repeat the first factor to
+close a line around the circle.
+
+For continuous angular positions such as clock hours, use ``FixedTicker``
+and a tick formatter. The daily traffic profile samples a continuous curve
+densely, while the radar profiles connect their categories with straight
+segments.
+
+.. bokeh-plot:: __REPO__/examples/topics/polar/radar.py
+    :source-position: above
+
+.. bokeh-plot:: __REPO__/examples/topics/polar/daily_profile.py
+    :source-position: above
+
+Existing polar transforms
+-------------------------
+
+:class:`~bokeh.models.expressions.PolarTransform` remains useful for projecting
+polar values into ordinary Cartesian coordinates, including signed radii.
+The existing ``examples/plotting/polar.py`` and
+``examples/plotting/polar_subcoordinates.py`` retain their Cartesian guides
+and interaction semantics. ``PolarTransform`` defaults to radians.
+Native ``polar_figure`` defaults to degrees and rejects negative radii.
+
+Labeled observations
+--------------------
+
+Use a shared source to keep point labels aligned with observations as data
+changes. ``Label`` highlights a single reference point, ``LabelSet`` names
+each station, and a text glyph marks the base. Labels follow polar pan,
+zoom, and source range changes.
+
+.. bokeh-plot:: __REPO__/examples/topics/polar/labeled_points.py
+    :source-position: above

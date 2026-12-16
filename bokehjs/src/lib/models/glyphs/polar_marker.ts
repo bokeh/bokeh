@@ -5,11 +5,10 @@ import {RThetaGlyph, RThetaGlyphView} from "./rtheta_glyph"
 import type * as p from "core/properties"
 import {Indices} from "core/types"
 import type {Arrayable, Rect} from "core/types"
-import type {PointGeometry, SpanGeometry} from "core/geometry"
+import type {SpanGeometry} from "core/geometry"
 import {is_equal} from "core/util/eq"
 import {SpatialIndex} from "core/util/spatial"
 import {Selection} from "../selections/selection"
-import {PolarCoordinateTransform} from "../coordinates/polar_mapping"
 
 export interface PolarMarkerView extends PolarMarker.Data {
   load_glglyph(): ReturnType<BaseScatterView["load_glglyph"]>
@@ -59,15 +58,6 @@ export abstract class PolarMarkerView extends scatter_view(RThetaGlyphView) {
 
   protected override _mask_data(): Indices {
     return this._screen_index?.valid ?? Indices.all_set(this.data_size)
-  }
-
-  protected override _hit_point(geometry: PointGeometry): Selection {
-    const {sx, sy} = geometry
-    const {coordinates} = this.renderer
-    if (coordinates instanceof PolarCoordinateTransform && !coordinates.contains(sx, sy)) {
-      return Selection.create()
-    }
-    return super._hit_point(geometry)
   }
 
   protected override _hit_span(geometry: SpanGeometry): Selection {

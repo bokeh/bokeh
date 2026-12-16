@@ -1,3 +1,5 @@
+import {label_coordinate_error, uses_data_coordinates} from "./annotation"
+import {FactorRange} from "../ranges/factor_range"
 import {DataAnnotation, DataAnnotationView} from "./data_annotation"
 import * as mixins from "core/property_mixins"
 import type * as visuals from "core/visuals"
@@ -13,6 +15,15 @@ export class LabelSetView extends DataAnnotationView {
   declare model: LabelSet
   declare visuals: LabelSet.Visuals
 
+  protected override get data_error(): string | null {
+    const {x_units, y_units} = this.model
+    return label_coordinate_error(this.coordinates, x_units, y_units)
+  }
+
+  override get uses_plot_coordinate_system(): boolean {
+    return true
+  }
+
   protected _x: FloatArray
   protected _y: FloatArray
   protected sx: ScreenArray
@@ -23,6 +34,18 @@ export class LabelSetView extends DataAnnotationView {
   protected y_offset: p.Uniform<number>
 
   map_data(): void {
+    if (!this.has_valid_data) {
+      this.sx = new ScreenArray(this._x.length).fill(NaN)
+      this.sy = new ScreenArray(this._y.length).fill(NaN)
+      return
+    }
+    if (uses_data_coordinates(this.model.x_units, this.model.y_units)) {
+      const {coordinates} = this
+      const {y_source} = coordinates
+      const y = !coordinates.is_separable && y_source instanceof FactorRange ? y_source.v_synthetic(this._y) : this._y
+      ;[this.sx, this.sy] = coordinates.map_to_screen(this._x, y)
+      return
+    }
     const {x_scale, y_scale} = this.coordinates
     const panel = this.layout ?? this.plot_view.frame
 

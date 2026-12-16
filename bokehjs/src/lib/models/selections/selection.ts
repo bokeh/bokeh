@@ -197,11 +197,15 @@ export class Selection extends Model {
   update_through_toggle(other: Selection): void {
     // note the order of arguments when comparing with update_through_subtraction()
     this.indices = difference(other.indices, this.indices)
-    // TODO: think through and fix any logic below
-    this.selected_glyphs = union(other.selected_glyphs, this.selected_glyphs)
-    this.line_indices = union(other.line_indices, this.line_indices)
+    this.selected_glyphs = Array.from(difference(other.selected_glyphs, this.selected_glyphs))
+    // Serialized selections carry segment indices without whole-glyph metadata.
+    if (other.selected_glyph == null) {
+      this.line_indices = difference(other.line_indices, this.line_indices)
+    } else {
+      this.line_indices = this.selected_glyph != null ? other.line_indices : []
+    }
     this.image_indices = this._union_image_indices(this.image_indices, other.image_indices) // TODO
-    this.view = other.view
+    this.view = this.selected_glyph != null ? other.view : null
     this.multiline_indices = merge(other.multiline_indices, this.multiline_indices)
   }
 

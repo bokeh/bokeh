@@ -93,10 +93,10 @@ export function segment_intersects_rect(p0: Point, p1: Point, geometry: RectGeom
   const x1 = max(geometry.sx0, geometry.sx1)
   const y0 = min(geometry.sy0, geometry.sy1)
   const y1 = max(geometry.sy0, geometry.sy1)
-  return check_2_segments_intersect(p0.x, p0.y, p1.x, p1.y, x0, y0, x1, y0).hit ||
-    check_2_segments_intersect(p0.x, p0.y, p1.x, p1.y, x1, y0, x1, y1).hit ||
-    check_2_segments_intersect(p0.x, p0.y, p1.x, p1.y, x1, y1, x0, y1).hit ||
-    check_2_segments_intersect(p0.x, p0.y, p1.x, p1.y, x0, y1, x0, y0).hit
+  return check_2_segments_intersect(p0.x, p0.y, p1.x, p1.y, x0, y0, x1, y0, true).hit ||
+    check_2_segments_intersect(p0.x, p0.y, p1.x, p1.y, x1, y0, x1, y1, true).hit ||
+    check_2_segments_intersect(p0.x, p0.y, p1.x, p1.y, x1, y1, x0, y1, true).hit ||
+    check_2_segments_intersect(p0.x, p0.y, p1.x, p1.y, x0, y1, x0, y0, true).hit
 }
 
 export function dist_2_pts(p0: Point, p1: Point): number {
@@ -137,7 +137,7 @@ export type SegmentIntersection = {
 
 export function check_2_segments_intersect(
   l0_x0: number, l0_y0: number, l0_x1: number, l0_y1: number,
-  l1_x0: number, l1_y0: number, l1_x1: number, l1_y1: number): SegmentIntersection {
+  l1_x0: number, l1_y0: number, l1_x1: number, l1_y1: number, inclusive: boolean = false): SegmentIntersection {
   /*
    *  Check if 2 segments (l0 and l1) intersect. Returns a structure with
    *  the following attributes:
@@ -159,7 +159,8 @@ export function check_2_segments_intersect(
     const x = l0_x0 + (a * (l0_x1 - l0_x0))
     const y = l0_y0 + (a * (l0_y1 - l0_y0))
 
-    return {hit: (a > 0 && a < 1) && (b > 0 && b < 1), x, y}
+    const hit = inclusive ? (a >= 0 && a <= 1 && b >= 0 && b <= 1) : (a > 0 && a < 1 && b > 0 && b < 1)
+    return {hit, x, y}
   }
 }
 

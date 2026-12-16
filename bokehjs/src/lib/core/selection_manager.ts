@@ -40,7 +40,7 @@ export class SelectionManager {
     }
     // glyph renderers
     if (glyph_renderer_views.length > 0) {
-      const hit_test_result = this.source.selection_policy.hit_test(geometry, glyph_renderer_views)
+      const hit_test_result = this.source.selection_policy.hit_test(geometry, glyph_renderer_views, mode)
       did_hit ||= this.source.selection_policy.do_selection(hit_test_result, this.source, final, mode)
     }
 
