@@ -234,6 +234,11 @@ export class MeshDataSource extends IndexedDataSource {
   }
 
   override connect_signals(): void {
+    // Mesh consumers already listen to change as well as child data events.
+    this._connect_explicit_data_changes(() => {
+      this._invalidate()
+      this._clear_watchers()
+    })
     super.connect_signals()
     this.on_change([
       this.properties.connectivity_field,

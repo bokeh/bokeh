@@ -99,12 +99,11 @@ export abstract class IndexedDataSource extends DataSource {
     return [this.change, this.data_changed]
   }
 
-  /** Forward explicit change.emit() calls after in-place edits. Property updates
-   * already emit the corresponding data event on these sources. */
-  protected _connect_explicit_data_changes(): void {
+  /** Handle change.emit() after in-place edits, independently of property updates. */
+  protected _connect_explicit_data_changes(on_edit = () => this.data_changed.emit({structural: true})): void {
     this.connect(this.change, () => {
       if (!this._setting_properties) {
-        this.data_changed.emit({structural: true})
+        on_edit()
       }
     })
   }
