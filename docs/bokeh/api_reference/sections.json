@@ -43,7 +43,7 @@
     "slug": "glyphs",
     "title": "Glyphs",
     "classes": [
-      "ConnectedXYGlyph",
+      "ConnectedGlyph",
       "Glyph",
       "RThetaGlyph",
       "XYGlyph"

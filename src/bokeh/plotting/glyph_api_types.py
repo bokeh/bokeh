@@ -125,6 +125,7 @@ __all__ = (
     "NgonArgs",
     "PatchArgs",
     "PatchesArgs",
+    "PolarSectorArgs",
     "QuadArgs",
     "QuadraticArgs",
     "RayArgs",
@@ -200,6 +201,7 @@ class AuxLineVisuals(TypedDict, total=False):
 
     hover_line_color: ColorArg
     hover_line_alpha: AlphaArg
+    hover_line_width: FloatArg
 
     muted_line_color: ColorArg
     muted_line_alpha: AlphaArg
@@ -558,6 +560,13 @@ class PatchArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total=False):
 class PatchesArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total=False):
     # xs: Position1dArg
     # ys: Position1dArg
+    pass
+
+class PolarSectorArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total=False):
+    # inner_radius: NumberArg
+    # outer_radius: NumberArg
+    # start_angle: NumberArg
+    # end_angle: NumberArg
     pass
 
 class QuadArgs(GlyphArgs, LineVisuals, FillVisuals, HatchVisuals, total=False):

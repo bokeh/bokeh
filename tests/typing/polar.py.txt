@@ -3,8 +3,10 @@
 
 from typing import assert_type
 
-from bokeh.models import FactorRange, PolarScatter
+from bokeh._specs import NumberSpec
+from bokeh.models import FactorRange, PolarLine, PolarMultiLine, PolarPatch, PolarScatter, PolarSector, PolarText
 from bokeh.models.renderers import GlyphRenderer
+from bokeh.models.renderers.attached_labels import AttachedLabels
 from bokeh.plotting import polar_figure
 from bokeh.plotting._polar_figure import PolarFigureOptions
 
@@ -16,5 +18,32 @@ categorical = polar_figure(angular_range=FactorRange(factors=["N", "S"]))
 assert_type(categorical.scatter(radius=[2, 4], theta=["N", "S"]), GlyphRenderer[PolarScatter])
 assert_type(categorical.scatter([2, 4], ["N", "S"]), GlyphRenderer[PolarScatter])
 
-options: PolarFigureOptions = {"tools": "pan,hover", "active_drag": "pan", "tooltips": [("Radius", "$x")]}
+options: PolarFigureOptions = {"tools": "pan,hover", "active_drag": "pan", "tooltips": [("Radius", "$radius")]}
 polar_figure(**options)
+
+assert_type(p.line(radius=[2, 4], theta=[0, 90]), GlyphRenderer[PolarLine])
+assert_type(p.patch(radius=[2, 4, 2], theta=[0, 90, 180]), GlyphRenderer[PolarPatch])
+assert_type(p.multi_line([[2, 4]], [[0, 90]]), GlyphRenderer[PolarMultiLine])
+assert_type(p.polar_sector(0, 4, 350, 370), GlyphRenderer[PolarSector])
+assert_type(p.text(radius=[1], theta=[90], text=["North"], angle=0.2), GlyphRenderer[PolarText])
+
+assert_type(categorical.line(radius=[2, 4], theta=["N", "S"]), GlyphRenderer[PolarLine])
+assert_type(categorical.patch(radius=[2, 4], theta=["N", "S"]), GlyphRenderer[PolarPatch])
+assert_type(categorical.text(radius=[2, 4], theta=["N", "S"], text=["N", "S"]), GlyphRenderer[PolarText])
+
+assert_type(p.multi_line(radius=[[2, 4]], theta=[[0, 90]]), GlyphRenderer[PolarMultiLine])
+assert_type(categorical.multi_line(radius=[[2, 4]], theta=[["N", "S"]]), GlyphRenderer[PolarMultiLine])
+p.scatter(x=[1])  # mypy: call-arg | pyright: reportCallIssue
+p.line(y=[90])  # mypy: call-arg | pyright: reportCallIssue
+p.multi_line(xs=[[1]])  # mypy: call-arg | pyright: reportCallIssue
+p.line([1], [90], None)  # mypy: call-arg | pyright: reportCallIssue
+p.line([1], [90], radius=[2])  # mypy: misc | pyright: reportCallIssue
+p.multi_line(radius=[[("N", "north")]], theta=[[90]])  # mypy: arg-type | pyright: reportArgumentType
+
+glyph = PolarScatter(radius="distance", theta="bearing", size=12)
+assert_type(glyph.radius, NumberSpec)
+assert_type(glyph.theta, NumberSpec)
+PolarScatter(x="distance")  # mypy: call-arg | pyright: reportCallIssue
+glyph.y = "bearing"  # mypy: attr-defined | pyright: reportAttributeAccessIssue
+assert_type(p.scatter([1], [90]).add_labels("point"), AttachedLabels)
+p.line([1, 2], [0, 90]).add_axis_labels()  # mypy: misc | pyright: reportAttributeAccessIssue

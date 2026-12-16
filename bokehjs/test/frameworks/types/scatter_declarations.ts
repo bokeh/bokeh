@@ -35,6 +35,18 @@ class CustomPolarScatter extends PolarScatter {
 }
 
 class CustomScatterView extends ScatterView {
+  protected override _map_data(): void {
+    super._map_data()
+  }
+
+  protected override _mask_data(): Indices {
+    return super._mask_data()
+  }
+
+  protected override _project_data(): void {
+    super._project_data()
+  }
+
   protected override _hit_point(geometry: PointGeometry): Selection {
     return super._hit_point(geometry)
   }
@@ -121,3 +133,9 @@ PolarScatter.create({defs: {"@wrong": (owner: Scatter) => { owner.x }}})
 // @ts-expect-error Native polar glyphs do not have an x property.
 PolarScatter.create({x: 1})
 void [cartesian, marker, polar, cartesian_name, polar_name, CustomScatterView, CustomPolarScatterView]
+
+// @ts-expect-error Cartesian marker callbacks cannot require a polar owner.
+Scatter.create({defs: {"@wrong": (_obj: PolarScatter) => {}}})
+
+// @ts-expect-error Positional bounds aren't options for the same call.
+figure.polar_sector(0, 1, 0, 90, {inner_radius: 0})

@@ -1,6 +1,7 @@
 import {expect} from "#framework/assertions"
 
 import {Selection} from "@bokehjs/models/selections/selection"
+import {Line} from "@bokehjs/models/glyphs/line"
 import {Patch} from "@bokehjs/models/glyphs/patch"
 import {Document} from "@bokehjs/document"
 import type {Patch as DocumentPatch} from "@bokehjs/document"
@@ -20,6 +21,24 @@ const some_2d_selection = Selection.create({multiline_indices: new Map([[2, [2, 
 const other_2d_selection = Selection.create({multiline_indices: new Map([[2, [0, 1]]])})
 
 describe("Selection", () => {
+  it("toggles a whole line off when another segment of it is tapped", () => {
+    const line = Line.create()
+    const selection = Selection.create()
+    selection.update(Selection.create({selected_glyphs: [line], line_indices: [0]}), true, "toggle")
+    expect(selection.selected_glyph).to.be.identical(line)
+    expect(selection.line_indices).to.be.equal([0])
+    selection.update(Selection.create({selected_glyphs: [line], line_indices: [1]}), true, "toggle")
+    expect(selection.is_empty()).to.be.true
+  })
+
+  it("toggles segment indices without internal glyph metadata", () => {
+    const selection = Selection.create()
+    const hit = Selection.create({line_indices: [3]})
+    selection.update(hit, true, "toggle")
+    expect(selection.line_indices).to.be.equal([3])
+    selection.update(hit, true, "toggle")
+    expect(selection.is_empty()).to.be.true
+  })
 
   describe("adaptive transport", () => {
     for (const binary of [false, true]) {
