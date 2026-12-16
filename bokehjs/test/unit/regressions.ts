@@ -2875,4 +2875,23 @@ ${view.host_selector} {
       expect(gv1.top).to.be.equal(new Float64Array([10, 30, 60, 65, 70, 100]))
     })
   })
+
+  describe("in issue #15989", () => {
+    it("doesn't allow to disable image smoothing in SVG output", async () => {
+      const image = ndarray(range(16), {dtype: "float64", shape: [4, 4]})
+      const rgba_image = ndarray([0xff0000ff, 0xff00ff00, 0xffff0000, 0xff000000], {dtype: "uint32", shape: [2, 2]})
+      const color_mapper = LinearColorMapper.create({palette: Viridis256})
+
+      const p = fig([300, 200], {output_backend: "svg", x_range: [0, 8], y_range: [0, 4]})
+      p.image({image: [image], x: 0, y: 0, dw: 4, dh: 4, color_mapper})
+      p.image_rgba({image: [rgba_image], x: 4, y: 0, dw: 4, dh: 4})
+      p.add_layout(ColorBar.create({color_mapper}), "right")
+
+      const {view} = await display(p)
+      const svg = view.export().canvas
+
+      const images = [...svg.querySelectorAll("image")]
+      expect(images.map((image) => image.getAttribute("image-rendering"))).to.be.equal(["pixelated", "pixelated", "pixelated"])
+    })
+  })
 })
