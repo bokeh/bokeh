@@ -9,6 +9,7 @@ import {get_value} from "@bokehjs/core/util/templating"
 import {GroupFilter} from "@bokehjs/models/filters/group_filter"
 import {IndexedLookup} from "@bokehjs/models/expressions/indexed_lookup"
 import {ColumnDataSource} from "@bokehjs/models/sources/column_data_source"
+import {GeometryDataSource} from "@bokehjs/models/sources/geometry_data_source"
 import {IndexedSubset} from "@bokehjs/models/sources/indexed_subset"
 import {RecordDataSource} from "@bokehjs/models/sources/record_data_source"
 import {MeshDataSource} from "@bokehjs/models/sources/mesh_data_source"
@@ -240,6 +241,25 @@ describe("MeshDataSource", () => {
     expect(source.get("geometry")).to.be.equal([])
   })
 
+  it("uses the configured names for generated vertex columns", () => {
+    for (const vertices of [[[1, 2, 3]], ndarray(new Float64Array([1, 2, 3]), {shape: [1, 3]})]) {
+      const source = MeshDataSource.create({vertices, cells: [[0]], x_field: "u", y_field: "v", z_field: "elev"})
+      expect(source.vertices.get_record(0)).to.be.equal({u: 1, v: 2, elev: 3})
+      expect(source.get("zs")).to.be.equal([[3]])
+    }
+    expect(() => MeshDataSource.create({vertices: [[0, 1, 2]], z_field: "x"})).to.throw(Error, "distinct")
+  })
+
+  it("streams into empty custom vertex columns", () => {
+    for (const vertices of [undefined, []]) {
+      const source = MeshDataSource.create({vertices, x_field: "u", y_field: "v"})
+      const child = source.vertices as ColumnDataSource
+      expect(child.fields()).to.be.equal(["u", "v"])
+      child.stream({u: [1], v: [2]})
+      expect(child.get_record(0)).to.be.equal({u: 1, v: 2})
+    }
+  })
+
   for (const axis of ["x", "y"] as const) {
     it(`reports a missing ${axis} coordinate field`, () => {
       const source = MeshDataSource.create({
@@ -249,6 +269,21 @@ describe("MeshDataSource", () => {
       expect(() => source.get("geometry")).to.throw(Error, "unknown mesh coordinate field 'missing'")
     })
   }
+
+  it("emits one data notification per geometry child update", () => {
+    const vertices = GeometryDataSource.create({geometries: [null], data: {x: [1], y: [2]}})
+    const source = MeshDataSource.create({vertices, cells: [[0]]})
+    let changes = 0
+    source.data_changed.connect(() => changes++)
+    expect(source.get("xs")).to.be.equal([[1]])
+    vertices.data = {x: [3], y: [4]}
+    expect(changes).to.be.equal(1)
+    expect(source.get("xs")).to.be.equal([[3]])
+    vertices.get("x")[0] = 5
+    vertices.change.emit()
+    expect(changes).to.be.equal(2)
+    expect(source.get("xs")).to.be.equal([[5]])
+  })
 
   it("emits one data notification per columnar child replacement", () => {
     const source = MeshDataSource.create({vertices: [[0, 0]], cells: [[0]]})

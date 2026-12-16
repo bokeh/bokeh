@@ -231,10 +231,7 @@ export class DataTableView extends WidgetView {
     })
     const {source} = this.model.properties
     this.on_transitive_change(source, update, {
-      signals: () => {
-        const {source} = this.model
-        return [source.change, source.data_changed]
-      },
+      signals: () => this.model.source.data_change_signals,
     })
     const select = () => this.updateSelection()
     this.on_transitive_change(source, select, {

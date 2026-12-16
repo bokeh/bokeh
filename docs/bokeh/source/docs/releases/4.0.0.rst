@@ -17,6 +17,9 @@ New features
   row, while members of a literal ``GeometryCollection`` are separate rows.
   Use ``add_glyph()`` with an explicit geometry field or ``figure.geometry()``
   with a field or literal geometry.
+* Added :class:`~bokeh.models.MeshDataSource` for :ref:`meshes with shared
+  vertices <ug_basic_areas_meshes>`. Cells reference vertices by row position
+  or stable ID and can be styled, filtered, and selected individually.
 * Added ``hit_dilation`` to supported stroked glyphs, including ``Arc``, for
   expanding point hits by a screen-pixel radius. The default is ``3`` for
   stroked glyphs and ``0`` for markers and circles. Rendering and region

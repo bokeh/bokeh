@@ -354,9 +354,14 @@ The mesh reserves ``geometry``, ``xs``, ``ys`` and ``zs`` for virtual fields.
 The virtual ``zs`` field is available when the vertex source has a z column.
 Read cell columns with reserved names through ``mesh.cells``.
 
-Cells can be triangles, quadrilaterals, or a mixture of polygon sizes. Supply
-connectivity as a two-dimensional NumPy integer array or a list of index
-sequences. A flat sequence defines one cell. Mapping inputs retain per-cell
+Supply vertices as pairs or triples of numbers. For array inputs,
+``x_field``, ``y_field``, and ``z_field`` name the generated columns and must
+be distinct. For mappings and dataframes, they identify existing columns.
+
+Cells can be triangles, quadrilaterals, or a mixture of polygon sizes. For
+positional connectivity, use integer indices in Python, including an integer
+dtype for NumPy arrays. BokehJS accepts integer-valued numbers.
+A flat sequence defines one cell. Mapping inputs retain per-cell
 fields for colors, hover, and filters. Selections refer to cell rows and share
 the ``cells`` source's selection by default. Render nodes separately with
 ``p.scatter("x", "y", source=mesh.vertices)``.
@@ -365,7 +370,9 @@ To reference stable node IDs instead of row positions, set
 ``vertex_id_field``. IDs may be strings or JavaScript-safe integers. The raw
 connectivity stays unchanged when vertex rows are reordered. Dataframes
 supported by ``ColumnDataSource`` can be passed directly to either child.
-Use ``x_field``, ``y_field``, and ``connectivity_field`` for custom column names.
+Use ``connectivity_field`` to name the cell column containing vertex references.
+Streaming vertices with ``rollover`` shifts row positions as old rows drop
+out. Use stable IDs to keep cells attached to the same surviving vertices.
 
 .. bokeh-plot:: __REPO__/examples/topics/mesh/dataframe_mesh.py
     :source-position: above

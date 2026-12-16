@@ -1814,33 +1814,34 @@ class GraphDataSource(DataSource):
     The indexed data source containing edge records.
     """)
 
-def _default_mesh_vertices(vertex_id_field: str | None = None) -> ColumnDataSource:
-    data = dict(x=[], y=[])
-    if vertex_id_field is not None:
-        data.setdefault(vertex_id_field, [])
-    return ColumnDataSource(data)
+def _default_mesh_vertices() -> ColumnDataSource:
+    return ColumnDataSource(data=dict(x=[], y=[]))
 
 def _default_mesh_cells() -> ColumnDataSource:
     return ColumnDataSource(data=dict(vertices=[]))
 
 _eager_dataframe = EagerDataFrame()
 
-def _mesh_vertex_source(vertices: Any, vertex_id_field: str | None) -> IndexedDataSource:
-    if vertices is None or (isinstance(vertices, Sequence) and not isinstance(vertices, (str, bytes)) and len(vertices) == 0):
-        return _default_mesh_vertices(vertex_id_field)
+def _mesh_vertex_source(vertices: Any, vertex_id_field: str | None, fields: tuple[str, str, str]) -> IndexedDataSource:
     if isinstance(vertices, IndexedDataSource):
         return vertices
     if isinstance(vertices, Mapping) or _eager_dataframe.is_valid(vertices):
         return ColumnDataSource(vertices)
 
-    array = np.asarray(vertices)
-    if array.ndim != 2 or array.shape[-1] not in (2, 3):
-        raise ValueError("mesh vertices must be an (n, 2) or (n, 3) array, a mapping, or an IndexedDataSource")
+    if len(set(fields)) != len(fields):
+        raise ValueError("mesh coordinate field names must be distinct for vertex arrays")
 
-    data = {"x": array[:, 0], "y": array[:, 1]}
-    if array.shape[-1] == 3:
-        data["z"] = array[:, 2]
-    if len(array) == 0 and vertex_id_field is not None:
+    data: DataDict
+    if vertices is None or (isinstance(vertices, Sequence) and not isinstance(vertices, (str, bytes)) and len(vertices) == 0):
+        data = {fields[0]: [], fields[1]: []}
+    else:
+        array = np.asarray(vertices)
+        if array.ndim != 2 or array.shape[1] not in (2, 3):
+            raise ValueError("mesh vertices must be an (n, 2) or (n, 3) array, a mapping, or an IndexedDataSource")
+        if array.dtype.kind not in "iuf" and any(not isinstance(v, Real) or isinstance(v, bool) for v in array.flat):
+            raise ValueError("mesh vertex coordinates must be numbers")
+        data = {field: array[:, i] for i, field in enumerate(fields[:array.shape[1]])}
+    if vertex_id_field is not None and len(data[fields[0]]) == 0:
         data.setdefault(vertex_id_field, [])
     return ColumnDataSource(data)
 
@@ -1918,20 +1919,6 @@ def _mesh_vertex_id(value: Any) -> str | int:
         return int(value)
     raise ValueError("mesh vertex IDs must be strings or integers in the JavaScript safe integer range")
 
-def _mesh_connectivity_rows(cells: IndexedDataSource, field: str) -> Iterable[Any]:
-    if not isinstance(cells, ColumnDataSource):
-        return
-    if field not in cells.data:
-        raise ValueError(f"unknown connectivity field {field!r}")
-    connectivity = cells.data[field]
-    if isinstance(connectivity, np.ndarray) and connectivity.ndim > 2:
-        raise ValueError("mesh connectivity must contain one-dimensional sequences")
-    for cell in connectivity:
-        if (not isinstance(cell, (Sequence, np.ndarray)) or isinstance(cell, (str, bytes)) or
-                (isinstance(cell, np.ndarray) and cell.ndim != 1)):
-            raise ValueError("mesh connectivity must contain sequences of vertex IDs or indices")
-        yield cell
-
 def _mesh_vertex_rows(vertices: ColumnDataSource, id_field: str) -> dict[str | int, int]:
     if id_field not in vertices.data:
         raise ValueError(f"unknown vertex ID field {id_field!r}")
@@ -1953,7 +1940,24 @@ def _validate_mesh_references(vertices: IndexedDataSource, cells: IndexedDataSou
         if vertex_id_field is not None:
             rows = _mesh_vertex_rows(vertices, vertex_id_field)
 
-    for i, cell in enumerate(_mesh_connectivity_rows(cells, connectivity_field)):
+    if not isinstance(cells, ColumnDataSource):
+        return
+    if connectivity_field not in cells.data:
+        raise ValueError(f"unknown connectivity field {connectivity_field!r}")
+    connectivity = cells.data[connectivity_field]
+    if isinstance(connectivity, np.ndarray):
+        if connectivity.ndim > 2:
+            raise ValueError("mesh connectivity must contain one-dimensional sequences")
+        if vertex_id_field is None and connectivity.ndim == 2 and connectivity.dtype.kind in "iu":
+            if omit or connectivity.size == 0:
+                return
+            # Check dense indices in bulk. Fall through to report the first invalid reference.
+            if connectivity.min() >= 0 and (length is None or connectivity.max() < length):
+                return
+
+    for i, cell in enumerate(connectivity):
+        if not _is_coordinate_row(cell):
+            raise ValueError("mesh connectivity must contain sequences of vertex IDs or indices")
         for value in cell:
             if vertex_id_field is None:
                 if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, np.integer)):
@@ -2017,7 +2021,8 @@ class MeshDataSource(IndexedDataSource):
         vertex_id_field = kwargs.get("vertex_id_field")
         raw_vertices = kwargs.pop("vertices", None)
         raw_cells = kwargs.pop("cells", None)
-        vertices = _mesh_vertex_source(raw_vertices, vertex_id_field)
+        fields = (kwargs.get("x_field", "x"), kwargs.get("y_field", "y"), kwargs.get("z_field", "z"))
+        vertices = _mesh_vertex_source(raw_vertices, vertex_id_field, fields)
         if raw_cells is None:
             cells = ColumnDataSource({connectivity_field: []})
         else:

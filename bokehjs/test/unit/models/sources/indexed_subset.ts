@@ -72,6 +72,16 @@ describe("IndexedSubset", () => {
 
   describe("compute_indices", () => {
 
+    it("reapplies the filter after an in-place edit", async () => {
+      const source = ColumnDataSource.create({data: {kind: ["a", "b"]}})
+      const subset = IndexedSubset.create({filter: GroupFilter.create({field_name: "kind", group: "a"})})
+      await build(subset, source)
+      expect([...subset.indices]).to.be.equal([0])
+      source.get("kind")[1] = "a"
+      source.change.emit()
+      expect([...subset.indices]).to.be.equal([0, 1])
+    })
+
     it("is called on init and sets the cds view's indices", async () => {
       const cds = IndexedSubset.create({filter: filter1})
       await build(cds, source)

@@ -48,6 +48,11 @@ describe("data_table module", () => {
     expect(state.data.getField(0, "x")).to.be.equal(25)
     expect(state.grid.getSelectedRows()).to.be.equal([0])
     update.resetHistory()
+    replacement.get("x")[1] = 26
+    replacement.change.emit()
+    expect(update.callCount).to.be.equal(1)
+    expect(state.data.getField(0, "x")).to.be.equal(26)
+    update.resetHistory()
     using select = restorable(spy(view, "updateSelection"))
     old_source.stream({x: [4]})
     old_source.selected.indices = [0]

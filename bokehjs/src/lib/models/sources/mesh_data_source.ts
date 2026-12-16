@@ -8,7 +8,6 @@ import {dict} from "core/util/object"
 import {isArrayable, isArrayableOf, isInteger, isNumber, isPlainObject, isString} from "core/util/types"
 import type {Index} from "core/util/templating"
 import {gather_values} from "../expressions/indexed_lookup"
-import {ColumnarDataSource} from "./columnar_data_source"
 import {ColumnDataSource} from "./column_data_source"
 import {IndexedDataSource} from "./indexed_data_source"
 
@@ -54,12 +53,17 @@ function columns_source(columns: MeshDataSource.Columns): ColumnDataSource {
   return ColumnDataSource.create({data})
 }
 
-function vertex_source(vertices: MeshDataSource.Vertices, vertex_id_field: string | null): IndexedDataSource {
+function vertex_source(vertices: MeshDataSource.Vertices, attrs: MeshDataSource.Init): IndexedDataSource {
   if (vertices instanceof IndexedDataSource) {
     return vertices
   }
   if (isPlainObject(vertices)) {
     return columns_source(vertices as MeshDataSource.Columns)
+  }
+
+  const {x_field = "x", y_field = "y", z_field = "z", vertex_id_field} = attrs
+  if (new Set([x_field, y_field, z_field]).size != 3) {
+    throw new Error("mesh coordinate field names must be distinct for vertex arrays")
   }
 
   const rows: Arrayable<unknown> = (() => {
@@ -96,7 +100,10 @@ function vertex_source(vertices: MeshDataSource.Vertices, vertex_id_field: strin
       z.push(vertex[2])
     }
   }
-  const data: Data = dimension == 3 ? {x, y, z} : {x, y}
+  const data: Data = {[x_field]: x, [y_field]: y}
+  if (dimension == 3) {
+    dict(data).set(z_field, z)
+  }
   if (rows.length == 0 && vertex_id_field != null) {
     dict(data).set(vertex_id_field, [])
   }
@@ -206,8 +213,7 @@ export class MeshDataSource extends IndexedDataSource {
     const {
       vertices: raw_vertices, cells: raw_cells, connectivity_field = "vertices", vertex_id_field = null, ...rest
     } = attrs
-    const default_vertices = vertex_id_field == null ? {x: [], y: []} : {x: [], y: [], [vertex_id_field]: []}
-    const vertices = vertex_source(raw_vertices ?? default_vertices, vertex_id_field)
+    const vertices = vertex_source(raw_vertices ?? [], attrs)
     const cells = cell_source(raw_cells ?? {[connectivity_field]: []}, connectivity_field, vertex_id_field != null)
     const selected = rest.selected ?? cells.selected
     const selection_policy = rest.selection_policy ?? cells.selection_policy
@@ -239,7 +245,7 @@ export class MeshDataSource extends IndexedDataSource {
     ], () => this._invalidate())
     for (const source of [this.vertices, this.cells]) {
       // Respect sources that report record changes exclusively through data_changed.
-      if (!(source instanceof ColumnarDataSource) && source.data_change_signals.includes(source.change)) {
+      if (source.data_change_signals.includes(source.change)) {
         this.connect(source.change, () => {
           this._invalidate()
           this.data_changed.emit({structural: true})

@@ -23,6 +23,7 @@ import numpy.typing as npt
 
 if TYPE_CHECKING:
     import pandas as pd
+    from narwhals.stable.v1.typing import IntoDataFrame
     from pandas.core.groupby import GroupBy
 
 from .._types import JSON
@@ -194,13 +195,13 @@ class GraphDataSource(DataSource):
     nodes: IndexedDataSource = ...
     edges: IndexedDataSource = ...
 
-type MeshVertices = IndexedDataSource | DataDictArg | Sequence[Sequence[float]] | npt.NDArray[Any] | pd.DataFrame
+type MeshVertices = IndexedDataSource | DataDictArg | Sequence[Sequence[float]] | npt.NDArray[Any] | IntoDataFrame
 type MeshVertexID = int | np.integer[Any] | str
 type MeshConnectivity = Sequence[MeshVertexID] | npt.NDArray[Any]
 type MeshCellRecord = Mapping[str, Any] | tuple[MeshConnectivity, Mapping[str, Any]]
 type MeshCells = (
     IndexedDataSource | DataDictArg | Sequence[MeshVertexID] |
-    Sequence[MeshConnectivity | MeshCellRecord] | npt.NDArray[Any] | pd.DataFrame
+    Sequence[MeshConnectivity | MeshCellRecord] | npt.NDArray[Any] | IntoDataFrame
 )
 
 class _MeshDataSourceInit(_IndexedDataSourceInit, total=False):

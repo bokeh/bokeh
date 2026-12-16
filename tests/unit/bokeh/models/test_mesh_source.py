@@ -283,6 +283,14 @@ def test_validates_column_connectivity(connectivity) -> None:
         bms.MeshDataSource(vertices=[[0, 0]], cells={"vertices": connectivity})
 
 
+@pytest.mark.parametrize("indices", [np.array([[0, -1]]), np.array([[0, 1]], dtype=np.uint32)])
+def test_dense_connectivity_bounds(indices) -> None:
+    with pytest.raises(ValueError, match=f"index {indices[0, 1]} is out of bounds"):
+        bms.MeshDataSource(vertices=[[0, 0]], cells=indices)
+    mesh = bms.MeshDataSource(vertices=[[0, 0]], cells=indices, invalid_references="omit")
+    np.testing.assert_array_equal(mesh.cells.data["vertices"], indices)
+
+
 def test_mesh_document_protocol() -> None:
     from bokeh.document import Document
     from bokeh.plotting import figure
@@ -329,10 +337,30 @@ def test_explicit_empty_id_mesh() -> None:
     assert mesh.vertices.data == dict(x=[], y=[], id=[])
 
 
+@pytest.mark.parametrize("vertices", [None, []])
+def test_custom_empty_vertex_fields(vertices) -> None:
+    mesh = bms.MeshDataSource(vertices=vertices, x_field="u", y_field="v")
+    mesh.vertices.stream(dict(u=[1], v=[2]))
+    assert mesh.vertices.data == dict(u=[1], v=[2])
+
+
+@pytest.mark.parametrize("vertices", [[[1, 2, 3]], np.array([[1, 2, 3]])])
+def test_custom_vertex_fields(vertices) -> None:
+    mesh = bms.MeshDataSource(vertices=vertices, x_field="u", y_field="v", z_field="elev")
+    assert {name: list(column) for name, column in mesh.vertices.data.items()} == dict(u=[1], v=[2], elev=[3])
+
+
+def test_invalid_vertex_coordinates() -> None:
+    with pytest.raises(ValueError, match="coordinates must be numbers"):
+        bms.MeshDataSource(vertices=[["0", "1"]])
+    with pytest.raises(ValueError, match="distinct"):
+        bms.MeshDataSource(vertices=[[0, 1, 2]], z_field="x")
+
+
 @pytest.mark.parametrize("field", ["x_field", "y_field"])
 def test_missing_coordinate_field_validation(field) -> None:
     from bokeh.core.validation import check_integrity
-    mesh = bms.MeshDataSource(vertices=[[0, 0]], cells=[[0]], **{field: "missing"})
+    mesh = bms.MeshDataSource(vertices=dict(x=[0], y=[0]), cells=[[0]], **{field: "missing"})
     errors = check_integrity([mesh]).error
     assert len(errors) == 1
     assert errors[0].extra == "unknown mesh coordinate field 'missing'"

@@ -68,6 +68,7 @@ from ..sources import (
     GeometryDataSource,
     IndexedDataSource,
     IndexedSubset,
+    MeshDataSource,
     WebDataSource,
 )
 from ._glyph_attachment import GlyphAttachment
@@ -155,6 +156,13 @@ class GlyphRenderer(DataRenderer):
                 return
             # BokehJS also derives coordinate fields from geometry values.
             colnames = [*source.column_names, "x", "y", "z", "xs", "ys", "zs"]
+        elif isinstance(source, MeshDataSource):
+            cells = source.cells
+            if not isinstance(cells, ColumnDataSource) or isinstance(cells, WebDataSource):
+                return
+            if len(cells.data.get(source.connectivity_field, ())) == 0:
+                return
+            colnames = [*cells.column_names, "geometry", "xs", "ys", "zs"]
         elif isinstance(source, ColumnDataSource) and not isinstance(source, WebDataSource):
             colnames = source.column_names
         else:

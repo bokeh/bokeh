@@ -51,12 +51,7 @@ export class RecordDataSource extends IndexedDataSource {
     this.connect(this.data_changed, () => this._invalidate_fields())
     super.connect_signals()
     this.connect(this.properties.records.change, () => this.data_changed.emit({structural: true}))
-    this.connect(this.change, () => {
-      // Property updates already emit the corresponding data event.
-      if (!this._setting_properties) {
-        this.data_changed.emit({structural: true})
-      }
-    })
+    this._connect_explicit_data_changes()
   }
 
   get_length(): number {
