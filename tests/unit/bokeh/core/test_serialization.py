@@ -271,6 +271,12 @@ class TestSerializer:
         with pytest.raises(SerializationError):
             encoder.encode(range(0, 10))
 
+    @pytest.mark.parametrize("value", [-(2**53 - 1), 2**53 - 1])
+    def test_safe_integer_limits(self, value: int) -> None:
+        rep = Serializer().encode(value)
+        assert rep == value
+        assert isinstance(rep, int)
+
     def test_max_int(self) -> None:
         encoder = Serializer()
 

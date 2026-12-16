@@ -385,7 +385,9 @@ target is its own vertex source.
 
 For independently arriving updates, set ``invalid_references="omit"`` on the
 mesh to leave cells with unresolved IDs or out-of-bounds positional references
-empty. Their row indices, attributes, selection and raw connectivity remain
+empty. If vertex columns temporarily differ in length, only rows present in
+all columns are available, even when connectivity uses IDs.
+Cell row indices, attributes, selection and raw connectivity remain
 intact. Cells render again when their references become valid. The default
 ``"error"`` policy reports invalid references. Duplicate IDs and malformed
 reference types are errors under either policy.

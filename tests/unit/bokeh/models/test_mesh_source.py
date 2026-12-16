@@ -11,10 +11,13 @@ class _StorageNeutralSource(bms.IndexedDataSource):
 class TestMeshDataSource:
     @pytest.mark.parametrize("coordinates", [[0, 1], [0, 1, 0, 5]])
     @pytest.mark.parametrize("policy", ["error", "omit"])
-    def test_validates_temporarily_misaligned_vertex_columns(self, coordinates, policy) -> None:
+    @pytest.mark.parametrize("id_field", [None, "id"])
+    def test_validates_temporarily_misaligned_vertex_columns(self, coordinates, policy, id_field) -> None:
         from bokeh.core.validation import check_integrity
 
-        mesh = bms.MeshDataSource(vertices=[[0, 0], [1, 0], [0, 1]], cells=[[0, 1, 2]], invalid_references=policy)
+        mesh = bms.MeshDataSource(vertices=dict(x=[0, 1, 0], y=[0, 0, 1], id=[10, 20, 30]),
+                                  cells=[[0, 1, 2]] if id_field is None else [[10, 20, 30]],
+                                  vertex_id_field=id_field, invalid_references=policy)
         with pytest.warns(UserWarning, match="columns must be of the same length"):
             mesh.vertices.data["x"] = coordinates
         errors = check_integrity([mesh]).error
