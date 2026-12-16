@@ -13,6 +13,33 @@ import {RecordDataSource} from "@bokehjs/models/sources/record_data_source"
 import {MeshDataSource} from "@bokehjs/models/sources/mesh_data_source"
 
 describe("MeshDataSource", () => {
+  for (const field of ["__proto__", "constructor", "toString"]) {
+    it(`preserves '${field}' as a coordinate and connectivity field`, () => {
+      const inputs: MeshDataSource.Cells[] = [
+        {[field]: [[0, 1, 2]], value: [7]},
+        [{[field]: [0, 1, 2], value: 7}],
+        [[[0, 1, 2], {value: 7}]],
+      ]
+      for (const cells of inputs) {
+        const source = MeshDataSource.create({
+          vertices: {[field]: [0, 1, 0], y: [0, 0, 1]}, cells,
+          x_field: field, connectivity_field: field,
+        })
+        expect(source.get(field)).to.be.equal([[0, 1, 2]])
+        expect(source.get_record(0).value).to.be.equal(7)
+        expect(source.get("geometry")).to.be.equal([{type: "Polygon", coordinates: [[[0, 0], [1, 0], [0, 1]]]}])
+      }
+      const attributes = MeshDataSource.create({
+        vertices: [[0, 0], [1, 0], [0, 1]],
+        cells: [{vertices: [0, 1, 2], [field]: 7}, {vertices: [0, 1, 2]}],
+      })
+      expect(attributes.get(field)).to.be.equal([7, null])
+      const empty = MeshDataSource.create({vertices: [], vertex_id_field: field})
+      expect(empty.vertices.get_field(field)).to.be.equal([])
+      expect(empty.get("geometry")).to.be.equal([])
+    })
+  }
+
   for (const by_id of [false, true]) {
     it(`accepts flat ndarray connectivity ${by_id ? "by ID" : "by row"}`, () => {
       const cells = ndarray(new Int32Array(by_id ? [10, 20, 30] : [0, 1, 2]), {dtype: "int32"})
@@ -185,8 +212,10 @@ describe("MeshDataSource", () => {
 
   it("rejects shaped connectivity inside a cell record", () => {
     const row = ndarray(new Int32Array([0, 1, 2, 1, 3, 2]), {shape: [2, 3]})
-    expect(() => MeshDataSource.create({vertices: [[0, 0], [1, 0], [1, 1], [0, 1]],
-                                        cells: [{vertices: row}]})).to.throw(Error, "mesh connectivity")
+    expect(() => MeshDataSource.create({
+      vertices: [[0, 0], [1, 0], [1, 1], [0, 1]],
+      cells: [{vertices: row}],
+    })).to.throw(Error, "mesh connectivity")
   })
 
   it("accepts explicitly empty vertices in ID mode", () => {
@@ -197,8 +226,10 @@ describe("MeshDataSource", () => {
 
   for (const axis of ["x", "y"] as const) {
     it(`reports a missing ${axis} coordinate field`, () => {
-      const source = MeshDataSource.create({vertices: {x: [0], y: [0]}, cells: [[0]],
-                                            x_field: axis == "x" ? "missing" : "x", y_field: axis == "y" ? "missing" : "y"})
+      const source = MeshDataSource.create({
+        vertices: {x: [0], y: [0]}, cells: [[0]],
+        x_field: axis == "x" ? "missing" : "x", y_field: axis == "y" ? "missing" : "y",
+      })
       expect(() => source.get("geometry")).to.throw(Error, "unknown mesh coordinate field 'missing'")
     })
   }
@@ -217,8 +248,10 @@ describe("MeshDataSource", () => {
 
   it("doesn't hide malformed or ambiguous IDs under the omit policy", () => {
     for (const ids of [[10, 10], [true], [0.5]]) {
-      const source = MeshDataSource.create({vertices: {id: ids, x: ids.map(() => 0), y: ids.map(() => 0)},
-                                            cells: [], vertex_id_field: "id", invalid_references: "omit"})
+      const source = MeshDataSource.create({
+        vertices: {id: ids, x: ids.map(() => 0), y: ids.map(() => 0)},
+        cells: [], vertex_id_field: "id", invalid_references: "omit",
+      })
       expect(() => source.get("geometry")).to.throw(Error, "mesh vertex ID")
     }
   })
@@ -334,7 +367,7 @@ describe("MeshDataSource", () => {
   it("doesn't add virtual fields to a borrowed cell record", () => {
     const source = MeshDataSource.create({vertices: [[0, 0], [1, 0], [0, 1]], cells: [[0, 1, 2]]})
     const record = {vertices: [0, 1, 2]}
-    const borrowed = stub(source.cells, "get_record").returns(record)
+    const borrowed = stub(ColumnDataSource.prototype, "get_record").returns(record)
     try {
       expect(source.get_record(0).geometry).to.be.equal({type: "Polygon", coordinates: [[[0, 0], [1, 0], [0, 1]]]})
       expect(record).to.be.equal({vertices: [0, 1, 2]})

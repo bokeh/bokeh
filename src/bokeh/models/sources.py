@@ -62,7 +62,7 @@ from ..core.property.readonly import Readonly
 from ..core.property.required import Required
 from ..core.property.singletons import OldValueUnavailable
 from ..core.property.wrappers import PropertyValueContainer
-from ..core.serialization import _MAX_SAFE_INT
+from ..core.serialization import MAX_SAFE_INT
 from ..core.validation import error, warning
 from ..core.validation.errors import MALFORMED_MESH_SOURCE
 from ..core.validation.warnings import GEOMETRY_ATTRIBUTE_LENGTH_MISMATCH
@@ -1914,7 +1914,7 @@ def _mesh_vertex_id(value: Any) -> str | int:
         value = value.item()
     if isinstance(value, str):
         return value
-    if isinstance(value, (int, float)) and not isinstance(value, bool) and abs(value) <= _MAX_SAFE_INT and value == int(value):
+    if isinstance(value, (int, float)) and not isinstance(value, bool) and abs(value) <= MAX_SAFE_INT and value == int(value):
         return int(value)
     raise ValueError("mesh vertex IDs must be strings or integers in the JavaScript safe integer range")
 
@@ -1950,7 +1950,8 @@ def _validate_mesh_vertex_ids(vertices: IndexedDataSource, cells: IndexedDataSou
                 raise ValueError(f"unknown mesh vertex ID {key!r} in cell {index}")
 
 def _validate_mesh_indices(vertices: IndexedDataSource, cells: IndexedDataSource, connectivity_field: str, *, omit: bool = False) -> None:
-    length = vertices.length if isinstance(vertices, ColumnDataSource) else None
+    columns = vertices.data.values() if isinstance(vertices, ColumnDataSource) else ()
+    length = min((len(column) for column in columns), default=None)
     for cell in _mesh_connectivity_rows(cells, connectivity_field):
         for index in cell:
             if isinstance(index, (bool, np.bool_)) or not isinstance(index, (int, np.integer)):

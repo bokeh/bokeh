@@ -1,7 +1,7 @@
 ''' Render four triangles that share a center vertex.
 
 .. bokeh-example-metadata::
-    :apis: bokeh.models.MeshDataSource, bokeh.plotting.figure.polygons
+    :apis: bokeh.models.MeshDataSource, bokeh.plotting.figure.geometry
     :refs: :ref:`ug_basic_areas_meshes`
     :keywords: mesh, indexed geometry, polygon
 '''
@@ -20,6 +20,6 @@ mesh = MeshDataSource(
 )
 
 p = figure(width=400, height=400, match_aspect=True)
-p.polygons(source=mesh, fill_color="color", line_color="white", line_width=3)
+p.geometry(source=mesh, fill_color="color", line_color="white", line_width=3)
 
 show(p)

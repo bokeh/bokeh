@@ -1,16 +1,19 @@
-import {construct} from "core/has_props"
 import type {HasProps, HasPropsClass, ModelAttrs} from "core/has_props"
 import type * as p from "core/properties"
-import type {Arrayable, Attrs, Data} from "core/types"
+import type {Arrayable, Data} from "core/types"
 import {zip} from "core/util/array"
 import type {NDArray} from "core/util/ndarray"
 import {get_array_item, get_row, is_NDArray} from "core/util/ndarray"
-import {isArrayable, isArrayableOf, isInteger, isNumber, isPlainObject} from "core/util/types"
+import {dict} from "core/util/object"
+import {isArrayable, isArrayableOf, isInteger, isNumber, isPlainObject, isString} from "core/util/types"
 import type {Index} from "core/util/templating"
 import {gather_values} from "../expressions/indexed_lookup"
 import {ColumnarDataSource} from "./columnar_data_source"
 import {ColumnDataSource} from "./column_data_source"
 import {IndexedDataSource} from "./indexed_data_source"
+
+const {min} = Math
+const invalid_vertex_id = "mesh vertex IDs must be strings or integers in the JavaScript safe integer range"
 
 export namespace MeshDataSource {
   export type Attrs = p.AttrsOf<Props>
@@ -46,7 +49,7 @@ function columns_source(columns: MeshDataSource.Columns): ColumnDataSource {
     if (values == null) {
       throw new Error(`mesh field '${field}' has an invalid value`)
     }
-    data[field] = values
+    dict(data).set(field, values)
   }
   return ColumnDataSource.create({data})
 }
@@ -55,7 +58,7 @@ function vertex_source(vertices: MeshDataSource.Vertices, vertex_id_field: strin
   if (vertices instanceof IndexedDataSource) {
     return vertices
   }
-  if (isPlainObject(vertices) && !is_NDArray(vertices)) {
+  if (isPlainObject(vertices)) {
     return columns_source(vertices as MeshDataSource.Columns)
   }
 
@@ -95,13 +98,13 @@ function vertex_source(vertices: MeshDataSource.Vertices, vertex_id_field: strin
   }
   const data: Data = dimension == 3 ? {x, y, z} : {x, y}
   if (rows.length == 0 && vertex_id_field != null) {
-    data[vertex_id_field] = []
+    dict(data).set(vertex_id_field, [])
   }
   return ColumnDataSource.create({data})
 }
 
 function is_vertex_id(value: unknown): value is MeshDataSource.VertexID {
-  return typeof value == "string" || Number.isSafeInteger(value)
+  return isString(value) || Number.isSafeInteger(value)
 }
 
 function cell_source(cells: MeshDataSource.Cells, connectivity_field: string, by_id: boolean): IndexedDataSource {
@@ -146,14 +149,14 @@ function cell_source(cells: MeshDataSource.Cells, connectivity_field: string, by
 
       const records = items.map((cell) => {
         if (isPlainObject(cell)) {
-          if (!(connectivity_field in cell)) {
+          if (!Object.hasOwn(cell, connectivity_field)) {
             throw new Error(`mesh cell records must define the '${connectivity_field}' connectivity field`)
           }
           return {...cell}
         }
 
         const [indices, attrs] = cell as MeshDataSource.CellWithAttrs
-        if (connectivity_field in attrs) {
+        if (Object.hasOwn(attrs, connectivity_field)) {
           throw new Error(`mesh cell attributes cannot contain the reserved '${connectivity_field}' field`)
         }
         return {[connectivity_field]: indices, ...attrs}
@@ -161,7 +164,7 @@ function cell_source(cells: MeshDataSource.Cells, connectivity_field: string, by
       const fields = new Set(records.flatMap((record) => Object.keys(record)))
       const data: Data = {}
       for (const field of fields) {
-        data[field] = records.map((record) => record[field] ?? null)
+        dict(data).set(field, records.map((record) => dict(record).get(field) ?? null))
       }
       data[connectivity_field] = Array.from(data[connectivity_field], (cell) => Array.from(checked_cell(cell)))
       return ColumnDataSource.create({data})
@@ -189,10 +192,17 @@ export class MeshDataSource extends IndexedDataSource {
   static override create<T extends HasProps>(
     this: HasPropsClass<T>, attrs: MeshDataSource.Init | ModelAttrs<T> = {},
   ): T {
-    return construct(this, attrs as Attrs)
+    return super.create<T>(attrs as ModelAttrs<T>)
   }
 
   protected constructor(attrs: MeshDataSource.Init = {}) {
+    const normalized = {...attrs}
+    super(normalized)
+    // Deferred deserialization supplies both child sources after allocation.
+    if (this.is_deferred) {
+      return
+    }
+
     const {
       vertices: raw_vertices, cells: raw_cells, connectivity_field = "vertices", vertex_id_field = null, ...rest
     } = attrs
@@ -201,11 +211,11 @@ export class MeshDataSource extends IndexedDataSource {
     const cells = cell_source(raw_cells ?? {[connectivity_field]: []}, connectivity_field, vertex_id_field != null)
     const selected = rest.selected ?? cells.selected
     const selection_policy = rest.selection_policy ?? cells.selection_policy
-    super({...rest, connectivity_field, vertex_id_field, vertices, cells, selected, selection_policy})
+    Object.assign(normalized, {connectivity_field, vertex_id_field, vertices, cells, selected, selection_policy})
   }
 
   static {
-    this.define<MeshDataSource.Props>(({Ref, Str, Nullable, Enum}) => ({
+    this.define<MeshDataSource.Props>(({Enum, Nullable, Ref, Str}) => ({
       vertices:           [ Ref(IndexedDataSource), () => ColumnDataSource.create({data: {x: [], y: []}}), {readonly: true} ],
       cells:              [ Ref(IndexedDataSource), () => ColumnDataSource.create({data: {vertices: []}}), {readonly: true} ],
       connectivity_field: [ Str, "vertices" ],
@@ -305,10 +315,10 @@ export class MeshDataSource extends IndexedDataSource {
       throw new Error(`mesh vertex ID field '${id_field}' must be one-dimensional`)
     }
     const rows = new Map<MeshDataSource.VertexID, number>()
-    for (let i = 0; i < ids.length; i++) {
+    for (let i = 0, n = ids.length; i < n; i++) {
       const id = ids[i]
       if (!is_vertex_id(id)) {
-        throw new Error("mesh vertex IDs must be strings or integers in the JavaScript safe integer range")
+        throw new Error(invalid_vertex_id)
       }
       if (rows.has(id)) {
         throw new Error(`duplicate mesh vertex ID '${id}' at row ${i}`)
@@ -318,7 +328,7 @@ export class MeshDataSource extends IndexedDataSource {
     this._resolved_indices = cells.map((cell, i) => {
       const resolved = Array.from(cell, (id) => {
         if (!is_vertex_id(id)) {
-          throw new Error("mesh vertex IDs must be strings or integers in the JavaScript safe integer range")
+          throw new Error(invalid_vertex_id)
         }
         const index = rows.get(id)
         if (index == null && this.invalid_references == "error") {
@@ -362,7 +372,7 @@ export class MeshDataSource extends IndexedDataSource {
     const xs = this._coordinate_field("xs") ?? []
     const ys = this._coordinate_field("ys") ?? []
     const zs = this._coordinate_field("zs")
-    this._geometry = Array.from({length: Math.min(xs.length, ys.length)}, (_, i) => {
+    this._geometry = Array.from({length: min(xs.length, ys.length)}, (_, i) => {
       // Each axis was gathered with the same connectivity, so the rows have equal lengths.
       const cell_xs = xs[i]
       const cell_ys = ys[i]

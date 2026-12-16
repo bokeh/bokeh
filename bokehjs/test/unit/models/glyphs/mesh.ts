@@ -6,7 +6,8 @@ import {MeshDataSource} from "@bokehjs/models/sources/mesh_data_source"
 import {ColumnDataSource} from "@bokehjs/models/sources/column_data_source"
 import {IndexedSubset} from "@bokehjs/models/sources/indexed_subset"
 import {IndexFilter} from "@bokehjs/models/filters/index_filter"
-import type {PolygonsView} from "@bokehjs/models/glyphs/polygons"
+import {Geometry} from "@bokehjs/models/glyphs/geometry"
+import type {GeometryView} from "@bokehjs/models/glyphs/geometry"
 import {HoverTool} from "@bokehjs/models/tools/inspectors/hover_tool"
 import type {TooltipVars} from "@bokehjs/models/tools/inspectors/hover_tool"
 import {IndexedLookup} from "@bokehjs/models/expressions/indexed_lookup"
@@ -41,19 +42,23 @@ describe("Mesh rendering", () => {
     expect(lookup.v_compute(source)).to.be.equal([[10, 20, 30], [10, 30, 40]])
   })
 
-  for (const output_backend of ["canvas", "webgl"] as const) {
+  for (const output_backend of ["canvas", "webgl", "svg"] as const) {
     it(`renders filtered cells, styling, linked selection and hover on ${output_backend}`, async () => {
       const source = mesh()
       const plot = fig([320, 320], {output_backend, x_range: [-1, 4], y_range: [-1, 4]})
-      const renderer = plot.polygons({source, fill_color: {field: "color"}, hover_color: "orange",
-                                      view: IndexedSubset.create({filter: IndexFilter.create({indices: [1]})})})
-      const linked = plot.polygons({source, fill_alpha: 0.1})
+      const renderer = plot.geometry({
+        source, fill_color: {field: "color"}, hover_color: "orange",
+        view: IndexedSubset.create({filter: IndexFilter.create({indices: [1]})}),
+      })
+      const linked = plot.geometry({source, fill_alpha: 0.1})
+      expect(renderer.glyph).to.be.instanceof(Geometry)
+      expect(renderer.glyph.geometry).to.be.equal({field: "geometry"})
       plot.scatter({source: source.vertices, x: {field: "x"}, y: {field: "y"}})
       const hover = HoverTool.create({renderers: [renderer], tooltips: [["value", "@value"], ["nodes", "@vertices"]]})
       plot.add_tools(hover)
       const {view} = await display(plot)
       const rv = view.owner.get_one(renderer)
-      const glyph = rv.glyph as PolygonsView
+      const glyph = rv.glyph as GeometryView
       expect(glyph.has_webgl()).to.be.equal(output_backend == "webgl")
       expect(glyph.data_size).to.be.equal(1)
       const point = {type: "point", sx: rv.xscale.compute(0.3), sy: rv.yscale.compute(1)} as const
@@ -77,11 +82,11 @@ describe("Mesh rendering", () => {
       const vertices = source.vertices as ColumnDataSource
       vertices.patch({x: [[3, -0.5]]})
       await view.ready
-      expect(glyph.screen_rings(0)[0][4]).to.be.similar(rv.xscale.compute(-0.5), 1e-4)
+      expect(glyph.screen_coordinates(0)[0][4]).to.be.similar(rv.xscale.compute(-0.5), 1e-4)
       vertices.get<number>("x")[3] = -0.75
       vertices.change.emit() // Vertex edit tools publish their in-place moves this way.
       await view.ready
-      expect(glyph.screen_rings(0)[0][4]).to.be.similar(rv.xscale.compute(-0.75), 1e-4)
+      expect(glyph.screen_coordinates(0)[0][4]).to.be.similar(rv.xscale.compute(-0.75), 1e-4)
       cells.stream({vertices: [[10, 20, 40]], value: [3], color: ["purple"]})
       renderer.view.filter = IndexFilter.create({indices: [2]})
       await view.ready
@@ -95,7 +100,7 @@ describe("Mesh rendering", () => {
     it(`reports invalid split ID patches and recovers after references align on ${output_backend}`, async () => {
       const source = mesh()
       const plot = fig([320, 320], {output_backend, x_range: [-1, 4], y_range: [-1, 4]})
-      const renderer = plot.polygons({source})
+      const renderer = plot.geometry({source})
       const {view} = await display(plot)
       const doc = plot.document!
       const {copy, events} = rename_vertex(doc, source)
@@ -104,8 +109,8 @@ describe("Mesh rendering", () => {
       expect(error).to.be.instanceof(Error)
       doc.apply_json_patch(copy.create_json_patch([events[1]]))
       await view.ready
-      const glyph = view.owner.get_one(renderer).glyph as PolygonsView
-      expect(glyph.screen_rings(0)[0][0]).to.be.similar(glyph.renderer.xscale.compute(-0.5), 1e-4)
+      const glyph = view.owner.get_one(renderer).glyph as GeometryView
+      expect(glyph.screen_coordinates(0)[0][0]).to.be.similar(glyph.renderer.xscale.compute(-0.5), 1e-4)
     })
 
     for (const by_id of [false, true]) {
@@ -113,7 +118,7 @@ describe("Mesh rendering", () => {
         const source = mesh(by_id)
         source.invalid_references = "omit"
         const plot = fig([320, 320], {output_backend, x_range: [-1, 4], y_range: [-1, 4]})
-        const renderer = plot.polygons({source, fill_color: {field: "color"}})
+        const renderer = plot.geometry({source, fill_color: {field: "color"}})
         const {view} = await display(plot)
         const cells = source.cells as ColumnDataSource
         const vertices = source.vertices as ColumnDataSource
@@ -121,10 +126,10 @@ describe("Mesh rendering", () => {
         source.selected.indices = [0]
         cells.patch({vertices: [[0, by_id ? [10, 20, missing] : [0, 1, missing]]]})
         await view.ready
-        const glyph = view.owner.get_one(renderer).glyph as PolygonsView
+        const glyph = view.owner.get_one(renderer).glyph as GeometryView
         expect(glyph.data_size).to.be.equal(2)
-        expect(glyph.screen_rings(0)).to.be.equal([])
-        expect(glyph.screen_rings(1).length).to.be.equal(1)
+        expect(glyph.screen_coordinates(0)).to.be.equal([])
+        expect(glyph.screen_coordinates(1).length).to.be.equal(1)
         expect(source.selected.indices).to.be.equal([0])
         expect(source.get_record(0).color).to.be.equal("red")
         expect(source.get_index_field("vertices", source.vertices)?.[0]).to.be.equal([])
@@ -132,10 +137,10 @@ describe("Mesh rendering", () => {
         expect(await view.ready.then(() => null, (error: unknown) => error)).to.be.instanceof(Error)
         source.invalid_references = "omit"
         await view.ready
-        expect(glyph.screen_rings(0)).to.be.equal([])
+        expect(glyph.screen_coordinates(0)).to.be.equal([])
         vertices.stream({id: [missing], x: [3], y: [3]})
         await view.ready
-        expect(glyph.screen_rings(0).length).to.be.equal(1)
+        expect(glyph.screen_coordinates(0).length).to.be.equal(1)
         expect(cells.get("vertices")[0]).to.be.equal(by_id ? [10, 20, missing] : [0, 1, missing])
       })
     }
@@ -143,14 +148,14 @@ describe("Mesh rendering", () => {
     it(`renders coordinated ID changes at the document patch boundary on ${output_backend}`, async () => {
       const source = mesh()
       const plot = fig([320, 320], {output_backend, x_range: [-1, 4], y_range: [-1, 4]})
-      const renderer = plot.polygons({source})
+      const renderer = plot.geometry({source})
       const {view} = await display(plot)
       const doc = plot.document!
       const {copy, events} = rename_vertex(doc, source)
       doc.apply_json_patch(copy.create_json_patch(events))
       await view.ready
-      const glyph = view.owner.get_one(renderer).glyph as PolygonsView
-      expect(glyph.screen_rings(0)[0][0]).to.be.similar(glyph.renderer.xscale.compute(-0.5), 1e-4)
+      const glyph = view.owner.get_one(renderer).glyph as GeometryView
+      expect(glyph.screen_coordinates(0)[0][0]).to.be.similar(glyph.renderer.xscale.compute(-0.5), 1e-4)
       expect(source.cells.get("vertices")).to.be.equal([[100, 20, 30], [100, 30, 40]])
       const serialized = JSON.stringify(doc.to_json())
       expect(serialized.includes('"type":"Polygon"')).to.be.false
