@@ -50,7 +50,7 @@ type AxisLabelCommonProps = {
   padding: p.Property<number>
 }
 
-function axis_label_properties({Bool, Float, NonNegative}: typeof kinds): p.DefineOf<AxisLabelCommonProps> {
+function axis_label_properties({Bool, Number, NonNegative}: typeof kinds): p.DefineOf<AxisLabelCommonProps> {
   return {
     axis: [Nullable(Ref(Axis)), null],
     side: [Nullable(Side), null],
@@ -58,8 +58,8 @@ function axis_label_properties({Bool, Float, NonNegative}: typeof kinds): p.Defi
     formatters: [Dict(BuiltinFormatter), {}],
     avoid_overlap: [Bool, false],
     inside: [Bool, false],
-    angle: [Float, 0],
-    padding: [NonNegative(Float), 3],
+    angle: [Number, 0],
+    padding: [NonNegative(Number), 3],
   }
 }
 

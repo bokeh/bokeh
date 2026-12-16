@@ -153,13 +153,13 @@ export class NumericInput extends InputWidget {
   static {
     this.prototype.default_view = NumericInputView
 
-    this.define<NumericInput.Props>(({Enum, Float, Nullable, Or, Ref, Str}) => ({
-      value:       [ Nullable(Float), null ],
+    this.define<NumericInput.Props>(({Enum, Nullable, Number, Or, Ref, Str}) => ({
+      value:       [ Nullable(Number), null ],
       placeholder: [ Str, "" ],
       mode:        [ Enum("int", "float"), "int" ],
       format:      [ Nullable(Or(Str, Ref(TickFormatter))), null ],
-      low:         [ Nullable(Float), null ],
-      high:        [ Nullable(Float), null ],
+      low:         [ Nullable(Number), null ],
+      high:        [ Nullable(Number), null ],
     }))
   }
 

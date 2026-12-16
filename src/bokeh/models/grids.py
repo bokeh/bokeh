@@ -29,7 +29,7 @@ from ..core.property.include import Include
 from ..core.property.instance import Instance
 from ..core.property.nullable import Nullable
 from ..core.property.override import Override
-from ..core.property.primitive import Float, Int
+from ..core.property.primitive import Float, Int, Number
 from ..core.property_mixins import ScalarFillProps, ScalarHatchProps, ScalarLineProps
 from .axes import Axis, PolarAxis
 from .renderers import GuideRenderer
@@ -80,7 +80,7 @@ class Grid(GuideRenderer):
 
     ticker = Nullable(Instance(Ticker), help="""
     A Ticker to use for computing locations for the Grid lines.
-    """).accepts(Seq(Float), lambda ticks: FixedTicker(ticks=ticks))
+    """).accepts(Seq(Number), lambda ticks: FixedTicker(ticks=ticks))
 
     grid_props = Include(ScalarLineProps, prefix="grid", help="""
     The {prop} of the Grid lines.

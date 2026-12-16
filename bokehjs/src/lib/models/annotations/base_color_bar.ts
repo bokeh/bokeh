@@ -659,28 +659,28 @@ export abstract class BaseColorBar extends Annotation {
       ["background_",  mixins.Hatch],
     ])
 
-    this.define<BaseColorBar.Props>(({Auto, Float, Nullable, Or, Ref, Str, Tuple}) => ({
-      location:              [ Or(Anchor, Tuple(Float, Float)), "top_right" ],
+    this.define<BaseColorBar.Props>(({Auto, Nullable, Number, Or, Ref, Str, Tuple}) => ({
+      location:              [ Or(Anchor, Tuple(Number, Number)), "top_right" ],
       orientation:           [ Or(Orientation, Auto), "auto" ],
       title:                 [ Nullable(Or(Str, Ref(BaseText))), null ],
-      title_standoff:        [ Float, 2 ],
+      title_standoff:        [ Number, 2 ],
       title_location:        [ Or(Location, Auto), "auto" ],
       title_orientation:     [ Or(Orientation, Auto), "auto" ],
       title_text_halign:     [ TextAlign, "left" ],
       title_text_valign:     [ VerticalAlign, "bottom" ],
-      width:                 [ Or(Float, Auto), "auto" ],
-      height:                [ Or(Float, Auto), "auto" ],
+      width:                 [ Or(Number, Auto), "auto" ],
+      height:                [ Or(Number, Auto), "auto" ],
       ticker:                [ Or(Ref(Ticker), Auto), "auto" ],
       formatter:             [ Or(Ref(TickFormatter), Auto), "auto" ],
       major_label_overrides: [ LabelOverrides, new Map() ],
       major_label_policy:    [ Ref(LabelingPolicy), () => NoOverlap.create() ],
-      label_standoff:        [ Float, 5 ],
-      margin:                [ Float, 30 ],
+      label_standoff:        [ Number, 5 ],
+      margin:                [ Number, 30 ],
       padding:               [ Padding, 10 ],
-      major_tick_in:         [ Float, 5 ],
-      major_tick_out:        [ Float, 0 ],
-      minor_tick_in:         [ Float, 0 ],
-      minor_tick_out:        [ Float, 0 ],
+      major_tick_in:         [ Number, 5 ],
+      major_tick_out:        [ Number, 0 ],
+      minor_tick_in:         [ Number, 0 ],
+      minor_tick_out:        [ Number, 0 ],
     }))
 
     this.override<BaseColorBar.Props>({

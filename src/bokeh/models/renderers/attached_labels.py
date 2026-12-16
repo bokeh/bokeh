@@ -25,7 +25,7 @@ from ...core.property.exceptions import ValidationError
 from ...core.property.nullable import Nullable
 from ...core.property.numeric import NonNegative, Percent
 from ...core.property.override import Override
-from ...core.property.primitive import Bool, Float, Int
+from ...core.property.primitive import Bool, Int, Number
 from ...core.property.vectorization import Value
 from ...core.property_aliases import SpatialUnits
 from ...core.property_mixins import TextProps
@@ -141,7 +141,7 @@ class AttachedLabels(RowAttachment, TextProps):
 
     background_fill_alpha = Percent(default=1, help="Opacity of the label background.")
 
-    padding = NonNegative(Float, default=3, help="Padding around the text, in pixels.")
+    padding = NonNegative(Number, default=3, help="Padding around the text, in pixels.")
 
     _text_font_size = Override(default="10pt")
     _text_align = Override(default="center")

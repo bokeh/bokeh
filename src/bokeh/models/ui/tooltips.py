@@ -30,7 +30,7 @@ from ...core.property.enum import Enum
 from ...core.property.instance import Instance
 from ...core.property.nullable import Nullable
 from ...core.property.override import Override
-from ...core.property.primitive import Bool, Float, String
+from ...core.property.primitive import Bool, Number, String
 from ...core.property.required import Required
 from ..dom import DOMNode
 from ..nodes import Coordinate
@@ -56,7 +56,7 @@ class Tooltip(UIElement):
 
     _visible = Override(default=False)
 
-    position = Nullable(Either(Enum(Anchor), Tuple(Float, Float), Instance(Coordinate)), default=None, help="""
+    position = Nullable(Either(Enum(Anchor), Tuple(Number, Number), Instance(Coordinate)), default=None, help="""
     The position of the tooltip with respect to its parent. It can be either
     an absolute position within the parent or an anchor point for symbolic
     positioning.

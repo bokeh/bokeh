@@ -22,6 +22,7 @@ from bokeh.core.properties import value
 from bokeh.document import Document
 from bokeh.models import (
     ContourLabels,
+    ContourRenderer,
     Geometry,
     GlyphRenderer,
     PrintfTickFormatter,
@@ -182,6 +183,27 @@ class Test_contour_labels:
         assert decoded_properties == custom_properties
 
 class Test_from_contour:
+    @pytest.mark.parametrize("levels, serialized_levels", [
+        ([-np.inf, 0, np.inf], [{"type": "number", "value": "-inf"}, 0, {"type": "number", "value": "+inf"}]),
+        ([-2, 0, 2], [-2, 0, 2]),
+    ])
+    def test_filled_bands_with_open_ended_levels(self, levels: list[float], serialized_levels: list[object]) -> None:
+        plot = figure()
+        contours = plot.contour(z=np.array([[-1., 1.], [-1., 1.]]), levels=levels,
+                                fill_color=["navy", "gold"], line_color=None)
+
+        geometries = contours.fill_renderer.data_source.data["geometry"]
+        assert len(geometries) == 2
+        assert all(geometry["type"] == "MultiPolygon" and len(geometry["coordinates"]) > 0 for geometry in geometries)
+
+        doc = Document()
+        doc.add_root(plot)
+        assert doc.to_json(deferred=False)["roots"][0]["renderers"][0]["levels"] == serialized_levels
+
+        restored = Document.from_json(doc.to_json()).get_model_by_id(contours.id)
+        assert isinstance(restored, ContourRenderer)
+        assert restored.levels == levels
+
     @pytest.mark.parametrize("want_fill,want_line", [(True, True), (True, False), (False, True)])
     def test_fill_line(self, xyz_levels: XYZ_Levels, want_fill: bool, want_line: bool) -> None:
         x, y, z, levels = xyz_levels
