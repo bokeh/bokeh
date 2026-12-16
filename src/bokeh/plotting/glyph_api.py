@@ -783,7 +783,7 @@ Examples:
 """
         raise NotImplementedError
 
-    @glyph_method(glyphs.MultiScatter, preprocess=_resolve_marker_shortcut)
+    @glyph_method(glyphs.MultiScatter, preprocess=resolve_marker_shortcut)
     def multi_scatter(self,
         xs: Position1dArg = "xs",
         ys: Position1dArg = "ys",

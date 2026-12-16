@@ -22,13 +22,10 @@ class Glyph(Model):
     @abstractmethod
     def __init__(self, **kwargs: Unpack[_GlyphInit]) -> None: ...
 
-
     def coordinate_error(self, mapping: PlotMapping) -> str | None: ...
-
 
     @classmethod
     def check_source(cls, source: IndexedDataSource) -> None: ...
-
 
 class _XYGlyphInit(_GlyphInit, total=False):
     ...

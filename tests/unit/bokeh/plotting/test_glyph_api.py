@@ -423,12 +423,10 @@ def test_scatter_marker_shortcut(args, kwargs) -> None:
     assert renderer.glyph.marker == "triangle"
 
 
-
 def test_resolve_marker_shortcut() -> None:
     attrs = {"marker": "^"}
     resolve_marker_shortcut(attrs)
     assert attrs == {"marker": "triangle"}
-
 
 
 def test_multi_scatter() -> None:
@@ -452,4 +450,3 @@ def test_multi_scatter_rejects_geometry_source() -> None:
     with pytest.raises(ValueError, match="requires a ColumnarDataSource"):
         p.multi_scatter(source=source)
     assert p.renderers == []
-
