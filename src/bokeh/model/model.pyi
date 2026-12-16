@@ -8,6 +8,7 @@
 from inspect import Parameter
 from typing import (
     Any,
+    ClassVar,
     Iterable,
     Literal,
     Self,
@@ -56,6 +57,8 @@ class _ModelInit(TypedDict, total=False):
     syncable: bool
 
 class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackManager):
+
+    _args: ClassVar[tuple[str, ...]] = ...
 
     # TODO Final[ID]
     id: ID = ...

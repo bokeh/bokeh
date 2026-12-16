@@ -3,9 +3,9 @@ import type {PathNode} from "../graphics/path_placement"
 import {RendererView} from "./renderer"
 import {DataRenderer, DataRendererView} from "./data_renderer"
 import type {LegendEntry} from "../annotations/legend"
-import {Line, LineView} from "../glyphs/line"
+import {Line, is_line_view} from "../glyphs/line"
 import {StepView} from "../glyphs/step"
-import {PatchView} from "../glyphs/patch"
+import {is_patch_view} from "../glyphs/patch"
 import {HAreaStepView} from "../glyphs/harea_step"
 import {HAreaView} from "../glyphs/harea"
 import {VAreaStepView} from "../glyphs/varea_step"
@@ -33,8 +33,8 @@ import type {AttachedLabelsOptions} from "./attached_labels"
 import {GlyphAxisLabel} from "./axis_label"
 import {AttachmentAnchor} from "../common/kinds"
 import type {RowAttachment} from "./row_attachment"
-import {attachment_anchor, supports_attachments} from "./attachment_anchor"
-import type {RowAttachmentHost} from "./attachment_anchor"
+import {attachment_anchor, supports_attachments, supports_axis_labels} from "./attachment_anchor"
+import type {AxisLabelHost, RowAttachmentHost} from "./attachment_anchor"
 import type {GlyphAttachmentView, PreparedAttachment} from "./glyph_attachment"
 import type {HasPropsClass, ModelAttrs} from "core/has_props"
 import type {Context2d} from "core/util/canvas"
@@ -233,7 +233,11 @@ export class GlyphRendererView extends DataRendererView {
   }
 
   private async _build_attachments(): Promise<void> {
-    await build_views(this._attachments, this.model.attachments, {parent: this})
+    const {attachments} = this.model
+    if (!this.mapping.is_separable && attachments.some((attachment) => attachment instanceof GlyphAxisLabel)) {
+      throw new Error("GlyphAxisLabel requires Cartesian coordinates")
+    }
+    await build_views(this._attachments, attachments, {parent: this})
   }
 
   override remove(): void {
@@ -243,6 +247,15 @@ export class GlyphRendererView extends DataRendererView {
 
   async build_glyph_view<T extends Glyph>(glyph: T): Promise<GlyphView> {
     return build_view(glyph, {parent: this})
+  }
+
+  private get _inspected() {
+    const {data_source} = this.model
+    // Whole-shape hits belong to a renderer, even when several share one source.
+    if (is_patch_view(this.glyph) || is_line_view(this.glyph)) {
+      return data_source.selection_manager.inspectors.get(this.model) ?? data_source.inspected
+    }
+    return data_source.inspected
   }
 
   private _previous_inspected?: {
@@ -325,7 +338,7 @@ export class GlyphRendererView extends DataRendererView {
     const data_changed = ({indices, structural}: DataChange) => update_data(structural ? undefined : indices)
     const inspect = () => {
       // XXX: hoping for the best, assuming no in-place mutation
-      const {inspected} = this.model.data_source
+      const inspected = this._inspected
       const current_inspected = {
         indices: inspected.indices,
         line_indices: inspected.line_indices,
@@ -676,19 +689,15 @@ export class GlyphRendererView extends DataRendererView {
     // selected is in full set space
     const {selected} = this.model.data_source
     const selected_full_indices = (() => {
-      if (selected.is_empty()) {
-        return []
-      } else {
-        if ((this.glyph instanceof LineView || this.glyph instanceof StepView) && selected.selected_glyph === this.glyph.model) {
-          return this.model.view.convert_indices_from_subset(indices)
-        } else {
-          return selected.indices
-        }
+      if ((is_line_view(this.glyph) || this.glyph instanceof StepView) &&
+          selected.selected_glyphs.includes(this.glyph.model)) {
+        return this.model.view.convert_indices_from_subset(indices)
       }
+      return selected.indices
     })()
 
     // inspected is in full set space
-    const {inspected} = this.model.data_source
+    const inspected = this._inspected
 
     this._previous_inspected = {
       indices: inspected.indices,
@@ -703,7 +712,7 @@ export class GlyphRendererView extends DataRendererView {
         return []
       } else {
         if (inspected.selected_glyph != null) {
-          return this.model.view.convert_indices_from_subset(indices)
+          return inspected.selected_glyphs.includes(this.glyph.model) ? this.model.view.convert_indices_from_subset(indices) : []
         } else if (inspected.indices.length > 0) {
           return inspected.indices
         } else {
@@ -745,28 +754,32 @@ export class GlyphRendererView extends DataRendererView {
 
     ctx.save()
 
+    if (is_patch_view(this.glyph)) {
+      // A patch is a single polygon. Splitting its vertices changes its shape.
+      const patch = (() => {
+        if (this.hover_glyph != null && inspected.selected_glyphs.includes(this.glyph.model)) {
+          return this.hover_glyph
+        }
+        if (selected.selected_glyphs.includes(this.glyph.model) || selected.indices.length == all_indices.length) {
+          return selection_glyph
+        }
+        return selected.indices.length != 0 ? nonselection_glyph : glyph
+      })()
+      this._paint_glyph(ctx, patch, all_indices)
     // Render with no selection
-    if (selected_full_indices.length == 0) {
-      if (this.glyph instanceof LineView || this.glyph instanceof StepView) {
+    } else if (selected_full_indices.length == 0) {
+      if (is_line_view(this.glyph) || this.glyph instanceof StepView) {
         if (this.hover_glyph != null && inspected_subset_indices.length != 0) {
           this._paint_glyph(ctx, this.hover_glyph, this.model.view.convert_indices_from_subset(inspected_subset_indices))
         } else {
           this._paint_glyph(ctx, glyph, all_indices)
         }
-      } else if (this.glyph instanceof PatchView ||
-                 this.glyph instanceof HAreaView ||
+      } else if (this.glyph instanceof HAreaView ||
                  this.glyph instanceof VAreaView ||
                  this.glyph instanceof VAreaStepView ||
                  this.glyph instanceof HAreaStepView) {
-        if (inspected.selected_glyphs.length == 0 || this.hover_glyph == null) {
-          this._paint_glyph(ctx, glyph, all_indices)
-        } else {
-          for (const sglyph of inspected.selected_glyphs) {
-            if (sglyph == this.glyph.model) {
-              this._paint_glyph(ctx, this.hover_glyph, all_indices)
-            }
-          }
-        }
+        const hovered = inspected.selected_glyphs.includes(this.glyph.model)
+        this._paint_glyph(ctx, hovered && this.hover_glyph != null ? this.hover_glyph : glyph, all_indices)
       } else {
         this._paint_glyph(ctx, glyph, indices, glyph_masks)
         if (this.hover_glyph != null && inspected_subset_indices.length != 0) {
@@ -777,7 +790,7 @@ export class GlyphRendererView extends DataRendererView {
     } else {
       // reset the selection mask
       const selected_mask = BitSet.from_indices_array(this.model.view.indices.size, selected_full_indices)
-      const is_line_or_step = this.glyph instanceof LineView || this.glyph instanceof StepView
+      const is_line_or_step = is_line_view(this.glyph) || this.glyph instanceof StepView
 
       const source = is_line_or_step ? all_indices : indices
 
@@ -801,7 +814,7 @@ export class GlyphRendererView extends DataRendererView {
       this._paint_glyph(ctx, nonselection_glyph, nonselected_subset_indices.subarray(0, n_nonselected), subset_masks)
       this._paint_glyph(ctx, selection_glyph, selected_subset_indices.subarray(0, n_selected), subset_masks)
       if (this.hover_glyph != null) {
-        if (this.glyph instanceof LineView || this.glyph instanceof StepView) {
+        if (is_line_view(this.glyph) || this.glyph instanceof StepView) {
           this._paint_glyph(ctx, this.hover_glyph, this.model.view.convert_indices_from_subset(inspected_subset_indices))
         } else {
           this._paint_glyph(ctx, this.hover_glyph, inspected_subset_indices, masks)
@@ -976,10 +989,10 @@ export class GlyphRenderer<
     return this._add_row_attachment("add_labels", labels)
   }
 
-  add_axis_labels(this: RowAttachmentRenderer, attrs: Partial<GlyphAxisLabel.Attrs> = {}): GlyphAxisLabel {
+  add_axis_labels(this: GlyphRenderer & {readonly glyph: AxisLabelHost}, attrs: Partial<GlyphAxisLabel.Attrs> = {}): GlyphAxisLabel {
     const {glyph} = this
-    if (!supports_attachments(glyph)) {
-      throw new Error("add_axis_labels() does not support this glyph")
+    if (!supports_axis_labels(glyph)) {
+      throw new Error(`add_axis_labels() does not support ${glyph.type}`)
     }
     const at = attrs.at ?? (glyph instanceof Line ? "end" : "auto")
     const label = GlyphAxisLabel.create({...attrs, at})

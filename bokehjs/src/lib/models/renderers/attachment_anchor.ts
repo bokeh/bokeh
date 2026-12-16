@@ -6,15 +6,16 @@ import {VBar, VBarView} from "../glyphs/vbar"
 import {LRTB, LRTBView} from "../glyphs/lrtb"
 import {XYGlyph} from "../glyphs/xy_glyph"
 import {PositionedGlyphView} from "../glyphs/positioned_glyph"
-import {PolarScatter} from "../glyphs/polar_scatter"
+import {RThetaGlyph} from "../glyphs/rtheta_glyph"
 import {Segment, SegmentView} from "../glyphs/segment"
-import {MultiLine, MultiLineView} from "../glyphs/multi_line"
+import {MultiLine} from "../glyphs/multi_line"
+import {BaseMultiLine, BaseMultiLineView} from "../glyphs/base_multi_line"
 import {Geometry, GeometryView} from "../glyphs/geometry"
 import {ArcView, point_on_arc} from "../glyphs/arc"
 import {Wedge, WedgeView} from "../glyphs/wedge"
 import {AnnularWedge, AnnularWedgeView} from "../glyphs/annular_wedge"
 import {Bezier, BezierView} from "../glyphs/bezier"
-import {Line, LineView} from "../glyphs/line"
+import {is_line_glyph, is_line_view} from "../glyphs/line"
 import {path_length, path_segments, point_on_path} from "../glyphs/marked_path"
 import {supports_path_marking} from "../glyphs/glyph"
 import type {Glyph, GlyphView} from "../glyphs/glyph"
@@ -23,11 +24,18 @@ import type {PathNode} from "../graphics/path_placement"
 
 const {atan2, hypot} = Math
 
-const row_attachment_hosts = [LRTB, XYGlyph, PolarScatter, Segment, MultiLine, Bezier, Geometry] as const
+const axis_label_hosts = [LRTB, XYGlyph, Segment, MultiLine, Bezier, Geometry] as const
+export type AxisLabelHost = (typeof axis_label_hosts)[number]["prototype"]
+
+export function supports_axis_labels(glyph: Glyph): boolean {
+  return axis_label_hosts.some((cls) => glyph instanceof cls)
+}
+
+const row_attachment_hosts = [...axis_label_hosts, RThetaGlyph, BaseMultiLine] as const
 export type RowAttachmentHost = (typeof row_attachment_hosts)[number]["prototype"]
 
 export function supports_attachments(glyph: Glyph): glyph is RowAttachmentHost {
-  return row_attachment_hosts.some((host) => glyph instanceof host)
+  return row_attachment_hosts.some((cls) => glyph instanceof cls)
 }
 
 export function is_line_path_anchor(at: unknown): at is PathNode | number {
@@ -50,7 +58,7 @@ export function attachment_anchor(glyph: Glyph, at: AttachmentAnchor): ResolvedA
     case "auto":
       return bar ? "end" : "center"
     case "middle":
-      return wedge ? 0.5 : glyph instanceof Line ? "middle" : "center"
+      return wedge ? 0.5 : is_line_glyph(glyph) ? "middle" : "center"
     case "center_center":
     case "center":
       return "center"
@@ -83,7 +91,7 @@ function wedge_boundary_anchor(glyph: WedgeView | AnnularWedgeView, i: number, f
 
 export function resolve_anchor(glyph: GlyphView, i: number, at: ResolvedAnchor): (XY & {angle?: number, index?: number}) | null {
   const point = (() => {
-    if (glyph instanceof LineView && is_line_path_anchor(at)) {
+    if (is_line_view(glyph) && is_line_path_anchor(at)) {
       const segments = path_segments(glyph.sx, glyph.sy)
       if (segments.length == 0) {
         return null
@@ -116,7 +124,7 @@ export function resolve_anchor(glyph: GlyphView, i: number, at: ResolvedAnchor):
         return wedge_boundary_anchor(glyph, i, fraction)
       }
     }
-    if (glyph instanceof SegmentView || glyph instanceof MultiLineView || glyph instanceof BezierView || glyph instanceof GeometryView) {
+    if (glyph instanceof SegmentView || glyph instanceof BaseMultiLineView || glyph instanceof BezierView || glyph instanceof GeometryView) {
       const path = glyph.screen_path(i)
       if (path.length == 0) {
         if (glyph instanceof SegmentView && !isNumber(at)) {

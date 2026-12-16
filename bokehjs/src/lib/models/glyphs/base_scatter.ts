@@ -1,4 +1,4 @@
-import type {Constructor} from "core/class"
+import type {AbstractConstructor, ViewMixin} from "core/class"
 import type {Glyph} from "./glyph"
 import {SupportsHitDilation} from "./glyph"
 import type {PositionedGlyphView} from "./positioned_glyph"
@@ -25,10 +25,6 @@ import type {SyncExecutableLike} from "core/util/callbacks"
 import {dict, is_empty} from "core/util/object"
 
 const {abs, min, max} = Math
-
-type AbstractConstructor<T = object> = abstract new (...args: ConstructorParameters<Constructor>) => T
-type ViewMixin<Base extends AbstractConstructor, Surface> =
-  (abstract new (...args: ConstructorParameters<Base>) => Surface & InstanceType<Base>) & Omit<Base, "prototype">
 
 function is_MarkerType(type: string | null): type is MarkerType {
   return MarkerType.valid(type)

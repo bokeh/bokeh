@@ -3125,8 +3125,8 @@
     context_which: "start",
     context_location: "below",
   },
-  ConnectedXYGlyph: {
-    __extends__: "XYGlyph",
+  ConnectedGlyph: {
+    __extends__: "Glyph",
   },
   FillGlyph: {},
   Glyph: {
@@ -3386,6 +3386,82 @@
       value: 0,
     },
   },
+  BaseLine: {
+    __extends__: [
+      "ConnectedGlyph",
+      "LineGlyph",
+      "SupportsPathMarking",
+      "SupportsStrokeHitDilation",
+    ],
+    line_color: "black",
+    line_alpha: 1.0,
+    line_width: 1,
+    line_join: "bevel",
+    line_cap: "butt",
+    line_dash: [],
+    line_dash_offset: 0,
+  },
+  BaseMultiLine: {
+    __extends__: [
+      "Glyph",
+      "LineGlyph",
+      "SupportsPathMarking",
+      "SupportsStrokeHitDilation",
+    ],
+    line_color: {
+      type: "value",
+      value: "black",
+    },
+    line_alpha: {
+      type: "value",
+      value: 1.0,
+    },
+    line_width: {
+      type: "value",
+      value: 1,
+    },
+    line_join: {
+      type: "value",
+      value: "bevel",
+    },
+    line_cap: {
+      type: "value",
+      value: "butt",
+    },
+    line_dash: {
+      type: "value",
+      value: "solid",
+    },
+    line_dash_offset: {
+      type: "value",
+      value: 0,
+    },
+  },
+  BasePatch: {
+    __extends__: [
+      "ConnectedGlyph",
+      "LineGlyph",
+      "FillGlyph",
+      "HatchGlyph",
+    ],
+    line_color: "black",
+    line_alpha: 1.0,
+    line_width: 1,
+    line_join: "bevel",
+    line_cap: "butt",
+    line_dash: [],
+    line_dash_offset: 0,
+    fill_color: "gray",
+    fill_alpha: 1.0,
+    hatch_color: "black",
+    hatch_alpha: 1.0,
+    hatch_scale: 12.0,
+    hatch_pattern: null,
+    hatch_weight: 1.0,
+    hatch_extra: {
+      type: "map",
+    },
+  },
   BaseScatter: {
     __extends__: [
       "Glyph",
@@ -3467,6 +3543,137 @@
     },
     defs: {
       type: "map",
+    },
+  },
+  BaseTextGlyph: {
+    __extends__: [
+      "Glyph",
+      "TextGlyph",
+    ],
+    text: {
+      type: "field",
+      field: "text",
+    },
+    angle: {
+      type: "value",
+      value: 0,
+    },
+    x_offset: {
+      type: "value",
+      value: 0,
+    },
+    y_offset: {
+      type: "value",
+      value: 0,
+    },
+    anchor: {
+      type: "value",
+      value: "auto",
+    },
+    padding: 0,
+    border_radius: 0,
+    outline_shape: {
+      type: "value",
+      value: "box",
+    },
+    text_color: {
+      type: "value",
+      value: "#444444",
+    },
+    text_outline_color: {
+      type: "value",
+      value: null,
+    },
+    text_outline_width: {
+      type: "value",
+      value: 1,
+    },
+    text_alpha: {
+      type: "value",
+      value: 1.0,
+    },
+    text_font: {
+      type: "value",
+      value: "helvetica",
+    },
+    text_font_size: {
+      type: "value",
+      value: "16px",
+    },
+    text_font_style: {
+      type: "value",
+      value: "normal",
+    },
+    text_align: {
+      type: "value",
+      value: "left",
+    },
+    text_baseline: {
+      type: "value",
+      value: "bottom",
+    },
+    text_line_height: {
+      type: "value",
+      value: 1.2,
+    },
+    background_fill_color: {
+      type: "value",
+      value: null,
+    },
+    background_fill_alpha: {
+      type: "value",
+      value: 1.0,
+    },
+    background_hatch_color: {
+      type: "value",
+      value: null,
+    },
+    background_hatch_alpha: {
+      type: "value",
+      value: 1.0,
+    },
+    background_hatch_scale: {
+      type: "value",
+      value: 12.0,
+    },
+    background_hatch_pattern: {
+      type: "value",
+      value: null,
+    },
+    background_hatch_weight: {
+      type: "value",
+      value: 1.0,
+    },
+    background_hatch_extra: {
+      type: "map",
+    },
+    border_line_color: {
+      type: "value",
+      value: null,
+    },
+    border_line_alpha: {
+      type: "value",
+      value: 1.0,
+    },
+    border_line_width: {
+      type: "value",
+      value: 1,
+    },
+    border_line_join: {
+      type: "value",
+      value: "bevel",
+    },
+    border_line_cap: {
+      type: "value",
+      value: "butt",
+    },
+    border_line_dash: {
+      type: "value",
+      value: "solid",
+    },
+    border_line_dash_offset: {
+      type: "value",
+      value: 0,
     },
   },
   Bezier: {
@@ -4322,10 +4529,8 @@
   },
   Line: {
     __extends__: [
-      "ConnectedXYGlyph",
-      "LineGlyph",
-      "SupportsPathMarking",
-      "SupportsStrokeHitDilation",
+      "BaseLine",
+      "XYGlyph",
     ],
     x: {
       type: "field",
@@ -4335,13 +4540,6 @@
       type: "field",
       field: "y",
     },
-    line_color: "black",
-    line_alpha: 1.0,
-    line_width: 1,
-    line_join: "bevel",
-    line_cap: "butt",
-    line_dash: [],
-    line_dash_offset: 0,
   },
   Marker: {
     __extends__: [
@@ -4364,12 +4562,7 @@
     __extends__: "Text",
   },
   MultiLine: {
-    __extends__: [
-      "Glyph",
-      "LineGlyph",
-      "SupportsPathMarking",
-      "SupportsStrokeHitDilation",
-    ],
+    __extends__: "BaseMultiLine",
     xs: {
       type: "field",
       field: "xs",
@@ -4377,34 +4570,6 @@
     ys: {
       type: "field",
       field: "ys",
-    },
-    line_color: {
-      type: "value",
-      value: "black",
-    },
-    line_alpha: {
-      type: "value",
-      value: 1.0,
-    },
-    line_width: {
-      type: "value",
-      value: 1,
-    },
-    line_join: {
-      type: "value",
-      value: "bevel",
-    },
-    line_cap: {
-      type: "value",
-      value: "butt",
-    },
-    line_dash: {
-      type: "value",
-      value: "solid",
-    },
-    line_dash_offset: {
-      type: "value",
-      value: 0,
     },
   },
   MultiPolygons: {
@@ -4567,10 +4732,8 @@
   },
   Patch: {
     __extends__: [
-      "ConnectedXYGlyph",
-      "LineGlyph",
-      "FillGlyph",
-      "HatchGlyph",
+      "BasePatch",
+      "XYGlyph",
     ],
     x: {
       type: "field",
@@ -4579,23 +4742,6 @@
     y: {
       type: "field",
       field: "y",
-    },
-    line_color: "black",
-    line_alpha: 1.0,
-    line_width: 1,
-    line_join: "bevel",
-    line_cap: "butt",
-    line_dash: [],
-    line_dash_offset: 0,
-    fill_color: "gray",
-    fill_alpha: 1.0,
-    hatch_color: "black",
-    hatch_alpha: 1.0,
-    hatch_scale: 12.0,
-    hatch_pattern: null,
-    hatch_weight: 1.0,
-    hatch_extra: {
-      type: "map",
     },
   },
   Patches: {
@@ -4673,6 +4819,20 @@
       type: "map",
     },
   },
+  PolarLine: {
+    __extends__: [
+      "BaseLine",
+      "RThetaGlyph",
+    ],
+    radius: {
+      type: "field",
+      field: "radius",
+    },
+    theta: {
+      type: "field",
+      field: "theta",
+    },
+  },
   PolarMarker: {
     __extends__: [
       "BaseScatter",
@@ -4687,8 +4847,130 @@
       field: "theta",
     },
   },
+  PolarMultiLine: {
+    __extends__: "BaseMultiLine",
+    radius: {
+      type: "field",
+      field: "radius",
+    },
+    theta: {
+      type: "field",
+      field: "theta",
+    },
+  },
+  PolarPatch: {
+    __extends__: [
+      "BasePatch",
+      "RThetaGlyph",
+    ],
+    radius: {
+      type: "field",
+      field: "radius",
+    },
+    theta: {
+      type: "field",
+      field: "theta",
+    },
+  },
   PolarScatter: {
     __extends__: "PolarMarker",
+  },
+  PolarSector: {
+    __extends__: [
+      "Glyph",
+      "LineGlyph",
+      "FillGlyph",
+      "HatchGlyph",
+    ],
+    inner_radius: {
+      type: "value",
+      value: 0,
+    },
+    outer_radius: {
+      type: "field",
+      field: "outer_radius",
+    },
+    start_angle: {
+      type: "field",
+      field: "start_angle",
+    },
+    end_angle: {
+      type: "field",
+      field: "end_angle",
+    },
+    line_color: {
+      type: "value",
+      value: "black",
+    },
+    line_alpha: {
+      type: "value",
+      value: 1.0,
+    },
+    line_width: {
+      type: "value",
+      value: 1,
+    },
+    line_join: {
+      type: "value",
+      value: "bevel",
+    },
+    line_cap: {
+      type: "value",
+      value: "butt",
+    },
+    line_dash: {
+      type: "value",
+      value: "solid",
+    },
+    line_dash_offset: {
+      type: "value",
+      value: 0,
+    },
+    fill_color: {
+      type: "value",
+      value: "gray",
+    },
+    fill_alpha: {
+      type: "value",
+      value: 1.0,
+    },
+    hatch_color: {
+      type: "value",
+      value: "black",
+    },
+    hatch_alpha: {
+      type: "value",
+      value: 1.0,
+    },
+    hatch_scale: {
+      type: "value",
+      value: 12.0,
+    },
+    hatch_pattern: {
+      type: "value",
+      value: null,
+    },
+    hatch_weight: {
+      type: "value",
+      value: 1.0,
+    },
+    hatch_extra: {
+      type: "map",
+    },
+  },
+  PolarText: {
+    __extends__: [
+      "BaseTextGlyph",
+      "RThetaGlyph",
+    ],
+    radius: {
+      type: "field",
+      field: "radius",
+    },
+    theta: {
+      type: "field",
+      field: "theta",
+    },
   },
   Quad: {
     __extends__: "LRTBGlyph",
@@ -5054,8 +5336,8 @@
   },
   Text: {
     __extends__: [
+      "BaseTextGlyph",
       "XYGlyph",
-      "TextGlyph",
     ],
     x: {
       type: "field",
@@ -5064,131 +5346,6 @@
     y: {
       type: "field",
       field: "y",
-    },
-    text: {
-      type: "field",
-      field: "text",
-    },
-    angle: {
-      type: "value",
-      value: 0,
-    },
-    x_offset: {
-      type: "value",
-      value: 0,
-    },
-    y_offset: {
-      type: "value",
-      value: 0,
-    },
-    anchor: {
-      type: "value",
-      value: "auto",
-    },
-    padding: 0,
-    border_radius: 0,
-    outline_shape: {
-      type: "value",
-      value: "box",
-    },
-    text_color: {
-      type: "value",
-      value: "#444444",
-    },
-    text_outline_color: {
-      type: "value",
-      value: null,
-    },
-    text_outline_width: {
-      type: "value",
-      value: 1,
-    },
-    text_alpha: {
-      type: "value",
-      value: 1.0,
-    },
-    text_font: {
-      type: "value",
-      value: "helvetica",
-    },
-    text_font_size: {
-      type: "value",
-      value: "16px",
-    },
-    text_font_style: {
-      type: "value",
-      value: "normal",
-    },
-    text_align: {
-      type: "value",
-      value: "left",
-    },
-    text_baseline: {
-      type: "value",
-      value: "bottom",
-    },
-    text_line_height: {
-      type: "value",
-      value: 1.2,
-    },
-    background_fill_color: {
-      type: "value",
-      value: null,
-    },
-    background_fill_alpha: {
-      type: "value",
-      value: 1.0,
-    },
-    background_hatch_color: {
-      type: "value",
-      value: null,
-    },
-    background_hatch_alpha: {
-      type: "value",
-      value: 1.0,
-    },
-    background_hatch_scale: {
-      type: "value",
-      value: 12.0,
-    },
-    background_hatch_pattern: {
-      type: "value",
-      value: null,
-    },
-    background_hatch_weight: {
-      type: "value",
-      value: 1.0,
-    },
-    background_hatch_extra: {
-      type: "map",
-    },
-    border_line_color: {
-      type: "value",
-      value: null,
-    },
-    border_line_alpha: {
-      type: "value",
-      value: 1.0,
-    },
-    border_line_width: {
-      type: "value",
-      value: 1,
-    },
-    border_line_join: {
-      type: "value",
-      value: "bevel",
-    },
-    border_line_cap: {
-      type: "value",
-      value: "butt",
-    },
-    border_line_dash: {
-      type: "value",
-      value: "solid",
-    },
-    border_line_dash_offset: {
-      type: "value",
-      value: 0,
     },
   },
   VArea: {

@@ -65,21 +65,64 @@ from ..core.property_mixins import (
 )
 from .callbacks import CustomJS
 from .glyph import (
-    ConnectedXYGlyph,
-    Glyph,
+    ConnectedGlyph as ConnectedGlyph,
+    Glyph as Glyph,
     RadialGlyph,
-    RThetaGlyph,
+    RThetaGlyph as RThetaGlyph,
     SupportsHitDilation,
     SupportsPathMarking,
     SupportsPathMarkingInit,
     SupportsStrokeHitDilation,
-    XYGlyph,
-    _ConnectedXYGlyphInit,
+    XYGlyph as XYGlyph,
     _GlyphInit,
     _RadialGlyphInit,
     _XYGlyphInit,
 )
 from .mappers import ColorMapper, StackColorMapper
+
+class _BaseLineInit(_GlyphInit, _ScalarLinePropsInit, SupportsPathMarkingInit, total=False):
+    hit_dilation: NonNegative[float]
+
+class BaseLine(ConnectedGlyph, ScalarLineProps, SupportsPathMarking, SupportsStrokeHitDilation):
+    @abstractmethod
+    def __init__(self, **kwargs: Unpack[_BaseLineInit]) -> None: ...
+
+class _BasePatchInit(_GlyphInit, _ScalarLinePropsInit, _ScalarFillPropsInit, _ScalarHatchPropsInit, total=False):
+    ...
+
+class BasePatch(ConnectedGlyph, ScalarLineProps, ScalarFillProps, ScalarHatchProps):
+    @abstractmethod
+    def __init__(self, **kwargs: Unpack[_BasePatchInit]) -> None: ...
+
+class _BaseMultiLineInit(_GlyphInit, _LinePropsInit, SupportsPathMarkingInit, total=False):
+    hit_dilation: NonNegative[float]
+
+class BaseMultiLine(Glyph, LineProps, SupportsPathMarking, SupportsStrokeHitDilation):
+    @abstractmethod
+    def __init__(self, **kwargs: Unpack[_BaseMultiLineInit]) -> None: ...
+
+class _BaseTextGlyphInit(_GlyphInit, _TextPropsInit, _BackgroundFillPropsInit, _BackgroundHatchPropsInit, _BorderLinePropsInit, total=False):
+    text: StringSpec
+    angle: AngleSpec
+    x_offset: FloatSpec
+    y_offset: FloatSpec
+    anchor: DataSpec[TextAnchor]
+    padding: Padding
+    border_radius: BorderRadius
+    outline_shape: DataSpec[OutlineShapeName]
+
+class BaseTextGlyph(Glyph, TextProps, BackgroundFillProps, BackgroundHatchProps, BorderLineProps):
+    @abstractmethod
+    def __init__(self, **kwargs: Unpack[_BaseTextGlyphInit]) -> None: ...
+
+    text: StringSpec = ...
+    angle: AngleSpec = ...
+    x_offset: FloatSpec = ...
+    y_offset: FloatSpec = ...
+    anchor: DataSpec[TextAnchor] = ...
+    padding: Padding = ...
+    border_radius: BorderRadius = ...
+    outline_shape: DataSpec[OutlineShapeName] = ...
 
 class _BaseScatterInit(_GlyphInit, _LinePropsInit, _FillPropsInit, _HatchPropsInit, total=False):
     hit_dilation: NonNegative[float]
@@ -426,23 +469,21 @@ class ImageURL(XYGlyph):
     retry_attempts: int = ...
     retry_timeout: int = ...
 
-class _LineInit(_ConnectedXYGlyphInit, _ScalarLinePropsInit, SupportsPathMarkingInit, total=False):
-    hit_dilation: NonNegative[float]
+class _LineInit(_BaseLineInit, total=False):
     x: NumberSpec
     y: NumberSpec
 
-class Line(ConnectedXYGlyph, ScalarLineProps, SupportsPathMarking, SupportsStrokeHitDilation):
+class Line(BaseLine, XYGlyph):
     def __init__(self, **kwargs: Unpack[_LineInit]) -> None: ...
 
     x: NumberSpec = ...
     y: NumberSpec = ...
 
-class _MultiLineInit(_GlyphInit, _LinePropsInit, SupportsPathMarkingInit, total=False):
-    hit_dilation: NonNegative[float]
+class _MultiLineInit(_BaseMultiLineInit, total=False):
     xs: NumberSpec
     ys: NumberSpec
 
-class MultiLine(Glyph, LineProps, SupportsPathMarking, SupportsStrokeHitDilation):
+class MultiLine(BaseMultiLine):
     def __init__(self, **kwargs: Unpack[_MultiLineInit]) -> None: ...
 
     xs: NumberSpec = ...
@@ -476,11 +517,11 @@ class Ngon(RadialGlyph, LineProps, FillProps, HatchProps):
     n: NumberSpec = ...
     radius_dimension: RadiusDimension = ...
 
-class _PatchInit(_ConnectedXYGlyphInit, _ScalarLinePropsInit, _ScalarFillPropsInit, _ScalarHatchPropsInit, total=False):
+class _PatchInit(_BasePatchInit, total=False):
     x: NumberSpec
     y: NumberSpec
 
-class Patch(ConnectedXYGlyph, ScalarLineProps, ScalarFillProps, ScalarHatchProps):
+class Patch(BasePatch, XYGlyph):
     def __init__(self, **kwargs: Unpack[_PatchInit]) -> None: ...
 
     x: NumberSpec = ...
@@ -498,6 +539,59 @@ class Patches(Glyph, LineProps, FillProps, HatchProps):
 
 class PolarScatter(PolarMarker):
     def __init__(self, **kwargs: Unpack[_PolarMarkerInit]) -> None: ...
+
+class _PolarLineInit(_BaseLineInit, total=False):
+    radius: NumberSpec
+    theta: NumberSpec
+
+class PolarLine(BaseLine, RThetaGlyph):
+    def __init__(self, **kwargs: Unpack[_PolarLineInit]) -> None: ...
+
+    radius: NumberSpec = ...
+    theta: NumberSpec = ...
+
+class _PolarPatchInit(_BasePatchInit, total=False):
+    radius: NumberSpec
+    theta: NumberSpec
+
+class PolarPatch(BasePatch, RThetaGlyph):
+    def __init__(self, **kwargs: Unpack[_PolarPatchInit]) -> None: ...
+
+    radius: NumberSpec = ...
+    theta: NumberSpec = ...
+
+class _PolarMultiLineInit(_BaseMultiLineInit, total=False):
+    radius: NumberSpec
+    theta: NumberSpec
+
+class PolarMultiLine(BaseMultiLine):
+    def __init__(self, **kwargs: Unpack[_PolarMultiLineInit]) -> None: ...
+
+    radius: NumberSpec = ...
+    theta: NumberSpec = ...
+
+class _PolarTextInit(_BaseTextGlyphInit, total=False):
+    radius: NumberSpec
+    theta: NumberSpec
+
+class PolarText(BaseTextGlyph, RThetaGlyph):
+    def __init__(self, **kwargs: Unpack[_PolarTextInit]) -> None: ...
+
+    radius: NumberSpec = ...
+    theta: NumberSpec = ...
+
+class _PolarSectorInit(_GlyphInit, _LinePropsInit, _FillPropsInit, _HatchPropsInit, total=False):
+    inner_radius: NumberSpec
+    outer_radius: NumberSpec
+    start_angle: NumberSpec
+    end_angle: NumberSpec
+
+class PolarSector(Glyph, LineProps, FillProps, HatchProps):
+    def __init__(self, **kwargs: Unpack[_PolarSectorInit]) -> None: ...
+    inner_radius: NumberSpec = ...
+    outer_radius: NumberSpec = ...
+    start_angle: NumberSpec = ...
+    end_angle: NumberSpec = ...
 
 class _QuadInit(_LRTBGlyphInit, total=False):
     left: NumberSpec
@@ -600,31 +694,15 @@ class Step(XYGlyph, ScalarLineProps, SupportsStrokeHitDilation):
     pad_before: NonNegative[float] = ...
     pad_after: NonNegative[float] = ...
 
-class _TextInit(_XYGlyphInit, _TextPropsInit, _BackgroundFillPropsInit, _BackgroundHatchPropsInit, _BorderLinePropsInit, total=False):
+class _TextInit(_BaseTextGlyphInit, total=False):
     x: NumberSpec
     y: NumberSpec
-    text: StringSpec
-    angle: AngleSpec
-    x_offset: FloatSpec
-    y_offset: FloatSpec
-    anchor: DataSpec[TextAnchor]
-    padding: Padding
-    border_radius: BorderRadius
-    outline_shape: DataSpec[OutlineShapeName]
 
-class Text(XYGlyph, TextProps, BackgroundFillProps, BackgroundHatchProps, BorderLineProps):
+class Text(BaseTextGlyph, XYGlyph):
     def __init__(self, **kwargs: Unpack[_TextInit]) -> None: ...
 
     x: NumberSpec = ...
     y: NumberSpec = ...
-    text: StringSpec = ...
-    angle: AngleSpec = ...
-    x_offset: FloatSpec = ...
-    y_offset: FloatSpec = ...
-    anchor: DataSpec[TextAnchor] = ...
-    padding: Padding = ...
-    border_radius: BorderRadius = ...
-    outline_shape: DataSpec[OutlineShapeName] = ...
 
 class _MathTextGlyphInit(_TextInit, total=False):
     ...

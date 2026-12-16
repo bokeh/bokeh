@@ -6,11 +6,15 @@ from typing import assert_type
 from bokeh.core.collections import Many
 from bokeh.core.enums import CardinalDirectionType
 from bokeh.models import (
-    AngularAxis, CartesianMapping, CoordinateMapping, PlotMapping, PolarAxis,
-    PolarGrid, PolarMapping, PolarPlot, PolarScatter,
-    RadialAxis, Scatter, Ticker,
+    AngularAxis, CartesianMapping, ConnectedGlyph, CoordinateMapping, Line,
+    Patch, PlotMapping, PolarAxis, PolarGrid, PolarLine, PolarMapping, PolarPatch,
+    PolarPlot, PolarScatter, RadialAxis, RThetaGlyph, Scatter, Ticker, XYGlyph,
 )
 from bokeh.models.renderers import GlyphRenderer, GraphRenderer
+
+connected: tuple[ConnectedGlyph, ...] = (Line(), Patch(), PolarLine(), PolarPatch())
+cartesian: tuple[XYGlyph, ...] = (Line(), Patch())
+polar: tuple[RThetaGlyph, ...] = (PolarLine(), PolarPatch())
 
 mapping = PolarMapping(zero_angle=22.5)
 assert_type(mapping.zero_angle, CardinalDirectionType | float)

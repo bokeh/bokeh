@@ -11,7 +11,9 @@ export function trace_polar_frame(ctx: Context2d, transform: PolarCoordinateTran
   if (!transform.validate()) {
     return
   }
-  if (!transform.full_circle) {
+  if (transform.full_circle) {
+    ctx.moveTo(...transform.position(transform.radius, transform.source.angular_range.start))
+  } else {
     ctx.moveTo(...transform.center)
     ctx.lineTo(...transform.position(transform.radius, transform.source.angular_range.start))
   }

@@ -16,7 +16,7 @@ export interface SelectionPolicy extends SelectionPolicy.Attrs {}
 export abstract class SelectionPolicy extends Model {
   declare properties: SelectionPolicy.Props
 
-  abstract hit_test(geometry: Geometry, renderer_views: GlyphRendererView[]): HitTestResult
+  abstract hit_test(geometry: Geometry, renderer_views: GlyphRendererView[], mode?: SelectionMode): HitTestResult
 
   do_selection(hit_test_result: HitTestResult, source: IndexedDataSource, final: boolean, mode: SelectionMode): boolean {
     if (hit_test_result == null) {
@@ -29,6 +29,27 @@ export abstract class SelectionPolicy extends Model {
   }
 }
 
+function hit_test_renderers(geometry: Geometry, renderer_views: GlyphRendererView[], mode: SelectionMode,
+    combine: "update_through_union" | "update_through_intersection"): HitTestResult {
+  let result: HitTestResult = null
+  for (const renderer of renderer_views) {
+    const hit = renderer.hit_test(geometry)
+    if (hit == null) {
+      continue
+    }
+    // Once merged, segment indices no longer identify the line they came from.
+    if (mode == "toggle" && hit.selected_glyph != null && renderer.model.data_source.selected.selected_glyphs.includes(hit.selected_glyph)) {
+      hit.clear()
+    }
+    if (result == null) {
+      result = hit
+    } else {
+      result[combine](hit)
+    }
+  }
+  return result
+}
+
 export namespace IntersectRenderers {
   export type Attrs = p.AttrsOf<Props>
   export type Props = SelectionPolicy.Props
@@ -39,23 +60,8 @@ export interface IntersectRenderers extends IntersectRenderers.Attrs {}
 export class IntersectRenderers extends SelectionPolicy {
   declare properties: IntersectRenderers.Props
 
-  hit_test(geometry: Geometry, renderer_views: GlyphRendererView[]): HitTestResult {
-    const hit_test_result_renderers = []
-    for (const r of renderer_views) {
-      const result = r.hit_test(geometry)
-      if (result != null) {
-        hit_test_result_renderers.push(result)
-      }
-    }
-    if (hit_test_result_renderers.length > 0) {
-      const hit_test_result = hit_test_result_renderers[0]
-      for (const hit_test_result_other of hit_test_result_renderers) {
-        hit_test_result.update_through_intersection(hit_test_result_other)
-      }
-      return hit_test_result
-    } else {
-      return null
-    }
+  hit_test(geometry: Geometry, renderer_views: GlyphRendererView[], mode: SelectionMode = "replace"): HitTestResult {
+    return hit_test_renderers(geometry, renderer_views, mode, "update_through_intersection")
   }
 }
 
@@ -69,23 +75,7 @@ export interface UnionRenderers extends UnionRenderers.Attrs {}
 export class UnionRenderers extends SelectionPolicy {
   declare properties: UnionRenderers.Props
 
-  hit_test(geometry: Geometry, renderer_views: GlyphRendererView[]): HitTestResult {
-    const hit_test_result_renderers = []
-    for (const r of renderer_views) {
-      const result = r.hit_test(geometry)
-      if (result != null) {
-        hit_test_result_renderers.push(result)
-      }
-    }
-    if (hit_test_result_renderers.length > 0) {
-      const hit_test_result = hit_test_result_renderers[0]
-      const {length} = hit_test_result_renderers
-      for (let i = 1; i < length; i++) {
-        hit_test_result.update_through_union(hit_test_result_renderers[i])
-      }
-      return hit_test_result
-    } else {
-      return null
-    }
+  hit_test(geometry: Geometry, renderer_views: GlyphRendererView[], mode: SelectionMode = "replace"): HitTestResult {
+    return hit_test_renderers(geometry, renderer_views, mode, "update_through_union")
   }
 }

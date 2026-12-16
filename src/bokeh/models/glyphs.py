@@ -84,8 +84,9 @@ from ..core.property_mixins import (
     TextProps,
 )
 from .callbacks import CustomJS
+from .coordinates import PlotMapping
 from .glyph import (
-    ConnectedXYGlyph,
+    ConnectedGlyph,
     FillGlyph,
     Glyph,
     HatchGlyph,
@@ -97,6 +98,7 @@ from .glyph import (
     SupportsStrokeHitDilation,
     TextGlyph,
     XYGlyph,
+    require_polar_mapping,
 )
 from .mappers import ColorMapper, LinearColorMapper, StackColorMapper
 
@@ -108,11 +110,15 @@ __all__ = (
     'AnnularWedge',
     'Annulus',
     'Arc',
+    'BaseLine',
+    'BaseMultiLine',
+    'BasePatch',
     'BaseScatter',
+    'BaseTextGlyph',
     'Bezier',
     'Block',
     'Circle',
-    'ConnectedXYGlyph',
+    'ConnectedGlyph',
     'Ellipse',
     'Geometry',
     'Glyph',
@@ -135,13 +141,18 @@ __all__ = (
     'Ngon',
     'Patch',
     'Patches',
+    'PolarLine',
     'PolarMarker',
+    'PolarMultiLine',
+    'PolarPatch',
     'PolarScatter',
+    'PolarSector',
+    'PolarText',
     'Quad',
     'Quadratic',
+    'RThetaGlyph',
     'Ray',
     'Rect',
-    'RThetaGlyph',
     'Scatter',
     'Segment',
     'Step',
@@ -159,6 +170,135 @@ __all__ = (
 #-----------------------------------------------------------------------------
 # General API
 #-----------------------------------------------------------------------------
+
+@abstract
+class BaseLine(ConnectedGlyph, LineGlyph, SupportsPathMarking, SupportsStrokeHitDilation):
+    """ Shared Line properties, independent of coordinate names. """
+
+    line_props = Include(ScalarLineProps, help="""
+    The {prop} values for the line.
+    """)
+
+@abstract
+class BasePatch(ConnectedGlyph, LineGlyph, FillGlyph, HatchGlyph):
+    """ Shared Patch properties, independent of coordinate names. """
+
+    line_props = Include(ScalarLineProps, help="""
+    The {prop} values for the patch.
+    """)
+
+    fill_props = Include(ScalarFillProps, help="""
+    The {prop} values for the patch.
+    """)
+
+    hatch_props = Include(ScalarHatchProps, help="""
+    The {prop} values for the patch.
+    """)
+
+@abstract
+class BaseMultiLine(Glyph, LineGlyph, SupportsPathMarking, SupportsStrokeHitDilation):
+    """ Shared MultiLine properties, independent of coordinate names. """
+
+    line_props = Include(LineProps, help="""
+    The {prop} values for the lines.
+    """)
+
+@abstract
+class BaseTextGlyph(Glyph, TextGlyph):
+    """ Shared Text properties, independent of coordinate names. """
+
+    text = StringSpec(default=field("text"), help="""
+    The text values to render.
+    """)
+
+    angle = AngleSpec(default=0, help="""
+    The angles to rotate the text, as measured from the horizontal.
+    """)
+
+    angle_units = AngleUnits
+
+    x_offset = FloatSpec(default=0, help="""
+    Offset values in pixels to apply to the x-coordinates.
+
+    This is useful, for instance, if it is desired to "float" text a fixed
+    distance in |screen units| from a given data position.
+    """)
+
+    y_offset = FloatSpec(default=0, help="""
+    Offset values in pixels to apply to the y-coordinates.
+
+    This is useful, for instance, if it is desired to "float" text a fixed
+    distance in |screen units| from a given data position.
+    """)
+
+    anchor = DataSpec(TextAnchor, default=value("auto"), help="""
+    Position within the bounding box of this glyph to which its data position
+    is anchored. This can be a named anchor point like
+    ``top_left`` or ``center``, or a percentage from from left to right
+    and top to bottom, or a combination of those, independently in width
+    and height. If set to ``auto``, then anchor point will be determined
+    from text ``align`` and ``baseline``.
+
+    .. note::
+        This property is experimental and may change at any point.
+    """)
+
+    padding = Padding(default=0, help="""
+    Extra space between the text of a glyphs and its bounding box (border).
+
+    .. note::
+        This property is experimental and may change at any point.
+    """)
+
+    border_radius = BorderRadius(default=0, help="""
+    Allows the box to have rounded corners. For the best results, it
+    should be used in combination with ``padding``.
+
+    .. note::
+        This property is experimental and may change at any point.
+    """)
+
+    outline_shape = DataSpec(Enum(OutlineShapeName), default="box", help="""
+    Specify the shape of the outline for the text box.
+
+    The default outline is of a text box is its bounding box (or rectangle).
+    This can be changed to a selection of pre-defined shapes, like circle,
+    ellipse, diamond, parallelogram, etc. Those shapes are circumscribed onto
+    the bounding box, so that the contents of a box fit inside those shapes.
+
+    This property is in effect only when either border line, background fill
+    and/or background hatch properties are set. The user can choose ``"none"``
+    to avoid drawing any shape, even if border or background visuals are set.
+
+    .. note::
+        This property is experimental and may change at any point.
+
+    .. note::
+        Currently hit testing only uses the bounding box of text contents
+        of the glyph, which is equivalent to using box/rectangle shape.
+    """)
+
+    text_props = Include(TextProps, help="""
+    The {prop} values for the text.
+    """)
+
+    background_fill_props = Include(FillProps, prefix="background", help="""
+    The {prop} values for the text bounding box.
+    """)
+
+    background_hatch_props = Include(HatchProps, prefix="background", help="""
+    The {prop} values for the text bounding box.
+    """)
+
+    border_line_props = Include(LineProps, prefix="border", help="""
+    The {prop} values for the text bounding box.
+    """)
+
+    _background_fill_color = Override(default=None)
+
+    _background_hatch_color = Override(default=None)
+
+    _border_line_color = Override(default=None)
 
 @abstract
 class BaseScatter(Glyph, LineGlyph, FillGlyph, HatchGlyph, SupportsHitDilation):
@@ -1077,7 +1217,7 @@ class ImageURL(XYGlyph):
     specified URL. Default is zero ms.
     """)
 
-class Line(ConnectedXYGlyph, LineGlyph, SupportsPathMarking, SupportsStrokeHitDilation):
+class Line(BaseLine, XYGlyph):
     ''' Render a single line.
 
     The ``Line`` glyph is different from most other glyphs in that the vector
@@ -1103,11 +1243,7 @@ class Line(ConnectedXYGlyph, LineGlyph, SupportsPathMarking, SupportsStrokeHitDi
     The y-coordinates for the points of the line.
     """)
 
-    line_props = Include(ScalarLineProps, help="""
-    The {prop} values for the line.
-    """)
-
-class MultiLine(Glyph, LineGlyph, SupportsPathMarking, SupportsStrokeHitDilation):
+class MultiLine(BaseMultiLine):
     ''' Render several lines.
 
     The data for the ``MultiLine`` glyph is different in that the vector of
@@ -1125,10 +1261,6 @@ class MultiLine(Glyph, LineGlyph, SupportsPathMarking, SupportsStrokeHitDilation
 
     ys = NumberSpec(default=field("ys"), help="""
     The y-coordinates for all the lines, given as a "list of lists".
-    """)
-
-    line_props = Include(LineProps, help="""
-    The {prop} values for the lines.
     """)
 
 class MultiPolygons(Glyph, LineGlyph, FillGlyph, HatchGlyph):
@@ -1236,7 +1368,7 @@ class Ngon(RadialGlyph):
     The {prop} values for the n-gons.
     """)
 
-class Patch(ConnectedXYGlyph, LineGlyph, FillGlyph, HatchGlyph):
+class Patch(BasePatch, XYGlyph):
     ''' Render a single patch.
 
     The ``Patch`` glyph is different from most other glyphs in that the vector
@@ -1264,18 +1396,6 @@ class Patch(ConnectedXYGlyph, LineGlyph, FillGlyph, HatchGlyph):
         A patch may comprise multiple polygons. In this case the
         y-coordinates for each polygon should be separated by NaN
         values in the sequence.
-    """)
-
-    line_props = Include(ScalarLineProps, help="""
-    The {prop} values for the patch.
-    """)
-
-    fill_props = Include(ScalarFillProps, help="""
-    The {prop} values for the patch.
-    """)
-
-    hatch_props = Include(ScalarHatchProps, help="""
-    The {prop} values for the patch.
     """)
 
 class Patches(Glyph, LineGlyph, FillGlyph, HatchGlyph):
@@ -1333,6 +1453,63 @@ class PolarScatter(PolarMarker):
     __example__ = "examples/reference/models/PolarPlot.py"
 
     _args = ('radius', 'theta', 'size', 'angle', 'marker')
+
+class PolarLine(BaseLine, RThetaGlyph):
+    """ Join polar vertices with straight screen-space chords. """
+
+    _args = ('radius', 'theta')
+
+    radius = NumberSpec(default=field("radius"), help="Radial coordinates in data units.")
+    theta = NumberSpec(default=field("theta"), help="Angular coordinates in the mapping's units.")
+
+class PolarPatch(BasePatch, RThetaGlyph):
+    """ Fill polar subpaths joined by straight screen-space chords. """
+
+    _args = ('radius', 'theta')
+
+    radius = NumberSpec(default=field("radius"), help="Radial coordinates in data units.")
+    theta = NumberSpec(default=field("theta"), help="Angular coordinates in the mapping's units.")
+
+class PolarMultiLine(BaseMultiLine):
+    """ Draw independent trajectories from matching radius and theta rows. """
+
+    _args = ('radius', 'theta')
+
+    radius = NumberSpec(default=field("radius"), help="Radial coordinates in data units.")
+    theta = NumberSpec(default=field("theta"), help="Angular coordinates in the mapping's units.")
+
+    def coordinate_error(self, mapping: PlotMapping) -> str | None:
+        return require_polar_mapping(self, mapping)
+
+class PolarText(BaseTextGlyph, RThetaGlyph):
+    """ Draw screen-sized text at polar positions. Use angle for text rotation. """
+
+    _args = ('radius', 'theta', 'text', 'angle', 'x_offset', 'y_offset')
+
+    radius = NumberSpec(default=field("radius"), help="Radial coordinates in data units.")
+    theta = NumberSpec(default=field("theta"), help="Angular coordinates in the mapping's units.")
+
+class PolarSector(Glyph, LineGlyph, FillGlyph, HatchGlyph):
+    """An annular sector in a plot with a ``PolarMapping``.
+
+    Bounds use the mapping's radial and angular units. Angular bounds must
+    increase and span at most one turn. Radii must be nonnegative and increase.
+    Cells are clipped to the visible radial and angular ranges.
+    """
+
+    _args = ('inner_radius', 'outer_radius', 'start_angle', 'end_angle')
+
+    inner_radius = NumberSpec(default=0, help="Inner radial bound in data units.")
+    outer_radius = NumberSpec(default=field("outer_radius"), help="Outer radial bound in data units.")
+    start_angle = NumberSpec(default=field("start_angle"), help="Starting unwrapped angular bound in the mapping's units.")
+    end_angle = NumberSpec(default=field("end_angle"), help="Ending unwrapped angular bound in the mapping's units.")
+
+    line_props = Include(LineProps, help="The {prop} values for the cell outlines.")
+    fill_props = Include(FillProps, help="The {prop} values for the cell interiors.")
+    hatch_props = Include(HatchProps, help="The {prop} values for the cell hatching.")
+
+    def coordinate_error(self, mapping: PlotMapping) -> str | None:
+        return require_polar_mapping(self, mapping)
 
 class Quad(LRTBGlyph):
     ''' Render axis-aligned quads.
@@ -1644,7 +1821,7 @@ class Step(XYGlyph, LineGlyph, SupportsStrokeHitDilation):
     Extends the step plot by this amount after the last x-coordinate.
     """)
 
-class Text(XYGlyph, TextGlyph):
+class Text(BaseTextGlyph, XYGlyph):
     ''' Render text.
 
     '''
@@ -1660,99 +1837,6 @@ class Text(XYGlyph, TextGlyph):
     y = NumberSpec(default=field("y"), help="""
     The y-coordinates to locate the text anchors.
     """)
-
-    text = StringSpec(default=field("text"), help="""
-    The text values to render.
-    """)
-
-    angle = AngleSpec(default=0, help="""
-    The angles to rotate the text, as measured from the horizontal.
-    """)
-
-    angle_units = AngleUnits
-
-    x_offset = FloatSpec(default=0, help="""
-    Offset values in pixels to apply to the x-coordinates.
-
-    This is useful, for instance, if it is desired to "float" text a fixed
-    distance in |screen units| from a given data position.
-    """)
-
-    y_offset = FloatSpec(default=0, help="""
-    Offset values in pixels to apply to the y-coordinates.
-
-    This is useful, for instance, if it is desired to "float" text a fixed
-    distance in |screen units| from a given data position.
-    """)
-
-    anchor = DataSpec(TextAnchor, default=value("auto"), help="""
-    Position within the bounding box of this glyph to which ``x`` and ``y``
-    coordinates are anchored to. This can be a named anchor point like
-    ``top_left`` or ``center``, or a percentage from from left to right
-    and top to bottom, or a combination of those, independently in width
-    and height. If set to ``auto``, then anchor point will be determined
-    from text ``align`` and ``baseline``.
-
-    .. note::
-        This property is experimental and may change at any point.
-    """)
-
-    padding = Padding(default=0, help="""
-    Extra space between the text of a glyphs and its bounding box (border).
-
-    .. note::
-        This property is experimental and may change at any point.
-    """)
-
-    border_radius = BorderRadius(default=0, help="""
-    Allows the box to have rounded corners. For the best results, it
-    should be used in combination with ``padding``.
-
-    .. note::
-        This property is experimental and may change at any point.
-    """)
-
-    outline_shape = DataSpec(Enum(OutlineShapeName), default="box", help="""
-    Specify the shape of the outline for the text box.
-
-    The default outline is of a text box is its bounding box (or rectangle).
-    This can be changed to a selection of pre-defined shapes, like circle,
-    ellipse, diamond, parallelogram, etc. Those shapes are circumscribed onto
-    the bounding box, so that the contents of a box fit inside those shapes.
-
-    This property is in effect only when either border line, background fill
-    and/or background hatch properties are set. The user can choose ``"none"``
-    to avoid drawing any shape, even if border or background visuals are set.
-
-    .. note::
-        This property is experimental and may change at any point.
-
-    .. note::
-        Currently hit testing only uses the bounding box of text contents
-        of the glyph, which is equivalent to using box/rectangle shape.
-    """)
-
-    text_props = Include(TextProps, help="""
-    The {prop} values for the text.
-    """)
-
-    background_fill_props = Include(FillProps, prefix="background", help="""
-    The {prop} values for the text bounding box.
-    """)
-
-    background_hatch_props = Include(HatchProps, prefix="background", help="""
-    The {prop} values for the text bounding box.
-    """)
-
-    border_line_props = Include(LineProps, prefix="border", help="""
-    The {prop} values for the text bounding box.
-    """)
-
-    _background_fill_color = Override(default=None)
-
-    _background_hatch_color = Override(default=None)
-
-    _border_line_color = Override(default=None)
 
 @abstract
 class MathTextGlyph(Text):

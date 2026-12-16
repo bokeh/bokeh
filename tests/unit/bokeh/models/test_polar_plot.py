@@ -23,10 +23,14 @@ from bokeh.models import (
     CoordinateMapping,
     GlyphRenderer,
     GraphRenderer,
+    Label,
+    LabelSet,
+    Node,
     PlotMapping,
     PolarGrid,
     PolarMapping,
     PolarMarker,
+    PolarMultiLine,
     PolarPlot,
     PolarScatter,
     RadialAxis,
@@ -75,10 +79,11 @@ def test_data_renderer_coordinate_policy() -> None:
     assert GraphRenderer().coordinate_error(PolarMapping()) == "GraphRenderer is not supported by PolarMapping"
 
 
-@pytest.mark.parametrize("plot_type, glyph_type, problem", [
+@pytest.mark.parametrize("plot_type, glyph_type, problem", (
     (PolarPlot, Scatter, "Scatter is not supported by PolarMapping"),
     (figure, PolarScatter, "PolarScatter requires PolarMapping"),
-])
+    (figure, PolarMultiLine, "PolarMultiLine requires PolarMapping"),
+))
 def test_add_glyph_rejects_incompatible_mapping(plot_type, glyph_type, problem) -> None:
     plot = plot_type()
     source = ColumnDataSource(data=dict(x=[1], y=[2], radius=[1], theta=[90]))
@@ -216,12 +221,39 @@ def test_radian_mapping_requires_explicit_angular_limits() -> None:
     assert "Set angular_range explicitly" in check_integrity([plot]).error[0].extra
 
 
-@pytest.mark.parametrize("radial, angular", [
+@pytest.mark.parametrize("radial, angular", (
     ((-1, 10), (0, 360)),
     ((10, 0), (0, 360)),
     ((0, 10), (0, 400)),
     ((0, 10), (10, 10)),
-])
+))
 def test_polar_plot_invalid_ranges(radial: tuple[int, int], angular: tuple[int, int]) -> None:
     plot = PolarPlot(radial_range=Range1d(*radial), angular_range=Range1d(*angular))
     assert any("PolarPlot" in issue.extra for issue in check_integrity(plot.references()).error)
+
+
+class Test_PolarPlot_coordinate_labels:
+    @pytest.mark.parametrize("cls", (Label, LabelSet))
+    def test_reject_mixed_data_and_screen_units(self, cls) -> None:
+        plot = PolarPlot()
+        plot.add_layout(cls(x=1, y=1, x_units="data", y_units="screen"))
+        assert "both x_units and y_units" in plot._check_coordinate_labels()[0].extra
+
+    @pytest.mark.parametrize("dimension", ("x", "y"))
+    def test_reject_coordinate_positions(self, dimension) -> None:
+        plot = PolarPlot()
+        label = Label(x=1, y=1)
+        setattr(label, dimension, Node(target="frame", symbol="left"))
+        plot.add_layout(label)
+        assert "numeric radius and angle" in plot._check_coordinate_labels()[0].extra
+
+    def test_unset_label_position(self) -> None:
+        plot = PolarPlot()
+        plot.add_layout(Label(text="new"))
+        assert plot._check_coordinate_labels() == []
+
+    def test_accept_data_unit_labels(self) -> None:
+        plot = PolarPlot()
+        plot.add_layout(Label(x=2, y=30))
+        plot.add_layout(LabelSet(x="r", y="a"))
+        assert plot._check_coordinate_labels() == []

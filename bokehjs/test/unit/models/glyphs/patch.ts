@@ -1,7 +1,8 @@
 import {expect} from "#framework/assertions"
 
 import {create_glyph_view} from "./_util"
-import {Patch} from "@bokehjs/models/glyphs/patch"
+import {Line} from "@bokehjs/models/glyphs/line"
+import {Patch, is_patch_view} from "@bokehjs/models/glyphs/patch"
 import type {HitTestGeometry} from "@bokehjs/core/geometry"
 import {DataRange1d} from "@bokehjs/models"
 
@@ -122,5 +123,12 @@ describe("Patch", () => {
       const result3 = glyph_view.hit_test(point(20, 20))
       expect(result3?.is_empty()).to.be.true
     })
+  })
+})
+
+describe("Patch family guard", () => {
+  it("recognizes Cartesian views without accepting other families", async () => {
+    expect(is_patch_view(await create_glyph_view(Patch.create(), {x: [1, 2, 3], y: [1, 3, 1]}))).to.be.true
+    expect(is_patch_view(await create_glyph_view(Line.create(), {x: [1, 2], y: [1, 2]}))).to.be.false
   })
 })

@@ -47,6 +47,15 @@ describe("Text glyph", () => {
       return label_els(renderer_view).map((el) => el.textContent)
     }
 
+    it("keeps DOM label pools independent between renderers", async () => {
+      const p = fig([300, 300])
+      const first = p.text([1], [1], ["first"])
+      const second = p.text([2], [2], ["second"])
+      const {view} = await display(p)
+      expect(texts(view.owner.get_one(first))).to.be.equal(["first"])
+      expect(texts(view.owner.get_one(second))).to.be.equal(["second"])
+    })
+
     it("with one node per label, in index order", async () => {
       const {renderer_view} = await setup()
       expect(texts(renderer_view)).to.be.equal(["first", "second\nline", "third"])

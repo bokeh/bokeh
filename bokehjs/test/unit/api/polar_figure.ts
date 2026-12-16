@@ -1,5 +1,7 @@
+import {PolarText} from "@bokehjs/models/glyphs/polar_text"
 import {polar_figure} from "@bokehjs/api/polar_figure"
-import {expect} from "#framework/assertions"
+import {ColumnDataSource} from "@bokehjs/models/sources/column_data_source"
+import {expect, expect_instanceof} from "#framework/assertions"
 import {display} from "#framework/layouts"
 import {CustomJS} from "@bokehjs/models/callbacks/customjs"
 import {PolarGrid} from "@bokehjs/models/grids/polar_grid"
@@ -63,6 +65,51 @@ describe("polar_figure()", () => {
     expect(angular.glyph.radius).to.be.equal({field: "radius"})
   })
 
+  it("rejects axis labels on polar paths", () => {
+    const p = polar_figure({tools: []})
+    const r = p.line([5, 8], [0, 90])
+    // @ts-expect-error Axis labels need independent Cartesian scales.
+    expect(() => r.add_axis_labels()).to.throw(Error, "does not support PolarLine")
+    expect(r.attachments).to.be.equal([])
+  })
+
+  it("supports auxiliary text box visuals", () => {
+    const p = polar_figure({tools: []})
+    const positional = p.text([4], [45], ["A"], {hover_border_line_color: "red"})
+    expect(positional.hover_glyph!.border_line_color).to.be.equal({value: "red"})
+    const keywords = p.text({radius: [4], theta: [45], text: ["A"], selection_background_fill_color: "blue"})
+    const selection = keywords.selection_glyph
+    expect_instanceof(selection, PolarText)
+    expect(selection.background_fill_color).to.be.equal({value: "blue"})
+  })
+
+  it("uses public names for generated columns, defaults and collision suffixes", () => {
+    const p = polar_figure({tools: []})
+    const renderers = [
+      p.scatter([1, 2], [0, 90]), p.line([1, 2], [0, 90]), p.patch([1, 2], [0, 90]),
+      p.multi_line({radius: [[1, 2]], theta: [[0, 90]]}),
+    ]
+    for (const renderer of renderers) {
+      expect(renderer.data_source.columns()).to.be.equal(["radius", "theta"])
+    }
+    const text = p.text([1, 2], [0, 90], ["A", "B"])
+    expect(text.data_source.columns()).to.be.equal(["radius", "theta", "text"])
+    const source = ColumnDataSource.create({data: {radius: [10], theta: [20]}})
+    const defaults = p.scatter({source})
+    expect(defaults.glyph.radius).to.be.equal({field: "radius"})
+    expect(defaults.glyph.theta).to.be.equal({field: "theta"})
+    const collision = p.line([1], [90], {source})
+    expect(collision.glyph.radius).to.be.equal({field: "radius__1"})
+    expect(collision.glyph.theta).to.be.equal({field: "theta__1"})
+    expect(source.get_field("radius")).to.be.equal([10])
+  })
+
+  it("rejects extra positional arguments after the options object", () => {
+    const p = polar_figure({tools: []})
+    // @ts-expect-error plain JavaScript callers can pass excess arguments
+    expect(() => p.scatter([1], [90], {}, "extra")).to.throw(Error, "wrong number of arguments; the method signature is scatter(radius, theta, args?)")
+  })
+
   it("styles rings and spokes with singular and plural grid accessors", () => {
     const p = polar_figure({tools: []})
     const radial = p.radial_grid
@@ -121,7 +168,7 @@ describe("polar_figure()", () => {
   it("uses radius and theta labels in JavaScript default hover tooltips", () => {
     const p = polar_figure({...polar_options({radial_range: Range1d.create({start: 0, end: 10})})})
     const hover = p.toolbar.tools.find((tool) => tool instanceof HoverTool) as HoverTool
-    expect(hover.tooltips).to.be.equal([["radius", "$x"], ["theta", "$y"]])
+    expect(hover.tooltips).to.be.equal([["radius", "$radius"], ["theta", "$theta"]])
   })
 
   it("uses 45-degree ticks on a default full-circle figure", async () => {

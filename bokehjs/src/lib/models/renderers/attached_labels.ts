@@ -5,7 +5,7 @@ import {paint_label, upright_angle} from "./label_layout"
 import type {PreparedAttachment} from "./glyph_attachment"
 import {HBarView} from "../glyphs/hbar"
 import {VBarView} from "../glyphs/vbar"
-import {LineView} from "../glyphs/line"
+import {is_line_view} from "../glyphs/line"
 import type {GlyphView} from "../glyphs/glyph"
 import type {Color, Indices, Size} from "core/types"
 import type {BBox, XY} from "core/util/bbox"
@@ -260,7 +260,7 @@ export class AttachedLabelsView extends RowAttachmentView {
     }
     const culling: LabelCulling = {bounds, base_font_size, font_requests: new Set()}
     const placed: TextBox[] = []
-    const line_path = glyph instanceof LineView && scalar_anchor != null && is_line_path_anchor(scalar_anchor)
+    const line_path = is_line_view(glyph) && scalar_anchor != null && is_line_path_anchor(scalar_anchor)
     if (line_path && this._line_prepared) {
       return []
     }
