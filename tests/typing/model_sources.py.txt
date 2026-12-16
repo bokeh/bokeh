@@ -9,6 +9,7 @@ from typing import Any, assert_type
 
 import numpy as np
 import pandas as pd
+from narwhals.stable.v1.typing import IntoDataFrame
 
 from bokeh.models.glyphs import MultiScatter
 from bokeh.models.layouts import Column, Row
@@ -34,6 +35,9 @@ source.stream({"x": 1})  # mypy: dict-item; pyright: reportArgumentType
 
 MeshDataSource(vertices={"x": np.array([0, 1]), "y": pd.Series([0, 1])},
                cells={"vertices": [[0, 1]], "value": np.array([5])})
+
+def mesh_from_frames(vertices: IntoDataFrame, cells: IntoDataFrame) -> MeshDataSource:
+    return MeshDataSource(vertices=vertices, cells=cells)
 
 # Containers accept containers of subtypes.
 rows: list[Row] = [Row()]
