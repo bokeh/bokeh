@@ -383,6 +383,28 @@ describe("core/visuals", () => {
       expect(no_outline_gv.visuals.text.v_doit(2)).to.be.false
       expect(no_outline_gv.visuals.text.v_doit(3)).to.be.true
     })
+
+    it("should handle scalar and vector combinations in doit", async () => {
+      const data = {
+        text: ["a", "b"],
+        text_color: [null, "white"],
+        text_outline_color: [null, "black"],
+      }
+      const cases: [Partial<TextGlyph.Attrs>, boolean][] = [
+        [{text_color: null, text_outline_color: null}, false],
+        [{text_color: null, text_outline_color: "black", text_outline_width: 0}, false],
+        [{text_color: {field: "text_color"}, text_outline_color: null, text_outline_width: 0}, true],
+        [{text_color: null, text_outline_color: {field: "text_outline_color"}, text_outline_width: 1}, true],
+        [{text_color: null, text_outline_color: {field: "text_outline_color"}, text_outline_width: 0}, false],
+        [{text_color: null, text_outline_color: "black", text_outline_width: 1, text_alpha: 0}, false],
+      ]
+      for (const [attrs, expected] of cases) {
+        const text_glyph = TextGlyph.create({text: {field: "text"}, ...attrs})
+        const renderer_view = await create_glyph_renderer_view(text_glyph, data)
+        const glyph_view = renderer_view.glyph as TextView
+        expect(glyph_view.visuals.text.doit).to.be.equal(expected)
+      }
+    })
   })
 
   describe("Visuals", () => {

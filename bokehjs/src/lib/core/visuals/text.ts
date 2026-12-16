@@ -313,11 +313,11 @@ export class TextVector extends VisualUniforms {
       return false
     }
     const {text_color, text_outline_color, text_outline_width} = this
-    const no_fill = text_color.is_Scalar() && text_color.value == 0
-    const no_outline =
-      (text_outline_color.is_Scalar() && text_outline_color.value == 0) ||
-      (text_outline_width.is_Scalar() && text_outline_width.value <= 0)
-    return !(no_fill && no_outline)
+    const has_fill = !text_color.is_Scalar() || text_color.value != 0
+    const has_outline =
+      (!text_outline_color.is_Scalar() || text_outline_color.value != 0) &&
+      (!text_outline_width.is_Scalar() || text_outline_width.value > 0)
+    return has_fill || has_outline
   }
 
   v_doit(i: number): boolean {
