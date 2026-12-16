@@ -8,20 +8,21 @@
 from __future__ import annotations
 
 import json
+from unittest import mock
 
 import pytest
 
 from bokeh.core.serialization import Buffer
 from bokeh.core.types import ID
 from bokeh.protocol import ack
-from bokeh.protocol.exceptions import ProtocolError, ValidationError
+from bokeh.protocol.exceptions import MessageSizeError, ProtocolError, ValidationError
 
 from bokeh.protocol import receiver # isort:skip
 
 
-def envelope(*, buffers: list[str] | None = None) -> str:
+def envelope(*, buffers: list[str] | None = None, msgtype: str = "PATCH-DOC") -> str:
     return json.dumps({
-        "header": {"msgtype": "PATCH-DOC", "msgid": "10"},
+        "header": {"msgtype": msgtype, "msgid": "10"},
         "content": {"bar": 10},
         "buffers": buffers or [],
     })
@@ -76,6 +77,55 @@ def test_text_payload_raises_error_and_resets() -> None:
 
     with pytest.raises(ValidationError):
         r.consume("payload")
+
+    assert r.consume(ack().envelope_json) is not None
+
+def test_reconstruction_message_enforces_aggregate_byte_limit() -> None:
+    encoded = envelope(buffers=["one", "two"], msgtype="RECONSTRUCT-DOC")
+    limit = len(encoded.encode("utf-8")) + len(b"first") + len(b"second")
+    r = receiver.Receiver(max_reconstruction_bytes=limit)
+
+    assert r.consume(encoded) is None
+    assert r.consume(b"first") is None
+    assert r.consume(b"second") is not None
+
+    r = receiver.Receiver(max_reconstruction_bytes=limit - 1)
+    assert r.consume(encoded) is None
+    assert r.consume(b"first") is None
+    with pytest.raises(MessageSizeError, match="byte limit"):
+        r.consume(b"second")
+
+    assert r.consume(ack().envelope_json) is not None
+
+def test_reconstruction_message_enforces_envelope_byte_limit() -> None:
+    encoded = envelope(msgtype="RECONSTRUCT-DOC")
+
+    with pytest.raises(MessageSizeError, match="byte limit"):
+        receiver.Receiver(max_reconstruction_bytes=len(encoded.encode("utf-8")) - 1).consume(encoded)
+
+def test_expected_reconstruction_rejects_oversized_envelope_before_decoding() -> None:
+    r = receiver.Receiver(max_reconstruction_bytes=1, expect_reconstruction=True)
+
+    with mock.patch.object(receiver.Message, "decode") as decode:
+        with pytest.raises(MessageSizeError, match="byte limit"):
+            r.consume("oversized")
+
+    decode.assert_not_called()
+
+def test_size_limit_does_not_apply_to_other_messages() -> None:
+    encoded = envelope(buffers=["buffer"])
+    r = receiver.Receiver(max_reconstruction_bytes=1)
+
+    assert r.consume(encoded) is None
+    assert r.consume(b"payload") is not None
+
+def test_reconstruction_message_times_out_during_buffer_assembly() -> None:
+    r = receiver.Receiver(reconstruction_timeout_seconds=1)
+
+    with mock.patch("bokeh.protocol.receiver.monotonic", side_effect=[10.0, 11.0]):
+        assert r.consume(envelope(buffers=["buffer"], msgtype="RECONSTRUCT-DOC")) is None
+        with pytest.raises(ProtocolError, match="timed out"):
+            r.consume(b"payload")
 
     assert r.consume(ack().envelope_json) is not None
 

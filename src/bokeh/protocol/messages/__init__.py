@@ -8,13 +8,14 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, TypedDict
+from typing import TYPE_CHECKING, Any, NotRequired, TypedDict
 
 from ...core.serialization import Serialized, Serializer
 from ...document.callbacks import invoke_with_curdoc
 from ...document.json import PatchJson
 from ..exceptions import ProtocolError
 from ..message import Empty, Message
+from .reconstruct_doc import reconstruct_document
 
 if TYPE_CHECKING:
     from ...core.types import ID
@@ -32,13 +33,27 @@ __all__ = (
     'pull_doc_reply',
     'pull_doc_req',
     'push_doc',
+    'reconstruct_complete',
+    'reconstruct_decline',
+    'reconstruct_doc',
+    'reconstruct_document',
     'replace_document',
+    'session_token',
     'sync',
 )
+
+class _Ack(TypedDict):
+    session_token: NotRequired[str]
+    session_reconstruction: NotRequired[bool]
+    reconstruction_signature: NotRequired[str]
+    reconstruction_max_bytes: NotRequired[int]
+    reconstruction_max_models: NotRequired[int]
 
 class _Error(TypedDict):
     text: str
     traceback: str | None
+    reconstruction_code: NotRequired[str]
+    reconstruction_fallback: NotRequired[bool]
 
 class _PullDoc(TypedDict):
     doc: DocJson
@@ -46,11 +61,41 @@ class _PullDoc(TypedDict):
 class _PushDoc(TypedDict):
     doc: DocJson
 
-def ack() -> Message[Empty]:
-    return Message(Message.create_header("ACK"), Empty())
+class _ReconstructDoc(TypedDict):
+    doc: DocJson
 
-def error(request_id: ID, text: str, *, traceback: str | None = None) -> Message[_Error]:
+class _SessionToken(TypedDict):
+    token: str
+
+def ack(*, session_token: str | None = None, session_reconstruction: bool = False,
+        reconstruction_signature: str | None = None, reconstruction_max_bytes: int | None = None,
+        reconstruction_max_models: int | None = None) -> Message[_Ack]:
+    content = _Ack()
+    if session_token is not None:
+        content["session_token"] = session_token
+    if session_reconstruction:
+        content["session_reconstruction"] = True
+    if reconstruction_signature is not None:
+        content["reconstruction_signature"] = reconstruction_signature
+    if reconstruction_max_bytes is not None:
+        content["reconstruction_max_bytes"] = reconstruction_max_bytes
+    if reconstruction_max_models is not None:
+        content["reconstruction_max_models"] = reconstruction_max_models
+    return Message(Message.create_header("ACK"), content)
+
+def error(
+    request_id: ID,
+    text: str,
+    *,
+    traceback: str | None = None,
+    reconstruction_code: str | None = None,
+    reconstruction_fallback: bool | None = None,
+) -> Message[_Error]:
     content = _Error(text=text, traceback=traceback)
+    if reconstruction_code is not None:
+        content["reconstruction_code"] = reconstruction_code
+    if reconstruction_fallback is not None:
+        content["reconstruction_fallback"] = reconstruction_fallback
     return Message(Message.create_header("ERROR", request_id), content)
 
 def ok(request_id: ID) -> Message[Empty]:
@@ -88,6 +133,20 @@ def push_doc(document: Document) -> Message[_PushDoc]:
     serialized = document.to_json()
     content = _PushDoc(doc=serialized.content)
     return Message(Message.create_header("PUSH-DOC"), content, serialized.buffers)
+
+def reconstruct_doc(document: Document) -> Message[_ReconstructDoc]:
+    serialized = document.to_json()
+    content = _ReconstructDoc(doc=serialized.content)
+    return Message(Message.create_header("RECONSTRUCT-DOC"), content, serialized.buffers)
+
+def reconstruct_decline() -> Message[Empty]:
+    return Message(Message.create_header("RECONSTRUCT-DECLINE"), Empty())
+
+def reconstruct_complete() -> Message[Empty]:
+    return Message(Message.create_header("RECONSTRUCT-COMPLETE"), Empty())
+
+def session_token(token: str) -> Message[_SessionToken]:
+    return Message(Message.create_header("SESSION-TOKEN"), _SessionToken(token=token))
 
 def replace_document(message: Message[Any], document: Document) -> None:
     if "doc" not in message.content:

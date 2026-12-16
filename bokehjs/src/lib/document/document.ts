@@ -710,8 +710,8 @@ export class Document implements Equatable {
     return JSON.stringify(this.to_json(include_defaults))
   }
 
-  to_json(include_defaults: boolean = true): DocJson {
-    return this._to_json(include_defaults)
+  to_json(include_defaults: boolean = true, binary: boolean = false): DocJson {
+    return this._to_json(include_defaults, "always", [], binary)
   }
 
   /**
@@ -730,9 +730,10 @@ export class Document implements Equatable {
     return this._to_json(include_defaults, "minimal", models_with_ids)
   }
 
-  _to_json(include_defaults: boolean = true, model_ids: "always" | "minimal" = "always", extra_models_with_ids: Iterable<HasProps> = []): DocJson {
+  _to_json(include_defaults: boolean = true, model_ids: "always" | "minimal" = "always",
+      extra_models_with_ids: Iterable<HasProps> = [], binary: boolean = false): DocJson {
     const ids = model_ids == "minimal" ? new Set([...models_with_ids([this.config, this._roots]), ...extra_models_with_ids]) : null
-    const serializer = new Serializer({include_defaults, models_with_ids: ids, compact: model_ids == "minimal"})
+    const serializer = new Serializer({include_defaults, binary, models_with_ids: ids, compact: model_ids == "minimal"})
     const config = serializer.encode(this.config)
     const roots = serializer.encode(this._roots)
     return {

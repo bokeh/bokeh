@@ -19,6 +19,7 @@ import {Slice} from "@bokehjs/core/util/slice"
 import {unique_id} from "@bokehjs/core/util/string"
 import {BYTE_ORDER} from "@bokehjs/core/util/platform"
 import {Float64NDArray} from "@bokehjs/core/util/ndarray"
+import {Message} from "@bokehjs/protocol/message"
 
 namespace AnotherModel {
   export type Attrs = p.AttrsOf<Props>
@@ -710,6 +711,23 @@ describe("Document", () => {
     expect(copy.roots().length).to.be.equal(1)
     expect(copy.roots()[0]).to.be.instanceof(SomeModel)
     expect(copy.title()).to.be.equal("Foo")
+  })
+
+  it("keeps arrays inline for JSON strings and sends them separately for binary snapshots", () => {
+    const doc = new Document()
+    const values = new Float64NDArray([1.25, -2.5, 3.75])
+    doc.add_root(ColumnDataSource.create({data: {values}}))
+
+    const copy = Document.from_json_string(doc.to_json_string())
+    const [source] = copy.roots()
+    expect_instanceof(source, ColumnDataSource)
+    expect(source.data.values).to.be.equal(values)
+
+    const message = Message.create("RECONSTRUCT-DOC", {doc: doc.to_json(true, true)})
+    const frames: unknown[] = []
+    message.send({send(frame) { frames.push(frame) }})
+    expect(frames.length).to.be.equal(2)
+    expect(frames[1]).to.be.equal(values.buffer)
   })
 
   it("can replace from JSON with binary buffers", () => {
