@@ -9,6 +9,22 @@ class _StorageNeutralSource(bms.IndexedDataSource):
 
 
 class TestMeshDataSource:
+    @pytest.mark.parametrize("coordinates", [[0, 1], [0, 1, 0, 5]])
+    @pytest.mark.parametrize("policy", ["error", "omit"])
+    def test_validates_temporarily_misaligned_vertex_columns(self, coordinates, policy) -> None:
+        from bokeh.core.validation import check_integrity
+
+        mesh = bms.MeshDataSource(vertices=[[0, 0], [1, 0], [0, 1]], cells=[[0, 1, 2]], invalid_references=policy)
+        with pytest.warns(UserWarning, match="columns must be of the same length"):
+            mesh.vertices.data["x"] = coordinates
+        errors = check_integrity([mesh]).error
+        if len(coordinates) < 3 and policy == "error":
+            assert len(errors) == 1
+            assert errors[0].name == "MALFORMED_MESH_SOURCE"
+            assert "out of bounds" in errors[0].extra
+        else:
+            assert errors == []
+
     @pytest.mark.parametrize("by_id", [False, True])
     def test_accepts_flat_numpy_connectivity(self, by_id: bool) -> None:
         cells = np.array([10, 20, 30] if by_id else [0, 1, 2])
@@ -273,7 +289,7 @@ def test_mesh_document_protocol() -> None:
     mesh = bms.MeshDataSource(vertices=dict(id=[10, 20, 30], x=[0, 1, 0], y=[0, 0, 1]),
                              cells=[[10, 20, 30]], vertex_id_field="id")
     plot = figure()
-    renderer = plot.polygons(source=mesh)
+    renderer = plot.geometry(source=mesh)
     assert renderer.glyph.geometry == "geometry"
     assert gather(mesh.vertices, "x", indices="vertices").expr.indices == "vertices"
     plot.scatter("x", "y", source=mesh.vertices)

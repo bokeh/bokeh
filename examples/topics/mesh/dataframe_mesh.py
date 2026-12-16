@@ -1,7 +1,7 @@
 ''' Build a mesh directly from dataframes whose cells reference node IDs.
 
 .. bokeh-example-metadata::
-    :apis: bokeh.models.MeshDataSource, bokeh.plotting.figure.polygons
+    :apis: bokeh.models.MeshDataSource, bokeh.plotting.figure.geometry
     :refs: :ref:`ug_basic_areas_meshes`
     :keywords: mesh, dataframe, connectivity, vertex IDs
 '''
@@ -33,7 +33,7 @@ p = figure(
     tooltips=[("node IDs", "@{Node Indices}"), ("stress", "@stress{0.0}")],
     title="Mesh connectivity by node ID",
 )
-renderer = p.polygons(source=mesh, fill_color=linear_cmap("stress", "Viridis256", 0, 10), line_color="white", line_width=3)
+renderer = p.geometry(source=mesh, fill_color=linear_cmap("stress", "Viridis256", 0, 10), line_color="white", line_width=3)
 p.hover.renderers = [renderer]
 p.scatter("X", "Y", source=mesh.vertices, size=8, color="#263238")
 show(p)

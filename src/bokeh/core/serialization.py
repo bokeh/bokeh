@@ -75,11 +75,12 @@ __all__ = (
     "Serializable",
     "SerializationError",
     "Serializer",
+    "MAX_SAFE_INT",
     "collect_model_types",
     "collect_serialized_models",
 )
 
-_MAX_SAFE_INT = 2**53 - 1
+MAX_SAFE_INT = 2**53 - 1
 _SCALAR_TYPES = frozenset({type(None), bool, int, float, str, bytes, memoryview, TypedArray})
 
 #-----------------------------------------------------------------------------
@@ -361,7 +362,7 @@ class Serializer:
         return obj
 
     def _encode_int(self, obj: int) -> AnyRep:
-        if -_MAX_SAFE_INT < obj <= _MAX_SAFE_INT:
+        if -MAX_SAFE_INT < obj <= MAX_SAFE_INT:
             return obj
         else:
             from ..util.warnings import warn

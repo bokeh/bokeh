@@ -102,6 +102,7 @@ validation checks.
 
 1034 *(LIGHT_DARK_WITHOUT_ICONS_AND_LABELS)*
     A ``LightDark`` control (other than ``"switch"``) must show icons, labels or both.
+
 1035 *(MALFORMED_MESH_SOURCE)*
     Mesh coordinates or connectivity are malformed.
 

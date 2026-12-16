@@ -342,8 +342,8 @@ Meshes with shared vertices
 
 Use :class:`~bokeh.models.MeshDataSource` when adjacent cells share vertices.
 The source stores coordinates once in ``vertices`` and connectivity with
-per-cell attributes in ``cells``. :meth:`~bokeh.plotting.figure.polygons`
-constructs cell polygons in the browser. Standalone HTML and server documents
+per-cell attributes in ``cells``. Use :meth:`~bokeh.plotting.figure.geometry`
+to render the source's virtual ``geometry`` field as cell polygons. Standalone HTML and server documents
 serialize the shared coordinates and connectivity without expanding them into
 repeated polygon coordinates.
 
@@ -372,7 +372,7 @@ Use ``x_field``, ``y_field``, and ``connectivity_field`` for custom column names
 
 Patch, stream, or replace data on the child sources to update a mesh. For
 example, ``mesh.vertices.patch({"x": [(4, 1.25)]})`` moves one shared vertex
-and repaints every dependent cell on Canvas and WebGL. The server sends
+and repaints every dependent cell on Canvas, WebGL, and SVG. The server sends
 child-source changes in separate patches, including held updates. With the
 default ``"error"`` policy, invalid intermediate references fail a render pass.
 For coordinated ID changes, add new vertices first, update cell references,

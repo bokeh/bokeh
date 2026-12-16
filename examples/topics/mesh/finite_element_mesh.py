@@ -1,7 +1,7 @@
 ''' Display an illustrative stress field on a plate with a circular cutout.
 
 .. bokeh-example-metadata::
-    :apis: bokeh.models.MeshDataSource, bokeh.plotting.figure.polygons
+    :apis: bokeh.models.MeshDataSource, bokeh.plotting.figure.geometry
     :refs: :ref:`ug_basic_areas_meshes`
     :keywords: mesh, finite element, polygon
 '''
@@ -57,7 +57,7 @@ y_extent = (1 + frame_margin)*half_height
 p = figure(width=800, height=520, match_aspect=True, output_backend="webgl",
            x_range=(-x_extent, x_extent), y_range=(-y_extent, y_extent), tools="pan,wheel_zoom,reset,tap",
            title=f"Plate with cutout: {len(vertices)} shared nodes, {len(cells)} cells")
-renderer = p.polygons(source=mesh, fill_color=field("stress", color_mapper), line_color="white", line_alpha=0.5,
+renderer = p.geometry(source=mesh, fill_color=field("stress", color_mapper), line_color="white", line_alpha=0.5,
                       line_width=0.7, hover_line_color="black", nonselection_fill_alpha=0.2)
 p.scatter("x", "y", source=mesh.vertices, size=2, color="#172033")
 p.add_tools(HoverTool(renderers=[renderer], tooltips=[("cell", "$index"), ("stress", "@stress{0.000}")]))

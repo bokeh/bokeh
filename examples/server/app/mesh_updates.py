@@ -33,7 +33,7 @@ for backend in ("canvas", "webgl"):
     p = figure(width=380, height=380, x_range=(-0.2, 2.2), y_range=(-0.2, 2.2),
                output_backend=backend, title=f"Shared mesh updates: {backend}",
                tools="pan,wheel_zoom,reset,tap,hover", tooltips=[("cell", "$index"), ("value", "@value")])
-    renderer = p.polygons(source=mesh, fill_color="color", line_color="white", line_width=3)
+    renderer = p.geometry(source=mesh, fill_color="color", line_color="white", line_width=3)
     p.hover.renderers = [renderer]
     p.scatter("x", "y", source=vertices, size=8, color="#172033")
     plots.append(p)
