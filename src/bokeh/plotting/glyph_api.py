@@ -126,14 +126,14 @@ MARKER_SHORTCUTS = {
     "^." : "triangle_dot",
 }
 
-def _resolve_marker_shortcut(kwargs: dict[str, Any]) -> None:
+def resolve_marker_shortcut(kwargs: dict[str, Any]) -> None:
     marker = kwargs.get("marker")
     if isinstance(marker, str) and marker in MARKER_SHORTCUTS:
         kwargs["marker"] = MARKER_SHORTCUTS[marker]
 
 
 def _prepare_geometry(kwargs: dict[str, Any]) -> IndexedDataSource | None:
-    _resolve_marker_shortcut(kwargs)
+    resolve_marker_shortcut(kwargs)
     source = kwargs.get("source")
     if source is not None and hasattr(type(source), "__geo_interface__"):
         source = kwargs["source"] = GeometryDataSource(source)
@@ -1168,7 +1168,7 @@ Examples:
 """
         raise NotImplementedError
 
-    @glyph_method(glyphs.Scatter, preprocess=_resolve_marker_shortcut)
+    @glyph_method(glyphs.Scatter, preprocess=resolve_marker_shortcut)
     def scatter(self,
         x: PositionArg = "x",
         y: PositionArg = "y",

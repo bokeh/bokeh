@@ -25,8 +25,8 @@ import {coordinate_paths} from "../sources/geometry_data_source"
 import {Selection} from "../selections/selection"
 import {generic_area_vector_legend, generic_line_vector_legend, index_paths, path_hit_threshold} from "./utils"
 import {Glyph, GlyphView, SupportsPathMarking} from "./glyph"
-import {Scatter, ScatterView, CustomMarkerDefs, compile_custom_marker_defs} from "./scatter"
-import type {CustomMarkerArgs} from "./scatter"
+import {Scatter, ScatterView, compile_custom_marker_defs, custom_marker_defs} from "./scatter"
+import type {CustomMarkerArgs, CustomMarkerDefs} from "./scatter"
 import {MultiLine, MultiLineView} from "./multi_line"
 import {polygon_glyph} from "./geometry_polygon"
 import {hit_line_path, paint_line_path, path_hits_span, path_marking_hits_rect, path_marking_hits_span, trim_path} from "./marked_path"
@@ -538,7 +538,7 @@ export class Geometry extends Glyph {
       size: [ p.ScreenSizeSpec, {value: 8} ],
       angle: [ p.AngleSpec, {value: 0} ],
       marker: [ p.MarkerSpec, {value: "circle"} ],
-      ...CustomMarkerDefs,
+      ...custom_marker_defs<Geometry, Geometry.MarkerData>(),
     }))
     this.mixins<Geometry.Mixins>([LineVector, FillVector, HatchVector])
     this.define<SupportsPathMarking>(SupportsPathMarking)

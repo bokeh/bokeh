@@ -54,7 +54,10 @@ from ..glyphs import (
     HBar,
     Line,
     LRTBGlyph,
+    Marker,
     MultiLine,
+    PolarMarker,
+    PolarScatter,
     Segment,
     VBar,
     Wedge,
@@ -75,6 +78,7 @@ from .renderer import DataRenderer
 if TYPE_CHECKING:
     from ...core.enums import AngleReferenceType
     from ..annotations import ArrowHead, ColorBar
+    from ..coordinates import PlotMapping
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -129,6 +133,13 @@ class GlyphRenderer(DataRenderer):
 
     '''
 
+    def coordinate_error(self, mapping: PlotMapping) -> str | None:
+        for name in ("glyph", "selection_glyph", "nonselection_glyph", "hover_glyph", "muted_glyph"):
+            glyph = getattr(self, name)
+            if isinstance(glyph, Glyph) and (problem := glyph.coordinate_error(mapping)) is not None:
+                return f"{name}: {problem}"
+        return None
+
     @error(INDEXEDSUBSET_FILTERS_WITH_CONNECTED)
     def _check_indexed_subset_filters_with_connected(self):
         if isinstance(self.glyph, ConnectedXYGlyph) and not isinstance(self.view.filter, AllIndices):
@@ -149,8 +160,16 @@ class GlyphRenderer(DataRenderer):
         else:
             return
 
-        props = self.glyph.properties_with_values(include_defaults=False)
-        specs = self.glyph.dataspecs().keys() & props.keys()
+        glyph = self.glyph
+        props = glyph.properties_with_values(include_defaults=False)
+        coordinates = ("radius", "theta") if isinstance(glyph, PolarMarker) else (
+            ("x", "y") if isinstance(glyph, Marker) else ()
+        )
+        if coordinates and isinstance(source, ColumnDataSource) and any(len(column) > 0 for column in source.data.values()):
+            for name in coordinates:
+                if name not in props:
+                    props[name] = getattr(glyph, name)
+        specs = glyph.dataspecs().keys() & props.keys()
 
         missing = []
 
@@ -330,7 +349,7 @@ class GlyphRenderer(DataRenderer):
     def _validate_attachment_anchor(self, operation: str, at: Any) -> None:
         glyph = self.glyph
         glyph_name = type(glyph).__name__
-        if not isinstance(glyph, (LRTBGlyph, XYGlyph, MultiLine, Segment, Bezier, Geometry)):
+        if not isinstance(glyph, (LRTBGlyph, XYGlyph, PolarScatter, MultiLine, Segment, Bezier, Geometry)):
             raise ValueError(f"{operation}() does not support {glyph_name}.")
 
         allowed: tuple[str, ...] = ("auto", "middle", *Anchor) if isinstance(glyph, LRTBGlyph) else (

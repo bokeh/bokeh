@@ -68,6 +68,7 @@ from .glyph import (
     ConnectedXYGlyph,
     Glyph,
     RadialGlyph,
+    RThetaGlyph,
     SupportsHitDilation,
     SupportsPathMarking,
     SupportsPathMarkingInit,
@@ -80,21 +81,43 @@ from .glyph import (
 )
 from .mappers import ColorMapper, StackColorMapper
 
-class _MarkerInit(_XYGlyphInit, _LinePropsInit, _FillPropsInit, _HatchPropsInit, total=False):
-    x: NumberSpec
-    y: NumberSpec
+class _BaseScatterInit(_GlyphInit, _LinePropsInit, _FillPropsInit, _HatchPropsInit, total=False):
     hit_dilation: NonNegative[float]
     size: SizeSpec
     angle: AngleSpec
+    marker: MarkerSpec
+    defs: dict[str, CustomJS]
 
-class Marker(XYGlyph, LineProps, FillProps, HatchProps, SupportsHitDilation):
+class BaseScatter(Glyph, LineProps, FillProps, HatchProps, SupportsHitDilation):
+    @abstractmethod
+    def __init__(self, **kwargs: Unpack[_BaseScatterInit]) -> None: ...
+
+    size: SizeSpec = ...
+    angle: AngleSpec = ...
+    marker: MarkerSpec = ...
+    defs: dict[str, CustomJS] = ...
+
+class _MarkerInit(_BaseScatterInit, total=False):
+    x: NumberSpec
+    y: NumberSpec
+
+class Marker(BaseScatter, XYGlyph):
     @abstractmethod
     def __init__(self, **kwargs: Unpack[_MarkerInit]) -> None: ...
 
     x: NumberSpec = ...
     y: NumberSpec = ...
-    size: SizeSpec = ...
-    angle: AngleSpec = ...
+
+class _PolarMarkerInit(_BaseScatterInit, total=False):
+    radius: NumberSpec
+    theta: NumberSpec
+
+class PolarMarker(BaseScatter, RThetaGlyph):
+    @abstractmethod
+    def __init__(self, **kwargs: Unpack[_PolarMarkerInit]) -> None: ...
+
+    radius: NumberSpec = ...
+    theta: NumberSpec = ...
 
 class _LRTBGlyphInit(_GlyphInit, _LinePropsInit, _FillPropsInit, _HatchPropsInit, total=False):
     border_radius: BorderRadius
@@ -473,6 +496,9 @@ class Patches(Glyph, LineProps, FillProps, HatchProps):
     xs: NumberSpec = ...
     ys: NumberSpec = ...
 
+class PolarScatter(PolarMarker):
+    def __init__(self, **kwargs: Unpack[_PolarMarkerInit]) -> None: ...
+
 class _QuadInit(_LRTBGlyphInit, total=False):
     left: NumberSpec
     right: NumberSpec
@@ -539,15 +565,8 @@ class Rect(XYGlyph, LineProps, FillProps, HatchProps):
     border_radius: BorderRadius = ...
     dilate: bool = ...
 
-class _ScatterInit(_MarkerInit, total=False):
-    marker: MarkerSpec
-    defs: dict[str, CustomJS]
-
 class Scatter(Marker):
-    def __init__(self, **kwargs: Unpack[_ScatterInit]) -> None: ...
-
-    marker: MarkerSpec = ...
-    defs: dict[str, CustomJS] = ...
+    def __init__(self, **kwargs: Unpack[_MarkerInit]) -> None: ...
 
 class _SegmentInit(_GlyphInit, _LinePropsInit, SupportsPathMarkingInit, total=False):
     hit_dilation: NonNegative[float]
