@@ -468,6 +468,26 @@ describe("MeshDataSource", () => {
     expect(source.get("xs")).to.be.equal([[22, 20]])
   })
 
+  it("refreshes geometry and lookups on an explicit mesh change", () => {
+    const mesh = MeshDataSource.create({vertices: [[0, 0], [1, 2]], cells: [[0, 1]]})
+    const lookup = IndexedLookup.create({source: mesh.vertices, field: "x", indices: "vertices"})
+    expect(mesh.get("geometry")).to.be.equal([{type: "Polygon", coordinates: [[[0, 0], [1, 2]]]}])
+    expect(lookup.v_compute(mesh)).to.be.equal([[0, 1]])
+
+    let changes = 0
+    for (const signal of mesh.data_change_signals) {
+      signal.connect(() => changes++)
+    }
+    mesh.vertices.get("x")[0] = 5
+    mesh.cells.get("vertices")[0] = [1, 0]
+    mesh.change.emit()
+
+    expect(changes).to.be.equal(1)
+    expect(mesh.get("xs")).to.be.equal([[1, 5]])
+    expect(mesh.get("geometry")).to.be.equal([{type: "Polygon", coordinates: [[[1, 2], [5, 0]]]}])
+    expect(lookup.v_compute(mesh)).to.be.equal([[1, 5]])
+  })
+
   it("invalidates expressions evaluated against the cell axis", () => {
     const source = MeshDataSource.create({
       vertices: {x: [10, 20, 30], y: [0, 0, 0]},

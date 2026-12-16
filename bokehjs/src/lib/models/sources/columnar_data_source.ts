@@ -117,7 +117,7 @@ export abstract class ColumnarDataSource extends IndexedDataSource {
     this.connect(this.properties.data.change, data_changed)
     this.connect(this.streaming, data_changed)
     this.connect(this.patching, (indices) => this.data_changed.emit({indices, structural: false}))
-    this._connect_explicit_data_changes()
+    this._connect_explicit_data_changes(data_changed)
   }
 
   override get data_change_signals(): (typeof this.data_changed)[] {

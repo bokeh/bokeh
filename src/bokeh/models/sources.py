@@ -1836,11 +1836,11 @@ def _mesh_vertex_source(vertices: Any, vertex_id_field: str | None, fields: tupl
         data = {fields[0]: [], fields[1]: []}
     else:
         array = np.asarray(vertices)
-        if array.ndim != 2 or array.shape[1] not in (2, 3):
+        if array.ndim != 2 or array.shape[-1] not in (2, 3):
             raise ValueError("mesh vertices must be an (n, 2) or (n, 3) array, a mapping, or an IndexedDataSource")
         if array.dtype.kind not in "iuf" and any(not isinstance(v, Real) or isinstance(v, bool) for v in array.flat):
             raise ValueError("mesh vertex coordinates must be numbers")
-        data = {field: array[:, i] for i, field in enumerate(fields[:array.shape[1]])}
+        data = dict(zip(fields, array.T))
     if vertex_id_field is not None and len(data[fields[0]]) == 0:
         data.setdefault(vertex_id_field, [])
     return ColumnDataSource(data)
