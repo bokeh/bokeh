@@ -23,7 +23,6 @@ font_style = GlobalInlineStyleSheet(
 
 switch_style =  InlineStyleSheet(css="""
   .bk-bar, .bk-knob {
-    --bokeh-border-radius: 20px 5px 20px 5px/5px 20px 5px 20px;
     text-transform: inherit;
     border: var(--border);
     border-radius: var(--border-radius);
@@ -40,7 +39,6 @@ button_style = InlineStyleSheet(css="""
 
 slider_style =  InlineStyleSheet(css="""
   .bk-track, .bk-handle, .bk-tooltip {
-    --bokeh-border-radius: 20px 5px 20px 5px/5px 20px 5px 20px;
     text-transform: inherit;
     border: var(--border);
     border-radius: var(--border-radius);
@@ -56,7 +54,6 @@ input_style =  InlineStyleSheet(css="""
 
 legend_style = InlineStyleSheet(css="""
   :host {
-    --bokeh-border-radius: 20px 5px 20px 5px/5px 20px 5px 20px;
     border: var(--border);
     border-radius: var(--border-radius);
   }

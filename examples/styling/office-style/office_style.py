@@ -87,14 +87,12 @@ legend_style = InlineStyleSheet(css="""
 
 tabs_style = InlineStyleSheet(css="""
   :host {
-    --divider: none;
     --margin: 0px;
     border: var(--border);
     border-radius: var(--border-radius);
   }
 
   .bk-header {
-    --bokeh-border-color: transparent;
     background-color: var(--primary-color);
   }
 
@@ -189,6 +187,7 @@ layout = row(children=w_columns, sizing_mode="stretch_width", stylesheets=[
     --bokeh-border-color: var(--color);
     --bokeh-border-width: 1px;
     --bokeh-default-border-color: var(--color);
+    --bokeh-divider: none;
     --bokeh-font-size: 1rem;
     --bokeh-border-radius: 2px;
     transition: transform 0.1s ease;
