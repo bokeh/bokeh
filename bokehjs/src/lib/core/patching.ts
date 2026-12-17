@@ -56,7 +56,8 @@ export function stream_to_column(col: Arrayable, new_col: Arrayable, rollover?: 
       result[i+(end-start)] = new_col[i]
     }
 
-    return result
+    // a col that was already longer than rollover still has its old length
+    return result.length > rollover ? result.slice(0, rollover) : result
   } else {
     const col_ = (() => {
       if (isTypedArray(col)) {
