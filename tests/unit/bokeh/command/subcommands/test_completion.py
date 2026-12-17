@@ -125,6 +125,12 @@ def test_complete_descriptions() -> None:
     ["serve", "--dev", "a.py", ""],
     ["serve", "app.py", "--args", "--foo", "-"],
     ["json", "app.py", "-o", ""],
+    ["serve", "--", ""],
+    ["serve", "--", "-"],
+    ["serve", "--", "--sh"],
+    ["serve", "--", "--log-level", ""],
+    ["serve", "--port", "--", ""],
+    ["serve", "--dev", "--", ""],
 ])
 def test_complete_files(words: list[str]) -> None:
     assert _words(*words) == FILES
@@ -148,6 +154,10 @@ def test_complete_nothing(words: list[str]) -> None:
 ])
 def test_complete_choices(words: list[str]) -> None:
     assert "debug" in _words("serve", *words)
+
+def test_complete_options_of_subcommand_after_end_of_options() -> None:
+    assert "serve" in _words("--", "")
+    assert "--show" in _words("--", "serve", "-")
 
 def test_complete_skips_used_words() -> None:
     assert "--show" in _words("serve", "-")
@@ -187,6 +197,27 @@ def test_bash_completes(tmp_path: Path) -> None:
         ["--show"],
         ["browser"],
         ["bash", "zsh"],
+    ]
+
+@pytest.mark.skipif(_BASH is None or sys.platform == "win32", reason="bash is not available")
+def test_bash_completes_file_names_literally(tmp_path: Path) -> None:
+    bokeh = tmp_path / "bokeh"
+    bokeh.write_text("#!/bin/sh\necho :files\n")
+    bokeh.chmod(0o755)
+
+    project = tmp_path / "project"
+    project.mkdir()
+    for name in ["plot[1].py", "plot1.py", "--show.py"]:
+        (project / name).touch()
+
+    assert _bash(bokeh, project,
+        "bokeh serve plot",
+        "bokeh serve -- --sh",
+        "bokeh serve missing",
+    ) == [
+        ["plot1.py", "plot[1].py"],
+        ["--show.py"],
+        [],
     ]
 
 @pytest.mark.skipif(_BASH is None or sys.platform == "win32", reason="bash is not available")

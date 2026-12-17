@@ -58,11 +58,15 @@ def complete(parser: ArgumentParser, words: Sequence[str]) -> list[str]:
     pending: Action | None = None # the option that takes the next word
     used: set[Action] = set()
     given: set[str] = set()
+    only_positionals = False # after --
 
     for i, word in enumerate(typed):
         if word == "=":
             continue
-        if word.startswith("-"):
+        if word == "--" and not only_positionals:
+            only_positionals = True
+            pending = None
+        elif word.startswith("-") and not only_positionals:
             flag, has_value, _ = word.partition("=")
             action = parser._option_string_actions.get(flag)
             if action is None:
@@ -83,7 +87,7 @@ def complete(parser: ArgumentParser, words: Sequence[str]) -> list[str]:
             if action.nargs not in ("*", "+"):
                 positionals.pop(0)
 
-    if current.startswith("-"):
+    if current.startswith("-") and not only_positionals:
         flag, has_value, _ = current.partition("=")
         if has_value:
             action = parser._option_string_actions.get(flag)

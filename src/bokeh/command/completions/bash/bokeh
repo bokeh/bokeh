@@ -17,8 +17,9 @@ _bokeh() {
         _filedir
     else
         compopt -o filenames 2>/dev/null
-        local IFS=$'\n'
-        COMPREPLY=($(compgen -f -- "$cur"))
+        while IFS= read -r word; do
+            [[ -n $word ]] && COMPREPLY+=("$word")
+        done <<< "$(compgen -f -- "$cur")"
     fi
 }
 
