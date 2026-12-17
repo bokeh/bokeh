@@ -21,6 +21,7 @@ import {
   AnnularWedge,
   Annulus,
   Arc,
+  BandGlyph,
   Bezier,
   Block,
   Circle,
@@ -224,6 +225,7 @@ export type AnnularWedgeArgs  = GlyphArgs<AnnularWedge.Props>  & AuxLine & AuxFi
 export type AnnulusArgs       = GlyphArgs<Annulus.Props>       & AuxLine & AuxFill & AuxHatch
 export type ArrowArgs         = GlyphArgs<ArrowProps>          & AuxLine
 export type ArcArgs           = GlyphArgs<Arc.Props>           & AuxLine
+export type BandGlyphArgs     = GlyphArgs<BandGlyph.Props>     & AuxLine & AuxFill & AuxHatch
 export type BezierArgs        = GlyphArgs<Bezier.Props>        & AuxLine
 export type BlockArgs         = GlyphArgs<Block.Props>         & AuxLine & AuxFill & AuxHatch
 export type CircleArgs        = GlyphArgs<Circle.Props>        & AuxLine & AuxFill & AuxHatch
@@ -449,6 +451,18 @@ export abstract class GlyphAPI {
     args?: GlyphOptions<ArcArgs, Source>): GlyphRendererWithSource<Arc, SourceOf<Source>>
   arc(...args: unknown[]): GlyphRenderer<Arc> {
     return this._glyph(Arc, "arc", ["x", "y", "radius", "start_angle", "end_angle"], args)
+  }
+
+  band(): GlyphRendererWithSource<BandGlyph, ColumnDataSource>
+  band<Source extends GlyphSource = ColumnDataSource>(args: GlyphOptions<BandGlyphArgs, Source>): GlyphRendererWithSource<BandGlyph, SourceOf<Source>>
+  band<Source extends GlyphSource = ColumnDataSource>(
+    dimension: BandGlyphArgs["dimension"],
+    lower: BandGlyphArgs["lower"],
+    upper: BandGlyphArgs["upper"],
+    base: BandGlyphArgs["base"],
+    args?: GlyphOptions<BandGlyphArgs, Source>): GlyphRendererWithSource<BandGlyph, SourceOf<Source>>
+  band(...args: unknown[]): GlyphRenderer<BandGlyph> {
+    return this._glyph(BandGlyph, "band", ["dimension", "lower", "upper", "base"], args)
   }
 
   bezier(): GlyphRendererWithSource<Bezier, ColumnDataSource>

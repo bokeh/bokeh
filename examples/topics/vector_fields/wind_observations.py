@@ -22,7 +22,6 @@ from shapely.ops import transform
 from bokeh.models import (
     ColumnDataSource,
     HoverTool,
-    LabelSet,
     NormalHead,
     ScatterMarking,
 )
@@ -75,9 +74,9 @@ arrows = p.arrow(x_start='x', y_start='y', x_end='x_end', y_end='y_end', source=
                  end=NormalHead(size=9, fill_color=color, line_color=None))
 
 p.add_layout(arrows.construct_color_bar(title="Wind speed (kt)"), "right")
-p.add_layout(LabelSet(x='x', y='y', text='station', source=source, x_offset=5, y_offset=5,
-                      text_font_size='9px', text_color='#34485b',
-                      background_fill_color='#f6f4ed', background_fill_alpha=0.8))
+p.text(x='x', y='y', text='station', source=source, x_offset=5, y_offset=5,
+       text_font_size='9px', text_color='#34485b',
+       background_fill_color='#f6f4ed', background_fill_alpha=0.8)
 
 p.add_tools(HoverTool(renderers=[arrows], tooltips=[
     ('station', '@station'), ('observed (UTC)', '@time{%H:%M}'),

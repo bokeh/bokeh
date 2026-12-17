@@ -39,6 +39,7 @@ if TYPE_CHECKING:
         Image3dArg,
         MarkerArg,
         NullDistanceArg,
+        NullStringArg,
         Number3dArg,
         NumberArg,
         NumberSpec,
@@ -56,6 +57,7 @@ if TYPE_CHECKING:
         AnnularWedgeArgs,
         AnnulusArgs,
         ArcArgs,
+        BandArgs,
         BezierArgs,
         BlockArgs,
         CircleArgs,
@@ -360,6 +362,28 @@ Examples:
     ) -> GlyphRenderer[glyphs.Arc]:
         raise NotImplementedError
 
+    @glyph_method(glyphs.BandGlyph)
+    def band(self,
+        dimension: DimensionType = "height",
+        lower: PositionArg = "lower",
+        upper: PositionArg = "upper",
+        base: PositionArg = "base",
+        **kwargs: Unpack[BandArgs],
+    ) -> GlyphRenderer[glyphs.BandGlyph]:
+        """
+Examples:
+
+    .. code-block:: python
+
+        from bokeh.plotting import figure, show
+
+        plot = figure(width=300, height=300)
+        plot.band(dimension="height", lower=[1, 2, 1], upper=[3, 4, 2], base=[1, 2, 3])
+
+        show(plot)
+
+"""
+        raise NotImplementedError
 
     @glyph_method(glyphs.Bezier)
     def bezier(self,
@@ -1018,7 +1042,7 @@ Examples:
     def text(self,
         x: PositionArg = "x",
         y: PositionArg = "y",
-        text: StringArg = "text",
+        text: NullStringArg = "text",
         angle: AngleArg = 0,
         x_offset: FloatArg = 0,
         y_offset: FloatArg = 0,

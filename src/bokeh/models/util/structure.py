@@ -44,10 +44,10 @@ from typing import TYPE_CHECKING, Any
 from ...core.property.descriptors import UnsetValueError
 from ...core.property.vectorization import value
 from ...layouts import column
-from ..annotations import Label, LabelSet
+from ..annotations import Label
 from ..callbacks import CustomJS
 from ..filters import GroupFilter
-from ..glyphs import Bezier, Rect
+from ..glyphs import Bezier, Rect, Text
 from ..plots import XYPlot
 from ..ranges import Range1d
 from ..renderers import GlyphRenderer
@@ -316,15 +316,19 @@ class _BokehStructureGraph:
         tap_tool = TapTool()
         tap_tool.renderers = [node_renderer]
 
-        labels = LabelSet(
+        label_glyph = Text(
             x="x",
             y="y",
             text="model",
-            source=node_source,
             text_font=value("monospace"),
             text_font_size="11px",
             text_align="center",
             text_baseline="middle",
+        )
+        labels = GlyphRenderer(
+            data_source=node_source,
+            glyph=label_glyph,
+            nonselection_glyph=label_glyph.clone(),
         )
 
         help = Label(

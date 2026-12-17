@@ -16,6 +16,7 @@ from .._specs import (
     GeometrySpec,
     MarkerSpec,
     NullDistanceSpec,
+    NullStringSpec,
     NumberSpec,
     SizeSpec,
     StringSpec,
@@ -23,6 +24,7 @@ from .._specs import (
 from .._types import NonNegative
 from ..core.enums import (
     AngleUnitsType as AngleUnits,
+    DimensionType as Dimension,
     DirectionType as Direction,
     GeometryFamilyType as GeometryFamily,
     HexTileOrientationType as HexTileOrientation,
@@ -180,6 +182,20 @@ class Arc(XYGlyph, LineProps, SupportsPathMarking, SupportsStrokeHitDilation):
     start_angle: AngleSpec = ...
     end_angle: AngleSpec = ...
     direction: Direction = ...
+
+class _BandGlyphInit(_GlyphInit, _ScalarLinePropsInit, _ScalarFillPropsInit, _ScalarHatchPropsInit, total=False):
+    dimension: Dimension
+    lower: NumberSpec
+    upper: NumberSpec
+    base: NumberSpec
+
+class BandGlyph(Glyph, ScalarLineProps, ScalarFillProps, ScalarHatchProps):
+    def __init__(self, **kwargs: Unpack[_BandGlyphInit]) -> None: ...
+
+    dimension: Dimension = ...
+    lower: NumberSpec = ...
+    upper: NumberSpec = ...
+    base: NumberSpec = ...
 
 class _BezierInit(_GlyphInit, _LinePropsInit, SupportsPathMarkingInit, total=False):
     hit_dilation: NonNegative[float]
@@ -603,7 +619,7 @@ class Step(XYGlyph, ScalarLineProps, SupportsStrokeHitDilation):
 class _TextInit(_XYGlyphInit, _TextPropsInit, _BackgroundFillPropsInit, _BackgroundHatchPropsInit, _BorderLinePropsInit, total=False):
     x: NumberSpec
     y: NumberSpec
-    text: StringSpec
+    text: NullStringSpec
     angle: AngleSpec
     x_offset: FloatSpec
     y_offset: FloatSpec
@@ -617,7 +633,7 @@ class Text(XYGlyph, TextProps, BackgroundFillProps, BackgroundHatchProps, Border
 
     x: NumberSpec = ...
     y: NumberSpec = ...
-    text: StringSpec = ...
+    text: NullStringSpec = ...
     angle: AngleSpec = ...
     x_offset: FloatSpec = ...
     y_offset: FloatSpec = ...

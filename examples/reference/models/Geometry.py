@@ -20,7 +20,7 @@ from bokeh.geometry import (
     point,
     polygon,
 )
-from bokeh.models import Geometry, GeometryDataSource, HoverTool, LabelSet, TapTool
+from bokeh.models import Geometry, GeometryDataSource, HoverTool, TapTool
 from bokeh.plotting import figure, show
 
 geometries = [
@@ -51,12 +51,15 @@ source = GeometryDataSource(geometries=geometries, data=dict(
 ))
 
 p = figure(frame_width=672, frame_height=336, x_range=(-0.5, 15.5), y_range=(0, 8),
-           tools=["pan", "wheel_zoom", TapTool(mode="replace"), "reset"])
+           tools=["pan", "wheel_zoom", "reset"])
 renderer = p.add_glyph(source, Geometry(geometry="geometry", fill_color="color", line_color="color",
                                       size=16, line_width=3, fill_alpha=0.55))
-p.add_layout(LabelSet(source=source, x="label_x", y="label_y", text="kind",
-                      text_align="center", text_font_size="10px", text_color="#444444"))
-p.add_tools(HoverTool(renderers=[renderer], tooltips=[("Geometry", "@kind"), ("Feature", "$index")]))
+p.text(source=source, x="label_x", y="label_y", text="kind",
+       text_align="center", text_font_size="10px", text_color="#444444", nonselection_text_alpha=1)
+p.add_tools(
+    TapTool(mode="replace", renderers=[renderer]),
+    HoverTool(renderers=[renderer], tooltips=[("Geometry", "@kind"), ("Feature", "$index")]),
+)
 p.axes.visible = False
 p.grids.visible = False
 

@@ -8,7 +8,7 @@
 
 from bokeh.io import show
 from bokeh.layouts import column, row
-from bokeh.models import Div, LabelSet
+from bokeh.models import Div
 from bokeh.models.util import generate_structure_plot
 from bokeh.plotting import figure
 
@@ -19,9 +19,6 @@ structure, properties = generate_structure_plot(plot).children
 structure.title.text = "Bokeh models in the example line plot"
 structure.width = 590
 structure.height = 450
-labels = structure.select_one({"type": LabelSet})
-labels.text_align = "center"
-labels.x_offset = 0
 properties.width = 300
 properties.height = 240
 
