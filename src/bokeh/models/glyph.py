@@ -93,7 +93,9 @@ class RadialGlyph(XYGlyph):
 
 @abstract
 class ConnectedGlyph(Glyph):
-    """ Base class of glyphs whose vertices form a single connected shape. """
+    ''' Base class of glyphs whose vertices form a single connected shape.
+
+    '''
 
 @abstract
 class LineGlyph(HasProps):

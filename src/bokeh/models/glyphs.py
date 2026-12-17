@@ -173,7 +173,9 @@ __all__ = (
 
 @abstract
 class BaseLine(ConnectedGlyph, LineGlyph, SupportsPathMarking, SupportsStrokeHitDilation):
-    """ Shared Line properties, independent of coordinate names. """
+    """ Shared Line properties, independent of coordinate names.
+
+    """
 
     line_props = Include(ScalarLineProps, help="""
     The {prop} values for the line.
@@ -181,7 +183,9 @@ class BaseLine(ConnectedGlyph, LineGlyph, SupportsPathMarking, SupportsStrokeHit
 
 @abstract
 class BasePatch(ConnectedGlyph, LineGlyph, FillGlyph, HatchGlyph):
-    """ Shared Patch properties, independent of coordinate names. """
+    """ Shared Patch properties, independent of coordinate names.
+
+    """
 
     line_props = Include(ScalarLineProps, help="""
     The {prop} values for the patch.
@@ -197,7 +201,9 @@ class BasePatch(ConnectedGlyph, LineGlyph, FillGlyph, HatchGlyph):
 
 @abstract
 class BaseMultiLine(Glyph, LineGlyph, SupportsPathMarking, SupportsStrokeHitDilation):
-    """ Shared MultiLine properties, independent of coordinate names. """
+    """ Shared MultiLine properties, independent of coordinate names.
+
+    """
 
     line_props = Include(LineProps, help="""
     The {prop} values for the lines.
@@ -205,7 +211,9 @@ class BaseMultiLine(Glyph, LineGlyph, SupportsPathMarking, SupportsStrokeHitDila
 
 @abstract
 class BaseTextGlyph(Glyph, TextGlyph):
-    """ Shared Text properties, independent of coordinate names. """
+    """ Shared Text properties, independent of coordinate names.
+
+    """
 
     text = StringSpec(default=field("text"), help="""
     The text values to render.
