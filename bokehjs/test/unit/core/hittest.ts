@@ -7,6 +7,37 @@ const {PI} = Math
 
 describe("hittest module", () => {
 
+  describe("check_2_segments_intersect", () => {
+    const intersect = hittest.check_2_segments_intersect
+
+    it("returns the fraction along each oriented segment", () => {
+      expect(intersect(0, 0, 4, 0, 2, -1, 2, 3)).to.be.equal({hit: true, x: 2, y: 0, t: 0.5, u: 0.25})
+      expect(intersect(2, 3, 2, -1, 0, 0, 4, 0)).to.be.equal({hit: true, x: 2, y: 0, t: 0.75, u: 0.5})
+    })
+
+    it("keeps endpoint and extrapolated intersections outside strict hits", () => {
+      expect(intersect(0, 0, 4, 0, 4, -1, 4, 1)).to.be.equal({hit: false, x: 4, y: 0, t: 1, u: 0.5})
+      expect(intersect(0, 0, 4, 0, 6, -1, 6, 1)).to.be.equal({hit: false, x: 6, y: 0, t: 1.5, u: 0.5})
+    })
+
+    it("recognizes a decimal endpoint on the other segment in either order", () => {
+      const first = intersect(0, 1, 0.3, 0.3, 0.1, 0.1, 0.9, 0.9)
+      const second = intersect(0.1, 0.1, 0.9, 0.9, 0, 1, 0.3, 0.3)
+      expect(first.t).to.be.equal(1)
+      expect(second.u).to.be.equal(1)
+      expect(first.hit).to.be.false
+      expect(second.hit).to.be.false
+    })
+
+    it("returns nulls without a unique intersection", () => {
+      const none = {hit: false, x: null, y: null, t: null, u: null} as const
+      expect(intersect(0, 0, 4, 0, 0, 1, 4, 1)).to.be.equal(none)
+      expect(intersect(0, 0, 4, 0, 2, 0, 6, 0)).to.be.equal(none)
+      expect(intersect(0.1, 0, 0.5, 0.4, 0.2, 0.1, 0.5, 0.4)).to.be.equal(none)
+      expect(intersect(0, 0, 0, 0, 0, 0, 1, 1)).to.be.equal(none)
+    })
+  })
+
   for (const [sx0, sy0, sx1, sy1] of [[0, 0, 10, 10], [10, 10, 0, 0]]) {
     const rect = {type: "rect", sx0, sy0, sx1, sy1} as const
     describe(`rectangle tests with corners (${sx0}, ${sy0}), (${sx1}, ${sy1})`, () => {

@@ -2,7 +2,7 @@
 
 .. bokeh-example-metadata::
     :apis: bokeh.models.MeshDataSource, bokeh.plotting.figure.geometry
-    :refs: :ref:`ug_basic_areas_meshes`
+    :refs: :ref:`ug_basic_data_mesh_source`
     :keywords: mesh, dataframe, connectivity, vertex IDs
 '''
 
@@ -14,8 +14,9 @@ from bokeh.transform import linear_cmap
 
 nodes = pd.DataFrame({
     "Node Index": [999, 307, 101, 409, 205],
-    "X": [1, 2, 0, 0, 2],
-    "Y": [1, 2, 0, 2, 0],
+    "X": [1.0, 2.0, 0.0, 0.0, 2.0],
+    "Y": [1.0, 2.0, 0.0, 2.0, 0.0],
+    "elevation": [32, 36, 25, 30, 28],
 })
 elements = pd.DataFrame({
     "Node Indices": [[101, 205, 999], [205, 307, 999], [307, 409, 999], [409, 101, 999]],

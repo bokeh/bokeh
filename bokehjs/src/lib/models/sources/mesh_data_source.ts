@@ -1,4 +1,5 @@
 import type {HasProps, HasPropsClass, ModelAttrs} from "core/has_props"
+import {check_2_segments_intersect} from "core/hittest"
 import type * as p from "core/properties"
 import type {Arrayable, Data} from "core/types"
 import {zip} from "core/util/array"
@@ -19,6 +20,7 @@ export namespace MeshDataSource {
 
   export type Columns = {[key: string]: Arrayable | undefined}
   export type VertexID = string | number
+  export type EdgeIntersection = {a: number, b: number, x: number, y: number, t: number, u: number}
   export type CellRecord = {[key: string]: unknown}
   export type CellWithAttrs = [Arrayable<VertexID>, CellRecord]
   export type Vertices = IndexedDataSource | Columns | Arrayable<Arrayable<number>> | NDArray
@@ -333,6 +335,66 @@ export class MeshDataSource extends IndexedDataSource {
     return this._resolved_indices
   }
 
+  private _connectivity(): number[][] {
+    const rows = this.get_index_field(this.connectivity_field, this.vertices)
+    if (rows == null) {
+      throw new Error(`unknown connectivity field '${this.connectivity_field}' in ${this.cells}`)
+    }
+    return rows as number[][]
+  }
+
+  /** A copy of the vertex row indices for each cell in the mesh. */
+  vertex_indices(): number[][]
+  /** A copy of one cell's vertex row indices in connectivity order. */
+  vertex_indices(cell: number): number[]
+  vertex_indices(cell?: number): number[][] | number[] {
+    const rows = this._connectivity()
+    if (cell == null) {
+      return rows.map((row) => row.slice())
+    }
+    if (!isInteger(cell) || cell < 0 || cell >= rows.length) {
+      throw new RangeError(`unknown mesh cell ${cell}`)
+    }
+    return rows[cell].slice()
+  }
+
+  /** Yield each undirected edge once, in the direction first encountered. */
+  *edges(): IterableIterator<[number, number]> {
+    const seen = new Set<string>()
+    for (const rows of this._connectivity()) {
+      for (let i = 0, n = rows.length; i < n; i++) {
+        const a = rows[i], b = rows[(i + 1) % n]
+        if (a == b) {
+          continue
+        }
+        const key = a < b ? `${a},${b}` : `${b},${a}`
+        if (!seen.has(key)) {
+          seen.add(key)
+          yield [a, b]
+        }
+      }
+    }
+  }
+
+  /**
+   * Intersect a finite segment in data coordinates with each unique mesh edge.
+   * Results include endpoints, ordered by fraction t along the query segment.
+   * The fraction u runs from vertex row a to b. At a shared vertex, each
+   * non-collinear incident edge gives a separate result.
+   */
+  edge_intersections(x0: number, y0: number, x1: number, y1: number): MeshDataSource.EdgeIntersection[] {
+    const xs = this.vertices.get<number>(this.x_field)
+    const ys = this.vertices.get<number>(this.y_field)
+    const results: MeshDataSource.EdgeIntersection[] = []
+    for (const [a, b] of this.edges()) {
+      const {x, y, t, u} = check_2_segments_intersect(x0, y0, x1, y1, xs[a], ys[a], xs[b], ys[b])
+      if (t != null && 0 <= t && t <= 1 && 0 <= u && u <= 1) {
+        results.push({a, b, x, y, t, u})
+      }
+    }
+    return results.sort((left, right) => left.t - right.t)
+  }
+
   private _vertex_rows(id_field: string): Map<MeshDataSource.VertexID, number> {
     const ids = this.vertices.get_field(id_field)
     if (ids == null) {
@@ -368,10 +430,7 @@ export class MeshDataSource extends IndexedDataSource {
       }
       return null
     }
-    const indices = this.get_index_field(this.connectivity_field, this.vertices)
-    if (indices == null) {
-      throw new Error(`unknown connectivity field '${this.connectivity_field}' in ${this.cells}`)
-    }
+    const indices = this._connectivity()
     // Resolved indices contain one sequence per cell, so gather returns one row per cell.
     const result = gather_values(values, indices) as unknown[][]
     this._coordinates[name] = result

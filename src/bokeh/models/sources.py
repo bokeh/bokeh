@@ -1998,7 +1998,10 @@ class MeshDataSource(IndexedDataSource):
     to vertex rows in the browser, including after child-source updates. With
     the default ``None``, connectivity uses positional row indices.
 
-    IDs are validated on construction and by Bokeh's document validation.
+    For two :class:`ColumnDataSource` children, Python validates ID references
+    on construction and during document validation. BokehJS resolves and
+    checks references for all indexed sources, including record-based ones.
+
     The server sends child-source changes in separate patches, including held
     updates. With the default ``invalid_references="error"`` policy, invalid
     intermediate references fail a render pass. For coordinated ID changes,
@@ -2010,6 +2013,11 @@ class MeshDataSource(IndexedDataSource):
     as well as virtual ``xs``, ``ys``, and (when present) ``zs`` fields. These
     are gathered through cell connectivity, which keeps shared coordinates
     compact in serialized documents while allowing glyphs to consume the mesh.
+
+    In JavaScript callbacks, use ``mesh.vertex_indices()`` to resolve cell
+    connectivity to vertex rows, ``mesh.edges()`` to iterate over unique edges,
+    and ``mesh.edge_intersections()`` to find where a segment crosses them.
+    See :ref:`ug_basic_data_mesh_queries` for a worked example.
     '''
 
     # explicit __init__ to support Init signatures
