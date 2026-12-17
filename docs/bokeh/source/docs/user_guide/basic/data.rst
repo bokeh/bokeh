@@ -653,6 +653,119 @@ Use these source update methods in JavaScript callbacks too. Editing an index
 array in place and then calling ``cells.change.emit()`` does not refresh the
 gathered values.
 
+.. _ug_basic_data_mesh_source:
+
+Mesh data sources
+-----------------
+
+Use :class:`~bokeh.models.MeshDataSource` when several cells share vertices.
+The ``vertices`` source stores coordinates and other vertex attributes.
+The ``cells`` source stores the list of vertices for each cell (its
+connectivity) and any per-cell attributes. Bokeh sends each vertex to the
+browser once, even when many cells share it.
+
+By default, cells reference vertices by zero-based row index. Supply vertices
+as coordinate pairs or triples and cells as sequences of integer indices.
+Use an integer dtype for NumPy indices in Python. BokehJS accepts integer-valued
+numbers. A flat sequence of indices defines one cell. Triangles, quadrilaterals,
+and larger polygons can share a mesh.
+
+For coordinate arrays, ``x_field``, ``y_field``, and ``z_field`` name the
+generated columns and must be distinct. For mappings and dataframes, they
+identify existing columns. Use ``connectivity_field`` to name the cell column
+containing vertex references.
+
+To :ref:`draw the mesh <ug_basic_areas_meshes>`, use ``p.geometry(source=mesh)``.
+BokehJS builds the virtual ``geometry`` field from the shared coordinates
+and connectivity. The mesh also reserves ``xs``, ``ys``, and ``zs`` for virtual
+fields. The ``zs`` field is available when the vertices have a z column.
+Read cell columns with reserved names through ``mesh.cells``. Selections
+refer to cell rows and share the ``cells`` source's selection by default.
+
+Using node IDs
+~~~~~~~~~~~~~~
+
+Pass any dataframe supported by |ColumnDataSource| to either child source.
+If your cells refer to node IDs, set ``vertex_id_field`` to the column of
+unique IDs in the vertex table. IDs can be strings or JavaScript-safe
+integers. Reordering the vertex rows leaves the connectivity unchanged.
+
+.. bokeh-plot:: __REPO__/examples/topics/mesh/dataframe_mesh.py
+    :source-position: above
+
+To :ref:`gather vertex values <ug_basic_data_gather>` for each cell in this
+example, use ``gather(mesh.vertices, "elevation", indices=mesh.connectivity_field)``
+with ``source=mesh``. The mesh resolves IDs only when the target of
+``gather()`` is its own vertex source.
+
+Updating a mesh
+~~~~~~~~~~~~~~~
+
+Patch, stream, or replace data on the child sources. In the dataframe example,
+``mesh.vertices.patch({"X": [(0, 1.25)]})`` moves node 999 and repaints
+all four cells. When streaming vertices with ``rollover``, use stable IDs
+to keep cells attached to surviving vertices as their row positions change.
+
+The server sends child-source changes in separate patches, including held
+updates. With the default ``invalid_references="error"`` policy, invalid
+intermediate references fail a render pass. For coordinated ID changes, add
+new vertices first, update cell references, then remove old vertices. See
+:bokeh-tree:`examples/server/app/mesh_updates.py` for a server example.
+
+For independently arriving updates, set ``invalid_references="omit"`` to
+leave cells with unresolved IDs or out-of-bounds indices empty. If vertex
+columns temporarily differ in length, only rows present in all columns are
+available. Cell row indices, attributes, selection and raw connectivity remain
+intact. Cells render again when their references become valid. Duplicate IDs
+and malformed reference types are errors under either policy.
+
+.. _ug_basic_data_mesh_queries:
+
+Query a mesh in JavaScript
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Pass the mesh to a :ref:`CustomJS callback <ug_interaction_js_callbacks_customjs>`
+with ``args=dict(mesh=mesh)``. The following BokehJS methods work on the
+whole mesh, including cells hidden by a renderer's filter.
+
+* ``mesh.vertex_indices(i)`` returns the vertex row indices of cell ``i`` in
+  connectivity order. Leave out ``i`` to get one array per cell. An omitted
+  cell has an empty array. Editing these arrays leaves the mesh unchanged.
+* ``mesh.edges()`` yields each distinct edge once as a pair of vertex row
+  indices ``[a, b]``. It closes each polygon and keeps the direction in
+  which it first encounters a shared edge. Use ``[...mesh.edges()]`` to
+  collect the pairs in an array.
+* ``mesh.edge_intersections(x0, y0, x1, y1)`` returns crossings in order
+  from the start to the end of a line segment in data coordinates.
+  Each result gives the vertex row indices ``a`` and ``b``, the crossing
+  coordinates ``x`` and ``y``, the fraction ``t`` along the segment and the
+  fraction ``u`` along the edge from ``a`` to ``b``.
+
+The first cell in the dataframe example references node IDs
+``[101, 205, 999]``. Calling ``mesh.vertex_indices(0)`` returns ``[2, 4, 0]``,
+which you can use to read any vertex field.
+
+To sample ``elevation`` along a horizontal section from x = 0 to x = 2,
+use ``u`` to interpolate between the two endpoint values. Add this callback
+before ``show(p)`` in the dataframe example, then tap the plot to print the
+samples to the browser console.
+
+.. code-block:: python
+
+    from bokeh.models import CustomJS
+
+    p.js_on_event("tap", CustomJS(args=dict(mesh=mesh), code="""
+        const z = mesh.vertices.get("elevation")
+        const y = cb_obj.y
+        for (const {a, b, x, u} of mesh.edge_intersections(0, y, 2, y)) {
+            console.log(x, (1-u)*z[a] + u*z[b])
+        }
+    """))
+
+``edge_intersections()`` scans all distinct edges. It includes endpoint
+touches, so a section through a vertex can return several crossings at
+that point. Collinear edges and zero-length segments give no crossings.
+
 .. _ug_basic_data_linked_selection:
 
 Linked selection

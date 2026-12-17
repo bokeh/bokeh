@@ -15,6 +15,85 @@ import {RecordDataSource} from "@bokehjs/models/sources/record_data_source"
 import {MeshDataSource} from "@bokehjs/models/sources/mesh_data_source"
 
 describe("MeshDataSource", () => {
+  it("keeps edits to returned vertex indices separate from cached connectivity", () => {
+    const mesh = MeshDataSource.create({vertices: [[0, 0], [2, 0], [1, 1]], cells: [[2, 0, 1]]})
+    mesh.vertex_indices(0).reverse()
+    const rows = mesh.vertex_indices()
+    expect(rows).to.be.equal([[2, 0, 1]])
+    rows[0][0] = 1
+    rows.pop()
+    expect(mesh.vertex_indices(0)).to.be.equal([2, 0, 1])
+    expect(mesh.get("xs")).to.be.equal([[1, 0, 2]])
+  })
+
+  it("distinguishes omitted and empty cells from invalid cell indices", () => {
+    const mesh = MeshDataSource.create({
+      vertices: [[0, 0], [1, 0]], cells: [[0, 2], [], [1, 0]], invalid_references: "omit",
+    })
+    expect(mesh.vertex_indices()).to.be.equal([[], [], [1, 0]])
+    expect(mesh.vertex_indices(0)).to.be.equal([])
+    for (const i of [-1, 0.5, 3]) {
+      expect(() => mesh.vertex_indices(i)).to.throw(RangeError, "unknown mesh cell")
+    }
+    mesh.invalid_references = "error"
+    expect(() => mesh.vertex_indices()).to.throw(Error, "out of bounds")
+  })
+
+  it("closes polygon edges, skipping repeated vertices and reversed duplicates", () => {
+    const mesh = MeshDataSource.create({
+      vertices: [[0, 0], [1, 0], [1, 1], [0, 1], [2, 0]],
+      cells: [[0, 1, 1, 2, 3, 0], [2, 1, 4], [], [0]],
+    })
+    expect([...mesh.edges()]).to.be.equal([[0, 1], [1, 2], [2, 3], [3, 0], [1, 4], [4, 2]])
+  })
+
+  describe("edge_intersections", () => {
+    it("resolves IDs and orders unique crossings along the segment", () => {
+      const mesh = MeshDataSource.create({
+        vertices: {id: [30, 10, 40, 20], X: [9, 1, 11, 5], Y: [3, 1, 7, 7]},
+        cells: {nodes: [[10, 20, 30], [20, 40, 30]]},
+        x_field: "X", y_field: "Y", vertex_id_field: "id", connectivity_field: "nodes",
+      })
+      const hits = mesh.edge_intersections(0.5, 4.625, 11.5, 7.375)
+      expect(hits.map(({x}) => x)).to.be.similar([4, 6, 10])
+      expect(hits[1]).to.be.equal({a: 3, b: 0, x: 6, y: 6, t: 0.5, u: 0.25})
+      expect(mesh.edge_intersections(11.5, 7.375, 0.5, 4.625).map(({x}) => x)).to.be.similar([10, 6, 4])
+    })
+
+    it("includes touches on each incident edge and skips collinear or degenerate segments", () => {
+      const mesh = MeshDataSource.create({vertices: [[0, 0], [1, 0], [0, 1]], cells: [[0, 1, 2]]})
+      expect(mesh.edge_intersections(-1, -1, 0, 0).map(({a, b}) => [a, b])).to.be.equal([[0, 1], [2, 0]])
+      expect(mesh.edge_intersections(0.1, 0, 0.9, 0)).to.be.equal([])
+      expect(mesh.edge_intersections(0, 0, 0, 0)).to.be.equal([])
+      expect(mesh.edge_intersections(-2, 0.5, -1, 0.5)).to.be.equal([])
+      expect(mesh.edge_intersections(-1, 2, 1, 2)).to.be.equal([])
+    })
+
+    it("keeps both incident edges when the section ends at a decimal vertex", () => {
+      const mesh = MeshDataSource.create({vertices: [[0, 1], [0.9, 0.3], [1, 1]], cells: [[0, 1, 2]]})
+      const hits = mesh.edge_intersections(0.1, 0.1, 0.9, 0.3)
+      expect(hits.map(({a, b, t, u}) => [a, b, t, u])).to.be.equal([[0, 1, 1, 1], [1, 2, 1, 0]])
+      expect(mesh.edge_intersections(0.1, 0.1, 0.9, 0.3 - Number.EPSILON)).to.be.equal([])
+    })
+
+    it("keeps a crossing near a vertex inside an oblique section in either edge direction", () => {
+      const vertices = [[0, 1], [1, 0.3], [1, 0]]
+      for (const cell of [[0, 1, 2], [2, 1, 0]]) {
+        const mesh = MeshDataSource.create({vertices, cells: [cell]})
+        const hits = mesh.edge_intersections(0, 0, 3, 0.9)
+        expect(hits.map(({x}) => x)).to.be.similar([1/1.3, 1])
+      }
+    })
+
+    it("preserves coincident edges with separate vertices and follows edits", () => {
+      const vertices = ColumnDataSource.create({data: {x: [0, 2, 0, 2], y: [0, 0, 0, 0]}})
+      const mesh = MeshDataSource.create({vertices, cells: [[0, 1], [2, 3], [0, 4]], invalid_references: "omit"})
+      expect(mesh.edge_intersections(1, -1, 1, 1).length).to.be.equal(2)
+      vertices.patch({x: [[3, 0]]})
+      expect(mesh.edge_intersections(1, -1, 1, 1).length).to.be.equal(1)
+    })
+  })
+
   for (const field of ["__proto__", "constructor", "toString"]) {
     it(`preserves '${field}' as a coordinate and connectivity field`, () => {
       const inputs: MeshDataSource.Cells[] = [
@@ -70,6 +149,7 @@ describe("MeshDataSource", () => {
       })
       expect(source.get("nodes")).to.be.equal([[ids[2], ids[0], ids[1]]])
       expect(source.get_index_field("nodes", source.vertices)).to.be.equal([[2, 0, 1]])
+      expect(source.vertex_indices(0)).to.be.equal([2, 0, 1])
       expect(source.get("xs")).to.be.equal([[1, 0, 2]])
       expect(source.get("geometry")).to.be.equal([{type: "Polygon", coordinates: [[[1, 1], [0, 0], [2, 0]]]}])
       expect(source.get_record(0).nodes).to.be.equal([ids[2], ids[0], ids[1]])
@@ -117,6 +197,7 @@ describe("MeshDataSource", () => {
         cells: {vertices: connectivity}, vertex_id_field: by_id ? "id" : null,
       })
       expect(source.get("xs")).to.be.equal([[0, 1, 2], [0, 2]])
+      expect(source.vertex_indices()).to.be.equal([[0, 1, 2], [0, 2]])
       expect(source.cells.get("vertices") === connectivity).to.be.true
       expect(get_value("@", "vertices", source, 1, {})).to.be.equal(rows[1])
     })
@@ -181,11 +262,14 @@ describe("MeshDataSource", () => {
     const copy = Document.from_json(document.to_json())
     const copy_mesh = copy.get_model_by_id(mesh.id) as MeshDataSource
     expect(copy_mesh.vertex_id_field).to.be.equal("id")
+    expect(copy_mesh.vertex_indices(0)).to.be.equal([0, 1, 2])
     expect(copy_mesh.get("xs")).to.be.equal([[0, 2, 1]])
     document.on_change((event) => copy.apply_json_patch(document.create_json_patch([event])))
     const vertices = mesh.vertices as ColumnDataSource
     vertices.data = {id: [30, 20, 10], x: [3, 2, 1], y: [1, 0, 0]}
     expect(copy_mesh.get("vertices")).to.be.equal([[10, 20, 30]])
+    expect(copy_mesh.vertex_indices(0)).to.be.equal([2, 1, 0])
+    expect([...copy_mesh.edges()]).to.be.equal([[2, 1], [1, 0], [0, 2]])
     expect(copy_mesh.get("xs")).to.be.equal([[1, 2, 3]])
   })
 
@@ -218,13 +302,22 @@ describe("MeshDataSource", () => {
     let changes = 0
     source.data_changed.connect(() => changes++)
     expect(source.get("xs")).to.be.equal([[3, 1]])
+    expect(source.vertex_indices(0)).to.be.equal([1, 0])
+    expect(source.edge_intersections(2, 0, 2, 6)).to.be.equal([{a: 1, b: 0, x: 2, y: 3, t: 0.5, u: 0.5}])
     expect(source.get_record(0).value).to.be.equal(7)
     vertices.records = [{id: "b", x: 30, y: 40}, {id: "a", x: 10, y: 20}]
     expect(source.get("xs")).to.be.equal([[30, 10]])
+    expect([...source.edges()]).to.be.equal([[0, 1]])
     expect(changes).to.be.equal(1)
     cells.records = [{vertices: ["a"], value: 9}]
     expect(source.get("xs")).to.be.equal([[10]])
+    expect([...source.edges()]).to.be.equal([])
     expect(changes).to.be.equal(2)
+    cells.records = [{vertices: ["a", "c"]}]
+    expect(() => source.vertex_indices()).to.throw(Error, "unknown mesh vertex ID 'c' in cell 0")
+    source.invalid_references = "omit"
+    expect(source.vertex_indices()).to.be.equal([[]])
+    expect(source.edge_intersections(20, 0, 20, 60)).to.be.equal([])
   })
 
   it("rejects shaped connectivity inside a cell record", () => {

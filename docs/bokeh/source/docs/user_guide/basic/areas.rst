@@ -218,6 +218,23 @@ and no geometry argument. On a ``GeometryDataSource``, the field name is
 With no arguments, ``p.geometry()`` creates a ``ColumnDataSource`` with an
 empty ``geometry`` column that you can populate later.
 
+.. _ug_basic_areas_meshes:
+
+Meshes with shared vertices
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Use |geometry| with a :class:`~bokeh.models.MeshDataSource` to draw cells
+that share vertices. Each cell supplies one polygon and can have its own
+fill color. To draw the vertices as well, add
+``p.scatter("x", "y", source=mesh.vertices)`` before ``show(p)``.
+
+.. bokeh-plot:: __REPO__/examples/topics/mesh/mesh.py
+    :source-position: above
+
+The :ref:`finite-element example <example_finite_element_mesh_topics/mesh>`
+colors a plate around a cutout by cell stress. See :ref:`ug_basic_data_mesh_source`
+for how to load, update, and query a mesh.
+
 Mixed geometry features
 ~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -334,70 +351,3 @@ ellipse shapes.
 .. |varea_stack|       replace:: :func:`~bokeh.plotting.figure.varea_stack`
 .. |vbar|              replace:: :func:`~bokeh.plotting.figure.vbar`
 .. |vstrip|            replace:: :func:`~bokeh.plotting.figure.vstrip`
-
-.. _ug_basic_areas_meshes:
-
-Meshes with shared vertices
----------------------------
-
-Use :class:`~bokeh.models.MeshDataSource` when adjacent cells share vertices.
-The source stores coordinates once in ``vertices`` and connectivity with
-per-cell attributes in ``cells``. Use :meth:`~bokeh.plotting.figure.geometry`
-to render the source's virtual ``geometry`` field as cell polygons. Standalone HTML and server documents
-serialize the shared coordinates and connectivity without expanding them into
-repeated polygon coordinates.
-
-.. bokeh-plot:: __REPO__/examples/topics/mesh/mesh.py
-    :source-position: above
-
-The mesh reserves ``geometry``, ``xs``, ``ys`` and ``zs`` for virtual fields.
-The virtual ``zs`` field is available when the vertex source has a z column.
-Read cell columns with reserved names through ``mesh.cells``.
-
-Supply vertices as pairs or triples of numbers. For array inputs,
-``x_field``, ``y_field``, and ``z_field`` name the generated columns and must
-be distinct. For mappings and dataframes, they identify existing columns.
-
-Cells can be triangles, quadrilaterals, or a mixture of polygon sizes. For
-positional connectivity, use integer indices in Python, including an integer
-dtype for NumPy arrays. BokehJS accepts integer-valued numbers.
-A flat sequence defines one cell. Mapping inputs retain per-cell
-fields for colors, hover, and filters. Selections refer to cell rows and share
-the ``cells`` source's selection by default. Render nodes separately with
-``p.scatter("x", "y", source=mesh.vertices)``.
-
-To reference stable node IDs instead of row positions, set
-``vertex_id_field``. IDs may be strings or JavaScript-safe integers. The raw
-connectivity stays unchanged when vertex rows are reordered. Dataframes
-supported by ``ColumnDataSource`` can be passed directly to either child.
-Use ``connectivity_field`` to name the cell column containing vertex references.
-Streaming vertices with ``rollover`` shifts row positions as old rows drop
-out. Use stable IDs to keep cells attached to the same surviving vertices.
-
-.. bokeh-plot:: __REPO__/examples/topics/mesh/dataframe_mesh.py
-    :source-position: above
-
-Patch, stream, or replace data on the child sources to update a mesh. For
-example, ``mesh.vertices.patch({"x": [(4, 1.25)]})`` moves one shared vertex
-and repaints every dependent cell on Canvas, WebGL, and SVG. The server sends
-child-source changes in separate patches, including held updates. With the
-default ``"error"`` policy, invalid intermediate references fail a render pass.
-For coordinated ID changes, add new vertices first, update cell references,
-then remove old vertices. See ``examples/server/app/mesh_updates.py``.
-
-The ordinary field and expression API also works. For example, use
-``gather(mesh.vertices, "temperature", indices="vertices")`` to access nodal
-values from cell connectivity. The mesh resolves IDs only when the gather
-target is its own vertex source.
-
-For independently arriving updates, set ``invalid_references="omit"`` on the
-mesh to leave cells with unresolved IDs or out-of-bounds positional references
-empty. If vertex columns temporarily differ in length, only rows present in
-all columns are available, even when connectivity uses IDs.
-Cell row indices, attributes, selection and raw connectivity remain
-intact. Cells render again when their references become valid. The default
-``"error"`` policy reports invalid references. Duplicate IDs and malformed
-reference types are errors under either policy.
-
-The finite-element example at ``examples/topics/mesh/finite_element_mesh.py``
-colors a plate around a cutout using per-cell stress values.
