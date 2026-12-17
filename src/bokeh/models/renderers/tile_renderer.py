@@ -23,7 +23,7 @@ log = logging.getLogger(__name__)
 
 from ...core.property.instance import Instance, InstanceDefault
 from ...core.property.override import Override
-from ...core.property.primitive import Bool, Float
+from ...core.property.primitive import Bool, Number
 from ..tiles import TileSource, WMTSTileSource
 from .renderer import Renderer
 
@@ -48,7 +48,7 @@ class TileRenderer(Renderer):
     Local data source to use when rendering glyphs on the plot.
     """)
 
-    alpha = Float(1.0, help="""
+    alpha = Number(1.0, help="""
     tile opacity 0.0 - 1.0
     """)
 

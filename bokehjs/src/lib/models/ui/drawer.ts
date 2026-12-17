@@ -7,7 +7,7 @@ import type {PanEvent} from "core/ui_gestures"
 import {UIGestures} from "core/ui_gestures"
 import {DragSession} from "core/drag_session"
 import type * as p from "core/properties"
-import {Or, Float, CSSLength} from "core/kinds"
+import {Or, Number, CSSLength} from "core/kinds"
 import type {Infer} from "core/kinds"
 import {isNumber} from "core/util/types"
 import * as drawers_css from "styles/drawers.css"
@@ -15,7 +15,7 @@ import * as icons_css from "styles/icons.css"
 
 const {max} = Math
 
-const CSSSize = Or(Float, CSSLength)
+const CSSSize = Or(Number, CSSLength)
 type CSSSize = Infer<typeof CSSSize>
 
 export class DrawerView extends PaneView {

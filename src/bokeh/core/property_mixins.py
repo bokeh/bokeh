@@ -97,7 +97,7 @@ from .property.enum import Enum
 from .property.instance import Instance
 from .property.nullable import Nullable
 from .property.numeric import Size
-from .property.primitive import Float, Int, String
+from .property.primitive import Int, Number, String
 from .property.vectorization import value
 from .property.visual import DashPattern, FontSize
 
@@ -320,7 +320,7 @@ class ScalarLineProps(HasProps):
 
     line_color = Nullable(Color, default="black", help=_color_help % "stroke paths")
     line_alpha = Alpha(help=_alpha_help % "stroke paths")
-    line_width = Float(default=1, help=_line_width_help)
+    line_width = Number(default=1, help=_line_width_help)
     line_join = Enum(LineJoin, default="bevel", help=_line_join_help)
     line_cap = Enum(LineCap, default="butt", help=_line_cap_help)
     line_dash = DashPattern(default="solid", help="""How should the line be dashed.""")
@@ -352,14 +352,14 @@ class ScalarTextProps(HasProps):
 
     text_color = Nullable(Color, default="#444444", help=_color_help % "fill text")
     text_outline_color = Nullable(Color, default=None, help=_color_help % "outline text")
-    text_outline_width = Float(default=1, help=_line_width_help)
+    text_outline_width = Number(default=1, help=_line_width_help)
     text_alpha = Alpha(help=_alpha_help % "fill text")
     text_font = String(default="helvetica", help=_text_font_help)
     text_font_size = FontSize("16px") # XXX not great XXX why?
     text_font_style = Enum(FontStyle, default="normal", help=_text_font_style_help)
     text_align = Enum(TextAlign, default="left", help=_text_align_help)
     text_baseline = Enum(TextBaseline, default="bottom", help=_text_baseline_help)
-    text_line_height = Float(default=1.2, help=_text_line_height_help)
+    text_line_height = Number(default=1.2, help=_text_line_height_help)
 
 #-----------------------------------------------------------------------------
 # Dev API

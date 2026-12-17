@@ -203,11 +203,11 @@ export class PolarMapping extends PlotMapping {
   }
 
   static {
-    this.define<PolarMapping.Props>(({Float, NonNegative, Or}) => ({
+    this.define<PolarMapping.Props>(({NonNegative, Number, Or}) => ({
       angle_units: [AngleUnits, "deg"],
-      zero_angle: [Or(CardinalDirection, Float), "east"],
+      zero_angle: [Or(CardinalDirection, Number), "east"],
       direction: [Direction, "anticlock"],
-      padding: [NonNegative(Float), 40],
+      padding: [NonNegative(Number), 40],
     }))
   }
 

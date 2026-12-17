@@ -11,9 +11,16 @@ New features
 * Added ``Model.user_data`` to attach an optional user-defined
   :class:`~bokeh.model.DataModel` to any model and include it in the model's
   document. This also works for plots displayed with ``show(plot)``.
-* Added :class:`~bokeh.models.Geometry` for point, line, polygon and mixed
-  collection features with one styling and selection row per feature.
-  Use it with ``add_glyph()`` and an explicit geometry field.
+* Added :class:`~bokeh.models.Geometry` and
+  :func:`~bokeh.plotting.figure.geometry` for point, line, polygon and mixed
+  collection features. Multipart geometries share one styling and selection
+  row, while members of a literal ``GeometryCollection`` are separate rows.
+  Use ``add_glyph()`` with an explicit geometry field or ``figure.geometry()``
+  with a field or literal geometry.
+* Added ``hit_dilation`` to supported stroked glyphs, including ``Arc``, for
+  expanding point hits by a screen-pixel radius. The default is ``3`` for
+  stroked glyphs and ``0`` for markers and circles. Rendering and region
+  selection are unchanged.
 * Added explicit immediate delivery and configurable throttling, debouncing,
   and committed-only delivery to ``Model.on_change()`` and
   ``Model.js_on_change()`` callbacks.
@@ -133,6 +140,20 @@ New features
 
 * Added ``figure.quiver()`` for plotting vector fields from positions and
   vector components (:bokeh-issue:`15522`).
+* Added support for light and dark color schemes, configured with
+  ``Document.config.color_scheme`` (``"system"``, ``"light"`` or ``"dark"``),
+  and a ``LightDark`` widget to change it. The widget displays and updates the
+  document's color scheme, so all ``LightDark`` widgets of a document stay in
+  sync. Its ``control`` property selects the UI:
+
+  * ``"button_group"`` (the default), a button per color scheme,
+  * ``"switch"``, a switch with three positions,
+  * ``"toggle"``, a single button showing the current color scheme,
+  * ``"dropdown"``, a list of color schemes.
+
+  Icons and labels of color schemes are configured with ``light_icon``,
+  ``dark_icon``, ``system_icon``, ``light_label``, ``dark_label`` and
+  ``system_label``, and shown with ``show_icons`` and ``show_labels``.
 
 * Added ``PolarPlot`` and ``polar_figure`` for native polar plotting with
   plot-owned radial and angular ranges, ``PolarMapping`` configuration, polar
@@ -296,6 +317,34 @@ Removals
 
 API changes
 -----------
+
+* ``Marker.hit_dilation`` and ``Circle.hit_dilation`` now add a screen-pixel
+  radius to point hits instead of multiplying the glyph radius. Their default
+  is ``0``.
+* Point hits on supported stroked glyphs now extend ``3`` screen pixels beyond
+  the stroke by default. Previously, thin strokes used a minimum point-hit
+  radius of ``2`` pixels. Existing hover and tap targets may therefore grow.
+* Contour lines, filled contours, and Cartopy polygon helpers now render with
+  :class:`~bokeh.models.Geometry`. Existing ``MultiPolygons``, ``Patch`` and
+  ``Patches`` APIs remain available. When opting into ``figure.geometry()``,
+  supply paired-coordinate geometries or a geometry field on an indexed source.
+  Box and lasso selection consider every finite vertex, including interior
+  rings and disconnected parts. This differs from ``MultiPolygons``, whose
+  selection checks exterior rings. Greedy selection requires any vertex inside
+  the region. Non-greedy selection requires every vertex inside. Contour line
+  and filled sources use a ``geometry`` column in place of ``xs`` and ``ys``.
+  The line glyph is ``Geometry(geometry_types=["line"])``. Contour labels and
+  ``ContourRenderer.set_data`` require ``Geometry`` glyphs bound to the
+  ``geometry`` field.
+  Line features, including contour lines, support ``add_path_marking()``,
+  ``add_arrowheads()``, ``add_labels()`` and ``add_axis_labels()`` on the glyph
+  renderer. Use ``ContourRenderer.add_labels()`` for automatic contour labels
+  and inline gaps.
+* Added ``Number`` properties in Python and BokehJS for finite real values.
+  Existing model settings that require finite values now use ``Number``.
+  ``Float`` continues to accept ``NaN`` and infinities for data specs,
+  coordinate and range sentinels, and unbounded limits
+  (:bokeh-issue:`16018`).
 
 * Selection indices now use ascending order with duplicates removed. This
   applies to ``indices``, ``line_indices``, and the index lists in
@@ -562,3 +611,6 @@ Bug fixes
 * Fixed plots getting stuck or breaking after extreme zooming in or out (:bokeh-pull:`15938`).
 * Fixed outlined text with a transparent or ``None`` fill being skipped in
   ``Text`` visibility checks and rendering (:bokeh-issue:`16025`, :bokeh-pull:`16027`).
+* Fixed the WebGL backend drawing the outline of ``Rect`` glyphs with zero width
+  or zero height as a line. Such rects are now skipped, as on the canvas and SVG
+  backends (:bokeh-issue:`15990`).

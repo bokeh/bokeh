@@ -1468,7 +1468,7 @@ export abstract class Axis extends GuideRenderer {
       ["hover_background_",             mixins.Hatch],
     ])
 
-    this.define<Axis.Props>(({Any, Auto, Enum, Float, Int, Nullable, Or, Ref, Str, Tuple}) => ({
+    this.define<Axis.Props>(({Any, Auto, Enum, Int, Nullable, Number, Or, Ref, Str, Tuple}) => ({
       dimension:                [ Or(Enum(0, 1), Auto), "auto" ],
       face:                     [ Or(Face, Auto), "auto" ],
       bounds:                   [ Or(Tuple(Float, Float), Auto), "auto" ],
@@ -1477,11 +1477,11 @@ export abstract class Axis extends GuideRenderer {
       axis_label:               [ Nullable(Or(Str, Ref(BaseText))), null],
       axis_label_standoff:      [ Int, 5 ],
       axis_label_standoff_mode: [ AxisLabelStandoffMode, "tick_labels"],
-      axis_label_orientation:   [ Or(LabelOrientation, Float), "parallel" ],
+      axis_label_orientation:   [ Or(LabelOrientation, Number), "parallel" ],
       axis_label_align:         [ Align, "center" ],
       axis_label_correction_policy: [ Or(CorrectionPolicy, Auto), "auto"],
       major_label_standoff:     [ Int, 5 ],
-      major_label_orientation:  [ Or(LabelOrientation, Float), "horizontal" ],
+      major_label_orientation:  [ Or(LabelOrientation, Number), "horizontal" ],
       major_label_overrides:    [ LabelOverrides, new Map() ],
       major_label_policy:       [ Ref(LabelingPolicy), () => AllLabels.create() ],
       major_tick_in:            [ Float, 2 ],

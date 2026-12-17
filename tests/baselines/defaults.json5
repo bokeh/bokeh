@@ -159,7 +159,7 @@
       name: "Notifications",
       attributes: {},
     },
-    color_scheme: "auto",
+    color_scheme: "system",
   },
   DataModel: {
     __extends__: "Model",
@@ -3134,11 +3134,21 @@
   },
   HatchGlyph: {},
   LineGlyph: {},
+  RThetaGlyph: {
+    __extends__: "Glyph",
+  },
   RadialGlyph: {
     __extends__: "XYGlyph",
   },
+  SupportsHitDilation: {
+    hit_dilation: 0,
+  },
   SupportsPathMarking: {
     path_markings: [],
+  },
+  SupportsStrokeHitDilation: {
+    __extends__: "SupportsHitDilation",
+    hit_dilation: 3,
   },
   TextGlyph: {},
   XYGlyph: {
@@ -3324,6 +3334,7 @@
       "XYGlyph",
       "LineGlyph",
       "SupportsPathMarking",
+      "SupportsStrokeHitDilation",
     ],
     x: {
       type: "field",
@@ -3375,11 +3386,95 @@
       value: 0,
     },
   },
+  BaseScatter: {
+    __extends__: [
+      "Glyph",
+      "LineGlyph",
+      "FillGlyph",
+      "HatchGlyph",
+      "SupportsHitDilation",
+    ],
+    size: {
+      type: "value",
+      value: 4,
+    },
+    angle: {
+      type: "value",
+      value: 0.0,
+    },
+    line_color: {
+      type: "value",
+      value: "black",
+    },
+    line_alpha: {
+      type: "value",
+      value: 1.0,
+    },
+    line_width: {
+      type: "value",
+      value: 1,
+    },
+    line_join: {
+      type: "value",
+      value: "bevel",
+    },
+    line_cap: {
+      type: "value",
+      value: "butt",
+    },
+    line_dash: {
+      type: "value",
+      value: "solid",
+    },
+    line_dash_offset: {
+      type: "value",
+      value: 0,
+    },
+    fill_color: {
+      type: "value",
+      value: "gray",
+    },
+    fill_alpha: {
+      type: "value",
+      value: 1.0,
+    },
+    hatch_color: {
+      type: "value",
+      value: "black",
+    },
+    hatch_alpha: {
+      type: "value",
+      value: 1.0,
+    },
+    hatch_scale: {
+      type: "value",
+      value: 12.0,
+    },
+    hatch_pattern: {
+      type: "value",
+      value: null,
+    },
+    hatch_weight: {
+      type: "value",
+      value: 1.0,
+    },
+    hatch_extra: {
+      type: "map",
+    },
+    marker: {
+      type: "value",
+      value: "circle",
+    },
+    defs: {
+      type: "map",
+    },
+  },
   Bezier: {
     __extends__: [
       "Glyph",
       "LineGlyph",
       "SupportsPathMarking",
+      "SupportsStrokeHitDilation",
     ],
     x0: {
       type: "field",
@@ -3526,6 +3621,7 @@
       "LineGlyph",
       "FillGlyph",
       "HatchGlyph",
+      "SupportsHitDilation",
     ],
     x: {
       type: "field",
@@ -3540,7 +3636,6 @@
       name: "unset",
     },
     radius_dimension: "x",
-    hit_dilation: 1.0,
     line_color: {
       type: "value",
       value: "black",
@@ -3694,6 +3789,7 @@
       "LineGlyph",
       "FillGlyph",
       "HatchGlyph",
+      "SupportsPathMarking",
     ],
     geometry: {
       type: "value",
@@ -3920,6 +4016,7 @@
     __extends__: [
       "Glyph",
       "LineGlyph",
+      "SupportsStrokeHitDilation",
     ],
     y: {
       type: "field",
@@ -4228,6 +4325,7 @@
       "ConnectedXYGlyph",
       "LineGlyph",
       "SupportsPathMarking",
+      "SupportsStrokeHitDilation",
     ],
     x: {
       type: "field",
@@ -4247,10 +4345,8 @@
   },
   Marker: {
     __extends__: [
+      "BaseScatter",
       "XYGlyph",
-      "LineGlyph",
-      "FillGlyph",
-      "HatchGlyph",
     ],
     x: {
       type: "field",
@@ -4259,74 +4355,6 @@
     y: {
       type: "field",
       field: "y",
-    },
-    hit_dilation: 1.0,
-    size: {
-      type: "value",
-      value: 4,
-    },
-    angle: {
-      type: "value",
-      value: 0.0,
-    },
-    line_color: {
-      type: "value",
-      value: "black",
-    },
-    line_alpha: {
-      type: "value",
-      value: 1.0,
-    },
-    line_width: {
-      type: "value",
-      value: 1,
-    },
-    line_join: {
-      type: "value",
-      value: "bevel",
-    },
-    line_cap: {
-      type: "value",
-      value: "butt",
-    },
-    line_dash: {
-      type: "value",
-      value: "solid",
-    },
-    line_dash_offset: {
-      type: "value",
-      value: 0,
-    },
-    fill_color: {
-      type: "value",
-      value: "gray",
-    },
-    fill_alpha: {
-      type: "value",
-      value: 1.0,
-    },
-    hatch_color: {
-      type: "value",
-      value: "black",
-    },
-    hatch_alpha: {
-      type: "value",
-      value: 1.0,
-    },
-    hatch_scale: {
-      type: "value",
-      value: 12.0,
-    },
-    hatch_pattern: {
-      type: "value",
-      value: null,
-    },
-    hatch_weight: {
-      type: "value",
-      value: 1.0,
-    },
-    hatch_extra: {
-      type: "map",
     },
   },
   MathMLGlyph: {
@@ -4340,6 +4368,7 @@
       "Glyph",
       "LineGlyph",
       "SupportsPathMarking",
+      "SupportsStrokeHitDilation",
     ],
     xs: {
       type: "field",
@@ -4644,6 +4673,23 @@
       type: "map",
     },
   },
+  PolarMarker: {
+    __extends__: [
+      "BaseScatter",
+      "RThetaGlyph",
+    ],
+    radius: {
+      type: "field",
+      field: "radius",
+    },
+    theta: {
+      type: "field",
+      field: "theta",
+    },
+  },
+  PolarScatter: {
+    __extends__: "PolarMarker",
+  },
   Quad: {
     __extends__: "LRTBGlyph",
     left: {
@@ -4921,19 +4967,13 @@
   },
   Scatter: {
     __extends__: "Marker",
-    marker: {
-      type: "value",
-      value: "circle",
-    },
-    defs: {
-      type: "map",
-    },
   },
   Segment: {
     __extends__: [
       "Glyph",
       "LineGlyph",
       "SupportsPathMarking",
+      "SupportsStrokeHitDilation",
     ],
     x0: {
       type: "field",
@@ -4984,6 +5024,7 @@
     __extends__: [
       "XYGlyph",
       "LineGlyph",
+      "SupportsStrokeHitDilation",
     ],
     x: {
       type: "field",
@@ -5291,6 +5332,7 @@
     __extends__: [
       "Glyph",
       "LineGlyph",
+      "SupportsStrokeHitDilation",
     ],
     x: {
       type: "field",
@@ -8099,12 +8141,16 @@
     suffix: null,
   },
   LightDark: {
-    __extends__: "Switch",
-    active: null,
-    tri_state: true,
-    on_icon: "light_theme",
-    off_icon: "dark_theme",
-    indeterminate_icon: "system_theme",
+    __extends__: "Widget",
+    control: "button_group",
+    show_icons: "auto",
+    show_labels: "auto",
+    light_icon: "light_theme",
+    dark_icon: "dark_theme",
+    system_icon: "system_theme",
+    light_label: "Light",
+    dark_label: "Dark",
+    system_label: "System",
   },
   MultiChoice: {
     __extends__: "InputWidget",

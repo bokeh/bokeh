@@ -2,13 +2,13 @@ import {Model} from "../../model"
 import type {CartesianFrameView} from "../canvas/cartesian_frame"
 import type {PlotView} from "../plots/plot"
 import type * as p from "core/properties"
-import {Nullable, Or, Tuple, Float, Auto} from "core/kinds"
+import {Nullable, Or, Tuple, Number, Auto} from "core/kinds"
 import type {Infer} from "core/kinds"
 import {map} from "core/util/iterator"
 
 const {abs} = Math
 
-const Bounds = Nullable(Or(Tuple(Nullable(Float), Nullable(Float)), Auto))
+const Bounds = Nullable(Or(Tuple(Nullable(Number), Nullable(Number)), Auto))
 type Bounds = Infer<typeof Bounds>
 
 export namespace Range {
@@ -35,15 +35,15 @@ export abstract class Range extends Model {
       computed_bounds: [ Tuple(Float, Float) ],
     }))
 
-    this.define<Range.Props, Range>(({Float, Nullable}) => ({
+    this.define<Range.Props, Range>(({Nullable, Number}) => ({
       bounds:       [ Bounds, null, {
         on_update(bounds, obj) {
           const [lower, upper] = bounds == "auto" || bounds == null ? [null, null] : bounds
           obj.computed_bounds = [lower ?? -Infinity, upper ?? Infinity]
         },
       }],
-      min_interval: [ Nullable(Float), null ],
-      max_interval: [ Nullable(Float), null ],
+      min_interval: [ Nullable(Number), null ],
+      max_interval: [ Nullable(Number), null ],
     }))
   }
 

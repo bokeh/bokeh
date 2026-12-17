@@ -22,7 +22,7 @@ from ...core.property.instance import Instance
 from ...core.property.nullable import Nullable
 from ...core.property.numeric import NonNegative, Percent
 from ...core.property.override import Override
-from ...core.property.primitive import Bool, Float, Int, String
+from ...core.property.primitive import Bool, Int, Number, String
 from ...core.property_mixins import ScalarFillProps, ScalarTextProps
 from ...core.validation.decorators import error
 from ...core.validation.errors import INVALID_PROPERTY_VALUE
@@ -54,9 +54,9 @@ class AxisLabelProps(ScalarTextProps):
 
     avoid_overlap = Bool(default=False, help="Displace colliding labels along the target rule or edge.")
 
-    angle = Float(default=0, help="Counterclockwise text rotation in radians.")
+    angle = Number(default=0, help="Counterclockwise text rotation in radians.")
 
-    padding = NonNegative(Float, default=3, help="Padding around the text in screen pixels.")
+    padding = NonNegative(Number, default=3, help="Padding around the text in screen pixels.")
 
     background_fill_props = Include(ScalarFillProps, prefix="background", help="""
     The {prop} values for the text box background.

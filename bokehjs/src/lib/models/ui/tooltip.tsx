@@ -437,9 +437,9 @@ export class Tooltip extends UIElement {
   static {
     this.prototype.default_view = TooltipView
 
-    this.define<Tooltip.Props>(({Auto, Bool, Float, Nullable, Or, Ref, Str, Tuple}) => ({
+    this.define<Tooltip.Props>(({Auto, Bool, Nullable, Number, Or, Ref, Str, Tuple}) => ({
       target: [ Or(Ref(UIElement), Ref(Selector), Ref(NativeNode), Auto), "auto" ],
-      position: [ Nullable(Or(Anchor, Tuple(Float, Float), Ref(Coordinate))), null ],
+      position: [ Nullable(Or(Anchor, Tuple(Number, Number), Ref(Coordinate))), null ],
       content: [ Or(Str, Ref(DOMNode), Ref(UIElement), Ref(NativeNode)) ],
       attachment: [ Or(TooltipAttachment, Auto), "auto" ],
       show_arrow: [ Bool, true ],

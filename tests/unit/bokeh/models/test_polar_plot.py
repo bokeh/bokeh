@@ -19,12 +19,21 @@ from bokeh.core.validation import check_integrity
 from bokeh.document import Document
 from bokeh.models import (
     AngularAxis,
+    ColumnDataSource,
+    CoordinateMapping,
+    GlyphRenderer,
+    GraphRenderer,
+    PlotMapping,
     PolarGrid,
     PolarMapping,
+    PolarMarker,
     PolarPlot,
+    PolarScatter,
     RadialAxis,
     Range1d,
+    Scatter,
 )
+from bokeh.plotting import figure
 
 #-----------------------------------------------------------------------------
 # General API
@@ -38,6 +47,113 @@ def test_polar_plot_ranges_and_mapping() -> None:
     assert not {"x_range", "y_range", "x_scale", "y_scale"} & set(plot.properties())
     assert not {"radial_range", "angular_range"} & set(plot.coordinate_system.properties())
     assert not check_integrity(plot.references()).error
+
+
+def test_mapping_compatibility_helpers() -> None:
+    polar = PolarMapping()
+    cartesian = figure().coordinate_system
+    assert not polar.is_separable
+    assert cartesian.is_separable
+    assert CoordinateMapping().get_mapping(polar) is polar
+
+
+def test_glyph_coordinate_policy() -> None:
+    polar = PolarMapping()
+    cartesian = figure().coordinate_system
+    assert PolarScatter().coordinate_error(polar) is None
+    assert PolarScatter().coordinate_error(cartesian) == "PolarScatter requires PolarMapping"
+    assert Scatter().coordinate_error(polar) == "Scatter is not supported by PolarMapping"
+
+    class CustomPolarMarker(PolarMarker):
+        pass
+
+    assert CustomPolarMarker().coordinate_error(polar) is None
+    assert CustomPolarMarker().coordinate_error(cartesian) == "CustomPolarMarker requires PolarMapping"
+
+
+def test_data_renderer_coordinate_policy() -> None:
+    assert GraphRenderer().coordinate_error(PolarMapping()) == "GraphRenderer is not supported by PolarMapping"
+
+
+@pytest.mark.parametrize("plot_type, glyph_type, problem", [
+    (PolarPlot, Scatter, "Scatter is not supported by PolarMapping"),
+    (figure, PolarScatter, "PolarScatter requires PolarMapping"),
+])
+def test_add_glyph_rejects_incompatible_mapping(plot_type, glyph_type, problem) -> None:
+    plot = plot_type()
+    source = ColumnDataSource(data=dict(x=[1], y=[2], radius=[1], theta=[90]))
+    before = list(plot.renderers)
+    with pytest.raises(ValueError, match=problem):
+        plot.add_glyph(source, glyph_type())
+    assert list(plot.renderers) == before
+
+
+def test_polar_plot_rejects_cartesian_scatter_coordinate_bridge() -> None:
+    plot = PolarPlot()
+    source = ColumnDataSource(data=dict(radius=[1], theta=[90]))
+    with pytest.raises(ValueError, match="Scatter is not supported by PolarMapping"):
+        plot.add_glyph(source, Scatter(x="radius", y="theta"))
+
+
+@pytest.mark.parametrize("plot_type, glyph_type", [(PolarPlot, PolarScatter), (figure, Scatter)])
+def test_add_glyph_accepts_matching_mapping(plot_type, glyph_type) -> None:
+    plot = plot_type()
+    source = ColumnDataSource(data=dict(x=[1], y=[2], radius=[1], theta=[90]))
+    renderer = plot.add_glyph(source, glyph_type())
+    assert renderer in plot.renderers
+    assert not check_integrity([plot]).error
+
+
+def test_add_glyph_checks_explicit_state_glyph() -> None:
+    plot = PolarPlot()
+    source = ColumnDataSource(data=dict(x=[1], y=[2], radius=[1], theta=[90]))
+    with pytest.raises(ValueError, match="hover_glyph: Scatter is not supported by PolarMapping"):
+        plot.add_glyph(source, PolarScatter(), hover_glyph=Scatter())
+    assert not plot.renderers
+
+
+def test_custom_glyph_coordinate_policy_is_used() -> None:
+    class CustomScatter(Scatter):
+        def coordinate_error(self, mapping: PlotMapping) -> str | None:
+            return None
+
+    plot = PolarPlot()
+    source = ColumnDataSource(data=dict(x=[1], y=[2]))
+    renderer = plot.add_glyph(source, CustomScatter())
+    assert renderer in plot.renderers
+    assert not check_integrity([plot]).error
+
+
+@pytest.mark.parametrize("state", ["selection_glyph", "nonselection_glyph", "hover_glyph", "muted_glyph"])
+def test_polar_plot_validates_explicit_state_glyphs(state: str) -> None:
+    source = ColumnDataSource(data=dict(x=[1], y=[2], radius=[1], theta=[90]))
+    renderer = GlyphRenderer(data_source=source, glyph=PolarScatter(), **{state: Scatter()})
+    plot = PolarPlot(renderers=[renderer])
+    issues = check_integrity([plot]).error
+    assert len(issues) == 1
+    assert state in issues[0].extra
+    assert "Scatter is not supported by PolarMapping" in issues[0].extra
+
+
+def test_plot_revalidates_changed_glyphs() -> None:
+    source = ColumnDataSource(data=dict(x=[1], y=[2], radius=[1], theta=[90]))
+    renderer = GlyphRenderer(data_source=source, glyph=PolarScatter())
+    polar = PolarPlot(renderers=[renderer])
+    assert not check_integrity([polar]).error
+    renderer.hover_glyph = Scatter()
+    assert "hover_glyph" in check_integrity([polar]).error[0].extra
+    renderer.hover_glyph = None
+    renderer.glyph = Scatter()
+    assert "glyph: Scatter is not supported by PolarMapping" in check_integrity([polar]).error[0].extra
+
+    cartesian = figure()
+    cartesian.renderers.append(GlyphRenderer(data_source=source, glyph=PolarScatter()))
+    assert "PolarScatter requires PolarMapping" in check_integrity([cartesian]).error[0].extra
+
+
+def test_polar_plot_rejects_non_glyph_data_renderer() -> None:
+    plot = PolarPlot(renderers=[GraphRenderer()])
+    assert "GraphRenderer is not supported by PolarMapping" in check_integrity([plot]).error[0].extra
 
 
 def test_polar_plot_guides_and_serialization() -> None:

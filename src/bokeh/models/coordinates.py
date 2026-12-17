@@ -25,7 +25,7 @@ from ..core.property.either import Either
 from ..core.property.enum import Enum
 from ..core.property.instance import Instance, InstanceDefault
 from ..core.property.numeric import NonNegative
-from ..core.property.primitive import Float
+from ..core.property.primitive import Number
 from ..model import Model
 from .ranges import DataRange1d, Range
 from .scales import LinearScale, Scale
@@ -53,6 +53,10 @@ class PlotMapping(Model):
     own ranges, scales, or a reference back to the plot.
     """
 
+    @property
+    def is_separable(self) -> bool:
+        raise NotImplementedError
+
 class CartesianMapping(PlotMapping):
     """ Map independent Cartesian coordinates using the plot's scales.
 
@@ -60,8 +64,15 @@ class CartesianMapping(PlotMapping):
     ranges or scales rebinds the runtime transform.
     """
 
+    @property
+    def is_separable(self) -> bool:
+        return True
+
 class CoordinateMapping(Model):
     """ A mapping between two coordinate systems. """
+
+    def get_mapping(self, parent: PlotMapping) -> PlotMapping:
+        return parent
 
     x_source = Instance(Range, default=InstanceDefault(DataRange1d), help="""
     The source range of the horizontal dimension of the new coordinate space.
@@ -92,15 +103,19 @@ class CoordinateMapping(Model):
 class PolarMapping(PlotMapping):
     """ Configure a polar transform using ranges owned by a PolarPlot.
 
-    Glyph x values represent radii and y values represent angles in
-    ``angle_units``. This mapping owns orientation and padding settings.
+    Polar glyph radius values represent distances and theta values represent
+    angles in ``angle_units``. This mapping owns orientation and padding settings.
     """
+
+    @property
+    def is_separable(self) -> bool:
+        return False
 
     angle_units = Enum(AngleUnits, default="deg", help="""
     Units for input angles and angular range bounds.
     """)
 
-    zero_angle = Either(Enum(CardinalDirection), Float, default="east", help="""
+    zero_angle = Either(Enum(CardinalDirection), Number, default="east", help="""
     Position of angle zero. Accepts a cardinal name or a numeric angle in
     angle_units, measured counterclockwise from east, independently of direction.
     """)
@@ -109,7 +124,7 @@ class PolarMapping(PlotMapping):
     Direction of increasing angles.
     """)
 
-    padding = NonNegative(Float, default=40, help="""
+    padding = NonNegative(Number, default=40, help="""
     Space in screen pixels reserved inside the frame for polar tick labels.
     Increase this for long labels or larger fonts. Labels are clipped at the
     frame boundary. Sectors retain the full-circle center and radius.

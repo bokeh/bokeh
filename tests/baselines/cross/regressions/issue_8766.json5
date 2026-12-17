@@ -252,14 +252,6 @@
                 glyph: {
                   $type: "Scatter",
                   $id: "p1031",
-                  x: {
-                    type: "field",
-                    field: "x",
-                  },
-                  y: {
-                    type: "field",
-                    field: "y",
-                  },
                   size: {
                     type: "value",
                     value: 10,
@@ -271,19 +263,19 @@
                   fill_color: {
                     type: "field",
                     field: "fill_color",
+                  },
+                  x: {
+                    type: "field",
+                    field: "x",
+                  },
+                  y: {
+                    type: "field",
+                    field: "y",
                   },
                 },
                 nonselection_glyph: {
                   $type: "Scatter",
                   $id: "p1032",
-                  x: {
-                    type: "field",
-                    field: "x",
-                  },
-                  y: {
-                    type: "field",
-                    field: "y",
-                  },
                   size: {
                     type: "value",
                     value: 10,
@@ -307,19 +299,19 @@
                   hatch_alpha: {
                     type: "value",
                     value: 0.1,
+                  },
+                  x: {
+                    type: "field",
+                    field: "x",
+                  },
+                  y: {
+                    type: "field",
+                    field: "y",
                   },
                 },
                 muted_glyph: {
                   $type: "Scatter",
                   $id: "p1033",
-                  x: {
-                    type: "field",
-                    field: "x",
-                  },
-                  y: {
-                    type: "field",
-                    field: "y",
-                  },
                   size: {
                     type: "value",
                     value: 10,
@@ -343,6 +335,14 @@
                   hatch_alpha: {
                     type: "value",
                     value: 0.2,
+                  },
+                  x: {
+                    type: "field",
+                    field: "x",
+                  },
+                  y: {
+                    type: "field",
+                    field: "y",
                   },
                 },
               },
@@ -506,14 +506,6 @@
                 glyph: {
                   $type: "Scatter",
                   $id: "p1060",
-                  x: {
-                    type: "field",
-                    field: "x",
-                  },
-                  y: {
-                    type: "field",
-                    field: "y",
-                  },
                   size: {
                     type: "value",
                     value: 10,
@@ -525,19 +517,19 @@
                   fill_color: {
                     type: "field",
                     field: "fill_color",
+                  },
+                  x: {
+                    type: "field",
+                    field: "x",
+                  },
+                  y: {
+                    type: "field",
+                    field: "y",
                   },
                 },
                 nonselection_glyph: {
                   $type: "Scatter",
                   $id: "p1061",
-                  x: {
-                    type: "field",
-                    field: "x",
-                  },
-                  y: {
-                    type: "field",
-                    field: "y",
-                  },
                   size: {
                     type: "value",
                     value: 10,
@@ -561,19 +553,19 @@
                   hatch_alpha: {
                     type: "value",
                     value: 0.1,
+                  },
+                  x: {
+                    type: "field",
+                    field: "x",
+                  },
+                  y: {
+                    type: "field",
+                    field: "y",
                   },
                 },
                 muted_glyph: {
                   $type: "Scatter",
                   $id: "p1062",
-                  x: {
-                    type: "field",
-                    field: "x",
-                  },
-                  y: {
-                    type: "field",
-                    field: "y",
-                  },
                   size: {
                     type: "value",
                     value: 10,
@@ -597,6 +589,14 @@
                   hatch_alpha: {
                     type: "value",
                     value: 0.2,
+                  },
+                  x: {
+                    type: "field",
+                    field: "x",
+                  },
+                  y: {
+                    type: "field",
+                    field: "y",
                   },
                 },
               },
@@ -760,14 +760,6 @@
                 glyph: {
                   $type: "Scatter",
                   $id: "p1089",
-                  x: {
-                    type: "field",
-                    field: "x",
-                  },
-                  y: {
-                    type: "field",
-                    field: "y",
-                  },
                   size: {
                     type: "value",
                     value: 10,
@@ -779,19 +771,19 @@
                   fill_color: {
                     type: "field",
                     field: "fill_color",
+                  },
+                  x: {
+                    type: "field",
+                    field: "x",
+                  },
+                  y: {
+                    type: "field",
+                    field: "y",
                   },
                 },
                 nonselection_glyph: {
                   $type: "Scatter",
                   $id: "p1090",
-                  x: {
-                    type: "field",
-                    field: "x",
-                  },
-                  y: {
-                    type: "field",
-                    field: "y",
-                  },
                   size: {
                     type: "value",
                     value: 10,
@@ -815,19 +807,19 @@
                   hatch_alpha: {
                     type: "value",
                     value: 0.1,
+                  },
+                  x: {
+                    type: "field",
+                    field: "x",
+                  },
+                  y: {
+                    type: "field",
+                    field: "y",
                   },
                 },
                 muted_glyph: {
                   $type: "Scatter",
                   $id: "p1091",
-                  x: {
-                    type: "field",
-                    field: "x",
-                  },
-                  y: {
-                    type: "field",
-                    field: "y",
-                  },
                   size: {
                     type: "value",
                     value: 10,
@@ -851,6 +843,14 @@
                   hatch_alpha: {
                     type: "value",
                     value: 0.2,
+                  },
+                  x: {
+                    type: "field",
+                    field: "x",
+                  },
+                  y: {
+                    type: "field",
+                    field: "y",
                   },
                 },
               },

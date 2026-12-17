@@ -1,6 +1,6 @@
 import type {Plot} from "../models/plots/plot"
 import type {HasProps, HasPropsClass, HasPropsFactory} from "../core/has_props"
-import type {Attrs} from "../core/types"
+import type {Attrs, Data} from "../core/types"
 import type {Many} from "../core/collections"
 import {many} from "../core/collections"
 import type {Value, Field, Vector} from "../core/vectorization"
@@ -18,6 +18,11 @@ import {Legend} from "../models/annotations/legend"
 import {HoverTool} from "../models/tools/inspectors/hover_tool"
 import {LegendItem} from "../models/annotations/legend_item"
 import type {NamesOf, AuxGlyph} from "./glyph_api"
+
+/** Defer construction of an implicit source until glyph literals become columns. */
+export class GlyphSourcePlan {
+  constructor(readonly data: Data, readonly finish: (data: Data) => IndexedDataSource) {}
+}
 
 const _default_color = "#1f77b4"
 const _default_alpha = 1.0
@@ -239,15 +244,13 @@ export abstract class GlyphBuilder {
 
     const source = (() => {
       const {source} = attrs
-      if (source == null) {
-        return ColumnDataSource.create()
-      } else if (source instanceof IndexedDataSource) {
+      if (source instanceof GlyphSourcePlan || source instanceof IndexedDataSource) {
         return source
-      } else {
-        return ColumnDataSource.create({data: source})
       }
+      return source == null ? ColumnDataSource.create() : ColumnDataSource.create({data: source})
     })()
-    const data = source instanceof ColumnarDataSource ? clone(source.data) : {}
+    const data = source instanceof GlyphSourcePlan ? source.data
+      : source instanceof ColumnarDataSource ? clone(source.data) : {}
     delete attrs.source
 
     const {view} = attrs
@@ -284,14 +287,16 @@ export abstract class GlyphBuilder {
     const coordinates = attrs.coordinates
     delete attrs.coordinates
 
-    const glyph_ca  = this._pop_visuals(cls, attrs)
+    const data_dict = dict(data)
+    const glyph_ca = this._pop_visuals(cls, attrs)
+    // Inherit resolved fields even when a source attribute already owns the visual name.
+    this._fixup_values(cls, data_dict, glyph_ca)
+
     const nglyph_ca = this._pop_visuals(cls, attrs, "nonselection_", glyph_ca, {alpha: 0.1})
     const sglyph_ca = this._pop_visuals(cls, attrs, "selection_", glyph_ca)
     const hglyph_ca = this._pop_visuals(cls, attrs, "hover_", glyph_ca)
     const mglyph_ca = this._pop_visuals(cls, attrs, "muted_", glyph_ca, {alpha: 0.2})
 
-    const data_dict = dict(data)
-    this._fixup_values(cls, data_dict,  glyph_ca)
     this._fixup_values(cls, data_dict, nglyph_ca)
     this._fixup_values(cls, data_dict, sglyph_ca)
     this._fixup_values(cls, data_dict, hglyph_ca)
@@ -318,14 +323,20 @@ export abstract class GlyphBuilder {
       throw new Error(problem)
     }
 
-    if (source instanceof ColumnarDataSource) {
-      source.data = data
-    } else if (data_dict.size != 0) {
-      throw new Error("literal arrays require a ColumnDataSource, use fields with an indexed source")
-    }
+    const data_source = (() => {
+      if (source instanceof GlyphSourcePlan) {
+        return source.finish(data)
+      }
+      if (source instanceof ColumnarDataSource) {
+        source.data = data
+      } else if (data_dict.size != 0) {
+        throw new Error("literal arrays require a ColumnDataSource, use fields with an indexed source")
+      }
+      return source
+    })()
 
     const glyph_renderer = GlyphRenderer.create({
-      data_source:        source,
+      data_source,
       view,
       glyph,
       nonselection_glyph: nglyph,

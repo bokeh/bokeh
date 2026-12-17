@@ -5,10 +5,22 @@ from typing import assert_type
 
 from bokeh.core.collections import Many
 from bokeh.core.enums import CardinalDirectionType
-from bokeh.models import AngularAxis, PolarAxis, PolarGrid, PolarMapping, PolarPlot, RadialAxis, Ticker
+from bokeh.models import (
+    AngularAxis, CartesianMapping, CoordinateMapping, PlotMapping, PolarAxis,
+    PolarGrid, PolarMapping, PolarPlot, PolarScatter,
+    RadialAxis, Scatter, Ticker,
+)
+from bokeh.models.renderers import GlyphRenderer, GraphRenderer
 
 mapping = PolarMapping(zero_angle=22.5)
 assert_type(mapping.zero_angle, CardinalDirectionType | float)
+assert_type(mapping.is_separable, bool)
+assert_type(CartesianMapping().is_separable, bool)
+assert_type(CoordinateMapping().get_mapping(mapping), PlotMapping)
+assert_type(PolarScatter().coordinate_error(mapping), str | None)
+assert_type(Scatter().coordinate_error(mapping), str | None)
+assert_type(GraphRenderer().coordinate_error(mapping), str | None)
+assert_type(GlyphRenderer(glyph=PolarScatter()).coordinate_error(mapping), str | None)
 mapping.zero_angle = "north"
 mapping.zero_angle = -30
 

@@ -19,8 +19,9 @@ from ...core.enums import AngleReferenceType as AngleReference, AutoType as Auto
 from ...core.property.vectorization import Field
 from ..annotations import ArrowHead, ColorBar
 from ..axes import Axis
+from ..coordinates import PlotMapping
 from ..glyph import Glyph, SupportsPathMarking, XYGlyph
-from ..glyphs import Bezier, LRTBGlyph, MultiLine, Segment
+from ..glyphs import Bezier, Geometry, LRTBGlyph, MultiLine, PolarScatter, Segment
 from ..graphics import Marking, PathPlacement
 from ..sources import IndexedDataSource, IndexedSubset
 from ._glyph_attachment import GlyphAttachment
@@ -36,7 +37,7 @@ class _RendererOf[Host](Protocol):
     @property
     def glyph(self) -> Host: ...
 
-type _RowAttachmentHost = LRTBGlyph | XYGlyph | MultiLine | Segment | Bezier
+type _RowAttachmentHost = LRTBGlyph | XYGlyph | PolarScatter | MultiLine | Segment | Bezier | Geometry
 type _PathRenderer = _RendererOf[SupportsPathMarking]
 type _FractionalPlacement = float | Sequence[float] | FloatArray | IntArray | Field | FieldDict[list[float]]
 
@@ -64,6 +65,8 @@ class _GlyphRendererInit[GlyphType: Glyph](_DataRendererInit, total=False):
 
 class GlyphRenderer[GlyphType: Glyph](DataRenderer):
     def __init__(self, **kwargs: Unpack[_GlyphRendererInit[GlyphType]]) -> None: ...
+
+    def coordinate_error(self, mapping: PlotMapping) -> str | None: ...
 
     data_source: IndexedDataSource = ...
     view: IndexedSubset = ...

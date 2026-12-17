@@ -34,17 +34,17 @@ export abstract class TileSource extends Model {
   declare properties: TileSource.Props
 
   static {
-    this.define<TileSource.Props>(({Dict, Float, Nullable, Str}) => ({
+    this.define<TileSource.Props>(({Dict, Nullable, Number, Str}) => ({
       url:                [ Str, "", {convert: (url) => TileSource._normalize_case(url)} ],
-      tile_size:          [ Float, 256 ],
-      pixel_ratio:        [ Float, 1 ],
-      max_zoom:           [ Float, 30 ],
-      min_zoom:           [ Float, 0 ],
+      tile_size:          [ Number, 256 ],
+      pixel_ratio:        [ Number, 1 ],
+      max_zoom:           [ Number, 30 ],
+      min_zoom:           [ Number, 0 ],
       extra_url_vars:     [ Dict(Str), {} ],
       attribution:        [ Str, ""], // Or(Str, Ref(DOMElement), Null), null ],
-      x_origin_offset:    [ Float ],
-      y_origin_offset:    [ Float ],
-      initial_resolution: [ Nullable(Float), null ],
+      x_origin_offset:    [ Number ],
+      y_origin_offset:    [ Number ],
+      initial_resolution: [ Nullable(Number), null ],
     }))
   }
 

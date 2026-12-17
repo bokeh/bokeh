@@ -37,7 +37,7 @@ from ....core.property.include import Include
 from ....core.property.nullable import Nullable
 from ....core.property.numeric import Angle
 from ....core.property.override import Override
-from ....core.property.primitive import Float, String
+from ....core.property.primitive import Number, String
 from ....core.property.required import Required
 from ....core.property.vectorization import field
 from ....core.property_aliases import (
@@ -156,14 +156,14 @@ class HTMLLabel(HTMLTextAnnotation):
     Acceptable values for units are ``"rad"`` and ``"deg"``
     """)
 
-    x_offset = Float(default=0, help="""
+    x_offset = Number(default=0, help="""
     Offset value to apply to the x-coordinate.
 
     This is useful, for instance, if it is desired to "float" text a fixed
     distance in |screen units| from a given data position.
     """)
 
-    y_offset = Float(default=0, help="""
+    y_offset = Number(default=0, help="""
     Offset value to apply to the y-coordinate.
 
     This is useful, for instance, if it is desired to "float" text a fixed
@@ -276,13 +276,13 @@ class HTMLTitle(HTMLTextAnnotation):
     Alignment of the text in its enclosing space, *along* the direction of the text.
     """)
 
-    text_line_height = Float(default=1.0, help="""
+    text_line_height = Number(default=1.0, help="""
     How much additional space should be allocated for the title. The value is provided
     as a number, but should be treated as a percentage of font size. The default is
     100%, which means no additional space will be used.
     """)
 
-    offset = Float(default=0, help="""
+    offset = Number(default=0, help="""
     Offset the text by a number of pixels (can be positive or negative). Shifts the text in
     different directions based on the location of the title:
 
@@ -293,7 +293,7 @@ class HTMLTitle(HTMLTextAnnotation):
 
     """)
 
-    standoff = Float(default=10, help="""
+    standoff = Number(default=10, help="""
     """)
 
     text_font = String(default="helvetica", help="""
@@ -323,7 +323,7 @@ class HTMLTitle(HTMLTextAnnotation):
     A color to use for an outline stroke.
     """)
 
-    text_outline_width = Float(default=1, help="""
+    text_outline_width = Number(default=1, help="""
     A width for the outline stroke in pixels when an outline color is defined for the text.
     """)
 

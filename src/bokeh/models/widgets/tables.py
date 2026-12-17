@@ -41,8 +41,8 @@ from ...core.property.nullable import Nullable
 from ...core.property.override import Override
 from ...core.property.primitive import (
     Bool,
-    Float,
     Int,
+    Number,
     String,
 )
 from ...core.property.required import Required
@@ -550,7 +550,7 @@ class NumberEditor(CellEditor):
 
     '''
 
-    step = Float(0.01, help="""
+    step = Number(0.01, help="""
     The major step value.
     """)
 
