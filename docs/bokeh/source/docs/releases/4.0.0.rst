@@ -555,6 +555,10 @@ API changes
 * Clearing :class:`~bokeh.models.AutocompleteInput` clears its ``value``, also
   with ``restrict=True``, and choosing a completion updates ``value_input`` as
   well.
+* :class:`~bokeh.models.AutocompleteInput` with ``restrict=False`` keeps the
+  typed text when pressing ``Enter`` or leaving the input, instead of replacing
+  it with the first completion, unless a completion was chosen with arrow keys
+  or the mouse.
 * :class:`~bokeh.models.AutocompleteInput` shows buttons for switching
   ``case_sensitive`` and ``search_strategy`` by default, which take some of
   the width of the input. Set ``search_buttons=False`` to hide them.

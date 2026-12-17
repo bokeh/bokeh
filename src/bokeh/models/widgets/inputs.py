@@ -606,6 +606,11 @@ class AutocompleteInput(TextInput, CompletionsCommon):
     restrict = Bool(default=True, help="""
     Set to False in order to allow users to enter text that is not present in the list of completion strings.
 
+    With True, pressing Enter or leaving the input uses the highlighted
+    completion, which is the first one, unless another was chosen. With False,
+    the typed text is kept, unless a completion was chosen with arrow keys or
+    the mouse.
+
     Clearing the input clears the value, also when restricted to completions.
     """)
 

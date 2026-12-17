@@ -107,7 +107,9 @@ Values of AutocompleteInput
 while ``value`` is set when a completion is chosen. With ``restrict=True``
 (default), ``value`` is always one of the completions, or empty when the input
 is cleared. With ``restrict=False``, any text can be committed with
-:kbd:`Enter` or by leaving the input.
+:kbd:`Enter` or by leaving the input. In this case no completion is highlighted
+at first, and the typed text is kept, unless a completion was chosen with
+:kbd:`Down` and :kbd:`Up`, or by clicking it.
 
 .. _ug_interaction_completions_providers:
 

@@ -472,7 +472,13 @@ export class CompletionsList {
   /** Finds the part of a completion to highlight, if any. */
   readonly highlight = signal<Matcher | null>(null)
   readonly open = signal<boolean>(false)
+  /** The index of the highlighted completion, or -1 if none is highlighted. */
   readonly hover_index = signal<number>(0)
+  /**
+   * Whether the first completion is highlighted when the list is shown or its
+   * items change. Otherwise none is, until navigated with the keyboard.
+   */
+  preselect: boolean = true
   /** Whether completions are being searched for, e.g. by a slow provider. */
   readonly searching = signal<boolean>(false)
 
@@ -488,6 +494,10 @@ export class CompletionsList {
 
   constructor(readonly menu_id: string) {}
 
+  protected get _first_index(): number {
+    return this.preselect ? 0 : -1
+  }
+
   option_id(index: number): string {
     return `${this.menu_id}-option-${index}`
   }
@@ -502,7 +512,7 @@ export class CompletionsList {
     this.highlight.value = highlight
     if (!is_equal(items, this.items.peek())) {
       this.items.value = items
-      this.hover_index.value = 0 // the hovered completion may be gone
+      this.hover_index.value = this._first_index // the hovered completion may be gone
     }
     if (items.length == 0) {
       this.hide()
@@ -514,7 +524,7 @@ export class CompletionsList {
   show(): void {
     if (!this.open.peek() && this.items.peek().length != 0) {
       this.open.value = true
-      this.hover_index.value = 0
+      this.hover_index.value = this._first_index
     }
   }
 
@@ -531,7 +541,7 @@ export class CompletionsList {
   hover(index: number): void {
     const n = this.items.peek().length
     if (this.open.peek() && n != 0) {
-      this.hover_index.value = clamp(index, 0, n - 1)
+      this.hover_index.value = clamp(index, this._first_index, n - 1)
     }
   }
 
@@ -646,7 +656,8 @@ export function CompletionsMenu(props: CompletionsMenuProps): VNode {
           aria-selected={i == hover_index}
           class={cls(i == hover_index ? dropdown_css.active : null)}
           onClick={() => on_select(text)}
-          onMouseOver={() => list.hover(i)}
+          // Without `preselect`, only clicking picks a completion (`:hover` highlights it).
+          onMouseOver={() => list.preselect && list.hover(i)}
         ><CompletionText text={text} ranges={highlight?.(text) ?? null}/></div>
       ))}
     </DropPane>
@@ -755,6 +766,12 @@ export type ComboboxProps = InputAttributes & FilterOptions & {
    * commit the highlighted completion. Otherwise the combobox has its own.
    */
   list?: CompletionsList
+  /**
+   * Whether to highlight the first completion, so that `Enter` selects it
+   * (default). Otherwise `Enter` keeps the typed text, unless a completion
+   * was highlighted with arrow keys.
+   */
+  preselect?: boolean
   input_ref?: Ref<HTMLInputElement>
   /** Called after a completion was put into the input. */
   on_select?: (text: string) => void
@@ -812,6 +829,7 @@ export function Combobox(props: ComboboxProps): VNode {
     max_completions: _max_completions,
     min_characters: _min_characters,
     list: _list,
+    preselect=true,
     input_ref,
     on_select: _on_select,
     on_change: _on_change,
@@ -829,6 +847,7 @@ export function Combobox(props: ComboboxProps): VNode {
 
   const own_list = useMemo(() => new CompletionsList(unique_id()), [])
   const list = props.list ?? own_list
+  list.preselect = preselect
 
   // Keep the latest props, so that handlers don't have to be recreated.
   const props_ref = useRef(props)
@@ -1039,6 +1058,11 @@ export function Combobox(props: ComboboxProps): VNode {
         select(completion)
         return true
       }
+      if (event.key == "Enter" && !list.preselect) {
+        // The typed text is final, so don't offer completions anymore.
+        cancel()
+        list.hide()
+      }
       return false
     })()
     if (handled) {
@@ -1057,6 +1081,9 @@ export function Combobox(props: ComboboxProps): VNode {
   }
 
   const on_input = (event: TargetedEvent<HTMLInputElement, InputEvent>) => {
+    if (!list.preselect) {
+      list.hover(-1) // the typed text replaces a highlighted completion
+    }
     refresh()
     props_ref.current.onInput?.(event)
   }

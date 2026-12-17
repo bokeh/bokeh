@@ -40,12 +40,14 @@ export class AutocompleteInputView extends TextInputView {
       max_completions,
       dropdown_button,
       search_buttons,
+      restrict,
     } = this.values
     const InputLayout = this._input_layout
     return (
       <InputLayout>
         <Combobox
           list={this._completions}
+          preselect={restrict}
           input_ref={this._text_ref}
           id={this.input_id}
           aria-describedby={this.described_by}
