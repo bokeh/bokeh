@@ -5,8 +5,10 @@
 
 .bk-completions-toggle {
   flex: none;
-  align-self: stretch;
+  align-self: center;
   width: 24px;
+  height: 24px;
+  max-height: 100%; // e.g. in table cells
   padding: 0;
   border: 0;
   background: transparent;
@@ -16,6 +18,11 @@
   &:disabled {
     cursor: inherit;
   }
+}
+
+// Let the toggle use the padding of the box, like `InputButton`.
+.bk-inner:has(> .bk-completions-toggle) {
+  padding-block: 0;
 }
 
 // Icons of buttons switching search options (see `InputButton`).

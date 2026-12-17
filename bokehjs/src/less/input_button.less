@@ -2,20 +2,34 @@
 
 // A small icon button shown inside an input box (see `InputButton`), e.g. the
 // show/hide button of a password input or the search buttons of a combobox.
+//
+// The button itself is invisible and larger than its visible part, to be easy to
+// hit (see WCAG 2.2, 2.5.8 Target Size).
 .bk-input-button {
   flex: none;
   align-self: center;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
-  margin: 0 1px;
+  width: 24px;
+  height: 24px;
+  max-height: 100%; // e.g. in table cells
+  margin: 0;
   padding: 0;
-  border: var(--border-width) var(--border-style) transparent;
-  border-radius: 3px;
+  border: 0;
   background: transparent;
   cursor: pointer;
+
+  .bk-face {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border: var(--border-width) var(--border-style) transparent;
+    border-radius: 3px;
+  }
 
   .bk-icon {
     width: 14px;
@@ -23,11 +37,11 @@
     .icon-mask-base(var(--icon-color));
   }
 
-  &:hover:not(:disabled) {
+  &:hover:not(:disabled) .bk-face {
     background-color: var(--active-tool-background);
   }
 
-  &[aria-pressed="true"] {
+  &[aria-pressed="true"] .bk-face {
     border-color: var(--active-tool-border-color);
     background-color: var(--active-tool-background);
   }
@@ -39,4 +53,10 @@
       .mask-color(var(--icon-color-disabled));
     }
   }
+}
+
+// Let buttons use the padding of the box, so that they don't affect its height,
+// which is preserved by its `min-height`. The input is centered.
+.bk-inner:has(> .bk-input-button) {
+  padding-block: 0;
 }

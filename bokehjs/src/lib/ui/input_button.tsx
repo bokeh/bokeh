@@ -103,7 +103,9 @@ export class InputButton extends Component<InputButtonProps> {
         aria-pressed={pressed}
         // Keep the focus in the input.
         onPointerDown={(event) => event.preventDefault()}
-      ><div class={input_button_css.icon}/></button>
+      >
+        <div class={input_button_css.face}><div class={input_button_css.icon}/></div>
+      </button>
     )
   }
 }
