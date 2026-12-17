@@ -1,6 +1,7 @@
 import {ColumnDataChangedEvent, ColumnsPatchedEvent, ColumnsStreamedEvent, DocumentEventBatch, ModelChangedEvent} from "document"
 import type {Patch, Document, DocumentEvent, DocumentChangedEvent, SyncFlush} from "document"
 import {Message} from "protocol/message"
+import {DOMView} from "core/dom_view"
 import {Model} from "model"
 import type {ClientConnection} from "./connection"
 import {logger} from "core/logging"
@@ -83,7 +84,33 @@ export class ClientSession {
     this._connection.close()
   }
 
+  private _inert_roots: HTMLElement[] | null = null
+
+  get suspended(): boolean {
+    return this._inert_roots != null
+  }
+
+  suspend(): void {
+    this._sync_queue.cancel()
+    this._inert_roots = []
+    const roots = new Set(this.document.roots())
+    for (const view of this.document.views_manager ?? []) {
+      if (view instanceof DOMView && roots.has(view.model) && !view.el.inert) {
+        view.el.inert = true
+        this._inert_roots.push(view.el)
+      }
+    }
+  }
+
+  resume(): void {
+    for (const el of this._inert_roots ?? []) {
+      el.inert = false
+    }
+    this._inert_roots = null
+  }
+
   /*protected*/ _connection_closed(): void {
+    this.resume()
     this.document.remove_on_change(this._document_listener)
     this.document.sync_flush.disconnect(this._sync_flush_listener)
     this._sync_queue.cancel()
@@ -97,6 +124,10 @@ export class ClientSession {
   }
 
   protected _document_changed(event: DocumentEvent): void {
+    if (this.suspended) {
+      return
+    }
+
     const events: DocumentChangedEvent[] = event instanceof DocumentEventBatch ? event.events : [event]
     const batch_sync = event.sync
 
@@ -199,9 +230,6 @@ export class ClientSession {
     const patch = this.document.create_json_patch(events)
 
     const message = Message.create("PATCH-DOC", patch)
-    if (this._connection.queue_reconstruction_patch(message)) {
-      return
-    }
     this._connection.send(message)
   }
 

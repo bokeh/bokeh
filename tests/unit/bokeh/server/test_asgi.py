@@ -2019,7 +2019,7 @@ async def test_websocket_reconnect_to_existing_session_does_not_reconstruct() ->
             for event in sent
             if event["type"] == "websocket.send"
         ]
-        assert ack_envelope["content"] == {}
+        assert ack_envelope["content"] == {"reconstruction_enabled": True}
     finally:
         await app.core.stop()
 
@@ -2049,7 +2049,7 @@ async def test_websocket_reconstruction_limit_falls_back_to_fresh_session() -> N
         assert sent[0] == {"type": "websocket.accept", "subprotocol": "bokeh"}
         [ack] = [json.loads(event["text"]) for event in sent if event["type"] == "websocket.send"]
         assert ack["header"]["msgtype"] == "ACK"
-        assert ack["content"] == {}
+        assert ack["content"] == {"reconstruction_enabled": True, "reconstruction_code": "resource_limit"}
         assert not context.get_session("second").reconstruction_in_progress
     finally:
         await app.core.stop()
@@ -2096,7 +2096,7 @@ async def test_websocket_reclaim_limit_falls_back_before_snapshot() -> None:
                 if (message := receiver.consume(event.get("bytes", event.get("text")))) is not None:
                     messages.append(message)
         assert [message.msgtype for message in messages] == ["ACK", "PULL-DOC-REPLY"]
-        assert messages[0].content == {}
+        assert messages[0].content == {"reconstruction_enabled": True, "reconstruction_code": "resource_limit"}
         assert not first.reconstruction_in_progress
         assert first._session_callbacks_started
         assert not first.document.session_context.reconstructing

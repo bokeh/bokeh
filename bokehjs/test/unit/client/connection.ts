@@ -4,7 +4,7 @@ import {pull_session, ClientConnection} from "@bokehjs/client/connection"
 import {ClientSession} from "@bokehjs/client/session"
 import {ClientReconnected} from "@bokehjs/core/bokeh_events"
 import {Document} from "@bokehjs/document"
-import {version as js_version} from "@bokehjs/version"
+import type {Patch} from "@bokehjs/document"
 import {ColumnDataSource} from "@bokehjs/models/sources/column_data_source"
 import {Range1d} from "@bokehjs/models/ranges/range1d"
 import {Message} from "@bokehjs/protocol/message"
@@ -25,47 +25,7 @@ function token(session_id: string = unique_id(), session_expiry: number = Date.n
 
 describe("ClientSession", () => {
 
-  it("should compare current reachable model ids in Python code-point order", async () => {
-    class InspectingConnection extends ClientConnection {
-      graph(): [string, string][] {
-        return this._reconstruction_graph()
-      }
-
-      matches(signature: string): Promise<boolean> {
-        return this._reconstruction_signature_matches(signature)
-      }
-    }
-
-    const connection = new InspectingConnection(url, token())
-    const ids = ["Z", "a", "\uE000", "😀", "removed"]
-    const document = Document.from_json({
-      version: js_version,
-      title: "Graph order",
-      roots: ids.map((id) => ({$type: "Range1d", $id: id})),
-    })
-    const models = document.roots() as Range1d[]
-    document.remove_root(models[4])
-    connection.session = new ClientSession(connection, document)
-
-    const graph = connection.graph()
-    const framework_models = [...document.config.references()]
-    const framework_ids = new Set(framework_models.map((model) => model.id))
-    expect(graph.map(([id]) => id).filter((id) => !framework_ids.has(id)))
-      .to.be.equal(["Z", "a", "\uE000", "😀"])
-    const framework_graph = framework_models
-      .map((model): [string, string] => [model.id, model.type])
-      .sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0)
-    const expected = [
-      ["Z", models[0].type], ["a", models[1].type],
-      ...framework_graph,
-      ["\uE000", models[2].type], ["😀", models[3].type],
-    ]
-    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(expected)))
-    const signature = [...new Uint8Array(digest)].map((value) => value.toString(16).padStart(2, "0")).join("")
-    expect(await connection.matches(signature)).to.be.true
-  })
-
-  it("should close and resume edit delivery after a late reconstruction pull failure", async () => {
+  it("should keep edits suspended across retries after a late reconstruction pull failure", async () => {
     for (const decline of [false, true]) {
       class FailingConnection extends ClientConnection {
         readonly requests: string[] = []
@@ -80,6 +40,8 @@ describe("ClientSession", () => {
         }
 
         reconstruct(reject: (error: Error | string) => void): Promise<void> {
+          this._reconstruction_enabled = true
+          this._capture_snapshot()
           return this._reconstruct_session_doc(
             decline ? {reconstruction_max_models: 0} : {},
             () => {}, reject,
@@ -110,8 +72,10 @@ describe("ClientSession", () => {
         readyState: WebSocket.OPEN, send() { delivered = true }, close() {},
       } as unknown as WebSocket
       range.start = 2
-      expect(delivered).to.be.true
+      expect(delivered).to.be.false
+      expect(connection.session.suspended).to.be.true
       connection.session.close()
+      expect(connection.session.suspended).to.be.false
     }
   })
 
@@ -343,33 +307,56 @@ describe("ClientSession", () => {
     }
   })
 
-  it("should decline once after an application reconstruction error", async () => {
-    class InspectingConnection extends ClientConnection {
-      readonly requests: string[] = []
+  for (const [mode, reason] of [
+    ["application-error", "application_error"],
+    ["upload-timeout", "timeout"],
+    ["upload-limit", "resource_limit"],
+  ]) {
+    it(`should decline once after a failed upload (${mode})`, async () => {
+      class InspectingConnection extends ClientConnection {
+        readonly requests: string[] = []
 
-      override async send_with_reply<T>(message: Message<unknown>): Promise<Message<T>> {
-        if (message.msgtype() == "RECONSTRUCT-DOC" || message.msgtype() == "RECONSTRUCT-DECLINE") {
-          this.requests.push(message.msgtype())
+        override async send_with_reply<T>(message: Message<unknown>): Promise<Message<T>> {
+          if (message.msgtype() == "RECONSTRUCT-DOC" || message.msgtype() == "RECONSTRUCT-DECLINE") {
+            this.requests.push(message.msgtype())
+          }
+          return await super.send_with_reply<T>(message)
         }
-        return await super.send_with_reply<T>(message)
       }
-    }
 
-    const connection = new InspectingConnection(url, token(), "bokeh-test-session-reconstruction=application-error")
+      const connection = new InspectingConnection(url, token(), `bokeh-test-session-reconstruction=${mode}`)
+      const session = await connection.connect()
+      try {
+        session.document.add_root(Range1d.create({start: 123}))
+        let reconnected: ClientReconnected | null = null
+        session.document.on_event(ClientReconnected, (_, event) => reconnected = event)
+        assert(connection.socket != null)
+        connection.socket.close()
+
+        await poll(() => reconnected != null, 100, 6000)
+        expect(connection.requests).to.be.equal(["RECONSTRUCT-DOC", "RECONSTRUCT-DECLINE"])
+        const event = reconnected as ClientReconnected | null
+        expect(event?.reconstructed).to.be.false
+        expect(event?.reconstruction_reason).to.be.equal(reason)
+        expect(session.document.roots().length).to.be.equal(0)
+      } finally {
+        session.close()
+      }
+    })
+  }
+
+  it("should distinguish capacity fallback from reconnecting to a live session", async () => {
+    const connection = new ClientConnection(url, token(), "bokeh-test-session-reconstruction=capacity")
     const session = await connection.connect()
     try {
-      session.document.add_root(Range1d.create({start: 123}))
       let reconnected: ClientReconnected | null = null
       session.document.on_event(ClientReconnected, (_, event) => reconnected = event)
       assert(connection.socket != null)
       connection.socket.close()
-
-      await poll(() => reconnected != null, 100, 6000)
-      expect(connection.requests).to.be.equal(["RECONSTRUCT-DOC", "RECONSTRUCT-DECLINE"])
+      await poll(() => reconnected != null, 100, 2000)
       const event = reconnected as ClientReconnected | null
-      expect(event?.reconstructed).to.be.false
-      expect(event?.reconstruction_reason).to.be.equal("application_error")
-      expect(session.document.roots().length).to.be.equal(0)
+      expect(event?.reconstruction_attempted).to.be.false
+      expect(event?.reconstruction_reason).to.be.equal("resource_limit")
     } finally {
       session.close()
     }
@@ -402,14 +389,15 @@ describe("ClientSession", () => {
     }
   })
 
-  it("should preserve scalar and binary edits made during reconstruction", async () => {
+  it("should discard edits from disconnect until reconstruction is confirmed", async () => {
     class EditingConnection extends ClientConnection {
       edited = false
       complete_edited = false
       readonly sent_types: string[] = []
 
       override send(message: Message<unknown>): boolean {
-        this.sent_types.push(message.msgtype())
+        const type = message.msgtype()
+        this.sent_types.push(type == "PATCH-DOC" ? (message.content as Patch).events[0].kind : type)
         return super.send(message)
       }
 
@@ -435,7 +423,13 @@ describe("ClientSession", () => {
     const session = await connection.connect()
     try {
       session.document.add_root(Range1d.create({start: 123, end: 456}))
-      session.document.add_root(ColumnDataSource.create({data: {x: new Float64Array([1, 2])}}))
+      const values = new Float64Array([1, 2])
+      session.document.add_root(ColumnDataSource.create({data: {x: values}}))
+      session.document.on_event("connection_lost", () => {
+        values[0] = 42
+        session.document.set_title("offline")
+      })
+      connection.sent_types.length = 0
       let reconnected = false
       session.document.on_event(ClientReconnected, () => reconnected = true)
       assert(connection.socket != null)
@@ -443,19 +437,20 @@ describe("ClientSession", () => {
 
       await poll(() => reconnected, 100, 2000)
       const [range, source] = session.document.roots() as [Range1d, ColumnDataSource]
-      expect(range.end).to.be.equal(789)
-      expect(range.start).to.be.equal(321)
+      expect(session.document.title()).to.be.equal("NodeJS application")
+      expect(range.end).to.be.equal(456)
+      expect(range.start).to.be.equal(123)
       const data = source.data instanceof Map ? source.data.get("x") : source.data.x
-      expect(data).to.be.equal(new Float64Array([8, 9]))
-      expect(connection.sent_types.indexOf("PATCH-DOC")).to.be.below(connection.sent_types.indexOf("RECONSTRUCT-COMPLETE"))
-      const complete = connection.sent_types.indexOf("RECONSTRUCT-COMPLETE")
-      expect(connection.sent_types.indexOf("PATCH-DOC", complete + 1)).to.be.equal(complete + 1)
+      expect(data).to.be.equal(new Float64Array([1, 2]))
+      expect(connection.sent_types).to.be.equal(["RECONSTRUCT-DOC", "PULL-DOC-REQ", "RECONSTRUCT-COMPLETE", "MessageSent"])
+      range.start = 88
+      expect(connection.sent_types.at(-1)).to.be.equal("ModelChanged")
     } finally {
       session.close()
     }
   })
 
-  it("should fall back to a fresh session before uploading an incompatible graph", async () => {
+  it("should fall back to a fresh session when the server rejects the graph", async () => {
     const connection = new ClientConnection(url, token(), "bokeh-test-session-reconstruction=incompatible")
     const session = await connection.connect()
 

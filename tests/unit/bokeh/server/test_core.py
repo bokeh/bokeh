@@ -421,7 +421,7 @@ def test_log_stats_only_logs_changes(caplog: pytest.LogCaptureFixture) -> None:
         assert logged() == []
 
 
-async def test_reconstruction_uses_repeatable_model_ids_across_servers() -> None:
+async def test_reconstruction_allows_independent_model_ids_across_servers() -> None:
     def modify_document(doc) -> None:
         doc.add_root(Div(text="fresh"))
 
@@ -439,7 +439,7 @@ async def test_reconstruction_uses_repeatable_model_ids_across_servers() -> None
         first_session = await first.applications["/"].create_session_if_needed("session")
         second_session = await second.applications["/"].create_session_if_needed("session", reconstruct=True)
 
-        assert first_session.document.roots[0].id == second_session.document.roots[0].id
+        assert first_session.document.roots[0].id != second_session.document.roots[0].id
         assert second_session.reconstruction_pending
         assert cast(Any, second_session.document.session_context).reconstructing
     finally:
