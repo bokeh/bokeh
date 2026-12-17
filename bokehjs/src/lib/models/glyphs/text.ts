@@ -241,17 +241,17 @@ export class TextView extends XYGlyphView {
       ctx.rotate(angle_i)
       ctx.translate(-dx_i, -dy_i)
 
-      if (text.v_doit(i) && !(label_i instanceof TextBox && label_i.text == "")) {
-        if (shape_i != "none" && (background_fill.v_doit(i) || background_hatch.v_doit(i) || border_line.v_doit(i))) {
-          const bbox = new BBox({x: 0, y: 0, width: swidth_i, height: sheight_i})
-          const visuals = {
-            fill: background_fill,
-            hatch: background_hatch,
-            line: border_line,
-          }
-          this._paint_shape(ctx, i, shape_i, bbox, visuals, border_radius)
+      if (shape_i != "none" && (background_fill.v_doit(i) || background_hatch.v_doit(i) || border_line.v_doit(i))) {
+        const bbox = new BBox({x: 0, y: 0, width: swidth_i, height: sheight_i})
+        const visuals = {
+          fill: background_fill,
+          hatch: background_hatch,
+          line: border_line,
         }
+        this._paint_shape(ctx, i, shape_i, bbox, visuals, border_radius)
+      }
 
+      if (text.v_doit(i)) {
         const {left, top} = padding
         ctx.translate(left, top)
         label_i.visuals = text.values(i)

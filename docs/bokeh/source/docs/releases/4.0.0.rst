@@ -561,6 +561,4 @@ Bug fixes
   when it was set after the widget was rendered.
 * Fixed plots getting stuck or breaking after extreme zooming in or out (:bokeh-pull:`15938`).
 * Fixed outlined text with a transparent or ``None`` fill being skipped in
-  visibility checks and rendering, and skipped background painting for
-  invisible or empty text in ``Text`` glyphs and ``LabelSet``
-  (:bokeh-issue:`16025`, :bokeh-pull:`16027`).
+  ``Text`` visibility checks and rendering (:bokeh-issue:`16025`, :bokeh-pull:`16027`).

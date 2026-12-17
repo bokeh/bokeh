@@ -3,10 +3,11 @@ import {display, fig} from "#framework/layouts"
 
 import * as sinon from "sinon"
 import {TextView} from "@bokehjs/models/glyphs/text"
+import {LabelSet} from "@bokehjs/models/annotations/label_set"
 import {Title} from "@bokehjs/models/annotations/title"
 import type {Context2d} from "@bokehjs/core/util/canvas"
 import type {GlyphRenderer} from "@bokehjs/models/renderers/glyph_renderer"
-import type {ColumnDataSource} from "@bokehjs/models/sources/column_data_source"
+import {ColumnDataSource} from "@bokehjs/models/sources/column_data_source"
 import type {Text} from "@bokehjs/models/glyphs/text"
 import type {GlyphRendererView} from "@bokehjs/models/renderers/glyph_renderer"
 import type {XYPlotView} from "@bokehjs/models/plots/xy_plot_canvas"
@@ -222,14 +223,14 @@ describe("Text glyph", () => {
       }
     })
 
-    it("should skip painting background when text is not visible or empty", async () => {
+    it("should paint background independently of text visibility in Text glyph", async () => {
       const cases = [
-        {text: ["hidden"], text_color: null, text_outline_color: null},
-        {text: ["hidden"], text_color: "#00000000", text_outline_color: null},
-        {text: ["hidden"], text_color: "white", text_outline_color: "black", text_alpha: 0},
-        {text: [""], text_color: "white", text_outline_color: "black"},
+        {text: ["hidden"], text_color: null, text_outline_color: null, expect_stroke: false},
+        {text: ["hidden"], text_color: "#00000000", text_outline_color: null, expect_stroke: false},
+        {text: ["hidden"], text_color: "#ff000000", text_outline_color: null, expect_stroke: true},
+        {text: ["hidden"], text_color: "white", text_outline_color: "black", text_alpha: 0, expect_stroke: false},
       ]
-      for (const attrs of cases) {
+      for (const {expect_stroke, ...attrs} of cases) {
         const p = fig([200, 200], {x_range: [0, 4], y_range: [0, 4]})
         const renderer = p.text({
           x: [2],
@@ -244,12 +245,68 @@ describe("Text glyph", () => {
         const stroke_text = sinon.spy(ctx, "strokeText")
         try {
           glyph_view.paint(ctx, new Int32Array([0]))
-          expect(paint_shape.called).to.be.false
-          expect(stroke_text.called).to.be.false
+          expect(paint_shape.calledOnce).to.be.true
+          expect(stroke_text.called).to.be.equal(expect_stroke)
         } finally {
           stroke_text.restore()
           paint_shape.restore()
         }
+      }
+    })
+
+    it("should paint LabelSet backgrounds independently and render transparent outlined text", async () => {
+      for (const [text_color, expect_paint] of [["#00000000", false], ["#ff000000", true]] as const) {
+        const source = ColumnDataSource.create({data: {x: [2], y: [2], text: ["a"]}})
+        const labels = LabelSet.create({
+          x: {field: "x"},
+          y: {field: "y"},
+          text: {field: "text"},
+          source,
+          text_color,
+          text_outline_color: null,
+          background_fill_color: "#bbbbbb",
+        })
+        const p = fig([200, 200], {x_range: [0, 4], y_range: [0, 4]})
+        p.add_layout(labels)
+        const {view} = await display(p)
+        const label_set_view = view.owner.get_one(labels)
+        const ctx = document.createElement("canvas").getContext("2d")! as Context2d
+        const fill = sinon.spy(ctx, "fill")
+        const stroke_text = sinon.spy(ctx, "strokeText")
+        try {
+          ;(label_set_view as any)._paint_text(ctx, 0, "a", 10, 10, 0)
+          expect(fill.calledOnce).to.be.true
+          expect(stroke_text.called).to.be.equal(expect_paint)
+        } finally {
+          stroke_text.restore()
+          fill.restore()
+        }
+      }
+
+      const source = ColumnDataSource.create({data: {x: [2], y: [2], text: ["a"]}})
+      const outlined = LabelSet.create({
+        x: {field: "x"},
+        y: {field: "y"},
+        text: {field: "text"},
+        source,
+        text_color: null,
+        text_outline_color: "black",
+        background_fill_color: "#bbbbbb",
+      })
+      const p = fig([200, 200], {x_range: [0, 4], y_range: [0, 4]})
+      p.add_layout(outlined)
+      const {view} = await display(p)
+      const label_set_view = view.owner.get_one(outlined)
+      const ctx = document.createElement("canvas").getContext("2d")! as Context2d
+      const fill = sinon.spy(ctx, "fill")
+      const stroke_text = sinon.spy(ctx, "strokeText")
+      try {
+        ;(label_set_view as any)._paint_text(ctx, 0, "a", 10, 10, 0)
+        expect(fill.calledOnce).to.be.true
+        expect(stroke_text.calledOnce).to.be.true
+      } finally {
+        stroke_text.restore()
+        fill.restore()
       }
     })
 
