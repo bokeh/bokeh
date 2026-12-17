@@ -63,7 +63,7 @@ export class PasswordInputView extends TextInputView {
           onChange={(event) => this.model.value = event.currentTarget.value}
           onInput={(event) => this.model.value_input = event.currentTarget.value}
         />
-        <InputButtonGroup input={() => this._text_el.peek()}>
+        <InputButtonGroup label="Password options" input={() => this._text_el.peek()}>
           <InputButton
             class={password_input_css.toggle}
             label="Show password"

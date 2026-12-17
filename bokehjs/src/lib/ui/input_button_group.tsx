@@ -5,8 +5,8 @@ import {Component} from "preact"
 import type {ComponentChildren, TargetedFocusEvent, TargetedKeyboardEvent, VNode} from "preact"
 
 export type InputButtonGroupProps = {
-  /** Accessible name of the group, e.g. "Search options", if it needs one. */
-  label?: string
+  /** Accessible name of the group, e.g. "Search options". */
+  label: string
   /** The input the buttons belong to, which has to be a sibling of the group. */
   input: () => HTMLInputElement | HTMLTextAreaElement | null
   /** Called with keys not used by the group. */
@@ -106,8 +106,9 @@ export class InputButtonGroup extends Component<InputButtonGroupProps> {
     return (
       <div
         class={input_button_css.input_button_group}
-        // A toolbar, so that screen readers announce that arrow keys move between buttons.
-        role={label != null ? "toolbar" : undefined}
+        // A toolbar, also with one button, so that screen readers announce that
+        // buttons are used with arrow keys.
+        role="toolbar"
         aria-label={label}
         onKeyDown={this._on_key_down}
         onFocusOut={onFocusOut}

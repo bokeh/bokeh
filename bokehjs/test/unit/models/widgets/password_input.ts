@@ -103,6 +103,11 @@ describe("PasswordInput", () => {
     expect_not_null(input_el)
     expect_not_null(button_el)
 
+    const toolbar_el = button_el.parentElement
+    expect_not_null(toolbar_el)
+    expect(toolbar_el.getAttribute("role")).to.be.equal("toolbar")
+    expect(toolbar_el.getAttribute("aria-label")).to.be.equal("Password options")
+
     input_el.focus()
     input_el.setSelectionRange(3, 3)
     input_el.dispatchEvent(new KeyboardEvent("keydown", {key: "ArrowRight", bubbles: true, cancelable: true}))
