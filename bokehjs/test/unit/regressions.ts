@@ -2636,4 +2636,32 @@ describe("Bug", () => {
       }
     })
   })
+
+  describe("in issue #10023", () => {
+    it("doesn't truncate typed array columns longer than rollover when streaming", () => {
+      const source = new ColumnDataSource({
+        data: {
+          x: new Float64Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]),
+          y: new Int32Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]),
+        },
+      })
+
+      source.stream({x: [100, 200], y: [100, 200]}, 5)
+
+      expect(source.get("x")).to.be.equal(new Float64Array([8, 9, 10, 100, 200]))
+      expect(source.get("y")).to.be.equal(new Int32Array([8, 9, 10, 100, 200]))
+    })
+
+    it("doesn't truncate typed array columns when streaming more values than rollover", () => {
+      const source = new ColumnDataSource({
+        data: {
+          x: new Float64Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]),
+        },
+      })
+
+      source.stream({x: [100, 200, 300, 400, 500, 600]}, 5)
+
+      expect(source.get("x")).to.be.equal(new Float64Array([200, 300, 400, 500, 600]))
+    })
+  })
 })
