@@ -1421,3 +1421,35 @@ class TestGraphDataSource:
         assert len(events) == 1
         assert isinstance(events[0], ColumnDataChangedEvent)
         assert events[0].model is source.nodes
+
+
+class TestColumnDataSourceEventSnapshotting:
+    def test_replace_then_stream_snapshots_queued_event(self) -> None:
+        source = ColumnDataSource(data=dict(x=[1, 2, 3], y=[1, 2, 3]))
+        document = Document()
+        document.add_root(source)
+        events: list[Any] = []
+        document.on_change(events.append)
+
+        source.data = dict(x=[], y=[])
+        source.stream(dict(x=[10], y=[10]))
+
+        assert len(events) == 2
+        assert isinstance(events[0], ColumnDataChangedEvent)
+        assert events[0]._data_to_serialize() == {"x": [], "y": []}
+        assert dict(source.data) == {"x": [10], "y": [10]}
+
+    def test_update_then_stream_snapshots_queued_event(self) -> None:
+        source = ColumnDataSource(data=dict(x=[1, 2], y=[1, 2]))
+        document = Document()
+        document.add_root(source)
+        events: list[Any] = []
+        document.on_change(events.append)
+
+        source.data.update(dict(x=[], y=[]))
+        source.stream(dict(x=[5], y=[6]))
+
+        assert len(events) == 2
+        assert isinstance(events[0], ColumnDataChangedEvent)
+        assert events[0]._data_to_serialize() == {"x": [], "y": []}
+        assert dict(source.data) == {"x": [5], "y": [6]}

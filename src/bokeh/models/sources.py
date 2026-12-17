@@ -599,6 +599,19 @@ class ColumnDataSource(ColumnarDataSource):
 
             warn(f"Unable to find column '{name}' in data source")
 
+    def _trigger(self, attr: str, old: Any, new: Any,
+            hint: DocumentPatchedEvent | None = None, *, setter: Setter | None = None) -> None:
+        from ..document.events import ColumnDataChangedEvent
+
+        # Queued replacements must retain their values across later in-place stream/patch calls.
+        if isinstance(hint, ColumnDataChangedEvent) and hint.data is None:
+            data = hint._data_to_serialize()
+            hint.data = {
+                col: value.copy() if isinstance(value, (list, np.ndarray)) else value
+                for col, value in data.items()
+            }
+        super()._trigger(attr, old, new, hint, setter=setter)
+
     def stream(self, new_data: DataDictArg, rollover: int | None = None) -> None:
         ''' Efficiently update data source columns with new append-only data.
 
