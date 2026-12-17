@@ -559,9 +559,9 @@ API changes
   ``case_sensitive`` and ``search_strategy`` by default, which take some of
   the width of the input. Set ``search_buttons=False`` to hide them.
 * The button showing the password of :class:`~bokeh.models.PasswordInput` is
-  no longer reachable with ``Tab``. Use ``Alt+S`` (``Option+Command+S`` on
-  macOS) instead. The button is slightly wider and appears pressed while the
-  password is shown.
+  no longer reachable with ``Tab``. Use ``Right`` at the end of the password to
+  move to it, or ``Alt+S`` (``Option+Command+S`` on macOS) instead. The button
+  is slightly wider and appears pressed while the password is shown.
 * Text of input widgets uses the font of the widget, i.e. ``--bokeh-font-size``
   (12px by default) and the font family of the theme, instead of the
   browser's default font of form controls. Inputs without a fixed width are

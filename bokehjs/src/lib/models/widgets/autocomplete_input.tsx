@@ -15,7 +15,7 @@ import * as inputs_css from "styles/widgets/inputs.css"
 import * as dropdown_css from "styles/dropdown.css"
 import * as completions_css from "styles/completions.css"
 
-import type {TargetedEvent, TargetedKeyboardEvent} from "preact"
+import type {TargetedKeyboardEvent} from "preact"
 
 export class AutocompleteInputView extends TextInputView {
   declare readonly model: AutocompleteInput
@@ -66,9 +66,8 @@ export class AutocompleteInputView extends TextInputView {
           on_search_strategy={(value) => this.model.search_strategy = value}
           open_on_focus={true}
           on_select={this._select}
+          on_change={this._commit}
           onKeyUp={this._key_up}
-          onChange={this._change}
-          onBlur={this._blur}
           onInput={(event) => this.model.value_input = event.currentTarget.value}
         />
       </InputLayout>
@@ -76,20 +75,6 @@ export class AutocompleteInputView extends TextInputView {
   }
 
   @bind
-  protected _change(event: TargetedEvent<HTMLInputElement>): void {
-    this._commit(event.currentTarget.value)
-  }
-
-  @bind
-  protected _blur(event: TargetedEvent<HTMLInputElement, FocusEvent>): void {
-    // `change` isn't dispatched if the input was cleared after a completion was
-    // selected, if it was empty when focused, so clear the value here as well.
-    const {value} = event.currentTarget
-    if (value == "" && this.model.value != "") {
-      this.model.value = ""
-    }
-  }
-
   protected _commit(input_value: string): void {
     const completion = this._completions.active.peek()
     if (completion != null) {
@@ -107,7 +92,6 @@ export class AutocompleteInputView extends TextInputView {
     }
     // The input shows the selected completion, so update `value_input` as well.
     this.model.setv({value: text, value_input: text})
-    this._text_el.peek()?.focus()
     this._completions.hide()
   }
 

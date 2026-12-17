@@ -99,7 +99,7 @@ describe("AutocompleteInput", () => {
     const completions = ["apple", "apricot", "avocado"]
     const obj = AutocompleteInput.create({completions, min_characters: 1, restrict: true})
     const {view} = await display(obj, [500, 300])
-    const {type, press} = typing(view)
+    const {input_el, type, press} = typing(view)
 
     await type("ap")
     await press("Enter")
@@ -114,12 +114,12 @@ describe("AutocompleteInput", () => {
     await press("Enter")
     expect(obj.value).to.be.equal("")
 
-    // Also when the input loses focus, which doesn't dispatch `change` here.
+    // Also when the input loses focus.
     await type("ap")
     await press("Enter")
     expect(obj.value).to.be.equal("apple")
     await type("")
-    view.shadow_el.querySelector("input")?.dispatchEvent(new FocusEvent("blur"))
+    input_el.blur()
     await view.ready
     expect(obj.value).to.be.equal("")
   })
@@ -345,6 +345,140 @@ describe("AutocompleteInput", () => {
     expect(input_el.getAttribute("aria-expanded")).to.be.equal("false")
   })
 
+  describe("with buttons used with the keyboard", () => {
+    async function setup(attrs: Partial<AutocompleteInput.Attrs> = {}) {
+      const obj = AutocompleteInput.create({
+        completions: ["Pineapple", "Apple", "Grape"],
+        min_characters: 1,
+        search_buttons: ["case_sensitive", "search_strategy"],
+        dropdown_button: true,
+        ...attrs,
+      })
+      const {view} = await display(obj, [500, 300])
+      const {input_el, type} = typing(view)
+      const buttons = () => [...view.shadow_el.querySelectorAll<HTMLButtonElement>(".bk-input-button")]
+      const focused = () => view.shadow_el.activeElement
+      // Presses a key in the focused element.
+      const press = async (key: string, init: KeyboardEventInit = {}) => {
+        const event = new KeyboardEvent("keydown", {key, bubbles: true, cancelable: true, ...init})
+        focused()?.dispatchEvent(event)
+        await view.ready
+        return event
+      }
+      const focus = async (el: HTMLElement) => {
+        el.focus()
+        await view.ready
+      }
+      return {obj, view, input_el, type, buttons, focused, press, focus}
+    }
+
+    it("should move between the text and buttons with arrow keys, but not with Tab", async () => {
+      const {input_el, type, buttons, focused, press, focus} = await setup()
+      const [case_el, strategy_el, toggle_el] = buttons()
+      expect(buttons().map((el) => el.tabIndex)).to.be.equal([-1, -1, -1])
+
+      await focus(input_el)
+      await type("ap")
+
+      // Only from the end of the text.
+      input_el.setSelectionRange(1, 1)
+      expect((await press("ArrowRight")).defaultPrevented).to.be.false
+      input_el.setSelectionRange(0, 2)
+      expect((await press("ArrowRight")).defaultPrevented).to.be.false
+      input_el.setSelectionRange(2, 2)
+      expect((await press("ArrowRight", {shiftKey: true})).defaultPrevented).to.be.false
+      expect((await press("ArrowRight", {repeat: true})).defaultPrevented).to.be.false
+      expect(focused()).to.be.equal(input_el)
+
+      expect((await press("ArrowRight")).defaultPrevented).to.be.true
+      expect(focused()).to.be.equal(case_el)
+      await press("ArrowRight")
+      expect(focused()).to.be.equal(strategy_el)
+      await press("ArrowRight")
+      expect(focused()).to.be.equal(toggle_el)
+      await press("ArrowRight")
+      expect(focused()).to.be.equal(toggle_el)
+      await press("Home")
+      expect(focused()).to.be.equal(case_el)
+      await press("End")
+      expect(focused()).to.be.equal(toggle_el)
+      await press("ArrowLeft")
+      expect(focused()).to.be.equal(strategy_el)
+      await press("ArrowLeft")
+      expect(focused()).to.be.equal(case_el)
+
+      // Back to the end of the text.
+      input_el.setSelectionRange(0, 0)
+      await press("ArrowLeft")
+      expect(focused()).to.be.equal(input_el)
+      expect([input_el.selectionStart, input_el.selectionEnd]).to.be.equal([2, 2])
+    })
+
+    it("should allow to reach the toggle alone", async () => {
+      const {input_el, buttons, focused, press, focus} = await setup({search_buttons: []})
+      await focus(input_el)
+      await press("ArrowRight")
+      expect(focused()).to.be.equal(buttons()[0])
+    })
+
+    it("should not use arrow keys without buttons", async () => {
+      const {input_el, focused, press, focus} = await setup({search_buttons: [], dropdown_button: false})
+      await focus(input_el)
+      expect((await press("ArrowRight")).defaultPrevented).to.be.false
+      expect(focused()).to.be.equal(input_el)
+    })
+
+    it("should commit the text only after focus leaves both the input and its buttons", async () => {
+      const {obj, view, input_el, type, buttons, focus} = await setup()
+      const [, strategy_el] = buttons()
+
+      await focus(input_el)
+      await type("ap")
+      expect(offered(view)).to.be.equal(["Pineapple", "Apple", "Grape"])
+
+      await focus(strategy_el)
+      expect(input_el.getAttribute("aria-expanded")).to.be.equal("true")
+      expect(obj.value).to.be.equal("")
+
+      strategy_el.click()
+      await view.ready
+      expect(obj.search_strategy).to.be.equal("starts_with")
+      expect(view.shadow_el.activeElement).to.be.equal(strategy_el)
+      expect(offered(view)).to.be.equal(["Apple"])
+      expect(obj.value).to.be.equal("")
+
+      strategy_el.blur()
+      await view.ready
+      expect(input_el.getAttribute("aria-expanded")).to.be.equal("false")
+      expect(obj.value).to.be.equal("Apple")
+      expect(input_el.value).to.be.equal("Apple")
+      expect(view.shadow_el.activeElement).to.be.null
+    })
+
+    it("should control the list of completions from buttons", async () => {
+      const {view, input_el, type, buttons, focused, press, focus} = await setup()
+      const [case_el,, toggle_el] = buttons()
+
+      await focus(input_el)
+      await type("ap")
+      await focus(case_el)
+      expect((await press("Escape")).defaultPrevented).to.be.true
+      expect(input_el.getAttribute("aria-expanded")).to.be.equal("false")
+      expect(focused()).to.be.equal(case_el)
+      expect((await press("Escape")).defaultPrevented).to.be.false
+
+      await focus(toggle_el)
+      toggle_el.click()
+      await view.ready
+      expect(input_el.getAttribute("aria-expanded")).to.be.equal("true")
+      expect(focused()).to.be.equal(toggle_el)
+
+      expect((await press("ArrowDown")).defaultPrevented).to.be.true
+      expect(focused()).to.be.equal(input_el)
+      expect(input_el.getAttribute("aria-activedescendant")).to.be.equal("menu-option-1")
+    })
+  })
+
   it("should switch search options with left Alt+C, Alt+D, Alt+S and Shift+Alt+S, but not with AltGr", async () => {
     const completions = ["apple", "apricot"]
     const obj = AutocompleteInput.create({completions, case_sensitive: true, search_buttons: []})
@@ -400,12 +534,10 @@ describe("AutocompleteInput", () => {
     expect_not_null(case_el)
     expect(case_el.getAttribute("aria-keyshortcuts")).to.be.equal("Alt+C")
     expect(case_el.getAttribute("title")).to.be.equal("Match case (Alt+C)")
-    expect(case_el.getAttribute("tabindex")).to.be.equal("-1")
     const strategy_el = view.shadow_el.querySelector("button[data-strategy]")
     expect_not_null(strategy_el)
     expect(strategy_el.getAttribute("aria-keyshortcuts")).to.be.equal("Alt+S Shift+Alt+S")
     expect(strategy_el.getAttribute("title")).to.be.equal("Starts with pattern (Alt+S)")
-    expect(strategy_el.getAttribute("tabindex")).to.be.equal("-1")
   })
 
   it("should switch search options with ⌥⌘C, ⌥⌘A, ⌥⌘S and ⌥⇧⌘S on macOS, but not with Option alone", async () => {

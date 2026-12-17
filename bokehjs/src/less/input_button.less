@@ -37,6 +37,15 @@
     .icon-mask-base(var(--icon-color));
   }
 
+  &:focus-visible {
+    outline: none;
+
+    .bk-face {
+      outline: 2px solid var(--input-focus-border-color);
+      outline-offset: -2px; // inside, because table cells clip their contents
+    }
+  }
+
   &:hover:not(:disabled) .bk-face {
     background-color: var(--active-tool-background);
   }
@@ -55,8 +64,15 @@
   }
 }
 
+// Buttons reachable with arrow keys (see `InputButtonGroup`).
+.bk-input-button-group {
+  flex: none;
+  align-self: stretch;
+  display: flex;
+}
+
 // Let buttons use the padding of the box, so that they don't affect its height,
 // which is preserved by its `min-height`. The input is centered.
-.bk-inner:has(> .bk-input-button) {
+.bk-inner:has(.bk-input-button) {
   padding-block: 0;
 }

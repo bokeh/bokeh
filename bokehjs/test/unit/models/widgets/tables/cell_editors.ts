@@ -233,6 +233,36 @@ describe("CellEditor", () => {
     })
   })
 
+  it("should keep keys of buttons in the editor, but let Tab move to another cell", () => {
+    const model = StringEditor.create({completions: ["a", "b"], search_buttons: ["search_strategy"]})
+    with_editor((container) => new StringEditorView({column: {model, parent: null}, container}), (editor) => {
+      const leaked: string[] = []
+      editor.el.addEventListener("keydown", (event) => leaked.push(event.key))
+      const press = (key: string) => {
+        const el = editor.shadow_el.activeElement
+        el?.dispatchEvent(new KeyboardEvent("keydown", {key, bubbles: true, composed: true}))
+      }
+      const button_el = editor.shadow_el.querySelector("button[data-strategy]")
+      expect_not_null(button_el)
+
+      press("ArrowRight")
+      expect(editor.shadow_el.activeElement).to.be.equal(button_el)
+      press("Enter")
+      press("End")
+      press("Home")
+      press("ArrowLeft")
+      expect(editor.shadow_el.activeElement).to.be.equal(editor.inputEl)
+      expect(leaked).to.be.equal([])
+
+      press("Tab")
+      press("ArrowRight")
+      expect(editor.shadow_el.activeElement).to.be.equal(button_el)
+      press("Tab")
+      expect(editor.shadow_el.activeElement).to.be.equal(editor.inputEl) // the browser or the grid moves on from here
+      expect(leaked).to.be.equal(["Tab", "Tab"])
+    })
+  })
+
   it("should render options of SelectEditor", () => {
     const model = SelectEditor.create({options: ["a", "b", "c"]})
     with_editor((container) => new SelectEditorView({column: {model, parent: null}, container}), (editor) => {

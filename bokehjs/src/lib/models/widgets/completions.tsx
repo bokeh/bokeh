@@ -12,6 +12,7 @@ import {strip_diacritics} from "core/util/diacritics"
 import {delay} from "core/util/defer"
 import {fuzzy_match, bonus_of} from "./fuzzy"
 import {InputButton} from "ui/input_button"
+import {InputButtonGroup} from "ui/input_button_group"
 import type {Shortcut} from "ui/input_button"
 import {Enum} from "core/kinds"
 import type {Infer} from "core/kinds"
@@ -757,6 +758,11 @@ export type ComboboxProps = InputAttributes & FilterOptions & {
   input_ref?: Ref<HTMLInputElement>
   /** Called after a completion was put into the input. */
   on_select?: (text: string) => void
+  /**
+   * Called when the combobox loses focus, if its text has changed. Unlike with
+   * `onChange`, moving between the input and its buttons doesn't count.
+   */
+  on_change?: (text: string) => void
   /** Whether to show a button that toggles the list of completions. */
   toggle?: boolean
   /**
@@ -779,8 +785,8 @@ export type ComboboxProps = InputAttributes & FilterOptions & {
 }
 
 /**
- * A text input offering completions (an ARIA combobox), followed by an optional
- * toggle and by the list of completions. These are rendered as siblings, so
+ * A text input offering completions (an ARIA combobox), followed by optional
+ * buttons and by the list of completions. These are rendered as siblings, so
  * that the owner provides the layout (e.g. a flex box), which is also the anchor
  * of the list. The owner has to provide `styles/dropdown.css` and
  * `styles/completions.css`.
@@ -789,6 +795,10 @@ export type ComboboxProps = InputAttributes & FilterOptions & {
  * `Escape` when the list is shown) don't propagate, so the combobox can live in
  * a widget handling these keys itself, e.g. a data table. Other keys are passed
  * to `onKeyDown`.
+ *
+ * Search buttons and the toggle are reachable with arrow keys from the end of the
+ * text (see `InputButtonGroup`). While any of them has focus, the list stays open
+ * and is still controlled with the keyboard.
  *
  * The input is uncontrolled, i.e. its value isn't managed by this component,
  * so that re-rendering doesn't reset what the user typed.
@@ -804,6 +814,7 @@ export function Combobox(props: ComboboxProps): VNode {
     list: _list,
     input_ref,
     on_select: _on_select,
+    on_change: _on_change,
     toggle=false,
     search_buttons=[],
     on_case_sensitive: _on_case_sensitive,
@@ -832,6 +843,19 @@ export function Combobox(props: ComboboxProps): VNode {
       input_ref.current = el
     }
   }, [input_ref])
+
+  // The input, its buttons and the list share their parent.
+  const is_inside = (target: EventTarget | null): boolean => {
+    const parent = el_ref.current?.parentElement
+    return parent != null && target instanceof Node && parent.contains(target)
+  }
+  const has_focus = (): boolean => {
+    const root = el_ref.current?.getRootNode() as Document | ShadowRoot | undefined
+    return is_inside(root?.activeElement ?? null)
+  }
+
+  // The text when the combobox got focus, or last reported to the owner.
+  const reported_ref = useRef("")
 
   const disabled = attributes.disabled == true
   useLayoutEffect(() => {
@@ -895,7 +919,7 @@ export function Combobox(props: ComboboxProps): VNode {
     const request = new AbortController()
     const {signal} = request
     // Ignore completions which are no longer needed, e.g. after more typing
-    // (calls are also cancelled when the input loses focus or by `Escape`).
+    // (calls are also cancelled when the combobox loses focus or by `Escape`).
     const current = () => !signal.aborted && el.value == term
     const result = (() => {
       try {
@@ -934,7 +958,7 @@ export function Combobox(props: ComboboxProps): VNode {
   }
 
   // Offer completions again when matching changes, e.g. using search buttons.
-  // Also when none matched before, which closed the list, if the input has
+  // Also when none matched before, which closed the list, if the combobox has
   // focus and text, e.g. when cycling through strategies until one matches.
   const {case_sensitive=true, ignore_diacritics=true, search_strategy="includes"} = props
   useLayoutEffect(() => {
@@ -942,7 +966,7 @@ export function Combobox(props: ComboboxProps): VNode {
       refresh(true)
     } else {
       const {current: el} = el_ref
-      if (el != null && el.value != "" && (el.getRootNode() as Document | ShadowRoot).activeElement == el) {
+      if (el != null && el.value != "" && has_focus()) {
         refresh()
       }
     }
@@ -954,6 +978,7 @@ export function Combobox(props: ComboboxProps): VNode {
       el.value = text
       el.focus()
     }
+    reported_ref.current = text
     list.hide()
     props_ref.current.on_select?.(text)
   }
@@ -962,7 +987,7 @@ export function Combobox(props: ComboboxProps): VNode {
    * Handles shortcuts of search buttons (see `search_shortcuts`), if any of
    * the buttons is shown, so that options without a button can be switched too.
    */
-  const search_shortcut = (event: TargetedKeyboardEvent<HTMLInputElement>): boolean => {
+  const search_shortcut = (event: KeyboardEvent): boolean => {
     const {search_buttons=[], case_sensitive=true, ignore_diacritics=true, search_strategy="includes"} = props_ref.current
     if (search_buttons.length == 0) {
       return false
@@ -984,31 +1009,35 @@ export function Combobox(props: ComboboxProps): VNode {
     return false
   }
 
-  const on_key_down = (event: TargetedKeyboardEvent<HTMLInputElement>) => {
-    const handled = search_shortcut(event) || (() => {
-      switch (event.key) {
-        case "ArrowUp":
-        case "ArrowDown": {
-          if (list.open.peek()) {
-            return list.navigate(event.key)
-          }
-          refresh(true)
-          return true
-        }
-        case "Enter": {
-          const completion = list.active.peek()
-          if (completion != null) {
-            select(completion)
-            return true
-          }
-          return false
-        }
-        case "Escape":
-          cancel()
+  /** Handles keys of the list, both in the input and in its buttons. */
+  const list_key = (event: KeyboardEvent): boolean => {
+    switch (event.key) {
+      case "ArrowUp":
+      case "ArrowDown": {
+        // From a button, because completions are highlighted for the input.
+        el_ref.current?.focus()
+        if (list.open.peek()) {
           return list.navigate(event.key)
-        default:
-          return false
+        }
+        refresh(true)
+        return true
       }
+      case "Escape":
+        cancel()
+        return list.navigate(event.key)
+      default:
+        return false
+    }
+  }
+
+  const on_key_down = (event: TargetedKeyboardEvent<HTMLInputElement>) => {
+    const handled = search_shortcut(event) || list_key(event) || InputButtonGroup.enter(event) || (() => {
+      const completion = list.active.peek()
+      if (event.key == "Enter" && completion != null) {
+        select(completion)
+        return true
+      }
+      return false
     })()
     if (handled) {
       event.preventDefault()
@@ -1018,28 +1047,54 @@ export function Combobox(props: ComboboxProps): VNode {
     }
   }
 
+  const on_button_key_down = (event: KeyboardEvent) => {
+    if (search_shortcut(event) || list_key(event)) {
+      event.preventDefault()
+      event.stopPropagation()
+    }
+  }
+
   const on_input = (event: TargetedEvent<HTMLInputElement, InputEvent>) => {
     refresh()
     props_ref.current.onInput?.(event)
   }
 
   const on_focus_in = (event: TargetedEvent<HTMLInputElement, FocusEvent>) => {
-    if (props_ref.current.open_on_focus ?? false) {
-      refresh()
+    if (!is_inside(event.relatedTarget)) {
+      reported_ref.current = event.currentTarget.value
+      if (props_ref.current.open_on_focus ?? false) {
+        refresh()
+      }
     }
     props_ref.current.onFocusIn?.(event)
   }
 
-  const on_blur = (event: TargetedEvent<HTMLInputElement, FocusEvent>) => {
+  const on_focus_out = (event: FocusEvent) => {
+    if (is_inside(event.relatedTarget)) {
+      return
+    }
+    const text = el_ref.current?.value ?? ""
+    // The combobox still has focus if it's the window that lost it.
+    if (text != reported_ref.current && !has_focus()) {
+      reported_ref.current = text
+      props_ref.current.on_change?.(text) // before hiding the list, so that the owner can use it
+    }
     cancel()
     list.hide()
+  }
+
+  const on_blur = (event: TargetedEvent<HTMLInputElement, FocusEvent>) => {
+    on_focus_out(event)
     props_ref.current.onBlur?.(event)
   }
 
   const on_toggle = () => {
     const was_open = list.open.peek()
     // Before toggling, because focusing may offer completions (`open_on_focus`).
-    el_ref.current?.focus()
+    // When a button has focus, leave it there.
+    if (!has_focus()) {
+      el_ref.current?.focus()
+    }
     if (was_open) {
       cancel()
       list.hide()
@@ -1048,7 +1103,6 @@ export function Combobox(props: ComboboxProps): VNode {
     }
   }
 
-  // The input, its toggle and the list share their parent.
   const ignore = (event: UIEvent) => {
     const parent = el_ref.current?.parentElement
     return parent != null && event.composedPath().includes(parent)
@@ -1117,16 +1171,26 @@ export function Combobox(props: ComboboxProps): VNode {
         onFocusIn={on_focus_in}
         onBlur={on_blur}
       />
-      {[...new Set(search_buttons)].map(search_button)}
-      {toggle && (
-        <InputButton
-          class={completions_css.completions_toggle}
-          label="Show completions"
-          aria-controls={list.menu_id}
-          aria-expanded={open}
-          disabled={disabled}
-          onClick={on_toggle}
-        />
+      {(search_buttons.length != 0 || toggle) && (
+        <InputButtonGroup
+          label="Search options"
+          input={() => el_ref.current}
+          onKeyDown={on_button_key_down}
+          onFocusOut={on_focus_out}
+        >
+          {[...new Set(search_buttons)].map(search_button)}
+          {toggle && (
+            <InputButton
+              key="toggle"
+              class={completions_css.completions_toggle}
+              label="Show completions"
+              aria-controls={list.menu_id}
+              aria-expanded={open}
+              disabled={disabled}
+              onClick={on_toggle}
+            />
+          )}
+        </InputButtonGroup>
       )}
       {isFunction(props.completions) && (
         // An indeterminate progress line along the bottom of the input box.

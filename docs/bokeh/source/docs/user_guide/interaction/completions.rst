@@ -81,6 +81,13 @@ for all buttons and ``False`` for none. Shortcuts work whenever any button is
 shown, also for options without a button, and are shown in the tooltips of the
 buttons.
 
+The buttons can be used without shortcuts as well. Press :kbd:`Right` at the end
+of the text to move to the buttons, :kbd:`Left` and :kbd:`Right` to move between
+them, and :kbd:`Enter` or :kbd:`Space` to use one. The completions stay shown and
+follow the changes. :kbd:`Left` moves back from the first button to the text, and
+:kbd:`Down` to the completions. :kbd:`Tab` always moves to another input or table
+cell.
+
 Only the left :kbd:`Alt` key counts, because the right one (:kbd:`AltGr`) is
 used to type characters on many keyboard layouts, e.g. :kbd:`AltGr+S` types
 "ś" in Polish. On macOS, :kbd:`Option` alone types characters too, so

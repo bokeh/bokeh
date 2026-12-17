@@ -35,11 +35,12 @@ export type InputButtonProps = ButtonAttributes & {
 
 /**
  * A small icon button shown inside an input box, e.g. the show/hide button of
- * a password input or the search buttons of a combobox. It isn't reachable
- * with Tab, so that it doesn't get in the way of moving between inputs, and
- * it keeps the focus in the input when clicked. Keyboard access is provided
- * with shortcuts (see `InputButton.matches()`), handled by the owner while
- * the input has focus. Its icon is set with CSS on `.bk-icon`.
+ * a password input or the search buttons of a combobox. It isn't
+ * reachable with `Tab`, so that it doesn't get in the way of moving between
+ * inputs, but with arrow keys, if it's in an `InputButtonGroup`. It keeps the
+ * focus in the input when clicked. Shortcuts (see `InputButton.matches()`) are
+ * handled by the owner while the input has focus. Its icon is set with CSS on
+ * `.bk-icon`.
  */
 export class InputButton extends Component<InputButtonProps> {
   static readonly stylesheet = input_button_css.default

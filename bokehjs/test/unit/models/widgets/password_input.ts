@@ -95,6 +95,22 @@ describe("PasswordInput", () => {
     expect(input_el.type).to.be.equal("password")
   })
 
+  it("should allow to reach the toggle button with arrow keys", async () => {
+    const {view} = await display(PasswordInput.create({value: "foo"}), null)
+
+    const input_el = view.shadow_el.querySelector("input")
+    const button_el = view.shadow_el.querySelector("button")
+    expect_not_null(input_el)
+    expect_not_null(button_el)
+
+    input_el.focus()
+    input_el.setSelectionRange(3, 3)
+    input_el.dispatchEvent(new KeyboardEvent("keydown", {key: "ArrowRight", bubbles: true, cancelable: true}))
+    expect(view.shadow_el.activeElement).to.be.equal(button_el)
+    button_el.dispatchEvent(new KeyboardEvent("keydown", {key: "ArrowLeft", bubbles: true, cancelable: true}))
+    expect(view.shadow_el.activeElement).to.be.equal(input_el)
+  })
+
   it("should toggle the password with ⌥⌘S on macOS, but not with Option alone", async () => {
     const {mac} = InputButton
     InputButton.mac = true

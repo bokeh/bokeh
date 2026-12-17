@@ -217,8 +217,12 @@ class CompletionsCommon(HasProps):
     ``"case_sensitive"`` and ``"search_strategy"`` buttons are shown. ``True``
     shows all buttons and ``False`` none.
 
-    The buttons aren't reachable with Tab, so that they don't get in the way of
-    moving between inputs. Instead, while the input has focus, ``Alt+C``
+    Press Right at the end of the text to move to the buttons, Left and Right to
+    move between them, and Enter or Space to use one. Left moves back from the
+    first button to the text. The list of completions stays open and follows
+    the changes. Tab always moves to another input.
+
+    There are also keyboard shortcuts, for use in the input: ``Alt+C``
     switches case sensitivity, ``Alt+D`` switches ignoring diacritics, and
     ``Alt+S`` and ``Shift+Alt+S`` cycle through search strategies forwards and
     backwards (like clicking and Shift-clicking the button). These shortcuts

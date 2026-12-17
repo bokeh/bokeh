@@ -5,6 +5,7 @@ import type * as p from "core/properties"
 import {bind} from "core/class"
 import {InputButton} from "ui/input_button"
 import type {Shortcut} from "ui/input_button"
+import {InputButtonGroup} from "ui/input_button_group"
 import * as password_input_css from "styles/widgets/password_input.css"
 import * as inputs_css from "styles/widgets/inputs.css"
 
@@ -35,6 +36,8 @@ export class PasswordInputView extends TextInputView {
     if (InputButton.matches(event, PasswordInputView._toggle_shortcut)) {
       event.preventDefault()
       this._toggle_click()
+    } else if (InputButtonGroup.enter(event)) {
+      event.preventDefault()
     }
   }
 
@@ -60,15 +63,17 @@ export class PasswordInputView extends TextInputView {
           onChange={(event) => this.model.value = event.currentTarget.value}
           onInput={(event) => this.model.value_input = event.currentTarget.value}
         />
-        <InputButton
-          class={password_input_css.toggle}
-          label="Show password"
-          shortcuts={[PasswordInputView._toggle_shortcut]}
-          pressed={unprotected}
-          aria-controls={this.input_id}
-          disabled={disabled}
-          onClick={this._toggle_click}
-        />
+        <InputButtonGroup input={() => this._text_el.peek()}>
+          <InputButton
+            class={password_input_css.toggle}
+            label="Show password"
+            shortcuts={[PasswordInputView._toggle_shortcut]}
+            pressed={unprotected}
+            aria-controls={this.input_id}
+            disabled={disabled}
+            onClick={this._toggle_click}
+          />
+        </InputButtonGroup>
       </InputLayout>
     )
   }
