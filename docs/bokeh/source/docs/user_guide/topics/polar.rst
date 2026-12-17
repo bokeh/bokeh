@@ -222,16 +222,16 @@ during initialization and later configuration changes. The small
 ``polar_figure`` API exposes only the supported polar methods. Use
 :class:`~bokeh.plotting.figure` for Cartesian plotting.
 
-``PolarText`` glyphs, ``Label``, and ``LabelSet`` support polar data positions.
-For text glyphs, use ``radius`` and ``theta`` for position and ``angle``
-for rotation. For labels, ``x`` is radius and ``y`` is angle, with both
-``x_units`` and ``y_units`` set to ``"data"``. Text sizes, rotation, and
-pixel offsets retain their usual screen-space meaning. Labels may also use
-screen or canvas coordinates, with neither dimension in data units.
-Use numeric positions for ``Label``. A ``LabelSet`` can also use a field
-of factor names for ``y`` when the angular range is categorical.
-Mixed data and screen units
-and symbolic data positions produce a validation error. BokehJS warns and
+Use ``PolarText`` glyphs to label observations. Set ``radius`` and ``theta``
+for position and ``angle`` for rotation. With a categorical angular range,
+``theta`` can reference a column of factor names.
+
+To annotate a single point with ``Label``, set ``x`` to the numeric radius
+and ``y`` to the numeric angle, with both ``x_units`` and ``y_units`` set to
+``"data"``. Text sizes, rotation, and pixel offsets retain their usual
+screen-space meaning. Labels may also use screen or canvas coordinates,
+with neither dimension in data units. Mixed data and screen units and
+symbolic data positions produce a validation error. BokehJS warns and
 skips these labels so other renderers can still paint.
 Other annotations using data coordinates are not supported in polar contexts.
 Cartesian axes, grids, ``Slope``, and ``ScaleBar`` require Cartesian coordinates.
@@ -338,10 +338,9 @@ Native ``polar_figure`` defaults to degrees and rejects negative radii.
 Labeled observations
 --------------------
 
-Use a shared source to keep point labels aligned with observations as data
-changes. ``Label`` highlights a single reference point, ``LabelSet`` names
-each station, and a text glyph marks the base. Labels follow polar pan,
-zoom, and source range changes.
+The station markers and names share a data source so they stay aligned
+as observations change. ``polar_figure.text()`` draws each station name
+and marks the base. A single ``Label`` highlights the reference point.
 
 .. bokeh-plot:: __REPO__/examples/topics/polar/labeled_points.py
     :source-position: above

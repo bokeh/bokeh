@@ -1,4 +1,4 @@
-import {label_coordinate_error, uses_data_coordinates} from "./annotation"
+import {logger} from "core/logging"
 import {TextAnnotation, TextAnnotationView} from "./text_annotation"
 import {compute_angle, invert_angle, atan2} from "core/util/math"
 import type {CoordinateMapper} from "core/util/bbox"
@@ -36,12 +36,21 @@ export class LabelView extends TextAnnotationView implements Pannable {
   declare model: Label
   declare visuals: Label.Visuals
 
-  protected override get data_error(): string | null {
+  private get data_error(): string | null {
+    if (this.coordinates.is_separable) {
+      return null
+    }
     const {x, y, x_units, y_units} = this.model
-    return label_coordinate_error(this.coordinates, x_units, y_units) ??
-      (!this.coordinates.is_separable && x_units == "data" && (x instanceof Coordinate || y instanceof Coordinate)
-        ? "Polar data labels require numeric radius and angle positions" : null)
+    if ((x_units == "data") != (y_units == "data")) {
+      return "Polar labels require both x_units and y_units to be data, or neither"
+    }
+    if (x_units == "data" && (x instanceof Coordinate || y instanceof Coordinate)) {
+      return "Polar data labels require numeric radius and angle positions"
+    }
+    return null
   }
+
+  private _reported_data_error = false
 
   override get uses_plot_coordinate_system(): boolean {
     return true
@@ -82,11 +91,16 @@ export class LabelView extends TextAnnotationView implements Pannable {
 
   get origin(): SXY {
     const {x, y, x_offset, y_offset, x_units, y_units} = this.model
-    const data_position = uses_data_coordinates(x_units, y_units)
-    if (!this.has_valid_data) {
+    const problem = this.data_error
+    if (problem != null) {
+      if (!this._reported_data_error) {
+        logger.warn(`Skipping ${this.model.type}: ${problem}`)
+        this._reported_data_error = true
+      }
       return {sx: NaN, sy: NaN}
     }
-    if (data_position && isNumber(x) && isNumber(y)) {
+    this._reported_data_error = false
+    if (x_units == "data" && y_units == "data" && isNumber(x) && isNumber(y)) {
       const [sx, sy] = this.coordinates.compute(x, y)
       return {sx: sx + x_offset, sy: sy - y_offset}
     }
