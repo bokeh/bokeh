@@ -1,14 +1,26 @@
 :host {
   position: relative;
-  display: inline-block;
-  width: max-content;
-  height: max-content;
-  pointer-events: all;
-  cursor: text;
+  pointer-events: none;
+}
+
+/* A frame in text coordinates, i.e. rotated for vertical titles. */
+.bk-frame {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  display: flex;
+  box-sizing: border-box;
 }
 
 .bk-label {
+  flex: none;
+  width: max-content;
+  height: max-content;
   white-space: pre;
+  pointer-events: auto;
+  cursor: text;
+  user-select: text;
 }
 
 .bk-label:empty {
