@@ -31,7 +31,7 @@ export abstract class PolarGlyphAPI {
   }
 
   text<Source extends GlyphSource = ColumnDataSource>(args: GlyphOptions<PolarTextArgs, Source>): GlyphRendererWithSource<PolarText, SourceOf<Source>>
-  text<Source extends GlyphSource = ColumnDataSource>(radius: PolarTextArgs["radius"], theta: PolarTextArgs["theta"], text: PolarTextArgs["text"], args?: GlyphOptions<Omit<PolarTextArgs, "radius" | "theta">, Source>): GlyphRendererWithSource<PolarText, SourceOf<Source>>
+  text<Source extends GlyphSource = ColumnDataSource>(radius: PolarTextArgs["radius"], theta: PolarTextArgs["theta"], text: PolarTextArgs["text"], args?: GlyphOptions<Omit<PolarTextArgs, "radius" | "theta" | "text">, Source>): GlyphRendererWithSource<PolarText, SourceOf<Source>>
   text(...args: unknown[]): GlyphRenderer<PolarText> {
     return this._build_glyph(PolarText, "text", ["radius", "theta", "text"], args)
   }

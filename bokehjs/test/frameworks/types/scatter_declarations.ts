@@ -139,3 +139,5 @@ Scatter.create({defs: {"@wrong": (_obj: PolarScatter) => {}}})
 
 // @ts-expect-error Positional bounds aren't options for the same call.
 figure.polar_sector(0, 1, 0, 90, {inner_radius: 0})
+// @ts-expect-error Positional text can't also be supplied as an option.
+figure.text([1], [90], ["A"], {text: ["B"]})

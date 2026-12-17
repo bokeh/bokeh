@@ -31,23 +31,30 @@ export abstract class SelectionPolicy extends Model {
 
 function hit_test_renderers(geometry: Geometry, renderer_views: GlyphRendererView[], mode: SelectionMode,
     combine: "update_through_union" | "update_through_intersection"): HitTestResult {
-  let result: HitTestResult = null
-  for (const renderer of renderer_views) {
-    const hit = renderer.hit_test(geometry)
-    if (hit == null) {
-      continue
-    }
-    // Once merged, segment indices no longer identify the line they came from.
-    if (mode == "toggle" && hit.selected_glyph != null && renderer.model.data_source.selected.selected_glyphs.includes(hit.selected_glyph)) {
-      hit.clear()
-    }
-    if (result == null) {
-      result = hit
-    } else {
-      result[combine](hit)
+  if (renderer_views.length == 1) {
+    return renderer_views[0].hit_test(geometry)
+  }
+
+  const hits = renderer_views.map((renderer) => renderer.hit_test(geometry)).filter((hit) => hit != null)
+  if (hits.length == 0) {
+    return null
+  }
+
+  // A union with row hits toggles the rows and their accompanying glyphs together.
+  // Otherwise remove toggled glyphs before merging loses the owner of each segment.
+  if (mode == "toggle" && (combine == "update_through_intersection" || !hits.some((hit) => hit.indices.length != 0))) {
+    const {selected_glyphs} = renderer_views[0].model.data_source.selected
+    for (const hit of hits) {
+      if (hit.selected_glyph != null && selected_glyphs.includes(hit.selected_glyph)) {
+        hit.clear()
+      }
     }
   }
-  return result
+
+  return hits.reduce((result, hit) => {
+    result[combine](hit)
+    return result
+  })
 }
 
 export namespace IntersectRenderers {
