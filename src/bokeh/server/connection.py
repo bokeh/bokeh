@@ -98,7 +98,7 @@ class ServerConnection:
         if getattr(session, "reconstruction_pending", False) and message.msgtype not in {"RECONSTRUCT-DOC", "RECONSTRUCT-DECLINE"}:
             raise ProtocolError("Session reconstruction requires RECONSTRUCT-DOC or RECONSTRUCT-DECLINE")
         if getattr(session, "reconstruction_confirmation_pending", False) and message.msgtype not in {
-            "PATCH-DOC", "PULL-DOC-REQ", "RECONSTRUCT-COMPLETE",
+            "PULL-DOC-REQ", "RECONSTRUCT-COMPLETE",
         }:
             raise ProtocolError("Session reconstruction requires reconciliation and RECONSTRUCT-COMPLETE")
         if message.msgtype not in {

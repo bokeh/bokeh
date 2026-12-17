@@ -111,17 +111,13 @@ async def test_pending_reconstruction_rejects_normal_messages() -> None:
     with pytest.raises(ProtocolError, match="requires RECONSTRUCT-DOC"):
         await conn.handle(sync())
 
-async def test_confirmation_accepts_journaled_client_patches_before_completion() -> None:
+async def test_confirmation_rejects_client_patches_before_completion() -> None:
     conn, session = connection()
     session.reconstruction_confirmation_pending = True
     request = Message(Message.create_header("PATCH-DOC"), {"events": []})
-    expected = ok(request.header["msgid"])
-    session._handle_patch.return_value = expected
-
-    reply = await conn.handle(request)
-
-    assert reply is expected
-    session._handle_patch.assert_awaited_once_with(request, conn)
+    with pytest.raises(ProtocolError, match="requires reconciliation"):
+        await conn.handle(request)
+    session._handle_patch.assert_not_awaited()
 
 
 async def test_handle_does_not_expose_exception_details() -> None:

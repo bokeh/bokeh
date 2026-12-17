@@ -21,9 +21,7 @@ log = logging.getLogger(__name__)
 #-----------------------------------------------------------------------------
 
 import asyncio
-import hashlib
 import inspect
-import json
 import threading
 import time
 from copy import copy
@@ -219,7 +217,6 @@ class ServerSession:
         self._reconstruction_confirmation_pending = False
         self._reconstruction_restored = False
         self._reconstruction_snapshot_attempted = False
-        self._reconstruction_signature_cache: str | None = None
         self._reconstruction_connection: ServerConnection | None = None
         self._reconstruction_max_models = reconstruction_max_models
         self._reconstruction_timeout_seconds = reconstruction_timeout_seconds
@@ -253,14 +250,6 @@ class ServerSession:
     @property
     def reconstruction_in_progress(self) -> bool:
         return self._reconstruction_pending or self._reconstruction_confirmation_pending
-
-    @property
-    def reconstruction_signature(self) -> str:
-        if self._reconstruction_signature_cache is None:
-            graph = sorted((model.id, model.__qualified_model__) for model in self.document.models)
-            payload = json.dumps(graph, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-            self._reconstruction_signature_cache = hashlib.sha256(payload).hexdigest()
-        return self._reconstruction_signature_cache
 
     @property
     def reconstruction_remaining_seconds(self) -> float | None:
@@ -489,9 +478,7 @@ class ServerSession:
 
         await _await_cancellation_safe(send_reply())
         if self._reconstruction_confirmation_pending and self.owns_reconstruction(connection):
-            # The canonical pull is now fully on the wire. Subscribe before
-            # journal replay so callback-derived server changes are returned
-            # to the reconstructing browser, while session callbacks remain paused.
+            # Preserve server changes after the pull while session callbacks remain paused.
             connection.subscribe_session()
 
     def _session_callback_added(self, event: SessionCallbackAdded) -> None:

@@ -23,7 +23,6 @@ log = logging.getLogger(__name__)
 import asyncio
 import threading
 import weakref
-from contextlib import nullcontext
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -37,7 +36,6 @@ from ..application.application import ServerContext, SessionContext
 from ..document import Document
 from ..protocol.exceptions import ProtocolError
 from ..util.asyncio import Loop
-from ..util.serialization import session_model_ids
 from ..util.token import get_token_payload
 from .session import ServerSession
 
@@ -351,17 +349,6 @@ class ApplicationContext:
     async def _create_session(self, session_id: ID, request: RequestLike | None = None,
             token: str | None = None, *, reconstruct: bool = False,
             reconstruction_permit: ReconstructionPermit | None = None) -> ServerSession:
-        id_scope = session_model_ids(session_id) if self._client_session_reconstruction else nullcontext()
-        with id_scope:
-            return await self._create_session_with_model_ids(
-                session_id, request, token,
-                reconstruct=reconstruct,
-                reconstruction_permit=reconstruction_permit,
-            )
-
-    async def _create_session_with_model_ids(self, session_id: ID, request: RequestLike | None = None,
-            token: str | None = None, *, reconstruct: bool = False,
-            reconstruction_permit: ReconstructionPermit | None = None) -> ServerSession:
         reconstruct = reconstruct and self._client_session_reconstruction
         doc = Document()
 
@@ -415,6 +402,9 @@ class ApplicationContext:
         session_context._set_session(session)
         self._session_contexts[session_id] = session_context
         return session
+
+    def has_session(self, session_id: ID) -> bool:
+        return session_id in self._sessions or session_id in self._pending_sessions
 
     def get_session(self, session_id: ID) -> ServerSession:
         if session_id in self._sessions:

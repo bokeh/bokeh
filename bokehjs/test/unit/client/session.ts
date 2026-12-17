@@ -26,10 +26,6 @@ class FakeConnection {
   readonly messages: Message<Patch>[] = []
   closed = false
 
-  queue_reconstruction_patch(): boolean {
-    return false
-  }
-
   send(message: Message<Patch>): void {
     this.messages.push(message)
   }

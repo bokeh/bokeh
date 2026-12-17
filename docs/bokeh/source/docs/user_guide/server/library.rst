@@ -83,8 +83,9 @@ and shutdown through ASGI lifespan events.
 Client session reconstruction
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-An ASGI application can opt in to recovering a browser's last synchronized
-document when it reconnects to a process that no longer holds its session:
+An ASGI application can opt in to recovering the browser's document as it was
+when the browser detected a disconnect. This applies when the browser
+reconnects to a process that no longer holds its session.
 
 .. code-block:: python
 
@@ -93,16 +94,22 @@ document when it reconnects to a process that no longer holds its session:
        client_session_reconstruction=True,
    )
 
-The server advertises reconstruction during the WebSocket handshake only for
-reconnecting clients whose session is missing. The browser then uploads its
-document state, including binary data. If the state is unavailable or does not
+The browser saves a snapshot at disconnect, including a copy of binary data.
+Interaction pauses while reconnecting. Changes made during this interval
+are discarded. The browser uploads the snapshot only if the server requests
+it for a missing session. If the state is unavailable or does not
 match the new application document, the browser loads the new server document.
 The same fallback applies when the server's concurrent reconstruction limit is
 reached. If an application callback fails during restoration, the browser
 reconnects and requests a fresh document without repeating the failed upload.
-Edits made during the upload are replayed after it completes. Applications can
-check ``curdoc().session_context.reconstructing`` while building the new
-session. The browser's ``ClientReconnected`` event reports whether restoration
+
+The server matches models by type and position in the document, including
+root order, property names, list positions and map keys. Model IDs can change.
+Keep these positions stable across workers. Swapping two otherwise identical
+widgets can restore their values to the wrong widgets.
+
+Applications can check ``curdoc().session_context.reconstructing`` while
+building the new session. The browser's ``ClientReconnected`` event reports whether restoration
 was attempted and whether it succeeded.
 
 This is single-client recovery within an ASGI deployment. It does not restore

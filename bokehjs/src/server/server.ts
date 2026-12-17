@@ -123,12 +123,15 @@ wss.on("connection", (ws, req: Request) => {
   const receiver = new Receiver()
   log(`Connected to session ${session.id}`)
 
-  const ack = Message.create("ACK", reconstruct ? {
+  const ack = Message.create("ACK", reconstruct && reconstruction_mode != "capacity" ? {
     session_reconstruction: true,
-    reconstruction_signature: reconstruction_mode == "incompatible" ? "incompatible" : undefined,
+    reconstruction_enabled: true,
     reconstruction_max_bytes: reconstruction_mode == "limit" ? 1 : 100_000_000,
     reconstruction_max_models: 100_000,
-  } : {})
+  } : {
+    reconstruction_enabled: reconstruction_mode != null,
+    reconstruction_code: reconstruct ? "resource_limit" : undefined,
+  })
   ack.send(ws)
 
   ws.addEventListener("message", (event) => {
@@ -152,6 +155,21 @@ wss.on("connection", (ws, req: Request) => {
               session.buffers,
             )
           case "RECONSTRUCT-DOC":
+            if (reconstruction_mode == "upload-timeout" || reconstruction_mode == "upload-limit") {
+              if (reconstruction_mode == "upload-timeout") {
+                ws.close(4000, "Session reconstruction timed out")
+              } else {
+                ws.close(1009, "Message too large")
+              }
+              return null
+            }
+            if (reconstruction_mode == "incompatible") {
+              return Message.create("ERROR", {
+                text: "Incompatible graph",
+                reconstruction_code: "incompatible_graph",
+                reconstruction_fallback: true,
+              })
+            }
             if (reconstruction_mode == "application-error" && !failed_reconstructions.has(session.id)) {
               failed_reconstructions.add(session.id)
               return Message.create("ERROR", {

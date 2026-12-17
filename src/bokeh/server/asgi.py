@@ -151,14 +151,14 @@ class BokehASGI:
     because ASGI does not expose portable ping-frame operations.
 
     Set ``client_session_reconstruction=True`` to let a reconnecting browser
-    reconstruct its last synchronized document when it reaches a process that
+    restore its document as of disconnection when it reaches a process that
     does not already hold the session. This is a single-client continuity
     feature and does not provide distributed session ownership or fencing.
     The ``session_reconstruction_max_models``,
     ``session_reconstruction_max_bytes``,
     ``session_reconstruction_timeout_seconds``, and
     ``session_reconstruction_max_concurrent`` keyword arguments bound its
-    resource use; they are forwarded to :class:`BokehServerCore`.
+    resource use. They are forwarded to :class:`BokehServerCore`.
     '''
 
     def __init__(
@@ -560,18 +560,22 @@ class BokehASGI:
         try:
             session_id = get_session_id(token)
             reconnect = request.arguments.get("bokeh-reconnect", [b""])[-1] == b"true"
+            reconstruct = self._core.client_session_reconstruction and reconnect
+            missing = reconstruct and not context.has_session(session_id)
             session = await self._core.create_session_if_needed(
                 context,
                 session_id,
                 request,
                 token,
-                reconstruct=self._core.client_session_reconstruction and reconnect,
+                reconstruct=reconstruct,
             )
             reconstructing = session.reconstruction_in_progress
+            limited = missing and not reconstructing
             connection = self._core.new_connection(transport, session, subscribe_session=not reconstructing)
             if reconstructing and not session.claim_reconstruction(connection):
                 if session.abandon_unstarted_reconstruction():
                     reconstructing = False
+                    limited = True
                     connection.subscribe_session()
                 else:
                     raise ProtocolError("Another client is reconstructing this session")
@@ -582,7 +586,8 @@ class BokehASGI:
             )
             await transport.send_message(ack(
                 session_reconstruction=reconstructing,
-                reconstruction_signature=session.reconstruction_signature if reconstructing else None,
+                reconstruction_enabled=self._core.client_session_reconstruction,
+                reconstruction_code="resource_limit" if limited else None,
                 reconstruction_max_bytes=self._core.session_reconstruction_max_bytes if reconstructing else None,
                 reconstruction_max_models=self._core.session_reconstruction_max_models if reconstructing else None,
             ))
