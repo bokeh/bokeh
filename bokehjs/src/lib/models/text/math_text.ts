@@ -27,9 +27,13 @@ const {abs, cos, max, round, sin} = Math
 export abstract class MathTextView extends BaseTextView implements GraphicsBox {
   declare model: MathText
 
-  override html(): HTMLElement {
-    // TODO switch to tex2html(), but this requires stylesheets
-    return this.provider.MathJax!.tex2svg(this.text)
+  /**
+   * Renders the same SVG as painted on canvas, or the raw text, if the
+   * provider isn't ready yet (the parent is expected to re-render then).
+   */
+  override html(): Node {
+    const el = this.provider.MathJax != null ? this._process_text() : undefined
+    return el ?? document.createTextNode(this.text)
   }
 
   graphics(): GraphicsBox {
@@ -400,7 +404,7 @@ export abstract class MathTextView extends BaseTextView implements GraphicsBox {
       return
     }
     if (this.provider.status == "not_started" || this.provider.status == "loading") {
-      this.provider.ready.connect(() => this.fetch_image())
+      this.provider.ready.connect(() => void this.fetch_image())
     }
     if (this.provider.status == "loaded") {
       void this.fetch_image()
