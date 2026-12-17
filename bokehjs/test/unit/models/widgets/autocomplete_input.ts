@@ -796,6 +796,66 @@ describe("AutocompleteInput", () => {
       expect(calls[1].signal.aborted).to.be.true
     })
 
+    it("should cancel calls when a completion is chosen", async () => {
+      const {calls, completions} = provider()
+      const obj = AutocompleteInput.create({completions, min_characters: 1})
+      const {view} = await display(obj, [500, 300])
+      const {input_el, type, press} = typing(view)
+
+      await type("app")
+      await settled(view)
+      calls[0].resolve(["apple"])
+      await settled(view)
+      expect(offered(view)).to.be.equal(["apple"])
+
+      // Completions of the previous text are offered until there are new ones.
+      await type("apple")
+      await press("Enter")
+      expect(obj.value).to.be.equal("apple")
+      expect(calls[1].signal.aborted).to.be.true
+
+      await delay(250)
+      await view.ready
+      expect(searching_bar(view).active).to.be.false
+
+      calls[1].resolve(["apple", "apple pie"])
+      await settled(view)
+      expect(input_el.getAttribute("aria-expanded")).to.be.equal("false")
+    })
+
+    it("should not offer completions of the previous text after a failure", async () => {
+      const {calls, completions} = provider()
+      const obj = AutocompleteInput.create({completions, min_characters: 1})
+      const {view} = await display(obj, [500, 300])
+      const {input_el, type, press} = typing(view)
+
+      await type("ap")
+      await settled(view)
+      calls[0].resolve(["apple", "apricot"])
+      await settled(view)
+      expect(offered(view)).to.be.equal(["apple", "apricot"])
+
+      await type("apx")
+      await delay(250)
+      await view.ready
+      expect(searching_bar(view).active).to.be.true
+
+      calls[1].resolve(Promise.reject(new Error("not available")))
+      await settled(view)
+      expect(searching_bar(view).active).to.be.false
+      expect(input_el.getAttribute("aria-expanded")).to.be.equal("false")
+      expect(offered(view)).to.be.equal([])
+      await press("Enter")
+      expect(obj.value).to.be.equal("")
+
+      // Typing more tries again.
+      await type("ap")
+      await settled(view)
+      calls[2].resolve(["apple", "apricot"])
+      await settled(view)
+      expect(offered(view)).to.be.equal(["apple", "apricot"])
+    })
+
     it("should report invalid completions", async () => {
       const completions = CustomJS.create({code: "return [1, 2, 3]"})
       const obj = AutocompleteInput.create({completions, min_characters: 1})

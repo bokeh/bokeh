@@ -919,7 +919,8 @@ export function Combobox(props: ComboboxProps): VNode {
     const request = new AbortController()
     const {signal} = request
     // Ignore completions which are no longer needed, e.g. after more typing
-    // (calls are also cancelled when the combobox loses focus or by `Escape`).
+    // (calls are also cancelled when a completion is chosen, when the combobox
+    // loses focus, or by `Escape`).
     const current = () => !signal.aborted && el.value == term
     const result = (() => {
       try {
@@ -947,7 +948,7 @@ export function Combobox(props: ComboboxProps): VNode {
       (error: unknown) => {
         if (!signal.aborted) {
           logger.error("failed to provide completions", error)
-          list.update(list.items.peek(), list.highlight.peek())
+          list.update([]) // any offered ones are for a previous text
         }
       },
     ).finally(() => {
@@ -979,6 +980,7 @@ export function Combobox(props: ComboboxProps): VNode {
       el.focus()
     }
     reported_ref.current = text
+    cancel()
     list.hide()
     props_ref.current.on_select?.(text)
   }
