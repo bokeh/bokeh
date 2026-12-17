@@ -1119,18 +1119,14 @@ export function Combobox(props: ComboboxProps): VNode {
       />
       {[...new Set(search_buttons)].map(search_button)}
       {toggle && (
-        <button
-          type="button"
+        <InputButton
           class={completions_css.completions_toggle}
-          tabIndex={-1}
-          aria-label="Show completions"
+          label="Show completions"
           aria-controls={list.menu_id}
           aria-expanded={open}
           disabled={disabled}
-          // Keep the focus in the input.
-          onPointerDown={(event) => event.preventDefault()}
           onClick={on_toggle}
-        >{"\u25be"}</button>
+        />
       )}
       {isFunction(props.completions) && (
         // An indeterminate progress line along the bottom of the input box.
