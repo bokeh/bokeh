@@ -86,6 +86,14 @@ describe("models/widgets/completions module", () => {
       })
     })
 
+    it("should support characters outside of the BMP with search_strategy='fuzzy'", () => {
+      const options = {search_strategy: "fuzzy"} as const
+      expect(filter_completions(["😀"], "😀", options)).to.be.equal(["😀"])
+      expect(filter_completions(["a😀b", "a😁b"], "a😀", options)).to.be.equal(["a😀b"])
+      expect(filter_completions(["😀 abc"], "ac", options)).to.be.equal(["😀 abc"])
+      expect(match_completion("a😀b", "😀b", options)).to.be.equal([[1, 4]])
+    })
+
     describe("with ignore_diacritics=true", () => {
       const completions = ["Łódź", "Lodz", "Pieśń", "Piesn", "Kraków"]
 

@@ -51,6 +51,31 @@ describe("StringEditor", () => {
     }
   })
 
+  it("should keep an edit in progress when completions are added or removed", async () => {
+    const {model, editor, input_el, type, options, cleanup} = create_editor([])
+    try {
+      type("typed")
+      input_el.setSelectionRange(1, 3)
+      for (const completions of [["abc"], []]) {
+        model.completions = completions
+        await rendered()
+        expect(input_el.getAttribute("role")).to.be.equal(completions.length != 0 ? "combobox" : null)
+        expect(editor.shadow_el.querySelector("[role=listbox]") != null).to.be.equal(completions.length != 0)
+        expect(editor.inputEl).to.be.equal(input_el)
+        expect(editor.shadow_el.activeElement).to.be.equal(input_el)
+        expect(editor.getValue()).to.be.equal("typed")
+        expect([input_el.selectionStart, input_el.selectionEnd]).to.be.equal([1, 3])
+      }
+      model.completions = ["abc"]
+      await rendered()
+      type("a")
+      await rendered()
+      expect(options()).to.be.equal(["abc"])
+    } finally {
+      cleanup()
+    }
+  })
+
   it("should offer filtered completions in a top layer listbox", async () => {
     const {editor, input_el, type, options, cleanup} = create_editor(["San Diego", "San Jose", "Boston"])
     try {

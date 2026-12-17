@@ -10,8 +10,8 @@ ended.
 The server finds cities containing the typed text, given the search options
 (case sensitivity, ignoring diacritics, and the maximum number of completions),
 so its replies are offered as they are. Other search strategies aren't
-supported by the server, which then replies with all cities containing the
-typed text, which are then filtered by the input.
+supported by the server, which then replies with all cities, which are then
+filtered by the input.
 
 In a real application, the callback would fetch completions, e.g.:
 
@@ -42,7 +42,7 @@ latency = Slider(title="Latency (ms)", start=0, end=2000, step=50, value=500, wi
 
 log = Div(text="Requests will be listed here.", styles={"font-family": "monospace", "white-space": "pre"})
 
-# Simulates a request to a server, which returns cities containing the typed text, after a delay.
+# Simulates a request to a server, which returns cities after a delay.
 completions = CustomJS(args=dict(cities=cities, latency=latency, log=log), code=r"""
 // Lists the latest requests, newest first.
 function report(log, term, status) {
@@ -64,6 +64,12 @@ export default async function({cities, latency, log}, _obj, {term, options, sign
     throw error
   }
 
+  // Other search strategies aren't supported, so let the input filter cities.
+  if (search_strategy != "includes") {
+    report(log, term, `${cities.length} cities to filter in ${elapsed()}`)
+    return cities
+  }
+
   const fold = (text) => {
     const normalized = text.normalize("NFD")
     const stripped = ignore_diacritics ? normalized.replace(/\p{M}/gu, "") : normalized
@@ -71,16 +77,9 @@ export default async function({cities, latency, log}, _obj, {term, options, sign
   }
   const query = fold(term)
   const found = cities.filter((city) => fold(city).includes(query))
-
-  // Other search strategies aren't supported, so let the input filter cities.
-  if (search_strategy == "includes") {
-    const completions = max_completions != null ? found.slice(0, max_completions) : found
-    report(log, term, `${completions.length} cities in ${elapsed()}`)
-    return {completions, filtered: true}
-  } else {
-    report(log, term, `${found.length} cities to filter in ${elapsed()}`)
-    return found
-  }
+  const completions = max_completions != null ? found.slice(0, max_completions) : found
+  report(log, term, `${completions.length} cities in ${elapsed()}`)
+  return {completions, filtered: true}
 }
 """)
 

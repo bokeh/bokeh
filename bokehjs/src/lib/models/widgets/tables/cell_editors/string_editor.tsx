@@ -35,28 +35,27 @@ export class StringEditorView extends CellEditorView {
       dropdown_button,
       search_buttons,
     } = this.model
-    if (isArray(completions) && completions.length == 0) {
-      return <input type="text" ref={ref} onKeyDown={onKeyDown}/>
-    } else {
-      return (
-        <Combobox
-          input_ref={ref}
-          onKeyDown={onKeyDown}
-          completions={completions_of(this.model)}
-          case_sensitive={case_sensitive}
-          ignore_diacritics={ignore_diacritics}
-          search_strategy={search_strategy}
-          min_characters={min_characters}
-          max_completions={max_completions}
-          toggle={dropdown_button}
-          search_buttons={search_buttons}
-          on_case_sensitive={(value) => this.model.case_sensitive = value}
-          on_ignore_diacritics={(value) => this.model.ignore_diacritics = value}
-          on_search_strategy={(value) => this.model.search_strategy = value}
-          top_layer={true} // SlickGrid clips the contents of cells
-        />
-      )
-    }
+    return (
+      <Combobox
+        input_ref={ref}
+        onKeyDown={onKeyDown}
+        completions={completions_of(this.model)}
+        // Without completions this is a plain input, but always the same element, so
+        // that changing completions doesn't affect an edit in progress.
+        enabled={!isArray(completions) || completions.length != 0}
+        case_sensitive={case_sensitive}
+        ignore_diacritics={ignore_diacritics}
+        search_strategy={search_strategy}
+        min_characters={min_characters}
+        max_completions={max_completions}
+        toggle={dropdown_button}
+        search_buttons={search_buttons}
+        on_case_sensitive={(value) => this.model.case_sensitive = value}
+        on_ignore_diacritics={(value) => this.model.ignore_diacritics = value}
+        on_search_strategy={(value) => this.model.search_strategy = value}
+        top_layer={true} // SlickGrid clips the contents of cells
+      />
+    )
   }
 
   override renderEditor(): void {

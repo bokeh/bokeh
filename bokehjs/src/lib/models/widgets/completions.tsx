@@ -371,7 +371,7 @@ function fuzzy_search(matching: CharMatching): Search {
     let matches_at: (i: number, j: number) => boolean
     let char_at: (j: number) => string
     let range_of: (j: number) => MatchRange
-    if ((!has_diacritics || !ignore_diacritics) && folded.length == text.length && !/[\p{M}\uD800-\uDFFF]/u.test(text)) {
+    if ((!has_diacritics || !ignore_diacritics) && folded.length == text.length && !/[\p{M}\u{10000}-\u{10FFFF}]/u.test(text)) {
       m = text.length
       matches_at = (i, j) => term[i].exact == folded[j]
       char_at = (j) => text[j]
@@ -481,6 +481,10 @@ export class CompletionsList {
   preselect: boolean = true
   /** Whether completions are being searched for, e.g. by a slow provider. */
   readonly searching = signal<boolean>(false)
+  /** The completion to commit if the combobox loses focus, after `dismiss()`. */
+  dismissed: string | null = null
+  /** Matches the current text, if the offered completions are for a previous one. */
+  protected _outdated: Matcher | null = null
 
   /** The highlighted completion, if the list is shown. */
   readonly active = computed<string | null>(() => {
@@ -491,6 +495,21 @@ export class CompletionsList {
   readonly active_id = computed<string | null>(() => {
     return this.active.value != null ? this.option_id(this.hover_index.value) : null
   })
+
+  /**
+   * The completion to commit, i.e. the highlighted one, unless it's offered for
+   * a previous text and doesn't match the current one.
+   */
+  get choice(): string | null {
+    if (!this.open.peek()) {
+      return this.dismissed
+    }
+    const active = this.active.peek()
+    if (active != null && this._outdated != null && this._outdated(active) == null) {
+      return null
+    }
+    return active
+  }
 
   constructor(readonly menu_id: string) {}
 
@@ -509,10 +528,13 @@ export class CompletionsList {
    */
   update(items: string[], highlight: Matcher | null = null): void {
     this.searching.value = false
+    this._outdated = null
     this.highlight.value = highlight
     if (!is_equal(items, this.items.peek())) {
       this.items.value = items
       this.hover_index.value = this._first_index // the hovered completion may be gone
+    } else if (this.hover_index.peek() < this._first_index) {
+      this.hover_index.value = this._first_index // `preselect` was enabled
     }
     if (items.length == 0) {
       this.hide()
@@ -531,6 +553,28 @@ export class CompletionsList {
   hide(): void {
     this.open.value = false
     this.searching.value = false
+    this.dismissed = null
+    this._outdated = null
+  }
+
+  /**
+   * Hides the list when pressing the mouse outside of it. Usually the combobox
+   * loses focus next, which commits the completion highlighted until now, the
+   * same as when leaving with `Tab`.
+   */
+  dismiss(): void {
+    const {choice} = this
+    this.hide()
+    this.dismissed = choice
+  }
+
+  /**
+   * Marks that the offered completions are for a previous text, until updated.
+   * They stay shown, but only these matching the current text can be committed,
+   * unless highlighted with arrow keys since.
+   */
+  outdate(matcher: Matcher): void {
+    this._outdated = matcher
   }
 
   /** Marks that completions are being searched for, until updated or hidden. */
@@ -555,10 +599,12 @@ export class CompletionsList {
     }
     switch (key) {
       case "ArrowUp": {
+        this._outdated = null
         this.hover(this.hover_index.peek() - 1)
         return true
       }
       case "ArrowDown": {
+        this._outdated = null
         this.hover(this.hover_index.peek() + 1)
         return true
       }
@@ -636,7 +682,7 @@ export function CompletionsMenu(props: CompletionsMenuProps): VNode {
   return (
     <DropPane
       open={open}
-      on_dismiss={() => list.hide()}
+      on_dismiss={() => list.dismiss()}
       // Keep the focus in the combobox when choosing a completion.
       on_mouse_down={(event) => event.preventDefault()}
       ignore={props.ignore}
@@ -684,6 +730,15 @@ function next_strategy(strategy: SearchStrategy, backwards: boolean = false): Se
   return strategies[(i + (backwards ? length - 1 : 1)) % length]
 }
 
+/**
+ * Whether a key is used by an input method editor (IME), e.g. `Enter` choosing
+ * a candidate. Safari ends the composition before `keydown` of such a key, which
+ * then can be recognized only by its key code.
+ */
+function is_composing(event: KeyboardEvent): boolean {
+  return event.isComposing || event.keyCode == 229
+}
+
 /** How long to wait for a provider, before showing that completions are being searched for. */
 const searching_delay = 200
 
@@ -720,16 +775,32 @@ function is_provided_completions(obj: unknown): obj is ProvidedCompletions {
  * `CompletionsProvider`, or a `CustomJS` callback with the model as `cb_obj`
  * and `{term, options, signal}` as `cb_data`, which returns an array of
  * strings, or `{completions, filtered}` (see `ProvidedCompletions`), or a
- * promise of either.
+ * promise of either. The function is the same until `completions` are replaced,
+ * which tells `Combobox` when to offer completions again.
  */
-export function completions_of(model: Model & {completions: string[] | CompletionsProvider | CustomJS}): string[] | ProvideCompletions {
+export function completions_of(model: CompletionsModel): string[] | ProvideCompletions {
   const {completions} = model
   if (isArray(completions)) {
     return completions
-  } else if (completions instanceof CompletionsProvider) {
-    const {filtered} = completions
+  }
+  const cached = providers.get(model)
+  if (cached?.completions == completions) {
+    return cached.provide
+  }
+  const provide = provider_of(model, completions)
+  providers.set(model, {completions, provide})
+  return provide
+}
+
+type CompletionsModel = Model & {completions: string[] | CompletionsProvider | CustomJS}
+
+const providers = new WeakMap<CompletionsModel, {completions: CompletionsProvider | CustomJS, provide: ProvideCompletions}>()
+
+function provider_of(model: CompletionsModel, completions: CompletionsProvider | CustomJS): ProvideCompletions {
+  if (completions instanceof CompletionsProvider) {
     // Whether completions are filtered can be overridden by the provider's model.
     const override = (provided: ProvidedCompletions): ProvidedCompletions => {
+      const {filtered} = completions
       if (filtered == null) {
         return provided
       }
@@ -756,9 +827,16 @@ type InputAttributes = Omit<JSX.InputHTMLAttributes<HTMLInputElement>,
 export type ComboboxProps = InputAttributes & FilterOptions & {
   /**
    * All completions, or a provider of them, filtered by the text of the input.
-   * A provider is called whenever completions are offered.
+   * A provider is called whenever completions are offered. When replaced,
+   * completions being offered are updated, so don't create a new provider on
+   * each render.
    */
   completions: string[] | ProvideCompletions
+  /**
+   * Whether to offer completions (default). Otherwise this is a plain text
+   * input. Switching this keeps the input element, so also its text and focus.
+   */
+  enabled?: boolean
   /** The number of characters to type before completions are offered. */
   min_characters?: number
   /**
@@ -822,7 +900,8 @@ export type ComboboxProps = InputAttributes & FilterOptions & {
  */
 export function Combobox(props: ComboboxProps): VNode {
   const {
-    completions: _completions,
+    completions,
+    enabled=true,
     case_sensitive: _case_sensitive,
     ignore_diacritics: _ignore_diacritics,
     search_strategy: _search_strategy,
@@ -842,12 +921,16 @@ export function Combobox(props: ComboboxProps): VNode {
     placement,
     align,
     top_layer,
+    onKeyUp: _on_key_up,
     ...attributes
   } = props
 
   const own_list = useMemo(() => new CompletionsList(unique_id()), [])
   const list = props.list ?? own_list
-  list.preselect = preselect
+  // Whether the user has just cleared the text, which is to be committed then,
+  // so no completion is highlighted until navigated with arrow keys.
+  const cleared_ref = useRef(false)
+  list.preselect = preselect && !cleared_ref.current
 
   // Keep the latest props, so that handlers don't have to be recreated.
   const props_ref = useRef(props)
@@ -903,7 +986,13 @@ export function Combobox(props: ComboboxProps): VNode {
       return
     }
     cancel()
-    const {completions, min_characters=0} = props_ref.current
+    list.dismissed = null
+    const {completions, enabled=true, min_characters=0, preselect=true} = props_ref.current
+    if (!enabled) {
+      list.hide()
+      return
+    }
+    list.preselect = preselect && !cleared_ref.current
     const term = el.value
     if (!force && term.length < min_characters) {
       list.hide()
@@ -953,6 +1042,7 @@ export function Combobox(props: ComboboxProps): VNode {
       return
     }
     request_ref.current = request
+    list.outdate(completion_matcher(term, options))
     delay(searching_delay, signal).then(() => {
       if (request_ref.current == request) {
         list.search()
@@ -977,20 +1067,23 @@ export function Combobox(props: ComboboxProps): VNode {
     })
   }
 
-  // Offer completions again when matching changes, e.g. using search buttons.
-  // Also when none matched before, which closed the list, if the combobox has
+  // Offer completions again when they're replaced (if shown or being searched
+  // for), or when matching changes, e.g. using search buttons. The latter also when none matched before, which closed the list, if the combobox has
   // focus and text, e.g. when cycling through strategies until one matches.
   const {case_sensitive=true, ignore_diacritics=true, search_strategy="includes"} = props
+  const completions_ref = useRef(completions)
   useLayoutEffect(() => {
-    if (list.open.peek()) {
+    const replaced = completions_ref.current != completions
+    completions_ref.current = completions
+    if (list.open.peek() || (replaced && request_ref.current != null)) {
       refresh(true)
-    } else {
+    } else if (!replaced) {
       const {current: el} = el_ref
       if (el != null && el.value != "" && has_focus()) {
         refresh()
       }
     }
-  }, [case_sensitive, ignore_diacritics, search_strategy])
+  }, [case_sensitive, ignore_diacritics, search_strategy, completions, enabled])
 
   const select = (text: string) => {
     const {current: el} = el_ref
@@ -1040,6 +1133,7 @@ export function Combobox(props: ComboboxProps): VNode {
         if (list.open.peek()) {
           return list.navigate(event.key)
         }
+        cleared_ref.current = false // highlight the first completion
         refresh(true)
         return true
       }
@@ -1051,15 +1145,34 @@ export function Combobox(props: ComboboxProps): VNode {
     }
   }
 
+  // Whether the last pressed key was used by an IME.
+  const composing_ref = useRef(false)
+
   const on_key_down = (event: TargetedKeyboardEvent<HTMLInputElement>) => {
+    composing_ref.current = is_composing(event)
+    if (composing_ref.current) {
+      event.stopPropagation() // the key isn't meant for the owner either, e.g. a data table
+      return
+    }
+    if (!enabled) {
+      props_ref.current.onKeyDown?.(event)
+      return
+    }
+    list.dismissed = null // the combobox didn't lose focus
     const handled = search_shortcut(event) || list_key(event) || InputButtonGroup.enter(event) || (() => {
-      const completion = list.active.peek()
-      if (event.key == "Enter" && completion != null) {
+      if (event.key != "Enter") {
+        return false
+      }
+      const completion = list.choice
+      if (completion != null) {
         select(completion)
         return true
       }
-      if (event.key == "Enter" && !list.preselect) {
-        // The typed text is final, so don't offer completions anymore.
+      const {value} = event.currentTarget
+      if (!list.preselect || value == "") {
+        // The typed text is final, so don't offer completions anymore. The owner
+        // commits it, so changes are relative to it from now on.
+        reported_ref.current = value
         cancel()
         list.hide()
       }
@@ -1073,6 +1186,13 @@ export function Combobox(props: ComboboxProps): VNode {
     }
   }
 
+  const on_key_up = (event: TargetedKeyboardEvent<HTMLInputElement>) => {
+    // The composition may have ended by now, so check `keydown` too.
+    if (!composing_ref.current && !is_composing(event)) {
+      props_ref.current.onKeyUp?.(event)
+    }
+  }
+
   const on_button_key_down = (event: KeyboardEvent) => {
     if (search_shortcut(event) || list_key(event)) {
       event.preventDefault()
@@ -1081,16 +1201,18 @@ export function Combobox(props: ComboboxProps): VNode {
   }
 
   const on_input = (event: TargetedEvent<HTMLInputElement, InputEvent>) => {
+    cleared_ref.current = event.currentTarget.value == ""
+    refresh()
     if (!list.preselect) {
       list.hover(-1) // the typed text replaces a highlighted completion
     }
-    refresh()
     props_ref.current.onInput?.(event)
   }
 
   const on_focus_in = (event: TargetedEvent<HTMLInputElement, FocusEvent>) => {
     if (!is_inside(event.relatedTarget)) {
       reported_ref.current = event.currentTarget.value
+      cleared_ref.current = false
       if (props_ref.current.open_on_focus ?? false) {
         refresh()
       }
@@ -1189,18 +1311,21 @@ export function Combobox(props: ComboboxProps): VNode {
         {...attributes}
         ref={set_ref}
         type="text"
-        role="combobox"
-        aria-autocomplete="list"
-        aria-expanded={open}
-        aria-controls={list.menu_id}
-        aria-activedescendant={list.active_id.value ?? undefined}
-        autocomplete="off"
+        {...enabled ? {
+          role: "combobox",
+          "aria-autocomplete": "list",
+          "aria-expanded": open,
+          "aria-controls": list.menu_id,
+          "aria-activedescendant": list.active_id.value ?? undefined,
+          autocomplete: "off",
+        } as const : {}}
         onKeyDown={on_key_down}
+        onKeyUp={on_key_up}
         onInput={on_input}
         onFocusIn={on_focus_in}
         onBlur={on_blur}
       />
-      {(search_buttons.length != 0 || toggle) && (
+      {enabled && (search_buttons.length != 0 || toggle) && (
         <InputButtonGroup
           label="Search options"
           input={() => el_ref.current}
@@ -1221,20 +1346,22 @@ export function Combobox(props: ComboboxProps): VNode {
           )}
         </InputButtonGroup>
       )}
-      {isFunction(props.completions) && (
+      {enabled && isFunction(completions) && (
         // An indeterminate progress line along the bottom of the input box.
         <div class={cls(completions_css.searching_bar, searching ? completions_css.active : null)} aria-hidden="true"/>
       )}
-      <span role="status" class={completions_css.status}>{searching ? "Searching…" : ""}</span>
-      <CompletionsMenu
-        list={list}
-        on_select={select}
-        ignore={ignore}
-        placement={placement}
-        align={align}
-        top_layer={top_layer}
-        class={completions_css.completions_menu}
-      />
+      {enabled && <span role="status" class={completions_css.status}>{searching ? "Searching…" : ""}</span>}
+      {enabled && (
+        <CompletionsMenu
+          list={list}
+          on_select={select}
+          ignore={ignore}
+          placement={placement}
+          align={align}
+          top_layer={top_layer}
+          class={completions_css.completions_menu}
+        />
+      )}
     </>
   )
 }

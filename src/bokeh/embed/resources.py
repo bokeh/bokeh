@@ -511,9 +511,9 @@ def use_tables(all_objs: set[HasProps], model_types: Iterable[type[HasProps]] | 
 
 
 def use_widgets(all_objs: set[HasProps], model_types: Iterable[type[HasProps]] | None = None) -> bool:
-    from ..models.widgets import Widget
+    from ..models.widgets import CompletionsProvider, Widget
 
-    return _uses_model_bases(all_objs, (Widget,), model_types)
+    return _uses_model_bases(all_objs, (Widget, CompletionsProvider), model_types)
 
 
 def _property_supports_math_text(prop: Property[Any]) -> bool:

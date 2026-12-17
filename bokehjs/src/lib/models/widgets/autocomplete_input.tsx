@@ -78,7 +78,7 @@ export class AutocompleteInputView extends TextInputView {
 
   @bind
   protected _commit(input_value: string): void {
-    const completion = this._completions.active.peek()
+    const completion = this._completions.choice
     if (completion != null) {
       this._select(completion)
     } else if (!this.values.restrict || input_value == "") {

@@ -106,7 +106,8 @@ export class InputButtonGroup extends Component<InputButtonGroupProps> {
     return (
       <div
         class={input_button_css.input_button_group}
-        role={label != null ? "group" : undefined}
+        // A toolbar, so that screen readers announce that arrow keys move between buttons.
+        role={label != null ? "toolbar" : undefined}
         aria-label={label}
         onKeyDown={this._on_key_down}
         onFocusOut={onFocusOut}
