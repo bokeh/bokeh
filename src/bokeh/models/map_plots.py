@@ -32,8 +32,8 @@ from ..core.property.override import Override
 from ..core.property.primitive import (
     Bool,
     Bytes,
-    Float,
     Int,
+    Number,
     String,
 )
 from ..core.property.required import Required
@@ -69,11 +69,11 @@ class MapOptions(Model):
 
     '''
 
-    lat = Required(Float, help="""
+    lat = Required(Number, help="""
     The latitude where the map should be centered.
     """)
 
-    lng = Required(Float, help="""
+    lng = Required(Number, help="""
     The longitude where the map should be centered.
     """)
 

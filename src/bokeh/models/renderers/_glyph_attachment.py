@@ -19,7 +19,7 @@ from ...core.property.instance import Instance, InstanceDefault
 from ...core.property.nullable import Nullable
 from ...core.property.numeric import NonNegative, Percent
 from ...core.property.override import Override
-from ...core.property.primitive import Bool, Float, String
+from ...core.property.primitive import Bool, Number, String
 from ...core.property_mixins import ScalarTextProps
 from ...model import Model
 from ..formatters import PrintfTickFormatter, TickFormatter
@@ -65,7 +65,7 @@ class ContourLabels(GlyphAttachment, ScalarTextProps):
     SVG plots and SVG exports draw labels over continuous strokes.
     """)
 
-    gap_padding = NonNegative(Float, default=2, help="""
+    gap_padding = NonNegative(Number, default=2, help="""
     Padding around each inline gap, in screen pixels.
     """)
 

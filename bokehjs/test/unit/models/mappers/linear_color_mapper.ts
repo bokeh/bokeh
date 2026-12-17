@@ -218,5 +218,39 @@ describe("LinearColorMapper module", () => {
         color_mapper.update_data()
       }).to.not.throw()
     })
+
+    it("Should scan the selected rows of a filtered domain renderer (issue #15988)", () => {
+      const value = [0, 10, 20, 30, 80, 100]
+      const domain_source = ColumnDataSource.create({data: {x: value, y: value, value}})
+      const domain_renderer = GlyphRenderer.create({
+        data_source: domain_source,
+        glyph: Scatter.create({x: 0, y: 0}),
+        view: IndexedSubset.create({filter: IndexFilter.create({indices: [2, 3, 4, 5]})}),
+      })
+      domain_renderer.view.compute_indices(domain_source)
+
+      const palette = ["red", "green", "blue"]
+      const color_mapper = LinearColorMapper.create({palette, domain: [[domain_renderer, "value"]]})
+      expect(color_mapper.metrics.min).to.be.equal(20)
+      expect(color_mapper.metrics.max).to.be.equal(100)
+
+      // The selection holds data source indices, not positions in the subset.
+      domain_source.selected.indices = [2, 3]
+      color_mapper.update_data()
+      expect(color_mapper.metrics.min).to.be.equal(20)
+      expect(color_mapper.metrics.max).to.be.equal(30)
+
+      // Selected rows 4 and 5 are subset positions 2 and 3, still in range.
+      domain_source.selected.indices = [4, 5]
+      color_mapper.update_data()
+      expect(color_mapper.metrics.min).to.be.equal(80)
+      expect(color_mapper.metrics.max).to.be.equal(100)
+
+      // A selected row outside the filter is ignored.
+      domain_source.selected.indices = [0, 3]
+      color_mapper.update_data()
+      expect(color_mapper.metrics.min).to.be.equal(30)
+      expect(color_mapper.metrics.max).to.be.equal(30)
+    })
   })
 })

@@ -29,9 +29,9 @@ from ..core.property.include import Include
 from ..core.property.instance import Instance
 from ..core.property.nullable import Nullable
 from ..core.property.override import Override
-from ..core.property.primitive import Float, Int
+from ..core.property.primitive import Float, Int, Number
 from ..core.property_mixins import ScalarFillProps, ScalarHatchProps, ScalarLineProps
-from .axes import Axis
+from .axes import Axis, PolarAxis
 from .renderers import GuideRenderer
 from .tickers import FixedTicker, Ticker
 
@@ -41,6 +41,7 @@ from .tickers import FixedTicker, Ticker
 
 __all__ = (
     'Grid',
+    'PolarGrid',
 )
 
 #-----------------------------------------------------------------------------
@@ -79,7 +80,7 @@ class Grid(GuideRenderer):
 
     ticker = Nullable(Instance(Ticker), help="""
     A Ticker to use for computing locations for the Grid lines.
-    """).accepts(Seq(Float), lambda ticks: FixedTicker(ticks=ticks))
+    """).accepts(Seq(Number), lambda ticks: FixedTicker(ticks=ticks))
 
     grid_props = Include(ScalarLineProps, prefix="grid", help="""
     The {prop} of the Grid lines.
@@ -138,6 +139,27 @@ class Grid(GuideRenderer):
     The {prop} of the band between Grid lines that is hovered over.
     """)
 
+    _level = Override(default="underlay")
+
+class PolarGrid(GuideRenderer):
+    """ Draw rings or spokes at the major ticks of one polar axis.
+
+    A radial axis produces rings, and an angular axis produces spokes. Use
+    separate ``PolarGrid`` instances to style the two independently. Polar
+    figures create both, available as ``radial_grid`` and ``angular_grid``.
+    """
+
+    axis = Instance(PolarAxis, help="""
+    Axis supplying the tick locations and determining the grid shape. A
+    RadialAxis produces rings, and an AngularAxis produces spokes.
+    """)
+
+    grid_props = Include(ScalarLineProps, prefix="grid", help="""
+    Appearance of this grid's lines. Other PolarGrid instances have independent
+    visuals, so rings and spokes can have different colors and line styles.
+    """)
+
+    _grid_line_color = Override(default="#e5e5e5")
     _level = Override(default="underlay")
 
 #-----------------------------------------------------------------------------

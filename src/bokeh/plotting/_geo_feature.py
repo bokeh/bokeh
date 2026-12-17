@@ -22,6 +22,8 @@ from typing import TYPE_CHECKING, Any, Unpack
 
 import numpy as np
 
+from ..util.polygons import multi_polygon_geometry
+
 try:
     import cartopy.crs as ccrs
     import cartopy.feature as cfeature
@@ -36,12 +38,12 @@ if TYPE_CHECKING:
 
     from .glyph_api import GlyphAPI
     from .glyph_api_types import (
+        GeometryArgs,
         LineArgs,
         MultiLineArgs,
-        MultiPolygonsArgs,
     )
 
-    class GeoMultiPolygonsArgs(MultiPolygonsArgs, total=False):
+    class GeoGeometryArgs(GeometryArgs, total=False):
         draw_polygon_border: bool
         polygon_border_color: str
 
@@ -107,10 +109,10 @@ def add_polygon_geometries[P: GlyphAPI](
     p: P,
     projection: ccrs.Projection,
     geometries_collection: cfeature.NaturalEarthFeature,
-    **poly_kwargs: Unpack[GeoMultiPolygonsArgs],
+    **poly_kwargs: Unpack[GeoGeometryArgs],
 ) -> P:
     """ Adds polygon geometries to a map with respect to a given projection.
-    The polygons are added by the :func:`~bokeh.plotting.figure.multi_polygons`
+    The polygons are added by the :func:`~bokeh.plotting.figure.geometry`
     function to allow holes and islands. To draw the border of the geometries,
     set `draw_polygon_border` to `True`.
 
@@ -126,7 +128,7 @@ def add_polygon_geometries[P: GlyphAPI](
 
             .. note::
                 This functions allows all parameters and keyword arguments defined by the
-                :func:`~bokeh.plotting.figure.multi_polygons` function.
+                :func:`~bokeh.plotting.figure.geometry` function.
 
     Example:
 
@@ -145,11 +147,12 @@ def add_polygon_geometries[P: GlyphAPI](
     """
     draw_border = poly_kwargs.pop("draw_polygon_border", False)
     border_color = poly_kwargs.pop("polygon_border_color", GEO_FEATURE_COLORS.BORDERS)
-    glyph_kwargs: MultiPolygonsArgs = poly_kwargs
+    glyph_kwargs: GeometryArgs = poly_kwargs
     xs, ys, colors = _collect_polygon_geometries(projection, geometries_collection, glyph_kwargs.get("color"))
     if colors is not None:
         glyph_kwargs["color"] = colors
-    p.multi_polygons(xs, ys, **glyph_kwargs)
+    geometry = [multi_polygon_geometry(x, y) for x, y in zip(xs, ys, strict=True)]
+    p.geometry(geometry, **glyph_kwargs)
     if draw_border:
         line_xs, line_ys = _collect_lines_from_polygons(xs, ys)
         p.multi_line(line_xs, line_ys, color=border_color)
@@ -234,7 +237,7 @@ def add_land[P: GlyphAPI](
     p: P,
     projection: ccrs.Projection,
     scale: str = "110m",
-    **poly_kwargs: Unpack[GeoMultiPolygonsArgs],
+    **poly_kwargs: Unpack[GeoGeometryArgs],
 ) -> P:
     """ Adds land geometries including islands to a map with respect to a
     given projection.
@@ -251,7 +254,7 @@ def add_land[P: GlyphAPI](
 
             .. note::
                 This functions allows all parameters and keyword arguments defined by the
-                :func:`~bokeh.plotting.figure.multi_polygons` function.
+                :func:`~bokeh.plotting.figure.geometry` function.
 
     Example:
 
@@ -276,7 +279,7 @@ def add_lakes[P: GlyphAPI](
     p: P,
     projection: ccrs.Projection,
     scale: str = "110m",
-    **poly_kwargs: Unpack[GeoMultiPolygonsArgs],
+    **poly_kwargs: Unpack[GeoGeometryArgs],
 ) -> P:
     """ Adds lakes to a map with respect to a given projection.
 
@@ -292,7 +295,7 @@ def add_lakes[P: GlyphAPI](
 
             .. note::
                 This functions allows all parameters and keyword arguments defined by the
-                :func:`~bokeh.plotting.figure.multi_polygons` function.
+                :func:`~bokeh.plotting.figure.geometry` function.
 
     Example:
 
@@ -317,7 +320,7 @@ def add_ocean[P: GlyphAPI](
     p: P,
     projection: ccrs.Projection,
     scale: str = "110m",
-    **poly_kwargs: Unpack[GeoMultiPolygonsArgs],
+    **poly_kwargs: Unpack[GeoGeometryArgs],
 ) -> P:
     """ Adds ocean to a map with respect to a given projection.
 
@@ -333,7 +336,7 @@ def add_ocean[P: GlyphAPI](
 
             .. note::
                 This functions allows all parameters and keyword arguments defined by the
-                :func:`~bokeh.plotting.figure.multi_polygons` function.
+                :func:`~bokeh.plotting.figure.geometry` function.
 
     Example:
 
@@ -469,7 +472,7 @@ def add_states[P: GlyphAPI](
     p: P,
     projection: ccrs.Projection,
     scale: str = "110m",
-    **poly_kwargs: Unpack[GeoMultiPolygonsArgs],
+    **poly_kwargs: Unpack[GeoGeometryArgs],
 ) -> P:
     """ Adds states and provinces as multi-polygons to a map for a given projection.
 
@@ -485,7 +488,7 @@ def add_states[P: GlyphAPI](
 
             .. note::
                 This functions allows all parameters and keyword arguments defined by the
-                :func:`~bokeh.plotting.figure.multi_polygons` function.
+                :func:`~bokeh.plotting.figure.geometry` function.
 
     Example:
 

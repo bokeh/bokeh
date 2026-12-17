@@ -65,6 +65,7 @@ if TYPE_CHECKING:
     from numpy.typing import ArrayLike
 
     from ..models.glyphs import (
+        Geometry,
         HArea,
         HBar,
         Line,
@@ -109,6 +110,7 @@ class figure(XYPlot, GlyphAPI):
         * :func:`~bokeh.plotting.figure.circle`
         * :func:`~bokeh.plotting.figure.contour`
         * :func:`~bokeh.plotting.figure.ellipse`
+        * :func:`~bokeh.plotting.figure.geometry`
         * :func:`~bokeh.plotting.figure.harea`
         * :func:`~bokeh.plotting.figure.harea_step`
         * :func:`~bokeh.plotting.figure.hbar`
@@ -328,7 +330,7 @@ class figure(XYPlot, GlyphAPI):
 
         bins = hexbin(x, y, size, cast(Any, orientation), aspect_scale=aspect_scale)
 
-        if fill_color is None:
+        if fill_color is None and bins.counts.size > 0:
             fill_color = linear_cmap('c', palette, 0, max(bins.counts))
 
         source = ColumnDataSource(data=dict(q=bins.q, r=bins.r, c=bins.counts))
@@ -686,7 +688,7 @@ class figure(XYPlot, GlyphAPI):
         z: ArrayLike | np.ma.MaskedArray | None = None,
         levels: ArrayLike | None = None,
         **visuals,
-    ) -> ContourRenderer:
+    ) -> ContourRenderer[Geometry]:
         ''' Creates a contour plot of filled polygons and/or contour lines.
 
         Filled contour polygons are calculated if ``fill_color`` is set,
@@ -815,7 +817,7 @@ class figure(XYPlot, GlyphAPI):
 
         .. note::
             This functions allows all parameters and keyword arguments defined by the
-            :func:`~bokeh.plotting.figure.multi_polygons` function.
+            :func:`~bokeh.plotting.figure.geometry` function.
 
         Example:
 
@@ -850,7 +852,7 @@ class figure(XYPlot, GlyphAPI):
 
         .. note::
             This functions allows all parameters and keyword arguments defined by the
-            :func:`~bokeh.plotting.figure.multi_polygons` function.
+            :func:`~bokeh.plotting.figure.geometry` function.
 
         Example:
 
@@ -885,7 +887,7 @@ class figure(XYPlot, GlyphAPI):
 
         .. note::
             This functions allows all parameters and keyword arguments defined by the
-            :func:`~bokeh.plotting.figure.multi_polygons` function.
+            :func:`~bokeh.plotting.figure.geometry` function.
 
         Example:
 
@@ -1013,7 +1015,7 @@ class figure(XYPlot, GlyphAPI):
 
         .. note::
             This functions allows all parameters and keyword arguments defined by the
-            :func:`~bokeh.plotting.figure.multi_polygons` function.
+            :func:`~bokeh.plotting.figure.geometry` function.
 
         Example:
 

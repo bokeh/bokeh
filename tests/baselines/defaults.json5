@@ -159,7 +159,7 @@
       name: "Notifications",
       attributes: {},
     },
-    color_scheme: "auto",
+    color_scheme: "system",
   },
   DataModel: {
     __extends__: "Model",
@@ -1490,7 +1490,7 @@
     glyph_height: 20,
     glyph_width: 20,
     margin: 10,
-    padding: 10,
+    padding: 5,
     border_radius: 0,
     spacing: 3,
     items: [],
@@ -1645,6 +1645,10 @@
     glyph_hatch_extra: {
       type: "map",
     },
+  },
+  AngularAxis: {
+    __extends__: "PolarAxis",
+    wrap_labels: true,
   },
   Axis: {
     __extends__: "GuideRenderer",
@@ -2194,6 +2198,42 @@
       },
     },
   },
+  PolarAxis: {
+    __extends__: "GuideRenderer",
+    ticker: {
+      type: "object",
+      name: "BasicTicker",
+      attributes: {},
+    },
+    formatter: {
+      type: "object",
+      name: "BasicTickFormatter",
+      attributes: {},
+    },
+    major_label_overrides: {
+      type: "map",
+    },
+    axis_line_color: "black",
+    axis_line_alpha: 1.0,
+    axis_line_width: 1,
+    axis_line_join: "bevel",
+    axis_line_cap: "butt",
+    axis_line_dash: [],
+    axis_line_dash_offset: 0,
+    major_label_text_color: "#444444",
+    major_label_text_outline_color: null,
+    major_label_text_outline_width: 1,
+    major_label_text_alpha: 1.0,
+    major_label_text_font: "helvetica",
+    major_label_text_font_size: "10px",
+    major_label_text_font_style: "normal",
+    major_label_text_align: "center",
+    major_label_text_baseline: "middle",
+    major_label_text_line_height: 1.2,
+  },
+  RadialAxis: {
+    __extends__: "PolarAxis",
+  },
   TimedeltaAxis: {
     __extends__: "LinearAxis",
     ticker: {
@@ -2415,6 +2455,13 @@
   },
   PlotMapping: {
     __extends__: "Model",
+  },
+  PolarMapping: {
+    __extends__: "PlotMapping",
+    angle_units: "deg",
+    zero_angle: "east",
+    direction: "anticlock",
+    padding: 40,
   },
   GlobalImportedStyleSheet: {
     __extends__: "ImportedStyleSheet",
@@ -3087,11 +3134,21 @@
   },
   HatchGlyph: {},
   LineGlyph: {},
+  RThetaGlyph: {
+    __extends__: "Glyph",
+  },
   RadialGlyph: {
     __extends__: "XYGlyph",
   },
+  SupportsHitDilation: {
+    hit_dilation: 0,
+  },
   SupportsPathMarking: {
     path_markings: [],
+  },
+  SupportsStrokeHitDilation: {
+    __extends__: "SupportsHitDilation",
+    hit_dilation: 3,
   },
   TextGlyph: {},
   XYGlyph: {
@@ -3277,6 +3334,7 @@
       "XYGlyph",
       "LineGlyph",
       "SupportsPathMarking",
+      "SupportsStrokeHitDilation",
     ],
     x: {
       type: "field",
@@ -3328,11 +3386,95 @@
       value: 0,
     },
   },
+  BaseScatter: {
+    __extends__: [
+      "Glyph",
+      "LineGlyph",
+      "FillGlyph",
+      "HatchGlyph",
+      "SupportsHitDilation",
+    ],
+    size: {
+      type: "value",
+      value: 4,
+    },
+    angle: {
+      type: "value",
+      value: 0.0,
+    },
+    line_color: {
+      type: "value",
+      value: "black",
+    },
+    line_alpha: {
+      type: "value",
+      value: 1.0,
+    },
+    line_width: {
+      type: "value",
+      value: 1,
+    },
+    line_join: {
+      type: "value",
+      value: "bevel",
+    },
+    line_cap: {
+      type: "value",
+      value: "butt",
+    },
+    line_dash: {
+      type: "value",
+      value: "solid",
+    },
+    line_dash_offset: {
+      type: "value",
+      value: 0,
+    },
+    fill_color: {
+      type: "value",
+      value: "gray",
+    },
+    fill_alpha: {
+      type: "value",
+      value: 1.0,
+    },
+    hatch_color: {
+      type: "value",
+      value: "black",
+    },
+    hatch_alpha: {
+      type: "value",
+      value: 1.0,
+    },
+    hatch_scale: {
+      type: "value",
+      value: 12.0,
+    },
+    hatch_pattern: {
+      type: "value",
+      value: null,
+    },
+    hatch_weight: {
+      type: "value",
+      value: 1.0,
+    },
+    hatch_extra: {
+      type: "map",
+    },
+    marker: {
+      type: "value",
+      value: "circle",
+    },
+    defs: {
+      type: "map",
+    },
+  },
   Bezier: {
     __extends__: [
       "Glyph",
       "LineGlyph",
       "SupportsPathMarking",
+      "SupportsStrokeHitDilation",
     ],
     x0: {
       type: "field",
@@ -3479,6 +3621,7 @@
       "LineGlyph",
       "FillGlyph",
       "HatchGlyph",
+      "SupportsHitDilation",
     ],
     x: {
       type: "field",
@@ -3493,7 +3636,6 @@
       name: "unset",
     },
     radius_dimension: "x",
-    hit_dilation: 1.0,
     line_color: {
       type: "value",
       value: "black",
@@ -3647,6 +3789,7 @@
       "LineGlyph",
       "FillGlyph",
       "HatchGlyph",
+      "SupportsPathMarking",
     ],
     geometry: {
       type: "value",
@@ -3873,6 +4016,7 @@
     __extends__: [
       "Glyph",
       "LineGlyph",
+      "SupportsStrokeHitDilation",
     ],
     y: {
       type: "field",
@@ -4181,6 +4325,7 @@
       "ConnectedXYGlyph",
       "LineGlyph",
       "SupportsPathMarking",
+      "SupportsStrokeHitDilation",
     ],
     x: {
       type: "field",
@@ -4200,10 +4345,8 @@
   },
   Marker: {
     __extends__: [
+      "BaseScatter",
       "XYGlyph",
-      "LineGlyph",
-      "FillGlyph",
-      "HatchGlyph",
     ],
     x: {
       type: "field",
@@ -4212,74 +4355,6 @@
     y: {
       type: "field",
       field: "y",
-    },
-    hit_dilation: 1.0,
-    size: {
-      type: "value",
-      value: 4,
-    },
-    angle: {
-      type: "value",
-      value: 0.0,
-    },
-    line_color: {
-      type: "value",
-      value: "black",
-    },
-    line_alpha: {
-      type: "value",
-      value: 1.0,
-    },
-    line_width: {
-      type: "value",
-      value: 1,
-    },
-    line_join: {
-      type: "value",
-      value: "bevel",
-    },
-    line_cap: {
-      type: "value",
-      value: "butt",
-    },
-    line_dash: {
-      type: "value",
-      value: "solid",
-    },
-    line_dash_offset: {
-      type: "value",
-      value: 0,
-    },
-    fill_color: {
-      type: "value",
-      value: "gray",
-    },
-    fill_alpha: {
-      type: "value",
-      value: 1.0,
-    },
-    hatch_color: {
-      type: "value",
-      value: "black",
-    },
-    hatch_alpha: {
-      type: "value",
-      value: 1.0,
-    },
-    hatch_scale: {
-      type: "value",
-      value: 12.0,
-    },
-    hatch_pattern: {
-      type: "value",
-      value: null,
-    },
-    hatch_weight: {
-      type: "value",
-      value: 1.0,
-    },
-    hatch_extra: {
-      type: "map",
     },
   },
   MathMLGlyph: {
@@ -4293,6 +4368,7 @@
       "Glyph",
       "LineGlyph",
       "SupportsPathMarking",
+      "SupportsStrokeHitDilation",
     ],
     xs: {
       type: "field",
@@ -4597,6 +4673,23 @@
       type: "map",
     },
   },
+  PolarMarker: {
+    __extends__: [
+      "BaseScatter",
+      "RThetaGlyph",
+    ],
+    radius: {
+      type: "field",
+      field: "radius",
+    },
+    theta: {
+      type: "field",
+      field: "theta",
+    },
+  },
+  PolarScatter: {
+    __extends__: "PolarMarker",
+  },
   Quad: {
     __extends__: "LRTBGlyph",
     left: {
@@ -4874,19 +4967,13 @@
   },
   Scatter: {
     __extends__: "Marker",
-    marker: {
-      type: "value",
-      value: "circle",
-    },
-    defs: {
-      type: "map",
-    },
   },
   Segment: {
     __extends__: [
       "Glyph",
       "LineGlyph",
       "SupportsPathMarking",
+      "SupportsStrokeHitDilation",
     ],
     x0: {
       type: "field",
@@ -4937,6 +5024,7 @@
     __extends__: [
       "XYGlyph",
       "LineGlyph",
+      "SupportsStrokeHitDilation",
     ],
     x: {
       type: "field",
@@ -5244,6 +5332,7 @@
     __extends__: [
       "Glyph",
       "LineGlyph",
+      "SupportsStrokeHitDilation",
     ],
     x: {
       type: "field",
@@ -5637,6 +5726,21 @@
     hover_band_hatch_extra: {
       type: "map",
     },
+  },
+  PolarGrid: {
+    __extends__: "GuideRenderer",
+    level: "underlay",
+    axis: {
+      type: "symbol",
+      name: "unset",
+    },
+    grid_line_color: "#e5e5e5",
+    grid_line_alpha: 1.0,
+    grid_line_width: 1,
+    grid_line_join: "bevel",
+    grid_line_cap: "butt",
+    grid_line_dash: [],
+    grid_line_dash_offset: 0,
   },
   AllLabels: {
     __extends__: "LabelingPolicy",
@@ -6042,6 +6146,26 @@
     hold_render: false,
     attribution: [],
   },
+  PolarPlot: {
+    __extends__: "Plot",
+    coordinate_system: {
+      type: "object",
+      name: "PolarMapping",
+      attributes: {},
+    },
+    radial_range: {
+      type: "object",
+      name: "Range1d",
+      attributes: {},
+    },
+    angular_range: {
+      type: "object",
+      name: "Range1d",
+      attributes: {
+        end: 360,
+      },
+    },
+  },
   XYPlot: {
     __extends__: "Plot",
     coordinate_system: {
@@ -6227,6 +6351,47 @@
     at: {
       type: "value",
       value: "auto",
+    },
+  },
+  AxisLabelProps: {
+    __extends__: "ScalarTextProps",
+    text_font_size: "10pt",
+    text_align: "center",
+    text_baseline: "middle",
+    axis: null,
+    side: null,
+    inside: false,
+    template: "$value",
+    formatters: {
+      type: "map",
+    },
+    avoid_overlap: false,
+    angle: 0,
+    padding: 3,
+    background_fill_color: "white",
+    background_fill_alpha: 1.0,
+  },
+  CrosshairAxisLabel: {
+    __extends__: [
+      "Renderer",
+      "AxisLabelProps",
+    ],
+    level: "overlay",
+  },
+  GlyphAxisLabel: {
+    __extends__: [
+      "GlyphAttachment",
+      "AxisLabelProps",
+    ],
+    rows: null,
+    visible: true,
+    at: {
+      type: "value",
+      value: "auto",
+    },
+    color: {
+      type: "value",
+      value: null,
     },
   },
   ContourRenderer: {
@@ -7271,6 +7436,8 @@
     line_color: "black",
     line_alpha: 1.0,
     line_width: 1,
+    axis_labels: [],
+    show_axis_labels: true,
   },
   CustomAction: {
     __extends__: "ActionTool",
@@ -7974,12 +8141,16 @@
     suffix: null,
   },
   LightDark: {
-    __extends__: "Switch",
-    active: null,
-    tri_state: true,
-    on_icon: "light_theme",
-    off_icon: "dark_theme",
-    indeterminate_icon: "system_theme",
+    __extends__: "Widget",
+    control: "button_group",
+    show_icons: "auto",
+    show_labels: "auto",
+    light_icon: "light_theme",
+    dark_icon: "dark_theme",
+    system_icon: "system_theme",
+    light_label: "Light",
+    dark_label: "Dark",
+    system_label: "System",
   },
   MultiChoice: {
     __extends__: "InputWidget",
@@ -8462,6 +8633,9 @@
   },
   Figure: {
     __extends__: "XYPlot",
+  },
+  PolarFigure: {
+    __extends__: "PolarPlot",
   },
   GMap: {
     __extends__: "GMapPlot",

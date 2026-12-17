@@ -130,7 +130,7 @@ export class PathPlacementView extends View {
 
 export type PathNode = "start" | "middle" | "end"
 
-function is_path_node(value: unknown): value is PathNode {
+export function is_path_node(value: unknown): value is PathNode {
   return value === "start" || value === "middle" || value === "end"
 }
 

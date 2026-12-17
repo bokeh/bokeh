@@ -37,6 +37,7 @@ ALL = (
     'BuiltinFormatter',
     'ButtonType',
     'CalendarPosition',
+    'CardinalDirection',
     'ColorScheme',
     'ContextWhich',
     'CoordinateUnits',
@@ -64,6 +65,7 @@ ALL = (
     'LatLon',
     'LegendClickPolicy',
     'LegendLocation',
+    'LightDarkControl',
     'LineCap',
     'LineDash',
     'LineJoin',
@@ -185,6 +187,9 @@ class Test_bce:
     def test_CalendarPosition(self) -> None:
         assert tuple(bce.CalendarPosition) == ("auto", "above", "below")
 
+    def test_ColorScheme(self) -> None:
+        assert tuple(bce.ColorScheme) == ("system", "light", "dark")
+
     def test_ContextWhich(self) -> None:
         assert tuple(bce.ContextWhich) == ("start", "center", "end", "all")
 
@@ -210,6 +215,9 @@ class Test_bce:
 
     def test_Direction(self) -> None:
         assert tuple(bce.Direction) == ("clock", "anticlock")
+
+    def test_CardinalDirection(self) -> None:
+        assert tuple(bce.CardinalDirection) == ("east", "north", "west", "south")
 
     def test_FontStyle(self) -> None:
         assert tuple(bce.FontStyle) == ('normal', 'italic', 'bold', 'bold italic')
@@ -270,6 +278,9 @@ class Test_bce:
             "bottom_left", "bottom_center", "bottom_right",
             "top", "left", "center", "right", "bottom",
         )
+
+    def test_LightDarkControl(self) -> None:
+        assert tuple(bce.LightDarkControl) == ("switch", "toggle", "button_group", "dropdown")
 
     def test_LineCap(self) -> None:
         assert tuple(bce.LineCap) == ("butt", "round", "square")

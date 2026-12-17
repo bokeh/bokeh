@@ -396,10 +396,8 @@ export class HoverToolView extends InspectToolView {
     }
 
     const {sx, sy} = geometry
-    const xscale = renderer_view.coordinates.x_scale
-    const yscale = renderer_view.coordinates.y_scale
-    const x = xscale.invert(sx)
-    const y = yscale.invert(sy)
+    const {x_scale: xscale, y_scale: yscale} = renderer_view.coordinates
+    const [x, y] = renderer_view.coordinates.invert(sx, sy)
 
     const {glyph} = renderer_view
     const subset_indices = renderer.view.convert_selection_to_subset(fullset_indices)
@@ -458,10 +456,7 @@ export class HoverToolView extends InspectToolView {
               return [[x[ii], y[ii]], snap_sxy, ii]
             }
             case "none": {
-              const xscale = renderer_view.coordinates.x_scale
-              const yscale = renderer_view.coordinates.y_scale
-              const x = xscale.invert(sx)
-              const y = yscale.invert(sy)
+              const [x, y] = renderer_view.coordinates.invert(sx, sy)
               return [[x, y], [sx, sy], i]
             }
           }
@@ -765,9 +760,7 @@ export class HoverToolView extends InspectToolView {
         continue
       }
 
-      const {x_scale, y_scale} = glyph_renderer_view.coordinates
-      const x = x_scale.invert(geometry.sx)
-      const y = y_scale.invert(geometry.sy)
+      const [x, y] = glyph_renderer_view.coordinates.invert(geometry.sx, geometry.sy)
 
       const index = renderer.data_source.inspected
 

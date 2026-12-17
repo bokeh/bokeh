@@ -25,6 +25,15 @@ describe("ScaledTicker", () => {
     })
   })
 
+  it("should reject nonfinite scale and origin", () => {
+    with_log_level("off", () => {
+      for (const value of [NaN, Infinity, -Infinity]) {
+        expect(() => ScaledTicker.create({scale: value})).to.throw()
+        expect(() => ScaledTicker.create({origin: value})).to.throw()
+      }
+    })
+  })
+
   it("should compute intervals in normalized coordinates", () => {
     const ticker = ScaledTicker.create({scale: PI, desired_num_ticks: 4})
     expect(ticker.get_interval(0, 8*PI, 4)).to.be.equal(2*PI)

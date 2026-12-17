@@ -1,5 +1,6 @@
-import {Glyph, GlyphView} from "./glyph"
-import {generic_line_vector_legend} from "./utils"
+import {Glyph, GlyphView, SupportsStrokeHitDilation} from "./glyph"
+import type {SupportsHitDilation} from "./glyph"
+import {generic_line_vector_legend, path_hit_threshold, screen_rounding_margin} from "./utils"
 import {Selection} from "../selections/selection"
 import {LineVector} from "core/property_mixins"
 import type {PointGeometry, SpanGeometry, RectGeometry} from "core/geometry"
@@ -71,9 +72,8 @@ export class VSpanView extends GlyphView {
     }
   }
 
-  protected _get_candidates(sx0: number, sx1?: number): Iterable<number> {
-    const {max_line_width} = this
-    const [x0, x1] = this.renderer.xscale.r_invert(sx0 - max_line_width, (sx1 ?? sx0) + max_line_width)
+  protected _get_candidates(sx0: number, sx1?: number, margin: number = this.max_line_width): Iterable<number> {
+    const [x0, x1] = this.renderer.xscale.r_invert(sx0 - margin, (sx1 ?? sx0) + margin)
     return this.index.indices({x0, x1, y0: 0, y1: 0})
   }
 
@@ -94,9 +94,11 @@ export class VSpanView extends GlyphView {
 
   protected override _hit_point(geometry: PointGeometry): Selection {
     const {sx: gsx} = geometry
-    const candidates = this._get_candidates(gsx)
+    const {hit_dilation} = this.model
+    const threshold = (line_width: number) => path_hit_threshold(line_width, hit_dilation)
+    const candidates = this._get_candidates(gsx, undefined, threshold(this.max_line_width) + screen_rounding_margin)
     const indices = this._find_spans(candidates, (sx, line_width) => {
-      return abs(sx - gsx) <= line_threshold(line_width)
+      return abs(sx - gsx) <= threshold(line_width)
     })
     return Selection.create({indices})
   }
@@ -137,7 +139,7 @@ export namespace VSpan {
 
   export type Props = Glyph.Props & {
     x: p.CoordinateSpec
-  } & Mixins
+  } & Mixins & SupportsHitDilation
 
   export type Mixins = LineVector
 
@@ -158,6 +160,7 @@ export class VSpan extends Glyph {
     this.prototype.default_view = VSpanView
 
     this.mixins<VSpan.Mixins>([LineVector])
+    this.define<SupportsHitDilation>(SupportsStrokeHitDilation)
 
     this.define<VSpan.Props>({
       x: [ p.XCoordinateSpec, {field: "x"} ],

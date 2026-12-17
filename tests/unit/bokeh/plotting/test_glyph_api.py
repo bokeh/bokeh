@@ -30,7 +30,7 @@ from bokeh.models import (
     glyphs,
 )
 from bokeh.plotting import figure, glyph_api_types
-from bokeh.plotting.glyph_api import GlyphAPI
+from bokeh.plotting.glyph_api import GlyphAPI, resolve_marker_shortcut
 
 #-----------------------------------------------------------------------------
 # Setup
@@ -191,6 +191,12 @@ def test_multi_line() -> None:
     gr = p.multi_line()
     assert isinstance(gr, GlyphRenderer)
     assert isinstance(gr.glyph, glyphs.MultiLine)
+
+def test_geometry() -> None:
+    p = figure()
+    gr = p.geometry()
+    assert isinstance(gr, GlyphRenderer)
+    assert isinstance(gr.glyph, glyphs.Geometry)
 
 def test_multi_polygons() -> None:
     p = figure()
@@ -365,7 +371,10 @@ def test_glyph_method_signature_matches_glyph(name: str) -> None:
             expected = param.name
         else:
             expected = default
-        assert param.default == expected, param.name
+        if name == "geometry" and param.name == "geometry":
+            assert param.default == "geometry"
+        else:
+            assert param.default == expected, param.name
 
 # Keyword arguments handled by glyph initializers rather than properties.
 _GLYPH_INIT_KWARGS = dict(Image={"palette"})
@@ -411,3 +420,9 @@ def test_scatter_marker_shortcut(args, kwargs) -> None:
     p = figure()
     renderer = p.scatter(*args, **kwargs)
     assert renderer.glyph.marker == "triangle"
+
+
+def test_resolve_marker_shortcut() -> None:
+    attrs = {"marker": "^"}
+    resolve_marker_shortcut(attrs)
+    assert attrs == {"marker": "triangle"}

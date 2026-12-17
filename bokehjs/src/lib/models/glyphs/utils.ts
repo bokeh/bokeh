@@ -7,6 +7,13 @@ import type {PointGeometry, SpanGeometry} from "core/geometry"
 import * as hittest from "core/hittest"
 import type {GlyphRendererView} from "../renderers/glyph_renderer"
 
+export function path_hit_threshold(line_width: number, hit_dilation: number): number {
+  return line_width/2 + hit_dilation
+}
+
+/** Maximum displacement when a screen coordinate is rounded to a pixel. */
+export const screen_rounding_margin = 0.5
+
 const {abs, max, min} = Math
 
 /** Add one feature's finite path bounds, keeping empty feature rows aligned. */

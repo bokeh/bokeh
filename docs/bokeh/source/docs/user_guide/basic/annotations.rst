@@ -20,12 +20,12 @@ By default, labels use the value end of a bar, the midpoint of a path,
 or the position of the source row. On Line, Step, and Patch
 glyphs, each row corresponds to a vertex. Set ``at`` to choose a different
 anchor, such as ``"top_right"`` on a bar or ``"end"`` on a segment. Segments,
-multi-lines, arcs, wedges, annular wedges and Bézier curves also accept a fraction between 0 and 1,
-measured along the mapped screen path. Use
+multi-lines, Geometry lines, arcs, wedges, annular wedges and Bézier curves
+also accept a fraction between 0 and 1 measured along the mapped screen path. Use
 ``x_offset`` and ``y_offset`` to position text. They use screen pixels by
-default, positive to the right and up. For segment, multi-line, arc, wedge,
-annular wedge and Bézier paths, ``normal_offset`` moves text perpendicular to
-the local path direction. All three offsets also accept data units.
+default, positive to the right and up. On paths that accept fractions,
+``normal_offset`` moves text perpendicular to the local path direction.
+All three offsets also accept data units.
 ``rows`` selects source row
 indices. Filtering the renderer also hides the corresponding labels. The helper
 checks that the glyph supports the requested anchor when you call it.
@@ -78,7 +78,7 @@ later.
       - Offset to the left of the directed path. Screen pixels by default. Data units measure distance in x/y data coordinates. Ignored on glyphs without a path tangent.
     * - ``orientation``
       - ``"screen"``
-      - ``"screen"`` keeps text horizontal. ``"path"`` follows the local tangent on Segment, MultiLine, Arc, Wedge, AnnularWedge and Bézier paths. Use ``field()`` for per-row orientation. Other glyphs remain horizontal.
+      - ``"screen"`` keeps text horizontal. ``"path"`` follows the local tangent on Segment, MultiLine, Geometry lines, Arc, Wedge, AnnularWedge and Bézier paths. Use ``field()`` for per-row orientation. Other glyphs remain horizontal.
     * - ``keep_upright``
       - ``True``
       - Flip path-oriented text when necessary to avoid upside-down labels. Does not change the normal-offset direction.
@@ -154,7 +154,7 @@ specifications when needed to distinguish column names from literals.
 
 Bars and quads accept side and corner anchors, such as ``"top"``,
 ``"center_left"`` and ``"top_right"``. Bars also accept ``"start"``,
-``"middle"`` and ``"end"``. Segment, MultiLine, Arc, Wedge, AnnularWedge and Bézier paths accept those
+``"middle"`` and ``"end"``. Segment, MultiLine, Geometry lines, Arc, Wedge, AnnularWedge and Bézier paths accept those
 three positions or a fraction from 0 to 1 measured along the mapped screen
 path. For Bézier paths, this measures path length rather than the curve
 parameter. ``add_edge_labels()`` defaults to ``at="middle"``. Other XY glyphs use their source row position and accept
@@ -183,6 +183,125 @@ Normal offsets follow the directed tangent independently of text rotation.
 With centered text anchors, they measure distance to the label center, not
 minimum clearance between the text box and the curve. See
 :ref:`ug_topics_graph_edge_labels` for examples.
+
+.. _ug_basic_annotations_axis_labels:
+
+Axis labels and crosshair readouts
+----------------------------------
+
+An :class:`~bokeh.models.GlyphAxisLabel` displays text from a glyph anchor on an
+axis rule or frame edge. Create one with
+:meth:`~bokeh.models.GlyphRenderer.add_axis_labels`. For a transient cursor
+readout, :meth:`~bokeh.models.CrosshairTool.add_axis_labels` returns a
+:class:`~bokeh.models.CrosshairAxisLabel`. Both helpers return a model that
+you can update later.
+
+Set ``axis`` to target an axis rule, including one with a fixed location or an
+extra range. Set ``side`` to ``"left"``, ``"right"``, ``"above"``, or
+``"below"`` to target a frame edge. These options are mutually exclusive.
+An explicit axis supplies its scale and tick formatter. A frame side uses the
+renderer coordinate range and a matching axis formatter when available.
+
+The ``template`` property of either model uses a plain-text subset of the
+:ref:`HoverTool field syntax <ug_interaction_tools_formatting_tooltip_fields>`,
+with ``$value`` for the projected coordinate:
+
+.. list-table::
+    :header-rows: 1
+    :widths: 23 52 25
+
+    * - Template syntax
+      - Meaning
+      - Example
+    * - Literal text
+      - Prints exactly as written.
+      - ``"Peak"``
+    * - ``@field``
+      - Reads a column from the attached renderer's data source at the anchor's source row.
+      - ``@series``
+    * - ``@{field name}``
+      - Reads a source column whose name contains spaces.
+      - ``@{series name}``
+    * - ``$value``
+      - Uses the projected coordinate. Without a format, it uses the target axis formatter.
+      - ``$value``
+    * - ``{format}``
+      - Appends a format to a placeholder. Map that placeholder to ``"numeral"``, ``"datetime"``, or ``"printf"`` in ``formatters`` when needed.
+      - ``$value{%F}``
+    * - ``\@`` or ``\$``
+      - Prints a placeholder-like character literally.
+      - ``r"\@name"``
+
+For a date readout, use ``template="$value{%F}"`` with
+``formatters={"$value": "datetime"}``.
+Each renderer anchor retains its source row. For a path position on a single
+``Line``, the nearest source vertex provides that row. ``rows`` filters those
+source rows. If it excludes the vertex nearest a fractional anchor, that
+anchor has no label.
+Interpolated content remains text rather than HTML.
+
+.. note::
+
+    Crosshair readouts have no renderer source row. Their templates can use
+    ``$value``, but cannot use ``@field`` or ``@{field name}``.
+
+Style either helper's returned model with the usual text properties, such as
+``text_font_size``, ``text_font_style``, ``text_color``, and ``text_alpha``.
+For source-backed colors, pass a column name such as ``color="color"``. You
+can also reuse a glyph's color spec, for example
+``color=line.glyph.line_color``.
+``background_fill_color``, ``background_fill_alpha``, and ``padding`` control
+the text box. Crosshair readouts use a dark fill and light text by default.
+You can update these properties on the returned model after display.
+
+.. _ug_basic_annotations_axis_labels_line_ends:
+
+Labels at line ends
+~~~~~~~~~~~~~~~~~~~
+
+The ``at`` and ``rows`` options select host anchors and source rows. Multi-line,
+segment, arc, Bézier, wedge, and annular wedge paths accept named endpoints,
+fractions of mapped path length, lists of fractions, and a source field
+containing a list per row. Wedge placements follow the outer circular boundary.
+Persistent labels reserve space at the targeted frame side. Set
+``avoid_overlap=True`` to move colliding boxes from the same GlyphAxisLabel along
+that edge. A label with no free position is hidden. The projected coordinate
+and displayed value stay fixed. Each visible anchor creates a text box, so use
+``rows`` to limit labels on large sources.
+
+.. bokeh-plot:: __REPO__/examples/basic/annotations/axis_labels_line_ends.py
+    :source-position: above
+
+.. _ug_basic_annotations_axis_labels_paths:
+
+Labels at path attachments
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+An axis label can follow any supported path attachment, including a point
+between the endpoints. On a single ``Line``, a fraction measures position along
+the whole rendered path. Give a path marking, an attached text label, and an
+axis label the same ``at`` value to keep them at one point as the line changes.
+The example uses ``at=0.5`` for the midpoint. The renderer helper defaults to
+the line end when ``at`` is omitted.
+
+.. bokeh-plot:: __REPO__/examples/basic/annotations/axis_labels_midpoint.py
+    :source-position: above
+
+.. _ug_basic_annotations_axis_labels_crosshair:
+
+Crosshair readouts
+~~~~~~~~~~~~~~~~~~
+
+A crosshair supplies its coordinate automatically, so it does not accept
+``at``, ``rows``, or source fields. Its labels sit in the axis area by default.
+Set ``inside=True`` to place a text box just inside the frame instead. Set an
+individual readout's ``visible`` property to control it from code. The
+crosshair toolbar menu changes ``show_axis_labels`` to show or hide all its
+readouts together. Individual ``CrosshairAxisLabel.visible`` settings remain
+independent. Visible readouts are included in plot exports.
+
+.. bokeh-plot:: __REPO__/examples/basic/annotations/axis_labels_crosshair.py
+    :source-position: above
 
 .. _ug_basic_annotations_titles:
 
@@ -646,7 +765,7 @@ both the shafts and arrowheads by vector magnitude:
 Marking existing paths
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-To add arrowheads to an existing ``Segment``, ``Line``, ``MultiLine``, ``Bezier``, or ``Arc``
+To add arrowheads to an existing ``Segment``, ``Line``, ``MultiLine``, ``Geometry``, ``Bezier``, or ``Arc``
 renderer, use :meth:`~bokeh.models.GlyphRenderer.add_path_marking`:
 
 .. code-block:: python
@@ -704,7 +823,8 @@ selection, hover, muting, and live updates. Shared markings can therefore
 inherit different values from different hosts. The default ``OpenHead`` created
 by ``figure.arrow()`` inherits shaft color, alpha, and width. An end inset moves the
 head back along the path, and the visible shaft stops at the rear of the
-head. On ``MultiLine``, the head follows the path's local tangent.
+head. On ``MultiLine`` and :ref:`Geometry lines <ug_basic_areas_geometry_lines>`,
+the head follows the path's local tangent.
 
 The following example attaches markings to vectorized segments and
 multi-segment paths without calling ``figure.arrow()``:
@@ -716,7 +836,7 @@ For named positions, start and end use endpoint tangents, honor
 ``inset``, and trim the shaft. Middle uses rear-to-tip chord alignment at
 half the screen-space path length, without inset or shaft trimming.
 
-The ``Segment``, ``Line``, ``MultiLine``, ``Bezier``, and ``Arc`` glyphs
+The ``Segment``, ``Line``, ``MultiLine``, ``Geometry``, ``Bezier``, and ``Arc`` glyphs
 use the ``SupportsPathMarking`` mixin, which defines ``path_markings``.
 For a ``Line``, the first data row supplies marking size, inset, and
 non-inherited visuals. Start and end refer to the entire finite path, including
