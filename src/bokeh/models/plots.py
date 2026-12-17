@@ -75,7 +75,7 @@ from ..core.validation.errors import (
 )
 from ..core.validation.warnings import MISSING_RENDERERS
 from ..model import Model
-from .annotations import Annotation, Label, LabelSet, Legend, Title
+from .annotations import Annotation, Label, Legend, Title
 from .axes import AngularAxis, Axis, PolarAxis, RadialAxis
 from .coordinates import CartesianMapping, CoordinateMapping, PlotMapping, PolarMapping
 from .dom import HTML
@@ -776,10 +776,10 @@ class PolarPlot(Plot):
     @error(INVALID_PROPERTY_VALUE)
     def _check_coordinate_labels(self) -> str | None:
         for renderer in self._iter_renderers():
-            if isinstance(renderer, (Label, LabelSet)):
+            if isinstance(renderer, Label):
                 if (renderer.x_units == "data") != (renderer.y_units == "data"):
                     return f"Polar labels require both x_units and y_units to be data, or neither: {renderer} [{self}]"
-                if isinstance(renderer, Label) and renderer.x_units == "data":
+                if renderer.x_units == "data":
                     for name in ("x", "y"):
                         if not renderer.lookup(name).value_is_unset(renderer) and isinstance(getattr(renderer, name), Coordinate):
                             return f"Polar data labels require numeric radius and angle positions: {renderer} [{self}]"

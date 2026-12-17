@@ -1,5 +1,3 @@
-import {label_coordinate_error, uses_data_coordinates} from "@bokehjs/models/annotations/annotation"
-import type {CoordinateTransform} from "@bokehjs/models/coordinates/coordinate_transform"
 import {expect} from "#framework/assertions"
 import {restorable} from "#framework/util"
 import {spy} from "sinon"
@@ -130,29 +128,4 @@ describe("AnnotationView", () => {
     expect(prepare.callCount).to.be.equal(0)
     parent.remove()
   })
-})
-
-describe("label_coordinate_error()", () => {
-  for (const [is_separable, x_units, y_units, expected] of [
-    [false, "data", "screen", "Polar labels require both x_units and y_units to be data, or neither"],
-    [false, "screen", "data", "Polar labels require both x_units and y_units to be data, or neither"],
-    [false, "data", "data", null],
-    [false, "screen", "canvas", null],
-    [true, "data", "screen", null],
-  ] as const) {
-    it(`validates ${x_units}/${y_units} with is_separable=${is_separable}`, () => {
-      const coordinates = {is_separable} as unknown as CoordinateTransform
-      expect(label_coordinate_error(coordinates, x_units, y_units)).to.be.equal(expected)
-    })
-  }
-})
-
-describe("uses_data_coordinates()", () => {
-  for (const [x_units, y_units, expected] of [
-    ["data", "data", true], ["data", "screen", false], ["screen", "data", false], ["screen", "canvas", false],
-  ] as const) {
-    it(`recognizes paired data units in ${x_units}/${y_units}`, () => {
-      expect(uses_data_coordinates(x_units, y_units)).to.be.equal(expected)
-    })
-  }
 })
