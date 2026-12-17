@@ -49,19 +49,18 @@ from ..resources import Resources
 from ..settings import settings
 from ..util.dependencies import import_optional
 from ..util.strings import format_docstring
-from ._static import BOKEH_JS_ROUTE_PATTERN
-from .auth_provider import NullAuth
-from .connection import ServerConnection
-from .contexts import ApplicationContext
-from .core import (
+from ._defaults import (
     DEFAULT_CHECK_UNUSED_MS,
     DEFAULT_SESSION_TOKEN_EXPIRATION,
     DEFAULT_STATS_LOG_FREQ_MS,
     DEFAULT_UNUSED_LIFETIME_MS,
     DEFAULT_WEBSOCKET_MAX_MESSAGE_SIZE_BYTES,
-    StatsSnapshot,
-    create_session as _create_session,
 )
+from ._static import BOKEH_JS_ROUTE_PATTERN
+from .auth_provider import NullAuth
+from .connection import ServerConnection
+from .contexts import ApplicationContext
+from .core import StatsSnapshot, create_session as _create_session
 from .executor import _ServerExecutor
 from .urls import per_app_patterns, toplevel_patterns
 from .views.ico_handler import IcoHandler
