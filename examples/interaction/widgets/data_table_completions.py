@@ -6,11 +6,12 @@ in the table (with ``DataSourceCompletions``), and choose one to show only the
 trips to that city. Clear the input to show all trips again.
 
 Double-click a cell in the "City" column to change the city of a trip, with
-suggestions of world cities starting with the typed text. Letters without
-diacritics match letters with them, e.g. "lodz" suggests "Łódź". Use the arrow
-keys and Enter, or the mouse, to choose a suggestion, and Enter again to commit
-the edit. Escape closes the suggestions first and cancels the edit second.
-Changed cities are suggested in the text input.
+suggestions of world cities, at first starting with the typed text. Use the
+button inside the cell (or a shortcut, see below) to change the search strategy.
+Letters without diacritics match letters with them, e.g. "lodz" suggests "Łódź".
+Use the arrow keys and Enter, or the mouse, to choose a suggestion, and Enter
+again to commit the edit. Escape closes the suggestions first and cancels the
+edit second. Changed cities are suggested in the text input.
 
 The buttons inside the text input switch case sensitivity (Aa, Alt+C) and
 ignoring diacritics (áa, Alt+D), and cycle through search strategies (Alt+S),
@@ -69,6 +70,7 @@ columns = [
     TableColumn(field="city", title="City", editor=StringEditor(
         completions=world_cities,
         search_strategy="starts_with",
+        search_buttons=["search_strategy"],
         max_completions=50,
     )),
     TableColumn(field="year", title="Year", editor=IntEditor()),
