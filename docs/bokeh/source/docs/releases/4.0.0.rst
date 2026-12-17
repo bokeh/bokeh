@@ -160,6 +160,10 @@ New features
   guides, scatter markers, and local view navigation. The polar plotting API
   exposes supported glyph methods while preserving range property callbacks,
   linking, and serialization. See :ref:`ug_topics_polar` for supported interactions.
+* Added ``Plot.no_data_message`` to show a text or HTML message in the center
+  of a plot's frame while none of its data renderers have any data to display.
+  No message is shown by default. See :ref:`ug_styling_plots_no_data_message`
+  (:bokeh-issue:`9473`).
 
 Removals
 --------

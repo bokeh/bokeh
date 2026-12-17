@@ -34,6 +34,8 @@ import {ResetTool, PanTool, Toolbar} from "@bokehjs/models"
 import {Rect, Scatter, MultiLine} from "@bokehjs/models/glyphs"
 import {ColumnDataSource} from "@bokehjs/models/sources"
 import {StaticLayoutProvider} from "@bokehjs/models/graphs"
+import {BoxAnnotation} from "@bokehjs/models/annotations"
+import {HTML} from "@bokehjs/models/dom/html"
 
 async function new_plot_view(attrs: Partial<XYPlot.Attrs> = {}): Promise<XYPlotView> {
   const plot = XYPlot.create({
@@ -737,5 +739,114 @@ describe("XYPlot coordinate mapping", () => {
     expect(cp.coordinate_system).to.not.be.identical(cq.coordinate_system)
     expect(cp.x_range).to.be.identical(cq.x_range)
     expect(() => cp.coordinate_system = CartesianMapping.create()).to.throw(Error, /initialization/)
+  })
+})
+
+describe("Plot.no_data_message (issue #9473)", () => {
+  // Text that is rendered in the plot's DOM, including shadow trees, but not stylesheets.
+  function rendered_text(node: Node): string {
+    if (node instanceof Text) {
+      return node.data
+    }
+    if (node instanceof HTMLStyleElement) {
+      return ""
+    }
+    const shadow = node instanceof Element ? node.shadowRoot : null
+    const children = [...shadow?.childNodes ?? [], ...node.childNodes]
+    return children.map((child) => rendered_text(child)).join("")
+  }
+
+  it("shows the message when all data renderers are empty", async () => {
+    const p = fig([200, 200], {no_data_message: "Nothing to show"})
+    p.scatter([], [])
+    const {view} = await display(p)
+    expect(rendered_text(view.el)).to.be.equal("Nothing to show")
+  })
+
+  it("shows the message when the plot has no renderers", async () => {
+    const p = fig([200, 200], {no_data_message: "Nothing to show"})
+    const {view} = await display(p)
+    expect(rendered_text(view.el)).to.be.equal("Nothing to show")
+  })
+
+  it("shows the message when the ranges are explicit", async () => {
+    const p = fig([200, 200], {no_data_message: "Nothing to show", x_range: [0, 10], y_range: [0, 10]})
+    p.line([], [])
+    const {view} = await display(p)
+    expect(rendered_text(view.el)).to.be.equal("Nothing to show")
+  })
+
+  it("shows the message when all data is NaN", async () => {
+    const p = fig([200, 200], {no_data_message: "Nothing to show"})
+    p.scatter([NaN, NaN], [NaN, NaN])
+    const {view} = await display(p)
+    expect(rendered_text(view.el)).to.be.equal("Nothing to show")
+  })
+
+  it("doesn't treat annotations as data", async () => {
+    const p = fig([200, 200], {no_data_message: "Nothing to show"})
+    p.add_layout(BoxAnnotation.create({left: 1, right: 2, top: 2, bottom: 1}))
+    p.scatter([], [])
+    const {view} = await display(p)
+    expect(rendered_text(view.el)).to.be.equal("Nothing to show")
+  })
+
+  it("doesn't show the message when there is data", async () => {
+    const p = fig([200, 200], {no_data_message: "Nothing to show"})
+    p.scatter([], [])
+    p.scatter([1, 2], [3, 4])
+    const {view} = await display(p)
+    expect(rendered_text(view.el)).to.be.equal("")
+  })
+
+  it("doesn't show anything by default", async () => {
+    const p = fig([200, 200])
+    p.scatter([], [])
+    const {view} = await display(p)
+    expect(p.no_data_message).to.be.null
+    expect(rendered_text(view.el)).to.be.equal("")
+  })
+
+  it("hides the message when data arrives and shows it when data is removed", async () => {
+    const p = fig([200, 200], {no_data_message: "Nothing to show"})
+    const {data_source: source} = p.scatter([], [])
+    const {view} = await display(p)
+    expect(rendered_text(view.el)).to.be.equal("Nothing to show")
+
+    source.data = {x: [1, 2], y: [3, 4]}
+    await view.ready
+    expect(rendered_text(view.el)).to.be.equal("")
+
+    source.data = {x: [], y: []}
+    await view.ready
+    expect(rendered_text(view.el)).to.be.equal("Nothing to show")
+  })
+
+  it("updates the message when no_data_message changes", async () => {
+    const p = fig([200, 200])
+    p.scatter([], [])
+    const {view} = await display(p)
+    expect(rendered_text(view.el)).to.be.equal("")
+
+    p.no_data_message = "Nothing to show"
+    await view.ready
+    expect(rendered_text(view.el)).to.be.equal("Nothing to show")
+
+    p.no_data_message = "Still nothing"
+    await view.ready
+    expect(rendered_text(view.el)).to.be.equal("Still nothing")
+
+    p.no_data_message = null
+    await view.ready
+    expect(rendered_text(view.el)).to.be.equal("")
+  })
+
+  it("supports HTML messages", async () => {
+    const message = HTML.create({html: "<b>Nothing</b> to show"})
+    const p = fig([200, 200], {no_data_message: message})
+    p.scatter([], [])
+    const {view} = await display(p)
+    expect(rendered_text(view.el)).to.be.equal("Nothing to show")
+    expect(view.owner.get_one(message).el.isConnected).to.be.true
   })
 })
