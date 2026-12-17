@@ -27,9 +27,10 @@ from .property.auto import Auto
 from .property.container import Dict, List, Tuple
 from .property.either import Either
 from .property.enum import Enum
-from .property.numeric import Int, NonNegative, Percent
+from .property.numeric import NonNegative, Percent
+from .property.primitive import Int, String
 from .property.serialized import NotSerialized
-from .property.string import Regex, String
+from .property.string import Regex
 from .property.struct import Optional, Struct
 from .property.visual import Image
 

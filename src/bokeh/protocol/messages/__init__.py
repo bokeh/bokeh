@@ -18,8 +18,9 @@ from ..message import Empty, Message
 
 if TYPE_CHECKING:
     from ...core.types import ID
-    from ...document.document import DocJson, Document
+    from ...document.document import Document
     from ...document.events import DocumentPatchedEvent
+    from ...document.json import DocJson
     from ...document.origin import Setter
 
 __all__ = (

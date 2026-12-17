@@ -23,7 +23,8 @@ from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 
-from ..core.property.dataspec import ColorSpec, DashPattern, DashPatternSpec
+from ..core.property.dataspec import ColorSpec, DashPatternSpec
+from ..core.property.visual import DashPattern
 from ..models.renderers import GlyphRenderer
 from ..models.sources import (
     ColumnDataSource,
