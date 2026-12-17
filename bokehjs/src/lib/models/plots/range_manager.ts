@@ -117,7 +117,7 @@ export class RangeManager {
       }
     }
 
-    for (const renderer of this.parent.auto_ranged_renderers) {
+    for (const renderer of this.parent.auto_rangeable_renderers) {
       const {window_axis} = this.parent.model
       const dimensions = renderer.bounds_dimensions?.() ?? "both"
 
@@ -181,7 +181,7 @@ export class RangeManager {
   update_dataranges(): void {
     this._update_dataranges(this.frame)
 
-    for (const renderer of this.parent.auto_ranged_renderers) {
+    for (const renderer of this.parent.auto_rangeable_renderers) {
       const {coordinates} = renderer.model
       if (coordinates != null) {
         this._update_dataranges(coordinates)

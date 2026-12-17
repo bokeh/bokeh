@@ -2,8 +2,8 @@ import {Annotation, AnnotationView} from "./annotation"
 import {Model} from "../../model"
 import {AreaVisuals} from "./area_visuals"
 import type {Scale} from "../scales/scale"
-import type {AutoRanged} from "../ranges/auto_ranged"
-import {auto_ranged} from "../ranges/auto_ranged"
+import type {AutoRangeable} from "../ranges/auto_rangeable"
+import {auto_rangeable} from "../ranges/auto_rangeable"
 import type {ViewOf, BuildResult} from "core/build_views"
 import * as mixins from "core/property_mixins"
 import type * as visuals from "core/visuals"
@@ -114,7 +114,7 @@ const DEFAULT_HANDLES = () => {
   })
 }
 
-export class BoxAnnotationView extends AnnotationView implements Pannable, Pinchable, Moveable, AutoRanged {
+export class BoxAnnotationView extends AnnotationView implements Pannable, Pinchable, Moveable, AutoRangeable {
   declare model: BoxAnnotation
   declare visuals: BoxAnnotation.Visuals
 
@@ -295,7 +295,7 @@ export class BoxAnnotationView extends AnnotationView implements Pannable, Pinch
     }
   }
 
-  readonly [auto_ranged] = true
+  readonly [auto_rangeable] = true
 
   bounds(): Rect {
     const {left, right, top, bottom} = this._synthetic_lrtb()

@@ -1,7 +1,7 @@
 import {Annotation, AnnotationView} from "./annotation"
 import type {Scale} from "../scales/scale"
-import type {AutoRanged} from "../ranges/auto_ranged"
-import {auto_ranged} from "../ranges/auto_ranged"
+import type {AutoRangeable} from "../ranges/auto_rangeable"
+import {auto_rangeable} from "../ranges/auto_rangeable"
 import * as mixins from "core/property_mixins"
 import type * as visuals from "core/visuals"
 import {CoordinateUnits} from "core/enums"
@@ -112,7 +112,7 @@ class Polygon {
   }
 }
 
-export class PolyAnnotationView extends AnnotationView implements Pannable, Moveable, AutoRanged {
+export class PolyAnnotationView extends AnnotationView implements Pannable, Moveable, AutoRangeable {
   declare model: PolyAnnotation
   declare visuals: PolyAnnotation.Visuals
 
@@ -127,7 +127,7 @@ export class PolyAnnotationView extends AnnotationView implements Pannable, Move
     this.connect(this.model.change, () => this.request_paint())
   }
 
-  readonly [auto_ranged] = true
+  readonly [auto_rangeable] = true
 
   bounds(): Rect {
     const {xs_units, ys_units} = this.model
