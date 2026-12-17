@@ -51,9 +51,15 @@ from ...core.property.enum import Enum
 from ...core.property.include import Include
 from ...core.property.instance import Instance, InstanceDefault
 from ...core.property.nullable import Nullable
-from ...core.property.numeric import Int, NonNegative, Positive
+from ...core.property.numeric import NonNegative, Positive
 from ...core.property.override import Override
-from ...core.property.primitive import Bool, Float, Number, String
+from ...core.property.primitive import (
+    Bool,
+    Float,
+    Int,
+    Number,
+    String,
+)
 from ...core.property.text_like import TextLike
 from ...core.property.vectorization import Field, value
 from ...core.property_aliases import AutoAnchor, BorderRadius, Padding

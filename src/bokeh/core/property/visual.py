@@ -40,8 +40,7 @@ from .either import Either
 from .enum import Enum
 from .exceptions import ValidationError
 from .nullable import Nullable
-from .numeric import Int
-from .primitive import Number, String
+from .primitive import Int, Number, String
 from .string import Regex
 
 #-----------------------------------------------------------------------------
