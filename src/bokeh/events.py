@@ -299,9 +299,9 @@ class AxisClick(ModelEvent):
     '''
     event_name = 'axis_click'
 
-    value: float | FactorType | None
+    value: float | FactorType
 
-    def __init__(self, model: Axis | None, value: float | FactorType | None) -> None:
+    def __init__(self, model: Axis | None, value: float | FactorType) -> None:
         from .models import Model
         from .models.axes import Axis
         if model is not None and not isinstance(cast(Model, model), Axis):
@@ -363,7 +363,7 @@ class MenuItemClick(ModelEvent):
     '''
     event_name = 'menu_item_click'
 
-    def __init__(self, model: Model, item: str | None) -> None:
+    def __init__(self, model: Model, item: str) -> None:
         self.item = item
         super().__init__(model=model)
 
@@ -465,7 +465,7 @@ class SelectionGeometry(PlotEvent):
     '''
     event_name = "selectiongeometry"
 
-    def __init__(self, model: Plot | None, geometry: GeometryData | None, final: bool = True) -> None:
+    def __init__(self, model: Plot | None, geometry: GeometryData, final: bool = True) -> None:
         self.geometry = geometry
         self.final = final
         super().__init__(model=model)
@@ -632,7 +632,7 @@ class MouseWheel(PointEvent):
             sy: float,
             x: float,
             y: float,
-            modifiers: KeyModifiers | None):
+            modifiers: KeyModifiers):
         self.delta = delta
         super().__init__(model, sx=sx, sy=sy, x=x, y=y, modifiers=modifiers)
 
@@ -656,7 +656,7 @@ class Pan(PointEvent):
             *,
             delta_x: float,
             delta_y: float,
-            direction: Literal[-1, -1],
+            direction: Literal[-1, 1] | None = None,
             sx: float,
             sy: float,
             x: float,

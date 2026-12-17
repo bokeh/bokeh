@@ -114,7 +114,6 @@ def test_common_decode_json() -> None:
         if issubclass(event_cls, events.Pan):
             entries.append(["delta_x", 1.0])
             entries.append(["delta_y", 1.0])
-            entries.append(["direction", 1])
         if issubclass(event_cls, events.Pinch):
             entries.append(["scale", 1.0])
         if issubclass(event_cls, events.Rotate):
@@ -343,13 +342,18 @@ def test_plotevent_constructor_plot() -> None:
     assert event.model == model
 
 def test_pointEvent_constructor_plot() -> None:
- model = XYPlot()
- event = events.PointEvent(model, sx=3, sy=-2, x=10, y=100, modifiers=events.KeyModifiers())
- assert event.model == model
- assert event.sx == 3
- assert event.sy == -2
- assert event.x == 10
- assert event.y == 100
+    model = XYPlot()
+    event = events.PointEvent(model, sx=3, sy=-2, x=10, y=100, modifiers=events.KeyModifiers(shift=False, ctrl=False, alt=False))
+    assert event.model == model
+    assert event.sx == 3
+    assert event.sy == -2
+    assert event.x == 10
+    assert event.y == 100
+
+def test_pointevent_constructor_missing_args() -> None:
+    model = XYPlot()
+    with pytest.raises(TypeError):
+      events.PointEvent(model)
 
 def test_pointevent_constructor_button() -> None:
     with pytest.raises(ValueError):
@@ -424,8 +428,8 @@ def test_mousewheel_callbacks() -> None:
 
 def test_pan_callbacks() -> None:
     plot = XYPlot()
-    payload = dict(sx=3, sy=-2, x=10, y=100, delta_x=2, delta_y=3.2, direction=1, modifiers=events.KeyModifiers())
-    test_callback = EventCallback(['sx','sy','x','y', 'delta_x', 'delta_y', 'direction', 'modifiers'])
+    payload = dict(sx=3, sy=-2, x=10, y=100, delta_x=2, delta_y=3.2, modifiers=events.KeyModifiers())
+    test_callback = EventCallback(['sx','sy','x','y', 'delta_x', 'delta_y', 'modifiers'])
     plot.on_event(events.Pan, test_callback)
     assert test_callback.event_name is None
     plot._trigger_event(events.Pan(plot, **payload))
