@@ -100,7 +100,7 @@ def from_networkx(graph: nx.Graph[Any], layout_function: LayoutFunction, *,
         if callable(layout_function):
             layout_arguments = {**kwargs, **(layout_kwargs or {})}
             try:
-                accepted = signature(layout_function).parameters
+                accepted = dict(signature(layout_function).parameters)
             except (TypeError, ValueError):
                 accepted = {}
             for key, value in style_kwargs.items():
