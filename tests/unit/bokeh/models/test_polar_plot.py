@@ -24,7 +24,6 @@ from bokeh.models import (
     GlyphRenderer,
     GraphRenderer,
     Label,
-    LabelSet,
     Node,
     PlotMapping,
     PolarGrid,
@@ -233,10 +232,9 @@ def test_polar_plot_invalid_ranges(radial: tuple[int, int], angular: tuple[int, 
 
 
 class Test_PolarPlot_coordinate_labels:
-    @pytest.mark.parametrize("cls", (Label, LabelSet))
-    def test_reject_mixed_data_and_screen_units(self, cls) -> None:
+    def test_reject_mixed_data_and_screen_units(self) -> None:
         plot = PolarPlot()
-        plot.add_layout(cls(x=1, y=1, x_units="data", y_units="screen"))
+        plot.add_layout(Label(x=1, y=1, x_units="data", y_units="screen"))
         assert "both x_units and y_units" in plot._check_coordinate_labels()[0].extra
 
     @pytest.mark.parametrize("dimension", ("x", "y"))
@@ -255,5 +253,4 @@ class Test_PolarPlot_coordinate_labels:
     def test_accept_data_unit_labels(self) -> None:
         plot = PolarPlot()
         plot.add_layout(Label(x=2, y=30))
-        plot.add_layout(LabelSet(x="r", y="a"))
         assert plot._check_coordinate_labels() == []

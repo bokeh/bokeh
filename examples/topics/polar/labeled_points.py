@@ -3,12 +3,12 @@
 .. bokeh-example-metadata::
     :title: Labeled polar points
     :keywords: polar, text, labels, annotations, radius, angle
-    :apis: bokeh.plotting.polar_figure.text, bokeh.models.Label, bokeh.models.LabelSet
+    :apis: bokeh.plotting.polar_figure.scatter, bokeh.plotting.polar_figure.text, bokeh.models.Label
     :refs: :ref:`ug_topics_polar`
     :gallery: Named observations on a polar grid, with a highlighted reference point and text at the center.
 
 '''
-from bokeh.models import ColumnDataSource, Label, LabelSet, PolarMapping
+from bokeh.models import ColumnDataSource, Label, PolarMapping
 from bokeh.plotting import polar_figure, show
 
 source = ColumnDataSource(data=dict(
@@ -22,10 +22,8 @@ p = polar_figure(
     tools="pan,wheel_zoom,reset,save",
 )
 p.scatter(radius="radius", theta="bearing", source=source, size=11, color="#2878b5")
-p.add_layout(LabelSet(
-    x="radius", y="bearing", text="station", source=source,
-    x_offset=9, y_offset=7, text_font_size="12px", text_color="#23415b",
-))
+p.text(radius="radius", theta="bearing", text="station", source=source,
+       x_offset=9, y_offset=-7, text_font_size="12px", text_color="#23415b")
 p.scatter(radius=[9], theta=[120], size=13, marker="diamond", color="#d97830")
 p.add_layout(Label(
     x=9, y=120, text="Reference", text_align="right", x_offset=-10, y_offset=-5,
