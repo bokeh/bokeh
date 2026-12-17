@@ -1,0 +1,22 @@
+#compdef bokeh
+
+_bokeh() {
+    local reply
+    reply=$(${~words[1]} __complete "${(@)words[2,CURRENT]}" 2>/dev/null) || return 1
+
+    # complete only the value in --option=value
+    [[ $PREFIX == --*=* ]] && compset -P 1 '*='
+
+    if [[ $reply == :files ]]; then
+        _files
+    else
+        local -a candidates=(${${(f)reply}/$'\t'/:})
+        _describe 'bokeh argument' candidates
+    fi
+}
+
+if [[ $funcstack[1] == _bokeh ]]; then
+    _bokeh "$@"
+else
+    compdef _bokeh bokeh
+fi

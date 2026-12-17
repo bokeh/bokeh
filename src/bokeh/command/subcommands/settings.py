@@ -71,7 +71,7 @@ from difflib import get_close_matches
 from typing import Any, ClassVar
 
 from bokeh.settings import PrioritizedSetting, _Unset
-from bokeh.util.settings import get_all_settings
+from bokeh.util.settings import get_all_settings, get_setting_names
 
 from ..subcommand import Args, Argument, Subcommand
 
@@ -154,6 +154,7 @@ class Settings(Subcommand):
 
         ('setting_names', Argument(
             nargs='*',
+            complete=get_setting_names,
             help="One or more specific settings to show info for (use with -v for details)",
         )),
 
