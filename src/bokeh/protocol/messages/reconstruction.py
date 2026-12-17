@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 # Standard library imports
+import logging
 from collections import deque
 from typing import TYPE_CHECKING, Any, NoReturn
 
@@ -29,6 +30,8 @@ if TYPE_CHECKING:
 __all__ = (
     'reconstruct_document',
 )
+
+log = logging.getLogger(__name__)
 
 _SERVER_OWNED_PROPERTIES = frozenset({
     "_js_event_callbacks",
@@ -138,45 +141,61 @@ def _match_models(doc_json: dict[str, Any], representations: dict[str, dict[str,
     if len(roots) != len(server_roots):
         raise SessionReconstructionError("incompatible_graph", "The client document root topology does not match")
     server: dict[str, Model] = {model.id: model for model in document.models}
-    for model in server.values():
-        serializer.add_ref(model, serializer.model_ref(model.ref))
+    for reference in server.values():
+        serializer.add_ref(reference, serializer.model_ref(reference.ref))
 
-    queue: deque[tuple[str, Model]] = deque([(_model_id(doc_json.get("config")), document.config)])
+    queue: deque[tuple[str, Model | None]] = deque([(_model_id(doc_json.get("config")), document.config)])
     queue.extend(zip(root_ids, server_roots))
     matched: dict[str, Model] = {}
+    client_only: set[str] = set()
     used: set[Model] = set()
     while queue:
         client_id, model = queue.popleft()
         if client_id in matched:
-            if matched[client_id] is not model:
+            if model is not None and matched[client_id] is not model:
                 _incompatible()
+            continue
+        if model is None and client_id in client_only:
             continue
         if model in used or client_id not in representations:
             _incompatible()
+        representation = representations[client_id]
+        client_edges = _edges(representation)
+        if any(child not in representations for child in client_edges.values()):
+            raise SessionReconstructionError("invalid_snapshot", "The reconstruction snapshot has invalid property values")
+        if model is None:
+            # A shared model can still match through a server path later.
+            client_only.add(client_id)
+            queue.extend((child, None) for child in client_edges.values())
+            continue
+
         matched[client_id] = model
         used.add(model)
-        representation = representations[client_id]
         if representation["$type"] != model.__qualified_model__:
             raise SessionReconstructionError(
                 "incompatible_graph",
                 f"Client model {client_id!r} has type {representation['$type']!r}, expected {model.__qualified_model__!r}",
             )
 
-        client_edges = _edges(representation)
-        if any(child not in representations for child in client_edges.values()):
-            raise SessionReconstructionError("invalid_snapshot", "The reconstruction snapshot has invalid property values")
         properties = {}
         for name, value, refs in serialized_references(model):
             if any(not serializer.has_ref(ref) for ref in refs):
                 _incompatible()
             properties[name] = serializer.encode(value)
         server_edges = _edges(properties)
-        if client_edges.keys() != server_edges.keys():
+        if not server_edges.keys() <= client_edges.keys():
             _incompatible()
         for path, child in client_edges.items():
-            queue.append((child, server[server_edges[path]]))
+            if path in server_edges:
+                queue.append((child, server[server_edges[path]]))
+            elif not model.syncable:
+                # Views can add references to non-syncable overlays at render time.
+                # Only the server can grant this exception.
+                queue.append((child, None))
+            else:
+                _incompatible()
 
-    if len(matched) != len(representations) or len(used) != len(server):
+    if representations.keys() - matched.keys() - client_only or len(used) != len(server):
         _incompatible()
     return matched
 
@@ -188,8 +207,14 @@ def reconstruct_document(
 ) -> None:
     '''Apply a client snapshot without replacing server models or Python callbacks.
 
-    Validate the graph and property values before applying changes. Application
-    callbacks run during restoration. If one fails, discard the new session.
+    Validate the graph and property values before applying changes. Every
+    server model must match. Extra references on non-syncable server models
+    are ignored, as are unknown properties without model references.
+
+    Application callbacks run after the values have been restored and their
+    changes take precedence. For example, a country change callback that
+    resets a city selection can overwrite the restored city. If a callback
+    fails, discard the new session.
     '''
     if "doc" not in message.content or not isinstance(doc_json := message.content["doc"], dict):
         raise SessionReconstructionError("invalid_snapshot", "The reconstruction snapshot has no document")
@@ -232,8 +257,8 @@ def reconstruct_document(
         return value
 
     for model_id, representation in representations.items():
-        model = models[model_id]
-        if not model.syncable or isinstance(model, Callback):
+        model = models.get(model_id)
+        if model is None or not model.syncable or isinstance(model, Callback):
             continue
 
         properties = model.properties()
@@ -241,10 +266,8 @@ def reconstruct_document(
             if name in {"$type", "$id"} or name in _SERVER_OWNED_PROPERTIES:
                 continue
             if name not in properties:
-                raise SessionReconstructionError(
-                    "invalid_snapshot",
-                    f"Client model {model_id!r} has unknown property {name!r}",
-                )
+                log.warning("Skipping unknown property %r on %s during reconstruction", name, model)
+                continue
             descriptor = model.lookup(name)
             if descriptor.readonly:
                 # The browser supplies readonly values such as file uploads, while

@@ -23,7 +23,11 @@ __all__ = (
 type Fragment = str | bytes
 
 class Receiver:
-    '''Receive one message envelope followed by its declared binary payloads.'''
+    '''Receive one message envelope followed by its declared binary payloads.
+
+    The receiver checks the reconstruction deadline when fragments arrive.
+    The transport must time out a stalled read if no more fragments arrive.
+    '''
 
     _current_consumer: Callable[[Fragment], Message[Any] | None]
     _header: Header | None

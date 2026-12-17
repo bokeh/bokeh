@@ -18,7 +18,7 @@ import numpy as np
 import pytest
 
 # Bokeh imports
-from bokeh.core.properties import Instance, Int
+from bokeh.core.properties import Any as AnyProperty, Instance, Int
 from bokeh.core.serialization import Buffer, Deserializer
 from bokeh.document import Document
 from bokeh.embed import embed
@@ -32,6 +32,7 @@ from bokeh.models import (
     GlyphRenderer,
     Line,
     Scatter,
+    Select,
     Slider,
     TextInput,
 )
@@ -47,6 +48,9 @@ class ReconstructionChild(Model):
 class ReconstructionRoot(Model):
     value = Int()
     child = Instance(ReconstructionChild)
+
+class UntrackedReference(Model):
+    child = AnyProperty()
 
 def make_document() -> Document:
     document = Document(title="Initial")
@@ -246,12 +250,51 @@ def test_reconstruct_doc_accepts_a_root_already_defined_as_a_child() -> None:
     assert server.roots[1] is child
     assert child.value == 23
 
-def test_reconstruct_doc_rejects_unknown_properties() -> None:
+def test_reconstruct_doc_warns_and_skips_unknown_properties(caplog: pytest.LogCaptureFixture) -> None:
     message = reconstruct_doc(make_document())
-    cast(Any, message.content["doc"])["roots"][0]["server_secret"] = "untrusted"
+    cast(Any, message.content["doc"])["roots"][0].update(client_only=True, value=9)
+    server = make_document()
 
-    with pytest.raises(SessionReconstructionError, match="unknown property 'server_secret'"):
-        reconstruct_document(message, make_document())
+    reconstruct_document(message, server)
+
+    assert "Skipping unknown property 'client_only'" in caplog.text
+    assert not hasattr(server.roots[0], "client_only")
+    assert cast(ReconstructionRoot, server.roots[0]).value == 9
+
+def test_reconstruct_doc_rejects_extra_references_on_syncable_models() -> None:
+    message = reconstruct_doc(make_document())
+    root = cast(Any, message.content["doc"])["roots"][0]
+    root.update(syncable=False, client_only={"$ref": root["child"]["$id"]}, value=9)
+    server = make_document()
+
+    with pytest.raises(SessionReconstructionError) as error:
+        reconstruct_document(message, server)
+
+    assert error.value.code == "incompatible_graph"
+    assert cast(ReconstructionRoot, server.roots[0]).value == 1
+
+def test_reconstruct_doc_rejects_server_references_outside_the_document() -> None:
+    doc = Document()
+    child = ReconstructionChild(value=1)
+    doc.add_root(UntrackedReference(child=child))
+    # Any can serialize a model without registering it in the live document.
+    assert child not in doc.models
+
+    with pytest.raises(SessionReconstructionError) as error:
+        reconstruct_document(reconstruct_doc(doc), doc)
+    assert error.value.code == "incompatible_graph"
+
+@pytest.mark.parametrize("hidden", [{"$type": "Node", "$id": "extra"}, {"$ref": "extra"}])
+def test_reconstruct_doc_rejects_references_hidden_in_map_metadata(hidden: dict[str, str]) -> None:
+    server = make_document()
+    message = reconstruct_doc(make_document())
+    root = cast(Any, message.content["doc"])["roots"][0]
+    root.update(value=9, tags=[{"type": "map", "extra": hidden}])
+
+    with pytest.raises(SessionReconstructionError) as error:
+        reconstruct_document(message, server)
+    assert error.value.code == "incompatible_graph"
+    assert cast(ReconstructionRoot, server.roots[0]).value == 1
 
 def test_reconstruct_doc_can_initialize_an_unset_property() -> None:
     client = Document()
@@ -363,6 +406,29 @@ def test_reconstruct_doc_does_not_restore_unsyncable_server_models() -> None:
     reconstruct_document(reconstruct_doc(client), server)
 
     assert cast(ReconstructionRoot, server.roots[0]).value == 1
+
+def test_reconstruct_doc_ignores_only_client_additions_below_unsyncable_models() -> None:
+    client = make_document()
+    root = cast(ReconstructionRoot, client.roots[0])
+    extra = ReconstructionChild(value=5)
+    extra.tags = [extra, root.child]
+    root.tags = [extra]
+    root.child.value = 10
+    server = make_document()
+    server_root = cast(ReconstructionRoot, server.roots[0])
+    server_root.syncable = False
+    original_models = set(server.models)
+    message = reconstruct_doc(client)
+
+    with pytest.raises(SessionReconstructionError) as error:
+        reconstruct_document(message, server, max_models=len(original_models))
+    assert error.value.code == "resource_limit"
+
+    reconstruct_document(message, server)
+
+    assert set(server.models) == original_models
+    assert server_root.tags == []
+    assert server_root.child.value == 10
 
 def test_reconstruct_doc_restores_binary_values() -> None:
     def make_data_document() -> Document:
@@ -532,6 +598,28 @@ def test_reconstruct_doc_preserves_model_callbacks_and_restores_their_arguments(
     assert callback.code == "server()"
     assert callback.args["child"] is arg
     assert arg.value == 10
+
+def test_reconstruct_doc_runs_dependent_callbacks_after_restoring_values() -> None:
+    def inputs(country: str, city: str) -> tuple[Document, Select, Select]:
+        doc = Document()
+        countries = Select(value=country, options=["US", "CA"])
+        cities = Select(value=city, options=["Boston", "New York", "Toronto"])
+        doc.add_root(Column(children=[countries, cities]))
+        return doc, countries, cities
+
+    client, _, _ = inputs("US", "Boston")
+    server, country, city = inputs("CA", "Toronto")
+    observed: list[str] = []
+
+    def reset_city(attr: str, old: str, new: str) -> None:
+        observed.append(city.value)
+        city.value = "New York"
+
+    country.on_change("value", reset_city)
+    reconstruct_document(reconstruct_doc(client), server)
+
+    assert observed == ["Boston"]
+    assert city.value == "New York"
 
 def test_reconstruct_doc_preserves_an_application_hold() -> None:
     client = make_document()

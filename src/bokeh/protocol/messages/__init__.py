@@ -15,7 +15,7 @@ from ...document.callbacks import invoke_with_curdoc
 from ...document.json import PatchJson
 from ..exceptions import ProtocolError
 from ..message import Empty, Message
-from .reconstruct_doc import reconstruct_document
+from .reconstruction import reconstruct_document
 
 if TYPE_CHECKING:
     from ...core.types import ID
