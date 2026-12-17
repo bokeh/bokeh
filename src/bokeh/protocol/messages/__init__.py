@@ -45,7 +45,8 @@ __all__ = (
 class _Ack(TypedDict):
     session_token: NotRequired[str]
     session_reconstruction: NotRequired[bool]
-    reconstruction_signature: NotRequired[str]
+    reconstruction_enabled: NotRequired[bool]
+    reconstruction_code: NotRequired[str]
     reconstruction_max_bytes: NotRequired[int]
     reconstruction_max_models: NotRequired[int]
 
@@ -68,15 +69,17 @@ class _SessionToken(TypedDict):
     token: str
 
 def ack(*, session_token: str | None = None, session_reconstruction: bool = False,
-        reconstruction_signature: str | None = None, reconstruction_max_bytes: int | None = None,
-        reconstruction_max_models: int | None = None) -> Message[_Ack]:
+        reconstruction_enabled: bool = False, reconstruction_code: str | None = None,
+        reconstruction_max_bytes: int | None = None, reconstruction_max_models: int | None = None) -> Message[_Ack]:
     content = _Ack()
     if session_token is not None:
         content["session_token"] = session_token
     if session_reconstruction:
         content["session_reconstruction"] = True
-    if reconstruction_signature is not None:
-        content["reconstruction_signature"] = reconstruction_signature
+    if reconstruction_enabled:
+        content["reconstruction_enabled"] = True
+    if reconstruction_code is not None:
+        content["reconstruction_code"] = reconstruction_code
     if reconstruction_max_bytes is not None:
         content["reconstruction_max_bytes"] = reconstruction_max_bytes
     if reconstruction_max_models is not None:

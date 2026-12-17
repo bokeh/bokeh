@@ -28,17 +28,13 @@ log = logging.getLogger(__name__)
 #-----------------------------------------------------------------------------
 
 import datetime as dt
-import hashlib
 import sys
 import uuid
-from contextlib import contextmanager
-from contextvars import ContextVar
 from functools import lru_cache
 from threading import Lock
 from typing import (
     TYPE_CHECKING,
     Any,
-    Iterator,
     Protocol,
     TypeGuard,
     cast,
@@ -112,7 +108,6 @@ __all__ = (
     'make_globally_unique_css_safe_id',
     'make_globally_unique_id',
     'make_id',
-    'session_model_ids',
     'transform_array',
     'transform_series',
 )
@@ -274,12 +269,9 @@ def make_id() -> ID:
         str
 
     '''
-    from ..core.types import ID
-
-    if (generator := _session_model_id_generator.get()) is not None:
-        return ID(generator.make_id())
-
     global _simple_id
+
+    from ..core.types import ID
 
     if settings.simple_ids():
         with _simple_id_lock:
@@ -287,30 +279,6 @@ def make_id() -> ID:
             return ID(f"p{_simple_id}")
     else:
         return make_globally_unique_id()
-
-class _SessionModelIdGenerator:
-    def __init__(self, session_id: str) -> None:
-        digest = hashlib.sha256(session_id.encode("utf-8")).hexdigest()[:20]
-        self._prefix = f"s{digest}"
-        self._next = 0
-
-    def make_id(self) -> str:
-        self._next += 1
-        return f"{self._prefix}-p{self._next}"
-
-_session_model_id_generator: ContextVar[_SessionModelIdGenerator | None] = ContextVar(
-    "bokeh_session_model_id_generator",
-    default=None,
-)
-
-@contextmanager
-def session_model_ids(session_id: str) -> Iterator[None]:
-    """Generate repeatable model IDs while an application constructs a session."""
-    token = _session_model_id_generator.set(_SessionModelIdGenerator(session_id))
-    try:
-        yield
-    finally:
-        _session_model_id_generator.reset(token)
 
 def make_globally_unique_id() -> ID:
     ''' Return a globally unique UUID.

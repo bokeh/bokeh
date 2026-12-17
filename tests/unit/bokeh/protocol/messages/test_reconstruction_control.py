@@ -20,7 +20,6 @@ from bokeh.protocol import (
 def test_ack_can_request_client_reconstruction() -> None:
     message = ack(
         session_reconstruction=True,
-        reconstruction_signature="signature",
         reconstruction_max_bytes=1024,
         reconstruction_max_models=100,
     )
@@ -28,9 +27,14 @@ def test_ack_can_request_client_reconstruction() -> None:
     assert message.msgtype == "ACK"
     assert message.content == {
         "session_reconstruction": True,
-        "reconstruction_signature": "signature",
         "reconstruction_max_bytes": 1024,
         "reconstruction_max_models": 100,
+    }
+
+def test_ack_can_advertise_reconstruction_without_requesting_a_snapshot() -> None:
+    assert ack(reconstruction_enabled=True).content == {"reconstruction_enabled": True}
+    assert ack(reconstruction_enabled=True, reconstruction_code="resource_limit").content == {
+        "reconstruction_enabled": True, "reconstruction_code": "resource_limit",
     }
 
 def test_ack_omits_disabled_reconstruction_fields() -> None:

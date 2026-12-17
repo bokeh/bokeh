@@ -9,11 +9,13 @@
 from __future__ import annotations
 
 # Standard library imports
-from typing import TYPE_CHECKING, Any
+from collections import deque
+from typing import TYPE_CHECKING, Any, NoReturn
 
 # Bokeh imports
 from ...core.property.vectorization import Value
 from ...core.serialization import Buffer, Deserializer, Serializer
+from ...model.util import serialized_references
 from ...models.callbacks import Callback
 from ...util.dataclasses import Unspecified
 from ..exceptions import SessionReconstructionError
@@ -75,61 +77,144 @@ def _collect_models(doc_json: dict[str, Any], max_models: int) -> dict[str, dict
             stack.extend((item, depth + 1, collect) for item in reversed(value))
     return representations
 
+def _incompatible() -> NoReturn:
+    raise SessionReconstructionError(
+        "incompatible_graph", "The client model graph does not match the initialized application",
+    )
+
+def _model_id(value: Any) -> str:
+    if isinstance(value, dict):
+        if isinstance(value.get("$type"), str) and isinstance(model_id := value.get("$id"), str):
+            return model_id
+        if len(value) == 1 and isinstance(ref := value.get("$ref"), str):
+            return ref
+    raise SessionReconstructionError("invalid_snapshot", "The reconstruction snapshot has an invalid model reference")
+
+def _edges(properties: dict[str, Any]) -> dict[tuple[Any, ...], str]:
+    """Index immediate references by property, sequence position and map key."""
+    edges: dict[tuple[Any, ...], str] = {}
+
+    def visit(value: Any, path: tuple[Any, ...]) -> None:
+        if isinstance(value, (list, tuple)):
+            for index, item in enumerate(value):
+                visit(item, (*path, index))
+        elif isinstance(value, dict):
+            if "$type" in value or "$ref" in value:
+                edges[path] = _model_id(value)
+            elif value.get("type") == "map":
+                entries = value.get("entries", [])
+                if not isinstance(entries, (list, tuple)):
+                    _incompatible()
+                seen: set[Any] = set()
+                for entry in entries:
+                    if not isinstance(entry, (list, tuple)) or len(entry) != 2:
+                        _incompatible()
+                    key, item = entry
+                    if not isinstance(key, (str, int, float, type(None))) or key in seen:
+                        _incompatible()
+                    seen.add(key)
+                    visit(item, (*path, ("key", key)))
+            elif value.get("type") != "bytes":
+                if "id" in value:
+                    # Only canonical model references are valid in a live snapshot.
+                    raise SessionReconstructionError("invalid_snapshot", "Unexpected bare model ID")
+                for name, item in value.items():
+                    visit(item, (*path, name))
+
+    for name, value in properties.items():
+        visit(value, (name,))
+    return edges
+
+def _match_models(doc_json: dict[str, Any], representations: dict[str, dict[str, Any]],
+        document: Document, serializer: Serializer) -> dict[str, Model]:
+    """Match both graphs in lockstep. A repeated edge must reach the same model on both sides."""
+    roots = doc_json.get("roots")
+    if not isinstance(roots, list):
+        raise SessionReconstructionError("invalid_snapshot", "The reconstruction snapshot has invalid roots")
+    root_ids = [_model_id(root) for root in roots]
+    if any(root not in representations for root in root_ids):
+        raise SessionReconstructionError("invalid_snapshot", "The reconstruction snapshot has invalid roots")
+    server_roots = document.roots
+    if len(roots) != len(server_roots):
+        raise SessionReconstructionError("incompatible_graph", "The client document root topology does not match")
+    server: dict[str, Model] = {model.id: model for model in document.models}
+    for model in server.values():
+        serializer.add_ref(model, serializer.model_ref(model.ref))
+
+    queue: deque[tuple[str, Model]] = deque([(_model_id(doc_json.get("config")), document.config)])
+    queue.extend(zip(root_ids, server_roots))
+    matched: dict[str, Model] = {}
+    used: set[Model] = set()
+    while queue:
+        client_id, model = queue.popleft()
+        if client_id in matched:
+            if matched[client_id] is not model:
+                _incompatible()
+            continue
+        if model in used or client_id not in representations:
+            _incompatible()
+        matched[client_id] = model
+        used.add(model)
+        representation = representations[client_id]
+        if representation["$type"] != model.__qualified_model__:
+            raise SessionReconstructionError(
+                "incompatible_graph",
+                f"Client model {client_id!r} has type {representation['$type']!r}, expected {model.__qualified_model__!r}",
+            )
+
+        client_edges = _edges(representation)
+        if any(child not in representations for child in client_edges.values()):
+            raise SessionReconstructionError("invalid_snapshot", "The reconstruction snapshot has invalid property values")
+        properties = {}
+        for name, value, refs in serialized_references(model):
+            if any(not serializer.has_ref(ref) for ref in refs):
+                _incompatible()
+            properties[name] = serializer.encode(value)
+        server_edges = _edges(properties)
+        if client_edges.keys() != server_edges.keys():
+            _incompatible()
+        for path, child in client_edges.items():
+            queue.append((child, server[server_edges[path]]))
+
+    if len(matched) != len(representations) or len(used) != len(server):
+        _incompatible()
+    return matched
+
 def reconstruct_document(
     message: Message[Any],
     document: Document,
     setter: Setter | None = None,
     max_models: int = 100_000,
 ) -> None:
-    '''Apply a client snapshot without replacing server models or Python callbacks.'''
+    '''Apply a client snapshot without replacing server models or Python callbacks.
+
+    Validate the graph and property values before applying changes. Application
+    callbacks run during restoration. If one fails, discard the new session.
+    '''
     if "doc" not in message.content or not isinstance(doc_json := message.content["doc"], dict):
         raise SessionReconstructionError("invalid_snapshot", "The reconstruction snapshot has no document")
 
+    title = doc_json.get("title")
+    if not isinstance(title, str):
+        raise SessionReconstructionError("invalid_snapshot", "The reconstruction snapshot has an invalid title")
+
     representations = _collect_models(doc_json, max_models)
+    serializer = Serializer()
+    models = _match_models(doc_json, representations, document, serializer)
+    deserializer = Deserializer(tuple(models.values()), setter=setter)
 
     def replace_objects_with_refs(value: Any) -> Any:
         if isinstance(value, dict):
-            if isinstance(value.get("$type"), str) and isinstance(model_id := value.get("$id"), str):
-                return {"$ref": model_id}
+            if "$type" in value or "$ref" in value:
+                if (target := models.get(_model_id(value))) is None:
+                    _incompatible()
+                return {"$ref": target.id}
             return {key: replace_objects_with_refs(item) for key, item in value.items()}
         elif isinstance(value, (list, tuple)):
             return [replace_objects_with_refs(item) for item in value]
         else:
             return value
 
-    client_roots = doc_json.get("roots")
-    if not isinstance(client_roots, list):
-        raise SessionReconstructionError("invalid_snapshot", "The reconstruction snapshot has invalid roots")
-    client_root_ids: list[str] = []
-    for root in client_roots:
-        # A root already serialized under another root is a reference.
-        if isinstance(root, dict) and isinstance(root.get("$type"), str):
-            client_root_ids.append(root["$id"])
-        elif isinstance(root, dict) and len(root) == 1 and isinstance(ref := root.get("$ref"), str) and ref in representations:
-            client_root_ids.append(ref)
-        else:
-            raise SessionReconstructionError("invalid_snapshot", "The reconstruction snapshot has invalid roots")
-    server_root_ids = [root.id for root in document.roots]
-    if client_root_ids != server_root_ids:
-        raise SessionReconstructionError(
-            "incompatible_graph",
-            "The client document root topology does not match the initialized application",
-        )
-
-    models: dict[str, Model] = {model.id: model for model in document.models}
-    client_ids = set(representations)
-    server_ids = set(models)
-    if client_ids != server_ids:
-        unknown = sorted(client_ids - server_ids)
-        missing = sorted(server_ids - client_ids)
-        raise SessionReconstructionError(
-            "incompatible_graph",
-            "The client document does not match the initialized application "
-            f"(unknown model IDs: {unknown[:5]!r}, missing model IDs: {missing[:5]!r})",
-        )
-
-    deserializer = Deserializer(tuple(models.values()), setter=setter)
-    serializer = Serializer(references=set(models.values()))
     buffers: dict[str, bytes] = {buffer.id: buffer.to_bytes() for buffer in message.buffers}
     pending: list[tuple[Model, str, Any]] = []
     updates: list[tuple[Model, str, Any]] = []
@@ -148,13 +233,6 @@ def reconstruct_document(
 
     for model_id, representation in representations.items():
         model = models[model_id]
-        if representation.get("$type") != model.__qualified_model__:
-            raise SessionReconstructionError(
-                "incompatible_graph",
-                f"Client model {model_id!r} has type {representation.get('$type')!r}, "
-                f"expected {model.__qualified_model__!r}",
-            )
-
         if not model.syncable or isinstance(model, Callback):
             continue
 
@@ -176,7 +254,7 @@ def reconstruct_document(
             elif not descriptor.serialized:
                 continue
             value_representation = replace_objects_with_refs(value_representation)
-            # A browser may change the Python dtype of an unchanged value on round-trip.
+            # Equal wire values can have different Python dtypes after decoding.
             if not descriptor.value_is_unset(model):
                 current = serializer.encode(descriptor.get_value(model))
                 if comparable(value_representation) == comparable(current):
@@ -212,10 +290,6 @@ def reconstruct_document(
                 f"Client model {model.id!r} has an invalid {name!r} value",
             ) from error
         updates.append((model, name, value))
-
-    title = doc_json.get("title")
-    if not isinstance(title, str):
-        raise SessionReconstructionError("invalid_snapshot", "The reconstruction snapshot has an invalid title")
 
     try:
         own_hold = document.callbacks.hold_value is None

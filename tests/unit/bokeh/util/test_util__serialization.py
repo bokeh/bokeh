@@ -68,18 +68,6 @@ class Test_make_id:
         bus.reserve_id("external-id")
         assert bus.make_id() == "p1000"
 
-def test_session_model_ids_are_repeatable_and_scoped() -> None:
-    with bus.session_model_ids("session-a"):
-        first = [bus.make_id(), bus.make_id()]
-    with bus.session_model_ids("session-a"):
-        repeated = [bus.make_id(), bus.make_id()]
-    with bus.session_model_ids("session-b"):
-        different = [bus.make_id(), bus.make_id()]
-
-    assert first == repeated
-    assert first != different
-    assert first[0] != first[1]
-
 def test_make_globally_unique_id() -> None:
     assert len(bus.make_globally_unique_id()) == 36
     assert isinstance(bus.make_globally_unique_id(), str)

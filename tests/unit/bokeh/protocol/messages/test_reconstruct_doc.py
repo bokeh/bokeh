@@ -21,6 +21,7 @@ import pytest
 from bokeh.core.properties import Instance, Int
 from bokeh.core.serialization import Buffer, Deserializer
 from bokeh.document import Document
+from bokeh.embed import embed
 from bokeh.events import DocumentReady
 from bokeh.model import Model
 from bokeh.models import (
@@ -38,7 +39,6 @@ from bokeh.plotting import figure
 from bokeh.protocol import reconstruct_doc, reconstruct_document
 from bokeh.protocol.exceptions import SessionReconstructionError
 from bokeh.protocol.receiver import Receiver
-from bokeh.util.serialization import session_model_ids
 
 
 class ReconstructionChild(Model):
@@ -48,13 +48,12 @@ class ReconstructionRoot(Model):
     value = Int()
     child = Instance(ReconstructionChild)
 
-def make_document(session_id: str) -> Document:
-    with session_model_ids(session_id):
-        document = Document(title="Initial")
-        child = ReconstructionChild(value=2)
-        root = ReconstructionRoot(value=1, child=child)
-        document.add_root(root)
-        return document
+def make_document() -> Document:
+    document = Document(title="Initial")
+    child = ReconstructionChild(value=2)
+    root = ReconstructionRoot(value=1, child=child)
+    document.add_root(root)
+    return document
 
 def find_model_representation(value: Any, model_id: str) -> dict[str, Any] | None:
     if isinstance(value, dict):
@@ -70,8 +69,8 @@ def find_model_representation(value: Any, model_id: str) -> dict[str, Any] | Non
     return None
 
 def test_reconstruct_doc_merges_state_without_replacing_models_or_callbacks() -> None:
-    client = make_document("session")
-    server = make_document("session")
+    client = make_document()
+    server = make_document()
     server_root = cast(ReconstructionRoot, server.roots[0])
     changes: list[tuple[str, Any, Any]] = []
     server_root.on_change("value", lambda attr, old, new: changes.append((attr, old, new)))
@@ -83,24 +82,82 @@ def test_reconstruct_doc_merges_state_without_replacing_models_or_callbacks() ->
 
     reconstruct_document(reconstruct_doc(client), server)
 
+    assert client_root.id != server_root.id
     assert server.roots[0] is server_root
     assert server_root.value == 10
     assert server_root.child.value == 20
     assert server.title == "Reconstructed"
     assert changes == [("value", 1, 10)]
 
+def test_reconstruct_doc_matches_shared_models_and_cycles_by_key_and_position() -> None:
+    def make_graph(reverse: bool) -> tuple[Document, ReconstructionChild, ReconstructionChild]:
+        doc = Document()
+        left, right = ReconstructionChild(value=1), ReconstructionChild(value=2)
+        args = {"right": right, "left": left} if reverse else {"left": left, "right": right}
+        callback = CustomJS(args=args, code="")
+        left.js_on_change("value", callback)
+        right.js_on_change("value", callback)
+        doc.add_root(callback)
+        doc.add_root(right)
+        return doc, left, right
+
+    client, left, right = make_graph(False)
+    server, new_left, new_right = make_graph(True)
+    left.value, right.value = 10, 20
+    models = set(server.models)
+    reconstruct_document(reconstruct_doc(client), server)
+
+    assert (new_left.value, new_right.value) == (10, 20)
+    assert set(server.models) == models
+
+@pytest.mark.parametrize("shared", [True, False])
+def test_reconstruct_doc_rejects_changed_sharing_before_mutation(shared: bool) -> None:
+    def make_graph(shared: bool) -> Document:
+        doc = Document()
+        first, second = ReconstructionChild(), ReconstructionChild()
+        doc.add_root(ReconstructionRoot(child=first))
+        doc.add_root(ReconstructionRoot(child=first if shared else second))
+        return doc
+
+    client, server = make_graph(shared), make_graph(not shared)
+    cast(ReconstructionRoot, client.roots[0]).value = 10
+    models = set(server.models)
+    with pytest.raises(SessionReconstructionError) as error:
+        reconstruct_document(reconstruct_doc(client), server)
+    assert error.value.code == "incompatible_graph"
+    assert set(server.models) == models
+    assert cast(ReconstructionRoot, server.roots[0]).value == 0
+
+def test_reconstruct_doc_matches_ordered_children_across_incidental_allocations() -> None:
+    def make_graph(preview: bool) -> tuple[Document, Slider, Slider]:
+        doc = Document()
+        if preview:
+            embed(Slider(start=0, end=10, value=3))
+        low = Slider(start=0, end=10, value=1)
+        high = Slider(start=0, end=10, value=9)
+        doc.add_root(Column(children=[low, high]))
+        return doc, low, high
+
+    client, low, high = make_graph(False)
+    server, new_low, new_high = make_graph(True)
+    low.value, high.value = 2, 8
+    reconstruct_document(reconstruct_doc(client), server)
+    assert (new_low.value, new_high.value) == (2, 8)
+
 def test_reconstruct_doc_rejects_a_different_application_graph() -> None:
-    with pytest.raises(SessionReconstructionError, match="does not match") as error:
-        reconstruct_document(reconstruct_doc(make_document("client")), make_document("server"))
+    client = make_document()
+    client.add_root(ReconstructionChild())
+    with pytest.raises(SessionReconstructionError, match="root topology") as error:
+        reconstruct_document(reconstruct_doc(client), make_document())
 
     assert error.value.code == "incompatible_graph"
 
 def test_reconstruct_doc_rejects_missing_document_content() -> None:
-    message = reconstruct_doc(make_document("session"))
+    message = reconstruct_doc(make_document())
     cast(dict[str, Any], message.content).clear()
 
     with pytest.raises(SessionReconstructionError, match="has no document"):
-        reconstruct_document(message, make_document("session"))
+        reconstruct_document(message, make_document())
 
 @pytest.mark.parametrize(("field", "value"), [
     ("roots", None),
@@ -108,11 +165,11 @@ def test_reconstruct_doc_rejects_missing_document_content() -> None:
     ("title", None),
 ])
 def test_reconstruct_doc_rejects_invalid_document_fields(field: str, value: Any) -> None:
-    client = make_document("session")
+    client = make_document()
     cast(ReconstructionRoot, client.roots[0]).value = 10
     message = reconstruct_doc(client)
     cast(Any, message.content["doc"])[field] = value
-    server = make_document("session")
+    server = make_document()
 
     with pytest.raises(SessionReconstructionError, match=f"invalid {field}") as error:
         reconstruct_document(message, server)
@@ -121,51 +178,64 @@ def test_reconstruct_doc_rejects_invalid_document_fields(field: str, value: Any)
     assert cast(ReconstructionRoot, server.roots[0]).value == 1
 
 def test_reconstruct_doc_rejects_duplicate_model_ids() -> None:
-    message = reconstruct_doc(make_document("session"))
+    message = reconstruct_doc(make_document())
     doc_json = cast(Any, message.content["doc"])
     doc_json["roots"].append(deepcopy(doc_json["roots"][0]))
 
     with pytest.raises(SessionReconstructionError, match="duplicate model ID"):
-        reconstruct_document(message, make_document("session"))
+        reconstruct_document(message, make_document())
 
 @pytest.mark.parametrize("mutation", ["missing", "unknown"])
 def test_reconstruct_doc_rejects_missing_or_unknown_models(mutation: str) -> None:
-    message = reconstruct_doc(make_document("session"))
+    message = reconstruct_doc(make_document())
     root = cast(Any, message.content["doc"])["roots"][0]
     if mutation == "missing":
-        model_id = root.pop("child")["$id"]
+        root.pop("child")
     else:
-        model_id = "untrusted-model"
-        root["tags"] = [{"$type": root["child"]["$type"], "$id": model_id}]
+        root["tags"] = [{"$type": root["child"]["$type"], "$id": "untrusted-model"}]
 
     with pytest.raises(SessionReconstructionError) as error:
-        reconstruct_document(message, make_document("session"))
+        reconstruct_document(message, make_document())
 
     assert error.value.code == "incompatible_graph"
-    assert f"{mutation} model IDs: [{model_id!r}]" in error.value.text
+
+@pytest.mark.parametrize("entries", [
+    None,
+    [["missing value"]],
+    [["key", "first"], ["key", "second"]],
+    [[{"$ref": "model"}, 1]],
+])
+def test_reconstruct_doc_rejects_ambiguous_maps(entries: Any) -> None:
+    message = reconstruct_doc(make_document())
+    root = cast(Any, message.content["doc"])["roots"][0]
+    root["tags"] = [{"type": "map", "entries": entries}]
+
+    with pytest.raises(SessionReconstructionError) as error:
+        reconstruct_document(message, make_document())
+    assert error.value.code == "incompatible_graph"
 
 def test_reconstruct_doc_rejects_changed_model_types() -> None:
-    message = reconstruct_doc(make_document("session"))
+    message = reconstruct_doc(make_document())
     cast(Any, message.content["doc"])["roots"][0]["$type"] = "UnexpectedModel"
 
     with pytest.raises(SessionReconstructionError, match=r"has type.*expected"):
-        reconstruct_document(message, make_document("session"))
+        reconstruct_document(message, make_document())
 
 def test_reconstruct_doc_rejects_changed_root_topology() -> None:
-    message = reconstruct_doc(make_document("session"))
+    message = reconstruct_doc(make_document())
     doc_json = cast(Any, message.content["doc"])
     root = doc_json["roots"][0]
     child = root["child"]
     doc_json["roots"] = [child]
 
-    with pytest.raises(SessionReconstructionError, match="root topology") as error:
-        reconstruct_document(message, make_document("session"))
+    with pytest.raises(SessionReconstructionError, match="has type") as error:
+        reconstruct_document(message, make_document())
 
     assert error.value.code == "incompatible_graph"
 
 def test_reconstruct_doc_accepts_a_root_already_defined_as_a_child() -> None:
-    client = make_document("shared")
-    server = make_document("shared")
+    client = make_document()
+    server = make_document()
     for doc in (client, server):
         doc.add_root(cast(ReconstructionRoot, doc.roots[0]).child)
     cast(ReconstructionChild, client.roots[1]).value = 23
@@ -177,32 +247,29 @@ def test_reconstruct_doc_accepts_a_root_already_defined_as_a_child() -> None:
     assert child.value == 23
 
 def test_reconstruct_doc_rejects_unknown_properties() -> None:
-    message = reconstruct_doc(make_document("session"))
+    message = reconstruct_doc(make_document())
     cast(Any, message.content["doc"])["roots"][0]["server_secret"] = "untrusted"
 
     with pytest.raises(SessionReconstructionError, match="unknown property 'server_secret'"):
-        reconstruct_document(message, make_document("session"))
+        reconstruct_document(message, make_document())
 
 def test_reconstruct_doc_can_initialize_an_unset_property() -> None:
-    with session_model_ids("slider"):
-        client = Document()
-        client.add_root(Slider(start=0, end=10, value=5))
-    with session_model_ids("slider"):
-        server = Document()
-        slider = Slider(start=0, end=10)
-        server.add_root(slider)
+    client = Document()
+    client.add_root(Slider(start=0, end=10, value=5))
+    server = Document()
+    slider = Slider(start=0, end=10)
+    server.add_root(slider)
 
     reconstruct_document(reconstruct_doc(client), server)
 
     assert slider.value == 5
 
 def test_reconstruct_doc_restores_browser_reported_readonly_values() -> None:
-    with session_model_ids("inputs"):
-        document = Document()
-        text = TextInput(value="committed")
-        upload = FileInput()
-        document.add_root(text)
-        document.add_root(upload)
+    document = Document()
+    text = TextInput(value="committed")
+    upload = FileInput()
+    document.add_root(text)
+    document.add_root(upload)
     message = reconstruct_doc(document)
     # BokehJS includes readonly properties once the browser has populated them.
     text_rep, upload_rep = cast(Any, message.content["doc"])["roots"]
@@ -224,8 +291,10 @@ def test_reconstruct_doc_preserves_readonly_model_bindings() -> None:
     selection = source.selected
     message = reconstruct_doc(document)
     first, second = cast(Any, message.content["doc"])["roots"]
-    first["selected"]["indices"] = [1]
+    # Even if the old IDs collide with different new models, the owning property
+    # identifies which existing selection receives the update.
     first["selected"], second["selected"] = second["selected"], first["selected"]
+    first["selected"]["indices"] = [1]
 
     reconstruct_document(message, document)
 
@@ -235,10 +304,9 @@ def test_reconstruct_doc_preserves_readonly_model_bindings() -> None:
 
 def test_reconstruct_doc_ignores_known_nonserialized_properties() -> None:
     def make_scatter_document(name: str, angle_units: str) -> Document:
-        with session_model_ids("scatter-session"):
-            document = Document()
-            document.add_root(Scatter(x=0, y=0, name=name, angle_units=angle_units))
-            return document
+        document = Document()
+        document.add_root(Scatter(x=0, y=0, name=name, angle_units=angle_units))
+        return document
 
     client = make_scatter_document("client", "deg")
     message = reconstruct_doc(client)
@@ -255,14 +323,17 @@ def test_reconstruct_doc_ignores_known_nonserialized_properties() -> None:
 @pytest.mark.parametrize(("value", "reason"), [
     ("invalid", "invalid 'value' value"),
     ({"$ref": "missing"}, "invalid property values"),
+    ({"type": "unknown"}, "invalid property values"),
+    ({"id": "server-id"}, "bare model ID"),
+    ({"$ref": 17}, "invalid model reference"),
 ])
 def test_reconstruct_doc_validates_all_values_before_mutating(value: Any, reason: str) -> None:
-    client = make_document("session")
+    client = make_document()
     cast(ReconstructionRoot, client.roots[0]).value = 10
     message = reconstruct_doc(client)
     child = cast(Any, message.content["doc"])["roots"][0]["child"]
     child["value"] = value
-    server = make_document("session")
+    server = make_document()
     server_root = cast(ReconstructionRoot, server.roots[0])
 
     with pytest.raises(SessionReconstructionError, match=reason) as error:
@@ -273,9 +344,9 @@ def test_reconstruct_doc_validates_all_values_before_mutating(value: Any, reason
     assert server_root.child.value == 2
 
 def test_reconstruct_doc_does_not_restore_server_owned_properties() -> None:
-    client = make_document("session")
+    client = make_document()
     cast(ReconstructionRoot, client.roots[0]).update(value=10, syncable=False)
-    server = make_document("session")
+    server = make_document()
 
     reconstruct_document(reconstruct_doc(client), server)
 
@@ -284,8 +355,8 @@ def test_reconstruct_doc_does_not_restore_server_owned_properties() -> None:
     assert server_root.syncable is True
 
 def test_reconstruct_doc_does_not_restore_unsyncable_server_models() -> None:
-    client = make_document("session")
-    server = make_document("session")
+    client = make_document()
+    server = make_document()
     cast(ReconstructionRoot, client.roots[0]).value = 10
     cast(ReconstructionRoot, server.roots[0]).syncable = False
 
@@ -295,10 +366,9 @@ def test_reconstruct_doc_does_not_restore_unsyncable_server_models() -> None:
 
 def test_reconstruct_doc_restores_binary_values() -> None:
     def make_data_document() -> Document:
-        with session_model_ids("binary-session"):
-            document = Document()
-            document.add_root(ColumnDataSource(data={"x": np.array([1.0, 2.0])}))
-            return document
+        document = Document()
+        document.add_root(ColumnDataSource(data={"x": np.array([1.0, 2.0])}))
+        return document
 
     client = make_data_document()
     server = make_data_document()
@@ -310,14 +380,13 @@ def test_reconstruct_doc_restores_binary_values() -> None:
 
 def test_unchanged_columns_preserve_dtypes_and_callbacks() -> None:
     def make_data_document() -> Document:
-        with session_model_ids("unchanged-columns"):
-            document = Document()
-            document.add_root(ColumnDataSource(data={
-                "dates": np.array(["2025-01-01", "2025-01-02"], dtype="datetime64[ns]"),
-                "integers": np.array([1, 2], dtype=np.int64),
-            }))
-            document.add_root(ReconstructionRoot(value=1, child=ReconstructionChild(value=2)))
-            return document
+        document = Document()
+        document.add_root(ColumnDataSource(data={
+            "dates": np.array(["2025-01-01", "2025-01-02"], dtype="datetime64[ns]"),
+            "integers": np.array([1, 2], dtype=np.int64),
+        }))
+        document.add_root(ReconstructionRoot(value=1, child=ReconstructionChild(value=2)))
+        return document
 
     client = make_data_document()
     server = make_data_document()
@@ -327,7 +396,7 @@ def test_unchanged_columns_preserve_dtypes_and_callbacks() -> None:
     source.on_change("data", lambda attr, old, new: changes.append(attr))
 
     message = reconstruct_doc(client)
-    representation = find_model_representation(message.content["doc"], source.id)
+    representation = find_model_representation(message.content["doc"], client.roots[0].id)
     assert representation is not None
     for _, column in representation["data"]["entries"]:
         data = column["array"]["data"]
@@ -342,10 +411,10 @@ def test_unchanged_columns_preserve_dtypes_and_callbacks() -> None:
     assert cast(ReconstructionRoot, server.roots[1]).value == 10
 
 def test_reconstruct_doc_rejects_nested_model_without_id() -> None:
-    message = reconstruct_doc(make_document("session"))
+    message = reconstruct_doc(make_document())
     root = cast(Any, message.content["doc"])["roots"][0]
     root["child"] = {"$type": root["child"]["$type"], "value": 9}
-    server = make_document("session")
+    server = make_document()
     models = set(server.models)
 
     with pytest.raises(SessionReconstructionError, match="model ID") as error:
@@ -356,10 +425,9 @@ def test_reconstruct_doc_rejects_nested_model_without_id() -> None:
 
 def test_reconstruct_doc_loads_buffers_once_for_all_properties() -> None:
     def make_data_document() -> Document:
-        with session_model_ids("single-decode"):
-            document = Document()
-            document.add_root(ColumnDataSource(data={"x": np.array([1.0])}, name="initial"))
-            return document
+        document = Document()
+        document.add_root(ColumnDataSource(data={"x": np.array([1.0])}, name="initial"))
+        return document
 
     client = make_data_document()
     server = make_data_document()
@@ -381,12 +449,11 @@ def test_reconstruct_doc_loads_buffers_once_for_all_properties() -> None:
 
 def test_reconstruct_doc_unwraps_bokehjs_scalar_spec_values() -> None:
     def make_plot_document() -> Document:
-        with session_model_ids("plot-session"):
-            document = Document()
-            plot = figure()
-            plot.line([1, 2], [3, 4])
-            document.add_root(plot)
-            return document
+        document = Document()
+        plot = figure()
+        plot.line([1, 2], [3, 4])
+        document.add_root(plot)
+        return document
 
     client = make_plot_document()
     server = make_plot_document()
@@ -409,16 +476,14 @@ def test_reconstruct_doc_unwraps_bokehjs_scalar_spec_values() -> None:
     assert server_glyph.line_width == 4.0
 
 def test_reconstruct_doc_rejects_lossy_scalar_spec_values() -> None:
-    with session_model_ids("plot-session"):
-        client = Document()
-        client_plot = figure()
-        client_renderer = client_plot.line([1, 2], [3, 4])
-        client.add_root(client_plot)
-    with session_model_ids("plot-session"):
-        server = Document()
-        server_plot = figure()
-        server_plot.line([1, 2], [3, 4])
-        server.add_root(server_plot)
+    client = Document()
+    client_plot = figure()
+    client_renderer = client_plot.line([1, 2], [3, 4])
+    client.add_root(client_plot)
+    server = Document()
+    server_plot = figure()
+    server_plot.line([1, 2], [3, 4])
+    server.add_root(server_plot)
 
     message = reconstruct_doc(client)
     representation = find_model_representation(message.content["doc"], client_renderer.glyph.id)
@@ -433,8 +498,8 @@ def test_reconstruct_doc_rejects_lossy_scalar_spec_values() -> None:
         reconstruct_document(message, server)
 
 def test_reconstruct_doc_preserves_document_javascript_callbacks() -> None:
-    client = make_document("callback-session")
-    server = make_document("callback-session")
+    client = make_document()
+    server = make_document()
     client.js_on_event(DocumentReady, CustomJS(code="console.log('client')"))
     server.js_on_event(DocumentReady, CustomJS(code="console.log('server')"))
     server_callbacks = server.callbacks.js_event_callbacks.copy()
@@ -446,14 +511,13 @@ def test_reconstruct_doc_preserves_document_javascript_callbacks() -> None:
 @pytest.mark.parametrize("wire", [False, True])
 def test_reconstruct_doc_preserves_model_callbacks_and_restores_their_arguments(wire: bool) -> None:
     def make_callback_document(code: str, value: int) -> tuple[Document, CustomJS, ReconstructionChild]:
-        with session_model_ids("callback"):
-            doc = Document()
-            root = ReconstructionChild(value=1)
-            arg = ReconstructionChild(value=value)
-            callback = CustomJS(code=code, args={"child": arg})
-            root.js_on_change("value", callback)
-            doc.add_root(root)
-            return doc, callback, arg
+        doc = Document()
+        root = ReconstructionChild(value=1)
+        arg = ReconstructionChild(value=value)
+        callback = CustomJS(code=code, args={"child": arg})
+        root.js_on_change("value", callback)
+        doc.add_root(root)
+        return doc, callback, arg
 
     client, _, _ = make_callback_document("client()", 10)
     server, callback, arg = make_callback_document("server()", 2)
@@ -470,8 +534,8 @@ def test_reconstruct_doc_preserves_model_callbacks_and_restores_their_arguments(
     assert arg.value == 10
 
 def test_reconstruct_doc_preserves_an_application_hold() -> None:
-    client = make_document("held")
-    server = make_document("held")
+    client = make_document()
+    server = make_document()
     cast(ReconstructionRoot, client.roots[0]).value = 10
     root = cast(ReconstructionRoot, server.roots[0])
     changes: list[int] = []
@@ -487,8 +551,8 @@ def test_reconstruct_doc_preserves_an_application_hold() -> None:
     assert changes == [3, 10]
 
 def test_reconstruct_doc_preserves_callback_failure_and_releases_hold() -> None:
-    client = make_document("session")
-    server = make_document("session")
+    client = make_document()
+    server = make_document()
     cast(ReconstructionRoot, client.roots[0]).value = 10
     failure = ValueError("application callback failed")
 
@@ -504,19 +568,18 @@ def test_reconstruct_doc_preserves_callback_failure_and_releases_hold() -> None:
 
 def test_reconstruct_doc_enforces_model_limit() -> None:
     with pytest.raises(SessionReconstructionError) as error:
-        reconstruct_document(reconstruct_doc(make_document("session")), make_document("session"), max_models=1)
+        reconstruct_document(reconstruct_doc(make_document()), make_document(), max_models=1)
 
     assert error.value.code == "resource_limit"
 
 def test_reconstruct_doc_accepts_deep_chains_of_shallow_models() -> None:
     def linked_sliders() -> tuple[Document, Slider]:
-        with session_model_ids("linked"):
-            document = Document()
-            sliders = [Slider(start=0, end=10, value=1) for _ in range(12)]
-            for slider, other in pairwise(sliders):
-                slider.js_on_change("value", CustomJS(args={"other": other}, code="// change"))
-            document.add_root(Column(children=sliders))
-            return document, sliders[-1]
+        document = Document()
+        sliders = [Slider(start=0, end=10, value=1) for _ in range(12)]
+        for slider, other in pairwise(sliders):
+            slider.js_on_change("value", CustomJS(args={"other": other}, code="// change"))
+        document.add_root(Column(children=sliders))
+        return document, sliders[-1]
 
     client, last = linked_sliders()
     server, restored = linked_sliders()
@@ -527,7 +590,7 @@ def test_reconstruct_doc_accepts_deep_chains_of_shallow_models() -> None:
     assert restored.value == 7
 
 def test_reconstruct_doc_enforces_nesting_limit() -> None:
-    message = reconstruct_doc(make_document("session"))
+    message = reconstruct_doc(make_document())
     nested: list[Any] = []
     value = nested
     for _ in range(101):
@@ -537,6 +600,6 @@ def test_reconstruct_doc_enforces_nesting_limit() -> None:
     cast(Any, message.content["doc"])["nested"] = nested
 
     with pytest.raises(SessionReconstructionError, match="nesting depth") as error:
-        reconstruct_document(message, make_document("session"))
+        reconstruct_document(message, make_document())
 
     assert error.value.code == "resource_limit"

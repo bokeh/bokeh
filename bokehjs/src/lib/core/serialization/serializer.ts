@@ -55,6 +55,8 @@ export type Options = {
    */
   models_with_ids: Set<unknown> | null
   binary: boolean
+  /** Detach snapshots from subsequent in-place changes to the document. */
+  copy_buffers: boolean
   include_defaults: boolean
   /** Use compact data specifications in static documents. */
   compact: boolean
@@ -64,6 +66,7 @@ export class Serializer {
   private readonly _references: Map<unknown, Ref | ModelRef>
   private readonly _models_with_ids: Set<unknown> | null
 
+  private readonly _copy_buffers: boolean
   readonly binary: boolean
   readonly include_defaults: boolean
   readonly compact: boolean
@@ -72,6 +75,7 @@ export class Serializer {
 
   constructor(options?: Partial<Options>) {
     this.binary = options?.binary ?? false
+    this._copy_buffers = options?.copy_buffers ?? false
     this.include_defaults = options?.include_defaults ?? false
     this.compact = options?.compact ?? false
 
@@ -145,7 +149,7 @@ export class Serializer {
     } else if (isTypedArray(obj)) {
       return this._encode_typed_array(obj)
     } else if (obj instanceof ArrayBuffer) {
-      const data = this.binary ? new Buffer(obj) : new Base64Buffer(obj)
+      const data = this.binary ? new Buffer(this._copy_buffers ? obj.slice(0) : obj) : new Base64Buffer(obj)
       return {type: "bytes", data}
     } else if (isPlainObject(obj)) {
       const items = entries(obj)
@@ -201,7 +205,10 @@ export class Serializer {
   }
 
   protected _encode_typed_array(obj: TypedArray): TypedArrayRep {
-    const array = this.encode(obj.buffer) as BytesRep
+    // A subarray can share storage with values outside the snapshot.
+    const array: BytesRep = this.binary && this._copy_buffers
+      ? {type: "bytes", data: new Buffer(obj.slice().buffer)}
+      : this.encode(obj.buffer) as BytesRep
 
     const dtype = (() => {
       switch (obj.constructor) {
