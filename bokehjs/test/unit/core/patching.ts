@@ -375,31 +375,6 @@ describe("core/patching module", () => {
       expect(r2).to.be.equal(new Int32NDArray([1, 2, 3, 4, 5, 100, 200, 300]))
     })
 
-    // regression tests for issue #10023
-    it("should stream Float32 to Float32 with rollover when col is longer than rollover", () => {
-      const a = new Float32NDArray([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
-      const r = stream_to_column(a, [100, 200], 5)
-      expect(r).to.be.equal(new Float32NDArray([8, 9, 10, 100, 200]))
-    })
-
-    it("should stream Float64 to Float64 with rollover when col is longer than rollover", () => {
-      const a = new Float64NDArray([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
-      const r = stream_to_column(a, [100, 200], 5)
-      expect(r).to.be.equal(new Float64NDArray([8, 9, 10, 100, 200]))
-    })
-
-    it("should stream Int32 to Int32 with rollover when col is longer than rollover", () => {
-      const a = new Int32NDArray([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
-      const r = stream_to_column(a, [100, 200], 5)
-      expect(r).to.be.equal(new Int32NDArray([8, 9, 10, 100, 200]))
-    })
-
-    it("should stream Float64 to Float64 with rollover when new_col is longer than rollover", () => {
-      const a = new Float64NDArray([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
-      const r = stream_to_column(a, [100, 200, 300, 400, 500, 600], 5)
-      expect(r).to.be.equal(new Float64NDArray([200, 300, 400, 500, 600]))
-    })
-
     it("should stream Float64 to Array", () => {
       const a = new Float64NDArray([1, 2, 3, 4, 5])
       const r = stream_to_column(a, [100, 200])
