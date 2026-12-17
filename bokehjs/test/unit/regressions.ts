@@ -2890,7 +2890,9 @@ ${view.host_selector} {
 
       expect_pixel(view, [2, 5], [255, 0, 0, 255])
       expect_pixel(view, [5, 5], [255, 255, 255, 255])
-      expect_pixel(view, [8, 5], [255, 255, 255, 255]
+      expect_pixel(view, [8, 5], [255, 255, 255, 255])
+    })
+  })
 
   describe("in issue #10023", () => {
     it("doesn't truncate typed array columns longer than rollover when streaming", () => {
