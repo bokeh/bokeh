@@ -5551,6 +5551,7 @@
       value: 0,
     },
     node_boundary: "none",
+    graph_arrowhead: false,
     angle: {
       type: "value",
       value: 0,
@@ -6437,7 +6438,8 @@
   },
   GraphRenderer: {
     __extends__: "DataRenderer",
-    directed: false,
+    arrowheads: false,
+    edge_gap: 0,
     data_source: {
       type: "object",
       name: "GraphDataSource",
