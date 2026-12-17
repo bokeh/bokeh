@@ -19,6 +19,7 @@ import warnings
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from types import MappingProxyType
+from typing import Any
 
 import narwhals.stable.v1 as nw
 import numpy as np
@@ -1453,3 +1454,18 @@ class TestColumnDataSourceEventSnapshotting:
         assert isinstance(events[0], ColumnDataChangedEvent)
         assert events[0]._data_to_serialize() == {"x": [], "y": []}
         assert dict(source.data) == {"x": [5], "y": [6]}
+
+    def test_replace_then_patch_snapshots_queued_event(self) -> None:
+        source = ColumnDataSource(data=dict(x=[1, 2], y=[1, 2]))
+        document = Document()
+        document.add_root(source)
+        events: list[Any] = []
+        document.on_change(events.append)
+
+        source.data = dict(x=[10, 20], y=[30, 40])
+        source.patch(dict(x=[(0, 99)]))
+
+        assert len(events) == 2
+        assert isinstance(events[0], ColumnDataChangedEvent)
+        assert events[0]._data_to_serialize() == {"x": [10, 20], "y": [30, 40]}
+        assert dict(source.data) == {"x": [99, 20], "y": [30, 40]}

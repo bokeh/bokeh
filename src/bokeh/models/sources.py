@@ -44,6 +44,7 @@ from typing import (
     TypeGuard,
     cast,
 )
+from weakref import WeakKeyDictionary, WeakSet
 
 import numpy as np
 
@@ -84,8 +85,15 @@ if TYPE_CHECKING:
 
     from ..core.types import PathLike
     from ..document import Document
-    from ..document.events import DocumentPatchedEvent, Invoker, ModelChangedEvent
+    from ..document.events import (
+        ColumnDataChangedEvent,
+        DocumentPatchedEvent,
+        Invoker,
+        ModelChangedEvent,
+    )
     from ..document.origin import Setter
+
+_PENDING_DATA_EVENTS: WeakKeyDictionary[ColumnDataSource, WeakSet[ColumnDataChangedEvent]] = WeakKeyDictionary()
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -601,16 +609,25 @@ class ColumnDataSource(ColumnarDataSource):
 
     def _trigger(self, attr: str, old: Any, new: Any,
             hint: DocumentPatchedEvent | None = None, *, setter: Setter | None = None) -> None:
-        from ..document.events import ColumnDataChangedEvent
+        if self.document is not None:
+            from ..document.events import ColumnDataChangedEvent
 
-        # Queued replacements must retain their values across later in-place stream/patch calls.
-        if isinstance(hint, ColumnDataChangedEvent) and hint.data is None:
-            data = hint._data_to_serialize()
-            hint.data = {
-                col: value.copy() if isinstance(value, (list, np.ndarray)) else value
-                for col, value in data.items()
-            }
+            if isinstance(hint, ColumnDataChangedEvent) and hint.data is None:
+                _PENDING_DATA_EVENTS.setdefault(self, WeakSet()).add(hint)
         super()._trigger(attr, old, new, hint, setter=setter)
+
+    def _snapshot_pending_data_events(self, *, copy_arrays: bool = False) -> None:
+        pending = _PENDING_DATA_EVENTS.pop(self, None)
+        if not pending:
+            return
+        copy_types: tuple[type, ...] = (list, np.ndarray) if copy_arrays else (list,)
+        for event in pending:
+            if event.data is None:
+                data = event._data_to_serialize()
+                event.data = {
+                    col: value.copy() if isinstance(value, copy_types) else value
+                    for col, value in data.items()
+                }
 
     def stream(self, new_data: DataDictArg, rollover: int | None = None) -> None:
         ''' Efficiently update data source columns with new append-only data.
@@ -774,6 +791,7 @@ class ColumnDataSource(ColumnarDataSource):
             else:
                 new_data[key] = values
 
+        self._snapshot_pending_data_events()
         self.data._stream(self.document, self, new_data, rollover, setter)
 
     def patch(self, patches: Patches) -> None:
@@ -949,6 +967,7 @@ class ColumnDataSource(ColumnarDataSource):
                 else:
                     raise ValueError(f"Invalid patch index: {ind}")
 
+        self._snapshot_pending_data_events(copy_arrays=True)
         self.data._patch(self.document, self, patches, setter)
 
 class _GeometryAttributes(ColumnData, RestrictedDict[str, Any]):
