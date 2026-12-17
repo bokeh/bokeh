@@ -197,7 +197,11 @@ export class Selection extends Model {
   update_through_toggle(other: Selection): void {
     // note the order of arguments when comparing with update_through_subtraction()
     this.indices = difference(other.indices, this.indices)
-    this.selected_glyphs = Array.from(difference(other.selected_glyphs, this.selected_glyphs))
+    if (other.indices.length != 0) {
+      this.selected_glyphs = this.indices.length != 0 ? other.selected_glyphs : []
+    } else {
+      this.selected_glyphs = Array.from(difference(other.selected_glyphs, this.selected_glyphs))
+    }
     // Serialized selections carry segment indices without whole-glyph metadata.
     if (other.selected_glyph == null) {
       this.line_indices = difference(other.line_indices, this.line_indices)
