@@ -218,10 +218,11 @@ export class DataTableView extends WidgetView {
       await build_views(this._column_views, this.model.columns, {parent: this})
       rerender()
     }, {
-      recursive: true,
       // Editors are created from their models when editing starts, so changes
       // to editors don't need re-rendering, which would cancel editing, e.g.
-      // when an editor's own search buttons change its search options.
+      // when an editor's own search buttons change its search options. The same
+      // applies to models used only by editors, e.g. sources of completions.
+      recursive: (obj) => !(obj instanceof CellEditor),
       signals: (obj) => obj instanceof CellEditor ? [] : [obj.change],
     })
 

@@ -4,8 +4,9 @@ import {spy} from "sinon"
 import {TableColumn} from "@bokehjs/models/widgets/tables/table_column"
 import {BooleanFormatter} from "@bokehjs/models/widgets/tables/cell_formatters"
 import {StringEditor} from "@bokehjs/models/widgets/tables/cell_editors"
+import {DataSourceCompletions} from "@bokehjs/models/widgets/data_source_completions"
 import {IndexFilter} from "@bokehjs/models/filters/index_filter"
-import {expect} from "#framework/assertions"
+import {expect, expect_not_null} from "#framework/assertions"
 
 import {ColumnDataSource} from "@bokehjs/models/sources/column_data_source"
 import {IndexedSubset} from "@bokehjs/models/sources/indexed_subset"
@@ -14,6 +15,8 @@ import {TableDataProvider, DataTable} from "@bokehjs/models/widgets/tables/data_
 import {DTINDEX_NAME} from "@bokehjs/models/widgets/tables/definitions"
 
 import {range} from "@bokehjs/core/util/array"
+
+import type {SlickGrid} from "slickgrid"
 
 import {build} from "../../sources/indexed_subset"
 
@@ -78,6 +81,35 @@ describe("data_table module", () => {
     expect(rerender.called).to.be.true
     rerender.resetHistory()
     column.editor = StringEditor.create()
+    await view.ready
+    expect(rerender.called).to.be.true
+  })
+
+  it("keeps an edit in progress when models used by its editor change", async () => {
+    const source = ColumnDataSource.create({data: {x: ["a", "b"]}})
+    const cities = ColumnDataSource.create({data: {city: ["Kraków"]}})
+    const completions = DataSourceCompletions.create({source: cities, column: "city"})
+    const column = TableColumn.create({field: "x", editor: StringEditor.create({completions})})
+    const table = DataTable.create({source, columns: [column], editable: true, width: 300, height: 200})
+    const {view} = await display(table)
+    const {grid} = view as unknown as {grid: SlickGrid}
+    using rerender = restorable(spy(view, "rerender"))
+
+    grid.setActiveCell(0, 1)
+    grid.editActiveCell()
+    const editor = grid.getCellEditor()
+    expect_not_null(editor)
+    editor.setValue?.("typed")
+
+    cities.data = {city: ["Kraków", "Toruń"]}
+    completions.column = "city2"
+    await view.ready
+    expect(rerender.callCount).to.be.equal(0)
+    expect(grid.getCellEditor()).to.be.equal(editor)
+    expect(editor.serializeValue()).to.be.equal("typed")
+
+    // Other models used by columns still re-render the table.
+    column.formatter.tags = ["changed"]
     await view.ready
     expect(rerender.called).to.be.true
   })
