@@ -562,6 +562,21 @@ API changes
   in place of ``Array.prototype.sort()`` without a comparator, which compares
   numbers as strings, e.g. ``[10, 9].sort()`` gives ``[10, 9]``.
 
+* Dialogs background, border and box-shadow colors are now customizable by setting
+  ``--bokeh-background-color`` (``--background-color``) and ``--bokeh-divider-color`` (``--divider-color``):
+
+  - Instead of ``--bokeh-bg-color`` now you should set ``--bokeh-background-color``
+  - Instead of ``--bokeh-border-color`` now you should set ``--bokeh-divider-color``
+  - Instead of ``--bokeh-shadow-color`` now you should set ``--bokeh-divider-color``
+
+  For more information about CSS variables available and CSS variables related customization
+  see :ref:`ug_styling_using_css_variables_built_in`
+
+* A set of prefixed ``--bokeh-*`` CSS variables have been defined to help customazing style properties
+  for DOM based rendering components. Setting already available plain names variables
+  (e.g. ``--border-color`` on ``:host``), depending on stylesheet order, still works.
+  For more information see :ref:`ug_styling_using_css_variables_built_in`
+
 Bug fixes
 ---------
 
