@@ -4,10 +4,10 @@ from subprocess import check_output, run
 import pytest
 from packaging.version import Version
 
-from docs.bokeh.scripts.build_migration import import_tagged_recipes
+from docs.bokeh.scripts.build_migration import import_tagged_releases
 
 
-def test_tagged_recipes_fill_partial_directory_and_preserve_corrections(tmp_path: Path) -> None:
+def test_tagged_release_is_imported_once_and_then_authoritative(tmp_path: Path) -> None:
     repo = tmp_path / "repo"
     repo.mkdir()
     run(["git", "init", "-q", str(repo)], check=True)
@@ -16,9 +16,7 @@ def test_tagged_recipes_fill_partial_directory_and_preserve_corrections(tmp_path
     (directory / "123-migration.rst").write_text("Original recipe.\n")
     (directory / "456-migration.rst").write_text("Missing recipe.\n")
     (directory / "summary.rst").write_text("Release summary.\n")
-    (directory / "789-migration.rst").write_text("Intentionally retired recipe.\n")
-    (directory / "migration-topics").mkdir()
-    (directory / "migration-topics/retired.rst").write_text("Renamed topic.\n")
+    (directory / "789-news.rst").write_text("* Released change.\n")
     run(["git", "-C", str(repo), "add", "."], check=True)
     tree = check_output(["git", "-C", str(repo), "write-tree"], text=True).strip()
     commit = check_output([
@@ -28,19 +26,22 @@ def test_tagged_recipes_fill_partial_directory_and_preserve_corrections(tmp_path
     run(["git", "-C", str(repo), "tag", "3.10.3", commit], check=True)
     source = tmp_path / "source"
     corrected = source / "3.10.3/123-migration.rst"
-    corrected.parent.mkdir(parents=True)
-    corrected.write_text("Corrected recipe.\n")
-    (corrected.parent / "789-migration.rst.removed").write_text("Retired.\n")
-    (corrected.parent / "migration-topics").mkdir()
-    (corrected.parent / "migration-topics/retired.rst.removed").write_text("Renamed.\n")
 
-    import_tagged_recipes(source, {Version("3.10.3")}, repo=repo)
+    import_tagged_releases(source, {Version("3.10.3")}, repo=repo)
+
+    assert corrected.read_text() == "Original recipe.\n"
+    assert (corrected.parent / "456-migration.rst").read_text() == "Missing recipe.\n"
+    assert (corrected.parent / "summary.rst").read_text() == "Release summary.\n"
+    assert (corrected.parent / "789-news.rst").read_text() == "* Released change.\n"
+    corrected.write_text("Corrected recipe.\n")
+    (corrected.parent / "456-migration.rst").unlink()
+    (corrected.parent / "789-news.rst").unlink()
+
+    import_tagged_releases(source, {Version("3.10.3")}, repo=repo)
 
     assert corrected.read_text() == "Corrected recipe.\n"
-    assert (corrected.parent / "456-migration.rst").read_text() == "Missing recipe.\n"
-    assert not (corrected.parent / "summary.rst").exists()
-    assert not (corrected.parent / "789-migration.rst").exists()
-    assert not (corrected.parent / "migration-topics/retired.rst").exists()
+    assert not (corrected.parent / "456-migration.rst").exists()
+    assert not (corrected.parent / "789-news.rst").exists()
 
 
 @pytest.mark.parametrize("status", [0, 1])

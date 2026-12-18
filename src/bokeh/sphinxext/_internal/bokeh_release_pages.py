@@ -91,18 +91,12 @@ def releases(source: Path) -> list[Release]:
                 for topic in path.iterdir():
                     if topic.name == ".DS_Store":
                         continue
-                    original = topic.with_name(topic.name.removesuffix(".removed"))
-                    if original.suffix != ".rst" or not TOPIC.fullmatch(original.stem) or not topic.is_file():
+                    if topic.suffix != ".rst" or not TOPIC.fullmatch(topic.stem) or not topic.is_file():
                         raise ValueError(f"Invalid migration topic: {topic}")
-                    if topic != original and original.exists():
-                        raise ValueError(f"Removed migration topic still exists: {original}")
             else:
-                original = path.with_name(path.name.removesuffix(".removed"))
-                if not path.is_file() or (original.name not in ("summary.rst", "upgrade.rst") and
-                                          not FRAGMENT.fullmatch(original.name)):
+                if not path.is_file() or (path.name not in ("summary.rst", "upgrade.rst") and
+                                          not FRAGMENT.fullmatch(path.name)):
                     raise ValueError(f"Invalid release source: {path}")
-                if path != original and original.exists():
-                    raise ValueError(f"Removed release source still exists: {original}")
         result.append(Release(version, directory))
     return sorted(result, key=lambda item: item.version, reverse=True)
 

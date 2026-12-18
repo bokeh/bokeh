@@ -225,21 +225,12 @@ def test_offline_preview_without_tags_uses_sources(
         pages.published_versions(strict=True, source=release_sources)
 
 
-def test_removal_markers_and_finder_files(release_sources: Path, tmp_path: Path) -> None:
-    from bokeh.sphinxext._internal.bokeh_release_pages import releases
-
+def test_finder_files_are_ignored(release_sources: Path, tmp_path: Path) -> None:
     directory = release_sources / "3.10.0"
     (directory / '.DS_Store').write_bytes(b'Finder metadata')
     (directory / 'migration-topics/.DS_Store').write_bytes(b'Finder metadata')
-    recipe = directory / "12345-migration.rst"
-    recipe.unlink()
-    marker = directory / "12345-migration.rst.removed"
-    marker.write_text("Removed incorrect advice.\n")
     inventory = assemble_migration(release_sources, tmp_path / "guide")
-    assert "3.10.0/12345" not in inventory
-    recipe.write_text("Restored\n~~~~~~~~\n\nInstructions.\n")
-    with pytest.raises(ValueError, match="still exists"):
-        releases(release_sources)
+    assert "3.10.0/12345" in inventory
 
 
 def test_reference_extraction_preserves_code_and_prose() -> None:
