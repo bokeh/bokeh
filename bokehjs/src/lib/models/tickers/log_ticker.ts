@@ -25,7 +25,7 @@ export class LogTicker extends AdaptiveTicker {
 
   override get_ticks_no_defaults(data_low: number, data_high: number, _cross_loc: number, desired_n_ticks: number): TickSpec<number> {
     const num_minor_ticks = this.num_minor_ticks
-    let minor_ticks: number[] = []
+    const minor_ticks: number[] = []
 
     const base = this.base
 
@@ -77,16 +77,17 @@ export class LogTicker extends AdaptiveTicker {
         const minor_interval = base**interval / num_minor_ticks
         const minor_offsets = range(1, num_minor_ticks+1).map((i) => i*minor_interval)
         const max_offset = max(...minor_offsets)
+        const minor_candidates: number[] = []
         for (const x of minor_offsets) {
-          minor_ticks.push(ticks[0] * (x/max_offset))
+          minor_candidates.push(ticks[0] * (x/max_offset))
         }
         for (const tick of ticks) {
           for (const x of minor_offsets) {
-            minor_ticks.push(tick * x)
+            minor_candidates.push(tick * x)
           }
         }
+        minor_ticks.push(...minor_candidates.filter((tick) => data_low <= tick && tick <= data_high))
       }
-      minor_ticks = minor_ticks.filter((tick) => data_low <= tick && tick <= data_high)
     }
 
     return {
