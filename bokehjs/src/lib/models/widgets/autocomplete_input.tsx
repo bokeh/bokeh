@@ -32,6 +32,7 @@ export class AutocompleteInputView extends TextInputView {
     const {placeholder} = this.signals
     const disabled = this.is_disabled.value
     const {
+      value,
       max_length,
       case_sensitive,
       ignore_diacritics,
@@ -56,6 +57,7 @@ export class AutocompleteInputView extends TextInputView {
           placeholder={placeholder}
           maxLength={max_length ?? undefined}
           completions={completions_of(this.model)}
+          committed={value}
           case_sensitive={case_sensitive}
           ignore_diacritics={ignore_diacritics}
           search_strategy={search_strategy}
@@ -94,6 +96,11 @@ export class AutocompleteInputView extends TextInputView {
     }
     // The input shows the selected completion, so update `value_input` as well.
     this.model.setv({value: text, value_input: text})
+    // If `value` is the same as before, then the input isn't updated otherwise.
+    const text_el = this._text_el.peek()
+    if (text_el != null) {
+      text_el.value = text
+    }
     this._completions.hide()
   }
 

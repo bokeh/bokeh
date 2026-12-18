@@ -330,6 +330,95 @@ describe("AutocompleteInput", () => {
     expect(input_el.getAttribute("aria-expanded")).to.be.equal("true")
   })
 
+  it("should not replace a value set programmatically when losing focus", async () => {
+    const obj = AutocompleteInput.create({completions: ["apple", "banana"], min_characters: 1})
+    const {view} = await display(obj, [500, 300])
+    const {input_el, type} = typing(view)
+
+    for (const value of ["banana", "ap"]) { // also the same as the typed text
+      input_el.focus()
+      await type("ap")
+      expect(input_el.getAttribute("aria-expanded")).to.be.equal("true")
+      obj.value = value
+      await view.ready
+      expect(input_el.value).to.be.equal(value)
+      expect(input_el.getAttribute("aria-expanded")).to.be.equal("false")
+      input_el.blur()
+      await view.ready
+      expect(obj.value).to.be.equal(value)
+    }
+
+    // Later changes by the user are committed.
+    obj.value = ""
+    await view.ready
+    input_el.focus()
+    await type("ap")
+    obj.value = "banana"
+    await view.ready
+    await type("")
+    input_el.blur()
+    await view.ready
+    expect(obj.value).to.be.equal("")
+  })
+
+  it("should show the selected completion when it's the same as the current value", async () => {
+    const obj = AutocompleteInput.create({completions: ["apple"], min_characters: 1, value: "apple"})
+    const {view} = await display(obj, [500, 300])
+    const {input_el, type} = typing(view)
+
+    for (const click of [false, true]) {
+      input_el.focus()
+      await type("ap")
+      if (click) {
+        document.body.dispatchEvent(new MouseEvent("mousedown", {bubbles: true}))
+      }
+      input_el.blur()
+      await view.ready
+      expect(obj.value).to.be.equal("apple")
+      expect(obj.value_input).to.be.equal("apple")
+      expect(input_el.value).to.be.equal("apple")
+    }
+  })
+
+  it("should commit a completion picked with arrow keys without typing when losing focus", async () => {
+    for (const restrict of [false, true]) {
+      for (const click of [false, true]) {
+        const obj = AutocompleteInput.create({completions: ["apple", "banana"], min_characters: 0, restrict})
+        const {view} = await display(obj, [500, 300])
+        const {input_el, press} = typing(view)
+        const leave = async () => {
+          if (click) {
+            document.body.dispatchEvent(new MouseEvent("mousedown", {bubbles: true}))
+          }
+          input_el.blur()
+          await view.ready
+        }
+
+        // Completions highlighted by default or with the mouse aren't picked.
+        input_el.focus()
+        await view.ready
+        expect(offered(view)).to.be.equal(["apple", "banana"])
+        view.shadow_el.querySelectorAll("[role=option]")[1].dispatchEvent(new MouseEvent("mouseover", {bubbles: true}))
+        await leave()
+        expect(obj.value).to.be.equal("")
+
+        // Neither are these picked, but then dismissed.
+        input_el.focus()
+        await press("ArrowDown")
+        await press("Escape")
+        await leave()
+        expect(obj.value).to.be.equal("")
+
+        input_el.focus()
+        await press("ArrowDown")
+        await press("ArrowDown")
+        await leave()
+        expect(obj.value).to.be.equal("banana")
+        expect(input_el.value).to.be.equal("banana")
+      }
+    }
+  })
+
   it("should submit the chosen completion", async () => {
     const completions = ["apple", "apricot", "avocado"]
     const obj = AutocompleteInput.create({completions, min_characters: 1})
@@ -1087,6 +1176,35 @@ describe("AutocompleteInput", () => {
       next.calls[0].resolve(["apricot"])
       await settled(view)
       expect(offered(view)).to.be.equal(["apricot"])
+    })
+
+    it("should not commit completions of a replaced provider", async () => {
+      const old = provider()
+      const obj = AutocompleteInput.create({completions: old.completions, min_characters: 1})
+      const {view} = await display(obj, [500, 300])
+      const {input_el, type, press} = typing(view)
+
+      input_el.focus()
+      await type("ap")
+      await settled(view)
+      old.calls[0].resolve(["apple"])
+      await settled(view)
+      expect(input_el.getAttribute("aria-expanded")).to.be.equal("true")
+
+      const next = provider()
+      obj.completions = next.completions
+      await settled(view)
+      expect(input_el.getAttribute("aria-expanded")).to.be.equal("false")
+      await press("Enter")
+      expect(obj.value).to.be.equal("")
+      expect(next.calls.length).to.be.equal(1)
+      expect(next.calls[0].signal.aborted).to.be.false
+
+      next.calls[0].resolve(["apricot"])
+      await settled(view)
+      expect(offered(view)).to.be.equal(["apricot"])
+      await press("Enter")
+      expect(obj.value).to.be.equal("apricot")
     })
 
     it("should cancel calls when the typed text is committed with restrict=false", async () => {

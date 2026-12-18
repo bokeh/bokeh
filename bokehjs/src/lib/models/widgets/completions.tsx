@@ -483,6 +483,11 @@ export class CompletionsList {
   readonly searching = signal<boolean>(false)
   /** The completion to commit if the combobox loses focus, after `dismiss()`. */
   dismissed: string | null = null
+  /**
+   * Whether the highlighted completion was picked with arrow keys, instead of
+   * being highlighted by default or with the mouse.
+   */
+  picked: boolean = false
   /** Matches the current text, if the offered completions are for a previous one. */
   protected _outdated: Matcher | null = null
 
@@ -533,6 +538,7 @@ export class CompletionsList {
     if (!is_equal(items, this.items.peek())) {
       this.items.value = items
       this.hover_index.value = this._first_index // the hovered completion may be gone
+      this.picked = false
     } else if (this.hover_index.peek() < this._first_index) {
       this.hover_index.value = this._first_index // `preselect` was enabled
     }
@@ -547,6 +553,7 @@ export class CompletionsList {
     if (!this.open.peek() && this.items.peek().length != 0) {
       this.open.value = true
       this.hover_index.value = this._first_index
+      this.picked = false
     }
   }
 
@@ -554,6 +561,7 @@ export class CompletionsList {
     this.open.value = false
     this.searching.value = false
     this.dismissed = null
+    this.picked = false
     this._outdated = null
   }
 
@@ -563,9 +571,10 @@ export class CompletionsList {
    * same as when leaving with `Tab`.
    */
   dismiss(): void {
-    const {choice} = this
+    const {choice, picked} = this
     this.hide()
     this.dismissed = choice
+    this.picked = picked
   }
 
   /**
@@ -585,7 +594,11 @@ export class CompletionsList {
   hover(index: number): void {
     const n = this.items.peek().length
     if (this.open.peek() && n != 0) {
-      this.hover_index.value = clamp(index, this._first_index, n - 1)
+      const new_index = clamp(index, this._first_index, n - 1)
+      if (new_index != this.hover_index.peek()) {
+        this.hover_index.value = new_index
+        this.picked = false
+      }
     }
   }
 
@@ -601,11 +614,13 @@ export class CompletionsList {
       case "ArrowUp": {
         this._outdated = null
         this.hover(this.hover_index.peek() - 1)
+        this.picked = true
         return true
       }
       case "ArrowDown": {
         this._outdated = null
         this.hover(this.hover_index.peek() + 1)
+        this.picked = true
         return true
       }
       case "Escape": {
@@ -837,6 +852,12 @@ export type ComboboxProps = InputAttributes & FilterOptions & {
    * input. Switching this keeps the input element, so also its text and focus.
    */
   enabled?: boolean
+  /**
+   * The value committed by the owner, if any. The owner puts it into the input
+   * itself, but when it changes, then completions offered for the previous text
+   * are dropped, so that they can't replace the new value.
+   */
+  committed?: string
   /** The number of characters to type before completions are offered. */
   min_characters?: number
   /**
@@ -854,7 +875,8 @@ export type ComboboxProps = InputAttributes & FilterOptions & {
   /** Called after a completion was put into the input. */
   on_select?: (text: string) => void
   /**
-   * Called when the combobox loses focus, if its text has changed. Unlike with
+   * Called when the combobox loses focus, if its text has changed or a completion
+   * was picked with arrow keys (see `CompletionsList.choice`). Unlike with
    * `onChange`, moving between the input and its buttons doesn't count.
    */
   on_change?: (text: string) => void
@@ -902,6 +924,7 @@ export function Combobox(props: ComboboxProps): VNode {
   const {
     completions,
     enabled=true,
+    committed,
     case_sensitive: _case_sensitive,
     ignore_diacritics: _ignore_diacritics,
     search_strategy: _search_strategy,
@@ -1068,8 +1091,9 @@ export function Combobox(props: ComboboxProps): VNode {
   }
 
   // Offer completions again when they're replaced (if shown or being searched
-  // for), or when matching changes, e.g. using search buttons. The latter also when none matched before, which closed the list, if the combobox has
-  // focus and text, e.g. when cycling through strategies until one matches.
+  // for), or when matching changes, e.g. using search buttons. The latter also
+  // when none matched before, which closed the list, if the combobox has focus and
+  // text, e.g. when cycling through strategies until one matches.
   const {case_sensitive=true, ignore_diacritics=true, search_strategy="includes"} = props
   const completions_ref = useRef(completions)
   useLayoutEffect(() => {
@@ -1077,6 +1101,9 @@ export function Combobox(props: ComboboxProps): VNode {
     completions_ref.current = completions
     if (list.open.peek() || (replaced && request_ref.current != null)) {
       refresh(true)
+      if (replaced && request_ref.current != null) {
+        list.hide() // completions of the previous provider
+      }
     } else if (!replaced) {
       const {current: el} = el_ref
       if (el != null && el.value != "" && has_focus()) {
@@ -1084,6 +1111,19 @@ export function Combobox(props: ComboboxProps): VNode {
       }
     }
   }, [case_sensitive, ignore_diacritics, search_strategy, completions, enabled])
+
+  // Start over when the owner changes the value, e.g. from a server, so that only
+  // later changes by the user are committed.
+  const committed_ref = useRef(committed)
+  useLayoutEffect(() => {
+    if (committed_ref.current != committed) {
+      committed_ref.current = committed
+      reported_ref.current = el_ref.current?.value ?? ""
+      cleared_ref.current = false
+      cancel()
+      list.hide()
+    }
+  }, [committed])
 
   const select = (text: string) => {
     const {current: el} = el_ref
@@ -1226,7 +1266,8 @@ export function Combobox(props: ComboboxProps): VNode {
     }
     const text = el_ref.current?.value ?? ""
     // The combobox still has focus if it's the window that lost it.
-    if (text != reported_ref.current && !has_focus()) {
+    const changed = text != reported_ref.current || (list.picked && list.choice != null)
+    if (changed && !has_focus()) {
       reported_ref.current = text
       props_ref.current.on_change?.(text) // before hiding the list, so that the owner can use it
     }
