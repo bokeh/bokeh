@@ -21,7 +21,7 @@ tools:
   - 'tools/**'
   - '!tools/ci/**'
   - 'src/**'
-  - 'docs/bokeh/api_reference/**'
+  - 'docs/bokeh/scripts/api_reference/**'
 
 examples:
   - 'src/**'

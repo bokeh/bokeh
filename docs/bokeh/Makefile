@@ -48,18 +48,18 @@ clean: reference-clean
 	-rm -rf source/_images/icons/*.svg
 
 reference:
-	python -m api_reference
+	python -m scripts.api_reference
 
 reference-check:
-	@python -m api_reference --check || ( \
+	@python -m scripts.api_reference --check || ( \
 		echo "Reference check failed; retrying from a clean generated tree." && \
-		python -m api_reference --clean && \
-		python -m api_reference && \
-		python -m api_reference --check \
+		python -m scripts.api_reference --clean && \
+		python -m scripts.api_reference && \
+		python -m scripts.api_reference --check \
 	)
 
 reference-clean:
-	python -m api_reference --clean
+	python -m scripts.api_reference --clean
 
 # Keep icon dependency mtimes stable across unchanged builds.
 html: reference-check
@@ -72,9 +72,9 @@ html: reference-check
 	&& echo "Build finished in $$(($$(date +%s)-start)) seconds. The HTML pages are in $(BUILDDIR)/html."
 
 migration:
-	python build_migration.py --preview
+	python scripts/build_migration.py --preview
 
 serve:
-	python docserver.py
+	python scripts/docserver.py
 
 endif

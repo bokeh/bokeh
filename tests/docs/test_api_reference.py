@@ -29,11 +29,11 @@ from tests.support.util.project import TOP_PATH
 # Setup
 #-----------------------------------------------------------------------------
 
-REGISTRY = "docs/bokeh/api_reference/sections.json"
+REGISTRY = "docs/bokeh/scripts/api_reference/sections.json"
 
 @pytest.fixture(scope="module")
 def api_reference() -> ModuleType:
-    spec = importlib.util.spec_from_file_location("api_reference", TOP_PATH / "docs" / "bokeh" / "api_reference" / "__main__.py")
+    spec = importlib.util.spec_from_file_location("api_reference", TOP_PATH / "docs" / "bokeh" / "scripts" / "api_reference" / "__main__.py")
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     # dataclasses look up their module in sys.modules while the module executes

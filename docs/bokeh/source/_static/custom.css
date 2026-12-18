@@ -494,6 +494,41 @@ table.dataframe tbody tr:hover {
   background: rgba(66, 165, 245, 0.2);
 }
 
+/* Cached GitHub issue and pull request previews. */
+.github-link-card {
+  position: fixed;
+  z-index: 1080;
+  width: 20rem;
+  max-width: calc(100vw - 16px);
+  padding: 0.75rem 1rem;
+  color: var(--pst-color-text-base);
+  background: var(--pst-color-surface);
+  border: 1px solid var(--pst-color-border);
+  border-radius: 0.5rem;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 18%);
+  font-size: 0.9rem;
+  pointer-events: none;
+}
+
+.github-link-card__details {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+  color: var(--pst-color-text-muted);
+}
+
+.github-link-card__state {
+  padding: 0 0.45rem;
+  border: 1px solid var(--pst-color-border);
+  border-radius: 1rem;
+}
+
+.github-link-card__title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
 .migration-family {
   margin-block: .25rem;
 }

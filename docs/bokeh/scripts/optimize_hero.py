@@ -7,7 +7,7 @@
 
 """Regenerate the homepage WebPs from the original collage using cwebp.
 
-From the repository root, run ``python docs/bokeh/optimize_hero.py`` with
+From the repository root, run ``python docs/bokeh/scripts/optimize_hero.py`` with
 the WebP project's ``cwebp`` encoder installed on PATH.
 """
 
@@ -21,7 +21,7 @@ def main() -> None:
     if encoder is None:
         raise SystemExit("Install cwebp and make it available on PATH.")
 
-    docs_source = Path(__file__).resolve().parent / "source"
+    docs_source = Path(__file__).resolve().parents[1] / "source"
     source = docs_source / "_images" / "bokeh-hero.png"
     images = docs_source / "_static" / "images"
     images.mkdir(parents=True, exist_ok=True)

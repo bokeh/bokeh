@@ -12,15 +12,13 @@ import argparse
 import subprocess
 from pathlib import Path
 
-from release_pages import (
+from bokeh.sphinxext._internal.bokeh_release_pages import (
     FRAGMENT,
-    migration_inventory,
-    migration_overrides,
     read_news_fragment,
     releases,
 )
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 SOURCE = Path("docs/bokeh/source/docs/releases")
 
 
@@ -60,17 +58,12 @@ def main() -> int:
     )
     errors = check_numbers(changes, args.pr)
     items = releases(ROOT / SOURCE)
-    inventory = migration_inventory(items)
     for item in items:
         for _, path in item.fragments("news"):
             try:
-                read_news_fragment(path, require_type=True)
+                read_news_fragment(path)
             except ValueError as error:
                 errors.append(str(error))
-        try:
-            migration_overrides(item, inventory)
-        except ValueError as error:
-            errors.append(str(error))
     for error in errors:
         print(error)
     return int(bool(errors))

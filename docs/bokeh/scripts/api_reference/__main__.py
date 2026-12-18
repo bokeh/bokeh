@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
+REPO_ROOT = Path(__file__).resolve().parents[4]
 PACKAGE_ROOT = Path(__file__).resolve().parent
 MODEL_REFERENCE_ROOT = REPO_ROOT / "docs" / "bokeh" / "source" / "docs" / "reference" / "models"
 CLASS_INDEX_PATH = MODEL_REFERENCE_ROOT / "class_index.inc"
@@ -354,7 +354,7 @@ def _check(expected: dict[Path, str], stale: set[Path]) -> int:
         print(f"stale: {path.relative_to(REPO_ROOT)}")
 
     if mismatches or stale:
-        print("Run python -m api_reference from docs/bokeh to update the API reference.")
+        print("Run python -m scripts.api_reference from docs/bokeh to update the API reference.")
         return 1
     return 0
 

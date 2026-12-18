@@ -2,7 +2,7 @@
 
 {% block body %}
 {{ super() }}
-{% if pagename == master_doc %}
+{% if pagename == master_doc and show_homepage_hero %}
   {% set gallery = "docs/gallery" %}
   {% if hasdoc(gallery) %}
     {# Match the PyData page width cap and article padding on the homepage. #}
