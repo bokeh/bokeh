@@ -174,6 +174,7 @@ export class UIGestures {
   protected readonly pointers: Map<PointerId, Pointer> = new Map()
   protected press_timer: number | null = null
   protected tap_timestamp: number = -Infinity
+  protected _touch_hover: boolean = false
 
   protected last_scale: number | null = null
   protected last_rotation: number | null = null
@@ -189,6 +190,7 @@ export class UIGestures {
     }
     this.press_timer = null
     this.tap_timestamp = -Infinity
+    this._touch_hover = false
 
     this.last_scale = null
     this.last_rotation = null
@@ -355,6 +357,9 @@ export class UIGestures {
       return
     }
     if (event.isPrimary) {
+      if (event.pointerType == "touch") {
+        this._touch_hover = true
+      }
       this.on_move(event)
     }
     const pointer = this.pointers.get(event.pointerId)
@@ -495,7 +500,7 @@ export class UIGestures {
         break
       }
     }
-    this._finish(event.pointerId)
+    this._finish(event)
   }
 
   protected _pointer_cancel(event: PointerEvent): void {
@@ -538,14 +543,14 @@ export class UIGestures {
         break
       }
     }
-    this._finish(event.pointerId)
+    this._finish(event)
   }
 
   /**
    * Stop tracking a released or cancelled pointer and update the phase accordingly.
    */
-  protected _finish(pointer_id: PointerId): void {
-    this._release(pointer_id)
+  protected _finish(event: PointerEvent): void {
+    this._release(event.pointerId)
     if (this.phase == "transitional") {
       const [ptr] = this.pointers.values()
       ptr.init = ptr.last
@@ -555,6 +560,10 @@ export class UIGestures {
         this.phase = "idle"
       }
       this._user_select(true)
+      if (this._touch_hover) {
+        this._touch_hover = false
+        this.on_leave(event)
+      }
     }
   }
 

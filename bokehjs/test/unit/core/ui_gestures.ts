@@ -284,5 +284,32 @@ describe("core/ui_gestures module", () => {
         hit_area.remove()
       }
     })
+
+    it("should emit leave on lift when touch pointer moved", async () => {
+      const hover_events: MoveEvent["type"][] = []
+      const hit_area = div()
+      document.body.append(hit_area)
+
+      const gestures = new UIGestures(hit_area, {
+        on_enter: (event) => hover_events.push(event.type),
+        on_move: (event) => hover_events.push(event.type),
+        on_leave: (event) => hover_events.push(event.type),
+      })
+      gestures.connect_signals()
+
+      try {
+        hit_area.dispatchEvent(pointer("pointerover", 10, 10, "touch"))
+        hit_area.dispatchEvent(pointer("pointerdown", 10, 10, "touch"))
+        hit_area.dispatchEvent(pointer("pointermove", 20, 20, "touch"))
+        expect(hover_events).to.be.equal(["move"])
+
+        hit_area.dispatchEvent(pointer("pointerup", 20, 20, "touch"))
+        hit_area.dispatchEvent(pointer("pointerout", 20, 20, "touch"))
+        expect(hover_events).to.be.equal(["move", "leave"])
+      } finally {
+        gestures.remove()
+        hit_area.remove()
+      }
+    })
   })
 })
