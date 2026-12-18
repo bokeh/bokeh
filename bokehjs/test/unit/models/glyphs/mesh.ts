@@ -43,6 +43,32 @@ describe("Mesh rendering", () => {
   })
 
   for (const output_backend of ["canvas", "webgl", "svg"] as const) {
+    it(`rebuilds an initially empty mesh with different connectivity on ${output_backend}`, async () => {
+      const vertices = ColumnDataSource.create({data: {x: [], y: []}})
+      const cells = ColumnDataSource.create({data: {vertices: []}})
+      const source = MeshDataSource.create({vertices, cells})
+      const plot = fig([320, 320], {output_backend, x_range: [-1, 4], y_range: [-1, 4]})
+      const renderer = plot.geometry({source})
+      const {view} = await display(plot)
+      const glyph = view.owner.get_one(renderer).glyph as GeometryView
+      expect(glyph.data_size).to.be.equal(0)
+
+      vertices.data = {x: [0, 1, 2, 0, 1, 2], y: [0, 0, 0, 1, 1, 1]}
+      cells.data = {vertices: [[0, 1, 4, 3], [1, 2, 5, 4]]}
+      await view.ready
+      expect(glyph.data_size).to.be.equal(2)
+      expect(glyph.screen_coordinates(1)[0][2]).to.be.similar(glyph.renderer.xscale.compute(2), 1e-4)
+
+      // Drop old references before the new section shrinks the vertex table.
+      cells.data = {vertices: []}
+      vertices.data = {x: [0, 3, 3, 0], y: [0, 0, 1, 1]}
+      cells.data = {vertices: [[0, 1, 2, 3]]}
+      await view.ready
+      expect(glyph.data_size).to.be.equal(1)
+      expect(glyph.screen_coordinates(0)[0][2]).to.be.similar(glyph.renderer.xscale.compute(3), 1e-4)
+      expect(source.edge_intersections(-1, 0.5, 4, 0.5).map(({x}) => x)).to.be.similar([0, 3])
+    })
+
     it(`renders filtered cells, styling, linked selection and hover on ${output_backend}`, async () => {
       const source = mesh()
       const plot = fig([320, 320], {output_backend, x_range: [-1, 4], y_range: [-1, 4]})

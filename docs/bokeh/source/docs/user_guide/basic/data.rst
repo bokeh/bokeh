@@ -668,7 +668,8 @@ By default, cells reference vertices by zero-based row index. Supply vertices
 as coordinate pairs or triples and cells as sequences of integer indices.
 Use an integer dtype for NumPy indices in Python. BokehJS accepts integer-valued
 numbers. A flat sequence of indices defines one cell. Triangles, quadrilaterals,
-and larger polygons can share a mesh.
+and larger polygons can share a mesh. Cells may overlap. Hovering over an
+overlap can return a separate result for each cell under the pointer.
 
 For coordinate arrays, ``x_field``, ``y_field``, and ``z_field`` name the
 generated columns and must be distinct. For mappings and dataframes, they
@@ -689,6 +690,10 @@ Pass any dataframe supported by |ColumnDataSource| to either child source.
 If your cells refer to node IDs, set ``vertex_id_field`` to the column of
 unique IDs in the vertex table. IDs can be strings or JavaScript-safe
 integers. Reordering the vertex rows leaves the connectivity unchanged.
+
+In this example, each element has a hydraulic conductivity and each node
+has an elevation and a concentration. Hover over a cell to see its
+conductivity or over a node to see its measurements.
 
 .. bokeh-plot:: __REPO__/examples/topics/mesh/dataframe_mesh.py
     :source-position: above
@@ -735,6 +740,11 @@ whole mesh, including cells hidden by a renderer's filter.
   indices ``[a, b]``. It closes each polygon and keeps the direction in
   which it first encounters a shared edge. Use ``[...mesh.edges()]`` to
   collect the pairs in an array.
+* ``mesh.edge_cells(a, b)`` returns the cell row indices that share the
+  edge between vertex rows ``a`` and ``b``, in either direction. Each cell
+  appears once, in source order. The result is an empty array if no cell
+  has that edge. For example, a quadrilateral contributes its four sides
+  and excludes both diagonals.
 * ``mesh.edge_intersections(x0, y0, x1, y1)`` returns crossings in order
   from the start to the end of a line segment in data coordinates.
   Each result gives the vertex row indices ``a`` and ``b``, the crossing
@@ -742,13 +752,15 @@ whole mesh, including cells hidden by a renderer's filter.
   fraction ``u`` along the edge from ``a`` to ``b``.
 
 The first cell in the dataframe example references node IDs
-``[101, 205, 999]``. Calling ``mesh.vertex_indices(0)`` returns ``[2, 4, 0]``,
-which you can use to read any vertex field.
+``[101, 205, 999]``. Calling ``mesh.vertex_indices(0)`` returns ``[2, 4, 0]``.
+The edge between nodes 205 and 999 belongs to the first two cells, so
+``mesh.edge_cells(4, 0)`` and ``mesh.edge_cells(0, 4)`` both return ``[0, 1]``.
 
 To sample ``elevation`` along a horizontal section from x = 0 to x = 2,
 use ``u`` to interpolate between the two endpoint values. Add this callback
-before ``show(p)`` in the dataframe example, then tap the plot to print the
-samples to the browser console.
+before ``show(p)`` in the dataframe example, then tap the plot. The browser
+console shows the x-coordinate and elevation at each crossing, along with
+the conductivity of each adjacent cell.
 
 .. code-block:: python
 
@@ -756,15 +768,18 @@ samples to the browser console.
 
     p.js_on_event("tap", CustomJS(args=dict(mesh=mesh), code="""
         const z = mesh.vertices.get("elevation")
+        const k = mesh.cells.get("conductivity")
         const y = cb_obj.y
         for (const {a, b, x, u} of mesh.edge_intersections(0, y, 2, y)) {
-            console.log(x, (1-u)*z[a] + u*z[b])
+            const cells = mesh.edge_cells(a, b)
+            console.log(x, (1-u)*z[a] + u*z[b], cells.map(i => k[i]))
         }
     """))
 
-``edge_intersections()`` scans all distinct edges. It includes endpoint
-touches, so a section through a vertex can return several crossings at
-that point. Collinear edges and zero-length segments give no crossings.
+``edge_cells()`` builds an index on the first call and reuses it until the
+mesh changes. ``edge_intersections()`` scans all distinct edges. It includes
+endpoint touches, so a section through a vertex can return several crossings
+at that point. Collinear edges and zero-length segments give no crossings.
 
 .. _ug_basic_data_linked_selection:
 
