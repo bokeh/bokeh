@@ -95,6 +95,63 @@ describe("HoverTool", () => {
       expect(hv._current_entries.length).to.be.equal(1)
     })
 
+    it("clears tooltip when a finger moves onto a marker and then lifts", async () => {
+      const data_source = ColumnDataSource.create({data: {x: [5], y: [5]}})
+      const glyph = Scatter.create({x: {field: "x"}, y: {field: "y"}, size: 20})
+      const renderer = GlyphRenderer.create({glyph, data_source})
+      const hover = HoverTool.create({renderers: [renderer], active: true, tooltips: [["x", "@x"]]})
+      const plot = XYPlot.create({
+        x_range: Range1d.create({start: 0, end: 10}),
+        y_range: Range1d.create({start: 0, end: 10}),
+        width: 300,
+        height: 300,
+        toolbar_location: null,
+        min_border: 0,
+        renderers: [renderer],
+      })
+      plot.add_tools(hover)
+
+      const {view} = await display(plot)
+      const hv = view.owner.get_one(hover)
+      const tooltip = hv.ttmodels.get(renderer)
+      expect_not_null(tooltip)
+
+      const {events_el} = view.canvas_view
+      const {left, top, width, height} = events_el.getBoundingClientRect()
+      const sx0 = left + width*0.1
+      const sy0 = top + height*0.9
+      const sx1 = left + width*0.5
+      const sy1 = top + height*0.5
+      const touch = (type: string, clientX: number, clientY: number, buttons: number) => {
+        return new PointerEvent(type, {
+          bubbles: true,
+          composed: true,
+          cancelable: true,
+          isPrimary: true,
+          pointerType: "touch",
+          pointerId: 1,
+          buttons,
+          clientX,
+          clientY,
+        })
+      }
+
+      events_el.dispatchEvent(touch("pointerover", sx0, sy0, 1))
+      events_el.dispatchEvent(touch("pointerdown", sx0, sy0, 1))
+      events_el.dispatchEvent(touch("pointermove", sx1, sy1, 1))
+
+      expect(renderer.get_selection_manager().inspectors.get(renderer)?.indices).to.be.equal([0])
+      expect(hv._current_entries.length).to.be.equal(1)
+      expect(tooltip.position).to.not.be.null
+
+      events_el.dispatchEvent(touch("pointerup", sx1, sy1, 0))
+      events_el.dispatchEvent(touch("pointerout", sx1, sy1, 0))
+
+      expect(renderer.get_selection_manager().inspectors.get(renderer)?.indices).to.be.equal([])
+      expect(hv._current_entries.length).to.be.equal(0)
+      expect(tooltip.position).to.be.null
+    })
+
     it("can dilate a line while keeping circle marker hits tight", async () => {
       const source = ColumnDataSource.create({data: {x: [-0.5, 0.5], y: [0, 0]}})
       const glyph = Line.create({x: {field: "x"}, y: {field: "y"}, line_width: 1})

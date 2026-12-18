@@ -58,6 +58,37 @@ describe("UIEventBus", () => {
     expect(events.map((ev) => ev.event_name)).to.be.equal(["tap"])
   })
 
+  it("should not trigger mouseenter or mouseleave on a touch tap", async () => {
+    const p = plot()
+
+    const events: PointEvent[] = []
+    p.on_event(Events.Tap, (event) => events.push(event))
+    p.on_event(Events.MouseEnter, (event) => events.push(event))
+    p.on_event(Events.MouseLeave, (event) => events.push(event))
+
+    const {view} = await display(p)
+    const {events_el} = view.canvas_view
+    const {left, top, width, height} = events_el.getBoundingClientRect()
+    const clientX = left + width/2
+    const clientY = top + height/2
+    const touch_init: PointerEventInit = {
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+      isPrimary: true,
+      pointerType: "touch",
+      pointerId: 1,
+      clientX,
+      clientY,
+    }
+    events_el.dispatchEvent(new PointerEvent("pointerover", touch_init))
+    events_el.dispatchEvent(new PointerEvent("pointerdown", {...touch_init, buttons: 1}))
+    events_el.dispatchEvent(new PointerEvent("pointerup", {...touch_init, buttons: 0}))
+    events_el.dispatchEvent(new PointerEvent("pointerout", touch_init))
+
+    expect(events.map((ev) => ev.event_name)).to.be.equal(["tap"])
+  })
+
   it("should support doubletap gesture", async () => {
     const p = plot()
 
