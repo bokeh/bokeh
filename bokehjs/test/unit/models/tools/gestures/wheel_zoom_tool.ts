@@ -5,6 +5,7 @@ import {PlotActions, xy} from "#framework/interactive"
 import type {GestureTool} from "@bokehjs/models/tools/gestures/gesture_tool"
 import {WheelZoomTool} from "@bokehjs/models/tools/gestures/wheel_zoom_tool"
 import {Range1d} from "@bokehjs/models/ranges/range1d"
+import {LogScale} from "@bokehjs/models/scales/log_scale"
 import type {XYPlotView} from "@bokehjs/models/plots/xy_plot_canvas"
 import {XYPlot} from "@bokehjs/models/plots/xy_plot"
 import {LinearAxis} from "@bokehjs/models/axes/linear_axis"
@@ -85,6 +86,83 @@ describe("WheelZoomTool", () => {
   })
 
   describe("View", () => {
+
+    it("should not add history when a wheel zoom is rejected", async () => {
+      const wheel_zoom = WheelZoomTool.create()
+      const plot = XYPlot.create({
+        x_range: Range1d.create({start: 0, end: 10, bounds: [0.5, 9.5]}),
+        y_range: Range1d.create({start: 0, end: 10, bounds: [0.5, 9.5]}),
+        toolbar_location: null,
+        min_border: 0,
+        frame_width: 300,
+        frame_height: 300,
+      })
+      plot.add_tools(wheel_zoom)
+      plot.toolbar.active_scroll = wheel_zoom
+      plot.add_layout(LinearAxis.create(), "below")
+      plot.add_layout(LinearAxis.create(), "right")
+
+      const {view} = await display(plot)
+      const tool_view = view.owner.get_one(wheel_zoom)
+      const initial = xy_axis(view)
+
+      const zoom_event = (delta: number) => ({
+        type: "wheel" as const,
+        sx: 150,
+        sy: 150,
+        delta,
+        modifiers,
+        native: new WheelEvent("wheel"),
+      })
+
+      tool_view._scroll(zoom_event(100))
+      expect(view.state.can_undo).to.be.true
+
+      const zoomed = xy_axis(view)
+      tool_view._scroll(zoom_event(-200))
+      expect(view.state.can_undo).to.be.true
+      expect(xy_axis(view)).to.be.equal(zoomed)
+      view.state.undo()
+      expect(xy_axis(view)).to.be.equal(initial)
+      expect(view.state.can_undo).to.be.false
+    })
+
+    it("should undo zoom for subnormal log ranges", async () => {
+      const wheel_zoom = WheelZoomTool.create({dimensions: "width"})
+      const initial = [1e-310, 1e-280]
+      const plot = XYPlot.create({
+        x_range: Range1d.create({start: initial[0], end: initial[1]}),
+        x_scale: LogScale.create(),
+        y_range: Range1d.create({start: 0, end: 1}),
+        toolbar_location: null,
+        min_border: 0,
+        frame_width: 300,
+        frame_height: 300,
+      })
+      plot.add_tools(wheel_zoom)
+      plot.toolbar.active_scroll = wheel_zoom
+      plot.add_layout(LinearAxis.create(), "below")
+      plot.add_layout(LinearAxis.create(), "right")
+
+      const {view} = await display(plot)
+      const tool_view = view.owner.get_one(wheel_zoom)
+
+      tool_view._scroll({
+        type: "wheel",
+        sx: 150,
+        sy: 150,
+        delta: 100,
+        modifiers,
+        native: new WheelEvent("wheel"),
+      })
+
+      expect(view.state.can_undo).to.be.true
+      expect(xy_axis(view).x).to.not.be.equal(initial)
+
+      view.state.undo()
+      expect(xy_axis(view).x).to.be.equal(initial)
+      expect(view.state.can_undo).to.be.false
+    })
 
     it("should zoom in both ranges", async () => {
       const wheel_zoom = WheelZoomTool.create()

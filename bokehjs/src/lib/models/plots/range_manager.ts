@@ -37,7 +37,7 @@ export class RangeManager {
 
   invalidate_dataranges: boolean = true
 
-  static update(range_info: RangeInfo, scales: Scale[], options: Partial<RangeOptions> = {}): void {
+  static update(range_info: RangeInfo, scales: Scale[], options: Partial<RangeOptions> = {}): boolean {
     const panning = options.panning ?? false
     const scrolling = options.scrolling ?? false
     const maintain_focus = options.maintain_focus ?? false
@@ -47,7 +47,7 @@ export class RangeManager {
     if (scrolling && maintain_focus) {
       this._update_ranges_together(range_state)   // apply interval bounds while keeping aspect
     }
-    this._update_ranges_individually(range_state, scales, {panning, scrolling, maintain_focus})
+    return this._update_ranges_individually(range_state, scales, {panning, scrolling, maintain_focus})
   }
 
   ranges(): {x_ranges: Range[], y_ranges: Range[]} {
@@ -255,7 +255,7 @@ export class RangeManager {
     }
   }
 
-  protected static _update_ranges_individually(range_state: RangeState, scales: Scale[], options: RangeOptions): void {
+  protected static _update_ranges_individually(range_state: RangeState, scales: Scale[], options: RangeOptions): boolean {
     const {panning, scrolling, maintain_focus} = options
 
     let hit_bound = false
@@ -319,14 +319,14 @@ export class RangeManager {
     // to false results in a more "gliding" behavior, allowing one to
     // zoom out more smoothly, at the cost of losing the focus position.
     if (scrolling && hit_bound && maintain_focus) {
-      return
+      return false
     }
 
     // Cancel the whole update if any range, after applying its constraints,
     // would still exceed floating-point limits. This preserves aspect and focus.
     for (const [rng, range_info] of range_state) {
       if (this._exceeds_limits(rng, range_info, scales)) {
-        return
+        return false
       }
     }
 
@@ -336,10 +336,10 @@ export class RangeManager {
         rng.setv(range_info)
       }
     }
+    return true
   }
 
   protected static _exceeds_limits(rng: Range, range_info: Interval, all_scales: Scale[]): boolean {
-    const MIN_NORMAL = 2.2250738585072014e-308
     const MIN_PRECISION_STEPS = 1000
     const scales = all_scales.filter((scale) => scale.source_range == rng)
     const is_log = scales.some((scale) => scale instanceof LogScale)
@@ -357,12 +357,19 @@ export class RangeManager {
     }
 
     // Zooming out too far: values underflow toward 0 on log scales
-    if (is_log && !(start >= MIN_NORMAL && end >= MIN_NORMAL)) {
+    if (is_log && !(start > 0 && end > 0)) {
       return true
     }
 
+    if (is_log) {
+      const ratio = end / start
+      if (!isFinite(ratio) || ratio === 0) {
+        return true
+      }
+    }
+
     // Zooming out too far: values or the span (end/start for log) overflow
-    const span = (a: number, b: number) => abs(is_log ? log(b / a) : b - a)
+    const span = (a: number, b: number) => abs(is_log ? log(b) - log(a) : b - a)
     const new_span = span(start, end)
     if (!isFinite(start) || !isFinite(end) || !isFinite(new_span)) {
       return true
