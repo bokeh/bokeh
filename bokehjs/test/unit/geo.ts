@@ -37,7 +37,7 @@ describe("Bokeh.geo", () => {
     expect(geo.haversine(10, 20, 10, 20)).to.be.equal(0)
     expect(geo.mercator_distance(100, 200, 100, 200)).to.be.equal(0)
     expect(geo.haversine(179, 0, -179, 0)).to.be.similar(222390.1605)
-    // At 8° the haversine can round just above one in V8.
+    // At 8° the haversine can round just above one.
     expect(geo.haversine(0, 8, 180, -8)).to.be.similar(20_015_114.442, 0.25)
   })
 

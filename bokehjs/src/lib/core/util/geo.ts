@@ -1,5 +1,5 @@
-import {clamp, radians} from "./core/util/math"
-import {wgs84_mercator} from "./core/util/projections"
+import {clamp, radians} from "./math"
+import {wgs84_mercator} from "./projections"
 
 const {atan2, cos, sin, sqrt} = Math
 
