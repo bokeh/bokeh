@@ -1,6 +1,7 @@
 """ Sphinx configuration for the standalone Bokeh migration guide. """
 
 import json
+import re
 from datetime import date
 from pathlib import Path
 
@@ -11,6 +12,7 @@ html_baseurl = "https://docs.bokeh.org/migration-guide/"
 main_docs = Path(__file__).resolve().parents[1] / "source"
 templates_path = [str(main_docs / "_templates"), "_templates"]
 html_static_path = [str(main_docs / "_static")]
+html_js_files = ["github-hovercards.js"]
 html_css_files = ["custom.css"]
 html_context = {"default_mode": "light", "bokeh_home_url": "/en/latest/index.html"}
 html_sidebars = {"**": ["search-field.html", "migration-nav.html"]}
@@ -37,3 +39,20 @@ html_theme_options = {
     "header_links_before_dropdown": 8,
 }
 extensions = ["sphinx_copybutton"]
+
+
+def migration_navigation(app, pagename, templatename, context, doctree):
+    groups = {}
+    for docname in app.env.found_docs:
+        match = re.fullmatch(r"(\d+)\.(\d+)/index", docname)
+        if match is not None:
+            major, minor = map(int, match.groups())
+            groups.setdefault(major, []).append((minor, docname))
+    context["migration_groups"] = [
+        (major, sorted(entries, reverse=True)) for major, entries in sorted(groups.items(), reverse=True)
+    ]
+    context["migration_current_major"] = pagename.split(".")[0] if "/" in pagename else str(max(groups, default=0))
+
+
+def setup(app):
+    app.connect("html-page-context", migration_navigation)
