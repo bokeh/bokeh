@@ -48,13 +48,9 @@ function edge_key(a: number, b: number): string {
   return a < b ? `${a},${b}` : `${b},${a}`
 }
 
-function* cell_edges(rows: number[]): IterableIterator<[number, number]> {
-  for (let i = 0, n = rows.length; i < n; i++) {
-    const a = rows[i], b = rows[(i + 1) % n]
-    if (a != b) {
-      yield [a, b]
-    }
-  }
+function cell_edge(rows: number[], i: number): {a: number, b: number, key: string | null} {
+  const a = rows[i], b = rows[(i + 1) % rows.length]
+  return {a, b, key: a != b ? edge_key(a, b) : null}
 }
 
 function columns_source(columns: MeshDataSource.Columns): ColumnDataSource {
@@ -377,11 +373,11 @@ export class MeshDataSource extends IndexedDataSource {
   *edges(): IterableIterator<[number, number]> {
     const seen = new Set<string>()
     for (const rows of this._connectivity()) {
-      for (const edge of cell_edges(rows)) {
-        const key = edge_key(...edge)
-        if (!seen.has(key)) {
+      for (let i = 0, n = rows.length; i < n; i++) {
+        const {a, b, key} = cell_edge(rows, i)
+        if (key != null && !seen.has(key)) {
           seen.add(key)
-          yield edge
+          yield [a, b]
         }
       }
     }
@@ -392,8 +388,11 @@ export class MeshDataSource extends IndexedDataSource {
     if (this._edge_cells == null) {
       const index = new Map<string, number[]>()
       for (const [cell, rows] of this._connectivity().entries()) {
-        for (const edge of cell_edges(rows)) {
-          const key = edge_key(...edge)
+        for (let i = 0, n = rows.length; i < n; i++) {
+          const {key} = cell_edge(rows, i)
+          if (key == null) {
+            continue
+          }
           const cells = index.get(key)
           // A cell can traverse the same edge more than once.
           if (cells == null) {
