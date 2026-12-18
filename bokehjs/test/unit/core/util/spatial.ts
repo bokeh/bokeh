@@ -7,6 +7,12 @@ import {range} from "@bokehjs/core/util/array"
 describe("core/util/spatial module", () => {
 
   describe("empty SpatialIndex", () => {
+    it("should return no candidates for a segment", () => {
+      const index = new SpatialIndex(0)
+      index.finish()
+      expect([...index.indices_for_segment(0, 0, 1, 1)]).to.be.equal([])
+    })
+
     it("should support bounds()", () => {
       const index = new SpatialIndex(0)
       index.finish()
@@ -22,7 +28,45 @@ describe("core/util/spatial module", () => {
     })
   })
 
+  describe("SpatialIndex.indices_for_segment", () => {
+    // Force multiple levels so a query box can contain entire subtrees.
+    const index = new SpatialIndex(7, 2)
+    index.add_rect(0, 0, 1, 1)
+    index.add_rect(0, 2, 1, 3)
+    index.add_rect(2, 0, 3, 1)
+    index.add_rect(2, 2, 3, 3)
+    index.add_point(1.5, 1.5)
+    index.add_rect(1, 0, 2, 1)
+    index.add_empty()
+    index.finish()
+
+    it("excludes boxes off the line and includes corner touches in either direction", () => {
+      expect([...index.indices_for_segment(0, 0, 3, 3)]).to.be.equal([0, 3, 4, 5])
+      expect([...index.indices_for_segment(3, 3, 0, 0)]).to.be.equal([0, 3, 4, 5])
+      expect([...index.indices_for_segment(0, 3, 3, 0)]).to.be.equal([1, 2, 4, 5])
+    })
+
+    it("limits results to the closed segment, including axis-aligned and point queries", () => {
+      expect([...index.indices_for_segment(0, 0, 1, 1)]).to.be.equal([0, 5])
+      expect([...index.indices_for_segment(3, 1, 0, 1)]).to.be.equal([0, 2, 5])
+      expect([...index.indices_for_segment(1, 3, 1, 1)]).to.be.equal([0, 1, 5])
+      expect([...index.indices_for_segment(1.5, 1.5, 1.5, 1.5)]).to.be.equal([4])
+    })
+  })
+
   describe("SpatialIndex from add_rect", () => {
+
+    it("limits contained subtrees to their own level when the last node is incomplete", () => {
+      const index = new SpatialIndex(11, 3)
+      for (let i = 0; i < 11; i++) {
+        index.add_point(i, i)
+      }
+      index.finish()
+
+      expect([...index.indices(bbox.full())]).to.be.equal(range(11))
+      expect([...index.indices(bbox.x_range(5, 10))]).to.be.equal(range(5, 11))
+      expect(index.bounds(bbox.x_range(5, 10))).to.be.equal({x0: 5, y0: 5, x1: 10, y1: 10})
+    })
 
     it("should support bounds() with full rect", () => {
       const index = new SpatialIndex(6)

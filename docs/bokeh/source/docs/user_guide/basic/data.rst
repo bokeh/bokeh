@@ -780,10 +780,12 @@ the conductivity of each adjacent cell.
         }
     """))
 
-``edge_cells()`` builds an index on the first call and reuses it until the
-mesh changes. ``edge_intersections()`` scans all distinct edges. It includes
-endpoint touches, so a section through a vertex can return several crossings
-at that point. Collinear edges and zero-length segments give no crossings.
+``edge_cells()`` and ``edge_intersections()`` each build an index on first
+use and reuse it until the mesh changes. ``edge_intersections()`` checks
+only the distinct edges of cells whose bounding boxes touch the segment.
+It includes endpoint touches, so a section through a vertex can return
+several crossings at that point. Collinear edges and zero-length segments
+give no crossings.
 
 .. _ug_basic_data_linked_selection:
 

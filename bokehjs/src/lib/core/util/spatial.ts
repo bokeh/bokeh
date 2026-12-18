@@ -5,6 +5,7 @@ import {empty} from "./bbox"
 const {ceil, max, min} = Math
 
 type LeafFn = (index: number, x0: number, y0: number, x1: number, y1: number) => boolean
+type Intersects = (x0: number, y0: number, x1: number, y1: number) => boolean
 
 /*
  Algorithm (ported from https://github.com/rawrunprotected/hilbert_curves & https://github.com/becheran/fast-hilbert)
@@ -265,12 +266,29 @@ export class SpatialIndex {
   }
 
   indices(rect: Rect): Indices {
+    return this._query(rect)
+  }
+
+  /** Find boxes touched by a closed segment, including corner contacts. */
+  indices_for_segment(x0: number, y0: number, x1: number, y1: number): Indices {
+    const dx = x1 - x0, dy = y1 - y0
+
+    // The segment's bounding box handles separation on x and y. Also reject
+    // boxes strictly on one side of the line dx*(y - y0) = dy*(x - x0).
+    return this._query({x0, y0, x1, y1}, (left, bottom, right, top) => {
+      const y_start = dx*(bottom - y0), y_end = dx*(top - y0)
+      const x_start = dy*(left - x0), x_end = dy*(right - x0)
+      return min(y_start, y_end) <= max(x_start, x_end) && min(x_start, x_end) <= max(y_start, y_end)
+    })
+  }
+
+  private _query(rect: Rect, intersects?: Intersects): Indices {
     const {x0, y0, x1, y1} = this._normalize(rect)
     const result = new Indices(this.n_items)
     this._search(x0, y0, x1, y1, (index) => {
       result.set_unchecked(index)
       return false
-    })
+    }, intersects)
     return result
   }
 
@@ -301,6 +319,7 @@ export class SpatialIndex {
     maxX: number,
     maxY: number,
     leaf_fn: LeafFn,
+    intersects?: Intersects,
   ): void {
     const {_coordinate_index_position, _bboxes, n_items} = this
     if (n_items === 0) {
@@ -312,8 +331,10 @@ export class SpatialIndex {
     }
 
     const node_index = _bboxes.length - this.factor_bbox
-
-    this._search_recursive(minX, minY, maxX, maxY, node_index, leaf_fn)
+    // Level zero holds the leaves. Carry the level down so each node can
+    // look up its end directly, even when the last group is incomplete.
+    const level = this._tree_level_bounds.length - 1
+    this._search_recursive(minX, minY, maxX, maxY, node_index, level, leaf_fn, intersects)
   }
 
   private _search_recursive(
@@ -322,11 +343,13 @@ export class SpatialIndex {
     maxX: number,
     maxY: number,
     node_index: number,
+    level: number,
     leaf_fn: LeafFn,
+    intersects?: Intersects,
   ): void {
 
-    const {n_items, node_size, _bboxes, _indices, _tree_level_bounds} = this
-    const end = min(node_index + node_size * this.factor_bbox, SpatialIndex._upperBound(node_index, _tree_level_bounds))
+    const {node_size, _bboxes, _indices, _tree_level_bounds} = this
+    const end = min(node_index + node_size * this.factor_bbox, _tree_level_bounds[level])
 
     // search through child nodes
     for (let pos = node_index; pos < end; pos += this.factor_bbox) {
@@ -347,18 +370,19 @@ export class SpatialIndex {
       if (minY > y1) {
         continue
       }
+      if (intersects != null && !intersects(x0, y0, x1, y1)) {
+        continue
+      }
 
       const index = _indices[pos >> this.shift_factor_bbox] | 0
 
-      if (node_index >= n_items * this.factor_bbox) {
-        // check if node bbox is completely inside query bbox
-        if (minX <= x0 && minY <= y0 && maxX >= x1 && maxY >= y1) {
-          this._addAllLeavesOfNode(pos, leaf_fn)
-        } else {
-          this._search_recursive(minX, minY, maxX, maxY, index, leaf_fn)
-        }
+      if (level == 0) {
+        leaf_fn(index, x0, y0, x1, y1)
+      } else if (intersects == null && minX <= x0 && minY <= y0 && maxX >= x1 && maxY >= y1) {
+        // Containment in the query box is sufficient only for rectangular queries.
+        this._addAllLeavesOfNode(pos, level, leaf_fn)
       } else {
-        leaf_fn(index, x0, y0, x1, y1) // leaf item
+        this._search_recursive(minX, minY, maxX, maxY, index, level - 1, leaf_fn, intersects)
       }
     }
   }
@@ -376,38 +400,25 @@ export class SpatialIndex {
 
   private _addAllLeavesOfNode(
     pos: number,
+    level: number,
     leaf_fn: LeafFn,
   ): void {
     let posStart = pos
     let posEnd = pos
 
-    const {n_items, node_size, _bboxes, _indices, _tree_level_bounds, factor_bbox, shift_factor_bbox} = this
+    const {node_size, _bboxes, _indices, _tree_level_bounds, factor_bbox, shift_factor_bbox} = this
 
-    // depth search while not leaf
-    while (posStart >= n_items * factor_bbox) {
+    while (level > 0) {
+      level--
       posStart = _indices[posStart >> shift_factor_bbox] | 0
       const posEndStart = _indices[posEnd >> shift_factor_bbox] | 0
-      posEnd = min(posEndStart + node_size * factor_bbox, SpatialIndex._upperBound(posEndStart, _tree_level_bounds)) - factor_bbox
+      posEnd = min(posEndStart + node_size * factor_bbox, _tree_level_bounds[level]) - factor_bbox
     }
 
     for (let leafPos = posStart; leafPos <= posEnd; leafPos += this.factor_bbox) {
       const leafIndex = this._indices[leafPos >> this.shift_factor_bbox]
       leaf_fn(leafIndex, _bboxes[leafPos], _bboxes[leafPos + 1], _bboxes[leafPos + 2], _bboxes[leafPos + 3])
     }
-  }
-
-  private static _upperBound(value: number, arr: number[]): number {
-    let lo = 0
-    let hi = arr.length - 1
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1
-      if (arr[mid] > value) {
-        hi = mid
-      } else {
-        lo = mid + 1
-      }
-    }
-    return arr[lo]
   }
 
   private _optimize_item_order(): void {
