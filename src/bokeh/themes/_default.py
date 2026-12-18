@@ -6,11 +6,20 @@
 #-----------------------------------------------------------------------------
 
 from copy import deepcopy
+from typing import TypedDict
 
 from ._families import Colors
 
+type _PaintAttrs = dict[str, dict[str, str | float]]
+
+
+class _DarkLayer(TypedDict):
+    text_defaults: dict[str, str]
+    attrs: _PaintAttrs
+
+
 # The fixed compatibility preset retains its existing paint.
-legacy_dark = {
+legacy_dark: _DarkLayer = {
     "text_defaults": {"text_color": "#e0e0e0"},
     "attrs": {
         "Plot": {
@@ -51,7 +60,7 @@ dark_colors = Colors("#242b34", "#dbe3ec", "#b9c4d2", "#8593a5", "#7d8ca0")
 dark_frame = "#202730"
 dark = deepcopy(legacy_dark)
 dark["text_defaults"]["text_color"] = dark_colors.text
-for model, paint in {
+dark_paint: _PaintAttrs = {
     "Plot": {
         "background_fill_color": dark_colors.surface, "border_fill_color": dark_frame,
         "outline_line_color": dark_colors.border, "outline_line_alpha": 0.36,
@@ -75,7 +84,8 @@ for model, paint in {
     "TextAnnotation": {"text_color": dark_colors.text},
     "LabelSet": {"text_color": dark_colors.text},
     "Span": {"line_color": dark_colors.muted},
-}.items():
+}
+for model, paint in dark_paint.items():
     dark["attrs"][model].update(paint)
 
 json = {"variants": {"light": {}, "dark": dark}}
