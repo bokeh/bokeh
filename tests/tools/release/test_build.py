@@ -165,7 +165,7 @@ def test_directory_build_steps_use_expected_working_directories(config: Config) 
         (build.build_bokehjs, [("cd", "bokehjs"), ("cd", "..")]),
         (build.build_jupyter, []),
         (build.build_npm_packages, [("cd", "bokehjs"), ("cd", "..")]),
-        (build.build_docs, [("cd", "docs/bokeh"), ("cd", "../..")]),
+        (build.build_docs, [("cd", str(build.DOCS_PATH)), ("cd", "../..")]),
         (build.npm_install, [("cd", "bokehjs"), ("cd", "..")]),
     ]
 
@@ -380,11 +380,9 @@ def test_update_bokehjs_versions_reports_malformed_package_file(tmp_path: Path, 
 
 
 def test_update_switcher_json_writes_latest_and_dev_entries(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    release_dir = tmp_path / "tools" / "release"
-    release_dir.mkdir(parents=True)
     switcher_dir = tmp_path / "docs" / "bokeh"
     switcher_dir.mkdir(parents=True)
-    monkeypatch.setattr(build, "__file__", str(release_dir / "build.py"))
+    monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(build, "get_tags", lambda config, system: ["4.0.0", "4.1.0.dev1"])
     config = Config("4.0.0")
 
@@ -410,8 +408,6 @@ def test_update_switcher_json_refreshes_dev_name_within_release_level(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    release_dir = tmp_path / "tools" / "release"
-    release_dir.mkdir(parents=True)
     switcher_dir = tmp_path / "docs" / "bokeh"
     switcher_dir.mkdir(parents=True)
     (switcher_dir / "switcher.json").write_text(json.dumps([{
@@ -419,7 +415,7 @@ def test_update_switcher_json_refreshes_dev_name_within_release_level(
         "url": "https://docs.bokeh.org/en/dev-3.10/",
         "version": "dev-3.10",
     }]))
-    monkeypatch.setattr(build, "__file__", str(release_dir / "build.py"))
+    monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(build, "get_tags", lambda config, system: ["3.10.0.dev6", "3.9.1"])
 
     result = build.update_switcher_json(Config("3.10.0.dev7"), RecordingSystem())
@@ -443,8 +439,6 @@ def test_update_switcher_json_moves_dev_entry_for_new_release_level(
     version: str,
     release_level: str,
 ) -> None:
-    release_dir = tmp_path / "tools" / "release"
-    release_dir.mkdir(parents=True)
     switcher_dir = tmp_path / "docs" / "bokeh"
     switcher_dir.mkdir(parents=True)
     (switcher_dir / "switcher.json").write_text(json.dumps([{
@@ -452,7 +446,7 @@ def test_update_switcher_json_moves_dev_entry_for_new_release_level(
         "url": "https://docs.bokeh.org/en/dev-3.10/",
         "version": "dev-3.10",
     }]))
-    monkeypatch.setattr(build, "__file__", str(release_dir / "build.py"))
+    monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(build, "get_tags", lambda config, system: ["3.10.0.dev6", "3.9.1"])
 
     result = build.update_switcher_json(Config(version), RecordingSystem())
@@ -470,11 +464,9 @@ def test_update_switcher_json_keeps_only_latest_dev_release_level(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    release_dir = tmp_path / "tools" / "release"
-    release_dir.mkdir(parents=True)
     switcher_dir = tmp_path / "docs" / "bokeh"
     switcher_dir.mkdir(parents=True)
-    monkeypatch.setattr(build, "__file__", str(release_dir / "build.py"))
+    monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(
         build,
         "get_tags",
@@ -494,11 +486,9 @@ def test_update_switcher_json_keeps_only_latest_dev_release_level(
 
 
 def test_update_switcher_json_includes_untagged_release(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    release_dir = tmp_path / "tools" / "release"
-    release_dir.mkdir(parents=True)
     switcher_dir = tmp_path / "docs" / "bokeh"
     switcher_dir.mkdir(parents=True)
-    monkeypatch.setattr(build, "__file__", str(release_dir / "build.py"))
+    monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(build, "get_tags", lambda config, system: ["3.9.1"])
 
     result = build.update_switcher_json(Config("4.0.0"), RecordingSystem())
@@ -517,11 +507,9 @@ def test_update_switcher_json_keeps_five_latest_minors_and_one_older_major_for_p
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    release_dir = tmp_path / "tools" / "release"
-    release_dir.mkdir(parents=True)
     switcher_dir = tmp_path / "docs" / "bokeh"
     switcher_dir.mkdir(parents=True)
-    monkeypatch.setattr(build, "__file__", str(release_dir / "build.py"))
+    monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(
         build,
         "get_tags",
@@ -557,11 +545,9 @@ def test_update_switcher_json_keeps_five_previous_minors_after_full_release(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    release_dir = tmp_path / "tools" / "release"
-    release_dir.mkdir(parents=True)
     switcher_dir = tmp_path / "docs" / "bokeh"
     switcher_dir.mkdir(parents=True)
-    monkeypatch.setattr(build, "__file__", str(release_dir / "build.py"))
+    monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(
         build,
         "get_tags",
@@ -596,11 +582,9 @@ def test_update_switcher_json_honors_custom_minor_version_limit(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    release_dir = tmp_path / "tools" / "release"
-    release_dir.mkdir(parents=True)
     switcher_dir = tmp_path / "docs" / "bokeh"
     switcher_dir.mkdir(parents=True)
-    monkeypatch.setattr(build, "__file__", str(release_dir / "build.py"))
+    monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(
         build,
         "get_tags",
@@ -619,10 +603,8 @@ def test_update_switcher_json_honors_custom_minor_version_limit(
 
 
 def test_update_switcher_json_rejects_non_version_tags(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    release_dir = tmp_path / "tools" / "release"
-    release_dir.mkdir(parents=True)
     (tmp_path / "docs" / "bokeh").mkdir(parents=True)
-    monkeypatch.setattr(build, "__file__", str(release_dir / "build.py"))
+    monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(build, "get_tags", lambda config, system: ["not-a-version"])
 
     result = build.update_switcher_json(Config("4.0.0"), RecordingSystem())
@@ -636,11 +618,9 @@ def test_update_switcher_json_normalizes_legacy_dev_tags(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    release_dir = tmp_path / "tools" / "release"
-    release_dir.mkdir(parents=True)
     switcher_dir = tmp_path / "docs" / "bokeh"
     switcher_dir.mkdir(parents=True)
-    monkeypatch.setattr(build, "__file__", str(release_dir / "build.py"))
+    monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(build, "get_tags", lambda config, system: ["3.0.0dev1", "3.0.0"])
 
     result = build.update_switcher_json(Config("4.0.0"), RecordingSystem())
@@ -651,9 +631,7 @@ def test_update_switcher_json_normalizes_legacy_dev_tags(
 
 
 def test_update_switcher_json_reports_write_failure(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    release_dir = tmp_path / "tools" / "release"
-    release_dir.mkdir(parents=True)
-    monkeypatch.setattr(build, "__file__", str(release_dir / "build.py"))
+    monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(build, "get_tags", lambda config, system: ["4.0.0"])
     config = Config("4.0.0")
 
@@ -687,9 +665,11 @@ def test_update_hash_manifest_tracks_new_file(config: Config) -> None:
     assert config.new == {"src/bokeh/_sri/4.0.0.json"}
 
 
+@pytest.mark.parametrize("version", ["4.0.0", "4.0.0rc1", "4.0.0.dev1"])
 def test_carry_forward_release_files(
-    config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    version: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    config = Config(version)
     monkeypatch.chdir(tmp_path)
     root = Path("docs/bokeh/source/docs/releases")
     manifest_dir = Path("src/bokeh/_sri")
@@ -702,27 +682,32 @@ def test_carry_forward_release_files(
     manifest = manifest_dir / "3.10.2.json"
     news = root / "3.10.2/12345-news.rst"
     recipe = root / "3.10.2/migration-topics/extensions.rst"
-    legacy = root / "2.4.0.rst"
-    summary = root / "2.4.0/summary.rst"
     system = RecordingSystem(outputs={
         "git tag": "4.1.0\n4.0.0\n4.0.0rc1\n3.10.2\n3.9.0\n2.4.0\n",
         f"git ls-tree -r --name-only -z 3.10.2 -- {manifest}": f"{manifest}\0",
         f"git show 3.10.2:{manifest}": '{"published": "hash"}\n',
-        f"git ls-tree -r --name-only -z 3.10.2 -- {root}/3.10.2 {root}/3.10.2.rst": f"{news}\0{recipe}\0",
+        f"git ls-tree -r --name-only -z 3.10.2 -- {root}/3.10.2": f"{news}\0{recipe}\0",
         f"git show 3.10.2:{news}": "* New entry.\n",
         f"git show 3.10.2:{recipe}": "Update extensions\n~~~~~~~~~~~~~~~~~\n\nRebuild them.\n",
-        f"git ls-tree -r --name-only -z 2.4.0 -- {root}/2.4.0 {legacy}": f"{legacy}\0",
-        f"git show 2.4.0:{legacy}": ".. _release-2-4-0:\n\n2.4.0\n=====\n\nChanges\n-------\n\n* Historical entry.\n",
     })
 
     result = build.carry_forward_release_files(config, system)
 
     assert result.kind is ActionResult.PASS
-    assert config.new == {str(path) for path in (manifest, news, recipe, summary)}
+    assert config.new == {str(path) for path in (manifest, news, recipe)}
     assert manifest.read_text() == '{"published": "hash"}\n'
     assert news.read_text() == "* New entry.\n"
     assert recipe.read_text().endswith("Rebuild them.\n")
-    assert summary.read_text() == "Changes\n~~~~~~~\n\n* Historical entry.\n"
     assert existing.read_text() == '{"existing": "hash"}\n'
     assert corrected.read_text() == "A correction made on this branch.\n"
     assert not any(" 3.9.0 " in command or " 4." in command for command in system.commands)
+
+
+def test_update_github_link_cards(config: Config) -> None:
+    system = RecordingSystem()
+
+    result = build.update_github_link_cards(config, system)
+
+    assert result.kind is ActionResult.PASS
+    assert system.commands == [f"python {build.DOCS_PATH}/scripts/refresh_github_link_cards.py"]
+    assert config.modified == {"docs/bokeh/source/_static/github-link-cards.json"}
