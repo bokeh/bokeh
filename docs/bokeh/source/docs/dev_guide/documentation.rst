@@ -927,6 +927,8 @@ Keep the file in the repository. Empty, whitespace-only, or comment-only
 news fragments and migration recipes render nothing, including generated PR
 references and migration links. Empty ``summary.rst`` and ``upgrade.rst`` files
 also contribute no content. Existing empty files are preserved during imports.
+Replace the original content rather than adding a comment above text you want
+to withdraw.
 Deleting a file instead allows its tagged copy to be imported again.
 No removal markers or per-version import records are needed.
 
