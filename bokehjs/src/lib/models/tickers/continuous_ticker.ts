@@ -104,24 +104,23 @@ export abstract class ContinuousTicker extends Ticker {
       factors = range(start_factor, end_factor + 1)
     }
     const ticks = clip_ticks(factors.map((factor) => factor*interval), data_low, data_high, interval)
-    const minor_ticks = []
-    if (num_minor_ticks > 0 && ticks.length > 0) {
-      const minor_interval = interval / num_minor_ticks
-      const minor_offsets = range(0, num_minor_ticks).map((i) => i*minor_interval)
-      const candidates = []
-      for (const x of minor_offsets.slice(1)) {
-        candidates.push(ticks[0] - x)
+    if (num_minor_ticks <= 0 || ticks.length == 0) {
+      return {major: ticks, minor: []}
+    }
+    const minor_interval = interval / num_minor_ticks
+    const minor_offsets = range(0, num_minor_ticks).map((i) => i*minor_interval)
+    const candidates = []
+    for (const x of minor_offsets.slice(1)) {
+      candidates.push(ticks[0] - x)
+    }
+    for (const tick of ticks) {
+      for (const x of minor_offsets) {
+        candidates.push(tick + x)
       }
-      for (const tick of ticks) {
-        for (const x of minor_offsets) {
-          candidates.push(tick + x)
-        }
-      }
-      minor_ticks.push(...clip_ticks(candidates, data_low, data_high, minor_interval))
     }
     return {
       major: ticks,
-      minor: minor_ticks,
+      minor: clip_ticks(candidates, data_low, data_high, minor_interval),
     }
   }
 

@@ -25,7 +25,6 @@ export class LogTicker extends AdaptiveTicker {
 
   override get_ticks_no_defaults(data_low: number, data_high: number, _cross_loc: number, desired_n_ticks: number): TickSpec<number> {
     const num_minor_ticks = this.num_minor_ticks
-    const minor_ticks: number[] = []
 
     const base = this.base
 
@@ -33,11 +32,11 @@ export class LogTicker extends AdaptiveTicker {
     const log_high = log(data_high) / log(base)
     const log_interval = log_high - log_low
 
-    let ticks: number[]
-
     if (!isFinite(log_interval) || log_interval == 0) {
-      ticks = []
-    } else if (log_interval < 2) { // treat as linear ticker
+      return {major: [], minor: []}
+    }
+
+    if (log_interval < 2) { // treat as linear ticker
       const interval = this.get_interval(data_low, data_high, desired_n_ticks)
       const start_factor = floor(data_low / interval)
       const end_factor   = ceil(data_high / interval)
@@ -45,54 +44,57 @@ export class LogTicker extends AdaptiveTicker {
       const candidates = range(start_factor, end_factor + 1)
         .filter((factor) => factor != 0)
         .map((factor) => factor*interval)
-      ticks = clip_ticks(candidates, data_low, data_high, interval)
-
-      if (num_minor_ticks > 0 && ticks.length > 0) {
-        const minor_interval = interval / num_minor_ticks
-        const minor_offsets = range(0, num_minor_ticks).map((i) => i*minor_interval)
-        const minor_candidates = []
-        for (const x of minor_offsets.slice(1)) {
-          minor_candidates.push(ticks[0] - x)
-        }
-        for (const tick of ticks) {
-          for (const x of minor_offsets) {
-            minor_candidates.push(tick + x)
-          }
-        }
-        minor_ticks.push(...clip_ticks(minor_candidates, data_low, data_high, minor_interval))
+      const ticks = clip_ticks(candidates, data_low, data_high, interval)
+      if (num_minor_ticks <= 0 || ticks.length == 0) {
+        return {major: ticks, minor: []}
       }
-    } else {
-      const d = 0.000001
-      const low_pad = 1.0 - sign(log_low)*d
-      const high_pad = 1.0 + sign(log_high)*d
-      const startlog = ceil(log_low * low_pad)
-      const endlog = floor(log_high * high_pad)
-      const interval = ceil((endlog - startlog) / 9.0)
 
-      const base_tick_options = range(startlog-1, endlog+1, 1).map((i) => base**i)
-      const tick_options = base_tick_options.filter((tick) => data_low <= tick && tick <= data_high)
-      ticks = tick_options.filter((_, i) => i % interval === 0)
-
-      if (num_minor_ticks > 0 && ticks.length > 0) {
-        const minor_interval = base**interval / num_minor_ticks
-        const minor_offsets = range(1, num_minor_ticks+1).map((i) => i*minor_interval)
-        const max_offset = max(...minor_offsets)
-        const minor_candidates: number[] = []
+      const minor_interval = interval / num_minor_ticks
+      const minor_offsets = range(0, num_minor_ticks).map((i) => i*minor_interval)
+      const minor_candidates = []
+      for (const x of minor_offsets.slice(1)) {
+        minor_candidates.push(ticks[0] - x)
+      }
+      for (const tick of ticks) {
         for (const x of minor_offsets) {
-          minor_candidates.push(ticks[0] * (x/max_offset))
+          minor_candidates.push(tick + x)
         }
-        for (const tick of ticks) {
-          for (const x of minor_offsets) {
-            minor_candidates.push(tick * x)
-          }
-        }
-        minor_ticks.push(...minor_candidates.filter((tick) => data_low <= tick && tick <= data_high))
+      }
+      return {
+        major: ticks,
+        minor: clip_ticks(minor_candidates, data_low, data_high, minor_interval),
       }
     }
 
+    const d = 0.000001
+    const low_pad = 1.0 - sign(log_low)*d
+    const high_pad = 1.0 + sign(log_high)*d
+    const startlog = ceil(log_low * low_pad)
+    const endlog = floor(log_high * high_pad)
+    const interval = ceil((endlog - startlog) / 9.0)
+
+    const base_tick_options = range(startlog-1, endlog+1, 1).map((i) => base**i)
+    const tick_options = base_tick_options.filter((tick) => data_low <= tick && tick <= data_high)
+    const ticks = tick_options.filter((_, i) => i % interval === 0)
+    if (num_minor_ticks <= 0 || ticks.length == 0) {
+      return {major: ticks, minor: []}
+    }
+
+    const minor_interval = base**interval / num_minor_ticks
+    const minor_offsets = range(1, num_minor_ticks+1).map((i) => i*minor_interval)
+    const max_offset = max(...minor_offsets)
+    const minor_candidates: number[] = []
+    for (const x of minor_offsets) {
+      minor_candidates.push(ticks[0] * (x/max_offset))
+    }
+    for (const tick of ticks) {
+      for (const x of minor_offsets) {
+        minor_candidates.push(tick * x)
+      }
+    }
     return {
       major: ticks,
-      minor: minor_ticks,
+      minor: minor_candidates.filter((tick) => data_low <= tick && tick <= data_high),
     }
   }
 }
