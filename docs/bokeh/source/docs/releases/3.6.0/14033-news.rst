@@ -1,0 +1,1 @@
+* Added support for click-style pan tools

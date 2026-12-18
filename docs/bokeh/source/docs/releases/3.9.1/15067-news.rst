@@ -1,0 +1,1 @@
+* Added a note to documentation about f-strings and ``@{...}`` syntax

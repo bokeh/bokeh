@@ -1,0 +1,1 @@
+* Fix scientific tick label precision

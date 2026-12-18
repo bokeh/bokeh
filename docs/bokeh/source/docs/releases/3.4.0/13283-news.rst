@@ -1,0 +1,1 @@
+* Deprecated ``figure.circle(size=10)`` in favour of ``figure.scatter(size=10)`` API

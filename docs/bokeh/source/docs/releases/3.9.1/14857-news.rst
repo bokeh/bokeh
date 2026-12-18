@@ -1,0 +1,1 @@
+* Fixed rendering of ``Patch`` and ``Patches`` glyphs when using ``canvas`` backend

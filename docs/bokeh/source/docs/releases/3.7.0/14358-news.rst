@@ -1,0 +1,1 @@
+* Added support for value formatting to ``ValueOf(obj, attr)``

@@ -1,0 +1,1 @@
+* Fixed handling of certain classes of objects in ``HasProps`` internals

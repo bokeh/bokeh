@@ -1,0 +1,1 @@
+* Fix issue with oval, ellipse legends

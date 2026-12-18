@@ -1,0 +1,2 @@
+* ``HasProps.properties()`` now returns an immutable mapping of property names
+  to property instances.

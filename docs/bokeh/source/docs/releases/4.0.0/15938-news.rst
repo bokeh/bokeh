@@ -1,0 +1,1 @@
+* Fixed plots getting stuck or breaking after extreme zooming in or out.

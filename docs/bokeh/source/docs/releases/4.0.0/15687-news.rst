@@ -1,0 +1,2 @@
+* Bokeh now requires Python 3.13 or newer. Generic property base classes
+  and ``Value`` now default omitted type parameters to ``Any``.

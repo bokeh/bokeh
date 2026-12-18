@@ -1,0 +1,1 @@
+* Added support for custom units of measurement to ``ScaleBar``

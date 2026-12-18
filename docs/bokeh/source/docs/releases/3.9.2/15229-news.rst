@@ -1,0 +1,1 @@
+* Accept sequence stackers in line stacks

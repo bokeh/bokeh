@@ -1,0 +1,1 @@
+* Date sliders can use a ``TickFormatter``

@@ -1,0 +1,1 @@
+* Removed references to Twitter from documentation

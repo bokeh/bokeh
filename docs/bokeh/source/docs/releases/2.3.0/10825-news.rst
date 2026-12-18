@@ -1,0 +1,1 @@
+* Hatch patterns can be used with all fill-able glyphs and annotations

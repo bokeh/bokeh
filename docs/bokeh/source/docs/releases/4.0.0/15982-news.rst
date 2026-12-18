@@ -1,0 +1,2 @@
+* Added pixel-based ``hit_dilation`` to supported stroked glyphs. Marker and circle dilation is now
+  an added screen-pixel radius, with a default of zero. Stroked glyphs default to three pixels.

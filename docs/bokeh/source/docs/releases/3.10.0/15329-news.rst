@@ -1,0 +1,1 @@
+* Fixed ``LegendItem`` field labels to respect ``CDSView`` filters

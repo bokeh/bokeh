@@ -1,0 +1,1 @@
+* Fixed ``Patches`` hover tooltip triggering inside holes

@@ -1,0 +1,1 @@
+* Added support for default column values to ``ColumnDataSource`` and edit tools

@@ -1,0 +1,1 @@
+* Force webgl backend when requested for testing

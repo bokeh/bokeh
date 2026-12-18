@@ -1,0 +1,1 @@
+* ``CustomJSTransform`` now available for CDS columns

@@ -1,0 +1,1 @@
+* Fixed spurious warning about unknown bokeh version in the documentation

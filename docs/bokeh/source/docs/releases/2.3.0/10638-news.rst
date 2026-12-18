@@ -1,0 +1,1 @@
+* "Edges Only" inspection policy added for graphs

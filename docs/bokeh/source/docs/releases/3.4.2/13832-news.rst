@@ -1,0 +1,1 @@
+* Made projection computations in glyphs aware of inherited properties

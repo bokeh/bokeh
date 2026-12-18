@@ -1,0 +1,1 @@
+* Correctly process ImageStack data for hover tooltips

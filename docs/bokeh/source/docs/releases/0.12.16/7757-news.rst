@@ -1,0 +1,1 @@
+* BokehJS exposes a public ``reset`` method for Plots

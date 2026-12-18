@@ -1,0 +1,1 @@
+* bokeh.models.actions are now called bokeh.models.callbacks and Callback is now CustomJS

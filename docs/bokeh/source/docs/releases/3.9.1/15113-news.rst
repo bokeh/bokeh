@@ -1,0 +1,1 @@
+* Clarified ``Document.to_json()`` docstring about JSON-serializability of its output

@@ -178,7 +178,7 @@ def bokeh_pull(
     options: dict[str, Any] | None = None,
     content: list[str] | None = None,
 ) -> tuple[list[Any], list[Any]]:
-    """Link to a Bokeh Github issue.
+    """Link to a Bokeh GitHub pull request.
 
     Returns 2 part tuple containing list of nodes to insert into the
     document and a list of system messages.  Both are allowed to be
@@ -194,7 +194,7 @@ def bokeh_pull(
         msg = inliner.reporter.error(f"Github pull request number must be a number greater than or equal to 1; {text!r} is invalid.", line=lineno)
         prb = inliner.problematic(rawtext, rawtext, msg)
         return [prb], [msg]
-    node = _make_gh_link_node(app, rawtext, "pull", "pull request ", "pull", str(issue_num), options)
+    node = _make_gh_link_node(app, rawtext, "pull", "#", "pull", str(issue_num), options)
     return [node], []
 
 

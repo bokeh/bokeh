@@ -1,0 +1,1 @@
+* Added support for determinate and indeterminate ``Progress`` widgets

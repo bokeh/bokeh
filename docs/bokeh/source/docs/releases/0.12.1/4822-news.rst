@@ -1,0 +1,1 @@
+* Add qualitative Brewer colormapps to ``bokeh.palettes``.

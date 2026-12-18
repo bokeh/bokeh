@@ -1,0 +1,1 @@
+* FuncTickFormatter for simpler custom ticking

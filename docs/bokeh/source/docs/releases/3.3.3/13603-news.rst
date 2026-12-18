@@ -1,0 +1,1 @@
+* Improved emit of ``RangesUpdate`` event for linked plots

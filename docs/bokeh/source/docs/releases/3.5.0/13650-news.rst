@@ -1,0 +1,1 @@
+* Added support for formatters to ``ValueRef`` model and improved tooltip templating in ``HoverTool``

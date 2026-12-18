@@ -1,0 +1,1 @@
+* Added ``Infer<K>`` to derive static types from BokehJS property kinds.

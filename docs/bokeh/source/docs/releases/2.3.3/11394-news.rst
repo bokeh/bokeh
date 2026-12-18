@@ -1,0 +1,1 @@
+* Fixed layout regressions affecting scrollable columns, Div layout, and minimum plot heights in stretch mode.

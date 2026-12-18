@@ -1,0 +1,2 @@
+* Added Markdown versions of documentation pages and an ``llms.txt`` index for coding agents and
+  other tools.

@@ -1,0 +1,2 @@
+* Fixed WebGL rendering of ``Rect`` glyphs with zero width or height. These rectangles are now
+  skipped consistently with the canvas and SVG backends.

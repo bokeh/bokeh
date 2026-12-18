@@ -1,0 +1,1 @@
+* Fix WebGL marker count change

@@ -1,0 +1,1 @@
+* A general mechanism to add ``CustomJS`` callbacks to any property.

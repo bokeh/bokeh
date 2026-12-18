@@ -1,0 +1,1 @@
+* Better cleanup for ``DocumentLifeCycleHandler``

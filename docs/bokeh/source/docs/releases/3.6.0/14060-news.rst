@@ -1,0 +1,1 @@
+* Added new ``rc`` conda channel for bokeh's release candidate packages

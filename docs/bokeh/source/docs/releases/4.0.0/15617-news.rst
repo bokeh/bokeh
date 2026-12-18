@@ -1,0 +1,3 @@
+* Expanded :class:`~bokeh.models.Markdown` with syntax highlighting, footnotes,
+  heading anchors, admonitions, definition lists, collapsible sections,
+  embedded Bokeh models, rendering options, and ``_repr_markdown_()`` support.

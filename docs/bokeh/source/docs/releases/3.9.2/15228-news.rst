@@ -1,0 +1,1 @@
+* Normalize zero-ish mercator ticks

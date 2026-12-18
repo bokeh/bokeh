@@ -1,0 +1,1 @@
+* Actually fix clipping in SVG <text> nodes

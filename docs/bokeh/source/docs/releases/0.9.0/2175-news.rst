@@ -1,0 +1,1 @@
+* Callback Action, serverless interactivity in static plots

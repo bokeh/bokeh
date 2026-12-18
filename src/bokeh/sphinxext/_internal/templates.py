@@ -39,11 +39,19 @@ __all__ = (
     "GALLERY_PAGE",
     "JINJA_DETAIL",
     "MODEL_DETAIL",
+    "RELEASE_NEWS",
+    "RELEASE_SERIES",
+    "RELEASE_MAJOR",
+    "RELEASE_LANDING",
+    "RELEASE_ARCHIVE",
+    "RELEASE_REDIRECT",
+    "MIGRATION_INDEX",
+    "MIGRATION_SERIES",
+
     "OPTIONS_DETAIL",
     "PALETTE_DETAIL",
     "PALETTE_GROUP_DETAIL",
     "PROP_DETAIL",
-    "RELEASE_DETAIL",
     "SETTINGS_DETAIL",
 )
 
@@ -94,9 +102,16 @@ PALETTE_GROUP_DETAIL = _env.get_template("palette_group_detail.html")
 
 PROP_DETAIL = _env.get_template("prop_detail.rst")
 
-RELEASE_DETAIL = _env.get_template("release_detail.rst")
-
 SETTINGS_DETAIL = _env.get_template("settings_detail.rst")
+
+RELEASE_NEWS = _env.get_template("releases/news.rst")
+RELEASE_SERIES = _env.get_template("releases/series.rst")
+RELEASE_MAJOR = _env.get_template("releases/major.rst")
+RELEASE_LANDING = _env.get_template("releases/landing.rst")
+RELEASE_ARCHIVE = _env.get_template("releases/archive.rst")
+RELEASE_REDIRECT = _env.get_template("releases/redirect.rst")
+MIGRATION_INDEX = _env.get_template("releases/migration_index.rst")
+MIGRATION_SERIES = _env.get_template("releases/migration_series.rst")
 
 # -----------------------------------------------------------------------------
 # Code

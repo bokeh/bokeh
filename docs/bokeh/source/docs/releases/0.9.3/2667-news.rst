@@ -1,0 +1,1 @@
+* Support horizontal or vertical spans

@@ -1,0 +1,1 @@
+* Fixed a logic error in the code that dispatches UI events
