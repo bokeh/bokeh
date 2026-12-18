@@ -152,7 +152,11 @@ export class AutocompleteInputView extends TextInputView {
       return
     }
     this.model.value = text
-    this._text_el.peek()?.focus()
+    const input_el = this._text_el.peek()
+    if (input_el != null) {
+      input_el.value = text
+      input_el.focus()
+    }
     this._hide_menu()
   }
 
