@@ -20,8 +20,6 @@ from sphinx.util import logging
 from bokeh import __version__
 from bokeh.settings import settings
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
 # -- Project configuration -----------------------------------------------------
 
 author = "Bokeh Contributors"
@@ -65,7 +63,7 @@ extensions = [
     "bokeh.sphinxext._internal.bokeh_palette",
     "bokeh.sphinxext._internal.bokeh_palette_group",
     "bokeh.sphinxext._internal.bokeh_prop",
-    "release_pages",
+    "bokeh.sphinxext._internal.bokeh_release_pages",
     "bokeh.sphinxext._internal.bokeh_roles",
     "bokeh.sphinxext._internal.bokeh_sampledata_xref",
     "bokeh.sphinxext._internal.bokeh_settings",
@@ -169,6 +167,7 @@ logging.getLogger("sphinx.ext.viewcode").logger.addFilter(lambda rec: not rec.ms
 # -- Options for HTML output ---------------------------------------------------
 
 html_context = {
+    "show_homepage_hero": True,
     "default_mode": "light",
     "AUTHOR": author,
     "DESCRIPTION": "Bokeh visualization library, documentation site.",
@@ -176,6 +175,7 @@ html_context = {
     "VERSION": version,
 }
 
+html_js_files = ["github-hovercards.js"]
 html_css_files = ["custom.css"]
 
 html_static_path = ["_static"]
@@ -258,7 +258,7 @@ templates_path = ["_templates"]
 def setup(app):
     for name in ("bokeh-hero.webp", "bokeh-hero-600.webp"):
         if not (Path(app.confdir) / "_static" / "images" / name).is_file():
-            raise SphinxError(f"Missing homepage image {name}. Run python docs/bokeh/optimize_hero.py to regenerate it.")
+            raise SphinxError(f"Missing homepage image {name}. Run python docs/bokeh/scripts/optimize_hero.py to regenerate it.")
 
     app.add_object_type("confval", "confval", objname="configuration value", indextemplate="pair: %s; configuration value")
     app.add_js_file(None, body=f"const BOKEH_CURRENT_VERSION = {version!r};", priority=100)

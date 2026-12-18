@@ -8,9 +8,9 @@
 
 from __future__ import annotations
 
+import json
 import os
 import re
-import tomllib
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from pathlib import Path
@@ -25,9 +25,21 @@ if TYPE_CHECKING:
 
     from bokeh.sphinxext._internal import SphinxParallelSpec
 
+from .templates import (
+    MIGRATION_INDEX,
+    MIGRATION_SERIES,
+    RELEASE_ARCHIVE,
+    RELEASE_LANDING,
+    RELEASE_MAJOR,
+    RELEASE_NEWS,
+    RELEASE_REDIRECT,
+    RELEASE_SERIES,
+)
+
 FRAGMENT = re.compile(r"([1-9][0-9]*)-(news|migration)\.rst")
 TOPIC = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*")
 NEWS_RUBRICS = {"FEAT": "Features", "BUG": "Bugs", "TASK": "Tasks"}
+GITHUB_LINK_CARDS = "github-link-cards.json"
 NEWS_TYPE = re.compile(r"^\* \*\*(FEAT|BUG|TASK)\*\* ")
 GUIDE = "/migration-guide/"
 PULLS = "https://github.com/bokeh/bokeh/pull/"
@@ -75,7 +87,7 @@ def releases(source: Path) -> list[Release]:
                 for topic in path.iterdir():
                     if topic.suffix != ".rst" or not TOPIC.fullmatch(topic.stem) or not topic.is_file():
                         raise ValueError(f"Invalid migration topic: {topic}")
-            elif not path.is_file() or (path.name not in ("summary.rst", "upgrade.rst", "links.toml") and
+            elif not path.is_file() or (path.name not in ("summary.rst", "upgrade.rst") and
                                          not FRAGMENT.fullmatch(path.name)):
                 raise ValueError(f"Invalid release source: {path}")
         result.append(Release(version, directory))
@@ -107,21 +119,12 @@ def _read(path: Path) -> str:
     return path.read_text().strip() if path.is_file() else ""
 
 
-def _heading(title: str, adornment: str) -> str:
-    return f"{title}\n{adornment * len(title)}"
-
-
 def _write(root: Path, name: str, *blocks: str, suffix: str = ".rst") -> None:
     path = root / f"{name}{suffix}"
     path.parent.mkdir(parents=True, exist_ok=True)
     content = "\n\n".join(block for block in blocks if block) + "\n"
     if not path.exists() or path.read_text() != content:
         path.write_text(content)
-
-
-def _tree(entries: list[str], *, hidden: bool = False) -> str:
-    options = "\n   :hidden:" if hidden else ""
-    return f".. toctree::\n   :maxdepth: 2{options}\n\n" + "\n".join(f"   {entry}" for entry in entries)
 
 
 def _group(items: list[Release]) -> dict[str, list[Release]]:
@@ -146,103 +149,105 @@ def assemble_migration(source: Path, output: Path, *,
         items = [item for item in items if item.version in published]
     inventory = migration_inventory(items)
     groups = _group([item for item in items if item.recipes() or (item.source / "upgrade.rst").is_file()])
-    intro = "Find upgrade instructions for each release series."
     entries = [f"{series}/index" for series in groups]
-    _write(output, "index", _heading("Bokeh migration guide", "="), intro, _tree(entries, hidden=True) if entries else "")
+    index_groups: dict[int, list[str]] = {}
+    for series in sorted(groups, key=Version):
+        index_groups.setdefault(Version(series).major, []).append(series)
+    _write(output, "index", MIGRATION_INDEX.render(entries=entries, groups=index_groups).strip())
     for series, group in groups.items():
-        blocks = [_heading(f"Upgrade to Bokeh {series}", "=")]
+        sections = []
         for item in group:
-            blocks.extend((f".. _migration-{item.slug}:\n\n" + _heading(str(item.version), "-"),
-                           _read(item.source / "upgrade.rst")))
+            recipes = []
             for key, path in item.recipes():
-                recipe = _read(path)
-                lines = recipe.splitlines()
-                if len(lines) < 2 or not re.fullmatch(r"~+", lines[1]):
-                    raise ValueError(f"Expected a recipe title underlined with '~': {path}")
-                if key.isdecimal():
-                    recipe += f"\n\n(`#{key} <{PULLS}{key}>`__)"
-                blocks.append(f".. _migration-{item.slug}-{key}:\n\n{recipe}")
-        _write(output, f"{series}/index", *blocks)
+                recipe = read_migration_fragment(path)
+                references = {f"{PULLS}{key}": key} if key.isdecimal() else {}
+
+                def collect_reference(match: re.Match[str]) -> str:
+                    label, url, number = match.groups()
+                    references[url] = number
+                    return "RELEASE_REFERENCE" if label == f"#{number}" else match[0]
+
+                recipe = re.sub(
+                    r"`([^`]+) <(https://github\.com/bokeh/bokeh/(?:issues|pull)/(\d+))>`__?",
+                    collect_reference, recipe,
+                )
+                recipe = re.sub(r"[ \t]*\((?:RELEASE_REFERENCE[ \t,]*)+\)", "", recipe)
+                recipe = recipe.replace("RELEASE_REFERENCE", "")
+                recipes.append((key, recipe, references))
+            sections.append(dict(item=item, upgrade=_read(item.source / "upgrade.rst"), recipes=recipes))
+        _write(output, f"{series}/index",
+               MIGRATION_SERIES.render(series=series, releases=sections, pulls=PULLS).strip())
     return inventory
 
 
-def migration_overrides(item: Release, inventory: dict[str, str]) -> dict[str, str]:
-    path = item.source / "links.toml"
-    overrides = tomllib.loads(_read(path))
-    if unknown := overrides.keys() - {key for key, _ in item.fragments("news")}:
-        raise ValueError(f"Unknown news entries in {path}: {sorted(unknown)}")
-    for key, recipe in overrides.items():
-        if not isinstance(recipe, str) or recipe not in inventory:
-            raise ValueError(f"Unknown migration recipe {recipe!r} for {key}-news.rst in {path}")
-    return overrides
+def read_migration_fragment(path: Path) -> str:
+    recipe = _read(path)
+    lines = recipe.splitlines()
+    if len(lines) < 2 or not re.fullmatch(r"~+", lines[1]):
+        raise ValueError(f"Expected a recipe title underlined with '~': {path}")
+    return recipe
 
 
-def read_news_fragment(path: Path, *, require_type: bool = False) -> str:
+def read_news_fragment(path: Path) -> tuple[str, str | None]:
     bullet = _read(path)
+    target = None
+    if bullet.startswith(".. migration:"):
+        comment, separator, bullet = bullet.partition("\n\n")
+        target = comment.removeprefix(".. migration:").strip()
+        if not separator or not (re.fullmatch(r"[1-9][0-9]*", target) or TOPIC.fullmatch(target)):
+            raise ValueError(f"Expected a migration PR number or topic name followed by a blank line: {path}")
+        recipe = (path.parent / f"{target}-migration.rst" if target.isdecimal() else
+                  path.parent / "migration-topics" / f"{target}.rst")
+        if not recipe.is_file():
+            raise ValueError(f"Unknown migration recipe {target!r} in {path.parent.name}: {path}")
     if not bullet.startswith("* ") or any(
         not line.startswith("  ") or not line.strip() for line in bullet.splitlines()[1:]
     ):
         raise ValueError(f"Expected one RST bullet beginning with '* ' and no blank lines: {path}")
-    if require_type and NEWS_TYPE.match(bullet) is None:
-        raise ValueError(f"Expected a news bullet starting with **BUG**, **FEAT**, or **TASK**: {path}")
-    return bullet
+    return bullet, target
 
 
-def _news_rubrics(bullets: list[str]) -> list[str]:
-    groups: dict[str, list[str]] = {kind: [] for kind in ("", *NEWS_RUBRICS)}
-    for bullet in bullets:
-        match = NEWS_TYPE.match(bullet)
-        if match:
-            groups[match[1]].append(f"* {bullet[match.end():]}")
-        else:
-            groups[""].append(bullet)
-
-    blocks = ["\n\n".join(groups[""])]
-    for kind, title in NEWS_RUBRICS.items():
-        if group := groups[kind]:
-            blocks.extend((f".. rubric:: {title}", "\n\n".join(group)))
-    return blocks
-
-
-def _news_body(item: Release, inventory: dict[str, str], sri_links: dict[str, str], *,
+def _news_body(item: Release, inventory: dict[str, str], sri_links: dict[str, str], categories: dict[str, str], *,
                anchor_prefix: str = "", grouped: bool = False) -> str:
     version = str(item.version)
-    overrides = migration_overrides(item, inventory)
     fragments = item.fragments("news")
     bullets = []
     for key, path in fragments:
-        bullet = read_news_fragment(path)
+        bullet, target = read_news_fragment(path)
+        # Older tags can still contain the former inline category marker.
+        legacy = NEWS_TYPE.match(bullet)
+        if legacy:
+            bullet = f"* {bullet[legacy.end():]}"
+        kind = categories.get(key, legacy[1] if legacy else "")
         pr_link = f":bokeh-pull:`{key}`"
         if pr_link not in bullet:
             period = "." if bullet.endswith(".") else ""
             bullet = f"{bullet.removesuffix('.')} ({pr_link}){period}"
-        recipe = overrides.get(key, f"{version}/{key}")
+        recipe = f"{version}/{target or key}"
+        if target is not None and recipe not in inventory:
+            raise ValueError(f"Migration recipe {recipe!r} is unavailable for publication: {path}")
         if url := inventory.get(recipe):
             bullet += f" [`Migration guide <{url}>`__]"
-        bullets.append(bullet)
+        bullets.append((kind, bullet))
 
-    detail = ["For the full list of changes, consult the `CHANGELOG`_."]
-    if item.version.major >= 1:
-        url = f"https://docs.bokeh.org/en/{version}/index.html"
-        detail.append(f"`Documentation for Bokeh {version} <{url}>`__")
-    if url := sri_links.get(version):
-        detail.append(f"`SRI hashes (JSON) <{url}>`__")
-    label = f"{anchor_prefix}release-{item.slug}"
     summary = _read(item.source / "summary.rst")
     if grouped:
         summary = re.sub(r"^~{2,}$", lambda match: "^" * len(match[0]), summary, flags=re.MULTILINE)
     additional = "Additional changes:" if bullets and re.search(r"^\* ", summary, re.MULTILINE) else ""
 
-    return "\n\n".join(filter(None, [
-        f".. _{label}:\n\n" + _heading(version, "~" if grouped else "-"),
-        summary,
-        additional,
-        *_news_rubrics(bullets),
-        "\n\n".join(detail),
-    ]))
+    groups: dict[str, list[str]] = {kind: [] for kind in ("", *NEWS_RUBRICS)}
+    for kind, bullet in bullets:
+        groups[kind].append(bullet)
+    return RELEASE_NEWS.render(
+        item=item, version=version, anchor_prefix=anchor_prefix, grouped=grouped,
+        summary=summary, additional=additional,
+        groups=[(NEWS_RUBRICS.get(kind, ""), entries) for kind, entries in groups.items()],
+        sri_url=sri_links.get(version),
+    ).strip()
 
 
-def assemble_news(source: Path, output: Path, version: Version, *, published: set[Version]) -> None:
+def assemble_news(source: Path, output: Path, version: Version, *,
+                  published: set[Version], categories: dict[str, str]) -> None:
     from bokeh.resources import get_all_sri_versions
     from bokeh.sphinxext._internal.bokeh_roles import BOKEH_GH
 
@@ -270,7 +275,7 @@ def assemble_news(source: Path, output: Path, version: Version, *, published: se
     for item in items:
         majors.setdefault(item.version.major, []).append(item)
     current_major = items[0].version.major if items else None
-    entries = [f"Bokeh {major} releases <releases/{major}/index>" for major in majors]
+    entries = [f"Bokeh {major}.x releases <releases/{major}/index>" for major in majors]
     entries.append("releases/archive")
     landing = []
     aliases = []
@@ -279,45 +284,46 @@ def assemble_news(source: Path, output: Path, version: Version, *, published: se
         sections = []
         for series, versions in _group(group).items():
             slug = series.replace(".", "-")
-            guide_url = f"{GUIDE}{series}/" if series in guide_series else GUIDE
-            sections.extend([
-                f".. _series-{slug}:\n\n" + _heading(f"Bokeh {series}", "-"),
-                f"[`Migration guide <{guide_url}>`__]",
-                *[_news_body(item, inventory, sri_links, grouped=True) for item in versions],
-            ])
+            guide_url = f"{GUIDE}{series}/" if series in guide_series else None
+            bodies = [_news_body(item, inventory, sri_links, categories, grouped=True) for item in versions]
+            if is_current:
+                landing.append(RELEASE_SERIES.render(
+                    series=series, slug=slug, guide_url=guide_url, releases=bodies, anchor_prefix="",
+                ).strip())
+                bodies = [_news_body(item, inventory, sri_links, categories, grouped=True,
+                                     anchor_prefix="major-") for item in versions]
+            sections.append(RELEASE_SERIES.render(
+                series=series, slug=slug, guide_url=guide_url, releases=bodies,
+                anchor_prefix="major-" if is_current else "",
+            ).strip())
             # Preserve the previous series URLs while keeping them out of navigation.
             target = "../../../releases.html" if is_current else "../index.html"
-            _write(output, f"{major}/{series}/index", ":orphan:", _heading(f"Bokeh {series} releases", "="),
-                   ".. raw:: html\n\n"
-                   f'   <a data-release-series-redirect href="{target}#series-{slug}">Bokeh {series} release notes</a>')
+            _write(output, f"{major}/{series}/index", RELEASE_REDIRECT.render(
+                series=series, slug=slug, target=target,
+            ).strip())
             if not is_current:
-                for item in versions:
-                    url = f"releases/{major}/index.html#release-{item.slug}"
-                    aliases.append(f'   <a id="release-{item.slug}" data-release-redirect href="{url}">{item.version}</a>')
-        if is_current:
-            landing.extend(sections)
-            # Use separate Sphinx labels for the copy on the current major page.
-            sections = [re.sub(r"^\.\. _((?:release|series)-[^:]+):", r".. _major-\1:",
-                               block, flags=re.MULTILINE) for block in sections]
-        _write(output, f"{major}/index", _heading(f"Bokeh {major} releases", "="), *sections)
-    if aliases:
-        legacy = "\n".join([".. raw:: html", "", '   <div hidden>', *aliases, "   </div>"])
-        landing.append(legacy)
-    _write(output, "landing", *landing, _tree(entries, hidden=True), suffix=".inc")
+                aliases.extend(versions)
+        _write(output, f"{major}/index", RELEASE_MAJOR.render(major=major, sections=sections).strip())
+    _write(output, "landing", RELEASE_LANDING.render(
+        sections=landing, aliases=aliases, entries=entries,
+    ).strip(), suffix=".inc")
     pages = {"archive.rst"}
     pages.update(f"{major}/index.rst" for major in majors)
     pages.update(f"{item.version.major}/{item.series}/index.rst" for item in items)
     for path in output.glob("[0-9]*/**/index.rst"):
         if path.relative_to(output).as_posix() not in pages:
             path.unlink()
-    _write(output, "archive", _heading("All Bokeh releases", "="),
-           *[_news_body(item, inventory, sri_links, anchor_prefix="archive-") for item in items])
+    _write(output, "archive", RELEASE_ARCHIVE.render(
+        releases=[_news_body(item, inventory, sri_links, categories, anchor_prefix="archive-") for item in items],
+    ).strip())
 
 
 def _generate_news(app: Sphinx) -> None:
     docs = Path(app.srcdir) / "docs"
+    cards = json.loads((Path(app.srcdir) / "_static" / GITHUB_LINK_CARDS).read_text(encoding="utf-8"))
+    categories = {key: entry[2] for key, entry in cards.items() if len(entry) > 2 and entry[2] in NEWS_RUBRICS}
     assemble_news(docs / "releases", docs / "releases", Version(app.config.release),
-                  published=published_versions())
+                  published=published_versions(), categories=categories)
 
 
 def setup(app: Sphinx) -> SphinxParallelSpec:

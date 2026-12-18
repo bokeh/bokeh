@@ -15,10 +15,16 @@ from subprocess import check_output, run
 from tempfile import TemporaryDirectory
 
 from packaging.version import Version
-from release_pages import FRAGMENT, TOPIC, assemble_migration, published_versions
 from sphinx.cmd.build import main as sphinx_main
 
-DOCS = Path(__file__).resolve().parent
+from bokeh.sphinxext._internal.bokeh_release_pages import (
+    FRAGMENT,
+    TOPIC,
+    assemble_migration,
+    published_versions,
+)
+
+DOCS = Path(__file__).resolve().parents[1]
 ROOT = DOCS.parents[1]
 RELEASES = Path("docs/bokeh/source/docs/releases")
 
@@ -75,7 +81,7 @@ def main() -> int:
             import_tagged_recipes(staged_sources, published)
             source = staged_sources
         assemble_migration(source, staging / "pages", published=published)
-        return sphinx_main(["-W", "-b", "dirhtml", "-c", str(DOCS / "migration"),
+        return sphinx_main(["-W", "-b", "dirhtml", "-c", str(DOCS / "migration-source"),
                             "-d", str(staging / ".doctrees"), str(staging / "pages"), str(args.output)])
 
 

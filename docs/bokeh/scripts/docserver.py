@@ -11,7 +11,7 @@ built documentation index page.
 
 This script can be run manually:
 
-    python docserver.py
+    python scripts/docserver.py
 
 or more commonly via executing ``make serve`` in this directory. It is possible
 to combine this usage with other make targets in a single invocation, e.g.
@@ -44,7 +44,7 @@ IOLOOP = None
 HOST = "localhost"
 PORT = 5009
 VISIT_URL = f"http://{HOST}:{PORT}/en/latest/index.html"
-SPHINX_TOP = Path(__file__).resolve().parent
+SPHINX_TOP = Path(__file__).resolve().parents[1]
 
 app = flask.Flask(__name__, static_folder="/unused")
 
