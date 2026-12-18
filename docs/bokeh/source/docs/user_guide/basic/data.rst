@@ -717,6 +717,10 @@ intermediate references fail a render pass. For coordinated ID changes, add
 new vertices first, update cell references, then remove old vertices. See
 :bokeh-tree:`examples/server/app/mesh_updates.py` for a server example.
 
+When replacing both tables with a smaller mesh, clear the cell rows first,
+keeping the column names. Then replace the vertex data and finally the
+cell data. This keeps old cells from referencing vertices you removed.
+
 For independently arriving updates, set ``invalid_references="omit"`` to
 leave cells with unresolved IDs or out-of-bounds indices empty. If vertex
 columns temporarily differ in length, only rows present in all columns are
