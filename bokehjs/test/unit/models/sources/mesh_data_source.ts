@@ -125,6 +125,29 @@ describe("MeshDataSource", () => {
       vertices.patch({x: [[3, 0]]})
       expect(mesh.edge_intersections(1, -1, 1, 1).length).to.be.equal(1)
     })
+
+    it("finds edges moved into the section by coordinate and connectivity changes", () => {
+      const vertices = ColumnDataSource.create({data: {x: [0, 1, 4], y: [0, 0, 0], X: [0, 1, 4]}})
+      const cells = ColumnDataSource.create({data: {vertices: [[0, 1]]}})
+      const mesh = MeshDataSource.create({vertices, cells})
+      const crossings = () => mesh.edge_intersections(2, -1, 2, 1).map(({a, b}) => [a, b])
+      expect(crossings()).to.be.equal([])
+      vertices.patch({x: [[1, 4]]})
+      expect(crossings()).to.be.equal([[0, 1]])
+      mesh.x_field = "X"
+      expect(crossings()).to.be.equal([])
+      cells.patch({vertices: [[0, [2, 0]]]})
+      expect(crossings()).to.be.equal([[2, 0]])
+    })
+
+    it("keeps finite edges after empty, omitted, and non-finite cells", () => {
+      const mesh = MeshDataSource.create({
+        vertices: [[NaN, 0], [0, Infinity], [0, 0], [2, 0]],
+        cells: [[], [0, 4], [0, 1], [0, 2, 3]],
+        invalid_references: "omit",
+      })
+      expect(mesh.edge_intersections(1, -1, 1, 1)).to.be.equal([{a: 2, b: 3, x: 1, y: 0, t: 0.5, u: 0.5}])
+    })
   })
 
   for (const field of ["__proto__", "constructor", "toString"]) {

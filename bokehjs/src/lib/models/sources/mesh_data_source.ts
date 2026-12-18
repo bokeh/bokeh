@@ -6,13 +6,14 @@ import {zip} from "core/util/array"
 import type {NDArray} from "core/util/ndarray"
 import {get_array_item, get_row, is_NDArray} from "core/util/ndarray"
 import {dict} from "core/util/object"
+import {SpatialIndex} from "core/util/spatial"
 import {isArrayable, isArrayableOf, isInteger, isNumber, isPlainObject, isString} from "core/util/types"
 import type {Index} from "core/util/templating"
 import {gather_values} from "../expressions/indexed_lookup"
 import {ColumnDataSource} from "./column_data_source"
 import {IndexedDataSource} from "./indexed_data_source"
 
-const {min} = Math
+const {min, max} = Math
 const invalid_vertex_id = "mesh vertex IDs must be strings or integers in the JavaScript safe integer range"
 
 export namespace MeshDataSource {
@@ -201,6 +202,7 @@ export class MeshDataSource extends IndexedDataSource {
   private _geometry: Arrayable | null = null
   private _resolved_indices: Arrayable | null = null
   private _edge_cells: Map<string, number[]> | null = null
+  private _cell_index: SpatialIndex | null = null
 
   static override create<T extends MeshDataSource>(
     this: HasPropsClass<T>, attrs?: MeshDataSource.Init,
@@ -288,6 +290,7 @@ export class MeshDataSource extends IndexedDataSource {
     this._geometry = null
     this._resolved_indices = null
     this._edge_cells = null
+    this._cell_index = null
   }
 
   override get_index_field(name: string, target: IndexedDataSource): Arrayable | null {
@@ -371,8 +374,12 @@ export class MeshDataSource extends IndexedDataSource {
 
   /** Yield each undirected edge once, in the direction first encountered. */
   *edges(): IterableIterator<[number, number]> {
+    yield* this._edges(this._connectivity())
+  }
+
+  private *_edges(cells: Iterable<number[]>): IterableIterator<[number, number]> {
     const seen = new Set<string>()
-    for (const rows of this._connectivity()) {
+    for (const rows of cells) {
       for (let i = 0, n = rows.length; i < n; i++) {
         const {a, b, key} = cell_edge(rows, i)
         if (key != null && !seen.has(key)) {
@@ -407,6 +414,26 @@ export class MeshDataSource extends IndexedDataSource {
     return this._edge_cells.get(edge_key(a, b))?.slice() ?? []
   }
 
+  // Index cells directly from connectivity so we don't need a table of all unique edges.
+  private _index_cells(cells: number[][], xs: Arrayable<number>, ys: Arrayable<number>): SpatialIndex {
+    const index = new SpatialIndex(cells.length)
+    for (const rows of cells) {
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
+      for (const i of rows) {
+        const x = xs[i], y = ys[i]
+        if (isFinite(x) && isFinite(y)) {
+          x0 = min(x0, x)
+          y0 = min(y0, y)
+          x1 = max(x1, x)
+          y1 = max(y1, y)
+        }
+      }
+      index.add_rect(x0, y0, x1, y1)
+    }
+    index.finish()
+    return index
+  }
+
   /**
    * Intersect a finite segment in data coordinates with each unique mesh edge.
    * Results include endpoints, ordered by fraction t along the query segment.
@@ -416,8 +443,12 @@ export class MeshDataSource extends IndexedDataSource {
   edge_intersections(x0: number, y0: number, x1: number, y1: number): MeshDataSource.EdgeIntersection[] {
     const xs = this.vertices.get<number>(this.x_field)
     const ys = this.vertices.get<number>(this.y_field)
+    const cells = this._connectivity()
+    const index = this._cell_index ??= this._index_cells(cells, xs, ys)
+    // Source order preserves the direction of shared edges and the order of tied hits.
+    const candidates = index.indices_for_segment(x0, y0, x1, y1)
     const results: MeshDataSource.EdgeIntersection[] = []
-    for (const [a, b] of this.edges()) {
+    for (const [a, b] of this._edges(candidates.select(cells))) {
       const {x, y, t, u} = check_2_segments_intersect(x0, y0, x1, y1, xs[a], ys[a], xs[b], ys[b])
       if (t != null && 0 <= t && t <= 1 && 0 <= u && u <= 1) {
         results.push({a, b, x, y, t, u})
