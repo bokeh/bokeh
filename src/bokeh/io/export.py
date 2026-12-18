@@ -127,6 +127,9 @@ def export_svg(obj: UIElement | Document, *, filename: PathLike | None = None, w
         height: int | None = None, browser: BrowserLike | None = None, timeout: int = 5) -> list[str]:
     ''' Export a layout as SVG file or a document as a set of SVG files.
 
+    Plots can keep their existing ``output_backend`` settings. You do not
+    need to set ``output_backend`` on a layout or on the plots within it.
+
     If the filename is not given, it is derived from the script name
     (e.g. ``/foo/myplot.py`` will create ``/foo/myplot.svg``)
 
@@ -163,6 +166,10 @@ def export_svgs(obj: UIElement | Document, *, filename: str | None = None, width
         height: int | None = None, browser: BrowserLike | None = None, timeout: int = 5) -> list[str]:
     ''' Export the SVG-enabled plots within a layout. Each plot will result
     in a distinct SVG file.
+
+    Set ``output_backend="svg"`` on each plot you want to include, not on the
+    layout. Plots using other backends are skipped. To export the whole layout
+    as a single SVG without changing the plots' backends, use :func:`export_svg`.
 
     If the filename is not given, it is derived from the script name
     (e.g. ``/foo/myplot.py`` will create ``/foo/myplot.svg``)
