@@ -65,7 +65,7 @@ if TYPE_CHECKING:
     from ..models.callbacks import CustomJS
     from ..models.coordinates import CoordinateMapping
     from ..models.graphics import PathPlacement
-    from ..models.sources import DataDictLike, IndexedDataSource, IndexedSubset
+    from ..models.sources import IndexedSubset
     from ..models.textures import Texture
 
 #-----------------------------------------------------------------------------
@@ -317,7 +317,6 @@ class AuxGlyphArgs(TypedDict, total=False):
     visible: bool
 
     # GlyphRenderer
-    source: IndexedDataSource | DataDictLike
     view: IndexedSubset
     muted: bool
 

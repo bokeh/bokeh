@@ -367,6 +367,31 @@ describe("document/defs module", () => {
       expect(() => Holder.create({child: {}})).to.throw()
     })
 
+    it("that preserves construction-only properties and their kinds", () => {
+      const defs: ModelDef[] = [{
+        type: "model",
+        name: "some.Fixed",
+        extends: {id: "DataModel"},
+        properties: [
+          {name: "fixed", type: "InitOnly", kind: "Int", default: 1},
+          {name: "child", type: "InitOnly", kind: ["Ref", {id: "ColumnDataSource"}]},
+          {name: "mutable", kind: "Int", default: 2},
+        ],
+      }]
+      const deserializer = new Deserializer(new ModelResolver(default_resolver))
+      const [Fixed] = decode_defs(defs, deserializer)
+      const child = ColumnDataSource.create()
+      const model = Fixed.create({child}) as Model & {fixed: number, child: ColumnDataSource, mutable: number}
+      expect(model.fixed).to.be.equal(1)
+      expect(model.child).to.be.identical(child)
+      expect(() => model.fixed = 3).to.throw(Error, /initialization/)
+      expect(() => model.child = ColumnDataSource.create()).to.throw(Error, /initialization/)
+      expect(() => Fixed.create({child, fixed: "invalid"})).to.throw()
+      expect(() => Fixed.create({child: {}})).to.throw()
+      model.mutable = 4
+      expect(model.mutable).to.be.equal(4)
+    })
+
     it("that resolves buffered defaults", () => {
       const buffer_id = unique_id()
       const values = new Float64Array([1.25, -2.5, 3.75])

@@ -256,7 +256,7 @@ export class GlyphRendererView extends DataRendererView {
   override connect_signals(): void {
     super.connect_signals()
 
-    let source = this.model.data_source
+    const source = this.model.data_source
     let pending_update: Promise<void> | null = null
     let view_revision = 0
     const render = () => this.request_paint()
@@ -278,7 +278,7 @@ export class GlyphRendererView extends DataRendererView {
       if (this.is_destroyed) {
         return
       }
-      if (pending_update != null || source != this.model.data_source || this.subset_view.model != this.model.view) {
+      if (pending_update != null || this.subset_view.model != this.model.view) {
         return update_later()
       }
       return this.update_data(indices)
@@ -355,13 +355,6 @@ export class GlyphRendererView extends DataRendererView {
       this.disconnect(source.inspect, inspect)
     }
     connect_source(source)
-    this.on_change(this.model.properties.data_source, () => {
-      disconnect_source(source)
-      source = this.model.data_source
-      // Subscribe immediately so same-tick edits participate in the queued refresh.
-      connect_source(source)
-      return update_later()
-    })
     this.on_transitive_change(this.model.properties.view, update, {
       signals: () => [this.model.view.properties.indices.change],
     })
@@ -879,7 +872,7 @@ export namespace GlyphRenderer {
     MutedGlyph = BaseGlyph,
     Source extends IndexedDataSource = IndexedDataSource,
   > = DataRenderer.Props & {
-    data_source: p.Property<Source>
+    data_source: p.InitOnly<Source>
     view: p.Property<IndexedSubset>
     glyph: p.Property<BaseGlyph>
     hover_glyph: p.Property<HoverGlyph | null>
@@ -898,7 +891,9 @@ export interface GlyphRenderer<
   SelectionGlyph extends Glyph = BaseGlyph,
   MutedGlyph extends Glyph = BaseGlyph,
   Source extends IndexedDataSource = IndexedDataSource,
-> extends GlyphRenderer.Attrs<BaseGlyph, HoverGlyph, NonSelectionGlyph, SelectionGlyph, MutedGlyph, Source> {}
+> extends GlyphRenderer.Attrs<BaseGlyph, HoverGlyph, NonSelectionGlyph, SelectionGlyph, MutedGlyph, Source> {
+  readonly data_source: Source
+}
 
 export type GlyphRendererWithSource<
   BaseGlyph extends Glyph,
@@ -933,8 +928,8 @@ export class GlyphRenderer<
   static {
     this.prototype.default_view = GlyphRendererView
 
-    this.define<GlyphRenderer.Props<Glyph>>(({Auto, Bool, List, Null, Nullable, Or, Ref}) => ({
-      data_source:        [ Ref(IndexedDataSource) ],
+    this.define<GlyphRenderer.Props<Glyph>>(({Auto, Bool, InitOnly, List, Null, Nullable, Or, Ref}) => ({
+      data_source:        [ InitOnly(Ref(IndexedDataSource)) ],
       view:               [ Ref(IndexedSubset), () => IndexedSubset.create() ],
       glyph:              [ Ref(Glyph) ],
       hover_glyph:        [ Nullable(Ref(Glyph)), null ],

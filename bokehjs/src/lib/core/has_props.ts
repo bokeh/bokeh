@@ -25,13 +25,19 @@ import type {Printable, Printer} from "./util/pretty"
 import {pretty} from "./util/pretty"
 import type {Cloneable} from "./util/cloneable"
 import {clone, Cloner} from "./util/cloneable"
-import * as kinds from "./kinds"
 import type {Scalar, Vector} from "./vectorization"
 import {isExpr} from "./vectorization"
 import type {PatchSet} from "./patching"
 import {stream_to_columns, patch_to_columns} from "./patching"
 
 type AttrsLike = Dict<unknown>
+
+/** Use `[InitOnly(Ref(Model))]` to fix a reference at construction. */
+const InitOnly = <T>(kind: k.Kind<T>) => ({type: p.InitOnly, kind})
+const property_types: typeof k & {InitOnly: typeof InitOnly} = {...k, InitOnly}
+
+type Definitions<T, HP extends HasProps> = Partial<p.DefineOf<T, HP>>
+type DefineArgs<T, HP extends HasProps> = Definitions<T, HP> | ((types: typeof property_types) => Definitions<T, HP>)
 
 export type HasPropsClass<T extends HasProps = HasProps> = Function & {prototype: T}
 
@@ -202,7 +208,8 @@ export abstract class HasProps extends Signalable() implements Equatable, Printa
 
   /** @prototype */
   declare _props: {[key: string]: {
-    type: p.PropertyConstructor<unknown, HasProps>
+    type: p.PropertyConstructor<unknown, HasProps> | p.PropertyAlias
+    kind: k.Kind<unknown>
     default_value: (self: HasProps) => unknown | p.Unset
     options: p.PropertyOptions<unknown, HasProps>
   }}
@@ -224,8 +231,8 @@ export abstract class HasProps extends Signalable() implements Equatable, Printa
   }
 
   // TODO: don't use Partial<>, but exclude inherited properties
-  static define<T, HP extends HasProps = HasProps>(obj: Partial<p.DefineOf<T, HP>> | ((types: typeof kinds) => Partial<p.DefineOf<T, HP>>)): void {
-    for (const [name, prop] of entries(isFunction(obj) ? obj(kinds) : obj)) {
+  static define<T, HP extends HasProps = HasProps>(obj: DefineArgs<T, HP>): void {
+    for (const [name, prop] of entries(isFunction(obj) ? obj(property_types) : obj)) {
       if (name in this.prototype._props) {
         throw new Error(`attempted to redefine property '${this.prototype.type}.${name}'`)
       }
@@ -248,9 +255,19 @@ export abstract class HasProps extends Signalable() implements Equatable, Printa
         enumerable: true,
       })
 
-      const [type, default_value, options = {}] = prop as any
+      const [spec, default_value, options = {}] = prop as p.PropertyDefinition<unknown, HasProps>
+      const {type, kind} = (() => {
+        if (spec instanceof k.Kind) {
+          return {type: p.PrimitiveProperty, kind: spec}
+        } else if (isFunction(spec) || spec instanceof p.PropertyAlias) {
+          return {type: spec, kind: k.Any}
+        } else {
+          return spec
+        }
+      })()
+
       const refined_prop = {
-        type,
+        type, kind,
         default_value: this._fix_default(default_value, name),
         options,
       }
@@ -261,10 +278,10 @@ export abstract class HasProps extends Signalable() implements Equatable, Printa
     }
   }
 
-  static internal<T, HP extends HasProps = HasProps>(obj: Partial<p.DefineOf<T, HP>> | ((types: typeof kinds) => Partial<p.DefineOf<T, HP>>)): void {
+  static internal<T, HP extends HasProps = HasProps>(obj: DefineArgs<T, HP>): void {
     const _object: any = {}
-    for (const [name, prop] of entries(isFunction(obj) ? obj(kinds) : obj)) {
-      const [type, default_value, options = {}] = prop as any
+    for (const [name, prop] of entries(isFunction(obj) ? obj(property_types) : obj)) {
+      const [type, default_value, options = {}] = prop as p.PropertyDefinition<unknown, HasProps>
       _object[name] = [type, default_value, {...options, internal: true}]
     }
     this.define(_object)
@@ -426,8 +443,9 @@ export abstract class HasProps extends Signalable() implements Equatable, Printa
 
     const attributes: {[key: string]: AnyVal} = {}
     for (const prop of this) {
+      const include = prop.should_serialize(serializer.include_defaults)
       const has_retained_ref = (() => {
-        if (serializer.include_defaults || prop.dirty || !prop.syncable || !prop.may_have_refs || prop.is_unset) {
+        if (include || !prop.syncable || !prop.may_have_refs || prop.is_unset) {
           return false
         }
         let retained = false
@@ -443,7 +461,7 @@ export abstract class HasProps extends Signalable() implements Equatable, Printa
         HasProps._value_record_references(prop.get_value(), collector, {recursive: false})
         return retained
       })()
-      if (prop.syncable && (serializer.include_defaults || prop.once || prop.dirty || has_retained_ref) && !(prop.readonly && prop.is_unset)) {
+      if (prop.syncable && (include || has_retained_ref)) {
         const value = prop.get_value()
         attributes[prop.attr] = serializer.encode(Object.hasOwn(overrides, prop.attr) ? overrides[prop.attr] : value) as AnyVal
       }
@@ -465,9 +483,7 @@ export abstract class HasProps extends Signalable() implements Equatable, Printa
     this.id = context.id ?? unique_id()
     this._initial_attrs = attrs
 
-    for (const [name, {type, default_value, options}] of entries(this._props)) {
-      let property: p.Property<unknown>
-
+    for (const [name, {type, kind, default_value, options}] of entries(this._props)) {
       if (type instanceof p.PropertyAlias) {
         const property = dict(this.properties).get(type.attr)
         if (property == null) {
@@ -479,13 +495,7 @@ export abstract class HasProps extends Signalable() implements Equatable, Printa
           enumerable: false,
         })
       } else {
-        if (type instanceof k.Kind) {
-          property = new p.PrimitiveProperty(this, name, type, default_value, options)
-        } else {
-          property = new type(this, name, k.Any, default_value, options)
-        }
-
-        this.properties[name] = property
+        this.properties[name] = new type(this, name, kind, default_value, options)
       }
     }
 

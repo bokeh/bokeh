@@ -5,7 +5,7 @@ import "./vue_components.js"
 import "./scatter_declarations.js"
 
 import {
-  ColumnDataSource, Document, ModelResolver, MountError, MountSource, Plotting, Range1d,
+  ColumnDataSource, Document, LineEditTool, ModelResolver, MountError, MountSource, Plotting, Range1d, RecordDataSource,
   mount, publish_mount_error, register_models, register_standard_models, server_document, when_mounted,
 } from "@bokeh/bokehjs"
 import type {BokehMount, ClientSession, ServerDocumentOptions, properties as p} from "@bokeh/bokehjs"
@@ -21,7 +21,16 @@ import type {BokehDocumentElement, BokehElement, BokehRootElement, BokehSessionE
 
 const source = ColumnDataSource.create({data: {x: [0, 1], y: [1, 0]}})
 const plot = Plotting.figure({tools: []})
-plot.line({field: "x"}, {field: "y"}, {source})
+const line = plot.line({field: "x"}, {field: "y"}, {source})
+const points = plot.scatter([1], [2])
+const edit = LineEditTool.create({renderers: [line], intersection_renderer: points})
+const records = plot.scatter({field: "x"}, {field: "y"}, {source: RecordDataSource.create()})
+// @ts-expect-error Editing requires a columnar source.
+edit.intersection_renderer = records
+// @ts-expect-error Intersection glyphs require x and y coordinates.
+edit.intersection_renderer = plot.quad({left: [0], right: [1], bottom: [0], top: [1]})
+// @ts-expect-error The editable glyphs must still be lines.
+edit.renderers = [points]
 const detail = Plotting.figure({tools: [], x_range: plot.x_range})
 detail.scatter({field: "x"}, {field: "y"}, {source})
 const roots = [plot, detail]

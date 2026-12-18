@@ -6,7 +6,7 @@ from typing import assert_type
 from bokeh.core.collections import Many
 from bokeh.core.enums import CardinalDirectionType
 from bokeh.models import (
-    AngularAxis, CartesianMapping, CoordinateMapping, PlotMapping, PolarAxis,
+    AngularAxis, CartesianMapping, ColumnDataSource, CoordinateMapping, PlotMapping, PolarAxis,
     PolarGrid, PolarMapping, PolarPlot, PolarScatter,
     RadialAxis, Scatter, Ticker,
 )
@@ -18,9 +18,11 @@ assert_type(mapping.is_separable, bool)
 assert_type(CartesianMapping().is_separable, bool)
 assert_type(CoordinateMapping().get_mapping(mapping), PlotMapping)
 assert_type(PolarScatter().coordinate_error(mapping), str | None)
+PolarScatter().x  # mypy: attr-defined | pyright: reportAttributeAccessIssue
+PolarScatter().y  # mypy: attr-defined | pyright: reportAttributeAccessIssue
 assert_type(Scatter().coordinate_error(mapping), str | None)
 assert_type(GraphRenderer().coordinate_error(mapping), str | None)
-assert_type(GlyphRenderer(glyph=PolarScatter()).coordinate_error(mapping), str | None)
+assert_type(GlyphRenderer(glyph=PolarScatter(), data_source=ColumnDataSource()).coordinate_error(mapping), str | None)
 mapping.zero_angle = "north"
 mapping.zero_angle = -30
 

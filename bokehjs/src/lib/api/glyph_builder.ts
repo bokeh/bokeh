@@ -9,7 +9,7 @@ import {VectorSpec, UnitsSpec} from "../core/properties"
 import {is_equal, Comparator} from "../core/util/eq"
 import {includes, uniq_sorted, zip} from "../core/util/array"
 import {clone, keys, entries, is_empty, dict} from "../core/util/object"
-import {isNumber, isString, isArray, isPlainObject} from "../core/util/types"
+import {isNumber, isString, isArray, isPlainObject, isFunction} from "../core/util/types"
 import {enumerate} from "core/util/iterator"
 import * as nd from "../core/util/ndarray"
 import type {Glyph, Renderer} from "./models"
@@ -162,7 +162,7 @@ export abstract class GlyphBuilder {
     for (const [name, value] of entries(attrs)) {
       const prop = props.get(name)
       if (prop != null) {
-        if (prop.type.prototype instanceof VectorSpec) {
+        if (isFunction(prop.type) && prop.type.prototype instanceof VectorSpec) {
           if (value != null) {
             if (isArray(value) || nd.is_NDArray(value)) {
               let field

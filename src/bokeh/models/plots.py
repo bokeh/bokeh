@@ -49,6 +49,7 @@ from ..core.property.container import Dict, List, Tuple
 from ..core.property.either import Either
 from ..core.property.enum import Enum
 from ..core.property.include import Include
+from ..core.property.init_only import InitOnly
 from ..core.property.instance import Instance, InstanceDefault
 from ..core.property.nullable import Nullable
 from ..core.property.override import Override
@@ -115,7 +116,6 @@ if TYPE_CHECKING:
     import xyzservices
 
     from ..core.types import ID
-    from ..document.origin import Setter
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -186,20 +186,6 @@ class Plot(LayoutDOM):
             if (problem := self._renderer_coordinate_error(renderer)) is not None:
                 return f"{problem}: {renderer} [{self}]"
         return None
-
-    def apply_theme(self, property_values: dict[str, Any]) -> None:
-        if "coordinate_system" in property_values:
-            raise RuntimeError("Plot.coordinate_system is a readonly property. Set it during construction")
-        super().apply_theme(property_values)
-
-    def _set_from_json(self, name: str, value: Any, *, setter: Setter | None = None) -> None:
-        # Deserialization binds the initial mapper before its default is read.
-        # Later protocol patches must respect the construction-time choice.
-        if name == "coordinate_system" and any(name in values for values in (
-            self._property_values, self._materialized_defaults, self._materialized_themed_defaults,
-        )):
-            raise RuntimeError("Plot.coordinate_system is a readonly property. Set it during construction")
-        super()._set_from_json(name, value, setter=setter)
 
     def select(self, *args, **kwargs) -> Many[Model]:
         ''' Query this object and all of its references for objects that
@@ -393,9 +379,9 @@ class Plot(LayoutDOM):
             self.toolbar.tools.remove(tool)
 
     @overload
-    def add_glyph(self, glyph: Glyph, **kwargs: Any) -> GlyphRenderer: ...
+    def add_glyph(self, source_or_glyph: IndexedDataSource, glyph: Glyph, **kwargs: Any) -> GlyphRenderer: ...
     @overload
-    def add_glyph(self, source: IndexedDataSource, glyph: Glyph, **kwargs: Any) -> GlyphRenderer: ...
+    def add_glyph(self, source_or_glyph: Glyph, **kwargs: Any) -> GlyphRenderer: ...
 
     def add_glyph(self, source_or_glyph: Glyph | IndexedDataSource, glyph: Glyph | None = None, **kwargs: Any) -> GlyphRenderer:
         ''' Adds a glyph to the plot with associated data sources and ranges.
@@ -404,10 +390,9 @@ class Plot(LayoutDOM):
         and then add it to the plot's list of renderers.
 
         Args:
-            source_or_glyph (Glyph | IndexedDataSource): a data source for the
-                glyphs or a glyph to add to the Plot
-            source (IndexedDataSource) : a data source for the glyphs to all use
-            glyph (Glyph) : the glyph to add to the Plot
+            source_or_glyph (Glyph | IndexedDataSource): a glyph to add with a
+                new column data source, or the data source for ``glyph``
+            glyph (Glyph) : the glyph to add when the first argument is a data source
 
 
         Keyword Arguments:
@@ -851,7 +836,7 @@ class PolarPlot(Plot):
         """ Collection of grids drawing spokes at angular tick locations. """
         return Many(grid for grid in self.grids if isinstance(grid.axis, AngularAxis))
 
-    coordinate_system = Readonly(Instance(PolarMapping), default=InstanceDefault(PolarMapping), help="""
+    coordinate_system = InitOnly(Instance(PolarMapping), default=InstanceDefault(PolarMapping), help="""
     Polar transform configuration, fixed at construction. The plot owns its ranges.
     """)
 
@@ -1073,7 +1058,7 @@ class XYPlot(Plot):
         self.renderers.append(tile_renderer)
         return tile_renderer
 
-    coordinate_system = Readonly(Instance(CartesianMapping), default=InstanceDefault(CartesianMapping), help="""
+    coordinate_system = InitOnly(Instance(CartesianMapping), default=InstanceDefault(CartesianMapping), help="""
     The Cartesian mapping, fixed during construction. Each plot gets a fresh
     mapping by default. The mapping uses this plot's ranges and scales.
     """)
