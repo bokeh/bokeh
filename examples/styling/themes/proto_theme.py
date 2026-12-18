@@ -1,6 +1,9 @@
 """Generate the PROTO THEME review pages in the repository's outputs directory.
 
 Run from a locked Pixi shell with ``python examples/styling/themes/proto_theme.py``.
+
+.. bokeh-example-metadata::
+    :no-render:
 """
 
 from __future__ import annotations

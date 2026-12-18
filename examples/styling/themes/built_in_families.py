@@ -1,4 +1,8 @@
-"""Generate the review page for built-in light, dark, and contrast themes."""
+"""Generate the review page for built-in light, dark, and contrast themes.
+
+.. bokeh-example-metadata::
+    :no-render:
+"""
 
 from __future__ import annotations
 

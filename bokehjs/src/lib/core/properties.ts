@@ -55,18 +55,19 @@ export interface Theme {
 }
 
 let global_theme: Theme | null = null
+let scoped_theme: Theme | null = null
 
 export function use_theme(theme: Theme | null = null): void {
   global_theme = theme
 }
 
 export function with_theme<T>(theme: Theme, fn: () => T): T {
-  const previous = global_theme
-  global_theme = theme
+  const previous = scoped_theme
+  scoped_theme = theme
   try {
     return fn()
   } finally {
-    global_theme = previous
+    scoped_theme = previous
   }
 }
 
@@ -193,12 +194,13 @@ export abstract class Property<T = unknown> {
         attr_value = value
       } else {
         let themed = false
-        if (global_theme != null) {
-          const value = global_theme.get(this.obj, this.attr) as T | undefined
+        const theme = scoped_theme ?? global_theme
+        if (theme != null) {
+          const value = theme.get(this.obj, this.attr) as T | undefined
           if (value !== undefined) {
             attr_value = value
             themed = true
-            this._initial_theme = true
+            this._initial_theme = scoped_theme != null
           }
         }
 

@@ -18,10 +18,12 @@ import tempfile
 
 import pytest
 
-from bokeh.core.properties import Int, String
+from bokeh.core.properties import Int, String, value as spec_value
 from bokeh.core.property_mixins import FillProps, LineProps, TextProps
 from bokeh.document import Document
+from bokeh.embed import embed
 from bokeh.model import Model
+from bokeh.models import Text
 from bokeh.util.warnings import BokehUserWarning
 
 # Module under test
@@ -88,6 +90,15 @@ class TestThemes:
         # create and apply empty theme with no exception thrown
         theme = Theme(json=dict())
         theme.apply_to_model(ThemedModel())
+
+    def test_themed_value_spec_serializes(self) -> None:
+        document = Document(theme=Theme(json={"attrs": {"Text": {"text_font": spec_value("Helvetica")}}}))
+        document.add_root(Text())
+
+        glyph = Document.from_json(document.to_json()).roots[0]
+        assert isinstance(glyph, Text)
+        assert glyph.text_font == spec_value("Helvetica")
+        assert embed(document).source["documents"][0]["theme"]["attrs"]["Text"]["text_font"]["value"] == "Helvetica"
 
     def test_variant_light_is_python_default(self) -> None:
         theme = Theme(json={

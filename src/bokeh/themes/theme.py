@@ -27,6 +27,8 @@ import yaml
 
 from ..core.appearance import is_paint_property
 from ..core.has_props import HasProps
+from ..core.serialization import Serializer
+from ..util.dataclasses import Unspecified
 from ..util.warnings import BokehUserWarning, warn
 
 if TYPE_CHECKING:
@@ -182,7 +184,8 @@ class Theme:
         if json is None:
             raise ValueError("Theme requires json or a filename to construct")
 
-        self._json = deepcopy(json)
+        # Property specs use the sentinel's identity to omit unspecified fields.
+        self._json = deepcopy(json, {id(Unspecified): Unspecified})
 
         self._validate_layer(self._json)
         if 'contrast' in self._json:
@@ -243,8 +246,22 @@ class Theme:
 
     @property
     def json(self) -> dict[str, Any]:
-        """The theme definition carried with a serialized document."""
+        """The theme definition with any Python property values intact."""
         return self._json
+
+    def to_json(self) -> dict[str, Any]:
+        """Encode a theme definition for transport, including Python property specs."""
+        # The browser decodes the theme before loading the document model graph.
+        serializer = Serializer(deferred=False, models_with_ids=set())
+
+        def encode(value: Any) -> Any:
+            if isinstance(value, dict) and all(isinstance(key, str) for key in value):
+                return {key: encode(item) for key, item in value.items()}
+            if isinstance(value, (list, tuple)):
+                return [encode(item) for item in value]
+            return serializer.encode(value)
+
+        return encode(self._json)
 
     @property
     def canonical_scheme(self) -> str:

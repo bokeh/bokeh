@@ -866,8 +866,8 @@ class ThemeChangedEvent(DocumentPatchedEvent, kind="ThemeChanged"):
         self.theme = event.theme
         return True
 
-    def to_serializable(self, _serializer: Serializer) -> ThemeChanged:
-        return ThemeChanged(kind=self.kind, theme=self.theme.json)
+    def to_serializable(self, serializer: Serializer) -> ThemeChanged:
+        return ThemeChanged(kind=self.kind, theme=self.theme.to_json())
 
     @classmethod
     def _handle_json(cls, doc: Document, setter: Setter | None, event_data: dict[str, Any]) -> None:
