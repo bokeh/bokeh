@@ -454,7 +454,7 @@ For Tooltip, Menus and other variables Bokeh has:
    * - ``--bokeh-divider``
      - ``1px #D7D7D8 solid``
      - Sets a custom style for borders used as dividers. Uses ``--bokeh-divider-color``
-       (via ``--bokeh-divider-color``) as default color value.
+       (via ``--divider-color``) as default color value.
    * - ``--bokeh-divider-width``
      - ``1px``
      - Sets a custom width for dividers.
@@ -501,5 +501,5 @@ Element using CSS variable available for ``border-color`` property in their cust
 
 .. note::
 
-    Always set ``--bokeh-*`` variables on an ancestor ``:host``, and override the plain variable when targeting
-    an element inside a component.
+    - Always set ``--bokeh-*`` variables on an ancestor ``:host``, and override the plain variable when targeting
+      an element inside a component.
