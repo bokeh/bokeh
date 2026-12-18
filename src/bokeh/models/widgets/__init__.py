@@ -31,6 +31,7 @@ from . import (
     pickers,
     sliders,
     tables,
+    virtual_table,
     widget,
 )
 from .buttons import *
@@ -42,6 +43,7 @@ from .markups import *
 from .pickers import *
 from .sliders import *
 from .tables import *
+from .virtual_table import *
 from .widget import *
 
 #-----------------------------------------------------------------------------
@@ -62,6 +64,7 @@ __all__ = (
     *_all(pickers),
     *_all(sliders),
     *_all(tables),
+    *_all(virtual_table),
     *_all(widget),
 )
 
