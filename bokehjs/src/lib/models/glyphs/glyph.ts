@@ -14,7 +14,7 @@ import type {Anchor, WindowAxis} from "core/enums"
 import type {ViewStorage, ChildView} from "core/build_views"
 import {build_views, remove_views} from "core/build_views"
 import {logger} from "core/logging"
-import type {Arrayable, Rect, FloatArray} from "core/types"
+import type {Arrayable, Color, Dict, Rect, FloatArray} from "core/types"
 import {ScreenArray, Indices} from "core/types"
 import {isArrayable, isString} from "core/util/types"
 import {RaggedArray} from "core/util/ragged_array"
@@ -31,7 +31,11 @@ import {Selection} from "../selections/selection"
 import type {GlyphRendererView} from "../renderers/glyph_renderer"
 import type {IndexedDataSource} from "../sources/indexed_data_source"
 import {PathPlacement} from "../graphics/path_placement"
+import * as k from "core/kinds"
 import {Float, List, NonNegative, Ref} from "core/kinds"
+import {dict} from "core/util/object"
+import {isValue} from "core/vectorization"
+import {color2rgba, encode_rgba} from "core/util/color"
 import type {BaseGLGlyph, BaseGLGlyphConstructor} from "./webgl/base"
 
 const {abs, ceil, max} = Math
@@ -45,6 +49,7 @@ export interface GlyphView extends Glyph.Data {}
 export abstract class GlyphView extends DOMComponentView {
   declare model: Glyph
   visuals: Glyph.Visuals
+  host_theme_color: string | null = null
 
   declare readonly parent: GlyphRendererView
 
@@ -494,7 +499,14 @@ export abstract class GlyphView extends DOMComponentView {
       if (base_glyph != null && this._can_inherit_from(prop, base_glyph)) {
         this._inherit_from(prop.attr, base_glyph)
       } else {
-        const uniform = prop.uniform(source, indices).select(indices)
+        const value = prop.get_value()
+        const themed = this.host_theme_color != null && !prop.dirty && (prop.attr == "line_color" || prop.attr == "fill_color") &&
+          isValue(value) && value.value != null && value.transform == null
+        const uniform = themed && prop instanceof p.ColorSpec
+          ? new uniforms.UniformScalar(encode_rgba(color2rgba(this.host_theme_color)), indices.count)
+          : themed && prop instanceof p.ColorScalar
+            ? new uniforms.UniformScalar(this.host_theme_color, indices.count)
+            : prop.uniform(source, indices).select(indices)
         this._define_attr(prop.attr, uniform)
       }
     }
@@ -706,7 +718,10 @@ export abstract class GlyphView extends DOMComponentView {
 export namespace Glyph {
   export type Attrs = p.AttrsOf<Props>
 
-  export type Props = Model.Props
+  export type Props = Model.Props & {
+    generated_colors: p.Property<Dict<Color>>
+    series_index: p.Property<number | null>
+  }
 
   export type Visuals = visuals.Visuals
 
@@ -719,6 +734,17 @@ export interface Glyph extends Glyph.Attrs {}
 export abstract class Glyph extends Model {
   declare properties: Glyph.Props
   declare __view_type__: GlyphView
+
+  static {
+    this.define<Glyph.Props>({
+      generated_colors: [k.Dict(k.Color), {}],
+      series_index: [k.Nullable(k.Int), null],
+    })
+  }
+
+  override instance_default(attr: string): unknown {
+    return this.properties.generated_colors.initialized ? dict(this.generated_colors).get(attr) ?? p.unset : p.unset
+  }
 
   /** Geometry requirement for this glyph type, independent of its property values. */
   coordinate_error(mapping: PlotMapping): string | null {

@@ -6,11 +6,11 @@
   align-items: center;
   .no-user-select();
   pointer-events: all;
-  background-color: var(--background-color);
+  background-color: var(--bokeh-toolbar-background-color, var(--background-color));
 }
 
 :host(.bk-inner) {
-  background-color: var(--background-color);
+  background-color: var(--bokeh-toolbar-background-color, var(--background-color));
   opacity: 0.8;
 }
 

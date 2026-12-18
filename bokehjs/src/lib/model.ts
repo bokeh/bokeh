@@ -51,6 +51,7 @@ export namespace Model {
     user_data: p.Property<DataModel | null>
     tags: p.Property<unknown[]>
     name: p.Property<string | null>
+    theme_role: p.Property<string | null>
     syncable: p.Property<boolean>
   } & Internal
 
@@ -99,6 +100,7 @@ export abstract class Model extends HasProps {
       user_data:                      [ Nullable(LazyRef(() => DataModel)), null ],
       tags:                           [ List(Unknown), [] ],
       name:                           [ Nullable(Str), null ],
+      theme_role:                     [ Nullable(Str), null ],
       _js_property_callbacks:         [ Dict(List(Any /*TODO*/)), {} ],
       _js_property_callback_policies: [ JSCallbackPolicies, {} ],
       _js_event_callbacks:            [ Dict(List(Any /*TODO*/)), {} ],
