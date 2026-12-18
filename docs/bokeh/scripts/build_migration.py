@@ -49,7 +49,7 @@ def import_tagged_recipes(source: Path, published: set[Version], *, repo: Path =
                   relative.suffix != ".rst" or not TOPIC.fullmatch(relative.stem)):
                 continue
             target = destination / relative
-            if target.exists():
+            if target.exists() or target.with_name(target.name + ".removed").is_file():
                 continue
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(check_output(["git", "show", f"{ref}:{name}"], cwd=repo))
@@ -83,8 +83,15 @@ def main() -> int:
             import_tagged_recipes(staged_sources, published)
             source = staged_sources
         assemble_migration(source, staging / "pages", published=published)
-        return sphinx_main(["-W", "-b", "dirhtml", "-c", str(DOCS / "migration-source"),
-                            "-d", str(staging / ".doctrees"), str(staging / "pages"), str(args.output)])
+        status = sphinx_main(["-W", "-b", "dirhtml", "-c", str(DOCS / "migration-source"),
+                              "-d", str(staging / ".doctrees"), str(staging / "pages"), str(args.output)])
+        if status == 0:
+            for page in args.output.glob("[0-9]*.[0-9]*/index.html"):
+                if not (staging / "pages" / page.parent.name / "index.rst").exists():
+                    page.unlink()
+                    rst = args.output / "_sources" / page.parent.name / "index.rst.txt"
+                    rst.unlink(missing_ok=True)
+        return status
 
 
 if __name__ == "__main__":

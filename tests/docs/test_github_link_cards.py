@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from subprocess import CompletedProcess
+from typing import Any
 
 import pytest
 
@@ -14,13 +15,13 @@ from docs.bokeh.scripts import refresh_github_link_cards as cards
     (["Task", "Bug", "Feature"], "FEAT"),
 ])
 def test_mixed_closing_issue_types(types: list[str], expected: str) -> None:
-    node = {"closingIssuesReferences": {"nodes": [{"issueType": {"name": kind}} for kind in types]}}
+    node: dict[str, Any] = {"closingIssuesReferences": {"nodes": [{"issueType": {"name": kind}} for kind in types]}}
     assert cards.github_category(node) == expected
 
 
 def test_legacy_issue_labels_and_pr_labels() -> None:
     issue = {"labels": {"nodes": [{"name": "Type: Feature"}]}}
-    node = {"closingIssuesReferences": {"nodes": [issue]}}
+    node: dict[str, Any] = {"closingIssuesReferences": {"nodes": [issue]}}
     assert cards.github_category(node) == "FEAT"
     node["labels"] = {"nodes": [{"name": "type: task"}]}
     assert cards.github_category(node) == "TASK"
@@ -28,7 +29,7 @@ def test_legacy_issue_labels_and_pr_labels() -> None:
 
 def test_referenced_issues_use_types_and_deduplicate(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = []
-    def run(args, **kwargs):
+    def run(args: list[str], **kwargs: Any) -> Any:
         calls.append(args[-1])
         return CompletedProcess(args, 0, json.dumps({"data": {"repository": {
             "n16016": {"issueType": {"name": "Task"}},
@@ -45,7 +46,7 @@ def test_referenced_issues_use_types_and_deduplicate(monkeypatch: pytest.MonkeyP
 @pytest.mark.parametrize("location", ["direct", "closing", "referenced"])
 def test_native_task_type_beats_legacy_feature_labels(location: str) -> None:
     native = {"issueType": {"name": "Task"}, "labels": {"nodes": [{"name": "type: feature"}]}}
-    node = {"labels": {"nodes": [{"name": "type: feature"}]}}
+    node: dict[str, Any] = {"labels": {"nodes": [{"name": "type: feature"}]}}
     referenced = []
     if location == "direct":
         node.update(native)
@@ -64,7 +65,7 @@ def test_native_task_type_beats_legacy_feature_labels(location: str) -> None:
 def test_native_type_priority_spans_closing_and_referenced_issues(
     closing: str, referenced: str, expected: str,
 ) -> None:
-    node = {
+    node: dict[str, Any] = {
         "labels": {"nodes": [{"name": "type: feature"}]},
         "closingIssuesReferences": {"nodes": [{"issueType": {"name": closing}}]},
     }

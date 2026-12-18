@@ -106,6 +106,10 @@ def git(repo: Path, *args: str, input: str | None = None) -> str:
 def commit_fragments(repo: Path, head: str, version: str, number: int, notes: dict[str, str]) -> str:
     """ Create a commit using Git objects, without checking out PR code. """
     prefix = RELEASES / version
+    for kind in notes:
+        marker = prefix / f"{number}-{kind}.rst.removed"
+        if git(repo, "ls-tree", head, "--", marker.as_posix()):
+            raise ValueError(f"Remove {marker} before restoring this intentionally removed fragment")
     with TemporaryDirectory(prefix="bokeh-notes-") as directory:
         staging = Path(directory)
         # Stage existing recipes as ordinary files so the shared validator can resolve links.
@@ -225,12 +229,11 @@ def main() -> None:
                 "GIT_TERMINAL_PROMPT": "0",
             })
             for attempt in range(3):
-                git(repo, "fetch", "--no-tags", remote, branch)
+                git(repo, "fetch", "--depth=1", "--no-tags", remote, branch)
                 head = git(repo, "rev-parse", "FETCH_HEAD")
                 commit = commit_fragments(repo, head, version, number, notes)
                 if commit == head:
-                    message = "The supplied release notes already match the PR files."
-                    break
+                    return
                 try:
                     git(repo, "push", remote, f"{commit}:{branch}")
                 except CalledProcessError:

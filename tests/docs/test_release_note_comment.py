@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -136,7 +137,7 @@ def test_infer_version_reads_the_base_commit(
     monkeypatch: pytest.MonkeyPatch, version: str, expected: str,
 ) -> None:
     calls = []
-    def github(endpoint: str):
+    def github(endpoint: str) -> Any:
         calls.append(endpoint)
         return {"content": base64.b64encode(json.dumps({"version": version}).encode()).decode()}
     monkeypatch.setattr(notes, "github", github)
@@ -228,7 +229,7 @@ def test_command_requires_author_or_maintainer(tmp_path: Path, monkeypatch: pyte
     monkeypatch.setenv("GITHUB_EVENT_PATH", str(event))
     monkeypatch.setenv("GITHUB_REPOSITORY", "bokeh/bokeh")
     calls = []
-    def github(endpoint: str, **kwargs):
+    def github(endpoint: str, **kwargs: Any) -> Any:
         calls.append(endpoint)
         return {
             "repos/bokeh/bokeh/issues/comments/9": {"body": "/release-notes 4.0.0\n", "user": {"login": "stranger"}},
@@ -281,7 +282,7 @@ def test_main_retries_a_concurrent_branch_update(
             "content": base64.b64encode(b'{"version": "4.0.0-dev.11"}').decode(),
         },
     }
-    def github(endpoint: str, *, message: str | None = None):
+    def github(endpoint: str, *, message: str | None = None) -> Any:
         if message is not None:
             replies.append(message)
             return {}
@@ -294,7 +295,8 @@ def test_main_retries_a_concurrent_branch_update(
         nonlocal pushes
         assert not any(arg.startswith("--force") for arg in args)
         if args[0] == "fetch":
-            args = ("fetch", "--no-tags", str(repository), args[-1])
+            assert "--depth=1" in args
+            args = ("fetch", "--depth=1", "--no-tags", str(repository), args[-1])
         if args[0] == "push":
             pushes += 1
             if pushes == 1:
@@ -313,6 +315,9 @@ def test_main_retries_a_concurrent_branch_update(
     assert original_git(repository, "show", "topic:docs/bokeh/source/docs/releases/4.0.0/123-news.rst") == "* Replacement news."
     assert original_git(repository, "show", "-s", "--format=%an", "topic") == "service"
     assert len(replies) == 1 and "Updated release notes" in replies[0]
+    notes.main()
+    assert pushes == 2
+    assert len(replies) == 1
 
 
 def test_maintainer_command_requires_fork_edits(
@@ -332,7 +337,7 @@ def test_maintainer_command_requires_fork_edits(
         },
         "repos/bokeh/bokeh/collaborators/maintainer/permission": {"permission": "maintain"},
     }
-    def github(endpoint: str, *, message: str | None = None):
+    def github(endpoint: str, *, message: str | None = None) -> Any:
         if message is not None:
             replies.append(message)
             return {}
@@ -345,14 +350,14 @@ def test_maintainer_command_requires_fork_edits(
 
 @pytest.mark.parametrize("changes", [{"title": {"from": "Old title"}}, {}])
 def test_description_command_skips_edits_without_body_changes(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, changes: dict,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, changes: dict[str, Any],
 ) -> None:
     event = tmp_path / "event.json"
     event.write_text(json.dumps({"pull_request": {"number": 123}, "action": "edited", "changes": changes}))
     monkeypatch.setenv("GH_TOKEN", "test-token")
     monkeypatch.setenv("GITHUB_EVENT_PATH", str(event))
     monkeypatch.setenv("GITHUB_REPOSITORY", "bokeh/bokeh")
-    def github(endpoint: str, **kwargs):
+    def github(endpoint: str, **kwargs: Any) -> Any:
         pytest.fail("Unrelated edits must not run the description command")
     monkeypatch.setattr(notes, "github", github)
     notes.main()
@@ -369,8 +374,10 @@ def test_hidden_description_command_ignores_surrounding_markdown(ending: str) ->
 
 def test_unclosed_html_comment_does_not_silently_ignore_trailing_content() -> None:
     body = "<!--\n/release-notes\nNews\n```rst\n* Changed behavior.\n```\nUnrelated content."
+    command = notes.description_command(body)
+    assert command is not None
     with pytest.raises(ValueError, match="Use News or Migration"):
-        notes.parse_comment(notes.description_command(body))
+        notes.parse_comment(command)
 
 
 @pytest.mark.parametrize("source_repository", ["bokeh/bokeh", "someone-else/bokeh"])
@@ -384,7 +391,7 @@ def test_pr_author_cannot_write_branches_they_do_not_own(
     monkeypatch.setenv("GITHUB_REPOSITORY", "bokeh/bokeh")
     calls = []
 
-    def github(endpoint: str, **kwargs):
+    def github(endpoint: str, **kwargs: Any) -> Any:
         calls.append(endpoint)
         return {
             "repos/bokeh/bokeh/issues/comments/9": {
@@ -410,3 +417,14 @@ def test_description_ignores_commands_inside_markdown_examples(fence: str) -> No
     # Use a longer outer fence when showing a nested code fence in Markdown.
     if fence == '~~~~':
         assert notes.description_command(example + "\n<!--\n" + real + "\n-->") == real
+
+
+def test_command_does_not_restore_intentionally_removed_fragment(repo: tuple[Path, str]) -> None:
+    repository, head = repo
+    marker = 'docs/bokeh/source/docs/releases/4.0.0/123-news.rst.removed'
+    oid = notes.git(repository, 'hash-object', '-w', '--stdin', input='Retired.\n')
+    notes.git(repository, 'update-index', '--add', '--cacheinfo', f'100644,{oid},{marker}')
+    tree = notes.git(repository, 'write-tree')
+    commit = notes.git(repository, 'commit-tree', tree, '-p', head, input='Retire fragment\n')
+    with pytest.raises(ValueError, match='intentionally removed'):
+        notes.commit_fragments(repository, commit, '4.0.0', 123, {'news': '* Restored.\n'})

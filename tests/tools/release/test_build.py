@@ -684,12 +684,14 @@ def test_carry_forward_release_files(
     correction = root / "3.10.2/12346-news.rst"
     correction.parent.mkdir(parents=True)
     correction.write_text("* Corrected locally.\n")
+    removed = root / "3.10.2/12347-news.rst"
+    removed.with_name(removed.name + ".removed").write_text("Retired incorrect note.\n")
     recipe = root / "3.10.2/migration-topics/extensions.rst"
     system = RecordingSystem(outputs={
         "git tag": "4.1.0\n4.0.0\n4.0.0rc1\n3.10.2\n3.9.0\n2.4.0\n",
         f"git ls-tree -r --name-only -z 3.10.2 -- {manifest}": f"{manifest}\0",
         f"git show 3.10.2:{manifest}": '{"published": "hash"}\n',
-        f"git ls-tree -r --name-only -z 3.10.2 -- {root}/3.10.2": f"{news}\0{recipe}\0{correction}\0",
+        f"git ls-tree -r --name-only -z 3.10.2 -- {root}/3.10.2": f"{news}\0{recipe}\0{correction}\0{removed}\0{correction}.removed\0",
         f"git show 3.10.2:{news}": "* New entry.\n",
         f"git show 3.10.2:{recipe}": "Update extensions\n~~~~~~~~~~~~~~~~~\n\nRebuild them.\n",
     })
@@ -704,6 +706,7 @@ def test_carry_forward_release_files(
     assert existing.read_text() == '{"existing": "hash"}\n'
     assert corrected.read_text() == "A correction made on this branch.\n"
     assert correction.read_text() == "* Corrected locally.\n"
+    assert not removed.exists()
     assert not any(" 4." in command or command == f"git show 3.10.2:{correction}" for command in system.commands)
 
 
