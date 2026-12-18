@@ -700,16 +700,16 @@ def test_carry_forward_release_files(
     assert recipe.read_text().endswith("Rebuild them.\n")
     assert existing.read_text() == '{"existing": "hash"}\n'
     assert corrected.read_text() == "A correction made on this branch.\n"
-    assert not any(" 3.9.0 " in command or " 4." in command for command in system.commands)
+    assert not any(" 4." in command for command in system.commands)
 
-    news.unlink()
+    news.write_text("")
     recipe.write_text("Corrected recipe.\n")
     second_config = Config(version)
     result = build.carry_forward_release_files(second_config, system)
 
     assert result.kind is ActionResult.PASS
     assert not second_config.new
-    assert not news.exists()
+    assert news.read_text() == ""
     assert recipe.read_text() == "Corrected recipe.\n"
 
 

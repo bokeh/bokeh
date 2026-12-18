@@ -73,7 +73,8 @@ class Release:
 
     def recipes(self) -> list[tuple[str, Path]]:
         topics = sorted((self.source / "migration-topics").glob("*.rst"))
-        return self.fragments("migration") + [(path.stem, path) for path in topics]
+        entries = self.fragments("migration") + [(path.stem, path) for path in topics]
+        return [(key, path) for key, path in entries if _read(path)]
 
 
 def releases(source: Path) -> list[Release]:
@@ -140,7 +141,20 @@ def published_versions(*, strict: bool = False, source: Path | None = None) -> s
 
 
 def _read(path: Path) -> str:
-    return path.read_text(encoding="utf-8").strip() if path.is_file() else ""
+    """ Read RST, treating comment-only files as withdrawn entries. """
+    text = path.read_text(encoding="utf-8").strip() if path.is_file() else ""
+    comment = False
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        marker = re.fullmatch(r"\.\.(?:[ \t]+(.*))?", line)
+        if marker is not None and not re.match(
+            r"(?:\S+::(?:\s|$)|_[^\n]*:|\|[^|]+\|(?:\s|$)|\[[^]]+\](?:\s|$))", marker[1] or "",
+        ):
+            comment = True
+        elif not (comment and line[0].isspace()):
+            return text
+    return ""
 
 
 def _write(root: Path, name: str, *blocks: str, suffix: str = ".rst") -> None:
@@ -172,7 +186,7 @@ def assemble_migration(source: Path, output: Path, *,
     if published is not None:
         items = [item for item in items if item.version in published]
     inventory = migration_inventory(items)
-    groups = _group([item for item in items if item.recipes() or (item.source / "upgrade.rst").is_file()])
+    groups = _group([item for item in items if item.recipes() or _read(item.source / "upgrade.rst")])
     entries = [f"{series}/index" for series in groups]
     index_groups: dict[int, list[str]] = {}
     for series in sorted(groups, key=Version):
@@ -245,6 +259,8 @@ def migration_references(recipe: str, key: str) -> tuple[str, dict[str, str]]:
 
 def read_migration_fragment(path: Path) -> str:
     recipe = _read(path)
+    if not recipe:
+        return ""
     lines = recipe.splitlines()
     if len(lines) < 2 or not re.fullmatch(r"~+", lines[1]):
         raise ValueError(f"Expected a recipe title underlined with '~': {path}")
@@ -253,6 +269,8 @@ def read_migration_fragment(path: Path) -> str:
 
 def read_news_fragment(path: Path) -> tuple[str, str | None]:
     bullet = _read(path)
+    if not bullet:
+        return "", None
     target = None
     if bullet.startswith(".. migration:"):
         comment, separator, bullet = bullet.partition("\n\n")
@@ -277,6 +295,8 @@ def _news_body(item: Release, inventory: dict[str, str], sri_links: dict[str, st
     bullets = []
     for key, path in fragments:
         bullet, target = read_news_fragment(path)
+        if not bullet:
+            continue
         # Older tags can still contain the former inline category marker.
         legacy = NEWS_TYPE.match(bullet)
         if legacy:
@@ -332,7 +352,7 @@ def assemble_news(source: Path, output: Path, version: Version, *,
                    ((migration_preview or final_release) and item.version.release == version.release)]
     inventory = migration_inventory(guide_items)
     guide_series = {
-        item.series for item in guide_items if item.recipes() or (item.source / "upgrade.rst").is_file()
+        item.series for item in guide_items if item.recipes() or _read(item.source / "upgrade.rst")
     }
     majors: dict[int, list[Release]] = {}
     for item in items:
