@@ -270,6 +270,7 @@ pre-commit run reject-static-docs-links --all-files\
 """
 
 [feature.docs-deps.dependencies]
+setuptools = "*"
 cartopy = "*"
 colorama = "*"
 colorcet = "*"

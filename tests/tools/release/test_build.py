@@ -321,8 +321,8 @@ def test_update_and_verify_jupyter_release_frontend(tmp_path: Path, monkeypatch:
     assert lock["version"] == "4.0.0-rc.2"
     assert lock["packages"][""]["version"] == "4.0.0-rc.2"
     assert config.modified == {
-        "jupyter/package.json",
-        "jupyter/package-lock.json",
+        str(Path("jupyter/package.json")),
+        str(Path("jupyter/package-lock.json")),
     }
     assert build.verify_jupyter_build(config, RecordingSystem()).kind is ActionResult.PASS
 
@@ -401,7 +401,7 @@ def test_update_switcher_json_writes_latest_and_dev_entries(tmp_path: Path, monk
         "url": "https://docs.bokeh.org/en/dev-4.1/",
         "version": "dev-4.1",
     }
-    assert config.modified == {"docs/bokeh/switcher.json"}
+    assert config.modified == {str(Path("docs/bokeh/switcher.json"))}
 
 
 def test_update_switcher_json_refreshes_dev_name_within_release_level(
@@ -684,11 +684,11 @@ def test_carry_forward_release_files(
     recipe = root / "3.10.2/migration-topics/extensions.rst"
     system = RecordingSystem(outputs={
         "git tag": "4.1.0\n4.0.0\n4.0.0rc1\n3.10.2\n3.9.0\n2.4.0\n",
-        f"git ls-tree -r --name-only -z 3.10.2 -- {manifest}": f"{manifest}\0",
-        f"git show 3.10.2:{manifest}": '{"published": "hash"}\n',
-        f"git ls-tree -r --name-only -z 3.10.2 -- {root}/3.10.2": f"{news}\0{recipe}\0",
-        f"git show 3.10.2:{news}": "* New entry.\n",
-        f"git show 3.10.2:{recipe}": "Update extensions\n~~~~~~~~~~~~~~~~~\n\nRebuild them.\n",
+        f"git ls-tree -r --name-only -z 3.10.2 -- {manifest.as_posix()}": f"{manifest.as_posix()}\0",
+        f"git show 3.10.2:{manifest.as_posix()}": '{"published": "hash"}\n',
+        f"git ls-tree -r --name-only -z 3.10.2 -- {root.as_posix()}/3.10.2": f"{news.as_posix()}\0{recipe.as_posix()}\0",
+        f"git show 3.10.2:{news.as_posix()}": "* New entry.\n",
+        f"git show 3.10.2:{recipe.as_posix()}": "Update extensions\n~~~~~~~~~~~~~~~~~\n\nRebuild them.\n",
     })
 
     result = build.carry_forward_release_files(config, system)
@@ -719,5 +719,5 @@ def test_update_github_link_cards(config: Config) -> None:
     result = build.update_github_link_cards(config, system)
 
     assert result.kind is ActionResult.PASS
-    assert system.commands == [f"python {build.DOCS_PATH}/scripts/refresh_github_link_cards.py"]
-    assert config.modified == {"docs/bokeh/source/_static/github-link-cards.json"}
+    assert system.commands == ["python -m docs.bokeh.scripts.refresh_github_link_cards"]
+    assert config.modified == {str(Path("docs/bokeh/source/_static/github-link-cards.json"))}

@@ -437,7 +437,7 @@ def carry_forward_release_files(config: Config, system: System) -> ActionReturn:
 
 def update_github_link_cards(config: Config, system: System) -> ActionReturn:
     try:
-        system.run(f"python {quote(str(DOCS_PATH / 'scripts' / 'refresh_github_link_cards.py'))}")
+        system.run("python -m docs.bokeh.scripts.refresh_github_link_cards")
         config.add_modified(str((DOCS_PATH / "source" / "_static" / "github-link-cards.json").relative_to(REPO_PATH)))
         return PASSED("Updated release-note GitHub metadata")
     except RuntimeError as error:

@@ -56,7 +56,13 @@ def main() -> int:
         ["git", "diff", "--find-renames", "--diff-filter=AR", "--name-status", "-z", args.base, "HEAD"],
         cwd=ROOT, text=True,
     )
-    errors = check_numbers(changes, args.pr)
+    # Bootstrap the historical import only when the base predates this checker.
+    # Once installed, every later PR must use its own number for new fragments.
+    established = subprocess.run(
+        ["git", "cat-file", "-e", f"{args.base}:docs/bokeh/scripts/check_release_fragments.py"],
+        cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False,
+    ).returncode == 0
+    errors = check_numbers(changes, args.pr) if established else []
     items = releases(ROOT / SOURCE)
     for item in items:
         for _, path in item.fragments("news"):
@@ -64,8 +70,8 @@ def main() -> int:
                 read_news_fragment(path)
             except ValueError as error:
                 errors.append(str(error))
-    for error in errors:
-        print(error)
+    for diagnostic in errors:
+        print(diagnostic)
     return int(bool(errors))
 
 
