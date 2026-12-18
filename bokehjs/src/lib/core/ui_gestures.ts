@@ -296,20 +296,18 @@ export class UIGestures {
     this.on_press(pointer.init)
   }
 
+  protected _can_hover(event: PointerEvent): boolean {
+    return this._is_event_target(event) && event.isPrimary && event.pointerType != "touch"
+  }
+
   protected _pointer_over(event: PointerEvent): void {
-    if (!this._is_event_target(event)) {
-      return
-    }
-    if (event.isPrimary) {
+    if (this._can_hover(event)) {
       this.on_enter(event)
     }
   }
 
   protected _pointer_out(event: PointerEvent): void {
-    if (!this._is_event_target(event)) {
-      return
-    }
-    if (event.isPrimary) {
+    if (this._can_hover(event)) {
       this.on_leave(event)
     }
   }
