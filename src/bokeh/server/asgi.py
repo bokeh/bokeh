@@ -16,7 +16,9 @@ import html
 import json
 import logging
 import mimetypes
+import re
 import zlib
+from email.utils import format_datetime, parsedate_to_datetime
 from http.cookies import SimpleCookie
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -41,7 +43,7 @@ from ..util.token import (
     get_session_id,
     get_token_payload,
 )
-from ._static import is_bokeh_js_path
+from ._static import is_bokeh_js_path, static_file_info
 from .auth import AuthPolicy
 from .core import BokehServerCore, SessionError
 from .request import Cookie, Headers, ServerRequest
@@ -65,6 +67,23 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 __all__ = ("BokehASGI",)
+
+_STATIC_MAX_AGE = 86400 * 365 * 10
+
+
+def _not_modified(request: ServerRequest, etag: str, modified: dt.datetime) -> bool:
+    if tags := request.headers.get("If-None-Match"):
+        return tags.strip() == "*" or etag in re.findall(r'"[^"]*"', tags)
+
+    if since := request.headers.get("If-Modified-Since"):
+        try:
+            date = parsedate_to_datetime(since)
+        except (ValueError, OverflowError):
+            return False
+        if date.tzinfo is None:
+            date = date.replace(tzinfo=dt.UTC)
+        return modified <= date
+    return False
 
 
 class _ASGIWebSocketTransport:
@@ -247,15 +266,13 @@ class BokehASGI:
 
         relative = route.removeprefix("/static/")
         if relative.startswith("extensions/"):
-            await self._serve_extension_static(send, relative.removeprefix("extensions/"), head=method == "HEAD")
+            await self._serve_extension_static(send, relative.removeprefix("extensions/"), request)
         elif self._is_bokeh_static(relative):
-            await self._serve_static(send, Path(settings.bokehjs_path()), relative, head=method == "HEAD")
+            await self._serve_static(send, Path(settings.bokehjs_path()), relative, request)
         else:
             root_context = self._core.applications.get("/")
             root = root_context.application.static_path if root_context is not None else None
-            await self._serve_static(
-                send, root or Path(settings.bokehjs_path()), relative, head=method == "HEAD",
-            )
+            await self._serve_static(send, root or settings.bokehjs_path(), relative, request)
 
     async def _application_static(
         self,
@@ -270,11 +287,11 @@ class BokehASGI:
             return
         relative = suffix.removeprefix("/static/")
         if relative.startswith("extensions/"):
-            await self._serve_extension_static(send, relative.removeprefix("extensions/"), head=method == "HEAD")
+            await self._serve_extension_static(send, relative.removeprefix("extensions/"), request)
         elif self._is_bokeh_static(relative):
-            await self._serve_static(send, Path(settings.bokehjs_path()), relative, head=method == "HEAD")
+            await self._serve_static(send, Path(settings.bokehjs_path()), relative, request)
         else:
-            await self._serve_static(send, context.application.static_path, relative, head=method == "HEAD")
+            await self._serve_static(send, context.application.static_path, relative, request)
 
     async def _document(self, context: ApplicationContext, request: ServerRequest, send: Send) -> None:
         method = request.method.upper()
@@ -413,7 +430,8 @@ class BokehASGI:
         body = f"<!doctype html><title>Bokeh applications</title><h1>Bokeh applications</h1><ul>{items}</ul>".encode()
         await self._response(send, 200, body, "text/html; charset=UTF-8", head=head)
 
-    async def _serve_static(self, send: Send, root: str | Path | None, relative: str, *, head: bool) -> None:
+    async def _serve_static(self, send: Send, root: str | Path | None, relative: str, request: ServerRequest) -> None:
+        head = request.method.upper() == "HEAD"
         if root is None or not relative:
             await self._response(send, 404, b"Not found", "text/plain", head=head)
             return
@@ -423,8 +441,21 @@ class BokehASGI:
             await self._response(send, 404, b"Not found", "text/plain", head=head)
             return
         content_type = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
-        size = (await asyncio.to_thread(path.stat)).st_size
-        headers = [(b"content-type", content_type.encode()), (b"content-length", str(size).encode())]
+        info, version = await asyncio.to_thread(static_file_info, path)
+        etag = f'"{version}"'
+        modified = dt.datetime.fromtimestamp(int(info.st_mtime), dt.UTC)
+        headers = [(b"etag", etag.encode()), (b"last-modified", format_datetime(modified, usegmt=True).encode())]
+        if "v" in request.arguments:
+            expires = dt.datetime.now(dt.UTC) + dt.timedelta(seconds=_STATIC_MAX_AGE)
+            headers.extend([
+                (b"cache-control", f"max-age={_STATIC_MAX_AGE}".encode()),
+                (b"expires", format_datetime(expires, usegmt=True).encode()),
+            ])
+        if _not_modified(request, etag, modified):
+            await self._response(send, 304, b"", content_type, extra_headers=headers)
+            return
+
+        headers.extend([(b"content-type", content_type.encode()), (b"content-length", str(info.st_size).encode())])
         await send({"type": "http.response.start", "status": 200, "headers": headers})
         if head:
             await send({"type": "http.response.body", "body": b""})
@@ -438,11 +469,9 @@ class BokehASGI:
             await asyncio.to_thread(stream.close)
         await send({"type": "http.response.body", "body": b""})
 
-    async def _serve_extension_static(self, send: Send, relative: str, *, head: bool) -> None:
+    async def _serve_extension_static(self, send: Send, relative: str, request: ServerRequest) -> None:
         name, separator, artifact = relative.partition("/")
-        await self._serve_static(
-            send, extension_dirs.get(name), artifact if separator else "", head=head,
-        )
+        await self._serve_static(send, extension_dirs.get(name), artifact if separator else "", request)
 
     @staticmethod
     def _is_bokeh_static(relative: str) -> bool:

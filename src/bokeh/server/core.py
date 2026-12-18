@@ -47,6 +47,7 @@ from ._defaults import (
     DEFAULT_STATS_LOG_FREQ_MS,
     DEFAULT_UNUSED_LIFETIME_MS,
 )
+from ._static import append_version
 from .connection import ServerConnection
 from .contexts import ApplicationContext
 
@@ -458,7 +459,9 @@ class BokehServerCore(SessionConfig):
             if absolute_url is None or absolute_url is False:
                 absolute_url = "/"
             resource_path = root_path.rstrip("/") + self._prefix
-            return Resources.build(resources, root_url=urljoin(absolute_url, resource_path))
+            return Resources.build(
+                resources, root_url=urljoin(absolute_url, resource_path), path_versioner=append_version,
+            )
         return resources
 
     async def create_session(self, context: ApplicationContext, request: RequestLike) -> ServerSession:
