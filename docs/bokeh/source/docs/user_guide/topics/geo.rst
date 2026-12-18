@@ -63,6 +63,40 @@ Tile Source for Open Street Map Mapnik.
 
     <img src="https://c.tile.openstreetmap.org/14/2627/6331.png" />
 
+.. _ug_topics_geo_callbacks:
+
+Coordinates and distances in JavaScript
+---------------------------------------
+
+On a Web Mercator map, the axes can show degrees while the data and mouse
+coordinates are still in projected meters. Use ``Bokeh.geo`` in
+:class:`~bokeh.models.CustomJS` and :class:`~bokeh.models.CustomJSHover`
+to convert coordinates or measure distances. These functions are part of
+the core BokehJS bundle and work in standalone plots without imports.
+
+* ``Bokeh.geo.to_mercator(lon, lat)`` takes longitude and latitude in degrees
+  and returns ``[x, y]`` in Web Mercator meters (EPSG:3857).
+* ``Bokeh.geo.from_mercator(x, y)`` returns ``[lon, lat]`` in degrees.
+* ``Bokeh.geo.haversine(lon0, lat0, lon1, lat1)`` takes two positions in
+  degrees and returns the great-circle distance in meters.
+* ``Bokeh.geo.mercator_distance(x0, y0, x1, y1)`` takes two Web Mercator
+  positions and returns the great-circle distance in meters.
+
+Both distance functions approximate Earth as a sphere with the IUGG mean
+radius of 6,371,008.8 meters. Web Mercator stretches distances more as you
+move away from the equator. For example, at 60° north, one degree of longitude
+spans about 111 km on the projected map but only 56 km on the ground.
+
+If any coordinate is infinite or ``NaN``, the conversion functions return
+``[NaN, NaN]`` and the distance functions return ``NaN``.
+
+To measure a path, sum the ground distances between consecutive points.
+Drag a point below to update the total, or hover over it to see its
+longitude and latitude.
+
+.. bokeh-plot:: __REPO__/examples/topics/geo/mercator_distance.py
+    :source-position: below
+
 .. _ug_topics_geo_google_maps:
 
 Google Maps

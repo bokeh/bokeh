@@ -9,7 +9,7 @@
 '''
 from os import getenv
 
-import xyzservices.providers as xyz
+from xyzservices import providers
 
 from bokeh.models import CustomJSHover, HoverTool
 from bokeh.plotting import figure, show
@@ -20,8 +20,9 @@ p = figure(
     x_axis_type="mercator", y_axis_type="mercator",
 )
 
-tile_provider = xyz.CartoDB.Positron(
-    url=xyz.CartoDB.Positron.url + "?key=" + getenv("CARTO_API_KEY", "CARTO_API_KEY"),
+positron = providers["CartoDB"]["Positron"]
+tile_provider = positron(
+    url=positron["url"] + "?key=" + getenv("CARTO_API_KEY", "CARTO_API_KEY"),
 )
 p.add_tile(tile_provider)
 p.scatter(x=[0, 2000000, 4000000], y=[4000000, 2000000, 0], size=30)
@@ -42,13 +43,11 @@ formatter = CustomJSHover(code="""
         return `${dir} ${degrees}\\u00b0 ${minutes}\\u2032 ${seconds}\\u2033`
     }
 
-    const projections = Bokeh.require("core/util/projections")
     const {x, y} = special_vars
-    const coords = projections.wgs84_mercator.invert(x, y)
+    const [lon, lat] = Bokeh.geo.from_mercator(x, y)
 
     const [axis, type] = format.split("_")
-    const dim = axis == "lon" ? 0 : 1
-    const coord = coords[dim]
+    const coord = axis == "lon" ? lon : lat
 
     switch (type) {
         case "dd":  return decimal_degrees(coord)

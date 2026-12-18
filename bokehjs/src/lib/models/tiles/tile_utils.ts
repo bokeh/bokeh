@@ -1,12 +1,6 @@
-import {wgs84_mercator} from "core/util/projections"
+import {to_mercator as geographic_to_meters, from_mercator as meters_to_geographic} from "../../geo"
 
-export function geographic_to_meters(x_lon: number, y_lat: number): [number, number] {
-  return wgs84_mercator.compute(x_lon, y_lat)
-}
-
-export function meters_to_geographic(mx: number, my: number): [number, number] {
-  return wgs84_mercator.invert(mx, my)
-}
+export {geographic_to_meters, meters_to_geographic}
 
 export type Bounds = [number, number, number, number]
 
