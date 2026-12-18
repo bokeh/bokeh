@@ -1980,7 +1980,8 @@ class MeshDataSource(IndexedDataSource):
     ``cells`` contains a connectivity field whose rows index ``vertices``, plus
     optional cell attributes. The primary selectable and filterable record axis
     is the cell axis. By default the mesh and its ``cells`` source share the
-    same selection and selection policy.
+    same selection and selection policy. Cells may overlap. The source
+    validates vertex references without enforcing a particular topology.
 
     ``vertices`` and ``cells`` accept eager dataframes supported by Narwhals,
     with ``x_field``, ``y_field``, and ``connectivity_field`` identifying the
@@ -2016,6 +2017,7 @@ class MeshDataSource(IndexedDataSource):
 
     In JavaScript callbacks, use ``mesh.vertex_indices()`` to resolve cell
     connectivity to vertex rows, ``mesh.edges()`` to iterate over unique edges,
+    ``mesh.edge_cells(a, b)`` to find the cells sharing an edge,
     and ``mesh.edge_intersections()`` to find where a segment crosses them.
     See :ref:`ug_basic_data_mesh_queries` for a worked example.
     '''

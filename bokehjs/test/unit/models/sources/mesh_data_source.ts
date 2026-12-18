@@ -47,6 +47,38 @@ describe("MeshDataSource", () => {
     expect([...mesh.edges()]).to.be.equal([[0, 1], [1, 2], [2, 3], [3, 0], [1, 4], [4, 2]])
   })
 
+  describe("edge_cells", () => {
+    it("returns distinct cell rows for actual edges in either direction", () => {
+      const mesh = MeshDataSource.create({
+        vertices: [[0, 0], [1, 0], [1, 1], [0, 1], [2, 1]],
+        cells: [[0, 1, 2, 3], [2, 1, 4], [1, 2, 99], [1, 1, 2, 1]],
+        invalid_references: "omit",
+      })
+      expect(mesh.edge_cells(0, 2)).to.be.equal([])
+      expect(mesh.edge_cells(1, 1)).to.be.equal([])
+      expect(mesh.edge_cells(2, 99)).to.be.equal([])
+      expect(mesh.edge_cells(3, 0)).to.be.equal([0])
+      const cells = mesh.edge_cells(1, 2)
+      expect(cells).to.be.equal([0, 1, 3])
+      cells.pop()
+      expect(mesh.edge_cells(2, 1)).to.be.equal([0, 1, 3])
+      mesh.invalid_references = "error"
+      expect(() => mesh.edge_cells(1, 2)).to.throw(Error, "out of bounds")
+    })
+
+    it("tracks changes to IDs and cell connectivity", () => {
+      const vertices = ColumnDataSource.create({data: {id: [30, 10, 20], x: [0, 2, 1], y: [0, 0, 1]}})
+      const cells = ColumnDataSource.create({data: {vertices: [[10, 20], [20, 30]]}})
+      const mesh = MeshDataSource.create({vertices, cells, vertex_id_field: "id"})
+      expect(mesh.edge_cells(1, 2)).to.be.equal([0])
+      vertices.data = {...vertices.data, id: [10, 20, 30]}
+      expect(mesh.edge_cells(1, 2)).to.be.equal([1])
+      cells.patch({vertices: [[1, [10, 20]]]})
+      expect(mesh.edge_cells(1, 2)).to.be.equal([])
+      expect(mesh.edge_cells(0, 1)).to.be.equal([0, 1])
+    })
+  })
+
   describe("edge_intersections", () => {
     it("resolves IDs and orders unique crossings along the segment", () => {
       const mesh = MeshDataSource.create({
@@ -56,6 +88,7 @@ describe("MeshDataSource", () => {
       })
       const hits = mesh.edge_intersections(0.5, 4.625, 11.5, 7.375)
       expect(hits.map(({x}) => x)).to.be.similar([4, 6, 10])
+      expect(hits.map(({a, b}) => mesh.edge_cells(a, b))).to.be.equal([[0], [0, 1], [1]])
       expect(hits[1]).to.be.equal({a: 3, b: 0, x: 6, y: 6, t: 0.5, u: 0.25})
       expect(mesh.edge_intersections(11.5, 7.375, 0.5, 4.625).map(({x}) => x)).to.be.similar([10, 6, 4])
     })
@@ -303,6 +336,7 @@ describe("MeshDataSource", () => {
     source.data_changed.connect(() => changes++)
     expect(source.get("xs")).to.be.equal([[3, 1]])
     expect(source.vertex_indices(0)).to.be.equal([1, 0])
+    expect(source.edge_cells(0, 1)).to.be.equal([0])
     expect(source.edge_intersections(2, 0, 2, 6)).to.be.equal([{a: 1, b: 0, x: 2, y: 3, t: 0.5, u: 0.5}])
     expect(source.get_record(0).value).to.be.equal(7)
     vertices.records = [{id: "b", x: 30, y: 40}, {id: "a", x: 10, y: 20}]
@@ -311,6 +345,7 @@ describe("MeshDataSource", () => {
     expect(changes).to.be.equal(1)
     cells.records = [{vertices: ["a"], value: 9}]
     expect(source.get("xs")).to.be.equal([[10]])
+    expect(source.edge_cells(0, 1)).to.be.equal([])
     expect([...source.edges()]).to.be.equal([])
     expect(changes).to.be.equal(2)
     cells.records = [{vertices: ["a", "c"]}]

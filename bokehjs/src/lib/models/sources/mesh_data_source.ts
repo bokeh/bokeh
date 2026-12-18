@@ -44,6 +44,19 @@ export interface MeshDataSource extends MeshDataSource.Attrs {}
 const coordinate_fields = ["xs", "ys", "zs"] as const
 type CoordinateField = typeof coordinate_fields[number]
 
+function edge_key(a: number, b: number): string {
+  return a < b ? `${a},${b}` : `${b},${a}`
+}
+
+function* cell_edges(rows: number[]): IterableIterator<[number, number]> {
+  for (let i = 0, n = rows.length; i < n; i++) {
+    const a = rows[i], b = rows[(i + 1) % n]
+    if (a != b) {
+      yield [a, b]
+    }
+  }
+}
+
 function columns_source(columns: MeshDataSource.Columns): ColumnDataSource {
   const data: Data = {}
   for (const [field, values] of Object.entries(columns)) {
@@ -191,6 +204,7 @@ export class MeshDataSource extends IndexedDataSource {
   private _coordinates: Partial<Record<CoordinateField, unknown[][]>> = {}
   private _geometry: Arrayable | null = null
   private _resolved_indices: Arrayable | null = null
+  private _edge_cells: Map<string, number[]> | null = null
 
   static override create<T extends MeshDataSource>(
     this: HasPropsClass<T>, attrs?: MeshDataSource.Init,
@@ -277,6 +291,7 @@ export class MeshDataSource extends IndexedDataSource {
     this._coordinates = {}
     this._geometry = null
     this._resolved_indices = null
+    this._edge_cells = null
   }
 
   override get_index_field(name: string, target: IndexedDataSource): Arrayable | null {
@@ -362,18 +377,35 @@ export class MeshDataSource extends IndexedDataSource {
   *edges(): IterableIterator<[number, number]> {
     const seen = new Set<string>()
     for (const rows of this._connectivity()) {
-      for (let i = 0, n = rows.length; i < n; i++) {
-        const a = rows[i], b = rows[(i + 1) % n]
-        if (a == b) {
-          continue
-        }
-        const key = a < b ? `${a},${b}` : `${b},${a}`
+      for (const edge of cell_edges(rows)) {
+        const key = edge_key(...edge)
         if (!seen.has(key)) {
           seen.add(key)
-          yield [a, b]
+          yield edge
         }
       }
     }
+  }
+
+  /** Return the distinct cell rows sharing the undirected edge between vertex rows a and b. */
+  edge_cells(a: number, b: number): number[] {
+    if (this._edge_cells == null) {
+      const index = new Map<string, number[]>()
+      for (const [cell, rows] of this._connectivity().entries()) {
+        for (const edge of cell_edges(rows)) {
+          const key = edge_key(...edge)
+          const cells = index.get(key)
+          // A cell can traverse the same edge more than once.
+          if (cells == null) {
+            index.set(key, [cell])
+          } else if (cells.at(-1) != cell) {
+            cells.push(cell)
+          }
+        }
+      }
+      this._edge_cells = index
+    }
+    return this._edge_cells.get(edge_key(a, b))?.slice() ?? []
   }
 
   /**
