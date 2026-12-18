@@ -1,2 +1,2 @@
-* **BUG** Improved old-style extension support by allowing imports from
+* Improved old-style extension support by allowing imports from
   ``@bokehjs/...`` modules

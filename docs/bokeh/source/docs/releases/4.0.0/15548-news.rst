@@ -1,1 +1,1 @@
-* **BUG** Fixed property validation and warning suppression leaking between concurrent sessions.
+* Fixed property validation and warning suppression leaking between concurrent sessions.

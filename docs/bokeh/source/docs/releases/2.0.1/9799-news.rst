@@ -1,1 +1,1 @@
-* **FEAT** Bokeh server can now serve custom extension code
+* Bokeh server can now serve custom extension code

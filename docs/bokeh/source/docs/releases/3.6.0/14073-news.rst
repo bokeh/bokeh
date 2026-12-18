@@ -1,1 +1,1 @@
-* **BUG** Fixed a bug in handling of mouse wheel events in ``Spinner`` widget
+* Fixed a bug in handling of mouse wheel events in ``Spinner`` widget

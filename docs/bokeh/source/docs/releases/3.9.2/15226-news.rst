@@ -1,1 +1,1 @@
-* **TASK** Fail gracefully if ``Axis.fixed_location`` cannot be resolved
+* Fail gracefully if ``Axis.fixed_location`` cannot be resolved

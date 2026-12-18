@@ -1,1 +1,1 @@
-* **TASK** Removed ``DataCube`` and its supporting grouping and aggregation models.
+* Removed ``DataCube`` and its supporting grouping and aggregation models.

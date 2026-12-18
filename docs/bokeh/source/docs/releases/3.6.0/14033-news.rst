@@ -1,1 +1,1 @@
-* **FEAT** Added support for click-style pan tools
+* Added support for click-style pan tools

@@ -1,1 +1,1 @@
-* **FEAT** New `title` property for `Legend`
+* New `title` property for `Legend`

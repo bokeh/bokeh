@@ -1,1 +1,1 @@
-* **BUG** Fixed ``Patches`` hover tooltip triggering inside holes
+* Fixed ``Patches`` hover tooltip triggering inside holes

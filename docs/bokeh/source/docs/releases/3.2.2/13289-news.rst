@@ -1,1 +1,1 @@
-* **BUG** Missing construct_color_bar for ImageStack glyph
+* Missing construct_color_bar for ImageStack glyph

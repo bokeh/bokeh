@@ -1,1 +1,1 @@
-* **FEAT** Added support for auto-ranging based on the current visible viewport
+* Added support for auto-ranging based on the current visible viewport

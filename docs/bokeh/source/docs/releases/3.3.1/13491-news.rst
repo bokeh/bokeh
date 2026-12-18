@@ -1,1 +1,1 @@
-* **TASK** Replace Stamen* tiles with Stadia.Stamen*
+* Replace Stamen* tiles with Stadia.Stamen*

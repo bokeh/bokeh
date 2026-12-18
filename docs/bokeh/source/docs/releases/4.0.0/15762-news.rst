@@ -1,0 +1,2 @@
+* Removed deprecated Python and BokehJS APIs, including legacy embedding functions, Selenium export,
+  marker methods, and property aliases.

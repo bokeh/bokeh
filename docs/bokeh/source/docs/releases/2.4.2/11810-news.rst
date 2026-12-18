@@ -1,1 +1,1 @@
-* **TASK** Update docs for new issue forms
+* Update docs for new issue forms

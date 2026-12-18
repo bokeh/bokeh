@@ -1,1 +1,1 @@
-* **FEAT** Built-in support for stacked areas and lines
+* Built-in support for stacked areas and lines

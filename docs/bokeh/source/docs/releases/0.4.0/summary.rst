@@ -10,6 +10,5 @@ new pieces of work:
 
 * Enhanced datetime axis, with better performance and nicer ticking
 * Expanded testing, including TravisCI integrations and static image output using PhantomJS
-* RGBA and color mapped image plots now available from Python
 * Python 3 support!
 * Improved documentation for glyphs, with inline examples and JSFiddle integration

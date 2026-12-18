@@ -1,1 +1,1 @@
-* **BUG** Dropped support for Python 3.9 and modernized the codebase
+* Dropped support for Python 3.9 and modernized the codebase

@@ -1,1 +1,1 @@
-* **FEAT** Added support for "open in a new tab" mode to ``SaveTool``
+* Added support for "open in a new tab" mode to ``SaveTool``

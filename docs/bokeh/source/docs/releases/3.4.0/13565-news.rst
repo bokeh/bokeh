@@ -1,1 +1,1 @@
-* **TASK** Migrated bokehjs' bundles from ES2017 JavaScript standard to ES2020
+* Migrated bokehjs' bundles from ES2017 JavaScript standard to ES2020

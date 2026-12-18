@@ -1,1 +1,1 @@
-* **FEAT** Added support for ``legend_name`` argument to glyph APIs for easier legend management
+* Added support for ``legend_name`` argument to glyph APIs for easier legend management

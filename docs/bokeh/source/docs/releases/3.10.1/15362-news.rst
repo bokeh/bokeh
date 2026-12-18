@@ -1,1 +1,1 @@
-* **TASK** Correct type hints in ``bokeh.transform``
+* Correct type hints in ``bokeh.transform``

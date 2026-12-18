@@ -1,1 +1,1 @@
-* **BUG** Cross-timezone issue with session token expiry.
+* Cross-timezone issue with session token expiry.

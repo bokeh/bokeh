@@ -1,1 +1,1 @@
-* **BUG** Return the requested number of colors from ``diverging_palette()``
+* Return the requested number of colors from ``diverging_palette()``

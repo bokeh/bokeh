@@ -1,1 +1,1 @@
-* **BUG** Fixed a bug in handling of CORS requests
+* Fixed a bug in handling of CORS requests

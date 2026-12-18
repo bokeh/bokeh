@@ -1,1 +1,1 @@
-* **TASK** Add OS to bokeh info
+* Add OS to bokeh info

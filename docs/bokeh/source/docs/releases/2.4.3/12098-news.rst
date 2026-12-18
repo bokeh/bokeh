@@ -1,1 +1,1 @@
-* **BUG** Table formatting causes layout crash/collapse
+* Table formatting causes layout crash/collapse

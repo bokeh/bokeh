@@ -1,0 +1,1 @@
+* sphinx extensions for easy inline plots

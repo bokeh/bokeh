@@ -1,1 +1,1 @@
-* **FEAT** Axes may now have fixed positions inside plots
+* Axes may now have fixed positions inside plots

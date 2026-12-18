@@ -1,1 +1,1 @@
-* **BUG** Fixed missing ``vline`` hover hits for ``MultiLine`` glyph
+* Fixed missing ``vline`` hover hits for ``MultiLine`` glyph

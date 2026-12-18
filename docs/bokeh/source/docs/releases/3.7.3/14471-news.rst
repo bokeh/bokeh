@@ -1,1 +1,1 @@
-* **BUG** Fixed CodePen template in the documentation
+* Fixed CodePen template in the documentation

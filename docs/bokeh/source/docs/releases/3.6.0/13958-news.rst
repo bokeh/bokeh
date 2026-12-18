@@ -1,1 +1,1 @@
-* **BUG** Fixed a regression related to handling of ``size`` property in ``Scatter`` glyph
+* Fixed a regression related to handling of ``size`` property in ``Scatter`` glyph

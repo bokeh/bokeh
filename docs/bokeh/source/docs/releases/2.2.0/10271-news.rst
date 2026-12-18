@@ -1,1 +1,1 @@
-* **BUG** Fix over-quoting problem with ``components`` API
+* Fix over-quoting problem with ``components`` API

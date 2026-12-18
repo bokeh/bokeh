@@ -1,1 +1,1 @@
-* **FEAT** ``Step`` glyph for step lines added
+* ``Step`` glyph for step lines added

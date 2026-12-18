@@ -1,1 +1,1 @@
-* **BUG** Enabled vectorized arrowheads and line-dash patterns. Fixed a datetime precision regression.
+* Enabled vectorized arrowheads and line-dash patterns. Fixed a datetime precision regression.

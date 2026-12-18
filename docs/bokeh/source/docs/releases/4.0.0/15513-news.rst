@@ -1,7 +1,4 @@
-* **FEAT** Added :class:`~bokeh.models.ScaledTicker` and
-  :class:`~bokeh.models.ScaledTickFormatter` for selecting and formatting ticks
-  with a scale and configurable origin. They support repeated prefixes and
-  units, symbolic origin labels, fractional coefficients, and TeX or MathML
-  decorations without fixed tick locations or custom JavaScript. Added
-  :class:`~bokeh.models.SITickFormatter` for displaying values with a fixed
-  or automatically selected SI prefix and a shared unit.
+* Added :class:`~bokeh.models.ScaledTicker`,
+  :class:`~bokeh.models.ScaledTickFormatter`, and
+  :class:`~bokeh.models.SITickFormatter` for scaled ticks, units, and SI
+  prefixes.

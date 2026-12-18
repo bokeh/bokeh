@@ -1,4 +1,3 @@
-* **FEAT** Added built-in Jupyter display and managed notebook applications.
-  ``show(model)`` now returns a connected handle for live updates.
-  Removed the legacy notebook hooks and templates, ``output_notebook()``,
-  and ``push_notebook()``.
+* Added built-in Jupyter display, live updates, and managed notebook
+  applications. Removed the legacy ``output_notebook()`` and
+  ``push_notebook()`` APIs.

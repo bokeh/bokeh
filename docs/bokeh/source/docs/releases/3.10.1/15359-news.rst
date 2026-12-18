@@ -1,2 +1,2 @@
-* **BUG** Prevent duplicate and orphaned child views from overlapping
+* Prevent duplicate and orphaned child views from overlapping
   ``build_views()`` calls

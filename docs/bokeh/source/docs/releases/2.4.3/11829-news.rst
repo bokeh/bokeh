@@ -1,1 +1,1 @@
-* **BUG** Fix webgl line NaN handling
+* Fix webgl line NaN handling

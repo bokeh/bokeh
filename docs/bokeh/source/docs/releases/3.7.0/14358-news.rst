@@ -1,1 +1,1 @@
-* **FEAT** Added support for value formatting to ``ValueOf(obj, attr)``
+* Added support for value formatting to ``ValueOf(obj, attr)``

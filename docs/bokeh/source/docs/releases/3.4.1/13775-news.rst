@@ -1,1 +1,1 @@
-* **TASK** Removed references to Twitter from documentation
+* Removed references to Twitter from documentation

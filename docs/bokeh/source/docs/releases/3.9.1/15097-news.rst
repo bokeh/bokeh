@@ -1,1 +1,1 @@
-* **TASK** Added missing reference documentation entry for ``bokeh.document.models``
+* Added missing reference documentation entry for ``bokeh.document.models``

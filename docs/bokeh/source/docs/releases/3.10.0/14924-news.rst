@@ -1,1 +1,1 @@
-* **FEAT** Added optional dependency groups, including ``pip install bokeh[all]``
+* Added optional dependency groups, including ``pip install bokeh[all]``

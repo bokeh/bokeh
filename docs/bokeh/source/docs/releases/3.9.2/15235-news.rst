@@ -1,1 +1,1 @@
-* **TASK** Make PanTool cursor test robust
+* Make PanTool cursor test robust

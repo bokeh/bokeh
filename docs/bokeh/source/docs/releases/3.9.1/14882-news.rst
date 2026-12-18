@@ -1,1 +1,1 @@
-* **BUG** Fixed synchronization of ``Legend`` item's alpha state with glyph visibility
+* Fixed synchronization of ``Legend`` item's alpha state with glyph visibility

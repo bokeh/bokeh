@@ -1,1 +1,1 @@
-* **BUG** ``MultiLine`` hover fixed
+* ``MultiLine`` hover fixed

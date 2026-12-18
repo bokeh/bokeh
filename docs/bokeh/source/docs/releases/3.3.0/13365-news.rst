@@ -1,1 +1,1 @@
-* **BUG** Added support for ``BoxAnnotation`` movement/resize limits
+* Added support for ``BoxAnnotation`` movement/resize limits

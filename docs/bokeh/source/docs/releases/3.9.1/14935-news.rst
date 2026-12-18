@@ -1,1 +1,1 @@
-* **BUG** Upgraded ``flatbush`` to the most recent version
+* Upgraded ``flatbush`` to the most recent version

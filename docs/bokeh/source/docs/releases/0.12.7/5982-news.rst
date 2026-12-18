@@ -1,1 +1,1 @@
-* **FEAT** Filterable/Sliceable CDS views
+* Filterable/Sliceable CDS views

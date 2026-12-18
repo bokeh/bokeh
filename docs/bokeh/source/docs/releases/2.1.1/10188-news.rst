@@ -1,1 +1,1 @@
-* **BUG** Can't resolve styles when importing BokehJS
+* Can't resolve styles when importing BokehJS

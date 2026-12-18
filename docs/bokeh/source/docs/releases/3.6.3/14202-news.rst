@@ -1,1 +1,1 @@
-* **BUG** Fixed visual bug with math text used in titles
+* Fixed visual bug with math text used in titles

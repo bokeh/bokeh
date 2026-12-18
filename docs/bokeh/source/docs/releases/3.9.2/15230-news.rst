@@ -1,1 +1,1 @@
-* **BUG** Apply themes in ``json_item()``
+* Apply themes in ``json_item()``

@@ -1,1 +1,1 @@
-* **TASK** Improved documentation for the :ref:`bokeh.palettes` module.
+* Improved documentation for the :ref:`bokeh.palettes` module.

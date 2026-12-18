@@ -1,1 +1,1 @@
-* **BUG** Issue with line rendering when selecting indices
+* Issue with line rendering when selecting indices

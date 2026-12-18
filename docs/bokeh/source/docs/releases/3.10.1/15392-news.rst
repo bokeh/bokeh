@@ -1,1 +1,1 @@
-* **BUG** Constrain side-panel legends to their panels
+* Constrain side-panel legends to their panels

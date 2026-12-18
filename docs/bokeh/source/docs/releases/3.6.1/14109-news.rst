@@ -1,1 +1,1 @@
-* **BUG** Improved handling of ``touch-action`` based on active tools and their supported events
+* Improved handling of ``touch-action`` based on active tools and their supported events

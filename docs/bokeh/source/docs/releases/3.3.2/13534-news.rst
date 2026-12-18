@@ -1,1 +1,1 @@
-* **TASK** Upgraded mypy to version 1.7 and fixed type issues
+* Upgraded mypy to version 1.7 and fixed type issues

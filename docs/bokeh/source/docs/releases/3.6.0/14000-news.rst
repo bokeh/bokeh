@@ -1,1 +1,1 @@
-* **BUG** Improved respect for ``maintain_focus = True`` when zooming
+* Improved respect for ``maintain_focus = True`` when zooming

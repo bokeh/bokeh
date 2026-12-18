@@ -1,1 +1,1 @@
-* **BUG** Fixed Legend's rendering when scaling or on high DPI displays
+* Fixed Legend's rendering when scaling or on high DPI displays

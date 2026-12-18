@@ -1,1 +1,1 @@
-* **FEAT** Added support for ``BoxAnnotation.inverted`` property
+* Added support for ``BoxAnnotation.inverted`` property

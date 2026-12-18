@@ -1,1 +1,1 @@
-* **BUG** Fix resource leak in ``View.on_transitive_change()``
+* Fix resource leak in ``View.on_transitive_change()``

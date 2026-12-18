@@ -1,1 +1,1 @@
-* **FEAT** Added ``perform_error_diagnostics`` configuration setting
+* Added ``perform_error_diagnostics`` configuration setting

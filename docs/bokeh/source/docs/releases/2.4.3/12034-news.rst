@@ -1,1 +1,1 @@
-* **FEAT** Add DatetimeRangeSlider
+* Add DatetimeRangeSlider

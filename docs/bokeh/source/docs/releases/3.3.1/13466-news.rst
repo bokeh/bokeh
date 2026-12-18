@@ -1,1 +1,1 @@
-* **BUG** Improve DataRangePicker's calendar click behavior
+* Improve DataRangePicker's calendar click behavior

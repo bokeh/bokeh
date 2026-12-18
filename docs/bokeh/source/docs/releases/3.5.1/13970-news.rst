@@ -1,1 +1,1 @@
-* **BUG** Fixed handling of certain classes of objects in ``HasProps`` internals
+* Fixed handling of certain classes of objects in ``HasProps`` internals

@@ -1,1 +1,1 @@
-* **BUG** Keep WebGL marker updates correct across data and selection changes
+* Keep WebGL marker updates correct across data and selection changes

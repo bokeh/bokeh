@@ -1,1 +1,1 @@
-* **BUG** Fixed Legend's positioning in side panels
+* Fixed Legend's positioning in side panels

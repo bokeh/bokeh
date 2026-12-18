@@ -1,1 +1,1 @@
-* **BUG** Support missing iterable kinds for BooleanFilter
+* Support missing iterable kinds for BooleanFilter

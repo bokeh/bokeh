@@ -1,1 +1,1 @@
-* **BUG** Fix bokeh init generating incompatible npm version format
+* Fix bokeh init generating incompatible npm version format

@@ -1,1 +1,1 @@
-* **FEAT** Add search_option_limit to MultiChoice widget
+* Add search_option_limit to MultiChoice widget

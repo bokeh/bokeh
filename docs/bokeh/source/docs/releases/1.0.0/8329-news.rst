@@ -1,1 +1,1 @@
-* **FEAT** Reuse webdrivers for faster PNG/SVG export by default
+* Reuse webdrivers for faster PNG/SVG export by default

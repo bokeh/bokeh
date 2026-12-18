@@ -1,1 +1,1 @@
-* **TASK** Faster import times
+* Faster import times

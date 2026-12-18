@@ -1,1 +1,1 @@
-* **BUG** Restored support for ``BOKEH_MINIFIED=no`` in resources
+* Restored support for ``BOKEH_MINIFIED=no`` in resources

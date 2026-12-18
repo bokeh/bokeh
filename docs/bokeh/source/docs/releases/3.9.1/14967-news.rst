@@ -1,1 +1,1 @@
-* **FEAT** Automated the generation of the ``switcher.json``
+* Automated the generation of the ``switcher.json``

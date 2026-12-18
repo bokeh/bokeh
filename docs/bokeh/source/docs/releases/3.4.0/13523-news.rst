@@ -1,1 +1,1 @@
-* **FEAT** Enabled JavaScript's strict mode (``"use strict";``) in bokehjs' bundles
+* Enabled JavaScript's strict mode (``"use strict";``) in bokehjs' bundles

@@ -1,2 +1,2 @@
-* **BUG** Hardened credentialed ``autoload.js`` CORS responses by restricting origins
+* Hardened credentialed ``autoload.js`` CORS responses by restricting origins
   to the configured websocket-origin allowlist

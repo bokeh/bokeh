@@ -1,1 +1,1 @@
-* **FEAT** Added support for range setting gesture to ``RangeTool`` and allowed a choice of gesture (pan, tap or none)
+* Added support for range setting gesture to ``RangeTool`` and allowed a choice of gesture (pan, tap or none)

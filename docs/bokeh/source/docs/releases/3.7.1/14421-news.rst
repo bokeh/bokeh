@@ -1,1 +1,1 @@
-* **BUG** Improved performance of scatter plots using WebGL backend
+* Improved performance of scatter plots using WebGL backend

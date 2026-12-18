@@ -1,1 +1,1 @@
-* **BUG** Bad formatting of y axis labels with theme
+* Bad formatting of y axis labels with theme

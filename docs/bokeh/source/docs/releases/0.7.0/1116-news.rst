@@ -1,0 +1,1 @@
+* Color mappers on the python side

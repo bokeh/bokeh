@@ -1,1 +1,1 @@
-* **BUG** Fix ``ArrowHead`` properties not updating from JS callbacks
+* Fix ``ArrowHead`` properties not updating from JS callbacks

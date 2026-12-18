@@ -1,0 +1,2 @@
+* New ``CumSum`` transform to generate values from cumulative sums
+  of CDS columns on the client side.

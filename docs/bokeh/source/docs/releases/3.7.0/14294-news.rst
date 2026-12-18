@@ -1,1 +1,1 @@
-* **FEAT** Added support for label and on/off icons to `Switch` widget
+* Added support for label and on/off icons to `Switch` widget

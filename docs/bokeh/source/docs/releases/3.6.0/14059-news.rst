@@ -1,1 +1,1 @@
-* **BUG** Fixed a logic error in the code that dispatches UI events
+* Fixed a logic error in the code that dispatches UI events

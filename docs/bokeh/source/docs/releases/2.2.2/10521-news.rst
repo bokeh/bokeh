@@ -1,1 +1,1 @@
-* **BUG** Selectively update data when CDSView changes
+* Selectively update data when CDSView changes

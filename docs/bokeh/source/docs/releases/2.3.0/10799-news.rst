@@ -1,1 +1,1 @@
-* **FEAT** Tornado websocket compression options added
+* Tornado websocket compression options added

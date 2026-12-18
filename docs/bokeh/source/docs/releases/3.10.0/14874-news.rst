@@ -1,2 +1,2 @@
-* **TASK** Added ``Server.from_settings()`` for constructing a server from global Bokeh
+* Added ``Server.from_settings()`` for constructing a server from global Bokeh
   settings

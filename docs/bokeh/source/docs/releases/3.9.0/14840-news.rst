@@ -1,1 +1,1 @@
-* **BUG** Fixed a bug that caused manually positioned plot axes to shift position of toolbars
+* Fixed a bug that caused manually positioned plot axes to shift position of toolbars

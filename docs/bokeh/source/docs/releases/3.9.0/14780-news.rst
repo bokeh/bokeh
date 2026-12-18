@@ -1,1 +1,1 @@
-* **FEAT** Added support for Markdown formatted contents display with ``Markdown`` widget
+* Added support for Markdown formatted contents display with ``Markdown`` widget

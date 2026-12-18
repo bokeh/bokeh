@@ -1,1 +1,1 @@
-* **BUG** Fix server resources with Django integration
+* Fix server resources with Django integration

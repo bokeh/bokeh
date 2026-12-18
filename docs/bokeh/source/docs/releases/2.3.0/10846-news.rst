@@ -1,1 +1,1 @@
-* **FEAT** New "star" markers added
+* New "star" markers added

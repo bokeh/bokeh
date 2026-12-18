@@ -1,1 +1,1 @@
-* **BUG** Fixed image hover on log scales
+* Fixed image hover on log scales

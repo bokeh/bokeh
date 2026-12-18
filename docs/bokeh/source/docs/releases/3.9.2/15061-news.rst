@@ -1,1 +1,1 @@
-* **BUG** Reflect scientific notation change in axis view
+* Reflect scientific notation change in axis view

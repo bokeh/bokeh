@@ -1,1 +1,1 @@
-* **TASK** Update bokehjs' dependencies
+* Update bokehjs' dependencies

@@ -1,1 +1,1 @@
-* **TASK** Better cleanup for ``DocumentLifeCycleHandler``
+* Better cleanup for ``DocumentLifeCycleHandler``

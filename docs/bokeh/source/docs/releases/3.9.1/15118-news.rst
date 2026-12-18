@@ -1,1 +1,1 @@
-* **BUG** Fixed documentation of ``bokeh.core.enums``
+* Fixed documentation of ``bokeh.core.enums``

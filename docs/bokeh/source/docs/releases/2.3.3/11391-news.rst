@@ -1,1 +1,1 @@
-* **BUG** Active tab should be in view on render
+* Active tab should be in view on render

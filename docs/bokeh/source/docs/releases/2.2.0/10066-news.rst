@@ -1,1 +1,1 @@
-* **FEAT** Support save to clipboard on supported browsers
+* Support save to clipboard on supported browsers

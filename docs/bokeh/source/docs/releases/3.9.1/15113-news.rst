@@ -1,1 +1,1 @@
-* **BUG** Clarified ``Document.to_json()`` docstring about JSON-serializability of its output
+* Clarified ``Document.to_json()`` docstring about JSON-serializability of its output

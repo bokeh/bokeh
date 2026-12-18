@@ -1,0 +1,1 @@
+* Update BokehJS to use use RBush 2.0.1 for more efficient spatial indexing.

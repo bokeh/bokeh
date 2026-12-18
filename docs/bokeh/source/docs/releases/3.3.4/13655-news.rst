@@ -1,1 +1,1 @@
-* **FEAT** Let client ping failure clean up sessiosn
+* Let client ping failure clean up sessiosn

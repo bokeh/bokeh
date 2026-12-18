@@ -1,1 +1,1 @@
-* **FEAT** Added support for zooming sub-coordinates
+* Added support for zooming sub-coordinates

@@ -1,1 +1,1 @@
-* **TASK** Enabled RUF001 to lint confusable characters
+* Enabled RUF001 to lint confusable characters

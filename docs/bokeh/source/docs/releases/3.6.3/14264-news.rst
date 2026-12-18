@@ -1,1 +1,1 @@
-* **BUG** Fixed issues with CSS color formats in SVG exports causing problems for other applications
+* Fixed issues with CSS color formats in SVG exports causing problems for other applications

@@ -1,1 +1,1 @@
-* **FEAT** Enhanced ``bokeh settings`` command with verbose mode, fuzzy matching, etc.
+* Enhanced ``bokeh settings`` command with verbose mode, fuzzy matching, etc.

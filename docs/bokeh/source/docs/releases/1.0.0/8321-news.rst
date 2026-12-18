@@ -1,1 +1,1 @@
-* **FEAT** Callback to allow ``AjaxDataSource`` to adapt JSON responses
+* Callback to allow ``AjaxDataSource`` to adapt JSON responses

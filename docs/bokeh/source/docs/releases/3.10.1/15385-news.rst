@@ -1,1 +1,1 @@
-* **TASK** Avoid shared mutable defaults in ``grid()``
+* Avoid shared mutable defaults in ``grid()``

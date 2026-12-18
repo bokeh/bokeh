@@ -6,6 +6,5 @@ diagnose problems.
 
 * New callbacks options for hover, selection, and range updates
 * Documentation for widgets and new callbacks in the User's Guide
-* Much more flexible embed.components that can embed multiple objects
 * Implemented a validation framework to provide errors and warnings
 * More than 30 smaller bugfixes

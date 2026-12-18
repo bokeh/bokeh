@@ -1,1 +1,1 @@
-* **BUG** Fixes for sorting and selecting from DataTables
+* Fixes for sorting and selecting from DataTables

@@ -1,1 +1,1 @@
-* **BUG** Hide attribution for invisible tile renderers
+* Hide attribution for invisible tile renderers

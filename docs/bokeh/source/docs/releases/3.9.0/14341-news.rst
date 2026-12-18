@@ -1,1 +1,1 @@
-* **FEAT** Added support for ARIA ``role`` attribute to ``Switch`` component
+* Added support for ARIA ``role`` attribute to ``Switch`` component

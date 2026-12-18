@@ -1,1 +1,1 @@
-* **FEAT** ``Scatter`` glyph for parameterizable marker type
+* ``Scatter`` glyph for parameterizable marker type

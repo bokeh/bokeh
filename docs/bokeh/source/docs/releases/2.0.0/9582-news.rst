@@ -1,1 +1,1 @@
-* **FEAT** Added tile providers for ESRI and OSM
+* Added tile providers for ESRI and OSM

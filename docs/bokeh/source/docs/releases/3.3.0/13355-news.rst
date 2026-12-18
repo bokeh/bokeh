@@ -1,1 +1,1 @@
-* **BUG** Redesigned ``Tooltip`` CSS to allow more robust positioning
+* Redesigned ``Tooltip`` CSS to allow more robust positioning

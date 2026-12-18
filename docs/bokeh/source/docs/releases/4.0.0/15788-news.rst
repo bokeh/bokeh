@@ -1,0 +1,3 @@
+* Added ``GraphDataSource`` to pair graph node and edge sources, accepting column mappings, graph
+  records, and NetworkX graphs. Custom node and edge renderers are now supplied when constructing
+  ``GraphRenderer``.

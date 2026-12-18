@@ -1,1 +1,1 @@
-* **FEAT** Fill properties for slope annotations
+* Fill properties for slope annotations

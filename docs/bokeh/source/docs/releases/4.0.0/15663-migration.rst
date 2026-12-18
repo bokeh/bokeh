@@ -1,17 +1,42 @@
 Update custom color mappers and palette access
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-``palette`` and ``nan_color`` moved from ``ColorMapper`` to
-``PaletteMixin``. ``CategoricalColorMapper``,
-``ContinuousColorMapper``, and ``WeightedStackColorMapper`` already
-include the mixin.
+If your custom Python mapper inherits directly from ``ColorMapper`` and
+uses ``palette`` or ``nan_color``, add ``PaletteMixin`` to its bases or
+define those properties yourself. Existing subclasses of
+``CategoricalColorMapper``, ``ContinuousColorMapper``, and
+``WeightedStackColorMapper`` already inherit them.
 
-If you subclass ``ColorMapper`` directly, include ``PaletteMixin`` in
-Python or define the properties yourself. In BokehJS, implement
-``_palette()`` and ``_colors()`` and provide a ``display_mapper``
-getter, usually returning ``this``.
+Before:
 
-If BokehJS code accesses the palette through a plain ``ColorMapper``,
-use ``display_mapper.palette``. For example, replace
-``color_bar.color_mapper.palette`` with
-``color_bar.color_mapper.display_mapper.palette``.
+.. code-block:: python
+
+    class CustomMapper(ColorMapper):
+        ...
+
+After:
+
+.. code-block:: python
+
+    from bokeh.models.mappers import ColorMapper, PaletteMixin
+
+    class CustomMapper(ColorMapper, PaletteMixin):
+        ...
+
+Update custom BokehJS mappers to implement ``_palette()`` and ``_colors()``
+and provide a ``display_mapper`` getter, usually returning ``this``.
+
+When accessing a palette through a general ``ColorMapper`` reference,
+go through its display mapper:
+
+Before:
+
+.. code-block:: typescript
+
+    const palette = color_bar.color_mapper.palette
+
+After:
+
+.. code-block:: typescript
+
+    const palette = color_bar.color_mapper.display_mapper.palette

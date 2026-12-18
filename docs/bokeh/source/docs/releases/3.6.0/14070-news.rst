@@ -1,1 +1,1 @@
-* **BUG** Fixed a bug when updating children of a ``GridPlot``
+* Fixed a bug when updating children of a ``GridPlot``

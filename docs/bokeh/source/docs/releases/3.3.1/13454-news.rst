@@ -1,1 +1,1 @@
-* **BUG** Correctly process ImageStack data for hover tooltips
+* Correctly process ImageStack data for hover tooltips

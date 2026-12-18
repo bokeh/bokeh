@@ -1,1 +1,1 @@
-* **TASK** Allowed to disabled layout linking in ``Tabs`` and made this the default behavior
+* Allowed to disabled layout linking in ``Tabs`` and made this the default behavior

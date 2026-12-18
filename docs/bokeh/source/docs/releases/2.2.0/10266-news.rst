@@ -1,1 +1,1 @@
-* **FEAT** Add a new ``DocumentReady`` event usable in Bokeh server apps
+* Add a new ``DocumentReady`` event usable in Bokeh server apps

@@ -1,1 +1,1 @@
-* **BUG** Fix issue with legends and empty scatter glyphs
+* Fix issue with legends and empty scatter glyphs

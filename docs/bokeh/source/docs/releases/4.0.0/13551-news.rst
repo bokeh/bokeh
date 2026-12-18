@@ -1,5 +1,2 @@
-* **FEAT** Redesigned slider widgets. Sliders now use CSS for their default size,
-  no longer expose ``bar_color`` or ``direction``, and no longer depend on
-  noUiSlider. In BokehJS, ``OrientedControl`` now extends ``Widget``,
-  ``Control`` is deprecated, and ``BBox.relativize()`` takes and returns an
-  ``{x, y}`` object.
+* Redesigned sliders with CSS styling and sizing. Removed the ``bar_color``
+  and ``direction`` properties and removed BokehJS ``Control``.

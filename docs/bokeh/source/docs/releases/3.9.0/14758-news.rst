@@ -1,1 +1,1 @@
-* **BUG** Added ``pad_before`` and ``pad_after`` properties to ``Step`` glyph
+* Added ``pad_before`` and ``pad_after`` properties to ``Step`` glyph

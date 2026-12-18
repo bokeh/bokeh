@@ -1,0 +1,1 @@
+* Add new ``VBar`` and ``HBar`` glyph types.

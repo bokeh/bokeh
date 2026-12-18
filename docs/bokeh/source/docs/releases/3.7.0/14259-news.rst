@@ -1,1 +1,1 @@
-* **FEAT** Added support for tool grouping in ``figure()`` or ``Plot`` toolbar
+* Added support for tool grouping in ``figure()`` or ``Plot`` toolbar

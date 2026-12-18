@@ -1,1 +1,1 @@
-* **TASK** Fix notebook handle eviction and command-line server test hangs.
+* Fix notebook handle eviction and command-line server test hangs.

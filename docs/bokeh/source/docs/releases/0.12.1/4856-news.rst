@@ -1,0 +1,1 @@
+* Fix a bug in the toolbar CSS, causing it to interfere with hit testing and selection.

@@ -1,1 +1,1 @@
-* **FEAT** Added support for ``Tool.visible`` property and deprecated ``InspectTool.toggleable``
+* Added support for ``Tool.visible`` property and deprecated ``InspectTool.toggleable``

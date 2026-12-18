@@ -1,1 +1,1 @@
-* **FEAT** New, modern  ``MultiChoice`` widget added
+* New, modern  ``MultiChoice`` widget added

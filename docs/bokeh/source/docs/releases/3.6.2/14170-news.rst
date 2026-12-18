@@ -1,1 +1,1 @@
-* **BUG** Restored the ability to add more than one tile renderer
+* Restored the ability to add more than one tile renderer

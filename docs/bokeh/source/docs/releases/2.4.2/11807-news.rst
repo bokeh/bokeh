@@ -1,1 +1,1 @@
-* **BUG** Work around issues with initialization-time change discovery
+* Work around issues with initialization-time change discovery

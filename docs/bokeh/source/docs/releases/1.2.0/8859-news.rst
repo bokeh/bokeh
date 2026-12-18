@@ -1,1 +1,1 @@
-* **FEAT** Styling options for fill patterns / hatching
+* Styling options for fill patterns / hatching

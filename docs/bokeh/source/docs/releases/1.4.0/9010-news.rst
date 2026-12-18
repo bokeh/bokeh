@@ -1,1 +1,1 @@
-* **FEAT** New integration added for Django Channels
+* New integration added for Django Channels

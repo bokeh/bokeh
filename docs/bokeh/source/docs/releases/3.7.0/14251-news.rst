@@ -1,1 +1,1 @@
-* **BUG** Fixed tool button visibility handling in ``Toolbar``
+* Fixed tool button visibility handling in ``Toolbar``

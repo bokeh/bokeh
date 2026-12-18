@@ -1,1 +1,1 @@
-* **BUG** Fix WebGL marker count change
+* Fix WebGL marker count change

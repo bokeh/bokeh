@@ -1,1 +1,1 @@
-* **FEAT** Sphinx extensions more generally usable
+* Sphinx extensions more generally usable

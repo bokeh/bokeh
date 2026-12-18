@@ -1,1 +1,1 @@
-* **FEAT** Improved emit of ``RangesUpdate`` event for linked plots
+* Improved emit of ``RangesUpdate`` event for linked plots
