@@ -449,8 +449,8 @@ export class MeshDataSource extends IndexedDataSource {
     const candidates = index.indices_for_segment(x0, y0, x1, y1)
     const results: MeshDataSource.EdgeIntersection[] = []
     for (const [a, b] of this._edges(candidates.select(cells))) {
-      const {x, y, t, u} = check_2_segments_intersect(x0, y0, x1, y1, xs[a], ys[a], xs[b], ys[b])
-      if (t != null && 0 <= t && t <= 1 && 0 <= u && u <= 1) {
+      const {hit, x, y, t, u} = check_2_segments_intersect(x0, y0, x1, y1, xs[a], ys[a], xs[b], ys[b], "closed")
+      if (hit) {
         results.push({a, b, x, y, t, u})
       }
     }

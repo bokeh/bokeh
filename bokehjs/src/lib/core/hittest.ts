@@ -133,15 +133,21 @@ export type SegmentIntersection =
   | {hit: false, x: null, y: null, t: null, u: null}
   | {hit: boolean, x: number, y: number, t: number, u: number}
 
+function straddles_zero(a: number, b: number): boolean {
+  return (a <= 0 && b >= 0) || (b <= 0 && a >= 0)
+}
+
 /**
  * Intersect the supporting lines. The fractions t and u measure progress
- * along the first and second segment and can fall outside [0, 1]. Only
- * crossings strictly inside both segments count as hits. Parallel or
- * degenerate segments have no unique intersection.
+ * along the first and second segment and can fall outside [0, 1]. Hits
+ * exclude endpoint contacts unless the segments are closed. Parallel
+ * or degenerate segments have no unique intersection.
  */
 export function check_2_segments_intersect(
   l0_x0: number, l0_y0: number, l0_x1: number, l0_y1: number,
-  l1_x0: number, l1_y0: number, l1_x1: number, l1_y1: number): SegmentIntersection {
+  l1_x0: number, l1_y0: number, l1_x1: number, l1_y1: number,
+  mode: "open" | "closed" = "open",
+): SegmentIntersection {
   const dx0 = l0_x1 - l0_x0, dy0 = l0_y1 - l0_y0
   const dx1 = l1_x1 - l1_x0, dy1 = l1_y1 - l1_y0
   const den = dy1*dx0 - dx1*dy0
@@ -165,7 +171,12 @@ export function check_2_segments_intersect(
   const x = t == 1 ? l0_x1 : l0_x0 + t*dx0
   const y = t == 1 ? l0_y1 : l0_y0 + t*dy0
 
-  return {hit: 0 < t && t < 1 && 0 < u && u < 1, x, y, t, u}
+  // A fraction just outside a segment can round to 0 or 1. Check the
+  // signed areas before accepting endpoint contacts.
+  const hit = mode == "closed"
+    ? 0 <= t && t <= 1 && 0 <= u && u <= 1 && straddles_zero(t0, t1) && straddles_zero(u0, u1)
+    : 0 < t && t < 1 && 0 < u && u < 1
+  return {hit, x, y, t, u}
 }
 
 // Given two polygons, is any vertex of one inside the other

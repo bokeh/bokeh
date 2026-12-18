@@ -20,6 +20,12 @@ describe("hittest module", () => {
       expect(intersect(0, 0, 4, 0, 6, -1, 6, 1)).to.be.equal({hit: false, x: 6, y: 0, t: 1.5, u: 0.5})
     })
 
+    it("counts only genuine endpoint contacts on closed segments", () => {
+      expect(intersect(-1e6, 0, 0, 0, 0, -1, 0, 1, "closed").hit).to.be.true
+      expect(intersect(-1e6, 0, 0, 0, 1e-11, -1, 1e-11, 1, "closed").hit).to.be.false
+      expect(intersect(1e-11, -1, 1e-11, 1, -1e6, 0, 0, 0, "closed").hit).to.be.false
+    })
+
     it("recognizes a decimal endpoint on the other segment in either order", () => {
       const first = intersect(0, 1, 0.3, 0.3, 0.1, 0.1, 0.9, 0.9)
       const second = intersect(0.1, 0.1, 0.9, 0.9, 0, 1, 0.3, 0.3)

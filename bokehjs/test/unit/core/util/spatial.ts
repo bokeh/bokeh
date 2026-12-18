@@ -52,6 +52,18 @@ describe("core/util/spatial module", () => {
       expect([...index.indices_for_segment(1, 3, 1, 1)]).to.be.equal([0, 1, 5])
       expect([...index.indices_for_segment(1.5, 1.5, 1.5, 1.5)]).to.be.equal([4])
     })
+
+    it("keeps finite bounds when endpoint sums or differences overflow", () => {
+      const points = new SpatialIndex(3)
+      points.add_point(1.2e308, 0)
+      points.add_point(0, 0)
+      points.add_point(1e308, 1e308)
+      points.finish()
+
+      expect([...points.indices_for_segment(1.3e308, 0, 1.1e308, 0)]).to.be.equal([0])
+      expect([...points.indices_for_segment(0, -1e308, 0, 1e308)]).to.be.equal([1])
+      expect([...points.indices_for_segment(1.3e308, 1.3e308, 0, 0)]).to.be.equal([1, 2])
+    })
   })
 
   describe("SpatialIndex from add_rect", () => {
