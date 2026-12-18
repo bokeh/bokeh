@@ -29,12 +29,12 @@ ROOT = DOCS.parents[1]
 RELEASES = Path("docs/bokeh/source/docs/releases")
 
 
-def import_tagged_recipes(source: Path, published: set[Version], *, repo: Path = ROOT) -> None:
-    """ Use published tags for versions absent from the guide's branch. """
+def import_tagged_releases(source: Path, published: set[Version], *, repo: Path = ROOT) -> None:
+    """ Import absent versions in full. Existing directories are authoritative. """
     tags = set(check_output(["git", "tag", "--list"], cwd=repo, text=True).splitlines())
     for version in sorted(published):
         destination = source / str(version)
-        if str(version) not in tags:
+        if destination.exists() or str(version) not in tags:
             continue
         prefix = RELEASES / str(version)
         ref = f"refs/tags/{version}"
@@ -43,14 +43,12 @@ def import_tagged_recipes(source: Path, published: set[Version], *, repo: Path =
             relative = Path(name).relative_to(prefix)
             match = FRAGMENT.fullmatch(relative.name)
             if len(relative.parts) == 1:
-                if relative.name != "upgrade.rst" and (match is None or match[2] != "migration"):
+                if relative.name not in ("summary.rst", "upgrade.rst") and match is None:
                     continue
             elif (len(relative.parts) != 2 or relative.parts[0] != "migration-topics" or
                   relative.suffix != ".rst" or not TOPIC.fullmatch(relative.stem)):
                 continue
             target = destination / relative
-            if target.exists() or target.with_name(target.name + ".removed").is_file():
-                continue
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(check_output(["git", "show", f"{ref}:{name}"], cwd=repo))
 
@@ -80,7 +78,7 @@ def main() -> int:
         staging = Path(directory)
         if published is not None:
             staged_sources = copytree(source, staging / "releases")
-            import_tagged_recipes(staged_sources, published)
+            import_tagged_releases(staged_sources, published)
             source = staged_sources
         assemble_migration(source, staging / "pages", published=published)
         status = sphinx_main(["-W", "-b", "dirhtml", "-c", str(DOCS / "migration-source"),

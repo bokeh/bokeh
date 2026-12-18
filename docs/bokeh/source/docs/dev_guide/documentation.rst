@@ -908,23 +908,21 @@ The migration workflow gets published release versions from the public Bokeh
 sitemap index. The Release - Deploy workflow publishes the guide after
 successfully deploying a stable release. To publish a correction between
 releases, land it on the guide's publishing branch and run the migration
-workflow manually. The build fills missing migration source files from the
-matching release tag, including files missing from a partially populated
-version directory. To correct an imported recipe, copy that file to the
-publishing branch and edit it there.
+workflow manually. When a version directory is absent, the build reads that
+version's complete release sources from its matching tag. This lets newly
+released maintenance versions appear before their sources are carried onto
+the publishing branch.
 
-During a release build, the release tooling copies missing release files
-and SRI manifests from older stable tags into the staging
+During a release build, the release tooling imports absent version directories
+in full and copies missing SRI manifests from older stable tags into the staging
 commit. This picks up maintenance releases made on older branches.
-Corrections already present on the release branch take precedence.
-To intentionally remove a published source file, delete it and add a sibling
-file with ``.removed`` appended to its name. For example, replace
-``12345-migration.rst`` with ``12345-migration.rst.removed`` containing a short
-reason for the removal. Both tag import paths respect this marker. The marker
-is not rendered. For a renamed topic, leave a marker at the old path and update
-any ``.. migration:`` links to the new topic name. To restore a retired file,
-remove its marker first. CI rejects a source file and its removal marker
-existing together.
+Once a version directory exists in the repository, its contents are
+authoritative. Later imports leave that entire directory alone, preserving
+edits, renames, and deletions. No per-file removal markers are needed.
+Before correcting a version that is not yet in the repository, import its
+complete directory from the release tag first, then make the correction.
+Standalone builds stage absent versions temporarily. A release-tool import
+commits those sources to the publishing branch for subsequent corrections.
 
 Release notes use the repository's ``github-link-cards.json`` cache for
 categories and hover cards. Release builds fetch metadata for missing

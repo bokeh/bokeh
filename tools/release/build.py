@@ -420,12 +420,11 @@ def carry_forward_release_files(config: Config, system: System) -> ActionReturn:
                         break
 
             directory = release_dir / tag
+            if directory.exists():
+                continue
             for name in _tagged_files(system, tag, directory):
                 source = Path(name)
-                if source.name.endswith(".removed") and source.with_name(source.name.removesuffix(".removed")).exists():
-                    continue
-                if not source.exists() and not source.with_name(source.name + ".removed").is_file():
-                    missing[source] = _read_tagged_file(system, tag, source)
+                missing[source] = _read_tagged_file(system, tag, source)
 
         for path, content in missing.items():
             path.parent.mkdir(parents=True, exist_ok=True)

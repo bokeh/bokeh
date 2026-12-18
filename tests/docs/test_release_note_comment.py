@@ -417,14 +417,3 @@ def test_description_ignores_commands_inside_markdown_examples(fence: str) -> No
     # Use a longer outer fence when showing a nested code fence in Markdown.
     if fence == '~~~~':
         assert notes.description_command(example + "\n<!--\n" + real + "\n-->") == real
-
-
-def test_command_does_not_restore_intentionally_removed_fragment(repo: tuple[Path, str]) -> None:
-    repository, head = repo
-    marker = 'docs/bokeh/source/docs/releases/4.0.0/123-news.rst.removed'
-    oid = notes.git(repository, 'hash-object', '-w', '--stdin', input='Retired.\n')
-    notes.git(repository, 'update-index', '--add', '--cacheinfo', f'100644,{oid},{marker}')
-    tree = notes.git(repository, 'write-tree')
-    commit = notes.git(repository, 'commit-tree', tree, '-p', head, input='Retire fragment\n')
-    with pytest.raises(ValueError, match='intentionally removed'):
-        notes.commit_fragments(repository, commit, '4.0.0', 123, {'news': '* Restored.\n'})
