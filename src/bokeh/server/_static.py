@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import logging
 import re
 from functools import lru_cache
 from hashlib import file_digest
@@ -15,6 +16,8 @@ from os import stat_result
 from pathlib import Path
 
 from ..settings import settings
+
+log = logging.getLogger(__name__)
 
 BOKEH_JS_BUNDLE_NAMES = (
     "bokeh",
@@ -53,7 +56,11 @@ def _content_version(path: Path, mtime_ns: int, size: int) -> str:
 def append_version(path: str) -> str:
     if settings.dev:
         return path
-    _, version = static_file_info(settings.bokehjs_path() / path)
+    try:
+        _, version = static_file_info(settings.bokehjs_path() / path)
+    except OSError as error:
+        log.error("Could not version BokehJS asset %s: %s", path, error)
+        return path
     return f"{path}?v={version}"
 
 

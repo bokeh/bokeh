@@ -49,6 +49,7 @@ from bokeh.protocol.receiver import Receiver
 from bokeh.server.asgi import BokehASGI, _ASGIWebSocketTransport
 from bokeh.server.auth import AuthPolicy
 from bokeh.server.views.static_handler import StaticHandler
+from bokeh.settings import settings
 from bokeh.util.compiler import JavaScript
 from bokeh.util.token import generate_jwt_token, get_token_payload
 
@@ -1079,9 +1080,29 @@ async def test_embed_bootstrap_extension_paths_preserve_proxy_prefix(
         await app.core.stop()
 
 
+async def test_missing_bokehjs_does_not_prevent_page_rendering(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.delenv("BOKEH_DEV", raising=False)
+    monkeypatch.setenv("BOKEH_RESOURCES", "server")
+    monkeypatch.setenv("BOKEH_MINIFIED", "yes")
+    monkeypatch.setattr(settings, "bokehjs_path", lambda: tmp_path)
+    app = BokehASGI(Application())
+    try:
+        page = await http_request(app, "/")
+        assert response_status(page) == 200
+        assert b"/static/js/bokeh.min.js" in response_body(page)
+        assert b"?v=" not in response_body(page)
+        assert any(record.levelname == "ERROR" and "bokeh.min.js" in record.message for record in caplog.records)
+    finally:
+        await app.core.stop()
+
+
 @pytest.mark.parametrize("mode, filename", [("server", "bokeh.min.js"), ("server-dev", "bokeh.js")])
 async def test_static_resource_versions(mode: str, filename: str, monkeypatch: pytest.MonkeyPatch) -> None:
     """The mounted page and the file validator must use the same version as Tornado (#16053)."""
+    monkeypatch.delenv("BOKEH_DEV", raising=False)
+    monkeypatch.delenv("BOKEH_MINIFIED", raising=False)
     monkeypatch.setenv("BOKEH_RESOURCES", mode)
     app = BokehASGI(Application(), prefix="/pre")
     try:
@@ -1107,6 +1128,16 @@ async def test_static_resource_versions(mode: str, filename: str, monkeypatch: p
         dev = await http_request(app, "/mount/pre/", root_path="/mount")
         assert b"/mount/pre/static/js/bokeh.js" in response_body(dev)
         assert b"?v=" not in response_body(dev)
+        script = await http_request(app, "/pre/static/js/bokeh.js")
+        assert response_status(script) == 200
+        assert response_header(script, b"cache-control") is None
+        assert response_header(script, b"expires") is None
+        etag = response_header(script, b"etag")
+        assert etag is not None
+        cached = await http_request(app, "/pre/static/js/bokeh.js", headers=[(b"if-none-match", etag)])
+        assert response_status(cached) == 304
+        assert response_header(cached, b"cache-control") is None
+        assert response_header(cached, b"expires") is None
     finally:
         await app.core.stop()
 
@@ -1134,19 +1165,24 @@ async def test_static_cache_validation(method: str, path: str, tmp_path: Path, m
             (b"if-none-match", b'"old", W/' + etag),
             (b"if-none-match", b"*"),
             (b"if-modified-since", modified),
+            (b"if-modified-since", modified.replace(b"GMT", b"-0000")),
         ]:
             cached = await http_request(app, path, method=method, headers=[header], query={"v": "1"})
             assert response_status(cached) == 304
             assert response_body(cached) == b""
             assert response_header(cached, b"content-length") is None
+            assert response_header(cached, b"content-type") is None
             assert response_header(cached, b"etag") == etag
+            assert response_header(cached, b"last-modified") == modified
             assert response_header(cached, b"cache-control") == b"max-age=315360000"
             expires = response_header(cached, b"expires")
             assert expires is not None
             assert parsedate_to_datetime(expires.decode()) > parsedate_to_datetime(modified.decode())
 
-        invalid = await http_request(app, path, method=method, headers=[(b"if-modified-since", b"invalid")])
-        assert response_status(invalid) == 200
+        for since in [b"invalid", b"Sun, 06 Nov 1994 08:49:37 -0000"]:
+            stale = await http_request(app, path, method=method, headers=[(b"if-modified-since", since)])
+            assert response_status(stale) == 200
+
         file.write_bytes(b"second")
         changed = await http_request(app, path, method=method, headers=[
             (b"if-none-match", etag), (b"if-modified-since", b"Sun, 06 Nov 2095 08:49:37 GMT"),
