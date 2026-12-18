@@ -2,7 +2,7 @@ import type {Rect, TypedArrayConstructor, TypedArray} from "../types"
 import {Indices} from "../types"
 import {empty} from "./bbox"
 
-const {ceil, max, min} = Math
+const {abs, ceil, log2, max, min} = Math
 
 type LeafFn = (index: number, x0: number, y0: number, x1: number, y1: number) => boolean
 type Intersects = (x0: number, y0: number, x1: number, y1: number) => boolean
@@ -271,13 +271,18 @@ export class SpatialIndex {
 
   /** Find boxes touched by a closed segment, including corner contacts. */
   indices_for_segment(x0: number, y0: number, x1: number, y1: number): Indices {
-    const dx = x1 - x0, dy = y1 - y0
+    // Scale by powers of two so endpoint differences and their products
+    // stay finite without rounding ordinary coordinates.
+    const scale = (a: number, b: number) => 2**(-ceil(log2(max(1, abs(a), abs(b)))))
+    const sx = scale(x0, x1), sy = scale(y0, y1)
+    const x = sx*x0, y = sy*y0
+    const dx = sx*x1 - x, dy = sy*y1 - y
 
     // The segment's bounding box handles separation on x and y. Also reject
     // boxes strictly on one side of the line dx*(y - y0) = dy*(x - x0).
     return this._query({x0, y0, x1, y1}, (left, bottom, right, top) => {
-      const y_start = dx*(bottom - y0), y_end = dx*(top - y0)
-      const x_start = dy*(left - x0), x_end = dy*(right - x0)
+      const y_start = dx*(sy*bottom - y), y_end = dx*(sy*top - y)
+      const x_start = dy*(sx*left - x), x_end = dy*(sx*right - x)
       return min(y_start, y_end) <= max(x_start, x_end) && min(x_start, x_end) <= max(y_start, y_end)
     })
   }
@@ -389,10 +394,10 @@ export class SpatialIndex {
 
   protected _normalize(rect: Rect): Rect {
     let {x0, y0, x1, y1} = rect
-    if ((x0 > x1) && isFinite(x0 + x1)) {
+    if (x0 > x1 && isFinite(x0) && isFinite(x1)) {
       [x0, x1] = [x1, x0]
     }
-    if ((y0 > y1) && isFinite(y0 + y1)) {
+    if (y0 > y1 && isFinite(y0) && isFinite(y1)) {
       [y0, y1] = [y1, y0]
     }
     return {x0, y0, x1, y1}

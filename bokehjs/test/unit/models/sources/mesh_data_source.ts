@@ -1,9 +1,12 @@
 import {stub} from "sinon"
 import {expect} from "#framework/assertions"
 import {Document} from "@bokehjs/document"
+import {check_2_segments_intersect} from "@bokehjs/core/hittest"
 import {with_log_level} from "@bokehjs/core/logging"
 import type {Arrayable, Data} from "@bokehjs/core/types"
+import {range} from "@bokehjs/core/util/array"
 import {ndarray} from "@bokehjs/core/util/ndarray"
+import {Random} from "@bokehjs/core/util/random"
 import {get_value} from "@bokehjs/core/util/templating"
 
 import {GroupFilter} from "@bokehjs/models/filters/group_filter"
@@ -80,6 +83,28 @@ describe("MeshDataSource", () => {
   })
 
   describe("edge_intersections", () => {
+    it("matches a full scan through shared vertices after spatial reordering", () => {
+      // A triangle strip long enough to span several index nodes.
+      const random = new Random(1)
+      const xs = range(17).flatMap((x) => [x, x])
+      const ys = xs.map((_, i) => i%2 + random.float())
+      const cells = range(xs.length - 2).map((i) => i%2 == 0 ? [i, i+1, i+2] : [i+1, i, i+2])
+      const mesh = MeshDataSource.create({vertices: {x: xs, y: ys}, cells})
+
+      for (const i of range(xs.length)) {
+        const j = xs.length - 1 - i
+        const cut = [xs[i], ys[i], xs[j], ys[j]] as const
+        const expected: MeshDataSource.EdgeIntersection[] = []
+        for (const [a, b] of mesh.edges()) {
+          const {hit, x, y, t, u} = check_2_segments_intersect(...cut, xs[a], ys[a], xs[b], ys[b], "closed")
+          if (hit) {
+            expected.push({a, b, x, y, t, u})
+          }
+        }
+        expect(mesh.edge_intersections(...cut)).to.be.equal(expected.sort((a, b) => a.t - b.t))
+      }
+    })
+
     it("resolves IDs and orders unique crossings along the segment", () => {
       const mesh = MeshDataSource.create({
         vertices: {id: [30, 10, 40, 20], X: [9, 1, 11, 5], Y: [3, 1, 7, 7]},
@@ -116,6 +141,16 @@ describe("MeshDataSource", () => {
         const hits = mesh.edge_intersections(0, 0, 3, 0.9)
         expect(hits.map(({x}) => x)).to.be.similar([1/1.3, 1])
       }
+    })
+
+    it("rejects near misses even when another cell brings the edge into the query", () => {
+      const mesh = MeshDataSource.create({
+        vertices: [[1e-11, -1], [1e-11, 1], [-1, 0]],
+        cells: [[0, 1], [1, 0, 2]],
+      })
+      // The crossing with edge 0-1 lies beyond the section, but t rounds to 1.
+      const hits = mesh.edge_intersections(-1e6, 0, 0, 0)
+      expect(hits.map(({a, b}) => [a, b])).to.be.equal([[0, 2], [2, 1]])
     })
 
     it("preserves coincident edges with separate vertices and follows edits", () => {
