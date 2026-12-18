@@ -47,6 +47,7 @@ from bokeh.models.ui.notifications import Notifications
 from bokeh.protocol import pull_doc_req
 from bokeh.protocol.message import Message
 from bokeh.protocol.receiver import Receiver
+from bokeh.server import _static, asgi
 from bokeh.server.asgi import BokehASGI, _ASGIWebSocketTransport
 from bokeh.server.auth import AuthPolicy
 from bokeh.server.request import ServerRequest
@@ -1078,6 +1079,38 @@ async def test_embed_bootstrap_extension_paths_preserve_proxy_prefix(
         assert response_status(response) == 200
         assert root_urls == ["/dashboard/proxy/"]
         assert json.loads(response_body(response))["resources"]["root_url"] == "/dashboard/proxy"
+    finally:
+        await app.core.stop()
+
+
+@pytest.mark.parametrize("mode", ["server", "server-dev"])
+async def test_page_hashes_bokehjs_off_loop(mode: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("BOKEH_DEV", raising=False)
+    monkeypatch.delenv("BOKEH_MINIFIED", raising=False)
+    monkeypatch.setenv("BOKEH_RESOURCES", mode)
+    _static._content_version.cache_clear()
+    loop_thread = threading.get_ident()
+    hash_threads: list[int] = []
+    render_page = asgi.server_page_for_session
+
+    def digest(stream: Any, algorithm: str) -> Any:
+        hash_threads.append(threading.get_ident())
+        return hashlib.file_digest(stream, algorithm)
+
+    def render(*args: Any, **kwargs: Any) -> str:
+        assert threading.get_ident() == loop_thread
+        assert len(hash_threads) == len(ResourceRequirements.dynamic_server().components)
+        return render_page(*args, **kwargs)
+
+    monkeypatch.setattr(_static, "file_digest", digest)
+    monkeypatch.setattr(asgi, "server_page_for_session", render)
+    app = BokehASGI(Application())
+    try:
+        pages = await asyncio.gather(http_request(app, "/"), http_request(app, "/"))
+        for page in pages:
+            assert response_status(page) == 200
+            assert response_body(page).count(b"?v=") == len(hash_threads)
+        assert loop_thread not in hash_threads
     finally:
         await app.core.stop()
 

@@ -18,7 +18,9 @@ import logging
 import mimetypes
 import re
 import zlib
+from dataclasses import replace
 from email.utils import format_datetime, parsedate_to_datetime
+from functools import cache
 from http.cookies import SimpleCookie
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -27,6 +29,7 @@ from urllib.parse import parse_qs, urlparse
 from .. import __version__
 from ..embed._util import server_page_for_session
 from ..embed.resources import (
+    ResourceRequirements,
     extension_dirs,
     resolve_server_extensions,
     server_extension_model_types,
@@ -165,6 +168,7 @@ class BokehASGI:
         self._redirect_root = redirect_root
         self._auth_policy = auth_policy
         self._start_lock: asyncio.Lock | None = None
+        self._version_lock = asyncio.Lock()
 
     @property
     def core(self) -> BokehServerCore:
@@ -224,6 +228,7 @@ class BokehASGI:
             elif event["type"] == "lifespan.shutdown":
                 await self._core.stop()
                 self._start_lock = None
+                self._version_lock = asyncio.Lock()
                 await send({"type": "lifespan.shutdown.complete"})
                 return
 
@@ -306,9 +311,15 @@ class BokehASGI:
         except SessionError as error:
             await self._response(send, error.status, error.reason.encode(), "text/plain", head=head)
             return
+        resources = self._core.resources(root_path=request.root_path)
+        if resources.path_versioner is not None and not settings.dev:
+            # Keep even stat calls and missing-file fallbacks off the loop during rendering.
+            resources = replace(resources, path_versioner=cache(resources.path_versioner))
+            async with self._version_lock:
+                await asyncio.to_thread(resources.resolve, ResourceRequirements.dynamic_server())
         page = server_page_for_session(
             session,
-            resources=self._core.resources(root_path=request.root_path),
+            resources=resources,
             title=session.document.title,
             template=session.document.template,
             template_variables=session.document.template_variables,
