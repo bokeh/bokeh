@@ -1,1 +1,1 @@
-* **FEAT** Added support for ``ScaleBar`` annotation
+* Added support for ``ScaleBar`` annotation

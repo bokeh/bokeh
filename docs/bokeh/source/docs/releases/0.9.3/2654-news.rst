@@ -1,0 +1,1 @@
+* Cleaned up models section of the reference guide

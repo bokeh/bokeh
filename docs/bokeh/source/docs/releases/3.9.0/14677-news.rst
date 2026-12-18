@@ -1,1 +1,1 @@
-* **TASK** Added support for dataclass as input to ``ColumnDataSource``
+* Added support for dataclass as input to ``ColumnDataSource``

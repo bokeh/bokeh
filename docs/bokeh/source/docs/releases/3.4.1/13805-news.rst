@@ -1,1 +1,1 @@
-* **BUG** Allowed to update ``InputWidget.{title,description}``
+* Allowed to update ``InputWidget.{title,description}``

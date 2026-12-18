@@ -1,0 +1,2 @@
+* Added ``Axis.axis_label_correction_policy`` to control the correction of rotated tick labels. The
+  new ``"auto"`` default changes correction at oblique angles.

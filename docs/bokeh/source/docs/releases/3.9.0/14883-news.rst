@@ -1,1 +1,1 @@
-* **BUG** Reduced compression level of binary data to improve performance
+* Reduced compression level of binary data to improve performance

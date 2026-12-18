@@ -1,1 +1,1 @@
-* **BUG** Don't unnecessarily update node/edge renderers in graphs
+* Don't unnecessarily update node/edge renderers in graphs

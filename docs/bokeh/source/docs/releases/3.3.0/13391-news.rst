@@ -1,1 +1,1 @@
-* **BUG** Fixed a regression in handling root-relative server resource URLs
+* Fixed a regression in handling root-relative server resource URLs

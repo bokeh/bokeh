@@ -1,1 +1,1 @@
-* **BUG** Improved corner case handling in datetime formatter
+* Improved corner case handling in datetime formatter

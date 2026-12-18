@@ -1,1 +1,1 @@
-* **BUG** Fixed layout updates when ``min_border*`` properties change
+* Fixed layout updates when ``min_border*`` properties change

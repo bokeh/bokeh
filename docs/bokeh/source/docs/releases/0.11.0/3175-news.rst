@@ -1,0 +1,1 @@
+* configurable and "auto" range bounds

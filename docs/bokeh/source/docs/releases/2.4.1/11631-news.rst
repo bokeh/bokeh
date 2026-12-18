@@ -1,1 +1,1 @@
-* **BUG** Fix regression causing slow Hover tool rendering
+* Fix regression causing slow Hover tool rendering

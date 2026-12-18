@@ -1,1 +1,1 @@
-* **TASK** Ability to log render statistics
+* Ability to log render statistics

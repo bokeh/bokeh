@@ -1,1 +1,1 @@
-* **TASK** Accept sequence stackers in line stacks
+* Accept sequence stackers in line stacks

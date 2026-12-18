@@ -1,1 +1,1 @@
-* **FEAT** Hover tools now work with image glyphs
+* Hover tools now work with image glyphs

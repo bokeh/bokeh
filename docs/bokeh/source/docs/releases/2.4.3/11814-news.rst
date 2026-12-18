@@ -1,1 +1,1 @@
-* **TASK** Fix webgl dashed line joins with butt end caps
+* Fix webgl dashed line joins with butt end caps

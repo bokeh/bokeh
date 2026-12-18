@@ -1,1 +1,1 @@
-* **BUG** Fixed rendering of empty ``Patches`` glyph
+* Fixed rendering of empty ``Patches`` glyph

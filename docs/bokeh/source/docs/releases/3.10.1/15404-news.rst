@@ -1,2 +1,2 @@
-* **BUG** Fix Playwright export thread ownership and Python 3.14 Windows event-loop
+* Fix Playwright export thread ownership and Python 3.14 Windows event-loop
   compatibility

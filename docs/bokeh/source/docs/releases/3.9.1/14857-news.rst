@@ -1,1 +1,1 @@
-* **BUG** Fixed rendering of ``Patch`` and ``Patches`` glyphs when using ``canvas`` backend
+* Fixed rendering of ``Patch`` and ``Patches`` glyphs when using ``canvas`` backend

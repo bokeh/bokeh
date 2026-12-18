@@ -1,0 +1,1 @@
+* Prevent Bokeh from eating scroll events if wheel tool is not active

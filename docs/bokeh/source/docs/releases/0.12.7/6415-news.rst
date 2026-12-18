@@ -1,1 +1,1 @@
-* **FEAT** Pass HTTP request args to embedded sessions
+* Pass HTTP request args to embedded sessions

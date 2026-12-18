@@ -1,1 +1,1 @@
-* **FEAT** Added preliminary support for theming using CSS variables
+* Added preliminary support for theming using CSS variables

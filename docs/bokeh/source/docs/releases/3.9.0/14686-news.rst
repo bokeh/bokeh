@@ -1,1 +1,1 @@
-* **TASK** Removed ``pandas`` as a required dependency
+* Removed ``pandas`` as a required dependency

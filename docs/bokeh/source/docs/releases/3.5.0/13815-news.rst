@@ -1,1 +1,1 @@
-* **FEAT** Added key modifiers to ``WheelZoomTool`` and ``WheelPanTool`` so they can activate automatically when the configured modifier is held.
+* Added key modifiers to ``WheelZoomTool`` and ``WheelPanTool`` so they can activate automatically when the configured modifier is held.

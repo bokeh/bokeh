@@ -1,1 +1,1 @@
-* **FEAT** "Edges Only" inspection policy added for graphs
+* "Edges Only" inspection policy added for graphs

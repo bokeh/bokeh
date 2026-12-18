@@ -1,1 +1,1 @@
-* **FEAT** Added support for filters, sorters and limits to ``HoverTool``
+* Added support for filters, sorters and limits to ``HoverTool``

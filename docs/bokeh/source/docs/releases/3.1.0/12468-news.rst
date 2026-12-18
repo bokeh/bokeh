@@ -1,1 +1,1 @@
-* **FEAT** Editable annotations and persistent selection overlays
+* Editable annotations and persistent selection overlays

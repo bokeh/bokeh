@@ -1,1 +1,1 @@
-* **BUG** Fixed update of axes when ``ContinuousTicker.num_minor_ticks`` property changes
+* Fixed update of axes when ``ContinuousTicker.num_minor_ticks`` property changes

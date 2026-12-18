@@ -1,1 +1,1 @@
-* **TASK** Fix parameter name mismatches in docstrings
+* Fix parameter name mismatches in docstrings

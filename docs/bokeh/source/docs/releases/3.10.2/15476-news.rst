@@ -1,1 +1,1 @@
-* **BUG** Support legend grouping for values that cannot be ordered.
+* Support legend grouping for values that cannot be ordered.

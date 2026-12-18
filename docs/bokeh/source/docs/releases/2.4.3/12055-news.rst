@@ -1,1 +1,1 @@
-* **TASK** Implement WebGL marker line joins
+* Implement WebGL marker line joins

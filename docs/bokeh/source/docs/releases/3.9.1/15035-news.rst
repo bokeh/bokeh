@@ -1,1 +1,1 @@
-* **BUG** Added logic for inverted color mapping using ``LogColorMapper``
+* Added logic for inverted color mapping using ``LogColorMapper``

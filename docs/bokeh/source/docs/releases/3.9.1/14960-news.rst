@@ -1,1 +1,1 @@
-* **TASK** Added support for running unittest in parallel
+* Added support for running unittest in parallel

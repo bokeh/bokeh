@@ -1,1 +1,1 @@
-* **BUG** Extensions should fetch exact version from CDN
+* Extensions should fetch exact version from CDN

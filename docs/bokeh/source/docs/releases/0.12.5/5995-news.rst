@@ -1,1 +1,1 @@
-* **FEAT** ``CustomJSTransform`` now available for CDS columns
+* ``CustomJSTransform`` now available for CDS columns

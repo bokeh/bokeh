@@ -1,1 +1,1 @@
-* **BUG** SelectionGeometry event is slow compared to js equivalent
+* SelectionGeometry event is slow compared to js equivalent

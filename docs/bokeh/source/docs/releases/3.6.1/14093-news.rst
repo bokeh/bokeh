@@ -1,1 +1,1 @@
-* **BUG** Add workaround for Chrome 130 regression
+* Add workaround for Chrome 130 regression

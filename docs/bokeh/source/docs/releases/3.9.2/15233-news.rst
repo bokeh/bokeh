@@ -1,1 +1,1 @@
-* **BUG** Constrain ranges when interval bounds change
+* Constrain ranges when interval bounds change

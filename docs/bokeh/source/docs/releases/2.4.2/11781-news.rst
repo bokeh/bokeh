@@ -1,1 +1,1 @@
-* **TASK** Fix transform jitter example
+* Fix transform jitter example

@@ -1,0 +1,1 @@
+* Annulus glyph works on IE/Edge

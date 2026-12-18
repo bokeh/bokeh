@@ -1,1 +1,1 @@
-* **FEAT** New scatter marker types
+* New scatter marker types

@@ -1,1 +1,1 @@
-* **FEAT** Added support for document configuration (``Document.config``)
+* Added support for document configuration (``Document.config``)

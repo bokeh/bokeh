@@ -1,1 +1,1 @@
-* **BUG** Fixed merging of plots in grid plots when only one plot is involved
+* Fixed merging of plots in grid plots when only one plot is involved

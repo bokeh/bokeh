@@ -1,0 +1,2 @@
+* Added finite-valued ``Number`` properties in Python and BokehJS. Model settings requiring finite
+  real values now reject NaN and infinities, while ``Float`` retains its existing behavior.

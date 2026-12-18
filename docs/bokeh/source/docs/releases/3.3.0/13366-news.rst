@@ -1,1 +1,1 @@
-* **FEAT** Added ``stack_labels`` property to ``WeightedStackColorMapper``
+* Added ``stack_labels`` property to ``WeightedStackColorMapper``

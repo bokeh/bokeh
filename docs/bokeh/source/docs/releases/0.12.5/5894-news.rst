@@ -1,1 +1,1 @@
-* **TASK** Sophisticated "pivot" example app contributed
+* Sophisticated "pivot" example app contributed

@@ -1,1 +1,1 @@
-* **FEAT** Added support for automatic activation of ``WheelZoomTool`` on focus
+* Added support for automatic activation of ``WheelZoomTool`` on focus

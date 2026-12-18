@@ -1,1 +1,1 @@
-* **TASK** WebGL line refactor
+* WebGL line refactor

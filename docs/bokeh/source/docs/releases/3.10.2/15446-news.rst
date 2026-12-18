@@ -1,1 +1,1 @@
-* **BUG** Support ISO date coordinates in range transforms.
+* Support ISO date coordinates in range transforms.

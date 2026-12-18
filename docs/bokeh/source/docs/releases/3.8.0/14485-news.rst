@@ -1,1 +1,1 @@
-* **FEAT** Added support for compression of buffers in Bokeh's serialization protocol
+* Added support for compression of buffers in Bokeh's serialization protocol

@@ -1,1 +1,1 @@
-* **TASK** Verify websocket token before payload parsing
+* Verify websocket token before payload parsing

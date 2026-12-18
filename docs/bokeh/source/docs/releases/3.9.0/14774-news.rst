@@ -1,1 +1,1 @@
-* **BUG** Fixed issue where ``CategoricalSlider`` displayed "undefined" in the tooltip
+* Fixed issue where ``CategoricalSlider`` displayed "undefined" in the tooltip

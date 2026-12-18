@@ -1,1 +1,1 @@
-* **BUG** Fixed ``LegendItem`` field labels to respect ``CDSView`` filters
+* Fixed ``LegendItem`` field labels to respect ``CDSView`` filters

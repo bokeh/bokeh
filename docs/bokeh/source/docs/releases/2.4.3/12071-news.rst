@@ -1,1 +1,1 @@
-* **BUG** Wedge/AnnularWedge hit testing cuts off top/bottom
+* Wedge/AnnularWedge hit testing cuts off top/bottom

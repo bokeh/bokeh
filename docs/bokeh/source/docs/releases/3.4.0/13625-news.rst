@@ -1,1 +1,1 @@
-* **FEAT** Added support for custom units of measurement to ``ScaleBar``
+* Added support for custom units of measurement to ``ScaleBar``

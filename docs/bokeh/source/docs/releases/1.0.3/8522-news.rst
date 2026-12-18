@@ -1,1 +1,1 @@
-* **FEAT** Enable Copy-and-Paste from ``DataTable``
+* Enable Copy-and-Paste from ``DataTable``

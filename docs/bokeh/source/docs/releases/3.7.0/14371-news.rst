@@ -1,1 +1,1 @@
-* **FEAT** Changed type of ``ImageURLTexture.url`` from ``String`` to ``Image``
+* Changed type of ``ImageURLTexture.url`` from ``String`` to ``Image``

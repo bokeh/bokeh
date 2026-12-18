@@ -1,0 +1,2 @@
+* Added label boxes and coordinated hover visuals to axes and grids. Fixed background styling and
+  click events for axes with ``fixed_location``.

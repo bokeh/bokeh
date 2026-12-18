@@ -1,1 +1,1 @@
-* **TASK** Force webgl backend when requested for testing
+* Force webgl backend when requested for testing

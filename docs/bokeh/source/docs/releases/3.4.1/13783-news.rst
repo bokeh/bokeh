@@ -1,1 +1,1 @@
-* **BUG** Fixed WebGL scaling of anti-aliasing by pixel ratio
+* Fixed WebGL scaling of anti-aliasing by pixel ratio

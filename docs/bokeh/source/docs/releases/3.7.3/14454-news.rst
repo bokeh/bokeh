@@ -1,1 +1,1 @@
-* **BUG** Fixed Legend's inactive visuals in CSS mode
+* Fixed Legend's inactive visuals in CSS mode

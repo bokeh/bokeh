@@ -1,1 +1,1 @@
-* **TASK** ``push_notebook`` fixed for Google Colaboratory
+* ``push_notebook`` fixed for Google Colaboratory

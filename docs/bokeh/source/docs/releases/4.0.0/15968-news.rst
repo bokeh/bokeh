@@ -1,0 +1,2 @@
+* Updated BokehJS array sorting utilities to accept broader iterable inputs and provide explicit
+  natural-order sorting.

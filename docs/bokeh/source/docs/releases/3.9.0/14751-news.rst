@@ -1,1 +1,1 @@
-* **BUG** Fixed support for reversed axes in ``Block`` glyph
+* Fixed support for reversed axes in ``Block`` glyph

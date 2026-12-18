@@ -1,1 +1,1 @@
-* **TASK** Added missing reference documentation entries for ``figure.tex()`` and ``figure.mathml()``
+* Added missing reference documentation entries for ``figure.tex()`` and ``figure.mathml()``

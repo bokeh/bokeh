@@ -1,1 +1,1 @@
-* **BUG** Fixed a regression in `ScaleBar` positioning
+* Fixed a regression in `ScaleBar` positioning

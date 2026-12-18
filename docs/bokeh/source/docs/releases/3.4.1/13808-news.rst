@@ -1,1 +1,1 @@
-* **BUG** Fixed configuration of secondary glyphs in ``GraphRendererView``
+* Fixed configuration of secondary glyphs in ``GraphRendererView``

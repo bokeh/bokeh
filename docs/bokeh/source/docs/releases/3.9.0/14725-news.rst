@@ -1,1 +1,1 @@
-* **BUG** Added support for binary protocol to all server messages types
+* Added support for binary protocol to all server messages types

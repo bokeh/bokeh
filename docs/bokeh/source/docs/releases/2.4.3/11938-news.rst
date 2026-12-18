@@ -1,1 +1,1 @@
-* **BUG** Tap events respond outside plot area
+* Tap events respond outside plot area

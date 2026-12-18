@@ -1,1 +1,1 @@
-* **FEAT** Added support for ``ColorMap`` widget (palette selector)
+* Added support for ``ColorMap`` widget (palette selector)

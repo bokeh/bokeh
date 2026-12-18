@@ -1,1 +1,1 @@
-* **TASK** Live BokehJS examples added to docs
+* Live BokehJS examples added to docs

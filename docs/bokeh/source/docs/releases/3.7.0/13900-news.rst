@@ -1,1 +1,1 @@
-* **TASK** Added preliminary support for type declaration files (``*.pyi``) in ``bokeh.models``
+* Added preliminary support for type declaration files (``*.pyi``) in ``bokeh.models``

@@ -1,4 +1,4 @@
-* **BUG** Fix property validation and warning suppression leaking between concurrent
+* Fix property validation and warning suppression leaking between concurrent
   sessions. Temporary overrides are now context-local.
   Use :func:`~bokeh.core.properties.set_validation_default` for process-wide
   validation configuration instead of assigning ``Property._should_validate``.

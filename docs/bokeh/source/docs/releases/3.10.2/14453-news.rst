@@ -1,1 +1,1 @@
-* **BUG** Clamp ``RangeSlider`` values when bounds change.
+* Clamp ``RangeSlider`` values when bounds change.

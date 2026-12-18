@@ -1,0 +1,3 @@
+* Added native ``PolarScatter`` and a parallel polar marker hierarchy for
+  ``polar_figure.scatter()``, with radial and angular coordinates rather than Cartesian coordinate
+  aliases.

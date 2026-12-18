@@ -5,12 +5,9 @@ improvements:
 * BokehJS plotting and charts APIs for pure JS dev
 * Legends can be placed outside / next to the central plot area
 * Expanded WebGL support to all markers, fixed webgl bugs
-* New color palettes: Viridis, Magma, Inferno, and Plasma
 * New model types:
 
   - Arrow, Title, and Label annotations
-  - LogColorMapper for scaled color mapping
-  - FuncTickFormatter for simpler custom ticking
 
 * Support for computed transforms (e.g. Jitter) on data columns
 * Documentation improvements:

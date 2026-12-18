@@ -1,1 +1,1 @@
-* **FEAT** Added support for ES modules (import and export syntax) to ``CustomJS``
+* Added support for ES modules (import and export syntax) to ``CustomJS``

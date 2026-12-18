@@ -1,1 +1,1 @@
-* **BUG** Redesigned UI gesture handling and added support for zero latency tap
+* Redesigned UI gesture handling and added support for zero latency tap

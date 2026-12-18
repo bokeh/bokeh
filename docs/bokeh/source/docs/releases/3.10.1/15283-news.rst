@@ -1,1 +1,1 @@
-* **BUG** Use sufficient numeric precision in WebGL shaders
+* Use sufficient numeric precision in WebGL shaders

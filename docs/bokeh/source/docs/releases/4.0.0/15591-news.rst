@@ -1,4 +1,3 @@
-* **FEAT** Added support for bracketed IPv6 addresses, such as ``[::1]:5006``, in the
-  Bokeh server's WebSocket origin allowlist, including equivalent address
-  spellings. ASGI origin entries use the same validation and default port as
-  ``Server``.
+* Bokeh server WebSocket origin allowlists now accept bracketed IPv6
+  addresses such as ``[::1]:5006``. ASGI uses the same validation and
+  default port as ``Server``.

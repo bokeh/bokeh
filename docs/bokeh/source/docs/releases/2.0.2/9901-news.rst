@@ -1,1 +1,1 @@
-* **BUG** Precompiled extensions broken on Windows
+* Precompiled extensions broken on Windows

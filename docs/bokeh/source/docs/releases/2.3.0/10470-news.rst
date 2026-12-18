@@ -1,1 +1,1 @@
-* **BUG** Date sliders can use a ``TickFormatter``
+* Date sliders can use a ``TickFormatter``

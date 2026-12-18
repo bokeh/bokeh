@@ -1,1 +1,1 @@
-* **BUG** Fixed handling of arrow keys in ``AutocompleteInput`` widget
+* Fixed handling of arrow keys in ``AutocompleteInput`` widget

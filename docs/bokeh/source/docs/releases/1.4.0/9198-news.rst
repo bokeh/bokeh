@@ -1,1 +1,1 @@
-* **FEAT** Precompiled Bokeh extensions
+* Precompiled Bokeh extensions

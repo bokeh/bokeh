@@ -1,1 +1,1 @@
-* **FEAT** Improved DataTable performance
+* Improved DataTable performance

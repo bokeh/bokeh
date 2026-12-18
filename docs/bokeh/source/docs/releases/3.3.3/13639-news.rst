@@ -1,1 +1,1 @@
-* **TASK** Reduced import time by lazy-loading certain dependencies
+* Reduced import time by lazy-loading certain dependencies

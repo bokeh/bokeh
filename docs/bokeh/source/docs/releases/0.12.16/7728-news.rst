@@ -1,1 +1,1 @@
-* **BUG** ``MultiLine`` and ``Patches`` now function with categorical ranges
+* ``MultiLine`` and ``Patches`` now function with categorical ranges

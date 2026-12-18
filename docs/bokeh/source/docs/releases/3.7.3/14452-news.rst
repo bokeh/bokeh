@@ -1,1 +1,1 @@
-* **TASK** Updated `DatetimeTickFormatter`'s documentation
+* Updated `DatetimeTickFormatter`'s documentation

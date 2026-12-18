@@ -1,1 +1,1 @@
-* **BUG** Rebuild submenu views when menu items change
+* Rebuild submenu views when menu items change

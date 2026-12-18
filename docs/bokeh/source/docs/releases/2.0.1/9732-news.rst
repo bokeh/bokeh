@@ -1,1 +1,1 @@
-* **FEAT** Adding multi-file support for FileInput widgets
+* Adding multi-file support for FileInput widgets

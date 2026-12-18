@@ -1,1 +1,1 @@
-* **FEAT** New ``CustomJSHover`` for highly customized tooltip fields
+* New ``CustomJSHover`` for highly customized tooltip fields

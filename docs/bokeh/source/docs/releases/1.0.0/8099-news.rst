@@ -1,1 +1,1 @@
-* **FEAT** ``CustomAction`` for user-defined Toolbar buttons
+* ``CustomAction`` for user-defined Toolbar buttons

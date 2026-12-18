@@ -1,1 +1,1 @@
-* **FEAT** Added support for per-column custom comparators to ``DataTable`` widget
+* Added support for per-column custom comparators to ``DataTable`` widget

@@ -1,1 +1,1 @@
-* **BUG** Layout regression in panel
+* Layout regression in panel

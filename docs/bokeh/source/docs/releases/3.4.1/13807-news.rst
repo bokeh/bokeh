@@ -1,1 +1,1 @@
-* **BUG** Allowed to update the order of ``LayoutDOM.children``
+* Allowed to update the order of ``LayoutDOM.children``

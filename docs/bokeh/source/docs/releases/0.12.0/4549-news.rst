@@ -1,0 +1,1 @@
+* New color palettes: Viridis, Magma, Inferno, and Plasma

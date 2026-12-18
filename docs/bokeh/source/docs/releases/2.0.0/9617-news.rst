@@ -1,1 +1,1 @@
-* **FEAT** Package relative imports work in directory-style Bokeh apps
+* Package relative imports work in directory-style Bokeh apps

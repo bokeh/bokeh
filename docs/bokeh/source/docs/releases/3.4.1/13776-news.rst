@@ -1,1 +1,1 @@
-* **BUG** Enabled documentation build on Windows
+* Enabled documentation build on Windows

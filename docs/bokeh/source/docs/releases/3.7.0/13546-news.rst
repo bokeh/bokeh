@@ -1,1 +1,1 @@
-* **FEAT** Added support for determinate and indeterminate ``Progress`` widgets
+* Added support for determinate and indeterminate ``Progress`` widgets

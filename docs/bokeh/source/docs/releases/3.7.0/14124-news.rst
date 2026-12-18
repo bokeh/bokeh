@@ -1,1 +1,1 @@
-* **FEAT** Allowed ``CrosshairTool`` and ``HoverTool`` to trigger from axes
+* Allowed ``CrosshairTool`` and ``HoverTool`` to trigger from axes

@@ -1,1 +1,1 @@
-* **FEAT** Fine-grained sub-element patching for images and other "multi" glyphs
+* Fine-grained sub-element patching for images and other "multi" glyphs

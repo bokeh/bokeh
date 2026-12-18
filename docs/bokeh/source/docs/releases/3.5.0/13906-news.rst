@@ -1,1 +1,1 @@
-* **FEAT** Added support for interaction handles (move, resize) to ``BoxAnnotation``
+* Added support for interaction handles (move, resize) to ``BoxAnnotation``

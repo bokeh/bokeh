@@ -1,1 +1,1 @@
-* **TASK** Updated data source selections to be proper Bokeh models
+* Updated data source selections to be proper Bokeh models

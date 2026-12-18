@@ -1,0 +1,1 @@
+* Better hover tool support for some Charts

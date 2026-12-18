@@ -1,1 +1,1 @@
-* **TASK** Unify WebGL markers and rects
+* Unify WebGL markers and rects

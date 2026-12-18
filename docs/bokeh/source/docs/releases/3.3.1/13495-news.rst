@@ -1,1 +1,1 @@
-* **FEAT** Handle negative microseconds with %f format
+* Handle negative microseconds with %f format

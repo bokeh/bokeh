@@ -1,1 +1,1 @@
-* **BUG** Fix scientific tick label precision
+* Fix scientific tick label precision

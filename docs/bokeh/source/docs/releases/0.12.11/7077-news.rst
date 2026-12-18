@@ -1,1 +1,1 @@
-* **FEAT** Bokeh applications in notebooks made simpler to create
+* Bokeh applications in notebooks made simpler to create

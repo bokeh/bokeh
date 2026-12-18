@@ -1,1 +1,1 @@
-* **TASK** Added ``figure`` methods to plot geographic features using Cartopy
+* Added ``figure`` methods to plot geographic features using Cartopy

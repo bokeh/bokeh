@@ -1,1 +1,1 @@
-* **TASK** Upgraded bokehjs build system to TypeScript 5.9
+* Upgraded bokehjs build system to TypeScript 5.9

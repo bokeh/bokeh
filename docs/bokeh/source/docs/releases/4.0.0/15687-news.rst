@@ -1,4 +1,2 @@
-* **TASK** Bokeh now requires Python 3.13 or newer. Generic property base classes
-  and ``Value`` now default omitted type parameters to ``Any``. Explicit
-  type arguments and constructor inference continue to preserve more specific
-  types.
+* Bokeh now requires Python 3.13 or newer. Generic property base classes
+  and ``Value`` now default omitted type parameters to ``Any``.

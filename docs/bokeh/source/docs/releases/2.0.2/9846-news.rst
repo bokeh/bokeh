@@ -1,1 +1,1 @@
-* **FEAT** Allow multiple versions of BokehJS on a page
+* Allow multiple versions of BokehJS on a page

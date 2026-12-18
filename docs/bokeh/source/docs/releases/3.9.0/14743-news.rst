@@ -1,1 +1,1 @@
-* **FEAT** Added padding properties to ``Step`` glyph
+* Added padding properties to ``Step`` glyph

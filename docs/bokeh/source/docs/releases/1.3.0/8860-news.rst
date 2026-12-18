@@ -1,1 +1,1 @@
-* **FEAT** Added ``DataCube`` for grouping and aggregating tabular data.
+* Added ``DataCube`` for grouping and aggregating tabular data.

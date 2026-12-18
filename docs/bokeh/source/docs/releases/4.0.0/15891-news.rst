@@ -1,0 +1,2 @@
+* Added ``Model.user_data`` to attach a user-defined ``DataModel`` to any model and include it in
+  the document, including plots displayed with ``show()``.

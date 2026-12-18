@@ -1,1 +1,1 @@
-* **FEAT** A general mechanism to add ``CustomJS`` callbacks to any property.
+* A general mechanism to add ``CustomJS`` callbacks to any property.

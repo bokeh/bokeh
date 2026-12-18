@@ -1,1 +1,1 @@
-* **BUG** Fixed cursor handling of non-editable ``BoxAnnotation``
+* Fixed cursor handling of non-editable ``BoxAnnotation``

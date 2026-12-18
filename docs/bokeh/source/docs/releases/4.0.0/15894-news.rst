@@ -1,0 +1,2 @@
+* Added the ``Geometry`` glyph for point, line, polygon, and mixed collection features.
+  Fixed ``Patches`` hit testing, hover anchoring, and translucent outline compositing.

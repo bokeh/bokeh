@@ -1,1 +1,1 @@
-* **BUG** Actually fix clipping in SVG <text> nodes
+* Actually fix clipping in SVG <text> nodes

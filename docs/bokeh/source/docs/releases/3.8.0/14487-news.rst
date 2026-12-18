@@ -1,1 +1,1 @@
-* **FEAT** Added support for ``Plot`` side panel layouts and ``SizeBar`` annotation
+* Added support for ``Plot`` side panel layouts and ``SizeBar`` annotation

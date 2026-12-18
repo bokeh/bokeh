@@ -1,1 +1,1 @@
-* **TASK** ``ColorMap`` widget was renamed to ``PaletteSelect``
+* ``ColorMap`` widget was renamed to ``PaletteSelect``
