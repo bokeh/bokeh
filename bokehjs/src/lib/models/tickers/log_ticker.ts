@@ -1,5 +1,6 @@
 import type {TickSpec} from "./ticker"
 import {AdaptiveTicker} from "./adaptive_ticker"
+import {clip_ticks} from "./continuous_ticker"
 import {range} from "core/util/array"
 import type * as p from "core/properties"
 
@@ -24,7 +25,7 @@ export class LogTicker extends AdaptiveTicker {
 
   override get_ticks_no_defaults(data_low: number, data_high: number, _cross_loc: number, desired_n_ticks: number): TickSpec<number> {
     const num_minor_ticks = this.num_minor_ticks
-    const minor_ticks = []
+    let minor_ticks: number[] = []
 
     const base = this.base
 
@@ -41,22 +42,24 @@ export class LogTicker extends AdaptiveTicker {
       const start_factor = floor(data_low / interval)
       const end_factor   = ceil(data_high / interval)
 
-      ticks = range(start_factor, end_factor + 1)
+      const candidates = range(start_factor, end_factor + 1)
         .filter((factor) => factor != 0)
         .map((factor) => factor*interval)
-        .filter((tick) => data_low <= tick && tick <= data_high)
+      ticks = clip_ticks(candidates, data_low, data_high, interval)
 
       if (num_minor_ticks > 0 && ticks.length > 0) {
         const minor_interval = interval / num_minor_ticks
         const minor_offsets = range(0, num_minor_ticks).map((i) => i*minor_interval)
+        const minor_candidates = []
         for (const x of minor_offsets.slice(1)) {
-          minor_ticks.push(ticks[0] - x)
+          minor_candidates.push(ticks[0] - x)
         }
         for (const tick of ticks) {
           for (const x of minor_offsets) {
-            minor_ticks.push(tick + x)
+            minor_candidates.push(tick + x)
           }
         }
+        minor_ticks.push(...clip_ticks(minor_candidates, data_low, data_high, minor_interval))
       }
     } else {
       const d = 0.000001
@@ -83,11 +86,12 @@ export class LogTicker extends AdaptiveTicker {
           }
         }
       }
+      minor_ticks = minor_ticks.filter((tick) => data_low <= tick && tick <= data_high)
     }
 
     return {
-      major: ticks.filter((tick) => data_low <= tick && tick <= data_high),
-      minor: minor_ticks.filter((tick) => data_low <= tick && tick <= data_high),
+      major: ticks,
+      minor: minor_ticks,
     }
   }
 }

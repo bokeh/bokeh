@@ -5,7 +5,32 @@ import type * as p from "core/properties"
 import {range} from "core/util/array"
 import {logger} from "core/logging"
 
-const {abs, ceil, floor, max, min} = Math
+const {abs, ceil, floor, max, min, sign} = Math
+
+/**
+ * Returns the candidate ticks that lie in `[low, high]`, in order.
+ *
+ * Candidates are usually computed as `factor*interval`, which carries rounding error (e.g.
+ * `6*0.05` is `0.30000000000000004`), so a tick within a few ulps of a bound counts as being
+ * on that bound and is snapped to it. The tolerance is capped at a quarter of `spacing`, so at
+ * large offsets (where a few ulps can exceed the spacing) distinct ticks never collapse onto the
+ * same bound. A tick only snaps to a bound with the same sign; otherwise (e.g. `0` against a
+ * bound of `-2.8e-17`) it goes through the plain range check, so no `-0` or `2.8e-17` tick appears.
+ */
+export function clip_ticks(ticks: Iterable<number>, low: number, high: number, spacing: number): number[] {
+  const eps = min(4*Number.EPSILON*max(abs(low), abs(high)), spacing/4)
+  const result: number[] = []
+  for (const tick of ticks) {
+    if (abs(tick - low) <= eps && sign(tick) == sign(low)) {
+      result.push(low)
+    } else if (abs(tick - high) <= eps && sign(tick) == sign(high)) {
+      result.push(high)
+    } else if (low <= tick && tick <= high) {
+      result.push(tick)
+    }
+  }
+  return result
+}
 
 // The base class for all Ticker objects. It needs to be subclassed before
 // being used. The simplest subclass is SingleIntervalTicker.
@@ -78,50 +103,21 @@ export abstract class ContinuousTicker extends Ticker {
     } else {
       factors = range(start_factor, end_factor + 1)
     }
-    // `factor*interval` carries rounding error (e.g. 6*0.05 is 0.30000000000000004), so a
-    // tick within a few ulps of a bound counts as being on that bound and is snapped to it.
-    // The tolerance is capped at a quarter of the tick spacing, so at large offsets (where a
-    // few ulps can exceed the spacing) distinct ticks are never snapped onto the same bound.
-    const ulps = 4*Number.EPSILON*max(abs(data_low), abs(data_high))
-    const clip = (tick: number, spacing: number): number | null => {
-      const eps = min(ulps, spacing/4)
-      if (abs(tick - data_low) <= eps) {
-        // Don't snap across zero (e.g. tick=0 snapping to data_low=2.8e-17 would produce -0 for negative ranges)
-        return (tick >= 0) !== (data_low >= 0) ? tick : data_low
-      } else if (abs(tick - data_high) <= eps) {
-        // Don't snap across zero (e.g. tick=0 snapping to data_high=-2.8e-17 would produce -0)
-        return (tick >= 0) !== (data_high >= 0) ? tick : data_high
-      } else if (data_low <= tick && tick <= data_high) {
-        return tick
-      } else {
-        return null
-      }
-    }
-    const ticks: number[] = []
-    for (const factor of factors) {
-      const tick = clip(factor*interval, interval)
-      if (tick != null) {
-        ticks.push(tick)
-      }
-    }
+    const ticks = clip_ticks(factors.map((factor) => factor*interval), data_low, data_high, interval)
     const minor_ticks = []
     if (num_minor_ticks > 0 && ticks.length > 0) {
       const minor_interval = interval / num_minor_ticks
       const minor_offsets = range(0, num_minor_ticks).map((i) => i*minor_interval)
+      const candidates = []
       for (const x of minor_offsets.slice(1)) {
-        const mt = clip(ticks[0] - x, minor_interval)
-        if (mt != null) {
-          minor_ticks.push(mt)
-        }
+        candidates.push(ticks[0] - x)
       }
       for (const tick of ticks) {
         for (const x of minor_offsets) {
-          const mt = clip(tick + x, minor_interval)
-          if (mt != null) {
-            minor_ticks.push(mt)
-          }
+          candidates.push(tick + x)
         }
       }
+      minor_ticks.push(...clip_ticks(candidates, data_low, data_high, minor_interval))
     }
     return {
       major: ticks,

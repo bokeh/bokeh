@@ -71,12 +71,24 @@ describe("SingleIntervalTicker Model", () => {
     })
 
     it("should not snap ticks across zero when the bound is a near-zero float artifact", () => {
-      // `start + width` arithmetic can place data_high a few ulps below zero (e.g. -2.8e-17).
-      // The 0 tick must stay at +0, not snap to data_high, to avoid a -0 label.
+      // `start + width` arithmetic can place a bound a few ulps away from zero (e.g. -2.8e-17).
+      // The 0 tick is outside such a range, so it is dropped rather than snapped to a -0 or
+      // 2.8e-17 tick.
       const ticker = SingleIntervalTicker.create({interval: 0.1, num_minor_ticks: 0})
-      const {major} = ticker.get_ticks(-0.7, -2.8e-17, range, NaN)
-      expect(major.includes(0)).to.be.true
-      expect(major.some(t => Object.is(t, -0))).to.be.false
+      const {major: below} = ticker.get_ticks(-0.7, -2.8e-17, range, NaN)
+      expect(below.length).to.be.equal(7)
+      expect(below[6]).to.be.equal(-0.1)
+      const {major: above} = ticker.get_ticks(2.8e-17, 0.7, range, NaN)
+      expect(above.length).to.be.equal(7)
+      expect(above[0]).to.be.equal(0.1)
+      expect(above[6]).to.be.equal(0.7)
+    })
+
+    it("should keep a tick on a zero bound", () => {
+      const ticker = SingleIntervalTicker.create({interval: 0.1, num_minor_ticks: 0})
+      const {major} = ticker.get_ticks(-0.3, 0, range, NaN)
+      expect(major.length).to.be.equal(4)
+      expect(Object.is(major[3], 0)).to.be.true
     })
 
     it("should not add ticks outside of the range", () => {
