@@ -11,6 +11,7 @@ Contribute
     dev_guide/creating_issues
     dev_guide/pull_requests
     dev_guide/documentation
+    dev_guide/release_documentation
     dev_guide/testing
     dev_guide/writing_tests
     dev_guide/python

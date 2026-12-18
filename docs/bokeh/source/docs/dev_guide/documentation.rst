@@ -730,8 +730,14 @@ For example:
         defaults to all renderers on a plot.
         """)
 
+.. _release_notes_and_migration_guides:
+
 Release notes and migration guides
 ----------------------------------
+
+Maintainers operating the note bot or publishing documentation should use the
+:ref:`maintainer_release_documentation` for credentials, deployment settings,
+permissions, release flow, and recovery procedures.
 
 Put entries under ``docs/bokeh/source/docs/releases/<version>/`` for the exact
 release that will ship the change. The docs build groups minor and patch
