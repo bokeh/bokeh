@@ -336,7 +336,6 @@ def _news_body(item: Release, inventory: dict[str, str], sri_links: dict[str, st
 def assemble_news(source: Path, output: Path, version: Version, *,
                   published: set[Version], categories: dict[str, str], migration_preview: bool = False) -> None:
     from bokeh.resources import get_all_sri_versions
-    from bokeh.sphinxext._internal.bokeh_roles import BOKEH_GH
 
     all_items = releases(source)
     items = [
@@ -349,7 +348,7 @@ def assemble_news(source: Path, output: Path, version: Version, *,
     sri_ref = max(published, default=None) if version.is_prerelease or version.local else version
     sri_versions = get_all_sri_versions()
     sri_links = {
-        str(item.version): f"{BOKEH_GH}/tree/{sri_ref}/src/bokeh/_sri/{item.version}.json"
+        str(item.version): f"https://raw.githubusercontent.com/bokeh/bokeh/refs/tags/{sri_ref}/src/bokeh/_sri/{item.version}.json"
         for item in items
         if sri_ref is not None and item.version <= sri_ref and str(item.version) in sri_versions
     }

@@ -76,7 +76,8 @@ def test_release_series_and_migration_links(release_sources: Path, tmp_path: Pat
     earlier = major.split(".. _release-3-9-0:", 1)[1]
     assert "Earlier entry (:bokeh-pull:`11111`)." in earlier
     assert ".. rubric::" not in earlier
-    assert "/tree/3.10.2/src/bokeh/_sri/3.10.2.json" in major
+    assert "https://raw.githubusercontent.com/bokeh/bokeh/refs/tags/3.10.2/src/bokeh/_sri/3.10.2.json" in major
+    assert "https://raw.githubusercontent.com/bokeh/bokeh/refs/tags/3.10.2/src/bokeh/_sri/3.9.0.json" in major
     assert "Table of SRI Hashes" not in major
     assert "/_sri/4.0.0.json" not in landing
     assert 'data-release-series-redirect href="../index.html#series-3-10"' in (
