@@ -35,6 +35,9 @@ jobs:
           activate-environment: docs-py315
           locked: true
 
+      - name: Generate Bokeh package metadata
+        run: python setup.py egg_info
+
       - name: Check PR release fragments
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -75,6 +78,9 @@ jobs:
           environments: docs-py315
           activate-environment: docs-py315
           locked: true
+
+      - name: Generate Bokeh package metadata
+        run: python setup.py egg_info
 
       - name: Build migration guide
         env:

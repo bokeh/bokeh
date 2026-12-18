@@ -311,7 +311,7 @@ def test_empty_fragments_and_guides_render_nothing(release_sources: Path, tmp_pa
     directory = release_sources / '3.10.0'
     for name in ('12345-news.rst', '12345-migration.rst', 'summary.rst', 'upgrade.rst',
                  'migration-topics/extensions.rst'):
-        (directory / name).write_text(empty)
+        (directory / name).write_text(empty, encoding="utf-8")
     (directory / '56789-news.rst').write_text('.. migration: extensions\n\n* Keep this change.\n')
     assert read_news_fragment(directory / '12345-news.rst') == ('', None)
     assert read_migration_fragment(directory / '12345-migration.rst') == ''

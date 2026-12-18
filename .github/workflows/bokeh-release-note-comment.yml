@@ -33,6 +33,9 @@ jobs:
           activate-environment: docs-py315
           locked: true
 
+      - name: Generate Bokeh package metadata
+        run: python setup.py egg_info
+
       - name: Add supplied release notes
         env:
           GH_TOKEN: ${{ secrets.RELEASE_NOTES_TOKEN }}
