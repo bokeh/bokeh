@@ -811,7 +811,7 @@ Supply either section or both. The workflow commits the supplied text to
 ``<PR>-news.rst`` and ``<PR>-migration.rst`` in the specified version directory.
 Posting another command or editing the description or comment replaces the supplied files,
 including any intervening manual edits. Omitted sections retain their files.
-An identical command creates no new commit. Editing only the PR title or
+An identical command creates no new commit or acknowledgement comment. Editing only the PR title or
 pushing code does not rerun the command. Later edits to the description rerun
 its command and replace any supplied fragments, including manual fragment edits.
 
@@ -819,6 +819,11 @@ The PR author can run the command for a branch in their own personal fork.
 Commands targeting branches in the Bokeh repository or someone else's fork
 require write, maintain, or admin permission on the Bokeh repository.
 Commands shown inside fenced Markdown examples in the description are ignored.
+Each command runs independently. If simultaneous commands collide when pushing,
+the bot fetches the updated branch and retries up to three times. Check workflow
+failures and retry a command if all attempts fail.
+For separate commands targeting the same fragment, the last successful write
+wins. This can differ from the order commands were posted.
 
 For a PR from your personal fork, open the PR's **Conversation** tab on GitHub
 and select **Allow edits from maintainers** near the bottom of the right
@@ -912,8 +917,14 @@ During a release build, the release tooling copies missing release files
 and SRI manifests from older stable tags into the staging
 commit. This picks up maintenance releases made on older branches.
 Corrections already present on the release branch take precedence.
-Deleting a published source file alone does not retire it: the next import
-restores it from its release tag. Keep corrections in the original file.
+To intentionally remove a published source file, delete it and add a sibling
+file with ``.removed`` appended to its name. For example, replace
+``12345-migration.rst`` with ``12345-migration.rst.removed`` containing a short
+reason for the removal. Both tag import paths respect this marker. The marker
+is not rendered. For a renamed topic, leave a marker at the old path and update
+any ``.. migration:`` links to the new topic name. To restore a retired file,
+remove its marker first. CI rejects a source file and its removal marker
+existing together.
 
 Release notes use the repository's ``github-link-cards.json`` cache for
 categories and hover cards. Release builds fetch metadata for missing
@@ -924,9 +935,17 @@ entries whose titles, states, or labels may have changed.
 
 The full docs build also uses the sitemap to select historical releases. To
 build against a local copy of the index, set ``BOKEH_RELEASE_SITEMAP`` to its
-path. If the sitemap is unavailable, the full docs build warns and uses local
-stable Git tags for its preview. Migration publishing requires the sitemap
-and does not use that fallback.
+path. If the sitemap is unavailable or invalid, the full docs build prints a
+notice and uses local stable Git tags for its preview. Without usable tags,
+including in source archives or shallow clones, it uses the local release
+sources and explicitly reports that publication status is unverified.
+These notices do not fail a preview built with ``-W``. Release docs builds
+(which set ``BOKEH_DOCS_VERSION``) and migration publishing require a valid
+sitemap and do not use either fallback.
+
+Migration attribution groups such as ``(see #123, #456)`` are collected into
+the References line. Links used as part of instructional prose stay in place,
+and links inside literal code examples are not collected or changed.
 
 Unreleased notes omit links to migration pages that have not been published.
 When previewing both sites locally, add ``-D bokeh_migration_preview=1`` to

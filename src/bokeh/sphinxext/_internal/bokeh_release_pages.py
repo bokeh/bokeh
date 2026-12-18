@@ -11,17 +11,16 @@ from __future__ import annotations
 import json
 import os
 import re
-import warnings
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from pathlib import Path
-from subprocess import check_output
+from subprocess import CalledProcessError, check_output
 from typing import TYPE_CHECKING
-from urllib.error import URLError
 from urllib.parse import urlsplit
 from urllib.request import urlopen
 
 from packaging.version import Version
+from sphinx.util import logging
 
 if TYPE_CHECKING:
     from sphinx.application import Sphinx
@@ -86,13 +85,24 @@ def releases(source: Path) -> list[Release]:
         if str(version) != directory.name or len(version.release) != 3:
             raise ValueError(f"Expected a canonical exact version: {directory}")
         for path in directory.iterdir():
+            if path.name == ".DS_Store":
+                continue
             if path.name == "migration-topics" and path.is_dir():
                 for topic in path.iterdir():
-                    if topic.suffix != ".rst" or not TOPIC.fullmatch(topic.stem) or not topic.is_file():
+                    if topic.name == ".DS_Store":
+                        continue
+                    original = topic.with_name(topic.name.removesuffix(".removed"))
+                    if original.suffix != ".rst" or not TOPIC.fullmatch(original.stem) or not topic.is_file():
                         raise ValueError(f"Invalid migration topic: {topic}")
-            elif not path.is_file() or (path.name not in ("summary.rst", "upgrade.rst") and
-                                         not FRAGMENT.fullmatch(path.name)):
-                raise ValueError(f"Invalid release source: {path}")
+                    if topic != original and original.exists():
+                        raise ValueError(f"Removed migration topic still exists: {original}")
+            else:
+                original = path.with_name(path.name.removesuffix(".removed"))
+                if not path.is_file() or (original.name not in ("summary.rst", "upgrade.rst") and
+                                          not FRAGMENT.fullmatch(original.name)):
+                    raise ValueError(f"Invalid release source: {path}")
+                if path != original and original.exists():
+                    raise ValueError(f"Removed release source still exists: {original}")
         result.append(Release(version, directory))
     return sorted(result, key=lambda item: item.version, reverse=True)
 
@@ -111,19 +121,28 @@ def sitemap_versions(data: bytes) -> set[Version]:
     return versions
 
 
-def published_versions(*, strict: bool = False) -> set[Version]:
+def published_versions(*, strict: bool = False, source: Path | None = None) -> set[Version]:
     if filename := os.environ.get("BOKEH_RELEASE_SITEMAP"):
         return sitemap_versions(Path(filename).read_bytes())
     try:
         with urlopen(SITEMAP, timeout=20) as response:
             return sitemap_versions(response.read())
-    except (URLError, TimeoutError):
+    except (OSError, ET.ParseError, ValueError) as error:
         if strict:
             raise
         root = Path(__file__).resolve().parents[4]
-        tags = check_output(["git", "tag", "--list"], cwd=root, text=True).splitlines()
-        warnings.warn("Release sitemap unavailable. Using local stable Git tags for this preview.", stacklevel=2)
-        return {Version(tag) for tag in tags if re.fullmatch(r"\d+\.\d+\.\d+", tag)}
+        try:
+            tags = check_output(["git", "tag", "--list"], cwd=root, text=True, stderr=-1).splitlines()
+        except (OSError, CalledProcessError):
+            tags = []
+        versions = {Version(tag) for tag in tags if re.fullmatch(r"\d+\.\d+\.\d+", tag)}
+        origin = "local stable Git tags"
+        if not versions:
+            source = source or root / "docs/bokeh/source/docs/releases"
+            versions = {item.version for item in releases(source)} if source.is_dir() else set()
+            origin = "local release sources (publication status unverified)"
+        logging.getLogger(__name__).info("Release sitemap unavailable (%s). Preview uses %s.", error, origin)
+        return versions
 
 
 def _read(path: Path) -> str:
@@ -171,24 +190,63 @@ def assemble_migration(source: Path, output: Path, *,
             recipes = []
             for key, path in item.recipes():
                 recipe = read_migration_fragment(path)
-                references = {f"{PULLS}{key}": key} if key.isdecimal() else {}
-
-                def collect_reference(match: re.Match[str]) -> str:
-                    label, url, number = match.groups()
-                    references[url] = number
-                    return "RELEASE_REFERENCE" if label == f"#{number}" else match[0]
-
-                recipe = re.sub(
-                    r"`([^`]+) <(https://github\.com/bokeh/bokeh/(?:issues|pull)/(\d+))>`__?",
-                    collect_reference, recipe,
-                )
-                recipe = re.sub(r"[ \t]*\((?:RELEASE_REFERENCE[ \t,]*)+\)", "", recipe)
-                recipe = recipe.replace("RELEASE_REFERENCE", "")
+                recipe, references = migration_references(recipe, key)
                 recipes.append((key, recipe, references))
             sections.append(dict(item=item, upgrade=_read(item.source / "upgrade.rst"), recipes=recipes))
         _write(output, f"{series}/index",
                MIGRATION_SERIES.render(series=series, releases=sections, pulls=PULLS).strip())
     return inventory
+
+
+def migration_references(recipe: str, key: str) -> tuple[str, dict[str, str]]:
+    """ Extract attribution groups while preserving instructional prose and literal code. """
+    references = {f"{PULLS}{key}": key} if key.isdecimal() else {}
+    link = re.compile(r"`([^`]+) <(https://github\.com/bokeh/bokeh/(?:issues|pull)/(\d+))>`__?")
+
+    def attribution(text: str) -> bool:
+        links = list(link.finditer(text))
+        remainder = link.sub("", text)
+        return bool(links) and all(match[1] == f"#{match[3]}" for match in links) and bool(
+            re.fullmatch(r"(?:see\s+)?[\s,.]*", remainder, flags=re.IGNORECASE),
+        )
+
+    def collect(text: str) -> None:
+        for match in link.finditer(text):
+            references[match[2]] = match[3]
+
+    def parenthetical(match: re.Match[str]) -> str:
+        if attribution(match[1]):
+            collect(match[1])
+            return ""
+        return match[0]
+
+    output = []
+    literal = False
+    for paragraph in re.split(r"(\n[ \t]*\n)", recipe):
+        if not paragraph.strip():
+            output.append(paragraph)
+            continue
+        if literal and paragraph[0].isspace():
+            output.append(paragraph)
+            continue
+        directive = re.search(r"(?m)^\s*\.\. ([\w-]+)::", paragraph)
+        literal = ((directive is None and paragraph.rstrip().endswith("::")) or
+                   (directive is not None and directive[1] in ("code-block", "code", "sourcecode")) or
+                   paragraph.lstrip().startswith(">>> "))
+        if literal:
+            output.append(paragraph)
+            continue
+        pieces = re.split(r"(``.*?``)", paragraph, flags=re.DOTALL)
+        for index in range(0, len(pieces), 2):
+            text = pieces[index]
+            if attribution(text.strip().removeprefix("References:").strip()):
+                collect(text)
+                pieces[index] = link.sub("", text).rstrip() if index else ""
+            else:
+                collect(text)
+                pieces[index] = re.sub(r"[ \t]*\(([^()]*)\)", parenthetical, text)
+        output.append("".join(pieces))
+    return "".join(output), references
 
 
 def read_migration_fragment(path: Path) -> str:
@@ -334,7 +392,8 @@ def _generate_news(app: Sphinx) -> None:
     cards = json.loads((Path(app.srcdir) / "_static" / GITHUB_LINK_CARDS).read_text(encoding="utf-8"))
     categories = {key: entry[2] for key, entry in cards.items() if len(entry) > 2 and entry[2] in NEWS_RUBRICS}
     assemble_news(docs / "releases", docs / "releases", Version(app.config.release),
-                  published=published_versions(), categories=categories,
+                  published=published_versions(strict=bool(os.environ.get("BOKEH_DOCS_VERSION")),
+                                               source=docs / "releases"), categories=categories,
                   migration_preview=app.config.bokeh_migration_preview)
 
 

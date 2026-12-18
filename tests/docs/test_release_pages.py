@@ -1,4 +1,6 @@
 from pathlib import Path
+from typing import Any
+from xml.etree.ElementTree import ParseError
 
 import pytest
 from packaging.version import Version
@@ -176,13 +178,12 @@ def test_sitemap_network_failure_falls_back_only_for_preview(monkeypatch: pytest
 
     monkeypatch.delenv("BOKEH_RELEASE_SITEMAP", raising=False)
 
-    def unavailable(*args, **kwargs):
+    def unavailable(*args: Any, **kwargs: Any) -> Any:
         raise URLError("Offline")
 
     monkeypatch.setattr(pages, "urlopen", unavailable)
     monkeypatch.setattr(pages, "check_output", lambda *args, **kwargs: "3.10.2\n4.0.0rc1\n")
-    with pytest.warns(UserWarning, match="local stable Git tags"):
-        assert pages.published_versions() == {Version("3.10.2")}
+    assert pages.published_versions() == {Version("3.10.2")}
     with pytest.raises(URLError):
         pages.published_versions(strict=True)
 
@@ -192,3 +193,111 @@ def test_final_release_links_to_guide_published_during_deploy(release_sources: P
     assemble_news(release_sources, output, Version("4.0.0"), published=PUBLISHED, categories={})
     landing = (output / "landing.inc").read_text()
     assert "/migration-guide/4.0/#migration-4-0-0-34567" in landing
+
+
+@pytest.mark.parametrize("failure", [ConnectionResetError("reset"), b"not XML", b"<html/>"])
+@pytest.mark.parametrize("git_available", [True, False])
+def test_offline_preview_without_tags_uses_sources(
+    release_sources: Path, monkeypatch: pytest.MonkeyPatch, failure: Exception | bytes, git_available: bool,
+) -> None:
+    from contextlib import nullcontext
+    from subprocess import CalledProcessError
+    from types import SimpleNamespace
+
+    from bokeh.sphinxext._internal import bokeh_release_pages as pages
+
+    monkeypatch.delenv("BOKEH_RELEASE_SITEMAP", raising=False)
+
+    def unavailable(*args: Any, **kwargs: Any) -> Any:
+        if isinstance(failure, Exception):
+            raise failure
+        return nullcontext(SimpleNamespace(read=lambda: failure))
+
+    def tags(*args: Any, **kwargs: Any) -> str:
+        if not git_available:
+            raise CalledProcessError(128, "git")
+        return ""
+
+    monkeypatch.setattr(pages, "urlopen", unavailable)
+    monkeypatch.setattr(pages, "check_output", tags)
+    assert pages.published_versions(source=release_sources) == PUBLISHED | {Version("4.0.0")}
+    with pytest.raises((OSError, ValueError, ParseError)):
+        pages.published_versions(strict=True, source=release_sources)
+
+
+def test_removal_markers_and_finder_files(release_sources: Path, tmp_path: Path) -> None:
+    from bokeh.sphinxext._internal.bokeh_release_pages import releases
+
+    directory = release_sources / "3.10.0"
+    (directory / '.DS_Store').write_bytes(b'Finder metadata')
+    (directory / 'migration-topics/.DS_Store').write_bytes(b'Finder metadata')
+    recipe = directory / "12345-migration.rst"
+    recipe.unlink()
+    marker = directory / "12345-migration.rst.removed"
+    marker.write_text("Removed incorrect advice.\n")
+    inventory = assemble_migration(release_sources, tmp_path / "guide")
+    assert "3.10.0/12345" not in inventory
+    recipe.write_text("Restored\n~~~~~~~~\n\nInstructions.\n")
+    with pytest.raises(ValueError, match="still exists"):
+        releases(release_sources)
+
+
+def test_reference_extraction_preserves_code_and_prose() -> None:
+    from bokeh.sphinxext._internal.bokeh_release_pages import migration_references
+
+    issue = '`#42 <https://github.com/bokeh/bokeh/issues/42>`__'
+    other = '`#43 <https://github.com/bokeh/bokeh/pull/43>`__'
+    code = '`#99 <https://github.com/bokeh/bokeh/pull/99>`__'
+    recipe = (
+        f"Title\n~~~~~\n\nUse this (see {issue},\n{other}).\n\n"
+        f"Behavior fixed in {issue}.\n\nReferences: {issue}\n\n"
+        f".. code-block:: text\n\n    Literal {code}\n\n"
+        f"Inline literal ``{code}`` stays too.\n"
+    )
+    body, refs = migration_references(recipe, '123')
+    assert 'Use this.' in body
+    assert f'Behavior fixed in {issue}.' in body
+    assert 'References:' not in body
+    assert f'Literal {code}' in body and f'``{code}``' in body
+    assert set(refs.values()) == {'123', '42', '43'}
+
+
+def test_references_after_inline_literals_preserve_punctuation() -> None:
+    from bokeh.sphinxext._internal.bokeh_release_pages import migration_references
+
+    body, refs = migration_references('Replace ``a`` with ``b``. `#12 <https://github.com/bokeh/bokeh/pull/12>`__', '123')
+    assert body == 'Replace ``a`` with ``b``.'
+    assert set(refs.values()) == {'123', '12'}
+
+
+def test_release_docs_require_a_valid_sitemap(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from types import SimpleNamespace
+    from urllib.error import URLError
+
+    from bokeh.sphinxext._internal import bokeh_release_pages as pages
+
+    static = tmp_path / '_static'
+    static.mkdir()
+    (static / pages.GITHUB_LINK_CARDS).write_text('{}')
+    app: Any = SimpleNamespace(srcdir=tmp_path, config=SimpleNamespace(release='4.0.0', bokeh_migration_preview=False))
+    monkeypatch.delenv('BOKEH_RELEASE_SITEMAP', raising=False)
+    monkeypatch.setenv('BOKEH_DOCS_VERSION', '4.0.0')
+
+    def unavailable(*args: Any, **kwargs: Any) -> Any:
+        raise URLError('Offline')
+
+    monkeypatch.setattr(pages, 'urlopen', unavailable)
+    with pytest.raises(URLError):
+        pages._generate_news(app)
+
+
+def test_reference_extraction_handles_admonitions_without_touching_doctests() -> None:
+    from bokeh.sphinxext._internal.bokeh_release_pages import migration_references
+
+    issue = '`#42 <https://github.com/bokeh/bokeh/issues/42>`__'
+    code = '`#99 <https://github.com/bokeh/bokeh/pull/99>`__'
+    recipe = f'Title\n~~~~~\n\n.. note::\n\n    Update this (see {issue}).\n\n>>> print("{code}")\n'
+    body, refs = migration_references(recipe, '123')
+    assert 'Update this.' in body
+    assert f'>>> print("{code}")' in body
+    assert set(refs.values()) == {'123', '42'}

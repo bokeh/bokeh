@@ -13,6 +13,7 @@ import json
 import re
 from pathlib import Path
 from subprocess import run
+from typing import Any
 
 from bokeh.sphinxext._internal.bokeh_release_pages import FRAGMENT, GITHUB_LINK_CARDS
 
@@ -22,13 +23,13 @@ TYPES = {"bug": "BUG", "feature": "FEAT", "task": "TASK"}
 LINK = re.compile(r"(?::bokeh-(?:issue|pull):`|https://github\.com/bokeh/bokeh/(?:issues|pull)/)([1-9][0-9]*)")
 
 
-def _type_labels(node: dict) -> set[str]:
+def _type_labels(node: dict[str, Any]) -> set[str]:
     return {TYPES[kind] for label in node.get("labels", {}).get("nodes", [])
             if label["name"].casefold().startswith("type: ")
             and (kind := label["name"][6:].casefold()) in TYPES}
 
 
-def github_category(node: dict, referenced: list[dict] | None = None) -> str | None:
+def github_category(node: dict[str, Any], referenced: list[dict[str, Any]] | None = None) -> str | None:
     direct = TYPES.get((node.get("issueType") or {}).get("name", "").casefold())
     if direct is not None:
         return direct
@@ -43,7 +44,7 @@ def github_category(node: dict, referenced: list[dict] | None = None) -> str | N
     return None
 
 
-def referenced_issues(body: str, *, exclude: set[int] | None = None) -> list[dict]:
+def referenced_issues(body: str, *, exclude: set[int] | None = None) -> list[dict[str, Any]]:
     numbers = sorted({int(match[1] or match[2]) for match in re.finditer(
         r"https://github\.com/bokeh/bokeh/issues/([0-9]+)|(?<![\w/#])#([0-9]+)\b", body,
     )} - (exclude or set()))
@@ -73,7 +74,7 @@ def main() -> None:
     parser.add_argument("--full", action="store_true", help="Refresh all referenced PRs and issues")
     args = parser.parse_args()
 
-    numbers = set()
+    numbers: set[int] = set()
     for directory in (SOURCE / "docs" / "releases").iterdir():
         if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", directory.name):
             continue
