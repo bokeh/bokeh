@@ -144,6 +144,23 @@ describe("PanTool", () => {
     })
   }
 
+  for (const [start, end] of [[0.9, 1.2], [100.25, 100.55]]) {
+    it(`should pan [${start}, ${end}] both ways at equal minimum and maximum intervals of 0.3`, async () => {
+      // No two floats near these endpoints are exactly 0.3 apart.
+      const x_range = Range1d.create({start, end, min_interval: 0.3, max_interval: 0.3})
+      const view = await fixed_pan_plot({x_range})
+      const ac = actions(view, {units: "screen"})
+      const from = xy(210, 175)
+      for (const dx of [-56, 56]) {
+        x_range.setv({start, end})
+        const shift = -dx*(end - start)/view.frame.bbox.width
+        await ac.pan(from, xy(from.x + dx, from.y), 2)
+        expect(x_range.interval).to.be.similar([start + shift, end + shift], 1e-12)
+        expect(x_range.span).to.be.similar(0.3, 1e-12)
+      }
+    })
+  }
+
   it("should restore pans at fractional interval limits after undo and redo", async () => {
     const width = 0.1
     const cases = [
