@@ -22,6 +22,7 @@ from .action import FAILED, PASSED, ActionReturn
 from .config import ANY_VERSION, FULL_VERSION, Config
 from .git import get_tags
 from .npm import NPM_PACKAGES
+from .paths import DOCS_PATH, RELEASES_PATH, REPO_PATH
 from .system import System
 from .util import skip_for_prerelease
 
@@ -38,6 +39,7 @@ __all__ = (
     "update_bokehjs_versions",
     "update_jupyter_version",
     "update_changelog",
+    "update_github_link_cards",
     "update_hash_manifest",
     "update_switcher_json",
     "verify_conda_package",
@@ -108,7 +110,7 @@ def build_docs(config: Config, system: System) -> ActionReturn:
         for name in ("GOOGLE_API_KEY", "CARTO_API_KEY"):
             if not getenv(name):
                 raise RuntimeError(f"{name} is required for release documentation builds")
-        system.cd("docs/bokeh")
+        system.cd(str(DOCS_PATH))
         # Release CI uses a detached Pixi environment; keep Make in that active
         # environment and let Sphinx distribute work across the runner's CPUs.
         system.run(
@@ -248,7 +250,7 @@ def update_jupyter_version(config: Config, system: System) -> ActionReturn:
     except Exception as e:
         return FAILED("Unable to update the Jupyter frontend version", details=e.args)
     for path in (package_path, lock_path):
-        config.add_modified(path.as_posix())
+        config.add_modified(str(path))
     return PASSED(f"Updated Jupyter frontend version to {config.js_version!r}")
 
 
@@ -292,7 +294,7 @@ def update_switcher_json(
         minor_versions:int=5,
     ) -> ActionReturn:
 
-    switcher_path = Path(__file__).parents[2] / "docs" / "bokeh" / "switcher.json"
+    switcher_path = DOCS_PATH / "switcher.json"
     base_url = "https://docs.bokeh.org/en/"
 
     try:
@@ -374,7 +376,7 @@ def update_switcher_json(
             json.dump(switcher_list, f, indent=2)
             f.write("\n")
 
-        config.add_modified("docs/bokeh/switcher.json")
+        config.add_modified(str(switcher_path.relative_to(REPO_PATH)))
         return PASSED("Switcher.json was updated.")
     except (OSError, RuntimeError, ValueError) as e:
         return FAILED("Switcher.json update failed", details=e.args)
@@ -389,30 +391,21 @@ def update_changelog(config: Config, system: System) -> ActionReturn:
         return FAILED("CHANGELOG update failed", details=e.args)
 
 
-def _tagged_files(system: System, tag: str, *paths: str) -> list[str]:
-    pathspec = " ".join(quote(path) for path in paths)
+def _tagged_files(system: System, tag: str, *paths: Path) -> list[str]:
+    pathspec = " ".join(quote((path.relative_to(REPO_PATH) if path.is_absolute() else path).as_posix()) for path in paths)
     output = system.run(f"git ls-tree -r --name-only -z {tag} -- {pathspec}", capture_stdout_only=True)
     return output.rstrip("\0").split("\0") if output else []
 
 
-def _read_tagged_file(system: System, tag: str, path: str) -> str:
-    return system.run(f"git show {quote(f'{tag}:{path}')}", capture_stdout_only=True)
+def _read_tagged_file(system: System, tag: str, path: Path) -> str:
+    relative = path.relative_to(REPO_PATH) if path.is_absolute() else path
+    return system.run(f"git show {quote(f'{tag}:{relative.as_posix()}')}", capture_stdout_only=True)
 
 
-def _legacy_release_summary(tag: str, content: str) -> str:
-    header = rf"\A\.\. _release-[^\n]+:\n\s*{re.escape(tag)}\n=+\n+"
-    body, count = re.subn(header, "", content)
-    if count != 1:
-        raise ValueError(f"Unexpected release notes heading for {tag}")
-    body = re.sub(r"^-{3,}$", lambda match: "~" * len(match[0]), body, flags=re.MULTILINE)
-    return body.rstrip() + "\n"
-
-
-@skip_for_prerelease
 def carry_forward_release_files(config: Config, system: System) -> ActionReturn:
     """ Carry forward missing release files from older stable tags. """
     manifest_dir = Path("src/bokeh/_sri")
-    release_dir = Path("docs/bokeh/source/docs/releases")
+    release_dir = RELEASES_PATH
     try:
         current = V(config.version)
         missing: dict[Path, str] = {}
@@ -421,7 +414,7 @@ def carry_forward_release_files(config: Config, system: System) -> ActionReturn:
                 continue
             manifest = manifest_dir / f"{tag}.json"
             if not manifest.exists():
-                for candidate in (manifest.as_posix(), f"bokeh/_sri/{tag}.json"):
+                for candidate in (manifest, Path("bokeh/_sri") / f"{tag}.json"):
                     if _tagged_files(system, tag, candidate):
                         missing[manifest] = _read_tagged_file(system, tag, candidate)
                         break
@@ -429,22 +422,27 @@ def carry_forward_release_files(config: Config, system: System) -> ActionReturn:
             directory = release_dir / tag
             if directory.exists():
                 continue
-            legacy = (release_dir / f"{tag}.rst").as_posix()
-            tagged = _tagged_files(system, tag, directory.as_posix(), legacy)
-            fragments = [path for path in tagged if path != legacy]
-            for path in fragments:
-                missing[Path(path)] = _read_tagged_file(system, tag, path)
-            if not fragments and legacy in tagged:
-                content = _read_tagged_file(system, tag, legacy)
-                missing[directory / "summary.rst"] = _legacy_release_summary(tag, content)
+            for path in _tagged_files(system, tag, directory):
+                source = Path(path)
+                missing[source] = _read_tagged_file(system, tag, source)
 
         for path, content in missing.items():
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content, encoding="utf-8")
-            config.add_new(path.as_posix())
-        return PASSED(f"Carried forward {len(missing)} files from older releases")
+            config.add_new(str(path))
+        return PASSED(f"Carried forward {len(missing)} files from older releases",
+                      details=sorted(str(path) for path in missing))
     except (OSError, RuntimeError, ValueError) as error:
         return FAILED("Could not carry forward older release files", details=error.args)
+
+
+def update_github_link_cards(config: Config, system: System) -> ActionReturn:
+    try:
+        system.run(f"python {quote(str(DOCS_PATH / 'scripts' / 'refresh_github_link_cards.py'))}")
+        config.add_modified(str((DOCS_PATH / "source" / "_static" / "github-link-cards.json").relative_to(REPO_PATH)))
+        return PASSED("Updated release-note GitHub metadata")
+    except RuntimeError as error:
+        return FAILED("Could not refresh release-note GitHub metadata", details=error.args)
 
 
 @skip_for_prerelease

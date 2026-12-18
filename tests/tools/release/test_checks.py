@@ -295,7 +295,7 @@ def test_check_docs_version_config_reports_file_errors(
         ("4.0.0/summary.rst", ActionResult.PASS),
         ("4.0.0/12345-news.rst", ActionResult.PASS),
         ("4.0.0/12345-migration.rst", ActionResult.FAIL),
-        ("4.0.0.rst", ActionResult.PASS),
+        ("4.0.0.rst", ActionResult.FAIL),
         (None, ActionResult.FAIL),
     ],
 )

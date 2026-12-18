@@ -7,14 +7,13 @@
 from __future__ import annotations
 
 import json
-import os
-from pathlib import Path
 
 from packaging.version import Version as V
 
 from .action import FAILED, PASSED, ActionReturn
 from .config import Config
 from .git import get_tags
+from .paths import DOCS_PATH, RELEASES_PATH
 from .pipeline import StepType
 from .system import System
 from .util import skip_for_prerelease
@@ -69,16 +68,12 @@ def check_repo_is_bokeh(config: Config, system: System) -> ActionReturn:
 
 @skip_for_prerelease
 def check_release_notes_present(config: Config, system: System) -> ActionReturn:
-    root = Path("docs/bokeh/source/docs/releases")
     version = config.version
-    source = root / version
-    legacy = root / f"{version}.rst"
+    source = RELEASES_PATH / version
     try:
         if (source / "summary.rst").is_file() or any(source.glob("*-news.rst")):
             return PASSED(f"Release notes for {version} exist in '{source}'")
-        if os.path.exists(legacy):
-            return PASSED(f"Release notes file '{legacy.name}' exists")
-        return FAILED(f"Release notes for {version} are missing from '{source}' and '{legacy.name}'")
+        return FAILED(f"Release notes for {version} are missing from '{source}'")
     except OSError as error:
         return FAILED("Could not check presence of release notes", details=error.args)
 
@@ -128,7 +123,7 @@ def check_checkout_matches_remote(config: Config, system: System) -> ActionRetur
 
 def check_docs_version_config(config: Config, system: System) -> ActionReturn:
     try:
-        with open(Path("docs/bokeh/switcher.json")) as fp:
+        with open(DOCS_PATH / "switcher.json") as fp:
             switcher = json.load(fp)
 
             if not config.prerelease and not any(entry.get("version") == config.version for entry in switcher):
