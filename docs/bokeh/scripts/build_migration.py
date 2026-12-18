@@ -30,11 +30,11 @@ RELEASES = Path("docs/bokeh/source/docs/releases")
 
 
 def import_tagged_releases(source: Path, published: set[Version], *, repo: Path = ROOT) -> None:
-    """ Import absent versions in full. Existing directories are authoritative. """
+    """ Fill missing release files from tags, preserving corrections and empty files. """
     tags = set(check_output(["git", "tag", "--list"], cwd=repo, text=True).splitlines())
     for version in sorted(published):
         destination = source / str(version)
-        if destination.exists() or str(version) not in tags:
+        if str(version) not in tags:
             continue
         prefix = RELEASES / str(version)
         ref = f"refs/tags/{version}"
@@ -49,6 +49,8 @@ def import_tagged_releases(source: Path, published: set[Version], *, repo: Path 
                   relative.suffix != ".rst" or not TOPIC.fullmatch(relative.stem)):
                 continue
             target = destination / relative
+            if target.exists():
+                continue
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(check_output(["git", "show", f"{ref}:{name}"], cwd=repo))
 

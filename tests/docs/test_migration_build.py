@@ -7,7 +7,7 @@ from packaging.version import Version
 from docs.bokeh.scripts.build_migration import import_tagged_releases
 
 
-def test_tagged_release_is_imported_once_and_then_authoritative(tmp_path: Path) -> None:
+def test_tagged_release_preserves_corrections_and_empty_files(tmp_path: Path) -> None:
     repo = tmp_path / "repo"
     repo.mkdir()
     run(["git", "init", "-q", str(repo)], check=True)
@@ -34,14 +34,14 @@ def test_tagged_release_is_imported_once_and_then_authoritative(tmp_path: Path) 
     assert (corrected.parent / "summary.rst").read_text() == "Release summary.\n"
     assert (corrected.parent / "789-news.rst").read_text() == "* Released change.\n"
     corrected.write_text("Corrected recipe.\n")
-    (corrected.parent / "456-migration.rst").unlink()
+    (corrected.parent / "456-migration.rst").write_text(".. this file is intentionally blank do not remove\n")
     (corrected.parent / "789-news.rst").unlink()
 
     import_tagged_releases(source, {Version("3.10.3")}, repo=repo)
 
     assert corrected.read_text() == "Corrected recipe.\n"
-    assert not (corrected.parent / "456-migration.rst").exists()
-    assert not (corrected.parent / "789-news.rst").exists()
+    assert (corrected.parent / "456-migration.rst").read_text() == ".. this file is intentionally blank do not remove\n"
+    assert (corrected.parent / "789-news.rst").read_text() == "* Released change.\n"
 
 
 @pytest.mark.parametrize("status", [0, 1])

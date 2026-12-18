@@ -908,21 +908,27 @@ The migration workflow gets published release versions from the public Bokeh
 sitemap index. The Release - Deploy workflow publishes the guide after
 successfully deploying a stable release. To publish a correction between
 releases, land it on the guide's publishing branch and run the migration
-workflow manually. When a version directory is absent, the build reads that
-version's complete release sources from its matching tag. This lets newly
+workflow manually. The build fills missing release source files from their
+matching tags, preserving existing files. This lets newly
 released maintenance versions appear before their sources are carried onto
 the publishing branch.
 
-During a release build, the release tooling imports absent version directories
-in full and copies missing SRI manifests from older stable tags into the staging
+During a release build, the release tooling imports missing release files
+and copies missing SRI manifests from older stable tags into the staging
 commit. This picks up maintenance releases made on older branches.
-Once a version directory exists in the repository, its contents are
-authoritative. Later imports leave that entire directory alone, preserving
-edits, renames, and deletions. No per-file removal markers are needed.
-Before correcting a version that is not yet in the repository, import its
-complete directory from the release tag first, then make the correction.
-Standalone builds stage absent versions temporarily. A release-tool import
-commits those sources to the publishing branch for subsequent corrections.
+Correct published entries by editing their existing files. To withdraw an
+entry, empty its file or leave only an RST comment, for example:
+
+.. code-block:: rst
+
+    .. this file is intentionally blank do not remove
+
+Keep the file in the repository. Empty, whitespace-only, or comment-only
+news fragments and migration recipes render nothing, including generated PR
+references and migration links. Empty ``summary.rst`` and ``upgrade.rst`` files
+also contribute no content. Existing empty files are preserved during imports.
+Deleting a file instead allows its tagged copy to be imported again.
+No removal markers or per-version import records are needed.
 
 Release notes use the repository's ``github-link-cards.json`` cache for
 categories and hover cards. Release builds fetch metadata for missing

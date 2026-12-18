@@ -292,3 +292,46 @@ def test_reference_extraction_handles_admonitions_without_touching_doctests() ->
     assert 'Update this.' in body
     assert f'>>> print("{code}")' in body
     assert set(refs.values()) == {'123', '42'}
+
+
+@pytest.mark.parametrize('empty', [
+    '',
+    '\n \t\n',
+    '.. this file is intentionally blank do not remove\n',
+    '..\tThis is a comment.\n',
+    '.. _This is an ordinary comment\n',
+    '.. Retired advice.\n\n   Kept to prevent re-import.\n\n.. Another comment.\n',
+])
+def test_empty_fragments_and_guides_render_nothing(release_sources: Path, tmp_path: Path, empty: str) -> None:
+    from bokeh.sphinxext._internal.bokeh_release_pages import read_migration_fragment
+
+    directory = release_sources / '3.10.0'
+    for name in ('12345-news.rst', '12345-migration.rst', 'summary.rst', 'upgrade.rst',
+                 'migration-topics/extensions.rst'):
+        (directory / name).write_text(empty)
+    (directory / '56789-news.rst').write_text('.. migration: extensions\n\n* Keep this change.\n')
+    assert read_news_fragment(directory / '12345-news.rst') == ('', None)
+    assert read_migration_fragment(directory / '12345-migration.rst') == ''
+    inventory = assemble_migration(release_sources, tmp_path / 'migration', published=PUBLISHED)
+    assert '3.10.0/12345' not in inventory
+    assert '3.10.0/extensions' not in inventory
+    assert not (tmp_path / 'migration/3.10/index.rst').exists()
+    assemble_news(release_sources, tmp_path / 'news', Version('4.0.0rc1'), published=PUBLISHED, categories={})
+    major = (tmp_path / 'news/3/index.rst').read_text()
+    assert ':bokeh-pull:`12345`' not in major
+    assert 'Keep this change (:bokeh-pull:`56789`).' in major
+    assert '/migration-guide/3.10/' not in major
+
+
+@pytest.mark.parametrize('content', [
+    '.. note::\n\n   Keep this advice.\n',
+    '..   note::\n\n   Keep this advice.\n',
+    '.. _target:\n',
+    '.. |replacement| replace:: content\n',
+    '.. [1] Footnote content.\n',
+])
+def test_rst_markup_is_not_mistaken_for_comments(release_sources: Path, tmp_path: Path, content: str) -> None:
+    directory = release_sources / '3.9.0'
+    (directory / 'upgrade.rst').write_text(content)
+    assemble_migration(release_sources, tmp_path / 'guide', published=PUBLISHED)
+    assert content.strip() in (tmp_path / 'guide/3.9/index.rst').read_text()
