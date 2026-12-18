@@ -609,6 +609,8 @@ Bug fixes
 * Fixed a ``Tooltip`` description of an input widget ignoring its ``target``
   when it was set after the widget was rendered.
 * Fixed plots getting stuck or breaking after extreme zooming in or out (:bokeh-pull:`15938`).
+* Fixed outlined text with a transparent or ``None`` fill being skipped in
+  ``Text`` visibility checks and rendering (:bokeh-issue:`16025`, :bokeh-pull:`16027`).
 * Fixed the WebGL backend drawing the outline of ``Rect`` glyphs with zero width
   or zero height as a line. Such rects are now skipped, as on the canvas and SVG
   backends (:bokeh-issue:`15990`).
