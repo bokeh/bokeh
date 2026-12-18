@@ -13,6 +13,7 @@ from ..core.has_props import HasProps
 from ..model.model import Model, _ModelInit
 from .coordinates import PlotMapping
 from .graphics import PathPlacement
+from .sources import IndexedDataSource
 
 class _GlyphInit(_ModelInit, total=False):
     ...
@@ -22,6 +23,9 @@ class Glyph(Model):
     def __init__(self, **kwargs: Unpack[_GlyphInit]) -> None: ...
 
     def coordinate_error(self, mapping: PlotMapping) -> str | None: ...
+
+    @classmethod
+    def check_source(cls, source: IndexedDataSource) -> None: ...
 
 class _XYGlyphInit(_GlyphInit, total=False):
     ...
