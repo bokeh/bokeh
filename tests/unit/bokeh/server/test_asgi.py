@@ -48,6 +48,7 @@ from bokeh.protocol.message import Message
 from bokeh.protocol.receiver import Receiver
 from bokeh.server.asgi import BokehASGI, _ASGIWebSocketTransport
 from bokeh.server.auth import AuthPolicy
+from bokeh.server.request import ServerRequest
 from bokeh.server.views.static_handler import StaticHandler
 from bokeh.settings import settings
 from bokeh.util.compiler import JavaScript
@@ -1190,6 +1191,33 @@ async def test_static_cache_validation(method: str, path: str, tmp_path: Path, m
         assert response_status(changed) == 200
         assert response_header(changed, b"etag") != etag
         assert response_body(changed) == (b"second" if method == "GET" else b"")
+    finally:
+        await app.core.stop()
+
+
+@pytest.mark.parametrize("method", ["GET", "HEAD"])
+@pytest.mark.parametrize("path", ["/static/file.txt", "/static/extensions/example/file.txt"])
+async def test_static_head_keyword(method: str, path: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Subclasses such as PanelASGI pass head instead of the request to the static helpers."""
+    class LegacyASGI(BokehASGI):
+        async def _global_static(self, route: str, request: ServerRequest, send: Any) -> None:
+            head = request.method == "HEAD"
+            if route.startswith("/static/extensions/"):
+                await self._serve_extension_static(send, route.removeprefix("/static/extensions/"), head=head)
+            else:
+                await self._serve_static(send, tmp_path, route.removeprefix("/static/"), head=head)
+
+    file = tmp_path / "file.txt"
+    file.write_bytes(b"data")
+    monkeypatch.setitem(extension_dirs, "example", tmp_path)
+    app = LegacyASGI(Application())
+    try:
+        response = await http_request(app, path, method=method, headers=[(b"if-none-match", b"*")])
+        assert response_status(response) == 200
+        assert response_header(response, b"etag") == f'"{hashlib.sha512(b"data").hexdigest()}"'.encode()
+        assert response_header(response, b"last-modified") == formatdate(file.stat().st_mtime, usegmt=True).encode()
+        assert response_header(response, b"content-length") == b"4"
+        assert response_body(response) == (b"data" if method == "GET" else b"")
     finally:
         await app.core.stop()
 

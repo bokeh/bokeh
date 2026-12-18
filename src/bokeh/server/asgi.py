@@ -430,8 +430,17 @@ class BokehASGI:
         body = f"<!doctype html><title>Bokeh applications</title><h1>Bokeh applications</h1><ul>{items}</ul>".encode()
         await self._response(send, 200, body, "text/html; charset=UTF-8", head=head)
 
-    async def _serve_static(self, send: Send, root: str | Path | None, relative: str, request: ServerRequest) -> None:
-        head = request.method.upper() == "HEAD"
+    async def _serve_static(
+        self,
+        send: Send,
+        root: str | Path | None,
+        relative: str,
+        request: ServerRequest | None = None,
+        *,
+        head: bool | None = None,
+    ) -> None:
+        if head is None:
+            head = request is not None and request.method.upper() == "HEAD"
         if root is None or not relative:
             await self._response(send, 404, b"Not found", "text/plain", head=head)
             return
@@ -445,13 +454,13 @@ class BokehASGI:
         etag = f'"{version}"'
         modified = dt.datetime.fromtimestamp(int(info.st_mtime), dt.UTC)
         headers = [(b"etag", etag.encode()), (b"last-modified", format_datetime(modified, usegmt=True).encode())]
-        if "v" in request.arguments:
+        if request is not None and "v" in request.arguments:
             expires = dt.datetime.now(dt.UTC) + dt.timedelta(seconds=_STATIC_MAX_AGE)
             headers.extend([
                 (b"cache-control", f"max-age={_STATIC_MAX_AGE}".encode()),
                 (b"expires", format_datetime(expires, usegmt=True).encode()),
             ])
-        if _not_modified(request, etag, modified):
+        if request is not None and _not_modified(request, etag, modified):
             await self._response(send, 304, b"", content_type, extra_headers=headers)
             return
 
@@ -469,9 +478,16 @@ class BokehASGI:
             await asyncio.to_thread(stream.close)
         await send({"type": "http.response.body", "body": b""})
 
-    async def _serve_extension_static(self, send: Send, relative: str, request: ServerRequest) -> None:
+    async def _serve_extension_static(
+        self,
+        send: Send,
+        relative: str,
+        request: ServerRequest | None = None,
+        *,
+        head: bool | None = None,
+    ) -> None:
         name, separator, artifact = relative.partition("/")
-        await self._serve_static(send, extension_dirs.get(name), artifact if separator else "", request)
+        await self._serve_static(send, extension_dirs.get(name), artifact if separator else "", request, head=head)
 
     @staticmethod
     def _is_bokeh_static(relative: str) -> bool:
