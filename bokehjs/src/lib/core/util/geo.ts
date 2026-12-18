@@ -58,24 +58,19 @@ export function bearing(lon0: number, lat0: number, lon1: number, lat1: number):
     return NaN
   }
 
-  if (abs(lat1) == 90) {
-    if (abs(lat0) == 90) {
-      return NaN
-    }
-    return lat1 > 0 ? 0 : 180
-  }
-
-  // Coincident points and antipodes have no unique initial bearing.
-  const delta = wrap_longitude(lon1 - lon0)
-  if ((lat0 == lat1 && delta == 0) || (lat0 == -lat1 && abs(delta) == 180)) {
-    return NaN
-  }
-
   const phi0 = radians(lat0)
   const phi1 = radians(lat1)
-  const dlon = radians(delta)
+  const dlon = radians(wrap_longitude(lon1 - lon0))
   const east = sin(dlon)*cos(phi1)
   const north = cos(phi0)*sin(phi1) - sin(phi0)*cos(phi1)*cos(dlon)
+
+  // The direction vanishes at coincident points and antipodes, up to rounding.
+  if (hypot(east, north) < 1e-12) {
+    return NaN
+  }
+  if (abs(lat1) == 90) {
+    return lat1 > 0 ? 0 : 180
+  }
   return (degrees(atan2(east, north)) + 360)%360
 }
 

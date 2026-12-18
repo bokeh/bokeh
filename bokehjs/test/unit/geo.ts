@@ -76,6 +76,12 @@ describe("Bokeh.geo", () => {
     expect(geo.bearing(0, 90, 45, 90)).to.be.NaN
   })
 
+  it("recognizes the same point in different copies of the map", () => {
+    const start = geo.from_mercator(100_000, 1_000_000)
+    const copy = geo.from_mercator(100_000 + 3*40_075_016.68557849, 1_000_000)
+    expect(geo.bearing(...start, ...copy)).to.be.NaN
+  })
+
   it("finds destinations in degrees given a bearing and distance in meters", () => {
     const start = [-74.006, 40.7128] as const
     const end = geo.destination(...start, 65, 1_500_000)

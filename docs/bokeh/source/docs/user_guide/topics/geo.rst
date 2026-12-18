@@ -109,6 +109,10 @@ spans about 111 km on the projected map but only 56 km on the ground.
 Use ``mercator_distances()`` to plot a profile against distance along a
 path. The first vertex is at zero and each subsequent value includes the
 distance from the preceding vertex. The last value gives the total length.
+Each segment follows the shortest great-circle arc between its endpoints.
+For long straight lines on a Web Mercator map, add intermediate vertices
+to follow the drawn path more closely.
+
 For arrays of different lengths, the shorter array determines the number
 of vertices. An empty path returns ``[]``. A non-finite coordinate makes the
 result ``NaN`` at that vertex and all subsequent vertices.
@@ -124,8 +128,8 @@ Finding bearings and destinations
 
 * ``Bokeh.geo.bearing(lon0, lat0, lon1, lat1)`` returns the initial bearing
   along the shortest great-circle route in degrees clockwise from true north,
-  from 0° up to but excluding 360°. Coincident and antipodal points have no
-  unique bearing and return ``NaN``.
+  from 0° up to but excluding 360°. The result is ``NaN`` for points that
+  coincide or are antipodal within numerical tolerance.
 * ``Bokeh.geo.destination(lon, lat, bearing, meters)`` returns ``[lon, lat]``
   in degrees after traveling the given distance along a great circle with
   that initial bearing. At a pole, the starting longitude sets the reference

@@ -12,7 +12,7 @@ describe("core/util/projections module", () => {
         const edge = sign*20_037_508.342789244
         const lon = sign*180
         const lat = sign*85.0511287798066
-        for (const multiple of [1, 3, 5, 11]) {
+        for (const multiple of [1, 3, 5, 11, 351]) {
           expect(compute(multiple*lon, lat)).to.be.similar([edge, edge], 1e-7)
           expect(invert(multiple*edge, edge)).to.be.similar([lon, lat], 1e-10)
         }

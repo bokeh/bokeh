@@ -14,8 +14,9 @@ export function wrap_longitude(lon: number): number {
     return lon
   }
   const wrapped = lon%360
-  // Inverting a projected world edge can put it just beyond ±180°.
-  if (abs(abs(wrapped) - 180) < 1e-11) {
+  // Rounding error at a projected world edge grows with the unwrapped longitude.
+  const tolerance = 1e-11 + 2*Number.EPSILON*abs(lon)
+  if (abs(abs(wrapped) - 180) < tolerance) {
     return sign(wrapped)*180
   }
   return abs(wrapped) <= 180 ? wrapped : wrapped - sign(wrapped)*360
