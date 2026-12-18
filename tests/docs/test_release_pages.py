@@ -298,8 +298,10 @@ def test_reference_extraction_handles_admonitions_without_touching_doctests() ->
     '',
     '\n \t\n',
     '.. this file is intentionally blank do not remove\n',
+    '\ufeff.. this file is intentionally blank do not remove\n',
+    '\ufeff',
     '..\tThis is a comment.\n',
-    '.. _This is an ordinary comment\n',
+    '..\n   This is an ordinary comment continuation\n',
     '.. Retired advice.\n\n   Kept to prevent re-import.\n\n.. Another comment.\n',
 ])
 def test_empty_fragments_and_guides_render_nothing(release_sources: Path, tmp_path: Path, empty: str) -> None:
@@ -320,6 +322,7 @@ def test_empty_fragments_and_guides_render_nothing(release_sources: Path, tmp_pa
     major = (tmp_path / 'news/3/index.rst').read_text()
     assert ':bokeh-pull:`12345`' not in major
     assert 'Keep this change (:bokeh-pull:`56789`).' in major
+    assert ':bokeh-pull:`67890`' in major
     assert '/migration-guide/3.10/' not in major
 
 
@@ -329,6 +332,9 @@ def test_empty_fragments_and_guides_render_nothing(release_sources: Path, tmp_pa
     '.. _target:\n',
     '.. |replacement| replace:: content\n',
     '.. [1] Footnote content.\n',
+    '.. _malformed target\n',
+    '.. |malformed substitution\n',
+    '..\n\n   This is a block quote, not a comment.\n',
 ])
 def test_rst_markup_is_not_mistaken_for_comments(release_sources: Path, tmp_path: Path, content: str) -> None:
     directory = release_sources / '3.9.0'

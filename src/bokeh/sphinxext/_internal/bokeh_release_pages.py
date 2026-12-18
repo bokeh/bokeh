@@ -142,17 +142,23 @@ def published_versions(*, strict: bool = False, source: Path | None = None) -> s
 
 def _read(path: Path) -> str:
     """ Read RST, treating comment-only files as withdrawn entries. """
-    text = path.read_text(encoding="utf-8").strip() if path.is_file() else ""
+    text = path.read_text(encoding="utf-8-sig").strip() if path.is_file() else ""
     comment = False
+    empty_comment = False
     for line in text.splitlines():
         if not line.strip():
+            if empty_comment:
+                comment = False
             continue
         marker = re.fullmatch(r"\.\.(?:[ \t]+(.*))?", line)
         if marker is not None and not re.match(
-            r"(?:\S+::(?:\s|$)|_[^\n]*:|\|[^|]+\|(?:\s|$)|\[[^]]+\](?:\s|$))", marker[1] or "",
+            r"(?:\S+::(?:\s|$)|_[^ \t]|\||\[[^]]+\](?:\s|$))", marker[1] or "",
         ):
             comment = True
-        elif not (comment and line[0].isspace()):
+            empty_comment = not (marker[1] or "").strip()
+        elif comment and line[0].isspace():
+            empty_comment = False
+        else:
             return text
     return ""
 

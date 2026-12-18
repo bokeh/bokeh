@@ -417,3 +417,16 @@ def test_description_ignores_commands_inside_markdown_examples(fence: str) -> No
     # Use a longer outer fence when showing a nested code fence in Markdown.
     if fence == '~~~~':
         assert notes.description_command(example + "\n<!--\n" + real + "\n-->") == real
+
+
+@pytest.mark.parametrize('kinds', [('news',), ('migration',), ('news', 'migration')])
+def test_comment_only_sections_can_be_committed(repo: tuple[Path, str], kinds: tuple[str, ...]) -> None:
+    repository, head = repo
+    comment = '.. this file is intentionally blank do not remove'
+    sections = '\n\n'.join(f'.. {kind}\n\n{comment}' for kind in kinds)
+    version, fragments = notes.parse_comment(f'/release-notes 4.0.0\n\n```rst\n{sections}\n```')
+    assert version is not None
+    commit = notes.commit_fragments(repository, head, version, 24680, fragments)
+    for kind in kinds:
+        path = f'docs/bokeh/source/docs/releases/{version}/24680-{kind}.rst'
+        assert notes.git(repository, 'show', f'{commit}:{path}') == comment
