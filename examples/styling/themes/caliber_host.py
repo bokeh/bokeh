@@ -1,4 +1,8 @@
-"""Generate a Caliber theme with direct host CSS variable bindings."""
+"""Generate a Caliber theme with direct host CSS variable bindings.
+
+.. bokeh-example-metadata::
+    :no-render:
+"""
 
 from __future__ import annotations
 

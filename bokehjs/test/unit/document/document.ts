@@ -15,7 +15,7 @@ import type {Data} from "@bokehjs/core/types"
 import {Model} from "@bokehjs/model"
 import * as logging from "@bokehjs/core/logging"
 import type * as p from "@bokehjs/core/properties"
-import {with_theme} from "@bokehjs/core/properties"
+import {use_theme, with_theme} from "@bokehjs/core/properties"
 import {ColumnDataSource, LinearAxis} from "@bokehjs/models"
 import {Figure} from "@bokehjs/models/plots/figure"
 import {DocumentReady} from "@bokehjs/core/bokeh_events"
@@ -379,6 +379,26 @@ describe("Document", () => {
     doc.config.color_scheme = "light"
     doc.theme = new DocumentTheme({attrs: {DocumentConfig: {color_scheme: "dark"}}})
     expect(doc.config.color_scheme).to.be.equal("light")
+  })
+
+  it("preserves global theme defaults when the document has no override", () => {
+    use_theme(new DocumentTheme({attrs: {AnotherModel: {line_width: 3}}}))
+    const model = (() => {
+      try {
+        return AnotherModel.create()
+      } finally {
+        use_theme()
+      }
+    })()
+    const doc = new Document({roots: [model]})
+    expect(model.line_width).to.be.equal(3)
+
+    doc.theme = new DocumentTheme({attrs: {AnotherModel: {line_width: 5}}})
+    expect(model.line_width).to.be.equal(5)
+
+    doc.theme = new DocumentTheme()
+    expect(model.line_width).to.be.equal(3)
+    doc.destroy()
   })
 
   it("constructs a model whose required value comes from a theme variant", () => {

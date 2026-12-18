@@ -1072,7 +1072,7 @@ side of a communications channel while it was being removed on the other end.\
         )
 
         if self.theme is not default_theme:
-            doc_json["theme"] = self.theme.json
+            doc_json["theme"] = self.theme.to_json()
         if data_models:
             doc_json["defs"] = defs
         if callbacks:

@@ -836,7 +836,8 @@ export class Document implements Equatable {
     }
 
     const doc = new Document({resolver})
-    doc.set_theme(new DocumentTheme(doc_json.theme), {sync: false})
+    const theme = doc_json.theme == null ? undefined : new Deserializer(resolver).decode(doc_json.theme, buffers) as ThemeJson
+    doc.set_theme(new DocumentTheme(theme), {sync: false})
     doc._push_all_models_freeze()
 
     const listener = (event: DocumentEvent) => events?.push(event)
