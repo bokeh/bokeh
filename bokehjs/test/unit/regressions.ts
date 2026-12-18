@@ -2921,4 +2921,105 @@ ${view.host_selector} {
       expect(source.get("x")).to.be.equal(new Float64Array([200, 300, 400, 500, 600]))
     })
   })
+
+  describe("in issue #15828", () => {
+    it("keeps its old width when mapper low/high change after display", async () => {
+      const source = ColumnDataSource.create({data: {x: [1, 2, 3], y: [1, 2, 3], z: [1, 5, 9]}})
+      const mapper = LinearColorMapper.create({palette: Spectral6, low: 1, high: 9})
+      const color_bar = ColorBar.create({color_mapper: mapper})
+
+      const p = fig([400, 300], {x_range: [0, 4], y_range: [0, 4], tools: ""})
+      p.scatter("x", "y", {size: 20, source, color: {field: "z", transform: mapper}})
+      p.add_layout(color_bar, "right")
+
+      const expected_wide_bar = ColorBar.create({
+        color_mapper: LinearColorMapper.create({palette: Spectral6, low: 1, high: 100000}),
+      })
+      const p_expected = fig([400, 300], {x_range: [0, 4], y_range: [0, 4], tools: ""})
+      p_expected.add_layout(expected_wide_bar, "right")
+
+      const {view} = await display(p)
+      const {view: expected_view} = await display(p_expected)
+      const color_bar_view = view.owner.get_one(color_bar)
+      const expected_bar_view = expected_view.owner.get_one(expected_wide_bar)
+
+      const initial_width = color_bar_view.layout.bbox.width
+      const expected_wide_width = expected_bar_view.layout.bbox.width
+      expect(expected_wide_width).to.be.above(initial_width)
+
+      mapper.high = 100000
+      await view.ready
+      expect(color_bar_view.layout.bbox.width).to.be.equal(expected_wide_width)
+
+      mapper.high = 9
+      await view.ready
+      expect(color_bar_view.layout.bbox.width).to.be.equal(initial_width)
+    })
+
+    it("keeps its old width when source data range grows without explicit low/high", async () => {
+      const source = ColumnDataSource.create({data: {x: [1, 2, 3], y: [1, 2, 3], z: [1, 5, 9]}})
+      const mapper = LinearColorMapper.create({palette: Spectral6})
+      const color_bar = ColorBar.create({color_mapper: mapper})
+
+      const p = fig([400, 300], {x_range: [0, 4], y_range: [0, 4], tools: ""})
+      p.scatter("x", "y", {size: 20, source, color: {field: "z", transform: mapper}})
+      p.add_layout(color_bar, "right")
+
+      const {view} = await display(p)
+      const color_bar_view = view.owner.get_one(color_bar)
+      const initial_width = color_bar_view.layout.bbox.width
+
+      source.data = {x: [1, 2, 3], y: [1, 2, 3], z: [1, 5, 100000]}
+      await view.ready
+      expect(color_bar_view.layout.bbox.width).to.be.above(initial_width)
+
+      source.data = {x: [1, 2, 3], y: [1, 2, 3], z: [1, 5, 9]}
+      await view.ready
+      expect(color_bar_view.layout.bbox.width).to.be.equal(initial_width)
+    })
+
+    it("updates center-panel ColorBar bbox when mapper range changes", async () => {
+      const source = ColumnDataSource.create({data: {x: [1, 2, 3], y: [1, 2, 3], z: [1, 5, 9]}})
+      const mapper = LinearColorMapper.create({palette: Spectral6, low: 1, high: 9})
+      const color_bar = ColorBar.create({color_mapper: mapper, location: "top_right"})
+
+      const p = fig([400, 300], {x_range: [0, 4], y_range: [0, 4], tools: ""})
+      p.scatter("x", "y", {size: 20, source, color: {field: "z", transform: mapper}})
+      p.add_layout(color_bar, "center")
+
+      const {view} = await display(p)
+      const color_bar_view = view.owner.get_one(color_bar)
+      const initial_width = color_bar_view.layout.bbox.width
+
+      mapper.high = 100000
+      await view.ready
+      expect(color_bar_view.layout.bbox.width).to.be.above(initial_width)
+    })
+
+    it("does not force a layout when mapper range changes without changing axis size", async () => {
+      const source = ColumnDataSource.create({data: {x: [1, 2, 3], y: [1, 2, 3], z: [10, 50, 80]}})
+      const mapper = LinearColorMapper.create({palette: Spectral6, low: 10, high: 80})
+      const color_bar = ColorBar.create({color_mapper: mapper})
+
+      const p = fig([400, 300], {x_range: [0, 4], y_range: [0, 4], tools: ""})
+      p.scatter("x", "y", {size: 20, source, color: {field: "z", transform: mapper}})
+      p.add_layout(color_bar, "right")
+
+      const {view} = await display(p)
+      let layouts = 0
+      const orig_compute_layout = view.compute_layout.bind(view)
+      view.compute_layout = () => {
+        layouts += 1
+        orig_compute_layout()
+      }
+
+      mapper.high = 90
+      await view.ready
+      expect(layouts).to.be.equal(0)
+
+      mapper.high = 100000
+      await view.ready
+      expect(layouts).to.be.equal(1)
+    })
+  })
 })
