@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import logging
 import runpy
 import sys
 import threading
@@ -1088,9 +1089,11 @@ async def test_missing_bokehjs_does_not_prevent_page_rendering(
     monkeypatch.setenv("BOKEH_RESOURCES", "server")
     monkeypatch.setenv("BOKEH_MINIFIED", "yes")
     monkeypatch.setattr(settings, "bokehjs_path", lambda: tmp_path)
+    monkeypatch.setattr(logging.getLogger("bokeh"), "propagate", True)
     app = BokehASGI(Application())
     try:
-        page = await http_request(app, "/")
+        with caplog.at_level(logging.ERROR, logger="bokeh.server._static"):
+            page = await http_request(app, "/")
         assert response_status(page) == 200
         assert b"/static/js/bokeh.min.js" in response_body(page)
         assert b"?v=" not in response_body(page)
@@ -1212,12 +1215,20 @@ async def test_static_head_keyword(method: str, path: str, tmp_path: Path, monke
     monkeypatch.setitem(extension_dirs, "example", tmp_path)
     app = LegacyASGI(Application())
     try:
-        response = await http_request(app, path, method=method, headers=[(b"if-none-match", b"*")])
+        response = await http_request(app, path, method=method, query={"v": "1"}, headers=[(b"if-none-match", b"*")])
         assert response_status(response) == 200
         assert response_header(response, b"etag") == f'"{hashlib.sha512(b"data").hexdigest()}"'.encode()
         assert response_header(response, b"last-modified") == formatdate(file.stat().st_mtime, usegmt=True).encode()
+        assert response_header(response, b"content-type") == b"text/plain"
         assert response_header(response, b"content-length") == b"4"
+        assert response_header(response, b"cache-control") is None
+        assert response_header(response, b"expires") is None
         assert response_body(response) == (b"data" if method == "GET" else b"")
+
+        file.unlink()
+        missing = await http_request(app, path, method=method)
+        assert response_status(missing) == 404
+        assert response_body(missing) == (b"Not found" if method == "GET" else b"")
     finally:
         await app.core.stop()
 
