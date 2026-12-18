@@ -420,11 +420,10 @@ def carry_forward_release_files(config: Config, system: System) -> ActionReturn:
                         break
 
             directory = release_dir / tag
-            if directory.exists():
-                continue
             for path in _tagged_files(system, tag, directory):
                 source = Path(path)
-                missing[source] = _read_tagged_file(system, tag, source)
+                if not source.exists():
+                    missing[source] = _read_tagged_file(system, tag, source)
 
         for path, content in missing.items():
             path.parent.mkdir(parents=True, exist_ok=True)

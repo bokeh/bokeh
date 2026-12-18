@@ -158,3 +158,37 @@ def test_news_fragment_requires_blank_line_after_migration_comment(release_sourc
     path.write_text(".. migration: extensions\n* Introduce an API.\n")
     with pytest.raises(ValueError, match="blank line"):
         read_news_fragment(path)
+
+
+@pytest.mark.parametrize("preview", [False, True])
+def test_unpublished_migration_links_are_preview_only(release_sources: Path, tmp_path: Path, preview: bool) -> None:
+    output = tmp_path / "news"
+    assemble_news(release_sources, output, Version("4.0.0rc1"), published=PUBLISHED,
+                  categories={}, migration_preview=preview)
+    landing = (output / "landing.inc").read_text()
+    assert ("/migration-guide/4.0/" in landing) is preview
+
+
+def test_sitemap_network_failure_falls_back_only_for_preview(monkeypatch: pytest.MonkeyPatch) -> None:
+    from urllib.error import URLError
+
+    from bokeh.sphinxext._internal import bokeh_release_pages as pages
+
+    monkeypatch.delenv("BOKEH_RELEASE_SITEMAP", raising=False)
+
+    def unavailable(*args, **kwargs):
+        raise URLError("Offline")
+
+    monkeypatch.setattr(pages, "urlopen", unavailable)
+    monkeypatch.setattr(pages, "check_output", lambda *args, **kwargs: "3.10.2\n4.0.0rc1\n")
+    with pytest.warns(UserWarning, match="local stable Git tags"):
+        assert pages.published_versions() == {Version("3.10.2")}
+    with pytest.raises(URLError):
+        pages.published_versions(strict=True)
+
+
+def test_final_release_links_to_guide_published_during_deploy(release_sources: Path, tmp_path: Path) -> None:
+    output = tmp_path / "news"
+    assemble_news(release_sources, output, Version("4.0.0"), published=PUBLISHED, categories={})
+    landing = (output / "landing.inc").read_text()
+    assert "/migration-guide/4.0/#migration-4-0-0-34567" in landing

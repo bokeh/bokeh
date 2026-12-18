@@ -257,24 +257,24 @@ def test_main_retries_a_concurrent_branch_update(
         monkeypatch.setenv(key, "")
     replies = []
     body = command + "\n\n### News\n\n```rst\n* Replacement news.\n```"
-    if source != "comment":
-        event.write_text(json.dumps({
-            "pull_request": {"number": 123}, "action": source.split("-")[0],
-            "sender": {"login": "author"}, "changes": {"body": {"from": "Earlier description"}},
-        }))
     description = "Describe the change here.\n\n" + body
     if source.endswith("-hidden"):
         hidden_body = command + "\n\n```rst\n.. news\n\n* Replacement news.\n```"
         description = "Describe the change.\n\n<!--\n" + hidden_body + "\n-->\n\nVisible checklist."
     if source == "opened-crlf":
         description = description.replace("\n", "\r\n")
+    if source != "comment":
+        event.write_text(json.dumps({
+            "pull_request": {"number": 123, "body": description}, "action": source.split("-")[0],
+            "sender": {"login": "author"}, "changes": {"body": {"from": "Earlier description"}},
+        }))
     responses = {
         "repos/bokeh/bokeh/issues/comments/9": {"body": body, "user": {"login": "author"}},
         "repos/bokeh/bokeh/pulls/123": {
             "state": "open", "user": {"login": "author"}, "maintainer_can_modify": True,
             "base": {"sha": "base-commit"},
-            "body": description,
-            "head": {"ref": "topic", "repo": {"full_name": "author/bokeh"}},
+            "body": "A later edit must not replace the event sender's command.",
+            "head": {"ref": "topic", "repo": {"full_name": "author/bokeh", "owner": {"login": "author"}}},
         },
         "user": {"login": "service", "id": 42},
         "repos/bokeh/bokeh/contents/bokehjs/package.json?ref=base-commit": {
@@ -371,3 +371,42 @@ def test_unclosed_html_comment_does_not_silently_ignore_trailing_content() -> No
     body = "<!--\n/release-notes\nNews\n```rst\n* Changed behavior.\n```\nUnrelated content."
     with pytest.raises(ValueError, match="Use News or Migration"):
         notes.parse_comment(notes.description_command(body))
+
+
+@pytest.mark.parametrize("source_repository", ["bokeh/bokeh", "someone-else/bokeh"])
+def test_pr_author_cannot_write_branches_they_do_not_own(
+    source_repository: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    event = tmp_path / "event.json"
+    event.write_text(json.dumps({"issue": {"number": 123}, "comment": {"id": 9}}))
+    monkeypatch.setenv("GH_TOKEN", "test-token")
+    monkeypatch.setenv("GITHUB_EVENT_PATH", str(event))
+    monkeypatch.setenv("GITHUB_REPOSITORY", "bokeh/bokeh")
+    calls = []
+
+    def github(endpoint: str, **kwargs):
+        calls.append(endpoint)
+        return {
+            "repos/bokeh/bokeh/issues/comments/9": {
+                "body": "/release-notes 4.0.0\n", "user": {"login": "author"},
+            },
+            "repos/bokeh/bokeh/pulls/123": {
+                "user": {"login": "author"},
+                "head": {"repo": {"full_name": source_repository, "owner": {"login": source_repository.split('/')[0]}}},
+            },
+            "repos/bokeh/bokeh/collaborators/author/permission": {"permission": "read"},
+        }[endpoint]
+
+    monkeypatch.setattr(notes, "github", github)
+    notes.main()
+    assert calls[-1] == "repos/bokeh/bokeh/collaborators/author/permission"
+
+
+@pytest.mark.parametrize("fence", ["```", "~~~~"])
+def test_description_ignores_commands_inside_markdown_examples(fence: str) -> None:
+    example = f"Example:\n{fence}markdown\n/release-notes 4.0.0\n```rst\n.. news\n\n* Example.\n```\n{fence}\n"
+    assert notes.description_command(example) is None
+    real = "/release-notes 4.0.0\n```rst\n.. news\n\n* Real change.\n```"
+    # Use a longer outer fence when showing a nested code fence in Markdown.
+    if fence == '~~~~':
+        assert notes.description_command(example + "\n<!--\n" + real + "\n-->") == real

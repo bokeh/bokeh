@@ -34,7 +34,7 @@ def import_tagged_recipes(source: Path, published: set[Version], *, repo: Path =
     tags = set(check_output(["git", "tag", "--list"], cwd=repo, text=True).splitlines())
     for version in sorted(published):
         destination = source / str(version)
-        if destination.exists() or str(version) not in tags:
+        if str(version) not in tags:
             continue
         prefix = RELEASES / str(version)
         ref = f"refs/tags/{version}"
@@ -49,6 +49,8 @@ def import_tagged_recipes(source: Path, published: set[Version], *, repo: Path =
                   relative.suffix != ".rst" or not TOPIC.fullmatch(relative.stem)):
                 continue
             target = destination / relative
+            if target.exists():
+                continue
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(check_output(["git", "show", f"{ref}:{name}"], cwd=repo))
 
@@ -63,7 +65,7 @@ def main() -> int:
     args = parser.parse_args()
 
     source = ROOT / RELEASES
-    published = None if args.preview else published_versions()
+    published = None if args.preview else published_versions(strict=True)
     if args.release_version is not None:
         version = args.release_version
         if version != Version(version.base_version):
