@@ -735,10 +735,6 @@ For example:
 Release notes and migration guides
 ----------------------------------
 
-Maintainers operating the note bot or publishing documentation should use the
-:ref:`maintainer_release_documentation` for credentials, deployment settings,
-permissions, release flow, and recovery procedures.
-
 Put entries under ``docs/bokeh/source/docs/releases/<version>/`` for the exact
 release that will ship the change. The docs build groups minor and patch
 releases on their major release page. Move an unreleased entry if its target
@@ -825,11 +821,6 @@ The PR author can run the command for a branch in their own personal fork.
 Commands targeting branches in the Bokeh repository or someone else's fork
 require write, maintain, or admin permission on the Bokeh repository.
 Commands shown inside fenced Markdown examples in the description are ignored.
-Each command runs independently. If simultaneous commands collide when pushing,
-the bot fetches the updated branch and retries up to three times. Check workflow
-failures and retry a command if all attempts fail.
-For separate commands targeting the same fragment, the last successful write
-wins. This can differ from the order commands were posted.
 
 For a PR from your personal fork, open the PR's **Conversation** tab on GitHub
 and select **Allow edits from maintainers** near the bottom of the right
@@ -843,11 +834,8 @@ fails without committing any files. After enabling it, post the command again
 or edit and save the description or original command comment to trigger another run.
 Enabling the checkbox alone does not retry the command.
 
-The comment workflow uses the repository secret ``RELEASE_NOTES_TOKEN``.
-Configure it with a classic personal access token with ``public_repo`` scope
-from a service account that has write access to ``bokeh/bokeh``.
-One token serves all authorized commenters. The workflow must be present on
-the repository's default branch to receive comment events.
+The bot uses a project-managed service account. Contributors do not need to
+create a token or configure repository secrets to use the command.
 
 * Add ``<PR>-news.rst`` for a user-visible change, recognizable bug fix, or
   support change. Begin the bullet with an asterisk and a space. Indent wrapped
@@ -890,38 +878,21 @@ Use a topic name, such as ``.. migration: custom-extensions``, to link to
 The comment is hidden in the rendered notes. CI checks that explicit targets
 exist in that version directory.
 
-The internal ``bokeh_release_pages`` Sphinx extension assembles the release
-pages. It shares fragment parsing and validation with the command-line tools.
-Page layouts use Jinja RST templates under
-``src/bokeh/sphinxext/_internal/_templates/releases/``.
-
 When a PR supersedes earlier work in an unreleased version, update the existing
-entries in that PR. During release preparation, review the assembled notes and
-check the migration instructions against the release candidate.
+entries in that PR.
 
 To preview the release notes and migration guide together, run from the
 repository root:
 
 .. code-block:: sh
 
-    make -C docs/bokeh html migration serve
+    make -C docs/bokeh html migration serve SPHINXOPTS="-j auto -D bokeh_migration_preview=1"
 
 The local viewer serves the release landing page at ``/releases/`` and the
 migration guide at ``/migration-guide/``. To build only the migration guide, use
-``make -C docs/bokeh migration``.
+``make -C docs/bokeh migration``. The preview option enables links from
+unreleased news entries to their local migration recipes.
 
-The migration workflow gets published release versions from the public Bokeh
-sitemap index. The Release - Deploy workflow publishes the guide after
-successfully deploying a stable release. To publish a correction between
-releases, land it on the guide's publishing branch and run the migration
-workflow manually. The build fills missing release source files from their
-matching tags, preserving existing files. This lets newly
-released maintenance versions appear before their sources are carried onto
-the publishing branch.
-
-During a release build, the release tooling imports missing release files
-and copies missing SRI manifests from older stable tags into the staging
-commit. This picks up maintenance releases made on older branches.
 Correct published entries by editing their existing files. To withdraw an
 entry, empty its file or leave only an RST comment, for example:
 
@@ -939,8 +910,8 @@ Deleting a file instead allows its tagged copy to be imported again.
 No removal markers or per-version import records are needed.
 
 Release notes use the repository's ``github-link-cards.json`` cache for
-categories and hover cards. Release builds fetch metadata for missing
-GitHub references. To do this locally, run
+categories and hover cards. Local docs builds do not fetch GitHub metadata.
+To fetch missing records locally, run
 ``python docs/bokeh/scripts/refresh_github_link_cards.py`` with GitHub CLI access.
 Add ``--full`` to refresh every referenced PR and issue, including cached
 entries whose titles, states, or labels may have changed.
@@ -951,18 +922,11 @@ path. If the sitemap is unavailable or invalid, the full docs build prints a
 notice and uses local stable Git tags for its preview. Without usable tags,
 including in source archives or shallow clones, it uses the local release
 sources and explicitly reports that publication status is unverified.
-These notices do not fail a preview built with ``-W``. Release docs builds
-(which set ``BOKEH_DOCS_VERSION``) and migration publishing require a valid
-sitemap and do not use either fallback.
+These notices do not fail a preview built with ``-W``.
 
 Migration attribution groups such as ``(see #123, #456)`` are collected into
 the References line. Links used as part of instructional prose stay in place,
 and links inside literal code examples are not collected or changed.
-
-Unreleased notes omit links to migration pages that have not been published.
-When previewing both sites locally, add ``-D bokeh_migration_preview=1`` to
-``SPHINXOPTS`` to enable those links.
-
 
 .. _open documentation issues: https://github.com/bokeh/bokeh/issues?q=is%3Aopen+is%3Aissue+label%3A%22tag%3A+component%3A+docs%22
 .. _Google developer documentation style guide: https://developers.google.com/style
