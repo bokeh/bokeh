@@ -2195,6 +2195,7 @@ ${view.host_selector} {
         await view.ready
         await row_view.ready
         expect(overlay_alpha()).to.be.above(0)
+        expect(view.right_panel.shadow_el.contains(toolbar.el)).to.be.true
 
         p.remove_tools(range)
         await view.ready
