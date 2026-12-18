@@ -23,7 +23,8 @@ New features
   JavaScript callbacks can :ref:`query vertex rows, edges, adjacent cells
   and segment intersections <ug_basic_data_mesh_queries>`.
 * Added :ref:`Bokeh.geo <ug_topics_geo_callbacks>` to convert Web Mercator
-  coordinates and measure great-circle distances in JavaScript callbacks.
+  coordinates, measure distances along paths, and calculate great-circle
+  bearings and destinations in JavaScript callbacks.
 * Added ``hit_dilation`` to supported stroked glyphs, including ``Arc``, for
   expanding point hits by a screen-pixel radius. The default is ``3`` for
   stroked glyphs and ``0`` for markers and circles. Rendering and region
@@ -210,9 +211,10 @@ New features
 Removals
 --------
 
-* BokehJS no longer bundles Proj4js. Use :ref:`Bokeh.geo <ug_topics_geo_callbacks>`
-  for Web Mercator conversions. Applications that use other projections
-  should load their own projection library.
+* BokehJS no longer bundles Proj4js. The built-in Web Mercator conversions
+  now wrap longitudes across any number of world copies and return
+  ``[NaN, NaN]`` for latitudes at or beyond the poles. Applications that use
+  other projections should load their own projection library.
 * ``Plot`` is now an abstract shared base. Replace direct ``Plot(...)``
   construction with :class:`~bokeh.models.XYPlot`. Custom Cartesian
   plot subclasses should inherit from ``XYPlot`` in Python and

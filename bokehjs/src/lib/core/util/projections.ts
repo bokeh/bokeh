@@ -8,9 +8,17 @@ const {PI, abs, atan, exp, log, max, min, sign, tan} = Math
 // Web Mercator (EPSG:3857) uses the WGS 84 semi-major axis in meters.
 export const mercator_radius = 6_378_137
 
-function wrap_longitude(lon: number): number {
-  // Allow a little rounding error at ±π so the antimeridian keeps its sign.
-  return abs(lon) <= 3.14159265359 ? lon : lon - sign(lon)*2*PI
+/** Wrap longitude in degrees, preserving the sign of the antimeridian. */
+export function wrap_longitude(lon: number): number {
+  if (abs(lon) <= 180) {
+    return lon
+  }
+  const wrapped = lon%360
+  // Inverting a projected world edge can put it just beyond ±180°.
+  if (abs(abs(wrapped) - 180) < 1e-11) {
+    return sign(wrapped)*180
+  }
+  return abs(wrapped) <= 180 ? wrapped : wrapped - sign(wrapped)*360
 }
 
 /** Project longitude and latitude in degrees to Web Mercator meters. */
@@ -20,11 +28,11 @@ export function to_mercator(lon: number, lat: number): [number, number] {
   }
 
   const phi = radians(lat)
-  if (abs(abs(phi) - PI/2) <= 1e-10) {
+  if (abs(phi) >= PI/2 - 1e-10) {
     return [NaN, NaN]
   }
 
-  const x = mercator_radius*wrap_longitude(radians(lon))
+  const x = mercator_radius*radians(wrap_longitude(lon))
   const y = mercator_radius*log(tan(PI/4 + phi/2))
   return [x, y]
 }
@@ -35,9 +43,9 @@ export function from_mercator(x: number, y: number): [number, number] {
     return [NaN, NaN]
   }
 
-  const lon = wrap_longitude(x/mercator_radius)
-  const lat = PI/2 - 2*atan(exp(-y/mercator_radius))
-  return [degrees(lon), degrees(lat)]
+  const lon = wrap_longitude(degrees(x/mercator_radius))
+  const lat = degrees(PI/2 - 2*atan(exp(-y/mercator_radius)))
+  return [lon, lat]
 }
 
 export const wgs84_mercator = {

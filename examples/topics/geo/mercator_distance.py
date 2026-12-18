@@ -33,10 +33,8 @@ p.toolbar.active_drag = draw
 
 measure = CustomJS(args=dict(source=source, title=p.title), code="""
     const {x, y} = source.data
-    let meters = 0
-    for (let i = 1; i < x.length; i++) {
-        meters += Bokeh.geo.mercator_distance(x[i-1], y[i-1], x[i], y[i])
-    }
+    const distances = Bokeh.geo.mercator_distances(x, y)
+    const meters = distances.at(-1) ?? 0
     title.text = `Ground distance ≈ ${(meters/1000).toFixed(1)} km  ·  Drag a point to change the path`
 """)
 curdoc().js_on_event(DocumentReady, measure)

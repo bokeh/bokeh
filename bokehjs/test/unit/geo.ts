@@ -6,8 +6,10 @@ import {CustomJS} from "@bokehjs/models/callbacks/customjs"
 import {CustomJSHover} from "@bokehjs/models/tools/inspectors/customjs_hover"
 
 describe("Bokeh.geo", () => {
-  it("exposes the projection and distance helpers", () => {
-    expect(sorted(Object.keys(geo))).to.be.equal(["from_mercator", "haversine", "mercator_distance", "to_mercator"])
+  it("exposes the geographic helpers", () => {
+    expect(sorted(Object.keys(geo))).to.be.equal([
+      "bearing", "destination", "from_mercator", "haversine", "mercator_distance", "mercator_distances", "to_mercator",
+    ])
   })
 
   it("converts longitude and latitude in degrees to and from Web Mercator meters", () => {
@@ -35,6 +37,8 @@ describe("Bokeh.geo", () => {
 
   it("handles coincident points, the antimeridian and antipodes", () => {
     expect(geo.haversine(10, 20, 10, 20)).to.be.equal(0)
+    expect(geo.haversine(-180, 20, 180, 20)).to.be.equal(0)
+    expect(geo.haversine(0, 90, 135, 90)).to.be.equal(0)
     expect(geo.mercator_distance(100, 200, 100, 200)).to.be.equal(0)
     expect(geo.haversine(179, 0, -179, 0)).to.be.similar(222390.1605)
     // At 8° the haversine can round just above one.
@@ -46,12 +50,69 @@ describe("Bokeh.geo", () => {
     expect(geo.mercator_distance(0, y, 111319.490793, y)).to.be.similar(55597.010865)
   })
 
+  it("accumulates path distances at each paired vertex, including repeated points", () => {
+    const xs = new Float64Array([0, 111319.490793, 111319.490793, 0])
+    const ys = [8399737.889818, 8399737.889818, 8399737.889818, 8399737.889818]
+    expect(geo.mercator_distances(xs, ys)).to.be.similar([0, 55597.010865, 55597.010865, 111194.021730])
+    expect(geo.mercator_distances([], [])).to.be.equal([])
+    expect(geo.mercator_distances([1, 2], [3])).to.be.equal([0])
+  })
+
+  it("computes initial bearings clockwise from true north", () => {
+    expect(geo.bearing(0, 0, 0, 1)).to.be.equal(0)
+    expect(geo.bearing(179, 0, -179, 0)).to.be.equal(90)
+    expect(geo.bearing(0, 0, 0, -1)).to.be.equal(180)
+    expect(geo.bearing(-179, 0, 179, 0)).to.be.equal(270)
+    // Spherical PROJ reference values for New York to London and back.
+    expect(geo.bearing(-74.006, 40.7128, -0.1278, 51.5074)).to.be.similar(51.212616824, 1e-8)
+    expect(geo.bearing(-0.1278, 51.5074, -74.006, 40.7128)).to.be.similar(288.329701594, 1e-8)
+  })
+
+  it("has no unique bearing between coincident or antipodal points", () => {
+    expect(geo.bearing(10, 20, 10, 20)).to.be.NaN
+    expect(geo.bearing(180, 20, -180, 20)).to.be.NaN
+    expect(geo.bearing(12, 8, 192, -8)).to.be.NaN
+    expect(geo.bearing(0, 90, 45, -90)).to.be.NaN
+    expect(geo.bearing(0, 90, 45, 90)).to.be.NaN
+  })
+
+  it("finds destinations in degrees given a bearing and distance in meters", () => {
+    const start = [-74.006, 40.7128] as const
+    const end = geo.destination(...start, 65, 1_500_000)
+    expect(end).to.be.similar([-56.560855310, 45.153534021], 1e-8)
+    expect(geo.bearing(...start, ...end)).to.be.similar(65, 1e-10)
+    expect(geo.haversine(...start, ...end)).to.be.similar(1_500_000)
+    expect(geo.destination(179, 0, 90, 222390.160467)).to.be.similar([-179, 0], 1e-10)
+    expect(geo.destination(720, 25, 90, 0)).to.be.similar([0, 25])
+  })
+
+  it("uses the given meridian at a pole and can cross a pole", () => {
+    expect(geo.bearing(10, 90, 100, 89)).to.be.similar(90)
+    expect(geo.bearing(100, 89, 10, 90)).to.be.equal(0)
+    expect(geo.destination(10, 90, 90, 111195.080234)).to.be.similar([100, 89], 1e-9)
+    expect(geo.destination(12, 89, 0, 222390.160467)).to.be.similar([-168, 89], 1e-9)
+  })
+
+  it("rejects latitudes outside the geographic range", () => {
+    for (const lat of [-405, -91, 91, 405]) {
+      expect(geo.to_mercator(10, lat)).to.be.equal([NaN, NaN])
+      expect(geo.haversine(0, lat, 1, 0)).to.be.NaN
+      expect(geo.bearing(0, 0, 1, lat)).to.be.NaN
+      expect(geo.destination(10, lat, 30, 100)).to.be.equal([NaN, NaN])
+    }
+  })
+
   it("propagates non-finite coordinates", () => {
     for (const bad of [NaN, Infinity, -Infinity]) {
       expect(geo.to_mercator(bad, 0)).to.be.equal([NaN, NaN])
       expect(geo.from_mercator(0, bad)).to.be.equal([NaN, NaN])
       expect(geo.haversine(0, 0, bad, 0)).to.be.NaN
       expect(geo.mercator_distance(0, bad, 0, 0)).to.be.NaN
+      expect(geo.mercator_distances([0, bad, 2], [0, 1, 2])).to.be.equal([0, NaN, NaN])
+      expect(geo.mercator_distances([0], [bad])).to.be.equal([NaN])
+      expect(geo.bearing(bad, 0, 1, 1)).to.be.NaN
+      expect(geo.destination(0, 0, bad, 100)).to.be.equal([NaN, NaN])
+      expect(geo.destination(0, 0, 90, bad)).to.be.equal([NaN, NaN])
     }
   })
 
@@ -60,10 +121,13 @@ describe("Bokeh.geo", () => {
       code: `
         const start = Bokeh.geo.to_mercator(0, 60)
         const end = Bokeh.geo.to_mercator(1, 60)
-        return Bokeh.geo.mercator_distance(...start, ...end)
+        const distance = Bokeh.geo.mercator_distance(...start, ...end)
+        const bearing = Bokeh.geo.bearing(0, 60, 1, 60)
+        const path = Bokeh.geo.mercator_distances([start[0], end[0]], [start[1], end[1]])
+        return [distance, path, Bokeh.geo.destination(0, 60, bearing, distance)]
       `,
     })
-    expect(await callback.execute(callback)).to.be.similar(55597.010865)
+    expect(await callback.execute(callback)).to.be.similar([55597.010865, [0, 55597.010865], [1, 60]])
 
     const formatter = CustomJSHover.create({
       code: `
