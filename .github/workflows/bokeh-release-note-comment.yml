@@ -1,0 +1,43 @@
+name: Add PR release notes
+
+on:
+  issue_comment:
+    types: [created, edited]
+  pull_request_target:
+    types: [opened, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  add-notes:
+    if: >-
+      github.repository == 'bokeh/bokeh' &&
+      ((github.event_name == 'issue_comment' &&
+        github.event.issue.pull_request &&
+        startsWith(github.event.comment.body, '/release-notes')) ||
+       (github.event_name == 'pull_request_target' &&
+        (github.event.action == 'opened' || github.event.changes.body) &&
+        contains(github.event.pull_request.body, '/release-notes')))
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: release-note-comment-${{ github.event.issue.number || github.event.pull_request.number }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.83.0
+        with:
+          pixi-version: v0.83.0
+          environments: docs-py315
+          activate-environment: docs-py315
+          locked: true
+
+      - name: Add supplied release notes
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_NOTES_TOKEN }}
+          PYTHONPATH: ${{ github.workspace }}/src
+        run: python docs/bokeh/scripts/release_note_comment.py
