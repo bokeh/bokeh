@@ -1,8 +1,35 @@
 import {expect} from "#framework/assertions"
 
-import {clip_mercator, in_bounds, project_xy, project_xsys} from "@bokehjs/core/util/projections"
+import {clip_mercator, in_bounds, project_xy, project_xsys, wgs84_mercator} from "@bokehjs/core/util/projections"
 
 describe("core/util/projections module", () => {
+
+  describe("wgs84_mercator", () => {
+    const {compute, invert} = wgs84_mercator
+
+    it("preserves both edges of the Web Mercator tile extent", () => {
+      for (const sign of [-1, 1]) {
+        const edge = sign*20_037_508.342789244
+        const lon = sign*180
+        const lat = sign*85.0511287798066
+        expect(compute(lon, lat)).to.be.similar([edge, edge], 1e-7)
+        expect(invert(edge, edge)).to.be.similar([lon, lat], 1e-10)
+      }
+    })
+
+    it("wraps longitudes across the antimeridian in either direction", () => {
+      for (const sign of [-1, 1]) {
+        expect(compute(sign*181, 0)).to.be.similar([-sign*19_926_188.851996, 0], 1e-6)
+        expect(invert(sign*20_148_827.833583, 0)).to.be.similar([-sign*179, 0], 1e-10)
+      }
+    })
+
+    it("projects beyond the tile extent and rejects the poles", () => {
+      expect(compute(0, 86)).to.be.similar([0, 21_396_567.252405], 1e-6)
+      expect(compute(0, 90)).to.be.equal([NaN, NaN])
+      expect(compute(0, -90)).to.be.equal([NaN, NaN])
+    })
+  })
 
   describe("mercator_bounds() function", () => {
 

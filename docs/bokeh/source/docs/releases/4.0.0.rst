@@ -210,6 +210,9 @@ New features
 Removals
 --------
 
+* BokehJS no longer bundles Proj4js. Use :ref:`Bokeh.geo <ug_topics_geo_callbacks>`
+  for Web Mercator conversions. Applications that use other projections
+  should load their own projection library.
 * ``Plot`` is now an abstract shared base. Replace direct ``Plot(...)``
   construction with :class:`~bokeh.models.XYPlot`. Custom Cartesian
   plot subclasses should inherit from ``XYPlot`` in Python and

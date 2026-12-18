@@ -82,13 +82,15 @@ the core BokehJS bundle and work in standalone plots without imports.
 * ``Bokeh.geo.mercator_distance(x0, y0, x1, y1)`` takes two Web Mercator
   positions and returns the great-circle distance in meters.
 
-Both distance functions approximate Earth as a sphere with the IUGG mean
-radius of 6,371,008.8 meters. Web Mercator stretches distances more as you
-move away from the equator. For example, at 60° north, one degree of longitude
+Web Mercator uses the WGS 84 equatorial radius of 6,378,137 meters and
+stretches distances more as you move away from the equator. Both distance
+functions approximate Earth as a sphere with the IUGG mean radius of
+6,371,008.8 meters. For example, at 60° north, one degree of longitude
 spans about 111 km on the projected map but only 56 km on the ground.
 
 If any coordinate is infinite or ``NaN``, the conversion functions return
-``[NaN, NaN]`` and the distance functions return ``NaN``.
+``[NaN, NaN]`` and the distance functions return ``NaN``. Web Mercator is
+undefined at the poles, so ``to_mercator()`` also returns ``[NaN, NaN]`` there.
 
 To measure a path, sum the ground distances between consecutive points.
 Drag a point below to update the total, or hover over it to see its

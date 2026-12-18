@@ -1,29 +1,48 @@
-import proj4 from "proj4"
-
 import type {LatLon} from "../enums"
 import type {Arrayable} from "../types"
 import {infer_type} from "../types"
+import {degrees, radians} from "./math"
 
-const mercator = "GOOGLE"
-const wgs84    = "WGS84"
+const {PI, abs, atan, exp, log, max, min, sign, tan} = Math
 
-const _wgs84_mercator = proj4(wgs84, mercator)
+// Web Mercator (EPSG:3857) uses the WGS 84 semi-major axis in meters.
+export const mercator_radius = 6_378_137
+
+function wrap_longitude(lon: number): number {
+  // Allow a little rounding error at ±π so the antimeridian keeps its sign.
+  return abs(lon) <= 3.14159265359 ? lon : lon - sign(lon)*2*PI
+}
+
+/** Project longitude and latitude in degrees to Web Mercator meters. */
+export function to_mercator(lon: number, lat: number): [number, number] {
+  if (!isFinite(lon) || !isFinite(lat)) {
+    return [NaN, NaN]
+  }
+
+  const phi = radians(lat)
+  if (abs(abs(phi) - PI/2) <= 1e-10) {
+    return [NaN, NaN]
+  }
+
+  const x = mercator_radius*wrap_longitude(radians(lon))
+  const y = mercator_radius*log(tan(PI/4 + phi/2))
+  return [x, y]
+}
+
+/** Convert Web Mercator meters to longitude and latitude in degrees. */
+export function from_mercator(x: number, y: number): [number, number] {
+  if (!isFinite(x) || !isFinite(y)) {
+    return [NaN, NaN]
+  }
+
+  const lon = wrap_longitude(x/mercator_radius)
+  const lat = PI/2 - 2*atan(exp(-y/mercator_radius))
+  return [degrees(lon), degrees(lat)]
+}
 
 export const wgs84_mercator = {
-  compute(x: number, y: number): [number, number] {
-    if (isFinite(x) && isFinite(y)) {
-      return _wgs84_mercator.forward([x, y])
-    } else {
-      return [NaN, NaN]
-    }
-  },
-  invert(merc_x: number, merc_y: number): [number, number] {
-    if (isFinite(merc_x) && isFinite(merc_y)) {
-      return _wgs84_mercator.inverse([merc_x, merc_y])
-    } else {
-      return [NaN, NaN]
-    }
-  },
+  compute: to_mercator,
+  invert: from_mercator,
 }
 
 const mercator_bounds = {
@@ -35,8 +54,6 @@ const latlon_bounds = {
   lon: [-180, 180],
   lat: [-85.06, 85.06],
 }
-
-const {min, max} = Math
 
 export function clip_mercator(low: number, high: number, dimension: LatLon): [number, number] {
   const [vmin, vmax] = mercator_bounds[dimension]

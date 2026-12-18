@@ -113,7 +113,6 @@
     "mathjax-full": "^3.2.2",
     "nearley": "^2.20.1",
     "preact": "^10.28.0",
-    "proj4": "^2.20.4",
     "regl": "^2.1.0",
     "slickgrid": "^5.19.0",
     "sprintf-js": "^1.1.3",

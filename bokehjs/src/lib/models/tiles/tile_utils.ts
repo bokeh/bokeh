@@ -1,4 +1,4 @@
-import {to_mercator as geographic_to_meters, from_mercator as meters_to_geographic} from "core/util/geo"
+import {to_mercator as geographic_to_meters, from_mercator as meters_to_geographic} from "core/util/projections"
 
 export {geographic_to_meters, meters_to_geographic}
 
