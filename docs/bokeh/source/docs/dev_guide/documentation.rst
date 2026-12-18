@@ -815,6 +815,11 @@ An identical command creates no new commit. Editing only the PR title or
 pushing code does not rerun the command. Later edits to the description rerun
 its command and replace any supplied fragments, including manual fragment edits.
 
+The PR author can run the command for a branch in their own personal fork.
+Commands targeting branches in the Bokeh repository or someone else's fork
+require write, maintain, or admin permission on the Bokeh repository.
+Commands shown inside fenced Markdown examples in the description are ignored.
+
 For a PR from your personal fork, open the PR's **Conversation** tab on GitHub
 and select **Allow edits from maintainers** near the bottom of the right
 sidebar. GitHub may label this checkbox **Allow edits and access to secrets
@@ -898,16 +903,17 @@ The migration workflow gets published release versions from the public Bokeh
 sitemap index. The Release - Deploy workflow publishes the guide after
 successfully deploying a stable release. To publish a correction between
 releases, land it on the guide's publishing branch and run the migration
-workflow manually. If an exact-version
-directory is absent from the publishing branch, the build reads migration
-recipes from the matching release tag. To correct a recipe imported from a
-tag, copy that version's migration sources to the publishing branch and edit
-them there.
+workflow manually. The build fills missing migration source files from the
+matching release tag, including files missing from a partially populated
+version directory. To correct an imported recipe, copy that file to the
+publishing branch and edit it there.
 
-During a stable release build, the release tooling copies missing version
-directories and SRI manifests from older stable tags into the staging
+During a release build, the release tooling copies missing release files
+and SRI manifests from older stable tags into the staging
 commit. This picks up maintenance releases made on older branches.
 Corrections already present on the release branch take precedence.
+Deleting a published source file alone does not retire it: the next import
+restores it from its release tag. Keep corrections in the original file.
 
 Release notes use the repository's ``github-link-cards.json`` cache for
 categories and hover cards. Release builds fetch metadata for missing
@@ -918,7 +924,13 @@ entries whose titles, states, or labels may have changed.
 
 The full docs build also uses the sitemap to select historical releases. To
 build against a local copy of the index, set ``BOKEH_RELEASE_SITEMAP`` to its
-path.
+path. If the sitemap is unavailable, the full docs build warns and uses local
+stable Git tags for its preview. Migration publishing requires the sitemap
+and does not use that fallback.
+
+Unreleased notes omit links to migration pages that have not been published.
+When previewing both sites locally, add ``-D bokeh_migration_preview=1`` to
+``SPHINXOPTS`` to enable those links.
 
 
 .. _open documentation issues: https://github.com/bokeh/bokeh/issues?q=is%3Aopen+is%3Aissue+label%3A%22tag%3A+component%3A+docs%22

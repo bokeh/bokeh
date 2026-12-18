@@ -681,12 +681,15 @@ def test_carry_forward_release_files(
     corrected.write_text("A correction made on this branch.\n")
     manifest = manifest_dir / "3.10.2.json"
     news = root / "3.10.2/12345-news.rst"
+    correction = root / "3.10.2/12346-news.rst"
+    correction.parent.mkdir(parents=True)
+    correction.write_text("* Corrected locally.\n")
     recipe = root / "3.10.2/migration-topics/extensions.rst"
     system = RecordingSystem(outputs={
         "git tag": "4.1.0\n4.0.0\n4.0.0rc1\n3.10.2\n3.9.0\n2.4.0\n",
         f"git ls-tree -r --name-only -z 3.10.2 -- {manifest}": f"{manifest}\0",
         f"git show 3.10.2:{manifest}": '{"published": "hash"}\n',
-        f"git ls-tree -r --name-only -z 3.10.2 -- {root}/3.10.2": f"{news}\0{recipe}\0",
+        f"git ls-tree -r --name-only -z 3.10.2 -- {root}/3.10.2": f"{news}\0{recipe}\0{correction}\0",
         f"git show 3.10.2:{news}": "* New entry.\n",
         f"git show 3.10.2:{recipe}": "Update extensions\n~~~~~~~~~~~~~~~~~\n\nRebuild them.\n",
     })
@@ -700,7 +703,8 @@ def test_carry_forward_release_files(
     assert recipe.read_text().endswith("Rebuild them.\n")
     assert existing.read_text() == '{"existing": "hash"}\n'
     assert corrected.read_text() == "A correction made on this branch.\n"
-    assert not any(" 3.9.0 " in command or " 4." in command for command in system.commands)
+    assert correction.read_text() == "* Corrected locally.\n"
+    assert not any(" 4." in command or command == f"git show 3.10.2:{correction}" for command in system.commands)
 
 
 def test_update_github_link_cards(config: Config) -> None:

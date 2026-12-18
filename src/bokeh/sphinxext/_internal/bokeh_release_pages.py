@@ -11,10 +11,13 @@ from __future__ import annotations
 import json
 import os
 import re
+import warnings
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from pathlib import Path
+from subprocess import check_output
 from typing import TYPE_CHECKING
+from urllib.error import URLError
 from urllib.parse import urlsplit
 from urllib.request import urlopen
 
@@ -108,23 +111,31 @@ def sitemap_versions(data: bytes) -> set[Version]:
     return versions
 
 
-def published_versions() -> set[Version]:
+def published_versions(*, strict: bool = False) -> set[Version]:
     if filename := os.environ.get("BOKEH_RELEASE_SITEMAP"):
         return sitemap_versions(Path(filename).read_bytes())
-    with urlopen(SITEMAP, timeout=20) as response:
-        return sitemap_versions(response.read())
+    try:
+        with urlopen(SITEMAP, timeout=20) as response:
+            return sitemap_versions(response.read())
+    except (URLError, TimeoutError):
+        if strict:
+            raise
+        root = Path(__file__).resolve().parents[4]
+        tags = check_output(["git", "tag", "--list"], cwd=root, text=True).splitlines()
+        warnings.warn("Release sitemap unavailable. Using local stable Git tags for this preview.", stacklevel=2)
+        return {Version(tag) for tag in tags if re.fullmatch(r"\d+\.\d+\.\d+", tag)}
 
 
 def _read(path: Path) -> str:
-    return path.read_text().strip() if path.is_file() else ""
+    return path.read_text(encoding="utf-8").strip() if path.is_file() else ""
 
 
 def _write(root: Path, name: str, *blocks: str, suffix: str = ".rst") -> None:
     path = root / f"{name}{suffix}"
     path.parent.mkdir(parents=True, exist_ok=True)
     content = "\n\n".join(block for block in blocks if block) + "\n"
-    if not path.exists() or path.read_text() != content:
-        path.write_text(content)
+    if not path.exists() or path.read_text(encoding="utf-8") != content:
+        path.write_text(content, encoding="utf-8")
 
 
 def _group(items: list[Release]) -> dict[str, list[Release]]:
@@ -224,8 +235,6 @@ def _news_body(item: Release, inventory: dict[str, str], sri_links: dict[str, st
             period = "." if bullet.endswith(".") else ""
             bullet = f"{bullet.removesuffix('.')} ({pr_link}){period}"
         recipe = f"{version}/{target or key}"
-        if target is not None and recipe not in inventory:
-            raise ValueError(f"Migration recipe {recipe!r} is unavailable for publication: {path}")
         if url := inventory.get(recipe):
             bullet += f" [`Migration guide <{url}>`__]"
         bullets.append((kind, bullet))
@@ -247,7 +256,7 @@ def _news_body(item: Release, inventory: dict[str, str], sri_links: dict[str, st
 
 
 def assemble_news(source: Path, output: Path, version: Version, *,
-                  published: set[Version], categories: dict[str, str]) -> None:
+                  published: set[Version], categories: dict[str, str], migration_preview: bool = False) -> None:
     from bokeh.resources import get_all_sri_versions
     from bokeh.sphinxext._internal.bokeh_roles import BOKEH_GH
 
@@ -266,7 +275,9 @@ def assemble_news(source: Path, output: Path, version: Version, *,
         for item in items
         if sri_ref is not None and item.version <= sri_ref and str(item.version) in sri_versions
     }
-    guide_items = [item for item in all_items if item.version in published or item in items]
+    final_release = not version.is_prerelease and version.local is None
+    guide_items = [item for item in all_items if item.version in published or
+                   ((migration_preview or final_release) and item.version.release == version.release)]
     inventory = migration_inventory(guide_items)
     guide_series = {
         item.series for item in guide_items if item.recipes() or (item.source / "upgrade.rst").is_file()
@@ -323,9 +334,11 @@ def _generate_news(app: Sphinx) -> None:
     cards = json.loads((Path(app.srcdir) / "_static" / GITHUB_LINK_CARDS).read_text(encoding="utf-8"))
     categories = {key: entry[2] for key, entry in cards.items() if len(entry) > 2 and entry[2] in NEWS_RUBRICS}
     assemble_news(docs / "releases", docs / "releases", Version(app.config.release),
-                  published=published_versions(), categories=categories)
+                  published=published_versions(), categories=categories,
+                  migration_preview=app.config.bokeh_migration_preview)
 
 
 def setup(app: Sphinx) -> SphinxParallelSpec:
+    app.add_config_value("bokeh_migration_preview", False, "html", types=[bool])
     app.connect("builder-inited", _generate_news)
     return {"parallel_read_safe": True, "parallel_write_safe": True}

@@ -145,13 +145,22 @@ def commit_fragments(repo: Path, head: str, version: str, number: int, notes: di
 def description_command(body: str) -> str | None:
     """ Extract a visible command or one enclosed in an HTML comment. """
     body = body.replace("\r\n", "\n")
-    command = re.search(r"^/release-notes(?=[ \t]|$)", body, flags=re.MULTILINE)
-    if command is None:
-        return None
-    for comment in re.finditer(r"<!--(.*?)-->", body, flags=re.DOTALL):
-        if comment.start(1) <= command.start() < comment.end(1):
-            return body[command.start():comment.end(1)].strip()
-    return body[command.start():]
+    fence = None
+    offset = 0
+    for line in body.splitlines(keepends=True):
+        marker = re.match(r"[ \t]*(`{3,}|~{3,})(.*)$", line.rstrip("\n"))
+        if marker is not None:
+            if fence is None:
+                fence = marker[1]
+            elif marker[1][0] == fence[0] and len(marker[1]) >= len(fence) and not marker[2].strip():
+                fence = None
+        elif fence is None and re.match(r"/release-notes(?=[ \t\n]|$)", line):
+            for comment in re.finditer(r"<!--(.*?)-->", body, flags=re.DOTALL):
+                if comment.start(1) <= offset < comment.end(1):
+                    return body[offset:comment.end(1)].strip()
+            return body[offset:]
+        offset += len(line)
+    return None
 
 
 def main() -> None:
@@ -164,7 +173,7 @@ def main() -> None:
             return
         number = event["pull_request"]["number"]
         pr = github(f"repos/{repository}/pulls/{number}")
-        body = description_command(pr.get("body") or "")
+        body = description_command(event["pull_request"].get("body") or "")
         if body is None:
             return
         commenter = event["sender"]["login"]
@@ -176,7 +185,10 @@ def main() -> None:
             return
         pr = github(f"repos/{repository}/pulls/{number}")
         commenter = comment["user"]["login"]
-    if commenter != pr["user"]["login"]:
+    source = pr.get("head", {}).get("repo") or {}
+    author_owns_fork = (commenter == pr["user"]["login"] and source.get("full_name") != repository and
+                        source.get("owner", {}).get("login") == commenter)
+    if not author_owns_fork:
         permission = github(f"repos/{repository}/collaborators/{commenter}/permission")["permission"]
         if permission not in ("write", "maintain", "admin"):
             return
