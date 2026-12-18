@@ -121,7 +121,7 @@ type BuiltinThemeName = Literal[
 ]
 
 _default_family = make_family(
-    light={"attrs": {}}, dark=_default.dark,
+    light={"attrs": {}}, dark=dict(_default.dark),
     light_colors=Colors("#ffffff", "#20252b", "#4a5865", "#dce5eb", "#a8b8c3"),
     dark_colors=_default.dark_colors,
 )
