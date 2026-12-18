@@ -1,3 +1,5 @@
+import type {BaseLineView} from "../../glyphs/base_line"
+import {PolarCoordinateTransform} from "../../coordinates/polar_mapping"
 import type {ViewStorage, ChildView, ViewOf} from "core/build_views"
 import {build_view, build_views, traverse_views} from "core/build_views"
 import {div, empty} from "core/dom"
@@ -8,7 +10,7 @@ import type * as p from "core/properties"
 import {Signal} from "core/signaling"
 import type {Arrayable, Color, Dict} from "core/types"
 import type {MoveEvent} from "core/ui_events"
-import {assert, unreachable} from "core/util/assert"
+import {assert} from "core/util/assert"
 import type {BBox} from "core/util/bbox"
 import {color2css, color2hex, get_color_at} from "core/util/color"
 import {entries} from "core/util/object"
@@ -25,13 +27,14 @@ import {DOMElement} from "../../dom/dom_element"
 import {PlaceholderView} from "../../dom/placeholder"
 import {TemplateView} from "../../dom/template"
 import type {GlyphView} from "../../glyphs/glyph"
+import {PositionedGlyphView} from "../../glyphs/positioned_glyph"
 import {HAreaView} from "../../glyphs/harea"
 import {HAreaStepView} from "../../glyphs/harea_step"
 import {ImageBaseView} from "../../glyphs/image_base"
-import {LineView} from "../../glyphs/line"
-import {MultiLineView} from "../../glyphs/multi_line"
+import {is_line_view} from "../../glyphs/line"
+import {BaseMultiLineView} from "../../glyphs/base_multi_line"
 import {StepView} from "../../glyphs/step"
-import {PatchView} from "../../glyphs/patch"
+import {is_patch_view} from "../../glyphs/patch"
 import {VAreaView} from "../../glyphs/varea"
 import {VAreaStepView} from "../../glyphs/varea_step"
 import {DataRenderer} from "../../renderers/data_renderer"
@@ -116,16 +119,49 @@ export type TooltipVars = {
   type: string
   x: number
   y: number
+  radius?: number
+  theta?: number
   sx: number
   sy: number
-  snap_x: number
-  snap_y: number
+  snap_x: number | undefined
+  snap_y: number | undefined
   snap_sx: number
   snap_sy: number
   name?: string | null
   indices?: OpaqueMultiIndices | OpaqueIndices
   segment_index?: number
   image_index?: ImageIndex
+}
+
+function line_hit(glyph: BaseLineView | StepView | BaseMultiLineView, policy: LinePolicy, geometry: PointGeometry | SpanGeometry,
+    i: number, row = 0): [[number, number], [number, number], number] {
+  const {coordinates} = glyph.renderer
+  switch (policy) {
+    case "interp": {
+      const xy = glyph instanceof BaseMultiLineView ? glyph.get_interpolation_hit(row, i, geometry) : glyph.get_interpolation_hit(i, geometry)
+      // The polar origin has a screen position even though its angle is undefined.
+      const screen = coordinates instanceof PolarCoordinateTransform && isFinite(xy[0]) && isNaN(xy[1])
+        ? coordinates.center : coordinates.compute(...xy)
+      return [xy, screen, i]
+    }
+    case "none": {
+      const {sx, sy} = geometry
+      return [coordinates.invert(sx, sy), [sx, sy], i]
+    }
+    case "prev":
+    case "next":
+    case "nearest": {
+      const [xs, ys, sxs, sys] = (() => {
+        if (glyph instanceof BaseMultiLineView) {
+          const [x, y] = glyph.data_coordinates
+          return [x.get(row), y.get(row), glyph.sxs.get(row), glyph.sys.get(row)]
+        }
+        return [...glyph.data_coordinates, glyph.sx, glyph.sy]
+      })()
+      const [screen, j] = policy == "nearest" ? _nearest_line_hit(i, geometry, sxs, sys) : _line_hit(sxs, sys, policy == "prev" ? i : i+1)
+      return [[xs[j], ys[j]], screen, j]
+    }
+  }
 }
 
 export function _nearest_line_hit(
@@ -396,7 +432,6 @@ export class HoverToolView extends InspectToolView {
     }
 
     const {sx, sy} = geometry
-    const {x_scale: xscale, y_scale: yscale} = renderer_view.coordinates
     const [x, y] = renderer_view.coordinates.invert(sx, sy)
 
     const {glyph} = renderer_view
@@ -404,7 +439,7 @@ export class HoverToolView extends InspectToolView {
 
     const collected: {ds: IndexedDataSource, vars: TooltipVars}[] = []
 
-    if (glyph instanceof PatchView) {
+    if (is_patch_view(glyph)) {
       const [snap_sx, snap_sy] = [sx, sy]
       const [snap_x, snap_y] = [x, y]
       const vars = {
@@ -432,35 +467,9 @@ export class HoverToolView extends InspectToolView {
         }
         collected.push({ds, vars})
       }
-    } else if (glyph instanceof LineView || glyph instanceof StepView) {
-      const {line_policy} = this.model
+    } else if (is_line_view(glyph) || glyph instanceof StepView) {
       for (const i of subset_indices.line_indices) {
-        const [[snap_x, snap_y], [snap_sx, snap_sy], ii] = (() => {
-          const {x, y} = glyph
-          switch (line_policy) {
-            case "interp": {
-              const [snap_x, snap_y] = glyph.get_interpolation_hit(i, geometry)
-              const snap_sxy = [xscale.compute(snap_x), yscale.compute(snap_y)]
-              return [[snap_x, snap_y], snap_sxy, i]
-            }
-            case "prev": {
-              const [snap_sxy, ii] = _line_hit(glyph.sx, glyph.sy, i)
-              return [[x[i+1], y[i+1]], snap_sxy, ii]
-            }
-            case "next": {
-              const [snap_sxy, ii] = _line_hit(glyph.sx, glyph.sy, i+1)
-              return [[x[i+1], y[i+1]], snap_sxy, ii]
-            }
-            case "nearest": {
-              const [snap_sxy, ii] = _nearest_line_hit(i, geometry, glyph.sx, glyph.sy)
-              return [[x[ii], y[ii]], snap_sxy, ii]
-            }
-            case "none": {
-              const [x, y] = renderer_view.coordinates.invert(sx, sy)
-              return [[x, y], [sx, sy], i]
-            }
-          }
-        })()
+        const [[snap_x, snap_y], [snap_sx, snap_sy], ii] = line_hit(glyph, this.model.line_policy, geometry, i)
 
         const vars = {
           index: ii,
@@ -489,30 +498,9 @@ export class HoverToolView extends InspectToolView {
     } else {
       for (const i of subset_indices.indices) {
         // multiglyphs set additional indices, e.g. multiline_indices for different tooltips
-        if (glyph instanceof MultiLineView && subset_indices.multiline_indices.size != 0) {
-          const {line_policy} = this.model
+        if (glyph instanceof BaseMultiLineView && subset_indices.multiline_indices.size != 0) {
           for (const j of subset_indices.multiline_indices.get(i) ?? []) {
-            const [[snap_x, snap_y], [snap_sx, snap_sy], jj] = (() => {
-              if (line_policy == "interp") {
-                const [snap_x, snap_y] = glyph.get_interpolation_hit(i, j, geometry)
-                const snap_sxy = [xscale.compute(snap_x), yscale.compute(snap_y)]
-                return [[snap_x, snap_y], snap_sxy, j]
-              }
-              const [xs, ys] = [glyph.xs.get(i), glyph.ys.get(i)]
-              if (line_policy == "prev") {
-                const [snap_sxy, jj] = _line_hit(glyph.sxs.get(i), glyph.sys.get(i), j)
-                return [[xs[j], ys[j]], snap_sxy, jj]
-              }
-              if (line_policy=="next") {
-                const [snap_sxy, jj] = _line_hit(glyph.sxs.get(i), glyph.sys.get(i), j+1)
-                return [[xs[j], ys[j]], snap_sxy, jj]
-              }
-              if (line_policy == "nearest") {
-                const [snap_sxy, jj] = _nearest_line_hit(j, geometry, glyph.sxs.get(i), glyph.sys.get(i))
-                return [[xs[jj], ys[jj]], snap_sxy, jj]
-              }
-              unreachable()
-            })()
+            const [[snap_x, snap_y], [snap_sx, snap_sy], jj] = line_hit(glyph, this.model.line_policy, geometry, j, i)
 
             const index = renderer.view.convert_indices_from_subset(Int32Array.of(i))[0]
 
@@ -529,8 +517,10 @@ export class HoverToolView extends InspectToolView {
           }
         } else {
           // handle non-multiglyphs
-          const snap_x = (glyph as any).x?.[i]
-          const snap_y = (glyph as any).y?.[i]
+          const data = glyph as GlyphView & {x?: Arrayable<number>, y?: Arrayable<number>}
+          const [xs, ys] = glyph instanceof PositionedGlyphView ? glyph.data_coordinates : [data.x, data.y]
+          const snap_x = xs?.[i]
+          const snap_y = ys?.[i]
 
           const {point_policy, anchor} = this.model
           const [snap_sx, snap_sy] = (function() {
@@ -560,6 +550,13 @@ export class HoverToolView extends InspectToolView {
           }
           collected.push({ds, vars})
         }
+      }
+    }
+
+    if (renderer_view.coordinates instanceof PolarCoordinateTransform) {
+      for (const {vars} of collected) {
+        vars.radius = vars.x
+        vars.theta = vars.y
       }
     }
 

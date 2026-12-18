@@ -157,7 +157,9 @@ New features
 
 * Added ``PolarPlot`` and ``polar_figure`` for native polar plotting with
   plot-owned radial and angular ranges, ``PolarMapping`` configuration, polar
-  guides, scatter markers, and local view navigation. The polar plotting API
+  guides, scatter markers, lines, filled patches, trajectories, annular sectors,
+  text glyphs, data-positioned labels, and local view
+  navigation. The polar plotting API
   exposes supported glyph methods while preserving range property callbacks,
   linking, and serialization. See :ref:`ug_topics_polar` for supported interactions.
 
@@ -315,8 +317,18 @@ Removals
   ``.choices__*`` classes must be updated to target the new ``MultiChoice``
   elements. In BokehJS, ``MultiChoiceView.choice_el`` was removed.
 
+* Removed the Python base class ``ConnectedXYGlyph``. Use
+  ``isinstance(glyph, ConnectedGlyph)`` to identify connected shapes, including
+  polar lines and patches. To limit the check to Cartesian shapes, also test
+  ``isinstance(glyph, XYGlyph)`` (:bokeh-pull:`16043`).
+
 API changes
 -----------
+
+* Python glyph methods now reject an argument supplied both positionally and by
+  name. For example, use ``p.line([1, 2], [3, 4])`` or
+  ``p.line(x=[1, 2], y=[3, 4])`` and supply each coordinate only once
+  (:bokeh-pull:`16043`).
 
 * ``Marker.hit_dilation`` and ``Circle.hit_dilation`` now add a screen-pixel
   radius to point hits instead of multiplying the glyph radius. Their default
@@ -565,6 +577,14 @@ API changes
 Bug fixes
 ---------
 
+* In toggle mode, tapping a selected line, step, area or patch again clears
+  its selection. A selected patch now uses its selection style. Selecting only
+  some vertices through a shared source dims the entire patch and preserves
+  its outline.
+* Hovering over a line or patch highlights only the inspected renderers, even
+  when other renderers share their data source. Point hits on ``MultiLine``
+  include every row within tolerance regardless of row order. Hovering with
+  ``line_policy="none"`` now works for ``MultiLine`` (:bokeh-pull:`16043`).
 * Fixed SVG export emitting duplicate text elements for outlined text, including
   fully transparent outlines (:bokeh-pull:`16010`).
 * Fixed ``bokeh.palettes.__palettes__`` listing invalid names for palette
@@ -573,6 +593,11 @@ Bug fixes
   objects themselves (:bokeh-issue:`15875`).
 * Fixed ``Patches`` hit testing and hover anchoring for separated and nested
   subpaths, and compositing of translucent polygon outlines.
+* Rectangle selection of line segments includes crossings through selection-box
+  corners and segments tangent to the boundary.
+* The ``prev`` and ``next`` hover policies report coordinates of the endpoint
+  used to position the tooltip.
+
 * Fixed property validation and warning suppression leaking between concurrent sessions (:bokeh-pull:`15548`).
 * ``ColumnDataSource.stream()`` now accepts any mapping of columns, e.g. a
   ``dict[str, list[int]]``, which type checkers previously rejected because

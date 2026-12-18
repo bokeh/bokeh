@@ -56,10 +56,11 @@ def test_unsupported_host_does_not_attach() -> None:
     assert spans.attachments == []
 
 
-def test_label_anchor_validation_preserves_existing_attachments() -> None:
-    points = figure().scatter([0], [1])
+@pytest.mark.parametrize("factory, glyph_name", ((figure, "Scatter"), (polar_figure, "PolarScatter")))
+def test_label_anchor_validation_preserves_existing_attachments(factory, glyph_name) -> None:
+    points = factory().scatter([0], [1])
     labels = points.add_labels("name", at="center_center")
-    with pytest.raises(ValueError, match=r"add_labels\(\) does not support at='top_right' for Scatter"):
+    with pytest.raises(ValueError, match=rf"add_labels\(\) does not support at='top_right' for {glyph_name}"):
         points.add_labels("name", at="top_right")
     assert points.attachments == [labels]
 

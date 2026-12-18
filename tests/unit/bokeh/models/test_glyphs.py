@@ -35,6 +35,8 @@ from bokeh.core.enums import (
     TextBaseline,
 )
 from bokeh.core.property.vectorization import field, value
+from bokeh.models.coordinates import CartesianMapping, PolarMapping
+from bokeh.models.glyph import require_polar_mapping
 
 from _util_models import (
     BACKGROUND_FILL,
@@ -361,26 +363,33 @@ def test_ImageURL() -> None:
     ])
 
 
-def test_Line() -> None:
-    glyph = m.Line()
-    assert glyph.x == field("x")
-    assert glyph.y == field("y")
+@pytest.mark.parametrize("cls, coordinates", ((m.Line, ("x", "y")), (m.PolarLine, ("radius", "theta"))))
+def test_BaseLine_subclasses(cls, coordinates) -> None:
+    glyph = cls()
+    assert isinstance(glyph, m.BaseLine)
+    assert isinstance(glyph, m.ConnectedGlyph)
+    if coordinates == ("radius", "theta"):
+        assert isinstance(glyph, m.RThetaGlyph)
+        assert not {"x", "y", "xs", "ys"} & set(glyph.properties())
+    assert isinstance(glyph, m.XYGlyph) == (coordinates == ("x", "y"))
+    for coordinate in coordinates:
+        assert getattr(glyph, coordinate) == field(coordinate)
     check_line_properties(glyph)
-    check_properties_existence(glyph, [
-        "x",
-        "y",
-    ], LINE, ["path_markings", "hit_dilation"])
+    check_properties_existence(glyph, coordinates, LINE, ["path_markings", "hit_dilation"])
 
 
-def test_MultiLine() -> None:
-    glyph = m.MultiLine()
-    assert glyph.xs == field("xs")
-    assert glyph.ys == field("ys")
+@pytest.mark.parametrize("cls, coordinates", ((m.MultiLine, ("xs", "ys")), (m.PolarMultiLine, ("radius", "theta"))))
+def test_BaseMultiLine_subclasses(cls, coordinates) -> None:
+    glyph = cls()
+    assert isinstance(glyph, m.BaseMultiLine)
+    assert not isinstance(glyph, m.ConnectedGlyph)
+    assert not isinstance(glyph, (m.XYGlyph, m.RThetaGlyph))
+    if coordinates == ("radius", "theta"):
+        assert not {"x", "y", "xs", "ys"} & set(glyph.properties())
+    for coordinate in coordinates:
+        assert getattr(glyph, coordinate) == field(coordinate)
     check_line_properties(glyph)
-    check_properties_existence(glyph, [
-        "xs",
-        "ys",
-    ], LINE, ["path_markings", "hit_dilation"])
+    check_properties_existence(glyph, coordinates, LINE, ["path_markings", "hit_dilation"])
 
 
 def test_Geometry() -> None:
@@ -409,17 +418,21 @@ def test_MultiPolygons() -> None:
     ], FILL, HATCH, LINE)
 
 
-def test_Patch() -> None:
-    glyph = m.Patch()
-    assert glyph.x == field("x")
-    assert glyph.y == field("y")
+@pytest.mark.parametrize("cls, coordinates", ((m.Patch, ("x", "y")), (m.PolarPatch, ("radius", "theta"))))
+def test_BasePatch_subclasses(cls, coordinates) -> None:
+    glyph = cls()
+    assert isinstance(glyph, m.BasePatch)
+    assert isinstance(glyph, m.ConnectedGlyph)
+    if coordinates == ("radius", "theta"):
+        assert isinstance(glyph, m.RThetaGlyph)
+        assert not {"x", "y", "xs", "ys"} & set(glyph.properties())
+    assert isinstance(glyph, m.XYGlyph) == (coordinates == ("x", "y"))
+    for coordinate in coordinates:
+        assert getattr(glyph, coordinate) == field(coordinate)
     check_line_properties(glyph)
     check_fill_properties(glyph)
     check_hatch_properties(glyph)
-    check_properties_existence(glyph, [
-        "x",
-        "y",
-    ], FILL, HATCH, LINE)
+    check_properties_existence(glyph, coordinates, FILL, HATCH, LINE)
 
 
 def test_Patches() -> None:
@@ -433,6 +446,23 @@ def test_Patches() -> None:
         "xs",
         "ys",
     ], FILL, HATCH, LINE)
+
+
+def test_PolarSector() -> None:
+    glyph = m.PolarSector()
+    assert glyph.inner_radius == 0
+    assert glyph.outer_radius == field("outer_radius")
+    assert glyph.start_angle == field("start_angle")
+    assert glyph.end_angle == field("end_angle")
+    check_line_properties(glyph)
+    check_fill_properties(glyph)
+    check_hatch_properties(glyph)
+    check_properties_existence(glyph, [
+        "inner_radius",
+        "outer_radius",
+        "start_angle",
+        "end_angle",
+    ], LINE, FILL, HATCH)
 
 
 def test_Quad() -> None:
@@ -612,10 +642,16 @@ def test_Step() -> None:
     ], LINE, ["hit_dilation"])
 
 
-def test_Text() -> None:
-    glyph = m.Text()
-    assert glyph.x == field("x")
-    assert glyph.y == field("y")
+@pytest.mark.parametrize("cls, coordinates", ((m.Text, ("x", "y")), (m.PolarText, ("radius", "theta"))))
+def test_BaseTextGlyph_subclasses(cls, coordinates) -> None:
+    glyph = cls()
+    assert isinstance(glyph, m.BaseTextGlyph)
+    if coordinates == ("radius", "theta"):
+        assert isinstance(glyph, m.RThetaGlyph)
+        assert not {"x", "y", "xs", "ys"} & set(glyph.properties())
+    assert isinstance(glyph, m.XYGlyph) == (coordinates == ("x", "y"))
+    for coordinate in coordinates:
+        assert getattr(glyph, coordinate) == field(coordinate)
     assert glyph.text == field("text")
     assert glyph.angle == 0
     assert glyph.x_offset == 0
@@ -626,8 +662,7 @@ def test_Text() -> None:
     assert glyph.outline_shape == "box"
     check_text_properties(glyph)
     check_properties_existence(glyph, [
-        "x",
-        "y",
+        *coordinates,
         "text",
         "angle",
         "angle_units",
@@ -776,6 +811,13 @@ def test_area_glyphs_have_scalar_hatch_properties(glyph_type: type[m.Glyph]) -> 
 #-----------------------------------------------------------------------------
 # Dev API
 #-----------------------------------------------------------------------------
+
+@pytest.mark.parametrize("mapping, expected", (
+    (CartesianMapping, "PolarSector requires PolarMapping"),
+    (PolarMapping, None),
+))
+def test_require_polar_mapping(mapping, expected) -> None:
+    assert require_polar_mapping(m.PolarSector(), mapping()) == expected
 
 #-----------------------------------------------------------------------------
 # Private API

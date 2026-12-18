@@ -24,6 +24,8 @@ from bokeh.models import (
     ColorBar,
     ColumnDataSource,
     GeoJSONDataSource,
+    GraphDataSource,
+    GraphRenderer,
     Image,
     ImageRGBA,
     ImageStack,
@@ -34,6 +36,9 @@ from bokeh.models import (
     OpenHead,
     Patch,
     PathPlacement,
+    PolarLine,
+    PolarMultiLine,
+    PolarPatch,
     PolarScatter,
     Scatter,
     ScatterMarking,
@@ -273,12 +278,14 @@ class TestGlyphRenderer_construct_color_bar:
 
 class TestGlyphRenderer_check_bad_column_name:
 
-    @pytest.mark.parametrize("glyph_type, data, missing", [
+    @pytest.mark.parametrize("glyph_type, data, missing", (
         (Scatter, dict(x=[1]), "y"),
         (Scatter, dict(y=[2]), "x"),
         (PolarScatter, dict(radius=[1]), "theta"),
         (PolarScatter, dict(theta=[90]), "radius"),
-    ])
+        (PolarMultiLine, dict(radius=[[1, 2]]), "theta"),
+        (PolarMultiLine, dict(theta=[[0, 90]]), "radius"),
+    ))
     def test_missing_default_coordinate_field(self, glyph_type, data, missing) -> None:
         renderer = bmr.GlyphRenderer(data_source=ColumnDataSource(data=data), glyph=glyph_type())
         issues = renderer._check_bad_column_name()
@@ -286,10 +293,11 @@ class TestGlyphRenderer_check_bad_column_name:
         assert issues[0].name == "BAD_COLUMN_NAME"
         assert f"{missing}='{missing}'" in issues[0].extra
 
-    @pytest.mark.parametrize("glyph_type, data", [
+    @pytest.mark.parametrize("glyph_type, data", (
         (Scatter, dict(x=[1], y=[2])),
         (PolarScatter, dict(radius=[1], theta=[90])),
-    ])
+        (PolarMultiLine, dict(radius=[[1, 2]], theta=[[0, 90]])),
+    ))
     def test_default_coordinate_fields_present(self, glyph_type, data) -> None:
         renderer = bmr.GlyphRenderer(data_source=ColumnDataSource(data=data), glyph=glyph_type())
         assert renderer._check_bad_column_name() == []
@@ -301,6 +309,11 @@ class TestGlyphRenderer_check_bad_column_name:
     def test_constant_coordinate_does_not_require_a_source_field(self) -> None:
         renderer = bmr.GlyphRenderer(data_source=ColumnDataSource(data=dict(radius=[1])), glyph=PolarScatter(theta=90))
         assert renderer._check_bad_column_name() == []
+
+    def test_graph_edge_coordinates_come_from_layout(self) -> None:
+        source = GraphDataSource(nodes=dict(index=[0, 1]), edges=dict(start=[0], end=[1]))
+        graph = GraphRenderer(data_source=source)
+        assert graph.edge_renderer._check_bad_column_name() == []
 
     def test_web_data_source(self) -> None:
         renderer = bmr.GlyphRenderer(data_source=WebDataSource())
@@ -366,7 +379,7 @@ class TestGlyphRenderer_check_bad_column_name:
             extra=f"x='xx' [closest match: 'x'], y='bar' [no close matches] {{renderer: {renderer}}}",
         )
 
-@pytest.mark.parametrize('glyph', (Line, Patch))
+@pytest.mark.parametrize("glyph", (Line, Patch, PolarLine, PolarPatch))
 def test_check_indexed_subset_filters_with_connected_error(glyph) -> None:
     renderer = bmr.GlyphRenderer(data_source=ColumnDataSource())
     renderer.glyph = glyph()
