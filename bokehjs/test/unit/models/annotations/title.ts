@@ -98,6 +98,22 @@ describe("Title", () => {
     })
   })
 
+  it("should export math text within its box", async () => {
+    await with_internal(async () => {
+      for (const side of ["above", "right"] as const) {
+        const {view, title_view} = await display_title(side, {
+          text: "Select $$x^2$$ or save me",
+          text_color: "red",
+          text_font_size: "20px",
+        })
+        const text = text_bbox(title_view)
+        const red = exported_red(view)
+        const [end, red_end] = side == "above" ? [text.right, red.right] : [text.bottom, red.bottom]
+        expect(abs(end - red_end) <= 3).to.be.true
+      }
+    })
+  })
+
   it("should apply line height only between lines", async () => {
     const heights = []
     for (const text of ["One line", "Two\nlines"]) {

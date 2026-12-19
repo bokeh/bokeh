@@ -22,6 +22,20 @@ import {default_provider} from "./providers"
 const {abs, cos, max, round, sin} = Math
 
 /**
+ * Convert the size of an SVG image to pixels. MathJax uses `ex` units, for which
+ * browsers may use a different value than measured for canvas, resulting in
+ * different sizes in DOM and on canvas.
+ */
+function resize_svg(svg: SVGSVGElement, ex: number): void {
+  for (const attr of ["width", "height"]) {
+    const value = svg.getAttribute(attr)
+    if (value != null && value.endsWith("ex")) {
+      svg.setAttribute(attr, `${parseFloat(value)*ex}px`)
+    }
+  }
+}
+
+/**
  * Turn an SVG image clockwise, so that it's oriented like the text around it in
  * vertical writing modes. They affect only text, but not replaced elements.
  */
@@ -55,9 +69,10 @@ export abstract class MathTextView extends BaseTextView implements GraphicsBox {
    */
   override html({vertical = false}: {vertical?: boolean} = {}): Node {
     const el = this.provider.MathJax != null ? this._process_text() : undefined
-    if (vertical) {
-      const svg = el?.querySelector("svg")
-      if (svg != null) {
+    const svg = el?.querySelector("svg")
+    if (svg != null) {
+      resize_svg(svg, font_metrics(this.font).x_height)
+      if (vertical) {
         rotate_svg(svg)
       }
     }
