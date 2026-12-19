@@ -288,6 +288,20 @@ describe("CellEditor", () => {
     })
   })
 
+  it("should keep paging keys of buttons in the editor", () => {
+    const model = StringEditor.create({completions: ["a", "b"], search_buttons: ["search_strategy"]})
+    with_editor((container) => new StringEditorView({column: {model, parent: null}, container}), (editor) => {
+      const leaked: string[] = []
+      editor.el.addEventListener("keydown", (event) => leaked.push(event.key))
+      for (const el of [editor.inputEl, ...editor.shadow_el.querySelectorAll("button")]) {
+        for (const key of ["PageUp", "PageDown"]) {
+          el.dispatchEvent(new KeyboardEvent("keydown", {key, bubbles: true, composed: true}))
+        }
+      }
+      expect(leaked).to.be.equal([])
+    })
+  })
+
   it("should render options of SelectEditor", () => {
     const model = SelectEditor.create({options: ["a", "b", "c"]})
     with_editor((container) => new SelectEditorView({column: {model, parent: null}, container}), (editor) => {

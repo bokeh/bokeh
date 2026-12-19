@@ -16,7 +16,6 @@ import type {TargetedKeyboardEvent} from "preact"
  */
 export type EditorInputProps = {
   ref: (el: EditorInput | null) => void
-  onKeyDown: (event: TargetedKeyboardEvent<EditorInput>) => void
 }
 
 type EditorInput = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
@@ -73,7 +72,8 @@ export abstract class CellEditorView extends DOMComponentView {
   }
 
   // Keep the cursor's navigation keys in the editor, instead of moving to another cell.
-  protected readonly _key_down = (event: TargetedKeyboardEvent<EditorInput>): void => {
+  // Also these pressed on other elements than the input, e.g. its buttons.
+  protected readonly _key_down = (event: TargetedKeyboardEvent<HTMLElement>): void => {
     switch (event.key) {
       case "ArrowLeft":
       case "ArrowRight":
@@ -81,17 +81,17 @@ export abstract class CellEditorView extends DOMComponentView {
       case "ArrowDown":
       case "PageUp":
       case "PageDown": {
-        event.stopImmediatePropagation()
+        event.stopPropagation()
         break
       }
     }
   }
 
   override component(): VNode {
-    const input = this.input({ref: this._input_ref, onKeyDown: this._key_down})
+    const input = this.input({ref: this._input_ref})
     return (
       <UIComponent parent={this.resolved_props}>
-        <div class={tables.cell_editor_content}>{input}</div>
+        <div class={tables.cell_editor_content} onKeyDown={this._key_down}>{input}</div>
       </UIComponent>
     )
   }

@@ -24,7 +24,7 @@ export class StringEditorView extends CellEditorView {
     return [...super.stylesheets(), dropdown_css, InputButton.stylesheet, completions_css]
   }
 
-  protected input({ref, onKeyDown}: EditorInputProps): VNode {
+  protected input({ref}: EditorInputProps): VNode {
     const {
       completions,
       case_sensitive,
@@ -38,7 +38,6 @@ export class StringEditorView extends CellEditorView {
     return (
       <Combobox
         input_ref={ref}
-        onKeyDown={onKeyDown}
         completions={completions_of(this.model)}
         // Without completions this is a plain input, but always the same element, so
         // that changing completions doesn't affect an edit in progress.
