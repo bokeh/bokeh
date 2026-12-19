@@ -6842,6 +6842,69 @@
       attributes: {},
     },
   },
+  MeshDataSource: {
+    __extends__: "IndexedDataSource",
+    vertices: {
+      type: "object",
+      name: "ColumnDataSource",
+      attributes: {
+        selected: {
+          type: "object",
+          name: "Selection",
+          attributes: {},
+        },
+        selection_policy: {
+          type: "object",
+          name: "UnionRenderers",
+          attributes: {},
+        },
+        data: {
+          type: "map",
+          entries: [
+            [
+              "x",
+              [],
+            ],
+            [
+              "y",
+              [],
+            ],
+          ],
+        },
+      },
+    },
+    cells: {
+      type: "object",
+      name: "ColumnDataSource",
+      attributes: {
+        selected: {
+          type: "object",
+          name: "Selection",
+          attributes: {},
+        },
+        selection_policy: {
+          type: "object",
+          name: "UnionRenderers",
+          attributes: {},
+        },
+        data: {
+          type: "map",
+          entries: [
+            [
+              "vertices",
+              [],
+            ],
+          ],
+        },
+      },
+    },
+    connectivity_field: "vertices",
+    vertex_id_field: null,
+    invalid_references: "error",
+    x_field: "x",
+    y_field: "y",
+    z_field: "z",
+  },
   RecordDataSource: {
     __extends__: "IndexedDataSource",
     records: [],

@@ -271,13 +271,18 @@ class TestSerializer:
         with pytest.raises(SerializationError):
             encoder.encode(range(0, 10))
 
-    def test_max_int(self) -> None:
-        encoder = Serializer()
+    @pytest.mark.parametrize("value", [-(2**53 - 1), 2**53 - 1])
+    def test_safe_integer_limits(self, value: int) -> None:
+        rep = Serializer().encode(value)
+        assert rep == value
+        assert isinstance(rep, int)
 
+    @pytest.mark.parametrize("value", [-(2**53), 2**53, 2**64])
+    def test_out_of_range_int(self, value: int) -> None:
         with pytest.warns(UserWarning, match="out of range integer may result in loss of precision"):
-            rep = encoder.encode(2**64)
+            rep = Serializer().encode(value)
 
-        assert rep == 2.0**64
+        assert rep == float(value)
         assert isinstance(rep, float)
 
     def test_list_empty(self) -> None:

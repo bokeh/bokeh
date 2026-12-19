@@ -13,7 +13,45 @@ import {sorted} from "@bokehjs/core/util/array"
 
 describe("column_data_source module", () => {
 
+  describe("data_changed", () => {
+    function observe() {
+      const source = ColumnDataSource.create({data: {x: [1]}})
+      const changes: unknown[] = []
+      source.data_changed.connect((change) => changes.push(change))
+      return {source, changes}
+    }
+
+    it("emits once for a replacement", () => {
+      const {source, changes} = observe()
+      source.data = {x: [2]}
+      expect(changes).to.be.equal([{structural: true}])
+    })
+
+    it("emits once for an explicit in-place edit", () => {
+      const {source, changes} = observe()
+      source.get("x")[0] = 3
+      source.change.emit()
+      expect(changes).to.be.equal([{structural: true}])
+    })
+
+    it("ignores unrelated property changes", () => {
+      const {source, changes} = observe()
+      source.name = "renamed"
+      expect(changes).to.be.equal([])
+    })
+  })
+
   describe("get_row", () => {
+    for (const field of ["__proto__", "constructor", "toString"]) {
+      it(`preserves '${field}' as an own property`, () => {
+        const source = ColumnDataSource.create({data: {[field]: [7]}})
+        const row = source.get_row(0)
+        expect(Object.hasOwn(row, field)).to.be.true
+        expect(row[field]).to.be.equal(7)
+        expect(Object.getPrototypeOf(row)).to.be.identical(Object.prototype)
+      })
+    }
+
     it("should unpack shaped columns independently on first access and cache their rows", () => {
       const first = new ObjectNDArray([0, 1, 2, 3], [2, 2])
       const second = new ObjectNDArray([4, 5, 6, 7], [2, 2])

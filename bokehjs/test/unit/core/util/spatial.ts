@@ -7,6 +7,12 @@ import {range} from "@bokehjs/core/util/array"
 describe("core/util/spatial module", () => {
 
   describe("empty SpatialIndex", () => {
+    it("should return no candidates for a segment", () => {
+      const index = new SpatialIndex(0)
+      index.finish()
+      expect([...index.indices_for_segment(0, 0, 1, 1)]).to.be.equal([])
+    })
+
     it("should support bounds()", () => {
       const index = new SpatialIndex(0)
       index.finish()
@@ -22,7 +28,67 @@ describe("core/util/spatial module", () => {
     })
   })
 
+  describe("SpatialIndex.indices_for_segment", () => {
+    // Force multiple levels so a query box can contain entire subtrees.
+    const index = new SpatialIndex(7, 2)
+    index.add_rect(0, 0, 1, 1)
+    index.add_rect(0, 2, 1, 3)
+    index.add_rect(2, 0, 3, 1)
+    index.add_rect(2, 2, 3, 3)
+    index.add_point(1.5, 1.5)
+    index.add_rect(1, 0, 2, 1)
+    index.add_empty()
+    index.finish()
+
+    for (const [kind, segment, expected] of [
+      ["positive slope", [0, 0, 3, 3], [0, 3, 4, 5]],
+      ["negative slope", [0, 3, 3, 0], [1, 2, 4, 5]],
+      ["corner contact", [0, 0, 1, 1], [0, 5]],
+      ["horizontal boundary", [3, 1, 0, 1], [0, 2, 5]],
+      ["vertical boundary", [1, 3, 1, 1], [0, 1, 5]],
+      ["inside a box", [0.1, 0.1, 0.8, 0.8], [0]],
+      ["outside the index", [-2, -1, -1, -1], []],
+    ] satisfies [string, [number, number, number, number], number[]][]) {
+      it(`limits results to the closed segment in either direction for ${kind}`, () => {
+        const [x0, y0, x1, y1] = segment
+        expect([...index.indices_for_segment(x0, y0, x1, y1)]).to.be.equal(expected)
+        expect([...index.indices_for_segment(x1, y1, x0, y0)]).to.be.equal(expected)
+      })
+    }
+
+    it("supports a point query", () => {
+      expect([...index.indices_for_segment(1.5, 1.5, 1.5, 1.5)]).to.be.equal([4])
+    })
+
+    for (const [kind, segment, expected] of [
+      ["sum", [1.3e308, 0, 1.1e308, 0], [0]],
+      ["difference", [0, -1e308, 0, 1e308], [1]],
+      ["product", [1.3e308, 1.3e308, 0, 0], [1, 2]],
+    ] satisfies [string, [number, number, number, number], number[]][]) {
+      it(`keeps finite bounds on ${kind} overflow`, () => {
+        const points = new SpatialIndex(3)
+        points.add_point(1.2e308, 0)
+        points.add_point(0, 0)
+        points.add_point(1e308, 1e308)
+        points.finish()
+        expect([...points.indices_for_segment(...segment)]).to.be.equal(expected)
+      })
+    }
+  })
+
   describe("SpatialIndex from add_rect", () => {
+
+    it("limits contained subtrees to their own level when the last node is incomplete", () => {
+      const index = new SpatialIndex(11, 3)
+      for (let i = 0; i < 11; i++) {
+        index.add_point(i, i)
+      }
+      index.finish()
+
+      expect([...index.indices(bbox.full())]).to.be.equal(range(11))
+      expect([...index.indices(bbox.x_range(5, 10))]).to.be.equal(range(5, 11))
+      expect(index.bounds(bbox.x_range(5, 10))).to.be.equal({x0: 5, y0: 5, x1: 10, y1: 10})
+    })
 
     it("should support bounds() with full rect", () => {
       const index = new SpatialIndex(6)
