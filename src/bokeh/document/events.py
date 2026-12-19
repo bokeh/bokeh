@@ -367,6 +367,9 @@ class ModelChangedEvent(DocumentPatchedEvent, kind="ModelChanged"):
         self.new = new
         self.callback_policy = callback_policy
         self._representation: Any = Unspecified
+        # The property this change is sent as. This differs from ``attr`` e.g. for a change of
+        # ``width_units``, which is sent as a change of ``width`` (see ``Model._create_model_changed_event``).
+        self._serialized_attr = attr
 
     def combine(self, event: DocumentChangedEvent) -> bool:
         '''
@@ -409,7 +412,7 @@ class ModelChangedEvent(DocumentPatchedEvent, kind="ModelChanged"):
         event = ModelChanged(
             kind  = self.kind,
             model = self.model.ref,
-            attr  = self.attr,
+            attr  = self._serialized_attr,
             new   = serializer.encode(self.new if self._representation is Unspecified else self._representation),
         )
         if self.callback_policy is not None:
