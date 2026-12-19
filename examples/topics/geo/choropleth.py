@@ -1,16 +1,17 @@
 ''' A map of US county unemployment rates in 2009 using polygon features and a color mapper.
+Turn on the loupe to inspect small counties while keeping the map in view.
 
 .. bokeh-example-metadata::
     :title: Choropleth
     :keywords: colormap, shapes, vector, polygon
-    :apis: bokeh.plotting.figure.geometry, bokeh.transform.linear_cmap, bokeh.palettes.Viridis6
+    :apis: bokeh.plotting.figure.geometry, bokeh.transform.linear_cmap, bokeh.palettes.Viridis6, bokeh.models.LoupeTool
     :sampledata: us_counties, us_states, unemployment
     :refs: :ref:`ug_basic_areas_polygons`
 '''
 
 from math import nan
 
-from bokeh.models import BoxSelectTool, HoverTool, LassoSelectTool, TapTool
+from bokeh.models import BoxSelectTool, HoverTool, LassoSelectTool, LoupeTool, TapTool
 from bokeh.palettes import Viridis6
 from bokeh.plotting import figure, show
 from bokeh.sampledata.unemployment import by_fips as unemployment
@@ -35,7 +36,9 @@ areas = p.geometry(
     fill_alpha=0.7, line_color="white", line_width=0.5,
 )
 p.geometry(state_outlines, fill_alpha=0.0, line_color="#884444", line_width=2, line_alpha=0.3)
-p.add_tools(HoverTool(renderers=[areas], tooltips=[("County", "@name"), ("Unemployment", "@rate{0.0}%")]))
+hover = HoverTool(renderers=[areas], tooltips=[("County", "@name"), ("Unemployment", "@rate{0.0}%")])
+p.add_tools(hover, LoupeTool(location="bottom_left"))
+p.toolbar.active_inspect = hover
 for tool in p.select(type=(TapTool, BoxSelectTool, LassoSelectTool)):
     tool.renderers = [areas]
 

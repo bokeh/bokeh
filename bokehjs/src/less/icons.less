@@ -40,6 +40,16 @@
 .bk-tool-icon-light-theme       { .mask-image(var(--bokeh-icon-light-theme)); }
 .bk-tool-icon-line-edit         { .mask-image(var(--bokeh-icon-line-edit)); }
 .bk-tool-icon-list              { .mask-image(var(--bokeh-icon-list)); }
+.bk-tool-icon-loupe             { .mask-image(var(--bokeh-icon-loupe)); }
+.bk-tool-icon-loupe-top-left     { .loupe-position(35% 35%); }
+.bk-tool-icon-loupe-top          { .loupe-position(50% 35%); }
+.bk-tool-icon-loupe-top-right    { .loupe-position(65% 35%); }
+.bk-tool-icon-loupe-left         { .loupe-position(35% 50%); }
+.bk-tool-icon-loupe-center       { .loupe-position(50% 50%); }
+.bk-tool-icon-loupe-right        { .loupe-position(65% 50%); }
+.bk-tool-icon-loupe-bottom-left  { .loupe-position(35% 65%); }
+.bk-tool-icon-loupe-bottom       { .loupe-position(50% 65%); }
+.bk-tool-icon-loupe-bottom-right { .loupe-position(65% 65%); }
 .bk-tool-icon-maximize          { .mask-image(var(--bokeh-icon-maximize)); }
 .bk-tool-icon-minimize          { .mask-image(var(--bokeh-icon-minimize)); }
 .bk-tool-icon-open              { .mask-image(var(--bokeh-icon-open)); }
@@ -90,3 +100,8 @@
 .bk-tool-icon-y-pan             { .mask-image(var(--bokeh-icon-y-pan)); }
 .bk-tool-icon-zoom-in           { .mask-image(var(--bokeh-icon-zoom-in)); }
 .bk-tool-icon-zoom-out          { .mask-image(var(--bokeh-icon-zoom-out)); }
+
+.loupe-position(@position) {
+  @mask: var(--bokeh-icon-square), radial-gradient(12% 12% at @position, black 85%, transparent 100%);
+  .mask-image(@mask);
+}

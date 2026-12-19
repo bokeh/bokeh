@@ -55,6 +55,9 @@ New features
 * Added ``AxisLabel`` with ``GlyphRenderer.add_axis_labels()`` and
   ``CrosshairTool.add_axis_labels()`` for persistent frame-edge labels and
   transient coordinate readouts.
+* Added :class:`~bokeh.models.LoupeTool` to magnify the area under the pointer
+  without changing the plot ranges. The lens can follow the pointer or stay
+  at a fixed position in the plot frame (:bokeh-issue:`1493`).
 * Added :class:`~bokeh.models.IndexedStackColorMapper` for ``ImageStack``
   glyphs. It color maps the 2D array selected by ``index`` with a
   ``slice_color_mapper``, scanning just that array or, with

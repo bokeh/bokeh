@@ -20,17 +20,21 @@ import pytest
 from bokeh.models.tools import Tool, Toolbar # isort:skip
 import bokeh.models.tools as t # isort:skip
 
+from bokeh.core.serialization import Serializer
 from bokeh.core.validation.check import ValidationIssues, check_integrity
+from bokeh.document import Document
 from bokeh.models import (
     Block,
     Circle,
     ColumnDataSource,
     GlyphRenderer,
     HBar,
+    LoupeTool,
     Quad,
     Rect,
     VBar,
 )
+from bokeh.plotting import figure, polar_figure
 
 #-----------------------------------------------------------------------------
 # Setup
@@ -81,6 +85,46 @@ def test_Tool_from_string() -> None:
     assert isinstance(Tool.from_string("poly_draw"), t.PolyDrawTool)
     assert isinstance(Tool.from_string("poly_edit"), t.PolyEditTool)
     assert isinstance(Tool.from_string("hover"), t.HoverTool)
+
+
+def test_loupe_properties() -> None:
+    assert issubclass(LoupeTool, t.InspectTool)
+    assert LoupeTool.properties().keys() - t.InspectTool.properties().keys() == {"location", "size", "magnification"}
+
+
+@pytest.mark.parametrize("plot_type", [figure, polar_figure])
+def test_loupe_alias(plot_type: type[figure | polar_figure]) -> None:
+    tool, = plot_type(tools="loupe").tools
+    assert isinstance(tool, LoupeTool)
+    assert (tool.location, tool.size, tool.magnification) == ("auto", 160, 3)
+
+
+@pytest.mark.parametrize(("attr", "value"), [
+    ("location", "upper_right"), ("location", (0, 1)),
+    ("size", 0), ("size", -1), ("size", 1.5),
+    ("magnification", 0), ("magnification", -1), ("magnification", float("inf")),
+])
+def test_loupe_invalid_settings(attr: str, value: object) -> None:
+    with pytest.raises(ValueError):
+        setattr(LoupeTool(), attr, value)
+
+
+def test_loupe_serialization() -> None:
+    tool = LoupeTool(location="top_right", size=120, magnification=2.5)
+    assert Serializer().encode(tool) == {
+        "$type": "LoupeTool", "$id": tool.id, "location": "top_right", "size": 120, "magnification": 2.5,
+    }
+
+
+@pytest.mark.parametrize("plot_type", [figure, polar_figure])
+def test_loupe_round_trip(plot_type: type[figure | polar_figure]) -> None:
+    document = Document()
+    document.add_root(plot_type(tools=[LoupeTool(location="left", size=120, magnification=2.5)]))
+    restored, = Document.from_json(document.to_json()).roots
+    assert isinstance(restored, plot_type)
+    loupe, = restored.tools
+    assert isinstance(loupe, LoupeTool)
+    assert (loupe.location, loupe.size, loupe.magnification) == ("left", 120, 2.5)
 
 
 def test_Toolbar() -> None:
