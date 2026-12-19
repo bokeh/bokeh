@@ -574,7 +574,13 @@ export abstract class GlyphView extends DOMComponentView {
       } else {
         if (prop instanceof p.BaseCoordinateSpec) {
           const range = prop.dimension == "x" ? this.renderer.coordinates.x_source : this.renderer.coordinates.y_source
-          const array = this._transform_array(prop, indices.select(prop.array(source, !(range instanceof FactorRange), indices)))
+          const categorical = range instanceof FactorRange
+          let values = prop.array(source, !categorical, indices)
+          if (categorical && prop instanceof p.CoordinateSpec) {
+            // Select complete factor rows after the coordinate transform.
+            values = range.normalize_factors(values)
+          }
+          const array = this._transform_array(prop, indices.select(values))
           this._define_attr(prop.attr, array)
         } else {
           const uniform = prop.uniform(source, indices).select(indices)
