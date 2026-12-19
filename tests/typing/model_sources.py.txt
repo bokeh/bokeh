@@ -32,6 +32,16 @@ source.stream({"x": 1})  # mypy: dict-item; pyright: reportArgumentType
 
 MeshDataSource(vertices={"x": np.array([0, 1]), "y": pd.Series([0, 1])},
                cells={"vertices": [[0, 1]], "value": np.array([5])})
+MeshDataSource(vertices=np.zeros((3, 3)), cells=np.array([[0, 1, 2]]),
+               x_field="X", y_field="Y", z_field="Z", invalid_references="error")
+MeshDataSource(vertices=source, cells=[(["a", "b"], {"value": 3})],
+               connectivity_field="nodes", vertex_id_field="id", invalid_references="omit")
+MeshDataSource(vertices=[[0, 0], [1, 0]], cells=[0, 1], vertex_id_field=None)
+MeshDataSource(vertices=source, cells=source, selected=source.selected, selection_policy=source.selection_policy)
+
+MeshDataSource(invalid_references="skip")  # mypy: arg-type  # pyright: reportArgumentType
+MeshDataSource(vertex_id_field=1)  # mypy: arg-type  # pyright: reportArgumentType
+MeshDataSource(source)  # mypy: call-arg,arg-type  # pyright: reportCallIssue
 
 def mesh_from_frames(vertices: IntoDataFrame, cells: IntoDataFrame) -> MeshDataSource:
     return MeshDataSource(vertices=vertices, cells=cells)

@@ -40,30 +40,40 @@ describe("core/util/spatial module", () => {
     index.add_empty()
     index.finish()
 
-    it("excludes boxes off the line and includes corner touches in either direction", () => {
-      expect([...index.indices_for_segment(0, 0, 3, 3)]).to.be.equal([0, 3, 4, 5])
-      expect([...index.indices_for_segment(3, 3, 0, 0)]).to.be.equal([0, 3, 4, 5])
-      expect([...index.indices_for_segment(0, 3, 3, 0)]).to.be.equal([1, 2, 4, 5])
-    })
+    for (const [kind, segment, expected] of [
+      ["positive slope", [0, 0, 3, 3], [0, 3, 4, 5]],
+      ["negative slope", [0, 3, 3, 0], [1, 2, 4, 5]],
+      ["corner contact", [0, 0, 1, 1], [0, 5]],
+      ["horizontal boundary", [3, 1, 0, 1], [0, 2, 5]],
+      ["vertical boundary", [1, 3, 1, 1], [0, 1, 5]],
+      ["inside a box", [0.1, 0.1, 0.8, 0.8], [0]],
+      ["outside the index", [-2, -1, -1, -1], []],
+    ] satisfies [string, [number, number, number, number], number[]][]) {
+      it(`limits results to the closed segment in either direction for ${kind}`, () => {
+        const [x0, y0, x1, y1] = segment
+        expect([...index.indices_for_segment(x0, y0, x1, y1)]).to.be.equal(expected)
+        expect([...index.indices_for_segment(x1, y1, x0, y0)]).to.be.equal(expected)
+      })
+    }
 
-    it("limits results to the closed segment, including axis-aligned and point queries", () => {
-      expect([...index.indices_for_segment(0, 0, 1, 1)]).to.be.equal([0, 5])
-      expect([...index.indices_for_segment(3, 1, 0, 1)]).to.be.equal([0, 2, 5])
-      expect([...index.indices_for_segment(1, 3, 1, 1)]).to.be.equal([0, 1, 5])
+    it("supports a point query", () => {
       expect([...index.indices_for_segment(1.5, 1.5, 1.5, 1.5)]).to.be.equal([4])
     })
 
-    it("keeps finite bounds when endpoint sums or differences overflow", () => {
-      const points = new SpatialIndex(3)
-      points.add_point(1.2e308, 0)
-      points.add_point(0, 0)
-      points.add_point(1e308, 1e308)
-      points.finish()
-
-      expect([...points.indices_for_segment(1.3e308, 0, 1.1e308, 0)]).to.be.equal([0])
-      expect([...points.indices_for_segment(0, -1e308, 0, 1e308)]).to.be.equal([1])
-      expect([...points.indices_for_segment(1.3e308, 1.3e308, 0, 0)]).to.be.equal([1, 2])
-    })
+    for (const [kind, segment, expected] of [
+      ["sum", [1.3e308, 0, 1.1e308, 0], [0]],
+      ["difference", [0, -1e308, 0, 1e308], [1]],
+      ["product", [1.3e308, 1.3e308, 0, 0], [1, 2]],
+    ] satisfies [string, [number, number, number, number], number[]][]) {
+      it(`keeps finite bounds on ${kind} overflow`, () => {
+        const points = new SpatialIndex(3)
+        points.add_point(1.2e308, 0)
+        points.add_point(0, 0)
+        points.add_point(1e308, 1e308)
+        points.finish()
+        expect([...points.indices_for_segment(...segment)]).to.be.equal(expected)
+      })
+    }
   })
 
   describe("SpatialIndex from add_rect", () => {
