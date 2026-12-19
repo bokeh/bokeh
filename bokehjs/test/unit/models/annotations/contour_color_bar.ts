@@ -80,6 +80,44 @@ describe("ContourColorBar", () => {
     expect(prepare.callCount).to.be.equal(2)
   })
 
+  it("uses only the requested glyph when both roles share an empty renderer", async () => {
+    const {plot, contour, bar, fills, lines, fill_renderer, line_renderer} = contours()
+    lines.data = {geometry: []}
+    bar.fill_renderer = line_renderer
+    const {view} = await display(plot)
+    expect_shared_views(view, contour)
+    expect(bar_pixel(view.views.get_one(bar), 0.25)).to.be.equal([255, 255, 255, 255])
+
+    fills.data = {geometry: [], color: []}
+    lines.data = {geometry: [null, null, null]}
+    bar.setv({fill_renderer, line_renderer: fill_renderer})
+    await view.ready
+    expect_shared_views(view, contour)
+    expect(bar_pixel(view.views.get_one(bar), 0.5)).to.be.equal([255, 255, 255, 255])
+  })
+
+  it("keeps the bar painted while switching to standalone views", async () => {
+    const {plot, bar, fills, line_renderer} = contours()
+    const {view} = await display(plot)
+    const bar_view = view.views.get_one(bar)
+    const frames: number[][][] = []
+    const sample = () => [bar_pixel(bar_view, 0.25), bar_pixel(bar_view, 0.5)]
+    const record = () => frames.push(sample())
+    view.repainted.connect(record)
+    plot.renderers = []
+    await view.ready
+    view.repainted.disconnect(record)
+    expect(frames.length).to.be.above(0)
+    for (const frame of frames) {
+      expect(frame).to.be.equal([[255, 0, 0, 255], [0, 0, 255, 255]])
+    }
+
+    fills.patch({color: [[0, "lime"]]})
+    line_renderer.glyph.line_color = "magenta"
+    await view.ready
+    expect(sample()).to.be.equal([[0, 255, 0, 255], [255, 0, 255, 255]])
+  })
+
   it("switches between local and shared views as the plot changes", async () => {
     const {plot, contour, bar, fill_renderer, line_renderer} = contours()
     const other = fig([300, 240], {x_range: [0, 1], y_range: [0, 1]})
@@ -176,7 +214,7 @@ describe("ContourColorBar", () => {
     expect(pixel(0.25)).to.be.equal([0, 255, 0, 255])
     expect(pixel(0.5)).to.be.equal([255, 0, 255, 255])
 
-    bar.levels = [10, 11, 14]
+    bar.levels = [0, 0.5, 2]
     await view.ready
     expect(pixel(0.25)).to.be.equal([255, 0, 255, 255])
     expect(pixel(0.5)).to.be.equal([255, 255, 0, 255])

@@ -1,4 +1,5 @@
 import {BaseColorBar, BaseColorBarView} from "./base_color_bar"
+import type {GlyphView} from "../glyphs/glyph"
 import type {Range} from "../ranges"
 import {Range1d} from "../ranges"
 import {ContourRenderer, ContourRendererView} from "../renderers/contour_renderer"
@@ -16,7 +17,8 @@ export class ContourColorBarView extends BaseColorBarView {
   declare model: ContourColorBar
 
   private readonly _standalone: ViewStorage<GlyphRenderer> = new Map()
-  private _shared = new Map<GlyphRenderer, ContourRendererView>()
+  private _shared: ViewStorage<GlyphRenderer> = new Map()
+  private readonly _fallback = new Map<GlyphRenderer, Pick<GlyphView, "visuals" | "data_size">>()
 
   override _children_views(): ChildView[] {
     return [...super._children_views(), ...this._standalone.values()]
@@ -33,12 +35,13 @@ export class ContourColorBarView extends BaseColorBarView {
     super.connect_signals()
     this._connect_contours()
     const {fill_renderer, line_renderer, levels} = this.model.properties
+    this.on_change([fill_renderer, line_renderer, levels], () => this._fallback.clear())
     this.on_change([fill_renderer, line_renderer], () => this._sync_views())
-    this.on_change(levels, () => this._major_range.setv(this._limits()))
   }
 
   override disconnect_signals(): void {
     super.disconnect_signals()
+    this._fallback.clear()
     remove_views(this._standalone)
   }
 
@@ -49,7 +52,7 @@ export class ContourColorBarView extends BaseColorBarView {
 
   private _resolve_views() {
     const {fill_renderer, line_renderer} = this.model
-    const shared = new Map<GlyphRenderer, ContourRendererView>()
+    const shared: ViewStorage<GlyphRenderer> = new Map()
     const owned = new Set([fill_renderer, line_renderer])
     for (const renderer of this.plot_model.renderers) {
       if (!(renderer instanceof ContourRenderer)) {
@@ -58,13 +61,11 @@ export class ContourColorBarView extends BaseColorBarView {
       const view = this.plot_view.renderer_views.get(renderer)
       if (view instanceof ContourRendererView) {
         // A renderer's properties can change after its children were built.
-        if (view.fill_view.model == fill_renderer) {
-          shared.set(fill_renderer, view)
-          owned.delete(fill_renderer)
-        }
-        if (view.line_view.model == line_renderer) {
-          shared.set(line_renderer, view)
-          owned.delete(line_renderer)
+        for (const child of [view.fill_view, view.line_view]) {
+          if (child.model == fill_renderer || child.model == line_renderer) {
+            shared.set(child.model, child)
+            owned.delete(child.model)
+          }
         }
       } else if (view == null) {
         // Let an in-flight contour build its glyphs. Retry in after_render().
@@ -75,8 +76,13 @@ export class ContourColorBarView extends BaseColorBarView {
     return {shared, owned: [...owned]}
   }
 
+  private get _contours() {
+    const parents = [...this._shared.values()].map((view) => view.parent)
+    return new Set(parents.filter((parent) => parent instanceof ContourRendererView))
+  }
+
   private _connect_contours(): void {
-    for (const view of new Set(this._shared.values())) {
+    for (const view of this._contours) {
       this.connect(view.paint_requested, this._invalidate)
     }
   }
@@ -85,13 +91,16 @@ export class ContourColorBarView extends BaseColorBarView {
     const {shared, owned} = this._resolve_views()
     const changed = !is_equal(this._shared, shared)
     if (changed) {
-      for (const view of new Set(this._shared.values())) {
+      for (const view of this._contours) {
         this.disconnect(view.paint_requested, this._invalidate)
       }
       this._shared = shared
       this._connect_contours()
     }
     const {created} = await build_views(this._standalone, owned, {parent: this})
+    for (const view of created) {
+      this._fallback.delete(view.model)
+    }
     if ((changed || created.length != 0) && !this.is_destroyed) {
       this.request_paint()
     }
@@ -102,25 +111,36 @@ export class ContourColorBarView extends BaseColorBarView {
     this.plot_view.invalidate_painters(this)
   }
 
-  private _limits() {
-    const {levels} = this.model
-    return {start: levels[0] ?? 0, end: levels.at(-1) ?? 1}
+  override _create_major_range(): Range {
+    const levels = this.model.levels
+    if (levels.length > 0) {
+      return Range1d.create({start: levels[0], end: levels[levels.length-1]})
+    } else {
+      return Range1d.create({start: 0, end: 1})
+    }
   }
 
-  override _create_major_range(): Range {
-    return Range1d.create(this._limits())
+  private _swatch(renderer: GlyphRenderer) {
+    const view = this._shared.get(renderer)
+    if (view != null && !view.is_destroyed) {
+      // Layout can paint after the contour is removed but before the bar's
+      // own views are ready. Keep just the last swatch for that interval.
+      const {visuals, data_size} = view.glyph
+      this._fallback.set(renderer, {visuals, data_size})
+      return view.glyph
+    }
+    return this._standalone.get(renderer)?.glyph ?? this._fallback.get(renderer)
   }
 
   protected _paint_colors(ctx: Context2d, bbox: BBox): void {
-    const {fill_renderer, line_renderer} = this.model
-    const fill = this._shared.get(fill_renderer)?.fill_view ?? this._standalone.get(fill_renderer)
-    const line = this._shared.get(line_renderer)?.line_view ?? this._standalone.get(line_renderer)
-    if (fill == null || line == null || fill.is_destroyed || line.is_destroyed) {
+    const {fill_renderer, line_renderer, levels} = this.model
+    const polygons = this._swatch(fill_renderer)
+    const lines = this._swatch(line_renderer)
+    if (polygons == null || lines == null) {
       return
     }
 
     const vertical = this.orientation == "vertical"
-    const levels = this.model.levels
     const scale = this._major_scale
     scale.source_range = this._major_range
     if (vertical) {
@@ -130,7 +150,6 @@ export class ContourColorBarView extends BaseColorBarView {
     }
     const scaled_levels = scale.v_compute(levels)
 
-    const polygons = fill.glyph
     const nfill = polygons.data_size
     if (nfill > 0) {
       assert("fill" in polygons.visuals && polygons.visuals.fill instanceof FillVector &&
@@ -152,7 +171,6 @@ export class ContourColorBarView extends BaseColorBarView {
       ctx.restore()
     }
 
-    const lines = line.glyph
     const nline = lines.data_size
     if (nline > 0) {
       assert("line" in lines.visuals && lines.visuals.line instanceof LineVector, "Expected vector line visuals")
