@@ -557,6 +557,30 @@ def test_builder_staging_preserves_complete_document_context() -> None:
     assert document.theme is theme
 
 
+def test_builder_staging_preserves_source_document_config_for_partial_roots() -> None:
+    document = Document()
+    document.config.color_scheme = "dark"
+    first = Button(label="first")
+    document.add_root(first)
+    document.add_root(Button(label="second"))
+
+    result = embed(first)
+    decoded = Document.from_json(result.source["documents"][0])
+
+    assert decoded.config.color_scheme == "dark"
+
+
+def test_builder_staging_falls_back_to_curdoc_config_for_detached_models() -> None:
+    current = Document()
+    current.config.color_scheme = "dark"
+
+    with patch_curdoc(current):
+        result = embed(Button(label="detached"))
+
+    decoded = Document.from_json(result.source["documents"][0])
+    assert decoded.config.color_scheme == "dark"
+
+
 def test_builder_discovers_models_reachable_only_from_document_callbacks() -> None:
     document = Document()
     document.add_root(CustomJS(code="root"))
