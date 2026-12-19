@@ -1,6 +1,7 @@
 import {CellFormatter, StringFormatter} from "./cell_formatters"
 import {CellEditor, StringEditor} from "./cell_editors"
 import type {ColumnType} from "./definitions"
+import {RowSelectionMode} from "slickgrid"
 import type {EditorConstructor} from "slickgrid"
 
 import type * as p from "core/properties"
@@ -91,6 +92,7 @@ export class TableColumnView extends View {
       field: model.field,
       name: this._title_name(),
       width: model.width,
+      autoSize: {rowSelectionMode: RowSelectionMode.AllRows},
       formatter: model.formatter.doFormat.bind(model.formatter),
       model: model.editor,
       editor: model.editor.default_view as unknown as EditorConstructor,
