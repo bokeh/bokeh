@@ -21,7 +21,7 @@ log = logging.getLogger(__name__)
 from ...core.enums import Location
 from ...core.property.either import Either
 from ...core.property.enum import Enum
-from ...core.property.primitive import Bool, Float
+from ...core.property.primitive import Bool, Number
 from ...core.property.required import Required
 from ...core.property.visual import CSSLength
 from .panes import Pane
@@ -53,7 +53,7 @@ class Drawer(Pane):
     Initial or actual state of the component.
     """)
 
-    size = Either(Float, CSSLength)(default=300, help="""
+    size = Either(Number, CSSLength)(default=300, help="""
     The initial or actual size (width or height) of the component.
 
     This can either be a CSS length value (``20px``, ``1.5em``, ``30vw``, etc.)

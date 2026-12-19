@@ -1,49 +1,28 @@
-import type {SpatialIndex} from "core/util/spatial"
 import * as p from "core/properties"
-import {Glyph, GlyphView} from "./glyph"
+import {PositionedGlyphView} from "./positioned_glyph"
+import {Glyph} from "./glyph"
+
+const xy_coordinate_props = ["x", "y"] as const
 
 export interface XYGlyphView extends XYGlyph.Data {}
 
-export abstract class XYGlyphView extends GlyphView {
+export abstract class XYGlyphView extends PositionedGlyphView {
   declare model: XYGlyph
   declare visuals: XYGlyph.Visuals
 
-  protected override _map_coordinates(): void {
-    const {base_glyph} = this
-    if (base_glyph != null && this._is_inherited("x") && this._is_inherited("y")) {
-      this._inherit_from<XYGlyph.Data>("sx", base_glyph)
-      this._inherit_from<XYGlyph.Data>("sy", base_glyph)
-    } else {
-      const [sx, sy] = this.renderer.coordinates.map_to_screen(this.x, this.y)
-      this._define_attr<XYGlyph.Data>("sx", sx)
-      this._define_attr<XYGlyph.Data>("sy", sy)
-    }
+  override get coordinate_props(): typeof xy_coordinate_props {
+    return xy_coordinate_props
   }
 
   protected override _project_data(): void {
     this._project_xy<XYGlyph.Data>("x", this.x, "y", this.y)
-  }
-
-  protected _index_data(index: SpatialIndex): void {
-    const {x, y, data_size} = this
-
-    for (let i = 0; i < data_size; i++) {
-      index.add_point(x[i], y[i])
-    }
-  }
-
-  scenterxy(i: number): [number, number] {
-    return [this.sx[i], this.sy[i]]
   }
 }
 
 export namespace XYGlyph {
   export type Attrs = p.AttrsOf<Props>
 
-  export type Props = Glyph.Props & {
-    x: p.CoordinateSpec
-    y: p.CoordinateSpec
-  }
+  export type Props = Glyph.Props & {x: p.CoordinateSpec, y: p.CoordinateSpec}
 
   export type Visuals = Glyph.Visuals
 
@@ -58,8 +37,8 @@ export abstract class XYGlyph extends Glyph {
 
   static {
     this.define<XYGlyph.Props>({
-      x: [ p.XCoordinateSpec, {field: "x"} ],
-      y: [ p.YCoordinateSpec, {field: "y"} ],
+      x: [p.XCoordinateSpec, {field: "x"}],
+      y: [p.YCoordinateSpec, {field: "y"}],
     })
   }
 }

@@ -29,7 +29,7 @@ from ...core.property.container import Dict, List, Tuple
 from ...core.property.either import Either
 from ...core.property.nullable import Nullable
 from ...core.property.override import Override
-from ...core.property.primitive import Float, String
+from ...core.property.primitive import Number, String
 from ...core.property.required import Required
 from ...model import Model
 
@@ -55,7 +55,7 @@ class Dimensional(Model):
     """ A base class for models defining units of measurement.
     """
 
-    ticks = Required(List(Float), help="""
+    ticks = Required(List(Number), help="""
     Preferred values to choose from in non-exact mode.
     """)
 
@@ -75,7 +75,7 @@ class CustomDimensional(Dimensional):
     """ A base class for units of measurement with an explicit basis.
     """
 
-    basis = Required(Dict(String, Either(Tuple(Float, String), Tuple(Float, String, String))), help="""
+    basis = Required(Dict(String, Either(Tuple(Number, String), Tuple(Number, String, String))), help="""
     The basis defining the units of measurement.
 
     This consists of a mapping between short unit names and their corresponding

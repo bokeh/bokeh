@@ -159,7 +159,6 @@ show_error_codes = true
 show_error_context = true
 
 disallow_any_unimported = true
-implicit_reexport = true
 namespace_packages = true
 warn_return_any = false
 warn_unreachable = true
@@ -268,6 +267,11 @@ known-local-folder = [
 
 [tool.ruff.per-file-target-version]
 "examples/interaction/widgets/slider_template_string.py" = "py314"
+
+# Tests of these tools patch names in the modules that use them.
+[[tool.mypy.overrides]]
+module = ["tools.*"]
+implicit_reexport = true
 
 # For now ignore each remaining untyped module individually.
 [[tool.mypy.overrides]]

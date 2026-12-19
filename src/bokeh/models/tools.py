@@ -87,6 +87,7 @@ from ..core.property.primitive import (
     Float,
     Int,
     Null,
+    Number,
     String,
 )
 from ..core.property.required import Required
@@ -706,7 +707,7 @@ class WheelZoomTool(Scroll):
         interacted with. All cross axes will be unaffected.
     """)
 
-    speed = Float(default=1/600, help="""
+    speed = Number(default=1/600, help="""
     Speed at which the wheel zooms. Default is 1/600. Optimal range is between
     0.001 and 0.09. High values will be clipped. Speed may very between browsers.
     """)
@@ -993,7 +994,7 @@ class CrosshairTool(InspectTool):
     An alpha value to use to stroke paths with.
     """)
 
-    line_width = Float(default=1, help="""
+    line_width = Number(default=1, help="""
     Stroke width in units of pixels.
     """)
 

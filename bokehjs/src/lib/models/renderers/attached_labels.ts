@@ -366,7 +366,7 @@ export class AttachedLabels extends RowAttachment {
   static {
     this.prototype.default_view = AttachedLabelsView
     this.mixins<TextVector>(TextVector)
-    this.define<AttachedLabels.Props>(({Alpha, Bool, Color, Float, NonNegative, Nullable}) => ({
+    this.define<AttachedLabels.Props>(({Alpha, Bool, Color, NonNegative, Nullable, Number}) => ({
       text: [p.NullStringSpec, null],
       x_offset: [SignedOffsetSpec, 0],
       y_offset: [SignedOffsetSpec, 0],
@@ -374,7 +374,7 @@ export class AttachedLabels extends RowAttachment {
       baseline_offset: [SignedOffsetSpec, 0],
       background_fill_color: [Nullable(Color), null],
       background_fill_alpha: [Alpha, 1],
-      padding: [NonNegative(Float), 3],
+      padding: [NonNegative(Number), 3],
       orientation: [TextOrientationSpec, "screen"],
       keep_upright: [Bool, true],
     }))

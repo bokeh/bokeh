@@ -64,7 +64,8 @@ from ..resources import DEFAULT_SERVER_PORT, is_ipv6_address, server_url
 from ..server.auth_provider import AuthModule, AuthProvider, NullAuth
 from ..settings import settings
 from ..util.options import Options
-from .tornado import DEFAULT_WEBSOCKET_MAX_MESSAGE_SIZE_BYTES, BokehTornado
+from ._defaults import DEFAULT_WEBSOCKET_MAX_MESSAGE_SIZE_BYTES
+from .tornado import BokehTornado
 from .util import create_hosts_allowlist
 
 if TYPE_CHECKING:

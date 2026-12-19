@@ -93,8 +93,13 @@ export abstract class ContinuousColorMapper extends ColorMapper {
           ? [...indices.ones()].filter((i) => i < column.length).map((i) => column[i])
           : indices.select(column)
 
-        const masked = renderer.view.masked
+        const {view} = renderer
+        const masked = view.masked
+        // `masked` holds positions in the subset, while the selection holds
+        // data source indices, so map the selection into the subset first.
         const selected = renderer.data_source.selected.indices
+          .filter((i) => view.has_subset_index(i))
+          .map((i) => view.get_subset_index(i))
 
         let subset: Arrayable<number> | undefined
         if (masked != null && selected.length > 0) {

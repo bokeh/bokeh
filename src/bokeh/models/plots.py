@@ -54,9 +54,9 @@ from ..core.property.nullable import Nullable
 from ..core.property.override import Override
 from ..core.property.primitive import (
     Bool,
-    Float,
     Int,
     Null,
+    Number,
     String,
 )
 from ..core.property.readonly import Readonly
@@ -90,6 +90,7 @@ from .ranges import (
 )
 from .renderers import (
     CompositeRenderer,
+    DataRenderer,
     GlyphRenderer,
     Renderer,
     TileRenderer,
@@ -156,6 +157,34 @@ class Plot(LayoutDOM):
     coordinate_system: PlotMapping
 
     def _coordinates_error(self, coordinates: CoordinateMapping | None) -> str | None:
+        return None
+
+    def _iter_renderers(self) -> Generator[Renderer]:
+        pending = [*self.renderers, *self.center, *self.above, *self.below, *self.left, *self.right]
+        seen: set[Model] = set()
+        while pending:
+            renderer = pending.pop()
+            if renderer in seen:
+                continue
+            seen.add(renderer)
+            if isinstance(renderer, Renderer):
+                yield renderer
+            if isinstance(renderer, CompositeRenderer):
+                pending.extend(renderer.renderers)
+
+    def _renderer_coordinate_error(self, renderer: Renderer) -> str | None:
+        if (problem := self._coordinates_error(renderer.coordinates)) is not None:
+            return problem
+        if isinstance(renderer, DataRenderer):
+            mapping = renderer.coordinates.get_mapping(self.coordinate_system) if renderer.coordinates is not None else self.coordinate_system
+            return renderer.coordinate_error(mapping)
+        return None
+
+    @error(INVALID_PROPERTY_VALUE)
+    def _check_coordinate_renderers(self) -> str | None:
+        for renderer in self._iter_renderers():
+            if (problem := self._renderer_coordinate_error(renderer)) is not None:
+                return f"{problem}: {renderer} [{self}]"
         return None
 
     def apply_theme(self, property_values: dict[str, Any]) -> None:
@@ -400,9 +429,9 @@ class Plot(LayoutDOM):
         if not isinstance(glyph, Glyph):
             raise ValueError("'glyph' argument to add_glyph() must be Glyph subclass")
 
-        if (problem := self._coordinates_error(kwargs.get("coordinates"))) is not None:
-            raise ValueError(problem)
         g = GlyphRenderer(data_source=source, glyph=glyph, **kwargs)
+        if (problem := self._renderer_coordinate_error(g)) is not None:
+            raise ValueError(problem)
         self.renderers.append(g)
         return g
 
@@ -735,28 +764,8 @@ class PolarPlot(Plot):
     Bokeh property changes.
     """
 
-    def _iter_renderers(self) -> Generator[Renderer]:
-        pending = [*self.renderers, *self.center, *self.above, *self.below, *self.left, *self.right]
-        seen: set[Model] = set()
-        while pending:
-            renderer = pending.pop()
-            if renderer in seen:
-                continue
-            seen.add(renderer)
-            if isinstance(renderer, Renderer):
-                yield renderer
-            if isinstance(renderer, CompositeRenderer):
-                pending.extend(renderer.renderers)
-
     def _coordinates_error(self, coordinates: CoordinateMapping | None) -> str | None:
         return "Subplots and renderer-level coordinate systems require a Cartesian parent plot" if coordinates is not None else None
-
-    @error(INVALID_PROPERTY_VALUE)
-    def _check_coordinate_renderers(self) -> str | None:
-        for renderer in self._iter_renderers():
-            if (problem := self._coordinates_error(renderer.coordinates)) is not None:
-                return f"{problem}: {renderer} [{self}]"
-        return None
 
     @property
     def axis(self) -> PolarAxis:
@@ -850,21 +859,30 @@ class PolarPlot(Plot):
     Finite, increasing radial limits. The lower limit must be nonnegative.
     """)
 
-    angular_range = Instance(Range1d, default=InstanceDefault(Range1d, start=0, end=360), help="""
-    Increasing angular limits in the mapping's angle units, spanning at most one revolution.
+    angular_range = Either(Instance(Range1d), Instance(FactorRange), default=InstanceDefault(Range1d, start=0, end=360), help="""
+    Increasing angular limits in the mapping's angle units, spanning at most one revolution,
+    or a flat FactorRange covering a full circle.
     """)
 
     @error(INVALID_PROPERTY_VALUE)
     def _check_polar_ranges(self) -> str | None:
         r, a = self.radial_range, self.angular_range
-        values = (r.start, r.end, a.start, a.end)
+        if isinstance(a, FactorRange):
+            if not a.factors or not all(isinstance(factor, str) for factor in a.factors):
+                return f"PolarPlot angular factors must be nonempty and flat [{self}]"
+            values = (r.start, r.end)
+        else:
+            values = (r.start, r.end, a.start, a.end)
         if not all(isinstance(value, Real) for value in values):
             return f"PolarPlot range limits must be numeric [{self}]"
         if not all(isfinite(value) for value in values):
             return f"PolarPlot range limits must be finite [{self}]"
-        r0, r1, a0, a1 = values
+        r0, r1 = r.start, r.end
         if r0 < 0 or r1 <= r0:
             return f"PolarPlot radial limits must be nonnegative and increasing [{self}]"
+        if isinstance(a, FactorRange):
+            return None
+        a0, a1 = a.start, a.end
         period = dict(deg=360, rad=2*pi, grad=400, turn=1)[self.coordinate_system.angle_units]
         if not 0 < a1 - a0 <= period*(1 + 1e-10):
             return (f"PolarPlot angular limits must increase and span at most one revolution in angle_units. "
@@ -1200,7 +1218,7 @@ class XYPlot(Plot):
         plots. Doing so may result in undefined behavior.
     """)
 
-    aspect_scale = Float(default=1, help="""
+    aspect_scale = Number(default=1, help="""
     A value to be given for increased aspect ratio control. This value is added
     multiplicatively to the calculated value required for ``match_aspect``.
     ``aspect_scale`` is defined as the ratio of width over height of the figure.

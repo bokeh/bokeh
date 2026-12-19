@@ -57,6 +57,28 @@ describe("TextInput", () => {
     expect(input_el.value).to.be.equal("final")
   })
 
+  it("should preserve focus and the caret when editing in the middle of TextInput", async () => {
+    const input = TextInput.create({value: "abef"})
+    const {view} = await display(input, [250, 50])
+    const input_el = view.shadow_el.querySelector("input")!
+    input_el.focus()
+    input_el.setSelectionRange(2, 2)
+
+    for (const [character, value, caret] of [["c", "abcef", 3], ["d", "abcdef", 4]] as const) {
+      const {selectionStart, selectionEnd} = input_el
+      expect_not_null(selectionStart)
+      expect_not_null(selectionEnd)
+      input_el.setRangeText(character, selectionStart, selectionEnd, "end")
+      input_el.dispatchEvent(new Event("input"))
+      await paint()
+
+      expect(input.value_input).to.be.equal(value)
+      expect(view.shadow_el.activeElement).to.be.identical(input_el)
+      expect(input_el.selectionStart).to.be.equal(caret)
+      expect(input_el.selectionEnd).to.be.equal(caret)
+    }
+  })
+
   describe("text fields of text-like inputs", () => {
     function text_el_of(view: {shadow_el: ShadowRoot}): HTMLInputElement | HTMLTextAreaElement {
       const el = view.shadow_el.querySelector<HTMLInputElement | HTMLTextAreaElement>("input, textarea")

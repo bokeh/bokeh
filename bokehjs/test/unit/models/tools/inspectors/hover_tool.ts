@@ -5,6 +5,8 @@ import {actions, xy} from "#framework/interactive"
 import type {ScatterView} from "@bokehjs/models/glyphs/scatter"
 import {Scatter} from "@bokehjs/models/glyphs/scatter"
 import {XYPlot} from "@bokehjs/models/plots/xy_plot"
+import {Line} from "@bokehjs/models/glyphs/line"
+import {Bezier} from "@bokehjs/models/glyphs/bezier"
 import {Range1d} from "@bokehjs/models/ranges/range1d"
 import {GlyphRenderer} from "@bokehjs/models/renderers/glyph_renderer"
 import type {GlyphRendererView} from "@bokehjs/models/renderers/glyph_renderer"
@@ -71,6 +73,60 @@ async function make_testcase(): Promise<{hover_view: HoverToolView, data_source:
 describe("HoverTool", () => {
 
   describe("View", () => {
+
+    it("shows a tooltip on a curved Bezier", async () => {
+      const data = {
+        x0: [1], y0: [3], cx0: [2], cy0: [8], cx1: [8], cy1: [2], x1: [9], y1: [7],
+      }
+      const data_source = ColumnDataSource.create({data})
+      const glyph = Bezier.create({line_width: 1})
+      const renderer = GlyphRenderer.create({glyph, data_source})
+      const hover = HoverTool.create({renderers: [renderer], active: true, tooltips: [["glyph", "Bezier"]]})
+      const plot = XYPlot.create({
+        x_range: Range1d.create({start: 0, end: 10}),
+        y_range: Range1d.create({start: 0, end: 10}),
+        width: 345, height: 245, renderers: [renderer],
+      })
+      plot.add_tools(hover)
+      const {view} = await display(plot)
+      const hv = view.owner.get_one(hover)
+      await actions(view).hover(xy(5, 5))
+      expect(renderer.get_selection_manager().inspectors.get(renderer)?.indices).to.be.equal([0])
+      expect(hv._current_entries.length).to.be.equal(1)
+    })
+
+    it("can dilate a line while keeping circle marker hits tight", async () => {
+      const source = ColumnDataSource.create({data: {x: [-0.5, 0.5], y: [0, 0]}})
+      const glyph = Line.create({x: {field: "x"}, y: {field: "y"}, line_width: 1})
+      const renderer = GlyphRenderer.create({glyph, data_source: source})
+      const marker = Scatter.create({size: 4})
+      const marker_source = ColumnDataSource.create({data: {x: [0], y: [0]}})
+      const marker_renderer = GlyphRenderer.create({glyph: marker, data_source: marker_source})
+      const hover = HoverTool.create({renderers: [renderer, marker_renderer], active: true})
+      const plot = XYPlot.create({
+        x_range: Range1d.create({start: -1, end: 1}),
+        y_range: Range1d.create({start: -1, end: 1}),
+        width: 200, height: 200, min_border: 0, title: null, toolbar_location: null,
+        renderers: [renderer, marker_renderer],
+      })
+      plot.add_tools(hover)
+      const {view} = await display(plot)
+      const hv = view.owner.get_one(hover)
+      const glyph_view = view.owner.get_one(glyph)
+      const sx = (glyph_view.sx[0] + glyph_view.sx[1])/2
+      const sy = glyph_view.sy[0] + 3
+      const move = () => hv._move({
+        type: "move", sx, sy,
+        modifiers: {shift: false, ctrl: false, alt: false},
+        native: new PointerEvent("pointermove"),
+      })
+      move()
+      expect(renderer.get_selection_manager().inspectors.get(renderer)?.line_indices).to.be.equal([0])
+      expect(marker_renderer.get_selection_manager().inspectors.get(marker_renderer)?.indices).to.be.equal([])
+      marker.hit_dilation = 2
+      move()
+      expect(marker_renderer.get_selection_manager().inspectors.get(marker_renderer)?.indices).to.be.equal([0])
+    })
 
     it("should preview large arrays while preserving full filter and formatter values", async () => {
       const values = new Float64NDArray(Array.from({length: 2000}, (_, i) => i), [2, 1000])

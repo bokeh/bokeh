@@ -39,7 +39,7 @@ from ..core.property.factors import FactorSeq
 from ..core.property.instance import Instance
 from ..core.property.nullable import Nullable
 from ..core.property.override import Override
-from ..core.property.primitive import Bool, Float, Null
+from ..core.property.primitive import Bool, Float, Null, Number
 from ..core.property.readonly import Readonly
 from ..core.property.required import Required
 from ..core.property.visual import MinMaxBounds
@@ -140,12 +140,12 @@ class Range1d(NumericalRange):
 
     """)
 
-    min_interval = Either(Null, Float, TimeDelta, help="""
+    min_interval = Either(Null, Number, TimeDelta, help="""
     The level that the range is allowed to zoom in, expressed as the
     minimum visible interval. If set to ``None`` (default), the minimum
     interval is not bound. Can be a ``TimeDelta``. """)
 
-    max_interval = Either(Null, Float, TimeDelta, help="""
+    max_interval = Either(Null, Number, TimeDelta, help="""
     The level that the range is allowed to zoom out, expressed as the
     maximum visible interval. Can be a ``TimeDelta``. Note that ``bounds`` can
     impose an implicit constraint on the maximum interval as well. """)
@@ -190,7 +190,7 @@ class DataRange1d(DataRange):
             kwargs['bounds'] = None
         super().__init__(*args, **kwargs)
 
-    range_padding = Either(Float, TimeDelta, default=0.1, help="""
+    range_padding = Either(Number, TimeDelta, default=0.1, help="""
     How much padding to add around the computed data bounds.
 
     When ``range_padding_units`` is set to ``"percent"``, the span of the
@@ -222,12 +222,12 @@ class DataRange1d(DataRange):
     ``max`` to ``None`` e.g. ``DataRange1d(bounds=(None, 12))``
     """)
 
-    min_interval = Either(Null, Float, TimeDelta, help="""
+    min_interval = Either(Null, Number, TimeDelta, help="""
     The level that the range is allowed to zoom in, expressed as the
     minimum visible interval. If set to ``None`` (default), the minimum
     interval is not bound.""")
 
-    max_interval = Either(Null, Float, TimeDelta, help="""
+    max_interval = Either(Null, Number, TimeDelta, help="""
     The level that the range is allowed to zoom out, expressed as the
     maximum visible interval. Note that ``bounds`` can impose an
     implicit constraint on the maximum interval as well.""")
@@ -256,7 +256,7 @@ class DataRange1d(DataRange):
     ``None``.
     """)
 
-    follow_interval = Nullable(Either(Float, TimeDelta), help="""
+    follow_interval = Nullable(Either(Number, TimeDelta), help="""
     If ``follow`` is set to ``"start"`` or ``"end"`` then the range will
     always be constrained to that::
 
@@ -266,7 +266,7 @@ class DataRange1d(DataRange):
 
     """)
 
-    default_span = Either(Float, TimeDelta, default=2.0, help="""
+    default_span = Either(Number, TimeDelta, default=2.0, help="""
     A default width for the interval, in case ``start`` is equal to ``end``
     (if used with a log axis, default_span is in powers of 10).
     """)
@@ -344,13 +344,13 @@ class FactorRange(Range):
 
     """)
 
-    factor_padding = Float(default=0.0, help="""
+    factor_padding = Number(default=0.0, help="""
     How much padding to add in between all lowest-level factors. When
     ``factor_padding`` is non-zero, every factor in every group will have the
     padding value applied.
     """)
 
-    subgroup_padding = Float(default=0.8, help="""
+    subgroup_padding = Number(default=0.8, help="""
     How much padding to add in between mid-level groups of factors. This
     property only applies when the overall factors have three levels. For
     example with:
@@ -368,7 +368,7 @@ class FactorRange(Range):
     [`bar`]
     """)
 
-    group_padding = Float(default=1.4, help="""
+    group_padding = Number(default=1.4, help="""
     How much padding to add in between top-level groups of factors. This
     property only applies when the overall range factors have either two or
     three levels. For example, with:
@@ -382,7 +382,7 @@ class FactorRange(Range):
     ``["bar", "1"]``
     """)
 
-    range_padding = Float(default=0, help="""
+    range_padding = Number(default=0, help="""
     How much padding to add around the outside of computed range bounds.
 
     When ``range_padding_units`` is set to ``"percent"``, the span of the
@@ -432,7 +432,7 @@ class FactorRange(Range):
     the start and end of the ``FactorRange``.
     """)
 
-    min_interval = Nullable(Float, help="""
+    min_interval = Nullable(Number, help="""
     The level that the range is allowed to zoom in, expressed as the
     minimum visible interval in synthetic coordinates. If set to ``None``
     (default), the minimum interval is not bounded.
@@ -442,7 +442,7 @@ class FactorRange(Range):
     padding properties and whether or not factors are grouped.
     """)
 
-    max_interval = Nullable(Float, help="""
+    max_interval = Nullable(Number, help="""
     The level that the range is allowed to zoom out, expressed as the
     maximum visible interval in synthetic coordinates.. Note that ``bounds``
     can impose an implicit constraint on the maximum interval as well.

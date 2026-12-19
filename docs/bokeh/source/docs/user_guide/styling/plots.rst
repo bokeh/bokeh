@@ -252,6 +252,12 @@ This example uses the first method of passing a color parameter with the
 .. bokeh-plot:: __REPO__/examples/styling/plots/glyph_hover.py
     :source-position: above
 
+When a plotting method creates its own data source, prefixed visual parameters
+can also take a sequence with one value per glyph. For example,
+``hover_fill_color=["red", "blue"]`` gives two rows different hover colors.
+If you supply a data source, put those values in a column and refer to its
+field name, as in ``hover_fill_color="hover_color"``.
+
 Overriding non-visual properties
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

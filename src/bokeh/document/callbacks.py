@@ -120,7 +120,7 @@ class DocumentCallbackManager:
     _session_destroyed_callbacks: set[SessionDestroyedCallback]
     _session_callbacks: set[SessionCallback]
 
-    _subscribed_models: dict[str, set[weakref.ReferenceType[Model]]]
+    _subscribed_models: dict[str, weakref.WeakSet[Model]]
 
     _hold: HoldPolicyType | None = None
     _held_events: list[DocumentChangedEvent]
@@ -143,7 +143,7 @@ class DocumentCallbackManager:
         self._session_destroyed_callbacks = set()
         self._session_callbacks = set()
 
-        self._subscribed_models = defaultdict(set)
+        self._subscribed_models = defaultdict(weakref.WeakSet)
 
         self._hold = None
         self._held_events = []
@@ -393,7 +393,7 @@ class DocumentCallbackManager:
             self.trigger_on_change(SessionCallbackRemoved(doc, callback_obj))
 
     def subscribe(self, key: str, model: Model) -> None:
-        self._subscribed_models[key].add(weakref.ref(model))
+        self._subscribed_models[key].add(model)
 
     def event_callbacks_for_event_name(self, event_name: str) -> tuple[EventCallback, ...]:
         ''' Return a tuple containing all current event callbacks for the given
@@ -422,11 +422,9 @@ class DocumentCallbackManager:
     def trigger_event(self, event: Event) -> None:
         # This is fairly gorpy, we are not being careful with model vs doc events, etc.
         if isinstance(event, ModelEvent):
-            subscribed = self._subscribed_models[event.event_name].copy()
-            for model_ref in subscribed:
-                model = model_ref()
-                if model:
-                    model._trigger_event(event)
+            # Callbacks can subscribe other models during dispatch.
+            for model in tuple(self._subscribed_models[event.event_name]):
+                model._trigger_event(event)
 
         for cb in self.event_callbacks_for_event_name(event.event_name):
             cb(event)

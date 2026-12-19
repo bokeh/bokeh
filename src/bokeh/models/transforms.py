@@ -28,7 +28,7 @@ from ..core.property.either import Either
 from ..core.property.enum import Enum
 from ..core.property.instance import Instance
 from ..core.property.nullable import Nullable
-from ..core.property.primitive import Bool, Float, String
+from ..core.property.primitive import Bool, Float, Number, String
 from ..core.property.required import Required
 from ..model import Model
 from .sources import IndexedDataSource
@@ -132,7 +132,7 @@ class Dodge(Transform):
 
     '''
 
-    value = Float(default=0, help="""
+    value = Number(default=0, help="""
     The amount to dodge the input data.
     """)
 
@@ -147,11 +147,11 @@ class Jitter(Transform):
 
     '''
 
-    mean = Float(default=0, help="""
+    mean = Number(default=0, help="""
     The central value for the random sample
     """)
 
-    width = Float(default=1, help="""
+    width = Number(default=1, help="""
     The width (absolute for uniform distribution and sigma for the normal
     distribution) of the random sample.
     """)

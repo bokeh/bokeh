@@ -7,6 +7,9 @@ import type {PolarCoordinateTransform} from "../coordinates/polar_mapping"
 import type {RendererView} from "../renderers/renderer"
 import type {Range} from "../ranges/range"
 import type {Scale} from "../scales/scale"
+import {CategoricalScale} from "../scales/categorical_scale"
+import {LinearScale} from "../scales/linear_scale"
+import {FactorRange} from "../ranges/factor_range"
 import {trace_polar_frame} from "../renderers/polar"
 import {connect_range_signals} from "./range_manager"
 import {RangesUpdate} from "core/bokeh_events"
@@ -63,7 +66,10 @@ export class PolarPlotView extends PlotView {
   }
 
   protected override _create_frame(): CartesianFrame {
-    return CartesianFrame.create({place: "center", x_range: this.model.radial_range, y_range: this.model.angular_range})
+    return CartesianFrame.create({
+      place: "center", x_range: this.model.radial_range, y_range: this.model.angular_range,
+      y_scale: this.model.angular_range instanceof FactorRange ? CategoricalScale.create() : LinearScale.create(),
+    })
   }
 
   protected override _initialize_coordinates(): void {
@@ -75,7 +81,13 @@ export class PolarPlotView extends PlotView {
     const {radial_range, angular_range} = this.model.properties
     this.on_change([radial_range, angular_range], () => {
       this._coordinate_transform = null
-      this._frame.setv({x_range: this.model.radial_range, y_range: this.model.angular_range})
+      const {angular_range} = this.model
+      const categorical = angular_range instanceof FactorRange
+      const current = this._frame.y_scale instanceof CategoricalScale
+      this._frame.setv({
+        x_range: this.model.radial_range, y_range: angular_range,
+        ...(categorical == current ? {} : {y_scale: categorical ? CategoricalScale.create() : LinearScale.create()}),
+      })
     })
     this.on_transitive_change(this.model.properties.coordinate_system, () => {
       this.request_repaint()
