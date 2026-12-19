@@ -1,19 +1,39 @@
 import {RowAttachment, RowAttachmentView} from "./row_attachment"
-import {attachment_anchor, resolve_anchor} from "./attachment_anchor"
+import {attachment_anchor, is_line_path_anchor, resolve_anchor} from "./attachment_anchor"
+import type {AttachmentAnchor} from "../common/kinds"
 import {paint_label, upright_angle} from "./label_layout"
 import type {PreparedAttachment} from "./glyph_attachment"
 import {HBarView} from "../glyphs/hbar"
 import {VBarView} from "../glyphs/vbar"
+import {LineView} from "../glyphs/line"
 import type {GlyphView} from "../glyphs/glyph"
-import type {Color, Size} from "core/types"
+import type {Color, Indices, Size} from "core/types"
 import type {BBox, XY} from "core/util/bbox"
 import {TextBox} from "core/graphics"
 import {TextVector} from "core/property_mixins"
 import * as visuals from "core/visuals"
 import * as p from "core/properties"
-import {TextOrientation} from "core/enums"
+import {isNumber} from "core/util/types"
+import type {Vector} from "core/vectorization"
+import {SpatialUnits, TextOrientation} from "core/enums"
 
 const {abs, cos, hypot, max, sin} = Math
+
+class TextOrientationSpec extends p.DataSpec<TextOrientation> {
+  override valid(value: unknown): boolean {
+    return TextOrientation.valid(value)
+  }
+}
+
+class SignedOffsetSpec extends p.NumberUnitsSpec<SpatialUnits> {
+  get default_units(): SpatialUnits {
+    return "screen"
+  }
+
+  get valid_units(): SpatialUnits[] {
+    return [...SpatialUnits]
+  }
+}
 
 type LabelCulling = {
   bounds: BBox
@@ -47,10 +67,24 @@ export class AttachedLabelsView extends RowAttachmentView {
   private _widths = new Float64Array(0)
   private _heights = new Float64Array(0)
   private _base_font_size?: number
+  private _line_prepared = false
 
   override initialize(): void {
     super.initialize()
     this._text = new visuals.TextVector(this)
+  }
+
+  override async lazy_initialize(): Promise<void> {
+    await super.lazy_initialize()
+    this._validate_coordinates()
+  }
+
+  private _validate_coordinates(): void {
+    const {x_offset, y_offset, normal_offset} = this.model.properties
+    const {mapping} = this.parent
+    if (!mapping.is_separable && [x_offset, y_offset, normal_offset].some((prop) => prop.units == "data")) {
+      throw new Error(`AttachedLabels data offsets are not supported by ${mapping.type}. Use screen offsets`)
+    }
   }
 
   private _clear_extents(): void {
@@ -62,7 +96,10 @@ export class AttachedLabelsView extends RowAttachmentView {
   override connect_signals(): void {
     super.connect_signals()
     const clear = () => this._clear_extents()
-    this.connect(this.model.change, clear)
+    this.connect(this.model.change, () => {
+      this._validate_coordinates()
+      clear()
+    })
     this.connect(this.model.transformchange, clear)
     this.connect(this.model.exprchange, clear)
 
@@ -81,13 +118,18 @@ export class AttachedLabelsView extends RowAttachmentView {
     })
   }
 
+  override paint_candidates(glyph: GlyphView, masked: Indices): Indices {
+    this._line_prepared = false
+    return super.paint_candidates(glyph, masked)
+  }
+
   override prepare_attachment(glyph: GlyphView, indices: Int32Array): PreparedAttachment | null {
     const {model} = this
     if (!this.is_active(glyph) || indices.length == 0) {
       return null
     }
-    const {data_source} = this.parent.model
-    this.set_visuals(data_source, this._text)
+    const {data_source, view} = this.parent.model
+    this.set_visuals(data_source, view.indices, this._text)
     const placed = this._prepare_labels(glyph, indices)
     if (placed.length == 0) {
       return null
@@ -132,7 +174,7 @@ export class AttachedLabelsView extends RowAttachmentView {
     return reach
   }
 
-  private _is_culled(label: string, row: number, sx: number, sy: number, auto: boolean,
+  private _is_culled(label: string, row: number, sx: number, sy: number, auto: boolean, orientation: TextOrientation,
       culling: LabelCulling): boolean {
     const {model, _text: style} = this
     const {bounds: {left, right, top, bottom}, base_font_size, font_requests} = culling
@@ -141,8 +183,8 @@ export class AttachedLabelsView extends RowAttachmentView {
     const y_distance = max(sy - bottom, top - sy)
     if (x_distance > 0 || y_distance > 0) {
       const reach = this._text_reach(label, row, base_font_size, font_requests)
-      const width = model.orientation == "path" ? hypot(reach.width, reach.height) : reach.width
-      const height = model.orientation == "path" ? width : reach.height
+      const width = orientation == "path" ? hypot(reach.width, reach.height) : reach.width
+      const height = orientation == "path" ? width : reach.height
       // Auto placement can shift by one box size.
       // The default miter limit lets strokes reach five line widths beyond their paths.
       const stroke = 5*max(1, abs(style.text_outline_width.get(row)))
@@ -155,19 +197,57 @@ export class AttachedLabelsView extends RowAttachmentView {
     return false
   }
 
+  private _offset_position(anchor: XY & {angle?: number}, dx: number, dy: number, normal: number): XY | null {
+    const {x_offset, y_offset, normal_offset} = this.model.properties
+    const {xscale, yscale} = this.parent
+    const tangent = anchor.angle ?? 0
+    const nx = sin(tangent)
+    const ny = -cos(tangent)
+    const x_in_data = x_offset.units == "data"
+    const y_in_data = y_offset.units == "data"
+    let data_dx = x_in_data ? dx : 0
+    let data_dy = y_in_data ? dy : 0
+    const normal_data = anchor.angle != null && normal != 0 && normal_offset.units == "data"
+    const x_data = normal_data || data_dx != 0 ? xscale.invert(anchor.x) : null
+    const y_data = normal_data || data_dy != 0 ? yscale.invert(anchor.y) : null
+    if ((x_data != null && !Number.isFinite(x_data)) || (y_data != null && !Number.isFinite(y_data))) {
+      return null
+    }
+    if (normal_data && x_data != null && y_data != null) {
+      const ux = xscale.invert(anchor.x + nx) - x_data
+      const uy = yscale.invert(anchor.y + ny) - y_data
+      const length = hypot(ux, uy)
+      if (!(length > 0) || !Number.isFinite(length)) {
+        return null
+      }
+      data_dx += normal*ux/length
+      data_dy += normal*uy/length
+    }
+    const screen_normal = anchor.angle != null && normal_offset.units == "screen" ? normal : 0
+    const sx = (x_data != null && data_dx != 0 ? xscale.compute(x_data + data_dx) : anchor.x) +
+      (x_in_data ? 0 : dx) + screen_normal*nx
+    const sy = (y_data != null && data_dy != 0 ? yscale.compute(y_data + data_dy) : anchor.y) -
+      (y_in_data ? 0 : dy) + screen_normal*ny
+    return Number.isFinite(sx + sy) ? {x: sx, y: sy} : null
+  }
+
   private _prepare_labels(glyph: GlyphView, indices: Int32Array): TextBox[] {
     const {model} = this
-    const at = attachment_anchor(glyph.model, model.at)
-    if (at == null) {
-      return []
-    }
     const {data_source, view} = this.parent.model
     const style = this._text
-    const {text, x_offset, y_offset, normal_offset} = model.properties
-    const labels = text.uniform(data_source)
-    const x_offsets = x_offset.uniform(data_source)
-    const y_offsets = y_offset.uniform(data_source)
-    const normal_offsets = normal_offset.uniform(data_source)
+    const {text, at, orientation, x_offset, y_offset, normal_offset} = model.properties
+    const anchors = at.uniform(data_source, view.indices)
+    const scalar_at = anchors.is_Scalar() ? anchors.value : null
+    const scalar_anchor = scalar_at == null ? null : attachment_anchor(glyph.model, scalar_at)
+    if (anchors.is_scalar && scalar_anchor == null) {
+      return []
+    }
+
+    const labels = text.uniform(data_source, view.indices)
+    const orientations = orientation.uniform(data_source, view.indices)
+    const x_offsets = x_offset.uniform(data_source, view.indices)
+    const y_offsets = y_offset.uniform(data_source, view.indices)
+    const normal_offsets = normal_offset.uniform(data_source, view.indices)
     const {padding} = model
     const {plot_view} = this.parent
     const base_font_size = plot_view.base_font_size ?? TextBox.default_base_font_size
@@ -180,14 +260,34 @@ export class AttachedLabelsView extends RowAttachmentView {
     }
     const culling: LabelCulling = {bounds, base_font_size, font_requests: new Set()}
     const placed: TextBox[] = []
-    for (const i of this.selected_indices(indices)) {
+    const line_path = glyph instanceof LineView && scalar_anchor != null && is_line_path_anchor(scalar_anchor)
+    if (line_path && this._line_prepared) {
+      return []
+    }
+    const line_anchor = line_path ? resolve_anchor(glyph, 0, scalar_anchor) : null
+    if (line_anchor != null) {
+      this._line_prepared = true
+    }
+    const selected = line_path ? line_anchor?.index == null ? [] : [line_anchor.index] : this.selected_indices(indices)
+    for (const i of selected) {
       const row = view.indices_array[i]
+      if (line_path && model.rows != null && !model.rows.includes(row)) {
+        continue
+      }
       const value = labels.get(row)
       if (value == null || value == "" || !style.v_doit(row)) {
         continue
       }
+      const anchor_at = scalar_anchor ?? (() => {
+        const fraction = anchors.get(row)
+        return isNumber(fraction) ? attachment_anchor(glyph.model, fraction) : null
+      })()
+      const orientation_value = orientations.get(row)
+      if (anchor_at == null || !TextOrientation.valid(orientation_value)) {
+        continue
+      }
       const label = String(value)
-      const anchor = resolve_anchor(glyph, i, at)
+      const anchor = line_path ? line_anchor : resolve_anchor(glyph, i, anchor_at)
       const dx = x_offsets.get(row)
       const dy = y_offsets.get(row)
       if (anchor == null) {
@@ -197,15 +297,17 @@ export class AttachedLabelsView extends RowAttachmentView {
       if (!Number.isFinite(dx + dy + normal)) {
         continue
       }
-      const tangent = anchor.angle ?? 0
-      const sx = anchor.x + dx + normal*sin(tangent)
-      const sy = anchor.y - dy - normal*cos(tangent)
-      const auto = model.at == "auto" && at != "center" && dx == 0 && dy == 0
-      if (this._is_culled(label, row, sx, sy, auto, culling)) {
+      const position = this._offset_position(anchor, dx, dy, normal)
+      if (position == null) {
+        continue
+      }
+      const {x: sx, y: sy} = position
+      const auto = scalar_at == "auto" && anchor_at != "center" && dx == 0 && dy == 0
+      if (this._is_culled(label, row, sx, sy, auto, orientation_value, culling)) {
         continue
       }
       const angle = (() => {
-        const angle = model.orientation == "path" ? tangent : 0
+        const angle = orientation_value == "path" ? anchor.angle ?? 0 : 0
         return model.keep_upright ? upright_angle(angle) : angle
       })()
       const box = new TextBox({text: label})
@@ -226,16 +328,20 @@ export class AttachedLabelsView extends RowAttachmentView {
 export namespace AttachedLabels {
   export type Props = RowAttachment.Props & TextVector & {
     text: p.NullStringSpec
-    x_offset: p.NumberSpec
-    y_offset: p.NumberSpec
-    normal_offset: p.NumberSpec
+    x_offset: SignedOffsetSpec
+    y_offset: SignedOffsetSpec
+    normal_offset: SignedOffsetSpec
     background_fill_color: p.Property<Color | null>
     background_fill_alpha: p.Property<number>
     padding: p.Property<number>
-    orientation: p.Property<TextOrientation>
+    orientation: TextOrientationSpec
     keep_upright: p.Property<boolean>
   }
   export type Attrs = p.AttrsOf<Props>
+}
+export type AttachedLabelsOptions = Partial<Omit<AttachedLabels.Attrs, "text" | "at" | "orientation">> & {
+  at?: AttachmentAnchor | Vector<AttachmentAnchor>
+  orientation?: TextOrientation | Vector<TextOrientation>
 }
 export interface AttachedLabels extends AttachedLabels.Attrs {}
 export class AttachedLabels extends RowAttachment {
@@ -245,15 +351,15 @@ export class AttachedLabels extends RowAttachment {
   static {
     this.prototype.default_view = AttachedLabelsView
     this.mixins<TextVector>(TextVector)
-    this.define<AttachedLabels.Props>(({Alpha, Bool, Color, Float, NonNegative, Nullable}) => ({
+    this.define<AttachedLabels.Props>(({Alpha, Bool, Color, NonNegative, Nullable, Number}) => ({
       text: [p.NullStringSpec, null],
-      x_offset: [p.NumberSpec, 0],
-      y_offset: [p.NumberSpec, 0],
-      normal_offset: [p.NumberSpec, 0],
+      x_offset: [SignedOffsetSpec, 0],
+      y_offset: [SignedOffsetSpec, 0],
+      normal_offset: [SignedOffsetSpec, 0],
       background_fill_color: [Nullable(Color), null],
       background_fill_alpha: [Alpha, 1],
-      padding: [NonNegative(Float), 3],
-      orientation: [TextOrientation, "screen"],
+      padding: [NonNegative(Number), 3],
+      orientation: [TextOrientationSpec, "screen"],
       keep_upright: [Bool, true],
     }))
     this.override<AttachedLabels.Props>({text_font_size: "10pt", text_align: "center", text_baseline: "middle"})

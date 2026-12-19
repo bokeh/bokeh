@@ -58,9 +58,11 @@ describe("Arc path_markings", () => {
   for (const direction of ["clock", "anticlock"] as const) {
     for (const placement of ["start", "end"] as const) {
       it(`should preserve endpoint tangents and inset for ${placement} on ${direction} arcs`, async () => {
-        const glyph = Arc.create({direction, path_markings: [
-          PathPlacement.create({positions: placement, inset: 10, marking: NormalHead.create({size: 20})}),
-        ]})
+        const glyph = Arc.create({
+          direction, path_markings: [
+            PathPlacement.create({positions: placement, inset: 10, marking: NormalHead.create({size: 20})}),
+          ],
+        })
         const view = await create_glyph_view(glyph, {x: [0], y: [0], radius: [100], start_angle: [0], end_angle: [pi]})
         const ctx = view.canvas.create_layer().ctx
         using translate = restorable(sinon.spy(ctx, "translate"))
@@ -83,8 +85,10 @@ describe("Arc path_markings", () => {
 
   for (const direction of ["clock", "anticlock"] as const) {
     it(`should keep zero-radius fractional markings finite for ${direction}`, async () => {
-      const glyph = Arc.create({direction, path_markings: [0, 0.5, 1].map(placement =>
-        PathPlacement.create({positions: [placement], marking: NormalHead.create({size: 20})}))})
+      const glyph = Arc.create({
+        direction, path_markings: [0, 0.5, 1].map(placement =>
+          PathPlacement.create({positions: [placement], marking: NormalHead.create({size: 20})})),
+      })
       const view = await create_glyph_view(glyph, {x: [0], y: [0], radius: [0], start_angle: [0], end_angle: [pi]})
       const ctx = view.canvas.create_layer().ctx
       using translate = restorable(sinon.spy(ctx, "translate"))
@@ -145,6 +149,10 @@ describe("Arc hit testing", () => {
       expect(view.hit_test({type: "point", ...at(inside)})?.indices).to.be.equal([0])
       expect(view.hit_test({type: "point", ...at(inside, 41.5)})?.indices).to.be.equal([0])
       expect(view.hit_test({type: "point", ...at(inside, 45)})?.indices).to.be.equal([])
+      view.model.hit_dilation = 0
+      expect(view.hit_test({type: "point", ...at(inside, 41.5)})?.indices).to.be.equal([])
+      view.model.hit_dilation = 6
+      expect(view.hit_test({type: "point", ...at(inside, 45)})?.indices).to.be.equal([0])
       expect(view.hit_test({type: "point", ...at(outside)})?.indices).to.be.equal([])
       expect(view.hit_test({type: "point", sx: view.sx[0], sy: view.sy[0]})?.indices).to.be.equal([])
     })
@@ -156,6 +164,8 @@ describe("Arc hit testing", () => {
       expect(view.hit_test({type: "span", direction: "h", ...hit})?.indices).to.be.equal([0])
       expect(view.hit_test({type: "span", direction: "v", ...hit})?.indices).to.be.equal([0])
       expect(view.hit_test({type: "rect", sx0: hit.sx - 3, sx1: hit.sx + 3, sy0: hit.sy - 3, sy1: hit.sy + 3})?.indices).to.be.equal([0])
+      expect(view.hit_test({type: "rect", sx0: miss.sx - 3, sx1: miss.sx + 3, sy0: miss.sy - 3, sy1: miss.sy + 3})?.indices).to.be.equal([])
+      view.model.hit_dilation = 6
       expect(view.hit_test({type: "rect", sx0: miss.sx - 3, sx1: miss.sx + 3, sy0: miss.sy - 3, sy1: miss.sy + 3})?.indices).to.be.equal([])
     })
   }
@@ -178,7 +188,10 @@ describe("Arc hit testing", () => {
     const back = (d: number, radius: number = 40) => at(-pi/2 + d/40, radius)
     expect(view.hit_test({type: "point", ...back(5)})?.indices).to.be.equal([])       // gap before the end
     expect(view.hit_test({type: "point", ...back(25)})?.indices).to.be.equal([0])     // head
+    expect(view.hit_test({type: "point", ...back(25, 53)})?.indices).to.be.equal([0]) // dilated head
+    view.model.hit_dilation = 0
     expect(view.hit_test({type: "point", ...back(25, 53)})?.indices).to.be.equal([])  // beside the head
+    view.model.hit_dilation = 3
     expect(view.hit_test({type: "point", ...back(34, 47)})?.indices).to.be.equal([0]) // head's base
     expect(view.hit_test({type: "point", ...back(60)})?.indices).to.be.equal([0])     // shaft
     expect(view.hit_test({type: "span", direction: "h", ...back(5)})?.indices).to.be.equal([])
@@ -202,7 +215,7 @@ describe("Arc hit testing", () => {
 
   // A NormalHead of size 20 has its tip at the local origin and its body along
   // +y, 7px either side of the axis at 14px from the tip. Its hit area extends
-  // 2px beyond its outline.
+  // 2px beyond its outline before hit dilation.
   for (const direction of ["clock", "anticlock"] as const) {
     it(`should hit an end marking of a ${direction} arc with equal angles`, async () => {
       const head = PathPlacement.create({positions: "end", marking: NormalHead.create({size: 20})})
@@ -210,6 +223,8 @@ describe("Arc hit testing", () => {
       const view = await create_glyph_view(glyph, {x: [0], y: [0], start_angle: [1], end_angle: [1]})
       const local = painted_marking(view)
       expect(view.hit_test({type: "point", ...local(0, 14)})?.indices).to.be.equal([0])
+      expect(view.hit_test({type: "point", ...local(11, 14)})?.indices).to.be.equal([0])
+      view.model.hit_dilation = 0
       expect(view.hit_test({type: "point", ...local(11, 14)})?.indices).to.be.equal([])
       expect(view.hit_test({type: "span", direction: "h", ...local(0, 14)})?.indices).to.be.equal([0])
       const {sx, sy} = local(0, 14)
@@ -229,6 +244,9 @@ describe("Arc hit testing", () => {
           expect(view.hit_test({type: "point", ...local(x, 14)})?.indices).to.be.equal([0])
         }
         for (const x of [-11, 11]) {
+          expect(view.hit_test({type: "point", ...local(x, 14)})?.indices).to.be.equal([0])
+        }
+        for (const x of [-14, 14]) {
           expect(view.hit_test({type: "point", ...local(x, 14)})?.indices).to.be.equal([])
         }
       }

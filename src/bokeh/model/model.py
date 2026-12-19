@@ -425,7 +425,7 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
 
     _subscribed_events = Set(String)
 
-    _subscribed_changes: dict[str, list[tuple[str, float | None]]] = Dict(
+    _subscribed_changes = Dict(
         String,
         List(
             Either(
@@ -435,7 +435,7 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
         ),
     ).asserts(_validate_subscribed_changes, "invalid subscribed change policy")
 
-    syncable: bool = Bool(default=True, help="""
+    syncable = Bool(default=True, help="""
     Indicates whether this model should be synchronized back to a Bokeh server when
     updated in a web browser. Setting to ``False`` may be useful to reduce network
     traffic when dealing with frequently updated objects whose updated values we
@@ -684,6 +684,9 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
 
             source.js_on_change('streaming', callback)
 
+        Explicit ``"change:property_name"`` events require an existing property.
+        An unknown property raises ``ValueError`` before any callbacks are added.
+
         Property callbacks can be given one delivery policy. For example,
         ``policy=Immediate()`` explicitly preserves delivery of every change,
         ``policy=Throttle(100)`` uses a 100 millisecond interval, and
@@ -701,11 +704,14 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
         if not all(isinstance(x, CustomCode) for x in callbacks):
             raise ValueError("not all callback values are CustomCode instances")
 
-        descriptor = self.lookup(event, raises=False)
+        descriptor = self.lookup(event) if event in self.properties() else None
         if descriptor is not None:
             event = f"change:{descriptor.name}"
         elif event.startswith("change:"):
-            descriptor = self.lookup(event.removeprefix("change:"), raises=False)
+            attr = event.removeprefix("change:")
+            if attr not in self.properties():
+                raise ValueError(f"{attr!r} is not a property of self ({self!r})")
+            descriptor = self.lookup(attr)
 
         if descriptor is None:
             if policy is not None and not isinstance(policy, Immediate):
@@ -834,7 +840,7 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
 
     def _update_subscribed_changes(self, attr: str) -> None:
         changes = {name: list(policies) for name, policies in self._subscribed_changes.items()}
-        policies: list[tuple[str, float | None]] = []
+        policies: list[tuple[str, None] | tuple[str, float]] = []
         for _, policy in self._callback_policies.get(attr, []):
             if policy not in policies:
                 policies.append(policy)
@@ -891,7 +897,7 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
         self._incoming_callback_policy = (descriptor.name, policy, callback_old)
         self._incoming_callback_dispatched = False
         try:
-            self.set_from_json(descriptor.name, value, setter=setter)
+            self._set_from_json(descriptor.name, value, setter=setter)
         finally:
             self._incoming_callback_policy = None
 
@@ -1002,10 +1008,14 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
         return ModelChangedEvent(document, self, attr, new, setter, callback_invoker, self._callback_policy_for_change(attr))
 
     def trigger(self, attr: str, old: Any, new: Any,
-            hint: DocumentPatchedEvent | None = None, setter: Setter | None = None) -> None:
+            hint: DocumentPatchedEvent | None = None) -> None:
         '''
 
         '''
+        self._trigger(attr, old, new, hint=hint)
+
+    def _trigger(self, attr: str, old: Any, new: Any,
+            hint: DocumentPatchedEvent | None = None, *, setter: Setter | None = None) -> None:
 
         # The explicit assumption here is that hinted events do not need to
         # go through all the same invalidation steps. Currently this is the
@@ -1025,7 +1035,7 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
                 if dirty_count > 0:
                     self.document.models.invalidate()
         # chain up to invoke callbacks
-        super().trigger(descriptor.name, old, new, hint=hint, setter=setter)
+        super()._trigger(descriptor.name, old, new, hint=hint, setter=setter)
         self._update_callback_policy_values(descriptor.name, new)
 
     def _update_callback_policy_values(self, attr: str, new: Any) -> None:

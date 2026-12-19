@@ -86,7 +86,7 @@ export class PatchView extends XYGlyphView {
     // A point is inside the filled region if it's contained by an odd number of sub-paths.
     // This handles both holes (even count = outside) and disjoint polygons (each adds to count).
     let inside_count = 0
-    for (let i = 0; i < sub_paths_sx.length; i++) {
+    for (let i = 0, n_i = sub_paths_sx.length; i < n_i; i++) {
       if (hittest.point_in_poly(sx, sy, sub_paths_sx[i], sub_paths_sy[i])) {
         inside_count++
       }

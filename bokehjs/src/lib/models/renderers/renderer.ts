@@ -10,6 +10,7 @@ import type {Plot, PlotView} from "../plots/plot"
 import type {CanvasView} from "../canvas/canvas"
 import {CoordinateMapping} from "../coordinates/coordinate_mapping"
 import type {CoordinateTransform} from "../coordinates/coordinate_transform"
+import type {PlotMapping} from "../coordinates/plot_mapping"
 import type {Node} from "../coordinates/node"
 import type {XY} from "core/util/bbox"
 import {Menu} from "../ui/menus/menu"
@@ -55,6 +56,19 @@ export abstract class RendererView extends StyledElementView implements visuals.
     return [...super._children_views(), this._context_menu]
   }
 
+  get uses_plot_coordinate_system(): boolean {
+    return false
+  }
+
+  invalidate_coordinates(): void {
+    delete this._coordinates
+    for (const child of this._children_views()) {
+      if (child instanceof RendererView) {
+        child.invalidate_coordinates()
+      }
+    }
+  }
+
   protected _coordinates?: CoordinateTransform
   get coordinates(): CoordinateTransform {
     const {_coordinates} = this
@@ -68,6 +82,7 @@ export abstract class RendererView extends StyledElementView implements visuals.
   private _custom_coordinates: CoordinateTransform | null = null
   set coordinates(custom_coordinates: CoordinateTransform | null) {
     this._custom_coordinates = custom_coordinates
+    delete this._coordinates
   }
 
   override initialize(): void {
@@ -77,6 +92,7 @@ export abstract class RendererView extends StyledElementView implements visuals.
 
   override async lazy_initialize(): Promise<void> {
     await super.lazy_initialize()
+    this.validate_coordinates()
     const {context_menu} = this.model
     if (context_menu != null) {
       this._context_menu = await build_view(context_menu, {parent: this})
@@ -86,6 +102,8 @@ export abstract class RendererView extends StyledElementView implements visuals.
   override connect_signals(): void {
     super.connect_signals()
 
+    this.on_change([...this.model], () => this.validate_coordinates())
+
     const {group} = this.model
     if (group != null) {
       this.on_change(group.properties.visible, () => {
@@ -93,6 +111,11 @@ export abstract class RendererView extends StyledElementView implements visuals.
       })
     }
 
+    this.on_transitive_change(this.model.properties.coordinates, () => {
+      this.invalidate_coordinates()
+      this.plot_view.invalidate_dataranges = true
+      this.request_paint()
+    })
     const {x_range_name, y_range_name} = this.model.properties
     this.on_change([x_range_name, y_range_name], () => delete this._coordinates)
     this.connect(this.plot_view.frame.model.change, () => delete this._coordinates)
@@ -166,7 +189,25 @@ export abstract class RendererView extends StyledElementView implements visuals.
   */
 
   get displayed(): boolean {
-    return this.model.visible
+    const {parent} = this
+    return this.model.visible && (parent instanceof RendererView ? parent.displayed : true)
+  }
+
+  get mapping(): PlotMapping {
+    const {coordinate_system} = this.plot_view
+    return this.model.coordinates?.get_mapping(coordinate_system) ?? coordinate_system
+  }
+
+  protected get coordinate_error(): string | null {
+    const {coordinates} = this.model
+    return coordinates != null ? this.plot_view.model.coordinates_error(coordinates) : null
+  }
+
+  validate_coordinates(): void {
+    const problem = this.coordinate_error
+    if (problem != null) {
+      throw new Error(`${this.model.type}: ${problem}`)
+    }
   }
 
   get is_renderable(): boolean {
@@ -191,6 +232,9 @@ export abstract class RendererView extends StyledElementView implements visuals.
 
     this.mark_finished()
   }
+
+  /** Paint content that belongs outside the frame clip in an exported plot. */
+  paint_export_overlay(_ctx: Context2d): void {}
 
   protected abstract _paint(ctx: Context2d): void
 
@@ -305,7 +349,7 @@ export abstract class Renderer extends StyledElement {
   declare __view_type__: RendererView
 
   static {
-    this.define<Renderer.Props>(({Bool, Str, Ref, Nullable}) => ({
+    this.define<Renderer.Props>(({Bool, Nullable, Ref, Str}) => ({
       group:        [ Nullable(Ref(RendererGroup)), null ],
       level:        [ RenderLevel, "image" ],
       visible:      [ Bool, true ],

@@ -1,0 +1,89 @@
+# Copyright (c) Anaconda, Inc., and Bokeh Contributors.
+# All rights reserved. The full license is in the file LICENSE.txt.
+
+from typing import assert_type
+
+import numpy as np
+
+from bokeh.core.properties import field, value
+from bokeh.models import ColumnDataSource, glyphs
+from bokeh.models.annotations.arrows import NormalHead
+from bokeh.models.renderers import GlyphRenderer
+from bokeh.plotting import figure
+
+p = figure()
+source = ColumnDataSource(data=dict(x=[1, 2], y=[3, 4]))
+image = np.zeros((2, 2))
+stack = np.zeros((2, 2, 3))
+
+# Each glyph method accepts its glyph's arguments positionally and by name,
+# and returns a renderer for that glyph.
+assert_type(p.annular_wedge(0, 0, 1, 2, 0, 1, "clock"), GlyphRenderer[glyphs.AnnularWedge])
+assert_type(p.annulus(x=[1, 2], y=[1, 2], inner_radius=0.2, outer_radius=0.5, color="red"), GlyphRenderer[glyphs.Annulus])
+assert_type(p.arc([1], [2], 1, 0, 3.14, direction="clock", line_width=2), GlyphRenderer[glyphs.Arc])
+assert_type(p.bezier(0, 0, 1, 1, 0.2, 0.8, 0.8, 0.2), GlyphRenderer[glyphs.Bezier])
+assert_type(p.block("x", "y", width=1, height=2, source=source), GlyphRenderer[glyphs.Block])
+assert_type(p.circle([1, 2], [3, 4], radius=0.1, fill_alpha=0.5), GlyphRenderer[glyphs.Circle])
+assert_type(p.ellipse(0, 0, 1, 2, 0.5, angle_units="deg"), GlyphRenderer[glyphs.Ellipse])
+assert_type(p.harea([1, 2], [3, 4], [5, 6], fill_color="blue"), GlyphRenderer[glyphs.HArea])
+assert_type(p.harea_step([1, 2], [3, 4], [5, 6], step_mode="after"), GlyphRenderer[glyphs.HAreaStep])
+assert_type(p.hbar([1, 2], 0.5, [3, 4], left=0), GlyphRenderer[glyphs.HBar])
+assert_type(p.hex_tile([0, 1], [0, 1], size=0.5), GlyphRenderer[glyphs.HexTile])
+assert_type(p.hspan([1, 2], line_dash="dashed"), GlyphRenderer[glyphs.HSpan])
+assert_type(p.hstrip([1], [2]), GlyphRenderer[glyphs.HStrip])
+assert_type(p.image([image], 0, 0, 10, 10, palette="Viridis256"), GlyphRenderer[glyphs.Image])
+assert_type(p.image_rgba([image], 0, 0, 10, 10, dilate=True), GlyphRenderer[glyphs.ImageRGBA])
+assert_type(p.image_stack([stack], 0, 0, 10, 10), GlyphRenderer[glyphs.ImageStack])
+assert_type(p.image_url(["a.png"], 0, 0, None, None, anchor="center"), GlyphRenderer[glyphs.ImageURL])
+assert_type(p.line([1, 2], [3, 4], legend_label="line"), GlyphRenderer[glyphs.Line])
+assert_type(p.mathml(0, 0, "<math></math>"), GlyphRenderer[glyphs.MathMLGlyph])
+assert_type(p.multi_line([[1, 2]], [[3, 4]]), GlyphRenderer[glyphs.MultiLine])
+assert_type(p.multi_polygons([[[[1, 2, 3]]]], [[[[1, 2, 1]]]]), GlyphRenderer[glyphs.MultiPolygons])
+assert_type(p.ngon(0, 0, 1, n=6), GlyphRenderer[glyphs.Ngon])
+assert_type(p.patch([1, 2, 3], [1, 2, 1], hatch_pattern="/"), GlyphRenderer[glyphs.Patch])
+assert_type(p.patches([[1, 2, 3]], [[1, 2, 1]]), GlyphRenderer[glyphs.Patches])
+assert_type(p.quad(0, 1, 1, 0), GlyphRenderer[glyphs.Quad])
+assert_type(p.quadratic(0, 0, 1, 1, 0.5, 0.8), GlyphRenderer[glyphs.Quadratic])
+assert_type(p.ray(0, 0, 10, 0.5), GlyphRenderer[glyphs.Ray])
+assert_type(p.rect(0, 0, 1, 2, 0.0, True), GlyphRenderer[glyphs.Rect])
+assert_type(p.scatter([1], [2], 10, 0, "^"), GlyphRenderer[glyphs.Scatter])
+assert_type(p.scatter("x", "y", size=field("s"), marker=value("square"), source=source), GlyphRenderer[glyphs.Scatter])
+assert_type(p.segment(0, 0, 1, 1), GlyphRenderer[glyphs.Segment])
+assert_type(p.step([1, 2], [3, 4], mode="center"), GlyphRenderer[glyphs.Step])
+assert_type(p.tex(0, 0, r"\alpha"), GlyphRenderer[glyphs.TeXGlyph])
+assert_type(p.text(0, 0, "label", 0, 5, 5, text_font_size="12px"), GlyphRenderer[glyphs.Text])
+assert_type(p.varea([1, 2], [3, 4], [5, 6]), GlyphRenderer[glyphs.VArea])
+assert_type(p.varea_step([1, 2], [3, 4], [5, 6], step_mode="before"), GlyphRenderer[glyphs.VAreaStep])
+assert_type(p.vbar([1, 2], 0.5, [3, 4], bottom=0), GlyphRenderer[glyphs.VBar])
+assert_type(p.vspan([1, 2]), GlyphRenderer[glyphs.VSpan])
+assert_type(p.vstrip([1], [2]), GlyphRenderer[glyphs.VStrip])
+assert_type(p.wedge(0, 0, 1, 0, 1, "anticlock"), GlyphRenderer[glyphs.Wedge])
+
+# Composite methods build segment renderers.
+assert_type(p.arrow(0, 0, 1, 1, start=NormalHead(), end=None), GlyphRenderer[glyphs.Segment])
+assert_type(p.quiver([0], [0], [1], [1], scale=2), GlyphRenderer[glyphs.Segment])
+assert_type(p.whisker(["a"], [1], [2], dimension="width", cap_size=5), GlyphRenderer[glyphs.Segment])
+
+# With no arguments, glyph methods default to fields named after their arguments.
+assert_type(p.circle(source=source), GlyphRenderer[glyphs.Circle])
+
+# Too many positional arguments. Mypy also checks extra arguments against **kwargs.
+p.circle(0, 0, 1, 2)  # mypy: call-arg,arg-type | pyright: reportCallIssue
+p.hspan(1, 2)  # mypy: call-arg,arg-type | pyright: reportCallIssue
+p.arrow(0, 0, 1, 1, NormalHead())  # mypy: call-arg | pyright: reportCallIssue
+
+# Unknown keyword arguments.
+p.circle(radius=1, unknown_property=1)  # mypy: call-arg | pyright: reportCallIssue
+p.line(fill_color="red")  # mypy: call-arg | pyright: reportCallIssue
+p.hspan(x=1)  # mypy: call-arg | pyright: reportCallIssue
+
+# Invalid argument values.
+p.circle(object())  # mypy: arg-type | pyright: reportArgumentType
+p.wedge(direction="clockwise")  # mypy: arg-type | pyright: reportArgumentType
+p.rect(dilate="yes")  # mypy: arg-type | pyright: reportArgumentType
+p.line(line_dash=1.5)  # mypy: arg-type | pyright: reportArgumentType
+p.scatter(source=1)  # mypy: arg-type | pyright: reportArgumentType
+p.whisker(dimension="horizontal")  # mypy: arg-type | pyright: reportArgumentType
+
+# Renderers for different glyphs are not interchangeable.
+renderer: GlyphRenderer[glyphs.Circle] = p.line()  # mypy: assignment | pyright: reportAssignmentType

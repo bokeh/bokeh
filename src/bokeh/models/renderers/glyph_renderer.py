@@ -22,12 +22,14 @@ log = logging.getLogger(__name__)
 #-----------------------------------------------------------------------------
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 from difflib import get_close_matches
+from enum import Enum, auto
 from typing import TYPE_CHECKING, Any, Literal
 
 import numpy as np
 
-from bokeh.core.property.vectorization import Field
+from bokeh.core.property.vectorization import Expr, Field, Value
 
 from ...core.enums import Anchor
 from ...core.property.auto import Auto
@@ -45,21 +47,38 @@ from ...core.validation.errors import (
 )
 from ..filters import AllIndices
 from ..glyph import ConnectedXYGlyph, Glyph, SupportsPathMarking, XYGlyph
-from ..glyphs import Arc, Bezier, HBar, LRTBGlyph, MultiLine, Segment, VBar
+from ..glyphs import (
+    AnnularWedge,
+    Bezier,
+    Geometry,
+    HBar,
+    Line,
+    LRTBGlyph,
+    Marker,
+    MultiLine,
+    PolarMarker,
+    PolarScatter,
+    Segment,
+    VBar,
+    Wedge,
+)
 from ..graphics import Marking, PathPlacement
 from ..sources import (
     ColumnDataSource,
+    GeometryDataSource,
     IndexedDataSource,
     IndexedSubset,
     WebDataSource,
 )
 from ._glyph_attachment import GlyphAttachment
 from .attached_labels import AttachedLabels, RowAttachment
+from .axis_label import GlyphAxisLabel
 from .renderer import DataRenderer
 
 if TYPE_CHECKING:
     from ...core.enums import AngleReferenceType
     from ..annotations import ArrowHead, ColorBar
+    from ..coordinates import PlotMapping
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -68,6 +87,41 @@ if TYPE_CHECKING:
 __all__ = (
     "GlyphRenderer",
 )
+
+
+class _AtKind(Enum):
+    NAMED = auto()
+    FRACTION = auto()
+    SEQUENCE = auto()
+    FIELD = auto()
+    OTHER = auto()
+
+
+@dataclass(frozen=True)
+class _AtSpec:
+    value: Any
+    kind: _AtKind
+
+
+def _normalize_at(at: Any, operation: str) -> _AtSpec:
+    if isinstance(at, Field) or (isinstance(at, dict) and "field" in at):
+        return _AtSpec(at, _AtKind.FIELD)
+    if isinstance(at, np.ndarray):
+        if at.ndim != 1:
+            raise ValueError(f"{operation} placement arrays must be one-dimensional")
+        return _AtSpec(at.tolist(), _AtKind.SEQUENCE)
+    if isinstance(at, str):
+        return _AtSpec(at, _AtKind.NAMED)
+    if isinstance(at, Sequence) and not isinstance(at, (bytes, bytearray)):
+        return _AtSpec(list(at), _AtKind.SEQUENCE)
+    if isinstance(at, (int, float)) and not isinstance(at, bool):
+        return _AtSpec(at, _AtKind.FRACTION)
+    return _AtSpec(at, _AtKind.OTHER)
+
+
+def _supports_fractional_anchor(glyph: Glyph) -> bool:
+    return isinstance(glyph, (SupportsPathMarking, Wedge, AnnularWedge))
+
 
 #-----------------------------------------------------------------------------
 # General API
@@ -79,6 +133,13 @@ class GlyphRenderer(DataRenderer):
 
     '''
 
+    def coordinate_error(self, mapping: PlotMapping) -> str | None:
+        for name in ("glyph", "selection_glyph", "nonselection_glyph", "hover_glyph", "muted_glyph"):
+            glyph = getattr(self, name)
+            if isinstance(glyph, Glyph) and (problem := glyph.coordinate_error(mapping)) is not None:
+                return f"{name}: {problem}"
+        return None
+
     @error(INDEXEDSUBSET_FILTERS_WITH_CONNECTED)
     def _check_indexed_subset_filters_with_connected(self):
         if isinstance(self.glyph, ConnectedXYGlyph) and not isinstance(self.view.filter, AllIndices):
@@ -88,13 +149,27 @@ class GlyphRenderer(DataRenderer):
     def _check_bad_column_name(self):
         source = self.data_source
 
-        if not isinstance(source, ColumnDataSource) or isinstance(source, WebDataSource):
+        if isinstance(source, GeometryDataSource):
+            # A deferred source can acquire attribute fields with its first records.
+            if source.length == 0:
+                return
+            # BokehJS also derives coordinate fields from geometry values.
+            colnames = [*source.column_names, "x", "y", "z", "xs", "ys", "zs"]
+        elif isinstance(source, ColumnDataSource) and not isinstance(source, WebDataSource):
+            colnames = source.column_names
+        else:
             return
 
-        colnames = source.column_names
-
-        props = self.glyph.properties_with_values(include_defaults=False)
-        specs = self.glyph.dataspecs().keys() & props.keys()
+        glyph = self.glyph
+        props = glyph.properties_with_values(include_defaults=False)
+        coordinates = ("radius", "theta") if isinstance(glyph, PolarMarker) else (
+            ("x", "y") if isinstance(glyph, Marker) else ()
+        )
+        if coordinates and isinstance(source, ColumnDataSource) and any(len(column) > 0 for column in source.data.values()):
+            for name in coordinates:
+                if name not in props:
+                    props[name] = getattr(glyph, name)
+        specs = glyph.dataspecs().keys() & props.keys()
 
         missing = []
 
@@ -187,32 +262,27 @@ class GlyphRenderer(DataRenderer):
 
         State-specific markings require explicitly configured state glyphs.
         """
-        if inset is not _NotGiven and not (isinstance(at, str) and at in ("start", "end")):
+        at_spec = _normalize_at(at, "path marking")
+        if inset is not _NotGiven and not (at_spec.kind == _AtKind.NAMED and at_spec.value in ("start", "end")):
             raise ValueError("inset requires at='start' or at='end'")
 
         nodes = ("start", "middle", "end")
         positions: Any
-        if isinstance(at, str):
-            if at not in nodes:
+        if at_spec.kind == _AtKind.NAMED:
+            if at_spec.value not in nodes:
                 message = f"unknown path marking placement {at!r}. Use 'start', 'middle', 'end', a fraction, a sequence of fractions, or a field spec."
-                if matches := get_close_matches(at, nodes, n=1):
+                if matches := get_close_matches(at_spec.value, nodes, n=1):
                     message += f" Did you mean {matches[0]!r}?"
                 raise ValueError(f"{message} Use field({at!r}) to refer to a source column.")
-            positions = at
-        elif isinstance(at, Field):
-            if not isinstance(at.field, str):
+            positions = at_spec.value
+        elif at_spec.kind == _AtKind.FIELD:
+            if isinstance(at_spec.value, Field) and not isinstance(at_spec.value.field, str):
                 raise ValueError("the path marking placement field name must be a string")
-            positions = at
-        elif isinstance(at, dict) and "field" in at:
-            positions = at
-        elif isinstance(at, np.ndarray):
-            if at.ndim != 1:
-                raise ValueError("path marking placement arrays must be one-dimensional")
-            positions = at.tolist()
-        elif isinstance(at, Sequence) and not isinstance(at, (bytes, bytearray)):
-            positions = list(at)
+            positions = at_spec.value
+        elif at_spec.kind == _AtKind.SEQUENCE:
+            positions = at_spec.value
         else:
-            positions = [at]
+            positions = [at_spec.value]
 
         path_marking = PathPlacement(marking=marking, positions=positions, inset=0 if inset is _NotGiven else inset,
                                  angle=angle, angle_reference=angle_reference)
@@ -238,7 +308,8 @@ class GlyphRenderer(DataRenderer):
         """ Attach text from a source column or a literal wrapped in ``value()``.
 
         Use ``rows`` to limit labels to particular source rows and ``at`` to
-        choose a host anchor. Offsets are measured in screen pixels. See
+        choose a host anchor. Offsets use screen pixels by default and also
+        accept data units. See
         :ref:`ug_basic_annotations_attached_options` for the complete options
         table, including normal offsets and path rotation, and
         :ref:`ug_topics_graph_edge_labels` for graph label examples.
@@ -247,23 +318,55 @@ class GlyphRenderer(DataRenderer):
         self._add_row_attachment("add_labels", labels)
         return labels
 
+    def add_axis_labels(self, *, axis: Any = None, side: Any = None, template: str = "$value",
+                        **kwargs: Any) -> GlyphAxisLabel:
+        """Project host anchors onto an axis rule or frame edge.
+
+        ``at`` selects an anchor or fractions along a supported path. ``rows``
+        selects source rows. The returned model remains editable.
+        """
+        glyph = self.glyph
+        if isinstance(glyph, Line):
+            kwargs.setdefault("at", "end")
+        at = kwargs.get("at", "auto")
+        at_spec = _normalize_at(at, "axis label")
+        if at_spec.kind in (_AtKind.FRACTION, _AtKind.SEQUENCE, _AtKind.FIELD) and not _supports_fractional_anchor(glyph):
+            raise ValueError(f"add_axis_labels() does not support at={at!r} for {type(glyph).__name__}.")
+        if isinstance(glyph, Line) and at_spec.kind == _AtKind.FIELD:
+            raise ValueError("Line axis labels require a fixed path placement, not a source field")
+        if "at" in kwargs:
+            kwargs["at"] = at_spec.value
+        label = GlyphAxisLabel(axis=axis, side=side, template=template, **kwargs)
+        if at_spec.kind not in (_AtKind.SEQUENCE, _AtKind.FIELD):
+            self._validate_attachment_anchor("add_axis_labels", label.at)
+        self.attachments.append(label)
+        return label
+
     def _add_row_attachment(self, operation: str, attachment: RowAttachment) -> None:
+        self._validate_attachment_anchor(operation, attachment.at)
+        self.attachments.append(attachment)
+
+    def _validate_attachment_anchor(self, operation: str, at: Any) -> None:
         glyph = self.glyph
         glyph_name = type(glyph).__name__
-        if not isinstance(glyph, (LRTBGlyph, XYGlyph, MultiLine, Segment, Bezier)):
+        if not isinstance(glyph, (LRTBGlyph, XYGlyph, PolarScatter, MultiLine, Segment, Bezier, Geometry)):
             raise ValueError(f"{operation}() does not support {glyph_name}.")
 
         allowed: tuple[str, ...] = ("auto", "middle", *Anchor) if isinstance(glyph, LRTBGlyph) else (
             "auto", "middle", "center", "center_center",
         )
-        if isinstance(glyph, (HBar, VBar, MultiLine, Segment, Bezier, Arc)):
+        path = _supports_fractional_anchor(glyph)
+        if isinstance(glyph, (HBar, VBar)) or path:
             allowed += ("start", "end")
 
-        fractional = isinstance(attachment.at, (int, float)) and not isinstance(attachment.at, bool)
-        if not (fractional and isinstance(glyph, (MultiLine, Segment, Bezier, Arc))) and attachment.at not in allowed:
-            raise ValueError(f"{operation}() does not support at={attachment.at!r} for {glyph_name}.")
-
-        self.attachments.append(attachment)
+        if isinstance(at, (Field, Expr)):
+            if not path:
+                raise ValueError(f"{operation}() does not support at={at!r} for {glyph_name}.")
+        else:
+            at = at.value if isinstance(at, Value) else at
+            at_spec = _normalize_at(at, "attachment anchor")
+            if not (at_spec.kind == _AtKind.FRACTION and path) and at_spec.value not in allowed:
+                raise ValueError(f"{operation}() does not support at={at!r} for {glyph_name}.")
 
     def _add_path_marking(self, path_marking: PathPlacement, *,
             selection_marking: Marking | Literal["auto"] | None = "auto",

@@ -126,7 +126,7 @@ export class Hatch extends VisualProperties {
 
   computed_values(): this["ComputedValues"] {
     let pattern = ""
-    if (this._hatch_svg !== null && this._hatch_svg instanceof SVGElement) {
+    if (this._hatch_svg instanceof SVGElement) {
       pattern = `data:image/svg+xml;base64,${btoa(new XMLSerializer().serializeToString(this._hatch_svg))}`
     }
     return {

@@ -11,6 +11,16 @@ New features
 * Added ``Model.user_data`` to attach an optional user-defined
   :class:`~bokeh.model.DataModel` to any model and include it in the model's
   document. This also works for plots displayed with ``show(plot)``.
+* Added :class:`~bokeh.models.Geometry` and
+  :func:`~bokeh.plotting.figure.geometry` for point, line, polygon and mixed
+  collection features. Multipart geometries share one styling and selection
+  row, while members of a literal ``GeometryCollection`` are separate rows.
+  Use ``add_glyph()`` with an explicit geometry field or ``figure.geometry()``
+  with a field or literal geometry.
+* Added ``hit_dilation`` to supported stroked glyphs, including ``Arc``, for
+  expanding point hits by a screen-pixel radius. The default is ``3`` for
+  stroked glyphs and ``0`` for markers and circles. Rendering and region
+  selection are unchanged.
 * Added explicit immediate delivery and configurable throttling, debouncing,
   and committed-only delivery to ``Model.on_change()`` and
   ``Model.js_on_change()`` callbacks.
@@ -38,6 +48,9 @@ New features
 * Added ``GlyphRenderer.add_labels()`` for text that follows the renderer's
   glyphs, including graph node and edge label helpers with optional upright path rotation
   and offsets along the local edge normal.
+* Added ``AxisLabel`` with ``GlyphRenderer.add_axis_labels()`` and
+  ``CrosshairTool.add_axis_labels()`` for persistent frame-edge labels and
+  transient coordinate readouts.
 * Added :class:`~bokeh.models.IndexedStackColorMapper` for ``ImageStack``
   glyphs. It color maps the 2D array selected by ``index`` with a
   ``slice_color_mapper``, scanning just that array or, with
@@ -118,9 +131,35 @@ New features
 * Inline extensions (``__implementation__``) can import the preact packages
   exported by BokehJS, e.g. ``preact``, ``preact/hooks`` and
   ``@preact/signals``.
+* Added ``axis_label_correction_policy`` to :class:`~bokeh.models.Axis` to
+  enable user control over the correction mode on tick labels. The new default
+  value ``"auto"`` won't correct rotated tick labels when ``major_label_orientation``
+  is not ``"horizontal"`` or ``"vertical"`` or a numeric value equal to an integer
+  multiple of pi/2. For other angles the visual output can differ to older versions.
+  To keep the old behavior use the mode `"always"` (:bokeh-issue:`14333`).
 
 * Added ``figure.quiver()`` for plotting vector fields from positions and
   vector components (:bokeh-issue:`15522`).
+* Added support for light and dark color schemes, configured with
+  ``Document.config.color_scheme`` (``"system"``, ``"light"`` or ``"dark"``),
+  and a ``LightDark`` widget to change it. The widget displays and updates the
+  document's color scheme, so all ``LightDark`` widgets of a document stay in
+  sync. Its ``control`` property selects the UI:
+
+  * ``"button_group"`` (the default), a button per color scheme,
+  * ``"switch"``, a switch with three positions,
+  * ``"toggle"``, a single button showing the current color scheme,
+  * ``"dropdown"``, a list of color schemes.
+
+  Icons and labels of color schemes are configured with ``light_icon``,
+  ``dark_icon``, ``system_icon``, ``light_label``, ``dark_label`` and
+  ``system_label``, and shown with ``show_icons`` and ``show_labels``.
+
+* Added ``PolarPlot`` and ``polar_figure`` for native polar plotting with
+  plot-owned radial and angular ranges, ``PolarMapping`` configuration, polar
+  guides, scatter markers, and local view navigation. The polar plotting API
+  exposes supported glyph methods while preserving range property callbacks,
+  linking, and serialization. See :ref:`ug_topics_polar` for supported interactions.
 
 Removals
 --------
@@ -144,6 +183,15 @@ Removals
   Cartesian subplots.
   Changing the set of source range objects starts a fresh interaction undo/redo
   history. Updating the bounds of existing ranges keeps that history.
+* Removed ``setter`` from public document, model, source, and protocol patch
+  methods. Property changes no longer invoke overrides of ``Model.trigger()``.
+  Incoming patches no longer invoke overrides of ``Document.apply_json_patch()``,
+  ``Document.add_root()``, ``Document.remove_root()``, ``Document.set_title()``,
+  ``HasProps.set_from_json()``, or data source ``stream()``, ``patch()``, and
+  ``replace()`` methods. Use ``Model.on_change()`` to observe property changes.
+  Integrations that need to identify their own incoming patches can pass a
+  ``Setter()`` to ``Document._apply_json_patch()`` and compare
+  the resulting event's ``setter`` with the same instance to suppress echoes.
 
 * Removed support for Python 3.12. Bokeh now requires Python 3.13 or newer.
 
@@ -270,6 +318,34 @@ Removals
 API changes
 -----------
 
+* ``Marker.hit_dilation`` and ``Circle.hit_dilation`` now add a screen-pixel
+  radius to point hits instead of multiplying the glyph radius. Their default
+  is ``0``.
+* Point hits on supported stroked glyphs now extend ``3`` screen pixels beyond
+  the stroke by default. Previously, thin strokes used a minimum point-hit
+  radius of ``2`` pixels. Existing hover and tap targets may therefore grow.
+* Contour lines, filled contours, and Cartopy polygon helpers now render with
+  :class:`~bokeh.models.Geometry`. Existing ``MultiPolygons``, ``Patch`` and
+  ``Patches`` APIs remain available. When opting into ``figure.geometry()``,
+  supply paired-coordinate geometries or a geometry field on an indexed source.
+  Box and lasso selection consider every finite vertex, including interior
+  rings and disconnected parts. This differs from ``MultiPolygons``, whose
+  selection checks exterior rings. Greedy selection requires any vertex inside
+  the region. Non-greedy selection requires every vertex inside. Contour line
+  and filled sources use a ``geometry`` column in place of ``xs`` and ``ys``.
+  The line glyph is ``Geometry(geometry_types=["line"])``. Contour labels and
+  ``ContourRenderer.set_data`` require ``Geometry`` glyphs bound to the
+  ``geometry`` field.
+  Line features, including contour lines, support ``add_path_marking()``,
+  ``add_arrowheads()``, ``add_labels()`` and ``add_axis_labels()`` on the glyph
+  renderer. Use ``ContourRenderer.add_labels()`` for automatic contour labels
+  and inline gaps.
+* Added ``Number`` properties in Python and BokehJS for finite real values.
+  Existing model settings that require finite values now use ``Number``.
+  ``Float`` continues to accept ``NaN`` and infinities for data specs,
+  coordinate and range sentinels, and unbounded limits
+  (:bokeh-issue:`16018`).
+
 * Selection indices now use ascending order with duplicates removed. This
   applies to ``indices``, ``line_indices``, and the index lists in
   ``multiline_indices`` in Python and BokehJS. For example, assigning
@@ -288,6 +364,7 @@ API changes
   an x-axis is expected. For example, replace the broadcast
   ``plot.axis.visible = False`` with ``plot.axes.visible = False``, and replace
   ``plot.xaxis[0]`` with ``plot.xaxis``.
+
 
 * Generic property base classes and ``Value`` now default their type parameter
   to ``Any`` when it is omitted. Explicit type arguments and constructor
@@ -476,14 +553,26 @@ API changes
 * In BokehJS, ``DOMView.effect()`` registers a preact effect that is disposed
   with the view, and ``View.nearest_parent()`` finds the nearest ancestor view
   matching a predicate.
+* In BokehJS, ``sort_by()`` moved from ``core/util/arrayable`` to
+  ``core/util/array``. It accepts any iterable and always returns an array,
+  also for typed arrays, and keys can be numbers or strings. ``argsort()``
+  accepts typed arrays and strings as well. ``core/util/array`` adds
+  ``sort()``, which sorts numbers or strings in place in their natural order
+  and returns nothing, and ``sorted()``, which returns a sorted copy. Use them
+  in place of ``Array.prototype.sort()`` without a comparator, which compares
+  numbers as strings, e.g. ``[10, 9].sort()`` gives ``[10, 9]``.
 
 Bug fixes
 ---------
 
+* Fixed SVG export emitting duplicate text elements for outlined text, including
+  fully transparent outlines (:bokeh-pull:`16010`).
 * Fixed ``bokeh.palettes.__palettes__`` listing invalid names for palette
   groups whose names end in a digit, e.g. ``Category203`` instead of
   ``Category20_3``. The exported names are now recovered from the palette
   objects themselves (:bokeh-issue:`15875`).
+* Fixed ``Patches`` hit testing and hover anchoring for separated and nested
+  subpaths, and compositing of translucent polygon outlines.
 * Fixed property validation and warning suppression leaking between concurrent sessions (:bokeh-pull:`15548`).
 * ``ColumnDataSource.stream()`` now accepts any mapping of columns, e.g. a
   ``dict[str, list[int]]``, which type checkers previously rejected because
@@ -510,9 +599,18 @@ Bug fixes
 * Fixed ``background_fill_*`` and ``background_hatch_*`` of axes with
   ``fixed_location`` having no effect, and such axes not reporting
   ``AxisClick`` events (:bokeh-issue:`15871`).
+* ``ColumnDataSource.patch()`` now rejects out-of-bounds sub-indices in a
+  multi-index patch with a ``ValueError`` before mutating any column, instead of
+  mutating the earlier columns and then raising ``IndexError`` (:bokeh-issue:`15854`, :bokeh-pull:`15857`).
 * Fixed ``PasswordInput``'s toggle icon being misaligned when ``title`` is
   set (:bokeh-issue:`14739`).
 * Fixed the text area of a resizable ``TextAreaInput`` not following the size
   of the widget.
 * Fixed a ``Tooltip`` description of an input widget ignoring its ``target``
   when it was set after the widget was rendered.
+* Fixed plots getting stuck or breaking after extreme zooming in or out (:bokeh-pull:`15938`).
+* Fixed outlined text with a transparent or ``None`` fill being skipped in
+  ``Text`` visibility checks and rendering (:bokeh-issue:`16025`, :bokeh-pull:`16027`).
+* Fixed the WebGL backend drawing the outline of ``Rect`` glyphs with zero width
+  or zero height as a line. Such rects are now skipped, as on the canvas and SVG
+  backends (:bokeh-issue:`15990`).

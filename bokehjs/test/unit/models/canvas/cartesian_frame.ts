@@ -44,7 +44,7 @@ describe("CartesianFrame", () => {
       y_scale: LinearScale.create(),
     })
 
-    await expect(async () => await build_frame(frame)).to.throw(Error, "'FactorRange' is incompatible 'LinearScale'")
+    await expect(async () => await build_frame(frame)).to.throw(Error, "'FactorRange' is incompatible with 'LinearScale'")
   })
 
   it("should throw an error for incompatible factor scale and numeric range", async () => {
@@ -55,6 +55,18 @@ describe("CartesianFrame", () => {
       y_scale: LinearScale.create(),
     })
 
-    await expect(async () => await build_frame(frame)).to.throw(Error, "'Range1d' is incompatible 'CategoricalScale'")
+    await expect(async () => await build_frame(frame)).to.throw(Error, "'Range1d' is incompatible with 'CategoricalScale'")
   })
+  it("uses a named categorical scale with a factor range on a linear frame", async () => {
+    const range = FactorRange.create({factors: ["a", "b"]})
+    const frame = CartesianFrame.create({
+      extra_y_ranges: {labels: range},
+      extra_y_scales: {labels: CategoricalScale.create()},
+    })
+    const view = await build_frame(frame)
+    expect(view.y_scales.get("default")).to.be.instanceof(LinearScale)
+    expect(view.y_scales.get("labels")).to.be.instanceof(CategoricalScale)
+    expect(view.y_scales.get("labels")!.source_range).to.be.identical(range)
+  })
+
 })

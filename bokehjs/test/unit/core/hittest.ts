@@ -1,5 +1,6 @@
 import {expect} from "#framework/assertions"
 
+import type {PathVisitor} from "@bokehjs/core/util/polygon"
 import * as hittest from "@bokehjs/core/hittest"
 
 const {PI} = Math
@@ -107,4 +108,31 @@ describe("hittest module", () => {
     })
   })
 
+})
+
+describe("range-aware polygon vertex hits", () => {
+  const area = {type: "poly" as const, sx: [0, 2, 2, 0], sy: [0, 0, 2, 2]}
+
+  for (const greedy of [false, true]) {
+    it(`uses only the requested path range with greedy=${greedy}`, () => {
+      const paths = (_i: number, visit: PathVisitor) => visit([99, 1, 99], [99, 1, 99], 1, 2)
+      expect(hittest.hit_test_polygon_vertices([0], {...area, greedy}, paths)).to.be.equal([0])
+    })
+
+    it(`stops visiting paths once a hit is decided with greedy=${greedy}`, () => {
+      const x = greedy ? 1 : 99
+      const paths = (_i: number, visit: PathVisitor) => {
+        if (!visit([x], [x], 0, 1)) {
+          return false
+        }
+        throw new Error("visited another path after deciding the hit")
+      }
+      expect(hittest.hit_test_polygon_vertices([0], {...area, greedy}, paths)).to.be.equal(greedy ? [0] : [])
+    })
+
+    it(`rejects features without finite vertices with greedy=${greedy}`, () => {
+      const paths = (_i: number, visit: PathVisitor) => visit([NaN], [1], 0, 1)
+      expect(hittest.hit_test_polygon_vertices([0], {...area, greedy}, paths)).to.be.equal([])
+    })
+  }
 })

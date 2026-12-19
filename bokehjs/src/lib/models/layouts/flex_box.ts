@@ -128,9 +128,9 @@ export abstract class FlexBox extends LayoutDOM {
   declare __view_type__: FlexBoxView
 
   static {
-    this.define<FlexBox.Props>(({Float, List, Ref}) => ({
+    this.define<FlexBox.Props>(({List, Number, Ref}) => ({
       children: [ List(Ref(UIElement)), [] ],
-      spacing:  [ Float, 0 ],
+      spacing:  [ Number, 0 ],
     }))
   }
 }

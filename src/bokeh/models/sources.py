@@ -82,10 +82,10 @@ if TYPE_CHECKING:
     import pandas as pd
     from pandas.core.groupby import GroupBy
 
-    from ..core.has_props import Setter
     from ..core.types import PathLike
     from ..document import Document
     from ..document.events import DocumentPatchedEvent, Invoker, ModelChangedEvent
+    from ..document.origin import Setter
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -642,7 +642,7 @@ class ColumnDataSource(ColumnarDataSource):
         self._stream(new_data, rollover)
 
     def _stream(self, new_data: DataDictArg | pd.Series | pd.DataFrame,
-            rollover: int | None = None, setter: Setter | None = None) -> None:
+            rollover: int | None = None, *, setter: Setter | None = None) -> None:
         ''' Internal implementation to efficiently update data source columns
         with new append-only data. The internal implementation adds the setter
         attribute.  [https://github.com/bokeh/bokeh/issues/6577]
@@ -667,15 +667,12 @@ class ColumnDataSource(ColumnarDataSource):
             rollover (int, optional) : A maximum column size, above which data
                 from the start of the column begins to be discarded. If None,
                 then columns will continue to grow unbounded (default: None)
-            setter (ClientSession or ServerSession or None, optional) :
+            setter (Setter or None, optional) :
                 This is used to prevent "boomerang" updates to Bokeh apps.
                 (default: None)
-                In the context of a Bokeh server application, incoming updates
-                to properties will be annotated with the session that is
-                doing the updating. This value is propagated through any
-                subsequent change notifications that the update triggers.
-                The session can compare the event setter to itself, and
-                suppress any updates that originate from itself.
+                Incoming updates carry the originating session and, on a server,
+                the connection through subsequent change notifications.
+                The recipient uses this value to suppress echoes to the origin.
         Returns:
             None
 
@@ -766,7 +763,7 @@ class ColumnDataSource(ColumnarDataSource):
 
         self.data._stream(self.document, self, new_data, rollover, setter)
 
-    def patch(self, patches: Patches, setter: Setter | None = None) -> None:
+    def patch(self, patches: Patches) -> None:
         ''' Efficiently update data source columns at specific locations
 
         If it is only necessary to update a small subset of data in a
@@ -831,9 +828,6 @@ class ColumnDataSource(ColumnarDataSource):
 
         Args:
             patches (dict[str, list[tuple]]) : lists of patches for each column
-            setter (ClientSession or ServerSession or None, optional) :
-                This is used to prevent "boomerang" updates to Bokeh apps.
-                (default: None)
 
         Returns:
             None
@@ -865,6 +859,9 @@ class ColumnDataSource(ColumnarDataSource):
         For a more comprehensive example, see :bokeh-tree:`examples/server/app/patch_app.py`.
 
         '''
+        self._patch(patches)
+
+    def _patch(self, patches: Patches, *, setter: Setter | None = None) -> None:
         extra = set(patches.keys()) - set(self.data.keys())
 
         if extra:
@@ -923,12 +920,18 @@ class ColumnDataSource(ColumnarDataSource):
                         if ind_0.stop is not None and ind_0.stop > col_len:
                             raise ValueError(f"Out-of bounds initial slice sub-index stop ({ind_0.stop}) in patch for column: {name}")
 
-                    # Note: bounds of sub-indices after the first are not checked!
-                    for subind in ind[1:]:
+                    ind_shape = self.data[name][ind_0].shape
+                    for size, subind in zip(ind_shape, ind[1:]):
                         if not isinstance(subind, (int, np.integer, slice)):
                             raise ValueError(f"Invalid patch sub-index: {subind}")
                         if isinstance(subind, slice):
                             _check_slice(subind)
+                            if subind.stop is not None and subind.stop > size:
+                                raise ValueError(f"Out-of bounds sub-index stop ({subind.stop}) in patch for column: {name}")
+                            if subind.start is not None and subind.start > size:
+                                raise ValueError(f"Out-of bounds sub-index start ({subind.start}) in patch for column: {name}")
+                        elif not (0 <= subind < size):
+                            raise ValueError(f"Out-of bounds sub-index ({subind}) in patch for column: {name}")
 
                 else:
                     raise ValueError(f"Invalid patch index: {ind}")
@@ -1035,8 +1038,17 @@ def _coordinate_nesting(xs: Sequence[Any], ys: Sequence[Any]) -> bool:
 def _is_geometry_records(value: Any) -> TypeGuard[Mapping[str, Any]]:
     return isinstance(value, Mapping) and "geometry" not in value and "geometries" in value and "data" in value
 
+def _geometry_input_crs(value: Any) -> str | None:
+    """Return CRS metadata carried by a geographic input object."""
+    if hasattr(type(value), "__geo_interface__"):
+        crs = getattr(value, "crs", None)
+        if crs is not None:
+            return str(crs)
+    return None
+
 
 def _geometry_records(value: Any) -> tuple[list[dict[str, Any] | None], DataDict]:
+    """Normalize geometry input into feature rows and aligned attributes."""
     data: DataDict
     if isinstance(value, str):
         value = json.loads(value)
@@ -1059,7 +1071,11 @@ def _geometry_records(value: Any) -> tuple[list[dict[str, Any] | None], DataDict
         else:
             records = [value]
     else:
-        records = list(value)
+        try:
+            records = iter(value)
+        except TypeError as exc:
+            raise ValueError("expected a GeoJSON geometry, feature, or sequence of features") from exc
+        records = list(records)
 
     geometries: list[dict[str, Any] | None] = []
     properties: list[dict[str, Any]] = []
@@ -1241,10 +1257,10 @@ class GeometryDataSource(IndexedDataSource):
 
         # Only geo inputs carry CRS metadata. Checking the type avoids building
         # a second __geo_interface__, and skips DataFrame columns named "crs".
-        if "crs" not in kwargs and hasattr(type(geo_input), "__geo_interface__"):
-            crs = getattr(geo_input, "crs", None)
+        if "crs" not in kwargs:
+            crs = _geometry_input_crs(geo_input)
             if crs is not None:
-                kwargs["crs"] = str(crs)
+                kwargs["crs"] = crs
 
         kwargs.update(geometries=geometries, data=data)
         super().__init__(**kwargs)
@@ -1319,12 +1335,15 @@ class GeometryDataSource(IndexedDataSource):
 
 
 
-    def replace(self, data: Any, *, setter: Setter | None = None) -> None:
+    def replace(self, data: Any) -> None:
         ''' Replace all geometry records and aligned attributes.
 
         ``data`` accepts the same GeoJSON, ``__geo_interface__``, and natural
         geometry-record inputs as the constructor.
         '''
+        self._replace(data)
+
+    def _replace(self, data: Any, *, setter: Setter | None = None) -> None:
         geometries, attributes = _geometry_records(data)
         hint = None
         if self.document is not None:
@@ -1385,17 +1404,17 @@ class GeometryDataSource(IndexedDataSource):
             new = _snapshot_geometry_payload(new)
         return super()._create_model_changed_event(document, attr, new, setter, callback_invoker)
 
-    def trigger(self, attr: str, old: Any, new: Any,
-            hint: DocumentPatchedEvent | None = None, setter: Setter | None = None) -> None:
+    def _trigger(self, attr: str, old: Any, new: Any,
+            hint: DocumentPatchedEvent | None = None, *, setter: Setter | None = None) -> None:
         from ..document.events import ColumnDataChangedEvent
 
         # Queued replacements must retain their values across later in-place patches.
         if isinstance(hint, ColumnDataChangedEvent) and hint.data is None:
             hint.data = _snapshot_geometry_payload(hint._data_to_serialize())
-        super().trigger(attr, old, new, hint, setter)
+        super()._trigger(attr, old, new, hint, setter=setter)
 
 
-    def stream(self, new_data: Any, rollover: int | None = None, setter: Setter | None = None) -> None:
+    def stream(self, new_data: Any, rollover: int | None = None) -> None:
         ''' Append geometry records and attributes, optionally retaining only
         the newest ``rollover`` records.
 
@@ -1407,10 +1426,10 @@ class GeometryDataSource(IndexedDataSource):
         :data:`~bokeh.util.callback_manager.OldValueUnavailable` as ``old``.
         Deferred callbacks read the current records rather than snapshots.
         '''
-        self._stream(new_data, rollover, setter)
+        self._stream(new_data, rollover)
 
 
-    def _stream(self, new_data: Any, rollover: int | None = None, setter: Setter | None = None) -> None:
+    def _stream(self, new_data: Any, rollover: int | None = None, *, setter: Setter | None = None) -> None:
         if rollover is not None and (not isinstance(rollover, (int, np.integer)) or isinstance(rollover, bool) or rollover < 0):
             raise ValueError("rollover must be a non-negative integer")
         rollover = int(rollover) if rollover is not None else None
@@ -1452,7 +1471,7 @@ class GeometryDataSource(IndexedDataSource):
         self._set_records(combined_geometries, combined_data, hint=hint, setter=setter, incremental=True)
 
 
-    def patch(self, patches: Mapping[str, Sequence[tuple[Index, Any]]], setter: Setter | None = None) -> None:
+    def patch(self, patches: Mapping[str, Sequence[tuple[Index, Any]]]) -> None:
         """Patch feature values or vertices without replacing a whole geometry.
 
         Integer indices replace feature values. A geometry tuple starts with a
@@ -1475,6 +1494,9 @@ class GeometryDataSource(IndexedDataSource):
             source.patch({"geometry": [((0, 0, 2), [3, 4])]})
             source.patch({"geometry": [((0, 0, slice(3, 3)), [[5, 6]])]})
         """
+        self._patch(patches)
+
+    def _patch(self, patches: Mapping[str, Sequence[tuple[Index, Any]]], *, setter: Setter | None = None) -> None:
         valid_fields = {"geometry", *self.data}  # pyright: ignore[reportGeneralTypeIssues]
         extra = set(patches) - valid_fields
         if extra:

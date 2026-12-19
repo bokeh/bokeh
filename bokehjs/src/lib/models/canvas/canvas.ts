@@ -347,8 +347,8 @@ export class Canvas extends UIElement {
   static {
     this.prototype.default_view = CanvasView
 
-    this.define<Canvas.Props>(() => ({
+    this.define<Canvas.Props>({
       output_backend: [ OutputBackend, "canvas" ],
-    }))
+    })
   }
 }

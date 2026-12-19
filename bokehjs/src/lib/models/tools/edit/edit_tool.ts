@@ -1,3 +1,5 @@
+import type {PlotMapping} from "../../coordinates/plot_mapping"
+import {require_separable_coordinates} from "../../coordinates/compatibility"
 import type {XYPlotView} from "../../plots/xy_plot_canvas"
 import type * as p from "core/properties"
 import {isField} from "core/vectorization"
@@ -5,7 +7,7 @@ import type {PointGeometry} from "core/geometry"
 import type {UIEvent, MoveEvent} from "core/ui_events"
 import type {Dimensions, SelectionMode} from "core/enums"
 import type {Dict} from "core/types"
-import {includes} from "core/util/array"
+import {includes, sorted} from "core/util/array"
 import {dict} from "core/util/object"
 import {isArray} from "core/util/types"
 import {unreachable} from "core/util/assert"
@@ -17,6 +19,14 @@ import {GestureTool, GestureToolView} from "../gestures/gesture_tool"
 
 export abstract class EditToolView extends GestureToolView<XYPlotView> {
   declare model: EditTool
+
+  override connect_signals(): void {
+    super.connect_signals()
+    this.on_transitive_change(this.model.property("renderers"), () => this.plot_view.model.validate_tool(this.model), {
+      signals: (renderer) => [renderer.property("coordinates").change],
+      on_replace: null,
+    })
+  }
 
   _basepoint: [number, number] | null
   _mouse_in_frame: boolean = true
@@ -72,10 +82,10 @@ export abstract class EditToolView extends GestureToolView<XYPlotView> {
   _delete_selected(renderer: GlyphRenderer): void {
     // Deletes all selected rows in the ColumnDataSource
     const cds = this._data_source(renderer)
-    const indices = cds.selected.indices.slice().sort((a, b) => a - b)
+    const indices = sorted(cds.selected.indices)
     for (const column of cds.columns()) {
       const values = cds.get_array(column)
-      for (let index = 0; index < indices.length; index++) {
+      for (let index = 0, n = indices.length; index < n; index++) {
         const ind = indices[index]
         values.splice(ind-index, 1)
       }
@@ -216,8 +226,20 @@ export abstract class EditTool extends GestureTool {
   declare properties: EditTool.Props
   declare __view_type__: EditToolView
 
+  override coordinate_error(mapping: PlotMapping): string | null {
+    const renderers = this.property("renderers").get_value() as GlyphRenderer[]
+    const mappings = [mapping, ...renderers.map((renderer) => renderer.coordinates?.get_mapping(mapping) ?? mapping)]
+    for (const target of mappings) {
+      const problem = require_separable_coordinates(this, target)
+      if (problem != null) {
+        return problem
+      }
+    }
+    return null
+  }
+
   static {
-    this.define<EditTool.Props>(({Unknown, Dict}) => ({
+    this.define<EditTool.Props>(({Dict, Unknown}) => ({
       default_overrides: [ Dict(Unknown), {} ],
       empty_value: [ Unknown, 0 ],
     }))

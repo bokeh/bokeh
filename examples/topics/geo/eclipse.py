@@ -4,8 +4,8 @@ eclipse across the United States. This example demonstrates using a
 
 .. bokeh-example-metadata::
     :title: Solar eclipse path
-    :keywords: colorbar, label, map, patches
-    :apis: bokeh.plotting.figure.patches, bokeh.models.sources.ColumnDataSource, bokeh.models.mappers.LinearColorMapper, bokeh.models.ColorBar
+    :keywords: colorbar, label, map, geometry
+    :apis: bokeh.plotting.figure.geometry, bokeh.transform.linear_cmap, bokeh.models.ColorBar
     :sampledata: us_states
     :refs: :ref:`ug_basic_annotations_color_bars`
     :gallery: A plot of US states overlaid with a trajectory marking the path of the August 2017 solar eclipse.
@@ -13,30 +13,35 @@ eclipse across the United States. This example demonstrates using a
 .. _Google search interest data: https://www.reddit.com/r/dataisbeautiful/comments/6qnkg0/google_search_interest_follows_the_path_of_the/
 
 '''
-from os.path import dirname, join, realpath
+from pathlib import Path
 
 import pandas as pd
 import shapefile as shp
 
-from bokeh.models import ColumnDataSource, Label
+from bokeh.models import (
+    BoxSelectTool,
+    HoverTool,
+    Label,
+    LassoSelectTool,
+    TapTool,
+)
 from bokeh.plotting import figure, show
-from bokeh.sampledata.us_states import data
+from bokeh.sampledata.us_states import records
 from bokeh.transform import linear_cmap
 
-ROOT = dirname(realpath(__file__))
+data_dir = Path(__file__).resolve().with_name("eclipse_data")
 
-states = pd.DataFrame.from_dict(data, orient="index")
-states.drop(["AK", "HI"], inplace=True)
+trends = pd.read_csv(data_dir / "trends.csv", index_col="Region")["solar eclipse"]
+states = [
+    dict(geometry=state["geometry"], name=state["name"], trend=trends[state["name"]])
+    for state in records() if state["code"] not in {"AK", "HI"}
+]
 
-trends = pd.read_csv(join(ROOT, "eclipse_data/trends.csv"))
-
-df = states.merge(trends, left_on="name", right_on="Region")
-
-totality_path = shp.Reader(join(ROOT, "eclipse_data/upath17")).shapes()[0]
+totality_path = shp.Reader(data_dir / "upath17").shapes()[0]
 
 p = figure(
     width=1000, height=600, background_fill_color="#333344",
-    tools=None, x_axis_location=None, y_axis_location=None,
+    tools="pan,wheel_zoom,tap,box_select,lasso_select,reset", x_axis_location=None, y_axis_location=None,
 )
 
 p.grids.grid_line_color = None
@@ -46,25 +51,19 @@ p.title.align = "center"
 p.title.text_font_size = "21px"
 p.title.text_color = "#333344"
 
-source = ColumnDataSource(data=dict(
-    state_xs=df.lons,
-    state_ys=df.lats,
-    trend=df["solar eclipse"],
-))
-
-us = p.patches(
-    "state_xs", "state_ys", source=source,
+us = p.geometry(
+    states,
     fill_color=linear_cmap("trend", palette="TolYlOrBr5", low=0, high=100),
     line_color="#333344", line_width=1,
 )
 
 p.x_range.renderers = p.y_range.renderers = [us]
 
-totality_x, totality_y = zip(*totality_path.points)
-p.patch(
-    totality_x, totality_y,
-    fill_color="black", fill_alpha=0.7, line_color=None,
-)
+p.geometry(totality_path, fill_color="black", fill_alpha=0.7, line_color=None)
+
+p.add_tools(HoverTool(renderers=[us], tooltips=[("State", "@name"), ("Search interest", "@trend")]))
+for tool in p.select(type=(TapTool, BoxSelectTool, LassoSelectTool)):
+    tool.renderers = [us]
 
 p.add_layout(Label(
     text="Solar eclipse path of totality",

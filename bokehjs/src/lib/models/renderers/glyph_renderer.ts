@@ -1,8 +1,9 @@
+import {is_path_node} from "../graphics/path_placement"
 import type {PathNode} from "../graphics/path_placement"
 import {RendererView} from "./renderer"
 import {DataRenderer, DataRendererView} from "./data_renderer"
 import type {LegendEntry} from "../annotations/legend"
-import {LineView} from "../glyphs/line"
+import {Line, LineView} from "../glyphs/line"
 import {StepView} from "../glyphs/step"
 import {PatchView} from "../glyphs/patch"
 import {HAreaStepView} from "../glyphs/harea_step"
@@ -28,6 +29,9 @@ import type {ChildView} from "core/build_views"
 import {build_view, build_views, remove_views} from "core/build_views"
 import {GlyphAttachment} from "./glyph_attachment"
 import {AttachedLabels} from "./attached_labels"
+import type {AttachedLabelsOptions} from "./attached_labels"
+import {GlyphAxisLabel} from "./axis_label"
+import {AttachmentAnchor} from "../common/kinds"
 import type {RowAttachment} from "./row_attachment"
 import {attachment_anchor, supports_attachments} from "./attachment_anchor"
 import type {RowAttachmentHost} from "./attachment_anchor"
@@ -42,7 +46,7 @@ import type {Marking} from "../graphics/marking"
 import {auto_arrowhead} from "../annotations/arrow_head"
 import type {ArrowHead} from "../annotations/arrow_head"
 import {isArrayable, isNumber, isString} from "core/util/types"
-import {isField} from "core/vectorization"
+import {isField, isValue} from "core/vectorization"
 import type {Field, Vector} from "core/vectorization"
 import type {OpaqueIndices, OpaqueMultiIndices, ImageIndex} from "../selections/selection"
 import {BitSet} from "core/util/bitset"
@@ -124,6 +128,12 @@ export class GlyphRendererView extends DataRendererView {
   decimated_glyph: GlyphView
 
   private readonly _attachments = new Map<GlyphAttachment, GlyphAttachmentView>()
+
+  protected override get _glyph_models(): Glyph[] {
+    const {glyph, selection_glyph, nonselection_glyph, hover_glyph, muted_glyph} = this.model
+    return [glyph, selection_glyph, nonselection_glyph, hover_glyph, muted_glyph]
+      .filter((state): state is Glyph => state != null && state != "auto")
+  }
 
   get glyph_view(): GlyphView {
     return this.glyph
@@ -251,19 +261,17 @@ export class GlyphRendererView extends DataRendererView {
     let view_revision = 0
     const render = () => this.request_paint()
     const update_later = () => {
-      if (pending_update == null) {
-        pending_update = (async () => {
-          await Promise.resolve()
-          pending_update = null
-          if (this.is_destroyed || this.subset_view.model != this.model.view) {
-            return
-          }
-          // IndexedSubset has rebound by now. Keep its callbacks ahead of ours.
-          disconnect_source(source)
-          connect_source(source)
-          this.update_data()
-        })()
-      }
+      pending_update ??= (async () => {
+        await Promise.resolve()
+        pending_update = null
+        if (this.is_destroyed || this.subset_view.model != this.model.view) {
+          return
+        }
+        // IndexedSubset has rebound by now. Keep its callbacks ahead of ours.
+        disconnect_source(source)
+        connect_source(source)
+        this.update_data()
+      })()
       return pending_update
     }
     const update_data = (indices?: number[]) => {
@@ -628,6 +636,14 @@ export class GlyphRendererView extends DataRendererView {
     }
   }
 
+  override paint_export_overlay(ctx: Context2d): void {
+    if (this.displayed && this.is_renderable) {
+      for (const attachment of this._attachments.values()) {
+        attachment.paint_export_overlay(ctx)
+      }
+    }
+  }
+
   protected _paint(ctx: Context2d): void {
     const {has_webgl} = this
 
@@ -770,7 +786,7 @@ export class GlyphRendererView extends DataRendererView {
       let n_selected = 0
       let n_nonselected = 0
 
-      for (let k = 0; k < source.length; k++) {
+      for (let k = 0, n = source.length; k < n; k++) {
         const i = source[k]
         // Line/Step: i is in full data space; otherwise it's in subset space
         const full_index = is_line_or_step ? i : all_indices[i]
@@ -794,6 +810,10 @@ export class GlyphRendererView extends DataRendererView {
     }
 
     ctx.restore()
+
+    for (const attachment of this._attachments.values()) {
+      attachment.finish_paint()
+    }
   }
 
   get_reference_point(field: string | null, value?: unknown): number {
@@ -913,7 +933,7 @@ export class GlyphRenderer<
   static {
     this.prototype.default_view = GlyphRendererView
 
-    this.define<GlyphRenderer.Props<Glyph>>(({Bool, Auto, Or, Ref, Null, Nullable, List}) => ({
+    this.define<GlyphRenderer.Props<Glyph>>(({Auto, Bool, List, Null, Nullable, Or, Ref}) => ({
       data_source:        [ Ref(IndexedDataSource) ],
       view:               [ Ref(IndexedSubset), () => IndexedSubset.create() ],
       glyph:              [ Ref(Glyph) ],
@@ -936,8 +956,7 @@ export class GlyphRenderer<
       throw new Error("inset requires at='start' or at='end'")
     }
     const positions = isNumber(at) ? [at] : at
-    if (positions !== "start" && positions !== "middle" && positions !== "end" &&
-        !isArrayable(positions) && !(isField(positions) && isString(positions.field))) {
+    if (!is_path_node(positions) && !isArrayable(positions) && !(isField(positions) && isString(positions.field))) {
       throw new Error("at must be 'start', 'middle', 'end', a fraction, a sequence of fractions, or a field spec")
     }
     const path_marking = PathPlacement.create({
@@ -952,9 +971,31 @@ export class GlyphRenderer<
   }
 
   add_labels(this: RowAttachmentRenderer, text: AttachedLabels["text"],
-      options: Partial<Omit<AttachedLabels.Attrs, "text">> = {}): AttachedLabels {
+      options: AttachedLabelsOptions = {}): AttachedLabels {
     const labels = AttachedLabels.create({...options, text: isString(text) ? {field: text} : text})
     return this._add_row_attachment("add_labels", labels)
+  }
+
+  add_axis_labels(this: RowAttachmentRenderer, attrs: Partial<GlyphAxisLabel.Attrs> = {}): GlyphAxisLabel {
+    const {glyph} = this
+    if (!supports_attachments(glyph)) {
+      throw new Error("add_axis_labels() does not support this glyph")
+    }
+    const at = attrs.at ?? (glyph instanceof Line ? "end" : "auto")
+    const label = GlyphAxisLabel.create({...attrs, at})
+    if (label.axis != null && label.side != null) {
+      throw new Error("axis and side are mutually exclusive")
+    }
+    const vectorized = isArrayable(at) || isField(at)
+    if (vectorized) {
+      if (attachment_anchor(glyph, 0.5) == null || glyph instanceof Line && isField(at)) {
+        throw new Error(`add_axis_labels() does not support at=${at} for ${glyph.type}`)
+      }
+    } else if (!AttachmentAnchor.valid(at) || attachment_anchor(glyph, at) == null) {
+      throw new Error(`add_axis_labels() does not support at=${at} for ${glyph.type}`)
+    }
+    this.attachments = [...this.attachments, label]
+    return label
   }
 
   private _add_row_attachment<T extends RowAttachment>(operation: string, attachment: T): T {
@@ -963,9 +1004,19 @@ export class GlyphRenderer<
       throw new Error(`${operation}() does not support ${glyph.type}.`)
     }
 
-    const {at} = attachment
+    const spec = attachment.properties.at.get_value()
+    const at = isValue(spec) ? spec.value : 0.5
     if (attachment_anchor(glyph, at) == null) {
-      throw new Error(`${operation}() does not support at="${at}" for ${glyph.type}.`)
+      const description = (() => {
+        if (isValue(spec)) {
+          return `"${spec.value}"`
+        } else if (isField(spec)) {
+          return `field("${spec.field}")`
+        } else {
+          return "expr(...)"
+        }
+      })()
+      throw new Error(`${operation}() does not support at=${description} for ${glyph.type}.`)
     }
 
     this.attachments = [...this.attachments, attachment]

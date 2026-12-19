@@ -120,14 +120,12 @@ describe("Legend annotation", () => {
       const y1 = random.floats(10)
       const y2 = random.floats(10)
 
-      if (glyphs == null) {
-        glyphs = [
-          {type: "circle", x, y: y0, options: {fill_color: "red"}},
-          {type: "circle", x, y: y1, options: {fill_color: "blue"}},
-          {type: "line", x, y: y1, options: {line_color: "orange"}},
-          {type: "circle", x, y: y2, options: {fill_color: "green"}},
-        ]
-      }
+      glyphs ??= [
+        {type: "circle", x, y: y0, options: {fill_color: "red"}},
+        {type: "circle", x, y: y1, options: {fill_color: "blue"}},
+        {type: "line", x, y: y1, options: {line_color: "orange"}},
+        {type: "circle", x, y: y2, options: {fill_color: "green"}},
+      ]
 
       const gls = glyphs.map(({x, y, type, options}) => {
         if (type == "line") {
@@ -137,13 +135,11 @@ describe("Legend annotation", () => {
         }
       })
 
-      if (legend_items == null) {
-        legend_items = [
-          {label: "#0", renderers: [0]},
-          {label: "#1", renderers: [1, 2]},
-          {label: "#2", renderers: [3]},
-        ]
-      }
+      legend_items ??= [
+        {label: "#0", renderers: [0]},
+        {label: "#1", renderers: [1, 2]},
+        {label: "#2", renderers: [3]},
+      ]
 
       const items = legend_items.map(({label, renderers, visible}) => {
         return LegendItem.create({label, renderers: renderers.map(r => gls[r]), visible})
@@ -184,31 +180,38 @@ describe("Legend annotation", () => {
             legends: [{
               title: "This is a long title\nwith two lines",
               title_location,
-            }]})
+            }],
+          })
         })
 
         it("should display title with standoff correctly", async () => {
-          await plot({legends: [{
-            title: "title",
-            title_location,
-            title_standoff: 20,
-          }]})
+          await plot({
+            legends: [{
+              title: "title",
+              title_location,
+              title_standoff: 20,
+            }],
+          })
         })
       })
     }
 
     it("should display labels with standoff correctly", async () => {
-      await plot({legends: [{
-        title: "title",
-        label_standoff: 20,
-      }]})
+      await plot({
+        legends: [{
+          title: "title",
+          label_standoff: 20,
+        }],
+      })
     })
 
     it("should display glyph_height correctly", async () => {
-      await plot({legends: [{
-        title: "title",
-        glyph_height: 50,
-      }]})
+      await plot({
+        legends: [{
+          title: "title",
+          glyph_height: 50,
+        }],
+      })
     })
 
     it("should display glyph_width correctly", async () => {
@@ -222,10 +225,12 @@ describe("Legend annotation", () => {
     })
 
     it("should display label_height correctly", async () => {
-      await plot({legends: [{
-        title: "title",
-        label_height: 50,
-      }]})
+      await plot({
+        legends: [{
+          title: "title",
+          label_height: 50,
+        }],
+      })
     })
 
     it("should display label_width correctly", async () => {
@@ -239,10 +244,12 @@ describe("Legend annotation", () => {
     })
 
     it("should display margin correctly", async () => {
-      await plot({legends: [{
-        title: "title",
-        margin: 0,
-      }]})
+      await plot({
+        legends: [{
+          title: "title",
+          margin: 0,
+        }],
+      })
     })
 
     it("should display padding correctly", async () => {
@@ -256,10 +263,12 @@ describe("Legend annotation", () => {
     })
 
     it("should display spacing correctly", async () => {
-      await plot({legends: [{
-        title: "title",
-        spacing: 20,
-      }]})
+      await plot({
+        legends: [{
+          title: "title",
+          spacing: 20,
+        }],
+      })
     })
 
     it("should support multi-line labels", async () => {

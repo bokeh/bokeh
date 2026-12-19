@@ -62,6 +62,10 @@ def _assert_column(ds: bms.ColumnDataSource, expected: list[int]) -> None:
     else:
         assert actual == expected
 
+def _column_values(ds: bms.ColumnDataSource, name: str) -> list[object]:
+    # a streamed column may be a list or an array; compare missing values as None
+    return [None if pd.isna(x) else x for x in ds.data[name]]
+
 #-----------------------------------------------------------------------------
 # General API
 #-----------------------------------------------------------------------------
@@ -293,7 +297,7 @@ class TestColumnDataSource:
             stuff['kw'] = kw
         ds.data._stream = mock
         # internal implementation of stream
-        ds._stream(dict(a=[11, 12], b=[21, 22]), "foo", mock_setter)
+        ds._stream(dict(a=[11, 12], b=[21, 22]), "foo", setter=mock_setter)
         assert stuff['args'] == ("doc", ds, dict(a=[11, 12], b=[21, 22]), "foo", mock_setter)
         assert stuff['kw'] == {}
 
@@ -348,7 +352,7 @@ class TestColumnDataSource:
         ds.data._stream = mock
         # internal implementation of stream
         new_date = np.array([now+dt.timedelta(10)], dtype='datetime64')
-        ds._stream(dict(index=new_date, b=[10]), "foo", mock_setter)
+        ds._stream(dict(index=new_date, b=[10]), "foo", setter=mock_setter)
         assert np.array_equal(stuff['args'][2]['index'], new_date)
 
     def test__stream_good_datetime64_data_transformed(self) -> None:
@@ -366,7 +370,7 @@ class TestColumnDataSource:
         ds.data._stream = mock
         # internal implementation of stream
         new_date = np.array([now+dt.timedelta(10)], dtype='datetime64')
-        ds._stream(dict(index=new_date, b=[10]), "foo", mock_setter)
+        ds._stream(dict(index=new_date, b=[10]), "foo", setter=mock_setter)
         transformed_date = convert_datetime_array(new_date)
         assert np.array_equal(stuff['args'][2]['index'], transformed_date)
 
@@ -407,7 +411,7 @@ class TestColumnDataSource:
             stuff['args'] = args
             stuff['kw'] = kw
         ds.data._patch = mock
-        ds.patch(dict(a=[(index(0),100), (index(1),101)], b=[(index(0),200)]), mock_setter)
+        ds._patch(dict(a=[(index(0),100), (index(1),101)], b=[(index(0),200)]), setter=mock_setter)
         assert stuff['args'] == ("doc", ds, dict(a=[(0,100), (1,101)], b=[(0,200)]), mock_setter)
         assert stuff['kw'] == {}
 
@@ -555,6 +559,47 @@ class TestColumnDataSource:
         assert (ds.data["a"][0] == np.zeros((2, 2))).all()
         assert (ds.data["a"][1] == np.zeros((2, 2))).all()
 
+    def test_patch_bad_sub_index(self) -> None:
+        ds = ColumnDataSource(data=dict(a=[np.zeros((2, 2)), np.zeros((2, 2))]))
+        with pytest.raises(ValueError, match=r"Out-of bounds sub-index \(2\) in patch for column: a"):
+            ds.patch(dict(a=[((0, 2, 0), 5)]))
+        with pytest.raises(ValueError, match=r"Out-of bounds sub-index \(-1\) in patch for column: a"):
+            ds.patch(dict(a=[((0, 0, -1), 5)]))
+        with pytest.raises(ValueError, match=r"Out-of bounds sub-index stop \(3\) in patch for column: a"):
+            ds.patch(dict(a=[((0, slice(0, 3), 0), [5, 6])]))
+        assert (ds.data["a"][0] == np.zeros((2, 2))).all()
+        assert (ds.data["a"][1] == np.zeros((2, 2))).all()
+
+    def test_patch_bad_slice_sub_index_start(self) -> None:
+        ds = ColumnDataSource(data=dict(a=[np.zeros(100)]))
+        with pytest.raises(ValueError, match=r"Out-of bounds sub-index start \(200\) in patch for column: a"):
+            ds.patch(dict(a=[((0, slice(200, None)), [])]))
+        assert (ds.data["a"][0] == np.zeros(100)).all()
+
+    def test_patch_good_slice_sub_index(self) -> None:
+        ds = ColumnDataSource(data=dict(a=[np.zeros(100)]))
+        ds.patch(dict(a=[((0, slice(None, 5)), [1, 2, 3, 4, 5])]))
+        assert (ds.data["a"][0][:5] == np.array([1, 2, 3, 4, 5])).all()
+        assert (ds.data["a"][0][5:] == np.zeros(95)).all()
+        ds.patch(dict(a=[((0, slice(100, None)), [])]))
+
+    def test_patch_bad_sub_index_leaves_all_columns_unchanged(self) -> None:
+        ds = ColumnDataSource(data=dict(
+            a=[np.zeros((2, 2)), np.zeros((2, 2))],
+            b=[np.zeros((2, 2)), np.zeros((2, 2))],
+            img=[np.zeros(2), np.zeros(2)],
+        ))
+        with pytest.raises(ValueError, match=r"Out-of bounds sub-index \(5\) in patch for column: img"):
+            ds.patch(dict(
+                a=[((0, 0, 0), 1)],
+                b=[((0, 1, 1), 2)],
+                img=[((1, 5), 3)],
+            ))
+        assert (ds.data["a"][0] == np.zeros((2, 2))).all()
+        assert (ds.data["b"][0] == np.zeros((2, 2))).all()
+        assert (ds.data["img"][0] == np.zeros(2)).all()
+        assert (ds.data["img"][1] == np.zeros(2)).all()
+
     def test_patch_good_slice_indices(self) -> None:
         ds = bms.ColumnDataSource(data=dict(a=[10, 11, 12, 13, 14, 15], b=[20, 21, 22, 23, 24, 25]))
         ds._document = "doc"
@@ -564,7 +609,7 @@ class TestColumnDataSource:
             stuff['args'] = args
             stuff['kw'] = kw
         ds.data._patch = mock
-        ds.patch(dict(a=[(slice(2), [100, 101]), (slice(3, 5), [100, 101])], b=[(slice(0, None, 2), [100, 101, 102])]), mock_setter)
+        ds._patch(dict(a=[(slice(2), [100, 101]), (slice(3, 5), [100, 101])], b=[(slice(0, None, 2), [100, 101, 102])]), setter=mock_setter)
         assert stuff['args'] == ("doc", ds, dict(a=[(slice(2), [100, 101]), (slice(3, 5), [100, 101])], b=[(slice(0, None, 2), [100, 101, 102])]), mock_setter)
         assert stuff['kw'] == {}
 
@@ -806,7 +851,7 @@ class TestColumnDataSourcePandas:
             columns=df.columns,
             data=np.random.standard_normal(30),
         )
-        ds._stream(new_df, "foo", mock_setter)
+        ds._stream(new_df, "foo", setter=mock_setter)
         assert np.array_equal(stuff['args'][2]['index'], new_df.index.values)
         assert np.array_equal(stuff['args'][2]['A'], new_df.A.values)
 
@@ -830,7 +875,7 @@ class TestColumnDataSourcePandas:
             columns=df.columns,
             data=np.random.standard_normal(30),
         )
-        ds._stream({'index': new_df.index, 'A': new_df.A}, "foo", mock_setter)
+        ds._stream({'index': new_df.index, 'A': new_df.A}, "foo", setter=mock_setter)
         assert np.array_equal(stuff['args'][2]['index'], new_df.index.values)
         assert np.array_equal(stuff['args'][2]['A'], new_df.A.values)
 
@@ -855,7 +900,7 @@ class TestColumnDataSourcePandas:
             columns=df.columns,
             data=np.random.standard_normal(30),
         )
-        ds._stream({'index': new_df.index, 'A': new_df.A}, "foo", mock_setter)
+        ds._stream({'index': new_df.index, 'A': new_df.A}, "foo", setter=mock_setter)
         assert np.array_equal(stuff['args'][2]['index'], convert_datetime_array(new_df.index.values))
         assert np.array_equal(stuff['args'][2]['A'], new_df.A.values)
 
@@ -1059,6 +1104,32 @@ class TestColumnDataSourcePandas:
                                                 b=np.array([20, 21, 22]),
                                                 c=np.array([30, 31, 32]),
                                                 index=np.array([0, 0, 1])))
+
+    @pytest.mark.parametrize("as_df", [False, True], ids=["dict", "DataFrame"])
+    def test_stream_to_ds_created_from_df_with_extension_dtypes(self, as_df: bool) -> None:
+        # https://github.com/bokeh/bokeh/issues/10904
+        dtypes = dict(a="Int64", b="category")
+        ds = bms.ColumnDataSource(pd.DataFrame(dict(a=[1, None, 3], b=["x", "y", "x"])).astype(dtypes))
+        new_data = dict(a=[pd.NA], b=["z"])
+        if as_df:
+            ds.stream(pd.DataFrame(new_data, index=[3]).astype(dtypes))
+        else:
+            ds.stream(dict(index=[3], **new_data))
+        assert _column_values(ds, "index") == [0, 1, 2, 3]
+        assert _column_values(ds, "a") == [1, None, 3, None]
+        assert _column_values(ds, "b") == ["x", "y", "x", "z"]
+
+    @pytest.mark.parametrize("dtype, values, new_values", [
+        pytest.param("Int64", [1, None, 3], [None, 5], id="Int64"),
+        pytest.param("category", ["x", "y", "x"], ["y", "z"], id="category"),
+    ])
+    @pytest.mark.parametrize("as_array", [False, True], ids=["list", "extension_array"])
+    def test_stream_to_extension_array_column(self, dtype: str, values: list[object], new_values: list[object], as_array: bool) -> None:
+        # https://github.com/bokeh/bokeh/issues/10904: stream() used to call .extend() on such columns
+        ds = bms.ColumnDataSource(data=dict(a=pd.array(values, dtype=dtype)))
+        new_data = pd.array(new_values, dtype=dtype)
+        ds.stream(dict(a=new_data if as_array else list(new_data)))
+        assert _column_values(ds, "a") == [*values, *new_values]
 
     def test__df_index_name_with_named_index(self) -> None:
         df = pd.DataFrame(dict(a=[10], b=[20], c=[30])).set_index('c')

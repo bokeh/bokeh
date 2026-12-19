@@ -20,7 +20,7 @@ export class RecordDataSource extends IndexedDataSource {
   declare properties: RecordDataSource.Props
 
   static {
-    this.define<RecordDataSource.Props>(({List, Dict, Unknown}) => ({
+    this.define<RecordDataSource.Props>(({Dict, List, Unknown}) => ({
       records: [ List(Dict(Unknown)), [] ],
     }))
   }

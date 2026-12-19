@@ -12,6 +12,7 @@ from typing import (
     Any,
     Literal,
     Sequence,
+    TypedDict,
     Unpack,
 )
 
@@ -39,6 +40,7 @@ from ..core.enums import (
 )
 from ..models.dom import Template
 from ..models.glyphs import (
+    Geometry,
     HArea,
     HBar,
     HexTile,
@@ -61,30 +63,29 @@ from ..models.tools import (
     Tool,
 )
 from ..util.datatypes import SequenceLike
-from ._geo_feature import GeoMultiPolygonsArgs
-from .glyph_api import (
-    GlyphAPI,
-    LineArgs,
-    MultiLineArgs,
-)
+from ._geo_feature import GeoGeometryArgs
+from .glyph_api import GlyphAPI
+from .glyph_api_types import LineArgs, MultiLineArgs
 
 type EagerDataFrame = IntoDataFrame
 type EagerSeries = IntoSeries
 
-class BaseFigureOptions(_XYPlotInit, total=False):
+class BaseFigureOptions(TypedDict, total=False):
     tools: str | Sequence[str | Tool] | None
+    active_drag: Auto | str | Drag | None
+    active_inspect: Auto | str | InspectTool | Sequence[InspectTool] | None
+    active_scroll: Auto | str | Scroll | None
+    active_tap: Auto | str | Tap | None
+    active_multi: Auto | str | GestureTool | None
+    tooltips: Template | str | list[tuple[str, str]] | None
+
+class CartesianFigureOptions(BaseFigureOptions, _XYPlotInit, total=False):
     x_minor_ticks: Auto | int
     y_minor_ticks: Auto | int
     x_axis_location: VerticalLocation | None
     y_axis_location: HorizontalLocation | None
     x_axis_label: TextLike | None
     y_axis_label: TextLike | None
-    active_drag: Auto | str | Drag | None
-    active_inspect: Auto | str | InspectTool | Sequence[InspectTool | None]
-    active_scroll: Auto | str | Scroll | None
-    active_tap: Auto | str | Tap | None
-    active_multi: Auto | str | GestureTool | None
-    tooltips: Template | str | list[tuple[str, str] | None]
 
 type RangeLike = (
     Range |
@@ -98,9 +99,7 @@ type RangeLike = (
 
 type AxisType = Auto | Literal["linear", "log", "datetime", "timedelta", "mercator"] | None
 
-DEFAULT_TOOLS: str
-
-class FigureOptions(BaseFigureOptions, total=False):
+class FigureOptions(CartesianFigureOptions, total=False):
     # Widening XYPlot's ``Range`` is safe, because these options are only consumed.
     x_range: RangeLike  # type: ignore[misc]
     y_range: RangeLike  # type: ignore[misc]
@@ -152,7 +151,7 @@ class figure(XYPlot, GlyphAPI):
         z: npt.ArrayLike | np.ma.MaskedArray[Any, Any] | None = None,
         levels: npt.ArrayLike | None = None,
         **visuals: Any,
-    ) -> ContourRenderer: ...
+    ) -> ContourRenderer[Geometry]: ...
 
     def borders(
         self,
@@ -172,21 +171,21 @@ class figure(XYPlot, GlyphAPI):
         self,
         projection: ccrs.Projection,
         scale: str = "110m",
-        **poly_kwargs: Unpack[GeoMultiPolygonsArgs],
+        **poly_kwargs: Unpack[GeoGeometryArgs],
     ) -> None: ...
 
     def lakes(
         self,
         projection: ccrs.Projection,
         scale: str = "110m",
-        **poly_kwargs: Unpack[GeoMultiPolygonsArgs],
+        **poly_kwargs: Unpack[GeoGeometryArgs],
     ) -> None: ...
 
     def ocean(
         self,
         projection: ccrs.Projection,
         scale: str = "110m",
-        **poly_kwargs: Unpack[GeoMultiPolygonsArgs],
+        **poly_kwargs: Unpack[GeoGeometryArgs],
     ) -> None: ...
 
     def rivers(
@@ -213,7 +212,7 @@ class figure(XYPlot, GlyphAPI):
         self,
         projection: ccrs.Projection,
         scale: str = "110m",
-        **poly_kwargs: Unpack[GeoMultiPolygonsArgs],
+        **poly_kwargs: Unpack[GeoGeometryArgs],
     ) -> None: ...
 
 

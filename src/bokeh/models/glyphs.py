@@ -28,6 +28,7 @@ log = logging.getLogger(__name__)
 
 from ..core.enums import (
     Direction,
+    GeometryFamily,
     HexTileOrientation,
     ImageOrigin,
     OutlineShapeName,
@@ -36,7 +37,8 @@ from ..core.enums import (
     StepMode,
 )
 from ..core.has_props import abstract
-from ..core.property.container import Dict, Tuple
+from ..core.property.any import Any as AnyVal
+from ..core.property.container import Dict, List, Tuple
 from ..core.property.dataspec import (
     AngleSpec,
     DataSpec,
@@ -52,12 +54,13 @@ from ..core.property.either import Either
 from ..core.property.enum import Enum
 from ..core.property.include import Include
 from ..core.property.instance import Instance, InstanceDefault
-from ..core.property.numeric import NonNegative, Size
+from ..core.property.nullable import Nullable
+from ..core.property.numeric import NonNegative
 from ..core.property.override import Override
 from ..core.property.primitive import (
     Bool,
-    Float,
     Int,
+    Number,
     String,
 )
 from ..core.property.string import Regex
@@ -88,7 +91,10 @@ from .glyph import (
     HatchGlyph,
     LineGlyph,
     RadialGlyph,
+    RThetaGlyph,
+    SupportsHitDilation,
     SupportsPathMarking,
+    SupportsStrokeHitDilation,
     TextGlyph,
     XYGlyph,
 )
@@ -102,11 +108,13 @@ __all__ = (
     'AnnularWedge',
     'Annulus',
     'Arc',
+    'BaseScatter',
     'Bezier',
     'Block',
     'Circle',
     'ConnectedXYGlyph',
     'Ellipse',
+    'Geometry',
     'Glyph',
     'HArea',
     'HAreaStep',
@@ -127,10 +135,13 @@ __all__ = (
     'Ngon',
     'Patch',
     'Patches',
+    'PolarMarker',
+    'PolarScatter',
     'Quad',
     'Quadratic',
     'Ray',
     'Rect',
+    'RThetaGlyph',
     'Scatter',
     'Segment',
     'Step',
@@ -150,37 +161,16 @@ __all__ = (
 #-----------------------------------------------------------------------------
 
 @abstract
-class Marker(XYGlyph, LineGlyph, FillGlyph, HatchGlyph):
-    ''' Base class for glyphs that are simple markers with line and
-    fill properties, located at an (x, y) location with a specified
-    size.
+class BaseScatter(Glyph, LineGlyph, FillGlyph, HatchGlyph, SupportsHitDilation):
+    ''' Shared screen-sized marker properties, independent of coordinate names.
 
-    See :class:`~bokeh.models.glyphs.Scatter` for an overview
-    of all the builtin marker types.
+    See :class:`~bokeh.models.glyphs.Scatter` for an overview of all the
+    built-in marker types.
 
     .. note::
-        For simplicity, all markers have both line and fill properties
-        declared, however some marker types (`asterisk`, `cross`, `x`)
-        only draw lines. For these markers, the fill values are simply
-        ignored.
+        All markers declare line and fill properties, although ``asterisk``,
+        ``cross``, and ``x`` only draw lines. Their fill values are ignored.
     '''
-
-    _args = ('x', 'y', 'size', 'angle')
-
-    x = NumberSpec(default=field("x"), help="""
-    The x-axis coordinates for the center of the markers.
-    """)
-
-    y = NumberSpec(default=field("y"), help="""
-    The y-axis coordinates for the center of the markers.
-    """)
-
-    hit_dilation = Size(default=1.0, help="""
-    The factor by which to dilate the hit radius
-    which is responsible for defining the range in which a
-    marker responds to interactions with the Hover and Tap
-    tools.
-    """)
 
     size = SizeSpec(default=4, help="""
     The size (diameter) values for the markers in screen space units.
@@ -202,6 +192,83 @@ class Marker(XYGlyph, LineGlyph, FillGlyph, HatchGlyph):
 
     hatch_props = Include(HatchProps, help="""
     The {prop} values for the markers.
+    """)
+
+    marker = MarkerSpec(default="circle", help="""
+    Which marker to render. This can be the name of any built in marker,
+    e.g. "circle", or a reference to a data column containing such names.
+    """)
+
+    defs = Dict(Regex("^@.*$"), Instance(CustomJS))(default={}, help="""
+    A collection of custom marker definitions.
+
+    There are two ways to define a custom marker:
+
+    * construct and return an instance of ``Path2D``:
+
+    .. code:: python
+
+        CustomJS(code='''
+            export default (args, obj, {ctx, i, r, visuals}) => {
+                const path = new Path2D()
+                path.arc(0, 0, r, 0, 2*Math.PI, false)
+                return path
+            }
+        ''')
+
+    * paint directly to an instance of ``Context2d``:
+
+    .. code:: python
+
+        CustomJS(code='''
+            export default (args, obj, {ctx, i, r, visuals}) => {
+                ctx.arc(0, 0, r, 0, 2*Math.PI, false)
+                visuals.fill.apply(ctx, i)
+                visuals.hatch.apply(ctx, i)
+                visuals.line.apply(ctx, i)
+            }
+        ''')
+
+    .. note::
+
+        Custom marker's names must start with `"@"` prefix, e.g. `"@my_marker"`.
+
+    .. note::
+
+        Custom markers are only supported with ``"canvas"`` and ``"svg"`` backends.
+
+    """)
+
+@abstract
+class Marker(BaseScatter, XYGlyph):
+    """ Base class for screen-sized markers at Cartesian x and y coordinates.
+
+    """
+
+    _args = ('x', 'y', 'size', 'angle')
+
+    x = NumberSpec(default=field("x"), help="""
+    The x-axis coordinates for the center of the markers.
+    """)
+
+    y = NumberSpec(default=field("y"), help="""
+    The y-axis coordinates for the center of the markers.
+    """)
+
+@abstract
+class PolarMarker(BaseScatter, RThetaGlyph):
+    """ Base class for screen-sized markers at polar radius and theta coordinates.
+
+    """
+
+    _args = ('radius', 'theta', 'size', 'angle')
+
+    radius = NumberSpec(default=field("radius"), help="""
+    The radial coordinates for the centers of the markers.
+    """)
+
+    theta = NumberSpec(default=field("theta"), help="""
+    The angular coordinates for the centers of the markers.
     """)
 
 @abstract
@@ -313,7 +380,7 @@ class Annulus(XYGlyph, LineGlyph, FillGlyph, HatchGlyph):
     The {prop} values for the annuli.
     """)
 
-class Arc(XYGlyph, LineGlyph, SupportsPathMarking):
+class Arc(XYGlyph, LineGlyph, SupportsPathMarking, SupportsStrokeHitDilation):
     ''' Render arcs.
 
     '''
@@ -356,7 +423,7 @@ class Arc(XYGlyph, LineGlyph, SupportsPathMarking):
     The {prop} values for the arcs.
     """)
 
-class Bezier(Glyph, LineGlyph, SupportsPathMarking):
+class Bezier(Glyph, LineGlyph, SupportsPathMarking, SupportsStrokeHitDilation):
     ''' Render Bezier curves.
 
     For more information consult the `Wikipedia article for Bezier curve`_.
@@ -446,7 +513,7 @@ class Block(LRTBGlyph):
     The {prop} values for the blocks.
     """)
 
-class Circle(RadialGlyph, LineGlyph, FillGlyph, HatchGlyph):
+class Circle(RadialGlyph, LineGlyph, FillGlyph, HatchGlyph, SupportsHitDilation):
     ''' Render circle markers. '''
 
     __example__ = "examples/reference/models/Circle.py"
@@ -485,11 +552,6 @@ class Circle(RadialGlyph, LineGlyph, FillGlyph, HatchGlyph):
 
     Setting this dimension to 'max' will calculate the radius on both the x
     and y dimensions and use the maximum of the two, 'min' selects the minimum.
-    """)
-
-    hit_dilation = Size(default=1.0, help="""
-    The factor by which to dilate the hit radius for hover and tap tools.
-    Making this value larger makes the tools "more sensitive".
     """)
 
     line_props = Include(LineProps, help="""
@@ -549,6 +611,87 @@ class Ellipse(XYGlyph, LineGlyph, FillGlyph, HatchGlyph):
 
     hatch_props = Include(HatchProps, help="""
     The {prop} values for the ellipses.
+    """)
+
+class Geometry(Glyph, LineGlyph, FillGlyph, HatchGlyph, SupportsPathMarking):
+    ''' Render geometry features with one styling and selection row per feature.
+
+    Point and MultiPoint values use markers. LineString and MultiLineString
+    values use strokes. Non-finite line positions break a stroke into separate
+    paths. Polygon and MultiPolygon values retain their exterior
+    rings, holes, and separate parts. A GeometryCollection stored in one source
+    row shares that row's styling, hover attributes, and selection identity.
+
+    Path markings, arrowheads, attached labels and axis labels follow only
+    line members. Positions are measured along each feature's combined
+    screen-space line length, excluding gaps between parts. Features with
+    no visible line segments have no attachment anchors.
+
+    Polygon fills and point hits use the even-odd rule across rings, regardless
+    of winding. Overlapping holes fill again. Box and lasso selection test finite
+    vertices across all members and rings. A line crossing the selection without
+    a vertex inside is not selected in greedy mode.
+    '''
+
+    __example__ = "examples/reference/models/Geometry.py"
+    _args = ("geometry",)
+
+    geometry = DataSpec(Nullable(Dict(String, AnyVal)), default=value(None), help="""
+    Geometry values for each selectable feature, using GeoJSON geometry mappings.
+    """)
+
+    geometry_types = List(Enum(GeometryFamily), default=list(GeometryFamily), help="""
+    Geometry families to display and hit test. Valid values are:
+
+    * ``"point"`` includes ``Point`` and ``MultiPoint``, drawn as markers.
+    * ``"line"`` includes ``LineString`` and ``MultiLineString``, drawn as strokes.
+    * ``"polygon"`` includes ``Polygon`` and ``MultiPolygon``, drawn with
+      fill, hatch, and line visuals.
+
+    All three families are enabled by default. An empty list hides every geometry.
+    Members of a ``GeometryCollection`` are filtered by their individual families
+    while retaining the collection's source row. This filter also applies to
+    selection, nonselection, hover and muted views.
+    """)
+
+    size = SizeSpec(default=8, help="""
+    Marker diameter in screen pixels for Point and MultiPoint members.
+    """)
+
+    angle = AngleSpec(default=0.0, help="""
+    Rotation of Point and MultiPoint markers.
+    """)
+
+    angle_units = AngleUnits
+
+    marker = MarkerSpec(default="circle", help="""
+    Marker design for Point and MultiPoint members.
+    """)
+
+    defs = Dict(Regex("^@.*$"), Instance(CustomJS))(default={}, help="""
+    CustomJS definitions for Point and MultiPoint markers. Use the same
+    ``"@"``-prefixed names and drawing methods as :attr:`~bokeh.models.Scatter.defs`.
+    The callback receives the owning ``Geometry`` as ``obj`` and
+    ``{ctx, i, r, visuals, feature_index}`` as its data. Use ``feature_index``
+    to read the original source row, even with a filter. All points of a
+    MultiPoint share that row. Use ``i`` for drawing, as in
+    ``visuals.fill.apply(ctx, i)``.
+
+    Custom markers support Canvas and SVG.
+    When a custom marker is displayed with the WebGL backend, the entire
+    Geometry glyph falls back to Canvas rendering.
+    """)
+
+    line_props = Include(LineProps, help="""
+    The {prop} values for geometry strokes and boundaries.
+    """)
+
+    fill_props = Include(FillProps, help="""
+    The {prop} values for markers and polygon interiors.
+    """)
+
+    hatch_props = Include(HatchProps, help="""
+    The {prop} values for markers and polygon interiors.
     """)
 
 class HArea(Glyph, FillGlyph, HatchGlyph):
@@ -669,7 +812,7 @@ class HexTile(Glyph, LineGlyph, FillGlyph, HatchGlyph):
 
     _args = ('q', 'r')
 
-    size = Float(1.0, help="""
+    size = Number(1.0, help="""
     The radius (in |data units|) of the hex tiling.
 
     The radius is always measured along the cartesian y-axis for "pointy_top"
@@ -680,7 +823,7 @@ class HexTile(Glyph, LineGlyph, FillGlyph, HatchGlyph):
     the plot to True.
     """)
 
-    aspect_scale = Float(default=1.0, help="""
+    aspect_scale = Number(default=1.0, help="""
     Match a plot's aspect ratio scaling.
 
     Use this parameter to match the aspect ratio scaling of a plot when using
@@ -934,7 +1077,7 @@ class ImageURL(XYGlyph):
     specified URL. Default is zero ms.
     """)
 
-class Line(ConnectedXYGlyph, LineGlyph, SupportsPathMarking):
+class Line(ConnectedXYGlyph, LineGlyph, SupportsPathMarking, SupportsStrokeHitDilation):
     ''' Render a single line.
 
     The ``Line`` glyph is different from most other glyphs in that the vector
@@ -964,7 +1107,7 @@ class Line(ConnectedXYGlyph, LineGlyph, SupportsPathMarking):
     The {prop} values for the line.
     """)
 
-class MultiLine(Glyph, LineGlyph, SupportsPathMarking):
+class MultiLine(Glyph, LineGlyph, SupportsPathMarking, SupportsStrokeHitDilation):
     ''' Render several lines.
 
     The data for the ``MultiLine`` glyph is different in that the vector of
@@ -1179,6 +1322,17 @@ class Patches(Glyph, LineGlyph, FillGlyph, HatchGlyph):
     hatch_props = Include(HatchProps, help="""
     The {prop} values for the patches.
     """)
+
+class PolarScatter(PolarMarker):
+    """ Render screen-sized markers at polar radius and theta coordinates.
+
+    Theta uses the plot's angular units and may reference categorical factors.
+    The ``angle`` property rotates the marker itself.
+    """
+
+    __example__ = "examples/reference/models/PolarPlot.py"
+
+    _args = ('radius', 'theta', 'size', 'angle', 'marker')
 
 class Quad(LRTBGlyph):
     ''' Render axis-aligned quads.
@@ -1417,52 +1571,7 @@ class Scatter(Marker):
 
     _args = ('x', 'y', 'size', 'angle', 'marker')
 
-    marker = MarkerSpec(default="circle", help="""
-    Which marker to render. This can be the name of any built in marker,
-    e.g. "circle", or a reference to a data column containing such names.
-    """)
-
-    defs = Dict(Regex("^@.*$"), Instance(CustomJS))(default={}, help="""
-    A collection of custom marker definitions.
-
-    There are two ways to define a custom marker:
-
-    * construct and return an instance of ``Path2D``:
-
-    .. code:: python
-
-        CustomJS(code='''
-            export default (args, obj, {ctx, i, r, visuals}) => {
-                const path = new Path2D()
-                path.arc(0, 0, r, 0, 2*Math.PI, false)
-                return path
-            }
-        ''')
-
-    * paint directly to an instance of ``Context2d``:
-
-    .. code:: python
-
-        CustomJS(code='''
-            export default (args, obj, {ctx, i, r, visuals}) => {
-                ctx.arc(0, 0, r, 0, 2*Math.PI, false)
-                visuals.fill.apply(ctx, i)
-                visuals.hatch.apply(ctx, i)
-                visuals.line.apply(ctx, i)
-            }
-        ''')
-
-    .. note::
-
-        Custom marker's names must start with `"@"` prefix, e.g. `"@my_marker"`.
-
-    .. note::
-
-        Custom markers are only supported with ``"canvas"`` and ``"svg"`` backends.
-
-    """)
-
-class Segment(Glyph, LineGlyph, SupportsPathMarking):
+class Segment(Glyph, LineGlyph, SupportsPathMarking, SupportsStrokeHitDilation):
     ''' Render segments.
 
     '''
@@ -1491,7 +1600,7 @@ class Segment(Glyph, LineGlyph, SupportsPathMarking):
     The {prop} values for the segments.
     """)
 
-class Step(XYGlyph, LineGlyph):
+class Step(XYGlyph, LineGlyph, SupportsStrokeHitDilation):
     ''' Render step lines.
 
     Step levels can be draw before, after, or centered on each point, according
@@ -1527,11 +1636,11 @@ class Step(XYGlyph, LineGlyph):
     * ``center``: Draw step levels centered on each x-coordinate
     """)
 
-    pad_before = NonNegative(Float, default=0, help="""
+    pad_before = NonNegative(Number, default=0, help="""
     Extends the step plot by this amount before the first x-coordinate.
     """)
 
-    pad_after = NonNegative(Float, default=0, help="""
+    pad_after = NonNegative(Number, default=0, help="""
     Extends the step plot by this amount after the last x-coordinate.
     """)
 
@@ -1866,12 +1975,12 @@ class Wedge(XYGlyph, LineGlyph, FillGlyph, HatchGlyph):
     The {prop} values for the wedges.
     """)
 
-class HSpan(Glyph, LineGlyph):
+class HSpan(Glyph, LineGlyph, SupportsStrokeHitDilation):
     """ Horizontal lines of infinite width. """
 
     __example__ = "examples/reference/models/HSpan.py"
 
-    _args = ("y")
+    _args = ("y",)
 
     y = NumberSpec(default=field("y"), help="""
     The y-coordinates of the spans.
@@ -1881,12 +1990,12 @@ class HSpan(Glyph, LineGlyph):
     The {prop} values for the spans.
     """)
 
-class VSpan(Glyph, LineGlyph):
+class VSpan(Glyph, LineGlyph, SupportsStrokeHitDilation):
     """ Vertical lines of infinite height. """
 
     __example__ = "examples/reference/models/VSpan.py"
 
-    _args = ("x")
+    _args = ("x",)
 
     x = NumberSpec(default=field("x"), help="""
     The x-coordinates of the spans.

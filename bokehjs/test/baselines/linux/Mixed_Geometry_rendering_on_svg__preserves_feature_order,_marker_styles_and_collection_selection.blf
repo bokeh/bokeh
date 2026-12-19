@@ -1,0 +1,7 @@
+Figure bbox=[0, 0, 400, 400]
+  Canvas bbox=[0, 0, 400, 400]
+  CartesianFrame bbox=[5, 5, 390, 390]
+  GlyphRenderer bbox=[44, 44, 312, 312]
+    Geometry bbox=[44, 44, 312, 312]
+  LinearAxis bbox=[5, 395, 390, 0]
+  LinearAxis bbox=[5, 5, 0, 390]

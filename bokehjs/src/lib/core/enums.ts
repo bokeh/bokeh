@@ -42,13 +42,19 @@ export type ButtonType = Infer<typeof ButtonType>
 export const CalendarPosition = Enum("auto", "above", "below")
 export type CalendarPosition = Infer<typeof CalendarPosition>
 
+export const CardinalDirection = Enum("east", "north", "west", "south")
+export type CardinalDirection = Infer<typeof CardinalDirection>
+
+export const CorrectionPolicy = Enum("auto", "always", "never")
+export type CorrectionPolicy = Infer<typeof CorrectionPolicy>
+
 export const Clock = Enum("12h", "24h")
 export type Clock = Infer<typeof Clock>
 
 export const CoordinateUnits = Enum("canvas", "screen", "data")
 export type CoordinateUnits = Infer<typeof CoordinateUnits>
 
-export const ColorScheme = Enum("auto", "light", "dark")
+export const ColorScheme = Enum("system", "light", "dark")
 export type ColorScheme = Infer<typeof ColorScheme>
 
 export const ContextWhich = Enum("start", "center", "end", "all")
@@ -74,6 +80,9 @@ export type FlowMode = Infer<typeof FlowMode>
 
 export const FontStyle = Enum("normal", "italic", "bold", "bold italic")
 export type FontStyle = Infer<typeof FontStyle>
+
+export const GeometryFamily = Enum("point", "line", "polygon")
+export type GeometryFamily = Infer<typeof GeometryFamily>
 
 export const HatchPatternType = Enum(
   "blank", "dot", "ring", "horizontal_line", "vertical_line", "cross", "horizontal_dash",
@@ -106,6 +115,9 @@ export type LegendClickPolicy = Infer<typeof LegendClickPolicy>
 
 export const LegendLocation = Anchor
 export type LegendLocation = Anchor
+
+export const LightDarkControl = Enum("switch", "toggle", "button_group", "dropdown")
+export type LightDarkControl = Infer<typeof LightDarkControl>
 
 export const LineCap = Enum("butt", "round", "square")
 export type LineCap = Infer<typeof LineCap>

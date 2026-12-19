@@ -1,6 +1,4 @@
 import {BaseColorBar, BaseColorBarView} from "./base_color_bar"
-import type {MultiLineView} from "../glyphs/multi_line"
-import type {MultiPolygonsView} from "../glyphs/multi_polygons"
 import type {Range} from "../ranges"
 import {Range1d} from "../ranges"
 import type {GlyphRendererView} from "../renderers/glyph_renderer"
@@ -11,6 +9,7 @@ import type * as p from "core/properties"
 import {assert} from "core/util/assert"
 import type {BBox} from "core/util/bbox"
 import type {Context2d} from "core/util/canvas"
+import {FillVector, HatchVector, LineVector} from "core/visuals"
 
 export class ContourColorBarView extends BaseColorBarView {
   declare model: ContourColorBar
@@ -51,39 +50,45 @@ export class ContourColorBarView extends BaseColorBarView {
     }
     const scaled_levels = scale.v_compute(levels)
 
-    const multi_polygons = this._fill_view.glyph as MultiPolygonsView
-    const nfill = multi_polygons.data_size
+    const polygons = this._fill_view.glyph
+    const nfill = polygons.data_size
     if (nfill > 0) {
+      assert("fill" in polygons.visuals && polygons.visuals.fill instanceof FillVector &&
+             "hatch" in polygons.visuals && polygons.visuals.hatch instanceof HatchVector, "Expected vector fill and hatch visuals")
       assert(levels.length == nfill+1, "Inconsistent number of filled contour levels")
       ctx.save()
       for (let i = 0; i < nfill; i++) {
         ctx.beginPath()
+        const level = scaled_levels[i]
+        const size = scaled_levels[i+1] - level
         if (vertical) {
-          ctx.rect(bbox.left, scaled_levels[i], bbox.width, scaled_levels[i+1] - scaled_levels[i])
+          ctx.rect(bbox.left, level, bbox.width, size)
         } else {
-          ctx.rect(scaled_levels[i], bbox.top, scaled_levels[i+1] - scaled_levels[i], bbox.height)
+          ctx.rect(level, bbox.top, size, bbox.height)
         }
-        multi_polygons.visuals.fill.apply(ctx, i)
-        multi_polygons.visuals.hatch.apply(ctx, i)
+        polygons.visuals.fill.apply(ctx, i)
+        polygons.visuals.hatch.apply(ctx, i)
       }
       ctx.restore()
     }
 
-    const multi_line = this._line_view.glyph as MultiLineView
-    const nline = multi_line.data_size
+    const lines = this._line_view.glyph
+    const nline = lines.data_size
     if (nline > 0) {
+      assert("line" in lines.visuals && lines.visuals.line instanceof LineVector, "Expected vector line visuals")
       assert(levels.length == nline, "Inconsistent number of line contour levels")
       ctx.save()
       for (let i = 0; i < nline; i++) {
         ctx.beginPath()
+        const level = scaled_levels[i]
         if (vertical) {
-          ctx.moveTo(bbox.left, scaled_levels[i])
-          ctx.lineTo(bbox.right, scaled_levels[i])
+          ctx.moveTo(bbox.left, level)
+          ctx.lineTo(bbox.right, level)
         } else {
-          ctx.moveTo(scaled_levels[i], bbox.bottom)
-          ctx.lineTo(scaled_levels[i], bbox.top)
+          ctx.moveTo(level, bbox.bottom)
+          ctx.lineTo(level, bbox.top)
         }
-        multi_line.visuals.line.set_vectorize(ctx, i)
+        lines.visuals.line.set_vectorize(ctx, i)
         ctx.stroke()
       }
       ctx.restore()
@@ -110,10 +115,10 @@ export class ContourColorBar extends BaseColorBar {
   static {
     this.prototype.default_view = ContourColorBarView
 
-    this.define<ContourColorBar.Props>(({List, Float, Ref}) => ({
+    this.define<ContourColorBar.Props>(({List, Number, Ref}) => ({
       fill_renderer: [ Ref(GlyphRenderer) ],
       line_renderer: [ Ref(GlyphRenderer) ],
-      levels:        [ List(Float), [] ],
+      levels:        [ List(Number), [] ],
     }))
   }
 }

@@ -10,7 +10,7 @@ import type * as visuals from "core/visuals"
 import * as mixins from "core/property_mixins"
 import type * as p from "core/properties"
 import type {HAlign, VAlign} from "core/enums"
-import {Align, Face, LabelOrientation, AxisLabelStandoffMode} from "core/enums"
+import {Align, CorrectionPolicy, Face, LabelOrientation, AxisLabelStandoffMode} from "core/enums"
 import type {Size} from "core/layout"
 import {Indices} from "core/types"
 import type {Orient, Normal, Dimension} from "core/layout/side_panel"
@@ -47,7 +47,38 @@ export const LabelOverrides =
   )
 export type LabelOverrides = Infer<typeof LabelOverrides>
 
-const {abs, cos, max, min, round, sin} = Math
+type LabelViews = Map<string | number, BaseTextView>
+
+export async function init_label_overrides(parent: GuideRendererView, views: LabelViews, overrides: LabelOverrides): Promise<void> {
+  for (const view of views.values()) {
+    view.remove()
+  }
+  views.clear()
+  for (const [label, label_text] of dict(overrides)) {
+    const _label_text = isString(label_text) ? parse_delimited_string(label_text) : label_text
+    views.set(label, await build_view(_label_text, {parent}))
+  }
+}
+
+export function apply_label_overrides(ticks: string[] | number[], labels: GraphicsBox[], views: LabelViews): void {
+  const visited = new Set()
+  for (let i = 0, n = ticks.length; i < n; i++) {
+    const override = views.get(ticks[i])
+    if (override != null) {
+      visited.add(override)
+      labels[i] = override.graphics()
+    }
+  }
+
+  // XXX: make sure unused overrides don't prevent document idle
+  for (const label_view of views.values()) {
+    if (!visited.has(label_view)) {
+      (label_view as any)._has_finished = true
+    }
+  }
+}
+
+const {abs, cos, max, min, round, PI, sin} = Math
 
 export type Extents = {
   tick: number
@@ -322,10 +353,7 @@ export abstract class AxisView extends GuideRendererView {
   }
 
   protected async _init_major_labels(): Promise<void> {
-    for (const [label, label_text] of dict(this.model.major_label_overrides)) {
-      const _label_text = isString(label_text) ? parse_delimited_string(label_text) : label_text
-      this._major_label_views.set(label, await build_view(_label_text, {parent: this}))
-    }
+    await init_label_overrides(this, this._major_label_views, this.model.major_label_overrides)
   }
 
   protected _build_formatter_text_view(text: BaseText): Promise<BaseTextView> {
@@ -453,10 +481,6 @@ export abstract class AxisView extends GuideRendererView {
     })
 
     this.on_change(major_label_overrides, async () => {
-      for (const label_view of this._major_label_views.values()) {
-        label_view.remove()
-      }
-      this._major_label_views.clear()
       await this._init_major_labels()
     })
 
@@ -597,12 +621,13 @@ export abstract class AxisView extends GuideRendererView {
   }
 
   protected _draw_major_labels(ctx: Context2d, extents: Extents, tick_coords: TickCoords): void {
-    const coords   = tick_coords.major
-    const labels   = this.compute_labels(coords[this.dimension])
-    const orient   = this.model.major_label_orientation
-    const standoff = extents.tick + this.model.major_label_standoff
+    const coords            = tick_coords.major
+    const labels            = this.compute_labels(coords[this.dimension])
+    const orient            = this.model.major_label_orientation
+    const standoff          = extents.tick + this.model.major_label_standoff
+    const correction_policy = this.model.axis_label_correction_policy
 
-    this._draw_oriented_labels(ctx, labels, coords, orient, standoff, this.major_label_style)
+    this._draw_oriented_labels(ctx, labels, coords, orient, standoff, this.major_label_style, correction_policy)
   }
 
   /**
@@ -777,12 +802,14 @@ export abstract class AxisView extends GuideRendererView {
     const [nxout, nyout] = [nx * tout, ny * tout]
 
     const ticks: TickGeometry = {positions: [], coords: []}
-    for (let i = 0; i < sxs.length; i++) {
-      const sx0 = round(sxs[i] + nxout)
-      const sy0 = round(sys[i] + nyout)
-      const sx1 = round(sxs[i] + nxin)
-      const sy1 = round(sys[i] + nyin)
-      ticks.positions.push(this.dimension == 0 ? sxs[i] : sys[i])
+    for (let i = 0, n = sxs.length; i < n; i++) {
+      const sx = sxs[i]
+      const sy = sys[i]
+      const sx0 = round(sx + nxout)
+      const sy0 = round(sy + nyout)
+      const sx1 = round(sx + nxin)
+      const sy1 = round(sy + nyin)
+      ticks.positions.push(this.dimension == 0 ? sx : sy)
       ticks.coords.push([sx0, sy0, sx1, sy1])
     }
 
@@ -800,7 +827,7 @@ export abstract class AxisView extends GuideRendererView {
       }
       line.set_value(ctx)
       ctx.beginPath()
-      for (let i = 0; i < ticks.coords.length; i++) {
+      for (let i = 0, n = ticks.coords.length; i < n; i++) {
         if (hovered[i] == which) {
           const [sx0, sy0, sx1, sy1] = ticks.coords[i]
           ctx.moveTo(sx0, sy0)
@@ -819,6 +846,7 @@ export abstract class AxisView extends GuideRendererView {
   protected _draw_oriented_labels(
       ctx: Context2d, labels: GraphicsBoxes, coords: Coords,
       orient: Orient | number, standoff: number, style: LabelStyle,
+      correction_policy: CorrectionPolicy = "auto",
   ): void {
     if (enabled_texts(style).length == 0 || labels.length == 0) {
       return
@@ -838,7 +866,7 @@ export abstract class AxisView extends GuideRendererView {
     labels.angle = angle
     labels.base_font_size = this.plot_view.base_font_size
 
-    for (let i = 0; i < labels.length; i++) {
+    for (let i = 0, n_i = labels.length; i < n_i; i++) {
       const label = labels.items[i]
       label.position = {
         sx: sxs[i] + nxd,
@@ -906,10 +934,12 @@ export abstract class AxisView extends GuideRendererView {
       const i = ids[0]
       const j = ids[ids.length - 1]
 
-      if (this.dimension == 0) {
+      const active_correction = (correction_policy == "always") || (correction_policy == "auto" && angle % (PI / 2) == 0)
+
+      if (this.dimension == 0 && active_correction) {
         correct_x(i)
         correct_x(j)
-      } else {
+      } else if (this.dimension == 1 && active_correction) {
         correct_y(i)
         correct_y(j)
       }
@@ -1032,7 +1062,7 @@ export abstract class AxisView extends GuideRendererView {
     const threshold = line_threshold(visuals.line_width.get_value())
     const pt = {x: sx, y: sy}
     const hit = []
-    for (let i = 0; i < ticks.positions.length; i++) {
+    for (let i = 0, n = ticks.positions.length; i < n; i++) {
       const [sx0, sy0, sx1, sy1] = ticks.coords[i]
       if (dist_to_segment(pt, {x: sx0, y: sy0}, {x: sx1, y: sy1}) <= threshold) {
         hit.push(ticks.positions[i])
@@ -1109,23 +1139,7 @@ export abstract class AxisView extends GuideRendererView {
         this._formatter_text_views.delete(text)
       }
     }
-    const {_major_label_views} = this
-
-    const visited = new Set()
-    for (let i = 0; i < ticks.length; i++) {
-      const override = _major_label_views.get(ticks[i])
-      if (override != null) {
-        visited.add(override)
-        labels[i] = override.graphics()
-      }
-    }
-
-    // XXX: make sure unused overrides don't prevent document idle
-    for (const label_view of this._major_label_views.values()) {
-      if (!visited.has(label_view)) {
-        (label_view as any)._has_finished = true
-      }
-    }
+    apply_label_overrides(ticks, labels, this._major_label_views)
 
     return new GraphicsBoxes(labels)
   }
@@ -1237,19 +1251,21 @@ export abstract class AxisView extends GuideRendererView {
 
     const [range_min, range_max] = [range.min, range.max]
 
-    for (let ii = 0; ii < majors.length; ii++) {
-      if (majors[ii] < range_min || majors[ii] > range_max) {
+    for (let ii = 0, n = majors.length; ii < n; ii++) {
+      const major = majors[ii]
+      if (major < range_min || major > range_max) {
         continue
       }
-      coords[i].push(majors[ii])
+      coords[i].push(major)
       coords[j].push(this.loc)
     }
 
-    for (let ii = 0; ii < minors.length; ii++) {
-      if (minors[ii] < range_min || minors[ii] > range_max) {
+    for (let ii = 0, n = minors.length; ii < n; ii++) {
+      const minor = minors[ii]
+      if (minor < range_min || minor > range_max) {
         continue
       }
-      minor_coords[i].push(minors[ii])
+      minor_coords[i].push(minor)
       minor_coords[j].push(this.loc)
     }
 
@@ -1342,6 +1358,7 @@ export namespace Axis {
     axis_label_standoff_mode: p.Property<AxisLabelStandoffMode>
     axis_label_orientation: p.Property<LabelOrientation | number>
     axis_label_align: p.Property<Align>
+    axis_label_correction_policy: p.Property<CorrectionPolicy | "auto">
     major_label_standoff: p.Property<number>
     major_label_orientation: p.Property<LabelOrientation | number>
     major_label_overrides: p.Property<LabelOverrides>
@@ -1451,7 +1468,7 @@ export abstract class Axis extends GuideRenderer {
       ["hover_background_",             mixins.Hatch],
     ])
 
-    this.define<Axis.Props>(({Any, Int, Float, Str, Ref, Tuple, Or, Nullable, Auto, Enum}) => ({
+    this.define<Axis.Props>(({Any, Auto, Enum, Int, Nullable, Number, Or, Ref, Str, Tuple}) => ({
       dimension:                [ Or(Enum(0, 1), Auto), "auto" ],
       face:                     [ Or(Face, Auto), "auto" ],
       bounds:                   [ Or(Tuple(Float, Float), Auto), "auto" ],
@@ -1460,10 +1477,11 @@ export abstract class Axis extends GuideRenderer {
       axis_label:               [ Nullable(Or(Str, Ref(BaseText))), null],
       axis_label_standoff:      [ Int, 5 ],
       axis_label_standoff_mode: [ AxisLabelStandoffMode, "tick_labels"],
-      axis_label_orientation:   [ Or(LabelOrientation, Float), "parallel" ],
+      axis_label_orientation:   [ Or(LabelOrientation, Number), "parallel" ],
       axis_label_align:         [ Align, "center" ],
+      axis_label_correction_policy: [ Or(CorrectionPolicy, Auto), "auto"],
       major_label_standoff:     [ Int, 5 ],
-      major_label_orientation:  [ Or(LabelOrientation, Float), "horizontal" ],
+      major_label_orientation:  [ Or(LabelOrientation, Number), "horizontal" ],
       major_label_overrides:    [ LabelOverrides, new Map() ],
       major_label_policy:       [ Ref(LabelingPolicy), () => AllLabels.create() ],
       major_tick_in:            [ Float, 2 ],

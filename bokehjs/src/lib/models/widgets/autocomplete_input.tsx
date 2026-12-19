@@ -273,7 +273,7 @@ export class AutocompleteInput extends TextInput {
   static {
     this.prototype.default_view = AutocompleteInputView
 
-    this.define<AutocompleteInput.Props>(({Bool, Int, Str, List, NonNegative, Positive, Nullable}) => ({
+    this.define<AutocompleteInput.Props>(({Bool, Int, List, NonNegative, Nullable, Positive, Str}) => ({
       completions:    [ List(Str), [] ],
       min_characters: [ NonNegative(Int), 2 ],
       max_completions: [ Nullable(Positive(Int)), null ],

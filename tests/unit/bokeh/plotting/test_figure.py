@@ -52,6 +52,25 @@ from bokeh.plotting import _figure as bpf # isort:skip
 
 class Test_figure:
 
+    @pytest.mark.parametrize("fill_color", [None, "red"])
+    def test_hexbin_empty_input(self, fill_color) -> None:
+        plot = bpf.figure()
+        renderer, bins = plot.hexbin(np.array([]), np.array([]), size=0.5, fill_color=fill_color)
+
+        assert renderer in plot.renderers
+        assert renderer.glyph.fill_color == fill_color
+        assert set(renderer.data_source.data) == {"q", "r", "c"}
+        assert all(column.size == 0 for column in renderer.data_source.data.values())
+        assert bins.q.size == bins.r.size == bins.counts.size == 0
+
+    def test_hexbin_single_bin_color_mapping(self) -> None:
+        renderer, _ = bpf.figure().hexbin(np.zeros(2), np.zeros(2), size=0.5)
+        fill_color = renderer.glyph.fill_color
+
+        assert fill_color.field == "c"
+        assert fill_color.transform.low == 0
+        assert fill_color.transform.high == 2
+
     def test_quiver_arrays(self) -> None:
         plot = bpf.figure()
         renderer = plot.quiver([1, 2], [3, 4], [-2, 0], [0, 3], scale=0.5, line_width=2)
@@ -375,6 +394,26 @@ class Test_figure:
         assert m is not None
         assert set(m.groups()) == {"fill_color", "hatch_color", "line_color"}
 
+    def test_prefixed_visual_literals_use_implicit_source(self) -> None:
+        p = bpf.figure()
+        renderer = p.scatter(x=[1, 2], y=[3, 4], hover_fill_color=["red", "blue"],
+                             selection_color=["green", "yellow"])
+
+        source = renderer.data_source
+        assert isinstance(source, ColumnDataSource)
+        assert source.data["hover_fill_color"] == ["red", "blue"]
+        assert source.data["selection_fill_color"] == ["green", "yellow"]
+        assert renderer.hover_glyph.fill_color == "hover_fill_color"
+        assert renderer.selection_glyph.fill_color == "selection_fill_color"
+
+    def test_prefixed_visual_literals_reject_supplied_source(self) -> None:
+        source = ColumnDataSource(dict(x=[1, 2], y=[3, 4]))
+        data = source.data
+        with pytest.raises(RuntimeError, match=r"hover_fill_color.*source"):
+            bpf.figure().scatter(x="x", y="y", source=source, hover_fill_color=["red", "blue"])
+        assert source.data is data
+        assert set(source.data) == {"x", "y"}
+
     def test_context_menu(self) -> None:
         plot = bpf.figure()
         assert plot.context_menu == "auto"
@@ -394,6 +433,10 @@ class Test_figure:
 NONCIRCLE_MARKERS = sorted(set(MarkerType) - {"circle"})
 
 class TestMarkers:
+    def test_markers_lists_shortcuts(self, capsys: pytest.CaptureFixture[str]) -> None:
+        bpf.markers()
+        assert "'o': circle" in capsys.readouterr().out
+
     @pytest.mark.parametrize('marker', NONCIRCLE_MARKERS)
     def test_mixed_inputs(self, marker) -> None:
         p = bpf.figure()
@@ -460,6 +503,11 @@ class TestMarkers:
 
 
 class Test_scatter:
+    def test_marker_shortcut(self) -> None:
+        plot = bpf.figure()
+        renderer = plot.scatter([1], [2], marker="o+")
+        assert renderer.glyph.marker == "circle_cross"
+
     @pytest.mark.parametrize('marker', NONCIRCLE_MARKERS)
     def test_marker_value(self, marker) -> None:
         p = bpf.figure()

@@ -1,4 +1,5 @@
 import sinon from "sinon"
+import {check_secondary_range_masking} from "./_ranges"
 
 import {expect, expect_condition, expect_not_null} from "#framework/assertions"
 import {display, fig, row, column, grid} from "#framework/layouts"
@@ -36,6 +37,8 @@ import {
   Dialog,
   Legend, LegendItem, ScaleBar, SizeBar,
   XYPlot,
+  LogAxis,
+  LogScale,
 } from "@bokehjs/models"
 
 import {
@@ -53,7 +56,7 @@ import type {Factor} from "@bokehjs/models/ranges/factor_range"
 import type {GlyphRendererWithSource} from "@bokehjs/models/renderers/glyph_renderer"
 
 import type {Color, Arrayable} from "@bokehjs/core/types"
-import type {LineDash, Location, OutputBackend} from "@bokehjs/core/enums"
+import type {CorrectionPolicy, LineDash, Location, OutputBackend} from "@bokehjs/core/enums"
 import {Anchor, MarkerType} from "@bokehjs/core/enums"
 import {subsets, tail} from "@bokehjs/core/util/iterator"
 import {isArray, isPlainObject} from "@bokehjs/core/util/types"
@@ -85,7 +88,7 @@ import {np} from "@bokehjs/api/linalg"
 import {open_picker} from "./widgets"
 import {Model} from "@bokehjs/model"
 
-const {abs, cos, PI, round, sin, trunc} = Math
+const {abs, cos, PI, round, sin, sqrt, trunc} = Math
 
 function svg_data_url(svg: string): string {
   return `data:image/svg+xml;utf-8,${svg}`
@@ -370,10 +373,12 @@ describe("Bug", () => {
 
   describe("in issue #10219", () => {
     it("disallows correct placement of Rect glyph with partial categorical ranges", async () => {
-      const source = ColumnDataSource.create({data: {
-        x: ["A", "A", "A", "B", "B", "B", "C", "C", "C"],
-        y: ["A", "B", "C", "A", "B", "C", "A", "B", "C"],
-      }})
+      const source = ColumnDataSource.create({
+        data: {
+          x: ["A", "A", "A", "B", "B", "B", "C", "C", "C"],
+          y: ["A", "B", "C", "A", "B", "C", "A", "B", "C"],
+        },
+      })
 
       const p = fig([300, 300], {x_range: ["B", "C"], y_range: ["C", "B"]})
 
@@ -569,11 +574,13 @@ describe("Bug", () => {
       const labels1 = LabelSet.create({x: {value: "X3"}, y: {value: "Y1"}, text: {value: "L1"}, text_color: "green"})
       p.add_layout(labels1)
 
-      const source = ColumnDataSource.create({data: {
-        x: ["X1", "X2", "X3"],
-        y: ["Y1", "Y2", "Y3"],
-        text: ["L20", "L21", "L22"],
-      }})
+      const source = ColumnDataSource.create({
+        data: {
+          x: ["X1", "X2", "X3"],
+          y: ["Y1", "Y2", "Y3"],
+          text: ["L20", "L21", "L22"],
+        },
+      })
       const labels2 = LabelSet.create({x: {field: "x"}, y: {field: "y"}, text: {field: "text"}, source, text_color: "blue"})
       p.add_layout(labels2)
 
@@ -595,12 +602,14 @@ describe("Bug", () => {
         line_color: "green",
       })
 
-      const source = ColumnDataSource.create({data: {
-        x_start: ["X2", "X2", "X2", "X2"],
-        y_start: ["Y2", "Y2", "Y2", "Y2"],
-        x_end: ["X3", "X2", "X1", "X2"],
-        y_end: ["Y2", "Y3", "Y2", "Y1"],
-      }})
+      const source = ColumnDataSource.create({
+        data: {
+          x_start: ["X2", "X2", "X2", "X2"],
+          y_start: ["Y2", "Y2", "Y2", "Y2"],
+          x_end: ["X3", "X2", "X1", "X2"],
+          y_end: ["Y2", "Y3", "Y2", "Y1"],
+        },
+      })
       p.arrow({
         x_start: {field: "x_start"},
         y_start: {field: "y_start"},
@@ -618,9 +627,11 @@ describe("Bug", () => {
     it("prevents correct rendering of overlapping arrows", async () => {
       const p = fig([200, 100], {x_range: [0, 3], y_range: [0, 2]})
 
-      const source = ColumnDataSource.create({data: {
-        x_end: [1, 2, 3],
-      }})
+      const source = ColumnDataSource.create({
+        data: {
+          x_end: [1, 2, 3],
+        },
+      })
       const head = OpenHead.create({size: 30, line_width: 3})
       p.arrow({
         end: head,
@@ -752,11 +763,13 @@ describe("Bug", () => {
       const N = 10
       const columns = ["Apple", "Pear", "Banana"]
 
-      const source = ColumnDataSource.create({data: {
-        Apple: random.floats(N),
-        Pear: random.floats(N),
-        Banana: random.floats(N),
-      }})
+      const source = ColumnDataSource.create({
+        data: {
+          Apple: random.floats(N),
+          Pear: random.floats(N),
+          Banana: random.floats(N),
+        },
+      })
 
       const choices = MultiChoice.create({options: columns})
       const button = Button.create({label: "A button"})
@@ -840,9 +853,11 @@ describe("Bug", () => {
   describe("in issue #10488", () => {
     it("disallows correct placement of Rect glyph with datetime values", async () => {
       const t0 = 1600755745624.793
-      const source = ColumnDataSource.create({data: {
-        x: linspace(t0, t0 + 2*3600*1000, 50),
-      }})
+      const source = ColumnDataSource.create({
+        data: {
+          x: linspace(t0, t0 + 2*3600*1000, 50),
+        },
+      })
       const p = fig([800, 300])
       p.rect({x: {field: "x"}, y: 0, width: 100000, height: 1, line_color: "red", fill_alpha: 0.5, line_alpha: 0.5, source})
       await display(p)
@@ -894,10 +909,12 @@ describe("Bug", () => {
 
   describe("in issue #10589", () => {
     it("prevents correctly filtering out indices when using MultiLine glyph", async () => {
-      const source = ColumnDataSource.create({data: {
-        xs: [[0, 0], [1, 1], [2, 2]],
-        ys: [[0, 1], [0, 1], [0, 1]],
-      }})
+      const source = ColumnDataSource.create({
+        data: {
+          xs: [[0, 0], [1, 1], [2, 2]],
+          ys: [[0, 1], [0, 1], [0, 1]],
+        },
+      })
       const filter = IndexFilter.create({indices: [0, 2]})
       const view = IndexedSubset.create({filter})
 
@@ -1917,11 +1934,13 @@ describe("Bug", () => {
         y_range: Range1d.create({start: -1, end: 2}),
       })
 
-      const source = ColumnDataSource.create({data: {
-        a: [0, 0, 1, 1],
-        b: [0, 1, 0, 1],
-        c: [6, 7, 8, 9],
-      }})
+      const source = ColumnDataSource.create({
+        data: {
+          a: [0, 0, 1, 1],
+          b: [0, 1, 0, 1],
+          c: [6, 7, 8, 9],
+        },
+      })
 
       const labels = LabelSet.create({
         x: {field: "a"},
@@ -4060,40 +4079,16 @@ describe("Bug", () => {
   })
 
   describe("in issue #14013", () => {
-    async function test(fn: (p: Figure) => GlyphRenderer) {
-      const p = fig([300, 150])
-
-      p.x_range = Range1d.create({start: 0, end: 1000})
-      p.y_range = Range1d.create({start: -1000, end: 1000})
-
-      // Set the second Y axis range to be offset from the primary Y axis range
-      p.extra_y_ranges = {
-        y_range2: Range1d.create({start: 250, end: -750}),
-      }
-
-      p.add_layout(LinearAxis.create({y_range_name: "y_range2"}), "left")
-
-      const gr = fn(p)
-      gr.y_range_name = "y_range2"
-
-      const {view} = await display(p)
-
-      const [sx0, sx1] = view.frame.x_scale.r_compute(500, 500)
-      const [sy0, sy1] = view.frame.y_scale.r_compute(-500, 550)
-
-      await actions(view, {units: "screen"}).pan(xy(sx0, sy0), xy(sx1, sy1))
-    }
-
     const coords = [[100, 0], [900, 0], [900, -500], [100, -500]]
     const xs = coords.map(([x, _]) => x)
     const ys = coords.map(([_, y]) => y)
 
     it("doesn't allow to respect secondary ranges when masking data in Patches glyph", async () => {
-      await test((p) => p.patches([xs], [ys]))
+      await check_secondary_range_masking((p) => p.patches([xs], [ys]))
     })
 
     it("doesn't allow to respect secondary ranges when masking data in MultiPolygons glyph", async () => {
-      await test((p) => p.multi_polygons([[[xs]]], [[[ys]]]))
+      await check_secondary_range_masking((p) => p.multi_polygons([[[xs]]], [[[ys]]]))
     })
   })
 
@@ -4624,16 +4619,20 @@ describe("Bug", () => {
 
   describe("in issue #14536", () => {
     it("doesn't allow a responsive overflowing child layout to fit into the parent flex container", async () => {
-      const html = Pane.create({elements: [
-        HTML.create({html: `
+      const html = Pane.create({
+        elements: [
+          HTML.create({
+            html: `
           <div style="display: flex; flex-direction: row; width: 300px; height: 50px; background-color: pink;">
             <div style="height: 25px; background-color: red; ">Aaaaaaaaaaaaaa</div>
             <div style="height: 25px; background-color: green; ">Baaaaaaaaaaaaa</div>
             <div style="height: 25px; background-color: blue; ">Caaaaaaaaaaaaa</div>
             <div style="height: 25px; background-color: yellow; flex: 1; min-width: 0">Daaaaaaaaaaaaa</div>
           </div>
-        `}),
-      ]})
+        `,
+          }),
+        ],
+      })
 
       const text = (content: string) => HTML.create({html: content, style: {display: "inline"}})
 
@@ -5010,10 +5009,12 @@ describe("Bug", () => {
 
   describe("in issue #13244", () => {
     it("doesn't render DataTable when an IndexedSubset with BooleanFilter is shared with a plot that renders first", async () => {
-      const source = ColumnDataSource.create({data: {
-        x: [1, 2, 3, 4, 5],
-        y: [10, 11, 12, 13, 14],
-      }})
+      const source = ColumnDataSource.create({
+        data: {
+          x: [1, 2, 3, 4, 5],
+          y: [10, 11, 12, 13, 14],
+        },
+      })
 
       const view = IndexedSubset.create({filter: BooleanFilter.create({booleans: [true, true, false, true, false]})})
 
@@ -5349,7 +5350,7 @@ describe("Bug", () => {
       const table = DataTable.create({source, columns, index_position: null, width: 320, height: 180})
       const {view} = await display(table, [350, 200])
       const values = source.get_array<number>("value")
-      for (let i = 0; i < values.length; i++) {
+      for (let i = 0, n = values.length; i < n; i++) {
         values[i] = values[i] + 1
       }
       source.change.emit()
@@ -5824,6 +5825,194 @@ describe("Bug", () => {
         stylesheets: [":host { width: 200px; height: 200px; }"],
       })
       await display(pane, [250, 250])
+    })
+  })
+
+  describe("in issue #12069", () => {
+    it("long axis labels can be misaligned", async () => {
+      const fruits = ["Strawberries with a multi\nline label", "Oranges", "Apples"]
+      const counts = [500, 600, 100]
+
+      function plot(axis_label_correction_policy: CorrectionPolicy) {
+        const title = `axis_label_correction_policy=${axis_label_correction_policy}`
+        const p = fig([300, 300], {toolbar_location: null, x_range: fruits, title})
+        p.vbar({x: fruits, top: counts, width: 0.9})
+        p.xaxis.major_label_orientation = 3.1415 / 4
+        p.xaxis.axis_label_correction_policy = axis_label_correction_policy
+        return p
+      }
+
+      const p1 = plot("never")
+      const p2 = plot("always")
+      await display(gridplot([[p1, p2]], {toolbar_location: "above"}))
+    })
+  })
+
+  describe("in issue #11291", () => {
+    function plot(title: string, axis_type: "linear" | "log", [x0, x1]: [number, number], [y0, y1]: [number, number]) {
+      const p = fig([300, 400], {
+        title,
+        x_range: Range1d.create({start: x0, end: x1}),
+        y_range: Range1d.create({start: y0, end: y1}),
+        x_axis_type: axis_type,
+        y_axis_type: axis_type,
+        tools: "wheel_zoom",
+        active_scroll: "wheel_zoom",
+      })
+      p.xaxis.major_label_orientation = "vertical"
+      // a point in the middle of the plot, so that there's always something to see
+      const mid = (a: number, b: number) => axis_type == "log" ? a*sqrt(b/a) : (a + b)/2
+      p.scatter({x: [mid(x0, x1)], y: [mid(y0, y1)], size: 20})
+      return p
+    }
+
+    function ranges({x_range, y_range}: Figure): number[] {
+      const {start: x0, end: x1} = x_range as Range1d
+      const {start: y0, end: y1} = y_range as Range1d
+      return [x0, x1, y0, y1]
+    }
+
+    async function scroll(pv: FigureView, direction: "in" | "out", count: number) {
+      const ac = actions(pv, {units: "screen"})
+      // one event per step: the tool limits how far a single event can zoom
+      for (let i = 0; i < count; i++) {
+        const {x_center, y_center} = pv.frame.bbox
+        const center = xy(x_center, y_center)
+        await (direction == "in" ? ac.scroll_up(center) : ac.scroll_down(center))
+        await pv.ready
+      }
+    }
+
+    async function test_zoom_in(axis_type: "linear" | "log", x: [number, number], y: [number, number]) {
+      const p0 = plot("initial", axis_type, x, y)
+      const p1 = plot("max zoomed in", axis_type, x, y)
+      const p2 = plot("zoomed back out", axis_type, x, y)
+      const {view} = await display(row([p0, p1, p2]))
+
+      await scroll(view.owner.get_one(p1), "in", 40)
+      const at_limit = ranges(p1)
+      await scroll(view.owner.get_one(p1), "in", 5)
+      expect(ranges(p1)).to.be.equal(at_limit)
+      expect(at_limit.every(isFinite)).to.be.true
+      expect(at_limit[0] < at_limit[1] && at_limit[2] < at_limit[3]).to.be.true
+
+      await scroll(view.owner.get_one(p2), "in", 40)
+      await scroll(view.owner.get_one(p2), "out", 5)
+      const [x0, x1, y0, y1] = ranges(p2)
+      expect(x1 - x0 > 2*(at_limit[1] - at_limit[0])).to.be.true
+      expect(y1 - y0 > 2*(at_limit[3] - at_limit[2])).to.be.true
+    }
+
+    it("should stop zooming in on linear axes and allow zooming out", async () => {
+      await test_zoom_in("linear", [1.7e12, 1.7e12 + 20], [1, 1 + 1e-11])
+    })
+
+    it("should stop zooming in on log axes and allow zooming out", async () => {
+      await test_zoom_in("log", [1e10, 1e10*(1 + 1e-10)], [1, 1 + 1e-11])
+    })
+
+    it("should stop zooming out on log axes before values overflow", async () => {
+      // end/start must stay below ~1.8e308, otherwise the log scale itself overflows
+      const x: [number, number] = [1e-100, 1e100]
+      const p0 = plot("initial", "log", x, x)
+      const p1 = plot("max zoomed out", "log", x, x)
+      const p2 = plot("zoomed back in", "log", x, x)
+      const {view} = await display(row([p0, p1, p2]))
+
+      await scroll(view.owner.get_one(p1), "out", 30)
+      const at_limit = ranges(p1)
+      await scroll(view.owner.get_one(p1), "out", 5)
+      expect(ranges(p1)).to.be.equal(at_limit)
+
+      const [x0, x1, y0, y1] = at_limit
+      expect([x0, x1, y0, y1, x1/x0, y1/y0].every((v) => isFinite(v) && v > 0)).to.be.true
+      expect(x1/x0 > 1e200).to.be.true // it did zoom out before stopping
+
+      await scroll(view.owner.get_one(p2), "out", 30)
+      await scroll(view.owner.get_one(p2), "in", 5)
+      const [u0, u1] = ranges(p2)
+      expect(u1/u0 < x1/x0).to.be.true
+    })
+
+    it("should apply min_interval before rejecting a zoom past precision limits", async () => {
+      const x: [number, number] = [1e12, 1e12 + 1]
+      const p0 = plot("initial", "linear", x, [1, 2])
+      const p1 = plot("one big zoom step", "linear", x, [1, 2])
+      for (const p of [p0, p1]) {
+        (p.x_range as Range1d).min_interval = 0.5
+        // a single step proposes a span below the precision limit
+        ;(p.toolbar.tools[0] as WheelZoomTool).speed = 1
+      }
+      const {view} = await display(row([p0, p1]))
+
+      await scroll(view.owner.get_one(p1), "in", 1)
+      const [x0, x1] = ranges(p1)
+      expect(x1 - x0).to.be.similar(0.5, 1e-3)
+    })
+
+    it("should stop zooming in before linear scale coefficients overflow", async () => {
+      const x: [number, number] = [-1e-305, 1e-305]
+      const p0 = plot("initial", "linear", x, [0, 2])
+      const p1 = plot("max zoomed in", "linear", x, [0, 2])
+      const p2 = plot("zoomed back out", "linear", x, [0, 2])
+      const {view} = await display(row([p0, p1, p2]))
+
+      await scroll(view.owner.get_one(p1), "in", 30)
+      const at_limit = ranges(p1)
+      await scroll(view.owner.get_one(p1), "in", 5)
+      expect(ranges(p1)).to.be.equal(at_limit)
+
+      const [x0, x1] = at_limit
+      const {width} = view.owner.get_one(p1).frame.bbox
+      expect(isFinite(width/(x1 - x0))).to.be.true
+
+      await scroll(view.owner.get_one(p2), "in", 30)
+      await scroll(view.owner.get_one(p2), "out", 5)
+      const [u0, u1] = ranges(p2)
+      expect(u1 - u0 > 2*(x1 - x0)).to.be.true
+    })
+
+    it("should respect limits of log scales of sub-coordinates", async () => {
+      function subplot(title: string) {
+        const x_source = Range1d.create({start: 1e-100, end: 1e100})
+        const p = fig([300, 400], {title, x_range: [0, 1], y_range: [0, 2], tools: ""})
+        const renderer = p.subplot({
+          x_source, x_scale: LogScale.create(), x_target: Range1d.create({start: 0, end: 1}),
+          y_source: Range1d.create({start: 0, end: 2}), y_target: Range1d.create({start: 0, end: 2}),
+        }).scatter({x: [1], y: [1], size: 20})
+        const tool = WheelZoomTool.create({dimensions: "width", level: 1, renderers: [renderer]})
+        p.add_tools(tool)
+        p.toolbar.active_scroll = tool
+        // show the axis of the sub-coordinates instead of the frame's
+        p.xaxis.visible = false
+        const axis = LogAxis.create({coordinates: renderer.coordinates, major_label_orientation: "vertical"})
+        p.add_layout(axis, "below")
+        return {p, x_source}
+      }
+
+      const s0 = subplot("initial")
+      const s1 = subplot("max zoomed out")
+      const s2 = subplot("zoomed back in")
+      const {view} = await display(row([s0.p, s1.p, s2.p]))
+
+      await scroll(view.owner.get_one(s1.p), "out", 30)
+      const {start, end} = s1.x_source
+      await scroll(view.owner.get_one(s1.p), "out", 5)
+      expect([s1.x_source.start, s1.x_source.end]).to.be.equal([start, end])
+      expect(isFinite(end/start)).to.be.true
+      expect(end/start > 1e200).to.be.true // it did zoom out before stopping
+
+      await scroll(view.owner.get_one(s2.p), "out", 30)
+      await scroll(view.owner.get_one(s2.p), "in", 5)
+      expect(s2.x_source.end/s2.x_source.start < end/start).to.be.true
+    })
+
+    it.no_image("should not allow the categorical scale coefficient to overflow", async () => {
+      const plot = fig([600, 300], {x_range: ["a", "b", "c"]})
+      const {view} = await display(plot)
+      view.update_range({xrs: new Map([[plot.x_range, {start: 0, end: 1e-307}]]), yrs: new Map()})
+      await view.ready
+      expect(plot.x_range.end).to.be.equal(3)
     })
   })
 })

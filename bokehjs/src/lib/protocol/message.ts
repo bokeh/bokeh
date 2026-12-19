@@ -2,6 +2,7 @@ import type {ID} from "../core/types"
 import {Buffer} from "../core/serialization/buffer"
 import {unique_id} from "../core/util/string"
 import {isPlainObject, isString, isArrayOf} from "../core/util/types"
+import {sorted} from "../core/util/array"
 
 export type Socket = {
   send(data: unknown): void
@@ -51,7 +52,7 @@ export class Message<T> {
 
   static decode<T>(envelope_json: string): Envelope<T> {
     const envelope: unknown = JSON.parse(envelope_json)
-    if (!isPlainObject(envelope) || Object.keys(envelope).sort().join() != "buffers,content,header") {
+    if (!isPlainObject(envelope) || sorted(Object.keys(envelope)).join() != "buffers,content,header") {
       throw new Error("Message envelope must contain header, content, and buffers")
     }
 

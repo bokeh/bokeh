@@ -37,9 +37,11 @@ ALL = (
     'BuiltinFormatter',
     'ButtonType',
     'CalendarPosition',
+    'CardinalDirection',
     'ColorScheme',
     'ContextWhich',
     'CoordinateUnits',
+    'CorrectionPolicy',
     'DashPattern',
     'DateFormat',
     'DatetimeUnits',
@@ -48,6 +50,7 @@ ALL = (
     'Direction',
     'FlowMode',
     'FontStyle',
+    'GeometryFamily',
     'HAlign',
     'HatchPattern',
     'HatchPatternAbbreviation',
@@ -62,6 +65,7 @@ ALL = (
     'LatLon',
     'LegendClickPolicy',
     'LegendLocation',
+    'LightDarkControl',
     'LineCap',
     'LineDash',
     'LineJoin',
@@ -183,8 +187,14 @@ class Test_bce:
     def test_CalendarPosition(self) -> None:
         assert tuple(bce.CalendarPosition) == ("auto", "above", "below")
 
+    def test_ColorScheme(self) -> None:
+        assert tuple(bce.ColorScheme) == ("system", "light", "dark")
+
     def test_ContextWhich(self) -> None:
         assert tuple(bce.ContextWhich) == ("start", "center", "end", "all")
+
+    def test_CorrectionPolicy(self) -> None:
+        assert tuple(bce.CorrectionPolicy) == ("auto", "always", "never")
 
     def test_DashPattern(self) -> None:
         assert tuple(bce.DashPattern) ==("solid", "dashed", "dotted", "dotdash", "dashdot")
@@ -206,11 +216,17 @@ class Test_bce:
     def test_Direction(self) -> None:
         assert tuple(bce.Direction) == ("clock", "anticlock")
 
+    def test_CardinalDirection(self) -> None:
+        assert tuple(bce.CardinalDirection) == ("east", "north", "west", "south")
+
     def test_FontStyle(self) -> None:
         assert tuple(bce.FontStyle) == ('normal', 'italic', 'bold', 'bold italic')
 
     def test_BuiltinFormatter(self) -> None:
         assert tuple(bce.BuiltinFormatter) == ("raw", "basic", "numeral", "printf", "datetime")
+
+    def test_GeometryFamily(self) -> None:
+        assert tuple(bce.GeometryFamily) == ("point", "line", "polygon")
 
     def test_HatchPattern(self) -> None:
         assert tuple(bce.HatchPattern) == (
@@ -262,6 +278,9 @@ class Test_bce:
             "bottom_left", "bottom_center", "bottom_right",
             "top", "left", "center", "right", "bottom",
         )
+
+    def test_LightDarkControl(self) -> None:
+        assert tuple(bce.LightDarkControl) == ("switch", "toggle", "button_group", "dropdown")
 
     def test_LineCap(self) -> None:
         assert tuple(bce.LineCap) == ("butt", "round", "square")

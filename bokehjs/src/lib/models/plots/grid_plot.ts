@@ -139,7 +139,7 @@ export class GridPlot extends LayoutDOM {
   static {
     this.prototype.default_view = GridPlotView
 
-    this.define<GridPlot.Props>(({List, Ref, Nullable}) => ({
+    this.define<GridPlot.Props>(({List, Nullable, Ref}) => ({
       toolbar: [ Ref(Toolbar), () => Toolbar.create() ],
       toolbar_location: [ Nullable(Location), "above" ],
       children: [ List(GridChild(UIElement)), [] ],

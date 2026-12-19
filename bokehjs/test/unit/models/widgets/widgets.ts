@@ -109,3 +109,16 @@ describe("Button", () => {
     expect(view.self_style.css.includes("overflow: auto;")).to.be.false
   })
 })
+
+describe("DatePicker", () => {
+  it("should update the displayed date when its value changes", async () => {
+    const picker = DatePicker.create({value: "2019-09-20", date_format: "d M Y"})
+    const {view} = await display(picker, null)
+    const displayed_date = () => view.shadow_el.querySelector<HTMLInputElement>("input[type=text]")?.value
+
+    expect(displayed_date()).to.be.equal("20 Sep 2019")
+    picker.value = "2019-09-21"
+    await view.ready
+    expect(displayed_date()).to.be.equal("21 Sep 2019")
+  })
+})

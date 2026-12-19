@@ -95,7 +95,7 @@ export class PolyDrawToolView extends PolyToolView {
     }
     const xs: number[] = []
     const ys: number[] = []
-    for (let i = 0; i < this.model.renderers.length; i++) {
+    for (let i = 0, n = this.model.renderers.length; i < n; i++) {
       const renderer = this.model.renderers[i]
       const {glyph} = renderer
       const data_source = this._data_source(renderer)

@@ -34,7 +34,7 @@ from ..core.enums import (
     VerticalLocation,
 )
 from ..core.property.auto import Auto
-from ..core.property.container import List, Seq, Tuple
+from ..core.property.container import Seq, Tuple
 from ..core.property.data_frame import EagerSeries, PandasGroupBy
 from ..core.property.datetime import Datetime, TimeDelta
 from ..core.property.either import Either
@@ -51,30 +51,21 @@ from ..models import (
     LayoutProvider,
     Range,
     Scale,
-    Tool,
     XYPlot,
 )
-from ..models.dom import Template
-from ..models.tools import (
-    Drag,
-    GestureTool,
-    InspectTool,
-    Scroll,
-    Tap,
-)
 from ..transform import linear_cmap
-from ..util.options import Options
 from ._graph import get_graph_kwargs
 from ._plot import get_range, get_scale, process_axis_and_grid
 from ._stack import double_stack, single_stack
-from ._tools import process_active_tools, process_tools_arg
+from ._tools import BaseFigureOptions, configure_tools
 from .contour import from_contour
-from .glyph_api import _MARKER_SHORTCUTS, GlyphAPI
+from .glyph_api import MARKER_SHORTCUTS, GlyphAPI
 
 if TYPE_CHECKING:
     from numpy.typing import ArrayLike
 
     from ..models.glyphs import (
+        Geometry,
         HArea,
         HBar,
         Line,
@@ -89,9 +80,6 @@ if TYPE_CHECKING:
 #-----------------------------------------------------------------------------
 # Globals and constants
 #-----------------------------------------------------------------------------
-
-#: A default set of tools configured if no configuration is provided
-DEFAULT_TOOLS = "pan,wheel_zoom,auto_box_zoom,save,reset,help"
 
 __all__ = (
     'figure',
@@ -122,6 +110,7 @@ class figure(XYPlot, GlyphAPI):
         * :func:`~bokeh.plotting.figure.circle`
         * :func:`~bokeh.plotting.figure.contour`
         * :func:`~bokeh.plotting.figure.ellipse`
+        * :func:`~bokeh.plotting.figure.geometry`
         * :func:`~bokeh.plotting.figure.harea`
         * :func:`~bokeh.plotting.figure.harea_step`
         * :func:`~bokeh.plotting.figure.hbar`
@@ -211,17 +200,7 @@ class figure(XYPlot, GlyphAPI):
         process_axis_and_grid(self, opts.x_axis_type, opts.x_axis_location, opts.x_minor_ticks, opts.x_axis_label, self.x_range, 0)
         process_axis_and_grid(self, opts.y_axis_type, opts.y_axis_location, opts.y_minor_ticks, opts.y_axis_label, self.y_range, 1)
 
-        tool_objs, tool_map = process_tools_arg(self, opts.tools, opts.tooltips)
-        self.add_tools(*tool_objs)
-        process_active_tools(
-            self.toolbar,
-            tool_map,
-            opts.active_drag,
-            opts.active_inspect,
-            opts.active_scroll,
-            opts.active_tap,
-            opts.active_multi,
-        )
+        configure_tools(self, opts)
 
     @property
     def plot(self):
@@ -238,7 +217,16 @@ class figure(XYPlot, GlyphAPI):
         x_target: Range, y_target: Range,
     ) -> GlyphAPI:
         """ Create a new sub-coordinate system and expose a plotting API. """
-        coordinates = CoordinateMapping(x_source=cast(Range, x_source), y_source=cast(Range, y_source), x_target=x_target, y_target=y_target)
+        attrs: dict[str, Any] = dict(x_target=x_target, y_target=y_target)
+        if x_source is not None:
+            attrs["x_source"] = x_source
+        if y_source is not None:
+            attrs["y_source"] = y_source
+        if x_scale is not None:
+            attrs["x_scale"] = x_scale
+        if y_scale is not None:
+            attrs["y_scale"] = y_scale
+        coordinates = CoordinateMapping(**attrs)
         return GlyphAPI(self, coordinates)
 
     def hexbin(self, x, y, size, orientation="pointytop", palette="Viridis256", line_color=None, fill_color=None, aspect_scale=1, **kwargs):
@@ -342,7 +330,7 @@ class figure(XYPlot, GlyphAPI):
 
         bins = hexbin(x, y, size, cast(Any, orientation), aspect_scale=aspect_scale)
 
-        if fill_color is None:
+        if fill_color is None and bins.counts.size > 0:
             fill_color = linear_cmap('c', palette, 0, max(bins.counts))
 
         source = ColumnDataSource(data=dict(q=bins.q, r=bins.r, c=bins.counts))
@@ -700,7 +688,7 @@ class figure(XYPlot, GlyphAPI):
         z: ArrayLike | np.ma.MaskedArray | None = None,
         levels: ArrayLike | None = None,
         **visuals,
-    ) -> ContourRenderer:
+    ) -> ContourRenderer[Geometry]:
         ''' Creates a contour plot of filled polygons and/or contour lines.
 
         Filled contour polygons are calculated if ``fill_color`` is set,
@@ -829,7 +817,7 @@ class figure(XYPlot, GlyphAPI):
 
         .. note::
             This functions allows all parameters and keyword arguments defined by the
-            :func:`~bokeh.plotting.figure.multi_polygons` function.
+            :func:`~bokeh.plotting.figure.geometry` function.
 
         Example:
 
@@ -864,7 +852,7 @@ class figure(XYPlot, GlyphAPI):
 
         .. note::
             This functions allows all parameters and keyword arguments defined by the
-            :func:`~bokeh.plotting.figure.multi_polygons` function.
+            :func:`~bokeh.plotting.figure.geometry` function.
 
         Example:
 
@@ -899,7 +887,7 @@ class figure(XYPlot, GlyphAPI):
 
         .. note::
             This functions allows all parameters and keyword arguments defined by the
-            :func:`~bokeh.plotting.figure.multi_polygons` function.
+            :func:`~bokeh.plotting.figure.geometry` function.
 
         Example:
 
@@ -1027,7 +1015,7 @@ class figure(XYPlot, GlyphAPI):
 
         .. note::
             This functions allows all parameters and keyword arguments defined by the
-            :func:`~bokeh.plotting.figure.multi_polygons` function.
+            :func:`~bokeh.plotting.figure.geometry` function.
 
         Example:
 
@@ -1053,23 +1041,13 @@ def markers() -> None:
     '''
     print("Available markers: \n\n - " + "\n - ".join(map(str, MarkerType)))
     print()
-    print("Shortcuts: \n\n" + "\n".join(f" {short!r}: {name}" for (short, name) in _MARKER_SHORTCUTS.items()))
+    print("Shortcuts: \n\n" + "\n".join(f" {short!r}: {name}" for (short, name) in MARKER_SHORTCUTS.items()))
 
 #-----------------------------------------------------------------------------
 # Dev API
 #-----------------------------------------------------------------------------
 
-# This class itself is intentionally undocumented (it is used to generate
-# documentation elsewhere)
-class BaseFigureOptions(Options):
-
-    tools = Nullable(Either(String, Seq(Either(String, Instance(Tool)))), default=DEFAULT_TOOLS, help="""
-    Tools the plot should start with.
-
-    Use ``None`` to create a plot without any tools and without the toolbar.
-    This is equivalent to ``tools=[]`` combined with ``toolbar_location=None``,
-    unless ``toolbar_location`` is given explicitly.
-    """)
+class CartesianFigureOptions(BaseFigureOptions):
 
     x_minor_ticks = Either(Auto, Int, default="auto", help="""
     Number of minor ticks between adjacent x-axis major ticks.
@@ -1095,34 +1073,6 @@ class BaseFigureOptions(Options):
     A label for the y-axis.
     """)
 
-    active_drag = Nullable(Either(Auto, String, Instance(Drag)), default="auto", help="""
-    Which drag tool should initially be active.
-    """)
-
-    active_inspect = Nullable(Either(Auto, String, Instance(InspectTool), Seq(Instance(InspectTool))), default="auto", help="""
-    Which drag tool should initially be active.
-    """)
-
-    active_scroll = Nullable(Either(Auto, String, Instance(Scroll)), default="auto", help="""
-    Which scroll tool should initially be active.
-    """)
-
-    active_tap = Nullable(Either(Auto, String, Instance(Tap)), default="auto", help="""
-    Which tap tool should initially be active.
-    """)
-
-    active_multi = Nullable(Either(Auto, String, Instance(GestureTool)), default="auto", help="""
-    Specify an active multi-gesture tool, for instance an edit tool.
-    """)
-
-    tooltips = Nullable(Either(Instance(Template), String, List(Tuple(String, String))), help="""
-    An optional argument to configure tooltips for the Figure. This argument
-    accepts the same values as the ``HoverTool.tooltips`` property. If a hover
-    tool is specified in the ``tools`` argument, this value will override that
-    hover tools ``tooltips`` value. If no hover tool is specified in the
-    ``tools`` argument, then passing tooltips here will cause one to be created
-    and added.
-    """)
 
 RangeLike = Either(
     Instance(Range),
@@ -1136,7 +1086,7 @@ RangeLike = Either(
 
 AxisInit = Nullable(Either(Auto, Enum(AxisType)))
 
-class FigureOptions(BaseFigureOptions):
+class FigureOptions(CartesianFigureOptions):
 
     x_range = RangeLike(default=InstanceDefault(DataRange1d), help="""
     Customize the x-range of the plot.

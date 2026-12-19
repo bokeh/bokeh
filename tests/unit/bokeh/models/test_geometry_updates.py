@@ -3,6 +3,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
+from bokeh.client.session import ClientSession
 from bokeh.core.serialization import Serializer
 from bokeh.document import Document
 from bokeh.document.events import (
@@ -11,6 +12,7 @@ from bokeh.document.events import (
     ColumnsStreamedEvent,
     ModelChangedEvent,
 )
+from bokeh.document.origin import Setter
 from bokeh.geometry import line_string, point, polygon
 from bokeh.model import Debounce, Throttle
 from bokeh.models import (
@@ -293,7 +295,7 @@ def test_replace_refreshes_callback_policy_baselines():
     observed = source.geometries
     new = [None]
     event = ModelChangedEvent(document, source, "geometries", new, callback_policy=("throttle", 100))
-    apply_patch(patch_doc([event]), document, setter="client")
+    apply_patch(patch_doc([event]), document)
     assert len(calls) == 2
     assert calls[-1] == (observed, new)
 
@@ -309,7 +311,7 @@ def test_stream_refreshes_callback_policy_baselines():
     observed = source.geometries
     new = [None]
     event = ModelChangedEvent(document, source, "geometries", new, callback_policy=("throttle", 100))
-    apply_patch(patch_doc([event]), document, setter="client")
+    apply_patch(patch_doc([event]), document)
     assert len(calls) == 2
     assert calls[-1] == (observed, new)
 
@@ -322,13 +324,13 @@ def test_patch_refreshes_callback_policy_baselines():
     source.on_change("geometries", lambda name, old, new: throttle_calls.append((old, new)), policy=Throttle(100))
     source.on_change("geometries", lambda name, old, new: debounce_calls.append((old, new)), policy=Debounce(100))
     first = ModelChangedEvent(document, source, "geometries", [point([1, 2])], callback_policy=("throttle", 100))
-    apply_patch(patch_doc([first]), document, setter="client")
+    apply_patch(patch_doc([first]), document)
     leading_calls = (len(throttle_calls), len(debounce_calls))
     source.patch({"geometry": [(0, point([3, 4]))], "v": [(0, 1)]})
     observed = source.geometries
     new = [None]
     event = ModelChangedEvent(document, source, "geometries", new, callback_policy=("debounce", 100))
-    apply_patch(patch_doc([event]), document, setter="client")
+    apply_patch(patch_doc([event]), document)
     assert leading_calls == (1, 0)
     assert len(throttle_calls) == 2
     assert len(debounce_calls) == 2
@@ -370,14 +372,15 @@ class TestGeometryDataSourceUpdates:
         events = []
         document.on_change(events.append)
 
-        source.stream([
+        setter = Setter(ClientSession())
+        source._stream([
             {"geometry": point([3, 4]), "name": "B"},
-        ], setter="session")
+        ], setter=setter)
 
         assert len(events) == 1
         assert isinstance(events[0], ColumnsStreamedEvent)
         assert events[0].attr == "records"
-        assert events[0].setter == "session"
+        assert events[0].setter == setter
 
 
     def test_stream_backfills_new_attributes(self) -> None:
@@ -479,14 +482,15 @@ def test_incremental_vertices_and_protocol(kind, coordinates, path):
     callbacks = []
     document.on_change(events.append)
     source.on_change("geometries", lambda attr, old, new: callbacks.append(attr))
-    source.patch({"geometry": [(path, [2, 0, 8])]}, setter="origin")
+    origin = Setter(ClientSession())
+    source._patch({"geometry": [(path, [2, 0, 8])]}, setter=origin)
     append = (*path[:-1], slice(3, 3))
-    source.patch({"geometry": [(append, [[0, 2, 10]])]}, setter="origin")
+    source._patch({"geometry": [(append, [[0, 2, 10]])]}, setter=origin)
     for event in events:
         message = patch_doc([event])
-        apply_patch(message, receiver, setter="receiver")
+        apply_patch(message, receiver)
 
-    assert all(event.setter == "origin" for event in events)
+    assert all(event.setter == origin for event in events)
     assert receiver.roots[0].geometries == source.geometries
     assert len(callbacks) == 2
     assert len(events) == 2

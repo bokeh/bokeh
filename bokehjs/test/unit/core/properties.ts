@@ -22,7 +22,7 @@ class TestTransform extends Transform {
   }
   v_compute(xs: number[]): number[] {
     const ret =  []
-    for (let i = 0; i < xs.length; i++) {
+    for (let i = 0, n = xs.length; i < n; i++) {
       ret.push(xs[i] + i)
     }
     return ret

@@ -74,7 +74,7 @@ export abstract class WebDataSource extends ColumnDataSource {
   }
 
   static {
-    this.define<WebDataSource.Props>(({Any, Int, Str, Nullable}) => ({
+    this.define<WebDataSource.Props>(({Any, Int, Nullable, Str}) => ({
       max_size: [ Nullable(Int), null ],
       mode:     [ UpdateMode, "replace" ],
       adapter:  [ Nullable(Any /*TODO*/), null ],

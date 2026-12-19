@@ -49,7 +49,7 @@ export function normalize_file_pattern(pattern: string, suite?: string): string 
 export function file_pattern_to_regex(pattern: string): RegExp {
   let re = ""
   let in_braces = 0
-  for (let i = 0; i < pattern.length; i++) {
+  for (let i = 0, n = pattern.length; i < n; i++) {
     const c = pattern[i]
     switch (c) {
       case "*": {

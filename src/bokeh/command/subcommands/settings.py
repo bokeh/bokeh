@@ -70,8 +70,6 @@ from dataclasses import dataclass, field
 from difflib import get_close_matches
 from typing import Any, ClassVar
 
-from jinja2 import Template
-
 from bokeh.settings import PrioritizedSetting, _Unset
 from bokeh.util.settings import get_all_settings
 
@@ -89,7 +87,7 @@ __all__ = (
 # General API
 #-----------------------------------------------------------------------------
 
-SETTINGS_TABLE_TEMPLATE = Template("""
+SETTINGS_TABLE_TEMPLATE = """
 Bokeh Settings:
 {{ "=" * 80 }}
 {{ "{:<30} {:<35} {:<25}".format("Setting", "Environment Variable", "Value") }}
@@ -99,9 +97,9 @@ Bokeh Settings:
 {%- endfor %}
 {{ "-" * 80 }}
 
-""")
+"""
 
-SETTING_TEMPLATE = Template("""
+SETTING_TEMPLATE = """
 Setting: {{ name }}
 {{ "=" * 60 }}
 Current Value: {{ current_value }}
@@ -117,18 +115,18 @@ Environment Variable: {{ env_var }}
 Help:
 {{ help }}
 
-""")
+"""
 
-FUZZY_MATCH_TEMPLATE = Template("""
+FUZZY_MATCH_TEMPLATE = """
 Setting '{{ name }}' not found.
 Did you mean one of these?
 {%- for c in close %}
   {{ c }}
 {%- endfor %}
 
-""")
+"""
 
-NOT_FOUND_TEMPLATE = Template("""
+NOT_FOUND_TEMPLATE = """
 Setting '{{ name }}' not found.
 
 Available settings:
@@ -136,7 +134,7 @@ Available settings:
   {{ n }}
 {%- endfor %}
 
-""")
+"""
 
 class Settings(Subcommand):
     ''' Subcommand to print information about Bokeh settings.
@@ -185,11 +183,11 @@ class Settings(Subcommand):
 
         # Fuzzy matches
         for name, close in resolved.fuzzy_matches.items():
-            print(FUZZY_MATCH_TEMPLATE.render(name=name, close=close))
+            print(_render(FUZZY_MATCH_TEMPLATE, name=name, close=close))
 
         # Not found
         for name in resolved.not_found:
-            print(NOT_FOUND_TEMPLATE.render(name=name, all_names=sorted(all_settings)))
+            print(_render(NOT_FOUND_TEMPLATE, name=name, all_names=sorted(all_settings)))
 
         # Exact matches
         to_print = sorted(set(resolved.exact_matches))
@@ -201,7 +199,7 @@ class Settings(Subcommand):
         ''' Print all settings in a table format.
         '''
         rows = [(name, desc.env_var, str(desc())) for name, desc in all_settings.items()]
-        print(SETTINGS_TABLE_TEMPLATE.render(rows=rows))
+        print(_render(SETTINGS_TABLE_TEMPLATE, rows=rows))
 
     def _print_setting(self, setting_name: str, descriptor: PrioritizedSetting[Any], verbose: bool) -> None:
         ''' Print info (basic or detailed) for a specific setting using one template. '''
@@ -215,7 +213,7 @@ class Settings(Subcommand):
             "help": descriptor.help.strip(),
             "verbose": verbose,
         }
-        print(SETTING_TEMPLATE.render(**context))
+        print(_render(SETTING_TEMPLATE, **context))
 
 #-----------------------------------------------------------------------------
 # Dev API
@@ -252,6 +250,12 @@ def resolve_setting_names(input_names: list[str], all_settings: dict[str, Any]) 
 #-----------------------------------------------------------------------------
 # Private API
 #-----------------------------------------------------------------------------
+
+def _render(template: str, **context: Any) -> str:
+    # Deferred, so that other subcommands and shell completion start quickly.
+    from jinja2 import Template
+
+    return Template(template).render(**context)
 
 #-----------------------------------------------------------------------------
 # Code

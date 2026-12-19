@@ -70,7 +70,7 @@ export class SaveTool extends ActionTool {
   static {
     this.prototype.default_view = SaveToolView
 
-    this.define<SaveTool.Props>(({Str, Nullable}) => ({
+    this.define<SaveTool.Props>(({Nullable, Str}) => ({
       filename: [ Nullable(Str), null ],
     }))
 

@@ -4,7 +4,7 @@ import {BaseMarkerGL} from "./base_marker"
 import type {ReglWrapper} from "./regl_wrap"
 import {interleave} from "./webgl_utils"
 import {Uint8Buffer} from "./buffer"
-import type {ScatterView} from "../scatter"
+import type {BaseScatterView} from "../base_scatter"
 import type {GlyphView} from "../glyph"
 import {MarkerType} from "core/enums"
 import type {Uniform} from "core/uniforms"
@@ -82,7 +82,7 @@ export abstract class BaseMultiMarkerGL<G extends MultiMarkerView> extends BaseM
         if (single_marker_type != null) {
           const buffer = this._show_by_type.has(single_marker_type) ? this._show_by_type.get(single_marker_type)! : new Uint8Buffer(this.regl_wrapper)
           const array = buffer.get_sized_array(nmarkers).fill(0)
-          for (let i = 0; i < marker_indices.length; i++) {
+          for (let i = 0, n = marker_indices.length; i < n; i++) {
             array[marker_indices[i]] = 255
           }
           this._show_by_type.set(single_marker_type, buffer)
@@ -154,7 +154,7 @@ export abstract class BaseMultiMarkerGL<G extends MultiMarkerView> extends BaseM
   }
 }
 
-export class MultiMarkerGL extends BaseMultiMarkerGL<ScatterView> {
+export class MultiMarkerGL extends BaseMultiMarkerGL<BaseScatterView> {
   protected override _set_centers(nmarkers: number, _data_changed: boolean): void {
     const centers = this._centers.get_sized_array(2*nmarkers)
     interleave(this.glyph.sx, this.glyph.sy, nmarkers, BaseMarkerGL.missing_point, centers)

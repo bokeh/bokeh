@@ -121,7 +121,7 @@ export abstract class LRTBView extends GlyphView {
   }
 
   private _enforce_lower_bound(values: Arrayable<number>, lower: number): void {
-    for (let i = 0; i < values.length; i++) {
+    for (let i = 0, n = values.length; i < n; i++) {
       if (values[i] < lower) {
         values[i] = lower
       }
@@ -129,7 +129,7 @@ export abstract class LRTBView extends GlyphView {
   }
 
   private _enforce_upper_bound(values: Arrayable<number>, upper: number): void {
-    for (let i = 0; i < values.length; i++) {
+    for (let i = 0, n = values.length; i < n; i++) {
       if (values[i] > upper) {
         values[i] = upper
       }
@@ -203,8 +203,8 @@ export abstract class LRTB extends Glyph {
   static {
     this.mixins<LRTB.Mixins>([LineVector, FillVector, HatchVector])
 
-    this.define<LRTB.Props>(() => ({
+    this.define<LRTB.Props>({
       border_radius: [ BorderRadius, 0 ],
-    }))
+    })
   }
 }

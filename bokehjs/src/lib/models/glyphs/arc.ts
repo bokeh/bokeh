@@ -1,6 +1,7 @@
 import {XYGlyph, XYGlyphView} from "./xy_glyph"
-import {inherit, SupportsPathMarking} from "./glyph"
-import {generic_line_vector_legend} from "./utils"
+import {inherit, SupportsPathMarking, SupportsStrokeHitDilation} from "./glyph"
+import type {SupportsHitDilation} from "./glyph"
+import {generic_line_vector_legend, path_hit_threshold} from "./utils"
 import {LineVector} from "core/property_mixins"
 import type * as visuals from "core/visuals"
 import type {Rect} from "core/types"
@@ -26,6 +27,20 @@ import {arc_sweep} from "core/util/math"
 import {isNumber} from "core/util/types"
 
 const {PI, abs, acos, atan2, ceil, cos, hypot, max, min, sin} = Math
+
+export function point_on_arc(x: number, y: number, radius: number, start: number, end: number,
+    anticlock: boolean, fraction: number): {x: number, y: number, angle: number} | null {
+  if (radius < 0 || !isFinite(x + y + radius + start + end)) {
+    return null
+  }
+  const angle = start + fraction*arc_sweep(start, end, anticlock)
+  const direction = anticlock ? -1 : 1
+  return {
+    x: x + radius*cos(angle),
+    y: y + radius*sin(angle),
+    angle: atan2(direction*cos(angle), -direction*sin(angle)),
+  }
+}
 
 export interface ArcView extends Arc.Data {}
 
@@ -80,11 +95,12 @@ export class ArcView extends XYGlyphView {
   protected override _hit_point(geometry: PointGeometry): Selection {
     const point = {x: geometry.sx, y: geometry.sy}
     const indices: number[] = []
+    const {hit_dilation} = this.model
     for (let i = 0; i < this.data_size; i++) {
       const {start, end} = this._path_marking_insets(i)
       const shaft = trim_path(this.screen_path(i), start, end)
-      const threshold = max(2, this.line_width.get(i)/2)
-      if (path_hits_point(shaft, point, threshold) || markings_hit_point(this._row_path_markings(i), i, point)) {
+      const threshold = path_hit_threshold(this.line_width.get(i), hit_dilation)
+      if (path_hits_point(shaft, point, threshold) || markings_hit_point(this._row_path_markings(i), i, point, hit_dilation)) {
         indices.push(i)
       }
     }
@@ -118,22 +134,8 @@ export class ArcView extends XYGlyphView {
   }
 
   point_on_path(i: number, fraction: number): {x: number, y: number, angle: number} | null {
-    const radius = this.sradius[i]
-    const start = this.start_angle.get(i)
-    const end = this.end_angle.get(i)
-    const x = this.sx[i]
-    const y = this.sy[i]
-    if (radius < 0 || !isFinite(x + y + radius + start + end)) {
-      return null
-    }
-    const anticlock = this.model.direction == "anticlock"
-    const angle = start + fraction*arc_sweep(start, end, anticlock)
-    const direction = anticlock ? -1 : 1
-    return {
-      x: x + radius*cos(angle),
-      y: y + radius*sin(angle),
-      angle: atan2(direction*cos(angle), -direction*sin(angle)),
-    }
+    return point_on_arc(this.sx[i], this.sy[i], this.sradius[i], this.start_angle.get(i),
+      this.end_angle.get(i), this.model.direction == "anticlock", fraction)
   }
 
   protected override _index_data(index: SpatialIndex): void {
@@ -275,7 +277,7 @@ export namespace Arc {
     radius: p.DistanceSpec
     start_angle: p.AngleSpec
     end_angle: p.AngleSpec
-  } & Mixins & SupportsPathMarking
+  } & Mixins & SupportsPathMarking & SupportsHitDilation
 
   export type Mixins = LineVector
 
@@ -295,12 +297,13 @@ export class Arc extends XYGlyph {
 
     this.mixins<Arc.Mixins>(LineVector)
     this.define<SupportsPathMarking>(SupportsPathMarking)
+    this.define<SupportsHitDilation>(SupportsStrokeHitDilation)
 
-    this.define<Arc.Props>(({}) => ({
+    this.define<Arc.Props>({
       direction:   [ Direction, "anticlock" ],
       radius:      [ p.DistanceSpec, {field: "radius"} ],
       start_angle: [ p.AngleSpec, {field: "start_angle"} ],
       end_angle:   [ p.AngleSpec, {field: "end_angle"} ],
-    }))
+    })
   }
 }

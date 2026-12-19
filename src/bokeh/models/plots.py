@@ -23,6 +23,8 @@ log = logging.getLogger(__name__)
 #-----------------------------------------------------------------------------
 
 from contextlib import contextmanager
+from math import isfinite, pi
+from numbers import Real
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -52,9 +54,9 @@ from ..core.property.nullable import Nullable
 from ..core.property.override import Override
 from ..core.property.primitive import (
     Bool,
-    Float,
     Int,
     Null,
+    Number,
     String,
 )
 from ..core.property.readonly import Readonly
@@ -66,6 +68,7 @@ from ..core.validation import error, warning
 from ..core.validation.errors import (
     BAD_EXTRA_RANGE_NAME,
     INCOMPATIBLE_SCALE_AND_RANGE,
+    INVALID_PROPERTY_VALUE,
     REPEATED_LAYOUT_CHILD,
     REQUIRED_RANGE,
     REQUIRED_SCALE,
@@ -73,11 +76,11 @@ from ..core.validation.errors import (
 from ..core.validation.warnings import MISSING_RENDERERS
 from ..model import Model
 from .annotations import Annotation, Legend, Title
-from .axes import Axis
-from .coordinates import CartesianMapping, PlotMapping
+from .axes import AngularAxis, Axis, PolarAxis, RadialAxis
+from .coordinates import CartesianMapping, CoordinateMapping, PlotMapping, PolarMapping
 from .dom import HTML
 from .glyph import Glyph
-from .grids import Grid
+from .grids import Grid, PolarGrid
 from .layouts import GridCommon, LayoutDOM
 from .ranges import (
     DataRange1d,
@@ -85,7 +88,13 @@ from .ranges import (
     Range,
     Range1d,
 )
-from .renderers import GlyphRenderer, Renderer, TileRenderer
+from .renderers import (
+    CompositeRenderer,
+    DataRenderer,
+    GlyphRenderer,
+    Renderer,
+    TileRenderer,
+)
 from .scales import (
     CategoricalScale,
     LinearScale,
@@ -94,14 +103,19 @@ from .scales import (
 )
 from .sources import ColumnDataSource, IndexedDataSource
 from .tiles import TileSource, WMTSTileSource
-from .tools import HoverTool, Tool, Toolbar, ToolProxy
+from .tools import (
+    HoverTool,
+    Tool,
+    Toolbar,
+    ToolProxy,
+)
 from .ui import StyledElement
 
 if TYPE_CHECKING:
     import xyzservices
 
-    from ..core.has_props import Setter
     from ..core.types import ID
+    from ..document.origin import Setter
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -110,6 +124,7 @@ if TYPE_CHECKING:
 __all__ = (
     'GridPlot',
     'Plot',
+    'PolarPlot',
     'XYPlot',
 )
 
@@ -141,19 +156,50 @@ class Plot(LayoutDOM):
 
     coordinate_system: PlotMapping
 
+    def _coordinates_error(self, coordinates: CoordinateMapping | None) -> str | None:
+        return None
+
+    def _iter_renderers(self) -> Generator[Renderer]:
+        pending = [*self.renderers, *self.center, *self.above, *self.below, *self.left, *self.right]
+        seen: set[Model] = set()
+        while pending:
+            renderer = pending.pop()
+            if renderer in seen:
+                continue
+            seen.add(renderer)
+            if isinstance(renderer, Renderer):
+                yield renderer
+            if isinstance(renderer, CompositeRenderer):
+                pending.extend(renderer.renderers)
+
+    def _renderer_coordinate_error(self, renderer: Renderer) -> str | None:
+        if (problem := self._coordinates_error(renderer.coordinates)) is not None:
+            return problem
+        if isinstance(renderer, DataRenderer):
+            mapping = renderer.coordinates.get_mapping(self.coordinate_system) if renderer.coordinates is not None else self.coordinate_system
+            return renderer.coordinate_error(mapping)
+        return None
+
+    @error(INVALID_PROPERTY_VALUE)
+    def _check_coordinate_renderers(self) -> str | None:
+        for renderer in self._iter_renderers():
+            if (problem := self._renderer_coordinate_error(renderer)) is not None:
+                return f"{problem}: {renderer} [{self}]"
+        return None
+
     def apply_theme(self, property_values: dict[str, Any]) -> None:
         if "coordinate_system" in property_values:
             raise RuntimeError("Plot.coordinate_system is a readonly property. Set it during construction")
         super().apply_theme(property_values)
 
-    def set_from_json(self, name: str, value: Any, *, setter: Setter | None = None) -> None:
+    def _set_from_json(self, name: str, value: Any, *, setter: Setter | None = None) -> None:
         # Deserialization binds the initial mapper before its default is read.
         # Later protocol patches must respect the construction-time choice.
         if name == "coordinate_system" and any(name in values for values in (
             self._property_values, self._materialized_defaults, self._materialized_themed_defaults,
         )):
             raise RuntimeError("Plot.coordinate_system is a readonly property. Set it during construction")
-        super().set_from_json(name, value, setter=setter)
+        super()._set_from_json(name, value, setter=setter)
 
     def select(self, *args, **kwargs) -> Many[Model]:
         ''' Query this object and all of its references for objects that
@@ -212,13 +258,14 @@ class Plot(LayoutDOM):
         # Want to pass selector that is a dictionary
         return Many(find(self.references(), selector))
 
-    def _axis(self, *sides: PlaceType) -> Many[Axis]:
-        return Many(
+    def _guides[T: Renderer](self, cls: type[T], *names: str) -> Many[T]:
+        """ Collect owned guides in layout order without following model references. """
+        return Many(dict.fromkeys(
             obj
-            for side in sides
-            for obj in getattr(self, side, [])
-            if isinstance(obj, Axis)
-        )
+            for name in names or ("renderers", "above", "below", "left", "right", "center")
+            for obj in getattr(self, name)
+            if isinstance(obj, cls)
+        ))
 
     def _first[T](self, objects: Many[T], description: str, plural_accessor: str) -> T:
         first = objects.first
@@ -227,57 +274,6 @@ class Plot(LayoutDOM):
                 f"This plot has no {description}. Use plot.{plural_accessor} to access the collection, including when it is empty.",
             )
         return first
-
-    @property
-    def xaxis(self) -> Axis:
-        ''' The first :class:`~bokeh.models.axes.Axis` object for the x dimension.
-
-        Raises:
-            LookupError: if this plot has no x-axis. Use :attr:`xaxes` for optional access.
-
-        '''
-        return self._first(self.xaxes, "x-axis", "xaxes")
-
-    @property
-    def xaxes(self) -> Many[Axis]:
-        ''' Collection of :class:`~bokeh.models.axes.Axis` objects for the x dimension.
-
-        '''
-        return self._axis("above", "below")
-
-    @property
-    def yaxis(self) -> Axis:
-        ''' The first :class:`~bokeh.models.axes.Axis` object for the y dimension.
-
-        Raises:
-            LookupError: if this plot has no y-axis. Use :attr:`yaxes` for optional access.
-
-        '''
-        return self._first(self.yaxes, "y-axis", "yaxes")
-
-    @property
-    def yaxes(self) -> Many[Axis]:
-        ''' Collection of :class:`~bokeh.models.axes.Axis` objects for the y dimension.
-
-        '''
-        return self._axis("left", "right")
-
-    @property
-    def axis(self) -> Axis:
-        ''' The first :class:`~bokeh.models.axes.Axis` object.
-
-        Raises:
-            LookupError: if this plot has no axes. Use :attr:`axes` for optional access.
-
-        '''
-        return self._first(self.axes, "axis", "axes")
-
-    @property
-    def axes(self) -> Many[Axis]:
-        ''' Collection of all :class:`~bokeh.models.axes.Axis` objects.
-
-        '''
-        return self._axis("above", "below", "left", "right")
 
     @property
     def legend(self) -> Legend:
@@ -317,65 +313,6 @@ class Plot(LayoutDOM):
 
         '''
         return Many(obj for obj in self.tools if isinstance(obj, HoverTool))
-
-    def _grids(self, *dimensions: Literal[0, 1]) -> Many[Grid]:
-        return Many(
-            obj
-            for dimension in dimensions
-            for obj in self.center
-            if isinstance(obj, Grid) and obj.dimension == dimension
-        )
-
-    @property
-    def xgrid(self) -> Grid:
-        ''' The first :class:`~bokeh.models.grids.Grid` object for the x dimension.
-
-        Raises:
-            LookupError: if this plot has no x-grid. Use :attr:`xgrids` for optional access.
-
-        '''
-        return self._first(self.xgrids, "x-grid", "xgrids")
-
-    @property
-    def xgrids(self) -> Many[Grid]:
-        ''' Collection of :class:`~bokeh.models.grids.Grid` objects for the x dimension.
-
-        '''
-        return self._grids(0)
-
-    @property
-    def ygrid(self) -> Grid:
-        ''' The first :class:`~bokeh.models.grids.Grid` object for the y dimension.
-
-        Raises:
-            LookupError: if this plot has no y-grid. Use :attr:`ygrids` for optional access.
-
-        '''
-        return self._first(self.ygrids, "y-grid", "ygrids")
-
-    @property
-    def ygrids(self) -> Many[Grid]:
-        ''' Collection of :class:`~bokeh.models.grids.Grid` objects for the y dimension.
-
-        '''
-        return self._grids(1)
-
-    @property
-    def grid(self) -> Grid:
-        ''' The first :class:`~bokeh.models.grids.Grid` object.
-
-        Raises:
-            LookupError: if this plot has no grids. Use :attr:`grids` for optional access.
-
-        '''
-        return self._first(self.grids, "grid", "grids")
-
-    @property
-    def grids(self) -> Many[Grid]:
-        ''' Collection of all :class:`~bokeh.models.grids.Grid` objects.
-
-        '''
-        return self._grids(0, 1)
 
     @property
     def tools(self) -> list[Tool | ToolProxy]:
@@ -493,6 +430,8 @@ class Plot(LayoutDOM):
             raise ValueError("'glyph' argument to add_glyph() must be Glyph subclass")
 
         g = GlyphRenderer(data_source=source, glyph=glyph, **kwargs)
+        if (problem := self._renderer_coordinate_error(g)) is not None:
+            raise ValueError(problem)
         self.renderers.append(g)
         return g
 
@@ -816,12 +755,260 @@ class Plot(LayoutDOM):
 
     _context_menu = Override(default="auto")
 
+class PolarPlot(Plot):
+    """ A plot with radial and angular data ranges and a polar transform.
+
+    Pan and wheel zoom move a screen-space viewport owned by each plot view.
+    They preserve the data ranges and do not link navigation between views.
+    The viewport resets when a view is rebuilt. Range updates remain ordinary
+    Bokeh property changes.
+    """
+
+    def _coordinates_error(self, coordinates: CoordinateMapping | None) -> str | None:
+        return "Subplots and renderer-level coordinate systems require a Cartesian parent plot" if coordinates is not None else None
+
+    @property
+    def axis(self) -> PolarAxis:
+        """ The first polar axis. Use axes for optional or multiple guides.
+
+        Raises:
+            LookupError: If no matching guide exists.
+        """
+        return self._first(self.axes, "axis", "axes")
+
+    @property
+    def grid(self) -> PolarGrid:
+        """ The first polar grid. Use grids for optional or multiple guides.
+
+        Raises:
+            LookupError: If no matching guide exists.
+        """
+        return self._first(self.grids, "grid", "grids")
+
+    @property
+    def axes(self) -> Many[PolarAxis]:
+        """ Collection of polar axes. """
+        return self._guides(PolarAxis)
+
+    @property
+    def grids(self) -> Many[PolarGrid]:
+        """ Collection of polar grids. """
+        return self._guides(PolarGrid)
+
+    @property
+    def radial_axis(self) -> RadialAxis:
+        """ The first radial axis. Use radial_axes for optional or multiple guides.
+
+        Raises:
+            LookupError: If no matching guide exists.
+        """
+        return self._first(self.radial_axes, "radial axis", "radial_axes")
+
+    @property
+    def radial_axes(self) -> Many[RadialAxis]:
+        """ The radial axes owned by this plot. """
+        return self._guides(RadialAxis)
+
+    @property
+    def angular_axis(self) -> AngularAxis:
+        """ The first angular axis. Use angular_axes for optional or multiple guides.
+
+        Raises:
+            LookupError: If no matching guide exists.
+        """
+        return self._first(self.angular_axes, "angular axis", "angular_axes")
+
+    @property
+    def angular_axes(self) -> Many[AngularAxis]:
+        """ The angular axes owned by this plot. """
+        return self._guides(AngularAxis)
+
+    @property
+    def radial_grid(self) -> PolarGrid:
+        """ The first ring grid. Use radial_grids for optional or multiple guides.
+
+        Raises:
+            LookupError: If no matching guide exists.
+        """
+        return self._first(self.radial_grids, "radial grid", "radial_grids")
+
+    @property
+    def radial_grids(self) -> Many[PolarGrid]:
+        """ Collection of grids drawing rings at radial tick locations. """
+        return Many(grid for grid in self.grids if isinstance(grid.axis, RadialAxis))
+
+    @property
+    def angular_grid(self) -> PolarGrid:
+        """ The first spoke grid. Use angular_grids for optional or multiple guides.
+
+        Raises:
+            LookupError: If no matching guide exists.
+        """
+        return self._first(self.angular_grids, "angular grid", "angular_grids")
+
+    @property
+    def angular_grids(self) -> Many[PolarGrid]:
+        """ Collection of grids drawing spokes at angular tick locations. """
+        return Many(grid for grid in self.grids if isinstance(grid.axis, AngularAxis))
+
+    coordinate_system = Readonly(Instance(PolarMapping), default=InstanceDefault(PolarMapping), help="""
+    Polar transform configuration, fixed at construction. The plot owns its ranges.
+    """)
+
+    radial_range = Instance(Range1d, default=InstanceDefault(Range1d, start=0, end=1), help="""
+    Finite, increasing radial limits. The lower limit must be nonnegative.
+    """)
+
+    angular_range = Either(Instance(Range1d), Instance(FactorRange), default=InstanceDefault(Range1d, start=0, end=360), help="""
+    Increasing angular limits in the mapping's angle units, spanning at most one revolution,
+    or a flat FactorRange covering a full circle.
+    """)
+
+    @error(INVALID_PROPERTY_VALUE)
+    def _check_polar_ranges(self) -> str | None:
+        r, a = self.radial_range, self.angular_range
+        if isinstance(a, FactorRange):
+            if not a.factors or not all(isinstance(factor, str) for factor in a.factors):
+                return f"PolarPlot angular factors must be nonempty and flat [{self}]"
+            values = (r.start, r.end)
+        else:
+            values = (r.start, r.end, a.start, a.end)
+        if not all(isinstance(value, Real) for value in values):
+            return f"PolarPlot range limits must be numeric [{self}]"
+        if not all(isfinite(value) for value in values):
+            return f"PolarPlot range limits must be finite [{self}]"
+        r0, r1 = r.start, r.end
+        if r0 < 0 or r1 <= r0:
+            return f"PolarPlot radial limits must be nonnegative and increasing [{self}]"
+        if isinstance(a, FactorRange):
+            return None
+        a0, a1 = a.start, a.end
+        period = dict(deg=360, rad=2*pi, grad=400, turn=1)[self.coordinate_system.angle_units]
+        if not 0 < a1 - a0 <= period*(1 + 1e-10):
+            return (f"PolarPlot angular limits must increase and span at most one revolution in angle_units. "
+                    f"Set angular_range explicitly when changing angle_units [{self}]")
+        return None
+
+
 class XYPlot(Plot):
     """ A plot with independent horizontal and vertical ranges and scales.
 
     Use this model for low-level Cartesian plotting, or use
     :class:`~bokeh.plotting.figure` for the plotting API.
     """
+
+    def _axis(self, *sides: PlaceType) -> Many[Axis]:
+        return self._guides(Axis, *sides)
+
+    @property
+    def xaxis(self) -> Axis:
+        ''' The first :class:`~bokeh.models.axes.Axis` object for the x dimension.
+
+        Raises:
+            LookupError: if this plot has no x-axis. Use :attr:`xaxes` for optional access.
+
+        '''
+        return self._first(self.xaxes, "x-axis", "xaxes")
+
+    @property
+    def xaxes(self) -> Many[Axis]:
+        ''' Collection of :class:`~bokeh.models.axes.Axis` objects for the x dimension.
+
+        '''
+        return self._axis("above", "below")
+
+    @property
+    def yaxis(self) -> Axis:
+        ''' The first :class:`~bokeh.models.axes.Axis` object for the y dimension.
+
+        Raises:
+            LookupError: if this plot has no y-axis. Use :attr:`yaxes` for optional access.
+
+        '''
+        return self._first(self.yaxes, "y-axis", "yaxes")
+
+    @property
+    def yaxes(self) -> Many[Axis]:
+        ''' Collection of :class:`~bokeh.models.axes.Axis` objects for the y dimension.
+
+        '''
+        return self._axis("left", "right")
+
+    @property
+    def axis(self) -> Axis:
+        ''' The first :class:`~bokeh.models.axes.Axis` object.
+
+        Raises:
+            LookupError: if this plot has no axes. Use :attr:`axes` for optional access.
+
+        '''
+        return self._first(self.axes, "axis", "axes")
+
+    @property
+    def axes(self) -> Many[Axis]:
+        ''' Collection of all :class:`~bokeh.models.axes.Axis` objects.
+
+        '''
+        return self._axis("above", "below", "left", "right")
+
+    def _grids(self, *dimensions: Literal[0, 1]) -> Many[Grid]:
+        return Many(
+            obj
+            for dimension in dimensions
+            for obj in self._guides(Grid, "center")
+            if obj.dimension == dimension
+        )
+
+    @property
+    def xgrid(self) -> Grid:
+        ''' The first :class:`~bokeh.models.grids.Grid` object for the x dimension.
+
+        Raises:
+            LookupError: if this plot has no x-grid. Use :attr:`xgrids` for optional access.
+
+        '''
+        return self._first(self.xgrids, "x-grid", "xgrids")
+
+    @property
+    def xgrids(self) -> Many[Grid]:
+        ''' Collection of :class:`~bokeh.models.grids.Grid` objects for the x dimension.
+
+        '''
+        return self._grids(0)
+
+    @property
+    def ygrid(self) -> Grid:
+        ''' The first :class:`~bokeh.models.grids.Grid` object for the y dimension.
+
+        Raises:
+            LookupError: if this plot has no y-grid. Use :attr:`ygrids` for optional access.
+
+        '''
+        return self._first(self.ygrids, "y-grid", "ygrids")
+
+    @property
+    def ygrids(self) -> Many[Grid]:
+        ''' Collection of :class:`~bokeh.models.grids.Grid` objects for the y dimension.
+
+        '''
+        return self._grids(1)
+
+    @property
+    def grid(self) -> Grid:
+        ''' The first :class:`~bokeh.models.grids.Grid` object.
+
+        Raises:
+            LookupError: if this plot has no grids. Use :attr:`grids` for optional access.
+
+        '''
+        return self._first(self.grids, "grid", "grids")
+
+    @property
+    def grids(self) -> Many[Grid]:
+        ''' Collection of all :class:`~bokeh.models.grids.Grid` objects.
+
+        '''
+        return self._grids(0, 1)
 
     def add_tile(self, tile_source: TileSource | xyzservices.TileProvider | str, retina: bool = False, **kwargs: Any) -> TileRenderer:
         ''' Adds new ``TileRenderer`` into ``Plot.renderers``
@@ -1031,7 +1218,7 @@ class XYPlot(Plot):
         plots. Doing so may result in undefined behavior.
     """)
 
-    aspect_scale = Float(default=1, help="""
+    aspect_scale = Number(default=1, help="""
     A value to be given for increased aspect ratio control. This value is added
     multiplicatively to the calculated value required for ``match_aspect``.
     ``aspect_scale`` is defined as the ratio of width over height of the figure.

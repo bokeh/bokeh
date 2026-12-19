@@ -112,7 +112,7 @@ more about any of the topics covered in the first steps guides.
         ^^^
         .. image:: /_images/first_steps_4.png
             :align: center
-            :alt: A chart with a tootip
+            :alt: A chart with a tooltip
         +++
         .. button-link:: first_steps/first_steps_4.html
 

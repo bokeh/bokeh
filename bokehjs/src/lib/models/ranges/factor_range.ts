@@ -83,7 +83,7 @@ export function map_one_level(
 ): L1MappingSpec {
   const mapping: L1Mapping = new Map()
 
-  for (let i = 0; i < factors.length; i++) {
+  for (let i = 0, n = factors.length; i < n; i++) {
     const factor = factors[i]
     if (mapping.has(factor)) {
       throw new Error(`duplicate factor or subfactor: ${factor}`)
@@ -325,12 +325,12 @@ export class FactorRange extends Range {
   declare properties: FactorRange.Props
 
   static {
-    this.define<FactorRange.Props>(({Float}) => ({
+    this.define<FactorRange.Props>(({Float, Number}) => ({
       factors:             [ FactorSeq, [] ],
-      factor_padding:      [ Float, 0 ],
-      subgroup_padding:    [ Float, 0.8 ],
-      group_padding:       [ Float, 1.4 ],
-      range_padding:       [ Float, 0 ],
+      factor_padding:      [ Number, 0 ],
+      subgroup_padding:    [ Number, 0.8 ],
+      group_padding:       [ Number, 1.4 ],
+      range_padding:       [ Number, 0 ],
       range_padding_units: [ PaddingUnits, "percent" ],
       start:               [ Float, 0, {readonly: true} ],
       end:                 [ Float, 0, {readonly: true} ],

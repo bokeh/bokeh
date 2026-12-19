@@ -426,12 +426,8 @@ from fnmatch import fnmatch
 from glob import glob
 from typing import TYPE_CHECKING, Any, ClassVar
 
-from tornado.autoreload import watch
-
-from bokeh.application import Application
 from bokeh.resources import DEFAULT_SERVER_PORT, is_ipv6_address
-from bokeh.server.auth_provider import AuthModule, NullAuth
-from bokeh.server.tornado import (
+from bokeh.server._defaults import (
     DEFAULT_SESSION_TOKEN_EXPIRATION,
     DEFAULT_WEBSOCKET_MAX_MESSAGE_SIZE_BYTES,
 )
@@ -813,8 +809,12 @@ class Serve(Subcommand):
             log.info(f"Using override config file: {args.use_config}")
             settings.load_config(args.use_config)
 
-        # protect this import inside a function so that "bokeh info" can work
-        # even if Tornado is not installed
+        # protect these imports inside a function so that other subcommands and
+        # shell completion start quickly, and work even if Tornado is not installed
+        from tornado.autoreload import watch
+
+        from bokeh.application import Application
+        from bokeh.server.auth_provider import AuthModule, NullAuth
         from bokeh.server.server import Server
 
         files: list[str] = []

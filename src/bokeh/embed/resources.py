@@ -33,6 +33,7 @@ from ..core.property.bases import ParameterizedProperty, Property
 from ..core.property.container import Dict, Seq, Tuple
 from ..core.property.descriptors import UnsetValueError
 from ..core.property.string import MathString
+from ..core.serialization import collect_serialized_models
 from ..document import Document
 from ..model import collect_models
 from ..resources import (
@@ -407,14 +408,15 @@ def bundle_extensions(objs: Iterable[HasProps | type[HasProps]] | None, policy: 
             continue
         names.add(name)
         module = __import__(name)
-        if module.__file__ is None:
+        module_file = getattr(module, "__file__", None)
+        if module_file is None:
             continue
         # Resolve the module path so the registered static root lands on the
         # same side of Tornado's realpath check as the files it serves. Under
         # symlinked installs (uv --link-mode symlink, Nix, Bazel) the files
         # resolve into a shared cache; an unresolved root would make every
         # asset 403 (see #15545).
-        base_dir = Path(module.__file__).resolve().parent
+        base_dir = Path(module_file).resolve().parent
         dist_dir = base_dir / "dist"
         if not (base_dir / "bokeh.ext.json").exists():
             continue
@@ -476,7 +478,7 @@ def all_objs(objs: Sequence[HasProps | Document]) -> set[HasProps]:
     return set(collect_models(roots))
 
 
-def _query_extensions(all_objs: set[HasProps], query: Callable[[type[HasProps]], bool]) -> bool:
+def _query_extensions(all_objs: Iterable[HasProps | type[HasProps]], query: Callable[[type[HasProps]], bool]) -> bool:
     names: set[str] = set()
     for obj in all_objs:
         if hasattr(obj, "__implementation__"):
@@ -490,18 +492,28 @@ def _query_extensions(all_objs: set[HasProps], query: Callable[[type[HasProps]],
     return False
 
 
-def use_tables(all_objs: set[HasProps]) -> bool:
+def _uses_model_bases(
+    all_objs: set[HasProps],
+    bases: tuple[type[HasProps], ...],
+    model_types: Iterable[type[HasProps]] | None = None,
+) -> bool:
+    types = {obj.__class__ for obj in all_objs} if model_types is None else set(model_types)
+    return any(issubclass(cls, bases) for cls in types) or _query_extensions(
+        types, lambda cls: issubclass(cls, bases),
+    )
+
+
+def use_tables(all_objs: set[HasProps], model_types: Iterable[type[HasProps]] | None = None) -> bool:
     from ..models.widgets import TableWidget
-    return any(isinstance(obj, TableWidget) for obj in all_objs) or _query_extensions(
-        all_objs, lambda cls: issubclass(cls, TableWidget),
-    )
+    from ..models.widgets.tables import CellEditor, CellFormatter, TableColumn
+
+    return _uses_model_bases(all_objs, (TableWidget, TableColumn, CellFormatter, CellEditor), model_types)
 
 
-def use_widgets(all_objs: set[HasProps]) -> bool:
+def use_widgets(all_objs: set[HasProps], model_types: Iterable[type[HasProps]] | None = None) -> bool:
     from ..models.widgets import Widget
-    return any(isinstance(obj, Widget) for obj in all_objs) or _query_extensions(
-        all_objs, lambda cls: issubclass(cls, Widget),
-    )
+
+    return _uses_model_bases(all_objs, (Widget,), model_types)
 
 
 def _property_supports_math_text(prop: Property[Any]) -> bool:
@@ -561,12 +573,14 @@ def _model_requires_mathjax(model: HasProps) -> bool:
     return False
 
 
-def use_mathjax(all_objs: set[HasProps]) -> bool:
+def use_mathjax(all_objs: set[HasProps], model_types: Iterable[type[HasProps]] | None = None) -> bool:
     from ..models.glyphs import MathTextGlyph
     from ..models.text import MathText
+
+    extension_targets: Iterable[HasProps | type[HasProps]] = all_objs if model_types is None else model_types
     return (
         any(isinstance(obj, (MathTextGlyph, MathText)) or _model_requires_mathjax(obj) for obj in all_objs)
-        or _query_extensions(all_objs, lambda cls: issubclass(cls, MathText))
+        or _query_extensions(extension_targets, lambda cls: issubclass(cls, MathText))
     )
 
 
@@ -627,20 +641,46 @@ def _extension_requirements(model_types: set[type[HasProps]], *,
     return _ordered_extension_requirements(extensions)
 
 
-def requirements_for_objs(objs: Sequence[HasProps | Document]) -> ResourceRequirements:
-    '''Inspect Bokeh objects and return their exact component/extension requirements.'''
+def _serialized_objects_and_types(objs: Sequence[HasProps | Document]) -> tuple[set[HasProps], set[type[HasProps]]]:
     all_objects = all_objs(objs)
+    model_types: set[type[HasProps]] = {obj.__class__ for obj in all_objects}
+    direct_objs: list[HasProps] = []
+    for obj in objs:
+        if isinstance(obj, Document):
+            serialized_objs, serialized_types = obj._serialization_models()
+            all_objects.update(serialized_objs)
+            model_types.update(serialized_types)
+        else:
+            direct_objs.append(obj)
+    if direct_objs:
+        serialized_objs, serialized_types = collect_serialized_models(*direct_objs)
+        all_objects.update(serialized_objs)
+        model_types.update(serialized_types)
+    model_types.update(obj.__class__ for obj in all_objects)
+    return all_objects, model_types
+
+
+def requirements_for_models(
+    all_objects: set[HasProps],
+    model_types: set[type[HasProps]],
+) -> ResourceRequirements:
+    '''Inspect model instances and types to determine their component and extension requirements.'''
     components: list[ResourceComponent] = ["bokeh/core"]
-    if use_widgets(all_objects):
+    if use_widgets(all_objects, model_types):
         components.append("bokeh/widgets")
-    if use_tables(all_objects):
+    if use_tables(all_objects, model_types):
         components.append("bokeh/tables")
     if use_gl(all_objects):
         components.append("bokeh/webgl")
-    if use_mathjax(all_objects):
+    if use_mathjax(all_objects, model_types):
         components.append("bokeh/mathjax")
-    model_types = {obj.__class__ for obj in all_objects}
     return ResourceRequirements(tuple(components), _extension_requirements(model_types))
+
+
+def requirements_for_objs(objs: Sequence[HasProps | Document]) -> ResourceRequirements:
+    '''Inspect Bokeh objects and return their exact component/extension requirements.'''
+    all_objects, model_types = _serialized_objects_and_types(objs)
+    return requirements_for_models(all_objects, model_types)
 
 
 def requirements_for_all_models(*, include_custom_models: bool = True,
@@ -756,6 +796,7 @@ __all__ = (
     "ResourceAssetRequirement",
     "ResourceRequirements",
     "requirements_for_all_models",
+    "requirements_for_models",
     "requirements_for_objs",
     "server_extension_model_types",
     "server_extension_resources",

@@ -24,7 +24,7 @@ export class AjaxDataSource extends WebDataSource {
   declare properties: AjaxDataSource.Props
 
   static {
-    this.define<AjaxDataSource.Props>(({Bool, Int, Str, Dict, Nullable}) => ({
+    this.define<AjaxDataSource.Props>(({Bool, Dict, Int, Nullable, Str}) => ({
       polling_interval: [ Nullable(Int), null ],
       content_type:     [ Str, "application/json" ],
       http_headers:     [ Dict(Str), {} ],

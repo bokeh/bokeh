@@ -1,4 +1,4 @@
-// Keep this code as terse and as close to vanila JS as possible. If we
+// Keep this code as terse and as close to vanilla JS as possible. If we
 // arrived here, it means we should trust no one and need to act properly.
 
 function _burst_into_flames(error: string): void {

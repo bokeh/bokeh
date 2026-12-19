@@ -13,7 +13,10 @@ from __future__ import annotations
 #-----------------------------------------------------------------------------
 # Imports
 #-----------------------------------------------------------------------------
+import gc
 import typing as tp
+from dataclasses import dataclass
+from types import SimpleNamespace
 from unittest.mock import (
     ANY,
     MagicMock,
@@ -34,6 +37,7 @@ from bokeh.core.properties import (
     Required,
 )
 from bokeh.model import Model
+from bokeh.models import Div
 from tests.support.util.api import verify_all
 
 # Module under test
@@ -384,6 +388,63 @@ This is a backwards compatibility alias for the 'bar' property.
 #-----------------------------------------------------------------------------
 # Private API
 #-----------------------------------------------------------------------------
+
+@dataclass
+class _Pair:
+    first: tp.Any
+    second: tp.Any
+
+class _Unvisited(list[tp.Any]):
+    def __iter__(self) -> tp.Iterator[tp.Any]:
+        raise AssertionError("visited after the model was found")
+
+class Test__value_has_ref:
+
+    def _cases(self) -> list[tuple[tp.Any, bool]]:
+        cyclic: list[tp.Any] = [1]
+        cyclic.append(cyclic)
+        shared = [1, 2]
+        return [
+            (1, False),
+            ("a", False),
+            (None, False),
+            (Div(), True),
+            ([1, [2, (3, {4})]], False),
+            ([1, [2, (3, Div())]], True),
+            ({"a": [1, 2]}, False),
+            ({"a": [1, Div()]}, True),
+            ({Div(): 1}, True),
+            (SimpleNamespace(a=1, b=[2]), False),
+            (SimpleNamespace(a=1, b=[Div()]), True),
+            (_Pair(1, [2]), False),
+            (_Pair(1, {"x": Div()}), True),
+            (_Pair, False),
+            (cyclic, False),
+            ([shared, shared, Div()], True),
+        ]
+
+    def test_result(self) -> None:
+        for value, expected in self._cases():
+            assert bcpd._value_has_ref(value) is expected, value
+
+    def test_stops_at_first_model(self) -> None:
+        assert bcpd._value_has_ref([Div(), _Unvisited()]) is True
+        assert bcpd._value_has_ref({"a": Div(), "b": _Unvisited()}) is True
+        assert bcpd._value_has_ref(_Pair([Div()], _Unvisited())) is True
+        pair = _Pair(Div(), 1)
+        del pair.second
+        assert bcpd._value_has_ref(pair) is True
+
+    def test_leaves_no_garbage(self) -> None:
+        cases = self._cases()
+        gc.collect()
+        gc.disable()
+        try:
+            for value, _ in cases:
+                bcpd._value_has_ref(value)
+            assert gc.collect() == 0
+        finally:
+            gc.enable()
 
 #-----------------------------------------------------------------------------
 # Code

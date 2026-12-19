@@ -84,11 +84,11 @@ export class HBar extends LRTB {
   static {
     this.prototype.default_view = HBarView
 
-    this.define<HBar.Props>(({}) => ({
+    this.define<HBar.Props>({
       left:   [ p.XCoordinateSpec, {value: 0} ],
       y:      [ p.YCoordinateSpec, {field: "y"} ],
       height: [ p.DistanceSpec,    {value: 1} ],
       right:  [ p.XCoordinateSpec, {field: "right"} ],
-    }))
+    })
   }
 }

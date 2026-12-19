@@ -32,13 +32,13 @@ export class Jitter extends RangeTransform {
   protected _previous_offsets: Float64Array | null = null
 
   static {
-    this.define<Jitter.Props>(({Float}) => ({
-      mean:         [ Float, 0 ],
-      width:        [ Float, 1 ],
+    this.define<Jitter.Props>(({Number}) => ({
+      mean:         [ Number, 0 ],
+      width:        [ Number, 1 ],
       distribution: [ Distribution, "uniform" ],
     }))
 
-    this.internal<Jitter.Internal>(({Nullable, Ref, AnyRef}) => ({
+    this.internal<Jitter.Internal>(({AnyRef, Nullable, Ref}) => ({
       _generator: [ AnyRef<AbstractRandom>() ], // TODO computed property
       random_generator: [ Nullable(Ref(RandomGenerator)), null, {
         on_update(value, obj: Jitter) {

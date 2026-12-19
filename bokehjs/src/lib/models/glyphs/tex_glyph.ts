@@ -52,7 +52,7 @@ export class TeXGlyph extends MathTextGlyph {
   static {
     this.prototype.default_view = TeXGlyphView
 
-    this.define<TeXGlyph.Props>(({Float, Str, Dict, Tuple, Or}) => ({
+    this.define<TeXGlyph.Props>(({Dict, Float, Or, Str, Tuple}) => ({
       macros: [ Dict(Or(Str, Tuple(Str, Float))), {} ],
       display: [ DisplayMode, "auto" ],
     }))

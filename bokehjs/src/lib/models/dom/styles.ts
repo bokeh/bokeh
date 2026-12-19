@@ -321,7 +321,7 @@ export class Styles extends Model {
   declare properties: Styles.Props
 
   static {
-    this.define<Styles.Props>(({Str, Nullable}) => ({
+    this.define<Styles.Props>(({Nullable, Str}) => ({
       align_content: [ Nullable(Str), null ],
       align_items: [ Nullable(Str), null ],
       align_self: [ Nullable(Str), null ],

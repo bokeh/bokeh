@@ -1,5 +1,7 @@
 import {display} from "#framework/layouts"
 
+import {Document} from "@bokehjs/document"
+
 import {figure} from "@bokehjs/api/plotting"
 import {Column, Row} from "@bokehjs/models"
 import {
@@ -68,7 +70,7 @@ describe("Examples", () => {
       }
     `
 
-    const light_dark = LightDark.create({active: true, stylesheets: [switch_style]})
+    const light_dark = LightDark.create({control: "switch", stylesheets: [switch_style]})
 
     const button_style = `
       .bk-btn {
@@ -269,8 +271,10 @@ describe("Examples", () => {
       Column.create({children: [light_dark, w00, w01, w02, w03, w04, w05, w1, w2, w3, w4, w50, w51, w52, w53, w54, w55, w60, w61, w62, w63, w64, w65]}),
       Column.create({children: [w7, w8, w9, w10, w11, w12, p]}),
     ]
-    const layout = Row.create({children: w_columns, sizing_mode: "stretch_both", stylesheets: [
-      `
+    const layout = Row.create({
+      children: w_columns, sizing_mode: "stretch_both",
+      stylesheets: [
+        `
       :host {
         --border-width: 2px;
         --outline-color: #B74CA7;
@@ -281,8 +285,12 @@ describe("Examples", () => {
         --menu-item-hover-text-decoration: underline;
         background-color: var(--background-color);
       }`,
-    ]})
+      ],
+    })
 
-    await display(layout, [920, 980])
+    const doc = new Document()
+    doc.config.color_scheme = "light"
+    doc.add_root(layout)
+    await display(doc, [920, 980])
   })
 })

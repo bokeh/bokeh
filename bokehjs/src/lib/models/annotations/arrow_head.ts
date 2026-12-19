@@ -32,9 +32,9 @@ export abstract class ArrowHead extends Marking {
   declare __view_type__: ArrowHeadView
 
   static {
-    this.define<ArrowHead.Props>(() => ({
+    this.define<ArrowHead.Props>({
       size: [ p.NumberSpec, 25 ],
-    }))
+    })
   }
 }
 

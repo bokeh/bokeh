@@ -136,7 +136,7 @@ export class HTML extends DOMElement {
   static {
     this.prototype.default_view = HTMLView
 
-    this.define<HTML.Props>(({Node, List, Or}) => ({
+    this.define<HTML.Props>(({List, Node, Or}) => ({
       html: [ Or(Node, HTMLMarkup, List(Or(HTMLMarkup, HTMLRef))) ],
       refs: [ List(HTMLRef), [] ],
     }))

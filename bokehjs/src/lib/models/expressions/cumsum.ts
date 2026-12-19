@@ -1,6 +1,6 @@
 import type {IndexedDataSource} from "../sources/indexed_data_source"
 import {Expression} from "./expression"
-import type {Arrayable} from "core/types"
+import type {Arrayable, Indices} from "core/types"
 import type * as p from "core/properties"
 
 export namespace CumSum {
@@ -24,13 +24,32 @@ export class CumSum extends Expression {
     }))
   }
 
-  protected _v_compute(source: IndexedDataSource): Arrayable<number> {
-    const result = new Float64Array(source.get_length() ?? 0)
+  protected _v_compute(source: IndexedDataSource, indices?: Indices): Arrayable<number> {
+    const n = source.get_length() ?? 0
+    const result = new Float64Array(n)
     const column = (source.get_field(this.field) ?? []) as number[]
-    const offset = this.include_zero ? 1 : 0
-    result[0] = this.include_zero ? 0 : column[0]
-    for (let i = 1; i < result.length; i++) {
-      result[i] = result[i-1] + column[i-offset]
+    if (indices == null) {
+      if (n > 0) {
+        const offset = this.include_zero ? 1 : 0
+        result[0] = this.include_zero ? 0 : column[0]
+        for (let i = 1; i < n; i++) {
+          result[i] = result[i-1] + column[i-offset]
+        }
+      }
+    } else {
+      let sum = 0
+      for (const i of indices) {
+        if (i >= n) {
+          break
+        }
+        if (this.include_zero) {
+          result[i] = sum
+          sum += column[i]
+        } else {
+          sum += column[i]
+          result[i] = sum
+        }
+      }
     }
     return result
   }

@@ -47,7 +47,7 @@ from .bases import (
 from .descriptors import ColumnDataPropertyDescriptor
 from .enum import Enum
 from .exceptions import ValidationError
-from .numeric import Int
+from .primitive import Int
 from .singletons import Undefined, _NotGiven
 from .wrappers import (
     PropertyValueColumnData,

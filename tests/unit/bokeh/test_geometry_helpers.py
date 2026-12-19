@@ -9,6 +9,7 @@ import pytest
 
 from bokeh.document import Document
 from bokeh.geometry import (
+    GeometryValue,
     geometry_collection,
     line_string,
     multi_line_string,
@@ -17,7 +18,8 @@ from bokeh.geometry import (
     point,
     polygon,
 )
-from bokeh.models import GeometryDataSource
+from bokeh.models import Geometry, GeometryDataSource
+from bokeh.plotting import figure
 from bokeh.protocol import apply_patch, patch_doc
 
 
@@ -34,21 +36,33 @@ def geometry_input(request):
     return request.param
 
 
-def test_helpers_ingest_as_plain_geojson() -> None:
+@pytest.fixture
+def helper_geometries() -> list[GeometryValue]:
     ring = [[0, 0], [4, 0], [4, 4], [0, 4]]
     hole = [[1, 1], [2, 1], [1, 2]]
-    geometries = [
+    return [
         point([1, 2]), multi_point([[1, 2], [3, 4]]),
         line_string([[0, 0], [1, 1]]), multi_line_string([[[0, 0], [1, 1]], [[2, 2], [3, 3]]]),
         polygon([ring, hole]), multi_polygon([[ring, hole], [ring]]),
         geometry_collection([point([2, 3]), line_string([[2, 3], [4, 5]])]),
     ]
 
-    source = GeometryDataSource(geometries=geometries, data=dict(name=list("abcdefg")))
 
-    assert all(type(geometry) is dict for geometry in geometries)
-    assert source.geometries == geometries
+def test_helpers_ingest_as_plain_geojson(helper_geometries: list[GeometryValue]) -> None:
+    source = GeometryDataSource(geometries=helper_geometries, data=dict(name=list("abcdefg")))
+
+    assert all(type(geometry) is dict for geometry in helper_geometries)
+    assert source.geometries == helper_geometries
     assert source.data == {"name": list("abcdefg")}
+
+
+def test_helpers_bind_to_geometry_glyph_preserving_feature_structure(helper_geometries: list[GeometryValue]) -> None:
+    source = GeometryDataSource(geometries=helper_geometries)
+
+    renderer = figure().add_glyph(source, Geometry(geometry="geometry"))
+    assert renderer.data_source is source
+    assert len(source.geometries[-1]["geometries"]) == 2
+    assert len(source.geometries[4]["coordinates"]) == 2
 
 
 def test_patch_keeps_helper_coordinates_independent() -> None:

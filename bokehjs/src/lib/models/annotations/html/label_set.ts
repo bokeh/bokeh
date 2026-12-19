@@ -43,7 +43,7 @@ export class HTMLLabelSetView extends DataAnnotationView {
 
   map_data(): void {
     const {x_scale, y_scale} = this.coordinates
-    const panel = this.layout != null ? this.layout : this.plot_view.frame
+    const panel = this.layout ?? this.plot_view.frame
 
     this.sx = (() => {
       switch (this.model.x_units) {
@@ -190,7 +190,7 @@ export class HTMLLabelSet extends DataAnnotation {
       ["background_", mixins.FillVector],
     ])
 
-    this.define<HTMLLabelSet.Props>(() => ({
+    this.define<HTMLLabelSet.Props>({
       x:            [ p.XCoordinateSpec, {field: "x"} ],
       y:            [ p.YCoordinateSpec, {field: "y"} ],
       x_units:      [ CoordinateUnits, "data" ],
@@ -199,7 +199,7 @@ export class HTMLLabelSet extends DataAnnotation {
       angle:        [ p.AngleSpec, 0 ],
       x_offset:     [ p.NumberSpec, {value: 0} ],
       y_offset:     [ p.NumberSpec, {value: 0} ],
-    }))
+    })
 
     this.override<HTMLLabelSet.Props>({
       background_fill_color: null,

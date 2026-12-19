@@ -40,6 +40,33 @@ There is a colorbar on the right of the plot which is obtained using
 :meth:`~bokeh.models.ContourRenderer.construct_color_bar`. It automatically
 displays the same fill and line visual properties as the contour plot.
 
+The line renderer stores one ``MultiLineString`` per contour level. Each
+disconnected path has its own coordinate array. A level with no lines has
+an empty list of paths. To select a whole level by tapping any of its paths,
+target the line renderer explicitly::
+
+    from bokeh.models import TapTool
+
+    contours = p.contour(x, y, z, levels, line_color="black")
+    p.add_tools(TapTool(renderers=[contours.line_renderer]))
+
+For explicit placements, use the same renderer helpers as for other
+:ref:`Geometry lines <ug_basic_areas_geometry_lines>`. This example marks the
+quarter point, labels the midpoint and shows the endpoint of each level.
+
+.. code-block:: python
+
+    from bokeh.models import ScatterMarking
+
+    lines = contours.line_renderer
+    lines.add_path_marking(ScatterMarking(size=10), at=0.25)
+    lines.add_labels("levels", at=0.5, y_offset=12)
+    lines.add_arrowheads(at="end")
+    lines.add_axis_labels(at="end", side="right")
+
+Each position is measured across the paths of a single level. Empty
+levels are skipped.
+
 Contour labels
 --------------
 
@@ -178,9 +205,9 @@ To exclude grid points from the contour calculation then either use a NumPy
 masked array for ``z`` with the excluded grid points masked out, or set the
 ``z`` values of those grid points to ``np.nan``.
 
-Contour lines are implemented using a :class:`~bokeh.models.glyphs.MultiLine`
-glyph and filled contour polygons as a :class:`~bokeh.models.glyphs.MultiPolygons`
-glyph with the ``line_width`` set to zero.
+Contour lines and filled contour polygons are both implemented using the
+:class:`~bokeh.models.glyphs.Geometry` glyph. The filled polygons have their
+``line_width`` set to zero so their boundaries are drawn only by the contour lines.
 
 The calculation of contours is performed by ``ContourPy``. For information
 about this see the `ContourPy documentation <https://contourpy.readthedocs.io>`_.

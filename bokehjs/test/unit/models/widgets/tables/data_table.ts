@@ -2,6 +2,7 @@ import {display, column} from "#framework/layouts"
 import {restorable} from "#framework/util"
 import {spy} from "sinon"
 import {TableColumn} from "@bokehjs/models/widgets/tables/table_column"
+import {BooleanFormatter} from "@bokehjs/models/widgets/tables/cell_formatters"
 import {IndexFilter} from "@bokehjs/models/filters/index_filter"
 import {expect} from "#framework/assertions"
 
@@ -282,10 +283,12 @@ describe("data_table module", () => {
     })
 
     it("should support sorting NaNs and infinities", async () => {
-      const source = ColumnDataSource.create({data: {
-        index: ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"],
-        col0: [3.4, -Infinity, NaN, 1.21, 1.2, -Infinity, Infinity, 0, NaN, -10],
-      }})
+      const source = ColumnDataSource.create({
+        data: {
+          index: ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"],
+          col0: [3.4, -Infinity, NaN, 1.21, 1.2, -Infinity, Infinity, 0, NaN, -10],
+        },
+      })
       const view = IndexedSubset.create()
       await build(view, source)
       const dp = new TableDataProvider(source, view)
@@ -332,6 +335,47 @@ describe("data_table module", () => {
         {__bkdt_internal_index__: 1, index: "B", col0: -Infinity},
         {__bkdt_internal_index__: 5, index: "F", col0: -Infinity},
       ])
+    })
+
+    it("renders visible non-zero-sized icons for BooleanFormatter in DataTable", async () => {
+      const icons = ["check", "check-circle", "check-circle-o", "check-square", "check-square-o"] as const
+      const source = ColumnDataSource.create({data: {flag: [true, false]}})
+      const columns = icons.map((icon) =>
+        TableColumn.create({field: "flag", title: icon, formatter: BooleanFormatter.create({icon})}),
+      )
+      const table = DataTable.create({
+        source,
+        columns,
+        index_position: null,
+        width: 500,
+        height: 100,
+      })
+      const {view} = await display(table, [500, 100])
+      const rows = view.shadow_el.querySelectorAll(".slick-row")
+      expect(rows.length).to.be.equal(2)
+
+      const true_cells = rows[0].querySelectorAll(".slick-cell")
+      const false_cells = rows[1].querySelectorAll(".slick-cell")
+      expect(true_cells.length).to.be.equal(icons.length)
+      expect(false_cells.length).to.be.equal(icons.length)
+
+      for (let j = 0, n = icons.length; j < n; j++) {
+        const icon_el = true_cells[j].querySelector("i")
+        expect(icon_el).to.not.be.null
+        expect(icon_el!.classList.contains(icons[j])).to.be.true
+
+        const rect = icon_el!.getBoundingClientRect()
+        expect(rect.width).to.be.above(0)
+        expect(rect.height).to.be.above(0)
+
+        const style = getComputedStyle(icon_el!)
+        const mask = style.maskImage != "none" ? style.maskImage : style.webkitMaskImage
+        expect(mask.includes("data:image/svg+xml")).to.be.true
+        expect(style.backgroundColor).to.not.be.equal("rgba(0, 0, 0, 0)")
+
+        expect(false_cells[j].querySelector("i")).to.be.null
+        expect(false_cells[j].textContent).to.be.equal("")
+      }
     })
   })
 })
