@@ -1,6 +1,7 @@
 import * as sinon from "sinon"
 
 import {expect} from "#framework/assertions"
+import {PlotActions, xy} from "#framework/interactive"
 import {display, fig} from "#framework/layouts"
 import {restorable} from "#framework/util"
 
@@ -9,9 +10,13 @@ import type {ArcView} from "@bokehjs/models/glyphs/arc"
 import {attachment_anchor, resolve_anchor} from "@bokehjs/models/renderers/attachment_anchor"
 import {upright_angle} from "@bokehjs/models/renderers/label_layout"
 import {TextBox} from "@bokehjs/core/graphics"
-import {IndexedSubset, ColumnDataSource, CumSum, GlyphRenderer, IndexFilter, Range1d, VBar} from "@bokehjs/models"
+import {
+  BoxSelectTool, ColumnDataSource, CumSum, EdgesOnly, GlyphRenderer, GraphRenderer,
+  HoverTool, IndexFilter, IndexedSubset, LassoSelectTool, Line, MultiLine, Range1d,
+  Scatter, StaticLayoutProvider, Step, TapTool, VBar,
+} from "@bokehjs/models"
 
-const {abs, cos, hypot, PI, sin} = Math
+const {abs, cos, hypot, min, PI, sin} = Math
 
 describe("Attached labels", () => {
   it("uses the plot's computed font size for relative text sizes", async () => {
@@ -507,9 +512,347 @@ describe("Attached labels", () => {
     expect(boxes[0].position.sx > view.frame.bbox.left).to.be.true
     expect(points.view.masked?.ones()).to.be.equal(Int32Array.of(1))
 
+    const label_point = {type: "point" as const, sx: boxes[0].position.sx, sy: boxes[0].position.sy}
+    const grv = view.owner.get_one(points)
+    expect(grv.hit_test(label_point)?.indices).to.be.equal([1])
+
     filter.indices = [2]
     await view.ready
     expect(render()).to.be.equal([])
+    expect(grv.hit_test(label_point)?.indices).to.be.equal([])
+  })
+
+  it("hit-tests attached labels across point, span, rect, and poly geometries with subset-to-source mapping", async () => {
+    const source = ColumnDataSource.create({
+      data: {
+        x0: [1, 2, 1], y0: [1, 2, 7], x1: [2, 3, 2], y1: [1, 2, 7],
+        label: ["Alpha", "Beta", "Gamma target"],
+      },
+    })
+    const filter = IndexFilter.create({indices: [2, 0]})
+    const plot = fig([320, 260], {
+      min_border: 0, x_axis_type: null, y_axis_type: null,
+      x_range: Range1d.create({start: 0, end: 10}),
+      y_range: Range1d.create({start: 0, end: 10}),
+    })
+    const segments = plot.segment({field: "x0"}, {field: "y0"}, {field: "x1"}, {field: "y1"}, {
+      source, view: IndexedSubset.create({filter}), line_width: 1,
+    })
+    const labels = segments.add_labels("label", {
+      at: 0.5, x_offset: 90, background_fill_color: "#ffffff", padding: 8,
+    })
+    using paint = restorable(sinon.stub(TextBox.prototype, "paint"))
+    const {view} = await display(plot)
+    paint.resetHistory()
+    view.export("png")
+    const boxes = paint.thisValues as TextBox[]
+    expect(boxes.map((box) => box.text)).to.be.equal(["Alpha", "Gamma target"])
+
+    const gamma_box = boxes.find((box) => box.text == "Gamma target")!
+    const unpadded = gamma_box._rect()
+    const padded = gamma_box.rect(8)
+    const grv = view.owner.get_one(segments)
+
+    // Hitting the right-side padded region away from the unpadded text still hits source row 2.
+    const edge_sx = unpadded.p2.x + 5
+    const center_sy = gamma_box.position.sy
+    expect(edge_sx > unpadded.p2.x && edge_sx < padded.p2.x).to.be.true
+    expect(grv.hit_test({type: "point", sx: edge_sx, sy: center_sy})?.indices).to.be.equal([2])
+    expect(grv.hit_test({type: "span", direction: "h", sx: edge_sx, sy: center_sy})?.indices).to.be.equal([2])
+    expect(grv.hit_test({type: "rect", sx0: edge_sx - 1, sx1: edge_sx + 1, sy0: center_sy - 1, sy1: center_sy + 1})?.indices).to.be.equal([2])
+    expect(grv.hit_test({
+      type: "poly",
+      sx: [edge_sx - 1, edge_sx + 2, edge_sx + 2, edge_sx - 1],
+      sy: [center_sy - 2, center_sy - 2, center_sy + 2, center_sy + 2],
+    })?.indices).to.be.equal([2])
+
+    // Removing the background fill shrinks the hit box to the unpadded text rect.
+    labels.background_fill_color = null
+    expect(grv.hit_test({type: "point", sx: edge_sx, sy: center_sy})?.indices).to.be.equal([])
+    expect(grv.hit_test({type: "point", sx: gamma_box.position.sx, sy: center_sy})?.indices).to.be.equal([2])
+  })
+
+  it("hit-tests rotated path-oriented labels accurately", async () => {
+    const plot = fig([300, 300], {
+      min_border: 0, x_axis_type: null, y_axis_type: null,
+      x_range: Range1d.create({start: 0, end: 10}),
+      y_range: Range1d.create({start: 0, end: 10}),
+    })
+    const segments = plot.segment([2], [2], [8], [8], {line_width: 1})
+    segments.add_labels({value: "Rotated Label"}, {
+      at: 0.5, orientation: "path", normal_offset: 36, text_font_size: "14px",
+    })
+    using paint = restorable(sinon.stub(TextBox.prototype, "paint"))
+    const {view} = await display(plot)
+    paint.resetHistory()
+    view.export("png")
+    const box = paint.firstCall.thisValue as TextBox
+    const {p0, p1, p2, p3} = box.rect()
+    const grv = view.owner.get_one(segments)
+
+    // Near an interior rotated endpoint: inside the rotated box and far from the host shaft.
+    const rotated_sample = {
+      sx: box.position.sx + 0.35*(p1.x - p0.x),
+      sy: box.position.sy + 0.35*(p1.y - p0.y),
+    }
+    expect(grv.hit_test({type: "point", ...rotated_sample})?.indices).to.be.equal([0])
+
+    // Inside the axis-aligned bounding box of the rotated text, yet strictly outside the rotated rect.
+    const aabb_corner = {
+      sx: min(p0.x, p1.x, p2.x, p3.x) + 1,
+      sy: min(p0.y, p1.y, p2.y, p3.y) + 1,
+    }
+    expect(grv.hit_test({type: "point", ...aabb_corner})?.indices).to.be.equal([])
+
+    // Selection rect overlapping only the rotated corner region hits row 0; one outside the rotated edge misses.
+    const min_y = min(p0.y, p1.y, p2.y, p3.y)
+    expect(grv.hit_test({
+      type: "rect",
+      sx0: rotated_sample.sx - 2, sx1: rotated_sample.sx + 2,
+      sy0: rotated_sample.sy - 2, sy1: rotated_sample.sy + 2,
+    })?.indices).to.be.equal([0])
+    expect(grv.hit_test({
+      type: "rect",
+      sx0: aabb_corner.sx - 1, sx1: aabb_corner.sx + 1,
+      sy0: min_y, sy1: min_y + 2,
+    })?.indices ?? []).to.be.equal([])
+  })
+
+  it("never produces hits for hidden, filtered, zero-sized, or empty labels", async () => {
+    const source = ColumnDataSource.create({
+      data: {
+        x: [2, 4, 6, 8],
+        y: [5, 5, 5, 5],
+        label: ["Visible", "", null, "ZeroAlpha"],
+        alpha: [1, 1, 1, 0],
+      },
+    })
+    const filter = IndexFilter.create({indices: [0, 1, 2, 3]})
+    const plot = fig([400, 200], {
+      min_border: 0, x_axis_type: null, y_axis_type: null,
+      x_range: Range1d.create({start: 0, end: 10}),
+      y_range: Range1d.create({start: 0, end: 10}),
+    })
+    const points = plot.scatter({field: "x"}, {field: "y"}, {
+      size: 2, source, view: IndexedSubset.create({filter}),
+    })
+    const labels = points.add_labels("label", {
+      y_offset: 40, text_alpha: {field: "alpha"}, text_font_size: "14px",
+    })
+    const {view} = await display(plot)
+    const grv = view.owner.get_one(points)
+
+    const band_rect = (row_x: number) => ({
+      type: "rect" as const,
+      sx0: view.frame.x_scale.compute(row_x) - 30,
+      sx1: view.frame.x_scale.compute(row_x) + 30,
+      sy0: view.frame.y_scale.compute(5) - 60,
+      sy1: view.frame.y_scale.compute(5) - 20,
+    })
+
+    expect(grv.hit_test(band_rect(2))?.indices).to.be.equal([0])
+    expect(grv.hit_test(band_rect(4))?.indices).to.be.equal([])
+    expect(grv.hit_test(band_rect(6))?.indices).to.be.equal([])
+    expect(grv.hit_test(band_rect(8))?.indices).to.be.equal([])
+
+    labels.visible = false
+    expect(grv.hit_test(band_rect(2))?.indices).to.be.equal([])
+
+    labels.visible = true
+    labels.text_color = null
+    expect(grv.hit_test(band_rect(2))?.indices).to.be.equal([])
+
+    labels.text_color = "black"
+    labels.text_font_size = "0px"
+    expect(grv.hit_test(band_rect(2))?.indices).to.be.equal([])
+
+    labels.text_font_size = "14px"
+    filter.indices = [1, 2, 3]
+    await view.ready
+    expect(grv.hit_test(band_rect(2))?.indices).to.be.equal([])
+
+    filter.indices = [0]
+    await view.ready
+    points.visible = false
+    expect(grv.hit_test(band_rect(2))).to.be.null
+  })
+
+  it("supports HoverTool, TapTool, BoxSelectTool, and LassoSelectTool through attached labels", async () => {
+    const hover = HoverTool.create({tooltips: [["name", "@name"]]})
+    const tap = TapTool.create()
+    const box = BoxSelectTool.create()
+    const lasso = LassoSelectTool.create()
+    const source = ColumnDataSource.create({
+      data: {
+        x0: [2, 2], y0: [3, 7], x1: [4, 4], y1: [3, 7],
+        name: ["BottomLabel", "TopLabel"],
+      },
+    })
+    const plot = fig([360, 260], {
+      min_border: 0, x_axis_type: null, y_axis_type: null,
+      x_range: Range1d.create({start: 0, end: 10}),
+      y_range: Range1d.create({start: 0, end: 10}),
+      tools: [hover, tap, box, lasso],
+      active_tap: tap,
+      active_drag: box,
+    })
+    const segments = plot.segment({field: "x0"}, {field: "y0"}, {field: "x1"}, {field: "y1"}, {
+      source, line_width: 1,
+    })
+    segments.add_labels("name", {at: 0.5, x_offset: 110, text_font_size: "14px"})
+    using paint = restorable(sinon.spy(TextBox.prototype, "paint"))
+    const {view} = await display(plot)
+    const [bottom_box, top_box] = paint.thisValues as TextBox[]
+    const actions = new PlotActions(view, {units: "screen"})
+    const hover_view = view.owner.get_one(hover)
+
+    await actions.hover(xy(top_box.position.sx, top_box.position.sy))
+    expect(hover_view._current_entries.map((entry) => entry.vars.index)).to.be.equal([1])
+
+    await actions.tap(xy(bottom_box.position.sx, bottom_box.position.sy))
+    expect(source.selected.indices).to.be.equal([0])
+
+    // Both selected row 0 and nonselected row 1 labels stay hit-testable after selection repaint.
+    await view.ready
+    view.export("png")
+    const grv = view.owner.get_one(segments)
+    expect(grv.hit_test({type: "point", sx: top_box.position.sx, sy: top_box.position.sy})?.indices).to.be.equal([1])
+    expect(grv.hit_test({type: "point", sx: bottom_box.position.sx, sy: bottom_box.position.sy})?.indices).to.be.equal([0])
+
+    await actions.pan(
+      xy(top_box.position.sx - 10, top_box.position.sy - 6),
+      xy(top_box.position.sx + 10, top_box.position.sy + 6),
+    )
+    expect(source.selected.indices).to.be.equal([1])
+
+    box.active = false
+    lasso.active = true
+    const {p0, p1, p2, p3} = bottom_box.rect()
+    const poly = [
+      xy(p0.x - 4, p0.y - 4),
+      xy(p1.x + 4, p1.y - 4),
+      xy(p2.x + 4, p2.y + 4),
+      xy(p3.x - 4, p3.y + 4),
+      xy(p0.x - 4, p0.y - 4),
+    ]
+    await actions.pan_along({type: "poly", xys: poly})
+    expect(source.selected.indices).to.be.equal([0])
+  })
+
+  it("supports HoverTool on MultiLine, Bezier, and GraphRenderer attached labels", async () => {
+    const hover_bezier = HoverTool.create({tooltips: [["label", "@label"]]})
+    const hover_multi = HoverTool.create({tooltips: [["label", "@label"]]})
+    const hover_graph = HoverTool.create({tooltips: [["label", "@label"]]})
+    const plot = fig([340, 260], {
+      min_border: 0, x_axis_type: null, y_axis_type: null,
+      x_range: Range1d.create({start: 0, end: 10}),
+      y_range: Range1d.create({start: 0, end: 10}),
+      tools: [hover_bezier, hover_multi, hover_graph],
+    })
+    const bezier = plot.bezier({
+      x0: [1], y0: [2], x1: [3], y1: [2], cx0: [1], cy0: [3], cx1: [3], cy1: [3],
+      source: {label: ["BezierEdge"]},
+    })
+    bezier.add_labels("label", {at: 0.5, x_offset: 120, text_font_size: "14px"})
+    hover_bezier.renderers = [bezier]
+
+    const multi = plot.multi_line({
+      xs: [[1, 3]], ys: [[4, 4]],
+      source: {label: ["MultiEdge"]},
+    })
+    multi.add_labels("label", {at: 0.5, x_offset: 120, text_font_size: "14px"})
+    hover_multi.renderers = [multi]
+
+    const node_source = ColumnDataSource.create({data: {index: [0, 1]}})
+    const edge_source = ColumnDataSource.create({data: {start: [0], end: [1], label: ["GraphEdgeLabel"]}})
+    const graph = GraphRenderer.create({
+      node_renderer: GlyphRenderer.create({glyph: Scatter.create(), data_source: node_source}),
+      edge_renderer: GlyphRenderer.create({glyph: MultiLine.create(), data_source: edge_source}),
+      layout_provider: StaticLayoutProvider.create({
+        graph_layout: new Map([[0, [2, 7]], [1, [5, 8]]]),
+      }),
+      inspection_policy: EdgesOnly.create(),
+    })
+    graph.add_edge_labels("label", {y_offset: 30, text_font_size: "14px"})
+    plot.add_renderers(graph)
+    hover_graph.renderers = [graph]
+
+    using paint = restorable(sinon.spy(TextBox.prototype, "paint"))
+    const {view} = await display(plot)
+    const boxes = paint.thisValues as TextBox[]
+    const bezier_box = boxes.find((box) => box.text == "BezierEdge")!
+    const multi_box = boxes.find((box) => box.text == "MultiEdge")!
+    const graph_box = boxes.find((box) => box.text == "GraphEdgeLabel")!
+    const actions = new PlotActions(view, {units: "screen"})
+
+    await actions.hover(xy(bezier_box.position.sx, bezier_box.position.sy))
+    expect(view.owner.get_one(hover_bezier)._current_entries.map((entry) => entry.vars.index)).to.be.equal([0])
+
+    await actions.hover(xy(multi_box.position.sx, multi_box.position.sy))
+    expect(view.owner.get_one(hover_multi)._current_entries.map((entry) => entry.vars.index)).to.be.equal([0])
+
+    await actions.hover(xy(graph_box.position.sx, graph_box.position.sy))
+    expect(view.owner.get_one(hover_graph)._current_entries.map((entry) => entry.vars.index)).to.be.equal([0])
+  })
+
+  it("reuses retained hit geometry and stays synchronized across source, layout, font, and placement changes", async () => {
+    const source = ColumnDataSource.create({
+      data: {
+        x: [2], y: [5], label: ["Hi"],
+      },
+    })
+    const x_range = Range1d.create({start: 0, end: 10})
+    const plot = fig([400, 260], {
+      min_border: 0, x_axis_type: null, y_axis_type: null,
+      x_range, y_range: Range1d.create({start: 0, end: 10}),
+    })
+    const points = plot.scatter({field: "x"}, {field: "y"}, {size: 4, source})
+    const labels = points.add_labels("label", {
+      x_offset: 60, y_offset: 0, text_font_size: "1em",
+    })
+    const {view} = await display(plot)
+    const grv = view.owner.get_one(points)
+    using sync = restorable(sinon.spy(grv, "sync_attachment_hits"))
+    using measure = restorable(sinon.spy(TextBox, "text_reach"))
+
+    // Initial retained hit geometry avoids re-syncing across repeated hit tests.
+    const sx0 = view.frame.x_scale.compute(2) + 60
+    const sy0 = view.frame.y_scale.compute(5)
+    expect(grv.hit_test({type: "point", sx: sx0, sy: sy0})?.indices).to.be.equal([0])
+    expect(grv.hit_test({type: "point", sx: sx0 + 1, sy: sy0})?.indices).to.be.equal([0])
+    expect(sync.callCount).to.be.equal(0)
+    expect(measure.callCount).to.be.equal(0)
+
+    // Placement change invalidates and updates retained geometry immediately.
+    labels.x_offset = 140
+    expect(grv.hit_test({type: "point", sx: sx0, sy: sy0})?.indices).to.be.equal([])
+    expect(grv.hit_test({type: "point", sx: view.frame.x_scale.compute(2) + 140, sy: sy0})?.indices).to.be.equal([0])
+    expect(sync.callCount).to.be.equal(1)
+
+    // Source update synchronizes retained geometry after source change.
+    source.patch({x: [[0, 4]], label: [[0, "Wide"]]})
+    await view.ready
+    const sx1 = view.frame.x_scale.compute(4) + 140
+    expect(grv.hit_test({type: "point", sx: sx0, sy: sy0})?.indices).to.be.equal([])
+    expect(grv.hit_test({type: "point", sx: sx1, sy: sy0})?.indices).to.be.equal([0])
+
+    // Font update via host base CSS size synchronizes relative label dimensions.
+    expect(grv.hit_test({type: "point", sx: sx1, sy: sy0 - 16})?.indices).to.be.equal([])
+    view.el.style.fontSize = "40px"
+    expect(grv.hit_test({type: "point", sx: sx1, sy: sy0 - 16})?.indices).to.be.equal([0])
+
+    // Range and layout updates synchronize mapped label positions.
+    x_range.setv({start: 3, end: 13})
+    const sx2 = view.frame.x_scale.compute(4) + 140
+    expect(grv.hit_test({type: "point", sx: sx1, sy: sy0})?.indices).to.be.equal([])
+    expect(grv.hit_test({type: "point", sx: sx2, sy: sy0})?.indices).to.be.equal([0])
+
+    plot.height = 100
+    await view.ready
+    const sy3 = view.frame.y_scale.compute(5)
+    expect(sy3 != sy0).to.be.true
+    expect(grv.hit_test({type: "point", sx: sx2, sy: sy0})?.indices).to.be.equal([])
+    expect(grv.hit_test({type: "point", sx: sx2, sy: sy3})?.indices).to.be.equal([0])
   })
 
   it("evaluates offset and visual expressions over view.indices", async () => {
@@ -557,4 +900,82 @@ describe("Attached labels", () => {
     expect(updated[1].position.sx).to.be.similar(base_x + 50)
     expect(updated.map((box) => box.outline_width)).to.be.equal([2, 5])
   })
+
+  for (const kind of ["line", "step"] as const) {
+    it(`matches painted labels during hit-cache rebuilds on filtered ${kind} renderers`, async () => {
+      const source = ColumnDataSource.create({
+        data: {
+          x: [1, 4, 8],
+          y: [5, 5, 5],
+          label: ["L0", "L1", "L2"],
+        },
+      })
+      const filter = IndexFilter.create({indices: [0, 2]})
+      const glyph = kind == "line"
+        ? Line.create({x: {field: "x"}, y: {field: "y"}})
+        : Step.create({x: {field: "x"}, y: {field: "y"}})
+      const hover_glyph = kind == "line"
+        ? Line.create({x: {field: "x"}, y: {field: "y"}, line_color: "green"})
+        : Step.create({x: {field: "x"}, y: {field: "y"}, line_color: "green"})
+      const renderer = GlyphRenderer.create({
+        glyph,
+        hover_glyph,
+        data_source: source,
+        view: IndexedSubset.create({filter}),
+      })
+      const labels = renderer.add_labels("label", {
+        at: "center",
+        y_offset: 36,
+        text_font_size: "14px",
+        padding: 4,
+      })
+      const plot = fig([400, 260], {
+        min_border: 0,
+        x_axis_type: null,
+        y_axis_type: null,
+        x_range: Range1d.create({start: 0, end: 10}),
+        y_range: Range1d.create({start: 0, end: 10}),
+        renderers: [renderer],
+      })
+
+      using paint = restorable(sinon.stub(TextBox.prototype, "paint"))
+      const {view} = await display(plot)
+      const grv = view.owner.get_one(renderer)
+      const sy = view.frame.y_scale.compute(5)
+      const sx0 = view.frame.x_scale.compute(1)
+      const sx2 = view.frame.x_scale.compute(8)
+
+      const painted_texts = () => {
+        paint.resetHistory()
+        view.export("png")
+        return (paint.thisValues as TextBox[]).map((box) => box.text)
+      }
+
+      // Initial paint only renders the pass indices passed for the filtered Line/Step.
+      expect(painted_texts()).to.be.equal(["L0"])
+      expect(grv.hit_test({type: "point", sx: sx0, sy: sy - 36})?.indices).to.be.equal([0])
+      expect(grv.hit_test({type: "point", sx: sx2, sy: sy - 36})?.indices).to.be.equal([])
+
+      // Cache invalidation via placement change before repaint must rebuild the same label set.
+      labels.y_offset = 44
+      expect(grv.hit_test({type: "point", sx: sx0, sy: sy - 44})?.indices).to.be.equal([0])
+      expect(grv.hit_test({type: "point", sx: sx2, sy: sy - 44})?.indices).to.be.equal([])
+      await view.ready
+      expect(painted_texts()).to.be.equal(["L0"])
+
+      // Hover-only and selection + inspection states must also match between immediate rebuild and repaint.
+      source.inspected.indices = [0]
+      labels.y_offset = 52
+      expect(grv.hit_test({type: "point", sx: sx0, sy: sy - 52})?.indices).to.be.equal([0])
+      expect(grv.hit_test({type: "point", sx: sx2, sy: sy - 52})?.indices).to.be.equal([])
+      await view.ready
+      expect(painted_texts()).to.be.equal(["L0"])
+
+      source.selected.indices = [0]
+      expect(grv.hit_test({type: "point", sx: sx0, sy: sy - 52})?.indices).to.be.equal([0])
+      expect(grv.hit_test({type: "point", sx: sx2, sy: sy - 52})?.indices).to.be.equal([])
+      await view.ready
+      expect(painted_texts()).to.be.equal(["L0", "L0"])
+    })
+  }
 })
