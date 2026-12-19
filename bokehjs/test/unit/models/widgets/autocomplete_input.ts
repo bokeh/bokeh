@@ -458,6 +458,51 @@ describe("AutocompleteInput", () => {
     expect(obj.value).to.be.equal("Lodz")
   })
 
+  it("should support changing restrict while offering completions", async () => {
+    for (const how of ["enter", "blur", "click"]) {
+      const obj = AutocompleteInput.create({completions: ["apple", "apricot"], min_characters: 1, restrict: true})
+      const {view} = await display(obj, [500, 300])
+      const {input_el, type, press} = typing(view)
+      const active = () => input_el.getAttribute("aria-activedescendant")
+
+      input_el.focus()
+      await type("ap")
+      expect(active()).to.be.equal("menu-option-0")
+      if (how == "click") {
+        document.body.dispatchEvent(new MouseEvent("mousedown", {bubbles: true}))
+      }
+      obj.restrict = false
+      await view.ready
+      expect(active()).to.be.null
+      if (how == "enter") {
+        await press("Enter")
+      } else {
+        input_el.blur()
+        await view.ready
+      }
+      expect(obj.value).to.be.equal("ap")
+      expect(input_el.value).to.be.equal("ap")
+    }
+
+    const obj = AutocompleteInput.create({completions: ["apple", "apricot"], min_characters: 1, restrict: true})
+    const {view} = await display(obj, [500, 300])
+    const {type, press, input_el} = typing(view)
+
+    // A completion picked with arrow keys stays highlighted.
+    await type("ap")
+    await press("ArrowDown")
+    obj.restrict = false
+    await view.ready
+    await press("Enter")
+    expect(obj.value).to.be.equal("apricot")
+
+    await type("ap")
+    expect(input_el.getAttribute("aria-activedescendant")).to.be.null
+    obj.restrict = true
+    await view.ready
+    expect(input_el.getAttribute("aria-activedescendant")).to.be.equal("menu-option-0")
+  })
+
   it("should submit the chosen completion", async () => {
     const completions = ["apple", "apricot", "avocado"]
     const obj = AutocompleteInput.create({completions, min_characters: 1})

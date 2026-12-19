@@ -627,6 +627,17 @@ export class CompletionsList {
     }
   }
 
+  /**
+   * Updates the highlight after `preselect` changed, unless a completion was
+   * picked with arrow keys.
+   */
+  update_preselect(): void {
+    if (!this.picked) {
+      this.dismissed = null
+      this._highlight_default()
+    }
+  }
+
   /** Marks that completions are being searched for, until updated or hidden. */
   search(): void {
     this.searching.value = true
@@ -1022,6 +1033,8 @@ export function Combobox(props: ComboboxProps): VNode {
 
   // The text when the combobox got focus, or last reported to the owner.
   const reported_ref = useRef("")
+
+  useLayoutEffect(() => list.update_preselect(), [preselect, list])
 
   const disabled = attributes.disabled == true
   useLayoutEffect(() => {
