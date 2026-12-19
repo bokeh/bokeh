@@ -7,6 +7,7 @@ import {GeneratorFunction, AsyncGeneratorFunction} from "@bokehjs/core/types"
 import {logger} from "@bokehjs/core/logging"
 import {Document} from "@bokehjs/document"
 import {version as js_version} from "@bokehjs/version"
+import {delay} from "@bokehjs/core/util/defer"
 
 describe("CustomJS", () => {
 
@@ -225,6 +226,40 @@ describe("CustomJS", () => {
       })
       const obj = Range1d.create({start: 1, end: 2})
       expect(await cb.execute(obj, {bar: 10})).to.be.equal([5, obj, 10])
+    })
+
+    it("should provide utils.delay() in the context of JS code", async () => {
+      const cb = CustomJS.create({code: "return cb_context.utils.delay"})
+      const obj = Range1d.create({start: 1, end: 2})
+      expect(await cb.execute(obj)).to.be.equal(delay)
+    })
+
+    it("should provide utils.delay() in the context of ES module code", async () => {
+      const cb = CustomJS.create({
+        code: "export default (args, obj, data, context) => context.utils.delay",
+        module: true,
+      })
+      const obj = Range1d.create({start: 1, end: 2})
+      expect(await cb.execute(obj)).to.be.equal(delay)
+    })
+
+    it("should allow cancelling utils.delay() in callbacks", async () => {
+      const cb = CustomJS.create({
+        code: `
+        export default async (args, obj, {ms, signal}, {utils}) => {
+          await utils.delay(ms, signal)
+          return "done"
+        }
+        `,
+      })
+      const obj = Range1d.create({start: 1, end: 2})
+      expect(await cb.execute(obj, {ms: 0, signal: new AbortController().signal})).to.be.equal("done")
+
+      const controller = new AbortController()
+      const promise = cb.execute(obj, {ms: 10000, signal: controller.signal})
+      const reason = new Error("cancelled")
+      controller.abort(reason)
+      expect(await rejection(promise)).to.be.equal(reason)
     })
   })
 })

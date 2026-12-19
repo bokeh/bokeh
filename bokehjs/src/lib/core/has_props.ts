@@ -60,6 +60,8 @@ type ConstructionContext = {
 
 const construction_stack: ConstructionContext[] = []
 
+type Recursive = boolean | ((obj: HasProps) => boolean)
+
 type ReferenceCollector = {
   add(ref: HasProps): void
   has(ref: HasProps): boolean
@@ -88,7 +90,8 @@ export interface HasProps extends HasProps.Attrs, ISignalable {
 export type PropertyGenerator = Generator<Property, void, undefined>
 
 export type TransitiveOpts = {
-  recursive?: boolean
+  /** Whether to follow references of referenced models, or of which ones. */
+  recursive?: Recursive
   signals?: (obj: HasProps) => readonly Signal<unknown, HasProps>[]
   on_replace?: (() => unknown) | null
 }
@@ -792,8 +795,9 @@ export abstract class HasProps extends Signalable() implements Equatable, Printa
 
   // add all references from 'v' to 'result', if recurse
   // is true then descend into refs, if false only
-  // descend into non-refs
-  static _value_record_references(value: unknown, refs: ReferenceCollector, options: {recursive: boolean}): void {
+  // descend into non-refs, if a function then descend
+  // into refs for which it returns true
+  static _value_record_references(value: unknown, refs: ReferenceCollector, options: {recursive: Recursive}): void {
     if (!isObject(value) || !may_have_refs(value)) {
       return
     }
@@ -801,7 +805,7 @@ export abstract class HasProps extends Signalable() implements Equatable, Printa
     if (value instanceof HasProps) {
       if (!refs.has(value)) {
         refs.add(value)
-        if (recursive) {
+        if (isFunction(recursive) ? recursive(value) : recursive) {
           for (const prop of value.syncable_properties()) {
             if (!prop.is_unset && prop.may_have_refs) {
               const value = prop.get_value()
@@ -821,7 +825,7 @@ export abstract class HasProps extends Signalable() implements Equatable, Printa
     }
   }
 
-  static references(value: unknown, options: {recursive: boolean}): Set<HasProps> {
+  static references(value: unknown, options: {recursive: Recursive}): Set<HasProps> {
     const refs = new Set<HasProps>()
     HasProps._value_record_references(value, refs, options)
     return refs

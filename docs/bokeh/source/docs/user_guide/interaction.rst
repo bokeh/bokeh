@@ -26,6 +26,11 @@ JavaScript required.
     client-side JavaScript callbacks, or with real Python code in a Bokeh
     server application.
 
+:ref:`ug_interaction_completions`
+    Bokeh's ``AutocompleteInput`` and the ``StringEditor`` of data tables
+    suggest completions while typing, from a list or a provider, e.g. a data
+    source or a ``CustomJS`` callback.
+
 :ref:`ug_interaction_markdown`
     Bokeh's Markdown widget displays formatted text, code, math, and embedded
     plots, with options for headings and line breaks.
@@ -57,6 +62,7 @@ JavaScript required.
    interaction/linking
    interaction/legends
    interaction/widgets
+   interaction/completions
    interaction/markdown
    interaction/sliders
    interaction/js_callbacks

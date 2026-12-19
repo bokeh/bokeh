@@ -178,6 +178,10 @@
     "title": "Buttons"
   },
   {
+    "slug": "widgets/completions",
+    "title": "Completions"
+  },
+  {
     "slug": "widgets/groups",
     "title": "Groups"
   },

@@ -69,7 +69,6 @@ groups = [
             placeholder="Enter fruit...",
             completions=options,
             search_strategy="includes",
-            case_sensitive=False,
             description="Type any part of a fruit",
         ),
         models.AutocompleteInput(

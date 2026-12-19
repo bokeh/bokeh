@@ -860,6 +860,17 @@ def test_standalone_requirements_include_datamodel_property_kinds(
     assert embed(plot).requires.components == expected_components
 
 
+def test_standalone_requirements_include_widgets_for_completions_providers() -> None:
+    from bokeh.models import ColumnDataSource, DataSourceCompletions
+    from bokeh.plotting import figure
+
+    provider = DataSourceCompletions(source=ColumnDataSource(data=dict(city=["Paris"])), column="city")
+    plot = figure()
+    plot.scatter([1], [1])
+    plot.js_on_event("tap", CustomJS(args=dict(provider=provider), code=""))
+    assert embed(plot).requires.components == ("bokeh/core", "bokeh/widgets")
+
+
 def test_standalone_requirements_include_datamodel_defaults_and_plain_any(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

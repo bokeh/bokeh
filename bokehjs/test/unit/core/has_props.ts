@@ -549,6 +549,26 @@ describe("core/has_props module", () => {
       expect(calls).to.be.equal(5)
     })
 
+    it("follows only selected references if recursive is a function", () => {
+      const nested0 = TestModel.create({p0: 10})
+      const nested1 = TestModel.create({p0: 20})
+      const followed = TestModel.create({p0: 1, p2: nested0})
+      const skipped = TestModel.create({p0: 2, p2: nested1})
+      const owner = TestModel.create({p2: TestModel.create({p0: 3, p2: followed})})
+      const other = TestModel.create({p2: skipped})
+      let calls = 0
+      for (const model of [owner, other]) {
+        model.on_transitive_change(model.properties.p2, () => calls++, {recursive: (obj) => obj != skipped})
+      }
+      followed.p0 = 4
+      nested0.p0 = 11
+      expect(calls).to.be.equal(2)
+      skipped.p0 = 5
+      expect(calls).to.be.equal(3)
+      nested1.p0 = 21
+      expect(calls).to.be.equal(3)
+    })
+
     it("handles another replacement from the replacement callback", () => {
       const first = TestModel.create()
       const second = TestModel.create({p0: 2})
