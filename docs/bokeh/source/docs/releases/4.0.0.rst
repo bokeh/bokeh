@@ -279,6 +279,9 @@ Removals
 * Removed the slider and spinner ``value_throttled`` properties. Configure
   committed delivery when registering a callback on ``value``, for example
   ``widget.on_change("value", callback, policy=Committed())``.
+* :class:`~bokeh.models.ColorPicker` now updates its ``color`` continuously while
+  picking a color, the same way sliders update their ``value``. To only receive the
+  final color, use ``picker.on_change("color", callback, policy=Committed())``.
 * Removed ``output_notebook()``, ``push_notebook()``, the notebook hook
   registration APIs (including ``load_notebook()``, ``show_app()``,
   ``destroy_server()``, and ``get_comms()``), ``CommsHandle``, and
