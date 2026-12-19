@@ -88,6 +88,8 @@ export namespace Plot {
     hold_render: p.Property<boolean>
 
     attribution: p.Property<(string | HTML)[]>
+
+    no_data_message: p.Property<string | HTML | null>
   } & Mixins
 
   export type Mixins =
@@ -175,6 +177,8 @@ export abstract class Plot extends LayoutDOM {
       hold_render:       [ Bool, false ],
 
       attribution:       [ List(Or(Str, Ref(HTML))), [] ],
+
+      no_data_message:   [ Nullable(Or(Str, Ref(HTML))), null ],
     }))
 
     this.override<Plot.Props>({

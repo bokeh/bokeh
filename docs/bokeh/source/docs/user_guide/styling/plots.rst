@@ -158,6 +158,24 @@ For example, to set the color of the outline, use ``outline_line_color``:
 .. bokeh-plot:: __REPO__/examples/styling/plots/plot_outline_line_color.py
     :source-position: above
 
+.. _ug_styling_plots_no_data_message:
+
+No data message
+~~~~~~~~~~~~~~~
+
+A plot whose data sources are empty, for example because a query returned no
+rows, shows an empty frame. To tell viewers that there is nothing to display,
+set the plot's ``no_data_message`` property to a text or a
+``bokeh.models.dom.HTML`` object. Bokeh shows the message in the center of
+the plot's frame while none of the plot's data renderers have any data, and
+hides it as soon as there is data to display:
+
+.. bokeh-plot:: __REPO__/examples/styling/plots/no_data_message.py
+    :source-position: above
+
+To show a message on all plots of a document, set ``no_data_message`` in a
+:ref:`theme <ug_styling_themes>`.
+
 .. _ug_styling_plots_glyphs:
 
 Styling glyphs
