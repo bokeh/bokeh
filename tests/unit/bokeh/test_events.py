@@ -176,7 +176,6 @@ def test_panevent_decode_json() -> None:
                 ["sy", -2],
                 ["x", 10],
                 ["y", 100],
-                ["direction", 1],
                 ["modifiers", dict(shift=False, ctrl=False, alt=False)],
             ],
         ),
@@ -353,15 +352,15 @@ def test_pointEvent_constructor_plot() -> None:
 def test_pointevent_constructor_missing_args() -> None:
     model = XYPlot()
     with pytest.raises(TypeError):
-      events.PointEvent(model)
+         events.PointEvent(model)
 
 def test_pointevent_constructor_button() -> None:
     with pytest.raises(ValueError):
-        events.PointEvent(Button(), sx=3, sy=-2, x=10, y=100, modifiers=events.KeyModifiers())
+        events.PointEvent(Button(), sx=3, sy=-2, x=10, y=100, modifiers=events.KeyModifiers(shift=False, ctrl=False, alt=False))
 
 def test_pointevent_constructor_div() -> None:
     with pytest.raises(ValueError):
-        events.PointEvent(Div(), sx=3, sy=-2, x=10, y=100, modifiers=events.KeyModifiers())
+        events.PointEvent(Div(), sx=3, sy=-2, x=10, y=100, modifiers=events.KeyModifiers(shift=False, ctrl=False, alt=False))
 
 def test_pointevent_subclass_constructor_plot() -> None:
     model = XYPlot()
@@ -418,7 +417,7 @@ def test_pointevent_callbacks() -> None:
 
 def test_mousewheel_callbacks() -> None:
     plot = XYPlot()
-    payload = dict(sx=3, sy=-2, x=10, y=100, delta=5, modifiers=events.KeyModifiers())
+    payload = dict(sx=3, sy=-2, x=10, y=100, delta=5, modifiers=events.KeyModifiers(shift=False, ctrl=False, alt=False))
     test_callback = EventCallback(['sx','sy','x','y', 'delta','modifiers'])
     plot.on_event(events.MouseWheel, test_callback)
     assert test_callback.event_name is None
@@ -428,7 +427,7 @@ def test_mousewheel_callbacks() -> None:
 
 def test_pan_callbacks() -> None:
     plot = XYPlot()
-    payload = dict(sx=3, sy=-2, x=10, y=100, delta_x=2, delta_y=3.2, modifiers=events.KeyModifiers())
+    payload = dict(sx=3, sy=-2, x=10, y=100, delta_x=2, delta_y=3.2, modifiers=events.KeyModifiers(shift=False, ctrl=False, alt=False))
     test_callback = EventCallback(['sx','sy','x','y', 'delta_x', 'delta_y', 'modifiers'])
     plot.on_event(events.Pan, test_callback)
     assert test_callback.event_name is None
@@ -438,7 +437,7 @@ def test_pan_callbacks() -> None:
 
 def test_pinch_callbacks() -> None:
     plot = XYPlot()
-    payload = dict(sx=3, sy=-2, x=10, y=100, scale=42, modifiers=events.KeyModifiers())
+    payload = dict(sx=3, sy=-2, x=10, y=100, scale=42, modifiers=events.KeyModifiers(shift=False, ctrl=False, alt=False))
     test_callback = EventCallback(['sx','sy','x','y', 'scale','modifiers'])
     plot.on_event(events.Pinch, test_callback)
     assert test_callback.event_name is None
