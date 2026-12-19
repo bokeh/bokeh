@@ -21,7 +21,7 @@ import pytest
 
 from bokeh.core.property.singletons import OldValueUnavailable
 from bokeh.document import Document
-from bokeh.events import ButtonClick, Tap
+from bokeh.events import ButtonClick, KeyModifiers, Tap
 from bokeh.model.util import HasDocumentRef
 from bokeh.models import (
     Button,
@@ -339,8 +339,8 @@ class TestEventCallbackManager:
         plot.on_event(Tap, received.append)
         doc.add_root(plot)
         doc.add_root(other)
-        event = Tap(plot)
-        doc.callbacks.trigger_event(Tap(other))
+        event = Tap(plot, sx=0, sy=0, x=0, y=0, modifiers=KeyModifiers())
+        doc.callbacks.trigger_event(Tap(other, sx=0, sy=0, x=0, y=0, modifiers=KeyModifiers()))
         assert received == []
         doc.callbacks.trigger_event(event)
         assert received == [event]
@@ -353,8 +353,8 @@ class TestEventCallbackManager:
         doc.add_root(plot)
         doc.add_root(other)
         plot.on_event(Tap, received.append)
-        event = Tap(plot)
-        doc.callbacks.trigger_event(Tap(other))
+        event = Tap(plot, sx=0, sy=0, x=0, y=0, modifiers=KeyModifiers())
+        doc.callbacks.trigger_event(Tap(other, sx=0, sy=0, x=0, y=0, modifiers=KeyModifiers()))
         assert received == []
         doc.callbacks.trigger_event(event)
         assert received == [event]
