@@ -26,3 +26,35 @@
   outline: var(--outline-width) var(--outline-style) var(--highlight-color);
   outline-offset: -1px;
 }
+
+.bk-loupe {
+  position: absolute;
+  overflow: hidden;
+  pointer-events: none;
+  border-radius: 50%;
+  background-color: var(--divider-color);
+  box-shadow: 0 0 0 1px white, 0 0 0 2px #0009, var(--box-shadow);
+
+  > .bk-loupe-background {
+    position: absolute;
+    background-color: var(--background-color);
+  }
+
+  > .bk-layer {
+    width: 100%;
+    height: 100%;
+  }
+
+  &::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    border: 1px solid black;
+    box-shadow: 0 0 0 1px white, inset 0 0 0 1px white;
+  }
+}

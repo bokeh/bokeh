@@ -20,6 +20,7 @@ import {WheelPanTool} from "./gestures/wheel_pan_tool"
 import {WheelZoomTool} from "./gestures/wheel_zoom_tool"
 import {CrosshairTool} from "./inspectors/crosshair_tool"
 import {HoverTool} from "./inspectors/hover_tool"
+import {LoupeTool} from "./inspectors/loupe_tool"
 import {Tool} from "./tool"
 
 // String aliases don't retain their tool classes in tree-shaken npm bundles,
@@ -71,3 +72,4 @@ Tool.register_alias("crosshair", () => CrosshairTool.create())
 Tool.register_alias("xcrosshair", () => CrosshairTool.create({dimensions: "width"}))
 Tool.register_alias("ycrosshair", () => CrosshairTool.create({dimensions: "height"}))
 Tool.register_alias("hover", () => HoverTool.create())
+Tool.register_alias("loupe", () => LoupeTool.create())

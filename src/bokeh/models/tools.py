@@ -144,6 +144,7 @@ __all__ = (
     'GestureTool',
     'LassoSelectTool',
     'LineEditTool',
+    'LoupeTool',
     'PanTool',
     'PointDrawTool',
     'PolyDrawTool',
@@ -934,6 +935,41 @@ class TapTool(Tap, SelectTool):
         "hit". If you would like to execute a callback on every mouse tap,
         please see :ref:`ug_interaction_js_callbacks_customjs_js_on_event`.
 
+    """)
+
+class LoupeTool(InspectTool):
+    """ *toolbar icon*: |loupe_icon|
+
+    Magnify the area under the pointer without changing the plot ranges.
+    The lens can follow the pointer or stay at a fixed location in the
+    frame. Its center always shows the point under the pointer.
+
+    Canvas and WebGL magnify rendered pixels. SVG keeps vector glyphs
+    sharp. The lens covers plot overlays such as crosshair lines and
+    selection outlines. It cannot magnify separate backgrounds such as
+    the map in a Google Maps plot.
+
+    See :ref:`ug_interaction_tools_loupe_tool` for an example.
+
+    .. |loupe_icon| image:: /_images/icons/loupe.svg
+        :height: 24px
+        :alt: Magnifying glass representing the loupe tool in the toolbar.
+
+    """
+
+    location = Either(Auto, Enum(Anchor), default="auto", help="""
+    Where to display the lens. With "auto", the lens follows the pointer
+    and shifts inward near the frame edges. A named location such as
+    "top_right" keeps the lens in place as the pointer moves. In both
+    cases, the lens disappears when the pointer leaves the frame.
+    """)
+
+    size = Positive(Int, default=160, help="""
+    Diameter of the lens in CSS pixels. The lens shrinks to fit the plot frame.
+    """)
+
+    magnification = Positive(Num, default=3, help="""
+    Scale factor applied to the rendered plot inside the lens.
     """)
 
 class CrosshairTool(InspectTool):
@@ -2062,6 +2098,7 @@ Tool.register_alias("doubletap", lambda: TapTool(gesture="doubletap"))
 Tool.register_alias("crosshair", lambda: CrosshairTool())
 Tool.register_alias("xcrosshair", lambda: CrosshairTool(dimensions="width"))
 Tool.register_alias("ycrosshair", lambda: CrosshairTool(dimensions="height"))
+Tool.register_alias("loupe", lambda: LoupeTool())
 Tool.register_alias("box_select", lambda: BoxSelectTool())
 Tool.register_alias("xbox_select", lambda: BoxSelectTool(dimensions="width"))
 Tool.register_alias("ybox_select", lambda: BoxSelectTool(dimensions="height"))

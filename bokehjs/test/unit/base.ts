@@ -239,6 +239,7 @@ describe("default model resolver", () => {
       "LogScale",
       "LogTickFormatter",
       "LogTicker",
+      "LoupeTool",
       "MapOptions",
       "Markdown",
       "Marking",

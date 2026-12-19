@@ -5,6 +5,8 @@ import {expect} from "#framework/assertions"
 import * as all from "@bokehjs/models/tools"
 import {Toolbar} from "@bokehjs/models"
 
+const {max} = Math
+
 describe("Tools", () => {
   const tools = [
     all.BoxEditTool.create(),
@@ -18,6 +20,7 @@ describe("Tools", () => {
     all.HoverTool.create(),
     all.LassoSelectTool.create(),
     all.LineEditTool.create(),
+    all.LoupeTool.create(),
     all.PanTool.create(),
     all.PointDrawTool.create(),
     all.PolyDrawTool.create(),
@@ -36,14 +39,17 @@ describe("Tools", () => {
   ]
 
   for (const tool of tools) {
-    if (tool.menu == null) {
+    const items = tool.menu
+    if (items == null) {
       continue
     }
 
     it(`should support ${tool.type}'s setup menu`, async () => {
       const tool_button = tool.tool_button()
       const toolbar = Toolbar.create({buttons: [tool_button], tools: [tool]})
-      const p = fig([300, 100], {toolbar_location: "right", toolbar})
+      // Allow one standard 30px button for each menu item and one for the tool.
+      const width = max(300, 30*(items.length + 1))
+      const p = fig([width, 100], {toolbar_location: "right", toolbar})
       p.scatter([1, 2, 3], [1, 2, 3])
       const {view} = await display(p)
       const tool_button_view = view.owner.get_one(tool_button)

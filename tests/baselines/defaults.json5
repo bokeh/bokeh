@@ -7563,6 +7563,12 @@
     },
     dimensions: "both",
   },
+  LoupeTool: {
+    __extends__: "InspectTool",
+    location: "auto",
+    size: 160,
+    magnification: 3,
+  },
   PanTool: {
     __extends__: "Drag",
     dimensions: "both",

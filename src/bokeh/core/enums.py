@@ -291,7 +291,7 @@ def enumeration[T: str | int](*values: T | TypeAliasType, case_sensitive: bool =
     return cast(Enumeration[T], type("Enumeration", (Enumeration,), attrs)())
 
 def _string_enumeration[T: str](alias: TypeForm[T], *, case_sensitive: bool = True, quote: bool = False) -> Enumeration[T]:
-    return cast(Enumeration[T], enumeration(cast(TypeAliasType, alias), case_sensitive=case_sensitive, quote=quote))
+    return enumeration(cast(TypeAliasType, alias), case_sensitive=case_sensitive, quote=quote)
 
 type AlignType = Literal["start", "center", "end"]
 #: Alignment (vertical or horizontal) of a child item.
@@ -718,6 +718,7 @@ type ToolIconType = Literal[
     "lasso_select",
     "light_theme",
     "line_edit",
+    "loupe",
     "maximize",
     "minimize",
     "pan",
@@ -777,6 +778,7 @@ type ToolNameType = Literal[
   "help",
   "hover",
   "lasso_select",
+  "loupe",
   "pan",
   "pan_down",
   "pan_east",

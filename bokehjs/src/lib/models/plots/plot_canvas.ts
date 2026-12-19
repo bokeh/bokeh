@@ -171,6 +171,8 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
 
   private _render_count: number = 0
 
+  // Overlay-only updates, such as crosshair movement, leave the primary layer intact.
+  readonly primary_repainted = new Signal0(this, "primary_repainted")
   readonly repainted = new Signal0(this, "repainted")
 
   protected readonly _computed_style = new InlineStyleSheet("", "computed")
@@ -1309,6 +1311,7 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
       const ctx = primary.prepare()
       this._paint_primary(ctx)
       primary.finish()
+      this.primary_repainted.emit()
     }
 
     if (do_overlays || settings.wireframe) {
