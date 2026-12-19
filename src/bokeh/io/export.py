@@ -127,11 +127,15 @@ def export_svg(obj: UIElement | Document, *, filename: PathLike | None = None, w
         height: int | None = None, browser: BrowserLike | None = None, timeout: int = 5) -> list[str]:
     ''' Export a layout as SVG file or a document as a set of SVG files.
 
+    Plots can keep their existing ``output_backend`` settings. WebGL glyphs
+    and hatch patterns rendered by the Canvas backend are embedded as PNGs.
+    Use the SVG backend on individual plots to keep these elements as vectors.
+
     If the filename is not given, it is derived from the script name
     (e.g. ``/foo/myplot.py`` will create ``/foo/myplot.svg``)
 
     Args:
-        obj (UIElement object) : a Layout (Row/Column), Plot or Widget object to display
+        obj (UIElement or Document) : the object to export
 
         filename (PathLike, e.g. str, Path, optional) : filename to save document under (default: None)
             If None, infer from the filename.
@@ -164,11 +168,15 @@ def export_svgs(obj: UIElement | Document, *, filename: str | None = None, width
     ''' Export the SVG-enabled plots within a layout. Each plot will result
     in a distinct SVG file.
 
+    Set ``output_backend="svg"`` on each plot you want to include, not on the
+    layout. Plots using other backends are skipped. To export the whole layout
+    as a single SVG without changing the plots' backends, use :func:`export_svg`.
+
     If the filename is not given, it is derived from the script name
     (e.g. ``/foo/myplot.py`` will create ``/foo/myplot.svg``)
 
     Args:
-        obj (UIElement object) : a Layout (Row/Column), Plot or Widget object to display
+        obj (UIElement or Document) : the object to export
 
         filename (str, optional) : filename to save document under (default: None)
             If None, infer from the filename.

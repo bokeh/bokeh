@@ -75,62 +75,52 @@ lower-level function :func:`~bokeh.io.export.get_screenshot_as_png`.
 Exporting SVG images
 --------------------
 
-Bokeh can also replace the HTML5 Canvas plot output with a Scalable Vector
-Graphics (SVG) element that can be edited in image editing programs such
-as Adobe Illustrator and/or converted to PDF.
-
-The SVG output isn't as performant as the default Canvas backend when it comes
-to rendering a large number of glyphs or handling lots of user interactions such
-as panning.
-
-To activate the SVG backend, set the ``Plot.output_backend`` attribute to
-``"svg"``.
+An SVG file can be opened in a vector editor or converted to PDF. To export a
+plot or a layout as a single SVG file, use |export_svg|. You do not need to
+change the plots' rendering backends first.
 
 .. code-block:: python
 
-    from bokeh.models import XYPlot
+    from bokeh.io import export_svg
+    from bokeh.layouts import row
+    from bokeh.plotting import figure
 
-    # option one
-    plot = XYPlot(output_backend="svg")
-    # option two
-    plot.output_backend = "svg"
+    left = figure(width=250, height=250)
+    left.line([1, 2, 3], [1, 4, 2])
+    right = figure(width=250, height=250)
+    right.line([1, 2, 3], [3, 1, 4])
 
-To create an SVG with a transparent background, set the
-``Plot.background_fill_color`` and ``Plot.border_fill_color``
-properties to ``None``, same as for PNG exports.
+    export_svg(row(left, right), filename="layout.svg")
 
-You can export an SVG plot in several ways:
+The SVG may contain embedded PNGs for WebGL glyphs or for hatch patterns
+rendered by the Canvas backend. Use the SVG backend on the individual plots if
+you need these elements to stay vector graphics. The SVG backend can be slower
+than Canvas for plots with many glyphs or frequent interactions such as panning.
 
-* With code:
+To export each plot in a layout to a separate file, use |export_svgs| and set
+``output_backend="svg"`` on each plot you want to include. Plots using other
+backends are skipped.
 
-  * Use the |export_svg| utility function that lets you
-    save a plot or a layout of plots as a single SVG file.
+.. code-block:: python
 
-    .. code-block:: python
+    from bokeh.io import export_svgs
 
-      from bokeh.io import export_svg
+    left.output_backend = "svg"
+    right.output_backend = "svg"
+    export_svgs(row(left, right), filename="plots.svg")
 
-      export_svg(plot, filename="plot.svg")
+For a transparent background, set ``Plot.background_fill_color`` and
+``Plot.border_fill_color`` to ``None``, as with PNG export.
 
-  * Use the |export_svgs| utility function that lets you
-    export a layout of plots as a set of independent SVG
-    files.
+From the browser:
 
-    .. code-block:: python
-
-      from bokeh.io import export_svgs
-
-      export_svgs(plot, filename="plot.svg")
-
-* From browser:
-
-  * Use the `SVG-Crowbar`_ bookmarklet that adds a prompt to
-    download each plot as an SVG file. This tool is fully
-    compatible with Chrome and should work with Firefox in
-    most cases.
-  * Use the ``SaveTool`` from the toolbar but note that the
-    exported files will have a blank area where the toolbar
-    was.
+* Use the `SVG-Crowbar`_ bookmarklet that adds a prompt to
+  download each plot as an SVG file. This tool is fully
+  compatible with Chrome and should work with Firefox in
+  most cases.
+* Use the ``SaveTool`` from the toolbar but note that the
+  exported files will have a blank area where the toolbar
+  was.
 
 .. image:: /_images/unemployment.svg
     :alt: A categorical heatmap of monthly US unemployment data from 1948 to 2016 exported as an SVG. The x-axis is years and the y-axis is month of the year.
