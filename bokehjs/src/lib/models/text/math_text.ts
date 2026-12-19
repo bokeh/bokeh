@@ -22,6 +22,28 @@ import {default_provider} from "./providers"
 const {abs, cos, max, round, sin} = Math
 
 /**
+ * Turn an SVG image clockwise, so that it's oriented like the text around it in
+ * vertical writing modes. They affect only text, but not replaced elements.
+ */
+function rotate_svg(svg: SVGSVGElement): void {
+  const width = svg.getAttribute("width")
+  const height = svg.getAttribute("height")
+  const {x, y, width: vb_width, height: vb_height} = svg.viewBox.baseVal
+  if (width == null || height == null || vb_width == 0 || vb_height == 0) {
+    return
+  }
+
+  const g = document.createElementNS("http://www.w3.org/2000/svg", "g")
+  g.setAttribute("transform", `translate(${vb_height} 0) rotate(90) translate(${-x} ${-y})`)
+  g.append(...svg.childNodes)
+  svg.append(g)
+
+  svg.setAttribute("width", height)
+  svg.setAttribute("height", width)
+  svg.setAttribute("viewBox", `0 0 ${vb_height} ${vb_width}`)
+}
+
+/**
  * Helper class for rendering MathText into Canvas
  */
 export abstract class MathTextView extends BaseTextView implements GraphicsBox {
@@ -31,8 +53,14 @@ export abstract class MathTextView extends BaseTextView implements GraphicsBox {
    * Renders the same SVG as painted on canvas, or the raw text, if the
    * provider isn't ready yet (the parent is expected to re-render then).
    */
-  override html(): Node {
+  override html({vertical = false}: {vertical?: boolean} = {}): Node {
     const el = this.provider.MathJax != null ? this._process_text() : undefined
+    if (vertical) {
+      const svg = el?.querySelector("svg")
+      if (svg != null) {
+        rotate_svg(svg)
+      }
+    }
     return el ?? document.createTextNode(this.text)
   }
 
@@ -408,6 +436,10 @@ export abstract class MathTextView extends BaseTextView implements GraphicsBox {
     }
     if (this.provider.status == "loaded") {
       void this.fetch_image()
+    }
+    if (this.provider.status == "failed" && !this._has_finished) {
+      this._has_finished = true
+      this.parent.notify_finished_after_paint()
     }
   }
 

@@ -479,6 +479,7 @@ export abstract class BaseColorBarView extends AnnotationView {
     })()
 
     const {_title_view} = this
+    _title_view.location = title_location
     // TODO The title is hosted in this color bar's element, so that it can be
     // measured. Remove this when ColorBar is redesigned using an internal plot.
     if (_title_view.el.parentNode !== this.shadow_el) {

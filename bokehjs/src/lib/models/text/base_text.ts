@@ -15,7 +15,10 @@ export abstract class BaseTextView extends View {
     return this.graphics()
   }
 
-  abstract html(): Node
+  /**
+   * Renders to DOM, for use in vertical writing modes if `vertical`.
+   */
+  abstract html(options?: {vertical?: boolean}): Node
 
   get is_empty(): boolean {
     return this.model.text.length == 0

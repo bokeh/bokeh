@@ -1,28 +1,13 @@
 :host {
   position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   pointer-events: none;
 }
 
-/* A frame in text coordinates, i.e. rotated for vertical titles. */
-.bk-frame {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  translate: -50% -50%;
-  display: flex;
-  box-sizing: border-box;
-}
-
-.bk-label {
-  flex: none;
-  width: max-content;
-  height: max-content;
-  white-space: pre;
+.bk-text {
   pointer-events: auto;
   cursor: text;
   user-select: text;
-}
-
-.bk-label:empty {
-  display: none;
 }

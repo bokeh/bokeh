@@ -3,7 +3,6 @@ import {isString} from "core/util/types"
 import type {LRTB, Corners} from "core/util/bbox"
 import {resolve_line_dash} from "core/visuals/line"
 import type {Fill, Hatch, Line, Text} from "./visuals"
-import type {Side} from "./enums"
 
 export type StyleTarget = {
   append(css: string): void
@@ -16,24 +15,6 @@ export function apply_text(style: StyleTarget, selector: string, text: Text): vo
     font: ${text_styles.font};
     color: ${text_styles.color};
     -webkit-text-stroke: ${text_styles.outline_width}px ${text_styles.outline_color};
-  }
-  `)
-}
-
-export function apply_rotation(style: StyleTarget, selector: string, side: Side): void {
-  // can't simply use `rotate`, because rotation doesn't affect layout
-  const {writing_mode, rotate} = (() => {
-    switch (side) {
-      case "above": return {writing_mode: "horizontal-tb", rotate: 0}
-      case "below": return {writing_mode: "horizontal-tb", rotate: 0}
-      case "left":  return {writing_mode: "vertical-rl",   rotate: 180}
-      case "right": return {writing_mode: "vertical-rl",   rotate: 0}
-    }
-  })()
-  style.append(`
-  ${selector} {
-    writing-mode: ${writing_mode};
-    rotate: ${rotate}deg;
   }
   `)
 }

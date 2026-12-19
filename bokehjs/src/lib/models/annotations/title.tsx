@@ -1,18 +1,22 @@
 import {Annotation, AnnotationView} from "./annotation"
+import type {Side} from "core/enums"
 import {VerticalAlign, TextAlign} from "core/enums"
 import type {Size, Layoutable} from "core/layout"
 import type * as p from "core/properties"
-import type {LRTB, Corners, BBox} from "core/util/bbox"
+import type {LRTB, Corners} from "core/util/bbox"
 import type * as visuals from "core/visuals"
 import * as resolve from "../common/resolve"
 import * as mixins from "core/property_mixins"
 import {Padding, BorderRadius} from "../common/kinds"
+import type {TextBlockStyle, TextFlow} from "../common/text_block"
+import {TextBlock, apply_text_block, paint_text_block} from "../common/text_block"
 import type {Context2d} from "core/util/canvas"
 import type {StyleSheetLike} from "core/dom"
-import {InlineStyleSheet, bounding_box, extents} from "core/dom"
+import {bounding_box} from "core/dom"
 import {UIComponent} from "core/vdom"
 import type {VNode} from "core/vdom"
-import * as title_css from "styles/title.css"
+import * as text_block_css from "styles/text_block.css"
+import title_css from "styles/title.css"
 import {SideLayout} from "core/layout/side_panel"
 import {isString} from "core/util/types"
 import {parse_delimited_string} from "models/text/utils"
@@ -21,14 +25,10 @@ import type {BaseTextView} from "models/text/base_text"
 import {BaseText} from "models/text/base_text"
 import {MathTextView} from "models/text/math_text"
 import {build_view} from "core/build_views"
-import {round_rect} from "../common/painting"
-import * as styles from "core/styles"
 import type {RendererView} from "../renderers/renderer"
 import {signal, untracked} from "@preact/signals"
 
-type FlexAlign = "flex-start" | "center" | "flex-end"
-
-const {PI} = Math
+const {max} = Math
 
 export class TitleView extends AnnotationView {
   declare model: Title
@@ -46,28 +46,36 @@ export class TitleView extends AnnotationView {
    */
   host_view: RendererView | null = null
 
+  /**
+   * Where this title is located in relation to the titled component. By default
+   * it's the side of the panel. `ColorBar` sets it, because there the panel only
+   * defines the direction of text.
+   */
+  location: Side | null = null
+
   protected _text_view: BaseTextView
 
+  protected readonly _flow = signal<TextFlow>("horizontal")
+  protected readonly _side = signal<Side>("above")
+
   /**
-   * Bumped when the rendered contents of the label need to be recomputed,
+   * Bumped when the rendered contents of the text box need to be recomputed,
    * but no property of this model changed (e.g. when MathJax becomes ready).
    */
   protected readonly _contents_version = signal(0)
 
-  protected _label_el: HTMLElement | null = null
+  protected _text_el: HTMLElement | null = null
 
   /**
-   * The size of the label, which was used to compute the last layout.
+   * The size of the text box, which was used to compute the last layout.
    */
-  protected _label_size: Size | null = null
+  protected _text_size: Size | null = null
 
   protected readonly _resize_observer = new ResizeObserver(() => {
-    if (this._label_size_changed()) {
+    if (this._text_size_changed()) {
       this.request_layout()
     }
   })
-
-  protected readonly _frame_style = new InlineStyleSheet("", "frame")
 
   override _children_views(): ChildView[] {
     return [...super._children_views(), this._text_view]
@@ -121,15 +129,18 @@ export class TitleView extends AnnotationView {
       this._contents_version.value++
     })
 
+    this.effect(() => {
+      this._track_properties()
+      void this._side.value
+      untracked(() => this._apply_visuals())
+    })
+
     let initial = true
     this.effect(() => {
       this._track_properties()
-      untracked(() => {
-        this._apply_visuals()
-        if (!initial) {
-          this.request_layout()
-        }
-      })
+      if (!initial) {
+        untracked(() => this.request_layout())
+      }
       initial = false
     })
   }
@@ -144,90 +155,87 @@ export class TitleView extends AnnotationView {
   }
 
   override stylesheets(): StyleSheetLike[] {
-    return [...super.stylesheets(), title_css.default]
+    return [...super.stylesheets(), text_block_css.default, title_css]
   }
 
-  override computed_stylesheets(): InlineStyleSheet[] {
-    return [...super.computed_stylesheets(), this._frame_style]
-  }
-
-  protected readonly _label_ref = (el: HTMLDivElement | null): void => {
-    if (this._label_el != null) {
-      this._resize_observer.unobserve(this._label_el)
+  protected readonly _text_ref = (el: HTMLElement | null): void => {
+    if (this._text_el != null) {
+      this._resize_observer.unobserve(this._text_el)
     }
-    this._label_el = el
+    this._text_el = el
     if (el != null) {
       this._resize_observer.observe(el)
     }
   }
 
-  protected _contents(): Node {
+  protected readonly _contents = (): Node => {
     this._track_properties()
     void this._contents_version.value
+    const vertical = this._flow.value != "horizontal"
 
     return untracked(() => {
       const {_text_view} = this
       _text_view.graphics().visuals = this.visuals.text.values()
-      return _text_view.html()
+      return _text_view.html({vertical})
     })
   }
 
   override component(): VNode {
-    const contents = this._contents()
-    const set_contents = (el: HTMLDivElement | null) => {
-      el?.replaceChildren(contents)
-    }
     return (
       <UIComponent parent={this.resolved_props}>
-        <div class={title_css.frame}>
-          <div class={title_css.label} ref={(el) => { this._label_ref(el); set_contents(el) }}></div>
-        </div>
+        <TextBlock flow={this._flow} contents={this._contents} text_ref={this._text_ref}/>
       </UIComponent>
     )
   }
 
   override update_layout(): void {
-    this.layout = new SideLayout(this.panel!, () => this.get_size())
+    const panel = this.panel!
+    this._side.value = this.location ?? panel.side
+    this._flow.value = (() => {
+      switch (panel.face_adjusted_side) {
+        case "above":
+        case "below": return "horizontal"
+        case "left":  return "upward"
+        case "right": return "downward"
+      }
+    })()
+    this.layout = new SideLayout(panel, () => this.get_size())
   }
 
   /**
-   * The unrotated size of the label, i.e. along and across the text.
+   * The size of the text box, as computed by CSS.
    */
-  protected _measure_label(): Size {
-    const {_label_el} = this
-    if (_label_el == null || this._text_view.is_empty) {
+  protected _measure_text(): Size {
+    const {_text_el} = this
+    if (_text_el == null || !this.displayed) {
       return {width: 0, height: 0}
     } else {
-      // offset{Width,Height} aren't affected by transforms
-      return {width: _label_el.offsetWidth, height: _label_el.offsetHeight}
+      return {width: _text_el.offsetWidth, height: _text_el.offsetHeight}
     }
   }
 
-  protected _label_size_changed(): boolean {
-    const {_label_size} = this
-    if (_label_size == null) {
+  protected _text_size_changed(): boolean {
+    const {_text_size} = this
+    if (_text_size == null) {
       return false
     }
-    const {width, height} = this._measure_label()
-    return width != _label_size.width || height != _label_size.height
+    const {width, height} = this._measure_text()
+    return width != _text_size.width || height != _text_size.height
   }
 
+  // TODO Remove this when plots use CSS layout.
   protected override _get_size(): Size {
-    const label = this._label_size = this._measure_label()
-    if (label.width == 0 && label.height == 0) {
-      return {width: 0, height: 0}
+    const {width, height} = this._text_size = this._measure_text()
+    if (width == 0 && height == 0) {
+      return {width, height}
     }
-    const {along, across} = this.margin
-    const width = label.width + 2*along
-    const height = label.height + 2*across
-    return this.panel!.is_horizontal ? {width, height} : {width: height, height: width}
-  }
-
-  /**
-   * Margins in text coordinates, i.e. along and across the text.
-   */
-  get margin(): {along: number, across: number} {
-    return {along: this.model.offset, across: this.model.standoff/2}
+    const {standoff} = this.model
+    switch (this._side.value) {
+      case "above":
+      case "below": return {width, height: max(height + standoff, 0)}
+      case "left":
+      case "right": return {width: max(width + standoff, 0), height}
+    }
   }
 
   get padding(): LRTB<number> {
@@ -238,49 +246,41 @@ export class TitleView extends AnnotationView {
     return resolve.border_radius(this.model.border_radius)
   }
 
-  get justify_content(): FlexAlign {
-    switch (this.model.align) {
-      case "left":   return "flex-start"
-      case "center": return "center"
-      case "right":  return "flex-end"
-    }
-  }
-
-  get align_items(): FlexAlign {
-    switch (this.model.vertical_align) {
-      case "top":    return "flex-start"
-      case "middle": return "center"
-      case "bottom": return "flex-end"
-    }
-  }
-
-  /**
-   * Rotation of the text (in radians, clockwise), based on its side.
-   */
-  get rotation(): number {
-    switch (this.panel?.face_adjusted_side) {
-      case "left":  return -PI/2
-      case "right": return PI/2
-      default:      return 0
-    }
+  protected get _block_style(): TextBlockStyle {
+    const {visuals, padding, border_radius} = this
+    return {visuals, padding, border_radius}
   }
 
   protected _apply_visuals(): void {
-    const label = `.${title_css.label}`
-    this.self_style.clear()
-    styles.apply_text(this.self_style, label, this.visuals.text)
-    styles.apply_padding(this.self_style, label, this.padding)
-    styles.apply_border_radius(this.self_style, label, this.border_radius)
-    styles.apply_box_styles(this.self_style, label, this.visuals)
+    const {align, vertical_align, offset, standoff} = this.model
+
+    // Separate from the titled component, i.e. on the opposite side.
+    const margin = (() => {
+      switch (this._side.value) {
+        case "above": return "margin-bottom"
+        case "below": return "margin-top"
+        case "left":  return "margin-right"
+        case "right": return "margin-left"
+      }
+    })()
+
+    this.self_style.replace(`
+    .${text_block_css.text_block} {
+      ${margin}: ${standoff}px;
+    }
+    `)
+    apply_text_block(this.self_style, {...this._block_style, align, vertical_align, offset})
   }
 
   override update_position(): void {
     const {bbox} = this
     if (bbox == null || !bbox.is_valid || !this.displayed) {
-      // Keep the label measurable, so don't use `display: none`.
+      // Keep the text measurable, so don't use `display: none`.
       this.position.replace(`
       ${this.host_selector} {
         visibility: hidden;
+        width: 0;
+        height: 0;
       }
       `)
       return
@@ -301,21 +301,6 @@ export class TitleView extends AnnotationView {
     } else {
       super.update_position()
     }
-
-    const horizontal = this.panel?.is_horizontal ?? true
-    const along = horizontal ? bbox.width : bbox.height
-    const across = horizontal ? bbox.height : bbox.width
-    const {margin} = this
-    this._frame_style.replace(`
-    .${title_css.frame} {
-      width: ${along}px;
-      height: ${across}px;
-      padding: ${margin.across}px ${margin.along}px;
-      rotate: ${this.rotation}rad;
-      justify-content: ${this.justify_content};
-      align-items: ${this.align_items};
-    }
-    `)
   }
 
   protected _paint(ctx: Context2d): void {
@@ -325,65 +310,14 @@ export class TitleView extends AnnotationView {
       return
     }
 
-    const {_label_el} = this
-    if (_label_el == null || this._text_view.is_empty) {
+    const {_text_el} = this
+    if (_text_el == null) {
       return
     }
 
-    const canvas_bbox = bounding_box(this.canvas.el)
-    const label_bbox = bounding_box(_label_el).relative_to(canvas_bbox)
-    this._paint_box(ctx, label_bbox)
-    this._paint_text(ctx, _label_el, label_bbox)
-  }
-
-  protected _paint_box(ctx: Context2d, bbox: BBox): void {
-    const {background_fill, background_hatch, border_line} = this.visuals
-    if (!(background_fill.doit || background_hatch.doit || border_line.doit)) {
-      return
-    }
-
-    // The label's bbox is axis aligned, so swap corners of vertical labels.
-    const {top_left, top_right, bottom_right, bottom_left} = this.border_radius
-    const border_radius = (() => {
-      switch (this.panel?.face_adjusted_side) {
-        case "left":  return {top_left: top_right, top_right: bottom_right, bottom_right: bottom_left, bottom_left: top_left}
-        case "right": return {top_left: bottom_left, top_right: top_left, bottom_right: top_right, bottom_left: bottom_right}
-        default:      return this.border_radius
-      }
-    })()
-
-    ctx.beginPath()
-    round_rect(ctx, bbox, border_radius)
-
-    background_fill.apply(ctx)
-    background_hatch.apply(ctx)
-    border_line.apply(ctx)
-  }
-
-  protected _paint_text(ctx: Context2d, label_el: HTMLElement, bbox: BBox): void {
-    if (!this.visuals.text.doit) {
-      return
-    }
-
-    // Offset of the text from the top-left corner of the unrotated label.
-    const {padding, border} = extents(label_el)
-    const dx = padding.left + border.left
-    const dy = padding.top + border.top
-
-    const {rotation} = this
-    const {sx, sy} = (() => {
-      switch (this.panel?.face_adjusted_side) {
-        case "left":  return {sx: bbox.left + dy, sy: bbox.bottom - dx}
-        case "right": return {sx: bbox.right - dy, sy: bbox.top + dx}
-        default:      return {sx: bbox.left + dx, sy: bbox.top + dy}
-      }
-    })()
-
-    const text_box = this._text_view.graphics()
-    text_box.position = {sx, sy, x_anchor: "left", y_anchor: "top"}
-    text_box.visuals = this.visuals.text.values()
-    text_box.angle = rotation
-    text_box.paint(ctx)
+    const bbox = bounding_box(_text_el).relative_to(bounding_box(this.canvas.el))
+    const geometry = {el: _text_el, bbox, flow: this._flow.value}
+    paint_text_block(ctx, this._text_view, geometry, this._block_style)
   }
 }
 
