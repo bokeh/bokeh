@@ -195,7 +195,9 @@ type CharMatching = {
 }
 
 function char_matching(term: string, case_sensitive: boolean, ignore_diacritics: boolean): CharMatching {
-  const normalize_case = case_sensitive ? (text: string) => text : (text: string) => text.toLowerCase()
+  // "Σ" is "ς" in lower case at the end of a word, otherwise "σ", so don't
+  // distinguish these, because the end of a term may be the middle of a word.
+  const normalize_case = case_sensitive ? (text: string) => text : (text: string) => text.toLowerCase().replaceAll("ς", "σ")
   const normalize = (text: string) => normalize_case(text.normalize("NFC"))
   const strip = (text: string) => normalize_case(strip_diacritics(text))
   const fold = ignore_diacritics ? strip : normalize

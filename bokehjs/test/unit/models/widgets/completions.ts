@@ -94,6 +94,22 @@ describe("models/widgets/completions module", () => {
       expect(match_completion("a😀b", "😀b", options)).to.be.equal([[1, 4]])
     })
 
+    it("should match the final sigma with other sigmas with case_sensitive=false", () => {
+      // "ΟΣ".toLowerCase() is "ος", but "ΟΣΑ".toLowerCase() is "οσα"
+      for (const ignore_diacritics of [false, true]) {
+        for (const search_strategy of ["includes", "starts_with", "regex", "fuzzy"] as const) {
+          const options = {case_sensitive: false, ignore_diacritics, search_strategy}
+          for (const term of ["ΟΣ", "οσ", "ος"]) {
+            const matched = filter_completions(["ΟΣ", "ΟΣΑ", "ος", "ΟΑ"], term, options)
+            expect(new Set(matched)).to.be.equal(new Set(["ΟΣ", "ΟΣΑ", "ος"]))
+          }
+        }
+      }
+      expect(filter_completions(["ΟΔΟΣ"], "ος", {case_sensitive: false, search_strategy: "ends_with"})).to.be.equal(["ΟΔΟΣ"])
+      expect(filter_completions(["ος", "οσ"], "ος", {case_sensitive: true})).to.be.equal(["ος"])
+      expect(match_completion("ΟΣΑ", "ΟΣ", {case_sensitive: false, search_strategy: "fuzzy"})).to.be.equal([[0, 2]])
+    })
+
     describe("with ignore_diacritics=true", () => {
       const completions = ["Łódź", "Lodz", "Pieśń", "Piesn", "Kraków"]
 
