@@ -90,6 +90,16 @@ describe("MeshDataSource queries", () => {
       expect(mesh.edge_cells(2, 1)).to.be.equal([0, 1, 3])
     })
 
+    it("renumbers adjacent cells after a stream with rollover", () => {
+      const cells = ColumnDataSource.create({data: {vertices: [[0, 1], [1, 2]]}})
+      const mesh = MeshDataSource.create({vertices: [[0, 0], [1, 0], [1, 1]], cells})
+      expect(mesh.edge_cells(1, 2)).to.be.equal([1])
+      cells.stream({vertices: [[0, 2]]}, 2)
+      expect(mesh.edge_cells(0, 1)).to.be.equal([])
+      expect(mesh.edge_cells(1, 2)).to.be.equal([0])
+      expect(mesh.edge_cells(0, 2)).to.be.equal([1])
+    })
+
     it("invalidates cached adjacency when switching to strict references", () => {
       const mesh = shared_edge()
       mesh.edge_cells(1, 2)
@@ -224,6 +234,21 @@ describe("MeshDataSource queries", () => {
       expect(crossings()).to.be.equal([{a: 0, b: 1, x: 0, y: 2, t: 0.5, u: 0.5}])
     })
 
+    for (const vertex_id_field of [null, "id"]) {
+      it(`indexes a restored cell after streaming a missing vertex with vertex_id_field=${vertex_id_field}`, () => {
+        const {mesh, vertices, cells, crossings} = section()
+        mesh.setv({vertex_id_field, invalid_references: "omit"})
+        const missing = vertex_id_field == null ? 3 : 30
+        cells.patch({vertices: [[0, [0, missing]]]})
+        expect(crossings()).to.be.equal([])
+        expect(mesh.edge_cells(0, 3)).to.be.equal([])
+
+        vertices.stream({x: [4], y: [0], X: [4], id: [30]})
+        expect(crossings()).to.be.equal([[0, 3]])
+        expect(mesh.edge_cells(0, 3)).to.be.equal([0])
+      })
+    }
+
     for (const child of ["vertices", "cells"] as const) {
       it(`finds new crossings after in-place edits to ${child}`, () => {
         const {mesh, vertices, cells, crossings} = section()
@@ -254,6 +279,7 @@ describe("MeshDataSource queries", () => {
     for (const [kind, edit, expected] of [
       ["vertex patch", ({vertices}) => vertices.patch({x: [[1, 4]]}), [0, 1]],
       ["cell patch", ({cells}) => cells.patch({vertices: [[0, [2, 0]]]}), [2, 0]],
+      ["cell stream", ({cells}) => cells.stream({vertices: [[2, 0]], other: [[0, 1]]}), [2, 0]],
       ["x_field", ({mesh}) => { mesh.x_field = "X" }, [0, 1]],
       ["vertex_id_field", ({mesh}) => { mesh.vertex_id_field = "id" }, [0, 2]],
       ["connectivity_field", ({mesh}) => { mesh.connectivity_field = "other" }, [2, 0]],
