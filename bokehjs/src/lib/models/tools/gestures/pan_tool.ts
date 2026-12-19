@@ -4,7 +4,6 @@ import type {XYPlotView} from "../../plots/xy_plot_canvas"
 import type {PolarViewport} from "../../coordinates/polar_mapping"
 import {GestureTool, GestureToolView} from "./gesture_tool"
 import type {RangeInfo, RangeState} from "../../plots/range_manager"
-import {log_pan} from "../../plots/range_manager"
 import {MenuItem} from "../../ui/menus"
 import type {MenuItemLike} from "../../ui/menus"
 import type {IconLike} from "../../common/kinds"
@@ -17,7 +16,7 @@ import type {SXY} from "core/util/bbox"
 import type {Interval} from "core/types"
 import type {Range} from "models/ranges/range"
 import type {Scale} from "models/scales/scale"
-import {CategoricalScale, LinearScale, LogScale} from "models/scales"
+import {CategoricalScale, LinearScale} from "models/scales"
 import * as icons from "styles/icons.css"
 
 const {abs, max, min, sign} = Math
@@ -70,9 +69,6 @@ export function update_ranges(scales: Map<string, Scale>, p0: number, p1: number
     const [start, end] = scale.r_invert(p0, p1)
     if (panning && (scale.constructor == LinearScale || scale.constructor == CategoricalScale)) {
       r.set(range, affine_pan_interval(range, start, end))
-    } else if (panning && scale.constructor == LogScale) {
-      // Even a very small logarithmic pan can really change the data span.
-      r.set(range, {start, end, [log_pan]: true})
     } else {
       r.set(range, {start, end})
     }
