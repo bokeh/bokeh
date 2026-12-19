@@ -42,7 +42,7 @@ from ...core.property.override import Override
 from ...core.property.primitive import (
     Bool,
     Int,
-    Number,
+    Num,
     String,
 )
 from ...core.property.required import Required
@@ -558,7 +558,7 @@ class NumberEditor(CellEditor):
 
     '''
 
-    step = Number(0.01, help="""
+    step = Num(0.01, help="""
     The major step value.
     """)
 

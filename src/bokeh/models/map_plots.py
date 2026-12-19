@@ -33,7 +33,7 @@ from ..core.property.primitive import (
     Bool,
     Bytes,
     Int,
-    Number,
+    Num,
     String,
 )
 from ..core.property.required import Required
@@ -69,11 +69,11 @@ class MapOptions(Model):
 
     '''
 
-    lat = Required(Number, help="""
+    lat = Required(Num, help="""
     The latitude where the map should be centered.
     """)
 
-    lng = Required(Number, help="""
+    lng = Required(Num, help="""
     The longitude where the map should be centered.
     """)
 

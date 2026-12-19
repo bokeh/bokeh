@@ -39,7 +39,7 @@ ALL = (
     'Float',
     'Int',
     'Null',
-    'Number',
+    'Num',
     'String',
 )
 
@@ -238,33 +238,33 @@ class Test_Float:
         prop = bcpp.Float()
         assert str(prop) == "Float"
 
-class Test_Number:
+class Test_Num:
     def test_valid(self) -> None:
-        prop = bcpp.Number()
+        prop = bcpp.Num()
         for value in (0, 1, 0.0, 1.0, np.float32(1), np.float64(1), np.timedelta64(250, "ms"), 10**400):
             assert prop.is_valid(value)
 
     def test_invalid(self) -> None:
-        prop = bcpp.Number()
+        prop = bcpp.Num()
         for value in (nan, inf, -inf, np.float32(nan), np.float64(inf), np.timedelta64("NaT", "ms"), None, True, "1"):
             assert not prop.is_valid(value)
 
     def test_clone(self) -> None:
-        prop = bcpp.Number()
+        prop = bcpp.Num()
         clone = prop(default=1.0, help="cloned")
 
         assert clone.default == 1.0
         assert clone.help == "cloned"
-        assert isinstance(clone, bcpp.Number)
+        assert isinstance(clone, bcpp.Num)
         assert not clone.is_valid(inf)
 
     def test_has_ref(self) -> None:
-        prop = bcpp.Number()
+        prop = bcpp.Num()
         assert not prop.has_ref
 
     def test_str(self) -> None:
-        prop = bcpp.Number()
-        assert str(prop) == "Number"
+        prop = bcpp.Num()
+        assert str(prop) == "Num"
 
 class Test_Int:
 

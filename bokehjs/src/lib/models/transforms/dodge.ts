@@ -15,8 +15,8 @@ export class Dodge extends RangeTransform {
   declare properties: Dodge.Props
 
   static {
-    this.define<Dodge.Props>(({Number}) => ({
-      value: [ Number, 0 ],
+    this.define<Dodge.Props>(({Num}) => ({
+      value: [ Num, 0 ],
     }))
   }
 

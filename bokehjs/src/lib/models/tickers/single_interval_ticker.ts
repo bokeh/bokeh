@@ -44,8 +44,8 @@ export class SingleIntervalTicker extends BaseSingleIntervalTicker {
   declare properties: SingleIntervalTicker.Props
 
   static {
-    this.define<SingleIntervalTicker.Props>(({Number}) => ({
-      interval: [ Number ],
+    this.define<SingleIntervalTicker.Props>(({Num}) => ({
+      interval: [ Num ],
     }))
   }
 }
