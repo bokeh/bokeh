@@ -185,12 +185,14 @@ export abstract class BaseDatePickerView extends PickerBaseView {
     }
   }
 
+  /** Cancels picking a started range, which keeps the picked value. */
+  protected _on_cancel(): void {
+    this._pending.value = null
+  }
+
   protected override _on_close(): void {
-    if (this._pending.peek() != null) {
-      // an incomplete range is treated as no selection
-      this._pending.value = null
-      this._set_value([])
-    }
+    // like with Escape, an incomplete range is cancelled
+    this._on_cancel()
   }
 
   /**
@@ -217,6 +219,7 @@ export abstract class BaseDatePickerView extends PickerBaseView {
         mode={this.mode}
         selection={this.selection.value}
         on_select={(selection) => this._on_select(selection)}
+        on_cancel={() => this._on_cancel()}
         is_selectable={this.is_selectable.value}
         initial_date={this.initial_date.value}
         markers={this.markers.value}

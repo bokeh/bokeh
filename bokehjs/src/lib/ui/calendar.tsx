@@ -24,6 +24,12 @@ export type CalendarControlProps = {
   selection: readonly Day[]
   /** Called with the new selection when the user picks a day. */
   on_select: (selection: Day[]) => void
+  /**
+   * Called when the user cancels picking a started range with Escape, i.e. the
+   * selection should be the same as before the range was started. If not given,
+   * Escape doesn't cancel started ranges.
+   */
+  on_cancel?: () => void
   /** Whether a day can be selected, e.g. given `min_date` and `max_date`. */
   is_selectable?: (date: Day) => boolean
   /** The first day of the week, 0 (default) is Sunday. */
@@ -314,7 +320,11 @@ export class CalendarControl extends Component<CalendarControlProps, CalendarCon
   }
 
   protected _on_key_down = (event: TargetedEvent<HTMLDivElement, KeyboardEvent>): void => {
-    if (this.is_disabled) {
+    if (this.is_disabled || event.defaultPrevented) {
+      return
+    }
+    if (event.key == "Escape") {
+      this._escape(event)
       return
     }
     const {focused} = this.state
@@ -329,6 +339,23 @@ export class CalendarControl extends Component<CalendarControlProps, CalendarCon
       event.preventDefault()
       this._move_focus = true
       this.setState({focused: date, preview_to: this._is_selectable(date) ? date : null})
+    }
+  }
+
+  /**
+   * Escape cancels dragging a range (like a cancelled pan, see `_end_drag()`), or else
+   * picking a started range. Then it's handled, e.g. it doesn't close a pane.
+   */
+  protected _escape(event: KeyboardEvent): void {
+    if (this._drag_from != null) {
+      event.preventDefault()
+      this._end_drag(null)
+      return
+    }
+    const {on_cancel, selection} = this.props
+    if (on_cancel != null && this.is_range_mode && pending_of(selection) != null) {
+      event.preventDefault()
+      on_cancel()
     }
   }
 
