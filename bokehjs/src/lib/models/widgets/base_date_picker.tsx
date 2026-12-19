@@ -3,8 +3,8 @@ import type * as p from "core/properties"
 import {Str, List, Ref} from "core/kinds"
 import {DateMarker, DateLike, DateLikeList} from "./date_marker"
 import type {VNode} from "core/vdom"
-import type {Day, SelectionMode, Time, DateSpec, Weekday} from "core/util/calendar"
-import {from_date, selectable, markers_of, is_equal, to_time, time, to_day, today, compare} from "core/util/calendar"
+import type {Constraints, Day, SelectionMode, Time, DateSpec, Weekday} from "core/util/calendar"
+import {from_date, selectable, next_selectable, markers_of, is_equal, to_time, time, to_day, today, clamp_day} from "core/util/calendar"
 import {color2css} from "core/util/color"
 import {DayOfWeek} from "core/enums"
 import {CalendarControl} from "ui/calendar"
@@ -91,10 +91,23 @@ export abstract class BaseDatePickerView extends PickerBaseView {
   /** Days selected in the calendar, including an incomplete range. */
   readonly selection = computed<Day[]>(() => this._pending.value ?? this.dates.value.map(from_date))
 
-  readonly is_selectable = computed(() => {
-    const {min_date, max_date, disabled_dates, enabled_dates} = this.values
-    return selectable({min_date, max_date, disabled_dates: to_specs(disabled_dates), enabled_dates: to_specs(enabled_dates)})
+  readonly min_day = computed<Day | null>(() => {
+    const {min_date} = this.values
+    return min_date != null ? to_day(min_date) : null
   })
+
+  readonly max_day = computed<Day | null>(() => {
+    const {max_date} = this.values
+    return max_date != null ? to_day(max_date) : null
+  })
+
+  readonly constraints = computed<Constraints>(() => {
+    const {min_date, max_date, disabled_dates, enabled_dates} = this.values
+    return {min_date, max_date, disabled_dates: to_specs(disabled_dates), enabled_dates: to_specs(enabled_dates)}
+  })
+
+  readonly is_selectable = computed(() => selectable(this.constraints.value))
+  readonly next_selectable = computed(() => next_selectable(this.constraints.value))
 
   /** Markers of days, e.g. holidays. */
   readonly markers = computed(() => {
@@ -200,17 +213,7 @@ export abstract class BaseDatePickerView extends PickerBaseView {
    * and `max_date` (like in flatpickr).
    */
   readonly initial_date = computed<Day>(() => {
-    const {min_date, max_date} = this.values
-    const min = min_date != null ? to_day(min_date) : null
-    const max = max_date != null ? to_day(max_date) : null
-    const date = today()
-    if (min != null && compare(date, min) < 0) {
-      return min
-    } else if (max != null && compare(date, max) > 0) {
-      return max
-    } else {
-      return date
-    }
+    return clamp_day(today(), this.min_day.value, this.max_day.value)
   })
 
   protected _calendar(): VNode {
@@ -221,6 +224,9 @@ export abstract class BaseDatePickerView extends PickerBaseView {
         on_select={(selection) => this._on_select(selection)}
         on_cancel={() => this._on_cancel()}
         is_selectable={this.is_selectable.value}
+        next_selectable={this.next_selectable.value}
+        min_day={this.min_day.value}
+        max_day={this.max_day.value}
         initial_date={this.initial_date.value}
         markers={this.markers.value}
         first_weekday={weekday_of[this.values.first_day_of_week]}

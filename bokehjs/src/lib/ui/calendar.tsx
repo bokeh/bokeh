@@ -1,8 +1,9 @@
 import type {Day, DayRange, SelectionMode, Weekday, Marker, MonthGridCell} from "core/util/calendar"
 import {
-  month_grid, weekdays, weekday, iso_week, to_date, today, add_months, is_equal, is_selected,
+  month_grid, weekdays, weekday, iso_week, to_date, today, add_months, is_equal, is_selected, clamp_day, days_in_month,
   compare, select, select_range, range_of, ranges_of, pending_of, navigate, to_iso, to_day,
 } from "core/util/calendar"
+import {clamp} from "core/util/math"
 import {cls} from "core/vdom"
 import type {VNode, TargetedEvent} from "core/vdom"
 import type {GestureHandlers} from "core/ui_gestures"
@@ -12,6 +13,8 @@ import {SelectControl} from "./select"
 import * as calendar_css from "styles/ui/calendar.css"
 
 import {Component} from "preact"
+
+const {floor} = Math
 
 export type CalendarControlProps = {
   /** How days are selected. */
@@ -32,6 +35,19 @@ export type CalendarControlProps = {
   on_cancel?: () => void
   /** Whether a day can be selected, e.g. given `min_date` and `max_date`. */
   is_selectable?: (date: Day) => boolean
+  /**
+   * The first and the last day that can be selected, if limited, which limit
+   * navigation to their months (unlike `is_selectable`, which tells whether
+   * days can be selected).
+   */
+  min_day?: Day | null
+  max_day?: Day | null
+  /**
+   * The closest selectable day on or after (1) or on or before (-1) a day, if
+   * any, consistent with `is_selectable`. If given, months without selectable
+   * days can't be picked in the header and are skipped when moving by months.
+   */
+  next_selectable?: (date: Day, direction: 1 | -1) => Day | null
   /** The first day of the week, 0 (default) is Sunday. */
   first_weekday?: Weekday
   /** Locale of month and weekday names. Defaults to `"en-US"`. */
@@ -146,11 +162,78 @@ export class CalendarControl extends Component<CalendarControlProps, CalendarCon
 
   protected _set_focused(update: (date: Day) => Day): void {
     // functional update, so that quick successive changes aren't lost
-    this.setState((state) => ({focused: update(state.focused)}))
+    this.setState((state) => ({focused: this._limit(update(state.focused), state.focused)}))
   }
 
-  go_to_month(n: number): void {
-    this._set_focused((date) => add_months(date, n))
+  /** The first and the last month that can be shown, as numbers (see `month_index()`). */
+  protected get _month_limits(): [number, number] {
+    const {min_day = null, max_day = null} = this.props
+    return [
+      min_day != null ? month_index(min_day.year, min_day.month) : month_index(1, 1),
+      max_day != null ? month_index(max_day.year, max_day.month) : month_index(9999, 12),
+    ]
+  }
+
+  /**
+   * Limits navigation to months of `min_day` and `max_day`. Moving beyond them goes
+   * to the closest allowed day, or nowhere, if its month is already shown. All days
+   * of shown months can be reached, even if they can't be selected.
+   */
+  protected _limit(date: Day, from: Day): Day {
+    const [first, last] = this._month_limits
+    const index = month_index(date.year, date.month)
+    if (first <= index && index <= last) {
+      return date
+    }
+    const {min_day = null, max_day = null} = this.props
+    const limited = clamp_day(date, min_day ?? {year: 1, month: 1, day: 1}, max_day ?? {year: 9999, month: 12, day: 31})
+    return limited.year == from.year && limited.month == from.month ? from : limited
+  }
+
+  /** Whether a month can be picked, i.e. it's within limits and has selectable days. */
+  protected _is_month_enabled(index: number): boolean {
+    const [first, last] = this._month_limits
+    if (index < first || index > last) {
+      return false
+    }
+    const {next_selectable} = this.props
+    if (next_selectable == null) {
+      return true
+    }
+    const date = next_selectable({year: floor(index/12), month: index%12 + 1, day: 1}, 1)
+    return date != null && month_index(date.year, date.month) == index
+  }
+
+  /** The closest month after (1) or before (-1) the given day's that can be picked, if any. */
+  protected _adjacent_month({year, month}: Day, direction: 1 | -1): number | null {
+    const [first, last] = this._month_limits
+    const index = month_index(year, month) + direction
+    if (direction == 1 ? index > last : index < first) {
+      return null
+    }
+    const {next_selectable} = this.props
+    if (next_selectable == null) {
+      return clamp(index, first, last)
+    }
+    const adjacent = {year: floor(index/12), month: index%12 + 1}
+    const day = direction == 1 ? 1 : days_in_month(adjacent.year, adjacent.month)
+    const date = next_selectable({...adjacent, day}, direction)
+    return date != null ? month_index(date.year, date.month) : null
+  }
+
+  /** The same day of the adjacent month (see `_adjacent_month()`), if any. */
+  protected _move_month(date: Day, direction: 1 | -1): Day {
+    const index = this._adjacent_month(date, direction)
+    return index != null ? add_months(date, index - month_index(date.year, date.month)) : date
+  }
+
+  /** Shows the next (1) or the previous (-1) month. */
+  go_to_month(direction: 1 | -1): void {
+    this._set_focused((date) => this._move_month(date, direction))
+  }
+
+  protected _go_to_year(update: (year: number) => number): void {
+    this._set_focused((date) => add_months(date, 12*(update(date.year) - date.year)))
   }
 
   /** Clicks a day, which picks it, if it's selectable. */
@@ -334,9 +417,17 @@ export class CalendarControl extends Component<CalendarControlProps, CalendarCon
       return
     }
     const {first_weekday = 0} = this.props
-    const date = navigate(focused, event.key, {shift: event.shiftKey, first_weekday})
-    if (date != null) {
+    const target = (() => {
+      // like buttons in the header
+      if (!event.shiftKey && (event.key == "PageUp" || event.key == "PageDown")) {
+        return this._move_month(focused, event.key == "PageUp" ? -1 : 1)
+      } else {
+        return navigate(focused, event.key, {shift: event.shiftKey, first_weekday})
+      }
+    })()
+    if (target != null) {
       event.preventDefault()
+      const date = this._limit(target, focused)
       this._move_focus = true
       this.setState({focused: date, preview_to: this._is_selectable(date) ? date : null})
     }
@@ -368,15 +459,18 @@ export class CalendarControl extends Component<CalendarControlProps, CalendarCon
 
   protected _header(): VNode {
     const {locale = "en-US", disabled = false} = this.props
-    const {year, month} = this.state.focused
+    const {focused} = this.state
+    const {year, month} = focused
+    const [first, last] = this._month_limits
+    const [first_year, last_year] = [floor(first/12), floor(last/12)]
     const month_label = new Intl.DateTimeFormat(locale, {month: "long"})
     const month_names = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((month) => month_label.format(to_date({year: 2023, month, day: 1})))
     return (
       <div class={calendar_css.header}>
-        <button type="button" class={cls(calendar_css.nav, calendar_css.prev)} aria-label="Previous month" disabled={disabled} onClick={() => this.go_to_month(-1)}/>
+        <button type="button" class={cls(calendar_css.nav, calendar_css.prev)} aria-label="Previous month" disabled={disabled || this._adjacent_month(focused, -1) == null} onClick={() => this.go_to_month(-1)}/>
         <div class={calendar_css.month_year}>
           <SelectControl
-            options={month_names.map((label) => ({label}))}
+            options={month_names.map((label, i) => ({label, disabled: !this._is_month_enabled(month_index(year, i + 1))}))}
             active={month - 1}
             title="Month"
             wheel="hover"
@@ -388,18 +482,20 @@ export class CalendarControl extends Component<CalendarControlProps, CalendarCon
               framed
               wheel="hover"
               value={year}
-              on_change={(value) => value != null && this._set_focused((date) => add_months(date, 12*(value - date.year)))}
-              low={1}
-              high={9999}
+              on_change={(value) => value != null && this._go_to_year(() => value)}
+              low={first_year}
+              high={last_year}
               bounds="reject"
               step={1}
-              on_step={(delta) => this.go_to_month(12*delta)}
+              can_increment={year < last_year}
+              can_decrement={year > first_year}
+              on_step={(delta) => this._go_to_year((year) => clamp(year + delta, first_year, last_year))}
               title="Year"
               disabled={disabled}
             />
           </div>
         </div>
-        <button type="button" class={cls(calendar_css.nav, calendar_css.next)} aria-label="Next month" disabled={disabled} onClick={() => this.go_to_month(1)}/>
+        <button type="button" class={cls(calendar_css.nav, calendar_css.next)} aria-label="Next month" disabled={disabled || this._adjacent_month(focused, 1) == null} onClick={() => this.go_to_month(1)}/>
       </div>
     )
   }

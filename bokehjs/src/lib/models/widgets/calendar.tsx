@@ -9,9 +9,9 @@ import {Enum, Int, List, Ref, Tuple} from "core/kinds"
 import type {Infer} from "core/kinds"
 import {Clock, DayOfWeek} from "core/enums"
 import {DayClick} from "core/bokeh_events"
-import type {Day, DayRange, Time} from "core/util/calendar"
+import type {Constraints, Day, DayRange, Time} from "core/util/calendar"
 import {
-  to_day, to_time, to_iso, to_iso_time, is_equal, compare, today, selectable, markers_of,
+  to_day, to_time, to_iso, to_iso_time, is_equal, clamp_day, today, selectable, next_selectable, markers_of,
   ranges_of, pending_of, time_to_seconds,
 } from "core/util/calendar"
 import {color2css} from "core/util/color"
@@ -119,10 +119,23 @@ export class CalendarView extends WidgetView {
     return found ?? items.at(-1) ?? null
   })
 
-  readonly is_selectable = computed(() => {
-    const {min_date, max_date, disabled_dates, enabled_dates} = this.values
-    return selectable({min_date, max_date, disabled_dates: to_specs(disabled_dates), enabled_dates: to_specs(enabled_dates)})
+  readonly min_day = computed<Day | null>(() => {
+    const {min_date} = this.values
+    return min_date != null ? to_day(min_date) : null
   })
+
+  readonly max_day = computed<Day | null>(() => {
+    const {max_date} = this.values
+    return max_date != null ? to_day(max_date) : null
+  })
+
+  readonly constraints = computed<Constraints>(() => {
+    const {min_date, max_date, disabled_dates, enabled_dates} = this.values
+    return {min_date, max_date, disabled_dates: to_specs(disabled_dates), enabled_dates: to_specs(enabled_dates)}
+  })
+
+  readonly is_selectable = computed(() => selectable(this.constraints.value))
+  readonly next_selectable = computed(() => next_selectable(this.constraints.value))
 
   readonly markers = computed(() => {
     // reading markers' attributes tracks them, so that changes to them are shown
@@ -135,17 +148,7 @@ export class CalendarView extends WidgetView {
 
   /** The day shown when nothing is selected, i.e. today, limited to `min_date` and `max_date`. */
   readonly initial_date = computed<Day>(() => {
-    const {min_date, max_date} = this.values
-    const min = min_date != null ? to_day(min_date) : null
-    const max = max_date != null ? to_day(max_date) : null
-    const date = today()
-    if (min != null && compare(date, min) < 0) {
-      return min
-    } else if (max != null && compare(date, max) > 0) {
-      return max
-    } else {
-      return date
-    }
+    return clamp_day(today(), this.min_day.value, this.max_day.value)
   })
 
   protected _format(point: Point): string {
@@ -296,6 +299,9 @@ export class CalendarView extends WidgetView {
             on_select={(selection) => this._on_select(selection)}
             on_cancel={() => this._on_cancel()}
             is_selectable={this.is_selectable.value}
+            next_selectable={this.next_selectable.value}
+            min_day={this.min_day.value}
+            max_day={this.max_day.value}
             initial_date={this.initial_date.value}
             markers={this.markers.value}
             first_weekday={weekday_of[first_day_of_week]}

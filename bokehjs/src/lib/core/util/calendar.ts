@@ -8,7 +8,7 @@
 
 import {isString, isNumber, isArray} from "./types"
 
-const {floor, min, ceil} = Math
+const {floor, min, max, ceil} = Math
 
 export type Day = {
   readonly year: number
@@ -68,6 +68,17 @@ export function weekday(date: Day): Weekday {
 
 export function compare(a: Day, b: Day): number {
   return to_ordinal(a) - to_ordinal(b)
+}
+
+/** The closest day not before `min_day` and not after `max_day`, if given. */
+export function clamp_day(date: Day, min_day: Day | null, max_day: Day | null): Day {
+  if (min_day != null && compare(date, min_day) < 0) {
+    return min_day
+  } else if (max_day != null && compare(date, max_day) > 0) {
+    return max_day
+  } else {
+    return date
+  }
 }
 
 export function is_equal(a: Day, b: Day): boolean {
@@ -236,18 +247,30 @@ export type Constraints = {
   enabled_dates?: DateSpec[] | null
 }
 
-/**
- * A predicate telling whether a day can be selected, given the constraints
- * of a date picker.
- */
-export function selectable(constraints: Constraints): (date: Day) => boolean {
+/** Constraints in terms of ordinals (see `to_ordinal()`). */
+type CompiledConstraints = {
+  min_ordinal: number
+  max_ordinal: number
+  enabled: Ranges | null
+  disabled: Ranges
+}
+
+function compile(constraints: Constraints): CompiledConstraints {
   const min_day = constraints.min_date != null ? to_day(constraints.min_date) : null
   const max_day = constraints.max_date != null ? to_day(constraints.max_date) : null
   const min_ordinal = min_day != null ? to_ordinal(min_day) : -Infinity
   const max_ordinal = max_day != null ? to_ordinal(max_day) : Infinity
   const enabled = constraints.enabled_dates != null ? to_ranges(constraints.enabled_dates) : null
   const disabled = constraints.disabled_dates != null ? to_ranges(constraints.disabled_dates) : []
+  return {min_ordinal, max_ordinal, enabled, disabled}
+}
 
+/**
+ * A predicate telling whether a day can be selected, given the constraints
+ * of a date picker.
+ */
+export function selectable(constraints: Constraints): (date: Day) => boolean {
+  const {min_ordinal, max_ordinal, enabled, disabled} = compile(constraints)
   return (date: Day) => {
     const ordinal = to_ordinal(date)
     if (ordinal < min_ordinal || ordinal > max_ordinal) {
@@ -257,6 +280,41 @@ export function selectable(constraints: Constraints): (date: Day) => boolean {
     } else {
       return !in_ranges(ordinal, disabled)
     }
+  }
+}
+
+/**
+ * A function giving the closest day that can be selected, on or after a day (if
+ * `direction` is 1), or on or before it (if -1), or `null` if there's none in
+ * years 1-9999. It goes over ranges of days, not days, so it's fast, no matter
+ * how far the day is.
+ */
+export function next_selectable(constraints: Constraints): (date: Day, direction: 1 | -1) => Day | null {
+  const {min_ordinal, max_ordinal, enabled, disabled} = compile(constraints)
+  const low = max(min_ordinal, to_ordinal(day(1, 1, 1)))
+  const high = min(max_ordinal, to_ordinal(day(9999, 12, 31)))
+
+  return (date: Day, direction: 1 | -1) => {
+    const start = direction == 1 ? max(to_ordinal(date), low) : min(to_ordinal(date), high)
+    const found = (() => {
+      if (enabled != null) {
+        // the closest day of each range, if it doesn't end earlier
+        const candidates = direction == 1
+          ? enabled.filter(([from, to]) => from <= to && to >= start).map(([from]) => max(from, start))
+          : enabled.filter(([from, to]) => from <= to && from <= start).map(([, to]) => min(to, start))
+        return direction == 1 ? min(...candidates) : max(...candidates)
+      } else {
+        let ordinal = start
+        while (true) {
+          const range = disabled.find(([from, to]) => from <= ordinal && ordinal <= to)
+          if (range == null) {
+            return ordinal
+          }
+          ordinal = direction == 1 ? range[1] + 1 : range[0] - 1
+        }
+      }
+    })()
+    return low <= found && found <= high ? from_ordinal(found) : null
   }
 }
 

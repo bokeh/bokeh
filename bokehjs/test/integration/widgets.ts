@@ -791,6 +791,16 @@ describe("Widgets", () => {
         await open_picker(view)
       })
 
+      it("with min_date and max_date and the list of months opened", async () => {
+        const picker = DatePicker.create({value, min_date: "2022-11-10", max_date: "2023-03-20", width: 400})
+        const {view} = await display(picker, [500, 500])
+        await open_picker(view)
+        const months_el = view.shadow_el.querySelector<HTMLElement>("[role=combobox]")
+        expect_not_null(months_el)
+        months_el.click()
+        await view.ready
+      })
+
       it("with disabled_dates when opened", async () => {
         const disabled_dates = ["2023-01-02", ["2023-01-09", "2023-01-13"] as [string, string], "2023-01-30"]
         const {view} = await display(DatePicker.create({value, disabled_dates, width: 400}), [500, 400])
