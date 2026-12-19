@@ -1,10 +1,10 @@
 import {BaseColorBar, BaseColorBarView} from "./base_color_bar"
 import type {Range} from "../ranges"
 import {Range1d} from "../ranges"
-import type {GlyphRendererView} from "../renderers/glyph_renderer"
+import {ContourRenderer, ContourRendererView} from "../renderers/contour_renderer"
 import {GlyphRenderer} from "../renderers/glyph_renderer"
-import type {ChildView} from "core/build_views"
-import {build_view} from "core/build_views"
+import type {ChildView, ViewStorage} from "core/build_views"
+import {build_views, remove_views} from "core/build_views"
 import type * as p from "core/properties"
 import {assert} from "core/util/assert"
 import type {BBox} from "core/util/bbox"
@@ -14,31 +14,97 @@ import {FillVector, HatchVector, LineVector} from "core/visuals"
 export class ContourColorBarView extends BaseColorBarView {
   declare model: ContourColorBar
 
-  protected _fill_view: GlyphRendererView
-  protected _line_view: GlyphRendererView
+  private readonly _standalone: ViewStorage<GlyphRenderer> = new Map()
+  private _contour: ContourRendererView | null = null
 
   override _children_views(): ChildView[] {
-    return [...super._children_views(), this._fill_view, this._line_view]
+    return [...super._children_views(), ...this._standalone.values()]
   }
 
   override async lazy_initialize(): Promise<void> {
     await super.lazy_initialize()
-
-    const {fill_renderer, line_renderer} = this.model
-    this._fill_view = await build_view(fill_renderer, {parent: this})
-    this._line_view = await build_view(line_renderer, {parent: this})
+    await this._sync_views()
   }
 
-  override _create_major_range(): Range {
-    const levels = this.model.levels
-    if (levels.length > 0) {
-      return Range1d.create({start: levels[0], end: levels[levels.length-1]})
-    } else {
-      return Range1d.create({start: 0, end: 1})
+  override remove(): void {
+    remove_views(this._standalone)
+    super.remove()
+  }
+
+  override connect_signals(): void {
+    super.connect_signals()
+    const {fill_renderer, line_renderer, levels} = this.model.properties
+    this.on_change([fill_renderer, line_renderer], () => this._sync_views())
+    this.on_change(levels, () => this._major_range.setv(this._limits()))
+  }
+
+  override after_render(): void {
+    super.after_render()
+    this.schedule(() => this._sync_views())
+  }
+
+  private _matching_contour(): ContourRendererView | "pending" | null {
+    const {fill_renderer, line_renderer} = this.model
+    for (const renderer of this.plot_model.renderers) {
+      if (!(renderer instanceof ContourRenderer)) {
+        continue
+      }
+      const view = this.plot_view.renderer_views.get(renderer)
+      if (view instanceof ContourRendererView) {
+        // A renderer's properties can change after its children were built.
+        if (view.fill_view.model == fill_renderer && view.line_view.model == line_renderer) {
+          return view
+        }
+      } else if (view == null && renderer.fill_renderer == fill_renderer && renderer.line_renderer == line_renderer) {
+        // Overlapping builds can finish in either order. Retry in after_render().
+        return "pending"
+      }
+    }
+    return null
+  }
+
+  private async _sync_views(): Promise<void> {
+    const match = this._matching_contour()
+    const contour = match == "pending" ? null : match
+    if (this._signals_connected && this._contour != contour) {
+      if (this._contour != null) {
+        this.disconnect(this._contour.paint_requested, this._invalidate)
+      }
+      this._contour = contour
+      if (contour != null) {
+        this.connect(contour.paint_requested, this._invalidate)
+      }
+    }
+    const {fill_renderer, line_renderer} = this.model
+    const owned = match == null ? [fill_renderer, line_renderer] : []
+    const {created} = await build_views(this._standalone, owned, {parent: this})
+    if (created.length != 0 && this._signals_connected) {
+      this.request_paint()
     }
   }
 
+  private _invalidate(): void {
+    // The contour and the bar can be on different canvas layers.
+    this.plot_view.invalidate_painters(this)
+  }
+
+  private _limits() {
+    const {levels} = this.model
+    return {start: levels[0] ?? 0, end: levels.at(-1) ?? 1}
+  }
+
+  override _create_major_range(): Range {
+    return Range1d.create(this._limits())
+  }
+
   protected _paint_colors(ctx: Context2d, bbox: BBox): void {
+    const {fill_renderer, line_renderer} = this.model
+    const fill = this._contour?.fill_view ?? this._standalone.get(fill_renderer)
+    const line = this._contour?.line_view ?? this._standalone.get(line_renderer)
+    if (fill == null || line == null || fill.is_destroyed || line.is_destroyed) {
+      return
+    }
+
     const vertical = this.orientation == "vertical"
     const levels = this.model.levels
     const scale = this._major_scale
@@ -50,7 +116,7 @@ export class ContourColorBarView extends BaseColorBarView {
     }
     const scaled_levels = scale.v_compute(levels)
 
-    const polygons = this._fill_view.glyph
+    const polygons = fill.glyph
     const nfill = polygons.data_size
     if (nfill > 0) {
       assert("fill" in polygons.visuals && polygons.visuals.fill instanceof FillVector &&
@@ -72,7 +138,7 @@ export class ContourColorBarView extends BaseColorBarView {
       ctx.restore()
     }
 
-    const lines = this._line_view.glyph
+    const lines = line.glyph
     const nline = lines.data_size
     if (nline > 0) {
       assert("line" in lines.visuals && lines.visuals.line instanceof LineVector, "Expected vector line visuals")
