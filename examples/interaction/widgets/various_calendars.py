@@ -65,6 +65,17 @@ groups = [
             max_date="2024-03-31",
             disabled_dates=list(weekends),
         )),
+        card("Range within March-May and August of 2025-2027", Calendar(
+            mode="range",
+            selection=[("2026-04-13", "2026-04-17")],
+            min_date="2025-03-01",
+            max_date="2027-08-31",
+            enabled_dates=[
+                date_range
+                for year in (2025, 2026, 2027)
+                for date_range in ((f"{year}-03-01", f"{year}-05-31"), (f"{year}-08-01", f"{year}-08-31"))
+            ],
+        )),
     ),
     group("Display",
         card("With markers", Calendar(selection=["2024-03-15"], markers=markers)),

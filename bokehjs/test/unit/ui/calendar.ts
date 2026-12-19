@@ -166,6 +166,140 @@ describe("ui/calendar module", () => {
       }
     })
 
+    describe("which limits navigation to months of min_day and max_day", () => {
+      const limits = {min_day: d("2023-11-10"), max_day: d("2024-03-20")}
+      const focused = (el: HTMLElement) => el.querySelector<HTMLElement>(".bk-day[tabindex='0']")!.dataset.date
+      const prev = (el: HTMLElement) => el.querySelector<HTMLButtonElement>(".bk-prev")!
+      const next = (el: HTMLElement) => el.querySelector<HTMLButtonElement>(".bk-next")!
+      const year = (el: HTMLElement) => el.querySelector<HTMLInputElement>(".bk-year input")!
+      const key = async (el: HTMLElement, key: string, shiftKey: boolean = false) => {
+        el.dispatchEvent(new KeyboardEvent("keydown", {key, shiftKey, bubbles: true, cancelable: true}))
+        await paint()
+      }
+      // whether the year can be incremented and decremented
+      const year_steps = (el: HTMLElement) => [...el.querySelectorAll(".bk-year button")].map((button) => button.getAttribute("aria-disabled") != "true")
+      const enabled_months = async (el: HTMLElement) => {
+        const month = el.querySelector<HTMLButtonElement>("[role=combobox]")!
+        month.click()
+        await paint()
+        const options = [...el.querySelectorAll<HTMLElement>("[role=option]:not([aria-disabled=true])")].map((option) => option.textContent)
+        month.click()
+        await paint()
+        return options
+      }
+
+      it("in its header", async () => {
+        const {el, dispose} = await mount(CalendarControl, props(limits))
+        try {
+          expect(next(el).disabled).to.be.true
+          expect(prev(el).disabled).to.be.false
+          expect(await enabled_months(el)).to.be.equal(["January", "February", "March"])
+
+          expect(year_steps(el)).to.be.equal([false, true])
+
+          // goes to the closest allowed month, because March 2023 isn't allowed
+          await key(year(el), "ArrowDown")
+          expect(shown_month(el)).to.be.equal("November 2023")
+          expect(focused(el)).to.be.equal("2023-11-10")
+          expect(prev(el).disabled).to.be.true
+          expect(next(el).disabled).to.be.false
+          expect(year_steps(el)).to.be.equal([true, false])
+          expect(await enabled_months(el)).to.be.equal(["November", "December"])
+
+          next(el).click()
+          await paint()
+          expect(shown_month(el)).to.be.equal("December 2023")
+          // there are no earlier years, so the month doesn't change either
+          await key(year(el), "PageDown")
+          expect(shown_month(el)).to.be.equal("December 2023")
+          await key(year(el), "PageUp")
+          expect(shown_month(el)).to.be.equal("March 2024")
+
+          year(el).value = "2025"
+          year(el).dispatchEvent(new Event("change", {bubbles: true}))
+          await paint()
+          expect(shown_month(el).startsWith("March")).to.be.true
+          expect(next(el).disabled).to.be.true
+        } finally {
+          dispose()
+        }
+      })
+
+      it("with the keyboard", async () => {
+        const {el, dispose} = await mount(CalendarControl, props({...limits, selection: [d("2024-03-31")]}))
+        try {
+          const grid = el.querySelector<HTMLElement>("[role=grid]")!
+          await key(grid, "ArrowRight")
+          await key(grid, "PageDown")
+          expect(focused(el)).to.be.equal("2024-03-31")
+          await key(grid, "PageUp", true)
+          expect(focused(el)).to.be.equal("2023-11-10")
+          await key(grid, "ArrowLeft") // can't be selected, but it's in a shown month
+          expect(focused(el)).to.be.equal("2023-11-09")
+        } finally {
+          dispose()
+        }
+      })
+
+      it("allowing to return from months outside of them", async () => {
+        const {el, dispose} = await mount(CalendarControl, props({...limits, selection: [d("2025-06-15")]}))
+        try {
+          expect(shown_month(el)).to.be.equal("June 2025")
+          expect(next(el).disabled).to.be.true
+          expect(await enabled_months(el)).to.be.equal([])
+          prev(el).click()
+          await paint()
+          expect(focused(el)).to.be.equal("2024-03-15")
+        } finally {
+          dispose()
+        }
+      })
+    })
+
+    it("which skips months without selectable days", async () => {
+      const constraints: cal.Constraints = {
+        enabled_dates: [["2025-03-01", "2025-05-31"], "2025-08-15", ["2026-03-01", "2026-05-31"]],
+      }
+      const {el, dispose} = await mount(CalendarControl, props({
+        selection: [d("2025-04-10")],
+        is_selectable: cal.selectable(constraints),
+        next_selectable: cal.next_selectable(constraints),
+      }))
+      try {
+        el.querySelector<HTMLButtonElement>("[role=combobox]")!.click()
+        await paint()
+        const options = [...el.querySelectorAll("[role=option]:not([aria-disabled=true])")].map((option) => option.textContent)
+        expect(options).to.be.equal(["March", "April", "May", "August"])
+
+        const prev = el.querySelector<HTMLButtonElement>(".bk-prev")!
+        const next = el.querySelector<HTMLButtonElement>(".bk-next")!
+        const click = async (button: HTMLButtonElement) => {
+          button.click()
+          await paint()
+          return shown_month(el)
+        }
+        expect(await click(next)).to.be.equal("May 2025")
+        expect(await click(next)).to.be.equal("August 2025")
+        expect(await click(next)).to.be.equal("March 2026")
+        expect(await click(prev)).to.be.equal("August 2025")
+        expect(await click(prev)).to.be.equal("May 2025")
+
+        const key = async (key: string) => {
+          el.querySelector("[role=grid]")!.dispatchEvent(new KeyboardEvent("keydown", {key, bubbles: true, cancelable: true}))
+          await paint()
+          return shown_month(el)
+        }
+        expect(await key("PageDown")).to.be.equal("August 2025")
+        expect(await key("PageUp")).to.be.equal("May 2025")
+        await key("PageUp")
+        expect(await key("PageUp")).to.be.equal("March 2025")
+        expect(prev.disabled).to.be.true
+        expect(await key("PageUp")).to.be.equal("March 2025")
+      } finally {
+        dispose()
+      }
+    })
+
     it("which selects days, except those that aren't selectable", async () => {
       const selections: string[][] = []
       const is_selectable = cal.selectable({max_date: "2024-03-20"})
