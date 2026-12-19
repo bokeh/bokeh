@@ -10,6 +10,7 @@ import {ModelResolver} from "@bokehjs/core/resolvers"
 import {default_resolver} from "@bokehjs/base"
 import type * as p from "@bokehjs/core/properties"
 import {keys} from "@bokehjs/core/util/object"
+import {has_refs} from "@bokehjs/core/util/refs"
 import {LegendItem} from "@bokehjs/models"
 import {isNumber} from "@bokehjs/core/util/types"
 
@@ -465,6 +466,46 @@ describe("core/has_props module", () => {
 
     const refs = new Set([obj, obj0, obj1, obj2, obj3, obj4, obj5, obj6, obj7, obj8, obj9])
     expect(obj.references()).to.be.equal(refs)
+  })
+
+  it("finds references in the current contents of mutable nested arrays", () => {
+    const data: unknown[][] = [[0, 1], [2, 3]]
+    expect(HasProps.references(data, {recursive: false})).to.be.empty
+
+    const child = TestModel.create()
+    const model = TestModel.create({p2: child})
+    data[1][1] = {model}
+    expect(HasProps.references(data, {recursive: false})).to.be.equal(new Set([model]))
+    expect(HasProps.references(data, {recursive: true})).to.be.equal(new Set([model, child]))
+
+    data[1][1] = 3
+    expect(HasProps.references(data, {recursive: true})).to.be.empty
+  })
+
+  it("reads each element once and visits models appended during traversal", () => {
+    const model = TestModel.create()
+    const items: unknown[] = [0]
+    let reads = 0
+    Object.defineProperty(items, "0", {
+      get() {
+        reads++
+        items.push(model)
+        return 0
+      },
+    })
+
+    expect(HasProps.references(items, {recursive: false})).to.be.equal(new Set([model]))
+    expect(reads).to.be.equal(1)
+  })
+
+  it("respects reference flags and custom iterators on arrays", () => {
+    const hidden = TestModel.create()
+    const visible = TestModel.create()
+    const ignored = Object.assign([hidden], {[has_refs]: false})
+    const custom = [hidden]
+    custom[Symbol.iterator] = () => [visible].values()
+
+    expect(HasProps.references([ignored, custom], {recursive: false})).to.be.equal(new Set([visible]))
   })
 
   describe("on_transitive_change()", () => {
