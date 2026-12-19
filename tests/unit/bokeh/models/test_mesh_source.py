@@ -313,19 +313,25 @@ class TestMeshDataSource:
         mesh.cells.stream(dict(vertices=[[0 if id_field is None else 10]]))
         assert mesh.length == 1
 
-    @pytest.mark.parametrize("ids", [[100, -7, 42], ["left", "right", "center"], [1, "1", "__proto__"]])
-    def test_preserves_id_connectivity_and_child_sources(self, ids) -> None:
+    @pytest.mark.parametrize(("id_field", "ids"), [
+        (None, [2, 0, 1]),
+        ("node_id", [100, -7, 42]),
+        ("node_id", ["left", "right", "center"]),
+        ("node_id", [1, "1", "__proto__"]),
+    ])
+    def test_preserves_connectivity_and_column_sources(self, id_field, ids) -> None:
         vertices = bms.ColumnDataSource(dict(node_id=ids, x=[0, 2, 1], y=[0, 0, 1]))
         cells = bms.ColumnDataSource(dict(nodes=[ids], value=[10]))
-        mesh = bms.MeshDataSource(vertices=vertices, cells=cells, vertex_id_field="node_id", connectivity_field="nodes")
+        mesh = bms.MeshDataSource(vertices=vertices, cells=cells, vertex_id_field=id_field, connectivity_field="nodes")
         assert mesh.vertices is vertices
         assert mesh.cells is cells
         assert mesh.cells.data["nodes"] == [ids]
+        assert check_integrity([mesh]).error == []
 
     @pytest.mark.parametrize("id_field", [None, "id"])
     @pytest.mark.parametrize("vertex_type", [bms.ColumnDataSource, bms.RecordDataSource, _StorageNeutralSource])
     @pytest.mark.parametrize("cell_type", [bms.ColumnDataSource, bms.RecordDataSource, _StorageNeutralSource])
-    def test_indexed_children(self, vertex_type, cell_type, id_field) -> None:
+    def test_reference_resolution_with_indexed_children(self, vertex_type, cell_type, id_field) -> None:
         def source(cls, row):
             if cls is bms.ColumnDataSource:
                 return cls(data={name: [value] for name, value in row.items()})
@@ -334,7 +340,14 @@ class TestMeshDataSource:
             return cls()
 
         vertices = source(vertex_type, dict(x=0, y=0, id=10))
-        cells = source(cell_type, dict(vertices=[10 if id_field else 0]))
+        cells = source(cell_type, dict(vertices=[99]))
+        if vertex_type is bms.ColumnDataSource and cell_type is bms.ColumnDataSource:
+            message = "index 99 is out of bounds" if id_field is None else "unknown mesh vertex ID 99"
+            with pytest.raises(ValueError, match=message):
+                bms.MeshDataSource(vertices=vertices, cells=cells, vertex_id_field=id_field)
+            return
+
+        # Python defers reference resolution when either child has no columns.
         mesh = bms.MeshDataSource(vertices=vertices, cells=cells, vertex_id_field=id_field)
         assert mesh.vertices is vertices
         assert mesh.cells is cells

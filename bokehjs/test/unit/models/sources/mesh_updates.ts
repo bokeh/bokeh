@@ -53,11 +53,14 @@ describe("MeshDataSource updates", () => {
 
     it("recovers once a renamed ID is patched into the cells", () => {
       const {vertices, cells, mesh, lookup} = sample()
-      vertices.patch({id: [[2, 40]]})
-      expect(() => mesh.get("xs")).to.throw(Error, "unknown mesh vertex ID '30' in cell 0")
+      vertices.patch({id: [[2, 40]], x: [[2, 4]]})
+      const message = "unknown mesh vertex ID '30' in cell 0"
+      expect(() => mesh.get("xs")).to.throw(Error, message)
+      expect(() => lookup.v_compute(mesh)).to.throw(Error, message)
+
       cells.patch({vertices: [[0, [10, 40]]]})
-      expect(mesh.get("xs")).to.be.equal([[1, 3]])
-      expect(lookup.v_compute(mesh)).to.be.equal([[1, 3]])
+      expect(mesh.get("xs")).to.be.equal([[1, 4]])
+      expect(lookup.v_compute(mesh)).to.be.equal([[1, 4]])
     })
 
     it("resolves new connectivity after streaming both children", () => {
@@ -192,7 +195,7 @@ describe("MeshDataSource updates", () => {
 
     it("serializes only the original cell fields", () => {
       const {document, copy_mesh} = round_trip()
-      expect(JSON.stringify(document.to_json()).includes('"type":"Polygon"')).to.be.false
+      expect(JSON.stringify(document.to_json()).includes('"Polygon"')).to.be.false
       expect(copy_mesh.cells.fields()).to.be.equal(["vertices"])
     })
 

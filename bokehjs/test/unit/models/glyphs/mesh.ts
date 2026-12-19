@@ -210,6 +210,8 @@ describe("Mesh rendering", () => {
           await view.ready
           expect(glyph.screen_coordinates(0)[0][0]).to.be.similar(glyph.renderer.xscale.compute(-0.5), 1e-4)
           expect(source.cells.get("vertices")).to.be.equal([[100, 20, 30], [100, 30, 40]])
+          expect(source.cells.fields()).to.be.equal(["vertices", "value", "color"])
+          expect(JSON.stringify(doc.to_json()).includes('"Polygon"')).to.be.false
         })
       }
 
