@@ -302,6 +302,35 @@ describe("CellEditor", () => {
     })
   })
 
+  it("should keep the chosen option of SelectEditor when its options change", async () => {
+    const model = SelectEditor.create({options: ["c0", "c1", "c2"]})
+    const container = document.createElement("div")
+    document.body.append(container)
+    const editor = new SelectEditorView({column: {model, parent: null, field: "name"}, container})
+    try {
+      editor.loadValue({name: "c0"})
+      editor.setValue("c2")
+      model.options = ["c2", "c0", "c1"]
+      await rendered()
+      expect([...editor.inputEl.options].map((opt) => opt.value)).to.be.equal(["c2", "c0", "c1"])
+      expect(editor.getValue()).to.be.equal("c2")
+
+      // If it's gone, then the value being edited is chosen.
+      model.options = ["c1", "c0"]
+      await rendered()
+      expect(editor.getValue()).to.be.equal("c0")
+      expect(editor.isValueChanged()).to.be.false
+
+      // No other option is chosen, if there's neither.
+      model.options = ["c1", "c3"]
+      await rendered()
+      expect(editor.inputEl.selectedIndex).to.be.equal(-1)
+    } finally {
+      editor.remove()
+      container.remove()
+    }
+  })
+
   it("should render options of SelectEditor", () => {
     const model = SelectEditor.create({options: ["a", "b", "c"]})
     with_editor((container) => new SelectEditorView({column: {model, parent: null}, container}), (editor) => {
