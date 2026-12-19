@@ -226,10 +226,12 @@ export class UIGestures {
     }
     if (listen != this._listening_escape) {
       this._listening_escape = listen
+      // In the capture phase, so that other listeners (e.g. of a pane that
+      // Escape would dismiss) see that Escape was handled (`defaultPrevented`).
       if (listen) {
-        document.addEventListener("keydown", this._key_down)
+        document.addEventListener("keydown", this._key_down, {capture: true})
       } else {
-        document.removeEventListener("keydown", this._key_down)
+        document.removeEventListener("keydown", this._key_down, {capture: true})
       }
     }
   }

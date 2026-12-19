@@ -167,3 +167,34 @@ describe("Pickers with timestamps", () => {
     expect(picker.value).to.be.equal("2024-03-11T23:45:00")
   })
 })
+
+describe("DateRangePicker", () => {
+  it("should cancel a started range with Escape and when closed", async () => {
+    const picker = DateRangePicker.create({value: ["2024-03-04", "2024-03-06"]})
+    const {view} = await display(picker, [500, 600])
+    const day = (iso: string) => view.shadow_el.querySelector<HTMLButtonElement>(`.bk-day[data-date="${iso}"]`)!
+    const escape = (iso: string) => day(iso).dispatchEvent(new KeyboardEvent("keydown", {key: "Escape", bubbles: true, composed: true, cancelable: true}))
+
+    view.open()
+    await view.ready
+    day("2024-03-13").click()
+    await view.ready
+    // the first Escape cancels the started range, the second one closes the pane
+    escape("2024-03-13")
+    await view.ready
+    expect(view.is_open.value).to.be.true
+    expect(day("2024-03-04").classList.contains("bk-selected")).to.be.true
+    escape("2024-03-13")
+    await view.ready
+    expect(view.is_open.value).to.be.false
+    expect(picker.value).to.be.equal(["2024-03-04", "2024-03-06"])
+
+    // closing cancels a started range as well, i.e. the value is kept
+    view.open()
+    await view.ready
+    day("2024-03-13").click()
+    view.close()
+    await view.ready
+    expect(picker.value).to.be.equal(["2024-03-04", "2024-03-06"])
+  })
+})

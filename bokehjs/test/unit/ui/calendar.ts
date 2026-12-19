@@ -260,6 +260,34 @@ describe("ui/calendar module", () => {
       }
     })
 
+    it("which cancels a started range with Escape", async () => {
+      let cancelled = 0
+      const on_cancel = () => cancelled++
+      const escape = (el: HTMLElement) => {
+        const event = new KeyboardEvent("keydown", {key: "Escape", bubbles: true, cancelable: true})
+        day_el(el, "2024-03-13").dispatchEvent(event)
+        return event.defaultPrevented
+      }
+      const started = [d("2024-03-04"), d("2024-03-06"), d("2024-03-13")]
+      const {el, update, dispose} = await mount(CalendarControl, props({mode: "ranges", selection: started, on_cancel}))
+      try {
+        // handled, so that e.g. a pane isn't dismissed
+        expect(escape(el)).to.be.true
+        expect(cancelled).to.be.equal(1)
+        // nothing to cancel, so e.g. a pane can be dismissed
+        await update(props({mode: "ranges", selection: started.slice(0, 2), on_cancel}))
+        expect(escape(el)).to.be.false
+        await update(props({mode: "single", selection: [d("2024-03-13")], on_cancel}))
+        expect(escape(el)).to.be.false
+        // without on_cancel()
+        await update(props({mode: "ranges", selection: started}))
+        expect(escape(el)).to.be.false
+        expect(cancelled).to.be.equal(1)
+      } finally {
+        dispose()
+      }
+    })
+
     it("which previews a started range up to the pointed day", async () => {
       const selection = [d("2024-03-04"), d("2024-03-06"), d("2024-03-13")]
       const {el, update, dispose} = await mount(CalendarControl, props({mode: "ranges", selection}))

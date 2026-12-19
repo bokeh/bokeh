@@ -167,10 +167,11 @@ export function DropPane(props: DropPaneProps): VNode {
         dismiss()
       }
     }
-    // Escape dismisses only the last opened pane, e.g. a menu opened in another pane.
+    // Escape dismisses only the last opened pane, e.g. a menu opened in another pane,
+    // unless it was already handled, e.g. cancelled a gesture in the pane.
     open_panes.push(token.current)
     const on_keydown = (event: KeyboardEvent) => {
-      if ((event.key as Keys) == "Escape" && open_panes.at(-1) === token.current) {
+      if ((event.key as Keys) == "Escape" && !event.defaultPrevented && open_panes.at(-1) === token.current) {
         dismiss()
       }
     }

@@ -137,6 +137,13 @@ describe("core/util/panes module", () => {
         await paint()
         escape()
         expect(dismissed).to.be.equal(["inner", "outer"])
+        // Escape that was already handled, e.g. cancelled a gesture in the pane
+        render(panes(false), el)
+        await paint()
+        const handled = new KeyboardEvent("keydown", {key: "Escape", cancelable: true})
+        handled.preventDefault()
+        document.dispatchEvent(handled)
+        expect(dismissed).to.be.equal(["inner", "outer"])
       } finally {
         render(null, el)
         el.remove()

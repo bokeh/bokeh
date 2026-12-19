@@ -86,11 +86,18 @@ export class CalendarView extends WidgetView {
   /** Times of the next picked item, if edited when no item is active. */
   protected readonly _next_times = signal<[Time, Time]>([default_time, default_time])
 
-  /** Days selected in the calendar (see `CalendarControl`). */
+  /**
+   * Days selected in the calendar (see `CalendarControl`). In `"range"` mode, a
+   * started range replaces the selected one, which is kept in the selection
+   * until the started range is complete (or restored, if cancelled).
+   */
   readonly calendar_selection = computed<Day[]>(() => {
     const items = this.items.value
     if (this.is_range_mode) {
       const pending = this._pending.value
+      if (pending != null && this.values.mode == "range") {
+        return [pending]
+      }
       const days = items.flatMap(({from, to}) => [from.day, to.day])
       return pending != null ? [...days, pending] : days
     } else {
@@ -161,6 +168,14 @@ export class CalendarView extends WidgetView {
     const items = this.items.peek()
     const [from_time, to_time] = this._new_times()
 
+    // in "range" mode, the selected range is replaced when the started one is complete
+    const pending = this.is_range_mode ? pending_of(selection) : null
+    if (pending != null && this.values.mode == "range") {
+      this._pending.value = pending
+      this._active.value = null
+      return
+    }
+
     if (!this.is_range_mode) {
       // days keep their times
       const updated = selection.map((day) => items.find((item) => is_equal(item.from.day, day)) ?? {
@@ -183,7 +198,6 @@ export class CalendarView extends WidgetView {
       return {from: {day: from, time: a}, to: {day: to, time: b}}
     })
     const added = ranges.find((range) => !items.some((item) => same_days(item, range)))
-    const pending = pending_of(selection)
     this._pending.value = pending
     if (added != null) {
       this._active.value = added
@@ -191,6 +205,11 @@ export class CalendarView extends WidgetView {
       this._active.value = null
     }
     this._set_items(updated)
+  }
+
+  /** Cancels picking a started range, which keeps the selection. */
+  protected _on_cancel(): void {
+    this._pending.value = null
   }
 
   protected _change_time(end: "from" | "to", time: Time): void {
@@ -275,6 +294,7 @@ export class CalendarView extends WidgetView {
             mode={mode}
             selection={this.calendar_selection.value}
             on_select={(selection) => this._on_select(selection)}
+            on_cancel={() => this._on_cancel()}
             is_selectable={this.is_selectable.value}
             initial_date={this.initial_date.value}
             markers={this.markers.value}

@@ -133,4 +133,39 @@ describe("Calendar", () => {
     await pick(view, "2024-03-13")
     expect(calendar.selection).to.be.equal(["2024-03-11T23:30:00", "2024-03-13T23:30:00"])
   })
+
+  function escape(view: CalendarView, iso: string): void {
+    day_el(view, iso).dispatchEvent(new KeyboardEvent("keydown", {key: "Escape", bubbles: true, cancelable: true}))
+  }
+
+  it("should keep the range until a started one is complete in range mode", async () => {
+    const {calendar, view} = await display_calendar({mode: "range", selection: [["2024-03-04", "2024-03-06"]]})
+    await pick(view, "2024-03-13")
+    expect(calendar.selection).to.be.equal([["2024-03-04", "2024-03-06"]])
+    expect(day_el(view, "2024-03-04").classList.contains("bk-selected")).to.be.false
+    await pick(view, "2024-03-15")
+    expect(calendar.selection).to.be.equal([["2024-03-13", "2024-03-15"]])
+  })
+
+  it("should cancel a started range with Escape", async () => {
+    const {calendar, view} = await display_calendar({mode: "range", selection: [["2024-03-04", "2024-03-06"]]})
+    await pick(view, "2024-03-13")
+    escape(view, "2024-03-13")
+    await view.ready
+    expect(calendar.selection).to.be.equal([["2024-03-04", "2024-03-06"]])
+    expect(day_el(view, "2024-03-04").classList.contains("bk-selected")).to.be.true
+    expect(view.shadow_el.querySelectorAll(".bk-preview").length).to.be.equal(0)
+    // the next click starts a range again
+    await pick(view, "2024-03-20", "2024-03-21")
+    expect(calendar.selection).to.be.equal([["2024-03-20", "2024-03-21"]])
+
+    calendar.mode = "ranges"
+    await view.ready
+    await pick(view, "2024-03-25")
+    escape(view, "2024-03-25")
+    await view.ready
+    expect(calendar.selection).to.be.equal([["2024-03-20", "2024-03-21"]])
+    await pick(view, "2024-03-11", "2024-03-12")
+    expect(calendar.selection).to.be.equal([["2024-03-11", "2024-03-12"], ["2024-03-20", "2024-03-21"]])
+  })
 })
