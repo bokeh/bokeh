@@ -489,6 +489,19 @@ describe("AutocompleteInput", () => {
     expect(obj.value).to.be.equal("Lodz")
   })
 
+  it("should not change the value when removed while having focus", async () => {
+    for (const restrict of [false, true]) {
+      const obj = AutocompleteInput.create({completions: ["apple", "banana"], min_characters: 1, restrict, value: "banana"})
+      const {view} = await display(obj, [500, 300])
+      const {input_el, type} = typing(view)
+
+      input_el.focus()
+      await type("ap")
+      view.remove()
+      expect(obj.value).to.be.equal("banana")
+    }
+  })
+
   it("should support changing restrict while offering completions", async () => {
     for (const how of ["enter", "blur", "click"]) {
       const obj = AutocompleteInput.create({completions: ["apple", "apricot"], min_characters: 1, restrict: true})

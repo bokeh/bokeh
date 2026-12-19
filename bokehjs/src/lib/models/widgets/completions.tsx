@@ -1324,7 +1324,11 @@ export function Combobox(props: ComboboxProps): VNode {
     if (is_inside(event.relatedTarget)) {
       return
     }
-    const text = el_ref.current?.value ?? ""
+    const {current: el} = el_ref
+    if (el == null) {
+      return // removed while having focus, which isn't a change by the user
+    }
+    const text = el.value
     // The combobox still has focus if it's the window that lost it.
     away_ref.current = has_focus()
     const changed = text != reported_ref.current || (list.picked && list.choice != null)
