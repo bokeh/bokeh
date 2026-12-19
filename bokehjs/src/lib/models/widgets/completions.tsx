@@ -1152,27 +1152,31 @@ export function Combobox(props: ComboboxProps): VNode {
     })
   }
 
-  // Offer completions again when they're replaced (if shown or being searched
-  // for), or when matching changes, e.g. using search buttons. The latter also
+  // Offer completions again when they or their limit are changed (if shown or being
+  // searched for), or when matching changes, e.g. using search buttons. The latter also
   // when none matched before, which closed the list, if the combobox has focus and
   // text, e.g. when cycling through strategies until one matches.
   const {case_sensitive=true, ignore_diacritics=true, search_strategy="includes"} = props
+  const max_completions = props.max_completions ?? null
   const completions_ref = useRef(completions)
+  const max_completions_ref = useRef(max_completions)
   useLayoutEffect(() => {
     const replaced = completions_ref.current != completions
+    const limit_changed = max_completions_ref.current != max_completions
     completions_ref.current = completions
-    if (list.open.peek() || (replaced && request_ref.current != null)) {
+    max_completions_ref.current = max_completions
+    if (list.open.peek() || ((replaced || limit_changed) && request_ref.current != null)) {
       refresh(true)
       if (replaced && request_ref.current != null) {
         list.hide() // completions of the previous provider
       }
-    } else if (!replaced) {
+    } else if (!replaced && !limit_changed) {
       const {current: el} = el_ref
       if (el != null && el.value != "" && has_focus()) {
         refresh()
       }
     }
-  }, [case_sensitive, ignore_diacritics, search_strategy, completions, enabled])
+  }, [case_sensitive, ignore_diacritics, search_strategy, max_completions, completions, enabled])
 
   // Start over when the owner changes the value, e.g. from a server, so that only
   // later changes by the user are committed.

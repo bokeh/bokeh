@@ -547,6 +547,27 @@ describe("AutocompleteInput", () => {
     expect(input_el.getAttribute("aria-activedescendant")).to.be.equal("menu-option-0")
   })
 
+  it("should update offered completions when max_completions changes, but not offer them otherwise", async () => {
+    const obj = AutocompleteInput.create({completions: ["apple", "apricot", "grape"], min_characters: 1})
+    const {view} = await display(obj, [500, 300])
+    const {input_el, type, press} = typing(view)
+
+    input_el.focus()
+    await type("ap")
+    expect(offered(view)).to.be.equal(["apple", "apricot", "grape"])
+    obj.max_completions = 1
+    await view.ready
+    expect(offered(view)).to.be.equal(["apple"])
+    obj.max_completions = 2
+    await view.ready
+    expect(offered(view)).to.be.equal(["apple", "apricot"])
+
+    await press("Enter")
+    obj.max_completions = null
+    await view.ready
+    expect(input_el.getAttribute("aria-expanded")).to.be.equal("false")
+  })
+
   it("should submit the chosen completion", async () => {
     const completions = ["apple", "apricot", "avocado"]
     const obj = AutocompleteInput.create({completions, min_characters: 1})
@@ -1309,6 +1330,23 @@ describe("AutocompleteInput", () => {
       input_el.blur()
       await view.ready
       expect(obj.value).to.be.equal("apple")
+    })
+
+    it("should call the provider again when max_completions changes", async () => {
+      const {calls, completions} = provider()
+      const obj = AutocompleteInput.create({completions, min_characters: 1})
+      const {view} = await display(obj, [500, 300])
+      const {type} = typing(view)
+
+      await type("ap")
+      await settled(view)
+      obj.max_completions = 1
+      await settled(view)
+      expect(calls.length).to.be.equal(2)
+      expect(calls[0].signal.aborted).to.be.true
+      calls[1].resolve(["apple", "apricot"])
+      await settled(view)
+      expect(offered(view)).to.be.equal(["apple"])
     })
 
     it("should highlight the completion equal to the text among ones of the previous text", async () => {
