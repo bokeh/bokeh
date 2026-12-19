@@ -137,6 +137,9 @@ export abstract class BaseColorBarView extends AnnotationView {
       get frame_view() {
         return self._frame_view
       },
+      get is_forcing_paint() {
+        return self.plot_view.is_forcing_paint
+      },
       get canvas_view() {
         return self.plot_view.canvas_view
       },
@@ -476,6 +479,12 @@ export abstract class BaseColorBarView extends AnnotationView {
     })()
 
     const {_title_view} = this
+    // TODO The title is hosted in this color bar's element, so that it can be
+    // measured. Remove this when ColorBar is redesigned using an internal plot.
+    if (_title_view.el.parentNode !== this.shadow_el) {
+      _title_view.host_view = this
+      _title_view.render_to(this.shadow_el)
+    }
     _title_view.panel = new SidePanel(title_direction)
     _title_view.update_layout()
 

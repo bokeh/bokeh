@@ -27,6 +27,15 @@ const {abs, cos, max, round, sin} = Math
 export abstract class MathTextView extends BaseTextView implements GraphicsBox {
   declare model: MathText
 
+  /**
+   * Renders the same SVG as painted on canvas, or the raw text, if the
+   * provider isn't ready yet (the parent is expected to re-render then).
+   */
+  override html(): Node {
+    const el = this.provider.MathJax != null ? this._process_text() : undefined
+    return el ?? document.createTextNode(this.text)
+  }
+
   graphics(): GraphicsBox {
     return this
   }
@@ -379,6 +388,26 @@ export abstract class MathTextView extends BaseTextView implements GraphicsBox {
       if (this._image_request == request) {
         this._image_request = null
       }
+    }
+  }
+
+  async fetch_image(): Promise<void> {
+    await this.request_image()
+
+    if (!this._has_finished && (this.provider.status == "failed" || this.svg_image != null)) {
+      this.finish()
+    }
+  }
+
+  override async fetch_assets(): Promise<void> {
+    if (this.has_finished() && this.svg_image != null) {
+      return
+    }
+    if (this.provider.status == "not_started" || this.provider.status == "loading") {
+      this.provider.ready.connect(() => void this.fetch_image())
+    }
+    if (this.provider.status == "loaded") {
+      void this.fetch_image()
     }
   }
 
