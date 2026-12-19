@@ -59,25 +59,25 @@ export class DataRange1d extends DataRange {
   declare properties: DataRange1d.Props
 
   static {
-    this.define<DataRange1d.Props>(({Bool, Nullable, Number}) => ({
-      range_padding:       [ Number, 0.1 ],
+    this.define<DataRange1d.Props>(({Bool, Nullable, Num}) => ({
+      range_padding:       [ Num, 0.1 ],
       range_padding_units: [ PaddingUnits, "percent" ],
       flipped:             [ Bool, false ],
       follow:              [ Nullable(StartEnd), null ],
-      follow_interval:     [ Nullable(Number), null ],
-      default_span:        [ Number, 2.0 ],
+      follow_interval:     [ Nullable(Num), null ],
+      default_span:        [ Num, 2.0 ],
       only_visible:        [ Bool, false ],
     }))
 
-    this.internal<DataRange1d.Internal, DataRange1d>(({Enum, Float, Nullable, Number}) => ({
+    this.internal<DataRange1d.Internal, DataRange1d>(({Enum, Float, Nullable, Num}) => ({
       scale_hint: [ Enum("log", "auto"), "auto" ],
       _initial_start: [ Nullable(Float), (obj) => isNaN(obj.start) ? null : obj.start ],
       _initial_end: [ Nullable(Float), (obj) => isNaN(obj.end) ? null : obj.end ],
-      _initial_range_padding: [ Number, (obj) => obj.range_padding ],
+      _initial_range_padding: [ Num, (obj) => obj.range_padding ],
       _initial_range_padding_units: [ PaddingUnits, (obj) => obj.range_padding_units ],
       _initial_follow: [ Nullable(StartEnd), (obj) => obj.follow ],
-      _initial_follow_interval: [ Nullable(Number), (obj) => obj.follow_interval ],
-      _initial_default_span: [ Number, (obj) => obj.default_span ],
+      _initial_follow_interval: [ Nullable(Num), (obj) => obj.follow_interval ],
+      _initial_default_span: [ Num, (obj) => obj.default_span ],
     }))
   }
 

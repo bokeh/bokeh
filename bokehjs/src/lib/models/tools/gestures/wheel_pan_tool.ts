@@ -106,8 +106,8 @@ export class WheelPanTool extends GestureTool {
       modifiers: [ Modifiers, {} ],
     })
 
-    this.internal<WheelPanTool.Props>(({Number}) => ({
-      speed: [ Number, 1/1000 ],
+    this.internal<WheelPanTool.Props>(({Num}) => ({
+      speed: [ Num, 1/1000 ],
     }))
 
   }

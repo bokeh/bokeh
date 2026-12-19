@@ -39,7 +39,7 @@ from ...core.property.override import Override
 from ...core.property.primitive import (
     Bool,
     Int,
-    Number,
+    Num,
     String,
 )
 from ...core.property.required import Required
@@ -169,19 +169,19 @@ class CategoricalSlider(AbstractSlider):
 class Slider(NumericalSlider):
     """ Slider-based number selection widget. """
 
-    start = Required(Number, help="""
+    start = Required(Num, help="""
     The minimum allowable value.
     """)
 
-    end = Required(Number, help="""
+    end = Required(Num, help="""
     The maximum allowable value.
     """)
 
-    value = Required(Number, help="""
+    value = Required(Num, help="""
     Initial or selected value.
     """)
 
-    step = Nullable(Positive(Number), default=1, help="""
+    step = Nullable(Positive(Num), default=1, help="""
     The step between consecutive values for discrete sliders. If ``None``,
     then the slider becomes a continuous slider and any value between
     ``start`` and ``end`` can be picked.
@@ -192,19 +192,19 @@ class Slider(NumericalSlider):
 class RangeSlider(NumericalSlider):
     """ Range-slider based number range selection widget. """
 
-    value = Required(Tuple(Number, Number), help="""
+    value = Required(Tuple(Num, Num), help="""
     Initial or selected range.
     """)
 
-    start = Required(Number, help="""
+    start = Required(Num, help="""
     The minimum allowable value.
     """)
 
-    end = Required(Number, help="""
+    end = Required(Num, help="""
     The maximum allowable value.
     """)
 
-    step = Number(default=1, help="""
+    step = Num(default=1, help="""
     The step between consecutive values.
     """)
 
@@ -214,19 +214,19 @@ class MultiValuedSlider(NumericalSlider):
     """ Slider that allows selection of multiple values. """
 
     # TODO value = Override(Required(Seq(Float)), ...)
-    value = Required(Seq(Number), help="""
+    value = Required(Seq(Num), help="""
     Initial or selected values.
     """)
 
-    start = Required(Number, help="""
+    start = Required(Num, help="""
     The minimum allowable value.
     """)
 
-    end = Required(Number, help="""
+    end = Required(Num, help="""
     The maximum allowable value.
     """)
 
-    step = Number(default=1, help="""
+    step = Num(default=1, help="""
     The step between consecutive values.
     """)
 

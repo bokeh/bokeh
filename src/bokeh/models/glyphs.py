@@ -60,7 +60,7 @@ from ..core.property.override import Override
 from ..core.property.primitive import (
     Bool,
     Int,
-    Number,
+    Num,
     String,
 )
 from ..core.property.string import Regex
@@ -812,7 +812,7 @@ class HexTile(Glyph, LineGlyph, FillGlyph, HatchGlyph):
 
     _args = ('q', 'r')
 
-    size = Number(1.0, help="""
+    size = Num(1.0, help="""
     The radius (in |data units|) of the hex tiling.
 
     The radius is always measured along the cartesian y-axis for "pointy_top"
@@ -823,7 +823,7 @@ class HexTile(Glyph, LineGlyph, FillGlyph, HatchGlyph):
     the plot to True.
     """)
 
-    aspect_scale = Number(default=1.0, help="""
+    aspect_scale = Num(default=1.0, help="""
     Match a plot's aspect ratio scaling.
 
     Use this parameter to match the aspect ratio scaling of a plot when using
@@ -1636,11 +1636,11 @@ class Step(XYGlyph, LineGlyph, SupportsStrokeHitDilation):
     * ``center``: Draw step levels centered on each x-coordinate
     """)
 
-    pad_before = NonNegative(Number, default=0, help="""
+    pad_before = NonNegative(Num, default=0, help="""
     Extends the step plot by this amount before the first x-coordinate.
     """)
 
-    pad_after = NonNegative(Number, default=0, help="""
+    pad_after = NonNegative(Num, default=0, help="""
     Extends the step plot by this amount after the last x-coordinate.
     """)
 

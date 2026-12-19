@@ -47,7 +47,7 @@ from bokeh.core.properties import (
     List,
     MarkerType,
     MinMaxBounds,
-    Number,
+    Num,
     NumberSpec,
     Percent,
     Regex,
@@ -351,8 +351,8 @@ class TestValidateDetailDefault:
         with pytest.raises(ValidationError) as e:
             p.validate("junk")
         assert matches(str(e.value), r"expected a value of type Real, got junk of type str")
-    def test_Number_nonfinite(self) -> None:
-        p = Number()
+    def test_Num_nonfinite(self) -> None:
+        p = Num()
         with pytest.raises(ValidationError) as e:
             p.validate(float("nan"))
         assert matches(str(e.value), r"expected a finite real number, got nan")
@@ -545,8 +545,8 @@ class TestValidateDetailExplicit:
         with pytest.raises(ValidationError) as e:
             p.validate("junk", detail)
         assert (str(e.value) == "") == (not detail)
-    def test_Number_nonfinite(self, detail) -> None:
-        p = Number()
+    def test_Num_nonfinite(self, detail) -> None:
+        p = Num()
         with pytest.raises(ValidationError) as e:
             p.validate(float("inf"), detail)
         assert (str(e.value) == "") == (not detail)

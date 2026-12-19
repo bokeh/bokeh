@@ -455,8 +455,8 @@ export class NumberEditor extends CellEditor {
 
   static {
     this.prototype.default_view = NumberEditorView
-    this.define<NumberEditor.Props>(({Number}) => ({
-      step: [ Number, 0.01 ],
+    this.define<NumberEditor.Props>(({Num}) => ({
+      step: [ Num, 0.01 ],
     }))
   }
 }
