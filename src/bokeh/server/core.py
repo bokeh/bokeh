@@ -39,6 +39,7 @@ from ..util.token import (
     generate_session_id,
     get_session_id,
 )
+from ._static import append_version
 from .connection import ServerConnection
 from .contexts import ApplicationContext
 
@@ -418,7 +419,7 @@ class BokehServerCore(SessionConfig):
             if absolute_url is None or absolute_url is False:
                 absolute_url = "/"
             resource_path = root_path.rstrip("/") + self._prefix
-            return Resources(mode=mode, root_url=urljoin(absolute_url, resource_path))
+            return Resources(mode=mode, root_url=urljoin(absolute_url, resource_path), path_versioner=append_version)
         return Resources(mode=mode)
 
     async def create_session(self, context: ApplicationContext, request: RequestLike) -> ServerSession:

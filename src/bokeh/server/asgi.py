@@ -17,7 +17,10 @@ import html
 import json
 import logging
 import mimetypes
+import re
 import zlib
+from email.utils import format_datetime, parsedate_to_datetime
+from functools import cache
 from http.cookies import SimpleCookie
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
@@ -35,6 +38,7 @@ from ..protocol.message import Message
 from ..protocol.receiver import Receiver
 from ..settings import settings
 from ..util.token import check_token_signature, get_session_id, get_token_payload
+from ._static import static_file_info
 from .auth import AuthPolicy
 from .core import BokehServerCore, SessionError
 from .protocol_handler import ProtocolHandler
@@ -48,6 +52,7 @@ if TYPE_CHECKING:
     from ..application.handlers.function import ModifyDoc
     from ..core.types import ID, PathLike
     from ..document import Document
+    from ..resources import Resources
     from .connection import ServerConnection
     from .contexts import ApplicationContext
 
@@ -59,6 +64,24 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 __all__ = ("BokehASGI",)
+
+
+_STATIC_MAX_AGE = 86400 * 365 * 10
+
+
+def _not_modified(request: ServerRequest, etag: str, modified: dt.datetime) -> bool:
+    if tags := request.headers.get("If-None-Match"):
+        return tags.strip() == "*" or etag in re.findall(r'"[^"]*"', tags)
+
+    if since := request.headers.get("If-Modified-Since"):
+        try:
+            date = parsedate_to_datetime(since)
+        except (ValueError, OverflowError):
+            return False
+        if date.tzinfo is None:
+            date = date.replace(tzinfo=dt.UTC)
+        return modified <= date
+    return False
 
 
 class _WriteLock:
@@ -154,6 +177,7 @@ class BokehASGI:
         self._redirect_root = redirect_root
         self._auth_policy = auth_policy
         self._start_lock: asyncio.Lock | None = None
+        self._version_lock = asyncio.Lock()
 
     @property
     def core(self) -> BokehServerCore:
@@ -213,6 +237,7 @@ class BokehASGI:
             elif event["type"] == "lifespan.shutdown":
                 await self._core.stop()
                 self._start_lock = None
+                self._version_lock = asyncio.Lock()
                 await send({"type": "lifespan.shutdown.complete"})
                 return
 
@@ -256,22 +281,16 @@ class BokehASGI:
         root_context = self._core.applications.get("/")
         root = root_context.application.static_path if root_context is not None else None
         if root is not None:
-            await self._serve_static(send, root, route.removeprefix("/static/"), head=method == "HEAD")
+            await self._serve_static(send, root, route.removeprefix("/static/"), request)
         elif route.startswith("/static/extensions/"):
             relative = route.removeprefix("/static/extensions/")
-            name, separator, artifact = relative.partition("/")
-            await self._serve_static(
-                send,
-                extension_dirs.get(name),
-                artifact if separator else "",
-                head=method == "HEAD",
-            )
+            await self._serve_extension_static(send, relative, request)
         else:
             await self._serve_static(
                 send,
                 Path(settings.bokehjs_path()),
                 route.removeprefix("/static/"),
-                head=method == "HEAD",
+                request,
             )
 
     async def _application_static(
@@ -289,8 +308,18 @@ class BokehASGI:
             send,
             context.application.static_path,
             suffix.removeprefix("/static/"),
-            head=method == "HEAD",
+            request,
         )
+
+    async def _resources(self, request: ServerRequest, server_url: str | None = None) -> Resources:
+        resources = self._core.resources(server_url, root_path=request.root_path)
+        if resources.path_versioner is not None and not settings.dev:
+            # The page and autoload bundle clone these resources on the event loop.
+            # Precompute the component URLs in a worker and share the cached versioner.
+            resources.path_versioner = cache(resources.path_versioner)
+            async with self._version_lock:
+                await asyncio.to_thread(lambda: resources.js_files)
+        return resources
 
     async def _document(self, context: ApplicationContext, request: ServerRequest, send: Send) -> None:
         method = request.method.upper()
@@ -307,7 +336,7 @@ class BokehASGI:
             return
         page = server_html_page_for_session(
             session,
-            resources=self._core.resources(root_path=request.root_path),
+            resources=await self._resources(request),
             title=session.document.title,
             template=session.document.template,
             template_variables=session.document.template_variables,
@@ -354,9 +383,7 @@ class BokehASGI:
         if absolute_url:
             uri = urlparse(absolute_url)
             server_url = f"{uri.scheme}://{uri.netloc}"
-        resources = None if self._argument(request, "resources") == "none" else self._core.resources(
-            server_url, root_path=request.root_path,
-        )
+        resources = None if self._argument(request, "resources") == "none" else await self._resources(request, server_url)
         bundle = bundle_for_objs_and_resources(None, resources)
         render_items = [RenderItem(token=session.token, elementid=cast("ID", element_id), use_for_title=False)]
         bundle.add(Script(script_for_render_items({}, render_items, app_path=app_path, absolute_url=absolute_url)))
@@ -384,7 +411,17 @@ class BokehASGI:
         body = f"<!doctype html><title>Bokeh applications</title><h1>Bokeh applications</h1><ul>{items}</ul>".encode()
         await self._response(send, 200, body, "text/html; charset=UTF-8", head=head)
 
-    async def _serve_static(self, send: Send, root: str | Path | None, relative: str, *, head: bool) -> None:
+    async def _serve_static(
+        self,
+        send: Send,
+        root: str | Path | None,
+        relative: str,
+        request: ServerRequest | None = None,
+        *,
+        head: bool | None = None,
+    ) -> None:
+        if head is None:
+            head = request is not None and request.method.upper() == "HEAD"
         if root is None or not relative:
             await self._response(send, 404, b"Not found", "text/plain", head=head)
             return
@@ -394,8 +431,21 @@ class BokehASGI:
             await self._response(send, 404, b"Not found", "text/plain", head=head)
             return
         content_type = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
-        size = (await asyncio.to_thread(path.stat)).st_size
-        headers = [(b"content-type", content_type.encode()), (b"content-length", str(size).encode())]
+        info, version = await asyncio.to_thread(static_file_info, path)
+        etag = f'"{version}"'
+        modified = dt.datetime.fromtimestamp(int(info.st_mtime), dt.UTC)
+        headers = [(b"etag", etag.encode()), (b"last-modified", format_datetime(modified, usegmt=True).encode())]
+        if request is not None and "v" in request.arguments:
+            expires = dt.datetime.now(dt.UTC) + dt.timedelta(seconds=_STATIC_MAX_AGE)
+            headers.extend([
+                (b"cache-control", f"max-age={_STATIC_MAX_AGE}".encode()),
+                (b"expires", format_datetime(expires, usegmt=True).encode()),
+            ])
+        if request is not None and _not_modified(request, etag, modified):
+            await self._response(send, 304, b"", content_type, extra_headers=headers)
+            return
+
+        headers.extend([(b"content-type", content_type.encode()), (b"content-length", str(info.st_size).encode())])
         await send({"type": "http.response.start", "status": 200, "headers": headers})
         if head:
             await send({"type": "http.response.body", "body": b""})
@@ -408,6 +458,17 @@ class BokehASGI:
         finally:
             await asyncio.to_thread(stream.close)
         await send({"type": "http.response.body", "body": b""})
+
+    async def _serve_extension_static(
+        self,
+        send: Send,
+        relative: str,
+        request: ServerRequest | None = None,
+        *,
+        head: bool | None = None,
+    ) -> None:
+        name, separator, artifact = relative.partition("/")
+        await self._serve_static(send, extension_dirs.get(name), artifact if separator else "", request, head=head)
 
     async def _websocket(self, scope: Scope, receive: Receive, send: Send) -> None:
         transport = _ASGIWebSocketTransport(
