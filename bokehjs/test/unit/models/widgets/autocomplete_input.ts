@@ -568,6 +568,35 @@ describe("AutocompleteInput", () => {
     expect(input_el.getAttribute("aria-expanded")).to.be.equal("false")
   })
 
+  it("should not commit outdated completions before rendering changes", async () => {
+    for (const click of [false, true]) {
+      const obj = AutocompleteInput.create({completions: ["apple", "banana"], min_characters: 1})
+      const {view} = await display(obj, [500, 300])
+      const {input_el, type} = typing(view)
+      const leave = () => {
+        if (click) {
+          document.body.dispatchEvent(new MouseEvent("mousedown", {bubbles: true}))
+        }
+        input_el.blur()
+      }
+
+      input_el.focus()
+      await type("ap")
+      obj.value = "banana"
+      leave() // without waiting for `view.ready`
+      expect(obj.value).to.be.equal("banana")
+      await view.ready
+      expect(input_el.value).to.be.equal("banana")
+
+      input_el.focus()
+      await type("ap")
+      obj.completions = ["apricot"]
+      leave()
+      await view.ready
+      expect(obj.value).to.be.equal("banana")
+    }
+  })
+
   it("should submit the chosen completion", async () => {
     const completions = ["apple", "apricot", "avocado"]
     const obj = AutocompleteInput.create({completions, min_characters: 1})

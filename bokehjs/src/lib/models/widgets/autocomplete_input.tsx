@@ -28,6 +28,18 @@ export class AutocompleteInputView extends TextInputView {
     return [...super.stylesheets(), dropdown_css.default, InputButton.stylesheet, completions_css.default]
   }
 
+  override connect_signals(): void {
+    super.connect_signals()
+
+    this.effect(() => {
+      // Offered completions don't apply to a new value or a new provider. This is
+      // known to `Combobox` only after rendering, but it may lose focus before that.
+      void this.values.value
+      void this.values.completions
+      this._completions.invalidate()
+    })
+  }
+
   override component(): VNode {
     const {placeholder} = this.signals
     const disabled = this.is_disabled.value

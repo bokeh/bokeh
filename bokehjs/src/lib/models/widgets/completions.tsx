@@ -628,6 +628,18 @@ export class CompletionsList {
   }
 
   /**
+   * Marks that none of the offered completions can be committed, until updated,
+   * e.g. because the value has changed. Call this as soon as that happens, as
+   * the combobox may lose focus before it's rendered with the changes.
+   */
+  invalidate(): void {
+    this.dismissed = null
+    if (this.open.peek()) {
+      this._outdated = () => null
+    }
+  }
+
+  /**
    * Updates the highlight after `preselect` changed, unless a completion was
    * picked with arrow keys.
    */
