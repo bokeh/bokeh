@@ -26,6 +26,24 @@ describe("data_table module", () => {
     expect(DTINDEX_NAME).to.be.equal("__bkdt_internal_index__")
   })
 
+  it("refreshes filtered rows once per in-place edit of a replacement source", async () => {
+    const table = DataTable.create({
+      source: ColumnDataSource.create({data: {x: [1, 2]}}),
+      view: IndexedSubset.create({filter: IndexFilter.create({indices: [1]})}),
+      columns: [TableColumn.create({field: "x"})],
+    })
+    const {view} = await display(table)
+    const replacement = ColumnDataSource.create({data: {x: [10, 20]}})
+    table.source = replacement
+    await view.ready
+    using update = restorable(spy(view, "updateGrid"))
+    replacement.get("x")[1] = 26
+    replacement.change.emit()
+    const state = view as unknown as {data: TableDataProvider}
+    expect(update.callCount).to.be.equal(1)
+    expect(state.data.getField(0, "x")).to.be.equal(26)
+  })
+
   it("reconnects replacement views, sources and selections and disposes obsolete views", async () => {
     const old_source = ColumnDataSource.create({data: {x: [1, 2, 3]}})
     const old_view = IndexedSubset.create({filter: IndexFilter.create({indices: [0, 2]})})
@@ -51,11 +69,6 @@ describe("data_table module", () => {
     await view.ready
     expect(state.data.getField(0, "x")).to.be.equal(25)
     expect(state.grid.getSelectedRows()).to.be.equal([0])
-    update.resetHistory()
-    replacement.get("x")[1] = 26
-    replacement.change.emit()
-    expect(update.callCount).to.be.equal(1)
-    expect(state.data.getField(0, "x")).to.be.equal(26)
     update.resetHistory()
     using select = restorable(spy(view, "updateSelection"))
     old_source.stream({x: [4]})

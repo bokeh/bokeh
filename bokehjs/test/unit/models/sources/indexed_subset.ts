@@ -1,4 +1,5 @@
 import {expect} from "#framework/assertions"
+import {spy_instance} from "#framework/util"
 
 import type {IndexedSubsetView} from "@bokehjs/models/sources/indexed_subset"
 import {IndexedSubset} from "@bokehjs/models/sources/indexed_subset"
@@ -79,6 +80,24 @@ describe("IndexedSubset", () => {
       expect([...subset.indices]).to.be.equal([0])
       source.get("kind")[1] = "a"
       source.change.emit()
+      expect([...subset.indices]).to.be.equal([0, 1])
+    })
+
+    it("follows only the current source after replacement", async () => {
+      const previous = ColumnDataSource.create({data: {kind: ["a", "b"]}})
+      const current = ColumnDataSource.create({data: {kind: ["b", "a"]}})
+      const subset = IndexedSubset.create({filter: GroupFilter.create({field_name: "kind", group: "a"})})
+      const view = await build(subset, previous)
+      const parent = view.parent as DummyView
+      parent.model.source = current
+      expect([...subset.indices]).to.be.equal([1])
+
+      using compute = spy_instance(subset, "compute_indices")
+      previous.change.emit()
+      expect(compute.callCount).to.be.equal(0)
+      current.get("kind")[0] = "a"
+      current.change.emit()
+      expect(compute.callCount).to.be.equal(1)
       expect([...subset.indices]).to.be.equal([0, 1])
     })
 
