@@ -108,10 +108,11 @@ export class AutocompleteInputView extends TextInputView {
     }
     // The input shows the selected completion, so update `value_input` as well.
     this.model.setv({value: text, value_input: text})
-    // If `value` is the same as before, then the input isn't updated otherwise.
+    // If `value` is the same as before, then the input isn't updated otherwise. Use
+    // model's `value`, because its listeners may have changed it.
     const text_el = this._text_el.peek()
     if (text_el != null) {
-      text_el.value = text
+      text_el.value = this.model.value
     }
     this._completions.hide()
   }

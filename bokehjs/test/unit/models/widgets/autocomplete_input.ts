@@ -597,6 +597,29 @@ describe("AutocompleteInput", () => {
     }
   })
 
+  it("should show the value set by a listener when a completion is selected", async () => {
+    for (const enter of [false, true]) {
+      const obj = AutocompleteInput.create({completions: ["apple", "banana"], min_characters: 1})
+      obj.properties.value.change.connect(() => {
+        if (obj.value == "apple") {
+          obj.value = "banana"
+        }
+      })
+      const {view} = await display(obj, [500, 300])
+      const {input_el, type, press} = typing(view)
+
+      input_el.focus()
+      await type("ap")
+      if (enter) {
+        await press("Enter")
+      }
+      input_el.blur()
+      await view.ready
+      expect(obj.value).to.be.equal("banana")
+      expect(input_el.value).to.be.equal("banana")
+    }
+  })
+
   it("should submit the chosen completion", async () => {
     const completions = ["apple", "apricot", "avocado"]
     const obj = AutocompleteInput.create({completions, min_characters: 1})
