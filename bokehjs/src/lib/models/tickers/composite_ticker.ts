@@ -67,18 +67,22 @@ export class CompositeTicker extends ContinuousTicker {
       return abs(desired_n_ticks - (data_range / interval))
     })
 
-    let best_ticker
-
     if (is_empty(errors.filter((e) => !isNaN(e)))) {
       // this can happen if the data isn't loaded yet, we just default to the first scale
-      best_ticker = this.tickers[0]
-    } else {
-      const best_index = argmin(errors)
-      const best_ticker_ndx = ticker_ndxs[best_index]
-      best_ticker = this.tickers[best_ticker_ndx]
+      return this.tickers[0]
     }
 
-    return best_ticker
+    const best_index = argmin(errors)
+    const best_ticker_ndx = ticker_ndxs[best_index]
+    if (best_ticker_ndx < 0 || best_ticker_ndx >= this.tickers.length) {
+      throw new Error(
+        `${this}.get_best_ticker(): none of the configured tickers is suitable for the ` +
+        `range [${data_low}, ${data_high}] with ${desired_n_ticks} desired ticks. ` +
+        "Configure tickers whose min_interval and max_interval cover every range that may be displayed.",
+      )
+    }
+
+    return this.tickers[best_ticker_ndx]
   }
 
   get_interval(data_low: number, data_high: number, desired_n_ticks: number): number {
