@@ -3,9 +3,10 @@ import {trace_polar_frame} from "./polar"
 import type {Glyph, GlyphView} from "../glyphs/glyph"
 import {PolarCoordinateTransform} from "../coordinates/polar_mapping"
 import type {Scale} from "../scales/scale"
-import type {AutoRanged} from "../ranges/data_range1d"
-import {auto_ranged} from "../ranges/data_range1d"
 import type {WindowAxis} from "core/enums"
+import {AutoRanging} from "core/enums"
+import type {AutoRangeable} from "../ranges/auto_rangeable"
+import {auto_rangeable} from "../ranges/auto_rangeable"
 import type {SelectionManager} from "core/selection_manager"
 import type {Geometry} from "core/geometry"
 import type {HitTestResult} from "core/hittest"
@@ -13,7 +14,7 @@ import type * as p from "core/properties"
 import type {Context2d} from "core/util/canvas"
 import type {Rect} from "core/types"
 
-export abstract class DataRendererView extends RendererView implements AutoRanged {
+export abstract class DataRendererView extends RendererView implements AutoRangeable {
   declare model: DataRenderer
   declare visuals: DataRenderer.Visuals
 
@@ -75,10 +76,22 @@ export abstract class DataRendererView extends RendererView implements AutoRange
 
   protected abstract get glyph_view(): GlyphView
 
-  readonly [auto_ranged] = true
+  readonly [auto_rangeable] = true
+
+  override connect_signals(): void {
+    super.connect_signals()
+    this.connect(this.model.properties.auto_ranging.change, () => {
+      this.plot_view.invalidate_dataranges = true
+      this.request_paint()
+    })
+  }
 
   bounds(window_axis: WindowAxis = "none"): Rect {
     return this.glyph_view.bounds(window_axis)
+  }
+
+  bounds_dimensions(): AutoRanging {
+    return this.model.auto_ranging
   }
 
   log_bounds(): Rect {
@@ -91,7 +104,9 @@ export abstract class DataRendererView extends RendererView implements AutoRange
 export namespace DataRenderer {
   export type Attrs = p.AttrsOf<Props>
 
-  export type Props = Renderer.Props
+  export type Props = Renderer.Props & {
+    auto_ranging: p.Property<AutoRanging>
+  }
 
   export type Visuals = Renderer.Visuals
 }
@@ -103,6 +118,10 @@ export abstract class DataRenderer extends Renderer {
   declare __view_type__: DataRendererView
 
   static {
+    this.define<DataRenderer.Props>({
+      auto_ranging: [ AutoRanging, "both" ],
+    })
+
     this.override<DataRenderer.Props>({
       level: "glyph",
     })

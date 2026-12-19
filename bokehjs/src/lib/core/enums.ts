@@ -30,6 +30,9 @@ export type AngleUnits = Infer<typeof AngleUnits>
 export const AlternationPolicy = Enum("none", "even", "odd", "every")
 export type AlternationPolicy = Infer<typeof AlternationPolicy>
 
+export const AutoRanging = Enum("both", "x", "y", "none")
+export type AutoRanging = Infer<typeof AutoRanging>
+
 export const AxisLabelStandoffMode = Enum("tick_labels", "axis")
 export type AxisLabelStandoffMode = Infer<typeof AxisLabelStandoffMode>
 

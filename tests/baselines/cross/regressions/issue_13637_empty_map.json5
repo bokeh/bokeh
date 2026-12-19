@@ -245,6 +245,7 @@
           group: null,
           propagate_hover: false,
           context_menu: null,
+          auto_ranging: "both",
           attachments: [],
           data_source: {
             $type: "ColumnDataSource",
@@ -525,6 +526,7 @@
           group: null,
           propagate_hover: false,
           context_menu: null,
+          auto_ranging: "both",
           attachments: [],
           data_source: {
             $type: "ColumnDataSource",

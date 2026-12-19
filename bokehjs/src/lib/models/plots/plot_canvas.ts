@@ -23,8 +23,8 @@ import {Title} from "../annotations/title"
 import {AxisView, Axis} from "../axes/axis"
 import {ToolbarPanel} from "../annotations/toolbar_panel"
 import type {ToolbarPanelView} from "../annotations/toolbar_panel"
-import {is_auto_ranged} from "../ranges/data_range1d"
-import type {AutoRanged} from "../ranges/data_range1d"
+import type {AutoRangeable} from "../ranges/auto_rangeable"
+import {is_AutoRangeable} from "../ranges/auto_rangeable"
 import type {Menu} from "../ui/menus/menu"
 import type {ElementLike} from "../ui/pane"
 import {Panel} from "../ui/panel"
@@ -225,8 +225,8 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
     return collected
   }
 
-  get auto_ranged_renderers(): (RendererView & AutoRanged)[] {
-    return this.computed_renderer_views.filter(is_auto_ranged)
+  get auto_rangeable_renderers(): (RendererView & AutoRangeable)[] {
+    return this.computed_renderer_views.filter(is_AutoRangeable)
   }
 
   get base_font_size(): number | null {
