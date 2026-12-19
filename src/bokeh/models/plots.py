@@ -56,7 +56,7 @@ from ..core.property.primitive import (
     Bool,
     Int,
     Null,
-    Number,
+    Num,
     String,
 )
 from ..core.property.readonly import Readonly
@@ -1218,7 +1218,7 @@ class XYPlot(Plot):
         plots. Doing so may result in undefined behavior.
     """)
 
-    aspect_scale = Number(default=1, help="""
+    aspect_scale = Num(default=1, help="""
     A value to be given for increased aspect ratio control. This value is added
     multiplicatively to the calculated value required for ``match_aspect``.
     ``aspect_scale`` is defined as the ratio of width over height of the figure.

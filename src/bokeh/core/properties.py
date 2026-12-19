@@ -97,7 +97,7 @@ Basic Properties
 .. autoclass:: NonNegative
 .. autoclass:: Nothing
 .. autoclass:: Null
-.. autoclass:: Number
+.. autoclass:: Num
 .. autoclass:: Percent
 .. autoclass:: Positive
 .. autoclass:: RGB
@@ -296,7 +296,7 @@ __all__ = (
     'NullDistanceSpec',
     'NullStringSpec',
     'Nullable',
-    'Number',
+    'Num',
     'NumberSpec',
     'Object',
     'Override',
@@ -443,7 +443,7 @@ from .property.primitive import Complex
 from .property.primitive import Float
 from .property.primitive import Int
 from .property.primitive import Null
-from .property.primitive import Number
+from .property.primitive import Num
 from .property.primitive import String
 
 from .property.readonly import Readonly

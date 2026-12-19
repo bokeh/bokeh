@@ -54,11 +54,11 @@ export abstract class BaseNumericalSlider extends AbstractSlider<number> {
   protected abstract _enforce_bounds(): void
 
   static {
-    this.define<BaseNumericalSlider.Props>(({Nullable, Number, Or, Ref, Str}) => {
+    this.define<BaseNumericalSlider.Props>(({Nullable, Num, Or, Ref, Str}) => {
       return {
-        start:  [ Number, p.unset ],
-        end:    [ Number, p.unset ],
-        step:   [ Nullable(Number), 1 ],
+        start:  [ Num, p.unset ],
+        end:    [ Num, p.unset ],
+        step:   [ Nullable(Num), 1 ],
         format: [ Or(Str, Ref(TickFormatter)) ],
       }
     })

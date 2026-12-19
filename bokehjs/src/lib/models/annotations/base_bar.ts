@@ -79,27 +79,27 @@ export abstract class BaseBar extends Annotation {
       ["bar_",         mixins.Line],
     ])
 
-    this.define<BaseBar.Props>(({Auto, Enum, Nullable, Number, Or, Ref, Str, Tuple}) => ({
-      location:              [ Or(Anchor, Tuple(Number, Number)), "top_right" ],
+    this.define<BaseBar.Props>(({Auto, Enum, Nullable, Num, Or, Ref, Str, Tuple}) => ({
+      location:              [ Or(Anchor, Tuple(Num, Num)), "top_right" ],
       orientation:           [ Or(Orientation, Auto), "auto" ],
 
-      width:                 [ Or(Number, Enum("max")), 200 ],
-      height:                [ Or(Number, Enum("max")), 50 ],
-      margin:                [ Number, 30 ],
-      padding:               [ Number, 10 ],
+      width:                 [ Or(Num, Enum("max")), 200 ],
+      height:                [ Or(Num, Enum("max")), 50 ],
+      margin:                [ Num, 30 ],
+      padding:               [ Num, 10 ],
 
       title:                 [ Nullable(Or(Str, Ref(BaseText))), null ],
-      title_standoff:        [ Number, 2 ],
+      title_standoff:        [ Num, 2 ],
 
       ticker:                [ Or(Ref(FixedTicker), Auto), "auto" ],
       formatter:             [ Or(Ref(TickFormatter), Auto), "auto" ],
       major_label_overrides: [ LabelOverrides, new Map() ],
       major_label_policy:    [ Ref(LabelingPolicy), () => NoOverlap.create() ],
-      label_standoff:        [ Number, 5 ],
-      major_tick_in:         [ Number, 5 ],
-      major_tick_out:        [ Number, 0 ],
-      minor_tick_in:         [ Number, 0 ],
-      minor_tick_out:        [ Number, 0 ],
+      label_standoff:        [ Num, 5 ],
+      major_tick_in:         [ Num, 5 ],
+      major_tick_out:        [ Num, 0 ],
+      minor_tick_in:         [ Num, 0 ],
+      minor_tick_out:        [ Num, 0 ],
     }))
 
     this.override<BaseBar.Props>({

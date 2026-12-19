@@ -659,28 +659,28 @@ export abstract class BaseColorBar extends Annotation {
       ["background_",  mixins.Hatch],
     ])
 
-    this.define<BaseColorBar.Props>(({Auto, Nullable, Number, Or, Ref, Str, Tuple}) => ({
-      location:              [ Or(Anchor, Tuple(Number, Number)), "top_right" ],
+    this.define<BaseColorBar.Props>(({Auto, Nullable, Num, Or, Ref, Str, Tuple}) => ({
+      location:              [ Or(Anchor, Tuple(Num, Num)), "top_right" ],
       orientation:           [ Or(Orientation, Auto), "auto" ],
       title:                 [ Nullable(Or(Str, Ref(BaseText))), null ],
-      title_standoff:        [ Number, 2 ],
+      title_standoff:        [ Num, 2 ],
       title_location:        [ Or(Location, Auto), "auto" ],
       title_orientation:     [ Or(Orientation, Auto), "auto" ],
       title_text_halign:     [ TextAlign, "left" ],
       title_text_valign:     [ VerticalAlign, "bottom" ],
-      width:                 [ Or(Number, Auto), "auto" ],
-      height:                [ Or(Number, Auto), "auto" ],
+      width:                 [ Or(Num, Auto), "auto" ],
+      height:                [ Or(Num, Auto), "auto" ],
       ticker:                [ Or(Ref(Ticker), Auto), "auto" ],
       formatter:             [ Or(Ref(TickFormatter), Auto), "auto" ],
       major_label_overrides: [ LabelOverrides, new Map() ],
       major_label_policy:    [ Ref(LabelingPolicy), () => NoOverlap.create() ],
-      label_standoff:        [ Number, 5 ],
-      margin:                [ Number, 30 ],
+      label_standoff:        [ Num, 5 ],
+      margin:                [ Num, 30 ],
       padding:               [ Padding, 10 ],
-      major_tick_in:         [ Number, 5 ],
-      major_tick_out:        [ Number, 0 ],
-      minor_tick_in:         [ Number, 0 ],
-      minor_tick_out:        [ Number, 0 ],
+      major_tick_in:         [ Num, 5 ],
+      major_tick_out:        [ Num, 0 ],
+      minor_tick_in:         [ Num, 0 ],
+      minor_tick_out:        [ Num, 0 ],
     }))
 
     this.override<BaseColorBar.Props>({
