@@ -7,6 +7,7 @@ import {sum} from "@bokehjs/core/util/arrayable"
 import {infer_type} from "@bokehjs/core/types"
 import {AbstractRandom, MAX_INT32} from "@bokehjs/core/util/random"
 import {RandomGenerator} from "@bokehjs/models/random/random_generator"
+import {ParkMillerLCG} from "@bokehjs/models/random/park_miller_lcg"
 
 // This is based on the original sinon-based tests.
 class FakeGenerator extends RandomGenerator {
@@ -35,6 +36,33 @@ describe("Jitter transform module", () => {
       ...attrs,
     })
   }
+
+  it("should update cached offsets when the width changes", () => {
+    const transform = generate_jitter({random_generator: ParkMillerLCG.create({seed: 42})})
+    const xs = [1, 2, 3]
+    const jittered = transform.v_compute(xs)
+    expect(jittered).to.not.be.equal(Float64Array.from(xs))
+    expect(transform.v_compute(xs)).to.be.equal(jittered)
+
+    transform.width = 0
+    expect(transform.v_compute(xs)).to.be.equal(Float64Array.from(xs))
+  })
+
+  it("should update cached offsets when the mean, distribution or generator changes", () => {
+    const transform = generate_jitter()
+    const xs = [0, 0]
+    expect(transform.v_compute(xs)).to.be.equal(new Float64Array([0, 0]))
+
+    transform.mean = 2
+    expect(transform.v_compute(xs)).to.be.equal(new Float64Array([2, 2]))
+
+    transform.distribution = "normal"
+    expect(transform.v_compute(xs)).to.be.equal(new Float64Array([0, 0]))
+
+    const generator = ParkMillerLCG.create({seed: 42})
+    transform.random_generator = generator
+    expect(transform.v_compute(xs)).to.be.equal(generator.generator().normals(2, 1, xs.length))
+  })
 
   describe("Jitter with uniform", () => {
 
