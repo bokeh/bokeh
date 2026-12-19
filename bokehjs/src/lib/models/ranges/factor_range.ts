@@ -9,7 +9,7 @@ import {ScreenArray} from "core/types"
 import {every, sum} from "core/util/array"
 import {clamp} from "core/util/math"
 import {isArray, isNumber, isString} from "core/util/types"
-import {is_NDArray, get_row} from "core/util/ndarray"
+import {is_NDArray, to_nested_array} from "core/util/ndarray"
 
 export type FactorLevel = 1 | 2 | 3
 
@@ -379,9 +379,9 @@ export class FactorRange extends Range {
   /** Read multi-level factors stored as rows in a string ndarray. */
   normalize_factors(xs: Arrayable<unknown>): Arrayable<FactorLike> {
     if (is_NDArray(xs) && xs.dtype == "object" && xs.dimension == 2) {
-      const [rows, columns] = xs.shape
+      const [, columns] = xs.shape
       if ((columns == 2 || columns == 3) && xs.every(isString)) {
-        return Array.from({length: rows}, (_, i) => get_row(xs, i) as Factor)
+        return to_nested_array(xs) as Factor[]
       }
     }
     return xs as Arrayable<FactorLike>
