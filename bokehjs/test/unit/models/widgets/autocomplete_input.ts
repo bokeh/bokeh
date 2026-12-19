@@ -419,6 +419,37 @@ describe("AutocompleteInput", () => {
     }
   })
 
+  it("should commit the text after the window lost focus and got it back", async () => {
+    for (const restrict of [false, true]) {
+      const obj = AutocompleteInput.create({completions: ["apple", "banana"], min_characters: 1, restrict, value: "banana"})
+      const {view} = await display(obj, [500, 300])
+      const {input_el, type} = typing(view)
+      // The input remains the active element, when it's the window that loses focus.
+      const switch_windows = async () => {
+        input_el.dispatchEvent(new FocusEvent("blur"))
+        await view.ready
+        expect(view.shadow_el.activeElement).to.be.equal(input_el)
+        input_el.dispatchEvent(new FocusEvent("focusin", {bubbles: true}))
+        await view.ready
+      }
+
+      input_el.focus()
+      await type("ap")
+      await switch_windows()
+      expect(obj.value).to.be.equal("banana")
+      input_el.blur()
+      await view.ready
+      expect(obj.value).to.be.equal(restrict ? "apple" : "ap")
+
+      input_el.focus()
+      await type("")
+      await switch_windows()
+      input_el.blur()
+      await view.ready
+      expect(obj.value).to.be.equal("")
+    }
+  })
+
   it("should highlight the completion equal to the text instead of the first one", async () => {
     const obj = AutocompleteInput.create({completions: ["New York", "York", "Yorkshire"], min_characters: 1})
     const {view} = await display(obj, [500, 300])

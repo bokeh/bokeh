@@ -1033,6 +1033,9 @@ export function Combobox(props: ComboboxProps): VNode {
 
   // The text when the combobox got focus, or last reported to the owner.
   const reported_ref = useRef("")
+  // Whether the window lost focus while the combobox had it, and still has it
+  // when the window gets focus back.
+  const away_ref = useRef(false)
 
   useLayoutEffect(() => list.update_preselect(), [preselect, list])
 
@@ -1305,8 +1308,11 @@ export function Combobox(props: ComboboxProps): VNode {
 
   const on_focus_in = (event: TargetedEvent<HTMLInputElement, FocusEvent>) => {
     if (!is_inside(event.relatedTarget)) {
-      reported_ref.current = event.currentTarget.value
-      cleared_ref.current = false
+      if (!away_ref.current) { // otherwise the text wasn't reported yet
+        reported_ref.current = event.currentTarget.value
+        cleared_ref.current = false
+      }
+      away_ref.current = false
       if (props_ref.current.open_on_focus ?? false) {
         refresh()
       }
@@ -1320,8 +1326,9 @@ export function Combobox(props: ComboboxProps): VNode {
     }
     const text = el_ref.current?.value ?? ""
     // The combobox still has focus if it's the window that lost it.
+    away_ref.current = has_focus()
     const changed = text != reported_ref.current || (list.picked && list.choice != null)
-    if (changed && !has_focus()) {
+    if (changed && !away_ref.current) {
       reported_ref.current = text
       props_ref.current.on_change?.(text) // before hiding the list, so that the owner can use it
     }
