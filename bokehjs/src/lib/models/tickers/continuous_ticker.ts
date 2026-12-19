@@ -5,7 +5,52 @@ import type * as p from "core/properties"
 import {range} from "core/util/array"
 import {logger} from "core/logging"
 
-const {ceil, floor} = Math
+const {abs, ceil, floor, max, min, sign} = Math
+
+/**
+ * Returns the candidate ticks that lie in `[low, high]`, in order.
+ *
+ * Candidates are usually computed as `factor*interval`, which carries rounding error (e.g.
+ * `6*0.05` is `0.30000000000000004`), so a tick within a few ulps of a bound counts as being
+ * on that bound and is snapped to it. The tolerance is capped at a quarter of `spacing`, so at
+ * large offsets (where a few ulps can exceed the spacing) distinct ticks never collapse onto the
+ * same bound. A tick only snaps to a bound with the same sign; otherwise (e.g. `0` against a
+ * bound of `-2.8e-17`) it goes through the plain range check, so no `-0` or `2.8e-17` tick appears.
+ */
+export function clip_ticks(ticks: Iterable<number>, low: number, high: number, spacing: number): number[] {
+  const eps = min(4*Number.EPSILON*max(abs(low), abs(high)), spacing/4)
+  const result: number[] = []
+  for (const tick of ticks) {
+    if (abs(tick - low) <= eps && sign(tick) == sign(low)) {
+      result.push(low)
+    } else if (abs(tick - high) <= eps && sign(tick) == sign(high)) {
+      result.push(high)
+    } else if (low <= tick && tick <= high) {
+      result.push(tick)
+    }
+  }
+  return result
+}
+
+/**
+ * Minor ticks between and around the evenly spaced `major` ticks, clipped to `[low, high]`.
+ */
+export function linear_minor_ticks(
+    major: number[], interval: number, num_minor_ticks: number, low: number, high: number,
+): number[] {
+  const minor_interval = interval / num_minor_ticks
+  const minor_offsets = range(0, num_minor_ticks).map((i) => i*minor_interval)
+  const candidates = []
+  for (const x of minor_offsets.slice(1)) {
+    candidates.push(major[0] - x)
+  }
+  for (const tick of major) {
+    for (const x of minor_offsets) {
+      candidates.push(tick + x)
+    }
+  }
+  return clip_ticks(candidates, low, high, minor_interval)
+}
 
 // The base class for all Ticker objects. It needs to be subclassed before
 // being used. The simplest subclass is SingleIntervalTicker.
@@ -78,32 +123,11 @@ export abstract class ContinuousTicker extends Ticker {
     } else {
       factors = range(start_factor, end_factor + 1)
     }
-    const ticks = factors
-      .map((factor) => factor*interval)
-      .filter((tick) => data_low <= tick && tick <= data_high)
-    const minor_ticks = []
-    if (num_minor_ticks > 0 && ticks.length > 0) {
-      const minor_interval = interval / num_minor_ticks
-      const minor_offsets = range(0, num_minor_ticks).map((i) => i*minor_interval)
-      for (const x of minor_offsets.slice(1)) {
-        const mt = ticks[0] - x
-        if (data_low <= mt && mt <= data_high) {
-          minor_ticks.push(mt)
-        }
-      }
-      for (const tick of ticks) {
-        for (const x of minor_offsets) {
-          const mt = tick + x
-          if (data_low <= mt && mt <= data_high) {
-            minor_ticks.push(mt)
-          }
-        }
-      }
-    }
-    return {
-      major: ticks,
-      minor: minor_ticks,
-    }
+    const major = clip_ticks(factors.map((factor) => factor*interval), data_low, data_high, interval)
+    const minor = num_minor_ticks > 0 && major.length > 0
+      ? linear_minor_ticks(major, interval, num_minor_ticks, data_low, data_high)
+      : []
+    return {major, minor}
   }
 
   // Returns the smallest interval that can be returned by get_interval().
