@@ -19,6 +19,7 @@ import {Slice} from "@bokehjs/core/util/slice"
 import {unique_id} from "@bokehjs/core/util/string"
 import {BYTE_ORDER} from "@bokehjs/core/util/platform"
 import {Float64NDArray} from "@bokehjs/core/util/ndarray"
+import {Message} from "@bokehjs/protocol/message"
 
 namespace AnotherModel {
   export type Attrs = p.AttrsOf<Props>
@@ -710,6 +711,37 @@ describe("Document", () => {
     expect(copy.roots().length).to.be.equal(1)
     expect(copy.roots()[0]).to.be.instanceof(SomeModel)
     expect(copy.title()).to.be.equal("Foo")
+  })
+
+  it("keeps arrays inline for JSON strings and sends them separately for binary snapshots", () => {
+    const doc = new Document()
+    const values = new Float64NDArray([1.25, -2.5, 3.75])
+    doc.add_root(ColumnDataSource.create({data: {values}}))
+
+    const copy = Document.from_json_string(doc.to_json_string())
+    const [source] = copy.roots()
+    expect_instanceof(source, ColumnDataSource)
+    expect(source.data.values).to.be.equal(values)
+
+    const message = Message.create("RECONSTRUCT-DOC", {doc: doc.to_json(true, true)})
+    const original = values.buffer.slice(0)
+    values[0] = 99
+    const frames: unknown[] = []
+    message.send({send(frame) { frames.push(frame) }})
+    expect(frames.length).to.be.equal(2)
+    expect(frames[1]).to.be.equal(original)
+  })
+
+  it("captures only the visible elements of a typed array view", () => {
+    const doc = new Document()
+    const backing = new Float64Array([101, 1, 2, 102])
+    doc.add_root(ColumnDataSource.create({data: {x: backing.subarray(1, 3)}}))
+
+    const message = Message.create("RECONSTRUCT-DOC", {doc: doc.to_json(true, true)})
+    backing[1] = 99
+    const frames: unknown[] = []
+    message.send({send(frame) { frames.push(frame) }})
+    expect([...new Float64Array(frames[1] as ArrayBuffer)]).to.be.equal([1, 2])
   })
 
   it("can replace from JSON with binary buffers", () => {

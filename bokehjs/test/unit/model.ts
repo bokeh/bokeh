@@ -1,4 +1,4 @@
-import {expect} from "#framework/assertions"
+import {expect, expect_instanceof} from "#framework/assertions"
 import * as sinon from "sinon"
 import {restorable} from "#framework/util"
 
@@ -244,6 +244,24 @@ describe("Model objects", () => {
     it("should reject removing an unregistered event callback", () => {
       const m = Some0Model.create()
       expect(() => m.remove_on_event("value_submit", () => {})).to.throw(Error)
+    })
+
+    it("keeps callback models but excludes local functions from snapshots", () => {
+      const doc = new Document()
+      const callback = CustomJS.create({code: ""})
+      const listener = () => {}
+      const select = Select.create({_js_property_callbacks: {"change:value": [listener, callback]}})
+      select.on_event("value_submit", listener)
+      doc.add_root(select)
+
+      const copy = Document.from_json(doc.to_json(true, true))
+      const restored = copy.roots()[0] as Select
+      const saved = copy.get_model_by_id(callback.id)
+      expect_instanceof(saved, CustomJS)
+      expect(restored._js_event_callbacks).to.be.equal({})
+      expect(restored._js_property_callbacks).to.be.equal({"change:value": [saved]})
+      expect(select._js_event_callbacks).to.be.equal({value_submit: [listener]})
+      expect(select._js_property_callbacks).to.be.equal({"change:value": [listener, callback]})
     })
 
     it("should execute on property changes", () => {

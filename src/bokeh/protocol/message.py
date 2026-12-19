@@ -37,6 +37,10 @@ type MessageType = Literal[
     "PULL-DOC-REPLY",
     "PULL-DOC-REQ",
     "PUSH-DOC",
+    "RECONSTRUCT-COMPLETE",
+    "RECONSTRUCT-DECLINE",
+    "RECONSTRUCT-DOC",
+    "SESSION-TOKEN",
     "SYNC",
 ]
 
@@ -48,6 +52,10 @@ MESSAGE_TYPES: frozenset[str] = frozenset({
     "PULL-DOC-REPLY",
     "PULL-DOC-REQ",
     "PUSH-DOC",
+    "RECONSTRUCT-COMPLETE",
+    "RECONSTRUCT-DECLINE",
+    "RECONSTRUCT-DOC",
+    "SESSION-TOKEN",
     "SYNC",
 })
 
@@ -88,7 +96,7 @@ class Message[Content]:
         '''Decode and validate a message envelope.'''
         try:
             envelope = json.loads(envelope_json)
-        except (TypeError, ValueError) as error:
+        except (RecursionError, TypeError, ValueError) as error:
             raise MessageError("message envelope could not be decoded") from error
         if not isinstance(envelope, dict) or set(envelope) != {"header", "content", "buffers"}:
             raise MessageError("message envelope must contain header, content, and buffers")
