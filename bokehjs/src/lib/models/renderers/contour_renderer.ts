@@ -8,6 +8,7 @@ import type * as p from "core/properties"
 import type {HasPropsClass, ModelAttrs} from "core/has_props"
 import type {ChildView} from "core/build_views"
 import {build_view} from "core/build_views"
+import {Signal0} from "core/signaling"
 import type {SelectionManager} from "core/selection_manager"
 import type {Geometry} from "core/geometry"
 import type {HitTestResult} from "core/hittest"
@@ -21,6 +22,14 @@ export class ContourRendererView extends DataRendererView {
 
   fill_view: GlyphRendererView
   line_view: GlyphRendererView
+
+  /** @internal */
+  readonly paint_requested = new Signal0(this, "paint_requested")
+
+  override request_paint(): void {
+    this.paint_requested.emit()
+    super.request_paint()
+  }
 
   override _children_views(): ChildView[] {
     return [...super._children_views(), this.fill_view, this.line_view]
