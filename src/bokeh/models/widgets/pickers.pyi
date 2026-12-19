@@ -6,17 +6,23 @@
 #-----------------------------------------------------------------------------
 
 from abc import abstractmethod
-from typing import Literal, TypedDict, Unpack
+from typing import Literal, Sequence, TypedDict, Unpack
 
 from ..._types import (
+    Color,
     Date,
     Datetime,
     Positive,
     Time,
 )
-from ...core.enums import CalendarPositionType as CalendarPosition
+from ...core.enums import (
+    CalendarPositionType as CalendarPosition,
+    DayOfWeekType as DayOfWeek,
+)
 from ...core.has_props import HasProps
+from ...model.model import Model, _ModelInit
 from .inputs import InputWidget, _InputWidgetInit
+from .widget import Widget, _WidgetInit
 
 class _PickerBaseInit(_InputWidgetInit, total=False):
     position: CalendarPosition
@@ -60,17 +66,44 @@ class TimePicker(PickerBase, TimeCommon):
     min_time: Time | None = ...
     max_time: Time | None = ...
 
-class _DateCommonInit(TypedDict, total=False):
+class _DateMarkerInit(_ModelInit, total=False):
+    dates: Sequence[Date | tuple[Date, Date]]
+    label: str | None
+    color: Color | None
+    css_classes: Sequence[str]
+
+class DateMarker(Model):
+    def __init__(self, **kwargs: Unpack[_DateMarkerInit]) -> None: ...
+
+    dates: Sequence[Date | tuple[Date, Date]] = ...
+    label: str | None = ...
+    color: Color | None = ...
+    css_classes: Sequence[str] = ...
+
+class _CalendarCommonInit(TypedDict, total=False):
     disabled_dates: list[Date | tuple[Date, Date]] | None
     enabled_dates: list[Date | tuple[Date, Date]] | None
-    date_format: str
+    markers: Sequence[DateMarker]
+    first_day_of_week: DayOfWeek
+    week_numbers: bool
 
-class DateCommon(HasProps):
+class CalendarCommon(HasProps):
     @abstractmethod
-    def __init__(self, **kwargs: Unpack[_DateCommonInit]) -> None: ...
+    def __init__(self, **kwargs: Unpack[_CalendarCommonInit]) -> None: ...
 
     disabled_dates: list[Date | tuple[Date, Date]] | None = ...
     enabled_dates: list[Date | tuple[Date, Date]] | None = ...
+    markers: Sequence[DateMarker] = ...
+    first_day_of_week: DayOfWeek = ...
+    week_numbers: bool = ...
+
+class _DateCommonInit(_CalendarCommonInit, total=False):
+    date_format: str
+
+class DateCommon(CalendarCommon):
+    @abstractmethod
+    def __init__(self, **kwargs: Unpack[_DateCommonInit]) -> None: ...
+
     date_format: str = ...
 
 class _BaseDatePickerInit(_PickerBaseInit, _DateCommonInit, total=False):
@@ -146,3 +179,21 @@ class MultipleDatetimePicker(BaseDatetimePicker):
 
     value: list[Datetime] = ...
     separator: str = ...
+
+class _CalendarInit(_WidgetInit, _CalendarCommonInit, _TimeCommonInit, total=False):
+    mode: Literal["single", "multiple", "range", "ranges"]
+    selection: list[Datetime | tuple[Datetime, Datetime]]
+    month: tuple[int, int] | None
+    time: bool
+    min_date: Date | None
+    max_date: Date | None
+
+class Calendar(Widget, CalendarCommon, TimeCommon):
+    def __init__(self, **kwargs: Unpack[_CalendarInit]) -> None: ...
+
+    mode: Literal["single", "multiple", "range", "ranges"] = ...
+    selection: list[Datetime | tuple[Datetime, Datetime]] = ...
+    month: tuple[int, int] | None = ...
+    time: bool = ...
+    min_date: Date | None = ...
+    max_date: Date | None = ...

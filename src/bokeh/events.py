@@ -86,6 +86,7 @@ if TYPE_CHECKING:
     from .models.widgets.buttons import AbstractButton
     from .models.widgets.groups import ToggleButtonGroup
     from .models.widgets.inputs import FileInput, InputWidget
+    from .models.widgets.pickers import Calendar
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -96,6 +97,7 @@ __all__ = (
     'ButtonClick',
     'ClientReconnected',
     'ConnectionLost',
+    'DayClick',
     'DocumentEvent',
     'DocumentReady',
     'DoubleTap',
@@ -389,6 +391,26 @@ class ValueSubmit(ModelEvent):
             raise ValueError(f"{clsname} event only applies to input widget models")
         super().__init__(model=model)
         self.value = value
+
+class DayClick(ModelEvent):
+    ''' Announce a click on a day in a :class:`~bokeh.models.Calendar`,
+    including days that can't be selected.
+
+    The clicked day is an ISO 8601 date, e.g. ``"2024-03-15"``. Clicks aren't
+    announced when the calendar is disabled.
+
+    '''
+    event_name = 'day_click'
+
+    date: str
+
+    def __init__(self, model: Calendar | None, date: str) -> None:
+        from .models.widgets import Calendar
+        if model is not None and not isinstance(model, Calendar):
+            clsname = self.__class__.__name__
+            raise ValueError(f"{clsname} event only applies to Calendar models")
+        super().__init__(model=model)
+        self.date = date
 
 class PlotEvent(ModelEvent):
     ''' The base class for all events applicable to Plot models.

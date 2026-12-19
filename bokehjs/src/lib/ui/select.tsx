@@ -5,7 +5,6 @@ import type {ButtonType} from "core/enums"
 import type {IconLike} from "models/common/kinds"
 import {DropPane} from "core/util/panes"
 import {unique_id} from "core/util/string"
-import {clamp} from "core/util/math"
 import * as buttons_css from "styles/buttons.css"
 import * as panes_css from "styles/panes.css"
 import * as select_css from "styles/ui/select.css"
@@ -19,7 +18,16 @@ export type SelectOption = {
   label?: string | null
   /** Accessible name and tooltip, required if there's no visible label. */
   title?: string
+  /** Whether the option is shown, but can't be selected. */
+  disabled?: boolean
 }
+
+/**
+ * When the mouse wheel selects the previous or the next option (when the list
+ * is closed): only when the control is focused, also when it's hovered over,
+ * or never.
+ */
+export type SelectWheelPolicy = "focused" | "hover" | "none"
 
 export type SelectControlProps = {
   options: SelectOption[]
@@ -29,6 +37,8 @@ export type SelectControlProps = {
   title?: string
   button_type?: ButtonType
   disabled?: boolean
+  /** When the mouse wheel changes the selection (`"focused"` by default). */
+  wheel?: SelectWheelPolicy
   on_change: (i: number) => void
 }
 
@@ -76,7 +86,24 @@ export class SelectControl extends Component<SelectControlProps, SelectControlSt
     this.setState({open: false, highlighted: null})
   }
 
+  /**
+   * The index of the first enabled option, starting from `i` in the given
+   * direction, or `null` if there's none.
+   */
+  protected _find_enabled(i: number, direction: 1 | -1): number | null {
+    const {options} = this.props
+    for (; 0 <= i && i < options.length; i += direction) {
+      if (!(options[i].disabled ?? false)) {
+        return i
+      }
+    }
+    return null
+  }
+
   select(i: number): void {
+    if (this.props.options[i].disabled ?? false) {
+      return
+    }
     this.close()
     if (!this.is_disabled) {
       this.props.on_change(i)
@@ -107,27 +134,28 @@ export class SelectControl extends Component<SelectControlProps, SelectControlSt
         }
         case "Home": {
           event.preventDefault()
-          this.open(0)
+          this.open(this._find_enabled(0, 1))
           break
         }
         case "End": {
           event.preventDefault()
-          this.open(last)
+          this.open(this._find_enabled(last, -1))
           break
         }
         default:
       }
     } else {
       const current = highlighted ?? active
-      const move = (i: number) => {
+      // skips disabled options, or stays, if there's no enabled one in the given direction
+      const move = (i: number, direction: 1 | -1) => {
         event.preventDefault()
-        this.setState({highlighted: clamp(i, 0, last)})
+        this.setState({highlighted: this._find_enabled(i, direction) ?? current})
       }
       switch (key) {
-        case "ArrowDown": move(current == null ? 0 : current + 1); break
-        case "ArrowUp":   move(current == null ? last : current - 1); break
-        case "Home":      move(0); break
-        case "End":       move(last); break
+        case "ArrowDown": move(current == null ? 0 : current + 1, 1); break
+        case "ArrowUp":   move(current == null ? last : current - 1, -1); break
+        case "Home":      move(0, 1); break
+        case "End":       move(last, -1); break
         case "Enter":
         case " ": {
           event.preventDefault()
@@ -144,6 +172,24 @@ export class SelectControl extends Component<SelectControlProps, SelectControlSt
         }
         // Escape is handled by the drop pane
         default:
+      }
+    }
+  }
+
+  protected _on_wheel = (event: TargetedEvent<HTMLButtonElement, WheelEvent>): void => {
+    const {options, active, wheel = "focused"} = this.props
+    if (this.is_open || this.is_disabled || wheel == "none" || event.deltaY == 0 || options.length == 0) {
+      return
+    }
+    const button = event.currentTarget
+    const root = button.getRootNode() as Document | ShadowRoot
+    if (wheel == "hover" || root.activeElement === button) {
+      event.preventDefault()
+      const direction = event.deltaY > 0 ? 1 : -1
+      const start = direction == 1 ? 0 : options.length - 1
+      const i = this._find_enabled(active == null ? start : active + direction, direction)
+      if (i != null) {
+        this.props.on_change(i)
       }
     }
   }
@@ -179,9 +225,15 @@ export class SelectControl extends Component<SelectControlProps, SelectControlSt
           title={selected?.title ?? title}
           disabled={disabled}
           onClick={() => open ? this.close() : this.open()}
-          onKeyDown={this._on_key_down}>
-          <span class={select_css.value}>
-            {selected != null ? this._content(selected) : null}
+          onKeyDown={this._on_key_down}
+          onWheel={this._on_wheel}>
+          <span class={select_css.values}>
+            <span class={select_css.value}>
+              {selected != null ? this._content(selected) : null}
+            </span>
+            {options.map((option) => (
+              <span class={select_css.sizer} aria-hidden="true">{this._content(option)}</span>
+            ))}
           </span>
           <span class={select_css.chevron}></span>
         </button>
@@ -204,9 +256,10 @@ export class SelectControl extends Component<SelectControlProps, SelectControlSt
               class={cls(select_css.option, i == highlighted ? select_css.highlighted : null)}
               role="option"
               aria-selected={i == active ? "true" : "false"}
+              aria-disabled={option.disabled ?? false ? "true" : undefined}
               aria-label={option.label == null ? option.title : undefined}
               title={option.title}
-              onPointerEnter={() => this.setState({highlighted: i})}
+              onPointerEnter={() => !(option.disabled ?? false) && this.setState({highlighted: i})}
               onClick={() => this.select(i)}>
               {this._content(option)}
             </div>

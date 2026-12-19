@@ -3,7 +3,7 @@ import {tap, mouse_click, mouse_enter, mouse_down} from "#framework/interactive"
 import {expect, expect_not_null} from "#framework/assertions"
 
 import {range} from "@bokehjs/core/util/array"
-import {paint} from "@bokehjs/core/util/defer"
+import {delay, paint} from "@bokehjs/core/util/defer"
 import {color_schemes} from "@bokehjs/core/util/color_scheme"
 import {ButtonType} from "@bokehjs/core/enums"
 import type {ColorScheme} from "@bokehjs/core/enums"
@@ -25,7 +25,7 @@ import {
   MultiChoice, Select, MultiSelect,
   Slider, RangeSlider, DateSlider, DateRangeSlider, CategoricalSlider,
   TimePicker,
-  DatePicker, DateRangePicker, MultipleDatePicker,
+  Calendar, DateMarker, DatePicker, DateRangePicker, MultipleDatePicker,
   DatetimePicker, DatetimeRangePicker, MultipleDatetimePicker,
   Paragraph, Div, PreText,
   Progress,
@@ -44,20 +44,10 @@ import * as sliders_css from "@bokehjs/styles/widgets/sliders.css"
 
 import * as palettes from "@bokehjs/api/palettes"
 
-async function finished_animating(el: Element): Promise<void> {
-  return new Promise((resolve, reject) => {
-    el.addEventListener("animationend", () => resolve(), {once: true})
-    el.addEventListener("animationcancel", () => reject(new Error("animation was canceled")), {once: true})
-  })
-}
-
 export async function open_picker(view: PickerBaseView): Promise<void> {
-  await mouse_click(view.picker._input)
+  view.open()
   await view.ready
-
-  const calendar_el = view.shadow_el.querySelector(".flatpickr-calendar")
-  expect_not_null(calendar_el)
-  await finished_animating(calendar_el)
+  await paint() // let the pane be positioned
 }
 
 describe("Widgets", () => {
@@ -537,15 +527,13 @@ describe("Widgets", () => {
           await display(create({title, disabled: true}), viewport)
         })
 
-        // Focusing picker's (visible) input opens the calendar.
+        // Focusing picker's input opens the calendar.
         it("when focused", async () => {
-          const {view} = await display(create({title}), [400, 450])
-          view.picker._input.focus()
+          const {view} = await display(create({title}), [400, 520])
+          input_of(view).focus()
           await view.ready
-
-          const calendar_el = view.shadow_el.querySelector(".flatpickr-calendar")
-          expect_not_null(calendar_el)
-          await finished_animating(calendar_el)
+          await paint() // let the pane be positioned
+          expect(view.is_open.value).to.be.true
         })
       })
     }
@@ -731,7 +719,7 @@ describe("Widgets", () => {
     const d0 = "2023-01-18T09:37:52"
     const d1 = "2023-01-23T20:17:25"
     const obj = DatetimeRangePicker.create({value: [d0, d1], width: 400})
-    const {view} = await display(obj, [500, 400])
+    const {view} = await display(obj, [500, 500])
     await open_picker(view)
   })
 
@@ -773,7 +761,7 @@ describe("Widgets", () => {
     for (const [name, create] of picker_widgets) {
       describe(`in ${name}`, () => {
         it("with title and description when opened", async () => {
-          const {view} = await display(create({title, description, width: 400}), [500, 450])
+          const {view} = await display(create({title, description, width: 400}), [500, 520])
           await open_picker(view)
         })
       })
@@ -784,6 +772,10 @@ describe("Widgets", () => {
 
       it("with inline=true", async () => {
         await display(DatePicker.create({value, inline: true, width: 400}), [500, 400])
+      })
+
+      it("with inline=true and disabled=true", async () => {
+        await display(DatePicker.create({value, inline: true, disabled: true, width: 400}), [500, 400])
       })
 
       it("with position=above when opened", async () => {
@@ -799,6 +791,16 @@ describe("Widgets", () => {
         await open_picker(view)
       })
 
+      it("with min_date and max_date and the list of months opened", async () => {
+        const picker = DatePicker.create({value, min_date: "2022-11-10", max_date: "2023-03-20", width: 400})
+        const {view} = await display(picker, [500, 500])
+        await open_picker(view)
+        const months_el = view.shadow_el.querySelector<HTMLElement>("[role=combobox]")
+        expect_not_null(months_el)
+        months_el.click()
+        await view.ready
+      })
+
       it("with disabled_dates when opened", async () => {
         const disabled_dates = ["2023-01-02", ["2023-01-09", "2023-01-13"] as [string, string], "2023-01-30"]
         const {view} = await display(DatePicker.create({value, disabled_dates, width: 400}), [500, 400])
@@ -808,6 +810,27 @@ describe("Widgets", () => {
       it("with enabled_dates when opened", async () => {
         const enabled_dates = ["2023-01-02", ["2023-01-16", "2023-01-20"] as [string, string], "2023-01-30"]
         const {view} = await display(DatePicker.create({value, enabled_dates, width: 400}), [500, 400])
+        await open_picker(view)
+      })
+
+      it("with week_numbers when opened", async () => {
+        const {view} = await display(DatePicker.create({value, week_numbers: true, width: 400}), [500, 400])
+        await open_picker(view)
+      })
+
+      it("with first_day_of_week=sunday and week_numbers when opened", async () => {
+        const {view} = await display(DatePicker.create({value, first_day_of_week: "sunday", week_numbers: true, width: 400}), [500, 400])
+        await open_picker(view)
+      })
+
+      it("with markers when opened", async () => {
+        const markers = [
+          DateMarker.create({dates: ["2023-01-02", "2023-01-16"], label: "Holiday", color: "red"}),
+          DateMarker.create({dates: [["2023-01-16", "2023-01-20"]], label: "Trip", color: "green"}),
+          DateMarker.create({dates: ["2023-01-18", "2023-01-30"], label: "Deadline"}),
+        ]
+        const disabled_dates = ["2023-01-30"]
+        const {view} = await display(DatePicker.create({value, markers, disabled_dates, width: 400}), [500, 400])
         await open_picker(view)
       })
 
@@ -969,6 +992,71 @@ describe("Widgets", () => {
     })
 
     await display(obj, [320, 120])
+  })
+
+  describe("should support Calendar", () => {
+    const month: [number, number] = [2024, 3]
+
+    it("in single mode", async () => {
+      await display(Calendar.create({month, selection: ["2024-03-15"]}), [300, 330])
+    })
+
+    it("in multiple mode", async () => {
+      await display(Calendar.create({mode: "multiple", selection: ["2024-03-11", "2024-03-13", "2024-03-21"]}), [300, 330])
+    })
+
+    it("in range mode", async () => {
+      await display(Calendar.create({mode: "range", selection: [["2024-03-11", "2024-03-15"]]}), [300, 330])
+    })
+
+    it("in ranges mode", async () => {
+      const selection: Calendar.Attrs["selection"] = [["2024-03-04", "2024-03-06"], "2024-03-13", ["2024-03-18", "2024-03-22"]]
+      await display(Calendar.create({mode: "ranges", selection}), [300, 330])
+    })
+
+    it("with constraints, markers and week numbers", async () => {
+      const markers = [
+        DateMarker.create({dates: ["2024-03-17"], label: "Holiday", color: "green"}),
+        DateMarker.create({dates: [["2024-03-11", "2024-03-15"]], label: "Conference", color: "orange"}),
+      ]
+      const calendar = Calendar.create({
+        mode: "ranges",
+        selection: [["2024-03-04", "2024-03-06"]],
+        min_date: "2024-03-02",
+        max_date: "2024-03-29",
+        disabled_dates: [["2024-03-23", "2024-03-24"]],
+        markers,
+        week_numbers: true,
+        first_day_of_week: "sunday",
+      })
+      await display(calendar, [330, 330])
+    })
+
+    it("with time in range mode", async () => {
+      const selection: Calendar.Attrs["selection"] = [["2024-03-11T09:00:00", "2024-03-15T17:30:00"]]
+      await display(Calendar.create({mode: "range", time: true, seconds: true, clock: "12h", selection}), [330, 450])
+    })
+
+    it("with a started range previewed up to the hovered day", async () => {
+      const selection: Calendar.Attrs["selection"] = [["2024-03-04", "2024-03-06"]]
+      const {view} = await display(Calendar.create({mode: "ranges", selection}), [300, 330])
+      const pointer = async (type: string, iso: string) => {
+        const el = view.shadow_el.querySelector(`[data-date="${iso}"]`)!
+        const {left, top, width, height} = el.getBoundingClientRect()
+        const clientX = left + width/2
+        const clientY = top + height/2
+        el.dispatchEvent(new PointerEvent(type, {bubbles: true, composed: true, clientX, clientY, pointerType: "mouse", isPrimary: true, pointerId: 1, buttons: type == "pointerdown" ? 1 : 0}))
+        await paint()
+      }
+      await pointer("pointerdown", "2024-03-13")
+      await pointer("pointerup", "2024-03-13")
+      await delay(300) // past the double tap threshold
+      await pointer("pointermove", "2024-03-20")
+    })
+
+    it("with disabled=true", async () => {
+      await display(Calendar.create({mode: "range", time: true, selection: [["2024-03-11", "2024-03-15"]], disabled: true}), [300, 450])
+    })
   })
 
   describe("should support LightDark widget", () => {
