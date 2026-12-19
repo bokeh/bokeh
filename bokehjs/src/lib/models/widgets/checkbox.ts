@@ -1,6 +1,6 @@
 import {ToggleInput, ToggleInputView} from "./toggle_input"
 import type {StyleSheetLike} from "core/dom"
-import {input} from "core/dom"
+import {input, label} from "core/dom"
 import type * as p from "core/properties"
 import checkbox_css from "styles/widgets/checkbox.css"
 
@@ -20,7 +20,7 @@ export class CheckboxView extends ToggleInputView {
     this._update_label()
     this._update_active()
     this._update_disabled()
-    this.shadow_el.append(this.checkbox_el, this.label_el)
+    this.shadow_el.append(label(this.checkbox_el, this.label_el))
   }
 
   protected _update_active(): void {
