@@ -419,6 +419,45 @@ describe("AutocompleteInput", () => {
     }
   })
 
+  it("should highlight the completion equal to the text instead of the first one", async () => {
+    const obj = AutocompleteInput.create({completions: ["New York", "York", "Yorkshire"], min_characters: 1})
+    const {view} = await display(obj, [500, 300])
+    const {input_el, type, press} = typing(view)
+
+    await type("york") // also if its case differs
+    await press("Enter")
+    expect(obj.value).to.be.equal("York")
+
+    // The same completions are offered for both texts.
+    await type("yor")
+    expect(input_el.getAttribute("aria-activedescendant")).to.be.equal("menu-option-0")
+    await type("york")
+    expect(input_el.getAttribute("aria-activedescendant")).to.be.equal("menu-option-1")
+    await press("ArrowUp")
+    await press("Enter")
+    expect(obj.value).to.be.equal("New York")
+
+    // Without typing.
+    obj.value = "York"
+    await view.ready
+    input_el.blur()
+    input_el.focus()
+    await view.ready
+    expect(input_el.getAttribute("aria-expanded")).to.be.equal("true")
+    await press("Enter")
+    expect(obj.value).to.be.equal("York")
+  })
+
+  it("should prefer the completion the same as the text to ones differing in case or diacritics", async () => {
+    const obj = AutocompleteInput.create({completions: ["LODZ", "Łódź", "Lodz"], min_characters: 1})
+    const {view} = await display(obj, [500, 300])
+    const {type, press} = typing(view)
+
+    await type("Lodz")
+    await press("Enter")
+    expect(obj.value).to.be.equal("Lodz")
+  })
+
   it("should submit the chosen completion", async () => {
     const completions = ["apple", "apricot", "avocado"]
     const obj = AutocompleteInput.create({completions, min_characters: 1})
@@ -1154,6 +1193,21 @@ describe("AutocompleteInput", () => {
       await press("ArrowUp")
       await press("Enter")
       expect(obj.value).to.be.equal("apple")
+    })
+
+    it("should highlight the completion equal to the text among ones of the previous text", async () => {
+      const {calls, completions} = provider()
+      const obj = AutocompleteInput.create({completions, min_characters: 1})
+      const {view} = await display(obj, [500, 300])
+      const {type, press} = typing(view)
+
+      await type("yor")
+      await settled(view)
+      calls[0].resolve(["New York", "York"])
+      await settled(view)
+      await type("york")
+      await press("Enter") // before the provider responds
+      expect(obj.value).to.be.equal("York")
     })
 
     it("should ignore pending calls of a replaced provider", async () => {

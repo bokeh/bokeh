@@ -29,6 +29,8 @@ import {signal, computed} from "@preact/signals"
 import type {JSX, Ref, TargetedEvent, TargetedKeyboardEvent} from "preact"
 import {useCallback, useLayoutEffect, useMemo, useRef} from "preact/hooks"
 
+const {max} = Math
+
 export const SearchStrategy = Enum("includes", "starts_with", "ends_with", "regex", "fuzzy")
 export type SearchStrategy = Infer<typeof SearchStrategy>
 
@@ -277,7 +279,7 @@ function regex_search(pattern: string, case_sensitive: boolean, ignore_diacritic
   }
 }
 
-type TextStrategy = "starts_with" | "ends_with" | "includes"
+type TextStrategy = "starts_with" | "ends_with" | "includes" | "equals"
 
 /**
  * Returns where `term` is in `text` given `strategy`, or -1.
@@ -287,6 +289,7 @@ function find_in(strategy: TextStrategy): (text: string, term: string) => number
     case "starts_with": return (text, term) => text.startsWith(term) ? 0 : -1
     case "ends_with":   return (text, term) => text.endsWith(term) ? text.length - term.length : -1
     case "includes":    return (text, term) => text.indexOf(term)
+    case "equals":      return (text, term) => text == term ? 0 : -1
   }
 }
 
@@ -310,6 +313,7 @@ function text_search(matching: CharMatching, strategy: TextStrategy): Search {
       switch (strategy) {
         case "starts_with": return last >= 0 && matches_at(0) ? 0 : -1
         case "ends_with":   return last >= 0 && matches_at(last) ? last : -1
+        case "equals":      return last == 0 && matches_at(0) ? 0 : -1
         case "includes": {
           for (let offset = 0; offset <= last; offset++) {
             if (matches_at(offset)) {
@@ -464,6 +468,20 @@ export function filter_completions(completions: Iterable<string>, term: string, 
 }
 
 /**
+ * Returns the index of the completion equal to `term`, preferably the same,
+ * otherwise given the search options, or -1 if there's none.
+ */
+function index_of_equal(completions: string[], term: string, options: FilterOptions): number {
+  const index = completions.indexOf(term)
+  if (index != -1 || term == "") {
+    return index
+  }
+  const {case_sensitive=true, ignore_diacritics=true} = options
+  const {test} = text_search(char_matching(term, case_sensitive, ignore_diacritics), "equals")
+  return completions.findIndex(test)
+}
+
+/**
  * State of a list of completions offered by a combobox, i.e. its items, whether
  * the list is shown and which item is highlighted. This is shared between all
  * inputs offering completions, which differ only in when and which completions
@@ -477,10 +495,13 @@ export class CompletionsList {
   /** The index of the highlighted completion, or -1 if none is highlighted. */
   readonly hover_index = signal<number>(0)
   /**
-   * Whether the first completion is highlighted when the list is shown or its
-   * items change. Otherwise none is, until navigated with the keyboard.
+   * Whether a completion is highlighted when the list is shown or its items
+   * change, i.e. the one equal to the current text, or the first one. Otherwise
+   * none is, until navigated with the keyboard.
    */
   preselect: boolean = true
+  /** The index of the completion to highlight with `preselect`. */
+  protected _preferred_index: number = 0
   /** Whether completions are being searched for, e.g. by a slow provider. */
   readonly searching = signal<boolean>(false)
   /** The completion to commit if the combobox loses focus, after `dismiss()`. */
@@ -520,8 +541,19 @@ export class CompletionsList {
 
   constructor(readonly menu_id: string) {}
 
-  protected get _first_index(): number {
+  /** The lowest index that can be highlighted, where -1 is the typed text. */
+  protected get _min_index(): number {
     return this.preselect ? 0 : -1
+  }
+
+  /** The index highlighted by default. */
+  protected get _default_index(): number {
+    return this.preselect ? this._preferred_index : -1
+  }
+
+  protected _highlight_default(): void {
+    this.hover_index.value = this._default_index
+    this.picked = false
   }
 
   option_id(index: number): string {
@@ -531,18 +563,21 @@ export class CompletionsList {
   /**
    * Replaces the offered completions and shows them, unless there are none.
    * Optionally with a function finding the part of a completion to highlight,
-   * e.g. the typed text.
+   * e.g. the typed text, and with the index of the completion equal to it, or -1,
+   * which is highlighted instead of the first one.
    */
-  update(items: string[], highlight: Matcher | null = null): void {
+  update(items: string[], highlight: Matcher | null = null, equal_index: number = -1): void {
     this.searching.value = false
     this._outdated = null
     this.highlight.value = highlight
+    const preferred_index = max(equal_index, 0)
+    const preferred_changed = preferred_index != this._preferred_index
+    this._preferred_index = preferred_index
     if (!is_equal(items, this.items.peek())) {
       this.items.value = items
-      this.hover_index.value = this._first_index // the hovered completion may be gone
-      this.picked = false
-    } else if (this.hover_index.peek() < this._first_index) {
-      this.hover_index.value = this._first_index // `preselect` was enabled
+      this._highlight_default() // the hovered completion may be gone
+    } else if (preferred_changed || this.hover_index.peek() < this._min_index) {
+      this._highlight_default() // the latter if `preselect` was enabled
     }
     if (items.length == 0) {
       this.hide()
@@ -554,8 +589,7 @@ export class CompletionsList {
   show(): void {
     if (!this.open.peek() && this.items.peek().length != 0) {
       this.open.value = true
-      this.hover_index.value = this._first_index
-      this.picked = false
+      this._highlight_default()
     }
   }
 
@@ -582,10 +616,15 @@ export class CompletionsList {
   /**
    * Marks that the offered completions are for a previous text, until updated.
    * They stay shown, but only these matching the current text can be committed,
-   * unless highlighted with arrow keys since.
+   * unless highlighted with arrow keys since. See `update()` for `equal_index`.
    */
-  outdate(matcher: Matcher): void {
+  outdate(matcher: Matcher, equal_index: number = -1): void {
     this._outdated = matcher
+    const preferred_index = max(equal_index, 0)
+    if (preferred_index != this._preferred_index) {
+      this._preferred_index = preferred_index
+      this._highlight_default()
+    }
   }
 
   /** Marks that completions are being searched for, until updated or hidden. */
@@ -596,7 +635,7 @@ export class CompletionsList {
   hover(index: number): void {
     const n = this.items.peek().length
     if (this.open.peek() && n != 0) {
-      const new_index = clamp(index, this._first_index, n - 1)
+      const new_index = clamp(index, this._min_index, n - 1)
       if (new_index != this.hover_index.peek()) {
         this.hover_index.value = new_index
         this.picked = false
@@ -868,8 +907,8 @@ export type ComboboxProps = InputAttributes & FilterOptions & {
    */
   list?: CompletionsList
   /**
-   * Whether to highlight the first completion, so that `Enter` selects it
-   * (default). Otherwise `Enter` keeps the typed text, unless a completion
+   * Whether to highlight the completion equal to the text, or the first one if
+   * there's none, so that `Enter` selects it (default). Otherwise `Enter` keeps the typed text, unless a completion
    * was highlighted with arrow keys.
    */
   preselect?: boolean
@@ -1043,7 +1082,7 @@ export function Combobox(props: ComboboxProps): VNode {
           return filter_completions(completions, term, options)
         }
       })()
-      list.update(items, completion_matcher(term, options))
+      list.update(items, completion_matcher(term, options), index_of_equal(items, term, options))
     }
     if (!isFunction(completions)) {
       show(completions)
@@ -1067,7 +1106,7 @@ export function Combobox(props: ComboboxProps): VNode {
       return
     }
     request_ref.current = request
-    list.outdate(completion_matcher(term, options))
+    list.outdate(completion_matcher(term, options), index_of_equal(list.items.peek(), term, options))
     delay(searching_delay, signal).then(() => {
       if (request_ref.current == request) {
         list.search()
