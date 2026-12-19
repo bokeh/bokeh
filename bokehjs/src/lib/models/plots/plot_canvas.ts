@@ -387,10 +387,7 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
       }
     }, 1000/60)
 
-    const {title_location, title} = this.model
-    if (title_location != null && title != null) {
-      this._title = title instanceof Title ? title : Title.create({text: title})
-    }
+    this._init_title()
 
     const {toolbar_location, toolbar_inner, toolbar} = this.model
     if (toolbar_location != null) {
@@ -940,7 +937,7 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
         this.invalidate_painters()
         return true
       } else {
-        for (const panel of this.model.side_panels) {
+        for (const panel of [...this.model.side_panels, this._title]) {
           const view = this.renderer_views.get(panel as any) // TODO
           if (view != null) {
             if (view.layout?.has_size_changed() ?? false) {
@@ -956,6 +953,15 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
     if (needs_layout) {
       this._needs_layout = false
       this.compute_layout()
+    }
+  }
+
+  protected _init_title(): void {
+    const {title_location, title} = this.model
+    if (title_location == null || title == null) {
+      this._title = undefined
+    } else {
+      this._title = title instanceof Title ? title : Title.create({text: title})
     }
   }
 
@@ -1071,6 +1077,16 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
 
     this.connect(this.model.change, () => this.request_repaint())
     this.connect(this.model.reset, () => this.reset())
+
+    const {title_location} = this.model.properties
+    this.on_change(title_location, async () => {
+      const {_title} = this
+      this._init_title()
+      if (this._title != _title) {
+        await this._update_renderers()
+      }
+      this.invalidate_layout()
+    })
 
     const {toolbar_location} = this.model.properties
     this.on_change(toolbar_location, async () => {

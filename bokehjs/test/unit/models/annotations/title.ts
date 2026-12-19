@@ -179,6 +179,70 @@ describe("Title", () => {
     expect(view.frame.bbox.left).to.be.equal(left)
   })
 
+  it("should update layout of plot's main title when its properties change", async () => {
+    const title = Title.create({text: "Title"})
+    const p = fig([300, 300], {title, x_axis_type: null, y_axis_type: null})
+    const {view} = await display(p)
+    const title_view = view.owner.get_one(title)
+
+    const changes = [
+      () => title.text = "Title\nwith two lines",
+      () => title.text_font_size = "30px",
+      () => title.text_line_height = 2,
+      () => title.padding = 10,
+      () => title.standoff = 40,
+    ]
+    let {top} = view.frame.bbox
+    for (const change of changes) {
+      change()
+      await view.ready
+      expect(view.frame.bbox.top > top).to.be.true
+      expect(abs(view.frame.bbox.top - text_bbox(title_view).bottom - title.standoff) <= 1).to.be.true
+      expect(text_bbox(title_view).top >= -1).to.be.true
+      top = view.frame.bbox.top
+    }
+
+    title.visible = false
+    await view.ready
+    expect(view.frame.bbox.top < top).to.be.true
+  })
+
+  it("should support changing location of plot's main title", async () => {
+    const title = Title.create({text: "Some title"})
+    const p = fig([300, 300], {title, x_axis_type: null, y_axis_type: null})
+    const {view} = await display(p)
+
+    for (const side of ["below", "left", "right", "above"] as const) {
+      p.title_location = side
+      await view.ready
+
+      const text = text_bbox(view.owner.get_one(title))
+      const frame = view.frame.bbox
+      expect(text.width > text.height).to.be.equal(side == "above" || side == "below")
+
+      const gap = (() => {
+        switch (side) {
+          case "above": return frame.top - text.bottom
+          case "below": return text.top - frame.bottom
+          case "left":  return frame.left - text.right
+          case "right": return text.left - frame.right
+        }
+      })()
+      expect(abs(gap - title.standoff) <= 1).to.be.true
+    }
+
+    const {top} = view.frame.bbox
+    p.title_location = null
+    await view.ready
+    expect(view.owner.find_one(title)).to.be.null
+    expect(view.frame.bbox.top < top).to.be.true
+
+    p.title_location = "above"
+    await view.ready
+    expect(view.owner.find_one(title)).to.not.be.null
+    expect(abs(view.frame.bbox.top - top) <= 1).to.be.true
+  })
+
   it("should export the same box as displayed", async () => {
     for (const side of sides) {
       const {view, title_view} = await display_title(side, {
