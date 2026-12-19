@@ -7,6 +7,7 @@ import type {ChildView, ViewStorage} from "core/build_views"
 import {build_views, remove_views} from "core/build_views"
 import type * as p from "core/properties"
 import {assert} from "core/util/assert"
+import {is_equal} from "core/util/eq"
 import type {BBox} from "core/util/bbox"
 import type {Context2d} from "core/util/canvas"
 import {FillVector, HatchVector, LineVector} from "core/visuals"
@@ -15,7 +16,7 @@ export class ContourColorBarView extends BaseColorBarView {
   declare model: ContourColorBar
 
   private readonly _standalone: ViewStorage<GlyphRenderer> = new Map()
-  private _contour: ContourRendererView | null = null
+  private _shared = new Map<GlyphRenderer, ContourRendererView>()
 
   override _children_views(): ChildView[] {
     return [...super._children_views(), ...this._standalone.values()]
@@ -23,19 +24,22 @@ export class ContourColorBarView extends BaseColorBarView {
 
   override async lazy_initialize(): Promise<void> {
     await super.lazy_initialize()
-    await this._sync_views()
-  }
-
-  override remove(): void {
-    remove_views(this._standalone)
-    super.remove()
+    const {shared, owned} = this._resolve_views()
+    this._shared = shared
+    await build_views(this._standalone, owned, {parent: this})
   }
 
   override connect_signals(): void {
     super.connect_signals()
+    this._connect_contours()
     const {fill_renderer, line_renderer, levels} = this.model.properties
     this.on_change([fill_renderer, line_renderer], () => this._sync_views())
     this.on_change(levels, () => this._major_range.setv(this._limits()))
+  }
+
+  override disconnect_signals(): void {
+    super.disconnect_signals()
+    remove_views(this._standalone)
   }
 
   override after_render(): void {
@@ -43,8 +47,10 @@ export class ContourColorBarView extends BaseColorBarView {
     this.schedule(() => this._sync_views())
   }
 
-  private _matching_contour(): ContourRendererView | "pending" | null {
+  private _resolve_views() {
     const {fill_renderer, line_renderer} = this.model
+    const shared = new Map<GlyphRenderer, ContourRendererView>()
+    const owned = new Set([fill_renderer, line_renderer])
     for (const renderer of this.plot_model.renderers) {
       if (!(renderer instanceof ContourRenderer)) {
         continue
@@ -52,33 +58,41 @@ export class ContourColorBarView extends BaseColorBarView {
       const view = this.plot_view.renderer_views.get(renderer)
       if (view instanceof ContourRendererView) {
         // A renderer's properties can change after its children were built.
-        if (view.fill_view.model == fill_renderer && view.line_view.model == line_renderer) {
-          return view
+        if (view.fill_view.model == fill_renderer) {
+          shared.set(fill_renderer, view)
+          owned.delete(fill_renderer)
         }
-      } else if (view == null && renderer.fill_renderer == fill_renderer && renderer.line_renderer == line_renderer) {
-        // Overlapping builds can finish in either order. Retry in after_render().
-        return "pending"
+        if (view.line_view.model == line_renderer) {
+          shared.set(line_renderer, view)
+          owned.delete(line_renderer)
+        }
+      } else if (view == null) {
+        // Let an in-flight contour build its glyphs. Retry in after_render().
+        owned.delete(renderer.fill_renderer)
+        owned.delete(renderer.line_renderer)
       }
     }
-    return null
+    return {shared, owned: [...owned]}
+  }
+
+  private _connect_contours(): void {
+    for (const view of new Set(this._shared.values())) {
+      this.connect(view.paint_requested, this._invalidate)
+    }
   }
 
   private async _sync_views(): Promise<void> {
-    const match = this._matching_contour()
-    const contour = match == "pending" ? null : match
-    if (this._signals_connected && this._contour != contour) {
-      if (this._contour != null) {
-        this.disconnect(this._contour.paint_requested, this._invalidate)
+    const {shared, owned} = this._resolve_views()
+    const changed = !is_equal(this._shared, shared)
+    if (changed) {
+      for (const view of new Set(this._shared.values())) {
+        this.disconnect(view.paint_requested, this._invalidate)
       }
-      this._contour = contour
-      if (contour != null) {
-        this.connect(contour.paint_requested, this._invalidate)
-      }
+      this._shared = shared
+      this._connect_contours()
     }
-    const {fill_renderer, line_renderer} = this.model
-    const owned = match == null ? [fill_renderer, line_renderer] : []
     const {created} = await build_views(this._standalone, owned, {parent: this})
-    if (created.length != 0 && this._signals_connected) {
+    if ((changed || created.length != 0) && !this.is_destroyed) {
       this.request_paint()
     }
   }
@@ -99,8 +113,8 @@ export class ContourColorBarView extends BaseColorBarView {
 
   protected _paint_colors(ctx: Context2d, bbox: BBox): void {
     const {fill_renderer, line_renderer} = this.model
-    const fill = this._contour?.fill_view ?? this._standalone.get(fill_renderer)
-    const line = this._contour?.line_view ?? this._standalone.get(line_renderer)
+    const fill = this._shared.get(fill_renderer)?.fill_view ?? this._standalone.get(fill_renderer)
+    const line = this._shared.get(line_renderer)?.line_view ?? this._standalone.get(line_renderer)
     if (fill == null || line == null || fill.is_destroyed || line.is_destroyed) {
       return
     }

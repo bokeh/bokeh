@@ -104,17 +104,22 @@ describe("ContourColorBar", () => {
   })
 
   it("only borrows views that represent the bar's current renderers", async () => {
-    const {plot, contour, bar, fill_renderer} = contours()
+    const {plot, contour, bar, fill_renderer, line_renderer} = contours()
     const {view} = await display(plot)
     const bar_view = view.views.get_one(bar)
     const replacement = GlyphRenderer.create({
       glyph: Geometry.create({geometry: {field: "geometry"}, geometry_types: ["polygon"], fill_color: "lime"}),
       data_source: fill_renderer.data_source,
     })
+    using prepare = restorable(sinon.spy(GlyphRendererView.prototype, "_set_data"))
+    using index = restorable(sinon.spy(GeometryView.prototype, "index_data"))
     contour.fill_renderer = replacement
     bar.fill_renderer = replacement
     await view.ready
     expect(bar_pixel(bar_view, 0.25)).to.be.equal([0, 255, 0, 255])
+    expect(view.views.find_all(line_renderer)).to.be.equal([view.views.get_one(contour).line_view])
+    expect(prepare.callCount).to.be.equal(1)
+    expect(index.callCount).to.be.equal(1)
 
     contour.fill_renderer = fill_renderer
     bar.fill_renderer = fill_renderer
@@ -122,6 +127,38 @@ describe("ContourColorBar", () => {
     expect_shared_views(view, contour)
     expect(view.views.find_one(replacement)).to.be.null
     expect(bar_pixel(bar_view, 0.25)).to.be.equal([255, 0, 0, 255])
+  })
+
+  it("stops listening before removing standalone glyphs", async () => {
+    const {plot, bar, fill_renderer} = contours()
+    plot.renderers = []
+    const {view} = await display(plot)
+    const fill = view.views.get_one(fill_renderer)
+    const {fill_renderer: replacement} = contours()
+    fill.removed.connect(() => { bar.fill_renderer = replacement })
+    using build = restorable(sinon.spy(GlyphRendererView.prototype, "lazy_initialize"))
+    plot.right = []
+    await view.ready
+    expect(build.callCount).to.be.equal(0)
+  })
+
+  it("follows each owner when the fill and line come from different contours", async () => {
+    const {plot, bar, fills, fill_renderer} = contours()
+    const {contour, line_renderer} = contours()
+    plot.add_renderers(contour)
+    bar.setv({line_renderer, level: "overlay"})
+    const {view} = await display(plot)
+    const bar_view = view.views.get_one(bar)
+    expect(view.views.find_all(fill_renderer).length).to.be.equal(1)
+    expect(view.views.find_all(line_renderer).length).to.be.equal(1)
+
+    fills.patch({color: [[0, "lime"]]})
+    await view.ready
+    expect(bar_pixel(bar_view, 0.25)).to.be.equal([0, 255, 0, 255])
+
+    line_renderer.glyph.line_color = "magenta"
+    await view.ready
+    expect(bar_pixel(bar_view, 0.5)).to.be.equal([255, 0, 255, 255])
   })
 
   it("repaints current fills, hatches, lines and levels on a separate layer", async () => {
