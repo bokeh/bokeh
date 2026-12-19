@@ -1284,6 +1284,33 @@ describe("AutocompleteInput", () => {
       expect(obj.value).to.be.equal("apple")
     })
 
+    it("should cancel calls when dismissed, but still commit the highlighted completion", async () => {
+      const {calls, completions} = provider()
+      const obj = AutocompleteInput.create({completions, min_characters: 1})
+      const {view} = await display(obj, [500, 300])
+      const {input_el, type} = typing(view)
+
+      input_el.focus()
+      await type("ap")
+      await settled(view)
+      calls[0].resolve(["apple"])
+      await settled(view)
+      await type("app")
+      await settled(view)
+
+      // The input keeps focus.
+      document.body.dispatchEvent(new MouseEvent("mousedown", {bubbles: true}))
+      await view.ready
+      expect(calls[1].signal.aborted).to.be.true
+      calls[1].resolve(["apple"])
+      await settled(view)
+      expect(input_el.getAttribute("aria-expanded")).to.be.equal("false")
+
+      input_el.blur()
+      await view.ready
+      expect(obj.value).to.be.equal("apple")
+    })
+
     it("should highlight the completion equal to the text among ones of the previous text", async () => {
       const {calls, completions} = provider()
       const obj = AutocompleteInput.create({completions, min_characters: 1})

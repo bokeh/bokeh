@@ -706,6 +706,8 @@ function CompletionText({text, ranges}: {text: string, ranges: MatchRange[] | nu
 export type CompletionsMenuProps = {
   list: CompletionsList
   on_select: (text: string) => void
+  /** Called after the menu was dismissed by the user (see `CompletionsList.dismiss()`). */
+  on_dismiss?: () => void
   /** Element (e.g. the combobox and its toggle) or a predicate, which don't dismiss the menu. */
   ignore?: Element | ((event: UIEvent) => boolean)
   placement?: Placement | "auto"
@@ -749,7 +751,10 @@ export function CompletionsMenu(props: CompletionsMenuProps): VNode {
   return (
     <DropPane
       open={open}
-      on_dismiss={() => list.dismiss()}
+      on_dismiss={() => {
+        list.dismiss()
+        props.on_dismiss?.()
+      }}
       // Keep the focus in the combobox when choosing a completion.
       on_mouse_down={(event) => event.preventDefault()}
       ignore={props.ignore}
@@ -1461,6 +1466,7 @@ export function Combobox(props: ComboboxProps): VNode {
         <CompletionsMenu
           list={list}
           on_select={select}
+          on_dismiss={cancel} // otherwise the menu would be shown again
           ignore={ignore}
           placement={placement}
           align={align}
