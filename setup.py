@@ -60,6 +60,13 @@ COMPONENTS = (
 JS_FILES = [f"{c}{m}.js" for c, m in product(COMPONENTS, ("", ".min"))]
 PACKAGED = (ROOT / 'PKG-INFO').exists()
 
+# Where bash-completion, zsh and pixi look for completion scripts. All of them
+# find the bash script under this name, but not necessarily as ``bokeh.bash``.
+COMPLETION_DATA_FILES = [
+    ("share/bash-completion/completions", ["src/bokeh/command/completions/bash/bokeh"]),
+    ("share/zsh/site-functions", ["src/bokeh/command/completions/zsh/_bokeh"]),
+]
+
 def build_js() -> None:
     print("\nBuilding BokehJS... ", end="")
     try:
@@ -165,7 +172,7 @@ def build_or_install_jupyter(data_files: list[tuple[str, list[str]]]) -> None:
         build_jupyter()
     else:
         raise ValueError(f"Unrecognized action {action!r}")
-    data_files[:] = _jupyter_data_files(required=True)
+    data_files[:] = _data_files(jupyter_required=True)
     print(f"Used {bright(yellow(kind))} Jupyter frontend from {loc}\n")
 
 def check_tags() -> None:
@@ -176,6 +183,10 @@ def check_tags() -> None:
                 die(bright(red(MISSING_TAGS)))
         except Exception:
             print(bright(yellow("!!! Could not check repo tags. Please ensure full tag history")))
+
+def _data_files(*, jupyter_required: bool) -> list[tuple[str, list[str]]]:
+    ''' Files installed outside of the package, relative to the environment's prefix. '''
+    return [*COMPLETION_DATA_FILES, *_jupyter_data_files(required=jupyter_required)]
 
 def _jupyter_data_files(*, required: bool) -> list[tuple[str, list[str]]]:
     ''' Install the prebuilt extension where Jupyter discovers it automatically. '''
@@ -271,6 +282,6 @@ class Sdist(sdist):  # type: ignore
 
 setup(
     cmdclass={"build": Build, "editable_wheel": EditableWheel, "sdist": Sdist},
-    data_files=_jupyter_data_files(required=PACKAGED),
+    data_files=_data_files(jupyter_required=PACKAGED),
     distclass=Distribution,
 )
