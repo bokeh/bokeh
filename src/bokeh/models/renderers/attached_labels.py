@@ -137,6 +137,16 @@ class AttachedLabels(RowAttachment, TextProps):
     """)
     normal_offset_units = SpatialUnits(default="screen")
 
+    baseline_offset = SignedOffsetSpec(default=0, help="""
+    Offset perpendicular to the label's displayed text baseline, evaluated
+    after applying ``orientation`` and ``keep_upright``. Positive values move
+    above upright text (and toward the ascender side of vertical baselines, or
+    upward on screen for ``orientation="screen"``). Screen units measure pixels.
+    Data units measure Euclidean distance in x/y data coordinates using the same
+    scale mapping and nonlinear offset rules as ``normal_offset``.
+    """)
+    baseline_offset_units = SpatialUnits(default="screen")
+
     background_fill_color = Nullable(Color, help="Color of the label background.")
 
     background_fill_alpha = Percent(default=1, help="Opacity of the label background.")
