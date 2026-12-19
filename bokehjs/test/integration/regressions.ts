@@ -4583,7 +4583,12 @@ describe("Bug", () => {
       await mouse_click(days_el[2])
       await view.ready
       view.close()
-      expect(obj.value).to.be.equal(null)
+      await view.ready
+      // closing cancels the started range, so both the value and the input keep the previous one
+      expect(obj.value).to.be.equal([d0, d1])
+      const input_el = view.shadow_el.querySelector("input")
+      expect_not_null(input_el)
+      expect(input_el.value).to.be.equal("2023-01-18 to 2023-01-23")
     })
   })
 
