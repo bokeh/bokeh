@@ -1,6 +1,6 @@
 import type {TickSpec} from "./ticker"
 import {AdaptiveTicker} from "./adaptive_ticker"
-import {clip_ticks} from "./continuous_ticker"
+import {clip_ticks, linear_minor_ticks} from "./continuous_ticker"
 import {range} from "core/util/array"
 import type * as p from "core/properties"
 
@@ -44,26 +44,11 @@ export class LogTicker extends AdaptiveTicker {
       const candidates = range(start_factor, end_factor + 1)
         .filter((factor) => factor != 0)
         .map((factor) => factor*interval)
-      const ticks = clip_ticks(candidates, data_low, data_high, interval)
-      if (num_minor_ticks <= 0 || ticks.length == 0) {
-        return {major: ticks, minor: []}
-      }
-
-      const minor_interval = interval / num_minor_ticks
-      const minor_offsets = range(0, num_minor_ticks).map((i) => i*minor_interval)
-      const minor_candidates = []
-      for (const x of minor_offsets.slice(1)) {
-        minor_candidates.push(ticks[0] - x)
-      }
-      for (const tick of ticks) {
-        for (const x of minor_offsets) {
-          minor_candidates.push(tick + x)
-        }
-      }
-      return {
-        major: ticks,
-        minor: clip_ticks(minor_candidates, data_low, data_high, minor_interval),
-      }
+      const major = clip_ticks(candidates, data_low, data_high, interval)
+      const minor = num_minor_ticks > 0 && major.length > 0
+        ? linear_minor_ticks(major, interval, num_minor_ticks, data_low, data_high)
+        : []
+      return {major, minor}
     }
 
     const d = 0.000001
@@ -75,9 +60,9 @@ export class LogTicker extends AdaptiveTicker {
 
     const base_tick_options = range(startlog-1, endlog+1, 1).map((i) => base**i)
     const tick_options = base_tick_options.filter((tick) => data_low <= tick && tick <= data_high)
-    const ticks = tick_options.filter((_, i) => i % interval === 0)
-    if (num_minor_ticks <= 0 || ticks.length == 0) {
-      return {major: ticks, minor: []}
+    const major = tick_options.filter((_, i) => i % interval === 0)
+    if (num_minor_ticks <= 0 || major.length == 0) {
+      return {major, minor: []}
     }
 
     const minor_interval = base**interval / num_minor_ticks
@@ -85,15 +70,15 @@ export class LogTicker extends AdaptiveTicker {
     const max_offset = max(...minor_offsets)
     const minor_candidates: number[] = []
     for (const x of minor_offsets) {
-      minor_candidates.push(ticks[0] * (x/max_offset))
+      minor_candidates.push(major[0] * (x/max_offset))
     }
-    for (const tick of ticks) {
+    for (const tick of major) {
       for (const x of minor_offsets) {
         minor_candidates.push(tick * x)
       }
     }
     return {
-      major: ticks,
+      major,
       minor: minor_candidates.filter((tick) => data_low <= tick && tick <= data_high),
     }
   }

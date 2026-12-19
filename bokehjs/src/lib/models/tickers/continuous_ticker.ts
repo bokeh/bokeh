@@ -32,6 +32,26 @@ export function clip_ticks(ticks: Iterable<number>, low: number, high: number, s
   return result
 }
 
+/**
+ * Minor ticks between and around the evenly spaced `major` ticks, clipped to `[low, high]`.
+ */
+export function linear_minor_ticks(
+    major: number[], interval: number, num_minor_ticks: number, low: number, high: number,
+): number[] {
+  const minor_interval = interval / num_minor_ticks
+  const minor_offsets = range(0, num_minor_ticks).map((i) => i*minor_interval)
+  const candidates = []
+  for (const x of minor_offsets.slice(1)) {
+    candidates.push(major[0] - x)
+  }
+  for (const tick of major) {
+    for (const x of minor_offsets) {
+      candidates.push(tick + x)
+    }
+  }
+  return clip_ticks(candidates, low, high, minor_interval)
+}
+
 // The base class for all Ticker objects. It needs to be subclassed before
 // being used. The simplest subclass is SingleIntervalTicker.
 //
@@ -103,25 +123,11 @@ export abstract class ContinuousTicker extends Ticker {
     } else {
       factors = range(start_factor, end_factor + 1)
     }
-    const ticks = clip_ticks(factors.map((factor) => factor*interval), data_low, data_high, interval)
-    if (num_minor_ticks <= 0 || ticks.length == 0) {
-      return {major: ticks, minor: []}
-    }
-    const minor_interval = interval / num_minor_ticks
-    const minor_offsets = range(0, num_minor_ticks).map((i) => i*minor_interval)
-    const candidates = []
-    for (const x of minor_offsets.slice(1)) {
-      candidates.push(ticks[0] - x)
-    }
-    for (const tick of ticks) {
-      for (const x of minor_offsets) {
-        candidates.push(tick + x)
-      }
-    }
-    return {
-      major: ticks,
-      minor: clip_ticks(candidates, data_low, data_high, minor_interval),
-    }
+    const major = clip_ticks(factors.map((factor) => factor*interval), data_low, data_high, interval)
+    const minor = num_minor_ticks > 0 && major.length > 0
+      ? linear_minor_ticks(major, interval, num_minor_ticks, data_low, data_high)
+      : []
+    return {major, minor}
   }
 
   // Returns the smallest interval that can be returned by get_interval().
