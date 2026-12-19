@@ -95,5 +95,45 @@ describe("ui/select module", () => {
         dispose()
       }
     })
+
+    it("which doesn't allow selecting disabled options", async () => {
+      const options = [{label: "a", disabled: true}, {label: "b"}, {label: "c", disabled: true}, {label: "d"}, {label: "e", disabled: true}]
+      const {el, button, changes, dispose} = await mount({options, active: 1, wheel: "hover"})
+      const key = async (key: string) => {
+        button.dispatchEvent(new KeyboardEvent("keydown", {key, bubbles: true, cancelable: true}))
+        await paint()
+      }
+      const highlighted = () => el.querySelector(".bk-highlighted")?.textContent
+      try {
+        wheel(button, -100)
+        await paint()
+        expect(changes).to.be.equal([])
+        wheel(button, 100)
+        await paint()
+        expect(changes).to.be.equal([3])
+
+        await key("Home")
+        expect(highlighted()).to.be.equal("b")
+        await key("ArrowUp")
+        expect(highlighted()).to.be.equal("b")
+        await key("ArrowDown")
+        expect(highlighted()).to.be.equal("d")
+        await key("Home")
+        await key("End")
+        expect(highlighted()).to.be.equal("d")
+
+        const [a, b] = el.querySelectorAll<HTMLElement>("[role=option]")
+        expect(a.getAttribute("aria-disabled")).to.be.equal("true")
+        a.click()
+        await paint()
+        expect(changes).to.be.equal([3])
+        expect(button.getAttribute("aria-expanded")).to.be.equal("true")
+        b.click()
+        await paint()
+        expect(changes).to.be.equal([3, 1])
+      } finally {
+        dispose()
+      }
+    })
   })
 })
