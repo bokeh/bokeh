@@ -49,6 +49,12 @@ export type NumberControlProps = {
    * or carrying over to other values (like minutes to hours).
    */
   on_step?: (delta: number) => void
+  /**
+   * Whether step buttons do anything, e.g. they don't when the value is at
+   * its bounds. Both are enabled by default.
+   */
+  can_increment?: boolean
+  can_decrement?: boolean
   /** When the mouse wheel steps the value (`"focused"` by default). */
   wheel?: WheelPolicy
   /** How long (in ms) after the last wheel event a change is committed. */
@@ -236,10 +242,15 @@ export class NumberControl extends Component<NumberControlProps> {
     }
   }
 
+  protected _can_step(sign: 1 | -1): boolean {
+    const {can_increment = true, can_decrement = true} = this.props
+    return sign == 1 ? can_increment : can_decrement
+  }
+
   protected _on_button_down(event: MouseEvent, sign: 1 | -1): void {
     event.preventDefault() // keep the focus in the input
     const {step} = this.props
-    if (step == null) {
+    if (step == null || !this._can_step(sign)) {
       return
     }
     this.props.on_begin?.()
@@ -341,6 +352,8 @@ export class NumberControl extends Component<NumberControlProps> {
         aria-label={sign == 1 ? "Increment" : "Decrement"}
         tabIndex={-1} // the input handles arrow keys
         disabled={disabled}
+        // not `disabled`, because then releasing the button wouldn't be noticed, if it happens while it's held down
+        aria-disabled={!disabled && !this._can_step(sign) ? "true" : undefined}
         onMouseDown={(event) => this._on_button_down(event, sign)}
         onMouseUp={() => this._stop()}
         onMouseLeave={() => this._stop()}

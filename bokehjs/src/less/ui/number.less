@@ -65,8 +65,16 @@
     margin: auto;
   }
 
-  &:hover:not(:disabled) {
+  &:hover:not(:disabled, [aria-disabled="true"]) {
     background-color: var(--surface-background-color);
+  }
+
+  &[aria-disabled="true"] {
+    cursor: not-allowed;
+
+    &::before {
+      opacity: 0.5;
+    }
   }
 
   &:disabled {
