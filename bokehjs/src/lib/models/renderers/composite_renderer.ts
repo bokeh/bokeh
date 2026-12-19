@@ -136,6 +136,10 @@ export abstract class CompositeRendererView extends RendererView {
     }
   }
 
+  protected override _attachment_renderers(): Iterable<RendererView> {
+    return this.computed_renderer_views
+  }
+
   override has_finished(): boolean {
     if (!super.has_finished()) {
       return false

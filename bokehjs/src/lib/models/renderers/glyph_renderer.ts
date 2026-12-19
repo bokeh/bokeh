@@ -1,6 +1,5 @@
 import {is_path_node} from "../graphics/path_placement"
 import type {PathNode} from "../graphics/path_placement"
-import {RendererView} from "./renderer"
 import {DataRenderer, DataRendererView} from "./data_renderer"
 import type {LegendEntry} from "../annotations/legend"
 import {Line, LineView} from "../glyphs/line"
@@ -19,6 +18,7 @@ import {IndexedSubset} from "../sources/indexed_subset"
 import type {DataChange} from "../sources/data_source"
 import type {Arrayable, Color, Rect} from "core/types"
 import {Indices} from "core/types"
+import type {RenderLevel} from "core/enums"
 import type * as p from "core/properties"
 import {filter} from "core/util/arrayable"
 import {extend} from "core/util/object"
@@ -67,6 +67,16 @@ type UpdatePass = {
 type PaintMasks = {
   glyph: Indices
   attachments: Map<GlyphAttachmentView, Indices>
+}
+
+type PaintPass = {
+  glyph: GlyphView
+  indices: Int32Array
+  masks?: PaintMasks
+}
+
+function level_needs_clip(level: RenderLevel): boolean {
+  return level == "image" || level == "underlay" || level == "glyph"
 }
 
 type OrientationOptions = Partial<Pick<PathPlacement.Attrs, "angle" | "angle_reference">>
@@ -222,14 +232,6 @@ export class GlyphRendererView extends DataRendererView {
 
     await this._set_data()
     await this._build_attachments()
-  }
-
-  override request_paint(): void {
-    if (this.parent instanceof RendererView) {
-      this.parent.request_paint()
-    } else {
-      super.request_paint()
-    }
   }
 
   private async _build_attachments(): Promise<void> {
@@ -582,19 +584,68 @@ export class GlyphRendererView extends DataRendererView {
     return this.glyph.has_webgl()
   }
 
-  private _paint_glyph(ctx: Context2d, glyph: GlyphView, indices: Int32Array, masks?: PaintMasks): void {
-    if (this._attachments.size == 0) {
+  private _attachment_level(attachment: GlyphAttachmentView): RenderLevel {
+    return attachment.paint_level ?? this.host_level
+  }
+
+  private _attachments_at(level: RenderLevel): GlyphAttachmentView[] {
+    const attachments: GlyphAttachmentView[] = []
+    for (const model of this.model.attachments) {
+      const attachment = this._attachments.get(model)
+      if (attachment != null && this._attachment_level(attachment) == level) {
+        attachments.push(attachment)
+      }
+    }
+    return attachments
+  }
+
+  override has_attachments_at(level: RenderLevel): boolean {
+    if (level == this.host_level) {
+      return false
+    }
+    for (const attachment of this._attachments.values()) {
+      if (this._attachment_level(attachment) == level) {
+        return true
+      }
+    }
+    return false
+  }
+
+  override has_primary_attachments(): boolean {
+    const {host_level} = this
+    for (const attachment of this._attachments.values()) {
+      const level = this._attachment_level(attachment)
+      if (level != host_level && level != "overlay") {
+        return true
+      }
+    }
+    return false
+  }
+
+  override attachment_needs_clip(_level: RenderLevel): boolean {
+    return this.needs_clip || level_needs_clip(this.host_level)
+  }
+
+  private _prepare_attachment(attachment: GlyphAttachmentView, glyph: GlyphView, indices: Int32Array,
+      masks?: PaintMasks): PreparedAttachment | null {
+    const glyph_indices = masks == null ? indices : filter(indices, (i) => masks.glyph.get(i))
+    const mask = masks?.attachments.get(attachment)
+    const attachment_indices = mask == null ? glyph_indices :
+      mask.count == mask.size ? indices : filter(indices, (i) => mask.get(i))
+    return attachment.prepare_attachment(glyph, attachment_indices)
+  }
+
+  private _paint_glyph(ctx: Context2d, glyph: GlyphView, indices: Int32Array, masks?: PaintMasks,
+      attachments: GlyphAttachmentView[] = []): void {
+    if (attachments.length == 0) {
       glyph.paint(ctx, indices)
       return
     }
 
     const glyph_indices = masks == null ? indices : filter(indices, (i) => masks.glyph.get(i))
     const prepared: PreparedAttachment[] = []
-    for (const attachment of this._attachments.values()) {
-      const mask = masks?.attachments.get(attachment)
-      const attachment_indices = mask == null ? glyph_indices :
-        mask.count == mask.size ? indices : filter(indices, (i) => mask.get(i))
-      const pass = attachment.prepare_attachment(glyph, attachment_indices)
+    for (const attachment of attachments) {
+      const pass = this._prepare_attachment(attachment, glyph, indices, masks)
       if (pass != null) {
         prepared.push(pass)
       }
@@ -629,13 +680,6 @@ export class GlyphRendererView extends DataRendererView {
     }
   }
 
-  override paint(ctx: Context2d): void {
-    super.paint(ctx)
-    if (!(this.displayed && this.is_renderable)) {
-      this.glyph.update_dom(new Int32Array(0))
-    }
-  }
-
   override paint_export_overlay(ctx: Context2d): void {
     if (this.displayed && this.is_renderable) {
       for (const attachment of this._attachments.values()) {
@@ -644,22 +688,16 @@ export class GlyphRendererView extends DataRendererView {
     }
   }
 
-  protected _paint(ctx: Context2d): void {
+  private _resolve_paint_passes(attachments: GlyphAttachmentView[], update_view_state: boolean): PaintPass[] {
     const {has_webgl} = this
-
-    this.map_data()
-
-    // The glyph's bbox may depend on mapped data, which `paint()` didn't have
-    // available when it positioned this renderer, so update it again.
-    this.update_position()
 
     // Partition the union of paint candidates by state, then apply each mask in that pass.
     // Keep the viewport mask published on the IndexedSubset independent of attachments.
     const all_indices = this.model.view.indices_array
-    const masked = this._update_masked_indices()
+    const masked = update_view_state ? this._update_masked_indices() : this.glyph.mask_data()
     let candidates = masked
     let attachment_masks: Map<GlyphAttachmentView, Indices> | undefined
-    for (const attachment of this._attachments.values()) {
+    for (const attachment of attachments) {
       const mask = attachment.paint_candidates(this.glyph, masked)
       if (mask != masked) {
         attachment_masks ??= new Map()
@@ -671,7 +709,9 @@ export class GlyphRendererView extends DataRendererView {
     let glyph_masks = masks
     let indices = candidates.ones()
 
-    this.glyph.update_dom(indices)
+    if (update_view_state) {
+      this.glyph.update_dom(indices)
+    }
 
     // selected is in full set space
     const {selected} = this.model.data_source
@@ -690,12 +730,14 @@ export class GlyphRendererView extends DataRendererView {
     // inspected is in full set space
     const {inspected} = this.model.data_source
 
-    this._previous_inspected = {
-      indices: inspected.indices,
-      line_indices: inspected.line_indices,
-      multiline_indices: inspected.multiline_indices,
-      image_indices: inspected.image_indices,
-      selected_glyphs: inspected.selected_glyphs,
+    if (update_view_state) {
+      this._previous_inspected = {
+        indices: inspected.indices,
+        line_indices: inspected.line_indices,
+        multiline_indices: inspected.multiline_indices,
+        image_indices: inspected.image_indices,
+        selected_glyphs: inspected.selected_glyphs,
+      }
     }
 
     const inspected_full_indices = new Set((() => {
@@ -743,15 +785,15 @@ export class GlyphRendererView extends DataRendererView {
       indices = indices.filter((i) => !inspected.has(i))
     }
 
-    ctx.save()
+    const passes: PaintPass[] = []
 
     // Render with no selection
     if (selected_full_indices.length == 0) {
       if (this.glyph instanceof LineView || this.glyph instanceof StepView) {
         if (this.hover_glyph != null && inspected_subset_indices.length != 0) {
-          this._paint_glyph(ctx, this.hover_glyph, this.model.view.convert_indices_from_subset(inspected_subset_indices))
+          passes.push({glyph: this.hover_glyph, indices: this.model.view.convert_indices_from_subset(inspected_subset_indices)})
         } else {
-          this._paint_glyph(ctx, glyph, all_indices)
+          passes.push({glyph, indices: all_indices})
         }
       } else if (this.glyph instanceof PatchView ||
                  this.glyph instanceof HAreaView ||
@@ -759,18 +801,18 @@ export class GlyphRendererView extends DataRendererView {
                  this.glyph instanceof VAreaStepView ||
                  this.glyph instanceof HAreaStepView) {
         if (inspected.selected_glyphs.length == 0 || this.hover_glyph == null) {
-          this._paint_glyph(ctx, glyph, all_indices)
+          passes.push({glyph, indices: all_indices})
         } else {
           for (const sglyph of inspected.selected_glyphs) {
             if (sglyph == this.glyph.model) {
-              this._paint_glyph(ctx, this.hover_glyph, all_indices)
+              passes.push({glyph: this.hover_glyph, indices: all_indices})
             }
           }
         }
       } else {
-        this._paint_glyph(ctx, glyph, indices, glyph_masks)
+        passes.push({glyph, indices, masks: glyph_masks})
         if (this.hover_glyph != null && inspected_subset_indices.length != 0) {
-          this._paint_glyph(ctx, this.hover_glyph, inspected_subset_indices, masks)
+          passes.push({glyph: this.hover_glyph, indices: inspected_subset_indices, masks})
         }
       }
     // Render with selection
@@ -798,21 +840,73 @@ export class GlyphRendererView extends DataRendererView {
       }
       // paint order matters, selection should be paint last/on top
       const subset_masks = is_line_or_step ? undefined : glyph_masks
-      this._paint_glyph(ctx, nonselection_glyph, nonselected_subset_indices.subarray(0, n_nonselected), subset_masks)
-      this._paint_glyph(ctx, selection_glyph, selected_subset_indices.subarray(0, n_selected), subset_masks)
+      passes.push({glyph: nonselection_glyph, indices: nonselected_subset_indices.subarray(0, n_nonselected), masks: subset_masks})
+      passes.push({glyph: selection_glyph, indices: selected_subset_indices.subarray(0, n_selected), masks: subset_masks})
       if (this.hover_glyph != null) {
         if (this.glyph instanceof LineView || this.glyph instanceof StepView) {
-          this._paint_glyph(ctx, this.hover_glyph, this.model.view.convert_indices_from_subset(inspected_subset_indices))
+          passes.push({glyph: this.hover_glyph, indices: this.model.view.convert_indices_from_subset(inspected_subset_indices)})
         } else {
-          this._paint_glyph(ctx, this.hover_glyph, inspected_subset_indices, masks)
+          passes.push({glyph: this.hover_glyph, indices: inspected_subset_indices, masks})
         }
       }
     }
 
+    return passes
+  }
+
+  override paint(ctx: Context2d): void {
+    super.paint(ctx)
+    if (!(this.displayed && this.is_renderable)) {
+      this.glyph.update_dom(new Int32Array(0))
+    }
+  }
+
+  protected _paint(ctx: Context2d): void {
+    this.map_data()
+
+    // The glyph's bbox may depend on mapped data, which `paint()` didn't have
+    // available when it positioned this renderer, so update it again.
+    this.update_position()
+
+    const inline_attachments = this._attachments_at(this.host_level)
+    const passes = this._resolve_paint_passes(inline_attachments, true)
+
+    ctx.save()
+    for (const {glyph, indices, masks} of passes) {
+      this._paint_glyph(ctx, glyph, indices, masks, inline_attachments)
+    }
     ctx.restore()
 
     for (const attachment of this._attachments.values()) {
       attachment.finish_paint()
+    }
+  }
+
+  override paint_attachments(ctx: Context2d, level: RenderLevel): void {
+    if (!(this.displayed && this.is_renderable) || level == this.host_level) {
+      return
+    }
+    const target_attachments = this._attachments_at(level)
+    if (target_attachments.length == 0) {
+      return
+    }
+
+    this.update_geometry()
+    this.compute_geometry()
+    this.update_position()
+    this.map_data()
+
+    const passes = this._resolve_paint_passes(target_attachments, false)
+    this.canvas.blit_webgl(ctx)
+
+    for (const attachment of target_attachments) {
+      for (const {glyph, indices, masks} of passes) {
+        const pass = this._prepare_attachment(attachment, glyph, indices, masks)
+        if (pass != null) {
+          pass.paint_before?.(ctx)
+          pass.paint?.(ctx)
+        }
+      }
     }
   }
 

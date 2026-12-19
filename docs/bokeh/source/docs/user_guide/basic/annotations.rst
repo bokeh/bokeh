@@ -91,6 +91,9 @@ later.
     * - ``padding``
       - ``3``
       - Background padding in screen pixels.
+    * - ``level``
+      - ``None``
+      - Optional render level (such as ``"annotation"`` or ``"overlay"``) to paint labels above later renderers while keeping host ownership, visibility, filtering and state behavior.
     * - ``visible``
       - ``True``
       - Show or hide the labels.
