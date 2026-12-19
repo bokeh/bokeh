@@ -1,6 +1,6 @@
 import {GlyphAttachment, GlyphAttachmentView} from "./glyph_attachment"
 import type {PreparedAttachment} from "./glyph_attachment"
-import {MultiLineView} from "../glyphs/multi_line"
+import {GeometryView} from "../glyphs/geometry"
 import type {GlyphView} from "../glyphs/glyph"
 import {path_length, point_on_path} from "../glyphs/marked_path"
 import type {PathNode, PathSegment} from "../glyphs/marked_path"
@@ -152,7 +152,10 @@ export class ContourLabelsView extends GlyphAttachmentView {
 
   override prepare_attachment(glyph: GlyphView, indices: Int32Array): PreparedAttachment | null {
     const {model} = this
-    if (!model.visible || !(glyph instanceof MultiLineView) || !glyph.visuals.line.doit || indices.length == 0) {
+    if (!model.visible || indices.length == 0) {
+      return null
+    }
+    if (!(glyph instanceof GeometryView) || !glyph.visuals.line.doit) {
       return null
     }
 
@@ -286,14 +289,14 @@ export class ContourLabels extends GlyphAttachment {
   static {
     this.prototype.default_view = ContourLabelsView
     this.mixins<ContourLabels.Props>(Text)
-    this.define<ContourLabels.Props>(({Bool, Color, Float, List, NonNegative, Nullable, Or, Percent, Ref, Str}) => ({
+    this.define<ContourLabels.Props>(({Bool, Color, List, NonNegative, Nullable, Number, Or, Percent, Ref, Str}) => ({
       text:                  [ p.NullStringSpec, null ],
       formatter:             [ Ref(TickFormatter), () => PrintfTickFormatter.create({format: "%.3g"}) ],
       positions:             [ Nullable(Or(List(Percent), Str)), null ],
       visible:               [ Bool, true ],
       label_all_paths:       [ Bool, false ],
       inline_gap:            [ Bool, false ],
-      gap_padding:           [ NonNegative(Float), 2 ],
+      gap_padding:           [ NonNegative(Number), 2 ],
       background_fill_color: [ Nullable(Color), null ],
       background_fill_alpha: [ Percent, 1 ],
     }))

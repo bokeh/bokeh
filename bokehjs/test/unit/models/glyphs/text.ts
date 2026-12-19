@@ -1,9 +1,13 @@
 import {expect} from "#framework/assertions"
 import {display, fig} from "#framework/layouts"
 
+import * as sinon from "sinon"
 import {TextView} from "@bokehjs/models/glyphs/text"
+import {LabelSet} from "@bokehjs/models/annotations/label_set"
+import {Title} from "@bokehjs/models/annotations/title"
+import type {Context2d} from "@bokehjs/core/util/canvas"
 import type {GlyphRenderer} from "@bokehjs/models/renderers/glyph_renderer"
-import type {ColumnDataSource} from "@bokehjs/models/sources/column_data_source"
+import {ColumnDataSource} from "@bokehjs/models/sources/column_data_source"
 import type {Text} from "@bokehjs/models/glyphs/text"
 import type {GlyphRendererView} from "@bokehjs/models/renderers/glyph_renderer"
 import type {XYPlotView} from "@bokehjs/models/plots/xy_plot_canvas"
@@ -15,6 +19,14 @@ import {PI} from "@bokehjs/core/util/math"
 const {min, max} = Math
 
 describe("Text glyph", () => {
+  function text_view(renderer_view: GlyphRendererView): TextView {
+    const {glyph} = renderer_view
+    if (!(glyph instanceof TextView)) {
+      throw new Error("expected TextView")
+    }
+    return glyph
+  }
+
   describe("should mirror canvas labels with DOM text nodes", () => {
     async function setup(attrs: {angle?: number} = {}): Promise<{view: XYPlotView, renderer: GlyphRenderer<Text, Text, Text, Text, Text, ColumnDataSource>, renderer_view: GlyphRendererView}> {
       const p = fig([300, 300], {x_range: [0, 10], y_range: [0, 10]})
@@ -25,14 +37,6 @@ describe("Text glyph", () => {
       const {view} = await display(p)
       const renderer_view = view.owner.get_one(renderer)
       return {view, renderer, renderer_view}
-    }
-
-    function text_view(renderer_view: GlyphRendererView): TextView {
-      const {glyph} = renderer_view
-      if (!(glyph instanceof TextView)) {
-        throw new Error("expected TextView")
-      }
-      return glyph
     }
 
     function label_els(renderer_view: GlyphRendererView): HTMLElement[] {
@@ -183,6 +187,149 @@ describe("Text glyph", () => {
       view.model.renderers = view.model.renderers.filter((r) => r != renderer)
       await view.ready
       expect(glyph_view.el.isConnected).to.be.false
+    })
+  })
+
+  describe("transparent text, outlines, and background visibility", () => {
+    it("should paint background and outline for transparent text_color when text_outline_color is set", async () => {
+      for (const text_color of [null, "#00000000", "rgba(0,0,0,0)"]) {
+        const p = fig([200, 200], {x_range: [0, 4], y_range: [0, 4]})
+        const renderer = p.text({
+          x: [2],
+          y: [2],
+          text: ["outlined"],
+          text_color,
+          text_outline_color: "black",
+          text_alpha: 0.5,
+          background_fill_color: "#bbbbbb",
+        })
+        const {view} = await display(p)
+        const glyph_view = text_view(view.owner.get_one(renderer))
+        const ctx = document.createElement("canvas").getContext("2d")! as Context2d
+        const paint_shape = sinon.spy(glyph_view as any, "_paint_shape")
+        const label = glyph_view.labels[0]!
+        const paint_label = sinon.spy(label, "paint")
+        const stroke_text = sinon.spy(ctx, "strokeText")
+        try {
+          glyph_view.paint(ctx, new Int32Array([0]))
+          expect(paint_shape.calledOnce).to.be.true
+          expect(paint_label.calledOnce).to.be.true
+          expect(stroke_text.calledOnce).to.be.true
+        } finally {
+          stroke_text.restore()
+          paint_shape.restore()
+          paint_label.restore()
+        }
+      }
+    })
+
+    it("should paint background independently of text visibility in Text glyph", async () => {
+      const cases = [
+        {text: ["hidden"], text_color: null, text_outline_color: null, expect_stroke: false},
+        {text: ["hidden"], text_color: "#00000000", text_outline_color: null, expect_stroke: false},
+        {text: ["hidden"], text_color: "#ff000000", text_outline_color: null, expect_stroke: true},
+        {text: ["hidden"], text_color: "white", text_outline_color: "black", text_alpha: 0, expect_stroke: false},
+      ]
+      for (const {expect_stroke, ...attrs} of cases) {
+        const p = fig([200, 200], {x_range: [0, 4], y_range: [0, 4]})
+        const renderer = p.text({
+          x: [2],
+          y: [2],
+          background_fill_color: "#bbbbbb",
+          ...attrs,
+        })
+        const {view} = await display(p)
+        const glyph_view = text_view(view.owner.get_one(renderer))
+        const ctx = document.createElement("canvas").getContext("2d")! as Context2d
+        const paint_shape = sinon.spy(glyph_view as any, "_paint_shape")
+        const stroke_text = sinon.spy(ctx, "strokeText")
+        try {
+          glyph_view.paint(ctx, new Int32Array([0]))
+          expect(paint_shape.calledOnce).to.be.true
+          expect(stroke_text.called).to.be.equal(expect_stroke)
+        } finally {
+          stroke_text.restore()
+          paint_shape.restore()
+        }
+      }
+    })
+
+    it("should paint LabelSet backgrounds independently and render transparent outlined text", async () => {
+      for (const [text_color, expect_paint] of [["#00000000", false], ["#ff000000", true]] as const) {
+        const source = ColumnDataSource.create({data: {x: [2], y: [2], text: ["a"]}})
+        const labels = LabelSet.create({
+          x: {field: "x"},
+          y: {field: "y"},
+          text: {field: "text"},
+          source,
+          text_color,
+          text_outline_color: null,
+          background_fill_color: "#bbbbbb",
+        })
+        const p = fig([200, 200], {x_range: [0, 4], y_range: [0, 4]})
+        p.add_layout(labels)
+        const {view} = await display(p)
+        const label_set_view = view.owner.get_one(labels)
+        const ctx = document.createElement("canvas").getContext("2d")! as Context2d
+        const fill = sinon.spy(ctx, "fill")
+        const stroke_text = sinon.spy(ctx, "strokeText")
+        try {
+          ;(label_set_view as any)._paint_text(ctx, 0, "a", 10, 10, 0)
+          expect(fill.calledOnce).to.be.true
+          expect(stroke_text.called).to.be.equal(expect_paint)
+        } finally {
+          stroke_text.restore()
+          fill.restore()
+        }
+      }
+
+      const source = ColumnDataSource.create({data: {x: [2], y: [2], text: ["a"]}})
+      const outlined = LabelSet.create({
+        x: {field: "x"},
+        y: {field: "y"},
+        text: {field: "text"},
+        source,
+        text_color: null,
+        text_outline_color: "black",
+        background_fill_color: "#bbbbbb",
+      })
+      const p = fig([200, 200], {x_range: [0, 4], y_range: [0, 4]})
+      p.add_layout(outlined)
+      const {view} = await display(p)
+      const label_set_view = view.owner.get_one(outlined)
+      const ctx = document.createElement("canvas").getContext("2d")! as Context2d
+      const fill = sinon.spy(ctx, "fill")
+      const stroke_text = sinon.spy(ctx, "strokeText")
+      try {
+        ;(label_set_view as any)._paint_text(ctx, 0, "a", 10, 10, 0)
+        expect(fill.calledOnce).to.be.true
+        expect(stroke_text.calledOnce).to.be.true
+      } finally {
+        stroke_text.restore()
+        fill.restore()
+      }
+    })
+
+    it("should display Title when text_color is null and text_outline_color is set", async () => {
+      const title_with_outline = Title.create({
+        text: "Title",
+        text_color: null,
+        text_outline_color: "black",
+        background_fill_color: "#bbbbbb",
+      })
+      const p1 = fig([200, 200], {title: title_with_outline})
+      const {view: v1} = await display(p1)
+      expect(v1.owner.get_one(title_with_outline).displayed).to.be.true
+
+      const title_no_outline = Title.create({
+        text: "Title",
+        text_color: null,
+        text_outline_color: null,
+        background_fill_color: "#bbbbbb",
+      })
+      const p2 = fig([200, 200], {title: title_no_outline})
+      const {view: v2} = await display(p2)
+      expect(v2.owner.get_one(title_no_outline).displayed).to.be.false
     })
   })
 })

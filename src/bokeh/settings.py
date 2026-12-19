@@ -144,8 +144,6 @@ from typing import (
     cast,
 )
 
-import yaml
-
 from .util.paths import bokehjs_path, server_path
 
 if TYPE_CHECKING:
@@ -889,6 +887,9 @@ class Settings:
         The file should be a YAML format with ``key: value`` lines.
 
         '''
+        # Deferred, because most processes don't use config files.
+        import yaml
+
         try:
             with Path(location).absolute().open() as f:
                 self._config_override = yaml.load(f, Loader=yaml.SafeLoader)
@@ -911,6 +912,9 @@ class Settings:
         for location in locations:
             try:
                 with location.open() as f:
+                    # Deferred, because most processes don't use config files.
+                    import yaml
+
                     return yaml.load(f, Loader=yaml.SafeLoader)
             except Exception:
                 pass

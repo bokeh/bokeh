@@ -44,7 +44,7 @@ export namespace Xkcd {
     }
   `
 
-  const light_dark = LightDark.create({active: true, stylesheets: [switch_style]})
+  const light_dark = LightDark.create({control: "switch", stylesheets: [switch_style]})
 
   const button_style = `
     .bk-btn {
@@ -146,6 +146,7 @@ export namespace Xkcd {
   })
 
   const doc = new Bokeh.Document()
+  doc.config.color_scheme = "light"
   doc.add_root(layout)
 
   const div = document.getElementById("dashboard")!

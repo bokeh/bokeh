@@ -41,6 +41,12 @@ from ..util.token import (
     get_session_id,
     get_token_payload,
 )
+from ._defaults import (
+    DEFAULT_CHECK_UNUSED_MS,
+    DEFAULT_SESSION_TOKEN_EXPIRATION,
+    DEFAULT_STATS_LOG_FREQ_MS,
+    DEFAULT_UNUSED_LIFETIME_MS,
+)
 from .connection import ServerConnection
 from .contexts import ApplicationContext
 
@@ -53,12 +59,6 @@ if TYPE_CHECKING:
     from .transport import WebSocketTransport
 
 log = logging.getLogger(__name__)
-
-DEFAULT_CHECK_UNUSED_MS = 17_000
-DEFAULT_STATS_LOG_FREQ_MS = 15_000
-DEFAULT_UNUSED_LIFETIME_MS = 15_000
-DEFAULT_SESSION_TOKEN_EXPIRATION = 300
-DEFAULT_WEBSOCKET_MAX_MESSAGE_SIZE_BYTES = 20*1024*1024
 
 __all__ = (
     "BokehServerCore",

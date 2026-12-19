@@ -6,6 +6,7 @@ import {Ticker} from "../tickers/ticker"
 import {BasicTicker} from "../tickers/basic_ticker"
 import {TickFormatter} from "../formatters/tick_formatter"
 import {BasicTickFormatter} from "../formatters/basic_tick_formatter"
+import {FactorRange} from "../ranges/factor_range"
 import {LabelOverrides, init_label_overrides, apply_label_overrides} from "./axis"
 import type {BaseTextView} from "../text/base_text"
 import type {ChildView} from "core/build_views"
@@ -19,8 +20,11 @@ const {cos, PI, sin} = Math
 
 export function polar_ticks(axis: PolarAxis, transform: PolarCoordinateTransform): number[] {
   const range = axis.dimension == "radial" ? transform.source.radial_range : transform.source.angular_range
-  const ticks = axis.ticker.get_ticks(range.start, range.end, range, 0).major as number[]
-  return ticks.filter((tick) => range.start <= tick && tick <= range.end &&
+  const ticks = axis.ticker.get_ticks(range.start, range.end, range, 0).major
+  if (range instanceof FactorRange) {
+    return ticks.map((tick) => range.synthetic(tick)).filter((tick) => isFinite(tick))
+  }
+  return (ticks as number[]).filter((tick) => range.start <= tick && tick <= range.end &&
     !(axis.dimension == "angular" && transform.full_circle && tick == range.end))
 }
 
@@ -71,8 +75,11 @@ export class PolarAxisView extends PolarGuideView {
 
   compute_labels(ticks: number[], transform = this.coordinates): GraphicsBox[] {
     const values = transform instanceof PolarCoordinateTransform ? this.label_values(ticks, transform) : ticks
-    const labels = this.model.formatter.format_graphics(values, {loc: 0, ticker: this.model.ticker})
-    apply_label_overrides(values, labels, this._major_label_override_views)
+    const range = transform instanceof PolarCoordinateTransform ? transform.source.angular_range : null
+    const labels_values = this.model.dimension == "angular" && range instanceof FactorRange
+      ? values.map((tick) => range.factor(tick) as string) : values
+    const labels = this.model.formatter.format_graphics(labels_values, {loc: 0, ticker: this.model.ticker})
+    apply_label_overrides(labels_values, labels, this._major_label_override_views)
     return labels
   }
 

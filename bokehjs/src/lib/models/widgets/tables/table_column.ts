@@ -108,10 +108,10 @@ export class TableColumn extends Model {
   static {
     this.prototype.default_view = TableColumnView
 
-    this.define<TableColumn.Props>(({Bool, Float, Nullable, Or, Ref, Str}) => ({
+    this.define<TableColumn.Props>(({Bool, Nullable, Number, Or, Ref, Str}) => ({
       field:        [ Str ],
       title:        [ Nullable(Or(Str, Ref(HTML))), null ],
-      width:        [ Float, 300 ],
+      width:        [ Number, 300 ],
       formatter:    [ Ref(CellFormatter), () => StringFormatter.create() ],
       editor:       [ Ref(CellEditor), () => StringEditor.create() ],
       sortable:     [ Bool, true ],

@@ -128,14 +128,14 @@ export abstract class Plot extends LayoutDOM {
       ["border_",     mixins.Hatch],
     ])
 
-    this.define<Plot.Props>(({Bool, Float, List, Null, Nullable, Opt, Or, Ref, Str, Struct}) => ({
+    this.define<Plot.Props>(({Bool, Float, List, Null, Nullable, Number, Opt, Or, Ref, Str, Struct}) => ({
       toolbar:           [ Ref(Toolbar), () => Toolbar.create() ],
       toolbar_location:  [ Nullable(Location), "right" ],
       toolbar_sticky:    [ Bool, true ],
       toolbar_inner:     [ Bool, false ],
 
-      frame_width:       [ Nullable(Float), null ],
-      frame_height:      [ Nullable(Float), null ],
+      frame_width:       [ Nullable(Number), null ],
+      frame_height:      [ Nullable(Number), null ],
       frame_align:       [ Or(Bool, Struct({left: Opt(Bool), right: Opt(Bool), top: Opt(Bool), bottom: Opt(Bool)})), true ],
 
       // revise this when https://github.com/microsoft/TypeScript/pull/42425 is merged
@@ -152,18 +152,18 @@ export abstract class Plot extends LayoutDOM {
 
       renderers:         [ List(Ref(Renderer)), [] ],
 
-      lod_factor:        [ Float, 10 ],
-      lod_interval:      [ Float, 300 ],
-      lod_threshold:     [ Nullable(Float), 2000 ],
-      lod_timeout:       [ Float, 500 ],
+      lod_factor:        [ Number, 10 ],
+      lod_interval:      [ Number, 300 ],
+      lod_threshold:     [ Nullable(Number), 2000 ],
+      lod_timeout:       [ Number, 500 ],
 
       output_backend:    [ OutputBackend, "canvas" ],
 
-      min_border:        [ Nullable(Float), 5 ],
-      min_border_top:    [ Nullable(Float), null ],
-      min_border_left:   [ Nullable(Float), null ],
-      min_border_bottom: [ Nullable(Float), null ],
-      min_border_right:  [ Nullable(Float), null ],
+      min_border:        [ Nullable(Number), 5 ],
+      min_border_top:    [ Nullable(Number), null ],
+      min_border_left:   [ Nullable(Number), null ],
+      min_border_bottom: [ Nullable(Number), null ],
+      min_border_right:  [ Nullable(Number), null ],
 
       inner_width:       [ Float, p.unset, {readonly: true} ],
       inner_height:      [ Float, p.unset, {readonly: true} ],

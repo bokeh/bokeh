@@ -47,8 +47,8 @@ from ..core.property.nullable import Nullable
 from ..core.property.numeric import Positive
 from ..core.property.primitive import (
     Bool,
-    Float,
     Int,
+    Number,
     String,
 )
 from ..core.property.text_like import TextLike
@@ -286,7 +286,7 @@ class SITickFormatter(TickFormatter):
     The formatter applied after scaling tick values by the selected prefix.
     """)
 
-    input_scale = Positive(Float, default=1.0, help="""
+    input_scale = Positive(Number, default=1.0, help="""
     A positive multiplier converting input values to the base unit before
     prefix selection and formatting. For example, use ``1e6`` for data stored
     in MHz with ``unit="Hz"``, or ``1e-3`` for milliseconds with ``unit="s"``.

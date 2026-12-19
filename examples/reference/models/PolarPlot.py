@@ -14,9 +14,9 @@ from bokeh.models import (
     GlyphRenderer,
     PolarGrid,
     PolarPlot,
+    PolarScatter,
     RadialAxis,
     Range1d,
-    Scatter,
 )
 
 source = ColumnDataSource(data=dict(radius=[2, 4, 6, 8], theta=[0, 90, 180, 270]))
@@ -34,7 +34,7 @@ plot = PolarPlot(
         angular_axis,
         GlyphRenderer(
             data_source=source,
-            glyph=Scatter(x="radius", y="theta", size=15, fill_color="navy"),
+            glyph=PolarScatter(radius="radius", theta="theta", size=15, fill_color="navy"),
         ),
     ],
 )

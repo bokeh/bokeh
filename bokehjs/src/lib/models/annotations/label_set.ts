@@ -82,7 +82,7 @@ export class LabelSetView extends DataAnnotationView {
       this.visuals.border_line.apply(ctx, i)
     }
 
-    if (this.visuals.text.doit) {
+    if (this.visuals.text.v_doit(i)) {
       graphics.paint(ctx)
     }
   }

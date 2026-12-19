@@ -45,6 +45,7 @@ from ..core.property.primitive import (
     Float,
     Int,
     Null,
+    Number,
     String,
 )
 from ..core.property.text_like import TextLike
@@ -150,7 +151,7 @@ class Axis(GuideRenderer):
         p = figure()
         p.xaxis.ticker = FixedTicker(ticks=[10, 20, 37.4])
 
-    """).accepts(Seq(Float), lambda ticks: FixedTicker(ticks=ticks))
+    """).accepts(Seq(Number), lambda ticks: FixedTicker(ticks=ticks))
 
     formatter = Instance(TickFormatter, help="""
     A ``TickFormatter`` to use for formatting the visual appearance
@@ -170,7 +171,7 @@ class Axis(GuideRenderer):
     The reference point for the distance of the ``axis_label_standoff``.
     """)
 
-    axis_label_orientation = Either(Enum(LabelOrientation), Float)(default="parallel", help="""
+    axis_label_orientation = Either(Enum(LabelOrientation), Number)(default="parallel", help="""
     What direction the axis label text should be oriented. If a number
     is supplied, the angle of the text is measured from horizontal.
     """)
@@ -239,7 +240,7 @@ class Axis(GuideRenderer):
     offset from the associated ticks.
     """)
 
-    major_label_orientation = Either(Enum(LabelOrientation), Float)(default="horizontal", help="""
+    major_label_orientation = Either(Enum(LabelOrientation), Number)(default="horizontal", help="""
     What direction the major label text should be oriented. If a number
     is supplied, the angle of the text is measured from horizontal.
     """)
@@ -491,7 +492,7 @@ class CategoricalAxis(Axis):
     property has no effect.
     """)
 
-    group_label_orientation = Either(Enum(LabelOrientation), Float, default="parallel", help="""
+    group_label_orientation = Either(Enum(LabelOrientation), Number, default="parallel", help="""
     What direction the group label text should be oriented.
 
     If a number is supplied, the angle of the text is measured from horizontal.
@@ -513,7 +514,7 @@ class CategoricalAxis(Axis):
     then this property has no effect.
     """)
 
-    subgroup_label_orientation = Either(Enum(LabelOrientation), Float, default="parallel", help="""
+    subgroup_label_orientation = Either(Enum(LabelOrientation), Number, default="parallel", help="""
     What direction the subgroup label text should be oriented.
 
     If a number is supplied, the angle of the text is measured from horizontal.
