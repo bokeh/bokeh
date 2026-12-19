@@ -96,6 +96,22 @@ describe("ui/number module", () => {
       }
     })
 
+    it("which doesn't step with buttons that can't", async () => {
+      const {buttons, log, dispose} = await mount({value: 1, step: 1, can_increment: false})
+      try {
+        const [up, down] = buttons
+        expect(buttons.map((button) => button.getAttribute("aria-disabled"))).to.be.equal(["true", null])
+        for (const button of [up, down]) {
+          button.dispatchEvent(new MouseEvent("mousedown", {bubbles: true}))
+          button.dispatchEvent(new MouseEvent("mouseup", {bubbles: true}))
+          await paint()
+        }
+        expect(log.changes).to.be.equal([0])
+      } finally {
+        dispose()
+      }
+    })
+
     it("which starts stepping at bounds when there's no value", async () => {
       const {input, log, update, dispose} = await mount({value: null, step: 1, low: 3})
       try {
