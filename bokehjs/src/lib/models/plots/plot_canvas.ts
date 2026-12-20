@@ -1002,6 +1002,7 @@ export class PlotView extends LayoutDOMView implements Paintable {
     this.connect(this.model.toolbar.properties.tools.change, async () => {
       await this.build_tool_views()
       await this._update_renderers()
+      this.invalidate_layout()
     })
 
     const {frame_width, frame_height, frame_align} = this.model.properties
