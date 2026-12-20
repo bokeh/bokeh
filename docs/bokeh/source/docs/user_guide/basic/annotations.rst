@@ -255,6 +255,15 @@ the plot using the |add layout| method.
 .. bokeh-plot:: __REPO__/examples/basic/annotations/colorbar_log.py
     :source-position: above
 
+Use ``title_location`` to place a title relative to the bar. Its orientation
+follows that location unless you set ``title_orientation``. Use
+``title_text_halign`` and ``title_text_valign`` to align the text. Set
+``padding`` to a number for uniform spacing, or specify each side by name.
+A four-tuple gives the left, right, top and bottom padding, in that order.
+
+.. bokeh-plot:: __REPO__/examples/basic/annotations/colorbar_titles.py
+    :source-position: above
+
 .. _ug_basic_annotations_size_bars:
 
 Size bars
