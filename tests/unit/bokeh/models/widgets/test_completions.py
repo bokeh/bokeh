@@ -45,3 +45,14 @@ class Test_DataSourceCompletions:
             provider.source
         with pytest.raises(UnsetValueError):
             provider.column
+
+class Test_URLCompletions:
+    def test_url(self) -> None:
+        provider = mwc.URLCompletions(url="/complete?source=cities")
+        assert provider.url == "/complete?source=cities"
+        assert provider.filtered is None
+
+    def test_requires_url(self) -> None:
+        provider = mwc.URLCompletions()
+        with pytest.raises(UnsetValueError):
+            provider.url

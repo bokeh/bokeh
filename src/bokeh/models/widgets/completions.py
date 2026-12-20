@@ -39,6 +39,7 @@ from ..sources import ColumnarDataSource
 __all__ = (
     'CompletionsProvider',
     'DataSourceCompletions',
+    'URLCompletions',
 )
 
 #-----------------------------------------------------------------------------
@@ -79,6 +80,20 @@ class DataSourceCompletions(CompletionsProvider):
 
     column = Required(String, help="""
     The name of the column providing completions.
+    """)
+
+class URLCompletions(CompletionsProvider):
+    ''' Fetch completions from an HTTP endpoint.
+
+    The endpoint receives the typed text as ``term`` and the current search
+    options as query parameters. It returns a JSON array of completion strings,
+    already filtered and ordered for those options. Relative URLs are resolved
+    against the page containing the widget.
+
+    '''
+
+    url = Required(String, help="""
+    URL of the endpoint providing completions.
     """)
 
 #-----------------------------------------------------------------------------
