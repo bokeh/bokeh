@@ -504,6 +504,13 @@ class TestColumnDataSource:
         with pytest.raises(ValueError, match=r"Invalid patch index: {}"):
             ds.patch(dict(foo=[[{}, 5]]))
 
+    def test_patch_nested_replacement_length_is_checked_before_mutation(self) -> None:
+        ds = ColumnDataSource(data=dict(a=[1], b=[np.zeros((2, 3))]))
+        with pytest.raises(ValueError, match="expects 4 values, got 2"):
+            ds.patch(dict(a=[(0, 9)], b=[([0, slice(None), slice(None, None, 2)], [1, 2])]))
+        assert ds.data["a"] == [1]
+        assert not ds.data["b"][0].any()
+
     def test_patch_good_numpy_integer_multi_index(self) -> None:
         ds = ColumnDataSource(data=dict(a=[np.zeros((2, 2)), np.zeros((2, 2))]))
         ds.patch(dict(a=[([np.int64(1), 0, slice(None)], [5, 6])]))
