@@ -10,6 +10,7 @@ from typing import (
     Any,
     Literal,
     Sequence,
+    TypedDict,
     Unpack,
 )
 
@@ -19,13 +20,48 @@ from ..._types import (
     NonNegative,
     Positive,
 )
-from ...core.enums import AutoType as Auto, LightDarkControlType as LightDarkControl
+from ...core.enums import (
+    AutoType as Auto,
+    LightDarkControlType as LightDarkControl,
+    SearchButtonType as SearchButton,
+    SearchStrategyType as SearchStrategy,
+)
+from ...core.has_props import HasProps
 from ...core.property_aliases import IconLikeType as IconLike
 from ...events import ModelEvent
+from ..callbacks import CustomJS
 from ..dom import HTML
 from ..formatters import TickFormatter
 from ..ui import Tooltip
+from .completions import CompletionsProvider
 from .widget import Widget, _WidgetInit
+
+class _CompletionsCommonInit(TypedDict, total=False):
+    completions: list[str] | CompletionsProvider | CustomJS
+    max_completions: Positive[int] | None
+    min_characters: NonNegative[int]
+    case_sensitive: bool
+    ignore_diacritics: bool
+    search_strategy: SearchStrategy
+    dropdown_button: bool
+    search_buttons: list[SearchButton] | bool
+
+class CompletionsCommon(HasProps):
+    @abstractmethod
+    def __init__(self, **kwargs: Unpack[_CompletionsCommonInit]) -> None: ...
+
+    completions: list[str] | CompletionsProvider | CustomJS = ...
+    max_completions: Positive[int] | None = ...
+    min_characters: NonNegative[int] = ...
+    case_sensitive: bool = ...
+    ignore_diacritics: bool = ...
+    search_strategy: SearchStrategy = ...
+    dropdown_button: bool = ...
+
+    @property
+    def search_buttons(self) -> list[SearchButton]: ...
+    @search_buttons.setter
+    def search_buttons(self, search_buttons: list[SearchButton] | bool) -> None: ...
 
 class ClearInput(ModelEvent):
     def __init__(self, model: InputWidget) -> None: ...
@@ -191,23 +227,13 @@ class _PasswordInputInit(_TextInputInit, total=False):
 class PasswordInput(TextInput):
     def __init__(self, **kwargs: Unpack[_PasswordInputInit]) -> None: ...
 
-class _AutocompleteInputInit(_TextInputInit, total=False):
-    completions: list[str]
-    max_completions: Positive[int] | None
-    min_characters: NonNegative[int]
-    case_sensitive: bool
+class _AutocompleteInputInit(_TextInputInit, _CompletionsCommonInit, total=False):
     restrict: bool
-    search_strategy: Literal["starts_with", "includes"]
 
-class AutocompleteInput(TextInput):
+class AutocompleteInput(TextInput, CompletionsCommon):
     def __init__(self, **kwargs: Unpack[_AutocompleteInputInit]) -> None: ...
 
-    completions: list[str] = ...
-    max_completions: Positive[int] | None = ...
-    min_characters: NonNegative[int] = ...
-    case_sensitive: bool = ...
     restrict: bool = ...
-    search_strategy: Literal["starts_with", "includes"] = ...
 
 type Options = list[str | tuple[Any, str]]
 type OptionsGroups = dict[str, Options]

@@ -23,6 +23,7 @@ from typing import Any
 
 from . import (
     buttons,
+    completions,
     groups,
     indicators,
     inputs,
@@ -34,6 +35,7 @@ from . import (
     widget,
 )
 from .buttons import *
+from .completions import *
 from .groups import *
 from .indicators import *
 from .inputs import *
@@ -54,6 +56,7 @@ def _all(module: Any) -> tuple[str, ...]:
 
 __all__ = (
     *_all(buttons),
+    *_all(completions),
     *_all(groups),
     *_all(indicators),
     *_all(inputs),

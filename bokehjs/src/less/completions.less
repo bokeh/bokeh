@@ -1,0 +1,110 @@
+@import "./_mixins.less";
+
+// The toggle, the search buttons and the list of completions of a combobox
+// (see `Combobox`).
+
+// Icons of the toggle and of buttons switching search options (see `InputButton`).
+.bk-input-button {
+  &.bk-completions-toggle .bk-icon {
+    .mask-image(var(--bokeh-icon-chevron-down));
+  }
+
+  &.bk-case-sensitive .bk-icon {
+    .mask-image(var(--bokeh-icon-letter-case));
+  }
+
+  &.bk-ignore-diacritics .bk-icon {
+    .mask-image(var(--bokeh-icon-letter-diacritics));
+  }
+
+  &[data-strategy="includes"] .bk-icon {
+    .mask-image(var(--bokeh-icon-brackets-contain));
+  }
+  &[data-strategy="starts_with"] .bk-icon {
+    .mask-image(var(--bokeh-icon-brackets-contain-start));
+  }
+  &[data-strategy="ends_with"] .bk-icon {
+    .mask-image(var(--bokeh-icon-brackets-contain-end));
+  }
+  &[data-strategy="regex"] .bk-icon {
+    .mask-image(var(--bokeh-icon-text-regex-plus));
+  }
+  &[data-strategy="fuzzy"] .bk-icon {
+    .mask-image(var(--bokeh-icon-brackets-contain-tilde));
+  }
+}
+
+.bk-completions-menu {
+  box-sizing: border-box;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+// The part of a completion matching the typed text.
+.bk-completion-match {
+  background-color: transparent;
+  color: inherit;
+  font-weight: bold;
+}
+
+// An indeterminate progress line along the bottom of the input box, shown while
+// completions are being searched for. It fades in and out, so that it doesn't
+// flash, e.g. when a provider replies just after it was shown.
+.bk-searching-bar {
+  --searching-bar-size: 30%;
+
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s;
+
+  &::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: var(--searching-bar-size);
+    background-color: var(--input-focus-border-color);
+    // Also while fading out, so that it doesn't jump.
+    animation: bk-searching-bar 1.2s ease-in-out infinite;
+  }
+
+  &.bk-active {
+    opacity: 1;
+  }
+}
+
+@keyframes bk-searching-bar {
+  from {
+    left: calc(-1 * var(--searching-bar-size));
+  }
+  to {
+    left: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bk-searching-bar::before {
+    left: 0;
+    width: 100%;
+    animation: none;
+  }
+}
+
+// Announces the state of the list to assistive technologies, e.g. searching.
+.bk-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

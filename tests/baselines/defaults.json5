@@ -8053,6 +8053,21 @@
     label: "Toggle",
     active: false,
   },
+  CompletionsProvider: {
+    __extends__: "Model",
+    filtered: null,
+  },
+  DataSourceCompletions: {
+    __extends__: "CompletionsProvider",
+    source: {
+      type: "symbol",
+      name: "unset",
+    },
+    column: {
+      type: "symbol",
+      name: "unset",
+    },
+  },
   AbstractGroup: {
     __extends__: "Widget",
     labels: [],
@@ -8100,13 +8115,11 @@
     description: null,
   },
   AutocompleteInput: {
-    __extends__: "TextInput",
-    completions: [],
-    max_completions: null,
-    min_characters: 2,
-    case_sensitive: true,
+    __extends__: [
+      "TextInput",
+      "CompletionsCommon",
+    ],
     restrict: true,
-    search_strategy: "starts_with",
   },
   Checkbox: {
     __extends__: "ToggleInput",
@@ -8114,6 +8127,19 @@
   ColorPicker: {
     __extends__: "InputWidget",
     color: "#000000",
+  },
+  CompletionsCommon: {
+    completions: [],
+    max_completions: null,
+    min_characters: 2,
+    case_sensitive: false,
+    ignore_diacritics: true,
+    search_strategy: "includes",
+    dropdown_button: false,
+    search_buttons: [
+      "case_sensitive",
+      "search_strategy",
+    ],
   },
   FileInput: {
     __extends__: "InputWidget",
@@ -8541,8 +8567,13 @@
     options: [],
   },
   StringEditor: {
-    __extends__: "CellEditor",
-    completions: [],
+    __extends__: [
+      "CellEditor",
+      "CompletionsCommon",
+    ],
+    min_characters: 0,
+    dropdown_button: true,
+    search_buttons: [],
   },
   StringFormatter: {
     __extends__: "CellFormatter",

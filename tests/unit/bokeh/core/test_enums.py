@@ -91,6 +91,8 @@ ALL = (
     'RoundingFunction',
     'SIPrefix',
     'ScrollbarPolicy',
+    'SearchButton',
+    'SearchStrategy',
     'SelectionMode',
     'SizingMode',
     'SizingPolicy',
@@ -357,6 +359,12 @@ class Test_bce:
 
     def test_RegionSelectionMode(self) -> None:
         assert tuple(bce.RegionSelectionMode) == ("replace", "append", "intersect", "subtract", "xor")
+
+    def test_SearchButton(self) -> None:
+        assert tuple(bce.SearchButton) == ("case_sensitive", "ignore_diacritics", "search_strategy")
+
+    def test_SearchStrategy(self) -> None:
+        assert tuple(bce.SearchStrategy) == ("includes", "starts_with", "ends_with", "regex", "fuzzy")
 
     def test_SelectionMode(self) -> None:
         assert tuple(bce.SelectionMode) == ("replace", "append", "intersect", "subtract", "xor", "toggle")
