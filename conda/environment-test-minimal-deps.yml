@@ -61,7 +61,7 @@ dependencies:
     - requests-unixsocket >= 0.3.0
     - sphinx ==9.*
     - sphinx-copybutton
-    - sphinx-design
+    - sphinx-design ==0.7.*  # 0.8 deprecates the 3.x card separators
     - sphinx-favicon
     - sphinxext-opengraph >= 0.11.0
     # tests
