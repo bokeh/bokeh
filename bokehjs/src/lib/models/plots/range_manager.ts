@@ -13,6 +13,7 @@ import type {Scale} from "../scales"
 
 const {abs, log, max, min} = Math
 
+// BokehJS-only control for #16067 with identical Python sources on both branches.
 export type RangeState = Map<Range, Interval>
 
 export type RangeInfo = {
