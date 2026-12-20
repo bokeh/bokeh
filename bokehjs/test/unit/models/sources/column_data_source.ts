@@ -286,6 +286,18 @@ describe("column_data_source module", () => {
     ]))
   })
 
+  it("discovers nested references after streaming and patching", () => {
+    const source = ColumnDataSource.create({data: {values: [[1, 2]]}})
+    const model = Selection.create()
+    expect(source.references().has(model)).to.be.false
+
+    source.stream({values: [[3, model]]})
+    expect(source.references().has(model)).to.be.true
+
+    source.patch({values: [[1, [3, 4]]]})
+    expect(source.references().has(model)).to.be.false
+  })
+
   describe("selection pruning", () => {
     it("should prune out-of-bounds indices when data is replaced", () => {
       const selected = Selection.create({

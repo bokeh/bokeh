@@ -814,6 +814,14 @@ export abstract class HasProps extends Signalable() implements Equatable, Printa
           }
         }
       }
+    } else if (isArray(value)) {
+      // Sharing this loop with Map and Set slows down array traversal in V8.
+      // Skip recursive calls for scalars, but check every element of mixed arrays.
+      for (const elem of value) {
+        if (isObject(elem)) {
+          HasProps._value_record_references(elem, refs, {recursive})
+        }
+      }
     } else if (isIterable(value)) {
       for (const elem of value) {
         HasProps._value_record_references(elem, refs, {recursive})
