@@ -1,15 +1,32 @@
 import {defer} from "./defer"
 
 export namespace DebouncedResizeObserver {
+  /**
+   * Configuration options for `DebouncedResizeObserver`.
+   */
   export type Options = {
+    /**
+     * Called once when a deferred batch is queued, receiving a promise that
+     * settles when the callback completes, throws, or is cancelled.
+     */
     on_schedule?: (pending: Promise<void>) => void
   }
 }
 
 /**
- * A `ResizeObserver` wrapper that defers and coalesces notifications to a
- * subsequent task, preventing `"ResizeObserver loop completed with
- * undelivered notifications"` errors when callbacks trigger layout changes.
+ * A `ResizeObserver` wrapper that defers and coalesces notifications onto a
+ * subsequent macrotask via `defer()`.
+ *
+ * Use this instead of native `ResizeObserver` when the callback mutates DOM
+ * layout or positioning on the observed element or its ancestors (for example
+ * floating panes or tooltips), where synchronous updates during observation
+ * can trigger `"ResizeObserver loop completed with undelivered notifications"`
+ * errors.
+ *
+ * Because `defer()` executes after the current frame paints, observers whose
+ * callbacks update layout or canvas state synchronously before paint without
+ * resizing observed DOM elements (such as `UIElementView` and `LegendView`)
+ * should use native `ResizeObserver` directly to avoid one-frame resize lag.
  */
 export class DebouncedResizeObserver implements ResizeObserver {
   private readonly _observer: ResizeObserver

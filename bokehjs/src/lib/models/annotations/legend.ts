@@ -77,6 +77,8 @@ export class LegendView extends AnnotationView {
 
   override initialize(): void {
     super.initialize()
+    // Keep native ResizeObserver: request_layout() only marks the plot dirty
+    // for repaint without mutating DOM geometry synchronously.
     this._resize_observer = new ResizeObserver((_entries) => this.request_layout())
     this._resize_observer.observe(this.el, {box: "border-box"})
   }

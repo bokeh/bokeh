@@ -132,6 +132,8 @@ export abstract class UIElementView extends StyledElementView {
   override initialize(): void {
     super.initialize()
 
+    // Keep native ResizeObserver so layout and canvas updates run before paint
+    // instead of lagging one frame behind via DebouncedResizeObserver.
     this._resize_observer = new ResizeObserver((_entries) => this.after_resize())
     this._resize_observer.observe(this.el, {box: "border-box"})
   }

@@ -195,7 +195,7 @@ export function DropPane(props: DropPaneProps): VNode {
 
     position()
 
-    // reposition when pane's contents or the viewport change
+    // Defer repositioning via DebouncedResizeObserver since position() mutates DOM styles.
     const observer = new DebouncedResizeObserver(() => position())
     observer.observe(el)
     const controller = new AbortController()

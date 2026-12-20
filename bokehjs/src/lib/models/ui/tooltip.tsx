@@ -109,6 +109,7 @@ export class TooltipView extends UIElementView {
   override connect_signals(): void {
     super.connect_signals()
 
+    // Defer repositioning via DebouncedResizeObserver since _reposition() updates DOM placement/classes.
     this._observer = new DebouncedResizeObserver(() => {
       this._reposition()
     })
