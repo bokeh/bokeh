@@ -1625,12 +1625,14 @@ def varying_alpha_palette(color: str, n: int | None = None, start_alpha: int = 0
     # Take a copy of RGB color as do not want to alter named colors
     rgba = NamedColor.from_string(color).copy()
 
+    eff_start_alpha = start_alpha
+    eff_end_alpha = end_alpha
     if rgba.a < 1.0:
-        start_alpha = round(start_alpha*rgba.a)
-        end_alpha = round(end_alpha*rgba.a)
+        eff_start_alpha = round(start_alpha*rgba.a)
+        eff_end_alpha = round(end_alpha*rgba.a)
 
     if n is None:
-        nn = int(abs(end_alpha - start_alpha)) + 1
+        nn = int(abs(eff_end_alpha - eff_start_alpha)) + 1
     else:
         nn = n
 
@@ -1641,8 +1643,8 @@ def varying_alpha_palette(color: str, n: int | None = None, start_alpha: int = 0
         )
 
     # Convert alpha to range 0 to 1.
-    norm_start_alpha = start_alpha / 255.0
-    norm_end_alpha = end_alpha / 255.0
+    norm_start_alpha = eff_start_alpha / 255.0
+    norm_end_alpha = eff_end_alpha / 255.0
 
     def set_alpha(rgba: RGB, i: int) -> RGB:
         rgba.a = norm_start_alpha + (norm_end_alpha - norm_start_alpha)*i / (nn-1.0)

@@ -156,6 +156,11 @@ def test_varying_alpha_palette_length() -> None:
             r"^start_alpha 128 and end_alpha 128 would generate a palette of length 1, "
             r"but a palette must have at least 2 colors$",
         ),
+        (
+            dict(color="#12345601", start_alpha=0, end_alpha=127),
+            r"^start_alpha 0 and end_alpha 127 would generate a palette of length 1, "
+            r"but a palette must have at least 2 colors$",
+        ),
         (dict(color="bluey"), r"^Color 'bluey' must be either a named color or an RGB\(A\) hex string$"),
         (dict(color="#8f"), r"^Color '#8f' must be either a named color or an RGB\(A\) hex string$"),
         (dict(color="red", start_alpha=-1), r"^start_alpha -1 must be in the range 0 to 255$"),
