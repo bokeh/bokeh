@@ -26,11 +26,11 @@ export class AdaptiveTicker extends ContinuousTicker {
   declare properties: AdaptiveTicker.Props
 
   static {
-    this.define<AdaptiveTicker.Props>(({List, Nullable, Number}) => ({
-      base:         [ Number, 10.0 ],
-      mantissas:    [ List(Number), [1, 2, 5] ],
-      min_interval: [ Number, 0.0 ],
-      max_interval: [ Nullable(Number), null ],
+    this.define<AdaptiveTicker.Props>(({List, Nullable, Num}) => ({
+      base:         [ Num, 10.0 ],
+      mantissas:    [ List(Num), [1, 2, 5] ],
+      min_interval: [ Num, 0.0 ],
+      max_interval: [ Nullable(Num), null ],
     }))
   }
 

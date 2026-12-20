@@ -41,8 +41,8 @@ export abstract class Dimensional extends Model {
   abstract get_basis(): Dict<[number, string, string?]>
 
   static {
-    this.define<Dimensional.Props>(({List, Nullable, Number, Str}) => ({
-      ticks: [ List(Number) ],
+    this.define<Dimensional.Props>(({List, Nullable, Num, Str}) => ({
+      ticks: [ List(Num) ],
       include: [ Nullable(List(Str)), null ],
       exclude: [ List(Str), [] ],
     }))
@@ -111,8 +111,8 @@ export abstract class CustomDimensional extends Dimensional {
   declare properties: CustomDimensional.Props
 
   static {
-    this.define<CustomDimensional.Props>(({Dict, Number, Or, Str, Tuple}) => ({
-      basis: [ Dict(Or(Tuple(Number, Str), Tuple(Number, Str, Str))) ],
+    this.define<CustomDimensional.Props>(({Dict, Num, Or, Str, Tuple}) => ({
+      basis: [ Dict(Or(Tuple(Num, Str), Tuple(Num, Str, Str))) ],
     }))
   }
 

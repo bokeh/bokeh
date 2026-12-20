@@ -368,8 +368,9 @@ API changes
   ``add_arrowheads()``, ``add_labels()`` and ``add_axis_labels()`` on the glyph
   renderer. Use ``ContourRenderer.add_labels()`` for automatic contour labels
   and inline gaps.
-* Added ``Number`` properties in Python and BokehJS for finite real values.
-  Existing model settings that require finite values now use ``Number``.
+* Added the Python property ``Num`` and the corresponding BokehJS kind
+  for finite real values.
+  Existing model settings that require finite values now use ``Num``.
   ``Float`` continues to accept ``NaN`` and infinities for data specs,
   coordinate and range sentinels, and unbounded limits
   (:bokeh-issue:`16018`).

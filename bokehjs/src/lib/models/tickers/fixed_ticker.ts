@@ -18,9 +18,9 @@ export class FixedTicker extends ContinuousTicker {
   declare properties: FixedTicker.Props
 
   static {
-    this.define<FixedTicker.Props>(({Arrayable, Number}) => ({
-      ticks: [ Arrayable(Number), [] ],
-      minor_ticks: [ Arrayable(Number), [] ],
+    this.define<FixedTicker.Props>(({Arrayable, Num}) => ({
+      ticks: [ Arrayable(Num), [] ],
+      minor_ticks: [ Arrayable(Num), [] ],
     }))
   }
 

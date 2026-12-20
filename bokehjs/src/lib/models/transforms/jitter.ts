@@ -32,9 +32,9 @@ export class Jitter extends RangeTransform {
   protected _previous_offsets: Float64Array | null = null
 
   static {
-    this.define<Jitter.Props>(({Number}) => ({
-      mean:         [ Number, 0 ],
-      width:        [ Number, 1 ],
+    this.define<Jitter.Props>(({Num}) => ({
+      mean:         [ Num, 0 ],
+      width:        [ Num, 1 ],
       distribution: [ Distribution, "uniform" ],
     }))
 

@@ -44,7 +44,7 @@ __all__ = (
     'Float',
     'Int',
     'Null',
-    'Number',
+    'Num',
     'String',
 )
 
@@ -183,7 +183,7 @@ class Float(PrimitiveProperty[float]):
     def __init__(self, default: Init[float] = 0.0, *, help: str | None = None) -> None:
         super().__init__(default=default, help=help)
 
-class Number(Float):
+class Num(Float):
     """ Accept finite real numbers, excluding ``NaN``, infinities, and ``NaT`` durations. """
 
     def validate(self, value: Any, detail: bool = True) -> None:

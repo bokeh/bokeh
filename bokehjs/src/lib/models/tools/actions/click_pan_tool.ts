@@ -4,7 +4,7 @@ import type {XYPlotView} from "../../plots/xy_plot_canvas"
 import {PlotActionTool, PlotActionToolView} from "./plot_action_tool"
 import {update_ranges} from "../gestures/pan_tool"
 import type {IconLike} from "../../common/kinds"
-import {Number} from "core/kinds"
+import {Num} from "core/kinds"
 import {PanDirection} from "core/enums"
 import type * as p from "core/properties"
 import * as icons from "styles/icons.css"
@@ -68,7 +68,7 @@ export class ClickPanTool extends PlotActionTool {
 
     this.define<ClickPanTool.Props>({
       direction: [ PanDirection ],
-      factor: [ Number, 0.1 ],
+      factor: [ Num, 0.1 ],
     })
 
   }

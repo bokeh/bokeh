@@ -135,12 +135,12 @@ export class HTMLTitle extends TextAnnotation {
       ["background_", mixins.Hatch],
     ])
 
-    this.define<HTMLTitle.Props>(({Number, Str}) => ({
+    this.define<HTMLTitle.Props>(({Num, Str}) => ({
       text:             [ Str, "" ],
       vertical_align:   [ VerticalAlign, "bottom" ],
       align:            [ TextAlign, "left" ],
-      offset:           [ Number, 0 ],
-      standoff:         [ Number, 10 ],
+      offset:           [ Num, 0 ],
+      standoff:         [ Num, 10 ],
     }))
 
     this.prototype._props.text_align.options.internal = true

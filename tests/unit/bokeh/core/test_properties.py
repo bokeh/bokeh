@@ -30,7 +30,7 @@ from bokeh.core.properties import (
     List,
     NotSerialized,
     Nullable,
-    Number,
+    Num,
     NumberSpec,
     Override,
     Readonly,
@@ -116,7 +116,7 @@ ALL = (
     'NullDistanceSpec',
     'NullStringSpec',
     'Nullable',
-    'Number',
+    'Num',
     'NumberSpec',
     'Object',
     'Override',
@@ -164,10 +164,10 @@ ALL = (
 
 
 class TestBasic:
-    def test_number_rejects_nonfinite_values(self) -> None:
+    def test_num_rejects_nonfinite_values(self) -> None:
         class Foo(HasProps):
-            value = Number()
-            values = List(Number)
+            value = Num()
+            values = List(Num)
 
         foo = Foo(value=1.25, values=[0, -2.0])
         assert foo.value == 1.25
@@ -181,7 +181,7 @@ class TestBasic:
                 foo.values = [invalid]
 
         class BadDefault(HasProps):
-            value = Number(default=nan)
+            value = Num(default=nan)
 
         with pytest.raises(ValueError):
             BadDefault().value
