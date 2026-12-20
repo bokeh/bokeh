@@ -60,11 +60,6 @@ class InternalPlotView extends XYPlotView {
   }
 
   override _after_resize(): void {}
-
-  override reposition(displayed?: boolean): void {
-    super.reposition(displayed)
-    this.update_bbox()
-  }
 }
 
 namespace InternalPlot {

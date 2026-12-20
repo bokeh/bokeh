@@ -69,9 +69,13 @@ describe("core/util/resize_observer module", () => {
 
     let calls = 0
     let scheduled = 0
+    const received_targets: Element[] = []
     const pending: Promise<void>[] = []
-    const observer = new DebouncedResizeObserver(() => {
+    const observer = new DebouncedResizeObserver((entries) => {
       calls += 1
+      for (const entry of entries) {
+        received_targets.push(entry.target)
+      }
     }, {
       on_schedule(promise) {
         scheduled += 1
@@ -84,11 +88,13 @@ describe("core/util/resize_observer module", () => {
       await observed(el0)
       observer.observe(el1)
       // Second observe triggers an initial observation before/independently; verify
-      // no extra pending task is registered while one is already queued.
+      // no extra pending task is registered while one is already queued and both
+      // targets are preserved across coalesced notifications.
       await observed(el1)
       await Promise.all(pending)
       expect(scheduled).to.be.equal(calls)
       expect(calls).to.be.within(1, 2)
+      expect(received_targets).to.be.equal([el0, el1])
     } finally {
       observer.disconnect()
       el0.remove()

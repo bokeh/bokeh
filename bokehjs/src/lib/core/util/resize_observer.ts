@@ -17,7 +17,7 @@ export class DebouncedResizeObserver implements ResizeObserver {
   private readonly _on_schedule?: (pending: Promise<void>) => void
 
   private _scheduled: object | null = null
-  private _entries: ResizeObserverEntry[] = []
+  private readonly _entries: Map<Element, ResizeObserverEntry> = new Map()
   private _pending: {
     promise: Promise<void>
     resolve: () => void
@@ -40,6 +40,7 @@ export class DebouncedResizeObserver implements ResizeObserver {
 
   unobserve(target: Element): void {
     this._observer.unobserve(target)
+    this._entries.delete(target)
   }
 
   disconnect(): void {
@@ -49,7 +50,7 @@ export class DebouncedResizeObserver implements ResizeObserver {
 
   private _cancel(): void {
     this._scheduled = null
-    this._entries = []
+    this._entries.clear()
     const pending = this._pending
     if (pending != null) {
       this._pending = null
@@ -58,7 +59,9 @@ export class DebouncedResizeObserver implements ResizeObserver {
   }
 
   private _schedule(entries: ResizeObserverEntry[]): void {
-    this._entries = entries
+    for (const entry of entries) {
+      this._entries.set(entry.target, entry)
+    }
     if (this._pending == null && this._on_schedule != null) {
       let resolve!: () => void
       let reject!: (error: unknown) => void
@@ -77,8 +80,8 @@ export class DebouncedResizeObserver implements ResizeObserver {
           return
         }
         this._scheduled = null
-        const pending_entries = this._entries
-        this._entries = []
+        const pending_entries = [...this._entries.values()]
+        this._entries.clear()
         const pending = this._pending
         this._pending = null
         try {
