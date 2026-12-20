@@ -489,7 +489,7 @@ def _model_cache_no_op(model: CustomModel, implementation: Implementation) -> At
     """Return cached compiled implementation"""
     return None
 
-_CACHING_IMPLEMENTATION = _model_cache_no_op
+_CACHING_IMPLEMENTATION: Callable[[CustomModel, Implementation], AttrDict | None] = _model_cache_no_op
 
 def _get_custom_models(models: Sequence[type[HasProps]] | None) -> dict[str, CustomModel] | None:
     """Returns CustomModels for models with a custom `__implementation__`"""
