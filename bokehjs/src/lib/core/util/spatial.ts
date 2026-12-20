@@ -502,7 +502,7 @@ export class SpatialIndex {
     const {node_size, _tree_level_bounds, _bboxes, _indices, shift_factor_bbox} = this
 
     let pos = 0
-    for (let i = 0; i < _tree_level_bounds.length - 1; i++) {
+    for (let i = 0, n = _tree_level_bounds.length; i < n - 1; i++) {
       const level_end = _tree_level_bounds[i]
 
       while (pos < level_end) {

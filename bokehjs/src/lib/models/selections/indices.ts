@@ -237,7 +237,7 @@ function unpack(meta: {mode: unknown, count: unknown, origin?: unknown, span?: u
     throw new Error("nonzero selection padding bits")
   }
   if (count == span) {
-    for (let i = 0; i < data.length - 1; i++) {
+    for (let i = 0, n_i = data.length; i < n_i - 1; i++) {
       if (data[i] != 255) {
         throw new Error("selection bitmap cardinality mismatch")
       }

@@ -1065,22 +1065,25 @@ const assert_message = {
  * `for (let i = 0; i < xs.length; i++)`, which evaluates `xs.length`
  * on every iteration.
  *
- * Only `i < ref.length` and `i <= ref.length` tests are considered, where
- * `ref` is a side effect free reference (e.g. `xs` or `this.xs`). Loops
+ * All reads of `ref.length` in the loop's test are considered, regardless of
+ * the shape of the test (e.g. `i + 1 < xs.length`, `i < xs.length - 1` or
+ * `i < xs.length && !done`), where `ref` is a side effect free reference
+ * (e.g. `xs` or `this.xs`), unless the test checks `ref` for null. Loops
  * that (visibly) change the collection or the reference are skipped, e.g.
  * loops that call `xs.push()` or assign to `xs`. Changes by other means
  * (e.g. indirectly through a method call) aren't detected, as such code
  * isn't acceptable in the codebase anyway.
  *
  * The fix appends `n = ref.length` to the loop's `let` declaration, if
- * `n` (or `n_<index>` otherwise) isn't used in the enclosing function.
+ * `n` (or `n_<index>` otherwise) isn't used in the enclosing function. Tests
+ * that read lengths of multiple collections have to be fixed manually.
  */
 const loop_length = {
   meta: {
     type: "suggestion",
     fixable: "code",
     messages: {
-      length: "`{{ref}}.length` is evaluated on every iteration. Cache it, e.g. `for (let {{index}} = ..., {{n}} = {{ref}}.length; {{index}} {{operator}} {{n}}; ...)`.",
+      length: "`{{ref}}.length` is evaluated on every iteration. Cache it, e.g. `for (let {{index}} = ..., {{n}} = {{ref}}.length; ...; ...)`.",
     },
     schema: [],
   },
@@ -1100,6 +1103,12 @@ const loop_length = {
           break
         }
       }
+      // Variables used as indices, e.g. `i` in `xs[i].length`.
+      walk(ref, (node, parent) => {
+        if (node.type == "Identifier" && !(parent.type == "MemberExpression" && parent.property == node && !parent.computed)) {
+          prefixes.add(node.name)
+        }
+      })
       let changed = false
       walk(loop, (node) => {
         if (changed) {
@@ -1120,6 +1129,36 @@ const loop_length = {
         }
       })
       return changed
+    }
+
+    const is_null = (expr) => {
+      expr = unparen(expr)
+      return (expr.type == "Literal" && expr.raw == "null") || (expr.type == "Identifier" && expr.name == "undefined")
+    }
+
+    // Reads of `ref.length` in the loop's test, grouped by `ref`.
+    const length_reads = (test) => {
+      const reads = new Map()
+      const nullable = new Set()
+      const visit = (node) => {
+        if (node.type == "MemberExpression") {
+          if (!node.computed && !node.optional && node.property.name == "length" && is_reference(node.object) && !is_written(node)) {
+            const key = text(node.object)
+            reads.set(key, [...(reads.get(key) ?? []), node])
+          }
+        } else if (node.type == "BinaryExpression" && ["==", "!=", "===", "!=="].includes(node.operator)) {
+          if (is_null(node.right)) {
+            nullable.add(text(node.left))
+          } else if (is_null(node.left)) {
+            nullable.add(text(node.right))
+          }
+        }
+      }
+      visit(test)
+      if (!is_function(test)) {
+        walk(test, visit, is_function)
+      }
+      return [...reads].filter(([key]) => !nullable.has(key)).map(([, nodes]) => nodes)
     }
 
     const enclosing_function = (node) => {
@@ -1150,24 +1189,18 @@ const loop_length = {
         if (test == null) {
           return
         }
-        const cond = unparen(test)
-        if (cond.type != "BinaryExpression" || !["<", "<="].includes(cond.operator)) {
-          return
-        }
-        const index = unparen(cond.left)
-        const length = unparen(cond.right)
-        if (index.type != "Identifier" || length.type != "MemberExpression" || length.computed || length.optional ||
-            length.property.type != "Identifier" || length.property.name != "length" || !is_reference(length.object)) {
-          return
-        }
-        const ref = length.object
-        if (is_changed(node, ref)) {
+        const reads = length_reads(test).filter(([length]) => !is_changed(node, length.object))
+        if (reads.length == 0) {
           return
         }
 
+        const declared = init?.type == "VariableDeclaration" ? init.declarations[0].id : null
+        const index = declared?.type == "Identifier" ? declared.name : "i"
+
         let n = "n"
         let fix = null
-        if (init?.type == "VariableDeclaration" && init.kind == "let") {
+        if (init?.type == "VariableDeclaration" && init.kind == "let" && reads.length == 1) {
+          const [lengths] = reads
           const used = used_identifiers(enclosing_function(node))
           const taken = (name) => {
             if (used.has(name)) {
@@ -1180,23 +1213,25 @@ const loop_length = {
             }
             return false
           }
-          const name = ["n", `n_${index.name}`].find((name) => !taken(name))
+          const name = ["n", `n_${index}`].find((name) => !taken(name))
           if (name != null) {
             n = name
             introduced.set(node, name)
             fix = (fixer) => [
-              fixer.insertTextAfter(init, `, ${name} = ${text(length)}`),
-              fixer.replaceText(cond.right, name),
+              fixer.insertTextAfter(init, `, ${name} = ${text(lengths[0])}`),
+              ...lengths.map((length) => fixer.replaceText(length, name)),
             ]
           }
         }
 
-        context.report({
-          node: cond.right,
-          messageId: "length",
-          data: {ref: text(ref), index: index.name, operator: cond.operator, n},
-          fix,
-        })
+        for (const [length] of reads) {
+          context.report({
+            node: length,
+            messageId: "length",
+            data: {ref: text(length.object), index, n},
+            fix,
+          })
+        }
       },
     }
   },

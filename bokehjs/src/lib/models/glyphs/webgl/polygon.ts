@@ -37,7 +37,7 @@ export function* subdivide_contour(indices: number[]): Generator<number[]> {
   const max_vertices = 128
   while (indices.length > max_vertices) {
     const backbone = [indices[0]]
-    for (let start = 0; start < indices.length - 1; start += max_vertices - 1) {
+    for (let start = 0, n = indices.length; start < n - 1; start += max_vertices - 1) {
       const end = min(start + max_vertices - 1, indices.length - 1)
       const arc = indices.slice(start, end + 1)
       if (arc.length >= 3) {
@@ -82,7 +82,7 @@ function segments_intersect(a: number, b: number, c: number, d: number, ring: nu
 export function simple_ring_indices(ring: number[]): number[] | null {
   const max_vertices = 4096
   const indices: number[] = []
-  for (let i = 0; i < ring.length / 2; i++) {
+  for (let i = 0, n_i = ring.length; i < n_i / 2; i++) {
     const previous = indices.at(-1)
     if (previous == null || ring[2*i] != ring[2*previous] || ring[2*i + 1] != ring[2*previous + 1]) {
       indices.push(i)

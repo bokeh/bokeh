@@ -91,7 +91,7 @@ function layout_diff(existing: string, proposed: string): Omit<StructuredPatch, 
     let previous: LayoutDiffCell[] = []
 
     function flush(): void {
-      for (let i = 0; i < max(removed.length, added.length); i++) {
+      for (let i = 0, n = max(removed.length, added.length); i < n; i++) {
         rows.push({left: removed[i], right: added[i]})
       }
       removed = []
