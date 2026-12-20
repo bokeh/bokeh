@@ -36,7 +36,8 @@ export class LogTicker extends AdaptiveTicker {
       return {major: [], minor: []}
     }
 
-    if (log_interval < 2) { // treat as linear ticker
+    // compare the ratio directly to avoid rounding errors in subtracted logs
+    if (!(data_high / data_low >= base**2)) { // treat as linear ticker
       const interval = this.get_interval(data_low, data_high, desired_n_ticks)
       const start_factor = floor(data_low / interval)
       const end_factor   = ceil(data_high / interval)
