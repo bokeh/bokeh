@@ -41,6 +41,6 @@ dependencies:
     - pydata_sphinx_theme
     - sphinx ==9.*
     - sphinx-copybutton
-    - sphinx-design
+    - sphinx-design ==0.7.*  # 0.8 deprecates the 3.x card separators
     - sphinx-favicon
     - sphinxext-opengraph >= 0.11.0
