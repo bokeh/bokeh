@@ -4,6 +4,7 @@ import {display, fig} from "#framework/layouts"
 
 import * as sinon from "sinon"
 
+import {poll} from "@bokehjs/core/util/defer"
 import * as all from "@bokehjs/models/tools"
 import {Toolbar} from "@bokehjs/models"
 
@@ -49,6 +50,9 @@ describe("Tools", () => {
       p.scatter([1, 2, 3], [1, 2, 3])
       const {view} = await display(p)
       const tool_button_view = view.owner.get_one(tool_button)
+      // Toolbar layout can temporarily move the button into the overflow menu.
+      await poll(() => tool_button_view.el.isConnected)
+      expect(tool_button_view.el.isConnected).to.be.true
       const on_press = sinon.spy(tool_button_view, "press")
       try {
         await press(tool_button_view.el)
