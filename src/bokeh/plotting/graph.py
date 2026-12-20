@@ -60,6 +60,8 @@ def from_networkx(graph: nx.Graph[Any], layout_function: LayoutFunction, *,
         layout function. ``node_`` and ``edge_`` keyword arguments style the
         graph. Other keyword arguments are passed to the layout function.
         ``layout_kwargs`` can supply additional layout arguments.
+        Use it for a layout argument named ``node_size`` because that name
+        styles the node glyph in this function.
         Directed edges are inferred from the NetworkX graph. A directed graph
         can be rendered without arrowheads using ``arrowheads=False``. Passing
         ``directed=False`` changes the graph source topology. Undirected
@@ -104,6 +106,8 @@ def from_networkx(graph: nx.Graph[Any], layout_function: LayoutFunction, *,
             except (TypeError, ValueError):
                 accepted = {}
             for key, value in style_kwargs.items():
+                if key == "node_size":
+                    continue
                 if key in accepted and key not in layout_arguments:
                     layout_arguments[key] = value
             graph_layout = layout_function(graph, **layout_arguments)

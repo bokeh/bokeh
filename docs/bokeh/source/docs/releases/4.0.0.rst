@@ -451,9 +451,11 @@ API changes
 * ``figure.graph()`` now takes a ``GraphDataSource`` and ``layout=`` instead
   of separate node and edge sources and ``layout_provider=``. For example,
   use ``p.graph(GraphDataSource.from_networkx(network), layout=positions)``.
-  Directed sources show generated arrowheads by default. Pass
+  ``bokeh.plotting.from_networkx()`` also draws arrowheads by default for a
+  NetworkX ``DiGraph``. Directed sources show generated arrowheads by default. Pass
   ``arrowheads=False`` to hide them while preserving directed topology.
-  Plotting graph glyphs now retain their model theme visual defaults unless
+  Plotting graph glyphs now retain their model theme visual defaults, which
+  changes the default node and edge colors from the plot palette color, unless
   a ``node_`` or ``edge_`` style is supplied.
 
 * ``PathPlacement``

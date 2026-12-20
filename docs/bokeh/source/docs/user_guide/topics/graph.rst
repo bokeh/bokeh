@@ -103,8 +103,10 @@ separately, then pass positions or a layout provider as ``layout``. A NetworkX
 ``arrowheads=False`` to ``figure.graph()``. This preserves directed topology
 and edge clipping. Pass ``directed=False`` to ``GraphDataSource.from_networkx()``
 to treat a ``DiGraph`` as undirected. A regular NetworkX ``Graph`` is always undirected.
-``from_networkx()`` remains available when you need a renderer without
+``bokeh.plotting.from_networkx()`` remains available when you need a renderer without
 attaching it to a plot.
+Directed edges between overlapping nodes are not drawn because no visible
+shaft or arrowhead fits between their boundaries.
 
 .. code-block:: python
 

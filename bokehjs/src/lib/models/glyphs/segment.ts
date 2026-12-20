@@ -129,6 +129,9 @@ export class SegmentView extends GlyphView {
     const ux = length == 0 ? 0 : (sx1 - sx0)/length
     const uy = length == 0 ? 0 : (sy1 - sy0)/length
     const {start, end} = this._path_marking_insets(i, path_segments([sx0, sx1], [sy0, sy1]), hit_padding)
+    if (!isFinite(start + end)) {
+      return [{x: NaN, y: NaN}, {x: NaN, y: NaN}]
+    }
     const line_start = min(start, length)
     const line_end = max(line_start, length - min(end, length))
     return [

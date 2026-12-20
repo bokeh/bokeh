@@ -29,7 +29,7 @@ import {NormalHead} from "../annotations/arrow_head"
 import {path_length} from "../glyphs/marked_path"
 import type {PathSegment} from "../glyphs/marked_path"
 
-const {max, sqrt} = Math
+const {max, min, sqrt} = Math
 
 type EdgeGlyph = MultiLine | Patches | Segment | Bezier
 type NodeRenderer = GlyphRendererWithSource<XYGlyph, IndexedDataSource>
@@ -63,8 +63,13 @@ export class GraphRendererView extends DataRendererView {
     const node_index = indices_map.get_subset_index(source_index)
     const x = (base.sx as typeof base.sx | undefined)?.[node_index]
     const y = (base.sy as typeof base.sy | undefined)?.[node_index]
-    const glyphs = [base, this.node_view.selection_glyph, this.node_view.nonselection_glyph,
-                    this.node_view.hover_glyph, this.node_view.muted_glyph]
+    const {selected, inspected} = this.model.data_source.nodes
+    const {selection_glyph, nonselection_glyph, hover_glyph, muted_glyph} = this.node_view
+    const current = selected.is_empty()
+      ? this.node_view.model.muted ? muted_glyph : base
+      : selected.indices.includes(source_index) ? selection_glyph : nonselection_glyph
+    const glyphs = inspected.indices.includes(source_index) && hover_glyph != null
+      ? [current, hover_glyph] : [current]
     let radius = 0
     for (const node of new Set(glyphs)) {
       if (node instanceof ScatterView) {
@@ -127,12 +132,17 @@ export class GraphRendererView extends DataRendererView {
     const gap = this.model.edge_gap
     const start_boundary = this.node_boundary_inset(i, "start", segments)
     const end_boundary = this.node_boundary_inset(i, "end", segments)
-    const start = start_boundary + gap + (start_boundary > 0 ? hit_padding : 0)
-    const end = end_boundary + gap + (end_boundary > 0 ? hit_padding : 0)
-    if (start + end >= path_length(segments)) {
+    const start = start_boundary + gap
+    const end = end_boundary + gap
+    const visible = path_length(segments) - start - end
+    if (visible <= 0) {
       return {start: Infinity, end: Infinity}
     }
-    return {start, end}
+    const padding = min(hit_padding, visible/3)
+    return {
+      start: start + (start_boundary > 0 ? padding : 0),
+      end: end + (end_boundary > 0 ? padding : 0),
+    }
   }
 
   graph_arrowheads(): boolean {
@@ -262,7 +272,7 @@ export class GraphRendererView extends DataRendererView {
     // Edge endpoints depend on mapped node bounds, while edges paint before nodes.
     this.node_view.map_data()
     this.edge_view.paint(ctx)
-    this.node_view.paint(ctx)
+    this.node_view.paint_mapped(ctx)
   }
 
   override paint_export_overlay(ctx: Context2d): void {

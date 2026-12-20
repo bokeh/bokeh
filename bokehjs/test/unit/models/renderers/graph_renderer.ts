@@ -173,6 +173,32 @@ describe("GraphRenderer", () => {
     await view.ready
     expect(edge_view.hit_test({type: "point", sx: (sx0 + sx1)/2, sy})?.indices).to.be.equal([])
   })
+  it("keeps short Segment shafts hittable and excludes hidden ones", async () => {
+    const source = GraphDataSource.create({nodes: [0, 1], edges: [[0, 1]], directed: true})
+    const graph = GraphRenderer.create({
+      data_source: source,
+      layout_provider: StaticLayoutProvider.create({graph_layout: new Map([[0, [0, 0]], [1, [1, 0]]])}),
+      arrowheads: false,
+    })
+    graph.edge_renderer.glyph = Segment.create({line_width: 1})
+    const nodes = Scatter.create({size: 20, line_color: null})
+    graph.node_renderer.glyph = nodes
+    const {view} = await display(XYPlot.create({renderers: [graph]}))
+    const graph_view = view.owner.get_one(graph)
+    const node = graph_view.node_view.glyph
+    assert(node instanceof ScatterView)
+    const [sx0, sx1] = node.sx
+    const sy = node.sy[0]
+    const midpoint = (sx0 + sx1)/2
+
+    nodes.size = sx1 - sx0 - 4
+    await view.ready
+    expect(graph_view.edge_view.glyph.hit_test({type: "point", sx: midpoint, sy})?.indices).to.be.equal([0])
+
+    nodes.size = sx1 - sx0 + 4
+    await view.ready
+    expect(graph_view.edge_view.glyph.hit_test({type: "point", sx: midpoint, sy})?.indices).to.be.equal([])
+  })
   it("keeps generated heads reactive while preserving clipped edge hits", async () => {
     using paint_head = restorable(sinon.spy(NormalHeadView.prototype, "paint"))
     using boundary = restorable(sinon.spy(GraphRendererView.prototype, "node_boundary_inset"))
@@ -199,9 +225,14 @@ describe("GraphRenderer", () => {
 
     expect(graph.arrowheads).to.be.true
     expect(head.active).to.be.true
+    expect(abs(graph_view.node_boundary_inset(0, "start", segments) - 10) < 1e-6).to.be.true
+    expect(graph_view.edge_view.glyph.hit_test({type: "point", sx: sx0 + 5, sy})?.indices).to.be.equal([])
+    expect(graph_view.edge_view.glyph.hit_test({type: "point", sx: sx0 + 25, sy})?.indices).to.be.equal([0])
+
+    source.nodes.selected.indices = [0]
+    await view.ready
     expect(abs(graph_view.node_boundary_inset(0, "start", segments) - 30) < 1e-6).to.be.true
     expect(graph_view.edge_view.glyph.hit_test({type: "point", sx: sx0 + 25, sy})?.indices).to.be.equal([])
-    expect(graph_view.edge_view.glyph.hit_test({type: "point", sx: sx0 + 29, sy})?.indices).to.be.equal([])
 
     graph.arrowheads = false
     graph.edge_gap = 5
@@ -289,6 +320,14 @@ describe("GraphRenderer", () => {
 })
 
 describe("GraphRendererView", () => {
+  it("maps nodes once when painting edges and nodes", async () => {
+    const {test_graph_view: view} = await create_graph_document()
+    using mapped = restorable(sinon.spy(view.node_view, "map_data"))
+    view.request_paint()
+    await view.plot_view.ready
+    expect(mapped.callCount).to.be.equal(1)
+  })
+
   it("disconnects layout handlers and skips queued work on graph removal", async () => {
     const {test_graph_view: view, test_layout_provider: layout} = await create_graph_document()
     const node = view.node_view

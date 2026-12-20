@@ -109,8 +109,17 @@ def test_from_networkx_forwards_named_layout_parameters(nx) -> None:
         return {node: (index, 0) for index, node in enumerate(graph)}
 
     bpg.from_networkx(nx.Graph([("a", "b")]), layout,
-                     node_mass={"a": 2, "b": 3}, node_size=16)
-    assert received == {"node_mass": {"a": 2, "b": 3}, "node_size": 16}
+                     node_mass={"a": 2, "b": 3}, node_size=16,
+                     layout_kwargs={"node_size": {"a": 1, "b": 1}})
+    assert received == {"node_mass": {"a": 2, "b": 3}, "node_size": {"a": 1, "b": 1}}
+
+
+def test_from_networkx_forceatlas2_node_size_collision(nx) -> None:
+    network = nx.Graph([("a", "b")])
+    renderer = bpg.from_networkx(network, nx.forceatlas2_layout, node_size=20,
+                                 layout_kwargs={"max_iter": 1})
+    assert renderer.node_renderer.glyph.size == 20
+    assert set(renderer.layout_provider.graph_layout) == {"a", "b"}
 
 
 def test_from_networkx_with_scalar_attributes(nx) -> None:
