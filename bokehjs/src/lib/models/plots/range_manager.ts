@@ -13,6 +13,7 @@ import type {Scale} from "../scales"
 
 const {abs, log, max, min} = Math
 
+// Temporary BokehJS-only change to exercise notebook coverage routing in #16067.
 export type RangeState = Map<Range, Interval>
 
 export type RangeInfo = {
