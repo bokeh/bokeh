@@ -19,6 +19,7 @@ import pytest ; pytest
 # Standard library imports
 import gc
 import logging
+import weakref
 from typing import Any
 from unittest.mock import MagicMock, patch
 
@@ -106,6 +107,39 @@ class TestDocumentCallbackManager:
         assert len(cm.session_callbacks) == len(events) == 1
         assert isinstance(events[0], SessionCallbackAdded)
         assert callback_obj == cm.session_callbacks[0] == events[0].callback
+
+    def test_add_session_callback_one_shot_removes_itself(self) -> None:
+        d = Document()
+        cm = bdc.DocumentCallbackManager(d)
+
+        called = []
+        def cb() -> None:
+            called.append(True)
+        obj = SessionCallback(cb, callback_id=ID("1"))
+
+        cm.add_session_callback(obj, cb, one_shot=True)
+        assert len(cm.session_callbacks) == 1
+
+        obj.callback()
+        assert called == [True]
+        assert len(cm.session_callbacks) == 0
+
+    def test_add_session_callback_one_shot_leaves_no_cycle(self) -> None:
+        d = Document()
+        cm = bdc.DocumentCallbackManager(d)
+
+        def cb() -> None: pass
+        obj = SessionCallback(cb, callback_id=ID("1"))
+        cm.add_session_callback(obj, cb, one_shot=True)
+        obj.callback()
+
+        ref = weakref.ref(obj)
+        gc.disable()
+        try:
+            del obj
+            assert ref() is None
+        finally:
+            gc.enable()
 
     def test_destroy(self) -> None:
         d = Document()
