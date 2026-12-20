@@ -14,8 +14,12 @@ import {Range1d} from "@bokehjs/models/ranges/range1d"
 import {CategoricalScale} from "@bokehjs/models/scales/categorical_scale"
 import {WheelZoomTool} from "@bokehjs/models/tools/gestures/wheel_zoom_tool"
 import {Toolbar} from "@bokehjs/models/tools/toolbar"
-import type {TextBox} from "@bokehjs/core/graphics"
+import type {GraphicsBox, TextBox} from "@bokehjs/core/graphics"
 import {TeXView, TeX} from "@bokehjs/models/text/math_text"
+
+function text_of(label: GraphicsBox): string {
+  return (label as TextBox).text
+}
 
 describe("Axis", () => {
 
@@ -68,15 +72,15 @@ describe("Axis", () => {
     const axis_view = plot_view.owner.get_one(axis)
 
     const labels = axis_view.compute_labels([0, 2, 4.0, 6, 8, 10])
-    expect(labels.items.map((l) => (l as TextBox).text)).to.be.equal(["zero", "2", "four", "6", "8", "ten"])
+    expect(labels.items.map(text_of)).to.be.equal(["zero", "2", "four", "6", "8", "ten"])
   })
 
   it("should restore formatted labels when overrides are cleared", async () => {
-    const plot = Plot.create({
-      x_range: Range1d.create({start: 0, end: 10}),
-      y_range: Range1d.create({start: 0, end: 10}),
+    const plot = new Plot({
+      x_range: new Range1d({start: 0, end: 10}),
+      y_range: new Range1d({start: 0, end: 10}),
     })
-    const axis = LinearAxis.create({major_label_overrides: new Map([[0, "zero"], [4, "four"]])})
+    const axis = new LinearAxis({major_label_overrides: new Map([[0, "zero"], [4, "four"]])})
     plot.add_layout(axis, "below")
     const {view: plot_view} = await display(plot)
     const axis_view = plot_view.owner.get_one(axis)
@@ -89,11 +93,11 @@ describe("Axis", () => {
   })
 
   it("should discard removed override keys when overrides are replaced", async () => {
-    const plot = Plot.create({
-      x_range: Range1d.create({start: 0, end: 10}),
-      y_range: Range1d.create({start: 0, end: 10}),
+    const plot = new Plot({
+      x_range: new Range1d({start: 0, end: 10}),
+      y_range: new Range1d({start: 0, end: 10}),
     })
-    const axis = LinearAxis.create({major_label_overrides: new Map([[0, "zero"], [4, "four"]])})
+    const axis = new LinearAxis({major_label_overrides: new Map([[0, "zero"], [4, "four"]])})
     plot.add_layout(axis, "below")
     const {view: plot_view} = await display(plot)
     const axis_view = plot_view.owner.get_one(axis)
@@ -122,7 +126,7 @@ describe("Axis", () => {
 
     const labels = axis_view.compute_labels([0, 2, 4, 6, 8, 10])
 
-    expect(labels.items.map((l) => (l as TextBox).text)).to.be.equal(["zero", "2", "\\pi", "6", "8", "ten"])
+    expect(labels.items.map(text_of)).to.be.equal(["zero", "2", "\\pi", "6", "8", "ten"])
     expect(labels.items.filter(l => l instanceof TeXView).length).to.be.equal(2)
   })
 

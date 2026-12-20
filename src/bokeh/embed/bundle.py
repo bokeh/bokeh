@@ -417,6 +417,7 @@ def _model_requires_mathjax(model: HasProps) -> bool:
     # yet load mathjax bundle dynamically on bokehjs' side.
 
     from ..models.annotations import TextAnnotation
+    from ..models.annotations.legends import BaseColorBar
     from ..models.axes import Axis
     from ..models.widgets.markups import Div, Paragraph
     from ..models.widgets.sliders import AbstractSlider
@@ -425,7 +426,7 @@ def _model_requires_mathjax(model: HasProps) -> bool:
         if isinstance(model.text, str) and contains_tex_string(model.text):
             return True
 
-    if isinstance(model, AbstractSlider):
+    if isinstance(model, (AbstractSlider, BaseColorBar)):
         if isinstance(model.title, str) and contains_tex_string(model.title):
             return True
 

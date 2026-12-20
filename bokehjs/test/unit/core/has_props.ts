@@ -254,7 +254,7 @@ describe("core/has_props module", () => {
 
   describe("on_change() and remove_on_change() property-name overloads", () => {
     it("should support a single property name", () => {
-      const obj = SubclassWithProps.create()
+      const obj = new SubclassWithProps()
       let changes = 0
       let value = obj.foo
 
@@ -275,7 +275,7 @@ describe("core/has_props module", () => {
     })
 
     it("should support multiple property names", () => {
-      const obj = SubclassWithProps.create()
+      const obj = new SubclassWithProps()
       let changes = 0
 
       obj.on_change(["foo", "bar"] as const, () => changes += 1)
@@ -285,7 +285,7 @@ describe("core/has_props module", () => {
     })
 
     it("should preserve Property object forms", () => {
-      const obj = SubclassWithProps.create()
+      const obj = new SubclassWithProps()
       let foo_changes = 0
       let any_changes = 0
 
@@ -298,7 +298,7 @@ describe("core/has_props module", () => {
     })
 
     it("should preserve duplicate connection semantics", () => {
-      const obj = SubclassWithProps.create()
+      const obj = new SubclassWithProps()
       let changes = 0
       const callback = () => changes += 1
 
@@ -310,7 +310,7 @@ describe("core/has_props module", () => {
     })
 
     it("should remove callbacks by property name or Property object", () => {
-      const obj = SubclassWithProps.create()
+      const obj = new SubclassWithProps()
       let changes = 0
       const callback = () => changes += 1
 
@@ -327,7 +327,7 @@ describe("core/has_props module", () => {
     })
 
     it("should reject an unknown property name", () => {
-      const obj = SubclassWithProps.create()
+      const obj = new SubclassWithProps()
       const callback = () => {}
 
       expect(() => {
@@ -347,7 +347,7 @@ describe("core/has_props module", () => {
     })
 
     it("should validate all property names before connecting", () => {
-      const obj = SubclassWithProps.create()
+      const obj = new SubclassWithProps()
       let changes = 0
       const callback = () => changes += 1
 

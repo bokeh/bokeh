@@ -12,7 +12,7 @@ import type {Property} from "./properties"
 import {assert} from "./util/assert"
 import {unique_id} from "./util/string"
 import {keys, values, entries, extend, is_empty, dict} from "./util/object"
-import {isObject, isIterable, isPlainObject, isArray, isFunction, isPrimitive} from "./util/types"
+import {isObject, isIterable, isPlainObject, isArray, isFunction, isPrimitive, isString} from "./util/types"
 import type {Serializable, Serializer, ObjectRefRep, AnyVal} from "./serialization"
 import {serialize} from "./serialization"
 import type {Document} from "../document/document"
@@ -691,7 +691,7 @@ export abstract class HasProps extends Signalable() implements Equatable, Printa
 
   private _resolve_properties(properties: string | Property<unknown> | readonly (string | Property<unknown>)[]): Property<unknown>[] {
     const items = isArray(properties) ? properties as (string | Property<unknown>)[] : [properties as string | Property<unknown>]
-    return items.map((property) => typeof property == "string" ? this.property(property) : property)
+    return items.map((property) => isString(property) ? this.property(property) : property)
   }
 
   stream_to(prop: Property<Data>, new_data: Data, rollover?: number, {sync}: {sync?: boolean} = {}): void {

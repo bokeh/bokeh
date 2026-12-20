@@ -233,8 +233,8 @@ describe("DataRange1d", () => {
   describe("after renderers or annotations are removed from a plot", () => {
 
     it("should recompute (start, end) without the removed renderers", async () => {
-      const x_range = DataRange1d.create({range_padding: 0})
-      const y_range = DataRange1d.create({range_padding: 0})
+      const x_range = new DataRange1d({range_padding: 0})
+      const y_range = new DataRange1d({range_padding: 0})
       const p = fig([200, 200], {x_range, y_range})
       const r0 = p.scatter([1, 2], [1, 3])
       const r1 = p.scatter([10, 20], [10, 30])
@@ -255,10 +255,10 @@ describe("DataRange1d", () => {
     })
 
     it("should recompute (start, end) without the removed annotations", async () => {
-      const x_range = DataRange1d.create({range_padding: 0})
+      const x_range = new DataRange1d({range_padding: 0})
       const p = fig([200, 200], {x_range})
       p.scatter([1, 2], [1, 3])
-      const box = BoxAnnotation.create({left: 10, right: 20})
+      const box = new BoxAnnotation({left: 10, right: 20})
       p.add_layout(box)
       const {view} = await display(p)
 
@@ -274,7 +274,7 @@ describe("DataRange1d", () => {
     })
 
     it("should keep a range the user has changed", async () => {
-      const x_range = DataRange1d.create({range_padding: 0})
+      const x_range = new DataRange1d({range_padding: 0})
       const p = fig([200, 200], {x_range})
       const r0 = p.scatter([1, 2], [1, 3])
       p.scatter([10, 20], [10, 30])

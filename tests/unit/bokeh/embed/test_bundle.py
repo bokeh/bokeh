@@ -265,6 +265,10 @@ class Test__use_widgets:
 
 
 class Test__use_mathjax:
+    def test_math_color_bar_title(self) -> None:
+        bar = models.ColorBar(title=r"$$\alpha$$", color_mapper=models.LinearColorMapper(palette=["red", "blue"]))
+        assert beb._use_mathjax(beb._all_objs([bar]))
+
     def test_without_mathjax(self) -> None:
         assert beb._use_mathjax(beb._all_objs([plot()])) is False
         assert beb._use_mathjax(beb._all_objs([plot(), glplot()])) is False

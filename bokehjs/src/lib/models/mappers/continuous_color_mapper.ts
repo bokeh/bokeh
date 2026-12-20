@@ -98,7 +98,7 @@ export abstract class ContinuousColorMapper extends ColorMapper {
         const masked = view.masked
         // `masked` holds positions in the subset, while the selection holds
         // data source indices, so map the selection into the subset first.
-        const selected = renderer.data_source.selected.indices
+        const selected = Array.from(renderer.data_source.selected.indices)
           .filter((i) => view.has_subset_index(i))
           .map((i) => view.get_subset_index(i))
 
@@ -113,7 +113,7 @@ export abstract class ContinuousColorMapper extends ColorMapper {
 
         if (subset != null) {
           // The mask and selection can also be stale with respect to the
-          // column during a data change; ignore out-of-range indices instead
+          // column during a data change. Ignore out-of-range indices instead
           // of collecting undefined values and throwing (#15829).
           subset = filter(subset, (i) => i < array.length)
           array = map(subset, (i) => array[i])

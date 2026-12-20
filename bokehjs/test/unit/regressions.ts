@@ -2649,9 +2649,15 @@ describe("Bug", () => {
       })
       const {view} = await display(p)
 
-      expect_pixel(view, [2, 5], [255, 0, 0, 255])
-      expect_pixel(view, [5, 5], [255, 255, 255, 255])
-      expect_pixel(view, [8, 5], [255, 255, 255, 255])
+      const {ctx, pixel_ratio} = view.canvas_view.primary
+      const pixel = (x: number) => {
+        const sx = Math.floor(view.frame.x_scale.compute(x)*pixel_ratio)
+        const sy = Math.floor(view.frame.y_scale.compute(5)*pixel_ratio)
+        return Array.from(ctx.getImageData(sx, sy, 1, 1).data)
+      }
+      expect(pixel(2)).to.be.equal([255, 0, 0, 255])
+      expect(pixel(5)).to.be.equal([255, 255, 255, 255])
+      expect(pixel(8)).to.be.equal([255, 255, 255, 255])
     })
   })
 

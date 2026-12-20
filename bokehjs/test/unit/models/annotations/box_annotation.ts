@@ -79,7 +79,7 @@ describe("BoxAnnotation", () => {
   })
 
   it("keeps the dragged edge under the pointer when the opposite edge is out of bounds", async () => {
-    const box = BoxAnnotation.create({
+    const box = new BoxAnnotation({
       left: -0.5,
       right: 0.5,
       bottom: 0,

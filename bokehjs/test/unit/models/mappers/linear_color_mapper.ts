@@ -5,7 +5,7 @@ import {LinearColorMapper} from "@bokehjs/models/mappers/linear_color_mapper"
 import {GlyphRenderer} from "@bokehjs/models/renderers/glyph_renderer"
 import {Scatter} from "@bokehjs/models/glyphs/scatter"
 import {ColumnDataSource} from "@bokehjs/models/sources/column_data_source"
-import {IndexedSubset} from "@bokehjs/models/sources/indexed_subset"
+import {CDSView} from "@bokehjs/models/sources/cds_view"
 import {IndexFilter} from "@bokehjs/models/filters/index_filter"
 import {Indices} from "@bokehjs/core/types"
 
@@ -102,20 +102,20 @@ describe("LinearColorMapper module", () => {
   describe("LinearColorMapper with a domain", () => {
 
     it("Should not throw when a domain renderer's source is emptied (issue #15829)", () => {
-      const domain_source = ColumnDataSource.create({data: {x: [0, 1], y: [0, 1], value: [10, 20]}})
-      const domain_renderer = GlyphRenderer.create({
+      const domain_source = new ColumnDataSource({data: {x: [0, 1], y: [0, 1], value: [10, 20]}})
+      const domain_renderer = new GlyphRenderer({
         data_source: domain_source,
-        glyph: Scatter.create({x: 0, y: 0}),
+        glyph: new Scatter({x: 0, y: 0}),
       })
       domain_renderer.view.compute_indices(domain_source)
 
       const palette = ["red", "green", "blue"]
-      const color_mapper = LinearColorMapper.create({palette, domain: [[domain_renderer, "value"]]})
+      const color_mapper = new LinearColorMapper({palette, domain: [[domain_renderer, "value"]]})
       expect(color_mapper.metrics.min).to.be.equal(10)
       expect(color_mapper.metrics.max).to.be.equal(20)
 
       // Emptying the source leaves stale indices on the renderer's view until
-      // the view recomputes them; _collect() must drop out-of-range rows instead
+      // the view recomputes them. _collect() must drop out-of-range rows instead
       // of collecting undefined values and throwing (issue #15829).
       domain_source.data = {x: [], y: [], value: []}
       expect(() => color_mapper.update_data()).to.not.throw()
@@ -131,18 +131,18 @@ describe("LinearColorMapper module", () => {
     })
 
     it("Should keep valid rows while filtered indices are stale after a source shrink (issue #15829)", () => {
-      const domain_source = ColumnDataSource.create({data: {x: [0, 1, 2, 3, 4], y: [0, 1, 2, 3, 4], value: [10, 20, 30, 40, 50]}})
-      const domain_renderer = GlyphRenderer.create({
+      const domain_source = new ColumnDataSource({data: {x: [0, 1, 2, 3, 4], y: [0, 1, 2, 3, 4], value: [10, 20, 30, 40, 50]}})
+      const domain_renderer = new GlyphRenderer({
         data_source: domain_source,
-        glyph: Scatter.create({x: 0, y: 0}),
-        view: IndexedSubset.create({filter: IndexFilter.create({indices: [0, 4]})}),
+        glyph: new Scatter({x: 0, y: 0}),
+        view: new CDSView({filter: new IndexFilter({indices: [0, 4]})}),
       })
       domain_renderer.view.compute_indices(domain_source)
       expect([...domain_renderer.view.indices.ones()]).to.be.equal([0, 4])
       expect(domain_renderer.view.indices.size).to.be.equal(5)
 
       const palette = ["red", "green", "blue"]
-      const color_mapper = LinearColorMapper.create({palette, domain: [[domain_renderer, "value"]]})
+      const color_mapper = new LinearColorMapper({palette, domain: [[domain_renderer, "value"]]})
       expect(color_mapper.metrics.min).to.be.equal(10)
       expect(color_mapper.metrics.max).to.be.equal(50)
 
@@ -159,7 +159,7 @@ describe("LinearColorMapper module", () => {
       const interim_metrics = {...color_mapper.metrics}
 
       // Recomputing on the shorter source drops the out-of-range filter index
-      // 4 (BitSet.set() ignores it with a warning); the scan then follows the
+      // 4 (BitSet.set() ignores it with a warning). The scan then follows the
       // surviving subset rows only.
       domain_renderer.view.compute_indices(domain_source)
       color_mapper.update_data()
@@ -170,21 +170,21 @@ describe("LinearColorMapper module", () => {
     })
 
     it("Should not throw when the view's mask is stale after the source is emptied (issue #15829)", () => {
-      const domain_source = ColumnDataSource.create({data: {x: [0, 1], y: [0, 1], value: [10, 20]}})
-      const domain_renderer = GlyphRenderer.create({
+      const domain_source = new ColumnDataSource({data: {x: [0, 1], y: [0, 1], value: [10, 20]}})
+      const domain_renderer = new GlyphRenderer({
         data_source: domain_source,
-        glyph: Scatter.create({x: 0, y: 0}),
+        glyph: new Scatter({x: 0, y: 0}),
       })
       domain_renderer.view.compute_indices(domain_source)
 
       const palette = ["red", "green", "blue"]
-      const color_mapper = LinearColorMapper.create({palette, domain: [[domain_renderer, "value"]]})
+      const color_mapper = new LinearColorMapper({palette, domain: [[domain_renderer, "value"]]})
       expect(color_mapper.metrics.min).to.be.equal(10)
       expect(color_mapper.metrics.max).to.be.equal(20)
 
       // Right after the source is emptied, the view's indices may already be
       // recomputed while the mask still describes the old rows (the real-world
-      // ordering in issue #15829); _collect() must ignore the out-of-range
+      // ordering in issue #15829). _collect() must ignore the out-of-range
       // mask entries instead of collecting undefined values and throwing.
       domain_renderer.view.masked = Indices.all_set(2)
       domain_source.data = {x: [], y: [], value: []}
@@ -193,21 +193,21 @@ describe("LinearColorMapper module", () => {
     })
 
     it("Should not throw when the source's selection is stale after the source is emptied (issue #15829)", () => {
-      const domain_source = ColumnDataSource.create({data: {x: [0, 1], y: [0, 1], value: [10, 20]}})
-      const domain_renderer = GlyphRenderer.create({
+      const domain_source = new ColumnDataSource({data: {x: [0, 1], y: [0, 1], value: [10, 20]}})
+      const domain_renderer = new GlyphRenderer({
         data_source: domain_source,
-        glyph: Scatter.create({x: 0, y: 0}),
+        glyph: new Scatter({x: 0, y: 0}),
       })
       domain_renderer.view.compute_indices(domain_source)
 
       const palette = ["red", "green", "blue"]
-      const color_mapper = LinearColorMapper.create({palette, domain: [[domain_renderer, "value"]]})
+      const color_mapper = new LinearColorMapper({palette, domain: [[domain_renderer, "value"]]})
       expect(color_mapper.metrics.min).to.be.equal(10)
       expect(color_mapper.metrics.max).to.be.equal(20)
 
       // A selection made on the old rows lives on the source and survives the
       // data change, so it can still reference rows the emptied source no
-      // longer has; _collect() must ignore the out-of-range selection indices
+      // longer has. _collect() must ignore the out-of-range selection indices
       // instead of collecting undefined values and throwing (issue #15829).
       // The selection is set after the view recomputes so this test isolates
       // the stale-selection path from the stale-indices one.
@@ -221,16 +221,16 @@ describe("LinearColorMapper module", () => {
 
     it("Should scan the selected rows of a filtered domain renderer (issue #15988)", () => {
       const value = [0, 10, 20, 30, 80, 100]
-      const domain_source = ColumnDataSource.create({data: {x: value, y: value, value}})
-      const domain_renderer = GlyphRenderer.create({
+      const domain_source = new ColumnDataSource({data: {x: value, y: value, value}})
+      const domain_renderer = new GlyphRenderer({
         data_source: domain_source,
-        glyph: Scatter.create({x: 0, y: 0}),
-        view: IndexedSubset.create({filter: IndexFilter.create({indices: [2, 3, 4, 5]})}),
+        glyph: new Scatter({x: 0, y: 0}),
+        view: new CDSView({filter: new IndexFilter({indices: [2, 3, 4, 5]})}),
       })
       domain_renderer.view.compute_indices(domain_source)
 
       const palette = ["red", "green", "blue"]
-      const color_mapper = LinearColorMapper.create({palette, domain: [[domain_renderer, "value"]]})
+      const color_mapper = new LinearColorMapper({palette, domain: [[domain_renderer, "value"]]})
       expect(color_mapper.metrics.min).to.be.equal(20)
       expect(color_mapper.metrics.max).to.be.equal(100)
 
