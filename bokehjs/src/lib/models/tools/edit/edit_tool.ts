@@ -15,22 +15,25 @@ import type {Glyph} from "../../glyphs/glyph"
 import type {XYGlyph} from "../../glyphs/xy_glyph"
 import {ColumnarDataSource} from "../../sources/columnar_data_source"
 import type {GlyphRenderer} from "../../renderers/glyph_renderer"
-import type {Scale} from "../../scales/scale"
 import {GestureTool, GestureToolView} from "../gestures/gesture_tool"
 
 const {min, max} = Math
 
-// Moves the interval [lo, hi] by `d` pixels along `scale`. Returns null if the
-// result is not finite (e.g. values <= 0 on a log axis).
-export function shift_interval(scale: Scale, lo: number, hi: number, d: number): [number, number] | null {
-  const new_lo = scale.invert(scale.compute(lo) + d)
-  const new_hi = scale.invert(scale.compute(hi) + d)
+type Compute = (x: number) => number
+type Invert = (sx: number) => number
+
+// Moves the interval [lo, hi] by `d` pixels, given the compute and invert
+// functions of a scale. Returns null if the result is not finite (e.g. values
+// <= 0 on a log axis).
+export function shift_interval(compute: Compute, invert: Invert, lo: number, hi: number, d: number): [number, number] | null {
+  const new_lo = invert(compute(lo) + d)
+  const new_hi = invert(compute(hi) + d)
   return isFinite(new_lo) && isFinite(new_hi) ? [new_lo, new_hi] : null
 }
 
-// Moves a single value by `d` pixels along `scale`, or keeps it if the result is not finite.
-export function shift_value(scale: Scale, value: number, d: number): number {
-  const new_value = scale.invert(scale.compute(value) + d)
+// Moves a single value by `d` pixels, or keeps it if the result is not finite.
+export function shift_value(compute: Compute, invert: Invert, value: number, d: number): number {
+  const new_value = invert(compute(value) + d)
   return isFinite(new_value) ? new_value : value
 }
 
@@ -195,6 +198,8 @@ export abstract class EditToolView extends GestureToolView<XYPlotView> {
         continue
       }
       const {x_scale, y_scale} = renderer_view.coordinates
+      const {s_compute: x_compute, s_invert: x_invert} = x_scale
+      const {s_compute: y_compute, s_invert: y_invert} = y_scale
       // Type once dataspecs are typed
       const {glyph} = renderer
       const cds = this._data_source(renderer)
@@ -205,11 +210,11 @@ export abstract class EditToolView extends GestureToolView<XYPlotView> {
         // Only touch an axis that actually moved, to avoid round-trip drift.
         if (xkey != null && (dim == "width" || dim == "both") && dsx != 0) {
           const column = (data.get(xkey) ?? []) as number[]
-          column[index] = shift_value(x_scale, column[index], dsx)
+          column[index] = shift_value(x_compute, x_invert, column[index], dsx)
         }
         if (ykey != null && (dim == "height" || dim == "both") && dsy != 0) {
           const column = (data.get(ykey) ?? []) as number[]
-          column[index] = shift_value(y_scale, column[index], dsy)
+          column[index] = shift_value(y_compute, y_invert, column[index], dsy)
         }
       }
       cds.change.emit()

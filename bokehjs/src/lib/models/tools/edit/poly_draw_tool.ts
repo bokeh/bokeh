@@ -205,6 +205,8 @@ export class PolyDrawToolView extends PolyToolView {
         continue
       }
       const {x_scale, y_scale} = renderer_view.coordinates
+      const {s_compute: x_compute, s_invert: x_invert} = x_scale
+      const {s_compute: y_compute, s_invert: y_invert} = y_scale
 
       const cds = this._data_source(renderer)
       const {glyph} = renderer
@@ -218,13 +220,13 @@ export class PolyDrawToolView extends PolyToolView {
         if (xkey != null && dsx != 0) {
           const xs = (data.get(xkey) ?? [])[index] as number[]
           for (let i = 0, n = xs.length; i < n; i++) {
-            xs[i] = shift_value(x_scale, xs[i], dsx)
+            xs[i] = shift_value(x_compute, x_invert, xs[i], dsx)
           }
         }
         if (ykey != null && dsy != 0) {
           const ys = (data.get(ykey) ?? [])[index] as number[]
           for (let i = 0, n = ys.length; i < n; i++) {
-            ys[i] = shift_value(y_scale, ys[i], dsy)
+            ys[i] = shift_value(y_compute, y_invert, ys[i], dsy)
           }
         }
       }
