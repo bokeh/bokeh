@@ -146,6 +146,24 @@ def test_release_confirmation_includes_version(filename: str, job_name: str) -> 
     assert confirmation["env"]["BOKEH_VERSION"] == "${{ github.event.inputs.version }}"
 
 
+def test_release_build_uses_app_for_repository_update() -> None:
+    with open(TOP_PATH / ".github/workflows/bokeh-release-build.yml") as f:
+        steps = yaml.safe_load(f)["jobs"]["build"]["steps"]
+
+    checkout = next(step for step in steps if step.get("uses", "").startswith("actions/checkout@"))
+    assert checkout["with"]["persist-credentials"] is False
+    upload, token, update = steps[-3:]
+    assert upload["name"] == "Upload Deployment Assets"
+    assert token["uses"].startswith("actions/create-github-app-token@")
+    assert token["id"] == "release-app-token"
+    assert token["with"]["permission-contents"] == "write"
+    assert update["env"]["GH_TOKEN"] == "${{ steps.release-app-token.outputs.token }}"
+    assert update["run"].splitlines() == [
+        "gh auth setup-git --hostname github.com",
+        'python -m release update-release-repository "$BOKEH_VERSION"',
+    ]
+
+
 @pytest.mark.parametrize(
     (
         "filename",
@@ -163,7 +181,7 @@ def test_release_confirmation_includes_version(filename: str, job_name: str) -> 
             "Upload Deployment Assets",
             "${{ vars.AWS_RELEASE_BUILD_ROLE_ARN }}",
             "bokeh-release-build-${{ github.run_id }}",
-            "write",
+            "read",
             "upload-deployment",
         ),
         (
