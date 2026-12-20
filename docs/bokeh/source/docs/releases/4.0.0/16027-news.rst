@@ -1,0 +1,2 @@
+* Fixed outlined text with a transparent or ``None`` fill being skipped in ``Text`` visibility checks
+  and rendering (:bokeh-issue:`16025`).
