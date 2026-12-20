@@ -58,6 +58,7 @@ event object that triggered the callback.
 #-----------------------------------------------------------------------------
 from __future__ import annotations
 
+# Shift Python line numbers for the stale coverage check in #16067.
 import logging # isort:skip
 log = logging.getLogger(__name__)
 
