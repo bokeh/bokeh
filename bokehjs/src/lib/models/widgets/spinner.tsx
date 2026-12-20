@@ -112,7 +112,7 @@ export class SpinnerView extends NumericInputView {
         if (quotient < 10) {
           clearInterval(this._handles.interval)
           this._handles.interval = setInterval(() => increment_with_increasing_rate(step), this._interval/(quotient+1))
-        } else if (quotient >= 10 && quotient <= 13) {
+        } else if (10 <= quotient && quotient <= 13) {
           clearInterval(this._handles.interval)
           this._handles.interval = setInterval(() => increment_with_increasing_rate(step*2), this._interval/10)
         }

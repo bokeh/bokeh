@@ -62,8 +62,8 @@ function orientation(a: number, b: number, c: number, ring: number[]): number {
 
 function on_segment(a: number, b: number, p: number, ring: number[]): boolean {
   const x = ring[2*p], y = ring[2*p + 1]
-  return x >= min(ring[2*a], ring[2*b]) && x <= max(ring[2*a], ring[2*b]) &&
-    y >= min(ring[2*a + 1], ring[2*b + 1]) && y <= max(ring[2*a + 1], ring[2*b + 1])
+  return min(ring[2*a], ring[2*b]) <= x && x <= max(ring[2*a], ring[2*b]) &&
+    min(ring[2*a + 1], ring[2*b + 1]) <= y && y <= max(ring[2*a + 1], ring[2*b + 1])
 }
 
 function segments_intersect(a: number, b: number, c: number, d: number, ring: number[]): boolean {
@@ -94,7 +94,7 @@ export function simple_ring_indices(ring: number[]): number[] | null {
       indices.pop()
     }
   }
-  if (indices.length < 3 || indices.length > max_vertices) {
+  if (indices.length < 3 || max_vertices < indices.length) {
     return null
   }
 

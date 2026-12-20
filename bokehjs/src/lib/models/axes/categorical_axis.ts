@@ -75,7 +75,7 @@ export class CategoricalAxisView extends AxisView {
       }
 
       const pt = (range.synthetic(first!) + range.synthetic(last!))/2
-      if (pt > start && pt < end) {
+      if (start < pt && pt < end) {
         coords[dim].push(pt)
         coords[alt].push(this.loc)
       }

@@ -406,7 +406,7 @@ export class RangeManager {
       if (min_interval != null && min_interval > 0 && new_interval < min_interval) {
         weight = (old_interval - min_interval) / (old_interval - new_interval)
       }
-      if (max_interval != null && max_interval > 0 && new_interval > max_interval) {
+      if (max_interval != null && 0 < max_interval && max_interval < new_interval) {
         weight = (max_interval - old_interval) / (new_interval - old_interval)
       }
       weight = max(0.0, min(1.0, weight))

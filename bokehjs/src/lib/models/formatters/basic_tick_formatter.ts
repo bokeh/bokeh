@@ -63,7 +63,7 @@ export class BasicTickFormatter extends TickFormatter {
       if (tick_abs <= zeroish) {
         continue
       }
-      if (tick_abs >= scientific_limit_high || tick_abs <= scientific_limit_low) {
+      if (tick_abs <= scientific_limit_low || scientific_limit_high <= tick_abs) {
         return true
       }
     }

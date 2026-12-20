@@ -1607,6 +1607,149 @@ const typeof_undefined = {
   },
 }
 
+/**
+ * Enforce number line order of range checks, i.e. of two adjacent comparisons
+ * in an `&&` or `||` chain, that bound the same value from both sides:
+ *
+ *   - inside of a range: `0 < x && x < 1` instead of `x > 0 && x < 1`
+ *     or `x < 1 && x > 0`,
+ *   - outside of a range: `x < 0 || 1 < x` instead of `x < 0 || x > 1`
+ *     or `x > 1 || x < 0`.
+ *
+ * Other comparisons, e.g. a sole `x > 0`, aren't considered, nor are pairs
+ * that compare different values with the same bound, e.g. `x > 0 && y < 0`
+ * or `dx < tol && dy > tol`.
+ *
+ * Comparisons aren't reordered if the second one indexes into a collection,
+ * because the first one may guard it (e.g. `i < n && xs[i] < i`). The fix
+ * is available if it can't change the order of side effects.
+ */
+const inequality_order = {
+  meta: {
+    type: "suggestion",
+    fixable: "code",
+    messages: {
+      order: "Use number line order in range checks, i.e. `{{replacement}}`.",
+    },
+    schema: [],
+  },
+  create(context) {
+    const {sourceCode} = context
+
+    const text = (node) => sourceCode.getText(unparen(node))
+
+    const is_constant = (expr) => {
+      expr = unparen(expr)
+      return expr.type == "Literal" || (expr.type == "UnaryExpression" && is_constant(expr.argument))
+    }
+
+    const some = (node, predicate) => {
+      let found = predicate(node)
+      walk(node, (child) => {
+        found ||= predicate(child)
+      })
+      return found
+    }
+
+    const impure = new Set([
+      "CallExpression", "NewExpression", "AssignmentExpression", "UpdateExpression", "AwaitExpression",
+      "YieldExpression", "TaggedTemplateExpression", "ImportExpression",
+    ])
+    const is_pure = (expr) => !some(expr, (node) => impure.has(node.type))
+    const is_indexing = (expr) => some(expr, (node) => node.type == "MemberExpression" && node.computed && !is_constant(node.property))
+
+    // Normalizes a comparison to `lo < hi` or `lo <= hi`.
+    const comparison = (expr) => {
+      const node = unparen(expr)
+      if (node.type != "BinaryExpression" || !["<", "<=", ">", ">="].includes(node.operator)) {
+        return null
+      }
+      const {operator, left, right} = node
+      const flipped = operator.startsWith(">")
+      const [lo, hi] = flipped ? [right, left] : [left, right]
+      // Take the source around the operator, to preserve any parentheses.
+      const [start, end] = node.range
+      const between = sourceCode.text.slice(left.range[1], right.range[0])
+      const offset = left.range[1] + between.indexOf(operator)
+      const left_text = sourceCode.text.slice(start, offset).trim()
+      const right_text = sourceCode.text.slice(offset + operator.length, end).trim()
+      const ordered = flipped ? `${right_text} ${operator == ">" ? "<" : "<="} ${left_text}` : sourceCode.getText(node)
+      return {
+        node, lo, hi, flipped, ordered,
+        right,
+        movable: !flipped || ((is_pure(left) || is_pure(right)) && !/\/[/*]/.test(between)),
+      }
+    }
+
+    // The value bounded from both sides, as `{lower, upper}` comparisons, i.e. `_ < x` and `x < _`.
+    const find_range = (a, b) => {
+      const candidates = []
+      for (const [lower, upper] of [[a, b], [b, a]]) {
+        const is_bound = lower.hi == lower.right && upper.lo == upper.right
+        if (text(lower.hi) == text(upper.lo) && !is_constant(lower.hi) && !is_bound) {
+          candidates.push({lower, upper})
+        }
+      }
+      // Ambiguous (e.g. `a < b && b < a`), if there's more than one.
+      return candidates.length == 1 ? candidates[0] : null
+    }
+
+    const operands = (node, operator) => {
+      const expr = unparen(node)
+      if (expr.type == "LogicalExpression" && expr.operator == operator) {
+        return [...operands(expr.left, operator), ...operands(expr.right, operator)]
+      } else {
+        return [expr]
+      }
+    }
+
+    return {
+      LogicalExpression(node) {
+        const {operator} = node
+        if (operator == "??") {
+          return
+        }
+        let {parent} = node
+        while (parent.type == "ParenthesizedExpression" || parent.type == "TSNonNullExpression") {
+          parent = parent.parent
+        }
+        if (parent.type == "LogicalExpression" && parent.operator == operator) {
+          return // already handled as a part of the parent
+        }
+
+        const comparisons = operands(node, operator).map(comparison)
+        for (let i = 0, n = comparisons.length - 1; i < n; i++) {
+          const a = comparisons[i]
+          const b = comparisons[i + 1]
+          const range = a != null && b != null ? find_range(a, b) : null
+          if (range == null) {
+            continue
+          }
+          const {lower, upper} = range
+          const first = operator == "&&" ? lower : upper
+          const reorder = first != a && !is_indexing(b.node)
+          if (!reorder && !a.flipped && !b.flipped) {
+            continue
+          }
+          const [new_a, new_b] = reorder ? [b, a] : [a, b]
+          const fixable = a.movable && b.movable && (!reorder || (is_pure(a.node) && is_pure(b.node)))
+          context.report({
+            node: a.node,
+            loc: {start: a.node.loc.start, end: b.node.loc.end},
+            messageId: "order",
+            data: {replacement: `${new_a.ordered} ${operator} ${new_b.ordered}`},
+            fix: fixable ? (fixer) => [
+              fixer.replaceText(a.node, new_a.ordered),
+              fixer.replaceText(b.node, new_b.ordered),
+            ] : null,
+          })
+          i++ // don't report overlapping pairs, the remaining ones are reported after fixing this one
+        }
+      },
+    }
+  },
+}
+
 export default {
   meta: {
     name: "bokeh",
@@ -1621,5 +1764,6 @@ export default {
     "natural-sort": natural_sort,
     "typeof-comparison": typeof_comparison,
     "typeof-undefined": typeof_undefined,
+    "inequality-order": inequality_order,
   },
 }

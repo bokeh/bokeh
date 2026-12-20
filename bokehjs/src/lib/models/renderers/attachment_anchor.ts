@@ -43,7 +43,7 @@ export function attachment_anchor(glyph: Glyph, at: AttachmentAnchor): ResolvedA
   const wedge = glyph instanceof Wedge || glyph instanceof AnnularWedge
   const path = supports_path_marking(glyph) || wedge
   if (isNumber(at)) {
-    return Number.isFinite(at) && at >= 0 && at <= 1 && path ? at : null
+    return Number.isFinite(at) && 0 <= at && at <= 1 && path ? at : null
   }
   const bar = glyph instanceof HBar || glyph instanceof VBar
   switch (at) {

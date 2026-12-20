@@ -33,7 +33,7 @@ export class CategoricalTicker extends Ticker {
 
     for (const factor of factors) {
       const coord = range.synthetic(factor)
-      if (coord > start && coord < end) {
+      if (start < coord && coord < end) {
         result.push(factor)
       }
     }

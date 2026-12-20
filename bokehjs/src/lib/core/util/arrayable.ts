@@ -333,7 +333,7 @@ function _find_index(dir: -1 | 1) {
   return function<T>(array: Arrayable<T>, predicate: (item: T) => boolean): number {
     const length = array.length
     let index = dir > 0 ? 0 : length - 1
-    for (; index >= 0 && index < length; index += dir) {
+    for (; 0 <= index && index < length; index += dir) {
       if (predicate(array[index])) {
         return index
       }

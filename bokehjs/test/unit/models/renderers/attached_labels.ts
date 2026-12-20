@@ -403,7 +403,7 @@ describe("Attached labels", () => {
 
     view.export("png")
 
-    expect(paint.callCount >= 10 && paint.callCount <= 12).to.be.true
+    expect(10 <= paint.callCount && paint.callCount <= 12).to.be.true
     expect((paint.firstCall.thisValue as TextBox).text).to.be.equal("1")
     expect(points.view.masked?.count).to.be.equal(10)
   })

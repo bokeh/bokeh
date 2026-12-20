@@ -384,7 +384,7 @@ export class FactorRange extends Range {
   factor(x: number): Factor | null {
     for (const f of this.factors) {
       const v = this.mapper.map(f)
-      if (x >= (v-0.5) && x < (v+0.5)) {
+      if ((v-0.5) <= x && x < (v+0.5)) {
         return f
       }
     }

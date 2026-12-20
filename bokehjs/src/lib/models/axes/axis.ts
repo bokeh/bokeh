@@ -1253,7 +1253,7 @@ export abstract class AxisView extends GuideRendererView {
 
     for (let ii = 0, n = majors.length; ii < n; ii++) {
       const major = majors[ii]
-      if (major < range_min || major > range_max) {
+      if (major < range_min || range_max < major) {
         continue
       }
       coords[i].push(major)
@@ -1262,7 +1262,7 @@ export abstract class AxisView extends GuideRendererView {
 
     for (let ii = 0, n = minors.length; ii < n; ii++) {
       const minor = minors[ii]
-      if (minor < range_min || minor > range_max) {
+      if (minor < range_min || range_max < minor) {
         continue
       }
       minor_coords[i].push(minor)

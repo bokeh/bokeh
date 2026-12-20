@@ -144,7 +144,7 @@ function edge_source(edges: GraphDataSource.Edges): IndexedDataSource {
 
   const records = edges.map((edge) => {
     if (isArray(edge)) {
-      if (edge.length < 2 || edge.length > 3) {
+      if (edge.length < 2 || 3 < edge.length) {
         throw new Error("an edge tuple must contain source, target, and optional attributes")
       }
       const [start, end, attrs = {}] = edge

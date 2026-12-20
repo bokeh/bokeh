@@ -78,10 +78,10 @@ export class SubsetIndexMapper {
   }
 
   private is_superset_index_in_bounds(superset_index: number): boolean {
-    return superset_index >= 0 && superset_index < this.size
+    return 0 <= superset_index && superset_index < this.size
   }
 
   private is_subset_index_in_bounds(subset_index: number): boolean {
-    return subset_index >= 0 && subset_index < this.size_subset
+    return 0 <= subset_index && subset_index < this.size_subset
   }
 }

@@ -198,7 +198,7 @@ export class ScientificFormatter extends StringFormatter {
   }
 
   override doFormat(row: any, cell: any, value: any, columnDef: any, dataContext: any): string {
-    const need_sci = abs(value) <= this.scientific_limit_low || abs(value) >= this.scientific_limit_high
+    const need_sci = abs(value) <= this.scientific_limit_low || this.scientific_limit_high <= abs(value)
     let precision = this.precision
 
     // toExponential does not handle precision values < 0 correctly
