@@ -23,4 +23,3 @@ dependencies:
   - pytest-html
   - pytest-xdist
   - pytest-timeout
-  - pytest-tornado
