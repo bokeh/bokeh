@@ -1,5 +1,7 @@
 Update input completions and custom editors
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+References: `#15025 <https://github.com/bokeh/bokeh/pull/15025>`__
 
 * ``AutocompleteInput.search_strategy`` now defaults to ``"includes"``
   instead of ``"starts_with"``, so completions match the typed text anywhere,
@@ -29,7 +31,7 @@ Update input completions and custom editors
   :class:`~bokeh.models.TextAreaInput` and
   :class:`~bokeh.models.MultiSelect`, changed. ``prefix`` and ``suffix`` are
   centered vertically.
-* In BokehJS, input widgets render with virtual DOM (:bokeh-pull:`15025`).
+* In BokehJS, input widgets render with virtual DOM.
   This only affects extensions and custom stylesheets:
 
   - Views derived from ``InputWidgetView`` implement ``component()`` and use
