@@ -772,11 +772,6 @@ class ColumnDataSource(ColumnarDataSource):
                     if len(self.data[name][ind_0].shape) != (len(ind)-1):
                         raise ValueError("Shape mismatch between patch slice and sliced data")
 
-                    elif isinstance(ind_0, slice):
-                        _check_slice(ind_0)
-                        if ind_0.stop is not None and ind_0.stop > col_len:
-                            raise ValueError(f"Out-of bounds initial slice sub-index stop ({ind_0.stop}) in patch for column: {name}")
-
                     ind_shape = self.data[name][ind_0].shape
                     for size, subind in zip(ind_shape, ind[1:]):
                         if not isinstance(subind, (int, np.integer, slice)):
@@ -789,6 +784,11 @@ class ColumnDataSource(ColumnarDataSource):
                                 raise ValueError(f"Out-of bounds sub-index start ({subind.start}) in patch for column: {name}")
                         elif not (0 <= subind < size):
                             raise ValueError(f"Out-of bounds sub-index ({subind}) in patch for column: {name}")
+
+                    expected = self.data[name][ind_0][tuple(ind[1:])].size
+                    actual = np.asarray(value).size
+                    if actual != expected:
+                        raise ValueError(f"Patch sub-region for column: {name} expects {expected} values, got {actual}")
 
                 else:
                     raise ValueError(f"Invalid patch index: {ind}")
