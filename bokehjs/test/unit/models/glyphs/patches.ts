@@ -31,7 +31,7 @@ describe("Patches", () => {
             [0, 0, 4, 4, NaN, 1, 2, 2, 1],
           ],
         }
-        const glyph = Patches.create({xs: {field: "xs"}, ys: {field: "ys"}})
+        const glyph = new Patches({xs: {field: "xs"}, ys: {field: "ys"}})
         const view = await create_glyph_view(glyph, data)
         const {xscale, yscale} = view.parent
 
@@ -65,7 +65,7 @@ describe("Patches", () => {
           xs: [[-1, 0, 1, 10, 10, 1], [1, 1, 1, 10, 10, 1], [-1, 0, 1, 10]],
           ys: [[1, 1, 1, 1, 10, 10], [-1, 0, 1, 1, 10, 10], [1, 10, -1, 0]],
         }
-        const glyph = Patches.create({xs: {field: "xs"}, ys: {field: "ys"}})
+        const glyph = new Patches({xs: {field: "xs"}, ys: {field: "ys"}})
         const view = await create_glyph_view(glyph, data, {axis_type: "log"})
         const {xscale, yscale} = view.parent
 

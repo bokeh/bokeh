@@ -175,7 +175,7 @@ export class ImageURLView extends XYGlyphView {
 
   protected _paint(ctx: Context2d, indices: number[], data?: Partial<ImageURL.Data>): void {
     const {sx, sy, sw, sh, angle, global_alpha} = {...this, ...data}
-    const {image, loaders, resolved} = this.inherited_url ? this.base_glyph ?? this : this
+    const {image, loaders, resolved} = this.inherited_url ? this.base ?? this : this
 
     // TODO (bev): take actual border width into account when clipping
     const {frame} = this.renderer.plot_view

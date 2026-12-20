@@ -21,7 +21,12 @@ from pathlib import Path
 from typing import Any
 
 # External imports
-from tornado.httputil import HTTPConnection, HTTPServerRequest
+from tornado.httputil import (
+    HTTPConnection,
+    HTTPHeaders,
+    HTTPServerRequest,
+    RequestStartLine,
+)
 
 # Bokeh imports
 from bokeh.application import Application
@@ -38,6 +43,13 @@ import bokeh.server.views.multi_root_static_handler as bsvm # isort:skip
 #-----------------------------------------------------------------------------
 # General API
 #-----------------------------------------------------------------------------
+
+@pytest.mark.parametrize("path", ["js/bokeh.min.js", r"js\bokeh.min.js"])
+def test_windows_separators(path: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(bsvm.os, "sep", "\\")
+    absolute = bsvm.MultiRootStaticHandler.get_absolute_path({"js": tmp_path}, path)
+    assert Path(absolute) == tmp_path / "bokeh.min.js"
+
 
 def test_multi_root_static_handler(ManagedServerLoop: MSL) -> None:
     application = Application()
@@ -58,7 +70,9 @@ def test_multi_root_static_handler(ManagedServerLoop: MSL) -> None:
             pass
 
     with ManagedServerLoop(application, extra_patterns=url_patterns) as server:
-        request = HTTPServerRequest(method="GET", uri="/custom/static/js/bokeh.min.js", connection=MyHTTPConnection())
+        start = RequestStartLine("GET", "/custom/static/js/bokeh.min.js", "HTTP/1.1")
+        headers = HTTPHeaders({"Host": "localhost"})
+        request = HTTPServerRequest(start_line=start, headers=headers, connection=MyHTTPConnection())
         dispatcher = server._tornado.find_handler(request)
 
         cls = dispatcher.handler_class

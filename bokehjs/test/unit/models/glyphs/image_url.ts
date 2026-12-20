@@ -134,14 +134,14 @@ describe("ImageURL module", () => {
 
     it("should paint all images when some of them are selected", async () => {
       const url = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
-      const image_url = ImageURL.create({url: {field: "url"}, x: {field: "x"}, y: {field: "y"}, w: 10, h: 10})
+      const image_url = new ImageURL({url: {field: "url"}, x: {field: "x"}, y: {field: "y"}, w: 10, h: 10})
       const renderer_view = await create_glyph_renderer_view(image_url, {url: [url, url, url], x: [0, 20, 40], y: [0, 20, 40]})
       renderer_view.model.data_source.selected.indices = [1]
       await renderer_view.ready
 
       const glyph = renderer_view.glyph as ImageURLView
       for (let i = 0; i < 100 && !glyph.image.every((image) => image != null); i++) {
-        glyph.paint(glyph.canvas.create_layer().ctx, new Int32Array([0, 1, 2]))
+        glyph.paint(glyph.canvas.create_layer().ctx, [0, 1, 2])
         await delay(10)
       }
       expect(glyph.image.every((image) => image != null)).to.be.true

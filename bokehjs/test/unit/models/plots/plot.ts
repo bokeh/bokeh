@@ -43,7 +43,7 @@ function new_plot_with_tools(): PlotWithTools {
 
 describe("Plot module", () => {
   it("updates a shared DataRange1d when a plot is removed and re-added", async () => {
-    const x_range = DataRange1d.create({range_padding: 0})
+    const x_range = new DataRange1d({range_padding: 0})
     const left = fig([200, 200], {x_range})
     const right = fig([200, 200], {x_range})
     left.scatter([1, 2], [1, 2])

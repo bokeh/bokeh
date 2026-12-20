@@ -136,7 +136,7 @@ export class CartesianFrameView extends CanvasPanelView {
     for (const range of this.ranges.values()) {
       range.frames.delete(this)
       if (range instanceof DataRange1d) {
-        range.remove_plot(this.plot_view)
+        range.remove_plot(this.parent)
       }
     }
   }

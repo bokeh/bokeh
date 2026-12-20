@@ -39,7 +39,7 @@ describe("Rect glyph", () => {
       // Labels are annotations, because text glyphs can't be drawn with WebGL.
       const labels: [number, number, string][] = [[2, 8.3, "normal"], [6, 8.3, "width = 0"], [6.5, 2.2, "height = 0"]]
       for (const [x, y, text] of labels) {
-        p.add_layout(Label.create({x, y, text, text_align: "center", text_font_size: "11px"}))
+        p.add_layout(new Label({x, y, text, text_align: "center", text_font_size: "11px"}))
       }
       return p
     }
