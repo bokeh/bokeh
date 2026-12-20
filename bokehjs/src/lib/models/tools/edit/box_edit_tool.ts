@@ -15,6 +15,7 @@ import {GlyphRenderer} from "../../renderers/glyph_renderer"
 import type {IndexedDataSource} from "../../sources/indexed_data_source"
 import type {Scale} from "../../scales/scale"
 import {LinearScale} from "../../scales/linear_scale"
+import type {Compute, Invert} from "./edit_tool"
 import {EditTool, EditToolView, shift_interval, shift_value} from "./edit_tool"
 import {tool_icon_box_edit} from "styles/icons.css"
 import {unreachable} from "core/util/assert"
@@ -26,9 +27,6 @@ export type BoxLikeGlyphRenderer = GlyphRenderer & {
   glyph: BoxLikeGlyph
   data_source: IndexedDataSource
 }
-
-type Compute = (x: number) => number
-type Invert = (sx: number) => number
 
 type SizeSpec = {field: string | null, units: string}
 

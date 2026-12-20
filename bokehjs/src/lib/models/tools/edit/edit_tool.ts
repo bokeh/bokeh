@@ -19,8 +19,8 @@ import {GestureTool, GestureToolView} from "../gestures/gesture_tool"
 
 const {min, max} = Math
 
-type Compute = (x: number) => number
-type Invert = (sx: number) => number
+export type Compute = (x: number) => number
+export type Invert = (sx: number) => number
 
 // Moves the interval [lo, hi] by `d` pixels, given the compute and invert
 // functions of a scale. Returns null if the result is not finite (e.g. values
