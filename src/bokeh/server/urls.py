@@ -89,10 +89,11 @@ __all__ = (
 
 type RouteContext = dict[str, Any]
 
-type URLRoutes = list[
+type URLRoute = (
     tuple[str, type[RequestHandler]] |
-    tuple[str, type[RequestHandler], RouteContext],
-]
+    tuple[str, type[RequestHandler], RouteContext]
+)
+type URLRoutes = list[URLRoute]
 
 toplevel_patterns: URLRoutes = [
     (r'/?', RootHandler),

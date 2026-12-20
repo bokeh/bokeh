@@ -80,7 +80,7 @@ if TYPE_CHECKING:
     from .auth_provider import AuthProvider
     from .request import RequestLike
     from .session import ServerSession
-    from .urls import RouteContext, URLRoutes
+    from .urls import RouteContext, URLRoute, URLRoutes
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -459,19 +459,18 @@ class BokehTornado(TornadoApplication):
             all_patterns.append(create_static_handler(self._prefix, key, ctx.application))
 
         for p in extra_patterns + toplevel_patterns:
+            prefixed_pat = (self._prefix + p[0], *p[1:])
             if p[1] == RootHandler:
-                if use_index:
-                    data = {
-                        "applications": self._applications,
-                        "prefix": self._prefix,
-                        "index": self._index,
-                        "use_redirect": redirect_root,
-                    }
-                    prefixed_pat = (self._prefix + p[0], *p[1:], data)
-                    all_patterns.append(prefixed_pat)
-            else:
-                prefixed_pat = (self._prefix + p[0], *p[1:])
-                all_patterns.append(prefixed_pat)
+                if not use_index:
+                    continue
+                prefixed_pat = (*prefixed_pat, {
+                    "applications": self._applications,
+                    "prefix": self._prefix,
+                    "index": self._index,
+                    "use_redirect": redirect_root,
+                })
+            # Tuple unpacking loses the route's fixed length in mypy.
+            all_patterns.append(cast("URLRoute", prefixed_pat))
 
         log.debug("Patterns are:")
         for line in pformat(all_patterns, width=60).split("\n"):
