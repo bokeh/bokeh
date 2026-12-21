@@ -48,6 +48,7 @@ from ..util.dependencies import uses_pandas
 if TYPE_CHECKING:
     import numpy.typing as npt
     import pandas as pd
+    from narwhals.stable.v1.typing import IntoSeries
     from pandas.api.extensions import ExtensionArray
     from pandas.core.groupby import GroupBy
 
@@ -72,7 +73,10 @@ __all__ = (
 # Dev API
 #-----------------------------------------------------------------------------
 
-def get_range(range_input: Range | tuple[float, float] | npt.NDArray[Any] | Sequence[str] | pd.Series[Any] | ExtensionArray | GroupBy[Any] | None) -> Range:  # pyright: ignore[reportInvalidTypeArguments]
+def get_range(
+    range_input: Range | tuple[float, float] | npt.NDArray[Any] | Sequence[str] | IntoSeries | pd.Index[Any]
+    | ExtensionArray | GroupBy[Any] | None,  # pyright: ignore[reportInvalidTypeArguments]
+) -> Range:
     if range_input is None:
         return DataRange1d()
     elif isinstance(range_input, Range):
@@ -93,17 +97,24 @@ def get_range(range_input: Range | tuple[float, float] | npt.NDArray[Any] | Sequ
             except PropertyError:
                 pass
     elif uses_pandas(range_input):
-        from pandas import Series
+        from pandas import Index, Series
         from pandas.api.extensions import ExtensionArray
         from pandas.core.groupby import GroupBy
 
         if isinstance(range_input, Series):
             return get_range(range_input.values)
+        elif isinstance(range_input, Index):
+            return get_range(range_input.to_numpy())
         elif isinstance(range_input, ExtensionArray):
             return get_range(list(range_input))
         elif isinstance(range_input, GroupBy):
             groups: list[Any] = list(range_input.groups.keys())
             return FactorRange(factors=sorted(groups))
+    else:
+        import narwhals.stable.v1 as nw
+
+        if nw.dependencies.is_into_series(range_input):
+            return get_range(nw.from_native(range_input, series_only=True).to_list())
 
     raise ValueError(f"Unrecognized range input: '{range_input}'")
 
