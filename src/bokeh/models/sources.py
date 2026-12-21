@@ -25,7 +25,7 @@ import json
 import math
 import sys
 from collections.abc import MutableSequence
-from dataclasses import asdict, is_dataclass
+from dataclasses import asdict
 from datetime import date
 from functools import partial
 from numbers import Real
@@ -66,6 +66,7 @@ from ..core.validation import warning
 from ..core.validation.warnings import GEOMETRY_ATTRIBUTE_LENGTH_MISMATCH
 from ..geometry import Polygon, polygon
 from ..model import Model
+from ..util.dataclasses import is_dataclass
 from ..util.dependencies import uses_pandas
 from ..util.serialization import (
     convert_datetime_array,
@@ -382,7 +383,7 @@ class ColumnDataSource(ColumnarDataSource):
                 raw_data = self._data_from_df(raw_data)
             elif pd and isinstance(raw_data, pd.core.groupby.GroupBy):
                 raw_data = self._data_from_groupby(raw_data)
-            elif is_dataclass(raw_data) and not isinstance(raw_data, type):
+            elif is_dataclass(raw_data):
                 raw_data = asdict(raw_data)
             else:
                 raise ValueError(f"expected a dict, dataclass, or eager dataframe support by Narwhals, got {raw_data}")
