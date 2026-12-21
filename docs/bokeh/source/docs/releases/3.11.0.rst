@@ -42,6 +42,9 @@ Plotting
 Server and client
 -----------------
 
+* Set ``filename``, ``resources``, ``title`` and ``template`` for a single
+  ``show()`` call. Reuse a Playwright browser or context with ``browser=``
+  in PNG and SVG exports (:bokeh-pull:`15418`, :bokeh-pull:`15419`).
 * Render standalone plots and live sessions as pages or fragments with
   ``embed()`` and ``embed_server()`` (:bokeh-pull:`15418`, :bokeh-pull:`15588`).
 * Release completed next-tick and timeout callbacks without waiting

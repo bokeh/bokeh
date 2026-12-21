@@ -648,3 +648,38 @@ def test_layout_html_on_parent_first() -> None:
 #-----------------------------------------------------------------------------
 # Code
 #-----------------------------------------------------------------------------
+
+
+@pytest.mark.skipif(not _has_playwright, reason="Playwright not installed")
+@pytest.mark.parametrize("use_context", [False, True])
+def test_browser_exports(browser: Browser, use_context: bool, tmp_path: Path) -> None:
+    from bokeh.plotting import figure
+
+    p = figure(width=150, height=100, output_backend="svg")
+    p.scatter([1], [2])
+    client = browser.new_context(device_scale_factor=2) if use_context else browser
+    try:
+        png = bie.export_png(p, filename=tmp_path/"plot.png", browser=client, timeout=10, scale_factor=2)
+        with PIL.Image.open(png) as image:
+            assert image.size == (300, 200)
+        svg = bie.export_svg(p, filename=tmp_path/"plot.svg", browser=client)
+        assert "<svg" in Path(svg[0]).read_text()
+        paths = bie.export_svgs(row(p, p.clone()), filename=str(tmp_path/"many.svg"), browser=client)
+        assert len(paths) == 2
+        assert all("<svg" in Path(path).read_text() for path in paths)
+        assert browser.is_connected()
+        page = client.new_page()
+        page.close()
+    finally:
+        if client is not browser:
+            client.close()
+
+
+@pytest.mark.parametrize("export", [bie.export_png, bie.export_svg, bie.export_svgs])
+def test_browser_conflicts(export) -> None:
+    with pytest.raises(ValueError, match="cannot be combined"):
+        export(Div(), browser=object(), webdriver=object())
+    with pytest.raises(ValueError, match="cannot be combined"):
+        export(Div(), browser=object(), backend="selenium")
+    with pytest.raises(TypeError, match="Playwright"):
+        export(Div(), browser=object())

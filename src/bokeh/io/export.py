@@ -24,7 +24,7 @@ log = logging.getLogger(__name__)
 import os
 from os.path import abspath, expanduser, splitext
 from types import ModuleType
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Literal, overload
 
 # Bokeh imports
 from ..resources import INLINE
@@ -45,7 +45,8 @@ if TYPE_CHECKING:
             Any as BrowserContext,
         )
 
-    DriverLike = WebDriver | Browser | BrowserContext
+    BrowserLike = Browser | BrowserContext
+    DriverLike = WebDriver | BrowserLike
 
     from ..core.types import PathLike
     from ..document import Document
@@ -72,8 +73,21 @@ __all__ = (
 # General API
 #-----------------------------------------------------------------------------
 
+@overload
 def export_png(obj: UIElement | Document, *, filename: PathLike | None = None, width: int | None = None,
-        height: int | None = None, scale_factor: float = 1, webdriver: DriverLike | None = None,
+        height: int | None = None, scale_factor: float = 1,
+        browser: None = None, webdriver: DriverLike | None = None,
+        timeout: int = 5, state: State | None = None, backend: ExportBackendType | None = None) -> str: ...
+
+@overload
+def export_png(obj: UIElement | Document, *, filename: PathLike | None = None, width: int | None = None,
+        height: int | None = None, scale_factor: float = 1,
+        browser: BrowserLike, webdriver: None = None,
+        timeout: int = 5, state: State | None = None, backend: Literal["playwright"] | None = None) -> str: ...
+
+def export_png(obj: UIElement | Document, *, filename: PathLike | None = None, width: int | None = None,
+        height: int | None = None, scale_factor: float = 1,
+        browser: BrowserLike | None = None, webdriver: DriverLike | None = None,
         timeout: int = 5, state: State | None = None, backend: ExportBackendType | None = None) -> str:
     ''' Export the ``UIElement`` object or document as a PNG.
 
@@ -96,6 +110,10 @@ def export_png(obj: UIElement | Document, *, filename: PathLike | None = None, w
         scale_factor (float, optional) : A factor to scale the output PNG by,
             providing a higher resolution while maintaining element relative
             scales.
+
+        browser (Playwright Browser or BrowserContext, optional) :
+            Reuse an open browser or context. Bokeh closes only its own page.
+            Supply either browser or webdriver.
 
         webdriver (selenium.webdriver or playwright Browser/BrowserContext) :
             A browser instance to use for export. Accepts a Selenium
@@ -128,7 +146,7 @@ def export_png(obj: UIElement | Document, *, filename: PathLike | None = None, w
         aspect ratios. It is recommended to use the default ``fixed`` sizing mode.
 
     '''
-    image = get_screenshot_as_png(obj, width=width, height=height, scale_factor=scale_factor, driver=webdriver,
+    image = get_screenshot_as_png(obj, width=width, height=height, scale_factor=scale_factor, browser=browser, driver=webdriver,
                                   timeout=timeout, state=state, backend=backend)
 
     if filename is None:
@@ -142,8 +160,21 @@ def export_png(obj: UIElement | Document, *, filename: PathLike | None = None, w
 
     return abspath(expanduser(filename))
 
+@overload
 def export_svg(obj: UIElement | Document, *, filename: PathLike | None = None, width: int | None = None,
-        height: int | None = None, webdriver: DriverLike | None = None, timeout: int = 5,
+        height: int | None = None,
+        browser: None = None, webdriver: DriverLike | None = None, timeout: int = 5,
+        state: State | None = None, backend: ExportBackendType | None = None) -> list[str]: ...
+
+@overload
+def export_svg(obj: UIElement | Document, *, filename: PathLike | None = None, width: int | None = None,
+        height: int | None = None,
+        browser: BrowserLike, webdriver: None = None, timeout: int = 5,
+        state: State | None = None, backend: Literal["playwright"] | None = None) -> list[str]: ...
+
+def export_svg(obj: UIElement | Document, *, filename: PathLike | None = None, width: int | None = None,
+        height: int | None = None,
+        browser: BrowserLike | None = None, webdriver: DriverLike | None = None, timeout: int = 5,
         state: State | None = None, backend: ExportBackendType | None = None) -> list[str]:
     ''' Export a layout as SVG file or a document as a set of SVG files.
 
@@ -162,7 +193,11 @@ def export_svg(obj: UIElement | Document, *, filename: PathLike | None = None, w
         height (int) : the desired height of the exported layout obj only if
             it's a Plot instance. Otherwise the height kwarg is ignored.
 
-        webdriver (selenium.webdriver) : a selenium webdriver instance to use
+        browser (Playwright Browser or BrowserContext, optional) :
+            Reuse an open browser or context. Bokeh closes only its own page.
+            Supply either browser or webdriver.
+
+        webdriver (WebDriver, Browser or BrowserContext) : a browser instance to use
             to export the image.
 
         timeout (int) : the maximum amount of time (in seconds) to wait for
@@ -175,7 +210,7 @@ def export_svg(obj: UIElement | Document, *, filename: PathLike | None = None, w
         backend (ExportBackendType, optional) :
             Which browser backend to use for export. If None, uses the
             ``BOKEH_EXPORT_BACKEND`` setting (default: auto-detect).
-            Passing a ``webdriver`` instance forces the Selenium backend.
+            Passing a ``webdriver`` instance overrides this setting.
 
     Returns:
         list[str] : the list of filenames where the SVGs files are saved.
@@ -185,11 +220,25 @@ def export_svg(obj: UIElement | Document, *, filename: PathLike | None = None, w
         aspect ratios. It is recommended to use the default ``fixed`` sizing mode.
 
     '''
-    svgs = get_svg(obj, width=width, height=height, driver=webdriver, timeout=timeout, state=state, backend=backend)
+    svgs = get_svg(obj, width=width, height=height, browser=browser, driver=webdriver,
+                   timeout=timeout, state=state, backend=backend)
     return _write_collection(svgs, filename, "svg")
 
+@overload
 def export_svgs(obj: UIElement | Document, *, filename: str | None = None, width: int | None = None,
-        height: int | None = None, webdriver: DriverLike | None = None, timeout: int = 5,
+        height: int | None = None,
+        browser: None = None, webdriver: DriverLike | None = None, timeout: int = 5,
+        state: State | None = None, backend: ExportBackendType | None = None) -> list[str]: ...
+
+@overload
+def export_svgs(obj: UIElement | Document, *, filename: str | None = None, width: int | None = None,
+        height: int | None = None,
+        browser: BrowserLike, webdriver: None = None, timeout: int = 5,
+        state: State | None = None, backend: Literal["playwright"] | None = None) -> list[str]: ...
+
+def export_svgs(obj: UIElement | Document, *, filename: str | None = None, width: int | None = None,
+        height: int | None = None,
+        browser: BrowserLike | None = None, webdriver: DriverLike | None = None, timeout: int = 5,
         state: State | None = None, backend: ExportBackendType | None = None) -> list[str]:
     ''' Export the SVG-enabled plots within a layout. Each plot will result
     in a distinct SVG file.
@@ -209,7 +258,11 @@ def export_svgs(obj: UIElement | Document, *, filename: str | None = None, width
         height (int) : the desired height of the exported layout obj only if
             it's a Plot instance. Otherwise the height kwarg is ignored.
 
-        webdriver (selenium.webdriver) : a selenium webdriver instance to use
+        browser (Playwright Browser or BrowserContext, optional) :
+            Reuse an open browser or context. Bokeh closes only its own page.
+            Supply either browser or webdriver.
+
+        webdriver (WebDriver, Browser or BrowserContext) : a browser instance to use
             to export the image.
 
         timeout (int) : the maximum amount of time (in seconds) to wait for
@@ -222,7 +275,7 @@ def export_svgs(obj: UIElement | Document, *, filename: str | None = None, width
         backend (ExportBackendType, optional) :
             Which browser backend to use for export. If None, uses the
             ``BOKEH_EXPORT_BACKEND`` setting (default: auto-detect).
-            Passing a ``webdriver`` instance forces the Selenium backend.
+            Passing a ``webdriver`` instance overrides this setting.
 
     Returns:
         filenames (list(str)) : the list of filenames where the SVGs files are saved.
@@ -232,7 +285,8 @@ def export_svgs(obj: UIElement | Document, *, filename: str | None = None, width
         aspect ratios. It is recommended to use the default ``fixed`` sizing mode.
 
     '''
-    svgs = get_svgs(obj, width=width, height=height, driver=webdriver, timeout=timeout, state=state, backend=backend)
+    svgs = get_svgs(obj, width=width, height=height, browser=browser, driver=webdriver,
+                   timeout=timeout, state=state, backend=backend)
 
     if len(svgs) == 0:
         log.warning("No SVG Plots were found.")
@@ -255,6 +309,16 @@ def _is_playwright_browser(obj: object) -> bool:
     if sync_api is None:
         return False
     return isinstance(obj, (sync_api.Browser, sync_api.BrowserContext))
+
+
+def _select_driver(browser: BrowserLike | None, driver: DriverLike | None, backend: ExportBackendType | None) -> DriverLike | None:
+    if browser is None:
+        return driver
+    if driver is not None or backend not in (None, "playwright"):
+        raise ValueError("browser cannot be combined with webdriver, driver or a non-Playwright backend")
+    if not _is_playwright_browser(browser):
+        raise TypeError("browser must be a Playwright Browser or BrowserContext")
+    return browser
 
 
 def _resolve_backend(driver: DriverLike | None, backend: ExportBackendType | None) -> ModuleType:
@@ -311,7 +375,8 @@ def _resolve_backend(driver: DriverLike | None, backend: ExportBackendType | Non
     )
 
 
-def get_screenshot_as_png(obj: UIElement | Document, *, driver: DriverLike | None = None, timeout: int = 5,
+def get_screenshot_as_png(obj: UIElement | Document, *, browser: BrowserLike | None = None,
+        driver: DriverLike | None = None, timeout: int = 5,
         resources: Resources = INLINE, width: int | None = None, height: int | None = None,
         scale_factor: float = 1, state: State | None = None, backend: ExportBackendType | None = None) -> Image.Image:
     ''' Get a screenshot of a ``UIElement`` object.
@@ -319,6 +384,9 @@ def get_screenshot_as_png(obj: UIElement | Document, *, driver: DriverLike | Non
     Args:
         obj (UIElement or Document) : a Layout (Row/Column), Plot or Widget
             object or Document to export.
+
+        browser (Playwright Browser or BrowserContext, optional) :
+            Reuse a browser or context instead of passing driver.
 
         driver (selenium.webdriver or playwright Browser/BrowserContext) :
             A browser instance to use for export. The backend is
@@ -348,24 +416,29 @@ def get_screenshot_as_png(obj: UIElement | Document, *, driver: DriverLike | Non
         aspect ratios. It is recommended to use the default ``fixed`` sizing mode.
 
     '''
+    driver = _select_driver(browser, driver, backend)
     backend_module = _resolve_backend(driver, backend)
     return backend_module.get_screenshot_as_png(
         obj, driver=driver, timeout=timeout, resources=resources,
         width=width, height=height, scale_factor=scale_factor, state=state,
     )
 
-def get_svg(obj: UIElement | Document, *, driver: DriverLike | None = None, timeout: int = 5,
+def get_svg(obj: UIElement | Document, *, browser: BrowserLike | None = None,
+        driver: DriverLike | None = None, timeout: int = 5,
         resources: Resources = INLINE, width: int | None = None, height: int | None = None,
         state: State | None = None, backend: ExportBackendType | None = None) -> list[str]:
+    driver = _select_driver(browser, driver, backend)
     backend_module = _resolve_backend(driver, backend)
     return backend_module.get_svg(
         obj, driver=driver, timeout=timeout, resources=resources,
         width=width, height=height, state=state,
     )
 
-def get_svgs(obj: UIElement | Document, *, driver: DriverLike | None = None, timeout: int = 5,
+def get_svgs(obj: UIElement | Document, *, browser: BrowserLike | None = None,
+        driver: DriverLike | None = None, timeout: int = 5,
         resources: Resources = INLINE, width: int | None = None, height: int | None = None,
         state: State | None = None, backend: ExportBackendType | None = None) -> list[str]:
+    driver = _select_driver(browser, driver, backend)
     backend_module = _resolve_backend(driver, backend)
     return backend_module.get_svgs(
         obj, driver=driver, timeout=timeout, resources=resources,

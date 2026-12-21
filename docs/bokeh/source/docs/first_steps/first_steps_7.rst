@@ -14,46 +14,33 @@ visualizations.
 Creating a standalone HTML file
 -------------------------------
 
-All examples so far have used the |show| function to save your visualization to
-an HTML file. This HTML file contains all the necessary information to display
-your plot.
+Outside a notebook, |show| writes an HTML file and opens it in your web
+browser. By default, a script called ``plot.py`` creates ``plot.html``
+beside the script. If Bokeh cannot determine the script name or write to
+that directory, it uses a temporary file.
 
-To customize the file Bokeh creates for your visualization, import and call the
-|output_file| function. ``output_file()`` accepts various file-related
-arguments. For example:
+Pass ``filename`` and ``title`` to choose the file name and browser tab
+title for one call:
 
-* ``filename``: the filename for the HTML file
-* ``title``: the title for you document (to be used in the HTML's ``<title>``
-  tag)
+.. code-block:: python
 
-If you don't use the ``output_file()`` function to define a custom file name,
-Bokeh defaults to using the file name of the currently running Python script for
-the filename of the HTML output. If a script filename is not available (for
-instance, in a Jupyter notebook), then Bokeh will generate a random filename.
+    show(p, filename="readings.html", title="Daily readings")
 
-Bokeh creates the HTML file when you call the |show| function. This function
-also automatically opens a web browser to display the HTML file.
-
-If you want Bokeh to only generate the file but not open it in a web browser,
-use the |save| function instead.
-
-You need to import the |save| and |output_file| functions before using,
-just like you did for |show|.
+To write the file without opening a browser, use |save|. Here,
+``resources="inline"`` includes BokehJS in the file so the plot works
+offline.
 
 .. literalinclude:: examples/first_steps_7_export_html.py
    :language: python
-   :emphasize-lines: 1,8,17
+   :emphasize-lines: 1,14
+
+By default, HTML pages load BokehJS from Bokeh's servers. Use |output_file|
+to set defaults for subsequent calls to |show| and |save|. Options passed
+directly to either function apply only to that call.
 
 .. seealso::
     For more information on embedding Bokeh visualizations online, see
     :ref:`ug_output_embed` in the user guide.
-
-.. note::
-    By default, Bokeh-generated HTML files include a standard version of BokehJS
-    that is automatically downloaded from Bokeh's servers. Use the argument
-    ``mode`` with the function ``output_file()`` to change this behavior. For
-    more information, see |output_file| and :class:`~bokeh.resources.Resources`
-    in the reference guide.
 
 .. _first_steps_7_jupyter_notebook:
 

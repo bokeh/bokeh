@@ -200,3 +200,53 @@ def test(mock_save: MagicMock, mock_abspath: MagicMock):
 #-----------------------------------------------------------------------------
 # Code
 #-----------------------------------------------------------------------------
+
+
+@patch('bokeh.io.showing.get_browser_controller')
+def test_per_call_output(controller: MagicMock, tmp_path) -> None:
+    from jinja2 import Template
+
+    from bokeh.models import Div
+    from bokeh.resources import INLINE
+
+    state = State()
+    obj = Div(text="plot")
+    state.document.add_root(obj)
+    state.document.title = "original"
+    path = tmp_path/"single.html"
+    with patch.object(bis, "curstate", return_value=state):
+        assert bis.show(obj, filename=path) is None
+        assert "<title>original</title>" in path.read_text()
+        assert state.file is None
+        controller.return_value.open.assert_called_once_with(path.as_uri(), new=2)
+        state.output_file(tmp_path/"saved.html", title="saved", mode="cdn")
+        saved = state.file
+        bis.show(obj, filename=path, resources=INLINE, title="A&B",
+                 template=Template("{{ title|e }} {{ roots|length }} {{ bokeh_js }}"))
+        html = path.read_text()
+        assert html.startswith("A&amp;B 1 ")
+        assert "cdn.bokeh.org/bokeh/release/" not in html
+        assert state.file is saved
+        assert state.document.title == "original"
+        bis.show(obj)
+        html = (tmp_path/"saved.html").read_text()
+        assert "<title>saved</title>" in html and "cdn.bokeh.org" in html
+        bis.show(obj, resources="absolute", template="{% block title %}custom{% endblock %}")
+        assert "custom" in (tmp_path/"saved.html").read_text()
+
+
+def test_notebook_file_options(tmp_path) -> None:
+    from bokeh.models import Div
+
+    state = State()
+    state.output_notebook()
+    with patch.object(bis, "curstate", return_value=state), patch.object(bis, "run_notebook_hook") as hook:
+        with pytest.raises(ValueError, match="filename"):
+            bis.show(Div(), title="test")
+        with pytest.raises(ValueError, match="applications"):
+            bis.show(Application(), template="test")
+        with patch.object(bis, "get_browser_controller"):
+            bis.show(Div(), filename=tmp_path/"single.html")
+        hook.assert_not_called()
+        assert state.notebook and state.file is None
+        assert "<title>Bokeh Plot</title>" in (tmp_path/"single.html").read_text()
