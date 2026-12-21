@@ -25,6 +25,7 @@ import json
 import math
 import sys
 from collections.abc import MutableSequence
+from copy import copy
 from dataclasses import asdict, is_dataclass
 from datetime import date
 from functools import partial
@@ -44,6 +45,7 @@ from typing import (
     TypeGuard,
     cast,
 )
+from weakref import WeakKeyDictionary, WeakSet
 
 import numpy as np
 
@@ -84,8 +86,15 @@ if TYPE_CHECKING:
 
     from ..core.types import PathLike
     from ..document import Document
-    from ..document.events import DocumentPatchedEvent, Invoker, ModelChangedEvent
+    from ..document.events import (
+        ColumnDataChangedEvent,
+        DocumentPatchedEvent,
+        Invoker,
+        ModelChangedEvent,
+    )
     from ..document.origin import Setter
+
+_PENDING_DATA_EVENTS: WeakKeyDictionary[ColumnDataSource, WeakSet[ColumnDataChangedEvent]] = WeakKeyDictionary()
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -599,6 +608,27 @@ class ColumnDataSource(ColumnarDataSource):
 
             warn(f"Unable to find column '{name}' in data source")
 
+    def _trigger(self, attr: str, old: Any, new: Any,
+            hint: DocumentPatchedEvent | None = None, *, setter: Setter | None = None) -> None:
+        if self.document is not None:
+            from ..document.events import ColumnDataChangedEvent
+
+            if isinstance(hint, ColumnDataChangedEvent) and hint.data is None:
+                _PENDING_DATA_EVENTS.setdefault(self, WeakSet()).add(hint)
+        super()._trigger(attr, old, new, hint, setter=setter)
+
+    def _snapshot_pending_data_events(self) -> None:
+        pending = _PENDING_DATA_EVENTS.pop(self, None)
+        if not pending:
+            return
+        for event in pending:
+            if event.data is None:
+                data = event._data_to_serialize()
+                event.data = {
+                    col: copy(value) if isinstance(value, MutableSequence) and not isinstance(value, np.ndarray) else value
+                    for col, value in data.items()
+                }
+
     def stream(self, new_data: DataDictArg, rollover: int | None = None) -> None:
         ''' Efficiently update data source columns with new append-only data.
 
@@ -761,6 +791,7 @@ class ColumnDataSource(ColumnarDataSource):
             else:
                 new_data[key] = values
 
+        self._snapshot_pending_data_events()
         self.data._stream(self.document, self, new_data, rollover, setter)
 
     def patch(self, patches: Patches) -> None:
