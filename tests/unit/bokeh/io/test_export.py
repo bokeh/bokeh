@@ -20,8 +20,9 @@ import pytest ; pytest
 import asyncio
 import re
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
@@ -123,6 +124,15 @@ def disable_max_image_pixels():
 # Dev API
 #-----------------------------------------------------------------------------
 
+@contextmanager
+def plot_hidpi_warnings() -> Iterator[None]:
+    with pytest.warns(BokehDeprecationWarning) as caught:
+        yield
+    assert len(caught) == 2
+    assert "Direct Plot" in str(caught[0].message)
+    assert "Plot.hidpi is deprecated" in str(caught[1].message)
+
+
 # -- Selenium-backend tests ---------------------------------------------------
 
 @pytest.mark.selenium
@@ -134,7 +144,7 @@ def test_get_screenshot_as_png(webdriver: WebDriver, dimensions: tuple[int, int]
     width, height = dimensions
     border = 5
 
-    with pytest.warns(BokehDeprecationWarning, match=r"Plot\.hidpi is deprecated"):
+    with plot_hidpi_warnings():
         layout = Plot(x_range=Range1d(), y_range=Range1d(),
                       height=width, width=height,
                       min_border=border,
@@ -162,7 +172,7 @@ def test_get_screenshot_as_png_with_glyph(webdriver: WebDriver, dimensions: tupl
     width, height = dimensions
     border = 5
 
-    with pytest.warns(BokehDeprecationWarning, match=r"Plot\.hidpi is deprecated"):
+    with plot_hidpi_warnings():
         layout = Plot(x_range=Range1d(-1, 1), y_range=Range1d(-1, 1),
                       height=width, width=height,
                       toolbar_location=None,
@@ -248,16 +258,17 @@ def test_get_screenshot_as_png_with_unicode_unminified(webdriver: WebDriver) -> 
 
 @pytest.mark.selenium
 def test_get_svg_no_svg_present(webdriver: WebDriver) -> None:
-    layout = Plot(
-        x_range=Range1d(), y_range=Range1d(),
-        toolbar_location=None,
-        height=20, width=20,
-        min_border=0,
-        outline_line_color=None,
-        border_fill_color=None,
-        background_fill_color="red",
-        output_backend="canvas",
-    )
+    with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+        layout = Plot(
+            x_range=Range1d(), y_range=Range1d(),
+            toolbar_location=None,
+            height=20, width=20,
+            min_border=0,
+            outline_line_color=None,
+            border_fill_color=None,
+            background_fill_color="red",
+            output_backend="canvas",
+        )
 
     with silenced(MISSING_RENDERERS):
         svgs = bie.get_svg(layout, driver=webdriver)
@@ -275,12 +286,13 @@ def test_get_svg_no_svg_present(webdriver: WebDriver) -> None:
 @pytest.mark.selenium
 def test_get_svg_with_svg_present(webdriver: WebDriver) -> None:
     def plot(color: str):
-        return Plot(
-            x_range=Range1d(), y_range=Range1d(),
-            height=20, width=20, toolbar_location=None,
-            outline_line_color=None, border_fill_color=None,
-            background_fill_color=color, output_backend="svg",
-        )
+        with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+            return Plot(
+                x_range=Range1d(), y_range=Range1d(),
+                height=20, width=20, toolbar_location=None,
+                outline_line_color=None, border_fill_color=None,
+                background_fill_color=color, output_backend="svg",
+            )
 
     layout = row([plot("red"), plot("blue")])
 
@@ -316,12 +328,13 @@ def test_get_svg_with_implicit_document_and_theme(webdriver: WebDriver) -> None:
         })
 
         def p(color: str):
-            plot = Plot(
-                x_range=Range1d(-1, 1), y_range=Range1d(-1, 1),
-                height=200, width=200,
-                toolbar_location=None,
-                output_backend="svg",
-            )
+            with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+                plot = Plot(
+                    x_range=Range1d(-1, 1), y_range=Range1d(-1, 1),
+                    height=200, width=200,
+                    toolbar_location=None,
+                    output_backend="svg",
+                )
             plot.add_glyph(Circle(x=0, y=0, radius=1, fill_color=color))
             return plot
 
@@ -332,7 +345,8 @@ def test_get_svg_with_implicit_document_and_theme(webdriver: WebDriver) -> None:
 
 @pytest.mark.selenium
 def test_get_svgs_no_svg_present() -> None:
-    layout = Plot(x_range=Range1d(), y_range=Range1d(), height=20, width=20, toolbar_location=None)
+    with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+        layout = Plot(x_range=Range1d(), y_range=Range1d(), height=20, width=20, toolbar_location=None)
 
     with silenced(MISSING_RENDERERS):
         svgs = bie.get_svgs(layout)
@@ -342,12 +356,13 @@ def test_get_svgs_no_svg_present() -> None:
 @pytest.mark.selenium
 def test_get_svgs_with_svg_present(webdriver: WebDriver) -> None:
     def plot(color: str):
-        return Plot(
-            x_range=Range1d(), y_range=Range1d(),
-            height=20, width=20, toolbar_location=None,
-            outline_line_color=None, border_fill_color=None,
-            background_fill_color=color, output_backend="svg",
-        )
+        with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+            return Plot(
+                x_range=Range1d(), y_range=Range1d(),
+                height=20, width=20, toolbar_location=None,
+                outline_line_color=None, border_fill_color=None,
+                background_fill_color=color, output_backend="svg",
+            )
 
     layout = row([plot("red"), plot("blue")])
 
@@ -372,17 +387,18 @@ def test_get_svgs_with_svg_present(webdriver: WebDriver) -> None:
 @pytest.mark.selenium
 def test_get_svgs_with_Legend__issue_14502(webdriver: WebDriver) -> None:
     def plot(color: str):
-        return Plot(
-            x_range=DataRange1d(), y_range=DataRange1d(),
-            width=100, height=100,
-            min_border=0,
-            toolbar_location=None,
-            outline_line_color=None,
-            border_fill_color=None,
-            output_backend="svg",
-            renderers=[],
-            center=[Legend(items=[LegendItem(label=f"Legend Item: {color}")])],
-        )
+        with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+            return Plot(
+                x_range=DataRange1d(), y_range=DataRange1d(),
+                width=100, height=100,
+                min_border=0,
+                toolbar_location=None,
+                outline_line_color=None,
+                border_fill_color=None,
+                output_backend="svg",
+                renderers=[],
+                center=[Legend(items=[LegendItem(label=f"Legend Item: {color}")])],
+            )
 
     layout = row([plot("red"), plot("blue")])
 
@@ -421,7 +437,7 @@ class TestPlaywrightPNG:
         width, height = dimensions
         border = 5
 
-        with pytest.warns(BokehDeprecationWarning, match=r"Plot\.hidpi is deprecated"):
+        with plot_hidpi_warnings():
             layout = Plot(x_range=Range1d(), y_range=Range1d(),
                           height=width, width=height,
                           min_border=border,
@@ -441,7 +457,7 @@ class TestPlaywrightPNG:
         width, height = 144, 144
         border = 5
 
-        with pytest.warns(BokehDeprecationWarning, match=r"Plot\.hidpi is deprecated"):
+        with plot_hidpi_warnings():
             layout = Plot(x_range=Range1d(-1, 1), y_range=Range1d(-1, 1),
                           height=width, width=height,
                           toolbar_location=None,
@@ -484,13 +500,14 @@ class TestPlaywrightSVG:
         # Use a canvas-backend plot with a solid red background; the canvas
         # renderer emits a single <path> filled with that color, which gives
         # us a concrete marker to assert on.
-        layout = Plot(
-            x_range=Range1d(), y_range=Range1d(),
-            toolbar_location=None, height=20, width=20,
-            min_border=0, outline_line_color=None,
-            border_fill_color=None, background_fill_color="red",
-            output_backend="canvas",
-        )
+        with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+            layout = Plot(
+                x_range=Range1d(), y_range=Range1d(),
+                toolbar_location=None, height=20, width=20,
+                min_border=0, outline_line_color=None,
+                border_fill_color=None, background_fill_color="red",
+                output_backend="canvas",
+            )
         with silenced(MISSING_RENDERERS):
             svgs = bie.get_svg(layout, driver=browser)
         assert isinstance(svgs, list) and len(svgs) == 1
@@ -502,14 +519,15 @@ class TestPlaywrightSVG:
         # text marker we can assert on. Mirrors the selenium-side
         # test_get_svgs_with_Legend__issue_14502.
         def plot(color: str):
-            return Plot(
-                x_range=DataRange1d(), y_range=DataRange1d(),
-                width=100, height=100,
-                min_border=0, toolbar_location=None,
-                outline_line_color=None, border_fill_color=None,
-                output_backend="svg", renderers=[],
-                center=[Legend(items=[LegendItem(label=f"Legend Item: {color}")])],
-            )
+            with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+                return Plot(
+                    x_range=DataRange1d(), y_range=DataRange1d(),
+                    width=100, height=100,
+                    min_border=0, toolbar_location=None,
+                    outline_line_color=None, border_fill_color=None,
+                    output_backend="svg", renderers=[],
+                    center=[Legend(items=[LegendItem(label=f"Legend Item: {color}")])],
+                )
         layout = row([plot("red"), plot("blue")])
         with silenced(MISSING_RENDERERS):
             svgs = bie.get_svgs(layout, driver=browser)
@@ -524,13 +542,14 @@ def test_implicit_playwright_browser_across_execution_contexts__issues_15401_154
     tmp_path: Path,
     contexts: tuple[Literal["sync", "async"], Literal["sync", "async"]],
 ) -> None:
-    layout = Plot(
-        x_range=Range1d(), y_range=Range1d(),
-        toolbar_location=None, height=20, width=20,
-        min_border=0, outline_line_color=None,
-        border_fill_color=None, background_fill_color="red",
-        output_backend="canvas",
-    )
+    with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+        layout = Plot(
+            x_range=Range1d(), y_range=Range1d(),
+            toolbar_location=None, height=20, width=20,
+            min_border=0, outline_line_color=None,
+            border_fill_color=None, background_fill_color="red",
+            output_backend="canvas",
+        )
 
     suffix = "-".join(contexts)
     svg_path = tmp_path / f"plot-{suffix}.svg"
@@ -590,8 +609,9 @@ class TestResolveBackend:
 def test_get_layout_html_resets_plot_dims() -> None:
     initial_height, initial_width = 200, 250
 
-    layout = Plot(x_range=Range1d(), y_range=Range1d(),
-                  height=initial_height, width=initial_width)
+    with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+        layout = Plot(x_range=Range1d(), y_range=Range1d(),
+                      height=initial_height, width=initial_width)
 
     with silenced(MISSING_RENDERERS):
         bie.get_layout_html(layout, height=100, width=100)
@@ -600,7 +620,8 @@ def test_get_layout_html_resets_plot_dims() -> None:
     assert layout.width == initial_width
 
 def test_layout_html_on_child_first() -> None:
-    p = Plot(x_range=Range1d(), y_range=Range1d())
+    with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+        p = Plot(x_range=Range1d(), y_range=Range1d())
 
     with silenced(MISSING_RENDERERS):
         bie.get_layout_html(p, height=100, width=100)
@@ -610,7 +631,8 @@ def test_layout_html_on_child_first() -> None:
         bie.get_layout_html(layout)
 
 def test_layout_html_on_parent_first() -> None:
-    p = Plot(x_range=Range1d(), y_range=Range1d())
+    with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+        p = Plot(x_range=Range1d(), y_range=Range1d())
 
     with silenced(MISSING_RENDERERS):
         layout = row(p)

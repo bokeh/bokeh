@@ -29,6 +29,7 @@ from bokeh.models import (
 )
 from bokeh.plotting import figure
 from bokeh.themes import Theme
+from bokeh.util.warnings import BokehDeprecationWarning
 
 
 def test_cartesian_hierarchy() -> None:
@@ -39,7 +40,11 @@ def test_cartesian_hierarchy() -> None:
     assert issubclass(figure, XYPlot)
     doc = Document()
     doc.theme = Theme(json={"attrs": {"Plot": {"width": 345}}})
-    for plot in [Plot(), XYPlot(), figure(), GMapPlot(api_key="", map_options=GMapOptions(lat=0, lng=0))]:
+    with pytest.warns(BokehDeprecationWarning, match=r"Direct Plot.*XYPlot") as caught:
+        original = Plot()
+    assert len(caught) == 1
+    assert caught[0].filename == __file__
+    for plot in [original, XYPlot(), figure(), GMapPlot(api_key="", map_options=GMapOptions(lat=0, lng=0))]:
         doc.add_root(plot)
         assert plot.width == 345
     data = doc.to_json(deferred=False)
@@ -62,14 +67,22 @@ def test_matching_collections(singular: str, plural: str) -> None:
         old = getattr(plot, singular)
         new = getattr(plot, plural)
         assert isinstance(new, Many)
-        assert list(old) == list(new)
-        assert old[:] == new[:]
+        with pytest.warns(BokehDeprecationWarning, match=f"plot.{plural}"):
+            assert list(old) == list(new)
+        with pytest.warns(BokehDeprecationWarning, match=f"plot.{plural}"):
+            assert old[:] == new[:]
         if new:
-            assert old[0] is new.first
-            old.name = "one"
+            with pytest.warns(BokehDeprecationWarning, match=f"plot.{plural}"):
+                assert old[0] is new.first
+            if len(new) == 1:
+                old.name = "one"
+            else:
+                with pytest.warns(BokehDeprecationWarning, match=f"plot.{plural}"):
+                    old.name = "one"
             assert all(item.name == "one" for item in new)
             new.name = "two"
-            assert all(item.name == "two" for item in old)
+            with pytest.warns(BokehDeprecationWarning, match=f"plot.{plural}"):
+                assert all(item.name == "two" for item in old)
 
 
 def test_axis_assignments() -> None:
@@ -87,3 +100,24 @@ def test_axis_assignments() -> None:
     assert p.xaxis.ticker is axis.ticker
     with pytest.raises(ValueError):
         axis.update(formatter={1: "one"})
+
+
+def test_singular_access() -> None:
+    class CustomPlot(Plot):
+        pass
+
+    assert isinstance(CustomPlot(), Plot)
+    p = figure()
+    p.xaxis.visible = False
+    assert p.xaxis.visible is False
+    for operation in [len, iter, bool]:
+        with pytest.warns(BokehDeprecationWarning, match="plot.xaxes") as caught:
+            operation(p.xaxis)
+        assert len(caught) == 1
+        assert caught[0].filename == __file__
+    with pytest.warns(BokehDeprecationWarning, match="plot.axes"):
+        p.axis.visible = False
+    with pytest.warns(BokehDeprecationWarning, match="plot.axes"):
+        assert p.axis.visible == [False, False]
+    with pytest.warns(BokehDeprecationWarning, match="plot.legends"), pytest.raises(AttributeError):
+        p.legend.visible

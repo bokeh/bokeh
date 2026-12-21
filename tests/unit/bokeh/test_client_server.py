@@ -48,6 +48,7 @@ from bokeh.document.events import ModelChangedEvent, TitleChangedEvent
 from bokeh.model import Model
 from bokeh.models import ColumnDataSource, Plot
 from bokeh.util.token import generate_jwt_token
+from bokeh.util.warnings import BokehDeprecationWarning
 from tests.support.plugins.managed_server_loop import MSL
 from tests.support.util.env import envset
 
@@ -1077,7 +1078,8 @@ def test_unit_spec_changes_do_not_boomerang(monkeypatch: pytest.MonkeyPatch, Man
 def test_session_show_adds_obj_to_curdoc_if_necessary(m: MagicMock) -> None:
     session = ClientSession()
     session._document = Document()
-    p = Plot()
+    with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+        p = Plot()
     assert session.document.roots == []
     session.show(p)
     assert session.document.roots == [p]

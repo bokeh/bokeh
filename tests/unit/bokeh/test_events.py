@@ -31,6 +31,7 @@ from bokeh.models import (
     TextInput,
 )
 from bokeh.models.widgets.inputs import ClearInput
+from bokeh.util.warnings import BokehDeprecationWarning
 
 # Module under test
 from bokeh import events # isort:skip
@@ -80,7 +81,8 @@ def test_common_decode_json() -> None:
         elif issubclass(event_cls, ClearInput):
             model = FileInput()
         else:
-            model = Plot()
+            with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+                model = Plot()
 
         entries = []
         if issubclass(event_cls, events.ModelEvent):
@@ -110,7 +112,8 @@ def test_pointevent_subclass_decode_json() -> None:
         if event_cls.event_name is None:
             continue # Skip abstract base class
 
-        model = Plot()
+        with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+            model = Plot()
 
         decoder = Deserializer(references=[model])
         event = decoder.decode(dict(
@@ -135,7 +138,8 @@ def test_pointevent_subclass_decode_json() -> None:
         assert event.y == 100
 
 def test_panevent_decode_json() -> None:
-    model = Plot()
+    with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+        model = Plot()
 
     decoder = Deserializer(references=[model])
     event = decoder.decode(dict(
@@ -180,7 +184,8 @@ def test_mousewheelevent_decode_json() -> None:
     ))
     """
 
-    model = Plot()
+    with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+        model = Plot()
 
     decoder = Deserializer(references=[model])
     event = decoder.decode(dict(
@@ -207,7 +212,8 @@ def test_mousewheelevent_decode_json() -> None:
     assert event.y == 100
 
 def test_pinchevent_decode_json() -> None:
-    model = Plot()
+    with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+        model = Plot()
 
     decoder = Deserializer(references=[model])
     event = decoder.decode(dict(
@@ -244,7 +250,8 @@ def test_event_constructor_div() -> None:
     assert event.model == model
 
 def test_event_constructor_plot() -> None:
-    model = Plot()
+    with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+        model = Plot()
     event = events.ModelEvent(model)
     assert event.model == model
 
@@ -258,7 +265,7 @@ def test_buttonclick_constructor_div() -> None:
         events.ButtonClick(Div())
 
 def test_buttonclick_constructor_plot() -> None:
-    with pytest.raises(ValueError):
+    with pytest.warns(BokehDeprecationWarning, match="Direct Plot"), pytest.raises(ValueError):
         events.ButtonClick(Plot())
 
 def test_lodstart_constructor_button() -> None:
@@ -270,7 +277,8 @@ def test_lodstart_constructor_div() -> None:
         events.LODStart(Div())
 
 def test_lodstart_constructor_plot() -> None:
-    model = Plot()
+    with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+        model = Plot()
     event = events.LODStart(model)
     assert event.model == model
 
@@ -283,7 +291,8 @@ def test_lodend_constructor_div() -> None:
         events.LODEnd(Div())
 
 def test_lodend_constructor_plot() -> None:
-    model = Plot()
+    with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+        model = Plot()
     event = events.LODEnd(model)
     assert event.model == model
 
@@ -297,12 +306,14 @@ def test_plotevent_constructor_div() -> None:
         events.PlotEvent(Div())
 
 def test_plotevent_constructor_plot() -> None:
-    model = Plot()
+    with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+        model = Plot()
     event = events.PlotEvent(model)
     assert event.model == model
 
 def test_pointEvent_constructor_plot() -> None:
-    model = Plot()
+    with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+        model = Plot()
     event = events.PointEvent(model, sx=3, sy=-2, x=10, y=100)
     assert event.model == model
     assert event.sx == 3
@@ -319,7 +330,8 @@ def test_pointevent_constructor_div() -> None:
         events.PointEvent(Div(), sx=3, sy=-2, x=10, y=100)
 
 def test_pointevent_subclass_constructor_plot() -> None:
-    model = Plot()
+    with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+        model = Plot()
     for subcls in point_events:
         event = subcls(model, sx=3, sy=-2, x=10, y=100)
         assert event.model == model
@@ -351,7 +363,8 @@ def test_buttonclick_event_callbacks() -> None:
     assert test_callback.event_name == events.ButtonClick.event_name
 
 def test_atomic_plot_event_callbacks() -> None:
-    plot = Plot()
+    with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+        plot = Plot()
     for event_cls in [events.LODStart, events.LODEnd]:
         test_callback = EventCallback()
         plot.on_event(event_cls, test_callback)
@@ -361,7 +374,8 @@ def test_atomic_plot_event_callbacks() -> None:
 
 
 def test_pointevent_callbacks() -> None:
-    plot = Plot()
+    with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+        plot = Plot()
     payload = dict(sx=3, sy=-2, x=10, y=100)
     for event_cls in point_events:
         test_callback = EventCallback(['sx','sy','x','y'])
@@ -372,7 +386,8 @@ def test_pointevent_callbacks() -> None:
         assert test_callback.payload == payload
 
 def test_mousewheel_callbacks() -> None:
-    plot = Plot()
+    with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+        plot = Plot()
     payload = dict(sx=3, sy=-2, x=10, y=100, delta=5)
     test_callback = EventCallback(['sx','sy','x','y', 'delta'])
     plot.on_event(events.MouseWheel, test_callback)
@@ -382,7 +397,8 @@ def test_mousewheel_callbacks() -> None:
     assert test_callback.payload == payload
 
 def test_pan_callbacks() -> None:
-    plot = Plot()
+    with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+        plot = Plot()
     payload = dict(sx=3, sy=-2, x=10, y=100, delta_x=2, delta_y=3.2)
     test_callback = EventCallback(['sx','sy','x','y', 'delta_x', 'delta_y'])
     plot.on_event(events.Pan, test_callback)
@@ -392,7 +408,8 @@ def test_pan_callbacks() -> None:
     assert test_callback.payload == payload
 
 def test_pinch_callbacks() -> None:
-    plot = Plot()
+    with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+        plot = Plot()
     payload = dict(sx=3, sy=-2, x=10, y=100, scale=42)
     test_callback = EventCallback(['sx','sy','x','y', 'scale'])
     plot.on_event(events.Pinch, test_callback)

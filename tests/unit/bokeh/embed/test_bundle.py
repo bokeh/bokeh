@@ -29,6 +29,7 @@ from bokeh.document import Document
 from bokeh.embed.bundle import URL, extension_dirs
 from bokeh.ext import build
 from bokeh.resources import CDN, INLINE, Resources
+from bokeh.util.warnings import BokehDeprecationWarning
 from tests.support.util.env import envset
 
 # Module under test
@@ -116,7 +117,8 @@ class Test_bundle_custom_extensions:
 
     def test_with_INLINE_resources(self) -> None:
         from latex_label import LatexLabel
-        plot = models.Plot()
+        with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+            plot = models.Plot()
         plot.add_layout(LatexLabel(x=0, y=0))
         bundle = beb.bundle_for_objs_and_resources([plot], INLINE)
         assert len(bundle.js_raw) == 3
@@ -124,7 +126,8 @@ class Test_bundle_custom_extensions:
 
     def test_with_CDN_resources(self) -> None:
         from latex_label import LatexLabel
-        plot = models.Plot()
+        with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+            plot = models.Plot()
         plot.add_layout(LatexLabel(x=0, y=0))
         bundle = beb.bundle_for_objs_and_resources([plot], CDN)
         assert len(bundle.js_files) == 2
@@ -132,7 +135,8 @@ class Test_bundle_custom_extensions:
 
     def test_with_Server_resources(self) -> None:
         from latex_label import LatexLabel
-        plot = models.Plot()
+        with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+            plot = models.Plot()
         plot.add_layout(LatexLabel(x=0, y=0))
         bundle = beb.bundle_for_objs_and_resources([plot], SERVER)
         version_hash = "6b13789e43e5485634533de16a65d8ba9d34c4c9758588b665805435f80eb115"
@@ -142,7 +146,8 @@ class Test_bundle_custom_extensions:
 
     def test_with_Server_resources_dev(self) -> None:
         from latex_label import LatexLabel
-        plot = models.Plot()
+        with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+            plot = models.Plot()
         plot.add_layout(LatexLabel(x=0, y=0))
         with envset(BOKEH_DEV="true"):
             bundle = beb.bundle_for_objs_and_resources([plot], SERVER)

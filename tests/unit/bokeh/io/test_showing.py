@@ -25,6 +25,7 @@ from bokeh.io.doc import curdoc
 from bokeh.io.output import output_notebook
 from bokeh.io.state import State, curstate
 from bokeh.models import ColumnDataSource, GlyphRenderer, Plot
+from bokeh.util.warnings import BokehDeprecationWarning
 
 # Module under test
 import bokeh.io.showing as bis # isort:skip
@@ -41,7 +42,8 @@ import bokeh.io.showing as bis # isort:skip
 def test_show_with_default_args(mock__show_with_state: MagicMock) -> None:
     curstate().reset()
     default_kwargs = dict(browser=None, new="tab", notebook_handle=False)
-    p = Plot()
+    with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+        p = Plot()
     bis.show(p, **default_kwargs)
     assert mock__show_with_state.call_count == 1
     assert mock__show_with_state.call_args[0] == (p, curstate(), None, "tab")
@@ -52,7 +54,8 @@ def test_show_with_default_args(mock__show_with_state: MagicMock) -> None:
 def test_show_with_explicit_args(mock__show_with_state: MagicMock) -> None:
     curstate().reset()
     kwargs = dict(browser="browser", new="new", notebook_handle=True)
-    p = Plot()
+    with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+        p = Plot()
     bis.show(p, **kwargs)
     assert mock__show_with_state.call_count == 1
     assert mock__show_with_state.call_args[0] == (p, curstate(), "browser", "new")
@@ -75,17 +78,21 @@ def test_show_with_app(mock_run_notebook_hook: MagicMock, ipython) -> None:
 def test_show_does_not_adds_obj_to_curdoc(m) -> None:
     curstate().reset()
     assert curstate().document.roots == []
-    p = Plot()
+    with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+        p = Plot()
     bis.show(p)
     assert curstate().document.roots == []
-    p = Plot()
+    with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+        p = Plot()
     bis.show(p)
     assert curstate().document.roots == []
 
 @patch('bokeh.io.showing._show_with_state')
 def test_show_with_multiple_objects(m) -> None:
-    obj0 = Plot()
-    obj1 = Plot()
+    with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+        obj0 = Plot()
+    with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+        obj1 = Plot()
     bis.show([])
     bis.show([obj0])
     bis.show([obj0, obj1])
@@ -113,7 +120,8 @@ def test__show_with_state_with_notebook(
     mock_get_browser_controller.return_value = "controller"
     s = State()
 
-    p = Plot()
+    with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+        p = Plot()
 
     s.output_notebook()
     bis._show_with_state(p, s, "browser", "new")

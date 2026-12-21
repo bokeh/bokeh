@@ -48,6 +48,7 @@ from bokeh.models import (
     ZoomOutTool,
 )
 from bokeh.plotting import figure
+from bokeh.util.warnings import BokehDeprecationWarning
 
 # Module under test
 import bokeh.models.plots as bmp # isort:skip
@@ -72,18 +73,23 @@ class TestPlotLegendProperty:
         plot = figure(tools='')
         x = plot.legend
         assert isinstance(x, bmp._list_attr_splat)
-        assert len(x) == 0
+        with pytest.warns(BokehDeprecationWarning, match="plot.legends"):
+            assert len(x) == 0
         plot.scatter([1,2], [3,4], legend_label="foo")
         x = plot.legend
         assert isinstance(x, bmp._list_attr_splat)
-        assert len(x) == 1
+        with pytest.warns(BokehDeprecationWarning, match="plot.legends"):
+            assert len(x) == 1
 
     def test_warning(self) -> None:
         plot = figure(tools='')
-        with pytest.warns(UserWarning) as warns:
+        with pytest.warns((BokehDeprecationWarning, UserWarning)) as warns:
             plot.legend.location = "above"
-            assert len(warns) == 1
-            assert warns[0].message.args[0] == _LEGEND_EMPTY_WARNING
+        assert len(warns) == 2
+        assert warns[0].category is BokehDeprecationWarning
+        assert "plot.legends" in str(warns[0].message)
+        assert warns[1].category is UserWarning
+        assert warns[1].message.args[0] == _LEGEND_EMPTY_WARNING
 
 
 class TestPlotSelect:
@@ -184,7 +190,8 @@ class TestPlotValidation:
 
         p = figure()
         p.extra_x_ranges['foo'] = Range1d()
-        p.grid.x_range_name="junk"
+        with pytest.warns(BokehDeprecationWarning, match=r"plot\.grids"):
+            p.grid.x_range_name="junk"
         with mock.patch('bokeh.core.validation.check.log') as mock_logger:
             issues = check_integrity([p])
             process_validation_issues(issues)
@@ -199,8 +206,11 @@ class TestPlotValidation:
         # to another's references doesn't create a false positive
         p, dep = figure(), figure()
         dep.extra_x_ranges['foo'] = Range1d()
-        dep.grid.x_range_name="foo"
-        p.grid[0].js_on_change("dimension", CustomJS(code = "", args = {"toto": dep.grid[0]}))
+        with pytest.warns(BokehDeprecationWarning, match=r"plot\.grids"):
+            dep.grid.x_range_name="foo"
+        with pytest.warns(BokehDeprecationWarning, match=r"plot\.grids") as caught:
+            p.grid[0].js_on_change("dimension", CustomJS(code = "", args = {"toto": dep.grid[0]}))
+        assert len(caught) == 2
         with mock.patch('bokeh.core.validation.check.log') as mock_logger:
             issues = check_integrity([p])
             process_validation_issues(issues)
@@ -321,7 +331,8 @@ class BaseTwinAxis:
     """Base class for testing extra ranges"""
 
     def verify_axis(self, axis_name):
-        plot = Plot()
+        with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+            plot = Plot()
         range_obj = getattr(plot, f"extra_{axis_name}_ranges")
         range_obj["foo_range"] = self.get_range_instance()
         assert range_obj["foo_range"]
@@ -354,12 +365,14 @@ class TestLinearTwinAxis(BaseTwinAxis):
 
 
 def test_plot_with_no_title_specified_creates_an_empty_title() -> None:
-    plot = Plot()
+    with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+        plot = Plot()
     assert plot.title.text == ""
 
 
 def test_plot_if_title_is_converted_from_string_to_Title() -> None:
-    plot = Plot()
+    with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+        plot = Plot()
     plot.title = "A title"
     plot.title.text_color = "olive"
     assert isinstance(plot.title, Title)
@@ -368,40 +381,46 @@ def test_plot_if_title_is_converted_from_string_to_Title() -> None:
 
 
 def test__check_required_scale_has_scales() -> None:
-    plot = Plot()
+    with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+        plot = Plot()
     check = plot._check_required_scale()
     assert check == []
 
 
 def test__check_required_scale_missing_scales() -> None:
-    with pytest.raises(ValueError):
+    with pytest.warns(BokehDeprecationWarning, match="Direct Plot"), pytest.raises(ValueError):
         Plot(x_scale=None, y_scale=None)
 
 
 def test__check_compatible_scale_and_ranges_compat_numeric() -> None:
-    plot = Plot(x_scale=LinearScale(), x_range=Range1d())
+    with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+        plot = Plot(x_scale=LinearScale(), x_range=Range1d())
     check = plot._check_compatible_scale_and_ranges()
     assert check == []
 
-    plot = Plot(y_scale=LogScale(), y_range=DataRange1d())
+    with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+        plot = Plot(y_scale=LogScale(), y_range=DataRange1d())
     check = plot._check_compatible_scale_and_ranges()
     assert check == []
 
 
 def test__check_compatible_scale_and_ranges_compat_factor() -> None:
-    plot = Plot(x_scale=CategoricalScale(), x_range=FactorRange())
+    with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+        plot = Plot(x_scale=CategoricalScale(), x_range=FactorRange())
     check = plot._check_compatible_scale_and_ranges()
     assert check == []
 
 
 def test__check_compatible_scale_and_ranges_incompat_numeric_scale_and_factor_range() -> None:
-    plot = Plot(x_scale=LinearScale(), x_range=FactorRange())
+    with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+        plot = Plot(x_scale=LinearScale(), x_range=FactorRange())
     check = plot._check_compatible_scale_and_ranges()
     assert check != []
 
 
 def test__check_compatible_scale_and_ranges_incompat_factor_scale_and_numeric_range() -> None:
-    plot = Plot(x_scale=CategoricalScale(), x_range=DataRange1d())
+    with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+        plot = Plot(x_scale=CategoricalScale(), x_range=DataRange1d())
     check = plot._check_compatible_scale_and_ranges()
     assert check != []
 
@@ -465,7 +484,8 @@ def test_add_tile_tilesource():
     assert tile_source.attribution == mapnik.html_attribution
 
 def test_Plot_add_tools() -> None:
-    plot = Plot()
+    with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+        plot = Plot()
     assert len(plot.tools) == 0
 
     pan = PanTool()
@@ -487,7 +507,8 @@ def test_Plot_add_tools() -> None:
         plot.add_tools(0)
 
 def test_Plot_hold_restores_after_exception() -> None:
-    plot = Plot()
+    with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+        plot = Plot()
 
     with pytest.raises(RuntimeError):
         with plot.hold(render=True):
@@ -499,7 +520,8 @@ def test_Plot_hold_restores_after_exception() -> None:
 def test_remove_tools_single():
     pan = PanTool()
     reset = ResetTool()
-    plot = Plot(tools=[pan, reset])
+    with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+        plot = Plot(tools=[pan, reset])
 
     plot.remove_tools(pan)
     assert len(plot.tools) == 1
@@ -508,7 +530,8 @@ def test_remove_tools_single():
 def test_remove_tools_multiple():
     pan = PanTool()
     reset = ResetTool()
-    plot = Plot(tools=[pan, reset])
+    with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+        plot = Plot(tools=[pan, reset])
 
     plot.remove_tools(pan, reset)
     assert len(plot.tools) == 0
@@ -516,7 +539,8 @@ def test_remove_tools_multiple():
 def test_remove_tools_invalid():
     pan = PanTool()
     reset = ResetTool()
-    plot = Plot(tools=[pan, reset])
+    with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+        plot = Plot(tools=[pan, reset])
     zoom_in = ZoomInTool()
 
     with pytest.raises(ValueError) as e:
@@ -550,33 +574,43 @@ class Test_list_attr_splat:
 
     def test_get_set_single(self) -> None:
         p = figure()
-        assert len(p.xaxis) == 1
+        with pytest.warns(BokehDeprecationWarning, match=r"plot\.xaxes"):
+            assert len(p.xaxis) == 1
 
         # check both ways to access
         assert p.xaxis.formatter.power_limit_low != 100
-        assert p.xaxis[0].formatter.power_limit_low != 100
+        with pytest.warns(BokehDeprecationWarning, match=r"plot\.xaxes"):
+            assert p.xaxis[0].formatter.power_limit_low != 100
 
-        p.axis.formatter.power_limit_low = 100
+        with pytest.warns(BokehDeprecationWarning, match=r"plot\.axes"):
+            p.axis.formatter.power_limit_low = 100
 
         assert p.xaxis.formatter.power_limit_low == 100
-        assert p.xaxis[0].formatter.power_limit_low == 100
+        with pytest.warns(BokehDeprecationWarning, match=r"plot\.xaxes"):
+            assert p.xaxis[0].formatter.power_limit_low == 100
 
     def test_get_set_multi(self) -> None:
         p = figure()
-        assert len(p.axis) == 2
+        with pytest.warns(BokehDeprecationWarning, match=r"plot\.axes"):
+            assert len(p.axis) == 2
 
         # check both ways to access
-        assert p.axis[0].formatter.power_limit_low != 100
-        assert p.axis[1].formatter.power_limit_low != 100
-        assert p.axis.formatter[0].power_limit_low != 100
-        assert p.axis.formatter[1].power_limit_low != 100
+        with pytest.warns(BokehDeprecationWarning, match=r"plot\.axes") as caught:
+            assert p.axis[0].formatter.power_limit_low != 100
+            assert p.axis[1].formatter.power_limit_low != 100
+            assert p.axis.formatter[0].power_limit_low != 100
+            assert p.axis.formatter[1].power_limit_low != 100
+        assert len(caught) == 4
 
-        p.axis.formatter.power_limit_low = 100
+        with pytest.warns(BokehDeprecationWarning, match=r"plot\.axes"):
+            p.axis.formatter.power_limit_low = 100
 
-        assert p.axis[0].formatter.power_limit_low == 100
-        assert p.axis[1].formatter.power_limit_low == 100
-        assert p.axis.formatter[0].power_limit_low == 100
-        assert p.axis.formatter[1].power_limit_low == 100
+        with pytest.warns(BokehDeprecationWarning, match=r"plot\.axes") as caught:
+            assert p.axis[0].formatter.power_limit_low == 100
+            assert p.axis[1].formatter.power_limit_low == 100
+            assert p.axis.formatter[0].power_limit_low == 100
+            assert p.axis.formatter[1].power_limit_low == 100
+        assert len(caught) == 4
 
     def test_get_set_multi_mismatch(self) -> None:
         obj = bmp._list_attr_splat([LinearAxis(), FactorRange()])
