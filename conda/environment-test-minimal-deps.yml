@@ -15,6 +15,7 @@ dependencies:
   - python-dateutil >=2.1
   - pyyaml >=3.10
   - tornado 6.3*
+  - typing_extensions >=4.9
   - xyzservices>=2021.09.1
 
   # tests

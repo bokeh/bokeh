@@ -35,10 +35,10 @@ def foo(): pass
 # General API
 #-----------------------------------------------------------------------------
 
-@patch('warnings.warn')
+@patch('bokeh.util.warnings.warn')
 def test_message(mock_warn: MagicMock) -> None:
     dep.deprecated('test')
-    mock_warn.assert_called_once_with("test", BokehDeprecationWarning, stacklevel=3)
+    mock_warn.assert_called_once_with("test", BokehDeprecationWarning)
 
 def test_message_no_extra_args() -> None:
     with pytest.raises(ValueError):
@@ -70,22 +70,20 @@ def test_since_bad_tuple() -> None:
     with pytest.raises(ValueError):
         dep.deprecated((1,2,"3"), old="foo", new="bar")
 
-@patch('warnings.warn')
+@patch('bokeh.util.warnings.warn')
 def test_since(mock_warn: MagicMock) -> None:
     dep.deprecated((1, 2, 3), old="foo", new="bar")
     mock_warn.assert_called_once_with(
         "'foo' was deprecated in Bokeh 1.2.3 and will be removed, use 'bar' instead.",
         BokehDeprecationWarning,
-        stacklevel=3,
     )
 
-@patch('warnings.warn')
+@patch('bokeh.util.warnings.warn')
 def test_since_with_extra(mock_warn: MagicMock) -> None:
     dep.deprecated((1, 2, 3), old="foo", new="bar", extra="baz")
     mock_warn.assert_called_once_with(
         "'foo' was deprecated in Bokeh 1.2.3 and will be removed, use 'bar' instead. baz",
         BokehDeprecationWarning,
-        stacklevel=3,
     )
 
 #-----------------------------------------------------------------------------

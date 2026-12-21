@@ -53,20 +53,14 @@ def deprecated(since_or_msg: Version | str,
         if len(since_or_msg) != 3 or not all(isinstance(x, int) and x >= 0 for x in since_or_msg):
             raise ValueError(f"invalid version tuple: {since_or_msg!r}")
 
-        major, minor, patch = since_or_msg
-        since = f"{major}.{minor}.{patch}"
-        message = f"{old!r} was deprecated in Bokeh {since} and will be removed, use {new!r} instead."
-        if extra is not None:
-            message += " " + extra.strip()
+        from .warnings import warn_deprecated
+        warn_deprecated(old, new, since=since_or_msg, extra=extra)
     else:
         if not (old is None and new is None and extra is None):
             raise ValueError("deprecated(message) signature doesn't allow extra arguments")
 
-        message = since_or_msg
-
-    from .warnings import BokehDeprecationWarning, warn
-
-    warn(message, BokehDeprecationWarning)
+        from .warnings import BokehDeprecationWarning, warn
+        warn(since_or_msg, BokehDeprecationWarning)
 
 #-----------------------------------------------------------------------------
 # Dev API

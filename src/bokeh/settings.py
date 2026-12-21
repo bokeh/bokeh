@@ -150,6 +150,7 @@ import yaml
 
 # Bokeh imports
 from .util.paths import bokehjs_path, server_path
+from .util.warnings import BokehDeprecationWarning, deprecated
 
 if TYPE_CHECKING:
     from .core.types import PathLike
@@ -884,15 +885,13 @@ class Settings:
         '''
         return bokehjs_path(self.dev)
 
+    @deprecated("'bokehjsdir()' was deprecated in Bokeh 3.4.0 and will be removed, use 'bokehjs_path()' instead.", category=BokehDeprecationWarning)
     def bokehjsdir(self) -> str:
         ''' The location of the BokehJS source tree.
 
         .. deprecated:: 3.4.0
             Use ``bokehjs_path()`` method instead.
         '''
-        from .util.deprecation import deprecated
-
-        deprecated((3, 4, 0), "bokehjsdir()", "bokehjs_path() method")
         return str(self.bokehjs_path())
 
     def css_files(self) -> list[str]:

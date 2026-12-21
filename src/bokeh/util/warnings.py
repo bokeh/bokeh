@@ -4,12 +4,7 @@
 #
 # The full license is in the file LICENSE.txt, distributed with this software.
 #-----------------------------------------------------------------------------
-''' Provide Bokeh-specific warning subclasses.
-
-The primary use of these subclasses to to force them to be unconditionally
-displayed to users by default.
-
-'''
+''' Provide Bokeh warning utilities. '''
 
 #-----------------------------------------------------------------------------
 # Boilerplate
@@ -23,41 +18,60 @@ log = logging.getLogger(__name__)
 # Imports
 #-----------------------------------------------------------------------------
 
+# Standard library imports
+import sys
+import warnings
+from os import sep
+from os.path import dirname
+
+if sys.version_info >= (3, 13):
+    from warnings import deprecated  # novermin
+else:
+    from typing_extensions import deprecated
+
 #-----------------------------------------------------------------------------
 # Globals and constants
 #-----------------------------------------------------------------------------
 
 __all__ = (
+    'BOKEH_DEPRECATION_MESSAGE_PATTERN',
     'BokehDeprecationWarning',
     'BokehUserWarning',
+    'deprecated',
     'find_stack_level',
     'warn',
+    'warn_deprecated',
 )
+
+BOKEH_DEPRECATION_MESSAGE_PATTERN = r".* was deprecated in Bokeh "
+
+# Include the separator so sibling directories aren't treated as part of Bokeh.
+_BOKEH_WARNING_PREFIXES = (dirname(dirname(__file__)) + sep,)
 
 #-----------------------------------------------------------------------------
 # General API
 #-----------------------------------------------------------------------------
 
 class BokehDeprecationWarning(DeprecationWarning):
-    ''' A Bokeh-specific ``DeprecationWarning`` subclass.
-
-    Used to selectively filter Bokeh deprecations for unconditional display.
-
-    '''
+    """A deprecation warning that applications can filter separately in Bokeh 3.x."""
 
 class BokehUserWarning(UserWarning):
-    ''' A Bokeh-specific ``UserWarning`` subclass.
-
-    Used to selectively filter Bokeh warnings for unconditional display.
-
-    '''
+    """A user warning that applications can filter separately."""
 
 def warn(message: str, category: type[Warning] | None = None, stacklevel: int | None = None) -> None:
+    """Issue a warning attributed to the caller outside Bokeh unless given an explicit stack level."""
     if stacklevel is None:
-        stacklevel = find_stack_level()
-    import warnings
+        warnings.warn(message, category, skip_file_prefixes=_BOKEH_WARNING_PREFIXES)
+    else:
+        warnings.warn(message, category, stacklevel=stacklevel)
 
-    warnings.warn(message, category, stacklevel=stacklevel)
+def warn_deprecated(old: str, new: str, *, since: tuple[int, int, int], extra: str | None = None) -> None:
+    """Issue a versioned deprecation warning with a suggested replacement."""
+    version = ".".join(map(str, since))
+    message = f"{old!r} was deprecated in Bokeh {version} and will be removed, use {new!r} instead."
+    if extra is not None:
+        message += " " + extra.strip()
+    warn(message, BokehDeprecationWarning)
 
 def find_stack_level() -> int:
     """Find the first place in the stack that is not inside Bokeh.

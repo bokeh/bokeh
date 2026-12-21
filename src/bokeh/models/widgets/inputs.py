@@ -54,6 +54,7 @@ from ...core.property.readonly import Readonly
 from ...core.property.required import Required
 from ...core.property_aliases import IconLike
 from ...events import ModelEvent
+from ...util.warnings import BokehDeprecationWarning, deprecated
 from ..dom import HTML
 from ..formatters import TickFormatter
 from ..ui import Tooltip
@@ -608,15 +609,13 @@ class PaletteSelect(InputWidget):
 # Legacy API
 #-----------------------------------------------------------------------------
 
+@deprecated("'ColorMap widget' was deprecated in Bokeh 3.4.0 and will be removed, use 'PaletteSelect widget' instead.", category=BokehDeprecationWarning)
 def ColorMap(*args: Any, **kwargs: Any) -> PaletteSelect:
     ''' Color palette select widget.
 
     .. deprecated:: 3.4.0
         Use ``PaletteSelect`` widget instead.
     '''
-    from ...util.deprecation import deprecated
-
-    deprecated((3, 4, 0), "ColorMap widget", "PaletteSelect widget")
     return PaletteSelect(*args, **kwargs)
 
 #-----------------------------------------------------------------------------

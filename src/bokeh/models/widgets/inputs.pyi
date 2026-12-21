@@ -21,6 +21,7 @@ from ...core.enums import AutoType as Auto
 from ...core.has_props import abstract
 from ...core.property_aliases import IconLikeType as IconLike
 from ...events import ModelEvent
+from ...util.warnings import deprecated
 from ..dom import HTML
 from ..formatters import TickFormatter
 from ..ui import Tooltip
@@ -201,4 +202,5 @@ class PaletteSelect(InputWidget):
 
     ncols: Positive[int] = ...
 
+@deprecated("'ColorMap widget' was deprecated in Bokeh 3.4.0 and will be removed, use 'PaletteSelect widget' instead.")
 def ColorMap(*args: Any, **kwargs: Any) -> PaletteSelect: ...
