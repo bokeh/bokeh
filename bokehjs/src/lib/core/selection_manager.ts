@@ -42,7 +42,7 @@ export class SelectionManager {
       }
     }
 
-    type UpdateEntry = {selection: Selection, emit: boolean, use_source_policy: boolean}
+    type UpdateEntry = {selection: Selection, owned: boolean, emit: boolean, use_source_policy: boolean}
     const primary_updates = new Map<IndexedDataSource, UpdateEntry>()
     const all_updates = new Map<IndexedDataSource, UpdateEntry>()
     const add_update = (
@@ -54,10 +54,12 @@ export class SelectionManager {
     ): void => {
       const entry = updates.get(source)
       if (entry == null) {
-        const combined = Selection.create()
-        combined.update_through_union(selection)
-        updates.set(source, {selection: combined, emit, use_source_policy})
+        updates.set(source, {selection, owned: false, emit, use_source_policy})
       } else {
+        if (!entry.owned) {
+          entry.selection = clone_selection(entry.selection)
+          entry.owned = true
+        }
         const view = entry.selection.view ?? selection.view
         entry.selection.update_through_union(selection)
         entry.selection.view = view
@@ -104,9 +106,13 @@ export class SelectionManager {
       if (primary_source != null && primary_selection != null) {
         effective_primary = preview_cache.get(primary_source)
         if (effective_primary == null) {
-          effective_primary = clone_selection(primary_source.selected)
           const combined_primary = primary_updates.get(primary_source)?.selection ?? primary_selection
-          effective_primary.update(combined_primary, final, mode)
+          if (mode === "replace") {
+            effective_primary = combined_primary
+          } else {
+            effective_primary = clone_selection(primary_source.selected)
+            effective_primary.update(combined_primary, final, mode)
+          }
           preview_cache.set(primary_source, effective_primary)
         }
       }
@@ -115,20 +121,77 @@ export class SelectionManager {
       }
     }
 
-    // Snapshot initial selections for any sources touched by custom GraphHitTestPolicy fallbacks
-    const initial_selections = new Map<IndexedDataSource, Selection>()
-    for (const {view} of custom_graphs) {
-      for (const s of [view.model.node_renderer.data_source, view.model.edge_renderer.data_source]) {
-        if (!initial_selections.has(s)) {
-          initial_selections.set(s, clone_selection(s.selected))
+    // 3. For custom GraphHitTestPolicy subclasses (only implementing do_selection()), run directly
+    // when their sources aren't shared; otherwise probe in "replace" mode on temporary Selection
+    // instances so combined hits are applied once with `mode` and fire a single change event.
+    let did_hit = false
+    const direct_custom_graphs: typeof custom_graphs = []
+    if (custom_graphs.length > 0) {
+      const custom_source_counts = new Map<IndexedDataSource, number>()
+      for (const {view} of custom_graphs) {
+        const node_src = view.model.node_renderer.data_source
+        const edge_src = view.model.edge_renderer.data_source
+        custom_source_counts.set(node_src, (custom_source_counts.get(node_src) ?? 0) + 1)
+        if (edge_src !== node_src) {
+          custom_source_counts.set(edge_src, (custom_source_counts.get(edge_src) ?? 0) + 1)
+        }
+      }
+
+      for (const item of custom_graphs) {
+        const {view, hit_test_result} = item
+        const node_src = view.model.node_renderer.data_source
+        const edge_src = view.model.edge_renderer.data_source
+        const is_shared =
+          all_updates.has(node_src) ||
+          all_updates.has(edge_src) ||
+          (custom_source_counts.get(node_src) ?? 0) > 1 ||
+          (custom_source_counts.get(edge_src) ?? 0) > 1
+
+        if (!is_shared) {
+          direct_custom_graphs.push(item)
+          continue
+        }
+
+        const orig_node_sel = node_src.selected
+        const orig_edge_sel = edge_src.selected
+        const probe_node = Selection.create()
+        const probe_edge = edge_src === node_src ? probe_node : Selection.create()
+
+        const touched = new Set<Selection>()
+        const node_slot = (): void => {
+          touched.add(probe_node)
+        }
+        const edge_slot = (): void => {
+          touched.add(probe_edge)
+        }
+        probe_node.change.connect(node_slot)
+        probe_edge.change.connect(edge_slot)
+
+        node_src.setv({selected: probe_node}, {silent: true})
+        if (edge_src !== node_src) {
+          edge_src.setv({selected: probe_edge}, {silent: true})
+        }
+        try {
+          view.model.selection_policy.do_selection(hit_test_result, view.model, final, "replace")
+        } finally {
+          node_src.setv({selected: orig_node_sel}, {silent: true})
+          if (edge_src !== node_src) {
+            edge_src.setv({selected: orig_edge_sel}, {silent: true})
+          }
+          probe_node.change.disconnect(node_slot)
+          probe_edge.change.disconnect(edge_slot)
+        }
+
+        if (touched.has(probe_node)) {
+          add_update(all_updates, node_src, probe_node, true)
+        }
+        if (edge_src !== node_src && touched.has(probe_edge)) {
+          add_update(all_updates, edge_src, probe_edge, true)
         }
       }
     }
 
-    const updated_sources = new Set<IndexedDataSource>(all_updates.keys())
-    let did_hit = false
-
-    // 3. Apply all combined primary + linked selections once per target source
+    // 4. Apply all combined primary + linked + probed custom-policy selections once per target source
     for (const [source, {selection, emit, use_source_policy}] of all_updates) {
       if (use_source_policy && source === this.source) {
         if (this.source.selection_policy.do_selection(selection, this.source, final, mode)) {
@@ -145,34 +208,10 @@ export class SelectionManager {
       }
     }
 
-    // 4. Fallback for custom GraphHitTestPolicy subclasses that only implement do_selection()
-    for (const {view, hit_test_result} of custom_graphs) {
-      const candidate_sources = [view.model.node_renderer.data_source, view.model.edge_renderer.data_source]
-        .filter((s, i, arr) => arr.indexOf(s) == i)
-      const prior_results = new Map<IndexedDataSource, Selection>()
-      for (const s of candidate_sources) {
-        if (updated_sources.has(s)) {
-          prior_results.set(s, clone_selection(s.selected))
-          s.selected.update_through_replacement(initial_selections.get(s)!)
-        }
-      }
-
+    // 5. Run unshared custom GraphHitTestPolicy subclasses directly
+    for (const {view, hit_test_result} of direct_custom_graphs) {
       if (view.model.selection_policy.do_selection(hit_test_result, view.model, final, mode)) {
         did_hit = true
-      }
-
-      for (const s of candidate_sources) {
-        const prior = prior_results.get(s)
-        if (prior != null) {
-          const view_ref = prior.view ?? s.selected.view
-          prior.update_through_union(s.selected)
-          prior.view = view_ref
-          s.selected.update_through_replacement(prior)
-        }
-        updated_sources.add(s)
-        if (!s.selected.is_empty()) {
-          did_hit = true
-        }
       }
     }
 

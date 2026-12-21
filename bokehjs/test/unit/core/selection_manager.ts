@@ -277,11 +277,78 @@ describe("SelectionManager", () => {
       const gv = await build_view(graph, {parent: plot_view})
       const rv = await build_view(glyph_renderer, {parent: plot_view})
 
+      let indices_changes = 0
+      shared_source.selected.properties.indices.change.connect(() => {
+        indices_changes++
+      })
+
       const did_hit = shared_source.selection_manager.select([gv, rv], {type: "point", sx: 0, sy: 0}, true, "replace")
       expect(did_hit).to.be.true
       expect(custom_graph_policy.called).to.be.true
       expect(custom_glyph_policy.called).to.be.true
       expect(shared_source.selected.indices).to.be.equal([1, 2])
+      expect(indices_changes).to.be.equal(1)
+
+      // Test subtract mode: initial [0, 1, 2, 3], glyph hit [2], custom graph hit [1] -> [0, 3]
+      shared_source.selected.indices = [0, 1, 2, 3]
+      indices_changes = 0
+      const did_hit_sub = shared_source.selection_manager.select([gv, rv], {type: "point", sx: 0, sy: 0}, true, "subtract")
+      expect(did_hit_sub).to.be.true
+      expect(shared_source.selected.indices).to.be.equal([0, 3])
+      expect(indices_changes).to.be.equal(1)
+
+      // Test xor mode: initial [0, 1], glyph hit [2], custom graph hit [1] -> [0, 2]
+      shared_source.selected.indices = [0, 1]
+      indices_changes = 0
+      const did_hit_xor = shared_source.selection_manager.select([gv, rv], {type: "point", sx: 0, sy: 0}, true, "xor")
+      expect(did_hit_xor).to.be.true
+      expect(shared_source.selected.indices).to.be.equal([0, 2])
+      expect(indices_changes).to.be.equal(1)
+
+      // Test append mode: initial [0], glyph hit [2], custom graph hit [1] -> [0, 1, 2]
+      shared_source.selected.indices = [0]
+      indices_changes = 0
+      const did_hit_app = shared_source.selection_manager.select([gv, rv], {type: "point", sx: 0, sy: 0}, true, "append")
+      expect(did_hit_app).to.be.true
+      expect(shared_source.selected.indices).to.be.equal([0, 1, 2])
+      expect(indices_changes).to.be.equal(1)
+
+      // Test unshared custom graph policy directly in subtract mode
+      shared_source.selected.indices = [0, 1, 2]
+      indices_changes = 0
+      const did_hit_direct = shared_source.selection_manager.select([gv], {type: "point", sx: 0, sy: 0}, true, "subtract")
+      expect(did_hit_direct).to.be.true
+      expect(shared_source.selected.indices).to.be.equal([0, 2])
+      expect(indices_changes).to.be.equal(1)
+    })
+
+    it("should ignore invisible GraphRenderer when sharing source with GlyphRenderer", async () => {
+      const plot = XYPlot.create({
+        x_range: Range1d.create({start: 0, end: 1}),
+        y_range: Range1d.create({start: 0, end: 1}),
+      })
+      const {view: plot_view} = await display(plot)
+
+      const shared_source = ColumnDataSource.create({data: {index: [0, 1, 2], x: [1, 2, 3], y: [1, 2, 3]}})
+      const edge_source = ColumnDataSource.create({data: {start: [0], end: [1], xs: [[0, 1]], ys: [[0, 1]]}})
+
+      const graph = GraphRenderer.create({
+        visible: false,
+        node_renderer: GlyphRenderer.create<GlyphRendererWithSource<Scatter, ColumnDataSource>>({data_source: shared_source, glyph: Scatter.create()}),
+        edge_renderer: GlyphRenderer.create<GlyphRendererWithSource<MultiLine, ColumnDataSource>>({data_source: edge_source, glyph: MultiLine.create()}),
+        layout_provider: TrivialLayoutProvider.create(),
+        selection_policy: NodesOnly.create(),
+      })
+      const glyph_renderer = GlyphRenderer.create({data_source: shared_source, glyph: Rect.create()})
+
+      const gv = await build_view(graph, {parent: plot_view})
+      const rv = await build_view(glyph_renderer, {parent: plot_view})
+
+      sinon.stub(rv.glyph, "hit_test").returns(Selection.create({indices: [2]}))
+
+      const did_hit = shared_source.selection_manager.select([gv, rv], {type: "point", sx: 0, sy: 0}, true, "replace")
+      expect(did_hit).to.be.true
+      expect(shared_source.selected.indices).to.be.equal([2])
     })
 
     it("should preserve glyph hit when EdgesAndLinkedNodes shares the node source in replace mode", async () => {

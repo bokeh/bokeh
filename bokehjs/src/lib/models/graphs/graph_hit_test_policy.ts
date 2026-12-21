@@ -1,6 +1,5 @@
 import {Model} from "../../model"
-import {index_of, map} from "core/util/arrayable"
-import {contains, uniq} from "core/util/array"
+import {map} from "core/util/arrayable"
 import type {HitTestResult} from "core/hittest"
 import type {Geometry} from "core/geometry"
 import type {SelectionMode} from "core/enums"
@@ -183,7 +182,7 @@ export class NodesAndLinkedEdges extends GraphHitTestPolicy {
         case "inspection": return node_source.inspected.indices
       }
     })()
-    const node_indices = map(selected_indices, (i) => index[i])
+    const node_indices = new Set(map(selected_indices, (i) => index[i]))
 
     const start = edge_source.get_field("start") ?? []
     const end = edge_source.get_field("end") ?? []
@@ -191,7 +190,7 @@ export class NodesAndLinkedEdges extends GraphHitTestPolicy {
     const edge_indices = []
     const n = start.length
     for (let i = 0; i < n; i++) {
-      if (contains(node_indices, start[i]) || contains(node_indices, end[i])) {
+      if (node_indices.has(start[i]) || node_indices.has(end[i])) {
         edge_indices.push(i)
       }
     }
@@ -269,13 +268,23 @@ export class EdgesAndLinkedNodes extends GraphHitTestPolicy {
     const start = edge_source.get_field("start") ?? []
     const end = edge_source.get_field("end") ?? []
 
-    const nodes = []
+    const nodes = new Set<unknown>()
     for (const i of edge_indices) {
-      nodes.push(start[i], end[i])
+      nodes.add(start[i])
+      nodes.add(end[i])
     }
 
     const index = node_source.get_field("index") ?? []
-    const node_indices = uniq(nodes).map((i) => index_of(index, i))
+    const index_map = new Map<unknown, number>()
+    for (let i = 0, n = index.length; i < n; i++) {
+      if (!index_map.has(index[i])) {
+        index_map.set(index[i], i)
+      }
+    }
+    const node_indices: number[] = []
+    for (const node of nodes) {
+      node_indices.push(index_map.get(node) ?? -1)
+    }
     return Selection.create({indices: node_indices})
   }
 
@@ -341,30 +350,35 @@ export class NodesAndAdjacentNodes extends GraphHitTestPolicy {
         case "inspection": return node_source.inspected.indices
       }
     })()
-    const selected_node_indices = map(selected_indices, (i) => index[i])
+    const selected_node_indices = new Set(map(selected_indices, (i) => index[i]))
 
     const start = edge_source.get_field("start") ?? []
     const end = edge_source.get_field("end") ?? []
 
-    const adjacent_nodes = []
-    const selected_nodes = []
+    const adjacent_nodes = new Set<unknown>()
     for (let i = 0, n = start.length; i < n; i++) {
       const start_i = start[i]
       const end_i = end[i]
-      if (contains(selected_node_indices, start_i)) {
-        adjacent_nodes.push(end_i)
-        selected_nodes.push(start_i)
+      if (selected_node_indices.has(start_i)) {
+        adjacent_nodes.add(end_i)
+        adjacent_nodes.add(start_i)
       }
-      if (contains(selected_node_indices, end_i)) {
-        adjacent_nodes.push(start_i)
-        selected_nodes.push(end_i)
+      if (selected_node_indices.has(end_i)) {
+        adjacent_nodes.add(start_i)
+        adjacent_nodes.add(end_i)
       }
-    }
-    for (let i = 0, n = selected_nodes.length; i < n; i++) {
-      adjacent_nodes.push(selected_nodes[i])
     }
 
-    const adjacent_node_indices = uniq(adjacent_nodes).map((i) => index_of(index, i))
+    const index_map = new Map<unknown, number>()
+    for (let i = 0, n = index.length; i < n; i++) {
+      if (!index_map.has(index[i])) {
+        index_map.set(index[i], i)
+      }
+    }
+    const adjacent_node_indices: number[] = []
+    for (const node of adjacent_nodes) {
+      adjacent_node_indices.push(index_map.get(node) ?? -1)
+    }
     return Selection.create({indices: adjacent_node_indices})
   }
 
