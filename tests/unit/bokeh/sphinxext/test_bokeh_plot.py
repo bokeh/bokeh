@@ -173,8 +173,12 @@ def test_file_source_link(tmp_path: Path, builder: str) -> None:
     source = tmp_path / "source"
     page = source / "guide"
     page.mkdir(parents=True)
+    extensions = ["bokeh.sphinxext.bokeh_plot"]
+    if builder == "markdown":
+        pytest.importorskip("sphinx_markdown_builder")
+        extensions.append("sphinx_markdown_builder")
     (source / "conf.py").write_text(
-        'extensions = ["bokeh.sphinxext.bokeh_plot", "sphinx_markdown_builder"]\n'
+        f"extensions = {extensions!r}\n"
         'master_doc = "guide/index"\n', encoding="utf-8",
     )
     script = "from bokeh.io import show\nfrom bokeh.models import Div\nshow(Div(text='file source'))\n"
