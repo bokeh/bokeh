@@ -299,7 +299,8 @@
     "title": "Plots",
     "classes": [
       "GridPlot",
-      "Plot"
+      "Plot",
+      "XYPlot"
     ]
   },
   {

@@ -413,6 +413,7 @@ describe("default model resolver", () => {
       "Widget",
       "XComponent",
       "XY",
+      "XYPlot",
       "YComponent",
       "YearsTicker",
       "ZoomInTool",

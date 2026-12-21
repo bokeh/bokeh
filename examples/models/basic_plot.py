@@ -3,7 +3,7 @@ circle scatter markers with black outlines, using the low-level ``bokeh.models``
 API.
 
 .. bokeh-example-metadata::
-    :apis: bokeh.models.Scatter, bokeh.models.Plot, bokeh.models.ColumnDataSource, bokeh.models.LinearAxis, bokeh.models.PanTool, bokeh.models.WheelZoomTool
+    :apis: bokeh.models.Scatter, bokeh.models.XYPlot, bokeh.models.ColumnDataSource, bokeh.models.LinearAxis, bokeh.models.PanTool, bokeh.models.WheelZoomTool
     :refs: :ref:`ug_basic_scatters_markers`
     :keywords: figure, scatter
 
@@ -13,7 +13,7 @@ from numpy import arange, pi, sin
 from bokeh.document import Document
 from bokeh.embed import file_html
 from bokeh.models import (ColumnDataSource, LinearAxis, PanTool,
-                          Plot, Scatter, WheelZoomTool)
+                          Scatter, WheelZoomTool, XYPlot)
 from bokeh.util.browser import view
 
 x = arange(-2*pi, 2*pi, 0.1)
@@ -23,7 +23,7 @@ source = ColumnDataSource(
     data=dict(x=x, y=y),
 )
 
-plot = Plot(min_border=80)
+plot = XYPlot(min_border=80)
 
 scatter = Scatter(x="x", y="y", fill_color="red", size=5, line_color="black")
 plot.add_glyph(source, scatter)

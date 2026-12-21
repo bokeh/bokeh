@@ -6,6 +6,9 @@
 Plotting
 --------
 
+* Build low-level Cartesian plots with ``XYPlot``. Use ``p.xaxes``,
+  ``p.legends`` and other plural accessors to work with all matching
+  models (:bokeh-pull:`15808`, :bokeh-pull:`15821`).
 * Format axis ticks in SI units or fractions of π with
   ``ScaledTicker``, ``ScaledTickFormatter`` and ``SITickFormatter``.
   Keep the original data and hover values while displaying scaled labels

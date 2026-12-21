@@ -2,7 +2,7 @@
 The legend can be defined in terms of title, shape and orientation. This graph shows sin and cos plots.
 
 .. bokeh-example-metadata::
-    :apis: bokeh.core.enums.LegendLocation, bokeh.models.ColumnDataSource, bokeh.models.DataRange1d, bokeh.models.Plot, bokeh.models.Legend
+    :apis: bokeh.core.enums.LegendLocation, bokeh.models.ColumnDataSource, bokeh.models.DataRange1d, bokeh.models.XYPlot, bokeh.models.Legend
     :refs: :ref:`ug_styling_plots_legends`
     :keywords: sin, cos, pi, linspace, LegendLocation
 '''
@@ -12,7 +12,7 @@ from numpy import cos, linspace, pi, sin
 from bokeh.core.enums import LegendLocation
 from bokeh.io import show
 from bokeh.models import (ColumnDataSource, DataRange1d, Legend,
-                          Line, LinearAxis, Plot, Scatter)
+                          Line, LinearAxis, Scatter, XYPlot)
 
 x = linspace(-2*pi, 2*pi, 400)
 y = sin(x)
@@ -23,7 +23,7 @@ source = ColumnDataSource(data=dict(x=x, y=y, y2=y2))
 xdr = DataRange1d()
 ydr = DataRange1d()
 
-plot = Plot(
+plot = XYPlot(
     x_range=xdr,
     y_range=ydr,
     width=1000,

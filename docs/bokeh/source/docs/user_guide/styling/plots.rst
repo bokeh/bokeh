@@ -216,7 +216,9 @@ If you use the |bokeh.models| interface, use the
 
 .. code-block:: python
 
-    p = Plot()
+    from bokeh.models import XYPlot
+
+    p = XYPlot()
     source = ColumnDataSource(dict(x=[1, 2, 3], y=[1, 2, 3]))
 
     initial_circle = Circle(x='x', y='y', fill_color='blue', radius=1)
@@ -273,28 +275,22 @@ Styling axes
 
 This section focuses on changing various visual properties of Bokeh plot axes.
 
-To set style attributes on Axis objects, use the |xaxis|, |yaxis|, and
-|axis| methods on |Plot| to first obtain a plot's Axis objects. For example:
+Use ``p.xaxis`` or ``p.yaxis`` to style a single axis. To style all
+matching axes, use ``p.xaxes``, ``p.yaxes``, or ``p.axes``. For example,
+set the label on every x-axis and adjust the ticks on both axes:
 
 .. code-block:: python
 
-    >>> p.xaxis
-    [<bokeh.models.axes.LinearAxis at 0x106fa2390>]
+    p.xaxes.axis_label = "Temperature"
+    p.axes.minor_tick_out = 6
 
-Because there may be more than one axis, this method returns a list of Axis
-objects. However, as a convenience, these lists are *splattable*. This means that
-you can set attributes directly on this result, and the attributes will be
-applied to all the axes in the list. For example:
+The plural properties return a snapshot of the matching objects. Use
+``p.xaxes.first`` for the first x-axis or ``None`` if there is none.
+Use ``p.xaxes.one()`` when you expect exactly one x-axis. It raises
+``ValueError`` if there are zero or multiple matches.
 
-.. code-block:: python
-
-    p.xaxis.axis_label = "Temperature"
-
-This changes the value of ``axis_label`` for every x-axis of ``p``, however
-many there may be.
-
-The example below demonstrates the use of the |xaxis|, |yaxis|, and
-|axis| methods in more details:
+The following example styles each axis separately and then changes the
+minor ticks on both:
 
 .. bokeh-plot:: __REPO__/examples/styling/plots/axis_properties.py
     :source-position: above
@@ -422,11 +418,8 @@ These default tick formatters do not expose many configurable properties.
 To control tick formatting at a finer-grained level, use one of the
 |NumeralTickFormatter| or |PrintfTickFormatter| described below.
 
-.. note::
-    To replace a tick formatter on an axis, you must set the ``formatter``
-    property on an actual ``Axis`` object, not on a splattable list. This is
-    why the following examples use ``p.yaxis[0].formatter``, etc. (with the
-    subscript ``[0]``).
+To set the tick formatter on a single y-axis, assign the formatter to
+``p.yaxis.formatter``.
 
 ``NumeralTickFormatter``
 ''''''''''''''''''''''''
@@ -654,22 +647,13 @@ Styling grids
 In this section, you will learn how to set the visual properties of grid
 lines and grid bands on Bokeh plots.
 
-To obtain a plot's Grid objects, use the |xgrid|, |ygrid|, and |grid| methods on
-|Plot|. This works similar to the convenience methods for axes:
+Use ``p.xgrids`` for all x-grids, ``p.ygrids`` for all y-grids, or
+``p.grids`` for every grid. For example, set a dash pattern on all grid
+lines at once:
 
 .. code-block:: python
 
-    >>> p.grid
-    [<bokeh.models.grids.Grid at 0x106fa2278>,
-     <bokeh.models.grids.Grid at 0x106fa22e8>]
-
-These methods also return splattable lists. You can set an attribute
-on the list as if it was a single object, and the attribute is changed
-for every element of the list:
-
-.. code-block:: python
-
-    p.grid.line_dash = [4 2]
+    p.grids.grid_line_dash = [4, 2]
 
 .. note::
     The ``xgrid`` property provides the grid objects that *intersect* the
@@ -750,24 +734,12 @@ To set explicit bounds that limit where grids are drawn, use a 2-tuple of
 Styling legends
 ---------------
 
-Similar to the convenience methods for axes and grids, there is a
-:func:`~bokeh.models.plots.Plot.legend` method on |Plot| that you can use to
-obtain a plot's |Legend| objects:
-
-bokeh.models.plots.Plot.legend
+Use ``p.legend`` to style a single legend, or ``p.legends`` to style
+all legends on the plot:
 
 .. code-block:: python
 
-    >>> p.legend
-    [<bokeh.models.annotations.Legend at 0x106fa2278>]
-
-This method also returns a splattable list. Therefore, you can set an attribute
-on the list as if it was a single object, and the attribute is changed
-for every element of the list:
-
-.. code-block:: python
-
-    p.legend.label_text_font = "times"
+    p.legends.label_text_font = "times"
 
 Location
 ~~~~~~~~

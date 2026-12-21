@@ -1,7 +1,7 @@
 from bokeh.document import Document
 from bokeh.embed import file_html
 from bokeh.models import (Circle, ColumnDataSource, CustomJS, LinearAxis,
-                          PanTool, Plot, TapTool, WheelZoomTool)
+                          PanTool, TapTool, WheelZoomTool, XYPlot)
 from bokeh.util.browser import view
 
 source = ColumnDataSource(
@@ -12,7 +12,7 @@ source = ColumnDataSource(
     ),
 )
 
-plot = Plot()
+plot = XYPlot()
 plot.title.text = "Click a circle execute a JavaScript callback"
 
 circle = Circle(x="x", y="y", radius=0.2, fill_color="color", line_color="black")

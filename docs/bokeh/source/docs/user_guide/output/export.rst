@@ -227,9 +227,11 @@ To activate the SVG backend, set the ``Plot.output_backend`` attribute to
 
 .. code-block:: python
 
-    # option one
-    plot = Plot(output_backend="svg")
-    # option two
+    from bokeh.models import XYPlot
+
+    plot = XYPlot(output_backend="svg")
+
+    # Or set the backend on an existing plot
     plot.output_backend = "svg"
 
 To create an SVG with a transparent background, set the

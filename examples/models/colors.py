@@ -6,7 +6,7 @@ A hover tooltip displays the URL of the color to go to.
 Navigate to the specific color by tapping.
 
 .. bokeh-example-metadata::
-    :apis: bokeh.models.axes.CategoricalAxis, bokeh.models.tools.HoverTool, bokeh.models.plots.Plot
+    :apis: bokeh.models.axes.CategoricalAxis, bokeh.models.tools.HoverTool, bokeh.models.plots.XYPlot
     :refs: :ref:`ug_interaction_tools_hover_tool`
     :keywords: groups, hover, color, tap, tooltip
 
@@ -19,7 +19,7 @@ from bokeh.colors import groups
 from bokeh.document import Document
 from bokeh.embed import file_html
 from bokeh.models import (CategoricalAxis, CategoricalScale, ColumnDataSource,
-                          FactorRange, HoverTool, OpenURL, Plot, Rect, TapTool)
+                          FactorRange, HoverTool, OpenURL, Rect, TapTool, XYPlot)
 from bokeh.util.browser import view
 
 data = []
@@ -39,7 +39,7 @@ xdr = FactorRange(factors=list(css3_colors.Group.unique()))
 ydr = FactorRange(factors=list(reversed(css3_colors.Name)))
 x_scale, y_scale = CategoricalScale(), CategoricalScale()
 
-plot = Plot(x_range=xdr, y_range=ydr, x_scale=x_scale, y_scale=y_scale, width=600, height=2000)
+plot = XYPlot(x_range=xdr, y_range=ydr, x_scale=x_scale, y_scale=y_scale, width=600, height=2000)
 plot.title.text = "CSS3 Color Names"
 
 rect = Rect(x="groups", y="names", width=1, height=1, fill_color="colors", line_color=None)

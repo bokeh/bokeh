@@ -5659,7 +5659,7 @@
     zoom: 12,
   },
   MapPlot: {
-    __extends__: "Plot",
+    __extends__: "XYPlot",
   },
   CategoricalColorMapper: {
     __extends__: [
@@ -5927,6 +5927,9 @@
     reset_policy: "standard",
     hold_render: false,
     attribution: [],
+  },
+  XYPlot: {
+    __extends__: "Plot",
   },
   DataRange: {
     __extends__: "NumericalRange",
@@ -8156,7 +8159,7 @@
     margin: 5,
   },
   Figure: {
-    __extends__: "Plot",
+    __extends__: "XYPlot",
   },
   GMap: {
     __extends__: "GMapPlot",

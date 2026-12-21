@@ -33,6 +33,7 @@ from typing import (
 )
 
 # Bokeh imports
+from ..core.collections import Many
 from ..core.enums import (
     Location,
     OutputBackend,
@@ -104,6 +105,7 @@ if TYPE_CHECKING:
 __all__ = (
     'GridPlot',
     'Plot',
+    'XYPlot',
 )
 
 def LRTB(type: Any) -> Struct:
@@ -218,70 +220,91 @@ class Plot(LayoutDOM):
         for side in sides:
             objs.extend(getattr(self, side, []))
         axis = [obj for obj in objs if isinstance(obj, Axis)]
-        return _list_attr_splat(axis)
+        return Many(axis)
 
     @property
     def xaxis(self):
-        ''' Splattable list of :class:`~bokeh.models.axes.Axis` objects for the x dimension.
+        ''' 3.x list accessor. Use :attr:`xaxes` for collection operations. '''
+        return _list_attr_splat(self.xaxes)
 
-        '''
+    @property
+    def xaxes(self) -> Many[Axis]:
+        ''' All matching Axis objects in plot order. '''
         return self._axis("above", "below")
 
     @property
     def yaxis(self):
-        ''' Splattable list of :class:`~bokeh.models.axes.Axis` objects for the y dimension.
+        ''' 3.x list accessor. Use :attr:`yaxes` for collection operations. '''
+        return _list_attr_splat(self.yaxes)
 
-        '''
+    @property
+    def yaxes(self) -> Many[Axis]:
+        ''' All matching Axis objects in plot order. '''
         return self._axis("left", "right")
 
     @property
     def axis(self):
-        ''' Splattable list of :class:`~bokeh.models.axes.Axis` objects.
+        ''' 3.x list accessor. Use :attr:`axes` for collection operations. '''
+        return _list_attr_splat(self.axes)
 
-        '''
-        return _list_attr_splat(self.xaxis + self.yaxis)
+    @property
+    def axes(self) -> Many[Axis]:
+        ''' All matching Axis objects in plot order. '''
+        return self._axis("above", "below", "left", "right")
 
     @property
     def legend(self):
-        ''' Splattable list of |Legend| objects.
+        ''' 3.x list accessor. Use :attr:`legends` for collection operations. '''
+        return _legend_attr_splat(self.legends)
 
-        '''
-        panels = self.above + self.below + self.left + self.right + self.center
-        legends = [obj for obj in panels if isinstance(obj, Legend)]
-        return _legend_attr_splat(legends)
+    @property
+    def legends(self) -> Many[Legend]:
+        ''' All matching Legend objects in plot order. '''
+        return Many(obj for obj in self.above + self.below + self.left + self.right + self.center if isinstance(obj, Legend))
 
     @property
     def hover(self):
-        ''' Splattable list of :class:`~bokeh.models.tools.HoverTool` objects.
+        ''' 3.x list accessor. Use :attr:`hovers` for collection operations. '''
+        return _list_attr_splat(self.hovers)
 
-        '''
-        hovers = [obj for obj in self.tools if isinstance(obj, HoverTool)]
-        return _list_attr_splat(hovers)
+    @property
+    def hovers(self) -> Many[HoverTool]:
+        ''' All matching HoverTool objects in plot order. '''
+        return Many(obj for obj in self.tools if isinstance(obj, HoverTool))
 
     def _grid(self, dimension: Literal[0, 1]):
         grid = [obj for obj in self.center if isinstance(obj, Grid) and obj.dimension == dimension]
-        return _list_attr_splat(grid)
+        return Many(grid)
 
     @property
     def xgrid(self):
-        ''' Splattable list of :class:`~bokeh.models.grids.Grid` objects for the x dimension.
+        ''' 3.x list accessor. Use :attr:`xgrids` for collection operations. '''
+        return _list_attr_splat(self.xgrids)
 
-        '''
+    @property
+    def xgrids(self) -> Many[Grid]:
+        ''' All matching Grid objects in plot order. '''
         return self._grid(0)
 
     @property
     def ygrid(self):
-        ''' Splattable list of :class:`~bokeh.models.grids.Grid` objects for the y dimension.
+        ''' 3.x list accessor. Use :attr:`ygrids` for collection operations. '''
+        return _list_attr_splat(self.ygrids)
 
-        '''
+    @property
+    def ygrids(self) -> Many[Grid]:
+        ''' All matching Grid objects in plot order. '''
         return self._grid(1)
 
     @property
     def grid(self):
-        ''' Splattable list of :class:`~bokeh.models.grids.Grid` objects.
+        ''' 3.x list accessor. Use :attr:`grids` for collection operations. '''
+        return _list_attr_splat(self.grids)
 
-        '''
-        return _list_attr_splat(self.xgrid + self.ygrid)
+    @property
+    def grids(self) -> Many[Grid]:
+        ''' All matching Grid objects in plot order. '''
+        return Many(self.xgrids + self.ygrids)
 
     @property
     def tools(self) -> list[Tool]:
@@ -939,6 +962,12 @@ class Plot(LayoutDOM):
     """)
 
     context_menu = Override(default="auto")
+
+class XYPlot(Plot):
+    """ A low-level Cartesian plot with x and y ranges and scales. """
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
 
 class GridPlot(LayoutDOM, GridCommon):
     """ Collection of plots and other layoutables on arranged on a rectangular grid.

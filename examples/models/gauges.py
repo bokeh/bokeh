@@ -4,14 +4,14 @@ from typing import Any, Literal
 from bokeh.core.properties import expr, value
 from bokeh.document import Document
 from bokeh.embed import file_html
-from bokeh.models import (Arc, Circle, ColumnDataSource, Plot,
-                          PolarTransform, Range1d, Ray, Text)
+from bokeh.models import (Arc, Circle, ColumnDataSource,
+                          PolarTransform, Range1d, Ray, Text, XYPlot)
 from bokeh.util.browser import view
 
 xdr = Range1d(start=-1.25, end=1.25)
 ydr = Range1d(start=-1.25, end=1.25)
 
-plot = Plot(x_range=xdr, y_range=ydr, width=600, height=600)
+plot = XYPlot(x_range=xdr, y_range=ydr, width=600, height=600)
 plot.toolbar_location = None
 plot.outline_line_color = None
 

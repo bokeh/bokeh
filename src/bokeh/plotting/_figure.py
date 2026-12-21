@@ -52,10 +52,10 @@ from ..models import (
     DataRange1d,
     GraphRenderer,
     LayoutProvider,
-    Plot,
     Range,
     Scale,
     Tool,
+    XYPlot,
 )
 from ..models.dom import Template
 from ..models.tools import (
@@ -104,7 +104,7 @@ __all__ = (
 # General API
 #-----------------------------------------------------------------------------
 
-class figure(Plot, GlyphAPI):
+class figure(XYPlot, GlyphAPI):
     ''' Create a new figure for plotting.
 
     A subclass of |Plot| that simplifies plot creation with default axes, grids,
