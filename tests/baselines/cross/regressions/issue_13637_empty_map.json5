@@ -5,6 +5,7 @@
     id: "p1028",
     attributes: {
       name: null,
+      user_data: null,
       tags: [],
       js_event_callbacks: {
         type: "map",
@@ -24,6 +25,7 @@
         id: "p1029",
         attributes: {
           name: null,
+          user_data: null,
           tags: [],
           js_event_callbacks: {
             type: "map",
@@ -60,6 +62,7 @@
       id: "p1021",
       attributes: {
         name: null,
+        user_data: null,
         tags: [],
         js_event_callbacks: {
           type: "map",
@@ -107,6 +110,7 @@
           id: "p1022",
           attributes: {
             name: null,
+            user_data: null,
             tags: [],
             js_event_callbacks: {
               type: "map",
@@ -145,6 +149,7 @@
           id: "p1023",
           attributes: {
             name: null,
+            user_data: null,
             tags: [],
             js_event_callbacks: {
               type: "map",
@@ -183,6 +188,7 @@
           id: "p1024",
           attributes: {
             name: null,
+            user_data: null,
             tags: [],
             js_event_callbacks: {
               type: "map",
@@ -202,6 +208,7 @@
           id: "p1025",
           attributes: {
             name: null,
+            user_data: null,
             tags: [],
             js_event_callbacks: {
               type: "map",
@@ -235,6 +242,7 @@
           id: "p1026",
           attributes: {
             name: null,
+            user_data: null,
             tags: [],
             js_event_callbacks: {
               type: "map",
@@ -319,6 +327,7 @@
             id: "p1010",
             attributes: {
               name: null,
+              user_data: null,
               tags: [],
               js_event_callbacks: {
                 type: "map",
@@ -356,6 +365,7 @@
                 id: "p1007",
                 attributes: {
                   name: null,
+                  user_data: null,
                   tags: [],
                   js_event_callbacks: {
                     type: "map",
@@ -373,6 +383,7 @@
                     id: "p1008",
                     attributes: {
                       name: null,
+                      user_data: null,
                       tags: [],
                       js_event_callbacks: {
                         type: "map",
@@ -401,6 +412,7 @@
                     id: "p1009",
                     attributes: {
                       name: null,
+                      user_data: null,
                       tags: [],
                       js_event_callbacks: {
                         type: "map",
@@ -425,6 +437,7 @@
                 id: "p1011",
                 attributes: {
                   name: null,
+                  user_data: null,
                   tags: [],
                   js_event_callbacks: {
                     type: "map",
@@ -442,6 +455,7 @@
                     id: "p1012",
                     attributes: {
                       name: null,
+                      user_data: null,
                       tags: [],
                       js_event_callbacks: {
                         type: "map",
@@ -463,6 +477,7 @@
                 id: "p1006",
                 attributes: {
                   name: null,
+                  user_data: null,
                   tags: [],
                   js_event_callbacks: {
                     type: "map",
@@ -571,6 +586,7 @@
             id: "p1018",
             attributes: {
               name: null,
+              user_data: null,
               tags: [],
               js_event_callbacks: {
                 type: "map",
@@ -608,6 +624,7 @@
                 id: "p1015",
                 attributes: {
                   name: null,
+                  user_data: null,
                   tags: [],
                   js_event_callbacks: {
                     type: "map",
@@ -625,6 +642,7 @@
                     id: "p1014",
                     attributes: {
                       name: null,
+                      user_data: null,
                       tags: [],
                       js_event_callbacks: {
                         type: "map",
@@ -653,6 +671,7 @@
                     id: "p1017",
                     attributes: {
                       name: null,
+                      user_data: null,
                       tags: [],
                       js_event_callbacks: {
                         type: "map",
@@ -677,6 +696,7 @@
                 id: "p1019",
                 attributes: {
                   name: null,
+                  user_data: null,
                   tags: [],
                   js_event_callbacks: {
                     type: "map",
@@ -694,6 +714,7 @@
                     id: "p1020",
                     attributes: {
                       name: null,
+                      user_data: null,
                       tags: [],
                       js_event_callbacks: {
                         type: "map",
@@ -715,6 +736,7 @@
                 id: "p1013",
                 attributes: {
                   name: null,
+                  user_data: null,
                   tags: [],
                   js_event_callbacks: {
                     type: "map",
@@ -787,6 +809,7 @@
           id: "p1027",
           attributes: {
             name: null,
+            user_data: null,
             tags: [],
             js_event_callbacks: {
               type: "map",
