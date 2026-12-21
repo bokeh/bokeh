@@ -356,7 +356,7 @@ class ColumnDataSource(ColumnarDataSource):
      ).accepts(
         PandasGroupBy, lambda x: ColumnDataSource._data_from_groupby(x),
      ).accepts(
-        Dataclass, lambda x: ColumnDataSource(asdict(x)),
+        Dataclass, lambda x: asdict(x),
     ).asserts(lambda _, data: len({len(x) for x in data.values()}) <= 1, _cds_lengths_warning)
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
@@ -382,7 +382,7 @@ class ColumnDataSource(ColumnarDataSource):
                 raw_data = self._data_from_df(raw_data)
             elif pd and isinstance(raw_data, pd.core.groupby.GroupBy):
                 raw_data = self._data_from_groupby(raw_data)
-            elif is_dataclass(raw_data):
+            elif is_dataclass(raw_data) and not isinstance(raw_data, type):
                 raw_data = asdict(raw_data)
             else:
                 raise ValueError(f"expected a dict, dataclass, or eager dataframe support by Narwhals, got {raw_data}")
