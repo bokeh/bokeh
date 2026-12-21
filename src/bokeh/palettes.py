@@ -1633,6 +1633,10 @@ def varying_alpha_palette(color: str, n: int | None = None, start_alpha: int = 0
     norm_start_alpha = start_alpha / 255.0
     norm_end_alpha = end_alpha / 255.0
 
+    if nn == 1:
+        rgba.a = norm_start_alpha
+        return (rgba.to_hex(),)
+
     def set_alpha(rgba: RGB, i: int) -> RGB:
         rgba.a = norm_start_alpha + (norm_end_alpha - norm_start_alpha)*i / (nn-1.0)
         return rgba

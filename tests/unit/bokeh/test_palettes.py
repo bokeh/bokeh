@@ -149,6 +149,14 @@ def test_varying_alpha_palette() -> None:
     assert len(pal.varying_alpha_palette("#ffaa8080")) == 129
     assert len(pal.varying_alpha_palette("#ffaa8080", end_alpha=128)) == 65
 
+def test_varying_alpha_palette_single_color() -> None:
+    assert pal.varying_alpha_palette("blue", 1) == ("#0000ff00",)
+    assert pal.varying_alpha_palette("red", 1, start_alpha=255, end_alpha=128) == ("#ff0000",)
+    assert pal.varying_alpha_palette("#123456", 1, start_alpha=205, end_alpha=205) == ("#123456cd",)
+    assert pal.varying_alpha_palette("#123456", start_alpha=205, end_alpha=205) == ("#123456cd",)
+    assert pal.varying_alpha_palette("#0000ff00") == ("#0000ff00",)
+    assert pal.varying_alpha_palette("#ffaa8080", 1, start_alpha=128, end_alpha=255) == ("#ffaa8040",)
+
 #-----------------------------------------------------------------------------
 # Dev API
 #-----------------------------------------------------------------------------
