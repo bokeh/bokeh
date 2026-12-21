@@ -19,7 +19,7 @@ log = logging.getLogger(__name__)
 #-----------------------------------------------------------------------------
 
 # Standard library imports
-from typing import Any
+from typing import Any, Final
 
 # Bokeh imports
 from ...core.property.container import List
@@ -30,6 +30,7 @@ from ...core.property.primitive import Bool, Null, String
 from ...core.property.required import Required
 from ...core.property_aliases import IconLike
 from ...model import Model
+from ...util.warnings import BokehDeprecationWarning, deprecated, warn
 from ..callbacks import Callback
 from .ui_element import UIElement
 
@@ -43,6 +44,11 @@ __all__ = (
     "DividerItem",
     "Menu",
     "MenuItem",
+)
+
+_ACTION_ITEM_DEPRECATION: Final = "'ActionItem' was deprecated in Bokeh 3.7.0 and will be removed, use 'MenuItem' instead."
+_CHECKABLE_ITEM_DEPRECATION: Final = (
+    "'CheckableItem' was deprecated in Bokeh 3.7.0 and will be removed, use MenuItem(checked=True) or MenuItem(checked=False) instead."
 )
 
 #-----------------------------------------------------------------------------
@@ -101,23 +107,26 @@ class MenuItem(Model):
     An optional action (callback) associated with this item.
     """)
 
+# A runtime class decorator wraps __new__ and hides the signature generated on __init__.
+@deprecated(_ACTION_ITEM_DEPRECATION, category=None)
 class ActionItem(MenuItem):
 
     # explicit __init__ to support Init signatures
     def __init__(self, *args: Any, **kwargs: Any) -> None:
-        from ...util.deprecation import deprecated
-
-        deprecated((3, 7, 0), "ActionItem", "MenuItem")
+        warn(_ACTION_ITEM_DEPRECATION, BokehDeprecationWarning)
         super().__init__(*args, **kwargs)
 
+@deprecated(_CHECKABLE_ITEM_DEPRECATION, category=None)
 class CheckableItem(MenuItem):
-    """ A two state checkable menu item. """
+    """ A two state checkable menu item.
+
+    .. deprecated:: 3.7.0
+        Use ``MenuItem`` with ``checked=True`` or ``checked=False`` instead.
+    """
 
     # explicit __init__ to support Init signatures
     def __init__(self, *args: Any, **kwargs: Any) -> None:
-        from ...util.deprecation import deprecated
-
-        deprecated((3, 7, 0), "CheckableItem", "ActionItem.checked")
+        warn(_CHECKABLE_ITEM_DEPRECATION, BokehDeprecationWarning)
         super().__init__(*args, **kwargs)
 
 class DividerItem(Model):

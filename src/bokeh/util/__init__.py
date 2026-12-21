@@ -147,5 +147,6 @@ functionality.
 
 .. automodule:: bokeh.util.warnings
   :members:
+  :exclude-members: deprecated
 
 '''

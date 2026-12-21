@@ -18,12 +18,7 @@ import pytest ; pytest
 
 # Standard library imports
 import typing as tp
-from unittest.mock import (
-    ANY,
-    MagicMock,
-    call,
-    patch,
-)
+from unittest.mock import MagicMock, call, patch
 
 # Bokeh imports
 from bokeh.core.properties import (
@@ -314,7 +309,7 @@ This is a backwards compatibility alias for the 'bar' property.
     in the future. Update your code to use 'bar' instead.
 """
 
-    @patch("warnings.warn")
+    @patch("bokeh.util.warnings.warn")
     def test_warns(self, mock_warn: MagicMock) -> None:
         class Some(Model):
             p0 = Int(default=17)
@@ -329,7 +324,6 @@ This is a backwards compatibility alias for the 'bar' property.
         mock_warn.assert_called_once_with(
             "'p1' was deprecated in Bokeh 3.1.0 and will be removed, use 'p0' instead.",
             BokehDeprecationWarning,
-            stacklevel=ANY,
         )
         mock_warn.reset_mock()
 
@@ -340,7 +334,6 @@ This is a backwards compatibility alias for the 'bar' property.
         mock_warn.assert_called_once_with(
             "'p1' was deprecated in Bokeh 3.1.0 and will be removed, use 'p0' instead.",
             BokehDeprecationWarning,
-            stacklevel=ANY,
         )
         mock_warn.reset_mock()
 

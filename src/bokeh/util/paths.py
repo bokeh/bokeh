@@ -21,7 +21,7 @@ log = logging.getLogger(__name__)
 from pathlib import Path
 
 # Bokeh imports
-from .deprecation import deprecated
+from .warnings import BokehDeprecationWarning, deprecated
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -79,15 +79,16 @@ def bokehjs_path(dev: bool = False) -> Path:
 # Legacy API
 #-----------------------------------------------------------------------------
 
+@deprecated("'serverdir()' was deprecated in Bokeh 3.4.0 and will be removed, use 'server_path()' instead.", category=BokehDeprecationWarning)
 def serverdir() -> str:
     """ Get the location of the server subpackage.
 
     .. deprecated:: 3.4.0
         Use ``server_path()`` instead.
     """
-    deprecated((3, 4, 0), "serverdir()", "server_path()")
     return str(server_path())
 
+@deprecated("'bokehjsdir()' was deprecated in Bokeh 3.4.0 and will be removed, use 'bokehjs_path()' instead.", category=BokehDeprecationWarning)
 def bokehjsdir(dev: bool = False) -> str:
     """ Get the location of the bokehjs source files.
 
@@ -97,13 +98,12 @@ def bokehjsdir(dev: bool = False) -> str:
     used as a fallback.
 
     .. note:
-        This is a low-level API. Prefer using ``settings.bokehjsdir()``
+        This is a low-level API. Prefer using ``settings.bokehjs_path()``
         instead of this function.
 
     .. deprecated:: 3.4.0
         Use ``bokehjs_path()`` instead.
     """
-    deprecated((3, 4, 0), "bokehjsdir()", "bokehjs_path()")
     return str(bokehjs_path(dev))
 
 #-----------------------------------------------------------------------------

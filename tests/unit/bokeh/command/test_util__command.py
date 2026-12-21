@@ -17,9 +17,9 @@ import pytest ; pytest
 #-----------------------------------------------------------------------------
 
 # Standard library imports
-import os
+import sys
 import tempfile
-from unittest.mock import MagicMock, patch
+from pathlib import Path
 
 # Bokeh imports
 from tests.support.util.types import Capture
@@ -67,15 +67,16 @@ call "bokeh serve" on the directory instead. For example:
 If this is not the case, renaming main.py will suppress this warning.
 """
 
-@patch('warnings.warn')
-def test_build_single_handler_application_main_py(mock_warn: MagicMock) -> None:
-    f = tempfile.NamedTemporaryFile(suffix="main.py", delete=False)
-    f.close() #close file to open it later on windows
-    util.build_single_handler_application(f.name)
-    assert mock_warn.called
-    assert mock_warn.call_args[0] == (DIRSTYLE_MAIN_WARNING_COPY, None)
-    assert mock_warn.call_args[1] == {"stacklevel": 3}
-    os.remove(f.name)
+def test_build_single_handler_application_main_py(tmp_path: Path) -> None:
+    path = tmp_path / "main.py"
+    path.touch()
+    with pytest.warns(UserWarning) as warnings:
+        line = sys._getframe().f_lineno + 1
+        util.build_single_handler_application(str(path))
+    assert len(warnings) == 1
+    assert str(warnings[0].message) == DIRSTYLE_MAIN_WARNING_COPY
+    assert warnings[0].filename == __file__
+    assert warnings[0].lineno == line
 
 #-----------------------------------------------------------------------------
 # Private API

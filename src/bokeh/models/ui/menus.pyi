@@ -9,14 +9,13 @@
 from dataclasses import dataclass
 
 # Bokeh imports
-from ...core.has_props import abstract
 from ...core.property_aliases import IconLikeType as IconLike
 from ...model import Model
+from ...util.warnings import deprecated
 from ..callbacks import Callback
 from .ui_element import UIElement
 
-@abstract
-@dataclass(init=False)
+@dataclass
 class MenuItem(Model):
 
     checked: bool | None = ...
@@ -35,12 +34,14 @@ class MenuItem(Model):
 
     action: Callback | None = ...
 
+@deprecated("'ActionItem' was deprecated in Bokeh 3.7.0 and will be removed, use 'MenuItem' instead.")
 @dataclass
 class ActionItem(MenuItem):
     ...
 
+@deprecated("'CheckableItem' was deprecated in Bokeh 3.7.0 and will be removed, use MenuItem(checked=True) or MenuItem(checked=False) instead.")
 @dataclass
-class CheckableItem(ActionItem):
+class CheckableItem(MenuItem):
     ...
 
 @dataclass
