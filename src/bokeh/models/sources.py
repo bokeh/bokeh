@@ -354,9 +354,9 @@ class ColumnDataSource(ColumnarDataSource):
     """).accepts(
         EagerDataFrame, lambda x: ColumnDataSource._data_from_df(x),
      ).accepts(
-        PandasGroupBy, lambda x: ColumnDataSource._data_from_groupby(x),
-     ).accepts(
         Dataclass, lambda x: asdict(x),
+     ).accepts(
+        PandasGroupBy, lambda x: ColumnDataSource._data_from_groupby(x),
     ).asserts(lambda _, data: len({len(x) for x in data.values()}) <= 1, _cds_lengths_warning)
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:

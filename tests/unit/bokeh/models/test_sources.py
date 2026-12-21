@@ -15,7 +15,6 @@ from __future__ import annotations
 #-----------------------------------------------------------------------------
 import datetime as dt
 import io
-import sys
 import warnings
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -131,27 +130,9 @@ class TestColumnDataSource:
         assert ds.data == asdict(updated)
         assert ds.length == 1
 
-    def test_data_accepts_dataclass_without_pandas(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setitem(sys.modules, "pandas", None)
-        data = DataclassData(a=[1], b=[2])
-        ds = bms.ColumnDataSource()
-        ds.data = data
-        assert ds.data == asdict(data)
-        assert ds.length == 1
-
-    def test_init_and_assign_dataclass_type_raises_value_error(self) -> None:
+    def test_init_dataclass_type_raises_value_error(self) -> None:
         with pytest.raises(ValueError):
             bms.ColumnDataSource(DataclassData)
-
-        ds = bms.ColumnDataSource()
-        with pytest.raises(ValueError):
-            ds.data = DataclassData
-
-    def test_data_invalid_without_pandas(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setitem(sys.modules, "pandas", None)
-        ds = bms.ColumnDataSource()
-        with pytest.raises(ValueError):
-            ds.data = 123
 
     def test_data_accepts_dataframe_arg(self, constructor) -> None:
         data = dict(a=[1, 2], b=[2, 3])

@@ -20,7 +20,6 @@ log = logging.getLogger(__name__)
 # Imports
 #-----------------------------------------------------------------------------
 
-import sys
 from typing import TYPE_CHECKING, Any
 
 from .bases import Property
@@ -99,12 +98,9 @@ class PandasDataFrame(Property["DataFrame"]):
 
 
     def validate(self, value: Any, detail: bool = True) -> None:
-        super().validate(value, detail)
-
-        if sys.modules.get("pandas") is not None:
-            import pandas as pd
-            if isinstance(value, pd.DataFrame):
-                return
+        import pandas as pd
+        if isinstance(value, pd.DataFrame):
+            return
 
         msg = "" if not detail else f"expected Pandas DataFrame, got {value!r}"
         raise ValidationError(msg)
@@ -121,10 +117,9 @@ class PandasGroupBy(Property["GroupBy[Any]"]):
     def validate(self, value: Any, detail: bool = True) -> None:
         super().validate(value, detail)
 
-        if sys.modules.get("pandas") is not None:
-            from pandas.core.groupby import GroupBy
-            if isinstance(value, GroupBy):
-                return
+        from pandas.core.groupby import GroupBy
+        if isinstance(value, GroupBy):
+            return
 
         msg = "" if not detail else f"expected Pandas GroupBy, got {value!r}"
         raise ValidationError(msg)

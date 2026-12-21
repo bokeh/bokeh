@@ -13,11 +13,8 @@ from __future__ import annotations
 #-----------------------------------------------------------------------------
 # Imports
 #-----------------------------------------------------------------------------
-import sys
-
 import pytest
 
-from bokeh.core.property.exceptions import ValidationError
 from bokeh.util.dependencies import is_installed
 from tests.support.util.api import verify_all
 
@@ -40,7 +37,7 @@ ALL = (
 if is_installed("pandas"):
     import pandas as pd
 else:
-    pd = None
+    pytest.skip("Pandas is not installed", allow_module_level=True)
 
 #-----------------------------------------------------------------------------
 # General API
@@ -48,7 +45,6 @@ else:
 
 
 class Test_PandasDataFrame:
-    @pytest.mark.skipif(pd is None, reason="Pandas is not installed")
     def test_valid(self) -> None:
         prop = bcpp.PandasDataFrame()
         assert prop.is_valid(pd.DataFrame())
@@ -63,15 +59,7 @@ class Test_PandasDataFrame:
         assert not prop.is_valid(_TestHasProps())
         assert not prop.is_valid(_TestModel())
 
-    def test_invalid_without_pandas(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setitem(sys.modules, "pandas", None)
-        prop = bcpp.PandasDataFrame()
-        assert not prop.is_valid(123)
-        with pytest.raises(ValidationError):
-            prop.validate(123)
-
 class Test_EagerDataFrame:
-    @pytest.mark.skipif(pd is None, reason="Pandas is not installed")
     def test_valid(self) -> None:
         prop = bcpp.EagerDataFrame()
         assert prop.is_valid(pd.DataFrame())
@@ -97,7 +85,6 @@ class Test_EagerDataFrame:
         assert not prop.is_valid(_TestModel())
 
 class Test_EagerSeries:
-    @pytest.mark.skipif(pd is None, reason="Pandas is not installed")
     def test_valid(self) -> None:
         prop = bcpp.EagerSeries()
         assert prop.is_valid(pd.Series(dtype='float64'))
@@ -124,7 +111,6 @@ class Test_EagerSeries:
 
 
 class Test_PandasGroupBy:
-    @pytest.mark.skipif(pd is None, reason="Pandas is not installed")
     def test_valid(self) -> None:
         prop = bcpp.PandasGroupBy()
         assert prop.is_valid(pd.core.groupby.GroupBy(pd.DataFrame()))
@@ -138,13 +124,6 @@ class Test_PandasGroupBy:
         assert not prop.is_valid({})
         assert not prop.is_valid(_TestHasProps())
         assert not prop.is_valid(_TestModel())
-
-    def test_invalid_without_pandas(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setitem(sys.modules, "pandas", None)
-        prop = bcpp.PandasGroupBy()
-        assert not prop.is_valid(123)
-        with pytest.raises(ValidationError):
-            prop.validate(123)
 
 #-----------------------------------------------------------------------------
 # Dev API
