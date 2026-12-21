@@ -195,7 +195,7 @@ describe("PointDrawTool", () => {
     {
       title: "left edge, 2px in",
       xs: [1],
-      path: (start) => [start, xy(start.x + 2, start.y)],
+      path: (start) => [start, xy(start.x + 8, start.y), xy(start.x + 2, start.y)],
     },
     {
       title: "left edge, 7px in",
@@ -210,13 +210,13 @@ describe("PointDrawTool", () => {
     {
       title: "right edge, 2px in",
       xs: [99],
-      path: (start) => [start, xy(start.x - 2, start.y)],
+      path: (start) => [start, xy(start.x - 8, start.y), xy(start.x - 2, start.y)],
     },
     {
       title: "top edge, 2px in",
       xs: [50],
       ys: () => [near_top],
-      path: (start) => [start, xy(start.x, start.y + 2)],
+      path: (start) => [start, xy(start.x, start.y + 8), xy(start.x, start.y + 2)],
     },
     {
       title: "top edge, 7px in",
@@ -228,13 +228,13 @@ describe("PointDrawTool", () => {
       title: "bottom edge, 2px in",
       xs: [50],
       ys: (t) => [near_bottom(t)],
-      path: (start) => [start, xy(start.x, start.y - 2)],
+      path: (start) => [start, xy(start.x, start.y - 8), xy(start.x, start.y - 2)],
     },
     {
       title: "corner, 3px in",
       xs: [1],
       ys: () => [near_top],
-      path: (start) => [start, xy(start.x + 3, start.y + 3)],
+      path: (start) => [start, xy(start.x + 8, start.y + 8), xy(start.x + 3, start.y + 3)],
     },
   ]
 
