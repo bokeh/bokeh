@@ -5,6 +5,7 @@ import {display, fig, row} from "#framework/layouts"
 import {spy_instance} from "#framework/util"
 
 import {Document} from "@bokehjs/document"
+import {assert} from "@bokehjs/core/util/assert"
 import {RootAddedEvent, ModelChangedEvent} from "@bokehjs/document/events"
 import {PlotView} from "@bokehjs/models/plots/plot_canvas"
 import {Plot} from "@bokehjs/models/plots/plot"
@@ -848,5 +849,18 @@ describe("Plot.no_data_message (issue #9473)", () => {
     const {view} = await display(p)
     expect(rendered_text(view.el)).to.be.equal("Nothing to show")
     expect(view.owner.get_one(message).el.isConnected).to.be.true
+  })
+
+  it("doesn't take pointer events from the plot", async () => {
+    // a pan or a wheel zoom that starts on the message has to reach the canvas
+    const message = HTML.create({html: "<b>Nothing</b> to show"})
+    const p = fig([200, 200], {no_data_message: message})
+    p.scatter([], [])
+    const {view} = await display(p)
+    const message_el = view.owner.get_one(message).el
+    const root = message_el.getRootNode()
+    assert(root instanceof ShadowRoot)
+    expect(getComputedStyle(root.host).pointerEvents).to.be.equal("none")
+    expect(getComputedStyle(message_el).pointerEvents).to.be.equal("none")
   })
 })

@@ -9,6 +9,7 @@ import {Canvas} from "../canvas/canvas"
 import {RendererView} from "../renderers/renderer"
 import type {Renderer} from "../renderers/renderer"
 import {CompositeRendererView} from "../renderers/composite_renderer"
+import {DataRendererView} from "../renderers/data_renderer"
 import type {DataRenderer} from "../renderers/data_renderer"
 import type {Range} from "../ranges/range"
 import type {Tool} from "../tools/tool"
@@ -451,6 +452,8 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
           width: max-content;
           max-width: var(--max-width);
           text-align: center;
+          /* let pan, wheel zoom, etc. that start on the message reach the canvas */
+          pointer-events: none;
         }
       `],
     })
@@ -1019,8 +1022,8 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
    */
   protected _has_data(): boolean {
     for (const renderer of this.model.data_renderers) {
-      const renderer_view = this.views.find_one(renderer)
-      if (renderer_view != null) {
+      const renderer_view = this.renderer_views.get(renderer)
+      if (renderer_view instanceof DataRendererView) {
         // an empty bbox has x0 > x1 and y0 > y1, and NaN fails both checks
         const {x0, x1, y0, y1} = renderer_view.bounds()
         if (x0 <= x1 || y0 <= y1) {
