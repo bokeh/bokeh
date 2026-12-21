@@ -182,7 +182,11 @@ def bundle_for_objs_and_resources(objs: Sequence[HasProps | Document] | None, re
         Bundle
 
     '''
-    requirements = requirements_for_objs(objs) if objs is not None else None
+    # In 3.x an empty input list still requests all registered extensions.
+    # A supplied document with no roots requests none.
+    requirements = None
+    if objs is not None:
+        requirements = requirements_for_objs(objs) if objs else ResourceRequirements()
     return bundle_for_requirements(requirements, resources)
 
 
@@ -222,7 +226,7 @@ def bundle_for_requirements(requirements: ResourceRequirements | None, resources
         else:
             js_files.extend([ URL(str(bundle.artifact_path)) for bundle in extensions ])
 
-    ext = bundle_models(models)
+    ext = bundle_models(models or None)
     if ext is not None:
         js_raw.append(ext)
 

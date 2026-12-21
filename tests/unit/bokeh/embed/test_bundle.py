@@ -21,6 +21,7 @@ import sys
 from os.path import dirname, join
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
+from unittest.mock import patch
 
 # Bokeh imports
 from bokeh import models
@@ -91,6 +92,18 @@ def plaintext() -> models.PlainText:
 #-----------------------------------------------------------------------------
 # Dev API
 #-----------------------------------------------------------------------------
+
+
+def test_empty_extension_discovery() -> None:
+    with patch.object(beb, "_bundle_extensions", return_value=[]) as extensions, \
+         patch.object(beb, "bundle_models", return_value=None) as models:
+        beb.bundle_for_objs_and_resources([], CDN)
+        assert extensions.call_args.args[0] is None
+        models.assert_called_with(None)
+        beb.bundle_for_objs_and_resources([Document()], CDN)
+        assert not extensions.call_args.args[0]
+        assert extensions.call_args.args[0] is not None
+        models.assert_called_with(None)
 
 
 class Test_bundle_for_objs_and_resources:
