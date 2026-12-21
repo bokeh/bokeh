@@ -419,6 +419,7 @@ def _model_requires_mathjax(model: HasProps) -> bool:
     from ..models.annotations import TextAnnotation
     from ..models.annotations.legends import BaseColorBar
     from ..models.axes import Axis
+    from ..models.formatters import ScaledTickFormatter, SITickFormatter
     from ..models.widgets.markups import Div, Paragraph
     from ..models.widgets.sliders import AbstractSlider
 
@@ -429,6 +430,12 @@ def _model_requires_mathjax(model: HasProps) -> bool:
     if isinstance(model, (AbstractSlider, BaseColorBar)):
         if isinstance(model.title, str) and contains_tex_string(model.title):
             return True
+
+    if isinstance(model, ScaledTickFormatter):
+        return any(isinstance(val, str) and contains_tex_string(val) for val in (model.prefix, model.origin_label, model.unit))
+
+    if isinstance(model, SITickFormatter):
+        return isinstance(model.unit, str) and contains_tex_string(model.unit)
 
     if isinstance(model, Axis):
         if isinstance(model.axis_label, str) and contains_tex_string(model.axis_label):

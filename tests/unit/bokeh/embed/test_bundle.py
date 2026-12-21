@@ -265,6 +265,19 @@ class Test__use_widgets:
 
 
 class Test__use_mathjax:
+    @pytest.mark.parametrize("formatter", [
+        models.ScaledTickFormatter(unit=r"$$\pi$$"),
+        models.ScaledTickFormatter(prefix=r"$$\mu$$"),
+        models.ScaledTickFormatter(origin_label=r"$$\alpha$$"),
+        models.SITickFormatter(unit=r"$$\Omega$$"),
+    ])
+    def test_math_tick_decorations(self, formatter: models.TickFormatter) -> None:
+        p = plot()
+        p.xaxis.formatter = formatter
+        assert beb._use_mathjax(beb._all_objs([p]))
+        p.xaxis.formatter = models.SITickFormatter(unit="Hz")
+        assert not beb._use_mathjax(beb._all_objs([p]))
+
     def test_math_color_bar_title(self) -> None:
         bar = models.ColorBar(title=r"$$\alpha$$", color_mapper=models.LinearColorMapper(palette=["red", "blue"]))
         assert beb._use_mathjax(beb._all_objs([bar]))
