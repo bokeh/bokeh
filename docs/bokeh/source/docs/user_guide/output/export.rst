@@ -112,7 +112,8 @@ backends are skipped.
 For a transparent background, set ``Plot.background_fill_color`` and
 ``Plot.border_fill_color`` to ``None``, as with PNG export.
 
-From the browser:
+From the browser, set ``output_backend="svg"`` on the plot and use one of the
+following options:
 
 * Use the `SVG-Crowbar`_ bookmarklet that adds a prompt to
   download each plot as an SVG file. This tool is fully
