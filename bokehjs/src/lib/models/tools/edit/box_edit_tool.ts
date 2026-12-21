@@ -243,8 +243,7 @@ export class BoxEditToolView extends EditToolView {
       const {s_compute: y_compute, s_invert: y_invert} = y_scale
       const {glyph} = renderer
       const cds = this._data_source(renderer)
-      const data = dict(cds.data)
-      const column = (field: string) => (data.get(field) ?? []) as number[]
+      const column = (field: string) => cds.get_array<number>(field)
       const {indices} = cds.selected
 
       // The movement is applied in screen space, so that it is correct for

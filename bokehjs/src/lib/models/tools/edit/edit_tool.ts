@@ -163,6 +163,11 @@ export abstract class EditToolView extends GestureToolView<XYPlotView> {
     if (this._basepoint !== this._last_basepoint) {
       this._drag_start = this._basepoint
     }
+    // A drag that starts outside of the frame (e.g. over the axes) doesn't
+    // move anything, as nothing could have been grabbed there.
+    if (this._drag_start != null && !this.plot_view.frame.bbox.contains(...this._drag_start)) {
+      return null
+    }
     const [ox, oy] = this._drag_start ?? this._basepoint
 
     // Clamp the pointer to the frame, shrunk by a padding, so that a point
