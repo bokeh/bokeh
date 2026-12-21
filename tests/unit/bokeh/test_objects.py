@@ -175,6 +175,7 @@ class TestModel:
         assert set(obj.properties()) == {
             "name",
             "tags",
+            "user_data",
             "js_property_callbacks",
             "js_event_callbacks",
             "subscribed_events",
@@ -184,6 +185,7 @@ class TestModel:
         assert obj.properties_with_values(include_defaults=True) == dict(
             name=None,
             tags=[],
+            user_data=None,
             js_property_callbacks={},
             js_event_callbacks={},
             subscribed_events=set(),

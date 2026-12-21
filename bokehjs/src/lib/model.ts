@@ -25,6 +25,7 @@ export namespace Model {
   export type Attrs = p.AttrsOf<Props>
 
   export type Props = HasProps.Props & {
+    user_data: p.Property<DataModel | null>
     tags: p.Property<unknown[]>
     name: p.Property<string | null>
     js_property_callbacks: p.Property<Dict<ChangeCallback[]>>
@@ -56,7 +57,9 @@ export abstract class Model extends HasProps {
   }
 
   static {
-    this.define<Model.Props>(({Any, Unknown, Bool, Str, List, Set, Dict, Nullable}) => ({
+    this.define<Model.Props>(({Any, Unknown, Bool, Str, List, Set, Dict, Nullable, LazyRef}) => ({
+      // DataModel is declared below, so resolve its constructor when needed.
+      user_data:             [ Nullable(LazyRef(() => DataModel)), null ],
       tags:                  [ List(Unknown), [] ],
       name:                  [ Nullable(Str), null ],
       js_property_callbacks: [ Dict(List(Any /*TODO*/)), {} ],
@@ -182,5 +185,23 @@ export abstract class Model extends HasProps {
     const js_event_callbacks = dict(this.js_event_callbacks)
     const callbacks = js_event_callbacks.get(name) ?? []
     js_event_callbacks.set(name, [...callbacks, callback])
+  }
+}
+
+export namespace DataModel {
+  export type Attrs = p.AttrsOf<Props>
+  export type Props = Model.Props
+}
+
+export interface DataModel extends DataModel.Attrs {}
+
+export abstract class DataModel extends Model {
+  declare properties: DataModel.Props
+
+  // A Python DataModel can also inherit a concrete model. Its JS class
+  // needs that model's prototype, so recognize the decoded definition too.
+  static override [Symbol.hasInstance](value: unknown): boolean {
+    return super[Symbol.hasInstance](value) ||
+      (this == DataModel && value instanceof Model && "__data_model__" in value.constructor)
   }
 }

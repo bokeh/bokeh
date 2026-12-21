@@ -28,6 +28,7 @@ from ..util.callback_manager import (
     PropertyCallback,
     PropertyCallbackManager,
 )
+from .data_model import DataModel
 from .util import HasDocumentRef
 
 @abstract
@@ -39,6 +40,8 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
     id: ID = ...
 
     name: str | None = ...
+
+    user_data: DataModel | None = ...
 
     tags: list[Any] = ...
 

@@ -1,3 +1,4 @@
+export {DataModel, Model} from "../model"
 export * from "./annotations"
 export * from "./axes"
 export * from "./callbacks"

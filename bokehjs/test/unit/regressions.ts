@@ -889,6 +889,7 @@ describe("Bug", () => {
           name: "DocumentConfig",
           id: doc.config.id,
           attributes: {
+            user_data: null,
             tags: [],
             name: null,
             js_property_callbacks: {type: "map"},
@@ -902,6 +903,7 @@ describe("Bug", () => {
               name: "Notifications",
               id: doc.config.notifications!.id,
               attributes: {
+                user_data: null,
                 tags: [],
                 name: null,
                 js_property_callbacks: {type: "map"},
@@ -925,6 +927,7 @@ describe("Bug", () => {
           name: "ModelWithUnsetReadonly",
           id: obj.id,
           attributes: {
+            user_data: null,
             tags: [],
             name: null,
             js_property_callbacks: {type: "map"},

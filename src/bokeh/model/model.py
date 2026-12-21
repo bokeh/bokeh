@@ -165,6 +165,23 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
 
     """)
 
+    user_data = Nullable(Instance("bokeh.model.DataModel"), help="""
+    Optional structured data associated with this model. Define the fields
+    on a subclass of :class:`~bokeh.model.DataModel`. Bokeh includes this
+    data in the document and makes it available to JavaScript callbacks.
+
+    .. code-block:: python
+
+        from bokeh.core.properties import String
+        from bokeh.model import DataModel
+        from bokeh.plotting import figure
+
+        class Metadata(DataModel):
+            units = String()
+
+        plot = figure(user_data=Metadata(units="Hz"), tags=["spectrum"])
+    """)
+
     tags = List(AnyRef, help="""
     An optional list of arbitrary, user-supplied values to attach to this
     model.

@@ -829,6 +829,30 @@ class TestDocument:
         assert isinstance(source, ColumnDataSource)
         assert source.data == {"date": [-11676096000000.0, 946684800000.0, 16725225600000.0]}
 
+    @pytest.mark.parametrize("cls", [SomeDataModel, CDSDerivedDataModel])
+    def test_user_data(self, cls: type[SomeDataModel] | type[CDSDerivedDataModel]) -> None:
+        doc = document.Document()
+        source = ColumnDataSource(tags=["spectrum"])
+        assert source.user_data is None
+        with pytest.raises(ValueError, match="user_data"):
+            source.user_data = ColumnDataSource()  # type: ignore[assignment]
+
+        data = cls(prop0=42)
+        source.user_data = data
+        doc.add_root(source)
+        assert data.document is doc
+        assert doc.select_one({"tags": ["spectrum"]}) is source
+
+        copy = document.Document.from_json(doc.to_json())
+        [root] = copy.roots
+        assert root.tags == ["spectrum"]
+        assert isinstance(root.user_data, cls)
+        assert root.user_data.prop0 == 42
+
+        source.user_data = None
+        assert data.document is None
+        assert source.tags == ["spectrum"]
+
     def test_serialization_data_models(self) -> None:
         #obj0 = SomeDataModel()
         #obj1 = DerivedDataModel(prop6=obj0)

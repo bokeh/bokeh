@@ -1,4 +1,4 @@
-import {Model} from "../model"
+import {DataModel, Model} from "../model"
 import * as kinds from "core/kinds"
 import type {HasProps} from "core/has_props"
 import type {AnyVal} from "core/serialization"
@@ -112,7 +112,11 @@ export function decode_def(def: ModelDef, deserializer: Deserializer): typeof Ha
   }
 
   const base: typeof HasProps = (() => {
-    const name = def.extends?.id ?? "Model"
+    // 3.x definitions omit the base for direct subclasses of DataModel.
+    if (def.extends == null) {
+      return DataModel
+    }
+    const name = def.extends.id
     if (name == "Model") {
       // TODO: support base classes in general
       return Model
@@ -127,6 +131,7 @@ export function decode_def(def: ModelDef, deserializer: Deserializer): typeof Ha
 
   const model = class extends base {
     static override __qualified__ = def.name
+    static readonly __data_model__ = true
   }
 
   function decode(value: unknown): unknown {
