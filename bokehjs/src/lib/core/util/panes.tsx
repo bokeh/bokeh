@@ -2,7 +2,6 @@ import type {Keys} from "../dom"
 import type {Size} from "../types"
 import type {LRTB} from "./bbox"
 import {omit} from "./object"
-import {DebouncedResizeObserver} from "./resize_observer"
 
 import type {VNode, ComponentChildren, CSSProperties, HTMLAttributes} from "preact"
 import {useLayoutEffect, useRef} from "preact/hooks"
@@ -195,8 +194,8 @@ export function DropPane(props: DropPaneProps): VNode {
 
     position()
 
-    // Defer repositioning via DebouncedResizeObserver since position() mutates DOM styles.
-    const observer = new DebouncedResizeObserver(() => position())
+    // reposition when pane's contents or the viewport change
+    const observer = new ResizeObserver(() => position())
     observer.observe(el)
     const controller = new AbortController()
     window.addEventListener("resize", position, {signal: controller.signal})

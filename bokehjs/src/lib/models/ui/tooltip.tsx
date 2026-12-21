@@ -11,7 +11,6 @@ import {UIComponent, cls} from "core/vdom"
 import type {VNode} from "core/vdom"
 import {bokeh_element} from "core/dom_view"
 import {isString, isArray} from "core/util/types"
-import {DebouncedResizeObserver} from "core/util/resize_observer"
 import {BBox} from "core/util/bbox"
 import {logger} from "core/logging"
 import type {ChildView, ViewOf} from "core/build_views"
@@ -109,8 +108,7 @@ export class TooltipView extends UIElementView {
   override connect_signals(): void {
     super.connect_signals()
 
-    // Defer repositioning via DebouncedResizeObserver since _reposition() updates DOM placement/classes.
-    this._observer = new DebouncedResizeObserver(() => {
+    this._observer = new ResizeObserver(() => {
       this._reposition()
     })
 
