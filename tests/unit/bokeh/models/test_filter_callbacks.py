@@ -22,6 +22,7 @@ from bokeh.models import (
     IndexedSubset,
 )
 from bokeh.plotting import figure
+from bokeh.util.warnings import BokehDeprecationWarning
 
 
 def test_indexed_subset() -> None:
@@ -49,7 +50,11 @@ def test_indexed_subset() -> None:
 
 
 def test_filter_names() -> None:
-    old = GroupFilter(column_name="kind", group="a")
+    with pytest.warns(BokehDeprecationWarning, match="field_name") as caught:
+        old = GroupFilter(column_name="kind", group="a")
+    assert len(caught) == 1
+    assert caught[0].filename == __file__
+    assert GroupFilter("kind", "a").field_name == "kind"
     new = GroupFilter(field_name="kind", group="a")
     for f in [new, old]:
         assert f.field_name == f.column_name == "kind"
@@ -95,3 +100,24 @@ def test_js_remove_on_change() -> None:
     f.js_on_change("streaming", a)
     f.js_remove_on_change("streaming", a)
     assert not f.js_property_callbacks
+
+
+@pytest.mark.parametrize(("fit", "mode"), [(True, "force_fit"), (False, "none")])
+def test_table_sizing(fit: bool, mode: str) -> None:
+    assert DataTable().fit_columns is None
+    assert DataTable(fit_columns=None).fit_columns is None
+    with pytest.warns(BokehDeprecationWarning, match=mode) as caught:
+        table = DataTable(fit_columns=fit, autosize_mode="fit_columns")
+    assert len(caught) == 1
+    assert caught[0].filename == __file__
+    assert table.fit_columns is fit
+    assert table.autosize_mode == "fit_columns"
+    doc = Document()
+    doc.add_root(table)
+    [copy] = Document.from_json(doc.to_json(deferred=False)).roots
+    assert isinstance(copy, DataTable)
+    assert copy.fit_columns is fit
+    assert copy.autosize_mode == "fit_columns"
+    copy.fit_columns = None
+    with pytest.warns(BokehDeprecationWarning, match=mode):
+        copy.fit_columns = fit

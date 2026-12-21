@@ -185,6 +185,10 @@ class GroupFilter(Filter):
             if "column_name" in kwargs or len(args) == 2:
                 raise ValueError("Specify only one of field_name and column_name")
             kwargs["column_name"] = kwargs.pop("field_name")
+        elif "column_name" in kwargs:
+            from ..util.deprecation import deprecated
+
+            deprecated((3, 11, 0), "GroupFilter(column_name=...)", "GroupFilter(field_name=...)")
         if len(args) == 2 and "column_name" not in kwargs and "group" not in kwargs:
             kwargs["column_name"] = args[0]
             kwargs["group"] = args[1]
