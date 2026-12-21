@@ -570,6 +570,53 @@ def test_builder_staging_preserves_source_document_config_for_partial_roots() ->
     assert decoded.config.color_scheme == "dark"
 
 
+def test_builder_staging_preserves_source_document_config_for_descendant() -> None:
+    from bokeh.layouts import column
+
+    document = Document()
+    document.config.color_scheme = "dark"
+    descendant = Button(label="descendant")
+    document.add_root(column(descendant))
+
+    result = embed(descendant)
+    decoded = Document.from_json(result.source["documents"][0])
+
+    assert decoded.config.color_scheme == "dark"
+
+
+def test_builder_staging_shares_source_document_config() -> None:
+    from bokeh.embed._util import embed_protocol
+
+    document = Document()
+    document.config.color_scheme = "dark"
+    first = Button(label="first")
+    document.add_root(first)
+    document.add_root(Button(label="second"))
+
+    result = embed_protocol(first)
+
+    assert result.source["documents"][0]["config"]["$id"] == document.config.id
+
+
+def test_builder_staging_uses_default_config_for_models_from_different_documents(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    first_document = Document()
+    first_document.config.color_scheme = "dark"
+    first = Button(label="first")
+    first_document.add_root(first)
+    second_document = Document()
+    second_document.config.color_scheme = "dark"
+    second = Button(label="second")
+    second_document.add_root(second)
+
+    result = embed([first, second])
+    decoded = Document.from_json(result.source["documents"][0])
+
+    assert decoded.config.color_scheme == "auto"
+    assert "standalone embedding cannot share a single document config" in caplog.text
+
+
 def test_builder_staging_falls_back_to_curdoc_config_for_detached_models() -> None:
     current = Document()
     current.config.color_scheme = "dark"

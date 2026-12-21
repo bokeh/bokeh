@@ -355,37 +355,32 @@ def _normalize_server_url(url: str) -> str:
     return urlunsplit((parsed.scheme.lower(), parsed.netloc, path, "", ""))
 
 
-def _complete_source_document(models: Sequence[Model]) -> Document | None:
-    documents = {model.document for model in models if model.document is not None}
-    if len(documents) != 1:
-        return None
-    document = documents.pop()
-    return document if set(models) == set(document.roots) else None
+def _resolve_source(models: Sequence[Model]) -> tuple[Document | None, DocumentConfig]:
+    """Resolve the source document and config for a staged document.
 
-
-def _resolve_config(models: Sequence[Model]) -> DocumentConfig:
-    """Resolve the config for a staged document, sharing the source model.
-
-    The config is document-wide, so when every model belongs to a single
-    document, that document's config applies even if the models are only
-    some of its roots or descendants of them. Models without a document
-    fall back to ``curdoc()``'s config, consistently with JS event
+    The source document is only returned when the models are exactly its
+    roots. The config is document-wide, so when every model belongs to a
+    single document, that document's config applies even if the models are
+    only some of its roots or descendants of them. Models without a
+    document fall back to ``curdoc()``'s config, consistently with JS event
     callbacks. Models from different documents have no single config to
     share, so the default config is used and a warning is logged.
     Sharing (not copying) the config model lets config changes made after
     staging propagate to the live output.
     """
     documents = {model.document for model in models if model.document is not None}
-    if len(documents) == 1:
-        return documents.pop().config
     if not documents:
         from ..io import curdoc
-        return curdoc().config
-    log.warning(
-        "standalone embedding cannot share a single document config, "
-        "because the models belong to different documents; using the default config",
-    )
-    return DocumentConfig()
+        return None, curdoc().config
+    if len(documents) > 1:
+        log.warning(
+            "standalone embedding cannot share a single document config, "
+            "because the models belong to different documents; using the default config",
+        )
+        return None, DocumentConfig()
+    document = documents.pop()
+    source = document if set(models) == set(document.roots) else None
+    return source, document.config
 
 
 @contextmanager
@@ -399,10 +394,10 @@ def _staged_document(models: Sequence[Model], theme: ThemeSource) -> Iterator[Do
 
 @contextmanager
 def _staged_document_locked(models: Sequence[Model], theme: ThemeSource) -> Iterator[Document]:
-    source = _complete_source_document(models)
+    source, config = _resolve_source(models)
     document = Document(title=source.title if source is not None else DEFAULT_TITLE)
 
-    document._config = _resolve_config(models)
+    document._config = config
 
     if source is not None:
         callbacks = source.callbacks.js_event_callbacks
