@@ -20,6 +20,7 @@ import pytest ; pytest
 import asyncio
 import re
 import sys
+import warnings
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
@@ -135,6 +136,18 @@ def plot_hidpi_warnings() -> Iterator[None]:
 
 # -- Selenium-backend tests ---------------------------------------------------
 
+@contextmanager
+def selenium_warning() -> Iterator[None]:
+    # Preserve the suite's warning filters for Selenium's HTTP dependencies.
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", BokehDeprecationWarning)
+        yield
+    assert len(caught) == 1
+    assert caught[0].category is BokehDeprecationWarning
+    assert "browser=" in str(caught[0].message)
+    assert caught[0].filename == __file__
+
+
 @pytest.mark.selenium
 @pytest.mark.parametrize("dimensions", [(14, 14), (44, 44), (144, 144), (444, 444), (1444, 1444)])
 def test_get_screenshot_as_png(webdriver: WebDriver, dimensions: tuple[int, int]) -> None:
@@ -153,7 +166,8 @@ def test_get_screenshot_as_png(webdriver: WebDriver, dimensions: tuple[int, int]
                       outline_line_color=None, background_fill_color="#00ff00", border_fill_color="#00ff00")
 
     with silenced(MISSING_RENDERERS):
-        png = bie.get_screenshot_as_png(layout, driver=webdriver)
+        with selenium_warning():
+            png = bie.get_screenshot_as_png(layout, driver=webdriver)
 
     # a WxHpx image of white pixels
     assert png.size == (width, height)
@@ -183,7 +197,8 @@ def test_get_screenshot_as_png_with_glyph(webdriver: WebDriver, dimensions: tupl
     source = ColumnDataSource(data=dict(x=[0], y=[0]))
     layout.add_glyph(source, glyph)
 
-    png = bie.get_screenshot_as_png(layout, driver=webdriver)
+    with selenium_warning():
+        png = bie.get_screenshot_as_png(layout, driver=webdriver)
     assert png.size == (width, height)
 
     data = png.tobytes()
@@ -214,36 +229,41 @@ def test_get_screenshot_as_png_with_glyph(webdriver: WebDriver, dimensions: tupl
 @pytest.mark.selenium
 def test_get_screenshot_as_png_with_fractional_sizing__issue_12611(webdriver: WebDriver) -> None:
     div = Div(text="Something", styles=dict(width="100.64px", height="50.34px"))
-    png = bie.get_screenshot_as_png(div, driver=webdriver)
+    with selenium_warning():
+        png = bie.get_screenshot_as_png(div, driver=webdriver)
     assert len(png.tobytes()) > 0
 
 @pytest.mark.selenium
 def test_get_screenshot_as_png_with_scale_factor_equal_to_dpr__issue_8807(
         webdriver_with_scale_factor: WebDriver) -> None:
     div = Div(text="Something", styles=dict(width="100px", height="100px"))
-    png = bie.get_screenshot_as_png(div, driver=webdriver_with_scale_factor, scale_factor=2.5)
+    with selenium_warning():
+        png = bie.get_screenshot_as_png(div, driver=webdriver_with_scale_factor, scale_factor=2.5)
     assert png.width == 250
 
 @pytest.mark.selenium
 def test_get_screenshot_as_png_with_scale_factor_less_than_dpr__issue_8807(
         webdriver_with_scale_factor: WebDriver) -> None:
     div = Div(text="Something", styles=dict(width="100px", height="100px"))
-    png = bie.get_screenshot_as_png(div, driver=webdriver_with_scale_factor, scale_factor=1.5)
+    with selenium_warning():
+        png = bie.get_screenshot_as_png(div, driver=webdriver_with_scale_factor, scale_factor=1.5)
     assert png.width == 150
 
 @pytest.mark.selenium
 def test_get_screenshot_as_png_with_scale_factor_greater_than_dpr__issue_8807(
         webdriver_with_scale_factor: WebDriver) -> None:
     div = Div(text="Something", styles=dict(width="100px", height="100px"))
-    with pytest.raises(ValueError):
-        _ = bie.get_screenshot_as_png(div, driver=webdriver_with_scale_factor, scale_factor=3.5)
+    with selenium_warning():
+        with pytest.raises(ValueError):
+            _ = bie.get_screenshot_as_png(div, driver=webdriver_with_scale_factor, scale_factor=3.5)
 
 @pytest.mark.selenium
 def test_get_screenshot_as_png_with_unicode_minified(webdriver: WebDriver) -> None:
     p = figure(title="유니 코드 지원을위한 작은 테스트")
 
     with silenced(MISSING_RENDERERS):
-        png = bie.get_screenshot_as_png(p, driver=webdriver, resources=Resources(mode="inline", minified=True))
+        with selenium_warning():
+            png = bie.get_screenshot_as_png(p, driver=webdriver, resources=Resources(mode="inline", minified=True))
 
     assert len(png.tobytes()) > 0
 
@@ -252,7 +272,8 @@ def test_get_screenshot_as_png_with_unicode_unminified(webdriver: WebDriver) -> 
     p = figure(title="유니 코드 지원을위한 작은 테스트")
 
     with silenced(MISSING_RENDERERS):
-        png = bie.get_screenshot_as_png(p, driver=webdriver, resources=Resources(mode="inline", minified=False))
+        with selenium_warning():
+            png = bie.get_screenshot_as_png(p, driver=webdriver, resources=Resources(mode="inline", minified=False))
 
     assert len(png.tobytes()) > 0
 
@@ -271,7 +292,8 @@ def test_get_svg_no_svg_present(webdriver: WebDriver) -> None:
         )
 
     with silenced(MISSING_RENDERERS):
-        svgs = bie.get_svg(layout, driver=webdriver)
+        with selenium_warning():
+            svgs = bie.get_svg(layout, driver=webdriver)
 
     assert isinstance(svgs, list) and len(svgs) == 1
     [svg] = svgs
@@ -297,8 +319,10 @@ def test_get_svg_with_svg_present(webdriver: WebDriver) -> None:
     layout = row([plot("red"), plot("blue")])
 
     with silenced(MISSING_RENDERERS):
-        svgs0 = bie.get_svg(layout, driver=webdriver)
-        svgs1 = bie.get_svg(layout, driver=webdriver)
+        with selenium_warning():
+            svgs0 = bie.get_svg(layout, driver=webdriver)
+        with selenium_warning():
+            svgs1 = bie.get_svg(layout, driver=webdriver)
 
     svgs2 = [
         '<svg version="1.1" xmlns="http://www.w3.org/2000/svg" width="40" height="20">'
@@ -338,7 +362,8 @@ def test_get_svg_with_implicit_document_and_theme(webdriver: WebDriver) -> None:
             plot.add_glyph(Circle(x=0, y=0, radius=1, fill_color=color))
             return plot
 
-        [svg] = bie.get_svg(row([p("red"), p("blue")]), driver=webdriver)
+        with selenium_warning():
+            [svg] = bie.get_svg(row([p("red"), p("blue")]), driver=webdriver)
         assert len(re.findall(r'fill="#2f3f4f"', svg)) == 2
     finally:
         state.reset()
@@ -367,8 +392,10 @@ def test_get_svgs_with_svg_present(webdriver: WebDriver) -> None:
     layout = row([plot("red"), plot("blue")])
 
     with silenced(MISSING_RENDERERS):
-        svgs0 = bie.get_svgs(layout, driver=webdriver)
-        svgs1 = bie.get_svgs(layout, driver=webdriver)
+        with selenium_warning():
+            svgs0 = bie.get_svgs(layout, driver=webdriver)
+        with selenium_warning():
+            svgs1 = bie.get_svgs(layout, driver=webdriver)
 
     svgs2 = [
         '<svg version="1.1" xmlns="http://www.w3.org/2000/svg" width="20" height="20">'
@@ -403,7 +430,8 @@ def test_get_svgs_with_Legend__issue_14502(webdriver: WebDriver) -> None:
     layout = row([plot("red"), plot("blue")])
 
     with silenced(MISSING_RENDERERS):
-        svgs = bie.get_svgs(layout, driver=webdriver)
+        with selenium_warning():
+            svgs = bie.get_svgs(layout, driver=webdriver)
 
     assert len(svgs) == 2
 
@@ -589,7 +617,8 @@ def test_implicit_playwright_browser_across_execution_contexts__issues_15401_154
 class TestResolveBackend:
 
     def test_driver_forces_selenium(self) -> None:
-        assert bie._resolve_backend(driver="fake_driver", backend=None) is bie._selenium_backend
+        with selenium_warning():
+            assert bie._resolve_backend(driver="fake_driver", backend=None) is bie._selenium_backend
 
     @pytest.mark.skipif(not _has_playwright, reason="Playwright not installed")
     def test_playwright_browser_forces_playwright(self, browser: Browser) -> None:
@@ -597,7 +626,18 @@ class TestResolveBackend:
 
     def test_explicit_backend_param(self) -> None:
         assert bie._resolve_backend(driver=None, backend="playwright") is bie._playwright_backend
-        assert bie._resolve_backend(driver=None, backend="selenium") is bie._selenium_backend
+        with pytest.warns(BokehDeprecationWarning, match='backend="playwright"'):
+            assert bie._resolve_backend(driver=None, backend="selenium") is bie._selenium_backend
+
+    def test_explicit_setting(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv("BOKEH_EXPORT_BACKEND", "selenium")
+        assert bie._resolve_backend(None, "playwright") is bie._playwright_backend
+        with pytest.warns(BokehDeprecationWarning, match="BOKEH_EXPORT_BACKEND=playwright") as caught:
+            assert bie._resolve_backend(None, None) is bie._selenium_backend
+        assert len(caught) == 1
+        assert caught[0].filename == __file__
+        monkeypatch.setenv("BOKEH_EXPORT_BACKEND", "auto")
+        assert bie._resolve_backend(None, None) is (bie._selenium_backend if _has_selenium else bie._playwright_backend)
 
     def test_invalid_backend_raises(self) -> None:
         with pytest.raises(ValueError, match="Invalid export backend"):

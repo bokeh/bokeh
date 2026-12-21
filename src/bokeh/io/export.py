@@ -30,6 +30,7 @@ from typing import TYPE_CHECKING, Literal, overload
 from ..resources import INLINE
 from ..settings import settings
 from ..util.dependencies import import_optional
+from ..util.deprecation import deprecated
 from . import browser as _playwright_backend, webdriver as _selenium_backend
 from .util import default_filename, get_layout_html
 
@@ -342,12 +343,14 @@ def _resolve_backend(driver: DriverLike | None, backend: ExportBackendType | Non
     if driver is not None:
         if _is_playwright_browser(driver):
             return _playwright_backend
+        deprecated((3, 11, 0), "a Selenium driver", "browser= with a Playwright Browser or BrowserContext")
         return _selenium_backend
 
     if backend is not None:
         if backend == "playwright":
             return _playwright_backend
         if backend == "selenium":
+            deprecated((3, 11, 0), 'backend="selenium"', 'backend="playwright"')
             return _selenium_backend
         raise ValueError(f"Invalid export backend: {backend!r}. Must be 'selenium' or 'playwright'.")
 
@@ -356,6 +359,7 @@ def _resolve_backend(driver: DriverLike | None, backend: ExportBackendType | Non
     if configured == "playwright":
         return _playwright_backend
     if configured == "selenium":
+        deprecated((3, 11, 0), "BOKEH_EXPORT_BACKEND=selenium", "BOKEH_EXPORT_BACKEND=playwright")
         return _selenium_backend
     if configured != "auto":
         raise ValueError(
