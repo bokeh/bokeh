@@ -2,7 +2,7 @@ import {expect} from "#framework/assertions"
 import * as sinon from "sinon"
 
 import {CustomJS} from "@bokehjs/models/callbacks/customjs"
-import {Model} from "@bokehjs/model"
+import {DataModel, Model} from "@bokehjs/model"
 import type * as p from "@bokehjs/core/properties"
 
 namespace Some0Model {
@@ -69,6 +69,21 @@ describe("Model objects", () => {
     it("should have empty js_property_callbacks", () => {
       expect(m.js_property_callbacks).to.be.equal({})
     })
+  })
+
+  it("includes only DataModel instances in user_data", () => {
+    class Params extends DataModel {}
+
+    const m = new Some0Model({tags: ["spectrum"]})
+    expect(m.user_data).to.be.null
+    expect(() => m.user_data = new Some0Model()).to.throw()
+
+    const params = new Params()
+    m.user_data = params
+    expect(m.references().has(params)).to.be.true
+    m.user_data = null
+    expect(m.references().has(params)).to.be.false
+    expect(m.tags).to.be.equal(["spectrum"])
   })
 
   describe("js callbacks", () => {

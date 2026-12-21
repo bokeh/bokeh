@@ -2,7 +2,7 @@ import {expect, expect_not_null} from "#framework/assertions"
 
 import {Deserializer} from "@bokehjs/core/serialization/deserializer"
 import type {ModelDef} from "@bokehjs/document/defs"
-import {Model} from "@bokehjs/model"
+import {DataModel, Model} from "@bokehjs/model"
 import {default_resolver} from "@bokehjs/base"
 import {ModelResolver} from "@bokehjs/core/resolvers"
 import type * as p from "@bokehjs/core/properties"
@@ -223,6 +223,7 @@ describe("document/defs module", () => {
       expect(some4).to.be.instanceof(Some3)
 
       const model_props = [
+        "user_data",
         "tags",
         "name",
         "js_property_callbacks",
@@ -259,6 +260,14 @@ describe("document/defs module", () => {
         ...cds_props,
         "prop0", "prop1",
       ])
+
+      expect(some1).to.be.instanceof(DataModel)
+      expect(some2).to.be.instanceof(DataModel)
+      expect(some3).to.be.instanceof(DataModel)
+      expect(some4).to.be.instanceof(DataModel)
+      some0.user_data = some3
+      expect(some0.user_data).to.be.identical(some3)
+      expect(some3).to.not.be.instanceof(Some1)
 
       expect(some0.prop0).to.be.equal(0)
       expect(some0.prop1).to.be.equal(1)

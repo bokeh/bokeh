@@ -6,6 +6,9 @@
 Plotting
 --------
 
+* Attach structured metadata to any model with ``user_data``. It accepts a
+  ``DataModel`` instance and can be used alongside ``tags`` (:bokeh-pull:`15891`,
+  :bokeh-pull:`15911`).
 * Place color bar titles on any side, rotate and align the text, and set
   padding for each side. Four padding values specify left, right, top and
   bottom, in that order (:bokeh-pull:`14152`).
@@ -23,6 +26,8 @@ Plotting
 Server and client
 -----------------
 
+* Release completed next-tick and timeout callbacks without waiting
+  for cyclic garbage collection (:bokeh-pull:`15927`).
 * BokehASGI adds version identifiers to BokehJS URLs and handles
   conditional GET and HEAD requests so browsers can reuse cached files
   (:bokeh-pull:`16054`).
