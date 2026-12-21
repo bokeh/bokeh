@@ -25,6 +25,7 @@ import json
 import math
 import sys
 from collections.abc import MutableSequence
+from copy import copy
 from dataclasses import asdict, is_dataclass
 from datetime import date
 from functools import partial
@@ -616,16 +617,15 @@ class ColumnDataSource(ColumnarDataSource):
                 _PENDING_DATA_EVENTS.setdefault(self, WeakSet()).add(hint)
         super()._trigger(attr, old, new, hint, setter=setter)
 
-    def _snapshot_pending_data_events(self, *, copy_arrays: bool = False) -> None:
+    def _snapshot_pending_data_events(self) -> None:
         pending = _PENDING_DATA_EVENTS.pop(self, None)
         if not pending:
             return
-        copy_types: tuple[type, ...] = (list, np.ndarray) if copy_arrays else (list,)
         for event in pending:
             if event.data is None:
                 data = event._data_to_serialize()
                 event.data = {
-                    col: value.copy() if isinstance(value, copy_types) else value
+                    col: copy(value) if isinstance(value, MutableSequence) and not isinstance(value, np.ndarray) else value
                     for col, value in data.items()
                 }
 
@@ -967,7 +967,6 @@ class ColumnDataSource(ColumnarDataSource):
                 else:
                     raise ValueError(f"Invalid patch index: {ind}")
 
-        self._snapshot_pending_data_events(copy_arrays=True)
         self.data._patch(self.document, self, patches, setter)
 
 class _GeometryAttributes(ColumnData, RestrictedDict[str, Any]):
