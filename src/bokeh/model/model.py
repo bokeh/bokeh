@@ -36,6 +36,7 @@ from ..core.has_props import HasProps, _default_resolver, abstract
 from ..core.property._sphinx import type_link
 from ..core.property.any import AnyRef
 from ..core.property.container import Dict, List, Set
+from ..core.property.descriptors import AliasPropertyDescriptor
 from ..core.property.instance import Instance
 from ..core.property.nullable import Nullable
 from ..core.property.primitive import Bool, String
@@ -470,17 +471,7 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
             source.js_on_change('streaming', callback)
 
         '''
-        if len(callbacks) == 0:
-            raise ValueError("js_on_change takes an event name and one or more callbacks, got only one parameter")
-
-        # handle any CustomJS callbacks here
-        from bokeh.models.callbacks import CustomCode
-        if not all(isinstance(x, CustomCode) for x in callbacks):
-            raise ValueError("not all callback values are CustomCode instances")
-
-        descriptor = self.lookup(event, raises=False)
-        if descriptor is not None:
-            event = f"change:{descriptor.name}"
+        event = self._js_change_event("js_on_change", event, callbacks)
 
         old = {k: [cb for cb in cbs] for k, cbs in self.js_property_callbacks.items()}
         if event not in self.js_property_callbacks:
@@ -490,6 +481,41 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
                 continue
             self.js_property_callbacks[event].append(callback)
         self.trigger('js_property_callbacks', old, self.js_property_callbacks)
+
+    def js_remove_on_change(self, event: str, *callbacks: JSChangeCallback) -> None:
+        """ Remove previously registered JavaScript callbacks.
+
+        Accept the same event names as ``js_on_change``. If any callback is
+        missing, raise ``ValueError`` and leave the registrations unchanged.
+        """
+        event = self._js_change_event("js_remove_on_change", event, callbacks)
+        remaining = list(self.js_property_callbacks.get(event, []))
+        for callback in callbacks:
+            remaining.remove(callback)
+
+        if remaining:
+            self.js_property_callbacks[event] = remaining
+        else:
+            del self.js_property_callbacks[event]
+
+    def _js_change_event(self, method: str, event: str, callbacks: tuple[JSChangeCallback, ...]) -> str:
+        if not callbacks:
+            raise ValueError(f"{method} takes an event name and one or more callbacks, got only one parameter")
+
+        from bokeh.models.callbacks import CustomCode
+        if not all(isinstance(x, CustomCode) for x in callbacks):
+            raise ValueError("not all callback values are CustomCode instances")
+
+        attr = event.removeprefix("change:")
+        if attr not in self.properties():
+            return event
+        return f"change:{self._callback_name(attr)}"
+
+    def _callback_name(self, attr: str) -> str:
+        descriptor = self.lookup(attr)
+        if isinstance(descriptor, AliasPropertyDescriptor):
+            return descriptor.aliased_name
+        return descriptor.name
 
     def on_change(self, attr: str, *callbacks: PropertyCallback) -> None:
         ''' Add a callback on this object to trigger when ``attr`` changes.
@@ -508,8 +534,13 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
                 widget.on_change('value', callback1, callback2, ..., callback_n)
 
         '''
-        descriptor = self.lookup(attr)
-        super().on_change(descriptor.name, *callbacks)
+        super().on_change(self._callback_name(attr), *callbacks)
+
+    def remove_on_change(self, attr: str, *callbacks: PropertyCallback) -> None:
+        """ Remove Python callbacks registered with ``on_change``. """
+        if attr in self.properties():
+            attr = self._callback_name(attr)
+        super().remove_on_change(attr, *callbacks)
 
     def references(self) -> set[Model]:
         ''' Returns all ``Models`` that this object has references to.

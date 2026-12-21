@@ -6,6 +6,10 @@
 Plotting
 --------
 
+* Use ``IndexedSubset`` as another name for ``CDSView`` and
+  ``field_name`` with ``GroupFilter`` (:bokeh-pull:`15676`).
+* Remove a registered JavaScript callback with ``js_remove_on_change()``
+  (:bokeh-pull:`15590`).
 * Build low-level Cartesian plots with ``XYPlot``. Use ``p.xaxes``,
   ``p.legends`` and other plural accessors to work with all matching
   models (:bokeh-pull:`15808`, :bokeh-pull:`15821`).

@@ -11,6 +11,19 @@ describe("GroupFilter", () => {
     },
   })
 
+  it("uses the same property for field_name and column_name", () => {
+    const filter = new GroupFilter({column_name: "x", group: "a"})
+    expect(filter.field_name).to.be.equal("x")
+    filter.field_name = "y"
+    expect(filter.column_name).to.be.equal("y")
+    expect([...filter.compute_indices(cds)]).to.be.equal([])
+    filter.column_name = "x"
+    expect([...filter.compute_indices(cds)]).to.be.equal([0, 1])
+    const stream = new ColumnDataSource({data: {x: ["a", "b"], y: [0, 1]}})
+    stream.stream({x: ["a"], y: [2]})
+    expect([...filter.compute_indices(stream)]).to.be.equal([0, 2])
+  })
+
   describe("compute_indices", () => {
 
     it("returns the correct indices when column_name is in the data source", () => {
