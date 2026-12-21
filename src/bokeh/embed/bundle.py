@@ -24,13 +24,14 @@ log = logging.getLogger(__name__)
 import hashlib
 import json
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from os.path import normpath
 from pathlib import Path
 from typing import (
     TYPE_CHECKING,
     Any,
     Callable,
+    Iterable,
     Iterator,
     NotRequired,
     Sequence,
@@ -146,6 +147,28 @@ class Bundle:
     def clone(self) -> Bundle:
         return Bundle(self.js_files, self.js_raw, self.css_files, self.css_raw, self.hashes)
 
+@dataclass(frozen=True)
+class ResourceRequirements:
+    """Components and model types needed to render a 3.x embedded document."""
+    components: tuple[str, ...] = ("bokeh/core",)
+    model_types: tuple[type[HasProps], ...] | None = field(default=None, repr=False)
+
+
+def requirements_for_objs(objs: Sequence[HasProps | Document]) -> ResourceRequirements:
+    """Inspect the complete graph of a collection of models and documents."""
+    models = _all_objs(objs)
+    components = ["bokeh/core"]
+    if _use_widgets(models):
+        components.append("bokeh/widgets")
+    if _use_tables(models):
+        components.append("bokeh/tables")
+    if _use_gl(models):
+        components.append("bokeh/webgl")
+    if _use_mathjax(models):
+        components.append("bokeh/mathjax")
+    return ResourceRequirements(tuple(components), tuple(dict.fromkeys(type(obj) for obj in models)))
+
+
 def bundle_for_objs_and_resources(objs: Sequence[HasProps | Document] | None, resources: Resources | None) -> Bundle:
     ''' Generate rendered CSS and JS resources suitable for the given
     collection of Bokeh objects
@@ -159,33 +182,24 @@ def bundle_for_objs_and_resources(objs: Sequence[HasProps | Document] | None, re
         Bundle
 
     '''
-    if objs is not None:
-        all_objs    = _all_objs(objs)
-        use_widgets = _use_widgets(all_objs)
-        use_tables  = _use_tables(all_objs)
-        use_gl      = _use_gl(all_objs)
-        use_mathjax = _use_mathjax(all_objs)
-    else:
-        # XXX: force all components on server and in notebook, because we don't know in advance what will be used
-        all_objs    = None
-        use_widgets = True
-        use_tables  = True
-        use_gl      = True
-        use_mathjax = True
+    requirements = requirements_for_objs(objs) if objs is not None else None
+    return bundle_for_requirements(requirements, resources)
 
+
+def bundle_for_requirements(requirements: ResourceRequirements | None, resources: Resources | None) -> Bundle:
+    """Deliver the required 3.x assets, or all components for a dynamic session."""
+    models = requirements.model_types if requirements is not None else None
     js_files: list[URL] = []
     js_raw: list[str] = []
     css_files: list[URL] = []
     css_raw: list[str] = []
 
     if resources is not None:
-        components = list(resources.components)
-        if not use_widgets: components.remove("bokeh-widgets")
-        if not use_tables:  components.remove("bokeh-tables")
-        if not use_gl:      components.remove("bokeh-gl")
-        if not use_mathjax: components.remove("bokeh-mathjax")
-
-        resources = resources.clone(components=components)
+        if requirements is not None:
+            names = {"bokeh/widgets": "bokeh-widgets", "bokeh/tables": "bokeh-tables",
+                     "bokeh/webgl": "bokeh-gl", "bokeh/mathjax": "bokeh-mathjax"}
+            unused = {name for key, name in names.items() if key not in requirements.components}
+            resources = resources.clone(components=[c for c in resources.components if c not in unused])
 
         js_files.extend(map(URL, resources.js_files))
         js_raw.extend(resources.js_raw)
@@ -193,7 +207,7 @@ def bundle_for_objs_and_resources(objs: Sequence[HasProps | Document] | None, re
         css_files.extend(map(URL, resources.css_files))
         css_raw.extend(resources.css_raw)
 
-        extensions = _bundle_extensions(all_objs if objs else None, resources)
+        extensions = _bundle_extensions(models, resources)
         mode = resources.mode
         if mode == "inline":
             js_raw.extend([ Resources._inline(bundle.artifact_path) for bundle in extensions ])
@@ -208,7 +222,6 @@ def bundle_for_objs_and_resources(objs: Sequence[HasProps | Document] | None, re
         else:
             js_files.extend([ URL(str(bundle.artifact_path)) for bundle in extensions ])
 
-    models = [ obj.__class__ for obj in all_objs ] if all_objs else None
     ext = bundle_models(models)
     if ext is not None:
         js_raw.append(ext)
@@ -268,7 +281,7 @@ _default_cdn_host = URL("https://unpkg.com")
 
 extension_dirs: dict[str, Path] = {}
 
-def _bundle_extensions(objs: set[HasProps] | None, resources: Resources) -> list[ExtensionEmbed]:
+def _bundle_extensions(objs: Iterable[HasProps | type[HasProps]] | None, resources: Resources) -> list[ExtensionEmbed]:
     names: set[str] = set()
     bundles: list[ExtensionEmbed] = []
 
@@ -494,3 +507,8 @@ def _ext_use_mathjax(all_objs: set[HasProps]) -> bool:
 #-----------------------------------------------------------------------------
 # Code
 #-----------------------------------------------------------------------------
+
+# Keep the 3.x helper names for libraries that already use them.
+bundle_extensions = _bundle_extensions
+use_mathjax = _use_mathjax
+use_tables = _use_tables

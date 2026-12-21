@@ -27,6 +27,15 @@ import bokeh.embed as be # isort:skip
 #-----------------------------------------------------------------------------
 
 ALL = (
+    'EmbedBuildError',
+    'EmbedFragment',
+    'EmbedMount',
+    'EmbedResult',
+    'EmbedRoot',
+    'EmbedValidationError',
+    'embed',
+    'embed_server',
+    'ResourceRequirements',
     'autoload_static',
     'components',
     'file_html',

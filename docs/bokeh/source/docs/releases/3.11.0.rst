@@ -42,6 +42,8 @@ Plotting
 Server and client
 -----------------
 
+* Render standalone plots and live sessions as pages or fragments with
+  ``embed()`` and ``embed_server()`` (:bokeh-pull:`15418`, :bokeh-pull:`15588`).
 * Release completed next-tick and timeout callbacks without waiting
   for cyclic garbage collection (:bokeh-pull:`15927`).
 * BokehASGI adds version identifiers to BokehJS URLs and handles
