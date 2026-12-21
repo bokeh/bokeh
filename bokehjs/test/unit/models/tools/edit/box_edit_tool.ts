@@ -4,6 +4,7 @@ import {expect} from "#framework/assertions"
 import {display} from "#framework/layouts"
 
 import {build_view} from "@bokehjs/core/build_views"
+import {dict} from "@bokehjs/core/util/object"
 
 import type {RectView} from "@bokehjs/models/glyphs/rect"
 import {Rect} from "@bokehjs/models/glyphs/rect"
@@ -189,6 +190,23 @@ describe("BoxEditTool", () => {
         c: [100, 200, 300],
         d: [{d: 1}, {d: 2}, {d: 3}],
       })
+    })
+
+    it("should not drag selected on pan that starts outside of the frame", async () => {
+      const testcase = await make_testcase()
+      const hit_test_stub = sinon.stub(testcase.glyph_view, "hit_test")
+
+      hit_test_stub.returns(Selection.create({indices: [1]}))
+      testcase.draw_tool_view._tap(make_tap_event(300, 300))
+
+      // x=-20 is left of the frame (this plot has no axes, so the frame starts at x=0)
+      testcase.draw_tool_view._pan_start(make_pan_event(-20, 300))
+      testcase.draw_tool_view._pan(make_pan_event(-20, 200))
+      testcase.draw_tool_view._pan_end(make_pan_event(-20, 200))
+
+      const {data} = testcase.data_source
+      expect(dict(data).get("x")).to.be.equal([0, 0.5, 1])
+      expect(dict(data).get("y")).to.be.equal([0, 0.5, 1])
     })
 
     it("should draw box on pan", async () => {

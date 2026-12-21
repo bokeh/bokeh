@@ -3,6 +3,7 @@ import type {Point} from "#framework/interactive"
 import {PlotActions, actions, xy} from "#framework/interactive"
 
 import type {BoxLikeGlyph} from "@bokehjs/models/tools/edit/box_edit_tool"
+import {ColumnDataSource} from "@bokehjs/models/sources/column_data_source"
 import {BoxEditTool} from "@bokehjs/models/tools/edit/box_edit_tool"
 import type {GlyphRenderer} from "@bokehjs/models"
 import type {Figure} from "@bokehjs/api/figure"
@@ -218,4 +219,21 @@ describe("BoxEditTool", () => {
       await drag_boxes(y_axis_type, boundary_cases, 3)
     })
   }
+
+  // Integer columns can't hold the fractional size that results from moving a
+  // box on a non-linear axis, so the size must not be written to them.
+  it("should keep boxes with integer sizes visible when dragging them on a log axis", async () => {
+    const source = () => ColumnDataSource.create({data: {x: [2], y: [4], width: new Int32Array([1]), height: [2]}})
+    const tool = BoxEditTool.create()
+    const p = fig([200, 200], {x_range: [1, 100], y_range: [0, 10], x_axis_type: "log", toolbar_location: null, tools: [tool], active_drag: tool})
+    p.block({x: {field: "x"}, y: {field: "y"}, width: {field: "width"}, height: {field: "height"}, source: source(), color: "lightgray"})
+    const rr = p.block({x: {field: "x"}, y: {field: "y"}, width: {field: "width"}, height: {field: "height"}, source: source(), color: "royalblue"})
+    tool.renderers = [rr]
+
+    const {view} = await display(p)
+    const {x_scale, y_scale} = view.frame
+    const start = xy(x_scale.compute(2.5), y_scale.compute(5))
+    await actions(view, {units: "screen"}).pan_along({type: "poly", xys: [start, xy(start.x - 10, start.y)]})
+    await view.ready
+  })
 })
