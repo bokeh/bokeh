@@ -13,9 +13,13 @@ from __future__ import annotations
 #-----------------------------------------------------------------------------
 # Imports
 #-----------------------------------------------------------------------------
+from typing import Any
+
 import pytest
 
+from bokeh.core.has_props import HasProps
 from bokeh.core.properties import (
+    Bool,
     Dict,
     Int,
     Interval,
@@ -23,6 +27,7 @@ from bokeh.core.properties import (
     Regex,
     String,
 )
+from bokeh.core.property.bases import Property
 from bokeh.core.property.wrappers import PropertyValueDict, PropertyValueList
 from tests.support.util.api import verify_all
 
@@ -101,6 +106,38 @@ class Test_Either:
         wrapped = prop.wrap({"foo": 10})
         assert isinstance(wrapped, PropertyValueDict)
         assert prop.wrap(wrapped) is wrapped
+
+    def test_matches_requires_same_type_param(self) -> None:
+        prop = bcpe.Either(Int, Bool)
+        assert prop.matches(1, 1)
+        assert not prop.matches(1, True)
+        assert not prop.matches(True, 1)
+        assert prop.matches(True, True)
+
+    def test_matches_skips_unavailable_property(self) -> None:
+        class Unavailable(Property[Any]):
+            def validate(self, value: Any, detail: bool = True) -> None:
+                raise ModuleNotFoundError("optional dependency")
+
+        prop = bcpe.Either(Int, Unavailable)
+        assert prop.matches(1, 1)
+        assert not prop.matches(1, "foo")
+
+    def test_preserves_value_type(self) -> None:
+        class Model(HasProps):
+            value = bcpe.Either(Int, Bool, default=True)
+
+        model = Model()
+        model.value = 1
+        assert model.value == 1
+        assert type(model.value) is int
+
+        model.value = False
+        assert model.value is False
+
+        model = Model(value=1)
+        assert model.value == 1
+        assert type(model.value) is int
 
 #-----------------------------------------------------------------------------
 # Dev API
