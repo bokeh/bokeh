@@ -26,6 +26,7 @@ import pytest
 
 from bokeh import __version__
 from bokeh.document import Document
+from bokeh.document.config import DocumentConfig
 from bokeh.embed import (
     EmbedBuildError,
     EmbedResult,
@@ -613,7 +614,7 @@ def test_builder_staging_uses_default_config_for_models_from_different_documents
     result = embed([first, second])
     decoded = Document.from_json(result.source["documents"][0])
 
-    assert decoded.config.color_scheme == "auto"
+    assert decoded.config.color_scheme == DocumentConfig().color_scheme
     assert "standalone embedding cannot share a single document config" in caplog.text
 
 
