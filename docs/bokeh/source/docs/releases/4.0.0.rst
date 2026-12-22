@@ -196,6 +196,8 @@ New features
 Removals
 --------
 
+* Removed ``HTMLTitle``. :class:`~bokeh.models.Title` renders as HTML and
+  supports all of its properties, so use ``Title`` instead.
 * ``Plot`` is now an abstract shared base. Replace direct ``Plot(...)``
   construction with :class:`~bokeh.models.XYPlot`. Custom Cartesian
   plot subclasses should inherit from ``XYPlot`` in Python and
