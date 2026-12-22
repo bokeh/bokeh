@@ -24,6 +24,7 @@ log = logging.getLogger(__name__)
 import weakref
 from collections import defaultdict, deque
 from functools import wraps
+from threading import RLock
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -124,6 +125,7 @@ class DocumentCallbackManager:
 
     _hold: HoldPolicyType | None = None
     _held_events: list[DocumentChangedEvent]
+    _held_events_lock: RLock
     _ordered_event_queue: deque[tuple[DocumentChangedEvent, bool]] | None = None
 
     def __init__(self, document: Document):
@@ -147,6 +149,7 @@ class DocumentCallbackManager:
 
         self._hold = None
         self._held_events = []
+        self._held_events_lock = RLock()
 
         self.on_message("bokeh_event", self.trigger_event)
 
@@ -240,12 +243,20 @@ class DocumentCallbackManager:
         del self._message_callbacks
 
     def hold(self, policy: HoldPolicyType = "combine") -> None:
-        if self._hold is not None and self._hold != policy:
-            log.warning(f"hold already active with '{self._hold}', ignoring '{policy}'")
-            return
-        if policy not in HoldPolicy:
-            raise ValueError(f"Unknown hold policy {policy}")
-        self._hold = policy
+        with self._held_events_lock:
+            if self._hold is not None and self._hold != policy:
+                log.warning(f"hold already active with '{self._hold}', ignoring '{policy}'")
+                return
+            if policy not in HoldPolicy:
+                raise ValueError(f"Unknown hold policy {policy}")
+            self._hold = policy
+
+    def take_held_events(self) -> list[DocumentChangedEvent]:
+        """ Atomically take and clear the events collected during a hold. """
+        with self._held_events_lock:
+            events = self._held_events
+            self._held_events = []
+            return events
 
     @property
     def hold_value(self) -> HoldPolicyType | None:
@@ -434,12 +445,13 @@ class DocumentCallbackManager:
         if doc is None:
             return
 
-        if self._hold == "collect":
-            self._held_events.append(event)
-            return
-        elif self._hold == "combine":
-            _combine_document_events(event, self._held_events)
-            return
+        with self._held_events_lock:
+            if self._hold == "collect":
+                self._held_events.append(event)
+                return
+            elif self._hold == "combine":
+                _combine_document_events(event, self._held_events)
+                return
 
         queue = self._ordered_event_queue
         if queue is not None:
@@ -487,7 +499,8 @@ class DocumentCallbackManager:
                         if not invoke_model_callbacks:
                             event.callback_invoker = None
                         deferred.append(event)
-                    self._held_events[:0] = deferred
+                    with self._held_events_lock:
+                        self._held_events[:0] = deferred
                     break
                 event, invoke_model_callbacks = queue.popleft()
                 if invoke_model_callbacks:
@@ -503,13 +516,13 @@ class DocumentCallbackManager:
             None
 
         '''
-        # no-op if we are already no holding
-        if self._hold is None:
-            return
+        with self._held_events_lock:
+            # no-op if we are already no holding
+            if self._hold is None:
+                return
 
-        self._hold = None
-        events = list(self._held_events)
-        self._held_events = []
+            self._hold = None
+            events = self.take_held_events()
 
         doc = self._document()
         if doc is not None and (self._ordered_event_queue is not None or any(map(_is_record_event, events))):
