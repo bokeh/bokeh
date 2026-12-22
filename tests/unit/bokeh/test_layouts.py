@@ -262,6 +262,14 @@ def test_grid() -> None:
         (s6, 3, 0, 1, 1),
     ]
 
+    g5 = grid([s0, s1, s2, s3], nrows=2)
+    assert g5.children == [
+        (s0, 0, 0, 1, 1),
+        (s1, 0, 1, 1, 1),
+        (s2, 1, 0, 1, 1),
+        (s3, 1, 1, 1, 1),
+    ]
+
     with pytest.raises(NotImplementedError):
         grid("""
         +----+----+----+----+
