@@ -116,6 +116,24 @@ class TestColumnDataSource:
         assert set(ds.column_names) == set(asdict(data))
         assert ds.length == 1
 
+    def test_data_accepts_dataclass(self) -> None:
+        data = DataclassData(a=[1, 2], b=[3, 4])
+        ds = bms.ColumnDataSource()
+        assert ds.data == {}
+        ds.data = data
+        assert ds.data == asdict(data)
+        assert set(ds.column_names) == set(asdict(data))
+        assert ds.length == 2
+
+        updated = DataclassData(a=[10], b=[20])
+        ds.data = updated
+        assert ds.data == asdict(updated)
+        assert ds.length == 1
+
+    def test_init_dataclass_type_raises_value_error(self) -> None:
+        with pytest.raises(ValueError):
+            bms.ColumnDataSource(DataclassData)
+
     def test_data_accepts_dataframe_arg(self, constructor) -> None:
         data = dict(a=[1, 2], b=[2, 3])
         df = nw.from_native(constructor(data), eager_only=True)
