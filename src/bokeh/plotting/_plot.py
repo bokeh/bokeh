@@ -73,10 +73,18 @@ __all__ = (
 # Dev API
 #-----------------------------------------------------------------------------
 
-def get_range(
-    range_input: Range | tuple[float, float] | npt.NDArray[Any] | Sequence[str] | IntoSeries | pd.Index[Any]
-    | ExtensionArray | GroupBy[Any] | None,  # pyright: ignore[reportInvalidTypeArguments]
-) -> Range:
+type RangeInput = (
+    Range
+    | tuple[float, float]
+    | npt.NDArray[Any]
+    | Sequence[str]
+    | IntoSeries
+    | pd.Index[Any]  # pyright: ignore[reportInvalidTypeArguments]
+    | ExtensionArray
+    | GroupBy[Any]
+)
+
+def get_range(range_input: RangeInput | None) -> Range:
     if range_input is None:
         return DataRange1d()
     elif isinstance(range_input, Range):
