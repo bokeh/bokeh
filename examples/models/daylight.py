@@ -15,9 +15,9 @@ import numpy as np
 
 from bokeh.core.properties import value
 from bokeh.document import Document
-from bokeh.embed import file_html
+from bokeh.embed import embed
 from bokeh.models import (ColumnDataSource, DatetimeAxis, DatetimeTickFormatter,
-                          FixedTicker, Legend, LegendItem, Line, Patch, Plot, Text)
+                          FixedTicker, Legend, LegendItem, Line, Patch, Text, XYPlot)
 from bokeh.sampledata import daylight
 from bokeh.util.browser import view
 
@@ -59,7 +59,7 @@ text_source = ColumnDataSource(dict(
     texts = ["CST (UTC+1)", "CEST (UTC+2)", "CST (UTC+1)"],
 ))
 
-plot = Plot(width=800, height=400)
+plot = XYPlot(width=800, height=400)
 plot.title.text = "Daylight Hours 2013 - Warsaw, Poland"
 plot.toolbar_location = None
 plot.x_range.range_padding = 0
@@ -105,6 +105,6 @@ if __name__ == "__main__":
     doc.validate()
     filename = "daylight.html"
     with open(filename, "w") as f:
-        f.write(file_html(doc, title="Daylight Plot"))
+        f.write(embed(doc).page(title="Daylight Plot"))
     print(f"Wrote {filename}")
     view(filename)

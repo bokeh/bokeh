@@ -89,12 +89,13 @@ Bokeh comes with various filtering methods. Use these filters if you want to
 create a specific subset of the data contained in your ColumnDataSource.
 
 In Bokeh, these filtered subsets are called "views". Views are represented by
-Bokeh's :class:`~bokeh.models.sources.CDSView` class.
+Bokeh's ``IndexedSubset`` class. In Bokeh 3.11, ``IndexedSubset`` is another
+name for :class:`~bokeh.models.sources.CDSView`.
 
-To plot with a filtered subset of data, pass a ``CDSView`` object to the
+To plot with a filtered subset of data, pass an ``IndexedSubset`` object to the
 ``view`` argument of your renderer.
 
-A :class:`~bokeh.models.sources.CDSView` object has one property:
+An ``IndexedSubset`` object has one property:
 
 * ``filter``: an instance of :class:`~bokeh.models.filters.Filter` models
 

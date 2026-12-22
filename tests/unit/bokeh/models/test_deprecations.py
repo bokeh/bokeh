@@ -18,6 +18,7 @@ import pytest ; pytest
 
 # Standard library imports
 import warnings
+from contextlib import nullcontext
 
 # Bokeh imports
 from bokeh.models import Canvas, DataCube, Plot
@@ -27,20 +28,31 @@ from bokeh.util.warnings import BokehDeprecationWarning
 # General API
 #-----------------------------------------------------------------------------
 
+def plot_warning(model):
+    if model is Plot:
+        return pytest.warns(BokehDeprecationWarning, match="Direct Plot")
+    return nullcontext()
+
 @pytest.mark.parametrize("model", [Canvas, Plot])
 def test_hidpi_default_does_not_warn(model) -> None:
     with warnings.catch_warnings():
         warnings.simplefilter("error", BokehDeprecationWarning)
-        model()
+        with plot_warning(model):
+            model()
 
 @pytest.mark.parametrize("model", [Canvas, Plot])
 def test_hidpi_constructor_warns(model) -> None:
-    with pytest.warns(BokehDeprecationWarning, match=rf"{model.__name__}\.hidpi is deprecated"):
+    with pytest.warns(BokehDeprecationWarning) as caught:
         model(hidpi=False)
+    assert f"{model.__name__}.hidpi is deprecated" in str(caught[-1].message)
+    if model is Plot:
+        assert len(caught) == 2
+        assert "Direct Plot" in str(caught[0].message)
 
 @pytest.mark.parametrize("model", [Canvas, Plot])
 def test_hidpi_assignment_warns(model) -> None:
-    obj = model()
+    with plot_warning(model):
+        obj = model()
 
     with pytest.warns(BokehDeprecationWarning, match=rf"{model.__name__}\.hidpi is deprecated"):
         obj.hidpi = False

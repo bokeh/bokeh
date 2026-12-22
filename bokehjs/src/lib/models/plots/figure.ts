@@ -1,4 +1,4 @@
-import {Plot, PlotView} from "./plot"
+import {PlotView, XYPlot} from "./plot"
 import type * as p from "core/properties"
 
 export class FigureView extends PlotView {
@@ -7,12 +7,12 @@ export class FigureView extends PlotView {
 
 export namespace Figure {
   export type Attrs = p.AttrsOf<Props>
-  export type Props = Plot.Props
+  export type Props = XYPlot.Props
 }
 
 export interface Figure extends Figure.Attrs {}
 
-export class Figure extends Plot {
+export class Figure extends XYPlot {
   declare properties: Figure.Props
   declare __view_type__: FigureView
 

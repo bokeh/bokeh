@@ -21,6 +21,7 @@ import sys
 from os.path import dirname, join
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
+from unittest.mock import patch
 
 # Bokeh imports
 from bokeh import models
@@ -29,6 +30,7 @@ from bokeh.document import Document
 from bokeh.embed.bundle import URL, extension_dirs
 from bokeh.ext import build
 from bokeh.resources import CDN, INLINE, Resources
+from bokeh.util.warnings import BokehDeprecationWarning
 from tests.support.util.env import envset
 
 # Module under test
@@ -92,6 +94,18 @@ def plaintext() -> models.PlainText:
 #-----------------------------------------------------------------------------
 
 
+def test_empty_extension_discovery() -> None:
+    with patch.object(beb, "_bundle_extensions", return_value=[]) as extensions, \
+         patch.object(beb, "bundle_models", return_value=None) as models:
+        beb.bundle_for_objs_and_resources([], CDN)
+        assert extensions.call_args.args[0] is None
+        models.assert_called_with(None)
+        beb.bundle_for_objs_and_resources([Document()], CDN)
+        assert not extensions.call_args.args[0]
+        assert extensions.call_args.args[0] is not None
+        models.assert_called_with(None)
+
+
 class Test_bundle_for_objs_and_resources:
 
     def test_no_objs_all_resources_bundled(self) -> None:
@@ -116,7 +130,8 @@ class Test_bundle_custom_extensions:
 
     def test_with_INLINE_resources(self) -> None:
         from latex_label import LatexLabel
-        plot = models.Plot()
+        with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+            plot = models.Plot()
         plot.add_layout(LatexLabel(x=0, y=0))
         bundle = beb.bundle_for_objs_and_resources([plot], INLINE)
         assert len(bundle.js_raw) == 3
@@ -124,7 +139,8 @@ class Test_bundle_custom_extensions:
 
     def test_with_CDN_resources(self) -> None:
         from latex_label import LatexLabel
-        plot = models.Plot()
+        with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+            plot = models.Plot()
         plot.add_layout(LatexLabel(x=0, y=0))
         bundle = beb.bundle_for_objs_and_resources([plot], CDN)
         assert len(bundle.js_files) == 2
@@ -132,7 +148,8 @@ class Test_bundle_custom_extensions:
 
     def test_with_Server_resources(self) -> None:
         from latex_label import LatexLabel
-        plot = models.Plot()
+        with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+            plot = models.Plot()
         plot.add_layout(LatexLabel(x=0, y=0))
         bundle = beb.bundle_for_objs_and_resources([plot], SERVER)
         version_hash = "6b13789e43e5485634533de16a65d8ba9d34c4c9758588b665805435f80eb115"
@@ -142,7 +159,8 @@ class Test_bundle_custom_extensions:
 
     def test_with_Server_resources_dev(self) -> None:
         from latex_label import LatexLabel
-        plot = models.Plot()
+        with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+            plot = models.Plot()
         plot.add_layout(LatexLabel(x=0, y=0))
         with envset(BOKEH_DEV="true"):
             bundle = beb.bundle_for_objs_and_resources([plot], SERVER)
@@ -265,6 +283,19 @@ class Test__use_widgets:
 
 
 class Test__use_mathjax:
+    @pytest.mark.parametrize("formatter", [
+        models.ScaledTickFormatter(unit=r"$$\pi$$"),
+        models.ScaledTickFormatter(prefix=r"$$\mu$$"),
+        models.ScaledTickFormatter(origin_label=r"$$\alpha$$"),
+        models.SITickFormatter(unit=r"$$\Omega$$"),
+    ])
+    def test_math_tick_decorations(self, formatter: models.TickFormatter) -> None:
+        p = plot()
+        p.xaxis.formatter = formatter
+        assert beb._use_mathjax(beb._all_objs([p]))
+        p.xaxis.formatter = models.SITickFormatter(unit="Hz")
+        assert not beb._use_mathjax(beb._all_objs([p]))
+
     def test_math_color_bar_title(self) -> None:
         bar = models.ColorBar(title=r"$$\alpha$$", color_mapper=models.LinearColorMapper(palette=["red", "blue"]))
         assert beb._use_mathjax(beb._all_objs([bar]))

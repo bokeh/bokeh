@@ -32,27 +32,15 @@ from ..core.property_mixins import (
     ScalarSeparatorLineProps as SeparatorLine,
     ScalarSubgroupTextProps as SubgroupText,
 )
-from .formatters import (
-    BasicTickFormatter,
-    CategoricalTickFormatter,
-    DatetimeTickFormatter,
-    LogTickFormatter,
-    MercatorTickFormatter,
-    TickFormatter,
-    TimedeltaTickFormatter,
-)
+from .formatters import TickFormatter
 from .labeling import LabelingPolicy
 from .ranges import Factor
 from .renderers import GuideRenderer
-from .tickers import (
-    BasicTicker,
-    CategoricalTicker,
-    DatetimeTicker,
-    LogTicker,
-    MercatorTicker,
-    Ticker,
-    TimedeltaTicker,
-)
+from .tickers import Ticker
+
+class _Ticker:
+    def __get__(self, obj: Axis, owner: type[Axis]) -> Ticker: ...
+    def __set__(self, obj: Axis, value: Ticker | Sequence[float]) -> None: ...
 
 @abstract
 @dataclass(init=False)
@@ -64,7 +52,7 @@ class Axis(GuideRenderer, AxisLabelText, MajorLabelText, AxisLine, MajorTickLine
 
     bounds: Auto | tuple[float, float] | tuple[Datetime, Datetime] = ...
 
-    ticker: Ticker | Sequence[float] = ...
+    ticker: _Ticker = ...
 
     formatter: TickFormatter = ...
 
@@ -104,23 +92,15 @@ class ContinuousAxis(Axis):
 @dataclass
 class LinearAxis(ContinuousAxis):
 
-    ticker: BasicTicker = ...
-
-    formatter: BasicTickFormatter = ...
+    ...
 
 @dataclass
 class LogAxis(ContinuousAxis):
 
-    ticker: LogTicker = ...
-
-    formatter: LogTickFormatter = ...
+    ...
 
 @dataclass
 class CategoricalAxis(Axis, SeparatorLine, GroupText, SubgroupText):
-
-    ticker: CategoricalTicker = ...
-
-    formatter: CategoricalTickFormatter = ...
 
     group_label_orientation: LabelOrientation | float = ...
 
@@ -129,20 +109,14 @@ class CategoricalAxis(Axis, SeparatorLine, GroupText, SubgroupText):
 @dataclass
 class DatetimeAxis(LinearAxis):
 
-    ticker: DatetimeTicker = ...
-
-    formatter: DatetimeTickFormatter = ...
+    ...
 
 @dataclass
 class MercatorAxis(LinearAxis):
 
-    ticker: MercatorTicker = ...
-
-    formatter: MercatorTickFormatter = ...
+    ...
 
 @dataclass
 class TimedeltaAxis(LinearAxis):
 
-    ticker: TimedeltaTicker = ...
-
-    formatter: TimedeltaTickFormatter = ...
+    ...

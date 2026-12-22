@@ -25,6 +25,7 @@ from bokeh.core.templates import FILE
 from bokeh.io.state import curstate
 from bokeh.models import Plot
 from bokeh.resources import INLINE
+from bokeh.util.warnings import BokehDeprecationWarning
 
 # Module under test
 import bokeh.io.saving as bis # isort:skip
@@ -114,7 +115,8 @@ def test__get_save_args_missing_title(mock_warn: MagicMock) -> None:
 @patch("builtins.open")
 @patch("bokeh.embed.file_html")
 def test__save_helper(mock_file_html: MagicMock, mock_open: MagicMock) -> None:
-    obj = Plot()
+    with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+        obj = Plot()
 
     filename, resources, title = bis._get_save_args(curstate(), "filename", "inline", "title")
     mock_open.reset_mock() # remove this entry: call('/usr/share/zoneinfo/UTC', 'rb')

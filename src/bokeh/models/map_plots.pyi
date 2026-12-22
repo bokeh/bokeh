@@ -13,7 +13,7 @@ from .._types import JSON, Bytes
 from ..core.enums import MapTypeType as MapType
 from ..core.has_props import abstract
 from ..model import Model
-from .plots import Plot
+from .plots import XYPlot
 
 @abstract
 @dataclass(init=False)
@@ -27,7 +27,7 @@ class MapOptions(Model):
 
 @abstract
 @dataclass(init=False)
-class MapPlot(Plot):
+class MapPlot(XYPlot):
     ...
 
 @dataclass

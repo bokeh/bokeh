@@ -146,6 +146,7 @@ __all__ = (
     'Resizable',
     'ResolutionType',
     'RoundingFunction',
+    'SIPrefix',
     'ScrollbarPolicy',
     'SelectionMode',
     'SizingMode',
@@ -572,6 +573,10 @@ ResolutionType = enumeration(ResolutionTypeType)
 type RoundingFunctionType = Literal["round", "nearest", "floor", "rounddown", "ceil", "roundup"]
 #: Specify a policy for  how numbers should be rounded.
 RoundingFunction = enumeration(RoundingFunctionType)
+
+type SIPrefixType = Literal["Q", "R", "Y", "Z", "E", "P", "T", "G", "M", "k", "m", "µ", "n", "p", "f", "a", "z", "y", "r", "q"]
+#: Specify an engineering SI prefix.
+SIPrefix = enumeration(SIPrefixType)
 
 type ScrollbarPolicyType = Literal["auto", "visible", "hidden"]
 #: Scrollbar policies.

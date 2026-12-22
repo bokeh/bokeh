@@ -765,6 +765,14 @@ class DataTable(TableWidget):
 
     '''
 
+    def __setattr__(self, name: str, value: Any) -> None:
+        if name == "fit_columns" and isinstance(value, bool):
+            from ...util.deprecation import deprecated
+
+            mode = "force_fit" if value else "none"
+            deprecated((3, 11, 0), f"fit_columns={value}", f'autosize_mode="{mode}"')
+        super().__setattr__(name, value)
+
     # explicit __init__ to support Init signatures
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)

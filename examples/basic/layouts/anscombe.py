@@ -3,7 +3,7 @@ API that also includes HTML content in a ``Div``.
 
 .. bokeh-example-metadata::
     :sampledata: anscombe
-    :apis: bokeh.layouts.column, bokeh.layouts.gridplot, bokeh.models.Plot, bokeh.models.LinearAxis
+    :apis: bokeh.layouts.column, bokeh.layouts.gridplot, bokeh.models.XYPlot, bokeh.models.LinearAxis
     :refs: :ref:`ug_basic_layouts_gridplot`
     :keywords: column, gridplot
 
@@ -15,7 +15,7 @@ import numpy as np
 from bokeh.io import show
 from bokeh.layouts import column, gridplot
 from bokeh.models import (ColumnDataSource, Div, Grid, Line,
-                          LinearAxis, Plot, Range1d, Scatter)
+                          LinearAxis, Range1d, Scatter, XYPlot)
 from bokeh.sampledata.anscombe import data as df
 
 circle_source = ColumnDataSource(data=df)
@@ -27,8 +27,8 @@ line_source = ColumnDataSource(data=dict(x=x, y=y))
 rng = Range1d(start=-0.5, end=20.5)
 
 def make_plot(title, xname, yname):
-    plot = Plot(x_range=rng, y_range=rng, width=400, height=400,
-                background_fill_color='#efefef')
+    plot = XYPlot(x_range=rng, y_range=rng, width=400, height=400,
+                  background_fill_color='#efefef')
     plot.title.text = title
 
     xaxis = LinearAxis(axis_line_color=None)

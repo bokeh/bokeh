@@ -53,7 +53,7 @@ from ..models.glyphs import (
     VBar,
 )
 from ..models.graphs import LayoutProvider
-from ..models.plots import Plot
+from ..models.plots import XYPlot
 from ..models.ranges import Range
 from ..models.renderers import ContourRenderer, GlyphRenderer, GraphRenderer
 from ..models.scales import Scale
@@ -132,7 +132,7 @@ class FigureOptions(BaseFigureOptions):
     y_axis_type: InitVar[AxisType] = ...
 
 @dataclass
-class figure(Plot, GlyphAPI, FigureOptions):
+class figure(XYPlot, GlyphAPI, FigureOptions):
 
     def subplot(self,
         *,

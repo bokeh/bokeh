@@ -56,12 +56,12 @@ from bokeh.models import (
     LabelSet,
     MultiLine,
     PanTool,
-    Plot,
     Range1d,
     ResetTool,
     Scatter,
     TableColumn,
     TapTool,
+    XYPlot,
 )
 
 if TYPE_CHECKING:
@@ -232,7 +232,7 @@ class _BokehStructureGraph:
         }
         return df
 
-    def _make_graph_plot(self) -> Plot:
+    def _make_graph_plot(self) -> XYPlot:
         """ Builds the graph portion of the final model.
 
         """
@@ -252,7 +252,7 @@ class _BokehStructureGraph:
             edge_y_coords.extend([[nodes[start_node][1], nodes[end_node][1]]])
         edge_source = ColumnDataSource({"xs": edge_x_coords, "ys": edge_y_coords})
 
-        p2 = Plot(outline_line_alpha=0.0)
+        p2 = XYPlot(outline_line_alpha=0.0)
         xinterval = max(max(node_x) - min(node_x), 200)
         yinterval = max(max(node_y) - min(node_y), 200)
         p2.x_range = Range1d(
@@ -336,7 +336,7 @@ class _BokehStructureGraph:
         ]
         prop_source = ColumnDataSource(self._prop_df)
         model_id = self._node_source.data["index"][0]
-        groupfilter = GroupFilter(column_name="id", group=model_id)
+        groupfilter = GroupFilter(field_name="id", group=model_id)
 
         data_table2_view = CDSView(filter=groupfilter)
         data_table2 = DataTable(
@@ -345,7 +345,7 @@ class _BokehStructureGraph:
             columns=columns,
             visible=False,
             index_position=None,
-            fit_columns=True,
+            autosize_mode="force_fit",
             editable=False,
         )
 

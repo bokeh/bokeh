@@ -30,6 +30,7 @@ from bokeh.models import (
     Tabs,
 )
 from bokeh.settings import settings
+from bokeh.util.warnings import BokehDeprecationWarning
 
 # Module under test
 import bokeh.util.callback_manager as cbm # isort:skip
@@ -323,8 +324,10 @@ class TestEventCallbackManager:
 
     def test_on_tap_before_attach(self) -> None:
         doc = Document()
-        plot = Plot()
-        other = Plot()
+        with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+            plot = Plot()
+        with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+            other = Plot()
         received = []
         plot.on_event(Tap, received.append)
         doc.add_root(plot)
@@ -337,8 +340,10 @@ class TestEventCallbackManager:
 
     def test_on_tap_after_attach(self) -> None:
         doc = Document()
-        plot = Plot()
-        other = Plot()
+        with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+            plot = Plot()
+        with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+            other = Plot()
         received = []
         doc.add_root(plot)
         doc.add_root(other)

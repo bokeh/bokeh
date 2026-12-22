@@ -22,6 +22,7 @@ from typing import Any
 
 # Bokeh imports
 from ..core.has_props import abstract
+from ..core.property.alias import Alias
 from ..core.property.any import AnyRef
 from ..core.property.container import NonEmpty, RestrictedDict, Seq
 from ..core.property.instance import Instance
@@ -173,11 +174,21 @@ class GroupFilter(Filter):
     The name of the column to perform the group filtering operation on.
     """)
 
+    field_name = Alias("column_name")
+
     group = Required(AnyRef, help="""
     The value of the column indicating the rows of data to keep.
     """)
 
     def __init__(self, *args, **kwargs) -> None:
+        if "field_name" in kwargs:
+            if "column_name" in kwargs or len(args) == 2:
+                raise ValueError("Specify only one of field_name and column_name")
+            kwargs["column_name"] = kwargs.pop("field_name")
+        elif "column_name" in kwargs:
+            from ..util.deprecation import deprecated
+
+            deprecated((3, 11, 0), "GroupFilter(column_name=...)", "GroupFilter(field_name=...)")
         if len(args) == 2 and "column_name" not in kwargs and "group" not in kwargs:
             kwargs["column_name"] = args[0]
             kwargs["group"] = args[1]

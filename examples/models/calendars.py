@@ -7,7 +7,7 @@ A hover tooltip displays the US holidays on the significant dates.
 
 .. bokeh-example-metadata::
     :sampledata: us_holidays
-    :apis: bokeh.layouts.gridplot, bokeh.models.tools.HoverTool, bokeh.models.plots.Plot, bokeh.models.glyphs.Rect, bokeh.models.glyphs.Text, bokeh.document.document.Document
+    :apis: bokeh.layouts.gridplot, bokeh.models.tools.HoverTool, bokeh.models.plots.XYPlot, bokeh.models.glyphs.Rect, bokeh.models.glyphs.Text, bokeh.document.document.Document
     :refs: :ref:`ug_basic_layouts_gridplot`, :ref:`ug_interaction_tools_hover_tool`
     :keywords: gridplot, hover, tooltip
 
@@ -15,15 +15,15 @@ A hover tooltip displays the US holidays on the significant dates.
 from calendar import Calendar, day_abbr as day_abbrs, month_name as month_names
 
 from bokeh.document import Document
-from bokeh.embed import file_html
+from bokeh.embed import embed
 from bokeh.layouts import gridplot
 from bokeh.models import (CategoricalAxis, CategoricalScale, ColumnDataSource,
-                          FactorRange, HoverTool, Plot, Rect, Text)
+                          FactorRange, HoverTool, Rect, Text, XYPlot)
 from bokeh.sampledata.us_holidays import us_holidays
 from bokeh.util.browser import view
 
 
-def make_calendar(year: int, month: int) -> Plot:
+def make_calendar(year: int, month: int) -> XYPlot:
     calendar = Calendar()
 
     month_days  = [ None if not day else str(day) for day in calendar.itermonthdays(year, month) ]
@@ -61,8 +61,8 @@ def make_calendar(year: int, month: int) -> Plot:
     ydr = FactorRange(factors=list(reversed([ str(week) for week in range(month_weeks) ])))
     x_scale, y_scale = CategoricalScale(), CategoricalScale()
 
-    plot = Plot(x_range=xdr, y_range=ydr, x_scale=x_scale, y_scale=y_scale,
-                width=300, height=300, outline_line_color=None)
+    plot = XYPlot(x_range=xdr, y_range=ydr, x_scale=x_scale, y_scale=y_scale,
+                  width=300, height=300, outline_line_color=None)
     plot.title.text = month_names[month]
     plot.title.text_font_size = "16px"
     plot.title.text_color = "darkolivegreen"
@@ -101,6 +101,6 @@ if __name__ == "__main__":
     doc.validate()
     filename = "calendars.html"
     with open(filename, "w") as f:
-        f.write(file_html(doc, title="Calendar 2014"))
+        f.write(embed(doc).page(title="Calendar 2014"))
     print(f"Wrote {filename}")
     view(filename)

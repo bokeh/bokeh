@@ -141,6 +141,8 @@
       "MercatorTickFormatter",
       "NumeralTickFormatter",
       "PrintfTickFormatter",
+      "ScaledTickFormatter",
+      "SITickFormatter",
       "TickFormatter",
       "TimedeltaTickFormatter"
     ]
@@ -297,7 +299,8 @@
     "title": "Plots",
     "classes": [
       "GridPlot",
-      "Plot"
+      "Plot",
+      "XYPlot"
     ]
   },
   {
@@ -408,6 +411,7 @@
       "LogTicker",
       "MercatorTicker",
       "MonthsTicker",
+      "ScaledTicker",
       "SingleIntervalTicker",
       "Ticker",
       "TimedeltaTicker",

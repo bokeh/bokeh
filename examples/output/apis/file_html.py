@@ -2,9 +2,9 @@ import yaml
 
 from bokeh.core.properties import value
 from bokeh.document import Document
-from bokeh.models import (CDSView, ColumnDataSource, DataRange1d, Grid,
-                          HoverTool, IndexFilter, LinearAxis, Plot,
-                          Range1d, Scatter, SingleIntervalTicker, Text)
+from bokeh.models import (ColumnDataSource, DataRange1d, Grid, HoverTool,
+                          IndexedSubset, IndexFilter, LinearAxis, Range1d, Scatter,
+                          SingleIntervalTicker, Text, XYPlot)
 from bokeh.sampledata.sprint import sprint
 from bokeh.themes import Theme
 
@@ -54,7 +54,7 @@ source = ColumnDataSource(sprint)
 xdr =Range1d(start=25, end=-0.5)
 ydr = DataRange1d(range_padding=2, range_padding_units="absolute")
 
-plot = Plot(width=1000, x_range=xdr, y_range=ydr, toolbar_location=None)
+plot = XYPlot(width=1000, x_range=xdr, y_range=ydr, toolbar_location=None)
 plot.title.text = "Usain Bolt vs. 116 years of Olympic sprinters"
 
 xticker = SingleIntervalTicker(interval=5, num_minor_ticks=0)
@@ -72,7 +72,7 @@ medal = Scatter(x="MetersBack", y="Year", size=10, fill_color="MedalFill", line_
 medal_renderer = plot.add_glyph(source, medal)
 
 #sprint[sprint.Medal=="gold" * sprint.Year in [1988, 1968, 1936, 1896]]
-view = CDSView(filter=IndexFilter(list(sprint.query('Medal == "gold" and Year in [1988, 1968, 1936, 1896]').index)))
+view = IndexedSubset(filter=IndexFilter(list(sprint.query('Medal == "gold" and Year in [1988, 1968, 1936, 1896]').index)))
 plot.add_glyph(source, Text(x="MetersBack", y="Year", x_offset=10, text="Name"), view=view)
 
 plot.add_glyph(source, Text(x=7.5, y=1942, text=value("No Olympics in 1940 or 1944"),

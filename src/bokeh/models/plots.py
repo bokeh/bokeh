@@ -33,6 +33,7 @@ from typing import (
 )
 
 # Bokeh imports
+from ..core.collections import Many
 from ..core.enums import (
     Location,
     OutputBackend,
@@ -104,6 +105,7 @@ if TYPE_CHECKING:
 __all__ = (
     'GridPlot',
     'Plot',
+    'XYPlot',
 )
 
 def LRTB(type: Any) -> Struct:
@@ -120,6 +122,12 @@ class Plot(LayoutDOM):
 
     # explicit __init__ to support Init signatures
     def __init__(self, *args: Any, **kwargs: Any) -> None:
+        if type(self) is Plot:
+            deprecated(
+                "Direct Plot() construction is deprecated in Bokeh 3.11. Plot becomes abstract in 4.0. "
+                "Use XYPlot() for low-level Cartesian plots or figure() for high-level plotting.",
+            )
+
         super().__init__(*args, **kwargs)
 
     def __setattr__(self, name: str, value: Any) -> None:
@@ -218,70 +226,91 @@ class Plot(LayoutDOM):
         for side in sides:
             objs.extend(getattr(self, side, []))
         axis = [obj for obj in objs if isinstance(obj, Axis)]
-        return _list_attr_splat(axis)
+        return Many(axis)
 
     @property
     def xaxis(self):
-        ''' Splattable list of :class:`~bokeh.models.axes.Axis` objects for the x dimension.
+        ''' 3.x list accessor. Use :attr:`xaxes` for collection operations. '''
+        return _list_attr_splat(self.xaxes, "xaxis", "xaxes")
 
-        '''
+    @property
+    def xaxes(self) -> Many[Axis]:
+        ''' All matching Axis objects in plot order. '''
         return self._axis("above", "below")
 
     @property
     def yaxis(self):
-        ''' Splattable list of :class:`~bokeh.models.axes.Axis` objects for the y dimension.
+        ''' 3.x list accessor. Use :attr:`yaxes` for collection operations. '''
+        return _list_attr_splat(self.yaxes, "yaxis", "yaxes")
 
-        '''
+    @property
+    def yaxes(self) -> Many[Axis]:
+        ''' All matching Axis objects in plot order. '''
         return self._axis("left", "right")
 
     @property
     def axis(self):
-        ''' Splattable list of :class:`~bokeh.models.axes.Axis` objects.
+        ''' 3.x list accessor. Use :attr:`axes` for collection operations. '''
+        return _list_attr_splat(self.axes, "axis", "axes")
 
-        '''
-        return _list_attr_splat(self.xaxis + self.yaxis)
+    @property
+    def axes(self) -> Many[Axis]:
+        ''' All matching Axis objects in plot order. '''
+        return self._axis("above", "below", "left", "right")
 
     @property
     def legend(self):
-        ''' Splattable list of |Legend| objects.
+        ''' 3.x list accessor. Use :attr:`legends` for collection operations. '''
+        return _list_attr_splat(self.legends, "legend", "legends")
 
-        '''
-        panels = self.above + self.below + self.left + self.right + self.center
-        legends = [obj for obj in panels if isinstance(obj, Legend)]
-        return _legend_attr_splat(legends)
+    @property
+    def legends(self) -> Many[Legend]:
+        ''' All matching Legend objects in plot order. '''
+        return Many(obj for obj in self.above + self.below + self.left + self.right + self.center if isinstance(obj, Legend))
 
     @property
     def hover(self):
-        ''' Splattable list of :class:`~bokeh.models.tools.HoverTool` objects.
+        ''' 3.x list accessor. Use :attr:`hovers` for collection operations. '''
+        return _list_attr_splat(self.hovers, "hover", "hovers")
 
-        '''
-        hovers = [obj for obj in self.tools if isinstance(obj, HoverTool)]
-        return _list_attr_splat(hovers)
+    @property
+    def hovers(self) -> Many[HoverTool]:
+        ''' All matching HoverTool objects in plot order. '''
+        return Many(obj for obj in self.tools if isinstance(obj, HoverTool))
 
     def _grid(self, dimension: Literal[0, 1]):
         grid = [obj for obj in self.center if isinstance(obj, Grid) and obj.dimension == dimension]
-        return _list_attr_splat(grid)
+        return Many(grid)
 
     @property
     def xgrid(self):
-        ''' Splattable list of :class:`~bokeh.models.grids.Grid` objects for the x dimension.
+        ''' 3.x list accessor. Use :attr:`xgrids` for collection operations. '''
+        return _list_attr_splat(self.xgrids, "xgrid", "xgrids")
 
-        '''
+    @property
+    def xgrids(self) -> Many[Grid]:
+        ''' All matching Grid objects in plot order. '''
         return self._grid(0)
 
     @property
     def ygrid(self):
-        ''' Splattable list of :class:`~bokeh.models.grids.Grid` objects for the y dimension.
+        ''' 3.x list accessor. Use :attr:`ygrids` for collection operations. '''
+        return _list_attr_splat(self.ygrids, "ygrid", "ygrids")
 
-        '''
+    @property
+    def ygrids(self) -> Many[Grid]:
+        ''' All matching Grid objects in plot order. '''
         return self._grid(1)
 
     @property
     def grid(self):
-        ''' Splattable list of :class:`~bokeh.models.grids.Grid` objects.
+        ''' 3.x list accessor. Use :attr:`grids` for collection operations. '''
+        return _list_attr_splat(self.grids, "grid", "grids")
 
-        '''
-        return _list_attr_splat(self.xgrid + self.ygrid)
+    @property
+    def grids(self) -> Many[Grid]:
+        ''' All matching Grid objects in plot order. '''
+        return Many(self.xgrids + self.ygrids)
 
     @property
     def tools(self) -> list[Tool]:
@@ -940,6 +969,12 @@ class Plot(LayoutDOM):
 
     context_menu = Override(default="auto")
 
+class XYPlot(Plot):
+    """ A low-level Cartesian plot with x and y ranges and scales. """
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+
 class GridPlot(LayoutDOM, GridCommon):
     """ Collection of plots and other layoutables on arranged on a rectangular grid.
 
@@ -985,40 +1020,64 @@ def _check_conflicting_kwargs(a1, a2, kwargs):
         raise ValueError(f"Conflicting properties set on plot: {a1!r} and {a2!r}")
 
 class _list_attr_splat(list):
+    """Keep 3.x forwarding semantics while warning on collection-only uses."""
+
+    def __init__(self, items, singular=None, plural=None):
+        super().__init__(items)
+        object.__setattr__(self, "_singular", singular)
+        object.__setattr__(self, "_plural", plural)
+
+    def _warn_collection(self):
+        if self._singular is not None:
+            deprecated(
+                f"Collection use of plot.{self._singular} is deprecated in Bokeh 3.11. "
+                f"Use plot.{self._plural} instead. In Bokeh 4.0 the singular accessor "
+                "returns the first match or raises LookupError.",
+            )
+
+    def __getitem__(self, index):
+        self._warn_collection()
+        return super().__getitem__(index)
+
+    def __iter__(self):
+        self._warn_collection()
+        return super().__iter__()
+
+    def __len__(self):
+        self._warn_collection()
+        return super().__len__()
+
     def __setattr__(self, attr, value):
-        for x in self:
-            setattr(x, attr, value)
-    def __getattribute__(self, attr):
-        if attr in dir(list):
-            return list.__getattribute__(self, attr)
-        if len(self) == 0:
+        if list.__len__(self) != 1:
+            self._warn_collection()
+        if self._singular == "legend" and list.__len__(self) == 0:
+            from ..util.warnings import warn
+
+            warn(_LEGEND_EMPTY_WARNING % attr)
+        for item in list.__iter__(self):
+            setattr(item, attr, value)
+
+    def __getattr__(self, attr):
+        if list.__len__(self) == 1:
+            return getattr(list.__getitem__(self, 0), attr)
+        self._warn_collection()
+        if list.__len__(self) == 0:
             raise AttributeError(f"Trying to access {attr!r} attribute on an empty 'splattable' list")
-        if len(self) == 1:
-            return getattr(self[0], attr)
         try:
-            return _list_attr_splat([getattr(x, attr) for x in self])
+            return _list_attr_splat([getattr(item, attr) for item in list.__iter__(self)])
         except Exception:
             raise AttributeError(f"Trying to access {attr!r} attribute on a 'splattable' list, but list items have no {attr!r} attribute")
 
     def __dir__(self):
-        if len({type(x) for x in self}) == 1:
-            return dir(self[0])
-        else:
-            return dir(self)
+        if len({type(item) for item in list.__iter__(self)}) == 1:
+            return dir(list.__getitem__(self, 0))
+        return super().__dir__()
 
 _LEGEND_EMPTY_WARNING = """
 You are attempting to set `plot.legend.%s` on a plot that has zero legends added, this will have no effect.
 
 Before legend properties can be set, you must add a Legend explicitly, or call a glyph method with a legend parameter set.
 """
-
-class _legend_attr_splat(_list_attr_splat):
-    def __setattr__(self, attr, value):
-        if not len(self):
-            from ..util.warnings import warn
-
-            warn(_LEGEND_EMPTY_WARNING % attr)
-        return super().__setattr__(attr, value)
 
 def _select_helper(args, kwargs):
     """ Allow flexible selector syntax.

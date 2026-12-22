@@ -69,6 +69,7 @@ __all__ = (
     'ColumnDataSource',
     'DataSource',
     'GeoJSONDataSource',
+    'IndexedSubset',
     'ServerSentDataSource',
     'WebDataSource',
 )
@@ -798,6 +799,8 @@ class ColumnDataSource(ColumnarDataSource):
 class CDSView(Model):
     ''' A view into a ``ColumnDataSource`` that represents a row-wise subset.
 
+    ``IndexedSubset`` is another name for this class. Both serialize as ``CDSView``.
+
     '''
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
@@ -817,6 +820,9 @@ class CDSView(Model):
         # filters everything but indexes 10 and 11
         cds_view.filter &= ~IndexFilter(indices=[10, 11])
     """)
+
+# Keep CDSView as the only registered and serialized name on 3.x.
+IndexedSubset = CDSView
 
 class GeoJSONDataSource(ColumnarDataSource):
     '''
