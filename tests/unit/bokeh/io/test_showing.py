@@ -218,7 +218,7 @@ def test_per_call_output(controller: MagicMock, tmp_path) -> None:
         assert bis.show(obj, filename=path) is None
         assert "<title>original</title>" in path.read_text()
         assert state.file is None
-        controller.return_value.open.assert_called_once_with(path.as_uri(), new=2)
+        controller.return_value.open.assert_called_once_with(f"file://{path}", new=2)
         state.output_file(tmp_path/"saved.html", title="saved", mode="cdn")
         saved = state.file
         bis.show(obj, filename=path, resources=INLINE, title="A&B",
