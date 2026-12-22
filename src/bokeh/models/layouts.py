@@ -47,7 +47,7 @@ from ..core.property.primitive import (
     Bool,
     Int,
     Null,
-    Number,
+    Num,
     String,
 )
 from ..core.property.struct import Optional, Struct
@@ -205,7 +205,7 @@ class LayoutDOM(Pane):
 
     """)
 
-    aspect_ratio = Either(Null, Auto, Number, help="""
+    aspect_ratio = Either(Null, Auto, Num, help="""
     Describes the proportional relationship between component's width and height.
 
     This works if any of component's dimensions are flexible in size. If set to

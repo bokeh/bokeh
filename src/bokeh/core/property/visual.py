@@ -40,7 +40,7 @@ from .either import Either
 from .enum import Enum
 from .exceptions import ValidationError
 from .nullable import Nullable
-from .primitive import Int, Number, String
+from .primitive import Int, Num, String
 from .string import Regex
 
 #-----------------------------------------------------------------------------
@@ -231,9 +231,9 @@ class MinMaxBounds(Either[MinMaxBoundsType]):
         types = (
             Auto,
 
-            Tuple(Number, Number),
-            Tuple(Nullable(Number), Number),
-            Tuple(Number, Nullable(Number)),
+            Tuple(Num, Num),
+            Tuple(Nullable(Num), Num),
+            Tuple(Num, Nullable(Num)),
 
             Tuple(TimeDelta, TimeDelta),
             Tuple(Nullable(TimeDelta), TimeDelta),

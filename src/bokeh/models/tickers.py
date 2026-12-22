@@ -37,7 +37,7 @@ from ..core.property.instance import Instance, InstanceDefault
 from ..core.property.nullable import Nullable
 from ..core.property.numeric import NonNegative, Positive
 from ..core.property.override import Override
-from ..core.property.primitive import Int, Number, String
+from ..core.property.primitive import Int, Num, String
 from ..core.property.required import Required
 from ..core.validation import error
 from ..core.validation.errors import MISSING_MERCATOR_DIMENSION
@@ -176,11 +176,11 @@ class FixedTicker(ContinuousTicker):
 
     '''
 
-    ticks = Seq(Number, default=[], help="""
+    ticks = Seq(Num, default=[], help="""
     List of major tick locations.
     """)
 
-    minor_ticks = Seq(Number, default=[], help="""
+    minor_ticks = Seq(Num, default=[], help="""
     List of minor tick locations.
     """)
 
@@ -198,19 +198,19 @@ class AdaptiveTicker(ContinuousTicker):
     if TYPE_CHECKING:
         def __init__(self, *args: Any, **kwargs: Any) -> None: ...
 
-    base = Number(10.0, help="""
+    base = Num(10.0, help="""
     The multiplier to use for scaling mantissas.
     """)
 
-    mantissas = Seq(Number, default=[1, 2, 5], help="""
+    mantissas = Seq(Num, default=[1, 2, 5], help="""
     The acceptable list numbers to generate multiples of.
     """)
 
-    min_interval = Number(0.0, help="""
+    min_interval = Num(0.0, help="""
     The smallest allowable interval between two adjacent ticks.
     """)
 
-    max_interval = Nullable(Number, help="""
+    max_interval = Nullable(Num, help="""
     The largest allowable interval between two adjacent ticks.
 
     .. note::
@@ -246,7 +246,7 @@ class SingleIntervalTicker(BaseSingleIntervalTicker):
 
     '''
 
-    interval = Required(Number, help="""
+    interval = Required(Num, help="""
     The interval between adjacent ticks.
     """)
 
@@ -307,11 +307,11 @@ class ScaledTicker(ContinuousTicker):
 
     '''
 
-    scale = Positive(Number, default=1.0, help="""
+    scale = Positive(Num, default=1.0, help="""
     The size of one normalized coordinate unit in data coordinates.
     """)
 
-    origin = Number(default=0.0, help="""
+    origin = Num(default=0.0, help="""
     The data-coordinate value represented by zero in normalized coordinates.
     """)
 

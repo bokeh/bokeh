@@ -38,9 +38,9 @@ export class Jitter extends RangeTransform {
       },
     }
 
-    this.define<Jitter.Props>(({Number}) => ({
-      mean:         [ Number, 0, invalidate_offsets ],
-      width:        [ Number, 1, invalidate_offsets ],
+    this.define<Jitter.Props>(({Num}) => ({
+      mean:         [ Num, 0, invalidate_offsets ],
+      width:        [ Num, 1, invalidate_offsets ],
       distribution: [ Distribution, "uniform", invalidate_offsets ],
     }))
 

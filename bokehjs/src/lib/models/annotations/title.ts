@@ -117,11 +117,11 @@ export class Title extends TextAnnotation {
   static {
     this.prototype.default_view = TitleView
 
-    this.define<Title.Props>(({Number}) => ({
+    this.define<Title.Props>(({Num}) => ({
       vertical_align: [ VerticalAlign, "bottom" ],
       align:          [ TextAlign, "left" ],
-      offset:         [ Number, 0 ],
-      standoff:       [ Number, 10 ],
+      offset:         [ Num, 0 ],
+      standoff:       [ Num, 10 ],
     }))
 
     this.override<Title.Props>({

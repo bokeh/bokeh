@@ -10,6 +10,7 @@ import {ModelResolver} from "@bokehjs/core/resolvers"
 import {default_resolver} from "@bokehjs/base"
 import type * as p from "@bokehjs/core/properties"
 import {keys} from "@bokehjs/core/util/object"
+import {has_refs} from "@bokehjs/core/util/refs"
 import {LegendItem} from "@bokehjs/models"
 import {isNumber} from "@bokehjs/core/util/types"
 
@@ -467,6 +468,46 @@ describe("core/has_props module", () => {
     expect(obj.references()).to.be.equal(refs)
   })
 
+  it("finds references in the current contents of mutable nested arrays", () => {
+    const data: unknown[][] = [[0, 1], [2, 3]]
+    expect(HasProps.references(data, {recursive: false})).to.be.empty
+
+    const child = TestModel.create()
+    const model = TestModel.create({p2: child})
+    data[1][1] = {model}
+    expect(HasProps.references(data, {recursive: false})).to.be.equal(new Set([model]))
+    expect(HasProps.references(data, {recursive: true})).to.be.equal(new Set([model, child]))
+
+    data[1][1] = 3
+    expect(HasProps.references(data, {recursive: true})).to.be.empty
+  })
+
+  it("reads each element once and visits models appended during traversal", () => {
+    const model = TestModel.create()
+    const items: unknown[] = [0]
+    let reads = 0
+    Object.defineProperty(items, "0", {
+      get() {
+        reads++
+        items.push(model)
+        return 0
+      },
+    })
+
+    expect(HasProps.references(items, {recursive: false})).to.be.equal(new Set([model]))
+    expect(reads).to.be.equal(1)
+  })
+
+  it("respects reference flags and custom iterators on arrays", () => {
+    const hidden = TestModel.create()
+    const visible = TestModel.create()
+    const ignored = Object.assign([hidden], {[has_refs]: false})
+    const custom = [hidden]
+    custom[Symbol.iterator] = () => [visible].values()
+
+    expect(HasProps.references([ignored, custom], {recursive: false})).to.be.equal(new Set([visible]))
+  })
+
   describe("on_transitive_change()", () => {
     it("subscribes immediately and detaches replaced references", () => {
       const first = TestModel.create()
@@ -547,6 +588,26 @@ describe("core/has_props module", () => {
       second.change.emit()
       second.streaming.emit()
       expect(calls).to.be.equal(5)
+    })
+
+    it("follows only selected references if recursive is a function", () => {
+      const nested0 = TestModel.create({p0: 10})
+      const nested1 = TestModel.create({p0: 20})
+      const followed = TestModel.create({p0: 1, p2: nested0})
+      const skipped = TestModel.create({p0: 2, p2: nested1})
+      const owner = TestModel.create({p2: TestModel.create({p0: 3, p2: followed})})
+      const other = TestModel.create({p2: skipped})
+      let calls = 0
+      for (const model of [owner, other]) {
+        model.on_transitive_change(model.properties.p2, () => calls++, {recursive: (obj) => obj != skipped})
+      }
+      followed.p0 = 4
+      nested0.p0 = 11
+      expect(calls).to.be.equal(2)
+      skipped.p0 = 5
+      expect(calls).to.be.equal(3)
+      nested1.p0 = 21
+      expect(calls).to.be.equal(3)
     })
 
     it("handles another replacement from the replacement callback", () => {

@@ -368,9 +368,11 @@ jobs:
           BOKEH_NOTEBOOK_ARTIFACT_DIR: work/notebook-report
         run: pixi run --locked --environment notebook-test test-notebook --cov=bokeh --cov-report=xml
 
+      # Upload only when the Python coverage jobs also run, so that every flag
+      # is either refreshed from this run or carried forward from the base.
       - name: Upload code coverage
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
-        if: success() || failure()
+        if: (success() || failure()) && needs.changes.outputs.unit_test == 'true'
         with:
           use_oidc: true
           flags: notebook

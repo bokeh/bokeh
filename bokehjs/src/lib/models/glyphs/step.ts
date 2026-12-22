@@ -317,10 +317,10 @@ export class Step extends XYGlyph {
 
     this.mixins<Step.Mixins>(mixins.LineScalar)
     this.define<SupportsHitDilation>(SupportsStrokeHitDilation)
-    this.define<Step.Props>(({NonNegative, Number}) => ({
+    this.define<Step.Props>(({NonNegative, Num}) => ({
       mode: [ StepMode, "before" ],
-      pad_before: [ NonNegative(Number), 0 ],
-      pad_after: [ NonNegative(Number), 0 ],
+      pad_before: [ NonNegative(Num), 0 ],
+      pad_after: [ NonNegative(Num), 0 ],
     }))
   }
 }

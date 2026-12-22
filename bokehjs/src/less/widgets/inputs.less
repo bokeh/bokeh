@@ -33,6 +33,9 @@
 .bk-prefix {
   position: relative;
   flex: 0 1 auto;
+  // center vertically, like the input, e.g. when it's multiline or has buttons
+  display: flex;
+  align-items: center;
   border-right: var(--border);
   border-top-left-radius: var(--border-radius);
   border-bottom-left-radius: var(--border-radius);
@@ -80,6 +83,8 @@
   padding: 0;
   border: 0;
   height: max-content;
+  // form controls don't inherit fonts by default
+  font: inherit;
 
   .placeholder(var(--placeholder-color));
   background-color: transparent;
@@ -92,6 +97,9 @@
 .bk-suffix {
   position: relative;
   flex: 0 1 auto;
+  // center vertically, like the input, e.g. when it's multiline or has buttons
+  display: flex;
+  align-items: center;
   border-left: var(--border);
   border-top-right-radius: var(--border-radius);
   border-bottom-right-radius: var(--border-radius);
@@ -274,4 +282,11 @@ label:hover > .bk-description > .bk-icon, .bk-icon.bk-opaque {
 
 label {
   color: var(--inherit-color);
+}
+
+// Anchor the list of completions of a combobox (see `Combobox`) to the widget,
+// like other drop-down panes, instead of to the box of the text field.
+.bk-outer:has(> .bk-inner > .bk-completions-menu),
+.bk-inner:has(> .bk-completions-menu) {
+  position: static;
 }
