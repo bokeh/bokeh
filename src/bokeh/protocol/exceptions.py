@@ -27,7 +27,9 @@ log = logging.getLogger(__name__)
 
 __all__ = (
     'MessageError',
+    'MessageSizeError',
     'ProtocolError',
+    'SessionReconstructionError',
     'ValidationError',
 )
 
@@ -51,6 +53,19 @@ class MessageError(ProtocolError):
 
     '''
     pass
+
+class MessageSizeError(ProtocolError):
+    '''Indicate that a protocol message exceeded a configured size limit.'''
+    pass
+
+class SessionReconstructionError(ProtocolError):
+    '''A safe, structured failure that can be returned to a reconstructing client.'''
+
+    def __init__(self, code: str, text: str, *, fallback: bool = False) -> None:
+        super().__init__(text)
+        self.code = code
+        self.text = text
+        self.fallback = fallback
 
 class ValidationError(ProtocolError):
     ''' Indicate an error validating wire protocol fragments.

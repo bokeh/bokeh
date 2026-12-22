@@ -34,9 +34,12 @@ export class ToolProxy<T extends Tool> extends Model {
   static {
     this.define<ToolProxy.Props<Tool>, ToolProxy<Tool>>(({Bool, List, Or, Ref}) => ({
       tools:    [ List(Or(Ref(Tool), Ref(ToolProxy))), [] ],
-      visible:  [ Bool, (self) => some(self.tools, (tool) => tool.visible) ],
       active:   [ Bool, (self) => some(self.tools, (tool) => tool.active) ],
       disabled: [ Bool, false ],
+    }))
+
+    this.internal<ToolProxy.Props<Tool>, ToolProxy<Tool>>(({Bool}) => ({
+      visible: [ Bool, (self) => some(self.tools, (tool) => tool.visible) ],
     }))
   }
 

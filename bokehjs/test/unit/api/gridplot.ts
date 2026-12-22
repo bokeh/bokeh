@@ -9,6 +9,14 @@ import {gridplot, group_tools} from "@bokehjs/api/gridplot"
 import {figure} from "@bokehjs/api/figure"
 
 describe("api/gridplot module", () => {
+  it("keeps the proxy's derived visibility local to the toolbar", () => {
+    const hidden = PanTool.create({visible: false})
+    const proxy = ToolProxy.create({tools: [hidden]})
+    expect(proxy.visible).to.be.false
+    expect(proxy.properties.visible.syncable).to.be.false
+    expect(ToolProxy.create({tools: [hidden, PanTool.create()]}).visible).to.be.true
+  })
+
   it("should support group_tools() function", () => {
     const pan0 = PanTool.create({dimensions: "both"})
     const pan1 = PanTool.create({dimensions: "both"})

@@ -2,10 +2,11 @@ import {HasProps} from "./core/has_props"
 import type {HasPropsClass} from "./core/has_props"
 import type {Class} from "./core/class"
 import type {Dict} from "./core/types"
+import type {Serializer, ObjectRep, ObjectRefRep} from "./core/serialization"
 import type {ModelEvent, ModelEventType, BokehEventMap} from "./core/bokeh_events"
 import type * as p from "./core/properties"
 import {isString, isPlainObject} from "./core/util/types"
-import {dict} from "./core/util/object"
+import {dict, entries, is_empty} from "./core/util/object"
 import type {Comparator} from "core/util/eq"
 import {equals} from "core/util/eq"
 import {logger} from "./core/logging"
@@ -91,6 +92,27 @@ export abstract class Model extends HasProps {
 
   override [equals](that: this, cmp: Comparator): boolean {
     return (cmp.structural ? true : cmp.eq(this.id, that.id)) && super[equals](that, cmp)
+  }
+
+  protected override _to_serializable(serializer: Serializer, overrides: {[key: string]: unknown} = {}): ObjectRep | ObjectRefRep {
+    if (serializer.snapshot) {
+      // Views register local functions alongside callback models. Only the
+      // models and their arguments are part of the application's graph.
+      for (const attr of ["_js_event_callbacks", "_js_property_callbacks"] as const) {
+        const callbacks = this[attr]
+        if (!is_empty(callbacks)) {
+          const models = new Map<string, Model[]>()
+          for (const [key, items] of entries<unknown[]>(callbacks)) {
+            const retained = items.filter((cb) => cb instanceof Model)
+            if (retained.length != 0) {
+              models.set(key, retained)
+            }
+          }
+          overrides[attr] = models
+        }
+      }
+    }
+    return super._to_serializable(serializer, overrides)
   }
 
   static {
