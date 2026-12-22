@@ -9,6 +9,7 @@ import {isPlainObject} from "./types"
 
 const {min, max, round} = Math
 
+/** An empty rect, which is the identity of `union()`. */
 export function empty(): Rect {
   return {
     x0:  Infinity,
@@ -18,6 +19,27 @@ export function empty(): Rect {
   }
 }
 
+/** Spans the given x interval and is empty in y, so it doesn't affect y in `union()`. */
+export function x_only(x0: number, x1: number): Rect {
+  return {
+    x0,
+    x1,
+    y0:  Infinity,
+    y1: -Infinity,
+  }
+}
+
+/** Spans the given y interval and is empty in x, so it doesn't affect x in `union()`. */
+export function y_only(y0: number, y1: number): Rect {
+  return {
+    x0:  Infinity,
+    x1: -Infinity,
+    y0,
+    y1,
+  }
+}
+
+/** An unbounded rect, which covers the entire plane. */
 export function full(): Rect {
   return {
     x0: -Infinity,
@@ -27,36 +49,42 @@ export function full(): Rect {
   }
 }
 
+/** Spans the given x interval and is unbounded in y, e.g. for use as a hit box. */
 export function x_range(x0: number, x1: number): Rect {
   return {
     x0,
-    y0: -Infinity,
     x1,
+    y0: -Infinity,
     y1:  Infinity,
   }
 }
 
+/** Spans the given y interval and is unbounded in x, e.g. for use as a hit box. */
 export function y_range(y0: number, y1: number): Rect {
   return {
     x0: -Infinity,
-    y0,
     x1:  Infinity,
+    y0,
     y1,
   }
 }
 
+/** Covers all x > 0 and is unbounded in y. */
 export function positive_x(): Rect {
   return x_range(Number.MIN_VALUE, Infinity)
 }
 
+/** Covers all x < 0 and is unbounded in y. */
 export function negative_x(): Rect {
   return x_range(-Infinity, -Number.MIN_VALUE)
 }
 
+/** Covers all y > 0 and is unbounded in x. */
 export function positive_y(): Rect {
   return y_range(Number.MIN_VALUE, Infinity)
 }
 
+/** Covers all y < 0 and is unbounded in x. */
 export function negative_y(): Rect {
   return y_range(-Infinity, -Number.MIN_VALUE)
 }

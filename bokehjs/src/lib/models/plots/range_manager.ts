@@ -5,7 +5,9 @@ import type {CartesianFrameView} from "../canvas/cartesian_frame"
 import type {PlotView} from "./plot_canvas"
 import type {XYPlotView} from "./xy_plot_canvas"
 import {CoordinateMapping} from "../coordinates/coordinate_mapping"
-import type {Interval} from "core/types"
+import type {Interval, Rect} from "core/types"
+import type {AutoRanging} from "core/enums"
+import * as bbox from "core/util/bbox"
 import {logger} from "core/logging"
 import {clamp} from "core/util/math"
 import {LogScale, LinearScale, CategoricalScale, LinearInterpolationScale} from "../scales"
@@ -106,12 +108,24 @@ export class RangeManager {
       }
     }
 
-    for (const renderer of this.parent.auto_ranged_renderers) {
-      const bds = renderer.bounds(this.parent.model.window_axis)
-      bounds.set(renderer.model, bds)
+    function restrict(bounds: Rect, dimensions: AutoRanging): Rect {
+      switch (dimensions) {
+        case "both": return bounds
+        case "x":    return bbox.x_only(bounds.x0, bounds.x1)
+        case "y":    return bbox.y_only(bounds.y0, bounds.y1)
+        case "none": return bbox.empty()
+      }
+    }
+
+    for (const renderer of this.parent.auto_rangeable_renderers) {
+      const {window_axis} = this.parent.model
+      const dimensions = renderer.bounds_dimensions?.() ?? "both"
+
+      const renderer_bounds = restrict(renderer.bounds(window_axis), dimensions)
+      bounds.set(renderer.model, renderer_bounds)
 
       if (calculate_log_bounds) {
-        const log_bds = renderer.log_bounds()
+        const log_bds = restrict(renderer.log_bounds?.() ?? bbox.empty(), dimensions)
         log_bounds.set(renderer.model, log_bds)
       }
     }
@@ -167,7 +181,7 @@ export class RangeManager {
   update_dataranges(): void {
     this._update_dataranges(this.frame)
 
-    for (const renderer of this.parent.auto_ranged_renderers) {
+    for (const renderer of this.parent.auto_rangeable_renderers) {
       const {coordinates} = renderer.model
       if (coordinates != null) {
         this._update_dataranges(coordinates)

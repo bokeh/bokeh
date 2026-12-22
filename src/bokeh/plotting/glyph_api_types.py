@@ -49,6 +49,7 @@ if TYPE_CHECKING:
     from ..core.enums import (
         AnchorType as Anchor,
         AngleUnitsType as AngleUnits,
+        AutoRangingType as AutoRanging,
         GeometryFamilyType as GeometryFamily,
         PaletteType as Palette,
         RadiusDimensionType as RadiusDimension,
@@ -315,6 +316,9 @@ class AuxGlyphArgs(TypedDict, total=False):
     y_range_name: str
     level: RendererLevel
     visible: bool
+
+    # DataRenderer
+    auto_ranging: AutoRanging | bool
 
     # GlyphRenderer
     source: IndexedDataSource | DataDictLike

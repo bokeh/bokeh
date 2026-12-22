@@ -46,7 +46,7 @@ class Line {
   }
 }
 
-export class SpanView extends AnnotationView implements Pannable, Moveable /*, AutoRanged*/ {
+export class SpanView extends AnnotationView implements Pannable, Moveable /*, AutoRangeable*/ {
   declare model: Span
   declare visuals: Span.Visuals
 
