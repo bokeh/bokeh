@@ -18,12 +18,13 @@ import numpy as np
 import pytest
 
 # Bokeh imports
-from bokeh.core.properties import Any as AnyProperty, Instance, Int
+from bokeh.core.has_props import Local
+from bokeh.core.properties import Any as AnyProperty, InitOnly, Instance, Int, String
 from bokeh.core.serialization import Buffer, Deserializer
 from bokeh.document import Document
 from bokeh.embed import embed
 from bokeh.events import DocumentReady
-from bokeh.model import Model
+from bokeh.model import DataModel, Model
 from bokeh.models import (
     Column,
     ColumnDataSource,
@@ -324,6 +325,25 @@ def test_reconstruct_doc_restores_browser_reported_readonly_values() -> None:
     assert text.value == "committed"
     assert text.value_input == "typing"
     assert (upload.value, upload.filename, upload.mime_type) == ("YQ==", "a.txt", "text/plain")
+
+def test_reconstruct_doc_preserves_init_only_scalars() -> None:
+    class Settings(DataModel, Local):
+        value = Int()
+        label = InitOnly(String)
+
+    client = Document()
+    client.add_root(Settings(value=2, label="client"))
+    server = Document()
+    settings = Settings(value=1, label="server")
+    server.add_root(settings)
+    changes: list[tuple[int, str]] = []
+    settings.on_change("value", lambda attr, old, new: changes.append((new, settings.label)))
+
+    reconstruct_document(reconstruct_doc(client), server)
+
+    assert settings.value == 2
+    assert settings.label == "server"
+    assert changes == [(2, "server")]
 
 def test_reconstruct_doc_preserves_readonly_model_bindings() -> None:
     document = Document()

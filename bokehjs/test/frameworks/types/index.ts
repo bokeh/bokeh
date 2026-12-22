@@ -8,7 +8,7 @@ import {
   ColumnDataSource, Document, LineEditTool, ModelResolver, MountError, MountSource, Plotting, Range1d, RecordDataSource,
   mount, publish_mount_error, register_models, register_standard_models, server_document, when_mounted,
 } from "@bokeh/bokehjs"
-import type {BokehMount, ClientSession, ServerDocumentOptions, properties as p} from "@bokeh/bokehjs"
+import type {BokehMount, ClientSession, Plot, ServerDocumentOptions, properties as p} from "@bokeh/bokehjs"
 import {SessionMountController} from "@bokeh/framework"
 import type {BokehSessionSource} from "@bokeh/framework"
 import {Bokeh as ReactBokeh, BokehDocument as ReactBokehDocument, BokehRoot as ReactBokehRoot, BokehSession as ReactBokehSession} from "@bokeh/react"
@@ -32,6 +32,9 @@ edit.intersection_renderer = plot.quad({left: [0], right: [1], bottom: [0], top:
 // @ts-expect-error The editable glyphs must still be lines.
 edit.renderers = [points]
 const detail = Plotting.figure({tools: [], x_range: plot.x_range})
+const base_plot: Plot = plot
+// @ts-expect-error The coordinate system stays readonly through the base Plot type.
+base_plot.coordinate_system = detail.coordinate_system
 detail.scatter({field: "x"}, {field: "y"}, {source})
 const roots = [plot, detail]
 const roots_document = new Document({roots})
