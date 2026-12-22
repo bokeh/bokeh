@@ -330,6 +330,7 @@ class ApplicationContext:
         log.debug("Discarding session %r last in use %r milliseconds ago", session.id, session.milliseconds_since_last_unsubscribe)
 
         session_context = self._session_contexts[session.id]
+        document_modules = session.document.modules
         discarded = False
 
         # session.destroy() wants the document lock so it can shut down the document
@@ -344,7 +345,7 @@ class ApplicationContext:
             if self._sessions.get(session.id) is not session:
                 return
             if should_discard(session) and session.expiration_blocked_count == 1:
-                session.destroy()
+                session.destroy(destroy_modules=False)
                 del self._sessions[session.id]
                 del self._session_contexts[session.id]
                 discarded = True
@@ -360,6 +361,8 @@ class ApplicationContext:
                 await self._application.on_session_destroyed(session_context)
             except Exception as e:
                 log.error("Failed to run session destroy hooks %r", e, exc_info=True)
+            finally:
+                document_modules.destroy()
 
         return None
 

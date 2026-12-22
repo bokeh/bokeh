@@ -579,7 +579,7 @@ side of a communications channel while it was being removed on the other end.\
                 r = next(iter(self._roots))
                 self.remove_root(r)
 
-    def destroy(self, session: Any) -> None:
+    def destroy(self, session: Any, *, destroy_modules: bool = True) -> None:
         self.remove_on_change(session)
         del self._roots
         del self._theme
@@ -588,7 +588,8 @@ side of a communications channel while it was being removed on the other end.\
 
         self.callbacks.destroy()
         self.models.destroy()
-        self.modules.destroy()
+        if destroy_modules:
+            self.modules.destroy()
 
         # TODO (bev) ideally this should not be needed, but removing it will probably
         # require converting all Model back-references to Document to be weakrefs

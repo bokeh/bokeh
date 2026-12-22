@@ -24,6 +24,7 @@ from tornado.ioloop import IOLoop
 
 from bokeh.application import Application
 from bokeh.application.handlers import CodeHandler, FunctionHandler
+from bokeh.application.handlers.document_lifecycle import DocumentLifecycleHandler
 from bokeh.application.handlers.lifecycle import LifecycleHandler
 from bokeh.document import without_document_lock
 from bokeh.events import ConnectionLost
@@ -384,9 +385,9 @@ curdoc().template_variables["thread_id"] = get_ident()
         destroy_threads: list[int] = []
         original_destroy = session.destroy
 
-        def destroy() -> None:
+        def destroy(*, destroy_modules: bool = True) -> None:
             destroy_threads.append(threading.get_ident())
-            original_destroy()
+            original_destroy(destroy_modules=destroy_modules)
 
         session.destroy = destroy
         await c._cleanup_sessions(1)
@@ -734,6 +735,40 @@ curdoc().template_variables["thread_id"] = get_ident()
         await _wait_for_event(finished)
 
         assert callback_thread != loop_thread
+
+    async def test_document_on_session_destroyed_callback_keeps_module_globals(
+        self, caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        handler = CodeHandler(filename="app.py", source="""
+import math
+
+module_value = math.floor(42.9)
+
+from bokeh.io import curdoc
+
+def cleanup(session_context):
+    session_context.observed_module_value = module_value
+
+curdoc().on_session_destroyed(cleanup)
+""")
+        app = Application(handler, DocumentLifecycleHandler())
+        c = bsc.ApplicationContext(app, io_loop=asyncio.get_running_loop())
+        session = await c.create_session_if_needed("globals")
+        session_context = c._session_contexts["globals"]
+        modules = session.document.modules
+        session.request_expiration()
+
+        with caplog.at_level(logging.WARNING):
+            await c._cleanup_sessions(1)
+
+        callback_errors = [
+            record.getMessage()
+            for record in caplog.records
+            if "DocumentLifeCycleHandler" in record.getMessage()
+        ]
+        assert callback_errors == []
+        assert getattr(session_context, "observed_module_value", None) == 42
+        assert len(modules) == 0
 
 #-----------------------------------------------------------------------------
 # Dev API

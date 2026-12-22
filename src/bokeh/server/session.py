@@ -237,10 +237,10 @@ class ServerSession:
     def expiration_blocked_count(self) -> int:
         return self._expiration_blocked_count
 
-    def destroy(self) -> None:
+    def destroy(self, *, destroy_modules: bool = True) -> None:
         self._destroyed = True
 
-        self._document.destroy(self)
+        self._document.destroy(self, destroy_modules=destroy_modules)
         del self._document
 
         self._callbacks.remove_all_callbacks()
