@@ -313,6 +313,7 @@ export abstract class GlyphBuilder {
     }
 
     const glyph  = _make_glyph(cls, attrs, glyph_ca)
+    glyph.check_source(source)
     const nglyph = !is_empty(nglyph_ca) ? _make_glyph(cls, attrs, nglyph_ca) : "auto"
     const sglyph = !is_empty(sglyph_ca) ? _make_glyph(cls, attrs, sglyph_ca) : "auto"
     const hglyph = !is_empty(hglyph_ca) ? _make_glyph(cls, attrs, hglyph_ca) : undefined

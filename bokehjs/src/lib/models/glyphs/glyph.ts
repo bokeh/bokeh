@@ -724,6 +724,8 @@ export abstract class Glyph extends Model {
   coordinate_error(mapping: PlotMapping): string | null {
     return require_separable_coordinates(this, mapping)
   }
+
+  check_source(_source: IndexedDataSource): void {}
 }
 
 export type SupportsPathMarking = {

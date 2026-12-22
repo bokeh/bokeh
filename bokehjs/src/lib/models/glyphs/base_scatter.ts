@@ -13,8 +13,7 @@ import type {Context2d} from "core/util/canvas"
 import {minmax2} from "core/util/arrayable"
 import {Selection} from "../selections/selection"
 
-import {MarkerType} from "core/enums"
-import {marker_funcs} from "./defs"
+import {is_MarkerType, marker_funcs} from "./defs"
 import type {RenderOne, VectorVisuals} from "./defs"
 import * as k from "core/kinds"
 import * as u from "core/uniforms"
@@ -29,10 +28,6 @@ const {abs, min, max} = Math
 type AbstractConstructor<T = object> = abstract new (...args: ConstructorParameters<Constructor>) => T
 type ViewMixin<Base extends AbstractConstructor, Surface> =
   (abstract new (...args: ConstructorParameters<Base>) => Surface & InstanceType<Base>) & Omit<Base, "prototype">
-
-function is_MarkerType(type: string | null): type is MarkerType {
-  return MarkerType.valid(type)
-}
 
 /** A named surface preserves protected hooks in emitted declarations. */
 declare abstract class BaseScatterViewSurface extends PositionedGlyphView {

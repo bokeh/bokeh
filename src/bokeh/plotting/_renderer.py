@@ -94,6 +94,7 @@ def create_renderer(glyphclass: type[Glyph], plot: Plot, *, implicit_source: Ind
 
     renderer_kws = _pop_renderer_args(kwargs, implicit_source=implicit_source)
     source = renderer_kws['data_source']
+    glyphclass.check_source(source)
 
     # handle the main glyph, need to process literals
     glyph_visuals = pop_visuals(glyphclass, kwargs)
