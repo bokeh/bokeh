@@ -454,6 +454,13 @@ describe("Plot module", () => {
 })
 
 describe("XYPlot coordinate mapping", () => {
+  function expect_fixed_mapping(plot: XYPlot): void {
+    expect(() => {
+      // @ts-expect-error The coordinate system is set during construction.
+      plot.coordinate_system = CartesianMapping.create()
+    }).to.throw(Error, /initialization/)
+  }
+
   it("requires a fresh, range-free mapping and freezes it at construction", () => {
     const mapping = CartesianMapping.create()
     const p = XYPlot.create({coordinate_system: mapping})
@@ -462,7 +469,7 @@ describe("XYPlot coordinate mapping", () => {
     expect(q.coordinate_system).to.not.be.identical(XYPlot.create().coordinate_system)
     expect("x_range" in Plot.prototype._props).to.be.false
     expect("x_source" in mapping.properties).to.be.false
-    expect(() => p.coordinate_system = CartesianMapping.create()).to.throw(Error, /initialization/)
+    expect_fixed_mapping(p)
     p.setv({coordinate_system: mapping})
     expect(p.coordinate_system).to.be.identical(mapping)
     expect(() => p.setv({coordinate_system: null} as any)).to.throw(Error, /initialization/)
@@ -736,6 +743,6 @@ describe("XYPlot coordinate mapping", () => {
     expect(cp.coordinate_system).to.be.instanceof(CartesianMapping)
     expect(cp.coordinate_system).to.not.be.identical(cq.coordinate_system)
     expect(cp.x_range).to.be.identical(cq.x_range)
-    expect(() => cp.coordinate_system = CartesianMapping.create()).to.throw(Error, /initialization/)
+    expect_fixed_mapping(cp)
   })
 })

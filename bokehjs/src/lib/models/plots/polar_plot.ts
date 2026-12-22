@@ -9,7 +9,7 @@ import type * as p from "core/properties"
 export namespace PolarPlot {
   export type Attrs = p.AttrsOf<Props>
   export type Props = Omit<Plot.Props, "coordinate_system"> & {
-    coordinate_system: p.InitOnly<PolarMapping>
+    readonly coordinate_system: p.InitOnly<PolarMapping>
     radial_range: p.Property<Range1d>
     angular_range: p.Property<Range1d | FactorRange>
   }
@@ -20,7 +20,7 @@ export interface PolarPlot extends PolarPlot.Attrs {}
 export class PolarPlot extends Plot {
   declare properties: PolarPlot.Props
   declare __view_type__: PolarPlotView
-  declare coordinate_system: PolarMapping
+  declare readonly coordinate_system: PolarMapping
 
   override coordinates_error(coordinates: CoordinateMapping | null): string | null {
     return coordinates != null ? "Subplots and renderer-level coordinate systems require a Cartesian parent plot" : null
