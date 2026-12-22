@@ -1068,7 +1068,10 @@ const assert_message = {
  * All reads of `ref.length` in the loop's test are considered, regardless of
  * the shape of the test (e.g. `i + 1 < xs.length`, `i < xs.length - 1` or
  * `i < xs.length && !done`), where `ref` is a side effect free reference
- * (e.g. `xs` or `this.xs`), unless the test checks `ref` for null. Loops
+ * (e.g. `xs` or `this.xs`). Reads that the test may skip (e.g. the right
+ * side of `&&`) are ignored if the test refers to `ref` or any part of it
+ * elsewhere, e.g. `obj != null && i < obj.xs.length` or
+ * `j < m && i < xss[j].length`, because the guard may be needed. Loops
  * that (visibly) change the collection or the reference are skipped, e.g.
  * loops that call `xs.push()` or assign to `xs`. Changes by other means
  * (e.g. indirectly through a method call) aren't detected, as such code
@@ -1103,12 +1106,10 @@ const loop_length = {
           break
         }
       }
-      // Variables used as indices, e.g. `i` in `xs[i].length`.
-      walk(ref, (node, parent) => {
-        if (node.type == "Identifier" && !(parent.type == "MemberExpression" && parent.property == node && !parent.computed)) {
-          prefixes.add(node.name)
-        }
-      })
+      // References used as indices, e.g. `i` in `xs[i].length` or `state.row` in `xs[state.row].length`.
+      for (const part of parts(ref)) {
+        prefixes.add(part)
+      }
       let changed = false
       walk(loop, (node) => {
         if (changed) {
@@ -1131,26 +1132,60 @@ const loop_length = {
       return changed
     }
 
-    const is_null = (expr) => {
-      expr = unparen(expr)
-      return (expr.type == "Literal" && expr.raw == "null") || (expr.type == "Identifier" && expr.name == "undefined")
+    const is_property_name = (node, parent) => {
+      return parent?.type == "MemberExpression" && parent.property == node && !parent.computed
+    }
+
+    // Texts of all references that `ref` consists of, e.g. `xs[state.row]`, `xs`,
+    // `state.row` and `state` in `xs[state.row]`, excluding `this`.
+    const parts = (ref) => {
+      const result = new Set([text(ref)])
+      walk(ref, (node, parent) => {
+        if ((node.type == "Identifier" && !is_property_name(node, parent)) || node.type == "MemberExpression") {
+          result.add(text(node))
+        }
+      })
+      return result
+    }
+
+    // May `node` not be evaluated when `test` is evaluated, e.g. the right side of `&&`?
+    const is_conditional = (node, test) => {
+      for (let child = node, parent = node.parent; child != test && parent != null; child = parent, parent = parent.parent) {
+        if ((parent.type == "LogicalExpression" && parent.right == child) ||
+            (parent.type == "ConditionalExpression" && parent.test != child)) {
+          return true
+        }
+      }
+      return false
+    }
+
+    const contains = (outer, inner) => outer.range[0] <= inner.range[0] && inner.range[1] <= outer.range[1]
+
+    // Does `test` refer to `ref` or any part of it, outside of `reads`?
+    const is_guarded = (test, ref, reads) => {
+      const names = parts(ref)
+      let guarded = false
+      const visit = (node, parent) => {
+        if (guarded || !((node.type == "Identifier" && !is_property_name(node, parent)) || node.type == "MemberExpression")) {
+          return
+        }
+        if (names.has(text(node)) && !reads.some((read) => contains(read, node))) {
+          guarded = true
+        }
+      }
+      visit(test, test.parent)
+      walk(test, visit)
+      return guarded
     }
 
     // Reads of `ref.length` in the loop's test, grouped by `ref`.
     const length_reads = (test) => {
       const reads = new Map()
-      const nullable = new Set()
       const visit = (node) => {
         if (node.type == "MemberExpression") {
           if (!node.computed && !node.optional && node.property.name == "length" && is_reference(node.object) && !is_written(node)) {
             const key = text(node.object)
             reads.set(key, [...(reads.get(key) ?? []), node])
-          }
-        } else if (node.type == "BinaryExpression" && ["==", "!=", "===", "!=="].includes(node.operator)) {
-          if (is_null(node.right)) {
-            nullable.add(text(node.left))
-          } else if (is_null(node.left)) {
-            nullable.add(text(node.right))
           }
         }
       }
@@ -1158,7 +1193,10 @@ const loop_length = {
       if (!is_function(test)) {
         walk(test, visit, is_function)
       }
-      return [...reads].filter(([key]) => !nullable.has(key)).map(([, nodes]) => nodes)
+      // Hoisting a read that may be skipped is safe only if nothing in the test guards it.
+      return [...reads.values()].filter((nodes) => {
+        return !nodes.some((node) => is_conditional(node, test)) || !is_guarded(test, nodes[0].object, nodes)
+      })
     }
 
     const enclosing_function = (node) => {
@@ -1621,8 +1659,10 @@ const typeof_undefined = {
  * or `dx < tol && dy > tol`.
  *
  * Comparisons aren't reordered if the second one indexes into a collection,
- * because the first one may guard it (e.g. `i < n && xs[i] < i`). The fix
- * is available if it can't change the order of side effects.
+ * because the first one may guard it (e.g. `i < n && xs[i] < i` or
+ * `i < xs.length && xs[0].start < i`). The fix is available if it can't
+ * change the order of side effects, i.e. comparisons are only swapped or
+ * reordered if they have no side effects.
  */
 const inequality_order = {
   meta: {
@@ -1656,7 +1696,7 @@ const inequality_order = {
       "YieldExpression", "TaggedTemplateExpression", "ImportExpression",
     ])
     const is_pure = (expr) => !some(expr, (node) => impure.has(node.type))
-    const is_indexing = (expr) => some(expr, (node) => node.type == "MemberExpression" && node.computed && !is_constant(node.property))
+    const is_indexing = (expr) => some(expr, (node) => node.type == "MemberExpression" && node.computed)
 
     // Normalizes a comparison to `lo < hi` or `lo <= hi`.
     const comparison = (expr) => {
@@ -1677,7 +1717,7 @@ const inequality_order = {
       return {
         node, lo, hi, flipped, ordered,
         right,
-        movable: !flipped || ((is_pure(left) || is_pure(right)) && !/\/[/*]/.test(between)),
+        movable: !flipped || (is_pure(node) && !/\/[/*]/.test(between)),
       }
     }
 
