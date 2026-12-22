@@ -324,12 +324,12 @@ export class FactorRange extends Range {
   declare properties: FactorRange.Props
 
   static {
-    this.define<FactorRange.Props>(({Float}) => ({
+    this.define<FactorRange.Props>(({Float, Num}) => ({
       factors:             [ FactorSeq, [] ],
-      factor_padding:      [ Float, 0 ],
-      subgroup_padding:    [ Float, 0.8 ],
-      group_padding:       [ Float, 1.4 ],
-      range_padding:       [ Float, 0 ],
+      factor_padding:      [ Num, 0 ],
+      subgroup_padding:    [ Num, 0.8 ],
+      group_padding:       [ Num, 1.4 ],
+      range_padding:       [ Num, 0 ],
       range_padding_units: [ PaddingUnits, "percent" ],
       start:               [ Float, 0, {readonly: true} ],
       end:                 [ Float, 0, {readonly: true} ],

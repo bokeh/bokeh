@@ -23,9 +23,9 @@ export class MapOptions extends Model {
   declare properties: MapOptions.Props
 
   static {
-    this.define<MapOptions.Props>(({Float, Int}) => ({
-      lat:  [ Float ],
-      lng:  [ Float ],
+    this.define<MapOptions.Props>(({Int, Num}) => ({
+      lat:  [ Num ],
+      lng:  [ Num ],
       zoom: [ Int, 12 ],
     }))
   }

@@ -1,6 +1,7 @@
 import {expect} from "#framework/assertions"
 import {display, fig} from "#framework/layouts"
 import {Geometry} from "@bokehjs/models/glyphs/geometry"
+import {IndexFilter} from "@bokehjs/models/filters/index_filter"
 import {ColumnDataSource} from "@bokehjs/models/sources/column_data_source"
 import {Scatter, ScatterView} from "@bokehjs/models/glyphs/scatter"
 import {PatchesView} from "@bokehjs/models/glyphs/patches"
@@ -16,6 +17,71 @@ import {glyph_pixels, render_geometry} from "./_geometry"
 const {PI} = Math
 
 describe("Geometry markers", () => {
+  it("passes the owning Geometry and original feature index to custom markers", async () => {
+    const seen: number[][] = []
+    const model = Geometry.create({
+      geometry: {field: "geometry"}, marker: "@point", fill_color: {field: "color"}, size: 20,
+      defs: {
+        "@point": (obj, {ctx, i, r, visuals, feature_index}) => {
+          expect(obj).to.be.identical(model)
+          seen.push([i, feature_index])
+          ctx.rect(-r, -r, 2*r, 2*r)
+          visuals.fill.apply(ctx, i)
+        },
+      },
+    })
+    const source = ColumnDataSource.create({
+      data: {
+        geometry: [
+          {type: "LineString", coordinates: [[0, 0], [1, 0]]},
+          {type: "MultiPoint", coordinates: [[1, 1], [2, 1]]},
+          {type: "Point", coordinates: [3, 1]},
+        ],
+        color: ["black", "red", "blue"],
+      },
+    })
+    const plot = fig([300, 200], {x_range: [0, 4], y_range: [-1, 2]})
+    const renderer = plot.add_glyph(model, source)
+    const {view} = await display(plot)
+    const glyph = view.owner.get_one(renderer).glyph
+    const ctx = new CanvasLayer("canvas").ctx
+    seen.length = 0
+    glyph.paint(ctx, Int32Array.of(0, 1, 2))
+    expect(seen).to.be.equal([[0, 1], [1, 1], [2, 2]])
+    expect_pixel(view, [2, 1], [255, 0, 0, 255])
+    expect_pixel(view, [3, 1], [0, 0, 255, 255])
+
+    renderer.view.filter = IndexFilter.create({indices: [2]})
+    await view.ready
+    seen.length = 0
+    glyph.paint(ctx, Int32Array.of(0))
+    expect(seen).to.be.equal([[0, 2]])
+
+    seen.length = 0
+    glyph.draw_legend_for_index(ctx, {x0: 0, y0: 0, x1: 20, y1: 20}, 0)
+    expect(seen).to.be.equal([[0, 2]])
+  })
+
+  it("preserves the Scatter callback object and drawing index for ordinary markers", async () => {
+    const seen: number[] = []
+    const scatter = Scatter.create({
+      x: {field: "x"}, y: {field: "y"}, marker: "@point",
+      defs: {
+        "@point": (obj, data) => {
+          expect(obj).to.be.identical(scatter)
+          expect("feature_index" in data).to.be.false
+          seen.push(data.i)
+        },
+      },
+    })
+    const plot = fig([200, 200], {x_range: [0, 3], y_range: [0, 3]})
+    const renderer = plot.add_glyph(scatter, ColumnDataSource.create({data: {x: [1, 2], y: [1, 2]}}))
+    const {view} = await display(plot)
+    seen.length = 0
+    view.owner.get_one(renderer).glyph.paint(new CanvasLayer("canvas").ctx, Int32Array.of(1))
+    expect(seen).to.be.equal([1])
+  })
+
   for (const output_backend of ["canvas", "webgl", "svg"] as const) {
     for (const units of ["rad", "deg"] as const) {
       for (const mode of ["scalar", "field"] as const) {
@@ -164,7 +230,10 @@ describe("Geometry markers", () => {
       "@module": CustomJS.create({
         code: `
         await new Promise((resolve) => setTimeout(resolve, 50))
-        export default (_args, _obj, {r}) => {
+        export default (_args, obj, {r, feature_index}) => {
+          if (obj.type != "Geometry" || feature_index != 1) {
+            throw new Error("expected the second Geometry feature")
+          }
           const path = new Path2D()
           path.rect(-r, -r, 2*r, 2*r)
           return path

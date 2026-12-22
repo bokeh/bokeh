@@ -10,7 +10,7 @@ from typing import Unpack
 
 from ...core.enums import RenderLevelType as RenderLevel
 from ...model.model import Model, _ModelInit
-from ..coordinates import CoordinateMapping
+from ..coordinates import CoordinateMapping, PlotMapping
 from ..dom import DOMNode
 from ..ui.menus import Menu
 from ..ui.ui_element import StyledElement, UIElement, _StyledElementInit
@@ -63,6 +63,8 @@ class _DataRendererInit(_RendererInit, total=False):
 class DataRenderer(Renderer):
     @abstractmethod
     def __init__(self, **kwargs: Unpack[_DataRendererInit]) -> None: ...
+
+    def coordinate_error(self, mapping: PlotMapping) -> str | None: ...
 
 class _GuideRendererInit(_RendererInit, total=False):
     ...

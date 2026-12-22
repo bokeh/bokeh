@@ -1,0 +1,50 @@
+# Copyright (c) Anaconda, Inc., and Bokeh Contributors.
+# All rights reserved. The full license is in the file LICENSE.txt.
+
+from typing import assert_type
+
+from bokeh.core.collections import Many
+from bokeh.core.enums import CardinalDirectionType
+from bokeh.models import (
+    AngularAxis, CartesianMapping, CoordinateMapping, PlotMapping, PolarAxis,
+    PolarGrid, PolarMapping, PolarPlot, PolarScatter,
+    RadialAxis, Scatter, Ticker,
+)
+from bokeh.models.renderers import GlyphRenderer, GraphRenderer
+
+mapping = PolarMapping(zero_angle=22.5)
+assert_type(mapping.zero_angle, CardinalDirectionType | float)
+assert_type(mapping.is_separable, bool)
+assert_type(CartesianMapping().is_separable, bool)
+assert_type(CoordinateMapping().get_mapping(mapping), PlotMapping)
+assert_type(PolarScatter().coordinate_error(mapping), str | None)
+assert_type(Scatter().coordinate_error(mapping), str | None)
+assert_type(GraphRenderer().coordinate_error(mapping), str | None)
+assert_type(GlyphRenderer(glyph=PolarScatter()).coordinate_error(mapping), str | None)
+mapping.zero_angle = "north"
+mapping.zero_angle = -30
+
+plot = PolarPlot()
+assert_type(plot.axis, PolarAxis)
+assert_type(plot.axes, Many[PolarAxis])
+assert_type(plot.grid, PolarGrid)
+assert_type(plot.grids, Many[PolarGrid])
+assert_type(plot.radial_axis, RadialAxis)
+assert_type(plot.angular_axis, AngularAxis)
+assert_type(plot.radial_axes, Many[RadialAxis])
+assert_type(plot.angular_axes, Many[AngularAxis])
+assert_type(plot.radial_grid, PolarGrid)
+assert_type(plot.angular_grid, PolarGrid)
+assert_type(plot.radial_grids, Many[PolarGrid])
+assert_type(plot.angular_grids, Many[PolarGrid])
+plot.radial_grid.grid_line_color = "navy"
+plot.angular_grids.grid_line_alpha = 0.3
+
+axis = AngularAxis(major_label_overrides={0: "N", 90: "E"})
+axis.major_label_overrides = {180: "S"}
+for polar_axis in (
+    RadialAxis(ticker=[0, 5, 10]),
+    AngularAxis(ticker=[0, 45, 90]),
+):
+    assert_type(polar_axis.ticker, Ticker)
+    polar_axis.ticker = (0, 90, 180)

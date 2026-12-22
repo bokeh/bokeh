@@ -41,6 +41,13 @@ from ..util.token import (
     get_session_id,
     get_token_payload,
 )
+from ._defaults import (
+    DEFAULT_CHECK_UNUSED_MS,
+    DEFAULT_SESSION_TOKEN_EXPIRATION,
+    DEFAULT_STATS_LOG_FREQ_MS,
+    DEFAULT_UNUSED_LIFETIME_MS,
+)
+from ._static import append_version
 from .connection import ServerConnection
 from .contexts import ApplicationContext
 
@@ -53,12 +60,6 @@ if TYPE_CHECKING:
     from .transport import WebSocketTransport
 
 log = logging.getLogger(__name__)
-
-DEFAULT_CHECK_UNUSED_MS = 17_000
-DEFAULT_STATS_LOG_FREQ_MS = 15_000
-DEFAULT_UNUSED_LIFETIME_MS = 15_000
-DEFAULT_SESSION_TOKEN_EXPIRATION = 300
-DEFAULT_WEBSOCKET_MAX_MESSAGE_SIZE_BYTES = 20*1024*1024
 
 __all__ = (
     "BokehServerCore",
@@ -458,7 +459,9 @@ class BokehServerCore(SessionConfig):
             if absolute_url is None or absolute_url is False:
                 absolute_url = "/"
             resource_path = root_path.rstrip("/") + self._prefix
-            return Resources.build(resources, root_url=urljoin(absolute_url, resource_path))
+            return Resources.build(
+                resources, root_url=urljoin(absolute_url, resource_path), path_versioner=append_version,
+            )
         return resources
 
     async def create_session(self, context: ApplicationContext, request: RequestLike) -> ServerSession:

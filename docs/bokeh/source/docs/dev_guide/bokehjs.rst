@@ -338,6 +338,7 @@ Kind                       JavaScript/TypeScript type             Bokeh property
 ``Bool``                   ``boolean``                            ``Bool``
 ``Int``                    ``number`` (an integer)                ``Int``
 ``Float``                  ``number``                             ``Float``
+``Num``                    finite ``number``                      ``Num``
 ``Str``                    ``string``                             ``String``
 ``Null``                   ``null``                               ``Null``
 ``Unknown``                ``unknown``                            ``Any``
@@ -362,6 +363,9 @@ Kind                       JavaScript/TypeScript type             Bokeh property
 ``Ref(SomeModel)``         ``SomeModel``                          ``Instance(SomeModel)``
 ``Func()``                 function                               N/A (BokehJS only)
 =========================  =====================================  =========================
+
+``Float`` accepts ``NaN`` and infinities. Use ``Num`` in Python and BokehJS
+for finite real values.
 
 Kinds compose like their Python counterparts. For example, ``Either(Instance(Range), Auto)``
 in Python corresponds to ``Or(Ref(Range), Auto)`` in BokehJS, and the TypeScript type
@@ -453,6 +457,15 @@ Views extend the respective ``BaseView`` base class.
 
       ...
     }
+
+Glyph point hit testing
+~~~~~~~~~~~~~~~~~~~~~~~
+
+Glyph ``hit_dilation`` adds a screen-pixel radius around point hits. Stroked
+paths share a screen-space threshold helper in ``models/glyphs/utils.ts``.
+Keep region hit tests independent of dilation. If a point hit test uses a
+spatial index, expand its candidate query by at least the final threshold
+before testing individual paths.
 
 .. _contributor_guide_bokehjs_views_ready:
 

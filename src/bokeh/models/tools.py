@@ -87,13 +87,17 @@ from ..core.property.primitive import (
     Float,
     Int,
     Null,
+    Num,
     String,
 )
 from ..core.property.required import Required
 from ..core.property.struct import Optional, Struct
 from ..core.property_aliases import IconLike
 from ..core.validation import error
-from ..core.validation.errors import INCOMPATIBLE_EDIT_SOURCE, NO_RANGE_TOOL_RANGES
+from ..core.validation.errors import (
+    INCOMPATIBLE_EDIT_SOURCE,
+    NO_RANGE_TOOL_RANGES,
+)
 from ..model import Model
 from .annotations import BoxAnnotation, PolyAnnotation, Span
 from .callbacks import Callback, CustomJS
@@ -112,7 +116,7 @@ from .glyphs import (
 from .misc.group_by import GroupBy, GroupByModels, GroupByName
 from .nodes import Node
 from .ranges import Range
-from .renderers import DataRenderer, GlyphRenderer
+from .renderers import CrosshairAxisLabel, DataRenderer, GlyphRenderer
 from .sources import ColumnarDataSource
 from .ui import Menu, UIElement
 
@@ -703,7 +707,7 @@ class WheelZoomTool(Scroll):
         interacted with. All cross axes will be unaffected.
     """)
 
-    speed = Float(default=1/600, help="""
+    speed = Num(default=1/600, help="""
     Speed at which the wheel zooms. Default is 1/600. Optimal range is between
     0.001 and 0.09. High values will be clipped. Speed may very between browsers.
     """)
@@ -990,9 +994,24 @@ class CrosshairTool(InspectTool):
     An alpha value to use to stroke paths with.
     """)
 
-    line_width = Float(default=1, help="""
+    line_width = Num(default=1, help="""
     Stroke width in units of pixels.
     """)
+
+    axis_labels = List(Instance(CrosshairAxisLabel), help="Axis readouts attached to this crosshair tool.")
+    show_axis_labels = Bool(True, help="Whether this crosshair tool shows its axis readouts.")
+
+    def add_axis_labels(self, *, axis: Any = None, side: Any = None,
+                        template: str = "$value", **kwargs: Any) -> CrosshairAxisLabel:
+        """Add a transient axis readout for the current cursor coordinate."""
+        if "at" in kwargs or "rows" in kwargs or "color" in kwargs:
+            raise ValueError("crosshair axis labels do not accept at, rows, or color")
+        kwargs.setdefault("background_fill_color", "#263746")
+        kwargs.setdefault("text_color", "white")
+        kwargs.setdefault("padding", 4)
+        label = CrosshairAxisLabel(axis=axis, side=side, template=template, **kwargs)
+        self.axis_labels.append(label)
+        return label
 
 DEFAULT_BOX_ZOOM_OVERLAY = InstanceDefault(BoxAnnotation,
     syncable=False,

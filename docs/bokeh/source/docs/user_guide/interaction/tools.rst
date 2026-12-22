@@ -407,6 +407,33 @@ from properties on the |Selection| object for a glyph data source. For example:
 
 will hold the selected indices in the common case of a "scatter" type glyph.
 
+Set a glyph's ``hit_dilation`` to expand point hits by that many screen pixels
+without drawing a wider glyph. The default is ``3`` for supported stroked
+paths such as ``Arc``, ``Line``, ``MultiLine``, ``Segment``, ``Bezier``, ``Step``,
+``HSpan``, and ``VSpan``. The default is ``0`` for markers and circles. For
+stroked paths, a pointer hits within ``line_width/2 + hit_dilation`` pixels
+of the path centerline. For circles, the hit radius is the screen radius plus
+``hit_dilation``. Marker hit squares expand by ``hit_dilation`` on each side.
+Setting ``hit_dilation=0`` uses the stroke's half-width alone. Path markings
+expand with their path's point hits. ``Geometry`` does not expose a
+``hit_dilation`` property for its mixed feature types.
+
+For example:
+
+.. code-block:: python
+
+    from bokeh.plotting import figure, show
+
+    plot = figure(tools="hover,tap")
+    plot.scatter(x=[0, 1], y=[0, 1], marker="circle", size=8)
+    plot.segment(x0=[0], y0=[0], x1=[1], y1=[1],
+                 line_width=1, hit_dilation=6)
+    show(plot)
+
+In this example, segment hits extend 6 pixels beyond the stroke while circle
+marker hits stay at their usual size. Dilation does not change rendering or
+region selection.
+
 .. note::
     To make a multiple selection, press the SHIFT key. To clear the selection,
     press the ESC key.

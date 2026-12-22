@@ -10,6 +10,12 @@
 *, ::before, ::after {
   // box-sizing is not inherited by default, so force it to get consistent results
   box-sizing: inherit;
+}
+
+:where(:not([font-family])) {
+  // Force inheritance to override UA fonts on form controls (e.g. button, input, select)
+  // rather than using *, so SVG [font-family] presentation attributes are not overridden
+  // and selector specificity stays at 0.
   font-family: inherit;
 }
 

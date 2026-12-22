@@ -18,7 +18,7 @@ import asyncio
 import pytest
 
 # Module under test
-from bokeh.util.tornado import _wait_for_task
+from bokeh.util.asyncio import _wait_for_task
 
 #-----------------------------------------------------------------------------
 # Setup

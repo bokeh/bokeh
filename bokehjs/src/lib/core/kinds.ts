@@ -124,6 +124,12 @@ export namespace Kinds {
     }
   }
 
+  export class Num extends Float {
+    override valid(value: unknown): value is number {
+      return super.valid(value) && Number.isFinite(Number(value))
+    }
+  }
+
   export class Int extends Float {
     override valid(value: unknown): value is number {
       return super.valid(value) && tp.isInteger(value)
@@ -682,6 +688,7 @@ export const Any = new Kinds.Any()
 export const Unknown = new Kinds.Unknown()
 export const Bool = new Kinds.Bool()
 export const Float = new Kinds.Float()
+export const Num = new Kinds.Num()
 export const Int = new Kinds.Int()
 export const Bytes = new Kinds.Bytes()
 export const Str = new Kinds.Str()

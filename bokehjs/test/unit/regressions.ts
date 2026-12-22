@@ -913,7 +913,7 @@ describe("Bug", () => {
             visible: true,
             context_menu: null,
           },
-          color_scheme: "auto",
+          color_scheme: "system",
         },
         roots: [{
           $type: "ModelWithUnsetReadonly",
@@ -2163,6 +2163,50 @@ ${view.host_selector} {
     })
   })
 
+  describe("in issue #14545", () => {
+    it("clears a removed RangeTool's overlay and keeps the toolbar in its panel", async () => {
+      const pan = PanTool.create()
+      const p = fig([400, 200], {
+        x_range: [0, 10],
+        y_range: [0, 2],
+        toolbar_location: "right",
+        tools: [pan],
+      })
+      p.line([0, 10], [0, 2])
+      const {view: row_view} = await display(row([p]))
+      const view = row_view.owner.get_one(p)
+      const toolbar = view.toolbar_panel
+      expect_not_null(toolbar)
+
+      function overlay_alpha(): number {
+        const {ctx, pixel_ratio} = view.canvas_view.overlays
+        const {hcenter, vcenter} = view.frame.bbox
+        const {data} = ctx.getImageData(floor(hcenter*pixel_ratio), floor(vcenter*pixel_ratio), 1, 1)
+        return data[3]
+      }
+
+      expect(view.right_panel.shadow_el.contains(toolbar.el)).to.be.true
+      expect(overlay_alpha()).to.be.equal(0)
+
+      for (let i = 0; i < 2; i++) {
+        const x_range = Range1d.create({start: 2, end: 8})
+        const range = RangeTool.create({x_range, visible: false})
+        p.add_tools(range)
+        await view.ready
+        await row_view.ready
+        expect(overlay_alpha()).to.be.above(0)
+        expect(view.right_panel.shadow_el.contains(toolbar.el)).to.be.true
+
+        p.remove_tools(range)
+        await view.ready
+        await row_view.ready
+        expect(overlay_alpha()).to.be.equal(0)
+        expect(view.right_panel.shadow_el.contains(toolbar.el)).to.be.true
+        expect(p.toolbar.tools).to.be.equal([pan])
+      }
+    })
+  })
+
   describe("in issue #14593", () => {
     it("doesn't allow a plot's context menu to work after a toolbar property changed", async () => {
       const pan = PanTool.create()
@@ -2873,6 +2917,52 @@ ${view.host_selector} {
       await view.ready
       expect(gv1.bottom).to.be.equal(new Float64Array([0, 10, 30, 60, 65, 70]))
       expect(gv1.top).to.be.equal(new Float64Array([10, 30, 60, 65, 70, 100]))
+    })
+  })
+
+  describe("in issue #15990", () => {
+    it("does allow WebGL to paint Rect glyphs with zero width or zero height", async () => {
+      const p = fig([200, 200], {
+        output_backend: "webgl", x_range: [0, 10], y_range: [0, 10],
+        x_axis_type: null, y_axis_type: null, min_border: 0, outline_line_color: null,
+      })
+      p.rect({
+        x: [2, 5, 8], y: [5, 5, 5], width: [2, 0, 2], height: [4, 4, 0],
+        fill_color: "red", line_color: "black", line_width: 4,
+      })
+      const {view} = await display(p)
+
+      expect_pixel(view, [2, 5], [255, 0, 0, 255])
+      expect_pixel(view, [5, 5], [255, 255, 255, 255])
+      expect_pixel(view, [8, 5], [255, 255, 255, 255])
+    })
+  })
+
+  describe("in issue #10023", () => {
+    it("doesn't truncate typed array columns longer than rollover when streaming", () => {
+      const source = ColumnDataSource.create({
+        data: {
+          x: new Float64Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]),
+          y: new Int32Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]),
+        },
+      })
+
+      source.stream({x: [100, 200], y: [100, 200]}, 5)
+
+      expect(source.get("x")).to.be.equal(new Float64Array([8, 9, 10, 100, 200]))
+      expect(source.get("y")).to.be.equal(new Int32Array([8, 9, 10, 100, 200]))
+    })
+
+    it("doesn't truncate typed array columns when streaming more values than rollover", () => {
+      const source = ColumnDataSource.create({
+        data: {
+          x: new Float64Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]),
+        },
+      })
+
+      source.stream({x: [100, 200, 300, 400, 500, 600]}, 5)
+
+      expect(source.get("x")).to.be.equal(new Float64Array([200, 300, 400, 500, 600]))
     })
   })
 

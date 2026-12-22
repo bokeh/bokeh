@@ -26,6 +26,16 @@ export type Context2d = {
   rect_bbox(bbox: BBox): void
 } & CanvasRenderingContext2D
 
+/** Paint text fill before its outline, using one element for SVG. */
+export function fill_and_stroke_text(ctx: Context2d, text: string, x: number, y: number): void {
+  if (ctx instanceof SVGRenderingContext2D) {
+    ctx.fillAndStrokeText(text, x, y)
+  } else {
+    ctx.fillText(text, x, y)
+    ctx.strokeText(text, x, y)
+  }
+}
+
 /** Append the four corners of a rectangle to the current path. */
 export function trace_rect(ctx: Context2d, {p0, p1, p2, p3}: Rect): void {
   ctx.moveTo(p0.x, p0.y)

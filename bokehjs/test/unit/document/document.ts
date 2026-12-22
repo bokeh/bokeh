@@ -249,6 +249,34 @@ describe("Document", () => {
     expect(d.all_models.size).to.be.equal(2)
   })
 
+  it("tracks shared models nested in column data across replacements", () => {
+    const source = ColumnDataSource.create({data: {values: [[1, 2, 3]]}})
+    const model = AnotherModel.create()
+    const doc = new Document({roots: [source]})
+    let restored: Document | undefined
+    try {
+      source.data = {values: [[1, model, model]]}
+      expect(model.document).to.be.identical(doc)
+      expect(doc.get_model_by_id(model.id)).to.be.identical(model)
+
+      restored = Document.from_json(doc.to_static_json())
+      const [copy] = restored.roots()
+      expect_instanceof(copy, ColumnDataSource)
+      const [row] = copy.get_array<unknown[]>("values")
+      expect_instanceof(row[1], AnotherModel)
+      expect(row[2]).to.be.identical(row[1])
+
+      doc.freeze_all_models(() => {
+        source.data = {values: [[1, 2, 3]]}
+      })
+      expect(model.document).to.be.null
+      expect(doc.get_model_by_id(model.id)).to.be.null
+    } finally {
+      restored?.destroy()
+      doc.destroy()
+    }
+  })
+
   it("prunes all_models within recompute_timeout when updated continuously", () => {
     const clock = sinon.useFakeTimers({toFake: ["setTimeout", "clearTimeout"]})
     try {

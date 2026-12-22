@@ -24,7 +24,7 @@ from tornado.ioloop import IOLoop
 from bokeh.util.serialization import make_id
 
 # Module under test
-from bokeh.util.tornado import _CallbackGroup # isort:skip
+from bokeh.util.asyncio import _CallbackGroup # isort:skip
 
 #-----------------------------------------------------------------------------
 # Setup

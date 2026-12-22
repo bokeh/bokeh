@@ -65,6 +65,20 @@ from _util_models import (
 # General API
 #-----------------------------------------------------------------------------
 
+def test_stroked_glyph_hit_dilation() -> None:
+    for glyph_type in (m.Arc, m.Line, m.MultiLine, m.Segment, m.Bezier, m.Step, m.HSpan, m.VSpan):
+        glyph = glyph_type()
+        assert glyph.hit_dilation == 3
+        glyph.hit_dilation = 6
+        assert glyph.hit_dilation == 6
+
+    for glyph_type in (m.Circle, m.Scatter):
+        glyph = glyph_type()
+        assert glyph.hit_dilation == 0
+        glyph.hit_dilation = 2
+        assert glyph.hit_dilation == 2
+
+
 def test_AnnularWedge() -> None:
     glyph = m.AnnularWedge()
     assert glyph.x == field("x")
@@ -130,7 +144,7 @@ def test_Arc() -> None:
         "end_angle",
         "end_angle_units",
         "direction",
-    ], LINE, ["path_markings"])
+    ], LINE, ["path_markings", "hit_dilation"])
 
 
 def test_Bezier() -> None:
@@ -153,7 +167,7 @@ def test_Bezier() -> None:
         "cy0",
         "cx1",
         "cy1",
-    ], LINE, ["path_markings"])
+    ], LINE, ["path_markings", "hit_dilation"])
 
 
 def test_Block() -> None:
@@ -355,7 +369,7 @@ def test_Line() -> None:
     check_properties_existence(glyph, [
         "x",
         "y",
-    ], LINE, ["path_markings"])
+    ], LINE, ["path_markings", "hit_dilation"])
 
 
 def test_MultiLine() -> None:
@@ -366,18 +380,20 @@ def test_MultiLine() -> None:
     check_properties_existence(glyph, [
         "xs",
         "ys",
-    ], LINE, ["path_markings"])
+    ], LINE, ["path_markings", "hit_dilation"])
 
 
 def test_Geometry() -> None:
     glyph = m.Geometry()
     assert glyph.geometry.value is None
+    assert glyph.path_markings == []
+    assert {"xs", "ys"}.isdisjoint(glyph.properties())
     check_line_properties(glyph)
     check_fill_properties(glyph)
     check_hatch_properties(glyph)
     check_properties_existence(glyph, [
         "geometry", "geometry_types", "size", "angle", "angle_units", "marker", "defs",
-    ], FILL, HATCH, LINE)
+    ], FILL, HATCH, LINE, ["path_markings"])
 
 
 def test_MultiPolygons() -> None:
@@ -528,6 +544,44 @@ def test_Rect() -> None:
     ], LINE, FILL, HATCH)
 
 
+def test_PolarScatter() -> None:
+    glyph = m.PolarScatter()
+    assert isinstance(glyph, m.BaseScatter)
+    assert isinstance(glyph, m.RThetaGlyph)
+    assert isinstance(glyph, m.PolarMarker)
+    assert not isinstance(glyph, m.XYGlyph)
+    assert glyph.radius == field("radius")
+    assert glyph.theta == field("theta")
+    assert glyph.size == 4
+    assert glyph.angle == 0
+    assert glyph.marker == "circle"
+    assert glyph.defs == {}
+    assert not {"x", "y"} & set(glyph.properties())
+    check_line_properties(glyph)
+    check_fill_properties(glyph)
+    check_hatch_properties(glyph)
+    check_properties_existence(glyph, [
+        "radius",
+        "theta",
+        "size",
+        "angle",
+        "angle_units",
+        "hit_dilation",
+        "marker",
+        "defs",
+    ], LINE, FILL, HATCH)
+
+
+def test_Scatter_keeps_xy_ancestry() -> None:
+    glyph = m.Scatter()
+    assert isinstance(glyph, m.XYGlyph)
+    assert isinstance(glyph, m.BaseScatter)
+    assert not isinstance(glyph, m.RThetaGlyph)
+    assert glyph.x == field("x")
+    assert glyph.y == field("y")
+    assert glyph.marker == "circle"
+
+
 def test_Segment() -> None:
     glyph = m.Segment()
     assert glyph.x0 == field("x0")
@@ -540,7 +594,7 @@ def test_Segment() -> None:
         "y0",
         "x1",
         "y1",
-    ], LINE, ["path_markings"])
+    ], LINE, ["path_markings", "hit_dilation"])
 
 
 def test_Step() -> None:
@@ -555,7 +609,7 @@ def test_Step() -> None:
         "mode",
         "pad_before",
         "pad_after",
-    ], LINE)
+    ], LINE, ["hit_dilation"])
 
 
 def test_Text() -> None:

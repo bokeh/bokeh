@@ -8,8 +8,10 @@
 from abc import abstractmethod
 from typing import TypedDict, Unpack
 
+from .._types import NonNegative
 from ..core.has_props import HasProps
 from ..model.model import Model, _ModelInit
+from .coordinates import PlotMapping
 from .graphics import PathPlacement
 
 class _GlyphInit(_ModelInit, total=False):
@@ -19,12 +21,21 @@ class Glyph(Model):
     @abstractmethod
     def __init__(self, **kwargs: Unpack[_GlyphInit]) -> None: ...
 
+    def coordinate_error(self, mapping: PlotMapping) -> str | None: ...
+
 class _XYGlyphInit(_GlyphInit, total=False):
     ...
 
 class XYGlyph(Glyph):
     @abstractmethod
     def __init__(self, **kwargs: Unpack[_XYGlyphInit]) -> None: ...
+
+class _RThetaGlyphInit(_GlyphInit, total=False):
+    ...
+
+class RThetaGlyph(Glyph):
+    @abstractmethod
+    def __init__(self, **kwargs: Unpack[_RThetaGlyphInit]) -> None: ...
 
 class _RadialGlyphInit(_XYGlyphInit, total=False):
     ...
@@ -80,8 +91,13 @@ class HatchGlyph(HasProps):
 # Code
 #-----------------------------------------------------------------------------
 
-class _SupportsPathMarkingInit(TypedDict, total=False):
+class SupportsPathMarkingInit(TypedDict, total=False):
     path_markings: list[PathPlacement]
 
 class SupportsPathMarking(HasProps):
     path_markings: list[PathPlacement] = ...
+
+class SupportsHitDilation(HasProps):
+    hit_dilation: NonNegative[float] = ...
+
+class SupportsStrokeHitDilation(SupportsHitDilation): ...

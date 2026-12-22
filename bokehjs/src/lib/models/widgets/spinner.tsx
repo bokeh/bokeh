@@ -244,10 +244,10 @@ export class Spinner extends NumericInput {
   static {
     this.prototype.default_view = SpinnerView
 
-    this.define<Spinner.Props>(({Float}) => ({
-      step:                 [ Float, 1 ],
-      page_step_multiplier: [ Float, 10 ],
-      wheel_wait:           [ Float, 100 ],
+    this.define<Spinner.Props>(({Num}) => ({
+      step:                 [ Num, 1 ],
+      page_step_multiplier: [ Num, 10 ],
+      wheel_wait:           [ Num, 100 ],
     }))
 
     this.override<Spinner.Props>({

@@ -1,0 +1,47 @@
+#-----------------------------------------------------------------------------
+# Copyright (c) Anaconda, Inc., and Bokeh Contributors.
+# All rights reserved.
+#
+# The full license is in the file LICENSE.txt, distributed with this software.
+#-----------------------------------------------------------------------------
+
+#-----------------------------------------------------------------------------
+# Boilerplate
+#-----------------------------------------------------------------------------
+from __future__ import annotations
+
+#-----------------------------------------------------------------------------
+# Imports
+#-----------------------------------------------------------------------------
+import pytest
+
+from bokeh.core.property.descriptors import UnsetValueError
+from bokeh.models import ColumnDataSource
+
+# Module under test
+import bokeh.models.widgets.completions as mwc # isort:skip
+
+#-----------------------------------------------------------------------------
+# General API
+#-----------------------------------------------------------------------------
+
+class Test_DataSourceCompletions:
+    def test_defaults(self) -> None:
+        source = ColumnDataSource(data=dict(city=["Kraków"]))
+        provider = mwc.DataSourceCompletions(source=source, column="city")
+        assert provider.source is source
+        assert provider.column == "city"
+        assert provider.filtered is None
+
+    @pytest.mark.parametrize("filtered", [None, True, False])
+    def test_filtered(self, filtered: bool | None) -> None:
+        source = ColumnDataSource(data=dict(city=["Kraków"]))
+        provider = mwc.DataSourceCompletions(source=source, column="city", filtered=filtered)
+        assert provider.filtered is filtered
+
+    def test_requires_source_and_column(self) -> None:
+        provider = mwc.DataSourceCompletions()
+        with pytest.raises(UnsetValueError):
+            provider.source
+        with pytest.raises(UnsetValueError):
+            provider.column

@@ -18,12 +18,18 @@ from ..._specs import (
 from ...core.enums import AngleReferenceType as AngleReference, AutoType as Auto
 from ...core.property.vectorization import Field
 from ..annotations import ArrowHead, ColorBar
+from ..axes import Axis
+from ..coordinates import PlotMapping
 from ..glyph import Glyph, SupportsPathMarking, XYGlyph
-from ..glyphs import Bezier, LRTBGlyph, MultiLine, Segment
+from ..glyphs import Bezier, Geometry, LRTBGlyph, MultiLine, PolarScatter, Segment
 from ..graphics import Marking, PathPlacement
 from ..sources import IndexedDataSource, IndexedSubset
 from ._glyph_attachment import GlyphAttachment
-from .attached_labels import AttachedLabels, AttachedLabelsOptions
+from .attached_labels import (
+    AttachedLabels,
+    AttachedLabelsOptions,
+)
+from .axis_label import GlyphAxisLabel, GlyphAxisLabelRendererOptions
 from .renderer import DataRenderer, _DataRendererInit
 
 # A read-only host allows receivers with supported glyph subclasses and unions.
@@ -31,7 +37,7 @@ class _RendererOf[Host](Protocol):
     @property
     def glyph(self) -> Host: ...
 
-type _RowAttachmentHost = LRTBGlyph | XYGlyph | MultiLine | Segment | Bezier
+type _RowAttachmentHost = LRTBGlyph | XYGlyph | PolarScatter | MultiLine | Segment | Bezier | Geometry
 type _PathRenderer = _RendererOf[SupportsPathMarking]
 type _FractionalPlacement = float | Sequence[float] | FloatArray | IntArray | Field | FieldDict[list[float]]
 
@@ -60,6 +66,8 @@ class _GlyphRendererInit[GlyphType: Glyph](_DataRendererInit, total=False):
 class GlyphRenderer[GlyphType: Glyph](DataRenderer):
     def __init__(self, **kwargs: Unpack[_GlyphRendererInit[GlyphType]]) -> None: ...
 
+    def coordinate_error(self, mapping: PlotMapping) -> str | None: ...
+
     data_source: IndexedDataSource = ...
     view: IndexedSubset = ...
     glyph: GlyphType = ...
@@ -84,5 +92,9 @@ class GlyphRenderer[GlyphType: Glyph](DataRenderer):
 
     def add_labels(self: _RendererOf[_RowAttachmentHost], text: str | VectorLike[str | None] | None,
         **kwargs: Unpack[AttachedLabelsOptions]) -> AttachedLabels: ...
+
+    def add_axis_labels(self: _RendererOf[_RowAttachmentHost], *, axis: Axis | None = ...,
+        side: Literal["left", "right", "above", "below"] | None = ...,
+        template: str = ..., **kwargs: Unpack[GlyphAxisLabelRendererOptions]) -> GlyphAxisLabel: ...
 
     def construct_color_bar(self, **kwargs: Any) -> ColorBar: ...

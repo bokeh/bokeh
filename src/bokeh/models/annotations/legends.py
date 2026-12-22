@@ -51,9 +51,15 @@ from ...core.property.enum import Enum
 from ...core.property.include import Include
 from ...core.property.instance import Instance, InstanceDefault
 from ...core.property.nullable import Nullable
-from ...core.property.numeric import Int, NonNegative, Positive
+from ...core.property.numeric import NonNegative, Positive
 from ...core.property.override import Override
-from ...core.property.primitive import Bool, Float, String
+from ...core.property.primitive import (
+    Bool,
+    Float,
+    Int,
+    Num,
+    String,
+)
 from ...core.property.text_like import TextLike
 from ...core.property.vectorization import Field, value
 from ...core.property_aliases import AutoAnchor, BorderRadius, Padding
@@ -113,7 +119,7 @@ class BaseColorBar(Annotation):
 
     '''
 
-    location = Either(Enum(HVAlign), Tuple(Float, Float), default="top_right", help="""
+    location = Either(Enum(HVAlign), Tuple(Num, Num), default="top_right", help="""
     The location where the color bar should draw itself. It's either one of
     ``bokeh.core.enums.Anchor``'s enumerated values, or a ``(x, y)`` tuple
     indicating an absolute location in screen coordinates (pixels from the
@@ -290,7 +296,7 @@ class ColorBar(BaseColorBar):
     containing this value is shown.
     """)
 
-    scale_alpha = Float(1.0, help="""
+    scale_alpha = Num(1.0, help="""
     The alpha with which to render the color scale.
     """)
 
@@ -312,7 +318,7 @@ class ContourColorBar(BaseColorBar):
     Glyph renderer used for contour lines.
     """)
 
-    levels = Seq(Float, default=[], help="""
+    levels = Seq(Num, default=[], help="""
     Levels at which the contours are calculated.
     """)
 
@@ -377,7 +383,7 @@ class Legend(Annotation):
 
     '''
 
-    location = Either(Enum(LegendLocation), Tuple(Float, Float), default="top_right", help="""
+    location = Either(Enum(LegendLocation), Tuple(Num, Num), default="top_right", help="""
     The location where the legend should draw itself. It's either one of
     :class:`~bokeh.core.enums.LegendLocation`'s enumerated values, or a ``(x, y)``
     tuple indicating an absolute location in screen coordinates (pixels from the
@@ -512,7 +518,7 @@ class Legend(Annotation):
     Amount of margin around the legend.
     """)
 
-    padding = Padding(default=10, help="""
+    padding = Padding(default=5, help="""
     Amount of padding between the contents of the legend and its border.
 
     Only applicable when border is visible.
@@ -629,7 +635,7 @@ class ScaleBar(Annotation):
 
     """)
 
-    bar_length = NonNegative(Either(Float, Int))(default=0.2, help="""
+    bar_length = NonNegative(Either(Num, Int))(default=0.2, help="""
     The length of the bar.
 
     This is either a fraction of the frame, a number of pixels or
@@ -757,7 +763,7 @@ class BaseBar(Annotation):
 
     """
 
-    location = Either(Enum(HVAlign), Tuple(Float, Float), default="top_right", help="""
+    location = Either(Enum(HVAlign), Tuple(Num, Num), default="top_right", help="""
     The location where the bar should draw itself. It's either one of
     ``bokeh.core.enums.Anchor``'s enumerated values, or a ``(x, y)``
     tuple indicating an absolute location in screen coordinates (pixels

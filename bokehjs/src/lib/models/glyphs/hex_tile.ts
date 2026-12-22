@@ -253,12 +253,12 @@ export class HexTile extends Glyph {
     this.prototype.default_view = HexTileView
 
     this.mixins<HexTile.Mixins>([LineVector, FillVector, HatchVector])
-    this.define<HexTile.Props>(({Float}) => ({
+    this.define<HexTile.Props>(({Num}) => ({
       r:            [ p.NumberSpec, {field: "r"} ],
       q:            [ p.NumberSpec, {field: "q"} ],
       scale:        [ p.NumberSpec, 1.0 ],
-      size:         [ Float, 1.0 ],
-      aspect_scale: [ Float, 1.0 ],
+      size:         [ Num, 1.0 ],
+      aspect_scale: [ Num, 1.0 ],
       orientation:  [ HexTileOrientation, "pointytop" ],
     }))
     this.override<HexTile.Props>({line_color: null})

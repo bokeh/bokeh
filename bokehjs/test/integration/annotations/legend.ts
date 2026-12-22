@@ -8,8 +8,10 @@ import {range} from "@bokehjs/core/util/array"
 import type {CircleArgs, LineArgs} from "@bokehjs/api/glyph_api"
 import type {HatchPatternType, LineDash, Orientation} from "@bokehjs/core/enums"
 import {Location} from "@bokehjs/core/enums"
+import type {Place} from "@bokehjs/core/enums"
 import {linspace} from "@bokehjs/core/util/array"
 import {LegendItemClick} from "@bokehjs/core/bokeh_events"
+import type {OutputBackend} from "@bokehjs/core/enums"
 import type {Scatter} from "@bokehjs/models/glyphs"
 import {HTML} from "@bokehjs/models/dom"
 import {Pane} from "@bokehjs/models"
@@ -619,5 +621,40 @@ describe("Legend annotation", () => {
       await show_with_exported(p)
     })
 
+  })
+
+  describe("should work in layouts", () =>{
+    const x = [1, 2, 3, 4, 5]
+    const y1 = [2, 3, 4, 5, 6]
+    const y2 = [3, 4, 5, 6, 7]
+
+    function make_plot(legend_position: Place, output_backend: OutputBackend) {
+      const p = fig([300, 300], {
+        output_backend, title: `backend == ${output_backend}, legend position == ${legend_position}`,
+      })
+      p.add_layout(Legend.create({location: "right", orientation: "vertical"}), legend_position)
+      p.line(x, y1, {legend_label: "blue", line_color: "blue"})
+      p.line(x, y2, {legend_label: "red", line_color: "red"})
+      return p
+    }
+
+    function make_plot_for_three_backends(legend_position: Place) {
+      const p0 = make_plot(legend_position, "canvas")
+      const p1 = make_plot(legend_position, "webgl")
+      const p2 = make_plot(legend_position, "svg")
+      return row([p0, p1, p2])
+    }
+
+    it("with legend_position=center", async () => {
+      await display(make_plot_for_three_backends("center"))
+    })
+
+    it("with legend_position=right", async () => {
+      await display(make_plot_for_three_backends("right"))
+    })
+
+    it("with legend_position=below", async () => {
+      await display(make_plot_for_three_backends("below"))
+    })
   })
 })

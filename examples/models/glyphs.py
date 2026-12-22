@@ -3,7 +3,9 @@
 .. bokeh-example-metadata::
     :title: Glyphs on a low-level plot
     :keywords: glyphs, models
-    :apis: bokeh.models.AnnularWedge, bokeh.models.Annulus, bokeh.models.Arc, bokeh.models.Bezier, bokeh.models.Circle, bokeh.models.ColumnDataSource
+    :apis: bokeh.models.MultiPolygons, bokeh.models.Geometry, bokeh.models.AnnularWedge,
+        bokeh.models.Annulus, bokeh.models.Arc, bokeh.models.Bezier,
+        bokeh.models.Circle, bokeh.models.ColumnDataSource
 '''
 
 import numpy as np
@@ -11,6 +13,7 @@ import numpy as np
 from bokeh.core.properties import value
 from bokeh.document import Document
 from bokeh.embed import embed
+from bokeh.geometry import polygon
 from bokeh.layouts import column
 from bokeh.models import (
     AnnularWedge,
@@ -22,6 +25,7 @@ from bokeh.models import (
     CustomJS,
     Div,
     Ellipse,
+    Geometry,
     Grid,
     HoverTool,
     ImageURL,
@@ -67,6 +71,8 @@ source = ColumnDataSource(dict(
     ys = ys,
     xsss = [[[x]] for x in xs],
     ysss = [[[y]] for y in ys],
+    geometry = [polygon([list(zip(xrow, yrow, strict=True))])
+                for xrow, yrow in zip(xs, ys, strict=True)],
     xp02 = x + 0.2,
     xp01 = x + 0.1,
     xm01 = x - 0.1,
@@ -88,6 +94,7 @@ glyphs = [
     ("line", Line(x="x", y="y", line_color="#F46D43")),
     ("multi_line", MultiLine(xs="xs", ys="ys", line_color="#8073AC", line_width=2)),
     ("multi_polygons", MultiPolygons(xs="xsss", ys="ysss", line_color="#8073AC", fill_color="#FB9A99", line_width=2)),
+    ("geometry", Geometry(geometry="geometry", line_color="#8073AC", fill_color="#FB9A99", line_width=2)),
     ("patch", Patch(x="x", y="y", fill_color="#A6CEE3")),
     ("patches", Patches(xs="xs", ys="ys", fill_color="#FB9A99")),
     ("quad", Quad(left="x", right="xp01", top="y", bottom="ym01", fill_color="#B3DE69")),

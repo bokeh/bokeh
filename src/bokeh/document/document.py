@@ -52,6 +52,7 @@ from typing import (
 
 from jinja2 import Template
 
+from .. import __version__
 from ..core.enums import HoldPolicyType
 from ..core.has_props import _data_models_in_dependency_order, is_DataModel
 from ..core.query import find, is_single_string_selector
@@ -65,6 +66,7 @@ from ..core.serialization import (
 )
 from ..core.templates import FILE
 from ..core.validation import check_integrity, process_validation_issues
+from ..models.callbacks import Callback as JSEventCallback
 from ..themes import (
     Theme,
     ThemeLike,
@@ -72,12 +74,10 @@ from ..themes import (
     default as default_theme,
 )
 from ..util.serialization import make_id
-from ..util.version import __version__
 from .callbacks import (
     Callback,
     DocumentCallbackManager,
     EventCallback,
-    JSEventCallback,
     MessageCallback,
 )
 from .config import DocumentConfig

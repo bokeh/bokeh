@@ -1,8 +1,10 @@
+import type {PlotMapping} from "../../coordinates/plot_mapping"
+import {require_separable_coordinates} from "../../coordinates/compatibility"
 import type {XYPlotView} from "../../plots/xy_plot_canvas"
 import {PlotActionTool, PlotActionToolView} from "./plot_action_tool"
 import {update_ranges} from "../gestures/pan_tool"
 import type {IconLike} from "../../common/kinds"
-import {Float} from "core/kinds"
+import {Num} from "core/kinds"
 import {PanDirection} from "core/enums"
 import type * as p from "core/properties"
 import * as icons from "styles/icons.css"
@@ -36,8 +38,8 @@ export class ClickPanToolView extends PlotActionToolView<XYPlotView> {
 
     const bbox = frame.bbox.translate(x_offset, y_offset)
 
-    const xrs = update_ranges(frame.x_scales, bbox.x0, bbox.x1)
-    const yrs = update_ranges(frame.y_scales, bbox.y0, bbox.y1)
+    const xrs = update_ranges(frame.x_scales, bbox.x0, bbox.x1, x_offset != 0)
+    const yrs = update_ranges(frame.y_scales, bbox.y0, bbox.y1, y_offset != 0)
     this.plot_view.update_range({xrs, yrs}, {panning: true})
   }
 }
@@ -57,12 +59,16 @@ export class ClickPanTool extends PlotActionTool {
   declare properties: ClickPanTool.Props
   declare __view_type__: ClickPanToolView
 
+  override coordinate_error(mapping: PlotMapping): string | null {
+    return require_separable_coordinates(this, mapping)
+  }
+
   static {
     this.prototype.default_view = ClickPanToolView
 
     this.define<ClickPanTool.Props>({
       direction: [ PanDirection ],
-      factor: [ Float, 0.1 ],
+      factor: [ Num, 0.1 ],
     })
 
   }

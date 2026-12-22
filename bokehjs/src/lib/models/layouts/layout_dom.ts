@@ -640,20 +640,20 @@ export abstract class LayoutDOM extends Pane {
 
   static {
     this.define<LayoutDOM.Props>((types) => {
-      const {Auto, Bool, Float, Null, Nullable, Or, Tuple} = types
-      const Number2 = Tuple(Float, Float)
-      const Number4 = Tuple(Float, Float, Float, Float)
+      const {Auto, Bool, Null, Nullable, Num, Or, Tuple} = types
+      const Number2 = Tuple(Num, Num)
+      const Number4 = Tuple(Num, Num, Num, Num)
       return {
-        width:         [ Nullable(Float), null ],
-        height:        [ Nullable(Float), null ],
-        min_width:     [ Nullable(Float), null ],
-        min_height:    [ Nullable(Float), null ],
-        max_width:     [ Nullable(Float), null ],
-        max_height:    [ Nullable(Float), null ],
-        margin:        [ Nullable(Or(Float, Number2, Number4)), null ],
+        width:         [ Nullable(Num), null ],
+        height:        [ Nullable(Num), null ],
+        min_width:     [ Nullable(Num), null ],
+        min_height:    [ Nullable(Num), null ],
+        max_width:     [ Nullable(Num), null ],
+        max_height:    [ Nullable(Num), null ],
+        margin:        [ Nullable(Or(Num, Number2, Number4)), null ],
         width_policy:  [ Or(SizingPolicy, Auto), "auto" ],
         height_policy: [ Or(SizingPolicy, Auto), "auto" ],
-        aspect_ratio:  [ Or(Float, Auto, Null), null ],
+        aspect_ratio:  [ Or(Num, Auto, Null), null ],
         flow_mode:     [ FlowMode, "block" ],
         sizing_mode:   [ Nullable(SizingMode), null ],
         disabled:      [ Bool, false ],

@@ -20,6 +20,7 @@ import type {ColumnType, Item} from "./definitions"
 import {DTINDEX_NAME} from "./definitions"
 import {TableWidget} from "./table_widget"
 import {TableColumn} from "./table_column"
+import {CellEditor} from "./cell_editors"
 import type {ColumnarDataSource} from "../../sources/columnar_data_source"
 import type {IndexedSubset} from "../../sources/indexed_subset"
 import type {ChildView, ViewStorage} from "core/build_views"
@@ -216,7 +217,14 @@ export class DataTableView extends WidgetView {
     this.on_transitive_change(columns, async () => {
       await build_views(this._column_views, this.model.columns, {parent: this})
       rerender()
-    }, {recursive: true})
+    }, {
+      // Editors are created from their models when editing starts, so changes
+      // to editors don't need re-rendering, which would cancel editing, e.g.
+      // when an editor's own search buttons change its search options. The same
+      // applies to models used only by editors, e.g. sources of completions.
+      recursive: (obj) => !(obj instanceof CellEditor),
+      signals: (obj) => obj instanceof CellEditor ? [] : [obj.change],
+    })
 
     this.on_change(this.model.properties.view, async () => {
       const {view} = this.model

@@ -23,7 +23,9 @@ from bokeh.core.collections import Many
 from bokeh.core.validation import check_integrity, process_validation_issues
 from bokeh.core.validation.check import ValidationIssue, ValidationIssues
 from bokeh.models import (
+    CartesianMapping,
     CategoricalScale,
+    CoordinateMapping,
     CustomJS,
     DataRange1d,
     FactorRange,
@@ -36,6 +38,8 @@ from bokeh.models import (
     LinearScale,
     LogScale,
     PanTool,
+    PolarMapping,
+    PolarPlot,
     Range1d,
     ResetTool,
     Title,
@@ -626,6 +630,14 @@ def test_xy_plot_hierarchy_and_mapping() -> None:
         Plot()
     assert "x_range" not in Plot.properties()
     assert "x_range" in XYPlot.properties()
+    for name in ("axis", "axes", "grid", "grids"):
+        assert name not in Plot.__dict__
+        assert name in XYPlot.__dict__
+        assert name in PolarPlot.__dict__
+    for name in ("xaxis", "xaxes", "yaxis", "yaxes", "xgrid", "xgrids", "ygrid", "ygrids"):
+        assert not hasattr(Plot, name)
+        assert not hasattr(PolarPlot, name)
+        assert hasattr(XYPlot, name)
     assert "add_tile" not in Plot.__dict__
     assert hasattr(XYPlot, "add_tile")
     p = figure()
@@ -637,44 +649,48 @@ def test_xy_plot_hierarchy_and_mapping() -> None:
     assert not {"x_range", "y_range", "x_scale", "y_scale", "plot"} & set(p.coordinate_system.properties())
 
 
-def test_cartesian_mapping_is_required_and_fixed() -> None:
-    from bokeh.models import CartesianMapping, CoordinateMapping
-
-    mapping = CartesianMapping()
-    p = XYPlot(coordinate_system=mapping)
-    assert p.coordinate_system is mapping
+@pytest.mark.parametrize("factory, mapping_type", [
+    (XYPlot, CartesianMapping), (figure, CartesianMapping),
+    (PolarPlot, PolarMapping),
+])
+def test_coordinate_mapping_is_required_fresh_and_fixed(factory, mapping_type) -> None:
+    first = factory()
+    second = factory()
+    assert isinstance(first.coordinate_system, mapping_type)
+    assert first.coordinate_system is not second.coordinate_system
+    mapping = mapping_type()
+    plot = factory(coordinate_system=mapping)
+    assert plot.coordinate_system is mapping
     with pytest.raises(RuntimeError, match="readonly"):
-        p.coordinate_system = CartesianMapping()
+        plot.coordinate_system = mapping_type()
     with pytest.raises(RuntimeError, match="readonly"):
-        p.update(coordinate_system=mapping)
+        plot.update(coordinate_system=mapping)
+    assert plot.coordinate_system is mapping
     with pytest.raises(ValueError):
-        XYPlot(coordinate_system=None)
+        factory(coordinate_system=None)
     with pytest.raises(ValueError):
-        XYPlot(coordinate_system=CoordinateMapping())
+        factory(coordinate_system=CoordinateMapping())
 
 
-def test_cartesian_ranges_and_scales_are_properties() -> None:
+@pytest.mark.parametrize("factory, name", [(figure, "x_range"), (PolarPlot, "radial_range")])
+def test_coordinate_properties_preserve_callbacks(factory, name) -> None:
     from bokeh.core.property.instance import Instance
-    from bokeh.models import CustomJS
 
-    p = figure()
-    old = p.x_range
-    new = Range1d(start=1, end=9)
+    plot = factory()
+    old = getattr(plot, name)
     changes = []
-    p.on_change("x_range", lambda attr, old, new: changes.append((attr, old, new)))
-    callback = CustomJS(code="console.log(cb_obj.x_range)")
-    p.js_on_change("x_range", callback)
-    q = figure()
-    p.js_link("x_range", q, "x_range")
-    mapping = p.coordinate_system
-    p.x_range = new
-    p.x_scale = LogScale()
-    assert changes == [("x_range", old, new)]
-    assert callback in p._js_property_callbacks["change:x_range"]
-    assert p.coordinate_system is mapping
-    assert p.x_range is new
-    assert isinstance(p.x_scale, LogScale)
-    assert isinstance(p.lookup("x_range").property, Instance)
+    plot.on_change(name, lambda attr, old, new: changes.append((attr, old, new)))
+    callback = CustomJS(code="console.log(cb_obj)")
+    plot.js_on_change(name, callback)
+    mapping = plot.coordinate_system
+    replacement = Range1d()
+    setattr(plot, name, replacement)
+    assert changes == [(name, old, replacement)]
+    assert callback in plot._js_property_callbacks[f"change:{name}"]
+    assert plot.coordinate_system is mapping
+    assert getattr(plot, name) is replacement
+    assert isinstance(plot.lookup(name).property, Instance)
+    assert not check_integrity(plot.references()).error
 
 
 def test_cartesian_roundtrip_and_range_patch() -> None:

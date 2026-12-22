@@ -1,3 +1,5 @@
+import type {PlotMapping} from "../../coordinates/plot_mapping"
+import type {PolarPlotView} from "../../plots/polar_plot_canvas"
 import type {XYPlotView} from "../../plots/xy_plot_canvas"
 import {GestureTool, GestureToolView} from "./gesture_tool"
 import {Modifiers, satisfies_modifiers, print_modifiers} from "./common"
@@ -22,7 +24,7 @@ type ZoomTogether = Infer<typeof ZoomTogether>
 const Renderers = Or(List(Ref(DataRenderer)), Auto)
 type Renderers = Infer<typeof Renderers>
 
-export class WheelZoomToolView extends GestureToolView<XYPlotView> {
+export class WheelZoomToolView extends GestureToolView<XYPlotView | PolarPlotView> {
   declare model: WheelZoomTool
 
   override _scroll(ev: ScrollEvent): boolean {
@@ -50,6 +52,26 @@ export class WheelZoomToolView extends GestureToolView<XYPlotView> {
 
     const {frame} = this.plot_view
     if (axis_view == null && !frame.bbox.contains(sx, sy)) {
+      return
+    }
+
+    const polar = this.plot_view.polar_transform
+    if (polar != null) {
+      if (!polar.is_valid || polar.radius == 0) {
+        return
+      }
+      const factor = clamp(this.model.speed*delta, -0.95, 0.95)
+      const viewport = this.plot_view.polar_viewport
+      const scale = clamp(viewport.scale/(1 - factor), 1e-3, 1e3)
+      const ratio = scale/viewport.scale
+      if (ratio == 1) {
+        return
+      }
+      const [cx, cy] = polar.center
+      const next = {x: viewport.x + (sx - cx)*(1 - ratio), y: viewport.y + (sy - cy)*(1 - ratio), scale}
+      this.plot_view.state.push("wheel_zoom", {polar_viewport: next})
+      this.plot_view.set_polar_viewport(next)
+      this.model.document?.interactive_start(this.plot_view.model)
       return
     }
 
@@ -268,10 +290,15 @@ export class WheelZoomTool extends GestureTool {
   declare properties: WheelZoomTool.Props
   declare __view_type__: WheelZoomToolView
 
+  override coordinate_error(mapping: PlotMapping): string | null {
+    return !mapping.is_separable && this.dimensions != "both"
+      ? `${mapping.type} requires pan and wheel zoom tools with dimensions='both'` : null
+  }
+
   static {
     this.prototype.default_view = WheelZoomToolView
 
-    this.define<WheelZoomTool.Props>(({Bool, Float, Int, NonNegative, Or, Ref}) => ({
+    this.define<WheelZoomTool.Props>(({Bool, Int, NonNegative, Num, Or, Ref}) => ({
       dimensions:     [ Dimensions, "both" ],
       renderers:      [ Renderers, "auto" ],
       level:          [ NonNegative(Int), 0 ],
@@ -281,7 +308,7 @@ export class WheelZoomTool extends GestureTool {
       maintain_focus: [ Bool, true ],
       zoom_on_axis:   [ Bool, true ],
       zoom_together:  [ ZoomTogether, "all" ],
-      speed:          [ Float, 1/600 ],
+      speed:          [ Num, 1/600 ],
       modifiers:      [ Modifiers, {} ],
     }))
 
