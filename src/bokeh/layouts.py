@@ -599,7 +599,7 @@ def grid(
                     raise ValueError("ncols must be a positive integer")
             N = len(children)
             if ncols is None:
-                ncols = math.ceil(N/nrows)
+                ncols = math.ceil(N/nrows) if N > 0 else 1
             layout = col([ row(children[i:i+ncols]) for i in range(0, N, ncols) ])
         else:
             def traverse_list(children: Sequence[GridChild], level: int = 0):
