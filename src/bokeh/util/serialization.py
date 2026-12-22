@@ -354,6 +354,16 @@ def transform_array(array: npt.NDArray[Any]) -> npt.NDArray[Any]:
     '''
     array = convert_datetime_array(array)
 
+    if isinstance(array, np.ma.MaskedArray):
+        if np.ma.getmaskarray(array).any():
+            # Missing values are represented by NaNs, so integer arrays have
+            # to be promoted to a floating dtype before filling them.
+            if array.dtype.kind in "iub":
+                array = array.astype(np.float64)
+            array = cast(_FilledMaskedArray, array).filled(np.nan)
+        else:
+            array = np.asarray(array.data)
+
     # XXX: as long as we can't support 64-bit integers, try to convert
     # to 32-bits. If not possible, let the serializer convert to a less
     # efficient representation and/or deal with any error messaging.
@@ -370,8 +380,6 @@ def transform_array(array: npt.NDArray[Any]) -> npt.NDArray[Any]:
     elif array.dtype == np.dtype(np.uint64):
         array = _cast_if_can(array, np.uint32)
 
-    if isinstance(array, np.ma.MaskedArray):
-        array = cast(_FilledMaskedArray, array).filled(np.nan)
     if not array.flags["C_CONTIGUOUS"]:
         array = np.ascontiguousarray(array)
 

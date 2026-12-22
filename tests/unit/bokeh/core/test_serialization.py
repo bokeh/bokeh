@@ -739,6 +739,26 @@ class TestSerializer:
             dtype="object",
         )
 
+    @pytest.mark.parametrize("dtype", ["int32", "int64", "uint8"])
+    def test_ndarray_masked_integer(self, dtype: str) -> None:
+        encoder = Serializer()
+        val = np.ma.array([1, 2, 3], mask=[False, True, False], dtype=dtype)
+        rep = encoder.encode(val)
+
+        assert rep["dtype"] == "float64"
+        assert rep["shape"] == [3]
+        decoded = np.frombuffer(encoder.buffers[-1].data, dtype="float64")
+        assert np.array_equal(decoded, np.array([1.0, np.nan, 3.0]), equal_nan=True)
+
+    def test_ndarray_masked_integer_without_mask(self) -> None:
+        encoder = Serializer()
+        val = np.ma.array([1, 2, 3], mask=False, dtype="int32")
+        rep = encoder.encode(val)
+
+        assert rep["dtype"] == "int32"
+        decoded = np.frombuffer(encoder.buffers[-1].data, dtype="int32")
+        assert np.array_equal(decoded, np.array([1, 2, 3], dtype="int32"))
+
     def test_ndarray_object_string_subclass_registered(self) -> None:
         class Tagged(str):
             pass
