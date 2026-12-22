@@ -582,13 +582,10 @@ def grid(
                     raise ValueError("Cannot provide a nested list when using nrows or ncols")
                 flat_children.append(child)
             N = len(flat_children)
-            if N == 0:
-                layout = ColNode([])
-            else:
-                if ncols is None:
-                    assert nrows is not None
-                    ncols = math.ceil(N/nrows)
-                layout = ColNode([ RowNode(list(flat_children[i:i+ncols])) for i in range(0, N, ncols) ])
+            if ncols is None:
+                assert nrows is not None
+                ncols = math.ceil(N/nrows) if N > 0 else 1
+            layout = ColNode([ RowNode(list(flat_children[i:i+ncols])) for i in range(0, N, ncols) ])
         else:
             def traverse_list(children: GridChild, level: int = 0) -> RowNode | ColNode | UIElement | None:
                 if children is None or isinstance(children, UIElement):
