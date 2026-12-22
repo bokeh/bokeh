@@ -47,6 +47,7 @@ from ._defaults import (
     DEFAULT_SESSION_TOKEN_EXPIRATION,
     DEFAULT_STATS_LOG_FREQ_MS,
     DEFAULT_UNUSED_LIFETIME_MS,
+    DEFAULT_WEBSOCKET_MAX_MESSAGE_SIZE_BYTES,
 )
 from ._static import append_version
 from .connection import ServerConnection
