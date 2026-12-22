@@ -162,7 +162,7 @@ plot's context menu, in place of the tool's default name (e.g. "Pan" for
 
 You can change the :ref:`bokeh.models.tools` tooltip by passing it to
 the ``description`` keyword using the ``add_tools()`` method of a plot or any
-of it's instances like |figure|.
+of its instances like |figure|.
 
 .. code-block:: python
 
@@ -176,7 +176,7 @@ It's also possible to change a tool icon using the ``icon`` keyword.
 
 You can pass:
 
-1. A well known icon name
+1. A well-known icon name
 
    .. code-block:: python
 

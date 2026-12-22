@@ -319,7 +319,7 @@ pass the text as the ``title`` parameter to |figure|:
 
 The default title is generally located above a plot, aligned to the left.
 
-The title text may value contain newline characters which will result in a
+The title text may contain newline characters which will result in a
 multi-line title.
 
 .. code-block:: python
@@ -1010,7 +1010,7 @@ important properties for this annotation:
           border_line_color='black', border_line_alpha=1.0,
           background_fill_color='white', background_fill_alpha=1.0)
 
-The ``text`` may value contain newline characters which will result in a
+The ``text`` may contain newline characters which will result in a
 multi-line label.
 
 .. code-block:: python
@@ -1033,7 +1033,7 @@ The following example illustrates the use of |Label| and |LabelSet|:
 .. bokeh-plot:: __REPO__/examples/basic/annotations/label.py
     :source-position: above
 
-The ``text`` values for ``LabelSet`` may value contain newline characters which
+The ``text`` values for ``LabelSet`` may contain newline characters which
 will result in multi-line labels.
 
 .. _ug_basic_annotations_slope:
@@ -1065,7 +1065,7 @@ area to the opposite edge.
 These are the most commonly used properties for this annotation:
 
 * ``dimension``: The direction of the span line. The direction can be one of
-  these two values: Either * ``"height"`` for a line that is parallel to the
+  these two values: Either ``"height"`` for a line that is parallel to the
   plot's x axis. Or ``"width"`` for a line that is parallel to the plot's y
   axis.
 * ``location``: The location of the span along the axis specified with

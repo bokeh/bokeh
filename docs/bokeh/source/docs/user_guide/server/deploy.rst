@@ -27,7 +27,7 @@ time into a web-based trading platform. In a supply-chain context, a Bokeh view
 could be integrated into an existing inventory management system to
 interactively monitor a store's item supplies.
 
-To meet this use-case, the ``bokeh.embed`` module offers
+To meet this use case, the ``bokeh.embed`` module offers
 :func:`~bokeh.embed.embed_server`. Refer to :ref:`ug_output_embed_apps` for a
 detailed discussion with examples. The resulting embed result can render HTML
 markup that loads a view from Bokeh server and adds it to the host page.
@@ -68,7 +68,7 @@ SSH tunnels
 ~~~~~~~~~~~
 
 To run a standalone instance of the Bokeh server on a host with restricted
-access, use SSH to "tunnel" to the server.
+access, use SSH tunneling to connect to the server.
 
 In the simplest scenario, the user accesses the Bokeh server from another
 location, such as a laptop with no intermediary machines.

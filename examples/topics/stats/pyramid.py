@@ -25,7 +25,7 @@ bins = np.arange(0, 72, bin_width)
 m_hist, edges = np.histogram(male_ages, bins=bins)
 f_hist, edges = np.histogram(female_ages, bins=bins)
 
-p = figure(title="Age population pyramid of titanic passengers, by gender", height=400, width=600,
+p = figure(title="Age population pyramid of Titanic passengers, by gender", height=400, width=600,
            x_range=(-90, 90), x_axis_label="count")
 
 p.hbar(right=f_hist, y=edges[1:], height=bin_width*0.8, color=colors[0], line_width=0)

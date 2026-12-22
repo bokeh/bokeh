@@ -868,7 +868,7 @@ a plot. This requires creating the |Legend| object directly:
 .. bokeh-plot:: __REPO__/examples/styling/plots/legend_location_outside.py
     :source-position: above
 
-In this use-case, you need to specify the legend's location in absolute terms.
+In this use case, you need to specify the legend's location in absolute terms.
 Future releases will add additional options to customize legend positions.
 
 Title

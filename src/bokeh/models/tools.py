@@ -201,7 +201,7 @@ class Tool(Model):
     icon = Nullable(IconLike, help="""
     An icon to display in the toolbar.
 
-    The icon can provided as well known tool icon name, a CSS class selector,
+    The icon can provided as well-known tool icon name, a CSS class selector,
     a data URI with an ``image/*`` MIME, a path to an image, a PIL ``Image``
     object, or an RGB(A) NumPy array. If ``None``, then the intrinsic icon
     will be used (may depend on tool's configuration).
