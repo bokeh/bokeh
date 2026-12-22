@@ -19,6 +19,7 @@ import logging
 import os
 import re
 import ssl
+import subprocess
 import sys
 import tempfile
 from contextlib import nullcontext
@@ -1101,3 +1102,41 @@ async def test__stop_on_running_ioloop_has_completion_barrier() -> None:
 #-----------------------------------------------------------------------------
 # Code
 #-----------------------------------------------------------------------------
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="SIGTERM handling is POSIX-only")
+def test_run_until_shutdown_does_not_break_sigterm_in_forked_children() -> None:
+    script = """
+import multiprocessing as mp
+import os
+import time
+
+from bokeh.application import Application
+from bokeh.application.handlers import FunctionHandler
+from bokeh.server.server import Server
+
+def worker(started):
+    started.set()
+    time.sleep(60)
+
+def check_child():
+    ctx = mp.get_context("fork")
+    started = ctx.Event()
+    process = ctx.Process(target=worker, args=(started,))
+    process.start()
+    started.wait(5)
+    process.terminate()
+    process.join(timeout=3)
+    alive = process.is_alive()
+    if alive:
+        process.kill()
+        process.join()
+    os._exit(1 if alive else 0)
+
+app = Application(FunctionHandler(lambda doc: None))
+server = Server({"app": app}, port=0)
+server.io_loop.call_later(0.05, check_child)
+server.run_until_shutdown()
+"""
+    result = subprocess.run([sys.executable, "-c", script], timeout=20, capture_output=True, text=True)
+    assert result.returncode == 0, f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
