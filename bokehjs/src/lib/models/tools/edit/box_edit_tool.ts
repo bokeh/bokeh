@@ -238,13 +238,16 @@ export class BoxEditToolView extends EditToolView {
       if (renderer_view == null) {
         continue
       }
+      const cds = this._data_source(renderer)
+      const {indices} = cds.selected
+      if (indices.length == 0) {
+        continue
+      }
       const {x_scale, y_scale} = renderer_view.coordinates
       const {s_compute: x_compute, s_invert: x_invert} = x_scale
       const {s_compute: y_compute, s_invert: y_invert} = y_scale
       const {glyph} = renderer
-      const cds = this._data_source(renderer)
       const column = (field: string) => cds.get_array<number>(field)
-      const {indices} = cds.selected
 
       // The movement is applied in screen space, so that it is correct for
       // non-linear (e.g. log) scales. Only an axis that actually moved is touched.
