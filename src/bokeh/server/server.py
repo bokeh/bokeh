@@ -42,6 +42,7 @@ log = logging.getLogger(__name__)
 
 import asyncio
 import atexit
+import os
 import signal
 import socket
 import sys
@@ -262,14 +263,18 @@ class BaseServer:
         # Install shutdown hooks
         atexit.register(self._atexit)
 
+        io_loop: asyncio.AbstractEventLoop | None = None
         if sys.platform != "win32":
             io_loop = asyncio.get_event_loop()
-            io_loop.add_signal_handler(signal.SIGTERM, self._sigterm)
+            _install_sigterm_handler(io_loop, self._sigterm)
 
         try:
             self._loop.start()
         except KeyboardInterrupt:
             print("\nInterrupted, shutting down")
+        finally:
+            if io_loop is not None:
+                _remove_sigterm_handler(io_loop)
         self.stop()
 
     def get_session(self, app_path: str, session_id: ID) -> ServerSession:
@@ -663,6 +668,34 @@ class Server(BaseServer):
 #-----------------------------------------------------------------------------
 # Private API
 #-----------------------------------------------------------------------------
+
+_sigterm_at_fork_registered = False
+_sigterm_handler_active = False
+_previous_sigterm: Any = signal.SIG_DFL
+
+def _reset_sigterm_in_child() -> None:
+    # Forked children inherit asyncio's internal SIGTERM handler, which does
+    # not terminate the child process. Restore the pre-server handler so that
+    # e.g. multiprocessing's terminate() works in server applications.
+    if _sigterm_handler_active:
+        signal.signal(signal.SIGTERM, _previous_sigterm)
+
+def _install_sigterm_handler(io_loop: asyncio.AbstractEventLoop, callback: Any) -> None:
+    global _sigterm_at_fork_registered, _sigterm_handler_active, _previous_sigterm
+
+    _previous_sigterm = signal.getsignal(signal.SIGTERM)
+    _sigterm_handler_active = True
+    if not _sigterm_at_fork_registered and hasattr(os, "register_at_fork"):
+        os.register_at_fork(after_in_child=_reset_sigterm_in_child)
+        _sigterm_at_fork_registered = True
+    io_loop.add_signal_handler(signal.SIGTERM, callback)
+
+def _remove_sigterm_handler(io_loop: asyncio.AbstractEventLoop) -> None:
+    global _sigterm_handler_active
+
+    _sigterm_handler_active = False
+    io_loop.remove_signal_handler(signal.SIGTERM)
+    signal.signal(signal.SIGTERM, _previous_sigterm)
 
 # This class itself is intentionally undocumented (it is used to generate
 # documentation elsewhere)
