@@ -306,6 +306,29 @@ def test_gridplot_invalid_ncols(ncols) -> None:
     with pytest.raises(ValueError, match="ncols must be a positive integer"):
         gridplot([Spacer()], ncols=ncols)
 
+def test_grid_empty_children_with_nrows_or_ncols() -> None:
+    g0 = grid([], nrows=2)
+    assert isinstance(g0, GridBox)
+    assert g0.children == []
+
+    g1 = grid(nrows=2)
+    assert isinstance(g1, GridBox)
+    assert g1.children == []
+
+    g2 = grid([], ncols=2)
+    assert isinstance(g2, GridBox)
+    assert g2.children == []
+
+    g3 = grid([], nrows=2, ncols=2)
+    assert isinstance(g3, GridBox)
+    assert g3.children == []
+
+    with pytest.raises(ValueError, match="nrows must be a positive integer"):
+        grid([], nrows=0)
+
+    with pytest.raises(ValueError, match="ncols must be a positive integer"):
+        grid([], ncols=0)
+
 def test_group_tools() -> None:
     pan0 = PanTool(dimensions="both")
     pan1 = PanTool(dimensions="both")
