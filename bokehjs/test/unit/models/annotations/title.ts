@@ -38,20 +38,26 @@ describe("Title", () => {
     return bbox
   }
 
-  /** The extent of exported pixels with red dominating the other channels. */
-  function exported_red(view: PlotView): BBox {
+  function exported_image(view: PlotView): ImageData {
     const {canvas} = view.export()
     if (!(canvas instanceof HTMLCanvasElement)) {
       throw new Error("expected a canvas")
     }
     const ctx = canvas.getContext("2d")
     expect_not_null(ctx)
-    const {width, height, data} = ctx.getImageData(0, 0, canvas.width, canvas.height)
+    return ctx.getImageData(0, 0, canvas.width, canvas.height)
+  }
+
+  /** The number and the extent of exported pixels with red dominating the other channels. */
+  function exported_red_pixels(view: PlotView): {count: number, bbox: BBox} {
+    const {width, height, data} = exported_image(view)
+    let count = 0
     let [left, right, top, bottom] = [Infinity, -Infinity, Infinity, -Infinity]
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
         const i = 4*(y*width + x)
         if (data[i] > 200 && data[i + 1] < 100 && data[i + 2] < 100) {
+          count += 1
           left = min(left, x)
           right = max(right, x + 1)
           top = min(top, y)
@@ -59,7 +65,11 @@ describe("Title", () => {
         }
       }
     }
-    return BBox.from_lrtb({left, right, top, bottom})
+    return {count, bbox: BBox.from_lrtb({left, right, top, bottom})}
+  }
+
+  function exported_red(view: PlotView): BBox {
+    return exported_red_pixels(view).bbox
   }
 
   function expect_similar(actual: BBox, expected: BBox): void {
@@ -112,6 +122,52 @@ describe("Title", () => {
         expect(abs(end - red_end) <= 3).to.be.true
       }
     })
+  })
+
+  it("should not export text's outline with border's dash", async () => {
+    const counts = []
+    for (const border_line_dash of ["solid", "dashed"] as const) {
+      const {view} = await display_title("above", {
+        text: "Some title",
+        text_font_size: "30px",
+        text_color: "white",
+        text_outline_color: "red",
+        text_outline_width: 2,
+        border_line_color: "blue",
+        border_line_dash,
+        padding: 5,
+      })
+      counts.push(exported_red_pixels(view).count)
+    }
+    const [solid, dashed] = counts
+    expect(solid > 0).to.be.true
+    expect(dashed).to.be.equal(solid)
+  })
+
+  it("should update background hatch when its properties change", async () => {
+    const {view, title, title_view} = await display_title("above", {text: "Some title", background_hatch_pattern: "/"})
+    const background = () => getComputedStyle(text_el(title_view)).backgroundImage
+
+    const changes = [
+      () => title.background_hatch_pattern = "x",
+      () => title.background_hatch_color = "red",
+      () => title.background_hatch_alpha = 0.5,
+      () => title.background_hatch_weight = 3,
+    ]
+    let previous = background()
+    expect(previous).to.not.be.equal("none")
+    for (const change of changes) {
+      change()
+      await view.ready
+      const current = background()
+      expect(current).to.not.be.equal("none")
+      expect(current).to.not.be.equal(previous)
+      previous = current
+    }
+
+    title.background_hatch_pattern = null
+    await view.ready
+    expect(background()).to.be.equal("none")
   })
 
   it("should apply line height only between lines", async () => {

@@ -217,6 +217,7 @@ export function paint_text_block(ctx: Context2d, text_view: BaseTextView, geomet
     const inner = (radius: number) => max(radius - inset, 0)
     const {top_left, top_right, bottom_right, bottom_left} = border_radius
 
+    ctx.save() // don't let line properties (e.g. dash) affect text's outline
     ctx.beginPath()
     round_rect(ctx, new BBox({x: inset, y: inset, width: width - 2*inset, height: height - 2*inset}), {
       top_left: inner(top_left),
@@ -225,6 +226,7 @@ export function paint_text_block(ctx: Context2d, text_view: BaseTextView, geomet
       bottom_left: inner(bottom_left),
     })
     border_line.apply(ctx)
+    ctx.restore()
   }
 
   if (visuals.text.doit) {
