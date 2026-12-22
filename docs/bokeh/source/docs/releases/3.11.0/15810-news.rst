@@ -1,0 +1,2 @@
+* Python type checkers accept categorical glyph coordinates, including
+  multi-level factors and NumPy string arrays.

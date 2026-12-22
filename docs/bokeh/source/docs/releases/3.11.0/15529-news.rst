@@ -1,0 +1,2 @@
+* In BokehJS, pass property names to ``on_change()`` and
+  ``remove_on_change()``. Property objects still work.
