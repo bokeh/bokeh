@@ -261,8 +261,34 @@ class ClientReconnected(ConnectionEvent):
     '''
     Announce when a connection to the client has been reconnected.
 
+    ``reconstructed`` reports whether client state was restored.
+    ``reconstruction_attempted`` reports whether a snapshot was uploaded.
+    ``reconstruction_reason`` is ``None`` on success or when reconstruction was
+    not requested. Otherwise it identifies the reason for fresh-session
+    fallback, such as ``client_state_unavailable``, ``resource_limit``,
+    ``incompatible_graph``, ``invalid_snapshot``, ``application_error``, or
+    ``timeout``.
+
     '''
     event_name = 'client_reconnected'
+
+    reconstructed: bool
+    reconstruction_attempted: bool
+    reconstruction_reason: str | None
+
+    def __init__(self, reconstructed: bool = False, reconstruction_attempted: bool | None = None,
+            reconstruction_reason: str | None = None) -> None:
+        super().__init__()
+        self.reconstructed = reconstructed
+        self.reconstruction_attempted = reconstructed if reconstruction_attempted is None else reconstruction_attempted
+        self.reconstruction_reason = reconstruction_reason
+
+    def event_values(self) -> dict[str, Any]:
+        return dict(
+            reconstructed=self.reconstructed,
+            reconstruction_attempted=self.reconstruction_attempted,
+            reconstruction_reason=self.reconstruction_reason,
+        )
 
 class ModelEvent(Event):
     ''' Base class for all Bokeh Model events.

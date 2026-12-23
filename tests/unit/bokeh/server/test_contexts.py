@@ -18,6 +18,7 @@ import gc
 import logging
 import threading
 from threading import Event, get_ident
+from typing import Any, cast
 
 import pytest
 from tornado.ioloop import IOLoop
@@ -182,6 +183,76 @@ class TestApplicationContext:
             slow_release.set()
 
         assert (await slow).id == "slow"
+
+    async def test_reconstruction_initialization_has_an_admission_limit(self) -> None:
+        started = threading.Event()
+        release = threading.Event()
+
+        def modify_document(doc) -> None:
+            if doc.session_context.id == "first":
+                started.set()
+                assert release.wait(timeout=2)
+
+        app = Application(FunctionHandler(modify_document))
+        c = bsc.ApplicationContext(
+            app,
+            io_loop=asyncio.get_running_loop(),
+            client_session_reconstruction=True,
+            session_reconstruction_max_concurrent=1,
+        )
+        first = asyncio.create_task(c.create_session_if_needed("first", reconstruct=True))
+        try:
+            await _wait_for_event(started)
+            second = await c.create_session_if_needed("second", reconstruct=True)
+            assert not second.reconstruction_in_progress
+        finally:
+            release.set()
+
+        assert (await first).id == "first"
+        assert c._reconstruction_limiter.active == 1
+        first_connection = cast(Any, object())
+        assert c.get_session("first").claim_reconstruction(first_connection)
+        c.get_session("first").unsubscribe(first_connection)
+        assert c._reconstruction_limiter.active == 0
+
+    async def test_reconstruction_admission_is_held_after_initialization_until_terminal_state(self) -> None:
+        c = bsc.ApplicationContext(
+            Application(),
+            io_loop=asyncio.get_running_loop(),
+            client_session_reconstruction=True,
+            session_reconstruction_max_concurrent=1,
+        )
+        first = await c.create_session_if_needed("first", reconstruct=True)
+
+        second = await c.create_session_if_needed("second", reconstruct=True)
+        assert not second.reconstruction_in_progress
+
+        first_connection = cast(Any, object())
+        assert first.claim_reconstruction(first_connection)
+        first.unsubscribe(first_connection)
+        third = await c.create_session_if_needed("third", reconstruct=True)
+        assert third.reconstruction_pending
+        second_connection = cast(Any, object())
+        assert third.claim_reconstruction(second_connection)
+        third.unsubscribe(second_connection)
+
+    async def test_failed_reconstruction_is_replaced_on_immediate_retry(self) -> None:
+        c = bsc.ApplicationContext(
+            Application(),
+            io_loop=asyncio.get_running_loop(),
+            client_session_reconstruction=True,
+        )
+        failed = await c.create_session_if_needed("session", reconstruct=True)
+        failed.request_expiration()
+
+        replacement = await c.create_session_if_needed("session", reconstruct=True)
+
+        assert replacement is not failed
+        assert failed.destroyed
+        assert replacement.reconstruction_pending
+        replacement_connection = cast(Any, object())
+        assert replacement.claim_reconstruction(replacement_connection)
+        replacement.unsubscribe(replacement_connection)
 
     async def test_session_created_does_not_block_other_sessions(self) -> None:
         slow_started = threading.Event()
@@ -744,6 +815,20 @@ curdoc().template_variables["thread_id"] = get_ident()
 #-----------------------------------------------------------------------------
 
 class Test_RequestProxy:
+    def test_internal_reconnect_marker_is_not_exposed_to_application(self) -> None:
+        class Request:
+            arguments = {
+                "bokeh-session-id": [b"session"],
+                "bokeh-reconnect": [b"true"],
+                "user": [b"value"],
+            }
+
+        proxy = bsc._RequestProxy(Request())
+        assert proxy.arguments == {"user": [b"value"]}
+
+        explicit = bsc._RequestProxy(Request(), arguments=Request.arguments)
+        assert explicit.arguments == {"user": [b"value"]}
+
     def test_getattr_forwards_request_attributes(self) -> None:
         class Request:
             uri = "/app"

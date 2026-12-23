@@ -42,8 +42,10 @@ from ..io.doc import patch_curdoc
 from ..protocol import (
     patch_doc,
     pull_doc_reply,
+    reconstruct_document,
     replace_document,
 )
+from ..protocol.exceptions import SessionReconstructionError
 from ..protocol.messages import apply_patch_with_origin
 from ..util.asyncio import Loop, _asyncio_loop, _run_in_executor
 from ..util.token import generate_jwt_token
@@ -61,6 +63,7 @@ if TYPE_CHECKING:
     from ..protocol.message import Message
     from .callbacks import Callback, SessionCallback
     from .connection import ServerConnection
+    from .contexts import ReconstructionLimiter, ReconstructionPermit
     from .executor import _ServerExecutor
 
 #-----------------------------------------------------------------------------
@@ -99,6 +102,10 @@ def _serialize_pull_reply(request_id: ID, document: Document) -> Message[Any]:
 def _log_connection_lost_error(task: asyncio.Task[Any]) -> None:
     if not task.cancelled() and (error := task.exception()) is not None:
         log.error("Failed to notify connection loss: %s", error, exc_info=error)
+
+def _log_reconstruction_close_error(task: asyncio.Task[Any]) -> None:
+    if not task.cancelled() and (error := task.exception()) is not None:
+        log.error("Failed to close timed-out reconstruction: %s", error, exc_info=error)
 
 def _needs_document_lock[**P](
     func: Callable[P, Any],
@@ -182,7 +189,11 @@ class ServerSession:
     _pending_writes: list[_PendingPatch] | None
 
     def __init__(self, session_id: ID, document: Document, io_loop: Loop | None = None,
-            token: str | None = None, executor: _ServerExecutor | None = None) -> None:
+            token: str | None = None, executor: _ServerExecutor | None = None,
+            reconstruction_pending: bool = False, reconstruction_max_models: int = 100_000,
+            reconstruction_timeout_seconds: float = 30.0,
+            reconstruction_limiter: ReconstructionLimiter | None = None,
+            reconstruction_permit: ReconstructionPermit | None = None) -> None:
         if session_id is None:
             raise ValueError("Sessions must have an id")
         if document is None:
@@ -202,9 +213,23 @@ class ServerSession:
         self._destroyed = False
         self._expiration_requested = False
         self._expiration_blocked_count = 0
+        self._reconstruction_pending = reconstruction_pending
+        self._reconstruction_confirmation_pending = False
+        self._reconstruction_restored = False
+        self._reconstruction_snapshot_attempted = False
+        self._reconstruction_connection: ServerConnection | None = None
+        self._reconstruction_max_models = reconstruction_max_models
+        self._reconstruction_timeout_seconds = reconstruction_timeout_seconds
+        self._reconstruction_timeout_handle: asyncio.TimerHandle | None = None
+        self._reconstruction_deadline: float | None = None
+        self._reconstruction_started_at: float | None = None
+        self._reconstruction_claim_blocks_expiration = False
+        self._reconstruction_limiter = reconstruction_limiter
+        self._reconstruction_permit = reconstruction_permit
+        self._session_callbacks_started = False
 
-        wrapped_callbacks = [self._wrap_session_callback(cb) for cb in self._document.session_callbacks]
-        self._callbacks.add_session_callbacks(wrapped_callbacks)
+        if not reconstruction_pending:
+            self._start_session_callbacks()
 
     @property
     def document(self) -> Document:
@@ -213,6 +238,25 @@ class ServerSession:
     @property
     def id(self) -> ID:
         return self._id
+
+    @property
+    def reconstruction_pending(self) -> bool:
+        return self._reconstruction_pending
+
+    @property
+    def reconstruction_confirmation_pending(self) -> bool:
+        return self._reconstruction_confirmation_pending
+
+    @property
+    def reconstruction_in_progress(self) -> bool:
+        return self._reconstruction_pending or self._reconstruction_confirmation_pending
+
+    @property
+    def reconstruction_remaining_seconds(self) -> float | None:
+        with self._connections_lock:
+            if self._reconstruction_deadline is None:
+                return None
+            return max(0.0, self._reconstruction_deadline - time.monotonic())
 
     @property
     def token(self) -> str:
@@ -239,6 +283,10 @@ class ServerSession:
 
     def destroy(self) -> None:
         self._destroyed = True
+
+        if self._reconstruction_permit is not None:
+            self._reconstruction_permit.release()
+            self._reconstruction_permit = None
 
         self._document.destroy(self)
         del self._document
@@ -271,7 +319,87 @@ class ServerSession:
         """This should only be called by ``ServerConnection.unsubscribe_session`` or our book-keeping will be broken"""
         with self._connections_lock:
             self._subscribed_connections.discard(connection)
+            if self._reconstruction_connection is connection:
+                self._reconstruction_connection = None
+                self._release_reconstruction_claim_locked()
+                if self._reconstruction_confirmation_pending:
+                    self._reconstruction_confirmation_pending = False
+                    self._reconstruction_pending = True
+                    self._reconstruction_restored = False
             self._last_unsubscribe_time = current_time()
+
+    def claim_reconstruction(self, connection: ServerConnection) -> bool:
+        claimed = False
+        with self._connections_lock:
+            if not self.reconstruction_in_progress:
+                return False
+            if self._reconstruction_connection is None:
+                if self._reconstruction_permit is None and self._reconstruction_limiter is not None:
+                    self._reconstruction_permit = self._reconstruction_limiter.acquire()
+                    if self._reconstruction_permit is None:
+                        return False
+                self._reconstruction_connection = connection
+                self._reconstruction_started_at = time.monotonic()
+                self._expiration_blocked_count += 1
+                self._reconstruction_claim_blocks_expiration = True
+                claimed = True
+            owns = self._reconstruction_connection is connection
+        if claimed:
+            self._start_reconstruction_timeout(connection)
+        return owns
+
+    def owns_reconstruction(self, connection: ServerConnection) -> bool:
+        with self._connections_lock:
+            return self._reconstruction_connection is connection
+
+    def abandon_unstarted_reconstruction(self) -> bool:
+        with self._connections_lock:
+            if not self._reconstruction_pending or self._reconstruction_connection is not None \
+                    or self._reconstruction_snapshot_attempted:
+                return False
+            self._reconstruction_pending = False
+            self._release_reconstruction_claim_locked()
+        session_context = self.document.session_context
+        if session_context is not None and hasattr(session_context, "_reconstructing"):
+            cast(Any, session_context)._reconstructing = False
+        self._start_session_callbacks()
+        return True
+
+    def _start_reconstruction_timeout(self, connection: ServerConnection) -> None:
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return
+
+        def timed_out() -> None:
+            if not self.owns_reconstruction(connection):
+                return
+            log.warning("Session reconstruction timed out for session %r", self.id)
+            self.request_expiration()
+            task = loop.create_task(connection.close(4000, "Session reconstruction timed out"))
+            task.add_done_callback(_log_reconstruction_close_error)
+
+        with self._connections_lock:
+            self._reconstruction_deadline = time.monotonic() + self._reconstruction_timeout_seconds
+        self._reconstruction_timeout_handle = loop.call_later(
+            self._reconstruction_timeout_seconds,
+            timed_out,
+        )
+
+    def _release_reconstruction_claim_locked(self) -> None:
+        if self._reconstruction_timeout_handle is not None:
+            self._reconstruction_timeout_handle.cancel()
+            self._reconstruction_timeout_handle = None
+        self._reconstruction_deadline = None
+        self._reconstruction_started_at = None
+        if self._reconstruction_claim_blocks_expiration:
+            if self._expiration_blocked_count <= 0:
+                raise RuntimeError("mismatched reconstruction expiration block")
+            self._expiration_blocked_count -= 1
+            self._reconstruction_claim_blocks_expiration = False
+        if self._reconstruction_permit is not None:
+            self._reconstruction_permit.release()
+            self._reconstruction_permit = None
 
     @property
     def connection_count(self) -> int:
@@ -349,19 +477,87 @@ class ServerSession:
             await connection.send_message(reply)
 
         await _await_cancellation_safe(send_reply())
+        if self._reconstruction_confirmation_pending and self.owns_reconstruction(connection):
+            # Preserve server changes after the pull while session callbacks remain paused.
+            connection.subscribe_session()
 
     def _session_callback_added(self, event: SessionCallbackAdded) -> None:
+        if not self._session_callbacks_started:
+            return
         wrapped = self._wrap_session_callback(event.callback)
         self._callbacks.add_session_callback(wrapped)
 
     def _session_callback_removed(self, event: SessionCallbackRemoved) -> None:
-        self._callbacks.remove_session_callback(event.callback)
+        if self._session_callbacks_started:
+            self._callbacks.remove_session_callback(event.callback)
 
     @_needs_document_lock_on_loop
     async def _handle_push(self, message: Message[Any], connection: ServerConnection) -> Message[Any]:
         log.debug(f"pushing doc to session {self.id!r}")
         await _run_in_executor(replace_document, message, self.document)
         return connection.ok(message)
+
+    @_needs_document_lock_on_loop
+    async def _handle_reconstruct(self, message: Message[Any], connection: ServerConnection) -> Message[Any]:
+        if not self._reconstruction_pending or not self.owns_reconstruction(connection):
+            raise SessionReconstructionError("not_pending", "This session is not waiting for reconstruction")
+
+        log.debug(f"reconstructing doc for session {self.id!r}")
+        self._reconstruction_snapshot_attempted = True
+        try:
+            await self._run_in_executor(
+                reconstruct_document,
+                message,
+                self.document,
+                Setter(self, connection),
+                self._reconstruction_max_models,
+            )
+        except SessionReconstructionError as error:
+            self._await_reconstruction_confirmation(restored=False)
+            raise SessionReconstructionError(error.code, error.text, fallback=True) from error
+        except Exception as error:
+            self.request_expiration()
+            raise SessionReconstructionError(
+                "application_error",
+                "The application could not reconstruct this session",
+            ) from error
+        self._await_reconstruction_confirmation(restored=True)
+        return connection.ok(message)
+
+    @_needs_document_lock_on_loop
+    async def _handle_reconstruct_decline(self, message: Message[Any], connection: ServerConnection) -> Message[Any]:
+        if not self._reconstruction_pending or not self.owns_reconstruction(connection):
+            raise SessionReconstructionError("not_pending", "This session is not waiting for reconstruction")
+        self._await_reconstruction_confirmation(restored=False)
+        return connection.ok(message)
+
+    @_needs_document_lock_on_loop
+    async def _handle_reconstruct_complete(self, message: Message[Any], connection: ServerConnection) -> Message[Any]:
+        if not self._reconstruction_confirmation_pending or not self.owns_reconstruction(connection):
+            raise SessionReconstructionError("not_pending", "This session is not waiting for reconstruction confirmation")
+        return connection.ok(message)
+
+    @_needs_document_lock_on_loop
+    async def finalize_reconstruction(self, connection: ServerConnection) -> None:
+        if not self._reconstruction_confirmation_pending or not self.owns_reconstruction(connection):
+            raise SessionReconstructionError("not_pending", "This session is not waiting for reconstruction confirmation")
+        self._reconstruction_confirmation_pending = False
+        restored = self._reconstruction_restored
+        duration = None if self._reconstruction_started_at is None else time.monotonic() - self._reconstruction_started_at
+        with self._connections_lock:
+            self._reconstruction_connection = None
+            self._release_reconstruction_claim_locked()
+        session_context = self.document.session_context
+        if session_context is not None and hasattr(session_context, "_reconstructing"):
+            cast(Any, session_context)._reconstructing = False
+        self._start_session_callbacks()
+        connection.subscribe_session()
+        log.info(
+            "Session reconstruction completed for session %r: restored=%s duration_seconds=%s",
+            self.id,
+            restored,
+            None if duration is None else round(duration, 3),
+        )
 
     @_needs_document_lock_on_loop
     async def _handle_patch(self, message: Message[Any], connection: ServerConnection) -> Message[Any]:
@@ -389,6 +585,18 @@ class ServerSession:
             task.add_done_callback(_log_connection_lost_error)
 
         loop.call_soon_threadsafe(schedule)
+
+    def _start_session_callbacks(self) -> None:
+        if self._session_callbacks_started:
+            return
+        self._session_callbacks_started = True
+        wrapped_callbacks = [self._wrap_session_callback(cb) for cb in self._document.session_callbacks]
+        self._callbacks.add_session_callbacks(wrapped_callbacks)
+
+    def _await_reconstruction_confirmation(self, *, restored: bool) -> None:
+        self._reconstruction_pending = False
+        self._reconstruction_confirmation_pending = True
+        self._reconstruction_restored = restored
 
 #-----------------------------------------------------------------------------
 # Dev API

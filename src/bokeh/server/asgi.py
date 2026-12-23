@@ -36,7 +36,7 @@ from ..embed.resources import (
     server_extension_resources,
 )
 from ..protocol import ack
-from ..protocol.exceptions import ProtocolError
+from ..protocol.exceptions import MessageSizeError, ProtocolError
 from ..protocol.message import Message
 from ..protocol.receiver import Receiver
 from ..settings import settings
@@ -149,6 +149,16 @@ class BokehASGI:
     to authenticate dynamic HTTP and websocket requests without depending on
     an ASGI framework. WebSocket keepalive is configured on the ASGI server,
     because ASGI does not expose portable ping-frame operations.
+
+    Set ``client_session_reconstruction=True`` to let a reconnecting browser
+    restore its document as of disconnection when it reaches a process that
+    does not already hold the session. This is a single-client continuity
+    feature and does not provide distributed session ownership or fencing.
+    The ``session_reconstruction_max_models``,
+    ``session_reconstruction_max_bytes``,
+    ``session_reconstruction_timeout_seconds``, and
+    ``session_reconstruction_max_concurrent`` keyword arguments bound its
+    resource use. They are forwarded to :class:`BokehServerCore`.
     '''
 
     def __init__(
@@ -549,13 +559,45 @@ class BokehASGI:
         connection: ServerConnection | None = None
         try:
             session_id = get_session_id(token)
-            session = await self._core.create_session_if_needed(context, session_id, request, token)
-            receiver = Receiver()
-            connection = self._core.new_connection(transport, session)
-            await transport.send_message(ack())
-
+            reconnect = request.arguments.get("bokeh-reconnect", [b""])[-1] == b"true"
+            reconstruct = self._core.client_session_reconstruction and reconnect
+            missing = reconstruct and not context.has_session(session_id)
+            session = await self._core.create_session_if_needed(
+                context,
+                session_id,
+                request,
+                token,
+                reconstruct=reconstruct,
+            )
+            reconstructing = session.reconstruction_in_progress
+            limited = missing and not reconstructing
+            connection = self._core.new_connection(transport, session, subscribe_session=not reconstructing)
+            if reconstructing and not session.claim_reconstruction(connection):
+                if session.abandon_unstarted_reconstruction():
+                    reconstructing = False
+                    limited = True
+                    connection.subscribe_session()
+                else:
+                    raise ProtocolError("Another client is reconstructing this session")
+            receiver = Receiver(
+                max_reconstruction_bytes=self._core.session_reconstruction_max_bytes,
+                reconstruction_timeout_seconds=self._core.session_reconstruction_timeout_seconds,
+                expect_reconstruction=reconstructing,
+            )
+            await transport.send_message(ack(
+                session_reconstruction=reconstructing,
+                reconstruction_enabled=self._core.client_session_reconstruction,
+                reconstruction_code="resource_limit" if limited else None,
+                reconstruction_max_bytes=self._core.session_reconstruction_max_bytes if reconstructing else None,
+                reconstruction_max_models=self._core.session_reconstruction_max_models if reconstructing else None,
+            ))
             while True:
-                event = await receive()
+                remaining = session.reconstruction_remaining_seconds
+                try:
+                    event = await asyncio.wait_for(receive(), timeout=remaining) if remaining is not None else await receive()
+                except TimeoutError:
+                    await transport.close(4000, "Session reconstruction timed out")
+                    break
                 if event["type"] == "websocket.disconnect":
                     break
                 if event["type"] != "websocket.receive":
@@ -570,6 +612,9 @@ class BokehASGI:
                     reply = await connection.handle(message)
                     if reply is not None:
                         await transport.send_message(reply)
+        except MessageSizeError as error:
+            log.error("Bokeh websocket message too large: %s", error)
+            await transport.close(1009, str(error))
         except ProtocolError as error:
             log.error("Bokeh websocket protocol error: %s", error)
             await transport.close(1002, str(error))
@@ -579,7 +624,8 @@ class BokehASGI:
         finally:
             transport.closed = True
             if connection is not None and getattr(connection, "_session", None) is not None:
-                connection.session.notify_connection_lost()
+                if connection.subscribed:
+                    connection.session.notify_connection_lost()
                 self._core.client_lost(connection)
 
     def _request(self, scope: Scope) -> ServerRequest:

@@ -1,6 +1,7 @@
 import {ColumnDataChangedEvent, ColumnsPatchedEvent, ColumnsStreamedEvent, DocumentEventBatch, ModelChangedEvent} from "document"
 import type {Patch, Document, DocumentEvent, DocumentChangedEvent, SyncFlush} from "document"
 import {Message} from "protocol/message"
+import {DOMView} from "core/dom_view"
 import {Model} from "model"
 import type {ClientConnection} from "./connection"
 import {logger} from "core/logging"
@@ -9,7 +10,12 @@ import {SyncPolicyQueue} from "core/util/sync_policy"
 import type {SyncPolicyKind} from "core/util/sync_policy"
 
 export type OkMsg = Message<void>
-export type ErrorMsg = Message<{text: string, traceback: string | null}>
+export type ErrorMsg = Message<{
+  text: string
+  traceback: string | null
+  reconstruction_code?: string
+  reconstruction_fallback?: boolean
+}>
 export type PatchMsg = Message<Patch>
 
 type SessionSyncQueueKey = readonly [
@@ -78,7 +84,40 @@ export class ClientSession {
     this._connection.close()
   }
 
+  private _inert_roots: HTMLElement[] | null = null
+
+  get suspended(): boolean {
+    return this._inert_roots != null
+  }
+
+  suspend(): void {
+    this._sync_queue.cancel()
+    this._inert_roots = []
+    const roots = new Set(this.document.roots())
+    for (const view of this.document.views_manager ?? []) {
+      if (view instanceof DOMView && roots.has(view.model) && !view.el.inert) {
+        view.el.inert = true
+        this._inert_roots.push(view.el)
+      }
+    }
+  }
+
+  resume(): void {
+    this.resume_interaction()
+    this._inert_roots = null
+  }
+
+  resume_interaction(): void {
+    for (const el of this._inert_roots ?? []) {
+      el.inert = false
+    }
+    if (this._inert_roots != null) {
+      this._inert_roots = []
+    }
+  }
+
   /*protected*/ _connection_closed(): void {
+    this.resume()
     this.document.remove_on_change(this._document_listener)
     this.document.sync_flush.disconnect(this._sync_flush_listener)
     this._sync_queue.cancel()
@@ -92,6 +131,10 @@ export class ClientSession {
   }
 
   protected _document_changed(event: DocumentEvent): void {
+    if (this.suspended) {
+      return
+    }
+
     const events: DocumentChangedEvent[] = event instanceof DocumentEventBatch ? event.events : [event]
     const batch_sync = event.sync
 

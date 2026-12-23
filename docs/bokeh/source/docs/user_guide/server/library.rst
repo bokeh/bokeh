@@ -80,6 +80,54 @@ The ASGI frontend handles Bokeh document, metadata, signed ``/embed.json``
 bootstrap, static asset, and WebSocket routes, as well as application startup
 and shutdown through ASGI lifespan events.
 
+Client session reconstruction
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+An ASGI application can opt in to recovering the browser's document as it was
+when the browser detected a disconnect. This applies when the browser
+reconnects to a process that no longer holds its session.
+
+.. code-block:: python
+
+   application = BokehASGI(
+       {"/plot": Path("bkapp.py")},
+       client_session_reconstruction=True,
+   )
+
+The browser saves a snapshot at disconnect, including a copy of binary data.
+Interaction pauses while reconnecting. Changes made during this interval
+are discarded. The browser uploads the snapshot only if the server requests
+it for a missing session. If the state is unavailable or does not
+match the new application document, the browser loads the new server document.
+The same fallback applies when the server's concurrent reconstruction limit is
+reached. If an application callback fails during restoration, the browser
+reconnects and requests a fresh document without repeating the failed upload.
+
+The server matches models by type and position in the document, including
+root order, property names, list positions and map keys. Model IDs can change.
+Keep these positions stable across workers. Swapping two otherwise identical
+widgets can restore their values to the wrong widgets.
+
+Applications can check ``curdoc().session_context.reconstructing`` while
+building the new session. The browser's ``ClientReconnected`` event reports whether restoration
+was attempted and whether it succeeded.
+
+This is single-client recovery within an ASGI deployment. It does not restore
+server-side Python state or coordinate multiple clients across workers. Keep
+the same application code and signing secret on each worker. The
+``session_reconstruction_max_models``, ``session_reconstruction_max_bytes``,
+``session_reconstruction_timeout_seconds``, and
+``session_reconstruction_max_concurrent`` arguments limit resource use. Set the
+ASGI server's WebSocket message limit high enough for the configured snapshot
+size.
+
+Reconnection uses the page's original session token. Once that token expires,
+the server rejects the connection before reconstruction can begin. The default
+``session_token_expiration`` is 300 seconds. Raising it can extend the recovery
+window, but also extends the lifetime of a stolen token. Token renewal across
+long-lived pages is tracked in
+`issue #16039 <https://github.com/bokeh/bokeh/issues/16039>`_.
+
 Reverse proxy deployment
 ~~~~~~~~~~~~~~~~~~~~~~~~
 
