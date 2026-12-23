@@ -572,9 +572,10 @@ baseline filename.
 
 Use **1:1** to view all images in a test at full size. Focus an image with
 :kbd:`Tab`, then scroll with the arrow keys. Press :kbd:`Escape` to fit them again.
-Expand **Layout baseline** to compare layout changes. The **Layout diff** menu
-switches between side-by-side and unified views. Removed lines start with a
-minus sign and added lines start with a plus sign.
+Expand **Text layout baseline** to inspect the recorded layout. When at least
+one visible result has a layout change, use **Text layout diff** to switch
+between side-by-side and unified views. Removed lines start with a minus sign
+and added lines start with a plus sign.
 
 The **Colors** menu offers red/green, blue/orange, and high-contrast palettes
 for diffs and status badges. The browser remembers your palette and diff view.
