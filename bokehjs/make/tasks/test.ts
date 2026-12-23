@@ -52,7 +52,9 @@ task("test:codebase:compile", async () => {
 
 task("test:devtools", async () => {
   compile_typescript("./test/devtools/tsconfig.json")
-  await node(["--test", "./test/devtools/_build/image.test.js", "./test/devtools/_build/browser-executable.test.js"])
+  await node(["--test", "./test/devtools/_build/image.test.js", "./test/devtools/_build/browser-executable.test.js", "./test/devtools/_build/report.test.js"], {
+    BOKEH_TEST_CHROMIUM: await chromium_executable(),
+  })
 })
 
 task("test:make", async () => {
