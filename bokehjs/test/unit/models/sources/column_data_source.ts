@@ -34,6 +34,21 @@ describe("column_data_source module", () => {
       expect(changes).to.be.equal([{structural: true}])
     })
 
+    for (const event of ["data", "change"] as const) {
+      it(`reports an explicit edit inside a ${event} listener exactly once`, () => {
+        const {source, changes} = observe()
+        const signal = event == "data" ? source.properties.data.change : source.change
+        signal.connect(() => {
+          if (source.get("x")[0] == 2) {
+            source.get("x")[0] = 3
+            source.change.emit()
+          }
+        })
+        source.data = {x: [2]}
+        expect(changes).to.be.equal([{structural: true}, {structural: true}])
+      })
+    }
+
     it("ignores unrelated property changes", () => {
       const {source, changes} = observe()
       source.name = "renamed"

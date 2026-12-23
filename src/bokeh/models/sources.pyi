@@ -204,6 +204,8 @@ type MeshCells = (
     Sequence[MeshConnectivity | MeshCellRecord] | npt.NDArray[Any] | IntoDataFrame
 )
 
+MESH_VIRTUAL_FIELDS: tuple[str, ...]
+
 class _MeshDataSourceInit(_IndexedDataSourceInit, total=False):
     vertices: MeshVertices
     cells: MeshCells

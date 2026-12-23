@@ -64,6 +64,7 @@ from ..glyphs import (
 )
 from ..graphics import Marking, PathPlacement
 from ..sources import (
+    MESH_VIRTUAL_FIELDS,
     ColumnDataSource,
     GeometryDataSource,
     IndexedDataSource,
@@ -162,7 +163,7 @@ class GlyphRenderer(DataRenderer):
                 return
             if len(cells.data.get(source.connectivity_field, ())) == 0:
                 return
-            colnames = [*cells.column_names, "geometry", "xs", "ys", "zs"]
+            colnames = [*cells.column_names, *MESH_VIRTUAL_FIELDS]
         elif isinstance(source, ColumnDataSource) and not isinstance(source, WebDataSource):
             colnames = source.column_names
         else:

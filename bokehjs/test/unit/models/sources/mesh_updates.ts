@@ -9,6 +9,18 @@ import {MeshDataSource} from "@bokehjs/models/sources/mesh_data_source"
 
 describe("MeshDataSource updates", () => {
   describe("field changes", () => {
+    it("regathers coordinates edited inside a vertex data callback", () => {
+      const vertices = ColumnDataSource.create({data: {x: [0], y: [1]}})
+      const mesh = MeshDataSource.create({vertices, cells: [[0]]})
+      vertices.properties.data.change.connect(() => {
+        expect(mesh.get("xs")).to.be.equal([[2]])
+        vertices.get("x")[0] = 99
+        vertices.change.emit()
+      })
+      vertices.data = {x: [2], y: [1]}
+      expect(mesh.get("xs")).to.be.equal([[99]])
+    })
+
     for (const [field, point] of [
       ["x_field", [4, 2, 3]], ["y_field", [1, 4, 3]], ["z_field", [1, 2, 4]],
     ] as const) {

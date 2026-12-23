@@ -5,6 +5,7 @@ import bokeh.models.sources as bms
 from bokeh.core.serialization import MAX_SAFE_INT
 from bokeh.core.validation import check_integrity
 from bokeh.core.validation.errors import MALFORMED_MESH_SOURCE
+from bokeh.core.validation.warnings import SHADOWED_MESH_FIELDS
 from bokeh.document import Document
 from bokeh.models.selections import IntersectRenderers, Selection
 from bokeh.plotting import figure
@@ -135,6 +136,54 @@ class TestMeshVertexID:
     def test_missing_field(self) -> None:
         with pytest.raises(ValueError, match="unknown vertex ID field 'node'"):
             bms._mesh_vertex_rows(bms.ColumnDataSource(), "node")
+
+
+class TestDenseMeshIDs:
+    @pytest.mark.parametrize(("ids", "cells"), [
+        (np.array([30, -5, 10]), np.array([[10, 30], [-5, 10]], dtype=np.int32)),
+        (np.array([MAX_SAFE_INT, 0], dtype=np.uint64), np.array([[0, MAX_SAFE_INT]])),
+        (np.array([-MAX_SAFE_INT, 0]), np.array([[0]], dtype=np.uint64)),
+        (np.array([], dtype=int), np.empty((0, 3), dtype=int)),
+    ])
+    def test_valid(self, ids, cells) -> None:
+        assert bms._valid_dense_mesh_ids(ids, cells, len(ids), omit=False)
+
+    @pytest.mark.parametrize("omit", [False, True])
+    @pytest.mark.parametrize(("ids", "cells"), [
+        ([10], np.array([[10]])),
+        (np.array([10]), [[10]]),
+        (np.array([10.0]), np.array([[10]])),
+        (np.array([10]), np.array([[10.0]])),
+        (np.array([[10]]), np.array([[10]])),
+        (np.array([10]), np.array([10])),
+    ])
+    def test_defer_to_scalar_validation(self, ids, cells, omit) -> None:
+        assert not bms._valid_dense_mesh_ids(ids, cells, len(ids), omit=omit)
+
+    @pytest.mark.parametrize("policy", ["error", "omit"])
+    @pytest.mark.parametrize(("ids", "cells", "message"), [
+        ([10, 20, 10], [[10]], "duplicate mesh vertex ID 10 at row 2"),
+        ([MAX_SAFE_INT + 1], np.empty((0, 1), dtype=int), "JavaScript safe integer range"),
+        ([10], [[-MAX_SAFE_INT - 1]], "JavaScript safe integer range"),
+        ([10], [[2**64 - 1]], "JavaScript safe integer range"),
+    ])
+    def test_errors_retain_scalar_diagnostics(self, ids, cells, message, policy) -> None:
+        vertices = dict(id=np.array(ids), x=np.zeros(len(ids)), y=np.zeros(len(ids)))
+        with pytest.raises(ValueError, match=message):
+            bms.MeshDataSource(vertices=vertices, cells=np.asarray(cells),
+                               vertex_id_field="id", invalid_references=policy)
+
+    @pytest.mark.parametrize("omit", [False, True])
+    @pytest.mark.parametrize(("reference", "length"), [(20, 1), (99, 2)])
+    def test_unresolved_ids(self, reference, length, omit) -> None:
+        assert bms._valid_dense_mesh_ids(np.array([10, 20]), np.array([[reference]]), length, omit=omit) == omit
+
+    def test_revalidate_after_edit(self) -> None:
+        mesh = bms.MeshDataSource(vertices=dict(id=np.array([30, 10]), x=[0, 1], y=[0, 1]),
+                                  cells=np.array([[10], [30]]), vertex_id_field="id")
+        mesh.vertices.patch(dict(id=[(0, 20)]))
+        [error] = check_integrity([mesh]).error
+        assert error.extra == "unknown mesh vertex ID 30 in cell 1"
 
 
 class TestMeshReferences:
@@ -390,12 +439,46 @@ class TestMeshDataFrames:
 
 
 class TestMeshValidation:
+    @pytest.mark.parametrize("policy", ["error", "omit"])
     @pytest.mark.parametrize("field", ["x_field", "y_field"])
-    def test_missing_coordinate_field(self, field) -> None:
-        mesh = bms.MeshDataSource(vertices=dict(x=[0], y=[0]), cells=[[0]], **{field: "missing"})
+    def test_missing_coordinate_field(self, field, policy) -> None:
+        with pytest.raises(ValueError, match="unknown mesh coordinate field 'missing'"):
+            bms.MeshDataSource(vertices=dict(x=[0], y=[0]), invalid_references=policy, **{field: "missing"})
+
+    @pytest.mark.parametrize("field", ["x_field", "y_field"])
+    def test_revalidate_coordinate_field(self, field) -> None:
+        mesh = bms.MeshDataSource(vertices=[[0, 0]], cells=[[0]])
+        setattr(mesh, field, "missing")
         [error] = check_integrity([mesh]).error
         assert error.code == MALFORMED_MESH_SOURCE.code
         assert error.extra == "unknown mesh coordinate field 'missing'"
+
+    def test_missing_dataframe_coordinate(self) -> None:
+        pd = pytest.importorskip("pandas")
+        with pytest.raises(ValueError, match="unknown mesh coordinate field 'Y'"):
+            bms.MeshDataSource(vertices=pd.DataFrame({"X": [0], "y": [0]}), x_field="X", y_field="Y")
+
+    @pytest.mark.parametrize("field", ["geometry", "xs", "ys", "zs"])
+    def test_shadowed_cell_column(self, field) -> None:
+        mesh = bms.MeshDataSource(vertices=[[0, 0]], cells={"vertices": [[0]], field: [17]})
+        [warning] = check_integrity([mesh]).warning
+        assert warning.code == SHADOWED_MESH_FIELDS.code
+        assert warning.extra == f"{mesh}: {field}"
+        assert mesh.cells.data[field] == [17]
+
+    def test_shadowed_record_fields(self) -> None:
+        cells = bms.RecordDataSource(records=[dict(vertices=[0]), dict(vertices=[1], ys=1, geometry=2)])
+        mesh = bms.MeshDataSource(vertices=[[0, 0], [1, 1]], cells=cells)
+        [warning] = check_integrity([mesh]).warning
+        assert warning.extra == f"{mesh}: geometry, ys"
+
+    def test_shadowing_tracks_cell_columns_only(self) -> None:
+        mesh = bms.MeshDataSource(vertices=dict(x=[0], y=[0], xs=[1]), cells=[[0]])
+        assert check_integrity([mesh]).warning == []
+        mesh.cells.data["xs"] = [2]
+        assert len(check_integrity([mesh]).warning) == 1
+        del mesh.cells.data["xs"]
+        assert check_integrity([mesh]).warning == []
 
     @pytest.mark.parametrize(("coordinates", "missing"), [([0, 1], True), ([0, 1, 0, 5], False)])
     @pytest.mark.parametrize("policy", ["error", "omit"])

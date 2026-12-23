@@ -65,7 +65,10 @@ from ..core.property.wrappers import PropertyValueContainer
 from ..core.serialization import MAX_SAFE_INT
 from ..core.validation import error, warning
 from ..core.validation.errors import MALFORMED_MESH_SOURCE
-from ..core.validation.warnings import GEOMETRY_ATTRIBUTE_LENGTH_MISMATCH
+from ..core.validation.warnings import (
+    GEOMETRY_ATTRIBUTE_LENGTH_MISMATCH,
+    SHADOWED_MESH_FIELDS,
+)
 from ..geometry import Polygon, polygon
 from ..model import Model
 from ..util.dataclasses import is_dataclass
@@ -1815,6 +1818,8 @@ class GraphDataSource(DataSource):
     The indexed data source containing edge records.
     """)
 
+MESH_VIRTUAL_FIELDS = ("geometry", "xs", "ys", "zs")
+
 def _default_mesh_vertices() -> ColumnDataSource:
     return ColumnDataSource(data=dict(x=[], y=[]))
 
@@ -1931,6 +1936,18 @@ def _mesh_vertex_rows(vertices: ColumnDataSource, id_field: str) -> dict[str | i
         rows[key] = index
     return rows
 
+def _valid_dense_mesh_ids(ids: Any, connectivity: Any, length: int | None, *, omit: bool) -> bool:
+    """Check dense integer IDs in bulk, falling back to scalar validation for diagnostics."""
+    for values, ndim in ((ids, 1), (connectivity, 2)):
+        if type(values) is not np.ndarray or values.ndim != ndim or values.dtype.kind not in "iu":
+            return False
+        if values.size and (values.min() < -MAX_SAFE_INT or values.max() > MAX_SAFE_INT):
+            return False
+    if np.unique(ids).size != ids.size:
+        return False
+    # Only rows present in every vertex column can be referenced during partial updates.
+    return omit or bool(np.isin(connectivity, ids[:length]).all())
+
 def _validate_mesh_references(vertices: IndexedDataSource, cells: IndexedDataSource, connectivity_field: str,
                               vertex_id_field: str | None, *, omit: bool) -> None:
     rows = None
@@ -1939,6 +1956,10 @@ def _validate_mesh_references(vertices: IndexedDataSource, cells: IndexedDataSou
         # Match BokehJS's shortest available row count during partial column updates.
         length = min((len(column) for column in vertices.data.values()), default=None)
         if vertex_id_field is not None:
+            if isinstance(cells, ColumnDataSource) and _valid_dense_mesh_ids(
+                vertices.data.get(vertex_id_field), cells.data.get(connectivity_field), length, omit=omit,
+            ):
+                return
             rows = _mesh_vertex_rows(vertices, vertex_id_field)
 
     if not isinstance(cells, ColumnDataSource):
@@ -1974,6 +1995,13 @@ def _validate_mesh_references(vertices: IndexedDataSource, cells: IndexedDataSou
             if not omit and (index < 0 or (length is not None and index >= length)):
                 raise ValueError(f"mesh connectivity index {index} is out of bounds")
 
+def _mesh_coordinate_error(vertices: IndexedDataSource, x_field: str, y_field: str) -> str | None:
+    if isinstance(vertices, ColumnDataSource):
+        for field in (x_field, y_field):
+            if field not in vertices.data:
+                return f"unknown mesh coordinate field {field!r}"
+    return None
+
 class MeshDataSource(IndexedDataSource):
     ''' A cell-indexed source containing shared vertices and mesh connectivity.
 
@@ -1986,9 +2014,11 @@ class MeshDataSource(IndexedDataSource):
 
     ``vertices`` and ``cells`` accept eager dataframes supported by Narwhals,
     with ``x_field``, ``y_field``, and ``connectivity_field`` identifying the
-    relevant columns. Other columns remain available as vertex or cell
-    attributes. In addition to connectivity arrays and column mappings,
-    ``cells`` accepts row mappings or ``(connectivity, attributes)`` pairs.
+    relevant columns. For column-backed vertices the x and y fields must
+    exist at construction. The z field is optional. Other columns remain
+    available as vertex or cell attributes. In addition to connectivity
+    arrays and column mappings, ``cells`` accepts row mappings or
+    ``(connectivity, attributes)`` pairs.
     Individual connectivity rows may also be one-dimensional NumPy arrays.
     A flat list or one-dimensional NumPy array supplies a single cell. An
     empty input supplies no cells.
@@ -2015,6 +2045,8 @@ class MeshDataSource(IndexedDataSource):
     as well as virtual ``xs``, ``ys``, and (when present) ``zs`` fields. These
     are gathered through cell connectivity, which keeps shared coordinates
     compact in serialized documents while allowing glyphs to consume the mesh.
+    Document validation warns if any of these names hide cell fields. The
+    original values remain accessible through ``mesh.cells``.
 
     In JavaScript callbacks, use ``mesh.vertex_indices()`` to resolve cell
     connectivity to vertex rows, ``mesh.edges()`` to iterate over unique edges,
@@ -2034,6 +2066,8 @@ class MeshDataSource(IndexedDataSource):
         raw_cells = kwargs.pop("cells", None)
         fields = (kwargs.get("x_field", "x"), kwargs.get("y_field", "y"), kwargs.get("z_field", "z"))
         vertices = _mesh_vertex_source(raw_vertices, vertex_id_field, fields)
+        if (message := _mesh_coordinate_error(vertices, fields[0], fields[1])) is not None:
+            raise ValueError(message)
         if raw_cells is None:
             cells = ColumnDataSource({connectivity_field: []})
         else:
@@ -2055,10 +2089,18 @@ class MeshDataSource(IndexedDataSource):
 
     @error(MALFORMED_MESH_SOURCE)
     def _check_coordinates(self) -> str | None:
-        if isinstance(self.vertices, ColumnDataSource):
-            for field in (self.x_field, self.y_field):
-                if field not in self.vertices.data:
-                    return f"unknown mesh coordinate field {field!r}"
+        return _mesh_coordinate_error(self.vertices, self.x_field, self.y_field)
+
+    @warning(SHADOWED_MESH_FIELDS)
+    def _check_shadowed_fields(self) -> str | None:
+        if isinstance(self.cells, (ColumnDataSource, GeometryDataSource)):
+            names = set(MESH_VIRTUAL_FIELDS).intersection(self.cells.data)
+        elif isinstance(self.cells, RecordDataSource):
+            names = {key for row in self.cells.records for key in row if key in MESH_VIRTUAL_FIELDS}
+        else:
+            return None
+        if names:
+            return f"{self}: {', '.join(sorted(names))}"
         return None
 
     vertices = Readonly(Instance(IndexedDataSource), default=_default_mesh_vertices, help="""

@@ -637,6 +637,18 @@ To change an existing cell, patch its row:
 
     cells.patch(dict(vertex_indices=[(0, [0, 1, 3])]))
 
+For the nested lists in this example, a JavaScript callback can replace
+one row in place and call ``cells.change.emit()`` to refresh the gathered
+values in the browser.
+
+.. code-block:: javascript
+
+    cells.get("vertex_indices")[0] = [0, 1, 3]
+    cells.change.emit()
+
+Use ``patch()``, ``stream()``, or assign new data to send changes to a Bokeh
+server. An explicit ``change.emit()`` only notifies local listeners.
+
 Python ``ColumnDataSource.stream()`` does not accept two-dimensional NumPy
 columns. For a shaped connectivity array, replace ``cells.data`` instead:
 
@@ -648,10 +660,6 @@ columns. For a shaped connectivity array, replace ``cells.data`` instead:
         [0, 1, 4],
         [1, 2, 4],
     ], dtype=np.int32))
-
-Use these source update methods in JavaScript callbacks too. Editing an index
-array in place and then calling ``cells.change.emit()`` does not refresh the
-gathered values.
 
 .. _ug_basic_data_mesh_source:
 
@@ -672,15 +680,18 @@ and larger polygons can share a mesh. Cells may overlap. Hovering over an
 overlap can return a separate result for each cell under the pointer.
 
 For coordinate arrays, ``x_field``, ``y_field``, and ``z_field`` name the
-generated columns and must be distinct. For mappings and dataframes, they
-identify existing columns. Use ``connectivity_field`` to name the cell column
-containing vertex references.
+generated columns and must be distinct. For mappings, dataframes, and
+|ColumnDataSource| inputs, the constructor checks that the named x and y
+columns exist. The z column is optional. Use ``connectivity_field`` to name
+the cell column containing vertex references.
 
 To :ref:`draw the mesh <ug_basic_areas_meshes>`, use ``p.geometry(source=mesh)``.
 BokehJS builds the virtual ``geometry`` field from the shared coordinates
 and connectivity. The mesh also reserves ``xs``, ``ys``, and ``zs`` for virtual
 fields. The ``zs`` field is available when the vertices have a z column.
-Read cell columns with reserved names through ``mesh.cells``. Selections
+If a cell field uses a reserved name, document validation reports a
+``SHADOWED_MESH_FIELDS`` warning. Rename the field to use it directly on
+the mesh, or read the original values through ``mesh.cells``. Selections
 refer to cell rows and share the ``cells`` source's selection by default.
 
 Using node IDs
@@ -690,6 +701,10 @@ Pass any dataframe supported by |ColumnDataSource| to either child source.
 If your cells refer to node IDs, set ``vertex_id_field`` to the column of
 unique IDs in the vertex table. IDs can be strings or JavaScript-safe
 integers. Reordering the vertex rows leaves the connectivity unchanged.
+For large meshes with the same number of vertices per cell, use a
+one-dimensional NumPy integer array for the IDs and a two-dimensional
+NumPy integer array for connectivity. Python checks these arrays in bulk
+at construction and during document validation.
 
 In this example, each element has a hydraulic conductivity and each node
 has an elevation and a concentration. Hover over a cell to see its

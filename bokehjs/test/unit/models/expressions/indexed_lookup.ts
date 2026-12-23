@@ -26,6 +26,29 @@ class IDSource extends RecordDataSource {
 }
 
 describe("IndexedLookup", () => {
+  it("invalidates values cached before an in-place edit in a data callback", () => {
+    const source = ColumnDataSource.create({data: {x: [1]}})
+    const indices = ColumnDataSource.create({data: {i: [0]}})
+    const lookup = IndexedLookup.create({source, field: "x", indices: "i"})
+    source.properties.data.change.connect(() => {
+      expect(lookup.v_compute(indices)).to.be.equal([2])
+      source.get("x")[0] = 99
+      source.change.emit()
+    })
+    source.data = {x: [2]}
+    expect(lookup.v_compute(indices)).to.be.equal([99])
+  })
+
+  it("regathers after an explicit edit to the index column", () => {
+    const source = ColumnDataSource.create({data: {x: [10, 20]}})
+    const indices = ColumnDataSource.create({data: {i: [[0]]}})
+    const lookup = IndexedLookup.create({source, field: "x", indices: "i"})
+    expect(lookup.v_compute(indices)).to.be.equal([[10]])
+    indices.get("i")[0] = [1]
+    indices.change.emit()
+    expect(lookup.v_compute(indices)).to.be.equal([[20]])
+  })
+
   it("rebinds dependencies without emitting an extra change on replacement", () => {
     const original = RecordDataSource.create({records: [{x: 10}]})
     const replacement = RecordDataSource.create({records: [{x: 20}]})

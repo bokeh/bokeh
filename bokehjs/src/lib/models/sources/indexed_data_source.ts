@@ -102,7 +102,7 @@ export abstract class IndexedDataSource extends DataSource {
   /** Handle change.emit() after in-place edits, independently of property updates. */
   protected _connect_explicit_data_changes(on_edit = () => this.data_changed.emit({structural: true})): void {
     this.connect(this.change, () => {
-      if (!this._setting_properties) {
+      if (this._explicit_change) {
         on_edit()
       }
     })
