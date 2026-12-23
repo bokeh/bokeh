@@ -57,7 +57,6 @@ from os.path import join
 from typing import Any
 from urllib.parse import quote
 
-import toml
 from docutils import nodes, utils
 from sphinx.util.nodes import split_explicit_title
 
@@ -164,6 +163,8 @@ def bokeh_minpy(
     empty.
 
     """
+    import toml
+
     pyproject = toml.load(join(REPO_TOP, "pyproject.toml"))
     node = nodes.Text(pyproject["project"]["requires-python"].lstrip(">="))
     return [node], []
@@ -214,6 +215,8 @@ def bokeh_requires(
     empty.
 
     """
+    import toml
+
     pyproject = toml.load(join(REPO_TOP, "pyproject.toml"))
     node = nodes.bullet_list()
     for dep in pyproject["project"]["dependencies"]:
