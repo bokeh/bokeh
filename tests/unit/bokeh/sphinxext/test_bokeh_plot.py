@@ -15,7 +15,6 @@ import pytest
 from docutils import nodes
 from docutils.utils import new_document
 from sphinx.application import Sphinx
-from sphinx.errors import SphinxError
 
 from bokeh import __version__
 from bokeh.embed.resources import (
@@ -169,47 +168,56 @@ def test_bokeh_plot_build_loads_resources_before_multiple_plots(
 
 
 @pytest.mark.parametrize("builder", ["html", "markdown"])
-def test_file_source_link(tmp_path: Path, builder: str) -> None:
+def test_hidden_plot_source_link(tmp_path: Path, builder: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    import bokeh.sphinxext._internal as internal
+
     source = tmp_path / "source"
-    page = source / "guide"
-    page.mkdir(parents=True)
-    extensions = ["bokeh.sphinxext.bokeh_plot"]
+    source.mkdir()
+    monkeypatch.setattr(internal, "REPO_TOP", source)
+    extensions = ["bokeh.sphinxext.bokeh_plot", "bokeh.sphinxext._internal.bokeh_roles"]
     if builder == "markdown":
         pytest.importorskip("sphinx_markdown_builder")
         extensions.append("sphinx_markdown_builder")
     (source / "conf.py").write_text(
-        f"extensions = {extensions!r}\n"
-        'master_doc = "guide/index"\n', encoding="utf-8",
+        f"extensions = {extensions!r}\nversion = '4.0.0.dev1+2.gabcdef1'\n", encoding="utf-8",
     )
-    script = "from bokeh.io import show\nfrom bokeh.models import Div\nshow(Div(text='file source'))\n"
-    (source / "example.py").write_text(script, encoding="utf-8")
-    index = page / "index.rst"
-    index.write_text("Plot\n====\n\n.. bokeh-plot:: example.py\n    :source-position: link\n", encoding="utf-8")
+    script = "from bokeh.io import show\nfrom bokeh.models import Div\nshow(Div(text='example'))\n"
+    for name in ["hidden", "visible"]:
+        (source / f"{name}.py").write_text(script, encoding="utf-8")
+    (tmp_path / "external.py").write_text(script, encoding="utf-8")
+    (source / "index.rst").write_text(dedent("""
+        Plots
+        =====
+
+        .. bokeh-plot:: hidden.py
+            :source-position: none
+
+        .. bokeh-plot:: ../external.py
+            :source-position: none
+
+        .. bokeh-plot:: visible.py
+            :source-position: above
+
+        .. bokeh-plot::
+            :source-position: none
+
+            from bokeh.io import show
+            from bokeh.models import Div
+            show(Div(text="inline"))
+    """), encoding="utf-8")
     output = tmp_path / "output"
-    log = StringIO()
+    warnings = StringIO()
     app = Sphinx(str(source), str(source), str(output), str(tmp_path / "doctrees"),
-                 builder, status=StringIO(), warning=log, freshenv=True)
+                 builder, status=StringIO(), warning=warnings, freshenv=True)
     app.build()
-    assert app.statuscode == 0, log.getvalue()
-    [download] = list((output / "_downloads").glob("*/example.py"))
-    assert download.read_bytes() == (source / "example.py").read_bytes()
-    page_text = (output / "guide" / ("index.html" if builder == "html" else "index.md")).read_text(encoding="utf-8")
-    assert "../" + download.relative_to(output).as_posix() in page_text
-    assert "Download example.py" in page_text
-    assert "from bokeh.io import show" not in page_text
-
-
-def test_inline_source_link_requires_a_file(tmp_path: Path) -> None:
-    source = tmp_path / "source"
-    source.mkdir()
-    (source / "conf.py").write_text('extensions = ["bokeh.sphinxext.bokeh_plot"]\n')
-    (source / "index.rst").write_text(
-        "Plot\n====\n\n.. bokeh-plot::\n    :source-position: link\n\n    raise AssertionError('must not execute')\n",
-    )
-    app = Sphinx(str(source), str(source), str(tmp_path / "html"), str(tmp_path / "doctrees"),
-                 "html", status=StringIO(), warning=StringIO(), freshenv=True)
-    with pytest.raises(SphinxError, match="requires a source file"):
-        app.build()
+    assert app.statuscode == 0, warnings.getvalue()
+    page = (output / ("index.html" if builder == "html" else "index.md")).read_text(encoding="utf-8")
+    prefix = "https://github.com/bokeh/bokeh/tree/abcdef1/"
+    assert page.count(prefix) == 1
+    assert prefix + "hidden.py" in page
+    assert ("View source on GitHub" in page) == (builder == "html")
+    assert ("The plot at this position" in page) == (builder == "markdown")
+    assert not (output / "_downloads").exists()
 
 
 @pytest.mark.parametrize("relative", [False, True])

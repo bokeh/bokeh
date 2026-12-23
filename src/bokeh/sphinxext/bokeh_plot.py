@@ -39,9 +39,10 @@ process-docstring (bool):
     Whether to display the docstring in a formatted block
     separate from the source.
 
-source-position (enum('above', 'below', 'none', 'link')):
-    Where to locate the block of formatted source code (if anywhere). For a
-    file-based example, use ``link`` to offer a download below the plot instead.
+source-position (enum('above', 'below', 'none')):
+    Where to locate the block of formatted source code (if anywhere). When the
+    source file belongs to the Bokeh repository and its code is hidden, the
+    Bokeh documentation links to the file on GitHub.
 
 linenos (bool):
     Whether to display line numbers along with the source.
@@ -185,7 +186,7 @@ class BokehPlotDirective(BokehDirective):
 
     option_spec: ClassVar[dict[str, Callable[[str], Any]] | None] = {
         "process-docstring": _flag,
-        "source-position": lambda x: choice(x, ("below", "above", "none", "link")),
+        "source-position": lambda x: choice(x, ("below", "above", "none")),
         "linenos": _flag,
     }
 
@@ -218,9 +219,9 @@ class BokehPlotDirective(BokehDirective):
         process_docstring = self.options.get("process-docstring", False)
         intro = self.parse(docstring, '<bokeh-content>') if docstring and process_docstring else []
 
-        above, below = self.process_code_block(source, path, docstring)
+        above, below = self.process_code_block(source, docstring)
         if not above and not below:
-            below = self.process_markdown_source(source, path, docstring)
+            below = self.process_hidden_source(source, path, docstring)
 
         autoload = [autoload_script(
             height_hint=height_hint, script_tag=script_tag, requirements=self._requirements,
@@ -228,19 +229,11 @@ class BokehPlotDirective(BokehDirective):
 
         return target + intro + above + autoload + below
 
-    def process_code_block(self, source: str, path: str, docstring: str | None) -> tuple[list[Any], list[Any]]:
+    def process_code_block(self, source: str, docstring: str | None) -> tuple[list[Any], list[Any]]:
         source_position = self.options.get("source-position", "below")
 
         if source_position == "none":
             return [], []
-
-        if source_position == "link":
-            # A leading slash makes Sphinx resolve the target from the source
-            # directory even when the directive appears on a nested page.
-            target = "/" + relpath(path, self.env.srcdir).replace(sep, "/")
-            reference = addnodes.download_reference("", nodes.Text(f"Download {basename(path)}"), reftarget=target)
-            set_source_info(self, reference)
-            return [], [nodes.paragraph("", "", reference)]
 
         source = _remove_module_docstring(source, docstring).strip()
 
@@ -256,9 +249,10 @@ class BokehPlotDirective(BokehDirective):
 
         return [], []
 
-    def process_markdown_source(self, source: str, path: str, docstring: str | None) -> list[Any]:
+    def process_hidden_source(self, source: str, path: str, docstring: str | None) -> list[Any]:
         '''Return a stand-in for a plot that is displayed without its source.
 
+        HTML links to the example in the repository when possible.
         The Markdown version of a page has no plots. A plot without its source
         would leave nothing behind, so link to the source, or include it.
 
@@ -270,9 +264,13 @@ class BokehPlotDirective(BokehDirective):
         if repo_path is not None and BOKEH_ROLES in self.env.config.extensions:
             text = f"The plot at this position is not part of this Markdown page. Its source code is :bokeh-tree:`{repo_path}`."
             only += self.parse(text, "<bokeh-content>")
-        else:
-            source = _remove_module_docstring(source, docstring).strip()
-            only += nodes.literal_block(source, source, language="python", classes=[])
+            html = addnodes.only(expr="html")
+            set_source_info(self, html)
+            html += self.parse(f":bokeh-tree:`View source on GitHub <{repo_path}>`", "<bokeh-content>")
+            return [html, only]
+
+        source = _remove_module_docstring(source, docstring).strip()
+        only += nodes.literal_block(source, source, language="python", classes=[])
         return [only]
 
     def process_args_or_content(self) -> tuple[str, str]:
@@ -282,8 +280,6 @@ class BokehPlotDirective(BokehDirective):
 
         env = cast(Any, self.env)
         if self.content:
-            if self.options.get("source-position") == "link":
-                raise SphinxError("bokeh-plot:: source-position 'link' requires a source file")
             log.debug(f"[bokeh-plot] handling inline content in {env.docname!r}")
             path = env.bokeh_plot_auxdir  # code runner just needs any real path
             return "\n".join(self.content), path
@@ -454,7 +450,7 @@ def setup(app: Any) -> _PlotSphinxSpec:
     app.connect("env-merge-info", env_merge_info)
     app.connect("env-purge-doc", env_purge_doc)
 
-    return _PlotSphinxSpec(**PARALLEL_SAFE, env_version=4)
+    return _PlotSphinxSpec(**PARALLEL_SAFE, env_version=5)
 
 # -----------------------------------------------------------------------------
 # Private API

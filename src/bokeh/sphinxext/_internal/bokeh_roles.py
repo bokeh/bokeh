@@ -245,9 +245,7 @@ def bokeh_tree(
     empty.
 
     """
-    app = inliner.document.settings.env.app
-
-    tag, _, local = app.env.config["version"].partition("+")
+    tag, _, local = inliner.document.settings.env.config["version"].partition("+")
     _, _, revision = local.partition(".g")
     revision = revision.partition(".")[0]
     if revision and all(char in "0123456789abcdef" for char in revision):

@@ -84,8 +84,8 @@ New features
   restored value. Interactions with tools, e.g. panning a plot, aren't
   affected.
 
-* The ``bokeh-plot`` Sphinx directive accepts ``:source-position: link`` to
-  provide a download of an example file without displaying its code inline
+* File-based ``bokeh-plot`` examples in the Bokeh documentation now link to
+  their source on GitHub when the code is hidden
   (:bokeh-issue:`9962`).
 * The documentation is now also available as Markdown, for AI coding agents
   and other tools. Every page has a Markdown version at the same URL with a

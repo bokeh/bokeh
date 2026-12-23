@@ -1205,7 +1205,7 @@ Delete patch/multi-line
   the mouse is within the plot area.
 
 .. bokeh-plot:: __REPO__/examples/interaction/tools/poly_draw.py
-    :source-position: link
+    :source-position: none
 
 
 PolyEditTool
@@ -1253,7 +1253,7 @@ Delete vertex
   cursor is within the plot area.
 
 .. bokeh-plot:: __REPO__/examples/interaction/tools/poly_edit.py
-    :source-position: link
+    :source-position: none
 
 
 .. _ug_interaction_tools_lod:
