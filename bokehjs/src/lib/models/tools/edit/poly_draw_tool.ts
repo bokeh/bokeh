@@ -23,7 +23,7 @@ export class PolyDrawToolView extends PolyToolView {
   }
 
   _draw(ev: UIEvent, mode: string, emit: boolean = false): void {
-    const renderer = this.model.renderers[0]
+    const renderer = this._draw_renderer(this.model.renderers)
     const point = this._map_drag(ev.sx, ev.sy, renderer)
 
     if (!this._initialized) {
@@ -141,7 +141,7 @@ export class PolyDrawToolView extends PolyToolView {
   }
 
   _remove(): void {
-    const renderer = this.model.renderers[0]
+    const renderer = this._draw_renderer(this.model.renderers)
     const {glyph} = renderer
     const data_source = this._data_source(renderer)
     const xkey = isField(glyph.xs) ? glyph.xs.field : null

@@ -77,6 +77,12 @@ export abstract class EditToolView extends GestureToolView<XYPlotView> {
     this._mouse_in_frame = false
   }
 
+  // Returns the renderer to draw with. A tool can be shared between plots, thus
+  // prefer the first renderer that belongs to the plot of this view.
+  protected _draw_renderer<T extends GlyphRenderer>(renderers: T[]): T {
+    return renderers.find((renderer) => this.plot_view.views.find_one(renderer) != null) ?? renderers[0]
+  }
+
   _map_drag(sx: number, sy: number, renderer: GlyphRenderer): [number, number] | null {
     // Maps screen to data coordinates
     const frame = this.plot_view.frame
