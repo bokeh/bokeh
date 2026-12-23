@@ -32,8 +32,10 @@ class DataSourceCompletions(CompletionsProvider):
 
 class _URLCompletionsInit(_CompletionsProviderInit, total=False):
     url: str
+    delay: int
 
 class URLCompletions(CompletionsProvider):
     def __init__(self, **kwargs: Unpack[_URLCompletionsInit]) -> None: ...
 
     url: str = ...
+    delay: int = ...

@@ -27,7 +27,8 @@ log = logging.getLogger(__name__)
 from ...core.has_props import abstract
 from ...core.property.instance import Instance
 from ...core.property.nullable import Nullable
-from ...core.property.primitive import Bool, String
+from ...core.property.numeric import NonNegative
+from ...core.property.primitive import Bool, Int, String
 from ...core.property.required import Required
 from ...model import Model
 from ..sources import ColumnarDataSource
@@ -87,13 +88,19 @@ class URLCompletions(CompletionsProvider):
 
     The endpoint receives the typed text as ``term`` and the current search
     options as query parameters. It returns a JSON array of completion strings,
-    already filtered and ordered for those options. Relative URLs are resolved
-    against the page containing the widget.
+    already filtered and ordered for those options. Set ``filtered=False`` to
+    have the widget filter the returned strings instead. Relative URLs are
+    resolved against the page containing the widget.
 
     '''
 
     url = Required(String, help="""
     URL of the endpoint providing completions.
+    """)
+
+    delay = NonNegative(Int, default=200, help="""
+    Delay in milliseconds before requesting completions for nonempty text.
+    Empty text is requested immediately when opening the full list.
     """)
 
 #-----------------------------------------------------------------------------

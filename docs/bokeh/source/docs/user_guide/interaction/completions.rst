@@ -158,6 +158,11 @@ ordered for those options. The widget limits the number displayed, but the
 endpoint should also limit its response, especially for an empty ``term`` when
 the table editor opens or the dropdown button is used.
 
+Requests for nonempty text are delayed by 200 milliseconds by default. Set
+``delay`` to change this. Empty text is requested immediately. Set
+``filtered=False`` on the provider if the endpoint returns unfiltered strings.
+The widget then filters them and does not send ``max_completions`` to the endpoint.
+
 Relative URLs are resolved against the page containing the widget. An endpoint
 on another origin must allow browser CORS requests. Requests for superseded
 text are cancelled with an ``AbortSignal``.
