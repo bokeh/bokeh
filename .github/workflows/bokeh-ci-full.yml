@@ -268,7 +268,7 @@ jobs:
           continue-on-error: true
           run: |
             ty --version
-            ty check --output-format github
+            ty check --output-format concise
         - name: Check type completeness of public API with pyright
           run: |
             pixi run --locked --environment ${{ matrix.environment }} verify-types

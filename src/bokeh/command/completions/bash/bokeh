@@ -1,0 +1,26 @@
+# bash completion for bokeh                                -*- shell-script -*-
+
+_bokeh() {
+    local cur=${COMP_WORDS[COMP_CWORD]} reply word
+    COMPREPLY=()
+    reply=$("${COMP_WORDS[0]/#\~/$HOME}" __complete "${COMP_WORDS[@]:1:COMP_CWORD}" 2>/dev/null) || return
+    reply=${reply//$'\r'/}
+
+    # bash splits --option=value into three words
+    [[ $cur == "=" ]] && cur=
+
+    if [[ $reply != :files ]]; then
+        while IFS=$'\t' read -r word _; do
+            [[ -n $word && $word == "$cur"* ]] && COMPREPLY+=("$word")
+        done <<< "$reply"
+    elif declare -F _filedir >/dev/null; then
+        _filedir
+    else
+        compopt -o filenames 2>/dev/null
+        while IFS= read -r word; do
+            [[ -n $word ]] && COMPREPLY+=("$word")
+        done <<< "$(compgen -f -- "$cur")"
+    fi
+}
+
+complete -F _bokeh bokeh

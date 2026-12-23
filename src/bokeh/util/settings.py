@@ -27,6 +27,7 @@ from bokeh.settings import PrioritizedSetting, settings
 
 __all__ = (
     "get_all_settings",
+    "get_setting_names",
 )
 
 #-----------------------------------------------------------------------------
@@ -40,6 +41,10 @@ def get_all_settings() -> dict[str, PrioritizedSetting[Any]]:
         for name, descriptor in settings.__class__.__dict__.items()
         if isinstance(descriptor, PrioritizedSetting)
     }
+
+def get_setting_names() -> list[str]:
+    """ Return the names of all settings, sorted """
+    return sorted(get_all_settings())
 
 #-----------------------------------------------------------------------------
 # Legacy API

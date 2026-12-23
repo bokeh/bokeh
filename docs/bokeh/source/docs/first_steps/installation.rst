@@ -164,6 +164,47 @@ sample data with this command:
 
     pip install bokeh_sampledata
 
+.. _install_completion:
+
+Enabling shell completion
+-------------------------
+
+The ``bokeh`` command can complete its subcommands, options and their values
+(e.g. ``bokeh serve --log-level``), file names and setting names when you press
+:kbd:`Tab` in bash or zsh. Bokeh's ``pip`` and ``conda`` packages install the
+completion scripts, and these shells find them without any setup:
+
+* bash and zsh in ``pixi shell``
+* bash with bash-completion 2.12 or newer, in any environment
+* zsh installed from conda-forge in the same environment as Bokeh
+
+Otherwise, save the script for your shell once, and then start a new shell:
+
+**bash**
+    This needs any version of the bash-completion package.
+
+    .. code-block:: sh
+
+        mkdir -p ~/.local/share/bash-completion/completions
+        bokeh completion bash > ~/.local/share/bash-completion/completions/bokeh
+
+**zsh**
+    .. code-block:: sh
+
+        mkdir -p ~/.zfunc
+        bokeh completion zsh > ~/.zfunc/_bokeh
+
+    Then add this directory to ``fpath`` in your ``~/.zshrc``, before
+    ``compinit`` is called:
+
+    .. code-block:: sh
+
+        fpath=(~/.zfunc $fpath)
+        autoload -Uz compinit && compinit
+
+A saved script works for all environments that have Bokeh 4.0 or newer
+installed, and doesn't need updating after upgrading Bokeh.
+
 .. _install_bokehjs:
 
 Installing standalone BokehJS
