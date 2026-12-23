@@ -25,6 +25,75 @@ function token(session_id: string = unique_id(), session_expiry: number = Date.n
 
 describe("ClientSession", () => {
 
+  it("should renew after a pre-accept reconnect close hides the server reason", () => {
+    class InspectingConnection extends ClientConnection {
+      pre_accept_close(): void {
+        this._asgi_reconstruction = true
+        this._opened_since_connect = false
+        this._on_close({code: 1006, reason: ""} as CloseEvent, () => {})
+      }
+
+      get needs_renewal(): boolean {
+        return this._force_renewal
+      }
+    }
+
+    const connection = new InspectingConnection(url, token())
+    const doc = new Document()
+    doc.config.reconnect_session = false
+    connection.session = new ClientSession(connection, doc)
+    connection.pre_accept_close()
+
+    expect(connection.needs_renewal).to.be.true
+    connection.session.close()
+  })
+
+  it("should try a valid WebSocket token when HTTP renewal is unavailable", async () => {
+    class InspectingConnection extends ClientConnection {
+      enable_forced_renewal(): void {
+        this._asgi_reconstruction = true
+        this._force_renewal = true
+      }
+    }
+
+    class FakeWebSocket {
+      static readonly OPEN = WebSocket.OPEN
+      static readonly CONNECTING = WebSocket.CONNECTING
+      static readonly CLOSED = WebSocket.CLOSED
+      binaryType: BinaryType = "blob"
+      onopen: ((event: Event) => void) | null = null
+      onmessage: ((event: MessageEvent) => void) | null = null
+      onclose: ((event: CloseEvent) => void) | null = null
+      onerror: ((event: Event) => void) | null = null
+      readyState: number = FakeWebSocket.CONNECTING
+      constructor(readonly address: string, readonly protocols: string[]) {}
+      close(): void {
+        this.readyState = WebSocket.CLOSED
+        this.onclose?.(new CloseEvent("close", {code: 1000}))
+      }
+    }
+
+    const original_fetch = globalThis.fetch
+    const original_websocket = globalThis.WebSocket
+    globalThis.fetch = async () => { throw new Error("CORS preflight denied") }
+    globalThis.WebSocket = FakeWebSocket as unknown as typeof WebSocket
+    try {
+      const connection = new InspectingConnection(url, token())
+      const doc = new Document()
+      doc.config.reconnect_session = false
+      connection.session = new ClientSession(connection, doc)
+      connection.enable_forced_renewal()
+      const pending = connection.connect()
+      await poll(() => connection.socket != null, 10, 1000)
+      expect(connection.socket).to.be.instanceof(FakeWebSocket)
+      connection.close()
+      await pending.catch(() => {})
+    } finally {
+      globalThis.fetch = original_fetch
+      globalThis.WebSocket = original_websocket
+    }
+  })
+
   for (const [reason, reconnect_session, attempts] of [
     ["automatic reconnection disabled", false, 5],
     ["automatic attempts exhausted", true, 0],

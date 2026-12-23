@@ -356,6 +356,86 @@ application = BokehASGI(modify, client_session_reconstruction=True, session_toke
             _stop_process(process)
 
 
+def test_asgi_reconnects_after_authenticated_tab_sleeps_past_token_expiry(
+    browser: Any, tmp_path: Path,
+) -> None:
+    (tmp_path / "owned_app.py").write_text('''import os
+from bokeh.models import Div, Slider
+from bokeh.server.asgi import BokehASGI
+from bokeh.server.auth import AuthPolicy
+
+def modify(doc):
+    slider = Slider(name="state", start=0, end=100, value=10)
+    status = Div(name="status", text=f"pid={os.getpid()};value=10;reconstructing=False")
+    def changed(attr, old, new):
+        reconstructing = bool(doc.session_context and doc.session_context.reconstructing)
+        status.text = f"pid={os.getpid()};value={new};reconstructing={reconstructing}"
+    slider.on_change("value", changed)
+    doc.add_root(slider)
+    doc.add_root(status)
+
+policy = AuthPolicy(lambda request: request.cookies.get("owner").value if "owner" in request.cookies else None)
+application = BokehASGI(modify, auth_policy=policy, client_session_reconstruction=True,
+                        sign_sessions=True, secret_key=b"shared-reconstruction-secret",
+                        session_token_expiration=2)
+''')
+    port = _unused_port()
+    url = f"http://127.0.0.1:{port}/"
+    processes: list[subprocess.Popen[bytes]] = []
+
+    def start() -> subprocess.Popen[bytes]:
+        log = (tmp_path / f"owned-{len(processes)}.log").open("wb")
+        process = subprocess.Popen([
+            sys.executable, "-m", "uvicorn", "owned_app:application",
+            "--app-dir", str(tmp_path), "--host", "127.0.0.1", "--port", str(port),
+        ], cwd=tmp_path, env={**os.environ, "BOKEH_DEV": "true"}, stdout=log, stderr=subprocess.STDOUT)
+        log.close()
+        processes.append(process)
+        _wait_for_http(f"{url}static/js/bokeh.js", process)
+        return process
+
+    context = browser.new_context()
+    context.add_cookies([{"name": "owner", "value": "alice", "url": url}])
+    page = context.new_page()
+    errors = _page_errors(page)
+    try:
+        first = start()
+        response = page.goto(url, wait_until="domcontentloaded")
+        assert response is not None and response.ok
+        _wait_for_document(page)
+        page.evaluate("Bokeh.documents[0].get_model_by_name('state').value = 42")
+        page.wait_for_function("() => Bokeh.documents[0].get_model_by_name('status').text.includes('value=42;reconstructing=False')")
+        original_token = page.evaluate("""() => {
+            const script = document.querySelector('script[type="application/vnd.bokeh.embed+json"]')
+            return JSON.parse(script.textContent).source.token
+        }""")
+        expiry = get_token_payload(original_token)["session_expiry"]
+        _stop_process(first)
+        while time.time() <= expiry + 1:
+            time.sleep(0.05)
+        with page.expect_response(lambda result: result.url.endswith("/renew.json") and result.status == 200, timeout=40_000):
+            second = start()
+        page.wait_for_function("() => Bokeh.documents[0].get_model_by_name('status').text.includes('value=42;reconstructing=True')", timeout=30_000)
+        new_id = page.evaluate("Bokeh.documents[0].get_model_by_name('state').id")
+        assert f"pid={second.pid};" in page.evaluate("Bokeh.documents[0].get_model_by_name('status').text")
+        page.wait_for_function("id => Bokeh.index[id]?.el.inert === false", arg=new_id)
+        page.evaluate("Bokeh.documents[0].get_model_by_name('state').value = 43")
+        page.wait_for_function("() => Bokeh.documents[0].get_model_by_name('status').text.includes('value=43;reconstructing=False')")
+        other = browser.new_context()
+        try:
+            other.add_cookies([{"name": "owner", "value": "bob", "url": url}])
+            forbidden = other.request.post(f"{url}renew.json", headers={"Bokeh-Token": original_token})
+            assert forbidden.status == 403
+        finally:
+            other.close()
+        assert errors == []
+    finally:
+        context.close()
+        for process in processes:
+            if process.poll() is None:
+                _stop_process(process)
+
+
 @pytest.mark.parametrize("initially_empty", [False, True])
 def test_tornado_full_page_tracks_document_lifecycle(browser: Any, tmp_path: Path, initially_empty: bool) -> None:
     application = tmp_path / "full_page.py"

@@ -8,7 +8,7 @@ import type {ErrorMsg} from "./session"
 import {ClientSession} from "./session"
 import {assert} from "core/util/assert"
 import type {ID} from "core/types"
-import {isNumber, isString} from "core/util/types"
+import {isNumber, isPlainObject, isString} from "core/util/types"
 
 export const DEFAULT_SERVER_WEBSOCKET_URL = "ws://localhost:5006/ws"
 export const DEFAULT_TOKEN = "eyJzZXNzaW9uX2lkIjogImRlZmF1bHQifQ"
@@ -82,6 +82,11 @@ export class ClientConnection {
   protected _uploading = false
   protected _awaiting_completion = false
   protected _token: string
+  protected _asgi_reconstruction = false
+  protected _renewal_controller: AbortController | null = null
+  protected _renewal_failed = false
+  protected _force_renewal = false
+  protected _opened_since_connect = false
 
   protected _capture_snapshot(): void {
     const session = this.session
@@ -123,6 +128,10 @@ export class ClientConnection {
     return this._token
   }
 
+  protected _can_open_socket(): boolean {
+    return !this.closed_permanently && this.socket == null
+  }
+
   async reconnect(): Promise<void> {
     this._try_reconnect(true)
   }
@@ -134,7 +143,7 @@ export class ClientConnection {
     if (signal?.aborted == true) {
       throw signal.reason instanceof Error ? signal.reason : new Error("WebSocket connection was aborted")
     }
-    if (this.socket != null) {
+    if (this.socket != null || this._renewal_controller != null) {
       throw new Error("Already connected")
     }
 
@@ -156,6 +165,50 @@ export class ClientConnection {
         versioned_url.searchParams.set("bokeh-reconnect", "true")
       }
 
+      const token_expired = parse_token(this._token).session_expiry <= Date.now()/1000
+      if (this.session != null && this._asgi_reconstruction &&
+          (this._force_renewal || token_expired)) {
+        const endpoint = new URL(versioned_url)
+        endpoint.protocol = endpoint.protocol == "wss:" ? "https:" : "http:"
+        endpoint.pathname = endpoint.pathname.replace(/\/ws$/, "/renew.json")
+        endpoint.search = ""
+        const controller = new AbortController()
+        this._renewal_controller = controller
+        const timeout = setTimeout(() => controller.abort(), 10_000)
+        const abort = () => controller.abort()
+        signal?.addEventListener("abort", abort, {once: true})
+        try {
+          const response = await fetch(endpoint, {
+            method: "POST", headers: {"Bokeh-Token": this._token}, credentials: "same-origin",
+            signal: controller.signal,
+          })
+          if (response.ok) {
+            const renewed: unknown = await response.json()
+            if (!isPlainObject(renewed) || !isString(renewed.token)) {
+              throw new Error("Session token renewal response was invalid")
+            }
+            this._token = renewed.token
+            this._force_renewal = false
+          }
+        } catch (error) {
+          if (token_expired || !this._can_open_socket()) {
+            this._renewal_failed = true
+            throw error
+          }
+        } finally {
+          clearTimeout(timeout)
+          signal?.removeEventListener("abort", abort)
+          this._renewal_controller = null
+        }
+      }
+
+      signal?.throwIfAborted()
+      if (!this._can_open_socket()) {
+        throw new Error("Connection closed during token renewal")
+      }
+
+      this._renewal_failed = false
+      this._opened_since_connect = false
       this.socket = new WebSocket(versioned_url, ["bokeh", this._token])
 
       let reject_connection!: Rejecter
@@ -196,6 +249,7 @@ export class ClientConnection {
     if (!this.closed_permanently) {
       logger.debug(`Permanently closing websocket connection ${this._number}`)
       this.closed_permanently = true
+      this._renewal_controller?.abort()
       if (this.socket != null) {
         this.socket.close(1000, `close method called on ClientConnection ${this._number}`)
       }
@@ -205,7 +259,9 @@ export class ClientConnection {
   }
 
   protected _try_reconnect(force: boolean = false): void {
-    if (this.closed_permanently) {
+    if (this._renewal_controller != null) {
+      return
+    } else if (this.closed_permanently) {
       logger.info(`Websocket connection ${this._number} permanently disconnected, will not attempt to reconnect`)
     } else if (!force && this._reconnection_attempts_left <= 0) {
       logger.info(`Websocket connection ${this._number} disconnected, will not attempt to automatically reconnect`)
@@ -231,6 +287,10 @@ export class ClientConnection {
           this._last_reconnect_reconstruction_reason = null
         }).catch(err => {
           logger.debug(`Could not reconnect ${this._number}, ${err}`)
+          if (this._asgi_reconstruction && this._renewal_failed && !this.closed_permanently) {
+            this._renewal_failed = false
+            this._schedule_reconnect(this._reconnect_delay())
+          }
         })
       }
     }
@@ -415,6 +475,7 @@ export class ClientConnection {
   }
 
   protected _on_open(resolve: SessionResolver, reject: Rejecter): void {
+    this._opened_since_connect = true
     logger.info(`Websocket connection ${this._number} is now open`)
     this._current_handler = (message: Message<unknown>) => {
       this._awaiting_ack_handler(message, resolve, reject)
@@ -451,6 +512,11 @@ export class ClientConnection {
   protected _on_close(event: CloseEvent, reject: Rejecter): void {
     logger.info(`Lost websocket ${this._number} connection, ${event.code} (${event.reason})`)
     this.socket = null
+    if (this._asgi_reconstruction && this.session != null &&
+        (event.code == 1008 && event.reason == "Invalid or expired token" ||
+         event.code == 1006 && !this._opened_since_connect)) {
+      this._force_renewal = true
+    }
 
     // Retry an interrupted connection with the original snapshot, but avoid
     // repeating an upload explicitly rejected by the server or its transport.
@@ -496,6 +562,7 @@ export class ClientConnection {
       this._reconstruction_enabled = content.reconstruction_enabled === true
       if (isString(content.session_token)) {
         this._token = content.session_token
+        this._asgi_reconstruction = true
       }
       if (content.session_reconstruction === true) {
         void this._reconstruct_session_doc(content, resolve, reject)
