@@ -261,6 +261,14 @@ class ClientReconnected(ConnectionEvent):
     '''
     Announce when a connection to the client has been reconnected.
 
+    ``reconstructed`` reports whether client state was restored.
+    ``reconstruction_attempted`` reports whether a snapshot was uploaded.
+    ``reconstruction_reason`` is ``None`` on success or when reconstruction was
+    not requested. Otherwise it identifies the reason for fresh-session
+    fallback, such as ``client_state_unavailable``, ``resource_limit``,
+    ``incompatible_graph``, ``invalid_snapshot``, ``application_error``, or
+    ``timeout``.
+
     '''
     event_name = 'client_reconnected'
 

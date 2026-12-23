@@ -103,10 +103,17 @@ export class ClientSession {
   }
 
   resume(): void {
+    this.resume_interaction()
+    this._inert_roots = null
+  }
+
+  resume_interaction(): void {
     for (const el of this._inert_roots ?? []) {
       el.inert = false
     }
-    this._inert_roots = null
+    if (this._inert_roots != null) {
+      this._inert_roots = []
+    }
   }
 
   /*protected*/ _connection_closed(): void {

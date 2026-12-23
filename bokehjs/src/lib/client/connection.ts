@@ -242,6 +242,9 @@ export class ClientConnection {
 
     if (should_reconnect) {
       setTimeout(() => this._try_reconnect(), milliseconds)
+    } else {
+      // Keep dropping offline edits, but leave the page usable for a manual retry.
+      this.session.resume_interaction()
     }
   }
 
@@ -356,7 +359,6 @@ export class ClientConnection {
   }
 
   protected async _reconstruct_session_doc(metadata: Ack, resolve: SessionResolver, reject: Rejecter): Promise<void> {
-    this._last_reconnect_reconstruction_attempted = this.session != null
     const snapshot = this._snapshot
     try {
       const decline = async (reason: string) => {
@@ -381,6 +383,7 @@ export class ClientConnection {
       }
       try {
         this._uploading = true
+        this._last_reconnect_reconstruction_attempted = true
         await this.send_with_reply(snapshot.message)
         this._last_reconnect_reconstructed = true
       } catch (error) {
