@@ -2,7 +2,7 @@ import {expect} from "#framework/assertions"
 
 import {difference} from "@bokehjs/core/util/set"
 import {stream_to_column, slice, patch_to_column} from "@bokehjs/core/patching"
-import {ndarray, Int32NDArray, Float32NDArray, Float64NDArray} from "@bokehjs/core/util/ndarray"
+import {ndarray, Int8NDArray, Int32NDArray, Float32NDArray, Float64NDArray} from "@bokehjs/core/util/ndarray"
 import {Slice} from "@bokehjs/core/util/slice"
 
 describe("core/patching module", () => {
@@ -327,6 +327,38 @@ describe("core/patching module", () => {
       const a2 = new Float32NDArray([1, 2, 3, 4, 5])
       const r2 = stream_to_column(a2, [100, 200, 300], 10)
       expect(r2).to.be.equal(new Float32NDArray([1, 2, 3, 4, 5, 100, 200, 300]))
+    })
+
+    it("should promote an integer column when a streamed value does not fit", () => {
+      const a = new Int32NDArray([20, 21, 22])
+      const r = stream_to_column(a, [22.5])
+      expect(r).to.be.equal(new Float64Array([20, 21, 22, 22.5]))
+    })
+
+    it("should promote an integer column when a streamed value is out of range", () => {
+      const a = new Int8NDArray([1, 2, 3])
+      const r = stream_to_column(a, [200])
+      expect(r).to.be.equal(new Float64Array([1, 2, 3, 200]))
+    })
+
+    it("should promote an integer column with rollover", () => {
+      const a = new Int32NDArray([1, 2, 3, 4, 5])
+      const r = stream_to_column(a, [6, 7.5], 5)
+      expect(r).to.be.equal(new Float64Array([3, 4, 5, 6, 7.5]))
+    })
+
+    it("should keep an integer column when the streamed values fit", () => {
+      const a = new Int32NDArray([1, 2, 3])
+      const r = stream_to_column(a, [4, 5])
+      expect(r).to.be.equal(new Int32NDArray([1, 2, 3, 4, 5]))
+    })
+
+    it("should keep a Float64 column and a Float32 column as they are", () => {
+      const a0 = new Float64NDArray([1, 2, 3])
+      expect(stream_to_column(a0, [0.5])).to.be.equal(new Float64NDArray([1, 2, 3, 0.5]))
+
+      const a1 = new Float32NDArray([1, 2, 3])
+      expect(stream_to_column(a1, [0.5])).to.be.equal(new Float32NDArray([1, 2, 3, 0.5]))
     })
 
     it("should stream Float64 to Float64", () => {
