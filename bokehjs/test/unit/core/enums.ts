@@ -157,6 +157,13 @@ describe("enums module", () => {
     ])
   })
 
+  it("should have Month", () => {
+    expect([...enums.Month]).to.be.equal([
+      "january", "february", "march", "april", "may", "june",
+      "july", "august", "september", "october", "november", "december",
+    ])
+  })
+
   it("should have MutedPolicy", () => {
     expect([...enums.MutedPolicy]).to.be.equal(["show", "ignore"])
   })

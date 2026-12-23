@@ -152,6 +152,12 @@ export const MarkerType = Enum(
 )
 export type MarkerType = Infer<typeof MarkerType>
 
+export const Month = Enum(
+  "january", "february", "march", "april", "may", "june",
+  "july", "august", "september", "october", "november", "december",
+)
+export type Month = Infer<typeof Month>
+
 export const MutedPolicy = Enum("show", "ignore")
 export type MutedPolicy = Infer<typeof MutedPolicy>
 

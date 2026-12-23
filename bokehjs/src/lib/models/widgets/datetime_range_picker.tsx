@@ -2,6 +2,7 @@ import {BaseDatetimePicker, BaseDatetimePickerView} from "./base_datetime_picker
 import type {PickerMode} from "./base_date_picker"
 import {DateLike, default_time} from "./base_date_picker"
 import type * as p from "core/properties"
+import {RangeDates} from "./date_filters"
 import type {VNode} from "core/vdom"
 import type {Day, Time} from "core/util/calendar"
 import {to_time, from_date, is_equal} from "core/util/calendar"
@@ -10,9 +11,14 @@ import {signal, untracked} from "@preact/signals"
 
 export class DatetimeRangePickerView extends BaseDatetimePickerView {
   declare readonly model: DatetimeRangePicker
+  declare readonly values: DatetimeRangePicker.Attrs
 
   get mode(): PickerMode {
     return "range"
+  }
+
+  protected override _range_dates(): RangeDates {
+    return this.values.range_dates
   }
 
   protected override get _separator(): string {
@@ -87,7 +93,9 @@ export class DatetimeRangePickerView extends BaseDatetimePickerView {
 export namespace DatetimeRangePicker {
   export type Attrs = p.AttrsOf<Props>
 
-  export type Props = BaseDatetimePicker.Props
+  export type Props = BaseDatetimePicker.Props & {
+    range_dates: p.Property<RangeDates>
+  }
 }
 
 export interface DatetimeRangePicker extends DatetimeRangePicker.Attrs {}
@@ -103,6 +111,7 @@ export class DatetimeRangePicker extends BaseDatetimePicker {
 
     this.define<DatetimeRangePicker.Props>(({Nullable, Tuple}) => ({
       value: [ Nullable(Tuple(DateLike, DateLike)), null ],
+      range_dates: [ RangeDates, "allowed" ],
     }))
   }
 }

@@ -119,69 +119,6 @@ describe("core/util/calendar module", () => {
     expect(cal.weekdays(6)).to.be.equal([6, 7, 1, 2, 3, 4, 5])
   })
 
-  describe("should support selectable()", () => {
-    const march = cal.month_grid(2024, 3).flat().filter((cell) => cell.in_month).map((cell) => cell.date)
-    const selectable_days = (constraints: cal.Constraints) => {
-      const is_selectable = cal.selectable(constraints)
-      return march.filter(is_selectable).map((date) => date.day)
-    }
-
-    it("without constraints", () => {
-      expect(selectable_days({}).length).to.be.equal(31)
-    })
-
-    it("with min_date and max_date", () => {
-      expect(selectable_days({min_date: "2024-03-29", max_date: new Date(2024, 3, 2)})).to.be.equal([29, 30, 31])
-    })
-
-    it("with disabled_dates", () => {
-      const disabled_dates: cal.DateSpec[] = ["2024-03-02", ["2024-03-05", "2024-03-29"], {from: "2024-03-30", to: "2024-04-30"}]
-      expect(selectable_days({disabled_dates})).to.be.equal([1, 3, 4])
-    })
-
-    it("with enabled_dates, which take precedence over disabled_dates", () => {
-      const enabled_dates: cal.DateSpec[] = ["2024-03-02", ["2024-03-10", "2024-03-12"]]
-      expect(selectable_days({enabled_dates, disabled_dates: ["2024-03-11"]})).to.be.equal([2, 10, 11, 12])
-    })
-
-    it("with min_date limiting enabled_dates", () => {
-      const enabled_dates: cal.DateSpec[] = [["2024-03-10", "2024-03-12"]]
-      expect(selectable_days({enabled_dates, min_date: "2024-03-11"})).to.be.equal([11, 12])
-    })
-  })
-
-  describe("should support next_selectable()", () => {
-    it("consistently with selectable()", () => {
-      const all: cal.Constraints[] = [
-        {min_date: "2024-03-05", max_date: "2024-03-20"},
-        {disabled_dates: [["2024-03-03", "2024-03-10"], ["2024-03-08", "2024-03-12"], "2024-03-13", "2024-03-20"]},
-        {min_date: "2024-03-04", max_date: "2024-03-19", disabled_dates: [["2024-03-01", "2024-03-06"], ["2024-03-18", "2024-03-25"]]},
-        {enabled_dates: [["2024-03-15", "2024-03-18"], "2024-03-05", ["2024-03-17", "2024-03-22"]]},
-        {min_date: "2024-03-16", max_date: "2024-03-21", enabled_dates: [["2024-03-01", "2024-03-18"], ["2024-03-20", "2024-03-31"]]},
-        {enabled_dates: []},
-      ]
-      const n = 60
-      for (const constraints of all) {
-        const is_selectable = cal.selectable(constraints)
-        const next_selectable = cal.next_selectable(constraints)
-        for (let i = 0; i < n; i++) {
-          const date = cal.add_days(d("2024-02-15"), i)
-          for (const direction of [1, -1] as const) {
-            const days = [...Array(2*n).keys()].map((j) => cal.add_days(date, direction*j))
-            expect(next_selectable(date, direction)).to.be.equal(days.find(is_selectable) ?? null)
-          }
-        }
-      }
-    })
-
-    it("without limits", () => {
-      const next_selectable = cal.next_selectable({disabled_dates: [["0001-01-01", "2023-12-31"]]})
-      expect(next_selectable(d("0500-01-01"), 1)).to.be.equal(d("2024-01-01"))
-      expect(next_selectable(d("2023-12-31"), -1)).to.be.null
-      expect(next_selectable(cal.add_days(d("9999-12-31"), 1), 1)).to.be.null
-    })
-  })
-
   it("should support markers_of()", () => {
     const holiday = {dates: ["2024-12-25", "2024-12-26"], label: "Holiday"}
     const vacation = {dates: [["2024-12-23", "2024-12-31"] as [string, string]], label: "Vacation", color: "red"}

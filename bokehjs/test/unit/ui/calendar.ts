@@ -4,6 +4,7 @@ import {CalendarControl} from "@bokehjs/ui/calendar"
 import type {CalendarControlProps} from "@bokehjs/ui/calendar"
 import * as cal from "@bokehjs/core/util/calendar"
 import type {Day} from "@bokehjs/core/util/calendar"
+import {any_of, dates, from_props, not, weekdays} from "@bokehjs/core/util/date_constraints"
 import {div, MouseButton} from "@bokehjs/core/dom"
 import {paint} from "@bokehjs/core/util/defer"
 
@@ -167,7 +168,11 @@ describe("ui/calendar module", () => {
     })
 
     describe("which limits navigation to months of min_day and max_day", () => {
-      const limits = {min_day: d("2023-11-10"), max_day: d("2024-03-20")}
+      const limits = {
+        min_day: d("2023-11-10"),
+        max_day: d("2024-03-20"),
+        constraint: from_props({min_date: "2023-11-10", max_date: "2024-03-20"}),
+      }
       const focused = (el: HTMLElement) => el.querySelector<HTMLElement>(".bk-day[tabindex='0']")!.dataset.date
       const prev = (el: HTMLElement) => el.querySelector<HTMLButtonElement>(".bk-prev")!
       const next = (el: HTMLElement) => el.querySelector<HTMLButtonElement>(".bk-next")!
@@ -257,13 +262,12 @@ describe("ui/calendar module", () => {
     })
 
     it("which skips months without selectable days", async () => {
-      const constraints: cal.Constraints = {
+      const constraint = from_props({
         enabled_dates: [["2025-03-01", "2025-05-31"], "2025-08-15", ["2026-03-01", "2026-05-31"]],
-      }
+      })
       const {el, dispose} = await mount(CalendarControl, props({
         selection: [d("2025-04-10")],
-        is_selectable: cal.selectable(constraints),
-        next_selectable: cal.next_selectable(constraints),
+        constraint,
       }))
       try {
         el.querySelector<HTMLButtonElement>("[role=combobox]")!.click()
@@ -302,8 +306,8 @@ describe("ui/calendar module", () => {
 
     it("which selects days, except those that aren't selectable", async () => {
       const selections: string[][] = []
-      const is_selectable = cal.selectable({max_date: "2024-03-20"})
-      const {el, dispose} = await mount(CalendarControl, props({on_select: (s) => selections.push(s.map(cal.to_iso)), is_selectable}))
+      const constraint = from_props({max_date: "2024-03-20"})
+      const {el, dispose} = await mount(CalendarControl, props({on_select: (s) => selections.push(s.map(cal.to_iso)), constraint}))
       try {
         day_el(el, "2024-03-15").click()
         day_el(el, "2024-03-21").click()
@@ -360,9 +364,9 @@ describe("ui/calendar module", () => {
     it("which reports clicks on any days", async () => {
       const clicks: string[] = []
       const selections: string[][] = []
-      const is_selectable = (date: Day) => date.day != 14
+      const constraint = not(dates(["2024-03-14"]))
       const {el, update, dispose} = await mount(CalendarControl, props({
-        is_selectable,
+        constraint,
         on_select: (s) => selections.push(s.map(cal.to_iso)),
         on_day_click: (date) => clicks.push(cal.to_iso(date)),
       }))
@@ -472,6 +476,32 @@ describe("ui/calendar module", () => {
       }
     })
 
+    it("which limits a started range to days it can reach", async () => {
+      const selections: string[][] = []
+      // weekends can't be picked, but can be included; the 13th can't be either
+      const constraint = not(any_of(weekdays([6, 7]), dates(["2024-03-13"])))
+      const range_constraint = not(dates(["2024-03-13"]))
+      const on_select = (s: Day[]) => selections.push(s.map(cal.to_iso))
+      const {el, update, dispose} = await mount(CalendarControl, props({mode: "range", selection: [], initial_date: d("2024-03-01"), constraint, range_constraint, on_select}))
+      const enabled = (...isos: string[]) => isos.map((iso) => day_el(el, `2024-03-${iso}`).getAttribute("aria-disabled") != "true")
+      try {
+        expect(enabled("08", "09", "11", "12", "13", "14", "15")).to.be.equal([true, false, true, true, false, true, true])
+        await update(props({mode: "range", selection: [d("2024-03-11")], constraint, range_constraint, on_select}))
+        // the 13th can't be included, so days after it can't be reached
+        expect(enabled("01", "08", "09", "11", "12", "13", "14", "15")).to.be.equal([true, true, false, true, true, false, false, false])
+        day_el(el, "2024-03-15").click()
+        day_el(el, "2024-03-12").click()
+        expect(selections).to.be.equal([["2024-03-11", "2024-03-12"]])
+
+        // a started range can span days that can't be picked
+        await update(props({mode: "range", selection: [d("2024-03-15")], constraint, range_constraint, on_select}))
+        day_el(el, "2024-03-19").click()
+        expect(selections.at(-1)).to.be.equal(["2024-03-15", "2024-03-19"])
+      } finally {
+        dispose()
+      }
+    })
+
     it("which follows selection changed from outside", async () => {
       const {el, update, dispose} = await mount(CalendarControl, props())
       try {
@@ -572,7 +602,7 @@ describe("ui/calendar module", () => {
       })
 
       it("but not by dragging to days that aren't selectable", async () => {
-        const {el, dispose, selections} = await mount_range({is_selectable: cal.selectable({max_date: "2024-03-10"})})
+        const {el, dispose, selections} = await mount_range({constraint: from_props({max_date: "2024-03-10"})})
         try {
           const from_el = day_el(el, "2024-03-05")
           pointer(from_el, "pointerdown", from_el)
@@ -580,6 +610,25 @@ describe("ui/calendar module", () => {
           pointer(from_el, "pointerup", day_el(el, "2024-03-12"))
           await paint()
           expect(selections).to.be.equal([])
+        } finally {
+          dispose()
+        }
+      })
+
+      it("but not by dragging beyond days that a range can't include", async () => {
+        const range_constraint = not(dates(["2024-03-08"]))
+        const {el, dispose, selections} = await mount_range({constraint: range_constraint, range_constraint})
+        try {
+          const from_el = day_el(el, "2024-03-05")
+          pointer(from_el, "pointerdown", from_el)
+          pointer(from_el, "pointermove", day_el(el, "2024-03-12"))
+          await paint()
+          expect(day_el(el, "2024-03-07").classList.contains("bk-in-range")).to.be.true
+          expect(day_el(el, "2024-03-09").classList.contains("bk-in-range")).to.be.false
+          // releasing beyond the reach ends the range at the farthest day it can reach
+          pointer(from_el, "pointerup", day_el(el, "2024-03-12"))
+          await paint()
+          expect(selections).to.be.equal([["2024-03-05", "2024-03-07"]])
         } finally {
           dispose()
         }

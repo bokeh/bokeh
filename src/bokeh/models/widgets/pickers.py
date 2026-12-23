@@ -25,10 +25,10 @@ log = logging.getLogger(__name__)
 import datetime as dt
 from typing import Any
 
-from ...core.enums import CalendarPosition, DayOfWeek
+from ...core.enums import CalendarPosition, DayOfWeek, Month
 from ...core.has_props import HasProps, abstract
 from ...core.property.color import Color
-from ...core.property.container import List, Seq, Tuple
+from ...core.property.container import List, NonEmpty, Seq, Tuple
 from ...core.property.datetime import Date, Datetime, Time
 from ...core.property.either import Either
 from ...core.property.enum import Enum
@@ -37,6 +37,7 @@ from ...core.property.nullable import Nullable
 from ...core.property.numeric import Positive
 from ...core.property.override import Override
 from ...core.property.primitive import Bool, Int, String
+from ...core.property.required import Required
 from ...core.validation import error
 from ...core.validation.errors import (
     CALENDAR_INVALID_MONTH,
@@ -52,11 +53,19 @@ from .widget import Widget
 
 __all__ = (
     "Calendar",
+    "DateDifference",
+    "DateFilter",
+    "DateIntersection",
+    "DateInversion",
     "DateMarker",
     "DatePicker",
     "DateRangePicker",
+    "DateUnion",
+    "Dates",
     "DatetimePicker",
     "DatetimeRangePicker",
+    "DaysOfWeek",
+    "Months",
     "MultipleDatePicker",
     "MultipleDatetimePicker",
     "TimePicker",
@@ -134,6 +143,109 @@ class TimePicker(PickerBase, TimeCommon):
     Optional latest allowable time.
     """)
 
+@abstract
+class DateFilter(Model):
+    """ A set of days, e.g. days that can be selected in a calendar.
+
+    Filters can be combined with ``&`` (days in both), ``|`` (days in either),
+    ``-`` (days in the first, but not in the second) and ``~`` (days not in
+    a filter), e.g. ``DaysOfWeek(["saturday", "sunday"]) | Dates(holidays)``.
+
+    """
+
+    def __invert__(self) -> DateFilter:
+        return DateInversion(operand=self)
+
+    def __and__(self, other: DateFilter) -> DateFilter:
+        return DateIntersection(operands=[self, other])
+
+    def __or__(self, other: DateFilter) -> DateFilter:
+        return DateUnion(operands=[self, other])
+
+    def __sub__(self, other: DateFilter) -> DateFilter:
+        return DateDifference(operands=[self, other])
+
+class Dates(DateFilter):
+    """ Given days and ranges of days. """
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        if len(args) == 1 and "dates" not in kwargs:
+            kwargs["dates"] = args[0]
+            args = ()
+        super().__init__(*args, **kwargs)
+
+    dates = Seq(Either(Date, Tuple(Date, Date)), default=[], help="""
+    A sequence of dates or ``(start, end)`` date ranges (both ends included).
+    """)
+
+class DaysOfWeek(DateFilter):
+    """ Given days of the week, by names or by ISO 8601 numbers (1 is Monday). """
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        if len(args) == 1 and "days" not in kwargs:
+            kwargs["days"] = args[0]
+            args = ()
+        super().__init__(*args, **kwargs)
+
+    days = Seq(Either(Enum(DayOfWeek), Enum(1, 2, 3, 4, 5, 6, 7)), default=[], help="""
+    A sequence of days of the week, given by names, e.g. ``["saturday", "sunday"]``,
+    or by numbers like in ISO 8601, from 1 (Monday) to 7 (Sunday).
+    """)
+
+class Months(DateFilter):
+    """ Given months of any year, by names or by numbers (1 is January). """
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        if len(args) == 1 and "months" not in kwargs:
+            kwargs["months"] = args[0]
+            args = ()
+        super().__init__(*args, **kwargs)
+
+    months = Seq(Either(Enum(Month), Enum(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12)), default=[], help="""
+    A sequence of months, given by names, e.g. ``["june", "july"]``, or by numbers
+    like in ISO 8601, from 1 (January) to 12 (December).
+    """)
+
+class DateInversion(DateFilter):
+    """ Days not in a filter. """
+
+    # explicit __init__ to support Init signatures
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+
+    operand = Required(Instance(DateFilter), help="""
+    The filter to invert.
+    """)
+
+@abstract
+class CompositeDateFilter(DateFilter):
+    """ Base class of filters combining other filters. """
+
+    operands = Required(NonEmpty(Seq(Instance(DateFilter))), help="""
+    The filters to combine.
+    """)
+
+class DateIntersection(CompositeDateFilter):
+    """ Days in all filters. """
+
+    # explicit __init__ to support Init signatures
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+
+class DateUnion(CompositeDateFilter):
+    """ Days in any of filters. """
+
+    # explicit __init__ to support Init signatures
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+
+class DateDifference(CompositeDateFilter):
+    """ Days in the first filter, but not in any of the others. """
+
+    # explicit __init__ to support Init signatures
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+
 class DateMarker(Model):
     """ Marks dates in calendars of date pickers, e.g. holidays or deadlines.
 
@@ -178,6 +290,14 @@ class CalendarCommon(HasProps):
 
     .. note::
         Only one of ``disabled_dates`` and ``enabled_dates`` should be specified.
+    """)
+
+    allowed_dates = Nullable(Instance(DateFilter), default=None, help="""
+    Days that can be selected, e.g. ``~DaysOfWeek(["saturday", "sunday"])``.
+
+    It's combined with other properties that limit which days can be selected
+    (``min_date``, ``max_date``, ``disabled_dates`` and ``enabled_dates``),
+    i.e. a day can be selected only if all of them allow it.
     """)
 
     markers = Seq(Instance(DateMarker), default=[], help="""
@@ -255,6 +375,20 @@ class DateRangePicker(BaseDatePicker):
     The initial or picked date range.
     """)
 
+    range_dates = Either(Enum("allowed", "any"), Instance(DateFilter), default="allowed", help="""
+    Which days a range can include:
+
+    * ``"allowed"``: only days that can be selected, i.e. a range can't span
+      days that can't be selected,
+    * ``"any"``: any days, i.e. only ends of a range must be days that can be
+      selected (e.g. flights on days when there are flights),
+    * a filter: days of the filter (and ends must be days that can be selected),
+      e.g. weekends can be within a range of vacation days, but not holidays.
+
+    After the start of a range is picked, days that the range can't reach are
+    shown as disabled.
+    """)
+
 class MultipleDatePicker(BaseDatePicker):
     """ Calendar-based picker of dates. """
 
@@ -296,6 +430,20 @@ class DatetimeRangePicker(BaseDatetimePicker):
 
     value = Nullable(Tuple(Datetime, Datetime), default=None, help="""
     The initial or picked date and time range.
+    """)
+
+    range_dates = Either(Enum("allowed", "any"), Instance(DateFilter), default="allowed", help="""
+    Which days a range can include:
+
+    * ``"allowed"``: only days that can be selected, i.e. a range can't span
+      days that can't be selected,
+    * ``"any"``: any days, i.e. only ends of a range must be days that can be
+      selected (e.g. flights on days when there are flights),
+    * a filter: days of the filter (and ends must be days that can be selected),
+      e.g. weekends can be within a range of vacation days, but not holidays.
+
+    After the start of a range is picked, days that the range can't reach are
+    shown as disabled.
     """)
 
 class MultipleDatetimePicker(BaseDatetimePicker):
@@ -364,6 +512,20 @@ class Calendar(Widget, CalendarCommon, TimeCommon):
 
     max_date = Nullable(Date, default=None, help="""
     Optional latest allowable date.
+    """)
+
+    range_dates = Either(Enum("allowed", "any"), Instance(DateFilter), default="allowed", help="""
+    In range modes, which days a range can include:
+
+    * ``"allowed"``: only days that can be selected, i.e. a range can't span
+      days that can't be selected,
+    * ``"any"``: any days, i.e. only ends of a range must be days that can be
+      selected (e.g. flights on days when there are flights),
+    * a filter: days of the filter (and ends must be days that can be selected),
+      e.g. weekends can be within a range of vacation days, but not holidays.
+
+    After the start of a range is picked, days that the range can't reach are
+    shown as disabled.
     """)
 
     @error(CALENDAR_SELECTION_MISMATCH)

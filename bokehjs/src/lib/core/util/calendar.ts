@@ -8,7 +8,7 @@
 
 import {isString, isNumber, isArray} from "./types"
 
-const {floor, min, max, ceil} = Math
+const {floor, min, ceil} = Math
 
 export type Day = {
   readonly year: number
@@ -197,9 +197,8 @@ export function weekdays(first_weekday: Weekday = 7): Weekday[] {
   return [0, 1, 2, 3, 4, 5, 6].map((i) => ((first_weekday - 1 + i) % 7 + 1) as Weekday)
 }
 
-type DateLike = Date | string | number
+export type DateLike = Date | string | number
 
-/** A date, or an inclusive range of dates, like in `disabled_dates` and `enabled_dates`. */
 /**
  * The ISO 8601 week number of a day, i.e. weeks start on Monday and the first
  * week of a year is the one with its first Thursday (so a few days at the
@@ -212,12 +211,13 @@ export function iso_week(date: Day): number {
   return ceil(day_of_year/7)
 }
 
+/** A date, or an inclusive range of dates, like in `disabled_dates` and `enabled_dates`. */
 export type DateSpec = DateLike | [DateLike, DateLike] | {from: DateLike, to: DateLike}
 
 /** Inclusive ranges of ordinals (see `to_ordinal()`). */
 type Ranges = [number, number][]
 
-function to_ranges(specs: readonly DateSpec[]): Ranges {
+export function to_ranges(specs: readonly DateSpec[]): Ranges {
   const ranges: Ranges = []
   for (const spec of specs) {
     const [from, to] = (() => {
@@ -236,86 +236,6 @@ function to_ranges(specs: readonly DateSpec[]): Ranges {
     }
   }
   return ranges
-}
-
-export type Constraints = {
-  min_date?: DateLike | null
-  max_date?: DateLike | null
-  /** Days that can't be selected. */
-  disabled_dates?: DateSpec[] | null
-  /** If given, only these days can be selected (and `disabled_dates` is ignored). */
-  enabled_dates?: DateSpec[] | null
-}
-
-/** Constraints in terms of ordinals (see `to_ordinal()`). */
-type CompiledConstraints = {
-  min_ordinal: number
-  max_ordinal: number
-  enabled: Ranges | null
-  disabled: Ranges
-}
-
-function compile(constraints: Constraints): CompiledConstraints {
-  const min_day = constraints.min_date != null ? to_day(constraints.min_date) : null
-  const max_day = constraints.max_date != null ? to_day(constraints.max_date) : null
-  const min_ordinal = min_day != null ? to_ordinal(min_day) : -Infinity
-  const max_ordinal = max_day != null ? to_ordinal(max_day) : Infinity
-  const enabled = constraints.enabled_dates != null ? to_ranges(constraints.enabled_dates) : null
-  const disabled = constraints.disabled_dates != null ? to_ranges(constraints.disabled_dates) : []
-  return {min_ordinal, max_ordinal, enabled, disabled}
-}
-
-/**
- * A predicate telling whether a day can be selected, given the constraints
- * of a date picker.
- */
-export function selectable(constraints: Constraints): (date: Day) => boolean {
-  const {min_ordinal, max_ordinal, enabled, disabled} = compile(constraints)
-  return (date: Day) => {
-    const ordinal = to_ordinal(date)
-    if (ordinal < min_ordinal || ordinal > max_ordinal) {
-      return false
-    } else if (enabled != null) {
-      return in_ranges(ordinal, enabled)
-    } else {
-      return !in_ranges(ordinal, disabled)
-    }
-  }
-}
-
-/**
- * A function giving the closest day that can be selected, on or after a day (if
- * `direction` is 1), or on or before it (if -1), or `null` if there's none in
- * years 1-9999. It goes over ranges of days, not days, so it's fast, no matter
- * how far the day is.
- */
-export function next_selectable(constraints: Constraints): (date: Day, direction: 1 | -1) => Day | null {
-  const {min_ordinal, max_ordinal, enabled, disabled} = compile(constraints)
-  const low = max(min_ordinal, to_ordinal(day(1, 1, 1)))
-  const high = min(max_ordinal, to_ordinal(day(9999, 12, 31)))
-
-  return (date: Day, direction: 1 | -1) => {
-    const start = direction == 1 ? max(to_ordinal(date), low) : min(to_ordinal(date), high)
-    const found = (() => {
-      if (enabled != null) {
-        // the closest day of each range, if it doesn't end earlier
-        const candidates = direction == 1
-          ? enabled.filter(([from, to]) => from <= to && to >= start).map(([from]) => max(from, start))
-          : enabled.filter(([from, to]) => from <= to && from <= start).map(([, to]) => min(to, start))
-        return direction == 1 ? min(...candidates) : max(...candidates)
-      } else {
-        let ordinal = start
-        while (true) {
-          const range = disabled.find(([from, to]) => from <= ordinal && ordinal <= to)
-          if (range == null) {
-            return ordinal
-          }
-          ordinal = direction == 1 ? range[1] + 1 : range[0] - 1
-        }
-      }
-    })()
-    return low <= found && found <= high ? from_ordinal(found) : null
-  }
 }
 
 function in_ranges(ordinal: number, ranges: Ranges): boolean {
