@@ -121,6 +121,13 @@ the same application code and signing secret on each worker. The
 ASGI server's WebSocket message limit high enough for the configured snapshot
 size.
 
+Reconnection uses the page's original session token. Once that token expires,
+the server rejects the connection before reconstruction can begin. The default
+``session_token_expiration`` is 300 seconds. Raising it can extend the recovery
+window, but also extends the lifetime of a stolen token. Token renewal across
+long-lived pages is tracked in
+`issue #16039 <https://github.com/bokeh/bokeh/issues/16039>`_.
+
 Reverse proxy deployment
 ~~~~~~~~~~~~~~~~~~~~~~~~
 

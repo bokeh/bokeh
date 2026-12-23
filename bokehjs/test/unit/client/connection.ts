@@ -25,6 +25,61 @@ function token(session_id: string = unique_id(), session_expiry: number = Date.n
 
 describe("ClientSession", () => {
 
+  for (const [reason, reconnect_session, attempts] of [
+    ["automatic reconnection disabled", false, 5],
+    ["automatic attempts exhausted", true, 0],
+  ] as const) {
+    it(`should restore interaction after ${reason} while retaining the snapshot`, () => {
+      class InspectingConnection extends ClientConnection {
+        enable_reconstruction(): void {
+          this._reconstruction_enabled = true
+        }
+
+        set_attempts(attempts: number): void {
+          this._reconnection_attempts_left = attempts
+        }
+
+        disconnect(): void {
+          this._on_close(new CloseEvent("close"), () => {})
+        }
+
+        get has_snapshot(): boolean {
+          return this._snapshot != null
+        }
+      }
+
+      class InspectingSession extends ClientSession {
+        override suspend(): void {
+          super.suspend()
+          root_el.inert = true
+          const inert_roots = (this as any)._inert_roots as HTMLElement[]
+          inert_roots.push(root_el)
+        }
+      }
+
+      const root_el = window.document.createElement("div")
+      const connection = new InspectingConnection(url, token())
+      const range = Range1d.create({start: 1})
+      const doc = new Document({roots: [range]})
+      doc.config.reconnect_session = reconnect_session
+      doc.config.notify_connection_status = false
+      connection.session = new InspectingSession(connection, doc)
+      connection.enable_reconstruction()
+      connection.set_attempts(attempts)
+
+      connection.disconnect()
+
+      expect(root_el.inert).to.be.false
+      expect(connection.session.suspended).to.be.true
+      expect(connection.has_snapshot).to.be.true
+      let delivered = false
+      connection.socket = {readyState: WebSocket.OPEN, send() { delivered = true }, close() {}} as unknown as WebSocket
+      range.start = 2
+      expect(delivered).to.be.false
+      connection.session.close()
+    })
+  }
+
   it("should keep edits suspended across retries after a late reconstruction pull failure", async () => {
     for (const decline of [false, true]) {
       class FailingConnection extends ClientConnection {
@@ -502,6 +557,7 @@ describe("ClientSession", () => {
       await poll(() => reconnected != null, 100, 2000)
       const event = reconnected as ClientReconnected | null
       expect(event?.reconstructed).to.be.false
+      expect(event?.reconstruction_attempted).to.be.false
       expect(event?.reconstruction_reason).to.be.equal("resource_limit")
       expect(connection.reconstruct_docs).to.be.equal(0)
       expect(connection.reconstruct_declines).to.be.equal(1)
