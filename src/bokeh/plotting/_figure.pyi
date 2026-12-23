@@ -52,8 +52,15 @@ from ..models.graphs import LayoutProvider
 from ..models.plots import XYPlot, _XYPlotInit
 from ..models.ranges import Range
 from ..models.renderers import ContourRenderer, GlyphRenderer, GraphRenderer
+from ..models.renderers.glyph_renderer import ColumnSourceRenderer
 from ..models.scales import Scale
-from ..models.sources import GraphEdges, GraphNodes
+from ..models.sources import (
+    ColumnDataSource,
+    DataDictLike,
+    GraphEdges,
+    GraphNodes,
+    IndexedDataSource,
+)
 from ..models.tools import (
     Drag,
     GestureTool,
@@ -129,19 +136,25 @@ class figure(XYPlot, GlyphAPI):
         fill_color: Color | None = None,
         aspect_scale: float = 1,
         **kwargs: Any, # TODO Unpack[HexTileArgs]
-    ) -> tuple[GlyphRenderer[HexTile], DataFrame]: ...
+    ) -> tuple[ColumnSourceRenderer[HexTile], DataFrame]: ...
 
-    def harea_stack(self, stackers: SequenceLike[str], **kw: Any) -> list[GlyphRenderer[HArea]]: ...
+    def harea_stack[SourceType: IndexedDataSource = ColumnDataSource](self, stackers: SequenceLike[str], *,
+        source: SourceType | DataDictLike | None = None, **kw: Any) -> list[GlyphRenderer[HArea, SourceType]]: ...
 
-    def varea_stack(self, stackers: SequenceLike[str], **kw: Any) -> list[GlyphRenderer[VArea]]: ...
+    def varea_stack[SourceType: IndexedDataSource = ColumnDataSource](self, stackers: SequenceLike[str], *,
+        source: SourceType | DataDictLike | None = None, **kw: Any) -> list[GlyphRenderer[VArea, SourceType]]: ...
 
-    def hbar_stack(self, stackers: SequenceLike[str], **kw: Any) -> list[GlyphRenderer[HBar]]: ...
+    def hbar_stack[SourceType: IndexedDataSource = ColumnDataSource](self, stackers: SequenceLike[str], *,
+        source: SourceType | DataDictLike | None = None, **kw: Any) -> list[GlyphRenderer[HBar, SourceType]]: ...
 
-    def vbar_stack(self, stackers: SequenceLike[str], **kw: Any) -> list[GlyphRenderer[VBar]]: ...
+    def vbar_stack[SourceType: IndexedDataSource = ColumnDataSource](self, stackers: SequenceLike[str], *,
+        source: SourceType | DataDictLike | None = None, **kw: Any) -> list[GlyphRenderer[VBar, SourceType]]: ...
 
-    def hline_stack(self, stackers: SequenceLike[str], **kw: Any) -> list[GlyphRenderer[Line]]: ...
+    def hline_stack[SourceType: IndexedDataSource = ColumnDataSource](self, stackers: SequenceLike[str], *,
+        source: SourceType | DataDictLike | None = None, **kw: Any) -> list[GlyphRenderer[Line, SourceType]]: ...
 
-    def vline_stack(self, stackers: SequenceLike[str], **kw: Any) -> list[GlyphRenderer[Line]]: ...
+    def vline_stack[SourceType: IndexedDataSource = ColumnDataSource](self, stackers: SequenceLike[str], *,
+        source: SourceType | DataDictLike | None = None, **kw: Any) -> list[GlyphRenderer[Line, SourceType]]: ...
 
     def graph(self, node_source: GraphNodes, edge_source: GraphEdges, layout_provider: LayoutProvider, **kwargs: Any) -> GraphRenderer: ...
 

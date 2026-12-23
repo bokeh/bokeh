@@ -156,6 +156,7 @@ Helpers
 Special Properties
 ------------------
 
+.. autoclass:: InitOnly
 .. autoclass:: Instance
 .. autoclass:: InstanceDefault
 .. autoclass:: Include
@@ -274,6 +275,7 @@ __all__ = (
     'HatchPatternType',
     'Image',
     'Include',
+    'InitOnly',
     'Instance',
     'InstanceDefault',
     'Int',
@@ -411,6 +413,8 @@ from .property.factors import Factor
 from .property.factors import FactorSeq
 
 from .property.include import Include
+
+from .property.init_only import InitOnly
 
 from .property.instance import Instance
 from .property.instance import InstanceDefault

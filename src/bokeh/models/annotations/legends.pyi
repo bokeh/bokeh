@@ -67,6 +67,7 @@ from ..labeling import LabelingPolicy
 from ..mappers import ColorMapper
 from ..ranges import Range
 from ..renderers import GlyphRenderer
+from ..renderers.contour_renderer import ContourFillRenderer, ContourLineRenderer
 from ..tickers import Ticker
 from .annotation import Annotation, _AnnotationInit
 from .dimensional import Dimensional
@@ -137,15 +138,15 @@ class ColorBar(BaseColorBar):
     scale_alpha: float = ...
 
 class _ContourColorBarInit(_BaseColorBarInit, total=False):
-    fill_renderer: GlyphRenderer[Glyph]
-    line_renderer: GlyphRenderer[Glyph]
+    fill_renderer: ContourFillRenderer
+    line_renderer: ContourLineRenderer
     levels: Sequence[float]
 
 class ContourColorBar(BaseColorBar):
     def __init__(self, **kwargs: Unpack[_ContourColorBarInit]) -> None: ...
 
-    fill_renderer: GlyphRenderer[Glyph] = ...
-    line_renderer: GlyphRenderer[Glyph] = ...
+    fill_renderer: ContourFillRenderer = ...
+    line_renderer: ContourLineRenderer = ...
     levels: Sequence[float] = ...
 
 class _LegendItemInit(_ModelInit, total=False):

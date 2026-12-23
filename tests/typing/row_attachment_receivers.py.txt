@@ -40,7 +40,7 @@ def unsupported_union(renderer: GlyphRenderer[HBar | HSpan]) -> None:
 from bokeh.models import Bezier
 from bokeh.models.renderers.graph_renderer import GraphRenderer
 
-curves = GlyphRenderer(glyph=Bezier())
+curves = GlyphRenderer(glyph=Bezier(), data_source=ColumnDataSource())
 assert_type(curves.add_labels("weight", at=0.25), AttachedLabels)
 assert_type(curves.add_labels("weight", at=field("fraction"), orientation=field("orientation")), AttachedLabels)
 assert_type(GraphRenderer().add_edge_labels("weight", at=0.75, normal_offset="gap"), AttachedLabels)

@@ -14,6 +14,7 @@ from collections import deque
 from typing import TYPE_CHECKING, Any, NoReturn
 
 # Bokeh imports
+from ...core.property.init_only import InitOnly
 from ...core.property.vectorization import Value
 from ...core.serialization import Buffer, Deserializer, Serializer
 from ...model.util import serialized_references
@@ -210,6 +211,7 @@ def reconstruct_document(
     Validate the graph and property values before applying changes. Every
     server model must match. Extra references on non-syncable server models
     are ignored, as are unknown properties without model references.
+    The server keeps the values it assigned to ``InitOnly`` properties.
 
     Application callbacks run after the values have been restored and their
     changes take precedence. For example, a country change callback that
@@ -270,9 +272,9 @@ def reconstruct_document(
                 continue
             descriptor = model.lookup(name)
             if descriptor.readonly:
-                # The browser supplies readonly values such as file uploads, while
-                # the application owns bindings such as a data source's selection.
-                if descriptor.property.has_ref:
+                # The server owns construction values and model bindings.
+                # The browser supplies other readonly values such as file uploads.
+                if isinstance(descriptor.property, InitOnly) or descriptor.property.has_ref:
                     continue
             elif not descriptor.serialized:
                 continue

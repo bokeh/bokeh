@@ -14,7 +14,7 @@ import {GlyphRenderer, GlyphRendererView} from "@bokehjs/models/renderers/glyph_
 import {Arc, Circle, MultiLine, Rect, Scatter, Segment} from "@bokehjs/models/glyphs"
 import {NormalHead, OpenHead} from "@bokehjs/models/annotations/arrow_head"
 import {build_view} from "@bokehjs/core/build_views"
-import {XYPlot} from "@bokehjs/models/plots"
+import {PolarPlot, XYPlot} from "@bokehjs/models/plots"
 import {FactorRange, Range1d} from "@bokehjs/models/ranges"
 import {CategoricalScale} from "@bokehjs/models/scales"
 import {IndexFilter} from "@bokehjs/models/filters/index_filter"
@@ -22,7 +22,7 @@ import type {ScatterView} from "@bokehjs/models/glyphs/scatter"
 import {CustomJSTransform} from "@bokehjs/models/transforms/customjs_transform"
 import {Text, TextView} from "@bokehjs/models/glyphs/text"
 import {defer, delay} from "@bokehjs/core/util/defer"
-import type * as p from "@bokehjs/core/properties"
+import * as p from "@bokehjs/core/properties"
 import type {TextBox} from "@bokehjs/core/graphics"
 import {logger} from "@bokehjs/core/logging"
 import {figure, show} from "@bokehjs/api/plotting"
@@ -31,6 +31,10 @@ import {XYPlotView} from "@bokehjs/models/plots/xy_plot_canvas"
 import {Indices} from "@bokehjs/core/types"
 import type {GlyphView} from "@bokehjs/models/glyphs/glyph"
 import {GlyphAttachment, GlyphAttachmentView} from "@bokehjs/models/renderers/glyph_attachment"
+import {Serializer} from "@bokehjs/core/serialization/serializer"
+import {Deserializer} from "@bokehjs/core/serialization/deserializer"
+import {ModelResolver} from "@bokehjs/core/resolvers"
+import {default_resolver} from "@bokehjs/base"
 
 const {round} = Math
 
@@ -47,6 +51,52 @@ function mkrenderer(glyph: Scatter): GlyphRendererWithSource<Scatter, ColumnData
 }
 
 describe("GlyphRenderer", () => {
+  it("shares the InitOnly class with plots and keeps each reference kind", () => {
+    const renderer = mkrenderer(Scatter.create())
+    const {data_source} = renderer.properties
+    expect(data_source.constructor).to.be.identical(p.InitOnly)
+    for (const plot of [XYPlot.create(), PolarPlot.create()]) {
+      const {coordinate_system} = plot.properties
+      expect(coordinate_system.constructor).to.be.identical(p.InitOnly)
+      expect(data_source.valid(plot.coordinate_system)).to.be.false
+      expect(coordinate_system.valid(renderer.data_source)).to.be.false
+    }
+  })
+
+  it("keeps the same data source after construction", () => {
+    const source = ColumnDataSource.create()
+    const renderer = GlyphRenderer.create({glyph: Scatter.create(), data_source: source})
+    expect(() => {
+      // @ts-expect-error A renderer's data source is set during construction.
+      renderer.data_source = ColumnDataSource.create()
+    }).to.throw(Error, /initialization/)
+    expect(renderer.data_source).to.be.identical(source)
+  })
+
+  it("restores a read-only data source from serialization", () => {
+    const renderer = GlyphRenderer.create({glyph: Scatter.create(), data_source: ColumnDataSource.create()})
+    const encoded = new Serializer().encode(renderer)
+    const resolver = new ModelResolver(default_resolver, [GlyphRenderer, Scatter, ColumnDataSource])
+    const decoded = new Deserializer(resolver).decode(encoded)
+    assert(decoded instanceof GlyphRenderer)
+    expect(decoded.data_source).to.be.instanceof(ColumnDataSource)
+  })
+
+  it("omits an unset data source during serialization", () => {
+    const renderer = GlyphRenderer.create({glyph: Segment.create()})
+    for (const include_defaults of [false, true]) {
+      const encoded = new Serializer({include_defaults}).encode(renderer)
+      expect(Object.hasOwn(encoded, "data_source")).to.be.false
+      expect(Object.hasOwn(encoded, "glyph")).to.be.true
+    }
+  })
+
+  it("requires a data source during deserialization", () => {
+    const resolver = new ModelResolver(default_resolver, [GlyphRenderer, Scatter])
+    const encoded = {$type: "GlyphRenderer", $id: "renderer", glyph: {$type: "Scatter", $id: "glyph"}}
+    expect(() => new Deserializer(resolver).decode(encoded)).to.throw(Error, /data_source.*unset/)
+  })
+
   it("should add named and fractional arrowheads with distinct positions", () => {
     const renderer = GlyphRenderer.create({glyph: Segment.create()})
     const head = NormalHead.create({size: 12})

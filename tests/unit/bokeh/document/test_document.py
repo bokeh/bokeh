@@ -13,6 +13,7 @@ from __future__ import annotations
 #-----------------------------------------------------------------------------
 # Imports
 #-----------------------------------------------------------------------------
+import json
 import logging
 import weakref
 from typing import Any
@@ -38,6 +39,7 @@ from bokeh.core.properties import (
     Either,
     Enum,
     Float,
+    InitOnly,
     Instance,
     Int,
     List,
@@ -1113,6 +1115,19 @@ class TestDocument:
 
         assert container_def["properties"] == [PropertyDef(name="value", kind=("AnyRef",))]
 
+    def test_serialization_data_model_init_only(self) -> None:
+        class Holder(DataModel, Local):
+            fixed = InitOnly(Int, default=1)
+            child = InitOnly(Instance(ColumnDataSource))
+            mutable = Int(default=2)
+
+        [definition] = Serializer().encode([Holder])
+        assert definition["properties"] == [
+            PropertyDef(name="fixed", type="InitOnly", kind="Int", default=1),
+            PropertyDef(name="child", type="InitOnly", kind=("Ref", Ref(id=ID("ColumnDataSource")))),
+            PropertyDef(name="mutable", kind="Int", default=2),
+        ]
+
     def test_serialization_data_model_property_kinds(self) -> None:
         class Target(DataModel, Local):
             pass
@@ -1171,6 +1186,35 @@ class TestDocument:
         d = document.Document()
         json = d.to_json().content
         assert json["version"] == __version__
+
+    def test_patch_init_only_scalar_replay(self) -> None:
+        class Fixed(DataModel, Local):
+            label = InitOnly(String, default="temperature")
+            count = InitOnly(Int, default=1000)
+            scale = InitOnly(Float, default=1.0)
+            enabled = InitOnly(Bool, default=True)
+
+        root = Fixed()
+        doc = document.Document()
+        doc.add_root(root)
+        events: list[Any] = []
+        doc.on_change(events.append)
+
+        patch = PatchJson(events=[
+            ModelChanged(kind="ModelChanged", model=root.ref, attr="label", new=root.label),
+            ModelChanged(kind="ModelChanged", model=root.ref, attr="count", new=root.count),
+            ModelChanged(kind="ModelChanged", model=root.ref, attr="scale", new=1),
+        ])
+        doc.apply_json_patch(json.loads(json.dumps(patch)))
+        assert events == []
+        assert root.label == "temperature"
+        assert root.count == 1000
+        assert type(root.scale) is float
+
+        for name, value in [("label", "speed"), ("count", 1001), ("enabled", 1), ("scale", True)]:
+            with pytest.raises(RuntimeError, match="can only be set during initialization"):
+                root.set_from_json(name, value)
+        assert events == []
 
     def test_patch_integer_property(self) -> None:
         d = document.Document()

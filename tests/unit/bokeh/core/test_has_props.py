@@ -29,6 +29,7 @@ from bokeh.core.properties import (
     DistanceSpec,
     Either,
     Enum,
+    InitOnly,
     Instance,
     Int,
     List,
@@ -36,6 +37,7 @@ from bokeh.core.properties import (
     NullDistanceSpec,
     NumberSpec,
     Override,
+    Readonly,
     Required,
     SpatialUnits,
     String,
@@ -662,6 +664,23 @@ def test_HasProps_apply_theme_to_required_property() -> None:
     props.unapply_theme()
     assert props.themed_values() is None
     assert props.value == 20
+
+def test_HasProps_rejects_theme_with_init_only_property() -> None:
+    class Props(hp.HasProps, hp.Local):
+        fixed = InitOnly(Int, default=10)
+        themed = Readonly(Int, default=0)
+
+    props = Props()
+    theme = {"themed": 20}
+    props.apply_theme(theme)
+    assert props.themed == 20
+
+    with pytest.raises(RuntimeError, match=r"Cannot theme Props\.fixed"):
+        props.apply_theme({"themed": 30, "fixed": 11})
+
+    assert props.themed_values() is theme
+    assert props.themed == 20
+    assert props.fixed == 10
 
 def test_HasProps_unapply_theme() -> None:
     c = Child()

@@ -13,7 +13,7 @@ from bokeh.models.plots import XYPlot
 from bokeh.models.ranges import Range1d
 from bokeh.models.renderers import GlyphRenderer
 from bokeh.models.renderers.tile_renderer import TileRenderer
-from bokeh.models.sources import ColumnDataSource, GeometryDataSource
+from bokeh.models.sources import ColumnDataSource, GeoJSONDataSource, GeometryDataSource, RecordDataSource
 from bokeh.models.tools import PanTool, Toolbar
 from bokeh.plotting import figure
 
@@ -48,6 +48,9 @@ XYPlot(renderers=renderers, extra_x_ranges=ranges)  # KNOWN GAP # mypy: arg-type
 # MultiScatter keeps one selectable feature per column-source row.
 p = figure()
 scatters = p.multi_scatter([[1, 3]], [[2, 4]], size=12)
-assert_type(scatters, GlyphRenderer[MultiScatter])
+assert_type(scatters, GlyphRenderer[MultiScatter, ColumnDataSource])
+assert_type(p.multi_scatter(source={"xs": [[1]], "ys": [[2]]}).data_source, ColumnDataSource)
+assert_type(p.multi_scatter(source=GeoJSONDataSource()).data_source, GeoJSONDataSource)
 geometry_source = GeometryDataSource(geometries=[{"type": "Point", "coordinates": [1, 2]}])
 p.multi_scatter(source=geometry_source)  # mypy: arg-type # pyright: reportArgumentType
+p.multi_scatter(source=RecordDataSource())  # mypy: arg-type # pyright: reportArgumentType

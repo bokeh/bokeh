@@ -43,7 +43,7 @@ export namespace Plot {
   export type Attrs = p.AttrsOf<Props>
 
   export type Props = LayoutDOM.Props & {
-    coordinate_system: p.Property<PlotMapping>
+    readonly coordinate_system: p.Property<PlotMapping>
 
     toolbar: p.Property<Toolbar>
     toolbar_location: p.Property<Location | null>

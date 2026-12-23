@@ -124,6 +124,16 @@ function pixel(view: PlotView, x: number, y: number): number[] {
 }
 
 describe("PolarMapping", () => {
+  it("keeps the polar plot's coordinate system fixed after construction", () => {
+    const mapping = PolarMapping.create()
+    const plot = PolarPlot.create({coordinate_system: mapping})
+    expect(() => {
+      // @ts-expect-error The coordinate system is set during construction.
+      plot.coordinate_system = PolarMapping.create()
+    }).to.throw(Error, /initialization/)
+    expect(plot.coordinate_system).to.be.identical(mapping)
+  })
+
   it("maps flat categorical factors around a full circle", async () => {
     const range = FactorRange.create({factors: ["N", "E", "S", "W"]})
     const t = await transform({angular_range: range})

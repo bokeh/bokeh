@@ -20,6 +20,8 @@ import pytest
 
 from bokeh.core.property.vectorization import field
 from bokeh.core.validation.check import ValidationIssue
+from bokeh.document import Document
+from bokeh.document.events import ModelChangedEvent
 from bokeh.models import (
     ColorBar,
     ColumnDataSource,
@@ -42,6 +44,7 @@ from bokeh.models import (
     WebDataSource,
     WeightedStackColorMapper,
 )
+from bokeh.protocol import patch_doc
 from bokeh.transform import linear_cmap, log_cmap
 
 # Module under test
@@ -54,6 +57,36 @@ import bokeh.models.renderers as bmr # isort:skip
 #-----------------------------------------------------------------------------
 # General API
 #-----------------------------------------------------------------------------
+
+
+def test_data_source_is_readonly() -> None:
+    source = ColumnDataSource()
+    renderer = bmr.GlyphRenderer(glyph=Scatter(), data_source=source)
+    with pytest.raises(RuntimeError, match="readonly property"):
+        renderer.data_source = ColumnDataSource()
+    with pytest.raises(RuntimeError, match="can only be set during initialization"):
+        renderer.set_from_json("data_source", ColumnDataSource())
+    renderer.set_from_json("data_source", source)
+    assert renderer.data_source is source
+
+
+def test_document_load_initializes_data_source_and_patch_cannot_replace_it() -> None:
+    source = ColumnDataSource(dict(x=[1], y=[2]))
+    document = Document()
+    document.add_root(bmr.GlyphRenderer(glyph=Scatter(), data_source=source))
+
+    decoded = Document.from_json(document.to_json())
+    renderer = decoded.roots[0]
+    assert isinstance(renderer, bmr.GlyphRenderer)
+    decoded_source = renderer.data_source
+    assert isinstance(decoded_source, ColumnDataSource)
+    assert decoded_source.id == source.id
+    assert decoded_source.data == source.data
+
+    event = ModelChangedEvent(decoded, renderer, "data_source", ColumnDataSource())
+    with pytest.raises(RuntimeError, match="can only be set during initialization"):
+        decoded.apply_json_patch(patch_doc([event]).content)
+    assert renderer.data_source is decoded_source
 
 
 @pytest.mark.parametrize("node", ["start", "middle", "end"])
