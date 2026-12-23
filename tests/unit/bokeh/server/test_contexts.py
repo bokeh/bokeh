@@ -30,7 +30,6 @@ from bokeh.document import without_document_lock
 from bokeh.events import ConnectionLost
 from bokeh.io import curdoc
 from bokeh.models import Slider
-from bokeh.protocol.exceptions import SessionReconstructionError
 from bokeh.server.limits import DecompressionLimiter
 
 # Module under test
