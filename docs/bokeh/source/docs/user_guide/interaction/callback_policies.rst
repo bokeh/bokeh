@@ -26,7 +26,7 @@ work while leaving browser-side model state and rendering immediate.
       - Search boxes and other pause-triggered work
     * - Committed
       - The final value when an active widget interaction finishes
-      - Expensive slider or spinner recomputation
+      - Expensive slider, spinner or color picker recomputation
 
 For example, throttle a slider to one update per 100 milliseconds:
 

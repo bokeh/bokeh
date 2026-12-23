@@ -1008,22 +1008,6 @@
     border_line_dash: [],
     border_line_dash_offset: 0,
   },
-  HTMLTitle: {
-    __extends__: "HTMLTextAnnotation",
-    text: "",
-    vertical_align: "bottom",
-    align: "left",
-    text_line_height: 1.0,
-    offset: 0,
-    standoff: 10,
-    text_font: "helvetica",
-    text_font_size: "13px",
-    text_font_style: "bold",
-    text_color: "#444444",
-    text_outline_color: null,
-    text_outline_width: 1,
-    text_alpha: 1.0,
-  },
   ToolbarPanel: {
     __extends__: "HTMLAnnotation",
     toolbar: {

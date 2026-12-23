@@ -717,8 +717,14 @@ class ColorPicker(InputWidget):
 
     '''
 
+    _committed_callback_properties = frozenset({"color"})
+
     color = ColorHex(default='#000000', help="""
-    The initial color of the picked color (named or hexadecimal)
+    The initial or picked color (named or hexadecimal).
+
+    This is updated continuously while picking a color. Use the
+    :class:`~bokeh.model.Committed` callback policy to only receive the final
+    color, when the picker is closed.
     """)
 
 class PaletteSelect(InputWidget):

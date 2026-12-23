@@ -314,10 +314,6 @@ export class CanvasView extends UIElementView {
     return new CanvasLayer(this.model.output_backend)
   }
 
-  create_layer_svg(): CanvasLayer {
-    return new CanvasLayer("svg")
-  }
-
   to_blob(): Promise<Blob> {
     return this.compose().to_blob()
   }
