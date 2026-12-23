@@ -24,10 +24,17 @@ for (const output_backend of ["canvas", "webgl"] as const) {
 
     it.no_image("composites touching ring strokes once per feature", async () => {
       const p = plot()
-      const source = ColumnDataSource.create({data: {geometry: [{type: "MultiPolygon", coordinates: [
-        [[[0, 0], [4, 0], [4, 4], [0, 4]]],
-        [[[4, 4], [8, 4], [8, 8], [4, 8]]],
-      ]}]}})
+      const source = ColumnDataSource.create({
+        data: {
+          geometry: [{
+            type: "MultiPolygon",
+            coordinates: [
+              [[[0, 0], [4, 0], [4, 4], [0, 4]]],
+              [[[4, 4], [8, 4], [8, 8], [4, 8]]],
+            ],
+          }],
+        },
+      })
       p.add_glyph(Geometry.create({geometry: {field: "geometry"}, fill_color: null, line_color: "red", line_alpha: 0.5, line_width: 12}), source)
       const {view} = await display(p)
       expect_pixel(view, [4, 4], [255, 127, 127, 255])
@@ -35,11 +42,18 @@ for (const output_backend of ["canvas", "webgl"] as const) {
 
     it.no_image("uses even-odd fills and hits for overlapping interior rings", async () => {
       const p = plot()
-      const source = ColumnDataSource.create({data: {geometry: [{type: "Polygon", coordinates: [
-        [[0, 0], [8, 0], [8, 8], [0, 8]],
-        [[1, 1], [5, 1], [5, 5], [1, 5]],
-        [[3, 3], [7, 3], [7, 7], [3, 7]],
-      ]}]}})
+      const source = ColumnDataSource.create({
+        data: {
+          geometry: [{
+            type: "Polygon",
+            coordinates: [
+              [[0, 0], [8, 0], [8, 8], [0, 8]],
+              [[1, 1], [5, 1], [5, 5], [1, 5]],
+              [[3, 3], [7, 3], [7, 7], [3, 7]],
+            ],
+          }],
+        },
+      })
       const renderer = p.add_glyph(Geometry.create({geometry: {field: "geometry"}, fill_color: "blue", line_color: null}), source)
       const {view} = await display(p)
       const glyph = view.owner.get_one(renderer).glyph as GeometryView
@@ -51,10 +65,17 @@ for (const output_backend of ["canvas", "webgl"] as const) {
 
     it.no_image("keeps visible rings when another ring is far outside the viewport", async () => {
       const p = plot()
-      p.add_glyph(Geometry.create({geometry: {value: {type: "MultiPolygon", coordinates: [
-        [[[0, 0], [4, 0], [0, 4]]],
-        [[[1e12, 0], [1e12 + 4, 0], [1e12, 4]]],
-      ]}}, fill_color: "blue", line_color: "red", line_width: 4}))
+      p.add_glyph(Geometry.create({
+        geometry: {
+          value: {
+            type: "MultiPolygon",
+            coordinates: [
+              [[[0, 0], [4, 0], [0, 4]]],
+              [[[1e12, 0], [1e12 + 4, 0], [1e12, 4]]],
+            ],
+          },
+        }, fill_color: "blue", line_color: "red", line_width: 4,
+      }))
       const {view} = await display(p)
       expect_pixel(view, [1, 1], [0, 0, 255, 255])
     })
@@ -84,10 +105,17 @@ for (const output_backend of ["canvas", "webgl"] as const) {
 
 describe("Geometry SVG and hover", () => {
   it.no_image("renders a compound SVG path and inspects only filled regions", async () => {
-    const source = ColumnDataSource.create({data: {geometry: [{type: "MultiPolygon", coordinates: [
-      [[[0, 0], [4, 0], [4, 4], [0, 4]], [[1, 1], [3, 1], [3, 3], [1, 3]]],
-      [[[6, 0], [8, 0], [8, 2], [6, 2]]],
-    ]}]}})
+    const source = ColumnDataSource.create({
+      data: {
+        geometry: [{
+          type: "MultiPolygon",
+          coordinates: [
+            [[[0, 0], [4, 0], [4, 4], [0, 4]], [[1, 1], [3, 1], [3, 3], [1, 3]]],
+            [[[6, 0], [8, 0], [8, 2], [6, 2]]],
+          ],
+        }],
+      },
+    })
     const hover = HoverTool.create({tooltips: [["feature", "$index"]]})
     const p = fig([300, 300], {x_range: [-1, 9], y_range: [-1, 5], output_backend: "svg", tools: [hover]})
     const renderer = p.add_glyph(Geometry.create({geometry: {field: "geometry"}, fill_color: "blue", line_color: null}), source)
@@ -124,22 +152,29 @@ for (const output_backend of ["canvas", "webgl", "svg"] as const) {
       const p = fig([400, 400], {x_range: [0, 10], y_range: [0, 10], output_backend})
       p.axes.visible = false
       p.grids.visible = false
-      const source = ColumnDataSource.create({data: {
-        geometry: [
-          {type: "Polygon", coordinates: [[[1, 1], [7, 1], [7, 7], [1, 7]], [[2, 2], [3, 2], [3, 3], [2, 3]]]},
-          {type: "MultiPoint", coordinates: [[4, 4], [6, 6]]},
-          {type: "LineString", coordinates: [[1, 8], [8, 1]]},
-          {type: "GeometryCollection", geometries: [
-            {type: "Polygon", coordinates: [[[7, 7], [9, 7], [9, 9], [7, 9]]]},
-            {type: "LineString", coordinates: [[6, 8], [9, 8]]},
-            {type: "Point", coordinates: [8, 8]},
-          ]},
-        ],
-        color: ["#009E73", "#D55E00", "#0072B2", "#CC79A7"],
-        marker: ["circle", "star", "circle", "diamond"],
-      }})
-      const model = Geometry.create({geometry: {field: "geometry"}, size: 28, marker: {field: "marker"},
-                                     line_color: {field: "color"}, fill_color: {field: "color"}, fill_alpha: 0.6, line_width: 3})
+      const source = ColumnDataSource.create({
+        data: {
+          geometry: [
+            {type: "Polygon", coordinates: [[[1, 1], [7, 1], [7, 7], [1, 7]], [[2, 2], [3, 2], [3, 3], [2, 3]]]},
+            {type: "MultiPoint", coordinates: [[4, 4], [6, 6]]},
+            {type: "LineString", coordinates: [[1, 8], [8, 1]]},
+            {
+              type: "GeometryCollection",
+              geometries: [
+                {type: "Polygon", coordinates: [[[7, 7], [9, 7], [9, 9], [7, 9]]]},
+                {type: "LineString", coordinates: [[6, 8], [9, 8]]},
+                {type: "Point", coordinates: [8, 8]},
+              ],
+            },
+          ],
+          color: ["#009E73", "#D55E00", "#0072B2", "#CC79A7"],
+          marker: ["circle", "star", "circle", "diamond"],
+        },
+      })
+      const model = Geometry.create({
+        geometry: {field: "geometry"}, size: 28, marker: {field: "marker"},
+        line_color: {field: "color"}, fill_color: {field: "color"}, fill_alpha: 0.6, line_width: 3,
+      })
       const renderer = p.add_glyph(model, source, {nonselection_glyph: model.clone({fill_alpha: 0.1, line_alpha: 0.15})})
       const {view} = await display(p)
       await settle_webgl(view)
@@ -161,19 +196,23 @@ for (const output_backend of ["canvas", "webgl", "svg"] as const) {
 describe("Geometry custom markers", () => {
   it("awaits ES-module definitions before its first Canvas paint", async () => {
     const {CustomJS} = await import("@bokehjs/models/callbacks/customjs")
-    const marker = CustomJS.create({code: `
+    const marker = CustomJS.create({
+      code: `
       await new Promise((resolve) => setTimeout(resolve, 50))
       export default (_args, _obj, {r}) => {
         const path = new Path2D()
         path.rect(-r, -r, 2*r, 2*r)
         return path
       }
-    `})
+    `,
+    })
     const p = fig([200, 200], {x_range: [0, 2], y_range: [0, 2], output_backend: "canvas"})
     p.axes.visible = false
     p.grids.visible = false
-    p.add_glyph(Geometry.create({geometry: {value: {type: "Point", coordinates: [1, 1]}},
-                                 marker: "@square", defs: {"@square": marker}, size: 30, fill_color: "red", line_color: null}))
+    p.add_glyph(Geometry.create({
+      geometry: {value: {type: "Point", coordinates: [1, 1]}},
+      marker: "@square", defs: {"@square": marker}, size: 30, fill_color: "red", line_color: null,
+    }))
     const {view} = await display(p)
     expect_pixel(view, [1, 1], [255, 0, 0, 255])
   })

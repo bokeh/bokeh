@@ -133,9 +133,11 @@ describe("Endpoint markings", () => {
 
   for (const placement of ["start", "end"] as const) {
     it(`should orient a Bezier ${placement} head along the curve rather than the endpoint chord`, async () => {
-      const glyph = Bezier.create({path_markings: [
-        PathPlacement.create({positions: placement, marking: NormalHead.create({size: 12})}),
-      ]})
+      const glyph = Bezier.create({
+        path_markings: [
+          PathPlacement.create({positions: placement, marking: NormalHead.create({size: 12})}),
+        ],
+      })
       const view = await create_glyph_view(glyph, {
         x0: [0], y0: [0], cx0: [60], cy0: [0], cx1: [100], cy1: [40], x1: [100], y1: [100],
       })

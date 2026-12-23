@@ -73,7 +73,7 @@ export class Panel extends Pane {
   static {
     this.prototype.default_view = PanelView
 
-    this.define<Panel.Props>(({Ref, Or, Auto, Int}) => ({
+    this.define<Panel.Props>(({Auto, Int, Or, Ref}) => ({
       position: [ Ref(Coordinate) ],
       anchor: [ Anchor, "top_left" ],
       width: [ Or(Auto, Int, Ref(Node)), "auto" ],

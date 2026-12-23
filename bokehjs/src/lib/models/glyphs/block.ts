@@ -45,12 +45,13 @@ export class BlockView extends LRTBView {
       const sright = new ScreenArray(n)
 
       for (let i = 0; i < n; i++) {
+        const sx_i = sx[i]
         if (x_reversed) {
-          sleft[i] = sx[i] - sw[i]
-          sright[i] = sx[i]
+          sleft[i] = sx_i - sw[i]
+          sright[i] = sx_i
         } else {
-          sleft[i] = sx[i]
-          sright[i] = sx[i] + sw[i]
+          sleft[i] = sx_i
+          sright[i] = sx_i + sw[i]
         }
       }
 
@@ -68,12 +69,13 @@ export class BlockView extends LRTBView {
       const sbottom = new ScreenArray(n)
 
       for (let i = 0; i < n; i++) {
+        const sy_i = sy[i]
         if (y_reversed) {
-          stop[i] = sy[i]
-          sbottom[i] = sy[i] + sh[i]
+          stop[i] = sy_i
+          sbottom[i] = sy_i + sh[i]
         } else {
-          stop[i] = sy[i] - sh[i]
-          sbottom[i] = sy[i]
+          stop[i] = sy_i - sh[i]
+          sbottom[i] = sy_i
         }
       }
 
@@ -111,11 +113,11 @@ export class Block extends LRTB {
   static {
     this.prototype.default_view = BlockView
 
-    this.define<Block.Props>(({}) => ({
+    this.define<Block.Props>({
       x:      [ p.XCoordinateSpec, {field: "x"} ],
       y:      [ p.YCoordinateSpec, {field: "y"} ],
       width:  [ p.DistanceSpec,    {value: 1}   ],
       height: [ p.DistanceSpec,    {value: 1}   ],
-    }))
+    })
   }
 }

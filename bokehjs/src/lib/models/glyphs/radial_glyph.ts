@@ -120,9 +120,9 @@ export class RadialGlyph extends XYGlyph {
   static {
     this.mixins<RadialGlyph.Mixins>([LineVector, FillVector, HatchVector])
 
-    this.define<RadialGlyph.Props>(() => ({
+    this.define<RadialGlyph.Props>({
       radius:           [ p.DistanceSpec ],
       radius_dimension: [ RadiusDimension, "x" ],
-    }))
+    })
   }
 }

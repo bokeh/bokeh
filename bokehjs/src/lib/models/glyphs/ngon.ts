@@ -174,9 +174,9 @@ export class Ngon extends RadialGlyph {
   static {
     this.prototype.default_view = NgonView
 
-    this.define<Ngon.Props>(() => ({
+    this.define<Ngon.Props>({
       angle: [ p.AngleSpec, 0 ],
       n:     [ p.NumberSpec, {field: "n"} ],
-    }))
+    })
   }
 }

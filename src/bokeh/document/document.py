@@ -52,6 +52,7 @@ from typing import (
 
 from jinja2 import Template
 
+from .. import __version__
 from ..core.enums import HoldPolicyType
 from ..core.has_props import _data_models_in_dependency_order, is_DataModel
 from ..core.query import find, is_single_string_selector
@@ -65,6 +66,7 @@ from ..core.serialization import (
 )
 from ..core.templates import FILE
 from ..core.validation import check_integrity, process_validation_issues
+from ..models.callbacks import Callback as JSEventCallback
 from ..themes import (
     Theme,
     ThemeLike,
@@ -72,12 +74,10 @@ from ..themes import (
     default as default_theme,
 )
 from ..util.serialization import make_id
-from ..util.version import __version__
 from .callbacks import (
     Callback,
     DocumentCallbackManager,
     EventCallback,
-    JSEventCallback,
     MessageCallback,
 )
 from .config import DocumentConfig
@@ -128,11 +128,7 @@ def _models_with_ids(values: Iterable[Any]) -> set[Model]:
     classifies the supplied document graph. Callers cannot use the result to
     introduce an otherwise unreachable model into serialized output.
     '''
-    from ..core.property.any import Any as AnyProperty
-    from ..model.util import (
-        visit_immediate_value_references,
-        visit_value_and_its_immediate_references,
-    )
+    from ..model.util import serialized_references, visit_immediate_value_references
 
     counts: dict[Model, int] = {}
     children: dict[Model, list[Model]] = {}
@@ -151,15 +147,7 @@ def _models_with_ids(values: Iterable[Any]) -> set[Model]:
             continue
 
         seen.add(model)
-        refs: list[Model] = []
-        properties = model.properties_with_values(include_defaults=True)
-        reference_properties = model.properties_with_refs()
-        for name in reference_properties:
-            if name in properties:
-                visit_value_and_its_immediate_references(properties[name], refs.append)
-        for name, prop in model.properties().items():
-            if name not in reference_properties and isinstance(prop, AnyProperty) and name in properties:
-                visit_value_and_its_immediate_references(properties[name], refs.append)
+        refs = [ref for _, _, group in serialized_references(model) for ref in group]
         children[model] = refs
         for ref in refs:
             counts[ref] = counts.get(ref, 0) + 1

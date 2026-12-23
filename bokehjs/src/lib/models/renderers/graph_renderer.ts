@@ -149,6 +149,13 @@ export class GraphRendererView extends DataRendererView {
     this.node_view.paint(ctx)
   }
 
+  override paint_export_overlay(ctx: Context2d): void {
+    if (this.displayed && this.is_renderable) {
+      this.edge_view.paint_export_overlay(ctx)
+      this.node_view.paint_export_overlay(ctx)
+    }
+  }
+
   override get has_webgl(): boolean {
     return this.edge_view.has_webgl || this.node_view.has_webgl
   }

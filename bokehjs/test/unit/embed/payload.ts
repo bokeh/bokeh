@@ -1459,10 +1459,12 @@ describe("EmbedPayload runtime", () => {
       })
     }
     try {
-      const mounted = mount(payload, target, {resources: {
-        mode: "server",
-        assets: [{kind: "script", content: "globalThis.host_server_extension_loaded = true"}],
-      }})
+      const mounted = mount(payload, target, {
+        resources: {
+          mode: "server",
+          assets: [{kind: "script", content: "globalThis.host_server_extension_loaded = true"}],
+        },
+      })
       const error = await mounted.ready.then(() => null, (error: unknown) => error)
       expect_instanceof(error, MountError)
       expect(state.host_server_extension_loaded).to.be.true
@@ -1649,10 +1651,13 @@ describe("EmbedPayload runtime", () => {
     document.head.append(script, style)
     expect(state.embed_parser_script).to.be.equal(1)
 
-    await loader.ensure(core, {mode: "resolved", assets: [
-      {kind: "script", content: script_source, content_sha256: script_digest},
-      {kind: "style", content: style_source, content_sha256: style_digest},
-    ]})
+    await loader.ensure(core, {
+      mode: "resolved",
+      assets: [
+        {kind: "script", content: script_source, content_sha256: script_digest},
+        {kind: "style", content: style_source, content_sha256: style_digest},
+      ],
+    })
 
     expect(state.embed_parser_script).to.be.equal(1)
     expect(loader.size).to.be.equal(2)
@@ -1672,10 +1677,13 @@ describe("EmbedPayload runtime", () => {
     const first = "globalThis.embed_collision.push(416739)"
     const second = "globalThis.embed_collision.push(1029994)"
 
-    await loader.ensure(core, {mode: "resolved", assets: [
-      {kind: "script", content: first},
-      {kind: "script", content: second},
-    ]})
+    await loader.ensure(core, {
+      mode: "resolved",
+      assets: [
+        {kind: "script", content: first},
+        {kind: "script", content: second},
+      ],
+    })
 
     expect(state.embed_collision).to.be.equal([416739, 1029994])
   })
@@ -1699,9 +1707,12 @@ describe("EmbedPayload runtime", () => {
     expect(script.dataset.bokehResourceState).to.be.equal("loaded")
 
     loader.clear()
-    const conflict = await loader.ensure(core, {mode: "resolved", assets: [
-      {kind: "script", url, module: true},
-    ]}).then(() => null, (error: unknown) => error)
+    const conflict = await loader.ensure(core, {
+      mode: "resolved",
+      assets: [
+        {kind: "script", url, module: true},
+      ],
+    }).then(() => null, (error: unknown) => error)
     expect_instanceof(conflict, ResourceError)
     expect(conflict.kind).to.be.equal("conflict")
   })
@@ -1730,9 +1741,12 @@ describe("EmbedPayload runtime", () => {
   it("doesn't report a loader-owned failure to unrelated pending-resource waiters", async () => {
     const owner = new ResourceLoader()
     const url = "https://example.invalid/failing.js"
-    const loading = owner.ensure(core, {mode: "resolved", assets: [{
-      kind: "script", url,
-    }]}).then(() => null, (error: unknown) => error)
+    const loading = owner.ensure(core, {
+      mode: "resolved",
+      assets: [{
+        kind: "script", url,
+      }],
+    }).then(() => null, (error: unknown) => error)
     await Promise.resolve()
 
     const resource = [...document.querySelectorAll<HTMLScriptElement>("script[data-bokeh-resource]")]
@@ -1856,9 +1870,12 @@ describe("EmbedPayload runtime", () => {
     const state = globalThis as typeof globalThis & {embed_inline_module?: number}
     state.embed_inline_module = 0
 
-    await loader.ensure(core, {mode: "resolved", assets: [{
-      kind: "script", module: true, content: "globalThis.embed_inline_module = 1",
-    }]})
+    await loader.ensure(core, {
+      mode: "resolved",
+      assets: [{
+        kind: "script", module: true, content: "globalThis.embed_inline_module = 1",
+      }],
+    })
 
     expect(state.embed_inline_module).to.be.equal(1)
   })
@@ -1909,9 +1926,12 @@ describe("EmbedPayload runtime", () => {
     const loader = new ResourceLoader()
 
     try {
-      const loading = loader.ensure(core, {mode: "resolved", assets: [{
-        kind: "script", module: true, content: "globalThis.blocked_resource = true",
-      }]}).then(() => null, (error: unknown) => error)
+      const loading = loader.ensure(core, {
+        mode: "resolved",
+        assets: [{
+          kind: "script", module: true, content: "globalThis.blocked_resource = true",
+        }],
+      }).then(() => null, (error: unknown) => error)
       await Promise.resolve()
       clock.tick(30_000)
       const error = await loading
@@ -1941,10 +1961,13 @@ describe("EmbedPayload runtime", () => {
     })
 
     try {
-      await new ResourceLoader().ensure(core, {mode: "resolved", assets: [
-        {kind: "script", url: "https://example.test/resource-probe.js"},
-        {kind: "style", url: "https://example.test/resource-probe.css"},
-      ]})
+      await new ResourceLoader().ensure(core, {
+        mode: "resolved",
+        assets: [
+          {kind: "script", url: "https://example.test/resource-probe.js"},
+          {kind: "style", url: "https://example.test/resource-probe.css"},
+        ],
+      })
       expect(append.callCount).to.be.equal(2)
     } finally {
       append.restore()
@@ -2044,10 +2067,13 @@ describe("EmbedPayload runtime", () => {
 
   it("applies the host CSP nonce to extension requirements", async () => {
     const loader = new ResourceLoader()
-    const requirements: ResourceRequirements = {components: ["bokeh/core"], extensions: [{
-      name: "host-nonce",
-      assets: [{kind: "script", content: "void 0"}],
-    }]}
+    const requirements: ResourceRequirements = {
+      components: ["bokeh/core"],
+      extensions: [{
+        name: "host-nonce",
+        assets: [{kind: "script", content: "void 0"}],
+      }],
+    }
     await loader.ensure(requirements, {
       mode: "cdn",
       nonce: "host-nonce",
@@ -2060,10 +2086,13 @@ describe("EmbedPayload runtime", () => {
 
   it("requires hosts to resolve payload extension resources", async () => {
     const loader = new ResourceLoader()
-    const requirements: ResourceRequirements = {components: ["bokeh/core"], extensions: [{
-      name: "untrusted-extension",
-      assets: [{kind: "script", url: "https://example.test/extension.js"}],
-    }]}
+    const requirements: ResourceRequirements = {
+      components: ["bokeh/core"],
+      extensions: [{
+        name: "untrusted-extension",
+        assets: [{kind: "script", url: "https://example.test/extension.js"}],
+      }],
+    }
 
     const error = await loader.ensure(requirements, "cdn").then(() => null, (error: unknown) => error)
     expect_instanceof(error, ResourceError)

@@ -10,7 +10,7 @@ import type {Arrayable} from "core/types"
 import {dict} from "core/util/object"
 import {unique_id} from "core/util/string"
 import {isString, isNumber} from "core/util/types"
-import {some, range} from "core/util/array"
+import {some, range, sort, sorted} from "core/util/array"
 import {filter} from "core/util/arrayable"
 import {is_NDArray} from "core/util/ndarray"
 import type {DOMBoxSizing} from "../../layouts/layout_dom"
@@ -20,6 +20,7 @@ import type {ColumnType, Item} from "./definitions"
 import {DTINDEX_NAME} from "./definitions"
 import {TableWidget} from "./table_widget"
 import {TableColumn} from "./table_column"
+import {CellEditor} from "./cell_editors"
 import type {ColumnarDataSource} from "../../sources/columnar_data_source"
 import type {IndexedSubset} from "../../sources/indexed_subset"
 import type {ChildView, ViewStorage} from "core/build_views"
@@ -33,7 +34,7 @@ import Sortable from "sortablejs"
 const {abs, ceil, max, min} = Math
 
 // Explicitly attach it to the window so SlickGrid can see it
-if (typeof window != "undefined") {
+if (typeof window !== "undefined") {
   (window as any).Sortable = Sortable
 }
 
@@ -118,7 +119,7 @@ export class TableDataProvider implements Partial<SlickDataView<Item>> {
   }
 
   slice(start: number, end: number | null, step: number = 1): Item[] {
-    end = end ?? this.getLength()
+    end ??= this.getLength()
     return range(start, end, step).map((i) => this.getItem(i))
   }
 
@@ -216,7 +217,14 @@ export class DataTableView extends WidgetView {
     this.on_transitive_change(columns, async () => {
       await build_views(this._column_views, this.model.columns, {parent: this})
       rerender()
-    }, {recursive: true})
+    }, {
+      // Editors are created from their models when editing starts, so changes
+      // to editors don't need re-rendering, which would cancel editing, e.g.
+      // when an editor's own search buttons change its search options. The same
+      // applies to models used only by editors, e.g. sources of completions.
+      recursive: (obj) => !(obj instanceof CellEditor),
+      signals: (obj) => obj instanceof CellEditor ? [] : [obj.change],
+    })
 
     this.on_change(this.model.properties.view, async () => {
       const {view} = this.model
@@ -333,7 +341,7 @@ export class DataTableView extends WidgetView {
         permuted_indices.push(pos)
       }
     }
-    permuted_indices.sort((a, b) => a - b)
+    sort(permuted_indices)
 
     this._in_selection_update = true
     try {
@@ -489,7 +497,7 @@ export class DataTableView extends WidgetView {
         const in_view_selected_indices = args.rows.map((i: number) => this.data.index[i])
         const visible_indices = new Set(this.data.index)
         const hidden_selected_indices = filter(this.model.source.selected.indices, (i) => !visible_indices.has(i))
-        this.model.source.selected.indices = [...in_view_selected_indices, ...hidden_selected_indices].sort((a, b) => a - b)
+        this.model.source.selected.indices = sorted([...in_view_selected_indices, ...hidden_selected_indices])
       })
 
       this.updateSelection()
@@ -507,7 +515,8 @@ export class DataTableView extends WidgetView {
   }
 
   private _is_grid_initialized(): boolean {
-    return typeof this.grid !== "undefined"
+    // `grid` is assigned in `render()`, which its type doesn't reflect
+    return (this.grid as SlickGrid<Item> | undefined) !== undefined
   }
 
   private _calculate_width(): void {
@@ -526,7 +535,7 @@ export class DataTableView extends WidgetView {
   }
 
   get_selected_rows(): number[] {
-    return this.grid.getSelectedRows().sort((a, b) => a - b)
+    return sorted(this.grid.getSelectedRows())
   }
 }
 
@@ -567,7 +576,7 @@ export class DataTable extends TableWidget {
   static {
     this.prototype.default_view = DataTableView
 
-    this.define<DataTable.Props>(({List, Bool, Int, Ref, Str, Enum, Or, Nullable}) => ({
+    this.define<DataTable.Props>(({Bool, Enum, Int, List, Nullable, Or, Ref, Str}) => ({
       autosize_mode:       [ Enum("fit_columns", "fit_viewport", "none", "force_fit", "ignore_viewport"), "force_fit" ],
       auto_edit:           [ Bool, false ],
       columns:             [ List(Ref(TableColumn)), [] ],

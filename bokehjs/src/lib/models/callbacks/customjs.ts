@@ -11,9 +11,13 @@ import type {Dict} from "core/types"
 import {isFunction} from "core/util/types"
 import type {ViewManager} from "core/view_manager"
 import {index} from "embed/standalone"
+import {delay} from "core/util/defer"
 
 type KV = {[key: string]: unknown}
-type Context = {index: ViewManager}
+/** Utilities for callbacks, i.e. a public API, so add to it with care. */
+const utils = {delay}
+
+type Context = {index: ViewManager, utils: typeof utils}
 
 type ESFunc = (args: KV, obj: Model, data: KV, context: Context) => Promise<unknown> | unknown
 type JSFunc = (this: Model, obj: Model, data: KV, context: Context) => Promise<unknown> | unknown
@@ -39,7 +43,7 @@ export class CustomJS extends Callback {
   declare properties: CustomJS.Props
 
   static {
-    this.define<CustomJS.Props>(({Unknown, Str, Dict, Auto, Or, Bool}) => ({
+    this.define<CustomJS.Props>(({Auto, Bool, Dict, Or, Str, Unknown}) => ({
       args: [ Dict(Unknown), {} ],
       code: [ Str ],
       module: [ Or(Auto, Bool), "auto" ],
@@ -99,22 +103,18 @@ export class CustomJS extends Callback {
   }
 
   async compile(): Promise<void> {
-    if (this._state == null) {
-      this._state = await this._compile()
-    }
+    this._state ??= await this._compile()
   }
 
   private _state: State | null = null
   async state(): Promise<State> {
-    if (this._state == null) {
-      this._state = await this._compile()
-    }
+    this._state ??= await this._compile()
     return this._state
   }
 
   async execute(obj: Model, data: KV = {}): Promise<unknown> {
     const {func, module} = await this.state()
-    const context = {index}
+    const context = {index, utils}
     try {
       if (module) {
         return await func(to_object(this.args), obj, data, context)
@@ -131,7 +131,7 @@ export class CustomJS extends Callback {
       throw new Error(`${this.type} needs to be compiled first`)
     }
     const {func, module} = this._state
-    const context = {index}
+    const context = {index, utils}
     const result = (() => {
       try {
         if (module) {

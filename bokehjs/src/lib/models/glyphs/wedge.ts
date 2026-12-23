@@ -166,11 +166,11 @@ export class Wedge extends XYGlyph {
     this.prototype.default_view = WedgeView
 
     this.mixins<Wedge.Mixins>([LineVector, FillVector, HatchVector])
-    this.define<Wedge.Props>(({}) => ({
+    this.define<Wedge.Props>({
       direction:    [ Direction, "anticlock" ],
       radius:       [ p.DistanceSpec, {field: "radius"} ],
       start_angle:  [ p.AngleSpec, {field: "start_angle"} ],
       end_angle:    [ p.AngleSpec, {field: "end_angle"} ],
-    }))
+    })
   }
 }

@@ -131,9 +131,6 @@ export class Notifications extends UIElement {
 
   static {
     this.prototype.default_view = NotificationsView
-
-    this.define<Notifications.Props>(() => ({
-    }))
   }
 }
 

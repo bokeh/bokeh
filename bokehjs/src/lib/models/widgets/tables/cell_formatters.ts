@@ -5,6 +5,8 @@ import * as p from "core/properties"
 import {div, i} from "core/dom"
 import {isExpr, isField, isValue} from "core/vectorization"
 import {RoundingFunction} from "core/enums"
+import {Enum} from "core/kinds"
+import type {Infer} from "core/kinds"
 import {isNumber, isString} from "core/util/types"
 import {to_fixed} from "core/util/string"
 import {color2css, rgba2css} from "core/util/color"
@@ -12,6 +14,7 @@ import {Model} from "../../../model"
 import {ColorMapper} from "../../mappers/color_mapper"
 import {unreachable} from "core/util/assert"
 import {datetime} from "core/util/templating"
+import * as tables_css from "styles/widgets/tables.css"
 
 const {abs, ceil, floor, round} = Math
 
@@ -69,8 +72,8 @@ export class StringFormatter extends CellFormatter {
 
     if (Number.isNaN(value)) {
       value = this.nan_format
-    } else if (value == null) {
-      value = this.null_format
+    } else {
+      value ??= this.null_format
     }
 
     const text = div(value == null ? "" : `${value}`)
@@ -269,11 +272,14 @@ export class NumberFormatter extends StringFormatter {
   }
 }
 
+const BooleanIcon = Enum("check", "check-circle", "check-circle-o", "check-square", "check-square-o")
+type BooleanIcon = Infer<typeof BooleanIcon>
+
 export namespace BooleanFormatter {
   export type Attrs = p.AttrsOf<Props>
 
   export type Props = CellFormatter.Props & {
-    icon: p.Property<string> // XXX: enum
+    icon: p.Property<BooleanIcon>
   }
 }
 
@@ -283,13 +289,13 @@ export class BooleanFormatter extends CellFormatter {
   declare properties: BooleanFormatter.Props
 
   static {
-    this.define<BooleanFormatter.Props>(({Str}) => ({
-      icon: [ Str, "check" ],
-    }))
+    this.define<BooleanFormatter.Props>({
+      icon: [ BooleanIcon, "check" ],
+    })
   }
 
   override doFormat(_row: any, _cell: any, value: any, _columnDef: any, _dataContext: any): string {
-    return !!value ? i({class: this.icon}).outerHTML : ""
+    return !!value ? i({class: [tables_css.boolean_icon, this.icon]}).outerHTML : ""
   }
 }
 

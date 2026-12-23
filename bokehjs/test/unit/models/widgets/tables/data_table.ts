@@ -2,8 +2,11 @@ import {display, column} from "#framework/layouts"
 import {restorable} from "#framework/util"
 import {spy} from "sinon"
 import {TableColumn} from "@bokehjs/models/widgets/tables/table_column"
+import {BooleanFormatter} from "@bokehjs/models/widgets/tables/cell_formatters"
+import {StringEditor} from "@bokehjs/models/widgets/tables/cell_editors"
+import {DataSourceCompletions} from "@bokehjs/models/widgets/data_source_completions"
 import {IndexFilter} from "@bokehjs/models/filters/index_filter"
-import {expect} from "#framework/assertions"
+import {expect, expect_not_null} from "#framework/assertions"
 
 import {ColumnDataSource} from "@bokehjs/models/sources/column_data_source"
 import {IndexedSubset} from "@bokehjs/models/sources/indexed_subset"
@@ -12,6 +15,8 @@ import {TableDataProvider, DataTable} from "@bokehjs/models/widgets/tables/data_
 import {DTINDEX_NAME} from "@bokehjs/models/widgets/tables/definitions"
 
 import {range} from "@bokehjs/core/util/array"
+
+import type {SlickGrid} from "slickgrid"
 
 import {build} from "../../sources/indexed_subset"
 
@@ -58,6 +63,55 @@ describe("data_table module", () => {
     await view.ready
     expect(state.data.index).to.be.equal([0, 2])
     expect(state.data.getField(1, "x")).to.be.equal(30)
+  })
+
+  it("re-renders when columns change, but not when their editors change", async () => {
+    const source = ColumnDataSource.create({data: {x: ["a", "b"]}})
+    const editor = StringEditor.create({completions: ["a", "b"]})
+    const column = TableColumn.create({field: "x", editor})
+    const table = DataTable.create({source, columns: [column], editable: true, width: 300, height: 200})
+    const {view} = await display(table)
+    using rerender = restorable(spy(view, "rerender"))
+    // Changing an editor while editing would cancel the edit if the table re-rendered.
+    editor.case_sensitive = !editor.case_sensitive
+    await view.ready
+    expect(rerender.callCount).to.be.equal(0)
+    column.title = "X"
+    await view.ready
+    expect(rerender.called).to.be.true
+    rerender.resetHistory()
+    column.editor = StringEditor.create()
+    await view.ready
+    expect(rerender.called).to.be.true
+  })
+
+  it("keeps an edit in progress when models used by its editor change", async () => {
+    const source = ColumnDataSource.create({data: {x: ["a", "b"]}})
+    const cities = ColumnDataSource.create({data: {city: ["Kraków"]}})
+    const completions = DataSourceCompletions.create({source: cities, column: "city"})
+    const column = TableColumn.create({field: "x", editor: StringEditor.create({completions})})
+    const table = DataTable.create({source, columns: [column], editable: true, width: 300, height: 200})
+    const {view} = await display(table)
+    const {grid} = view as unknown as {grid: SlickGrid}
+    using rerender = restorable(spy(view, "rerender"))
+
+    grid.setActiveCell(0, 1)
+    grid.editActiveCell()
+    const editor = grid.getCellEditor()
+    expect_not_null(editor)
+    editor.setValue?.("typed")
+
+    cities.data = {city: ["Kraków", "Toruń"]}
+    completions.column = "city2"
+    await view.ready
+    expect(rerender.callCount).to.be.equal(0)
+    expect(grid.getCellEditor()).to.be.equal(editor)
+    expect(editor.serializeValue()).to.be.equal("typed")
+
+    // Other models used by columns still re-render the table.
+    column.formatter.tags = ["changed"]
+    await view.ready
+    expect(rerender.called).to.be.true
   })
 
   it("cancels pending table data and column view replacements when the table is removed", async () => {
@@ -282,10 +336,12 @@ describe("data_table module", () => {
     })
 
     it("should support sorting NaNs and infinities", async () => {
-      const source = ColumnDataSource.create({data: {
-        index: ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"],
-        col0: [3.4, -Infinity, NaN, 1.21, 1.2, -Infinity, Infinity, 0, NaN, -10],
-      }})
+      const source = ColumnDataSource.create({
+        data: {
+          index: ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"],
+          col0: [3.4, -Infinity, NaN, 1.21, 1.2, -Infinity, Infinity, 0, NaN, -10],
+        },
+      })
       const view = IndexedSubset.create()
       await build(view, source)
       const dp = new TableDataProvider(source, view)
@@ -332,6 +388,47 @@ describe("data_table module", () => {
         {__bkdt_internal_index__: 1, index: "B", col0: -Infinity},
         {__bkdt_internal_index__: 5, index: "F", col0: -Infinity},
       ])
+    })
+
+    it("renders visible non-zero-sized icons for BooleanFormatter in DataTable", async () => {
+      const icons = ["check", "check-circle", "check-circle-o", "check-square", "check-square-o"] as const
+      const source = ColumnDataSource.create({data: {flag: [true, false]}})
+      const columns = icons.map((icon) =>
+        TableColumn.create({field: "flag", title: icon, formatter: BooleanFormatter.create({icon})}),
+      )
+      const table = DataTable.create({
+        source,
+        columns,
+        index_position: null,
+        width: 500,
+        height: 100,
+      })
+      const {view} = await display(table, [500, 100])
+      const rows = view.shadow_el.querySelectorAll(".slick-row")
+      expect(rows.length).to.be.equal(2)
+
+      const true_cells = rows[0].querySelectorAll(".slick-cell")
+      const false_cells = rows[1].querySelectorAll(".slick-cell")
+      expect(true_cells.length).to.be.equal(icons.length)
+      expect(false_cells.length).to.be.equal(icons.length)
+
+      for (let j = 0, n = icons.length; j < n; j++) {
+        const icon_el = true_cells[j].querySelector("i")
+        expect(icon_el).to.not.be.null
+        expect(icon_el!.classList.contains(icons[j])).to.be.true
+
+        const rect = icon_el!.getBoundingClientRect()
+        expect(rect.width).to.be.above(0)
+        expect(rect.height).to.be.above(0)
+
+        const style = getComputedStyle(icon_el!)
+        const mask = style.maskImage != "none" ? style.maskImage : style.webkitMaskImage
+        expect(mask.includes("data:image/svg+xml")).to.be.true
+        expect(style.backgroundColor).to.not.be.equal("rgba(0, 0, 0, 0)")
+
+        expect(false_cells[j].querySelector("i")).to.be.null
+        expect(false_cells[j].textContent).to.be.equal("")
+      }
     })
   })
 })

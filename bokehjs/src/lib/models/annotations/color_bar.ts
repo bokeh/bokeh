@@ -269,7 +269,7 @@ export class ColorBarView extends BaseColorBarView {
 
     if (this._index_low != null || this._index_high != null) {
       // Slice binning array.
-      const start = this._index_low != null ? this._index_low : 0
+      const start = this._index_low ?? 0
       const end = this._index_high != null ? this._index_high + 1 : binning.length - 1
       const n = end - start + 1
       if (n > 0) {
@@ -293,7 +293,7 @@ export class ColorBarView extends BaseColorBarView {
 
     if (this._index_high != null || this._index_low != null) {
       palette = palette.slice(
-        this._index_low != null ? this._index_low : 0,
+        this._index_low ?? 0,
         this._index_high != null ? this._index_high + 1 : palette.length)
     }
 
@@ -351,7 +351,7 @@ export class ColorBar extends BaseColorBar {
   static {
     this.prototype.default_view = ColorBarView
 
-    this.define<ColorBar.Props>(({Alpha, Nullable, Float, Ref}) => ({
+    this.define<ColorBar.Props>(({Alpha, Float, Nullable, Ref}) => ({
       color_mapper: [ Ref(ColorMapper) ],
       display_low:  [ Nullable(Float), null ],
       display_high: [ Nullable(Float), null ],

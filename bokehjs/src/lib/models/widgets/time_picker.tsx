@@ -122,7 +122,7 @@ export class TimePicker extends PickerBase {
   static {
     this.prototype.default_view = TimePickerView
 
-    this.define<TimePicker.Props>(({Bool, Str, Nullable, Positive, Int}) => ({
+    this.define<TimePicker.Props>(({Bool, Int, Nullable, Positive, Str}) => ({
       value: [ Nullable(TimeLike), null ],
       min_time: [ Nullable(TimeLike), null ],
       max_time: [ Nullable(TimeLike), null ],

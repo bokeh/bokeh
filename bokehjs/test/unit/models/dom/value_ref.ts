@@ -9,19 +9,23 @@ import {Float64NDArray} from "@bokehjs/core/util/ndarray"
 
 describe("models/dom/value_ref", () => {
   it("should pass consistent shaped values and rows to filters", async () => {
-    const source = ColumnDataSource.create({data: {
-      values: new Float64NDArray([0, 1, 2, 0, 2, 3], [2, 3]),
-    }})
+    const source = ColumnDataSource.create({
+      data: {
+        values: new Float64NDArray([0, 1, 2, 0, 2, 3], [2, 3]),
+      },
+    })
     const filters: FilterDef[] = [
       (_, {value, row}) => {
         expect(value).to.be.equal([0, 2, 3])
         expect(row.values).to.be.equal(value)
         return true
       },
-      CustomJS.create({code: `
+      CustomJS.create({
+        code: `
         export default (args, ref, {value, row}) =>
           Array.isArray(row.values) && JSON.stringify(row.values) == JSON.stringify(value)
-      `}),
+      `,
+      }),
     ]
     for (const filter of filters) {
       const ref = ValueRef.create({field: "values", filter})

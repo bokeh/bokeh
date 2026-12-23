@@ -223,7 +223,7 @@ export abstract class ToolButton extends UIElement {
   declare __view_type__: ToolButtonView
 
   static {
-    this.define<ToolButton.Props>(({Str, Ref, Nullable, Or}) => ({
+    this.define<ToolButton.Props>(({Nullable, Or, Ref, Str}) => ({
       tool: [ Or(Ref(Tool), Ref(ToolProxy)) ],
       icon: [ Nullable(IconLike), null ],
       tooltip: [ Nullable(Str), null ],

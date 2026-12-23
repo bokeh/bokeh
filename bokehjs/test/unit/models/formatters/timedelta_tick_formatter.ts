@@ -212,7 +212,8 @@ describe("TimedeltaTickFormatter", () => {
         hourmin: "hourmin",
         hours: "hours",
         days: "days",
-        hide_repeats: true})
+        hide_repeats: true,
+      })
       const formatter = tdtf.TimedeltaTickFormatter.create({context, context_which: "all"})
       const labels = formatter.doFormat([t, t+HOUR, t+HOUR*2], {loc: 0})
       expect(labels).to.be.equal(["00:55\nhours", "01:55\n", "02:55\n"])
@@ -238,7 +239,8 @@ describe("TimedeltaTickFormatter", () => {
         minutes: "minutes",
         hourmin: "hourmin",
         hours: "hours",
-        days: "days"})
+        days: "days",
+      })
       const formatter = tdtf.TimedeltaTickFormatter.create({context})
 
       // A tick formatter used for context will format according to the "parent" resolution

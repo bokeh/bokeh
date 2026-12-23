@@ -26,6 +26,7 @@ from typing import (
     TYPE_CHECKING,
     Any,
     Callable,
+    Iterator,
     cast,
 )
 
@@ -46,6 +47,7 @@ __all__ = (
     'collect_filtered_models',
     'collect_models',
     'get_class',
+    'serialized_references',
     'visit_immediate_value_references',
     'visit_value_and_its_immediate_references',
 )
@@ -180,6 +182,19 @@ def get_class(view_model_name: str) -> type[Model]:
     else:
         raise KeyError(f"View model name '{view_model_name}' not found")
 
+def serialized_references(model: Model) -> Iterator[tuple[str, Any, list[Model]]]:
+    """Yield serialized properties containing immediate model references, including defaults."""
+    from ..core.property.any import Any as AnyProperty
+
+    values = model.properties_with_values(include_defaults=True, include_undefined=True)
+    reference_properties = model.properties_with_refs()
+    for name, prop in model.properties().items():
+        if name in values and (name in reference_properties or isinstance(prop, AnyProperty)):
+            refs: list[Model] = []
+            visit_value_and_its_immediate_references(values[name], refs.append)
+            if refs:
+                yield name, values[name], refs
+
 def visit_immediate_value_references(value: Any, visitor: Callable[[Model], None]) -> None:
     ''' Visit all references to another Model without recursing into any
     of the child Model; may visit the same Model more than once if
@@ -201,7 +216,7 @@ def visit_value_and_its_immediate_references(obj: Any, visitor: Callable[[Model]
     down Model subclasses).
 
     The ordering in this function is to optimize performance.  We check the
-    most comomn types (int, float, str) first so that we can quickly return in
+    most common types (int, float, str) first so that we can quickly return in
     the common case.  We avoid isinstance and issubclass checks in a couple
     places with `type` checks because isinstance checks can be slow.
     '''

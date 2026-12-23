@@ -17,7 +17,7 @@ import {execute, execute_sync} from "core/util/callbacks"
 import {CustomJS} from "../../callbacks/customjs"
 import type {Formatters, Index} from "core/util/templating"
 import {replace_placeholders_html, get_value, tooltip_formatter, Skip} from "core/util/templating"
-import {isFunction, isArray, isNumber, isBoolean, isString, is_undefined} from "core/util/types"
+import {isFunction, isArray, isNumber, isBoolean, isString} from "core/util/types"
 import {tool_icon_hover} from "styles/icons.css"
 import * as hover_tool_css from "styles/hover_tool.css"
 import {Tooltip} from "../../ui/tooltip"
@@ -396,10 +396,8 @@ export class HoverToolView extends InspectToolView {
     }
 
     const {sx, sy} = geometry
-    const xscale = renderer_view.coordinates.x_scale
-    const yscale = renderer_view.coordinates.y_scale
-    const x = xscale.invert(sx)
-    const y = yscale.invert(sy)
+    const {x_scale: xscale, y_scale: yscale} = renderer_view.coordinates
+    const [x, y] = renderer_view.coordinates.invert(sx, sy)
 
     const {glyph} = renderer_view
     const subset_indices = renderer.view.convert_selection_to_subset(fullset_indices)
@@ -458,10 +456,7 @@ export class HoverToolView extends InspectToolView {
               return [[x[ii], y[ii]], snap_sxy, ii]
             }
             case "none": {
-              const xscale = renderer_view.coordinates.x_scale
-              const yscale = renderer_view.coordinates.y_scale
-              const x = xscale.invert(sx)
-              const y = yscale.invert(sy)
+              const [x, y] = renderer_view.coordinates.invert(sx, sy)
               return [[x, y], [sx, sy], i]
             }
           }
@@ -742,7 +737,7 @@ export class HoverToolView extends InspectToolView {
     }
 
     const tooltip = this.ttmodels.get(renderer)
-    if (is_undefined(tooltip)) {
+    if (tooltip == null) {
       return
     }
 
@@ -765,9 +760,7 @@ export class HoverToolView extends InspectToolView {
         continue
       }
 
-      const {x_scale, y_scale} = glyph_renderer_view.coordinates
-      const x = x_scale.invert(geometry.sx)
-      const y = y_scale.invert(geometry.sy)
+      const [x, y] = glyph_renderer_view.coordinates.invert(geometry.sx, geometry.sy)
 
       const index = renderer.data_source.inspected
 
@@ -785,8 +778,8 @@ export class HoverToolView extends InspectToolView {
 
     const rows = []
     for (const [label, value] of tooltips) {
-      const swatch_match = value.match(SWATCH_RE)
-      const color_match = value.match(COLOR_RE)
+      const swatch_match = SWATCH_RE.exec(value)
+      const color_match = COLOR_RE.exec(value)
 
       const value_el = (() => {
         if (swatch_match == null && color_match == null) {
@@ -905,7 +898,7 @@ export class HoverTool extends InspectTool {
   static {
     this.prototype.default_view = HoverToolView
 
-    this.define<HoverTool.Props>(({Any, Bool, Int, Str, Positive, List, Tuple, Dict, Or, Ref, Func, Auto, Nullable}) => ({
+    this.define<HoverTool.Props>(({Any, Auto, Bool, Dict, Func, Int, List, Nullable, Or, Positive, Ref, Str, Tuple}) => ({
       tooltips: [ Nullable(Or(Ref(DOMElement), Str, List(Tuple(Str, Str)), Func<[IndexedDataSource, TooltipVars], HTMLElement>())), [
         ["index",         "$index"    ],
         ["data (x, y)",   "($x, $y)"  ],

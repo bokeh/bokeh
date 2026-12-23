@@ -47,6 +47,16 @@ def test_ticker_accepts_number_sequences() -> None:
     assert isinstance(a.ticker, FixedTicker)
     assert a.ticker.ticks == [-10, 0, 10, 20.7]
 
+@pytest.mark.parametrize("axis_type", [bma.RadialAxis, bma.AngularAxis])
+def test_polar_ticker_accepts_number_sequences(axis_type) -> None:
+    axis = axis_type(ticker=[0, 5, 10.5])
+    assert isinstance(axis.ticker, FixedTicker)
+    assert axis.ticker.ticks == [0, 5, 10.5]
+    axis.ticker = (0, 15, 30)
+    assert isinstance(axis.ticker, FixedTicker)
+    assert axis.ticker.ticks == (0, 15, 30)
+
+
 def test_scaled_tick_formatter_accepts_unscaled_axis_ticker() -> None:
     axis = bma.LinearAxis(ticker=BasicTicker(), formatter=ScaledTickFormatter(unit="u"))
 

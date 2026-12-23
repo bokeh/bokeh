@@ -1,3 +1,5 @@
+import type {PlotMapping} from "../coordinates/plot_mapping"
+import {require_separable_coordinates} from "../coordinates/compatibility"
 import type {HitTestResult} from "core/hittest"
 import * as p from "core/properties"
 import * as bbox from "core/util/bbox"
@@ -29,7 +31,7 @@ import {Selection} from "../selections/selection"
 import type {GlyphRendererView} from "../renderers/glyph_renderer"
 import type {IndexedDataSource} from "../sources/indexed_data_source"
 import {PathPlacement} from "../graphics/path_placement"
-import {List, Ref} from "core/kinds"
+import {Float, List, NonNegative, Ref} from "core/kinds"
 import type {BaseGLGlyph, BaseGLGlyphConstructor} from "./webgl/base"
 
 const {abs, ceil, max} = Math
@@ -56,7 +58,7 @@ export abstract class GlyphView extends DOMComponentView {
   async load_glglyph?(): Promise<typeof BaseGLGlyph>
 
   has_webgl(): this is {glglyph: BaseGLGlyph} {
-    return this.glglyph != null && this._can_use_webgl
+    return this.glglyph != null && this._can_use_webgl && this.renderer.coordinates.is_separable
   }
 
   private _can_use_webgl: boolean = false
@@ -492,7 +494,7 @@ export abstract class GlyphView extends DOMComponentView {
       if (base_glyph != null && this._can_inherit_from(prop, base_glyph)) {
         this._inherit_from(prop.attr, base_glyph)
       } else {
-        const uniform = prop.uniform(source).select(indices)
+        const uniform = prop.uniform(source, indices).select(indices)
         this._define_attr(prop.attr, uniform)
       }
     }
@@ -526,7 +528,7 @@ export abstract class GlyphView extends DOMComponentView {
       if (prop instanceof p.CoordinateSpec) {
         array = range.v_synthetic(array as Arrayable<number | Factor>)
       } else if (prop instanceof p.CoordinateSeqSpec) {
-        for (let i = 0; i < array.length; i++) {
+        for (let i = 0, n = array.length; i < n; i++) {
           array[i] = range.v_synthetic(array[i] as Arrayable<number | Factor>)
         }
       } else if (prop instanceof p.CoordinateSeqSeqSeqSpec) {
@@ -572,10 +574,10 @@ export abstract class GlyphView extends DOMComponentView {
       } else {
         if (prop instanceof p.BaseCoordinateSpec) {
           const range = prop.dimension == "x" ? this.renderer.coordinates.x_source : this.renderer.coordinates.y_source
-          const array = this._transform_array(prop, indices.select(prop.array(source, !(range instanceof FactorRange))))
+          const array = this._transform_array(prop, indices.select(prop.array(source, !(range instanceof FactorRange), indices)))
           this._define_attr(prop.attr, array)
         } else {
-          const uniform = prop.uniform(source).select(indices)
+          const uniform = prop.uniform(source, indices).select(indices)
           this._define_attr(prop.attr, uniform)
 
           if (prop instanceof p.DistanceSpec || prop instanceof p.ScreenSizeSpec) {
@@ -645,28 +647,32 @@ export abstract class GlyphView extends DOMComponentView {
   protected _mask_data?(): Indices
 
   map_data(): void {
-    const {x_scale, y_scale} = this.renderer.coordinates
-    const {base_glyph} = this
+    if (this.renderer.coordinates.is_separable) {
+      const {x_scale, y_scale} = this.renderer.coordinates
+      const {base_glyph} = this
 
-    const v_compute = <T>(prop: p.BaseCoordinateSpec<T>) => {
-      const scale = prop.dimension == "x" ? x_scale : y_scale
-      const array = this[prop.attr as keyof this] as Arrayable<number> | RaggedArray
-      if (array instanceof RaggedArray) {
-        return new RaggedArray(array.offsets, scale.v_compute(array.data))
-      } else {
-        return scale.v_compute(array)
-      }
-    }
-
-    for (const prop of this.model) {
-      if (prop instanceof p.BaseCoordinateSpec) {
-        if (base_glyph != null && this._is_inherited(prop)) {
-          this._inherit_from(`s${prop.attr}`, base_glyph)
+      const v_compute = <T>(prop: p.BaseCoordinateSpec<T>) => {
+        const scale = prop.dimension == "x" ? x_scale : y_scale
+        const array = this[prop.attr as keyof this] as Arrayable<number> | RaggedArray
+        if (array instanceof RaggedArray) {
+          return new RaggedArray(array.offsets, scale.v_compute(array.data))
         } else {
-          const array = v_compute(prop)
-          this._define_attr(`s${prop.attr}`, array)
+          return scale.v_compute(array)
         }
       }
+
+      for (const prop of this.model) {
+        if (prop instanceof p.BaseCoordinateSpec) {
+          if (base_glyph != null && this._is_inherited(prop)) {
+            this._inherit_from(`s${prop.attr}`, base_glyph)
+          } else {
+            const array = v_compute(prop)
+            this._define_attr(`s${prop.attr}`, array)
+          }
+        }
+      }
+    } else {
+      this._map_coordinates()
     }
 
     this._map_data()
@@ -675,11 +681,17 @@ export abstract class GlyphView extends DOMComponentView {
     }
   }
 
+  // Map paired coordinates before shape calculations for non-separable transforms.
+  protected _map_coordinates(): void {}
+
   // This is where specs not included in coords are computed, e.g. radius.
   protected _map_data(): void {}
 
   override get bbox(): BBox | undefined {
     if (this.base_glyph == null) {
+      if (!this.renderer.coordinates.is_separable) {
+        return this.renderer.plot_view.frame.bbox
+      }
       const {x0, y0, x1, y1} = this.index.bbox
       const {x_scale, y_scale} = this.renderer.coordinates
       const [sx0, sx1] = x_scale.r_compute(x0, x1)
@@ -707,10 +719,29 @@ export interface Glyph extends Glyph.Attrs {}
 export abstract class Glyph extends Model {
   declare properties: Glyph.Props
   declare __view_type__: GlyphView
+
+  /** Geometry requirement for this glyph type, independent of its property values. */
+  coordinate_error(mapping: PlotMapping): string | null {
+    return require_separable_coordinates(this, mapping)
+  }
+
+  check_source(_source: IndexedDataSource): void {}
 }
 
 export type SupportsPathMarking = {
   path_markings: p.Property<PathPlacement[]>
+}
+
+export type SupportsHitDilation = {
+  hit_dilation: p.Property<number>
+}
+
+export const SupportsHitDilation: p.DefineOf<SupportsHitDilation> = {
+  hit_dilation: [NonNegative(Float), 0],
+}
+
+export const SupportsStrokeHitDilation: p.DefineOf<SupportsHitDilation> = {
+  hit_dilation: [NonNegative(Float), 3],
 }
 
 export const SupportsPathMarking: p.DefineOf<SupportsPathMarking> = {

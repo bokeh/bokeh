@@ -73,7 +73,7 @@ export class Selection extends Model {
       image_indices:     [ ImageIndices, [] ],
     })
 
-    this.internal<Selection.Props>(({List, AnyRef, Nullable}) => ({
+    this.internal<Selection.Props>(({AnyRef, List, Nullable}) => ({
       selected_glyphs:   [ List(AnyRef()), [] ],
       view:              [ Nullable(AnyRef()), null ],
     }))

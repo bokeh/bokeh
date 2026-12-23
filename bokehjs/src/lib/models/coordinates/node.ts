@@ -64,7 +64,7 @@ export class Node extends Coordinate {
   declare properties: Node.Props
 
   static {
-    this.define<Node.Props>(({Str, Int}) => ({
+    this.define<Node.Props>(({Int, Str}) => ({
       target: [ NodeTarget ],
       symbol: [ Str ],
       offset: [ Int, 0 ],

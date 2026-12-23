@@ -100,7 +100,7 @@ export class IndexedSubset extends Model {
       filter: [ Ref(Filter), () => AllIndices.create() ],
     }))
 
-    this.internal<IndexedSubset.Props>(({Ref, Nullable}) => ({
+    this.internal<IndexedSubset.Props>(({Nullable, Ref}) => ({
       indices:       [ Ref(Indices) ],
       indices_array: [ Ref(Int32Array), () => new Int32Array(0) ],
       indices_map:   [ Ref(SubsetIndexMapper), () => new SubsetIndexMapper(0) ],

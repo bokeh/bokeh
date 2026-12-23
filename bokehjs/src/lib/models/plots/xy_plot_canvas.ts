@@ -8,6 +8,8 @@ import {DataRange1d} from "../ranges/data_range1d"
 import type {Range} from "../ranges/range"
 import {RangeManager, connect_range_signals} from "./range_manager"
 import {RangesUpdate} from "core/bokeh_events"
+import {CompositeScale} from "../scales/composite_scale"
+import type {Scale} from "../scales/scale"
 
 export class XYPlotView extends PlotView {
   declare model: XYPlot
@@ -21,6 +23,25 @@ export class XYPlotView extends PlotView {
   override get coordinate_source_properties() {
     const {x_range, y_range, extra_x_ranges, extra_y_ranges} = this._frame.properties
     return [x_range, y_range, extra_x_ranges, extra_y_ranges]
+  }
+
+  override get source_scales(): Scale[] {
+    const scales: Scale[] = [...this.frame.scales]
+
+    for (const renderer of this.model.data_renderers) {
+      if (renderer.coordinates == null) {
+        continue
+      }
+      const rv = this.views.find_one(renderer)
+      if (rv == null) {
+        continue
+      }
+      for (const scale of rv.coordinates.scales) {
+        scales.push(scale instanceof CompositeScale ? scale.source_scale : scale)
+      }
+    }
+
+    return scales
   }
 
   declare protected _frame: CartesianFrame
@@ -139,8 +160,6 @@ export class XYPlotView extends PlotView {
   }
 
   protected override _capture_initial_ranges(): void {
-    if (this._initial_state.range == null) {
-      this._initial_state.range = this._range_manager.compute_initial() ?? undefined
-    }
+    this._initial_state.range ??= this._range_manager.compute_initial() ?? undefined
   }
 }

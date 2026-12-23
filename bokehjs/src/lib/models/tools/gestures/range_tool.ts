@@ -1,3 +1,5 @@
+import type {PlotMapping} from "../../coordinates/plot_mapping"
+import {require_separable_coordinates} from "../../coordinates/compatibility"
 import type {PlotView} from "../../plots/plot_canvas"
 import type {XYPlotView} from "../../plots/xy_plot_canvas"
 import {GestureTool, GestureToolView} from "../gestures/gesture_tool"
@@ -254,10 +256,14 @@ export class RangeTool extends GestureTool {
   declare properties: RangeTool.Props
   declare __view_type__: RangeToolView
 
+  override coordinate_error(mapping: PlotMapping): string | null {
+    return require_separable_coordinates(this, mapping)
+  }
+
   static {
     this.prototype.default_view = RangeToolView
 
-    this.define<RangeTool.Props>(({Bool, Ref, Nullable}) => ({
+    this.define<RangeTool.Props>(({Bool, Nullable, Ref}) => ({
       x_range:        [ Nullable(Ref(Range)), null ],
       y_range:        [ Nullable(Ref(Range)), null ],
       x_interaction:  [ Bool, true ],

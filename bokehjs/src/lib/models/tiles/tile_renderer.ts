@@ -50,6 +50,11 @@ function extent_changed(current: Extent, target: Extent): boolean {
 export class TileRendererView extends RendererView {
   declare model: TileRenderer
 
+  protected override get coordinate_error(): string | null {
+    return super.coordinate_error ?? (!this.mapping.is_separable
+      ? `tiles are not supported by ${this.mapping.type}` : null)
+  }
+
   protected extent: Extent
   protected map_initialized: boolean = false
 
@@ -535,8 +540,8 @@ export class TileRenderer extends Renderer {
   static {
     this.prototype.default_view = TileRendererView
 
-    this.define<TileRenderer.Props>(({Bool, Float, Ref}) => ({
-      alpha:          [ Float, 1.0 ],
+    this.define<TileRenderer.Props>(({Bool, Num, Ref}) => ({
+      alpha:          [ Num, 1.0 ],
       smoothing:      [ Bool, true ],
       tile_source:    [ Ref(TileSource), () => WMTSTileSource.create() ],
       render_parents: [ Bool, true ],

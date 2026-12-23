@@ -25,8 +25,8 @@ export abstract class Icon extends UIElement {
   declare __view_type__: IconView
 
   static {
-    this.define<Icon.Props>(({Float, Or, CSSLength}) => ({
-      size: [ Or(Float, CSSLength), "1em" ],
+    this.define<Icon.Props>(({CSSLength, Num, Or}) => ({
+      size: [ Or(Num, CSSLength), "1em" ],
     }))
   }
 }

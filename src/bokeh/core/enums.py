@@ -102,6 +102,7 @@ __all__ = (
     'BuiltinFormatter',
     'ButtonType',
     'CalendarPosition',
+    'CardinalDirection',
     'ColorScheme',
     'ContextWhich',
     'CoordinateUnits',
@@ -129,6 +130,7 @@ __all__ = (
     'LatLon',
     'LegendClickPolicy',
     'LegendLocation',
+    'LightDarkControl',
     'LineCap',
     'LineDash',
     'LineJoin',
@@ -154,6 +156,8 @@ __all__ = (
     'RoundingFunction',
     'SIPrefix',
     'ScrollbarPolicy',
+    'SearchButton',
+    'SearchStrategy',
     'SelectionMode',
     'SizingMode',
     'SizingPolicy',
@@ -350,7 +354,11 @@ type CalendarPositionType = Literal["auto", "above", "below"]
 #: Specify a position for the DatePicker calendar to display.
 CalendarPosition = _string_enumeration(CalendarPositionType)
 
-type ColorSchemeType = Literal["auto", "light", "dark"]
+type CardinalDirectionType = Literal["east", "north", "west", "south"]
+#: Specify one of the four cardinal directions.
+CardinalDirection = _string_enumeration(CardinalDirectionType)
+
+type ColorSchemeType = Literal["system", "light", "dark"]
 #: Specify a color scheme for the document.
 ColorScheme = _string_enumeration(ColorSchemeType)
 
@@ -500,6 +508,10 @@ LegendLocationType = AnchorType
 #: Specify a fixed location for a legend.
 LegendLocation = Anchor
 
+type LightDarkControlType = Literal["switch", "toggle", "button_group", "dropdown"]
+#: Specify how a color scheme selector is rendered.
+LightDarkControl = _string_enumeration(LightDarkControlType)
+
 type LineCapType = Literal["butt", "round", "square"]
 #: Specify how stroked lines should be terminated.
 LineCap = _string_enumeration(LineCapType)
@@ -604,6 +616,14 @@ SIPrefix = _string_enumeration(SIPrefixType)
 type ScrollbarPolicyType = Literal["auto", "visible", "hidden"]
 #: Scrollbar policies.
 ScrollbarPolicy = _string_enumeration(ScrollbarPolicyType)
+
+type SearchButtonType = Literal["case_sensitive", "ignore_diacritics", "search_strategy"]
+#: Specify buttons switching search options of completion inputs.
+SearchButton = _string_enumeration(SearchButtonType)
+
+type SearchStrategyType = Literal["includes", "starts_with", "ends_with", "regex", "fuzzy"]
+#: Specify how completions are matched against the typed text.
+SearchStrategy = _string_enumeration(SearchStrategyType)
 
 type RegionSelectionModeType = Literal["replace", "append", "intersect", "subtract", "xor"]
 #: Region selection modes.

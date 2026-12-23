@@ -30,6 +30,7 @@ from bokeh.models import (
     BoxAnnotation,
     BoxSelectTool,
     Column,
+    CrosshairTool,
     GlyphRenderer,
     GridBox,
     GridPlot,
@@ -261,6 +262,14 @@ def test_grid() -> None:
         (s6, 3, 0, 1, 1),
     ]
 
+    g5 = grid([s0, s1, s2, s3], nrows=2)
+    assert g5.children == [
+        (s0, 0, 0, 1, 1),
+        (s1, 0, 1, 1, 1),
+        (s2, 1, 0, 1, 1),
+        (s3, 1, 1, 1, 1),
+    ]
+
     with pytest.raises(NotImplementedError):
         grid("""
         +----+----+----+----+
@@ -304,6 +313,29 @@ def test_grid_invalid_ncols(ncols) -> None:
 def test_gridplot_invalid_ncols(ncols) -> None:
     with pytest.raises(ValueError, match="ncols must be a positive integer"):
         gridplot([Spacer()], ncols=ncols)
+
+def test_grid_empty_children_with_nrows_or_ncols() -> None:
+    g0 = grid([], nrows=2)
+    assert isinstance(g0, GridBox)
+    assert g0.children == []
+
+    g1 = grid(nrows=2)
+    assert isinstance(g1, GridBox)
+    assert g1.children == []
+
+    g2 = grid([], ncols=2)
+    assert isinstance(g2, GridBox)
+    assert g2.children == []
+
+    g3 = grid([], nrows=2, ncols=2)
+    assert isinstance(g3, GridBox)
+    assert g3.children == []
+
+    with pytest.raises(ValueError, match="nrows must be a positive integer"):
+        grid([], nrows=0)
+
+    with pytest.raises(ValueError, match="ncols must be a positive integer"):
+        grid([], ncols=0)
 
 def test_group_tools() -> None:
     pan0 = PanTool(dimensions="both")
@@ -351,6 +383,23 @@ def test_group_tools() -> None:
     assert t5 != save0 and t5 != save1 and t5.filename is None
     assert t6.tools == [select0, select1, select2]
     assert t7.tools == [hover0, hover1, hover2]
+
+
+def test_group_crosshairs_with_distinct_axis_readouts() -> None:
+    first = CrosshairTool()
+    first.add_axis_labels(side="left")
+    second = CrosshairTool()
+    second.add_axis_labels(side="right")
+    grouped = group_tools([first, second])
+    assert len(grouped) == 1
+    assert isinstance(grouped[0], ToolProxy)
+    assert grouped[0].tools == [first, second]
+
+    plain = CrosshairTool()
+    mixed = group_tools([plain, first])
+    assert len(mixed) == 1
+    assert isinstance(mixed[0], ToolProxy)
+    assert mixed[0].tools == [plain, first]
 
 #-----------------------------------------------------------------------------
 # Dev API

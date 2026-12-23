@@ -4,6 +4,7 @@ import {isField} from "core/vectorization"
 import {dict} from "core/util/object"
 import {isArray} from "core/util/types"
 import {GlyphRenderer} from "../../renderers/glyph_renderer"
+import {shift_value} from "./edit_tool"
 import {PolyTool, PolyToolView} from "./poly_tool"
 import type {XsYsGlyph} from "./common"
 import {tool_icon_poly_draw} from "styles/icons.css"
@@ -95,7 +96,7 @@ export class PolyDrawToolView extends PolyToolView {
     }
     const xs: number[] = []
     const ys: number[] = []
-    for (let i = 0; i < this.model.renderers.length; i++) {
+    for (let i = 0, n = this.model.renderers.length; i < n; i++) {
       const renderer = this.model.renderers[i]
       const {glyph} = renderer
       const data_source = this._data_source(renderer)
@@ -190,14 +191,22 @@ export class PolyDrawToolView extends PolyToolView {
     if (this._basepoint == null || !this.model.drag) {
       return
     }
-    const [bx, by] = this._basepoint
+    const delta = this._drag_delta(ev)
+    if (delta == null) {
+      return
+    }
+    // The movement is applied in screen space, so that it is correct for
+    // non-linear (e.g. log) scales. Only an axis that actually moved is touched.
+    const [dsx, dsy] = delta
     // Process polygon/line dragging
     for (const renderer of this.model.renderers) {
-      const basepoint = this._map_drag(bx, by, renderer)
-      const point = this._map_drag(ev.sx, ev.sy, renderer)
-      if (point == null || basepoint == null) {
+      const renderer_view = this.plot_view.views.find_one(renderer)
+      if (renderer_view == null) {
         continue
       }
+      const {x_scale, y_scale} = renderer_view.coordinates
+      const {s_compute: x_compute, s_invert: x_invert} = x_scale
+      const {s_compute: y_compute, s_invert: y_invert} = y_scale
 
       const cds = this._data_source(renderer)
       const {glyph} = renderer
@@ -206,35 +215,23 @@ export class PolyDrawToolView extends PolyToolView {
       if (xkey == null && ykey == null) {
         continue
       }
-      const [x, y] = point
-      const [px, py] = basepoint
-      const [dx, dy] = [x-px, y-py]
       const data = dict(cds.data)
       for (const index of cds.selected.indices) {
-        let length, xs: any, ys: any
-        if (xkey != null) {
-          const column = data.get(xkey) ?? []
-          xs = column[index]
-        }
-        if (ykey != null) {
-          const column = data.get(ykey) ?? []
-          ys = column[index]
-          length = ys.length
-        } else {
-          length = xs.length
-        }
-        for (let i = 0; i < length; i++) {
-          if (xs) {
-            xs[i] += dx
+        if (xkey != null && dsx != 0) {
+          const xs = (data.get(xkey) ?? [])[index] as number[]
+          for (let i = 0, n = xs.length; i < n; i++) {
+            xs[i] = shift_value(x_compute, x_invert, xs[i], dsx)
           }
-          if (ys) {
-            ys[i] += dy
+        }
+        if (ykey != null && dsy != 0) {
+          const ys = (data.get(ykey) ?? [])[index] as number[]
+          for (let i = 0, n = ys.length; i < n; i++) {
+            ys[i] = shift_value(y_compute, y_invert, ys[i], dsy)
           }
         }
       }
       cds.change.emit()
     }
-    this._basepoint = [ev.sx, ev.sy]
   }
 
   override _pan_end(ev: PanEvent): void {

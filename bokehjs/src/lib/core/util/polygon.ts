@@ -162,13 +162,13 @@ export function generate_skirt_geometry(
   const indices = new Uint32Array(n_total_tris * 3)
 
   // 1. Copy original vertices, set edge_distance = antialias_width
-  for (let i = 0; i < flat_coords.length; i++) {
+  for (let i = 0, n = flat_coords.length; i < n; i++) {
     positions[i] = flat_coords[i]
   }
   edge_distance.fill(antialias_width, 0, n_original)
 
   // 2. Copy fill indices
-  for (let i = 0; i < tri_indices.length; i++) {
+  for (let i = 0, n = tri_indices.length; i < n; i++) {
     indices[i] = tri_indices[i]
   }
 
@@ -177,7 +177,7 @@ export function generate_skirt_geometry(
   let skirt_tri_idx = n_fill_tris * 3
   let ring_offset = 0  // global vertex index offset for current ring
 
-  for (let ring_idx = 0; ring_idx < rings.length; ring_idx++) {
+  for (let ring_idx = 0, n = rings.length; ring_idx < n; ring_idx++) {
     const ring = rings[ring_idx]
     const npts = ring.length / 2
 

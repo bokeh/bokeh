@@ -10,3 +10,4 @@ export type {
 } from "./io"
 export {gridplot} from "./gridplot"
 export {color2css as color} from "../core/util/color"
+export {polar_figure, PolarFigure} from "./polar_figure"

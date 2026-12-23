@@ -8,10 +8,17 @@ import {render_geometry} from "./_geometry"
 
 describe("Geometry area selection", () => {
   it("uses exterior and interior vertices for greedy and non-greedy box and lasso hits", async () => {
-    const source = ColumnDataSource.create({data: {geometry: [{type: "Polygon", coordinates: [
-      [[0, 0], [8, 0], [8, 8], [0, 8]],
-      [[2, 2], [4, 2], [4, 4], [2, 4]],
-    ]}]}})
+    const source = ColumnDataSource.create({
+      data: {
+        geometry: [{
+          type: "Polygon",
+          coordinates: [
+            [[0, 0], [8, 0], [8, 8], [0, 8]],
+            [[2, 2], [4, 2], [4, 4], [2, 4]],
+          ],
+        }],
+      },
+    })
     const {glyph} = await render_geometry("canvas", source)
     const sx = (x: number) => glyph.renderer.xscale.compute(x)
     const sy = (y: number) => glyph.renderer.yscale.compute(y)
@@ -38,16 +45,23 @@ describe("Geometry area selection", () => {
 describe("Geometry family filtering", () => {
   for (const output_backend of ["canvas", "webgl", "svg"] as const) {
     it(`filters collection members and multipart families dynamically on ${output_backend}`, async () => {
-      const source = ColumnDataSource.create({data: {geometry: [
-        {type: "GeometryCollection", geometries: [
-          {type: "Point", coordinates: [1, 1]},
-          {type: "LineString", coordinates: [[1, 3], [8, 3]]},
-          {type: "Polygon", coordinates: [[[5, 5], [7, 5], [7, 7], [5, 7]]]},
-        ]},
-        {type: "MultiLineString", coordinates: [[[1, 4], [3, 4]]]},
-        {type: "MultiPolygon", coordinates: [[[[1, 6], [3, 6], [1, 8]]]]},
-        {type: "MultiPoint", coordinates: [[8, 1], [8, 2]]},
-      ]}})
+      const source = ColumnDataSource.create({
+        data: {
+          geometry: [
+            {
+              type: "GeometryCollection",
+              geometries: [
+                {type: "Point", coordinates: [1, 1]},
+                {type: "LineString", coordinates: [[1, 3], [8, 3]]},
+                {type: "Polygon", coordinates: [[[5, 5], [7, 5], [7, 7], [5, 7]]]},
+              ],
+            },
+            {type: "MultiLineString", coordinates: [[[1, 4], [3, 4]]]},
+            {type: "MultiPolygon", coordinates: [[[[1, 6], [3, 6], [1, 8]]]]},
+            {type: "MultiPoint", coordinates: [[8, 1], [8, 2]]},
+          ],
+        },
+      })
       const plot = fig([400, 400], {x_range: [0, 10], y_range: [0, 10], output_backend})
       const renderer = plot.add_glyph(Geometry.create({geometry: {field: "geometry"}, size: 18, line_width: 4}), source)
       const {view} = await display(plot)
@@ -65,8 +79,10 @@ describe("Geometry family filtering", () => {
       expect(hit(1.5, 6.5)).to.be.equal([2])
       expect(hit(8, 2)).to.be.equal([3])
       expect(source.selected.indices).to.be.equal([0])
-      const box = {type: "rect" as const, sx0: glyph.renderer.xscale.compute(0.5), sx1: glyph.renderer.xscale.compute(1.5),
-                   sy0: glyph.renderer.yscale.compute(0.5), sy1: glyph.renderer.yscale.compute(1.5)}
+      const box = {
+        type: "rect" as const, sx0: glyph.renderer.xscale.compute(0.5), sx1: glyph.renderer.xscale.compute(1.5),
+        sy0: glyph.renderer.yscale.compute(0.5), sy1: glyph.renderer.yscale.compute(1.5),
+      }
       expect(glyph.hit_test({...box, greedy: false} as HitTestRect)!.indices).to.be.equal([])
       expect(glyph.hit_test({...box, greedy: true} as HitTestRect)!.indices).to.be.equal([0])
       expect((renderer_view.selection_glyph as GeometryView).screen_coordinates(0).length).to.be.equal(2)
@@ -88,10 +104,15 @@ describe("Geometry family filtering", () => {
       expect(hit(1, 1)).to.be.equal([])
       const selection_model = renderer_view.selection_glyph.model as Geometry
       selection_model.setv({
-        geometry: {value: {type: "GeometryCollection", geometries: [
-          {type: "Point", coordinates: [9, 9]},
-          {type: "LineString", coordinates: [[6, 8], [8, 8]]},
-        ]}},
+        geometry: {
+          value: {
+            type: "GeometryCollection",
+            geometries: [
+              {type: "Point", coordinates: [9, 9]},
+              {type: "LineString", coordinates: [[6, 8], [8, 8]]},
+            ],
+          },
+        },
         geometry_types: ["point"],
       })
       await view.ready

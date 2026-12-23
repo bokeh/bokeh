@@ -19,7 +19,7 @@ export class SetValue extends Callback {
   declare properties: SetValue.Props
 
   static {
-    this.define<SetValue.Props>(({Str, Unknown, Ref}) => ({
+    this.define<SetValue.Props>(({Ref, Str, Unknown}) => ({
       obj: [ Ref(HasProps) ],
       attr: [ Str ],
       value: [ Unknown ],

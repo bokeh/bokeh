@@ -4,7 +4,7 @@
     :title: Routes from one airport
     :keywords: graph, map, airports, routes, hover, selection
     :categories: topics/graph, topics/geo
-    :apis: bokeh.models.StaticLayoutProvider, bokeh.models.NodesAndLinkedEdges, bokeh.models.TapTool
+    :apis: bokeh.plotting.figure.geometry, bokeh.models.StaticLayoutProvider, bokeh.models.NodesAndLinkedEdges, bokeh.models.TapTool
     :sampledata: airport_routes, us_states
     :refs: :ref:`ug_topics_graph`
     :gallery: A map of the contiguous United States with routes fanning out from the selected airport in Albuquerque.
@@ -22,7 +22,7 @@ from bokeh.models import (
 )
 from bokeh.plotting import figure, show
 from bokeh.sampledata.airport_routes import airports, routes
-from bokeh.sampledata.us_states import data as us_states
+from bokeh.sampledata.us_states import records
 
 mainland = airports.loc[
     (airports.Country == "United States")
@@ -49,13 +49,13 @@ p = figure(
     tools="pan,wheel_zoom,reset", toolbar_location="above",
     background_fill_color="#edf4f8", outline_line_color=None,
 )
-p.axis.visible = False
-p.grid.visible = False
+p.axes.visible = False
+p.grids.visible = False
 p.toolbar.logo = None
 
-states = [state for code, state in us_states.items() if code not in {"AK", "HI"}]
-p.patches(
-    [state["lons"] for state in states], [state["lats"] for state in states],
+states = [state for state in records() if state["code"] not in {"AK", "HI"}]
+p.geometry(
+    [state["geometry"] for state in states],
     fill_color="#f8fafc", line_color="#cbd5e1", line_width=0.8,
 )
 

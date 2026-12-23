@@ -48,7 +48,7 @@ export class SyncPolicyQueue<T, K extends SyncPolicyQueueKey = SyncPolicyQueueKe
       if (pending == null) {
         const state: Pending<T, K> = {key, value: undefined, timeout: null}
         const tick = () => {
-          if (state.value == undefined) {
+          if (state.value == null) {
             this._pending.delete(id)
           } else {
             const value = state.value
@@ -67,7 +67,7 @@ export class SyncPolicyQueue<T, K extends SyncPolicyQueueKey = SyncPolicyQueueKe
       const state: Pending<T, K> = {key, value, timeout: null}
       state.timeout = setTimeout(() => {
         this._pending.delete(id)
-        if (state.value != undefined) {
+        if (state.value != null) {
           this._deliver(state.value)
         }
       }, wait)
@@ -87,7 +87,7 @@ export class SyncPolicyQueue<T, K extends SyncPolicyQueueKey = SyncPolicyQueueKe
       if (has_prefix(pending.key, prefix)) {
         this._clear_timeout(pending)
         this._pending.delete(id)
-        if (pending.value != undefined) {
+        if (pending.value != null) {
           this._deliver(pending.value)
         }
       }
@@ -105,7 +105,7 @@ export class SyncPolicyQueue<T, K extends SyncPolicyQueueKey = SyncPolicyQueueKe
 
   update(prefix: SyncPolicyQueueKey, refresh: (value: T) => T): void {
     for (const pending of this._pending.values()) {
-      if (has_prefix(pending.key, prefix) && pending.value != undefined) {
+      if (has_prefix(pending.key, prefix) && pending.value != null) {
         pending.value = refresh(pending.value)
       }
     }
@@ -115,7 +115,7 @@ export class SyncPolicyQueue<T, K extends SyncPolicyQueueKey = SyncPolicyQueueKe
     const values: T[] = []
     for (const pending of this._pending.values()) {
       this._clear_timeout(pending)
-      if (pending.value != undefined) {
+      if (pending.value != null) {
         values.push(pending.value)
       }
     }

@@ -11,9 +11,20 @@ New features
 * Added ``Model.user_data`` to attach an optional user-defined
   :class:`~bokeh.model.DataModel` to any model and include it in the model's
   document. This also works for plots displayed with ``show(plot)``.
-* Added :class:`~bokeh.models.Geometry` for point, line, polygon and mixed
-  collection features with one styling and selection row per feature.
-  Use it with ``add_glyph()`` and an explicit geometry field.
+* Added :class:`~bokeh.models.Geometry` and
+  :func:`~bokeh.plotting.figure.geometry` for point, line, polygon and mixed
+  collection features. Multipart geometries share one styling and selection
+  row, while members of a literal ``GeometryCollection`` are separate rows.
+  Use ``add_glyph()`` with an explicit geometry field or ``figure.geometry()``
+  with a field or literal geometry.
+* Added ``hit_dilation`` to supported stroked glyphs, including ``Arc``, for
+  expanding point hits by a screen-pixel radius. The default is ``3`` for
+  stroked glyphs and ``0`` for markers and circles. Rendering and region
+  selection are unchanged.
+* Added :class:`~bokeh.models.MultiScatter` and
+  :func:`~bokeh.plotting.figure.multi_scatter` for grouped markers stored in
+  nested coordinate columns. Selection, filtering and hover operate on each
+  group.
 * Added explicit immediate delivery and configurable throttling, debouncing,
   and committed-only delivery to ``Model.on_change()`` and
   ``Model.js_on_change()`` callbacks.
@@ -41,6 +52,9 @@ New features
 * Added ``GlyphRenderer.add_labels()`` for text that follows the renderer's
   glyphs, including graph node and edge label helpers with optional upright path rotation
   and offsets along the local edge normal.
+* Added ``AxisLabel`` with ``GlyphRenderer.add_axis_labels()`` and
+  ``CrosshairTool.add_axis_labels()`` for persistent frame-edge labels and
+  transient coordinate readouts.
 * Added :class:`~bokeh.models.IndexedStackColorMapper` for ``ImageStack``
   glyphs. It color maps the 2D array selected by ``index`` with a
   ``slice_color_mapper``, scanning just that array or, with
@@ -113,6 +127,34 @@ New features
   are labelled.
 * :class:`~bokeh.models.FileInput` now looks like a text input showing the
   chosen files, and accepts files dropped onto it.
+* Improved completions of :class:`~bokeh.models.AutocompleteInput`, and
+  implemented completions of :class:`~bokeh.models.StringEditor`, which share
+  the same options:
+
+  - ``search_strategy`` supports ``"ends_with"``, ``"regex"`` and ``"fuzzy"``,
+    in addition to ``"includes"`` and ``"starts_with"`` (see the
+    ``SearchStrategy`` enum).
+  - ``ignore_diacritics`` matches letters regardless of their diacritics, e.g.
+    ``"Krakow"`` matches ``"Kraków"``.
+  - Matched text is highlighted in the list of completions.
+  - ``dropdown_button`` adds a button for showing all completions.
+  - ``search_buttons`` adds buttons to the input for switching
+    ``case_sensitive``, ``ignore_diacritics`` and ``search_strategy`` (see the
+    ``SearchButton`` enum, or use ``True`` for all buttons). These options can
+    also be switched with ``Alt+C``, ``Alt+D`` and ``Alt+S`` (``Shift+Alt+S``
+    backwards), or on macOS with ``Option+Command+C``, ``Option+Command+A``
+    and ``Option+Command+S`` (``Shift+Option+Command+S`` backwards).
+  - ``completions`` can be provided by a
+    :class:`~bokeh.models.CompletionsProvider`, e.g.
+    :class:`~bokeh.models.DataSourceCompletions`, which offers the distinct
+    values of a column of a data source, or by a
+    :class:`~bokeh.models.CustomJS` callback, given the typed text, the
+    options and an ``AbortSignal``, e.g. to fetch completions from a remote
+    source. Providers can return completions already filtered, and slow
+    providers are indicated with a progress line along the input.
+* :class:`~bokeh.models.CustomJS` callbacks get ``utils`` in their context,
+  with ``delay(ms, signal)``, which returns a promise resolved after ``ms``
+  milliseconds, or rejected when ``signal`` is aborted.
 * Widgets and layouts are disabled when any of their ancestors (e.g. a
   :class:`~bokeh.models.GroupBox`) is disabled. This now includes sliders,
   checkbox and radio groups, the toggle of a split
@@ -130,6 +172,26 @@ New features
 
 * Added ``figure.quiver()`` for plotting vector fields from positions and
   vector components (:bokeh-issue:`15522`).
+* Added support for light and dark color schemes, configured with
+  ``Document.config.color_scheme`` (``"system"``, ``"light"`` or ``"dark"``),
+  and a ``LightDark`` widget to change it. The widget displays and updates the
+  document's color scheme, so all ``LightDark`` widgets of a document stay in
+  sync. Its ``control`` property selects the UI:
+
+  * ``"button_group"`` (the default), a button per color scheme,
+  * ``"switch"``, a switch with three positions,
+  * ``"toggle"``, a single button showing the current color scheme,
+  * ``"dropdown"``, a list of color schemes.
+
+  Icons and labels of color schemes are configured with ``light_icon``,
+  ``dark_icon``, ``system_icon``, ``light_label``, ``dark_label`` and
+  ``system_label``, and shown with ``show_icons`` and ``show_labels``.
+
+* Added ``PolarPlot`` and ``polar_figure`` for native polar plotting with
+  plot-owned radial and angular ranges, ``PolarMapping`` configuration, polar
+  guides, scatter markers, and local view navigation. The polar plotting API
+  exposes supported glyph methods while preserving range property callbacks,
+  linking, and serialization. See :ref:`ug_topics_polar` for supported interactions.
 
 Removals
 --------
@@ -288,6 +350,35 @@ Removals
 API changes
 -----------
 
+* ``Marker.hit_dilation`` and ``Circle.hit_dilation`` now add a screen-pixel
+  radius to point hits instead of multiplying the glyph radius. Their default
+  is ``0``.
+* Point hits on supported stroked glyphs now extend ``3`` screen pixels beyond
+  the stroke by default. Previously, thin strokes used a minimum point-hit
+  radius of ``2`` pixels. Existing hover and tap targets may therefore grow.
+* Contour lines, filled contours, and Cartopy polygon helpers now render with
+  :class:`~bokeh.models.Geometry`. Existing ``MultiPolygons``, ``Patch`` and
+  ``Patches`` APIs remain available. When opting into ``figure.geometry()``,
+  supply paired-coordinate geometries or a geometry field on an indexed source.
+  Box and lasso selection consider every finite vertex, including interior
+  rings and disconnected parts. This differs from ``MultiPolygons``, whose
+  selection checks exterior rings. Greedy selection requires any vertex inside
+  the region. Non-greedy selection requires every vertex inside. Contour line
+  and filled sources use a ``geometry`` column in place of ``xs`` and ``ys``.
+  The line glyph is ``Geometry(geometry_types=["line"])``. Contour labels and
+  ``ContourRenderer.set_data`` require ``Geometry`` glyphs bound to the
+  ``geometry`` field.
+  Line features, including contour lines, support ``add_path_marking()``,
+  ``add_arrowheads()``, ``add_labels()`` and ``add_axis_labels()`` on the glyph
+  renderer. Use ``ContourRenderer.add_labels()`` for automatic contour labels
+  and inline gaps.
+* Added the Python property ``Num`` and the corresponding BokehJS kind
+  for finite real values.
+  Existing model settings that require finite values now use ``Num``.
+  ``Float`` continues to accept ``NaN`` and infinities for data specs,
+  coordinate and range sentinels, and unbounded limits
+  (:bokeh-issue:`16018`).
+
 * Selection indices now use ascending order with duplicates removed. This
   applies to ``indices``, ``line_indices``, and the index lists in
   ``multiline_indices`` in Python and BokehJS. For example, assigning
@@ -306,6 +397,7 @@ API changes
   an x-axis is expected. For example, replace the broadcast
   ``plot.axis.visible = False`` with ``plot.axes.visible = False``, and replace
   ``plot.xaxis[0]`` with ``plot.xaxis``.
+
 
 * Generic property base classes and ``Value`` now default their type parameter
   to ``Any`` when it is omitted. Explicit type arguments and constructor
@@ -458,6 +550,34 @@ API changes
 * ``value_input`` of text inputs (e.g. :class:`~bokeh.models.TextInput`) is
   read-only. It's set by the widget as the user types and can't be assigned.
   Set ``value`` to change the displayed text.
+* ``AutocompleteInput.search_strategy`` now defaults to ``"includes"``
+  instead of ``"starts_with"``, so completions match the typed text anywhere,
+  not only at their start. Set ``search_strategy="starts_with"`` to keep the
+  previous behavior.
+* Completions of :class:`~bokeh.models.AutocompleteInput` ignore case and
+  diacritics by default. Set ``case_sensitive=True`` and
+  ``ignore_diacritics=False`` to keep the previous behavior.
+* Clearing :class:`~bokeh.models.AutocompleteInput` clears its ``value``, also
+  with ``restrict=True``, and choosing a completion updates ``value_input`` as
+  well.
+* :class:`~bokeh.models.AutocompleteInput` with ``restrict=False`` keeps the
+  typed text when pressing ``Enter`` or leaving the input, instead of replacing
+  it with the first completion, unless a completion was chosen with arrow keys
+  or the mouse.
+* :class:`~bokeh.models.AutocompleteInput` shows buttons for switching
+  ``case_sensitive`` and ``search_strategy`` by default, which take some of
+  the width of the input. Set ``search_buttons=False`` to hide them.
+* The button showing the password of :class:`~bokeh.models.PasswordInput` is
+  no longer reachable with ``Tab``. Use ``Right`` at the end of the password to
+  move to it, or ``Alt+S`` (``Option+Command+S`` on macOS) instead. The button
+  is slightly wider and appears pressed while the password is shown.
+* Text of input widgets uses the font of the widget, i.e. ``--bokeh-font-size``
+  (12px by default) and the font family of the theme, instead of the
+  browser's default font of form controls. Inputs without a fixed width are
+  narrower and the height of multiline inputs, e.g.
+  :class:`~bokeh.models.TextAreaInput` and
+  :class:`~bokeh.models.MultiSelect`, changed. ``prefix`` and ``suffix`` are
+  centered vertically.
 * In BokehJS, input widgets render with virtual DOM (:bokeh-pull:`15025`).
   This only affects extensions and custom stylesheets:
 
@@ -487,6 +607,22 @@ API changes
     variables. ``FileInput`` is styled like other inputs.
   - The ``models/widgets/multiselect`` module was renamed to
     ``models/widgets/multi_select``.
+* In BokehJS, ``AutocompleteInputView`` renders its input and the list of
+  completions with the ``Combobox`` component from
+  ``models/widgets/completions``. ``compute_completions()`` was removed, use
+  ``filter_completions()`` from that module instead. The methods managing the
+  list, i.e. ``_menu()``, ``_toggle_menu()``, ``_show_menu()``,
+  ``_hide_menu()``, ``_bump_hover()``, ``_option_id()`` and ``_focus_in()``,
+  were removed as well.
+* In BokehJS, cell editors render with virtual DOM. This only affects
+  extensions and custom stylesheets:
+
+  - Views derived from ``CellEditorView`` implement ``input(props)``, which
+    returns the editor's input element as a virtual DOM node given ``props``,
+    in place of ``_createInput()``. ``disableNavigation()`` was removed, as
+    ``props`` keep the arrow and page keys in the editor.
+  - Inputs of editors are rendered in a ``.bk-cell-editor-content`` element,
+    which replaces the ``.bk-cell-editor-completion`` class.
 * In BokehJS, the ``disabled`` signal of ``LayoutDOMView`` was removed. Use
   ``DOMView.is_disabled``, a preact signal which also accounts for disabled
   ancestors. Views define their own disabled state by overriding
@@ -494,10 +630,20 @@ API changes
 * In BokehJS, ``DOMView.effect()`` registers a preact effect that is disposed
   with the view, and ``View.nearest_parent()`` finds the nearest ancestor view
   matching a predicate.
+* In BokehJS, ``sort_by()`` moved from ``core/util/arrayable`` to
+  ``core/util/array``. It accepts any iterable and always returns an array,
+  also for typed arrays, and keys can be numbers or strings. ``argsort()``
+  accepts typed arrays and strings as well. ``core/util/array`` adds
+  ``sort()``, which sorts numbers or strings in place in their natural order
+  and returns nothing, and ``sorted()``, which returns a sorted copy. Use them
+  in place of ``Array.prototype.sort()`` without a comparator, which compares
+  numbers as strings, e.g. ``[10, 9].sort()`` gives ``[10, 9]``.
 
 Bug fixes
 ---------
 
+* Fixed SVG export emitting duplicate text elements for outlined text, including
+  fully transparent outlines (:bokeh-pull:`16010`).
 * Fixed ``bokeh.palettes.__palettes__`` listing invalid names for palette
   groups whose names end in a digit, e.g. ``Category203`` instead of
   ``Category20_3``. The exported names are now recovered from the palette
@@ -539,3 +685,10 @@ Bug fixes
   of the widget.
 * Fixed a ``Tooltip`` description of an input widget ignoring its ``target``
   when it was set after the widget was rendered.
+* Fixed plots getting stuck or breaking after extreme zooming in or out (:bokeh-pull:`15938`).
+* Fixed outlined text with a transparent or ``None`` fill being skipped in
+  ``Text`` visibility checks and rendering (:bokeh-issue:`16025`, :bokeh-pull:`16027`).
+* Fixed the WebGL backend drawing the outline of ``Rect`` glyphs with zero width
+  or zero height as a line. Such rects are now skipped, as on the canvas and SVG
+  backends (:bokeh-issue:`15990`).
+* Fixed ``PointDrawTool`` moving points incorrectly with Log axis (:bokeh-pull:`15892`).

@@ -57,7 +57,7 @@ export class BuiltinIcon extends Icon {
   static {
     this.prototype.default_view = BuiltinIconView
 
-    this.define<BuiltinIcon.Props>(({Str, Color}) => ({
+    this.define<BuiltinIcon.Props>(({Color, Str}) => ({
       icon_name: [ Str ],
       color: [ Color, "gray" ],
     }))

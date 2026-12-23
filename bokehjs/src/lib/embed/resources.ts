@@ -640,7 +640,7 @@ function track_generated_resource(event: Event): void {
   }
 }
 
-if (typeof document != "undefined") {
+if (typeof document !== "undefined") {
   document.addEventListener("load", track_generated_resource, true)
   document.addEventListener("error", track_generated_resource, true)
 }

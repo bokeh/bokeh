@@ -39,8 +39,10 @@ describe("Geometry coordinates", () => {
         expect(source.get("geometry")[0]).to.be.equal({type: "Polygon", coordinates: [positions]})
         const dates = [["2024-01-01", "2024-01-02", "2024-01-01"]]
         const date_range: [number, number] = [Date.UTC(2023, 11, 31), Date.UTC(2024, 0, 3)]
-        const dated_plot = fig([300, 300], {output_backend: backend,
-                                            x_range: axis == "x" ? date_range : [0, 3], y_range: axis == "y" ? date_range : [0, 3]})
+        const dated_plot = fig([300, 300], {
+          output_backend: backend,
+          x_range: axis == "x" ? date_range : [0, 3], y_range: axis == "y" ? date_range : [0, 3],
+        })
         const dated_positions = dates[0].map((date, i) => axis == "x" ? [date, i] : [i, date])
         const dated_source = ColumnDataSource.create({data: {geometry: [{type: "Polygon", coordinates: [dated_positions]}]}})
         const dated_renderer = dated_plot.add_glyph(Geometry.create({geometry: {field: "geometry"}}), dated_source)
@@ -59,9 +61,16 @@ describe("Geometry coordinates", () => {
 describe("Geometry missing coordinates", () => {
   for (const output_backend of ["canvas", "webgl"] as const) {
     it(`keeps missing-value rendering and hit testing consistent on ${output_backend}`, async () => {
-      const source = ColumnDataSource.create({data: {geometry: [{type: "Polygon", coordinates: [
-        [[0, 0], [4, 0], [4, 4], [0, 4], [NaN, NaN]],
-      ]}]}})
+      const source = ColumnDataSource.create({
+        data: {
+          geometry: [{
+            type: "Polygon",
+            coordinates: [
+              [[0, 0], [4, 0], [4, 4], [0, 4], [NaN, NaN]],
+            ],
+          }],
+        },
+      })
       const plot = fig([300, 300], {x_range: [-1, 5], y_range: [-1, 5], output_backend})
       const renderer = plot.add_glyph(Geometry.create({geometry: {field: "geometry"}, fill_color: "red", line_color: null}), source)
       const {view} = await display(plot)

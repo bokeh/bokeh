@@ -100,7 +100,7 @@ export class ValueOf extends DOMElement {
   static {
     this.prototype.default_view = ValueOfView
 
-    this.define<ValueOf.Props>(({Str, Ref, Nullable}) => ({
+    this.define<ValueOf.Props>(({Nullable, Ref, Str}) => ({
       obj: [ Ref(HasProps) ],
       attr: [ Str ],
       format: [ Nullable(Str), null ],

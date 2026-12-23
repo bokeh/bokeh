@@ -4,15 +4,15 @@ hover labels.
 .. bokeh-example-metadata::
     :title: Filtering
     :keywords: hover tool, indexfilter, filtering, US
-    :apis: bokeh.models.IndexFilter, bokeh.models.HoverTool, bokeh.models.LinearColorMapper
+    :apis: bokeh.plotting.figure.geometry, bokeh.models.IndexFilter, bokeh.models.HoverTool, bokeh.models.LinearColorMapper
     :sampledata: us_states
-    :refs: :ref:`ug_basic_areas_patches`, :ref:`ug_basic_data_filtering_index`
+    :refs: :ref:`ug_basic_areas_polygons`, :ref:`ug_basic_data_filtering_index`
 '''
 from bokeh.core.properties import field
-from bokeh.models import ColorBar, HoverTool, IndexFilter, LinearColorMapper
+from bokeh.models import HoverTool, IndexFilter, LinearColorMapper
 from bokeh.palettes import Viridis11
 from bokeh.plotting import figure, show
-from bokeh.sampledata.us_states import data as states
+from bokeh.sampledata.us_states import records
 
 january_2021 = dict(
     AL= 4.0, AK= 7.1, AZ= 6.1, AR= 4.9, CA= 8.8, CO= 6.2, CT= 7.3, DE= 5.7, DC= 6.9, FL= 6.0,
@@ -23,41 +23,33 @@ january_2021 = dict(
     WY= 5.1,
 )
 
-state_xs = [states[code]["lons"] for code in states]
-state_ys = [states[code]["lats"] for code in states]
+states = [
+    dict(geometry=state["geometry"], code=state["code"], rate=january_2021[state["code"]])
+    for state in records()
+]
 
 p = figure(
     title="US unemployment January 2021 (by state)",
     width=1000, height=600,
     x_axis_location=None, y_axis_location=None,
-    tools="pan,wheel_zoom,reset",
+    tools="pan,wheel_zoom,tap,box_select,lasso_select,reset",
 )
 p.grids.grid_line_color = None
 
-color_mapper = LinearColorMapper(palette=Viridis11)
-r = p.patches(
-    state_xs, state_ys,
+r = p.geometry(
+    states,
     line_color="white", hover_line_color="black",
-    fill_color=field("rate", color_mapper),
+    fill_color=field("rate", LinearColorMapper(palette=Viridis11)),
 )
 
-r.data_source.data["code"] = [ code for code in states ]
-r.data_source.data["rate"] = [ january_2021[code] for code in states ]
-
-HI_i = list(states.keys()).index("HI")
-AK_i = list(states.keys()).index("AK")
-
-filter = ~IndexFilter(indices=[HI_i, AK_i])
-r.view.filter &= filter
+excluded = [i for i, state in enumerate(states) if state["code"] in {"AK", "HI"}]
+r.view.filter = ~IndexFilter(indices=excluded)
 
 p.add_tools(HoverTool(
     tooltips=[("state", "@code"), ("rate", "@rate{0.0}%")],
     renderers=[r],
 ))
 
-p.add_layout(ColorBar(
-    color_mapper=color_mapper,
-    location="bottom_right", orientation="vertical", height=200,
-), "center")
+p.add_layout(r.construct_color_bar(location="bottom_right", orientation="vertical", height=200), "center")
 
 show(p)

@@ -221,12 +221,14 @@ describe("WebGL self-intersecting polygons", () => {
   }
 
   it("should preserve Patches visual and element offsets with different resolved polygon sizes", async () => {
-    const source = ColumnDataSource.create({data: {
-      xs: [[0, 2, 2, 0, NaN, 0, 2, 2, 0], [3, 5, 3, 5], [6, 8, 7]],
-      ys: [[0, 0, 2, 2, NaN, 0, 0, 2, 2], [0, 2, 2, 0], [0, 0, 2]],
-      color: ["red", "#00ff00", "blue"],
-      alpha: [1, 0.5, 0.25],
-    }})
+    const source = ColumnDataSource.create({
+      data: {
+        xs: [[0, 2, 2, 0, NaN, 0, 2, 2, 0], [3, 5, 3, 5], [6, 8, 7]],
+        ys: [[0, 0, 2, 2, NaN, 0, 0, 2, 2], [0, 2, 2, 0], [0, 0, 2]],
+        color: ["red", "#00ff00", "blue"],
+        alpha: [1, 0.5, 0.25],
+      },
+    })
     const p = fig([600, 300], {
       output_backend: "webgl", x_range: [-0.5, 8.5], y_range: [-0.5, 2.5],
       x_axis_type: null, y_axis_type: null,

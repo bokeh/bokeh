@@ -4,6 +4,14 @@ export const is_mobile = (() => {
   return "ontouchstart" in globalThis || (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0)
 })()
 
+/**
+ * Whether running on macOS, or iOS and iPadOS (which may report themselves as
+ * macOS), where Option (Alt) is used to type characters.
+ */
+export const is_mac = (() => {
+  return typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/.test(navigator.platform)
+})()
+
 export const is_little_endian = (() => {
   const buf = new ArrayBuffer(4)
   const buf8 = new Uint8Array(buf)

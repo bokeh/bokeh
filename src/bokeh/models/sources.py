@@ -25,7 +25,7 @@ import json
 import math
 import sys
 from collections.abc import MutableSequence
-from dataclasses import asdict, is_dataclass
+from dataclasses import asdict
 from datetime import date
 from functools import partial
 from numbers import Real
@@ -66,6 +66,7 @@ from ..core.validation import warning
 from ..core.validation.warnings import GEOMETRY_ATTRIBUTE_LENGTH_MISMATCH
 from ..geometry import Polygon, polygon
 from ..model import Model
+from ..util.dataclasses import is_dataclass
 from ..util.dependencies import uses_pandas
 from ..util.serialization import (
     convert_datetime_array,
@@ -354,9 +355,9 @@ class ColumnDataSource(ColumnarDataSource):
     """).accepts(
         EagerDataFrame, lambda x: ColumnDataSource._data_from_df(x),
      ).accepts(
-        PandasGroupBy, lambda x: ColumnDataSource._data_from_groupby(x),
+        Dataclass, lambda x: asdict(x),
      ).accepts(
-        Dataclass, lambda x: ColumnDataSource(asdict(x)),
+        PandasGroupBy, lambda x: ColumnDataSource._data_from_groupby(x),
     ).asserts(lambda _, data: len({len(x) for x in data.values()}) <= 1, _cds_lengths_warning)
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
@@ -1038,8 +1039,17 @@ def _coordinate_nesting(xs: Sequence[Any], ys: Sequence[Any]) -> bool:
 def _is_geometry_records(value: Any) -> TypeGuard[Mapping[str, Any]]:
     return isinstance(value, Mapping) and "geometry" not in value and "geometries" in value and "data" in value
 
+def _geometry_input_crs(value: Any) -> str | None:
+    """Return CRS metadata carried by a geographic input object."""
+    if hasattr(type(value), "__geo_interface__"):
+        crs = getattr(value, "crs", None)
+        if crs is not None:
+            return str(crs)
+    return None
+
 
 def _geometry_records(value: Any) -> tuple[list[dict[str, Any] | None], DataDict]:
+    """Normalize geometry input into feature rows and aligned attributes."""
     data: DataDict
     if isinstance(value, str):
         value = json.loads(value)
@@ -1062,7 +1072,11 @@ def _geometry_records(value: Any) -> tuple[list[dict[str, Any] | None], DataDict
         else:
             records = [value]
     else:
-        records = list(value)
+        try:
+            records = iter(value)
+        except TypeError as exc:
+            raise ValueError("expected a GeoJSON geometry, feature, or sequence of features") from exc
+        records = list(records)
 
     geometries: list[dict[str, Any] | None] = []
     properties: list[dict[str, Any]] = []
@@ -1244,10 +1258,10 @@ class GeometryDataSource(IndexedDataSource):
 
         # Only geo inputs carry CRS metadata. Checking the type avoids building
         # a second __geo_interface__, and skips DataFrame columns named "crs".
-        if "crs" not in kwargs and hasattr(type(geo_input), "__geo_interface__"):
-            crs = getattr(geo_input, "crs", None)
+        if "crs" not in kwargs:
+            crs = _geometry_input_crs(geo_input)
             if crs is not None:
-                kwargs["crs"] = str(crs)
+                kwargs["crs"] = crs
 
         kwargs.update(geometries=geometries, data=data)
         super().__init__(**kwargs)

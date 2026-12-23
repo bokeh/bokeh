@@ -8,13 +8,23 @@ from typing import Literal, Sequence, Unpack
 
 from ..._specs import DataSpecWithUnits, FieldDict, NullStringSpec
 from ..._types import Color
-from ...core.enums import AnchorType, SpatialUnitsType, TextOrientationType
+from ...core.enums import (
+    AnchorType,
+    Enumeration,
+    SpatialUnitsType,
+    TextOrientationType,
+)
 from ...core.property.vectorization import Field
-from ...core.property_mixins import TextProps, TextPropsInit
+from ...core.property_mixins import (
+    TextProps,
+    TextPropsInit,
+)
 from ...model.model import ModelInit
 from ._glyph_attachment import GlyphAttachment
 
 __all__ = ("AttachedLabels",)
+
+AttachmentAnchor: Enumeration[str]
 
 type AttachmentAnchorType = float | AnchorType | Literal["auto", "start", "middle", "end"]
 type SignedOffsetSpec = DataSpecWithUnits[float, SpatialUnitsType]

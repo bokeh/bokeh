@@ -60,11 +60,13 @@ describe("Path markings", () => {
       const p = fig([250, 180], {
         title, x_range: [-0.5, 4.5], y_range: [0.5, 3.8], x_axis_type: null, y_axis_type: null,
       })
-      const source = ColumnDataSource.create({data: {
-        xs: [[0, 2, 4], [0, 2, 4], [0, 2, 4]],
-        ys: [[1, 1.4, 1], [2, 2.4, 2], [3, 3.4, 3]],
-        positions: [[0.15, 0.45, 0.75], [], [0.3, 0.6]],
-      }})
+      const source = ColumnDataSource.create({
+        data: {
+          xs: [[0, 2, 4], [0, 2, 4], [0, 2, 4]],
+          ys: [[1, 1.4, 1], [2, 2.4, 2], [3, 3.4, 3]],
+          positions: [[0.15, 0.45, 0.75], [], [0.3, 0.6]],
+        },
+      })
       const renderer = p.multi_line({
         xs: {field: "xs"}, ys: {field: "ys"}, source, line_color: "navy", line_width: 3,
       })

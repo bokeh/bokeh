@@ -191,7 +191,7 @@ function check_matching_defaults(context: string[], name: string, python_default
             if (js_v.length != py_v.length) {
               equal = false
             } else {
-              for (let i = 0; i < js_v.length; i++) {
+              for (let i = 0, n = js_v.length; i < n; i++) {
                 const js_vi = js_v[i]
                 const py_vi = py_v[i]
 

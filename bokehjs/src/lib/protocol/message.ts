@@ -2,6 +2,7 @@ import type {ID} from "../core/types"
 import {Buffer} from "../core/serialization/buffer"
 import {unique_id} from "../core/util/string"
 import {isPlainObject, isString, isArrayOf} from "../core/util/types"
+import {sorted} from "../core/util/array"
 
 export type Socket = {
   send(data: unknown): void
@@ -15,6 +16,10 @@ export type MessageType =
   | "PULL-DOC-REPLY"
   | "PULL-DOC-REQ"
   | "PUSH-DOC"
+  | "RECONSTRUCT-COMPLETE"
+  | "RECONSTRUCT-DECLINE"
+  | "RECONSTRUCT-DOC"
+  | "SESSION-TOKEN"
   | "SYNC"
 
 const message_types: ReadonlySet<string> = new Set<MessageType>([
@@ -25,6 +30,10 @@ const message_types: ReadonlySet<string> = new Set<MessageType>([
   "PULL-DOC-REPLY",
   "PULL-DOC-REQ",
   "PUSH-DOC",
+  "RECONSTRUCT-COMPLETE",
+  "RECONSTRUCT-DECLINE",
+  "RECONSTRUCT-DOC",
+  "SESSION-TOKEN",
   "SYNC",
 ])
 
@@ -47,11 +56,13 @@ export type Envelope<T> = {
 const max_buffers_per_message = 10_000
 
 export class Message<T> {
+  protected _wire_data_cache: {envelope_json: string, buffers: ArrayBuffer[]} | null = null
+
   constructor(readonly header: Header, readonly content: T, readonly buffers: Map<ID, ArrayBuffer> = new Map()) {}
 
   static decode<T>(envelope_json: string): Envelope<T> {
     const envelope: unknown = JSON.parse(envelope_json)
-    if (!isPlainObject(envelope) || Object.keys(envelope).sort().join() != "buffers,content,header") {
+    if (!isPlainObject(envelope) || sorted(Object.keys(envelope)).join() != "buffers,content,header") {
       throw new Error("Message envelope must contain header, content, and buffers")
     }
 
@@ -98,11 +109,32 @@ export class Message<T> {
   }
 
   send(socket: Socket): void {
-    const buffers: [ID, ArrayBuffer][] = []
-    const buffer_ids: ID[] = []
+    const {envelope_json, buffers} = this._wire_data_cache ?? this._wire_data()
+    this._wire_data_cache = null
+    socket.send(envelope_json)
+
+    for (const buffer of buffers) {
+      socket.send(buffer)
+    }
+  }
+
+  wire_size(): number {
+    this._wire_data_cache ??= this._wire_data()
+    const {envelope_json, buffers} = this._wire_data_cache
+    return new TextEncoder().encode(envelope_json).byteLength + buffers.reduce((size, buffer) => size + buffer.byteLength, 0)
+  }
+
+  protected _wire_data(): {envelope_json: string, buffers: ArrayBuffer[]} {
+    const buffers: [ID, ArrayBuffer][] = [...this.buffers]
+    const buffer_ids: ID[] = buffers.map(([id]) => id)
+    const buffer_id_set = new Set(buffer_ids)
+    let next_id = buffers.length
     const envelope_json = JSON.stringify({header: this.header, content: this.content, buffers: buffer_ids}, (_, val) => {
       if (val instanceof Buffer) {
-        const id = `${buffers.length}`
+        while (buffer_id_set.has(`${next_id}`)) {
+          next_id++
+        }
+        const id = `${next_id++}`
         buffer_ids.push(id)
         buffers.push([id, val.buffer])
         return {id}
@@ -113,12 +145,7 @@ export class Message<T> {
     if (buffers.length > max_buffers_per_message) {
       throw new Error(`Message cannot contain more than ${max_buffers_per_message} buffers`)
     }
-
-    socket.send(envelope_json)
-
-    for (const [, buffer] of buffers) {
-      socket.send(buffer)
-    }
+    return {envelope_json, buffers: buffers.map(([, buffer]) => buffer)}
   }
 
   msgid(): string {

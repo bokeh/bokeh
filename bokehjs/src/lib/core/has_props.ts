@@ -60,6 +60,8 @@ type ConstructionContext = {
 
 const construction_stack: ConstructionContext[] = []
 
+type Recursive = boolean | ((obj: HasProps) => boolean)
+
 type ReferenceCollector = {
   add(ref: HasProps): void
   has(ref: HasProps): boolean
@@ -88,7 +90,8 @@ export interface HasProps extends HasProps.Attrs, ISignalable {
 export type PropertyGenerator = Generator<Property, void, undefined>
 
 export type TransitiveOpts = {
-  recursive?: boolean
+  /** Whether to follow references of referenced models, or of which ones. */
+  recursive?: Recursive
   signals?: (obj: HasProps) => readonly Signal<unknown, HasProps>[]
   on_replace?: (() => unknown) | null
 }
@@ -469,8 +472,8 @@ export abstract class HasProps extends Signalable() implements Equatable, Printa
       let property: p.Property<unknown>
 
       if (type instanceof p.PropertyAlias) {
-        const property = this.properties[type.attr]
-        if (typeof property === "undefined") {
+        const property = dict(this.properties).get(type.attr)
+        if (property == null) {
           throw new Error(`can't resolve ${type.attr} before ${name} to create an alias`)
         }
         Object.defineProperty(this.properties, name, {
@@ -792,8 +795,9 @@ export abstract class HasProps extends Signalable() implements Equatable, Printa
 
   // add all references from 'v' to 'result', if recurse
   // is true then descend into refs, if false only
-  // descend into non-refs
-  static _value_record_references(value: unknown, refs: ReferenceCollector, options: {recursive: boolean}): void {
+  // descend into non-refs, if a function then descend
+  // into refs for which it returns true
+  static _value_record_references(value: unknown, refs: ReferenceCollector, options: {recursive: Recursive}): void {
     if (!isObject(value) || !may_have_refs(value)) {
       return
     }
@@ -801,13 +805,21 @@ export abstract class HasProps extends Signalable() implements Equatable, Printa
     if (value instanceof HasProps) {
       if (!refs.has(value)) {
         refs.add(value)
-        if (recursive) {
+        if (isFunction(recursive) ? recursive(value) : recursive) {
           for (const prop of value.syncable_properties()) {
             if (!prop.is_unset && prop.may_have_refs) {
               const value = prop.get_value()
               HasProps._value_record_references(value, refs, {recursive})
             }
           }
+        }
+      }
+    } else if (isArray(value)) {
+      // Sharing this loop with Map and Set slows down array traversal in V8.
+      // Skip recursive calls for scalars, but check every element of mixed arrays.
+      for (const elem of value) {
+        if (isObject(elem)) {
+          HasProps._value_record_references(elem, refs, {recursive})
         }
       }
     } else if (isIterable(value)) {
@@ -821,7 +833,7 @@ export abstract class HasProps extends Signalable() implements Equatable, Printa
     }
   }
 
-  static references(value: unknown, options: {recursive: boolean}): Set<HasProps> {
+  static references(value: unknown, options: {recursive: Recursive}): Set<HasProps> {
     const refs = new Set<HasProps>()
     HasProps._value_record_references(value, refs, options)
     return refs

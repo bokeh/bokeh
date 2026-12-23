@@ -20,7 +20,7 @@ export class CategoricalColorMapper extends ColorMapper {
   declare properties: CategoricalColorMapper.Props
 
   static {
-    this.define<CategoricalColorMapper.Props>(({Float, Nullable, Color, Palette}) => ({
+    this.define<CategoricalColorMapper.Props>(({Color, Float, Nullable, Palette}) => ({
       palette:   [ Palette ],
       nan_color: [ Color, "gray" ],
       factors:   [ FactorSeq ],

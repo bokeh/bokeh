@@ -33,7 +33,7 @@ export abstract class StyleSheet {
 
   to_native(): CSSStyleSheet {
     if (this._dom_stylesheet == null) {
-      if (typeof CSSStyleSheet == "undefined") {
+      if (typeof CSSStyleSheet === "undefined") {
         throw new Error("native stylesheets require a browser environment")
       }
       this._dom_stylesheet = new CSSStyleSheet()

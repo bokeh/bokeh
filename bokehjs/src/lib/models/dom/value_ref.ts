@@ -124,7 +124,7 @@ export class ValueRef extends Placeholder {
 
   static {
     this.prototype.default_view = ValueRefView
-    this.define<ValueRef.Props>(({Str, Nullable, List, Or}) => ({
+    this.define<ValueRef.Props>(({List, Nullable, Or, Str}) => ({
       field: [ Str ],
       format: [ Nullable(Str), null ],
       formatter: [ Formatter, "raw" ],

@@ -147,6 +147,12 @@ class CustomJS(CustomCode):
       is not a durable model registry. Pass models needed by callback code
       explicitly through ``args``. External page code should use the
       target-local ``BokehMount`` returned by ``Bokeh.when_mounted()``.
+    * ``utils``: Utilities for callbacks:
+
+      * ``delay(ms, signal)``: Returns a promise resolved after ``ms``
+        milliseconds, e.g. to wait before an expensive operation (like
+        debouncing), or to simulate latency. If an ``AbortSignal`` is given
+        and it's aborted before, then the promise is rejected with its reason.
 
     This function can be an asynchronous function (``async function () {}`` or
     ``async () => {}``) if for example external resources are needed, which

@@ -41,8 +41,8 @@ from ...core.property.nullable import Nullable
 from ...core.property.override import Override
 from ...core.property.primitive import (
     Bool,
-    Float,
     Int,
+    Num,
     String,
 )
 from ...core.property.required import Required
@@ -50,6 +50,7 @@ from ...model import Model
 from ..comparisons import Comparison
 from ..dom import HTML
 from ..sources import ColumnDataSource, IndexedSubset
+from .inputs import CompletionsCommon
 from .widget import Widget
 
 #-----------------------------------------------------------------------------
@@ -503,14 +504,21 @@ class HTMLTemplateFormatter(CellFormatter):
     Template string to be used by Underscore's template method.
     """)
 
-class StringEditor(CellEditor):
+class StringEditor(CellEditor, CompletionsCommon):
     ''' Basic string cell editor with auto-completion.
+
+    Completions are offered only if ``completions`` isn't empty. Unlike
+    :class:`~bokeh.models.AutocompleteInput`, completions are offered from the
+    first typed character, and no search buttons are shown, so that they don't
+    take space from narrow cells.
 
     '''
 
-    completions = List(String, help="""
-    An optional list of completion strings.
-    """)
+    _min_characters = Override(default=0)
+
+    _dropdown_button = Override(default=True)
+
+    _search_buttons = Override(default=[])
 
 class TextEditor(CellEditor):
     ''' Multi-line string cell editor.
@@ -550,7 +558,7 @@ class NumberEditor(CellEditor):
 
     '''
 
-    step = Float(0.01, help="""
+    step = Num(0.01, help="""
     The major step value.
     """)
 

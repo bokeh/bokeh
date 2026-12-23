@@ -55,7 +55,7 @@ describe("IndexedStackColorMapper module", () => {
       const mapper = IndexedStackColorMapper.create({slice_color_mapper})
       const data = stack()
 
-      for (let index = 0; index < slices.length; index++) {
+      for (let index = 0, n = slices.length; index < n; index++) {
         mapper.index = index
         const expected = rgba(LinearColorMapper.create({palette}), slices[index])
         expect(rgba(mapper, data)).to.be.equal(expected)

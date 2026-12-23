@@ -1,6 +1,7 @@
 import type {IndexedDataSource} from "../sources/indexed_data_source"
 import {Model} from "../../model"
-import type {Arrayable} from "core/types"
+import type {Arrayable, Indices} from "core/types"
+import {is_equal} from "core/util/eq"
 import type * as p from "core/properties"
 
 export namespace Expression {
@@ -14,9 +15,9 @@ export interface Expression<T = Arrayable> extends Expression.Attrs {}
 export abstract class Expression<T = Arrayable> extends Model {
   declare properties: Expression.Props
 
-  protected readonly _result: Map<IndexedDataSource, T> = new Map()
+  protected readonly _result: Map<IndexedDataSource, {indices: Indices | undefined, value: T}> = new Map()
 
-  protected abstract _v_compute(source: IndexedDataSource): T
+  protected abstract _v_compute(source: IndexedDataSource, indices?: Indices): T
 
   override connect_signals(): void {
     super.connect_signals()
@@ -34,13 +35,15 @@ export abstract class Expression<T = Arrayable> extends Model {
     this.connect(this.transformchange, invalidate)
   }
 
-  v_compute(source: IndexedDataSource): T {
-    let result = this._result.get(source)
-    if (result === undefined || source.changed_for(this)) {
-      result = this._v_compute(source)
-      this._result.set(source, result)
+  v_compute(source: IndexedDataSource, indices?: Indices): T {
+    const entry = this._result.get(source)
+    const changed = source.changed_for(this)
+    if (entry === undefined || changed || !is_equal(entry.indices, indices)) {
+      const value = this._v_compute(source, indices)
+      this._result.set(source, {indices: indices?.clone(), value})
+      return value
     }
-    return result
+    return entry.value
   }
 }
 

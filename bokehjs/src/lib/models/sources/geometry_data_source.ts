@@ -13,7 +13,7 @@ import {construct} from "core/has_props"
 import type {HasProps, HasPropsClass, ModelAttrs} from "core/has_props"
 import type {Kind} from "core/kinds"
 import type {Arrayable, Attrs, Data, PlainObject} from "core/types"
-import {zip} from "core/util/array"
+import {zip, sorted} from "core/util/array"
 import {is_equal} from "core/util/eq"
 import {is_NDArray, to_nested_array, get_array_item} from "core/util/ndarray"
 import {dict, entries, keys} from "core/util/object"
@@ -65,7 +65,7 @@ function replace_vertices(vertices: unknown[], start: number, stop: number, repl
     }
     vertices.length += delta
   }
-  for (let i = 0; i < replacement.length; i++) {
+  for (let i = 0, n = replacement.length; i < n; i++) {
     vertices[start + i] = replacement[i]
   }
 }
@@ -147,6 +147,10 @@ export function is_geometry_records(value: unknown): value is GeometryRecords {
   }
   const {geometries, data} = value as {geometries?: unknown, data?: unknown}
   return isArray(geometries) && isDict(data)
+}
+
+export function is_geometry_literal(value: unknown): value is Exclude<GeometryInput, string> {
+  return isArray(value) || is_geometry_records(value) || (isPlainObject(value) && ("type" in value || "geometry" in value))
 }
 
 export function coordinate_paths(geometry: GeometryValue): Position[][] {
@@ -289,6 +293,15 @@ function copy_coordinates(value: unknown): unknown {
   return isArray(value) ? value.map(copy_coordinates) : value
 }
 
+function validate_geometry_attributes(data: Data, length: number): void {
+  if (dict(data).has("geometry")) {
+    throw new Error("geometry attribute field is reserved")
+  }
+  if (misaligned_attributes(data, length).length != 0) {
+    throw new Error("geometry attributes must have the same length as geometries")
+  }
+}
+
 function geometry_value(value: unknown): GeometryValue {
   if (value === null) {
     return null
@@ -321,12 +334,7 @@ export function geojson_to_geometry_records(
   }
   if (is_geometry_records(geojson)) {
     const {geometries, data} = geojson
-    if (dict(data).has("geometry")) {
-      throw new Error("geometry attribute field is reserved")
-    }
-    if (misaligned_attributes(data, geometries.length).length != 0) {
-      throw new Error("geometry attributes must have the same length as geometries")
-    }
+    validate_geometry_attributes(data, geometries.length)
     return {geometries: geometries.map(geometry_value), data: Object.fromEntries(entries(data))}
   }
   const geometries: GeometryValue[] = []
@@ -364,11 +372,9 @@ export function geojson_to_geometry_records(
   }
 
   const fields = new Set(rows.flatMap((row) => Object.keys(row)))
-  if (fields.has("geometry")) {
-    throw new Error("geometry attribute field is reserved")
-  }
   const data = Object.fromEntries(Array.from(fields, (field) =>
     [field, rows.map((row) => Object.hasOwn(row, field) ? row[field] ?? null : null)]))
+  validate_geometry_attributes(data, geometries.length)
   return {geometries, data}
 }
 
@@ -433,7 +439,7 @@ export class GeometryDataSource extends IndexedDataSource {
   }
 
   static {
-    this.define<GeometryDataSource.Props>(({List, Unknown, Dict, Arrayable, Nullable, Str}) => ({
+    this.define<GeometryDataSource.Props>(({Arrayable, Dict, List, Nullable, Str, Unknown}) => ({
       geometries: [ List(Unknown) as Kind<GeometryValue[]>, [] ],
       data:       [ Dict(Arrayable(Unknown)), {} ],
       crs:        [ Nullable(Str), null ],
@@ -554,7 +560,7 @@ export class GeometryDataSource extends IndexedDataSource {
     const incoming_fields = new Set(keys(incoming.data))
     const missing = [...existing_fields].filter((field) => !incoming_fields.has(field))
     if (missing.length != 0 && incoming.geometries.length != 0) {
-      throw new Error(`must stream updates to all existing attributes (missing: ${missing.sort().join(", ")})`)
+      throw new Error(`must stream updates to all existing attributes (missing: ${sorted(missing).join(", ")})`)
     }
 
     const geometries = rollover == 0 ? [] : stream_to_column(this.geometries, incoming.geometries, rollover)
@@ -590,7 +596,7 @@ export class GeometryDataSource extends IndexedDataSource {
     const valid_fields = new Set(["geometry", ...keys(this.data)])
     const extra = keys(patches).filter((field) => !valid_fields.has(field))
     if (extra.length != 0) {
-      throw new Error(`can only patch existing geometry fields (extra: ${extra.sort().join(", ")})`)
+      throw new Error(`can only patch existing geometry fields (extra: ${sorted(extra).join(", ")})`)
     }
 
     return Object.fromEntries(

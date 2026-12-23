@@ -22,7 +22,7 @@ export class LogTickFormatter extends TickFormatter {
   declare properties: LogTickFormatter.Props
 
   static {
-    this.define<LogTickFormatter.Props>(({Int, Ref, Nullable}) => ({
+    this.define<LogTickFormatter.Props>(({Int, Nullable, Ref}) => ({
       ticker: [ Nullable(Ref(LogTicker)), null ],
       min_exponent: [ Int, 0 ],
     }))

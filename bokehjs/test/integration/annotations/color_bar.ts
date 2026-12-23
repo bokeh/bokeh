@@ -351,9 +351,7 @@ describe("ColorBar annotation", () => {
     })()
     p.circle({x, y, radius: r, fill_color: {field: "values", transform: color_mapper}, source: {values: v}})
 
-    if (color_bar.title == null) {
-      color_bar.title = "Unspecified title"
-    }
+    color_bar.title ??= "Unspecified title"
 
     color_bar.border_line_color = "black"
 

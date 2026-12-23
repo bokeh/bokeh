@@ -7,7 +7,7 @@ import {ColumnarDataSource} from "./columnar_data_source"
 import {logger} from "core/logging"
 import type * as p from "core/properties"
 import type {Arrayable} from "core/types"
-import {is_undefined} from "core/util/types"
+import {isArray} from "core/util/types"
 import {range} from "core/util/array"
 import {dict} from "core/util/object"
 
@@ -34,7 +34,7 @@ export namespace GeoJSONDataSource {
 export interface GeoJSONDataSource extends GeoJSONDataSource.Attrs {}
 
 function orNaN(v: number | undefined): number {
-  return v != null ? v : NaN
+  return v ?? NaN
 }
 
 export class GeoJSONDataSource extends ColumnarDataSource {
@@ -45,7 +45,7 @@ export class GeoJSONDataSource extends ColumnarDataSource {
       geojson: [ Str ],
     }))
 
-    this.internal<GeoJSONDataSource.Props>(({Unknown, Dict, Arrayable}) => ({
+    this.internal<GeoJSONDataSource.Props>(({Arrayable, Dict, Unknown}) => ({
       data: [ Dict(Arrayable(Unknown)), {} ], // TODO computed property geojson
     }))
   }
@@ -99,7 +99,7 @@ export class GeoJSONDataSource extends ColumnarDataSource {
       }
       case "LineString": {
         const {coordinates} = geometry
-        for (let j = 0; j < coordinates.length; j++) {
+        for (let j = 0, n = coordinates.length; j < n; j++) {
           const [x, y, z] = coordinates[j]
           data.xs[i][j] = x
           data.ys[i][j] = y
@@ -113,7 +113,7 @@ export class GeoJSONDataSource extends ColumnarDataSource {
         }
 
         const exterior_ring = geometry.coordinates[0]
-        for (let j = 0; j < exterior_ring.length; j++) {
+        for (let j = 0, n = exterior_ring.length; j < n; j++) {
           const [x, y, z] = exterior_ring[j]
           data.xs[i][j] = x
           data.ys[i][j] = y
@@ -127,7 +127,7 @@ export class GeoJSONDataSource extends ColumnarDataSource {
       }
       case "MultiLineString": {
         const coordinates = geometry.coordinates.reduce(flatten)
-        for (let j = 0; j < coordinates.length; j++) {
+        for (let j = 0, n = coordinates.length; j < n; j++) {
           const [x, y, z] = coordinates[j]
           data.xs[i][j] = x
           data.ys[i][j] = y
@@ -145,7 +145,7 @@ export class GeoJSONDataSource extends ColumnarDataSource {
         }
 
         const coordinates = exterior_rings.reduce(flatten)
-        for (let j = 0; j < coordinates.length; j++) {
+        for (let j = 0, n = coordinates.length; j < n; j++) {
           const [x, y, z] = coordinates[j]
           data.xs[i][j] = x
           data.ys[i][j] = y
@@ -164,11 +164,11 @@ export class GeoJSONDataSource extends ColumnarDataSource {
     let items: (Feature<GeoItem> | GeoItem)[]
     switch (geojson.type) {
       case "GeometryCollection": {
-        if (is_undefined(geojson.geometries)) {
+        if (!isArray(geojson.geometries)) {
           throw new Error("No geometries found in GeometryCollection")
         }
 
-        if (geojson.geometries.length === 0) {
+        if (geojson.geometries.length == 0) {
           throw new Error("geojson.geometries must have one or more items")
         }
 
@@ -176,7 +176,7 @@ export class GeoJSONDataSource extends ColumnarDataSource {
         break
       }
       case "FeatureCollection": {
-        if (is_undefined(geojson.features)) {
+        if (!isArray(geojson.features)) {
           throw new Error("No features found in FeaturesCollection")
         }
 

@@ -211,7 +211,7 @@ export abstract class AbstractSliderView<T> extends OrientedControlView {
    */
   protected nearest_handle(values: number[], value: number): number {
     let nearest = 0
-    for (let i = 1; i < values.length; i++) {
+    for (let i = 1, n = values.length; i < n; i++) {
       const d = abs(values[i] - value)
       const d_nearest = abs(values[nearest] - value)
       if (d < d_nearest || (d == d_nearest && value > values[i])) {
@@ -323,7 +323,7 @@ export abstract class AbstractSliderView<T> extends OrientedControlView {
   protected step_offset(factor: number): number {
     const {span, step} = this.meta
     // sliders without step use a fraction of span
-    const computed_step = step == null ? this.values.default_step*span : step
+    const computed_step = step ?? this.values.default_step*span
     return factor*computed_step
   }
 
@@ -941,7 +941,7 @@ export abstract class AbstractSlider<T> extends OrientedControl {
   declare __view_type__: AbstractSliderView<T>
 
   static {
-    this.define<AbstractSlider.Props>(({Unknown, Bool, Int, Str, Nullable, Positive, Percent}) => ({
+    this.define<AbstractSlider.Props>(({Bool, Int, Nullable, Percent, Positive, Str, Unknown}) => ({
       title:                 [ Nullable(Str), "" ],
       show_value:            [ Bool, true ],
       value:                 [ Unknown ],

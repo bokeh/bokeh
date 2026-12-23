@@ -200,7 +200,7 @@ export class DocumentMountController {
 
   /** Attach one declared root and return an idempotent selective-detach callback. */
   attach(model: BokehRootReference, target: BokehTarget): () => void {
-    if (typeof model == "string") {
+    if (typeof model === "string") {
       throw new Error("named root slots require a BokehSession provider")
     }
     const current = this._targets.get(model)

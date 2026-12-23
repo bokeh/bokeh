@@ -18,10 +18,10 @@ from unittest import mock
 
 import pytest
 
-from bokeh.models import IndexedSubset, Marker
+from bokeh.models import GlyphRenderer, IndexedSubset, Marker
 from bokeh.plotting import figure
 from bokeh.plotting._docstring import generate_docstring
-from bokeh.plotting._renderer import RENDERER_ARGS, GlyphRenderer
+from bokeh.plotting._renderer import RENDERER_ARGS
 
 # Module under test
 import bokeh.plotting._decorators as bpd # isort:skip

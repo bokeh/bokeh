@@ -180,6 +180,10 @@ class ClientConnection:
         if reply.msgtype != "OK":
             raise RuntimeError(f"Unexpected reply {reply!r}")
 
+    def _loop_is_running(self) -> bool:
+        asyncio_loop = getattr(self._loop, "asyncio_loop", None)
+        return asyncio_loop is not None and asyncio_loop.is_running()
+
     def loop_until_closed(self) -> None:
         ''' Execute a blocking loop that runs and executes event callbacks
         until the connection is closed (e.g. by hitting Ctrl-C).

@@ -54,10 +54,10 @@ export abstract class CenterRotatable extends XYGlyph {
   static {
     this.mixins<CenterRotatable.Mixins>([LineVector, FillVector, HatchVector])
 
-    this.define<CenterRotatable.Props>(({}) => ({
+    this.define<CenterRotatable.Props>({
       angle:  [ p.AngleSpec, 0 ],
       width:  [ p.DistanceSpec, {field: "width"} ],
       height: [ p.DistanceSpec, {field: "height"} ],
-    }))
+    })
   }
 }

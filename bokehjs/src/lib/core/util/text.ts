@@ -40,8 +40,10 @@ function _font_metrics(font: string): FontMetrics {
   const metrics = ctx.measureText("ÅŚg|")
 
   // Support Firefox ESR, etc., see https://github.com/bokeh/bokeh/issues/13969.
-  const ascent = typeof metrics.fontBoundingBoxAscent !== "undefined" ? metrics.fontBoundingBoxAscent : metrics.actualBoundingBoxAscent
-  const descent = typeof metrics.fontBoundingBoxDescent !== "undefined" ? metrics.fontBoundingBoxDescent : metrics.actualBoundingBoxDescent
+  // `fontBoundingBox*` may be missing there, which DOM typings don't reflect.
+  const {fontBoundingBoxAscent, fontBoundingBoxDescent} = metrics as Partial<TextMetrics>
+  const ascent = fontBoundingBoxAscent ?? metrics.actualBoundingBoxAscent
+  const descent = fontBoundingBoxDescent ?? metrics.actualBoundingBoxDescent
 
   return {
     height: ascent + descent,
