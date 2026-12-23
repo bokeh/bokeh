@@ -1,14 +1,15 @@
 import {PickerBase, PickerBaseView} from "./picker_base"
 import type * as p from "core/properties"
-import {Str, List, Ref, Enum, Or} from "core/kinds"
-import type {Infer} from "core/kinds"
+import {Str, List, Ref} from "core/kinds"
 import {DateMarker, DateLike, DateLikeList} from "./date_marker"
 import type {VNode} from "core/vdom"
-import type {Constraints, Day, SelectionMode, Time, DateSpec, Weekday} from "core/util/calendar"
-import {from_date, selectable, next_selectable, markers_of, is_equal, to_time, time, to_day, today, clamp_day} from "core/util/calendar"
+import type {Day, SelectionMode, Time} from "core/util/calendar"
+import {from_date, markers_of, is_equal, compare, to_time, time, to_day, today, clamp_day} from "core/util/calendar"
+import type {DateConstraint} from "core/util/date_constraints"
+import {DateFilter} from "./date_filters"
+import type {RangeDates} from "./date_filters"
+import {to_specs, weekday_of, to_weekday, selectable_constraint, range_constraint, DayOfWeekLike} from "./date_specs"
 import {color2css} from "core/util/color"
-import {isString} from "core/util/types"
-import {DayOfWeek} from "core/enums"
 import {CalendarControl} from "ui/calendar"
 import * as pickers_css from "styles/widgets/pickers.css"
 import {format_date, parse_date} from "../../external/flatpickr"
@@ -20,29 +21,7 @@ export {DateLike, DateLikeList}
 /** How days are picked in pickers (multiple ranges aren't supported). */
 export type PickerMode = Exclude<SelectionMode, "ranges">
 
-export function to_specs(list: DateLikeList): DateSpec[]
-export function to_specs(list: DateLikeList | null): DateSpec[] | null
-export function to_specs(list: DateLikeList | null): DateSpec[] | null {
-  return list?.map((item) => item instanceof Array ? [item[0], item[1]] as [DateLike, DateLike] : item) ?? null
-}
-
-/** Calendar's weekday numbers, like in ISO 8601 (1 is Monday). */
-export const weekday_of: {[key in DayOfWeek]: Weekday} = {
-  monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6, sunday: 7,
-}
-
-/** ISO 8601 numbers of days of the week, from 1 (Monday) to 7 (Sunday). */
-export const WeekdayNumber = Enum(1, 2, 3, 4, 5, 6, 7)
-export type WeekdayNumber = Infer<typeof WeekdayNumber>
-
-/** A day of the week, given by its name or its ISO 8601 number. */
-export const DayOfWeekLike = Or(DayOfWeek, WeekdayNumber)
-export type DayOfWeekLike = Infer<typeof DayOfWeekLike>
-
-/** The ISO 8601 number of a day of the week. */
-export function to_weekday(day: DayOfWeekLike): Weekday {
-  return isString(day) ? weekday_of[day] : day
-}
+export {to_specs, weekday_of}
 
 /** The time of a newly picked date, if there is no time to keep (like flatpickr's default). */
 export const default_time = time(12, 0, 0)
@@ -116,13 +95,21 @@ export abstract class BaseDatePickerView extends PickerBaseView {
     return max_date != null ? to_day(max_date) : null
   })
 
-  readonly constraints = computed<Constraints>(() => {
-    const {min_date, max_date, disabled_dates, enabled_dates} = this.values
-    return {min_date, max_date, disabled_dates: to_specs(disabled_dates), enabled_dates: to_specs(enabled_dates)}
+  /** Days that can be selected. */
+  readonly constraint = computed(() => {
+    const {min_date, max_date, disabled_dates, enabled_dates, allowed_dates} = this.values
+    return selectable_constraint({min_date, max_date, disabled_dates, enabled_dates, allowed_dates})
   })
 
-  readonly is_selectable = computed(() => selectable(this.constraints.value))
-  readonly next_selectable = computed(() => next_selectable(this.constraints.value))
+  /** Which days a range can include (see range pickers). */
+  protected _range_dates(): RangeDates {
+    return "any"
+  }
+
+  /** Days that a range can include, or `null` if any. */
+  readonly range_constraint = computed<DateConstraint | null>(() => {
+    return range_constraint(this._range_dates(), this.constraint.value)
+  })
 
   /** Markers of days, e.g. holidays. */
   readonly markers = computed(() => {
@@ -149,13 +136,19 @@ export abstract class BaseDatePickerView extends PickerBaseView {
     const dates: Date[] = []
     for (const part of parts) {
       const date = parse_date(part, date_format)
-      if (date == null || !this.is_selectable.peek()(from_date(date))) {
+      if (date == null || !this.constraint.peek().allows(from_date(date))) {
         return false
       }
       dates.push(date)
     }
-    if (this.mode == "range" && dates.length != 2) {
-      return false
+    if (this.mode == "range") {
+      if (dates.length != 2) {
+        return false
+      }
+      const [from, to] = dates.map(from_date).sort(compare)
+      if (!(this.range_constraint.peek()?.includes(from, to) ?? true)) {
+        return false
+      }
     }
     this._pending.value = null
     this._set_value(this.mode == "single" ? dates.slice(0, 1) : dates.sort((a, b) => a.getTime() - b.getTime()))
@@ -238,8 +231,8 @@ export abstract class BaseDatePickerView extends PickerBaseView {
         selection={this.selection.value}
         on_select={(selection) => this._on_select(selection)}
         on_cancel={() => this._on_cancel()}
-        is_selectable={this.is_selectable.value}
-        next_selectable={this.next_selectable.value}
+        constraint={this.constraint.value}
+        range_constraint={this.range_constraint.value}
         min_day={this.min_day.value}
         max_day={this.max_day.value}
         initial_date={this.initial_date.value}
@@ -290,6 +283,7 @@ export namespace BaseDatePicker {
     max_date:       p.Property<DateLike | null>
     disabled_dates: p.Property<DateLikeList | null>
     enabled_dates:  p.Property<DateLikeList | null>
+    allowed_dates:  p.Property<DateFilter | null>
     markers:        p.Property<DateMarker[]>
     first_day_of_week: p.Property<DayOfWeekLike>
     week_numbers:   p.Property<boolean>
@@ -309,6 +303,7 @@ export abstract class BaseDatePicker extends PickerBase {
       max_date:       [ Nullable(DateLike), null ],
       disabled_dates: [ Nullable(DateLikeList), null ],
       enabled_dates:  [ Nullable(DateLikeList), null ],
+      allowed_dates:  [ Nullable(Ref(DateFilter)), null ],
       markers:        [ List(Ref(DateMarker)), [] ],
       first_day_of_week: [ DayOfWeekLike, "monday" ],
       week_numbers:   [ Bool, false ],

@@ -85,6 +85,44 @@ def test_datetime_picker_json_patch(picker_type, initial, selected, expected_old
     assert picker.value == expected_new
     assert changes == [(expected_old, expected_new)]
 
+def test_date_filters_positional_args() -> None:
+    assert mwp.Dates(["2024-03-01", ("2024-03-05", "2024-03-07")]).dates == ["2024-03-01", ("2024-03-05", "2024-03-07")]
+    assert mwp.DaysOfWeek(["saturday", "sunday"]).days == ["saturday", "sunday"]
+    assert mwp.DaysOfWeek([6, "sunday"]).days == [6, "sunday"]
+    assert mwp.Months([6, 7, 8]).months == [6, 7, 8]
+    assert mwp.Months(["june", 7, "august"]).months == ["june", 7, "august"]
+
+def test_date_filters_days_of_week_range() -> None:
+    with pytest.raises(ValueError):
+        mwp.DaysOfWeek([0])
+    with pytest.raises(ValueError):
+        mwp.DaysOfWeek([8])
+    with pytest.raises(ValueError):
+        mwp.DaysOfWeek(["sat"])
+
+def test_date_filters_months_range() -> None:
+    with pytest.raises(ValueError):
+        mwp.Months([0])
+    with pytest.raises(ValueError):
+        mwp.Months([13])
+    with pytest.raises(ValueError):
+        mwp.Months(["jun"])
+
+def test_date_filters_operators() -> None:
+    weekends = mwp.DaysOfWeek(["saturday", "sunday"])
+    holidays = mwp.Dates(["2024-12-25"])
+
+    inverted = ~weekends
+    assert isinstance(inverted, mwp.DateInversion) and inverted.operand is weekends
+
+    for combined, cls in [
+        (weekends & holidays, mwp.DateIntersection),
+        (weekends | holidays, mwp.DateUnion),
+        (weekends - holidays, mwp.DateDifference),
+    ]:
+        assert isinstance(combined, cls)
+        assert combined.operands == [weekends, holidays]
+
 @pytest.mark.parametrize("model_type", [mwp.DatePicker, mwp.DatetimeRangePicker, mwp.Calendar])
 def test_first_day_of_week(model_type) -> None:
     assert model_type().first_day_of_week == "monday"
@@ -93,3 +131,12 @@ def test_first_day_of_week(model_type) -> None:
     for value in [0, 8, "sun"]:
         with pytest.raises(ValueError):
             model_type(first_day_of_week=value)
+
+@pytest.mark.parametrize("model_type", [mwp.DateRangePicker, mwp.DatetimeRangePicker, mwp.Calendar])
+def test_range_dates(model_type) -> None:
+    assert model_type().range_dates == "allowed"
+    assert model_type(range_dates="any").range_dates == "any"
+    blackout = mwp.Dates([("2024-03-15", "2024-03-17")])
+    assert model_type(range_dates=~blackout).range_dates.operand is blackout
+    with pytest.raises(ValueError):
+        model_type(range_dates="none")

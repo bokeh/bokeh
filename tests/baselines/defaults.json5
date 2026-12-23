@@ -8412,17 +8412,42 @@
     time: false,
     min_date: null,
     max_date: null,
+    range_dates: "allowed",
   },
   CalendarCommon: {
     disabled_dates: null,
     enabled_dates: null,
+    allowed_dates: null,
     markers: [],
     first_day_of_week: "monday",
     week_numbers: false,
   },
+  CompositeDateFilter: {
+    __extends__: "DateFilter",
+    operands: {
+      type: "symbol",
+      name: "unset",
+    },
+  },
   DateCommon: {
     __extends__: "CalendarCommon",
     date_format: "Y-m-d",
+  },
+  DateDifference: {
+    __extends__: "CompositeDateFilter",
+  },
+  DateFilter: {
+    __extends__: "Model",
+  },
+  DateIntersection: {
+    __extends__: "CompositeDateFilter",
+  },
+  DateInversion: {
+    __extends__: "DateFilter",
+    operand: {
+      type: "symbol",
+      name: "unset",
+    },
   },
   DateMarker: {
     __extends__: "Model",
@@ -8438,6 +8463,14 @@
   DateRangePicker: {
     __extends__: "BaseDatePicker",
     value: null,
+    range_dates: "allowed",
+  },
+  DateUnion: {
+    __extends__: "CompositeDateFilter",
+  },
+  Dates: {
+    __extends__: "DateFilter",
+    dates: [],
   },
   DatetimePicker: {
     __extends__: "BaseDatetimePicker",
@@ -8446,6 +8479,15 @@
   DatetimeRangePicker: {
     __extends__: "BaseDatetimePicker",
     value: null,
+    range_dates: "allowed",
+  },
+  DaysOfWeek: {
+    __extends__: "DateFilter",
+    days: [],
+  },
+  Months: {
+    __extends__: "DateFilter",
+    months: [],
   },
   MultipleDatePicker: {
     __extends__: "BaseDatePicker",

@@ -3,6 +3,8 @@ import {
   month_grid, weekdays, weekday, iso_week, to_date, today, add_months, is_equal, is_selected, clamp_day, days_in_month,
   compare, select, select_range, range_of, ranges_of, pending_of, navigate, to_iso, to_day,
 } from "core/util/calendar"
+import type {DateConstraint} from "core/util/date_constraints"
+import {any_day} from "core/util/date_constraints"
 import {clamp} from "core/util/math"
 import {cls} from "core/vdom"
 import type {VNode, TargetedEvent} from "core/vdom"
@@ -33,21 +35,23 @@ export type CalendarControlProps = {
    * Escape doesn't cancel started ranges.
    */
   on_cancel?: () => void
-  /** Whether a day can be selected, e.g. given `min_date` and `max_date`. */
-  is_selectable?: (date: Day) => boolean
   /**
-   * The first and the last day that can be selected, if limited, which limit
-   * navigation to their months (unlike `is_selectable`, which tells whether
-   * days can be selected).
+   * Days that can be selected, by default any. Months without such days can't be
+   * picked in the header and are skipped when moving by months.
+   */
+  constraint?: DateConstraint
+  /**
+   * In range modes, days that a range can include, by default any. After a range
+   * is started, days that it can't reach (because of a day in between that it
+   * can't include) can't be selected.
+   */
+  range_constraint?: DateConstraint | null
+  /**
+   * The first and the last day that can be shown, if limited, which limit
+   * navigation to their months. They don't affect which days can be selected.
    */
   min_day?: Day | null
   max_day?: Day | null
-  /**
-   * The closest selectable day on or after (1) or on or before (-1) a day, if
-   * any, consistent with `is_selectable`. If given, months without selectable
-   * days can't be picked in the header and are skipped when moving by months.
-   */
-  next_selectable?: (date: Day, direction: 1 | -1) => Day | null
   /** The first day of the week (see `Weekday`), by default Sunday. */
   first_weekday?: Weekday
   /** Locale of month and weekday names. Defaults to `"en-US"`. */
@@ -155,10 +159,51 @@ export class CalendarControl extends Component<CalendarControlProps, CalendarCon
     return this.props.disabled ?? false
   }
 
-  protected _is_selectable(date: Day): boolean {
-    const {is_selectable} = this.props
-    return is_selectable == null || is_selectable(date)
+  protected get _constraint(): DateConstraint {
+    return this.props.constraint ?? any_day
   }
+
+  /**
+   * Whether a day can be selected, i.e. it's allowed and, if a range is being
+   * picked (by clicking or dragging), the range can reach it.
+   */
+  protected _is_selectable(date: Day): boolean {
+    if (!this._constraint.allows(date)) {
+      return false
+    }
+    const reach = this._reach()
+    return reach == null || (compare(reach[0], date) <= 0 && compare(date, reach[1]) <= 0)
+  }
+
+  /** The start of a range being picked by clicking or dragging, if any. */
+  protected _range_start(): Day | null {
+    if (!this.is_range_mode) {
+      return null
+    }
+    return this._drag_from ?? pending_of(this.props.selection)
+  }
+
+  /**
+   * The farthest days, in both directions, that a range being picked can reach,
+   * or `null` if it's not limited (or no range is being picked).
+   */
+  protected _reach(): DayRange | null {
+    const {range_constraint = null} = this.props
+    const start = range_constraint != null ? this._range_start() : null
+    if (range_constraint == null || start == null) {
+      return null
+    }
+    // it's needed for every shown day, so it's computed once per start
+    const cached = this._reach_cache
+    if (cached != null && cached.constraint === range_constraint && is_equal(cached.start, start)) {
+      return cached.reach
+    }
+    const reach: DayRange = [range_constraint.extent(start, -1) ?? start, range_constraint.extent(start, 1) ?? start]
+    this._reach_cache = {constraint: range_constraint, start, reach}
+    return reach
+  }
+
+  protected _reach_cache: {constraint: DateConstraint, start: Day, reach: DayRange} | null = null
 
   protected _set_focused(update: (date: Day) => Day): void {
     // functional update, so that quick successive changes aren't lost
@@ -196,11 +241,7 @@ export class CalendarControl extends Component<CalendarControlProps, CalendarCon
     if (index < first || index > last) {
       return false
     }
-    const {next_selectable} = this.props
-    if (next_selectable == null) {
-      return true
-    }
-    const date = next_selectable({year: floor(index/12), month: index%12 + 1, day: 1}, 1)
+    const date = this._constraint.next({year: floor(index/12), month: index%12 + 1, day: 1}, 1)
     return date != null && month_index(date.year, date.month) == index
   }
 
@@ -211,13 +252,9 @@ export class CalendarControl extends Component<CalendarControlProps, CalendarCon
     if (direction == 1 ? index > last : index < first) {
       return null
     }
-    const {next_selectable} = this.props
-    if (next_selectable == null) {
-      return clamp(index, first, last)
-    }
     const adjacent = {year: floor(index/12), month: index%12 + 1}
     const day = direction == 1 ? 1 : days_in_month(adjacent.year, adjacent.month)
-    const date = next_selectable({...adjacent, day}, direction)
+    const date = this._constraint.next({...adjacent, day}, direction)
     return date != null ? month_index(date.year, date.month) : null
   }
 
@@ -262,10 +299,28 @@ export class CalendarControl extends Component<CalendarControlProps, CalendarCon
     return el?.dataset.date != null ? to_day(el.dataset.date) : null
   }
 
-  /** The selectable day under the pointer, if any. */
-  protected _day_at(event: PointerEvent): Day | null {
-    const date = this._date_at(event)
-    return date != null && !this.is_disabled && this._is_selectable(date) ? date : null
+  /**
+   * The day a range being picked would end at, when the pointer is over the given
+   * day. Beyond the range's reach, it's the farthest selectable day it can reach
+   * toward the pointer, so that dragging and previewing stop there.
+   */
+  protected _range_end_at(date: Day | null): Day | null {
+    if (date == null || this.is_disabled || this._is_selectable(date)) {
+      return date
+    }
+    const start = this._range_start()
+    const reach = this._reach()
+    if (start == null || reach == null) {
+      return null
+    }
+    const direction = compare(date, start) < 0 ? -1 : 1
+    const [from, to] = reach
+    if (direction == 1 ? compare(date, to) <= 0 : compare(from, date) <= 0) {
+      return null // within reach, but can't be selected
+    }
+    // the start is selectable, so searching back toward it finds a day
+    const end = this._constraint.next(direction == 1 ? to : from, direction == 1 ? -1 : 1)
+    return end != null && this._is_selectable(end) ? end : start
   }
 
   /** Whether ranges are picked, which can be also dragged. */
@@ -278,8 +333,9 @@ export class CalendarControl extends Component<CalendarControlProps, CalendarCon
 
   protected _start_drag(event: PointerEvent): void {
     if (this.is_range_mode) {
-      const date = this._day_at(event)
-      if (date != null) {
+      // a dragged range starts anew, i.e. isn't limited by a range started by clicking
+      const date = this._date_at(event)
+      if (date != null && !this.is_disabled && this._constraint.allows(date)) {
         this._drag_from = date
         this.setState({drag_to: date})
       }
@@ -288,7 +344,7 @@ export class CalendarControl extends Component<CalendarControlProps, CalendarCon
 
   protected _update_drag(event: PointerEvent): void {
     if (this._drag_from != null) {
-      const date = this._day_at(event)
+      const date = this._range_end_at(this._date_at(event))
       const {drag_to} = this.state
       if (date != null && (drag_to == null || !is_equal(date, drag_to))) {
         this.setState({drag_to: date})
@@ -301,9 +357,11 @@ export class CalendarControl extends Component<CalendarControlProps, CalendarCon
     if (from == null) {
       return
     }
+    // releasing over a day that can't be selected ends the range where it was dragged to
+    const date = event != null ? this._date_at(event) : null
+    const to = date != null ? this._range_end_at(date) ?? this.state.drag_to : null
     this._drag_from = null
     this.setState({drag_to: null})
-    const to = event != null ? this._day_at(event) : null
     if (to == null) {
       return
     } else if (is_equal(from, to)) {
@@ -328,7 +386,7 @@ export class CalendarControl extends Component<CalendarControlProps, CalendarCon
     if (!this.is_range_mode || event.pointerType == "touch" || this._drag_from != null) {
       return
     }
-    const date = this._day_at(event)
+    const date = this._range_end_at(this._date_at(event))
     const {preview_to} = this.state
     if (date == null ? preview_to != null : preview_to == null || !is_equal(date, preview_to)) {
       this.setState({preview_to: date})
@@ -522,7 +580,7 @@ export class CalendarControl extends Component<CalendarControlProps, CalendarCon
     const day_name = new Intl.DateTimeFormat(locale, {dateStyle: "full"})
     const current = today()
 
-    // 2023-01-01 is a sunday, so that `weekday` can be used as an offset
+    // 2023-01-01 is a Sunday, so that `weekday` (1 is Monday) can be used as an offset
     const weekday_names = weekdays(first_weekday).map((weekday) => weekday_name.format(to_date({year: 2023, month: 1, day: 1 + weekday})))
 
     const shown = this._shown()

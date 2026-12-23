@@ -1,6 +1,8 @@
 import {Widget, WidgetView} from "./widget"
 import {DateMarker, DateLike, DateLikeList} from "./date_marker"
-import {to_specs, to_weekday, default_time, DayOfWeekLike} from "./base_date_picker"
+import {default_time} from "./base_date_picker"
+import {to_specs, to_weekday, selectable_constraint, range_constraint, DayOfWeekLike} from "./date_specs"
+import {DateFilter, RangeDates} from "./date_filters"
 import type {StyleSheetLike} from "core/dom"
 import type * as p from "core/properties"
 import type {VNode} from "core/vdom"
@@ -9,11 +11,12 @@ import {Enum, Int, List, Ref, Tuple} from "core/kinds"
 import type {Infer} from "core/kinds"
 import {Clock} from "core/enums"
 import {DayClick} from "core/bokeh_events"
-import type {Constraints, Day, DayRange, Time} from "core/util/calendar"
+import type {Day, DayRange, Time} from "core/util/calendar"
 import {
-  to_day, to_time, to_iso, to_iso_time, is_equal, clamp_day, today, selectable, next_selectable, markers_of,
+  to_day, to_time, to_iso, to_iso_time, is_equal, clamp_day, today, markers_of,
   ranges_of, pending_of, time_to_seconds,
 } from "core/util/calendar"
+import type {DateConstraint} from "core/util/date_constraints"
 import {color2css} from "core/util/color"
 import {CalendarControl} from "ui/calendar"
 import {TimeControl} from "ui/time"
@@ -129,13 +132,16 @@ export class CalendarView extends WidgetView {
     return max_date != null ? to_day(max_date) : null
   })
 
-  readonly constraints = computed<Constraints>(() => {
-    const {min_date, max_date, disabled_dates, enabled_dates} = this.values
-    return {min_date, max_date, disabled_dates: to_specs(disabled_dates), enabled_dates: to_specs(enabled_dates)}
+  /** Days that can be selected. */
+  readonly constraint = computed(() => {
+    const {min_date, max_date, disabled_dates, enabled_dates, allowed_dates} = this.values
+    return selectable_constraint({min_date, max_date, disabled_dates, enabled_dates, allowed_dates})
   })
 
-  readonly is_selectable = computed(() => selectable(this.constraints.value))
-  readonly next_selectable = computed(() => next_selectable(this.constraints.value))
+  /** Days that a range can include, or `null` if any. */
+  readonly range_constraint = computed<DateConstraint | null>(() => {
+    return range_constraint(this.values.range_dates, this.constraint.value)
+  })
 
   readonly markers = computed(() => {
     // reading markers' attributes tracks them, so that changes to them are shown
@@ -298,8 +304,8 @@ export class CalendarView extends WidgetView {
             selection={this.calendar_selection.value}
             on_select={(selection) => this._on_select(selection)}
             on_cancel={() => this._on_cancel()}
-            is_selectable={this.is_selectable.value}
-            next_selectable={this.next_selectable.value}
+            constraint={this.constraint.value}
+            range_constraint={this.range_constraint.value}
             min_day={this.min_day.value}
             max_day={this.max_day.value}
             initial_date={this.initial_date.value}
@@ -330,6 +336,8 @@ export namespace Calendar {
     max_date:          p.Property<DateLike | null>
     disabled_dates:    p.Property<DateLikeList | null>
     enabled_dates:     p.Property<DateLikeList | null>
+    allowed_dates:     p.Property<DateFilter | null>
+    range_dates:       p.Property<RangeDates>
     markers:           p.Property<DateMarker[]>
     first_day_of_week: p.Property<DayOfWeekLike>
     week_numbers:      p.Property<boolean>
@@ -363,6 +371,8 @@ export class Calendar extends Widget {
       max_date:          [ Nullable(DateLike), null ],
       disabled_dates:    [ Nullable(DateLikeList), null ],
       enabled_dates:     [ Nullable(DateLikeList), null ],
+      allowed_dates:     [ Nullable(Ref(DateFilter)), null ],
+      range_dates:       [ RangeDates, "allowed" ],
       markers:           [ List(Ref(DateMarker)), [] ],
       first_day_of_week: [ DayOfWeekLike, "monday" ],
       week_numbers:      [ Bool, false ],

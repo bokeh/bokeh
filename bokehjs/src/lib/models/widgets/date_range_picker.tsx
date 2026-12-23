@@ -1,12 +1,18 @@
 import {BaseDatePicker, BaseDatePickerView, DateLike} from "./base_date_picker"
 import type {PickerMode} from "./base_date_picker"
 import type * as p from "core/properties"
+import {RangeDates} from "./date_filters"
 
 export class DateRangePickerView extends BaseDatePickerView {
   declare readonly model: DateRangePicker
+  declare readonly values: DateRangePicker.Attrs
 
   get mode(): PickerMode {
     return "range"
+  }
+
+  protected override _range_dates(): RangeDates {
+    return this.values.range_dates
   }
 
   protected override get _separator(): string {
@@ -27,7 +33,9 @@ export class DateRangePickerView extends BaseDatePickerView {
 export namespace DateRangePicker {
   export type Attrs = p.AttrsOf<Props>
 
-  export type Props = BaseDatePicker.Props
+  export type Props = BaseDatePicker.Props & {
+    range_dates: p.Property<RangeDates>
+  }
 }
 
 export interface DateRangePicker extends DateRangePicker.Attrs {}
@@ -43,6 +51,7 @@ export class DateRangePicker extends BaseDatePicker {
 
     this.define<DateRangePicker.Props>(({Nullable, Tuple}) => ({
       value: [ Nullable(Tuple(DateLike, DateLike)), null ],
+      range_dates: [ RangeDates, "allowed" ],
     }))
   }
 }

@@ -138,6 +138,7 @@ __all__ = (
     'Location',
     'MapType',
     'MarkerType',
+    'Month',
     'Movable',
     'NamedColor',
     'NumeralLanguage',
@@ -546,6 +547,13 @@ type MarkerTypeType = Literal[
 ]
 #: Specify one of the built-in marker types.
 MarkerType = _string_enumeration(MarkerTypeType)
+
+type MonthType = Literal[
+    "january", "february", "march", "april",
+    "may", "june", "july", "august", "september", "october", "november", "december",
+]
+#: Specify a month.
+Month = _string_enumeration(MonthType)
 
 type MovableType = Literal["none", "x", "y", "both"]
 #: Indicates in which dimensions an object (a renderer or an UI element) can be moved.
