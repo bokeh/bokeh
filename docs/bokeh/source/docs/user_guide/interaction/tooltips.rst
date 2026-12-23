@@ -12,7 +12,7 @@ part of your visualization.
     :ref:`ug_interaction_tools_hover_tool`. Use the hover tool in case you want to
     display tooltips on hover over certain areas of a plot. This tool uses
     Bokeh's generic tooltip object behind the scenes, but contains many
-    additional, topics features. For more information about configuring a
+    additional features. For more information about configuring a
     tooltip on a plot with the HoverTool, see the
     :ref:`ug_interaction_tools_basic_tooltips` section for more information.
 
@@ -31,7 +31,7 @@ Tooltip contents
 
 The content of a ``Tooltip`` is defined with its ``content`` property.
 
-This content either can be either a plaintext string or an HTML object:
+This content can be either a plain-text string or an HTML object:
 
 .. bokeh-plot:: __REPO__/examples/interaction/tooltips/tooltip_content.py
     :source-position: above
@@ -131,7 +131,7 @@ Adding tooltips to arbitrary UI elements
 
 In addition to adding tooltips to :ref:`elements that explicitly support it
 <ug_interaction_tooltips_supported>`, you can also add tooltips to
-arbitrary UI element.
+arbitrary UI elements.
 
 Use the ``target`` property of a ``Tooltip`` object to link this tooltip to an
 UI element. You have two options to identify an UI element to the ``target``

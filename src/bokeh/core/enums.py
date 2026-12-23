@@ -761,7 +761,7 @@ type ToolIconType = Literal[
     "zoom_in",
     "zoom_out",
 ]
-#: Well known tool icon names.
+#: Well-known tool icon names.
 ToolIcon = _string_enumeration(ToolIconType)
 
 type ToolNameType = Literal[

@@ -42,7 +42,7 @@ the :func:`~bokeh.transform.jitter` function to give each point a random
 offset.
 
 The example below shows a scatter plot of every commit time for a GitHub user
-between 2012 and 2016. It uses days of the week as categories to groups the commits.
+between 2012 and 2016. It uses days of the week as categories to group the commits.
 By default, this plot would show thousands of points overlapping in a narrow line for
 each day. The ``jitter`` function lets you differentiate the points to produce a useful
 plot:

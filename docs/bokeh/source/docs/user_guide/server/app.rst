@@ -68,7 +68,7 @@ Consider the following complete example.
 
         i = i + 1
 
-    # add a button widget and configure with the call back
+    # add a button widget and configure with the callback
     button = Button(label="Press Me")
     button.on_event('button_click', callback)
 
