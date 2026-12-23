@@ -37,6 +37,7 @@ from bokeh.protocol import (
     reconstruct_doc,
     replace_document,
 )
+from bokeh.protocol.exceptions import ProtocolError, SessionReconstructionError
 from bokeh.server.connection import ServerConnection
 from bokeh.server.executor import _ServerExecutor
 
@@ -406,6 +407,44 @@ async def test_reconstruction_decline_activates_fresh_document_after_confirmatio
     assert session.reconstruction_confirmation_pending
     assert await connection.handle(reconstruct_complete()) is None
     assert session.connection_count == 1
+
+async def test_incompatible_reconstruction_falls_back_to_fresh_document() -> None:
+    server = reconstruction_document(1)
+    session = bss.ServerSession("some-id", server, reconstruction_pending=True)
+    socket = RecordingSocket()
+    connection = ServerConnection(socket, session, subscribe_session=False)
+    assert session.claim_reconstruction(connection)
+
+    reply = await connection.handle(reconstruct_doc(Document()))
+
+    assert reply is not None and reply.msgtype == "ERROR"
+    assert reply.content["reconstruction_code"] == "incompatible_graph"
+    assert reply.content["reconstruction_fallback"] is True
+    assert session.reconstruction_confirmation_pending
+    assert cast(SomeModelInTestServerSession, server.roots[0]).value == 1
+    await connection.handle(pull_doc_req())
+    assert await connection.handle(reconstruct_complete()) is None
+    assert session.connection_count == 1
+
+async def test_reconstruction_messages_reject_wrong_phase() -> None:
+    server = reconstruction_document(1)
+    session = bss.ServerSession("some-id", server, reconstruction_pending=True)
+    connection = ServerConnection(RecordingSocket(), session, subscribe_session=False)
+    assert session.claim_reconstruction(connection)
+
+    with pytest.raises(ProtocolError, match="requires RECONSTRUCT-DOC or RECONSTRUCT-DECLINE"):
+        await connection.handle(reconstruct_complete())
+    assert (await connection.handle(reconstruct_decline())) is not None
+    assert await connection.handle(reconstruct_complete()) is None
+
+    for request in (reconstruct_doc(reconstruction_document(10)), reconstruct_decline(), reconstruct_complete()):
+        reply = await connection.handle(request)
+        assert reply is not None and reply.content["reconstruction_code"] == "not_pending"
+    with pytest.raises(SessionReconstructionError, match="not waiting for reconstruction confirmation"):
+        await session.finalize_reconstruction(connection)
+    session.request_expiration()
+    with pytest.raises(ProtocolError, match="being discarded"):
+        await connection.handle(reconstruct_doc(reconstruction_document(10)))
 
 async def test_reconstruction_completion_cancels_timeout_before_reply_write() -> None:
     session = bss.ServerSession(
