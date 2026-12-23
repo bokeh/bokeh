@@ -1,4 +1,4 @@
-import type {Arrayable, Data, Dict} from "core/types"
+import type {Arrayable, Data, Dict, TypedArray} from "core/types"
 import {isTypedArray, isArray, isNumber} from "core/util/types"
 import type {NDArray} from "core/util/ndarray"
 import {dict} from "core/util/object"
@@ -30,9 +30,10 @@ export function stream_to_column(col: Arrayable, new_col: Arrayable, rollover?: 
     // resize col if it is shorter than the rollover length
     const result = (() => {
       if (col.length < rollover) {
+        const col_ = isTypedArray(col) ? promote_column(col, new_col) : col
         const ctor = (() => {
-          if (isTypedArray(col)) {
-            return col.constructor
+          if (isTypedArray(col_)) {
+            return col_.constructor
           } else if (isTypedArray(new_col)) {
             return new_col.constructor
           } else {
@@ -41,10 +42,10 @@ export function stream_to_column(col: Arrayable, new_col: Arrayable, rollover?: 
         })()
 
         const result = new ctor(rollover)
-        result.set(col, 0)
+        result.set(col_, 0)
         return result
       } else {
-        return col
+        return isTypedArray(col) ? promote_column(col, new_col) : col
       }
     })()
 
@@ -63,7 +64,7 @@ export function stream_to_column(col: Arrayable, new_col: Arrayable, rollover?: 
   } else {
     const col_ = (() => {
       if (isTypedArray(col)) {
-        return col
+        return promote_column(col, new_col)
       } else if (isTypedArray(new_col)) {
         return new new_col.constructor(col)
       } else {
@@ -153,6 +154,49 @@ export function patch_to_column<T>(col: NDArray | NDArray[], patch: Patch<T>[]):
   }
 
   return patched
+}
+
+function integer_range(col: TypedArray): [number, number] | null {
+  if (col instanceof Int8Array) {
+    return [-128, 127]
+  } else if (col instanceof Uint8Array) {
+    return [0, 255]
+  } else if (col instanceof Int16Array) {
+    return [-32768, 32767]
+  } else if (col instanceof Uint16Array) {
+    return [0, 65535]
+  } else if (col instanceof Int32Array) {
+    return [-2147483648, 2147483647]
+  } else if (col instanceof Uint32Array) {
+    return [0, 4294967295]
+  } else {
+    return null
+  }
+}
+
+// Streamed values that an integer column cannot hold promote it to float64,
+// which is what the Python side does when it streams into an integer array.
+// Without this the browser kept the integer typed array and silently truncated
+// the new values, so the two sides drifted apart.
+function promote_column(col: TypedArray, new_col: Arrayable): TypedArray {
+  const range = integer_range(col)
+  if (range == null) {
+    // float columns, and Uint8ClampedArray which clamps by contract
+    return col
+  }
+  if (isTypedArray(new_col) && new_col.constructor === col.constructor) {
+    return col
+  }
+  const [min, max] = range
+  for (let i = 0, endi = new_col.length; i < endi; i++) {
+    const value = new_col[i]
+    if (!(Number.isInteger(value) && value >= min && value <= max)) {
+      const promoted = new Float64Array(col.length)
+      promoted.set(col)
+      return promoted
+    }
+  }
+  return col
 }
 
 export function stream_to_columns(old_data: Data, new_data: Data, rollover?: number): void {
