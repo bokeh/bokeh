@@ -680,17 +680,26 @@ and larger polygons can share a mesh. Cells may overlap. Hovering over an
 overlap can return a separate result for each cell under the pointer.
 
 For coordinate arrays, ``x_field``, ``y_field``, and ``z_field`` name the
-generated columns and must be distinct. For mappings, dataframes, and
-|ColumnDataSource| inputs, the constructor checks that the named x and y
-columns exist. The z column is optional. Use ``connectivity_field`` to name
-the cell column containing vertex references.
+generated columns and must be distinct. For mappings, dataframes, and sources
+with columns, the constructor checks that the named x and y columns exist.
+The z column is optional. Use ``connectivity_field`` to name the cell column
+containing vertex references.
+
+For positional references, you can pass a |ColumnDataSource| with no columns
+and populate it before document validation. A web source such as
+:class:`~bokeh.models.AjaxDataSource` can load its columns in the browser.
+If you set ``vertex_id_field``, declare the ID and coordinate columns up front,
+for example with ``data=dict(id=[], x=[], y=[])``. Use
+``invalid_references="omit"`` to leave cells empty until their vertices arrive.
+Once a web source has columns, both policies report missing required fields
+when the mesh reads them.
 
 To :ref:`draw the mesh <ug_basic_areas_meshes>`, use ``p.geometry(source=mesh)``.
 BokehJS builds the virtual ``geometry`` field from the shared coordinates
 and connectivity. The mesh also reserves ``xs``, ``ys``, and ``zs`` for virtual
 fields. The ``zs`` field is available when the vertices have a z column.
-If a cell field uses a reserved name, document validation reports a
-``SHADOWED_MESH_FIELDS`` warning. Rename the field to use it directly on
+If a stored cell column or record key uses a reserved name, document validation
+reports a ``SHADOWED_MESH_FIELDS`` warning. Rename the field to use it directly on
 the mesh, or read the original values through ``mesh.cells``. Selections
 refer to cell rows and share the ``cells`` source's selection by default.
 

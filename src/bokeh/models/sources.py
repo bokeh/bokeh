@@ -1997,6 +1997,8 @@ def _validate_mesh_references(vertices: IndexedDataSource, cells: IndexedDataSou
 
 def _mesh_coordinate_error(vertices: IndexedDataSource, x_field: str, y_field: str) -> str | None:
     if isinstance(vertices, ColumnDataSource):
+        if isinstance(vertices, WebDataSource) and not vertices.data:
+            return None  # The browser will load the columns.
         for field in (x_field, y_field):
             if field not in vertices.data:
                 return f"unknown mesh coordinate field {field!r}"
@@ -2014,8 +2016,12 @@ class MeshDataSource(IndexedDataSource):
 
     ``vertices`` and ``cells`` accept eager dataframes supported by Narwhals,
     with ``x_field``, ``y_field``, and ``connectivity_field`` identifying the
-    relevant columns. For column-backed vertices the x and y fields must
-    exist at construction. The z field is optional. Other columns remain
+    relevant columns. The constructor checks the x and y fields on mappings,
+    dataframes and sources with columns. For positional references, you can
+    populate a columnless :class:`ColumnDataSource` before document validation
+    or let a :class:`WebDataSource` load its columns in the browser. With
+    ``vertex_id_field``, declare the ID, x and y columns at construction.
+    The z field is optional. Other columns remain
     available as vertex or cell attributes. In addition to connectivity
     arrays and column mappings, ``cells`` accepts row mappings or
     ``(connectivity, attributes)`` pairs.
@@ -2045,8 +2051,8 @@ class MeshDataSource(IndexedDataSource):
     as well as virtual ``xs``, ``ys``, and (when present) ``zs`` fields. These
     are gathered through cell connectivity, which keeps shared coordinates
     compact in serialized documents while allowing glyphs to consume the mesh.
-    Document validation warns if any of these names hide cell fields. The
-    original values remain accessible through ``mesh.cells``.
+    Document validation warns when these names hide stored cell columns or
+    record keys. The original values remain accessible through ``mesh.cells``.
 
     In JavaScript callbacks, use ``mesh.vertex_indices()`` to resolve cell
     connectivity to vertex rows, ``mesh.edges()`` to iterate over unique edges,
@@ -2066,8 +2072,10 @@ class MeshDataSource(IndexedDataSource):
         raw_cells = kwargs.pop("cells", None)
         fields = (kwargs.get("x_field", "x"), kwargs.get("y_field", "y"), kwargs.get("z_field", "z"))
         vertices = _mesh_vertex_source(raw_vertices, vertex_id_field, fields)
-        if (message := _mesh_coordinate_error(vertices, fields[0], fields[1])) is not None:
-            raise ValueError(message)
+        # An existing source may be populated after the mesh is constructed.
+        if not isinstance(raw_vertices, ColumnDataSource) or raw_vertices.data:
+            if (message := _mesh_coordinate_error(vertices, fields[0], fields[1])) is not None:
+                raise ValueError(message)
         if raw_cells is None:
             cells = ColumnDataSource({connectivity_field: []})
         else:

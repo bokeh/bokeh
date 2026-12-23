@@ -125,8 +125,12 @@ export function on_transitive_change(
 class ChangeSignal<Sender extends object> extends Signal0<Sender> {
   explicit = false
 
+  override emit(): void {
+    this.emit_from("explicit")
+  }
+
   // A listener can emit another change before the outer dispatch finishes.
-  override emit(origin: "explicit" | "property" = "explicit"): void {
+  emit_from(origin: "explicit" | "property"): void {
     const previous = this.explicit
     this.explicit = origin == "explicit"
     try {
@@ -717,7 +721,7 @@ export abstract class HasProps extends Signalable() implements Equatable, Printa
         if (!(options.no_change ?? false)) {
           while (this._pending) {
             this._pending = false
-            this._change_signal.emit("property")
+            this._change_signal.emit_from("property")
           }
         }
       }

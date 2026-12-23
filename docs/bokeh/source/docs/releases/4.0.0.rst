@@ -361,7 +361,8 @@ API changes
 * In BokehJS, calling ``source.change.emit()`` after an in-place edit to a
   ``ColumnDataSource`` also emits ``data_changed``, including inside synchronous
   change callbacks. Extensions that listen to both signals may process the
-  same edit twice. Use ``source.data_change_signals`` to subscribe to data
+  same edit twice. Forwarding ``data_changed`` back to ``change`` on the same
+  source causes recursion. Use ``source.data_change_signals`` to subscribe to data
   updates across indexed source types. For ``ColumnDataSource`` this now
   contains only ``data_changed``.
 * ``Marker.hit_dilation`` and ``Circle.hit_dilation`` now add a screen-pixel

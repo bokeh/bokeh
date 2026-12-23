@@ -1,7 +1,9 @@
 import {expect} from "#framework/assertions"
 
 import type {Arrayable} from "@bokehjs/core/types"
+import {defer} from "@bokehjs/core/util/defer"
 import {dict} from "@bokehjs/core/util/object"
+import {CustomJS} from "@bokehjs/models/callbacks/customjs"
 import {RecordDataSource} from "@bokehjs/models/sources/record_data_source"
 
 import {UnsetValueError} from "@bokehjs/core/properties"
@@ -36,6 +38,22 @@ describe("IndexedLookup", () => {
       source.change.emit()
     })
     source.data = {x: [2]}
+    expect(lookup.v_compute(indices)).to.be.equal([99])
+  })
+
+  it("regathers after a CustomJS data callback edits a value in place", async () => {
+    const callback = CustomJS.create({
+      code: `
+        cb_obj.data.x[0] = 99
+        cb_obj.change.emit()
+      `,
+    })
+    const source = ColumnDataSource.create({data: {x: [1]}, _js_property_callbacks: {"change:data": [callback]}})
+    const indices = ColumnDataSource.create({data: {i: [0]}})
+    const lookup = IndexedLookup.create({source, field: "x", indices: "i"})
+    source.data = {x: [2]}
+    expect(lookup.v_compute(indices)).to.be.equal([2])
+    await defer()
     expect(lookup.v_compute(indices)).to.be.equal([99])
   })
 

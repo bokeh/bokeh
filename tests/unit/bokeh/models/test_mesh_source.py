@@ -139,6 +139,17 @@ class TestMeshVertexID:
 
 
 class TestDenseMeshIDs:
+    def test_sparse_integer_ids_use_bulk_validation(self, monkeypatch) -> None:
+        def unexpected_scalar_lookup(*args):
+            pytest.fail("dense integer arrays should not need a row dictionary")
+
+        monkeypatch.setattr(bms, "_mesh_vertex_rows", unexpected_scalar_lookup)
+        ids = MAX_SAFE_INT - np.arange(300, dtype=np.int64) * 10000
+        vertices = dict(id=ids, x=np.arange(len(ids)), y=np.zeros(len(ids)))
+        cells = ids.astype(np.uint64).reshape(-1, 3)
+        mesh = bms.MeshDataSource(vertices=vertices, cells=cells, vertex_id_field="id")
+        assert not check_integrity([mesh]).error
+
     @pytest.mark.parametrize(("ids", "cells"), [
         (np.array([30, -5, 10]), np.array([[10, 30], [-5, 10]], dtype=np.int32)),
         (np.array([MAX_SAFE_INT, 0], dtype=np.uint64), np.array([[0, MAX_SAFE_INT]])),
@@ -439,6 +450,32 @@ class TestMeshDataFrames:
 
 
 class TestMeshValidation:
+    def test_populate_vertices_before_validation(self) -> None:
+        vertices = bms.ColumnDataSource()
+        mesh = bms.MeshDataSource(vertices=vertices, cells=[[0]])
+        [error] = check_integrity([mesh]).error
+        assert error.extra == "unknown mesh coordinate field 'x'"
+        vertices.data = dict(x=[1], y=[2])
+        assert not check_integrity([mesh]).error
+
+    @pytest.mark.parametrize(("data", "id_field"), [({}, None), (dict(id=[], x=[], y=[]), "id")])
+    def test_web_vertices_can_load_in_the_browser(self, data, id_field) -> None:
+        vertices = bms.AjaxDataSource(data_url="/nodes", data=data)
+        mesh = bms.MeshDataSource(vertices=vertices, cells=[[0]], vertex_id_field=id_field, invalid_references="omit")
+        assert not check_integrity([mesh]).error
+
+    def test_web_vertices_require_a_configured_id_column(self) -> None:
+        vertices = bms.AjaxDataSource(data_url="/nodes")
+        with pytest.raises(ValueError, match="unknown vertex ID field 'id'"):
+            bms.MeshDataSource(vertices=vertices, cells=[[10]], vertex_id_field="id", invalid_references="omit")
+
+    @pytest.mark.parametrize("vertices", [
+        {}, bms.ColumnDataSource(dict(y=[])), bms.AjaxDataSource(data_url="/nodes", data=dict(y=[])),
+    ])
+    def test_incomplete_vertex_columns(self, vertices) -> None:
+        with pytest.raises(ValueError, match="unknown mesh coordinate field 'x'"):
+            bms.MeshDataSource(vertices=vertices)
+
     @pytest.mark.parametrize("policy", ["error", "omit"])
     @pytest.mark.parametrize("field", ["x_field", "y_field"])
     def test_missing_coordinate_field(self, field, policy) -> None:
@@ -465,6 +502,12 @@ class TestMeshValidation:
         assert warning.code == SHADOWED_MESH_FIELDS.code
         assert warning.extra == f"{mesh}: {field}"
         assert mesh.cells.data[field] == [17]
+
+    def test_shadowed_geometry_attributes_only(self) -> None:
+        cells = bms.GeometryDataSource(geometries=[None], data=dict(vertices=[[0]], xs=[1]))
+        mesh = bms.MeshDataSource(vertices=[[0, 0]], cells=cells)
+        [warning] = check_integrity([mesh]).warning
+        assert warning.extra == f"{mesh}: xs"
 
     def test_shadowed_record_fields(self) -> None:
         cells = bms.RecordDataSource(records=[dict(vertices=[0]), dict(vertices=[1], ys=1, geometry=2)])

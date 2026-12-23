@@ -54,6 +54,19 @@ function cell_edge(rows: number[], i: number): {a: number, b: number, key: strin
   return {a, b, key: a != b ? edge_key(a, b) : null}
 }
 
+function mesh_field(source: IndexedDataSource, name: string, mode: "required" | "optional" = "required"): Arrayable | null {
+  const values = source.get_field(name)
+  if (values?.length == 0) {
+    // Web sources return [] for absent columns. Accept placeholders for
+    // required fields only while the source is waiting for its first columns.
+    const fields = source.fields()
+    if (!fields.includes(name) && (fields.length != 0 || mode == "optional")) {
+      return null
+    }
+  }
+  return values
+}
+
 function columns_source(columns: MeshDataSource.Columns): ColumnDataSource {
   const data: Data = {}
   for (const [field, values] of Object.entries(columns)) {
@@ -300,7 +313,7 @@ export class MeshDataSource extends IndexedDataSource {
     if (this._resolved_indices != null) {
       return this._resolved_indices
     }
-    const indices = this.cells.get_field(name)
+    const indices = mesh_field(this.cells, name)
     if (indices == null) {
       return null
     }
@@ -441,8 +454,8 @@ export class MeshDataSource extends IndexedDataSource {
    * non-collinear incident edge gives a separate result.
    */
   edge_intersections(x0: number, y0: number, x1: number, y1: number): MeshDataSource.EdgeIntersection[] {
-    const xs = this.vertices.get<number>(this.x_field)
-    const ys = this.vertices.get<number>(this.y_field)
+    const xs = this._coordinate_values(this.x_field)
+    const ys = this._coordinate_values(this.y_field)
     const cells = this._connectivity()
     const index = this._cell_index ??= this._index_cells(cells, xs, ys)
     // Source order preserves the direction of shared edges and the order of tied hits.
@@ -458,7 +471,7 @@ export class MeshDataSource extends IndexedDataSource {
   }
 
   private _vertex_rows(id_field: string): Map<MeshDataSource.VertexID, number> {
-    const ids = this.vertices.get_field(id_field)
+    const ids = mesh_field(this.vertices, id_field)
     if (ids == null) {
       throw new Error(`unknown vertex ID field '${id_field}'`)
     }
@@ -479,17 +492,22 @@ export class MeshDataSource extends IndexedDataSource {
     return rows
   }
 
+  private _coordinate_values(field: string): Arrayable<number> {
+    const values = mesh_field(this.vertices, field)
+    if (values == null) {
+      throw new Error(`unknown mesh coordinate field '${field}'`)
+    }
+    return values
+  }
+
   private _coordinate_field(name: CoordinateField): unknown[][] | null {
     const cached = this._coordinates[name]
     if (cached != null) {
       return cached
     }
-    const field = name == "xs" ? this.x_field : name == "ys" ? this.y_field : this.z_field
-    const values = this.vertices.get_field(field)
+    const values = name == "zs" ? mesh_field(this.vertices, this.z_field, "optional")
+                                : this._coordinate_values(name == "xs" ? this.x_field : this.y_field)
     if (values == null) {
-      if (name != "zs") {
-        throw new Error(`unknown mesh coordinate field '${field}'`)
-      }
       return null
     }
     const indices = this._connectivity()
@@ -542,7 +560,7 @@ export class MeshDataSource extends IndexedDataSource {
 
   fields(): string[] {
     const fields = new Set([...this.cells.fields(), "geometry", ...coordinate_fields])
-    if (this.vertices.get_field(this.z_field) == null) {
+    if (mesh_field(this.vertices, this.z_field, "optional") == null) {
       fields.delete("zs")
     }
     return [...fields]

@@ -34,6 +34,15 @@ describe("column_data_source module", () => {
       expect(changes).to.be.equal([{structural: true}])
     })
 
+    it("ignores the payload when change.emit is used as a callback", () => {
+      const {source, changes} = observe()
+      const other = ColumnDataSource.create({data: {x: [1]}})
+      other.patching.connect(source.change.emit.bind(source.change))
+      source.get("x")[0] = 3
+      other.patch({x: [[0, 3]]})
+      expect(changes).to.be.equal([{structural: true}])
+    })
+
     for (const event of ["data", "change"] as const) {
       it(`reports an explicit edit inside a ${event} listener exactly once`, () => {
         const {source, changes} = observe()
@@ -48,6 +57,13 @@ describe("column_data_source module", () => {
         expect(changes).to.be.equal([{structural: true}, {structural: true}])
       })
     }
+
+    it("ignores a property change nested in an explicit edit", () => {
+      const {source, changes} = observe()
+      source.change.connect(() => { source.name = "renamed" })
+      source.change.emit()
+      expect(changes).to.be.equal([{structural: true}])
+    })
 
     it("ignores unrelated property changes", () => {
       const {source, changes} = observe()

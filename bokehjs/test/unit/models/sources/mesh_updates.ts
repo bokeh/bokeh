@@ -6,8 +6,53 @@ import {IndexedLookup} from "@bokehjs/models/expressions/indexed_lookup"
 import {ColumnDataSource} from "@bokehjs/models/sources/column_data_source"
 import {GeometryDataSource} from "@bokehjs/models/sources/geometry_data_source"
 import {MeshDataSource} from "@bokehjs/models/sources/mesh_data_source"
+import {WebDataSource} from "@bokehjs/models/sources/web_data_source"
 
 describe("MeshDataSource updates", () => {
+  describe("web sources", () => {
+    class DeferredSource extends WebDataSource {
+      override setup(): void {}
+    }
+
+    it("uses only the coordinates supplied as data arrives", async () => {
+      const vertices = DeferredSource.create({data_url: "/nodes"})
+      const mesh = MeshDataSource.create({vertices, cells: [[0]], invalid_references: "omit"})
+      expect(mesh.get("xs")).to.be.equal([[]])
+
+      await vertices.load_data({x: [1], y: [2]}, "replace")
+      expect(mesh.get("geometry")).to.be.equal([{type: "Polygon", coordinates: [[[1, 2]]]}])
+      expect(mesh.fields().includes("zs")).to.be.false
+
+      await vertices.load_data({x: [1], y: [2], z: [3]}, "replace")
+      expect(mesh.get("zs")).to.be.equal([[3]])
+    })
+
+    for (const [field, data] of [["x", {y: []}], ["y", {x: [1]}]] as const) {
+      it(`reports a missing ${field} column once data arrives`, async () => {
+        const vertices = DeferredSource.create({data_url: "/nodes"})
+        const mesh = MeshDataSource.create({vertices, cells: [[0]], invalid_references: "omit"})
+        await vertices.load_data(data, "replace")
+        expect(() => mesh.get("geometry")).to.throw(Error, `unknown mesh coordinate field '${field}'`)
+        expect(() => mesh.edge_intersections(0, 0, 1, 1)).to.throw(Error, `unknown mesh coordinate field '${field}'`)
+      })
+    }
+
+    it("distinguishes a missing ID column from unresolved references", async () => {
+      const vertices = DeferredSource.create({data_url: "/nodes", data: {x: [], y: [], id: []}})
+      const mesh = MeshDataSource.create({vertices, cells: [[10]], vertex_id_field: "id", invalid_references: "omit"})
+      expect(mesh.vertex_indices()).to.be.equal([[]])
+      await vertices.load_data({x: [1], y: [2], ID: [10]}, "replace")
+      expect(() => mesh.vertex_indices()).to.throw(Error, "unknown vertex ID field 'id'")
+    })
+
+    it("reports a missing connectivity column once cells arrive", async () => {
+      const cells = DeferredSource.create({data_url: "/cells", data: {vertices: []}})
+      const mesh = MeshDataSource.create({vertices: [[0, 1]], cells})
+      await cells.load_data({nodes: [[0]]}, "replace")
+      expect(() => mesh.vertex_indices()).to.throw(Error, "unknown connectivity field 'vertices'")
+    })
+  })
+
   describe("field changes", () => {
     it("regathers coordinates edited inside a vertex data callback", () => {
       const vertices = ColumnDataSource.create({data: {x: [0], y: [1]}})
