@@ -167,6 +167,59 @@ def test_bokeh_plot_build_loads_resources_before_multiple_plots(
         assert f'bokeh-{version}.min.js' in html
 
 
+@pytest.mark.parametrize("builder", ["html", "markdown"])
+def test_hidden_plot_source_link(tmp_path: Path, builder: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    import bokeh.sphinxext._internal as internal
+
+    source = tmp_path / "source"
+    source.mkdir()
+    monkeypatch.setattr(internal, "REPO_TOP", source)
+    extensions = ["bokeh.sphinxext.bokeh_plot", "bokeh.sphinxext._internal.bokeh_roles"]
+    if builder == "markdown":
+        pytest.importorskip("sphinx_markdown_builder")
+        extensions.append("sphinx_markdown_builder")
+    (source / "conf.py").write_text(
+        f"extensions = {extensions!r}\nversion = '4.0.0.dev1+2.gabcdef1'\n", encoding="utf-8",
+    )
+    script = "from bokeh.io import show\nfrom bokeh.models import Div\nshow(Div(text='example'))\n"
+    for name in ["hidden", "visible"]:
+        (source / f"{name}.py").write_text(script, encoding="utf-8")
+    (tmp_path / "external.py").write_text(script, encoding="utf-8")
+    (source / "index.rst").write_text(dedent("""
+        Plots
+        =====
+
+        .. bokeh-plot:: hidden.py
+            :source-position: none
+
+        .. bokeh-plot:: ../external.py
+            :source-position: none
+
+        .. bokeh-plot:: visible.py
+            :source-position: above
+
+        .. bokeh-plot::
+            :source-position: none
+
+            from bokeh.io import show
+            from bokeh.models import Div
+            show(Div(text="inline"))
+    """), encoding="utf-8")
+    output = tmp_path / "output"
+    warnings = StringIO()
+    app = Sphinx(str(source), str(source), str(output), str(tmp_path / "doctrees"),
+                 builder, status=StringIO(), warning=warnings, freshenv=True)
+    app.build()
+    assert app.statuscode == 0, warnings.getvalue()
+    page = (output / ("index.html" if builder == "html" else "index.md")).read_text(encoding="utf-8")
+    prefix = "https://github.com/bokeh/bokeh/tree/abcdef1/"
+    assert page.count(prefix) == 1
+    assert prefix + "hidden.py" in page
+    assert ("View source on GitHub" in page) == (builder == "html")
+    assert ("The plot at this position" in page) == (builder == "markdown")
+    assert not (output / "_downloads").exists()
+
+
 @pytest.mark.parametrize("relative", [False, True])
 @pytest.mark.parametrize("keys_present", [False, True])
 def test_map_examples_inject_keys_only_into_plot_payloads(

@@ -40,7 +40,9 @@ process-docstring (bool):
     separate from the source.
 
 source-position (enum('above', 'below', 'none')):
-    Where to locate the block of formatted source code (if anywhere).
+    Where to locate the block of formatted source code (if anywhere). When the
+    source file belongs to the Bokeh repository and its code is hidden, the
+    Bokeh documentation links to the file on GitHub.
 
 linenos (bool):
     Whether to display line numbers along with the source.
@@ -219,7 +221,7 @@ class BokehPlotDirective(BokehDirective):
 
         above, below = self.process_code_block(source, docstring)
         if not above and not below:
-            below = self.process_markdown_source(source, path, docstring)
+            below = self.process_hidden_source(source, path, docstring)
 
         autoload = [autoload_script(
             height_hint=height_hint, script_tag=script_tag, requirements=self._requirements,
@@ -247,9 +249,10 @@ class BokehPlotDirective(BokehDirective):
 
         return [], []
 
-    def process_markdown_source(self, source: str, path: str, docstring: str | None) -> list[Any]:
+    def process_hidden_source(self, source: str, path: str, docstring: str | None) -> list[Any]:
         '''Return a stand-in for a plot that is displayed without its source.
 
+        HTML links to the example in the repository when possible.
         The Markdown version of a page has no plots. A plot without its source
         would leave nothing behind, so link to the source, or include it.
 
@@ -261,9 +264,13 @@ class BokehPlotDirective(BokehDirective):
         if repo_path is not None and BOKEH_ROLES in self.env.config.extensions:
             text = f"The plot at this position is not part of this Markdown page. Its source code is :bokeh-tree:`{repo_path}`."
             only += self.parse(text, "<bokeh-content>")
-        else:
-            source = _remove_module_docstring(source, docstring).strip()
-            only += nodes.literal_block(source, source, language="python", classes=[])
+            html = addnodes.only(expr="html")
+            set_source_info(self, html)
+            html += self.parse(f":bokeh-tree:`View source on GitHub <{repo_path}>`", "<bokeh-content>")
+            return [html, only]
+
+        source = _remove_module_docstring(source, docstring).strip()
+        only += nodes.literal_block(source, source, language="python", classes=[])
         return [only]
 
     def process_args_or_content(self) -> tuple[str, str]:
@@ -443,7 +450,7 @@ def setup(app: Any) -> _PlotSphinxSpec:
     app.connect("env-merge-info", env_merge_info)
     app.connect("env-purge-doc", env_purge_doc)
 
-    return _PlotSphinxSpec(**PARALLEL_SAFE, env_version=3)
+    return _PlotSphinxSpec(**PARALLEL_SAFE, env_version=5)
 
 # -----------------------------------------------------------------------------
 # Private API
