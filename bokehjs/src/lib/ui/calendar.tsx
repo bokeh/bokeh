@@ -48,7 +48,7 @@ export type CalendarControlProps = {
    * days can't be picked in the header and are skipped when moving by months.
    */
   next_selectable?: (date: Day, direction: 1 | -1) => Day | null
-  /** The first day of the week, 0 (default) is Sunday. */
+  /** The first day of the week (see `Weekday`), by default Sunday. */
   first_weekday?: Weekday
   /** Locale of month and weekday names. Defaults to `"en-US"`. */
   locale?: string
@@ -416,7 +416,7 @@ export class CalendarControl extends Component<CalendarControlProps, CalendarCon
       this.activate(focused)
       return
     }
-    const {first_weekday = 0} = this.props
+    const {first_weekday = 7} = this.props
     const target = (() => {
       // like buttons in the header
       if (!event.shiftKey && (event.key == "PageUp" || event.key == "PageDown")) {
@@ -513,7 +513,7 @@ export class CalendarControl extends Component<CalendarControlProps, CalendarCon
   }
 
   render(): VNode {
-    const {mode, first_weekday = 0, locale = "en-US", markers = () => [], disabled = false, week_numbers = false} = this.props
+    const {mode, first_weekday = 7, locale = "en-US", markers = () => [], disabled = false, week_numbers = false} = this.props
     const {focused} = this.state
     const {year, month} = focused
 

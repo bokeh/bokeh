@@ -1,13 +1,13 @@
 import {Widget, WidgetView} from "./widget"
 import {DateMarker, DateLike, DateLikeList} from "./date_marker"
-import {to_specs, weekday_of, default_time} from "./base_date_picker"
+import {to_specs, to_weekday, default_time, DayOfWeekLike} from "./base_date_picker"
 import type {StyleSheetLike} from "core/dom"
 import type * as p from "core/properties"
 import type {VNode} from "core/vdom"
 import {cls, UIComponent} from "core/vdom"
 import {Enum, Int, List, Ref, Tuple} from "core/kinds"
 import type {Infer} from "core/kinds"
-import {Clock, DayOfWeek} from "core/enums"
+import {Clock} from "core/enums"
 import {DayClick} from "core/bokeh_events"
 import type {Constraints, Day, DayRange, Time} from "core/util/calendar"
 import {
@@ -304,7 +304,7 @@ export class CalendarView extends WidgetView {
             max_day={this.max_day.value}
             initial_date={this.initial_date.value}
             markers={this.markers.value}
-            first_weekday={weekday_of[first_day_of_week]}
+            first_weekday={to_weekday(first_day_of_week)}
             week_numbers={week_numbers}
             month={month}
             on_month_change={(year, month) => this._on_month_change(year, month)}
@@ -331,7 +331,7 @@ export namespace Calendar {
     disabled_dates:    p.Property<DateLikeList | null>
     enabled_dates:     p.Property<DateLikeList | null>
     markers:           p.Property<DateMarker[]>
-    first_day_of_week: p.Property<DayOfWeek>
+    first_day_of_week: p.Property<DayOfWeekLike>
     week_numbers:      p.Property<boolean>
     hour_increment:    p.Property<number>
     minute_increment:  p.Property<number>
@@ -364,7 +364,7 @@ export class Calendar extends Widget {
       disabled_dates:    [ Nullable(DateLikeList), null ],
       enabled_dates:     [ Nullable(DateLikeList), null ],
       markers:           [ List(Ref(DateMarker)), [] ],
-      first_day_of_week: [ DayOfWeek, "monday" ],
+      first_day_of_week: [ DayOfWeekLike, "monday" ],
       week_numbers:      [ Bool, false ],
       hour_increment:    [ Positive(Int), 1 ],
       minute_increment:  [ Positive(Int), 1 ],

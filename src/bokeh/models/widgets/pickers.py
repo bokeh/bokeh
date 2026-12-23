@@ -184,8 +184,9 @@ class CalendarCommon(HasProps):
     A sequence of markers of dates, e.g. holidays or deadlines.
     """)
 
-    first_day_of_week = Enum(DayOfWeek, default="monday", help="""
-    The day weeks start on in the calendar.
+    first_day_of_week = Either(Enum(DayOfWeek), Enum(1, 2, 3, 4, 5, 6, 7), default="monday", help="""
+    The day weeks start on in the calendar, given by its name, e.g. ``"sunday"``,
+    or by its number like in ISO 8601, from 1 (Monday) to 7 (Sunday).
     """)
 
     week_numbers = Bool(default=False, help="""

@@ -31,7 +31,7 @@ describe("core/util/calendar module", () => {
       expect(cal.to_ordinal(date)).to.be.equal(ordinal)
       const utc = new Date(ordinal*day_ms)
       expect(date).to.be.equal(cal.day(utc.getUTCFullYear(), utc.getUTCMonth() + 1, utc.getUTCDate()))
-      expect<number>(cal.weekday(date)).to.be.equal(utc.getUTCDay())
+      expect<number>(cal.weekday(date)).to.be.equal(utc.getUTCDay() == 0 ? 7 : utc.getUTCDay())
     }
   })
 
@@ -90,7 +90,7 @@ describe("core/util/calendar module", () => {
     it("starting on Monday", () => {
       const grid = cal.month_grid(2024, 3, 1)
       expect(cal.to_iso(grid[0][0].date)).to.be.equal("2024-02-26")
-      expect(grid.flat().every((cell, i) => cal.weekday(cell.date) == (i + 1) % 7)).to.be.true
+      expect(grid.flat().every((cell, i) => cal.weekday(cell.date) == i % 7 + 1)).to.be.true
     })
 
     it("when the month starts on the first day of the week", () => {
@@ -114,8 +114,9 @@ describe("core/util/calendar module", () => {
   })
 
   it("should support weekdays()", () => {
-    expect(cal.weekdays()).to.be.equal([0, 1, 2, 3, 4, 5, 6])
-    expect(cal.weekdays(1)).to.be.equal([1, 2, 3, 4, 5, 6, 0])
+    expect(cal.weekdays()).to.be.equal([7, 1, 2, 3, 4, 5, 6])
+    expect(cal.weekdays(1)).to.be.equal([1, 2, 3, 4, 5, 6, 7])
+    expect(cal.weekdays(6)).to.be.equal([6, 7, 1, 2, 3, 4, 5])
   })
 
   describe("should support selectable()", () => {
