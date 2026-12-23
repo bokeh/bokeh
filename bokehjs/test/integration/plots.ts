@@ -450,6 +450,22 @@ describe("Plot", () => {
     })
   })
 
+  describe("in issue #9473", () => {
+    it("should support no_data_message property", async () => {
+      const p0 = fig([200, 200], {title: "text", no_data_message: "No data"})
+      p0.scatter([], [])
+
+      const html = HTML.create({html: "<b>No data</b><br><i>try another query</i>"})
+      const p1 = fig([200, 200], {title: "HTML, explicit ranges", no_data_message: html, x_range: [0, 10], y_range: [0, 10]})
+      p1.line([], [])
+
+      const p2 = fig([200, 200], {title: "with data", no_data_message: "No data"})
+      p2.scatter([1, 2, 3], [1, 4, 9], {size: 10})
+
+      await display(row([p0, p1, p2]))
+    })
+  })
+
   describe("in issue #12171", () => {
     it("should support hold_render property", async () => {
       const p = fig([200, 200])

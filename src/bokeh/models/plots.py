@@ -753,6 +753,18 @@ class Plot(LayoutDOM):
         This feature is experimental and may change in the short term.
     """)
 
+    no_data_message = Nullable(Either(Instance(HTML), String), help="""
+    A message to show in the center of the plot frame when there is no data
+    to display.
+
+    The message is shown when none of the plot's data renderers (for example
+    glyph renderers) have any data points with finite coordinates. This
+    includes plots without data renderers. Annotations don't count as data.
+    The message is hidden again as soon as any data renderer has data.
+
+    This can be either plain text or HTML. By default no message is shown.
+    """)
+
     _context_menu = Override(default="auto")
 
 class PolarPlot(Plot):

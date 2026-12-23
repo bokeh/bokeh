@@ -829,6 +829,7 @@
       reset_policy: "standard",
       hold_render: false,
       attribution: [],
+      no_data_message: null,
       coordinate_system: {
         $type: "CartesianMapping",
         $id: "p1015",
