@@ -237,6 +237,10 @@ Removals
   in place of ``toggleable``.
 * Removed the ``accept_datetime`` and ``accept_timedelta`` flags from
   ``NumberSpec``. Use ``FloatSpec`` for numeric-only values.
+* ``DataTable`` now uses SlickGrid 6. Custom stylesheets that target SlickGrid
+  classes may need updating, e.g. ``ui-state-default`` is now
+  ``slick-state-default``. The ``SortableInstance`` type is no longer exported
+  by BokehJS, and SortableJS is no longer included.
 * Removed ``DataTable.fit_columns``. Set ``autosize_mode="force_fit"`` for
   the old ``True`` behavior or ``autosize_mode="none"`` for ``False``.
 * Access hexbin results through ``result.q``, ``result.r``, and
