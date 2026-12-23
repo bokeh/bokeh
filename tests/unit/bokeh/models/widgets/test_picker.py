@@ -84,3 +84,12 @@ def test_datetime_picker_json_patch(picker_type, initial, selected, expected_old
 
     assert picker.value == expected_new
     assert changes == [(expected_old, expected_new)]
+
+@pytest.mark.parametrize("model_type", [mwp.DatePicker, mwp.DatetimeRangePicker, mwp.Calendar])
+def test_first_day_of_week(model_type) -> None:
+    assert model_type().first_day_of_week == "monday"
+    assert model_type(first_day_of_week="sunday").first_day_of_week == "sunday"
+    assert model_type(first_day_of_week=7).first_day_of_week == 7
+    for value in [0, 8, "sun"]:
+        with pytest.raises(ValueError):
+            model_type(first_day_of_week=value)

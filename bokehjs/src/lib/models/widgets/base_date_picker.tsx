@@ -1,11 +1,13 @@
 import {PickerBase, PickerBaseView} from "./picker_base"
 import type * as p from "core/properties"
-import {Str, List, Ref} from "core/kinds"
+import {Str, List, Ref, Enum, Or} from "core/kinds"
+import type {Infer} from "core/kinds"
 import {DateMarker, DateLike, DateLikeList} from "./date_marker"
 import type {VNode} from "core/vdom"
 import type {Constraints, Day, SelectionMode, Time, DateSpec, Weekday} from "core/util/calendar"
 import {from_date, selectable, next_selectable, markers_of, is_equal, to_time, time, to_day, today, clamp_day} from "core/util/calendar"
 import {color2css} from "core/util/color"
+import {isString} from "core/util/types"
 import {DayOfWeek} from "core/enums"
 import {CalendarControl} from "ui/calendar"
 import * as pickers_css from "styles/widgets/pickers.css"
@@ -24,9 +26,22 @@ export function to_specs(list: DateLikeList | null): DateSpec[] | null {
   return list?.map((item) => item instanceof Array ? [item[0], item[1]] as [DateLike, DateLike] : item) ?? null
 }
 
-/** Calendar's weekday numbers (0 is Sunday). */
+/** Calendar's weekday numbers, like in ISO 8601 (1 is Monday). */
 export const weekday_of: {[key in DayOfWeek]: Weekday} = {
-  sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6,
+  monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6, sunday: 7,
+}
+
+/** ISO 8601 numbers of days of the week, from 1 (Monday) to 7 (Sunday). */
+export const WeekdayNumber = Enum(1, 2, 3, 4, 5, 6, 7)
+export type WeekdayNumber = Infer<typeof WeekdayNumber>
+
+/** A day of the week, given by its name or its ISO 8601 number. */
+export const DayOfWeekLike = Or(DayOfWeek, WeekdayNumber)
+export type DayOfWeekLike = Infer<typeof DayOfWeekLike>
+
+/** The ISO 8601 number of a day of the week. */
+export function to_weekday(day: DayOfWeekLike): Weekday {
+  return isString(day) ? weekday_of[day] : day
 }
 
 /** The time of a newly picked date, if there is no time to keep (like flatpickr's default). */
@@ -229,7 +244,7 @@ export abstract class BaseDatePickerView extends PickerBaseView {
         max_day={this.max_day.value}
         initial_date={this.initial_date.value}
         markers={this.markers.value}
-        first_weekday={weekday_of[this.values.first_day_of_week]}
+        first_weekday={to_weekday(this.values.first_day_of_week)}
         week_numbers={this.values.week_numbers}
         disabled={this.is_disabled.value}
       />
@@ -276,7 +291,7 @@ export namespace BaseDatePicker {
     disabled_dates: p.Property<DateLikeList | null>
     enabled_dates:  p.Property<DateLikeList | null>
     markers:        p.Property<DateMarker[]>
-    first_day_of_week: p.Property<DayOfWeek>
+    first_day_of_week: p.Property<DayOfWeekLike>
     week_numbers:   p.Property<boolean>
     date_format:    p.Property<string>
   }
@@ -295,7 +310,7 @@ export abstract class BaseDatePicker extends PickerBase {
       disabled_dates: [ Nullable(DateLikeList), null ],
       enabled_dates:  [ Nullable(DateLikeList), null ],
       markers:        [ List(Ref(DateMarker)), [] ],
-      first_day_of_week: [ DayOfWeek, "monday" ],
+      first_day_of_week: [ DayOfWeekLike, "monday" ],
       week_numbers:   [ Bool, false ],
       date_format:    [ Str, "Y-m-d" ],
     }))

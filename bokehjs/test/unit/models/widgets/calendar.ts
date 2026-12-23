@@ -75,6 +75,20 @@ describe("Calendar", () => {
     expect(calendar.selection).to.be.equal([["2024-03-20", "2024-03-20"]])
   })
 
+  it("should start weeks on first_day_of_week, given by its name or ISO 8601 number", async () => {
+    const calendar = Calendar.create({month: [2024, 3]})
+    const {view} = await display(calendar, [400, 400])
+    const first = () => view.shadow_el.querySelector(".bk-weekday")?.textContent
+    expect(first()).to.be.equal("Mon")
+    calendar.first_day_of_week = 7
+    await view.ready
+    expect(first()).to.be.equal("Sun")
+    calendar.first_day_of_week = "saturday"
+    await view.ready
+    expect(first()).to.be.equal("Sat")
+    expect(() => calendar.first_day_of_week = 0 as 1).to.throw()
+  })
+
   it("should follow and report the shown month", async () => {
     const {calendar, view} = await display_calendar({month: null, selection: ["2024-05-10"]})
     expect(calendar.month).to.be.equal([2024, 5])

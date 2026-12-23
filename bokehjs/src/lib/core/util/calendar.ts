@@ -18,8 +18,8 @@ export type Day = {
   readonly day: number
 }
 
-/** 0 is Sunday, like in `Date.getDay()`. */
-export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6
+/** A day of the week, numbered like in ISO 8601, i.e. 1 is Monday and 7 is Sunday. */
+export type Weekday = 1 | 2 | 3 | 4 | 5 | 6 | 7
 
 export function day(year: number, month: number, day: number): Day {
   return {year, month, day}
@@ -63,7 +63,7 @@ export function from_ordinal(ordinal: number): Day {
 
 export function weekday(date: Day): Weekday {
   // 1970-01-01 was a Thursday
-  return ((to_ordinal(date) % 7 + 11) % 7) as Weekday
+  return ((to_ordinal(date) % 7 + 10) % 7 + 1) as Weekday
 }
 
 export function compare(a: Day, b: Day): number {
@@ -176,7 +176,7 @@ export type MonthGridCell = {
  * months. The number of weeks is fixed, so that the view's height doesn't
  * change between months.
  */
-export function month_grid(year: number, month: number, first_weekday: Weekday = 0): MonthGridCell[][] {
+export function month_grid(year: number, month: number, first_weekday: Weekday = 7): MonthGridCell[][] {
   const first = day(year, month, 1)
   const offset = (weekday(first) - first_weekday + 7) % 7
   const start = to_ordinal(first) - offset
@@ -193,8 +193,8 @@ export function month_grid(year: number, month: number, first_weekday: Weekday =
 }
 
 /** Weekdays in the order shown in a month view. */
-export function weekdays(first_weekday: Weekday = 0): Weekday[] {
-  return [0, 1, 2, 3, 4, 5, 6].map((i) => ((first_weekday + i) % 7) as Weekday)
+export function weekdays(first_weekday: Weekday = 7): Weekday[] {
+  return [0, 1, 2, 3, 4, 5, 6].map((i) => ((first_weekday - 1 + i) % 7 + 1) as Weekday)
 }
 
 type DateLike = Date | string | number
@@ -207,7 +207,7 @@ type DateLike = Date | string | number
  */
 export function iso_week(date: Day): number {
   // the Thursday of the (Monday based) week determines its year
-  const thursday = add_days(date, 3 - (weekday(date) + 6) % 7)
+  const thursday = add_days(date, 4 - weekday(date))
   const day_of_year = to_ordinal(thursday) - to_ordinal(day(thursday.year, 1, 1)) + 1
   return ceil(day_of_year/7)
 }
@@ -485,7 +485,7 @@ export type NavigationKey = "ArrowLeft" | "ArrowRight" | "ArrowUp" | "ArrowDown"
  * Home/End to the first/last day of the week. Returns `null` for other keys.
  */
 export function navigate(date: Day, key: string, options: {shift?: boolean, first_weekday?: Weekday} = {}): Day | null {
-  const {shift=false, first_weekday=0} = options
+  const {shift=false, first_weekday=7} = options
   switch (key as NavigationKey) {
     case "ArrowLeft":  return add_days(date, -1)
     case "ArrowRight": return add_days(date, 1)
