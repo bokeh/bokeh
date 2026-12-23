@@ -257,6 +257,15 @@ changed. Optional ``indices`` identifies the affected records. This invalidates
 cached expressions and refreshes consumers. Custom sources are responsible for
 invalidating any field caches before notifying consumers.
 
+When your extension consumes another indexed source, subscribe to the signals
+in ``source.data_change_signals``. For a ``ColumnDataSource``, this list contains
+only ``data_changed``. An explicit ``source.change.emit()`` also emits a structural
+``data_changed`` event, even inside a synchronous property callback. Listening
+to both signals can cause duplicate updates. Calling ``source.change.emit()``
+from a ``data_changed`` listener on the same source creates a feedback loop.
+To observe a specific property such as ``name``, listen to
+``source.properties.name.change`` separately.
+
 Custom sources can materialize only requested fields while retaining their
 original storage.
 

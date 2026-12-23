@@ -99,6 +99,15 @@ export abstract class IndexedDataSource extends DataSource {
     return [this.change, this.data_changed]
   }
 
+  /** Handle change.emit() after in-place edits, independently of property updates. */
+  protected _connect_explicit_data_changes(on_edit = () => this.data_changed.emit({structural: true})): void {
+    this.connect(this.change, () => {
+      if (this._explicit_change) {
+        on_edit()
+      }
+    })
+  }
+
   /** Read a field from one row, or the value for a whole image at an image index. */
   get_field_value(name: string, index: Index): unknown {
     const field = this.get_field(name)

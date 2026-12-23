@@ -775,6 +775,26 @@ describe("core/has_props module", () => {
     })
   }
 
+  it("restores the property change origin after a nested explicit listener throws", () => {
+    class Source extends SubclassWithProps {
+      get explicit(): boolean {
+        return this._explicit_change
+      }
+    }
+    const source = Source.create()
+    const origins: boolean[] = []
+    source.change.connect(() => {
+      origins.push(source.explicit)
+      if (source.explicit) {
+        throw new Error("nested change")
+      }
+      expect(() => source.change.emit()).to.throw(Error, "nested change")
+      origins.push(source.explicit)
+    })
+    source.foo = 1
+    expect(origins).to.be.equal([false, true, false])
+  })
+
   it("should preserve nested change bookkeeping when a caught listener throws", () => {
     const obj = SubclassWithProps.create()
     const events: string[] = []

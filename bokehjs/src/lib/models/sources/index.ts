@@ -11,3 +11,4 @@ export {RecordDataSource}   from "./record_data_source"
 export {GeometryDataSource} from "./geometry_data_source"
 
 export {GraphDataSource}    from "./graph_data_source"
+export {MeshDataSource}     from "./mesh_data_source"
