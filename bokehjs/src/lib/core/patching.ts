@@ -188,7 +188,7 @@ function promote_column(col: TypedArray, new_col: Arrayable): TypedArray {
     return col
   }
   const [min, max] = range
-  for (let i = 0; i < new_col.length; i++) {
+  for (let i = 0, endi = new_col.length; i < endi; i++) {
     const value = new_col[i]
     if (!(Number.isInteger(value) && value >= min && value <= max)) {
       const promoted = new Float64Array(col.length)
