@@ -21,3 +21,5 @@ export {sprintf} from "../core/util/templating"
 export * from "./models"
 
 export {f} from "./expr"
+export {d} from "./date_expr"
+export type {DateSubstitution} from "./date_expr"
