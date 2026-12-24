@@ -46,7 +46,7 @@ if TYPE_CHECKING:
 #-----------------------------------------------------------------------------
 
 __all__ = (
-    'ConnectedXYGlyph',
+    'ConnectedGlyph',
     'FillGlyph',
     'Glyph',
     'HatchGlyph',
@@ -58,6 +58,7 @@ __all__ = (
     'SupportsPathMarking',
     'TextGlyph',
     'XYGlyph',
+    'require_polar_mapping',
 )
 
 #-----------------------------------------------------------------------------
@@ -90,7 +91,7 @@ class RThetaGlyph(Glyph):
     '''
 
     def coordinate_error(self, mapping: PlotMapping) -> str | None:
-        return None if isinstance(mapping, PolarMapping) else f"{type(self).__name__} requires PolarMapping"
+        return require_polar_mapping(self, mapping)
 
 @abstract
 class RadialGlyph(XYGlyph):
@@ -100,9 +101,8 @@ class RadialGlyph(XYGlyph):
     '''
 
 @abstract
-class ConnectedXYGlyph(XYGlyph):
-    ''' Base class of glyphs with `x` and `y` coordinate attributes and
-    a connected topology.
+class ConnectedGlyph(Glyph):
+    ''' Base class of glyphs whose vertices form a single connected shape.
 
     '''
 
@@ -160,6 +160,10 @@ class SupportsStrokeHitDilation(SupportsHitDilation):
 #-----------------------------------------------------------------------------
 # Dev API
 #-----------------------------------------------------------------------------
+
+def require_polar_mapping(glyph: Glyph, mapping: PlotMapping) -> str | None:
+    """ Return a compatibility error for models requiring a polar mapping. """
+    return None if isinstance(mapping, PolarMapping) else f"{type(glyph).__name__} requires PolarMapping"
 
 #-----------------------------------------------------------------------------
 # Private API

@@ -1,3 +1,5 @@
+import {check_2_segments_intersect} from "core/hittest"
+import type {Point} from "core/hittest"
 import {logger} from "core/logging"
 import {PlotMapping} from "./plot_mapping"
 import {CoordinateTransform} from "./coordinate_transform"
@@ -12,8 +14,9 @@ import {isNumber} from "core/util/types"
 import {AngleUnits, CardinalDirection, Direction} from "core/enums"
 import {compute_angle, invert_angle, to_radians_coeff} from "core/util/math"
 import type * as p from "core/properties"
+import {sort} from "core/util/array"
 
-const {abs, atan2, cos, hypot, max, min, PI, sin} = Math
+const {PI, abs, atan2, cos, hypot, max, min, sin, sqrt} = Math
 
 export type PolarSource = {
   readonly radial_range: Range1d
@@ -131,7 +134,7 @@ export class PolarCoordinateTransform extends CoordinateTransform {
   }
 
   override compute(r: number, theta: number): [number, number] {
-    return this._mapper()(r, theta)
+    return this.is_valid ? this._mapper()(r, theta) : [NaN, NaN]
   }
 
   override invert(sx: number, sy: number): [number, number] {
@@ -156,6 +159,52 @@ export class PolarCoordinateTransform extends CoordinateTransform {
     }
     const [, theta] = this.invert(sx, sy)
     return this.full_circle || isNaN(theta) || theta <= this.source.angular_range.end
+  }
+
+  clip_to_sector(p0: Point, p1: Point): [Point, Point][] {
+    const dx = p1.x - p0.x
+    const dy = p1.y - p0.y
+    const [cx, cy] = this.center
+    const {radius} = this
+    const point = (t: number): Point => ({x: p0.x + t*dx, y: p0.y + t*dy})
+    // Markings can extend beyond the outer arc even if both path vertices are inside.
+    const cuts = [0, 1]
+    if (hypot(p0.x - cx, p0.y - cy) > radius || hypot(p1.x - cx, p1.y - cy) > radius) {
+      const length2 = dx*dx + dy*dy
+      if (length2 == 0) {
+        return []
+      }
+      const t = ((cx - p0.x)*dx + (cy - p0.y)*dy)/length2
+      const nearest = point(t)
+      const half = sqrt((radius**2 - (nearest.x - cx)**2 - (nearest.y - cy)**2)/length2)
+      if (isNaN(half) || t + half < 0 || t - half > 1) {
+        return []
+      }
+      cuts[0] = max(0, t - half)
+      cuts[1] = min(1, t + half)
+    }
+    if (this.full_circle) {
+      return [[point(cuts[0]), point(cuts[1])]]
+    }
+    const {start, end} = this.source.angular_range
+    for (const angle of [start, end]) {
+      const [sx, sy] = this.position(this.radius, angle)
+      const intersection = check_2_segments_intersect(p0.x, p0.y, p1.x, p1.y, cx, cy, sx, sy, true)
+      if (intersection.hit) {
+        cuts.push(abs(dx) >= abs(dy) ? (intersection.x! - p0.x)/dx : (intersection.y! - p0.y)/dy)
+      }
+    }
+    sort(cuts)
+    const visible: [Point, Point][] = []
+    for (let i = 1, n = cuts.length; i < n; i++) {
+      const a = cuts[i - 1]
+      const b = cuts[i]
+      const midpoint = point((a + b)/2)
+      if (b > a && this.contains(midpoint.x, midpoint.y)) {
+        visible.push([point(a), point(b)])
+      }
+    }
+    return visible
   }
 
   override map_to_screen(rs: Arrayable<number>, angles: Arrayable<number>): [ScreenArray, ScreenArray] {
