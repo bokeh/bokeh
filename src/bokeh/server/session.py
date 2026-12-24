@@ -24,6 +24,7 @@ import asyncio
 import inspect
 import threading
 import time
+import traceback
 from copy import copy
 from dataclasses import dataclass
 from functools import partial, wraps
@@ -357,16 +358,42 @@ class ServerSession:
     def _session_callback_removed(self, event: SessionCallbackRemoved) -> None:
         self._callbacks.remove_session_callback(event.callback)
 
+    def _apply_document_message(self, func: Callable[..., None], message: Message[Any],
+            connection: ServerConnection) -> None:
+        # Keep reservations until the worker finishes, including cancellation.
+        with connection.decompression_limiter.budget(self) as budget:
+            try:
+                func(message, self.document, decompression_budget=budget)
+            except BaseException as error:
+                # Failed decoders may retain expanded data in traceback frames.
+                # Clear those frames before making their capacity available again.
+                seen: set[int] = set()
+                pending = [error]
+                while pending:
+                    current_error = pending.pop()
+                    if id(current_error) in seen:
+                        continue
+                    seen.add(id(current_error))
+                    traceback.clear_frames(current_error.__traceback__)
+                    if current_error.__cause__ is not None:
+                        pending.append(current_error.__cause__)
+                    if current_error.__context__ is not None:
+                        pending.append(current_error.__context__)
+                    if isinstance(current_error, BaseExceptionGroup):
+                        pending.extend(current_error.exceptions)
+                raise
+
     @_needs_document_lock_on_loop
     async def _handle_push(self, message: Message[Any], connection: ServerConnection) -> Message[Any]:
         log.debug(f"pushing doc to session {self.id!r}")
-        await _run_in_executor(replace_document, message, self.document)
+        await _run_in_executor(self._apply_document_message, replace_document, message, connection)
         return connection.ok(message)
 
     @_needs_document_lock_on_loop
     async def _handle_patch(self, message: Message[Any], connection: ServerConnection) -> Message[Any]:
         origin = Setter(self, connection)
-        await _await_cancellation_safe(asyncio.to_thread(apply_patch_with_origin, message, self.document, setter=origin))
+        apply = partial(apply_patch_with_origin, setter=origin)
+        await _run_in_executor(self._apply_document_message, apply, message, connection)
 
         return connection.ok(message)
 

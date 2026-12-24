@@ -18,6 +18,7 @@ from ..message import Empty, Message
 from .reconstruction import reconstruct_document
 
 if TYPE_CHECKING:
+    from ...core.serialization import DecompressionBudget
     from ...core.types import ID
     from ...document.document import Document
     from ...document.events import DocumentPatchedEvent
@@ -121,8 +122,10 @@ def patch_doc(events: list[DocumentPatchedEvent]) -> Message[PatchJson]:
 def apply_patch(message: Message[Any], document: Document) -> None:
     apply_patch_with_origin(message, document)
 
-def apply_patch_with_origin(message: Message[Any], document: Document, *, setter: Setter | None = None) -> None:
-    invoke_with_curdoc(document, lambda: document._apply_json_patch(message.payload, setter=setter))
+def apply_patch_with_origin(message: Message[Any], document: Document, *, setter: Setter | None = None,
+        decompression_budget: DecompressionBudget | None = None) -> None:
+    invoke_with_curdoc(document, lambda: document._apply_json_patch(message.payload, setter=setter,
+                                                                   decompression_budget=decompression_budget))
 
 def pull_doc_reply(request_id: ID, document: Document) -> Message[_PullDoc]:
     serialized = document.to_json()
@@ -151,10 +154,12 @@ def reconstruct_complete() -> Message[Empty]:
 def session_token(token: str) -> Message[_SessionToken]:
     return Message(Message.create_header("SESSION-TOKEN"), _SessionToken(token=token))
 
-def replace_document(message: Message[Any], document: Document) -> None:
+def replace_document(message: Message[Any], document: Document, *,
+        decompression_budget: DecompressionBudget | None = None) -> None:
     if "doc" not in message.content:
         raise ProtocolError(f"No doc in {message.msgtype}")
-    document.replace_with_json(Serialized(message.content["doc"], message.buffers))
+    document.replace_with_json(Serialized(message.content["doc"], message.buffers),
+                               decompression_budget=decompression_budget)
 
 def sync() -> Message[Empty]:
     return Message(Message.create_header("SYNC"), Empty())

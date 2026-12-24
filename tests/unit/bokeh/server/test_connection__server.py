@@ -35,6 +35,12 @@ def connection() -> tuple[ServerConnection, SimpleNamespace]:
     return ServerConnection(transport, session), session
 
 
+def test_default_decompression_limiter_is_shared() -> None:
+    first, _ = connection()
+    second, _ = connection()
+    assert first.decompression_limiter is second.decompression_limiter
+
+
 async def test_handle_dispatches_to_session() -> None:
     conn, session = connection()
     request = pull_doc_req()

@@ -149,6 +149,12 @@ class BokehASGI:
     to authenticate dynamic HTTP and websocket requests without depending on
     an ASGI framework. WebSocket keepalive is configured on the ASGI server,
     because ASGI does not expose portable ping-frame operations.
+
+    ``max_decompressed_bytes`` limits expanded inline bytes per incoming
+    document message to 64 MiB by default. Sustained estimated compressed
+    input plus expanded output is limited to 64 MiB/s per session and
+    256 MiB/s per instance. The setting must be a positive integer. See
+    :ref:`ug_server_decompressed_bytes` for details.
     '''
 
     def __init__(

@@ -24,6 +24,7 @@ import gzip
 import sys
 from array import array as TypedArray
 from dataclasses import dataclass, field
+from io import BytesIO
 from math import isinf, isnan
 from types import SimpleNamespace
 from typing import (
@@ -35,6 +36,7 @@ from typing import (
     Literal,
     NoReturn,
     NotRequired,
+    Protocol,
     Sequence,
     TypedDict,
     cast,
@@ -70,7 +72,9 @@ if TYPE_CHECKING:
 
 __all__ = (
     "Buffer",
+    "DecompressionBudget",
     "DeserializationError",
+    "DeserializationLimitError",
     "Deserializer",
     "Serializable",
     "SerializationError",
@@ -641,6 +645,16 @@ def collect_serialized_models(*values: Any) -> tuple[tuple[HasProps, ...], tuple
 class DeserializationError(ValueError):
     pass
 
+class DeserializationLimitError(DeserializationError):
+    """ The total decompressed inline bytes exceed the configured limit. """
+
+class DecompressionBudget(Protocol):
+    """ Account for compressed input and bound expanded inline bytes. """
+
+    def charge_input(self, size: int) -> None: ...
+
+    def read(self, stream: gzip.GzipFile, size: int) -> bytes: ...
+
 class UnknownReferenceError(DeserializationError):
 
     def __init__(self, id: ID) -> None:
@@ -648,7 +662,11 @@ class UnknownReferenceError(DeserializationError):
         self.id = id
 
 class Deserializer:
-    """ Convert from serializable representations to built-in and custom types. """
+    """ Convert from serializable representations to built-in and custom types.
+
+    ``decompression_budget`` limits inline gzip data from incoming server
+    messages. The caller owns its lifetime. Local decoding remains unrestricted.
+    """
 
     _decoders: ClassVar[dict[str, Decoder]] = {}
 
@@ -663,13 +681,16 @@ class Deserializer:
     _decoding: bool
     _buffers: dict[ID, Buffer]
     _defined_model_ids: set[ID]
+    _decompression_budget: DecompressionBudget | None
 
-    def __init__(self, references: Sequence[Model] | None = None, *, setter: Setter | None = None):
+    def __init__(self, references: Sequence[Model] | None = None, *, setter: Setter | None = None,
+            decompression_budget: DecompressionBudget | None = None):
         self._references = {obj.id: obj for obj in references or []}
         self._setter = setter
         self._decoding = False
         self._buffers = {}
         self._defined_model_ids = set()
+        self._decompression_budget = decompression_budget
 
     def has_ref(self, obj: Model) -> bool:
         return obj.id in self._references
@@ -810,7 +831,16 @@ class Deserializer:
         data = obj["data"]
 
         if isinstance(data, str):
-            return gzip.decompress(base64.b64decode(data))
+            if (budget := self._decompression_budget) is not None:
+                # Charge before Base64 decoding, which can allocate for malformed input.
+                budget.charge_input(3*len(data)//4)
+            compressed = base64.b64decode(data)
+            if budget is None:
+                return gzip.decompress(compressed)
+            with gzip.GzipFile(fileobj=BytesIO(compressed), mode="rb") as stream, BytesIO() as output:
+                while chunk := budget.read(stream, 64*1024):
+                    output.write(chunk)
+                return output.getvalue()
         elif isinstance(data, Buffer):
             buffer = data # in case of decode(encode(obj))
         else:

@@ -14,7 +14,11 @@ from __future__ import annotations
 # Imports
 #-----------------------------------------------------------------------------
 import asyncio
+import gc
+import gzip
+import weakref
 from contextvars import ContextVar
+from io import BytesIO
 from threading import Event, get_ident
 from unittest import mock
 
@@ -28,8 +32,10 @@ from bokeh.io import curdoc
 from bokeh.model import Model
 from bokeh.models import ColumnDataSource
 from bokeh.protocol import pull_doc_req
+from bokeh.protocol.message import Message
 from bokeh.server.connection import ServerConnection
 from bokeh.server.executor import _ServerExecutor
+from bokeh.server.limits import DecompressionLimiter, DecompressionResourceError
 
 # Module under test
 import bokeh.server.session as bss # isort:skip
@@ -93,6 +99,69 @@ def test_creation() -> None:
     assert s.destroyed is False
     assert s.expiration_requested is False
     assert s.expiration_blocked == 0
+
+@pytest.mark.parametrize("message_type", ["PATCH-DOC", "PUSH-DOC"])
+async def test_decompression_capacity_remains_reserved_until_cancelled_worker_finishes(message_type, monkeypatch) -> None:
+    limiter = DecompressionLimiter(max_decompressed_bytes=16)
+    limiter._max_inflight_decompressed_bytes = 8
+    session = bss.ServerSession("first", Document())
+    connection = ServerConnection(RecordingSocket(), session, decompression_limiter=limiter)
+    other_session = bss.ServerSession("second", Document())
+    started = Event()
+    release = Event()
+
+    def apply(message, document, *, decompression_budget, setter=None):
+        with gzip.GzipFile(fileobj=BytesIO(gzip.compress(b"abcdefgh"))) as stream:
+            assert decompression_budget.read(stream, 8) == b"abcdefgh"
+        started.set()
+        assert release.wait(timeout=5)
+
+    monkeypatch.setattr(bss, "apply_patch_with_origin" if message_type == "PATCH-DOC" else "replace_document", apply)
+    message = Message(Message.create_header(message_type), {})
+    task = asyncio.create_task(connection.handle(message))
+    try:
+        async with asyncio.timeout(2):
+            while not started.is_set():
+                await asyncio.sleep(0)
+        task.cancel()
+        await asyncio.sleep(0)
+        assert not task.done()
+        with limiter.budget(other_session) as budget:
+            with gzip.GzipFile(fileobj=BytesIO(gzip.compress(b"x"))) as stream:
+                with pytest.raises(DecompressionResourceError):
+                    budget.read(stream, 1)
+    finally:
+        release.set()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    with limiter.budget(other_session) as budget:
+        with gzip.GzipFile(fileobj=BytesIO(gzip.compress(b"x"))) as stream:
+            assert budget.read(stream, 1) == b"x"
+
+def test_failed_decompression_clears_payloads_before_releasing_capacity() -> None:
+    limiter = DecompressionLimiter(max_decompressed_bytes=8)
+    session = bss.ServerSession("first", Document())
+    connection = ServerConnection(RecordingSocket(), session, decompression_limiter=limiter)
+    payload_ref = None
+
+    def apply(message, document, *, decompression_budget):
+        nonlocal payload_ref
+        with gzip.GzipFile(fileobj=BytesIO(gzip.compress(b"abcdefgh"))) as stream:
+            payload = np.frombuffer(decompression_budget.read(stream, 8), dtype="uint8")
+        payload_ref = weakref.ref(payload)
+        raise ValueError("invalid content after a decoded array")
+
+    was_enabled = gc.isenabled()
+    gc.disable()
+    try:
+        with pytest.raises(ValueError):
+            session._apply_document_message(apply, Message(Message.create_header("PATCH-DOC"), {}), connection)
+        assert payload_ref is not None and payload_ref() is None
+        assert limiter._inflight == 0
+    finally:
+        if was_enabled:
+            gc.enable()
 
 def test_subscribe() -> None:
     d = Document()
