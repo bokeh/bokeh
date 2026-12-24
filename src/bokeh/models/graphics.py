@@ -27,6 +27,7 @@ from ..core.property.enum import Enum
 from ..core.property.include import Include
 from ..core.property.instance import Instance
 from ..core.property.numeric import Percent
+from ..core.property.primitive import Bool
 from ..core.property_aliases import AngleUnits
 from ..core.property_mixins import FillProps, HatchProps, LineProps
 from ..model import Model
@@ -93,6 +94,16 @@ class PathPlacement(Model):
     inset = NumberSpec(default=0, help="""
     The distance in screen pixels to move a named start or end marking inward.
     This can be a fixed value or a field in the glyph renderer's data source.
+    """)
+
+    node_boundary = Enum("none", "start", "end", default="none", help="""
+    Resolve a graph edge endpoint from the rendered node boundary. Other path
+    renderers ignore this setting.
+    """)
+
+    graph_arrowhead = Bool(default=False, help="""
+    Marks an automatically generated graph arrowhead. Its visibility follows
+    GraphRenderer.arrowheads without affecting other path markings.
     """)
 
     angle = AngleSpec(default=0, help="""

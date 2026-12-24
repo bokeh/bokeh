@@ -636,6 +636,17 @@ export class GlyphRendererView extends DataRendererView {
     }
   }
 
+  paint_mapped(ctx: Context2d): void {
+    this._mapped_for_paint = true
+    try {
+      this.paint(ctx)
+    } finally {
+      this._mapped_for_paint = false
+    }
+  }
+
+  private _mapped_for_paint = false
+
   override paint_export_overlay(ctx: Context2d): void {
     if (this.displayed && this.is_renderable) {
       for (const attachment of this._attachments.values()) {
@@ -647,7 +658,9 @@ export class GlyphRendererView extends DataRendererView {
   protected _paint(ctx: Context2d): void {
     const {has_webgl} = this
 
-    this.map_data()
+    if (!this._mapped_for_paint) {
+      this.map_data()
+    }
 
     // The glyph's bbox may depend on mapped data, which `paint()` didn't have
     // available when it positioned this renderer, so update it again.

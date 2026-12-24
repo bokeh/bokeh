@@ -13,11 +13,10 @@ import {Glyph, GlyphView, SupportsPathMarking, SupportsStrokeHitDilation} from "
 import type {SupportsHitDilation} from "./glyph"
 import {generic_line_vector_legend, path_hit_threshold} from "./utils"
 import type {PathPlacementView} from "../graphics/path_placement"
-import {Selection} from "../selections/selection"
-import {isNumber} from "core/util/types"
-
 import {path_segments} from "./marked_path"
 import type {PathSegment} from "./marked_path"
+import {Selection} from "../selections/selection"
+import {isNumber} from "core/util/types"
 
 const {abs, cos, hypot, max, min, PI, sin} = Math
 
@@ -69,7 +68,7 @@ export class SegmentView extends GlyphView {
       const length = hypot(sx1_i - sx0_i, sy1_i - sy0_i)
       const ux = length == 0 ? 0 : (sx1_i - sx0_i)/length
       const uy = length == 0 ? 0 : (sy1_i - sy0_i)/length
-      const {start, end} = this._path_marking_insets(i)
+      const {start, end} = this._path_marking_insets(i, path_segments([sx0_i, sx1_i], [sy0_i, sy1_i]))
       const line_start = min(start, length)
       const line_end = max(line_start, length - min(end, length))
 
@@ -107,7 +106,10 @@ export class SegmentView extends GlyphView {
     const length = hypot(sx1 - sx0, sy1 - sy0)
     const ux = length == 0 ? 0 : (sx1 - sx0)/length
     const uy = length == 0 ? 0 : (sy1 - sy0)/length
-    const inset = path_marking.inset.get(i)
+    const inset = path_marking.inset_for(i, path_segments([sx0, sx1], [sy0, sy1]))
+    if (!isFinite(inset)) {
+      return {sx: NaN, sy: NaN, angle: NaN}
+    }
     if (isNumber(placement)) {
       return {sx: sx0 + placement*(sx1 - sx0), sy: sy0 + placement*(sy1 - sy0), angle}
     }
@@ -118,7 +120,7 @@ export class SegmentView extends GlyphView {
     }
   }
 
-  protected _visible_segment(i: number): [{x: number, y: number}, {x: number, y: number}] {
+  protected _visible_segment(i: number, hit_padding: number = 0): [{x: number, y: number}, {x: number, y: number}] {
     const sx0 = this.sx0[i]
     const sy0 = this.sy0[i]
     const sx1 = this.sx1[i]
@@ -126,7 +128,10 @@ export class SegmentView extends GlyphView {
     const length = hypot(sx1 - sx0, sy1 - sy0)
     const ux = length == 0 ? 0 : (sx1 - sx0)/length
     const uy = length == 0 ? 0 : (sy1 - sy0)/length
-    const {start, end} = this._path_marking_insets(i)
+    const {start, end} = this._path_marking_insets(i, path_segments([sx0, sx1], [sy0, sy1]), hit_padding)
+    if (!isFinite(start + end)) {
+      return [{x: NaN, y: NaN}, {x: NaN, y: NaN}]
+    }
     const line_start = min(start, length)
     const line_end = max(line_start, length - min(end, length))
     return [
@@ -173,8 +178,9 @@ export class SegmentView extends GlyphView {
     const indices = []
 
     for (const i of candidates) {
-      const threshold2 = path_hit_threshold(this.line_width.get(i), hit_dilation)**2
-      const [p0, p1] = this._visible_segment(i)
+      const threshold = path_hit_threshold(this.line_width.get(i), hit_dilation)
+      const threshold2 = threshold**2
+      const [p0, p1] = this._visible_segment(i, threshold)
       const dist2 = hittest.dist_to_segment_squared(point, p0, p1)
       if (dist2 < threshold2 || this._hit_path_marking(point, i)) {
         indices.push(i)
