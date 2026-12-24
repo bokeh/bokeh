@@ -3,20 +3,20 @@ import * as sinon from "sinon"
 import {expect} from "#framework/assertions"
 
 import {div, MouseButton} from "@bokehjs/core/dom"
-import type {GestureHandlers, Options, PanEvent, TapEvent} from "@bokehjs/core/ui_gestures"
+import type {GestureHandlers, MoveEvent, Options, PanEvent, TapEvent} from "@bokehjs/core/ui_gestures"
 import {UIGestures} from "@bokehjs/core/ui_gestures"
 
 describe("core/ui_gestures module", () => {
   describe("UIGestures", () => {
     const pointer_id = 1 // the mouse pointer, which is always active
 
-    function pointer(type: string, x: number, y: number): PointerEvent {
+    function pointer(type: string, x: number, y: number, pointer_type: string = "mouse"): PointerEvent {
       return new PointerEvent(type, {
         bubbles: true,
         composed: true,
         cancelable: true,
         isPrimary: true,
-        pointerType: "mouse",
+        pointerType: pointer_type,
         pointerId: pointer_id,
         buttons: type == "pointerdown" ? MouseButton.Left : 0,
         clientX: x,
@@ -252,6 +252,64 @@ describe("core/ui_gestures module", () => {
         child_el.dispatchEvent(pointer("lostpointercapture", 0, 0))
         expect(events).to.be.equal(["pan_start", "pan", "pan_cancel"])
       })
+    })
+
+    it("should ignore enter and leave events for touch pointers", async () => {
+      const hover_events: MoveEvent["type"][] = []
+      const tap_events: TapEvent["type"][] = []
+      const hit_area = div()
+      document.body.append(hit_area)
+
+      const gestures = new UIGestures(hit_area, {
+        on_tap: (event) => tap_events.push(event.type),
+        on_enter: (event) => hover_events.push(event.type),
+        on_leave: (event) => hover_events.push(event.type),
+      })
+      gestures.connect_signals()
+
+      try {
+        hit_area.dispatchEvent(pointer("pointerover", 10, 10, "touch"))
+        hit_area.dispatchEvent(pointer("pointerdown", 10, 10, "touch"))
+        hit_area.dispatchEvent(pointer("pointerup", 10, 10, "touch"))
+        hit_area.dispatchEvent(pointer("pointerout", 10, 10, "touch"))
+
+        expect(tap_events).to.be.equal(["tap"])
+        expect(hover_events).to.be.equal([])
+
+        hit_area.dispatchEvent(pointer("pointerover", 10, 10, "mouse"))
+        hit_area.dispatchEvent(pointer("pointerout", 10, 10, "mouse"))
+        expect(hover_events).to.be.equal(["enter", "leave"])
+      } finally {
+        gestures.remove()
+        hit_area.remove()
+      }
+    })
+
+    it("should emit leave on lift when touch pointer moved", async () => {
+      const hover_events: MoveEvent["type"][] = []
+      const hit_area = div()
+      document.body.append(hit_area)
+
+      const gestures = new UIGestures(hit_area, {
+        on_enter: (event) => hover_events.push(event.type),
+        on_move: (event) => hover_events.push(event.type),
+        on_leave: (event) => hover_events.push(event.type),
+      })
+      gestures.connect_signals()
+
+      try {
+        hit_area.dispatchEvent(pointer("pointerover", 10, 10, "touch"))
+        hit_area.dispatchEvent(pointer("pointerdown", 10, 10, "touch"))
+        hit_area.dispatchEvent(pointer("pointermove", 20, 20, "touch"))
+        expect(hover_events).to.be.equal(["move"])
+
+        hit_area.dispatchEvent(pointer("pointerup", 20, 20, "touch"))
+        hit_area.dispatchEvent(pointer("pointerout", 20, 20, "touch"))
+        expect(hover_events).to.be.equal(["move", "leave"])
+      } finally {
+        gestures.remove()
+        hit_area.remove()
+      }
     })
   })
 })
