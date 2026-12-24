@@ -1,0 +1,1 @@
+* Fixed performance regression related to inherited image data in ``Image``-like glyphs

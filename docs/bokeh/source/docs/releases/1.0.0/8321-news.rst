@@ -1,0 +1,1 @@
+* Callback to allow ``AjaxDataSource`` to adapt JSON responses

@@ -1,0 +1,2 @@
+* Added ``Server.from_settings()`` for constructing a server from global Bokeh
+  settings

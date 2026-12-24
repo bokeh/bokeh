@@ -1,0 +1,1 @@
+* Support for loading external resources in custom models

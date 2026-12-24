@@ -1,0 +1,1 @@
+* Much more flexible embed.components that can embed multiple objects

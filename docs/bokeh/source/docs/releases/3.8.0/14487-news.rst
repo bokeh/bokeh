@@ -1,0 +1,1 @@
+* Added support for ``Plot`` side panel layouts and ``SizeBar`` annotation

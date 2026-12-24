@@ -1,0 +1,3 @@
+* Added ``figure.geometry()`` for field-based and literal geometries and migrated contour and
+  Cartopy polygon helpers to ``Geometry``. Multipart geometries share a styling and selection row,
+  while literal ``GeometryCollection`` members are separate rows.

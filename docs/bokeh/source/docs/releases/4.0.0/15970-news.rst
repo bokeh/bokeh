@@ -1,0 +1,2 @@
+* Added ``MultiScatter`` and ``figure.multi_scatter()`` for grouped markers in nested coordinate
+  columns, with selection, filtering, and hover operating on each group.

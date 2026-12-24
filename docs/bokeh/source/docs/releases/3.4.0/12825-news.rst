@@ -1,0 +1,1 @@
+* Added styling properties such as padding and border radius to ``Label`` and ``Title``. Editable labels can now be rotated.

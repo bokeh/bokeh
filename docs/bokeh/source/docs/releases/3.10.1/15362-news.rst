@@ -1,0 +1,1 @@
+* Correct type hints in ``bokeh.transform``

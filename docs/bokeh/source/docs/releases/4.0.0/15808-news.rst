@@ -1,0 +1,2 @@
+* Separated the abstract ``Plot`` base from Cartesian ``XYPlot`` and ``XYPlotView``, with an
+  explicit ``CartesianMapping`` coordinate system.

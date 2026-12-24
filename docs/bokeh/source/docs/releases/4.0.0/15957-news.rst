@@ -1,0 +1,2 @@
+* Added document-wide light and dark color schemes with ``Document.config.color_scheme`` and
+  synchronized ``LightDark`` controls, available as a button group, switch, toggle, or dropdown.

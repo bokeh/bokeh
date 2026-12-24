@@ -1,0 +1,1 @@
+* Oval legend renders correctly

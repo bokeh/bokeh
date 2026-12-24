@@ -1,0 +1,1 @@
+* Apply themes in ``json_item()``

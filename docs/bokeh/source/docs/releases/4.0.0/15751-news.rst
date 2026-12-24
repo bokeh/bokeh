@@ -1,0 +1,2 @@
+* Added automatic contour labels with optional gaps in contour strokes through
+  ``ContourRenderer.add_labels()``.

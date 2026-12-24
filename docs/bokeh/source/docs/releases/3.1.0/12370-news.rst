@@ -1,0 +1,1 @@
+* JavaScript event hooks for ``document_ready`` and ``connection_lost``

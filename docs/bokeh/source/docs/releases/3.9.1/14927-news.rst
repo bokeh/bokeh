@@ -1,0 +1,1 @@
+* Fixed missing ``vline`` hover hits for ``MultiLine`` glyph

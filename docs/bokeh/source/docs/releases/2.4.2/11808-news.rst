@@ -1,0 +1,1 @@
+* Don't unnecessarily update node/edge renderers in graphs

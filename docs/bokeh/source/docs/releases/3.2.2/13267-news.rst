@@ -1,0 +1,1 @@
+* Allow to merge Toolbar.active_* and other properties

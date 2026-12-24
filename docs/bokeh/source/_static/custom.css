@@ -493,3 +493,80 @@ table.dataframe tbody tr:nth-child(odd) {
 table.dataframe tbody tr:hover {
   background: rgba(66, 165, 245, 0.2);
 }
+
+/* Cached GitHub issue and pull request previews. */
+.github-link-card {
+  position: fixed;
+  z-index: 1080;
+  width: 20rem;
+  max-width: calc(100vw - 16px);
+  padding: 0.75rem 1rem;
+  color: var(--pst-color-text-base);
+  background: var(--pst-color-surface);
+  border: 1px solid var(--pst-color-border);
+  border-radius: 0.5rem;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 18%);
+  font-size: 0.9rem;
+  pointer-events: none;
+}
+
+.github-link-card__details {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+  color: var(--pst-color-text-muted);
+}
+
+.github-link-card__state {
+  padding: 0 0.45rem;
+  border: 1px solid var(--pst-color-border);
+  border-radius: 1rem;
+}
+
+.github-link-card__title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.migration-family {
+  margin-block: .25rem;
+}
+
+.migration-family > summary {
+  cursor: pointer;
+  color: var(--pst-color-text-muted);
+  font-size: .9rem;
+  font-weight: 500;
+  list-style: none;
+  padding: .4rem .5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.migration-family > summary::-webkit-details-marker {
+  display: none;
+}
+
+.migration-family > summary::after {
+  content: "";
+  width: .4rem;
+  height: .4rem;
+  border-right: 1px solid currentColor;
+  border-bottom: 1px solid currentColor;
+  transform: rotate(-45deg);
+  margin-right: .25rem;
+}
+
+.migration-family[open] > summary::after {
+  transform: rotate(45deg);
+}
+
+.migration-family > ul {
+  margin: 0 0 .5rem .5rem;
+}
+
+.migration-family .bd-sidenav .nav-item > a {
+  padding-block: .25rem;
+}

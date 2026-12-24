@@ -1,0 +1,1 @@
+* Added missing reference documentation entry for ``bokeh.document.models``

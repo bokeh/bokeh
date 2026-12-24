@@ -1,0 +1,1 @@
+* Improved type hints of ``gridplot()``

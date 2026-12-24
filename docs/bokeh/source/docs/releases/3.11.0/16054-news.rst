@@ -1,0 +1,2 @@
+* BokehASGI adds version identifiers to BokehJS URLs and handles
+  conditional GET and HEAD requests so browsers can reuse cached files.

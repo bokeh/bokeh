@@ -1,0 +1,1 @@
+* Added optional dependency groups, including ``pip install bokeh[all]``
