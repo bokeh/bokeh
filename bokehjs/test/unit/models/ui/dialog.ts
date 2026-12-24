@@ -6,7 +6,7 @@ import {Pane} from "@bokehjs/models/ui/pane"
 import {HTML, HTMLView} from "@bokehjs/models/dom/html"
 import {Node} from "@bokehjs/models/coordinates/node"
 import {build_view} from "@bokehjs/core/build_views"
-import {bounding_box, MouseButton} from "@bokehjs/core/dom"
+import {bounding_box, div, MouseButton} from "@bokehjs/core/dom"
 import * as dialogs from "@bokehjs/styles/dialogs.css"
 
 describe("models/ui/dialog module", () => {
@@ -254,6 +254,77 @@ describe("models/ui/dialog module", () => {
       drag(title_el, [100, 60], [5000, 5000])
       const {right, bottom} = bounding_box(view.el)
       expect({right, bottom}).to.be.equal({right: innerWidth - inset, bottom: innerHeight - inset})
+    })
+
+    it("should mount fixed dialogs in document.body when rendered into a container", async () => {
+      const container = div()
+      document.body.append(container)
+      try {
+        const dialog = Dialog.create({title: "A dialog", content: "Content"})
+        const view = await build_view(dialog)
+        try {
+          view.build(container)
+          expect(view.el.parentElement).to.be.identical(document.body)
+        } finally {
+          view.remove()
+        }
+      } finally {
+        container.remove()
+      }
+    })
+
+    it("should move, resize, and collapse without jumping inside a shifted containing block", async () => {
+      const container = div({style: {position: "fixed", left: "0px", top: "0px", width: "600px", height: "400px", transform: "translate(120px, 80px)"}})
+      document.body.append(container)
+      try {
+        const dialog = Dialog.create({
+          title: "A dialog",
+          content: "Content",
+          stylesheets: [":host { position: absolute; }"],
+        })
+        const view = await build_view(dialog)
+        try {
+          view.build(container)
+          expect(view.el.parentElement).to.be.identical(container)
+
+          const bbox = () => {
+            const {left, top, width, height} = bounding_box(view.el)
+            return {left, top, width, height}
+          }
+          const initial = bbox()
+
+          const title_el = view.shadow_el.querySelector<HTMLElement>(`.${dialogs.title}`)
+          expect_not_null(title_el)
+
+          drag(title_el, [initial.left + 20, initial.top + 10], [initial.left + 35, initial.top])
+          expect(bbox()).to.be.equal({...initial, left: initial.left + 15, top: initial.top - 10})
+
+          const left_handle = view.shadow_el.querySelector<HTMLElement>(`.${dialogs.resize_left}`)
+          expect_not_null(left_handle)
+
+          const before_resize = bbox()
+          drag(left_handle, [before_resize.left, before_resize.top + 20], [before_resize.left - 20, before_resize.top + 20])
+          expect(bbox()).to.be.equal({
+            ...before_resize,
+            left: before_resize.left - 20,
+            width: before_resize.width + 20,
+          })
+
+          const before_collapse = bbox()
+          view.collapse()
+          expect({left: bbox().left, top: bbox().top, width: bbox().width}).to.be.equal({
+            left: before_collapse.left,
+            top: before_collapse.top,
+            width: before_collapse.width,
+          })
+          view.collapse()
+          expect(bbox()).to.be.equal(before_collapse)
+        } finally {
+          view.remove()
+        }
+      } finally {
+        container.remove()
+      }
     })
   })
 })

@@ -200,7 +200,7 @@ export class DialogView extends UIElementView {
   })
 
   protected readonly _drag = new DragSession<Box.HitTarget, BBox>(({left, top, width, height}) => {
-    this._reposition({left, top, width, height})
+    this._reposition_bbox({left, top, width, height})
   })
 
   protected _on_pan_start(target: Box.HitTarget, _event: PanEvent): void {
@@ -213,7 +213,7 @@ export class DialogView extends UIElementView {
   protected _on_pan(event: PanEvent): void {
     if (this._drag.is_active) {
       const {target, snapshot: bbox} = this._drag.state
-      this._reposition(this._move_bbox(target, bbox, event.dx, event.dy))
+      this._reposition_bbox(this._move_bbox(target, bbox, event.dx, event.dy))
     }
   }
 
@@ -251,6 +251,25 @@ export class DialogView extends UIElementView {
   protected _maximize_el: HTMLElement
   protected _close_el: HTMLElement
 
+  protected _containing_block_origin(): {x: number, y: number} {
+    if (!this.el.isConnected) {
+      return {x: 0, y: 0}
+    }
+    const {left: rect_left, top: rect_top} = this.el.getBoundingClientRect()
+    const {position, left, top} = getComputedStyle(this.el)
+    const css_left = parseFloat(left)
+    const css_top = parseFloat(top)
+    return {
+      x: isFinite(css_left) ? rect_left - css_left : (position == "relative" ? rect_left : 0),
+      y: isFinite(css_top) ? rect_top - css_top : (position == "relative" ? rect_top : 0),
+    }
+  }
+
+  protected _reposition_bbox({left, top, width, height}: {left: number, top: number, width: number, height: CSSVal}): void {
+    const {x, y} = this._containing_block_origin()
+    this._reposition({left: left - x, top: top - y, width, height})
+  }
+
   protected _reposition(position: CSSPosition): void {
     this._position.replace(":host", {
       left: "left" in position ? px(position.left) : "unset",
@@ -262,6 +281,13 @@ export class DialogView extends UIElementView {
     })
 
     this.update_bbox()
+  }
+
+  override render_to(target: globalThis.Node): void {
+    super.render_to(target)
+    if (this.el.parentNode != document.body && getComputedStyle(this.el).position == "fixed") {
+      document.body.appendChild(this.el)
+    }
   }
 
   override render(): void {
@@ -440,7 +466,7 @@ export class DialogView extends UIElementView {
         return _normal_bbox
       }
     })()
-    this._reposition(position)
+    this._reposition_bbox(position)
     this._collapse(!this._collapsed)
   }
   protected _collapse(value: boolean) {
@@ -453,22 +479,20 @@ export class DialogView extends UIElementView {
 
   protected _minimized: boolean = false
   minimize(): void {
-    const position = (() => {
-      if (!this._minimized) {
-        this._pin(false)
-        this._collapse(false)
-        this._maximize(false)
-        this._normal_bbox ??= bounding_box(this.el)
-        return {width: "auto", height: "max-content"}
-      } else {
-        const {_normal_bbox} = this
-        assert(_normal_bbox != null)
-        this._normal_bbox = null
-        return _normal_bbox
-      }
-    })()
-    this._reposition(position)
-    this._minimize(!this._minimized)
+    if (!this._minimized) {
+      this._pin(false)
+      this._collapse(false)
+      this._maximize(false)
+      this._normal_bbox ??= bounding_box(this.el)
+      this._reposition({width: "auto", height: "max-content"})
+      this._minimize(true)
+    } else {
+      const {_normal_bbox} = this
+      assert(_normal_bbox != null)
+      this._normal_bbox = null
+      this._minimize(false)
+      this._reposition_bbox(_normal_bbox)
+    }
   }
   protected _minimize(value: boolean): void {
     if (this._minimized != value) {
@@ -483,21 +507,19 @@ export class DialogView extends UIElementView {
 
   protected _maximized: boolean = false
   maximize(): void {
-    const position = (() => {
-      if (!this._maximized) {
-        this._collapse(false)
-        this._minimize(false)
-        this._normal_bbox ??= bounding_box(this.el)
-        return {left: 0, top: 0, width: "100%", height: "100%"}
-      } else {
-        const {_normal_bbox} = this
-        assert(_normal_bbox != null)
-        this._normal_bbox = null
-        return _normal_bbox
-      }
-    })()
-    this._reposition(position)
-    this._maximize(!this._maximized)
+    if (!this._maximized) {
+      this._collapse(false)
+      this._minimize(false)
+      this._normal_bbox ??= bounding_box(this.el)
+      this._reposition({left: 0, top: 0, width: "100%", height: "100%"})
+      this._maximize(true)
+    } else {
+      const {_normal_bbox} = this
+      assert(_normal_bbox != null)
+      this._normal_bbox = null
+      this._reposition_bbox(_normal_bbox)
+      this._maximize(false)
+    }
   }
   protected _maximize(value: boolean): void {
     if (this._maximized != value) {
@@ -513,7 +535,7 @@ export class DialogView extends UIElementView {
     this._maximize(false)
     const {_normal_bbox} = this
     if (_normal_bbox != null) {
-      this._reposition(_normal_bbox)
+      this._reposition_bbox(_normal_bbox)
       this._normal_bbox = null
     }
   }
