@@ -34,6 +34,7 @@ from bokeh.models import (
     MetricLength,
     Node,
     PolyAnnotation,
+    ReciprocalMetricLength,
     ScaleBar,
     Slope,
     Span,
@@ -317,6 +318,26 @@ def test_ScaleBar_dimensional() -> None:
     scale_bar = ScaleBar(unit="''", dimensional=angular)
     assert scale_bar.unit == "''"
     assert scale_bar.dimensional.is_known("''")
+
+
+def test_Metric_is_known() -> None:
+    metric = Metric(base_unit="eV")
+    assert metric.is_known("eV")
+    assert metric.is_known("MeV")
+    assert metric.is_known("µeV")
+    assert not metric.is_known("bogus")
+    assert not metric.is_known("eV/s")
+
+    reciprocal = ReciprocalMetricLength()
+    assert reciprocal.is_known("m⁻1")
+    assert reciprocal.is_known("km⁻1")
+    assert not reciprocal.is_known("m")
+    assert not reciprocal.is_known("bogus")
+
+    valid = ScaleBar(unit="km")
+    assert check_integrity([valid]).error == []
+    invalid = ScaleBar(unit="bogus")
+    assert [issue.name for issue in check_integrity([invalid]).error] == ["NON_MATCHING_SCALE_BAR_UNIT"]
 
 
 def test_BoxAnnotation() -> None:
