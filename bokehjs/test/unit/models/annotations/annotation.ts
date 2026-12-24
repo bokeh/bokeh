@@ -107,8 +107,8 @@ describe("AnnotationView", () => {
     const source = ColumnDataSource.create({data: {colname: [1]}})
     const replacement = RecordDataSource.create({records: [{colname: 2}]})
     const model = SubclassWithNumberSpec.create({source})
-    const parent = await plot()
-    const view = await build_view(model, {parent})
+    using parent = await plot()
+    using view = await build_view(model, {parent})
     using prepare = restorable(spy(view, "set_data"))
 
     source.patch({colname: [[0, 3]]})
@@ -126,6 +126,5 @@ describe("AnnotationView", () => {
     prepare.resetHistory()
     replacement.data_changed.emit({structural: true})
     expect(prepare.callCount).to.be.equal(0)
-    parent.remove()
   })
 })
