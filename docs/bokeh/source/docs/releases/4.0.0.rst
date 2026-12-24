@@ -695,3 +695,5 @@ Bug fixes
   or zero height as a line. Such rects are now skipped, as on the canvas and SVG
   backends (:bokeh-issue:`15990`).
 * Fixed ``PointDrawTool`` moving points incorrectly with Log axis (:bokeh-pull:`15892`).
+* Fixed ``varying_alpha_palette`` raising ``ZeroDivisionError`` for palettes shorter than two colors; it now raises a more informative ``ValueError`` (:bokeh-pull:`15665`).
+* Fixed ``varying_alpha_palette`` raising ``ZeroDivisionError`` for palettes shorter than two colors. It now raises ``ValueError`` in that case, and also raises ``ValueError`` for ``n=0`` and negative ``n`` instead of generating a default palette (:bokeh-pull:`15665`).
