@@ -82,6 +82,31 @@ describe("LogTicker Model", () => {
       expect(ticks.minor).to.be.equal([2, 4, 6, 8, 10, 20, 40, 60, 80, 100, 200, 400, 600, 800, 1000])
     })
 
+    it("should use log ticks for exact two-decade ranges", () => {
+      const ticker = LogTicker.create({num_minor_ticks: 0})
+      const ranges: [number, number, number[]][] = [
+        [10, 1000, [10, 100, 1000]],
+        [0.01, 1, [0.01, 0.1, 1]],
+        [0.1, 10, [0.1, 1, 10]],
+      ]
+      for (const [low, high, expected] of ranges) {
+        const ticks = ticker.get_ticks_no_defaults(low, high, NaN, 4)
+        expect(ticks.major).to.be.equal(expected)
+      }
+    })
+
+    it("should use linear ticks for a range just below two decades", () => {
+      const ticker = LogTicker.create({num_minor_ticks: 0})
+      const ticks = ticker.get_ticks_no_defaults(20, 1800, NaN, 4)
+      expect(ticks.major).to.be.equal([500, 1000, 1500])
+    })
+
+    it("should use log ticks for exact two-decade ranges with base 2", () => {
+      const ticker = LogTicker.create({base: 2, num_minor_ticks: 0})
+      const ticks = ticker.get_ticks_no_defaults(2**4, 2**6, NaN, 4)
+      expect(ticks.major).to.be.equal([2**4, 2**5, 2**6])
+    })
+
     // range below 1
 
     it("should have correct default ticks for (1e-8, 1e-6) range", () => {
