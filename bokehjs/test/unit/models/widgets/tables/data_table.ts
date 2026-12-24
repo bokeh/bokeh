@@ -431,4 +431,61 @@ describe("data_table module", () => {
       }
     })
   })
+
+  describe("DataTable with frozen rows and columns", () => {
+
+    async function make_table(n: number, attrs: Partial<DataTable.Attrs>) {
+      const source = ColumnDataSource.create({data: {x: range(0, n)}})
+      const columns = [TableColumn.create({field: "x"}), TableColumn.create({field: "x"})]
+      const table = DataTable.create({source, columns, width: 400, height: 250, index_position: null, ...attrs})
+      const {view} = await display(table, [400, 250])
+      const grid = (view as any).grid
+      return {source, view, grid}
+    }
+
+    it("should keep frozen_rows in sync with the number of rows", async () => {
+      const {source, view, grid} = await make_table(0, {frozen_rows: 2})
+      expect(grid.getOptions().pinning.rows).to.be.equal({top: [], bottom: []})
+
+      source.stream({x: range(0, 10)})
+      await view.ready
+      expect(grid.getOptions().pinning.rows).to.be.equal({top: [0, 1], bottom: []})
+    })
+
+    it("should keep the last rows frozen when data changes with negative frozen_rows", async () => {
+      const {source, view, grid} = await make_table(20, {frozen_rows: -2})
+
+      source.stream({x: range(20, 30)})
+      await view.ready
+      expect(grid.getOptions().pinning.rows).to.be.equal({top: [], bottom: [28, 29]})
+
+      source.data = {x: range(0, 5)}
+      await view.ready
+      expect(grid.getOptions().pinning.rows).to.be.equal({top: [], bottom: [3, 4]})
+    })
+
+    it("should not grow a short table to make room for unfrozen rows", async () => {
+      for (const frozen_rows of [6, -6]) {
+        const {view} = await make_table(20, {frozen_rows, height: 200})
+        const viewport = view.shadow_el.querySelector<HTMLElement>(".slick-viewport")!
+        expect(viewport.getBoundingClientRect().bottom).to.be.below(view.el.getBoundingClientRect().bottom + 1)
+      }
+    })
+
+    it("should not open an alert when columns can't be frozen", async () => {
+      const alert = spy(window, "alert")
+      try {
+        await make_table(5, {frozen_columns: 2})
+        expect(alert.called).to.be.false
+      } finally {
+        alert.restore()
+      }
+    })
+
+    it("should hide the header with header_row=false and frozen_columns", async () => {
+      const {view} = await make_table(5, {frozen_columns: 1, header_row: false})
+      const header = view.shadow_el.querySelector<HTMLElement>(".slick-header")!
+      expect(header.offsetHeight).to.be.below(2)
+    })
+  })
 })

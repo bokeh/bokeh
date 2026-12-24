@@ -1,4 +1,7 @@
-import {SlickGrid, SlickCellExternalCopyManager, SlickRowSelectionModel, SlickCheckboxSelectColumn} from "slickgrid"
+import {
+  SlickGrid, SlickCellExternalCopyManager, SlickRowSelectionModel,
+  SlickCheckboxSelectColumn, RowSelectionMode,
+} from "slickgrid"
 import type {
   SlickDataView, Column, ItemMetadata, GridOption, ColumnSort, OnSelectedRowsChangedEventArgs,
   MultiColumnSort, SingleColumnSort, SlickEventData,
@@ -9,6 +12,7 @@ import {div} from "core/dom"
 import type {Arrayable} from "core/types"
 import {dict} from "core/util/object"
 import {unique_id} from "core/util/string"
+import {logger} from "core/logging"
 import {isString, isNumber} from "core/util/types"
 import {some, range, sort, sorted} from "core/util/array"
 import {filter} from "core/util/arrayable"
@@ -29,14 +33,10 @@ import type {PatchSet} from "core/patching"
 
 import tables_css, * as tables from "styles/widgets/tables.css"
 import slickgrid_css from "styles/widgets/slickgrid.css"
-import Sortable from "sortablejs"
 
 const {abs, ceil, max, min} = Math
 
-// Explicitly attach it to the window so SlickGrid can see it
-if (typeof window !== "undefined") {
-  (window as any).Sortable = Sortable
-}
+type Pinning = NonNullable<GridOption<Column<Item>>["pinning"]>
 
 export const AutosizeModes = {
   fit_columns: "FCV" as const,
@@ -303,6 +303,21 @@ export class DataTableView extends WidgetView {
     }
   }
 
+  /** SlickGrid pins rows by index, so this depends on the current number of rows. */
+  protected _pinned_rows(): Pinning["rows"] | null {
+    const {frozen_rows} = this.model
+    if (frozen_rows == null || frozen_rows == 0) {
+      return null
+    }
+
+    const length = this.data.getLength()
+    const n = min(abs(frozen_rows), length)
+
+    return frozen_rows > 0
+      ? {top: range(0, n), bottom: []}
+      : {top: [], bottom: range(length - n, length)}
+  }
+
   updateGrid(): void {
     if (!this._is_grid_initialized() || !this._subset_views.has(this.model.view)) {
       return
@@ -321,6 +336,11 @@ export class DataTableView extends WidgetView {
 
       this.data.sort_data(sorters)
     }
+    const rows = this._pinned_rows()
+    if (rows != null) {
+      this.grid.setOptions({pinning: {rows}})
+    }
+
     this.updateSelection()
     this.grid.invalidate()
     this.updateLayout(true, true)
@@ -368,6 +388,7 @@ export class DataTableView extends WidgetView {
       name: this.model.index_header,
       field: DTINDEX_NAME,
       width: this.model.index_width,
+      autoSize: {rowSelectionMode: RowSelectionMode.AllRows},
       behavior: "select",
       cannotTriggerInsert: true,
       resizable: false,
@@ -415,13 +436,21 @@ export class DataTableView extends WidgetView {
       }
     }
 
-    let frozen_row = -1
-    let frozen_bottom = false
-    const {frozen_rows, frozen_columns} = this.model
-    const frozen_column = frozen_columns == null ? -1 : frozen_columns-1
-    if (frozen_rows != null) {
-      frozen_bottom = frozen_rows < 0
-      frozen_row = abs(frozen_rows)
+    this.data = new TableDataProvider(this.model.source, this.model.view)
+
+    const {frozen_columns} = this.model
+    const pinning: Pinning = {}
+
+    if (frozen_columns != null && frozen_columns > 0) {
+      const left = min(frozen_columns - 1, columns.length - 1)
+      if (left >= 0) {
+        pinning.columns = {left}
+      }
+    }
+
+    const rows = this._pinned_rows()
+    if (rows != null) {
+      pinning.rows = rows
     }
 
     const options: GridOption<Column<Item>> = {
@@ -433,9 +462,11 @@ export class DataTableView extends WidgetView {
       autoEdit: this.model.auto_edit,
       autoHeight: false,
       rowHeight: this.model.row_height,
-      frozenColumn: frozen_column,
-      frozenRow: frozen_row,
-      frozenBottom: frozen_bottom,
+      pinning,
+      // By default SlickGrid grows the grid to keep 3 unpinned rows visible
+      docking: {minCenterRowCount: 0},
+      // SlickGrid's default is window.alert()
+      errorCallback: (message) => logger.warn(message),
       explicitInitialization: false,
       multiSelect: this.model.multi_selectable,
       shadowRoot: this.shadow_el,
@@ -443,7 +474,6 @@ export class DataTableView extends WidgetView {
       viewportSwitchToScrollModeWidthPercent: 100,
     }
 
-    this.data = new TableDataProvider(this.model.source, this.model.view)
     this.grid = new SlickGrid(this.wrapper_el, this.data, columns, options)
 
     if (this.autosize == AutosizeModes.fit_viewport) {
@@ -528,7 +558,7 @@ export class DataTableView extends WidgetView {
   }
 
   _hide_header(): void {
-    for (const el of this.shadow_el.querySelectorAll(".slick-header-columns")) {
+    for (const el of this.shadow_el.querySelectorAll(".slick-header-columns, .slick-header-columns-root")) {
       (el as HTMLElement).style.height = "0px"
     }
     this.grid.resizeCanvas()
