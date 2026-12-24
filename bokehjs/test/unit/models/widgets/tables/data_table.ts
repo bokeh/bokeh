@@ -464,6 +464,14 @@ describe("data_table module", () => {
       expect(grid.getOptions().pinning.rows).to.be.equal({top: [], bottom: [3, 4]})
     })
 
+    it("should not grow a short table to make room for unfrozen rows", async () => {
+      for (const frozen_rows of [6, -6]) {
+        const {view} = await make_table(20, {frozen_rows, height: 200})
+        const viewport = view.shadow_el.querySelector<HTMLElement>(".slick-viewport")!
+        expect(viewport.getBoundingClientRect().bottom).to.be.below(view.el.getBoundingClientRect().bottom + 1)
+      }
+    })
+
     it("should not open an alert when columns can't be frozen", async () => {
       const alert = spy(window, "alert")
       try {

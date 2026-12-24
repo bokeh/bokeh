@@ -463,6 +463,8 @@ export class DataTableView extends WidgetView {
       autoHeight: false,
       rowHeight: this.model.row_height,
       pinning,
+      // By default SlickGrid grows the grid to keep 3 unpinned rows visible
+      docking: {minCenterRowCount: 0},
       // SlickGrid's default is window.alert()
       errorCallback: (message) => logger.warn(message),
       explicitInitialization: false,
