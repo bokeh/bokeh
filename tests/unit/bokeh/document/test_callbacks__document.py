@@ -15,6 +15,8 @@ from __future__ import annotations
 #-----------------------------------------------------------------------------
 import gc
 import logging
+import threading
+import time
 import weakref
 from typing import Any
 from unittest.mock import MagicMock, patch
@@ -455,6 +457,56 @@ class TestDocumentCallbackManager:
         assert cm.hold_value == policy
         cm.unhold() # type: ignore[unreachable] # mypy 2.x over-narrows after the parametrized literal assertion
         assert cm.hold_value is None
+
+    def test_take_held_events(self) -> None:
+        d = Document()
+        cm = bdc.DocumentCallbackManager(d)
+        cm.hold("collect")
+        event = DocumentChangedEvent(d, None)
+        cm.trigger_on_change(event)
+        assert cm.take_held_events() == [event]
+        assert cm._held_events == []
+
+    def test_unhold_does_not_lose_event_added_concurrently(self) -> None:
+        d = Document()
+        cm = bdc.DocumentCallbackManager(d)
+        cm.hold("collect")
+
+        first = DocumentChangedEvent(d, None)
+        second = DocumentChangedEvent(d, None)
+        received: list[DocumentChangedEvent] = []
+        cm.on_change(received.append)
+
+        append_started = threading.Event()
+        allow_append = threading.Event()
+
+        class BlockingList(list[DocumentChangedEvent]):
+            def append(self, event: DocumentChangedEvent) -> None:
+                append_started.set()
+                assert allow_append.wait(timeout=5)
+                super().append(event)
+
+        blocking = BlockingList([first])
+        cm._held_events = blocking
+
+        producer = threading.Thread(target=cm.trigger_on_change, args=(second,))
+        producer.start()
+        assert append_started.wait(timeout=5)
+
+        consumer = threading.Thread(target=cm.unhold)
+        consumer.start()
+
+        # Let unhold reach the handoff before releasing the blocked append.
+        deadline = time.monotonic() + 0.2
+        while cm._held_events is blocking and time.monotonic() < deadline:
+            time.sleep(0.001)
+
+        allow_append.set()
+        producer.join(timeout=5)
+        consumer.join(timeout=5)
+        assert not producer.is_alive()
+        assert not consumer.is_alive()
+        assert received == [first, second]
 
     @patch("bokeh.document.callbacks.DocumentCallbackManager.trigger_on_change")
     def test_unhold_triggers_events(self, mock_trigger: MagicMock) -> None:
