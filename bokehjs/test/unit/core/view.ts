@@ -272,14 +272,12 @@ describe("core/view", () => {
     })
 
     it("should stop listening to DOM events on shared targets after being removed", async () => {
-      const view = await build_view(ListeningModel.create())
+      using view = await build_view(ListeningModel.create())
 
-      try {
-        document.dispatchEvent(new Event("some_event"))
-        expect(view.received).to.be.equal(1)
-      } finally {
-        view.remove()
-      }
+      document.dispatchEvent(new Event("some_event"))
+      expect(view.received).to.be.equal(1)
+
+      view.remove()
 
       document.dispatchEvent(new Event("some_event"))
       expect(view.received).to.be.equal(1)

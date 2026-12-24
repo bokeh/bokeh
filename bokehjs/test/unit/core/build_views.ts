@@ -898,14 +898,9 @@ describe("core/build_views", () => {
       return [model, model_gate]
     }
 
-    async function setup() {
-      const parent = await build_view(GatedModel.create())
-      const slot = new ChildViewSlot<GatedModel>(parent)
-      return {parent, slot}
-    }
-
     it("should build a view and replace it with a newer one", async () => {
-      const {parent, slot} = await setup()
+      using parent = await build_view(GatedModel.create())
+      const slot = new ChildViewSlot<GatedModel>(parent)
       const model0 = GatedModel.create()
       const model1 = GatedModel.create()
 
@@ -921,11 +916,11 @@ describe("core/build_views", () => {
 
       expect(await slot.build(null)).to.be.true
       expect(slot.view).to.be.null
-      parent.remove()
     })
 
     it("should discard a superseded build that finishes last", async () => {
-      const {parent, slot} = await setup()
+      using parent = await build_view(GatedModel.create())
+      const slot = new ChildViewSlot<GatedModel>(parent)
       const [model0, gate0] = gated()
       const model1 = GatedModel.create()
 
@@ -941,11 +936,11 @@ describe("core/build_views", () => {
       expect(slot.view).to.be.equal(view1)
       expect(view1?.is_destroyed).to.be.false
       expect(parent.owner.query_one((view) => view.model == model0)).to.be.null
-      parent.remove()
     })
 
     it("should discard a superseded build that finishes first", async () => {
-      const {parent, slot} = await setup()
+      using parent = await build_view(GatedModel.create())
+      const slot = new ChildViewSlot<GatedModel>(parent)
       const [model0, gate0] = gated()
       const [model1, gate1] = gated()
 
@@ -959,11 +954,11 @@ describe("core/build_views", () => {
       gate1.resolve()
       expect(await build1).to.be.true
       expect(slot.view?.model).to.be.equal(model1)
-      parent.remove()
     })
 
     it("should let clearing supersede a pending build", async () => {
-      const {parent, slot} = await setup()
+      using parent = await build_view(GatedModel.create())
+      const slot = new ChildViewSlot<GatedModel>(parent)
       const [model0, gate0] = gated()
 
       const build0 = slot.build(model0)
@@ -972,11 +967,11 @@ describe("core/build_views", () => {
       gate0.resolve()
       expect(await build0).to.be.false
       expect(slot.view).to.be.null
-      parent.remove()
     })
 
     it("should discard a build that finishes after its parent was removed", async () => {
-      const {parent, slot} = await setup()
+      using parent = await build_view(GatedModel.create())
+      const slot = new ChildViewSlot<GatedModel>(parent)
       const [model0, gate0] = gated()
 
       const build0 = slot.build(model0)
@@ -988,7 +983,8 @@ describe("core/build_views", () => {
     })
 
     it("should rethrow a failure of the current build and keep the previous view", async () => {
-      const {parent, slot} = await setup()
+      using parent = await build_view(GatedModel.create())
+      const slot = new ChildViewSlot<GatedModel>(parent)
       const model0 = GatedModel.create()
       const [model1, gate1] = gated()
 
@@ -1006,11 +1002,11 @@ describe("core/build_views", () => {
       expect(error).to.be.instanceof(Error)
       expect(slot.view).to.be.equal(view0)
       expect(view0?.is_destroyed).to.be.false
-      parent.remove()
     })
 
     it("should ignore a failure of a superseded build", async () => {
-      const {parent, slot} = await setup()
+      using parent = await build_view(GatedModel.create())
+      const slot = new ChildViewSlot<GatedModel>(parent)
       const [model0, gate0] = gated()
       const model1 = GatedModel.create()
 
@@ -1020,11 +1016,11 @@ describe("core/build_views", () => {
       gate0.reject(new Error("failed"))
       expect(await build0).to.be.false
       expect(slot.view?.model).to.be.equal(model1)
-      parent.remove()
     })
 
     it("should let a clear triggered by removal of the outgoing view supersede the build", async () => {
-      const {parent, slot} = await setup()
+      using parent = await build_view(GatedModel.create())
+      const slot = new ChildViewSlot<GatedModel>(parent)
       const model0 = GatedModel.create()
       const model1 = GatedModel.create()
 
@@ -1043,11 +1039,11 @@ describe("core/build_views", () => {
       expect(slot.view).to.be.null
       expect(view0.is_destroyed).to.be.true
       expect(parent.owner.query_one((view) => view.model == model1)).to.be.null
-      parent.remove()
     })
 
     it("should let a build triggered by removal of the outgoing view supersede the build", async () => {
-      const {parent, slot} = await setup()
+      using parent = await build_view(GatedModel.create())
+      const slot = new ChildViewSlot<GatedModel>(parent)
       const model0 = GatedModel.create()
       const model1 = GatedModel.create()
       const model2 = GatedModel.create()
@@ -1069,11 +1065,11 @@ describe("core/build_views", () => {
       expect(await reentrant[0]).to.be.true
       expect(slot.view?.model).to.be.equal(model2)
       expect(view1?.is_destroyed).to.be.true
-      parent.remove()
     })
 
     it("should remove the current view and invalidate pending builds on remove()", async () => {
-      const {parent, slot} = await setup()
+      using parent = await build_view(GatedModel.create())
+      const slot = new ChildViewSlot<GatedModel>(parent)
       const model0 = GatedModel.create()
       const [model1, gate1] = gated()
 
@@ -1088,7 +1084,6 @@ describe("core/build_views", () => {
       gate1.resolve()
       expect(await build1).to.be.false
       expect(slot.view).to.be.null
-      parent.remove()
     })
   })
 })

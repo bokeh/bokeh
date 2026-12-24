@@ -333,19 +333,15 @@ describe("core/visuals", () => {
       it("should handle oklch() and color-mix() CSS color variables in doit", async () => {
         for (const css_color of ["oklch(0.7 0.1 180)", "color-mix(in srgb, black 50%, white)"]) {
           const model = SomeModel.create({text_color: null, text_outline_color: null})
-          const view = await build_view(model)
+          using view = await build_view(model)
           document.body.appendChild(view.el)
-          try {
-            view.el.style.setProperty("--bk-text-color", css_color)
-            expect(view.visuals.text.doit).to.be.true
+          view.el.style.setProperty("--bk-text-color", css_color)
+          expect(view.visuals.text.doit).to.be.true
 
-            view.el.style.removeProperty("--bk-text-color")
-            view.el.style.setProperty("--bk-text-outline-color", css_color)
-            view.visuals.text.update()
-            expect(view.visuals.text.doit).to.be.true
-          } finally {
-            view.remove()
-          }
+          view.el.style.removeProperty("--bk-text-color")
+          view.el.style.setProperty("--bk-text-outline-color", css_color)
+          view.visuals.text.update()
+          expect(view.visuals.text.doit).to.be.true
         }
       })
     })

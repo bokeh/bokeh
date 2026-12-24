@@ -243,15 +243,13 @@ describe("Plot module", () => {
 
     it("should stop responding to visual viewport resizes after being removed", async () => {
       expect_not_null(visualViewport)
-      const view = await new_plot_view()
+      using view = await new_plot_view()
       const spy_resize = sinon.spy(view.canvas, "resize")
 
-      try {
-        visualViewport.dispatchEvent(new Event("resize"))
-        expect(spy_resize.callCount).to.be.equal(1)
-      } finally {
-        view.remove()
-      }
+      visualViewport.dispatchEvent(new Event("resize"))
+      expect(spy_resize.callCount).to.be.equal(1)
+
+      view.remove()
 
       visualViewport.dispatchEvent(new Event("resize"))
       expect(spy_resize.callCount).to.be.equal(1)
