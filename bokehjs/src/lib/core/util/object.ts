@@ -120,19 +120,19 @@ export class PlainObjectProxy<V> implements Map<string, V> {
     return size(this.obj)
   }
 
-  [Symbol.iterator](): IterableIterator<[string, V]> {
+  [Symbol.iterator](): MapIterator<[string, V]> {
     return this.entries()
   }
 
-  *keys(): IterableIterator<string> {
+  *keys(): MapIterator<string> {
     yield* keys(this.obj)
   }
 
-  *values(): IterableIterator<V> {
+  *values(): MapIterator<V> {
     yield* values(this.obj)
   }
 
-  *entries(): IterableIterator<[string, V]> {
+  *entries(): MapIterator<[string, V]> {
     yield* entries(this.obj)
   }
 

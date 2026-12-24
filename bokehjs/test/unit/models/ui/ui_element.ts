@@ -156,15 +156,11 @@ describe("UIElement", () => {
 
     it("when not connected to DOM", async () => {
       const ui = UI.create({styles: {...size}})
-      const view = await build_view(ui)
-      try {
-        view.build(document.createElement("div"))
-        await view.ready
-        expect(view.is_displayed).to.be.false
-        expect(view.bbox).to.be.equal(new BBox({x: 0, y: 0, width: 0, height: 0}))
-      } finally {
-        view.remove()
-      }
+      using view = await build_view(ui)
+      view.build(document.createElement("div"))
+      await view.ready
+      expect(view.is_displayed).to.be.false
+      expect(view.bbox).to.be.equal(new BBox({x: 0, y: 0, width: 0, height: 0}))
     })
 
     it("when switched to 'display: none' after display", async () => {

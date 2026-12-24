@@ -1,6 +1,7 @@
 import {expect, expect_not_null} from "#framework/assertions"
 import {display} from "#framework/layouts"
 
+import type {DialogView} from "@bokehjs/models/ui/dialog"
 import {Dialog} from "@bokehjs/models/ui/dialog"
 import {Pane} from "@bokehjs/models/ui/pane"
 import {HTML, HTMLView} from "@bokehjs/models/dom/html"
@@ -19,86 +20,76 @@ describe("models/ui/dialog module", () => {
   })
 
   describe("DialogView", () => {
-    async function build(dialog: Dialog) {
-      const view = await build_view(dialog)
-      dialog.visible = true
+    function open(view: DialogView) {
+      view.model.visible = true
       const title_el = view.shadow_el.querySelector(`.${dialogs.title}`)
       const content_el = view.shadow_el.querySelector(`.${dialogs.content}`)
       expect_not_null(title_el)
       expect_not_null(content_el)
-      return {view, title_el, content_el}
+      return {title_el, content_el}
     }
 
     it("should render string title and content as plain text", async () => {
       const dialog = Dialog.create({title: "<b>title</b>", content: "<i>content</i>", visible: false})
-      const {view, title_el, content_el} = await build(dialog)
-      try {
-        expect(title_el.textContent).to.be.equal("<b>title</b>")
-        expect(content_el.textContent).to.be.equal("<i>content</i>")
-        expect(view.children_views().some((child) => child instanceof HTMLView)).to.be.false
-      } finally {
-        view.remove()
-      }
+      using view = await build_view(dialog)
+      const {title_el, content_el} = open(view)
+      expect(title_el.textContent).to.be.equal("<b>title</b>")
+      expect(content_el.textContent).to.be.equal("<i>content</i>")
+      expect(view.children_views().some((child) => child instanceof HTMLView)).to.be.false
     })
 
     it("should update when 'title' and 'content' change", async () => {
       const dialog = Dialog.create({title: "title0", content: "content0", visible: false})
-      const {view, title_el, content_el} = await build(dialog)
-      try {
-        dialog.title = "title1"
-        dialog.content = "content1"
-        await view.ready
-        expect(title_el.textContent).to.be.equal("title1")
-        expect(content_el.textContent).to.be.equal("content1")
+      using view = await build_view(dialog)
+      const {title_el, content_el} = open(view)
+      dialog.title = "title1"
+      dialog.content = "content1"
+      await view.ready
+      expect(title_el.textContent).to.be.equal("title1")
+      expect(content_el.textContent).to.be.equal("content1")
 
-        dialog.title = HTML.create({html: "<b>title2</b>"})
-        dialog.content = HTML.create({html: "<i>content2</i>"})
-        await view.ready
-        expect(title_el.querySelector("b")?.textContent).to.be.equal("title2")
-        expect(content_el.querySelector("i")?.textContent).to.be.equal("content2")
+      dialog.title = HTML.create({html: "<b>title2</b>"})
+      dialog.content = HTML.create({html: "<i>content2</i>"})
+      await view.ready
+      expect(title_el.querySelector("b")?.textContent).to.be.equal("title2")
+      expect(content_el.querySelector("i")?.textContent).to.be.equal("content2")
 
-        const html_views = view.children_views().filter((child) => child instanceof HTMLView)
-        expect(html_views.length).to.be.equal(2)
+      const html_views = view.children_views().filter((child) => child instanceof HTMLView)
+      expect(html_views.length).to.be.equal(2)
 
-        dialog.title = null
-        dialog.content = "content3"
-        await view.ready
-        expect(title_el.textContent).to.be.equal("")
-        expect(content_el.textContent).to.be.equal("content3")
-        expect(html_views.every((html_view) => html_view.is_destroyed)).to.be.true
-      } finally {
-        view.remove()
-      }
+      dialog.title = null
+      dialog.content = "content3"
+      await view.ready
+      expect(title_el.textContent).to.be.equal("")
+      expect(content_el.textContent).to.be.equal("content3")
+      expect(html_views.every((html_view) => html_view.is_destroyed)).to.be.true
     })
 
     it("should not let superseded 'title' and 'content' builds overwrite newer ones", async () => {
       const dialog = Dialog.create({title: "title0", content: "content0", visible: false})
-      const {view, title_el, content_el} = await build(dialog)
-      try {
-        const html_views = () => view.children_views().filter((child) => child instanceof HTMLView)
+      using view = await build_view(dialog)
+      const {title_el, content_el} = open(view)
+      const html_views = () => view.children_views().filter((child) => child instanceof HTMLView)
 
-        dialog.title = HTML.create({html: "<b>title1</b>"})
-        dialog.content = HTML.create({html: "<i>content1</i>"})
-        dialog.title = "title2"
-        dialog.content = "content2"
-        await view.ready
+      dialog.title = HTML.create({html: "<b>title1</b>"})
+      dialog.content = HTML.create({html: "<i>content1</i>"})
+      dialog.title = "title2"
+      dialog.content = "content2"
+      await view.ready
 
-        expect(title_el.textContent).to.be.equal("title2")
-        expect(content_el.textContent).to.be.equal("content2")
-        expect(html_views().length).to.be.equal(0)
+      expect(title_el.textContent).to.be.equal("title2")
+      expect(content_el.textContent).to.be.equal("content2")
+      expect(html_views().length).to.be.equal(0)
 
-        dialog.title = HTML.create({html: "<b>title3</b>"})
-        dialog.content = HTML.create({html: "<i>content3</i>"})
-        dialog.title = HTML.create({html: "<b>title4</b>"})
-        dialog.content = HTML.create({html: "<i>content4</i>"})
-        await view.ready
+      dialog.title = HTML.create({html: "<b>title3</b>"})
+      dialog.content = HTML.create({html: "<i>content3</i>"})
+      dialog.title = HTML.create({html: "<b>title4</b>"})
+      dialog.content = HTML.create({html: "<i>content4</i>"})
+      await view.ready
 
-        expect(title_el.querySelector("b")?.textContent).to.be.equal("title4")
-        expect(content_el.querySelector("i")?.textContent).to.be.equal("content4")
-        expect(html_views().length).to.be.equal(2)
-      } finally {
-        view.remove()
-      }
+      expect(title_el.querySelector("b")?.textContent).to.be.equal("title4")
+      expect(content_el.querySelector("i")?.textContent).to.be.equal("content4")
+      expect(html_views().length).to.be.equal(2)
     })
 
     function pointer(type: string, x: number, y: number): PointerEvent {
