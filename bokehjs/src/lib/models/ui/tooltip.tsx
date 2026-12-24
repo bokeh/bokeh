@@ -29,6 +29,15 @@ import {signal, computed} from "@preact/signals"
 // TODO add support for anchor positioning and remove observers and wheel event listeners
 // const has_anchor_positioning = CSS.supports("top", "anchor(top)")
 
+const SIDE_CLASSES = {
+  left: tooltips_css.right,
+  right: tooltips_css.left,
+  above: tooltips_css.below,
+  below: tooltips_css.above,
+} as const
+
+type TooltipSide = keyof typeof SIDE_CLASSES
+
 export class TooltipView extends UIElementView {
   declare readonly model: Tooltip
   declare readonly signals: p.SignalsOf<Tooltip.Props>
@@ -39,6 +48,7 @@ export class TooltipView extends UIElementView {
   }
 
   protected _observer: ResizeObserver
+  private readonly _side = signal<TooltipSide | null>(null)
 
   readonly position = new InlineStyleSheet()
 
@@ -151,6 +161,7 @@ export class TooltipView extends UIElementView {
   override component(): VNode {
     const {closable, show_arrow, interactive} = this.signals
 
+    const side_cls = this._side.value != null ? SIDE_CLASSES[this._side.value] : null
     const closable_cls = closable.value ? tooltips_css.closable : null
     const show_arrow_cls = show_arrow.value ? tooltips_css.show_arrow  : null
     const interactive_cls = !interactive.value ? tooltips_css.non_interactive : null
@@ -166,7 +177,7 @@ export class TooltipView extends UIElementView {
 
     this._has_rendered = true
     return (
-      <UIComponent parent={this.resolved_props} class={cls(closable_cls, show_arrow_cls, interactive_cls)} popover="manual">
+      <UIComponent parent={this.resolved_props} class={cls(side_cls, closable_cls, show_arrow_cls, interactive_cls)} popover="manual">
         <div class={tooltips_css.arrow_outer}>
           <div class={tooltips_css.arrow}>
             <div class={tooltips_css.arrow_inner}/>
@@ -333,15 +344,9 @@ export class TooltipView extends UIElementView {
 
     // slightly confusing: side "left" (for example) is relative to point that
     // is being annotated but CS class ".bk-left" is relative to the tooltip itself
+    this._side.value = side
     this.el.classList.remove(tooltips_css.right, tooltips_css.left, tooltips_css.above, tooltips_css.below)
-    this.el.classList.add((() => {
-      switch (side) {
-        case "left":  return tooltips_css.right
-        case "right": return tooltips_css.left
-        case "above": return tooltips_css.below
-        case "below": return tooltips_css.above
-      }
-    })())
+    this.el.classList.add(SIDE_CLASSES[side])
 
     const {left, top} = (() => {
       const {width, height} = box_size(this.el)

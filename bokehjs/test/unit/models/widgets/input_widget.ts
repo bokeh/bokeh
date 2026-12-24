@@ -13,6 +13,8 @@ import {Tooltip} from "@bokehjs/models/ui/tooltip"
 import type {TooltipView} from "@bokehjs/models/ui/tooltip"
 import type {HasProps} from "@bokehjs/core/has_props"
 import type {View} from "@bokehjs/core/view"
+import {paint} from "@bokehjs/core/util/defer"
+import * as tooltips_css from "@bokehjs/styles/tooltips.css"
 
 describe("InputWidgetView", () => {
   function child_view_of(view: View, model: HasProps): View | null {
@@ -181,6 +183,9 @@ describe("InputWidgetView", () => {
     const input = TextInput.create({title: "title", description})
     const {view} = await display(input, [400, 200])
 
+    const description_view = child_view_of(view, description) as TooltipView | null
+    expect_not_null(description_view)
+
     const {desc_el} = view
     expect_not_null(desc_el)
     expect(description.visible).to.be.false
@@ -189,6 +194,7 @@ describe("InputWidgetView", () => {
     await view.ready
     expect(description.visible).to.be.true
     expect(description.closable).to.be.false
+    expect(description_view.el.classList.contains(tooltips_css.left)).to.be.true
 
     await mouse_leave(desc_el)
     await view.ready
@@ -198,8 +204,11 @@ describe("InputWidgetView", () => {
     await mouse_down(desc_el)
     await mouse_leave(desc_el)
     await view.ready
+    await paint()
     expect(description.visible).to.be.true
     expect(description.closable).to.be.true
+    expect(description_view.el.classList.contains(tooltips_css.left)).to.be.true
+    expect(description_view.el.classList.contains(tooltips_css.closable)).to.be.true
 
     await mouse_down(document.body)
     await view.ready

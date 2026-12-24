@@ -7,6 +7,7 @@ import {ViewManager} from "../core/view_manager"
 import {DOMView} from "../core/dom_view"
 import {isString} from "../core/util/types"
 import {assert} from "../core/util/assert"
+import {defer} from "../core/util/defer"
 import {logger} from "../core/logging"
 
 export type EmbedTarget = HTMLElement | DocumentFragment
@@ -183,6 +184,9 @@ export class StandaloneMount {
         done()
       }
     })
+    // Yield out of any ResizeObserver delivery callback before subsequent
+    // root views or notifications start observing shallower elements.
+    await defer()
   }
 
   async attach(key: string, target: EmbedTarget): Promise<View | null> {
