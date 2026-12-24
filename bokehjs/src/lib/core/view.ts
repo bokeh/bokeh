@@ -1,3 +1,6 @@
+// Preserved in declarations, because consumers may compile without this lib.
+/// <reference lib="esnext.disposable" preserve="true" />
+
 import type {HasProps, TransitiveOpts} from "./has_props"
 import {on_transitive_change} from "./has_props"
 import type {Property} from "./properties"
@@ -83,7 +86,7 @@ type ReadyWaiter = {
   reject: (error: unknown) => void
 }
 
-export abstract class View implements ISignalable, Equatable {
+export abstract class View implements ISignalable, Equatable, Disposable {
   readonly removed = new Signal0<this>(this, "removed")
   readonly finished = new Signal0<this>(this, "finished")
 
@@ -369,6 +372,16 @@ export abstract class View implements ISignalable, Equatable {
     this.owner.remove(this)
     this.removed.emit()
     this._destroyed = true
+  }
+
+  /**
+   * Removes this view at the end of a scope that declares it with `using`.
+   * Unlike `remove()`, this allows for the view to be already removed.
+   */
+  [Symbol.dispose](): void {
+    if (!this._destroyed) {
+      this.remove()
+    }
   }
 
   get is_destroyed(): boolean {
