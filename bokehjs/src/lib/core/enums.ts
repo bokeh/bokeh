@@ -60,6 +60,9 @@ export type ColorScheme = Infer<typeof ColorScheme>
 export const ContextWhich = Enum("start", "center", "end", "all")
 export type ContextWhich = Infer<typeof ContextWhich>
 
+export const DayOfWeek = Enum("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+export type DayOfWeek = Infer<typeof DayOfWeek>
+
 export const Dimension = Enum("width", "height")
 export type Dimension = Infer<typeof Dimension>
 
@@ -148,6 +151,12 @@ export const MarkerType = Enum(
   "triangle", "triangle_dot", "triangle_pin", "x", "y",
 )
 export type MarkerType = Infer<typeof MarkerType>
+
+export const Month = Enum(
+  "january", "february", "march", "april", "may", "june",
+  "july", "august", "september", "october", "november", "december",
+)
+export type Month = Infer<typeof Month>
 
 export const MutedPolicy = Enum("show", "ignore")
 export type MutedPolicy = Infer<typeof MutedPolicy>

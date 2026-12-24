@@ -110,6 +110,7 @@ __all__ = (
     'DashPattern',
     'DateFormat',
     'DatetimeUnits',
+    'DayOfWeek',
     'Dimension',
     'Dimensions',
     'Direction',
@@ -137,6 +138,7 @@ __all__ = (
     'Location',
     'MapType',
     'MarkerType',
+    'Month',
     'Movable',
     'NamedColor',
     'NumeralLanguage',
@@ -392,6 +394,10 @@ type DatetimeUnitsType = Literal[
 #: Specify a date/time scale.
 DatetimeUnits = _string_enumeration(DatetimeUnitsType)
 
+type DayOfWeekType = Literal["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+#: Specify a day of the week.
+DayOfWeek = _string_enumeration(DayOfWeekType)
+
 type DimensionType = Literal["width", "height"]
 #: Specify a vertical/horizontal dimension.
 Dimension = _string_enumeration(DimensionType)
@@ -541,6 +547,13 @@ type MarkerTypeType = Literal[
 ]
 #: Specify one of the built-in marker types.
 MarkerType = _string_enumeration(MarkerTypeType)
+
+type MonthType = Literal[
+    "january", "february", "march", "april",
+    "may", "june", "july", "august", "september", "october", "november", "december",
+]
+#: Specify a month.
+Month = _string_enumeration(MonthType)
 
 type MovableType = Literal["none", "x", "y", "both"]
 #: Indicates in which dimensions an object (a renderer or an UI element) can be moved.

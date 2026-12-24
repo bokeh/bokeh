@@ -4577,13 +4577,18 @@ describe("Bug", () => {
       const obj = DateRangePicker.create({value: [d0, d1], width: 400})
       const {view} = await display(obj, [600, 500])
       await open_picker(view)
-      const days_el = view.shadow_el.querySelectorAll<HTMLElement>(".flatpickr-day")
+      const days_el = view.shadow_el.querySelectorAll<HTMLElement>(".bk-day")
       expect_not_null(days_el)
       await view.ready
       await mouse_click(days_el[2])
       await view.ready
-      view.picker.close()
-      expect(obj.value).to.be.equal(null)
+      view.close()
+      await view.ready
+      // closing cancels the started range, so both the value and the input keep the previous one
+      expect(obj.value).to.be.equal([d0, d1])
+      const input_el = view.shadow_el.querySelector("input")
+      expect_not_null(input_el)
+      expect(input_el.value).to.be.equal("2023-01-18 to 2023-01-23")
     })
   })
 
@@ -4593,12 +4598,12 @@ describe("Bug", () => {
       const obj = DatetimePicker.create({value: d0, width: 400})
       const {view} = await display(obj, [600, 500])
       await open_picker(view)
-      const days_el = view.shadow_el.querySelectorAll<HTMLElement>(".flatpickr-day")
+      const days_el = view.shadow_el.querySelectorAll<HTMLElement>(".bk-day")
       expect_not_null(days_el)
       await view.ready
       await mouse_click(days_el[2])
       await view.ready
-      view.picker.close()
+      view.close()
       expect(obj.value).to.not.be.equal(null)
     })
   })
