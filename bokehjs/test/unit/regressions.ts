@@ -164,6 +164,43 @@ function scalar_image(N: number = 100) {
 }
 
 describe("Bug", () => {
+  describe("in issue #8501", () => {
+    it("keeps a replaced legend positioned in the right panel", async () => {
+      const plot = fig([520, 260], {tools: [], x_range: [0, 10], y_range: [0, 10]})
+      const renderer = plot.line([1, 9], [2, 6])
+      function make_legend(): Legend {
+        return Legend.create({
+          items: [LegendItem.create({label: "Recorded trend", renderers: [renderer]})],
+          location: [0, -30],
+        })
+      }
+
+      const before = make_legend()
+      plot.add_layout(before, "right")
+      const {view} = await display(plot)
+      const before_el = view.owner.get_one(before).el
+      const original = before_el.getBoundingClientRect()
+
+      plot.right = []
+      const after = make_legend()
+      plot.add_layout(after, "right")
+      await view.ready
+      const after_el = view.owner.get_one(after).el
+      const replaced = after_el.getBoundingClientRect()
+      expect(before_el.isConnected).to.be.false
+      expect(view.right_panel.shadow_el.contains(after_el)).to.be.true
+      expect(replaced.width).to.be.above(0)
+      expect(replaced.x - original.x).to.be.within(-1, 1)
+      expect(replaced.y - original.y).to.be.within(-1, 1)
+
+      after.location = [12, -45]
+      await view.ready
+      const moved = after_el.getBoundingClientRect()
+      expect(moved.x - replaced.x).to.be.within(11, 13)
+      expect(moved.y - replaced.y).to.be.within(14, 16)
+    })
+  })
+
   describe("in issue #10612", () => {
     it("prevents hovering over dynamically added glyphs", async () => {
       const hover = HoverTool.create({renderers: "auto"})
