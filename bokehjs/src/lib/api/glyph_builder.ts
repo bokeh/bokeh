@@ -163,32 +163,30 @@ export abstract class GlyphBuilder {
       const prop = props.get(name)
       if (prop != null) {
         if (prop.type.prototype instanceof VectorSpec) {
-          if (value != null) {
-            if (isArray(value) || nd.is_NDArray(value)) {
-              let field
-              if (data.has(name)) {
-                if (data.get(name) !== value) {
-                  field = this._find_uniq_name(data, name)
-                  data.set(field, value)
-                } else {
-                  field = name
-                }
+          if (isArray(value) || nd.is_NDArray(value)) {
+            let field
+            if (data.has(name)) {
+              if (data.get(name) !== value) {
+                field = this._find_uniq_name(data, name)
+                data.set(field, value)
               } else {
                 field = name
-                data.set(field, value)
               }
-
-              attrs[name] = {field}
-            } else if (isNumber(value) || isString(value)) { // or Date?
-              attrs[name] = {value}
+            } else {
+              field = name
+              data.set(field, value)
             }
+
+            attrs[name] = {field}
+          } else if (value === null || isNumber(value) || isString(value)) { // or Date?
+            attrs[name] = {value}
           }
 
           if (prop.type.prototype instanceof UnitsSpec) {
             const units_attr = `${name}_units`
             const units = attrs[units_attr]
             if (units !== undefined) {
-              attrs[name] = {...attrs[name] as any, units}
+              attrs[name] = {...attrs[name] as Vector<unknown>, units}
               unresolved_attrs.delete(units_attr)
               delete attrs[units_attr]
             }

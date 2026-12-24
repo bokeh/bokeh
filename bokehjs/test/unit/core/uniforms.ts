@@ -1,6 +1,6 @@
 import {expect} from "#framework/assertions"
 
-import {UniformScalar, UniformVector, min, max, some, every} from "@bokehjs/core/uniforms"
+import {UniformScalar, UniformVector, min, max, max_nullable, some, every} from "@bokehjs/core/uniforms"
 
 describe("core/uniforms", () => {
 
@@ -18,6 +18,20 @@ describe("core/uniforms", () => {
 
     expect(max(u0)).to.be.equal(1.1)
     expect(max(u1)).to.be.equal(20.2)
+  })
+
+  it("should return the scalar value or NaN for a null scalar", () => {
+    expect(max_nullable(new UniformScalar(0, 1))).to.be.equal(0)
+    expect(Number.isNaN(max_nullable(new UniformScalar(null, 1)))).to.be.true
+  })
+
+  it("should ignore nulls and NaN when finding the maximum of a vector", () => {
+    expect(max_nullable(new UniformVector([null, -2, -3]))).to.be.equal(-2)
+    expect(max_nullable(new UniformVector([null, 0]))).to.be.equal(0)
+    expect(max_nullable(new UniformVector(new Float64Array([1, NaN, 3])))).to.be.equal(3)
+    expect(max_nullable(new UniformVector([]))).to.be.equal(-Infinity)
+    expect(max_nullable(new UniformVector([null, null]))).to.be.equal(-Infinity)
+    expect(max_nullable(new UniformVector([NaN, null]))).to.be.equal(-Infinity)
   })
 
   it("should support some() function", () => {
