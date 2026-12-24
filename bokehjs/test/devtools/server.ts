@@ -196,8 +196,9 @@ function using_report(fn: (report: Report, platform: string, req: express.Reques
         }
         break
       }
-      default:
+      default: {
         res.status(404).send("Invalid platform specifier")
+      }
     }
   })
 }

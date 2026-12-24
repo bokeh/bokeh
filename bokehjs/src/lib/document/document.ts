@@ -629,12 +629,15 @@ export class Document implements Equatable {
     }
 
     switch (found.length) {
-      case 0:
+      case 0: {
         return null
-      case 1:
+      }
+      case 1: {
         return found[0]
-      default:
+      }
+      default: {
         throw new Error(`Multiple models are named '${name}'`)
+      }
     }
   }
 

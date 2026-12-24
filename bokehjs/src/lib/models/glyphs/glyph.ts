@@ -272,8 +272,9 @@ export abstract class GlyphView extends DOMComponentView {
         const [x, y] = this.scenterxy(i, sx, sy)
         return {x, y}
       }
-      default:
+      default: {
         return null
+      }
     }
   }
 

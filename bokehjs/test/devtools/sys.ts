@@ -6,8 +6,9 @@ export const platform = (() => {
     case "linux": return "linux"
     case "darwin": return "macos"
     case "win32": return "windows"
-    default:
+    default: {
       console.warn(`unsupported platform '${platform}', assuming 'linux'`)
       return "linux"
+    }
   }
 })()

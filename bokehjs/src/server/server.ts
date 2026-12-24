@@ -129,7 +129,7 @@ wss.on("connection", (ws, req: Request) => {
     if (msg != null) {
       const reply = (() => {
         switch (msg.msgtype()) {
-          case "PULL-DOC-REQ":
+          case "PULL-DOC-REQ": {
             return Message.create<PullDoc>("PULL-DOC-REPLY", {
               doc: {
                 version: pkg_json.version,
@@ -137,12 +137,15 @@ wss.on("connection", (ws, req: Request) => {
                 roots: [],
               },
             })
+          }
           case "PUSH-DOC":
           case "PATCH-DOC":
-          case "SYNC":
+          case "SYNC": {
             return Message.create("OK", {})
-          default:
+          }
+          default: {
             return null
+          }
         }
       })()
 

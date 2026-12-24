@@ -159,23 +159,29 @@ export function coordinate_paths(geometry: GeometryValue): Position[][] {
   }
 
   switch (geometry.type) {
-    case "Point":
+    case "Point": {
       return [[geometry.coordinates]]
-    case "MultiPoint":
+    }
+    case "MultiPoint": {
       return [positions(geometry.coordinates)]
-    case "LineString":
+    }
+    case "LineString": {
       return [positions(geometry.coordinates)]
+    }
     case "MultiLineString":
-    case "Polygon":
+    case "Polygon": {
       return position_paths(geometry.coordinates)
+    }
     case "MultiPolygon": {
       const coordinates = is_NDArray(geometry.coordinates) ? to_nested_array(geometry.coordinates) : geometry.coordinates
       return coordinates.flatMap(position_paths)
     }
-    case "GeometryCollection":
+    case "GeometryCollection": {
       return geometry.geometries.flatMap((item) => coordinate_paths(item))
-    default:
+    }
+    default: {
       return []
+    }
   }
 }
 

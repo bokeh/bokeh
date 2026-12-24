@@ -171,34 +171,48 @@ export class Deserializer {
           return decoder(obj, this)
         }
         switch (obj.type) {
-          case "ref":
+          case "ref": {
             return this._decode_ref(obj as Ref)
-          case "symbol":
+          }
+          case "symbol": {
             return this._decode_symbol(obj as SymbolRep)
-          case "number":
+          }
+          case "number": {
             return this._decode_number(obj as NumberRep)
-          case "array":
+          }
+          case "array": {
             return this._decode_array(obj as ArrayRep)
-          case "set":
+          }
+          case "set": {
             return this._decode_set(obj as SetRep)
-          case "map":
+          }
+          case "map": {
             return this._decode_map(obj as MapRep)
-          case "bytes":
+          }
+          case "bytes": {
             return this._decode_bytes(obj as BytesRep)
-          case "slice":
+          }
+          case "slice": {
             return this._decode_slice(obj as SliceRep)
-          case "date":
+          }
+          case "date": {
             return this._decode_date(obj as DateRep)
-          case "value":
+          }
+          case "value": {
             return this._decode_value(obj as ValueRep)
-          case "field":
+          }
+          case "field": {
             return this._decode_field(obj as FieldRep)
-          case "expr":
+          }
+          case "expr": {
             return this._decode_expr(obj as ExprRep)
-          case "typed_array":
+          }
+          case "typed_array": {
             return this._decode_typed_array(obj as TypedArrayRep)
-          case "ndarray":
+          }
+          case "ndarray": {
             return this._decode_ndarray(obj as NDArrayRep)
+          }
           default: {
             this.error(`unable to decode an object of type '${obj.type}'`)
           }
@@ -349,8 +363,9 @@ export class Deserializer {
       // case "int64":  return new BigInt64Array(buffer)
       case "float32": return new Float32Array(buffer)
       case "float64": return new Float64Array(buffer)
-      default:
+      default: {
         this.error(`unsupported dtype '${dtype}'`)
+      }
     }
   }
 

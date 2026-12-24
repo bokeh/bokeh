@@ -34,34 +34,43 @@ export abstract class UpperLowerView extends DataAnnotationView {
 
     const _lower_sx = (() => {
       switch (this.model.properties.lower.units) {
-        case "canvas":
+        case "canvas": {
           return new ScreenArray(this._lower)
-        case "screen":
+        }
+        case "screen": {
           return limit_view.v_compute(this._lower)
-        case "data":
+        }
+        case "data": {
           return limit_scale.v_compute(this._lower)
+        }
       }
     })()
 
     const _upper_sx = (() => {
       switch (this.model.properties.upper.units) {
-        case "canvas":
+        case "canvas": {
           return new ScreenArray(this._upper)
-        case "screen":
+        }
+        case "screen": {
           return limit_view.v_compute(this._upper)
-        case "data":
+        }
+        case "data": {
           return limit_scale.v_compute(this._upper)
+        }
       }
     })()
 
     const _base_sx = (() => {
       switch (this.model.properties.base.units) {
-        case "canvas":
+        case "canvas": {
           return new ScreenArray(this._base)
-        case "screen":
+        }
+        case "screen": {
           return base_view.v_compute(this._base)
-        case "data":
+        }
+        case "data": {
           return base_scale.v_compute(this._base)
+        }
       }
     })()
 

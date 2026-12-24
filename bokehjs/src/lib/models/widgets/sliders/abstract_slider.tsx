@@ -801,21 +801,27 @@ export abstract class AbstractSliderView<T> extends OrientedControlView {
     const key = event.key as Keys
     const offset = (() => {
       switch (key) {
-        case "Home":
+        case "Home": {
           return -Infinity
-        case "End":
+        }
+        case "End": {
           return +Infinity
+        }
         case "ArrowLeft":
         case "ArrowRight":
         case "ArrowUp":
-        case "ArrowDown":
+        case "ArrowDown": {
           return this.step_offset(this.arrow_direction(key))
-        case "PageDown":
+        }
+        case "PageDown": {
           return this.step_offset(-step_multiplier)
-        case "PageUp":
+        }
+        case "PageUp": {
           return this.step_offset(+step_multiplier)
-        default:
+        }
+        default: {
           return null
+        }
       }
     })()
 

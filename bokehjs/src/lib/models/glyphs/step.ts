@@ -94,7 +94,7 @@ export class StepView extends XYGlyphView {
       const valid_next = has_next && isFinite(sx[next_i] + sy[next_i])
 
       switch (mode) {
-        case "before":
+        case "before": {
           /* First adds vertical line
              For each point: horizontal+vertical (┐ or ┘)
              Finally horizontal */
@@ -105,7 +105,8 @@ export class StepView extends XYGlyphView {
             ys.push(sy[next_i])
           }
           break
-        case "after":
+        }
+        case "after": {
           /* First: horizontal line
              Middle: vertical+horizontal (┌ or L)
              Last: vertical */
@@ -116,7 +117,8 @@ export class StepView extends XYGlyphView {
             ys.push(sy[i])
           }
           break
-        case "center":
+        }
+        case "center": {
           /* Each point contributes a horizontal segment from left_edge to right_edge at y=sy[i].
              First: Left edge is the first x point itself.
              Middle points: Left edge is halfway to previous point, right edge is halfway to next point.
@@ -133,8 +135,10 @@ export class StepView extends XYGlyphView {
           xs.push(right)
           ys.push(sy[i])
           break
-        default:
+        }
+        default: {
           unreachable()
+        }
       }
     }
 
@@ -269,14 +273,16 @@ export class StepView extends XYGlyphView {
     }
 
     switch (mode) {
-      case "before":
+      case "before": {
         segments.push([{x: x0, y: y0}, {x: x0, y: y1}])
         segments.push([{x: x0, y: y1}, {x: x1, y: y1}])
         break
-      case "after":
+      }
+      case "after": {
         segments.push([{x: x0, y: y0}, {x: x1, y: y0}])
         segments.push([{x: x1, y: y0}, {x: x1, y: y1}])
         break
+      }
       case "center": {
         const midx = (x0 + x1) / 2
         segments.push([{x: x0, y: y0}, {x: midx, y: y0}])

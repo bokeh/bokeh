@@ -1790,6 +1790,99 @@ const inequality_order = {
   },
 }
 
+/**
+ * Require braces around bodies of `case` and `default` clauses that span multiple
+ * lines, counting from the clause's colon:
+ *
+ *   - `case "a": return 1` is allowed, with or without braces,
+ *   - `case "a":` followed by a body on the next line(s) needs braces, and so
+ *     does a body that starts on the clause's line but ends on another,
+ *   - `case "a":` without a body (sharing the next clause's) is allowed.
+ *
+ * The braces must enclose the whole body, i.e. `case "a": {...} break` is
+ * reported as well.
+ *
+ * The fix only adds braces and line breaks, leaving re-indenting to the
+ * indent rule. There's no fix if a part of the body is already in braces,
+ * or if other clauses use the body's declarations.
+ */
+const switch_case_braces = {
+  meta: {
+    type: "suggestion",
+    fixable: "code",
+    messages: {
+      missing: "Wrap the multi-line body of this `{{clause}}` clause in braces.",
+      partial: "Move the whole body of this `{{clause}}` clause into the braces.",
+    },
+    schema: [],
+  },
+  create(context) {
+    const {sourceCode} = context
+
+    // Is anything declared directly in the clause used by other clauses?
+    const is_shared = (clause) => {
+      const [start, end] = clause.range
+      return clause.consequent.some((stmt) => {
+        return sourceCode.getDeclaredVariables(stmt).some((variable) => {
+          return variable.scope.type == "switch" && variable.references.some(({identifier}) => {
+            return identifier.range[0] < start || end < identifier.range[1]
+          })
+        })
+      })
+    }
+
+    // The end of the body, including comments that trail it or are indented as a part of it.
+    const body_end = (clause) => {
+      let last = clause.consequent.at(-1)
+      for (const comment of sourceCode.getCommentsAfter(last)) {
+        const trailing = comment.loc.start.line == last.loc.end.line
+        if (!trailing && comment.loc.start.column <= clause.loc.start.column) {
+          break
+        }
+        last = comment
+      }
+      return last.range[1]
+    }
+
+    return {
+      SwitchCase(node) {
+        const {test, consequent} = node
+        if (consequent.length == 0 || (consequent.length == 1 && consequent[0].type == "BlockStatement")) {
+          return
+        }
+
+        const label = test ?? sourceCode.getFirstToken(node)
+        const colon = sourceCode.getTokenAfter(label, (token) => token.value == ":")
+        if (colon.loc.end.line == consequent.at(-1).loc.end.line) {
+          return
+        }
+
+        const partial = consequent.some((stmt) => stmt.type == "BlockStatement")
+        const fix = (fixer) => {
+          const {text} = sourceCode
+          const [indent] = sourceCode.lines[node.loc.start.line - 1].match(/^\s*/)
+          const start = colon.range[1]
+          const [space] = text.slice(start).match(/^[^\S\n]*/)
+          const same_line = !text.slice(start, consequent[0].range[0]).includes("\n")
+          const end = body_end(node)
+          return [
+            same_line
+              ? fixer.replaceTextRange([start, start + space.length], ` {\n${indent}  `)
+              : fixer.insertTextAfterRange([start, start], " {"),
+            fixer.insertTextAfterRange([end, end], `\n${indent}}`),
+          ]
+        }
+        context.report({
+          loc: {start: node.loc.start, end: colon.loc.end},
+          messageId: partial ? "partial" : "missing",
+          data: {clause: test != null ? "case" : "default"},
+          fix: partial || is_shared(node) ? undefined : fix,
+        })
+      },
+    }
+  },
+}
+
 export default {
   meta: {
     name: "bokeh",
@@ -1805,5 +1898,6 @@ export default {
     "typeof-comparison": typeof_comparison,
     "typeof-undefined": typeof_undefined,
     "inequality-order": inequality_order,
+    "switch-case-braces": switch_case_braces,
   },
 }

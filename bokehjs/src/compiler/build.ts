@@ -211,10 +211,12 @@ export async function init(base_dir: Path, _bokehjs_dir: Path, base_setup: InitO
       const ret = await ask(`${question} [y/n]`, "y")
 
       switch (ret) {
-        case "y":
+        case "y": {
           return true
-        case "n":
+        }
+        case "n": {
           return false
+        }
         default: {
           print(`${red("Invalid input")}. Assuming no.`)
           return false
@@ -438,15 +440,18 @@ export async function build(base_dir: Path, bokehjs_dir: Path, base_setup: Build
   const detect_cycles = ((): CycleDetection => {
     const {detect_cycles} = bokeh_ext
     switch (detect_cycles) {
-      case undefined:
+      case undefined: {
         return "internal"
+      }
       case "all":
       case "internal":
-      case "none":
+      case "none": {
         return detect_cycles
-      default:
+      }
+      default: {
         print(yellow(`Ignoring unsupported ${magenta(`"detect_cycles": ${JSON.stringify(detect_cycles)}`)} in ${cyan(bokeh_ext_json_path)}. Use "all", "internal" or "none".`))
         return "internal"
+      }
     }
   })()
 

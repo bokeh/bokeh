@@ -311,12 +311,15 @@ export abstract class Model extends HasProps {
   select_one<T extends HasProps>(selector: ModelSelector<T>): T | null {
     const result = this.select(selector)
     switch (result.length) {
-      case 0:
+      case 0: {
         return null
-      case 1:
+      }
+      case 1: {
         return result[0]
-      default:
+      }
+      default: {
         throw new Error(`found multiple objects matching the given selector ${selector}`)
+      }
     }
   }
 

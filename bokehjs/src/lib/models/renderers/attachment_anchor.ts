@@ -47,17 +47,21 @@ export function attachment_anchor(glyph: Glyph, at: AttachmentAnchor): ResolvedA
   }
   const bar = glyph instanceof HBar || glyph instanceof VBar
   switch (at) {
-    case "auto":
+    case "auto": {
       return bar ? "end" : "center"
-    case "middle":
+    }
+    case "middle": {
       return wedge ? 0.5 : glyph instanceof Line ? "middle" : "center"
+    }
     case "center_center":
-    case "center":
+    case "center": {
       return "center"
+    }
     case "start":
-    case "end":
+    case "end": {
       return bar || path ? at : null
-    default:
+    }
+    default: {
       if (!(glyph instanceof LRTB)) {
         return null
       }
@@ -68,6 +72,7 @@ export function attachment_anchor(glyph: Glyph, at: AttachmentAnchor): ResolvedA
         case "center_right": return "right"
         default: return at
       }
+    }
   }
 }
 

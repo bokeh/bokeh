@@ -153,24 +153,33 @@ export class NodeLayout extends Layoutable {
         const bbox = (() => {
           const anchor = `${valign}_${halign}` as const
           switch (anchor) {
-            case "start_start":   // "top_left"
+            case "start_start": {   // "top_left"
               return new BBox({left: left + margin.left, top: top + margin.top, width, height})
-            case "start_center":  // "top_center"
+            }
+            case "start_center": {  // "top_center"
               return new BBox({hcenter, top: top + margin.top, width, height})
-            case "start_end":     // "top_right"
+            }
+            case "start_end": {     // "top_right"
               return new BBox({right: right - margin.right, top: top + margin.top, width, height})
-            case "center_start":  // "center_left"
+            }
+            case "center_start": {  // "center_left"
               return new BBox({left: left + margin.left, vcenter, width, height})
-            case "center_center": // "center"
+            }
+            case "center_center": { // "center"
               return new BBox({hcenter, vcenter, width, height})
-            case "center_end":    // "center_right"
+            }
+            case "center_end": {    // "center_right"
               return new BBox({right: right - margin.right, vcenter, width, height})
-            case "end_start":     // "bottom_left"
+            }
+            case "end_start": {     // "bottom_left"
               return new BBox({left: left + margin.left, bottom: bottom - margin.bottom, width, height})
-            case "end_center":    // "bottom_center"
+            }
+            case "end_center": {    // "bottom_center"
               return new BBox({hcenter, bottom: bottom - margin.bottom, width, height})
-            case "end_end":       // "bottom_right"
+            }
+            case "end_end": {       // "bottom_right"
               return new BBox({right: right - margin.right, bottom: bottom - margin.bottom, width, height})
+            }
           }
         })()
 

@@ -56,8 +56,9 @@ export class StepInterpolator extends Interpolator {
         ind = find_index(diffs, num => mdiff === num)
         break
       }
-      default:
+      default: {
         throw new Error(`unknown mode: ${this.mode}`)
+      }
     }
 
     return ind != -1 ? this._y_sorted[ind] : NaN

@@ -91,19 +91,23 @@ export class StringFormatter extends CellFormatter {
     }
 
     switch (resolved_font_style) {
-      case "normal":
+      case "normal": {
         // nothing to do
         break
-      case "italic":
+      }
+      case "italic": {
         text.style.fontStyle = "italic"
         break
-      case "bold":
+      }
+      case "bold": {
         text.style.fontWeight = "bold"
         break
-      case "bold italic":
+      }
+      case "bold italic": {
         text.style.fontStyle = "italic"
         text.style.fontWeight = "bold"
         break
+      }
     }
 
     // Text align
@@ -330,23 +334,30 @@ export class DateFormatter extends StringFormatter {
       case "ATOM":
       case "W3C":
       case "RFC-3339":
-      case "ISO-8601":
+      case "ISO-8601": {
         return "%Y-%m-%d"
-      case "COOKIE":
+      }
+      case "COOKIE": {
         return "%a, %d %b %Y"
-      case "RFC-850":
+      }
+      case "RFC-850": {
         return "%A, %d-%b-%y"
+      }
       case "RFC-1123":
-      case "RFC-2822":
+      case "RFC-2822": {
         return "%a, %e %b %Y"
+      }
       case "RSS":
       case "RFC-822":
-      case "RFC-1036":
+      case "RFC-1036": {
         return "%a, %e %b %y"
-      case "TIMESTAMP":
+      }
+      case "TIMESTAMP": {
         return "@"
-      default:
+      }
+      default: {
         return this.format
+      }
     }
   }
 
