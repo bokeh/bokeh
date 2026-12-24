@@ -89,12 +89,14 @@ class BooleanFilter(Filter):
 class _GroupFilterInit(_FilterInit, total=False):
     field_name: str
     group: Any
+    all_value: Any
 
 class GroupFilter(Filter):
     def __init__(self, **kwargs: Unpack[_GroupFilterInit]) -> None: ...
 
     field_name: str = ...
     group: Any = ...
+    all_value: Any = ...
 
 class _CustomJSFilterInit(_FilterInit, total=False):
     args: dict[str, Any]

@@ -1,0 +1,218 @@
+@import "../_mixins.less";
+
+:host {
+  // Set by the view on the viewport element.
+  --columns: none;
+  --min-width: 0;
+  --row-height: 25px;
+  --natural-height: 0;
+
+  --odd-row-background-color: light-dark(rgba(0, 0, 0, 0.03), rgba(255, 255, 255, 0.04));
+  --selected-row-background-color: light-dark(#e6f0fa, #2a3f55);
+  --active-row-background-color: var(--hover-color);
+  --active-selected-row-background-color: light-dark(#d4e6f7, #33506d);
+  --header-background-color: var(--surface-background-color);
+  --special-cell-color: var(--placeholder-color);
+  --active-cell-outline: 1px solid var(--input-focus-border-color);
+  --header-separator: var(--border);
+  --resize-handle-width: 6px;
+  --resize-handle-color: var(--input-focus-border-color);
+}
+
+:host {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--font-size);
+  color: var(--inherit-color);
+  background-color: var(--inherit-background-color);
+}
+
+:host(.bk-disabled) {
+  opacity: 0.65;
+}
+
+.bk-viewport {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  border: var(--border);
+  border-radius: var(--border-radius);
+  outline: none;
+
+  // Rendered rows depend on the viewport's height, so its natural size must not
+  // depend on rendered rows. It's used when the table's size isn't constrained.
+  contain: size;
+  contain-intrinsic-size: var(--min-width) var(--natural-height);
+
+  &:focus-visible {
+    border-color: var(--input-focus-border-color);
+  }
+}
+
+.bk-header, .bk-row {
+  display: grid;
+  grid-template-columns: var(--columns);
+  min-width: var(--min-width);
+  height: var(--row-height);
+}
+
+.bk-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background-color: var(--header-background-color);
+  border-bottom: var(--border);
+  font-weight: bold;
+}
+
+.bk-body {
+  position: relative;
+  min-width: var(--min-width);
+}
+
+.bk-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+
+  &.bk-odd {
+    background-color: var(--odd-row-background-color);
+  }
+
+  &.bk-selected {
+    background-color: var(--selected-row-background-color);
+  }
+
+  &.bk-active {
+    background-color: var(--active-row-background-color);
+  }
+
+  &.bk-active.bk-selected {
+    background-color: var(--active-selected-row-background-color);
+  }
+}
+
+.bk-header-cell, .bk-cell {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 0 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: var(--row-height);
+}
+
+.bk-header-cell {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  user-select: none;
+
+  & + & {
+    border-left: var(--header-separator);
+  }
+
+  &.bk-sortable {
+    cursor: pointer;
+
+    &:hover {
+      background-color: var(--hover-color);
+    }
+  }
+
+  .bk-title {
+    flex: 1 1 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+.bk-header-cell {
+  position: relative;
+}
+
+.bk-resize-handle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--resize-handle-width);
+  cursor: col-resize;
+  touch-action: none;
+
+  &:hover {
+    background-color: var(--resize-handle-color);
+    opacity: 0.5;
+  }
+}
+
+.bk-sort-rank {
+  flex: 0 0 auto;
+  font-size: 0.75em;
+  line-height: 1;
+  opacity: 0.7;
+}
+
+.bk-sort-indicator {
+  flex: 0 0 auto;
+  width: 0;
+  height: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+
+  &.bk-ascending {
+    border-bottom: 5px solid currentColor;
+  }
+
+  &.bk-descending {
+    border-top: 5px solid currentColor;
+  }
+}
+
+.bk-cell {
+  cursor: default;
+
+  &.bk-active {
+    outline: var(--active-cell-outline);
+    outline-offset: -1px;
+  }
+
+  &.bk-editing {
+    padding: 0;
+  }
+}
+
+.bk-index-cell {
+  text-align: right;
+  color: var(--special-cell-color);
+  font-variant-numeric: tabular-nums;
+}
+
+.bk-header-cell.bk-index-cell {
+  justify-content: flex-end;
+}
+
+.bk-checkbox-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+
+  input[type="checkbox"] {
+    margin: 0;
+  }
+}
+
+.bk-cell-editor {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0 3px;
+  border: 1px solid var(--input-focus-border-color);
+  font: inherit;
+  color: var(--inherit-color);
+  background-color: var(--background-color);
+  outline: none;
+}

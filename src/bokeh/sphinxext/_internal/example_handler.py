@@ -17,6 +17,7 @@ log = logging.getLogger(__name__)
 # Imports
 # -----------------------------------------------------------------------------
 
+from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
 from bokeh.application.handlers.code_runner import CodeRunner
@@ -28,6 +29,7 @@ if TYPE_CHECKING:
 
     from bokeh.core.types import PathLike
     from bokeh.document import Document
+    from bokeh.io.showing import Showable
 
 # -----------------------------------------------------------------------------
 # Globals and constants
@@ -91,8 +93,12 @@ class ExampleHandler(Handler):
         def _pass(*args: Any, **kw: Any) -> None:
             pass
 
-        def _add_root(obj: Any, *args: Any, **kw: Any) -> None:
-            curdoc().add_root(obj)
+        def _add_root(obj: Showable, *args: Any, **kw: Any) -> None:
+            if isinstance(obj, Sequence):
+                for item in obj:
+                    curdoc().add_root(item)
+            else:
+                curdoc().add_root(obj)
 
         def _curdoc(*args: Any, **kw: Any) -> Document:
             return curdoc()

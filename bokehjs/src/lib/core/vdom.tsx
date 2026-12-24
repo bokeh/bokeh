@@ -10,11 +10,13 @@ import * as core_css from "styles/core.css"
 import type {Signalish, SignalLike} from "preact"
 import type {VNode, HTMLAttributes, ContainerNode, ComponentChildren} from "preact"
 import {Component, render} from "preact"
+import {Signal} from "@preact/signals"
 
 export type {VNode, TargetedEvent} from "preact"
 
 export function is_SignalLike<T>(obj: Signalish<T>): obj is SignalLike<T> {
-  return isPlainObject(obj) && "value" in obj
+  // Signals are instances of a class, so they aren't plain objects.
+  return obj instanceof Signal || (isPlainObject(obj) && "value" in obj)
 }
 
 export type CSSClass = string | null | undefined

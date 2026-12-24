@@ -307,13 +307,13 @@ class BokehPlotDirective(BokehDirective):
 
         env = cast(Any, self.env)
         started = perf_counter()
-        root, docstring = _evaluate_source(source, path, env)
+        roots, docstring = _evaluate_source(source, path, env)
         evaluated = perf_counter()
 
-        height_hint = cast(Any, root)._sphinx_height_hint()
+        height_hint = _height_hint(roots)
 
         js_path = join(env.bokeh_plot_auxdir, js_filename)
-        result = embed(root)
+        result = embed(roots[0] if len(roots) == 1 else roots)
         self._requirements = result.requires.to_dict()
         external = result.external(js_filename, resources=Resources(
             mode="none", override_version=get_sphinx_resources().override_version,
@@ -480,7 +480,7 @@ def _remove_plots(doctree: nodes.document) -> None:
             node["ids"] = [node_id for node_id in node["ids"] if not is_plot_id(node_id)]
 
 
-def _evaluate_source(source: str, filename: str, env: Any) -> tuple[Model, str | None]:
+def _evaluate_source(source: str, filename: str, env: Any) -> tuple[list[Model], str | None]:
     c = ExampleHandler(source=source, filename=filename)
     d = Document()
 
@@ -494,10 +494,21 @@ def _evaluate_source(source: str, filename: str, env: Any) -> tuple[Model, str |
     if c.error:
         raise RuntimeError(f"bokeh-plot:: error:\n\n{c.error_detail}\n\nevaluating source:\n\n{source}")
 
-    if len(d.roots) != 1:
-        raise RuntimeError(f"bokeh-plot:: directive expects a single Document root, got {len(d.roots)}")
+    if len(d.roots) == 0:
+        raise RuntimeError("bokeh-plot:: directive expects at least one Document root, got none")
 
-    return d.roots[0], c.doc.strip() if c.doc else None
+    return list(d.roots), c.doc.strip() if c.doc else None
+
+
+def _height_hint(roots: list[Model]) -> int | None:
+    # Multiple roots are stacked vertically, like the children of a column.
+    hints: list[int] = []
+    for root in roots:
+        hint = root._sphinx_height_hint()
+        if hint is None:
+            return None
+        hints.append(hint)
+    return sum(hints)
 
 
 def _remove_module_docstring(source: str, docstring: str | None) -> str:
