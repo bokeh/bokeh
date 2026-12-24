@@ -38,7 +38,7 @@ export abstract class ToolButtonView extends UIElementView {
 
   readonly location = computed(() => this.parent.model.location)
   readonly icon = computed(() => this.values.icon ?? this.values.tool.computed_icon ?? null)
-  readonly tooltip = computed(() => this.values.tooltip ?? this.values.tool.tooltip)
+  readonly tooltip = computed(() => this.tr(this.model.properties.tooltip) ?? this.values.tool.tooltip)
   readonly visible = computed(() => this.values.tool.visible)
   readonly disabled = computed(() => this.values.tool.disabled)
   readonly active = computed(() => this._is_active())
@@ -226,7 +226,7 @@ export abstract class ToolButton extends UIElement {
     this.define<ToolButton.Props>(({Nullable, Or, Ref, Str}) => ({
       tool: [ Or(Ref(Tool), Ref(ToolProxy)) ],
       icon: [ Nullable(IconLike), null ],
-      tooltip: [ Nullable(Str), null ],
+      tooltip: [ Nullable(Str), null, {localized: true} ],
     }))
   }
 }

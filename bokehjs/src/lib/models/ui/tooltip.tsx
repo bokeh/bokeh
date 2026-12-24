@@ -16,6 +16,7 @@ import {logger} from "core/logging"
 import type {ChildView, ViewOf} from "core/build_views"
 import {build_view} from "core/build_views"
 import type * as p from "core/properties"
+import {unset} from "core/properties"
 import {Model} from "model"
 
 const NativeNode = globalThis.Node
@@ -158,7 +159,7 @@ export class TooltipView extends UIElementView {
     const content_el = (() => {
       const content = this.computed_content.value
       if (isString(content)) {
-        return <div class={tooltips_css.tooltip_content}>{content}</div>
+        return <div class={tooltips_css.tooltip_content}>{this.tr(content, {prop: this.model.properties.content})}</div>
       } else {
         return <div class={tooltips_css.tooltip_content} ref={(el) => el?.replaceChildren(content)}/>
       }
@@ -440,7 +441,7 @@ export class Tooltip extends UIElement {
     this.define<Tooltip.Props>(({Auto, Bool, Nullable, Num, Or, Ref, Str, Tuple}) => ({
       target: [ Or(Ref(UIElement), Ref(Selector), Ref(NativeNode), Auto), "auto" ],
       position: [ Nullable(Or(Anchor, Tuple(Num, Num), Ref(Coordinate))), null ],
-      content: [ Or(Str, Ref(DOMNode), Ref(UIElement), Ref(NativeNode)) ],
+      content: [ Or(Str, Ref(DOMNode), Ref(UIElement), Ref(NativeNode)), unset, {localized: true} ],
       attachment: [ Or(TooltipAttachment, Auto), "auto" ],
       show_arrow: [ Bool, true ],
       closable: [ Bool, false ],

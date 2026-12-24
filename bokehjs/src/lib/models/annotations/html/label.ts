@@ -23,7 +23,7 @@ export class HTMLLabelView extends TextAnnotationView {
 
   // XXX: this needs to use CSS computed styles
   protected override _get_size(): Size {
-    const {text} = this.model
+    const text = this.tr(this.model.properties.text)
     const graphics = new TextBox({text})
     const {angle, angle_units} = this.model
     graphics.angle = compute_angle(angle, angle_units)
@@ -66,7 +66,7 @@ export class HTMLLabelView extends TextAnnotationView {
     sx += this.model.x_offset
     sy -= this.model.y_offset
 
-    this._paint_text(ctx, this.model.text, sx, sy, rotation)
+    this._paint_text(ctx, this.tr(this.model.properties.text), sx, sy, rotation)
   }
 }
 
@@ -115,7 +115,7 @@ export class HTMLLabel extends TextAnnotation {
       x_units:     [ CoordinateUnits, "data" ],
       y:           [ Float ],
       y_units:     [ CoordinateUnits, "data" ],
-      text:        [ Str, "" ],
+      text:        [ Str, "", {localized: true} ],
       angle:       [ Angle, 0 ],
       angle_units: [ AngleUnits, "rad" ],
       x_offset:    [ Num, 0 ],

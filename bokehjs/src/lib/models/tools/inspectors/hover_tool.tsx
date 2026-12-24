@@ -805,7 +805,7 @@ export class HoverToolView extends InspectToolView {
       const row = (
         <div class={hover_tool_css.tooltip_row}>
           <div class={hover_tool_css.tooltip_row_label}>
-            {label.length != 0 ? `${label}: ` : ""}
+            {label.length != 0 ? `${this.tr(label)}: ` : ""}
           </div>
           <div class={hover_tool_css.tooltip_row_value}>
             {value_el}
@@ -838,7 +838,9 @@ export class HoverToolView extends InspectToolView {
     const index = vars.image_index ?? vars.index
 
     if (isString(tooltips)) {
-      const content = replace_placeholders_html(tooltips, ds, index, this.model.formatters, vars, tooltip_formatter)
+      // the template is translated before placeholders are substituted
+      const template = this.tr(tooltips, {prop: this.model.properties.tooltips})
+      const content = replace_placeholders_html(template, ds, index, this.model.formatters, vars, tooltip_formatter)
       return div(content)
     } else if (isFunction(tooltips)) {
       return tooltips(ds, vars)
@@ -903,7 +905,7 @@ export class HoverTool extends InspectTool {
         ["index",         "$index"    ],
         ["data (x, y)",   "($x, $y)"  ],
         ["screen (x, y)", "($sx, $sy)"],
-      ]],
+      ], {localized: true}],
       formatters:   [ Dict(Or(Ref(CustomJSHover), BuiltinFormatter)), {} ],
       // oxlint-disable-next-line typescript/no-unnecessary-type-assertion -- tsgolint false positive, removing it fails type checking
       filters:      [ Dict(Or(FilterDef, List(FilterDef))) as any, {} ], // XXX `any` cast because of CustomJS/Func types

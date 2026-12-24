@@ -41,7 +41,7 @@ export class AutocompleteInputView extends TextInputView {
   }
 
   override component(): VNode {
-    const {placeholder} = this.signals
+    const placeholder = this.tr(this.model.properties.placeholder)
     const disabled = this.is_disabled.value
     const {
       value,
@@ -59,6 +59,7 @@ export class AutocompleteInputView extends TextInputView {
     return (
       <InputLayout>
         <Combobox
+          tr={(msgid, options) => this.tr(msgid, options)}
           list={this._completions}
           preselect={restrict}
           input_ref={this._text_ref}

@@ -180,7 +180,7 @@ export abstract class PolarAxis extends GuideRenderer {
     this.define<PolarAxis.Props>(({Ref}) => ({
       ticker: [Ref(Ticker), () => BasicTicker.create()],
       formatter: [Ref(TickFormatter), () => BasicTickFormatter.create()],
-      major_label_overrides: [LabelOverrides, new Map()],
+      major_label_overrides: [LabelOverrides, new Map(), {localized: true}],
     }))
     this.override<PolarAxis.Props>({
       major_label_text_font_size: "10px",

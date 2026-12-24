@@ -33,6 +33,10 @@ import type {DocumentEvent, DocumentChangedEvent, Decoded, DocumentChanged} from
 import {DocumentEventBatch, RootRemovedEvent, TitleChangedEvent, MessageSentEvent, RootAddedEvent} from "./events"
 import type {ViewManager} from "core/view_manager"
 import {DOMComponentView} from "core/dom_view"
+import type {Localizer} from "core/l10n"
+import {default_localizer, is_locale_aware} from "core/l10n"
+import {signal} from "@preact/signals"
+import type {Localization} from "models/misc/localization"
 
 Deserializer.register("model", decode_def)
 
@@ -239,7 +243,69 @@ export class Document implements Equatable {
     return this._config
   }
   set config(config: DocumentConfig) {
+    const prev = this._config
+    if (prev != null) {
+      prev.disconnect(prev.properties.localization.change, this._on_localization_change)
+    }
     this.freeze_all_models(() => this._config = config)
+    config.connect(config.properties.localization.change, this._on_localization_change)
+    this._on_localization_change()
+  }
+
+  protected readonly _localizer = signal<Localizer>(default_localizer)
+
+  /**
+   * This document's localizer. This is a reactive signal, so reading it in
+   * `computed()` and `effect()` makes them re-evaluate on locale change.
+   */
+  get localizer(): Localizer {
+    return this._localizer.value
+  }
+
+  protected _localization: Localization | null = null
+  protected readonly _on_localization_change = (): void => {
+    // follow the current localization model, which can be replaced
+    const {localization} = this.config
+    const prev = this._localization
+    if (prev == null && localization == null) {
+      // nothing to do (and to refresh), e.g. when a document is created
+      return
+    }
+    if (prev != localization) {
+      if (prev != null) {
+        prev.disconnect(prev.change, this._on_localization_change)
+      }
+      if (localization != null) {
+        localization.connect(localization.change, this._on_localization_change)
+      }
+      this._localization = localization
+    }
+    this._localizer.value = localization?.localizer() ?? default_localizer
+    this.set_lang()
+    this._refresh_localized()
+  }
+
+  /**
+   * Re-uses the existing property change machinery to refresh all localized
+   * text, i.e. views update as if values of localized properties were changed.
+   * This doesn't sync anything with the server, because values don't change.
+   */
+  protected _refresh_localized(): void {
+    for (const model of this._all_models.values()) {
+      let changed = false
+      for (const prop of model) {
+        if (prop.localized && !prop.is_unset) {
+          prop.change.emit()
+          changed = true
+        }
+      }
+      if (changed) {
+        model.change.emit()
+      }
+      if (is_locale_aware(model)) {
+        model.on_locale_change()
+      }
+    }
   }
 
   constructor(options: DocumentOptions = {}) {
@@ -277,6 +343,7 @@ export class Document implements Equatable {
     this.on_change((event: DocumentChangedEvent) => {
       if (event instanceof RootAddedEvent) {
         this._on_system_scheme_change()
+        this.set_lang()
       }
     })
   }
@@ -920,6 +987,24 @@ export class Document implements Equatable {
         }
         default: {
           throw new Error(`unknown patch event type '${(event as any).kind}'`) // XXX
+        }
+      }
+    }
+  }
+
+  set_lang(): void {
+    // don't override the page's language unless this document is localized
+    const locale = this.config.localization != null ? this.localizer.locale : null
+    if (this.views_manager != null) {
+      for (const view of this.views_manager) {
+        if (view instanceof DOMComponentView && view.is_top_level) {
+          if (locale != null) {
+            view.el.lang = locale
+          } else {
+            view.el.removeAttribute("lang")
+          }
+          // TODO: `view.el.dir = this.localizer.direction` mirrors DOM (flex) layouts,
+          // but not canvas layouts, e.g. the toolbar then overlaps the y-axis.
         }
       }
     }

@@ -234,6 +234,8 @@ describe("default model resolver", () => {
       "LinearInterpolationScale",
       "LinearInterpolator",
       "LinearScale",
+      "Localization",
+      "Localize",
       "LogAxis",
       "LogColorMapper",
       "LogScale",

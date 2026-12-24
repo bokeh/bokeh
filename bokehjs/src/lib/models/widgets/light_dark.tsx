@@ -97,7 +97,7 @@ export class LightDarkView extends WidgetView {
     return color_schemes.map((scheme) => ({
       scheme,
       icon: values[`${scheme}_icon`],
-      label: values[`${scheme}_label`],
+      label: this.tr(this.model.properties[`${scheme}_label`]),
     }))
   }
 
@@ -192,7 +192,7 @@ export class LightDarkView extends WidgetView {
             title: label,
           }))}
           active={options.findIndex((option) => option.scheme == scheme)}
-          title="Color scheme"
+          title={this.tr("Color scheme")}
           disabled={disabled}
           on_change={(i) => this.change_scheme(options[i].scheme)}>
         </ButtonGroupControl>
@@ -213,7 +213,7 @@ export class LightDarkView extends WidgetView {
             title: label,
           }))}
           active={options.findIndex((option) => option.scheme == scheme)}
-          title="Color scheme"
+          title={this.tr("Color scheme")}
           disabled={disabled}
           on_change={(i) => this.change_scheme(options[i].scheme)}>
         </SelectControl>
@@ -254,9 +254,9 @@ export class LightDark extends Widget {
       light_icon:   [ Nullable(IconLike), "light_theme" ],
       dark_icon:    [ Nullable(IconLike), "dark_theme" ],
       system_icon:  [ Nullable(IconLike), "system_theme" ],
-      light_label:  [ Str, "Light" ],
-      dark_label:   [ Str, "Dark" ],
-      system_label: [ Str, "System" ],
+      light_label:  [ Str, "Light", {localized: true} ],
+      dark_label:   [ Str, "Dark", {localized: true} ],
+      system_label: [ Str, "System", {localized: true} ],
     }))
   }
 }

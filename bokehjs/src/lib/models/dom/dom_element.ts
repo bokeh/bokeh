@@ -45,6 +45,14 @@ export abstract class DOMElementView extends DOMNodeView {
     return await build_views(this.child_views, children, {parent: this})
   }
 
+  protected _text_nodes: Text[] = []
+
+  protected _text_node(text: string): Text {
+    const node = document.createTextNode(this.tr(text))
+    this._text_nodes.push(node)
+    return node
+  }
+
   protected async _update_children(): Promise<void> {
     const {created} = await this._build_children()
     const created_views = new Set(created)
@@ -52,10 +60,15 @@ export abstract class DOMElementView extends DOMNodeView {
     // Since appending to a DOM node will move the node to the end if it has
     // already been added appending all the children in order will result in
     // correct ordering.
+    // text nodes are re-created (e.g. on locale change), so remove the previous ones
+    for (const node of this._text_nodes) {
+      node.remove()
+    }
+    this._text_nodes = []
+
     for (const child of this.model.children) {
       if (isString(child)) {
-        const node = document.createTextNode(child)
-        this.self_target.append(node)
+        this.self_target.append(this._text_node(child))
       } else {
         const view = this.child_views.get(child)
         if (view == null) {
@@ -79,10 +92,10 @@ export abstract class DOMElementView extends DOMNodeView {
     empty(this.el)
     apply_styles(this.el.style, this.model.style)
 
+    this._text_nodes = []
     for (const child of this.model.children) {
       if (isString(child)) {
-        const node = document.createTextNode(child)
-        this.el.append(node)
+        this.el.append(this._text_node(child))
       } else {
         const child_view = this.child_views.get(child)
         if (child_view == null) {
@@ -116,7 +129,7 @@ export abstract class DOMElement extends DOMNode {
     this.define<DOMElement.Props>(({List, Or, Ref, Str}) => {
       return {
         style: [ StylesLike, {} ],
-        children: [ List(Or(Str, Ref(DOMNode), Ref(UIElement))), [] ],
+        children: [ List(Or(Str, Ref(DOMNode), Ref(UIElement))), [], {localized: true} ],
       }
     })
   }

@@ -249,7 +249,8 @@ export abstract class InputWidgetView extends WidgetView {
   }
 
   protected _description_icon(): VNode | null {
-    const description = this.computed_description.value
+    // reads the locale signal, so this re-renders when the locale changes
+    const description = this.tr(this.computed_description.value, {prop: this.model.properties.description})
     if (description == null) {
       return null
     } else if (isString(description)) {
@@ -278,7 +279,8 @@ export abstract class InputWidgetView extends WidgetView {
 
   @bind
   protected _title_el(): VNode | null {
-    const title = this.computed_title.value
+    // reads the locale signal, so this re-renders when the locale changes
+    const title = this.tr(this.computed_title.value, {prop: this.model.properties.title})
     const description_el = this._description_icon()
     if (title != null || description_el != null) {
       const title_el = title instanceof View ? <ViewSlot view={title}/> : title
@@ -302,7 +304,7 @@ export abstract class InputWidgetView extends WidgetView {
    */
   @bind
   protected _input_layout(props: InputLayoutProps): VNode {
-    const {prefix=this.values.prefix, suffix=this.values.suffix, outer_ref, inner_ref, after, children} = props
+    const {prefix=this.tr(this.model.properties.prefix), suffix=this.tr(this.model.properties.suffix), outer_ref, inner_ref, after, children} = props
     const Title = this._title_el
     return (
       <UIComponent parent={this.resolved_props}>
@@ -411,10 +413,10 @@ export abstract class InputWidget extends Widget {
 
   static {
     this.define<InputWidget.Props>(({Nullable, Or, Ref, Str}) => ({
-      title: [ Or(Str, Ref(HTML)), "" ],
-      description: [ Nullable(Or(Str, Ref(Tooltip))), null ],
-      prefix: [ Nullable(Str), null ],
-      suffix: [ Nullable(Str), null ],
+      title: [ Or(Str, Ref(HTML)), "", {localized: true} ],
+      description: [ Nullable(Or(Str, Ref(Tooltip))), null, {localized: true} ],
+      prefix: [ Nullable(Str), null, {localized: true} ],
+      suffix: [ Nullable(Str), null, {localized: true} ],
     }))
   }
 }

@@ -31,7 +31,10 @@ export class ProgressView extends IndicatorView {
   }
 
   override component(): VNode {
-    const {mode, label, reversed, orientation, label_location, description} = this.signals
+    const {mode, reversed, orientation, label_location} = this.signals
+    // templates are translated before placeholders are substituted
+    const label = this.tr(this.model.properties.label)
+    const description = this.tr(this.model.properties.description)
     const disabled = this.is_disabled.value
 
     const {min, max, value} = this.values
@@ -47,7 +50,7 @@ export class ProgressView extends IndicatorView {
     const vertical_cls = orientation.value == "vertical" ? progress_css.vertical : null
     const indeterminate_cls = indeterminate ? progress_css.indeterminate : null
 
-    const has_label = label.value != null && label_location.value != "none" && !indeterminate
+    const has_label = label != null && label_location.value != "none" && !indeterminate
 
     const progress = `${indeterminate ? 0 : percent}%`
     const replacements: {[key: string]: number} = {min, max, total, value, index, percent}
@@ -62,16 +65,16 @@ export class ProgressView extends IndicatorView {
     }
 
     const label_text = (() => {
-      if (label.value != null && !indeterminate) {
-        return process_placeholders(label.value, replacer)
+      if (label != null && !indeterminate) {
+        return process_placeholders(label, replacer)
       } else {
         return "0%"
       }
     })()
 
     const bar_title = (() => {
-      if (description.value != null && !indeterminate) {
-        return process_placeholders(description.value, replacer)
+      if (description != null && !indeterminate) {
+        return process_placeholders(description, replacer)
       } else {
         return ""
       }
@@ -123,9 +126,9 @@ export class Progress extends Indicator {
       max: [ Int, 100 ],
       reversed: [ Bool, false ],
       orientation: [ Orientation, "horizontal" ],
-      label: [ Nullable(Str), "@{percent}%" ],
+      label: [ Nullable(Str), "@{percent}%", {localized: true} ],
       label_location: [ LabelLocation, "inline" ],
-      description: [ Nullable(Str), null ],
+      description: [ Nullable(Str), null, {localized: true} ],
     }))
   }
 

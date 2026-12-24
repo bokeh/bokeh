@@ -24,7 +24,7 @@ export class MultiSelectView extends InputWidgetView {
         }
       })()
       const selected = selection.has(value)
-      return <option value={value} selected={selected}>{label}</option>
+      return <option value={value} selected={selected}>{this.tr(label)}</option>
     })
 
     const InputLayout = this._input_layout
@@ -79,7 +79,7 @@ export class MultiSelect extends InputWidget {
 
     this.define<MultiSelect.Props>(({Int, List, Or, Str, Tuple}) => ({
       value:   [ List(Str), [] ],
-      options: [ List(Or(Str, Tuple(Str, Str))), [] ],
+      options: [ List(Or(Str, Tuple(Str, Str))), [], {localized: true} ],
       size:    [ Int, 4 ], // 4 is the HTML default
     }))
   }

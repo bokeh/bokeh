@@ -1,5 +1,6 @@
 import {OrientedControl, OrientedControlView} from "../oriented_control"
 import {bind} from "core/class"
+import type {Translator} from "core/l10n"
 import type * as p from "core/properties"
 import type {Keys, ArrowKeys} from "core/dom"
 import {SliderAppearance} from "core/enums"
@@ -48,7 +49,7 @@ export type SliderKind = {
   /** Extent of the span in screen space [0, 1], or `null` if there's no span. */
   span(svs: number[]): [number, number] | null
   /** Accessible label distinguishing handle `i` of `n` handles (combined with the title). */
-  label(i: number, n: number): string | null
+  label(i: number, n: number, tr: Translator): string | null
 }
 
 /** One handle with a span filled from the start of the track. */
@@ -64,7 +65,7 @@ export const range_kind: SliderKind = {
   ordered: true,
   draggable: true,
   span: ([sv0, sv1]) => [sv0, sv1],
-  label: (i) => i == 0 ? "minimum" : "maximum",
+  label: (i, _n, tr) => i == 0 ? tr("minimum") : tr("maximum"),
 }
 
 /** Any number of handles without a span, optionally kept in order. */
@@ -73,7 +74,7 @@ export function multi_kind({ordered}: {ordered: boolean}): SliderKind {
     ordered,
     draggable: false,
     span: () => null,
-    label: (i, n) => `${i + 1} of ${n}`,
+    label: (i, n, tr) => tr("{i} of {n}", {args: {i: i + 1, n}}),
   }
 }
 
@@ -442,7 +443,7 @@ export abstract class AbstractSliderView<T> extends OrientedControlView {
     const span_id = "span"
 
     const title_el = (() => {
-      const title = this.signals.title.value
+      const title = this.tr(this.model.properties.title)
       const show_value = this.signals.show_value.value
 
       const hide_header = title == null || (title.length == 0 && !show_value)
@@ -487,7 +488,7 @@ export abstract class AbstractSliderView<T> extends OrientedControlView {
     this.handles.length = N
     const handles = values.map((value, i) => {
       const at = flipped ? 1 - svs[i] : svs[i]
-      const label = kind.label(i, N)
+      const label = kind.label(i, N, (msgid, options) => this.tr(msgid, options))
       // the range the handle can actually move within (e.g. up to its neighbors)
       const [lo, hi] = this.bounds(synthetic, i, [i])
       return (
@@ -538,7 +539,7 @@ export abstract class AbstractSliderView<T> extends OrientedControlView {
       // and controlled with keyboard as well
       // the span's value is its position, i.e. where its lower end can move
       const [lower, upper] = minmax(synthetic[0], synthetic[N - 1])
-      const label = "range"
+      const label = this.tr("range")
       return (
         <div
           role="slider"
@@ -942,7 +943,7 @@ export abstract class AbstractSlider<T> extends OrientedControl {
 
   static {
     this.define<AbstractSlider.Props>(({Bool, Int, Nullable, Percent, Positive, Str, Unknown}) => ({
-      title:                 [ Nullable(Str), "" ],
+      title:                 [ Nullable(Str), "", {localized: true} ],
       show_value:            [ Bool, true ],
       value:                 [ Unknown ],
       tooltips:              [ Bool, true ],

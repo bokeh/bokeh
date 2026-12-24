@@ -17,7 +17,7 @@ export abstract class MarkupView extends WidgetView {
 
     if (this.provider.status == "not_started" || this.provider.status == "loading") {
       this.provider.ready.connect(() => {
-        if (this.contains_tex_string(this.model.text)) {
+        if (this.contains_tex_string(this.display_text)) {
           this.rerender()
         }
       })
@@ -25,7 +25,15 @@ export abstract class MarkupView extends WidgetView {
   }
 
   has_math_disabled(): boolean {
-    return this.model.disable_math || !this.contains_tex_string(this.model.text)
+    return this.model.disable_math || !this.contains_tex_string(this.display_text)
+  }
+
+  /**
+   * The (localized) text to display. This reads the locale signal, so a
+   * component using it re-renders when the locale changes.
+   */
+  get display_text(): string {
+    return this.tr(this.model.properties.text)
   }
 
   override stylesheets(): StyleSheetLike[] {
@@ -58,7 +66,7 @@ export abstract class Markup extends Widget {
 
   static {
     this.define<Markup.Props>(({Bool, Str}) => ({
-      text: [ Str, "" ],
+      text: [ Str, "", {localized: true} ],
       disable_math: [ Bool, false ],
     }))
   }

@@ -135,6 +135,8 @@ export type PropertyOptions<T, HP extends HasProps> = {
   readonly?: boolean
   /** Fixed after property initialization and included in serialization. */
   once?: boolean
+  /** Holds user-facing text, which is translated at render time (see `core/l10n`). */
+  localized?: boolean
   convert?(value: T, obj: HP): T | undefined
   on_update?(value: T, obj: HP): void
 }
@@ -265,6 +267,7 @@ export abstract class Property<T = unknown> {
   /*readonly*/ internal: boolean
   readonly: boolean
   readonly once: boolean
+  readonly localized: boolean
 
   convert?(value: T, obj: HasProps): T | undefined
   on_update?(value: T, obj: HasProps): void
@@ -278,6 +281,7 @@ export abstract class Property<T = unknown> {
     this.internal = options.internal ?? false
     this.readonly = options.readonly ?? false
     this.once = options.once ?? false
+    this.localized = options.localized ?? false
     this.convert = options.convert
     this.on_update = options.on_update
     this.may_have_refs = kind.may_have_refs()

@@ -62,7 +62,7 @@ export class SpinnerView extends NumericInputView {
         <button
           type="button"
           class={cls(inputs_css.spin_btn, inputs_css.spin_btn_up)}
-          aria-label="Increment"
+          aria-label={this.tr("Increment")}
           tabIndex={-1} // the input handles arrow keys
           disabled={disabled}
           onMouseDown={(event) => this._btn_mouse_down(event, +1)}
@@ -72,7 +72,7 @@ export class SpinnerView extends NumericInputView {
         <button
           type="button"
           class={cls(inputs_css.spin_btn, inputs_css.spin_btn_down)}
-          aria-label="Decrement"
+          aria-label={this.tr("Decrement")}
           tabIndex={-1} // the input handles arrow keys
           disabled={disabled}
           onMouseDown={(event) => this._btn_mouse_down(event, -1)}
