@@ -2,7 +2,7 @@ import sinon from "sinon"
 import pixelmatch from "pixelmatch"
 
 import {expect, expect_instanceof, expect_not_null} from "#framework/assertions"
-import {display, fig, row} from "#framework/layouts"
+import {column, display, fig, row} from "#framework/layouts"
 import {expect_pixel} from "#framework/pixels"
 import {restorable, spy_instance} from "#framework/util"
 import {PlotActions, actions, xy, line, tap, mouse_click, scroll_up, scroll_down, show_context_menu} from "#framework/interactive"
@@ -74,6 +74,7 @@ import {
 import {
   Button,
   CategoricalSlider,
+  Slider,
 } from "@bokehjs/models/widgets"
 
 import {version} from "@bokehjs/version"
@@ -272,6 +273,53 @@ describe("Bug", () => {
       plot.title.text = "other title"
       expect(plot.title).to.be.instanceof(Title)
       expect(plot.title.text).to.be.equal("other title")
+    })
+  })
+
+  describe("in issue #11439", () => {
+    it("redraws a filtered point after successive Slider CustomJS callbacks", async () => {
+      const source = ColumnDataSource.create({data: {x: range(61), y: range(61).map(() => 2)}})
+      const filter = IndexFilter.create({indices: [0]})
+      const plot = fig([420, 160], {
+        x_range: [-1, 61], y_range: [0, 4],
+        x_axis_type: null, y_axis_type: null,
+        background_fill_color: "white",
+      })
+      plot.circle({
+        x: {field: "x"}, y: {field: "y"}, radius: 0.4,
+        fill_color: "red", line_color: null, source, view: IndexedSubset.create({filter}),
+      })
+
+      const callback = CustomJS.create({
+        args: {filter, source},
+        code: `
+          filter.indices = [cb_obj.value]
+          source.change.emit()
+        `,
+      })
+      const slider = Slider.create({
+        start: 0, end: 60, step: 1, value: 0,
+        _js_property_callbacks: {"change:value": [callback]},
+      })
+      const {view} = await display(column([plot, slider]), [500, 250])
+      const plot_view = view.owner.get_one(plot)
+      await callback.compile()
+
+      const point = [255, 0, 0, 255]
+      const background = [255, 255, 255, 255]
+      expect_pixel(plot_view, [0, 2], point)
+      let previous = 0
+      for (const index of [1, 2, 7, 15, 30, 31, 32, 33, 45, 60, 16, 0]) {
+        slider.value = index
+        await poll(() => is_equal(filter.indices, [index]))
+        expect(filter.indices).to.be.equal([index])
+        await plot_view.ready
+
+        // The filter could update while the canvas still showed the old point.
+        expect_pixel(plot_view, [index, 2], point)
+        expect_pixel(plot_view, [previous, 2], background)
+        previous = index
+      }
     })
   })
 
