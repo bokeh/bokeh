@@ -82,12 +82,12 @@ function vertex_patch_bounds(index: number | Slice, length: number): [number, nu
   if (index instanceof Slice) {
     const start = index.start ?? 0
     const stop = index.stop ?? length
-    if (index.step != null && index.step != 1 || !Number.isInteger(start) || !Number.isInteger(stop) || start < 0 || start > stop || stop > length) {
+    if (index.step != null && index.step != 1 || !Number.isInteger(start) || !Number.isInteger(stop) || start < 0 || stop < start || length < stop) {
       throw new Error("out-of-bounds vertex slice or unsupported slice step")
     }
     return [start, stop]
   }
-  if (!Number.isInteger(index) || index < 0 || index >= length) {
+  if (!Number.isInteger(index) || index < 0 || length <= index) {
     throw new Error("out-of-bounds vertex index")
   }
   return [index, index + 1]
@@ -111,7 +111,7 @@ function vertex_patch(geometry: GeometryValue, path: (number | Slice)[], value: 
   }
   let ring = materialize(geometry.coordinates, (value) => geometry.coordinates = value as never)
   for (const index of path.slice(0, -1)) {
-    if (!isArray(ring) || !isNumber(index) || !Number.isInteger(index) || index < 0 || index >= ring.length) {
+    if (!isArray(ring) || !isNumber(index) || !Number.isInteger(index) || index < 0 || ring.length <= index) {
       throw new Error("out-of-bounds geometry part or ring index")
     }
     const parent = ring
@@ -159,23 +159,29 @@ export function coordinate_paths(geometry: GeometryValue): Position[][] {
   }
 
   switch (geometry.type) {
-    case "Point":
+    case "Point": {
       return [[geometry.coordinates]]
-    case "MultiPoint":
+    }
+    case "MultiPoint": {
       return [positions(geometry.coordinates)]
-    case "LineString":
+    }
+    case "LineString": {
       return [positions(geometry.coordinates)]
+    }
     case "MultiLineString":
-    case "Polygon":
+    case "Polygon": {
       return position_paths(geometry.coordinates)
+    }
     case "MultiPolygon": {
       const coordinates = is_NDArray(geometry.coordinates) ? to_nested_array(geometry.coordinates) : geometry.coordinates
       return coordinates.flatMap(position_paths)
     }
-    case "GeometryCollection":
+    case "GeometryCollection": {
       return geometry.geometries.flatMap((item) => coordinate_paths(item))
-    default:
+    }
+    default: {
       return []
+    }
   }
 }
 
@@ -620,13 +626,13 @@ export class GeometryDataSource extends IndexedDataSource {
         for (const [index, value] of changes) {
           if (isArray(index)) {
             const [feature, ...path] = index
-            if (field != "geometry" || !isNumber(feature) || !Number.isInteger(feature) || feature < 0 || feature >= this.length) {
+            if (field != "geometry" || !isNumber(feature) || !Number.isInteger(feature) || feature < 0 || this.length <= feature) {
               throw new Error("vertex patches require a valid geometry feature index")
             }
             undo.push(vertex_patch(geometries[feature], path, value))
             indices.add(feature)
           } else {
-            if (!Number.isInteger(index) || index < 0 || index >= this.length) {
+            if (!Number.isInteger(index) || index < 0 || this.length <= index) {
               throw new Error(`out-of-bounds index (${index}) in patch for field: ${field}`)
             }
             if (field != "geometry") {

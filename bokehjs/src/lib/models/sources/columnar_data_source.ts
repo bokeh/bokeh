@@ -70,8 +70,9 @@ export abstract class ColumnarDataSource extends IndexedDataSource {
       const value = (() => {
         if (is_NDArray(array)) {
           switch (array.dtype) {
-            case "bool":
+            case "bool": {
               return false
+            }
             case "uint8":
             case "int8":
             case "uint16":
@@ -79,10 +80,12 @@ export abstract class ColumnarDataSource extends IndexedDataSource {
             case "uint32":
             case "int32":
             case "float32":
-            case "float64":
+            case "float64": {
               return 0
-            case "object":
+            }
+            case "object": {
               return null
+            }
           }
         } else if (isArray(array) && array.length != 0) {
           const [item] = array

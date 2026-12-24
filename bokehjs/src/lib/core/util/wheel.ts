@@ -26,12 +26,14 @@ export function getDeltaY(event: WheelEvent) {
 
   if (event.target instanceof HTMLElement) {
     switch (event.deltaMode) {
-      case event.DOM_DELTA_LINE:
+      case event.DOM_DELTA_LINE: {
         deltaY *= lineHeight(event.target)
         break
-      case event.DOM_DELTA_PAGE:
+      }
+      case event.DOM_DELTA_PAGE: {
         deltaY *= pageHeight(event.target)
         break
+      }
     }
   }
 

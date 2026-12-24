@@ -17,7 +17,7 @@ describe("polygon topology helpers", () => {
     const indices = Array.from({length: 20_000}, (_, i) => i)
     const contours = [...subdivide_contour(indices)]
     expect(contours.length).to.be.above(1)
-    expect(contours.every((contour) => contour.length >= 3 && contour.length <= 128)).to.be.equal(true)
+    expect(contours.every((contour) => 3 <= contour.length && contour.length <= 128)).to.be.equal(true)
 
     function directed_edges(cycles: number[][]): [string, number][] {
       const edges = new Map<string, number>()
@@ -60,8 +60,8 @@ describe("polygon topology helpers", () => {
         (ring[2*j] - ring[2*i])*(ring[2*k + 1] - ring[2*i + 1]) -
         (ring[2*j + 1] - ring[2*i + 1])*(ring[2*k] - ring[2*i])
       const on_segment = (i: number, j: number, k: number) =>
-        ring[2*k] >= min(ring[2*i], ring[2*j]) && ring[2*k] <= max(ring[2*i], ring[2*j]) &&
-        ring[2*k + 1] >= min(ring[2*i + 1], ring[2*j + 1]) &&
+        min(ring[2*i], ring[2*j]) <= ring[2*k] && ring[2*k] <= max(ring[2*i], ring[2*j]) &&
+        min(ring[2*i + 1], ring[2*j + 1]) <= ring[2*k + 1] &&
         ring[2*k + 1] <= max(ring[2*i + 1], ring[2*j + 1])
       const abc = cross(a, b, c), abd = cross(a, b, d)
       const cda = cross(c, d, a), cdb = cross(c, d, b)

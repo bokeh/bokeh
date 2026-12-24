@@ -144,7 +144,7 @@ function edge_source(edges: GraphDataSource.Edges): IndexedDataSource {
 
   const records = edges.map((edge) => {
     if (isArray(edge)) {
-      if (edge.length < 2 || edge.length > 3) {
+      if (edge.length < 2 || 3 < edge.length) {
         throw new Error("an edge tuple must contain source, target, and optional attributes")
       }
       const [start, end, attrs = {}] = edge
@@ -171,24 +171,31 @@ function graph_id_key(id: unknown): string {
     return `array:${JSON.stringify(id.map((item) => graph_id_key(item)))}`
   }
   switch (typeof id) {
-    case "string":
+    case "string": {
       return `string:${JSON.stringify(id)}`
-    case "number":
+    }
+    case "number": {
       return `number:${Object.is(id, -0) ? "-0" : String(id)}`
-    case "boolean":
+    }
+    case "boolean": {
       return `boolean:${id}`
-    case "bigint":
+    }
+    case "bigint": {
       return `bigint:${id}`
-    case "undefined":
+    }
+    case "undefined": {
       return "undefined"
-    case "object":
+    }
+    case "object": {
       if (id === null) {
         return "null"
       }
       break
+    }
     case "symbol":
-    case "function":
+    case "function": {
       break
+    }
   }
   throw new Error("graph node identifiers must be scalar values or nested arrays of scalar values")
 }

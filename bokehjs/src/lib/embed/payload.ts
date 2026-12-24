@@ -431,7 +431,7 @@ function prepare_standalone(payload: EmbedPayload, resolver?: ModelResolver): Pr
         throw new EmbedError("schema", `embed root '${descriptor.key}' refers to missing document ${descriptor.document}`)
       }
       const document_roots = document.roots()
-      if (descriptor.root < 0 || descriptor.root >= document_roots.length) {
+      if (descriptor.root < 0 || document_roots.length <= descriptor.root) {
         throw new EmbedError("schema", `embed root '${descriptor.key}' refers to missing root ${descriptor.root}`)
       }
       const root = document_roots[descriptor.root]

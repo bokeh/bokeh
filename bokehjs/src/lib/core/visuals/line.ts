@@ -18,8 +18,9 @@ export function resolve_line_dash(line_dash: LineDash | string | number[]): numb
       case "dotted":  return [2, 1]
       case "dotdash": return [2, 4, 6, 4]
       case "dashdot": return [6, 4, 2, 4]
-      default:
+      default: {
         return line_dash.split(" ").map(Number).filter(isInteger)
+      }
     }
   }
 }

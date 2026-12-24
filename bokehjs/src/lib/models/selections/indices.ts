@@ -57,7 +57,7 @@ export function normalize_indices(values: unknown): number[] {
   let previous = -1
   for (let i = 0, n_i = values.length; i < n_i; i++) {
     const value = values[i]
-    if (!isNumber(value) || !Number.isInteger(value) || value < 0 || value > MAX_INDEX) {
+    if (!isNumber(value) || !Number.isInteger(value) || value < 0 || MAX_INDEX < value) {
       throw new Error("selection indices must be nonnegative int32 integers")
     }
     if (value <= previous) {
@@ -201,7 +201,7 @@ function encode_indices(value: number[], serializer: Serializer): unknown {
 }
 
 function integer(value: unknown, name: string, max: number = MAX_INDEX): number {
-  if (!isNumber(value) || !Number.isSafeInteger(value) || value < 0 || value > max) {
+  if (!isNumber(value) || !Number.isSafeInteger(value) || value < 0 || max < value) {
     throw new Error(`invalid selection ${name}`)
   }
   return value
@@ -237,7 +237,7 @@ function unpack(meta: {mode: unknown, count: unknown, origin?: unknown, span?: u
     throw new Error("nonzero selection padding bits")
   }
   if (count == span) {
-    for (let i = 0; i < data.length - 1; i++) {
+    for (let i = 0, n_i = data.length; i < n_i - 1; i++) {
       if (data[i] != 255) {
         throw new Error("selection bitmap cardinality mismatch")
       }

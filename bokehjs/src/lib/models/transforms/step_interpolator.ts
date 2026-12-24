@@ -28,7 +28,7 @@ export class StepInterpolator extends Interpolator {
     this.sort(false)
 
     if (this.clip) {
-      if (x < this._x_sorted[0] || x > this._x_sorted[this._x_sorted.length-1]) {
+      if (x < this._x_sorted[0] || this._x_sorted[this._x_sorted.length-1] < x) {
         return NaN
       }
     } else {
@@ -56,8 +56,9 @@ export class StepInterpolator extends Interpolator {
         ind = find_index(diffs, num => mdiff === num)
         break
       }
-      default:
+      default: {
         throw new Error(`unknown mode: ${this.mode}`)
+      }
     }
 
     return ind != -1 ? this._y_sorted[ind] : NaN

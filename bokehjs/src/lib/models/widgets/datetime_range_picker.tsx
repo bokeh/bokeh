@@ -21,8 +21,9 @@ export class DatetimeRangePickerView extends BaseDatetimePickerView {
 
   protected _on_close(selected: Date[]): void {
     switch (selected.length) {
-      case 0:
+      case 0: {
         break
+      }
       case 1: {
         // Incomplete selection, treat as no selection.
         this.model.value = null
@@ -31,8 +32,9 @@ export class DatetimeRangePickerView extends BaseDatetimePickerView {
         this.picker.close()
         break
       }
-      case 2:
+      case 2: {
         break
+      }
       default: {
         unreachable("invalid length")
       }
@@ -41,9 +43,10 @@ export class DatetimeRangePickerView extends BaseDatetimePickerView {
 
   protected override _on_change(selected: Date[]): void {
     switch (selected.length) {
-      case 0:
+      case 0: {
         this.model.value = null
         break
+      }
       case 1: {
         // Selection in progress, so do nothing and wait for two selected
         // datetimes. Single datetime selection is still possible and represented

@@ -47,14 +47,14 @@ function affine_pan_interval(range: Range, start: number, end: number): Interval
     return {start, end}
   }
   const rounded = abs(other - anchor)
-  if (rounded < min_width || rounded > max_width) {
+  if (rounded < min_width || max_width < rounded) {
     // The limit can lie between two representable widths at this coordinate.
     const direction = (rounded < min_width ? +1 : -1)*sign(span)
     const step = direction*max(Number.MIN_VALUE, (Number.EPSILON/2)*abs(other))
     const next = other + step
     const adjusted = next != other ? next : other + 2*step
     const adjusted_width = abs(adjusted - anchor)
-    if (!isFinite(adjusted) || adjusted_width < min_width || adjusted_width > max_width) {
+    if (!isFinite(adjusted) || adjusted_width < min_width || max_width < adjusted_width) {
       return {start, end}
     }
     other = adjusted

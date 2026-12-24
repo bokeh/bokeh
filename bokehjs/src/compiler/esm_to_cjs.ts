@@ -139,18 +139,20 @@ export function to_cjs(file: string, code: string): {code: string, map: SourceMa
     const decl = stmt.type == "ExportNamedDeclaration" || stmt.type == "ExportDefaultDeclaration" ? stmt.declaration : stmt
     switch (decl?.type) {
       case "FunctionDeclaration":
-      case "ClassDeclaration":
+      case "ClassDeclaration": {
         if (decl.id != null) {
           declarations.set(decl.id.name, {stmt, hoisted: decl.type == "FunctionDeclaration"})
         }
         break
-      case "VariableDeclaration":
+      }
+      case "VariableDeclaration": {
         for (const d of decl.declarations) {
           for (const name of bound_names(d.id)) {
             declarations.set(name, {stmt, hoisted: false})
           }
         }
         break
+      }
     }
   }
 
@@ -181,14 +183,16 @@ export function to_cjs(file: string, code: string): {code: string, map: SourceMa
           const local = spec.local.name
           import_stmt_of.set(local, stmt)
           switch (spec.type) {
-            case "ImportDefaultSpecifier":
+            case "ImportDefaultSpecifier": {
               source.default = true
               imported.set(local, `${source.local}.default`)
               break
-            case "ImportNamespaceSpecifier":
+            }
+            case "ImportNamespaceSpecifier": {
               source.namespace = true
               imported.set(local, source.local)
               break
+            }
             case "ImportSpecifier": {
               const name = spec.imported.type == "Identifier" ? spec.imported.name : spec.imported.value
               if (name == "default") {

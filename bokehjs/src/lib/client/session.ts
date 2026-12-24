@@ -62,8 +62,9 @@ export class ClientSession {
         this._handle_error(message as ErrorMsg)
         break
       }
-      default:
+      default: {
         logger.debug(`Doing nothing with message '${msgtype}'`)
+      }
     }
   }
 

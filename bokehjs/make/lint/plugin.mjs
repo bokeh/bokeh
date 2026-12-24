@@ -1065,22 +1065,28 @@ const assert_message = {
  * `for (let i = 0; i < xs.length; i++)`, which evaluates `xs.length`
  * on every iteration.
  *
- * Only `i < ref.length` and `i <= ref.length` tests are considered, where
- * `ref` is a side effect free reference (e.g. `xs` or `this.xs`). Loops
+ * All reads of `ref.length` in the loop's test are considered, regardless of
+ * the shape of the test (e.g. `i + 1 < xs.length`, `i < xs.length - 1` or
+ * `i < xs.length && !done`), where `ref` is a side effect free reference
+ * (e.g. `xs` or `this.xs`). Reads that the test may skip (e.g. the right
+ * side of `&&`) are ignored if the test refers to `ref` or any part of it
+ * elsewhere, e.g. `obj != null && i < obj.xs.length` or
+ * `j < m && i < xss[j].length`, because the guard may be needed. Loops
  * that (visibly) change the collection or the reference are skipped, e.g.
  * loops that call `xs.push()` or assign to `xs`. Changes by other means
  * (e.g. indirectly through a method call) aren't detected, as such code
  * isn't acceptable in the codebase anyway.
  *
  * The fix appends `n = ref.length` to the loop's `let` declaration, if
- * `n` (or `n_<index>` otherwise) isn't used in the enclosing function.
+ * `n` (or `n_<index>` otherwise) isn't used in the enclosing function. Tests
+ * that read lengths of multiple collections have to be fixed manually.
  */
 const loop_length = {
   meta: {
     type: "suggestion",
     fixable: "code",
     messages: {
-      length: "`{{ref}}.length` is evaluated on every iteration. Cache it, e.g. `for (let {{index}} = ..., {{n}} = {{ref}}.length; {{index}} {{operator}} {{n}}; ...)`.",
+      length: "`{{ref}}.length` is evaluated on every iteration. Cache it, e.g. `for (let {{index}} = ..., {{n}} = {{ref}}.length; ...; ...)`.",
     },
     schema: [],
   },
@@ -1099,6 +1105,10 @@ const loop_length = {
         if (expr.type != "MemberExpression") {
           break
         }
+      }
+      // References used as indices, e.g. `i` in `xs[i].length` or `state.row` in `xs[state.row].length`.
+      for (const part of parts(ref)) {
+        prefixes.add(part)
       }
       let changed = false
       walk(loop, (node) => {
@@ -1120,6 +1130,73 @@ const loop_length = {
         }
       })
       return changed
+    }
+
+    const is_property_name = (node, parent) => {
+      return parent?.type == "MemberExpression" && parent.property == node && !parent.computed
+    }
+
+    // Texts of all references that `ref` consists of, e.g. `xs[state.row]`, `xs`,
+    // `state.row` and `state` in `xs[state.row]`, excluding `this`.
+    const parts = (ref) => {
+      const result = new Set([text(ref)])
+      walk(ref, (node, parent) => {
+        if ((node.type == "Identifier" && !is_property_name(node, parent)) || node.type == "MemberExpression") {
+          result.add(text(node))
+        }
+      })
+      return result
+    }
+
+    // May `node` not be evaluated when `test` is evaluated, e.g. the right side of `&&`?
+    const is_conditional = (node, test) => {
+      for (let child = node, parent = node.parent; child != test && parent != null; child = parent, parent = parent.parent) {
+        if ((parent.type == "LogicalExpression" && parent.right == child) ||
+            (parent.type == "ConditionalExpression" && parent.test != child)) {
+          return true
+        }
+      }
+      return false
+    }
+
+    const contains = (outer, inner) => outer.range[0] <= inner.range[0] && inner.range[1] <= outer.range[1]
+
+    // Does `test` refer to `ref` or any part of it, outside of `reads`?
+    const is_guarded = (test, ref, reads) => {
+      const names = parts(ref)
+      let guarded = false
+      const visit = (node, parent) => {
+        if (guarded || !((node.type == "Identifier" && !is_property_name(node, parent)) || node.type == "MemberExpression")) {
+          return
+        }
+        if (names.has(text(node)) && !reads.some((read) => contains(read, node))) {
+          guarded = true
+        }
+      }
+      visit(test, test.parent)
+      walk(test, visit)
+      return guarded
+    }
+
+    // Reads of `ref.length` in the loop's test, grouped by `ref`.
+    const length_reads = (test) => {
+      const reads = new Map()
+      const visit = (node) => {
+        if (node.type == "MemberExpression") {
+          if (!node.computed && !node.optional && node.property.name == "length" && is_reference(node.object) && !is_written(node)) {
+            const key = text(node.object)
+            reads.set(key, [...(reads.get(key) ?? []), node])
+          }
+        }
+      }
+      visit(test)
+      if (!is_function(test)) {
+        walk(test, visit, is_function)
+      }
+      // Hoisting a read that may be skipped is safe only if nothing in the test guards it.
+      return [...reads.values()].filter((nodes) => {
+        return !nodes.some((node) => is_conditional(node, test)) || !is_guarded(test, nodes[0].object, nodes)
+      })
     }
 
     const enclosing_function = (node) => {
@@ -1150,24 +1227,18 @@ const loop_length = {
         if (test == null) {
           return
         }
-        const cond = unparen(test)
-        if (cond.type != "BinaryExpression" || !["<", "<="].includes(cond.operator)) {
-          return
-        }
-        const index = unparen(cond.left)
-        const length = unparen(cond.right)
-        if (index.type != "Identifier" || length.type != "MemberExpression" || length.computed || length.optional ||
-            length.property.type != "Identifier" || length.property.name != "length" || !is_reference(length.object)) {
-          return
-        }
-        const ref = length.object
-        if (is_changed(node, ref)) {
+        const reads = length_reads(test).filter(([length]) => !is_changed(node, length.object))
+        if (reads.length == 0) {
           return
         }
 
+        const declared = init?.type == "VariableDeclaration" ? init.declarations[0].id : null
+        const index = declared?.type == "Identifier" ? declared.name : "i"
+
         let n = "n"
         let fix = null
-        if (init?.type == "VariableDeclaration" && init.kind == "let") {
+        if (init?.type == "VariableDeclaration" && init.kind == "let" && reads.length == 1) {
+          const [lengths] = reads
           const used = used_identifiers(enclosing_function(node))
           const taken = (name) => {
             if (used.has(name)) {
@@ -1180,23 +1251,25 @@ const loop_length = {
             }
             return false
           }
-          const name = ["n", `n_${index.name}`].find((name) => !taken(name))
+          const name = ["n", `n_${index}`].find((name) => !taken(name))
           if (name != null) {
             n = name
             introduced.set(node, name)
             fix = (fixer) => [
-              fixer.insertTextAfter(init, `, ${name} = ${text(length)}`),
-              fixer.replaceText(cond.right, name),
+              fixer.insertTextAfter(init, `, ${name} = ${text(lengths[0])}`),
+              ...lengths.map((length) => fixer.replaceText(length, name)),
             ]
           }
         }
 
-        context.report({
-          node: cond.right,
-          messageId: "length",
-          data: {ref: text(ref), index: index.name, operator: cond.operator, n},
-          fix,
-        })
+        for (const [length] of reads) {
+          context.report({
+            node: length,
+            messageId: "length",
+            data: {ref: text(length.object), index, n},
+            fix,
+          })
+        }
       },
     }
   },
@@ -1572,6 +1645,244 @@ const typeof_undefined = {
   },
 }
 
+/**
+ * Enforce number line order of range checks, i.e. of two adjacent comparisons
+ * in an `&&` or `||` chain, that bound the same value from both sides:
+ *
+ *   - inside of a range: `0 < x && x < 1` instead of `x > 0 && x < 1`
+ *     or `x < 1 && x > 0`,
+ *   - outside of a range: `x < 0 || 1 < x` instead of `x < 0 || x > 1`
+ *     or `x > 1 || x < 0`.
+ *
+ * Other comparisons, e.g. a sole `x > 0`, aren't considered, nor are pairs
+ * that compare different values with the same bound, e.g. `x > 0 && y < 0`
+ * or `dx < tol && dy > tol`.
+ *
+ * Comparisons aren't reordered if the second one indexes into a collection,
+ * because the first one may guard it (e.g. `i < n && xs[i] < i` or
+ * `i < xs.length && xs[0].start < i`). The fix is available if it can't
+ * change the order of side effects, i.e. comparisons are only swapped or
+ * reordered if they have no side effects.
+ */
+const inequality_order = {
+  meta: {
+    type: "suggestion",
+    fixable: "code",
+    messages: {
+      order: "Use number line order in range checks, i.e. `{{replacement}}`.",
+    },
+    schema: [],
+  },
+  create(context) {
+    const {sourceCode} = context
+
+    const text = (node) => sourceCode.getText(unparen(node))
+
+    const is_constant = (expr) => {
+      expr = unparen(expr)
+      return expr.type == "Literal" || (expr.type == "UnaryExpression" && is_constant(expr.argument))
+    }
+
+    const some = (node, predicate) => {
+      let found = predicate(node)
+      walk(node, (child) => {
+        found ||= predicate(child)
+      })
+      return found
+    }
+
+    const impure = new Set([
+      "CallExpression", "NewExpression", "AssignmentExpression", "UpdateExpression", "AwaitExpression",
+      "YieldExpression", "TaggedTemplateExpression", "ImportExpression",
+    ])
+    const is_pure = (expr) => !some(expr, (node) => impure.has(node.type))
+    const is_indexing = (expr) => some(expr, (node) => node.type == "MemberExpression" && node.computed)
+
+    // Normalizes a comparison to `lo < hi` or `lo <= hi`.
+    const comparison = (expr) => {
+      const node = unparen(expr)
+      if (node.type != "BinaryExpression" || !["<", "<=", ">", ">="].includes(node.operator)) {
+        return null
+      }
+      const {operator, left, right} = node
+      const flipped = operator.startsWith(">")
+      const [lo, hi] = flipped ? [right, left] : [left, right]
+      // Take the source around the operator, to preserve any parentheses.
+      const [start, end] = node.range
+      const between = sourceCode.text.slice(left.range[1], right.range[0])
+      const offset = left.range[1] + between.indexOf(operator)
+      const left_text = sourceCode.text.slice(start, offset).trim()
+      const right_text = sourceCode.text.slice(offset + operator.length, end).trim()
+      const ordered = flipped ? `${right_text} ${operator == ">" ? "<" : "<="} ${left_text}` : sourceCode.getText(node)
+      return {
+        node, lo, hi, flipped, ordered,
+        right,
+        movable: !flipped || (is_pure(node) && !/\/[/*]/.test(between)),
+      }
+    }
+
+    // The value bounded from both sides, as `{lower, upper}` comparisons, i.e. `_ < x` and `x < _`.
+    const find_range = (a, b) => {
+      const candidates = []
+      for (const [lower, upper] of [[a, b], [b, a]]) {
+        const is_bound = lower.hi == lower.right && upper.lo == upper.right
+        if (text(lower.hi) == text(upper.lo) && !is_constant(lower.hi) && !is_bound) {
+          candidates.push({lower, upper})
+        }
+      }
+      // Ambiguous (e.g. `a < b && b < a`), if there's more than one.
+      return candidates.length == 1 ? candidates[0] : null
+    }
+
+    const operands = (node, operator) => {
+      const expr = unparen(node)
+      if (expr.type == "LogicalExpression" && expr.operator == operator) {
+        return [...operands(expr.left, operator), ...operands(expr.right, operator)]
+      } else {
+        return [expr]
+      }
+    }
+
+    return {
+      LogicalExpression(node) {
+        const {operator} = node
+        if (operator == "??") {
+          return
+        }
+        let {parent} = node
+        while (parent.type == "ParenthesizedExpression" || parent.type == "TSNonNullExpression") {
+          parent = parent.parent
+        }
+        if (parent.type == "LogicalExpression" && parent.operator == operator) {
+          return // already handled as a part of the parent
+        }
+
+        const comparisons = operands(node, operator).map(comparison)
+        for (let i = 0, n = comparisons.length - 1; i < n; i++) {
+          const a = comparisons[i]
+          const b = comparisons[i + 1]
+          const range = a != null && b != null ? find_range(a, b) : null
+          if (range == null) {
+            continue
+          }
+          const {lower, upper} = range
+          const first = operator == "&&" ? lower : upper
+          const reorder = first != a && !is_indexing(b.node)
+          if (!reorder && !a.flipped && !b.flipped) {
+            continue
+          }
+          const [new_a, new_b] = reorder ? [b, a] : [a, b]
+          const fixable = a.movable && b.movable && (!reorder || (is_pure(a.node) && is_pure(b.node)))
+          context.report({
+            node: a.node,
+            loc: {start: a.node.loc.start, end: b.node.loc.end},
+            messageId: "order",
+            data: {replacement: `${new_a.ordered} ${operator} ${new_b.ordered}`},
+            fix: fixable ? (fixer) => [
+              fixer.replaceText(a.node, new_a.ordered),
+              fixer.replaceText(b.node, new_b.ordered),
+            ] : null,
+          })
+          i++ // don't report overlapping pairs, the remaining ones are reported after fixing this one
+        }
+      },
+    }
+  },
+}
+
+/**
+ * Require braces around bodies of `case` and `default` clauses that span multiple
+ * lines, counting from the clause's colon:
+ *
+ *   - `case "a": return 1` is allowed, with or without braces,
+ *   - `case "a":` followed by a body on the next line(s) needs braces, and so
+ *     does a body that starts on the clause's line but ends on another,
+ *   - `case "a":` without a body (sharing the next clause's) is allowed.
+ *
+ * The braces must enclose the whole body, i.e. `case "a": {...} break` is
+ * reported as well.
+ *
+ * The fix only adds braces and line breaks, leaving re-indenting to the
+ * indent rule. There's no fix if a part of the body is already in braces,
+ * or if other clauses use the body's declarations.
+ */
+const switch_case_braces = {
+  meta: {
+    type: "suggestion",
+    fixable: "code",
+    messages: {
+      missing: "Wrap the multi-line body of this `{{clause}}` clause in braces.",
+      partial: "Move the whole body of this `{{clause}}` clause into the braces.",
+    },
+    schema: [],
+  },
+  create(context) {
+    const {sourceCode} = context
+
+    // Is anything declared directly in the clause used by other clauses?
+    const is_shared = (clause) => {
+      const [start, end] = clause.range
+      return clause.consequent.some((stmt) => {
+        return sourceCode.getDeclaredVariables(stmt).some((variable) => {
+          return variable.scope.type == "switch" && variable.references.some(({identifier}) => {
+            return identifier.range[0] < start || end < identifier.range[1]
+          })
+        })
+      })
+    }
+
+    // The end of the body, including comments that trail it or are indented as a part of it.
+    const body_end = (clause) => {
+      let last = clause.consequent.at(-1)
+      for (const comment of sourceCode.getCommentsAfter(last)) {
+        const trailing = comment.loc.start.line == last.loc.end.line
+        if (!trailing && comment.loc.start.column <= clause.loc.start.column) {
+          break
+        }
+        last = comment
+      }
+      return last.range[1]
+    }
+
+    return {
+      SwitchCase(node) {
+        const {test, consequent} = node
+        if (consequent.length == 0 || (consequent.length == 1 && consequent[0].type == "BlockStatement")) {
+          return
+        }
+
+        const label = test ?? sourceCode.getFirstToken(node)
+        const colon = sourceCode.getTokenAfter(label, (token) => token.value == ":")
+        if (colon.loc.end.line == consequent.at(-1).loc.end.line) {
+          return
+        }
+
+        const partial = consequent.some((stmt) => stmt.type == "BlockStatement")
+        const fix = (fixer) => {
+          const {text} = sourceCode
+          const [indent] = sourceCode.lines[node.loc.start.line - 1].match(/^\s*/)
+          const start = colon.range[1]
+          const [space] = text.slice(start).match(/^[^\S\n]*/)
+          const same_line = !text.slice(start, consequent[0].range[0]).includes("\n")
+          const end = body_end(node)
+          return [
+            same_line
+              ? fixer.replaceTextRange([start, start + space.length], ` {\n${indent}  `)
+              : fixer.insertTextAfterRange([start, start], " {"),
+            fixer.insertTextAfterRange([end, end], `\n${indent}}`),
+          ]
+        }
+        context.report({
+          loc: {start: node.loc.start, end: colon.loc.end},
+          messageId: partial ? "partial" : "missing",
+          data: {clause: test != null ? "case" : "default"},
+          fix: partial || is_shared(node) ? undefined : fix,
+        })
+      },
+    }
+  },
+}
+
 export default {
   meta: {
     name: "bokeh",
@@ -1586,5 +1897,7 @@ export default {
     "natural-sort": natural_sort,
     "typeof-comparison": typeof_comparison,
     "typeof-undefined": typeof_undefined,
+    "inequality-order": inequality_order,
+    "switch-case-braces": switch_case_braces,
   },
 }

@@ -691,8 +691,9 @@ export class CompletionsList {
         this.hide()
         return true
       }
-      default:
+      default: {
         return false
+      }
     }
   }
 }
@@ -1255,11 +1256,13 @@ export function Combobox(props: ComboboxProps): VNode {
         refresh(true)
         return true
       }
-      case "Escape":
+      case "Escape": {
         cancel()
         return list.navigate(event.key)
-      default:
+      }
+      default: {
         return false
+      }
     }
   }
 

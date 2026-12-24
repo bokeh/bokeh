@@ -244,10 +244,12 @@ export class TextBox extends GraphicsBox {
             case "+":
             case "-":
             case "\u2212":
-            case "e":
+            case "e": {
               continue
-            default:
+            }
+            default: {
               return false
+            }
           }
         }
         return true
@@ -267,14 +269,17 @@ export class TextBox extends GraphicsBox {
     const ascent = (() => {
       switch (metric) {
         case "x":
-        case "x_descent":
+        case "x_descent": {
           return fmetrics.x_height
+        }
         case "cap":
-        case "cap_descent":
+        case "cap_descent": {
           return fmetrics.cap_height
+        }
         case "ascent":
-        case "ascent_descent":
+        case "ascent_descent": {
           return fmetrics.ascent
+        }
       }
     })()
 
@@ -282,12 +287,14 @@ export class TextBox extends GraphicsBox {
       switch (metric) {
         case "x":
         case "cap":
-        case "ascent":
+        case "ascent": {
           return 0
+        }
         case "x_descent":
         case "cap_descent":
-        case "ascent_descent":
+        case "ascent_descent": {
           return fmetrics.descent
+        }
       }
     })()
 
@@ -367,14 +374,17 @@ export class TextBox extends GraphicsBox {
               const metric = this.text_height_metric ?? this.infer_text_height()
               switch (metric) {
                 case "x":
-                case "x_descent":
+                case "x_descent": {
                   return metrics.x_height
+                }
                 case "cap":
-                case "cap_descent":
+                case "cap_descent": {
                   return metrics.cap_height
+                }
                 case "ascent":
-                case "ascent_descent":
+                case "ascent_descent": {
                   return metrics.ascent
+                }
               }
             } else {
               return 0.5*height

@@ -159,7 +159,7 @@ export function check_2_segments_intersect(
     const x = l0_x0 + (a * (l0_x1 - l0_x0))
     const y = l0_y0 + (a * (l0_y1 - l0_y0))
 
-    return {hit: (a > 0 && a < 1) && (b > 0 && b < 1), x, y}
+    return {hit: (0 < a && a < 1) && (0 < b && b < 1), x, y}
   }
 }
 
@@ -181,8 +181,8 @@ export function vertex_overlap(x0: Arrayable<number>, y0: Arrayable<number>, x1:
 
 // Given two polygons, do any pair of edges intersect
 export function edge_intersection(x0: Arrayable<number>, y0: Arrayable<number>, x1: Arrayable<number>, y1: Arrayable<number>): boolean {
-  for (let i = 0; i < x0.length-1; i++) {
-    for (let j = 0; j < x1.length-1; j++) {
+  for (let i = 0, n = x0.length; i < n-1; i++) {
+    for (let j = 0, n_j = x1.length; j < n_j-1; j++) {
       if (check_2_segments_intersect(x0[i], y0[i], x0[i+1], y0[i+1], x1[j], y1[j], x1[j+1], y1[j+1]).hit) {
         return true
       }

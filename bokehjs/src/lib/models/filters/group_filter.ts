@@ -33,10 +33,12 @@ export class GroupFilter extends Filter {
     if (field == null) {
       logger.warn(`${this}: group field '${this.field_name}' not found in the data source`)
       switch (source.missing_group_field_policy) {
-        case "match_none":
+        case "match_none": {
           return Indices.all_unset(size)
-        case "match_all_and_warn":
+        }
+        case "match_all_and_warn": {
           return Indices.all_set(size)
+        }
       }
     } else {
       const indices = new Indices(size, 0)

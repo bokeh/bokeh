@@ -153,8 +153,9 @@ export class GeoJSONDataSource extends ColumnarDataSource {
         }
         break
       }
-      default:
+      default: {
         throw new Error(`Invalid GeoJSON geometry type: ${geometry.type}`)
+      }
     }
   }
 
@@ -187,8 +188,9 @@ export class GeoJSONDataSource extends ColumnarDataSource {
         items = geojson.features
         break
       }
-      default:
+      default: {
         throw new Error("Bokeh only supports type GeometryCollection and FeatureCollection at top level")
+      }
     }
 
     let item_count = 0

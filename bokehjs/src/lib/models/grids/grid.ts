@@ -60,7 +60,7 @@ export class GridView extends GuideRendererView {
   protected _compute_bands(): BBox[] {
     const bands = []
     const [xs, ys] = this.grid_coords("major", false)
-    for (let i = 0; i < xs.length-1; i++) {
+    for (let i = 0, n = xs.length; i < n-1; i++) {
       if (i % 2 != 1) {
         continue
       }
