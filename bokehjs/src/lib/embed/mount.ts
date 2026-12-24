@@ -1,9 +1,12 @@
 import {Document} from "../document"
+import {ModelChangedEvent, RootAddedEvent, RootRemovedEvent} from "../document/events"
+import type {DocumentChangedEvent} from "../document/events"
 import {StandaloneMount, StandaloneRootError} from "./standalone"
 import type {EmbedTarget} from "./standalone"
 
 import type {ViewOf} from "core/view"
 import type {ViewLookup} from "core/view_manager"
+import {DOMComponentView} from "core/dom_view"
 export type {ViewLookup} from "core/view_manager"
 import {HasProps} from "core/has_props"
 import type {ModelResolver} from "core/resolvers"
@@ -18,6 +21,12 @@ import type {EmbedPayload, PreparedEmbed} from "./payload"
 import {EmbedError, prepare_embed, validate_embed_payload} from "./payload"
 import type {ResourcePolicy, ResourcePolicyMode} from "./resources"
 import {resource_loader} from "./resources"
+import {Plot} from "../models/plots/plot"
+import {Toolbar} from "../models/tools/toolbar"
+import {HostThemeBinding} from "./host_theme"
+import type {HostThemeBindingOptions, HostThemeOptions} from "./host_theme"
+import {host_theme_preset} from "./host_adapters"
+import type {HostThemePreset} from "./host_adapters"
 
 type Jq = {readonly [index: number]: HTMLElement, readonly length: number}
 declare const $: new (...args: unknown[]) => Jq
@@ -184,6 +193,8 @@ export type MountOptions = {
   resources?: ResourcePolicy
   /** Model resolver used while decoding embed documents. */
   resolver?: ModelResolver
+  /** Inherit CSS tokens from the mount's host element. */
+  host_theme?: boolean | HostThemePreset | HostThemeOptions
   /** Called for every structured failure before the same error rejects an operation. */
   on_error?(error: MountError): void
 }
@@ -477,6 +488,81 @@ export class BokehMount<T extends HasProps = HasProps> {
   private _mount: StandaloneMount | null = null
   private _session: ClientSession | null = null
   private _release: (() => void) | null = null
+  private readonly _host_theme_bindings: HostThemeBinding[] = []
+  private _host_theme_document: Document | null = null
+  private _host_theme_update_pending = false
+  private _host_theme_structure_pending = false
+
+  private readonly _on_host_theme_document_change = (event: DocumentChangedEvent): void => {
+    const structure = event instanceof RootAddedEvent || event instanceof RootRemovedEvent ||
+      (event instanceof ModelChangedEvent &&
+        ((event.model instanceof Plot && ["renderers", "above", "below", "left", "right", "center", "title", "toolbar"].includes(event.attr)) ||
+         (event.model instanceof Toolbar && event.attr == "tools")))
+    const visual = event instanceof ModelChangedEvent &&
+      (event.attr.endsWith("_color") || event.attr.endsWith("_font") || event.attr == "css_variables" || event.attr == "theme_role")
+    if (!structure && !visual) {
+      return
+    }
+    this._host_theme_structure_pending ||= structure
+    if (this._host_theme_update_pending) {
+      return
+    }
+    this._host_theme_update_pending = true
+    queueMicrotask(() => {
+      void Promise.all(this.views.map((view) => view.ready)).then(() => {
+        const structure = this._host_theme_structure_pending
+        this._host_theme_update_pending = false
+        this._host_theme_structure_pending = false
+        if (this._state == "ready") {
+          if (structure) {
+            this._bind_host_theme()
+          } else {
+            this.refresh_host_theme()
+          }
+        }
+      }).catch((error) => {
+        this._host_theme_update_pending = false
+        this._host_theme_structure_pending = false
+        logger.error(`failed to refresh Bokeh host theme: ${error}`)
+      })
+    })
+  }
+
+  /** Re-read host CSS roles after stylesheet changes that do not alter attributes. */
+  refresh_host_theme(): void {
+    for (const binding of this._host_theme_bindings) {
+      binding.refresh()
+    }
+  }
+
+  private get _host_options(): HostThemeBindingOptions | undefined {
+    return resolve_host_options(this._options.host_theme)
+  }
+
+  private _bind_host_theme(): void {
+    this._dispose_host_theme_bindings()
+    const options = this._host_options
+    if (options == null) {
+      return
+    }
+    for (const key of this.root_keys) {
+      const target = this.targets.get(key)
+      const view = this.view(key)
+      if (target instanceof HTMLElement && view instanceof DOMComponentView) {
+        // A shared document has one scheme. The first mounted root supplies it.
+        const publish = this._host_theme_bindings.length == 0
+          ? (color_scheme: "light" | "dark" | undefined) => this.document.set_host_appearance({color_scheme})
+          : undefined
+        this._host_theme_bindings.push(new HostThemeBinding(view, target, this.document, options, publish))
+      }
+    }
+  }
+
+  private _dispose_host_theme_bindings(): void {
+    for (const binding of this._host_theme_bindings.splice(0)) {
+      binding.dispose()
+    }
+  }
 
   private get _required_mount(): StandaloneMount {
     if (this._mount == null) {
@@ -510,6 +596,9 @@ export class BokehMount<T extends HasProps = HasProps> {
       () => {
         if (this._state == "ready") {
           this._sync_published_targets()
+          if (this._host_options != null) {
+            this._bind_host_theme()
+          }
         }
       },
     )
@@ -723,7 +812,14 @@ export class BokehMount<T extends HasProps = HasProps> {
 
       await mount.initialize(shared_target, targets, this._options.use_for_title)
       this._check_pending()
+      if (this._host_options != null) {
+        this._bind_host_theme()
+      }
       this._state = "ready"
+      if (this._host_options != null) {
+        this.document.on_change(this._on_host_theme_document_change)
+        this._host_theme_document = this.document
+      }
       this._sync_published_targets()
     } catch (error) {
       const initialization_error = mount_error("render", error)
@@ -771,8 +867,16 @@ export class BokehMount<T extends HasProps = HasProps> {
     }
 
     try {
-      return await this._required_mount.attach(key, resolved)
+      this._dispose_host_theme_bindings()
+      const view = await this._required_mount.attach(key, resolved)
+      if (this._host_options != null) {
+        this._bind_host_theme()
+      }
+      return view
     } catch (error) {
+      if (this._host_options != null && this._state == "ready") {
+        this._bind_host_theme()
+      }
       const mounted_error = mount_error("render", error, key)
       this._record_error(mounted_error)
       throw mounted_error
@@ -794,7 +898,14 @@ export class BokehMount<T extends HasProps = HasProps> {
       throw new MountError("source", `unknown Bokeh mount root '${key}'`, undefined, key)
     }
     this._suppressed_roots.add(key)
-    this._required_mount.detach(key)
+    this._dispose_host_theme_bindings()
+    try {
+      this._required_mount.detach(key)
+    } finally {
+      if (this._host_options != null) {
+        this._bind_host_theme()
+      }
+    }
   }
 
   private _abort(reason: unknown): void {
@@ -812,6 +923,12 @@ export class BokehMount<T extends HasProps = HasProps> {
     const release = this._release
     this._cancel_preparation = null
     this._release = null
+    this._host_theme_document?.remove_on_change(this._on_host_theme_document_change)
+    this._host_theme_document?.set_host_appearance({})
+    this._host_theme_document = null
+    for (const binding of this._host_theme_bindings.splice(0)) {
+      attempt_cleanup(() => binding.dispose(), "dispose Bokeh host theme binding")
+    }
     if (cancel_preparation != null) {
       attempt_cleanup(() => cancel_preparation(this._error), "cancel Bokeh embed preparation")
     }
@@ -845,6 +962,25 @@ export class BokehMount<T extends HasProps = HasProps> {
   }
 }
 
+function resolve_host_options(selection: MountOptions["host_theme"]): HostThemeBindingOptions | undefined {
+  if (selection === true) {
+    return {}
+  }
+  if (isString(selection)) {
+    return host_theme_preset(selection)
+  }
+  if (!isPlainObject(selection)) {
+    return undefined
+  }
+  for (const mapping of [selection.variables, selection.contrast_variables]) {
+    if (mapping != null && (!isPlainObject(mapping) || Object.entries(mapping).some(([role, variable]) =>
+      !/^[a-z][a-z0-9-]*$/.test(role) || !isString(variable) || !/^--[A-Za-z_][A-Za-z0-9_-]*$/.test(variable)))) {
+      throw new MountError("source", "host theme mappings must associate semantic roles with CSS custom properties")
+    }
+  }
+  return selection
+}
+
 /**
  * Establish an owned relationship between decoded Bokeh content and DOM targets.
  * Returns the handle immediately. Await `handle.ready` for completed rendering.
@@ -857,7 +993,6 @@ export function mount<T extends HasProps>(
 ): BokehMount<T>
 export function mount(source: Document | EmbedPayload, targets?: MountTargets, options?: MountOptions): BokehMount<HasProps>
 export function mount(source: Mountable, targets?: MountTargets, options?: MountOptions): BokehMount
-
 export function mount(source: Mountable, targets?: MountTargets, options: MountOptions = {}): BokehMount {
   const script = document.currentScript // This needs to be evaluated before any asynchronous target resolution.
   const embed_payload_like = isPlainObject(source) && isString((source as {schema?: unknown}).schema) &&
@@ -865,17 +1000,22 @@ export function mount(source: Mountable, targets?: MountTargets, options: MountO
   if (embed_payload_like) {
     return mount_embed_payload(source, targets, options, script, options.resources)
   }
-  return new BokehMount(as_mount_source(source), targets, options, script)
+  const mount_source = as_mount_source(source)
+  return new BokehMount(mount_source, targets, options, script)
 }
 
 function mount_embed_payload(source: unknown, targets: MountTargets | undefined, options: MountOptions,
     script: HTMLScriptElement | SVGScriptElement | null, server_policy?: ResourcePolicy,
     context: MountContext = {}): BokehMount {
+  const metadata = isPlainObject(source) ? source.metadata : null
+  const embedding = isPlainObject(metadata) ? metadata.embedding : null
+  const host_selection = options.host_theme ?? (isPlainObject(embedding) ? embedding.host_theme : undefined)
   const controller = new AbortController()
   const normalized = prepare_embed(
     source, options.resources, options.resolver, controller.signal, server_policy ?? options.resources,
   )
-  return new BokehMount(normalized, targets, options, script, (reason) => controller.abort(reason), context)
+  const mount_options = {...options, host_theme: host_selection as MountOptions["host_theme"]}
+  return new BokehMount(normalized, targets, mount_options, script, (reason) => controller.abort(reason), context)
 }
 
 export async function mount_embed_declaration(

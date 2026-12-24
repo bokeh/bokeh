@@ -11,8 +11,11 @@ from threading import Event, Thread, current_thread
 
 import pytest
 
+from bokeh.core.property.descriptors import UnsetValueError
 from bokeh.document import Document
-from bokeh.models import Button, Div
+from bokeh.embed import HostTheme, HostTokens
+from bokeh.models import Button, Div, LinearColorMapper
+from bokeh.plotting import figure
 from bokeh.themes import Theme, default
 
 # Module under test
@@ -30,6 +33,69 @@ def test_embed_applies_explicit_default_theme_and_restores_source() -> None:
     assert root.get("button_type", "default") == "default"
     assert model.button_type == "danger"
     assert model.document is source
+
+
+def test_host_theme_is_a_mount_setting() -> None:
+    plot = figure()
+    plot.line([0, 1], [1, 0])
+    options = {"variables": {"surface": "--app-panel"}, "contrast_variables": {"text": "--app-strong-text"}}
+    result = beu.embed(plot, theme="caliber", host_theme=options)
+    assert result.metadata["embedding"]["host_theme"] == options
+    assert "host" not in result.source["documents"][0]["theme"]
+    assert beu.embed(plot, host_theme=False).metadata["embedding"]["host_theme"] is False
+    assert "host_theme" not in beu.embed(plot).metadata["embedding"]
+    with pytest.raises(beu.EmbedBuildError, match="invalid host_theme setting"):
+        beu.embed(plot, host_theme={"variables": {"surface": "app-panel"}})
+
+
+def test_mui_preset_is_portable_to_both_embed_entry_points() -> None:
+    plot = figure()
+    assert beu.embed(plot, host_theme="mui").metadata["embedding"]["host_theme"] == "mui"
+    server = beu.embed_server("http://localhost:5006", host_theme="mui")
+    assert server.metadata["embedding"]["host_theme"] == "mui"
+    with pytest.raises(beu.EmbedBuildError, match="host_theme"):
+        beu.embed(plot, host_theme="unknown")
+
+
+def test_typed_host_theme_uses_the_same_options_for_each_embed() -> None:
+    plot = figure()
+    host = HostTheme(
+        surface="--app-panel", muted_text="--app-muted", series={"observed": "--app-series", "0": "--app-primary"},
+        success="--app-success", success_text="--app-on-success", focus="--app-focus", active_text="--app-selected-text",
+        contrast_variables=HostTokens(text="--app-strong-text"), follow_scheme=False,
+    )
+    expected = {
+        "variables": {"surface": "--app-panel", "muted-text": "--app-muted", "series-observed": "--app-series",
+                      "series-0": "--app-primary", "success": "--app-success", "success-text": "--app-on-success",
+                      "focus": "--app-focus", "active-text": "--app-selected-text"},
+        "contrast_variables": {"text": "--app-strong-text"},
+        "follow_scheme": False,
+    }
+    results = (beu.embed(plot, host_theme=host), beu.embed_protocol(plot, host_theme=host), beu.embed_server(host_theme=host))
+    assert all(result.metadata["embedding"]["host_theme"] == expected for result in results)
+    assert beu.embed(plot, host_theme=HostTheme()).metadata["embedding"]["host_theme"] == {}
+
+    with pytest.raises(TypeError, match="sufrace"):
+        HostTheme(**{"sufrace": "--app-panel"})
+    with pytest.raises(beu.EmbedBuildError, match="invalid host_theme setting 'variables'"):
+        beu.embed(plot, host_theme=HostTheme(surface="app-panel"))
+
+
+def test_embedding_restores_a_required_value_supplied_by_the_theme() -> None:
+    mapper = LinearColorMapper(theme_role="load")
+    theme = Theme(json={"roles": {"load": {"palette": ["red", "blue"]}}})
+    result = beu.embed(mapper, theme=theme)
+    assert "palette" not in result.source["documents"][0]["roots"][0]
+    assert mapper.document is None
+    with pytest.raises(UnsetValueError):
+        assert mapper.palette
+
+    doc = Document(theme=theme)
+    doc.add_root(mapper)
+    assert mapper.palette
+    doc.remove_root(mapper)
+    with pytest.raises(UnsetValueError):
+        assert mapper.palette
 
 
 def test_overlapping_embeds_preserve_model_ownership(monkeypatch: pytest.MonkeyPatch) -> None:

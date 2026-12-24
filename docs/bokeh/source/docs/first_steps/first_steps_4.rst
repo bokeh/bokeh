@@ -21,8 +21,9 @@ With Bokeh's themes, you can quickly change the appearance of your plot. Themes
 are a set of pre-defined design parameters such as colors, fonts, or line
 styles.
 
-Bokeh comes with five :ref:`built-in themes <bokeh.themes>`: ``caliber``,
-``dark_minimal``, ``light_minimal``, ``night_sky``, and ``contrast``.
+Bokeh comes with five :ref:`built-in theme families <bokeh.themes>`:
+``default``, ``minimal``, ``caliber``, ``carbon``, and ``plum``.
+Each has light and dark appearances at standard and higher contrast.
 Additionally, you can define your own custom themes.
 
 To use one of the built-in themes, assign the name of the theme you want to use
@@ -30,7 +31,7 @@ to the ``theme`` property of your document:
 
 .. literalinclude:: examples/first_steps_4_themes.py
    :language: python
-   :emphasize-lines: 9
+   :emphasize-lines: 9-10
 
 .. bokeh-plot:: docs/first_steps/examples/first_steps_4_themes.py
     :source-position: none
