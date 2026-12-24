@@ -186,11 +186,9 @@ export class ViewManager extends AbstractViewQuery {
     }
   }
 
-  /* TODO (TS 5.2)
   [Symbol.dispose](): void {
     this.clear()
   }
-  */
 
   get roots(): View[] {
     return [...this._roots]
