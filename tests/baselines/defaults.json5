@@ -8162,6 +8162,14 @@
       name: "unset",
     },
   },
+  URLCompletions: {
+    __extends__: "CompletionsProvider",
+    url: {
+      type: "symbol",
+      name: "unset",
+    },
+    delay: 200,
+  },
   AbstractGroup: {
     __extends__: "Widget",
     labels: [],

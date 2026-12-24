@@ -150,7 +150,9 @@ New features
   - ``completions`` can be provided by a
     :class:`~bokeh.models.CompletionsProvider`, e.g.
     :class:`~bokeh.models.DataSourceCompletions`, which offers the distinct
-    values of a column of a data source, or by a
+    values of a column of a data source, or
+    :class:`~bokeh.models.URLCompletions`, which fetches a JSON array from an
+    HTTP endpoint, or by a
     :class:`~bokeh.models.CustomJS` callback, given the typed text, the
     options and an ``AbortSignal``, e.g. to fetch completions from a remote
     source. Providers can return completions already filtered, and slow

@@ -414,6 +414,7 @@ describe("default model resolver", () => {
       "Tooltip",
       "Transform",
       "UIElement",
+      "URLCompletions",
       "UndoTool",
       "UnionFilter",
       "UnionRenderers",
