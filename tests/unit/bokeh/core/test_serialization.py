@@ -519,6 +519,19 @@ class TestSerializer:
             dtype="int32",
         )
 
+    @pytest.mark.parametrize("dtype", ["uint16", "int16", "uint32", "int32", "float32", "float64"])
+    def test_ndarray_non_native_byteorder(self, dtype: str) -> None:
+        encoder = Serializer()
+        val = np.array([0, 1, 2, 3, 4, 5], dtype=dtype).astype(np.dtype(dtype).newbyteorder(">"))
+        rep = encoder.encode(val)
+
+        assert rep["type"] == "ndarray"
+        assert rep["dtype"] == dtype
+        assert rep["order"] == sys.byteorder
+        assert rep["array"]["type"] == "bytes"
+        [buf] = encoder.buffers
+        assert bytes(buf.data) == val.astype(np.dtype(dtype).newbyteorder("=")).tobytes()
+
     def test_ndarray_base64(self) -> None:
         encoder = Serializer(deferred=False)
         val = np.array([0, 1, 2, 3, 4, 5], dtype="int32")

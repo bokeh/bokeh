@@ -223,6 +223,14 @@ def test_transform_array(dt) -> None:
     out = bus.transform_array(a)
     assert isinstance(out, np.ndarray)
 
+@pytest.mark.parametrize("dtype", ["uint16", "int16", "uint32", "int32", "uint64", "int64", "float32", "float64"])
+def test_transform_array_returns_native_byteorder(dtype: str) -> None:
+    # https://github.com/bokeh/bokeh/issues/16107
+    a = np.array([1, 2, 3], dtype=dtype).astype(np.dtype(dtype).newbyteorder(">"))
+    out = bus.transform_array(a)
+    assert out.dtype.isnative
+    assert np.array_equal(out, a.astype(np.dtype(dtype).newbyteorder("=")))
+
 def test_transform_series() -> None:
     pd = pytest.importorskip("pandas")
 
