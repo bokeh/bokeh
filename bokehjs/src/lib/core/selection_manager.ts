@@ -1,4 +1,5 @@
 import type {Geometry} from "./geometry"
+import type {HasProps} from "./has_props"
 import type {SelectionMode} from "core/enums"
 import {Selection} from "models/selections/selection"
 import type {IndexedDataSource} from "models/sources/indexed_data_source"
@@ -23,6 +24,15 @@ function clone_selection(selection: Selection): Selection {
     view: selection.view,
     selected_glyphs: [...selection.selected_glyphs],
   })
+}
+
+const touched_probes = new WeakSet<Selection>()
+
+class ProbeSelection extends Selection {
+  override setv<T extends HasProps.Attrs>(changed_attrs: Partial<T> | Map<string, unknown>, options: HasProps.SetOptions = {}): void {
+    touched_probes.add(this)
+    super.setv(changed_attrs, options)
+  }
 }
 
 export class SelectionManager {
@@ -154,39 +164,40 @@ export class SelectionManager {
 
         const orig_node_sel = node_src.selected
         const orig_edge_sel = edge_src.selected
-        const probe_node = Selection.create()
-        const probe_edge = edge_src === node_src ? probe_node : Selection.create()
-
-        const touched = new Set<Selection>()
-        const node_slot = (): void => {
-          touched.add(probe_node)
-        }
-        const edge_slot = (): void => {
-          touched.add(probe_edge)
-        }
-        probe_node.change.connect(node_slot)
-        probe_edge.change.connect(edge_slot)
+        const probe_node = ProbeSelection.create()
+        const probe_edge = edge_src === node_src ? probe_node : ProbeSelection.create()
+        touched_probes.delete(probe_node)
+        touched_probes.delete(probe_edge)
 
         node_src.setv({selected: probe_node}, {silent: true})
         if (edge_src !== node_src) {
           edge_src.setv({selected: probe_edge}, {silent: true})
         }
+
+        let after_node_sel: Selection = probe_node
+        let after_edge_sel: Selection = probe_edge
         try {
           view.model.selection_policy.do_selection(hit_test_result, view.model, final, "replace")
+          after_node_sel = node_src.selected
+          after_edge_sel = edge_src.selected
         } finally {
           node_src.setv({selected: orig_node_sel}, {silent: true})
           if (edge_src !== node_src) {
             edge_src.setv({selected: orig_edge_sel}, {silent: true})
           }
-          probe_node.change.disconnect(node_slot)
-          probe_edge.change.disconnect(edge_slot)
         }
 
-        if (touched.has(probe_node)) {
+        if (after_node_sel !== probe_node) {
+          add_update(all_updates, node_src, after_node_sel, true)
+        } else if (touched_probes.has(probe_node) || !probe_node.is_empty()) {
           add_update(all_updates, node_src, probe_node, true)
         }
-        if (edge_src !== node_src && touched.has(probe_edge)) {
-          add_update(all_updates, edge_src, probe_edge, true)
+        if (edge_src !== node_src) {
+          if (after_edge_sel !== probe_edge) {
+            add_update(all_updates, edge_src, after_edge_sel, true)
+          } else if (touched_probes.has(probe_edge) || !probe_edge.is_empty()) {
+            add_update(all_updates, edge_src, probe_edge, true)
+          }
         }
       }
     }

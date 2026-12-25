@@ -382,6 +382,161 @@ describe("SelectionManager", () => {
       expect(edge_source.selected.indices).to.be.equal([0])
       expect(node_source.selected.indices).to.be.equal([0, 1, 2])
     })
+
+    it("should clear stale edge selection when a shared custom edge policy misses in replace mode", async () => {
+      class CustomEdgePolicy extends GraphHitTestPolicy {
+        result: HitTestResult = Selection.create()
+        hit_test(_geometry: Geometry, _graph_view: GraphRendererView): HitTestResult {
+          return this.result
+        }
+        override do_selection(hit_test_result: HitTestResult, graph: GraphRenderer, final: boolean, mode: SelectionMode): boolean {
+          if (hit_test_result == null) {
+            return false
+          }
+          graph.edge_renderer.data_source.selected.update(hit_test_result, final, mode)
+          return !graph.edge_renderer.data_source.selected.is_empty()
+        }
+        do_inspection(): boolean {
+          return false
+        }
+      }
+
+      const plot = XYPlot.create({
+        x_range: Range1d.create({start: 0, end: 1}),
+        y_range: Range1d.create({start: 0, end: 1}),
+      })
+      const {view: plot_view} = await display(plot)
+
+      const node_source = ColumnDataSource.create({data: {index: [0, 1, 2], x: [1, 2, 3], y: [1, 2, 3]}})
+      const edge_source_a = ColumnDataSource.create({data: {start: [0], end: [1], xs: [[0, 1]], ys: [[0, 1]]}})
+      const edge_source_b = ColumnDataSource.create({data: {start: [1], end: [2], xs: [[0, 1]], ys: [[0, 1]]}})
+
+      const policy_a = CustomEdgePolicy.create()
+      const policy_b = CustomEdgePolicy.create()
+
+      const graph_a = GraphRenderer.create({
+        node_renderer: GlyphRenderer.create<GlyphRendererWithSource<Scatter, ColumnDataSource>>({data_source: node_source, glyph: Scatter.create()}),
+        edge_renderer: GlyphRenderer.create<GlyphRendererWithSource<MultiLine, ColumnDataSource>>({data_source: edge_source_a, glyph: MultiLine.create()}),
+        layout_provider: TrivialLayoutProvider.create(),
+        selection_policy: policy_a,
+      })
+      const graph_b = GraphRenderer.create({
+        node_renderer: GlyphRenderer.create<GlyphRendererWithSource<Scatter, ColumnDataSource>>({data_source: node_source, glyph: Scatter.create()}),
+        edge_renderer: GlyphRenderer.create<GlyphRendererWithSource<MultiLine, ColumnDataSource>>({data_source: edge_source_b, glyph: MultiLine.create()}),
+        layout_provider: TrivialLayoutProvider.create(),
+        selection_policy: policy_b,
+      })
+      const glyph_renderer = GlyphRenderer.create({data_source: node_source, glyph: Rect.create()})
+
+      const gv_a = await build_view(graph_a, {parent: plot_view})
+      const gv_b = await build_view(graph_b, {parent: plot_view})
+      const rv = await build_view(glyph_renderer, {parent: plot_view})
+
+      sinon.stub(rv.glyph, "hit_test").returns(Selection.create({indices: [2]}))
+
+      // Case 1: custom edge policy + glyph on node source; edge misses -> clears stale edge [0]
+      edge_source_a.selected.indices = [0]
+      policy_a.result = Selection.create()
+      const did_hit_1 = node_source.selection_manager.select([gv_a, rv], {type: "point", sx: 0, sy: 0}, true, "replace")
+      expect(did_hit_1).to.be.true
+      expect(edge_source_a.selected.is_empty()).to.be.true
+      expect(node_source.selected.indices).to.be.equal([2])
+
+      // Case 2: two custom edge policies sharing node source; A hits [0], B misses -> B's stale [0] is cleared
+      edge_source_a.selected.indices = []
+      edge_source_b.selected.indices = [0]
+      policy_a.result = Selection.create({indices: [0]})
+      policy_b.result = Selection.create()
+      const did_hit_2 = node_source.selection_manager.select([gv_a, gv_b], {type: "point", sx: 0, sy: 0}, true, "replace")
+      expect(did_hit_2).to.be.true
+      expect(edge_source_a.selected.indices).to.be.equal([0])
+      expect(edge_source_b.selected.is_empty()).to.be.true
+
+      // Case 3: null hit_test_result leaves existing selection intact
+      edge_source_b.selected.indices = [0]
+      policy_a.result = Selection.create({indices: [0]})
+      policy_b.result = null
+      const did_hit_3 = node_source.selection_manager.select([gv_a, gv_b], {type: "point", sx: 0, sy: 0}, true, "replace")
+      expect(did_hit_3).to.be.true
+      expect(edge_source_a.selected.indices).to.be.equal([0])
+      expect(edge_source_b.selected.indices).to.be.equal([0])
+    })
+
+    it("should capture direct source.selected reassignment in a shared custom graph policy", async () => {
+      class ReassigningEdgePolicy extends GraphHitTestPolicy {
+        result: HitTestResult = Selection.create({indices: [0]})
+        hit_test(_geometry: Geometry, _graph_view: GraphRendererView): HitTestResult {
+          return this.result
+        }
+        override do_selection(hit_test_result: HitTestResult, graph: GraphRenderer, _final: boolean, _mode: SelectionMode): boolean {
+          if (hit_test_result == null) {
+            return false
+          }
+          graph.edge_renderer.data_source.selected = hit_test_result
+          return !hit_test_result.is_empty()
+        }
+        do_inspection(): boolean {
+          return false
+        }
+      }
+
+      const plot = XYPlot.create({
+        x_range: Range1d.create({start: 0, end: 1}),
+        y_range: Range1d.create({start: 0, end: 1}),
+      })
+      const {view: plot_view} = await display(plot)
+
+      const node_source = ColumnDataSource.create({data: {index: [0, 1, 2], x: [1, 2, 3], y: [1, 2, 3]}})
+      const edge_source = ColumnDataSource.create({data: {start: [0], end: [1], xs: [[0, 1]], ys: [[0, 1]]}})
+
+      const policy = ReassigningEdgePolicy.create()
+      const graph = GraphRenderer.create({
+        node_renderer: GlyphRenderer.create<GlyphRendererWithSource<Scatter, ColumnDataSource>>({data_source: node_source, glyph: Scatter.create()}),
+        edge_renderer: GlyphRenderer.create<GlyphRendererWithSource<MultiLine, ColumnDataSource>>({data_source: edge_source, glyph: MultiLine.create()}),
+        layout_provider: TrivialLayoutProvider.create(),
+        selection_policy: policy,
+      })
+      const glyph_renderer = GlyphRenderer.create({data_source: node_source, glyph: Rect.create()})
+
+      const gv = await build_view(graph, {parent: plot_view})
+      const rv = await build_view(glyph_renderer, {parent: plot_view})
+
+      sinon.stub(rv.glyph, "hit_test").returns(Selection.create({indices: [2]}))
+
+      // Hit via direct assignment
+      const did_hit_1 = node_source.selection_manager.select([gv, rv], {type: "point", sx: 0, sy: 0}, true, "replace")
+      expect(did_hit_1).to.be.true
+      expect(edge_source.selected.indices).to.be.equal([0])
+      expect(node_source.selected.indices).to.be.equal([2])
+
+      // Miss via direct assignment clears stale edge selection
+      policy.result = Selection.create()
+      const did_hit_2 = node_source.selection_manager.select([gv, rv], {type: "point", sx: 0, sy: 0}, true, "replace")
+      expect(did_hit_2).to.be.true
+      expect(edge_source.selected.is_empty()).to.be.true
+      expect(node_source.selected.indices).to.be.equal([2])
+    })
+
+    it("should resolve linked nodes accurately for large selections (> 64 nodes)", async () => {
+      const n = 100
+      const index = Array.from({length: n}, (_, i) => i * 10)
+      const start = Array.from({length: n - 1}, (_, i) => index[i])
+      const end = Array.from({length: n - 1}, (_, i) => index[i + 1])
+
+      const node_source = ColumnDataSource.create({data: {index}})
+      const edge_source = ColumnDataSource.create({data: {start, end}})
+      edge_source.selected.indices = Array.from({length: 80}, (_, i) => i)
+
+      const policy = EdgesAndLinkedNodes.create()
+      const linked = policy.get_linked_nodes(node_source, edge_source, "selection")
+      expect(linked.indices.length).to.be.equal(81)
+      expect(linked.indices).to.be.equal(Array.from({length: 81}, (_, i) => i))
+
+      // Empty selection returns empty Selection quickly
+      edge_source.selected.indices = []
+      const empty = policy.get_linked_nodes(node_source, edge_source, "selection")
+      expect(empty.is_empty()).to.be.true
+    })
   })
 
   describe("inspect", () => {

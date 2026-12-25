@@ -1,5 +1,6 @@
 import {Model} from "../../model"
-import {map} from "core/util/arrayable"
+import {index_of, map} from "core/util/arrayable"
+import type {Arrayable} from "core/types"
 import type {HitTestResult} from "core/hittest"
 import type {Geometry} from "core/geometry"
 import type {SelectionMode} from "core/enums"
@@ -10,6 +11,29 @@ import type {IndexedDataSource} from "../sources/indexed_data_source"
 import type {GlyphRendererView} from "../renderers/glyph_renderer"
 
 type IndicesType = "selection" | "inspection"
+
+function resolve_node_indices(index: Arrayable<unknown>, nodes: Set<unknown>): number[] {
+  if (nodes.size == 0) {
+    return []
+  }
+  const node_indices: number[] = []
+  if (nodes.size <= 64) {
+    for (const node of nodes) {
+      node_indices.push(index_of(index, node))
+    }
+  } else {
+    const index_map = new Map<unknown, number>()
+    for (let i = 0, n = index.length; i < n; i++) {
+      if (!index_map.has(index[i])) {
+        index_map.set(index[i], i)
+      }
+    }
+    for (const node of nodes) {
+      node_indices.push(index_map.get(node) ?? -1)
+    }
+  }
+  return node_indices
+}
 
 export type SelectionUpdate = {
   source: IndexedDataSource
@@ -182,6 +206,9 @@ export class NodesAndLinkedEdges extends GraphHitTestPolicy {
         case "inspection": return node_source.inspected.indices
       }
     })()
+    if (selected_indices.length == 0) {
+      return Selection.create()
+    }
     const node_indices = new Set(map(selected_indices, (i) => index[i]))
 
     const start = edge_source.get_field("start") ?? []
@@ -193,6 +220,9 @@ export class NodesAndLinkedEdges extends GraphHitTestPolicy {
       if (node_indices.has(start[i]) || node_indices.has(end[i])) {
         edge_indices.push(i)
       }
+    }
+    if (edge_indices.length == 0) {
+      return Selection.create()
     }
 
     const linked_edges = Selection.create()
@@ -264,6 +294,9 @@ export class EdgesAndLinkedNodes extends GraphHitTestPolicy {
         case "inspection": return edge_source.inspected.indices
       }
     })()
+    if (edge_indices.length == 0) {
+      return Selection.create()
+    }
 
     const start = edge_source.get_field("start") ?? []
     const end = edge_source.get_field("end") ?? []
@@ -275,17 +308,7 @@ export class EdgesAndLinkedNodes extends GraphHitTestPolicy {
     }
 
     const index = node_source.get_field("index") ?? []
-    const index_map = new Map<unknown, number>()
-    for (let i = 0, n = index.length; i < n; i++) {
-      if (!index_map.has(index[i])) {
-        index_map.set(index[i], i)
-      }
-    }
-    const node_indices: number[] = []
-    for (const node of nodes) {
-      node_indices.push(index_map.get(node) ?? -1)
-    }
-    return Selection.create({indices: node_indices})
+    return Selection.create({indices: resolve_node_indices(index, nodes)})
   }
 
   override compute_selection(hit_test_result: HitTestResult, graph: GraphRenderer): SelectionUpdate[] {
@@ -350,6 +373,9 @@ export class NodesAndAdjacentNodes extends GraphHitTestPolicy {
         case "inspection": return node_source.inspected.indices
       }
     })()
+    if (selected_indices.length == 0) {
+      return Selection.create()
+    }
     const selected_node_indices = new Set(map(selected_indices, (i) => index[i]))
 
     const start = edge_source.get_field("start") ?? []
@@ -369,17 +395,7 @@ export class NodesAndAdjacentNodes extends GraphHitTestPolicy {
       }
     }
 
-    const index_map = new Map<unknown, number>()
-    for (let i = 0, n = index.length; i < n; i++) {
-      if (!index_map.has(index[i])) {
-        index_map.set(index[i], i)
-      }
-    }
-    const adjacent_node_indices: number[] = []
-    for (const node of adjacent_nodes) {
-      adjacent_node_indices.push(index_map.get(node) ?? -1)
-    }
-    return Selection.create({indices: adjacent_node_indices})
+    return Selection.create({indices: resolve_node_indices(index, adjacent_nodes)})
   }
 
   override compute_selection(hit_test_result: HitTestResult, graph: GraphRenderer): SelectionUpdate[] {
