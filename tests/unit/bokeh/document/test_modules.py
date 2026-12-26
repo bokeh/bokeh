@@ -17,6 +17,7 @@ import gc
 import logging
 import sys
 import weakref
+from types import ModuleType
 
 import pytest
 
@@ -160,3 +161,15 @@ class TestDocumentModuleManager:
 
 # needed for caplog tests to function
 basicConfig()
+
+
+def test_callback_globals_survive_module_cleanup_14538() -> None:
+    doc = Document()
+    module = ModuleType('test_callback_globals_14538')
+    exec('value = 42\ndef callback(): return value', module.__dict__)
+    callback = module.callback
+    doc.modules.add(module)
+    del module
+
+    doc.modules.destroy()
+    assert callback() == 42
