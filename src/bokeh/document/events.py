@@ -497,7 +497,14 @@ class ColumnDataChangedEvent(DocumentPatchedEvent, kind="ColumnDataChanged"):
             receiver._column_data_changed(self)
 
     def _data_to_serialize(self) -> Any:
-        data = self.data if self.data is not None else getattr(self.model, self.attr)
+        if self.data is not None:
+            data = self.data
+        elif (data_for_event := getattr(self.model, "_data_for_event", None)) is not None:
+            # A ColumnDataSource may have kept the columns for this event before
+            # a later stream() extended them in place.
+            data = data_for_event(self)
+        else:
+            data = getattr(self.model, self.attr)
         if self.cols is None:
             return data
         return {col: value for col in self.cols if (value := data.get(col)) is not None}

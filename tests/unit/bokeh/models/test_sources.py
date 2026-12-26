@@ -1491,3 +1491,56 @@ class TestColumnDataSourceEventSnapshotting:
         assert list(snapshot["y"]) == [30, 40]
         assert list(source.data["x"]) == [10, 20, 50]
         assert list(source.data["y"]) == [30, 40, 60]
+
+    def test_replace_then_stream_keeps_event_unmutated_and_list_identity(self) -> None:
+        source = ColumnDataSource(data=dict(x=[0], y=[0]))
+        document = Document()
+        document.add_root(source)
+        events: list[Any] = []
+        document.on_change(events.append)
+
+        xs = [1, 2]
+        source.data = dict(x=xs, y=[3, 4])
+        source.stream(dict(x=[5], y=[6]))
+
+        assert len(events) == 2
+        assert isinstance(events[0], ColumnDataChangedEvent)
+        assert events[0].data is None
+        assert events[0]._data_to_serialize() == {"x": [1, 2], "y": [3, 4]}
+        assert source.data["x"] is xs
+        assert xs == [1, 2, 5]
+
+    def test_replace_stream_column_update_stream_snapshots_each_event(self) -> None:
+        source = ColumnDataSource(data=dict(x=[0], y=[0]))
+        document = Document()
+        document.add_root(source)
+        events: list[Any] = []
+        document.on_change(events.append)
+
+        source.data = dict(x=[1, 2], y=[3, 4])
+        source.stream(dict(x=[5], y=[6]))
+        source.data["x"] = [10, 20]
+        source.stream(dict(x=[30], y=[7]))
+
+        assert len(events) == 4
+        assert isinstance(events[0], ColumnDataChangedEvent)
+        assert events[0]._data_to_serialize() == {"x": [1, 2], "y": [3, 4]}
+        assert isinstance(events[2], ColumnDataChangedEvent)
+        assert events[2]._data_to_serialize() == {"x": [10, 20]}
+
+    def test_stream_after_replace_on_deserialized_source(self) -> None:
+        original = Document()
+        original.add_root(ColumnDataSource(data=dict(x=[1, 2], y=[3, 4]), name="cds"))
+        restored = Document.from_json(original.to_json())
+        source = restored.get_model_by_name("cds")
+        assert isinstance(source, ColumnDataSource)
+
+        events: list[Any] = []
+        restored.on_change(events.append)
+        source.data = dict(x=[], y=[])
+        source.stream(dict(x=[10], y=[20]))
+
+        assert len(events) == 2
+        assert isinstance(events[0], ColumnDataChangedEvent)
+        assert events[0]._data_to_serialize() == {"x": [], "y": []}
+        assert dict(source.data) == {"x": [10], "y": [20]}

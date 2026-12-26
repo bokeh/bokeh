@@ -45,7 +45,7 @@ from typing import (
     TypeGuard,
     cast,
 )
-from weakref import WeakKeyDictionary, WeakSet
+from weakref import WeakKeyDictionary
 
 import numpy as np
 
@@ -93,8 +93,6 @@ if TYPE_CHECKING:
         ModelChangedEvent,
     )
     from ..document.origin import Setter
-
-_PENDING_DATA_EVENTS: WeakKeyDictionary[ColumnDataSource, WeakSet[ColumnDataChangedEvent]] = WeakKeyDictionary()
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -608,26 +606,49 @@ class ColumnDataSource(ColumnarDataSource):
 
             warn(f"Unable to find column '{name}' in data source")
 
+    # For each queued ColumnDataChangedEvent: its columns as they were before
+    # the first stream() after it (None until then), see _save_pre_stream_data
+    _pre_stream_data: WeakKeyDictionary[ColumnDataChangedEvent, DataDict | None] | None = None
+
     def _trigger(self, attr: str, old: Any, new: Any,
             hint: DocumentPatchedEvent | None = None, *, setter: Setter | None = None) -> None:
-        if self.document is not None:
-            from ..document.events import ColumnDataChangedEvent
+        from ..document.events import ColumnDataChangedEvent
 
-            if isinstance(hint, ColumnDataChangedEvent) and hint.data is None:
-                _PENDING_DATA_EVENTS.setdefault(self, WeakSet()).add(hint)
+        # This event reads .data when it is serialized. Note it, so that a
+        # stream() before then can keep the columns it is about to extend.
+        if self.document is not None and isinstance(hint, ColumnDataChangedEvent) and hint.data is None:
+            if (pre_stream_data := self._pre_stream_data) is None:
+                # not set in __init__: deserialized models skip it
+                pre_stream_data = self._pre_stream_data = WeakKeyDictionary()
+            pre_stream_data[hint] = None
         super()._trigger(attr, old, new, hint, setter=setter)
 
-    def _snapshot_pending_data_events(self) -> None:
-        pending = _PENDING_DATA_EVENTS.pop(self, None)
-        if not pending:
+    def _data_for_event(self, event: ColumnDataChangedEvent) -> DataDict:
+        ''' The columns to serialize for a queued ``ColumnDataChangedEvent``:
+        as they were at the first ``stream()`` after it, otherwise as they are
+        now.
+
+        '''
+        saved = self._pre_stream_data.get(event) if self._pre_stream_data is not None else None
+        return saved if saved is not None else self.data
+
+    def _save_pre_stream_data(self) -> None:
+        ''' Before ``stream()`` extends list columns in place, save the current
+        columns for queued replacements that have not seen a stream yet.
+
+        '''
+        if not self._pre_stream_data:
             return
-        for event in pending:
-            if event.data is None:
-                data = event._data_to_serialize()
-                event.data = {
-                    col: copy(value) if isinstance(value, MutableSequence) and not isinstance(value, np.ndarray) else value
-                    for col, value in data.items()
-                }
+        waiting = [event for event, saved in self._pre_stream_data.items() if saved is None]
+        if not waiting:
+            return
+        cols = None if any(event.cols is None for event in waiting) else {col for event in waiting for col in event.cols or ()}
+        saved: DataDict = {
+            name: copy(value) if isinstance(value, MutableSequence) else value
+            for name, value in self.data.items() if cols is None or name in cols
+        }
+        for event in waiting:
+            self._pre_stream_data[event] = saved
 
     def stream(self, new_data: DataDictArg, rollover: int | None = None) -> None:
         ''' Efficiently update data source columns with new append-only data.
@@ -791,7 +812,7 @@ class ColumnDataSource(ColumnarDataSource):
             else:
                 new_data[key] = values
 
-        self._snapshot_pending_data_events()
+        self._save_pre_stream_data()
         self.data._stream(self.document, self, new_data, rollover, setter)
 
     def patch(self, patches: Patches) -> None:
