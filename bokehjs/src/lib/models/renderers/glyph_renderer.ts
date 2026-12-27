@@ -324,6 +324,10 @@ export class GlyphRendererView extends DataRendererView {
 
     const data_changed = ({indices, structural}: DataChange) => update_data(structural ? undefined : indices)
     const inspect = () => {
+      if (!this.displayed) {
+        delete this._previous_inspected
+        return
+      }
       // XXX: hoping for the best, assuming no in-place mutation
       const {inspected} = this.model.data_source
       const current_inspected = {

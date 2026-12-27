@@ -937,4 +937,51 @@ describe("GlyphRendererView", () => {
 
     expect(spy.callCount).to.be.equal(1) // only initial set_data()
   })
+
+  it("should not request repaints when a hidden renderer with hover_glyph receives shared source inspections", async () => {
+    const data_source = ColumnDataSource.create({data: {x: [0, 1], y: [0, 1]}})
+    const visible_renderer = GlyphRenderer.create({
+      glyph: Scatter.create({size: 20, fill_color: "blue"}),
+      data_source,
+      visible: true,
+    })
+    const hidden_hover_renderer = GlyphRenderer.create({
+      glyph: Scatter.create({size: 20, fill_color: "red"}),
+      hover_glyph: Scatter.create({size: 20, fill_color: "yellow", fill_alpha: 0.6}),
+      data_source,
+      visible: false,
+    })
+
+    const plot = XYPlot.create({
+      width: 200,
+      height: 200,
+      renderers: [visible_renderer, hidden_hover_renderer],
+      x_range: Range1d.create({start: -1, end: 2}),
+      y_range: Range1d.create({start: -1, end: 2}),
+    })
+    const {view} = await display(plot)
+
+    let primary_repaints = 0
+    view.primary_repainted.connect(() => {
+      primary_repaints += 1
+    })
+
+    const sm = visible_renderer.get_selection_manager()
+    const visible_view = view.views.get_one(visible_renderer)
+    const sx = visible_view.coordinates.x_scale.compute(0)
+    const sy = visible_view.coordinates.y_scale.compute(0)
+
+    const did_hit = sm.inspect(visible_view, {type: "point", sx, sy})
+    expect(did_hit).to.be.true
+    await view.ready
+    expect(primary_repaints).to.be.equal(0)
+
+    hidden_hover_renderer.visible = true
+    await view.ready
+    expect(primary_repaints).to.be.equal(1)
+
+    sm.inspect(visible_view, {type: "point", sx: -100, sy: -100})
+    await view.ready
+    expect(primary_repaints).to.be.equal(2)
+  })
 })
