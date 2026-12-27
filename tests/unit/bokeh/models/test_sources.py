@@ -541,6 +541,24 @@ class TestColumnDataSource:
         assert ds.data["a"] == [10, 11, 12]
         assert np.array_equal(ds.data["b"], np.array([20, 21, 22]))
 
+    def test_patch_invalid_value_conversion_leaves_all_columns_unchanged(self) -> None:
+        ds = bms.ColumnDataSource(data=dict(a=[10, 11, 12], b=np.array([20, 21, 22])))
+        with pytest.raises(ValueError):
+            ds.patch(dict(a=[(slice(0, 2), [100, 101])], b=[(slice(0, 2), ["x", "y"])]))
+        assert ds.data["a"] == [10, 11, 12]
+        assert np.array_equal(ds.data["b"], np.array([20, 21, 22]))
+
+    def test_patch_invalid_later_tuple_rolls_back_earlier_writes(self) -> None:
+        ds = bms.ColumnDataSource(data=dict(a=np.array([10, 11, 12]), b=[np.zeros((2, 2)) for _ in range(3)]))
+        with pytest.raises(ValueError):
+            ds.patch(dict(a=[(0, 100), (1, "bad")]))
+        assert np.array_equal(ds.data["a"], np.array([10, 11, 12]))
+
+        with pytest.raises(ValueError):
+            ds.patch(dict(a=[(0, 100)], b=[([0, slice(None), 0], ["bad", "val"])]))
+        assert np.array_equal(ds.data["a"], np.array([10, 11, 12]))
+        assert np.array_equal(ds.data["b"][0], np.zeros((2, 2)))
+
     def test_patch_good_multi_column_slice_indices(self) -> None:
         ds = bms.ColumnDataSource(data=dict(a=[10, 11, 12, 13], b=[20, 21, 22, 23]))
         ds.patch(dict(a=[(slice(0, 2), [100, 101])], b=[(slice(2, None), [200, 201])]))
