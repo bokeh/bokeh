@@ -10,7 +10,7 @@ import {GlyphRenderer, GlyphRendererView} from "@bokehjs/models/renderers/glyph_
 import {Circle, Scatter} from "@bokehjs/models/glyphs"
 import {build_view} from "@bokehjs/core/build_views"
 import {Plot} from "@bokehjs/models/plots"
-import {FactorRange} from "@bokehjs/models/ranges"
+import {FactorRange, Range1d} from "@bokehjs/models/ranges"
 import {CategoricalScale} from "@bokehjs/models/scales"
 
 function mkrenderer(glyph: Scatter): GlyphRenderer {
@@ -115,5 +115,52 @@ describe("GlyphRendererView", () => {
     await actions.pan(xy(100, 100), xy(200, 200))
 
     expect(spy.callCount).to.be.equal(1) // only initial set_data()
+  })
+
+  it("should not request repaints when a hidden renderer with hover_glyph receives shared source inspections", async () => {
+    const data_source = new ColumnDataSource({data: {x: [0, 1], y: [0, 1]}})
+    const visible_renderer = new GlyphRenderer({
+      glyph: new Scatter({size: 20, fill_color: "blue"}),
+      data_source,
+      visible: true,
+    })
+    const hidden_hover_renderer = new GlyphRenderer({
+      glyph: new Scatter({size: 20, fill_color: "red"}),
+      hover_glyph: new Scatter({size: 20, fill_color: "yellow", fill_alpha: 0.6}),
+      data_source,
+      visible: false,
+    })
+
+    const plot = new Plot({
+      width: 200,
+      height: 200,
+      renderers: [visible_renderer, hidden_hover_renderer],
+      x_range: new Range1d({start: -1, end: 2}),
+      y_range: new Range1d({start: -1, end: 2}),
+    })
+    const {view} = await display(plot)
+
+    let repaints = 0
+    view.repainted.connect(() => {
+      repaints += 1
+    })
+
+    const sm = visible_renderer.get_selection_manager()
+    const visible_view = view.owner.get_one(visible_renderer)
+    const sx = visible_view.coordinates.x_scale.compute(0)
+    const sy = visible_view.coordinates.y_scale.compute(0)
+
+    const did_hit = sm.inspect(visible_view, {type: "point", sx, sy})
+    expect(did_hit).to.be.true
+    await view.ready
+    expect(repaints).to.be.equal(0)
+
+    hidden_hover_renderer.visible = true
+    await view.ready
+    expect(repaints).to.be.equal(1)
+
+    sm.inspect(visible_view, {type: "point", sx: -100, sy: -100})
+    await view.ready
+    expect(repaints).to.be.equal(2)
   })
 })

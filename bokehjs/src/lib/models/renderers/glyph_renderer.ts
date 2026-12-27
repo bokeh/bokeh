@@ -190,6 +190,10 @@ export class GlyphRendererView extends DataRendererView {
     this.connect(this.model.data_source._select, render)
     if (this.hover_glyph != null) {
       this.connect(this.model.data_source.inspect, () => {
+        if (!this.displayed) {
+          delete this._previous_inspected
+          return
+        }
         // XXX: hoping for the best, assuming no in-place mutation
         const {inspected} = this.model.data_source
         const current_inspected = {
