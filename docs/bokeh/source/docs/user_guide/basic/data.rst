@@ -51,6 +51,15 @@ structures in Bokeh:
     p.scatter(x=x, y=random)
     p.line(x=x, y=cosine)
 
+Masked arrays
+~~~~~~~~~~~~~
+
+Masked arrays with floating-point data types serialize with ``NaN`` for
+masked entries. Masked arrays with integer, unsigned integer, or boolean
+data types are not supported because ``NaN`` cannot be represented in those
+data types. Convert these arrays to a floating-point data type or replace
+masked entries before passing them to Bokeh.
+
 .. _ug_basic_data_cds:
 
 Providing data as a ColumnDataSource
