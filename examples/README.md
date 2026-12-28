@@ -29,7 +29,7 @@ or walk through a particular example in additional detail.
 This directory contains examples that use the lowest-level
 [`bokeh.models`](https://docs.bokeh.org/en/latest/docs/reference/models.html)
 interface. For more information about Bokeh models see
-[the concepts section of the user_guide](https://docs.bokeh.org/en/latest/docs/user_guide/concepts.html#interfaces)
+[the concepts section of the user_guide](https://docs.bokeh.org/en/latest/docs/user_guide/intro.html#interfaces)
 
 
 ### [`output`](output/)
@@ -43,7 +43,7 @@ notebooks.
 This directory contains example using the
 [`bokeh.plotting`](https://docs.bokeh.org/en/latest/docs/reference/plotting.html)
 interface. For more information about Bokeh plotting see
-[the concepts section of the user_guide](https://docs.bokeh.org/en/latest/docs/user_guide/concepts.html#interfaces)
+[the concepts section of the user_guide](https://docs.bokeh.org/en/latest/docs/user_guide/intro.html#interfaces)
 
 ### [`reference`](reference/)
 
