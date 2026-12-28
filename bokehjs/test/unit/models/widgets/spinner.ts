@@ -22,6 +22,25 @@ describe("Spinner incrementing and decrementing", () => {
     expect(init_value.value).to.be.equal("1.36")
   })
 
+  it("should start at the appropriate bound after clearing the input", async () => {
+    const obj = Spinner.create({low: -2.5, high: 4.5, value: 1, step: 0.5})
+    const {view} = await display(obj, null)
+    const input = view.shadow_el.querySelector<HTMLInputElement>(".bk-input")!
+
+    for (const [key, expected] of [["ArrowUp", -2.5], ["ArrowDown", 4.5]] as const) {
+      input.value = ""
+      input.dispatchEvent(new Event("change"))
+      await view.ready
+      expect(obj.value).to.be.equal(null)
+
+      input.dispatchEvent(new KeyboardEvent("keydown", {key}))
+      input.dispatchEvent(new KeyboardEvent("keyup", {key}))
+      await view.ready
+      expect(obj.value).to.be.equal(expected)
+      expect(input.value).to.be.equal(String(expected))
+    }
+  })
+
   it("value should be correct after incrementing with step", async () => {
     const obj = Spinner.create({value: 1.36, step: 1, mode: "float", format: "0.00"})
     const {view} = await display(obj, [500, 400])
