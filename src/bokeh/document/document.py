@@ -986,7 +986,10 @@ side of a communications channel while it was being removed on the other end.\
         from ..model import Model
 
         registered = Model.model_class_reverse_map.values() if registered_model_types is None else registered_model_types
-        data_models = _data_models_in_dependency_order(model for model in registered if is_DataModel(model))
+        # The registry is shared by all sessions of a server, but each one defines its own copy of an app's models.
+        data_models = _data_models_in_dependency_order(
+            model for model in registered if is_DataModel(model) and not self.modules.is_foreign(model)
+        )
         return data_models, self._config, self._roots, self.callbacks.js_event_callbacks
 
     def serialization_model_types(self,

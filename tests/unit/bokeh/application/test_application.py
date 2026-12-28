@@ -177,6 +177,21 @@ class Test_Application:
         a.create_document()
         assert not a.safe_to_fork
 
+    def test_sessions_only_serialize_own_data_models_issue_16128(self) -> None:
+        source = "from bokeh.model import DataModel\nclass Params16128(DataModel): pass"
+        a = baa.Application(CodeHandler(source=source, filename="path/to/test_filename"))
+        docs = [a.create_document() for _ in range(3)]
+
+        def params(doc: Document) -> list[str]:
+            return [d["name"] for d in doc.to_json(deferred=False)["defs"] if d["name"].endswith("Params16128")]
+
+        names = [params(doc) for doc in docs]
+        assert [len(own) for own in names] == [1, 1, 1]
+        assert len({own[0] for own in names}) == 3
+
+        for doc in docs:
+            doc.modules.destroy()
+
     def test_metadata(self) -> None:
         a = baa.Application(metadata="foo")
         a.create_document()

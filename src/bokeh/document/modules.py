@@ -82,10 +82,24 @@ class DocumentModuleManager:
             raise RuntimeError(f"Add called already-added module {module.__name__!r} for {self._document()!r}")
         sys.modules[module.__name__] = module
         self._modules.append(module)
+        _document_modules.add(module.__name__)
+
+    def is_foreign(self, cls: type) -> bool:
+        ''' Whether a class was defined by a module of another Document.
+
+        Args:
+            cls (type) : a class to look up by the module that defined it
+
+        Returns:
+            bool
+
+        '''
+        name = cls.__module__
+        return name in _document_modules and all(module.__name__ != name for module in self._modules)
 
     def destroy(self) -> None:
-        ''' Clean up any added modules, and check that there are no unexpected
-        referrers afterwards.
+        ''' Clean up any added modules and the models they defined, and check
+        that there are no unexpected referrers afterwards.
 
         Returns:
             None
@@ -94,7 +108,15 @@ class DocumentModuleManager:
         from gc import get_referrers
         from types import FrameType
 
+        from ..core.has_props import _default_resolver
+
         log.debug(f"Deleting {len(self._modules)} modules for document {self._document()!r}")
+
+        names = {module.__name__ for module in self._modules}
+        for cls in _default_resolver.known_models.values():
+            if cls.__module__ in names:
+                _default_resolver.remove(cls)
+        _document_modules.difference_update(names)
 
         for module in self._modules:
 
@@ -141,6 +163,9 @@ class DocumentModuleManager:
 #-----------------------------------------------------------------------------
 # Private API
 #-----------------------------------------------------------------------------
+
+# Names of the modules that belong to a Document, e.g. the app script of a session
+_document_modules: set[str] = set()
 
 def _is_sys_modules_snapshot(referrer: object) -> bool:
     ''' Whether a referrer is a shallow snapshot of ``sys.modules``. '''

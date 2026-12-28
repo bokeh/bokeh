@@ -17,10 +17,12 @@ import gc
 import logging
 import sys
 import weakref
+from types import ModuleType
 
 import pytest
 
 from bokeh.document import Document
+from bokeh.model import Model
 from bokeh.util.logconfig import basicConfig
 
 # Module under test
@@ -96,6 +98,34 @@ class TestDocumentModuleManager:
 
         assert len(dm) == 0
         assert 'FakeMod' not in sys.modules
+
+    def test_is_foreign(self) -> None:
+        own, other = (bdm.DocumentModuleManager(Document()) for _ in range(2))
+
+        mod = ModuleType("bokeh_app_foreign")
+        own.add(mod)
+        exec("class Params: pass", mod.__dict__)
+        params = mod.Params
+
+        assert not own.is_foreign(params)
+        assert other.is_foreign(params)
+        assert not other.is_foreign(Document)
+
+        own.destroy()
+
+    def test_destroy_unregisters_models_issue_16128(self) -> None:
+        d = Document()
+        dm = bdm.DocumentModuleManager(d)
+
+        mod = ModuleType("bokeh_app_16128")
+        dm.add(mod)
+        exec("from bokeh.model import DataModel\nclass Params(DataModel): pass", mod.__dict__)
+        name = mod.Params.__qualified_model__
+        assert name in Model.model_class_reverse_map
+
+        dm.destroy()
+
+        assert name not in Model.model_class_reverse_map
 
     def test_destroy_ignores_sys_modules_snapshot(self, caplog: pytest.LogCaptureFixture) -> None:
         d = Document()
