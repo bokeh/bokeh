@@ -113,8 +113,6 @@ ALL = (
     'NotSerialized',
     'Nothing',
     'Null',
-    'NullDistanceSpec',
-    'NullStringSpec',
     'Nullable',
     'Num',
     'NumberSpec',

@@ -215,6 +215,17 @@ describe("in api/plotting module", () => {
         expect(() => p.annular_wedge({...attrs, end_angle_units: "deg"})).to.throw(Error)
       })
 
+      it("should preserve null image dimensions with explicit units", () => {
+        const {glyph, data_source} = figure().image_url({
+          url: ["image.png"], x: [1], y: [2],
+          w: null, w_units: "screen", h: {value: null}, h_units: "screen",
+        })
+        for (const prop of [glyph.properties.w, glyph.properties.h]) {
+          expect(prop.get_value()).to.be.equal({value: null, units: "screen"})
+          expect(prop.uniform(data_source).get(0)).to.be.null
+        }
+      })
+
       describe("text()", () => {
         it("should support bounding box visuals in all glyph states", () => {
           const r = figure().text({

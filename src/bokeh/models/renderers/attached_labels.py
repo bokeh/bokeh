@@ -18,7 +18,7 @@ from ...core.enums import (
 from ...core.has_props import abstract
 from ...core.property.color import Color
 from ...core.property.container import List, Seq
-from ...core.property.dataspec import DataSpec, NullStringSpec, NumberSpec
+from ...core.property.dataspec import DataSpec, NumberSpec, StringSpec
 from ...core.property.either import Either
 from ...core.property.enum import Enum
 from ...core.property.exceptions import ValidationError
@@ -114,7 +114,7 @@ class AttachedLabels(RowAttachment, TextProps):
     Flip path-oriented text when its tangent would make it upside down.
     """)
 
-    text = NullStringSpec(default=None, help="""
+    text = Nullable(StringSpec, default=None, help="""
     Text to draw. A column name selects per-row text. Use `value()` to supply
     literal text. Empty or null entries are skipped.
     """)

@@ -123,6 +123,22 @@ export function max(u: Uniform<number>): number {
   return u.is_Scalar() ? u.value : arrayable.max((u as UniformVector<number>).array)
 }
 
+export function max_nullable(u: Uniform<number | null>): number {
+  if (!u.is_Vector()) {
+    return u.get(0) ?? NaN
+  }
+
+  let max = -Infinity
+  const {array, length} = u
+  for (let i = 0; i < length; i++) {
+    const value = array[i]
+    if (value != null && value > max) {
+      max = value
+    }
+  }
+  return max
+}
+
 export function some<T>(u: Uniform<T>, predicate: (item: T) => boolean): boolean {
   return u.is_Scalar() ? predicate(u.value) : arrayable.some((u as UniformVector<T>).array, predicate)
 }

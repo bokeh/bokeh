@@ -40,7 +40,6 @@ from .primitive import (
     Bool,
     Float,
     Int,
-    Null,
     String,
 )
 from .singletons import Undefined
@@ -61,6 +60,8 @@ from .visual import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
+
     from ...core.has_props import HasProps
     from ...document.events import DocumentPatchedEvent
 
@@ -181,11 +182,26 @@ class DataSpec(Either[Any]):
 
     """
 
-    _units_enum: Any | None = None
+    _units_enum: Iterable[str] | None = None
+    _units_alias: str = ""
+
+    def _make_nullable(self) -> DataSpec:
+        """ Copy this spec with nullable literal values. """
+        result = copy(self)
+        if not isinstance(self.value_type, Nullable):
+            result.value_type = Nullable(self.value_type)
+            result._type_params = self._spec_types(result.value_type)
+        return result
 
     def __init__(self, value_type: Any, default: Any, *, help: str | None = None) -> None:
-        super().__init__(
-            String,
+        self.value_type: Property[Any] = self._validate_type_param(value_type)
+        super().__init__(*self._spec_types(self.value_type), default=default, help=help)
+        self.accepts(Instance("bokeh.models.expressions.Expression"), lambda obj: Expr(obj))
+
+    @staticmethod
+    def _spec_types(value_type: Property[Any]) -> list[Property[Any]]:
+        return [
+            String(),
             value_type,
             Instance(Value),
             Instance(Field),
@@ -202,11 +218,7 @@ class DataSpec(Either[Any]):
                 expr=Instance("bokeh.models.expressions.Expression"),
                 transform=Optional(Instance("bokeh.models.transforms.Transform")),
             ),
-            default=default,
-            help=help,
-        )
-        self.value_type: Property[Any] = self._validate_type_param(value_type)
-        self.accepts(Instance("bokeh.models.expressions.Expression"), lambda obj: Expr(obj))
+        ]
 
     def transform(self, value: Any) -> Any:
         if isinstance(value, dict):
@@ -287,10 +299,6 @@ class AlphaSpec(FloatSpec):
     def __init__(self, default: Any = 1.0, *, help: str | None = None) -> None:
         help = f"{help or ''}\n{ALPHA_DEFAULT_HELP}"
         super().__init__(default=default, help=help)
-
-class NullStringSpec(DataSpec):
-    def __init__(self, default: Any = None, *, help: str | None = None) -> None:
-        super().__init__(Nullable(String), default=default, help=help)
 
 class StringSpec(DataSpec):
     """ A |DataSpec| property that accepts string fixed values.
@@ -445,21 +453,6 @@ class DistanceSpec(NumberSpec):
         try:
             if value < 0:
                 raise ValueError("Distances must be positive!")
-        except TypeError:
-            pass
-        return super().prepare_value(owner, name, value, hint=hint)
-
-class NullDistanceSpec(DistanceSpec):
-
-    def __init__(self, default: Any = None, *, help: str | None = None) -> None:
-        super().__init__(default=default, help=help)
-        self.value_type = Nullable(Float)
-        self._type_params = [Null(), *self._type_params]
-
-    def prepare_value(self, owner: HasProps | type[HasProps], name: str, value: Any, *, hint: DocumentPatchedEvent | None = None) -> Any:
-        try:
-            if value is not None and value < 0:
-                raise ValueError("Distances must be positive or None!")
         except TypeError:
             pass
         return super().prepare_value(owner, name, value, hint=hint)

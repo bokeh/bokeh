@@ -537,8 +537,9 @@ class ParameterizedProperty[GetType = Any, SetType = GetType](Property[GetType, 
         default = self._default if default is _NotGiven else default
         help = self._help if help is None else help
         prop = self.__class__(*self.type_params, default=default, help=help)
-        prop.alternatives = list(self.alternatives)
-        prop.assertions = list(self.assertions)
+        # Keep the lists created by the constructor so delegates see the same constraints.
+        prop.alternatives[:] = self.alternatives
+        prop.assertions[:] = self.assertions
         return prop
 
     def __eq__(self, other: object) -> bool:
