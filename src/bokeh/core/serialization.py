@@ -728,8 +728,8 @@ class _ModelTypeCollector(Serializer):
         return NDArrayRep(type="ndarray", array=[], shape=[], dtype="object", order=sys.byteorder)
 
 
-def _collect_serialization_refs(*values: Any, allow_unset: bool = False) -> _ModelTypeCollector:
-    collector = _ModelTypeCollector(allow_unset=allow_unset)
+def _collect_serialization_refs(*values: Any) -> _ModelTypeCollector:
+    collector = _ModelTypeCollector()
     for value in values:
         collector.encode(value)
     return collector
@@ -748,7 +748,16 @@ def collect_model_types(*values: Any) -> tuple[type[HasProps], ...]:
 
 def collect_serialized_models(*values: Any) -> tuple[tuple[HasProps, ...], tuple[type[HasProps], ...]]:
     '''Inspect serialized model instances and classes without constructing a payload.'''
-    collector = _collect_serialization_refs(*values, allow_unset=True)
+    from .has_props import HasProps
+
+    collector = _ModelTypeCollector(allow_unset=True)
+    for value in values:
+        if isinstance(value, type) and issubclass(value, HasProps):
+            # Defer explicit classes too, so factories run only once.
+            collector.record_model_type(value)
+        else:
+            collector.encode(value)
+    collector._encode_data_models()
     return collector.collected_model_objects, collector.collected_model_types
 
 

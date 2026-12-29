@@ -871,8 +871,19 @@ def test_standalone_requirements_include_datamodel_property_kinds(
     doc = Document()
     doc.add_root(plot)
 
+    assert ber.requirements_for_objs([plot]).components == expected_components
     assert ber.requirements_for_objs([doc]).components == expected_components
     assert embed(plot).requires.components == expected_components
+
+
+def test_direct_model_requirements_include_definition_defaults_16128() -> None:
+    from bokeh.core.has_props import Local
+
+    class Holder(DataModel, Local):
+        child = AnyProperty(default=lambda: Div(text="$$x$$"))
+
+    model = Holder(child=None)
+    assert ber.requirements_for_objs([model]).components == ("bokeh/core", "bokeh/widgets", "bokeh/mathjax")
 
 
 def test_standalone_requirements_include_widgets_for_completions_providers() -> None:
