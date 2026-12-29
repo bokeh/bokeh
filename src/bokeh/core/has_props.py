@@ -1016,10 +1016,8 @@ def _data_models_in_dependency_order(data_models: Iterable[type[HasProps]]) -> l
 def _same_default(prop: Property[Any], left: Any, right: Any) -> bool:
     return left is right or prop.matches(left, right)
 
-def _encode_default(descriptor: PropertyDescriptor[Any], default: Any, serializer: Serializer) -> Any:
-    if descriptor.is_default_factory(default):
-        default = default()
-    return serializer.encode(default)
+def _resolve_default(descriptor: PropertyDescriptor[Any], default: Any) -> Any:
+    return default() if descriptor.is_default_factory(default) else default
 
 def _HasProps_to_serializable(cls: type[HasProps], serializer: Serializer) -> Ref | ModelDef:
     from ..model import DataModel
@@ -1043,6 +1041,7 @@ def _HasProps_to_serializable(cls: type[HasProps], serializer: Serializer) -> Re
 
     properties: list[PropertyDef] = []
     overrides: list[OverrideDef] = []
+    defaults: list[PropertyDef | OverrideDef] = []
 
     base_properties = base.properties()
     cls_properties = cls.properties()
@@ -1058,7 +1057,8 @@ def _HasProps_to_serializable(cls: type[HasProps], serializer: Serializer) -> Re
         if default is Undefined:
             prop_def = PropertyDef(name=prop_name, kind=kind)
         else:
-            prop_def = PropertyDef(name=prop_name, kind=kind, default=_encode_default(descriptor, default, serializer))
+            prop_def = PropertyDef(name=prop_name, kind=kind, default=_resolve_default(descriptor, default))
+            defaults.append(prop_def)
 
         properties.append(prop_def)
 
@@ -1075,7 +1075,10 @@ def _HasProps_to_serializable(cls: type[HasProps], serializer: Serializer) -> Re
 
         descriptor = cls.lookup(prop_name)
         assert isinstance(descriptor, PropertyDescriptor)
-        overrides.append(OverrideDef(name=prop_name, default=_encode_default(descriptor, default, serializer)))
+        overrides.append(OverrideDef(name=prop_name, default=_resolve_default(descriptor, default)))
+
+    defaults.extend(overrides)
+    serializer._encode_defaults(defaults)
 
     modeldef = ModelDef(
         type="model",

@@ -35,7 +35,6 @@ log = logging.getLogger(__name__)
 
 import gc
 import weakref
-from collections import deque
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -61,6 +60,7 @@ from ..core.serialization import (
     Serializer,
     UnknownReferenceError,
     _collect_serialization_refs,
+    _models_with_ids,
 )
 from ..core.templates import FILE
 from ..core.validation import check_integrity, process_validation_issues
@@ -119,64 +119,6 @@ __all__ = (
 
 def _no_op_callback() -> None:
     pass
-
-def _models_with_ids(values: Iterable[Any]) -> set[Model]:
-    '''Return reached models whose identity is required by sharing or cycles.
-
-    The traversal follows model references through nested containers. It only
-    classifies the supplied document graph. Callers cannot use the result to
-    introduce an otherwise unreachable model into serialized output.
-    '''
-    from ..model.util import serialized_references, visit_immediate_value_references
-
-    counts: dict[Model, int] = {}
-    children: dict[Model, list[Model]] = {}
-
-    def count(model: Model) -> None:
-        counts[model] = counts.get(model, 0) + 1
-
-    for value in values:
-        visit_immediate_value_references(value, count)
-
-    queue = deque(counts)
-    seen: set[Model] = set()
-    while queue:
-        model = queue.popleft()
-        if model in seen:
-            continue
-
-        seen.add(model)
-        refs = [ref for _, _, group in serialized_references(model) for ref in group]
-        children[model] = refs
-        for ref in refs:
-            counts[ref] = counts.get(ref, 0) + 1
-            queue.append(ref)
-
-    cyclic: set[Model] = set()
-    stack: list[Model] = []
-    visiting: set[Model] = set()
-    visited: set[Model] = set()
-
-    def visit(model: Model) -> None:
-        if model in visiting:
-            index = stack.index(model)
-            cyclic.update(stack[index:])
-            return
-        if model in visited:
-            return
-
-        visiting.add(model)
-        stack.append(model)
-        for ref in children.get(model, []):
-            visit(ref)
-        stack.pop()
-        visiting.remove(model)
-        visited.add(model)
-
-    for model in list(counts):
-        visit(model)
-
-    return {model for model, count in counts.items() if count > 1} | cyclic
 
 @dataclass(slots=True)
 class _SerializationModelCapture:

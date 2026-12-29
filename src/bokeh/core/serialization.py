@@ -23,6 +23,7 @@ import datetime as dt
 import gzip
 import sys
 from array import array as TypedArray
+from collections import deque
 from dataclasses import dataclass, field
 from io import BytesIO
 from math import isinf, isnan
@@ -64,7 +65,7 @@ if TYPE_CHECKING:
     import numpy.typing as npt
 
     from ..model import Model
-    from .has_props import HasProps, ModelDef, Setter
+    from .has_props import HasProps, ModelDef, OverrideDef, PropertyDef, Setter
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -198,6 +199,64 @@ class Serializable:
         """ Converts this object to a serializable representation. """
         raise NotImplementedError()
 
+def _models_with_ids(values: Iterable[Any]) -> set[Model]:
+    '''Return reached models whose identity is required by sharing or cycles.
+
+    The traversal follows model references through nested containers. It only
+    classifies the supplied document graph. Callers cannot use the result to
+    introduce an otherwise unreachable model into serialized output.
+    '''
+    from ..model.util import serialized_references, visit_immediate_value_references
+
+    counts: dict[Model, int] = {}
+    children: dict[Model, list[Model]] = {}
+
+    def count(model: Model) -> None:
+        counts[model] = counts.get(model, 0) + 1
+
+    for value in values:
+        visit_immediate_value_references(value, count)
+
+    queue = deque(counts)
+    seen: set[Model] = set()
+    while queue:
+        model = queue.popleft()
+        if model in seen:
+            continue
+
+        seen.add(model)
+        refs = [ref for _, _, group in serialized_references(model) for ref in group]
+        children[model] = refs
+        for ref in refs:
+            counts[ref] = counts.get(ref, 0) + 1
+            queue.append(ref)
+
+    cyclic: set[Model] = set()
+    stack: list[Model] = []
+    visiting: set[Model] = set()
+    visited: set[Model] = set()
+
+    def visit(model: Model) -> None:
+        if model in visiting:
+            index = stack.index(model)
+            cyclic.update(stack[index:])
+            return
+        if model in visited:
+            return
+
+        visiting.add(model)
+        stack.append(model)
+        for ref in children.get(model, []):
+            visit(ref)
+        stack.pop()
+        visiting.remove(model)
+        visited.add(model)
+
+    for model in list(counts):
+        visit(model)
+
+    return {model for model, count in counts.items() if count > 1} | cyclic
+
 ObjID = int
 
 class Serializer:
@@ -261,7 +320,16 @@ class Serializer:
             self._model_types[cls] = None
 
     def _definition_encoder(self) -> Serializer:
-        return Serializer(deferred=self._deferred, collect_models=True)
+        return Serializer(deferred=self._deferred, compact=self._compact, collect_models=True,
+            models_with_ids=set() if self._models_with_ids is not None else None)
+
+    def _encode_defaults(self, defaults: list[PropertyDef | OverrideDef]) -> None:
+        if self._models_with_ids is not None:
+            # Treat the defaults as roots of one graph, local to this definition.
+            roots = [item["default"] for item in defaults]
+            self._models_with_ids.update(id(model) for model in _models_with_ids([roots]))
+        for item in defaults:
+            item["default"] = self.encode(item["default"])
 
     def _encode_data_models(self) -> list[ModelDef]:
         from .has_props import _data_models_in_dependency_order, is_DataModel

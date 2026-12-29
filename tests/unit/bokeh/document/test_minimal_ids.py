@@ -15,16 +15,18 @@ from typing import Any, Iterator
 import pytest
 
 from bokeh import __version__
-from bokeh.core.properties import Any as AnyProperty, AnyRef, NotSerialized
+from bokeh.core.has_props import Local
+from bokeh.core.properties import Any as AnyProperty, AnyRef, Instance, NotSerialized
 from bokeh.core.property.vectorization import value
 from bokeh.core.serialization import ObjectRep, Serializer
 from bokeh.document import Document
 from bokeh.document.events import ModelChangedEvent
-from bokeh.model import Model
+from bokeh.model import DataModel, Model
 from bokeh.models import (
     ColumnDataSource,
     CumSum,
     CustomJS,
+    Div,
     GlyphRenderer,
     Grid,
     Line,
@@ -98,6 +100,32 @@ def _object_reps(value: Any) -> Iterator[ObjectRep]:
     elif isinstance(value, (list, tuple)):
         for child in value:
             yield from _object_reps(child)
+
+
+def test_static_definition_omits_unshared_default_id_16128() -> None:
+    class Holder(DataModel, Local):
+        child = Instance(Div, default=lambda: Div(text="default"))
+
+    document = Document()
+    document.add_root(Holder())
+    defs = document.to_static_json(deferred=False)["defs"]
+    assert defs[0]["properties"][0]["default"] == {"$type": "Div", "text": "default"}
+    assert document.to_static_json(deferred=False)["defs"] == defs
+
+
+def test_static_definition_retains_shared_default_id_16128() -> None:
+    shared = Div(text="shared")
+
+    class Holder(DataModel, Local):
+        left = Instance(Div, default=lambda: shared)
+        right = Instance(Div, default=lambda: shared)
+
+    document = Document()
+    document.add_root(Holder())
+    [definition] = document.to_static_json(deferred=False)["defs"]
+    first, second = definition["properties"]
+    assert first["default"]["$id"] == shared.id
+    assert second["default"] == {"$ref": shared.id}
 
 
 def test_static_document_matches_shared_cross_language_fixture() -> None:
