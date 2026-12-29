@@ -735,6 +735,14 @@ describe("ToolbarView", () => {
       }
     `
 
+    const outline_styles = `
+      :host {
+        --outline-width: 2px;
+        --outline-style: solid;
+        --highlight-color: rgb(255, 0, 0);
+      }
+    `
+
     const button_width = 40
     const button_height = 45
 
@@ -838,6 +846,18 @@ describe("ToolbarView", () => {
         const divider_el = toolbar_view.shadow_el.querySelector(`.${toolbar_css.divider}`)
         expect_not_null(divider_el)
         expect(getComputedStyle(divider_el).backgroundColor).to.be.equal("rgb(255, 0, 0)")
+      })
+
+      it(`should allow to customize tool button focus outline with toolbar_location=${location}`, async () => {
+        const p = plot(location, outline_styles)
+        const {view} = await display(p)
+        const toolbar_view = view.owner.get_one(p.toolbar)
+        const button_el = toolbar_view.tool_button_views[0].el
+        button_el.focus()
+        const style = getComputedStyle(button_el)
+        expect(style.outlineWidth).to.be.equal("2px")
+        expect(style.outlineStyle).to.be.equal("solid")
+        expect(style.outlineColor).to.be.equal("rgb(255, 0, 0)")
       })
     }
 

@@ -128,6 +128,10 @@ New features
   as comboboxes with listboxes, and the buttons of
   :class:`~bokeh.models.Spinner` and :class:`~bokeh.models.PasswordInput`
   are labelled.
+* Tool button focus outlines now use the ``--outline-width``,
+  ``--outline-style`` and ``--highlight-color`` CSS variables, allowing
+  applications to customize the keyboard focus indicator
+  (:bokeh-issue:`16105`).
 * :class:`~bokeh.models.FileInput` now looks like a text input showing the
   chosen files, and accepts files dropped onto it.
 * Improved completions of :class:`~bokeh.models.AutocompleteInput`, and
