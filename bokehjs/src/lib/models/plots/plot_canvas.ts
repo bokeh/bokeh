@@ -814,10 +814,20 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
     this.inner_left_panel.shadow_el.append(...reversed(inner_left_els))
     this.inner_right_panel.shadow_el.append(...inner_right_els)
 
-    const center_els = this.views.select(this.model.center).map((view) => view.el)
-    const renderer_els = this.views.select(this.model.renderers).map((view) => view.el)
+    const overlay_els: Element[] = []
+    const frame_els: Element[] = []
+    for (const view of [...this.views.select(this.model.renderers), ...this.views.select(this.model.center)]) {
+      if (view instanceof RendererView && view.model.level == "overlay" && view.rendering_target() == this.canvas_view.overlays_el) {
+        overlay_els.push(view.el)
+      } else {
+        frame_els.push(view.el)
+      }
+    }
 
-    this.frame.shadow_el.append(...renderer_els, ...center_els)
+    this.frame.shadow_el.append(...frame_els)
+    if (overlay_els.length > 0) {
+      this.canvas_view.overlays_el.append(...overlay_els)
+    }
   }
 
   protected override _measure_layout(): void {

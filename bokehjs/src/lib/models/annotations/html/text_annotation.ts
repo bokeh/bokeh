@@ -71,6 +71,14 @@ export abstract class TextAnnotationView extends AnnotationView {
         position: relative;
       }
       `)
+    } else if (this.model.level == "overlay") {
+      this.position.replace(`
+      ${this.host_selector} {
+        position: absolute;
+        left: ${sx}px;
+        top: ${sy}px;
+      }
+      `)
     } else {
       const panel = this.plot_view.frame
       const rsp = panel.bbox.relativize({x: sx, y: sy})

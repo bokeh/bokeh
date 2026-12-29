@@ -28,4 +28,22 @@ describe("HTMLLabel annotation", () => {
 
     await display(plot)
   })
+
+  it("should not crop level='overlay' at canvas coordinates", async () => {
+    const plot = fig([400, 400], {x_range: [1, 5], y_range: [0, 16]})
+    plot.line([1, 2, 3, 4, 5], [6, 7, 2, 4, 15], {legend_label: "Temp", line_width: 2})
+
+    const label = HTMLLabel.create({
+      x: 0,
+      y: 200,
+      text: "Sample Label",
+      text_color: "black",
+      level: "overlay",
+      x_units: "canvas",
+      y_units: "canvas",
+    })
+    plot.add_layout(label)
+
+    await display(plot)
+  })
 })
