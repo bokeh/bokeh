@@ -213,7 +213,11 @@ export class Document implements Equatable {
   readonly event_manager: EventManager
   readonly idle: Signal0<this>
   readonly sync_flush: Signal<SyncFlush, this>
-  readonly resolver: ModelResolver
+
+  private _resolver: ModelResolver
+  get resolver(): ModelResolver {
+    return this._resolver
+  }
 
   protected readonly _init_timestamp: number
   protected _title: string
@@ -246,7 +250,7 @@ export class Document implements Equatable {
   constructor(options: DocumentOptions = {}) {
     documents.push(this)
     this._init_timestamp = Date.now()
-    this.resolver = options.resolver ?? new ModelResolver(default_resolver)
+    this._resolver = options.resolver ?? new ModelResolver(default_resolver)
     this._title = DEFAULT_TITLE
     this._roots = []
     this._all_models = new Map()
@@ -435,6 +439,8 @@ export class Document implements Equatable {
       throw new Error(`this._all_models still had stuff in it: ${this._all_models}`)
     }
 
+    // Later patches must extend the same constructors as the incoming roots.
+    dest_doc._resolver = this._resolver
     dest_doc.config = config
     config.disconnect(config.properties.color_scheme.change, this._on_system_scheme_change)
     config.on_change(config.properties.color_scheme, dest_doc._on_system_scheme_change)
@@ -832,7 +838,7 @@ export class Document implements Equatable {
   }
 
   replace_with_json(json: DocJson, buffers: Map<ID, ArrayBuffer> = new Map()): void {
-    const replacement = Document.from_json(json, {buffers})
+    const replacement = Document.from_json(json, {buffers, resolver: this.resolver.parent ?? default_resolver})
     replacement.destructively_move(this)
   }
 

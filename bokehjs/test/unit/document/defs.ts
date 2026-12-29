@@ -152,6 +152,18 @@ describe("document/defs module", () => {
     expect(doc.roots()[1]).to.be.instanceof(Base)
   })
 
+  it("uses the replacement document's base class for later patches (#16128)", () => {
+    const base: ModelDef = {type: "model", name: "Base", extends: {id: "DataModel"}}
+    const doc = Document.from_json({defs: [base], roots: []})
+    doc.replace_with_json({defs: [base], roots: [{$type: "Base", $id: "base"}]})
+    const [root] = doc.roots()
+    doc.apply_json_patch({
+      defs: [base, {type: "model", name: "Child", extends: {id: "Base"}}],
+      events: [{kind: "RootAdded", model: {$type: "Child", $id: "child"}}],
+    })
+    expect(doc.roots()[1]).to.be.instanceof(root.constructor)
+  })
+
   it("resolves a subclass in a base class default from a patch (#16128)", () => {
     const doc = Document.from_json({roots: []})
     const defs: ModelDef[] = [{
