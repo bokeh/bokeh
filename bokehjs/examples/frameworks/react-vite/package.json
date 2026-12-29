@@ -7,8 +7,8 @@
     "build": "tsc --noEmit && vite build"
   },
   "dependencies": {
-    "@bokeh/bokehjs": "4.0.0-dev.11",
-    "@bokeh/react": "4.0.0-dev.11",
+    "@bokeh/bokehjs": "4.0.0-dev.12",
+    "@bokeh/react": "4.0.0-dev.12",
     "react": "^19.2.8",
     "react-dom": "^19.2.8"
   },
