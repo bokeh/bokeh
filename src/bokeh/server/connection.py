@@ -23,7 +23,9 @@ log = logging.getLogger(__name__)
 # Standard library imports
 from typing import TYPE_CHECKING, Any, Awaitable
 
-## Bokeh imports
+# Bokeh imports
+from .limits import DecompressionLimiter
+
 if TYPE_CHECKING:
     from ..protocol import Protocol, messages as msg
     from ..protocol.message import Message
@@ -39,6 +41,8 @@ __all__ = (
     'ServerConnection',
 )
 
+_DEFAULT_DECOMPRESSION_LIMITER = DecompressionLimiter()
+
 #-----------------------------------------------------------------------------
 # General API
 #-----------------------------------------------------------------------------
@@ -51,13 +55,19 @@ class ServerConnection:
     _session: ServerSession | None
 
     def __init__(self, protocol: Protocol, socket: WebSocketTransport,
-            application_context: ApplicationContext, session: ServerSession) -> None:
+            application_context: ApplicationContext, session: ServerSession, *,
+            decompression_limiter: DecompressionLimiter | None = None) -> None:
         self._protocol = protocol
         self._socket = socket
         self._application_context = application_context
         self._session = session
+        self._decompression_limiter = decompression_limiter if decompression_limiter is not None else _DEFAULT_DECOMPRESSION_LIMITER
         self._session.subscribe(self)
         self._ping_count = 0
+
+    @property
+    def decompression_limiter(self) -> DecompressionLimiter:
+        return self._decompression_limiter
 
     @property
     def session(self) -> ServerSession:

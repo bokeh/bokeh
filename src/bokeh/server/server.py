@@ -67,7 +67,11 @@ from ..resources import DEFAULT_SERVER_PORT, server_url
 from ..server.auth_provider import AuthModule, AuthProvider, NullAuth
 from ..settings import settings
 from ..util.options import Options
-from .tornado import DEFAULT_WEBSOCKET_MAX_MESSAGE_SIZE_BYTES, BokehTornado
+from .tornado import (
+    DEFAULT_MAX_DECOMPRESSED_BYTES,
+    DEFAULT_WEBSOCKET_MAX_MESSAGE_SIZE_BYTES,
+    BokehTornado,
+)
 from .util import create_hosts_allowlist
 
 if TYPE_CHECKING:
@@ -510,6 +514,7 @@ class Server(BaseServer):
                                        prefix=opts.prefix,
                                        index=opts.index,
                                        websocket_max_message_size_bytes=opts.websocket_max_message_size,
+                                       max_decompressed_bytes=opts.max_decompressed_bytes,
                                        **kwargs)
 
             if opts.num_procs != 1:
@@ -731,6 +736,11 @@ class _ServerOpts(Options):
 
     websocket_max_message_size: int = Int(default=DEFAULT_WEBSOCKET_MAX_MESSAGE_SIZE_BYTES, help="""
     Set the Tornado ``websocket_max_message_size`` value.
+    """)  # type: ignore[assignment]
+
+    max_decompressed_bytes: int = Int(default=DEFAULT_MAX_DECOMPRESSED_BYTES, help="""
+    Limit the aggregate expanded inline bytes in each incoming PATCH-DOC or
+    PUSH-DOC message, independently of the WebSocket message size limit.
     """)  # type: ignore[assignment]
 
 #-----------------------------------------------------------------------------
