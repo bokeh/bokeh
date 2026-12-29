@@ -1,6 +1,7 @@
-import {expect, expect_not_null} from "#framework/assertions"
+import {expect, expect_instanceof, expect_not_null} from "#framework/assertions"
 
 import {Deserializer} from "@bokehjs/core/serialization/deserializer"
+import {Document} from "@bokehjs/document/document"
 import {decode_defs} from "@bokehjs/document/defs"
 import type {ModelDef} from "@bokehjs/document/defs"
 import {Model} from "@bokehjs/model"
@@ -101,6 +102,24 @@ declare class _Some4 extends _Some3 {
 }
 
 describe("document/defs module", () => {
+  it("resolves definitions before patch events and reuses previously defined classes (#16128)", () => {
+    const doc = Document.from_json({roots: []})
+    const defs: ModelDef[] = [{
+      type: "model", name: "Late", extends: {id: "DataModel"},
+      overrides: [{name: "name", default: "from patch"}],
+    }]
+    const patch = (id: string) => ({defs, events: [{kind: "RootAdded" as const, model: {$type: "Late", $id: id}}]})
+    doc.apply_json_patch(patch("first"))
+    const cls = doc.resolver.get("Late")
+    expect_not_null(cls)
+    doc.apply_json_patch(patch("second"))
+    const [first, second] = doc.roots()
+    expect_instanceof(first, Model)
+    expect(first.name).to.be.equal("from patch")
+    expect(second).to.be.instanceof(cls)
+    expect(doc.resolver.get("Late")).to.be.equal(cls)
+  })
+
   describe("implements a deserializer", () => {
     it("that supports basic definitions", () => {
       const defs: ModelDef[] = [{

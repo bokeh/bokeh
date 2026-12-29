@@ -81,6 +81,7 @@ export type DocJson = {
 }
 
 export type Patch = {
+  defs?: ModelDef[]
   events: DocumentChanged[]
 }
 
@@ -878,6 +879,12 @@ export class Document implements Equatable {
           this._all_models.delete(obj.id)
         }
       }
+    }
+    if (patch.defs != null) {
+      // Clients may have received different earlier patches. Keep the class
+      // identity of models already in this document.
+      const defs = patch.defs.filter((def) => this.resolver.get(def.name) == null)
+      decode_defs(defs, new Deserializer(this.resolver), buffers)
     }
     const deserializer = new Deserializer(this.resolver, this._all_models, finalize)
     const events = deserializer.decode(patch.events, buffers) as Decoded.DocumentChanged[]

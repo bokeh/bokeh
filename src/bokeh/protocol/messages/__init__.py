@@ -114,8 +114,10 @@ def patch_doc(events: list[DocumentPatchedEvent]) -> Message[PatchJson]:
         raise ValueError("PATCH-DOC message configured with events for more than one document")
 
     [doc] = docs
-    serializer = Serializer(references=doc.models.synced_references)
+    serializer = Serializer(references=doc.models.synced_references, collect_models=True)
     content = PatchJson(events=serializer.encode(events))
+    if defs := serializer._encode_data_models():
+        content["defs"] = defs
     doc.models.flush_synced(lambda model: not serializer.has_ref(model))
     return Message(Message.create_header("PATCH-DOC"), content, serializer.buffers)
 

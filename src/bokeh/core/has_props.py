@@ -984,22 +984,28 @@ def _property_data_models(prop: Property[Any]) -> set[type[HasProps]]:
 def _data_models_in_dependency_order(data_models: Iterable[type[HasProps]]) -> list[type[HasProps]]:
     remaining = list(dict.fromkeys(data_models))
     included = set(remaining)
+    dependencies: dict[type[HasProps], set[type[HasProps]]] = {}
+    # A base or property type need not have an instance in the document.
+    for cls in remaining:
+        deps = {base for base in _data_model_bases(cls) if is_DataModel(base)}
+        for prop in cls.properties().values():
+            if prop.serialized:
+                deps.update(_property_data_models(prop))
+        deps.discard(cls)
+        dependencies[cls] = deps
+        remaining.extend(sorted(deps - included, key=lambda model: model.__qualified_model__))
+        included.update(deps)
+
     ordered: list[type[HasProps]] = []
     resolved: set[type[HasProps]] = set()
-
     while remaining:
         for cls in remaining:
-            dependencies = set(_data_model_bases(cls))
-            for prop in cls.properties().values():
-                dependencies.update(_property_data_models(prop))
-            dependencies.intersection_update(included)
-            dependencies.discard(cls)
-            if dependencies <= resolved:
+            if dependencies[cls] <= resolved:
                 break
         else:
             # Cyclic Instance properties don't constrain definition order. The
             # first forward edge will use AnyRef and subsequent edges use Ref.
-            cls = remaining[0]
+            cls = next(model for model in remaining if not set(_data_model_bases(model)).intersection(remaining))
 
         remaining.remove(cls)
         ordered.append(cls)

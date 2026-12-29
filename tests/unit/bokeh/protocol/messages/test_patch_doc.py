@@ -21,6 +21,7 @@ from bokeh.client.session import ClientSession
 from bokeh.core.properties import (
     Any,
     Array,
+    Bytes,
     Instance,
     Int,
     Nullable,
@@ -34,7 +35,7 @@ from bokeh.document.events import (
     RootRemovedEvent,
 )
 from bokeh.document.origin import Setter
-from bokeh.model import Model
+from bokeh.model import DataModel, Model
 from bokeh.models import (
     Bezier,
     ColumnDataSource,
@@ -96,6 +97,35 @@ class TestPatchDocument:
         apply_patch(patch_doc(events), copy)
 
         assert copy_decoration.inset.field == "updated_inset"
+
+    def test_new_data_model_after_sync_16128(self) -> None:
+        sample = self._sample_doc()
+        copy = document.Document.from_json(sample.to_json())
+
+        class Late(DataModel):
+            value = Int(default=10)
+
+        events = []
+        sample.on_change(events.append)
+        sample.roots[0].child = Late(value=15)
+        message = patch_doc(events)
+        assert [definition["name"] for definition in message.content["defs"]] == [Late.__qualified_model__]
+        apply_patch(message, copy)
+        assert copy.roots[0].child.value == 15
+
+    def test_new_root_with_buffered_definition_16128(self) -> None:
+        sample = self._sample_doc()
+
+        class Payload(DataModel):
+            value = Bytes(default=b"data")
+
+        root = Payload()
+        sample.add_root(root)
+        message = patch_doc([RootAddedEvent(sample, root)])
+        [definition] = message.content["defs"]
+        [buffer] = message.buffers
+        assert definition["properties"][0]["default"]["data"] == buffer
+        assert buffer.to_bytes() == b"data"
 
     def test_create_no_events(self) -> None:
         with pytest.raises(ValueError):

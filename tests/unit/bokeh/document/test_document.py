@@ -78,6 +78,7 @@ from bokeh.io.doc import curdoc
 from bokeh.model import DataModel
 from bokeh.models import (
     ColumnDataSource,
+    CustomJS,
     HArea,
     HAreaStep,
     VArea,
@@ -942,17 +943,40 @@ class TestDocument:
         assert isinstance(source, ColumnDataSource)
         assert source.data == {"date": [-11676096000000.0, 946684800000.0, 16725225600000.0]}
 
-    def test_serialization_data_models(self) -> None:
-        #obj0 = SomeDataModel()
-        #obj1 = DerivedDataModel(prop6=obj0)
-        #obj2 = CDSDerivedDataModel()
-        #obj3 = CDSDerivedDerivedDataModel()
+    def test_unused_data_models_are_omitted_16128(self) -> None:
+        doc = document.Document()
+        doc.add_root(ColumnDataSource())
+        assert "defs" not in doc.to_json(deferred=False)
+        assert SomeDataModel not in doc.serialization_model_types()
+
+    def test_data_model_dependencies_without_instances_16128(self) -> None:
+        class Holder(DerivedDataModel, Local):
+            children = List(Instance(CDSDerivedDataModel))
 
         doc = document.Document()
-        #doc.add_root(obj0)
-        #doc.add_root(obj1)
-        #doc.add_root(obj2)
-        #doc.add_root(obj3)
+        doc.add_root(Holder(prop6=SomeDataModel()))
+        defs = doc.to_json(deferred=False)["defs"]
+        assert {item["name"] for item in defs} == {
+            cls.__qualified_model__ for cls in (SomeDataModel, DerivedDataModel, CDSDerivedDataModel, Holder)
+        }
+        assert defs[-1]["properties"][0]["kind"] == ("List", ("Ref", {"id": CDSDerivedDataModel.__qualified_model__}))
+
+    def test_data_model_in_callback_default_16128(self) -> None:
+        class Holder(DataModel, Local):
+            child = AnyProperty(default=lambda: SomeDataModel(prop0=3))
+
+        doc = document.Document()
+        doc.js_on_event("document_ready", CustomJS(args={"obj": Holder(child=None)}, code=""))
+        defs = doc.to_json(deferred=False)["defs"]
+        assert [item["name"] for item in defs] == [SomeDataModel.__qualified_model__, Holder.__qualified_model__]
+
+    def test_serialization_data_models(self) -> None:
+        doc = document.Document()
+        obj = SomeDataModel()
+        doc.add_root(obj)
+        doc.add_root(DerivedDataModel(prop6=obj))
+        doc.add_root(CDSDerivedDataModel())
+        doc.add_root(CDSDerivedDerivedDataModel())
 
         json = doc.to_json()
         assert isinstance(json, Serialized)

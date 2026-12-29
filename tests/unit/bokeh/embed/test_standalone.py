@@ -72,7 +72,7 @@ class Test_embed_page:
         with pytest.raises(ValueError, match="no root models"):
             embed(Document()).page(resources="cdn")
 
-    def test_unused_widget_datamodel_includes_widget_bundle(self, test_plot: Plot) -> None:
+    def test_only_referenced_widget_datamodel_includes_widget_bundle(self, test_plot: Plot) -> None:
         from bokeh.core.properties import Instance, Nullable
         from bokeh.model import DataModel, Model
         from bokeh.models.ranges import Range1d
@@ -83,6 +83,7 @@ class Test_embed_page:
             rng = Nullable(Instance(Range1d), default=None)
 
         try:
+            test_plot.user_data = CoreHolder()
             core_html = embed(test_plot).page(resources="cdn")
             assert "bokeh-widgets" not in core_html
 
@@ -90,6 +91,11 @@ class Test_embed_page:
                 __javascript__: list[str] = []
                 div = Nullable(Instance(Div), default=None)
 
+            unused = embed(test_plot)
+            assert unused.requires.components == ("bokeh/core",)
+            assert [item["name"] for item in unused.source["documents"][0]["defs"]] == [CoreHolder.__qualified_model__]
+
+            test_plot.user_data = WidgetHolder()
             result = embed(test_plot)
             assert result.requires.components == ("bokeh/core", "bokeh/widgets")
             assert any(
