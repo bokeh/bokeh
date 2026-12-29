@@ -9,6 +9,7 @@
 
 from bokeh.models import (
     ColumnDataSource,
+    GraphDataSource,
     LabelSet,
     NodesAndLinkedEdges,
     StaticLayoutProvider,
@@ -34,7 +35,8 @@ plot.axis.visible = False
 plot.grid.visible = False
 plot.toolbar.logo = None
 plot.graph(
-    list(positions), links, StaticLayoutProvider(graph_layout=positions),
+    GraphDataSource.from_records(list(positions), links),
+    layout=StaticLayoutProvider(graph_layout=positions),
     selection_policy=NodesAndLinkedEdges(),
     node_size=22, node_fill_color="#2563eb", node_line_color="white",
     node_selection_fill_color="#f28e2b", node_nonselection_fill_color="#94a3b8",

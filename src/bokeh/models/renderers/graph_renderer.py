@@ -22,10 +22,13 @@ log = logging.getLogger(__name__)
 #-----------------------------------------------------------------------------
 
 # Standard library imports
+from math import isfinite
 from typing import TYPE_CHECKING, Any, Unpack
 
 # Bokeh imports
 from ...core.property.instance import Instance, InstanceDefault
+from ...core.property.numeric import NonNegative
+from ...core.property.primitive import Bool, Float
 from ...core.property.readonly import Readonly
 from ...core.validation import error
 from ...core.validation.errors import INVALID_PROPERTY_VALUE, MALFORMED_GRAPH_SOURCE
@@ -104,6 +107,9 @@ class GraphRenderer(DataRenderer):
         return self.edge_renderer.add_labels(text, **kwargs)
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
+        edge_gap = kwargs.get("edge_gap", 0)
+        if not isfinite(edge_gap) or edge_gap < 0:
+            raise ValueError("edge_gap must be nonnegative")
         data_source = kwargs.get("data_source")
         node_renderer = kwargs.get("node_renderer")
         edge_renderer = kwargs.get("edge_renderer")
@@ -123,8 +129,39 @@ class GraphRenderer(DataRenderer):
         elif edge_renderer.data_source is not data_source.edges:
             raise ValueError("GraphRenderer edge_renderer and data_source must use the same edge source")
 
+        kwargs.setdefault("arrowheads", data_source.directed)
+        if kwargs["arrowheads"] and not data_source.directed:
+            raise ValueError("arrowheads require a directed graph source")
         kwargs.update(data_source=data_source, node_renderer=node_renderer, edge_renderer=edge_renderer)
         super().__init__(*args, **kwargs)
+        if data_source.directed:
+            self._add_graph_arrowheads()
+
+    def _add_graph_arrowheads(self) -> None:
+        from ..annotations.arrows import NormalHead
+
+        edge = self.edge_renderer
+        if not isinstance(edge.glyph, (MultiLine, Segment, Bezier)):
+            raise ValueError("directed graphs require MultiLine, Segment or Bezier edges")
+        if any(marking.node_boundary == "end" for marking in edge.glyph.path_markings):
+            return
+        end = edge.add_path_marking(NormalHead(size=12, line_color=None,
+            inherit_visuals=["fill_color", "fill_alpha"]), at="end",
+            inset=0)
+        end.node_boundary = "end"
+        end.graph_arrowhead = True
+
+    arrowheads = Bool(default=False, help="""
+    Show generated arrowheads on a directed graph. Edge shafts are trimmed at
+    supported node boundaries independently of this setting.
+    """)
+
+    edge_gap = NonNegative(Float, default=0, help="Gap in screen pixels at each node boundary.")
+
+    @error(INVALID_PROPERTY_VALUE)
+    def _check_arrowheads(self):
+        if self.arrowheads and not self.data_source.directed:
+            return f"Arrowheads require a directed graph source [{self}]"
 
     @error(MALFORMED_GRAPH_SOURCE)
     def _check_malformed_graph_source(self):

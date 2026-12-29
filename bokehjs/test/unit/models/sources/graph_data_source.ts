@@ -11,6 +11,8 @@ describe("GraphDataSource", () => {
     expect(source.node_ids).to.be.equal([])
     expect(source.edge_starts).to.be.equal([])
     expect(source.edge_ends).to.be.equal([])
+    expect(source.directed).to.be.false
+    expect(GraphDataSource.create({directed: true}).directed).to.be.true
   })
 
   it("provides canonical topology fields for explicit empty data", () => {

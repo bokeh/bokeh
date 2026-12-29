@@ -100,6 +100,9 @@ New features
   by ``GraphRenderer``. It accepts column mappings, graph records, and
   NetworkX graphs. Supply custom node and edge renderers when constructing
   the graph renderer, and update their data through the paired sources.
+  ``GraphDataSource.directed`` records topology. ``GraphRenderer.arrowheads``
+  controls the generated heads on directed edges. Directed edge shafts are
+  clipped at both rendered node bounds, including changing sizes and zoom.
 * Added label boxes to axes. Major tick labels and axis labels support
   ``*_background_fill_*``, ``*_background_hatch_*``, ``*_border_line_*``,
   ``*_padding`` and ``*_border_radius``, like ``Label`` and ``Text``.
@@ -447,6 +450,16 @@ API changes
 
 * ``GlyphRenderer.add_arrowheads()`` places arrowheads at named path nodes or
   fractional positions, including positions supplied by a source column.
+
+* ``figure.graph()`` now takes a ``GraphDataSource`` and ``layout=`` instead
+  of separate node and edge sources and ``layout_provider=``. For example,
+  use ``p.graph(GraphDataSource.from_networkx(network), layout=positions)``.
+  ``bokeh.plotting.from_networkx()`` also draws arrowheads by default for a
+  NetworkX ``DiGraph``. Directed sources show generated arrowheads by default. Pass
+  ``arrowheads=False`` to hide them while preserving directed topology.
+  Plotting graph glyphs now retain their model theme visual defaults, which
+  changes the default node and edge colors from the plot palette color, unless
+  a ``node_`` or ``edge_`` style is supplied.
 
 * ``PathPlacement``
   places a graphical marking at named or fractional path positions. Its

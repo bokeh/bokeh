@@ -20,6 +20,7 @@ export namespace GraphDataSource {
   export type Props = DataSource.Props & {
     nodes: p.Property<IndexedDataSource>
     edges: p.Property<IndexedDataSource>
+    directed: p.Property<boolean>
   }
 }
 
@@ -243,9 +244,10 @@ export class GraphDataSource extends DataSource {
   }
 
   static {
-    this.define<GraphDataSource.Props>(({Ref}) => ({
+    this.define<GraphDataSource.Props>(({Bool, Ref}) => ({
       nodes: [ Ref(IndexedDataSource), undefined, {readonly: true} ],
       edges: [ Ref(IndexedDataSource), undefined, {readonly: true} ],
+      directed: [ Bool, false, {readonly: true} ],
     }))
   }
 
