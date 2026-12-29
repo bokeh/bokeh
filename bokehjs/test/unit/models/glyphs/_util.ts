@@ -60,11 +60,14 @@ export type AxisType = "linear" | "log" | "categorical"
 
 function make_scale(_axis: "x" | "y", axis_type: AxisType, range?: Range): [Range, Scale] {
   switch (axis_type) {
-    case "linear":
+    case "linear": {
       return [range ?? Range1d.create({start: 0, end: 100}), LinearScale.create()]
-    case "log":
+    }
+    case "log": {
       return [range ?? Range1d.create({start: 1, end: 1000}), LogScale.create()]
-    case "categorical":
+    }
+    case "categorical": {
       return [range ?? FactorRange.create({factors: ["a", "b"], range_padding: 0}), CategoricalScale.create()]
+    }
   }
 }

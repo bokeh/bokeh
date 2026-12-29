@@ -709,8 +709,9 @@ export class Linker {
         case ".mjs": return "js"
         case ".cjs": return "js"
         case ".js": return "js"
-        default:
+        default: {
           throw new BuildError("linker", `unsupported extension of ${file}`)
+        }
       }
     })()
 

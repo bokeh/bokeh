@@ -73,7 +73,7 @@ const axis_label_defaults = {
 class GlyphAxisLabelAtSpec extends p.DataSpec<GlyphAxisLabelAt> {
   override valid(value: unknown): boolean {
     return AttachmentAnchor.valid(value) || isArrayable(value) &&
-      Array.from(value).every((fraction) => isNumber(fraction) && Number.isFinite(fraction) && fraction >= 0 && fraction <= 1)
+      Array.from(value).every((fraction) => isNumber(fraction) && Number.isFinite(fraction) && 0 <= fraction && fraction <= 1)
   }
 }
 
@@ -251,7 +251,7 @@ export class AxisLabelController {
     }
     const coordinate = target.dimension == 0 ? anchor.x : anchor.y
     const extent = target.dimension == 0 ? [bbox.left, bbox.right] : [bbox.top, bbox.bottom]
-    if (!Number.isFinite(coordinate) || coordinate < extent[0] || coordinate > extent[1]) {
+    if (!Number.isFinite(coordinate) || coordinate < extent[0] || extent[1] < coordinate) {
       return null
     }
     const value = format_axis_label(this.model, target, coordinate, source, row)

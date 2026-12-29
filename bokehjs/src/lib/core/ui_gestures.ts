@@ -347,8 +347,9 @@ export class UIGestures {
       case "pinching":
       case "rotating":
       case "transitional":
-      case "cancelled":
+      case "cancelled": {
         break
+      }
     }
   }
 

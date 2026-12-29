@@ -142,29 +142,34 @@ function _infer_layoutdom_viewport(obj: LayoutDOM): Size {
       if (obj instanceof GridPlot) {
         switch (obj.toolbar_location) {
           case "above":
-          case "below":
+          case "below": {
             height += 30
             break
+          }
           case "left":
-          case "right":
+          case "right": {
             width += 30
             break
-          case null:
+          }
+          case null: {
             break
+          }
         }
       }
     } else if (obj instanceof Toolbar) {
       switch (obj.location) {
         case "above":
-        case "below":
+        case "below": {
           width = 0
           height = 30
           break
+        }
         case "left":
-        case "right":
+        case "right": {
           width = 30
           height = 0
           break
+        }
       }
     } else if (obj instanceof Button) {
       width = 300

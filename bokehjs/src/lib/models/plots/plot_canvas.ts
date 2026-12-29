@@ -1268,7 +1268,7 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
     const {document} = this.model
     if (document != null) {
       const interactive_duration = document.interactive_duration()
-      if (interactive_duration >= 0 && interactive_duration < this.model.lod_interval) {
+      if (0 <= interactive_duration && interactive_duration < this.model.lod_interval) {
         setTimeout(() => {
           if (document.interactive_duration() > this.model.lod_timeout) {
             document.interactive_stop()

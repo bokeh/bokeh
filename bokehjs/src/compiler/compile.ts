@@ -41,16 +41,19 @@ export async function compile_and_resolve_deps(input: {code: string, lang: strin
       }
       return compile_javascript(normalize(rename(file, {ext: ".js"})), result.code)
     }
-    case "javascript":
+    case "javascript": {
       return compile_javascript(file, code)
-    case "less":
+    }
+    case "less": {
       try {
         const {css} = await lesscss.render(code, {filename: file, compress: true})
         return {code: css}
       } catch (error) {
         return {error: `${error}`}
       }
-    default:
+    }
+    default: {
       throw new Error(`unsupported input type: ${lang}`)
+    }
   }
 }

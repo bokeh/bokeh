@@ -542,18 +542,21 @@ export abstract class LayoutDOMView extends PaneView {
         aspect_ratio ??= "auto"
 
         switch (sizing_mode) {
-          case "scale_width":
+          case "scale_width": {
             width_policy = "max"
             height_policy = "min"
             break
-          case "scale_height":
+          }
+          case "scale_height": {
             width_policy = "min"
             height_policy = "max"
             break
-          case "scale_both":
+          }
+          case "scale_both": {
             width_policy = "max"
             height_policy = "max"
             break
+          }
         }
       }
     }

@@ -15,9 +15,10 @@ function evaluate(ast: Expression, refs: unknown[]): unknown {
 
   function resolve(ast: Expression): unknown {
     switch (ast.type) {
-      case LITERAL:
+      case LITERAL: {
         return ast.value
-      case IDENT:
+      }
+      case IDENT: {
         if (ast.name.startsWith("$")) {
           const i = Number(ast.name.slice(1))
           if (isFinite(i) && 0 <= i && i < refs.length) {
@@ -28,12 +29,15 @@ function evaluate(ast: Expression, refs: unknown[]): unknown {
         }
 
         switch (ast.name) {
-          case "np":
+          case "np": {
             return np
-          default:
+          }
+          default: {
             throw new Error(`unknown identifier: ${ast.name}`)
+          }
         }
-      case MEMBER:
+      }
+      case MEMBER: {
         const obj = resolve(ast.object)
         if (obj === np) {
           const {name} = ast.member
@@ -46,22 +50,26 @@ function evaluate(ast: Expression, refs: unknown[]): unknown {
         } else {
           throw new Error("not an accessible expression")
         }
-      case INDEX:
+      }
+      case INDEX: {
         throw new Error("not an indexable expression")
-      case CALL:
+      }
+      case CALL: {
         const callee = resolve(ast.callee)
         if (isFunction(callee)) {
           return callee.apply(undefined, ast.args.map((arg) => resolve(arg)))
         } else {
           throw new Error("not a callable expression")
         }
+      }
       case UNARY: {
         const op = (() => {
           switch (ast.operator) {
             case "+": return np.pos
             case "-": return np.neg
-            default:
+            default: {
               throw new Error(`unsupported operator: ${ast.operator}`)
+            }
           }
         })()
         const x = resolve(ast.argument)
@@ -71,7 +79,7 @@ function evaluate(ast: Expression, refs: unknown[]): unknown {
           throw new Error("a number or an array was expected")
         }
       }
-      case BINARY:
+      case BINARY: {
         const op = (() => {
           switch (ast.operator) {
             case "+": return np.add
@@ -83,8 +91,9 @@ function evaluate(ast: Expression, refs: unknown[]): unknown {
             case ">=": return np.ge
             case "<": return np.lt
             case ">": return np.gt
-            default:
+            default: {
               throw new Error(`unsupported operator: ${ast.operator}`)
+            }
           }
         })()
         const x = resolve(ast.left)
@@ -94,11 +103,13 @@ function evaluate(ast: Expression, refs: unknown[]): unknown {
         } else {
           throw new Error("a number or an array was expected")
         }
+      }
       case COMPOUND:
       case SEQUENCE:
       case ARRAY:
-      default:
+      default: {
         throw new Error("unsupported")
+      }
     }
   }
 

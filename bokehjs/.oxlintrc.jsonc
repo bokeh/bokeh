@@ -175,6 +175,8 @@
         "bokeh/natural-sort": "error",
         "bokeh/typeof-comparison": "error",
         "bokeh/typeof-undefined": "error",
+        "bokeh/inequality-order": "error",
+        "bokeh/switch-case-braces": "error",
 
         // Import rules
         "import/consistent-type-specifier-style": ["error", "prefer-top-level"],

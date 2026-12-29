@@ -365,10 +365,12 @@ export class Figure extends BaseFigure {
         case "linear":
         case "datetime":
         case "timedelta":
-        case "mercator":
+        case "mercator": {
           return LinearScale.create()
-        case "log":
+        }
+        case "log": {
           return LogScale.create()
+        }
       }
     }
 
@@ -407,16 +409,21 @@ export class Figure extends BaseFigure {
 
   _get_axis(axis_type: AxisType, range: Range, dim: 0 | 1): Axis | null {
     switch (axis_type) {
-      case null:
+      case null: {
         return null
-      case "linear":
+      }
+      case "linear": {
         return LinearAxis.create()
-      case "log":
+      }
+      case "log": {
         return LogAxis.create()
-      case "datetime":
+      }
+      case "datetime": {
         return DatetimeAxis.create()
-      case "timedelta":
+      }
+      case "timedelta": {
         return TimedeltaAxis.create()
+      }
       case "mercator": {
         const axis = MercatorAxis.create()
         const dimension = dim == 0 ? "lon" : "lat"
@@ -424,14 +431,16 @@ export class Figure extends BaseFigure {
         axis.formatter.dimension = dimension
         return axis
       }
-      case "auto":
+      case "auto": {
         if (range instanceof FactorRange) {
           return CategoricalAxis.create()
         } else {
           return LinearAxis.create()
         } // TODO: return DatetimeAxis (Date type)
-      default:
+      }
+      default: {
         throw new Error("shouldn't have happened")
+      }
     }
   }
 

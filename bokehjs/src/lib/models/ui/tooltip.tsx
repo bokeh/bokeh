@@ -326,8 +326,9 @@ export class TooltipView extends UIElementView {
             return sy - height >= viewport.top ? "above" : "below"
           }
         }
-        default:
+        default: {
           return attachment
+        }
       }
     })()
 

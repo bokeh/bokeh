@@ -1063,11 +1063,11 @@ export function linear_palette<T>(palette: T[], n: number): T[] {
 }
 
 export function varying_alpha_palette(color: Color, n: number | null = null, start_alpha: number = 0, end_alpha: number = 255): string[] {
-  if (start_alpha < 0 || start_alpha > 255) {
+  if (start_alpha < 0 || 255 < start_alpha) {
     throw new Error("start_alpha must be in the range 0 to 255")
   }
 
-  if (end_alpha < 0 || end_alpha > 255) {
+  if (end_alpha < 0 || 255 < end_alpha) {
     throw new Error("end_alpha must be in the range 0 to 255")
   }
 

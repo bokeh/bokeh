@@ -20,7 +20,7 @@ describe("models/widgets/fuzzy module", () => {
       const capital = bonus_of("a", "B")
       const dot = bonus_of(".", "a")
       const other = bonus_of("a", "b")
-      expect(start > word && word > capital && capital > dot && dot > other).to.be.true
+      expect(other < dot && dot < capital && capital < word && word < start).to.be.true
       expect(bonus_of("-", "a")).to.be.equal(word)
       expect(bonus_of("(", "a")).to.be.equal(word)
       expect(other).to.be.equal(0)

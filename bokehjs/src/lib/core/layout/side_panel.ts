@@ -153,11 +153,13 @@ export class SidePanel {
       } else {
         switch (this.side) {
           case "left":
-          case "above":
+          case "above": {
             return "front"
+          }
           case "right":
-          case "below":
+          case "below": {
             return "back"
+          }
         }
       }
     })()
@@ -180,11 +182,13 @@ export class SidePanel {
     const {side, face} = this
     switch (side) {
       case "left":
-      case "right":
+      case "right": {
         return face == "front" ? "left" : "right"
+      }
       case "above":
-      case "below":
+      case "below": {
         return face == "front" ? "above" : "below"
+      }
     }
   }
 

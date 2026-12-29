@@ -235,29 +235,38 @@ export abstract class BaseColorBarView extends AnnotationView {
     const [valign, halign] = (() => {
       if (isString(location)) {
         switch (location) {
-          case "top_left":
+          case "top_left": {
             return ["start", "start"] as const
+          }
           case "top":
-          case "top_center":
+          case "top_center": {
             return ["start", "center"] as const
-          case "top_right":
+          }
+          case "top_right": {
             return ["start", "end"] as const
-          case "bottom_left":
+          }
+          case "bottom_left": {
             return ["end", "start"] as const
+          }
           case "bottom":
-          case "bottom_center":
+          case "bottom_center": {
             return ["end", "center"] as const
-          case "bottom_right":
+          }
+          case "bottom_right": {
             return ["end", "end"] as const
+          }
           case "left":
-          case "center_left":
+          case "center_left": {
             return ["center", "start"] as const
+          }
           case "center":
-          case "center_center":
+          case "center_center": {
             return ["center", "center"] as const
+          }
           case "right":
-          case "center_right":
+          case "center_right": {
             return ["center", "end"] as const
+          }
         }
       } else {
         return ["end", "start"] as const
@@ -491,14 +500,18 @@ export abstract class BaseColorBarView extends AnnotationView {
 
     const stack = (() => {
       switch (side) {
-        case "above":
+        case "above": {
           return top_panel
-        case "below":
+        }
+        case "below": {
           return bottom_panel
-        case "left":
+        }
+        case "left": {
           return left_panel
-        case "right":
+        }
+        case "right": {
           return right_panel
+        }
       }
     })()
 

@@ -47,23 +47,29 @@ export class HTMLLabelSetView extends DataAnnotationView {
 
     this.sx = (() => {
       switch (this.model.x_units) {
-        case "canvas":
+        case "canvas": {
           return new ScreenArray(this._x)
-        case "screen":
+        }
+        case "screen": {
           return panel.bbox.xview.v_compute(this._x)
-        case "data":
+        }
+        case "data": {
           return x_scale.v_compute(this._x)
+        }
       }
     })()
 
     this.sy = (() => {
       switch (this.model.y_units) {
-        case "canvas":
+        case "canvas": {
           return new ScreenArray(this._y)
-        case "screen":
+        }
+        case "screen": {
           return panel.bbox.yview.v_compute(this._y)
-        case "data":
+        }
+        case "data": {
           return y_scale.v_compute(this._y)
+        }
       }
     })()
   }

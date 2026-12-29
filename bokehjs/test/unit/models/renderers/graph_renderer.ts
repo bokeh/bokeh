@@ -382,7 +382,7 @@ for (const edge of [MultiLine.create(), Segment.create(), Bezier.create()]) {
       labels.orientation = "path"
       await graph_view.ready
       const rotated = render()[0]
-      expect(abs(rotated.angle!) > 0.1 && abs(rotated.angle!) <= PI/2).to.be.true
+      expect(0.1 < abs(rotated.angle!) && abs(rotated.angle!) <= PI/2).to.be.true
       layout.graph_layout = new Map([[4, [2.4, 1.8]], [5, [2.1, 1.1]], [6, [3, 1]], [7, [3, 2]]])
       await graph_view.ready
       const upright = render()[0].angle!

@@ -74,7 +74,7 @@ export class PolarCoordinateTransform extends CoordinateTransform {
     const {radial_range: r, angular_range: a} = this.source
     const {zero_angle} = this.mapping
     return (!isNumber(zero_angle) || isFinite(zero_angle)) &&
-      [r.start, r.end, a.start, a.end].every(isFinite) && r.start >= 0 && r.end > r.start &&
+      [r.start, r.end, a.start, a.end].every(isFinite) && 0 <= r.start && r.start < r.end &&
       (a instanceof FactorRange ? a.factors.length > 0 && a.mapper.levels == 1 && a.end > a.start
         : a.end > a.start && a.span <= this.period*(1 + 1e-10))
   }
@@ -121,7 +121,7 @@ export class PolarCoordinateTransform extends CoordinateTransform {
     const coefficient = compute_angle(angular_range instanceof FactorRange ? this.period/period : 1, this.mapping.angle_units, this.mapping.direction)
     return (r, theta) => {
       const a = start + ((theta - start)%period + period)%period
-      if (!isFinite(r) || !isFinite(theta) || r < radial_range.start || r > radial_range.end || (!full_circle && a > end)) {
+      if (!isFinite(r) || !isFinite(theta) || r < radial_range.start || radial_range.end < r || (!full_circle && a > end)) {
         return [NaN, NaN]
       }
       const rho = this.x_scale.compute(r)*radius

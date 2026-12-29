@@ -63,7 +63,7 @@ export class CategoricalAxisView extends AxisView {
     const coords: Coords = [[], []]
 
     let ind = 0
-    for (let i = 0; i < tops.length - 1; i++) {
+    for (let i = 0, n_i = tops.length; i < n_i - 1; i++) {
       let first: Factor, last: Factor
 
       for (let j = ind, n = factors.length; j < n; j++) {
@@ -75,7 +75,7 @@ export class CategoricalAxisView extends AxisView {
       }
 
       const pt = (range.synthetic(first!) + range.synthetic(last!))/2
-      if (pt > start && pt < end) {
+      if (start < pt && pt < end) {
         coords[dim].push(pt)
         coords[alt].push(this.loc)
       }

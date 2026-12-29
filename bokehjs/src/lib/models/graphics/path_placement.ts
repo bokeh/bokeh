@@ -135,7 +135,7 @@ export function is_path_node(value: unknown): value is PathNode {
 }
 
 function valid_positions(value: unknown): value is Arrayable<number> {
-  return isArrayable(value) && Array.from(value).every(fraction => isNumber(fraction) && Number.isFinite(fraction) && fraction >= 0 && fraction <= 1)
+  return isArrayable(value) && Array.from(value).every(fraction => isNumber(fraction) && Number.isFinite(fraction) && 0 <= fraction && fraction <= 1)
 }
 
 class PositionsSpec extends p.DataSpec<PathNode | Arrayable<number>> {

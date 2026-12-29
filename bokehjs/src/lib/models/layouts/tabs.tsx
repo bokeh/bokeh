@@ -123,11 +123,13 @@ export class TabsView extends LayoutDOMView {
   private readonly _tabs_orientation = computed(() => {
     switch (this.values.tabs_location) {
       case "left":
-      case "right":
+      case "right": {
         return "vertical"
+      }
       case "above":
-      case "below":
+      case "below": {
         return "horizontal"
+      }
     }
   })
   get tabs_orientation(): Orientation {

@@ -66,7 +66,7 @@ const MAX_TEST_TIMEOUT = 2_147_483 // Largest whole-second Node.js timer.
 
 const configured_test_timeout = argv.testTimeout
 if (configured_test_timeout != null &&
-    (!Number.isSafeInteger(configured_test_timeout) || configured_test_timeout < 0 || configured_test_timeout > MAX_TEST_TIMEOUT)) {
+    (!Number.isSafeInteger(configured_test_timeout) || configured_test_timeout < 0 || MAX_TEST_TIMEOUT < configured_test_timeout)) {
   throw new Error(`--test-timeout must be a whole number of seconds between 0 and ${MAX_TEST_TIMEOUT}`)
 }
 const test_timeout_s = configured_test_timeout ?? DEFAULT_TEST_TIMEOUT

@@ -38,7 +38,7 @@ export function get_array_item(array: Arrayable, index: number): unknown {
   if (!is_NDArray(array) || array.dimension <= 1) {
     return array[index]
   }
-  if (!Number.isInteger(index) || index < 0 || index >= array.shape[0]) {
+  if (!Number.isInteger(index) || index < 0 || array.shape[0] <= index) {
     return undefined
   }
   const stride = array.shape.slice(1).reduce((size, length) => size*length, 1)

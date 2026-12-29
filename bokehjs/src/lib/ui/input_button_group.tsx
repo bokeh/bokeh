@@ -82,8 +82,9 @@ export class InputButtonGroup extends Component<InputButtonGroupProps> {
           buttons[buttons.length - 1].focus()
           return true
         }
-        default:
+        default: {
           return false
+        }
       }
     })()
 

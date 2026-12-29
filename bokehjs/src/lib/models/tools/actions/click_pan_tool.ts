@@ -16,17 +16,21 @@ export class ClickPanToolView extends PlotActionToolView<XYPlotView> {
     const direction = (() => {
       switch (this.model.direction) {
         case "left":
-        case "west":
+        case "west": {
           return {x: -1, y: 0}
+        }
         case "right":
-        case "east":
+        case "east": {
           return {x: +1, y: 0}
+        }
         case "up":
-        case "north":
+        case "north": {
           return {x: 0, y: -1}
+        }
         case "down":
-        case "south":
+        case "south": {
           return {x: 0, y: +1}
+        }
       }
     })()
 
@@ -86,17 +90,21 @@ export class ClickPanTool extends PlotActionTool {
     } else {
       switch (this.direction) {
         case "left":
-        case "west":
+        case "west": {
           return `.${icons.tool_icon_pan_left}`
+        }
         case "right":
-        case "east":
+        case "east": {
           return `.${icons.tool_icon_pan_right}`
+        }
         case "up":
-        case "north":
+        case "north": {
           return `.${icons.tool_icon_pan_up}`
+        }
         case "down":
-        case "south":
+        case "south": {
           return `.${icons.tool_icon_pan_down}`
+        }
       }
     }
   }

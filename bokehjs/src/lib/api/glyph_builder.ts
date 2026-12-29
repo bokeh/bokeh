@@ -73,7 +73,7 @@ export abstract class GlyphBuilder {
     // and "text_line_height" -> ["text", "line_height"]. Other names are split at the first "_".
     const _split_feature_trait = function(ft: string): [string, string] {
       const parts = ft.split("_")
-      for (let i = 0; i < parts.length - 1; i++) {
+      for (let i = 0, n = parts.length; i < n - 1; i++) {
         if (includes(_visual_features, parts[i])) {
           return [parts.slice(0, i + 1).join("_"), parts.slice(i + 1).join("_")]
         }

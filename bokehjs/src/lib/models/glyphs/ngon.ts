@@ -112,7 +112,7 @@ export class NgonView extends RadialGlyphView {
     const indices = []
     for (const index of candidates) {
       const coords = this._ngon(index)[dim]
-      for (let i = 0; i < coords.length-1; i++) {
+      for (let i = 0, n = coords.length; i < n-1; i++) {
         if ((coords[i] <= val && val <= coords[i+1]) || (coords[i+1] <= val && val <= coords[i])) {
           indices.push(index)
           break

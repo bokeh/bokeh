@@ -13,8 +13,9 @@ export const platform = (() => {
     case "Linux":      return "linux"
     case "Darwin":     return "macos"
     case "Windows_NT": return "windows"
-    default:
+    default: {
       throw new Error(`unsupported platform: ${os.type()}`)
+    }
   }
 })()
 

@@ -200,7 +200,7 @@ export class ReglWrapper {
     let y0 = Infinity
     let x1 = -Infinity
     let y1 = -Infinity
-    for (let i = 0; i + 1 < points.length; i += 2) {
+    for (let i = 0, n = points.length; i + 1 < n; i += 2) {
       const x = points[i]
       const y = points[i + 1]
       if (isFinite(x + y)) {

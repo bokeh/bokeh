@@ -278,16 +278,16 @@ export class SpatialIndex {
     const {x0, y0, x1, y1} = this._normalize(rect)
     const result = empty()
     this._search(x0, y0, x1, y1, (_, node_x0, node_y0, node_x1, node_y1) => {
-      if (node_x0 >= x0 && node_x0 < result.x0) {
+      if (x0 <= node_x0 && node_x0 < result.x0) {
         result.x0 = node_x0
       }
-      if (node_x1 <= x1 && node_x1 > result.x1) {
+      if (result.x1 < node_x1 && node_x1 <= x1) {
         result.x1 = node_x1
       }
-      if (node_y0 >= y0 && node_y0 < result.y0) {
+      if (y0 <= node_y0 && node_y0 < result.y0) {
         result.y0 = node_y0
       }
-      if (node_y1 <= y1 && node_y1 > result.y1) {
+      if (result.y1 < node_y1 && node_y1 <= y1) {
         result.y1 = node_y1
       }
       return false
@@ -502,7 +502,7 @@ export class SpatialIndex {
     const {node_size, _tree_level_bounds, _bboxes, _indices, shift_factor_bbox} = this
 
     let pos = 0
-    for (let i = 0; i < _tree_level_bounds.length - 1; i++) {
+    for (let i = 0, n = _tree_level_bounds.length; i < n - 1; i++) {
       const level_end = _tree_level_bounds[i]
 
       while (pos < level_end) {

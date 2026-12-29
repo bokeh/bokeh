@@ -98,19 +98,21 @@ export class StepGL extends SingleLineGL {
       const sy_next = sy[i+1]
       const next_finite = isFinite(sx_next + sy_next)
       switch (mode) {
-        case "before":
+        case "before": {
           points_array[j++] = is_finite && next_finite ? sx_i : NaN
           points_array[j++] = sy_next
           points_array[j++] = next_finite ? sx_next : NaN
           points_array[j++] = sy_next
           break
-        case "after":
+        }
+        case "after": {
           points_array[j++] = is_finite && next_finite ? sx_next : NaN
           points_array[j++] = sy_i
           points_array[j++] = next_finite ? sx_next : NaN
           points_array[j++] = sy_next
           break
-        case "center":
+        }
+        case "center": {
           if (is_finite && next_finite) {
             const midx = (sx_i + sx_next)/2
             points_array[j++] = midx
@@ -128,8 +130,10 @@ export class StepGL extends SingleLineGL {
             points_array[j++] = sy_next
           }
           break
-        default:
+        }
+        default: {
           unreachable()
+        }
       }
       is_finite = next_finite
     }

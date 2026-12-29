@@ -157,12 +157,12 @@ function binary_precedence(op_val: string): number {
 }
 
 function is_decimal_digit(ch: number): boolean {
-  return ch >= 48 && ch <= 57 // 0...9
+  return 48 <= ch && ch <= 57 // 0...9
 }
 
 function is_identifier_start(ch: number): boolean {
-  return (ch >= 65 && ch <= 90) || // A...Z
-    (ch >= 97 && ch <= 122) || // a...z
+  return (65 <= ch && ch <= 90) || // A...Z
+    (97 <= ch && ch <= 122) || // a...z
     (ch >= 128 && !binary_ops.has(String.fromCharCode(ch))) || // any non-ASCII that is not an operator
     (additional_identifier_chars.has(String.fromCharCode(ch))) // additional characters
 }

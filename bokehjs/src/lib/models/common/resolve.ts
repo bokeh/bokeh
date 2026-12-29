@@ -72,8 +72,9 @@ export function text_anchor(text_anchor: TextAnchor, align: TextAlign, baseline:
       switch (baseline) {
         case "alphabetic":
         case "ideographic":
-        case "hanging":
+        case "hanging": {
           return "center"
+        }
         case "top":    return "start"
         case "middle": return "center"
         case "bottom": return "end"

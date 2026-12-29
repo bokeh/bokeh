@@ -176,14 +176,15 @@ export abstract class MathTextView extends BaseTextView implements GraphicsBox {
         return y_anchor*height
       } else {
         switch (y_anchor) {
-          case "top":
+          case "top": {
             if (metrics.height > height) {
               return (height - (-this.valign - metrics.descent) - metrics.height)
             } else {
               return 0
             }
+          }
           case "center": return 0.5*height
-          case "bottom":
+          case "bottom": {
             if (metrics.height > height) {
               return (
                 height + metrics.descent + this.valign
@@ -191,6 +192,7 @@ export abstract class MathTextView extends BaseTextView implements GraphicsBox {
             } else {
               return height
             }
+          }
           case "baseline": return 0.5*height
         }
       }

@@ -69,17 +69,17 @@ export class MercatorTileSource extends TileSource {
   }
 
   is_valid_tile(x: number, y: number, z: number): boolean {
-    if (z < this.min_level || z > this.max_level) {
+    if (z < this.min_level || this.max_level < z) {
       return false
     }
 
     if (!this.wrap_around) {
-      if (x < 0 || x >= 2**z) {
+      if (x < 0 || 2**z <= x) {
         return false
       }
     }
 
-    if (y < 0 || y >= 2**z) {
+    if (y < 0 || 2**z <= y) {
       return false
     }
 
@@ -325,20 +325,25 @@ export class MercatorTileSource extends TileSource {
       const mask = 1 << (i - 1)
 
       switch (value) {
-        case "0":
+        case "0": {
           continue
-        case "1":
+        }
+        case "1": {
           tileX |= mask
           break
-        case "2":
+        }
+        case "2": {
           tileY |= mask
           break
-        case "3":
+        }
+        case "3": {
           tileX |= mask
           tileY |= mask
           break
-        default:
+        }
+        default: {
           throw new TypeError(`Invalid Quadkey: ${quadKey}`)
+        }
       }
     }
 

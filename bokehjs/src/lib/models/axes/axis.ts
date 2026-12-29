@@ -709,10 +709,12 @@ export abstract class AxisView extends GuideRendererView {
     }))
     const standoff_offset = (() => {
       switch (this.model.axis_label_standoff_mode) {
-        case "tick_labels":
+        case "tick_labels": {
           return 0
-        case "axis":
+        }
+        case "axis": {
           return sum(this._tick_label_extents()) + this._tick_extent()
+        }
       }
     })()
     const standoff = this.model.axis_label_standoff - standoff_offset
@@ -764,10 +766,12 @@ export abstract class AxisView extends GuideRendererView {
     const standoff_mode = this.model.axis_label_standoff_mode
     const standoff_offset = (() => {
       switch (standoff_mode) {
-        case "tick_labels":
+        case "tick_labels": {
           return extents.tick + extents.tick_label
-        case "axis":
+        }
+        case "axis": {
           return 0
+        }
       }
     })()
     const standoff = this.model.axis_label_standoff + standoff_offset
@@ -1253,7 +1257,7 @@ export abstract class AxisView extends GuideRendererView {
 
     for (let ii = 0, n = majors.length; ii < n; ii++) {
       const major = majors[ii]
-      if (major < range_min || major > range_max) {
+      if (major < range_min || range_max < major) {
         continue
       }
       coords[i].push(major)
@@ -1262,7 +1266,7 @@ export abstract class AxisView extends GuideRendererView {
 
     for (let ii = 0, n = minors.length; ii < n; ii++) {
       const minor = minors[ii]
-      if (minor < range_min || minor > range_max) {
+      if (minor < range_min || range_max < minor) {
         continue
       }
       minor_coords[i].push(minor)
@@ -1299,11 +1303,13 @@ export abstract class AxisView extends GuideRendererView {
 
     switch (this.panel.side) {
       case "left":
-      case "below":
+      case "below": {
         return cross_range.start
+      }
       case "right":
-      case "above":
+      case "above": {
         return cross_range.end
+      }
     }
   }
 

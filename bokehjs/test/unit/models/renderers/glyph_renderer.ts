@@ -264,7 +264,7 @@ describe("GlyphRendererView", () => {
       await expect_settled()
       expect(pixel(glyphs[0], 0)).to.be.equal([255, 0, 0, 255])
       expect(pixel(glyphs[1], 1)).to.be.equal([0, 0, 255, 255])
-      expect(paints.callCount > 0 && paints.callCount < 10).to.be.true
+      expect(0 < paints.callCount && paints.callCount < 10).to.be.true
       x_range.setv({start: 9, end: 11})
       await expect_settled()
       expect([...glyphs[0].mask_data().ones()]).to.be.equal([1])

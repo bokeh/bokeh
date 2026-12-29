@@ -10,7 +10,7 @@ function value_at(values: Arrayable, index: unknown): unknown {
     throw new Error(`lookup index must be an integer, got ${index}`)
   }
   const length = is_NDArray(values) ? values.shape[0] : values.length
-  if (index < 0 || index >= length) {
+  if (index < 0 || length <= index) {
     throw new Error(`lookup index ${index} is out of bounds for ${length} values`)
   }
   if (is_NDArray(values) && values.dimension > 1) {

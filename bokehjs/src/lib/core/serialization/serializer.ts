@@ -222,8 +222,9 @@ export class Serializer {
         // case BigInt64Array: return "int64"
         case Float32Array: return "float32"
         case Float64Array: return "float64"
-        default:
+        default: {
           this.error(`can't serialize typed array of type '${obj[Symbol.toStringTag]}'`)
+        }
       }
     })()
 

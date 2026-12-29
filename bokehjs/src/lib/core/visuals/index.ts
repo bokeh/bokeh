@@ -45,8 +45,9 @@ export class Visuals {
           case mixins.Image:       return new Image(view, prefix)
           case mixins.ImageScalar: return new ImageScalar(view, prefix)
           case mixins.ImageVector: return new ImageVector(view, prefix)
-          default:
+          default: {
             throw new Error("unknown visual")
+          }
         }
       })()
 

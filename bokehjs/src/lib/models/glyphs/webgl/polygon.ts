@@ -37,7 +37,7 @@ export function* subdivide_contour(indices: number[]): Generator<number[]> {
   const max_vertices = 128
   while (indices.length > max_vertices) {
     const backbone = [indices[0]]
-    for (let start = 0; start < indices.length - 1; start += max_vertices - 1) {
+    for (let start = 0, n = indices.length; start < n - 1; start += max_vertices - 1) {
       const end = min(start + max_vertices - 1, indices.length - 1)
       const arc = indices.slice(start, end + 1)
       if (arc.length >= 3) {
@@ -62,8 +62,8 @@ function orientation(a: number, b: number, c: number, ring: number[]): number {
 
 function on_segment(a: number, b: number, p: number, ring: number[]): boolean {
   const x = ring[2*p], y = ring[2*p + 1]
-  return x >= min(ring[2*a], ring[2*b]) && x <= max(ring[2*a], ring[2*b]) &&
-    y >= min(ring[2*a + 1], ring[2*b + 1]) && y <= max(ring[2*a + 1], ring[2*b + 1])
+  return min(ring[2*a], ring[2*b]) <= x && x <= max(ring[2*a], ring[2*b]) &&
+    min(ring[2*a + 1], ring[2*b + 1]) <= y && y <= max(ring[2*a + 1], ring[2*b + 1])
 }
 
 function segments_intersect(a: number, b: number, c: number, d: number, ring: number[]): boolean {
@@ -82,7 +82,7 @@ function segments_intersect(a: number, b: number, c: number, d: number, ring: nu
 export function simple_ring_indices(ring: number[]): number[] | null {
   const max_vertices = 4096
   const indices: number[] = []
-  for (let i = 0; i < ring.length / 2; i++) {
+  for (let i = 0, n_i = ring.length; i < n_i / 2; i++) {
     const previous = indices.at(-1)
     if (previous == null || ring[2*i] != ring[2*previous] || ring[2*i + 1] != ring[2*previous + 1]) {
       indices.push(i)
@@ -94,7 +94,7 @@ export function simple_ring_indices(ring: number[]): number[] | null {
       indices.pop()
     }
   }
-  if (indices.length < 3 || indices.length > max_vertices) {
+  if (indices.length < 3 || max_vertices < indices.length) {
     return null
   }
 

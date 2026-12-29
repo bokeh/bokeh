@@ -47,7 +47,7 @@ function visible_segment({sx0, sy0, sx1, sy1}: PathSegment, {left, right, top, b
   for (const [from, to, low, high] of [[sx0, sx1, left, right], [sy0, sy1, top, bottom]]) {
     const span = to - from
     if (span == 0) {
-      if (from < low || from > high) {
+      if (from < low || high < from) {
         return null
       }
     } else {
@@ -232,7 +232,7 @@ export class ContourLabelsView extends GlyphAttachmentView {
       }
       const length = path_length(segments)
       for (const fraction of Array.from(path_positions)) {
-        if (isNumber(fraction) && fraction >= 0 && fraction <= 1) {
+        if (isNumber(fraction) && 0 <= fraction && fraction <= 1) {
           const box = new_box()
           place_label(box, point_on_path(segments, fraction*length))
           labels.push({box, background_alpha})

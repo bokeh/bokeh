@@ -65,16 +65,20 @@ export class Comparator {
     }
 
     switch (class_name) {
-      case "[object Number]":
+      case "[object Number]": {
         return this.numbers(a, b)
-      case "[object Symbol]":
+      }
+      case "[object Symbol]": {
         return a === b
+      }
       case "[object RegExp]":
-      case "[object String]":
+      case "[object String]": {
         return `${a}` == `${b}`
+      }
       case "[object Date]":
-      case "[object Boolean]":
+      case "[object Boolean]": {
         return +a === +b
+      }
     }
 
     // Assume equality for cyclic structures. The algorithm for detecting cyclic

@@ -128,7 +128,7 @@ export class AnnularWedgeView extends XYGlyphView {
       const [sx0, sx1] = this.renderer.xscale.r_compute(x, this.x[i])
       const [sy0, sy1] = this.renderer.yscale.r_compute(y, this.y[i])
       const dist = (sx0-sx1)**2 + (sy0-sy1)**2
-      if (dist <= or2 && dist >= ir2) {
+      if (ir2 <= dist && dist <= or2) {
         candidates.push(i)
       }
     }

@@ -273,27 +273,35 @@ export abstract class ContentLayoutable extends Layoutable {
 
     const width = (() => {
       switch (this.sizing.width_policy) {
-        case "fixed":
+        case "fixed": {
           return this.sizing.width ?? content_size.width
-        case "min":
+        }
+        case "min": {
           return content_size.width
-        case "fit":
+        }
+        case "fit": {
           return bounds.width
-        case "max":
+        }
+        case "max": {
           return max(content_size.width, bounds.width)
+        }
       }
     })()
 
     const height = (() => {
       switch (this.sizing.height_policy) {
-        case "fixed":
+        case "fixed": {
           return this.sizing.height ?? content_size.height
-        case "min":
+        }
+        case "min": {
           return content_size.height
-        case "fit":
+        }
+        case "fit": {
           return bounds.height
-        case "max":
+        }
+        case "max": {
           return max(content_size.height, bounds.height)
+        }
       }
     })()
 

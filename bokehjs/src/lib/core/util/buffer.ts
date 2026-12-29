@@ -86,21 +86,25 @@ function swap64(buffer: ArrayBufferLike): void {
 export function swap(buffer: ArrayBufferLike, dtype: NDDataType): void {
   switch (dtype) {
     case "uint16":
-    case "int16":
+    case "int16": {
       swap16(buffer)
       break
+    }
     case "uint32":
     case "int32":
-    case "float32":
+    case "float32": {
       swap32(buffer)
       break
-    case "float64":
+    }
+    case "float64": {
       swap64(buffer)
       break
+    }
     case "object":
     case "uint8":
     case "int8":
-    case "bool":
+    case "bool": {
       break
+    }
   }
 }

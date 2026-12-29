@@ -33,14 +33,17 @@ export class NumeralTickFormatter extends TickFormatter {
   private get _rounding_fn(): (v: number) => number {
     switch (this.rounding) {
       case "round":
-      case "nearest":
+      case "nearest": {
         return round
+      }
       case "floor":
-      case "rounddown":
+      case "rounddown": {
         return floor
+      }
       case "ceil":
-      case "roundup":
+      case "roundup": {
         return ceil
+      }
     }
   }
 
