@@ -164,7 +164,9 @@ class DocumentModuleManager:
 # Private API
 #-----------------------------------------------------------------------------
 
-# Names of the modules that belong to a Document, e.g. the app script of a session
+# Names of the modules that belong to a Document, e.g. the app script of a session.
+# The bokeh_app_ prefix does not tell: the package of a directory app has it too,
+# but all sessions share that module.
 _document_modules: set[str] = set()
 
 def _is_sys_modules_snapshot(referrer: object) -> bool:

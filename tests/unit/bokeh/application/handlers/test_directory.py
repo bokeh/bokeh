@@ -118,6 +118,28 @@ class Test_DirectoryHandler:
         assert len(doc.roots) == 2
         assert results['package'] is True
 
+    def test_directory_initpy_data_models_are_shared_by_sessions_issue_16128(self) -> None:
+        docs = [Document(), Document()]
+        def load(filename: str):
+            handler = bahd.DirectoryHandler(filename=filename)
+            handler.on_server_loaded("server_context")
+            for doc in docs:
+                handler.modify_document(doc)
+            if handler.failed:
+                raise RuntimeError(handler.error)
+
+        with_directory_contents({
+            "main.py": "from . import Shared16128",
+            "__init__.py": "from bokeh.model import DataModel\nclass Shared16128(DataModel): pass",
+        }, load)
+
+        shared = [[d["name"] for d in doc.to_json(deferred=False)["defs"] if d["name"].endswith("Shared16128")] for doc in docs]
+        assert len(shared[0]) == 1
+        assert shared[0] == shared[1]
+
+        for doc in docs:
+            doc.modules.destroy()
+
     def test_directory_mainpy_adds_roots(self) -> None:
         doc = Document()
         def load(filename: str):
