@@ -120,6 +120,38 @@ describe("document/defs module", () => {
     expect(doc.resolver.get("Late")).to.be.equal(cls)
   })
 
+  it("resolves a subclass in a base class default from a patch (#16128)", () => {
+    const doc = Document.from_json({roots: []})
+    const defs: ModelDef[] = [{
+      type: "model", name: "Base", extends: {id: "DataModel"},
+      properties: [{name: "child", kind: "Any", default: {$type: "Child", $id: "child"}}],
+    }, {
+      type: "model", name: "Child", extends: {id: "Base"},
+      overrides: [{name: "child", default: null}],
+    }]
+    doc.apply_json_patch({defs, events: [{kind: "RootAdded", model: {$type: "Base", $id: "base"}}]})
+    const Child = doc.resolver.get("Child")
+    expect_not_null(Child)
+    expect(doc.roots()[0].property("child").get_value()).to.be.instanceof(Child)
+  })
+
+  it("resolves a subclass referenced by a default's property kind (#16128)", () => {
+    const doc = Document.from_json({roots: []})
+    const defs: ModelDef[] = [{
+      type: "model", name: "Base", extends: {id: "DataModel"},
+      properties: [{name: "holder", kind: "Any", default: {$type: "Holder", $id: "holder"}}],
+    }, {
+      type: "model", name: "Child", extends: {id: "Base"},
+    }, {
+      type: "model", name: "Holder", extends: {id: "DataModel"},
+      properties: [{name: "child", kind: ["Nullable", ["Ref", {id: "Child"}]], default: null}],
+    }]
+    doc.apply_json_patch({defs, events: [{kind: "RootAdded", model: {$type: "Base", $id: "base"}}]})
+    const Holder = doc.resolver.get("Holder")
+    expect_not_null(Holder)
+    expect(doc.roots()[0].property("holder").get_value()).to.be.instanceof(Holder)
+  })
+
   describe("implements a deserializer", () => {
     it("that supports basic definitions", () => {
       const defs: ModelDef[] = [{

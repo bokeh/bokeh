@@ -970,6 +970,33 @@ class TestDocument:
         defs = doc.to_json(deferred=False)["defs"]
         assert [item["name"] for item in defs] == [SomeDataModel.__qualified_model__, Holder.__qualified_model__]
 
+    def test_default_reaches_subclass_16128(self) -> None:
+        class Base(DataModel, Local):
+            child = AnyProperty(default=lambda: Child())
+
+        class Child(Base):
+            child = Override(default=None)
+
+        doc = document.Document()
+        doc.add_root(Base(child=None))
+        defs = doc.to_json(deferred=False)["defs"]
+        assert [item["name"] for item in defs] == [Base.__qualified_model__, Child.__qualified_model__]
+
+    def test_default_reaches_subclass_through_property_kind_16128(self) -> None:
+        class Base(DataModel, Local):
+            holder = AnyProperty(default=lambda: Holder())
+
+        class Child(Base):
+            pass
+
+        class Holder(DataModel, Local):
+            child = Nullable(Instance(Child))
+
+        doc = document.Document()
+        doc.add_root(Base(holder=None))
+        defs = doc.to_json(deferred=False)["defs"]
+        assert [item["name"] for item in defs] == [cls.__qualified_model__ for cls in (Base, Child, Holder)]
+
     def test_serialization_data_models(self) -> None:
         doc = document.Document()
         obj = SomeDataModel()

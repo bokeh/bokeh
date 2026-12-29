@@ -266,7 +266,7 @@ class Serializer:
     def _encode_data_models(self) -> list[ModelDef]:
         from .has_props import _data_models_in_dependency_order, is_DataModel
 
-        definitions: list[ModelDef] = []
+        definitions: dict[type[HasProps], ModelDef] = {}
         known: dict[type[HasProps], Ref] = {}
 
         def visit(types: Iterable[type[HasProps]]) -> None:
@@ -286,10 +286,12 @@ class Serializer:
                 self._model_types.update(encoder._model_types)
                 # Defaults, including factories, can introduce additional models.
                 visit(encoder.collected_model_types)
-                definitions.append(definition)
+                definitions[cls] = definition
 
         visit(self.collected_model_types)
-        return definitions
+        # Prefer defaults first, but a default can itself reach a subclass.
+        # BokehJS must register bases before it can create their subclasses.
+        return [definitions[cls] for cls in _data_models_in_dependency_order(definitions)]
 
     def has_ref(self, obj: Any) -> bool:
         return id(obj) in self._references
