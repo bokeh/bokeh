@@ -7,6 +7,8 @@ import {Row} from "@bokehjs/models/layouts/row"
 import {PanTool} from "@bokehjs/models/tools/gestures/pan_tool"
 import {Range1d} from "@bokehjs/models/ranges/range1d"
 import {XYPlot} from "@bokehjs/models/plots/xy_plot"
+import {platform} from "@bokehjs/core/keyboard"
+import * as key_css from "@bokehjs/styles/keyboard_shortcuts.css"
 
 describe("KeyboardShortcuts", () => {
   describe("View", () => {
@@ -41,6 +43,42 @@ describe("KeyboardShortcuts", () => {
       expect(plot_view.el.offsetHeight).to.be.equal(300)
       expect(shortcuts_view.el.offsetHeight).to.be.equal(300)
       expect(shortcuts_view.el.scrollHeight).to.be.above(300)
+    })
+
+    it("should show Mod by default and the platform's keys with platform_specific=true", async () => {
+      const plot = XYPlot.create({
+        x_range: Range1d.create({start: 0, end: 10}),
+        y_range: Range1d.create({start: 0, end: 10}),
+        width: 300,
+        height: 300,
+        key_bindings: [KeyBinding.create({keys: "Mod+Shift+s", description: "Save", action: () => {}})],
+      })
+      const shortcuts = KeyboardShortcuts.create({source: plot})
+      const {view} = await display(Row.create({children: [plot, shortcuts]}), [1200, 800])
+      const shortcuts_view = view.owner.get_one(shortcuts)
+
+      const keys = () => {
+        const rows = [...shortcuts_view.shadow_el.querySelectorAll(`.${key_css.key_binding}`)]
+        const row_el = rows.find((el) => el.querySelector(`.${key_css.description}`)?.textContent == "Save")
+        expect_not_null(row_el)
+        return row_el.querySelector(`.${key_css.key_sequence}`)?.textContent
+      }
+
+      expect(keys()).to.be.equal("Mod+Shift+S")
+
+      const {mac} = platform
+      try {
+        platform.mac = false
+        shortcuts.platform_specific = true
+        await view.ready
+        expect(keys()).to.be.equal("Ctrl+Shift+S")
+
+        platform.mac = true
+        shortcuts_view.rerender()
+        expect(keys()).to.be.equal("⇧⌘S")
+      } finally {
+        platform.mac = mac
+      }
     })
   })
 })

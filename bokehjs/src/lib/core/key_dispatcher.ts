@@ -1,6 +1,6 @@
 import type {Document} from "document"
-import type {InternalKeyBinding, Key, KeyState} from "./keyboard"
-import {parse, unparse} from "./keyboard"
+import type {InternalKeyBinding, KeyCombination, KeyState} from "./keyboard"
+import {key_state, matches, platform, unparse} from "./keyboard"
 import type {CommandRegistry, GivenArgs} from "./commands"
 import {execute, execute_sync} from "./util/callbacks"
 import {sort_by} from "./util/array"
@@ -35,6 +35,12 @@ export interface KeyScope {
   readonly commands: CommandRegistry | null
   readonly feedback?: KeyFeedback | null
   key_bindings(): InternalKeyBinding[]
+
+  /**
+   * Receives key strokes (`keydown` and `keyup`) originating from within the
+   * scope's element that weren't consumed by key bindings, e.g. for tools.
+   */
+  on_key?(event: KeyboardEvent): void
 }
 
 type Candidate = {
@@ -45,16 +51,6 @@ type Candidate = {
 type State =
   {type: "none"} |
   {type: "seq", index: number, candidates: Candidate[], scopes: KeyScope[], keys: string}
-
-function matches(value: KeyState, expected: KeyState): boolean {
-  return (
-    value.key == expected.key &&
-    value.modifiers.ctrl == expected.modifiers.ctrl &&
-    value.modifiers.shift == expected.modifiers.shift &&
-    value.modifiers.alt == expected.modifiers.alt &&
-    value.modifiers.meta == expected.modifiers.meta
-  )
-}
 
 function is_modifier(key: string): boolean {
   switch (key) {
@@ -73,8 +69,8 @@ function is_modifier(key: string): boolean {
 const non_text_inputs = new Set(["button", "checkbox", "color", "file", "image", "radio", "range", "reset", "submit"])
 
 /**
- * Whether key strokes in the given element are used for editing text, in
- * which case only key combinations with a (non-Shift) modifier are dispatched.
+ * Whether key strokes in the given element are used for editing text (see
+ * `is_dispatched_in_editable()`).
  */
 export function is_editable(target: EventTarget | null): boolean {
   if (target instanceof HTMLInputElement) {
@@ -88,16 +84,30 @@ export function is_editable(target: EventTarget | null): boolean {
   }
 }
 
-export function key_state(event: KeyboardEvent): KeyState {
-  return {
-    key: event.key as Key,
-    modifiers: {
-      ctrl: event.ctrlKey,
-      shift: event.shiftKey,
-      alt: event.altKey,
-      meta: event.metaKey,
-    },
+/**
+ * Text editing shortcuts, which are never dispatched in editable elements.
+ */
+const editing_shortcuts: KeyCombination[] = ["Mod+a", "Mod+c", "Mod+v", "Mod+x", "Mod+z", "Mod+Shift+z", "Mod+y"]
+
+/**
+ * Whether a key stroke in an editable element is dispatched to key bindings.
+ * It isn't if it can be used for editing text, i.e. if it:
+ *
+ * - has no (non-Shift) modifier, e.g. `g` or `Shift+G`
+ * - is a text editing shortcut, e.g. `Mod+c` or `Mod+z`
+ * - on macOS, has only Option (Alt), which types characters (e.g. Option+C
+ *   types "ç"), or Control without Command, which moves the cursor in text
+ *   fields (e.g. Control+A and Control+E)
+ */
+export function is_dispatched_in_editable(event: KeyboardEvent, mac: boolean = platform.mac): boolean {
+  const {ctrl, alt, meta} = key_state(event).modifiers
+  if (!(ctrl || alt || meta)) {
+    return false
   }
+  if (mac && !meta) {
+    return false
+  }
+  return !editing_shortcuts.some((shortcut) => matches(event, shortcut, mac))
 }
 
 /**
@@ -110,12 +120,16 @@ export function key_state(event: KeyboardEvent): KeyState {
  * Only one binding is executed per key stroke.
  *
  * Key sequences start with a key combination with a (non-Shift) modifier,
- * e.g. `Ctrl+A p`. A key stroke that doesn't continue a pending sequence
+ * e.g. `Mod+a p`. A key stroke that doesn't continue a pending sequence
  * abandons it and is then dispatched as if no sequence was pending.
  *
- * Key strokes that match a binding (or start or continue a key sequence) are
- * consumed, i.e. aren't seen by any other event handlers, including the
- * corresponding `keyup` events. Other key strokes are left untouched.
+ * Key strokes are dispatched in the bubble phase on the window, so that
+ * components that handle keys themselves (e.g. a combobox handling arrow
+ * keys or Escape) take precedence. Key strokes whose default action was
+ * prevented are ignored. Key strokes that match a binding (or start or
+ * continue a key sequence) are consumed, i.e. their default action is
+ * prevented, including the corresponding `keyup` events. Other key strokes
+ * are passed to the innermost scope that handles them (see `KeyScope.on_key`).
  */
 export class KeyDispatcher {
   protected readonly _scopes: KeyScope[] = []
@@ -157,14 +171,14 @@ export class KeyDispatcher {
   }
 
   protected _connect(): void {
-    this.target.addEventListener("keydown", this._on_keydown, {capture: true})
-    this.target.addEventListener("keyup", this._on_keyup, {capture: true})
+    this.target.addEventListener("keydown", this._on_keydown)
+    this.target.addEventListener("keyup", this._on_keyup)
     this.target.addEventListener("blur", this._on_blur)
   }
 
   protected _disconnect(): void {
-    this.target.removeEventListener("keydown", this._on_keydown, {capture: true})
-    this.target.removeEventListener("keyup", this._on_keyup, {capture: true})
+    this.target.removeEventListener("keydown", this._on_keydown)
+    this.target.removeEventListener("keyup", this._on_keyup)
     this.target.removeEventListener("blur", this._on_blur)
     this._consumed.clear()
     this._state = {type: "none"}
@@ -242,6 +256,21 @@ export class KeyDispatcher {
     if (this._consumed.delete(code)) {
       event.preventDefault()
       event.stopPropagation()
+    } else if (!event.defaultPrevented) {
+      this._forward(event)
+    }
+  }
+
+  /**
+   * Passes a key stroke that wasn't consumed to the innermost scope that
+   * handles key strokes.
+   */
+  protected _forward(event: KeyboardEvent): void {
+    for (const scope of this.active_scopes(event)) {
+      if (scope.on_key != null) {
+        scope.on_key(event)
+        break
+      }
     }
   }
 
@@ -251,11 +280,13 @@ export class KeyDispatcher {
   }
 
   protected _on_keydown(event: KeyboardEvent): void {
-    if (event.defaultPrevented || event.isComposing || is_modifier(event.key)) {
+    if (event.defaultPrevented || event.isComposing) {
       return
     }
-    if (this.dispatch(event)) {
+    if (!is_modifier(event.key) && this.dispatch(event)) {
       this._consume(event)
+    } else {
+      this._forward(event)
     }
   }
 
@@ -275,8 +306,7 @@ export class KeyDispatcher {
   }
 
   protected _dispatch_none(ev: KeyState, event: KeyboardEvent): boolean {
-    const {ctrl, alt, meta} = ev.modifiers
-    if (is_editable(event.composedPath()[0] ?? null) && !(ctrl || alt || meta)) {
+    if (is_editable(event.composedPath()[0] ?? null) && !is_dispatched_in_editable(event)) {
       return false
     }
 
@@ -321,7 +351,7 @@ export class KeyDispatcher {
   protected _match(ev: KeyState, event: KeyboardEvent, index: number, candidates: Candidate[], scopes: KeyScope[], keys: string): boolean {
     const matched = candidates.filter(({binding}) => {
       const {keys} = binding
-      return index < keys.length && matches(ev, parse(keys[index]))
+      return index < keys.length && matches(event, keys[index])
     })
 
     if (matched.length == 0) {

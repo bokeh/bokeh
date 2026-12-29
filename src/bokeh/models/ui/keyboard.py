@@ -25,19 +25,17 @@ from typing import Any
 
 # Bokeh imports
 from ...core.enums import enumeration
-from ...core.property._sphinx import register_type_link, type_link
+from ...core.property._sphinx import property_link, register_type_link, type_link
 from ...core.property.any import AnyRef
 from ...core.property.bases import SingleParameterizedProperty
 from ...core.property.container import Dict, Seq
 from ...core.property.either import Either
-from ...core.property.enum import Enum
 from ...core.property.exceptions import ValidationError
 from ...core.property.instance import Instance
 from ...core.property.nullable import Nullable
 from ...core.property.primitive import Bool, Int, String
 from ...core.property.required import Required
 from ...model import Model
-from ...util.helpers import flatten
 from ..callbacks import Callback, CustomJS
 from .ui_element import UIElement
 
@@ -82,50 +80,57 @@ FunctionKey = enumeration("F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", 
 
 Key = enumeration(*PrintableKey, *WhitespaceKey, *UIKey, *NavigationKey, *EditingKey, *FunctionKey)
 
-ModifierKey = enumeration("Ctrl", "Shift", "Alt", "Meta")
+ModifierKey = enumeration("Mod", "Ctrl", "Shift", "Alt", "Meta")
 
-KeyCombination = enumeration(
-    # all subsets of modifiers, in canonical order (Ctrl, Shift, Alt, Meta)
-    *flatten(map(lambda key: [
-        key,
+def _parse(key_combination: str) -> tuple[str, list[str]] | None:
+    """ Splits a key combination into its key and modifiers, or returns
+    ``None`` if it isn't valid. Mirrors ``parse()`` in BokehJS.
+    """
+    *modifiers, key = key_combination.split("+")
+    # the last part is the key itself, e.g. "+" in "Ctrl++"
+    if key == "" and modifiers and modifiers[-1] == "":
+        modifiers.pop()
+        key = "+"
+    if key not in Key:
+        return None
+    if any(modifier not in ModifierKey for modifier in modifiers) or len(set(modifiers)) != len(modifiers):
+        return None
+    return key, modifiers
 
-        f"Ctrl+{key}",
-        f"Shift+{key}",
-        f"Alt+{key}",
-        f"Meta+{key}",
+class KeyCombination(String):
+    """ A key combination, i.e. a key with optional modifiers joined with
+    ``+``, e.g. ``"s"``, ``"Mod+s"``, ``"Ctrl+Shift+ArrowLeft"`` or ``"Ctrl++"``.
 
-        f"Ctrl+Shift+{key}",
-        f"Ctrl+Alt+{key}",
-        f"Ctrl+Meta+{key}",
-        f"Shift+Alt+{key}",
-        f"Shift+Meta+{key}",
-        f"Alt+Meta+{key}",
+    ``Mod`` is the platform's primary modifier, i.e. Meta (Command) on macOS
+    and Ctrl elsewhere. Upper-like keys (e.g. ``"S"`` or ``"?"``) imply Shift.
+    """
 
-        f"Ctrl+Shift+Alt+{key}",
-        f"Ctrl+Shift+Meta+{key}",
-        f"Ctrl+Alt+Meta+{key}",
-        f"Shift+Alt+Meta+{key}",
+    def validate(self, value: Any, detail: bool = True) -> None:
+        super().validate(value, detail)
 
-        f"Ctrl+Shift+Alt+Meta+{key}",
-    ], Key)),
-)
+        if _parse(value) is None:
+            msg = "" if not detail else f"expected a key combination, e.g. 'Mod+Shift+s', got {value!r}"
+            raise ValidationError(msg)
+
+@register_type_link(KeyCombination)
+def _sphinx_type_key_combination(obj: KeyCombination) -> str:
+    return property_link(String())
 
 def _has_modifier(key_combination: str) -> bool:
-    # the last part is the key itself, e.g. "+" in "Ctrl++"
-    *modifiers, _ = key_combination.split("+")
-    return any(modifier in {"Ctrl", "Alt", "Meta"} for modifier in modifiers)
+    parsed = _parse(key_combination)
+    return parsed is not None and any(modifier != "Shift" for modifier in parsed[1])
 
 class KeySequence(SingleParameterizedProperty[list[str]]):
     """ A sequence of key combinations.
 
     A sequence of more than one key combination must start with a key
-    combination with a (non-Shift) modifier, e.g. ``["Ctrl+a", "p"]``.
+    combination with a (non-Shift) modifier, e.g. ``["Mod+a", "p"]``.
     Sequences starting with plain keys would take over typing (e.g.
     ``["g", "g"]``) and are reserved for modal key bindings.
     """
 
     def __init__(self, *, help: str | None = None) -> None:
-        super().__init__(Seq(Enum(KeyCombination)), help=help)
+        super().__init__(Seq(KeyCombination), help=help)
 
     def validate(self, value: Any, detail: bool = True) -> None:
         super().validate(value, detail)
@@ -152,11 +157,21 @@ class KeyBinding(Model):
     If not provided, the description of the referenced command is used.
     """)
 
-    keys = Required(Either(Enum(KeyCombination), KeySequence), help="""
+    keys = Required(Either(KeyCombination, KeySequence), help="""
     A single key combination or a sequence of key combinations.
 
+    A key combination is a key with optional modifiers joined with ``+``, e.g.
+    ``"s"``, ``"Mod+s"``, ``"Ctrl+Shift+ArrowLeft"`` or ``"Ctrl++"``. ``Mod``
+    is the platform's primary modifier, i.e. Meta (Command) on macOS and Ctrl
+    elsewhere, so prefer it over Ctrl or Meta. Upper-like keys (e.g. ``"S"``
+    or ``"?"``) imply Shift.
+
     A sequence must start with a key combination with a (non-Shift) modifier,
-    e.g. ``["Ctrl+a", "p"]``.
+    e.g. ``["Mod+a", "p"]``.
+
+    Some key combinations, e.g. ``"Mod+w"`` (closing a tab), are reserved by
+    browsers and won't work. In text inputs, key combinations used for editing
+    text (e.g. ``"Mod+c"``) aren't dispatched to key bindings.
     """)
 
     command = Nullable(String, default=None, help="""
@@ -207,6 +222,11 @@ class KeyboardShortcuts(UIElement):
 
     .. note::
         This is not supported yet.
+    """)
+
+    platform_specific = Bool(default=False, help="""
+    Whether to show keys with the platform's names, i.e. Ctrl or Command in
+    place of ``Mod``, and on macOS with its symbols, e.g. ``⌥⇧⌘S``.
     """)
 
 #-----------------------------------------------------------------------------

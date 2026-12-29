@@ -1066,6 +1066,7 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
         notify: (message) => ui_event_bus.notifications.emit(message),
       },
       key_bindings: () => this.computed_key_bindings,
+      on_key: (event) => ui_event_bus.on_key(event),
     })
   }
 

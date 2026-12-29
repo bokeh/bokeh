@@ -174,9 +174,6 @@ export class UIEventBus {
     this.on_context_menu = this.on_context_menu.bind(this)
     this.on_mouse_wheel = this.on_mouse_wheel.bind(this)
 
-    this.on_key_down = this.on_key_down.bind(this)
-    this.on_key_up = this.on_key_up.bind(this)
-
     this.on_focus = this.on_focus.bind(this)
     this.on_blur = this.on_blur.bind(this)
 
@@ -188,9 +185,6 @@ export class UIEventBus {
 
     this.hit_area.addEventListener("focus", this.on_focus)
     this.hit_area.addEventListener("blur", this.on_blur)
-
-    this.hit_area.addEventListener("keydown", this.on_key_down)
-    this.hit_area.addEventListener("keyup", this.on_key_up)
   }
 
   remove(): void {
@@ -201,9 +195,6 @@ export class UIEventBus {
 
     this.hit_area.removeEventListener("focus", this.on_focus)
     this.hit_area.removeEventListener("blur", this.on_blur)
-
-    this.hit_area.removeEventListener("keydown", this.on_key_down)
-    this.hit_area.removeEventListener("keyup", this.on_key_up)
   }
 
   protected readonly _tools: ViewStorage<ToolLike<Tool>> = new Map()
@@ -838,9 +829,26 @@ export class UIEventBus {
   }
 
   /**
-   * Key bindings and the command line are handled by `KeyDispatcher`. Tools only
-   * receive key strokes that weren't consumed by key bindings.
+   * Key bindings are handled by `KeyDispatcher`, which passes key strokes that
+   * weren't consumed by key bindings here (see `on_key()`), so tools only
+   * receive those.
    */
+  on_key(event: KeyboardEvent): void {
+    if (!event.composedPath().includes(this.hit_area)) {
+      return
+    }
+    switch (event.type) {
+      case "keydown": {
+        this.on_key_down(event)
+        break
+      }
+      case "keyup": {
+        this.on_key_up(event)
+        break
+      }
+    }
+  }
+
   on_key_down(event: KeyboardEvent): void {
     this.trigger(this.keydown, this._key_event(event))
   }

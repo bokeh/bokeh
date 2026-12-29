@@ -36,6 +36,7 @@ class KeyBinding(Model):
 class _KeyboardShortcutsInit(_UIElementInit, total=False):
     source: UIElement
     editable: bool
+    platform_specific: bool
 
 class KeyboardShortcuts(UIElement):
     def __init__(self, **kwargs: Unpack[_KeyboardShortcutsInit]) -> None: ...
@@ -43,3 +44,5 @@ class KeyboardShortcuts(UIElement):
     source: UIElement = ...
 
     editable: bool = ...
+
+    platform_specific: bool = ...

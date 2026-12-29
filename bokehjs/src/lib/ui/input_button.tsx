@@ -1,5 +1,6 @@
 import {cls} from "core/vdom"
-import {is_mac} from "core/util/platform"
+import {format, format_aria, matches, platform} from "core/keyboard"
+import type {KeyCombination} from "core/keyboard"
 import * as input_button_css from "styles/input_button.css"
 
 import {Component} from "preact"
@@ -46,46 +47,38 @@ export class InputButton extends Component<InputButtonProps> {
   static readonly stylesheet = input_button_css.default
 
   /**
-   * Whether running on macOS (or iOS and iPadOS). Can be changed, e.g. in tests.
+   * The key combination of a shortcut on the current platform. Shortcuts use
+   * left Alt elsewhere, e.g. Alt+C or Shift+Alt+S, and Option+Command on
+   * macOS, e.g. ⌥⌘C or ⌥⇧⌘S, because Option alone types characters there.
    */
-  static mac: boolean = is_mac
+  static key_combination(shortcut: Shortcut): KeyCombination {
+    const {key, mac_key=key, shift=false} = shortcut
+    const {mac} = platform
+    const letter = (mac ? mac_key : key).toLowerCase()
+    return `${shift ? "Shift+" : ""}Alt+${mac ? "Meta+" : ""}${letter}` as KeyCombination
+  }
 
   /**
-   * Whether the event is the given shortcut. Shortcuts use left Alt elsewhere,
-   * e.g. Alt+C or Shift+Alt+S, and Option+Command on macOS, e.g. ⌥⌘C or ⌥⇧⌘S.
-   * Keys used to type characters are left alone: right Alt (AltGr), e.g.
-   * AltGr+C types "ć" in Polish, which is reported as `AltGraph`, on Windows
-   * also with Ctrl and Alt, and Option alone on macOS, e.g. ⌥C types "ć" in
-   * Polish Pro. Physical keys (`code`) are matched, so that shortcuts work with
-   * any keyboard layout.
+   * Whether the event is the given shortcut (see `key_combination()`). Keys
+   * used to type characters are left alone: right Alt (AltGr), e.g. AltGr+C
+   * types "ć" in Polish, and Option alone on macOS, e.g. ⌥C types "ć" in
+   * Polish Pro. Physical keys are matched for other than Latin letters, so
+   * that shortcuts work with any keyboard layout (see `core/keyboard`).
    */
   static matches(event: KeyboardEvent, shortcut: Shortcut): boolean {
-    const {key, mac_key=key, shift=false} = shortcut
-    const modifiers = (() => {
-      if (InputButton.mac) {
-        return event.altKey && event.metaKey && !event.ctrlKey
-      } else {
-        return event.altKey && !event.ctrlKey && !event.metaKey && !event.getModifierState("AltGraph")
-      }
-    })()
-    return modifiers && event.shiftKey == shift && event.code == `Key${InputButton.mac ? mac_key : key}`
+    return matches(event, InputButton.key_combination(shortcut))
   }
 
   /**
    * Formats a shortcut for the platform, for people, e.g. "Shift+Alt+S" or
    * "⌥⇧⌘S" (in Apple's order), and for `aria-keyshortcuts`, e.g. "Shift+Alt+S"
-   * or "Shift+Alt+Meta+S". Modifiers are in the order Ctrl, Shift, Alt, Meta.
+   * or "Shift+Alt+Meta+S".
    */
   static format(shortcut: Shortcut): {text: string, aria: string} {
-    const {key, mac_key=key, shift=false} = shortcut
-    if (InputButton.mac) {
-      return {
-        text: `⌥${shift ? "⇧" : ""}⌘${mac_key}`,
-        aria: `${shift ? "Shift+" : ""}Alt+Meta+${mac_key}`,
-      }
-    } else {
-      const text = `${shift ? "Shift+" : ""}Alt+${key}`
-      return {text, aria: text}
+    const key_combination = InputButton.key_combination(shortcut)
+    return {
+      text: format(key_combination, {platform_specific: true}),
+      aria: format_aria(key_combination),
     }
   }
 

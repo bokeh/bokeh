@@ -3,6 +3,7 @@ import {expect} from "#framework/assertions"
 import {KeyDispatcher, is_editable} from "@bokehjs/core/key_dispatcher"
 import type {KeyScope, KeyFeedback} from "@bokehjs/core/key_dispatcher"
 import type {InternalKeyBinding} from "@bokehjs/core/keyboard"
+import {platform} from "@bokehjs/core/keyboard"
 import {CommandRegistry} from "@bokehjs/core/commands"
 import {Int} from "@bokehjs/core/kinds"
 import {Document} from "@bokehjs/document"
@@ -173,21 +174,43 @@ describe("core/key_dispatcher module", () => {
       expect(calls).to.be.equal(["doc0", "doc0", "doc1"])
     })
 
-    it("should consume matched key strokes and leave others untouched", () => {
+    it("should consume matched key strokes and pass others to the innermost scope", () => {
       const {calls, action} = recorder()
-      const el = element()
-      scope({el, bindings: [{keys: ["x"], action: action("x")}]})
+      const outer = element()
+      const inner = div()
+      outer.append(inner)
 
       const seen: string[] = []
-      el.addEventListener("keydown", (event) => seen.push(`down ${event.key}`))
-      el.addEventListener("keyup", (event) => seen.push(`up ${event.key}`))
+      const outer_scope = scope({el: outer, bindings: []})
+      outer_scope.on_key = (event) => seen.push(`outer ${event.type} ${event.key}`)
+      const inner_scope = scope({el: inner, bindings: [{keys: ["x"], action: action("x")}]})
+      inner_scope.on_key = (event) => seen.push(`${event.type} ${event.key}`)
 
-      const x = press(el, "x")
-      const y = press(el, "y")
+      const x = press(inner, "x")
+      const y = press(inner, "y")
+      const shift = press(inner, "Shift", {shiftKey: true})
       expect(calls).to.be.equal(["x"])
       expect(x.keydown.defaultPrevented).to.be.true
+      expect(x.keyup.defaultPrevented).to.be.true
       expect(y.keydown.defaultPrevented).to.be.false
-      expect(seen).to.be.equal(["down y", "up y"])
+      expect(shift.keydown.defaultPrevented).to.be.false
+      expect(seen).to.be.equal(["keydown y", "keyup y", "keydown Shift", "keyup Shift"])
+    })
+
+    it("should ignore key strokes handled by components", () => {
+      const {calls, action} = recorder()
+      const el = element()
+      const component = div()
+      el.append(component)
+      component.addEventListener("keydown", (event) => event.preventDefault())
+
+      const seen: string[] = []
+      const el_scope = scope({el, bindings: [{keys: ["x"], action: action("x")}]})
+      el_scope.on_key = (event) => seen.push(`${event.type} ${event.key}`)
+
+      press(component, "x")
+      expect(calls).to.be.equal([])
+      expect(seen).to.be.equal(["keyup x"])
     })
 
     it("should skip disabled bindings and bindings of unavailable commands", () => {
@@ -274,7 +297,7 @@ describe("core/key_dispatcher module", () => {
       expect(feedback.messages).to.be.equal(["unknown key sequence: Ctrl+g Escape"])
     })
 
-    it("should not dispatch key strokes without modifiers in editable elements", () => {
+    it("should not dispatch key strokes used for editing text in editable elements", () => {
       const {calls, action} = recorder()
       const el = element()
       const text = input({type: "text"})
@@ -282,18 +305,59 @@ describe("core/key_dispatcher module", () => {
       scope({
         el,
         bindings: [
-          {keys: ["x"], action: action("x")},
-          {keys: ["X"], action: action("X")},
+          {keys: ["k"], action: action("k")},
+          {keys: ["K"], action: action("K")},
+          {keys: ["Ctrl+k"], action: action("Ctrl+k")},
+          {keys: ["Alt+k"], action: action("Alt+k")},
           {keys: ["Ctrl+x"], action: action("Ctrl+x")},
-          {keys: ["Alt+x"], action: action("Alt+x")},
+          {keys: ["Ctrl+Shift+z"], action: action("Ctrl+Shift+z")},
         ],
       })
 
-      press(text, "x")
-      press(text, "X", {shiftKey: true})
-      press(text, "x", {ctrlKey: true})
-      press(text, "x", {altKey: true})
-      expect(calls).to.be.equal(["Ctrl+x", "Alt+x"])
+      const mac = platform.mac
+      platform.mac = false
+      try {
+        press(text, "k", {code: "KeyK"})
+        press(text, "K", {code: "KeyK", shiftKey: true})
+        press(text, "k", {code: "KeyK", ctrlKey: true})
+        press(text, "k", {code: "KeyK", altKey: true})
+        press(text, "x", {code: "KeyX", ctrlKey: true})
+        press(text, "Z", {code: "KeyZ", ctrlKey: true, shiftKey: true})
+        press(el, "x", {code: "KeyX", ctrlKey: true})
+      } finally {
+        platform.mac = mac
+      }
+      expect(calls).to.be.equal(["Ctrl+k", "Alt+k", "Ctrl+x"])
+    })
+
+    it("should not dispatch Option or Control without Command in editable elements on macOS", () => {
+      const {calls, action} = recorder()
+      const el = element()
+      const text = input({type: "text"})
+      el.append(text)
+      scope({
+        el,
+        bindings: [
+          {keys: ["Ctrl+k"], action: action("Ctrl+k")},
+          {keys: ["Alt+k"], action: action("Alt+k")},
+          {keys: ["Mod+k"], action: action("Mod+k")},
+          {keys: ["Mod+c"], action: action("Mod+c")},
+        ],
+      })
+
+      const mac = platform.mac
+      platform.mac = true
+      try {
+        press(text, "k", {code: "KeyK", ctrlKey: true})
+        press(text, "˚", {code: "KeyK", altKey: true})
+        press(text, "k", {code: "KeyK", metaKey: true})
+        press(text, "c", {code: "KeyC", metaKey: true})
+        press(el, "k", {code: "KeyK", ctrlKey: true})
+        press(el, "˚", {code: "KeyK", altKey: true})
+      } finally {
+        platform.mac = mac
+      }
+      expect(calls).to.be.equal(["Mod+k", "Ctrl+k", "Alt+k"])
     })
 
     it("should stop listening when all scopes are unregistered", () => {

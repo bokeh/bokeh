@@ -160,7 +160,7 @@ export abstract class ToolView extends View {
     const {toggle_key} = this.model
     if (toggle_key != null) {
       const key_seq = isArray(toggle_key) ? toggle_key : [toggle_key]
-      bindings.push({keys: ["Ctrl+a", ...key_seq], command: this._activate_command, origin: this.model})
+      bindings.push({keys: ["Mod+a", ...key_seq], command: this._activate_command, origin: this.model})
     }
     return bindings
   }

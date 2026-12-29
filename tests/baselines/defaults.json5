@@ -8275,6 +8275,7 @@
       name: "unset",
     },
     editable: false,
+    platform_specific: false,
   },
   DividerItem: {
     __extends__: "Model",

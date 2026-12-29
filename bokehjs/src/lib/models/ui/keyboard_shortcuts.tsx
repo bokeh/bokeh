@@ -4,7 +4,7 @@ import type * as p from "core/properties"
 import type {InternalKeyBinding} from "core/keyboard"
 import type {Command, GivenArgs} from "core/commands"
 import {entries} from "core/util/object"
-import {parse, is_upper_like} from "core/keyboard"
+import {format_keys, platform} from "core/keyboard"
 import {ValuePrinter} from "./printers"
 
 import * as key_css from "styles/keyboard_shortcuts.css"
@@ -19,6 +19,7 @@ type KeyboardShortcutsProps = {
   bindings: InternalKeyBinding[]
   commands: Command[]
   editable: boolean
+  platform_specific: boolean
 }
 
 function format_command(command: string, args: GivenArgs | null | undefined): string {
@@ -31,7 +32,7 @@ class KeyboardShortcutsPanel extends Component<KeyboardShortcutsProps> {
   }
 
   override render(): VNode<HTMLElement> {
-    const {bindings, commands} = this.props
+    const {bindings, commands, platform_specific} = this.props
 
     const describe = (binding: InternalKeyBinding): string => {
       const {description, command} = binding
@@ -49,23 +50,16 @@ class KeyboardShortcutsPanel extends Component<KeyboardShortcutsProps> {
       const {keys, command, args, origin} = binding
       const description = describe(binding)
       const seq = keys.map((key_combination) => {
-        const {key, modifiers} = parse(key_combination)
-
-        const has_ctrl = modifiers.ctrl
-        const has_shift = modifiers.shift && !is_upper_like(key)
-        const has_alt = modifiers.alt
-        const has_meta = modifiers.meta
-
+        const names = format_keys(key_combination, {platform_specific})
+        const modifiers = names.slice(0, -1)
+        const key = names[names.length - 1]
+        // macOS symbols are shown without separators, e.g. ⌥⇧⌘S
+        const separator = platform_specific && platform.mac ? null : <span>+</span>
         const Key = (key: string) => <span class={key_css.key}>{key}</span>
-        const Mod = (key: string) => <>{Key(key)}<span>+</span></>
-
         return (
           <div class={key_css.key_combination}>
-            {has_ctrl  ? Mod("Ctrl")  : null}
-            {has_shift ? Mod("Shift") : null}
-            {has_alt   ? Mod("Alt")   : null}
-            {has_meta  ? Mod("Meta")  : null}
-            {Key(key == " " ? "Space" : key)}
+            {modifiers.map((modifier) => <>{Key(modifier)}{separator}</>)}
+            {Key(key)}
           </div>
         )
       })
@@ -101,10 +95,24 @@ export class KeyboardShortcutsView extends UIElementView {
     return [...super.stylesheets(), key_css.default, icons_css.default, pretty_css.default]
   }
 
+  override connect_signals(): void {
+    super.connect_signals()
+    const {editable, platform_specific} = this.model.properties
+    this.on_change([editable, platform_specific], () => this.rerender())
+  }
+
+  override remove(): void {
+    render(null, this.shadow_el)
+    super.remove()
+  }
+
   override render(): void {
+    // `super.render()` empties `shadow_el`, so the previous tree must be
+    // unmounted first, otherwise preact would only diff it against the new one
+    render(null, this.shadow_el)
     super.render()
 
-    const {source} = this.model
+    const {source, editable, platform_specific} = this.model
     const {document} = source
     const source_view = this.owner.find_one(source)
 
@@ -115,7 +123,14 @@ export class KeyboardShortcutsView extends UIElementView {
 
     const commands = source_view?.computed_commands ?? []
 
-    const panel = <KeyboardShortcutsPanel bindings={bindings} commands={commands} editable={this.model.editable}></KeyboardShortcutsPanel>
+    const panel = (
+      <KeyboardShortcutsPanel
+        bindings={bindings}
+        commands={commands}
+        editable={editable}
+        platform_specific={platform_specific}
+      />
+    )
     render(panel, this.shadow_el)
   }
 }
@@ -125,6 +140,7 @@ export namespace KeyboardShortcuts {
   export type Props = UIElement.Props & {
     source: p.Property<UIElement>
     editable: p.Property<boolean>
+    platform_specific: p.Property<boolean>
   }
 }
 
@@ -144,6 +160,7 @@ export class KeyboardShortcuts extends UIElement {
     this.define<KeyboardShortcuts.Props>(({Bool, Ref}) => ({
       source: [ Ref(UIElement) ],
       editable: [ Bool, false ],
+      platform_specific: [ Bool, false ],
     }))
   }
 }

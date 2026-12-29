@@ -6,7 +6,7 @@ The plot's bindings show the different kinds of bindings:
 * an ad-hoc action (``Ctrl+B``)
 * named commands with arguments (vim-style ``h``, ``j``, ``k`` and ``l`` keys
   for panning)
-* a key sequence (``Ctrl+K r`` to reset the plot)
+* a key sequence (``Mod+K r`` to reset the plot)
 * an action with arguments (``t`` to toggle the visibility of circles)
 * a binding active only under a condition (``Delete`` removes selected circles,
   if there are any)
@@ -51,7 +51,7 @@ p.key_bindings = [
     KeyBinding(description="Pan down",  keys="j", command="pan", args=dict(direction="down")),
     KeyBinding(description="Pan up",    keys="k", command="pan", args=dict(direction="up")),
     KeyBinding(description="Pan right", keys="l", command="pan", args=dict(direction="right")),
-    KeyBinding(keys=["Ctrl+k", "r"], command="reset"),
+    KeyBinding(keys=["Mod+k", "r"], command="reset"),
     KeyBinding(
         description="Toggle visibility of circles",
         keys="t",
@@ -92,7 +92,7 @@ doc.config.key_bindings = [
     ),
     KeyBinding(
         description="Show the number of document's roots",
-        keys=["Ctrl+k", "d"],
+        keys=["Mod+k", "d"],
         action=CustomJS(code="export default (_args, doc) => alert(`document has ${doc.roots().length} root(s)`)"),
     ),
 ]
