@@ -27,8 +27,8 @@ describe("core/util/date_format module", () => {
     expect(parse_date(date, "Y-m-d")).to.not.be.identical(date)
   })
 
-  it("should support parse_date() with timestamps", () => {
-    expect(parse_date(date.getTime(), "Y-m-d")).to.be.equal(date)
+  it("should support parse_date() with timestamps as wall-clock time in UTC", () => {
+    expect(parse_date(Date.UTC(2024, 1, 29, 13, 5, 9), "Y-m-d")).to.be.equal(date)
     expect(parse_date(NaN, "Y-m-d")).to.be.null
   })
 

@@ -9,6 +9,7 @@
  * https://github.com/flatpickr/flatpickr/blob/master/LICENSE.md
  */
 
+import {from_timestamp} from "./calendar"
 import {isNumber} from "./types"
 
 const {round} = Math
@@ -213,10 +214,12 @@ function parse_string(value: string, format: string): Date | null {
 /**
  * Parses a date like value (a string in the given format, a timestamp or a
  * `Date`) like flatpickr does, or returns `null` if it isn't a valid date.
+ * Unlike in flatpickr, timestamps represent wall-clock time in UTC (see
+ * `from_timestamp()`), like strings without a time zone.
  */
 export function parse_date(value: Date | string | number, format: string): Date | null {
   if (isNumber(value)) {
-    return Number.isFinite(value) ? new Date(value) : null
+    return Number.isFinite(value) ? from_timestamp(value) : null
   }
   const date = value instanceof Date ? new Date(value.getTime()) : parse_string(value, format)
   return date != null && !Number.isNaN(date.getTime()) ? date : null

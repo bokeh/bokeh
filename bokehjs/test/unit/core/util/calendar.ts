@@ -46,14 +46,29 @@ describe("core/util/calendar module", () => {
     expect(cal.is_equal(d("2024-01-01"), cal.day(2024, 1, 1))).to.be.true
   })
 
+  it("should convert timestamps to dates with the same wall-clock time as in UTC", () => {
+    const date = cal.from_timestamp(Date.UTC(2024, 2, 15, 23, 59, 58, 500))
+    const local = [date.getFullYear(), date.getMonth(), date.getDate(), date.getHours(), date.getMinutes(), date.getSeconds(), date.getMilliseconds()]
+    expect(local).to.be.equal([2024, 2, 15, 23, 59, 58, 500])
+    // years 0-99 aren't 1900-1999
+    const year_50 = new Date(Date.UTC(2000, 5, 15, 12))
+    year_50.setUTCFullYear(50)
+    const early = cal.from_timestamp(year_50.getTime())
+    expect([early.getFullYear(), early.getMonth(), early.getDate(), early.getHours()]).to.be.equal([50, 5, 15, 12])
+  })
+
   it("should convert date like values to days", () => {
     expect(cal.to_day("2024-03-15")).to.be.equal(cal.day(2024, 3, 15))
     expect(cal.to_day("2024-03-15T23:59:00")).to.be.equal(cal.day(2024, 3, 15))
     expect(cal.to_day(new Date(2024, 2, 15, 23, 59))).to.be.equal(cal.day(2024, 3, 15))
-    expect(cal.to_day(new Date(2024, 2, 15).getTime())).to.be.equal(cal.day(2024, 3, 15))
+    // timestamps are wall-clock time in UTC, i.e. the same day in any time zone
+    expect(cal.to_day(Date.UTC(2024, 2, 15))).to.be.equal(cal.day(2024, 3, 15))
+    expect(cal.to_day(Date.UTC(2024, 2, 15, 23, 59))).to.be.equal(cal.day(2024, 3, 15))
+    expect(cal.to_day(Date.UTC(2024, 2, 15, 0, 1))).to.be.equal(cal.day(2024, 3, 15))
     expect(cal.to_day("2024-02-30")).to.be.null
     expect(cal.to_day("15/03/2024")).to.be.null
     expect(cal.to_day(NaN)).to.be.null
+    expect(cal.to_day(Infinity)).to.be.null
     expect(cal.to_day(new Date(NaN))).to.be.null
     expect(cal.to_iso(cal.day(987, 6, 5))).to.be.equal("0987-06-05")
   })
@@ -244,7 +259,10 @@ describe("core/util/calendar module's time of day", () => {
     expect(cal.to_time("23:59:58")).to.be.equal(cal.time(23, 59, 58))
     expect(cal.to_time("2024-03-15T07:05:04")).to.be.equal(cal.time(7, 5, 4))
     expect(cal.to_time(new Date(2024, 2, 15, 13, 14, 15))).to.be.equal(cal.time(13, 14, 15))
-    expect(cal.to_time(new Date(2024, 2, 15, 13, 14, 15).getTime())).to.be.equal(cal.time(13, 14, 15))
+    // timestamps are wall-clock time in UTC, e.g. Python's times (milliseconds since midnight)
+    expect(cal.to_time(Date.UTC(2024, 2, 15, 13, 14, 15))).to.be.equal(cal.time(13, 14, 15))
+    expect(cal.to_time(Date.UTC(2024, 2, 15, 23, 59))).to.be.equal(cal.time(23, 59, 0))
+    expect(cal.to_time((9*3600 + 30*60)*1000)).to.be.equal(cal.time(9, 30, 0))
     expect(cal.to_time("24:00")).to.be.null
     expect(cal.to_time("12:60")).to.be.null
     expect(cal.to_time("noon")).to.be.null

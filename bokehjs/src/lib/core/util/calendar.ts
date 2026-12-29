@@ -110,14 +110,37 @@ export function to_iso({year, month, day}: Day): string {
 const iso_date = /^(\d{4})-(\d{2})-(\d{2})/
 
 /**
+ * Converts a timestamp (milliseconds since the epoch) to a local date with the
+ * same wall-clock time as the timestamp has in UTC.
+ *
+ * Bokeh's timestamps (e.g. Python's naive datetimes) represent wall-clock time
+ * in UTC, so they have to be shown the same in all time zones, and written back
+ * unchanged (as wall-clock time, see `format_date()`).
+ */
+export function from_timestamp(timestamp: number): Date {
+  const utc = new Date(timestamp)
+  const date = new Date(
+    utc.getUTCFullYear(), utc.getUTCMonth(), utc.getUTCDate(),
+    utc.getUTCHours(), utc.getUTCMinutes(), utc.getUTCSeconds(), utc.getUTCMilliseconds(),
+  )
+  date.setFullYear(utc.getUTCFullYear()) // otherwise years 0-99 are 1900-1999
+  return date
+}
+
+/**
  * Converts a date like value (`Date`, timestamp in milliseconds or a string
  * starting with an ISO 8601 date) to a day, or `null` if it isn't valid.
+ * Timestamps represent wall-clock time in UTC (see `from_timestamp()`).
  */
 export function to_day(value: Date | string | number): Day | null {
   if (value instanceof Date) {
     return Number.isNaN(value.getTime()) ? null : from_date(value)
   } else if (isNumber(value)) {
-    return Number.isFinite(value) ? from_date(new Date(value)) : null
+    if (!Number.isFinite(value)) {
+      return null
+    }
+    const date = new Date(value)
+    return {year: date.getUTCFullYear(), month: date.getUTCMonth() + 1, day: date.getUTCDate()}
   } else {
     const match = iso_date.exec(value.trim())
     if (match == null) {
@@ -450,12 +473,18 @@ const iso_time = /^(?:\d{4}-\d{2}-\d{2}[T ])?(\d{1,2}):(\d{2})(?::(\d{2}))?/
 /**
  * Converts a time like value (`Date`, timestamp in milliseconds or a string
  * with ISO 8601 time, optionally preceded by a date) to a time of day, or
- * `null` if it isn't valid.
+ * `null` if it isn't valid. Timestamps represent wall-clock time in UTC (see
+ * `from_timestamp()`), e.g. milliseconds since midnight of Python's times.
  */
 export function to_time(value: Date | string | number): Time | null {
-  if (value instanceof Date || isNumber(value)) {
-    const date = value instanceof Date ? value : new Date(value)
-    return Number.isNaN(date.getTime()) ? null : {hour: date.getHours(), minute: date.getMinutes(), second: date.getSeconds()}
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : {hour: value.getHours(), minute: value.getMinutes(), second: value.getSeconds()}
+  } else if (isNumber(value)) {
+    if (!Number.isFinite(value)) {
+      return null
+    }
+    const date = new Date(value)
+    return {hour: date.getUTCHours(), minute: date.getUTCMinutes(), second: date.getUTCSeconds()}
   } else {
     const match = iso_time.exec(value.trim())
     if (match == null) {
