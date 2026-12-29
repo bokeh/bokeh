@@ -367,6 +367,9 @@ Removals
 API changes
 -----------
 
+* Documents and patches now include only the ``DataModel`` definitions they
+  use. Call ``Document.serialization_model_types()`` without a registry
+  snapshot to inspect the classes a document needs (:bokeh-issue:`16128`).
 * In BokehJS, calling ``source.change.emit()`` after an in-place edit to a
   ``ColumnDataSource`` also emits ``data_changed``, including inside synchronous
   change callbacks. Extensions that listen to both signals may process the

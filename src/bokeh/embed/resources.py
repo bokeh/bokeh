@@ -715,7 +715,7 @@ def server_extension_model_types(policy: _Resources, document: Document,
         from ..io.doc import patch_curdoc
 
         with patch_curdoc(document):
-            return document.serialization_model_types(registered_model_types)
+            return document.serialization_model_types()
     return tuple(
         HasProps.model_class_reverse_map.values() if registered_model_types is None else registered_model_types,
     )

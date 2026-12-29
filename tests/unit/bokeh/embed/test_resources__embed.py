@@ -518,6 +518,13 @@ def test_server_restrictive_model_snapshot_includes_document_context(mode: str) 
         Model.clear_extensions()
 
 
+@pytest.mark.parametrize("mode", ["inline", "offline"])
+def test_server_document_discovery_needs_no_registry_16128(mode: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    document = Document()
+    monkeypatch.setattr(document, "serialization_model_types", lambda: (Div,))
+    assert ber.server_extension_model_types(Resources(mode=mode), document, (Slider,)) == (Div,)
+
+
 def test_server_host_owned_model_snapshot_skips_document_traversal(monkeypatch: pytest.MonkeyPatch) -> None:
     def fail(*values: Any) -> None:
         raise AssertionError("host-owned resources must not inspect the document")

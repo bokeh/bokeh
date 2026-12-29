@@ -936,15 +936,13 @@ side of a communications channel while it was being removed on the other end.\
     def _serialization_inputs(self) -> tuple[DocumentConfig, list[Model], dict[str, list[JSEventCallback]]]:
         return self._config, self._roots, self.callbacks.js_event_callbacks
 
-    def serialization_model_types(self,
-            registered_model_types: Iterable[type[HasProps]] | None = None) -> tuple[type[HasProps], ...]:
+    def serialization_model_types(self) -> tuple[type[HasProps], ...]:
         '''Inspect model classes required by this document's serialized content.
 
         Include referenced DataModel definitions, their defaults and property kinds,
         configuration, roots, and JavaScript callbacks. Unlike ``to_json()``,
         this inspection does not flush synchronized model state. For a live
-        session, call it while holding the session's document lock. The
-        registry snapshot is no longer needed to discover definitions.
+        session, call it while holding the session's document lock.
         '''
         collector = _collect_serialization_refs(*self._serialization_inputs())
         collector._encode_data_models()
