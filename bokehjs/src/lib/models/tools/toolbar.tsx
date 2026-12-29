@@ -160,7 +160,7 @@ export class ToolbarView extends UIElementView {
         return this._overflow_el != null && event.composedPath().includes(this._overflow_el)
       },
       id: this._overflow_menu_id,
-      aria_label: "More tools",
+      aria_label: this.tr("More tools"),
       on_toggle: (open) => {
         this._overflow_menu_open.value = open
       },
@@ -411,7 +411,7 @@ export class ToolbarView extends UIElementView {
           class={toolbars.overflow}
           role="button"
           tabIndex={0}
-          aria-label="More tools"
+          aria-label={this.tr("More tools")}
           aria-haspopup="menu"
           aria-expanded={this._overflow_menu_open.value ? "true" : "false"}
           aria-controls={this._overflow_menu_id}

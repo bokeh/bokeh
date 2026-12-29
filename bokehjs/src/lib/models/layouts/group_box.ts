@@ -1,7 +1,7 @@
 import {LayoutDOM, LayoutDOMView} from "./layout_dom"
 import {UIElement} from "../ui/ui_element"
 import type {StyleSheetLike} from "core/dom"
-import {fieldset, legend, input, display, toggle_attribute} from "core/dom"
+import {fieldset, legend, input, display, text, toggle_attribute} from "core/dom"
 import type * as p from "core/properties"
 import group_box_css from "styles/group_box.css"
 
@@ -10,6 +10,11 @@ export class GroupBoxView extends LayoutDOMView {
 
   checkbox_el: HTMLInputElement
   fieldset_el: HTMLFieldSetElement
+  title_el: Text
+
+  protected _update_title(): void {
+    this.title_el.textContent = this.tr(this.model.properties.title) ?? ""
+  }
 
   override stylesheets(): StyleSheetLike[] {
     return [...super.stylesheets(), group_box_css]
@@ -20,7 +25,8 @@ export class GroupBoxView extends LayoutDOMView {
     const {child} = this.model.properties
     this.on_change(child, () => this.update_children())
 
-    const {checkable, disabled} = this.model.properties
+    const {checkable, disabled, title} = this.model.properties
+    this.on_change(title, () => this._update_title())
     this.on_change(checkable, () => {
       display(this.checkbox_el, this.model.checkable)
     })
@@ -44,7 +50,7 @@ export class GroupBoxView extends LayoutDOMView {
   override render(): void {
     super.render()
 
-    const {checkable, disabled, title} = this.model
+    const {checkable, disabled} = this.model
 
     this.checkbox_el = input({type: "checkbox", checked: !disabled, disabled: this.is_parent_disabled})
     this.checkbox_el.addEventListener("change", () => {
@@ -52,7 +58,9 @@ export class GroupBoxView extends LayoutDOMView {
     })
     display(this.checkbox_el, checkable)
 
-    const title_el = legend({}, this.checkbox_el, title)
+    this.title_el = text("")
+    this._update_title()
+    const title_el = legend({}, this.checkbox_el, this.title_el)
 
     const child_els = this.child_views.map((child) => child.el)
     this.fieldset_el = fieldset({}, title_el, ...child_els)
@@ -85,7 +93,7 @@ export class GroupBox extends LayoutDOM {
     this.prototype.default_view = GroupBoxView
 
     this.define<GroupBox.Props>(({Bool, Nullable, Ref, Str}) => ({
-      title: [ Nullable(Str), null ],
+      title: [ Nullable(Str), null, {localized: true} ],
       child: [ Ref(UIElement) ],
       checkable: [ Bool, false ],
     }))

@@ -9,6 +9,7 @@ import type {Scale} from "../scales"
 import {LinearScale} from "../scales"
 import {Range1d} from "../ranges/range1d"
 import {LinearAxis} from "../axes/linear_axis"
+import {localize_label_overrides} from "../axes/axis"
 import type * as p from "core/properties"
 import type * as visuals from "core/visuals"
 import * as mixins from "core/property_mixins"
@@ -180,7 +181,7 @@ export class SizeBarView extends BaseBarView implements Exportable {
       major_tick_out: this.model.major_tick_out,
       minor_tick_in: this.model.minor_tick_in,
       minor_tick_out: this.model.minor_tick_out,
-      major_label_overrides: this.model.major_label_overrides,
+      major_label_overrides: localize_label_overrides(this, this.model.major_label_overrides),
       major_label_policy: this.model.major_label_policy,
       ...mixins.attrs_of(this.model, "major_label_", mixins.Text, true),
       ...mixins.attrs_of(this.model, "major_tick_", mixins.Line, true),
@@ -190,7 +191,7 @@ export class SizeBarView extends BaseBarView implements Exportable {
     const {width, height} = this.model
 
     const title = Title.create({
-      text: this.model.title ?? undefined,
+      text: this.tr(this.model.properties.title) ?? undefined,
       standoff: this.model.title_standoff,
       ...mixins.attrs_of(this.model, "title_", mixins.Text, false),
     })

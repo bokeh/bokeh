@@ -37,6 +37,7 @@ export class StringEditorView extends CellEditorView {
     } = this.model
     return (
       <Combobox
+        tr={(msgid, options) => this.tr(msgid, options)}
         input_ref={ref}
         completions={completions_of(this.model)}
         // Without completions this is a plain input, but always the same element, so

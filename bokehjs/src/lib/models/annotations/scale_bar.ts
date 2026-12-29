@@ -305,7 +305,8 @@ export class ScaleBarView extends AnnotationView {
     const bar_length_px = init_bar_length_px == 0 ? 0 : round(init_bar_length_px*scale_factor)
 
     const label_text = (() => {
-      const {label} = this.model
+      // the template is translated before placeholders are substituted
+      const label = this.tr(this.model.properties.label)
       return process_placeholders(label, (_, name, format) => {
         switch (name) {
           case "value": {
@@ -340,7 +341,7 @@ export class ScaleBarView extends AnnotationView {
     })
 
     this.title_layout = this.text_layout({
-      text: this.model.title,
+      text: this.tr(this.model.properties.title),
       location: this.model.title_location,
       align: this.model.title_align,
       visuals: this.visuals.title_text,
@@ -687,7 +688,7 @@ export class ScaleBar extends Annotation {
       bar_length:       [ NonNegative(Num), 0.2 ],
       bar_length_units: [ LengthUnits, "screen" ],
       dimensional:      [ Ref(Dimensional), () => MetricLength.create() ],
-      label:            [ Str, "@{value} @{unit}" ],
+      label:            [ Str, "@{value} @{unit}", {localized: true} ],
       label_align:      [ Align, "center" ],
       label_location:   [ Location, "below" ],
       label_standoff:   [ Num, 5 ],
@@ -698,7 +699,7 @@ export class ScaleBar extends Annotation {
       padding:          [ Num, 10 ],
       range:            [ Or(Ref(Range), Auto), "auto" ],
       ticker:           [ Ref(Ticker), () => FixedTicker.create({ticks: []}) ],
-      title:            [ Str, "" ],
+      title:            [ Str, "", {localized: true} ],
       title_align:      [ Align, "center" ],
       title_location:   [ Location, "above" ],
       title_standoff:   [ Num, 5 ],

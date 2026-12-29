@@ -1,5 +1,5 @@
 import {TickFormatter} from "./tick_formatter"
-import {copy} from "core/util/array"
+import type {LocaleAware} from "core/l10n"
 import type * as p from "core/properties"
 
 export namespace CategoricalTickFormatter {
@@ -10,10 +10,18 @@ export namespace CategoricalTickFormatter {
 
 export interface CategoricalTickFormatter extends CategoricalTickFormatter.Attrs {}
 
-export class CategoricalTickFormatter extends TickFormatter {
+/**
+ * Formats factors for display, i.e. translates them. Factors themselves are
+ * identities (e.g. in ranges and data), so they are never translated.
+ */
+export class CategoricalTickFormatter extends TickFormatter implements LocaleAware {
   declare properties: CategoricalTickFormatter.Props
 
   doFormat(ticks: string[], _opts: {loc: number}): string[] {
-    return copy(ticks)
+    return ticks.map((tick) => this.tr(tick))
+  }
+
+  on_locale_change(): void {
+    this.change.emit()
   }
 }

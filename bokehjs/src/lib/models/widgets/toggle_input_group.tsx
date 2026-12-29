@@ -31,7 +31,7 @@ export abstract class ToggleInputGroup extends Widget {
 
   static {
     this.define<ToggleInputGroup.Props>(({Bool, List, Str}) => ({
-      labels: [ List(Str), [] ],
+      labels: [ List(Str), [], {localized: true} ],
       inline: [ Bool, false ],
     }))
   }

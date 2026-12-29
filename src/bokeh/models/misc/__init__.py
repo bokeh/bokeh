@@ -22,8 +22,9 @@ log = logging.getLogger(__name__)
 
 from typing import Any
 
-from . import group_by
+from . import group_by, localization
 from .group_by import *
+from .localization import *
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -35,6 +36,7 @@ def _all(module: Any) -> tuple[str, ...]:
 
 __all__ = (
     *_all(group_by),
+    *_all(localization),
 )
 
 #-----------------------------------------------------------------------------

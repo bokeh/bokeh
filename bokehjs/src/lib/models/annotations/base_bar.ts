@@ -88,12 +88,12 @@ export abstract class BaseBar extends Annotation {
       margin:                [ Num, 30 ],
       padding:               [ Num, 10 ],
 
-      title:                 [ Nullable(Or(Str, Ref(BaseText))), null ],
+      title:                 [ Nullable(Or(Str, Ref(BaseText))), null, {localized: true} ],
       title_standoff:        [ Num, 2 ],
 
       ticker:                [ Or(Ref(FixedTicker), Auto), "auto" ],
       formatter:             [ Or(Ref(TickFormatter), Auto), "auto" ],
-      major_label_overrides: [ LabelOverrides, new Map() ],
+      major_label_overrides: [ LabelOverrides, new Map(), {localized: true} ],
       major_label_policy:    [ Ref(LabelingPolicy), () => NoOverlap.create() ],
       label_standoff:        [ Num, 5 ],
       major_tick_in:         [ Num, 5 ],

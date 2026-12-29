@@ -21,7 +21,7 @@ export class SwitchView extends ToggleInputView {
   override component(): VNode {
     const {active, on_icon, off_icon, indeterminate_icon} = this.values
     const disabled = this.is_disabled.value
-    const {label} = this.signals
+    const label = this.tr(this.model.properties.label)
 
     const icon = active == null ? indeterminate_icon : active ? on_icon : off_icon
 

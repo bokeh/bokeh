@@ -28,6 +28,8 @@ import * as completions_css from "styles/completions.css"
 import {signal, computed} from "@preact/signals"
 import type {JSX, Ref, TargetedEvent, TargetedKeyboardEvent} from "preact"
 import {useCallback, useLayoutEffect, useMemo, useRef} from "preact/hooks"
+import type {Translator} from "core/l10n"
+import {verbatim} from "core/l10n"
 
 const {max} = Math
 
@@ -795,6 +797,7 @@ export function CompletionsMenu(props: CompletionsMenuProps): VNode {
 }
 
 /** Labels of the search strategy button, describing the current strategy. */
+/** Messages, which are translated with `tr()` where they are used. */
 const strategy_labels: {[K in SearchStrategy]: string} = {
   includes: "Includes pattern",
   starts_with: "Starts with pattern",
@@ -968,6 +971,8 @@ export type ComboboxProps = InputAttributes & FilterOptions & {
   placement?: Placement | "auto"
   align?: Align | "auto"
   top_layer?: boolean
+  /** Translates internal strings, e.g. labels of buttons (default: verbatim). */
+  tr?: Translator
 }
 
 /**
@@ -991,6 +996,7 @@ export type ComboboxProps = InputAttributes & FilterOptions & {
  */
 export function Combobox(props: ComboboxProps): VNode {
   const {
+    tr=verbatim,
     completions,
     enabled=true,
     committed,
@@ -1396,7 +1402,7 @@ export function Combobox(props: ComboboxProps): VNode {
           <InputButton
             {...common}
             class={completions_css.case_sensitive}
-            label="Match case"
+            label={tr("Match case")}
             shortcuts={search_shortcuts.case_sensitive}
             pressed={case_sensitive}
             onClick={() => props_ref.current.on_case_sensitive?.(!case_sensitive)}
@@ -1408,7 +1414,7 @@ export function Combobox(props: ComboboxProps): VNode {
           <InputButton
             {...common}
             class={completions_css.ignore_diacritics}
-            label="Ignore diacritics"
+            label={tr("Ignore diacritics")}
             shortcuts={search_shortcuts.ignore_diacritics}
             pressed={ignore_diacritics}
             onClick={() => props_ref.current.on_ignore_diacritics?.(!ignore_diacritics)}
@@ -1420,7 +1426,7 @@ export function Combobox(props: ComboboxProps): VNode {
           <InputButton
             {...common}
             data-strategy={search_strategy}
-            label={strategy_labels[search_strategy]}
+            label={tr(strategy_labels[search_strategy])}
             shortcuts={search_shortcuts.search_strategy}
             // Shift+click cycles backwards, like the shortcut with Shift.
             onClick={(event) => props_ref.current.on_search_strategy?.(next_strategy(search_strategy, event.shiftKey))}
@@ -1454,7 +1460,7 @@ export function Combobox(props: ComboboxProps): VNode {
       />
       {enabled && (search_buttons.length != 0 || toggle) && (
         <InputButtonGroup
-          label="Search options"
+          label={tr("Search options")}
           input={() => el_ref.current}
           onKeyDown={on_button_key_down}
           onFocusOut={on_focus_out}
@@ -1464,7 +1470,7 @@ export function Combobox(props: ComboboxProps): VNode {
             <InputButton
               key="toggle"
               class={completions_css.completions_toggle}
-              label="Show completions"
+              label={tr("Show completions")}
               aria-controls={list.menu_id}
               aria-expanded={open}
               disabled={disabled}

@@ -132,12 +132,13 @@ export class FileInputView extends InputWidgetView {
     const filenames = this._filenames.value
     const {multiple, directory} = this.values
     if (filenames.length == 0) {
-      const text = directory ? "Choose a directory\u2026" : multiple ? "Choose files\u2026" : "Choose a file\u2026"
+      const text = directory ? this.tr("Choose a directory\u2026") : multiple ? this.tr("Choose files\u2026") : this.tr("Choose a file\u2026")
       return {text, empty: true}
     } else if (filenames.length == 1 && !directory) {
       return {text: filenames[0], title: filenames[0], empty: false}
     } else {
-      const n = `${filenames.length} ${filenames.length == 1 ? "file" : "files"}`
+      const count = filenames.length
+      const n = count == 1 ? this.tr("1 file") : this.tr("{count} files", {args: {count}})
       const dir = directory ? filenames[0].split("/")[0] : ""
       const text = dir != "" ? `${dir} (${n})` : n
       return {text, title: filenames.join("\n"), empty: false}
@@ -185,7 +186,7 @@ export class FileInputView extends InputWidgetView {
             value={empty ? "" : text}
             placeholder={empty ? text : undefined}
           />
-          {!empty ? <button type="button" class={file_input_css.clear} aria-label="Clear" tabIndex={-1} disabled={disabled}/> : null}
+          {!empty ? <button type="button" class={file_input_css.clear} aria-label={this.tr("Clear")} tabIndex={-1} disabled={disabled}/> : null}
           <span class={file_input_css.icon}/>
         </div>
       </InputLayout>

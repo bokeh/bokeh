@@ -11,6 +11,7 @@ import {DragSession} from "core/drag_session"
 import type {ChildView, ViewOf} from "core/build_views"
 import {ChildViewSlot} from "core/build_views"
 import type * as p from "core/properties"
+import {unset} from "core/properties"
 import type {LRTB, Corners, BBox} from "core/util/bbox"
 import {find, remove} from "core/util/array"
 import {enumerate} from "core/util/iterator"
@@ -109,11 +110,12 @@ export class DialogView extends UIElementView {
     return this._content.build(isString(content) ? null : content)
   }
 
-  protected _slot_el(view: ViewOf<UIElementLike> | null, obj: string | UIElementLike | null): ChildNode {
+  protected _slot_el(view: ViewOf<UIElementLike> | null, prop: p.Property<string | UIElementLike | null>): ChildNode {
     if (view != null) {
       view.render()
       return view.el
     } else {
+      const obj = this.tr(prop)
       return text(isString(obj) ? obj : "")
     }
   }
@@ -123,12 +125,12 @@ export class DialogView extends UIElementView {
   protected _content_el: HTMLElement
 
   protected _update_title(): void {
-    this._title_el.replaceChildren(this._grip_el, this._slot_el(this._title.view, this.model.title))
+    this._title_el.replaceChildren(this._grip_el, this._slot_el(this._title.view, this.model.properties.title))
     this._title.view?.r_after_render()
   }
 
   protected _update_content(): void {
-    this._content_el.replaceChildren(this._slot_el(this._content.view, this.model.content))
+    this._content_el.replaceChildren(this._slot_el(this._content.view, this.model.properties.content))
     this._content.view?.r_after_render()
   }
 
@@ -137,6 +139,12 @@ export class DialogView extends UIElementView {
 
     const {visible, title, content} = this.model.properties
     this.connect(visible.change, () => this._toggle(this.model.visible))
+    this.effect(() => {
+      void this.localizer // re-run on locale change
+      if (this._has_rendered) {
+        this._update_control_titles()
+      }
+    })
     this.on_change(title, async () => {
       if (await this._rebuild_title() && this._has_rendered) {
         this._update_title()
@@ -271,7 +279,7 @@ export class DialogView extends UIElementView {
     this.shadow_el.append(inner_el)
 
     const header_el = div({class: dialogs.header})
-    const content_el = div({class: dialogs.content}, this._slot_el(this._content.view, this.model.content))
+    const content_el = div({class: dialogs.content}, this._slot_el(this._content.view, this.model.properties.content))
     this._content_el = content_el
     const footer_el = div({class: dialogs.footer})
 
@@ -281,31 +289,33 @@ export class DialogView extends UIElementView {
 
     const grip_el = div({class: dialogs.grip})
     const title_el = this._handles.area
-    title_el.replaceChildren(grip_el, this._slot_el(this._title.view, this.model.title))
+    title_el.replaceChildren(grip_el, this._slot_el(this._title.view, this.model.properties.title))
     this._grip_el = grip_el
     this._title_el = title_el
     const controls_el = div({class: dialogs.controls})
     header_el.append(title_el, controls_el)
 
-    const pin_el = div({class: [dialogs.ctrl, dialogs.pin], title: "Pin"})
+    const pin_el = div({class: [dialogs.ctrl, dialogs.pin]})
     pin_el.addEventListener("click", () => this.pin())
     this._pin_el = pin_el
 
-    const collapse_el = div({class: [dialogs.ctrl, dialogs.collapse], title: "Collapse"})
+    const collapse_el = div({class: [dialogs.ctrl, dialogs.collapse]})
     collapse_el.addEventListener("click", () => this.collapse())
     this._collapse_el = collapse_el
 
-    const minimize_el = div({class: [dialogs.ctrl, dialogs.minimize], title: "Minimize"})
+    const minimize_el = div({class: [dialogs.ctrl, dialogs.minimize]})
     minimize_el.addEventListener("click", () => this.minimize())
     this._minimize_el = minimize_el
 
-    const maximize_el = div({class: [dialogs.ctrl, dialogs.maximize], title: "Maximize"})
+    const maximize_el = div({class: [dialogs.ctrl, dialogs.maximize]})
     maximize_el.addEventListener("click", () => this.maximize())
     this._maximize_el = maximize_el
 
-    const close_el = div({class: [dialogs.ctrl, dialogs.close], title: "Close"})
+    const close_el = div({class: [dialogs.ctrl, dialogs.close]})
     close_el.addEventListener("click", () => this.close())
     this._close_el = close_el
+
+    this._update_control_titles()
 
     if (this.model.pinnable) {
       controls_el.append(pin_el)
@@ -414,11 +424,22 @@ export class DialogView extends UIElementView {
       this.bring_to_front()
     }
   }
+  /**
+   * Titles of controls depend on their state and on the locale.
+   */
+  protected _update_control_titles(): void {
+    this._pin_el.title = this._pinned ? this.tr("Unpin") : this.tr("Pin")
+    this._collapse_el.title = this._collapsed ? this.tr("Restore") : this.tr("Collapse")
+    this._minimize_el.title = this._minimized ? this.tr("Restore") : this.tr("Minimize")
+    this._maximize_el.title = this._maximized ? this.tr("Restore") : this.tr("Maximize")
+    this._close_el.title = this.tr("Close")
+  }
+
   protected _pin(value: boolean): void {
     if (this._pinned != value) {
       this._pinned = value
       this.el.classList.toggle(dialogs.pinned, this._pinned)
-      this._pin_el.title = this._pinned ? "Unpin" : "Pin"
+      this._update_control_titles()
     }
   }
 
@@ -447,7 +468,7 @@ export class DialogView extends UIElementView {
     if (this._collapsed != value) {
       this._collapsed = value
       this.el.classList.toggle(dialogs.collapsed, this._collapsed)
-      this._collapse_el.title = this._collapsed ? "Restore" : "Collapse"
+      this._update_control_titles()
     }
   }
 
@@ -477,7 +498,7 @@ export class DialogView extends UIElementView {
       const target = value ? (area.shadowRoot ?? area) : document.body
       target.append(this.el)
       this.el.classList.toggle(dialogs.minimized, this._minimized)
-      this._minimize_el.title = this._minimized ? "Restore" : "Minimize"
+      this._update_control_titles()
     }
   }
 
@@ -503,7 +524,7 @@ export class DialogView extends UIElementView {
     if (this._maximized != value) {
       this._maximized = value
       this.el.classList.toggle(dialogs.maximized, this._maximized)
-      this._maximize_el.title = this._maximized ? "Restore" : "Maximize"
+      this._update_control_titles()
     }
   }
 
@@ -622,8 +643,8 @@ export class Dialog extends UIElement {
     this.prototype.default_view = DialogView
 
     this.define<Dialog.Props>(({Bool, Enum, Nullable, Or, Ref, Str}) => ({
-      title: [ Nullable(Or(Str, Ref(DOMNode), Ref(UIElement))), null ],
-      content: [ Or(Str, Ref(DOMNode), Ref(UIElement)) ],
+      title: [ Nullable(Or(Str, Ref(DOMNode), Ref(UIElement))), null, {localized: true} ],
+      content: [ Or(Str, Ref(DOMNode), Ref(UIElement)), unset, {localized: true} ],
 
       pinnable: [ Bool, true ],
       collapsible: [ Bool, true ],

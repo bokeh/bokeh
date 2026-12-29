@@ -48,10 +48,10 @@ export class MultiChoiceView extends InputWidgetView {
   readonly options = computed<ChoiceOption[]>(() => {
     const options = this.values.options.map((option) => {
       if (isString(option)) {
-        return {value: option, label: option}
+        return {value: option, label: this.tr(option)}
       } else {
         const [value, label] = option
-        return {value, label}
+        return {value, label: this.tr(label)}
       }
     })
     return uniq_by(options, (option) => option.value)
@@ -104,13 +104,13 @@ export class MultiChoiceView extends InputWidgetView {
   readonly menu_message = computed<string | null>(() => {
     const {max_items} = this.values
     if (this.is_full.value && max_items != null) {
-      return `Only ${max_items} ${max_items == 1 ? "value" : "values"} can be added`
+      return max_items == 1 ? this.tr("Only 1 value can be added") : this.tr("Only {count} values can be added", {args: {count: max_items}})
     } else if (this.menu_items.value.length != 0) {
       return null
     } else if (this._search.value.trim() != "") {
-      return "No results found"
+      return this.tr("No results found")
     } else {
-      return "No choices to choose from"
+      return this.tr("No choices to choose from")
     }
   })
 
@@ -129,7 +129,8 @@ export class MultiChoiceView extends InputWidgetView {
   }
 
   override component(): VNode {
-    const {value, solid, delete_button, placeholder} = this.values
+    const {value, solid, delete_button} = this.values
+    const placeholder = this.tr(this.model.properties.placeholder)
     const disabled = this.is_disabled.value
     const labels = this._labels.value
     const fill = solid ? multi_choice_css.solid : multi_choice_css.light
@@ -150,7 +151,7 @@ export class MultiChoiceView extends InputWidgetView {
                   <button
                     type="button"
                     class={multi_choice_css.chip_delete}
-                    aria-label={`Remove ${label}`}
+                    aria-label={this.tr("Remove {label}", {args: {label}})}
                     disabled={disabled}
                     tabIndex={-1}
                     onClick={() => this.remove_value(item)}
@@ -401,10 +402,10 @@ export class MultiChoice extends InputWidget {
 
     this.define<MultiChoice.Props>(({Bool, Int, List, Nullable, Or, Str, Tuple}) => ({
       value:               [ List(Str), [] ],
-      options:             [ List(Or(Str, Tuple(Str, Str))), [] ],
+      options:             [ List(Or(Str, Tuple(Str, Str))), [], {localized: true} ],
       max_items:           [ Nullable(Int), null ],
       delete_button:       [ Bool, true ],
-      placeholder:         [ Nullable(Str), null ],
+      placeholder:         [ Nullable(Str), null, {localized: true} ],
       option_limit:        [ Nullable(Int), null ],
       search_option_limit: [ Nullable(Int), null ],
       solid:               [ Bool, true ],

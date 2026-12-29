@@ -42,7 +42,7 @@ export class PasswordInputView extends TextInputView {
   }
 
   override component(): VNode {
-    const {placeholder} = this.signals
+    const placeholder = this.tr(this.model.properties.placeholder)
     const disabled = this.is_disabled.value
     const {max_length} = this.values
     const unprotected = this.unprotected.value
@@ -63,10 +63,10 @@ export class PasswordInputView extends TextInputView {
           onChange={(event) => this.model.value = event.currentTarget.value}
           onInput={(event) => this.model.value_input = event.currentTarget.value}
         />
-        <InputButtonGroup label="Password options" input={() => this._text_el.peek()}>
+        <InputButtonGroup label={this.tr("Password options")} input={() => this._text_el.peek()}>
           <InputButton
             class={password_input_css.toggle}
-            label="Show password"
+            label={this.tr("Show password")}
             shortcuts={[PasswordInputView._toggle_shortcut]}
             pressed={unprotected}
             aria-controls={this.input_id}

@@ -31,6 +31,7 @@ from bokeh.models import (
     IndexedLookup,
     Jitter,
     LinearColorMapper,
+    Localize,
     LogColorMapper,
     Stack,
 )
@@ -53,6 +54,7 @@ ALL = (
     'gather',
     'jitter',
     'linear_cmap',
+    'localize',
     'log_cmap',
     'stack',
     'transform',
@@ -249,6 +251,19 @@ class Test_factor_mark:
         assert t.transform.start == 0
         assert t.transform.end is None
 
+
+class Test_localize:
+    def test_basic(self) -> None:
+        t = bt.localize("foo")
+        assert isinstance(t, Field)
+        assert t.field == "foo"
+        assert isinstance(t.transform, Localize)
+        assert t.transform.context is None
+
+    def test_with_context(self) -> None:
+        t = bt.localize("foo", context="fruit")
+        assert isinstance(t.transform, Localize)
+        assert t.transform.context == "fruit"
 
 class Test_jitter:
     def test_basic(self) -> None:

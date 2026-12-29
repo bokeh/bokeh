@@ -34,7 +34,7 @@ export abstract class TextAnnotationView extends AnnotationView {
   }
 
   protected async _init_text(): Promise<void> {
-    const {text} = this.model
+    const text = this.tr(this.model.properties.text)
     const _text = isString(text) ? parse_delimited_string(text) : text
     this._text_view = await build_view(_text, {parent: this})
   }
@@ -213,7 +213,7 @@ export abstract class TextAnnotation extends Annotation {
     ])
 
     this.define<TextAnnotation.Props>(({Or, Ref, Str}) => ({
-      text: [ Or(Str, Ref(BaseText)), "" ],
+      text: [ Or(Str, Ref(BaseText)), "", {localized: true} ],
       padding: [ Padding, 0 ],
       border_radius: [ BorderRadius, 0 ],
     }))

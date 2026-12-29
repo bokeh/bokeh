@@ -30,6 +30,7 @@ import type {Scalar, Vector} from "./vectorization"
 import {isExpr} from "./vectorization"
 import type {PatchSet} from "./patching"
 import {stream_to_columns, patch_to_columns} from "./patching"
+import * as l10n from "./l10n"
 
 type AttrsLike = Dict<unknown>
 
@@ -338,6 +339,18 @@ export abstract class HasProps extends Signalable() implements Equatable, Printa
   }
 
   document: Document | null = null
+
+  /**
+   * Translate a message (an internal string) or the value of a localized
+   * property in the locale of this model's
+   * document. Values that aren't strings are passed through. See `core/l10n`
+   * for details.
+   */
+  tr<T>(prop: Property<T>, options?: l10n.TrOptions): T
+  tr<T>(value: T, options?: l10n.TrOptions): l10n.Translated<T>
+  tr(value: unknown, options?: l10n.TrOptions): unknown {
+    return l10n.tr(this, value, options)
+  }
 
   readonly destroyed       = new Signal0<this>(this, "destroyed")
   readonly change          = new Signal0<this>(this, "change")

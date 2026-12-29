@@ -23,8 +23,8 @@ export class TabPanel extends Model {
 
   static {
     this.define<TabPanel.Props>(({Bool, Nullable, Or, Ref, Str}) => ({
-      title:    [ Str, "" ],
-      tooltip:  [ Nullable(Or(Str, Ref(HTML), Ref(Tooltip))), null ],
+      title:    [ Str, "", {localized: true} ],
+      tooltip:  [ Nullable(Or(Str, Ref(HTML), Ref(Tooltip))), null, {localized: true} ],
       child:    [ Ref(UIElement) ],
       closable: [ Bool, false ],
       disabled: [ Bool, false ],

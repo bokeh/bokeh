@@ -49,7 +49,7 @@ export class NumericInputView extends InputWidgetView {
   protected _buttons?(): VNode
 
   override component(): VNode {
-    const {placeholder} = this.signals
+    const placeholder = this.tr(this.model.properties.placeholder)
     const disabled = this.is_disabled.value
     const {name, mode} = this.values
 
@@ -155,7 +155,7 @@ export class NumericInput extends InputWidget {
 
     this.define<NumericInput.Props>(({Enum, Nullable, Num, Or, Ref, Str}) => ({
       value:       [ Nullable(Num), null ],
-      placeholder: [ Str, "" ],
+      placeholder: [ Str, "", {localized: true} ],
       mode:        [ Enum("int", "float"), "int" ],
       format:      [ Nullable(Or(Str, Ref(TickFormatter))), null ],
       low:         [ Nullable(Num), null ],

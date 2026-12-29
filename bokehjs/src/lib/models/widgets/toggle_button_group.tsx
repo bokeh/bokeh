@@ -25,7 +25,8 @@ export abstract class ToggleButtonGroupView extends OrientedControlView {
     const {orientation, labels, button_type} = this.signals
     const disabled = this.is_disabled.value
 
-    const buttons = labels.value.map((label, i) => {
+    const buttons = labels.value.map((value, i) => {
+      const label = this.tr(value)
       return (
         <button
           class={
@@ -76,7 +77,7 @@ export abstract class ToggleButtonGroup extends OrientedControl {
 
   static {
     this.define<ToggleButtonGroup.Props>(({List, Str}) => ({
-      labels:      [ List(Str), [] ],
+      labels:      [ List(Str), [], {localized: true} ],
       button_type: [ ButtonType, "default" ],
     }))
   }

@@ -160,6 +160,7 @@
       attributes: {},
     },
     color_scheme: "system",
+    localization: null,
   },
   DataModel: {
     __extends__: "Model",
@@ -6092,6 +6093,14 @@
   GroupByName: {
     __extends__: "GroupBy",
   },
+  Localization: {
+    __extends__: "Model",
+    locale: null,
+    fallback: [],
+    catalogs: {
+      type: "map",
+    },
+  },
   Coordinate: {
     __extends__: "Model",
   },
@@ -7962,6 +7971,10 @@
   },
   LinearInterpolator: {
     __extends__: "Interpolator",
+  },
+  Localize: {
+    __extends__: "Transform",
+    context: null,
   },
   StepInterpolator: {
     __extends__: "Interpolator",

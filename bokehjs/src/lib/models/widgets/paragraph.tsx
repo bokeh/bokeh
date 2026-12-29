@@ -11,15 +11,14 @@ export class ParagraphView extends MarkupView {
   declare readonly values: Paragraph.Attrs
 
   override component(): VNode {
-    const {text} = this.signals
+    const text = this.display_text
     const markup = (() => {
       if (this.has_math_disabled()) {
         return <p class={markup_css.markup}>{text}</p>
       } else {
-        const {value} = text
         const set_html = (el: HTMLElement | null): void => {
           if (el != null) {
-            el.innerHTML = this.process_tex(value)
+            el.innerHTML = this.process_tex(text)
           }
         }
         return <p class={markup_css.markup} ref={set_html}></p>

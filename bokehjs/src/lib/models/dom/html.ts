@@ -6,6 +6,7 @@ import {span} from "core/dom"
 import {assert} from "core/util/assert"
 import {isString, isArray} from "core/util/types"
 import type * as p from "core/properties"
+import {unset} from "core/properties"
 import {Str, Ref, Or} from "core/kinds"
 import type {Infer} from "core/kinds"
 
@@ -57,9 +58,9 @@ export class HTMLView extends DOMElementView {
     const html = (() => {
       const {html} = this.model
       if (isArray(html)) {
-        return html.map((item) => isString(item) ? item : `<ref id="${item.id}"></ref>`).join("")
+        return html.map((item) => isString(item) ? this.tr(item) : `<ref id="${item.id}"></ref>`).join("")
       } else {
-        return html
+        return this.tr(html)
       }
     })()
 
@@ -137,7 +138,7 @@ export class HTML extends DOMElement {
     this.prototype.default_view = HTMLView
 
     this.define<HTML.Props>(({List, Node, Or}) => ({
-      html: [ Or(Node, HTMLMarkup, List(Or(HTMLMarkup, HTMLRef))) ],
+      html: [ Or(Node, HTMLMarkup, List(Or(HTMLMarkup, HTMLRef))), unset, {localized: true} ],
       refs: [ List(HTMLRef), [] ],
     }))
   }

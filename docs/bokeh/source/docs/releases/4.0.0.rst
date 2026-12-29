@@ -21,6 +21,12 @@ New features
   expanding point hits by a screen-pixel radius. The default is ``3`` for
   stroked glyphs and ``0`` for markers and circles. Rendering and region
   selection are unchanged.
+* Added localization of user-facing text and of Bokeh's own strings, configured
+  per document with :class:`~bokeh.models.Localization` in
+  ``Document.config.localization``. Text is used as its own message ID, so no
+  APIs change, and switching the locale updates everything in place. Data
+  values are translated only when opted in with
+  :func:`~bokeh.transform.localize` (:bokeh-issue:`16099`).
 * Added :class:`~bokeh.models.MultiScatter` and
   :func:`~bokeh.plotting.figure.multi_scatter` for grouped markers stored in
   nested coordinate columns. Selection, filtering and hover operate on each
@@ -658,6 +664,8 @@ Bug fixes
   ``dict[str, list[int]]``, which type checkers previously rejected because
   ``dict`` is invariant (:bokeh-issue:`14814`).
 * Fixed ``Dialog`` not updating when its ``title`` or ``content`` change (:bokeh-pull:`15749`).
+* Fixed ``GroupBox`` not updating when its ``title`` changes, and DOM elements
+  duplicating text when their ``children`` change.
 * Fixed ``row()`` and ``column()`` not applying their ``sizing_mode`` to children
   without explicit sizing, like ``layout()`` and ``gridplot()`` already do.
 * Fixed ``figure.graph()`` wrapping ``node_marker={"field": ...}`` in another field

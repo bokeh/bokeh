@@ -11,7 +11,7 @@ export class PreTextView extends MarkupView {
   declare readonly values: PreText.Attrs
 
   override component(): VNode {
-    const {text} = this.signals
+    const text = this.display_text
     return (
       <UIComponent parent={this.resolved_props}>
         <pre class={markup_css.markup}>{text}</pre>

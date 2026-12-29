@@ -47,7 +47,7 @@ export abstract class AbstractButtonView extends WidgetView {
       label_view.render()
       return label_view.el
     } else {
-      const {label} = this.model
+      const label = this.tr(this.model.properties.label)
       return text(isString(label) ? label : "")
     }
   }
@@ -126,7 +126,7 @@ export abstract class AbstractButton extends Widget {
 
   static {
     this.define<AbstractButton.Props>(({Nullable, Or, Ref, Str}) => ({
-      label:       [ Or(Ref(DOMNode), Str), "Button" ],
+      label:       [ Or(Ref(DOMNode), Str), "Button", {localized: true} ],
       icon:        [ Nullable(Ref(Icon)), null ],
       button_type: [ ButtonType, "default" ],
     }))

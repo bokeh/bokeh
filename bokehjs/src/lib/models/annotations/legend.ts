@@ -152,7 +152,7 @@ export class LegendView extends AnnotationView {
     for (const item of this.model.items) {
       const labels = item.get_labels_list_from_label_prop()
       for (const value of labels) {
-        collected.push({item, label: `${value}`, value})
+        collected.push({item, label: item.display_label(value), value})
       }
     }
     return collected
@@ -284,7 +284,7 @@ export class LegendView extends AnnotationView {
     this.el.classList.toggle(legend_css.interactive, this.is_interactive)
     this.el.classList.toggle(legend_css.vertical, vertical)
 
-    const title_el = div({class: legend_css.title}, this.model.title)
+    const title_el = div({class: legend_css.title}, this.tr(this.model.properties.title))
     this.title_el.remove()
     this.title_el = title_el
 
@@ -830,7 +830,7 @@ export class Legend extends Annotation {
       ncols:            [ Or(Positive(Int), Auto), "auto" ],
       nrows:            [ Or(Positive(Int), Auto), "auto" ],
       location:         [ Or(LegendLocation, Tuple(Num, Num)), "top_right" ],
-      title:            [ Nullable(Str), null ],
+      title:            [ Nullable(Str), null, {localized: true} ],
       title_location:   [ Location, "above" ],
       title_standoff:   [ Num, 5 ],
       label_standoff:   [ Num, 5 ],

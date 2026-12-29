@@ -43,6 +43,7 @@ __all__ = (
     'Interpolator',
     'Jitter',
     'LinearInterpolator',
+    'Localize',
     'StepInterpolator',
     'Transform',
 )
@@ -139,6 +140,23 @@ class Dodge(Transform):
     range = Nullable(Instance("bokeh.models.ranges.Range"), help="""
     When applying ``Dodge`` to categorical data values, the corresponding
     ``FactorRange`` must be supplied as the ``range`` property.
+    """)
+
+
+class Localize(Transform):
+    ''' Translate data values using the document's localization.
+
+    Data isn't translated by default, because data values often coincide
+    with messages (e.g. ``"May"`` or people's names). This transform allows
+    to opt in, e.g. for ``Text`` glyph's text or legend fields. Values used
+    for identity (e.g. legend entries or categorical factors) are preserved,
+    because only the displayed text is translated.
+
+    '''
+
+    context = Nullable(String, default=None, help="""
+    Optional context for disambiguation. If provided, ``"<context>.<value>"``
+    is looked up in the catalogs before the value itself.
     """)
 
 

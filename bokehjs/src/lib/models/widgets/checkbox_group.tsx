@@ -20,7 +20,8 @@ export class CheckboxGroupView extends ToggleInputGroupView {
     const inline_cls = inline.value ? inputs_css.inline : null
 
     const {indices} = this
-    const inputs = labels.value.map((label, i) => {
+    const inputs = labels.value.map((value, i) => {
+      const label = this.tr(value)
       const checked = indices.has(i)
       return (
         <label>

@@ -147,7 +147,7 @@ export class Dropdown extends AbstractButton {
 
     this.define<Dropdown.Props>(({Bool, List, Null, Or, Str, Tuple}) => ({
       split: [ Bool, false ],
-      menu:  [ List(Or(Str, Tuple(Str, Or(Str /*TODO*/)), Null)), [] ],
+      menu:  [ List(Or(Str, Tuple(Str, Or(Str /*TODO*/)), Null)), [], {localized: true} ],
     }))
 
     this.override<Dropdown.Props>({

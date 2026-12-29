@@ -4,6 +4,7 @@ import {IconLike} from "../../common/kinds"
 import {Callback} from "models/callbacks/callback"
 import type {CallbackLike1} from "core/util/callbacks"
 import type * as p from "core/properties"
+import {unset} from "core/properties"
 
 type ActionCallback = CallbackLike1<Menu, {item: MenuItem}>
 
@@ -31,8 +32,8 @@ export class MenuItem extends Model {
     this.define<MenuItem.Props>(({AnyRef, Bool, Func, Func0, Nullable, Or, Ref, Str}) => ({
       checked: [ Nullable(Or(Bool, Func0(Bool))), null ],
       icon: [ Nullable(Or(IconLike, Func0(Nullable(IconLike)))), null ],
-      label: [ Or(Str, Func0(Str)) ],
-      tooltip: [ Nullable(Or(Str, Func0(Nullable(Str)))), null ],
+      label: [ Or(Str, Func0(Str)), unset, {localized: true} ],
+      tooltip: [ Nullable(Or(Str, Func0(Nullable(Str)))), null, {localized: true} ],
       shortcut: [ Nullable(Str), null ],
       menu: [ Nullable(AnyRef<Menu>()), null ],
       disabled: [ Or(Bool, Func0(Bool)), false ],

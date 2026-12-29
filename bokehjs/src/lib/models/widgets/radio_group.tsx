@@ -16,7 +16,8 @@ export class RadioGroupView extends ToggleInputGroupView {
     const inline_cls = inline.value ? inputs_css.inline : null
 
     const name = unique_id()
-    const inputs = labels.value.map((label, i) => {
+    const inputs = labels.value.map((value, i) => {
+      const label = this.tr(value)
       const checked = active.value == i
       return (
         <label>

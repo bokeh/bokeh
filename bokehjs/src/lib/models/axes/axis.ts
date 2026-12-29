@@ -26,6 +26,7 @@ import {FactorRange} from "models/ranges/factor_range"
 import type {BaseTextView} from "../text/base_text"
 import {BaseText} from "../text/base_text"
 import type {ChildView} from "core/build_views"
+import type {View} from "core/view"
 import {build_view} from "core/build_views"
 import {logger} from "core/logging"
 import {isString} from "core/util/types"
@@ -49,13 +50,22 @@ export type LabelOverrides = Infer<typeof LabelOverrides>
 
 type LabelViews = Map<string | number, BaseTextView>
 
+/**
+ * Translates string labels of overrides, e.g. when they are passed on to
+ * internal models, which aren't refreshed on locale change by the document.
+ */
+export function localize_label_overrides(view: View, overrides: LabelOverrides): LabelOverrides {
+  return new Map([...dict(overrides)].map(([label, text]) => [label, view.tr(text)]))
+}
+
 export async function init_label_overrides(parent: GuideRendererView, views: LabelViews, overrides: LabelOverrides): Promise<void> {
   for (const view of views.values()) {
     view.remove()
   }
   views.clear()
   for (const [label, label_text] of dict(overrides)) {
-    const _label_text = isString(label_text) ? parse_delimited_string(label_text) : label_text
+    const text = parent.tr(label_text)
+    const _label_text = isString(text) ? parse_delimited_string(text) : text
     views.set(label, await build_view(_label_text, {parent}))
   }
 }
@@ -343,7 +353,7 @@ export abstract class AxisView extends GuideRendererView {
   }
 
   protected async _init_axis_label(): Promise<void> {
-    const {axis_label} = this.model
+    const axis_label = this.tr(this.model.properties.axis_label)
     if (axis_label != null) {
       const _axis_label = isString(axis_label) ? parse_delimited_string(axis_label) : axis_label
       this._axis_label_view = await build_view(_axis_label, {parent: this})
@@ -1474,7 +1484,7 @@ export abstract class Axis extends GuideRenderer {
       bounds:                   [ Or(Tuple(Float, Float), Auto), "auto" ],
       ticker:                   [ Ref(Ticker) ],
       formatter:                [ Ref(TickFormatter) ],
-      axis_label:               [ Nullable(Or(Str, Ref(BaseText))), null],
+      axis_label:               [ Nullable(Or(Str, Ref(BaseText))), null, {localized: true} ],
       axis_label_standoff:      [ Int, 5 ],
       axis_label_standoff_mode: [ AxisLabelStandoffMode, "tick_labels"],
       axis_label_orientation:   [ Or(LabelOrientation, Num), "parallel" ],
@@ -1482,7 +1492,7 @@ export abstract class Axis extends GuideRenderer {
       axis_label_correction_policy: [ Or(CorrectionPolicy, Auto), "auto"],
       major_label_standoff:     [ Int, 5 ],
       major_label_orientation:  [ Or(LabelOrientation, Num), "horizontal" ],
-      major_label_overrides:    [ LabelOverrides, new Map() ],
+      major_label_overrides:    [ LabelOverrides, new Map(), {localized: true} ],
       major_label_policy:       [ Ref(LabelingPolicy), () => AllLabels.create() ],
       major_tick_in:            [ Float, 2 ],
       major_tick_out:           [ Float, 6 ],
