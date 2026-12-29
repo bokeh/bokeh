@@ -13,20 +13,28 @@ from __future__ import annotations
 #-----------------------------------------------------------------------------
 # Imports
 #-----------------------------------------------------------------------------
+import asyncio
 import logging
 from collections.abc import Callable
 from types import SimpleNamespace
-from typing import Generator
+from typing import Any, Generator
 from unittest import mock
 
 import pytest
 from tornado import locks
 from tornado.httpclient import HTTPClientError, HTTPRequest
 from tornado.httpserver import HTTPServer
+from tornado.ioloop import IOLoop
 from tornado.websocket import WebSocketClosedError, websocket_connect
 
 from bokeh.application import Application
+from bokeh.application.handlers.function import FunctionHandler
+from bokeh.core.serialization import Serializer
+from bokeh.core.types import ID
+from bokeh.models import Div
 from bokeh.protocol.exceptions import ProtocolError
+from bokeh.protocol.message import Message
+from bokeh.protocol.receiver import Receiver
 from bokeh.server.tornado import BokehTornado
 from bokeh.server.views.auth_request_handler import AuthRequestHandler
 from bokeh.util.logconfig import basicConfig
@@ -192,6 +200,113 @@ def test_open_rejects_invalid_token_payload() -> None:
 
     handler.close.assert_called_once()
 
+
+@pytest.mark.parametrize("lengths", [(17,), (9, 8)], ids=["single", "aggregate"])
+async def test_websocket_rejects_expanded_patch_and_recovers(unused_tcp_port: int, lengths: tuple[int, ...]) -> None:
+    root = Div(text="original")
+    app = BokehTornado(Application(FunctionHandler(lambda doc: doc.add_root(root))),
+                       max_decompressed_bytes=16, extra_websocket_origins=[f"localhost:{unused_tcp_port}"])
+    app.initialize(IOLoop.current())
+    server = HTTPServer(app)
+    server.listen(unused_tcp_port, address="localhost")
+    connection = None
+
+    def request(lengths: tuple[int, ...], text: str) -> Message[Any]:
+        events = [
+            {"kind": "ModelChanged", "model": {"id": root.id}, "attr": "text", "new": text},
+            {"kind": "ModelChanged", "model": {"id": root.id}, "attr": "tags",
+             "new": Serializer(deferred=False).encode([b"x"*n for n in lengths])},
+        ]
+        return Message(Message.create_header("PATCH-DOC"), {"events": events})
+
+    try:
+        connection = await websocket_connect(build_ws_request(
+            f"ws://localhost:{unused_tcp_port}/ws", f"http://localhost:{unused_tcp_port}"))
+        receiver = Receiver()
+
+        async def reply() -> Message[Any]:
+            while True:
+                frame = await asyncio.wait_for(connection.read_message(), timeout=5)
+                assert frame is not None
+                message = receiver.consume(frame)
+                if message is not None:
+                    return message
+
+        assert (await reply()).msgtype == "ACK"
+        rejected = request(lengths, "rejected")
+        await connection.write_message(rejected.envelope_json)
+        error = await reply()
+        assert error.msgtype == "ERROR"
+        assert error.header["reqid"] == rejected.header["msgid"]
+        assert error.content["text"] == "Maximum decompressed byte limit exceeded"
+        assert root.text == "original" and root.tags == []
+
+        accepted = request((16,), "accepted")
+        await connection.write_message(accepted.envelope_json)
+        ok = await reply()
+        assert ok.msgtype == "OK" and ok.header["reqid"] == accepted.header["msgid"]
+        assert root.text == "accepted" and root.tags == [b"x"*16]
+    finally:
+        if connection is not None:
+            connection.close()
+        server.stop()
+        await server.close_all_connections()
+        await app.stop_async()
+
+
+async def test_websocket_repeated_inline_data_is_limited_after_reconnect(
+    monkeypatch: pytest.MonkeyPatch, unused_tcp_port: int,
+) -> None:
+    monkeypatch.setattr("bokeh.server.limits.monotonic", lambda: 0.0)
+    payload = Serializer(deferred=False).encode([b"x"*8])
+    charge = 3*len(payload[0]["data"])//4 + 8
+    monkeypatch.setattr("bokeh.server.limits._SESSION_RATE", 2*charge + 1)
+    app = BokehTornado(Application(FunctionHandler(lambda doc: doc.add_root(Div()))),
+                       max_decompressed_bytes=16,
+                       extra_websocket_origins=[f"localhost:{unused_tcp_port}"])
+    app.initialize(IOLoop.current())
+    server = HTTPServer(app)
+    server.listen(unused_tcp_port, address="localhost")
+    session_id = generate_session_id()
+    url = f"ws://localhost:{unused_tcp_port}/ws"
+    origin = f"http://localhost:{unused_tcp_port}"
+
+    async def exchange(count: int) -> list[str]:
+        connection = await websocket_connect(build_ws_request(url, origin, session_id=session_id))
+        receiver = Receiver()
+
+        async def reply() -> Message[Any]:
+            while True:
+                frame = await asyncio.wait_for(connection.read_message(), timeout=5)
+                assert frame is not None
+                if (message := receiver.consume(frame)) is not None:
+                    return message
+
+        try:
+            assert (await reply()).msgtype == "ACK"
+            [root] = app.get_session("/", session_id).document.roots
+            request = Message(Message.create_header("PATCH-DOC"), {"events": [
+                {"kind": "ModelChanged", "model": {"id": root.id}, "attr": "tags", "new": payload},
+            ]})
+            results = []
+            for _ in range(count):
+                await connection.write_message(request.envelope_json)
+                response = await reply()
+                results.append(response.msgtype)
+                if response.msgtype == "ERROR":
+                    assert response.content["text"] == "Decompression rate or capacity limit exceeded"
+            return results
+        finally:
+            connection.close()
+
+    try:
+        assert (await exchange(3)) == ["OK", "OK", "ERROR"]
+        assert (await exchange(1)) == ["ERROR"]
+    finally:
+        server.stop()
+        await server.close_all_connections()
+        await app.stop_async()
+
 #-----------------------------------------------------------------------------
 # Dev API
 #-----------------------------------------------------------------------------
@@ -214,8 +329,9 @@ def websocket_url_factory(unused_tcp_port_factory) -> Generator[Callable[[list[s
     for server in servers:
         server.stop()
 
-def build_ws_request(url: str, origin: str) -> HTTPRequest:
-    session_id = generate_session_id()
+def build_ws_request(url: str, origin: str, *, session_id: ID | None = None) -> HTTPRequest:
+    if session_id is None:
+        session_id = generate_session_id()
     token = generate_jwt_token(session_id)
     return HTTPRequest(
         url=url,
