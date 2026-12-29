@@ -115,6 +115,7 @@ class TestPatchDocument:
 
     def test_new_root_with_buffered_definition_16128(self) -> None:
         sample = self._sample_doc()
+        copy = document.Document.from_json(sample.to_json())
 
         class Payload(DataModel):
             value = Bytes(default=b"data")
@@ -126,6 +127,11 @@ class TestPatchDocument:
         [buffer] = message.buffers
         assert definition["properties"][0]["default"]["data"] == buffer
         assert buffer.to_bytes() == b"data"
+
+        apply_patch(message, copy)
+        added = copy.get_model_by_id(root.id)
+        assert isinstance(added, Payload)
+        assert added.value == b"data"
 
     def test_create_no_events(self) -> None:
         with pytest.raises(ValueError):

@@ -120,6 +120,38 @@ describe("document/defs module", () => {
     expect(doc.resolver.get("Late")).to.be.equal(cls)
   })
 
+  it("decodes buffered defaults before applying patch events (#16128)", () => {
+    const doc = Document.from_json({roots: []})
+    const values = new Float64Array([1.25, -2.5])
+    const defs: ModelDef[] = [{
+      type: "model", name: "Buffered", extends: {id: "DataModel"},
+      properties: [{
+        name: "payload", kind: "Any",
+        default: {
+          type: "ndarray", array: {type: "bytes", data: {id: "buffer"}},
+          dtype: "float64", order: BYTE_ORDER, shape: [values.length],
+        },
+      }],
+    }]
+    const buffers = new Map([["buffer", values.buffer]])
+    doc.apply_json_patch({defs, events: [{kind: "RootAdded", model: {$type: "Buffered", $id: "root"}}]}, buffers)
+    const payload = doc.roots()[0].property("payload").get_value()
+    expect(payload).to.be.instanceof(Float64NDArray)
+    expect(payload).to.be.equal(values)
+  })
+
+  it("extends the existing base when only the subclass is new in a patch (#16128)", () => {
+    const base: ModelDef = {type: "model", name: "Base", extends: {id: "DataModel"}}
+    const doc = Document.from_json({defs: [base], roots: [{$type: "Base", $id: "base"}]})
+    const Base = doc.resolver.get("Base")
+    expect_not_null(Base)
+    doc.apply_json_patch({
+      defs: [base, {type: "model", name: "Child", extends: {id: "Base"}}],
+      events: [{kind: "RootAdded", model: {$type: "Child", $id: "child"}}],
+    })
+    expect(doc.roots()[1]).to.be.instanceof(Base)
+  })
+
   it("resolves a subclass in a base class default from a patch (#16128)", () => {
     const doc = Document.from_json({roots: []})
     const defs: ModelDef[] = [{
