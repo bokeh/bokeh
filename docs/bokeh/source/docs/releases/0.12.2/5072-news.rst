@@ -1,0 +1,1 @@
+* Improved hover tooltip default styling

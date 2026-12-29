@@ -1,0 +1,1 @@
+* Added support for ``Legend`` item click events and ``Legend.{on_click,js_on_click}()`` APIs

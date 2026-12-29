@@ -1,0 +1,1 @@
+* Fixed a regression in detaching models from a document in bokehjs

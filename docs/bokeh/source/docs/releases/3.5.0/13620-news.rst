@@ -1,0 +1,1 @@
+* Added support for outline shapes to text-like glyphs (``Text``, ``TeX`` and ``MathML``)

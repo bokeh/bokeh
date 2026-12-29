@@ -1,0 +1,1 @@
+* Built-in support for stacked areas and lines

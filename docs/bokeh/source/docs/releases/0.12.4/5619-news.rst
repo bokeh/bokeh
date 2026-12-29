@@ -1,0 +1,1 @@
+* Improved documentation for the :ref:`bokeh.palettes` module.

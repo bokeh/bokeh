@@ -1,0 +1,2 @@
+* BokehJS models now reject unknown attributes with ``TypeError``. Use ``Model.user_data`` for
+  application data attached to models.

@@ -1,0 +1,1 @@
+* Reuse webdrivers for faster PNG/SVG export by default

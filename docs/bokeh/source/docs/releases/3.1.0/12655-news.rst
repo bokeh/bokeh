@@ -1,0 +1,2 @@
+* Added background, border, and padding properties to ``Text`` glyphs
+  and rounded corners to rectangular glyphs such as ``Rect`` and ``Block``.

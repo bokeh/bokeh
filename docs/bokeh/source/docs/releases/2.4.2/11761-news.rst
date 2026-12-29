@@ -1,0 +1,1 @@
+* Clarify use of color in first steps guide

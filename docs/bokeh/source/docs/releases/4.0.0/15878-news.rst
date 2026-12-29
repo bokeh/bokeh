@@ -1,0 +1,2 @@
+* Fixed palette group names ending in digits and made ``small_palettes`` consistently exclude
+  256-color variants.

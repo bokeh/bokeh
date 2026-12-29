@@ -1,0 +1,3 @@
+* Set ``axis_label_correction_policy="auto"`` to keep diagonal tick labels
+  aligned with their ticks near the edge of the canvas. The default
+  ``"always"`` preserves the existing placement.

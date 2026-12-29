@@ -1,7 +1,7 @@
 {% extends "!layout.html" %}
 
 {% block htmltitle %}
-{% if pagename == "index" %}
+{% if pagename == "index" and not bokeh_home_url %}
 <title>Bokeh Documentation — Interactive Data Visualization</title>
 {% else %}
 {{ super() }}

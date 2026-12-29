@@ -1,0 +1,1 @@
+* wheel zoom scroll capture turned off by default

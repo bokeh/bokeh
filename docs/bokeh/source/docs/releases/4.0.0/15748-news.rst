@@ -1,0 +1,2 @@
+* Pass ``tools=None`` to ``figure()`` or ``gmap()`` to create a plot without tools
+  or a toolbar. In BokehJS, pass ``tools: null`` to ``figure()``.

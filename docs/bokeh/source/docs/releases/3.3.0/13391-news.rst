@@ -1,0 +1,1 @@
+* Fixed a regression in handling root-relative server resource URLs

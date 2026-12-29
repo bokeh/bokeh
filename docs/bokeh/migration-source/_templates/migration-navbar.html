@@ -1,0 +1,5 @@
+<ul class="bd-navbar-elements navbar-nav">
+  {% for link in theme_external_links %}
+  <li class="nav-item"><a class="nav-link" href="{{ link.url }}">{{ link.name }}</a></li>
+  {% endfor %}
+</ul>

@@ -1,0 +1,103 @@
+name: Bokeh migration guide
+
+on:
+  pull_request:
+    paths:
+      - 'docs/bokeh/source/docs/releases/**'
+      - 'docs/bokeh/migration-source/**'
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      release_version:
+        description: Stable release being deployed
+        type: string
+        required: true
+
+env:
+  PYTHONPATH: ${{ github.workspace }}/src
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
+        with:
+          pixi-version: v0.83.0
+          environments: docs-py315
+          activate-environment: docs-py315
+          locked: true
+
+      - name: Generate Bokeh package metadata
+        run: python setup.py egg_info
+
+      - name: Check PR release fragments
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: python docs/bokeh/scripts/check_release_fragments.py --pr "$PR_NUMBER" --base HEAD^1
+
+      - name: Build migration preview
+        run: python docs/bokeh/scripts/build_migration.py --preview
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: migration-guide
+          path: docs/bokeh/build/migration-guide/
+          if-no-files-found: error
+
+  publish:
+    if: >-
+      github.repository == 'bokeh/bokeh' &&
+      github.event_name != 'pull_request' &&
+      (inputs.release_version != '' || github.ref == 'refs/heads/branch-4.0') &&
+      vars.ENABLE_MIGRATION_DOCS_PUBLISH == 'true'
+    runs-on: ubuntu-24.04
+    environment: publish-migration-docs
+    concurrency:
+      group: publish-migration-docs
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.release_version != '' && 'branch-4.0' || github.sha }}
+          fetch-tags: true
+
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
+        with:
+          pixi-version: v0.83.0
+          environments: docs-py315
+          activate-environment: docs-py315
+          locked: true
+
+      - name: Generate Bokeh package metadata
+        run: python setup.py egg_info
+
+      - name: Build migration guide
+        env:
+          RELEASE_VERSION: ${{ inputs.release_version }}
+        run: |
+          args=()
+          if [[ -n "$RELEASE_VERSION" ]]; then
+            args+=(--release-version "$RELEASE_VERSION")
+          fi
+          python docs/bokeh/scripts/build_migration.py "${args[@]}"
+
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ vars.AWS_MIGRATION_DOCS_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - name: Publish migration guide
+        run: |
+          aws s3 sync docs/bokeh/build/migration-guide/ s3://docs.bokeh.org/migration-guide/ --delete --only-show-errors
+          aws cloudfront create-invalidation --distribution-id E2OC6Q27H5UQ63 --paths '/migration-guide*'

@@ -1,0 +1,1 @@
+* New integration added for Django Channels

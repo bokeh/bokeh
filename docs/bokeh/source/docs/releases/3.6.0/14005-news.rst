@@ -1,0 +1,1 @@
+* Added support for data space positioning and sizing to ``ScaleBar`` annotation

@@ -1,0 +1,1 @@
+* Avoid expensive over-computing "all models" on Document init

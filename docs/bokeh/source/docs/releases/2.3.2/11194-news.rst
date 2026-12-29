@@ -1,0 +1,1 @@
+* SelectionGeometry event is slow compared to js equivalent

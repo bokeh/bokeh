@@ -1,0 +1,1 @@
+* Convenience ``construct_colorbar`` API for glyphs

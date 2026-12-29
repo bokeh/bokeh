@@ -1,0 +1,2 @@
+* Added ``AxisLabel``, ``GlyphRenderer.add_axis_labels()``, and ``CrosshairTool.add_axis_labels()``
+  for persistent frame-edge labels and transient coordinate readouts.

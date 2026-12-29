@@ -1,0 +1,1 @@
+* Efficient binary transport for sending arrays to clients

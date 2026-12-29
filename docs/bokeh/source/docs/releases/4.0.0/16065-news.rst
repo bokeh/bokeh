@@ -1,0 +1,2 @@
+* Added ``LoupeTool`` to magnify the area under the pointer without changing plot ranges.
+  The lens can follow the pointer or stay at a fixed position in the plot frame (:bokeh-issue:`1493`).

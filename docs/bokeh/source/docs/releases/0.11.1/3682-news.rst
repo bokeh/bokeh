@@ -1,0 +1,1 @@
+* headers and content type now configurable on AjaxDataSource

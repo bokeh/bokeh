@@ -1,0 +1,1 @@
+* can now create Bokeh apps directly from Jupyter Notebooks

@@ -1,0 +1,1 @@
+* Fixed glyph coordinate type hints to accept hierarchical factor sequences and NumPy string arrays.

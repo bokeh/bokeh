@@ -1,0 +1,1 @@
+* Fixed visual bug with math text used in titles

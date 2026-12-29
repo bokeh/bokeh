@@ -1,0 +1,2 @@
+* Removed public ``setter`` arguments and moved incoming document patch handling to internal APIs.
+  Property observers should use ``Model.on_change()``.

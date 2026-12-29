@@ -1,0 +1,2 @@
+* Fixed ``ColumnDataSource.patch()`` to validate multi-index sub-indices before mutating any column
+  and report out-of-bounds indices with ``ValueError``.

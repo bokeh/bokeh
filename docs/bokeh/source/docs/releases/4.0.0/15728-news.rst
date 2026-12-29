@@ -1,0 +1,2 @@
+* Replaced the ``Whisker`` annotation with the ``plot.whisker()`` helper,
+  which returns a segment glyph renderer.

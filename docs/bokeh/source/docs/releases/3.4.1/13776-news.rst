@@ -1,0 +1,1 @@
+* Enabled documentation build on Windows

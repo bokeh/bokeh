@@ -1,0 +1,1 @@
+* Use correct types with ``@pytest.mark.parametrize()``

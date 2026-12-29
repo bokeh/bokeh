@@ -1,0 +1,2 @@
+* Added Escape cancellation for annotation, dialog, drawer, and slider drags, with consistent
+  movement limits and recovery after pointer cancellation.

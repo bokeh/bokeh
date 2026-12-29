@@ -1,0 +1,4 @@
+* Added :class:`~bokeh.models.ScaledTicker`,
+  :class:`~bokeh.models.ScaledTickFormatter`, and
+  :class:`~bokeh.models.SITickFormatter` for scaled ticks, units, and SI
+  prefixes.

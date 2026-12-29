@@ -1,0 +1,1 @@
+* Fixed CodePen template in the documentation

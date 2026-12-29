@@ -1,0 +1,1 @@
+* Client side LOD downsampling for interactive tools

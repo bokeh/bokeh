@@ -1,0 +1,1 @@
+* Use native GitHub issue types in milestone checks.

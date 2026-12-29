@@ -1,0 +1,2 @@
+* Added compact binary transport for selection indices. Selection indices now use ascending order
+  with duplicates removed.

@@ -1,0 +1,1 @@
+* Package relative imports work in directory-style Bokeh apps

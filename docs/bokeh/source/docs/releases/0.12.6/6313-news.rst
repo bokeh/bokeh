@@ -1,0 +1,1 @@
+* Fine-grained sub-element patching for images and other "multi" glyphs

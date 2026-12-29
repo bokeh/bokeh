@@ -1,0 +1,1 @@
+* Make RangeTool overlay's nodes unique

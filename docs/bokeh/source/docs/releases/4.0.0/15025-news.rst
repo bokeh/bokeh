@@ -1,0 +1,3 @@
+* Redesigned input widgets with accessible virtual DOM components, shared prefix and suffix layout,
+  broader ``ValueSubmit`` support, file drag-and-drop, and disabled-state propagation. Reimplemented
+  ``MultiChoice`` without Choices.js.

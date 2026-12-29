@@ -1,0 +1,1 @@
+* Added ``perform_error_diagnostics`` configuration setting

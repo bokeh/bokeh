@@ -1,0 +1,1 @@
+* Fixed update of ranges when ``DataRange1d.range_padding`` and other properties change

@@ -100,14 +100,25 @@ window.addEventListener('DOMContentLoaded', function () {
   }
 })
 
-// Simplify the sidebar TOC on the releases page
-window.addEventListener('DOMContentLoaded', function () {
-  if (window.location.pathname.endsWith("releases.html")) {
-    [].forEach.call(document.querySelectorAll('.toc-h3'), function (el) {
-      el.parentElement.remove()
-    });
+// Forward historical release anchors to their series pages.
+function redirectReleaseAnchor() {
+  const series = document.querySelector("[data-release-series-redirect]")
+  if (series != null) {
+    const target = new URL(series.href)
+    if (window.location.hash.startsWith("#release-") || window.location.hash.startsWith("#series-release-")) {
+      target.hash = window.location.hash.replace(/^#series-/, "#")
+    }
+    window.location.replace(target.href)
+    return
   }
-})
+  const anchor = document.getElementById(window.location.hash.slice(1))
+  if (anchor?.hasAttribute("data-release-redirect")) {
+    window.location.replace(anchor.href)
+  }
+}
+
+window.addEventListener("DOMContentLoaded", redirectReleaseAnchor)
+window.addEventListener("hashchange", redirectReleaseAnchor)
 
 // Route anchors from the former module-sized model reference pages to the
 // corresponding one-class-per-page reference. URL fragments are not sent to

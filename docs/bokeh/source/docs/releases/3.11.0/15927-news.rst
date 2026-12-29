@@ -1,0 +1,2 @@
+* Release completed next-tick and timeout callbacks without waiting
+  for cyclic garbage collection.

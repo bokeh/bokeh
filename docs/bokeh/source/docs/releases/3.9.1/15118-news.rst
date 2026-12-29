@@ -1,0 +1,1 @@
+* Fixed documentation of ``bokeh.core.enums``

@@ -1,0 +1,1 @@
+* Fixed issue where ``Block`` glyph did not render correctly with reversed axes

@@ -517,14 +517,14 @@ Makefile:
 Each class page is placed in the section with the longest slug that is a
 prefix of the class's module path below ``bokeh.models``. For example, classes
 from ``bokeh.models.widgets.sliders`` are listed under ``widgets/sliders``.
-Sections are defined in :bokeh-tree:`docs/bokeh/api_reference/sections.json`.
+Sections are defined in :bokeh-tree:`docs/bokeh/scripts/api_reference/sections.json`.
 A section can also list classes explicitly, which places them in that section
 regardless of their module. If no section matches a class that isn't listed,
 generating the reference fails with an error that suggests how to fix it.
 
 Documentation builds check that the generated pages are current. Use
 ``make -C docs/bokeh reference-check`` to run the same check without changing
-any files. The underlying generator is available as ``python -m api_reference``
+any files. The underlying generator is available as ``python -m scripts.api_reference``
 when working in ``docs/bokeh``.
 
 The ``bokeh-model`` Sphinx extension discovers inherited Bokeh properties,
@@ -730,13 +730,203 @@ For example:
         defaults to all renderers on a plot.
         """)
 
-.. note::
-  :ref:`Release Notes <releases>` are generally handled by the Bokeh core team as part of
-  Bokeh's `release management`_. Each release should add a new file under
-  ``docs/bokeh/source/docs/releases`` that briefly describes the changes in the
-  release, including any migration notes. The filename should be
-  ``<version>.rst``, for example ``docs/bokeh/source/docs/releases/0.12.7.rst``.The
-  Sphinx build will automatically add this content to the list of all releases.
+.. _release_notes_and_migration_guides:
+
+Release notes and migration guides
+----------------------------------
+
+Put entries under ``docs/bokeh/source/docs/releases/<version>/`` for the exact
+release that will ship the change. The docs build groups minor and patch
+releases on their major release page. Move an unreleased entry if its target
+version changes.
+
+To submit code and notes in one step, put the command below at the end of
+your PR description when opening the PR. The bot uses the newly assigned PR
+number to commit the fragments. Keep the command outside any enclosing code
+fence, with no unrelated text after its note sections.
+
+To hide the command in the rendered PR description, wrap it in an HTML
+comment. The bot reads only the command inside that comment, so ordinary PR
+content may follow the closing ``-->``:
+
+.. code-block:: markdown
+
+    <!--
+    /release-notes
+
+    ```rst
+    .. news
+
+    * Added automatic contour labels.
+    ```
+    -->
+
+The command and note text remain visible when editing the description's
+Markdown. They are hidden in the rendered description. Published notes and
+migration recipes render normally.
+
+You can also post the command as a separate PR comment or add the fragments
+in a follow-up commit. CI checks new numbered filenames against the PR number.
+When editing an existing entry, keep its original number.
+
+The PR author or a maintainer can supply notes in the description or a comment:
+
+.. code-block:: markdown
+
+    /release-notes
+
+    ```rst
+    .. news
+
+    * Added automatic contour labels.
+
+    .. migration
+
+    Update contour labeling
+    ~~~~~~~~~~~~~~~~~~~~~~~
+
+    Replace the previous workaround with ``renderer.add_labels(...)``.
+    ```
+
+The version is inferred from ``bokehjs/package.json`` at the PR's base commit.
+Inference requires a dev or RC version. For example, ``4.0.0-dev.11`` or
+``4.0.0-rc.1`` targets ``4.0.0``. If the base still records a stable version
+such as ``3.10.2``, the bot stops without committing and asks you to specify
+``/release-notes X.Y.Z`` explicitly or update the branch's development version
+and retry. It does not guess the next release.
+To target a different version, such as a correction to an older guide, use
+``/release-notes 3.10.2`` instead.
+
+Use one fenced ``rst`` block with standalone ``.. news`` and ``.. migration``
+comment markers. Marker names are case insensitive. The bot removes the markers
+before writing the fragments. Either section may be omitted, and their order
+may be reversed. Indent marker-like lines inside code examples so they are not
+interpreted as section boundaries. Unknown or duplicate section markers and empty
+sections are rejected. A rejected command makes no commit.
+
+The earlier form with ``News`` or ``Migration`` headings and a separate fenced
+``rst`` block per section is also supported. Those headings are case insensitive
+and may include Markdown heading markers. Use either form for a command, without
+mixing them.
+
+Supply either section or both. The workflow commits the supplied text to
+``<PR>-news.rst`` and ``<PR>-migration.rst`` in the specified version directory.
+Posting another command or editing the description or comment replaces the supplied files,
+including any intervening manual edits. Omitted sections retain their files.
+An identical command creates no new commit or acknowledgement comment. Editing only the PR title or
+pushing code does not rerun the command. Later edits to the description rerun
+its command and replace any supplied fragments, including manual fragment edits.
+
+The PR author can run the command for a branch in their own personal fork.
+Commands targeting branches in the Bokeh repository or someone else's fork
+require write, maintain, or admin permission on the Bokeh repository.
+Commands shown inside fenced Markdown examples in the description are ignored.
+
+For a PR from your personal fork, open the PR's **Conversation** tab on GitHub
+and select **Allow edits from maintainers** near the bottom of the right
+sidebar. GitHub may label this checkbox **Allow edits and access to secrets
+by maintainers** when your fork contains GitHub Actions workflows.
+See `GitHub's instructions for allowing maintainer edits
+<https://docs.github.com/en/pull-requests/how-tos/work-with-forks/allowing-changes-to-a-pull-request-branch-created-from-a-fork>`__.
+
+If this setting is disabled, the bot asks you to enable it and the workflow
+fails without committing any files. After enabling it, post the command again
+or edit and save the description or original command comment to trigger another run.
+Enabling the checkbox alone does not retry the command.
+
+The bot uses a project-managed service account. Contributors do not need to
+create a token or configure repository secrets to use the command.
+
+* Add ``<PR>-news.rst`` for a user-visible change, recognizable bug fix, or
+  support change. Begin the bullet with an asterisk and a space. Indent wrapped
+  lines by two spaces. Keep one bullet with no blank lines inside it. Name the API or workflow
+  and describe what users will see. Numbered news entries and migration
+  recipes link to their PR automatically. In release
+  notes, use explicit ``:bokeh-pull:`` links in summaries or to cite another PR.
+* Add ``<PR>-migration.rst`` when an upgrade may require users to change code,
+  dependencies, configuration, or deployment. Start with a title underlined
+  with ``~``. Describe who is affected, how to recognize affected code, and what
+  to do. Include before-and-after examples when they clarify the instructions.
+* Use ``migration-topics/<topic>.rst`` for a recipe shared by several PRs. Use a
+  lowercase, hyphenated topic name. Keep published recipe filenames stable.
+* Use optional ``summary.rst`` for the release overview and multi-PR bullets.
+  The build groups PR bullets under Features, Bugs, and Tasks using cached
+  GitHub issue types and PR labels. Native GitHub types always take precedence
+  over legacy labels, including types on issues referenced in the PR description.
+  Among multiple linked native types, Feature takes precedence over Bug, then Task.
+  Legacy labels are used only when no supported native type is available.
+  For example, a native Task type beats a legacy ``type: feature`` label,
+  while a PR linked to both a native Feature and a native Bug goes under Features.
+  If the summary already lists changes, the PR entries follow under
+  Additional changes. Use ``upgrade.rst`` for
+  upgrade prerequisites or an ordered checklist. Within ``upgrade.rst``, use
+  ``~`` for headings and ``^`` for subheadings.
+
+A news entry links to the recipe with the same PR number in its version
+directory when one exists. To link to another PR's recipe, put a migration
+comment above the bullet, separated by a blank line:
+
+.. code-block:: rst
+
+    .. migration: 15510
+
+    * Added named and fractional path markings.
+
+For a fragment in ``4.0.0/``, this links to ``4.0.0/15510-migration.rst``.
+Use a topic name, such as ``.. migration: custom-extensions``, to link to
+``migration-topics/custom-extensions.rst`` in the same version directory.
+The comment is hidden in the rendered notes. CI checks that explicit targets
+exist in that version directory.
+
+When a PR supersedes earlier work in an unreleased version, update the existing
+entries in that PR.
+
+To preview the release notes and migration guide together, run from the
+repository root:
+
+.. code-block:: sh
+
+    make -C docs/bokeh html migration serve SPHINXOPTS="-j auto -D bokeh_migration_preview=1"
+
+The local viewer serves the release landing page at ``/releases/`` and the
+migration guide at ``/migration-guide/``. To build only the migration guide, use
+``make -C docs/bokeh migration``. The preview option enables links from
+unreleased news entries to their local migration recipes.
+
+Correct published entries by editing their existing files. To withdraw an
+entry, empty its file or leave only an RST comment, for example:
+
+.. code-block:: rst
+
+    .. this file is intentionally blank do not remove
+
+Keep the file in the repository. Empty, whitespace-only, or comment-only
+news fragments and migration recipes render nothing, including generated PR
+references and migration links. Empty ``summary.rst`` and ``upgrade.rst`` files
+also contribute no content. Existing empty files are preserved during imports.
+Replace the original content rather than adding a comment above text you want
+to withdraw.
+Deleting a file instead allows its tagged copy to be imported again.
+No removal markers or per-version import records are needed.
+
+Release notes use the repository's ``github-link-cards.json`` cache for
+categories and hover cards. Local docs builds do not fetch GitHub metadata.
+To fetch missing records locally, run
+``python docs/bokeh/scripts/refresh_github_link_cards.py`` with GitHub CLI access.
+Add ``--full`` to refresh every referenced PR and issue, including cached
+entries whose titles, states, or labels may have changed.
+
+The full docs build also uses the sitemap to select historical releases. To
+build against a local copy of the index, set ``BOKEH_RELEASE_SITEMAP`` to its
+path. If the sitemap is unavailable or invalid, the full docs build prints a
+notice and uses local stable Git tags for its preview. Without usable tags,
+including in source archives or shallow clones, it uses the local release
+sources and explicitly reports that publication status is unverified.
+These notices do not fail a preview built with ``-W``.
+
+Migration attribution groups such as ``(see #123, #456)`` are collected into
+the References line. Links used as part of instructional prose stay in place,
+and links inside literal code examples are not collected or changed.
 
 .. _open documentation issues: https://github.com/bokeh/bokeh/issues?q=is%3Aopen+is%3Aissue+label%3A%22tag%3A+component%3A+docs%22
 .. _Google developer documentation style guide: https://developers.google.com/style

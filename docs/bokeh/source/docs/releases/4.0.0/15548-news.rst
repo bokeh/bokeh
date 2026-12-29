@@ -1,0 +1,1 @@
+* Fixed property validation and warning suppression leaking between concurrent sessions.

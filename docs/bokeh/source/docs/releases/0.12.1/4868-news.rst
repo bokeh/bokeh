@@ -1,0 +1,1 @@
+* Add ``.visible`` property to all glyphs for easy on/off capability.

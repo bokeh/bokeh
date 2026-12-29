@@ -1,0 +1,1 @@
+* Fix PropertyValueColumnData._stream() to handle large rollover

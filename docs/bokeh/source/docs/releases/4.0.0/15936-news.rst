@@ -1,0 +1,2 @@
+* Improved shared completions for ``AutocompleteInput`` and ``StringEditor``, with additional search strategies,
+  diacritic matching, highlighted matches, search controls, and asynchronous completion providers.

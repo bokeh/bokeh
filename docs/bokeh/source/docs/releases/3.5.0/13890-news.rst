@@ -1,0 +1,1 @@
+* Added support for server-sent events, in particular for ``ClearInput`` event on input widgets

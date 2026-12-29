@@ -1,0 +1,1 @@
+* Correctly resolve custom host and port with server resources

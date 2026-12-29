@@ -1,0 +1,1 @@
+* Expanded support for polygonal hit testing and added greedy mode

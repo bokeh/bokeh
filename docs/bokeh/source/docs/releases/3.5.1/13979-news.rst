@@ -1,0 +1,1 @@
+* Restored a bit of legacy font measurement logic for Firefox ESR

@@ -1,0 +1,1 @@
+* Handle negative microseconds with %f format

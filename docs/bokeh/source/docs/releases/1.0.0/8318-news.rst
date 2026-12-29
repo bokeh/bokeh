@@ -1,0 +1,1 @@
+* Toolbar ``autohide`` property to hide toolbars when not in us

@@ -1,0 +1,1 @@
+* ``ColumnDataSource.data`` can now be set directly from a pandas ``DataFrame``.

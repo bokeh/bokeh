@@ -1,0 +1,2 @@
+* Updated extension compilation to use Node.js 22 or newer and extension-owned TypeScript, with
+  configurable dependency-cycle detection.

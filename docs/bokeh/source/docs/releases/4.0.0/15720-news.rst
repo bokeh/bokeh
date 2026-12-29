@@ -1,0 +1,3 @@
+* Property validation failures now raise ``ValidationError``, a subclass of
+  ``PropertyError`` and ``ValueError``. Both new exception classes are available
+  from ``bokeh.core.properties``. Existing ``ValueError`` handlers still work.

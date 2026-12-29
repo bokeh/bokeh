@@ -1,0 +1,2 @@
+* Simplified BokehJS DOM views, removed ``bokeh.models.dom.Text``, and fixed updates to dialog
+  titles and content.

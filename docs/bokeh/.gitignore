@@ -4,3 +4,8 @@
 /source/docs/gallery/*
 /source/docs/examples/*
 /source/_images/icons/*.svg
+/source/docs/releases/landing.inc
+/source/docs/releases/archive.rst
+/source/docs/releases/*/index.rst
+/source/docs/releases/*/*/index.rst
+!/migration-source/_templates/*.html

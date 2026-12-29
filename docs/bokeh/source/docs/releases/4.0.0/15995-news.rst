@@ -1,0 +1,2 @@
+* Added ``PolarPlot`` and ``polar_figure`` for native polar plotting with radial and angular ranges,
+  polar guides, scatter markers, and local view navigation.

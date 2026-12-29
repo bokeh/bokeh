@@ -21,7 +21,7 @@ _pixi:
 
 else
 
-.PHONY: help clean html reference reference-check reference-clean serve
+.PHONY: help clean html reference reference-check reference-clean serve migration
 
 help:
 	@echo "Please use 'make <target>' where <target> is one of"
@@ -31,6 +31,7 @@ help:
 	@echo "  reference        to regenerate the bokeh.models API reference"
 	@echo "  reference-check  to check that the generated API reference is current"
 	@echo "  reference-clean  to remove generated API reference sources"
+	@echo "  migration        to build the migration guide preview"
 	@echo "  serve            to serve the generated HTML and open a browser"
 
 # The Markdown pages and llms.txt take a second, non-parallel Sphinx build.
@@ -47,18 +48,18 @@ clean: reference-clean
 	-rm -rf source/_images/icons/*.svg
 
 reference:
-	python -m api_reference
+	python -m scripts.api_reference
 
 reference-check:
-	@python -m api_reference --check || ( \
+	@python -m scripts.api_reference --check || ( \
 		echo "Reference check failed; retrying from a clean generated tree." && \
-		python -m api_reference --clean && \
-		python -m api_reference && \
-		python -m api_reference --check \
+		python -m scripts.api_reference --clean && \
+		python -m scripts.api_reference && \
+		python -m scripts.api_reference --check \
 	)
 
 reference-clean:
-	python -m api_reference --clean
+	python -m scripts.api_reference --clean
 
 # Keep icon dependency mtimes stable across unchanged builds.
 html: reference-check
@@ -70,7 +71,10 @@ html: reference-check
 	&& echo \
 	&& echo "Build finished in $$(($$(date +%s)-start)) seconds. The HTML pages are in $(BUILDDIR)/html."
 
+migration:
+	python scripts/build_migration.py --preview
+
 serve:
-	python docserver.py
+	python scripts/docserver.py
 
 endif

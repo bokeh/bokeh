@@ -16,7 +16,7 @@ The build treats warnings as errors. A new warning is a failed build, so fix its
 ## Where things are
 
 - `docs/bokeh/source/docs/reference`: reference pages. Most content comes from docstrings and from the `help` strings of properties.
-- `docs/bokeh/api_reference`: generates the pages of the model reference. They are not committed.
+- `docs/bokeh/scripts/api_reference`: generates the pages of the model reference. They are not committed.
 - `docs/bokeh/source/rst_epilog.txt`: substitutions that are available on every page.
 - `src/bokeh/sphinxext`: Bokeh's own Sphinx directives and roles, such as `bokeh-plot`, `bokeh-model`, and `bokeh-issue`.
 

@@ -1,0 +1,1 @@
+* Added WebGL rendering support for ``Patch`` and ``Patches`` glyphs

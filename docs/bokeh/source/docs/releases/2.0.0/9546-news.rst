@@ -1,0 +1,1 @@
+* New, modern  ``MultiChoice`` widget added

@@ -1,0 +1,2 @@
+* Added vectorized arrows and renderer-owned path markings. The new
+  arrow glyph replaces the ``Arrow`` annotation.

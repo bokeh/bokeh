@@ -1,0 +1,1 @@
+* Fixed layout update when ``frame_width``, ``frame_height`` and ``frame_align`` properties change

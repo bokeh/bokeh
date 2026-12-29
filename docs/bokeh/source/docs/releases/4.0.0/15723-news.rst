@@ -1,0 +1,4 @@
+.. migration: 15510
+
+* Added ``GlyphRenderer.add_path_marking()`` and ``add_arrowheads()`` for
+  named or fractional path positions, including positions from source columns.

@@ -1,0 +1,1 @@
+* ``ColorMap`` widget was renamed to ``PaletteSelect``

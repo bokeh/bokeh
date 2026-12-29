@@ -1,0 +1,2 @@
+* Addressing a Cross-Origin Resource Sharing (CORS) issue seen in Chrome and
+  Chromium-based browsers.

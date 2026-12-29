@@ -1,0 +1,17 @@
+<nav class="bd-docs-nav bd-links" aria-label="Migration guide navigation">
+  <a class="bd-links__title" href="{{ pathto(master_doc) }}">Migration guide</a>
+  <div class="bd-toc-item navbar-nav">
+    {% for major, entries in migration_groups %}
+    <details class="migration-family"{% if major|string == migration_current_major %} open{% endif %}>
+      <summary>Bokeh {{ major }}.x</summary>
+      <ul class="nav bd-sidenav">
+        {% for minor, docname in entries %}
+        <li class="nav-item{% if docname == pagename %} current active{% endif %}">
+          <a class="reference internal" href="{{ pathto(docname) }}"{% if docname == pagename %} aria-current="page"{% endif %}>{{ major }}.{{ minor }}</a>
+        </li>
+        {% endfor %}
+      </ul>
+    </details>
+    {% endfor %}
+  </div>
+</nav>

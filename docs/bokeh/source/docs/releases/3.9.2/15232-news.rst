@@ -1,0 +1,1 @@
+* Hide attribution for invisible tile renderers

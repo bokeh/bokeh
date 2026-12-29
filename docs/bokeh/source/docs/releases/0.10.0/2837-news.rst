@@ -1,0 +1,1 @@
+* Now the glyph methods return the glyph renderer (not the plot)

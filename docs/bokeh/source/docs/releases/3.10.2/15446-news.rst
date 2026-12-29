@@ -1,0 +1,1 @@
+* Support ISO date coordinates in range transforms.

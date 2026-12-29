@@ -1,0 +1,3 @@
+* Added :class:`~bokeh.models.IndexedStackColorMapper` to color-map slices
+  of ``ImageStack`` glyphs. Palette properties moved from ``ColorMapper``
+  to :class:`~bokeh.models.PaletteMixin`.

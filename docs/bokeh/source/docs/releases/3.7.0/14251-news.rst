@@ -1,0 +1,1 @@
+* Fixed tool button visibility handling in ``Toolbar``

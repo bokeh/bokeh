@@ -1,0 +1,1 @@
+* Fixed ``PointDrawTool`` moving points incorrectly with a log axis.

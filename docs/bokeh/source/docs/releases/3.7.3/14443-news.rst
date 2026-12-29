@@ -1,0 +1,1 @@
+* Fixed Legend's rendering when scaling or on high DPI displays

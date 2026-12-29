@@ -1,0 +1,1 @@
+* Added support for inline math text expressions

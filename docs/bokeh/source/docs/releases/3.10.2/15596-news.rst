@@ -1,0 +1,3 @@
+* Support pandas 3.1 without deprecated in-place DataFrame operations in
+  ``ColumnDataSource`` and the Gapminder and Weather examples. Prevent plot
+  readiness from hanging when paint requests arrive on a busy event loop.

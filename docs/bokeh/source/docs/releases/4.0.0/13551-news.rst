@@ -1,0 +1,2 @@
+* Redesigned sliders with CSS styling and sizing. Removed the ``bar_color``
+  and ``direction`` properties and removed BokehJS ``Control``.

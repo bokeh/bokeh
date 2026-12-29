@@ -1,0 +1,1 @@
+* Fixed image hover on log scales

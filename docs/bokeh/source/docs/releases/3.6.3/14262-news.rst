@@ -1,0 +1,1 @@
+* Fixed serious data table sort performance bug

@@ -1,0 +1,1 @@
+* New ``CustomJSHover`` for highly customized tooltip fields

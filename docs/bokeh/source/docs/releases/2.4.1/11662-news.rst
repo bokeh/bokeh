@@ -1,0 +1,1 @@
+* Support "pip install" from sdist

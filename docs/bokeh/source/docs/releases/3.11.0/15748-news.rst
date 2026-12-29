@@ -1,0 +1,3 @@
+* Use ``tools=None`` in ``figure()`` or ``gmap()`` to omit tools and hide
+  the toolbar. An explicit toolbar location takes precedence. In BokehJS
+  use ``tools: null``.

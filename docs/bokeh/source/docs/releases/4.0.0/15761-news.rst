@@ -1,0 +1,2 @@
+* Added static typing for Bokeh property values, assignments, defaults, and overrides, and broadened
+  the accepted mapping types for ``ColumnDataSource.stream()``.

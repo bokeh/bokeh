@@ -1,0 +1,1 @@
+* Jupyterlab ipywidgets integrations

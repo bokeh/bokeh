@@ -1,0 +1,1 @@
+* Work around issues with initialization-time change discovery

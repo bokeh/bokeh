@@ -1,0 +1,3 @@
+* Added built-in Jupyter display, live updates, and managed notebook
+  applications. Removed the legacy ``output_notebook()`` and
+  ``push_notebook()`` APIs.

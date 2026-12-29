@@ -1,0 +1,2 @@
+* Added singular and plural plot accessors. Singular properties return one object, while plural
+  properties return a typed ``Many`` collection for broadcasting and collection operations.

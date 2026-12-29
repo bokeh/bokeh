@@ -1,0 +1,1 @@
+* Reverted changes to default values of ``BoxAnnotation.{left,right,top,bottom}``

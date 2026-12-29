@@ -1,0 +1,2 @@
+* Improved initial ``Tabs`` loading performance by rendering only the active
+  tab initially and retaining materialized tab views

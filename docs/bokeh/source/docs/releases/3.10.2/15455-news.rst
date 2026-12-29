@@ -1,0 +1,1 @@
+* Optimize serialization of NumPy string object arrays.

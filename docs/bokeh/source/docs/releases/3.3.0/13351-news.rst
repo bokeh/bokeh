@@ -1,0 +1,1 @@
+* Made all model views accessible through ``Bokeh.index``. Improved chromedriver discovery and configuration for exports.

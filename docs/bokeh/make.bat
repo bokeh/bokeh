@@ -67,27 +67,27 @@ if "%1" == "all" (
 )
 
 if "%1" == "reference" (
-	python -m api_reference
+	python -m scripts.api_reference
 	if errorlevel 1 exit /b 1
 	goto end
 )
 
 if "%1" == "reference-check" (
-	python -m api_reference --check
+	python -m scripts.api_reference --check
 	if errorlevel 1 (
 		echo.Try to clean old references.
-		python -m api_reference --clean
+		python -m scripts.api_reference --clean
 		if errorlevel 1 exit /b 1
-		python -m api_reference
+		python -m scripts.api_reference
 		if errorlevel 1 exit /b 1
-		python -m api_reference --check
+		python -m scripts.api_reference --check
 		if errorlevel 1 exit /b 1
 	)
 	goto end
 )
 
 if "%1" == "reference-clean" (
-	python -m api_reference --clean
+	python -m scripts.api_reference --clean
 	if errorlevel 1 exit /b 1
 	goto end
 )
@@ -105,7 +105,7 @@ if "%1" == "html" (
 )
 
 if "%1" == "serve" (
-	python docserver.py
+	python scripts/docserver.py
 	if errorlevel 1 exit /b 1
 	goto end
 )

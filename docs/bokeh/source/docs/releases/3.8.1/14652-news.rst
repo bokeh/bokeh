@@ -1,0 +1,1 @@
+* Restored support for ``@$name`` and improved ``replace_placeholders()``

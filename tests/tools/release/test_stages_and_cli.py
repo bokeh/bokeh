@@ -291,6 +291,7 @@ def test_deploy_workflow_uses_isolated_publishers() -> None:
         "publish-conda",
         "publish-npm",
         "publish-pypi",
+        "publish-migration-guide",
         "finalize",
     }
 

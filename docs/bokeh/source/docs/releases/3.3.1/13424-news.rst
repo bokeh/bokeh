@@ -1,0 +1,1 @@
+* Recursively run after_render() when updating children

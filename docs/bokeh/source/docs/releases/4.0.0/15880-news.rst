@@ -1,0 +1,2 @@
+* Added glyph-attached text labels and graph node and edge label helpers, with upright path rotation
+  and offsets along the local edge normal.
