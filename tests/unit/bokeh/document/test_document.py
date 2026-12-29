@@ -943,6 +943,22 @@ class TestDocument:
         assert isinstance(source, ColumnDataSource)
         assert source.data == {"date": [-11676096000000.0, 946684800000.0, 16725225600000.0]}
 
+    def test_document_and_patch_collect_types_without_instances_16128(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        doc = document.Document()
+        root = SomeDataModel()
+        doc.add_root(root)
+        encode = Serializer._encode_data_models
+
+        def check_collection(serializer: Serializer) -> list[ModelDef]:
+            definitions = encode(serializer)
+            assert SomeDataModel in serializer.collected_model_types
+            assert serializer.collected_model_objects == ()
+            return definitions
+
+        monkeypatch.setattr(Serializer, "_encode_data_models", check_collection)
+        assert "defs" in patch_doc([RootAddedEvent(doc, root)]).content
+        assert "defs" in doc.to_json(deferred=False)
+
     def test_unused_data_models_are_omitted_16128(self) -> None:
         doc = document.Document()
         doc.add_root(ColumnDataSource())

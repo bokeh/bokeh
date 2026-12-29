@@ -277,12 +277,13 @@ class Serializer:
     _check_circular: bool
     _circular: dict[ObjID, Any]
     _buffers: list[Buffer]
-    _collect_models: bool
-    _model_objects: dict[ObjID, HasProps]
+    _collect_model_types: bool
+    _model_objects: dict[ObjID, HasProps] | None
     _model_types: dict[type[HasProps], None]
 
     def __init__(self, *, references: set[Model] = set(), deferred: bool = True, check_circular: bool = False,
-            models_with_ids: set[Model] | None = None, compact: bool = False, collect_models: bool = False) -> None:
+            models_with_ids: set[Model] | None = None, compact: bool = False,
+            collect_models: bool = False, collect_model_types: bool = False) -> None:
         ''' Configure serialization identity policy.
 
         ``models_with_ids=None`` retains IDs for every encountered model and is
@@ -290,6 +291,9 @@ class Serializer:
         enables graph-minimal static serialization: only encountered members
         retain IDs, and membership does not add an otherwise unreachable model
         to the serialized graph.
+
+        ``collect_models`` records instances and their types. Use
+        ``collect_model_types`` alone to avoid retaining instances.
         '''
         self._references = {id(obj): obj.ref for obj in references}
         self._models_with_ids = None if models_with_ids is None else {id(obj) for obj in models_with_ids}
@@ -298,29 +302,31 @@ class Serializer:
         self._check_circular = check_circular
         self._circular = {}
         self._buffers = []
-        self._collect_models = collect_models
-        self._model_objects = {}
+        self._collect_model_types = collect_model_types or collect_models
+        self._model_objects = {} if collect_models else None
         self._model_types = {}
 
     @property
     def collected_model_objects(self) -> tuple[HasProps, ...]:
-        return tuple(self._model_objects.values())
+        return tuple(self._model_objects.values()) if self._model_objects is not None else ()
 
     @property
     def collected_model_types(self) -> tuple[type[HasProps], ...]:
         return tuple(self._model_types)
 
     def record_model(self, obj: HasProps) -> None:
-        if self._collect_models:
+        if self._model_objects is not None:
             self._model_objects[id(obj)] = obj
+        if self._collect_model_types:
             self._model_types[type(obj)] = None
 
     def record_model_type(self, cls: type[HasProps]) -> None:
-        if self._collect_models:
+        if self._collect_model_types:
             self._model_types[cls] = None
 
     def _definition_encoder(self) -> Serializer:
-        return Serializer(deferred=self._deferred, compact=self._compact, collect_models=True,
+        return Serializer(deferred=self._deferred, compact=self._compact,
+            collect_models=self._model_objects is not None, collect_model_types=True,
             models_with_ids=set() if self._models_with_ids is not None else None)
 
     def _encode_defaults(self, defaults: list[PropertyDef | OverrideDef]) -> None:
@@ -350,7 +356,9 @@ class Serializer:
                 definition = encoder.encode(cls)
                 known[cls] = Ref(id=ID(cls.__qualified_model__))
                 self._buffers.extend(encoder.buffers)
-                self._model_objects.update(encoder._model_objects)
+                if self._model_objects is not None:
+                    assert encoder._model_objects is not None
+                    self._model_objects.update(encoder._model_objects)
                 self._model_types.update(encoder._model_types)
                 # Defaults, including factories, can introduce additional models.
                 visit(encoder.collected_model_types)

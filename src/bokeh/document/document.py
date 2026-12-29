@@ -988,7 +988,8 @@ side of a communications channel while it was being removed on the other end.\
             deferred=deferred,
             models_with_ids=models_with_ids if model_ids == "minimal" else None,
             compact=model_ids == "minimal",
-            collect_models=True,
+            collect_models=capture_models,
+            collect_model_types=True,
         )
         config = serializer.encode(configuration)
         encoded_roots = serializer.encode(roots)
