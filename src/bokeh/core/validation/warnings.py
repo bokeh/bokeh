@@ -16,6 +16,10 @@ validation checks.
 1004 *(BOTH_CHILD_AND_ROOT)*
     Each component can be rendered in only one place, can't be both a root and in a layout.
 
+1010 *(SHADOWED_MESH_FIELDS)*
+    Cell fields hidden by a mesh's virtual fields remain accessible through
+    the underlying cell source.
+
 9999 *(EXT)*
     Indicates that a custom warning check has failed.
 
@@ -71,6 +75,10 @@ GEOMETRY_ATTRIBUTE_LENGTH_MISMATCH = Warning(
     1009,
     "GEOMETRY_ATTRIBUTE_LENGTH_MISMATCH",
     "Geometry attributes must have the same length as geometries")
+SHADOWED_MESH_FIELDS = Warning(
+    1010,
+    "SHADOWED_MESH_FIELDS",
+    "Mesh virtual fields hide cell fields. Read them through mesh.cells")
 EXT = Warning(
     9999,
     "EXT",

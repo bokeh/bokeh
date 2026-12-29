@@ -7,6 +7,65 @@ const {PI} = Math
 
 describe("hittest module", () => {
 
+  describe("check_2_segments_intersect", () => {
+    const intersect = hittest.check_2_segments_intersect
+
+    it("uses open segments by default", () => {
+      expect(intersect(0, 0, 4, 0, 4, -1, 4, 1)).to.be.equal({hit: false, x: 4, y: 0, t: 1, u: 0.5})
+    })
+
+    for (const mode of ["open", "closed"] as const) {
+      describe(`${mode} segments`, () => {
+        it("returns the fraction along each oriented segment", () => {
+          expect(intersect(0, 0, 4, 0, 2, -1, 2, 3, mode)).to.be.equal({hit: true, x: 2, y: 0, t: 0.5, u: 0.25})
+          expect(intersect(2, 3, 2, -1, 0, 0, 4, 0, mode)).to.be.equal({hit: true, x: 2, y: 0, t: 0.75, u: 0.5})
+        })
+
+        for (const t of [0, 0.5, 1]) {
+          for (const u of [0, 0.5, 1]) {
+            it(`classifies contact at t=${t}, u=${u}`, () => {
+              const hit = mode == "closed" || (t == 0.5 && u == 0.5)
+              expect(intersect(0, 0, 1, 0, t, -u, t, 1-u, mode)).to.be.equal({hit, x: t, y: 0, t, u})
+            })
+          }
+        }
+
+        for (const t of [-0.5, 1.5]) {
+          it(`reports extrapolated fractions at ${t} without a hit`, () => {
+            const x = 4*t
+            expect(intersect(0, 0, 4, 0, x, -1, x, 1, mode)).to.be.equal({hit: false, x, y: 0, t, u: 0.5})
+            expect(intersect(x, -1, x, 1, 0, 0, 4, 0, mode)).to.be.equal({hit: false, x, y: 0, t: 0.5, u: t})
+          })
+        }
+
+        it("distinguishes a true endpoint from a near miss rounded to 1", () => {
+          expect(intersect(-1e6, 0, 0, 0, 0, -1, 0, 1, mode).hit).to.be.equal(mode == "closed")
+          expect(intersect(-1e6, 0, 0, 0, 1e-11, -1, 1e-11, 1, mode).hit).to.be.false
+          expect(intersect(1e-11, -1, 1e-11, 1, -1e6, 0, 0, 0, mode).hit).to.be.false
+        })
+
+        it("recognizes a decimal endpoint on the other segment in either order", () => {
+          const first = intersect(0, 1, 0.3, 0.3, 0.1, 0.1, 0.9, 0.9, mode)
+          const second = intersect(0.1, 0.1, 0.9, 0.9, 0, 1, 0.3, 0.3, mode)
+          expect([first.t, first.hit]).to.be.equal([1, mode == "closed"])
+          expect([second.u, second.hit]).to.be.equal([1, mode == "closed"])
+        })
+
+        for (const [kind, segments] of [
+          ["parallel", [0, 0, 4, 0, 0, 1, 4, 1]],
+          ["collinear", [0, 0, 4, 0, 2, 0, 6, 0]],
+          ["collinear decimal", [0.1, 0, 0.5, 0.4, 0.2, 0.1, 0.5, 0.4]],
+          ["degenerate first", [0, 0, 0, 0, 0, 0, 1, 1]],
+          ["degenerate second", [0, 0, 1, 1, 0, 0, 0, 0]],
+        ] satisfies [string, [number, number, number, number, number, number, number, number]][]) {
+          it(`returns nulls for ${kind} segments`, () => {
+            expect(intersect(...segments, mode)).to.be.equal({hit: false, x: null, y: null, t: null, u: null})
+          })
+        }
+      })
+    }
+  })
+
   for (const [sx0, sy0, sx1, sy1] of [[0, 0, 10, 10], [10, 10, 0, 0]]) {
     const rect = {type: "rect", sx0, sy0, sx1, sy1} as const
     describe(`rectangle tests with corners (${sx0}, ${sy0}), (${sx1}, ${sy1})`, () => {

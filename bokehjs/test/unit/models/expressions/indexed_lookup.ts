@@ -1,7 +1,9 @@
 import {expect} from "#framework/assertions"
 
 import type {Arrayable} from "@bokehjs/core/types"
+import {defer} from "@bokehjs/core/util/defer"
 import {dict} from "@bokehjs/core/util/object"
+import {CustomJS} from "@bokehjs/models/callbacks/customjs"
 import {RecordDataSource} from "@bokehjs/models/sources/record_data_source"
 
 import {UnsetValueError} from "@bokehjs/core/properties"
@@ -26,6 +28,45 @@ class IDSource extends RecordDataSource {
 }
 
 describe("IndexedLookup", () => {
+  it("invalidates values cached before an in-place edit in a data callback", () => {
+    const source = ColumnDataSource.create({data: {x: [1]}})
+    const indices = ColumnDataSource.create({data: {i: [0]}})
+    const lookup = IndexedLookup.create({source, field: "x", indices: "i"})
+    source.properties.data.change.connect(() => {
+      expect(lookup.v_compute(indices)).to.be.equal([2])
+      source.get("x")[0] = 99
+      source.change.emit()
+    })
+    source.data = {x: [2]}
+    expect(lookup.v_compute(indices)).to.be.equal([99])
+  })
+
+  it("regathers after a CustomJS data callback edits a value in place", async () => {
+    const callback = CustomJS.create({
+      code: `
+        cb_obj.data.x[0] = 99
+        cb_obj.change.emit()
+      `,
+    })
+    const source = ColumnDataSource.create({data: {x: [1]}, _js_property_callbacks: {"change:data": [callback]}})
+    const indices = ColumnDataSource.create({data: {i: [0]}})
+    const lookup = IndexedLookup.create({source, field: "x", indices: "i"})
+    source.data = {x: [2]}
+    expect(lookup.v_compute(indices)).to.be.equal([2])
+    await defer()
+    expect(lookup.v_compute(indices)).to.be.equal([99])
+  })
+
+  it("regathers after an explicit edit to the index column", () => {
+    const source = ColumnDataSource.create({data: {x: [10, 20]}})
+    const indices = ColumnDataSource.create({data: {i: [[0]]}})
+    const lookup = IndexedLookup.create({source, field: "x", indices: "i"})
+    expect(lookup.v_compute(indices)).to.be.equal([[10]])
+    indices.get("i")[0] = [1]
+    indices.change.emit()
+    expect(lookup.v_compute(indices)).to.be.equal([[20]])
+  })
+
   it("rebinds dependencies without emitting an extra change on replacement", () => {
     const original = RecordDataSource.create({records: [{x: 10}]})
     const replacement = RecordDataSource.create({records: [{x: 20}]})

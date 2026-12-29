@@ -122,6 +122,25 @@ export function on_transitive_change(
   })
 }
 
+class ChangeSignal<Sender extends object> extends Signal0<Sender> {
+  explicit = false
+
+  override emit(): void {
+    this.emit_from("explicit")
+  }
+
+  // A listener can emit another change before the outer dispatch finishes.
+  emit_from(origin: "explicit" | "property"): void {
+    const previous = this.explicit
+    this.explicit = origin == "explicit"
+    try {
+      super.emit()
+    } finally {
+      this.explicit = previous
+    }
+  }
+}
+
 const _qualified_names = new WeakMap<typeof HasProps, string>()
 
 export abstract class HasProps extends Signalable() implements Equatable, Printable, Serializable, Cloneable {
@@ -339,8 +358,10 @@ export abstract class HasProps extends Signalable() implements Equatable, Printa
 
   document: Document | null = null
 
+  private readonly _change_signal = new ChangeSignal<this>(this, "change")
+
   readonly destroyed       = new Signal0<this>(this, "destroyed")
-  readonly change          = new Signal0<this>(this, "change")
+  readonly change: Signal0<this> = this._change_signal
   readonly transformchange = new Signal0<this>(this, "transformchange")
   readonly exprchange      = new Signal0<this>(this, "exprchange")
   readonly streaming       = new Signal0<this>(this, "streaming")
@@ -662,6 +683,10 @@ export abstract class HasProps extends Signalable() implements Equatable, Printa
     return this._changing
   }
 
+  protected get _explicit_change(): boolean {
+    return this._change_signal.explicit
+  }
+
   // Set a hash of model attributes on the object, firing `"change"`. This is
   // the core primitive operation of a model, updating the data and notifying
   // anyone who needs to know about the change in state. The heart of the beast.
@@ -696,7 +721,7 @@ export abstract class HasProps extends Signalable() implements Equatable, Printa
         if (!(options.no_change ?? false)) {
           while (this._pending) {
             this._pending = false
-            this.change.emit()
+            this._change_signal.emit_from("property")
           }
         }
       }

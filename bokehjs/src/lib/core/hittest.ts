@@ -3,7 +3,7 @@ import type {Arrayable} from "./types"
 import type {PathVisitor} from "./util/polygon"
 import type {Selection} from "../models/selections/selection"
 
-const {cos, max, min, sin, sqrt} = Math
+const {abs, cos, max, min, sin, sqrt} = Math
 
 export type HitTestResult = Selection | null
 
@@ -129,38 +129,54 @@ export function line_threshold(line_width: number): number {
   return max(2, line_width/2)
 }
 
-export type SegmentIntersection = {
-  hit: boolean
-  x: number | null
-  y: number | null
+export type SegmentIntersection =
+  | {hit: false, x: null, y: null, t: null, u: null}
+  | {hit: boolean, x: number, y: number, t: number, u: number}
+
+function straddles_zero(a: number, b: number): boolean {
+  return (a <= 0 && b >= 0) || (b <= 0 && a >= 0)
 }
 
+/**
+ * Intersect the supporting lines. The fractions t and u measure progress
+ * along the first and second segment and can fall outside [0, 1]. Hits
+ * exclude endpoint contacts unless the segments are closed. Parallel
+ * or degenerate segments have no unique intersection.
+ */
 export function check_2_segments_intersect(
   l0_x0: number, l0_y0: number, l0_x1: number, l0_y1: number,
-  l1_x0: number, l1_y0: number, l1_x1: number, l1_y1: number): SegmentIntersection {
-  /*
-   *  Check if 2 segments (l0 and l1) intersect. Returns a structure with
-   *  the following attributes:
-   *   * hit (boolean): whether the 2 segments intersect
-   *   * x (float): x coordinate of the intersection point
-   *   * y (float): y coordinate of the intersection point
-   */
-  const den = ((l1_y1 - l1_y0) * (l0_x1 - l0_x0)) - ((l1_x1 - l1_x0) * (l0_y1 - l0_y0))
+  l1_x0: number, l1_y0: number, l1_x1: number, l1_y1: number,
+  mode: "open" | "closed" = "open",
+): SegmentIntersection {
+  const dx0 = l0_x1 - l0_x0, dy0 = l0_y1 - l0_y0
+  const dx1 = l1_x1 - l1_x0, dy1 = l1_y1 - l1_y0
+  const den = dy1*dx0 - dx1*dy0
+  const dx = l0_x0 - l1_x0
+  const dy = l0_y0 - l1_y0
 
-  if (den == 0) {
-    return {hit: false, x: null, y: null}
-  } else {
-    let a = l0_y0 - l1_y0
-    let b = l0_x0 - l1_x0
-    const num1 = ((l1_x1 - l1_x0) * a) - ((l1_y1 - l1_y0) * b)
-    const num2 = ((l0_x1 - l0_x0) * a) - ((l0_y1 - l0_y0) * b)
-    a = num1 / den
-    b = num2 / den
-    const x = l0_x0 + (a * (l0_x1 - l0_x0))
-    const y = l0_y0 + (a * (l0_y1 - l0_y0))
-
-    return {hit: (a > 0 && a < 1) && (b > 0 && b < 1), x, y}
+  // Signed areas at the endpoints. Both can vanish for collinear segments
+  // even if the direction vectors round to slightly different slopes.
+  const t0 = dx1*dy - dy1*dx
+  const t1 = dx1*(l0_y1 - l1_y0) - dy1*(l0_x1 - l1_x0)
+  const u0 = dx0*dy - dy0*dx
+  const u1 = dx0*(l0_y0 - l1_y1) - dy0*(l0_x0 - l1_x1)
+  if (den == 0 || (t0 == 0 && t1 == 0) || (u0 == 0 && u1 == 0)) {
+    return {hit: false, x: null, y: null, t: null, u: null}
   }
+
+  // Measure each fraction from the nearer endpoint to avoid losing a
+  // crossing to roundoff at a shared vertex.
+  const t = abs(t0) <= abs(t1) ? t0/den : 1 + t1/den
+  const u = abs(u0) <= abs(u1) ? u0/den : 1 + u1/den
+  const x = t == 1 ? l0_x1 : l0_x0 + t*dx0
+  const y = t == 1 ? l0_y1 : l0_y0 + t*dy0
+
+  // A fraction just outside a segment can round to 0 or 1. Check the
+  // signed areas before accepting endpoint contacts.
+  const hit = mode == "closed"
+    ? 0 <= t && t <= 1 && 0 <= u && u <= 1 && straddles_zero(t0, t1) && straddles_zero(u0, u1)
+    : 0 < t && t < 1 && 0 < u && u < 1
+  return {hit, x, y, t, u}
 }
 
 // Given two polygons, is any vertex of one inside the other

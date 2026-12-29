@@ -125,6 +125,14 @@ describe("GeometryDataSource", () => {
     ])
   })
 
+  it("refreshes derived coordinates after an in-place geometry edit", () => {
+    const source = GeometryDataSource.create({geometries: [{type: "Point", coordinates: [2, 3]}]})
+    expect(source.get_field("x")).to.be.equal([2])
+    source.geometries[0] = {type: "Point", coordinates: [4, 3]}
+    source.change.emit()
+    expect(source.get_field("x")).to.be.equal([4])
+  })
+
   it("exposes geometry, derived coordinates, and attributes through indexed fields", () => {
     const point = {type: "Point", coordinates: [2, 3]} as const
     const source = GeometryDataSource.create({

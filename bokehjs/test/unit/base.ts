@@ -254,6 +254,7 @@ describe("default model resolver", () => {
       "MercatorTickFormatter",
       "MercatorTicker",
       "MercatorTileSource",
+      "MeshDataSource",
       "Metric",
       "MetricLength",
       "Minimum",
