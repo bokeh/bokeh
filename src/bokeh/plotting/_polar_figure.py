@@ -7,7 +7,7 @@
 """ High-level plotting for polar coordinates. """
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Final
+from typing import Any, Final
 
 from ..core.property.override import Override
 from ..models import (
@@ -18,17 +18,11 @@ from ..models import (
     FactorRange,
     PolarGrid,
     PolarPlot,
-    PolarScatter,
     RadialAxis,
     Range1d,
 )
-from ._decorators import glyph_method
 from ._tools import BaseFigureOptions, configure_tools
-from .glyph_api import resolve_marker_shortcut
-
-if TYPE_CHECKING:
-    from .._specs import AngleArg, MarkerArg, NumberArg, PositionArg, SizeArg
-    from ..models.renderers import GlyphRenderer
+from .polar_glyph_api import PolarGlyphAPI
 
 __all__ = ("polar_figure",)
 
@@ -39,8 +33,8 @@ class PolarFigureOptions(BaseFigureOptions):
 
     tools = Override(default=DEFAULT_TOOLS)
 
-class polar_figure(PolarPlot):
-    """ Create a polar plot with radial and angular ranges and scatter glyphs.
+class polar_figure(PolarPlot, PolarGlyphAPI):
+    """ Create a polar plot with radial and angular ranges and native polar glyphs.
 
     Ranges belong to the plot. Configure angle units and orientation on its
     construction-fixed ``coordinate_system`` mapping.
@@ -78,7 +72,7 @@ class polar_figure(PolarPlot):
             PolarGrid(axis=angular_axis), angular_axis,
         ])
 
-        configure_tools(self, opts, default_tooltips=[("radius", "$x"), ("theta", "$y")])
+        configure_tools(self, opts, default_tooltips=[("radius", "$radius"), ("theta", "$theta")])
 
     @property
     def plot(self) -> polar_figure:
@@ -87,15 +81,3 @@ class polar_figure(PolarPlot):
     @property
     def coordinates(self) -> None:
         return None
-
-    @glyph_method(PolarScatter, preprocess=resolve_marker_shortcut)
-    def scatter(self,
-        radius: NumberArg = "radius",
-        theta: PositionArg = "theta",
-        size: SizeArg = 4,
-        angle: AngleArg = 0.0,
-        marker: MarkerArg = "circle",
-        **kwargs: Any,
-    ) -> GlyphRenderer[PolarScatter]:
-        """ Add screen-sized markers at radius and theta positions. Use angle for marker rotation. """
-        raise NotImplementedError

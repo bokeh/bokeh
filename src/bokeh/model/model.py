@@ -228,7 +228,7 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
 
     # a canonical order for positional args that can be
     # used for any functions derived from this class
-    _args = ()
+    _args: ClassVar[tuple[str, ...]] = ()
 
     _extra_kws = {}
 

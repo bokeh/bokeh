@@ -4,6 +4,7 @@ import type {Context2d} from "core/util/canvas"
 import type {LineVector} from "core/visuals"
 import * as hittest from "core/hittest"
 import {atan2} from "core/util/math"
+import type {PolarCoordinateTransform} from "../coordinates/polar_mapping"
 import type {PathPlacementView} from "../graphics/path_placement"
 import type {MarkingGeometry} from "../graphics/marking"
 import {isNumber} from "core/util/types"
@@ -205,13 +206,13 @@ export function transform_marking_geometry(geometry: MarkingGeometry, {sx, sy, a
   return {...geometry, x, y}
 }
 
-export function marking_intersects_rect(marking: MarkingGeometry, geometry: RectGeometry): boolean {
+export function marking_intersects_rect(marking: MarkingGeometry, geometry: RectGeometry, polar: PolarCoordinateTransform | null = null): boolean {
   if (marking.x.length == 0 || marking.y.length == 0) {
     return false
   }
 
   for (let i = 0, n_i = marking.x.length; i < n_i; i++) {
-    if (hittest.point_in_rect({x: marking.x[i], y: marking.y[i]}, geometry)) {
+    if (hittest.point_in_rect({x: marking.x[i], y: marking.y[i]}, geometry) && (polar == null || polar.contains(marking.x[i], marking.y[i]))) {
       return true
     }
   }
@@ -219,11 +220,10 @@ export function marking_intersects_rect(marking: MarkingGeometry, geometry: Rect
   const n = marking.type == "polygon" ? marking.x.length : marking.x.length - 1
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % marking.x.length
-    if (hittest.segment_intersects_rect(
-      {x: marking.x[i], y: marking.y[i]},
-      {x: marking.x[j], y: marking.y[j]},
-      geometry,
-    )) {
+    const a = {x: marking.x[i], y: marking.y[i]}
+    const b = {x: marking.x[j], y: marking.y[j]}
+    if (polar != null ? polar.clip_to_sector(a, b).some(([p, q]) => hittest.segment_intersects_rect(p, q, geometry))
+                      : hittest.segment_intersects_rect(a, b, geometry)) {
       return true
     }
   }
@@ -233,10 +233,8 @@ export function marking_intersects_rect(marking: MarkingGeometry, geometry: Rect
     const x1 = max(geometry.sx0, geometry.sx1)
     const y0 = min(geometry.sy0, geometry.sy1)
     const y1 = max(geometry.sy0, geometry.sy1)
-    return hittest.point_in_poly(x0, y0, marking.x, marking.y) ||
-      hittest.point_in_poly(x1, y0, marking.x, marking.y) ||
-      hittest.point_in_poly(x1, y1, marking.x, marking.y) ||
-      hittest.point_in_poly(x0, y1, marking.x, marking.y)
+    const inside = (x: number, y: number) => (polar == null || polar.contains(x, y)) && hittest.point_in_poly(x, y, marking.x, marking.y)
+    return inside(x0, y0) || inside(x1, y0) || inside(x1, y1) || inside(x0, y1)
   }
   return false
 }
@@ -331,6 +329,13 @@ export function marking_hits_span(positioned: PositionedPathMarking, i: number, 
     return false
   }
   const marking = transform_marking_geometry(geometry, positioned)
+  const polar = positioned.path_marking.parent.renderer.polar_transform
+  if (polar != null) {
+    const {left, right, top, bottom} = polar.frame.bbox
+    const rect: RectGeometry = direction == "h" ? {type: "rect", sx0: value, sx1: value, sy0: top, sy1: bottom}
+                                                 : {type: "rect", sy0: value, sy1: value, sx0: left, sx1: right}
+    return marking_intersects_rect(marking, rect, polar)
+  }
   const values = direction == "h" ? marking.x : marking.y
   return min(...values) <= value && value <= max(...values)
 }
@@ -340,7 +345,7 @@ export function marking_hits_rect(positioned: PositionedPathMarking, i: number, 
   if (geometry == null) {
     return false
   }
-  return marking_intersects_rect(transform_marking_geometry(geometry, positioned), rect)
+  return marking_intersects_rect(transform_marking_geometry(geometry, positioned), rect, positioned.path_marking.parent.renderer.polar_transform)
 }
 
 /** Subdivide in screen space until both controls lie within 0.25px of the chord. */

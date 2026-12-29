@@ -3,14 +3,14 @@ import type {BaseLineVisuals} from "./base_line"
 import {Float32Buffer, Uint8Buffer} from "./buffer"
 import type {ReglWrapper} from "./regl_wrap"
 import {SingleLineGL} from "./single_line"
-import type {LineView} from "../line"
+import type {BaseLineView} from "../base_line"
 
 export class LineGL extends SingleLineGL {
-  constructor(regl_wrapper: ReglWrapper, override readonly glyph: LineView) {
+  constructor(regl_wrapper: ReglWrapper, override readonly glyph: BaseLineView) {
     super(regl_wrapper, glyph)
   }
 
-  override draw(indices: Int32Array, main_glyph: LineView, transform: Transform): void {
+  override draw(indices: Int32Array, main_glyph: BaseLineView, transform: Transform): void {
     this._draw_impl(indices, transform, main_glyph.glglyph!)
   }
 

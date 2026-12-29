@@ -1,10 +1,13 @@
 import {expect} from "#framework/assertions"
 import {display} from "#framework/layouts"
 
+import {figure} from "@bokehjs/api/figure"
+import {polar_figure} from "@bokehjs/api/polar_figure"
 import type {Tool} from "@bokehjs/models/tools/tool"
 import type {TapToolCallback} from "@bokehjs/models/tools/gestures/tap_tool"
 import {TapTool} from "@bokehjs/models/tools/gestures/tap_tool"
 import {Range1d} from "@bokehjs/models/ranges/range1d"
+import type {Plot, PlotView} from "@bokehjs/models/plots/plot"
 import type {XYPlotView} from "@bokehjs/models/plots/xy_plot_canvas"
 import {XYPlot} from "@bokehjs/models/plots/xy_plot"
 import {GlyphRenderer} from "@bokehjs/models/renderers"
@@ -32,7 +35,7 @@ describe("TapTool", () => {
     return view
   }
 
-  function tap(plot_view: XYPlotView, sx: number, sy: number,
+  function tap(plot_view: PlotView, sx: number, sy: number,
       modifiers: KeyModifiers = {ctrl: false, shift: false, alt: false}) {
     const event: TapEvent = {type: "tap", sx, sy, modifiers, native: new PointerEvent("pointerup")}
     const {ui_event_bus} = plot_view.canvas_view
@@ -45,6 +48,45 @@ describe("TapTool", () => {
     const {ui_event_bus} = plot_view.canvas_view
     ui_event_bus._trigger(ui_event_bus.doubletap, event)
   }
+
+  async function check_shared_line(plot: Plot, line: GlyphRenderer): Promise<void> {
+    const {view} = await display(plot)
+    const {selected} = line.data_source
+    const coordinates = view.get_coordinates()
+    tap(view, ...coordinates.compute(1, 30))
+    expect(selected.indices).to.be.equal([0])
+    expect(selected.selected_glyph).to.be.identical(line.glyph)
+    tap(view, ...coordinates.compute(4, 120))
+    expect(selected.indices).to.be.equal([3])
+    expect(selected.selected_glyph).to.be.identical(line.glyph)
+    expect(selected.line_indices).to.be.equal([2])
+    tap(view, ...coordinates.compute(4, 120))
+    expect(selected.is_empty()).to.be.true
+  }
+
+  it("keeps a shared line selected when tapping a different marker", async () => {
+    const p = figure({x_range: [0, 5], y_range: [0, 180], tools: "tap"})
+    const source = ColumnDataSource.create({data: {x: [1, 2, 3, 4], y: [30, 60, 90, 120]}})
+    const line = p.line({source})
+    p.scatter({source, size: 12})
+    await check_shared_line(p, line)
+  })
+
+  it("keeps a shared polar line selected with the markers drawn first", async () => {
+    const p = polar_figure({radial_range: [0, 5], tools: "tap"})
+    const source = ColumnDataSource.create({data: {radius: [1, 2, 3, 4], theta: [30, 60, 90, 120]}})
+    p.scatter({source, size: 12})
+    const line = p.line({source})
+    await check_shared_line(p, line)
+  })
+
+  it("selects every MultiLine row within tap tolerance", async () => {
+    const p = figure({x_range: [0, 5], y_range: [0, 5], height: 300, tools: "tap"})
+    const r = p.multi_line([[1, 4], [1, 4], [1, 4]], [[2, 2], [2.03, 2.03], [3, 3]], {line_width: 8})
+    const {view} = await display(p)
+    tap(view, ...view.get_coordinates().compute(2, 2))
+    expect(r.data_source.selected.indices).to.be.equal([0, 1])
+  })
 
   it("uses glyph hit dilation for a thin line", async () => {
     let hits = 0

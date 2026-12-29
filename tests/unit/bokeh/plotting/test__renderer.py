@@ -180,8 +180,6 @@ class Test__split_feature_trait:
         assert bpr._is_visual(name) == expected
 
 class Test__process_sequence_literals:
-    """Test that _process_sequence_literals handles line_dash sequences correctly"""
-
     def test_line_dash_as_list(self) -> None:
         """line_dash=[6, 3] should be treated as a scalar dash pattern"""
         p = figure()

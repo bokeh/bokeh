@@ -93,10 +93,10 @@ export function segment_intersects_rect(p0: Point, p1: Point, geometry: RectGeom
   const x1 = max(geometry.sx0, geometry.sx1)
   const y0 = min(geometry.sy0, geometry.sy1)
   const y1 = max(geometry.sy0, geometry.sy1)
-  return check_2_segments_intersect(p0.x, p0.y, p1.x, p1.y, x0, y0, x1, y0).hit ||
-    check_2_segments_intersect(p0.x, p0.y, p1.x, p1.y, x1, y0, x1, y1).hit ||
-    check_2_segments_intersect(p0.x, p0.y, p1.x, p1.y, x1, y1, x0, y1).hit ||
-    check_2_segments_intersect(p0.x, p0.y, p1.x, p1.y, x0, y1, x0, y0).hit
+  return check_2_segments_intersect(p0.x, p0.y, p1.x, p1.y, x0, y0, x1, y0, "closed").hit ||
+    check_2_segments_intersect(p0.x, p0.y, p1.x, p1.y, x1, y0, x1, y1, "closed").hit ||
+    check_2_segments_intersect(p0.x, p0.y, p1.x, p1.y, x1, y1, x0, y1, "closed").hit ||
+    check_2_segments_intersect(p0.x, p0.y, p1.x, p1.y, x0, y1, x0, y0, "closed").hit
 }
 
 export function dist_2_pts(p0: Point, p1: Point): number {

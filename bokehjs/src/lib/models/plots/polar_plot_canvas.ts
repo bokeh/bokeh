@@ -96,6 +96,20 @@ export class PolarPlotView extends PlotView {
     connect_range_signals(this, this.frame, () => this.state.clear())
   }
 
+  protected override _paint_empty(ctx: Context2d, frame_box: BBox): void {
+    // The rectangular frame also contains border outside the polar region.
+    const {border_fill, border_hatch} = this.visuals
+    if (border_fill.doit || border_hatch.doit) {
+      ctx.save()
+      this._trace_frame(ctx, frame_box)
+      ctx.rect_bbox(frame_box)
+      border_fill.apply(ctx, "evenodd")
+      border_hatch.apply(ctx, "evenodd")
+      ctx.restore()
+    }
+    super._paint_empty(ctx, frame_box)
+  }
+
   protected override _trace_frame(ctx: Context2d, frame_box: BBox): void {
     ctx.beginPath()
     ctx.rect_bbox(frame_box)

@@ -2,7 +2,10 @@ import * as sinon from "sinon"
 import {restorable} from "#framework/util"
 import {expect} from "#framework/assertions"
 import {create_glyph_view} from "./_util"
-import {Line} from "@bokehjs/models/glyphs/line"
+import {PolarLine} from "@bokehjs/models/glyphs/polar_line"
+import {Patch} from "@bokehjs/models/glyphs/patch"
+import type {Context2d} from "@bokehjs/core/util/canvas"
+import {Line, LineView, is_line_glyph, is_line_view} from "@bokehjs/models/glyphs/line"
 import {NormalHead} from "@bokehjs/models/annotations/arrow_head"
 import {PathPlacement} from "@bokehjs/models/graphics/path_placement"
 import {isNumber} from "@bokehjs/core/util/types"
@@ -69,4 +72,37 @@ describe("Line path_markings", () => {
       expect((view as any)._compute_can_use_webgl()).to.be.false
     })
   }
+})
+
+describe("Line family guards", () => {
+  it("recognizes Cartesian and native polar models", () => {
+    expect(is_line_glyph(Line.create())).to.be.true
+    expect(is_line_glyph(PolarLine.create())).to.be.true
+    expect(is_line_glyph(Patch.create())).to.be.false
+  })
+
+  it("recognizes Cartesian views without accepting other families", async () => {
+    expect(is_line_view(await create_glyph_view(Line.create(), {x: [1, 2], y: [1, 2]}))).to.be.true
+    expect(is_line_view(await create_glyph_view(Patch.create(), {x: [1, 2, 3], y: [1, 3, 1]}))).to.be.false
+  })
+})
+
+describe("LineView subclasses", () => {
+  it("can override painting and call the shared implementation through super", async () => {
+    let paints = 0
+    class DerivedLineView extends LineView {
+      protected override _paint(ctx: Context2d, indices: Int32Array, data?: Partial<Line.Data>): void {
+        paints++
+        super._paint(ctx, indices, data)
+      }
+    }
+    class DerivedLine extends Line {
+      static {
+        this.prototype.default_view = DerivedLineView
+      }
+    }
+    const view = await create_glyph_view(DerivedLine.create(), {x: [1, 2], y: [1, 2]})
+    expect(view).to.be.instanceof(DerivedLineView)
+    expect(paints > 0).to.be.true
+  })
 })

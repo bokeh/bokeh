@@ -5,16 +5,16 @@ import type {BaseLineVisuals} from "./base_line"
 import {Float32Buffer, Uint8Buffer} from "./buffer"
 import type {ReglWrapper} from "./regl_wrap"
 import type {AccumulateProps} from "./types"
-import type {MultiLineView} from "../multi_line"
+import type {BaseMultiLineView} from "../base_multi_line"
 
 export class MultiLineGL extends BaseLineGL {
   private _point_offsets: number[] = []
 
-  constructor(regl_wrapper: ReglWrapper, override readonly glyph: MultiLineView) {
+  constructor(regl_wrapper: ReglWrapper, override readonly glyph: BaseMultiLineView) {
     super(regl_wrapper, glyph)
   }
 
-  override draw(indices: Int32Array, main_glyph: MultiLineView, transform: Transform): void {
+  override draw(indices: Int32Array, main_glyph: BaseMultiLineView, transform: Transform): void {
     // Indices refer to whole lines not line segments
     if (this.visuals_changed) {
       this._set_visuals()
