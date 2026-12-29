@@ -45,7 +45,7 @@ describe("ZoomOutTool", () => {
     const zoom_in1 = ZoomOutTool.create({renderers: data_renderers(p1), level: 0})
     p1.add_tools(zoom_in1)
 
-    const zoom_in2 = ZoomOutTool.create({renderers: data_renderers(p2), level: 1})
+    const zoom_in2 = ZoomOutTool.create({level: 1})
     p2.add_tools(zoom_in2)
 
     const {view} = await display(row([p0, p1, p2]))

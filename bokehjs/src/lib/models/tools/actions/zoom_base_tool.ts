@@ -27,25 +27,29 @@ export abstract class ZoomBaseToolView extends PlotActionToolView<XYPlotView> {
     const x_frame_scales = new Map(frame.x_scales)
     const y_frame_scales = new Map(frame.y_scales)
 
-    const {renderers} = this.model
-    if (renderers != "auto") {
+    const {renderers, level} = this.model
+    const auto = renderers == "auto"
+    const data_renderers = auto ? this.plot_view.model.data_renderers : renderers
+
+    if (!auto || (level > 0 && data_renderers.some((r) => r.coordinates != null))) {
       const x_range_names = new Set<string>()
       const y_range_names = new Set<string>()
 
-      for (const renderer of renderers) {
+      for (const renderer of data_renderers) {
         if (renderer.coordinates == null) {
           x_range_names.add(renderer.x_range_name)
           y_range_names.add(renderer.y_range_name)
         }
       }
 
-      for (const name of x_frame_scales.keys()) {
-        if (!x_range_names.has(name)) {
+      // In auto mode only exclude the enclosing scales, and only if no renderer uses them directly.
+      for (const [name, scale] of x_frame_scales) {
+        if ((!auto || scale == frame.x_scale) && !x_range_names.has(name)) {
           x_frame_scales.delete(name)
         }
       }
-      for (const name of y_frame_scales.keys()) {
-        if (!y_range_names.has(name)) {
+      for (const [name, scale] of y_frame_scales) {
+        if ((!auto || scale == frame.y_scale) && !y_range_names.has(name)) {
           y_frame_scales.delete(name)
         }
       }
@@ -53,8 +57,6 @@ export abstract class ZoomBaseToolView extends PlotActionToolView<XYPlotView> {
 
     const x_scales = [...x_frame_scales.values()]
     const y_scales = [...y_frame_scales.values()]
-
-    const data_renderers = renderers != "auto" ? renderers : this.plot_view.model.data_renderers
 
     for (const renderer of data_renderers) {
       if (renderer.coordinates == null) {
@@ -64,7 +66,6 @@ export abstract class ZoomBaseToolView extends PlotActionToolView<XYPlotView> {
       const rv = this.plot_view.views.get_one(renderer)
 
       const process = (scale: Scale, dim: "x" | "y") => {
-        const {level} = this.model
         for (let i = 0; i < level; i++) {
           if (scale instanceof CompositeScale) {
             scale = scale.source_scale

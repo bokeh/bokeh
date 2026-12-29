@@ -59,6 +59,7 @@ import {
   WMTSTileSource,
   WheelZoomTool,
   XYPlot,
+  ZoomInTool,
 } from "@bokehjs/models"
 import {MenuView} from "@bokehjs/models/ui/menus/menu"
 import {CumSum} from "@bokehjs/models/expressions/cumsum"
@@ -2963,6 +2964,31 @@ ${view.host_selector} {
       source.stream({x: [100, 200, 300, 400, 500, 600]}, 5)
 
       expect(source.get("x")).to.be.equal(new Float64Array([200, 300, 400, 500, 600]))
+    })
+  })
+
+  describe("in issue #13600", () => {
+    it("zooms subplot and directly used ranges without zooming the enclosing frame", async () => {
+      const zoom = ZoomInTool.create({level: 1, dimensions: "height"})
+      const inner = Range1d.create({start: 0, end: 10})
+      const other = Range1d.create({start: 0, end: 20})
+      const extra = Range1d.create({start: 0, end: 40})
+      const p = fig([300, 300], {x_range: [0, 10], y_range: [0, 2], extra_y_ranges: {other, extra}, tools: [zoom]})
+      const sub = p.subplot({
+        x_source: p.x_range, y_source: inner,
+        x_target: p.x_range, y_target: Range1d.create({start: 0, end: 1}),
+      })
+      sub.scatter([5], [5])
+      p.scatter([5], [10], {y_range_name: "other"})
+
+      const {view} = await display(p)
+      view.owner.get_one(zoom).doit()
+      await view.ready
+
+      expect([inner.start, inner.end]).to.be.similar([0.5, 9.5])
+      expect([other.start, other.end]).to.be.similar([1, 19])
+      expect([extra.start, extra.end]).to.be.similar([2, 38])
+      expect([p.y_range.start, p.y_range.end]).to.be.equal([0, 2])
     })
   })
 })
