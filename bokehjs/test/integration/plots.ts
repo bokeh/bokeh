@@ -12,14 +12,15 @@ import {HTML} from "@bokehjs/models/dom"
 import type {Data} from "@bokehjs/core/types"
 
 describe("Plot", () => {
-  const f = (location: Location | null, options: {title?: string, inner?: boolean} = {}) => {
-    const {title, inner} = options
+  const f = (location: Location | null, options: {title?: string, inner?: boolean, stylesheets?: string[]} = {}) => {
+    const {title, inner, stylesheets} = options
     const p = fig([200, 200], {
       tools: "pan,reset",
       title,
       toolbar_inner: inner,
       toolbar_location: location,
       title_location: location,
+      stylesheets,
     })
     p.scatter([0, 5, 10], [0, 5, 10], {size: 10})
     return p
@@ -75,6 +76,28 @@ describe("Plot", () => {
 
   it("should allow toolbar placement right inside the frame", async () => {
     await display(f("right", {inner: true}))
+  })
+
+  it("should allow toolbar placement right inside the frame with toolbuttons outline custom styling", async () => {
+    const {view} = await display(f(
+      "right",
+      {
+        stylesheets: [`
+          :host {
+            --outline-color: #B74CA7;
+            --outline-width: 2px;
+            --outline-style: solid;
+            --highlight-color: var(--outline-color);
+          }
+        `],
+      },
+    ))
+
+    const toolbar = view.toolbar_panel
+    const toolbutton = toolbar?.toolbar_view.shadow_el.querySelector<HTMLElement>(".bk-OnOffButton")
+    toolbutton?.focus()
+
+    await view.ready
   })
 
   describe("should support toolbar's overflow menu", () => {

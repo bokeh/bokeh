@@ -267,7 +267,7 @@ export namespace Accessible {
   const w11 = Select.create({options: ["Option 1", "Option 2", "Option 3"], value: "Option 1", stylesheets: [input_style]})
   const w12 = Slider.create({value: 10, start: 0, end: 100, step: 0.5, stylesheets: [slider_style]})
 
-  const p = figure({stylesheets: [figure_style]})
+  const p = plt.figure({stylesheets: [figure_style]})
 
   p.line([2, 3, 4], [2, 4, 3], {color: "orange", legend_label: "orange", line_width: 4})
   p.line([2, 3, 4], [4, 5, 4], {color: "red", legend_label: "red", line_width: 4})
