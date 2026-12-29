@@ -13,8 +13,21 @@ Gestures
     The types of gesture tools are:
 
     - :ref:`ug_interaction_tools_pandrag`
+
+      - |box_select_icon| :ref:`BoxSelectTool <ug_interaction_tools_box_select_tool>`
+      - |auto_box_zoom_icon| :ref:`BoxZoomTool <ug_interaction_tools_box_zoom_tool>`
+      - |lasso_select_icon| :ref:`LassoSelectTool <ug_interaction_tools_lasso_select_tool>`
+      - |pan_icon| :ref:`PanTool <ug_interaction_tools_pan_tool>`
+
     - :ref:`ug_interaction_tools_clicktap`
+
+      - |poly_select_icon| :ref:`PolySelectTool <ug_interaction_tools_poly_select_tool>`
+      - |tap_icon| :ref:`TapTool <ug_interaction_tools_tap_tool>`
+
     - :ref:`ug_interaction_tools_scrollpinch`
+
+      - |wheel_zoom_icon| :ref:`WheelZoomTool <ug_interaction_tools_wheel_zoom_tool>`
+      - |wheel_pan_icon| :ref:`WheelPanTool <ug_interaction_tools_wheel_pan_tool>`
 
     For each type of gesture, only one tool can be active at any given time.
     The active tool is highlighted on the toolbar next to the
@@ -25,25 +38,50 @@ Gestures
     button in the toolbar is pressed, such as the ``ResetTool`` or
     ``ExamineTool``.
 
+    - |pan_left_icon| :ref:`ClickPanTool <ug_interaction_tools_click_pan_tool>`
+    - |copy_icon| :ref:`CopyTool <ug_interaction_tools_copy_tool>`
+    - |settings_icon| :ref:`ExamineTool <ug_interaction_tools_examine_tool>`
+    - |fullscreen_icon| :ref:`FullscreenTool <ug_interaction_tools_fullscreen_tool>`
+    - |help_icon| :ref:`HelpTool <ug_interaction_tools_help_tool>`
+    - |undo_icon| :ref:`UndoTool <ug_interaction_tools_undo_tool>`
+    - |redo_icon| :ref:`RedoTool <ug_interaction_tools_redo_tool>`
+    - |reset_icon| :ref:`ResetTool <ug_interaction_tools_reset_tool>`
+    - |save_icon| :ref:`SaveTool <ug_interaction_tools_save_tool>`
+    - |zoom_in_icon| :ref:`ZoomInTool <ug_interaction_tools_zoom_in_tool>`
+    - |zoom_out_icon| :ref:`ZoomOutTool <ug_interaction_tools_zoom_out_tool>`
+
 :ref:`ug_interaction_tools_inspectors`
     These are passive tools that report information or annotate plots in some
     way, such as the ``HoverTool`` or ``CrosshairTool``.
+
+    - |crosshair_icon| :ref:`CrosshairTool <ug_interaction_tools_crosshair_tool>`
+    - |loupe_icon| :ref:`LoupeTool <ug_interaction_tools_loupe_tool>`
+    - |hover_icon| :ref:`HoverTool <ug_interaction_tools_hover_tool>`
 
 :ref:`ug_interaction_tools_edit`
     These are sophisticated multi-gesture tools that can add, delete, or modify
     glyphs on a plot. Since they may respond to several gestures at once, an
     edit tool when activated will potentially deactivate multiple single-gesture tools.
 
-This chapter contains information about all the individual tools and describes how
-the toolbar may be configured.
+    - |box_edit_icon| :ref:`BoxEditTool <ug_interaction_tools_box_edit_tool>`
+    - |freehand_draw_icon| :ref:`FreehandDrawTool <ug_interaction_tools_freehand_draw_tool>`
+    - |point_draw_icon| :ref:`PointDrawTool <ug_interaction_tools_point_draw_tool>`
+    - |poly_draw_icon| :ref:`PolyDrawTool <ug_interaction_tools_poly_draw_tool>`
+    - |poly_edit_icon| :ref:`PolyEditTool <ug_interaction_tools_poly_edit_tool>`
+
+This page describes each tool in two parts: **Interaction** explains how to
+interact with the tool in a plot, and **Configuration** explains how to add and
+configure the tool in your own plots. It also describes how the toolbar may be
+configured.
 
 .. _ug_interaction_tools_toolbar:
 
 Positioning the toolbar
 -----------------------
 
-By default, Bokeh plots come with a toolbar to the right of the plot. You can
-change the location of the toolbar or remove it.
+By default, Bokeh plots come with a toolbar to the right of the plot (grid
+plots place a shared toolbar above the grid). You can change the location of
+the toolbar or remove it.
 
 You can specify the toolbar location by passing the ``toolbar_location``
 parameter to the |figure| function. Valid values are:
@@ -75,6 +113,10 @@ outside of the area where the axis is drawn.
 
 Specifying tools
 ----------------
+
+By default, |figure| adds the ``pan``, ``wheel_zoom``, ``auto_box_zoom``,
+``save``, ``reset``, and ``help`` tools. The section for each tool below gives
+its names.
 
 At the lowest |bokeh.models| level, you can add tools to a ``Plot`` by
 passing instances of ``Tool`` objects to the ``add_tools()`` method:
@@ -277,6 +319,27 @@ For more information, see the reference guide's entries for
 :class:`PolySelectTool.overlay <bokeh.models.tools.PolySelectTool.overlay>`, and
 :class:`RangeTool.overlay <bokeh.models.tools.RangeTool.overlay>`.
 
+.. _ug_interaction_tools_selections:
+
+Working with selections
+-----------------------
+
+The selection tools (``BoxSelectTool``, ``LassoSelectTool``, ``PolySelectTool``,
+and ``TapTool``) share the same keyboard modifiers. Hold Shift to add to the
+current selection, Ctrl to intersect with it, or Shift+Ctrl to subtract from
+it. Press the Escape key to clear the selection. The selected data points are
+highlighted, and the other data points are dimmed.
+
+The selection tools update the |Selection| object of a glyph's data source.
+After a selection is made, the indices of the selected points are available
+from its properties. For example:
+
+.. code-block:: python
+
+    source.selected.indices
+
+will hold the selected indices in the common case of a "scatter" type glyph.
+
 .. _ug_interaction_tools_pandrag:
 
 Pan/Drag tools
@@ -286,40 +349,63 @@ You can use these tools by panning (on touch devices) or left-dragging (on
 mouse devices). Only one pan/drag tool may be active at a time. Where
 applicable, Pan/Drag tools will respect any max and min values set on ranges.
 
+.. _ug_interaction_tools_box_select_tool:
+
 BoxSelectTool
 ~~~~~~~~~~~~~
 
-* name: ``'box_select'``
+* name: ``'box_select'``, ``'xbox_select'``, ``'ybox_select'``
 * icon: |box_select_icon|
+
+**Interaction:** Click and drag to draw a box around the area to select. The
+data points within the box are selected. The ``xbox_select`` and
+``ybox_select`` variations restrict the box to the x or y direction. See
+:ref:`ug_interaction_tools_selections` for the keyboard modifiers.
+
+Configuration
+'''''''''''''
 
 The box selection tool allows you to define a rectangular selection
 by left-dragging a mouse, or dragging a finger across the plot area.
 You can configure the box select tool to select across only one dimension by
 setting the ``dimensions`` property to ``width`` or ``height`` instead of the
-default ``both``.
+default ``both``. Additionally, there are tool names ``'xbox_select'`` and
+``'ybox_select'``, respectively. See :ref:`ug_interaction_tools_selections`
+for how to access the selected points.
 
-After a selection is made, the indices of the selected points are available
-from properties on the |Selection| object for a glyph data source. For example:
-
-.. code-block:: python
-
-    source.selected.indices
-
-will hold the selected indices in the common case of a "scatter" type glyph.
-
-.. note::
-    To make multiple selections, press the SHIFT key. To clear the
-    selection, press the ESC key.
+.. _ug_interaction_tools_box_zoom_tool:
 
 BoxZoomTool
 ~~~~~~~~~~~
 
-* name: ``'box_zoom'``
-* icon: |box_zoom_icon|
+* name: ``'auto_box_zoom'``, ``'box_zoom'``, ``'xbox_zoom'``, ``'ybox_zoom'``
+* icon: |auto_box_zoom_icon| (``auto``), |box_zoom_icon| (``both``)
+
+Interaction
+'''''''''''
+
+Click and drag to draw a box around the area to zoom in. The plot zooms in to
+the area defined by the box. In the default ``auto_box_zoom`` mode, a mostly
+horizontal drag zooms only the x direction, a mostly vertical drag zooms only
+the y direction, and any other drag zooms both. The ``box_zoom`` variation
+always zooms both directions, and ``xbox_zoom`` and ``ybox_zoom`` zoom only
+the x or y direction.
+
+Configuration
+'''''''''''''
 
 The box zoom tool allows you to define a rectangular region to zoom the
 plot bounds to by left-dragging a mouse, or dragging a finger across the
 plot area.
+
+The ``dimensions`` property controls which directions are zoomed. It accepts
+``width``, ``height``, ``both``, or ``auto``. With ``auto`` (the default, and
+the ``'auto_box_zoom'`` tool name used by |figure|'s default tools), the
+direction is inferred from the shape of the drag. The tool names
+``'box_zoom'``, ``'xbox_zoom'``, and ``'ybox_zoom'`` correspond to ``both``,
+``width``, and ``height``, respectively.
+
+.. _ug_interaction_tools_lasso_select_tool:
 
 LassoSelectTool
 ~~~~~~~~~~~~~~~
@@ -327,27 +413,29 @@ LassoSelectTool
 * name: ``'lasso_select'``
 * icon: |lasso_select_icon|
 
-The lasso selection tool allows you to define an arbitrary region for
-selection by left-dragging a mouse, or dragging a finger across the plot area.
+**Interaction:** Click and drag to draw a lasso around the area to select. The
+data points within the lasso are selected. See
+:ref:`ug_interaction_tools_selections` for the keyboard modifiers.
 
-After a selection is made, the indices of the selected points are available
-from properties on the |Selection| object for a glyph data source. For example:
+**Configuration:** The lasso selection tool allows you to define an arbitrary
+region for selection by left-dragging a mouse, or dragging a finger across the
+plot area. See :ref:`ug_interaction_tools_selections` for how to access the
+selected points.
 
-.. code-block:: python
-
-    source.selected.indices
-
-will hold the selected indices in the common case of a "scatter" type glyph.
-
-.. note::
-    To make a multiple selection, press the SHIFT key. To clear the selection,
-    press the ESC key.
+.. _ug_interaction_tools_pan_tool:
 
 PanTool
 ~~~~~~~
 
 * name: ``'pan'``, ``'xpan'``, ``'ypan'``,
 * icon: |pan_icon|
+
+**Interaction:** Click and drag to pan the plot. The plot moves in the
+direction of the drag. The ``xpan`` and ``ypan`` variations restrict panning to
+the x or y direction.
+
+Configuration
+'''''''''''''
 
 The pan tool allows you to pan the plot by left-dragging a mouse or dragging a
 finger across the plot region.
@@ -365,47 +453,57 @@ Click/Tap tools
 Use these tools by tapping (on touch devices) or left-clicking (on
 mouse devices). Only one click/tap tool may be active at a time.
 
+.. _ug_interaction_tools_poly_select_tool:
+
 PolySelectTool
 ~~~~~~~~~~~~~~
 
 * name: ``'poly_select'``
 * icon: |poly_select_icon|
 
-The polygon selection tool allows you to define an arbitrary polygonal
-region for selection by left-clicking a mouse, or tapping a finger at different
-locations.
+**Interaction:** Click (or tap on a touch device) to add each vertex of a
+polygon around the area to select. Press Enter (or long-press) to finish the
+polygon and select the data points within it. Press the Escape key once to
+discard an unfinished polygon, and again to clear the selection. See
+:ref:`ug_interaction_tools_selections` for the keyboard modifiers.
 
-After a selection is made, the indices of the selected points are available
-from properties on the |Selection| object for a glyph data source. For example:
+**Configuration:** The polygon selection tool allows you to define an arbitrary
+polygonal region for selection by left-clicking a mouse, or tapping a finger at
+different locations. See :ref:`ug_interaction_tools_selections` for how to
+access the selected points.
 
-.. code-block:: python
-
-    source.selected.indices
-
-will hold the selected indices in the common case of a "scatter" type glyph.
-
-.. note::
-    Complete the selection by making press tap on the canvas. To make
-    a multiple selection, press the SHIFT key. To clear the selection,
-    press the ESC key.
+.. _ug_interaction_tools_tap_tool:
 
 TapTool
 ~~~~~~~
 
-* name: ``'tap'``
+* name: ``'tap'``, ``'doubletap'``, ``'click'``
 * icon: |tap_icon|
 
+Interaction
+'''''''''''
+
+Click (or tap on a touch device) on a data point to select it. The
+``doubletap`` variation requires a double click (or double tap) instead. Any
+actions defined by the plot creator, such as opening a URL, are triggered.
+
+The ``click`` variation inspects data points instead of selecting them. It
+triggers the actions defined by the plot creator, but the selection doesn't
+change.
+
+See :ref:`ug_interaction_tools_selections` for the keyboard modifiers.
+
+Configuration
+'''''''''''''
+
 The tap selection tool allows you to select single points by clicking
-the left mouse button, or tapping with a finger.
+the left mouse button, or tapping with a finger. See
+:ref:`ug_interaction_tools_selections` for how to access the selected points.
 
-After a selection is made, the indices of the selected points are available
-from properties on the |Selection| object for a glyph data source. For example:
-
-.. code-block:: python
-
-    source.selected.indices
-
-will hold the selected indices in the common case of a "scatter" type glyph.
+Set the ``gesture`` property to ``"doubletap"`` to trigger the tool with a
+double tap instead, or use the ``'doubletap'`` tool name. Set the ``behavior``
+property to ``"inspect"`` to inspect data points without changing the
+selection, or use the ``'click'`` tool name.
 
 Set a glyph's ``hit_dilation`` to expand point hits by that many screen pixels
 without drawing a wider glyph. The default is ``3`` for supported stroked
@@ -434,10 +532,6 @@ In this example, segment hits extend 6 pixels beyond the stroke while circle
 marker hits stay at their usual size. Dilation does not change rendering or
 region selection.
 
-.. note::
-    To make a multiple selection, press the SHIFT key. To clear the selection,
-    press the ESC key.
-
 .. _ug_interaction_tools_scrollpinch:
 
 Scroll/Pinch tools
@@ -446,11 +540,22 @@ Scroll/Pinch tools
 Use these tools by pinching (on touch devices) or scrolling (on
 mouse devices). Only one scroll/pinch tool may be active at a time.
 
+.. _ug_interaction_tools_wheel_zoom_tool:
+
 WheelZoomTool
 ~~~~~~~~~~~~~
 
 * name: ``'wheel_zoom'``, ``'xwheel_zoom'``, ``'ywheel_zoom'``
 * icon: |wheel_zoom_icon|
+
+**Interaction:** Scroll with the mouse wheel (or pinch on a touch device) to
+zoom in and out of the plot, centered on the mouse cursor position. The
+``xwheel_zoom`` and ``ywheel_zoom`` variations restrict zooming to the x or y
+direction. If the plot creator requires a modifier key, the plot shows a
+message such as "use Ctrl + scroll to zoom".
+
+Configuration
+'''''''''''''
 
 You can use the wheel zoom tool to zoom the plot in and out, centering on the current
 mouse location. It will respect any min and max values and ranges, preventing
@@ -461,15 +566,24 @@ the x-axis or the y-axis by setting the ``dimensions`` property to
 a list containing ``width`` or ``height``. Additionally, there are tool names
 ``'xwheel_zoom'`` and ``'ywheel_zoom'``, respectively.
 
+Set the ``modifiers`` property, for example to ``"ctrl"``, to zoom only while
+the given modifier keys are pressed.
+
+.. _ug_interaction_tools_wheel_pan_tool:
+
 WheelPanTool
 ~~~~~~~~~~~~
 
 * name: ``'xwheel_pan'``, ``'ywheel_pan'``
 * icon: |wheel_pan_icon|
 
-The wheel pan tool translates the plot window along a specified
-dimension without changing the window's aspect ratio. It will respect any
-min and max values and ranges, preventing panning beyond these values.
+**Interaction:** Scroll with the mouse wheel to pan the plot horizontally
+(``xwheel_pan``) or vertically (``ywheel_pan``). The tool's tooltip in the
+toolbar indicates the pan direction.
+
+**Configuration:** The wheel pan tool translates the plot window along a
+specified dimension without changing the window's aspect ratio. It will respect
+any min and max values and ranges, preventing panning beyond these values.
 
 .. _ug_interaction_tools_actions:
 
@@ -479,10 +593,53 @@ Actions
 Actions are operations that are activated only when their button in the toolbar
 is tapped or clicked. They are typically modal or immediate-acting.
 
+.. _ug_interaction_tools_click_pan_tool:
+
+ClickPanTool
+~~~~~~~~~~~~
+
+* name: ``'pan_left'``, ``'pan_right'``, ``'pan_up'``, ``'pan_down'``
+* icon: |pan_left_icon| (``pan_left``)
+
+**Interaction:** Click to move the view by a fixed step in the direction shown
+on the tool's icon.
+
+**Configuration:** The click pan tool pans the plot by a fixed amount each time
+its button is clicked. Set the ``direction`` property to ``"left"``,
+``"right"``, ``"up"``, or ``"down"``, or use the tool names ``'pan_left'``,
+``'pan_right'``, ``'pan_up'``, and ``'pan_down'``. The ``factor`` property sets
+the step as a percentage of the range (10% by default).
+
+.. _ug_interaction_tools_copy_tool:
+
+CopyTool
+~~~~~~~~
+
+* name: ``'copy'``
+* icon: |copy_icon|
+
+**Interaction:** Click to copy an image of the plot to the clipboard. You can
+then paste the image into other applications. This requires a browser that
+supports copying images to the clipboard.
+
+**Configuration:** The copy tool copies an image of the plot to the clipboard.
+It depends on the browser, and may not work in some browsers or may require the
+web page to be granted additional permissions.
+
+.. _ug_interaction_tools_examine_tool:
+
 ExamineTool
 ~~~~~~~~~~~
 
 * name: ``'examine'``
+* icon: |settings_icon|
+
+**Interaction:** Click to open a dialog with all the objects that are part of
+the plot and their property values. Type in the text fields to filter the
+objects and properties.
+
+Configuration
+'''''''''''''
 
 The examine tool displays a modal dialog that affords a view of all the current
 property values for every object that is part of the plot.
@@ -491,13 +648,50 @@ property values for every object that is part of the plot.
     In the future, the ``ExamineTool`` will be activated via a context menu and
     be available for all objects, not only plots.
 
+.. _ug_interaction_tools_fullscreen_tool:
+
+FullscreenTool
+~~~~~~~~~~~~~~
+
+* name: ``'fullscreen'``
+* icon: |fullscreen_icon|
+
+**Interaction:** Click to expand the plot to fill the screen. Click the tool
+again (or press the Escape key) to exit fullscreen mode.
+
+**Configuration:** The fullscreen tool toggles the element that owns the
+toolbar, usually the plot, in and out of fullscreen mode. The tool has no
+tool-specific properties.
+
+.. _ug_interaction_tools_help_tool:
+
+HelpTool
+~~~~~~~~
+
+* name: ``'help'``
+* icon: |help_icon|
+
+**Interaction:** Click to open this page, or another page chosen by the plot
+creator, in a new browser tab.
+
+**Configuration:** The help tool opens a help page when clicked. Set the
+``redirect`` property to the URL of the page to open, and the ``description``
+property to change the tool's tooltip.
+
+.. _ug_interaction_tools_undo_tool:
+
 UndoTool
 ~~~~~~~~
 
 * name: ``'undo'``
 * icon: |undo_icon|
 
-The undo tool restores the previous state of the plot.
+**Interaction:** Click to undo the last action, such as a zoom or a selection.
+The tool is disabled when there is nothing to undo.
+
+**Configuration:** The undo tool restores the previous state of the plot.
+
+.. _ug_interaction_tools_redo_tool:
 
 RedoTool
 ~~~~~~~~
@@ -505,7 +699,13 @@ RedoTool
 * name: ``'redo'``
 * icon: |redo_icon|
 
-The redo tool reverses the last action performed by the undo tool.
+**Interaction:** Click to reapply the last action that you undid with the undo
+tool. The tool is disabled when there is nothing to redo.
+
+**Configuration:** The redo tool reverses the last action performed by the undo
+tool.
+
+.. _ug_interaction_tools_reset_tool:
 
 ResetTool
 ~~~~~~~~~
@@ -513,7 +713,14 @@ ResetTool
 * name: ``'reset'``
 * icon: |reset_icon|
 
-The reset tool restores the plot ranges to their original values.
+**Interaction:** Click to return the plot to its initial view. Any zoom, pan,
+and selection is removed, and the undo history is cleared.
+
+**Configuration:** The reset tool restores the plot ranges to their original
+values, clears any selections, and clears the undo history. Set the plot's
+``reset_policy`` to ``"event_only"`` to only emit a ``Reset`` event instead.
+
+.. _ug_interaction_tools_save_tool:
 
 SaveTool
 ~~~~~~~~
@@ -521,16 +728,25 @@ SaveTool
 * name: ``'save'``
 * icon: |save_icon|
 
-The save tool allows you to save a PNG image of the plot. By default, you will be
+**Interaction:** Click to save the plot as an image (usually PNG). If the plot
+creator hasn't set a file name, you're asked to enter one. The tool's menu also
+has options to copy the image to the clipboard or open it in a new browser tab.
+
+Configuration
+'''''''''''''
+
+The save tool allows you to save an image of the plot. By default, you will be
 prompted for a filename. Alternatively, you can create an instance of the tool
 yourself and provide a filename:
 
 .. code-block:: python
 
-    SaveTool(filename='custom_filename') # png extension not needed
+    SaveTool(filename='custom_filename') # extension not needed
 
 Either way, the file will then be downloaded directly or a modal dialog will open
 depending on your browser.
+
+.. _ug_interaction_tools_zoom_in_tool:
 
 ZoomInTool
 ~~~~~~~~~~
@@ -538,13 +754,23 @@ ZoomInTool
 * name: ``'zoom_in'``, ``'xzoom_in'``, ``'yzoom_in'``
 * icon: |zoom_in_icon|
 
-The zoom-in tool increases the zoom of the plot. It will respect any min and max
-values and ranges, preventing zooming in and out beyond these.
+**Interaction:** Click to zoom in by one step, centered on the center of the
+plot. The ``xzoom_in`` and ``yzoom_in`` variations zoom in only in the x or y
+direction.
 
-You can configure the wheel zoom tool to act only on either
+Configuration
+'''''''''''''
+
+The zoom-in tool increases the zoom of the plot by ``factor`` (10% by default).
+It will respect any min and max values and ranges, preventing zooming in and out
+beyond these.
+
+You can configure the zoom-in tool to act only on either
 the x-axis or the y-axis by setting the ``dimensions`` property to
 a list containing ``width`` or ``height``. Additionally, there are tool names
 ``'xzoom_in'`` and ``'yzoom_in'``, respectively.
+
+.. _ug_interaction_tools_zoom_out_tool:
 
 ZoomOutTool
 ~~~~~~~~~~~
@@ -552,13 +778,21 @@ ZoomOutTool
 * name: ``'zoom_out'``, ``'xzoom_out'``, ``'yzoom_out'``
 * icon: |zoom_out_icon|
 
-The zoom-out tool decreases the zoom level of the plot. It will respect any min and
-max values and ranges, preventing zooming in and out beyond these values.
+**Interaction:** Click to zoom out by one step, centered on the center of the
+plot. The ``xzoom_out`` and ``yzoom_out`` variations zoom out only in the x or
+y direction.
 
-You can configure the wheel zoom tool to act only on either
+Configuration
+'''''''''''''
+
+The zoom-out tool decreases the zoom level of the plot by ``factor`` (10% by
+default). It will respect any min and max values and ranges, preventing zooming
+in and out beyond these values.
+
+You can configure the zoom-out tool to act only on either
 the x-axis or the y-axis by setting the ``dimensions`` property to
 a list containing ``width`` or ``height``. Additionally, there are tool names
-``'xzoom_in'`` and ``'yzoom_in'``, respectively.
+``'xzoom_out'`` and ``'yzoom_out'``, respectively.
 
 .. _ug_interaction_tools_inspectors:
 
@@ -567,18 +801,29 @@ Inspectors
 
 Inspectors are passive tools that annotate or report information about
 the plot based on the current cursor position. Multiple inspectors may be
-active at any given time. You can toggle the active state of an inspector
-in the inspectors menu in the toolbar.
+active at any given time. Inspectors are active by default. Click an
+inspector's button in the toolbar to turn it off or back on. Use the toolbar's
+``active_inspect`` property to control which inspectors are initially active
+(see :ref:`ug_interaction_tools_setting_active_tools`).
+
+.. _ug_interaction_tools_crosshair_tool:
 
 CrosshairTool
 ~~~~~~~~~~~~~
 
-* name: ``'crosshair'``
-* menu icon: |crosshair_icon|
+* name: ``'crosshair'``, ``'xcrosshair'``, ``'ycrosshair'``
+* icon: |crosshair_icon|
 
-The crosshair tool draws a crosshair annotation over the plot, centered on
-the current mouse position. You can configure the crosshair tool dimensions
-by setting the ``dimensions`` property to ``width``, ``height``, or ``both``.
+**Interaction:** Move the mouse over the plot to show horizontal and vertical
+lines that follow the mouse cursor. Use them to read the x and y coordinates of
+the cursor. The ``xcrosshair`` and ``ycrosshair`` variations show only one of
+the two lines.
+
+**Configuration:** The crosshair tool draws a crosshair annotation over the
+plot, centered on the current mouse position. You can configure the crosshair
+tool dimensions by setting the ``dimensions`` property to ``width``,
+``height``, or ``both``. Additionally, there are tool names ``'xcrosshair'``
+and ``'ycrosshair'``, respectively.
 
 .. _ug_interaction_tools_loupe_tool:
 
@@ -586,41 +831,47 @@ LoupeTool
 ~~~~~~~~~
 
 * name: ``'loupe'``
-* menu icon: |loupe_icon|
+* icon: |loupe_icon|
 
-Use ``tools="loupe"`` to magnify the area under the pointer without changing
-the plot ranges. The ``size`` property sets the lens diameter in CSS pixels
-(default 160) and ``magnification`` sets the scale factor (default 3).
-The lens shrinks to fit small frames. Move the pointer along the curves
-to see the individual points.
+Interaction
+'''''''''''
+
+Move the pointer over the plot to magnify the area under it, without changing
+the plot ranges. The ring at the center of the lens marks the point under the
+pointer. The lens disappears when the pointer leaves the frame or you turn off
+the tool.
+
+By default, the lens follows the pointer. Near an edge or corner, the lens
+shifts inward and shades the area outside the frame. In the plot's context
+menu, open **Loupe** to choose **Follow pointer** or one of nine fixed
+positions. You can also press and hold the Loupe button in the toolbar to
+choose a position. The dot in each icon shows where the lens will appear.
+
+Hover tooltips and crosshair lines follow the original pointer position.
+The lens covers plot overlays, including crosshair lines and selection
+outlines, wherever they overlap it. To keep a selection outline visible
+near the pointer, move the lens to a fixed position such as the top right.
+
+Configuration
+'''''''''''''
+
+Use ``tools="loupe"`` to add the tool. The ``size`` property sets the lens
+diameter in CSS pixels (default 160) and ``magnification`` sets the scale
+factor (default 3). The lens shrinks to fit small frames. Move the pointer
+along the curves to see the individual points.
 
 .. bokeh-plot:: __REPO__/examples/interaction/tools/loupe_basic.py
     :source-position: above
 
-By default, ``location="auto"`` makes the lens follow the pointer. Near an
-edge or corner, the lens shifts inward and shades the area outside the
-frame. To keep the lens in one place while inspecting different points,
-set ``location`` to one of the :data:`~bokeh.core.enums.Anchor` names, such
-as ``"top_right"``, ``"left"``, or ``"center"``.
-
-In the plot's context menu, open **Loupe** to choose **Follow pointer**
-or one of nine fixed positions. You can also press and hold the Loupe
-button in the toolbar to choose a position. The dot in each icon shows
-where the lens will appear.
-
-In both modes, the ring at the center of the lens marks the point under
-the pointer. The lens disappears when the pointer leaves the frame or
-you turn off the tool.
+By default, ``location="auto"`` makes the lens follow the pointer. To keep the
+lens in one place while inspecting different points, set ``location`` to one
+of the :data:`~bokeh.core.enums.Anchor` names, such as ``"top_right"``,
+``"left"``, or ``"center"``.
 
 The loupe magnifies the rendered plot, including marker sizes and line
 widths. Overlapping marks stay overlapped. With Canvas or WebGL, edges
 can look blurry at high magnification. Use ``output_backend="svg"``
 to keep vector glyphs sharp.
-
-Hover tooltips and crosshair lines follow the original pointer position.
-The lens covers plot overlays, including crosshair lines and selection
-outlines, wherever they overlap it. To keep a selection outline visible
-near the pointer, move the lens to a fixed position such as ``"top_right"``.
 
 The lens uses the theme background behind transparent areas of the plot.
 It cannot show content drawn separately behind the plot, such as the
@@ -640,15 +891,22 @@ HoverTool
 ~~~~~~~~~
 
 * name: ``'hover'``
-* menu icon: |hover_icon|
+* icon: |hover_icon|
+
+**Interaction:** Move the mouse over data points to show a tooltip. The tooltip
+shows information about the data point under the mouse cursor, such as its
+coordinates and any additional information defined by the plot creator.
+
+Configuration
+'''''''''''''
 
 The hover tool is a passive inspector tool. It defaults to be on at all times,
-but you can change this in the inspector's menu in the toolbar.
+but readers can toggle it by clicking its button in the toolbar.
 
 .. _ug_interaction_tools_basic_tooltips:
 
 Basic Tooltips
-''''''''''''''
+""""""""""""""
 
 By default, the hover tool generates a "tabular" tooltip where each row
 contains a label and its associated value. The labels and values are supplied
@@ -757,7 +1015,7 @@ the ``tooltips`` argument to ``figure``:
     :source-position: above
 
 Hit-Testing behavior
-''''''''''''''''''''
+""""""""""""""""""""
 
 The hover tool displays tooltips associated with individual glyphs. You can configure
 these tooltips to activate in different ways with a ``mode`` property:
@@ -778,7 +1036,7 @@ The default configuration is ``mode = "mouse"``. See this in the
 .. _ug_interaction_tools_formatting_tooltip_fields:
 
 Formatting tooltip fields
-'''''''''''''''''''''''''
+"""""""""""""""""""""""""
 
 By default, values for fields (``@foo``, for example) are displayed in a basic numeric
 format. To control the formatting of values, you can modify fields by appending
@@ -887,7 +1145,7 @@ formatter that can display derived quantities in the tooltip.
         show(p)
 
 Filtering, sorting and limits
-'''''''''''''''''''''''''''''
+"""""""""""""""""""""""""""""
 
 By default ``HoverTool`` displays a tooltip entry for every data point hit, in
 a certain order of relevance (by index and/or spatial distance from the hit
@@ -949,7 +1207,7 @@ support for aggregating data.
 .. _ug_interaction_tools_image_hover:
 
 Image hover
-'''''''''''
+"""""""""""
 
 You can use the hover tool to inspect image glyphs which may contain
 layers of data in the corresponding ``ColumnDataSource``:
@@ -965,7 +1223,7 @@ cursor, as well as the corresponding value and value squared.
 .. _custom_hover_tooltip:
 
 Custom tooltip
-''''''''''''''
+""""""""""""""
 
 You can supply a custom HTML template for a tooltip. To do
 this, pass an HTML string with the Bokeh tooltip field name symbols wherever
@@ -992,24 +1250,63 @@ data.
 
 All the edit tools share a small number of key bindings:
 
-SHIFT
+Shift
   Modifier key to add to selection or start drawing
 
-BACKSPACE
+Backspace
   Deletes the selected glyphs
 
-ESC
+Escape
   Clears the selection
 
 .. note::
-   On MacBooks and some other keyboards, the BACKSPACE key is labeled
+   On MacBooks and some other keyboards, the Backspace key is labeled
    "delete".
+
+The animations in the **Interaction** sections below show the supported actions for
+each tool. Mouse actions are highlighted with a circle around the cursor, and
+key strokes are shown as the pressed keys.
+
+.. _ug_interaction_tools_box_edit_tool:
 
 BoxEditTool
 ~~~~~~~~~~~
 
 * name: ``'box_edit'``
-* menu icon: |box_edit_icon|
+* icon: |box_edit_icon|
+
+Interaction
+'''''''''''
+
+.. raw:: html
+
+    <img src="https://docs.bokeh.org/static/box_edit_keyboard_optimized.gif"
+     width='400px' alt="Animation showing box draw, select, and delete actions">
+
+Add box
+  Hold Shift, then click and drag anywhere on the plot, or long-press
+  once to start drawing. Move the mouse and long-press again to
+  finish drawing.
+
+Move box
+  Click and drag an existing box. The box is dropped once you let
+  go of the mouse button.
+
+Delete box
+  Tap a box to select it, then press the Backspace key while the mouse is
+  within the plot area.
+
+Move selection
+  Select box(es) with Shift+tap (or another selection tool), then drag
+  anywhere on the plot. Selecting and then dragging on a specific box
+  moves all selected boxes.
+
+Delete selection
+  Select box(es) with Shift+tap (or another selection tool), then press
+  Backspace while the mouse is within the plot area.
+
+Configuration
+'''''''''''''
 
 The BoxEditTool() allows you to draw, drag, and delete ``Rect`` glyphs
 on one or more renderers by editing the underlying ``ColumnDataSource``
@@ -1032,7 +1329,7 @@ renderer.
 .. _ug_interaction_tools_default_values:
 
 Interaction tools default values
-''''''''''''''''''''''''''''''''
+""""""""""""""""""""""""""""""""
 
 Columns' default values are computed based on (in order):
 
@@ -1050,49 +1347,39 @@ Using the ``num_objects`` property, you can ensure that once the limit
 has been reached, the oldest box will be popped off the queue to make
 space for the newest box being added.
 
-.. raw:: html
-
-    <img src="https://docs.bokeh.org/static/box_edit_keyboard_optimized.gif"
-     width='400px' alt="Animation showing box draw, select, and delete actions">
-
-The animation above shows the supported tool actions, highlighting
-mouse actions with a circle around the cursor, and key strokes by
-showing the pressed keys. The ``BoxEditTool`` can **Add**, **Move**
-and **Delete** boxes on plots:
-
-Add box
-  Hold shift, then click and drag anywhere on the plot or press tap
-  once to start drawing. Move the mouse and press tap again to
-  finish drawing.
-
-Move box
-  Click and drag an existing box. The box will be dropped once you let
-  go of the mouse button.
-
-Delete box
-  Tap a box to select it, then press the BACKSPACE key while the mouse is
-  within the plot area.
-
-To **Move** or **Delete** multiple boxes at once:
-
-Move selection
-  Select box(es) with SHIFT+tap (or another selection tool) then drag
-  anywhere on the plot. Selecting and then dragging on a specific box
-  will move both.
-
-Delete selection
-  Select box(es) with SHIFT+tap (or another selection tool) then press
-  BACKSPACE while the mouse is within the plot area.
-
 .. bokeh-plot:: __REPO__/examples/interaction/tools/box_edit.py
     :source-position: none
 
+.. _ug_interaction_tools_freehand_draw_tool:
 
 FreehandDrawTool
 ~~~~~~~~~~~~~~~~
 
 * name: ``'freehand_draw'``
-* menu icon: |freehand_draw_icon|
+* icon: |freehand_draw_icon|
+
+Interaction
+'''''''''''
+
+.. raw:: html
+
+    <img src="https://docs.bokeh.org/static/freehand_draw_keyboard_optimized.gif"
+     width='400px' alt="Animation showing freehand drawing and delete actions">
+
+Draw patch/multi-line
+  Click and drag to start drawing, and release the mouse button to
+  finish drawing.
+
+Delete patch/multi-line
+  Tap a line or patch to select it, then press the Backspace key while the
+  mouse is within the plot area.
+
+Delete selection
+  Select patches/lines with Shift+tap (or another selection tool), then
+  press Backspace while the mouse is within the plot area.
+
+Configuration
+'''''''''''''
 
 The ``FreehandDrawTool()`` allows freehand drawing of lines and polygons
 using the ``Patches`` and ``MultiLine`` glyphs, by editing the
@@ -1117,35 +1404,44 @@ Using the ``num_objects`` property, you can ensure that once the limit
 has been reached, the oldest patch/multi-line will be popped off the
 queue to make space for the new patch/multi-line being added.
 
-.. raw:: html
-
-    <img src="https://docs.bokeh.org/static/freehand_draw_keyboard_optimized.gif"
-     width='400px' alt="Animation showing freehand drawing and delete actions">
-
-The animation above shows the supported tool actions, highlighting
-mouse actions with a circle around the cursor, and key strokes by
-showing the pressed keys. The ``PolyDrawTool`` can **Draw** and
-**Delete** patches and multi-lines:
-
-Draw patch/multi-line
-  Click and drag to start drawing and release the mouse button to
-  finish drawing.
-
-Delete patch/multi-line
-  Tap a line or patch to select it then press the BACKSPACE key while the
-  mouse is within the plot area.
-
-  To **Delete** multiple patches/lines at once:
-
-Delete selection
-  Select patches/lines with SHIFT+tap (or another selection tool), then
-  press BACKSPACE while the mouse is within the plot area.
+.. _ug_interaction_tools_point_draw_tool:
 
 PointDrawTool
 ~~~~~~~~~~~~~
 
 * name: ``'point_draw'``
-* menu icon: |point_draw_icon|
+* icon: |point_draw_icon|
+
+Interaction
+'''''''''''
+
+.. raw:: html
+
+    <img src="https://docs.bokeh.org/static/point_draw_keyboard_optimized.gif"
+     width='400px' alt="Animation showing point draw, drag, select, and delete actions">
+
+Add point
+  Tap anywhere on the plot.
+
+Move point
+  Tap and drag an existing point. The point is dropped once
+  you let go of the mouse button.
+
+Delete point
+  Tap a point to select it, then press the Backspace key while the mouse is
+  within the plot area.
+
+Move selection
+  Select point(s) with Shift+tap (or another selection tool), then drag
+  anywhere on the plot. Selecting and then dragging a specific point
+  moves all selected points.
+
+Delete selection
+  Select point(s) with Shift+tap (or another selection tool), then
+  press Backspace while the mouse is within the plot area.
+
+Configuration
+'''''''''''''
 
 The ``PointDrawTool()`` allows you to add, drag, and delete point-like
 glyphs (of ``XYGlyph`` type) on one or more renderers by editing the
@@ -1170,47 +1466,40 @@ drawn. Using the ``num_objects`` property, you can ensure that once the
 limit has been reached, the oldest point will be popped off the queue
 to make space for the new point being added.
 
-.. raw:: html
-
-    <img src="https://docs.bokeh.org/static/point_draw_keyboard_optimized.gif"
-     width='400px' alt="Animation showing point draw, drag, select, and delete actions">
-
-The animation above shows the supported tool actions, highlighting
-mouse actions with a circle around the cursor, and key strokes by
-showing the pressed keys. The PointDrawTool can **Add**, **Move**, and
-**Delete** point-like glyphs on plots:
-
-Add point
-  Tap anywhere on the plot.
-
-Move point
-  Tap and drag an existing point. The point will be dropped once
-  you let go of the mouse button.
-
-Delete point
-  Tap a point to select it then press BACKSPACE key while the mouse is
-  within the plot area.
-
-To **Move** or **Delete** multiple points at once:
-
-Move selection
-  Select point(s) with SHIFT+tap (or another selection tool), then drag
-  anywhere on the plot. Selecting and then dragging a specific point
-  will move both.
-
-Delete selection
-  Select point(s) with SHIFT+tap (or another selection tool), then
-  press BACKSPACE while the mouse is within the plot area.
-
 .. bokeh-plot:: __REPO__/examples/interaction/tools/point_draw.py
     :source-position: none
 
+.. _ug_interaction_tools_poly_draw_tool:
 
 PolyDrawTool
 ~~~~~~~~~~~~
 
 * name: ``'poly_draw'``
-* menu icon: |poly_draw_icon|
+* icon: |poly_draw_icon|
+
+Interaction
+'''''''''''
+
+.. raw:: html
+
+    <img src="https://docs.bokeh.org/static/poly_draw_keyboard_optimized.gif"
+     width='400px' alt="Animation showing polygon draw, select, and delete actions">
+
+Add patch/multi-line
+  Long-press to add the first vertex, then tap to add each
+  subsequent vertex. To finish drawing, long-press to insert
+  the final vertex, or press the Escape key.
+
+Move patch/multi-line
+  Tap and drag an existing patch/multi-line. It is dropped
+  once you let go of the mouse button.
+
+Delete patch/multi-line
+  Tap a patch/multi-line to select it, then press the Backspace key while
+  the mouse is within the plot area.
+
+Configuration
+'''''''''''''
 
 The ``PolyDrawTool()`` allows you to draw, select, and delete
 ``Patches`` and ``MultiLine`` glyphs on one or more renderers by
@@ -1235,38 +1524,43 @@ PolyDrawTool will use it to display the vertices of the
 multi-lines/patches on all supplied renderers. This also enables the
 ability to snap to existing vertices while drawing.
 
-.. raw:: html
-
-    <img src="https://docs.bokeh.org/static/poly_draw_keyboard_optimized.gif"
-     width='400px' alt="Animation showing polygon draw, select, and delete actions">
-
-The animation above shows the supported tool actions, highlighting
-mouse actions with a circle around the cursor, and key strokes by
-showing the pressed keys. The ``PolyDrawTool`` can **Add**, **Move**,
-and **Delete** patches and multi-lines:
-
-Add patch/multi-line
-  Press tap to add the first vertex, then use tap to add each
-  subsequent vertex. To finalize the draw action, press tap to insert
-  the final vertex or press the ESC key.
-
-Move patch/multi-line
-  Tap and drag an existing patch/multi-line. The point will be dropped
-  once you let go of the mouse button.
-
-Delete patch/multi-line
-  Tap a patch/multi-line to select it, then press the BACKSPACE key while
-  the mouse is within the plot area.
-
 .. bokeh-plot:: __REPO__/examples/interaction/tools/poly_draw.py
     :source-position: none
 
+.. _ug_interaction_tools_poly_edit_tool:
 
 PolyEditTool
-~~~~~~~~~~~~~~
+~~~~~~~~~~~~
 
 * name: ``'poly_edit'``
-* menu icon: |poly_edit_icon|
+* icon: |poly_edit_icon|
+
+Interaction
+'''''''''''
+
+.. raw:: html
+
+    <img src="https://docs.bokeh.org/static/poly_edit_keyboard_optimized.gif"
+     width='400px' alt="Animation showing polygon and vertex drag, select, and delete actions">
+
+Show vertices
+  Long-press an existing patch or multi-line.
+
+Add vertex
+  Long-press an existing vertex to select it. The tool draws the
+  next point. To add it, tap in a new location. To finish editing
+  and add a point, long-press. Otherwise, press the Escape key to cancel.
+
+Move vertex
+  Drag an existing vertex and let go of the mouse button to release
+  it.
+
+Delete vertex
+  After selecting one or more vertices, press Backspace while the mouse
+  cursor is within the plot area.
+
+Configuration
+'''''''''''''
 
 The PolyEditTool() allows you to edit the vertices of one or more
 ``Patches`` or ``MultiLine`` glyphs. You can define the glyphs to be
@@ -1280,35 +1574,8 @@ additional columns in the data source will be padded in accordance
 to :ref:`ug_interaction_tools_default_values` procedure when adding
 a new point.
 
-.. raw:: html
-
-    <img src="https://docs.bokeh.org/static/poly_edit_keyboard_optimized.gif"
-     width='400px' alt="Animation showing polygon and vertex drag, select, and delete actions">
-
-The animation above shows the supported tool actions, highlighting
-mouse actions with a circle around the cursor, and key strokes by
-showing the pressed keys. The ``PolyEditTool`` can **Add**, **Move**,
-and **Delete** vertices on existing patches and multi-lines:
-
-Show vertices
-  Press tap an existing patch or multi-line.
-
-Add vertex
-  Press tap an existing vertex to select it. The tool will draw the
-  next point. To add it, tap in a new location. To finish editing
-  and add a point, press tap. Otherwise press the ESC key to cancel.
-
-Move vertex
-  Drag an existing vertex and let go of the mouse button to release
-  it.
-
-Delete vertex
-  After selecting one or more vertices, press BACKSPACE while the mouse
-  cursor is within the plot area.
-
 .. bokeh-plot:: __REPO__/examples/interaction/tools/poly_edit.py
     :source-position: none
-
 
 .. _ug_interaction_tools_lod:
 
@@ -1355,21 +1622,39 @@ control LOD behavior:
 
 .. |hover_basic| image:: /_images/icons/hover.svg
 
+.. |auto_box_zoom_icon| image:: /_images/icons/auto-box-zoom.svg
+    :height: 19px
+.. |box_edit_icon| image:: /_images/icons/box-edit.svg
+    :height: 19px
 .. |box_select_icon| image:: /_images/icons/box-select.svg
     :height: 19px
 .. |box_zoom_icon| image:: /_images/icons/box-zoom.svg
     :height: 19px
-.. |help_icon| image:: /_images/icons/help.svg
+.. |copy_icon| image:: /_images/icons/copy.svg
     :height: 19px
 .. |crosshair_icon| image:: /_images/icons/crosshair.svg
     :height: 19px
-.. |hover_icon| image:: /_images/icons/hover.svg
+.. |freehand_draw_icon| image:: /_images/icons/freehand-draw.svg
     :height: 19px
-.. |loupe_icon| image:: /_images/icons/loupe.svg
+.. |fullscreen_icon| image:: /_images/icons/fullscreen.svg
+    :height: 19px
+.. |help_icon| image:: /_images/icons/help.svg
+    :height: 19px
+.. |hover_icon| image:: /_images/icons/hover.svg
     :height: 19px
 .. |lasso_select_icon| image:: /_images/icons/lasso-select.svg
     :height: 19px
+.. |loupe_icon| image:: /_images/icons/loupe.svg
+    :height: 19px
 .. |pan_icon| image:: /_images/icons/pan.svg
+    :height: 19px
+.. |pan_left_icon| image:: /_images/icons/pan_left.svg
+    :height: 19px
+.. |point_draw_icon| image:: /_images/icons/point-draw.svg
+    :height: 19px
+.. |poly_draw_icon| image:: /_images/icons/poly-draw.svg
+    :height: 19px
+.. |poly_edit_icon| image:: /_images/icons/poly-edit.svg
     :height: 19px
 .. |poly_select_icon| image:: /_images/icons/polygon-select.svg
     :height: 19px
@@ -1378,6 +1663,8 @@ control LOD behavior:
 .. |reset_icon| image:: /_images/icons/reset.svg
     :height: 19px
 .. |save_icon| image:: /_images/icons/save.svg
+    :height: 19px
+.. |settings_icon| image:: /_images/icons/settings.svg
     :height: 19px
 .. |tap_icon| image:: /_images/icons/tap.svg
     :height: 19px
@@ -1390,14 +1677,4 @@ control LOD behavior:
 .. |zoom_in_icon| image:: /_images/icons/zoom-in.svg
     :height: 19px
 .. |zoom_out_icon| image:: /_images/icons/zoom-out.svg
-    :height: 19px
-.. |box_edit_icon| image:: /_images/icons/box-edit.svg
-    :height: 19px
-.. |freehand_draw_icon| image:: /_images/icons/freehand-draw.svg
-    :height: 19px
-.. |point_draw_icon| image:: /_images/icons/point-draw.svg
-    :height: 19px
-.. |poly_draw_icon| image:: /_images/icons/poly-draw.svg
-    :height: 19px
-.. |poly_edit_icon| image:: /_images/icons/poly-edit.svg
     :height: 19px
