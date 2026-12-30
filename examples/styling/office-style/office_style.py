@@ -87,14 +87,12 @@ legend_style = InlineStyleSheet(css="""
 
 tabs_style = InlineStyleSheet(css="""
   :host {
-    --divider: none;
     --margin: 0px;
     border: var(--border);
     border-radius: var(--border-radius);
   }
 
   .bk-header {
-    --border-color: transparent;
     background-color: var(--primary-color);
   }
 
@@ -186,11 +184,12 @@ layout = row(children=w_columns, sizing_mode="stretch_width", stylesheets=[
   InlineStyleSheet(css="""
   :host {
     --bokeh-base-font: Segoe UI, Inter;
-    --border-color: var(--color);
-    --border-width: 1px;
-    --default-border-color: var(--color);
+    --bokeh-border-color: var(--color);
+    --bokeh-border-width: 1px;
+    --bokeh-default-border-color: var(--color);
+    --bokeh-divider: none;
     --bokeh-font-size: 1rem;
-    --border-radius: 2px;
+    --bokeh-border-radius: 2px;
     transition: transform 0.1s ease;
     background-color: var(--background-color);
   }"""),
