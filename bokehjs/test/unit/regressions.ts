@@ -32,6 +32,7 @@ import {
   GlyphRenderer,
   GroupFilter,
   HArea,
+  HTMLLabel,
   HoverTool,
   Image,
   IndexFilter,
@@ -2963,6 +2964,54 @@ ${view.host_selector} {
       source.stream({x: [100, 200, 300, 400, 500, 600]}, 5)
 
       expect(source.get("x")).to.be.equal(new Float64Array([200, 300, 400, 500, 600]))
+    })
+  })
+
+  describe("in issue #14653", () => {
+    it("renders HTMLLabel with level='overlay' in overlays_el at canvas coordinates", async () => {
+      const p = fig([400, 400], {x_range: [0, 5], y_range: [0, 15]})
+      p.line([1, 2, 3, 4, 5], [6, 7, 2, 4, 15])
+      const label = HTMLLabel.create({
+        x: 0,
+        y: 200,
+        text: "Sample Label",
+        text_color: "black",
+        level: "overlay",
+        x_units: "canvas",
+        y_units: "canvas",
+      })
+      p.add_layout(label)
+
+      const {view} = await display(p)
+      const label_view = view.owner.get_one(label)
+      const overlays_el = view.canvas_view.overlays_el
+
+      expect(view.frame.bbox.left).to.be.above(0)
+      expect(label_view.el.parentNode).to.be.identical(overlays_el)
+
+      const overlays_rect = overlays_el.getBoundingClientRect()
+      const label_rect = label_view.el.getBoundingClientRect()
+      expect(label_rect.left - overlays_rect.left).to.be.similar(0, 1)
+    })
+
+    it("keeps HTMLLabel with level='annotation' inside frame.shadow_el", async () => {
+      const p = fig([400, 400], {x_range: [0, 5], y_range: [0, 15]})
+      p.line([1, 2, 3, 4, 5], [6, 7, 2, 4, 15])
+      const label = HTMLLabel.create({
+        x: 0,
+        y: 200,
+        text: "Sample Label",
+        text_color: "black",
+        level: "annotation",
+        x_units: "canvas",
+        y_units: "canvas",
+      })
+      p.add_layout(label)
+
+      const {view} = await display(p)
+      const label_view = view.owner.get_one(label)
+
+      expect(label_view.el.parentNode).to.be.identical(view.frame.shadow_el)
     })
   })
 })
