@@ -23,6 +23,8 @@ import {KeyBinding} from "@bokehjs/models/ui/key_binding"
 import {CustomJS} from "@bokehjs/models/callbacks/customjs"
 import {SetValue} from "@bokehjs/models/callbacks/set_value"
 import {Title} from "@bokehjs/models/annotations/title"
+import {Panel} from "@bokehjs/models/ui/panel"
+import {Div} from "@bokehjs/models/dom/elements"
 //import type {UIEvent, PanEvent, TapEvent} from "@bokehjs/core/ui_events"
 import type {UIEvent} from "@bokehjs/core/ui_events"
 import type {UIEventBus} from "@bokehjs/core/ui_events"
@@ -275,6 +277,35 @@ describe("ui_event_bus module", () => {
       const {title} = plot
       expect_instanceof(title, Title)
       expect(title.text).to.be.equal("Changed")
+    })
+
+    it("should show pending key sequences only while they're pending", async () => {
+      const plot = XYPlot.create({
+        x_range: Range1d.create({start: 0, end: 10}),
+        y_range: Range1d.create({start: 0, end: 10}),
+        key_bindings: [KeyBinding.create({keys: ["Ctrl+k", "r"], command: "reset"})],
+      })
+      const {view} = await display(plot)
+      ui_event_bus = view.canvas_view.ui_event_bus
+
+      const shown = () => {
+        const panels = view.elements.filter((el) => el instanceof Panel)
+        const divs = panels.flatMap((panel) => panel.elements).filter((el) => el instanceof Div)
+        return divs.map((div) => div.children.join(""))
+      }
+
+      expect(shown()).to.be.equal([])
+      key("k", {code: "KeyK", ctrlKey: true})
+      expect(shown()).to.be.equal(["Ctrl+k"])
+      key("r", {code: "KeyR"})
+      await wait_for_commands()
+      expect(shown()).to.be.equal([])
+
+      key("k", {code: "KeyK", ctrlKey: true})
+      expect(shown()).to.be.equal(["Ctrl+k"])
+      key("x", {code: "KeyX"})
+      // the indicator is replaced with a warning
+      expect(shown()).to.be.equal(["unknown key sequence: Ctrl+k x"])
     })
 
     it("should notify about invalid and missing arguments", async () => {

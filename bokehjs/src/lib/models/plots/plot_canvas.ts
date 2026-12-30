@@ -1149,12 +1149,20 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
       }, {signal: this.abort_signal})
     }
 
-    const notification = Div.create({children: [], style: {display: "none"}})
-    this._notifications.elements = [...this._notifications.elements, notification]
-
+    // shown only while a key sequence is pending, i.e. `keys` isn't empty
+    const key_strokes = Div.create({children: []})
     this.canvas.ui_event_bus.key_strokes.connect((keys) => {
-      notification.children = [keys]
-      notification.style = {display: keys.length == 0 ? "none" : "block"}
+      const elements = this._notifications.elements.filter((el) => el != key_strokes)
+      if (keys.length == 0) {
+        if (elements.length != this._notifications.elements.length) {
+          this._notifications.elements = elements
+        }
+      } else {
+        key_strokes.children = [keys]
+        if (elements.length == this._notifications.elements.length) {
+          this._notifications.elements = [...elements, key_strokes]
+        }
+      }
     })
 
     this.canvas.ui_event_bus.notifications.connect((message) => {

@@ -334,7 +334,7 @@ export class KeyDispatcher {
       return true
     }
     // abandon the sequence and dispatch the key stroke as if no sequence was pending
-    const keys = `${state.keys}${unparse(ev)}`
+    const keys = `${state.keys} ${unparse(ev)}`
     this.reset()
     if (this._dispatch_none(ev, event)) {
       return true
@@ -363,7 +363,7 @@ export class KeyDispatcher {
       if (index == 0 && event.repeat) {
         return false
       }
-      const new_keys = `${keys}${unparse(ev)} `
+      const new_keys = keys == "" ? unparse(ev) : `${keys} ${unparse(ev)}`
       this._state = {type: "seq", index: index + 1, candidates: longer, scopes, keys: new_keys}
       this._key_strokes(scopes, new_keys)
       return true

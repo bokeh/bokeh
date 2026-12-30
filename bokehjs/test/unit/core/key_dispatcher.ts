@@ -267,7 +267,7 @@ describe("core/key_dispatcher module", () => {
       press(el, "h")
       expect(calls).to.be.equal(["Ctrl+g g", "Ctrl+g h"])
       expect(dispatcher.is_pending).to.be.false
-      expect(feedback.strokes).to.be.equal(["Ctrl+g ", "", "Ctrl+g ", ""])
+      expect(feedback.strokes).to.be.equal(["Ctrl+g", "", "Ctrl+g", ""])
     })
 
     it("should abandon key sequences on other keys and dispatch them as usual", () => {
