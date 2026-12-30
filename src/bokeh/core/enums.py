@@ -102,6 +102,7 @@ __all__ = (
     'BuiltinFormatter',
     'ButtonType',
     'CalendarPosition',
+    'CardinalDirection',
     'ColorScheme',
     'ContextWhich',
     'CoordinateUnits',
@@ -114,6 +115,7 @@ __all__ = (
     'Direction',
     'FlowMode',
     'FontStyle',
+    'GeometryFamily',
     'HAlign',
     'HatchPattern',
     'HatchPatternAbbreviation',
@@ -128,6 +130,7 @@ __all__ = (
     'LatLon',
     'LegendClickPolicy',
     'LegendLocation',
+    'LightDarkControl',
     'LineCap',
     'LineDash',
     'LineJoin',
@@ -153,6 +156,8 @@ __all__ = (
     'RoundingFunction',
     'SIPrefix',
     'ScrollbarPolicy',
+    'SearchButton',
+    'SearchStrategy',
     'SelectionMode',
     'SizingMode',
     'SizingPolicy',
@@ -286,7 +291,7 @@ def enumeration[T: str | int](*values: T | TypeAliasType, case_sensitive: bool =
     return cast(Enumeration[T], type("Enumeration", (Enumeration,), attrs)())
 
 def _string_enumeration[T: str](alias: TypeForm[T], *, case_sensitive: bool = True, quote: bool = False) -> Enumeration[T]:
-    return cast(Enumeration[T], enumeration(cast(TypeAliasType, alias), case_sensitive=case_sensitive, quote=quote))
+    return enumeration(cast(TypeAliasType, alias), case_sensitive=case_sensitive, quote=quote)
 
 type AlignType = Literal["start", "center", "end"]
 #: Alignment (vertical or horizontal) of a child item.
@@ -349,7 +354,11 @@ type CalendarPositionType = Literal["auto", "above", "below"]
 #: Specify a position for the DatePicker calendar to display.
 CalendarPosition = _string_enumeration(CalendarPositionType)
 
-type ColorSchemeType = Literal["auto", "light", "dark"]
+type CardinalDirectionType = Literal["east", "north", "west", "south"]
+#: Specify one of the four cardinal directions.
+CardinalDirection = _string_enumeration(CardinalDirectionType)
+
+type ColorSchemeType = Literal["system", "light", "dark"]
 #: Specify a color scheme for the document.
 ColorScheme = _string_enumeration(ColorSchemeType)
 
@@ -402,6 +411,10 @@ FlowMode = _string_enumeration(FlowModeType)
 type FontStyleType = Literal["normal", "italic", "bold", "bold italic"]
 #: Specify the font style for rendering text.
 FontStyle = _string_enumeration(FontStyleType)
+
+type GeometryFamilyType = Literal["point", "line", "polygon"]
+#: Geometry families, each including its single and multipart forms.
+GeometryFamily = _string_enumeration(GeometryFamilyType)
 
 type HatchPatternType = Literal[
     "blank",
@@ -494,6 +507,10 @@ LegendClickPolicy = _string_enumeration(LegendClickPolicyType)
 LegendLocationType = AnchorType
 #: Specify a fixed location for a legend.
 LegendLocation = Anchor
+
+type LightDarkControlType = Literal["switch", "toggle", "button_group", "dropdown"]
+#: Specify how a color scheme selector is rendered.
+LightDarkControl = _string_enumeration(LightDarkControlType)
 
 type LineCapType = Literal["butt", "round", "square"]
 #: Specify how stroked lines should be terminated.
@@ -600,6 +617,14 @@ type ScrollbarPolicyType = Literal["auto", "visible", "hidden"]
 #: Scrollbar policies.
 ScrollbarPolicy = _string_enumeration(ScrollbarPolicyType)
 
+type SearchButtonType = Literal["case_sensitive", "ignore_diacritics", "search_strategy"]
+#: Specify buttons switching search options of completion inputs.
+SearchButton = _string_enumeration(SearchButtonType)
+
+type SearchStrategyType = Literal["includes", "starts_with", "ends_with", "regex", "fuzzy"]
+#: Specify how completions are matched against the typed text.
+SearchStrategy = _string_enumeration(SearchStrategyType)
+
 type RegionSelectionModeType = Literal["replace", "append", "intersect", "subtract", "xor"]
 #: Region selection modes.
 RegionSelectionMode = _string_enumeration(RegionSelectionModeType)
@@ -693,6 +718,7 @@ type ToolIconType = Literal[
     "lasso_select",
     "light_theme",
     "line_edit",
+    "loupe",
     "maximize",
     "minimize",
     "pan",
@@ -735,7 +761,7 @@ type ToolIconType = Literal[
     "zoom_in",
     "zoom_out",
 ]
-#: Well known tool icon names.
+#: Well-known tool icon names.
 ToolIcon = _string_enumeration(ToolIconType)
 
 type ToolNameType = Literal[
@@ -752,6 +778,7 @@ type ToolNameType = Literal[
   "help",
   "hover",
   "lasso_select",
+  "loupe",
   "pan",
   "pan_down",
   "pan_east",

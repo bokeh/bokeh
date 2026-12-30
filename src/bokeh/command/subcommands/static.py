@@ -18,15 +18,17 @@ log = logging.getLogger(__name__)
 #-----------------------------------------------------------------------------
 
 from argparse import Namespace
-from typing import ClassVar
+from typing import TYPE_CHECKING, ClassVar
 
 from bokeh.settings import settings
 from bokeh.util.logconfig import basicConfig
 
-from ...application import Application
 from ..subcommand import Args, Subcommand
 from ..util import report_server_init_errors
 from .serve import base_serve_args
+
+if TYPE_CHECKING:
+    from bokeh.application import Application
 
 #-----------------------------------------------------------------------------
 # Globals and constants

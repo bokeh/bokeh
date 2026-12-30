@@ -6,11 +6,11 @@
  */
 
 import {logger} from "../logging"
-import type {Arrayable} from "../types"
+import type {Arrayable, TypedArray} from "../types"
 import {randomIn} from "./math"
 import {assert} from "./assert"
-import {isInteger, isNumber, isString} from "./types"
-import {min, min_by, max_by, includes, filter, sort_by} from "./arrayable"
+import {isArray, isInteger, isNumber, isString} from "./types"
+import {min, min_by, max_by, includes, filter} from "./arrayable"
 import * as iter from "./iterator"
 
 const {abs, ceil, max} = Math
@@ -18,7 +18,7 @@ const {abs, ceil, max} = Math
 export {
   map, reduce, min, min_by, max, max_by, sum, cumsum, every, some,
   find, find_last, find_index, find_last_index, sorted_index,
-  is_empty, includes, contains, sort_by, subselect,
+  is_empty, includes, contains, subselect,
 } from "./arrayable"
 
 const {slice} = Array.prototype
@@ -183,23 +183,62 @@ export function argmax(array: number[]): number {
 }
 
 /**
- * Return the permutation indices for sorting an array.
+ * Compare numbers or strings in their natural order, i.e. numbers
+ * numerically and strings by UTF-16 code units.
  */
-export function argsort(array: number[]): number[] {
-  const indices = Array.from(array.keys())
-  indices.sort((a, b) => array[a] - array[b])
+function compare<T extends number | string>(a: T, b: T): number {
+  return a < b ? -1 : (a > b ? 1 : 0)
+}
+
+/**
+ * Return the permutation indices for stably sorting an array of numbers
+ * or strings, in their natural order.
+ */
+export function argsort<T extends number | string>(array: Arrayable<T>): number[] {
+  const indices = range(array.length)
+  indices.sort((i, j) => compare(array[i], array[j]))
   return indices
 }
 
 /**
- * Return a sorted copy of numbers or strings, in their natural order, i.e.
- * numbers numerically and strings by UTF-16 code units.
+ * Sort numbers or strings in place, in their natural order, i.e. numbers
+ * numerically and strings by UTF-16 code units.
  *
  * Use this instead of `Array.prototype.sort()` without a comparator, which
  * compares numbers as strings, e.g. `[10, 9].sort()` gives `[10, 9]`.
+ * Typed arrays use their native (numeric) sort, which is faster.
+ *
+ * This doesn't return the array, to make sorting in place explicit. Use
+ * `sorted()` to sort a copy instead.
+ */
+export function sort(array: (number | string)[] | TypedArray): void {
+  if (isArray(array)) {
+    array.sort(compare)
+  } else {
+    array.sort()
+  }
+}
+
+/**
+ * Return a sorted copy of numbers or strings, in their natural order.
+ *
+ * See `sort()` for sorting in place.
  */
 export function sorted<T extends number | string>(iterable: Iterable<T>): T[] {
-  return sort_by([...iterable], (item) => item)
+  const array = [...iterable]
+  sort(array)
+  return array
+}
+
+/**
+ * Return a copy of items stably sorted by keys, in their natural order.
+ *
+ * Each item's key is computed only once.
+ */
+export function sort_by<T>(iterable: Iterable<T>, key: (item: T) => number | string): T[] {
+  const items = [...iterable]
+  const indices = argsort(items.map(key))
+  return indices.map((i) => items[i])
 }
 
 export function uniq<T>(array: Arrayable<T>): T[] {

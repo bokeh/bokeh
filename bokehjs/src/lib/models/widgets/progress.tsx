@@ -116,7 +116,7 @@ export class Progress extends Indicator {
   static {
     this.prototype.default_view = ProgressView
 
-    this.define<Progress.Props>(({Bool, Int, Str, Nullable}) => ({
+    this.define<Progress.Props>(({Bool, Int, Nullable, Str}) => ({
       mode: [ ProgressMode, "determinate" ],
       value: [ Int, 0 ],
       min: [ Int, 0 ],

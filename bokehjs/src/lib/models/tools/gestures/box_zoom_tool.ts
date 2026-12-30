@@ -1,3 +1,5 @@
+import type {PlotMapping} from "../../coordinates/plot_mapping"
+import {require_separable_coordinates} from "../../coordinates/compatibility"
 import type {XYPlotView} from "../../plots/xy_plot_canvas"
 import type {EventRole} from "../tool"
 import {GestureTool, GestureToolView} from "./gesture_tool"
@@ -256,10 +258,14 @@ export class BoxZoomTool extends GestureTool {
   declare properties: BoxZoomTool.Props
   declare __view_type__: BoxZoomToolView
 
+  override coordinate_error(mapping: PlotMapping): string | null {
+    return require_separable_coordinates(this, mapping)
+  }
+
   static {
     this.prototype.default_view = BoxZoomToolView
 
-    this.define<BoxZoomTool.Props>(({Bool, Ref, Or, Auto}) => ({
+    this.define<BoxZoomTool.Props>(({Auto, Bool, Or, Ref}) => ({
       dimensions:   [ Or(Dimensions, Auto), "auto" ],
       overlay:      [ Ref(BoxAnnotation), DEFAULT_BOX_OVERLAY ],
       match_aspect: [ Bool, false ],

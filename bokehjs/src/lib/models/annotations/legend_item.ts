@@ -25,7 +25,7 @@ export class LegendItem extends Model {
   declare properties: LegendItem.Props
 
   static {
-    this.define<LegendItem.Props>(({Bool, Int, List, Ref, Nullable}) => ({
+    this.define<LegendItem.Props>(({Bool, Int, List, Nullable, Ref}) => ({
       label:     [ p.NullStringSpec, null ],
       renderers: [ List(Ref(GlyphRenderer)), [] ],
       index:     [ Nullable(Int), null ],

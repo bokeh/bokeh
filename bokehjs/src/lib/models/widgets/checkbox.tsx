@@ -25,8 +25,10 @@ export class CheckboxView extends ToggleInputView {
 
     return (
       <UIComponent parent={this.resolved_props} role="checkbox" aria-checked={aria_checked}>
-        <input type="checkbox" checked={active_value} disabled={disabled} onChange={() => this._toggle_active()}></input>
-        <div class={toggle_css.label}>{label}</div>
+        <label>
+          <input type="checkbox" checked={active_value} disabled={disabled} onChange={() => this._toggle_active()}></input>
+          <div class={toggle_css.label}>{label}</div>
+        </label>
       </UIComponent>
     )
   }

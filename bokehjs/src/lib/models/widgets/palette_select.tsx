@@ -283,7 +283,7 @@ export class PaletteSelect extends InputWidget {
   static {
     this.prototype.default_view = PaletteSelectView
 
-    this.define<PaletteSelect.Props>(({Int, Str, List, NonNegative, Positive, Or, Auto}) => ({
+    this.define<PaletteSelect.Props>(({Auto, Int, List, NonNegative, Or, Positive, Str}) => ({
       value: [ Str ],
       items: [ List(Item) ],
       ncols: [ Positive(Int), 1 ],

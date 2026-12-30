@@ -21,8 +21,8 @@ be especially useful.
 :ref:`bokeh.models`
     Everything that comprises a Bokeh plot or application---tools, controls,
     glyphs, data sources---is a :ref:`Bokeh Model <bokeh.model>`. Bokeh
-    models are configured by setting values their various properties.
-    This large section has a reference for every Bokeh model, including
+    models are configured by setting values for their various properties.
+    This large section provides a reference for every Bokeh model, including
     information about every property of each model.
 
 :ref:`bokeh.plotting`
@@ -31,7 +31,7 @@ be especially useful.
     :func:`~bokeh.plotting.figure.scatter`,
     :func:`~bokeh.plotting.figure.circle`,
     :func:`~bokeh.plotting.figure.wedge`, etc.
-    This section has detailed information on these elements.
+    This section provides detailed information on these elements.
 
 :ref:`bokeh.layouts`
     The simplest way to combine multiple Bokeh plots and controls in a

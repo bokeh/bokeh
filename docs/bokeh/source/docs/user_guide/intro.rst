@@ -21,7 +21,7 @@ throughout Bokeh's documentation:
     Application
         A Bokeh application is a recipe for generating Bokeh
         :term:`documents<Document>`. Typically, this is Python code run by a
-        Bokeh :term:`server<Server>` whenever a new sessions is created.
+        Bokeh :term:`server<Server>` whenever a new session is created.
 
     BokehJS
         The JavaScript client library that actually renders the visuals and
@@ -88,7 +88,7 @@ throughout Bokeh's documentation:
         User interface elements that are not directly part of a Bokeh
         :term:`plot<Plot>`, such as sliders, drop-down menus, or buttons. You
         can use events and data from widgets in your Python code, or you can
-        use input from widgets to update you Bokeh plot itself. You can use
+        use input from widgets to update your Bokeh plot itself. You can use
         widgets in standalone :term:`applications<Application>` or with the
         Bokeh :term:`server<Server>`. For examples and information, see
         :ref:`ug_interaction` in the |user guide|.
@@ -136,7 +136,7 @@ a YAML configuration file, or with environment variables, for example. The full
 list of all available settings and how to change them is available at
 :ref:`bokeh.settings`.
 
-Some of most useful settings are:
+Some of the most useful settings are:
 
 ``browser`` (environment variable ``BOKEH_BROWSER``)
     Set this configuration value to the browser you want Bokeh to use (for

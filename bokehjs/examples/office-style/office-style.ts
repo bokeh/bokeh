@@ -58,7 +58,7 @@ export namespace Office {
     }
   `
 
-  const light_dark = LightDark.create({active: true, stylesheets: [switch_style]})
+  const light_dark = LightDark.create({control: "switch", stylesheets: [switch_style]})
 
   const button_style = `
     .bk-btn {
@@ -193,9 +193,11 @@ export namespace Office {
     Column.create({children: [light_dark, w0, w1, w2, w3, w4, w5, w6, tabs]}),
     Column.create({children: [w7, w8, w9, w10, w11, w12, p]}),
   ]
-  const layout = Row.create({children: w_columns, sizing_mode: "stretch_both", stylesheets: [
-    font_style,
-    `
+  const layout = Row.create({
+    children: w_columns, sizing_mode: "stretch_both",
+    stylesheets: [
+      font_style,
+      `
     :host {
       --bokeh-base-font: Segoe UI, Inter;
       --border-color: var(--color);
@@ -206,9 +208,11 @@ export namespace Office {
       transition: transform 0.1s ease;
       background-color: var(--background-color);
     }`,
-  ]})
+    ],
+  })
 
   const doc = new Bokeh.Document()
+  doc.config.color_scheme = "light"
   doc.add_root(layout)
 
   const div = document.getElementById("dashboard")!

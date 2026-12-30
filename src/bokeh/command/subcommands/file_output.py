@@ -24,8 +24,8 @@ import argparse
 import sys
 from abc import abstractmethod
 from os.path import splitext
+from typing import TYPE_CHECKING
 
-from ...document import Document
 from ..subcommand import (
     Arg,
     Args,
@@ -33,6 +33,9 @@ from ..subcommand import (
     Subcommand,
 )
 from ..util import build_single_handler_applications, die
+
+if TYPE_CHECKING:
+    from ...document import Document
 
 #-----------------------------------------------------------------------------
 # Globals and constants

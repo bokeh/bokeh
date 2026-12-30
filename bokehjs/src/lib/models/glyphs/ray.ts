@@ -102,9 +102,9 @@ export class Ray extends XYGlyph {
     this.prototype.default_view = RayView
 
     this.mixins<Ray.Mixins>(LineVector)
-    this.define<Ray.Props>(({}) => ({
+    this.define<Ray.Props>({
       length: [ p.DistanceSpec, 0 ],
       angle:  [ p.AngleSpec, 0 ],
-    }))
+    })
   }
 }

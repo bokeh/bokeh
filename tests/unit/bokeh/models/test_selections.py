@@ -28,6 +28,7 @@ from bokeh.core.serialization import (
 )
 from bokeh.document import Document
 from bokeh.document.events import ModelChangedEvent
+from bokeh.document.origin import Setter
 from bokeh.model import Debounce
 from bokeh.models import Selection
 from bokeh.protocol import patch_doc
@@ -102,9 +103,9 @@ def test_binary_selection_patch(attr: str, hold: bool) -> None:
     value = dict(type="map", entries=[[7, packed]]) if attr == "multiline_indices" else packed
     patch = Serialized(dict(events=[dict(kind="ModelChanged", model=selection.ref, attr=attr, new=value)]),
                        buffers=[Buffer(id="indices", data=indices.tobytes())])
-    setter = object()
+    setter = Setter()
 
-    doc.apply_json_patch(patch, setter=setter)
+    doc._apply_json_patch(patch, setter=setter)
     if hold:
         assert changes == []
         doc.unhold()
@@ -147,8 +148,8 @@ def test_shared_multiline_patch_forwarding(hold: bool) -> None:
     value = dict(type="selection_map_v1", rows=rows, data=shared)
     patch = Serialized(dict(events=[dict(kind="ModelChanged", model=selection.ref, attr="multiline_indices", new=value)]),
                        buffers=[Buffer("values", packed.tobytes())])
-    setter = object()
-    doc.apply_json_patch(patch, setter=setter)
+    setter = Setter()
+    doc._apply_json_patch(patch, setter=setter)
     if hold:
         assert changes == []
         doc.unhold()

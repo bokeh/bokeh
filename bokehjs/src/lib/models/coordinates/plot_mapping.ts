@@ -10,4 +10,6 @@ export interface PlotMapping extends PlotMapping.Attrs {}
 
 export abstract class PlotMapping extends Model {
   declare properties: PlotMapping.Props
+
+  abstract get is_separable(): boolean
 }

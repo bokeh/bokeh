@@ -186,7 +186,8 @@ export class ViewManager extends AbstractViewQuery {
     }
   }
 
-  /* TODO (TS 5.2)
+  /* TODO Calling clear() may not be sufficient, see
+     https://github.com/bokeh/bokeh/pull/16110#pullrequestreview-6541226917
   [Symbol.dispose](): void {
     this.clear()
   }

@@ -96,6 +96,11 @@ unused imports and extra white spaces.
 Any edits you make to Bokeh's Python or JavaScript codebase should pass this
 test.
 
+The codebase tests also check the ``AGENTS.md`` files that contain
+:ref:`instructions for coding agents <contributor_guide_ai_tools_agents_md>`.
+If you rename a pixi task, a BokehJS build task, or a file that an
+``AGENTS.md`` file mentions, update that file.
+
 **Standard terminal:**
 
 .. code-block:: sh
@@ -802,29 +807,10 @@ repository to check whether each of the examples builds without generating
 errors. Running these tests also generates a report with screenshots of those
 plots.
 
-The examples tests use a topics testing framework, including a custom
-configuration of Chrome. Therefore, it is **recommended not to run those
-tests locally**. Instead, :ref:`Bokeh's CI <contributor_guide_testing_ci>` runs
-all examples tests once you :ref:`create a Pull Request
-<contributor_guide_pull_requests>`.
-
-To run the examples tests locally, you first need to start a customized headless
-version of Chrome in the background.
-
-**Standard terminal:**
-
-.. code-block:: sh
-
-    pixi run devtools-headless
-
-**Inside a pixi shell (from the ``bokehjs`` subdirectory):**
-
-.. code-block:: sh
-
-    node make test:run:headless
-
-This starts a headless Chrome tool. Next, open a second terminal and run the
-tests:
+The examples tests use Playwright to launch and close Chromium automatically.
+To run them locally from the repository root, choose one of the following
+options. :ref:`Bokeh's CI <contributor_guide_testing_ci>` also runs the examples
+tests when you :ref:`create a Pull Request <contributor_guide_pull_requests>`.
 
 **Standard terminal:**
 
@@ -832,10 +818,14 @@ tests:
 
     pixi run test-examples
 
-**Inside a pixi shell:**
+This task installs the Chromium headless shell before running pytest.
+
+**Inside a pixi shell:** Install the browser once and repeat the installation
+after upgrading Playwright.
 
 .. code-block:: sh
 
+    python -m playwright install --only-shell chromium
     pytest tests/test_examples.py
 
 When running the tests, pytest also generates a report with screenshots of the

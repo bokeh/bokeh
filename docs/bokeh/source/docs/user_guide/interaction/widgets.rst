@@ -81,18 +81,18 @@ throttling and styling, see :ref:`ug_interaction_sliders`.
 AutocompleteInput
 ~~~~~~~~~~~~~~~~~
 
-The AutocompleteInput widget is a general-purpose text input widget that uses
-a list of possible inputs to provide autocomplete while typing.
-
-The default value for ``search_strategy`` property is ``"starts_with"``, which
-will match against the start of the possible inputs. Changing ``search_strategy``
-to ``"includes"`` means that matches against any substring of the possible inputs
-will be shown:
+The AutocompleteInput widget is a general-purpose text input widget that
+suggests completions while typing, from a list or a provider of them. Buttons
+inside the input switch how the typed text matches completions, e.g. case
+sensitivity or the search strategy:
 
 .. bokeh-plot:: __REPO__/examples/interaction/widgets/autocompleteinput.py
     :source-position: below
 
-More information about buttons can be found in the reference guide entry for
+See :ref:`ug_interaction_completions` for matching options, keyboard shortcuts
+and providers of completions.
+
+More information can be found in the reference guide entry for
 |AutocompleteInput|.
 
 .. _ug_interaction_widgets_examples_button:
@@ -169,6 +169,9 @@ in static HTML documents).
 
 .. bokeh-plot:: __REPO__/examples/interaction/widgets/data_table.py
     :source-position: below
+
+Cells are edited with editors given to columns, e.g. a |StringEditor| for
+text, which can suggest completions (see :ref:`ug_interaction_completions`).
 
 More information can be found in the reference guide entry for |DataTable|.
 
@@ -360,12 +363,39 @@ More information can be found in the reference guide entry for |HelpButton|.
 .. _ug_interaction_widgets_examples_light_dark:
 
 LightDark
-~~~~~~~~~~~
+~~~~~~~~~
 
-A widget to change between light and dark color schemes:
+A widget to change between light, dark and system color schemes. The color
+scheme is stored in the document's configuration, ``doc.config.color_scheme``,
+which is the source of truth. The widget displays it and updates it, so use
+the configuration to set the initial color scheme or to react to its changes:
 
 .. bokeh-plot:: __REPO__/examples/interaction/widgets/light_dark.py
     :source-position: below
+
+The widget can use one of the following controls, selected with the ``control``
+property:
+
+* ``"button_group"`` (the default), a group of three buttons, one per color
+  scheme, with the current one selected,
+* ``"switch"``, a switch with three positions,
+* ``"toggle"``, a single button showing the current color scheme, which
+  advances to the next one when clicked,
+* ``"dropdown"``, a button showing the current color scheme, which opens a list
+  of color schemes to choose from.
+
+All widgets of a document display and change the same color scheme, so they are
+always in sync:
+
+.. bokeh-plot:: __REPO__/examples/interaction/widgets/light_dark_controls.py
+    :source-position: below
+
+Each color scheme is represented by an icon and a label, configured with
+``light_icon``, ``dark_icon``, ``system_icon`` and ``light_label``,
+``dark_label``, ``system_label``. Use ``show_icons`` and ``show_labels`` to
+choose which of them are displayed. By default (``"auto"``), icons are shown by
+all controls, and labels only by ``"dropdown"``. Labels that aren't displayed
+are still used as tooltips and accessible names of color schemes.
 
 More information can be found in the reference guide entry for |LightDark|.
 
@@ -634,6 +664,7 @@ More information can be found in the reference guide entry for |Toggle|.
 .. |Select|                 replace:: :class:`~bokeh.models.widgets.inputs.Select`
 .. |Slider|                 replace:: :class:`~bokeh.models.widgets.sliders.Slider`
 .. |Spinner|                replace:: :class:`~bokeh.models.widgets.inputs.Spinner`
+.. |StringEditor|           replace:: :class:`~bokeh.models.widgets.tables.StringEditor`
 .. |Switch|                 replace:: :class:`~bokeh.models.widgets.inputs.Switch`
 .. |Tabs|                   replace:: :class:`~bokeh.models.layouts.Tabs`
 .. |TextAreaInput|          replace:: :class:`~bokeh.models.widgets.inputs.TextAreaInput`

@@ -22,7 +22,7 @@ export class BinnedTicker extends Ticker {
   declare properties: BinnedTicker.Props
 
   static {
-    this.define<BinnedTicker.Props>(({Float, Ref, Or, Auto}) => ({
+    this.define<BinnedTicker.Props>(({Auto, Float, Or, Ref}) => ({
       mapper: [ Ref(ScanningColorMapper) ],
       num_major_ticks: [ Or(Float, Auto), 8 ],
     }))
@@ -40,7 +40,7 @@ export class BinnedTicker extends Ticker {
     const major: number[] = []
     const n = num_major_ticks == "auto" ? _major.length : num_major_ticks
     const step = max(1, floor(_major.length/n))
-    for (let i = 0; i < _major.length; i += step) {
+    for (let i = 0, n_i = _major.length; i < n_i; i += step) {
       major.push(_major[i])
     }
     return {

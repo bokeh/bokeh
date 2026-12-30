@@ -45,24 +45,9 @@ export class IndexedSubsetView extends View {
       compute_indices()
     })
 
-    const connect_data_source = (data_source: IndexedDataSource) => {
-      this.connect(data_source.change, compute_indices)
-      this.connect(data_source.data_changed, compute_indices)
-    }
-
-    const disconnect_data_source = (data_source: IndexedDataSource) => {
-      this.disconnect(data_source.change, compute_indices)
-      this.disconnect(data_source.data_changed, compute_indices)
-    }
-
-    let data_source = this.parent.data_source.get_value()
-    connect_data_source(data_source)
-
-    this.on_change(this.parent.data_source, () => {
-      disconnect_data_source(data_source)
-      data_source = this.parent.data_source.get_value()
-      connect_data_source(data_source)
-      compute_indices()
+    const {data_source} = this.parent
+    this.on_transitive_change(data_source, compute_indices, {
+      signals: () => data_source.get_value().data_change_signals,
     })
   }
 
@@ -100,7 +85,7 @@ export class IndexedSubset extends Model {
       filter: [ Ref(Filter), () => AllIndices.create() ],
     }))
 
-    this.internal<IndexedSubset.Props>(({Ref, Nullable}) => ({
+    this.internal<IndexedSubset.Props>(({Nullable, Ref}) => ({
       indices:       [ Ref(Indices) ],
       indices_array: [ Ref(Int32Array), () => new Int32Array(0) ],
       indices_map:   [ Ref(SubsetIndexMapper), () => new SubsetIndexMapper(0) ],

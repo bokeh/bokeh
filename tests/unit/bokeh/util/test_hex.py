@@ -96,6 +96,21 @@ class Test_hexbin:
         np.testing.assert_array_equal(bins.r, [0, -1, 0, -2, -1, -2])
         np.testing.assert_array_equal(bins.counts, [57, 95, 8, 14, 324, 2])
 
+    def test_non_finite_points_are_ignored(self) -> None:
+        xs = np.append(x, [np.nan, np.inf, -np.inf, 1.0])
+        ys = np.append(y, [1.0, 1.0, 1.0, np.nan])
+        bins = buh.hexbin(xs, ys, 2)
+        expected = buh.hexbin(x, y, 2)
+        np.testing.assert_array_equal(bins.q, expected.q)
+        np.testing.assert_array_equal(bins.r, expected.r)
+        np.testing.assert_array_equal(bins.counts, expected.counts)
+
+    def test_all_non_finite_points(self) -> None:
+        bins = buh.hexbin(np.array([np.nan, np.inf]), np.array([1.0, 2.0]), 2)
+        assert bins.q.size == 0
+        assert bins.r.size == 0
+        assert bins.counts.size == 0
+
 #-----------------------------------------------------------------------------
 # Dev API
 #-----------------------------------------------------------------------------

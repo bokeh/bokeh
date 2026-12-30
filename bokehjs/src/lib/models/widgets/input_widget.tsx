@@ -410,7 +410,7 @@ export abstract class InputWidget extends Widget {
   declare __view_type__: InputWidgetView
 
   static {
-    this.define<InputWidget.Props>(({Str, Nullable, Or, Ref}) => ({
+    this.define<InputWidget.Props>(({Nullable, Or, Ref, Str}) => ({
       title: [ Or(Str, Ref(HTML)), "" ],
       description: [ Nullable(Or(Str, Ref(Tooltip))), null ],
       prefix: [ Nullable(Str), null ],

@@ -20,7 +20,7 @@ export class CustomJSTransform extends Transform {
   declare properties: CustomJSTransform.Props
 
   static {
-    this.define<CustomJSTransform.Props>(({Unknown, Str, Dict}) => ({
+    this.define<CustomJSTransform.Props>(({Dict, Str, Unknown}) => ({
       args:   [ Dict(Unknown), {} ],
       func:   [ Str, "" ],
       v_func: [ Str, "" ],

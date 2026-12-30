@@ -6,7 +6,7 @@ type HalfEdge = Parameters<typeof smaller_loop>[0]
 
 function loop(length: number): HalfEdge {
   const edges = Array.from({length}, () => ({} as HalfEdge))
-  for (let i = 0; i < edges.length; i++) {
+  for (let i = 0, n = edges.length; i < n; i++) {
     edges[i].lNext = edges[(i + 1) % edges.length]
   }
   return edges[0]

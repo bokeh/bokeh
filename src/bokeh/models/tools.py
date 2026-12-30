@@ -87,13 +87,17 @@ from ..core.property.primitive import (
     Float,
     Int,
     Null,
+    Num,
     String,
 )
 from ..core.property.required import Required
 from ..core.property.struct import Optional, Struct
 from ..core.property_aliases import IconLike
 from ..core.validation import error
-from ..core.validation.errors import INCOMPATIBLE_EDIT_SOURCE, NO_RANGE_TOOL_RANGES
+from ..core.validation.errors import (
+    INCOMPATIBLE_EDIT_SOURCE,
+    NO_RANGE_TOOL_RANGES,
+)
 from ..model import Model
 from .annotations import BoxAnnotation, PolyAnnotation, Span
 from .callbacks import Callback, CustomJS
@@ -112,7 +116,7 @@ from .glyphs import (
 from .misc.group_by import GroupBy, GroupByModels, GroupByName
 from .nodes import Node
 from .ranges import Range
-from .renderers import DataRenderer, GlyphRenderer
+from .renderers import CrosshairAxisLabel, DataRenderer, GlyphRenderer
 from .sources import ColumnarDataSource
 from .ui import Menu, UIElement
 
@@ -140,6 +144,7 @@ __all__ = (
     'GestureTool',
     'LassoSelectTool',
     'LineEditTool',
+    'LoupeTool',
     'PanTool',
     'PointDrawTool',
     'PolyDrawTool',
@@ -196,7 +201,7 @@ class Tool(Model):
     icon = Nullable(IconLike, help="""
     An icon to display in the toolbar.
 
-    The icon can provided as well known tool icon name, a CSS class selector,
+    The icon can provided as well-known tool icon name, a CSS class selector,
     a data URI with an ``image/*`` MIME, a path to an image, a PIL ``Image``
     object, or an RGB(A) NumPy array. If ``None``, then the intrinsic icon
     will be used (may depend on tool's configuration).
@@ -703,7 +708,7 @@ class WheelZoomTool(Scroll):
         interacted with. All cross axes will be unaffected.
     """)
 
-    speed = Float(default=1/600, help="""
+    speed = Num(default=1/600, help="""
     Speed at which the wheel zooms. Default is 1/600. Optimal range is between
     0.001 and 0.09. High values will be clipped. Speed may very between browsers.
     """)
@@ -932,6 +937,41 @@ class TapTool(Tap, SelectTool):
 
     """)
 
+class LoupeTool(InspectTool):
+    """ *toolbar icon*: |loupe_icon|
+
+    Magnify the area under the pointer without changing the plot ranges.
+    The lens can follow the pointer or stay at a fixed location in the
+    frame. Its center always shows the point under the pointer.
+
+    Canvas and WebGL magnify rendered pixels. SVG keeps vector glyphs
+    sharp. The lens covers plot overlays such as crosshair lines and
+    selection outlines. It cannot magnify separate backgrounds such as
+    the map in a Google Maps plot.
+
+    See :ref:`ug_interaction_tools_loupe_tool` for an example.
+
+    .. |loupe_icon| image:: /_images/icons/loupe.svg
+        :height: 24px
+        :alt: Magnifying glass representing the loupe tool in the toolbar.
+
+    """
+
+    location = Either(Auto, Enum(Anchor), default="auto", help="""
+    Where to display the lens. With "auto", the lens follows the pointer
+    and shifts inward near the frame edges. A named location such as
+    "top_right" keeps the lens in place as the pointer moves. In both
+    cases, the lens disappears when the pointer leaves the frame.
+    """)
+
+    size = Positive(Int, default=160, help="""
+    Diameter of the lens in CSS pixels. The lens shrinks to fit the plot frame.
+    """)
+
+    magnification = Positive(Num, default=3, help="""
+    Scale factor applied to the rendered plot inside the lens.
+    """)
+
 class CrosshairTool(InspectTool):
     ''' *toolbar icon*: |crosshair_icon|
 
@@ -990,9 +1030,24 @@ class CrosshairTool(InspectTool):
     An alpha value to use to stroke paths with.
     """)
 
-    line_width = Float(default=1, help="""
+    line_width = Num(default=1, help="""
     Stroke width in units of pixels.
     """)
+
+    axis_labels = List(Instance(CrosshairAxisLabel), help="Axis readouts attached to this crosshair tool.")
+    show_axis_labels = Bool(True, help="Whether this crosshair tool shows its axis readouts.")
+
+    def add_axis_labels(self, *, axis: Any = None, side: Any = None,
+                        template: str = "$value", **kwargs: Any) -> CrosshairAxisLabel:
+        """Add a transient axis readout for the current cursor coordinate."""
+        if "at" in kwargs or "rows" in kwargs or "color" in kwargs:
+            raise ValueError("crosshair axis labels do not accept at, rows, or color")
+        kwargs.setdefault("background_fill_color", "#263746")
+        kwargs.setdefault("text_color", "white")
+        kwargs.setdefault("padding", 4)
+        label = CrosshairAxisLabel(axis=axis, side=side, template=template, **kwargs)
+        self.axis_labels.append(label)
+        return label
 
 DEFAULT_BOX_ZOOM_OVERLAY = InstanceDefault(BoxAnnotation,
     syncable=False,
@@ -2043,6 +2098,7 @@ Tool.register_alias("doubletap", lambda: TapTool(gesture="doubletap"))
 Tool.register_alias("crosshair", lambda: CrosshairTool())
 Tool.register_alias("xcrosshair", lambda: CrosshairTool(dimensions="width"))
 Tool.register_alias("ycrosshair", lambda: CrosshairTool(dimensions="height"))
+Tool.register_alias("loupe", lambda: LoupeTool())
 Tool.register_alias("box_select", lambda: BoxSelectTool())
 Tool.register_alias("xbox_select", lambda: BoxSelectTool(dimensions="width"))
 Tool.register_alias("ybox_select", lambda: BoxSelectTool(dimensions="height"))

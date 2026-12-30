@@ -174,4 +174,65 @@ describe("DivView", () => {
       }
     })
   })
+
+  describe("in issue #13981", () => {
+    it("should respect font-family presentation attributes on SVG elements", async () => {
+      const svg = `
+        <svg xmlns="http://www.w3.org/2000/svg" width="200" height="100">
+          <text id="courier-text" x="10" y="30" font-family="Courier">hello</text>
+        </svg>
+        <svg id="parent-font-svg" xmlns="http://www.w3.org/2000/svg" font-family="Courier" width="200" height="50">
+          <text id="inherited-text" x="10" y="30">inherited</text>
+        </svg>
+      `
+      const div = Div.create({text: svg, width: 200, height: 180})
+      const {view} = await display(div, [220, 200])
+
+      const courier_el = view.shadow_el.getElementById("courier-text")
+      const inherited_el = view.shadow_el.getElementById("inherited-text")
+      expect_not_null(courier_el)
+      expect_not_null(inherited_el)
+
+      const courier_font = getComputedStyle(courier_el).fontFamily
+      const inherited_font = getComputedStyle(inherited_el).fontFamily
+
+      expect(courier_font).to.match(/courier/i)
+      expect(inherited_font).to.match(/courier/i)
+    })
+
+    it("should preserve default fonts on SVG text, pre, and form controls including inside foreignObject", async () => {
+      const html = `
+        <svg xmlns="http://www.w3.org/2000/svg" width="200" height="120">
+          <text id="default-text" x="10" y="30">world</text>
+          <foreignObject x="10" y="50" width="120" height="40">
+            <button id="foreign-btn" type="button">btn</button>
+          </foreignObject>
+        </svg>
+        <pre id="mono-pre">code</pre>
+        <button id="form-btn" type="button">btn</button>
+      `
+      const div = Div.create({text: html, width: 200, height: 220})
+      const {view} = await display(div, [220, 240])
+
+      const default_el = view.shadow_el.getElementById("default-text")
+      const foreign_btn_el = view.shadow_el.getElementById("foreign-btn")
+      const pre_el = view.shadow_el.getElementById("mono-pre")
+      const btn_el = view.shadow_el.getElementById("form-btn")
+      expect_not_null(default_el)
+      expect_not_null(foreign_btn_el)
+      expect_not_null(pre_el)
+      expect_not_null(btn_el)
+
+      const host_font = getComputedStyle(view.el).fontFamily
+      const default_font = getComputedStyle(default_el).fontFamily
+      const foreign_btn_font = getComputedStyle(foreign_btn_el).fontFamily
+      const pre_font = getComputedStyle(pre_el).fontFamily
+      const btn_font = getComputedStyle(btn_el).fontFamily
+
+      expect(default_font).to.be.equal(host_font)
+      expect(btn_font).to.be.equal(host_font)
+      expect(foreign_btn_font).to.be.equal(host_font)
+      expect(pre_font).to.not.be.equal(host_font)
+    })
+  })
 })

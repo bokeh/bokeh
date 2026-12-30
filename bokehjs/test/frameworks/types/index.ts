@@ -2,6 +2,8 @@ import {createElement} from "react"
 import {h} from "vue"
 
 import "./vue_components.js"
+import "./scatter_declarations.js"
+import "./glyph_views.js"
 
 import {
   ColumnDataSource, Document, ModelResolver, MountError, MountSource, Plotting, Range1d,

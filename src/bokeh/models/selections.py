@@ -131,9 +131,9 @@ class Selection(Model):
     selection on a ``Circle`` glyph, this array records the indices of which
     individual circles are selected.
 
-    For "multi" glyphs such as ``Patches``, ``MultiLine``, ``MultiPolygons``,
-    etc, this array records the indices of which entire sub-items are selected.
-    For example, which individual polygons of a ``MultiPolygon`` are selected.
+    For glyphs such as ``Patches``, ``MultiLine``, and ``Geometry``, each index
+    identifies one selected source row. All parts of a MultiPolygon share
+    the same row index.
     """)
 
     line_indices = _SelectionIndices(Int, default=[], help="""

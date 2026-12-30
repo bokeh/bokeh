@@ -16,12 +16,12 @@ import numpy as np
 
 from bokeh.io import show
 from bokeh.models import RendererGroup
+from bokeh.models.css import Styles
 from bokeh.models.dom import (
     ColorRef,
     Div,
     Index,
     Span,
-    Styles,
     Template,
     ToggleGroup,
     ValueRef,

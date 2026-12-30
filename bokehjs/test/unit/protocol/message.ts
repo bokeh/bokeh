@@ -112,6 +112,62 @@ describe("protocol/message module", () => {
         })
         expect(s.sent[1]).to.be.equal(payload)
       })
+
+      it("should forward decoded binary payloads", () => {
+        const payload = new ArrayBuffer(8)
+        const m = new Message(
+          {msgid: "10", msgtype: "PULL-DOC-REPLY"},
+          {value: {id: "saved"}},
+          new Map([["saved", payload]]),
+        )
+        const s = new MockSock()
+
+        m.send(s)
+
+        expect(JSON.parse(s.sent[0] as string).buffers).to.be.equal(["saved"])
+        expect(s.sent[1]).to.be.equal(payload)
+      })
+
+      it("should report exact aggregate wire size and reuse prepared data", () => {
+        const payload = new ArrayBuffer(8)
+        const m = new Message({msgid: "10", msgtype: "RECONSTRUCT-DOC"}, {title: "α", value: new Buffer(payload)})
+        const s = new MockSock()
+        const size = m.wire_size()
+
+        m.send(s)
+
+        expect(size).to.be.equal(new TextEncoder().encode(s.sent[0] as string).byteLength + payload.byteLength)
+        expect(s.sent.length).to.be.equal(2)
+      })
+
+      it("should release the prepared envelope after sending", () => {
+        const m = Message.create("PATCH-DOC", {value: 1})
+        const s = new MockSock()
+        m.wire_size()
+        m.send(s)
+        m.content.value = 2
+        m.send(s)
+
+        expect(Message.decode(s.sent[1] as string).content).to.be.equal({value: 2})
+      })
+
+      it("should allocate unique IDs around forwarded payloads", () => {
+        const forwarded = new ArrayBuffer(8)
+        const added = new ArrayBuffer(16)
+        const m = new Message(
+          {msgid: "10", msgtype: "PULL-DOC-REPLY"},
+          {forwarded: {id: "1"}, added: new Buffer(added)},
+          new Map([["1", forwarded]]),
+        )
+        const s = new MockSock()
+
+        m.send(s)
+
+        const envelope = JSON.parse(s.sent[0] as string)
+        expect(envelope.buffers).to.be.equal(["1", "2"])
+        expect(envelope.content.added).to.be.equal({id: "2"})
+        expect(s.sent.slice(1)).to.be.equal([forwarded, added])
+      })
     })
 
     describe("getters", () => {

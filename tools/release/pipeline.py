@@ -12,8 +12,9 @@ from __future__ import annotations
 import logging
 from typing import Callable, Sequence
 
-from .action import SKIPPED, ActionResult, ActionReturn
+from .action import SKIPPED, ActionReturn
 from .config import Config
+from .enums import ActionResult
 from .system import System
 from .ui import task
 

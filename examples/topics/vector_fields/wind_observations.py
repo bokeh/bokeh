@@ -10,13 +10,14 @@ for readability. No interpolation between stations is implied.
     :title: Measured winds in the Pacific Northwest
     :keywords: wind, vector field, map, METAR, bearings, Web Mercator
     :categories: topics/vector_fields, topics/geo
-    :apis: bokeh.plotting.figure.arrow, bokeh.models.HoverTool, bokeh.models.NormalHead, bokeh.models.ScatterMarking
+    :apis: bokeh.plotting.figure.arrow, bokeh.plotting.figure.geometry, bokeh.models.HoverTool, bokeh.models.NormalHead, bokeh.models.ScatterMarking
     :sampledata: us_states, wind_observations
     :gallery: Airport-code labels and wind arrows on a Pacific Northwest map, colored by wind speed.
 
 '''
 import numpy as np
 from pyproj import Transformer
+from shapely.ops import transform
 
 from bokeh.models import (
     ColumnDataSource,
@@ -27,7 +28,7 @@ from bokeh.models import (
 )
 from bokeh.palettes import Viridis256
 from bokeh.plotting import figure, show
-from bokeh.sampledata.us_states import data as states
+from bokeh.sampledata.us_states import records
 from bokeh.sampledata.wind_observations import data as observations
 from bokeh.transform import linear_cmap
 
@@ -63,9 +64,9 @@ p = figure(width=900, height=660, x_range=x_range, y_range=y_range, match_aspect
 p.background_fill_color = "#e7f2f8"
 p.grids.grid_line_alpha = 0.2
 
-for code in ('WA', 'OR', 'ID', 'MT', 'CA', 'NV', 'UT', 'WY'):
-    sx, sy = mercator(states[code]['lons'], states[code]['lats'])
-    p.patch(sx, sy, fill_color="#f6f4ed", line_color="#a3b0b9", line_width=1)
+boundaries = [transform(mercator, state["geometry"]) for state in records()
+              if state["code"] in ('WA', 'OR', 'ID', 'MT', 'CA', 'NV', 'UT', 'WY')]
+p.geometry(boundaries, fill_color="#f6f4ed", line_color="#a3b0b9", line_width=1)
 
 color = linear_cmap('speed', Viridis256, low=0, high=20)
 arrows = p.arrow(x_start='x', y_start='y', x_end='x_end', y_end='y_end', source=source, level="glyph",

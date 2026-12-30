@@ -5,7 +5,7 @@ JavaScript callbacks
 
 The main goal of Bokeh is to provide a path to create rich interactive
 visualizations in the browser purely from Python. However, there will always be
-use-cases that go beyond the capabilities of the pre-defined core library.
+use cases that go beyond the capabilities of the pre-defined core library.
 
 For this reason, Bokeh provides different ways for users to supply custom
 JavaScript when necessary. This way, you can add custom or topics

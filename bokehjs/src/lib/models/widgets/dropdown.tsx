@@ -145,7 +145,7 @@ export class Dropdown extends AbstractButton {
   static {
     this.prototype.default_view = DropdownView
 
-    this.define<Dropdown.Props>(({Null, Bool, Str, List, Tuple, Or}) => ({
+    this.define<Dropdown.Props>(({Bool, List, Null, Or, Str, Tuple}) => ({
       split: [ Bool, false ],
       menu:  [ List(Or(Str, Tuple(Str, Or(Str /*TODO*/)), Null)), [] ],
     }))

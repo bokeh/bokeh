@@ -34,27 +34,29 @@ export class HAreaStepView extends AreaView {
     let prev_y = sy[from_i]
     const idx_dir = from_i < to_i ? 1 : -1
     for (let i = from_i + idx_dir; i != to_i; i += idx_dir) {
+      const sx_i = sx[i]
+      const sy_i = sy[i]
       switch (mode) {
         case "before": {
-          ctx.lineTo(sx[i], prev_y)
-          ctx.lineTo(sx[i], sy[i])
+          ctx.lineTo(sx_i, prev_y)
+          ctx.lineTo(sx_i, sy_i)
           break
         }
         case "after": {
-          ctx.lineTo(prev_x, sy[i])
-          ctx.lineTo(sx[i], sy[i])
+          ctx.lineTo(prev_x, sy_i)
+          ctx.lineTo(sx_i, sy_i)
           break
         }
         case "center": {
-          const mid_y = (prev_y + sy[i]) / 2
+          const mid_y = (prev_y + sy_i) / 2
           ctx.lineTo(prev_x, mid_y)
-          ctx.lineTo(sx[i], mid_y)
-          ctx.lineTo(sx[i], sy[i])
+          ctx.lineTo(sx_i, mid_y)
+          ctx.lineTo(sx_i, sy_i)
           break
         }
       }
-      prev_x = sx[i]
-      prev_y = sy[i]
+      prev_x = sx_i
+      prev_y = sy_i
     }
   }
 
@@ -168,11 +170,11 @@ export class HAreaStep extends Area {
   static {
     this.prototype.default_view = HAreaStepView
 
-    this.define<HAreaStep.Props>(({}) => ({
+    this.define<HAreaStep.Props>({
       x1:        [ p.XCoordinateSpec, {field: "x1"} ],
       x2:        [ p.XCoordinateSpec, {field: "x2"} ],
       y:         [ p.YCoordinateSpec, {field: "y"} ],
       step_mode: [ StepMode, "before" ],
-    }))
+    })
   }
 }

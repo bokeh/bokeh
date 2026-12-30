@@ -79,7 +79,7 @@ export class BoxInteractionHandles extends Model {
   declare __view_type__: BoxAnnotationView
 
   static {
-    this.define<BoxInteractionHandles.Props>(({Ref, Nullable}) => ({
+    this.define<BoxInteractionHandles.Props>(({Nullable, Ref}) => ({
       all:          [ Ref(AreaVisuals) ],
 
       move:         [ Nullable(Ref(AreaVisuals)), null ],
@@ -855,7 +855,7 @@ export class BoxAnnotation extends Annotation {
       ["hover_", mixins.Hatch],
     ])
 
-    this.define<BoxAnnotation.Props>(({Bool, Float, Ref, NonNegative, Positive}) => ({
+    this.define<BoxAnnotation.Props>(({Bool, NonNegative, Num, Positive, Ref}) => ({
       top:          [ CoordinateLike, () => Node.create({target: "frame", symbol: "top"}) ],
       bottom:       [ CoordinateLike, () => Node.create({target: "frame", symbol: "bottom"}) ],
       left:         [ CoordinateLike, () => Node.create({target: "frame", symbol: "left"}) ],
@@ -871,8 +871,8 @@ export class BoxAnnotation extends Annotation {
       left_limit:   [ Box.Limit, null ],
       right_limit:  [ Box.Limit, null ],
 
-      min_width:    [ NonNegative(Float), 0 ],
-      min_height:   [ NonNegative(Float), 0 ],
+      min_width:    [ NonNegative(Num), 0 ],
+      min_height:   [ NonNegative(Num), 0 ],
       max_width:    [ Positive(Float), Infinity ],
       max_height:   [ Positive(Float), Infinity ],
 
@@ -889,7 +889,7 @@ export class BoxAnnotation extends Annotation {
       inverted:     [ Bool, false ],
     }))
 
-    this.internal<BoxAnnotation.Props>(({Str, Bool}) => ({
+    this.internal<BoxAnnotation.Props>(({Bool, Str}) => ({
       tl_cursor: [ Str, "nwse-resize" ],
       tr_cursor: [ Str, "nesw-resize" ],
       bl_cursor: [ Str, "nesw-resize" ],

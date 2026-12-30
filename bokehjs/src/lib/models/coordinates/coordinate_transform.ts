@@ -3,6 +3,10 @@ import type {Scale} from "../scales/scale"
 import type {Range} from "../ranges/range"
 
 export class CoordinateTransform {
+  get is_separable(): boolean {
+    return true
+  }
+
   readonly x_scale: Scale
   readonly y_scale: Scale
 

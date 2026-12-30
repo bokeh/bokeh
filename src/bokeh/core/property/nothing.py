@@ -20,8 +20,9 @@ log = logging.getLogger(__name__)
 
 from typing import Any, NoReturn
 
-from .bases import Property, Undefined
+from .bases import Property
 from .exceptions import ValidationError
+from .singletons import Undefined
 
 #-----------------------------------------------------------------------------
 # Globals and constants

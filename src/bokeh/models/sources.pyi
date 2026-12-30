@@ -18,14 +18,15 @@ from typing import (
     overload,
 )
 
+import numpy as np
 import numpy.typing as npt
 
 if TYPE_CHECKING:
     import pandas as pd
+    from narwhals.stable.v1.typing import IntoDataFrame
     from pandas.core.groupby import GroupBy
 
 from .._types import JSON
-from ..core.has_props import Setter
 from ..core.property.container import Seq
 from ..core.types import PathLike
 from ..geometry import SupportsGeoInterface
@@ -45,6 +46,7 @@ __all__ = (
     "GraphDataSource",
     "IndexedDataSource",
     "IndexedSubset",
+    "MeshDataSource",
     "RecordDataSource",
     "ServerSentDataSource",
     "WebDataSource",
@@ -139,7 +141,7 @@ class ColumnDataSource(ColumnarDataSource):
 
     def stream(self, new_data: DataDictArg, rollover: int | None = ...) -> None: ...
 
-    def patch(self, patches: Patches, setter: Setter | None = ...) -> None: ...
+    def patch(self, patches: Patches) -> None: ...
 
 Geometry = dict[str, Any]
 type _GeometryInput = Mapping[str, Any] | SupportsGeoInterface
@@ -171,10 +173,9 @@ class GeometryDataSource(IndexedDataSource):
     def length(self) -> int: ...
 
     def add(self, data: Sequence[Any] | npt.NDArray[Any], name: str) -> str: ...
-    def replace(self, data: Any, *, setter: Setter | None = None) -> None: ...
-    def stream(self, new_data: Any, rollover: int | None = None, setter: Setter | None = None) -> None: ...
-    def _stream(self, new_data: Any, rollover: int | None = None, setter: Setter | None = None) -> None: ...
-    def patch(self, patches: Patches, setter: Setter | None = None) -> None: ...
+    def replace(self, data: Any) -> None: ...
+    def stream(self, new_data: Any, rollover: int | None = None) -> None: ...
+    def patch(self, patches: Patches) -> None: ...
 
 
 type GraphNodes = IndexedDataSource | DataDictLike | Mapping[Any, Any] | Sequence[Any]
@@ -193,6 +194,42 @@ class GraphDataSource(DataSource):
 
     nodes: IndexedDataSource = ...
     edges: IndexedDataSource = ...
+
+type MeshVertices = IndexedDataSource | DataDictArg | Sequence[Sequence[float]] | npt.NDArray[Any] | IntoDataFrame
+type MeshVertexID = int | np.integer[Any] | str
+type MeshConnectivity = Sequence[MeshVertexID] | npt.NDArray[Any]
+type MeshCellRecord = Mapping[str, Any] | tuple[MeshConnectivity, Mapping[str, Any]]
+type MeshCells = (
+    IndexedDataSource | DataDictArg | Sequence[MeshVertexID] |
+    Sequence[MeshConnectivity | MeshCellRecord] | npt.NDArray[Any] | IntoDataFrame
+)
+
+MESH_VIRTUAL_FIELDS: tuple[str, ...]
+
+class _MeshDataSourceInit(_IndexedDataSourceInit, total=False):
+    vertices: MeshVertices
+    cells: MeshCells
+    connectivity_field: str
+    vertex_id_field: str | None
+    invalid_references: Literal["error", "omit"]
+    x_field: str
+    y_field: str
+    z_field: str
+
+class MeshDataSource(IndexedDataSource):
+    def __init__(self, **kwargs: Unpack[_MeshDataSourceInit]) -> None: ...
+
+    vertices: IndexedDataSource = ...
+    cells: IndexedDataSource = ...
+    connectivity_field: str = ...
+    vertex_id_field: str | None = ...
+    invalid_references: Literal["error", "omit"] = ...
+    x_field: str = ...
+    y_field: str = ...
+    z_field: str = ...
+
+    @property
+    def length(self) -> int: ...
 
 class _IndexedSubsetInit(_ModelInit, total=False):
     filter: Filter

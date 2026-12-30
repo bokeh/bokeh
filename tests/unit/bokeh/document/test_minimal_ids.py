@@ -14,6 +14,7 @@ from typing import Any, Iterator
 
 import pytest
 
+from bokeh import __version__
 from bokeh.core.properties import Any as AnyProperty, AnyRef, NotSerialized
 from bokeh.core.property.vectorization import value
 from bokeh.core.serialization import ObjectRep, Serializer
@@ -32,7 +33,6 @@ from bokeh.models import (
     Text,
 )
 from bokeh.util import serialization as bus
-from bokeh.util.version import __version__
 
 FIXTURE_PATH = Path(__file__).parents[4] / "bokehjs" / "test" / "unit" / "document" / "minimal_ids_fixture.json"
 

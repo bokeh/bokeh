@@ -13,6 +13,8 @@ describe("core/util/version module", () => {
 
     const ver1 = Version.from("1.2.3.dev18")
     expect(ver1).to.be.equal(new Version(1, 2, 3, ReleaseType.Dev, 18))
+
+    expect(Version.from("1.2.3xdev18")).to.be.null
   })
 
   it("should implement Version.from() function for rc versions", () => {

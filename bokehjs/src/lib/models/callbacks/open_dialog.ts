@@ -26,9 +26,7 @@ export class OpenDialog extends Callback {
     const views = dialog.document?.views_manager
     if (views != null) {
       let dialog_view = views.find_one(dialog)
-      if (dialog_view == null) {
-        dialog_view = await views.build_view(dialog)
-      }
+      dialog_view ??= await views.build_view(dialog)
       dialog_view.open()
     }
   }

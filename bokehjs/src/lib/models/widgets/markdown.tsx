@@ -402,7 +402,7 @@ export class Markdown extends Widget {
   static {
     this.prototype.default_view = MarkdownView
 
-    this.define<Markdown.Props>(({Str, Bool, Dict, Ref}) => ({
+    this.define<Markdown.Props>(({Bool, Dict, Ref, Str}) => ({
       text: [ Str, "" ],
       disable_math: [ Bool, false ],
       embeds: [ Dict(Ref(LayoutDOM)), {} ],

@@ -8,6 +8,11 @@ export class SlopeView extends AnnotationView {
   declare model: Slope
   declare visuals: Slope.Visuals
 
+  protected override get coordinate_error(): string | null {
+    return super.coordinate_error ?? (!this.mapping.is_separable
+      ? `is not supported by ${this.mapping.type}` : null)
+  }
+
   override connect_signals(): void {
     super.connect_signals()
     this.connect(this.model.change, () => this.request_paint())

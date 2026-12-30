@@ -58,6 +58,8 @@ Bokeh's WebGL support covers the following fixed-shape glyphs:
 
 * :func:`~bokeh.plotting.figure.hex_tile`
 
+* :func:`~bokeh.plotting.figure.multi_scatter`
+
 * :func:`~bokeh.plotting.figure.quad`
 
 * :func:`~bokeh.plotting.figure.rect`

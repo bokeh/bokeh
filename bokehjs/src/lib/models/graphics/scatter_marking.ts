@@ -46,9 +46,9 @@ export class ScatterMarking extends Marking {
   static {
     this.prototype.default_view = ScatterMarkingView
     this.mixins<LineVector & FillVector & HatchVector>([LineVector, FillVector, HatchVector])
-    this.define<ScatterMarking.Props>(() => ({
+    this.define<ScatterMarking.Props>({
       marker: [ MarkerType, "circle" ],
       size: [ p.NumberSpec, 8 ],
-    }))
+    })
   }
 }

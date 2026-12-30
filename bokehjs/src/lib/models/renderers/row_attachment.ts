@@ -7,6 +7,23 @@ import * as p from "core/properties"
 import {Nullable} from "core/kinds"
 import type {VisualUniforms} from "core/visuals/visual"
 import {Indices} from "core/types"
+import type {GlyphRendererView} from "./glyph_renderer"
+
+export function selected_attachment_indices(parent: GlyphRendererView, rows: number[] | null, indices: Int32Array): Int32Array {
+  if (rows == null) {
+    return indices
+  }
+  // Connected glyphs and LOD passes may bypass the renderer's attachment masks.
+  const allowed = new Set(rows)
+  const {indices_array} = parent.model.view
+  return indices.filter((i) => allowed.has(indices_array[i]))
+}
+
+class AttachmentAnchorSpec extends p.DataSpec<AttachmentAnchor> {
+  override valid(value: unknown): boolean {
+    return AttachmentAnchor.valid(value)
+  }
+}
 
 export abstract class RowAttachmentView extends GlyphAttachmentView {
   declare model: RowAttachment
@@ -44,21 +61,14 @@ export abstract class RowAttachmentView extends GlyphAttachmentView {
   }
 
   protected selected_indices(indices: Int32Array): Int32Array {
-    const {rows} = this.model
-    if (rows == null) {
-      return indices
-    }
-    // Connected glyphs and LOD passes may bypass the renderer's attachment masks.
-    const allowed = new Set(rows)
-    const {indices_array} = this.parent.model.view
-    return indices.filter((i) => allowed.has(indices_array[i]))
+    return selected_attachment_indices(this.parent, this.model.rows, indices)
   }
 
-  protected set_visuals(source: IndexedDataSource, ...visuals: VisualUniforms[]): void {
+  protected set_visuals(source: IndexedDataSource, indices: Indices, ...visuals: VisualUniforms[]): void {
     for (const visual of visuals) {
       for (const prop of visual) {
         if (prop instanceof p.VectorSpec || prop instanceof p.ScalarSpec) {
-          Object.assign(this, {[prop.attr]: prop.uniform(source)})
+          Object.assign(this, {[prop.attr]: prop.uniform(source, indices)})
         }
       }
     }
@@ -70,7 +80,7 @@ export namespace RowAttachment {
 
   export type Props = GlyphAttachment.Props & {
     visible: p.Property<boolean>
-    at: p.Property<AttachmentAnchor>
+    at: AttachmentAnchorSpec
     rows: p.Property<number[] | null>
   }
 }
@@ -83,7 +93,7 @@ export abstract class RowAttachment extends GlyphAttachment {
   static {
     this.define<RowAttachment.Props>(({Bool, Int, List, NonNegative}) => ({
       visible: [Bool, true],
-      at: [AttachmentAnchor, "auto"],
+      at: [AttachmentAnchorSpec, "auto"],
       rows: [Nullable(List(NonNegative(Int))), null],
     }))
   }

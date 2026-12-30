@@ -108,6 +108,39 @@ class TestDocumentCallbackManager:
         assert isinstance(events[0], SessionCallbackAdded)
         assert callback_obj == cm.session_callbacks[0] == events[0].callback
 
+    def test_add_session_callback_one_shot_removes_itself(self) -> None:
+        d = Document()
+        cm = bdc.DocumentCallbackManager(d)
+
+        called = []
+        def cb() -> None:
+            called.append(True)
+        obj = SessionCallback(cb, callback_id=ID("1"))
+
+        cm.add_session_callback(obj, cb, one_shot=True)
+        assert len(cm.session_callbacks) == 1
+
+        obj.callback()
+        assert called == [True]
+        assert len(cm.session_callbacks) == 0
+
+    def test_add_session_callback_one_shot_leaves_no_cycle(self) -> None:
+        d = Document()
+        cm = bdc.DocumentCallbackManager(d)
+
+        def cb() -> None: pass
+        obj = SessionCallback(cb, callback_id=ID("1"))
+        cm.add_session_callback(obj, cb, one_shot=True)
+        obj.callback()
+
+        ref = weakref.ref(obj)
+        gc.disable()
+        try:
+            del obj
+            assert ref() is None
+        finally:
+            gc.enable()
+
     def test_destroy(self) -> None:
         d = Document()
         cm = bdc.DocumentCallbackManager(d)
@@ -377,10 +410,38 @@ class TestDocumentCallbackManager:
         cm.subscribe("foo", m)
         assert "foo" in cm._subscribed_models
         assert len(cm._subscribed_models["foo"]) == 1
-        mref = cm._subscribed_models["foo"].pop()
-        assert mref() is m
+        assert m in cm._subscribed_models["foo"]
 
-    # TODO (bev) def test_trigger_event
+    def test_collected_model_is_unsubscribed(self) -> None:
+        d = Document()
+        button = Button()
+        button.on_click(lambda: None)
+        d.add_root(button)
+        d.models.flush_synced()
+        assert len(d.callbacks._subscribed_models[ButtonClick.event_name]) == 1
+
+        d.remove_root(button)
+        del button
+        gc.collect()
+        assert not d.callbacks._subscribed_models[ButtonClick.event_name]
+
+    def test_subscribe_during_trigger_event(self) -> None:
+        d = Document()
+        first, second = Button(), Button()
+        calls: list[str] = []
+
+        def subscribe() -> None:
+            second.on_click(lambda: calls.append("second"))
+
+        first.on_click(subscribe)
+        d.add_root(first)
+        d.add_root(second)
+
+        d.callbacks.trigger_event(ButtonClick(first))
+        assert calls == []
+        d.callbacks.trigger_event(ButtonClick(second))
+        assert calls == ["second"]
+
     # TODO (bev) def test_trigger_on_change
 
     @pytest.mark.parametrize('policy', HoldPolicy)

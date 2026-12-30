@@ -21,12 +21,12 @@ def on_config_color_scheme_change(attr, old, new):
     div.text = f"Current scheme: {new}"
 
 
-color_scheme = ColorScheme.auto
+color_scheme = ColorScheme.system
 curdoc().config.color_scheme = color_scheme
 curdoc().title = "LightDark"
 curdoc().config.on_change("color_scheme", on_config_color_scheme_change)
 
-menu = [("Dark", ColorScheme.dark), ("Auto", ColorScheme.auto), ("Light", ColorScheme.light)]
+menu = [("Dark", ColorScheme.dark), ("System", ColorScheme.system), ("Light", ColorScheme.light)]
 color_scheme_dropdown = Dropdown(label="Update color scheme", menu=menu)
 color_scheme_dropdown.on_event(events.MenuItemClick, on_dropdown_click)
 

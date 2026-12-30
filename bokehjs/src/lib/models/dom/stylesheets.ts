@@ -74,9 +74,7 @@ export class GlobalInlineStyleSheet extends InlineStyleSheet {
   private _underlying: dom.StyleSheet | null = null
 
   override underlying(): dom.StyleSheet {
-    if (this._underlying == null) {
-      this._underlying = new dom.GlobalInlineStyleSheet(this.css)
-    }
+    this._underlying ??= new dom.GlobalInlineStyleSheet(this.css)
     return this._underlying
   }
 }
@@ -94,9 +92,7 @@ export class GlobalImportedStyleSheet extends ImportedStyleSheet {
   private _underlying: dom.StyleSheet | null = null
 
   override underlying(): dom.StyleSheet {
-    if (this._underlying == null) {
-      this._underlying = new dom.GlobalImportedStyleSheet(this.url)
-    }
+    this._underlying ??= new dom.GlobalImportedStyleSheet(this.url)
     return this._underlying
   }
 }

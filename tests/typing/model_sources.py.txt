@@ -5,14 +5,21 @@
 # because of issue #15763.
 
 from collections.abc import Mapping, Sequence
-from typing import Any
+from typing import Any, assert_type
 
+import numpy as np
+import pandas as pd
+from narwhals.stable.v1.typing import IntoDataFrame
+
+from bokeh.models.glyphs import MultiScatter
 from bokeh.models.layouts import Column, Row
 from bokeh.models.plots import XYPlot
 from bokeh.models.ranges import Range1d
+from bokeh.models.renderers import GlyphRenderer
 from bokeh.models.renderers.tile_renderer import TileRenderer
-from bokeh.models.sources import ColumnDataSource
+from bokeh.models.sources import ColumnDataSource, GeometryDataSource, MeshDataSource
 from bokeh.models.tools import PanTool, Toolbar
+from bokeh.plotting import figure
 
 # ColumnDataSource.stream() accepts any mapping of columns.
 source = ColumnDataSource()
@@ -25,6 +32,22 @@ float_data: Mapping[str, list[float]] = {"x": [1.0, 2.0]}
 source.stream(float_data)
 
 source.stream({"x": 1})  # mypy: dict-item; pyright: reportArgumentType
+
+MeshDataSource(vertices={"x": np.array([0, 1]), "y": pd.Series([0, 1])},
+               cells={"vertices": [[0, 1]], "value": np.array([5])})
+MeshDataSource(vertices=np.zeros((3, 3)), cells=np.array([[0, 1, 2]]),
+               x_field="X", y_field="Y", z_field="Z", invalid_references="error")
+MeshDataSource(vertices=source, cells=[(["a", "b"], {"value": 3})],
+               connectivity_field="nodes", vertex_id_field="id", invalid_references="omit")
+MeshDataSource(vertices=[[0, 0], [1, 0]], cells=[0, 1], vertex_id_field=None)
+MeshDataSource(vertices=source, cells=source, selected=source.selected, selection_policy=source.selection_policy)
+
+MeshDataSource(invalid_references="skip")  # mypy: arg-type  # pyright: reportArgumentType
+MeshDataSource(vertex_id_field=1)  # mypy: arg-type  # pyright: reportArgumentType
+MeshDataSource(source)  # mypy: call-arg,arg-type  # pyright: reportCallIssue
+
+def mesh_from_frames(vertices: IntoDataFrame, cells: IntoDataFrame) -> MeshDataSource:
+    return MeshDataSource(vertices=vertices, cells=cells)
 
 # Containers accept containers of subtypes.
 rows: list[Row] = [Row()]
@@ -41,3 +64,10 @@ plot.renderers = renderers  # KNOWN GAP # mypy: assignment; pyright: reportAttri
 plot.extra_x_ranges = ranges  # KNOWN GAP # mypy: assignment; pyright: reportAttributeAccessIssue
 Toolbar().tools = tools  # KNOWN GAP # mypy: assignment; pyright: reportAttributeAccessIssue
 XYPlot(renderers=renderers, extra_x_ranges=ranges)  # KNOWN GAP # mypy: arg-type,arg-type; pyright: reportArgumentType,reportArgumentType
+
+# MultiScatter keeps one selectable feature per column-source row.
+p = figure()
+scatters = p.multi_scatter([[1, 3]], [[2, 4]], size=12)
+assert_type(scatters, GlyphRenderer[MultiScatter])
+geometry_source = GeometryDataSource(geometries=[{"type": "Point", "coordinates": [1, 2]}])
+p.multi_scatter(source=geometry_source)  # mypy: arg-type # pyright: reportArgumentType

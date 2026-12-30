@@ -13,6 +13,7 @@ from __future__ import annotations
 #-----------------------------------------------------------------------------
 # Imports
 #-----------------------------------------------------------------------------
+from math import inf, nan
 from operator import delitem, setitem
 
 import numpy as np
@@ -29,6 +30,7 @@ from bokeh.core.properties import (
     List,
     NotSerialized,
     Nullable,
+    Num,
     NumberSpec,
     Override,
     Readonly,
@@ -114,6 +116,7 @@ ALL = (
     'NullDistanceSpec',
     'NullStringSpec',
     'Nullable',
+    'Num',
     'NumberSpec',
     'Object',
     'Override',
@@ -161,6 +164,28 @@ ALL = (
 
 
 class TestBasic:
+    def test_num_rejects_nonfinite_values(self) -> None:
+        class Foo(HasProps):
+            value = Num()
+            values = List(Num)
+
+        foo = Foo(value=1.25, values=[0, -2.0])
+        assert foo.value == 1.25
+
+        for invalid in (nan, inf, -inf):
+            with pytest.raises(ValueError):
+                Foo(value=invalid)
+            with pytest.raises(ValueError):
+                foo.value = invalid
+            with pytest.raises(ValueError):
+                foo.values = [invalid]
+
+        class BadDefault(HasProps):
+            value = Num(default=nan)
+
+        with pytest.raises(ValueError):
+            BadDefault().value
+
     def test_simple_class(self) -> None:
         class Foo(HasProps):
             x = Int(12)

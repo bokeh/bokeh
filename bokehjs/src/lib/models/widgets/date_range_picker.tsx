@@ -76,7 +76,7 @@ export class DateRangePicker extends BaseDatePicker {
   static {
     this.prototype.default_view = DateRangePickerView
 
-    this.define<DateRangePicker.Props>(({Tuple, Nullable}) => ({
+    this.define<DateRangePicker.Props>(({Nullable, Tuple}) => ({
       value: [ Nullable(Tuple(DateLike, DateLike)), null ],
     }))
   }

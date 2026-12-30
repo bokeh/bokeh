@@ -38,7 +38,8 @@ from typing import (
 if TYPE_CHECKING:
     from ..application.application import SessionContext
     from ..server.callbacks import NextTickCallback
-    from .document import Callback, Document
+    from .callbacks import Callback
+    from .document import Document
 
 #-----------------------------------------------------------------------------
 # Globals and constants

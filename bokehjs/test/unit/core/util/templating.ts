@@ -164,10 +164,12 @@ describe("templating module", () => {
     })
 
     it("should preserve shaped image pixel and channel indexing", () => {
-      const source = ColumnDataSource.create({data: {
-        image: [new Float64NDArray([0, 1, 2, 3], [2, 2])],
-        stack: [new Float64NDArray([0, 1, 2, 3, 4, 5, 6, 7], [2, 2, 2])],
-      }})
+      const source = ColumnDataSource.create({
+        data: {
+          image: [new Float64NDArray([0, 1, 2, 3], [2, 2])],
+          stack: [new Float64NDArray([0, 1, 2, 3, 4, 5, 6, 7], [2, 2, 2])],
+        },
+      })
       const index = {index: 0, i: 0, j: 1, flat_index: 2}
       expect(tmpl.get_value("@", "image", source, index, {})).to.be.equal(2)
       expect(tmpl.get_value("@", "stack", source, index, {})).to.be.equal(new Float64Array([4, 5]))
@@ -239,11 +241,13 @@ describe("templating module", () => {
   })
 
   describe("replace_placeholders", () => {
-    const source = ColumnDataSource.create({data: {
-      foo: [10, 1.002, NaN],
-      bar: ["a", "<div>b</div>", "'qux'\"quux\""],
-      baz: [1492890671885, 1290460671885, 1090410671285],
-    }})
+    const source = ColumnDataSource.create({
+      data: {
+        foo: [10, 1.002, NaN],
+        bar: ["a", "<div>b</div>", "'qux'\"quux\""],
+        baz: [1492890671885, 1290460671885, 1090410671285],
+      },
+    })
 
     it("should replace unknown field names with ???", () => {
       const s = tmpl.replace_placeholders("stuff @junk", source, 0)
@@ -470,6 +474,13 @@ describe("templating module", () => {
         ["@$", "name", undefined],
         ["@$", "name", "format"],
       ])
+    })
+
+    it("optionally treats backslashes as placeholder escapes without changing the default", () => {
+      const input = "\\@name \\$value @name \uE000 \uE001"
+      const replace = (_type: string, name: string) => `[${name}]`
+      expect(tmpl.process_placeholders(input, replace, true)).to.be.equal("@name $value [name] \uE000 \uE001")
+      expect(tmpl.process_placeholders(input, replace)).to.be.equal("\\[name] \\[value] [name] \uE000 \uE001")
     })
   })
 })

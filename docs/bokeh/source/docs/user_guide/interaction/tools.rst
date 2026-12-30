@@ -162,7 +162,7 @@ plot's context menu, in place of the tool's default name (e.g. "Pan" for
 
 You can change the :ref:`bokeh.models.tools` tooltip by passing it to
 the ``description`` keyword using the ``add_tools()`` method of a plot or any
-of it's instances like |figure|.
+of its instances like |figure|.
 
 .. code-block:: python
 
@@ -176,7 +176,7 @@ It's also possible to change a tool icon using the ``icon`` keyword.
 
 You can pass:
 
-1. A well known icon name
+1. A well-known icon name
 
    .. code-block:: python
 
@@ -407,6 +407,33 @@ from properties on the |Selection| object for a glyph data source. For example:
 
 will hold the selected indices in the common case of a "scatter" type glyph.
 
+Set a glyph's ``hit_dilation`` to expand point hits by that many screen pixels
+without drawing a wider glyph. The default is ``3`` for supported stroked
+paths such as ``Arc``, ``Line``, ``MultiLine``, ``Segment``, ``Bezier``, ``Step``,
+``HSpan``, and ``VSpan``. The default is ``0`` for markers and circles. For
+stroked paths, a pointer hits within ``line_width/2 + hit_dilation`` pixels
+of the path centerline. For circles, the hit radius is the screen radius plus
+``hit_dilation``. Marker hit squares expand by ``hit_dilation`` on each side.
+Setting ``hit_dilation=0`` uses the stroke's half-width alone. Path markings
+expand with their path's point hits. ``Geometry`` does not expose a
+``hit_dilation`` property for its mixed feature types.
+
+For example:
+
+.. code-block:: python
+
+    from bokeh.plotting import figure, show
+
+    plot = figure(tools="hover,tap")
+    plot.scatter(x=[0, 1], y=[0, 1], marker="circle", size=8)
+    plot.segment(x0=[0], y0=[0], x1=[1], y1=[1],
+                 line_width=1, hit_dilation=6)
+    show(plot)
+
+In this example, segment hits extend 6 pixels beyond the stroke while circle
+marker hits stay at their usual size. Dilation does not change rendering or
+region selection.
+
 .. note::
     To make a multiple selection, press the SHIFT key. To clear the selection,
     press the ESC key.
@@ -552,6 +579,60 @@ CrosshairTool
 The crosshair tool draws a crosshair annotation over the plot, centered on
 the current mouse position. You can configure the crosshair tool dimensions
 by setting the ``dimensions`` property to ``width``, ``height``, or ``both``.
+
+.. _ug_interaction_tools_loupe_tool:
+
+LoupeTool
+~~~~~~~~~
+
+* name: ``'loupe'``
+* menu icon: |loupe_icon|
+
+Use ``tools="loupe"`` to magnify the area under the pointer without changing
+the plot ranges. The ``size`` property sets the lens diameter in CSS pixels
+(default 160) and ``magnification`` sets the scale factor (default 3).
+The lens shrinks to fit small frames. Move the pointer along the curves
+to see the individual points.
+
+.. bokeh-plot:: __REPO__/examples/interaction/tools/loupe_basic.py
+    :source-position: above
+
+By default, ``location="auto"`` makes the lens follow the pointer. Near an
+edge or corner, the lens shifts inward and shades the area outside the
+frame. To keep the lens in one place while inspecting different points,
+set ``location`` to one of the :data:`~bokeh.core.enums.Anchor` names, such
+as ``"top_right"``, ``"left"``, or ``"center"``.
+
+In the plot's context menu, open **Loupe** to choose **Follow pointer**
+or one of nine fixed positions. You can also press and hold the Loupe
+button in the toolbar to choose a position. The dot in each icon shows
+where the lens will appear.
+
+In both modes, the ring at the center of the lens marks the point under
+the pointer. The lens disappears when the pointer leaves the frame or
+you turn off the tool.
+
+The loupe magnifies the rendered plot, including marker sizes and line
+widths. Overlapping marks stay overlapped. With Canvas or WebGL, edges
+can look blurry at high magnification. Use ``output_backend="svg"``
+to keep vector glyphs sharp.
+
+Hover tooltips and crosshair lines follow the original pointer position.
+The lens covers plot overlays, including crosshair lines and selection
+outlines, wherever they overlap it. To keep a selection outline visible
+near the pointer, move the lens to a fixed position such as ``"top_right"``.
+
+The lens uses the theme background behind transparent areas of the plot.
+It cannot show content drawn separately behind the plot, such as the
+Google Maps background in a :class:`~bokeh.models.GMapPlot`.
+
+In the :ref:`galaxy example <example_loupe_interaction/tools>`, look for
+a tiny blue companion beside each golden star.
+Hover over either star to see the name of the pair. Change **Lens position**
+from **Top right** to **Follow pointer** to compare the two modes.
+
+.. bokeh-plot:: __REPO__/examples/interaction/tools/loupe.py
+    :source-position: none
 
 .. _ug_interaction_tools_hover_tool:
 
@@ -809,7 +890,7 @@ Filtering, sorting and limits
 '''''''''''''''''''''''''''''
 
 By default ``HoverTool`` displays a tooltip entry for every data point hit, in
-a certain order of relevance (by index and/or spacial distance from the hit
+a certain order of relevance (by index and/or spatial distance from the hit
 point). This may be either unsuited for the given application or overwhelming
 to the end user of the visualization, if working with large data or in regions
 of high data density. For that reason ``HoverTool`` allows to filter, sort and
@@ -1283,6 +1364,8 @@ control LOD behavior:
 .. |crosshair_icon| image:: /_images/icons/crosshair.svg
     :height: 19px
 .. |hover_icon| image:: /_images/icons/hover.svg
+    :height: 19px
+.. |loupe_icon| image:: /_images/icons/loupe.svg
     :height: 19px
 .. |lasso_select_icon| image:: /_images/icons/lasso-select.svg
     :height: 19px

@@ -19,7 +19,7 @@ export class CustomJSCompare extends Comparison {
   declare properties: CustomJSCompare.Props
 
   static {
-    this.define<CustomJSCompare.Props>(({Unknown, Str, Dict}) => ({
+    this.define<CustomJSCompare.Props>(({Dict, Str, Unknown}) => ({
       args: [ Dict(Unknown), {} ],
       code: [ Str, "" ],
     }))

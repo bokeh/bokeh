@@ -60,6 +60,8 @@ type ConstructionContext = {
 
 const construction_stack: ConstructionContext[] = []
 
+type Recursive = boolean | ((obj: HasProps) => boolean)
+
 type ReferenceCollector = {
   add(ref: HasProps): void
   has(ref: HasProps): boolean
@@ -88,7 +90,8 @@ export interface HasProps extends HasProps.Attrs, ISignalable {
 export type PropertyGenerator = Generator<Property, void, undefined>
 
 export type TransitiveOpts = {
-  recursive?: boolean
+  /** Whether to follow references of referenced models, or of which ones. */
+  recursive?: Recursive
   signals?: (obj: HasProps) => readonly Signal<unknown, HasProps>[]
   on_replace?: (() => unknown) | null
 }
@@ -117,6 +120,25 @@ export function on_transitive_change(
     connected = bind()
     return on_replace?.()
   })
+}
+
+class ChangeSignal<Sender extends object> extends Signal0<Sender> {
+  explicit = false
+
+  override emit(): void {
+    this.emit_from("explicit")
+  }
+
+  // A listener can emit another change before the outer dispatch finishes.
+  emit_from(origin: "explicit" | "property"): void {
+    const previous = this.explicit
+    this.explicit = origin == "explicit"
+    try {
+      super.emit()
+    } finally {
+      this.explicit = previous
+    }
+  }
 }
 
 const _qualified_names = new WeakMap<typeof HasProps, string>()
@@ -336,8 +358,10 @@ export abstract class HasProps extends Signalable() implements Equatable, Printa
 
   document: Document | null = null
 
+  private readonly _change_signal = new ChangeSignal<this>(this, "change")
+
   readonly destroyed       = new Signal0<this>(this, "destroyed")
-  readonly change          = new Signal0<this>(this, "change")
+  readonly change: Signal0<this> = this._change_signal
   readonly transformchange = new Signal0<this>(this, "transformchange")
   readonly exprchange      = new Signal0<this>(this, "exprchange")
   readonly streaming       = new Signal0<this>(this, "streaming")
@@ -469,8 +493,8 @@ export abstract class HasProps extends Signalable() implements Equatable, Printa
       let property: p.Property<unknown>
 
       if (type instanceof p.PropertyAlias) {
-        const property = this.properties[type.attr]
-        if (typeof property === "undefined") {
+        const property = dict(this.properties).get(type.attr)
+        if (property == null) {
           throw new Error(`can't resolve ${type.attr} before ${name} to create an alias`)
         }
         Object.defineProperty(this.properties, name, {
@@ -659,6 +683,10 @@ export abstract class HasProps extends Signalable() implements Equatable, Printa
     return this._changing
   }
 
+  protected get _explicit_change(): boolean {
+    return this._change_signal.explicit
+  }
+
   // Set a hash of model attributes on the object, firing `"change"`. This is
   // the core primitive operation of a model, updating the data and notifying
   // anyone who needs to know about the change in state. The heart of the beast.
@@ -669,38 +697,42 @@ export abstract class HasProps extends Signalable() implements Equatable, Printa
     const changing   = this._changing
     this._changing = true
 
-    const cmp = new Comparator({no_fail: true})
-    for (const [prop, value] of changes) {
-      if (check_eq === false || prop.is_unset || !cmp.eq(prop.get_value(), value)) {
-        prop.set_value(value)
-        changed.add(prop)
-      }
-    }
-
-    // Trigger all relevant attribute changes.
-    if (changed.size > 0) {
-      this._clear_watchers()
-      this._pending = true
-    }
-    for (const prop of changed) {
-      prop.change.emit()
-    }
-
-    // You might be wondering why there's a `while` loop here. Changes can
-    // be recursively nested within `"change"` events.
-    if (!changing) {
-      if (!(options.no_change ?? false)) {
-        while (this._pending) {
-          this._pending = false
-          this.change.emit()
+    try {
+      const cmp = new Comparator({no_fail: true})
+      for (const [prop, value] of changes) {
+        if (check_eq === false || prop.is_unset || !cmp.eq(prop.get_value(), value)) {
+          prop.set_value(value)
+          changed.add(prop)
         }
       }
 
-      this._pending = false
-      this._changing = false
-    }
+      // Trigger all relevant attribute changes.
+      if (changed.size > 0) {
+        this._clear_watchers()
+        this._pending = true
+      }
+      for (const prop of changed) {
+        prop.change.emit()
+      }
 
-    return changed
+      // You might be wondering why there's a `while` loop here. Changes can
+      // be recursively nested within `"change"` events.
+      if (!changing) {
+        if (!(options.no_change ?? false)) {
+          while (this._pending) {
+            this._pending = false
+            this._change_signal.emit_from("property")
+          }
+        }
+      }
+
+      return changed
+    } finally {
+      if (!changing) {
+        this._pending = false
+        this._changing = false
+      }
+    }
   }
 
   setv<T extends Attrs>(changed_attrs: Partial<T> | Map<string, unknown>, options: HasProps.SetOptions = {}): void {
@@ -788,8 +820,9 @@ export abstract class HasProps extends Signalable() implements Equatable, Printa
 
   // add all references from 'v' to 'result', if recurse
   // is true then descend into refs, if false only
-  // descend into non-refs
-  static _value_record_references(value: unknown, refs: ReferenceCollector, options: {recursive: boolean}): void {
+  // descend into non-refs, if a function then descend
+  // into refs for which it returns true
+  static _value_record_references(value: unknown, refs: ReferenceCollector, options: {recursive: Recursive}): void {
     if (!isObject(value) || !may_have_refs(value)) {
       return
     }
@@ -797,13 +830,21 @@ export abstract class HasProps extends Signalable() implements Equatable, Printa
     if (value instanceof HasProps) {
       if (!refs.has(value)) {
         refs.add(value)
-        if (recursive) {
+        if (isFunction(recursive) ? recursive(value) : recursive) {
           for (const prop of value.syncable_properties()) {
             if (!prop.is_unset && prop.may_have_refs) {
               const value = prop.get_value()
               HasProps._value_record_references(value, refs, {recursive})
             }
           }
+        }
+      }
+    } else if (isArray(value)) {
+      // Sharing this loop with Map and Set slows down array traversal in V8.
+      // Skip recursive calls for scalars, but check every element of mixed arrays.
+      for (const elem of value) {
+        if (isObject(elem)) {
+          HasProps._value_record_references(elem, refs, {recursive})
         }
       }
     } else if (isIterable(value)) {
@@ -817,7 +858,7 @@ export abstract class HasProps extends Signalable() implements Equatable, Printa
     }
   }
 
-  static references(value: unknown, options: {recursive: boolean}): Set<HasProps> {
+  static references(value: unknown, options: {recursive: Recursive}): Set<HasProps> {
     const refs = new Set<HasProps>()
     HasProps._value_record_references(value, refs, options)
     return refs

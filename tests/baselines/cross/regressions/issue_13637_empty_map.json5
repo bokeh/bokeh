@@ -60,7 +60,7 @@
       visible: true,
       context_menu: null,
     },
-    color_scheme: "auto",
+    color_scheme: "system",
   },
   roots: [
     {
@@ -656,6 +656,7 @@
           glyph: {
             $type: "MultiLine",
             $id: "p1009",
+            hit_dilation: 3,
             path_markings: [],
             name: null,
             user_data: null,
@@ -676,22 +677,6 @@
               type: "map",
             },
             syncable: true,
-            xs: {
-              type: "value",
-              value: [
-                1,
-                2,
-                3,
-              ],
-            },
-            ys: {
-              type: "value",
-              value: [
-                1,
-                2,
-                3,
-              ],
-            },
             line_color: {
               type: "value",
               value: "black",
@@ -719,6 +704,22 @@
             line_dash_offset: {
               type: "value",
               value: 0,
+            },
+            xs: {
+              type: "value",
+              value: [
+                1,
+                2,
+                3,
+              ],
+            },
+            ys: {
+              type: "value",
+              value: [
+                1,
+                2,
+                3,
+              ],
             },
           },
           selection_glyph: "auto",

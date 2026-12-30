@@ -32,6 +32,7 @@ from bokeh.models import (
     MercatorAxis,
     Range1d,
 )
+from bokeh.plotting import figure
 from bokeh.util.dependencies import is_installed
 
 # Module under test
@@ -115,6 +116,34 @@ class Test_get_range:
         pd = pytest.importorskip("pandas")
         with pytest.raises(ValueError):
             bpp.get_range(pd.Series([20, 30, 40]))
+
+    def test_with_pandas_index_factors(self) -> None:
+        pd = pytest.importorskip("pandas")
+        factors = ["foo", "end", "baz"]
+        r = figure(x_range=pd.Index(factors)).x_range
+        assert isinstance(r, FactorRange)
+        assert r.factors == factors
+
+    def test_with_pandas_index_bounds(self) -> None:
+        pd = pytest.importorskip("pandas")
+        r = bpp.get_range(pd.Index([20, 30]))
+        assert isinstance(r, Range1d)
+        assert r.start == 20
+        assert r.end == 30
+
+    def test_with_polars_series_factors(self) -> None:
+        pl = pytest.importorskip("polars")
+        factors = ["foo", "end", "baz"]
+        r = figure(x_range=pl.Series(factors)).x_range
+        assert isinstance(r, FactorRange)
+        assert r.factors == factors
+
+    def test_with_polars_series_bounds(self) -> None:
+        pl = pytest.importorskip("polars")
+        r = figure(y_range=pl.Series([20, 30])).y_range
+        assert isinstance(r, Range1d)
+        assert r.start == 20
+        assert r.end == 30
 
     def test_with_string_seq(self) -> None:
         f = ["foo", "end", "baz"]

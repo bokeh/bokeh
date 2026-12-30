@@ -234,9 +234,11 @@ export class MultiPolygonsView extends GlyphView {
       const sxs = this.sxs[index]
       const sys = this.sys[index]
       for (let j = 0, endj = sxs.length; j < endj; j++) {
-        const nk = sxs[j].length
+        const sxs_j = sxs[j]
+        const sys_j = sys[j]
+        const nk = sxs_j.length
 
-        if (hittest.point_in_poly(sx, sy, sxs[j][0], sys[j][0])) {
+        if (hittest.point_in_poly(sx, sy, sxs_j[0], sys_j[0])) {
           if (nk == 1) {
             indices.push(index)
           } else if (!hole_candidates.get(index)) {
@@ -244,8 +246,8 @@ export class MultiPolygonsView extends GlyphView {
           } else if (nk > 1) {
             let in_a_hole = false
             for (let k = 1; k < nk; k++) {
-              const sxs_k = sxs[j][k]
-              const sys_k = sys[j][k]
+              const sxs_k = sxs_j[k]
+              const sys_k = sys_j[k]
               if (hittest.point_in_poly(sx, sy, sxs_k, sys_k)) {
                 in_a_hole = true
                 break
@@ -301,17 +303,21 @@ export class MultiPolygonsView extends GlyphView {
       const sxs = new Array(n_i)
       const sys = new Array(n_i)
       for (let i = 0; i < n_i; i++) {
-        const n_j = xs[i].length
-        sxs[i] = new Array(n_j)
-        sys[i] = new Array(n_j)
+        const xs_i = xs[i]
+        const ys_i = ys[i]
+        const n_j = xs_i.length
+        const sxs_i = sxs[i] = new Array(n_j)
+        const sys_i = sys[i] = new Array(n_j)
         for (let j = 0; j < n_j; j++) {
-          const n_k = xs[i][j].length
-          sxs[i][j] = new Array(n_k)
-          sys[i][j] = new Array(n_k)
+          const xs_ij = xs_i[j]
+          const ys_ij = ys_i[j]
+          const n_k = xs_ij.length
+          const sxs_ij = sxs_i[j] = new Array(n_k)
+          const sys_ij = sys_i[j] = new Array(n_k)
           for (let k = 0; k < n_k; k++) {
-            const [sx, sy] = this.renderer.coordinates.map_to_screen(xs[i][j][k], ys[i][j][k])
-            sxs[i][j][k] = sx
-            sys[i][j][k] = sy
+            const [sx, sy] = this.renderer.coordinates.map_to_screen(xs_ij[k], ys_ij[k])
+            sxs_ij[k] = sx
+            sys_ij[k] = sy
           }
         }
       }
@@ -349,10 +355,10 @@ export class MultiPolygons extends Glyph {
   static {
     this.prototype.default_view = MultiPolygonsView
 
-    this.define<MultiPolygons.Props>(({}) => ({
+    this.define<MultiPolygons.Props>({
       xs: [ p.XCoordinateSeqSeqSeqSpec, {field: "xs"} ],
       ys: [ p.YCoordinateSeqSeqSeqSpec, {field: "ys"} ],
-    }))
+    })
     this.mixins<MultiPolygons.Mixins>([LineVector, FillVector, HatchVector])
   }
 }

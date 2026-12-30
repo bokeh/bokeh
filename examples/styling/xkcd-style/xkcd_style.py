@@ -6,7 +6,7 @@
     :apis: bokeh.models.GlobalInlineStyleSheet, bokeh.models.InlineStyleSheet, bokeh.plotting.figure.line
 '''
 
-from bokeh.io import show
+from bokeh.io import curdoc, show
 from bokeh.layouts import column, row
 from bokeh.models import GlobalInlineStyleSheet, InlineStyleSheet, widgets as w
 from bokeh.plotting import figure
@@ -30,7 +30,7 @@ switch_style =  InlineStyleSheet(css="""
   }
 """)
 
-light_dark = w.LightDark(active=True, stylesheets=[switch_style])
+light_dark = w.LightDark(control="switch", stylesheets=[switch_style])
 
 button_style = InlineStyleSheet(css="""
   .bk-btn {
@@ -124,5 +124,10 @@ layout = row(children=w_columns, sizing_mode="stretch_width", stylesheets=[
     background-color: var(--background-color);
   }"""),
 ])
+
+curdoc().config.color_scheme = "light"
+# The layout has to be the only root of curdoc(), so that show() respects
+# curdoc().config (see https://github.com/bokeh/bokeh/issues/15958).
+curdoc().add_root(layout)
 
 show(layout)

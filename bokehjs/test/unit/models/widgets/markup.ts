@@ -91,9 +91,11 @@ describe("MarkupView", () => {
       const stub = sinon.stub(WidgetView.prototype, "provider")
       stub.value(new InternalProvider())
       try {
-        const div = Div.create({text: `$$tex$$
+        const div = Div.create({
+          text: `$$tex$$
 
-        text`})
+        text`,
+        })
         const div_view = (await build_view(div))
         const processed_div = div_view.process_tex(div.text)
         expect(processed_div).to.be.equal(`<svg display=\"true\">tex</svg>

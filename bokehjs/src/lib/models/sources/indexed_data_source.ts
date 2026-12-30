@@ -4,7 +4,7 @@ import {Signal, Signal0} from "core/signaling"
 import type {HasProps} from "core/has_props"
 import type {Arrayable, Attrs} from "core/types"
 import {inplace_filter} from "core/util/array"
-import {assert} from "core/util/assert"
+import {AssertionError} from "core/util/assert"
 import {get_array_item} from "core/util/ndarray"
 import {entries} from "core/util/object"
 import type {Index} from "core/util/templating"
@@ -99,6 +99,15 @@ export abstract class IndexedDataSource extends DataSource {
     return [this.change, this.data_changed]
   }
 
+  /** Handle change.emit() after in-place edits, independently of property updates. */
+  protected _connect_explicit_data_changes(on_edit = () => this.data_changed.emit({structural: true})): void {
+    this.connect(this.change, () => {
+      if (this._explicit_change) {
+        on_edit()
+      }
+    })
+  }
+
   /** Read a field from one row, or the value for a whole image at an image index. */
   get_field_value(name: string, index: Index): unknown {
     const field = this.get_field(name)
@@ -129,7 +138,9 @@ export abstract class IndexedDataSource extends DataSource {
 
   get<T = unknown>(name: string): Arrayable<T> {
     const field = this.get_field(name)
-    assert(field != null, `unknown field '${name}' in ${this}`)
+    if (field == null) {
+      throw new AssertionError(`unknown field '${name}' in ${this}`)
+    }
     return field
   }
 

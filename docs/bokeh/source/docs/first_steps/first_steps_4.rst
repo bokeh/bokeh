@@ -36,7 +36,7 @@ to the ``theme`` property of your document:
     :source-position: none
 
 You can also create your own themes to use across multiple plots. Bokeh's themes
-can be either in a YAML or JSON format. To learn more about creating and using
+can be in either YAML or JSON format. To learn more about creating and using
 customized themes, see :ref:`ug_styling_using_themes_custom` in the user
 guide.
 

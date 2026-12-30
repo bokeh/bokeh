@@ -23,6 +23,9 @@ describe("Path markings", () => {
     const hit_x = view.sx0[0] + 0.75*(view.sx1[0] - view.sx0[0]) - 3
     expect((view as any)._hit_path_marking({x: hit_x, y: view.sy0[0]}, 0)).to.be.true
     const path_marking = view.path_markings.get(model)!
+    const marking = path_marking.marking
+    expect(marking.contains(7, 8.4, 0)).to.be.false
+    expect(marking.contains(7, 8.4, 0, 3)).to.be.true
     const segments = path_segments([0, 100], [0, 0])
     expect(hit_path_marking({x: 22, y: 0}, path_marking, 0, segments)).to.be.equal(0)
     expect(hit_path_marking({x: 72, y: 0}, path_marking, 0, segments)).to.be.equal(0)
@@ -65,7 +68,7 @@ describe("Path markings", () => {
     const source = ColumnDataSource.create({data: {positions}})
     path_marking.set_data(source, BitSet.all_set(positions.length))
     expect(path_marking.placements(0)).to.be.equal([])
-    for (let i = 1; i < positions.length; i++) {
+    for (let i = 1, n = positions.length; i < n; i++) {
       expect(() => path_marking.placements(i)).to.throw(Error, "lists of finite fractions")
     }
   })

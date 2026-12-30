@@ -1,100 +1,37 @@
-import type {RenderOne} from "./defs"
+import type {BaseScatterView} from "./base_scatter"
 import {XYGlyph, XYGlyphView} from "./xy_glyph"
-import type {PointGeometry, SpanGeometry, RectGeometry, PolyGeometry} from "core/geometry"
-import {LineVector, FillVector, HatchVector} from "core/property_mixins"
-import type * as visuals from "core/visuals"
-import type {Rect, Indices} from "core/types"
-import * as hittest from "core/hittest"
-import * as p from "core/properties"
-import type {Context2d} from "core/util/canvas"
-import {minmax2} from "core/util/arrayable"
+import type {BaseScatter} from "./base_scatter"
+import {scatter_view, define_scatter} from "./base_scatter"
+import type * as p from "core/properties"
+import type {Indices, Rect} from "core/types"
+import type {SpanGeometry} from "core/geometry"
 import {Selection} from "../selections/selection"
+import type {RenderOne} from "./defs"
 
-const {abs, min} = Math
+export interface MarkerView extends Marker.Data {
+  load_glglyph(): ReturnType<BaseScatterView["load_glglyph"]>
+}
 
-export interface MarkerView extends Marker.Data {}
-
-export abstract class MarkerView extends XYGlyphView {
+export abstract class MarkerView extends scatter_view(XYGlyphView) {
   declare model: Marker
-  declare visuals: Marker.Visuals
+  declare protected _render_one: RenderOne
 
-  protected _render_one: RenderOne
-
-  protected _paint(ctx: Context2d, indices: Int32Array, data?: Partial<Marker.Data>): void {
-    const {sx, sy, size, angle} = {...this, ...data}
-
-    for (const i of indices) {
-      const sx_i = sx[i]
-      const sy_i = sy[i]
-      const size_i = size.get(i)
-      const angle_i = angle.get(i)
-
-      if (!isFinite(sx_i + sy_i + size_i + angle_i)) {
-        continue
-      }
-
-      const r = size_i/2
-
-      ctx.beginPath()
-      ctx.translate(sx_i, sy_i)
-
-      if (angle_i != 0) {
-        ctx.rotate(angle_i)
-      }
-
-      this._render_one(ctx, i, r, this.visuals)
-
-      if (angle_i != 0) {
-        ctx.rotate(-angle_i)
-      }
-
-      ctx.translate(-sx_i, -sy_i)
-    }
+  protected override _candidates(rect: Rect): Indices {
+    const [x0, x1] = this.renderer.xscale.r_invert(rect.x0, rect.x1)
+    const [y0, y1] = this.renderer.yscale.r_invert(rect.y0, rect.y1)
+    return this.index.indices({x0, x1, y0, y1})
   }
 
   protected override _mask_data(): Indices {
-    // dilate the inner screen region by max_size and map back to data space for use in spatial query
-    const {x_target, y_target} = this.renderer.plot_view.frame
-
-    const hr = x_target.widen(this.max_size).map((x) => this.renderer.xscale.invert(x))
-    const vr = y_target.widen(this.max_size).map((y) => this.renderer.yscale.invert(y))
-
-    return this.index.indices({
-      x0: hr.start, x1: hr.end,
-      y0: vr.start, y1: vr.end,
-    })
-  }
-
-  protected override _hit_point(geometry: PointGeometry): Selection {
-    const {sx, sy} = geometry
-    const {max_size} = this
-    const {hit_dilation} = this.model
-
-    const sx0 = sx - max_size*hit_dilation
-    const sx1 = sx + max_size*hit_dilation
-    const [x0, x1] = this.renderer.xscale.r_invert(sx0, sx1)
-
-    const sy0 = sy - max_size*hit_dilation
-    const sy1 = sy + max_size*hit_dilation
-    const [y0, y1] = this.renderer.yscale.r_invert(sy0, sy1)
-
-    const candidates = this.index.indices({x0, x1, y0, y1})
-    const indices: number[] = []
-
-    for (const i of candidates) {
-      const s2 = this.size.get(i)/2*hit_dilation
-      if (abs(this.sx[i] - sx) <= s2 && abs(this.sy[i] - sy) <= s2) {
-        indices.push(i)
-      }
-    }
-
-    return Selection.create({indices})
+    const {bbox} = this.renderer.plot_view.frame
+    const d = this.max_size
+    return this._candidates({x0: bbox.left - d, x1: bbox.right + d, y0: bbox.top - d, y1: bbox.bottom + d})
   }
 
   protected override _hit_span(geometry: SpanGeometry): Selection {
     const {sx, sy} = geometry
-    const bounds = this.bounds()
     const half_size = this.max_size/2
+    const bounds = this.bounds()
 
     const [x0, x1, y0, y1] = (() => {
       if (geometry.direction == "h") {
@@ -112,77 +49,16 @@ export abstract class MarkerView extends XYGlyphView {
       }
     })()
 
-    const indices = [...this.index.indices({x0, x1, y0, y1})]
-    return Selection.create({indices})
-  }
-
-  protected override _hit_rect(geometry: RectGeometry): Selection {
-    const {sx0, sx1, sy0, sy1} = geometry
-    const [x0, x1] = this.renderer.xscale.r_invert(sx0, sx1)
-    const [y0, y1] = this.renderer.yscale.r_invert(sy0, sy1)
-    const indices = [...this.index.indices({x0, x1, y0, y1}).ones()]
-    return Selection.create({indices})
-  }
-
-  protected override _hit_poly(geometry: PolyGeometry): Selection {
-    const {sx: sxs, sy: sys} = geometry
-
-    const candidates = (() => {
-      const xs = this.renderer.xscale.v_invert(sxs)
-      const ys = this.renderer.yscale.v_invert(sys)
-
-      const [x0, x1, y0, y1] = minmax2(xs, ys)
-      return this.index.indices({x0, x1, y0, y1})
-    })()
-
-    const indices = []
-    for (const i of candidates) {
-      if (hittest.point_in_poly(this.sx[i], this.sy[i], sxs, sys)) {
-        indices.push(i)
-      }
-    }
-
-    return Selection.create({indices})
-  }
-
-  _get_legend_args({x0, x1, y0, y1}: Rect, index: number): Partial<Marker.Data> {
-    // using objects like this seems a little wonky, since the keys are coerced to strings, but it works
-    const n = index + 1
-
-    const sx: number[] = new Array(n)
-    const sy: number[] = new Array(n)
-
-    sx[index] = (x0 + x1)/2
-    sy[index] = (y0 + y1)/2
-
-    const vsize = min(abs(x1 - x0), abs(y1 - y0))*0.4
-    const size = new p.UniformScalar(vsize, n)
-
-    const angle = new p.UniformScalar(0, n) // don't attempt to match glyph angle
-
-    return {sx, sy, size, angle}
-  }
-
-  override draw_legend_for_index(ctx: Context2d, {x0, x1, y0, y1}: Rect, index: number): void {
-    const args = this._get_legend_args({x0, x1, y0, y1}, index)
-    this._paint(ctx, Int32Array.of(index), args)
+    return Selection.create({indices: [...this.index.indices({x0, x1, y0, y1})]})
   }
 }
 
 export namespace Marker {
   export type Attrs = p.AttrsOf<Props>
-
-  export type Props = XYGlyph.Props & {
-    size: p.DistanceSpec
-    angle: p.AngleSpec
-    hit_dilation: p.Property<number>
-  } & Mixins
-
-  export type Mixins = LineVector & FillVector & HatchVector
-
-  export type Visuals = XYGlyph.Visuals & {line: visuals.LineVector, fill: visuals.FillVector, hatch: visuals.HatchVector}
-
-  export type Data = p.GlyphDataOf<Props>
+  export type Props = XYGlyph.Props & BaseScatter.Props
+  export type Visuals = XYGlyph.Visuals & BaseScatter.Visuals
+  export type Mixins = BaseScatter.Mixins
+  export type Data = p.GlyphDataOf<Props> & BaseScatter.Data & XYGlyph.Data
 }
 
 export interface Marker extends Marker.Attrs {}
@@ -192,11 +68,6 @@ export abstract class Marker extends XYGlyph {
   declare __view_type__: MarkerView
 
   static {
-    this.mixins<Marker.Mixins>([LineVector, FillVector, HatchVector])
-    this.define<Marker.Props>(({Float}) => ({
-      size:  [ p.ScreenSizeSpec, {value: 4} ],
-      angle: [ p.AngleSpec, 0  ],
-      hit_dilation: [ Float, 1.0 ],
-    }))
+    define_scatter(this)
   }
 }

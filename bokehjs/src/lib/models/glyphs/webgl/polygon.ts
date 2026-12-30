@@ -23,7 +23,7 @@ type PolygonGroup = {
 
 export function coordinates(indices: number[], coords: number[]): number[] {
   const ring = new Array<number>(2*indices.length)
-  for (let i = 0; i < indices.length; i++) {
+  for (let i = 0, n = indices.length; i < n; i++) {
     ring[2*i] = coords[2*indices[i]]
     ring[2*i + 1] = coords[2*indices[i] + 1]
   }
@@ -113,7 +113,7 @@ export function simple_ring_indices(ring: number[]): number[] | null {
     return null
   }
 
-  for (let i = 0; i < indices.length; i++) {
+  for (let i = 0, n = indices.length; i < n; i++) {
     const previous = indices[(i + indices.length - 1) % indices.length]
     const current = indices[i]
     const next = indices[(i + 1) % indices.length]
@@ -137,7 +137,7 @@ export function simple_ring_indices(ring: number[]): number[] | null {
   const checked = new Int32Array(indices.length)
   const cell_index = (value: number, low: number, high: number) =>
     min(grid_size - 1, floor(grid_size*(value - low)/(high - low)))
-  for (let i = 0; i < indices.length; i++) {
+  for (let i = 0, n = indices.length; i < n; i++) {
     const i1 = (i + 1) % indices.length
     const a = indices[i], b = indices[i1]
     const ix0 = cell_index(min(ring[2*a], ring[2*b]), x0, x1)
@@ -178,7 +178,7 @@ export function is_affine_remap(source: number[], mapped: number[]): boolean {
       second += 2
     }
     if (second >= source.length) {
-      for (let i = offset + 2; i < mapped.length; i += 2) {
+      for (let i = offset + 2, n = mapped.length; i < n; i += 2) {
         if (mapped[i] != mapped[first]) {
           return false
         }
@@ -187,7 +187,7 @@ export function is_affine_remap(source: number[], mapped: number[]): boolean {
     }
     const scale = (mapped[second] - mapped[first])/(source[second] - source[first])
     const shift = mapped[first] - scale*source[first]
-    for (let i = offset; i < source.length; i += 2) {
+    for (let i = offset, n = source.length; i < n; i += 2) {
       const expected = scale*source[i] + shift
       // Screen coordinates are stored as float32, so an affine remap can pick
       // up rounding at both the source and destination mapping stages.
@@ -217,7 +217,7 @@ export class PolygonTopology {
     const combine = ([x, y]: [number, number, number], data: (number | null)[], weights: number[]) => {
       const sources: number[] = []
       const source_weights: number[] = []
-      for (let i = 0; i < data.length; i++) {
+      for (let i = 0, n = data.length; i < n; i++) {
         const source = data[i]
         if (source != null && weights[i] != 0) {
           sources.push(source)
@@ -345,7 +345,7 @@ export class PolygonTopology {
     for (const {sources, weights} of this._combined) {
       let x = 0
       let y = 0
-      for (let i = 0; i < sources.length; i++) {
+      for (let i = 0, n = sources.length; i < n; i++) {
         const source = sources[i]
         x += weights[i] * coords[2*source]
         y += weights[i] * coords[2*source + 1]

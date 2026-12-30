@@ -42,7 +42,7 @@ from ...core.property.instance import Instance
 from ...core.property.nullable import Nullable
 from ...core.property.numeric import NonNegative, Positive
 from ...core.property.override import Override
-from ...core.property.primitive import Bool, Float, Null
+from ...core.property.primitive import Bool, Float, Null, Num
 from ...core.property.required import Required
 from ...core.property.vectorization import field
 from ...core.property_aliases import (
@@ -215,14 +215,14 @@ class BoxAnnotation(Annotation, AreaVisuals):
         This property is experimental and may change at any point.
     """)
 
-    min_width = NonNegative(Float, default=0, help="""
+    min_width = NonNegative(Num, default=0, help="""
     Allows to set the minimum width of the box.
 
     .. note::
         This property is experimental and may change at any point.
     """)
 
-    min_height = NonNegative(Float, default=0, help="""
+    min_height = NonNegative(Num, default=0, help="""
     Allows to set the maximum width of the box.
 
     .. note::

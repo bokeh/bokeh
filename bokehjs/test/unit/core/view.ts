@@ -10,6 +10,7 @@ import {Ref, List} from "@bokehjs/core/kinds"
 import {defer} from "@bokehjs/core/util/defer"
 import {logger} from "@bokehjs/core/logging"
 import {display} from "#framework/layouts"
+import {restorable} from "#framework/util"
 import {UIElement, UIElementView} from "@bokehjs/models/ui/ui_element"
 import {LayoutDOMView} from "@bokehjs/models/layouts/layout_dom"
 import {Column} from "@bokehjs/models/layouts/column"
@@ -271,17 +272,45 @@ describe("core/view", () => {
     })
 
     it("should stop listening to DOM events on shared targets after being removed", async () => {
-      const view = await build_view(ListeningModel.create())
-
-      try {
-        document.dispatchEvent(new Event("some_event"))
-        expect(view.received).to.be.equal(1)
-      } finally {
-        view.remove()
-      }
+      using view = await build_view(ListeningModel.create())
 
       document.dispatchEvent(new Event("some_event"))
       expect(view.received).to.be.equal(1)
+
+      view.remove()
+
+      document.dispatchEvent(new Event("some_event"))
+      expect(view.received).to.be.equal(1)
+    })
+
+    it("should be removed at the end of a scope when declared with 'using'", async () => {
+      let scoped: View
+      {
+        using view = await build_view(SomeModel.create())
+        scoped = view
+        expect(view.is_destroyed).to.be.false
+      }
+      expect(scoped.is_destroyed).to.be.true
+    })
+
+    it("should be removed when a scope that declares it with 'using' throws", async () => {
+      let scoped: View | null = null
+      try {
+        using view = await build_view(SomeModel.create())
+        scoped = view
+        throw new Error("scope failed")
+      } catch {}
+      expect_not_null(scoped)
+      expect(scoped.is_destroyed).to.be.true
+    })
+
+    it("should allow disposing an already removed view", async () => {
+      const view = await build_view(SomeModel.create())
+      using warn = restorable(sinon.spy(logger, "warn"))
+      view.remove()
+      view[Symbol.dispose]()
+      expect(view.is_destroyed).to.be.true
+      expect(warn.callCount).to.be.equal(0)
     })
 
     it("should disconnect changes from former transitive references", async () => {

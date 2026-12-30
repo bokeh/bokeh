@@ -62,12 +62,13 @@ export class DashCache {
     const twice_jumps: number[] = []   // Twice the jumps between dash middles.
     let dist_min = 0.0, dist_max = 0.0 // Min and max distances.
     for (let i = 0; i < n; i++) {
-      len += pattern[i]
-      twice_jumps.push(pattern[i] + pattern[(i+1) % n])
+      const pattern_i = pattern[i]
+      len += pattern_i
+      twice_jumps.push(pattern_i + pattern[(i+1) % n])
       if (i % 2 == 0) {
-        dist_max = max(dist_max, pattern[i])  // Dash.
+        dist_max = max(dist_max, pattern_i)  // Dash.
       } else {
-        dist_min = min(dist_min, -pattern[i]) // Gap.
+        dist_min = min(dist_min, -pattern_i) // Gap.
       }
     }
     dist_min *= 0.5

@@ -19,9 +19,9 @@ export class ScaledTicker extends ContinuousTicker {
   declare properties: ScaledTicker.Props
 
   static {
-    this.define<ScaledTicker.Props>(({Float, Positive, Ref}) => ({
-      scale:  [ Positive(Float), 1.0 ],
-      origin: [ Float, 0.0 ],
+    this.define<ScaledTicker.Props>(({Num, Positive, Ref}) => ({
+      scale:  [ Positive(Num), 1.0 ],
+      origin: [ Num, 0.0 ],
       ticker: [ Ref(ContinuousTicker), () => BasicTicker.create() ],
     }))
   }

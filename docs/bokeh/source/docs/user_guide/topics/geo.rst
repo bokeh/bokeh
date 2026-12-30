@@ -93,20 +93,32 @@ GeoJSON data
 ------------
 
 `GeoJSON`_ is a popular open standard for representing geographical features
-with JSON. It describes points, lines, and polygons (called Patches in Bokeh) as a
-collection of features. Each feature can also have a set of properties.
+with JSON. It describes points, lines, and polygons as a collection of
+features. Each feature can also have a set of properties.
 
-Bokeh's ``GeoJSONDataSource`` can be used almost seamlessly in place of Bokeh's
-``ColumnDataSource``. For example:
+Use :class:`~bokeh.models.GeometryDataSource` to ingest GeoJSON and
+:meth:`~bokeh.plotting.figure.geometry` to draw its geometry. Each feature
+occupies one source row, with properties available for visual mappings, hover,
+and selection. Polygon holes and multipart features retain their structure.
+Pass parsed GeoJSON objects directly to ``figure.geometry()``. For JSON text,
+construct a ``GeometryDataSource`` first and pass it as ``source``.
+Members of a ``GeometryCollection`` supplied as a literal are separate
+selectable rows. A multipart geometry such as ``MultiPolygon`` remains one row.
 
 .. bokeh-plot:: __REPO__/examples/topics/geo/geojson_source.py
     :source-position: above
 
-.. warning::
-    Bokeh converts the GeoJSON coordinates into columns called
-    ``x`` and ``y`` or ``xs`` and ``ys`` (depending on whether the features are Points,
-    Lines, MultiLines, Polygons, or MultiPolygons). *Properties with clashing names
-    will be overridden when the GeoJSON is converted and should be avoided*.
+``GeometryDataSource`` also accepts Shapely geometries and GeoPandas objects.
+Pass a GeoPandas object as ``source`` to ``figure.geometry()`` to retain its
+feature attributes and CRS.
+For example, the ``records()`` functions in the ``us_states`` and
+``us_counties`` sampledata modules provide Shapely boundaries ready to pass to
+``figure.geometry()``. See :ref:`ug_basic_areas_polygons` for polygon examples.
+
+The existing :class:`~bokeh.models.GeoJSONDataSource` remains available for
+coordinate-column workflows. It converts geometry to ``x`` and ``y`` or
+``xs`` and ``ys`` columns. Properties with those names are overwritten during
+that conversion.
 
 .. _ug_topics_geo_projections:
 
@@ -147,6 +159,60 @@ a higher level API and some additional user friendly options.
 .. _Discourse: https://discourse.bokeh.org
 .. _xyzservices: https://xyzservices.readthedocs.org
 
+.. _ug_topics_geo_geometry_data:
+
+When to use geometry data
+-------------------------
+
+Use geometry data when each row represents a complete feature, such as a
+country, delivery route, or service area. This is useful for data from Shapely,
+GeoPandas, or GeoJSON, and for shapes with holes, disconnected parts, or mixed
+geometry types. Geometry data can also describe shapes in ordinary plots.
+
+A :class:`~bokeh.models.GeometryDataSource` stores each feature's shape alongside
+its attributes. The :class:`~bokeh.models.Geometry` glyph draws those features.
+All parts of a feature share its styling, hover attributes, and selection
+index. For example, selecting either island of a multipart region selects the
+same feature row.
+The explicit ``GeometryDataSource(geometries=..., data=...)`` form preserves
+each supplied geometry value as one row, including a collection value.
+
+For data organized as separate coordinate columns, existing glyph methods such
+as ``scatter()``, ``line()``, ``multi_line()``, and ``patches()`` remain useful.
+Use these when you want to bind coordinate columns directly to a particular
+glyph type.
+
+The :mod:`bokeh.geometry` module provides typed GeoJSON mappings and
+convenience constructors. Helpers such as :func:`~bokeh.geometry.line_string`
+create ordinary dictionaries describing the shape. The ``Geometry`` glyph
+model controls how the shape is displayed and styled. The constructors preserve the supplied coordinates.
+They do not validate topology or close rings.
+
+.. _ug_topics_geo_geometry_terminology:
+
+Geometry terminology
+~~~~~~~~~~~~~~~~~~~~
+
+Geometry type names follow the `GeoJSON specification
+<https://datatracker.ietf.org/doc/html/rfc7946#section-3.1>`_ and are also used by
+libraries such as `Shapely
+<https://shapely.readthedocs.io/en/stable/reference/shapely.LineString.html>`_.
+Some names may be unfamiliar:
+
+* ``LineString`` is a connected path through an ordered sequence of coordinate
+  positions. Here, "string" refers to the sequence of connected line segments.
+* ``MultiLineString`` groups several paths into one geometry. The paths can be
+  disconnected.
+* ``Polygon`` contains an exterior ring followed by any interior rings (holes).
+* ``MultiPolygon`` groups several polygon parts into one geometry. Each part
+  has its own exterior ring and any holes.
+* ``GeometryCollection`` groups geometries, which can have different types.
+
+These names describe geometry data. For example,
+``bokeh.geometry.line_string()`` creates a ``LineString`` mapping, while the
+``Geometry`` glyph renders it using line visuals. A geometry type is distinct
+from a glyph model such as ``Line`` or ``MultiLine``.
+
 Updating geometry records
 -------------------------
 
@@ -165,11 +231,6 @@ followed by the coordinate path within that feature. LineString paths are
 within one ring. Part and ring boundaries and extra coordinate dimensions are
 retained. When changing a closed ring, update both its first and last positions
 if they must remain equal.
-
-The :mod:`bokeh.geometry` module provides typed GeoJSON mappings and convenience
-constructors for each geometry type. The constructors return ordinary
-dictionaries and preserve the supplied coordinates. They do not validate
-topology or close rings.
 
 In this example, each LineString is a delivery route. Its attributes give the
 destination and estimated travel time in minutes:

@@ -56,6 +56,7 @@ from bokeh.core.serialization import (
     SliceRep,
     TypedArrayRep,
     collect_model_types,
+    collect_serialized_models,
 )
 from bokeh.document import Document
 from bokeh.model import Model
@@ -140,6 +141,25 @@ def test_document_model_type_discovery_preserves_sync_state() -> None:
 
     assert CustomJS in document.serialization_model_types()
     assert document.models._new_models == pending
+
+
+def test_collect_serialized_models_tracks_instances_and_definition_types(monkeypatch: pytest.MonkeyPatch) -> None:
+    from bokeh.core.has_props import _default_resolver
+    from bokeh.model import DataModel
+
+    monkeypatch.setattr(_default_resolver, "_known_models", dict(_default_resolver._known_models))
+    default_nested = SomeModel(p1="default", p2=[])
+    any_nested = SomeModel(p1="any", p2=[])
+
+    class Holder(DataModel):
+        item = Nullable(Instance(CustomJS), default=None)
+        nested = Instance(SomeModel, default=default_nested)
+
+    root = CustomJS(args={"value": [any_nested]}, code="")
+    objs, types = collect_serialized_models(Holder, root)
+
+    assert set(objs) == {default_nested, root, any_nested}
+    assert {Holder, CustomJS, SomeModel} <= set(types)
 
 @dataclass
 class SomeDataClass:
@@ -251,13 +271,18 @@ class TestSerializer:
         with pytest.raises(SerializationError):
             encoder.encode(range(0, 10))
 
-    def test_max_int(self) -> None:
-        encoder = Serializer()
+    @pytest.mark.parametrize("value", [-(2**53 - 1), 2**53 - 1])
+    def test_safe_integer_limits(self, value: int) -> None:
+        rep = Serializer().encode(value)
+        assert rep == value
+        assert isinstance(rep, int)
 
+    @pytest.mark.parametrize("value", [-(2**53), 2**53, 2**64])
+    def test_out_of_range_int(self, value: int) -> None:
         with pytest.warns(UserWarning, match="out of range integer may result in loss of precision"):
-            rep = encoder.encode(2**64)
+            rep = Serializer().encode(value)
 
-        assert rep == 2.0**64
+        assert rep == float(value)
         assert isinstance(rep, float)
 
     def test_list_empty(self) -> None:

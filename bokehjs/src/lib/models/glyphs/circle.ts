@@ -2,9 +2,10 @@ import {RadialGlyph, RadialGlyphView} from "./radial_glyph"
 import type {PointGeometry, SpanGeometry, RectGeometry, PolyGeometry} from "core/geometry"
 import * as hittest from "core/hittest"
 import type * as p from "core/properties"
-import {minmax2} from "core/util/arrayable"
+import {max, minmax2} from "core/util/arrayable"
 import type {Context2d} from "core/util/canvas"
 import {Selection} from "../selections/selection"
+import {SupportsHitDilation} from "./glyph"
 import type {CircleGL} from "./webgl/circle"
 
 const {PI} = Math
@@ -14,6 +15,11 @@ export interface CircleView extends Circle.Data {}
 export class CircleView extends RadialGlyphView {
   declare model: Circle
   declare visuals: Circle.Visuals
+
+  protected override _map_data(): void {
+    super._map_data()
+    this.max_sradius = Math.max(0, max(this.sradius))
+  }
 
   /** @internal */
   declare glglyph?: CircleGL
@@ -46,50 +52,20 @@ export class CircleView extends RadialGlyphView {
 
   protected override _hit_point(geometry: PointGeometry): Selection {
     const {sx, sy} = geometry
-    const x = this.renderer.xscale.invert(sx)
-    const y = this.renderer.yscale.invert(sy)
     const {hit_dilation} = this.model
 
-    const [x0, x1, y0, y1] = (() => {
-      if (this.model.properties.radius.units == "data") {
-        const dr = this.max_radius*hit_dilation
-        const x0 = x - dr
-        const x1 = x + dr
-        const y0 = y - dr
-        const y1 = y + dr
-        return [x0, x1, y0, y1]
-      } else {
-        const ds = this.max_radius*hit_dilation
-        const sx0 = sx - ds
-        const sx1 = sx + ds
-        const sy0 = sy - ds
-        const sy1 = sy + ds
-        const [x0, x1] = this.renderer.xscale.r_invert(sx0, sx1)
-        const [y0, y1] = this.renderer.yscale.r_invert(sy0, sy1)
-        return [x0, x1, y0, y1]
-      }
-    })()
+    const ds = this.max_sradius + hit_dilation
+    const [x0, x1] = this.renderer.xscale.r_invert(sx - ds, sx + ds)
+    const [y0, y1] = this.renderer.yscale.r_invert(sy - ds, sy + ds)
 
     const candidates = this.index.indices({x0, x1, y0, y1})
 
     const indices: number[] = []
-    if (this.model.properties.radius.units == "data") {
-      for (const i of candidates) {
-        const r2 = (this.sradius[i]*hit_dilation)**2
-        const [sx0, sx1] = this.renderer.xscale.r_compute(x, this.x[i])
-        const [sy0, sy1] = this.renderer.yscale.r_compute(y, this.y[i])
-        const dist = (sx0 - sx1)**2 + (sy0 - sy1)**2
-        if (dist <= r2) {
-          indices.push(i)
-        }
-      }
-    } else {
-      for (const i of candidates) {
-        const r2 = (this.sradius[i]*hit_dilation)**2
-        const dist = (this.sx[i] - sx)**2 + (this.sy[i] - sy)**2
-        if (dist <= r2) {
-          indices.push(i)
-        }
+    for (const i of candidates) {
+      const r2 = (this.sradius[i] + hit_dilation)**2
+      const dist = (this.sx[i] - sx)**2 + (this.sy[i] - sy)**2
+      if (dist <= r2) {
+        indices.push(i)
       }
     }
 
@@ -169,13 +145,13 @@ export class CircleView extends RadialGlyphView {
 export namespace Circle {
   export type Attrs = p.AttrsOf<Props>
 
-  export type Props = RadialGlyph.Props & {
-    hit_dilation: p.Property<number>
-  }
+  export type Props = RadialGlyph.Props & SupportsHitDilation
 
   export type Visuals = RadialGlyph.Visuals
 
-  export type Data = p.GlyphDataOf<Props>
+  export type Data = p.GlyphDataOf<Props> & {
+    max_sradius: number
+  }
 }
 
 export interface Circle extends Circle.Attrs {}
@@ -187,8 +163,6 @@ export class Circle extends RadialGlyph {
   static {
     this.prototype.default_view = CircleView
 
-    this.define<Circle.Props>(({Float}) => ({
-      hit_dilation:     [ Float, 1.0 ],
-    }))
+    this.define<SupportsHitDilation>(SupportsHitDilation)
   }
 }

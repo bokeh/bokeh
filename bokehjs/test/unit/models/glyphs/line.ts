@@ -2,7 +2,10 @@ import * as sinon from "sinon"
 import {restorable} from "#framework/util"
 import {expect} from "#framework/assertions"
 import {create_glyph_view} from "./_util"
-import {Line} from "@bokehjs/models/glyphs/line"
+import {PolarLine} from "@bokehjs/models/glyphs/polar_line"
+import {Patch} from "@bokehjs/models/glyphs/patch"
+import type {Context2d} from "@bokehjs/core/util/canvas"
+import {Line, LineView, is_line_glyph, is_line_view} from "@bokehjs/models/glyphs/line"
 import {NormalHead} from "@bokehjs/models/annotations/arrow_head"
 import {PathPlacement} from "@bokehjs/models/graphics/path_placement"
 import {isNumber} from "@bokehjs/core/util/types"
@@ -15,11 +18,13 @@ describe("Line path_markings", () => {
       [[0, 90, NaN, 95, 100], [0, 1]],
     ]) {
       it(`should select the ${placement} head with its actual path segment for x=${x}`, async () => {
-        const glyph = Line.create({path_markings: [
+        const glyph = Line.create({
+          path_markings: [
           isNumber(placement)
             ? PathPlacement.create({positions: [placement], marking: NormalHead.create({size: 12})})
             : PathPlacement.create({positions: placement, marking: NormalHead.create({size: 12})}),
-        ]})
+          ],
+        })
         const view = await create_glyph_view(glyph, {x, y: x.map(value => isFinite(value) ? 50 : NaN)})
         const {renderer} = view
         const selected_marking = [...renderer.selection_glyph.path_markings.values()][0].marking
@@ -47,9 +52,12 @@ describe("Line path_markings", () => {
 
   for (const placement of ["start", "end"] as const) {
     it(`should hit visible heads and trimmed shafts without losing Line selection indices at ${placement}`, async () => {
-      const glyph = Line.create({x: {field: "x"}, y: {field: "y"}, path_markings: [
-        PathPlacement.create({positions: placement, inset: 20, marking: NormalHead.create({size: 12})}),
-      ]})
+      const glyph = Line.create({
+        x: {field: "x"}, y: {field: "y"},
+        path_markings: [
+          PathPlacement.create({positions: placement, inset: 20, marking: NormalHead.create({size: 12})}),
+        ],
+      })
       const view = await create_glyph_view(glyph, {x: [0, 50, 100], y: [50, 50, 50]})
       const sx = placement == "end" ? view.sx[2] : view.sx[0], sy = view.sy[2]
       const sign = placement == "end" ? -1 : 1
@@ -64,4 +72,37 @@ describe("Line path_markings", () => {
       expect((view as any)._compute_can_use_webgl()).to.be.false
     })
   }
+})
+
+describe("Line family guards", () => {
+  it("recognizes Cartesian and native polar models", () => {
+    expect(is_line_glyph(Line.create())).to.be.true
+    expect(is_line_glyph(PolarLine.create())).to.be.true
+    expect(is_line_glyph(Patch.create())).to.be.false
+  })
+
+  it("recognizes Cartesian views without accepting other families", async () => {
+    expect(is_line_view(await create_glyph_view(Line.create(), {x: [1, 2], y: [1, 2]}))).to.be.true
+    expect(is_line_view(await create_glyph_view(Patch.create(), {x: [1, 2, 3], y: [1, 3, 1]}))).to.be.false
+  })
+})
+
+describe("LineView subclasses", () => {
+  it("can override painting and call the shared implementation through super", async () => {
+    let paints = 0
+    class DerivedLineView extends LineView {
+      protected override _paint(ctx: Context2d, indices: Int32Array, data?: Partial<Line.Data>): void {
+        paints++
+        super._paint(ctx, indices, data)
+      }
+    }
+    class DerivedLine extends Line {
+      static {
+        this.prototype.default_view = DerivedLineView
+      }
+    }
+    const view = await create_glyph_view(DerivedLine.create(), {x: [1, 2], y: [1, 2]})
+    expect(view).to.be.instanceof(DerivedLineView)
+    expect(paints > 0).to.be.true
+  })
 })

@@ -61,8 +61,8 @@ export function merge<K, V>(obj0: Map<K, Arrayable<V>>, obj1: Map<K, Arrayable<V
   for (const key of keys) {
     const v0 = obj0.get(key)
     const v1 = obj1.get(key)
-    const arr0 = v0 === undefined ? [] : v0
-    const arr1 = v1 === undefined ? [] : v1
+    const arr0 = v0 ?? []
+    const arr1 = v1 ?? []
     result.set(key, union(arr0, arr1))
   }
 
@@ -120,19 +120,19 @@ export class PlainObjectProxy<V> implements Map<string, V> {
     return size(this.obj)
   }
 
-  [Symbol.iterator](): IterableIterator<[string, V]> {
+  [Symbol.iterator](): MapIterator<[string, V]> {
     return this.entries()
   }
 
-  *keys(): IterableIterator<string> {
+  *keys(): MapIterator<string> {
     yield* keys(this.obj)
   }
 
-  *values(): IterableIterator<V> {
+  *values(): MapIterator<V> {
     yield* values(this.obj)
   }
 
-  *entries(): IterableIterator<[string, V]> {
+  *entries(): MapIterator<[string, V]> {
     yield* entries(this.obj)
   }
 

@@ -1,5 +1,7 @@
 import {display} from "#framework/layouts"
 
+import {Document} from "@bokehjs/document"
+
 import {figure} from "@bokehjs/api/plotting"
 import {Column, Row, GlobalInlineStyleSheet, TabPanel, Tabs} from "@bokehjs/models"
 import {
@@ -57,7 +59,7 @@ describe("Examples", () => {
       }
     `
 
-    const light_dark = LightDark.create({active: true, stylesheets: [switch_style]})
+    const light_dark = LightDark.create({control: "switch", stylesheets: [switch_style]})
 
     const button_style = `
       .bk-btn {
@@ -188,9 +190,11 @@ describe("Examples", () => {
       Column.create({children: [light_dark, w0, w1, w2, w3, w4, w5, w6, tabs]}),
       Column.create({children: [w7, w8, w9, w10, w11, w12, p]}),
     ]
-    const layout = Row.create({children: w_columns, sizing_mode: "stretch_both", stylesheets: [
-      font_style,
-      `
+    const layout = Row.create({
+      children: w_columns, sizing_mode: "stretch_both",
+      stylesheets: [
+        font_style,
+        `
       :host {
         --bokeh-base-font: Segoe UI, Inter;
         --border-color: var(--color);
@@ -201,8 +205,12 @@ describe("Examples", () => {
         transition: transform 0.1s ease;
         background-color: var(--background-color);
       }`,
-    ]})
+      ],
+    })
 
-    await display(layout, [1220, 1030])
+    const doc = new Document()
+    doc.config.color_scheme = "light"
+    doc.add_root(layout)
+    await display(doc, [1220, 1030])
   })
 })

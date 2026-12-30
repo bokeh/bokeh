@@ -16,7 +16,7 @@ export class Indexed extends Coordinate {
   declare properties: Indexed.Props
 
   static {
-    this.define<Indexed.Props>(({Int, AnyRef}) => ({
+    this.define<Indexed.Props>(({AnyRef, Int}) => ({
       index: [ Int ],
       renderer: [ AnyRef<GlyphRenderer>() ],
     }))

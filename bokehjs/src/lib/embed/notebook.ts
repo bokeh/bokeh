@@ -73,7 +73,7 @@ export function create_notebook_patch_receiver(document: Document, initial_revis
       throw new NotebookPatchError("buffers", "notebook patch buffer metadata does not match its binary payload")
     }
     const mapped = new Map<ID, ArrayBuffer>()
-    for (let index = 0; index < ids.length; index++) {
+    for (let index = 0, n = ids.length; index < n; index++) {
       mapped.set(ids[index], array_buffer(buffers[index]))
     }
     document.apply_json_patch(envelope.content, mapped)

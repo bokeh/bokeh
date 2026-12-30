@@ -23,7 +23,7 @@ import numpy as np
 
 from ..core.property.vectorization import field, value
 from ..models.annotations import Legend, LegendItem
-from ..models.sources import ColumnDataSource
+from ..models.sources import ColumnDataSource, GeometryDataSource
 
 if TYPE_CHECKING:
     from ..core.property.vectorization import Field, Value
@@ -170,9 +170,9 @@ def _handle_legend_group(label: str, legend: Legend, glyph_renderer: GlyphRender
     source = glyph_renderer.data_source
     if source is None:
         raise ValueError("Cannot use 'legend_group' on a glyph without a data source already configured")
-    if not isinstance(source, ColumnDataSource):
-        raise ValueError("legend_group requires a ColumnDataSource. Use legend_field for indexed sources")
-    if label not in source.column_names:
+    if not isinstance(source, (ColumnDataSource, GeometryDataSource)):
+        raise ValueError("legend_group requires a ColumnDataSource or GeometryDataSource. Use legend_field for other indexed sources")
+    if label not in source.data:
         raise ValueError("Column to be grouped does not exist in glyph data source")
 
     column = source.data[label]

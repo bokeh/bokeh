@@ -15,14 +15,16 @@ const {cos, PI, sin, sqrt} = Math
 
 describe("in issue #15279", () => {
   it("should preserve mixed-marker selection sizes through patch, stream, and equal-length selection changes", async () => {
-    const source = ColumnDataSource.create({data: {
-      x: [-2.5, -1.5, -0.5, 0.5, 1.5, 2.5],
-      y: [0.2, 1.0, -0.7, 0.8, -0.9, 0.0],
-      marker: ["circle", "circle", "square", "square", "triangle", "triangle"],
-      size: [12, 12, 12, 12, 12, 12],
-      selected_size: [26, 26, 26, 26, 26, 26],
-      color: ["#3b82f6", "#f4a261", "#55a868", "#c9a0dc", "#e76f51", "#7ec8e3"],
-    }})
+    const source = ColumnDataSource.create({
+      data: {
+        x: [-2.5, -1.5, -0.5, 0.5, 1.5, 2.5],
+        y: [0.2, 1.0, -0.7, 0.8, -0.9, 0.0],
+        marker: ["circle", "circle", "square", "square", "triangle", "triangle"],
+        size: [12, 12, 12, 12, 12, 12],
+        selected_size: [26, 26, 26, 26, 26, 26],
+        color: ["#3b82f6", "#f4a261", "#55a868", "#c9a0dc", "#e76f51", "#7ec8e3"],
+      },
+    })
     source.selected.indices = [0, 2, 4]
     const glyph = Scatter.create({
       x: {field: "x"}, y: {field: "y"}, marker: {field: "marker"}, size: {field: "size"},
@@ -105,14 +107,16 @@ describe("in issue #15279", () => {
     const n = 2_000
     const random = new LCGRandom(7)
     const markers = ["circle", "square", "triangle", "diamond", "hex", "star"]
-    const source = ColumnDataSource.create({data: {
-      x: range(n).map(() => 4*random.float() - 2),
-      y: range(n).map(() => 4*random.float() - 2),
-      marker: range(n).map((i) => markers[i % markers.length]),
-      size: range(n).map(() => 7),
-      selected_size: range(n).map(() => 18),
-      color: range(n).map((i) => i % 2 == 0 ? "#3b82f6" : "#f97316"),
-    }})
+    const source = ColumnDataSource.create({
+      data: {
+        x: range(n).map(() => 4*random.float() - 2),
+        y: range(n).map(() => 4*random.float() - 2),
+        marker: range(n).map((i) => markers[i % markers.length]),
+        size: range(n).map(() => 7),
+        selected_size: range(n).map(() => 18),
+        color: range(n).map((i) => i % 2 == 0 ? "#3b82f6" : "#f97316"),
+      },
+    })
     source.selected.indices = range(0, n, 199)
     const glyph = Scatter.create({
       x: {field: "x"}, y: {field: "y"}, marker: {field: "marker"}, size: {field: "size"},
@@ -159,9 +163,11 @@ describe("in issue #15279", () => {
 
 describe("shared WebGL markers", () => {
   it.no_image("should preserve scalar and vector marker overrides through data replacement and hover", async () => {
-    const source = ColumnDataSource.create({data: {
-      x: [0, 1, 2], y: [0, 1, 2], marker: ["square", "star", "hex"], size: [10, 12, 14],
-    }})
+    const source = ColumnDataSource.create({
+      data: {
+        x: [0, 1, 2], y: [0, 1, 2], marker: ["square", "star", "hex"], size: [10, 12, 14],
+      },
+    })
     const glyph = Scatter.create({x: {field: "x"}, y: {field: "y"}, marker: "circle", size: {field: "size"}})
     const renderer = GlyphRenderer.create({
       data_source: source, glyph,

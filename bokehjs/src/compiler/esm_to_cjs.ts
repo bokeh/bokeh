@@ -347,7 +347,7 @@ export function to_cjs(file: string, code: string): {code: string, map: SourceMa
   const dynamic: string[] = []
   walk(program, (node) => {
     if (node.type == "ImportExpression") {
-      if (node.source.type != "Literal" || typeof node.source.value != "string") {
+      if (node.source.type != "Literal" || typeof node.source.value !== "string") {
         throw new ConversionError(`${file}: unsupported dynamic import`)
       }
       dynamic.push(node.source.value)

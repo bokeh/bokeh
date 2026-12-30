@@ -10,6 +10,7 @@ import {Tool} from "./tool"
 import type {ToolButton} from "./tool_button"
 import {enumerate, some} from "core/util/iterator"
 import {execute} from "core/util/callbacks"
+import {isFunction} from "core/util/types"
 
 export type ToolLike<T extends Tool> = T | ToolProxy<T>
 
@@ -31,11 +32,14 @@ export class ToolProxy<T extends Tool> extends Model {
   declare __view_type__: ToolView
 
   static {
-    this.define<ToolProxy.Props<Tool>, ToolProxy<Tool>>(({Bool, List, Ref, Or}) => ({
+    this.define<ToolProxy.Props<Tool>, ToolProxy<Tool>>(({Bool, List, Or, Ref}) => ({
       tools:    [ List(Or(Ref(Tool), Ref(ToolProxy))), [] ],
-      visible:  [ Bool, (self) => some(self.tools, (tool) => tool.visible) ],
       active:   [ Bool, (self) => some(self.tools, (tool) => tool.active) ],
       disabled: [ Bool, false ],
+    }))
+
+    this.internal<ToolProxy.Props<Tool>, ToolProxy<Tool>>(({Bool}) => ({
+      visible: [ Bool, (self) => some(self.tools, (tool) => tool.visible) ],
     }))
   }
 
@@ -58,7 +62,10 @@ export class ToolProxy<T extends Tool> extends Model {
   }
 
   menu_item(): MenuItem {
-    return this.tools[0].menu_item()
+    const item = this.tools[0].menu_item()
+    const menu = this.menu
+    item.menu = menu == null ? null : Menu.create({items: menu})
+    return item
   }
 
   get event_type(): EventType | EventType[] | undefined {
@@ -122,7 +129,7 @@ export class ToolProxy<T extends Tool> extends Model {
   }
 
   get menu(): MenuItemLike[] | null {
-    const {menu} = this.tools[0]
+    const menu = this.tools.map((tool) => tool.menu).find((menu) => menu != null)
     if (menu == null) {
       return null
     }
@@ -144,7 +151,14 @@ export class ToolProxy<T extends Tool> extends Model {
             }
           }
         }
-        items.push(item.clone({action}))
+        const disabled = () => this.tools.some((tool) => {
+          const item = tool.menu?.[i]
+          if (!(item instanceof MenuItem)) {
+            return false
+          }
+          return isFunction(item.disabled) ? item.disabled() : item.disabled
+        })
+        items.push(item.clone({action, disabled}))
       }
     }
     return items

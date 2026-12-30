@@ -399,7 +399,7 @@ export class MultiChoice extends InputWidget {
   static {
     this.prototype.default_view = MultiChoiceView
 
-    this.define<MultiChoice.Props>(({Bool, Int, Str, List, Tuple, Or, Nullable}) => ({
+    this.define<MultiChoice.Props>(({Bool, Int, List, Nullable, Or, Str, Tuple}) => ({
       value:               [ List(Str), [] ],
       options:             [ List(Or(Str, Tuple(Str, Str))), [] ],
       max_items:           [ Nullable(Int), null ],

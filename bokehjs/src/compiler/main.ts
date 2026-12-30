@@ -42,7 +42,7 @@ async function compile() {
   const input = await (async () => {
     if (argv.file != null) {
       return {
-        code: argv.code != null ? argv.code : read(argv.file)!,
+        code: argv.code ?? read(argv.file)!,
         lang: argv.lang,
         file: argv.file,
         bokehjs_dir: argv.bokehjsDir,

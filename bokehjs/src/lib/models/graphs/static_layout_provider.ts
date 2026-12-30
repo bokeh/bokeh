@@ -25,9 +25,9 @@ export class StaticLayoutProvider extends LayoutProvider {
   declare properties: StaticLayoutProvider.Props
 
   static {
-    this.define<StaticLayoutProvider.Props>(() => ({
+    this.define<StaticLayoutProvider.Props>({
       graph_layout: [ GraphLayout, new Map() ], // TODO: length == 2
-    }))
+    })
   }
 
   get_node_coordinates(node_source: IndexedDataSource): [Arrayable<number>, Arrayable<number>] {

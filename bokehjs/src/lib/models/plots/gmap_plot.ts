@@ -23,9 +23,9 @@ export class MapOptions extends Model {
   declare properties: MapOptions.Props
 
   static {
-    this.define<MapOptions.Props>(({Int, Float}) => ({
-      lat:  [ Float ],
-      lng:  [ Float ],
+    this.define<MapOptions.Props>(({Int, Num}) => ({
+      lat:  [ Num ],
+      lng:  [ Num ],
       zoom: [ Int, 12 ],
     }))
   }
@@ -48,7 +48,7 @@ export class GMapOptions extends MapOptions {
   declare properties: GMapOptions.Props
 
   static {
-    this.define<GMapOptions.Props>(({Bool, Int, Str, Nullable}) => ({
+    this.define<GMapOptions.Props>(({Bool, Int, Nullable, Str}) => ({
       map_type:      [ MapType, "roadmap"],
       scale_control: [ Bool, false ],
       styles:        [ Nullable(Str), null ],
@@ -78,7 +78,7 @@ export class GMapPlot extends XYPlot {
   static {
     this.prototype.default_view = GMapPlotView
 
-    this.define<GMapPlot.Props>(({Str, Bytes, Ref}) => ({
+    this.define<GMapPlot.Props>(({Bytes, Ref, Str}) => ({
       map_options: [ Ref(GMapOptions) ],
       api_key:     [ Bytes ],
       api_version: [ Str, "weekly" ],

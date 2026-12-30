@@ -14,7 +14,7 @@ from __future__ import annotations
 # Imports
 #-----------------------------------------------------------------------------
 import datetime as dt
-from math import isnan
+from math import inf, isnan, nan
 from unittest import mock
 
 import pytest
@@ -117,6 +117,16 @@ class Test_Range1d:
 
 
 class Test_DataRange1d:
+    @pytest.mark.parametrize("value", [nan, inf, -inf])
+    def test_config_rejects_nonfinite_values(self, value: float) -> None:
+        r = DataRange1d()
+        assert isnan(r.start)
+        assert isnan(r.end)
+
+        for name in ("range_padding", "follow_interval", "default_span", "min_interval", "max_interval"):
+            with pytest.raises(ValueError):
+                setattr(r, name, value)
+
     def test_basic(self) -> None:
         r = DataRange1d()
         check_properties_existence(r, [

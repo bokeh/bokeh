@@ -25,8 +25,6 @@ log = logging.getLogger(__name__)
 from argparse import Namespace
 from typing import ClassVar
 
-from bokeh.ext import init
-
 from ..subcommand import Args, Argument, Subcommand
 
 #-----------------------------------------------------------------------------
@@ -74,6 +72,9 @@ class Init(Subcommand):
     )
 
     def invoke(self, args: Namespace) -> bool:
+        # Deferred, so that other subcommands and shell completion start quickly.
+        from bokeh.ext import init
+
         return init(args.base_dir, interactive=args.interactive,
                     bokehjs_version=args.bokehjs_version, debug=args.debug)
 

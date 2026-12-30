@@ -584,7 +584,7 @@ def grid(
             N = len(flat_children)
             if ncols is None:
                 assert nrows is not None
-                ncols = math.ceil(N/nrows)
+                ncols = math.ceil(N/nrows) if N > 0 else 1
             layout = ColNode([ RowNode(list(flat_children[i:i+ncols])) for i in range(0, N, ncols) ])
         else:
             def traverse_list(children: GridChild, level: int = 0) -> RowNode | ColNode | UIElement | None:
@@ -642,7 +642,7 @@ def group_tools(tools: list[Tool | ToolProxy], *, merge: MergeFn[Tool] | None = 
     computed: list[Tool | ToolProxy] = []
 
     if ignore is None:
-        ignore = {"overlay", "renderers"}
+        ignore = {"overlay", "renderers", "axis_labels"}
 
     for tool in tools:
         if isinstance(tool, ToolProxy):

@@ -143,6 +143,9 @@ export abstract class TextAnnotationView extends AnnotationView {
 
   protected _paint(ctx: Context2d): void {
     const {sx, sy, width, height, angle, anchor, padding, border_radius} = this._rect
+    if (!isFinite(sx + sy + angle)) {
+      return
+    }
     const label = this._text_box
 
     const dx = anchor.x*width
@@ -212,7 +215,7 @@ export abstract class TextAnnotation extends Annotation {
       ["background_", mixins.Hatch],
     ])
 
-    this.define<TextAnnotation.Props>(({Str, Or, Ref}) => ({
+    this.define<TextAnnotation.Props>(({Or, Ref, Str}) => ({
       text: [ Or(Str, Ref(BaseText)), "" ],
       padding: [ Padding, 0 ],
       border_radius: [ BorderRadius, 0 ],

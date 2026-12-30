@@ -6,9 +6,10 @@ import type {CoordinateTransform} from "../coordinates/coordinate_transform"
 import type {RendererView} from "../renderers/renderer"
 import {DataRange1d} from "../ranges/data_range1d"
 import type {Range} from "../ranges/range"
-import {RangeManager} from "./range_manager"
-import type {RangeInfo, RangeOptions} from "./range_manager"
+import {RangeManager, connect_range_signals} from "./range_manager"
 import {RangesUpdate} from "core/bokeh_events"
+import {CompositeScale} from "../scales/composite_scale"
+import type {Scale} from "../scales/scale"
 
 export class XYPlotView extends PlotView {
   declare model: XYPlot
@@ -24,6 +25,25 @@ export class XYPlotView extends PlotView {
     return [x_range, y_range, extra_x_ranges, extra_y_ranges]
   }
 
+  override get source_scales(): Scale[] {
+    const scales: Scale[] = [...this.frame.scales]
+
+    for (const renderer of this.model.data_renderers) {
+      if (renderer.coordinates == null) {
+        continue
+      }
+      const rv = this.views.find_one(renderer)
+      if (rv == null) {
+        continue
+      }
+      for (const scale of rv.coordinates.scales) {
+        scales.push(scale instanceof CompositeScale ? scale.source_scale : scale)
+      }
+    }
+
+    return scales
+  }
+
   declare protected _frame: CartesianFrame
 
   declare frame_view: CartesianFrameView
@@ -36,12 +56,6 @@ export class XYPlotView extends PlotView {
 
   override set invalidate_dataranges(value: boolean) {
     this._range_manager.invalidate_dataranges = value
-  }
-
-  override update_range(range_info: RangeInfo, options?: Partial<RangeOptions>): void {
-    this.pause()
-    this._range_manager.update(range_info, options)
-    this.unpause()
   }
 
   override reset_range(): void {
@@ -63,21 +77,7 @@ export class XYPlotView extends PlotView {
      * by additional context dependent ranges (`extra_ranges`).
      */
     const {x_ranges, y_ranges} = this._range_manager.ranges()
-    const ranges = [...x_ranges, ...y_ranges, ...extra_ranges]
-
-    const linked_plots = new Set(ranges.flatMap((r) => [...r.linked_plots]))
-
-    for (const plot_view of linked_plots) {
-      const event = plot_view.ranges_update_event()
-      plot_view.model.trigger_event(event)
-    }
-  }
-
-  protected _constrain_range_interval(range: Range): void {
-    const range_info = this._range_manager.constrain_interval(range)
-    if (range_info != null) {
-      this.update_range(range_info)
-    }
+    this._emit_linked_ranges_update([...x_ranges, ...y_ranges, ...extra_ranges])
   }
 
   protected override _create_frame(): CartesianFrame {
@@ -134,39 +134,12 @@ export class XYPlotView extends PlotView {
       })
     })
 
-    const range_connections = new Map<Range, () => void>()
-    const repaint = () => this.request_repaint()
-    const update_range_connections = () => {
+    connect_range_signals(this, this.frame, () => {
       const {ranges} = this.frame
-      const changed = ranges.size != range_connections.size || [...ranges].some((range) => !range_connections.has(range))
-      if (changed && range_connections.size != 0) {
-        // Autoranged sources must settle before their initial snapshot is captured.
-        this._initial_state.range = [...ranges].some((range) => range instanceof DataRange1d)
-          ? undefined : this._range_manager.compute_initial(false) ?? undefined
-        this.state.clear()
-      }
-      for (const [range, constrain] of range_connections) {
-        if (!ranges.has(range)) {
-          this.disconnect(range.change, repaint)
-          this.disconnect(range.properties.min_interval.change, constrain)
-          this.disconnect(range.properties.max_interval.change, constrain)
-          range_connections.delete(range)
-        }
-      }
-      for (const range of ranges) {
-        if (!range_connections.has(range)) {
-          const constrain = () => this._constrain_range_interval(range)
-          this.connect(range.change, repaint)
-          this.connect(range.properties.min_interval.change, constrain)
-          this.connect(range.properties.max_interval.change, constrain)
-          range_connections.set(range, constrain)
-        }
-      }
-    }
-    update_range_connections()
-    this.connect(this._frame.change, () => {
-      update_range_connections()
-      this.invalidate_dataranges = true
+      // Autoranged sources must settle before their initial snapshot is captured.
+      this._initial_state.range = [...ranges].some((range) => range instanceof DataRange1d)
+        ? undefined : this._range_manager.compute_initial(false) ?? undefined
+      this.state.clear()
     })
   }
 
@@ -187,8 +160,6 @@ export class XYPlotView extends PlotView {
   }
 
   protected override _capture_initial_ranges(): void {
-    if (this._initial_state.range == null) {
-      this._initial_state.range = this._range_manager.compute_initial() ?? undefined
-    }
+    this._initial_state.range ??= this._range_manager.compute_initial() ?? undefined
   }
 }

@@ -11,7 +11,7 @@ const LIMITS = new Map([
   // ES2024
   ["js/bokeh.min.js",                2000],
   ["js/bokeh-widgets.min.js",         600],
-  ["js/bokeh-tables.min.js",          500],
+  ["js/bokeh-tables.min.js",          550],
   ["js/bokeh-api.min.js",             150],
   ["js/bokeh-gl.min.js",              270],
   ["js/bokeh-mathjax.min.js",        1800],

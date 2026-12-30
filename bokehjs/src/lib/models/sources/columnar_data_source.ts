@@ -117,6 +117,11 @@ export abstract class ColumnarDataSource extends IndexedDataSource {
     this.connect(this.properties.data.change, data_changed)
     this.connect(this.streaming, data_changed)
     this.connect(this.patching, (indices) => this.data_changed.emit({indices, structural: false}))
+    this._connect_explicit_data_changes(data_changed)
+  }
+
+  override get data_change_signals(): (typeof this.data_changed)[] {
+    return [this.data_changed]
   }
 
   override stream_to(prop: p.Property<Data>, new_data: Data, rollover?: number, options: {sync?: boolean} = {}): void {
@@ -147,11 +152,12 @@ export abstract class ColumnarDataSource extends IndexedDataSource {
   get_row(index: Index): PlainObject {
     const i = isNumber(index) ? index : index.index
     const result: PlainObject = {}
+    const row = dict(result)
     for (const [column, array] of entries(this.data)) {
       if (is_NDArray(array) && array.dimension > 1) {
         define_lazy_row_value(result, column, array, i)
       } else {
-        result[column] = array[i]
+        row.set(column, array[i])
       }
     }
     return result

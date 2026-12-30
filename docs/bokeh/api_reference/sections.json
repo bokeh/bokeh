@@ -43,8 +43,9 @@
     "slug": "glyphs",
     "title": "Glyphs",
     "classes": [
-      "ConnectedXYGlyph",
+      "ConnectedGlyph",
       "Glyph",
+      "RThetaGlyph",
       "XYGlyph"
     ]
   },
@@ -175,6 +176,10 @@
   {
     "slug": "widgets/buttons",
     "title": "Buttons"
+  },
+  {
+    "slug": "widgets/completions",
+    "title": "Completions"
   },
   {
     "slug": "widgets/groups",

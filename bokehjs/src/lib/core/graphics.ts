@@ -2,6 +2,7 @@ import type {Size} from "./types"
 import type {HAlign, TextBoxVAlign, TextBoxAlign} from "./enums"
 import {BBox} from "./util/bbox"
 import type {Context2d} from "./util/canvas"
+import {fill_and_stroke_text} from "./util/canvas"
 import type {FontMetrics} from "./util/text"
 import {font_metrics, parse_css_font_size} from "./util/text"
 import {max, max_by, sum} from "./util/array"
@@ -458,8 +459,7 @@ export class TextBox extends GraphicsBox {
         const word_widths = words.map((word) => text_width(word, font))
         const word_spacing = (width - sum(word_widths))/(nwords - 1)
         for (let j = 0; j < nwords; j++) {
-          ctx.fillText(words[j], xij, y)
-          ctx.strokeText(words[j], xij, y)
+          fill_and_stroke_text(ctx, words[j], xij, y)
           xij += word_widths[j] + word_spacing
         }
         y += /*heights[i]*/ text_line.height + line_spacing
@@ -477,8 +477,7 @@ export class TextBox extends GraphicsBox {
         const linei = lines[i]
         const yi = y + /*ascents[i]*/ text_line.ascent
 
-        ctx.fillText(linei, xi, yi)
-        ctx.strokeText(linei, xi, yi)
+        fill_and_stroke_text(ctx, linei, xi, yi)
 
         y += /*heights[i]*/ text_line.height + line_spacing
       }

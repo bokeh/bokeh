@@ -6,7 +6,8 @@
     :apis: bokeh.models.Div, bokeh.models.Styles, bokeh.plotting.figure.rect
 '''
 
-from bokeh.models.dom import Div, Styles
+from bokeh.models.css import Styles
+from bokeh.models.dom import Div
 from bokeh.plotting import figure, show
 
 p0 = figure(width=200, height=200)

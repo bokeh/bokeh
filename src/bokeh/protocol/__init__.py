@@ -18,7 +18,12 @@ from .messages import (
     pull_doc_reply,
     pull_doc_req,
     push_doc,
+    reconstruct_complete,
+    reconstruct_decline,
+    reconstruct_doc,
+    reconstruct_document,
     replace_document,
+    session_token,
     sync,
 )
 
@@ -33,6 +38,11 @@ __all__ = (
     'pull_doc_reply',
     'pull_doc_req',
     'push_doc',
+    'reconstruct_complete',
+    'reconstruct_decline',
+    'reconstruct_doc',
+    'reconstruct_document',
     'replace_document',
+    'session_token',
     'sync',
 )

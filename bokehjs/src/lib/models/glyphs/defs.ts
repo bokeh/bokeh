@@ -1,8 +1,12 @@
-import type {MarkerType} from "core/enums"
+import {MarkerType} from "core/enums"
 import type {LineVector, FillVector, HatchVector} from "core/visuals"
 import type {Context2d} from "core/util/canvas"
 
 const {PI, sqrt} = Math
+
+export function is_MarkerType(type: string | null): type is MarkerType {
+  return MarkerType.valid(type)
+}
 
 export type VectorVisuals = {line: LineVector, fill: FillVector, hatch: HatchVector}
 

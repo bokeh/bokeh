@@ -285,10 +285,13 @@ describe("GlyphRendererView", () => {
 
   // Fill red when the IndexedSubset's published mask is exactly the given index, otherwise blue.
   function masked_color(view: IndexedSubset, index: number): CustomJSTransform {
-    return CustomJSTransform.create({args: {view}, v_func: `
+    return CustomJSTransform.create({
+      args: {view},
+      v_func: `
       const color = view.masked != null && view.masked.count == 1 && view.masked.get(${index}) ? "red" : "blue"
       return xs.map(() => color)
-    `})
+    `,
+    })
   }
 
   // Mount a plot and return helpers that read canvas pixels and wait, with bounds, for painting to stop.
@@ -770,12 +773,14 @@ describe("GlyphRendererView", () => {
   })
 
   it("tracks an active pass and a later failed source update through ready, then recovers", async () => {
-    const transform = CustomJSTransform.create({v_func: `
+    const transform = CustomJSTransform.create({
+      v_func: `
       if (xs[0] == 99) {
         throw new Error("invalid coordinate")
       }
       return xs.map((x) => 2*x)
-    `})
+    `,
+    })
     const renderer = mkrenderer(Scatter.create({x: {field: "x", transform}, y: {field: "y"}}))
     const {view} = await display(XYPlot.create({renderers: [renderer]}))
     const grv = view.owner.get_one(renderer)
@@ -931,5 +936,52 @@ describe("GlyphRendererView", () => {
     await actions.pan(xy(100, 100), xy(200, 200))
 
     expect(spy.callCount).to.be.equal(1) // only initial set_data()
+  })
+
+  it("should not request repaints when a hidden renderer with hover_glyph receives shared source inspections", async () => {
+    const data_source = ColumnDataSource.create({data: {x: [0, 1], y: [0, 1]}})
+    const visible_renderer = GlyphRenderer.create({
+      glyph: Scatter.create({size: 20, fill_color: "blue"}),
+      data_source,
+      visible: true,
+    })
+    const hidden_hover_renderer = GlyphRenderer.create({
+      glyph: Scatter.create({size: 20, fill_color: "red"}),
+      hover_glyph: Scatter.create({size: 20, fill_color: "yellow", fill_alpha: 0.6}),
+      data_source,
+      visible: false,
+    })
+
+    const plot = XYPlot.create({
+      width: 200,
+      height: 200,
+      renderers: [visible_renderer, hidden_hover_renderer],
+      x_range: Range1d.create({start: -1, end: 2}),
+      y_range: Range1d.create({start: -1, end: 2}),
+    })
+    const {view} = await display(plot)
+
+    let primary_repaints = 0
+    view.primary_repainted.connect(() => {
+      primary_repaints += 1
+    })
+
+    const sm = visible_renderer.get_selection_manager()
+    const visible_view = view.views.get_one(visible_renderer)
+    const sx = visible_view.coordinates.x_scale.compute(0)
+    const sy = visible_view.coordinates.y_scale.compute(0)
+
+    const did_hit = sm.inspect(visible_view, {type: "point", sx, sy})
+    expect(did_hit).to.be.true
+    await view.ready
+    expect(primary_repaints).to.be.equal(0)
+
+    hidden_hover_renderer.visible = true
+    await view.ready
+    expect(primary_repaints).to.be.equal(1)
+
+    sm.inspect(visible_view, {type: "point", sx: -100, sy: -100})
+    await view.ready
+    expect(primary_repaints).to.be.equal(2)
   })
 })

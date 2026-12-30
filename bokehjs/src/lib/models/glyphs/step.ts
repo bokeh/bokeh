@@ -1,6 +1,8 @@
 import type {PointGeometry, SpanGeometry} from "core/geometry"
 import {XYGlyph, XYGlyphView} from "./xy_glyph"
-import {generic_line_scalar_legend} from "./utils"
+import {SupportsStrokeHitDilation} from "./glyph"
+import type {SupportsHitDilation} from "./glyph"
+import {generic_line_scalar_legend, path_hit_threshold} from "./utils"
 import {Selection} from "../selections/selection"
 import * as hittest from "core/hittest"
 import * as mixins from "core/property_mixins"
@@ -78,7 +80,7 @@ export class StepView extends XYGlyphView {
     }
 
     // Step from data points
-    for (let k = 0; k < indices.length; k++) {
+    for (let k = 0, n = indices.length; k < n; k++) {
       const i = indices[k]
 
       if (!isFinite(sx[i] + sy[i])) {
@@ -151,7 +153,7 @@ export class StepView extends XYGlyphView {
     const {xs, ys} = this._build_step_path(indices, data)
 
     let drawing = false
-    for (let i = 0; i < xs.length; i++) {
+    for (let i = 0, n = xs.length; i < n; i++) {
       drawing = this._render_xy(ctx, drawing, xs[i], ys[i])
     }
 
@@ -188,7 +190,7 @@ export class StepView extends XYGlyphView {
   protected override _hit_point(geometry: PointGeometry): Selection {
     const result = Selection.create()
     const point = {x: geometry.sx, y: geometry.sy}
-    const threshold = hittest.line_threshold(this.line_width.value)
+    const threshold = path_hit_threshold(this.line_width.value, this.model.hit_dilation)
     const mode = this.model.mode
     const n = min(this.sx.length, this.sy.length)
 
@@ -295,7 +297,7 @@ export namespace Step {
     mode: p.Property<StepMode>
     pad_before: p.Property<number>
     pad_after: p.Property<number>
-  } & Mixins
+  } & Mixins & SupportsHitDilation
 
   export type Mixins = mixins.LineScalar
 
@@ -314,10 +316,11 @@ export class Step extends XYGlyph {
     this.prototype.default_view = StepView
 
     this.mixins<Step.Mixins>(mixins.LineScalar)
-    this.define<Step.Props>(({Float, NonNegative}) => ({
+    this.define<SupportsHitDilation>(SupportsStrokeHitDilation)
+    this.define<Step.Props>(({NonNegative, Num}) => ({
       mode: [ StepMode, "before" ],
-      pad_before: [ NonNegative(Float), 0 ],
-      pad_after: [ NonNegative(Float), 0 ],
+      pad_before: [ NonNegative(Num), 0 ],
+      pad_after: [ NonNegative(Num), 0 ],
     }))
   }
 }

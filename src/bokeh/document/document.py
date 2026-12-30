@@ -36,18 +36,23 @@ log = logging.getLogger(__name__)
 import gc
 import weakref
 from collections import deque
+from contextlib import contextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass, field
 from json import loads
 from typing import (
     TYPE_CHECKING,
     Any,
     Callable,
     Iterable,
+    Iterator,
     Literal,
     overload,
 )
 
 from jinja2 import Template
 
+from .. import __version__
 from ..core.enums import HoldPolicyType
 from ..core.has_props import _data_models_in_dependency_order, is_DataModel
 from ..core.query import find, is_single_string_selector
@@ -57,9 +62,11 @@ from ..core.serialization import (
     Serializer,
     UnknownReferenceError,
     collect_model_types,
+    collect_serialized_models,
 )
 from ..core.templates import FILE
 from ..core.validation import check_integrity, process_validation_issues
+from ..models.callbacks import Callback as JSEventCallback
 from ..themes import (
     Theme,
     ThemeLike,
@@ -67,12 +74,10 @@ from ..themes import (
     default as default_theme,
 )
 from ..util.serialization import make_id
-from ..util.version import __version__
 from .callbacks import (
     Callback,
     DocumentCallbackManager,
     EventCallback,
-    JSEventCallback,
     MessageCallback,
 )
 from .config import DocumentConfig
@@ -89,6 +94,7 @@ if TYPE_CHECKING:
     from ..application.application import SessionContext, SessionDestroyedCallback
     from ..core.has_props import HasProps, Setter
     from ..core.query import SelectorType
+    from ..core.serialization import DecompressionBudget
     from ..core.types import ID
     from ..events import Event
     from ..model import Model
@@ -123,11 +129,7 @@ def _models_with_ids(values: Iterable[Any]) -> set[Model]:
     classifies the supplied document graph. Callers cannot use the result to
     introduce an otherwise unreachable model into serialized output.
     '''
-    from ..core.property.any import Any as AnyProperty
-    from ..model.util import (
-        visit_immediate_value_references,
-        visit_value_and_its_immediate_references,
-    )
+    from ..model.util import serialized_references, visit_immediate_value_references
 
     counts: dict[Model, int] = {}
     children: dict[Model, list[Model]] = {}
@@ -146,15 +148,7 @@ def _models_with_ids(values: Iterable[Any]) -> set[Model]:
             continue
 
         seen.add(model)
-        refs: list[Model] = []
-        properties = model.properties_with_values(include_defaults=True)
-        reference_properties = model.properties_with_refs()
-        for name in reference_properties:
-            if name in properties:
-                visit_value_and_its_immediate_references(properties[name], refs.append)
-        for name, prop in model.properties().items():
-            if name not in reference_properties and isinstance(prop, AnyProperty) and name in properties:
-                visit_value_and_its_immediate_references(properties[name], refs.append)
+        refs = [ref for _, _, group in serialized_references(model) for ref in group]
         children[model] = refs
         for ref in refs:
             counts[ref] = counts.get(ref, 0) + 1
@@ -185,6 +179,17 @@ def _models_with_ids(values: Iterable[Any]) -> set[Model]:
         visit(model)
 
     return {model for model, count in counts.items() if count > 1} | cyclic
+
+@dataclass(slots=True)
+class _SerializationModelCapture:
+    document: Document
+    model_objects: set[HasProps] = field(default_factory=set)
+    model_types: set[type[HasProps]] = field(default_factory=set)
+    captured: bool = False
+
+_SERIALIZATION_MODEL_CAPTURE: ContextVar[_SerializationModelCapture | None] = ContextVar(
+    "_SERIALIZATION_MODEL_CAPTURE", default=None,
+)
 
 #-----------------------------------------------------------------------------
 # General API
@@ -467,7 +472,7 @@ class Document:
         cb = PeriodicCallback(callback=_no_op_callback, period=period_milliseconds, callback_id=make_id())
         return self.callbacks.add_session_callback(cb, callback, one_shot=False)
 
-    def add_root(self, model: Model, setter: Setter | None = None) -> None:
+    def add_root(self, model: Model) -> None:
         ''' Add a model as a root of this Document.
 
         Any changes to this model (including to other models referred to
@@ -478,18 +483,10 @@ class Document:
             model (Model) :
                 The model to add as a root of this document.
 
-            setter (ClientSession or ServerSession or None, optional) :
-                This is used to prevent "boomerang" updates to Bokeh apps.
-                (default: None)
-
-                In the context of a Bokeh server application, incoming updates
-                to properties will be annotated with the session that is
-                doing the updating. This value is propagated through any
-                subsequent change notifications that the update triggers.
-                The session can compare the event setter to itself, and
-                suppress any updates that originate from itself.
-
         '''
+        self._add_root(model)
+
+    def _add_root(self, model: Model, *, setter: Setter | None = None) -> None:
         if model in self._roots:
             return
 
@@ -521,29 +518,22 @@ class Document:
         cb = TimeoutCallback(callback=_no_op_callback, timeout=timeout_milliseconds, callback_id=make_id())
         return self.callbacks.add_session_callback(cb, callback, one_shot=True)
 
-    def apply_json_patch(self, patch_json: PatchJson | Serialized[PatchJson], *, setter: Setter | None = None) -> None:
+    def apply_json_patch(self, patch_json: PatchJson | Serialized[PatchJson]) -> None:
         ''' Apply a JSON patch object and process any resulting events.
 
         Args:
             patch_json (JSON-data) :
                 The JSON-object containing the patch to apply.
 
-            setter (ClientSession or ServerSession or None, optional) :
-                This is used to prevent "boomerang" updates to Bokeh apps.
-                (default: None)
-
-                In the context of a Bokeh server application, incoming updates
-                to properties will be annotated with the session that is
-                doing the updating. This value is propagated through any
-                subsequent change notifications that the update triggers.
-                The session can compare the event setter to itself, and
-                suppress any updates that originate from itself.
-
         Returns:
             None
 
         '''
-        deserializer = Deserializer(list(self.models), setter=setter)
+        self._apply_json_patch(patch_json)
+
+    def _apply_json_patch(self, patch_json: PatchJson | Serialized[PatchJson], *, setter: Setter | None = None,
+            decompression_budget: DecompressionBudget | None = None) -> None:
+        deserializer = Deserializer(list(self.models), setter=setter, decompression_budget=decompression_budget)
 
         try:
             patch: PatchJson = deserializer.deserialize(patch_json)
@@ -595,11 +585,15 @@ side of a communications channel while it was being removed on the other end.\
         gc.collect()
 
     @classmethod
-    def from_json(cls, doc_json: DocJson | Serialized[DocJson]) -> Document:
+    def from_json(cls, doc_json: DocJson | Serialized[DocJson], *,
+            decompression_budget: DecompressionBudget | None = None) -> Document:
         ''' Load a document from JSON.
 
         doc_json (JSON-data) :
             A JSON-encoded document to create a new Document from.
+
+        decompression_budget (DecompressionBudget or None, optional) :
+            Resource accounting for incoming server messages.
 
         Returns:
             Document :
@@ -611,7 +605,7 @@ side of a communications channel while it was being removed on the other end.\
         else:
             doc_json["defs"] = []
 
-        deserializer = Deserializer()
+        deserializer = Deserializer(decompression_budget=decompression_budget)
         doc_struct = deserializer.deserialize(doc_json)
 
         config = doc_struct["config"]
@@ -792,7 +786,7 @@ side of a communications channel while it was being removed on the other end.\
         '''
         self.callbacks.remove_session_callback(callback_obj)
 
-    def remove_root(self, model: Model, setter: Setter | None = None) -> None:
+    def remove_root(self, model: Model) -> None:
         ''' Remove a model as root model from this Document.
 
         Changes to this model may still trigger ``on_change`` callbacks
@@ -803,18 +797,10 @@ side of a communications channel while it was being removed on the other end.\
             model (Model) :
                 The model to add as a root of this document.
 
-            setter (ClientSession or ServerSession or None, optional) :
-                This is used to prevent "boomerang" updates to Bokeh apps.
-                (default: None)
-
-                In the context of a Bokeh server application, incoming updates
-                to properties will be annotated with the session that is
-                doing the updating. This value is propagated through any
-                subsequent change notifications that the update triggers.
-                The session can compare the event setter to itself, and
-                suppress any updates that originate from itself.
-
         '''
+        self._remove_root(model)
+
+    def _remove_root(self, model: Model, *, setter: Setter | None = None) -> None:
         if model not in self._roots:
             return
 
@@ -838,18 +824,22 @@ side of a communications channel while it was being removed on the other end.\
         '''
         self.callbacks.remove_session_callback(callback_obj)
 
-    def replace_with_json(self, json: DocJson | Serialized[DocJson]) -> None:
+    def replace_with_json(self, json: DocJson | Serialized[DocJson], *,
+            decompression_budget: DecompressionBudget | None = None) -> None:
         ''' Overwrite everything in this document with the JSON-encoded
         document.
 
         json (JSON-data) :
             A JSON-encoded document to overwrite this one.
 
+        decompression_budget (DecompressionBudget or None, optional) :
+            Resource accounting for incoming server messages.
+
         Returns:
             None
 
         '''
-        replacement = self.from_json(json)
+        replacement = self.from_json(json, decompression_budget=decompression_budget)
         replacement._destructively_move(self)
 
     def select(self, selector: SelectorType) -> Iterable[Model]:
@@ -910,7 +900,10 @@ side of a communications channel while it was being removed on the other end.\
             for key, val in updates.items():
                 setattr(obj, key, val)
 
-    def set_title(self, title: str, setter: Setter | None = None) -> None:
+    def set_title(self, title: str) -> None:
+        self._set_title(title)
+
+    def _set_title(self, title: str, *, setter: Setter | None = None) -> None:
         '''
 
         '''
@@ -1017,6 +1010,20 @@ side of a communications channel while it was being removed on the other end.\
         '''
         return collect_model_types(*self._serialization_inputs(registered_model_types))
 
+    def _serialization_models(self,
+            registered_model_types: Iterable[type[HasProps]] | None = None) -> tuple[tuple[HasProps, ...], tuple[type[HasProps], ...]]:
+        '''Inspect model instances and classes required by serialized content.'''
+        return collect_serialized_models(*self._serialization_inputs(registered_model_types))
+
+    @contextmanager
+    def _capture_serialization_models(self) -> Iterator[_SerializationModelCapture]:
+        capture = _SerializationModelCapture(document=self)
+        token = _SERIALIZATION_MODEL_CAPTURE.set(capture)
+        try:
+            yield capture
+        finally:
+            _SERIALIZATION_MODEL_CAPTURE.reset(token)
+
     @overload
     def _to_json(self, *, deferred: Literal[True] = ..., model_ids: ModelIDPolicy = ...,
             extra_models_with_ids: Iterable[Model] = ...) -> Serialized[DocJson]: ...
@@ -1036,10 +1043,13 @@ side of a communications channel while it was being removed on the other end.\
         models_with_ids = (
             _models_with_ids([configuration, roots, callbacks]) | set(extra_models_with_ids)
         ) if model_ids == "minimal" else set()
+        capture = _SERIALIZATION_MODEL_CAPTURE.get()
+        capture_models = capture is not None and capture.document is self
         serializer = Serializer(
             deferred=deferred,
             models_with_ids=models_with_ids if model_ids == "minimal" else None,
             compact=model_ids == "minimal",
+            collect_models=capture_models,
         )
         defs = serializer.encode(data_models)
         config = serializer.encode(configuration)
@@ -1059,6 +1069,12 @@ side of a communications channel while it was being removed on the other end.\
             doc_json["callbacks"] = encoded_callbacks
 
         self.models.flush_synced()
+
+        if capture_models:
+            assert capture is not None
+            capture.model_objects.update(serializer.collected_model_objects)
+            capture.model_types.update(serializer.collected_model_types)
+            capture.captured = True
 
         if deferred:
             return Serialized(doc_json, buffers=serializer.buffers)

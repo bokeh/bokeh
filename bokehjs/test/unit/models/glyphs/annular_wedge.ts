@@ -91,7 +91,7 @@ describe("Glyph (using AnnularWedge as a concrete Glyph)", () => {
         [3],
       ]
 
-      for (let i = 0; i < geometries.length; i++) {
+      for (let i = 0, n = geometries.length; i < n; i++) {
         const result = glyph_view.hit_test(geometries[i])
         expect(result?.indices).to.be.equal(expected_hits[i])
       }
@@ -101,7 +101,7 @@ describe("Glyph (using AnnularWedge as a concrete Glyph)", () => {
       // along the X axis. This should not affect the hit-test result.
       glyph_renderer.yscale.source_range.start -= 100
       glyph_renderer.yscale.source_range.end += 100
-      for (let i = 0; i < geometries.length; i++) {
+      for (let i = 0, n = geometries.length; i < n; i++) {
         const result = glyph_view.hit_test(geometries[i])
         expect(result?.indices).to.be.equal(expected_hits[i])
       }
@@ -165,7 +165,7 @@ describe("Glyph (using AnnularWedge as a concrete Glyph)", () => {
         [0],
       ]
 
-      for (let i = 0; i < geometries.length; i++) {
+      for (let i = 0, n = geometries.length; i < n; i++) {
         const result = glyph_view.hit_test(geometries[i])
         expect(result?.indices).to.be.equal(expected_hits[i])
       }

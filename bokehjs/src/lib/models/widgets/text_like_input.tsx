@@ -33,7 +33,7 @@ export class TextLikeInput extends InputWidget {
   declare __view_type__: TextLikeInputView
 
   static {
-    this.define<TextLikeInput.Props>(({Int, Str, Nullable}) => ({
+    this.define<TextLikeInput.Props>(({Int, Nullable, Str}) => ({
       value:       [ Str, "" ],
       value_input: [ Str, "", {readonly: true} ],
       placeholder: [ Str, "" ],

@@ -28,7 +28,11 @@ export function isObject(obj: unknown): obj is object {
 }
 
 export function isPlainObject<T>(obj: unknown): obj is {[key: string]: T} {
-  return isObject(obj) && (typeof obj.constructor == "undefined" || obj.constructor === Object)
+  if (!isObject(obj)) {
+    return false
+  }
+  const prototype = Object.getPrototypeOf(obj)
+  return prototype === null || prototype === Object.prototype
 }
 
 function print(str: string): void {
@@ -278,12 +282,8 @@ export async function build(base_dir: Path, bokehjs_dir: Path, base_setup: Build
 
   const metadata = (() => {
     let obj = read_json(metadata_path) as any
-    if (obj == null) {
-      obj = {}
-    }
-    if (obj.signatures == null) {
-      obj.signatures = {}
-    }
+    obj ??= {}
+    obj.signatures ??= {}
     return obj as Metadata
   })()
 

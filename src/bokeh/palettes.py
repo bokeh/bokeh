@@ -423,7 +423,8 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from .colors.util import RGB, NamedColor
+from .colors.color import RGB
+from .colors.util import NamedColor
 
 if TYPE_CHECKING:
     import numpy.typing as npt

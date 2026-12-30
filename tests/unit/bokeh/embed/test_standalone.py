@@ -72,6 +72,38 @@ class Test_embed_page:
         with pytest.raises(ValueError, match="no root models"):
             embed(Document()).page(resources="cdn")
 
+    def test_unused_widget_datamodel_includes_widget_bundle(self, test_plot: Plot) -> None:
+        from bokeh.core.properties import Instance, Nullable
+        from bokeh.model import DataModel, Model
+        from bokeh.models.ranges import Range1d
+        from bokeh.models.widgets.markups import Div
+
+        class CoreHolder(DataModel):
+            __javascript__: list[str] = []
+            rng = Nullable(Instance(Range1d), default=None)
+
+        try:
+            core_html = embed(test_plot).page(resources="cdn")
+            assert "bokeh-widgets" not in core_html
+
+            class WidgetHolder(DataModel):
+                __javascript__: list[str] = []
+                div = Nullable(Instance(Div), default=None)
+
+            result = embed(test_plot)
+            assert result.requires.components == ("bokeh/core", "bokeh/widgets")
+            assert any(
+                defn.get("name") == WidgetHolder.__qualified_model__
+                for defn in result.source["documents"][0]["defs"]
+            )
+
+            cdn_html = result.page(resources="cdn")
+            inline_html = result.page(resources="inline")
+            assert "bokeh-widgets" in cdn_html
+            assert "BEGIN bokeh-widgets" in inline_html
+        finally:
+            Model.clear_extensions()
+
 
 def test_removed_item_and_autoload_contracts_raise_runtime_errors(test_plot: Plot) -> None:
     with pytest.raises(RuntimeError, match=r"embed\(model\)\.to_dict\(\)"):

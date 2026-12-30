@@ -70,7 +70,6 @@ from argparse import Namespace
 from typing import ClassVar
 
 from bokeh.settings import settings
-from bokeh.util.info import print_info, print_non_default_settings
 
 from ..subcommand import Args, Argument, Subcommand
 
@@ -112,6 +111,9 @@ class Info(Subcommand):
         if args.static:
             print(settings.bokehjs_path())
         else:
+            # Deferred, so that other subcommands and shell completion start quickly.
+            from bokeh.util.info import print_info, print_non_default_settings
+
             print_info()
             print_non_default_settings()
 

@@ -9,23 +9,97 @@ import {keys} from "@bokehjs/core/util/object"
 import {Selection} from "@bokehjs/models/selections/selection"
 import {ColumnDataSource} from "@bokehjs/models/sources/column_data_source"
 import {Int32NDArray, Float32NDArray, Float64NDArray, ObjectNDArray, ndarray} from "@bokehjs/core/util/ndarray"
+import {sorted} from "@bokehjs/core/util/array"
 
 describe("column_data_source module", () => {
 
+  describe("data_changed", () => {
+    function observe() {
+      const source = ColumnDataSource.create({data: {x: [1]}})
+      const changes: unknown[] = []
+      source.data_changed.connect((change) => changes.push(change))
+      return {source, changes}
+    }
+
+    it("emits once for a replacement", () => {
+      const {source, changes} = observe()
+      source.data = {x: [2]}
+      expect(changes).to.be.equal([{structural: true}])
+    })
+
+    it("emits once for an explicit in-place edit", () => {
+      const {source, changes} = observe()
+      source.get("x")[0] = 3
+      source.change.emit()
+      expect(changes).to.be.equal([{structural: true}])
+    })
+
+    it("ignores the payload when change.emit is used as a callback", () => {
+      const {source, changes} = observe()
+      const other = ColumnDataSource.create({data: {x: [1]}})
+      other.patching.connect(source.change.emit.bind(source.change))
+      source.get("x")[0] = 3
+      other.patch({x: [[0, 3]]})
+      expect(changes).to.be.equal([{structural: true}])
+    })
+
+    for (const event of ["data", "change"] as const) {
+      it(`reports an explicit edit inside a ${event} listener exactly once`, () => {
+        const {source, changes} = observe()
+        const signal = event == "data" ? source.properties.data.change : source.change
+        signal.connect(() => {
+          if (source.get("x")[0] == 2) {
+            source.get("x")[0] = 3
+            source.change.emit()
+          }
+        })
+        source.data = {x: [2]}
+        expect(changes).to.be.equal([{structural: true}, {structural: true}])
+      })
+    }
+
+    it("ignores a property change nested in an explicit edit", () => {
+      const {source, changes} = observe()
+      source.change.connect(() => { source.name = "renamed" })
+      source.change.emit()
+      expect(changes).to.be.equal([{structural: true}])
+    })
+
+    it("ignores unrelated property changes", () => {
+      const {source, changes} = observe()
+      source.name = "renamed"
+      expect(changes).to.be.equal([])
+    })
+  })
+
   describe("get_row", () => {
+    for (const field of ["__proto__", "constructor", "toString"]) {
+      it(`preserves '${field}' as an own property`, () => {
+        const source = ColumnDataSource.create({data: {[field]: [7]}})
+        const row = source.get_row(0)
+        expect(Object.hasOwn(row, field)).to.be.true
+        expect(row[field]).to.be.equal(7)
+        expect(Object.getPrototypeOf(row)).to.be.identical(Object.prototype)
+      })
+    }
+
     it("should unpack shaped columns independently on first access and cache their rows", () => {
       const first = new ObjectNDArray([0, 1, 2, 3], [2, 2])
       const second = new ObjectNDArray([4, 5, 6, 7], [2, 2])
       let first_reads = 0
       let second_reads = 0
-      Object.defineProperty(first, "2", {get: () => {
-        first_reads++
-        return 2
-      }})
-      Object.defineProperty(second, "2", {get: () => {
-        second_reads++
-        return 6
-      }})
+      Object.defineProperty(first, "2", {
+        get: () => {
+          first_reads++
+          return 2
+        },
+      })
+      Object.defineProperty(second, "2", {
+        get: () => {
+          second_reads++
+          return 6
+        },
+      })
       const source = ColumnDataSource.create({data: {first, second, label: ["a", "b"]}})
       const row = source.get_row(1)
       expect(Object.keys(row)).to.be.equal(["first", "second", "label"])
@@ -48,10 +122,12 @@ describe("column_data_source module", () => {
     it("should allow replacing or deleting shaped row values without reading the column", () => {
       const values = new ObjectNDArray([0, 1, 2, 3], [2, 2])
       let reads = 0
-      Object.defineProperty(values, "2", {get: () => {
-        reads++
-        return 2
-      }})
+      Object.defineProperty(values, "2", {
+        get: () => {
+          reads++
+          return 2
+        },
+      })
       const source = ColumnDataSource.create({data: {values}})
       const row = source.get_row(1)
       const replacement = [10, 20]
@@ -126,7 +202,7 @@ describe("column_data_source module", () => {
     })
 
     it("should return all columns", () => {
-      expect((r.columns()).sort()).to.be.equal(["bar", "foo"])
+      expect(sorted(r.columns())).to.be.equal(["bar", "foo"])
     })
   })
 
@@ -277,6 +353,18 @@ describe("column_data_source module", () => {
       ["d14", null],
       // TODO ["d15", new Map([[0, "a"], [1, "b"], [2, "c"]])],
     ]))
+  })
+
+  it("discovers nested references after streaming and patching", () => {
+    const source = ColumnDataSource.create({data: {values: [[1, 2]]}})
+    const model = Selection.create()
+    expect(source.references().has(model)).to.be.false
+
+    source.stream({values: [[3, model]]})
+    expect(source.references().has(model)).to.be.true
+
+    source.patch({values: [[1, [3, 4]]]})
+    expect(source.references().has(model)).to.be.false
   })
 
   describe("selection pruning", () => {

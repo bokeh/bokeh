@@ -48,12 +48,13 @@ log = logging.getLogger(__name__)
 #-----------------------------------------------------------------------------
 
 from argparse import Namespace
-from typing import ClassVar
+from typing import TYPE_CHECKING, ClassVar
 
-from ...core.json_encoder import serialize_json
-from ...document import Document
 from ..subcommand import Args, Argument
 from .file_output import FileOutputSubcommand
+
+if TYPE_CHECKING:
+    from ...document import Document
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -97,6 +98,9 @@ class JSON(FileOutputSubcommand):
         '''
 
         '''
+        # Deferred, so that other subcommands and shell completion start quickly.
+        from ...core.json_encoder import serialize_json
+
         return serialize_json(doc.to_json(), indent=args.indent)
 
 #-----------------------------------------------------------------------------

@@ -195,9 +195,9 @@ export class SpinnerView extends NumericInputView {
     const {low, high, value} = this.values
     if (value == null) {
       if (step > 0) {
-        this.model.value = low != null ? low : (high != null ? min(0, high) : 0)
+        this.model.value = low ?? (high != null ? min(0, high) : 0)
       } else if (step < 0) {
-        this.model.value = high != null ? high : (low != null ? max(low, 0) : 0)
+        this.model.value = high ?? (low != null ? max(low, 0) : 0)
       }
     } else {
       this.model.value = this.bound_value(value + step)
@@ -244,10 +244,10 @@ export class Spinner extends NumericInput {
   static {
     this.prototype.default_view = SpinnerView
 
-    this.define<Spinner.Props>(({Float}) => ({
-      step:                 [ Float, 1 ],
-      page_step_multiplier: [ Float, 10 ],
-      wheel_wait:           [ Float, 100 ],
+    this.define<Spinner.Props>(({Num}) => ({
+      step:                 [ Num, 1 ],
+      page_step_multiplier: [ Num, 10 ],
+      wheel_wait:           [ Num, 100 ],
     }))
 
     this.override<Spinner.Props>({

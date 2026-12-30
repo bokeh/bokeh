@@ -1,6 +1,6 @@
 import {expect} from "#framework/assertions"
 
-import {DateFormatter, NumberFormatter, ScientificFormatter, StringFormatter} from "@bokehjs/models/widgets/tables/cell_formatters"
+import {BooleanFormatter, DateFormatter, NumberFormatter, ScientificFormatter, StringFormatter} from "@bokehjs/models/widgets/tables/cell_formatters"
 
 describe("cell_formatters module", () => {
 
@@ -218,6 +218,28 @@ describe("cell_formatters module", () => {
       it("should apply to_fixed if value is -0.123456", () => {
         const df = ScientificFormatter.create({precision: 3, power_limit_high: 6, power_limit_low: -3})
         expect(df.doFormat(0, 0, -0.123456, {}, {})).to.be.equal('<div style="text-align: left;">-0.123</div>')
+      })
+    })
+  })
+
+  describe("BooleanFormatter", () => {
+
+    describe("doFormat method", () => {
+      it("should render default check icon for truthy values and empty string for falsy values", () => {
+        const bf = BooleanFormatter.create()
+        expect(bf.doFormat(0, 0, true, {}, {})).to.be.equal('<i class="bk-boolean-icon check"></i>')
+        expect(bf.doFormat(0, 0, 1, {}, {})).to.be.equal('<i class="bk-boolean-icon check"></i>')
+        expect(bf.doFormat(0, 0, false, {}, {})).to.be.equal("")
+        expect(bf.doFormat(0, 0, 0, {}, {})).to.be.equal("")
+        expect(bf.doFormat(0, 0, null, {}, {})).to.be.equal("")
+        expect(bf.doFormat(0, 0, undefined, {}, {})).to.be.equal("")
+      })
+
+      it("should preserve configured icon classes", () => {
+        for (const icon of ["check", "check-circle", "check-circle-o", "check-square", "check-square-o"] as const) {
+          const bf = BooleanFormatter.create({icon})
+          expect(bf.doFormat(0, 0, true, {}, {})).to.be.equal(`<i class="bk-boolean-icon ${icon}"></i>`)
+        }
       })
     })
   })

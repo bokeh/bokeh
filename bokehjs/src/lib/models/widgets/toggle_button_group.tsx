@@ -75,7 +75,7 @@ export abstract class ToggleButtonGroup extends OrientedControl {
   declare __view_type__: ToggleButtonGroupView
 
   static {
-    this.define<ToggleButtonGroup.Props>(({Str, List}) => ({
+    this.define<ToggleButtonGroup.Props>(({List, Str}) => ({
       labels:      [ List(Str), [] ],
       button_type: [ ButtonType, "default" ],
     }))

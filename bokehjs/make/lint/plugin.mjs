@@ -2,6 +2,76 @@
 
 import path from "node:path"
 
+// Is `source` (an import's module specifier) the BokehJS module `name`, e.g. `core/util/types`?
+const is_lib_module = (filename, source, name) => {
+  if (source.startsWith(".")) {
+    const module_path = path.sep + path.join("src", "lib", ...name.split("/"))
+    return path.resolve(path.dirname(filename), source).endsWith(module_path)
+  } else {
+    return source == name || source == `@bokehjs/${name}`
+  }
+}
+
+// The module specifier to import BokehJS module `name` with, following the file's import style.
+const lib_module_path = (filename, imports, name) => {
+  // Module specifiers use `/` on all platforms, so work with POSIX paths.
+  filename = filename.split(path.sep).join(path.posix.sep)
+  if (/(^|\/)test\//.test(filename)) {
+    return `@bokehjs/${name}`
+  }
+  const lib_dir = filename.match(/^(.*\/src\/lib)\//)?.[1]
+  if (lib_dir != null && imports.length != 0 && imports.every((node) => node.source.value.startsWith("."))) {
+    const relative = path.posix.relative(path.posix.dirname(filename), path.posix.join(lib_dir, ...name.split("/")))
+    return relative.startsWith(".") ? relative : `./${relative}`
+  }
+  return name
+}
+
+// Does `name` at `node` refer to the binding imported from BokehJS module `module` (or nothing)?
+const resolves_to_import = (sourceCode, filename, node, name, module) => {
+  for (let scope = sourceCode.getScope(node); scope != null; scope = scope.upper) {
+    const variable = scope.set.get(name)
+    if (variable != null && variable.defs.length != 0) {
+      return variable.defs.every((def) => def.type == "ImportBinding" && is_lib_module(filename, def.parent.source.value, module) &&
+        def.node.type == "ImportSpecifier" && (def.node.imported.name ?? def.node.imported.value) == name)
+    }
+  }
+  return true
+}
+
+// Fixes importing `names` from BokehJS module `module`, extending an existing import if possible.
+const import_fixes = (fixer, sourceCode, filename, program, module, names) => {
+  const imports = program.body.filter((node) => node.type == "ImportDeclaration")
+  const existing = imports.find((node) => node.importKind != "type" && is_lib_module(filename, node.source.value, module) &&
+    node.specifiers.every((spec) => spec.type == "ImportSpecifier"))
+  const imported = new Set(existing?.specifiers.map((spec) => spec.imported.name ?? spec.imported.value) ?? [])
+  const required = [...new Set(names)].filter((name) => !imported.has(name))
+  if (required.length == 0) {
+    return []
+  }
+  if (existing != null) {
+    const {specifiers} = existing
+    const all = [...specifiers.map((spec) => sourceCode.getText(spec)), ...required]
+    const first = specifiers.at(0)
+    const last = specifiers.at(-1)
+    const {text} = sourceCode
+    const open = text.lastIndexOf("{", first?.range[0] ?? existing.source.range[0])
+    const close = text.indexOf("}", last?.range[1] ?? open)
+    const multiline = text.slice(open, close).includes("\n")
+    const list = multiline ? `{\n${all.map((name) => `  ${name},\n`).join("")}}` : `{${all.join(", ")}}`
+    return [fixer.replaceTextRange([open, close + 1], list)]
+  } else {
+    const sorted = required.sort((a, b) => a.localeCompare(b, "en", {sensitivity: "base"}))
+    const stmt = `import {${sorted.join(", ")}} from "${lib_module_path(filename, imports, module)}"`
+    const last_import = imports.at(-1)
+    if (last_import != null) {
+      return [fixer.insertTextAfter(last_import, `\n${stmt}`)]
+    } else {
+      return [fixer.insertTextBefore(program.body[0], `${stmt}\n\n`)]
+    }
+  }
+}
+
 /**
  * Enforce `const {min, max, ...} = Math` at module level, instead of
  * `Math.min()`, `Math.max()`, etc., and instead of destructuring `Math`
@@ -286,28 +356,6 @@ const type_queries = {
     ])
 
     const filename = context.physicalFilename ?? context.filename
-    const is_test = /(^|\/)test\//.test(filename)
-
-    const is_types_module = (source) => {
-      if (source.startsWith(".")) {
-        return path.resolve(path.dirname(filename), source).endsWith(`${path.sep}src${path.sep}lib${path.sep}core${path.sep}util${path.sep}types`)
-      } else {
-        return source == "core/util/types" || source == "@bokehjs/core/util/types"
-      }
-    }
-
-    // Follow the file's import style, i.e. relative imports if all of them are relative.
-    const types_module_path = (imports) => {
-      if (is_test) {
-        return "@bokehjs/core/util/types"
-      }
-      const lib_dir = filename.match(/^(.*\/src\/lib)\//)?.[1]
-      if (lib_dir != null && imports.length != 0 && imports.every((node) => node.source.value.startsWith("."))) {
-        const relative = path.relative(path.dirname(filename), path.join(lib_dir, "core", "util", "types"))
-        return relative.startsWith(".") ? relative : `./${relative}`
-      }
-      return "core/util/types"
-    }
 
     const find_ref = (id) => {
       for (let scope = sourceCode.getScope(id); scope != null; scope = scope.upper) {
@@ -334,17 +382,7 @@ const type_queries = {
       return variable == null || variable.defs.length == 0 || variable.defs.every(is_ambient)
     }
 
-    // Does `name` at `node` refer to the type query imported from `core/util/types` (or nothing)?
-    const resolves_to_query = (node, name) => {
-      for (let scope = sourceCode.getScope(node); scope != null; scope = scope.upper) {
-        const variable = scope.set.get(name)
-        if (variable != null && variable.defs.length != 0) {
-          return variable.defs.every((def) => def.type == "ImportBinding" && is_types_module(def.parent.source.value) &&
-            def.node.type == "ImportSpecifier" && (def.node.imported.name ?? def.node.imported.value) == name)
-        }
-      }
-      return true
-    }
+    const resolves_to_query = (node, name) => resolves_to_import(sourceCode, filename, node, name, "core/util/types")
 
     const unparen = (expr) => {
       while (expr.type == "ParenthesizedExpression" || expr.type == "TSNonNullExpression") {
@@ -476,45 +514,11 @@ const type_queries = {
         }
 
         const fixable = problems.filter((problem) => problem.fixable)
-        const imports = program.body.filter((node) => node.type == "ImportDeclaration")
-        const types_import = imports.find((node) => node.importKind != "type" && is_types_module(node.source.value) &&
-          node.specifiers.every((spec) => spec.type == "ImportSpecifier"))
-        const imported = new Set(types_import?.specifiers.map((spec) => spec.imported.name ?? spec.imported.value) ?? [])
-        const required = [...new Set(fixable.map((problem) => problem.query))].filter((query) => !imported.has(query))
 
-        const fixer_fn = (fixer) => {
-          const result = []
-
-          for (const {node, replacement} of fixable) {
-            result.push(fixer.replaceText(node, replacement))
-          }
-
-          if (required.length != 0) {
-            if (types_import != null) {
-              const {specifiers} = types_import
-              const names = [...specifiers.map((spec) => sourceCode.getText(spec)), ...required]
-              const first = specifiers.at(0)
-              const last = specifiers.at(-1)
-              const {text} = sourceCode
-              const open = text.lastIndexOf("{", first?.range[0] ?? types_import.source.range[0])
-              const close = text.indexOf("}", last?.range[1] ?? open)
-              const multiline = text.slice(open, close).includes("\n")
-              const list = multiline ? `{\n${names.map((name) => `  ${name},\n`).join("")}}` : `{${names.join(", ")}}`
-              result.push(fixer.replaceTextRange([open, close + 1], list))
-            } else {
-              const names = required.sort((a, b) => a.localeCompare(b, "en", {sensitivity: "base"}))
-              const stmt = `import {${names.join(", ")}} from "${types_module_path(imports)}"`
-              const last_import = imports.at(-1)
-              if (last_import != null) {
-                result.push(fixer.insertTextAfter(last_import, `\n${stmt}`))
-              } else {
-                result.push(fixer.insertTextBefore(program.body[0], `${stmt}\n\n`))
-              }
-            }
-          }
-
-          return result
-        }
+        const fixer_fn = (fixer) => [
+          ...fixable.map(({node, replacement}) => fixer.replaceText(node, replacement)),
+          ...import_fixes(fixer, sourceCode, filename, program, "core/util/types", fixable.map((problem) => problem.query)),
+        ]
 
         // Attach the (whole file) fix to the first fixable problem only.
         let fix_used = false
@@ -556,7 +560,13 @@ const type_queries = {
  * `DataModel`, a model class in the same module, or if it has any model
  * specific features (e.g. `declare properties` or `this.define()`).
  *
- * This rule isn't fixable.
+ * Additionally, in `this.define()`, `this.internal()` and `this.override()`:
+ *
+ *   - calls that don't define anything are disallowed, e.g. `this.define({})`,
+ *   - kinds must be used if requested, i.e. `this.define({...})` instead of
+ *     `this.define(() => ({...}))` or `this.define(({}) => ({...}))` (fixable),
+ *   - requested kinds must be sorted, e.g. `({Bool, Float, Str}) => ...`,
+ *     also when destructured from a named parameter (fixable).
  */
 const model_structure = {
   meta: {
@@ -574,7 +584,11 @@ const model_structure = {
       view_type: "Model `{{name}}` sets `default_view = {{view}}`, so it requires `declare __view_type__: {{view}}`.",
       view_model: "View `{{view}}` of model `{{name}}` requires `declare model: {{name}}`.",
       type_arg: "`this.{{method}}<{{actual}}>()` in model `{{name}}` must refer to `{{name}}.{{member}}`.",
+      empty: "`this.{{method}}()` in model `{{name}}` doesn't define anything. Remove it.",
+      no_kinds: "`this.{{method}}()` in model `{{name}}` doesn't use kinds. Pass an object instead, i.e. `this.{{method}}({...})`.",
+      kinds_order: "Kinds in `this.{{method}}()` in model `{{name}}` must be sorted, i.e. `{{expected}}`.",
     },
+    fixable: "code",
     schema: [],
   },
   create(context) {
@@ -634,6 +648,76 @@ const model_structure = {
     }
 
     const type_text = (node) => context.sourceCode.getText(node)
+
+    const {sourceCode} = context
+    const compare_names = (a, b) => a.localeCompare(b, "en", {sensitivity: "base"})
+
+    // The object of definitions, either passed directly or returned from `(kinds) => ({...})`.
+    const definitions = (arg) => {
+      if (arg?.type == "ObjectExpression") {
+        return arg
+      }
+      if (arg?.type == "ArrowFunctionExpression" && arg.body.type == "ObjectExpression") {
+        return arg.body
+      }
+      return null
+    }
+
+    // Destructuring patterns of kinds, i.e. `({A, B}) => ...` or `(kinds) => { const {A, B} = kinds; ... }`.
+    const kinds_patterns = (fn) => {
+      const [param] = fn.params
+      if (param?.type == "ObjectPattern") {
+        return [param]
+      }
+      if (param?.type == "Identifier" && fn.body.type == "BlockStatement") {
+        return fn.body.body
+          .filter((stmt) => stmt.type == "VariableDeclaration")
+          .flatMap((stmt) => stmt.declarations)
+          .filter((decl) => decl.id.type == "ObjectPattern" && decl.init?.type == "Identifier" && decl.init.name == param.name)
+          .map((decl) => decl.id)
+      }
+      return []
+    }
+
+    const check_definitions = (call, report) => {
+      const method = call.callee.property.name
+      if (method == "mixins") {
+        return
+      }
+      const [arg] = call.arguments
+      const defs = definitions(arg)
+      if (defs != null && defs.properties.length == 0) {
+        report(call, "empty", {method})
+        return
+      }
+      if (arg?.type != "ArrowFunctionExpression") {
+        return
+      }
+      const [param] = arg.params
+      if (param == null || (param.type == "ObjectPattern" && param.properties.length == 0)) {
+        const fix = arg.body.type == "ObjectExpression" ? (fixer) => fixer.replaceText(arg, sourceCode.getText(arg.body)) : null
+        report(param ?? arg, "no_kinds", {method}, fix)
+        return
+      }
+      for (const pattern of kinds_patterns(arg)) {
+        const {properties} = pattern
+        const names = properties.map((prop) => prop.type == "Property" && !prop.computed ? (prop.key.name ?? prop.key.value) : null)
+        if (names.includes(null) || names.length < 2) {
+          continue
+        }
+        const sorted = [...names].sort(compare_names)
+        if (names.every((name, i) => name == sorted[i])) {
+          continue
+        }
+        const first = properties.at(0)
+        const last = properties.at(-1)
+        const range = [first.range[0], last.range[1]]
+        const text = sourceCode.text.slice(...range)
+        const simple = properties.every((prop) => prop.shorthand) && !text.includes("\n") && sourceCode.getCommentsInside(pattern).length == 0
+        const fix = simple ? (fixer) => fixer.replaceTextRange(range, sorted.join(", ")) : null
+        report(pattern, "kinds_order", {method, expected: `{${sorted.join(", ")}}`}, fix)
+      }
+    }
 
     return {
       Program(program) {
@@ -717,7 +801,7 @@ const model_structure = {
             continue
           }
 
-          const report = (node, messageId, data = {}) => context.report({node, messageId, data: {name, base, ...data}})
+          const report = (node, messageId, data = {}, fix = null) => context.report({node, messageId, data: {name, base, ...data}, fix})
 
           // namespace
           const ns = namespaces.get(name)
@@ -793,6 +877,7 @@ const model_structure = {
                 report(arg, "type_arg", {method: call.callee.property.name, actual: type_text(arg), member: match[2]})
               }
             }
+            check_definitions(call, report)
           }
 
           // default_view and __view_type__
@@ -816,6 +901,677 @@ const model_structure = {
   },
 }
 
+const unparen = (expr) => {
+  while (expr.type == "ParenthesizedExpression" || expr.type == "TSNonNullExpression" || expr.type == "TSAsExpression") {
+    expr = expr.expression
+  }
+  return expr
+}
+
+const is_function = (node) => {
+  return node.type == "FunctionDeclaration" || node.type == "FunctionExpression" || node.type == "ArrowFunctionExpression"
+}
+
+// Is `expr` a side effect free reference, like `x`, `this.x` or `a.b[0]`?
+const is_reference = (expr) => {
+  expr = unparen(expr)
+  switch (expr.type) {
+    case "Identifier":
+    case "ThisExpression":
+      return true
+    case "MemberExpression":
+      return !expr.optional && is_reference(expr.object) &&
+        (!expr.computed || expr.property.type == "Literal" || is_reference(expr.property))
+    default:
+      return false
+  }
+}
+
+// Root identifier of a reference (`a` in `a.b[0]`), or `null` for `this.*`.
+const reference_root = (expr) => {
+  expr = unparen(expr)
+  while (expr.type == "MemberExpression") {
+    expr = unparen(expr.object)
+  }
+  return expr.type == "Identifier" ? expr : null
+}
+
+// Calls `visit(node, parent)` for each node under `node`, not descending into `skip(node)` nodes.
+const walk = (node, visit, skip = () => false) => {
+  const visit_node = (child, parent) => {
+    if (child == null || typeof child.type != "string") {
+      return
+    }
+    visit(child, parent)
+    if (!skip(child)) {
+      walk_children(child)
+    }
+  }
+  const walk_children = (node) => {
+    for (const key in node) {
+      if (key == "parent" || key == "range" || key == "loc") {
+        continue
+      }
+      const value = node[key]
+      if (Array.isArray(value)) {
+        for (const item of value) {
+          visit_node(item, node)
+        }
+      } else if (value != null && typeof value == "object") {
+        visit_node(value, node)
+      }
+    }
+  }
+  walk_children(node)
+}
+
+// Is `node` written to (assigned, updated, deleted or a destructuring target)?
+const is_written = (node) => {
+  let child = node
+  let {parent} = node
+  while (parent?.type == "ParenthesizedExpression" || parent?.type == "TSNonNullExpression" || parent?.type == "TSAsExpression") {
+    child = parent
+    parent = parent.parent
+  }
+  switch (parent?.type) {
+    case "AssignmentExpression":
+      return parent.left == child
+    case "UpdateExpression":
+      return true
+    case "UnaryExpression":
+      return parent.operator == "delete"
+    case "ForInStatement":
+    case "ForOfStatement":
+      return parent.left == child
+    case "ArrayPattern":
+    case "RestElement":
+    case "AssignmentPattern":
+      return true
+    case "Property":
+      return parent.value == child && parent.parent?.type == "ObjectPattern"
+    default:
+      return false
+  }
+}
+
+// Methods that change arrays, typed arrays, sets and maps in place.
+const mutators = new Set(["push", "pop", "shift", "unshift", "splice", "fill", "copyWithin", "reverse", "sort", "set", "add", "delete", "clear"])
+
+/**
+ * Disallow messages of `assert()`, `assert_debug()` and `assert_not_null()`
+ * from `core/util/assert` that need to be computed, e.g. template literals
+ * with substitutions, concatenations or function calls.
+ *
+ * Arguments are evaluated before the call, so the message is computed even
+ * when the assertion holds, which is costly in hot paths. Use an explicit
+ * `if (...) { throw new AssertionError(...) }` instead.
+ *
+ * Literals, template literals without substitutions and plain references
+ * (e.g. `message` or `this.message`) are allowed.
+ */
+const assert_message = {
+  meta: {
+    type: "problem",
+    messages: {
+      computed: "The message of `{{name}}()` is computed even when the assertion holds. Use `if ({{condition}}) { throw new AssertionError(...) }` instead.",
+    },
+    schema: [],
+  },
+  create(context) {
+    const {sourceCode} = context
+    const filename = context.physicalFilename ?? context.filename
+    const functions = new Set(["assert", "assert_debug", "assert_not_null"])
+
+    const imported_name = (id) => {
+      for (let scope = sourceCode.getScope(id); scope != null; scope = scope.upper) {
+        const variable = scope.set.get(id.name)
+        if (variable != null) {
+          const [def] = variable.defs
+          if (variable.defs.length != 1 || def.type != "ImportBinding" || def.node.type != "ImportSpecifier" ||
+              !is_lib_module(filename, def.parent.source.value, "core/util/assert")) {
+            return null
+          }
+          return def.node.imported.name ?? def.node.imported.value
+        }
+      }
+      return null
+    }
+
+    const is_cheap = (expr) => {
+      expr = unparen(expr)
+      return (expr.type == "Literal") || (expr.type == "TemplateLiteral" && expr.expressions.length == 0) || is_reference(expr)
+    }
+
+    return {
+      CallExpression(node) {
+        const {callee, arguments: args} = node
+        if (callee.type != "Identifier" || args.length < 2 || args[1].type == "SpreadElement" || is_cheap(args[1])) {
+          return
+        }
+        const name = imported_name(callee)
+        if (name == null || !functions.has(name)) {
+          return
+        }
+        const condition = name == "assert_not_null" ? "value == null" : "!condition"
+        context.report({node: args[1], messageId: "computed", data: {name: callee.name, condition}})
+      },
+    }
+  },
+}
+
+/**
+ * Enforce caching of the length of the iterated collection in `for` loops,
+ * i.e. `for (let i = 0, n = xs.length; i < n; i++)` instead of
+ * `for (let i = 0; i < xs.length; i++)`, which evaluates `xs.length`
+ * on every iteration.
+ *
+ * Only `i < ref.length` and `i <= ref.length` tests are considered, where
+ * `ref` is a side effect free reference (e.g. `xs` or `this.xs`). Loops
+ * that (visibly) change the collection or the reference are skipped, e.g.
+ * loops that call `xs.push()` or assign to `xs`. Changes by other means
+ * (e.g. indirectly through a method call) aren't detected, as such code
+ * isn't acceptable in the codebase anyway.
+ *
+ * The fix appends `n = ref.length` to the loop's `let` declaration, if
+ * `n` (or `n_<index>` otherwise) isn't used in the enclosing function.
+ */
+const loop_length = {
+  meta: {
+    type: "suggestion",
+    fixable: "code",
+    messages: {
+      length: "`{{ref}}.length` is evaluated on every iteration. Cache it, e.g. `for (let {{index}} = ..., {{n}} = {{ref}}.length; {{index}} {{operator}} {{n}}; ...)`.",
+    },
+    schema: [],
+  },
+  create(context) {
+    const {sourceCode} = context
+
+    const text = (node) => sourceCode.getText(unparen(node))
+
+    // Does `loop` (visibly) change `ref` or the collection it refers to?
+    const is_changed = (loop, ref) => {
+      const ref_text = text(ref)
+      // `xs`, `this.xs`, `this` in `this.xs`, etc.
+      const prefixes = new Set()
+      for (let expr = unparen(ref); ; expr = unparen(expr.object)) {
+        prefixes.add(text(expr))
+        if (expr.type != "MemberExpression") {
+          break
+        }
+      }
+      let changed = false
+      walk(loop, (node) => {
+        if (changed) {
+          return
+        }
+        if ((node.type == "Identifier" || node.type == "MemberExpression") && is_written(node)) {
+          const written = text(node)
+          // Writes to `xs`, `this.xs`, `xs.length` or `this`.
+          if (prefixes.has(written) || written == `${ref_text}.length`) {
+            changed = true
+          }
+        } else if (node.type == "CallExpression") {
+          const callee = unparen(node.callee)
+          if (callee.type == "MemberExpression" && !callee.computed && callee.property.type == "Identifier" &&
+              mutators.has(callee.property.name) && text(callee.object) == ref_text) {
+            changed = true
+          }
+        }
+      })
+      return changed
+    }
+
+    const enclosing_function = (node) => {
+      for (let parent = node.parent; parent != null; parent = parent.parent) {
+        if (is_function(parent)) {
+          return parent
+        }
+      }
+      return sourceCode.ast
+    }
+
+    const identifiers = new Map()
+    const used_identifiers = (fn) => {
+      let names = identifiers.get(fn)
+      if (names == null) {
+        names = new Set(sourceCode.getTokens(fn).filter((token) => token.type == "Identifier").map((token) => token.value))
+        identifiers.set(fn, names)
+      }
+      return names
+    }
+
+    // Names introduced by fixes, per loop.
+    const introduced = new Map()
+
+    return {
+      ForStatement(node) {
+        const {init, test} = node
+        if (test == null) {
+          return
+        }
+        const cond = unparen(test)
+        if (cond.type != "BinaryExpression" || !["<", "<="].includes(cond.operator)) {
+          return
+        }
+        const index = unparen(cond.left)
+        const length = unparen(cond.right)
+        if (index.type != "Identifier" || length.type != "MemberExpression" || length.computed || length.optional ||
+            length.property.type != "Identifier" || length.property.name != "length" || !is_reference(length.object)) {
+          return
+        }
+        const ref = length.object
+        if (is_changed(node, ref)) {
+          return
+        }
+
+        let n = "n"
+        let fix = null
+        if (init?.type == "VariableDeclaration" && init.kind == "let") {
+          const used = used_identifiers(enclosing_function(node))
+          const taken = (name) => {
+            if (used.has(name)) {
+              return true
+            }
+            for (let parent = node.parent; parent != null && !is_function(parent); parent = parent.parent) {
+              if (introduced.get(parent) == name) {
+                return true
+              }
+            }
+            return false
+          }
+          const name = ["n", `n_${index.name}`].find((name) => !taken(name))
+          if (name != null) {
+            n = name
+            introduced.set(node, name)
+            fix = (fixer) => [
+              fixer.insertTextAfter(init, `, ${name} = ${text(length)}`),
+              fixer.replaceText(cond.right, name),
+            ]
+          }
+        }
+
+        context.report({
+          node: cond.right,
+          messageId: "length",
+          data: {ref: text(ref), index: index.name, operator: cond.operator, n},
+          fix,
+        })
+      },
+    }
+  },
+}
+
+/**
+ * Disallow reading the same indexed element (e.g. `xs[i]`), where `i` is
+ * the index of the enclosing `for` loop, many times in the loop's body.
+ * Read it once into a local, e.g. `const xi = xs[i]`, instead.
+ *
+ * Loops that write to the collection (e.g. `xs[j] = ...` or `xs.splice()`),
+ * to the reference itself or to the index in the body are skipped. Reads in
+ * nested functions aren't counted.
+ *
+ * Options: `{min: number}`, the number of reads to report (default: 3).
+ */
+const repeated_index = {
+  meta: {
+    type: "suggestion",
+    messages: {
+      repeated: "`{{element}}` is read {{count}} times in this loop. Read it once, e.g. `const {{local}} = {{element}}`.",
+    },
+    schema: [{
+      type: "object",
+      properties: {
+        min: {type: "integer", minimum: 2},
+      },
+      additionalProperties: false,
+    }],
+  },
+  create(context) {
+    const {sourceCode} = context
+    const min = context.options[0]?.min ?? 3
+
+    const text = (node) => sourceCode.getText(unparen(node))
+
+    const declared_indices = (init) => {
+      if (init?.type == "VariableDeclaration") {
+        return init.declarations.map((decl) => decl.id).filter((id) => id.type == "Identifier").map((id) => id.name)
+      } else if (init?.type == "AssignmentExpression" && init.left.type == "Identifier") {
+        return [init.left.name]
+      } else {
+        return []
+      }
+    }
+
+    const local_name = (element) => {
+      const root = reference_root(element.object)
+      const base = root != null ? root.name : "value"
+      const index = unparen(element.property).name
+      return base.length == 1 && index.length == 1 ? `${base}${index}` : `${base}_${index}`
+    }
+
+    return {
+      ForStatement(node) {
+        const indices = new Set(declared_indices(node.init))
+        if (indices.size == 0) {
+          return
+        }
+
+        const reads = new Map()          // "xs[i]" -> [nodes]
+        const written = new Set()        // "xs", "this.xs", ... (written as a whole or by element)
+        const written_indices = new Set()
+
+
+        walk(node.body, (child) => {
+          if (child.type == "Identifier" && indices.has(child.name) && is_written(child)) {
+            written_indices.add(child.name)
+          } else if (child.type == "CallExpression") {
+            const callee = unparen(child.callee)
+            if (callee.type == "MemberExpression" && !callee.computed && callee.property.type == "Identifier" &&
+                mutators.has(callee.property.name)) {
+              written.add(text(callee.object))
+            }
+          } else if (child.type == "MemberExpression") {
+            if (is_written(child)) {
+              // Element writes (`xs[...] = ...`) change `xs`, other writes (`this.xs = ...`) change `this.xs`.
+              written.add(text(child.computed ? child.object : child))
+              return
+            }
+            const property = unparen(child.property)
+            if (child.computed && !child.optional && property.type == "Identifier" && indices.has(property.name) &&
+                is_reference(child.object)) {
+              const key = text(child)
+              const nodes = reads.get(key)
+              if (nodes != null) {
+                nodes.push(child)
+              } else {
+                reads.set(key, [child])
+              }
+            }
+          }
+        }, is_function)
+
+        for (const [key, nodes] of reads) {
+          const [first] = nodes
+          const property = unparen(first.property).name
+          if (nodes.length < min || written_indices.has(property)) {
+            continue
+          }
+          // A write to the collection or to any of its prefixes (e.g. `this.xs = ...` for `this.xs.ys[i]`).
+          const object = text(first.object)
+          if ([...written].some((target) => object == target || object.startsWith(`${target}.`) || object.startsWith(`${target}[`))) {
+            continue
+          }
+          context.report({
+            node: first,
+            messageId: "repeated",
+            data: {element: key, count: nodes.length, local: local_name(first)},
+          })
+        }
+      },
+    }
+  },
+}
+
+/**
+ * Enforce `sort()` and `sorted()` from `core/util/array` for sorting
+ * numbers or strings in their natural order, i.e. `.sort()` without a
+ * comparator or with `(a, b) => a - b`:
+ *
+ *   - `xs.sort()` as a statement becomes `sort(xs)` (in place, returns
+ *     nothing),
+ *   - `xs.sort()` whose result is used becomes `sorted(xs)` (a copy),
+ *   - `[...xs].sort()`, `xs.slice().sort()` and `Array.from(xs).sort()`
+ *     become `sorted(xs)` (a copy).
+ *
+ * Code that uses both the result and the array sorted in place is out of
+ * scope, as relying on the mutation there is unclear anyway. Sorting with
+ * other comparators is allowed.
+ *
+ * The fix is applied to the whole file at once, adding missing imports
+ * and skipping names that resolve to other bindings.
+ */
+const natural_sort = {
+  meta: {
+    type: "suggestion",
+    fixable: "code",
+    messages: {
+      sort: "Use `sort()` from `core/util/array` to sort in natural order in place.",
+      sorted: "Use `sorted()` from `core/util/array` to get a copy sorted in natural order.",
+    },
+    schema: [],
+  },
+  create(context) {
+    const {sourceCode} = context
+    const filename = context.physicalFilename ?? context.filename
+
+    const is_identifier = (node, name) => node?.type == "Identifier" && (name == null || node.name == name)
+
+    // `(a, b) => a - b` or `function(a, b) { return a - b }`
+    const is_natural_comparator = (fn) => {
+      if (fn.type != "ArrowFunctionExpression" && fn.type != "FunctionExpression") {
+        return false
+      }
+      const [a, b] = fn.params
+      if (fn.params.length != 2 || !is_identifier(a) || !is_identifier(b)) {
+        return false
+      }
+      let {body} = fn
+      if (body.type == "BlockStatement") {
+        const [stmt] = body.body
+        if (body.body.length != 1 || stmt.type != "ReturnStatement" || stmt.argument == null) {
+          return false
+        }
+        body = stmt.argument
+      }
+      body = unparen(body)
+      return body.type == "BinaryExpression" && body.operator == "-" &&
+        is_identifier(unparen(body.left), a.name) && is_identifier(unparen(body.right), b.name)
+    }
+
+    const is_global_array = (node) => {
+      if (!is_identifier(node, "Array")) {
+        return false
+      }
+      for (let scope = sourceCode.getScope(node); scope != null; scope = scope.upper) {
+        const variable = scope.set.get("Array")
+        if (variable != null && variable.defs.length != 0) {
+          return false
+        }
+      }
+      return true
+    }
+
+    // `xs` of `[...xs]`, `xs.slice()` or `Array.from(xs)`, otherwise `null`.
+    const copied = (expr) => {
+      expr = unparen(expr)
+      if (expr.type == "ArrayExpression" && expr.elements.length == 1 && expr.elements[0]?.type == "SpreadElement") {
+        return expr.elements[0].argument
+      }
+      if (expr.type == "CallExpression" && !expr.optional && expr.callee.type == "MemberExpression" &&
+          !expr.callee.computed && !expr.callee.optional) {
+        const {object, property} = expr.callee
+        if (property.name == "slice" && expr.arguments.length == 0) {
+          return object
+        }
+        if (property.name == "from" && is_global_array(object) && expr.arguments.length == 1 &&
+            expr.arguments[0].type != "SpreadElement") {
+          return expr.arguments[0]
+        }
+      }
+      return null
+    }
+
+    const problems = []
+
+    return {
+      CallExpression(node) {
+        const {callee, arguments: args} = node
+        if (node.optional || callee.type != "MemberExpression" || callee.computed || callee.optional ||
+            callee.property.name != "sort" || callee.object.type == "ThisExpression" || callee.object.type == "Super") {
+          return
+        }
+        if (!(args.length == 0 || (args.length == 1 && is_natural_comparator(args[0])))) {
+          return
+        }
+        // `sort()` returns nothing, so use it only when the result isn't used.
+        const source = copied(callee.object)
+        const query = source != null || node.parent.type != "ExpressionStatement" ? "sorted" : "sort"
+        const target = source ?? callee.object
+        const fixable = resolves_to_import(sourceCode, filename, node, query, "core/util/array")
+        problems.push({node, query, replacement: `${query}(${sourceCode.getText(target)})`, fixable})
+      },
+      "Program:exit"(program) {
+        const fixable = problems.filter((problem) => problem.fixable)
+        const fixer_fn = (fixer) => [
+          ...fixable.map(({node, replacement}) => fixer.replaceText(node, replacement)),
+          ...import_fixes(fixer, sourceCode, filename, program, "core/util/array", fixable.map((problem) => problem.query)),
+        ]
+        // Attach the (whole file) fix to the first fixable problem only.
+        let fix_used = false
+        for (const problem of problems) {
+          let fix = undefined
+          if (problem.fixable && !fix_used) {
+            fix_used = true
+            fix = fixer_fn
+          }
+          context.report({node: problem.node, messageId: problem.query, fix})
+        }
+      },
+    }
+  },
+}
+
+/**
+ * Enforce strict (in)equality in `typeof` comparisons, i.e. `typeof x === "undefined"`
+ * instead of `typeof x == "undefined"`. Loose (in)equality is still allowed elsewhere,
+ * e.g. in `x == null`.
+ *
+ * The fix replaces the operator, which is safe because `typeof` always yields a string.
+ */
+const typeof_comparison = {
+  meta: {
+    type: "suggestion",
+    fixable: "code",
+    messages: {
+      loose: "Use `{{strict}}` instead of `{{loose}}` when comparing the result of `typeof`.",
+    },
+    schema: [],
+  },
+  create(context) {
+    const {sourceCode} = context
+    const is_typeof = (expr) => {
+      expr = unparen(expr)
+      return expr.type == "UnaryExpression" && expr.operator == "typeof"
+    }
+
+    return {
+      BinaryExpression(node) {
+        const {operator: loose, left, right} = node
+        if (!(loose == "==" || loose == "!=") || !(is_typeof(left) || is_typeof(right))) {
+          return
+        }
+        const strict = `${loose}=`
+        const [start, end] = [left.range[1], right.range[0]]
+        const offset = sourceCode.text.slice(start, end).indexOf(loose)
+        context.report({
+          node,
+          messageId: "loose",
+          data: {loose, strict},
+          fix: offset == -1 ? null : (fixer) => fixer.replaceTextRange([start + offset, start + offset + loose.length], strict),
+        })
+      },
+    }
+  },
+}
+
+/**
+ * Disallow `typeof x === "undefined"` checks on values that are always declared, i.e.
+ * local (non-ambient) variables and parameters, `this.x` and members of those. `typeof`
+ * is only needed for globals that may not exist at runtime (e.g. `typeof document`)
+ * or for feature detection on such globals (e.g. `typeof Uint8Array.fromBase64`).
+ *
+ * The fix rewrites the check as `x === undefined` (or `x !== undefined`), which is
+ * equivalent. Prefer `x == null` or `??` where `null` is handled the same way.
+ */
+const typeof_undefined = {
+  meta: {
+    type: "suggestion",
+    fixable: "code",
+    messages: {
+      declared: "`{{name}}` is always declared. Use `{{replacement}}` instead of `typeof`.",
+    },
+    schema: [],
+  },
+  create(context) {
+    const {sourceCode} = context
+
+    const is_ambient = (def) => {
+      for (let node = def.node; node != null; node = node.parent) {
+        if (node.declare === true) {
+          return true
+        }
+      }
+      return false
+    }
+
+    // Is `id` bound to a local, non-ambient declaration?
+    const is_declared = (id) => {
+      for (let scope = sourceCode.getScope(id); scope != null; scope = scope.upper) {
+        const variable = scope.set.get(id.name)
+        if (variable != null) {
+          return variable.defs.length != 0 && !variable.defs.some(is_ambient)
+        }
+      }
+      return false
+    }
+
+    const root_of = (expr) => {
+      expr = unparen(expr)
+      while (expr.type == "MemberExpression") {
+        expr = unparen(expr.object)
+      }
+      return expr
+    }
+
+    const is_typeof = (expr) => {
+      expr = unparen(expr)
+      return expr.type == "UnaryExpression" && expr.operator == "typeof"
+    }
+    const is_undefined_str = (expr) => {
+      expr = unparen(expr)
+      return expr.type == "Literal" && expr.value == "undefined"
+    }
+
+    return {
+      BinaryExpression(node) {
+        const {operator, left, right} = node
+        if (!(operator == "===" || operator == "!==" || operator == "==" || operator == "!=")) {
+          return
+        }
+        const typeof_expr = is_typeof(left) && is_undefined_str(right) ? unparen(left) :
+                            is_typeof(right) && is_undefined_str(left) ? unparen(right) : null
+        if (typeof_expr == null) {
+          return
+        }
+        const {argument} = typeof_expr
+        const root = root_of(argument)
+        if (!(root.type == "ThisExpression" || (root.type == "Identifier" && is_declared(root)))) {
+          return
+        }
+        const name = sourceCode.getText(argument)
+        const replacement = `${name} ${operator.startsWith("!") ? "!==" : "==="} undefined`
+        context.report({
+          node,
+          messageId: "declared",
+          data: {name, replacement},
+          fix: (fixer) => fixer.replaceText(node, replacement),
+        })
+      },
+    }
+  },
+}
+
 export default {
   meta: {
     name: "bokeh",
@@ -824,5 +1580,11 @@ export default {
     "math-destructuring": math_destructuring,
     "type-queries": type_queries,
     "model-structure": model_structure,
+    "assert-message": assert_message,
+    "loop-length": loop_length,
+    "repeated-index": repeated_index,
+    "natural-sort": natural_sort,
+    "typeof-comparison": typeof_comparison,
+    "typeof-undefined": typeof_undefined,
   },
 }

@@ -625,9 +625,7 @@ export function position(el: HTMLElement, box: Box, margin?: Extents): void {
 }
 
 export function toggle_attribute(el: HTMLElement, attr: string, state?: boolean): void {
-  if (state == null) {
-    state = !el.hasAttribute(attr)
-  }
+  state ??= !el.hasAttribute(attr)
 
   if (state) {
     el.setAttribute(attr, "true")

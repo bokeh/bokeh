@@ -125,7 +125,7 @@ export abstract class AbstractButton extends Widget {
   declare __view_type__: AbstractButtonView
 
   static {
-    this.define<AbstractButton.Props>(({Str, Ref, Or, Nullable}) => ({
+    this.define<AbstractButton.Props>(({Nullable, Or, Ref, Str}) => ({
       label:       [ Or(Ref(DOMNode), Str), "Button" ],
       icon:        [ Nullable(Ref(Icon)), null ],
       button_type: [ ButtonType, "default" ],

@@ -21,7 +21,7 @@ export class Stack extends Expression {
   declare properties: Stack.Props
 
   static {
-    this.define<Stack.Props>(({Bool, Float, Str, List, Nullable}) => ({
+    this.define<Stack.Props>(({Bool, Float, List, Nullable, Str}) => ({
       fields: [ List(Str), [] ],
       weights: [ Nullable(List(Float)), null ],
       propagate_missing: [ Bool, false ],

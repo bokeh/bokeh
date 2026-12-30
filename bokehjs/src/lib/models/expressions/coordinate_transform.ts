@@ -1,6 +1,6 @@
 import {Expression} from "../expressions/expression"
 import type {IndexedDataSource} from "../sources/indexed_data_source"
-import type {Arrayable} from "core/types"
+import type {Arrayable, Indices} from "core/types"
 import type * as p from "core/properties"
 
 export namespace CoordinateTransform {
@@ -64,8 +64,8 @@ export interface XComponent extends XComponent.Attrs {}
 export class XComponent extends XYComponent {
   declare properties: XComponent.Props
 
-  protected _v_compute(source: IndexedDataSource): CoordinateType {
-    return this.transform.v_compute(source).x
+  protected _v_compute(source: IndexedDataSource, indices?: Indices): CoordinateType {
+    return this.transform.v_compute(source, indices).x
   }
 }
 
@@ -79,7 +79,7 @@ export interface YComponent extends YComponent.Attrs {}
 export class YComponent extends XYComponent {
   declare properties: YComponent.Props
 
-  protected _v_compute(source: IndexedDataSource): CoordinateType {
-    return this.transform.v_compute(source).y
+  protected _v_compute(source: IndexedDataSource, indices?: Indices): CoordinateType {
+    return this.transform.v_compute(source, indices).y
   }
 }

@@ -31,6 +31,13 @@ describe("LogTicker Model", () => {
       expect(ticks.minor).to.be.equal([])
     })
 
+    it("should include a tick on a decimal range end for short range", () => {
+      const ticker = LogTicker.create({desired_num_ticks: 6, num_minor_ticks: 0})
+      const ticks = ticker.get_ticks_no_defaults(0.1, 0.3, NaN, 6)
+      expect(ticks.major[0]).to.be.equal(0.1)
+      expect(ticks.major[ticks.major.length - 1]).to.be.equal(0.3)
+    })
+
     it("should have three major ticks and three minor ticks for short range", () => {
       const ticker = LogTicker.create({desired_num_ticks: 3, num_minor_ticks: 1})
       const ticks = ticker.get_ticks_no_defaults(1, 999, NaN, 3)

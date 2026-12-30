@@ -1,3 +1,4 @@
+import type {PlotMapping} from "../coordinates/plot_mapping"
 import type * as p from "core/properties"
 import {View} from "core/view"
 import type {HasProps} from "core/has_props"
@@ -26,6 +27,7 @@ import type {PolySelectTool} from "./gestures/poly_select_tool"
 import type {LassoSelectTool} from "./gestures/lasso_select_tool"
 import type {BoxZoomTool} from "./gestures/box_zoom_tool"
 import type {HoverTool} from "./inspectors/hover_tool"
+import type {LoupeTool} from "./inspectors/loupe_tool"
 import type {SaveTool} from "./actions/save_tool"
 import type {UndoTool} from "./actions/undo_tool"
 import type {RedoTool} from "./actions/redo_tool"
@@ -65,6 +67,7 @@ export type ToolAliases = {
   xbox_zoom:     BoxZoomTool
   ybox_zoom:     BoxZoomTool
   hover:         HoverTool
+  loupe:         LoupeTool
   save:          SaveTool
   undo:          UndoTool
   redo:          RedoTool
@@ -145,10 +148,15 @@ export abstract class Tool extends Model {
   declare properties: Tool.Props
   declare __view_type__: ToolView
 
+  /** Tools that operate on independent data ranges override this requirement. */
+  coordinate_error(_mapping: PlotMapping): string | null {
+    return null
+  }
+
   static {
     this.prototype._known_aliases = new Map()
 
-    this.define<Tool.Props>(({Bool, Or, Str, Nullable}) => ({
+    this.define<Tool.Props>(({Bool, Nullable, Or, Str}) => ({
       icon: [ Nullable(IconLike), null ],
       label: [ Nullable(Str), null ],
       description: [ Nullable(Str), null ],

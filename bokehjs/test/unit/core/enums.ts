@@ -307,6 +307,7 @@ describe("enums module", () => {
       "lasso_select",
       "light_theme",
       "line_edit",
+      "loupe",
       "maximize",
       "minimize",
       "pan",

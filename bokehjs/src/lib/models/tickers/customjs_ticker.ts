@@ -35,7 +35,7 @@ export class CustomJSTicker extends Ticker {
   declare properties: CustomJSTicker.Props
 
   static {
-    this.define<CustomJSTicker.Props>(({Unknown, Str, Dict}) => ({
+    this.define<CustomJSTicker.Props>(({Dict, Str, Unknown}) => ({
       args: [ Dict(Unknown), {} ],
       major_code: [ Str, "" ],
       minor_code: [ Str, "" ],

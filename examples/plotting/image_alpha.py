@@ -3,13 +3,13 @@
 .. bokeh-example-metadata::
     :title: Image alpha
     :keywords: image, alpha, line
-    :apis: bokeh.plotting.figure, bokeh.plotting.figure.image, bokeh.layouts.Column
+    :apis: bokeh.plotting.figure, bokeh.plotting.figure.image, bokeh.models.Column
     :refs: :ref:`ug_topics_images`
 '''
 
 import numpy as np
 
-from bokeh.layouts import Column
+from bokeh.models import Column
 from bokeh.plotting import figure, show
 
 # 1. Adding alpha for the image method

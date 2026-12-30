@@ -41,8 +41,17 @@ from ..util.token import (
     get_session_id,
     get_token_payload,
 )
+from ._defaults import (
+    DEFAULT_CHECK_UNUSED_MS,
+    DEFAULT_MAX_DECOMPRESSED_BYTES,
+    DEFAULT_SESSION_TOKEN_EXPIRATION,
+    DEFAULT_STATS_LOG_FREQ_MS,
+    DEFAULT_UNUSED_LIFETIME_MS,
+)
+from ._static import append_version
 from .connection import ServerConnection
 from .contexts import ApplicationContext
+from .limits import DecompressionLimiter
 
 if TYPE_CHECKING:
     from ..application.handlers.function import ModifyDoc
@@ -53,12 +62,6 @@ if TYPE_CHECKING:
     from .transport import WebSocketTransport
 
 log = logging.getLogger(__name__)
-
-DEFAULT_CHECK_UNUSED_MS = 17_000
-DEFAULT_STATS_LOG_FREQ_MS = 15_000
-DEFAULT_UNUSED_LIFETIME_MS = 15_000
-DEFAULT_SESSION_TOKEN_EXPIRATION = 300
-DEFAULT_WEBSOCKET_MAX_MESSAGE_SIZE_BYTES = 20*1024*1024
 
 __all__ = (
     "BokehServerCore",
@@ -233,6 +236,7 @@ class BokehServerCore(SessionConfig):
         exclude_headers: list[str] | None = None,
         exclude_cookies: list[str] | None = None,
         session_token_expiration: int = DEFAULT_SESSION_TOKEN_EXPIRATION,
+        max_decompressed_bytes: int = DEFAULT_MAX_DECOMPRESSED_BYTES,
         logout_url: str | None = None,
     ) -> None:
         from ..application.handlers.directory import DirectoryHandler
@@ -289,6 +293,9 @@ class BokehServerCore(SessionConfig):
         self._sign_sessions = sign_sessions
         self._generate_session_ids = generate_session_ids
         self._session_token_expiration = session_token_expiration
+        self._decompression_limiter = DecompressionLimiter(
+            max_decompressed_bytes=max_decompressed_bytes,
+        )
         self._include_headers = include_headers
         self._exclude_headers = exclude_headers
         self._include_cookies = include_cookies
@@ -458,7 +465,9 @@ class BokehServerCore(SessionConfig):
             if absolute_url is None or absolute_url is False:
                 absolute_url = "/"
             resource_path = root_path.rstrip("/") + self._prefix
-            return Resources.build(resources, root_url=urljoin(absolute_url, resource_path))
+            return Resources.build(
+                resources, root_url=urljoin(absolute_url, resource_path), path_versioner=append_version,
+            )
         return resources
 
     async def create_session(self, context: ApplicationContext, request: RequestLike) -> ServerSession:
@@ -472,7 +481,7 @@ class BokehServerCore(SessionConfig):
 
     def new_connection(self, transport: WebSocketTransport, session: ServerSession) -> ServerConnection:
         self._require_running()
-        connection = ServerConnection(transport, session)
+        connection = ServerConnection(transport, session, decompression_limiter=self._decompression_limiter)
         self._clients.add(connection)
         return connection
 

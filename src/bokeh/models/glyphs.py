@@ -28,6 +28,7 @@ log = logging.getLogger(__name__)
 
 from ..core.enums import (
     Direction,
+    GeometryFamily,
     HexTileOrientation,
     ImageOrigin,
     OutlineShapeName,
@@ -36,7 +37,8 @@ from ..core.enums import (
     StepMode,
 )
 from ..core.has_props import abstract
-from ..core.property.container import Dict, Tuple
+from ..core.property.any import Any as AnyVal
+from ..core.property.container import Dict, List, Tuple
 from ..core.property.dataspec import (
     AngleSpec,
     DataSpec,
@@ -52,12 +54,13 @@ from ..core.property.either import Either
 from ..core.property.enum import Enum
 from ..core.property.include import Include
 from ..core.property.instance import Instance, InstanceDefault
-from ..core.property.numeric import NonNegative, Size
+from ..core.property.nullable import Nullable
+from ..core.property.numeric import NonNegative
 from ..core.property.override import Override
 from ..core.property.primitive import (
     Bool,
-    Float,
     Int,
+    Num,
     String,
 )
 from ..core.property.string import Regex
@@ -81,18 +84,24 @@ from ..core.property_mixins import (
     TextProps,
 )
 from .callbacks import CustomJS
+from .coordinates import PlotMapping
 from .glyph import (
-    ConnectedXYGlyph,
+    ConnectedGlyph,
     FillGlyph,
     Glyph,
     HatchGlyph,
     LineGlyph,
     RadialGlyph,
+    RThetaGlyph,
+    SupportsHitDilation,
     SupportsPathMarking,
+    SupportsStrokeHitDilation,
     TextGlyph,
     XYGlyph,
+    require_polar_mapping,
 )
 from .mappers import ColorMapper, LinearColorMapper, StackColorMapper
+from .sources import ColumnarDataSource, IndexedDataSource
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -102,11 +111,17 @@ __all__ = (
     'AnnularWedge',
     'Annulus',
     'Arc',
+    'BaseLine',
+    'BaseMultiLine',
+    'BasePatch',
+    'BaseScatter',
+    'BaseTextGlyph',
     'Bezier',
     'Block',
     'Circle',
-    'ConnectedXYGlyph',
+    'ConnectedGlyph',
     'Ellipse',
+    'Geometry',
     'Glyph',
     'HArea',
     'HAreaStep',
@@ -124,11 +139,20 @@ __all__ = (
     'MathTextGlyph',
     'MultiLine',
     'MultiPolygons',
+    'MultiScatter',
     'Ngon',
     'Patch',
     'Patches',
+    'PolarLine',
+    'PolarMarker',
+    'PolarMultiLine',
+    'PolarPatch',
+    'PolarScatter',
+    'PolarSector',
+    'PolarText',
     'Quad',
     'Quadratic',
+    'RThetaGlyph',
     'Ray',
     'Rect',
     'Scatter',
@@ -150,37 +174,153 @@ __all__ = (
 #-----------------------------------------------------------------------------
 
 @abstract
-class Marker(XYGlyph, LineGlyph, FillGlyph, HatchGlyph):
-    ''' Base class for glyphs that are simple markers with line and
-    fill properties, located at an (x, y) location with a specified
-    size.
+class BaseLine(ConnectedGlyph, LineGlyph, SupportsPathMarking, SupportsStrokeHitDilation):
+    """ Shared Line properties, independent of coordinate names.
 
-    See :class:`~bokeh.models.glyphs.Scatter` for an overview
-    of all the builtin marker types.
+    """
+
+    line_props = Include(ScalarLineProps, help="""
+    The {prop} values for the line.
+    """)
+
+@abstract
+class BasePatch(ConnectedGlyph, LineGlyph, FillGlyph, HatchGlyph):
+    """ Shared Patch properties, independent of coordinate names.
+
+    """
+
+    line_props = Include(ScalarLineProps, help="""
+    The {prop} values for the patch.
+    """)
+
+    fill_props = Include(ScalarFillProps, help="""
+    The {prop} values for the patch.
+    """)
+
+    hatch_props = Include(ScalarHatchProps, help="""
+    The {prop} values for the patch.
+    """)
+
+@abstract
+class BaseMultiLine(Glyph, LineGlyph, SupportsPathMarking, SupportsStrokeHitDilation):
+    """ Shared MultiLine properties, independent of coordinate names.
+
+    """
+
+    line_props = Include(LineProps, help="""
+    The {prop} values for the lines.
+    """)
+
+@abstract
+class BaseTextGlyph(Glyph, TextGlyph):
+    """ Shared Text properties, independent of coordinate names.
+
+    """
+
+    text = StringSpec(default=field("text"), help="""
+    The text values to render.
+    """)
+
+    angle = AngleSpec(default=0, help="""
+    The angles to rotate the text, as measured from the horizontal.
+    """)
+
+    angle_units = AngleUnits
+
+    x_offset = FloatSpec(default=0, help="""
+    Offset values in pixels to apply to the x-coordinates.
+
+    This is useful, for instance, if it is desired to "float" text a fixed
+    distance in |screen units| from a given data position.
+    """)
+
+    y_offset = FloatSpec(default=0, help="""
+    Offset values in pixels to apply to the y-coordinates.
+
+    This is useful, for instance, if it is desired to "float" text a fixed
+    distance in |screen units| from a given data position.
+    """)
+
+    anchor = DataSpec(TextAnchor, default=value("auto"), help="""
+    Position within the bounding box of this glyph to which its data position
+    is anchored. This can be a named anchor point like
+    ``top_left`` or ``center``, or a percentage from from left to right
+    and top to bottom, or a combination of those, independently in width
+    and height. If set to ``auto``, then anchor point will be determined
+    from text ``align`` and ``baseline``.
 
     .. note::
-        For simplicity, all markers have both line and fill properties
-        declared, however some marker types (`asterisk`, `cross`, `x`)
-        only draw lines. For these markers, the fill values are simply
-        ignored.
+        This property is experimental and may change at any point.
+    """)
+
+    padding = Padding(default=0, help="""
+    Extra space between the text of a glyphs and its bounding box (border).
+
+    .. note::
+        This property is experimental and may change at any point.
+    """)
+
+    border_radius = BorderRadius(default=0, help="""
+    Allows the box to have rounded corners. For the best results, it
+    should be used in combination with ``padding``.
+
+    .. note::
+        This property is experimental and may change at any point.
+    """)
+
+    outline_shape = DataSpec(Enum(OutlineShapeName), default="box", help="""
+    Specify the shape of the outline for the text box.
+
+    The default outline is of a text box is its bounding box (or rectangle).
+    This can be changed to a selection of pre-defined shapes, like circle,
+    ellipse, diamond, parallelogram, etc. Those shapes are circumscribed onto
+    the bounding box, so that the contents of a box fit inside those shapes.
+
+    This property is in effect only when either border line, background fill
+    and/or background hatch properties are set. The user can choose ``"none"``
+    to avoid drawing any shape, even if border or background visuals are set.
+
+    .. note::
+        This property is experimental and may change at any point.
+
+    .. note::
+        Currently hit testing only uses the bounding box of text contents
+        of the glyph, which is equivalent to using box/rectangle shape.
+    """)
+
+    text_props = Include(TextProps, help="""
+    The {prop} values for the text.
+    """)
+
+    background_fill_props = Include(FillProps, prefix="background", help="""
+    The {prop} values for the text bounding box.
+    """)
+
+    background_hatch_props = Include(HatchProps, prefix="background", help="""
+    The {prop} values for the text bounding box.
+    """)
+
+    border_line_props = Include(LineProps, prefix="border", help="""
+    The {prop} values for the text bounding box.
+    """)
+
+    _background_fill_color = Override(default=None)
+
+    _background_hatch_color = Override(default=None)
+
+    _border_line_color = Override(default=None)
+
+@abstract
+class BaseScatter(Glyph, LineGlyph, FillGlyph, HatchGlyph, SupportsHitDilation):
+    ''' Shared screen-sized marker properties, independent of coordinate names.
+
+    See :class:`~bokeh.models.glyphs.Scatter` for an overview of all the
+    built-in marker types.
+
+    .. note::
+        All markers declare line and fill properties, although ``asterisk``,
+        ``cross``, and ``x`` only draw lines. Their fill values are ignored.
     '''
-
-    _args = ('x', 'y', 'size', 'angle')
-
-    x = NumberSpec(default=field("x"), help="""
-    The x-axis coordinates for the center of the markers.
-    """)
-
-    y = NumberSpec(default=field("y"), help="""
-    The y-axis coordinates for the center of the markers.
-    """)
-
-    hit_dilation = Size(default=1.0, help="""
-    The factor by which to dilate the hit radius
-    which is responsible for defining the range in which a
-    marker responds to interactions with the Hover and Tap
-    tools.
-    """)
 
     size = SizeSpec(default=4, help="""
     The size (diameter) values for the markers in screen space units.
@@ -202,6 +342,83 @@ class Marker(XYGlyph, LineGlyph, FillGlyph, HatchGlyph):
 
     hatch_props = Include(HatchProps, help="""
     The {prop} values for the markers.
+    """)
+
+    marker = MarkerSpec(default="circle", help="""
+    Which marker to render. This can be the name of any built in marker,
+    e.g. "circle", or a reference to a data column containing such names.
+    """)
+
+    defs = Dict(Regex("^@.*$"), Instance(CustomJS))(default={}, help="""
+    A collection of custom marker definitions.
+
+    There are two ways to define a custom marker:
+
+    * construct and return an instance of ``Path2D``:
+
+    .. code:: python
+
+        CustomJS(code='''
+            export default (args, obj, {ctx, i, r, visuals}) => {
+                const path = new Path2D()
+                path.arc(0, 0, r, 0, 2*Math.PI, false)
+                return path
+            }
+        ''')
+
+    * paint directly to an instance of ``Context2d``:
+
+    .. code:: python
+
+        CustomJS(code='''
+            export default (args, obj, {ctx, i, r, visuals}) => {
+                ctx.arc(0, 0, r, 0, 2*Math.PI, false)
+                visuals.fill.apply(ctx, i)
+                visuals.hatch.apply(ctx, i)
+                visuals.line.apply(ctx, i)
+            }
+        ''')
+
+    .. note::
+
+        Custom marker's names must start with `"@"` prefix, e.g. `"@my_marker"`.
+
+    .. note::
+
+        Custom markers are only supported with ``"canvas"`` and ``"svg"`` backends.
+
+    """)
+
+@abstract
+class Marker(BaseScatter, XYGlyph):
+    """ Base class for screen-sized markers at Cartesian x and y coordinates.
+
+    """
+
+    _args = ('x', 'y', 'size', 'angle')
+
+    x = NumberSpec(default=field("x"), help="""
+    The x-axis coordinates for the center of the markers.
+    """)
+
+    y = NumberSpec(default=field("y"), help="""
+    The y-axis coordinates for the center of the markers.
+    """)
+
+@abstract
+class PolarMarker(BaseScatter, RThetaGlyph):
+    """ Base class for screen-sized markers at polar radius and theta coordinates.
+
+    """
+
+    _args = ('radius', 'theta', 'size', 'angle')
+
+    radius = NumberSpec(default=field("radius"), help="""
+    The radial coordinates for the centers of the markers.
+    """)
+
+    theta = NumberSpec(default=field("theta"), help="""
+    The angular coordinates for the centers of the markers.
     """)
 
 @abstract
@@ -313,7 +530,7 @@ class Annulus(XYGlyph, LineGlyph, FillGlyph, HatchGlyph):
     The {prop} values for the annuli.
     """)
 
-class Arc(XYGlyph, LineGlyph, SupportsPathMarking):
+class Arc(XYGlyph, LineGlyph, SupportsPathMarking, SupportsStrokeHitDilation):
     ''' Render arcs.
 
     '''
@@ -356,7 +573,7 @@ class Arc(XYGlyph, LineGlyph, SupportsPathMarking):
     The {prop} values for the arcs.
     """)
 
-class Bezier(Glyph, LineGlyph, SupportsPathMarking):
+class Bezier(Glyph, LineGlyph, SupportsPathMarking, SupportsStrokeHitDilation):
     ''' Render Bezier curves.
 
     For more information consult the `Wikipedia article for Bezier curve`_.
@@ -446,7 +663,7 @@ class Block(LRTBGlyph):
     The {prop} values for the blocks.
     """)
 
-class Circle(RadialGlyph, LineGlyph, FillGlyph, HatchGlyph):
+class Circle(RadialGlyph, LineGlyph, FillGlyph, HatchGlyph, SupportsHitDilation):
     ''' Render circle markers. '''
 
     __example__ = "examples/reference/models/Circle.py"
@@ -485,11 +702,6 @@ class Circle(RadialGlyph, LineGlyph, FillGlyph, HatchGlyph):
 
     Setting this dimension to 'max' will calculate the radius on both the x
     and y dimensions and use the maximum of the two, 'min' selects the minimum.
-    """)
-
-    hit_dilation = Size(default=1.0, help="""
-    The factor by which to dilate the hit radius for hover and tap tools.
-    Making this value larger makes the tools "more sensitive".
     """)
 
     line_props = Include(LineProps, help="""
@@ -549,6 +761,87 @@ class Ellipse(XYGlyph, LineGlyph, FillGlyph, HatchGlyph):
 
     hatch_props = Include(HatchProps, help="""
     The {prop} values for the ellipses.
+    """)
+
+class Geometry(Glyph, LineGlyph, FillGlyph, HatchGlyph, SupportsPathMarking):
+    ''' Render geometry features with one styling and selection row per feature.
+
+    Point and MultiPoint values use markers. LineString and MultiLineString
+    values use strokes. Non-finite line positions break a stroke into separate
+    paths. Polygon and MultiPolygon values retain their exterior
+    rings, holes, and separate parts. A GeometryCollection stored in one source
+    row shares that row's styling, hover attributes, and selection identity.
+
+    Path markings, arrowheads, attached labels and axis labels follow only
+    line members. Positions are measured along each feature's combined
+    screen-space line length, excluding gaps between parts. Features with
+    no visible line segments have no attachment anchors.
+
+    Polygon fills and point hits use the even-odd rule across rings, regardless
+    of winding. Overlapping holes fill again. Box and lasso selection test finite
+    vertices across all members and rings. A line crossing the selection without
+    a vertex inside is not selected in greedy mode.
+    '''
+
+    __example__ = "examples/reference/models/Geometry.py"
+    _args = ("geometry",)
+
+    geometry = DataSpec(Nullable(Dict(String, AnyVal)), default=value(None), help="""
+    Geometry values for each selectable feature, using GeoJSON geometry mappings.
+    """)
+
+    geometry_types = List(Enum(GeometryFamily), default=list(GeometryFamily), help="""
+    Geometry families to display and hit test. Valid values are:
+
+    * ``"point"`` includes ``Point`` and ``MultiPoint``, drawn as markers.
+    * ``"line"`` includes ``LineString`` and ``MultiLineString``, drawn as strokes.
+    * ``"polygon"`` includes ``Polygon`` and ``MultiPolygon``, drawn with
+      fill, hatch, and line visuals.
+
+    All three families are enabled by default. An empty list hides every geometry.
+    Members of a ``GeometryCollection`` are filtered by their individual families
+    while retaining the collection's source row. This filter also applies to
+    selection, nonselection, hover and muted views.
+    """)
+
+    size = SizeSpec(default=8, help="""
+    Marker diameter in screen pixels for Point and MultiPoint members.
+    """)
+
+    angle = AngleSpec(default=0.0, help="""
+    Rotation of Point and MultiPoint markers.
+    """)
+
+    angle_units = AngleUnits
+
+    marker = MarkerSpec(default="circle", help="""
+    Marker design for Point and MultiPoint members.
+    """)
+
+    defs = Dict(Regex("^@.*$"), Instance(CustomJS))(default={}, help="""
+    CustomJS definitions for Point and MultiPoint markers. Use the same
+    ``"@"``-prefixed names and drawing methods as :attr:`~bokeh.models.Scatter.defs`.
+    The callback receives the owning ``Geometry`` as ``obj`` and
+    ``{ctx, i, r, visuals, feature_index}`` as its data. Use ``feature_index``
+    to read the original source row, even with a filter. All points of a
+    MultiPoint share that row. Use ``i`` for drawing, as in
+    ``visuals.fill.apply(ctx, i)``.
+
+    Custom markers support Canvas and SVG.
+    When a custom marker is displayed with the WebGL backend, the entire
+    Geometry glyph falls back to Canvas rendering.
+    """)
+
+    line_props = Include(LineProps, help="""
+    The {prop} values for geometry strokes and boundaries.
+    """)
+
+    fill_props = Include(FillProps, help="""
+    The {prop} values for markers and polygon interiors.
+    """)
+
+    hatch_props = Include(HatchProps, help="""
+    The {prop} values for markers and polygon interiors.
     """)
 
 class HArea(Glyph, FillGlyph, HatchGlyph):
@@ -669,7 +962,7 @@ class HexTile(Glyph, LineGlyph, FillGlyph, HatchGlyph):
 
     _args = ('q', 'r')
 
-    size = Float(1.0, help="""
+    size = Num(1.0, help="""
     The radius (in |data units|) of the hex tiling.
 
     The radius is always measured along the cartesian y-axis for "pointy_top"
@@ -680,7 +973,7 @@ class HexTile(Glyph, LineGlyph, FillGlyph, HatchGlyph):
     the plot to True.
     """)
 
-    aspect_scale = Float(default=1.0, help="""
+    aspect_scale = Num(default=1.0, help="""
     Match a plot's aspect ratio scaling.
 
     Use this parameter to match the aspect ratio scaling of a plot when using
@@ -934,7 +1227,7 @@ class ImageURL(XYGlyph):
     specified URL. Default is zero ms.
     """)
 
-class Line(ConnectedXYGlyph, LineGlyph, SupportsPathMarking):
+class Line(BaseLine, XYGlyph):
     ''' Render a single line.
 
     The ``Line`` glyph is different from most other glyphs in that the vector
@@ -960,11 +1253,7 @@ class Line(ConnectedXYGlyph, LineGlyph, SupportsPathMarking):
     The y-coordinates for the points of the line.
     """)
 
-    line_props = Include(ScalarLineProps, help="""
-    The {prop} values for the line.
-    """)
-
-class MultiLine(Glyph, LineGlyph, SupportsPathMarking):
+class MultiLine(BaseMultiLine):
     ''' Render several lines.
 
     The data for the ``MultiLine`` glyph is different in that the vector of
@@ -982,10 +1271,6 @@ class MultiLine(Glyph, LineGlyph, SupportsPathMarking):
 
     ys = NumberSpec(default=field("ys"), help="""
     The y-coordinates for all the lines, given as a "list of lists".
-    """)
-
-    line_props = Include(LineProps, help="""
-    The {prop} values for the lines.
     """)
 
 class MultiPolygons(Glyph, LineGlyph, FillGlyph, HatchGlyph):
@@ -1032,6 +1317,66 @@ class MultiPolygons(Glyph, LineGlyph, FillGlyph, HatchGlyph):
 
     hatch_props = Include(HatchProps, help="""
     The {prop} values for the multipolygons.
+    """)
+
+class MultiScatter(Glyph, LineGlyph, FillGlyph, HatchGlyph, SupportsHitDilation):
+    ''' Render nested column coordinates as feature-indexed marker groups.
+
+    Each nested pair in ``xs`` and ``ys`` is one selectable and styleable
+    feature in a ColumnarDataSource. Use Scatter when every marker should be
+    an independent item.
+
+    Box and lasso selections enclose all members by default. Use a greedy
+    selection tool to select a group when any member is enclosed. Tapping a
+    member always selects the whole group.
+
+    Only built-in marker shapes are supported. Custom marker definitions
+    are available on Scatter and Geometry. Drawing and editing tools are
+    not supported.
+
+    '''
+
+    @classmethod
+    def check_source(cls, source: IndexedDataSource) -> None:
+        if not isinstance(source, ColumnarDataSource):
+            raise ValueError("MultiScatter requires a ColumnarDataSource")
+
+    _args = ('xs', 'ys', 'size', 'angle', 'marker')
+
+    __example__ = "examples/reference/models/MultiScatter.py"
+
+    xs = NumberSpec(default=field("xs"), help="""
+    The x-coordinates for each feature, given as a list of lists.
+    """)
+
+    ys = NumberSpec(default=field("ys"), help="""
+    The y-coordinates for each feature, given as a list of lists.
+    """)
+
+    size = SizeSpec(default=4, help="""
+    The size (diameter) values for the markers in screen space units.
+    """)
+
+    angle = AngleSpec(default=0.0, help="""
+    The angles to rotate the markers.
+    """)
+
+    angle_units = AngleUnits
+
+    marker = MarkerSpec(default="circle", help="""
+    Which marker shape to draw for each feature.
+    """)
+
+    line_props = Include(LineProps, help="""
+    The {prop} values for the markers.
+    """)
+
+    fill_props = Include(FillProps, help="""
+    The {prop} values for the markers.
+    """)
+
+    hatch_props = Include(HatchProps, help="""
+    The {prop} values for the markers.
     """)
 
 class Ngon(RadialGlyph):
@@ -1093,7 +1438,7 @@ class Ngon(RadialGlyph):
     The {prop} values for the n-gons.
     """)
 
-class Patch(ConnectedXYGlyph, LineGlyph, FillGlyph, HatchGlyph):
+class Patch(BasePatch, XYGlyph):
     ''' Render a single patch.
 
     The ``Patch`` glyph is different from most other glyphs in that the vector
@@ -1121,18 +1466,6 @@ class Patch(ConnectedXYGlyph, LineGlyph, FillGlyph, HatchGlyph):
         A patch may comprise multiple polygons. In this case the
         y-coordinates for each polygon should be separated by NaN
         values in the sequence.
-    """)
-
-    line_props = Include(ScalarLineProps, help="""
-    The {prop} values for the patch.
-    """)
-
-    fill_props = Include(ScalarFillProps, help="""
-    The {prop} values for the patch.
-    """)
-
-    hatch_props = Include(ScalarHatchProps, help="""
-    The {prop} values for the patch.
     """)
 
 class Patches(Glyph, LineGlyph, FillGlyph, HatchGlyph):
@@ -1179,6 +1512,74 @@ class Patches(Glyph, LineGlyph, FillGlyph, HatchGlyph):
     hatch_props = Include(HatchProps, help="""
     The {prop} values for the patches.
     """)
+
+class PolarScatter(PolarMarker):
+    """ Render screen-sized markers at polar radius and theta coordinates.
+
+    Theta uses the plot's angular units and may reference categorical factors.
+    The ``angle`` property rotates the marker itself.
+    """
+
+    __example__ = "examples/reference/models/PolarPlot.py"
+
+    _args = ('radius', 'theta', 'size', 'angle', 'marker')
+
+class PolarLine(BaseLine, RThetaGlyph):
+    """ Join polar vertices with straight screen-space chords. """
+
+    _args = ('radius', 'theta')
+
+    radius = NumberSpec(default=field("radius"), help="Radial coordinates in data units.")
+    theta = NumberSpec(default=field("theta"), help="Angular coordinates in the mapping's units.")
+
+class PolarPatch(BasePatch, RThetaGlyph):
+    """ Fill polar subpaths joined by straight screen-space chords. """
+
+    _args = ('radius', 'theta')
+
+    radius = NumberSpec(default=field("radius"), help="Radial coordinates in data units.")
+    theta = NumberSpec(default=field("theta"), help="Angular coordinates in the mapping's units.")
+
+class PolarMultiLine(BaseMultiLine):
+    """ Draw independent trajectories from matching radius and theta rows. """
+
+    _args = ('radius', 'theta')
+
+    radius = NumberSpec(default=field("radius"), help="Radial coordinates in data units.")
+    theta = NumberSpec(default=field("theta"), help="Angular coordinates in the mapping's units.")
+
+    def coordinate_error(self, mapping: PlotMapping) -> str | None:
+        return require_polar_mapping(self, mapping)
+
+class PolarText(BaseTextGlyph, RThetaGlyph):
+    """ Draw screen-sized text at polar positions. Use angle for text rotation. """
+
+    _args = ('radius', 'theta', 'text', 'angle', 'x_offset', 'y_offset')
+
+    radius = NumberSpec(default=field("radius"), help="Radial coordinates in data units.")
+    theta = NumberSpec(default=field("theta"), help="Angular coordinates in the mapping's units.")
+
+class PolarSector(Glyph, LineGlyph, FillGlyph, HatchGlyph):
+    """An annular sector in a plot with a ``PolarMapping``.
+
+    Bounds use the mapping's radial and angular units. Angular bounds must
+    increase and span at most one turn. Radii must be nonnegative and increase.
+    Cells are clipped to the visible radial and angular ranges.
+    """
+
+    _args = ('inner_radius', 'outer_radius', 'start_angle', 'end_angle')
+
+    inner_radius = NumberSpec(default=0, help="Inner radial bound in data units.")
+    outer_radius = NumberSpec(default=field("outer_radius"), help="Outer radial bound in data units.")
+    start_angle = NumberSpec(default=field("start_angle"), help="Starting unwrapped angular bound in the mapping's units.")
+    end_angle = NumberSpec(default=field("end_angle"), help="Ending unwrapped angular bound in the mapping's units.")
+
+    line_props = Include(LineProps, help="The {prop} values for the cell outlines.")
+    fill_props = Include(FillProps, help="The {prop} values for the cell interiors.")
+    hatch_props = Include(HatchProps, help="The {prop} values for the cell hatching.")
+
+    def coordinate_error(self, mapping: PlotMapping) -> str | None:
+        return require_polar_mapping(self, mapping)
 
 class Quad(LRTBGlyph):
     ''' Render axis-aligned quads.
@@ -1417,52 +1818,7 @@ class Scatter(Marker):
 
     _args = ('x', 'y', 'size', 'angle', 'marker')
 
-    marker = MarkerSpec(default="circle", help="""
-    Which marker to render. This can be the name of any built in marker,
-    e.g. "circle", or a reference to a data column containing such names.
-    """)
-
-    defs = Dict(Regex("^@.*$"), Instance(CustomJS))(default={}, help="""
-    A collection of custom marker definitions.
-
-    There are two ways to define a custom marker:
-
-    * construct and return an instance of ``Path2D``:
-
-    .. code:: python
-
-        CustomJS(code='''
-            export default (args, obj, {ctx, i, r, visuals}) => {
-                const path = new Path2D()
-                path.arc(0, 0, r, 0, 2*Math.PI, false)
-                return path
-            }
-        ''')
-
-    * paint directly to an instance of ``Context2d``:
-
-    .. code:: python
-
-        CustomJS(code='''
-            export default (args, obj, {ctx, i, r, visuals}) => {
-                ctx.arc(0, 0, r, 0, 2*Math.PI, false)
-                visuals.fill.apply(ctx, i)
-                visuals.hatch.apply(ctx, i)
-                visuals.line.apply(ctx, i)
-            }
-        ''')
-
-    .. note::
-
-        Custom marker's names must start with `"@"` prefix, e.g. `"@my_marker"`.
-
-    .. note::
-
-        Custom markers are only supported with ``"canvas"`` and ``"svg"`` backends.
-
-    """)
-
-class Segment(Glyph, LineGlyph, SupportsPathMarking):
+class Segment(Glyph, LineGlyph, SupportsPathMarking, SupportsStrokeHitDilation):
     ''' Render segments.
 
     '''
@@ -1491,7 +1847,7 @@ class Segment(Glyph, LineGlyph, SupportsPathMarking):
     The {prop} values for the segments.
     """)
 
-class Step(XYGlyph, LineGlyph):
+class Step(XYGlyph, LineGlyph, SupportsStrokeHitDilation):
     ''' Render step lines.
 
     Step levels can be draw before, after, or centered on each point, according
@@ -1527,15 +1883,15 @@ class Step(XYGlyph, LineGlyph):
     * ``center``: Draw step levels centered on each x-coordinate
     """)
 
-    pad_before = NonNegative(Float, default=0, help="""
+    pad_before = NonNegative(Num, default=0, help="""
     Extends the step plot by this amount before the first x-coordinate.
     """)
 
-    pad_after = NonNegative(Float, default=0, help="""
+    pad_after = NonNegative(Num, default=0, help="""
     Extends the step plot by this amount after the last x-coordinate.
     """)
 
-class Text(XYGlyph, TextGlyph):
+class Text(BaseTextGlyph, XYGlyph):
     ''' Render text.
 
     '''
@@ -1551,99 +1907,6 @@ class Text(XYGlyph, TextGlyph):
     y = NumberSpec(default=field("y"), help="""
     The y-coordinates to locate the text anchors.
     """)
-
-    text = StringSpec(default=field("text"), help="""
-    The text values to render.
-    """)
-
-    angle = AngleSpec(default=0, help="""
-    The angles to rotate the text, as measured from the horizontal.
-    """)
-
-    angle_units = AngleUnits
-
-    x_offset = FloatSpec(default=0, help="""
-    Offset values in pixels to apply to the x-coordinates.
-
-    This is useful, for instance, if it is desired to "float" text a fixed
-    distance in |screen units| from a given data position.
-    """)
-
-    y_offset = FloatSpec(default=0, help="""
-    Offset values in pixels to apply to the y-coordinates.
-
-    This is useful, for instance, if it is desired to "float" text a fixed
-    distance in |screen units| from a given data position.
-    """)
-
-    anchor = DataSpec(TextAnchor, default=value("auto"), help="""
-    Position within the bounding box of this glyph to which ``x`` and ``y``
-    coordinates are anchored to. This can be a named anchor point like
-    ``top_left`` or ``center``, or a percentage from from left to right
-    and top to bottom, or a combination of those, independently in width
-    and height. If set to ``auto``, then anchor point will be determined
-    from text ``align`` and ``baseline``.
-
-    .. note::
-        This property is experimental and may change at any point.
-    """)
-
-    padding = Padding(default=0, help="""
-    Extra space between the text of a glyphs and its bounding box (border).
-
-    .. note::
-        This property is experimental and may change at any point.
-    """)
-
-    border_radius = BorderRadius(default=0, help="""
-    Allows the box to have rounded corners. For the best results, it
-    should be used in combination with ``padding``.
-
-    .. note::
-        This property is experimental and may change at any point.
-    """)
-
-    outline_shape = DataSpec(Enum(OutlineShapeName), default="box", help="""
-    Specify the shape of the outline for the text box.
-
-    The default outline is of a text box is its bounding box (or rectangle).
-    This can be changed to a selection of pre-defined shapes, like circle,
-    ellipse, diamond, parallelogram, etc. Those shapes are circumscribed onto
-    the bounding box, so that the contents of a box fit inside those shapes.
-
-    This property is in effect only when either border line, background fill
-    and/or background hatch properties are set. The user can choose ``"none"``
-    to avoid drawing any shape, even if border or background visuals are set.
-
-    .. note::
-        This property is experimental and may change at any point.
-
-    .. note::
-        Currently hit testing only uses the bounding box of text contents
-        of the glyph, which is equivalent to using box/rectangle shape.
-    """)
-
-    text_props = Include(TextProps, help="""
-    The {prop} values for the text.
-    """)
-
-    background_fill_props = Include(FillProps, prefix="background", help="""
-    The {prop} values for the text bounding box.
-    """)
-
-    background_hatch_props = Include(HatchProps, prefix="background", help="""
-    The {prop} values for the text bounding box.
-    """)
-
-    border_line_props = Include(LineProps, prefix="border", help="""
-    The {prop} values for the text bounding box.
-    """)
-
-    _background_fill_color = Override(default=None)
-
-    _background_hatch_color = Override(default=None)
-
-    _border_line_color = Override(default=None)
 
 @abstract
 class MathTextGlyph(Text):
@@ -1866,7 +2129,7 @@ class Wedge(XYGlyph, LineGlyph, FillGlyph, HatchGlyph):
     The {prop} values for the wedges.
     """)
 
-class HSpan(Glyph, LineGlyph):
+class HSpan(Glyph, LineGlyph, SupportsStrokeHitDilation):
     """ Horizontal lines of infinite width. """
 
     __example__ = "examples/reference/models/HSpan.py"
@@ -1881,7 +2144,7 @@ class HSpan(Glyph, LineGlyph):
     The {prop} values for the spans.
     """)
 
-class VSpan(Glyph, LineGlyph):
+class VSpan(Glyph, LineGlyph, SupportsStrokeHitDilation):
     """ Vertical lines of infinite height. """
 
     __example__ = "examples/reference/models/VSpan.py"

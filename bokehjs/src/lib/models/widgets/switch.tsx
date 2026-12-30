@@ -1,8 +1,8 @@
 import {ToggleInput, ToggleInputView} from "./toggle_input"
 import {IconLike} from "../common/kinds"
-import type {Keys} from "core/dom"
-import {UIComponent, Icon, cls} from "core/vdom"
-import type {VNode, TargetedEvent} from "core/vdom"
+import {UIComponent} from "core/vdom"
+import type {VNode} from "core/vdom"
+import {SwitchControl} from "ui/switch"
 import type {StyleSheetLike} from "core/stylesheets"
 import type * as p from "core/properties"
 import * as icons_css from "styles/icons.css"
@@ -23,34 +23,14 @@ export class SwitchView extends ToggleInputView {
     const disabled = this.is_disabled.value
     const {label} = this.signals
 
-    const active_cls = active != null && active ? switch_css.active : null
-    const disabled_cls = disabled ? switch_css.disabled : null
-    const indeterminate_cls = active == null ? switch_css.indeterminate : null
-    const icon = active != null && active ? on_icon : active == null ? indeterminate_icon : off_icon
-    const aria_checked = active != null && active ? "true" : active == null ? "mixed" : "false"
+    const icon = active == null ? indeterminate_icon : active ? on_icon : off_icon
 
     return (
-      <UIComponent parent={this.resolved_props} class={cls(active_cls, disabled_cls, indeterminate_cls)} role="switch" aria-checked={aria_checked}>
+      <UIComponent parent={this.resolved_props} {...SwitchControl.host_attrs(active, disabled)}>
         <div class={toggle_css.label}>{label}</div>
-        {icon != null ? <Icon classes={switch_css.icon} icon={icon}></Icon> : null}
-        <div class={switch_css.body} onClick={() => this._toggle_active()} onKeyDown={this.on_key_down.bind(this)}>
-          <div class={switch_css.bar}></div>
-          <div class={switch_css.knob} tabIndex={0}></div>
-        </div>
+        <SwitchControl icon={icon} on_toggle={() => this._toggle_active()}></SwitchControl>
       </UIComponent>
     )
-  }
-
-  on_key_down(event: TargetedEvent<HTMLElement, KeyboardEvent>): void {
-    switch (event.key as Keys) {
-      case "Enter":
-      case " ": {
-        event.preventDefault()
-        this._toggle_active()
-        break
-      }
-      default:
-    }
   }
 }
 

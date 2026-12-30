@@ -19,9 +19,9 @@ export class StepInterpolator extends Interpolator {
   declare properties: StepInterpolator.Props
 
   static {
-    this.define<StepInterpolator.Props>(() => ({
+    this.define<StepInterpolator.Props>({
       mode: [ StepMode, "after" ],
-    }))
+    })
   }
 
   compute(x: number): number {

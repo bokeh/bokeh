@@ -24,8 +24,8 @@ export abstract class OrientedControl extends Widget {
   declare __view_type__: OrientedControlView
 
   static {
-    this.define<OrientedControl.Props>(() => ({
+    this.define<OrientedControl.Props>({
       orientation: [ Orientation, "horizontal" ],
-    }))
+    })
   }
 }

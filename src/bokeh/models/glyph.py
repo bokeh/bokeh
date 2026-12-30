@@ -27,26 +27,38 @@ log = logging.getLogger(__name__)
 # Imports
 #-----------------------------------------------------------------------------
 
+from typing import TYPE_CHECKING
+
 from ..core.has_props import HasProps, abstract
 from ..core.property.container import List
 from ..core.property.instance import Instance
+from ..core.property.numeric import Size
+from ..core.property.override import Override
 from ..model import Model
+from .coordinates import PlotMapping, PolarMapping
 from .graphics import PathPlacement
+
+if TYPE_CHECKING:
+    from .sources import IndexedDataSource
 
 #-----------------------------------------------------------------------------
 # Globals and constants
 #-----------------------------------------------------------------------------
 
 __all__ = (
-    'ConnectedXYGlyph',
+    'ConnectedGlyph',
     'FillGlyph',
     'Glyph',
     'HatchGlyph',
     'LineGlyph',
     'RadialGlyph',
+    'SupportsHitDilation',
+    'SupportsStrokeHitDilation',
+    'RThetaGlyph',
     'SupportsPathMarking',
     'TextGlyph',
     'XYGlyph',
+    'require_polar_mapping',
 )
 
 #-----------------------------------------------------------------------------
@@ -59,11 +71,27 @@ class Glyph(Model):
 
     '''
 
+    def coordinate_error(self, mapping: PlotMapping) -> str | None:
+        return None if mapping.is_separable else f"{type(self).__name__} is not supported by {type(mapping).__name__}"
+
+    @classmethod
+    def check_source(cls, source: IndexedDataSource) -> None:
+        ''' Raise an error if the source is incompatible with this glyph. '''
+
 @abstract
 class XYGlyph(Glyph):
     ''' Base class of glyphs with `x` and `y` coordinate attributes.
 
     '''
+
+@abstract
+class RThetaGlyph(Glyph):
+    ''' Base class of glyphs with `radius` and `theta` coordinate attributes.
+
+    '''
+
+    def coordinate_error(self, mapping: PlotMapping) -> str | None:
+        return require_polar_mapping(self, mapping)
 
 @abstract
 class RadialGlyph(XYGlyph):
@@ -73,9 +101,8 @@ class RadialGlyph(XYGlyph):
     '''
 
 @abstract
-class ConnectedXYGlyph(XYGlyph):
-    ''' Base class of glyphs with `x` and `y` coordinate attributes and
-    a connected topology.
+class ConnectedGlyph(Glyph):
+    ''' Base class of glyphs whose vertices form a single connected shape.
 
     '''
 
@@ -115,9 +142,28 @@ class SupportsPathMarking(HasProps):
     Path markings participate in hit testing and select their host glyph item.
     """)
 
+@abstract
+class SupportsHitDilation(HasProps):
+    '''Point hit tolerance for supported glyphs.'''
+
+    hit_dilation = Size(default=0, help="""
+    Extra screen-pixel radius around a point for hit testing this glyph.
+    This does not change rendering or region selection.
+    """)
+
+@abstract
+class SupportsStrokeHitDilation(SupportsHitDilation):
+    '''Default point-hit expansion for stroked glyphs.'''
+
+    hit_dilation = Override(default=3)
+
 #-----------------------------------------------------------------------------
 # Dev API
 #-----------------------------------------------------------------------------
+
+def require_polar_mapping(glyph: Glyph, mapping: PlotMapping) -> str | None:
+    """ Return a compatibility error for models requiring a polar mapping. """
+    return None if isinstance(mapping, PolarMapping) else f"{type(glyph).__name__} requires PolarMapping"
 
 #-----------------------------------------------------------------------------
 # Private API

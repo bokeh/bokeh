@@ -39,6 +39,7 @@ ALL = (
     'Float',
     'Int',
     'Null',
+    'Num',
     'String',
 )
 
@@ -176,10 +177,6 @@ class Test_Float:
     def test_valid(self) -> None:
         prop = bcpp.Float()
 
-        assert prop.is_valid(nan)
-        assert prop.is_valid(inf)
-        assert prop.is_valid(-inf)
-
         assert prop.is_valid(0)
         assert prop.is_valid(1)
         assert prop.is_valid(0.0)
@@ -207,6 +204,7 @@ class Test_Float:
         assert prop.is_valid(np.float32(1))
         assert prop.is_valid(np.float64(0))
         assert prop.is_valid(np.float64(1))
+        assert prop.is_valid(10**400)
 
     def test_invalid(self) -> None:
         prop = bcpp.Float()
@@ -229,6 +227,9 @@ class Test_Float:
         if hasattr(np, "complex256"):
             assert not prop.is_valid(np.complex256(1.0+1.0j))
 
+        for value in (nan, inf, -inf, np.float32(nan), np.float64(inf)):
+            assert prop.is_valid(value)
+
     def test_has_ref(self) -> None:
         prop = bcpp.Float()
         assert not prop.has_ref
@@ -236,6 +237,34 @@ class Test_Float:
     def test_str(self) -> None:
         prop = bcpp.Float()
         assert str(prop) == "Float"
+
+class Test_Num:
+    def test_valid(self) -> None:
+        prop = bcpp.Num()
+        for value in (0, 1, 0.0, 1.0, np.float32(1), np.float64(1), np.timedelta64(250, "ms"), 10**400):
+            assert prop.is_valid(value)
+
+    def test_invalid(self) -> None:
+        prop = bcpp.Num()
+        for value in (nan, inf, -inf, np.float32(nan), np.float64(inf), np.timedelta64("NaT", "ms"), None, True, "1"):
+            assert not prop.is_valid(value)
+
+    def test_clone(self) -> None:
+        prop = bcpp.Num()
+        clone = prop(default=1.0, help="cloned")
+
+        assert clone.default == 1.0
+        assert clone.help == "cloned"
+        assert isinstance(clone, bcpp.Num)
+        assert not clone.is_valid(inf)
+
+    def test_has_ref(self) -> None:
+        prop = bcpp.Num()
+        assert not prop.has_ref
+
+    def test_str(self) -> None:
+        prop = bcpp.Num()
+        assert str(prop) == "Num"
 
 class Test_Int:
 

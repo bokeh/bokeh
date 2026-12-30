@@ -24,7 +24,7 @@ export namespace Anscombe {
     Toggle,
   } = Bokeh.Widgets
 
-  const light_dark = LightDark.create({active: true})
+  const light_dark = LightDark.create()
   const w0 = Button.create({label: "Button"})
   const w1 = Toggle.create({label: "Toggle"})
   const w2 = Dropdown.create({label: "Dropdown"})
@@ -48,6 +48,7 @@ export namespace Anscombe {
   const layout = Row.create({children: w_columns})
 
   const doc = new Bokeh.Document()
+  doc.config.color_scheme = "light"
   doc.add_root(layout)
 
   const div = document.getElementById("dashboard")!

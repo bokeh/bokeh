@@ -25,10 +25,8 @@ import os
 import sys
 from typing import TYPE_CHECKING, Generator, Never
 
-from bokeh.application import Application
-from bokeh.application.handlers import DirectoryHandler, NotebookHandler, ScriptHandler
-
 if TYPE_CHECKING:
+    from bokeh.application import Application
     from bokeh.application.handlers import Handler
 
 #-----------------------------------------------------------------------------
@@ -108,6 +106,14 @@ def build_single_handler_application(path: str, argv: list[str] | None = None) -
         regarding running directory-style apps by passing the directory instead.
 
     '''
+    # Deferred, so that other subcommands and shell completion start quickly.
+    from bokeh.application import Application
+    from bokeh.application.handlers import (
+        DirectoryHandler,
+        NotebookHandler,
+        ScriptHandler,
+    )
+
     argv = argv or []
     path = os.path.abspath(os.path.expanduser(path))
     handler: Handler

@@ -28,7 +28,7 @@ export class MenuItem extends Model {
   declare properties: MenuItem.Props
 
   static {
-    this.define<MenuItem.Props>(({Bool, Str, Nullable, AnyRef, Ref, Func, Func0, Or}) => ({
+    this.define<MenuItem.Props>(({AnyRef, Bool, Func, Func0, Nullable, Or, Ref, Str}) => ({
       checked: [ Nullable(Or(Bool, Func0(Bool))), null ],
       icon: [ Nullable(Or(IconLike, Func0(Nullable(IconLike)))), null ],
       label: [ Or(Str, Func0(Str)) ],

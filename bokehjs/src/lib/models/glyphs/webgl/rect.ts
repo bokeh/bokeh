@@ -17,8 +17,19 @@ export class RectGL extends SXSYGlyphGL {
   protected override _set_data(): void {
     super._set_data()
 
-    this._widths.set_from_array(this.glyph.swidth)
-    this._heights.set_from_array(this.glyph.sheight)
+    // Canvas skips a rect with zero width or zero height, while the marker
+    // shader only hides markers whose width and height are both zero.
+    const {swidth, sheight} = this.glyph
+    const n = swidth.length
+    const widths = this._widths.get_sized_array(n)
+    const heights = this._heights.get_sized_array(n)
+    for (let i = 0; i < n; i++) {
+      const empty = swidth[i] == 0 || sheight[i] == 0
+      widths[i] = empty ? 0 : swidth[i]
+      heights[i] = empty ? 0 : sheight[i]
+    }
+    this._widths.update()
+    this._heights.update()
 
     this._angles.set_from_prop(this.glyph.angle)
 

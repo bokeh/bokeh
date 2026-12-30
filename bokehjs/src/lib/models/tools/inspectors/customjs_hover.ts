@@ -19,7 +19,7 @@ export class CustomJSHover extends Model {
   declare properties: CustomJSHover.Props
 
   static {
-    this.define<CustomJSHover.Props>(({Unknown, Str, Dict}) => ({
+    this.define<CustomJSHover.Props>(({Dict, Str, Unknown}) => ({
       args: [ Dict(Unknown), {} ],
       code: [ Str, "" ],
     }))

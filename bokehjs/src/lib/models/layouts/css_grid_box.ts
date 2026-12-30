@@ -172,8 +172,8 @@ export abstract class CSSGridBox extends LayoutDOM {
   declare __view_type__: CSSGridBoxView
 
   static {
-    this.define<CSSGridBox.Props>(() => ({
+    this.define<CSSGridBox.Props>({
       spacing: [ GridSpacing, 0 ],
-    }))
+    })
   }
 }

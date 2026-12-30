@@ -8,6 +8,7 @@ import {isPlainObject, isString, isBoolean, isNumber, isArray} from "../core/uti
 
 import type {ResourceAsset, ResourceComponent, ResourcePolicy, ResourceRequirements} from "./resources"
 import {ResourceError, resource_loader} from "./resources"
+import {sorted} from "../core/util/array"
 
 export const embed_schema = "bokeh.embed/v1"
 
@@ -102,7 +103,7 @@ function as_string(value: unknown, context: string): string {
 
 function reject_unknown_fields(value: {[key: string]: unknown}, allowed: readonly string[], context: string): void {
   const expected = new Set(allowed)
-  const unknown = Object.keys(value).filter((field) => !expected.has(field)).sort()
+  const unknown = sorted(Object.keys(value).filter((field) => !expected.has(field)))
   if (unknown.length != 0) {
     throw new EmbedError("schema", `${context} contains unknown fields: ${unknown.join(", ")}`)
   }

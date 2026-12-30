@@ -18,7 +18,7 @@ snugly around all the data available. This auto-ranging is performed by the
 Windowed auto-ranging
 ~~~~~~~~~~~~~~~~~~~~~
 
-Sometimes, you may want auto-ranging on one axis to be be based only on what
+Sometimes, you may want auto-ranging on one axis to be based only on what
 is currently inside the viewport defined by the range of the other axis. For
 example, if you are panning through a long timeseries in the x-direction, and
 want the y-axis to adjust its range to fit only what is on the screen.

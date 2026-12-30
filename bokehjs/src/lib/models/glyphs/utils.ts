@@ -1,11 +1,46 @@
+import {PolarCoordinateTransform} from "../coordinates/polar_mapping"
+import type {CoordinateTransform} from "../coordinates/coordinate_mapping"
+import type {PathSegment} from "./marked_path"
 import type * as v from "core/visuals"
 import type {Context2d} from "core/util/canvas"
 import type {Rect} from "core/types"
+import type {PathVisitor} from "core/util/polygon"
+import type {SpatialIndex} from "core/util/spatial"
 import type {PointGeometry, SpanGeometry} from "core/geometry"
 import * as hittest from "core/hittest"
 import type {GlyphRendererView} from "../renderers/glyph_renderer"
 
-const {abs, max, min} = Math
+export function path_hit_threshold(line_width: number, hit_dilation: number): number {
+  return line_width/2 + hit_dilation
+}
+
+/** Maximum displacement when a screen coordinate is rounded to a pixel. */
+export const screen_rounding_margin = 0.5
+
+const {abs, fround, hypot, max, min} = Math
+
+/** Add one feature's finite path bounds, keeping empty feature rows aligned. */
+export function index_paths(index: SpatialIndex, paths: (visit: PathVisitor) => boolean): void {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
+  paths((x, y, start, end) => {
+    for (let i = start; i < end; i++) {
+      const xi = x[i]
+      const yi = y[i]
+      if (isFinite(xi) && isFinite(yi)) {
+        x0 = min(x0, xi)
+        y0 = min(y0, yi)
+        x1 = max(x1, xi)
+        y1 = max(y1, yi)
+      }
+    }
+    return true
+  })
+  if (x0 <= x1 && y0 <= y1) {
+    index.add_rect(x0, y0, x1, y1)
+  } else {
+    index.add_empty()
+  }
+}
 
 export function generic_line_scalar_legend(visuals: {line: v.LineScalar},
     ctx: Context2d, {x0, x1, y0, y1}: Rect): void {
@@ -72,8 +107,40 @@ export function generic_area_vector_legend(visuals: {line?: v.LineVector, fill: 
 export {generic_line_vector_legend as generic_line_legend}
 export {generic_area_vector_legend as generic_area_legend}
 
+export function clip_path_to_sector(segments: PathSegment[], coordinates: CoordinateTransform): PathSegment[] {
+  if (!(coordinates instanceof PolarCoordinateTransform) || coordinates.full_circle) {
+    return segments
+  }
+  return segments.flatMap((segment) => {
+    const pieces = coordinates.clip_to_sector({x: segment.sx0, y: segment.sy0}, {x: segment.sx1, y: segment.sy1})
+    return pieces.map(([p0, p1]) => ({
+      ...segment,
+      sx0: p0.x, sy0: p0.y, sx1: p1.x, sy1: p1.y,
+      length: hypot(p1.x - p0.x, p1.y - p0.y),
+      move: true,
+    }))
+  })
+}
+
 export function line_interpolation(renderer: GlyphRendererView, geometry: PointGeometry | SpanGeometry, x2: number, y2: number, x3: number, y3: number): [number, number] {
   const {sx, sy} = geometry
+  const {coordinates} = renderer
+  if (!coordinates.is_separable) {
+    const [ax, ay] = coordinates.compute(x2, y2)
+    const [bx, by] = coordinates.compute(x3, y3)
+    if (geometry.type == "span") {
+      // Compare at ScreenArray precision, as in span hit testing.
+      if (geometry.direction == "h" && fround(ax) != fround(bx)) {
+        return coordinates.invert(sx, ay + (sx - ax)/(bx - ax)*(by - ay))
+      }
+      if (geometry.direction == "v" && fround(ay) != fround(by)) {
+        return coordinates.invert(ax + (sy - ay)/(by - ay)*(bx - ax), sy)
+      }
+    }
+    const {x, y} = hittest.closest_point_on_segment({x: sx, y: sy}, {x: ax, y: ay}, {x: bx, y: by})
+    return coordinates.invert(x, y)
+  }
+
   let x0: number, x1: number
   let y0: number, y1: number
 

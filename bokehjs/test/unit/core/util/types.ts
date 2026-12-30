@@ -155,14 +155,30 @@ describe("core/util/types module", () => {
 
   it("should support isObject() function", () => {
     expect(isObject(0)).to.be.false
+    expect(isObject("abc")).to.be.false
+    expect(isObject(true)).to.be.false
+    expect(isObject(Symbol("abc"))).to.be.false
+    expect(isObject(null)).to.be.false
+    expect(isObject(undefined)).to.be.false
     expect(isObject({})).to.be.true
-    expect(isPlainObject(Object.create(null))).to.be.true
+    expect(isObject(Object.create(null))).to.be.true
     expect(isObject(new X())).to.be.true
+    expect(isObject([])).to.be.true
+    expect(isObject(new Map())).to.be.true
+    expect(isObject(() => {})).to.be.true
+    expect(isObject(X)).to.be.true
   })
 
   it("should support isPlainObject() function", () => {
     expect(isPlainObject(0)).to.be.false
+    expect(isPlainObject("abc")).to.be.false
+    expect(isPlainObject(null)).to.be.false
+    expect(isPlainObject(undefined)).to.be.false
+    expect(isPlainObject([])).to.be.false
+    expect(isPlainObject(() => {})).to.be.false
     expect(isPlainObject({})).to.be.true
+    expect(isPlainObject({constructor: undefined})).to.be.true
+    expect(isPlainObject(Object.create(Object.create(null)))).to.be.false
     expect(isPlainObject({constructor: "attribute"})).to.be.true
     expect(isPlainObject(Object.create({}))).to.be.false
     expect(isPlainObject(Object.create(null))).to.be.true
@@ -185,8 +201,24 @@ describe("core/util/types module", () => {
 
   it("should support isBasicObject() function", () => {
     expect(isBasicObject(0)).to.be.false
+    expect(isBasicObject("abc")).to.be.false
+    expect(isBasicObject(null)).to.be.false
+    expect(isBasicObject(undefined)).to.be.false
+    expect(isBasicObject([])).to.be.false
+    expect(isBasicObject(() => {})).to.be.false
     expect(isBasicObject({})).to.be.false
+    expect(isBasicObject(Object.create({}))).to.be.false
     expect(isBasicObject(Object.create(null))).to.be.true
     expect(isBasicObject(new X())).to.be.false
+    expect(isBasicObject(new Map())).to.be.false
+
+    // only objects without a prototype are basic, regardless of `constructor`
+    expect(isBasicObject({constructor: undefined})).to.be.false
+    expect(isBasicObject({constructor: null})).to.be.false
+    expect(isBasicObject(Object.create(Object.create(null)))).to.be.false
+
+    const with_constructor = Object.create(null)
+    with_constructor.constructor = Object
+    expect(isBasicObject(with_constructor)).to.be.true
   })
 })

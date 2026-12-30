@@ -77,7 +77,7 @@ export class MultiSelect extends InputWidget {
   static {
     this.prototype.default_view = MultiSelectView
 
-    this.define<MultiSelect.Props>(({Int, Str, List, Tuple, Or}) => ({
+    this.define<MultiSelect.Props>(({Int, List, Or, Str, Tuple}) => ({
       value:   [ List(Str), [] ],
       options: [ List(Or(Str, Tuple(Str, Str))), [] ],
       size:    [ Int, 4 ], // 4 is the HTML default

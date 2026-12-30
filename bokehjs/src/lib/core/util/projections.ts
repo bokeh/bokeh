@@ -51,8 +51,8 @@ export function in_bounds(value: number, dimension: LatLon): boolean {
 export namespace inplace {
   export function project_xy(x: Arrayable<number>, y: Arrayable<number>, merc_x?: Arrayable<number>, merc_y?: Arrayable<number>): void {
     const n = min(x.length, y.length)
-    merc_x = merc_x ?? x
-    merc_y = merc_y ?? y
+    merc_x ??= x
+    merc_y ??= y
     for (let i = 0; i < n; i++) {
       const xi = x[i]
       const yi = y[i]
@@ -64,8 +64,8 @@ export namespace inplace {
 
   export function project_xsys(xs: Arrayable<number>[], ys: Arrayable<number>[], merc_xs?: Arrayable<number>[], merc_ys?: Arrayable<number>[]): void {
     const n = min(xs.length, ys.length)
-    merc_xs = merc_xs ?? xs
-    merc_ys = merc_ys ?? ys
+    merc_xs ??= xs
+    merc_ys ??= ys
     for (let i = 0; i < n; i++) {
       project_xy(xs[i], ys[i], merc_xs[i], merc_ys[i])
     }

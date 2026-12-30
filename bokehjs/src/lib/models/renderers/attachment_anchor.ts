@@ -4,30 +4,52 @@ import type {XY} from "core/util/bbox"
 import {HBar, HBarView} from "../glyphs/hbar"
 import {VBar, VBarView} from "../glyphs/vbar"
 import {LRTB, LRTBView} from "../glyphs/lrtb"
-import {XYGlyph, XYGlyphView} from "../glyphs/xy_glyph"
+import {XYGlyph} from "../glyphs/xy_glyph"
+import {PositionedGlyphView} from "../glyphs/positioned_glyph"
+import {RThetaGlyph} from "../glyphs/rtheta_glyph"
 import {Segment, SegmentView} from "../glyphs/segment"
-import {MultiLine, MultiLineView} from "../glyphs/multi_line"
-import {Arc, ArcView} from "../glyphs/arc"
+import {MultiLine} from "../glyphs/multi_line"
+import {BaseMultiLine, BaseMultiLineView} from "../glyphs/base_multi_line"
+import {Geometry, GeometryView} from "../glyphs/geometry"
+import {ArcView, point_on_arc} from "../glyphs/arc"
+import {Wedge, WedgeView} from "../glyphs/wedge"
+import {AnnularWedge, AnnularWedgeView} from "../glyphs/annular_wedge"
 import {Bezier, BezierView} from "../glyphs/bezier"
-import {path_length, point_on_path} from "../glyphs/marked_path"
+import {is_line_glyph, is_line_view} from "../glyphs/line"
+import {path_length, path_segments, point_on_path} from "../glyphs/marked_path"
+import {supports_path_marking} from "../glyphs/glyph"
 import type {Glyph, GlyphView} from "../glyphs/glyph"
+import {is_path_node} from "../graphics/path_placement"
+import type {PathNode} from "../graphics/path_placement"
 
-const {atan2} = Math
+const {atan2, hypot} = Math
 
-const row_attachment_hosts = [LRTB, XYGlyph, Segment, MultiLine, Bezier] as const
+const axis_label_hosts = [LRTB, XYGlyph, Segment, MultiLine, Bezier, Geometry] as const
+export type AxisLabelHost = (typeof axis_label_hosts)[number]["prototype"]
+
+export function supports_axis_labels(glyph: Glyph): boolean {
+  return axis_label_hosts.some((cls) => glyph instanceof cls)
+}
+
+const row_attachment_hosts = [...axis_label_hosts, RThetaGlyph, BaseMultiLine] as const
 export type RowAttachmentHost = (typeof row_attachment_hosts)[number]["prototype"]
 
 export function supports_attachments(glyph: Glyph): glyph is RowAttachmentHost {
-  return row_attachment_hosts.some((host) => glyph instanceof host)
+  return row_attachment_hosts.some((cls) => glyph instanceof cls)
 }
 
-type ResolvedAnchor = Exclude<AttachmentAnchor, "auto" | "middle">
+export function is_line_path_anchor(at: unknown): at is PathNode | number {
+  return isNumber(at) || is_path_node(at)
+}
+
+type ResolvedAnchor = Exclude<AttachmentAnchor, "auto">
 
 export function attachment_anchor(glyph: Glyph, at: AttachmentAnchor): ResolvedAnchor | null {
   if (!supports_attachments(glyph)) {
     return null
   }
-  const path = glyph instanceof Segment || glyph instanceof MultiLine || glyph instanceof Bezier || glyph instanceof Arc
+  const wedge = glyph instanceof Wedge || glyph instanceof AnnularWedge
+  const path = supports_path_marking(glyph) || wedge
   if (isNumber(at)) {
     return Number.isFinite(at) && at >= 0 && at <= 1 && path ? at : null
   }
@@ -36,6 +58,7 @@ export function attachment_anchor(glyph: Glyph, at: AttachmentAnchor): ResolvedA
     case "auto":
       return bar ? "end" : "center"
     case "middle":
+      return wedge ? 0.5 : is_line_glyph(glyph) ? "middle" : "center"
     case "center_center":
     case "center":
       return "center"
@@ -56,8 +79,32 @@ export function attachment_anchor(glyph: Glyph, at: AttachmentAnchor): ResolvedA
   }
 }
 
-export function resolve_anchor(glyph: GlyphView, i: number, at: ResolvedAnchor): (XY & {angle?: number}) | null {
+function wedge_boundary_anchor(glyph: WedgeView | AnnularWedgeView, i: number, fraction: number):
+    (XY & {angle: number}) | null {
+  const x = glyph.sx[i]
+  const y = glyph.sy[i]
+  const radius = glyph instanceof WedgeView ? glyph.sradius[i] : glyph.souter_radius[i]
+  const start = glyph.start_angle.get(i)
+  const end = glyph.end_angle.get(i)
+  return point_on_arc(x, y, radius, start, end, glyph.model.direction == "anticlock", fraction)
+}
+
+export function resolve_anchor(glyph: GlyphView, i: number, at: ResolvedAnchor): (XY & {angle?: number, index?: number}) | null {
   const point = (() => {
+    if (is_line_view(glyph) && is_line_path_anchor(at)) {
+      const segments = path_segments(glyph.sx, glyph.sy)
+      if (segments.length == 0) {
+        return null
+      }
+      const fraction = isNumber(at) ? at : at == "start" ? 0 : at == "end" ? 1 : 0.5
+      const node = point_on_path(segments, fraction*path_length(segments))
+      const first = node.index
+      const last = first + 1
+      const before = hypot(node.sx - glyph.sx[first], node.sy - glyph.sy[first])
+      const after = hypot(node.sx - glyph.sx[last], node.sy - glyph.sy[last])
+      const index = at == "end" || at === 1 || after < before ? last : first
+      return {x: node.sx, y: node.sy, angle: node.angle, index}
+    }
     // Rectangle edges are clamped for painting. Keep labels at the actual value endpoints.
     if (glyph instanceof HBarView && (at == "start" || at == "end")) {
       const x = glyph.renderer.xscale.compute(at == "start" ? glyph.left[i] : glyph.right[i])
@@ -71,7 +118,13 @@ export function resolve_anchor(glyph: GlyphView, i: number, at: ResolvedAnchor):
       const fraction = isNumber(at) ? at : at == "start" ? 0 : at == "end" ? 1 : 0.5
       return glyph.point_on_path(i, fraction)
     }
-    if (glyph instanceof SegmentView || glyph instanceof MultiLineView || glyph instanceof BezierView) {
+    if (glyph instanceof WedgeView || glyph instanceof AnnularWedgeView) {
+      if (isNumber(at) || at == "start" || at == "end") {
+        const fraction = isNumber(at) ? at : at == "start" ? 0 : 1
+        return wedge_boundary_anchor(glyph, i, fraction)
+      }
+    }
+    if (glyph instanceof SegmentView || glyph instanceof BaseMultiLineView || glyph instanceof BezierView || glyph instanceof GeometryView) {
       const path = glyph.screen_path(i)
       if (path.length == 0) {
         if (glyph instanceof SegmentView && !isNumber(at)) {
@@ -92,8 +145,9 @@ export function resolve_anchor(glyph: GlyphView, i: number, at: ResolvedAnchor):
       }
       return {x: sx, y: sy, angle}
     }
-    if (glyph instanceof LRTBView || glyph instanceof XYGlyphView) {
-      return isNumber(at) || at == "start" || at == "end" ? null : glyph.get_anchor_point(at, i, [NaN, NaN])
+    if (glyph instanceof LRTBView || glyph instanceof PositionedGlyphView) {
+      return isNumber(at) || at == "start" || at == "end" || at == "middle" ? null :
+        glyph.get_anchor_point(at, i, [NaN, NaN])
     }
     return null
   })()

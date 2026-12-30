@@ -17,6 +17,7 @@ import base64
 import datetime
 import tempfile
 from io import BytesIO
+from math import inf, nan
 from pathlib import Path
 from typing import Literal
 from urllib.parse import quote
@@ -370,6 +371,8 @@ class Test_MinMaxBounds:
         assert not prop.is_valid(('a', 'b'))
         assert not prop.is_valid((13, 12))
         assert not prop.is_valid((13.1, 12.2))
+        assert not prop.is_valid((nan, 12))
+        assert not prop.is_valid((None, inf))
         assert not prop.is_valid((datetime.date(2012, 10, 1), datetime.date(2012, 12, 2)))
 
     def test_MinMaxBounds_with_datetime(self) -> None:

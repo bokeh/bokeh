@@ -22,9 +22,10 @@ log = logging.getLogger(__name__)
 # Imports
 #-----------------------------------------------------------------------------
 
-from math import inf
+from sys import float_info
 
-from ...core.has_props import abstract
+from ...core.enums import LightDarkControl, SearchButton, SearchStrategy
+from ...core.has_props import HasProps, abstract
 from ...core.property.any import AnyRef
 from ...core.property.auto import Auto
 from ...core.property.color import Color, ColorHex
@@ -42,18 +43,22 @@ from ...core.property.numeric import Interval, NonNegative, Positive
 from ...core.property.override import Override
 from ...core.property.primitive import (
     Bool,
-    Float,
     Int,
     Null,
+    Num,
     String,
 )
 from ...core.property.readonly import Readonly
 from ...core.property.required import Required
 from ...core.property_aliases import IconLike
+from ...core.validation import error
+from ...core.validation.errors import LIGHT_DARK_WITHOUT_ICONS_AND_LABELS
 from ...events import ModelEvent
+from ..callbacks import CustomJS
 from ..dom import HTML
 from ..formatters import TickFormatter
 from ..ui import Tooltip
+from .completions import CompletionsProvider
 from .widget import Widget
 
 #-----------------------------------------------------------------------------
@@ -106,6 +111,131 @@ class InputWidget(Widget):
     An optional string suffix to display after the input. This is useful to
     indicate e.g. the units of measurement of the entered value.
     """)
+
+@abstract
+class CompletionsCommon(HasProps):
+    ''' Common properties of models offering completions, e.g.
+    :class:`~bokeh.models.AutocompleteInput` and
+    :class:`~bokeh.models.StringEditor`.
+
+    '''
+
+    completions = Either(List(String), Instance(CompletionsProvider), Instance(CustomJS), default=[], help="""
+    A list of completion strings, which are offered to the user while typing,
+    or a provider of them, e.g. :class:`~bokeh.models.DataSourceCompletions`,
+    or a ``CustomJS`` callback providing them, e.g. computed or fetched from a
+    server.
+
+    The callback is called whenever completions are offered, with the widget
+    as ``obj`` (``cb_obj``) and with ``data`` (``cb_data``) containing:
+
+    * ``term``: the typed text
+    * ``options``: the search options, i.e. ``case_sensitive``,
+      ``ignore_diacritics``, ``search_strategy`` and ``max_completions``
+    * ``signal``: an ``AbortSignal``, which is aborted when the completions are
+      no longer needed, e.g. to cancel a ``fetch()``
+
+    It returns an array of strings, which are then filtered and ordered like a
+    fixed list, i.e. all search options apply. Alternatively, it returns
+    ``{completions, filtered: true}``, if the completions are already filtered
+    and ordered (e.g. by a server, which may apply the search options), which
+    are then offered as they are. A promise of either is also accepted. At most
+    ``max_completions`` completions are offered, even if more are provided.
+
+    Example:
+
+    .. code-block:: python
+
+        completions = CustomJS(code='''
+            export default async function(args, obj, {term, options, signal}) {
+                const params = new URLSearchParams({term, limit: options.max_completions ?? 100})
+                const response = await fetch(`/cities?${params}`, {signal})
+                return {completions: await response.json(), filtered: true}
+            }
+        ''')
+
+    """)
+
+    max_completions = Nullable(Positive(Int), help="""
+    Optional maximum number of completions displayed.
+    """)
+
+    min_characters = NonNegative(Int, default=2, help="""
+    The number of characters a user must type before completions are presented.
+    """)
+
+    case_sensitive = Bool(default=False, help="""
+    Enable or disable case sensitivity.
+    """)
+
+    ignore_diacritics = Bool(default=True, help="""
+    Whether letters without diacritics match letters with diacritics, e.g.
+    ``"Lodz"`` matches ``"Łódź"``. This works one way: typed letters with
+    diacritics match only the same letters, e.g. ``"Łodz"`` doesn't match
+    ``"Lodz"``.
+
+    With ``search_strategy="regex"``, a completion matches if the regular
+    expression matches the completion or the completion without diacritics.
+    """)
+
+    search_strategy = Enum(SearchStrategy, default="includes", help="""
+    Define how to search the list of completion strings. The default option
+    ``"includes"`` means that the user's text can match any substring of a
+    completion string. Using ``"starts_with"`` means that the user's text must
+    match the start of a completion string, and ``"ends_with"`` means that it
+    must match the end of a completion string.
+
+    Using ``"regex"`` means that the user's text is a JavaScript regular
+    expression, which has to match any substring of a completion string (use
+    ``^`` and ``$`` to anchor it). Text that isn't a valid regular expression
+    (e.g. while it is being typed) is matched like with ``"includes"``.
+
+    Using ``"fuzzy"`` means that the characters of the user's text must appear
+    in a completion string in the same order, but not necessarily next to each
+    other, e.g. ``"sf"`` matches ``"San Francisco"``. Completion strings are
+    then ordered from the best match to the worst, preferring matches at the
+    starts of words and of consecutive characters. Other strategies preserve
+    the order of completion strings.
+
+    Matching respects ``case_sensitive`` with all strategies.
+    """)
+
+    dropdown_button = Bool(default=False, help="""
+    Whether to show a button that toggles the list of completions, which shows
+    completions matching the text typed so far, regardless of ``min_characters``.
+    """)
+
+    search_buttons = List(Enum(SearchButton), default=["case_sensitive", "search_strategy"], help="""
+    Buttons to show in the input box, in the given order, which let users
+    switch search options, similarly to search boxes of code editors:
+
+    * ``"case_sensitive"`` switches ``case_sensitive``
+    * ``"ignore_diacritics"`` switches ``ignore_diacritics``
+    * ``"search_strategy"`` cycles through search strategies (``search_strategy``)
+
+    These buttons update the respective properties. By default, the
+    ``"case_sensitive"`` and ``"search_strategy"`` buttons are shown. ``True``
+    shows all buttons and ``False`` none.
+
+    Press Right at the end of the text to move to the buttons, Left and Right to
+    move between them, and Enter or Space to use one. Left moves back from the
+    first button to the text. The list of completions stays open and follows
+    the changes. Tab always moves to another input.
+
+    There are also keyboard shortcuts, for use in the input: ``Alt+C``
+    switches case sensitivity, ``Alt+D`` switches ignoring diacritics, and
+    ``Alt+S`` and ``Shift+Alt+S`` cycle through search strategies forwards and
+    backwards (like clicking and Shift-clicking the button). These shortcuts
+    work if any of the buttons is shown, also for options without a button.
+    Only the left Alt key counts, because the right one (AltGr) is used to type
+    characters on many keyboard layouts.
+
+    On macOS, where Option (Alt) alone is used to type characters, the
+    shortcuts are ``Option+Command+C``, ``Option+Command+A`` (because
+    ``Option+Command+D`` shows and hides the Dock), and ``Option+Command+S``
+    and ``Shift+Option+Command+S``. Buttons show the shortcuts of the platform
+    in their tooltips.
+    """).accepts(Bool, lambda value: list(SearchButton) if value else [])
 
 #-----------------------------------------------------------------------------
 # General API
@@ -241,17 +371,17 @@ class NumericInput(InputWidget):
 
     '''
 
-    value = Either(Null, Float, Int, help="""
+    value = Either(Null, Num, Int, help="""
     Initial or entered value.
 
     Change events are triggered whenever <enter> is pressed.
     """)
 
-    low = Either(Null, Float, Int, help="""
+    low = Either(Null, Num, Int, help="""
     Optional lowest allowable value.
     """)
 
-    high = Either(Null, Float, Int, help="""
+    high = Either(Null, Num, Int, help="""
     Optional highest allowable value.
     """)
 
@@ -280,16 +410,16 @@ class Spinner(NumericInput):
 
     _mode = Override(NumericInput.mode, default="float")
 
-    step = Interval(Float, start=1e-16, end=inf, default=1, help="""
+    step = Interval(Num, start=1e-16, end=float_info.max, default=1, help="""
     The step added or subtracted to the current value.
     """)
 
-    page_step_multiplier = Interval(Float, start=0, end=inf, default=10, help="""
+    page_step_multiplier = Interval(Num, start=0, end=float_info.max, default=10, help="""
     Defines the multiplication factor applied to step when the page up and page
     down keys are pressed.
     """)
 
-    wheel_wait = Either(Int, Float, default=100, help="""
+    wheel_wait = Either(Int, Num, default=100, help="""
     Defines the debounce time in ms before committing a value changed with the
     mouse wheel.
     """)
@@ -328,18 +458,83 @@ class Switch(ToggleInput):
     Icon to represent widget indeterminate state (``active = None``).
     """)
 
-class LightDark(Switch):
-    """ A switch widget to change between themes (light and dark). """
+class LightDark(Widget):
+    """ A widget to switch between light, dark and system color schemes.
 
-    _active = Override(ToggleInput.active, default=None)
+    The color scheme is stored in the document's configuration (see
+    ``Document.config.color_scheme``), which is the source of truth. This
+    widget displays it and updates it when interacted with. To set the
+    initial color scheme or to react to its changes, use the document's
+    configuration, e.g.:
 
-    _on_icon = Override(Switch.on_icon, default="light_theme")
+    .. code-block:: python
 
-    _off_icon = Override(Switch.off_icon, default="dark_theme")
+        doc.config.color_scheme = "dark"
+        doc.config.on_change("color_scheme", callback)
 
-    _indeterminate_icon = Override(Switch.indeterminate_icon, default="system_theme")
+    """
 
-    _tri_state = Override(ToggleInput.tri_state, default=True)
+    control = Enum(LightDarkControl, default="button_group", help="""
+    The control used to display and change the color scheme.
+
+    Supported controls:
+
+    * ``"button_group"`` - a group of three buttons, one per color scheme, with
+      the current one selected
+    * ``"switch"`` - a switch with three positions
+    * ``"toggle"`` - a single button showing the current color scheme, which
+      advances to the next one when clicked
+    * ``"dropdown"`` - a button showing the current color scheme, which opens
+      a list of color schemes to choose from
+    """)
+
+    show_icons = Either(Bool, Auto, default="auto", help="""
+    Whether to show icons of color schemes.
+
+    If ``"auto"``, then icons are shown by all controls.
+    """)
+
+    show_labels = Either(Bool, Auto, default="auto", help="""
+    Whether to show labels of color schemes.
+
+    If ``"auto"``, then labels are shown only by the ``"dropdown"`` control.
+    Labels are used as accessible names and tooltips when they aren't shown.
+    """)
+
+    light_icon = Nullable(IconLike, default="light_theme", help="""
+    The icon representing the light color scheme.
+    """)
+
+    dark_icon = Nullable(IconLike, default="dark_theme", help="""
+    The icon representing the dark color scheme.
+    """)
+
+    system_icon = Nullable(IconLike, default="system_theme", help="""
+    The icon representing the system color scheme.
+    """)
+
+    light_label = String(default="Light", help="""
+    The label of the light color scheme.
+    """)
+
+    dark_label = String(default="Dark", help="""
+    The label of the dark color scheme.
+    """)
+
+    system_label = String(default="System", help="""
+    The label of the system color scheme.
+    """)
+
+    @error(LIGHT_DARK_WITHOUT_ICONS_AND_LABELS)
+    def _check_icons_and_labels(self) -> str | None:
+        if self.control == "switch":
+            return None
+        # Resolve "auto" the same way as LightDarkView does in bokehjs.
+        show_icons = True if self.show_icons == "auto" else self.show_icons
+        show_labels = self.control == "dropdown" if self.show_labels == "auto" else self.show_labels
+        if not show_icons and not show_labels:
+            return f"{self!s} with control={self.control!r}"
+        return None
 
 class TextLikeInput(InputWidget):
     ''' Base class for text-like input widgets.
@@ -403,37 +598,20 @@ class PasswordInput(TextInput):
     '''
 
 
-class AutocompleteInput(TextInput):
+class AutocompleteInput(TextInput, CompletionsCommon):
     ''' Single-line input widget with auto-completion.
 
     '''
 
-    completions = List(String, help="""
-    A list of completion strings. This will be used to guide the
-    user upon typing the beginning of a desired value.
-    """)
-
-    max_completions = Nullable(Positive(Int), help="""
-    Optional maximum number of completions displayed.
-    """)
-
-    min_characters = NonNegative(Int, default=2, help="""
-    The number of characters a user must type before completions are presented.
-    """)
-
-    case_sensitive = Bool(default=True, help="""
-    Enable or disable case sensitivity.
-    """)
-
     restrict = Bool(default=True, help="""
     Set to False in order to allow users to enter text that is not present in the list of completion strings.
-    """)
 
-    search_strategy = Enum("starts_with", "includes", help="""
-    Define how to search the list of completion strings. The default option
-    ``"starts_with"`` means that the user's text must match the start of a
-    completion string. Using ``"includes"`` means that the user's text can
-    match any substring of a completion string.
+    With True, pressing Enter or leaving the input uses the highlighted
+    completion, which is the one equal to the typed text, or the first one if
+    there's none, unless another was chosen. With False, the typed text is kept,
+    unless a completion was chosen with arrow keys or the mouse.
+
+    Clearing the input clears the value, also when restricted to completions.
     """)
 
 Options = List(Either(String, Tuple(AnyRef, String)))

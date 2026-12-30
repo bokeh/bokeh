@@ -61,7 +61,7 @@ class PickerBase(InputWidget):
     """)
 
     inline = Bool(default=False, help="""
-    Whether the calendar sholud be displayed inline.
+    Whether the calendar should be displayed inline.
     """)
 
 @abstract

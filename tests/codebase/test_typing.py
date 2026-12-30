@@ -26,6 +26,8 @@ from tests.support.util.project import TOP_PATH
     "type_parameter_defaults",
     "path_markings",
     "glyph_coordinates",
+    "polar_models",
+    "polar",
     "property_descriptors",
     "property_types",
     "model_axes",

@@ -28,9 +28,11 @@ describe("glyph module", () => {
     for (const output_backend of ["canvas", "webgl"] as const) {
       for (const kind of ["MultiLine", "Patches"] as const) {
         it(`renders and filters shaped coordinate replacements for ${kind} with ${output_backend}`, async () => {
-          const source = ColumnDataSource.create({data: {
-            xs: [[1, 2, 1], [3, 4, 3]], ys: [[1, 1, 2], [3, 3, 4]],
-          }})
+          const source = ColumnDataSource.create({
+            data: {
+              xs: [[1, 2, 1], [3, 4, 3]], ys: [[1, 1, 2], [3, 3, 4]],
+            },
+          })
           const attrs = {xs: {field: "xs"}, ys: {field: "ys"}, line_color: "red", line_width: 4}
           const model = kind == "MultiLine" ? MultiLine.create(attrs) : Patches.create(attrs)
           const renderer = GlyphRenderer.create({glyph: model, data_source: source})

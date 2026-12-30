@@ -8,6 +8,7 @@
 from inspect import Parameter
 from typing import (
     Any,
+    ClassVar,
     Iterable,
     Literal,
     Self,
@@ -56,6 +57,8 @@ class _ModelInit(TypedDict, total=False):
     syncable: bool
 
 class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackManager):
+
+    _args: ClassVar[tuple[str, ...]] = ...
 
     # TODO Final[ID]
     id: ID = ...
@@ -122,7 +125,9 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
     def _to_serializable(self, serializer: Serializer, overrides: dict[str, Any] | None = None) -> ObjectRep | ObjectRefRep: ...
 
     def trigger(self, attr: str, old: Any, new: Any,
-        hint: DocumentPatchedEvent | None = None, setter: Setter | None = None) -> None: ...
+        hint: DocumentPatchedEvent | None = None) -> None: ...
+    def _trigger(self, attr: str, old: Any, new: Any,
+        hint: DocumentPatchedEvent | None = None, *, setter: Setter | None = None) -> None: ...
 
     def _update_callback_policy_values(self, attr: str, new: Any) -> None: ...
 

@@ -35,6 +35,17 @@ describe("GeometryDataSource", () => {
       expect((peer.roots()[0] as GeometryDataSource).get_field("label")).to.be.equal(["A", "edited"])
     })
   }
+  it("validates attribute rows and reserved fields during ingestion", () => {
+    const values = ndarray([1, 2, 3, 4], {shape: [2, 2]})
+    const source = GeometryDataSource.create({geometries: [null, null], data: new Map([["values", values]])})
+    expect(source.get_field("values")).to.be.equal(values)
+    expect(() => GeometryDataSource.create({geometries: [null], data: {values}}))
+      .to.throw(Error, "geometry attributes must have the same length as geometries")
+    expect(() => GeometryDataSource.create({geometries: [null], data: {geometry: [null]}}))
+      .to.throw(Error, "geometry attribute field is reserved")
+    expect(() => GeometryDataSource.create({geometries: [null], data: new Map([["geometry", [null]]])}))
+      .to.throw(Error, "geometry attribute field is reserved")
+  })
 
   it("reports misaligned updates and accepts an aligned document patch", async () => {
     const source = GeometryDataSource.create({geometries: [null], data: {name: ["first"], ["__proto__"]: ["p"]}})
@@ -112,6 +123,14 @@ describe("GeometryDataSource", () => {
     expect(Object.entries(source.get_record(1))).to.be.equal([
       ["geometry", null], ["__proto__", null], ["constructor", null],
     ])
+  })
+
+  it("refreshes derived coordinates after an in-place geometry edit", () => {
+    const source = GeometryDataSource.create({geometries: [{type: "Point", coordinates: [2, 3]}]})
+    expect(source.get_field("x")).to.be.equal([2])
+    source.geometries[0] = {type: "Point", coordinates: [4, 3]}
+    source.change.emit()
+    expect(source.get_field("x")).to.be.equal([4])
   })
 
   it("exposes geometry, derived coordinates, and attributes through indexed fields", () => {

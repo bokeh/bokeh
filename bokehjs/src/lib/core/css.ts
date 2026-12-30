@@ -1151,7 +1151,7 @@ function _css_name(attr: string): string | null {
     return attr
   }
   const name = attr.replaceAll(/_/g, "-").replaceAll(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)
-  if (typeof document == "undefined") {
+  if (typeof document === "undefined") {
     return name
   }
   const style_decl = _style_decl ??= document.createElement("div").style

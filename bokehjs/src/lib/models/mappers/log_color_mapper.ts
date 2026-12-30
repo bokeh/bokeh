@@ -26,11 +26,11 @@ export class LogColorMapper extends ContinuousColorMapper {
   declare properties: LogColorMapper.Props
 
   protected scan(data: Arrayable<number>, n: number): LogScanData {
-    const low = this.low != null ? this.low : min(data)
+    const low = this.low ?? min(data)
     if (low <= 0) {
       logger.warn(`LogColorMapper detects invalid value "${low}" for parameter "low".`)
     }
-    const high = this.high != null ? this.high : max(data)
+    const high = this.high ?? max(data)
     if (high <= 0) {
       logger.warn(`LogColorMapper detects invalid value "${high}" for parameter "high".`)
     }

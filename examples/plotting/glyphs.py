@@ -4,11 +4,14 @@ Such as annular wedge, annulus, arc, bezier, circle, ellipse, Hbar, line etc.
 .. bokeh-example-metadata::
     :title: Compare glyph types
     :keywords: glyphs, scatter, annular, wedge, line
-    :apis: bokeh.plotting.figure.annular_wedge, bokeh.plotting.figure.annulus, bokeh.plotting.figure.arc, bokeh.plotting.figure.bezier, bokeh.plotting.figure.circle, bokeh.plotting.figure.ellipse, bokeh.plotting.figure.scatter
+    :apis: bokeh.plotting.figure.multi_polygons, bokeh.plotting.figure.geometry, bokeh.plotting.figure.annular_wedge,
+        bokeh.plotting.figure.annulus, bokeh.plotting.figure.arc, bokeh.plotting.figure.bezier,
+        bokeh.plotting.figure.circle, bokeh.plotting.figure.ellipse, bokeh.plotting.figure.scatter
 
-''' # noqa
+'''
 import numpy as np
 
+from bokeh.geometry import polygon
 from bokeh.layouts import gridplot
 from bokeh.plotting import curdoc, figure, show
 from bokeh.themes import Theme
@@ -68,6 +71,15 @@ p = figure(title="multi_polygons")
 p.multi_polygons(
     [[[xpts*2+xx, xpts+xx]] for xx in x],
     [[[ypts*3+yy, ypts+yy]] for yy in y],
+    color="#FB9A99")
+children.append(p)
+
+p = figure(title="geometry")
+p.geometry(
+    [polygon([
+        list(zip(xpts*2+xx, ypts*3+yy, strict=True)),
+        list(zip(xpts+xx, ypts+yy, strict=True)),
+    ]) for xx, yy in zip(x, y, strict=True)],
     color="#FB9A99")
 children.append(p)
 

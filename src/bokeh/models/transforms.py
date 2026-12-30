@@ -28,7 +28,7 @@ from ..core.property.either import Either
 from ..core.property.enum import Enum
 from ..core.property.instance import Instance
 from ..core.property.nullable import Nullable
-from ..core.property.primitive import Bool, Float, String
+from ..core.property.primitive import Bool, Float, Num, String
 from ..core.property.required import Required
 from ..model import Model
 from .sources import IndexedDataSource
@@ -132,7 +132,7 @@ class Dodge(Transform):
 
     '''
 
-    value = Float(default=0, help="""
+    value = Num(default=0, help="""
     The amount to dodge the input data.
     """)
 
@@ -147,11 +147,11 @@ class Jitter(Transform):
 
     '''
 
-    mean = Float(default=0, help="""
+    mean = Num(default=0, help="""
     The central value for the random sample
     """)
 
-    width = Float(default=1, help="""
+    width = Num(default=1, help="""
     The width (absolute for uniform distribution and sigma for the normal
     distribution) of the random sample.
     """)
@@ -171,7 +171,7 @@ class Interpolator(Transform):
 
     Interpolators return the value of a function which has been evaluated
     between specified (x, y) pairs of data.  As an example, if two control
-    point pairs were provided to the interpolator, a linear interpolaction
+    point pairs were provided to the interpolator, a linear interpolation
     at a specific value of 'x' would result in the value of 'y' which existed
     on the line connecting the two control points.
 

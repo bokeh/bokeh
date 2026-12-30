@@ -24,7 +24,7 @@ function gcd2(a: number, b: number): number {
 export function gcd(values: number[]): number {
   let ret = 0
 
-  for (let i = 0; i < values.length; i++) {
+  for (let i = 0, n = values.length; i < n; i++) {
     ret = gcd2(ret, values[i])
   }
 

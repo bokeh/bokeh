@@ -1,13 +1,15 @@
 import type {Arrayable} from "core/types"
 import type {RectGeometry, SpanDirection} from "core/geometry"
 import type {Context2d} from "core/util/canvas"
+import type {LineVector} from "core/visuals"
 import * as hittest from "core/hittest"
 import {atan2} from "core/util/math"
+import type {PolarCoordinateTransform} from "../coordinates/polar_mapping"
 import type {PathPlacementView} from "../graphics/path_placement"
 import type {MarkingGeometry} from "../graphics/marking"
 import {isNumber} from "core/util/types"
 
-const {cos, hypot, max, min, PI, sin} = Math
+const {cos, hypot, max, min, PI, sin, sqrt} = Math
 
 export type PathSegment = {
   index: number
@@ -195,7 +197,7 @@ export function transform_marking_geometry(geometry: MarkingGeometry, {sx, sy, a
   const x: number[] = []
   const y: number[] = []
 
-  for (let i = 0; i < geometry.x.length; i++) {
+  for (let i = 0, n = geometry.x.length; i < n; i++) {
     const x_i = geometry.x[i]
     const y_i = geometry.y[i]
     x.push(sx + c*x_i - s*y_i)
@@ -204,13 +206,13 @@ export function transform_marking_geometry(geometry: MarkingGeometry, {sx, sy, a
   return {...geometry, x, y}
 }
 
-export function marking_intersects_rect(marking: MarkingGeometry, geometry: RectGeometry): boolean {
+export function marking_intersects_rect(marking: MarkingGeometry, geometry: RectGeometry, polar: PolarCoordinateTransform | null = null): boolean {
   if (marking.x.length == 0 || marking.y.length == 0) {
     return false
   }
 
-  for (let i = 0; i < marking.x.length; i++) {
-    if (hittest.point_in_rect({x: marking.x[i], y: marking.y[i]}, geometry)) {
+  for (let i = 0, n_i = marking.x.length; i < n_i; i++) {
+    if (hittest.point_in_rect({x: marking.x[i], y: marking.y[i]}, geometry) && (polar == null || polar.contains(marking.x[i], marking.y[i]))) {
       return true
     }
   }
@@ -218,11 +220,10 @@ export function marking_intersects_rect(marking: MarkingGeometry, geometry: Rect
   const n = marking.type == "polygon" ? marking.x.length : marking.x.length - 1
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % marking.x.length
-    if (hittest.segment_intersects_rect(
-      {x: marking.x[i], y: marking.y[i]},
-      {x: marking.x[j], y: marking.y[j]},
-      geometry,
-    )) {
+    const a = {x: marking.x[i], y: marking.y[i]}
+    const b = {x: marking.x[j], y: marking.y[j]}
+    if (polar != null ? polar.clip_to_sector(a, b).some(([p, q]) => hittest.segment_intersects_rect(p, q, geometry))
+                      : hittest.segment_intersects_rect(a, b, geometry)) {
       return true
     }
   }
@@ -232,12 +233,26 @@ export function marking_intersects_rect(marking: MarkingGeometry, geometry: Rect
     const x1 = max(geometry.sx0, geometry.sx1)
     const y0 = min(geometry.sy0, geometry.sy1)
     const y1 = max(geometry.sy0, geometry.sy1)
-    return hittest.point_in_poly(x0, y0, marking.x, marking.y) ||
-      hittest.point_in_poly(x1, y0, marking.x, marking.y) ||
-      hittest.point_in_poly(x1, y1, marking.x, marking.y) ||
-      hittest.point_in_poly(x0, y1, marking.x, marking.y)
+    const inside = (x: number, y: number) => (polar == null || polar.contains(x, y)) && hittest.point_in_poly(x, y, marking.x, marking.y)
+    return inside(x0, y0) || inside(x1, y0) || inside(x1, y1) || inside(x0, y1)
   }
   return false
+}
+
+/** Trim and place markings over the whole path, even when painting a subset of its parts. */
+export function paint_line_path(ctx: Context2d, line: LineVector, i: number, segments: PathSegment[],
+    markings: Iterable<PathPlacementView>, insets: {start: number, end: number}, visible?: (segment: {index: number}) => boolean): void {
+  if (segments.length == 0) {
+    return
+  }
+  if (line.doit) {
+    const shaft = trim_path(segments, insets.start, insets.end)
+    ctx.beginPath()
+    trace_path(ctx, visible == null ? shaft : shaft.filter(visible))
+    line.set_vectorize(ctx, i)
+    ctx.stroke()
+  }
+  paint_path_markings(ctx, markings, i, segments, visible)
 }
 
 export function paint_path_markings(ctx: Context2d, path_markings: Iterable<PathPlacementView>, i: number, segments: PathSegment[],
@@ -261,29 +276,51 @@ export function paint_path_markings(ctx: Context2d, path_markings: Iterable<Path
   }
 }
 
-export function hit_path_marking(point: ScreenPoint, path_marking: PathPlacementView, i: number, segments: PathSegment[]): number | null {
+export function hit_path_marking(point: ScreenPoint, path_marking: PathPlacementView, i: number, segments: PathSegment[], hit_dilation: number = 0): number | null {
   if (segments.length == 0) {
     return null
   }
   const length = path_length(segments)
   for (const placement of path_marking.placements(i)) {
     const positioned = position_path_marking(path_marking, i, segments, length, placement)
-    if (marking_hits_point(positioned, i, point)) {
+    if (marking_hits_point(positioned, i, point, hit_dilation)) {
       return positioned.index
     }
   }
   return null
 }
 
+/** Return the closest visible segment and its hover anchor, including hits on a marking. */
+export function hit_line_path(point: ScreenPoint, i: number, segments: PathSegment[], threshold: number, hit_dilation: number,
+    markings: Iterable<PathPlacementView>, insets: {start: number, end: number}): {index: number, distance: number, anchor: ScreenPoint} | null {
+  let hit = null
+  for (const {index, sx0, sy0, sx1, sy1} of trim_path(segments, insets.start, insets.end)) {
+    const anchor = hittest.closest_point_on_segment(point, {x: sx0, y: sy0}, {x: sx1, y: sy1})
+    const distance = sqrt(hittest.dist_2_pts(point, anchor))
+    if (distance < threshold) {
+      threshold = distance
+      hit = {index, distance, anchor}
+    }
+  }
+  // Markings paint over the shaft, with the last matching marking on top.
+  for (const marking of markings) {
+    const index = hit_path_marking(point, marking, i, segments, hit_dilation)
+    if (index != null) {
+      hit = {index, distance: 0, anchor: point}
+    }
+  }
+  return hit
+}
+
 // Hit testing of a marking already positioned on a path, so that glyphs that
 // position markings themselves (e.g. along exact arcs) hit what they paint.
 
-export function marking_hits_point(positioned: PositionedPathMarking, i: number, point: ScreenPoint): boolean {
+export function marking_hits_point(positioned: PositionedPathMarking, i: number, point: ScreenPoint, hit_dilation: number = 0): boolean {
   const dx = point.x - positioned.sx
   const dy = point.y - positioned.sy
   const c = cos(positioned.angle)
   const s = sin(positioned.angle)
-  return positioned.path_marking.marking.contains(c*dx + s*dy, -s*dx + c*dy, i)
+  return positioned.path_marking.marking.contains(c*dx + s*dy, -s*dx + c*dy, i, hit_dilation)
 }
 
 export function marking_hits_span(positioned: PositionedPathMarking, i: number, direction: SpanDirection, value: number): boolean {
@@ -292,6 +329,13 @@ export function marking_hits_span(positioned: PositionedPathMarking, i: number, 
     return false
   }
   const marking = transform_marking_geometry(geometry, positioned)
+  const polar = positioned.path_marking.parent.renderer.polar_transform
+  if (polar != null) {
+    const {left, right, top, bottom} = polar.frame.bbox
+    const rect: RectGeometry = direction == "h" ? {type: "rect", sx0: value, sx1: value, sy0: top, sy1: bottom}
+                                                 : {type: "rect", sy0: value, sy1: value, sx0: left, sx1: right}
+    return marking_intersects_rect(marking, rect, polar)
+  }
   const values = direction == "h" ? marking.x : marking.y
   return min(...values) <= value && value <= max(...values)
 }
@@ -301,7 +345,7 @@ export function marking_hits_rect(positioned: PositionedPathMarking, i: number, 
   if (geometry == null) {
     return false
   }
-  return marking_intersects_rect(transform_marking_geometry(geometry, positioned), rect)
+  return marking_intersects_rect(transform_marking_geometry(geometry, positioned), rect, positioned.path_marking.parent.renderer.polar_transform)
 }
 
 /** Subdivide in screen space until both controls lie within 0.25px of the chord. */
@@ -404,9 +448,9 @@ export function path_hits_rect(segments: PathSegment[], rect: RectGeometry): boo
   return false
 }
 
-export function markings_hit_point(markings: PositionedPathMarking[], i: number, point: ScreenPoint): boolean {
+export function markings_hit_point(markings: PositionedPathMarking[], i: number, point: ScreenPoint, hit_dilation: number = 0): boolean {
   for (const positioned of markings) {
-    if (marking_hits_point(positioned, i, point)) {
+    if (marking_hits_point(positioned, i, point, hit_dilation)) {
       return true
     }
   }

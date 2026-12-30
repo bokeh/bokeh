@@ -14,6 +14,11 @@ from __future__ import annotations
 # Imports
 #-----------------------------------------------------------------------------
 import asyncio
+import gc
+import gzip
+import weakref
+from contextvars import ContextVar
+from io import BytesIO
 from threading import Event, get_ident
 from unittest import mock
 
@@ -22,12 +27,15 @@ import pytest
 
 from bokeh.core.properties import Int
 from bokeh.document import Document
+from bokeh.document.origin import Setter
 from bokeh.io import curdoc
 from bokeh.model import Model
 from bokeh.models import ColumnDataSource
 from bokeh.protocol import pull_doc_req
+from bokeh.protocol.message import Message
 from bokeh.server.connection import ServerConnection
 from bokeh.server.executor import _ServerExecutor
+from bokeh.server.limits import DecompressionLimiter, DecompressionResourceError
 
 # Module under test
 import bokeh.server.session as bss # isort:skip
@@ -91,6 +99,69 @@ def test_creation() -> None:
     assert s.destroyed is False
     assert s.expiration_requested is False
     assert s.expiration_blocked == 0
+
+@pytest.mark.parametrize("message_type", ["PATCH-DOC", "PUSH-DOC"])
+async def test_decompression_capacity_remains_reserved_until_cancelled_worker_finishes(message_type, monkeypatch) -> None:
+    limiter = DecompressionLimiter(max_decompressed_bytes=16)
+    limiter._max_inflight_decompressed_bytes = 8
+    session = bss.ServerSession("first", Document())
+    connection = ServerConnection(RecordingSocket(), session, decompression_limiter=limiter)
+    other_session = bss.ServerSession("second", Document())
+    started = Event()
+    release = Event()
+
+    def apply(message, document, *, decompression_budget, setter=None):
+        with gzip.GzipFile(fileobj=BytesIO(gzip.compress(b"abcdefgh"))) as stream:
+            assert decompression_budget.read(stream, 8) == b"abcdefgh"
+        started.set()
+        assert release.wait(timeout=5)
+
+    monkeypatch.setattr(bss, "apply_patch_with_origin" if message_type == "PATCH-DOC" else "replace_document", apply)
+    message = Message(Message.create_header(message_type), {})
+    task = asyncio.create_task(connection.handle(message))
+    try:
+        async with asyncio.timeout(2):
+            while not started.is_set():
+                await asyncio.sleep(0)
+        task.cancel()
+        await asyncio.sleep(0)
+        assert not task.done()
+        with limiter.budget(other_session) as budget:
+            with gzip.GzipFile(fileobj=BytesIO(gzip.compress(b"x"))) as stream:
+                with pytest.raises(DecompressionResourceError):
+                    budget.read(stream, 1)
+    finally:
+        release.set()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    with limiter.budget(other_session) as budget:
+        with gzip.GzipFile(fileobj=BytesIO(gzip.compress(b"x"))) as stream:
+            assert budget.read(stream, 1) == b"x"
+
+def test_failed_decompression_clears_payloads_before_releasing_capacity() -> None:
+    limiter = DecompressionLimiter(max_decompressed_bytes=8)
+    session = bss.ServerSession("first", Document())
+    connection = ServerConnection(RecordingSocket(), session, decompression_limiter=limiter)
+    payload_ref = None
+
+    def apply(message, document, *, decompression_budget):
+        nonlocal payload_ref
+        with gzip.GzipFile(fileobj=BytesIO(gzip.compress(b"abcdefgh"))) as stream:
+            payload = np.frombuffer(decompression_budget.read(stream, 8), dtype="uint8")
+        payload_ref = weakref.ref(payload)
+        raise ValueError("invalid content after a decoded array")
+
+    was_enabled = gc.isenabled()
+    gc.disable()
+    try:
+        with pytest.raises(ValueError):
+            session._apply_document_message(apply, Message(Message.create_header("PATCH-DOC"), {}), connection)
+        assert payload_ref is not None and payload_ref() is None
+        assert limiter._inflight == 0
+    finally:
+        if was_enabled:
+            gc.enable()
 
 def test_subscribe() -> None:
     d = Document()
@@ -174,6 +245,87 @@ async def test_patch_cancellation_waits_for_serialization_and_write() -> None:
         assert len(socket.messages) == 1
 
     executor.shutdown()
+
+async def test_patch_cancellation_waits_for_application() -> None:
+    from bokeh.document.events import ModelChangedEvent
+    from bokeh.protocol import patch_doc
+
+    executor = _ServerExecutor(max_workers=1)
+    started = Event()
+    release = Event()
+    context = ContextVar("patch_context", default=None)
+    document = Document()
+    root = SomeModelInTestServerSession()
+    document.add_root(root)
+    document.to_json()
+    session, origin, connection = make_connection(document, executor)
+    peer = RecordingSocket()
+    ServerConnection(peer, session)
+    apply_patch = bss.apply_patch_with_origin
+    observed_context = []
+
+    def apply(*args, **kwargs) -> None:
+        observed_context.append(context.get())
+        started.set()
+        assert release.wait(timeout=2)
+        apply_patch(*args, **kwargs)
+
+    token = context.set("request")
+    try:
+        with mock.patch.object(bss, "apply_patch_with_origin", apply):
+            task = asyncio.create_task(connection.handle(patch_doc([ModelChangedEvent(document, root, "value", 1)])))
+            async with asyncio.timeout(1):
+                while not started.is_set():
+                    await asyncio.sleep(0)
+
+            task.cancel()
+            await asyncio.sleep(0)
+            assert not task.done()
+            assert root.value == 0
+            later = asyncio.create_task(session.with_document_locked(lambda: root.value))
+            await asyncio.sleep(0)
+            assert not later.done()
+            release.set()
+
+            with pytest.raises(asyncio.CancelledError):
+                await task
+            assert await later == 1
+            assert observed_context == ["request"]
+            assert origin.messages == []
+            assert len(peer.messages) == 1
+    finally:
+        release.set()
+        context.reset(token)
+        executor.shutdown()
+
+async def test_patch_application_does_not_use_response_executor() -> None:
+    from bokeh.document.events import ModelChangedEvent
+    from bokeh.protocol import patch_doc
+
+    executor = _ServerExecutor(max_workers=1)
+    started = Event()
+    release = Event()
+    document = Document()
+    root = SomeModelInTestServerSession()
+    document.add_root(root)
+    document.to_json()
+    _, _, connection = make_connection(document, executor)
+
+    def block() -> None:
+        started.set()
+        assert release.wait(timeout=5)
+
+    busy = asyncio.create_task(executor.run(block))
+    try:
+        async with asyncio.timeout(1):
+            while not started.is_set():
+                await asyncio.sleep(0)
+            await connection.handle(patch_doc([ModelChangedEvent(document, root, "value", 1)]))
+        assert root.value == 1
+    finally:
+        release.set()
+        await busy
+        executor.shutdown()
 
 async def test_patch_messages_preserve_event_order() -> None:
     executor = _ServerExecutor(max_workers=1)
@@ -348,8 +500,8 @@ async def test_selection_patch_callbacks_forwarding_and_setter_suppression(attr:
         actual = getattr(selection, attr)
         assert actual == expected
         assert isinstance(actual[7] if attr == "multiline_indices" else actual, list)
-        # A hold released after the originating request has finished forwards to both clients.
-        assert len(origin.messages) == int(hold)
+        # A hold released after the request retains the originating connection.
+        assert origin.messages == []
         assert len(peer.messages) == 1
         message = peer.messages[0]
         assert len(message.buffers) == 1
@@ -371,5 +523,111 @@ async def test_selection_patch_callbacks_forwarding_and_setter_suppression(attr:
         reply = pull_doc_reply("request", document)
         restored = Document.from_json(Serialized(reply.content["doc"], reply.buffers))
         assert getattr(restored.roots[0], attr) == value([1, 9])
+    finally:
+        executor.shutdown()
+
+
+@pytest.mark.parametrize("kind", ["stream", "patch"])
+async def test_source_change_origin_survives_hold(kind: str) -> None:
+    from bokeh.document.events import ColumnsPatchedEvent, ColumnsStreamedEvent
+    from bokeh.protocol import patch_doc
+
+    source = ColumnDataSource(data=dict(x=[1]))
+    document = Document()
+    document.add_root(source)
+    executor = _ServerExecutor(max_workers=1)
+    session, origin, connection = make_connection(document, executor)
+    peer = RecordingSocket()
+    ServerConnection(peer, session)
+    event = (ColumnsStreamedEvent(document, source, "data", dict(x=[2])) if kind == "stream" else
+             ColumnsPatchedEvent(document, source, "data", dict(x=[(0, 2)])))
+    try:
+        await session.with_document_locked(document.hold)
+        await connection.handle(patch_doc([event]))
+        await session.with_document_locked(document.unhold)
+        assert origin.messages == []
+        assert len(peer.messages) == 1
+        assert source.data["x"] == ([1, 2] if kind == "stream" else [2])
+    finally:
+        executor.shutdown()
+
+
+async def test_held_changes_from_different_connections_reach_both_clients() -> None:
+    from bokeh.document.events import ModelChangedEvent
+    from bokeh.protocol import patch_doc
+
+    model = SomeModelInTestServerSession()
+    document = Document()
+    document.add_root(model)
+    executor = _ServerExecutor(max_workers=1)
+    session, first, first_connection = make_connection(document, executor)
+    second = RecordingSocket()
+    second_connection = ServerConnection(second, session)
+    try:
+        await session.with_document_locked(document.hold)
+        await first_connection.handle(patch_doc([ModelChangedEvent(document, model, "value", 1)]))
+        await second_connection.handle(patch_doc([ModelChangedEvent(document, model, "value", 2)]))
+        await session.with_document_locked(document.unhold)
+        assert [message.content["events"][0]["new"] for message in first.messages] == [2]
+        assert [message.content["events"][0]["new"] for message in second.messages] == [2]
+    finally:
+        executor.shutdown()
+
+
+async def test_held_titles_from_different_connections_reach_both_clients() -> None:
+    from bokeh.document.events import TitleChangedEvent
+    from bokeh.protocol import patch_doc
+
+    document = Document()
+    executor = _ServerExecutor(max_workers=1)
+    session, first, first_connection = make_connection(document, executor)
+    second = RecordingSocket()
+    second_connection = ServerConnection(second, session)
+    try:
+        await session.with_document_locked(document.hold)
+        await first_connection.handle(patch_doc([TitleChangedEvent(document, "first")]))
+        await second_connection.handle(patch_doc([TitleChangedEvent(document, "second")]))
+        await session.with_document_locked(document.unhold)
+        assert document.title == "second"
+        assert [message.content["events"][0]["title"] for message in first.messages] == ["second"]
+        assert [message.content["events"][0]["title"] for message in second.messages] == ["second"]
+    finally:
+        executor.shutdown()
+
+
+async def test_held_changes_from_same_connection_combine() -> None:
+    from bokeh.document.events import ModelChangedEvent
+    from bokeh.protocol import patch_doc
+
+    model = SomeModelInTestServerSession()
+    document = Document()
+    document.add_root(model)
+    executor = _ServerExecutor(max_workers=1)
+    session, origin, connection = make_connection(document, executor)
+    peer = RecordingSocket()
+    ServerConnection(peer, session)
+    try:
+        await session.with_document_locked(document.hold)
+        await connection.handle(patch_doc([ModelChangedEvent(document, model, "value", 1)]))
+        await connection.handle(patch_doc([ModelChangedEvent(document, model, "value", 2)]))
+        await session.with_document_locked(document.unhold)
+        assert origin.messages == []
+        assert [message.content["events"][0]["new"] for message in peer.messages] == [2]
+    finally:
+        executor.shutdown()
+
+
+def test_patch_origin_equality() -> None:
+    document = Document()
+    executor = _ServerExecutor(max_workers=1)
+    session, _, connection = make_connection(document, executor)
+    other_connection = ServerConnection(RecordingSocket(), session)
+    try:
+        assert Setter(session, connection) == Setter(session, connection)
+        assert Setter(session, connection) != Setter(session, other_connection)
+        bare = Setter()
+        assert bare == bare
+        assert Setter() != Setter()
+        assert bare != Setter(session, connection)
     finally:
         executor.shutdown()

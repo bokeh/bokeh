@@ -6,8 +6,8 @@
     "build": "next build"
   },
   "dependencies": {
-    "@bokeh/bokehjs": "4.0.0-dev.11",
-    "@bokeh/react": "4.0.0-dev.11",
+    "@bokeh/bokehjs": "4.0.0-dev.12",
+    "@bokeh/react": "4.0.0-dev.12",
     "next": "16.4.1",
     "react": "^19.2.8",
     "react-dom": "^19.2.8"

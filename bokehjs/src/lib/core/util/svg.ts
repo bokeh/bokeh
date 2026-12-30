@@ -26,9 +26,9 @@ type FontData = {
 function createNamedToNumberedLookup(input: string, radix?: number): Map<string, string> {
   const lookup = new Map()
   const items = input.split(",")
-  radix = radix ?? 10
+  radix ??= 10
   // Map from named to numbered entities.
-  for (let i = 0; i < items.length; i += 2) {
+  for (let i = 0, n = items.length; i < n; i += 2) {
     const entity = `&${items[i + 1]};`
     const base10 = parseInt(items[i], radix)
     lookup.set(entity, `&#${base10};`)
@@ -1064,7 +1064,7 @@ export class SVGRenderingContext2D implements BaseCanvasRenderingContext2D {
     */
   __parseFont(): FontData {
     const regex = /^\s*(?=(?:(?:[-a-z]+\s*){0,2}(italic|oblique))?)(?=(?:(?:[-a-z]+\s*){0,2}(small-caps))?)(?=(?:(?:[-a-z]+\s*){0,2}(bold(?:er)?|lighter|[1-9]00))?)(?:(?:normal|\1|\2|\3)\s*){0,3}((?:xx?-)?(?:small|large)|medium|smaller|larger|[.\d]+(?:\%|in|[cem]m|ex|p[ctx]))(?:\s*\/\s*(normal|[.\d]+(?:\%|in|[cem]m|ex|p[ctx])))?\s*([-,\'\"\sa-z0-9]+?)\s*$/i
-    const [, style, decoration, weight, size,, family] = regex.exec(this.font)! as (string | undefined)[] // XXX: RegExpExecArray is incorrecdt
+    const [, style, decoration, weight, size,, family] = regex.exec(this.font)! as (string | undefined)[] // XXX: RegExpExecArray is incorrect
     const data: FontData = {
       style: style ?? "normal",
       size: size ?? "10px",
@@ -1079,7 +1079,7 @@ export class SVGRenderingContext2D implements BaseCanvasRenderingContext2D {
   /**
     * Fills or strokes text
     */
-  __applyText(text: string, x: number, y: number, action: "fill" | "stroke"): void {
+  __applyText(text: string, x: number, y: number, action: "fill" | "stroke" | "fill-and-stroke"): void {
     const font = this.__parseFont()
 
     const text_el = this.__createElement("text", {
@@ -1097,7 +1097,13 @@ export class SVGRenderingContext2D implements BaseCanvasRenderingContext2D {
     text_el.appendChild(this.__document.createTextNode(text))
     this._apply_transform(text_el)
     this.__currentElement = text_el
-    this.__applyStyleToCurrentElement(action)
+    if (action == "fill-and-stroke") {
+      this.__applyStyleToCurrentElement("fill")
+      this.__applyStyleToCurrentElement("stroke")
+      text_el.setAttribute("paint-order", "fill")
+    } else {
+      this.__applyStyleToCurrentElement(action)
+    }
 
     const el = (() => {
       if (this._clip_path != null) {
@@ -1126,10 +1132,20 @@ export class SVGRenderingContext2D implements BaseCanvasRenderingContext2D {
     * Strokes text
     */
   strokeText(text: string, x: number, y: number): void {
-    if (!isFinite(x + y)) {
-      return
+    if (isFinite(x + y) && this._visible_text_stroke()) {
+      this.__applyText(text, x, y, "stroke")
     }
-    this.__applyText(text, x, y, "stroke")
+  }
+
+  fillAndStrokeText(text: string, x: number, y: number): void {
+    if (isFinite(x + y)) {
+      this.__applyText(text, x, y, this._visible_text_stroke() ? "fill-and-stroke" : "fill")
+    }
+  }
+
+  private _visible_text_stroke(): boolean {
+    const {strokeStyle, globalAlpha} = this
+    return globalAlpha != 0 && !(isString(strokeStyle) && css4_parse(strokeStyle)?.[3] == 0)
   }
 
   /**

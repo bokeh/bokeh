@@ -1,6 +1,6 @@
 import {display, fig, row, column} from "#framework/layouts"
 
-import {Range1d, HoverTool, ColumnDataSource, Circle, Rect, GlyphRenderer, Scatter, HBar, Annulus, Wedge, AnnularWedge} from "@bokehjs/models"
+import {Range1d, HoverTool, ColumnDataSource, Geometry, Circle, Rect, GlyphRenderer, Scatter, HBar, Annulus, Wedge, AnnularWedge} from "@bokehjs/models"
 import type {DisplayMode} from "@bokehjs/models/glyphs/tex_glyph"
 import type {Direction, OutputBackend} from "@bokehjs/core/enums"
 import type {Color} from "@bokehjs/core/types"
@@ -263,6 +263,15 @@ describe("Glyph models", () => {
     function p(output_backend: OutputBackend) {
       const p = fig([200, 300], {output_backend, title: output_backend})
       p.multi_polygons({xs: [[[x]]], ys: [[[y]]]})
+      return p
+    }
+    await display(row([p("canvas"), p("svg")]))
+  })
+
+  it("should support Geometry", async () => {
+    function p(output_backend: OutputBackend) {
+      const p = fig([200, 300], {output_backend, title: output_backend})
+      p.add_glyph(Geometry.create({geometry: {value: {type: "Polygon", coordinates: [zip(x, y)]}}, line_color: "#1f77b4", fill_color: "#1f77b4"}))
       return p
     }
     await display(row([p("canvas"), p("svg")]))

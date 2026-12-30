@@ -36,6 +36,7 @@ __all__ = (
     'GMap',
     'gridplot',
     'markers',
+    'polar_figure',
     'row',
     'Row',
     'save',
@@ -50,9 +51,10 @@ __all__ = (
 # General API
 #-----------------------------------------------------------------------------
 
+from ._polar_figure import polar_figure
 from ._figure import figure
 from ._figure import markers
-from ._figure import DEFAULT_TOOLS
+from ._tools import DEFAULT_TOOLS
 
 from .gmap import GMap
 from .gmap import gmap

@@ -11,7 +11,7 @@ import {DEFAULT_TOOLS} from "@bokehjs/api/figure"
 import {construct} from "@bokehjs/core/has_props"
 import type {HasProps, HasPropsClass, ModelAttrs} from "@bokehjs/core/has_props"
 import {
-  Circle, ColumnDataSource, HoverTool, LinearAxis,
+  Circle, ColumnDataSource, GeometryDataSource, HoverTool, LinearAxis,
   NormalHead, Segment, Text, Toolbar,
 } from "@bokehjs/models"
 
@@ -380,11 +380,11 @@ describe("in api/plotting module", () => {
       expect(empty.grids.first).to.be.undefined
       expect(empty.legends.first).to.be.undefined
       expect(empty.hovers.first).to.be.undefined
-      expect(() => empty.xaxis).to.throw(Error, /Use figure\.xaxes/)
-      expect(() => empty.yaxis).to.throw(Error, /Use figure\.yaxes/)
-      expect(() => empty.grid).to.throw(Error, /Use figure\.grids/)
-      expect(() => empty.legend).to.throw(Error, /Use figure\.legends/)
-      expect(() => empty.hover).to.throw(Error, /Use figure\.hovers/)
+      expect(() => empty.xaxis).to.throw(Error, /Use plot\.xaxes/)
+      expect(() => empty.yaxis).to.throw(Error, /Use plot\.yaxes/)
+      expect(() => empty.grid).to.throw(Error, /Use plot\.grids/)
+      expect(() => empty.legend).to.throw(Error, /Use plot\.legends/)
+      expect(() => empty.hover).to.throw(Error, /Use plot\.hovers/)
     })
 
     it("should order legend_group items like Python", () => {
@@ -406,5 +406,41 @@ describe("in api/plotting module", () => {
     it("should throw if multiple legend_* attributes are provided", () => {
       expect(() => figure().scatter(0, 0, {legend_label: "circle", legend_field: "circle"})).to.throw()
     })
+  })
+})
+
+describe("MultiScatter plotting API", () => {
+  it("creates grouped column sources and preserves an explicit source", () => {
+    const p = figure()
+    const source = ColumnDataSource.create({data: {xs: [[1, 3]], ys: [[2, 4]]}})
+    const explicit: ColumnDataSource = p.multi_scatter({source}).data_source
+    expect(explicit).to.be.identical(source)
+    expect(p.multi_scatter([[1]], [[2]]).data_source.data).to.be.equal({xs: [[1]], ys: [[2]]})
+    const default_source: ColumnDataSource = p.multi_scatter().data_source
+    expect(default_source).to.be.instanceof(ColumnDataSource)
+    const grouped: ColumnDataSource = p.multi_scatter([[1, 3]], [[2, 4]], {size: 12, angle: 0.25, marker: "square"}).data_source
+    expect(grouped.data).to.be.equal({xs: [[1, 3]], ys: [[2, 4]]})
+  })
+
+  it("rejects geometry sources without changing their attributes", () => {
+    const p = figure()
+    const source = GeometryDataSource.create({geometries: [{type: "Point", coordinates: [1, 2]}], data: {name: ["site"]}})
+    const original = source.data
+    // @ts-expect-error MultiScatter requires a column source
+    expect(() => p.multi_scatter({source})).to.throw(Error, /requires a ColumnarDataSource/)
+    expect(source.data).to.be.identical(original)
+    expect(source.data).to.be.equal({name: ["site"]})
+    expect(p.renderers).to.be.equal([])
+  })
+
+  it("rejects geometry arguments without changing column data", () => {
+    const p = figure()
+    const source = ColumnDataSource.create({data: {xs: [[1]], ys: [[2]]}})
+    const original = source.data
+    // @ts-expect-error MultiScatter has no geometry input
+    expect(() => p.multi_scatter({source, geometry: "geometry", fill_color: ["red"]})).to.throw(Error, /unknown property MultiScatter.geometry/)
+    expect(source.data).to.be.identical(original)
+    expect(source.data).to.be.equal({xs: [[1]], ys: [[2]]})
+    expect(p.renderers).to.be.equal([])
   })
 })

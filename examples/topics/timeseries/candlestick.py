@@ -1,11 +1,12 @@
 ''' A `Candlestick chart <https://en.wikipedia.org/wiki/Candlestick_chart>`__ based on stock price data. This example demonstrates
 combining multiple glyphs. The non working days (weekends and bank holidays) are highlighted
-with an `BoxAnnotation` in light gray.
+with a `BoxAnnotation` in light gray. Turn on the loupe to inspect candles
+with nearly identical opening and closing prices.
 
 .. bokeh-example-metadata::
     :title: Candlestick
     :keywords: candlestick
-    :apis: bokeh.plotting.figure.segment, bokeh.plotting.figure.vbar, bokeh.models.BoxAnnotation
+    :apis: bokeh.plotting.figure.segment, bokeh.plotting.figure.vbar, bokeh.models.BoxAnnotation, bokeh.models.LoupeTool
     :sampledata: stocks
     :gallery: A candlestick chart for stock data.
 
@@ -27,9 +28,9 @@ non_working_days = non_working_days[non_working_days['diff']>=pd.Timedelta('1D')
 
 df['date'] += pd.Timedelta('12h') # move candles to the center of the day
 
-TOOLS = "pan,wheel_zoom,box_zoom,reset,save"
+TOOLS = "pan,wheel_zoom,box_zoom,loupe,reset,save"
 
-p = figure(x_axis_type="datetime", tools=TOOLS, width=1000, height=400,
+p = figure(x_axis_type="datetime", tools=TOOLS, active_inspect=None, width=1000, height=400,
            title="MSFT Candlestick", background_fill_color="#efefef")
 p.xaxis.major_label_orientation = 0.8 # radians
 
