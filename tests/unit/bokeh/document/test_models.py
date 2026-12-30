@@ -690,6 +690,34 @@ class TestIncrementalUpdates:
         row.children = []
         assert first.document is None
 
+    def test_attach_error_after_setting_document_can_be_undone(self) -> None:
+        class BrokenAttach(Node):
+            def _attach_document(self, doc: Document) -> None:
+                super()._attach_document(doc)
+                raise ValueError("after attach")
+
+        d = Document()
+        child = BrokenAttach()
+        root = Node()
+        d.add_root(root)
+        with pytest.raises(ValueError, match="after attach"):
+            root.child = child
+        root.child = None
+        assert child.document is None
+        assert child.id not in d.models
+
+    def test_detach_error_before_clearing_document_can_be_retried(self) -> None:
+        d = Document()
+        child = Node()
+        root = Node(child=child)
+        d.add_root(root)
+        with patch.object(child, "_detach_document", side_effect=ValueError("before detach")), pytest.raises(ValueError, match="before detach"):
+            root.child = None
+        assert d.models._refcounts is None
+        root.children.append(Div())
+        assert child.document is None
+        assert child.id not in d.models
+
     def test_removal_only_reads_changed_parent(self) -> None:
         d, col, rows = self._doc(10)
         with patch.object(bdm, "_references", wraps=bdm._references) as refs, \

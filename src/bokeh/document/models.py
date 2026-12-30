@@ -414,16 +414,28 @@ class DocumentModelManager:
             del self._models[model.id]
             if name is not None:
                 self._models_by_name.remove_value(name, model)
-            model._detach_document()
+            try:
+                model._detach_document()
+            finally:
+                # A hook may raise on either side of changing ownership. Keep
+                # the index in step so the next recompute can finish the job.
+                if model.document is document:
+                    self._index(model)
 
         for model in added:
-            model._attach_document(document)
-            self._models[model.id] = model
-            self._new_models.add(model)
-            if model.name is not None:
-                self._models_by_name.add_value(model.name, model)
+            try:
+                model._attach_document(document)
+            finally:
+                if model.document is document:
+                    self._index(model)
+                    self._new_models.add(model)
             # Applying the theme can run callbacks before model.document is set.
             self._dirty.add(model)
+
+    def _index(self, model: Model) -> None:
+        self._models[model.id] = model
+        if model.name is not None:
+            self._models_by_name.add_value(model.name, model)
 
 #-----------------------------------------------------------------------------
 # Dev API
