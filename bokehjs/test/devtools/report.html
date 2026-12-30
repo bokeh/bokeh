@@ -76,6 +76,7 @@
       }
       .select-control { display: flex; align-items: center; gap: 8px; }
       .select-control select { padding: 8px; border: 1px solid #b6c0ce; border-radius: 6px; background: white; color: inherit; font-size: 13px; }
+      .select-control select:disabled { border-color: #dce1e8; background: #eef1f5; color: #657186; }
       .count { color: #526176; font-size: 13px; font-variant-numeric: tabular-nums; }
       .help { margin: 20px 0; color: #526176; font-size: 13px; }
       .result {
@@ -177,7 +178,7 @@
           <input id="filter" type="search" placeholder="Test name, test filename or baseline filename" autocomplete="off" aria-controls="results">
         </div>
         <div class="diff-view select-control" hidden>
-          <label for="diff-view">Layout diff</label>
+          <label for="diff-view">Text layout diff</label>
           <select id="diff-view">
             <option value="side-by-side">Side by side</option>
             <option value="unified">Unified</option>
@@ -245,7 +246,7 @@
             {{ picture(status.image_diff, "Diff", "No image difference recorded", "diff-" + loop.index, name) }}
           </div>
           <details>
-            <summary>Layout baseline · {% if status.baseline == null %}No current layout recorded{% elif status.existing_blf == null %}No reference layout recorded{% elif layout_changed %}Changed{% else %}Unchanged{% endif %}</summary>
+            <summary>Text layout baseline · {% if status.baseline == null %}No current layout recorded{% elif status.existing_blf == null %}No reference layout recorded{% elif layout_changed %}Changed{% else %}Unchanged{% endif %}</summary>
             <div class="layout">
               {% if layout_changed %}
               {% set diff = layout_diff(status.existing_blf, status.baseline) %}
@@ -270,8 +271,8 @@
               </div>
               {% elif status.baseline != null %}
               <figure>
-                <figcaption>{% if status.existing_blf == null %}Proposed reference layout · No reference recorded{% else %}Layout baseline · Identical in both versions{% endif %}</figcaption>
-                <pre tabindex="0" aria-label="Layout baseline: {{ name }}">{{ status.baseline }}</pre>
+                <figcaption>{% if status.existing_blf == null %}Proposed reference layout · No reference recorded{% else %}Text layout baseline · Identical in both versions{% endif %}</figcaption>
+                <pre tabindex="0" aria-label="Text layout baseline: {{ name }}">{{ status.baseline }}</pre>
               </figure>
               {% elif status.existing_blf != null %}
               <figure>
@@ -349,12 +350,15 @@
       function filter() {
         const query = input.value.trim().toLowerCase()
         let visible = 0
+        let has_layout_diff = false
         for (const {element, text} of cards) {
           element.hidden = !text.includes(query)
           if (!element.hidden) {
             visible++
+            has_layout_diff ||= element.hasAttribute("data-layout-changed")
           }
         }
+        diff_view.disabled = !has_layout_diff
         count.textContent = `${visible} of ${cards.length} shown`
         no_matches.hidden = visible != 0 || cards.length == 0
         for (const link of views) {
