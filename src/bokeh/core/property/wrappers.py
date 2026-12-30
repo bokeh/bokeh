@@ -565,10 +565,13 @@ class PropertyValueColumnData(PropertyValueDict[Sequence[Any]]):
                     if isinstance(ind, np.integer):
                         ind = int(ind)
                     if isinstance(ind, (int, slice)):
-                        old = array[ind]
+                        old: Any = array[ind]
+                        copy_fn = getattr(old, "copy", None)
                         prev = (
                             old.copy()
-                            if isinstance(old, np.ndarray) or (isinstance(ind, slice) and hasattr(old, "copy"))
+                            if isinstance(old, np.ndarray)
+                            else copy_fn()
+                            if isinstance(ind, slice) and callable(copy_fn)
                             else old
                         )
                         array[ind] = value
