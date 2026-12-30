@@ -59,6 +59,19 @@ export type LineGlyphProps = CommonLineProps & LineProps & {
 
 export type LineDashGlyphProps = LineGlyphProps & DashProps
 
+export type RingStrokeGlyphProps = CommonLineProps & LineProps & {
+  miter_limit: number
+  points: Float32Buffer
+  show: Uint8Buffer
+  nsegments: number
+  framebuffer: Framebuffer2D | null
+  point_offset: number
+  segment_offset: number
+  pan_offset: Vec2
+}
+
+export type RingDashStrokeGlyphProps = RingStrokeGlyphProps & DashProps
+
 export type MarkerGlyphProps = CommonLineProps & LineProps & FillProps & {
   center: Float32Buffer
   nmarkers: number
@@ -101,6 +114,14 @@ export type LineGlyphUniforms = CommonLineUniforms & {
 }
 
 export type LineDashGlyphUniforms = LineGlyphUniforms & DashUniforms
+
+export type RingStrokeGlyphUniforms = LineGlyphUniforms & {
+  u_offset: Vec2
+}
+
+export type RingDashStrokeGlyphUniforms = LineDashGlyphUniforms & {
+  u_offset: Vec2
+}
 
 export type MarkerGlyphUniforms = CommonLineUniforms & {
   u_border_radius: Vec4
@@ -153,6 +174,22 @@ export type LineDashGlyphAttributes = LineGlyphAttributes & {
   a_length_so_far: AttributeConfig
 }
 
+export type RingStrokeGlyphAttributes = LineAttributes & {
+  a_position: AttributeConfig
+  a_point_prev: AttributeConfig
+  a_point_start: AttributeConfig
+  a_point_end: AttributeConfig
+  a_point_next: AttributeConfig
+  a_show_curr: AttributeConfig
+}
+
+export type RingDashStrokeGlyphAttributes = RingStrokeGlyphAttributes & {
+  a_dash_tex_info: AttributeConfig
+  a_dash_scale: AttributeConfig
+  a_dash_offset: AttributeConfig
+  a_length_so_far: AttributeConfig
+}
+
 export type MarkerGlyphAttributes = LineAttributes & FillAttributes & {
   a_center: AttributeConfig
   a_show: AttributeConfig
@@ -179,9 +216,10 @@ export type PolygonGlyphProps = CommonProps & {
   count: number
   offset: number
   antialias: number
+  pan_offset?: Vec2
 }
 
-export type PolygonGlyphUniforms = CommonUniforms & {u_antialias: number}
+export type PolygonGlyphUniforms = CommonUniforms & {u_antialias: number, u_offset: Vec2}
 
 export type PolygonGlyphAttributes = {
   a_position: AttributeConfig

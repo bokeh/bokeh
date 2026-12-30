@@ -1,6 +1,6 @@
 import createRegl from "regl"
 import type {Regl, DrawCommand, DrawConfig, BoundingBox, Buffer, BufferOptions, Elements, ElementsOptions} from "regl"
-import type {Attributes, MaybeDynamicAttributes, DefaultContext, Framebuffer2D, Texture2D, Texture2DOptions} from "regl"
+import type {AttributeConfig, Attributes, MaybeDynamicAttributes, DefaultContext, Framebuffer2D, Texture2D, Texture2DOptions, Vec2} from "regl"
 import type * as t from "./types"
 import type {GLMarkerType} from "./types"
 import type {DashReturn} from "./dash_cache"
@@ -17,6 +17,7 @@ import polygon_vertex_shader from "./polygon.vert"
 import polygon_fragment_shader from "./polygon.frag"
 
 const {ceil, floor, max, min} = Math
+const ZERO_OFFSET: Vec2 = [0, 0]
 
 // All access to regl is performed via the get_regl() function that returns a
 // ReglWrapper object.  This ensures that regl is correctly initialised before
@@ -41,6 +42,8 @@ export class ReglWrapper {
   private _image?: ReglRenderFunction
   private _solid_line?: ReglRenderFunction
   private _dashed_line?: ReglRenderFunction
+  private _solid_rings?: ReglRenderFunction<t.RingStrokeGlyphProps>
+  private _dashed_rings?: ReglRenderFunction<t.RingDashStrokeGlyphProps>
   private _polygon?: ReglRenderFunction<t.PolygonGlyphProps>
   private _polygon_hatch?: ReglRenderFunction<t.PolygonHatchGlyphProps>
   private _marker_no_hatch_map: Map<GLMarkerType, ReglRenderFunction<t.MarkerGlyphProps>> = new Map()
@@ -58,6 +61,7 @@ export class ReglWrapper {
   private _scale_x: number = 1
   private _scale_y: number = 1
   private _clear_viewport?: DrawCommand<DefaultContext, {box: BoundingBox}>
+  private _clear_fbo?: DrawCommand<DefaultContext, {framebuffer: Framebuffer2D, box: BoundingBox}>
 
   // WebGL framebuffer used to accumulate glyph rendering before single blit to Canvas.
   private _framebuffer?: Framebuffer2D
@@ -132,8 +136,16 @@ export class ReglWrapper {
     this._clear_viewport({box: this._viewport}, () => this._regl.clear({color: [0, 0, 0, 0]}))
   }
 
-  clear_framebuffer(framebuffer: Framebuffer2D): void {
-    this._regl.clear({color: [0, 0, 0, 0], framebuffer})
+  clear_framebuffer(framebuffer: Framebuffer2D, scissor?: BoundingBox): void {
+    if (scissor != null) {
+      this._clear_fbo ??= this._regl({
+        framebuffer: this._regl.prop<{framebuffer: Framebuffer2D, box: BoundingBox}, "framebuffer">("framebuffer"),
+        scissor: {enable: true, box: this._regl.prop<{framebuffer: Framebuffer2D, box: BoundingBox}, "box">("box")},
+      })
+      this._clear_fbo({framebuffer, box: scissor}, () => this._regl.clear({color: [0, 0, 0, 0]}))
+    } else {
+      this._regl.clear({color: [0, 0, 0, 0], framebuffer})
+    }
   }
 
   get framebuffer_and_texture(): [Framebuffer2D, Texture2D] {
@@ -192,24 +204,10 @@ export class ReglWrapper {
     }
   }
 
-  /** Return a device-pixel scissor tightly enclosing screen-space points,
+  /** Return a device-pixel scissor tightly enclosing screen-space bounds,
    * intersected with the plot frame. Screen y coordinates increase downward,
    * whereas WebGL scissor coordinates increase upward. */
-  scissor_for_points(points: ArrayLike<number>, padding: number, pixel_ratio: number): BoundingBox {
-    let x0 = Infinity
-    let y0 = Infinity
-    let x1 = -Infinity
-    let y1 = -Infinity
-    for (let i = 0; i + 1 < points.length; i += 2) {
-      const x = points[i]
-      const y = points[i + 1]
-      if (isFinite(x + y)) {
-        x0 = min(x0, x)
-        y0 = min(y0, y)
-        x1 = max(x1, x)
-        y1 = max(y1, y)
-      }
-    }
+  scissor_for_bbox(x0: number, y0: number, x1: number, y1: number, padding: number, pixel_ratio: number): BoundingBox {
     if (!isFinite(x0 + y0 + x1 + y1)) {
       return {...this._scissor, width: 0, height: 0}
     }
@@ -236,6 +234,27 @@ export class ReglWrapper {
       width: max(0, sx1 - sx0),
       height: max(0, sy1 - sy0),
     }
+  }
+
+  /** Return a device-pixel scissor tightly enclosing screen-space points,
+   * intersected with the plot frame. Screen y coordinates increase downward,
+   * whereas WebGL scissor coordinates increase upward. */
+  scissor_for_points(points: ArrayLike<number>, padding: number, pixel_ratio: number): BoundingBox {
+    let x0 = Infinity
+    let y0 = Infinity
+    let x1 = -Infinity
+    let y1 = -Infinity
+    for (let i = 0; i + 1 < points.length; i += 2) {
+      const x = points[i]
+      const y = points[i + 1]
+      if (isFinite(x + y)) {
+        x0 = min(x0, x)
+        y0 = min(y0, y)
+        x1 = max(x1, x)
+        y1 = max(y1, y)
+      }
+    }
+    return this.scissor_for_bbox(x0, y0, x1, y1, padding, pixel_ratio)
   }
 
   texture(options: Texture2DOptions): Texture2D {
@@ -297,6 +316,16 @@ export class ReglWrapper {
   public solid_line(): ReglRenderFunction {
     this._solid_line ??= regl_solid_line(this._regl, this._line_geometry, this._line_triangles)
     return this._solid_line
+  }
+
+  public solid_rings(): ReglRenderFunction<t.RingStrokeGlyphProps> {
+    this._solid_rings ??= regl_solid_rings(this._regl, this._line_geometry, this._line_triangles)
+    return this._solid_rings
+  }
+
+  public dashed_rings(): ReglRenderFunction<t.RingDashStrokeGlyphProps> {
+    this._dashed_rings ??= regl_dashed_rings(this._regl, this._line_geometry, this._line_triangles)
+    return this._dashed_rings
   }
 }
 
@@ -583,6 +612,188 @@ ${line_fragment_shader}
   return regl<Uniforms, Attributes, Props>(config)
 }
 
+function per_segment_attr(
+  buf: {to_attribute_config(offset: number, scalar_divisor: number): AttributeConfig, readonly is_scalar_value: boolean},
+  segment_offset: number,
+  nsegments: number,
+  components: number = 1,
+): AttributeConfig {
+  return buf.to_attribute_config(buf.is_scalar_value ? 0 : segment_offset * components, nsegments)
+}
+
+function regl_solid_rings(regl: Regl, line_geometry: Buffer, line_triangles: Elements): ReglRenderFunction<t.RingStrokeGlyphProps> {
+  type Props = t.RingStrokeGlyphProps
+  type Uniforms = t.RingStrokeGlyphUniforms
+  type Attributes = t.RingStrokeGlyphAttributes
+
+  const config: DrawConfig<Uniforms, Attributes, Props> = {
+    vert: `\
+#define CLOSED_RING
+${line_vertex_shader}
+`,
+    frag: line_fragment_shader,
+
+    attributes: {
+      a_position: {
+        buffer: line_geometry,
+        divisor: 0,
+      },
+      a_point_prev(_, props) {
+        return props.points.to_attribute_config(props.point_offset)
+      },
+      a_point_start(_, props) {
+        return props.points.to_attribute_config(props.point_offset + 2)
+      },
+      a_point_end(_, props) {
+        return props.points.to_attribute_config(props.point_offset + 4)
+      },
+      a_point_next(_, props) {
+        return props.points.to_attribute_config(props.point_offset + 6)
+      },
+      a_show_curr(_, props) {
+        return props.show.to_attribute_config(props.segment_offset)
+      },
+      a_linewidth(_, props) {
+        return per_segment_attr(props.linewidth, props.segment_offset, props.nsegments)
+      },
+      a_line_color(_, props) {
+        return per_segment_attr(props.line_color, props.segment_offset, props.nsegments, 4)
+      },
+      a_line_cap(_, props) {
+        return per_segment_attr(props.line_cap, props.segment_offset, props.nsegments)
+      },
+      a_line_join(_, props) {
+        return per_segment_attr(props.line_join, props.segment_offset, props.nsegments)
+      },
+    },
+
+    uniforms: {
+      u_canvas_size: regl.prop<Props, "canvas_size">("canvas_size"),
+      u_antialias: regl.prop<Props, "antialias">("antialias"),
+      u_miter_limit: regl.prop<Props, "miter_limit">("miter_limit"),
+      u_offset: regl.prop<Props, "pan_offset">("pan_offset"),
+    },
+
+    elements: line_triangles,
+    instances: regl.prop<Props, "nsegments">("nsegments"),
+
+    blend: {
+      enable: true,
+      equation: "max",
+      func: {
+        srcRGB: 1,
+        srcAlpha: 1,
+        dstRGB: 1,
+        dstAlpha: 1,
+      },
+    },
+    depth: {enable: false},
+    framebuffer: regl.prop<Props, "framebuffer">("framebuffer"),
+    scissor: {
+      enable: true,
+      box: regl.prop<Props, "scissor">("scissor"),
+    },
+    viewport: regl.prop<Props, "viewport">("viewport"),
+  }
+
+  return regl<Uniforms, Attributes, Props>(config)
+}
+
+function regl_dashed_rings(regl: Regl, line_geometry: Buffer, line_triangles: Elements): ReglRenderFunction<t.RingDashStrokeGlyphProps> {
+  type Props = t.RingDashStrokeGlyphProps
+  type Uniforms = t.RingDashStrokeGlyphUniforms
+  type Attributes = t.RingDashStrokeGlyphAttributes
+
+  const config: DrawConfig<Uniforms, Attributes, Props> = {
+    vert: `\
+#define CLOSED_RING
+#define DASHED
+${line_vertex_shader}
+`,
+    frag: `\
+#define DASHED
+${line_fragment_shader}
+`,
+
+    attributes: {
+      a_position: {
+        buffer: line_geometry,
+        divisor: 0,
+      },
+      a_point_prev(_, props) {
+        return props.points.to_attribute_config(props.point_offset)
+      },
+      a_point_start(_, props) {
+        return props.points.to_attribute_config(props.point_offset + 2)
+      },
+      a_point_end(_, props) {
+        return props.points.to_attribute_config(props.point_offset + 4)
+      },
+      a_point_next(_, props) {
+        return props.points.to_attribute_config(props.point_offset + 6)
+      },
+      a_show_curr(_, props) {
+        return props.show.to_attribute_config(props.segment_offset)
+      },
+      a_linewidth(_, props) {
+        return per_segment_attr(props.linewidth, props.segment_offset, props.nsegments)
+      },
+      a_line_color(_, props) {
+        return per_segment_attr(props.line_color, props.segment_offset, props.nsegments, 4)
+      },
+      a_line_cap(_, props) {
+        return per_segment_attr(props.line_cap, props.segment_offset, props.nsegments)
+      },
+      a_line_join(_, props) {
+        return per_segment_attr(props.line_join, props.segment_offset, props.nsegments)
+      },
+      a_length_so_far(_, props) {
+        return props.length_so_far.to_attribute_config(props.segment_offset)
+      },
+      a_dash_tex_info(_, props) {
+        return per_segment_attr(props.dash_tex_info, props.segment_offset, props.nsegments, 4)
+      },
+      a_dash_scale(_, props) {
+        return per_segment_attr(props.dash_scale, props.segment_offset, props.nsegments)
+      },
+      a_dash_offset(_, props) {
+        return per_segment_attr(props.dash_offset, props.segment_offset, props.nsegments)
+      },
+    },
+
+    uniforms: {
+      u_canvas_size: regl.prop<Props, "canvas_size">("canvas_size"),
+      u_antialias: regl.prop<Props, "antialias">("antialias"),
+      u_miter_limit: regl.prop<Props, "miter_limit">("miter_limit"),
+      u_dash_tex: regl.prop<Props, "dash_tex">("dash_tex"),
+      u_offset: regl.prop<Props, "pan_offset">("pan_offset"),
+    },
+
+    elements: line_triangles,
+    instances: regl.prop<Props, "nsegments">("nsegments"),
+
+    blend: {
+      enable: true,
+      equation: "max",
+      func: {
+        srcRGB: 1,
+        srcAlpha: 1,
+        dstRGB: 1,
+        dstAlpha: 1,
+      },
+    },
+    depth: {enable: false},
+    framebuffer: regl.prop<Props, "framebuffer">("framebuffer"),
+    scissor: {
+      enable: true,
+      box: regl.prop<Props, "scissor">("scissor"),
+    },
+    viewport: regl.prop<Props, "viewport">("viewport"),
+  }
+
+  return regl<Uniforms, Attributes, Props>(config)
+}
+
 function regl_polygon(regl: Regl): ReglRenderFunction<t.PolygonGlyphProps> {
   type Props = t.PolygonGlyphProps
   type Uniforms = t.PolygonGlyphUniforms
@@ -607,6 +818,7 @@ function regl_polygon(regl: Regl): ReglRenderFunction<t.PolygonGlyphProps> {
     uniforms: {
       u_canvas_size: regl.prop<Props, "canvas_size">("canvas_size"),
       u_antialias: regl.prop<Props, "antialias">("antialias"),
+      u_offset: (_, props) => props.pan_offset ?? ZERO_OFFSET,
     },
 
     elements: regl.prop<Props, "elements">("elements"),
@@ -675,6 +887,7 @@ ${polygon_fragment_shader}
     uniforms: {
       u_canvas_size: regl.prop<Props, "canvas_size">("canvas_size"),
       u_antialias: regl.prop<Props, "antialias">("antialias"),
+      u_offset: (_, props) => props.pan_offset ?? ZERO_OFFSET,
     },
 
     elements: regl.prop<Props, "elements">("elements"),
