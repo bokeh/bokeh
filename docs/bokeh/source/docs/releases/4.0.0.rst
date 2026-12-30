@@ -182,9 +182,9 @@ New features
 
 * Added ``figure.quiver()`` for plotting vector fields from positions and
   vector components (:bokeh-issue:`15522`).
-* Adding and removing models in a document now only visits the affected models
-  instead of the whole document, making small updates to large documents much
-  faster (:bokeh-issue:`15940`).
+* Bokeh now updates a document's models incrementally in most cases. Small
+  changes to large documents are faster because Bokeh checks the changed
+  models' references instead of walking the whole document (:bokeh-issue:`15940`).
 * Added support for light and dark color schemes, configured with
   ``Document.config.color_scheme`` (``"system"``, ``"light"`` or ``"dark"``),
   and a ``LightDark`` widget to change it. The widget displays and updates the
