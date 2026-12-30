@@ -215,7 +215,7 @@ input_style =  InlineStyleSheet(css="""
 legend_style = InlineStyleSheet(css="""
 """)
 
-figure_style=InlineStyleSheet(css="""
+figure_style = InlineStyleSheet(css="""
   :host {
     --highlight-color: var(--outline-color);
   }
