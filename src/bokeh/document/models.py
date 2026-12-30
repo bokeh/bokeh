@@ -443,31 +443,14 @@ def _references(model: Model) -> list[Model]:
     visit_immediate_value_references(model, refs.append)
     return refs
 
-def _same_models(a: list[Model], b: list[Model]) -> bool:
-    return len(a) == len(b) and all(x is y for x, y in zip(a, b))
-
 def _difference(old: list[Model], new: list[Model]) -> tuple[list[Model], list[Model]]:
-    ''' The references only in ``old`` and only in ``new``, respecting how
-    often each model is referenced.
+    ''' Return removed and added references, including repetitions. '''
+    # Appending or popping shouldn't require building counts for the whole list.
+    for before, after in zip(old, new):
+        if before is not after:
+            break
+    else:
+        return old[len(new):], new[len(old):]
 
-    '''
-    if _same_models(old, new):
-        return [], []
-    counts: dict[int, int] = {}
-    for model in new:
-        counts[id(model)] = counts.get(id(model), 0) + 1
-    removed: list[Model] = []
-    for model in old:
-        count = counts.get(id(model), 0)
-        if count:
-            counts[id(model)] = count - 1
-        else:
-            removed.append(model)
-    added: list[Model] = []
-    for model in reversed(new):
-        count = counts.get(id(model), 0)
-        if count:
-            counts[id(model)] = count - 1
-            added.append(model)
-    added.reverse()
-    return removed, added
+    previous, current = Counter(old), Counter(new)
+    return list((previous - current).elements()), list((current - previous).elements())

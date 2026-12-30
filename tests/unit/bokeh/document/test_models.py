@@ -744,6 +744,16 @@ class TestIncrementalUpdates:
         node.children = []
         assert div.document is None
 
+    def test_reordering_repeated_references_preserves_synced_models(self) -> None:
+        d = Document()
+        a, b = Div(), Div()
+        node = Node(children=[a, b, a])
+        d.add_root(node)
+        d.models.flush_synced()
+        node.children = [b, a, b]
+        assert {a, b} <= d.models.synced_references
+        assert d.models._refcounts == _counted_references(d)
+
     def test_cycle_is_detached(self) -> None:
         d = Document()
         a, b = Node(), Node()
