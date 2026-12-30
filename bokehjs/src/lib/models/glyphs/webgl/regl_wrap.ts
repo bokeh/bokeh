@@ -1,6 +1,6 @@
 import createRegl from "regl"
 import type {Regl, DrawCommand, DrawConfig, BoundingBox, Buffer, BufferOptions, Elements, ElementsOptions} from "regl"
-import type {AttributeConfig, Attributes, MaybeDynamicAttributes, DefaultContext, Framebuffer2D, Texture2D, Texture2DOptions, Vec2} from "regl"
+import type {AttributeConfig, Attributes, MaybeDynamicAttributes, MaybeDynamicUniforms, DefaultContext, Framebuffer2D, Texture2D, Texture2DOptions, Vec2} from "regl"
 import type * as t from "./types"
 import type {GLMarkerType} from "./types"
 import type {DashReturn} from "./dash_cache"
@@ -621,62 +621,56 @@ function per_segment_attr(
   return buf.to_attribute_config(buf.is_scalar_value ? 0 : segment_offset * components, nsegments)
 }
 
-function regl_solid_rings(regl: Regl, line_geometry: Buffer, line_triangles: Elements): ReglRenderFunction<t.RingStrokeGlyphProps> {
-  type Props = t.RingStrokeGlyphProps
-  type Uniforms = t.RingStrokeGlyphUniforms
-  type Attributes = t.RingStrokeGlyphAttributes
+function regl_rings(regl: Regl, line_geometry: Buffer, line_triangles: Elements, dashed: false): ReglRenderFunction<t.RingStrokeGlyphProps>
+function regl_rings(regl: Regl, line_geometry: Buffer, line_triangles: Elements, dashed: true): ReglRenderFunction<t.RingDashStrokeGlyphProps>
+function regl_rings(regl: Regl, line_geometry: Buffer, line_triangles: Elements, dashed: boolean): ReglRenderFunction<t.RingStrokeGlyphProps> | ReglRenderFunction<t.RingDashStrokeGlyphProps> {
+  type SolidProps = t.RingStrokeGlyphProps
+  type DashProps = t.RingDashStrokeGlyphProps
 
-  const config: DrawConfig<Uniforms, Attributes, Props> = {
-    vert: `\
-#define CLOSED_RING
-${line_vertex_shader}
-`,
-    frag: line_fragment_shader,
-
-    attributes: {
-      a_position: {
-        buffer: line_geometry,
-        divisor: 0,
-      },
-      a_point_prev(_, props) {
-        return props.points.to_attribute_config(props.point_offset)
-      },
-      a_point_start(_, props) {
-        return props.points.to_attribute_config(props.point_offset + 2)
-      },
-      a_point_end(_, props) {
-        return props.points.to_attribute_config(props.point_offset + 4)
-      },
-      a_point_next(_, props) {
-        return props.points.to_attribute_config(props.point_offset + 6)
-      },
-      a_show_curr(_, props) {
-        return props.show.to_attribute_config(props.segment_offset)
-      },
-      a_linewidth(_, props) {
-        return per_segment_attr(props.linewidth, props.segment_offset, props.nsegments)
-      },
-      a_line_color(_, props) {
-        return per_segment_attr(props.line_color, props.segment_offset, props.nsegments, 4)
-      },
-      a_line_cap(_, props) {
-        return per_segment_attr(props.line_cap, props.segment_offset, props.nsegments)
-      },
-      a_line_join(_, props) {
-        return per_segment_attr(props.line_join, props.segment_offset, props.nsegments)
-      },
+  const base_attributes: MaybeDynamicAttributes<t.RingStrokeGlyphAttributes, DefaultContext, SolidProps> = {
+    a_position: {
+      buffer: line_geometry,
+      divisor: 0,
     },
-
-    uniforms: {
-      u_canvas_size: regl.prop<Props, "canvas_size">("canvas_size"),
-      u_antialias: regl.prop<Props, "antialias">("antialias"),
-      u_miter_limit: regl.prop<Props, "miter_limit">("miter_limit"),
-      u_offset: regl.prop<Props, "pan_offset">("pan_offset"),
+    a_point_prev(_, props) {
+      return props.points.to_attribute_config(props.point_offset)
     },
+    a_point_start(_, props) {
+      return props.points.to_attribute_config(props.point_offset + 2)
+    },
+    a_point_end(_, props) {
+      return props.points.to_attribute_config(props.point_offset + 4)
+    },
+    a_point_next(_, props) {
+      return props.points.to_attribute_config(props.point_offset + 6)
+    },
+    a_show_curr(_, props) {
+      return props.show.to_attribute_config(props.segment_offset)
+    },
+    a_linewidth(_, props) {
+      return per_segment_attr(props.linewidth, props.segment_offset, props.nsegments)
+    },
+    a_line_color(_, props) {
+      return per_segment_attr(props.line_color, props.segment_offset, props.nsegments, 4)
+    },
+    a_line_cap(_, props) {
+      return per_segment_attr(props.line_cap, props.segment_offset, props.nsegments)
+    },
+    a_line_join(_, props) {
+      return per_segment_attr(props.line_join, props.segment_offset, props.nsegments)
+    },
+  }
 
+  const base_uniforms: MaybeDynamicUniforms<t.RingStrokeGlyphUniforms, DefaultContext, SolidProps> = {
+    u_canvas_size: regl.prop<SolidProps, "canvas_size">("canvas_size"),
+    u_antialias: regl.prop<SolidProps, "antialias">("antialias"),
+    u_miter_limit: regl.prop<SolidProps, "miter_limit">("miter_limit"),
+    u_offset: regl.prop<SolidProps, "pan_offset">("pan_offset"),
+  }
+
+  const shared = {
     elements: line_triangles,
-    instances: regl.prop<Props, "nsegments">("nsegments"),
-
+    instances: regl.prop<SolidProps, "nsegments">("nsegments"),
     blend: {
       enable: true,
       equation: "max",
@@ -686,112 +680,58 @@ ${line_vertex_shader}
         dstRGB: 1,
         dstAlpha: 1,
       },
-    },
+    } as const,
     depth: {enable: false},
-    framebuffer: regl.prop<Props, "framebuffer">("framebuffer"),
+    framebuffer: regl.prop<SolidProps, "framebuffer">("framebuffer"),
     scissor: {
       enable: true,
-      box: regl.prop<Props, "scissor">("scissor"),
+      box: regl.prop<SolidProps, "scissor">("scissor"),
     },
-    viewport: regl.prop<Props, "viewport">("viewport"),
+    viewport: regl.prop<SolidProps, "viewport">("viewport"),
   }
 
-  return regl<Uniforms, Attributes, Props>(config)
+  if (dashed) {
+    return regl<t.RingDashStrokeGlyphUniforms, t.RingDashStrokeGlyphAttributes, DashProps>({
+      ...shared,
+      vert: `#define CLOSED_RING\n#define DASHED\n${line_vertex_shader}`,
+      frag: `#define DASHED\n${line_fragment_shader}`,
+      attributes: {
+        ...base_attributes,
+        a_length_so_far(_, props) {
+          return props.length_so_far.to_attribute_config(props.segment_offset)
+        },
+        a_dash_tex_info(_, props) {
+          return per_segment_attr(props.dash_tex_info, props.segment_offset, props.nsegments, 4)
+        },
+        a_dash_scale(_, props) {
+          return per_segment_attr(props.dash_scale, props.segment_offset, props.nsegments)
+        },
+        a_dash_offset(_, props) {
+          return per_segment_attr(props.dash_offset, props.segment_offset, props.nsegments)
+        },
+      },
+      uniforms: {
+        ...base_uniforms,
+        u_dash_tex: regl.prop<DashProps, "dash_tex">("dash_tex"),
+      },
+    })
+  } else {
+    return regl<t.RingStrokeGlyphUniforms, t.RingStrokeGlyphAttributes, SolidProps>({
+      ...shared,
+      vert: `#define CLOSED_RING\n${line_vertex_shader}`,
+      frag: line_fragment_shader,
+      attributes: base_attributes,
+      uniforms: base_uniforms,
+    })
+  }
+}
+
+function regl_solid_rings(regl: Regl, line_geometry: Buffer, line_triangles: Elements): ReglRenderFunction<t.RingStrokeGlyphProps> {
+  return regl_rings(regl, line_geometry, line_triangles, false)
 }
 
 function regl_dashed_rings(regl: Regl, line_geometry: Buffer, line_triangles: Elements): ReglRenderFunction<t.RingDashStrokeGlyphProps> {
-  type Props = t.RingDashStrokeGlyphProps
-  type Uniforms = t.RingDashStrokeGlyphUniforms
-  type Attributes = t.RingDashStrokeGlyphAttributes
-
-  const config: DrawConfig<Uniforms, Attributes, Props> = {
-    vert: `\
-#define CLOSED_RING
-#define DASHED
-${line_vertex_shader}
-`,
-    frag: `\
-#define DASHED
-${line_fragment_shader}
-`,
-
-    attributes: {
-      a_position: {
-        buffer: line_geometry,
-        divisor: 0,
-      },
-      a_point_prev(_, props) {
-        return props.points.to_attribute_config(props.point_offset)
-      },
-      a_point_start(_, props) {
-        return props.points.to_attribute_config(props.point_offset + 2)
-      },
-      a_point_end(_, props) {
-        return props.points.to_attribute_config(props.point_offset + 4)
-      },
-      a_point_next(_, props) {
-        return props.points.to_attribute_config(props.point_offset + 6)
-      },
-      a_show_curr(_, props) {
-        return props.show.to_attribute_config(props.segment_offset)
-      },
-      a_linewidth(_, props) {
-        return per_segment_attr(props.linewidth, props.segment_offset, props.nsegments)
-      },
-      a_line_color(_, props) {
-        return per_segment_attr(props.line_color, props.segment_offset, props.nsegments, 4)
-      },
-      a_line_cap(_, props) {
-        return per_segment_attr(props.line_cap, props.segment_offset, props.nsegments)
-      },
-      a_line_join(_, props) {
-        return per_segment_attr(props.line_join, props.segment_offset, props.nsegments)
-      },
-      a_length_so_far(_, props) {
-        return props.length_so_far.to_attribute_config(props.segment_offset)
-      },
-      a_dash_tex_info(_, props) {
-        return per_segment_attr(props.dash_tex_info, props.segment_offset, props.nsegments, 4)
-      },
-      a_dash_scale(_, props) {
-        return per_segment_attr(props.dash_scale, props.segment_offset, props.nsegments)
-      },
-      a_dash_offset(_, props) {
-        return per_segment_attr(props.dash_offset, props.segment_offset, props.nsegments)
-      },
-    },
-
-    uniforms: {
-      u_canvas_size: regl.prop<Props, "canvas_size">("canvas_size"),
-      u_antialias: regl.prop<Props, "antialias">("antialias"),
-      u_miter_limit: regl.prop<Props, "miter_limit">("miter_limit"),
-      u_dash_tex: regl.prop<Props, "dash_tex">("dash_tex"),
-      u_offset: regl.prop<Props, "pan_offset">("pan_offset"),
-    },
-
-    elements: line_triangles,
-    instances: regl.prop<Props, "nsegments">("nsegments"),
-
-    blend: {
-      enable: true,
-      equation: "max",
-      func: {
-        srcRGB: 1,
-        srcAlpha: 1,
-        dstRGB: 1,
-        dstAlpha: 1,
-      },
-    },
-    depth: {enable: false},
-    framebuffer: regl.prop<Props, "framebuffer">("framebuffer"),
-    scissor: {
-      enable: true,
-      box: regl.prop<Props, "scissor">("scissor"),
-    },
-    viewport: regl.prop<Props, "viewport">("viewport"),
-  }
-
-  return regl<Uniforms, Attributes, Props>(config)
+  return regl_rings(regl, line_geometry, line_triangles, true)
 }
 
 function regl_polygon(regl: Regl): ReglRenderFunction<t.PolygonGlyphProps> {

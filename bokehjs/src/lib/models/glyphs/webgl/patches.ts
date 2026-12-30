@@ -27,6 +27,8 @@ const STROKE_GRID_LARGE_THRESHOLD = STROKE_GRID_SIZE >> 2
 const MITER_LIMIT_INV_SQR = 1 / (LINE_MITER_LIMIT * LINE_MITER_LIMIT)
 const MAX_PAN_OFFSET = 1e5
 
+let stroke_grid: Int32Array | null = null
+
 type LinearTransform = {
   ax: number
   bx: number
@@ -104,7 +106,6 @@ export class PatchesGL extends BaseGLGlyph {
   private _stroke_dti_buf?: Float32Buffer
   private _stroke_ds_buf?: Float32Buffer
   private _stroke_do_buf?: Float32Buffer
-  private _stroke_grid = new Int32Array(STROKE_GRID_SIZE)
 
   private readonly _linewidth = new Float32Buffer(this.regl_wrapper)
   private readonly _line_color = new NormalizedUint8Buffer(this.regl_wrapper, 4)
@@ -288,7 +289,7 @@ export class PatchesGL extends BaseGLGlyph {
     }
 
     const elem_data = main_gl._element_data
-    if (this._draw_elem_array == null || this._draw_elem_array.length != total_count) {
+    if (this._draw_elem_array == null || this._draw_elem_array.length < total_count) {
       this._draw_elem_array = new Uint32Array(total_count)
     }
     let dst = 0
@@ -298,17 +299,18 @@ export class PatchesGL extends BaseGLGlyph {
       this._draw_elem_array.set(elem_data.subarray(off, off + cnt), dst)
       dst += cnt
     }
+    const data = this._draw_elem_array.subarray(0, total_count)
     if (this._draw_elements == null) {
       this._draw_elements = this.regl_wrapper.elements({
         usage: "dynamic",
         primitive: "triangles",
-        data: this._draw_elem_array,
+        data,
         type: "uint32",
       })
     } else {
       this._draw_elements({
         primitive: "triangles",
-        data: this._draw_elem_array,
+        data,
         type: "uint32",
       })
     }
@@ -339,7 +341,7 @@ export class PatchesGL extends BaseGLGlyph {
     const join_arr = this._line_join.get_array()
     const [pan_x, pan_y] = main_gl._pan_offset
     const aa = LINE_AA_WIDTH / pixel_ratio
-    const grid = this._stroke_grid
+    const grid = stroke_grid ??= new Int32Array(STROKE_GRID_SIZE)
     grid.fill(-1)
 
     let global_layer = -1
