@@ -111,7 +111,8 @@ class DocumentModelManager:
         return id in self._models
 
     def __iter__(self) -> Iterator[Model]:
-        return iter(self._models.values())
+        # Callers may change the document while iterating, e.g. to apply a theme
+        return iter(list(self._models.values()))
 
     def destroy(self) -> None:
         ''' Clean up references to the Documents models

@@ -24,16 +24,20 @@ import pytest
 
 from bokeh.core.has_props import Local
 from bokeh.core.properties import (
+    ColumnData,
     Dict,
     Instance,
     List,
     Nullable,
+    Seq,
     String,
 )
+from bokeh.core.property.singletons import OldValueUnavailable
 from bokeh.core.types import ID
 from bokeh.document import Document
 from bokeh.model import Model
 from bokeh.models import Div, Row
+from bokeh.themes import Theme
 
 # Module under test
 import bokeh.document.models as bdm # isort:skip
@@ -46,6 +50,9 @@ class Node(Model, Local):
     child = Nullable(Instance(Model), default=None)
     children = List(Instance(Model), default=[])
     mapping = Dict(String, Instance(Model), default={})
+
+class NodeColumns(Model, Local):
+    data = ColumnData(String, Seq(Instance(Model)))
 
 def _counted_references(doc: Document) -> dict[ID, int]:
     counts: dict[ID, int] = {}
@@ -565,6 +572,75 @@ class TestIncrementalUpdates:
             rows[0].children = []
         assert recompute.called
         assert div.document is None
+        assert d.models._refcounts == _counted_references(d)
+
+    def test_models_can_change_while_iterating(self) -> None:
+        d, col, rows = self._doc(3)
+        before = set(d.models)
+        visited = set()
+        for model in d.models:
+            visited.add(model)
+            if model in rows:
+                col.children.remove(model)
+                col.children.append(Div())
+        assert visited == before
+        assert all(row.document is None for row in rows)
+
+    def test_theme_that_sets_a_reference(self) -> None:
+        d = Document()
+        nodes = [Node(), Node()]
+        root = Node(children=nodes)
+        d.add_root(root)
+        d.theme = Theme(json={"attrs": {"Node": {"child": Div()}}})
+        assert all(isinstance(node.child, Div) for node in [root, *nodes])
+
+        node = Node()
+        root.children.append(node)
+        assert isinstance(node.child, Div)
+        # The theme changed the references of the node after they were counted
+        assert d.models._refcounts is None
+
+    def test_hinted_change_falls_back_to_recompute(self) -> None:
+        div, streamed = Div(), Div()
+        source = NodeColumns(data=dict(x=[div]))
+        root = Node(child=source)
+        d = Document()
+        d.add_root(root)
+        source.data._stream(d, source, dict(x=[streamed]))
+        with patch.object(d.models, "recompute", wraps=d.models.recompute) as recompute:
+            root.children = [Div()]
+        assert recompute.called
+        assert streamed.document is d
+        assert d.models._refcounts == _counted_references(d)
+
+    def test_unavailable_old_value_falls_back_to_recompute(self) -> None:
+        d, _, rows = self._doc(3)
+        removed = rows[0].children[0]
+        list.remove(rows[0].children, removed)
+        rows[0].trigger("children", OldValueUnavailable, rows[0].children)
+        assert removed.document is None
+        assert d.models._refcounts == _counted_references(d)
+
+    def test_replacement_with_the_same_id_falls_back_to_recompute(self) -> None:
+        d, col, rows = self._doc(2)
+        other = Document.from_json(d.to_json())
+        [copy] = other.roots
+        other.clear()
+        new = copy.children[0]
+        assert new.id == rows[0].id and new is not rows[0]
+
+        col.children[0] = new
+        assert rows[0].document is None
+        assert new.document is d
+        assert d.models.get_by_id(new.id) is new
+        assert d.models._refcounts == _counted_references(d)
+
+    def test_more_changes_than_models_falls_back_to_recompute(self) -> None:
+        d, col, _ = self._doc(1)
+        with patch.object(d.models, "recompute", wraps=d.models.recompute) as recompute:
+            col.children = [Div() for _ in range(len(d.models) + 1)]
+        assert recompute.call_count == 1
+        assert all(m.document is d for m in col.children)
         assert d.models._refcounts == _counted_references(d)
 
     @pytest.mark.parametrize("seed", range(20))
