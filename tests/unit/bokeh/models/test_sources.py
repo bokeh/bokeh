@@ -618,6 +618,33 @@ class TestColumnDataSource:
         assert (ds.data["img"][0] == np.zeros(2)).all()
         assert (ds.data["img"][1] == np.zeros(2)).all()
 
+    def test_patch_conversion_error_leaves_all_columns_unchanged(self) -> None:
+        ds = ColumnDataSource(data=dict(
+            a=[10, 11, 12],
+            b=np.array([20, 21, 22]),
+        ))
+        with pytest.raises(ValueError):
+            ds.patch(dict(
+                a=[(slice(0, 2), [100, 101])],
+                b=[(0, 200), (slice(0, 2), ["x", "y"])],
+            ))
+        assert ds.data["a"] == [10, 11, 12]
+        assert np.array_equal(ds.data["b"], np.array([20, 21, 22]))
+
+    def test_patch_sub_region_reshape_error_leaves_all_columns_unchanged(self) -> None:
+        ds = ColumnDataSource(data=dict(
+            a=[10, 11],
+            img=[np.zeros((2, 2), dtype=int), np.zeros((2, 2), dtype=int)],
+        ))
+        with pytest.raises(ValueError):
+            ds.patch(dict(
+                a=[(0, 99)],
+                img=[((0, 0, slice(None)), [1, 2]), ((1, 0, slice(None)), [1, 2, 3])],
+            ))
+        assert ds.data["a"] == [10, 11]
+        assert np.array_equal(ds.data["img"][0], np.zeros((2, 2), dtype=int))
+        assert np.array_equal(ds.data["img"][1], np.zeros((2, 2), dtype=int))
+
     def test_patch_good_slice_indices(self) -> None:
         ds = bms.ColumnDataSource(data=dict(a=[10, 11, 12, 13, 14, 15], b=[20, 21, 22, 23, 24, 25]))
         ds._document = "doc"

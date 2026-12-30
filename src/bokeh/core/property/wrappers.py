@@ -538,35 +538,54 @@ class PropertyValueColumnData(PropertyValueDict[Sequence[Any]]):
 
         """
         # Retaining complete old columns would defeat incremental patching.
-        for name, patch in patches.items():
-            array: Any = self[name]
+        # Record only overwritten elements/slices so we can roll back if a
+        # later column or patch entry fails conversion or reshaping.
+        undo: list[tuple[Any, Any, Any]] = []
+        try:
+            for name, patch in patches.items():
+                array: Any = self[name]
 
-            # The generic type of PropertyValueColumnData doesn't respect
-            # the implementation of validation in Seq(), so this first
-            # type check is necessary.
-            if isinstance(array, Sequence):
-                if not isinstance(array, MutableSequence):
-                    warn(f"attempted to patch an immutable sequence of type {type(array).__qualname__}")
-                    continue
-            elif isinstance(array, np.ndarray):
-                if not array.flags.writeable:
-                    warn("attempted to patch an immutable numpy array (flags.writable is False)")
-                    continue
-            # No else: branch here, because there is no universal type check
-            # for mutable container like objects that Seq() permits, so
-            # let's try our luck and if it doesn't work out, then the whole
-            # patch gets discarded.
+                # The generic type of PropertyValueColumnData doesn't respect
+                # the implementation of validation in Seq(), so this first
+                # type check is necessary.
+                if isinstance(array, Sequence):
+                    if not isinstance(array, MutableSequence):
+                        warn(f"attempted to patch an immutable sequence of type {type(array).__qualname__}")
+                        continue
+                elif isinstance(array, np.ndarray):
+                    if not array.flags.writeable:
+                        warn("attempted to patch an immutable numpy array (flags.writable is False)")
+                        continue
+                # No else: branch here, because there is no universal type check
+                # for mutable container like objects that Seq() permits, so
+                # let's try our luck and if it doesn't work out, then the whole
+                # patch gets discarded.
 
-            for ind, value in patch:
-                if isinstance(ind, np.integer):
-                    ind = int(ind)
-                if isinstance(ind, (int, slice)):
-                    array[ind] = value
-                else:
-                    i, j = ind[0], tuple(ind[1:])
-                    shape = array[i][j].shape
-                    reshaped = np.asarray(value).reshape(shape)
-                    array[i][j] = reshaped
+                for ind, value in patch:
+                    if isinstance(ind, np.integer):
+                        ind = int(ind)
+                    if isinstance(ind, (int, slice)):
+                        old = array[ind]
+                        prev = (
+                            old.copy()
+                            if isinstance(old, np.ndarray) or (isinstance(ind, slice) and hasattr(old, "copy"))
+                            else old
+                        )
+                        array[ind] = value
+                        undo.append((array, ind, prev))
+                    else:
+                        i, j = ind[0], tuple(ind[1:])
+                        target = array[i]
+                        old = target[j]
+                        shape = old.shape
+                        reshaped = np.asarray(value).reshape(shape)
+                        prev = old.copy() if isinstance(old, np.ndarray) else old
+                        target[j] = reshaped
+                        undo.append((target, j, prev))
+        except Exception:
+            for target, idx, prev in reversed(undo):
+                target[idx] = prev
+            raise
 
         from ...document.events import ColumnsPatchedEvent
         self._notify_owners(Undefined, hint=ColumnsPatchedEvent(doc, source, "data", patches, setter))
