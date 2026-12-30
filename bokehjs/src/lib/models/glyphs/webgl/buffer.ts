@@ -133,23 +133,6 @@ abstract class WrappedBuffer<ArrayType extends WrappedArrayType> {
     }
   }
 
-  // Extract the ith item (of `components` elements) from this buffer into `dst`,
-  // marking `dst` as scalar.  If this buffer is already scalar, returns `this`
-  // unchanged and `dst` is not touched.
-  extract_at<T extends WrappedBuffer<ArrayType>>(this: T, i: number, components: number, dst: T): T {
-    if (this.is_scalar) {
-      return this
-    }
-    const src_arr = this.get_array()
-    const dst_arr = dst.get_sized_array(components)
-    const off = i * components
-    for (let c = 0; c < components; c++) {
-      dst_arr[c] = src_arr[off + c]
-    }
-    dst.update(true)
-    return dst
-  }
-
   // Update ReGL buffer with data contained in array in preparation for passing
   // it to the GPU.  This function must be called after get_sized_array().
   update(is_scalar: boolean = false): void {

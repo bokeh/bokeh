@@ -12,6 +12,7 @@ import type {HatchPattern} from "core/property_mixins"
 import {resolve_line_dash} from "core/visuals/line"
 import {normalize_dash_pattern} from "./dash_cache"
 import {LINE_AA_WIDTH, LINE_MITER_LIMIT} from "./base_line"
+import {join_lookup} from "./webgl_utils"
 import {LinearScale} from "../../scales/linear_scale"
 import {split_rings, build_line_from_ring, POLYGON_AA_WIDTH} from "core/util/polygon"
 import type {SkirtGeometry, RingLineData} from "core/util/polygon"
@@ -361,8 +362,7 @@ export class PatchesGL extends BaseGLGlyph {
       const lw = lw_scalar ? lw_arr[0] : lw_arr[i]
       const join = join_scalar ? join_arr[0] : join_arr[i]
       const halfwidth = 0.5 * (max(lw, 1.0) + aa)
-      // join == 0 corresponds to miter join in join_lookup
-      const padding = halfwidth * (join == 0 ? poly_miter_factors[i] : SQRT2) + 0.5
+      const padding = halfwidth * (join == join_lookup.miter ? poly_miter_factors[i] : SQRT2) + 0.5
       const b_off = 4 * i
       const scissor = this.regl_wrapper.scissor_for_bbox(
         poly_bboxes[b_off] + pan_x, poly_bboxes[b_off + 1] + pan_y,
