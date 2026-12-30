@@ -1,6 +1,6 @@
 import {UIGestures} from "./ui_gestures"
 import {Signal, Signal0} from "./signaling"
-import type {Keys} from "./dom"
+import type {Key, KeyState} from "./keyboard"
 import {offset_bbox} from "./dom"
 import * as events from "./bokeh_events"
 import type {ViewStorage} from "./build_views"
@@ -12,6 +12,7 @@ import type {Tool, ToolView} from "../models/tools/tool"
 import type {ToolLike} from "../models/tools/tool_proxy"
 import type {RendererView} from "../models/renderers/renderer"
 import type {CanvasView} from "../models/canvas/canvas"
+import {CommandRegistry} from "./commands"
 
 import type {TapEvent, PanEvent, PinchEvent, RotateEvent, MoveEvent, KeyModifiers} from "./ui_gestures"
 export type {TapEvent, PanEvent, PinchEvent, RotateEvent, MoveEvent, KeyModifiers} from "./ui_gestures"
@@ -101,10 +102,8 @@ export type UIEvent = GestureEvent | TapEvent | MoveEvent | ScrollEvent
 
 export type KeyEvent = {
   type: "keyup" | "keydown"
-  key: Keys
-  modifiers: KeyModifiers
   native: KeyboardEvent
-}
+} & KeyState
 
 export type EventType = "pan" | "pinch" | "rotate" | "move" | "tap" | "doubletap" | "press" | "pressup" | "scroll"
 
@@ -140,6 +139,9 @@ export class UIEventBus {
   readonly focus:        Signal0<this>         = new Signal0(this, "focus")
   readonly blur:         Signal0<this>         = new Signal0(this, "blur")
 
+  readonly key_strokes: Signal<string, this>   = new Signal(this, "key_strokes")
+  readonly notifications: Signal<string, this> = new Signal(this, "notifications")
+
   readonly hit_area: HTMLElement
   readonly ui_gestures: UIGestures
 
@@ -172,9 +174,6 @@ export class UIEventBus {
     this.on_context_menu = this.on_context_menu.bind(this)
     this.on_mouse_wheel = this.on_mouse_wheel.bind(this)
 
-    this.on_key_down = this.on_key_down.bind(this)
-    this.on_key_up = this.on_key_up.bind(this)
-
     this.on_focus = this.on_focus.bind(this)
     this.on_blur = this.on_blur.bind(this)
 
@@ -186,9 +185,6 @@ export class UIEventBus {
 
     this.hit_area.addEventListener("focus", this.on_focus)
     this.hit_area.addEventListener("blur", this.on_blur)
-
-    this.hit_area.addEventListener("keydown", this.on_key_down)
-    this.hit_area.addEventListener("keyup", this.on_key_up)
   }
 
   remove(): void {
@@ -197,11 +193,13 @@ export class UIEventBus {
     this.hit_area.removeEventListener("contextmenu", this.on_context_menu)
     this.hit_area.removeEventListener("wheel", this.on_mouse_wheel)
 
-    document.removeEventListener("keydown", this.on_key_down)
-    document.removeEventListener("keyup", this.on_key_up)
+    this.hit_area.removeEventListener("focus", this.on_focus)
+    this.hit_area.removeEventListener("blur", this.on_blur)
   }
 
   protected readonly _tools: ViewStorage<ToolLike<Tool>> = new Map()
+
+  readonly commands: CommandRegistry = new CommandRegistry()
 
   register_tool(tool_view: ToolView): void {
     const {model: tool} = tool_view
@@ -210,6 +208,9 @@ export class UIEventBus {
       throw new Error(`${tool} already registered`)
     } else {
       this._tools.set(tool, tool_view)
+      for (const command of tool_view.commands()) {
+        this.commands.register(command)
+      }
     }
   }
 
@@ -718,10 +719,19 @@ export class UIEventBus {
   }
 
   protected _key_event(event: KeyboardEvent): KeyEvent {
+    function normalize(key: string): Key {
+      switch (key) {
+        case "Control":
+        case "Ctl":
+          return "Ctrl"
+        default:
+          return key as Key
+      }
+    }
     return {
       type: event.type as KeyEvent["type"],
-      key: event.key as Keys,
-      modifiers: this._get_modifiers(event),
+      key: normalize(event.key),
+      modifiers: {...this._get_modifiers(event), meta: event.metaKey},
       native: event,
     }
   }
@@ -818,13 +828,32 @@ export class UIEventBus {
     // TODO
   }
 
+  /**
+   * Key bindings are handled by `KeyDispatcher`, which passes key strokes that
+   * weren't consumed by key bindings here (see `on_key()`), so tools only
+   * receive those.
+   */
+  on_key(event: KeyboardEvent): void {
+    if (!event.composedPath().includes(this.hit_area)) {
+      return
+    }
+    switch (event.type) {
+      case "keydown": {
+        this.on_key_down(event)
+        break
+      }
+      case "keyup": {
+        this.on_key_up(event)
+        break
+      }
+    }
+  }
+
   on_key_down(event: KeyboardEvent): void {
-    // NOTE: keyup event triggered unconditionally
     this.trigger(this.keydown, this._key_event(event))
   }
 
   on_key_up(event: KeyboardEvent): void {
-    // NOTE: keyup event triggered unconditionally
     this.trigger(this.keyup, this._key_event(event))
   }
 

@@ -914,6 +914,7 @@ describe("Bug", () => {
             context_menu: null,
           },
           color_scheme: "system",
+          key_bindings: [],
         },
         roots: [{
           $type: "ModelWithUnsetReadonly",
@@ -1787,7 +1788,7 @@ describe("Bug", () => {
         const {view} = await display(p)
         view.canvas_view.events_el.focus()
         expect(gr.data_source.selected.indices).to.be.equal([1])
-        const ev = new KeyboardEvent("keyup", {key: "Escape"})
+        const ev = new KeyboardEvent("keyup", {key: "Escape", bubbles: true, composed: true})
         view.canvas_view.events_el.dispatchEvent(ev)
         await view.ready
         expect(gr.data_source.selected.indices).to.be.equal([])

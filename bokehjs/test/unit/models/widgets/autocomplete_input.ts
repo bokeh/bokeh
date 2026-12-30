@@ -8,16 +8,16 @@ import type {ProvidedCompletions} from "@bokehjs/models/widgets/completions"
 import {ColumnDataSource} from "@bokehjs/models/sources/column_data_source"
 import {delay} from "@bokehjs/core/util/defer"
 import {ValueSubmit} from "@bokehjs/core/bokeh_events"
-import {InputButton} from "@bokehjs/ui/input_button"
+import {platform} from "@bokehjs/core/keyboard"
 
 describe("AutocompleteInput", () => {
   // Shortcuts differ on macOS, which is tested explicitly.
-  const {mac} = InputButton
+  const {mac} = platform
   before_each(() => {
-    InputButton.mac = false
+    platform.mac = false
   })
   after_each(() => {
-    InputButton.mac = mac
+    platform.mac = mac
   })
 
   // Typing changes the text (`input`), while other keys are pressed (`keydown` and `keyup`).
@@ -1030,8 +1030,8 @@ describe("AutocompleteInput", () => {
   })
 
   it("should switch search options with ⌥⌘C, ⌥⌘A, ⌥⌘S and ⌥⇧⌘S on macOS, but not with Option alone", async () => {
-    const {mac} = InputButton
-    InputButton.mac = true
+    const {mac} = platform
+    platform.mac = true
     try {
       const obj = AutocompleteInput.create({completions: ["apple"], case_sensitive: true, search_buttons: ["case_sensitive", "ignore_diacritics", "search_strategy"]})
       const {view} = await display(obj, [500, 300])
@@ -1072,7 +1072,7 @@ describe("AutocompleteInput", () => {
       expect(button("button[aria-label='Ignore diacritics']")).to.be.equal({title: "Ignore diacritics (⌥⌘A)", shortcuts: "Alt+Meta+A"})
       expect(button("button[data-strategy]")).to.be.equal({title: "Includes pattern (⌥⌘S)", shortcuts: "Alt+Meta+S Shift+Alt+Meta+S"})
     } finally {
-      InputButton.mac = mac
+      platform.mac = mac
     }
   })
 

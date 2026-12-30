@@ -3,16 +3,16 @@ import {display} from "#framework/layouts"
 import {mouse_click} from "#framework/interactive"
 
 import {PasswordInput, TextInput} from "@bokehjs/models/widgets"
-import {InputButton} from "@bokehjs/ui/input_button"
+import {platform} from "@bokehjs/core/keyboard"
 
 describe("PasswordInput", () => {
   // Shortcuts differ on macOS, which is tested explicitly.
-  const {mac} = InputButton
+  const {mac} = platform
   before_each(() => {
-    InputButton.mac = false
+    platform.mac = false
   })
   after_each(() => {
-    InputButton.mac = mac
+    platform.mac = mac
   })
 
   it("should expose the state of its toggle button", async () => {
@@ -117,8 +117,8 @@ describe("PasswordInput", () => {
   })
 
   it("should toggle the password with ⌥⌘S on macOS, but not with Option alone", async () => {
-    const {mac} = InputButton
-    InputButton.mac = true
+    const {mac} = platform
+    platform.mac = true
     try {
       const obj = PasswordInput.create({value: "foo"})
       const {view} = await display(obj, null)
@@ -143,7 +143,7 @@ describe("PasswordInput", () => {
       expect((await keydown({key: "s", altKey: true, metaKey: true})).defaultPrevented).to.be.true
       expect(input_el.type).to.be.equal("text")
     } finally {
-      InputButton.mac = mac
+      platform.mac = mac
     }
   })
 })

@@ -1,6 +1,6 @@
 import * as sinon from "sinon"
 
-import {expect} from "#framework/assertions"
+import {expect, expect_instanceof} from "#framework/assertions"
 import {display} from "#framework/layouts"
 import {restorable, spy_instance} from "#framework/util"
 import {actions, xy} from "#framework/interactive"
@@ -19,6 +19,12 @@ import {WheelZoomTool} from "@bokehjs/models/tools/gestures/wheel_zoom_tool"
 import type {XYPlotView} from "@bokehjs/models/plots/xy_plot_canvas"
 import {XYPlot} from "@bokehjs/models/plots/xy_plot"
 import {Range1d} from "@bokehjs/models/ranges/range1d"
+import {KeyBinding} from "@bokehjs/models/ui/key_binding"
+import {CustomJS} from "@bokehjs/models/callbacks/customjs"
+import {SetValue} from "@bokehjs/models/callbacks/set_value"
+import {Title} from "@bokehjs/models/annotations/title"
+import {Panel} from "@bokehjs/models/ui/panel"
+import {Div} from "@bokehjs/models/dom/elements"
 //import type {UIEvent, PanEvent, TapEvent} from "@bokehjs/core/ui_events"
 import type {UIEvent} from "@bokehjs/core/ui_events"
 import type {UIEventBus} from "@bokehjs/core/ui_events"
@@ -147,6 +153,187 @@ describe("ui_event_bus module", () => {
   before_each(async () => {
     plot_view = await new_plot()
     ui_event_bus = plot_view.canvas_view.ui_event_bus
+  })
+
+  describe("key bindings", () => {
+
+    function key(key: string, init: KeyboardEventInit = {}): void {
+      const options = {key, bubbles: true, composed: true, cancelable: true, ...init}
+      ui_event_bus.hit_area.dispatchEvent(new KeyboardEvent("keydown", options))
+      ui_event_bus.hit_area.dispatchEvent(new KeyboardEvent("keyup", options))
+    }
+
+    async function wait_for_commands(): Promise<void> {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    }
+
+    it("should execute commands referenced by tool bindings", async () => {
+      const plot = XYPlot.create({
+        x_range: Range1d.create({start: 0, end: 10}),
+        y_range: Range1d.create({start: 0, end: 10}),
+      })
+      plot.add_tools(PanTool.create())
+      const {view} = await display(plot)
+      ui_event_bus = view.canvas_view.ui_event_bus
+
+      expect(ui_event_bus.commands.has("pan")).to.be.true
+      key("ArrowLeft")
+      await wait_for_commands()
+      const {start, end} = plot.x_range as Range1d
+      expect(start).to.be.below(0)
+      expect(end).to.be.below(10)
+    })
+
+    it("should execute commands referenced by custom bindings with arguments", async () => {
+      const plot = XYPlot.create({
+        x_range: Range1d.create({start: 0, end: 10}),
+        y_range: Range1d.create({start: 0, end: 10}),
+        key_bindings: [KeyBinding.create({keys: "Ctrl+ArrowRight", command: "pan", args: new Map([["direction", "right"]])})],
+      })
+      plot.add_tools(PanTool.create())
+      const {view} = await display(plot)
+      ui_event_bus = view.canvas_view.ui_event_bus
+
+      key("ArrowRight", {ctrlKey: true})
+      await wait_for_commands()
+      const {start, end} = plot.x_range as Range1d
+      expect(start).to.be.above(0)
+      expect(end).to.be.above(10)
+    })
+
+    it("should match the Meta modifier", async () => {
+      const calls: string[] = []
+      const plot = XYPlot.create({
+        x_range: Range1d.create({start: 0, end: 10}),
+        y_range: Range1d.create({start: 0, end: 10}),
+        key_bindings: [
+          KeyBinding.create({keys: "Meta+s", action: () => { calls.push("Meta+s") }}),
+          KeyBinding.create({keys: "Ctrl+s", action: () => { calls.push("Ctrl+s") }}),
+        ],
+      })
+      const {view} = await display(plot)
+      ui_event_bus = view.canvas_view.ui_event_bus
+
+      key("s")
+      key("s", {metaKey: true})
+      key("s", {ctrlKey: true})
+      key("s", {ctrlKey: true, metaKey: true})
+      await wait_for_commands()
+      expect(calls).to.be.equal(["Meta+s", "Ctrl+s"])
+    })
+
+    it("should skip bindings whose CustomJS when condition is false", async () => {
+      const calls: string[] = []
+      const plot = XYPlot.create({
+        x_range: Range1d.create({start: 0, end: 10}),
+        y_range: Range1d.create({start: 0, end: 10}),
+        key_bindings: [
+          KeyBinding.create({keys: "x", priority: 1, when: CustomJS.create({code: "return false"}), action: () => { calls.push("disabled") }}),
+          KeyBinding.create({keys: "x", priority: 0, when: CustomJS.create({code: "return true"}), action: () => { calls.push("enabled") }}),
+        ],
+      })
+      const {view} = await display(plot)
+      ui_event_bus = view.canvas_view.ui_event_bus
+
+      key("x")
+      await wait_for_commands()
+      expect(calls).to.be.equal(["enabled"])
+    })
+
+    it("should execute 'when' and 'action' with the binding's origin as the object", async () => {
+      const objects: unknown[] = []
+      const plot = XYPlot.create({
+        x_range: Range1d.create({start: 0, end: 10}),
+        y_range: Range1d.create({start: 0, end: 10}),
+      })
+      plot.key_bindings = [
+        KeyBinding.create({
+          keys: "x",
+          when: (obj) => { objects.push(obj); return true },
+          action: CustomJS.create({args: {objects}, code: "objects.push(cb_obj)"}),
+        }),
+      ]
+      const {view} = await display(plot)
+      ui_event_bus = view.canvas_view.ui_event_bus
+
+      key("x")
+      await wait_for_commands()
+      expect(objects.length).to.be.equal(2)
+      expect(objects[0]).to.be.identical(plot)
+      expect(objects[1]).to.be.identical(plot)
+    })
+
+    it("should support any Callback as an action", async () => {
+      const plot = XYPlot.create({
+        x_range: Range1d.create({start: 0, end: 10}),
+        y_range: Range1d.create({start: 0, end: 10}),
+      })
+      plot.key_bindings = [KeyBinding.create({keys: "t", action: SetValue.create({obj: plot, attr: "title", value: "Changed"})})]
+      const {view} = await display(plot)
+      ui_event_bus = view.canvas_view.ui_event_bus
+
+      key("t")
+      await wait_for_commands()
+      const {title} = plot
+      expect_instanceof(title, Title)
+      expect(title.text).to.be.equal("Changed")
+    })
+
+    it("should show pending key sequences only while they're pending", async () => {
+      const plot = XYPlot.create({
+        x_range: Range1d.create({start: 0, end: 10}),
+        y_range: Range1d.create({start: 0, end: 10}),
+        key_bindings: [KeyBinding.create({keys: ["Ctrl+k", "r"], command: "reset"})],
+      })
+      const {view} = await display(plot)
+      ui_event_bus = view.canvas_view.ui_event_bus
+
+      const shown = () => {
+        const panels = view.elements.filter((el) => el instanceof Panel)
+        const divs = panels.flatMap((panel) => panel.elements).filter((el) => el instanceof Div)
+        return divs.map((div) => div.children.join(""))
+      }
+
+      expect(shown()).to.be.equal([])
+      key("k", {code: "KeyK", ctrlKey: true})
+      expect(shown()).to.be.equal(["Ctrl+k"])
+      key("r", {code: "KeyR"})
+      await wait_for_commands()
+      expect(shown()).to.be.equal([])
+
+      key("k", {code: "KeyK", ctrlKey: true})
+      expect(shown()).to.be.equal(["Ctrl+k"])
+      key("x", {code: "KeyX"})
+      // the indicator is replaced with a warning
+      expect(shown()).to.be.equal(["unknown key sequence: Ctrl+k x"])
+    })
+
+    it("should notify about invalid and missing arguments", async () => {
+      const plot = XYPlot.create({
+        x_range: Range1d.create({start: 0, end: 10}),
+        y_range: Range1d.create({start: 0, end: 10}),
+        key_bindings: [
+          KeyBinding.create({keys: "Ctrl+ArrowRight", command: "pan", args: new Map([["direction", "nowhere"]])}),
+          KeyBinding.create({keys: "Ctrl+ArrowLeft", command: "pan"}),
+        ],
+      })
+      plot.add_tools(PanTool.create())
+      const {view} = await display(plot)
+      ui_event_bus = view.canvas_view.ui_event_bus
+
+      const messages: string[] = []
+      ui_event_bus.notifications.connect((message) => messages.push(message))
+
+      key("ArrowRight", {ctrlKey: true})
+      await wait_for_commands()
+      key("ArrowLeft", {ctrlKey: true})
+      await wait_for_commands()
+
+      expect(messages).to.be.equal([
+        "invalid value of argument 'direction' of command 'pan'; expected Enum(left, right, up, down, west, east, north, south), got nowhere",
+        "command 'pan' requires argument 'direction'",
+      ])
+    })
   })
 
   describe("_trigger method", () => {
