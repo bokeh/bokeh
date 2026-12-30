@@ -16,7 +16,7 @@ export class FreehandDrawToolView extends EditToolView {
       return
     }
 
-    const renderer = this.model.renderers[0]
+    const renderer = this._draw_renderer(this.model.renderers)
     const point = this._map_drag(ev.sx, ev.sy, renderer)
     if (point == null) {
       return
