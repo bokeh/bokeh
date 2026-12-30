@@ -23,7 +23,7 @@ log = logging.getLogger(__name__)
 
 import contextlib
 import weakref
-from collections import deque
+from collections import Counter, deque
 from typing import (
     TYPE_CHECKING,
     Callable,
@@ -31,12 +31,12 @@ from typing import (
     Iterator,
 )
 
+from ..model import Model
 from ..model.util import visit_immediate_value_references
 from ..util.datatypes import MultiValuedDict
 
 if TYPE_CHECKING:
     from ..core.types import ID
-    from ..model import Model
     from .document import Document
 
 #-----------------------------------------------------------------------------
@@ -56,14 +56,11 @@ class DocumentModelManager:
     Document.
 
     The set of "all models" means specifically all the models reachable from
-    references form a Document's roots.
+    references from a Document's roots.
 
-    The manager also counts the references to each model from the other models
-    in the set, plus one for each time the model appears among the roots. This
-    lets ``references_changed`` update the set by only visiting the models that
-    were added or lost a reference, rather than walking the entire Document.
-    Whenever the counts can't account for a change, the manager falls back to
-    ``recompute``.
+    The manager remembers the immediate references it counted for each model.
+    Notifications can overlap or repeat, so only the difference between those
+    references and the current ones changes the counts.
 
     '''
 
@@ -73,10 +70,11 @@ class DocumentModelManager:
     _new_models: set[Model]
     _models_by_name: MultiValuedDict[str, Model]
     _seen_model_ids: set[ID] = set()
-    _refcounts: dict[ID, int] | None
+    _refcounts: Counter[ID] | None
     _counted_roots: list[Model]
-    _pending: list[tuple[Model, list[Model], list[Model]]]
-    _pending_size: int
+    _outgoing: dict[ID, list[Model]]
+    _dirty: set[Model]
+    _updating: bool
 
     def __init__(self, document: Document):
         '''
@@ -94,8 +92,9 @@ class DocumentModelManager:
         self._seen_model_ids = set()
         self._refcounts = None
         self._counted_roots = []
-        self._pending = []
-        self._pending_size = 0
+        self._outgoing = {}
+        self._dirty = set()
+        self._updating = False
 
     def __len__(self) -> int:
         return len(self._models)
@@ -216,38 +215,12 @@ class DocumentModelManager:
         if self._freeze_count == 0:  # only recompute when completely unfrozen
             self.recompute()
 
-    def references_changed(self, model: Model, old: list[Model], new: list[Model]) -> None:
-        ''' Update the set of all models after the references of one of its
-        models changed, if not currently frozen.
-
-        Only the models reachable from ``old`` and ``new`` are visited, unless
-        the change can't be accounted for, in which case the set of all models
-        is recomputed.
-
-        Args:
-            model (Model) : the model whose references changed
-
-            old (list[Model]) : the models previously referenced by the changed
-                value, once for each reference
-
-            new (list[Model]) : the models now referenced by the changed value,
-                once for each reference
-
-        Returns:
-            None
-
-        '''
-        if self._refcounts is not None:
-            removed, added = _difference(old, new)
-            if not (removed or added):
-                return
-            self._pending.append((model, removed, added))
-            self._pending_size += len(removed) + len(added)
-            if self._pending_size > len(self._models):
-                # cheaper to walk the whole Document than the changes
-                self._discard_refcounts()
-        if self._freeze_count == 0:
-            self._update()
+    def references_changed(self, model: Model) -> None:
+        ''' Reconcile a model's references now or when the manager thaws. '''
+        if self._models.get(model.id) is model:
+            self._dirty.add(model)
+            if self._freeze_count == 0:
+                self._update()
 
     def recompute(self) -> None:
         ''' Recompute the set of all models based on references reachable from
@@ -261,51 +234,8 @@ class DocumentModelManager:
             "previously seen"
 
         '''
-        document = self._document()
-        if document is None:
-            return
-
-        roots = document._all_roots
-        refcounts: dict[ID, int] = {}
-        new_models: dict[ID, Model] = {}
-        # Breadth first from one root at a time, like ``Model.references()``,
-        # so that lazily created defaults are created (and numbered) in the
-        # same order
-        for root in roots:
-            refcounts[root.id] = refcounts.get(root.id, 0) + 1
-            if root.id in new_models:
-                continue
-            new_models[root.id] = root
-            queue = deque([root])
-            while queue:
-                for ref in _references(queue.popleft()):
-                    refcounts[ref.id] = refcounts.get(ref.id, 0) + 1
-                    if ref.id not in new_models:
-                        new_models[ref.id] = ref
-                        queue.append(ref)
-
-        old_models = self._models
-
-        to_detach = [m for id, m in old_models.items() if new_models.get(id) is not m]
-        to_attach = [m for id, m in new_models.items() if old_models.get(id) is not m]
-
-        recomputed_by_name: MultiValuedDict[str, Model] = MultiValuedDict()
-        for mn in new_models.values():
-            if mn.name is not None:
-                recomputed_by_name.add_value(mn.name, mn)
-
-        for md in to_detach:
-            self._seen_model_ids.add(md.id)
-            md._detach_document()
-
         self._discard_refcounts()
-        counted = self._attach(document, to_attach)
-
-        self._models = new_models
-        self._models_by_name = recomputed_by_name
-        if counted:
-            self._refcounts = refcounts
-            self._counted_roots = roots
+        self._update()
 
     # XXX (bev) In theory, this is a potential issue for long-running apps that
     # update the model graph continuously, since this set of "seen" model ids can
@@ -354,172 +284,146 @@ class DocumentModelManager:
     def _pop_freeze(self) -> None:
         self._freeze_count -= 1
         if self._freeze_count == 0:
-            self._update()
+            if self._refcounts is None:
+                self.recompute()
+            else:
+                self._update()
 
     def _discard_refcounts(self) -> None:
         self._refcounts = None
         self._counted_roots = []
-        self._pending.clear()
-        self._pending_size = 0
+        self._outgoing.clear()
+        self._dirty.clear()
 
     def _update(self) -> None:
-        ''' Apply the pending reference changes, falling back to a full
-        recompute if they can't be applied incrementally.
-
-        '''
         document = self._document()
-        if document is None:
+        if document is None or self._updating:
             return
-        if self._refcounts is None or not self._apply_pending(document):
-            self.recompute()
 
-    def _apply_pending(self, document: Document) -> bool:
-        ''' Apply the reference changes recorded since the last update,
-        attaching and detaching models exactly like ``recompute`` would.
+        self._updating = True
+        try:
+            while True:
+                roots = document._all_roots
+                dirty, self._dirty = self._dirty, set()
+                changes = self._apply_pending(roots, dirty)
+                if changes is None:
+                    changes = self._recompute(roots)
+                self._counted_roots = roots
+                self._sync(document, *changes)
+                # Hooks can change both properties and roots, or invalidate the counts.
+                if not self._dirty and self._counted_roots == document._all_roots:
+                    break
+            self._updating = False
+        finally:
+            if self._updating:
+                self._discard_refcounts()
+                self._updating = False
 
-        Every model that lost a reference is a candidate for removal. The
-        candidates and everything they reference are visited, and a candidate
-        is still part of the Document if it has more references than the
-        candidates hold among themselves, which makes it and everything it
-        references reachable from the rest of the Document. The other
-        candidates are detached.
+    def _recompute(self, roots: list[Model]) -> tuple[list[Model], list[Model]]:
+        self._discard_refcounts()
+        models: dict[ID, Model] = {}
+        if any(type(root).references is not Model.references for root in roots):
+            # An override can report reachability that isn't encoded in properties.
+            for root in roots:
+                models.update((model.id, model) for model in root.references())
+        else:
+            counts = Counter(root.id for root in roots)
+            for root in roots:
+                queue = deque([root])
+                while queue:
+                    model = queue.popleft()
+                    if model.id not in models:
+                        models[model.id] = model
+                        self._outgoing[model.id] = refs = _references(model)
+                        counts.update(ref.id for ref in refs)
+                        queue.extend(refs)
+            self._refcounts = counts
 
-        Nothing is modified until the changes have been accounted for, so
-        returning ``False`` leaves the manager as it was for ``recompute``.
+        removed = [m for id, m in self._models.items() if models.get(id) is not m]
+        added = [m for id, m in models.items() if self._models.get(id) is not m]
+        self._models_by_name = MultiValuedDict()
+        for model in self._models.values():
+            if model.name is not None:
+                self._models_by_name.add_value(model.name, model)
+        return removed, added
 
-        '''
-        models = self._models
-        refcounts = self._refcounts
-        assert refcounts is not None
-        if len(refcounts) != len(models):
-            return False
+    def _apply_pending(self, roots: list[Model], dirty: set[Model]) -> tuple[list[Model], list[Model]] | None:
+        counts = self._refcounts
+        if counts is None or len(counts) != len(self._models):
+            return None
+        removed, added = _difference(self._counted_roots, roots)
+        if any(type(root).references is not Model.references for root in added):
+            return None
+        for model in dirty:
+            if self._models.get(model.id) is model:
+                refs = _references(model)
+                lost, gained = _difference(self._outgoing[model.id], refs)
+                self._outgoing[model.id] = refs
+                removed.extend(lost)
+                added.extend(gained)
+        if not (removed or added):
+            return [], []
 
-        roots = document._all_roots
-        changes: list[tuple[Model | None, list[Model], list[Model]]] = list(self._pending)
-        if not _same_models(roots, self._counted_roots):
-            changes.append((None, *_difference(self._counted_roots, roots)))
-        if not changes:
-            return True
+        counts.subtract(ref.id for ref in removed)
+        counts.update(ref.id for ref in added)
 
-        delta: dict[ID, int] = {}
-        removed: list[Model] = []
-        added: list[Model] = []
-        for model, old, new in changes:
-            if model is not None and models.get(model.id) is not model:
-                return False
-            for ref in old:
-                delta[ref.id] = delta.get(ref.id, 0) - 1
-            for ref in new:
-                delta[ref.id] = delta.get(ref.id, 0) + 1
-            removed.extend(old)
-            added.extend(new)
+        # A cycle can keep its own counts positive. Only references from outside
+        # this subgraph, and paths from them, can keep its models attached.
+        internal: Counter[ID] = Counter()
+        candidates: dict[ID, Model] = {}
+        while removed:
+            model = removed.pop()
+            if model.id not in candidates:
+                candidates[model.id] = self._models.get(model.id, model)
+                refs = self._outgoing.get(model.id, [])
+                internal.update(ref.id for ref in refs)
+                removed.extend(refs)
 
-        # Models that are referenced for the first time, along with everything
-        # they reference that isn't part of the Document yet
+        # Don't read a new model until we know its parent is still reachable.
+        queue = deque(m for m in added if candidates.get(m.id) is not m)
+        queue.extend(m for id, m in candidates.items() if counts[id] > internal[id])
         discovered: dict[ID, Model] = {}
-        queue = deque(added)
         while queue:
             model = queue.popleft()
-            known = models.get(model.id, discovered.get(model.id))
-            if known is model:
-                continue
-            elif known is not None:
-                return False
-            discovered[model.id] = model
-            refs = _references(model)
-            for ref in refs:
-                delta[ref.id] = delta.get(ref.id, 0) + 1
-            queue.extend(refs)
-
-        candidates: dict[ID, list[Model]] = {}
-        stack = removed
-        while stack:
-            model = stack.pop()
-            if model.id in candidates:
-                continue
-            known = models.get(model.id, discovered.get(model.id))
+            known = self._models.get(model.id, discovered.get(model.id))
             if known is None:
-                # Added and removed again since the last update
-                continue
+                discovered[model.id] = model
+                self._outgoing[model.id] = refs = _references(model)
+                counts.update(ref.id for ref in refs)
+                queue.extend(refs)
             elif known is not model:
-                return False
-            candidates[model.id] = refs = _references(model)
-            stack.extend(refs)
+                # Deserialization can replace a model with another of the same ID.
+                return None
+            elif model.id in candidates:
+                queue.extend(self._outgoing[model.id])
+            candidates.pop(model.id, None)
 
-        for id, count in delta.items():
-            if count != 0 and id not in models and id not in discovered:
-                return False
-
-        internal: dict[ID, int] = {}
-        for refs in candidates.values():
-            for ref in refs:
-                internal[ref.id] = internal.get(ref.id, 0) + 1
-
-        alive: list[ID] = []
+        detached = []
+        for id, model in candidates.items():
+            if id in self._outgoing:
+                detached.append(model)
+                counts.subtract(ref.id for ref in self._outgoing.pop(id))
         for id in candidates:
-            count = refcounts.get(id, 0) + delta.get(id, 0)
-            inner = internal.get(id, 0)
-            if count < inner:
-                return False
-            elif count > inner:
-                alive.append(id)
+            del counts[id]
+        return detached, list(discovered.values())
 
-        reachable: set[ID] = set()
-        while alive:
-            id = alive.pop()
-            if id not in reachable:
-                reachable.add(id)
-                alive.extend(ref.id for ref in candidates[id] if ref.id in candidates)
+    def _sync(self, document: Document, removed: list[Model], added: list[Model]) -> None:
+        for model in removed:
+            name = model.name
+            self._seen_model_ids.add(model.id)
+            del self._models[model.id]
+            if name is not None:
+                self._models_by_name.remove_value(name, model)
+            model._detach_document()
 
-        garbage = {id for id in candidates if id not in reachable}
-        for id in garbage:
-            for ref in candidates[id]:
-                delta[ref.id] = delta.get(ref.id, 0) - 1
-
-        to_detach = [models[id] for id in garbage if id in models]
-        to_attach = [ma for id, ma in discovered.items() if id not in garbage]
-
-        for md in to_detach:
-            self._seen_model_ids.add(md.id)
-            md._detach_document()
-
-        # Like recompute, leave the models untouched if attaching fails
-        self._discard_refcounts()
-        counted = self._attach(document, to_attach)
-
-        for md in to_detach:
-            del models[md.id]
-            if md.name is not None:
-                self._models_by_name.remove_value(md.name, md)
-        for ma in to_attach:
-            models[ma.id] = ma
-            if ma.name is not None:
-                self._models_by_name.add_value(ma.name, ma)
-
-        if counted:
-            for id, count in delta.items():
-                if id not in garbage:
-                    refcounts[id] = refcounts.get(id, 0) + count
-            for id in garbage:
-                refcounts.pop(id, None)
-            self._refcounts = refcounts
-            self._counted_roots = roots
-        return True
-
-    def _attach(self, document: Document, models: list[Model]) -> bool:
-        ''' Attach new models to the Document, returning whether their
-        references are still the ones that were counted.
-
-        '''
-        counted = True
-        for model in models:
+        for model in added:
             model._attach_document(document)
+            self._models[model.id] = model
             self._new_models.add(model)
-            themed = model.themed_values()
-            if themed and not themed.keys().isdisjoint(model.properties_with_refs()):
-                # Applying the theme changed references counted before attaching
-                counted = False
-        return counted
+            if model.name is not None:
+                self._models_by_name.add_value(model.name, model)
+            # Applying the theme can run callbacks before model.document is set.
+            self._dirty.add(model)
 
 #-----------------------------------------------------------------------------
 # Dev API

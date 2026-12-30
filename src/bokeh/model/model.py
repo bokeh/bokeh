@@ -69,11 +69,7 @@ from ..themes import default as default_theme
 from ..util.callback_manager import EventCallbackManager, PropertyCallbackManager
 from ..util.serialization import make_id, reserve_id
 from .docs import html_repr, process_example
-from .util import (
-    HasDocumentRef,
-    collect_models,
-    visit_value_and_its_immediate_references,
-)
+from .util import HasDocumentRef, collect_models
 
 if TYPE_CHECKING:
     from ..core.has_props import Setter
@@ -1017,28 +1013,11 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
     def _trigger(self, attr: str, old: Any, new: Any,
             hint: DocumentPatchedEvent | None = None, *, setter: Setter | None = None) -> None:
 
-        # The explicit assumption here is that hinted events do not need to
-        # go through all the same invalidation steps. Currently this is the
-        # case for ColumnsStreamedEvent and ColumnsPatchedEvent. However,
-        # this may need to be further refined in the future, if the
-        # assumption does not hold for future hinted events (e.g. the hint
-        # could specify explicitly whether to do normal invalidation or not)
         descriptor = self.lookup(attr)
         if descriptor.property.has_ref and self._document is not None:
-            models = self.document.models
-            if hint is not None:
-                # Hinted changes don't update the model graph, but the
-                # references they change are only known to a recompute
-                models._discard_refcounts()
-            elif old is OldValueUnavailable:
-                models.invalidate()
-            else:
-                old_refs: list[Model] = []
-                new_refs: list[Model] = []
-                visit_value_and_its_immediate_references(old, old_refs.append)
-                visit_value_and_its_immediate_references(new, new_refs.append)
-                if old_refs or new_refs:
-                    models.references_changed(self, old_refs, new_refs)
+            document = self.document
+            assert document is not None
+            document.models.references_changed(self)
         # chain up to invoke callbacks
         super()._trigger(descriptor.name, old, new, hint=hint, setter=setter)
         self._update_callback_policy_values(descriptor.name, new)

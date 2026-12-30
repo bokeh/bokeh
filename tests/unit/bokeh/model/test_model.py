@@ -942,7 +942,7 @@ def test_trigger_skips_reference_walk_for_primitive_properties() -> None:
     doc.add_root(model)
     changes = []
     model.on_change("c", lambda attr, old, new: changes.append(new))
-    with patch("bokeh.model.model.visit_value_and_its_immediate_references") as visitor:
+    with patch("bokeh.model.util.visit_value_and_its_immediate_references") as visitor:
         model.c = [2, 3, 4]
         visitor.assert_not_called()
     assert changes == [[2, 3, 4]]

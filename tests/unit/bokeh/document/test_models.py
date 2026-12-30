@@ -36,7 +36,7 @@ from bokeh.core.property.singletons import OldValueUnavailable
 from bokeh.core.types import ID
 from bokeh.document import Document
 from bokeh.model import Model
-from bokeh.models import Div, Row
+from bokeh.models import CustomJS, Div, Row, TabPanel, Tabs
 from bokeh.themes import Theme
 
 # Module under test
@@ -455,23 +455,176 @@ class TestIncrementalUpdates:
         d.models.flush_synced()
         return d, col, rows
 
-    def test_removal_only_visits_removed_models(self) -> None:
+    # Regressions for #15940
+    def test_shared_js_callback_still_receives_patches(self) -> None:
+        d = Document()
+        a, b = Div(), Div()
+        target = Div()
+        cb = CustomJS(args={"target": target}, code="")
+        a.js_on_change("text", cb)
+        b.js_on_change("text", cb)
+        d.add_root(Row(a, b))
+        d.models.flush_synced()
+        a.js_remove_on_change("text", cb)
+        d.apply_json_patch({"events": [{"kind": "ModelChanged", "model": {"id": cb.id}, "attr": "code", "new": "console.log(1)"}]})
+        assert cb.code == "console.log(1)"
+        assert {cb, target} <= d.models.synced_references
+
+    def test_append_reconciles_cleared_children(self) -> None:
+        d = Document()
+        old, new = Div(name="old"), Div()
+        row = Row(old)
+        d.add_root(row)
+        row.children.clear()
+        row.children.append(new)
+        assert old.document is None
+        assert d.get_model_by_name("old") is None
+        assert new.document is d
+
+    def test_removing_parent_detaches_unreported_children(self) -> None:
+        d = Document()
+        child = Div()
+        row = Row(child)
+        d.add_root(row)
+        row.children.clear()
+        d.remove_root(row)
+        assert child.document is None
+        assert d.models.seen(child.id)
+        assert set(d.models) == d.config.references()
+
+    def test_config_change_reconciles_deleted_default(self) -> None:
+        d = Document()
+        old = d.config.notifications
+        del d.config.notifications
+        current = d.config.notifications
+        d.config.tags = [Div()]
+        assert old is not None and old.document is None
+        assert current is not None and current.document is d
+
+    def test_detach_callback_adds_replacement(self) -> None:
+        d = Document(theme=Theme(json={"attrs": {"Div": {"visible": False}}}))
+        child, replacement = Div(), Div()
+        row = Row(child)
+        d.add_root(row)
+        child.on_change("visible", lambda attr, old, new: row.children.append(replacement))
+        row.children.pop()
+        assert child.document is None
+        assert replacement.document is d
+        assert d.models._refcounts == _counted_references(d)
+
+    def test_theme_publishing_multiple_reference_properties(self) -> None:
+        d = Document()
+        row = Row()
+        d.add_root(row)
+        attrs = {"children": [Div() for _ in range(4)], "tags": [Div() for _ in range(4)]}
+        d.theme = Theme(json={"attrs": {"Row": attrs}})
+        d.remove_root(row)
+        assert set(d.models) == d.config.references()
+
+    def test_transient_panel_is_not_traversed(self) -> None:
+        d = Document()
+        tabs = Tabs()
+        d.add_root(tabs)
+        with d.models.freeze():
+            tabs.tabs.append(TabPanel())
+            tabs.tabs.pop()
+        panel = TabPanel(child=Div())
+        tabs.tabs.append(panel)
+        assert panel.document is d
+
+    def test_transient_panel_on_removed_parent_is_not_traversed(self) -> None:
+        d = Document()
+        tabs = Tabs()
+        d.add_root(tabs)
+        with d.models.freeze():
+            tabs.tabs.append(TabPanel())
+            d.remove_root(tabs)
+        assert set(d.models) == d.config.references()
+
+    def test_scalar_theme_callback_adds_child_on_attach(self) -> None:
+        d = Document(theme=Theme(json={"attrs": {"Row": {"visible": False}}}))
+        row, child = Row(), Div()
+        row.on_change("visible", lambda attr, old, new: row.children.append(child))
+        d.add_root(row)
+        assert child.document is d
+
+    def test_attach_applies_reference_theme(self) -> None:
+        child = Div()
+        d = Document(theme=Theme(json={"attrs": {"Row": {"children": [child]}}}))
+        d.add_root(Row())
+        assert child.document is d
+
+    def test_attach_removes_previous_theme(self) -> None:
+        d = Document()
+        row, child = Row(), Div()
+        row.apply_theme({"children": [child]})
+        d.add_root(row)
+        assert child.document is None
+        assert child.id not in d.models
+
+    def test_detach_removes_themed_name(self) -> None:
+        d = Document()
+        leaf = Div()
+        d.add_root(leaf)
+        d.theme = Theme(json={"attrs": {"Div": {"name": "themed"}}})
+        d.remove_root(leaf)
+        assert d.get_model_by_name("themed") is None
+
+    def test_recompute_respects_root_references(self) -> None:
+        extra = Div()
+        class Extra(Node):
+            def references(self) -> set[Model]:
+                return super().references() | {extra}
+
+        d = Document()
+        root = Extra()
+        d.add_root(root)
+        d.models.recompute()
+        assert extra.document is d
+        d.remove_root(root)
+        assert extra.document is None
+
+    def test_restoring_child_after_failed_attachment(self) -> None:
+        d, other = Document(), Document()
+        before, owned = Div(), Div()
+        other.add_root(owned)
+        row = Row(before)
+        d.add_root(row)
+        with pytest.raises(RuntimeError, match="single document"):
+            row.children = [owned]
+        row.children = [before]
+        assert before.document is d
+        assert owned.document is other
+
+    def test_failed_attachment_does_not_orphan_sibling(self) -> None:
+        d, other = Document(), Document()
+        first, owned = Div(), Div()
+        other.add_root(owned)
+        row = Row()
+        d.add_root(row)
+        with pytest.raises(RuntimeError, match="single document"):
+            row.children = [first, owned]
+        row.children = []
+        assert first.document is None
+
+    def test_removal_only_reads_changed_parent(self) -> None:
         d, col, rows = self._doc(10)
         with patch.object(bdm, "_references", wraps=bdm._references) as refs, \
-             patch.object(d.models, "recompute", wraps=d.models.recompute) as recompute:
+             patch.object(d.models, "_recompute", wraps=d.models._recompute) as recompute:
             col.children.pop()
         assert not recompute.called
-        assert {c.args[0] for c in refs.call_args_list} == {rows[-1], *rows[-1].children}
+        assert {c.args[0] for c in refs.call_args_list} == {col}
         assert rows[-1].document is None
         assert all(m.document is None for m in rows[-1].children)
         assert all(d.models.seen(m.id) for m in [rows[-1], *rows[-1].children])
+        assert d.models._refcounts is not None
         assert len(d.models) == len(d.models._refcounts) == 2 + 1 + 9*3
         assert d.models._refcounts == _counted_references(d)
 
     def test_addition_only_visits_added_models(self) -> None:
         d, col, _ = self._doc(10)
         row = Row(children=[Div(name="a")])
-        with patch.object(d.models, "recompute", wraps=d.models.recompute) as recompute:
+        with patch.object(d.models, "_recompute", wraps=d.models._recompute) as recompute:
             col.children.append(row)
         assert not recompute.called
         assert row.document is d and row.children[0].document is d
@@ -517,7 +670,7 @@ class TestIncrementalUpdates:
         d.add_root(root)
         assert a.document is d and b.document is d
 
-        with patch.object(d.models, "recompute", wraps=d.models.recompute) as recompute:
+        with patch.object(d.models, "_recompute", wraps=d.models._recompute) as recompute:
             root.children = []
         assert not recompute.called
         assert a.document is None and b.document is None
@@ -584,7 +737,7 @@ class TestIncrementalUpdates:
     def test_roots_are_updated_incrementally(self) -> None:
         d, col, rows = self._doc(3)
         row = Row(children=[Div()])
-        with patch.object(d.models, "recompute", wraps=d.models.recompute) as recompute:
+        with patch.object(d.models, "_recompute", wraps=d.models._recompute) as recompute:
             d.add_root(row)
             d.remove_root(col)
         assert not recompute.called
@@ -594,7 +747,7 @@ class TestIncrementalUpdates:
 
     def test_freeze_without_changes_does_not_recompute(self) -> None:
         d, _, _ = self._doc(3)
-        with patch.object(d.models, "recompute") as recompute:
+        with patch.object(d.models, "_recompute") as recompute:
             with d.models.freeze():
                 pass
         assert not recompute.called
@@ -603,19 +756,19 @@ class TestIncrementalUpdates:
         d, col, _ = self._doc(3)
         div = Div()
         d.models[div.id] = div
-        with patch.object(d.models, "recompute", wraps=d.models.recompute) as recompute:
+        with patch.object(d.models, "_recompute", wraps=d.models._recompute) as recompute:
             col.children.pop()
         assert recompute.called
         assert div.id not in d.models
 
-    def test_inconsistent_change_falls_back_to_recompute(self) -> None:
+    def test_unreported_addition_needs_no_recompute(self) -> None:
         d, _, rows = self._doc(3)
         div = Div()
         # an untracked change to the graph, referencing a model that isn't attached
         list.append(rows[0].children, div)
-        with patch.object(d.models, "recompute", wraps=d.models.recompute) as recompute:
+        with patch.object(d.models, "_recompute", wraps=d.models._recompute) as recompute:
             rows[0].children = []
-        assert recompute.called
+        assert not recompute.called
         assert div.document is None
         assert d.models._refcounts == _counted_references(d)
 
@@ -642,23 +795,25 @@ class TestIncrementalUpdates:
         node = Node()
         root.children.append(node)
         assert isinstance(node.child, Div)
-        # The theme changed the references of the node after they were counted
-        assert d.models._refcounts is None
+        themed = d.models.get_by_id(node.child.id)
+        assert themed is not None and themed.document is d
+        assert d.models._refcounts == _counted_references(d)
+        d.remove_root(root)
+        assert themed.document is None
 
-    def test_hinted_change_falls_back_to_recompute(self) -> None:
+    def test_hinted_change_updates_references_immediately(self) -> None:
         div, streamed = Div(), Div()
         source = NodeColumns(data=dict(x=[div]))
         root = Node(child=source)
         d = Document()
         d.add_root(root)
-        source.data._stream(d, source, dict(x=[streamed]))
-        with patch.object(d.models, "recompute", wraps=d.models.recompute) as recompute:
-            root.children = [Div()]
-        assert recompute.called
+        with patch.object(d.models, "_recompute", wraps=d.models._recompute) as recompute:
+            source.data._stream(d, source, dict(x=[streamed]))
+        assert not recompute.called
         assert streamed.document is d
         assert d.models._refcounts == _counted_references(d)
 
-    def test_unavailable_old_value_falls_back_to_recompute(self) -> None:
+    def test_unavailable_old_value_reconciles_counted_references(self) -> None:
         d, _, rows = self._doc(3)
         removed = rows[0].children[0]
         list.remove(rows[0].children, removed)
@@ -680,11 +835,11 @@ class TestIncrementalUpdates:
         assert d.models.get_by_id(new.id) is new
         assert d.models._refcounts == _counted_references(d)
 
-    def test_more_changes_than_models_falls_back_to_recompute(self) -> None:
+    def test_large_replacement_only_reads_new_subtree_and_parent(self) -> None:
         d, col, _ = self._doc(1)
-        with patch.object(d.models, "recompute", wraps=d.models.recompute) as recompute:
+        with patch.object(d.models, "_recompute", wraps=d.models._recompute) as recompute:
             col.children = [Div() for _ in range(len(d.models) + 1)]
-        assert recompute.call_count == 1
+        assert not recompute.called
         assert all(m.document is d for m in col.children)
         assert d.models._refcounts == _counted_references(d)
 
@@ -694,22 +849,13 @@ class TestIncrementalUpdates:
         and compare the managers after every change.
 
         """
-        def run(incremental: bool) -> tuple[list[dict[str, Any]], int]:
+        def run(incremental: bool) -> list[dict[str, Any]]:
             rng = random.Random(seed)
             nodes = [Node(name=rng.choice([None, "a", "b"])) for _ in range(20)]
             d = Document()
             d.add_root(nodes[0])
             dm = d.models
             states: list[dict[str, Any]] = []
-            recomputes = 0
-            recompute = dm.recompute
-            def counting_recompute() -> None:
-                nonlocal recomputes
-                recomputes += 1
-                recompute()
-            dm.recompute = counting_recompute  # type: ignore[method-assign]
-            if not incremental:
-                dm._apply_pending = lambda document: False  # type: ignore[method-assign]
 
             def change() -> None:
                 node = rng.choice(nodes)
@@ -736,23 +882,21 @@ class TestIncrementalUpdates:
                 if rng.random() < 0.1:
                     node.name = rng.choice([None, "a", "b"])
 
-            for _ in range(150):
-                frozen = rng.random() < 0.3
-                with dm.freeze() if frozen else nullcontext():
-                    for _ in range(rng.randrange(1, 5) if frozen else 1):
-                        change()
-                if rng.random() < 0.2:
-                    dm.flush_synced()
-                states.append(_state(d, nodes))
-                if incremental and dm._refcounts is not None:
-                    assert dm._refcounts == _counted_references(d)
-            return states, recomputes
+            with nullcontext() if incremental else patch.object(dm, "_apply_pending", return_value=None):
+                for _ in range(150):
+                    frozen = rng.random() < 0.3
+                    with dm.freeze() if frozen else nullcontext():
+                        for _ in range(rng.randrange(1, 5) if frozen else 1):
+                            change()
+                    if rng.random() < 0.2:
+                        dm.flush_synced()
+                    states.append(_state(d, nodes))
+                    if incremental and dm._refcounts is not None:
+                        assert dm._refcounts == _counted_references(d)
+            return states
 
-        incremental, recomputes = run(True)
-        full, _ = run(False)
-        for step, (a, b) in enumerate(zip(incremental, full)):
+        for step, (a, b) in enumerate(zip(run(True), run(False))):
             assert a == b, f"step {step}"
-        assert recomputes == 0
 
 #-----------------------------------------------------------------------------
 # Dev API
