@@ -184,6 +184,51 @@ class TestDocumentModelManager:
         for m in [m1, m2, m3]:
             assert m._document is None
 
+    @pytest.mark.parametrize("synced", [True, False])
+    def test_destroy_releases_roots(self, synced: bool) -> None:
+        d = Document()
+        root = Row()
+        ref = weakref.ref(root)
+        d.add_root(root)
+        if synced:
+            d.models.flush_synced()
+        del root
+        def watch(event: object) -> None:
+            pass
+        d.on_change(watch)
+        d.destroy(watch)
+        gc.collect()
+        assert ref() is None
+
+    def test_discard_counts_releases_replaced_root(self) -> None:
+        d = Document()
+        root = Row()
+        ref = weakref.ref(root)
+        d.add_root(root)
+        d.models.flush_synced()
+        d.theme = Theme(json={"attrs": {"Row": {"children": [Div()]}}})
+        with d.models.freeze():
+            d.remove_root(root)
+            d.add_root(Row())
+        del root
+        gc.collect()
+        assert ref() is None
+
+    def test_callback_error_does_not_leave_manager_frozen(self) -> None:
+        d = Document()
+        row = Row()
+        d.add_root(row)
+        child = Div()
+        def fail(attr: str, old: object, new: object) -> None:
+            raise ValueError("callback failed")
+        row.on_change("children", fail)
+        with pytest.raises(ValueError, match="callback failed"), d.models.freeze():
+            row.children.append(child)
+        row.remove_on_change("children", fail)
+        other = Div()
+        row.children.append(other)
+        assert child.document is other.document is d
+
     @patch("bokeh.document.models.DocumentModelManager.recompute")
     def test_freeze(self, mock_recompute: MagicMock) -> None:
         d = Document()

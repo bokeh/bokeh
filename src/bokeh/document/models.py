@@ -126,6 +126,7 @@ class DocumentModelManager:
 
         del self._models
         del self._models_by_name
+        self._new_models.clear()
         self._discard_refcounts()
 
     @contextlib.contextmanager
@@ -149,8 +150,10 @@ class DocumentModelManager:
 
         '''
         self._push_freeze()
-        yield
-        self._pop_freeze()
+        try:
+            yield
+        finally:
+            self._pop_freeze()
 
     def get_all_by_name(self, name: str) -> list[Model]:
         ''' Find all the models for this Document with a given name.
@@ -355,6 +358,7 @@ class DocumentModelManager:
 
     def _discard_refcounts(self) -> None:
         self._refcounts = None
+        self._counted_roots = []
         self._pending.clear()
         self._pending_size = 0
 
