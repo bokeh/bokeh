@@ -101,7 +101,7 @@
 
 :host(:focus), :host(:focus-visible) {
   outline: var(--outline-width) var(--outline-style) var(--highlight-color);
-  outline-offset: -1px;
+  outline-offset: calc(var(--outline-width) * -1);
 }
 
 :host::-moz-focus-inner {
