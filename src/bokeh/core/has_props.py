@@ -824,7 +824,8 @@ class HasProps(Serializable):
 
         # All defaults are already visible. Notify reference properties first so
         # the document reflects them before a scalar callback can edit the graph.
-        for k in sorted(old_values, key=lambda k: k not in self.properties_with_refs()):
+        refs = self.properties_with_refs()
+        for k in sorted(old_values, key=lambda k: k not in refs):
             descriptor = self.lookup(k)
             if isinstance(descriptor, PropertyDescriptor):
                 descriptor.trigger_if_changed(self, old_values[k])

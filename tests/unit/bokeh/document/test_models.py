@@ -990,6 +990,20 @@ class TestIncrementalUpdates:
         assert all(m.document is d for m in col.children)
         assert d.models._refcounts == _counted_references(d)
 
+    def test_attach_callback_changes_model_that_is_not_attached_yet(self) -> None:
+        d = Document()
+        d.theme = Theme(json={"attrs": {"Row": {"visible": False}}})
+        row, node, old, new = Row(), Node(), Div(), Div()
+        node.child = old
+        def replace(attr: str, before: bool, after: bool) -> None:
+            node.child = new
+        row.on_change("visible", replace)
+        d.add_root(Node(children=[row, node]))
+        assert node.child is new
+        assert new.document is d
+        assert old.document is None
+        assert d.models._refcounts == _counted_references(d)
+
     @pytest.mark.parametrize("seed", range(20))
     def test_matches_recompute(self, seed: int) -> None:
         incremental = _states(seed, incremental=True)

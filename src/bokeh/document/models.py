@@ -408,7 +408,9 @@ class DocumentModelManager:
         return detached, list(discovered.values())
 
     def _sync(self, document: Document, removed: list[Model], added: list[Model]) -> None:
+        hooked = False
         for model in removed:
+            hooked = hooked or _has_hooks(model)
             name = model.name
             self._seen_model_ids.add(model.id)
             del self._models[model.id]
@@ -423,14 +425,18 @@ class DocumentModelManager:
                     self._index(model)
 
         for model in added:
+            hooked = hooked or _has_hooks(model)
             try:
                 model._attach_document(document)
             finally:
                 if model.document is document:
                     self._index(model)
                     self._new_models.add(model)
-            # Applying the theme can run callbacks before model.document is set.
-            self._dirty.add(model)
+            hooked = hooked or _has_hooks(model)
+
+        if hooked:
+            # Hooks can change any of these models before it could report that.
+            self._dirty.update(added)
 
     def _index(self, model: Model) -> None:
         self._models[model.id] = model
@@ -449,6 +455,18 @@ class DocumentModelManager:
 # Code
 #-----------------------------------------------------------------------------
 
+def _has_hooks(model: Model) -> bool:
+    ''' Whether attaching or detaching a model can run code that changes
+    other models: callbacks for themed values, or an override.
+
+    '''
+    cls = type(model)
+    return (
+        model.themed_values() is not None or
+        cls._attach_document is not Model._attach_document or
+        cls._detach_document is not Model._detach_document
+    )
+
 def _references(model: Model) -> list[Model]:
     ''' The models immediately referenced by a model, once per reference. '''
     refs: list[Model] = []
@@ -458,11 +476,11 @@ def _references(model: Model) -> list[Model]:
 def _difference(old: list[Model], new: list[Model]) -> tuple[list[Model], list[Model]]:
     ''' Return removed and added references, including repetitions. '''
     # Appending or popping shouldn't require building counts for the whole list.
-    for before, after in zip(old, new):
+    for i, (before, after) in enumerate(zip(old, new)):
         if before is not after:
             break
     else:
         return old[len(new):], new[len(old):]
 
-    previous, current = Counter(old), Counter(new)
+    previous, current = Counter(old[i:]), Counter(new[i:])
     return list((previous - current).elements()), list((current - previous).elements())
