@@ -16,8 +16,9 @@ from __future__ import annotations
 import gc
 import random
 import weakref
+from collections import Counter
+from collections.abc import Iterable, Iterator
 from contextlib import nullcontext
-from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -36,6 +37,7 @@ from bokeh.core.property.singletons import OldValueUnavailable
 from bokeh.core.types import ID
 from bokeh.document import Document
 from bokeh.model import Model
+from bokeh.model.util import visit_immediate_value_references
 from bokeh.models import CustomJS, Div, Row, TabPanel, Tabs
 from bokeh.themes import Theme
 
@@ -55,28 +57,109 @@ class NodeColumns(Model, Local):
     data = ColumnData(String, Seq(Instance(Model)))
 
 def _counted_references(doc: Document) -> dict[ID, int]:
-    counts: dict[ID, int] = {}
-    for root in doc._all_roots:
-        counts[root.id] = counts.get(root.id, 0) + 1
+    refs = doc._all_roots
     for model in doc.models:
-        for ref in bdm._references(model):
-            counts[ref.id] = counts.get(ref.id, 0) + 1
-    return counts
+        visit_immediate_value_references(model, refs.append)
+    return Counter(ref.id for ref in refs)
 
-def _state(doc: Document, nodes: list[Node]) -> dict[str, Any]:
-    label = {node.id: i for i, node in enumerate(nodes)}
-    def labels(models: Any) -> list[Any]:
-        return sorted(str(label.get(m.id, m.__class__.__name__)) for m in models)
-    dm = doc.models
-    return dict(
-        models=labels(dm),
-        ids={id == m.id for id, m in dm._models.items()},
-        by_name={name: labels(dm.get_all_by_name(name)) for name in ("a", "b")},
-        attached=[i for i, node in enumerate(nodes) if node.document is doc],
-        seen=[i for i, node in enumerate(nodes) if dm.seen(node.id)],
-        new=labels(m for m in dm._new_models if m.id in label),
-        synced=labels(dm.synced_references),
-    )
+class _Graph:
+    def __init__(self, rng: random.Random) -> None:
+        self.doc = Document()
+        self.nodes = [Node(name=rng.choice([None, "a", "b"])) for _ in range(20)]
+        self.doc.add_root(self.nodes[0])
+        self.callback = CustomJS(args={"target": self.nodes[1]}, code="")
+        self.row = Row()
+        self.row.on_change("visible", self._on_visible)
+        self.theme = Theme(json={"attrs": {"Row": {"visible": False, "tags": [self.nodes[2]]}}})
+        self.foreign = Div()
+        Document().add_root(self.foreign)
+        self.models = [*self.nodes, self.row, self.callback, self.doc.config, self.doc.config.notifications]
+
+    def _on_visible(self, attr: str, old: bool, new: bool) -> None:
+        self.nodes[0].child = None if new else self.nodes[3]
+
+    def change(self, rng: random.Random) -> None:
+        node, other = rng.choice(self.nodes), rng.choice(self.nodes)
+        op = rng.randrange(14)
+        if op == 0:
+            node.child = other
+        elif op == 1:
+            node.child = None
+        elif op == 2:
+            node.children.append(other)
+        elif op == 3 and node.children:
+            node.children.pop(rng.randrange(len(node.children)))
+        elif op == 4:
+            node.children = rng.sample(self.nodes, rng.randrange(4))
+        elif op == 5:
+            node.mapping[rng.choice("xyz")] = other
+        elif op == 6 and node.mapping:
+            del node.mapping[rng.choice(list(node.mapping))]
+        elif op == 7:
+            self.doc.add_root(other)
+        elif op == 8 and len(self.doc.roots) > 1:
+            self.doc.remove_root(rng.choice(self.doc.roots))
+        elif op == 9:
+            old = list(node.children)
+            node.children.append(other)
+            node.trigger("children", old, node.children)
+        elif op == 10:
+            node.children.clear()
+            node.children.append(other)
+        elif op == 11:
+            self.doc.theme = None if self.doc.theme is self.theme else self.theme
+        elif op == 12:
+            if self.row in self.doc.roots:
+                self.doc.remove_root(self.row)
+            else:
+                self.doc.add_root(self.row)
+        elif op == 13:
+            if self.callback in node._js_property_callbacks.get("change:name", []):
+                node.js_remove_on_change("name", self.callback)
+            else:
+                node.js_on_change("name", self.callback)
+        if rng.random() < 0.1:
+            node.name = rng.choice([None, "a", "b"])
+
+    def step(self, rng: random.Random) -> None:
+        if rng.random() < 0.05:
+            with pytest.raises(RuntimeError, match="single document"):
+                self.doc.add_root(self.foreign)
+            self.doc.remove_root(self.foreign)
+        elif rng.random() < 0.3:
+            with self.doc.models.freeze():
+                for _ in range(rng.randrange(1, 5)):
+                    self.change(rng)
+        else:
+            self.change(rng)
+        if rng.random() < 0.2:
+            self.doc.models.flush_synced()
+
+    def state(self) -> dict[str, object]:
+        dm = self.doc.models
+        expected = {m for root in self.doc._all_roots for m in root.references()}
+        assert set(dm) == expected
+        assert all(dm.get_by_id(m.id) is m and m.document is self.doc for m in expected)
+        assert dm._refcounts == _counted_references(self.doc)
+        labels = {m: i for i, m in enumerate(self.models)}
+        def ids(models: Iterable[Model]) -> set[int]:
+            return {labels[m] for m in models}
+        return dict(
+            models=ids(dm),
+            by_name={name: ids(dm.get_all_by_name(name)) for name in ("a", "b")},
+            attached=ids(m for m in labels if m.document is self.doc),
+            seen=ids(m for m in labels if dm.seen(m.id)),
+            new=ids(dm._new_models),
+            synced=ids(dm.synced_references),
+        )
+
+def _states(seed: int, *, incremental: bool) -> Iterator[dict[str, object]]:
+    rng = random.Random(seed)
+    graph = _Graph(rng)
+    with nullcontext() if incremental else patch.object(graph.doc.models, "_apply_pending", return_value=None):
+        for _ in range(150):
+            graph.step(rng)
+            yield graph.state()
 
 #-----------------------------------------------------------------------------
 # General API
@@ -845,57 +928,9 @@ class TestIncrementalUpdates:
 
     @pytest.mark.parametrize("seed", range(20))
     def test_matches_recompute(self, seed: int) -> None:
-        """ Apply the same random changes with and without incremental updates
-        and compare the managers after every change.
-
-        """
-        def run(incremental: bool) -> list[dict[str, Any]]:
-            rng = random.Random(seed)
-            nodes = [Node(name=rng.choice([None, "a", "b"])) for _ in range(20)]
-            d = Document()
-            d.add_root(nodes[0])
-            dm = d.models
-            states: list[dict[str, Any]] = []
-
-            def change() -> None:
-                node = rng.choice(nodes)
-                other = rng.choice(nodes)
-                op = rng.randrange(9)
-                if op == 0:
-                    node.child = other
-                elif op == 1:
-                    node.child = None
-                elif op == 2:
-                    node.children.append(other)
-                elif op == 3 and node.children:
-                    node.children.pop(rng.randrange(len(node.children)))
-                elif op == 4:
-                    node.children = rng.sample(nodes, rng.randrange(4))
-                elif op == 5:
-                    node.mapping[rng.choice("xyz")] = other
-                elif op == 6 and node.mapping:
-                    del node.mapping[rng.choice(list(node.mapping))]
-                elif op == 7:
-                    d.add_root(other)
-                elif op == 8 and len(d.roots) > 1:
-                    d.remove_root(rng.choice(d.roots))
-                if rng.random() < 0.1:
-                    node.name = rng.choice([None, "a", "b"])
-
-            with nullcontext() if incremental else patch.object(dm, "_apply_pending", return_value=None):
-                for _ in range(150):
-                    frozen = rng.random() < 0.3
-                    with dm.freeze() if frozen else nullcontext():
-                        for _ in range(rng.randrange(1, 5) if frozen else 1):
-                            change()
-                    if rng.random() < 0.2:
-                        dm.flush_synced()
-                    states.append(_state(d, nodes))
-                    if incremental and dm._refcounts is not None:
-                        assert dm._refcounts == _counted_references(d)
-            return states
-
-        for step, (a, b) in enumerate(zip(run(True), run(False))):
+        incremental = _states(seed, incremental=True)
+        full = _states(seed, incremental=False)
+        for step, (a, b) in enumerate(zip(incremental, full, strict=True)):
             assert a == b, f"step {step}"
 
 #-----------------------------------------------------------------------------
