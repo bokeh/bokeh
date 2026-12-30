@@ -2965,4 +2965,79 @@ ${view.host_selector} {
       expect(source.get("x")).to.be.equal(new Float64Array([200, 300, 400, 500, 600]))
     })
   })
+
+  describe("in issue #11303", () => {
+    function major_range(color_bar_view: unknown): [number, number] {
+      const {start, end} = (color_bar_view as {_major_range: Range1d})._major_range // XXX: protected
+      return [start, end]
+    }
+
+    it("updates image pixels and ColorBar ranges immediately when switching mappers and changing low/high", async () => {
+      const red: [number, number, number, number] = [255, 0, 0, 255]
+      const blue: [number, number, number, number] = [0, 0, 255, 255]
+      const green: [number, number, number, number] = [0, 255, 0, 255]
+      const magenta: [number, number, number, number] = [255, 0, 255, 255]
+
+      const data = ndarray([0, 1, 2, 4], {dtype: "float32", shape: [2, 2]})
+      const source = ColumnDataSource.create({data: {image: [data]}})
+
+      const cm_first = LinearColorMapper.create({palette: ["#ff0000", "#0000ff"], low: 0, high: 4})
+      const cm_second = LinearColorMapper.create({palette: ["#00ff00", "#ff00ff"], low: 0, high: 4})
+
+      const cbar_first = ColorBar.create({color_mapper: cm_first})
+      const cbar_second = ColorBar.create({color_mapper: cm_second, visible: false})
+
+      const p = fig([250, 250], {
+        x_range: Range1d.create({start: 0, end: 2}),
+        y_range: Range1d.create({start: 0, end: 2}),
+        x_axis_type: null, y_axis_type: null,
+        background_fill_color: "white", outline_line_color: null,
+      })
+      const renderer = p.image({image: {field: "image"}, x: 0, y: 0, dw: 2, dh: 2, source, color_mapper: cm_first})
+      p.add_layout(cbar_first, "right")
+      p.add_layout(cbar_second, "right")
+
+      const {view} = await display(p)
+      const cbar_first_view = view.owner.get_one(cbar_first)
+      const cbar_second_view = view.owner.get_one(cbar_second)
+
+      expect(major_range(cbar_first_view)).to.be.equal([0, 4])
+      expect_pixel(view, [0.5, 0.5], red)
+      expect_pixel(view, [1.5, 1.5], blue)
+
+      cbar_first.visible = false
+      cbar_second.visible = true
+      renderer.glyph.color_mapper = cm_second
+      await view.ready
+
+      expect(major_range(cbar_second_view)).to.be.equal([0, 4])
+      expect_pixel(view, [0.5, 0.5], green)
+      expect_pixel(view, [1.5, 1.5], magenta)
+
+      // Update bounds on both mappers and verify no one-step lag on the active bar or image.
+      cm_first.setv({low: 0, high: 2})
+      cm_second.setv({low: 0, high: 2})
+      await view.ready
+
+      expect(major_range(cbar_second_view)).to.be.equal([0, 2])
+      expect_pixel(view, [0.5, 1.5], magenta)
+
+      // Switch back and confirm the previously hidden bar and image already reflect the updated bounds.
+      cbar_first.visible = true
+      cbar_second.visible = false
+      renderer.glyph.color_mapper = cm_first
+      await view.ready
+
+      expect(major_range(cbar_first_view)).to.be.equal([0, 2])
+      expect_pixel(view, [0.5, 1.5], blue)
+
+      cm_first.setv({low: 1, high: 4})
+      cm_second.setv({low: 1, high: 4})
+      await view.ready
+
+      expect(major_range(cbar_first_view)).to.be.equal([1, 4])
+      expect_pixel(view, [0.5, 0.5], red)
+      expect_pixel(view, [1.5, 1.5], blue)
+    })
+  })
 })
