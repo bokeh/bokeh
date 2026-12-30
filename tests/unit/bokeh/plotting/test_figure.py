@@ -532,6 +532,16 @@ class Test_circle:
 
 
 class Test_hbar_stack:
+    def test_list_valued_line_dash_applies_to_each_glyph(self) -> None:
+        data = {"y": [1, 2], "a": [2, 3], "b": [1, 2]}
+        source = ColumnDataSource(data=data)
+        p = bpf.figure()
+
+        renderers = p.hbar_stack(
+            ["a", "b"], y="y", height=0.6, source=source, line_dash=[6, 3],
+        )
+        assert [r.glyph.line_dash for r in renderers] == [[6, 3], [6, 3]]
+
     def test_returns_renderers(self) -> None:
         fruits = ['Apples', 'Pears', 'Nectarines', 'Plums', 'Grapes', 'Strawberries']
         years = ["2015", "2016", "2017"]
@@ -552,6 +562,23 @@ class Test_hbar_stack:
 
 
 class Test_vbar_stack:
+    def test_tuple_valued_properties_apply_to_each_glyph(self) -> None:
+        data = {"x": [1, 2], "a": [2, 3], "b": [1, 2], "c": [1, 2], "d": [1, 2]}
+        source = ColumnDataSource(data=data)
+        p = bpf.figure()
+
+        two = p.vbar_stack(
+            ["a", "b"], x="x", width=0.6, source=source,
+            border_radius=(16, 0, 16, 0),
+        )
+        assert [r.glyph.border_radius for r in two] == [(16, 0, 16, 0), (16, 0, 16, 0)]
+
+        four = p.vbar_stack(
+            ["a", "b", "c", "d"], x="x", width=0.6, source=source,
+            border_radius=(16, 0, 16, 0),
+        )
+        assert [r.glyph.border_radius for r in four] == [(16, 0, 16, 0)] * 4
+
     def test_returns_renderers(self) -> None:
         fruits = ['Apples', 'Pears', 'Nectarines', 'Plums', 'Grapes', 'Strawberries']
         years = ["2015", "2016", "2017"]

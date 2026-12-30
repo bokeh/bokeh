@@ -53,6 +53,7 @@ from ..models import (
     Scale,
     XYPlot,
 )
+from ..models.glyphs import HArea, HBar, Line, VArea, VBar
 from ..transform import linear_cmap
 from ._graph import get_graph_kwargs
 from ._plot import get_range, get_scale, process_axis_and_grid
@@ -383,7 +384,7 @@ class figure(XYPlot, GlyphAPI):
 
         '''
         result = []
-        for kw in double_stack(stackers, "x1", "x2", **kw):
+        for kw in double_stack(stackers, "x1", "x2", glyph=HArea, **kw):
             result.append(self.harea(**kw))
         return result
 
@@ -428,7 +429,7 @@ class figure(XYPlot, GlyphAPI):
 
         '''
         result = []
-        for kw in double_stack(stackers, "left", "right", **kw):
+        for kw in double_stack(stackers, "left", "right", glyph=HBar, **kw):
             result.append(self.hbar(**kw))
         return result
 
@@ -479,7 +480,7 @@ class figure(XYPlot, GlyphAPI):
 
         '''
         result: list[GlyphRenderer[Line]] = []
-        for kw in single_stack(stackers, spec, **kw):
+        for kw in single_stack(stackers, spec, glyph=Line, **kw):
             result.append(self.line(**kw))
         return result
 
@@ -568,7 +569,7 @@ class figure(XYPlot, GlyphAPI):
 
         '''
         result = []
-        for kw in double_stack(stackers, "y1", "y2", **kw):
+        for kw in double_stack(stackers, "y1", "y2", glyph=VArea, **kw):
             result.append(self.varea(**kw))
         return result
 
@@ -614,7 +615,7 @@ class figure(XYPlot, GlyphAPI):
 
         '''
         result = []
-        for kw in double_stack(stackers, "bottom", "top", **kw):
+        for kw in double_stack(stackers, "bottom", "top", glyph=VBar, **kw):
             result.append(self.vbar(**kw))
         return result
 
