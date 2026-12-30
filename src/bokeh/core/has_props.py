@@ -822,11 +822,12 @@ class HasProps(Serializable):
             if k in self._materialized_themed_defaults:
                 del self._materialized_themed_defaults[k]
 
-        # Emit any change notifications that result
-        for k, v in old_values.items():
+        # All defaults are already visible. Notify reference properties first so
+        # the document reflects them before a scalar callback can edit the graph.
+        for k in sorted(old_values, key=lambda k: k not in self.properties_with_refs()):
             descriptor = self.lookup(k)
             if isinstance(descriptor, PropertyDescriptor):
-                descriptor.trigger_if_changed(self, v)
+                descriptor.trigger_if_changed(self, old_values[k])
 
     def unapply_theme(self) -> None:
         ''' Remove any themed values and restore defaults.

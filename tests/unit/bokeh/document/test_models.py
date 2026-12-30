@@ -595,6 +595,32 @@ class TestIncrementalUpdates:
         assert replacement.document is d
         assert d.models._refcounts == _counted_references(d)
 
+    def test_scalar_theme_callback_moves_synced_reference(self) -> None:
+        d = Document()
+        child = Div()
+        parent = Node(child=child)
+        row = Row()
+        d.add_root(parent)
+        d.add_root(row)
+        d.models.flush_synced()
+        def move(attr: str, old: bool, new: bool) -> None:
+            parent.child = None
+        row.on_change("visible", move)
+        d.theme = Theme(json={"attrs": {"Row": {"visible": False, "tags": [child]}}})
+        assert child in d.models.synced_references
+        assert not d.models.seen(child.id)
+
+    def test_scalar_callback_sees_removed_theme_references(self) -> None:
+        child = Div()
+        d = Document()
+        row = Row()
+        d.add_root(row)
+        d.theme = Theme(json={"attrs": {"Row": {"visible": False, "tags": [child]}}})
+        observed: list[Document | None] = []
+        row.on_change("visible", lambda attr, old, new: observed.append(child.document))
+        d.theme = None
+        assert observed == [None]
+
     def test_theme_publishing_multiple_reference_properties(self) -> None:
         d = Document()
         row = Row()
