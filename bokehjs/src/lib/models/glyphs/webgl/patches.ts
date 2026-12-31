@@ -732,8 +732,13 @@ export class PatchesGL extends BaseGLGlyph {
   }
 
   private _linear_transform(): LinearTransform | null {
-    const [x_scale, y_scale] = this.glyph.renderer.coordinates.scales
-    if (!(x_scale instanceof LinearScale) || !(y_scale instanceof LinearScale)) {
+    const {coordinates} = this.glyph.renderer
+    if (!coordinates.is_separable) {
+      return null
+    }
+    const [x_scale, y_scale] = coordinates.scales
+    if (!(x_scale instanceof LinearScale) || x_scale.constructor != LinearScale ||
+        !(y_scale instanceof LinearScale) || y_scale.constructor != LinearScale) {
       return null
     }
     const x_start = x_scale.source_range.start

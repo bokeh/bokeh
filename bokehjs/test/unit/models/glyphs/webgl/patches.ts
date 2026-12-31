@@ -6,7 +6,7 @@ import {expect_pixel, region_has_ink} from "#framework/pixels"
 import {require_glglyph, WebGLScenario} from "#framework/webgl"
 import {xy} from "#framework/interactive"
 
-import {ColumnDataSource, Range1d} from "@bokehjs/models"
+import {ColumnDataSource, LinearScale, Range1d} from "@bokehjs/models"
 import type {ReglWrapper} from "@bokehjs/models/glyphs/webgl/regl_wrap"
 
 const {cos, PI, sin} = Math
@@ -249,5 +249,47 @@ describe("PatchesGL", () => {
     } finally {
       clear_spy.restore()
     }
+  })
+
+  it("should not use the linear pan fast path for custom LinearScale subclasses", async () => {
+    class InsetLinearScale extends LinearScale {
+      override get s_compute(): (x: number) => number {
+        const {source_range: source, target_range: target} = this
+        const [factor, offset] = LinearScale.linear_compute(
+          source.start, source.end, target.start + 40, target.end - 40,
+        )
+        return (x) => factor*x + offset
+      }
+    }
+
+    const x_range = Range1d.create({start: 0, end: 10})
+    const y_range = Range1d.create({start: 0, end: 10})
+    const p = fig([300, 300], {
+      output_backend: "webgl", x_range, y_range,
+      x_scale: InsetLinearScale.create(),
+      x_axis_type: null, y_axis_type: null,
+      background_fill_color: "white", outline_line_color: null,
+    })
+    const renderer = p.patches({
+      xs: [[4, 7, 7, 4]],
+      ys: [[2, 2, 8, 8]],
+      fill_color: "red",
+      fill_alpha: 1,
+      line_color: null,
+    })
+    const {view} = await display(p)
+    // Test-only inspection of private PatchesGL state.
+    const gl = require_glglyph(view.owner.get_one(renderer).glyph) as unknown as PatchesGLInternal
+    const scenario = new WebGLScenario(view)
+
+    expect_pixel(view, [4.2, 5], [255, 0, 0, 255])
+    expect_pixel(view, [3.8, 5], [255, 255, 255, 255])
+
+    await scenario.mutate(() => {
+      x_range.setv({start: 2, end: 12})
+    })
+    expect(gl._pan_offset).to.be.equal([0, 0])
+    expect_pixel(view, [4.2, 5], [255, 0, 0, 255])
+    expect_pixel(view, [3.8, 5], [255, 255, 255, 255])
   })
 })
