@@ -823,22 +823,27 @@ class HasProps(Serializable):
                 del self._materialized_themed_defaults[k]
 
         # All values changed at once, but callbacks run after each notification
-        self._mark_references_changed(old_values)
-        self._reconcile_references()
+        if self._mark_references_changed(old_values):
+            self._reconcile_references()
 
-        # Emit any change notifications that result
-        for k, v in old_values.items():
+        # Emit any change notifications that result. References go first, so that
+        # clients know new models before other callbacks can change those.
+        for k, v in sorted(old_values.items(), key=lambda item: not self.lookup(item[0]).has_ref):
             descriptor = self.lookup(k)
             if isinstance(descriptor, PropertyDescriptor):
                 descriptor.trigger_if_changed(self, v)
 
-    def _mark_references_changed(self, old_values: dict[str, Any]) -> None:
+    def _mark_references_changed(self, old_values: dict[str, Any]) -> bool:
         ''' Note changed references before anything is notified about them.
 
         Args:
             old_values (dict) : the previous values of the changed properties
 
+        Returns:
+            bool : whether any references may have changed
+
         '''
+        return False
 
     def _reconcile_references(self) -> None:
         ''' Take in all references that were marked as changed. '''

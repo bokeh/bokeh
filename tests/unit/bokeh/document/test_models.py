@@ -1330,6 +1330,87 @@ class TestIncrementalUpdates:
         assert client.roots[0].children == []
         assert [child.id for child in client.roots[1].children] == [x.id]
 
+    def test_adding_a_model_in_a_theme_callback_reaches_the_client(self) -> None:
+        d = Document(theme=Theme(json={"attrs": {"Row": {"visible": False}, "Div": {"height": 77}}}))
+        column, row, x = Column(), Row(), Div()
+        d.add_root(column)
+        d.add_root(row)
+        client = Document.from_json(d.to_json())
+        patches: list[Any] = []
+        d.on_change(lambda event: patches.append(patch_doc([event]).content))
+        def insert(attr: str, old: Any, new: Any) -> None:
+            column.children.append(x)
+            assert x.document is d
+            x.text = "revised"
+        row.on_change("visible", insert)
+        d.remove_root(row)
+        for patch_ in patches:
+            client.apply_json_patch(patch_)
+        [copy] = client.roots[0].children
+        assert (copy.text, copy.height) == ("revised", 77)
+
+    def test_moving_a_removed_model_to_another_document_in_a_callback(self) -> None:
+        d, other = Document(theme=Theme(json={"attrs": {"Row": {"visible": False}}})), Document()
+        x, row = Div(), Row()
+        d.add_root(x)
+        d.add_root(row)
+        def move(attr: str, old: Any, new: Any) -> None:
+            d.remove_root(x)
+            other.add_root(x)
+        row.on_change("visible", move)
+        d.remove_root(row)
+        assert x.document is other
+        assert d.models.get_by_id(x.id) is None
+
+    def test_callback_changes_models_added_with_it(self) -> None:
+        d = Document(theme=Theme(json={"attrs": {"Row": {"visible": False}}}))
+        for _ in range(10):
+            row, column, x = Row(), Column(), Div()
+            d.add_root(column)
+            row.on_change("visible", lambda attr, old, new: column.children.remove(x))
+            column.children = [x, row]
+            assert x.document is None
+            assert not d.models.seen(x.id)
+
+    def test_callback_uses_models_removed_with_it(self) -> None:
+        d = Document(theme=Theme(json={"attrs": {"Row": {"visible": False}}}))
+        for _ in range(10):
+            row, column, x = Row(), Column(), Div()
+            for root in (column, x, row):
+                d.add_root(root)
+            d.models.flush_synced()
+            row.on_change("visible", lambda attr, old, new: column.children.append(x))
+            with d.models.freeze():
+                d.remove_root(x)
+                d.remove_root(row)
+            assert x.document is d
+            assert x in d.models.synced_references
+
+    @pytest.mark.parametrize("attr", ["visible", "height", "name"])
+    def test_theme_callback_changes_a_new_model(self, attr: str) -> None:
+        d, plot = Document(), XYPlot()
+        d.add_root(plot)
+        client = Document.from_json(d.to_json())
+        events: list[Any] = []
+        d.on_change(events.append)
+        plot.on_change(attr, lambda attr, old, new: setattr(plot.title, "text", "revised"))
+        d.theme = Theme(json={"attrs": {"Plot": {"visible": False, "height": 300, "name": "new", "title": "themed"}}})
+        client.apply_json_patch(patch_doc(events).content)
+        assert client.roots[0].title.text == "revised"
+
+    def test_theme_after_deleting_a_default(self) -> None:
+        d, plot = Document(), XYPlot()
+        d.add_root(plot)
+        client = Document.from_json(d.to_json())
+        events: list[Any] = []
+        d.on_change(events.append)
+        del plot.title
+        d.theme = Theme(json={"attrs": {"Plot": {"height": 476}}})
+        plot.title.text = "revised"
+        plot.width = 842
+        client.apply_json_patch(patch_doc(events).content)
+        assert (client.roots[0].width, client.roots[0].height) == (842, 476)
+
     def test_js_callback_removed_while_its_policy_changes(self) -> None:
         d, div, cb = Document(), Div(), CustomJS()
         div.js_on_change("text", cb)

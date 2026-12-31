@@ -84,6 +84,7 @@ class DocumentModelManager:
     _outgoing: dict[ID, list[Model]]
     _dirty: set[Model]
     _updating: bool
+    _nested_updates: int
 
     def __init__(self, document: Document):
         '''
@@ -106,6 +107,7 @@ class DocumentModelManager:
         self._outgoing = {}
         self._dirty = set()
         self._updating = False
+        self._nested_updates = 0
 
     def __len__(self) -> int:
         return len(self._models)
@@ -320,7 +322,12 @@ class DocumentModelManager:
         if document is None:
             return
         if self._updating:
-            self._forget_unreachable(document)
+            # A callback made this change. The events it sends refer to models that
+            # have to be attached or detached by now, so don't leave it for later.
+            removed, added = self._recompute(document._all_roots)
+            self._nested_updates += 1
+            self._sync(document, removed, added)
+            self._discard_refcounts()
             return
 
         self._updating = True
@@ -346,22 +353,6 @@ class DocumentModelManager:
             if self._updating:
                 self._discard_refcounts()
                 self._updating = False
-
-    def _forget_unreachable(self, document: Document) -> None:
-        ''' Treat models that a callback made unreachable as not synced.
-
-        A change made during an update is only taken in afterwards, but clients
-        hear about it right away and drop these models. If a later change uses
-        them again, they have to be sent in full.
-
-        '''
-        reachable: set[Model] = set()
-        for root in document._all_roots:
-            reachable |= root.references()
-        for model in self._models.values():
-            if model not in reachable:
-                self._seen_model_ids.add(model.id)
-                self._new_models.add(model)
 
     def _recompute(self, roots: list[Model]) -> tuple[list[Model], list[Model]]:
         self._discard_refcounts()
@@ -460,9 +451,17 @@ class DocumentModelManager:
         return detached, list(discovered.values())
 
     def _sync(self, document: Document, removed: list[Model], added: list[Model]) -> None:
-        hooked = False
+        nested_updates = self._nested_updates
+        theme = document.theme
+        themed_values = {model: {**(model.themed_values() or {}), **theme._for_class(type(model))} for model in added}
+        # Callbacks can change what is attached, so run them before touching the other models.
+        with_hooks = {model for model in removed if _has_hooks(model, model.themed_values())}
+        with_hooks.update(model for model, themed in themed_values.items() if _has_hooks(model, themed))
+        if with_hooks:
+            removed = sorted(removed, key=lambda model: model not in with_hooks)
+            added = sorted(added, key=lambda model: model not in with_hooks)
+
         for model in removed:
-            hooked = hooked or _has_hooks(model, model.themed_values())
             self._seen_model_ids.add(model.id)
             self._models.pop(model.id, None)
             self._unindex_name(model)
@@ -475,10 +474,13 @@ class DocumentModelManager:
                     self._index(model)
                 else:
                     self._new_models.discard(model)
+            if self._nested_updates != nested_updates:
+                # The rest is out of date, so the update has to start over.
+                self._discard_refcounts()
+                return
 
         for model in added:
-            themed = {**(model.themed_values() or {}), **document.theme._for_class(type(model))}
-            hooked = hooked or _has_hooks(model, themed)
+            themed = themed_values[model]
             # The references were read before the theme applied
             names = themed.keys() & model.properties_with_refs() if themed else ()
             changed = _holds_references(model, names)
@@ -488,15 +490,19 @@ class DocumentModelManager:
                 if model.document is document:
                     self._index(model)
                     self._new_models.add(model)
+            if self._nested_updates != nested_updates:
+                self._discard_refcounts()
+                return
             if changed or _holds_references(model, names):
                 self._dirty.add(model)
 
-        if hooked:
+        if with_hooks:
             # Hooks can change any of these models before it could report that.
             self._dirty.update(added)
 
     def _index(self, model: Model) -> None:
         self._models[model.id] = model
+        self._unindex_name(model)
         self._index_name(model, model.name)
 
     def _index_name(self, model: Model, name: str | None) -> None:
