@@ -114,6 +114,16 @@ class Test_single_stack:
             assert kw["bar"] == "baz"
             assert kw["name"] == names[i]
 
+    def test_line_dash_scalar_not_broadcast(self) -> None:
+        stackers = ['a', 'b', 'c']
+        kws = bps.single_stack(stackers, 'y', line_dash=[6, 3])
+        assert [kw["line_dash"] for kw in kws] == [[6, 3], [6, 3], [6, 3]]
+
+    def test_line_dash_list_broadcast(self) -> None:
+        stackers = ['a', 'b']
+        kws = bps.single_stack(stackers, 'y', line_dash=[[6, 3], [2, 2]])
+        assert [kw["line_dash"] for kw in kws] == [[6, 3], [2, 2]]
+
 
 class Test_double_stack:
     @pytest.mark.parametrize("stackers", [
@@ -206,6 +216,20 @@ class Test_double_stack:
             assert kw["foo"] == [10, 20, 30, 40][i]
             assert kw["bar"] == "baz"
             assert kw["name"] == names[i]
+
+    @pytest.mark.parametrize("stackers", [['a', 'b'], ['a', 'b', 'c', 'd']])
+    def test_border_radius_tuple_not_broadcast(self, stackers: list[str]) -> None:
+        radius = (16, 0, 16, 0)
+        kws = bps.double_stack(stackers, 'bottom', 'top', border_radius=radius)
+        assert [kw["border_radius"] for kw in kws] == [radius] * len(stackers)
+
+    def test_border_radius_list_broadcast(self) -> None:
+        kws_int = bps.double_stack(['a', 'b'], 'bottom', 'top', border_radius=[4, 8])
+        assert [kw["border_radius"] for kw in kws_int] == [4, 8]
+
+        radii = [(16, 0, 16, 0), (0, 16, 0, 16)]
+        kws_tuple = bps.double_stack(['a', 'b'], 'bottom', 'top', border_radius=radii)
+        assert [kw["border_radius"] for kw in kws_tuple] == radii
 
 #-----------------------------------------------------------------------------
 # Private API

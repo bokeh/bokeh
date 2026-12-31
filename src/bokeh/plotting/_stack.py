@@ -41,6 +41,18 @@ __all__ = (
 # Dev API
 #-----------------------------------------------------------------------------
 
+def _is_int(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+def _is_broadcast_sequence(key: str, value: Any) -> bool:
+    if not isinstance(value, (list, tuple)):
+        return False
+    if key == "border_radius" and isinstance(value, tuple) and len(value) == 4 and all(_is_int(x) for x in value):
+        return False
+    if key == "line_dash" and all(_is_int(x) for x in value):
+        return False
+    return True
+
 def _validate_stackers(stackers: object) -> None:
     if not is_SequenceLike(stackers):
         raise ValueError("Stackers must be a sequence")
@@ -51,7 +63,7 @@ def single_stack(stackers: SequenceLike[str], spec: str, **kw: Any) -> list[dict
     if spec in kw:
         raise ValueError(f"Stack property '{spec}' cannot appear in keyword args")
 
-    lengths = { len(x) for x in kw.values() if isinstance(x, (list, tuple)) }
+    lengths = { len(x) for k, x in kw.items() if _is_broadcast_sequence(k, x) }
 
     # lengths will be empty if there are no kwargs supplied at all
     if len(lengths) > 0:
@@ -71,7 +83,7 @@ def single_stack(stackers: SequenceLike[str], spec: str, **kw: Any) -> list[dict
         d[spec] = stack(*s)
 
         for k, v in kw.items():
-            if isinstance(v, (list, tuple)):
+            if _is_broadcast_sequence(k, v):
                 d[k] = v[i]
             else:
                 d[k] = v
@@ -87,7 +99,7 @@ def double_stack(stackers: SequenceLike[str], spec0: str, spec1: str, **kw: Any)
         if name in kw:
             raise ValueError(f"Stack property '{name}' cannot appear in keyword args")
 
-    lengths = { len(x) for x in kw.values() if isinstance(x, (list, tuple)) }
+    lengths = { len(x) for k, x in kw.items() if _is_broadcast_sequence(k, x) }
 
     # lengths will be empty if there are no kwargs supplied at all
     if len(lengths) > 0:
@@ -110,7 +122,7 @@ def double_stack(stackers: SequenceLike[str], spec0: str, spec1: str, **kw: Any)
         d[spec1] = stack(*s1)
 
         for k, v in kw.items():
-            if isinstance(v, (list, tuple)):
+            if _is_broadcast_sequence(k, v):
                 d[k] = v[i]
             else:
                 d[k] = v
