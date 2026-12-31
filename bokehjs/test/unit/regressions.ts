@@ -62,7 +62,8 @@ import {
 } from "@bokehjs/models"
 import {MenuView} from "@bokehjs/models/ui/menus/menu"
 import {CumSum} from "@bokehjs/models/expressions/cumsum"
-import type {VBarView} from "@bokehjs/models/glyphs/vbar"
+import {Stack} from "@bokehjs/models/expressions/stack"
+import {VBarView} from "@bokehjs/models/glyphs/vbar"
 
 import {
   GlobalImportedStyleSheet,
@@ -74,6 +75,7 @@ import {
 import {
   Button,
   CategoricalSlider,
+  Slider,
 } from "@bokehjs/models/widgets"
 
 import {version} from "@bokehjs/version"
@@ -2963,6 +2965,128 @@ ${view.host_selector} {
       source.stream({x: [100, 200, 300, 400, 500, 600]}, 5)
 
       expect(source.get("x")).to.be.equal(new Float64Array([200, 300, 400, 500, 600]))
+    })
+  })
+
+  describe("in issue #12297", () => {
+    it("updates stacked VBar glyphs only once when CustomJS mutates ColumnDataSource in place and emits change", async () => {
+      const fruits = ["Apples", "Pears", "Nectarines"]
+      const source = ColumnDataSource.create({
+        data: {
+          fruits,
+          2015: [2, 1, 4],
+          "2015_org": [2, 1, 4],
+          2016: [5, 3, 4],
+          2017: [3, 2, 4],
+        },
+      })
+
+      const p = fig([300, 250], {x_range: fruits, y_range: [0, 16], tools: ""})
+      p.xgrid.grid_line_color = null
+      p.ygrid.grid_line_color = null
+      const r0 = p.vbar({
+        x: {field: "fruits"},
+        width: 0.9,
+        bottom: {expr: Stack.create({fields: []})},
+        top: {expr: Stack.create({fields: ["2015"]})},
+        fill_color: "#ff0000",
+        line_color: null,
+        source,
+      })
+      const r1 = p.vbar({
+        x: {field: "fruits"},
+        width: 0.9,
+        bottom: {expr: Stack.create({fields: ["2015"]})},
+        top: {expr: Stack.create({fields: ["2015", "2016"]})},
+        fill_color: "#00ff00",
+        line_color: null,
+        source,
+      })
+      const r2 = p.vbar({
+        x: {field: "fruits"},
+        width: 0.9,
+        bottom: {expr: Stack.create({fields: ["2015", "2016"]})},
+        top: {expr: Stack.create({fields: ["2015", "2016", "2017"]})},
+        fill_color: "#0000ff",
+        line_color: null,
+        source,
+      })
+
+      const slider = Slider.create({start: 0, end: 5, value: 0, step: 1})
+      const callback = CustomJS.create({
+        args: {source, slider},
+        code: `
+          const y = source.data["2015"]
+          const y_org = source.data["2015_org"]
+          for (let i = 0; i < y.length; i++) {
+            y[i] = y_org[i] + slider.value
+          }
+          source.change.emit()
+        `,
+      })
+      slider._js_property_callbacks = {"change:value": [callback]}
+
+      const {view} = await display(p)
+      const gv0 = view.owner.get_one(r0).glyph
+      const gv1 = view.owner.get_one(r1).glyph
+      const gv2 = view.owner.get_one(r2).glyph
+      expect_instanceof(gv0, VBarView)
+      expect_instanceof(gv1, VBarView)
+      expect_instanceof(gv2, VBarView)
+
+      const blue = [0, 0, 255, 255]
+      const white = [255, 255, 255, 255]
+
+      expect(gv0.top).to.be.equal(new Float64Array([2, 1, 4]))
+      expect(gv1.bottom).to.be.equal(new Float64Array([2, 1, 4]))
+      expect(gv1.top).to.be.equal(new Float64Array([7, 4, 8]))
+      expect(gv2.bottom).to.be.equal(new Float64Array([7, 4, 8]))
+      expect(gv2.top).to.be.equal(new Float64Array([10, 6, 12]))
+      expect_pixel(view, [0.5, 10.5], white)
+      expect_pixel(view, [0.5, 11.5], white)
+
+      slider.value = 1
+      await defer()
+      await view.ready
+      expect(gv0.top).to.be.equal(new Float64Array([3, 2, 5]))
+      expect(gv1.bottom).to.be.equal(new Float64Array([3, 2, 5]))
+      expect(gv1.top).to.be.equal(new Float64Array([8, 5, 9]))
+      expect(gv2.bottom).to.be.equal(new Float64Array([8, 5, 9]))
+      expect(gv2.top).to.be.equal(new Float64Array([11, 7, 13]))
+      expect_pixel(view, [0.5, 10.5], blue)
+      expect_pixel(view, [0.5, 11.5], white)
+
+      slider.value = 2
+      await defer()
+      await view.ready
+      expect(gv0.top).to.be.equal(new Float64Array([4, 3, 6]))
+      expect(gv1.bottom).to.be.equal(new Float64Array([4, 3, 6]))
+      expect(gv1.top).to.be.equal(new Float64Array([9, 6, 10]))
+      expect(gv2.bottom).to.be.equal(new Float64Array([9, 6, 10]))
+      expect(gv2.top).to.be.equal(new Float64Array([12, 8, 14]))
+      expect_pixel(view, [0.5, 11.5], blue)
+      expect_pixel(view, [0.5, 12.5], white)
+
+      slider.value = 3
+      await defer()
+      await view.ready
+      expect(gv0.top).to.be.equal(new Float64Array([5, 4, 7]))
+      expect(gv1.bottom).to.be.equal(new Float64Array([5, 4, 7]))
+      expect(gv1.top).to.be.equal(new Float64Array([10, 7, 11]))
+      expect(gv2.bottom).to.be.equal(new Float64Array([10, 7, 11]))
+      expect(gv2.top).to.be.equal(new Float64Array([13, 9, 15]))
+      expect_pixel(view, [0.5, 12.5], blue)
+
+      slider.value = 0
+      await defer()
+      await view.ready
+      expect(gv0.top).to.be.equal(new Float64Array([2, 1, 4]))
+      expect(gv1.bottom).to.be.equal(new Float64Array([2, 1, 4]))
+      expect(gv1.top).to.be.equal(new Float64Array([7, 4, 8]))
+      expect(gv2.bottom).to.be.equal(new Float64Array([7, 4, 8]))
+      expect(gv2.top).to.be.equal(new Float64Array([10, 6, 12]))
+      expect_pixel(view, [0.5, 10.5], white)
+      expect_pixel(view, [0.5, 11.5], white)
     })
   })
 })
