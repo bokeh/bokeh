@@ -730,7 +730,7 @@ class PropertyDescriptor[GetType, SetType = GetType]:
         # Normally we want a "no-op" if the new value and old value are identical
         # but some hinted events are in-place. This check will allow those cases
         # to continue on to the notification machinery
-        if self.property.matches(value, old) and (hint is None):
+        if hint is None and self.property.matches(value, old):
             return
 
         was_set = self.name in obj._property_values

@@ -433,46 +433,53 @@ class ColumnDataSource(ColumnarDataSource):
         '''
         import narwhals.stable.v1 as nw
 
-        if nw.dependencies.is_pandas_like_dataframe(df):
-            pdx = nw.get_native_namespace(nw.from_native(df))
-            _df = df.copy()
-
-            # Flatten columns
-            if isinstance(_df.columns, pdx.MultiIndex):
-                try:
-                    _df.columns = ['_'.join(col) for col in _df.columns.values]
-                except TypeError:
-                    raise TypeError('Could not flatten MultiIndex columns. '
-                                    'use string column names or flatten manually')
-            # Transform columns CategoricalIndex in list
-            if isinstance(_df.columns, pdx.CategoricalIndex):
-                _df.columns = _df.columns.tolist()
-            # Flatten index
-            index_name = ColumnDataSource._df_index_name(_df)
-            if index_name == 'index':
-                _df.index = pdx.Index(_df.index.values)
-            else:
-                _df.index = pdx.Index(_df.index.values, name=index_name)
-            _df = _df.reset_index()
-            _df = nw.from_native(_df, eager_only=True)
-        else:
-            _df = nw.from_native(df, eager_only=True)
-            if 'index' in _df.columns and 'level_0' in _df.columns:
-                raise ValueError('Could use dataframe with both "index" and "level_0" as column names.')
-            elif 'index' in _df.columns:
-                # Mirror pandas `reset_index` behaviour
-                _df = _df.with_row_index('level_0')
-            else:
-                _df = _df.with_row_index()
-
-        new_data: DataDict = {}
-        for column, series in _df.to_dict(as_series=True).items():
-            array = series.to_numpy()
+        def _ensure_writeable(array: npt.NDArray[Any]) -> npt.NDArray[Any]:
             try:
                 array.flags.writeable = True # override Pandas copy-on-write behavior
             except ValueError:
                 array = array.copy() # some arrays aren't writable, so just copy them
-            new_data[column] = array
+            return array
+
+        if nw.dependencies.is_pandas_like_dataframe(df):
+            pdx = nw.get_native_namespace(nw.from_native(df))
+
+            # Flatten columns without copying or mutating df
+            if isinstance(df.columns, pdx.MultiIndex):
+                try:
+                    columns: list[Any] = ['_'.join(col) for col in df.columns.values]
+                except TypeError:
+                    raise TypeError('Could not flatten MultiIndex columns. '
+                                    'use string column names or flatten manually')
+            elif isinstance(df.columns, pdx.CategoricalIndex):
+                columns = df.columns.tolist()
+            else:
+                columns = list(df.columns)
+
+            # Resolve index column name matching pandas reset_index() collision rules
+            index_name = ColumnDataSource._df_index_name(df)
+            if index_name == 'index' and index_name in columns:
+                index_name = 'level_0'
+            if index_name in columns:
+                raise ValueError(f'cannot insert {index_name}, already exists')
+
+            new_data: DataDict = {}
+            new_data[index_name] = _ensure_writeable(np.asarray(df.index.values))
+            for i, column in enumerate(columns):
+                new_data[column] = _ensure_writeable(df.iloc[:, i].to_numpy())
+            return new_data
+
+        _df = nw.from_native(df, eager_only=True)
+        if 'index' in _df.columns and 'level_0' in _df.columns:
+            raise ValueError('Could use dataframe with both "index" and "level_0" as column names.')
+        elif 'index' in _df.columns:
+            # Mirror pandas `reset_index` behaviour
+            _df = _df.with_row_index('level_0')
+        else:
+            _df = _df.with_row_index()
+
+        new_data = {}
+        for column, series in _df.to_dict(as_series=True).items():
+            new_data[column] = _ensure_writeable(series.to_numpy())
 
         return new_data
 

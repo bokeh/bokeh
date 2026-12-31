@@ -1177,6 +1177,26 @@ Lime,Green,99,$0.39
         assert df.index.names == [None, None]
         assert bms.ColumnDataSource._df_index_name(df) == "index"
 
+    def test__data_from_df_does_not_mutate_multiindex_columns(self) -> None:
+        cols = pd.MultiIndex.from_tuples([("a", "x"), ("b", "y")])
+        df = pd.DataFrame([[1, 2], [3, 4]], columns=cols)
+        data = bms.ColumnDataSource._data_from_df(df)
+        assert isinstance(df.columns, pd.MultiIndex)
+        assert list(data.keys()) == ["index", "a_x", "b_y"]
+        assert np.array_equal(data["a_x"], np.array([1, 3]))
+        assert np.array_equal(data["b_y"], np.array([2, 4]))
+
+    def test__data_from_df_index_column_collision(self) -> None:
+        df = pd.DataFrame({"index": [10, 20], "a": [1, 2]})
+        data = bms.ColumnDataSource._data_from_df(df)
+        assert list(data.keys()) == ["level_0", "index", "a"]
+        assert np.array_equal(data["level_0"], np.array([0, 1]))
+
+    def test__data_from_df_index_and_level_0_collision_raises(self) -> None:
+        df = pd.DataFrame({"index": [10, 20], "level_0": [30, 40]})
+        with pytest.raises(ValueError, match="cannot insert level_0, already exists"):
+            bms.ColumnDataSource._data_from_df(df)
+
 
 class TestDataTable:
     def test_from_data_with_dataframe(self):
