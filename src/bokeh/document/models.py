@@ -77,6 +77,7 @@ class DocumentModelManager:
     _seen_model_ids: set[ID] = set()
     _refcounts: Counter[ID] | None
     _counted_roots: list[Model]
+    _counted_models: dict[ID, Model]
     _outgoing: dict[ID, list[Model]]
     _dirty: set[Model]
     _updating: bool
@@ -98,6 +99,7 @@ class DocumentModelManager:
         self._seen_model_ids = set()
         self._refcounts = None
         self._counted_roots = []
+        self._counted_models = {}
         self._outgoing = {}
         self._dirty = set()
         self._updating = False
@@ -300,6 +302,7 @@ class DocumentModelManager:
     def _discard_refcounts(self) -> None:
         self._refcounts = None
         self._counted_roots = []
+        self._counted_models = {}
         self._outgoing.clear()
         self._dirty.clear()
 
@@ -355,6 +358,7 @@ class DocumentModelManager:
                         unique = False
             # Counts by ID can't tell different models with the same ID apart
             self._refcounts = counts if unique else None
+            self._counted_models = self._models
 
         removed = [m for id, m in self._models.items() if models.get(id) is not m]
         added = [m for id, m in models.items() if self._models.get(id) is not m]
@@ -366,7 +370,8 @@ class DocumentModelManager:
 
     def _apply_pending(self, roots: list[Model], dirty: set[Model]) -> tuple[list[Model], list[Model]] | None:
         counts = self._refcounts
-        if counts is None or len(counts) != len(self._models):
+        # Code outside of this class may have written to the models
+        if counts is None or self._counted_models is not self._models or len(counts) != len(self._models):
             return None
         removed, added = _difference(self._counted_roots, roots)
         if any(type(root).references is not Model.references for root in added):
@@ -429,7 +434,7 @@ class DocumentModelManager:
         for model in removed:
             hooked = hooked or _has_hooks(model)
             self._seen_model_ids.add(model.id)
-            del self._models[model.id]
+            self._models.pop(model.id, None)
             self._unindex_name(model)
             try:
                 model._detach_document()

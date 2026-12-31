@@ -910,6 +910,37 @@ class TestIncrementalUpdates:
         assert recompute.called
         assert div.id not in d.models
 
+    def test_setitem_with_an_existing_id_falls_back_to_recompute(self) -> None:
+        d, col, rows = self._doc(3)
+        d.models[rows[0].id] = Div()
+        col.children.pop()
+        assert d.models.get_by_id(rows[0].id) is rows[0]
+        assert d.models._refcounts == _counted_references(d)
+
+    def test_replaced_index_falls_back_to_recompute(self) -> None:
+        d, col, rows = self._doc(2)
+        old, new = rows[0], Row(children=[Div(), Div()])
+        # Panel updates the models itself to avoid walking the whole document
+        list.__setitem__(col.children, 0, new)
+        for model in (old, *old.children):
+            model._detach_document()
+        for model in (new, *new.children):
+            model._attach_document(d)
+        d.models._models = {m.id: m for m in [*col.references(), d.config, d.config.notifications]}
+
+        rows[1].children.pop()
+        assert set(d.models) == {*col.references(), d.config, d.config.notifications}
+        assert d.models._refcounts == _counted_references(d)
+
+    @pytest.mark.parametrize("frozen", [False, True])
+    def test_invalidate_picks_up_unreported_changes(self, frozen: bool) -> None:
+        d, _, rows = self._doc(2)
+        div = Div()
+        with d.models.freeze() if frozen else nullcontext():
+            list.append(rows[0].children, div)
+            d.models.invalidate()
+        assert div.document is d
+
     def test_unreported_addition_needs_no_recompute(self) -> None:
         d, _, rows = self._doc(3)
         div = Div()
