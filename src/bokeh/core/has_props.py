@@ -822,13 +822,22 @@ class HasProps(Serializable):
             if k in self._materialized_themed_defaults:
                 del self._materialized_themed_defaults[k]
 
-        # All defaults are already visible. Notify reference properties first so
-        # the document reflects them before a scalar callback can edit the graph.
-        refs = self.properties_with_refs()
-        for k in sorted(old_values, key=lambda k: (k not in refs, k)):
+        # All values changed at once, but callbacks run after each notification
+        self._reconcile_references(old_values)
+
+        # Emit any change notifications that result
+        for k, v in old_values.items():
             descriptor = self.lookup(k)
             if isinstance(descriptor, PropertyDescriptor):
-                descriptor.trigger_if_changed(self, old_values[k])
+                descriptor.trigger_if_changed(self, v)
+
+    def _reconcile_references(self, old_values: dict[str, Any]) -> None:
+        ''' Take in changed references before anything is notified about them.
+
+        Args:
+            old_values (dict) : the previous values of the changed properties
+
+        '''
 
     def unapply_theme(self) -> None:
         ''' Remove any themed values and restore defaults.

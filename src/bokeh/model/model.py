@@ -722,12 +722,11 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
             for name, policies in self._js_property_callback_policies.items()
         }
         event_policies = callback_policies.setdefault(event, {})
-        if event not in self._js_property_callbacks:
-            self._js_property_callbacks[event] = []
+        all_callbacks = list(self._js_property_callbacks.get(event, []))
         for callback in callbacks:
-            existing = callback in self._js_property_callbacks[event]
+            existing = callback in all_callbacks
             if not existing:
-                self._js_property_callbacks[event].append(callback)
+                all_callbacks.append(callback)
             policies = event_policies.get(callback.id, [_IMMEDIATE_POLICY] if existing else [])
             if policy not in policies:
                 policies.append(policy)
@@ -738,6 +737,7 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
         if not event_policies:
             callback_policies.pop(event, None)
         self._js_property_callback_policies = callback_policies
+        self._js_property_callbacks[event] = all_callbacks
         self.trigger('_js_property_callbacks', old, self._js_property_callbacks)
 
     def js_remove_on_change(self, event: str, *callbacks: JSChangeCallback) -> None:
@@ -1044,6 +1044,17 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
         doc.theme.apply_to_model(self)
         self.document = doc
         self._update_event_callbacks()
+
+    def _reconcile_references(self, old_values: dict[str, Any]) -> None:
+        document = self.document
+        if document is None or self._document is None:
+            return
+        refs = self.properties_with_refs()
+        if "name" in old_values or any(
+            has_immediate_references(old) or has_immediate_references(getattr(self, name))
+            for name, old in old_values.items() if name in refs
+        ):
+            document.models.references_changed(self)
 
     def _detach_document(self) -> None:
         ''' Detach a model from a Bokeh |Document|.

@@ -40,7 +40,15 @@ from bokeh.embed import embed
 from bokeh.events import DocumentReady
 from bokeh.model import Model
 from bokeh.model.util import visit_immediate_value_references
-from bokeh.models import CustomJS, Div, Row, TabPanel, Tabs
+from bokeh.models import (
+    Column,
+    ColumnDataSource,
+    CustomJS,
+    Div,
+    Row,
+    TabPanel,
+    Tabs,
+)
 from bokeh.themes import Theme
 
 # Module under test
@@ -1120,6 +1128,68 @@ class TestIncrementalUpdates:
         assert first.document is None
         assert second.document is d
         assert d.models.get_by_id(second.id) is second
+
+    def test_callback_shared_by_a_clone_stays_attached(self) -> None:
+        d, a = Document(), Div()
+        a.js_on_change("text", CustomJS())
+        b = a.clone()
+        d.add_root(a)
+        d.add_root(b)
+        x = CustomJS()
+        a.js_on_change("text", x)
+        d.remove_root(a)
+        assert x in b.references()
+        assert x.document is d
+
+    def test_theme_callback_sees_all_references_of_the_theme(self) -> None:
+        d, x, row = Document(), Div(), Row()
+        owner = Column(x)
+        d.add_root(owner)
+        d.add_root(row)
+        d.models.flush_synced()
+        row.on_change("styles", lambda attr, old, new: owner.children.pop())
+        d.theme = Theme(json={"attrs": {"Row": {"styles": {"color": "red"}, "tags": [x]}}})
+        assert row.tags == [x]
+        assert not d.models.seen(x.id)
+        assert x in d.models.synced_references
+
+    def test_theme_callback_finds_model_by_its_new_name(self) -> None:
+        d, row = Document(), Row()
+        d.add_root(row)
+        found: list[Model | None] = []
+        row.on_change("tags", lambda attr, old, new: found.append(d.get_model_by_name("new")))
+        d.theme = Theme(json={"attrs": {"Row": {"name": "new", "tags": [Div()]}}})
+        assert found == [row]
+
+    def test_deleted_default_is_detached(self) -> None:
+        d, source = Document(), ColumnDataSource(data={"x": [1]})
+        d.add_root(source)
+        old = source.selection_policy
+        del source.selection_policy
+        assert old.document is None
+        assert source.selection_policy.document is d
+
+    def test_updating_a_dict_in_place(self) -> None:
+        d, x, y = Document(), Div(), Div()
+        callback = CustomJS(args={"v": x})
+        d.add_root(callback)
+        callback.args |= {"v": y}
+        assert x.document is None
+        assert y.document is d
+
+    def test_theme_without_callbacks_reads_new_models_once(self) -> None:
+        d = Document(theme=Theme(json={"attrs": {"Div": {"text": "themed"}, "Row": {"styles": {"color": "red"}}}}))
+        root = Row(children=[Div() for _ in range(5)])
+        with patch.object(bdm, "_references", wraps=bdm._references) as refs:
+            d.add_root(root)
+        assert [c.args[0] for c in refs.call_args_list].count(root) == 1
+
+    def test_index_written_directly_falls_back_to_recompute(self) -> None:
+        d, col, _ = self._doc(2)
+        div = Div()
+        d.models._models[div.id] = div
+        col.children.pop()
+        assert div.id not in d.models
 
     @pytest.mark.parametrize("seed", range(20))
     def test_matches_recompute(self, seed: int) -> None:

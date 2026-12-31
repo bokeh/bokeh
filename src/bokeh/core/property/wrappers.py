@@ -171,10 +171,8 @@ class PropertyValueContainer:
     def _notify_owners(self, old: Any, hint: DocumentPatchedEvent | None = None) -> None:
         if len(self._owners) > 1:
             # All owners changed at once, but are notified one after the other
-            from ...model import Model
-            for (owner, _) in self._owners:
-                if isinstance(owner, Model) and owner.document is not None:
-                    owner.document.models.mark_changed(owner)
+            for (owner, descriptor) in self._owners:
+                owner._reconcile_references({descriptor.name: old})
         for (owner, descriptor) in self._owners:
             descriptor._notify_mutated(owner, old, hint=hint)
 
@@ -374,6 +372,10 @@ class PropertyValueDict[T_Val](PropertyValueContainer, dict[str, T_Val]):
     @notify_owner
     def __setitem__(self, i: str, y: T_Val) -> None:
         return super().__setitem__(i, y)
+
+    @notify_owner
+    def __ior__(self, y: Any) -> PropertyValueDict[T_Val]: # type: ignore[override]
+        return super().__ior__(y)
 
     @notify_owner
     def clear(self) -> None:

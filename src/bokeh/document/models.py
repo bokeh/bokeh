@@ -26,13 +26,14 @@ import weakref
 from collections import Counter, deque
 from typing import (
     TYPE_CHECKING,
+    Any,
     Callable,
     Generator,
     Iterator,
 )
 
 from ..model import Model
-from ..model.util import visit_immediate_value_references
+from ..model.util import has_immediate_references, visit_immediate_value_references
 from ..util.datatypes import MultiValuedDict
 
 if TYPE_CHECKING:
@@ -223,16 +224,12 @@ class DocumentModelManager:
         if self._freeze_count == 0:  # only recompute when completely unfrozen
             self.recompute()
 
-    def mark_changed(self, model: Model) -> None:
-        ''' Reconcile a model's references with the next update. '''
+    def references_changed(self, model: Model) -> None:
+        ''' Reconcile a model's references and name now or when the manager thaws. '''
         if self._models.get(model.id) is model:
             self._dirty.add(model)
-
-    def references_changed(self, model: Model) -> None:
-        ''' Reconcile a model's references now or when the manager thaws. '''
-        self.mark_changed(model)
-        if self._freeze_count == 0:
-            self._update()
+            if self._freeze_count == 0:
+                self._update()
 
     def recompute(self) -> None:
         ''' Recompute the set of all models based on references reachable from
@@ -285,8 +282,9 @@ class DocumentModelManager:
             None
 
         '''
-        self._unindex_name(model)
-        self._index_name(model, new_name)
+        if self._models.get(model.id) is model:
+            self._unindex_name(model)
+            self._index_name(model, new_name)
 
     def _push_freeze(self) -> None:
         self._freeze_count += 1
@@ -378,6 +376,8 @@ class DocumentModelManager:
             return None
         for model in dirty:
             if self._models.get(model.id) is model:
+                self._unindex_name(model)
+                self._index_name(model, model.name)
                 refs = _references(model)
                 lost, gained = _difference(self._outgoing[model.id], refs)
                 self._outgoing[model.id] = refs
@@ -400,6 +400,8 @@ class DocumentModelManager:
                 refs = self._outgoing.get(model.id, [])
                 internal.update(ref.id for ref in refs)
                 removed.extend(refs)
+            elif candidates[model.id] is not model:
+                return None
 
         # Don't read a new model until we know its parent is still reachable.
         queue = deque(m for m in added if candidates.get(m.id) is not m)
@@ -432,7 +434,7 @@ class DocumentModelManager:
     def _sync(self, document: Document, removed: list[Model], added: list[Model]) -> None:
         hooked = False
         for model in removed:
-            hooked = hooked or _has_hooks(model)
+            hooked = hooked or _has_hooks(model, model.themed_values())
             self._seen_model_ids.add(model.id)
             self._models.pop(model.id, None)
             self._unindex_name(model)
@@ -445,7 +447,10 @@ class DocumentModelManager:
                     self._index(model)
 
         for model in added:
-            hooked = hooked or _has_hooks(model) or bool(document.theme._for_class(type(model)))
+            for themed in (model.themed_values(), document.theme._for_class(type(model))):
+                hooked = hooked or _has_hooks(model, themed)
+                if themed and has_immediate_references(themed):
+                    self._dirty.add(model)
             try:
                 model._attach_document(document)
             finally:
@@ -484,14 +489,14 @@ class DocumentModelManager:
 # Code
 #-----------------------------------------------------------------------------
 
-def _has_hooks(model: Model) -> bool:
+def _has_hooks(model: Model, themed: dict[str, Any] | None) -> bool:
     ''' Whether attaching or detaching a model can run code that changes
     other models: callbacks for themed values, or an override.
 
     '''
     cls = type(model)
     return (
-        model.themed_values() is not None or
+        (bool(themed) and any(model._callbacks.values())) or
         cls._attach_document is not Model._attach_document or
         cls._detach_document is not Model._detach_document
     )
