@@ -37,10 +37,10 @@ from bokeh.models import ColumnDataSource
 from bokeh.protocol import Protocol
 from bokeh.protocol.messages.patch_doc import patch_doc
 from bokeh.protocol.messages.push_doc import push_doc
-from bokeh.server.protocol_handler import ProtocolHandler
 from bokeh.server.connection import ServerConnection
 from bokeh.server.executor import _ServerExecutor
 from bokeh.server.limits import DecompressionLimiter, DecompressionResourceError
+from bokeh.server.protocol_handler import ProtocolHandler
 
 # Module under test
 import bokeh.server.session as bss # isort:skip

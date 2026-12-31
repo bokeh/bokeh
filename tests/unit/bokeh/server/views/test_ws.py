@@ -38,11 +38,11 @@ from bokeh.models import Div
 from bokeh.protocol.exceptions import ProtocolError
 from bokeh.protocol.message import Message
 from bokeh.protocol.messages.patch_doc import patch_doc
-from tests.support.util.websocket import receive_message, send_inline_message
 from bokeh.server.tornado import BokehTornado
 from bokeh.server.views.auth_request_handler import AuthRequestHandler
 from bokeh.util.logconfig import basicConfig
 from bokeh.util.token import generate_jwt_token, generate_session_id
+from tests.support.util.websocket import receive_message, send_inline_message
 
 # Module under test
 from bokeh.server.views.ws import WSHandler # isort:skip

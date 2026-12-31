@@ -18,9 +18,6 @@ from tornado.websocket import websocket_connect
 
 uvicorn = pytest.importorskip("uvicorn")
 
-# External imports
-from tests.support.util.websocket import receive_message, send_inline_message
-
 # Bokeh imports
 from bokeh.core.serialization import Serializer
 from bokeh.core.types import ID
@@ -29,6 +26,7 @@ from bokeh.protocol.message import Message
 from bokeh.protocol.messages.patch_doc import patch_doc
 from bokeh.server.asgi import BokehASGI
 from bokeh.util.token import generate_jwt_token
+from tests.support.util.websocket import receive_message, send_inline_message
 
 pytestmark = pytest.mark.skipif(os.environ.get("BOKEH_SERVER_E2E") != "1", reason="requires the server E2E job")
 

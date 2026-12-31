@@ -6,12 +6,15 @@
 #-----------------------------------------------------------------------------
 from __future__ import annotations
 
+# Standard library imports
 import gzip
 from io import BytesIO
 from unittest.mock import Mock, patch
 
+# External imports
 import pytest
 
+# Bokeh imports
 from bokeh.core.serialization import (
     Buffer,
     BytesRep,
