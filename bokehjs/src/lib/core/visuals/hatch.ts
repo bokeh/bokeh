@@ -1,5 +1,6 @@
 import {VisualProperties, VisualUniforms} from "./visual"
 import {get_pattern} from "./patterns"
+import {HatchPatternType} from "../enums"
 import type {Color, uint32} from "../types"
 import * as p from "../properties"
 import * as mixins from "../property_mixins"
@@ -354,7 +355,10 @@ export class HatchVector extends VisualUniforms {
       return
     }
 
-    const resolve_image = (pattern: HatchPattern, color: Color, alpha: number, scale: number, weight: number,
+    // Bound both the map and the cost of making keys when most styles are distinct.
+    const MAX_CACHED_PATTERNS = 256
+    let cache: Map<string, CanvasImageSource> | null = null
+    const resolve_image = (pattern: HatchPattern, color: uint32, alpha: number, scale: number, weight: number,
         finalize: (image: CanvasImageSource) => void) => {
       const textures = dict(this.hatch_extra.value)
       const texture = textures.get(pattern)
@@ -373,8 +377,19 @@ export class HatchVector extends VisualUniforms {
           finalize(image)
         }
       } else {
+        const key = cache != null && cache.size < MAX_CACHED_PATTERNS && HatchPatternType.valid(pattern)
+          ? `${pattern}:${color}:${alpha}:${scale}:${weight}`
+          : null
+        const cached = key != null ? cache?.get(key) : null
+        if (cached != null) {
+          finalize(cached)
+          return
+        }
         const layer = this.obj.canvas.create_layer()
         const image = get_pattern(layer, pattern, color, alpha, scale, weight)
+        if (key != null) {
+          cache?.set(key, image)
+        }
         finalize(image)
       }
     }
@@ -395,6 +410,7 @@ export class HatchVector extends VisualUniforms {
         this._hatch_image = new p.UniformScalar(image, n)
       })
     } else {
+      cache = new Map()
       const images = new Array(n)
       images.fill(null)
 

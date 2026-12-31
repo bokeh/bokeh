@@ -19,6 +19,7 @@ import {
   BoxSelectTool,
   IndexedSubset,
   Canvas,
+  CanvasTexture,
   CategoricalColorMapper,
   ColorBar,
   Column,
@@ -1878,6 +1879,42 @@ describe("Bug", () => {
 <path fill="rgb(0,128,255)" stroke="none" paint-order="stroke" d="M 0 0 L 100 0 L 100 100 L 0 100 L 0 0 Z" fill-opacity="0.5"/>\
 </svg>\
 ')
+    })
+  })
+
+  describe("in issue #14232", () => {
+    it("shares matching built-in hatch images within a single update", async () => {
+      const p = fig([200, 200])
+      const r = p.circle({
+        x: [1, 2, 3, 4], y: [1, 2, 3, 4], radius: 0.1,
+        hatch_pattern: ["/", "/", "x", "/"],
+        hatch_color: ["red", "blue", "red", "red"],
+      })
+
+      const {view} = await display(p)
+      const {hatch} = view.owner.get_one(r.glyph).visuals
+      using create_layer = restorable(sinon.spy(view.canvas_view, "create_layer"))
+
+      hatch.update()
+      expect(create_layer.callCount).to.be.equal(3)
+      hatch.update()
+      expect(create_layer.callCount).to.be.equal(6)
+    })
+
+    it("resolves a custom texture overriding a built-in pattern for each index", async () => {
+      const texture = CanvasTexture.create({code: ""})
+      const p = fig([200, 200])
+      const r = p.circle({
+        x: [1, 2, 3], y: [1, 2, 3], radius: 0.1,
+        hatch_pattern: ["/", "x", "/"], hatch_extra: {"/": texture},
+      })
+
+      const {view} = await display(p)
+      const {hatch} = view.owner.get_one(r.glyph).visuals
+      using get_pattern = spy_instance(texture, "get_pattern")
+
+      hatch.update()
+      expect(get_pattern.callCount).to.be.equal(2)
     })
   })
 
