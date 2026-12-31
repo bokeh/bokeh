@@ -113,6 +113,7 @@ class DocJson(TypedDict):
     callbacks: NotRequired[dict[str, list[ModelRep]]]
 
 class PatchJson(TypedDict):
+    defs: NotRequired[list[ModelDef]]
     events: list[DocumentChanged]
 
 #-----------------------------------------------------------------------------

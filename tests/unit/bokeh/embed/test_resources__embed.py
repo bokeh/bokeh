@@ -518,6 +518,13 @@ def test_server_restrictive_model_snapshot_includes_document_context(mode: str) 
         Model.clear_extensions()
 
 
+@pytest.mark.parametrize("mode", ["inline", "offline"])
+def test_server_document_discovery_needs_no_registry_16128(mode: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    document = Document()
+    monkeypatch.setattr(document, "serialization_model_types", lambda: (Div,))
+    assert ber.server_extension_model_types(Resources(mode=mode), document, (Slider,)) == (Div,)
+
+
 def test_server_host_owned_model_snapshot_skips_document_traversal(monkeypatch: pytest.MonkeyPatch) -> None:
     def fail(*values: Any) -> None:
         raise AssertionError("host-owned resources must not inspect the document")
@@ -530,9 +537,11 @@ def test_server_host_owned_model_snapshot_skips_document_traversal(monkeypatch: 
 @pytest.mark.parametrize("mode", ["inline", "offline"])
 @pytest.mark.parametrize("definition_kind", ["default", "factory", "nested-override", "instance-kind"])
 @pytest.mark.parametrize("dependency_kind", ["implementation", "url"])
-def test_server_resources_include_dependencies_of_global_serialized_definitions(
+def test_server_resources_include_dependencies_of_serialized_definitions(
     mode: str, definition_kind: str, dependency_kind: str, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    from bokeh.core.properties import Nullable
+
     class Hidden(CustomJS):
         __implementation__ = JavaScript("export const value = 1") if dependency_kind == "implementation" else None
         __javascript__ = ["https://example.test/definition-dependency.js"] if dependency_kind == "url" else []
@@ -563,6 +572,12 @@ def test_server_resources_include_dependencies_of_global_serialized_definitions(
 
     monkeypatch.setattr(ber, "bundle_models", bundle_models)
     document = Document()
+
+    class Holder(DataModel):
+        __javascript__ = []
+        target = Nullable(Instance(Definition), default=None)
+
+    document.js_on_event("document_ready", CustomJS(code="", user_data=Holder()))
     policy = Resources(mode=mode)
     try:
         wire = document.to_json(deferred=False)
@@ -848,16 +863,27 @@ def test_standalone_requirements_include_datamodel_property_kinds(
 
     monkeypatch.setattr(_default_resolver, "_known_models", dict(_default_resolver._known_models))
 
-    class UnusedHolder(DataModel):
+    class Holder(DataModel):
         item = Nullable(Instance(target), default=None)
 
-    plot = figure()
+    plot = figure(user_data=Holder())
     plot.scatter([1, 2], [2, 3])
     doc = Document()
     doc.add_root(plot)
 
+    assert ber.requirements_for_objs([plot]).components == expected_components
     assert ber.requirements_for_objs([doc]).components == expected_components
     assert embed(plot).requires.components == expected_components
+
+
+def test_direct_model_requirements_include_definition_defaults_16128() -> None:
+    from bokeh.core.has_props import Local
+
+    class Holder(DataModel, Local):
+        child = AnyProperty(default=lambda: Div(text="$$x$$"))
+
+    model = Holder(child=None)
+    assert ber.requirements_for_objs([model]).components == ("bokeh/core", "bokeh/widgets", "bokeh/mathjax")
 
 
 def test_standalone_requirements_include_widgets_for_completions_providers() -> None:
@@ -886,7 +912,7 @@ def test_standalone_requirements_include_datamodel_defaults_and_plain_any(
     class DefaultWebGLPlot(DataModel):
         canvas = Instance(Plot, default=lambda: figure(output_backend="webgl"))
 
-    plot = figure()
+    plot = figure(user_data=DefaultMathWidget(user_data=DefaultWebGLPlot()))
     plot.scatter([1], [1])
     assert embed(plot).requires.components == (
         "bokeh/core", "bokeh/widgets", "bokeh/webgl", "bokeh/mathjax",
@@ -919,7 +945,7 @@ def test_standalone_requirements_include_extensions_in_datamodel_defs_and_plain_
     class Hidden(CustomJS):
         __implementation__ = JavaScript("export const value = 1")
 
-    class UnusedHolder(DataModel):
+    class Holder(DataModel):
         child = Nullable(Instance(Hidden), default=None)
 
     compiled: list[set[type[Any]]] = []
@@ -930,7 +956,7 @@ def test_standalone_requirements_include_extensions_in_datamodel_defs_and_plain_
 
     monkeypatch.setattr(ber, "bundle_models", bundle_models)
     try:
-        plot = figure()
+        plot = figure(user_data=Holder())
         plot.scatter([1], [1])
         result = embed(plot)
         assert [ext.name for ext in result.requires.extensions] == ["bokeh.custom-models"]
@@ -960,7 +986,7 @@ def test_standalone_embed_evaluates_datamodel_default_factories_once(
     class NonDeterministicHolder(DataModel):
         widget = AnyProperty(default=next_default)
 
-    plot = figure()
+    plot = figure(user_data=NonDeterministicHolder(widget=None))
     plot.scatter([1], [1])
 
     for embed_fn in (embed, embed_protocol):
@@ -996,7 +1022,7 @@ def test_standalone_embed_avoids_second_discovery_walk(monkeypatch: pytest.Monke
     monkeypatch.setattr(Document, "_serialization_models", fail_second_walk)
     monkeypatch.setattr(ber, "all_objs", fail_second_walk)
 
-    plot = figure()
+    plot = figure(user_data=WidgetHolder())
     plot.scatter([1], [1])
     result = embed(plot)
     assert result.requires.components == ("bokeh/core", "bokeh/widgets")

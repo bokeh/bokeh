@@ -705,7 +705,7 @@ def server_extension_model_types(policy: _Resources, document: Document,
     '''Snapshot model types needed by a live server resource policy.
 
     Inline and offline policies follow serialized document content, including
-    global DataModel definitions. Other delivery modes retain the registered
+    referenced DataModel definitions. Other delivery modes retain the registered
     model set for future dynamic roots. For live documents, inspect content in
     a worker while holding the session's document lock.
     '''
@@ -715,7 +715,7 @@ def server_extension_model_types(policy: _Resources, document: Document,
         from ..io.doc import patch_curdoc
 
         with patch_curdoc(document):
-            return document.serialization_model_types(registered_model_types)
+            return document.serialization_model_types()
     return tuple(
         HasProps.model_class_reverse_map.values() if registered_model_types is None else registered_model_types,
     )

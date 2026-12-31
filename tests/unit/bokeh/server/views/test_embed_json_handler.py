@@ -208,6 +208,8 @@ async def test_get_resource_registry_is_snapshotted_after_document_lock(
             __javascript__ = []
             child = Instance(CustomJS, default=CustomJS(args={"dependency": URLCustomJS(code="")}, code=""))
 
+        session.document.js_on_event("document_ready", CustomJS(code="", user_data=RegisteredWhileWaiting(child=CustomJS(code=""))))
+
     async def observed_lock(func: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
         discovery_waiting.set()
         return await with_document_locked(func, *args, **kwargs)
@@ -237,7 +239,7 @@ async def test_get_resource_registry_is_snapshotted_after_document_lock(
 
 
 @pytest.mark.parametrize("mode", ["inline", "offline"])
-@pytest.mark.parametrize("location", ["unused", "root", "configuration", "document-callback", "callback-argument", "plain-any", "global-definition"])
+@pytest.mark.parametrize("location", ["unused", "root", "configuration", "document-callback", "callback-argument", "plain-any", "definition"])
 async def test_get_restrictive_resources_follow_session_models(mode: str, location: str) -> None:
     url = "https://example.test/session-resource.js"
 
@@ -262,10 +264,12 @@ async def test_get_restrictive_resources_follow_session_models(mode: str, locati
         document.js_on_event("document_ready", CustomJS(args={"dependency": URLCustomJS(code="")}, code=""))
     elif location == "plain-any":
         document.add_root(AnyContainer(child=URLCustomJS(code=""), code=""))
-    elif location == "global-definition":
-        class UnusedDefinition(DataModel):
+    elif location == "definition":
+        class Definition(DataModel):
             __javascript__ = []
             child = Instance(CustomJS, default=URLCustomJS(code=""))
+
+        document.js_on_event("document_ready", CustomJS(code="", user_data=Definition(child=CustomJS(code=""))))
     handler = _handler("signed-token", document)
     handler.request.headers["Bokeh-Resource-Mode"] = mode
 
@@ -273,9 +277,9 @@ async def test_get_restrictive_resources_follow_session_models(mode: str, locati
         if location == "plain-any":
             wire = document.to_json(deferred=False)
             assert wire["roots"][0]["child"]["$type"] == URLCustomJS.__qualified_model__
-        elif location == "global-definition":
+        elif location == "definition":
             wire = document.to_json(deferred=False)
-            definition = next(item for item in wire["defs"] if item["name"] == UnusedDefinition.__qualified_model__)
+            definition = next(item for item in wire["defs"] if item["name"] == Definition.__qualified_model__)
             assert wire["roots"] == []
             assert definition["properties"][0]["default"]["$type"] == URLCustomJS.__qualified_model__
         if location == "unused":
@@ -294,7 +298,7 @@ async def test_get_restrictive_resources_follow_session_models(mode: str, locati
 
 
 @pytest.mark.parametrize("mode", ["inline", "offline"])
-@pytest.mark.parametrize("source", ["global-definition", "plain-any"])
+@pytest.mark.parametrize("source", ["definition", "plain-any"])
 async def test_get_includes_extensions_in_serialized_definitions_and_any_properties(
     mode: str, source: str, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -302,10 +306,12 @@ async def test_get_includes_extensions_in_serialized_definitions_and_any_propert
         __implementation__ = JavaScript("export const value = 1")
 
     document = Document()
-    if source == "global-definition":
-        class UnusedDefinition(DataModel):
+    if source == "definition":
+        class Definition(DataModel):
             __javascript__ = []
             child = Instance(CustomJS, default=CustomJS(args={"nested": Hidden(code="")}, code=""))
+
+        document.js_on_event("document_ready", CustomJS(code="", user_data=Definition(child=CustomJS(code=""))))
     else:
         class Container(CustomJS):
             __implementation__ = JavaScript("export const container = 1")
@@ -324,8 +330,8 @@ async def test_get_includes_extensions_in_serialized_definitions_and_any_propert
     handler.request.headers["Bokeh-Resource-Mode"] = mode
     try:
         wire = document.to_json(deferred=False)
-        if source == "global-definition":
-            definition = next(item for item in wire["defs"] if item["name"] == UnusedDefinition.__qualified_model__)
+        if source == "definition":
+            definition = next(item for item in wire["defs"] if item["name"] == Definition.__qualified_model__)
             assert wire["roots"] == []
             assert definition["properties"][0]["default"]["args"]["entries"][0][1]["$type"] == Hidden.__qualified_model__
         else:

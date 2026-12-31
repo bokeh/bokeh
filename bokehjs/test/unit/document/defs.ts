@@ -1,6 +1,7 @@
-import {expect, expect_not_null} from "#framework/assertions"
+import {expect, expect_instanceof, expect_not_null} from "#framework/assertions"
 
 import {Deserializer} from "@bokehjs/core/serialization/deserializer"
+import {Document} from "@bokehjs/document/document"
 import {decode_defs} from "@bokehjs/document/defs"
 import type {ModelDef} from "@bokehjs/document/defs"
 import {Model} from "@bokehjs/model"
@@ -101,6 +102,100 @@ declare class _Some4 extends _Some3 {
 }
 
 describe("document/defs module", () => {
+  it("resolves definitions before patch events and reuses previously defined classes (#16128)", () => {
+    const doc = Document.from_json({roots: []})
+    const defs: ModelDef[] = [{
+      type: "model", name: "Late", extends: {id: "DataModel"},
+      overrides: [{name: "name", default: "from patch"}],
+    }]
+    const patch = (id: string) => ({defs, events: [{kind: "RootAdded" as const, model: {$type: "Late", $id: id}}]})
+    doc.apply_json_patch(patch("first"))
+    const cls = doc.resolver.get("Late")
+    expect_not_null(cls)
+    doc.apply_json_patch(patch("second"))
+    const [first, second] = doc.roots()
+    expect_instanceof(first, Model)
+    expect(first.name).to.be.equal("from patch")
+    expect(second).to.be.instanceof(cls)
+    expect(doc.resolver.get("Late")).to.be.equal(cls)
+  })
+
+  it("decodes buffered defaults before applying patch events (#16128)", () => {
+    const doc = Document.from_json({roots: []})
+    const values = new Float64Array([1.25, -2.5])
+    const defs: ModelDef[] = [{
+      type: "model", name: "Buffered", extends: {id: "DataModel"},
+      properties: [{
+        name: "payload", kind: "Any",
+        default: {
+          type: "ndarray", array: {type: "bytes", data: {id: "buffer"}},
+          dtype: "float64", order: BYTE_ORDER, shape: [values.length],
+        },
+      }],
+    }]
+    const buffers = new Map([["buffer", values.buffer]])
+    doc.apply_json_patch({defs, events: [{kind: "RootAdded", model: {$type: "Buffered", $id: "root"}}]}, buffers)
+    const payload = doc.roots()[0].property("payload").get_value()
+    expect(payload).to.be.instanceof(Float64NDArray)
+    expect(payload).to.be.equal(values)
+  })
+
+  it("extends the existing base when only the subclass is new in a patch (#16128)", () => {
+    const base: ModelDef = {type: "model", name: "Base", extends: {id: "DataModel"}}
+    const doc = Document.from_json({defs: [base], roots: [{$type: "Base", $id: "base"}]})
+    const Base = doc.resolver.get("Base")
+    expect_not_null(Base)
+    doc.apply_json_patch({
+      defs: [base, {type: "model", name: "Child", extends: {id: "Base"}}],
+      events: [{kind: "RootAdded", model: {$type: "Child", $id: "child"}}],
+    })
+    expect(doc.roots()[1]).to.be.instanceof(Base)
+  })
+
+  it("uses the replacement document's base class for later patches (#16128)", () => {
+    const base: ModelDef = {type: "model", name: "Base", extends: {id: "DataModel"}}
+    const doc = Document.from_json({defs: [base], roots: []})
+    doc.replace_with_json({defs: [base], roots: [{$type: "Base", $id: "base"}]})
+    const [root] = doc.roots()
+    doc.apply_json_patch({
+      defs: [base, {type: "model", name: "Child", extends: {id: "Base"}}],
+      events: [{kind: "RootAdded", model: {$type: "Child", $id: "child"}}],
+    })
+    expect(doc.roots()[1]).to.be.instanceof(root.constructor)
+  })
+
+  it("resolves a subclass in a base class default from a patch (#16128)", () => {
+    const doc = Document.from_json({roots: []})
+    const defs: ModelDef[] = [{
+      type: "model", name: "Base", extends: {id: "DataModel"},
+      properties: [{name: "child", kind: "Any", default: {$type: "Child", $id: "child"}}],
+    }, {
+      type: "model", name: "Child", extends: {id: "Base"},
+      overrides: [{name: "child", default: null}],
+    }]
+    doc.apply_json_patch({defs, events: [{kind: "RootAdded", model: {$type: "Base", $id: "base"}}]})
+    const Child = doc.resolver.get("Child")
+    expect_not_null(Child)
+    expect(doc.roots()[0].property("child").get_value()).to.be.instanceof(Child)
+  })
+
+  it("resolves a subclass referenced by a default's property kind (#16128)", () => {
+    const doc = Document.from_json({roots: []})
+    const defs: ModelDef[] = [{
+      type: "model", name: "Base", extends: {id: "DataModel"},
+      properties: [{name: "holder", kind: "Any", default: {$type: "Holder", $id: "holder"}}],
+    }, {
+      type: "model", name: "Child", extends: {id: "Base"},
+    }, {
+      type: "model", name: "Holder", extends: {id: "DataModel"},
+      properties: [{name: "child", kind: ["Nullable", ["Ref", {id: "Child"}]], default: null}],
+    }]
+    doc.apply_json_patch({defs, events: [{kind: "RootAdded", model: {$type: "Base", $id: "base"}}]})
+    const Holder = doc.resolver.get("Holder")
+    expect_not_null(Holder)
+    expect(doc.roots()[0].property("holder").get_value()).to.be.instanceof(Holder)
+  })
+
   describe("implements a deserializer", () => {
     it("that supports basic definitions", () => {
       const defs: ModelDef[] = [{

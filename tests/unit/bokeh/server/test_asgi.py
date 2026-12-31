@@ -764,6 +764,8 @@ async def test_embed_resource_registry_is_snapshotted_after_document_lock(
             __javascript__ = []
             child = Instance(CustomJS, default=CustomJS(args={"dependency": URLCustomJS(code="")}, code=""))
 
+        session.document.js_on_event("document_ready", CustomJS(code="", user_data=RegisteredWhileWaiting(child=CustomJS(code=""))))
+
     async def observed_lock(func: Any, *args: Any, **kwargs: Any) -> Any:
         discovery_waiting.set()
         return await with_document_locked(func, *args, **kwargs)
@@ -796,7 +798,7 @@ async def test_embed_resource_registry_is_snapshotted_after_document_lock(
 
 
 @pytest.mark.parametrize("mode", ["inline", "offline"])
-@pytest.mark.parametrize("location", ["unused", "root", "configuration", "document-callback", "callback-argument", "plain-any", "global-definition"])
+@pytest.mark.parametrize("location", ["unused", "root", "configuration", "document-callback", "callback-argument", "plain-any", "definition"])
 async def test_embed_restrictive_resources_follow_session_models(mode: str, location: str) -> None:
     url = "https://example.test/session-resource.js"
 
@@ -810,8 +812,8 @@ async def test_embed_restrictive_resources_follow_session_models(mode: str, loca
         __javascript__ = []
         child = AnyProperty(default=None)
 
-    if location == "global-definition":
-        class UnusedDefinition(DataModel):
+    if location == "definition":
+        class Definition(DataModel):
             __javascript__ = []
             child = Instance(CustomJS, default=URLCustomJS(code=""))
 
@@ -828,9 +830,10 @@ async def test_embed_restrictive_resources_follow_session_models(mode: str, loca
             document.add_root(AnyContainer(child=URLCustomJS(code=""), code=""))
             wire = document.to_json(deferred=False)
             assert wire["roots"][0]["child"]["$type"] == URLCustomJS.__qualified_model__
-        elif location == "global-definition":
+        elif location == "definition":
+            document.js_on_event("document_ready", CustomJS(code="", user_data=Definition(child=CustomJS(code=""))))
             wire = document.to_json(deferred=False)
-            definition = next(item for item in wire["defs"] if item["name"] == UnusedDefinition.__qualified_model__)
+            definition = next(item for item in wire["defs"] if item["name"] == Definition.__qualified_model__)
             assert wire["roots"] == []
             assert definition["properties"][0]["default"]["$type"] == URLCustomJS.__qualified_model__
 
@@ -854,15 +857,15 @@ async def test_embed_restrictive_resources_follow_session_models(mode: str, loca
 
 
 @pytest.mark.parametrize("mode", ["inline", "offline"])
-@pytest.mark.parametrize("source", ["global-definition", "plain-any"])
+@pytest.mark.parametrize("source", ["definition", "plain-any"])
 async def test_embed_includes_extensions_in_serialized_definitions_and_any_properties(
     mode: str, source: str, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     class Hidden(CustomJS):
         __implementation__ = JavaScript("export const value = 1")
 
-    if source == "global-definition":
-        class UnusedDefinition(DataModel):
+    if source == "definition":
+        class Definition(DataModel):
             __javascript__ = []
             child = Instance(CustomJS, default=CustomJS(args={"nested": Hidden(code="")}, code=""))
     else:
@@ -875,6 +878,8 @@ async def test_embed_includes_extensions_in_serialized_definitions_and_any_prope
     def modify_document(document: Document) -> None:
         if source == "plain-any":
             document.add_root(Container(child={"nested": [Hidden(code="")]}, code=""))
+        else:
+            document.js_on_event("document_ready", CustomJS(code="", user_data=Definition(child=CustomJS(code=""))))
         serialized.append(document.to_json(deferred=False))
 
     compiled: set[type[Any]] = set()
@@ -890,8 +895,8 @@ async def test_embed_includes_extensions_in_serialized_definitions_and_any_prope
             (b"bokeh-resource-mode", mode.encode()),
         ])
         [wire] = serialized
-        if source == "global-definition":
-            definition = next(item for item in wire["defs"] if item["name"] == UnusedDefinition.__qualified_model__)
+        if source == "definition":
+            definition = next(item for item in wire["defs"] if item["name"] == Definition.__qualified_model__)
             assert wire["roots"] == []
             assert definition["properties"][0]["default"]["args"]["entries"][0][1]["$type"] == Hidden.__qualified_model__
         else:

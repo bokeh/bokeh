@@ -23,6 +23,7 @@ import datetime as dt
 import gzip
 import sys
 from array import array as TypedArray
+from collections import deque
 from dataclasses import dataclass, field
 from io import BytesIO
 from math import isinf, isnan
@@ -64,7 +65,7 @@ if TYPE_CHECKING:
     import numpy.typing as npt
 
     from ..model import Model
-    from .has_props import HasProps, Setter
+    from .has_props import HasProps, ModelDef, OverrideDef, PropertyDef, Setter
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -198,6 +199,64 @@ class Serializable:
         """ Converts this object to a serializable representation. """
         raise NotImplementedError()
 
+def _models_with_ids(values: Iterable[Any]) -> set[Model]:
+    '''Return reached models whose identity is required by sharing or cycles.
+
+    The traversal follows model references through nested containers. It only
+    classifies the supplied document graph. Callers cannot use the result to
+    introduce an otherwise unreachable model into serialized output.
+    '''
+    from ..model.util import serialized_references, visit_immediate_value_references
+
+    counts: dict[Model, int] = {}
+    children: dict[Model, list[Model]] = {}
+
+    def count(model: Model) -> None:
+        counts[model] = counts.get(model, 0) + 1
+
+    for value in values:
+        visit_immediate_value_references(value, count)
+
+    queue = deque(counts)
+    seen: set[Model] = set()
+    while queue:
+        model = queue.popleft()
+        if model in seen:
+            continue
+
+        seen.add(model)
+        refs = [ref for _, _, group in serialized_references(model) for ref in group]
+        children[model] = refs
+        for ref in refs:
+            counts[ref] = counts.get(ref, 0) + 1
+            queue.append(ref)
+
+    cyclic: set[Model] = set()
+    stack: list[Model] = []
+    visiting: set[Model] = set()
+    visited: set[Model] = set()
+
+    def visit(model: Model) -> None:
+        if model in visiting:
+            index = stack.index(model)
+            cyclic.update(stack[index:])
+            return
+        if model in visited:
+            return
+
+        visiting.add(model)
+        stack.append(model)
+        for ref in children.get(model, []):
+            visit(ref)
+        stack.pop()
+        visiting.remove(model)
+        visited.add(model)
+
+    for model in list(counts):
+        visit(model)
+
+    return {model for model, count in counts.items() if count > 1} | cyclic
+
 ObjID = int
 
 class Serializer:
@@ -218,12 +277,13 @@ class Serializer:
     _check_circular: bool
     _circular: dict[ObjID, Any]
     _buffers: list[Buffer]
-    _collect_models: bool
-    _model_objects: dict[ObjID, HasProps]
+    _collect_model_types: bool
+    _model_objects: dict[ObjID, HasProps] | None
     _model_types: dict[type[HasProps], None]
 
     def __init__(self, *, references: set[Model] = set(), deferred: bool = True, check_circular: bool = False,
-            models_with_ids: set[Model] | None = None, compact: bool = False, collect_models: bool = False) -> None:
+            models_with_ids: set[Model] | None = None, compact: bool = False,
+            collect_models: bool = False, collect_model_types: bool = False) -> None:
         ''' Configure serialization identity policy.
 
         ``models_with_ids=None`` retains IDs for every encountered model and is
@@ -231,6 +291,9 @@ class Serializer:
         enables graph-minimal static serialization: only encountered members
         retain IDs, and membership does not add an otherwise unreachable model
         to the serialized graph.
+
+        ``collect_models`` records instances and their types. Use
+        ``collect_model_types`` alone to avoid retaining instances.
         '''
         self._references = {id(obj): obj.ref for obj in references}
         self._models_with_ids = None if models_with_ids is None else {id(obj) for obj in models_with_ids}
@@ -239,26 +302,72 @@ class Serializer:
         self._check_circular = check_circular
         self._circular = {}
         self._buffers = []
-        self._collect_models = collect_models
-        self._model_objects = {}
+        self._collect_model_types = collect_model_types or collect_models
+        self._model_objects = {} if collect_models else None
         self._model_types = {}
 
     @property
     def collected_model_objects(self) -> tuple[HasProps, ...]:
-        return tuple(self._model_objects.values())
+        return tuple(self._model_objects.values()) if self._model_objects is not None else ()
 
     @property
     def collected_model_types(self) -> tuple[type[HasProps], ...]:
         return tuple(self._model_types)
 
     def record_model(self, obj: HasProps) -> None:
-        if self._collect_models:
+        if self._model_objects is not None:
             self._model_objects[id(obj)] = obj
+        if self._collect_model_types:
             self._model_types[type(obj)] = None
 
     def record_model_type(self, cls: type[HasProps]) -> None:
-        if self._collect_models:
+        if self._collect_model_types:
             self._model_types[cls] = None
+
+    def _definition_encoder(self) -> Serializer:
+        return Serializer(deferred=self._deferred, compact=self._compact,
+            collect_models=self._model_objects is not None, collect_model_types=True,
+            models_with_ids=set() if self._models_with_ids is not None else None)
+
+    def _encode_defaults(self, defaults: list[PropertyDef | OverrideDef]) -> None:
+        if self._models_with_ids is not None:
+            # Treat the defaults as roots of one graph, local to this definition.
+            roots = [item["default"] for item in defaults]
+            self._models_with_ids.update(id(model) for model in _models_with_ids([roots]))
+        for item in defaults:
+            item["default"] = self.encode(item["default"])
+
+    def _encode_data_models(self) -> list[ModelDef]:
+        from .has_props import _data_models_in_dependency_order, is_DataModel
+
+        definitions: dict[type[HasProps], ModelDef] = {}
+        known: dict[type[HasProps], Ref] = {}
+
+        def visit(types: Iterable[type[HasProps]]) -> None:
+            models = (cls for cls in types if cls not in known and is_DataModel(cls))
+            for cls in _data_models_in_dependency_order(models):
+                if cls in known:
+                    continue
+                # Definitions decode separately from the document. A patch can
+                # also skip a known definition, so only share class references.
+                encoder = self._definition_encoder()
+                for base, ref in known.items():
+                    encoder.add_ref(base, ref)
+                definition = encoder.encode(cls)
+                known[cls] = Ref(id=ID(cls.__qualified_model__))
+                self._buffers.extend(encoder.buffers)
+                if self._model_objects is not None:
+                    assert encoder._model_objects is not None
+                    self._model_objects.update(encoder._model_objects)
+                self._model_types.update(encoder._model_types)
+                # Defaults, including factories, can introduce additional models.
+                visit(encoder.collected_model_types)
+                definitions[cls] = definition
+
+        visit(self.collected_model_types)
+        # Prefer defaults first, but a default can itself reach a subclass.
+        # BokehJS must register bases before it can create their subclasses.
+        return [definitions[cls] for cls in _data_models_in_dependency_order(definitions)]
 
     def has_ref(self, obj: Any) -> bool:
         return id(obj) in self._references
@@ -546,10 +655,8 @@ class Serializer:
 
 class _ModelTypeCollector(Serializer):
     def __init__(self, *, allow_unset: bool = False) -> None:
-        super().__init__()
+        super().__init__(collect_models=True)
         self.allow_unset = allow_unset
-        self.model_objects: dict[int, HasProps] = {}
-        self.model_types: dict[type[HasProps], None] = {}
         self._objects: dict[int, Any] = {}
         self._scalar_types = _SCALAR_TYPES.difference(self._encoders)
 
@@ -561,20 +668,22 @@ class _ModelTypeCollector(Serializer):
         if isinstance(obj, HasProps):
             if id(obj) in self._objects or self.get_ref(obj) is not None:
                 return None
-            self.model_objects[id(obj)] = obj
-            self.model_types[type(obj)] = None
+            self.record_model(obj)
             self._objects[id(obj)] = obj
             if self.allow_unset:
                 self._visit_has_props(obj)
                 return None
         elif isinstance(obj, type) and issubclass(obj, HasProps):
-            self.model_types[obj] = None
+            self.record_model_type(obj)
         elif isinstance(obj, (list, tuple, dict, set, np.ndarray)):
             if id(obj) in self._objects:
                 return None
             # Retain containers to prevent identity reuse by default factories.
             self._objects[id(obj)] = obj
         return super().encode(obj)
+
+    def _definition_encoder(self) -> _ModelTypeCollector:
+        return _ModelTypeCollector(allow_unset=self.allow_unset)
 
     def _visit_has_props(self, obj: HasProps) -> None:
         from ..model import Model
@@ -619,8 +728,8 @@ class _ModelTypeCollector(Serializer):
         return NDArrayRep(type="ndarray", array=[], shape=[], dtype="object", order=sys.byteorder)
 
 
-def _collect_serialization_refs(*values: Any, allow_unset: bool = False) -> _ModelTypeCollector:
-    collector = _ModelTypeCollector(allow_unset=allow_unset)
+def _collect_serialization_refs(*values: Any) -> _ModelTypeCollector:
+    collector = _ModelTypeCollector()
     for value in values:
         collector.encode(value)
     return collector
@@ -634,13 +743,22 @@ def collect_model_types(*values: Any) -> tuple[type[HasProps], ...]:
     second serialized payload. Arbitrary Python containers still require a
     traversal because any element can contain a model.
     '''
-    return tuple(_collect_serialization_refs(*values).model_types)
+    return _collect_serialization_refs(*values).collected_model_types
 
 
 def collect_serialized_models(*values: Any) -> tuple[tuple[HasProps, ...], tuple[type[HasProps], ...]]:
     '''Inspect serialized model instances and classes without constructing a payload.'''
-    collector = _collect_serialization_refs(*values, allow_unset=True)
-    return tuple(collector.model_objects.values()), tuple(collector.model_types)
+    from .has_props import HasProps
+
+    collector = _ModelTypeCollector(allow_unset=True)
+    for value in values:
+        if isinstance(value, type) and issubclass(value, HasProps):
+            # Defer explicit classes too, so factories run only once.
+            collector.record_model_type(value)
+        else:
+            collector.encode(value)
+    collector._encode_data_models()
+    return collector.collected_model_objects, collector.collected_model_types
 
 
 class DeserializationError(ValueError):

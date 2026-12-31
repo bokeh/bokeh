@@ -35,7 +35,6 @@ log = logging.getLogger(__name__)
 
 import gc
 import weakref
-from collections import deque
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -54,14 +53,14 @@ from jinja2 import Template
 
 from .. import __version__
 from ..core.enums import HoldPolicyType
-from ..core.has_props import _data_models_in_dependency_order, is_DataModel
 from ..core.query import find, is_single_string_selector
 from ..core.serialization import (
     Deserializer,
     Serialized,
     Serializer,
     UnknownReferenceError,
-    collect_model_types,
+    _collect_serialization_refs,
+    _models_with_ids,
     collect_serialized_models,
 )
 from ..core.templates import FILE
@@ -121,64 +120,6 @@ __all__ = (
 
 def _no_op_callback() -> None:
     pass
-
-def _models_with_ids(values: Iterable[Any]) -> set[Model]:
-    '''Return reached models whose identity is required by sharing or cycles.
-
-    The traversal follows model references through nested containers. It only
-    classifies the supplied document graph. Callers cannot use the result to
-    introduce an otherwise unreachable model into serialized output.
-    '''
-    from ..model.util import serialized_references, visit_immediate_value_references
-
-    counts: dict[Model, int] = {}
-    children: dict[Model, list[Model]] = {}
-
-    def count(model: Model) -> None:
-        counts[model] = counts.get(model, 0) + 1
-
-    for value in values:
-        visit_immediate_value_references(value, count)
-
-    queue = deque(counts)
-    seen: set[Model] = set()
-    while queue:
-        model = queue.popleft()
-        if model in seen:
-            continue
-
-        seen.add(model)
-        refs = [ref for _, _, group in serialized_references(model) for ref in group]
-        children[model] = refs
-        for ref in refs:
-            counts[ref] = counts.get(ref, 0) + 1
-            queue.append(ref)
-
-    cyclic: set[Model] = set()
-    stack: list[Model] = []
-    visiting: set[Model] = set()
-    visited: set[Model] = set()
-
-    def visit(model: Model) -> None:
-        if model in visiting:
-            index = stack.index(model)
-            cyclic.update(stack[index:])
-            return
-        if model in visited:
-            return
-
-        visiting.add(model)
-        stack.append(model)
-        for ref in children.get(model, []):
-            visit(ref)
-        stack.pop()
-        visiting.remove(model)
-        visited.add(model)
-
-    for model in list(counts):
-        visit(model)
-
-    return {model for model, count in counts.items() if count > 1} | cyclic
 
 @dataclass(slots=True)
 class _SerializationModelCapture:
@@ -536,7 +477,11 @@ class Document:
         deserializer = Deserializer(list(self.models), setter=setter, decompression_budget=decompression_budget)
 
         try:
-            patch: PatchJson = deserializer.deserialize(patch_json)
+            # Like full documents, patches use Python's existing model classes.
+            if isinstance(patch_json, Serialized):
+                events = deserializer.decode(patch_json.content["events"], patch_json.buffers)
+            else:
+                events = deserializer.decode(patch_json["events"])
         except UnknownReferenceError as error:
             if self.models.seen(error.id):
                 logging.debug(f"""\
@@ -548,7 +493,6 @@ side of a communications channel while it was being removed on the other end.\
             else:
                 raise
 
-        events = patch["events"]
         assert isinstance(events, list) # list[DocumentPatched]
 
         for event in events:
@@ -990,30 +934,24 @@ side of a communications channel while it was being removed on the other end.\
             extra_models_with_ids=models_with_ids,
         )
 
-    def _serialization_inputs(self, registered_model_types: Iterable[type[HasProps]] | None = None) -> tuple[
-        list[type[HasProps]], DocumentConfig, list[Model], dict[str, list[JSEventCallback]],
-    ]:
-        from ..model import Model
+    def _serialization_inputs(self) -> tuple[DocumentConfig, list[Model], dict[str, list[JSEventCallback]]]:
+        return self._config, self._roots, self.callbacks.js_event_callbacks
 
-        registered = Model.model_class_reverse_map.values() if registered_model_types is None else registered_model_types
-        data_models = _data_models_in_dependency_order(model for model in registered if is_DataModel(model))
-        return data_models, self._config, self._roots, self.callbacks.js_event_callbacks
-
-    def serialization_model_types(self,
-            registered_model_types: Iterable[type[HasProps]] | None = None) -> tuple[type[HasProps], ...]:
+    def serialization_model_types(self) -> tuple[type[HasProps], ...]:
         '''Inspect model classes required by this document's serialized content.
 
-        Include global DataModel definitions, their defaults and property kinds,
+        Include referenced DataModel definitions, their defaults and property kinds,
         configuration, roots, and JavaScript callbacks. Unlike ``to_json()``,
         this inspection does not flush synchronized model state. For a live
         session, call it while holding the session's document lock.
         '''
-        return collect_model_types(*self._serialization_inputs(registered_model_types))
+        collector = _collect_serialization_refs(*self._serialization_inputs())
+        collector._encode_data_models()
+        return collector.collected_model_types
 
-    def _serialization_models(self,
-            registered_model_types: Iterable[type[HasProps]] | None = None) -> tuple[tuple[HasProps, ...], tuple[type[HasProps], ...]]:
+    def _serialization_models(self) -> tuple[tuple[HasProps, ...], tuple[type[HasProps], ...]]:
         '''Inspect model instances and classes required by serialized content.'''
-        return collect_serialized_models(*self._serialization_inputs(registered_model_types))
+        return collect_serialized_models(*self._serialization_inputs())
 
     @contextmanager
     def _capture_serialization_models(self) -> Iterator[_SerializationModelCapture]:
@@ -1038,7 +976,7 @@ side of a communications channel while it was being removed on the other end.\
             extra_models_with_ids: Iterable[Model] = ()) -> DocJson | Serialized[DocJson]:
         from .json import DocJson
 
-        data_models, configuration, roots, callbacks = self._serialization_inputs()
+        configuration, roots, callbacks = self._serialization_inputs()
 
         models_with_ids = (
             _models_with_ids([configuration, roots, callbacks]) | set(extra_models_with_ids)
@@ -1050,8 +988,8 @@ side of a communications channel while it was being removed on the other end.\
             models_with_ids=models_with_ids if model_ids == "minimal" else None,
             compact=model_ids == "minimal",
             collect_models=capture_models,
+            collect_model_types=True,
         )
-        defs = serializer.encode(data_models)
         config = serializer.encode(configuration)
         encoded_roots = serializer.encode(roots)
         encoded_callbacks = serializer.encode(callbacks)
@@ -1063,7 +1001,7 @@ side of a communications channel while it was being removed on the other end.\
             roots=encoded_roots,
         )
 
-        if data_models:
+        if defs := serializer._encode_data_models():
             doc_json["defs"] = defs
         if callbacks:
             doc_json["callbacks"] = encoded_callbacks
