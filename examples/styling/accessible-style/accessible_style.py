@@ -127,6 +127,9 @@ dropdown_style = InlineStyleSheet(css="""
 """)
 
 slider_style =  InlineStyleSheet(css="""
+  .bk-handle.bk-focus-visible {
+    outline: var(--outline);
+  }
 """)
 
 input_style =  InlineStyleSheet(css="""
@@ -212,6 +215,12 @@ input_style =  InlineStyleSheet(css="""
 legend_style = InlineStyleSheet(css="""
 """)
 
+figure_style = InlineStyleSheet(css="""
+  :host {
+    --highlight-color: var(--outline-color);
+  }
+""")
+
 w00 = w.Button(label="Default Button", stylesheets=[button_style])
 w01 = w.Button(label="Primary Button", button_type="primary", stylesheets=[button_style])
 w02 = w.Button(label="Success Button", button_type="success", stylesheets=[button_style])
@@ -245,7 +254,7 @@ w10 = w.MultiChoice(options=["Option 1", "Option 2", "Option 3"], stylesheets=[i
 w11 = w.Select(options=["Option 1", "Option 2", "Option 3"], value="Option 1", stylesheets=[input_style])
 w12 = w.Slider(value=10, start=0, end=100, step=0.5, stylesheets=[slider_style])
 
-p = figure()
+p = figure(stylesheets=[figure_style])
 
 p.line([2, 3, 4], [2, 4, 3], color="orange", legend_label="orange", line_width=4)
 p.line([2, 3, 4], [4, 5, 4], color="red", legend_label="red", line_width=4)

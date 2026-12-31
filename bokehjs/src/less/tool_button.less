@@ -100,8 +100,8 @@
 }
 
 :host(:focus), :host(:focus-visible) {
-  outline: 1px dotted var(--highlight-color);
-  outline-offset: -1px;
+  outline: var(--outline-width) var(--outline-style) var(--highlight-color);
+  outline-offset: calc(var(--outline-width) * -1);
 }
 
 :host::-moz-focus-inner {
