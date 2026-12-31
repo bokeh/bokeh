@@ -10,6 +10,7 @@ import {
   DatetimeRangePicker,
   FileInput,
   MultiChoice,
+  MultipleDatetimePicker,
   MultiSelect,
   PaletteSelect,
   Select,
@@ -120,5 +121,50 @@ describe("DatePicker", () => {
     picker.value = "2019-09-21"
     await view.ready
     expect(displayed_date()).to.be.equal("21 Sep 2019")
+  })
+})
+
+describe("Datetime pickers", () => {
+  const d0 = new Date("2026-08-04T15:00:52.000Z")
+  const d1 = new Date("2026-08-05T16:01:53.000Z")
+
+  class UTCPlus8Date extends Date {
+    override getHours(): number {
+      return (this.getUTCHours() + 8) % 24
+    }
+
+    override getTimezoneOffset(): number {
+      return -480
+    }
+  }
+
+  it("should preserve the selected instant in DatetimePicker", async () => {
+    const input = DatetimePicker.create({value: d0})
+    const {view} = await display(input, null)
+    view.picker.setDate(d0, true)
+    expect(input.value).to.be.equal(d0.toISOString())
+  })
+
+  it("should preserve an instant selected in a non-UTC timezone", async () => {
+    const date = new UTCPlus8Date("2026-08-04T15:00:52.000Z")
+    const input = DatetimePicker.create({value: date})
+    const {view} = await display(input, null)
+    const format_date = (view as unknown as {_format_date(date: Date): string})._format_date.bind(view)
+
+    expect(format_date(date)).to.be.equal(date.toISOString())
+  })
+
+  it("should preserve the selected instants in DatetimeRangePicker", async () => {
+    const input = DatetimeRangePicker.create({value: [d0, d1]})
+    const {view} = await display(input, [600, 500])
+    view.picker.setDate([d0, d1], true)
+    expect(input.value).to.be.equal([d0.toISOString(), d1.toISOString()])
+  })
+
+  it("should preserve the selected instants in MultipleDatetimePicker", async () => {
+    const input = MultipleDatetimePicker.create({value: [d0, d1]})
+    const {view} = await display(input, [600, 500])
+    view.picker.setDate([d0, d1], true)
+    expect(input.value).to.be.equal([d0.toISOString(), d1.toISOString()])
   })
 })
