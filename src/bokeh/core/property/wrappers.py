@@ -82,6 +82,8 @@ from ...util.warnings import warn
 from .singletons import Undefined
 
 if TYPE_CHECKING:
+    import numpy.typing as npt
+
     from ...document import Document
     from ...document.events import DocumentPatchedEvent
     from ...model import Model
@@ -385,7 +387,7 @@ class PropertyValueDict[T_Val](PropertyValueContainer, dict[str, T_Val]):
     def update(self, *args: Any, **kwargs: T_Val) -> None:
         return super().update(*args, **kwargs)
 
-class PropertyValueColumnData(PropertyValueDict[Sequence[Any]]):
+class PropertyValueColumnData(PropertyValueDict[Sequence[Any] | np.ndarray[Any, Any]]):
     """ A property value container for ColumnData that supports change
     notifications on mutating operations.
 
@@ -401,9 +403,15 @@ class PropertyValueColumnData(PropertyValueDict[Sequence[Any]]):
 
     """
 
+    _stream_buffers: dict[str, tuple[npt.NDArray[Any], int, int]]
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self._stream_buffers = {}
+
     # x[i] = y
     # don't wrap with notify_owner --- notifies owners explicitly
-    def __setitem__(self, i: str, y: Sequence[Any]) -> None:
+    def __setitem__(self, i: str, y: Sequence[Any] | np.ndarray[Any, Any]) -> None:
         return self.update([(i, y)])
 
     def __copy__(self) -> PropertyValueColumnData:
@@ -413,7 +421,7 @@ class PropertyValueColumnData(PropertyValueDict[Sequence[Any]]):
         return PropertyValueColumnData(copy.deepcopy(dict(self), memo))
 
     # don't wrap with notify_owner --- notifies owners explicitly
-    def update(self, *args: Any, **kwargs: Sequence[Any]) -> None:
+    def update(self, *args: Any, **kwargs: Sequence[Any] | np.ndarray[Any, Any]) -> None:
         old = self._saved_copy()
 
         # call dict.update directly, bypass wrapped version on base class
@@ -434,6 +442,9 @@ class PropertyValueColumnData(PropertyValueDict[Sequence[Any]]):
             else:
                 cols |= { x[0] for x in E }
 
+        for col in cols:
+            self._stream_buffers.pop(col, None)
+
         # we must loop ourselves here instead of calling _notify_owners
         # because the hint is customized for each owner separately
         for (owner, descriptor) in self._owners:
@@ -442,6 +453,86 @@ class PropertyValueColumnData(PropertyValueDict[Sequence[Any]]):
             descriptor._notify_mutated(owner, old, hint=hint)
 
         return result
+
+    def _stream_ndarray(self, k: str, old_seq: Any, new_seq: Any, rollover: int | None) -> npt.NDArray[Any]:
+        # Special case for streaming with empty arrays, to allow this:
+        #
+        # data_source = ColumnDataSource(data={"DateTime": []})
+        # data_source.stream({"DateTime": np.array([np.datetime64("now")]))
+        #
+        # See https://github.com/bokeh/bokeh/issues/14004.
+        if len(old_seq) == 0:
+            self._stream_buffers.pop(k, None)
+            seq: npt.NDArray[Any] = new_seq
+            if rollover is not None and len(seq) > rollover:
+                seq = seq[len(seq) - rollover:]
+            return seq
+
+        if len(new_seq) == 0:
+            seq = old_seq
+            if rollover is not None and len(seq) > rollover:
+                seq = seq[len(seq) - rollover:]
+                entry = self._stream_buffers.get(k)
+                if entry is not None and isinstance(old_seq, np.ndarray) and old_seq.base is entry[0]:
+                    buf, _start, end = entry
+                    self._stream_buffers[k] = (buf, end - rollover, end)
+            return seq
+
+        old_arr = np.asarray(old_seq)
+        new_arr = np.asarray(new_seq)
+        if (
+            old_arr.ndim != 1
+            or new_arr.ndim != 1
+            or isinstance(old_arr, np.ma.MaskedArray)
+            or isinstance(new_arr, np.ma.MaskedArray)
+        ):
+            self._stream_buffers.pop(k, None)
+            seq = np.append(old_seq, new_seq)
+            if rollover is not None and len(seq) > rollover:
+                seq = seq[len(seq) - rollover:]
+            return seq
+
+        m = len(new_arr)
+        target_dtype = np.result_type(old_arr.dtype, new_arr.dtype)
+
+        entry = self._stream_buffers.get(k)
+        if (
+            entry is not None
+            and isinstance(old_seq, np.ndarray)
+            and old_seq.base is entry[0]
+            and old_seq.shape == (entry[2] - entry[1],)
+            and entry[0].dtype == target_dtype
+            and entry[2] + m <= len(entry[0])
+        ):
+            buf, start, end = entry
+            buf[end:end + m] = new_arr
+            end += m
+            if rollover is not None and end - start > rollover:
+                start = end - rollover
+            self._stream_buffers[k] = (buf, start, end)
+            return buf[start:end]
+
+        n = len(old_arr)
+        total = n + m
+        if rollover is not None:
+            if rollover <= 0:
+                self._stream_buffers.pop(k, None)
+                return np.empty(0, dtype=target_dtype)
+            kept_total = min(total, rollover)
+        else:
+            kept_total = total
+
+        capacity = max(2 * kept_total, kept_total + m)
+        buf = np.empty(capacity, dtype=target_dtype)
+        if m >= kept_total:
+            buf[:kept_total] = new_arr[m - kept_total:]
+        else:
+            kept_old = kept_total - m
+            buf[:kept_old] = old_arr[n - kept_old:]
+            buf[kept_old:kept_total] = new_arr
+
+        self._stream_buffers[k] = (buf, 0, kept_total)
+        return buf[:kept_total]
 
     # don't wrap with notify_owner --- notifies owners explicitly
     def _stream(self, doc: Document, source: ColumnarDataSource, new_data: dict[str, Any],
@@ -476,24 +567,10 @@ class PropertyValueColumnData(PropertyValueDict[Sequence[Any]]):
             new_seq: Any = new_data[k]
 
             if isinstance(old_seq, np.ndarray) or isinstance(new_seq, np.ndarray):
-                # Special case for streaming with empty arrays, to allow this:
-                #
-                # data_source = ColumnDataSource(data={"DateTime": []})
-                # data_source.stream({"DateTime": np.array([np.datetime64("now")]))
-                #
-                # See https://github.com/bokeh/bokeh/issues/14004.
-                if len(old_seq) == 0:
-                    seq = new_seq
-                elif len(new_seq) == 0:
-                    seq = old_seq
-                else:
-                    seq = np.append(old_seq, new_seq)
-
-                if rollover is not None and len(seq) > rollover:
-                    seq = seq[len(seq) - rollover:]
+                arr = self._stream_ndarray(k, old_seq, new_seq, rollover)
 
                 # call dict.__setitem__ directly, bypass wrapped version on base class
-                dict.__setitem__(self, k, seq)
+                dict.__setitem__(self, k, arr)
             else:
                 def apply_rollover(seq: MutableSequence[Any]) -> None:
                     if rollover is not None and len(seq) > rollover:

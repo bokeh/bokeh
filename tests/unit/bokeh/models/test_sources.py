@@ -1149,6 +1149,36 @@ class TestColumnDataSourcePandas:
         ds.stream(dict(a=new_data if as_array else list(new_data)))
         assert _column_values(ds, "a") == [*values, *new_values]
 
+    def test_stream_ndarray_buffered_growth_and_rollover(self) -> None:
+        ds = bms.ColumnDataSource(data=dict(x=np.array([0, 1], dtype=np.int64)))
+        for i in range(2, 20):
+            ds.stream(dict(x=np.array([i], dtype=np.int64)), rollover=5)
+        assert isinstance(ds.data["x"], np.ndarray)
+        assert ds.data["x"].flags["C_CONTIGUOUS"]
+        assert np.array_equal(ds.data["x"], np.array([15, 16, 17, 18, 19], dtype=np.int64))
+
+    def test_stream_ndarray_snapshot_immutability(self) -> None:
+        ds = bms.ColumnDataSource(data=dict(x=np.array([1.0, 2.0])))
+        ds.stream(dict(x=np.array([3.0])))
+        snapshot = ds.data["x"]
+        for i in range(4, 15):
+            ds.stream(dict(x=np.array([float(i)])), rollover=4)
+        assert np.array_equal(snapshot, np.array([1.0, 2.0, 3.0]))
+
+    def test_stream_ndarray_dtype_promotion(self) -> None:
+        ds = bms.ColumnDataSource(data=dict(x=np.array([1, 2], dtype=np.int64), s=np.array(["a", "b"])))
+        ds.stream(dict(x=np.array([3.5]), s=np.array(["longer"])))
+        assert ds.data["x"].dtype == np.dtype(np.float64)
+        assert np.array_equal(ds.data["x"], np.array([1.0, 2.0, 3.5]))
+        assert list(ds.data["s"]) == ["a", "b", "longer"]
+
+    def test_stream_ndarray_patch_after_stream(self) -> None:
+        ds = bms.ColumnDataSource(data=dict(x=np.array([1.0, 2.0])))
+        ds.stream(dict(x=np.array([3.0, 4.0])))
+        ds.patch(dict(x=[(1, 20.0)]))
+        ds.stream(dict(x=np.array([5.0])))
+        assert np.array_equal(ds.data["x"], np.array([1.0, 20.0, 3.0, 4.0, 5.0]))
+
     def test__df_index_name_with_named_index(self) -> None:
         df = pd.DataFrame(dict(a=[10], b=[20], c=[30])).set_index('c')
         assert bms.ColumnDataSource._df_index_name(df) == "c"
