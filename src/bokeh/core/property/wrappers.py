@@ -522,7 +522,7 @@ class PropertyValueColumnData(PropertyValueDict[Sequence[Any] | np.ndarray[Any, 
         else:
             kept_total = total
 
-        capacity = max(2 * kept_total, kept_total + m)
+        capacity = kept_total + max(kept_total >> 3, m, 16)
         buf = np.empty(capacity, dtype=target_dtype)
         if m >= kept_total:
             buf[:kept_total] = new_arr[m - kept_total:]
