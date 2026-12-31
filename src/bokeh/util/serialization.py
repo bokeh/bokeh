@@ -355,7 +355,7 @@ def transform_array(array: npt.NDArray[Any]) -> npt.NDArray[Any]:
     # to 32-bits. If not possible, let the serializer convert to a less
     # efficient representation and/or deal with any error messaging.
     def _cast_if_can(array: npt.NDArray[Any], dtype: type[Any]) -> npt.NDArray[Any]:
-        if array.size == 0 or (isinstance(array, np.ma.MaskedArray) and array.count() == 0):
+        if array.size == 0:
             return array.astype(dtype, casting="unsafe")
         info = np.iinfo(dtype)
 
