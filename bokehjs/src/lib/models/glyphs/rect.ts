@@ -17,7 +17,7 @@ import * as resolve from "../common/resolve"
 import {round_rect} from "../common/painting"
 import type {RectGL} from "./webgl/rect"
 
-const {abs, sqrt} = Math
+const {abs, ceil, min, sqrt} = Math
 
 export interface RectView extends Rect.Data {}
 
@@ -31,6 +31,52 @@ export class RectView extends CenterRotatableView {
   override async load_glglyph() {
     const {RectGL} = await import("./webgl/rect")
     return RectGL
+  }
+
+  private _max_x2_ddist: number | null = null
+  private _max_y2_ddist: number | null = null
+
+  get max_x2_ddist(): number {
+    if (this.inherited_swidth && this.inherited_sheight && this.base_glyph instanceof RectView) {
+      return this.base_glyph.max_x2_ddist
+    }
+    if (this._max_x2_ddist == null) {
+      this._compute_max_ddist()
+    }
+    return this._max_x2_ddist!
+  }
+
+  get max_y2_ddist(): number {
+    if (this.inherited_swidth && this.inherited_sheight && this.base_glyph instanceof RectView) {
+      return this.base_glyph.max_y2_ddist
+    }
+    if (this._max_y2_ddist == null) {
+      this._compute_max_ddist()
+    }
+    return this._max_y2_ddist!
+  }
+
+  private _compute_max_ddist(): void {
+    const {sx0, sy1, swidth, sheight} = this
+    const n = swidth.length
+    const ssemi_diag = new ScreenArray(n)
+
+    for (let i = 0; i < n; i++) {
+      const swidth_i = swidth[i]
+      const sheight_i = sheight[i]
+      ssemi_diag[i] = sqrt(swidth_i**2 + sheight_i**2)/2
+    }
+
+    const scenter_x = new ScreenArray(n)
+    const scenter_y = new ScreenArray(n)
+
+    for (let i = 0; i < n; i++) {
+      scenter_x[i] = sx0[i] + swidth[i]/2
+      scenter_y[i] = sy1[i] + sheight[i]/2
+    }
+
+    this._max_x2_ddist = max(this._ddist(0, scenter_x, ssemi_diag))
+    this._max_y2_ddist = max(this._ddist(1, scenter_y, ssemi_diag))
   }
 
   protected override _set_data(indices: number[] | null): void {
@@ -87,33 +133,8 @@ export class RectView extends CenterRotatableView {
       this._define_attr<Rect.Data>("sy1", sy1)
     }
 
-    if (this.inherited_swidth && this.inherited_sheight) {
-      this._inherit_attr<Rect.Data>("max_x2_ddist")
-      this._inherit_attr<Rect.Data>("max_y2_ddist")
-    } else {
-      const {sx0, sy1, swidth, sheight} = this
-      const ssemi_diag = new ScreenArray(n)
-
-      for (let i = 0; i < n; i++) {
-        const swidth_i = swidth[i]
-        const sheight_i = sheight[i]
-        ssemi_diag[i] = sqrt(swidth_i**2 + sheight_i**2)/2
-      }
-
-      const scenter_x = new ScreenArray(n)
-      const scenter_y = new ScreenArray(n)
-
-      for (let i = 0; i < n; i++) {
-        scenter_x[i] = sx0[i] + swidth[i]/2
-        scenter_y[i] = sy1[i] + sheight[i]/2
-      }
-
-      const max_x2_ddist = max(this._ddist(0, scenter_x, ssemi_diag))
-      const max_y2_ddist = max(this._ddist(1, scenter_y, ssemi_diag))
-
-      this._define_attr<Rect.Data>("max_x2_ddist", max_x2_ddist)
-      this._define_attr<Rect.Data>("max_y2_ddist", max_y2_ddist)
-    }
+    this._max_x2_ddist = null
+    this._max_y2_ddist = null
   }
 
   protected _paint(ctx: Context2d, indices: Int32Array, data?: Partial<Rect.Data>): void {
@@ -201,30 +222,19 @@ export class RectView extends CenterRotatableView {
   protected _map_dist_corner_for_data_side_length(coord: Arrayable<number>, side_length: p.Uniform<number>,
                                                   scale: Scale): [ScreenArray, ScreenArray] {
     const n = coord.length
-
-    const pt0 = new Float64Array(n)
-    const pt1 = new Float64Array(n)
+    const sside_length = new ScreenArray(n)
+    const spt_corner = new ScreenArray(n)
+    const compute = scale.s_compute
+    const {dilate} = this.model
 
     for (let i = 0; i < n; i++) {
       const coord_i = coord[i]
       const half_side_length_i = side_length.get(i)/2
-      pt0[i] = coord_i - half_side_length_i
-      pt1[i] = coord_i + half_side_length_i
-    }
-
-    const spt0 = scale.v_compute(pt0)
-    const spt1 = scale.v_compute(pt1)
-
-    const sside_length = this.sdist(scale, pt0, side_length, "edge", this.model.dilate)
-
-    let spt_corner = spt0
-    for (let i = 0; i < n; i++) {
-      const spt0i = spt0[i]
-      const spt1i = spt1[i]
-      if (!isNaN(spt0i + spt1i) && spt0i != spt1i) {
-        spt_corner = spt0i < spt1i ? spt0 : spt1
-        break
-      }
+      const spt0 = compute(coord_i - half_side_length_i)
+      const spt1 = compute(coord_i + half_side_length_i)
+      const dist = abs(spt1 - spt0)
+      sside_length[i] = dilate ? ceil(dist) : dist
+      spt_corner[i] = min(spt0, spt1)
     }
 
     return [sside_length, spt_corner]
