@@ -169,6 +169,12 @@ class PropertyValueContainer:
         self._owners.discard((owner, descriptor))
 
     def _notify_owners(self, old: Any, hint: DocumentPatchedEvent | None = None) -> None:
+        if len(self._owners) > 1:
+            # All owners changed at once, but are notified one after the other
+            from ...model import Model
+            for (owner, _) in self._owners:
+                if isinstance(owner, Model) and owner.document is not None:
+                    owner.document.models.mark_changed(owner)
         for (owner, descriptor) in self._owners:
             descriptor._notify_mutated(owner, old, hint=hint)
 
@@ -254,6 +260,10 @@ class PropertyValueList[T](PropertyValueContainer, list[T]):
     @notify_owner
     def insert(self, index: SupportsIndex, obj: T) -> None:
         return super().insert(index, obj)
+
+    @notify_owner
+    def clear(self) -> None:
+        return super().clear()
 
     @notify_owner
     def pop(self, index: SupportsIndex = -1) -> T:

@@ -47,6 +47,10 @@ __all__ = (
     'DocumentModelManager',
 )
 
+# A theme that sets a model hands out a new copy of it on every access, so
+# walking the whole graph again may find new models forever.
+_MAX_WALKS = 10
+
 #-----------------------------------------------------------------------------
 # General API
 #-----------------------------------------------------------------------------
@@ -69,6 +73,7 @@ class DocumentModelManager:
     _models: dict[ID, Model]
     _new_models: set[Model]
     _models_by_name: MultiValuedDict[str, Model]
+    _indexed_names: dict[ID, str]
     _seen_model_ids: set[ID] = set()
     _refcounts: Counter[ID] | None
     _counted_roots: list[Model]
@@ -88,6 +93,7 @@ class DocumentModelManager:
         self._freeze_count = 0
         self._models = {}
         self._models_by_name = MultiValuedDict()
+        self._indexed_names = {}
         self._new_models = set()
         self._seen_model_ids = set()
         self._refcounts = None
@@ -215,12 +221,16 @@ class DocumentModelManager:
         if self._freeze_count == 0:  # only recompute when completely unfrozen
             self.recompute()
 
-    def references_changed(self, model: Model) -> None:
-        ''' Reconcile a model's references now or when the manager thaws. '''
+    def mark_changed(self, model: Model) -> None:
+        ''' Reconcile a model's references with the next update. '''
         if self._models.get(model.id) is model:
             self._dirty.add(model)
-            if self._freeze_count == 0:
-                self._update()
+
+    def references_changed(self, model: Model) -> None:
+        ''' Reconcile a model's references now or when the manager thaws. '''
+        self.mark_changed(model)
+        if self._freeze_count == 0:
+            self._update()
 
     def recompute(self) -> None:
         ''' Recompute the set of all models based on references reachable from
@@ -273,10 +283,8 @@ class DocumentModelManager:
             None
 
         '''
-        if old_name is not None:
-            self._models_by_name.remove_value(old_name, model)
-        if new_name is not None:
-            self._models_by_name.add_value(new_name, model)
+        self._unindex_name(model)
+        self._index_name(model, new_name)
 
     def _push_freeze(self) -> None:
         self._freeze_count += 1
@@ -301,17 +309,22 @@ class DocumentModelManager:
             return
 
         self._updating = True
+        walks = 0
         try:
             while True:
                 roots = document._all_roots
                 dirty, self._dirty = self._dirty, set()
                 changes = self._apply_pending(roots, dirty)
                 if changes is None:
+                    walks += 1
                     changes = self._recompute(roots)
                 self._counted_roots = roots
                 self._sync(document, *changes)
                 # Hooks can change both properties and roots, or invalidate the counts.
                 if not self._dirty and self._counted_roots == document._all_roots:
+                    break
+                if walks == _MAX_WALKS:
+                    self._discard_refcounts()
                     break
             self._updating = False
         finally:
@@ -327,6 +340,7 @@ class DocumentModelManager:
             for root in roots:
                 models.update((model.id, model) for model in root.references())
         else:
+            unique = True
             counts = Counter(root.id for root in roots)
             for root in roots:
                 queue = deque([root])
@@ -337,14 +351,17 @@ class DocumentModelManager:
                         self._outgoing[model.id] = refs = _references(model)
                         counts.update(ref.id for ref in refs)
                         queue.extend(refs)
-            self._refcounts = counts
+                    elif models[model.id] is not model:
+                        unique = False
+            # Counts by ID can't tell different models with the same ID apart
+            self._refcounts = counts if unique else None
 
         removed = [m for id, m in self._models.items() if models.get(id) is not m]
         added = [m for id, m in models.items() if self._models.get(id) is not m]
         self._models_by_name = MultiValuedDict()
+        self._indexed_names = {}
         for model in self._models.values():
-            if model.name is not None:
-                self._models_by_name.add_value(model.name, model)
+            self._index_name(model, model.name)
         return removed, added
 
     def _apply_pending(self, roots: list[Model], dirty: set[Model]) -> tuple[list[Model], list[Model]] | None:
@@ -411,11 +428,9 @@ class DocumentModelManager:
         hooked = False
         for model in removed:
             hooked = hooked or _has_hooks(model)
-            name = model.name
             self._seen_model_ids.add(model.id)
             del self._models[model.id]
-            if name is not None:
-                self._models_by_name.remove_value(name, model)
+            self._unindex_name(model)
             try:
                 model._detach_document()
             finally:
@@ -425,14 +440,13 @@ class DocumentModelManager:
                     self._index(model)
 
         for model in added:
-            hooked = hooked or _has_hooks(model)
+            hooked = hooked or _has_hooks(model) or bool(document.theme._for_class(type(model)))
             try:
                 model._attach_document(document)
             finally:
                 if model.document is document:
                     self._index(model)
                     self._new_models.add(model)
-            hooked = hooked or _has_hooks(model)
 
         if hooked:
             # Hooks can change any of these models before it could report that.
@@ -440,8 +454,18 @@ class DocumentModelManager:
 
     def _index(self, model: Model) -> None:
         self._models[model.id] = model
-        if model.name is not None:
-            self._models_by_name.add_value(model.name, model)
+        self._index_name(model, model.name)
+
+    def _index_name(self, model: Model, name: str | None) -> None:
+        if name is not None:
+            self._indexed_names[model.id] = name
+            self._models_by_name.add_value(name, model)
+
+    def _unindex_name(self, model: Model) -> None:
+        # A theme can change the name before the document is notified
+        name = self._indexed_names.pop(model.id, None)
+        if name is not None:
+            self._models_by_name.remove_value(name, model)
 
 #-----------------------------------------------------------------------------
 # Dev API

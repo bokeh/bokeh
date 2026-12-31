@@ -209,6 +209,19 @@ def visit_immediate_value_references(value: Any, visitor: Callable[[Model], None
         visit_value_and_its_immediate_references(value, visitor)
 
 
+class _FoundReference(Exception):
+    pass
+
+def has_immediate_references(value: Any) -> bool:
+    ''' Whether a value is or contains a Model, without recursing into Models. '''
+    def found(_: Model) -> None:
+        raise _FoundReference
+    try:
+        visit_value_and_its_immediate_references(value, found)
+    except _FoundReference:
+        return True
+    return False
+
 def visit_value_and_its_immediate_references(obj: Any, visitor: Callable[[Model], None]) -> None:
     ''' Visit Models, HasProps, and Python containers.
 

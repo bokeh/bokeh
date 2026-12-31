@@ -36,6 +36,8 @@ from bokeh.core.properties import (
 from bokeh.core.property.singletons import OldValueUnavailable
 from bokeh.core.types import ID
 from bokeh.document import Document
+from bokeh.embed import embed
+from bokeh.events import DocumentReady
 from bokeh.model import Model
 from bokeh.model.util import visit_immediate_value_references
 from bokeh.models import CustomJS, Div, Row, TabPanel, Tabs
@@ -104,7 +106,7 @@ class _Graph:
             node.children.append(other)
             node.trigger("children", old, node.children)
         elif op == 10:
-            node.children.clear()
+            list.clear(node.children)
             node.children.append(other)
         elif op == 11:
             self.doc.theme = None if self.doc.theme is self.theme else self.theme
@@ -558,7 +560,7 @@ class TestIncrementalUpdates:
         old, new = Div(name="old"), Div()
         row = Row(old)
         d.add_root(row)
-        row.children.clear()
+        list.clear(row.children)
         row.children.append(new)
         assert old.document is None
         assert d.get_model_by_name("old") is None
@@ -569,7 +571,7 @@ class TestIncrementalUpdates:
         child = Div()
         row = Row(child)
         d.add_root(row)
-        row.children.clear()
+        list.clear(row.children)
         d.remove_root(row)
         assert child.document is None
         assert d.models.seen(child.id)
@@ -944,9 +946,16 @@ class TestIncrementalUpdates:
         assert isinstance(node.child, Div)
         themed = d.models.get_by_id(node.child.id)
         assert themed is not None and themed.document is d
-        assert d.models._refcounts == _counted_references(d)
         d.remove_root(root)
-        assert themed.document is None
+        assert set(d.models) == {d.config, d.config.notifications}
+
+    def test_theme_that_sets_a_model_it_applies_to(self) -> None:
+        d = Document(theme=Theme(json={"attrs": {"Node": {"child": Node()}}}))
+        root = Node()
+        d.add_root(root)
+        assert root.document is d
+        d.remove_root(root)
+        assert root.document is None
 
     def test_hinted_change_updates_references_immediately(self) -> None:
         div, streamed = Div(), Div()
@@ -1003,6 +1012,83 @@ class TestIncrementalUpdates:
         assert new.document is d
         assert old.document is None
         assert d.models._refcounts == _counted_references(d)
+
+    def test_change_without_models_does_not_read_other_references(self) -> None:
+        _doc, col, _ = self._doc(3)
+        with patch.object(bdm, "_references", wraps=bdm._references) as refs:
+            col.styles = {"color": "red"}
+            col.tags = ["a"]
+        assert not refs.called
+
+    def test_embedding_with_a_theme_keeps_models_of_callbacks_attached(self) -> None:
+        other = Document()
+        target = Div()
+        other.add_root(target)
+        d = Document()
+        root = Row(children=[Row(children=[Div()])])
+        d.add_root(root)
+        d.js_on_event(DocumentReady, CustomJS(args={"target": target}, code=""))
+        embed(root, theme=Theme(json={"attrs": {"Div": {"tags": ["x"]}}})).to_dict()
+        assert target.document is other
+
+    def test_owners_of_a_shared_container_change_together(self) -> None:
+        d = Document()
+        x = Div(name="x")
+        a = CustomJS(args={"x": x})
+        b = CustomJS(args=a.args)
+        assert a.args is b.args
+        d.add_root(a)
+        d.add_root(b)
+        found: list[Model | None] = []
+        for callback in (a, b):
+            callback.on_change("args", lambda attr, old, new: found.append(d.get_model_by_name("x")))
+        a.args.pop("x")
+        assert found == [None, None]
+        assert x.document is None
+
+    def test_root_removed_while_a_theme_renames_it(self) -> None:
+        d, row = Document(), Row()
+        d.add_root(row)
+        d.theme = Theme(json={"attrs": {"Row": {"name": "old", "tags": [Div()]}}})
+        row.on_change("tags", lambda attr, old, new: d.remove_root(row))
+        d.theme = None
+        assert row.document is None
+        assert d.get_model_by_name("old") is None
+
+    def test_clearing_a_list_detaches_its_models(self) -> None:
+        _doc, _, rows = self._doc(2)
+        divs = list(rows[0].children)
+        rows[0].children.clear()
+        assert all(div.document is None for div in divs)
+
+    def test_attach_callback_that_reverts_the_theme(self) -> None:
+        d = Document(theme=Theme(json={"attrs": {"Row": {"visible": False}}}))
+        row, node, old, new = Row(), Node(), Div(), Div()
+        node.child = old
+        def replace(attr: str, before: bool, after: bool) -> None:
+            if not after:
+                node.child = new
+                row.unapply_theme()
+        row.on_change("visible", replace)
+        d.add_root(Node(children=[row, node]))
+        assert old.document is None
+        assert new.document is d
+        assert d.models._refcounts == _counted_references(d)
+
+    def test_different_models_with_the_same_id(self) -> None:
+        d, col, rows = self._doc(1)
+        first = rows[0]
+        other = Document.from_json(d.to_json())
+        [copy] = other.roots
+        other.clear()
+        second = copy.children[0]
+        assert second.id == first.id
+        with d.models.freeze():
+            col.children = [first, second]
+        col.children.remove(first)
+        assert first.document is None
+        assert second.document is d
+        assert d.models.get_by_id(second.id) is second
 
     @pytest.mark.parametrize("seed", range(20))
     def test_matches_recompute(self, seed: int) -> None:

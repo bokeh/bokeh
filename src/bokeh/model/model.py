@@ -69,7 +69,7 @@ from ..themes import default as default_theme
 from ..util.callback_manager import EventCallbackManager, PropertyCallbackManager
 from ..util.serialization import make_id, reserve_id
 from .docs import html_repr, process_example
-from .util import HasDocumentRef, collect_models
+from .util import HasDocumentRef, collect_models, has_immediate_references
 
 if TYPE_CHECKING:
     from ..core.has_props import Setter
@@ -1017,7 +1017,8 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
         if descriptor.property.has_ref and self._document is not None:
             document = self.document
             assert document is not None
-            document.models.references_changed(self)
+            if old is OldValueUnavailable or has_immediate_references(new) or has_immediate_references(old):
+                document.models.references_changed(self)
         # chain up to invoke callbacks
         super()._trigger(descriptor.name, old, new, hint=hint, setter=setter)
         self._update_callback_policy_values(descriptor.name, new)
