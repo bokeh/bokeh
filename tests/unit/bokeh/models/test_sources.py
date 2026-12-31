@@ -1197,6 +1197,13 @@ Lime,Green,99,$0.39
         with pytest.raises(ValueError, match="cannot insert level_0, already exists"):
             bms.ColumnDataSource._data_from_df(df)
 
+    def test__data_from_df_patch_does_not_mutate_original_df(self) -> None:
+        df = pd.DataFrame({"a": [1, 2, 3], "b": [4.0, 5.0, 6.0]})
+        ds = bms.ColumnDataSource(df)
+        ds.patch({"a": [(0, 99)], "b": [(1, 88.0)]})
+        assert list(df["a"]) == [1, 2, 3]
+        assert list(df["b"]) == [4.0, 5.0, 6.0]
+
 
 class TestDataTable:
     def test_from_data_with_dataframe(self):

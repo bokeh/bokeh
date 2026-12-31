@@ -433,13 +433,6 @@ class ColumnDataSource(ColumnarDataSource):
         '''
         import narwhals.stable.v1 as nw
 
-        def _ensure_writeable(array: npt.NDArray[Any]) -> npt.NDArray[Any]:
-            try:
-                array.flags.writeable = True # override Pandas copy-on-write behavior
-            except ValueError:
-                array = array.copy() # some arrays aren't writable, so just copy them
-            return array
-
         if nw.dependencies.is_pandas_like_dataframe(df):
             pdx = nw.get_native_namespace(nw.from_native(df))
 
@@ -463,9 +456,9 @@ class ColumnDataSource(ColumnarDataSource):
                 raise ValueError(f'cannot insert {index_name}, already exists')
 
             new_data: DataDict = {}
-            new_data[index_name] = _ensure_writeable(np.asarray(df.index.values))
+            new_data[index_name] = np.array(df.index.values, copy=True)
             for i, column in enumerate(columns):
-                new_data[column] = _ensure_writeable(df.iloc[:, i].to_numpy())
+                new_data[column] = df.iloc[:, i].to_numpy(copy=True)
             return new_data
 
         _df = nw.from_native(df, eager_only=True)
@@ -479,7 +472,10 @@ class ColumnDataSource(ColumnarDataSource):
 
         new_data = {}
         for column, series in _df.to_dict(as_series=True).items():
-            new_data[column] = _ensure_writeable(series.to_numpy())
+            array = series.to_numpy()
+            if not array.flags.writeable:
+                array = array.copy()
+            new_data[column] = array
 
         return new_data
 
