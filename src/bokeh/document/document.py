@@ -997,8 +997,10 @@ side of a communications channel while it was being removed on the other end.\
 
         registered = Model.model_class_reverse_map.values() if registered_model_types is None else registered_model_types
         # The registry is shared by all sessions of a server, but each one defines its own copy of an app's models.
+        # Other documents, e.g. temporary ones for embedding, can contain models that a session's modules defined.
+        in_session = self.session_context is not None
         data_models = _data_models_in_dependency_order(
-            model for model in registered if is_DataModel(model) and not self.modules.is_foreign(model)
+            model for model in registered if is_DataModel(model) and not (in_session and self.modules.is_foreign(model))
         )
         return data_models, self._config, self._roots, self.callbacks.js_event_callbacks
 

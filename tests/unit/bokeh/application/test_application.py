@@ -15,14 +15,17 @@ from __future__ import annotations
 #-----------------------------------------------------------------------------
 import asyncio
 import logging
+import weakref
 from threading import Event, get_ident
 from unittest.mock import MagicMock, patch
 
 import pytest
 
 from bokeh.application.handlers import CodeHandler, FunctionHandler, Handler
+from bokeh.core.has_props import _default_resolver
 from bokeh.core.properties import Instance, Int, Nullable
 from bokeh.document import Document
+from bokeh.embed import embed
 from bokeh.model import Model
 from bokeh.plotting import figure
 from bokeh.util.logconfig import basicConfig
@@ -43,6 +46,10 @@ class AnotherModelInTestApplication(Model):
 class SomeModelInTestApplication(Model):
     foo = Int(2)
     child = Nullable(Instance(Model))
+
+@pytest.fixture
+def model_registry(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(_default_resolver, "_known_models", dict(_default_resolver._known_models))
 
 class RequestHandler(Handler):
     _failed = False
@@ -177,10 +184,13 @@ class Test_Application:
         a.create_document()
         assert not a.safe_to_fork
 
-    def test_sessions_only_serialize_own_data_models_issue_16128(self) -> None:
+    def test_sessions_only_serialize_own_data_models_issue_16128(self, model_registry: None) -> None:
         source = "from bokeh.model import DataModel\nclass Params16128(DataModel): pass"
         a = baa.Application(CodeHandler(source=source, filename="path/to/test_filename"))
         docs = [a.create_document() for _ in range(3)]
+        contexts = [MagicMock() for _ in docs]
+        for doc, context in zip(docs, contexts):
+            doc._session_context = weakref.ref(context)
 
         def params(doc: Document) -> list[str]:
             return [d["name"] for d in doc.to_json(deferred=False)["defs"] if d["name"].endswith("Params16128")]
@@ -191,6 +201,36 @@ class Test_Application:
 
         for doc in docs:
             doc.modules.destroy()
+
+    def test_embed_keeps_data_models_of_the_embedded_document_issue_16128(self, model_registry: None) -> None:
+        source = """
+from bokeh.io import curdoc
+from bokeh.model import DataModel
+from bokeh.models import Div
+class Params16128(DataModel): pass
+curdoc().add_root(Div(user_data=Params16128()))
+"""
+        doc = baa.Application(CodeHandler(source=source, filename="path/to/test_filename")).create_document()
+        doc_json = embed(doc).source["documents"][0]
+        name = doc_json["roots"][0]["user_data"]["$type"]
+        assert name in {d["name"] for d in doc_json["defs"]}
+
+        doc.modules.destroy()
+
+    def test_destroyed_document_keeps_custom_models_of_others_issue_16128(self, model_registry: None) -> None:
+        source = """
+from bokeh.io import curdoc
+from bokeh.models import Div
+class Custom16128(Div):
+    __implementation__ = "export class Custom16128 {}"
+curdoc().add_root(Custom16128())
+"""
+        a = baa.Application(CodeHandler(source=source, filename="path/to/test_filename"))
+        kept, destroyed = a.create_document(), a.create_document()
+        destroyed.modules.destroy()
+        assert type(Document.from_json(kept.to_json()).roots[0]).__name__ == "Custom16128"
+
+        kept.modules.destroy()
 
     def test_metadata(self) -> None:
         a = baa.Application(metadata="foo")

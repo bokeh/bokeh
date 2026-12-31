@@ -98,7 +98,7 @@ class DocumentModuleManager:
         return name in _document_modules and all(module.__name__ != name for module in self._modules)
 
     def destroy(self) -> None:
-        ''' Clean up any added modules and the models they defined, and check
+        ''' Clean up any added modules and the data models they defined, and check
         that there are no unexpected referrers afterwards.
 
         Returns:
@@ -108,13 +108,14 @@ class DocumentModuleManager:
         from gc import get_referrers
         from types import FrameType
 
-        from ..core.has_props import _default_resolver
+        from ..core.has_props import _default_resolver, is_DataModel
 
         log.debug(f"Deleting {len(self._modules)} modules for document {self._document()!r}")
 
         names = {module.__name__ for module in self._modules}
-        for cls in _default_resolver.known_models.values():
-            if cls.__module__ in names:
+        for name, cls in _default_resolver.known_models.items():
+            # Sessions share the names of models with an implementation, which don't include the module.
+            if cls.__module__ in names and is_DataModel(cls) and name.startswith(f"{cls.__module__}."):
                 _default_resolver.remove(cls)
         _document_modules.difference_update(names)
 

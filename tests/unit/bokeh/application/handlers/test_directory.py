@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING
 import jinja2
 import pytest
 
+from bokeh.core.has_props import _default_resolver
 from bokeh.core.templates import FILE
 from bokeh.document import Document
 from tests.support.util.filesystem import with_directory_contents
@@ -118,7 +119,9 @@ class Test_DirectoryHandler:
         assert len(doc.roots) == 2
         assert results['package'] is True
 
-    def test_directory_initpy_data_models_are_shared_by_sessions_issue_16128(self) -> None:
+    def test_directory_initpy_data_models_are_shared_by_sessions_issue_16128(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        # the package of the app stays registered
+        monkeypatch.setattr(_default_resolver, "_known_models", dict(_default_resolver._known_models))
         docs = [Document(), Document()]
         def load(filename: str):
             handler = bahd.DirectoryHandler(filename=filename)
