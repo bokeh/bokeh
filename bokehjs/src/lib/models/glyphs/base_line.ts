@@ -168,19 +168,25 @@ export function line_view<Base extends AbstractConstructor<PositionedGlyphView>>
         return result
       }
 
+      const {sx, sy} = this
+      if (sx.length < 2) {
+        return result
+      }
+
       const {sx: px, sy: py} = geometry
+      // For separable coordinates, skip the linear segment scan if the point lies outside
+      // the line's screen-space bounding box padded by the hit threshold.
       if (this.renderer.coordinates.is_separable) {
         const {x0, y0, x1, y1} = this.index.bbox
         const {x_scale, y_scale} = this.renderer.coordinates
         const [sx0, sx1] = x_scale.r_compute(x0, x1)
         const [sy0, sy1] = y_scale.r_compute(y0, y1)
-        if (!(px >= min(sx0, sx1) - threshold && px <= max(sx0, sx1) + threshold &&
-              py >= min(sy0, sy1) - threshold && py <= max(sy0, sy1) + threshold)) {
+        if ((isFinite(sx0 + sx1) && (px < min(sx0, sx1) - threshold || px > max(sx0, sx1) + threshold)) ||
+            (isFinite(sy0 + sy1) && (py < min(sy0, sy1) - threshold || py > max(sy0, sy1) + threshold))) {
           return result
         }
       }
 
-      const {sx, sy} = this
       const threshold2 = threshold*threshold
       let shortest2 = shortest*shortest
       let hit_index = -1

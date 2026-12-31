@@ -102,9 +102,6 @@ export class IndexedSubset extends Model {
   }
 
   convert_selection_from_subset(selection_subset: Selection): Selection {
-    if (selection_subset.is_empty() && selection_subset.view == null) {
-      return selection_subset
-    }
     return selection_subset.map((i) => this.indices_map.get_superset_index(i))
   }
 
