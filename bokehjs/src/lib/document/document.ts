@@ -502,10 +502,7 @@ export class Document implements Equatable {
   protected _recompute_all_models(): void {
     this._cancel_recompute_all_models()
 
-    let new_all_models_set = new Set<HasProps>()
-    for (const r of this.all_roots) {
-      new_all_models_set = sets.union(new_all_models_set, r.references())
-    }
+    const new_all_models_set = HasProps.references(this.all_roots, {recursive: true})
     const old_all_models_set = new Set(this._all_models.values())
     const to_detach = sets.difference(old_all_models_set, new_all_models_set)
     const to_attach = sets.difference(new_all_models_set, old_all_models_set)
