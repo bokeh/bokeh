@@ -336,6 +336,82 @@ For more information on Bokeh models, see |bokeh.models| in the |reference guide
    appropriate JSON output. For more details and available bindings, see
    :ref:`contributor_guide_bindings`.
 
+.. _ug_intro_plot_readers:
+
+For plot readers
+----------------
+
+Bokeh plots are interactive in the browser. This section explains the most
+common ways to read and interact with a Bokeh plot. Which of these a plot offers depends on how its
+creator configured it.
+
+.. _ug_intro_plot_readers_tools:
+
+Plot tools
+~~~~~~~~~~
+
+Most Bokeh plots have a toolbar, usually to the right of the plot. The plot
+creator can move or hide the toolbar. Click a tool to activate it, and then use
+it to interact with the plot. For example, drag the plot to pan, scroll to
+zoom, or hover over data points to see more information about them. Tools that
+show a small chevron next to their icon have a menu with extra options.
+Long-press the tool, or focus it and press Space, to open the menu.
+
+For a list of all tools and how to use each of them, see
+:ref:`ug_interaction_tools`. Each tool there has an **Interaction** part that
+explains how to use it in a plot.
+
+.. _ug_intro_plot_readers_linked:
+
+Linked plots
+~~~~~~~~~~~~
+
+Several plots can be linked together, so that an action in one plot also
+applies to the others. For example, panning or zooming one plot moves all of
+them, or selecting data points in one plot highlights the same points in the
+others. Try selecting points in one of the plots below with the box select or
+lasso select tool:
+
+.. bokeh-plot:: __REPO__/examples/interaction/linking/linked_brushing.py
+    :source-position: none
+
+For more examples, see :ref:`ug_interaction_linked`.
+
+.. _ug_intro_plot_readers_legends:
+
+Interactive legends
+~~~~~~~~~~~~~~~~~~~
+
+Click a legend item to hide or mute the data that it represents. Click it again
+to show the data. Try it in the legend of the plot below:
+
+.. bokeh-plot:: __REPO__/examples/interaction/legends/legend_mute.py
+    :source-position: none
+
+For more examples, see :ref:`ug_interaction_legends`.
+
+.. _ug_intro_plot_readers_widgets:
+
+Widgets
+~~~~~~~
+
+Plots and applications can have widgets, such as sliders, dropdowns,
+checkboxes, buttons, and input fields. Change a widget's value to update the
+plot. For how to use sliders with a pointer or the keyboard, see
+:ref:`ug_interaction_sliders_interaction`.
+
+For the full list of widgets, see :ref:`ug_interaction_widgets`.
+
+.. _ug_intro_plot_readers_tooltips:
+
+Tooltips
+~~~~~~~~
+
+Hover over a data point, a widget, or another element of a plot to see a
+tooltip with more information about it, if the plot creator added one. For
+tooltips on data points, see :ref:`ug_interaction_tools_hover_tool`. For
+tooltips on other elements, see :ref:`ug_interaction_tooltips`.
+
 
 .. _Matlab: http://www.mathworks.com/products/matlab/
 .. _Matplotlib: http://matplotlib.org
