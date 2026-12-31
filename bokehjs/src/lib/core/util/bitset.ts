@@ -6,7 +6,7 @@ import {has_refs} from "core/util/refs"
 import {logger} from "core/logging"
 import {isNumber} from "core/util/types"
 
-const {ceil, imul} = Math
+const {ceil, imul, min} = Math
 
 export class BitSet implements Equatable {
   readonly [Symbol.toStringTag] = "BitSet"
@@ -24,6 +24,9 @@ export class BitSet implements Equatable {
       this._array = new Uint32Array(this._nwords)
       if (init == 1) {
         this._array.fill(0xffffffff)
+        this._count = size
+      } else {
+        this._count = 0
       }
     } else {
       assert(init.length == this._nwords, "Initializer size mismatch")
@@ -180,13 +183,30 @@ export class BitSet implements Equatable {
   }
 
   ones(): Int32Array {
-    const indices = new Int32Array(this.count)
+    const {count, size} = this
+    const indices = new Int32Array(count)
+    if (count == 0) {
+      return indices
+    }
+    if (count == size) {
+      for (let i = 0; i < size; i++) {
+        indices[i] = i
+      }
+      return indices
+    }
     let index = 0
-    const {_array, _nwords, size} = this
+    const {_array, _nwords} = this
     for (let k = 0, i = 0; i < _nwords; i++) {
       const word = _array[i]
       if (word == 0) {
         k += BitSet._word_length
+        continue
+      }
+      if (word == 0xffffffff) {
+        const end = min(k + BitSet._word_length, size)
+        for (; k < end; k++) {
+          indices[index++] = k
+        }
         continue
       }
       for (let j = 0; j < BitSet._word_length && k < size; j++, k++) {
@@ -199,13 +219,31 @@ export class BitSet implements Equatable {
   }
 
   zeros(): Int32Array {
-    const indices = new Int32Array(this.size-this.count)
+    const {count, size} = this
+    const n_zeros = size - count
+    const indices = new Int32Array(n_zeros)
+    if (n_zeros == 0) {
+      return indices
+    }
+    if (n_zeros == size) {
+      for (let i = 0; i < size; i++) {
+        indices[i] = i
+      }
+      return indices
+    }
     let index = 0
-    const {_array, _nwords, size} = this
+    const {_array, _nwords} = this
     for (let k = 0, i = 0; i < _nwords; i++) {
       const word = _array[i]
       if (word == 0xffffffff) {
         k += BitSet._word_length
+        continue
+      }
+      if (word == 0) {
+        const end = min(k + BitSet._word_length, size)
+        for (; k < end; k++) {
+          indices[index++] = k
+        }
         continue
       }
       for (let j = 0; j < BitSet._word_length && k < size; j++, k++) {

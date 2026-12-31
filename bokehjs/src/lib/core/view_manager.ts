@@ -27,37 +27,57 @@ abstract class AbstractViewQuery implements ViewLookup {
     yield* this.query(() => true)
   }
 
-  *query(fn: (view: View) => boolean): IterViews {
+  private _traverse(visit: (view: View) => boolean): void {
     const visited = new Set<View>()
-    const query_result: View[] = []
 
-    function descend(view: View): void {
+    function descend(view: View): boolean {
       if (visited.has(view)) {
-        return
+        return true
       }
 
       visited.add(view)
 
-      if (fn(view)) {
-        query_result.push(view)
+      if (!visit(view)) {
+        return false
       }
 
       for (const child of view.children_views()) {
-        descend(child)
+        if (!descend(child)) {
+          return false
+        }
       }
+
+      return true
     }
 
     for (const view of this) {
-      descend(view)
+      if (!descend(view)) {
+        return
+      }
     }
+  }
+
+  *query(fn: (view: View) => boolean): IterViews {
+    const query_result: View[] = []
+    this._traverse((view) => {
+      if (fn(view)) {
+        query_result.push(view)
+      }
+      return true
+    })
     yield* query_result
   }
 
   query_one(fn: (view: View) => boolean): View | null {
-    for (const view of this.query(fn)) {
-      return view
-    }
-    return null
+    let result: View | null = null
+    this._traverse((view) => {
+      if (fn(view)) {
+        result = view
+        return false
+      }
+      return true
+    })
+    return result
   }
 
   *find<T extends HasProps>(model: T): IterViews<ViewOf<T>> {
@@ -69,17 +89,11 @@ abstract class AbstractViewQuery implements ViewLookup {
   }
 
   find_one<T extends HasProps>(model: T): ViewOf<T> | null {
-    for (const view of this.find(model)) {
-      return view
-    }
-    return null
+    return this.query_one((view) => view.model == model)
   }
 
   find_one_by_id(id: string): View | null {
-    for (const view of this.find_by_id(id)) {
-      return view
-    }
-    return null
+    return this.query_one((view) => view.model.id == id)
   }
 
   get_one<T extends HasProps>(model: T): ViewOf<T> {

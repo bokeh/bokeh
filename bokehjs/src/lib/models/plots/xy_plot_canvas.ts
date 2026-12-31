@@ -4,6 +4,7 @@ import {CartesianFrame} from "../canvas/cartesian_frame"
 import type {CartesianFrameView} from "../canvas/cartesian_frame"
 import type {CoordinateTransform} from "../coordinates/coordinate_transform"
 import type {RendererView} from "../renderers/renderer"
+import {DataRendererView} from "../renderers/data_renderer"
 import {DataRange1d} from "../ranges/data_range1d"
 import type {Range} from "../ranges/range"
 import {RangeManager, connect_range_signals} from "./range_manager"
@@ -32,7 +33,8 @@ export class XYPlotView extends PlotView {
       if (renderer.coordinates == null) {
         continue
       }
-      const rv = this.views.find_one(renderer)
+      const candidate = this.renderer_views.get(renderer)
+      const rv = candidate instanceof DataRendererView ? candidate : this.views.find_one(renderer)
       if (rv == null) {
         continue
       }

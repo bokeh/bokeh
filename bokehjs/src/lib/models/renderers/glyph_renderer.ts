@@ -419,8 +419,11 @@ export class GlyphRendererView extends DataRendererView {
   }
 
   _update_masked_indices(): Indices {
-    const masked = this.glyph.mask_data()
-    this.model.view.masked = masked
+    const current = this.model.view.masked
+    const masked = this.glyph.mask_data(current)
+    if (masked != current) {
+      this.model.view.masked = masked
+    }
     return masked
   }
 

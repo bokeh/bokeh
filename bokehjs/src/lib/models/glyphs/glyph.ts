@@ -641,10 +641,16 @@ export abstract class GlyphView extends DOMComponentView {
     this._index = index
   }
 
-  mask_data(): Indices {
+  mask_data(previous?: Indices | null): Indices {
     /** Returns subset indices in the viewport. */
     if (this._mask_data == null) {
-      return Indices.all_set(this.data_size)
+      const {data_size} = this
+      // Glyphs without _mask_data always select all indices; reuse an existing all-set mask
+      // to avoid per-frame BitSet allocation and equality checks.
+      if (previous != null && previous.size == data_size && previous.count == data_size) {
+        return previous
+      }
+      return Indices.all_set(data_size)
     } else {
       return this._mask_data()
     }

@@ -3,7 +3,7 @@ import type {PolarPlotView} from "../../plots/polar_plot_canvas"
 import type {XYPlotView} from "../../plots/xy_plot_canvas"
 import {GestureTool, GestureToolView} from "./gesture_tool"
 import {Modifiers, satisfies_modifiers, print_modifiers} from "./common"
-import {DataRenderer} from "../../renderers/data_renderer"
+import {DataRenderer, DataRendererView} from "../../renderers/data_renderer"
 import type {Scale} from "../../scales/scale"
 import {CompositeScale} from "../../scales/composite_scale"
 import {GroupBy} from "../../misc/group_by"
@@ -132,7 +132,8 @@ export class WheelZoomToolView extends GestureToolView<XYPlotView | PolarPlotVie
             }
           })()
 
-          const rv = this.plot_view.views.get_one(renderer)
+          const candidate = this.plot_view.renderer_views.get(renderer)
+          const rv = candidate instanceof DataRendererView ? candidate : this.plot_view.views.get_one(renderer)
           const did_hit = rv.hit_test(geometry)
           if (did_hit != null && !did_hit.is_empty()) {
             hit_renderers.add(rv.model)
@@ -171,7 +172,8 @@ export class WheelZoomToolView extends GestureToolView<XYPlotView | PolarPlotVie
         continue
       }
 
-      const rv = this.plot_view.views.get_one(renderer)
+      const candidate = this.plot_view.renderer_views.get(renderer)
+      const rv = candidate instanceof DataRendererView ? candidate : this.plot_view.views.get_one(renderer)
       const {x_scale, y_scale} = rv.coordinates
 
       if (x_scale instanceof CompositeScale) {

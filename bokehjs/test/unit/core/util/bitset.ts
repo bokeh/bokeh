@@ -305,5 +305,29 @@ describe("core/util/bitset module", () => {
         expect(bs.count).to.be.equal(size - indices.length)
       }
     })
+
+    it("should compute ones() and zeros() for all-set, all-unset, and full-word bitsets", () => {
+      for (const size of [0, 1, 31, 32, 33, 70]) {
+        const all = BitSet.all_set(size)
+        expect(all.count).to.be.equal(size)
+        expect(all.ones()).to.be.equal(new Int32Array(range(0, size)))
+        expect(all.zeros()).to.be.equal(new Int32Array(0))
+
+        const none = BitSet.all_unset(size)
+        expect(none.count).to.be.equal(0)
+        expect(none.ones()).to.be.equal(new Int32Array(0))
+        expect(none.zeros()).to.be.equal(new Int32Array(range(0, size)))
+      }
+
+      const mixed = BitSet.all_set(70)
+      mixed.unset(65)
+      expect(mixed.ones().length).to.be.equal(69)
+      expect(mixed.zeros()).to.be.equal(new Int32Array([65]))
+
+      const sparse = BitSet.all_unset(70)
+      sparse.set(65)
+      expect(sparse.ones()).to.be.equal(new Int32Array([65]))
+      expect(sparse.zeros().length).to.be.equal(69)
+    })
   })
 })
