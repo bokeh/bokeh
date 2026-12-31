@@ -134,6 +134,7 @@ class DocumentModelManager:
 
         del self._models
         del self._models_by_name
+        self._indexed_names.clear()
         self._new_models.clear()
         self._discard_refcounts()
 
@@ -224,12 +225,20 @@ class DocumentModelManager:
         if self._freeze_count == 0:  # only recompute when completely unfrozen
             self.recompute()
 
-    def references_changed(self, model: Model) -> None:
-        ''' Reconcile a model's references and name now or when the manager thaws. '''
+    def mark_changed(self, model: Model) -> None:
+        ''' Note that a model's references changed. '''
         if self._models.get(model.id) is model:
             self._dirty.add(model)
-            if self._freeze_count == 0:
-                self._update()
+
+    def update_changed(self) -> None:
+        ''' Reconcile the marked models now or when the manager thaws. '''
+        if self._dirty and self._freeze_count == 0:
+            self._update()
+
+    def references_changed(self, model: Model) -> None:
+        ''' Reconcile a model's references now or when the manager thaws. '''
+        self.mark_changed(model)
+        self.update_changed()
 
     def recompute(self) -> None:
         ''' Recompute the set of all models based on references reachable from
@@ -376,8 +385,6 @@ class DocumentModelManager:
             return None
         for model in dirty:
             if self._models.get(model.id) is model:
-                self._unindex_name(model)
-                self._index_name(model, model.name)
                 refs = _references(model)
                 lost, gained = _difference(self._outgoing[model.id], refs)
                 self._outgoing[model.id] = refs
@@ -447,16 +454,19 @@ class DocumentModelManager:
                     self._index(model)
 
         for model in added:
-            for themed in (model.themed_values(), document.theme._for_class(type(model))):
-                hooked = hooked or _has_hooks(model, themed)
-                if themed and has_immediate_references(themed):
-                    self._dirty.add(model)
+            themed = {**(model.themed_values() or {}), **document.theme._for_class(type(model))}
+            hooked = hooked or _has_hooks(model, themed)
+            # The references were read before the theme applied
+            names = themed.keys() & model.properties_with_refs() if themed else ()
+            changed = any(has_immediate_references(getattr(model, name)) for name in names)
             try:
                 model._attach_document(document)
             finally:
                 if model.document is document:
                     self._index(model)
                     self._new_models.add(model)
+            if changed or any(has_immediate_references(getattr(model, name)) for name in names):
+                self._dirty.add(model)
 
         if hooked:
             # Hooks can change any of these models before it could report that.

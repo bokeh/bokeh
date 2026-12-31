@@ -823,7 +823,8 @@ class HasProps(Serializable):
                 del self._materialized_themed_defaults[k]
 
         # All values changed at once, but callbacks run after each notification
-        self._reconcile_references(old_values)
+        self._mark_references_changed(old_values)
+        self._reconcile_references()
 
         # Emit any change notifications that result
         for k, v in old_values.items():
@@ -831,13 +832,16 @@ class HasProps(Serializable):
             if isinstance(descriptor, PropertyDescriptor):
                 descriptor.trigger_if_changed(self, v)
 
-    def _reconcile_references(self, old_values: dict[str, Any]) -> None:
-        ''' Take in changed references before anything is notified about them.
+    def _mark_references_changed(self, old_values: dict[str, Any]) -> None:
+        ''' Note changed references before anything is notified about them.
 
         Args:
             old_values (dict) : the previous values of the changed properties
 
         '''
+
+    def _reconcile_references(self) -> None:
+        ''' Take in all references that were marked as changed. '''
 
     def unapply_theme(self) -> None:
         ''' Remove any themed values and restore defaults.

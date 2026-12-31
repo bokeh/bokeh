@@ -171,8 +171,11 @@ class PropertyValueContainer:
     def _notify_owners(self, old: Any, hint: DocumentPatchedEvent | None = None) -> None:
         if len(self._owners) > 1:
             # All owners changed at once, but are notified one after the other
-            for (owner, descriptor) in self._owners:
-                owner._reconcile_references({descriptor.name: old})
+            owners = list(self._owners)
+            for (owner, descriptor) in owners:
+                owner._mark_references_changed({descriptor.name: old})
+            for (owner, _) in owners:
+                owner._reconcile_references()
         for (owner, descriptor) in self._owners:
             descriptor._notify_mutated(owner, old, hint=hint)
 
@@ -212,6 +215,7 @@ class PropertyValueList[T](PropertyValueContainer, list[T]):
         x[i] = y
         x[i:j] = y
         x.append
+        x.clear
         x.extend
         x.insert
         x.pop
@@ -349,6 +353,7 @@ class PropertyValueDict[T_Val](PropertyValueContainer, dict[str, T_Val]):
     .. code-block:: python
 
         del x[y]
+        x |= y
         x[i] = y
         x.clear
         x.pop

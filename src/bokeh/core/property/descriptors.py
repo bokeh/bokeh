@@ -440,9 +440,11 @@ class PropertyDescriptor[GetType, SetType = GetType]:
             raise RuntimeError(f"{class_name}.{self.name} is a readonly property")
 
         if self.name not in obj._property_values:
-            old_default = obj._materialized_themed_defaults.get(self.name, obj._materialized_defaults.get(self.name))
+            old_default = obj._materialized_themed_defaults.get(self.name, obj._materialized_defaults.get(self.name, Undefined))
             self._clear_materialized_defaults(obj)
-            obj._reconcile_references({self.name: old_default})
+            if old_default is not Undefined:
+                obj._mark_references_changed({self.name: old_default})
+                obj._reconcile_references()
             return
 
         if self.default_is_unset(obj):

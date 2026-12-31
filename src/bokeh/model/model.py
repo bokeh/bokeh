@@ -716,7 +716,6 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
         else:
             policy = _callback_policy(self, descriptor.name, policy)
 
-        old = {k: [cb for cb in cbs] for k, cbs in self._js_property_callbacks.items()}
         callback_policies = {
             name: {callback_id: list(registered) for callback_id, registered in policies.items()}
             for name, policies in self._js_property_callback_policies.items()
@@ -738,7 +737,6 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
             callback_policies.pop(event, None)
         self._js_property_callback_policies = callback_policies
         self._js_property_callbacks[event] = all_callbacks
-        self.trigger('_js_property_callbacks', old, self._js_property_callbacks)
 
     def js_remove_on_change(self, event: str, *callbacks: JSChangeCallback) -> None:
         ''' Remove ``CustomJS`` callbacks from a BokehJS model event. '''
@@ -1045,16 +1043,22 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
         self.document = doc
         self._update_event_callbacks()
 
-    def _reconcile_references(self, old_values: dict[str, Any]) -> None:
+    def _mark_references_changed(self, old_values: dict[str, Any]) -> None:
         document = self.document
-        if document is None or self._document is None:
+        if document is None:
             return
+        if "name" in old_values:
+            document.models.update_name(self, old_values["name"], self.name)
         refs = self.properties_with_refs()
-        if "name" in old_values or any(
+        if any(
             has_immediate_references(old) or has_immediate_references(getattr(self, name))
             for name, old in old_values.items() if name in refs
         ):
-            document.models.references_changed(self)
+            document.models.mark_changed(self)
+
+    def _reconcile_references(self) -> None:
+        if self.document is not None:
+            self.document.models.update_changed()
 
     def _detach_document(self) -> None:
         ''' Detach a model from a Bokeh |Document|.

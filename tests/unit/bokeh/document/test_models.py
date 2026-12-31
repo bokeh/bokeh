@@ -45,9 +45,11 @@ from bokeh.models import (
     ColumnDataSource,
     CustomJS,
     Div,
+    Menu,
     Row,
     TabPanel,
     Tabs,
+    XYPlot,
 )
 from bokeh.themes import Theme
 
@@ -1141,25 +1143,97 @@ class TestIncrementalUpdates:
         assert x in b.references()
         assert x.document is d
 
-    def test_theme_callback_sees_all_references_of_the_theme(self) -> None:
-        d, x, row = Document(), Div(), Row()
-        owner = Column(x)
+    @pytest.mark.parametrize("attr", ["styles", "context_menu", "tags"])
+    def test_theme_callback_sees_all_references_of_the_theme(self, attr: str) -> None:
+        d, x, y, row = Document(), Div(), Menu(), Row()
+        owner = Column(x, Div(tags=[y]))
         d.add_root(owner)
         d.add_root(row)
         d.models.flush_synced()
-        row.on_change("styles", lambda attr, old, new: owner.children.pop())
-        d.theme = Theme(json={"attrs": {"Row": {"styles": {"color": "red"}, "tags": [x]}}})
-        assert row.tags == [x]
+        row.on_change(attr, lambda attr, old, new: owner.children.clear())
+        d.theme = Theme(json={"attrs": {"Row": {"styles": {"color": "red"}, "tags": [x], "context_menu": y}}})
         assert not d.models.seen(x.id)
         assert x in d.models.synced_references
 
-    def test_theme_callback_finds_model_by_its_new_name(self) -> None:
+    @pytest.mark.parametrize("attr", ["name", "tags", "visible"])
+    def test_theme_callback_finds_model_by_its_new_name(self, attr: str) -> None:
         d, row = Document(), Row()
         d.add_root(row)
         found: list[Model | None] = []
-        row.on_change("tags", lambda attr, old, new: found.append(d.get_model_by_name("new")))
-        d.theme = Theme(json={"attrs": {"Row": {"name": "new", "tags": [Div()]}}})
+        row.on_change(attr, lambda attr, old, new: found.append(d.get_model_by_name("new")))
+        d.theme = Theme(json={"attrs": {"Row": {"name": "new", "tags": [Div()], "visible": False}}})
         assert found == [row]
+
+    def test_renaming_does_not_walk_the_document(self) -> None:
+        d, _, rows = self._doc(2)
+        with patch.object(bdm, "_references", wraps=bdm._references) as refs:
+            d.theme = Theme(json={"attrs": {"Row": {"name": "new"}}})
+        assert not refs.called
+        assert len(d.models.get_all_by_name("new")) == len(rows) + 1
+
+    @pytest.mark.parametrize("title", ["themed", None])
+    def test_theme_replaces_a_default_model(self, title: str | None) -> None:
+        d = Document(theme=Theme(json={"attrs": {"Plot": {"title": title}}}))
+        plot = XYPlot()
+        default = plot.title
+        d.add_root(plot)
+        assert default.document is None
+        assert plot.title is None or plot.title.document is d
+        assert d.models._refcounts == _counted_references(d)
+
+    def test_replacing_a_model_in_a_shared_container(self) -> None:
+        d = Document(theme=Theme(json={"attrs": {"Div": {"visible": False}}}))
+        other, x, y = Document(), Div(), Div()
+        a = CustomJS(args={"v": x})
+        b = CustomJS(args=a.args)
+        d.add_root(a)
+        d.add_root(b)
+        y.on_change("visible", lambda attr, old, new: other.add_root(x))
+        a.args["v"] = y
+        assert x.document is other
+        assert y.document is d
+
+    def test_adding_a_js_callback_notifies_once(self) -> None:
+        d, div = Document(), Div()
+        d.add_root(div)
+        events: list[object] = []
+        d.on_change(events.append)
+        for _ in range(2):
+            div.js_on_change("text", CustomJS())
+        assert len(events) == 2
+
+    def test_detach_callback_changes_model_added_with_it(self) -> None:
+        d = Document(theme=Theme(json={"attrs": {"Div": {"text": "themed"}}}))
+        removed, added, new = Div(), Row(), Div()
+        d.add_root(removed)
+        removed.on_change("text", lambda attr, old, new_: added.children.append(new))
+        with d.models.freeze():
+            d.remove_root(removed)
+            d.add_root(added)
+        assert new.document is d
+
+    def test_different_models_with_the_same_id_in_a_removed_parent(self) -> None:
+        source = Document()
+        source.add_root(Div())
+        copies: list[Model] = []
+        for _ in range(2):
+            loaded = Document.from_json(source.to_json())
+            copies.extend(loaded.roots)
+            loaded.clear()
+        first, second = copies
+        assert first.id == second.id and first is not second
+
+        d, col, rows = self._doc(1)
+        with d.models.freeze():
+            col.children = []
+            rows[0].children = [first, second]
+        assert first.document is None
+        assert second.document is None
+
+    def test_name_of_a_model_that_is_not_attached(self) -> None:
+        d, div = Document(), Div()
+        d.models.update_name(div, None, "div")
+        assert d.models.get_one_by_name("div") is None
 
     def test_deleted_default_is_detached(self) -> None:
         d, source = Document(), ColumnDataSource(data={"x": [1]})
