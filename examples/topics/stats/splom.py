@@ -4,7 +4,7 @@ panning.
 
 .. bokeh-example-metadata::
     :sampledata: penguins
-    :apis: bokeh.models.Scatter, bokeh.models.ColumnDataSource, bokeh.models.LinearAxis, bokeh.models.Plot, bokeh.models.DataRange1d
+    :apis: bokeh.models.Scatter, bokeh.models.ColumnDataSource, bokeh.models.LinearAxis, bokeh.models.XYPlot, bokeh.models.DataRange1d
     :refs: :ref:`ug_topics_stats_splom`
     :keywords: models, scatter, splom
 
@@ -17,7 +17,7 @@ from bokeh.io import show
 from bokeh.layouts import gridplot
 from bokeh.models import (BasicTicker, ColumnDataSource, DataRange1d,
                           Grid, LassoSelectTool, LinearAxis, PanTool,
-                          Plot, ResetTool, Scatter, WheelZoomTool)
+                          ResetTool, Scatter, WheelZoomTool, XYPlot)
 from bokeh.sampledata.penguins import data
 from bokeh.transform import factor_cmap
 
@@ -36,9 +36,9 @@ ydrs = [DataRange1d(bounds=None) for _ in range(N)]
 plots = []
 
 for i, (y, x) in enumerate(product(ATTRS, reversed(ATTRS))):
-    p = Plot(x_range=xdrs[i%N], y_range=ydrs[i//N],
-             background_fill_color="#fafafa",
-             border_fill_color="white", width=200, height=200, min_border=5)
+    p = XYPlot(x_range=xdrs[i%N], y_range=ydrs[i//N],
+               background_fill_color="#fafafa",
+               border_fill_color="white", width=200, height=200, min_border=5)
 
     if i % N == 0:  # first column
         p.min_border_left = p.min_border + 4
@@ -70,7 +70,7 @@ for i, (y, x) in enumerate(product(ATTRS, reversed(ATTRS))):
     # suppress the diagonal
     if (i%N) + (i//N) == N-1:
         r.visible = False
-        p.grid.grid_line_color = None
+        p.grids.grid_line_color = None
 
     p.add_tools(PanTool(), WheelZoomTool(), ResetTool(), LassoSelectTool())
 

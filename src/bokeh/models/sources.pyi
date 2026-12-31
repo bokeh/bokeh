@@ -38,6 +38,7 @@ __all__ = (
     "ColumnDataSource",
     "DataSource",
     "GeoJSONDataSource",
+    "IndexedSubset",
     "ServerSentDataSource",
     "WebDataSource",
 )
@@ -103,6 +104,8 @@ class ColumnDataSource(ColumnarDataSource):
 class CDSView(Model):
 
     filter: Filter = ...
+
+IndexedSubset = CDSView
 
 @dataclass
 class GeoJSONDataSource(ColumnarDataSource):

@@ -18,6 +18,7 @@ from typing import (
 
 # Bokeh imports
 from .._types import Readonly
+from ..core.collections import Many
 from ..core.enums import (
     LocationType as Location,
     OutputBackendType as OutputBackend,
@@ -169,25 +170,49 @@ class Plot(LayoutDOM, BackgroundFill, BackgroundHatch, BorderLine, BorderFill, B
     def xaxis(self) -> AxisListAttrSplat: ...
 
     @property
+    def xaxes(self) -> Many[Axis]: ...
+
+    @property
     def yaxis(self) -> AxisListAttrSplat: ...
+
+    @property
+    def yaxes(self) -> Many[Axis]: ...
 
     @property
     def axis(self) -> AxisListAttrSplat: ...
 
     @property
+    def axes(self) -> Many[Axis]: ...
+
+    @property
     def legend(self) -> LegendListAttrSplat: ...
+
+    @property
+    def legends(self) -> Many[Legend]: ...
 
     @property
     def hover(self) -> HoverListAttrSplat: ...
 
     @property
+    def hovers(self) -> Many[HoverTool]: ...
+
+    @property
     def xgrid(self) -> GridListAttrSplat: ...
+
+    @property
+    def xgrids(self) -> Many[Grid]: ...
 
     @property
     def ygrid(self) -> GridListAttrSplat: ...
 
     @property
+    def ygrids(self) -> Many[Grid]: ...
+
+    @property
     def grid(self) -> GridListAttrSplat: ...
+
+    @property
+    def grids(self) -> Many[Grid]: ...
 
     @property
     def tools(self) -> list[Tool]: ...
@@ -210,6 +235,8 @@ class Plot(LayoutDOM, BackgroundFill, BackgroundHatch, BorderLine, BorderFill, B
 
     @contextmanager
     def hold(self, *, render: bool) -> Generator: ...
+
+class XYPlot(Plot): ...
 
 @dataclass
 class GridPlot(LayoutDOM, GridCommon):

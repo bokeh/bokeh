@@ -19,7 +19,7 @@ def bollinger():
     p.title.text = 'Bollinger Bands'
     p.title_location = 'left'
     p.title.align = 'left'
-    p.grid.grid_line_alpha = 0.4
+    p.grids.grid_line_alpha = 0.4
 
     return [p]
 

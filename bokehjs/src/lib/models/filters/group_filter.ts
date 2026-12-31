@@ -1,5 +1,5 @@
 import {Filter} from "./filter"
-import type * as p from "core/properties"
+import * as p from "core/properties"
 import {Indices} from "core/types"
 import {logger} from "core/logging"
 import {Comparator} from "core/util/eq"
@@ -10,6 +10,7 @@ export namespace GroupFilter {
 
   export type Props = Filter.Props & {
     column_name: p.Property<string>
+    field_name: p.Property<string>
     group: p.Property<unknown>
   }
 }
@@ -26,6 +27,7 @@ export class GroupFilter extends Filter {
   static {
     this.define<GroupFilter.Props>(({Str, Unknown}) => ({
       column_name: [ Str ],
+      field_name:  [ p.Alias("column_name") ],
       group:       [ Unknown ],
     }))
   }

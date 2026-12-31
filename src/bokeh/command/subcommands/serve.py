@@ -435,6 +435,7 @@ from bokeh.application import Application
 from bokeh.resources import DEFAULT_SERVER_PORT
 from bokeh.server.auth_provider import AuthModule, NullAuth
 from bokeh.server.tornado import (
+    DEFAULT_MAX_DECOMPRESSED_BYTES,
     DEFAULT_SESSION_TOKEN_EXPIRATION,
     DEFAULT_WEBSOCKET_MAX_MESSAGE_SIZE_BYTES,
 )
@@ -756,6 +757,15 @@ class Serve(Subcommand):
             type    = int,
         )),
 
+        ('--max-decompressed-bytes', Argument(
+            metavar = 'BYTES',
+            action  = 'store',
+            help    = "Maximum aggregate expanded inline bytes per incoming "
+                      "document message (default: 64 MiB)",
+            default = DEFAULT_MAX_DECOMPRESSED_BYTES,
+            type    = int,
+        )),
+
         ('--websocket-compression-level', Argument(
             metavar = 'LEVEL',
             action  = 'store',
@@ -865,6 +875,7 @@ class Serve(Subcommand):
                                                               'mem_log_frequency_milliseconds',
                                                               'use_xheaders',
                                                               'websocket_max_message_size',
+                                                              'max_decompressed_bytes',
                                                               'websocket_compression_level',
                                                               'websocket_compression_mem_level',
                                                               'include_cookies',

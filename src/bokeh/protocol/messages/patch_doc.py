@@ -28,6 +28,7 @@ from ..message import Message
 
 if TYPE_CHECKING:
     from ...core.has_props import Setter
+    from ...core.serialization import DecompressionBudget
     from ...document.document import Document
     from ...document.events import DocumentPatchedEvent
 
@@ -95,11 +96,12 @@ class patch_doc(Message[PatchJson]):
 
         return msg
 
-    def apply_to_document(self, doc: Document, setter: Setter | None = None) -> None:
+    def apply_to_document(self, doc: Document, setter: Setter | None = None, *,
+            decompression_budget: DecompressionBudget | None = None) -> None:
         '''
 
         '''
-        invoke_with_curdoc(doc, lambda: doc.apply_json_patch(self.payload, setter=setter))
+        invoke_with_curdoc(doc, lambda: doc.apply_json_patch(self.payload, setter=setter, decompression_budget=decompression_budget))
 
 #-----------------------------------------------------------------------------
 # Private API

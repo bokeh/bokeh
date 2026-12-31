@@ -18,7 +18,7 @@ from numpy import array, cos, cumsum, hstack, linspace, pi, roll, sin
 from bokeh.driving import repeat
 from bokeh.io import curdoc
 from bokeh.layouts import column
-from bokeh.models import CDSView, ColumnDataSource, IndexFilter
+from bokeh.models import ColumnDataSource, IndexedSubset, IndexFilter
 from bokeh.plotting import figure
 
 palette = ("#08519c", "#3182bd", "#6baed6", "#bdd7e7")
@@ -66,7 +66,7 @@ terms_plot.scatter("xterm-dot", "yterm-dot", size=5, color="color", source=items
 terms_plot.multi_line("xterm-line", "yterm-line", color="color", source=items_source)
 
 terms_plot.xgrid.bounds = terms_plot.xaxis.bounds = (-2.5, 2.5)
-terms_plot.axis.ticker.desired_num_ticks = 8
+terms_plot.axes.ticker.desired_num_ticks = 8
 terms_plot.legend.location = "top_right"
 terms_plot.legend.orientation = "horizontal"
 
@@ -82,12 +82,12 @@ sum_plot.circle("xsum-circle", "ysum-circle", radius="r",
 
 sum_plot.scatter("xsum-dot", "ysum-dot", size=5, color="color", source=items_source)
 
-segment_view = CDSView(filter=IndexFilter([3]))
+segment_view = IndexedSubset(filter=IndexFilter([3]))
 sum_plot.segment(x0="xsum-dot", y0="ysum-dot", x1=2.5, y1="ysum-dot",
                  color="orange", source=items_source, view=segment_view)
 
 sum_plot.xgrid.bounds = sum_plot.xaxis.bounds = (-2.5, 2.5)
-sum_plot.axis.ticker.desired_num_ticks = 8
+sum_plot.axes.ticker.desired_num_ticks = 8
 
 @repeat(range(N))
 def update(ind):

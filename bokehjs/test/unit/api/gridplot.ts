@@ -9,6 +9,24 @@ import {gridplot, group_tools} from "@bokehjs/api/gridplot"
 import {figure} from "@bokehjs/api/figure"
 
 describe("api/gridplot module", () => {
+  it("merges matching labels and keeps differently named tools separate", () => {
+    const first = new PanTool({label: "Drag"})
+    const second = new PanTool({label: "Drag"})
+    const other = new PanTool({label: "Move"})
+    const tools = group_tools([first, second, other])
+    expect(tools.length).to.be.equal(2)
+    const [proxy, single] = tools
+    expect_instanceof(proxy, ToolProxy)
+    expect(proxy.tools).to.be.equal([first, second])
+    expect(proxy.computed_name).to.be.equal("Drag")
+    expect(proxy.tool_name).to.be.equal("Pan")
+    expect(single).to.be.equal(other)
+    proxy.active = true
+    expect(first.active).to.be.true
+    expect(second.active).to.be.true
+    expect(other.active).to.be.false
+  })
+
   it("should support group_tools() function", () => {
     const pan0 = new PanTool({dimensions: "both"})
     const pan1 = new PanTool({dimensions: "both"})

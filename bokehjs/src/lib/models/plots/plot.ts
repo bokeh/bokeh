@@ -273,3 +273,10 @@ export class Plot extends LayoutDOM {
     return concat([above, below, left, right])
   }
 }
+
+export namespace XYPlot {
+  export type Attrs = Plot.Attrs
+  export type Props = Plot.Props
+}
+
+export class XYPlot extends Plot {}

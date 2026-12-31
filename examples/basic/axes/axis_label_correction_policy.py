@@ -24,7 +24,7 @@ p.vbar(x=fruits, top=[500, 600, 100], width=0.9)
 p.y_range.start = 0
 p.xgrid.grid_line_color = None
 
-axis = p.xaxis[0]
+axis = p.xaxes.one()
 axis.major_label_orientation = pi/4
 
 policy = Select(title="Tick label correction", options=list(CorrectionPolicy),

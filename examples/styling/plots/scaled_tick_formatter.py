@@ -1,0 +1,45 @@
+# Standard library imports
+from math import pi, sin
+
+# Bokeh imports
+from bokeh.layouts import column
+from bokeh.models import AdaptiveTicker, ScaledTicker, ScaledTickFormatter
+from bokeh.plotting import figure, show
+
+
+def make_plot(multiple: int, title: str):
+    bound = multiple*pi
+    x = [-bound + 2*bound*i/400 for i in range(401)]
+
+    p = figure(
+        width=650,
+        height=250,
+        x_range=(-bound, bound),
+        y_range=(-1.1, 1.1),
+        tools=None,
+        title=title,
+    )
+    p.line(x, [sin(value) for value in x], line_width=2)
+
+    axis = p.xaxes.one()
+    axis.ticker = ScaledTicker(
+        scale=pi,
+        ticker=AdaptiveTicker(base=2, mantissas=[1]),
+        desired_num_ticks=9,
+    )
+    axis.formatter = ScaledTickFormatter(
+        unit=r"$$\pi$$",
+        unit_style="symbolic",
+        use_fractions=True,
+        max_denominator=8,
+    )
+    axis.axis_label = "x"
+    axis.major_label_standoff = 8
+    axis.major_label_text_font = "serif"
+    axis.major_label_text_font_size = "13px"
+    return p
+
+show(column(
+    make_plot(1, "Fractional multiples of π"),
+    make_plot(8, "Larger multiples of π"),
+))

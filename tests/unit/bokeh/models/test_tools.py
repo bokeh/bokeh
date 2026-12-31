@@ -23,6 +23,7 @@ import bokeh.models.tools as t # isort:skip
 
 # Bokeh imports
 from bokeh.core.validation.check import ValidationIssues, check_integrity
+from bokeh.document import Document
 from bokeh.models import (
     Block,
     Circle,
@@ -41,6 +42,26 @@ from bokeh.models import (
 #-----------------------------------------------------------------------------
 # General API
 #-----------------------------------------------------------------------------
+
+def test_tool_label() -> None:
+    pan = t.PanTool()
+    assert pan.label is None
+    assert "label" not in t.ToolProxy.properties()
+    with pytest.raises(ValueError, match="label"):
+        pan.update(label=42)
+
+    doc = Document()
+    doc.add_root(pan)
+    assert "label" not in doc.to_json(deferred=False)["roots"][0].get("attributes", {})
+
+    pan.label = "Drag"
+    data = doc.to_json(deferred=False)
+    assert data["roots"][0]["attributes"]["label"] == "Drag"
+    [copy] = Document.from_json(data).roots
+    assert isinstance(copy, t.PanTool)
+    assert copy.label == "Drag"
+    assert copy.description is None
+    assert t.CustomAction(label="Export").description == "Perform a Custom Action"
 
 def test_Tool_from_string() -> None:
     assert isinstance(Tool.from_string("pan"), t.PanTool)

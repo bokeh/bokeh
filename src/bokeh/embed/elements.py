@@ -123,13 +123,19 @@ def html_page_for_render_items(
 
     script = wrap_in_script_tag(script_for_render_items(json_id, render_items))
 
+    return render_page(bokeh_js, bokeh_css, render_items, title, json + script, template, template_variables)
+
+
+def render_page(bokeh_js: str, bokeh_css: str, render_items: list[RenderItem], title: str,
+                plot_script: str, template: Template | str | None, template_variables: dict[str, Any]) -> str:
+    """Render a page with the standard Bokeh template context."""
     context = template_variables.copy()
 
     context.update(dict(
         title = title,
         bokeh_js = bokeh_js,
         bokeh_css = bokeh_css,
-        plot_script = json + script,
+        plot_script = plot_script,
         docs = render_items,
         base = FILE,
         macros = MACROS,

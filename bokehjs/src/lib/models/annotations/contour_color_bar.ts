@@ -42,13 +42,11 @@ export class ContourColorBarView extends BaseColorBarView {
   protected _paint_colors(ctx: Context2d, bbox: BBox): void {
     const vertical = this.orientation == "vertical"
     const levels = this.model.levels
-    const scale = this._major_scale
-    scale.source_range = this._major_range
-    if (vertical) {
-      scale.target_range = new Range1d({start: bbox.bottom, end: bbox.top})
-    } else {
-      scale.target_range = new Range1d({start: bbox.left, end: bbox.right})
-    }
+    const target_range = vertical
+      ? new Range1d({start: bbox.bottom, end: bbox.top})
+      : new Range1d({start: bbox.left, end: bbox.right})
+    const scale = this._major_scale.clone()
+    scale.setv({source_range: this._major_range, target_range})
     const scaled_levels = scale.v_compute(levels)
 
     const multi_polygons = this._fill_view.glyph as MultiPolygonsView

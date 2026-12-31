@@ -94,6 +94,9 @@ def _load_public_classes(sections: list[SectionReference] | None = None) -> list
         obj = getattr(models, name)
         if not inspect.isclass(obj) or obj is Model:
             continue
+        # The 3.11 migration alias shares the CDSView reference page.
+        if name == "IndexedSubset" and obj is models.CDSView:
+            continue
         if obj in seen:
             raise RuntimeError(f"public class {obj!r} is exported under more than one name")
         seen.add(obj)

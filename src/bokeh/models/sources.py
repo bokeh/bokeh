@@ -21,7 +21,7 @@ log = logging.getLogger(__name__)
 
 # Standard library imports
 import sys
-from dataclasses import asdict, is_dataclass
+from dataclasses import asdict
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -46,6 +46,7 @@ from ..core.property.primitive import Bool, Int, String
 from ..core.property.readonly import Readonly
 from ..core.property.required import Required
 from ..model import Model
+from ..util.dataclasses import is_dataclass
 from ..util.dependencies import uses_pandas
 from ..util.serialization import convert_datetime_array
 from .callbacks import CustomJS
@@ -69,6 +70,7 @@ __all__ = (
     'ColumnDataSource',
     'DataSource',
     'GeoJSONDataSource',
+    'IndexedSubset',
     'ServerSentDataSource',
     'WebDataSource',
 )
@@ -218,9 +220,9 @@ class ColumnDataSource(ColumnarDataSource):
     """).accepts(
         EagerDataFrame, lambda x: ColumnDataSource._data_from_df(x),
      ).accepts(
-        PandasGroupBy, lambda x: ColumnDataSource._data_from_groupby(x),
+        Dataclass, lambda x: asdict(x),
      ).accepts(
-        Dataclass, lambda x: ColumnDataSource(asdict(x)),
+        PandasGroupBy, lambda x: ColumnDataSource._data_from_groupby(x),
     ).asserts(lambda _, data: len({len(x) for x in data.values()}) <= 1, _cds_lengths_warning)
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
@@ -798,6 +800,8 @@ class ColumnDataSource(ColumnarDataSource):
 class CDSView(Model):
     ''' A view into a ``ColumnDataSource`` that represents a row-wise subset.
 
+    ``IndexedSubset`` is another name for this class. Both serialize as ``CDSView``.
+
     '''
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
@@ -817,6 +821,9 @@ class CDSView(Model):
         # filters everything but indexes 10 and 11
         cds_view.filter &= ~IndexFilter(indices=[10, 11])
     """)
+
+# Keep CDSView as the only registered and serialized name on 3.x.
+IndexedSubset = CDSView
 
 class GeoJSONDataSource(ColumnarDataSource):
     '''

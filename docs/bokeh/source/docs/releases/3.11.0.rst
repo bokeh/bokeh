@@ -6,6 +6,22 @@
 Plotting
 --------
 
+* Use ``IndexedSubset`` as another name for ``CDSView`` and
+  ``field_name`` with ``GroupFilter`` (:bokeh-pull:`15676`).
+* Remove a registered JavaScript callback with ``js_remove_on_change()``
+  (:bokeh-pull:`15590`).
+* Build low-level Cartesian plots with ``XYPlot``. Use ``p.xaxes``,
+  ``p.legends`` and other plural accessors to work with all matching
+  models (:bokeh-pull:`15808`, :bokeh-pull:`15821`).
+* Format axis ticks in SI units or fractions of π with
+  ``ScaledTicker``, ``ScaledTickFormatter`` and ``SITickFormatter``.
+  Keep the original data and hover values while displaying scaled labels
+  (:bokeh-pull:`15513`).
+* Set a tool's ``label`` to customize its name in the plot's context menu.
+  For example, ``PanTool(label="Drag")`` also uses "Drag" as its tooltip
+  (:bokeh-pull:`15558`).
+* Configure button grouping on the shared ``gridplot()`` toolbar with
+  ``group`` and ``group_types`` in ``toolbar_options`` (:bokeh-pull:`15770`).
 * Attach structured metadata to any model with ``user_data``. It accepts a
   ``DataModel`` instance and can be used alongside ``tags`` (:bokeh-pull:`15891`,
   :bokeh-pull:`15911`).
@@ -26,6 +42,14 @@ Plotting
 Server and client
 -----------------
 
+* Limit incoming inline gzip data to 64 MiB of expanded data per document
+  message by default. Configure ``max_decompressed_bytes`` on Tornado and ASGI
+  servers or pass ``--max-decompressed-bytes`` to ``bokeh serve`` (:bokeh-pull:`16114`).
+* Set ``filename``, ``resources``, ``title`` and ``template`` for a single
+  ``show()`` call. Reuse a Playwright browser or context with ``browser=``
+  in PNG and SVG exports (:bokeh-pull:`15418`, :bokeh-pull:`15419`).
+* Render standalone plots and live sessions as pages or fragments with
+  ``embed()`` and ``embed_server()`` (:bokeh-pull:`15418`, :bokeh-pull:`15588`).
 * Release completed next-tick and timeout callbacks without waiting
   for cyclic garbage collection (:bokeh-pull:`15927`).
 * BokehASGI adds version identifiers to BokehJS URLs and handles
@@ -39,6 +63,14 @@ Server and client
 Data and rendering fixes
 ------------------------
 
+* Assign a dataclass instance directly to ``ColumnDataSource.data``
+  (:bokeh-pull:`16081`). An empty ``grid()`` now accepts ``nrows``
+  (:bokeh-pull:`16088`).
+* Removing a ``RangeTool`` clears its overlay (:bokeh-pull:`16011`).
+  Hidden glyph renderers no longer trigger repaints on hover over a
+  shared data source (:bokeh-pull:`16120`).
+* Change the orientation of a ``ContourColorBar`` after it has been
+  rendered (:bokeh-pull:`15987`).
 * ``ColumnDataSource.patch()`` accepts NumPy integer indices and checks
   index bounds and replacement counts before modifying columns. Supply one
   value per selected element (:bokeh-pull:`15786`, :bokeh-pull:`15813`,

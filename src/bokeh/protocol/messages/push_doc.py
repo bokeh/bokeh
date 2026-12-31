@@ -26,6 +26,7 @@ from ..exceptions import ProtocolError
 from ..message import Message
 
 if TYPE_CHECKING:
+    from ...core.serialization import DecompressionBudget
     from ...document.document import DocJson, Document
 
 #-----------------------------------------------------------------------------
@@ -78,7 +79,7 @@ class push_doc(Message[PushDoc]):
 
         return msg
 
-    def push_to_document(self, doc: Document) -> None:
+    def push_to_document(self, doc: Document, *, decompression_budget: DecompressionBudget | None = None) -> None:
         '''
 
         Raises:
@@ -88,7 +89,7 @@ class push_doc(Message[PushDoc]):
         if "doc" not in self.content:
             raise ProtocolError("No doc in PUSH-DOC")
         doc_json = Serialized(self.content["doc"], self.buffers)
-        doc.replace_with_json(doc_json)
+        doc.replace_with_json(doc_json, decompression_budget=decompression_budget)
 
 #-----------------------------------------------------------------------------
 # Private API

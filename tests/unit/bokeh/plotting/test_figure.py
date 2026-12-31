@@ -104,75 +104,93 @@ class Test_figure:
     def test_xaxis(self) -> None:
         p = bpf.figure()
         p.scatter([1, 2, 3], [1, 2, 3])
-        assert len(p.xaxis) == 1
+        with pytest.warns(BokehDeprecationWarning, match=r"plot\.xaxes"):
+            assert len(p.xaxis) == 1
 
-        expected = set(p.xaxis)
+        with pytest.warns(BokehDeprecationWarning, match=r"plot\.xaxes"):
+            expected = set(p.xaxis)
 
         ax = LinearAxis()
         expected.add(ax)
         p.above.append(ax)
-        assert set(p.xaxis) == expected
+        with pytest.warns(BokehDeprecationWarning, match=r"plot\.xaxes"):
+            assert set(p.xaxis) == expected
 
         ax2 = LinearAxis()
         expected.add(ax2)
         p.above.append(ax2)
-        assert set(p.xaxis) == expected
+        with pytest.warns(BokehDeprecationWarning, match=r"plot\.xaxes"):
+            assert set(p.xaxis) == expected
 
         p.left.append(LinearAxis())
-        assert set(p.xaxis) == expected
+        with pytest.warns(BokehDeprecationWarning, match=r"plot\.xaxes"):
+            assert set(p.xaxis) == expected
 
         p.right.append(LinearAxis())
-        assert set(p.xaxis) == expected
+        with pytest.warns(BokehDeprecationWarning, match=r"plot\.xaxes"):
+            assert set(p.xaxis) == expected
 
     def test_yaxis(self) -> None:
         p = bpf.figure()
         p.scatter([1, 2, 3], [1, 2, 3])
-        assert len(p.yaxis) == 1
+        with pytest.warns(BokehDeprecationWarning, match=r"plot\.yaxes"):
+            assert len(p.yaxis) == 1
 
-        expected = set(p.yaxis)
+        with pytest.warns(BokehDeprecationWarning, match=r"plot\.yaxes"):
+            expected = set(p.yaxis)
 
         ax = LinearAxis()
         expected.add(ax)
         p.right.append(ax)
-        assert set(p.yaxis) == expected
+        with pytest.warns(BokehDeprecationWarning, match=r"plot\.yaxes"):
+            assert set(p.yaxis) == expected
 
         ax2 = LinearAxis()
         expected.add(ax2)
         p.right.append(ax2)
-        assert set(p.yaxis) == expected
+        with pytest.warns(BokehDeprecationWarning, match=r"plot\.yaxes"):
+            assert set(p.yaxis) == expected
 
         p.above.append(LinearAxis())
-        assert set(p.yaxis) == expected
+        with pytest.warns(BokehDeprecationWarning, match=r"plot\.yaxes"):
+            assert set(p.yaxis) == expected
 
         p.below.append(LinearAxis())
-        assert set(p.yaxis) == expected
+        with pytest.warns(BokehDeprecationWarning, match=r"plot\.yaxes"):
+            assert set(p.yaxis) == expected
 
     def test_axis(self) -> None:
         p = bpf.figure()
         p.scatter([1, 2, 3], [1, 2, 3])
-        assert len(p.axis) == 2
+        with pytest.warns(BokehDeprecationWarning, match=r"plot\.axes"):
+            assert len(p.axis) == 2
 
-        expected = set(p.axis)
+        with pytest.warns(BokehDeprecationWarning, match=r"plot\.axes"):
+            expected = set(p.axis)
 
         ax = LinearAxis()
         expected.add(ax)
         p.above.append(ax)
-        assert set(p.axis) == expected
+        with pytest.warns(BokehDeprecationWarning, match=r"plot\.axes"):
+            assert set(p.axis) == expected
 
         ax2 = LinearAxis()
         expected.add(ax2)
         p.below.append(ax2)
-        assert set(p.axis) == expected
+        with pytest.warns(BokehDeprecationWarning, match=r"plot\.axes"):
+            assert set(p.axis) == expected
 
         ax3 = LinearAxis()
         expected.add(ax3)
         p.left.append(ax3)
-        assert set(p.axis) == expected
+        with pytest.warns(BokehDeprecationWarning, match=r"plot\.axes"):
+            assert set(p.axis) == expected
 
         ax4 = LinearAxis()
         expected.add(ax4)
         p.right.append(ax4)
-        assert set(p.axis) == expected
+        with pytest.warns(BokehDeprecationWarning, match=r"plot\.axes"):
+            assert set(p.axis) == expected
 
     def test_log_axis(self) -> None:
         p = bpf.figure(x_axis_type='log')
@@ -185,28 +203,43 @@ class Test_figure:
 
     def test_grid_tickers(self) -> None:
         p = bpf.figure()
-        assert p.xgrid[0].axis == p.xaxis[0]
-        assert p.xgrid[0].ticker is None
+        with pytest.warns(BokehDeprecationWarning) as caught:
+            assert p.xgrid[0].axis == p.xaxis[0]
+        assert len(caught) == 2
+        assert "plot.xgrids" in str(caught[0].message)
+        assert "plot.xaxes" in str(caught[1].message)
+        with pytest.warns(BokehDeprecationWarning, match=r"plot\.xgrids"):
+            assert p.xgrid[0].ticker is None
 
-        assert p.ygrid[0].axis == p.yaxis[0]
-        assert p.ygrid[0].ticker is None
+        with pytest.warns(BokehDeprecationWarning) as caught:
+            assert p.ygrid[0].axis == p.yaxis[0]
+        assert len(caught) == 2
+        assert "plot.ygrids" in str(caught[0].message)
+        assert "plot.yaxes" in str(caught[1].message)
+        with pytest.warns(BokehDeprecationWarning, match=r"plot\.ygrids"):
+            assert p.ygrid[0].ticker is None
 
     def test_xgrid(self) -> None:
         p = bpf.figure()
         p.scatter([1, 2, 3], [1, 2, 3])
-        assert len(p.xgrid) == 1
-        assert p.xgrid[0].dimension == 0
+        with pytest.warns(BokehDeprecationWarning, match=r"plot\.xgrids"):
+            assert len(p.xgrid) == 1
+        with pytest.warns(BokehDeprecationWarning, match=r"plot\.xgrids"):
+            assert p.xgrid[0].dimension == 0
 
     def test_ygrid(self) -> None:
         p = bpf.figure()
         p.scatter([1, 2, 3], [1, 2, 3])
-        assert len(p.ygrid) == 1
-        assert p.ygrid[0].dimension == 1
+        with pytest.warns(BokehDeprecationWarning, match=r"plot\.ygrids"):
+            assert len(p.ygrid) == 1
+        with pytest.warns(BokehDeprecationWarning, match=r"plot\.ygrids"):
+            assert p.ygrid[0].dimension == 1
 
     def test_grid(self) -> None:
         p = bpf.figure()
         p.scatter([1, 2, 3], [1, 2, 3])
-        assert len(p.grid) == 2
+        with pytest.warns(BokehDeprecationWarning, match=r"plot\.grids"):
+            assert len(p.grid) == 2
 
     def test_tools(self) -> None:
         TOOLS = "pan,box_zoom,reset,lasso_select"

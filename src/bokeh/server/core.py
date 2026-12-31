@@ -42,6 +42,7 @@ from ..util.token import (
 from ._static import append_version
 from .connection import ServerConnection
 from .contexts import ApplicationContext
+from .limits import DEFAULT_MAX_DECOMPRESSED_BYTES, DecompressionLimiter
 
 if TYPE_CHECKING:
     from ..application.handlers.function import ModifyDoc
@@ -191,6 +192,7 @@ class BokehServerCore(SessionConfig):
         exclude_headers: list[str] | None = None,
         exclude_cookies: list[str] | None = None,
         session_token_expiration: int = DEFAULT_SESSION_TOKEN_EXPIRATION,
+        max_decompressed_bytes: int = DEFAULT_MAX_DECOMPRESSED_BYTES,
         logout_url: str | None = None,
     ) -> None:
         from ..application.handlers.directory import DirectoryHandler
@@ -249,6 +251,9 @@ class BokehServerCore(SessionConfig):
         self._sign_sessions = sign_sessions
         self._generate_session_ids = generate_session_ids
         self._session_token_expiration = session_token_expiration
+        self._decompression_limiter = DecompressionLimiter(
+            max_decompressed_bytes=max_decompressed_bytes,
+        )
         self._include_headers = include_headers
         self._exclude_headers = exclude_headers
         self._include_cookies = include_cookies
@@ -434,7 +439,8 @@ class BokehServerCore(SessionConfig):
     def new_connection(self, protocol: Protocol, transport: WebSocketTransport,
             application_context: ApplicationContext, session: ServerSession) -> ServerConnection:
         self._require_running()
-        connection = ServerConnection(protocol, transport, application_context, session)
+        connection = ServerConnection(protocol, transport, application_context, session,
+                                      decompression_limiter=self._decompression_limiter)
         self._clients.add(connection)
         return connection
 

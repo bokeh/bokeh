@@ -29,6 +29,7 @@ from bokeh.core.properties import (
 from bokeh.core.property.wrappers import PropertyValueDict, PropertyValueList
 from bokeh.core.types import ID
 from bokeh.model import Model
+from bokeh.util.warnings import BokehDeprecationWarning
 
 # Module under test
 
@@ -67,7 +68,8 @@ def large_plot(n: int) -> tuple[Model, set[Model]]:
         source = ColumnDataSource(data=dict(x=[0, i + 1], y=[0, i + 1]))
         xdr = DataRange1d()
         ydr = DataRange1d()
-        plot = Plot(x_range=xdr, y_range=ydr)
+        with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+            plot = Plot(x_range=xdr, y_range=ydr)
         xaxis = LinearAxis()
         plot.add_layout(xaxis, "below")
         yaxis = LinearAxis()

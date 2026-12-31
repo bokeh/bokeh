@@ -65,6 +65,15 @@ to ``False``.
 .. bokeh-plot:: __REPO__/examples/basic/layouts/grid_convenient.py
     :source-position: above
 
+By default, the shared toolbar groups hover tools into one button.
+Pass ``toolbar_options={"group": False}`` to turn off button grouping
+while keeping the shared toolbar. To choose which tool types to group,
+set ``group_types``. This example groups both pan and hover tools.
+
+.. code-block:: python
+
+    gridplot([[s1, s2]], toolbar_options={"group_types": ["pan", "hover"]})
+
 General grid layout
 ~~~~~~~~~~~~~~~~~~~
 

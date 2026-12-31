@@ -25,6 +25,7 @@ import asyncio
 import inspect
 import threading
 import time
+import traceback
 from copy import copy
 from dataclasses import dataclass
 from functools import partial, wraps
@@ -362,10 +363,35 @@ class ServerSession:
         ''' Handle a PULL-DOC, return a Future with work to be scheduled. '''
         return connection.session._handle_pull(message, connection)
 
+    def _apply_document_message(self, func: Callable[..., None],
+            connection: ServerConnection, *args: Any) -> None:
+        # Keep reservations until the worker finishes, including cancellation.
+        with connection.decompression_limiter.budget(self) as budget:
+            try:
+                func(self.document, *args, decompression_budget=budget)
+            except BaseException as error:
+                # Failed decoders may retain expanded data in traceback frames.
+                # Clear those frames before making their capacity available again.
+                seen: set[int] = set()
+                pending = [error]
+                while pending:
+                    current_error = pending.pop()
+                    if id(current_error) in seen:
+                        continue
+                    seen.add(id(current_error))
+                    traceback.clear_frames(current_error.__traceback__)
+                    if current_error.__cause__ is not None:
+                        pending.append(current_error.__cause__)
+                    if current_error.__context__ is not None:
+                        pending.append(current_error.__context__)
+                    if isinstance(current_error, BaseExceptionGroup):
+                        pending.extend(current_error.exceptions)
+                raise
+
     @_needs_document_lock_on_loop
     async def _handle_push(self, message: msg.push_doc, connection: ServerConnection) -> msg.ok:
         log.debug(f"pushing doc to session {self.id!r}")
-        await _run_in_executor(message.push_to_document, self.document)
+        await _run_in_executor(self._apply_document_message, message.push_to_document, connection)
         return connection.ok(message)
 
     @classmethod
@@ -377,7 +403,7 @@ class ServerSession:
     async def _handle_patch(self, message: msg.patch_doc, connection: ServerConnection) -> msg.ok:
         self._current_patch_connection = connection
         try:
-            await _run_in_executor(message.apply_to_document, self.document, self)
+            await _run_in_executor(self._apply_document_message, message.apply_to_document, connection, self)
         finally:
             self._current_patch_connection = None
 

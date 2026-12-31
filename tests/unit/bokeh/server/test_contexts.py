@@ -34,6 +34,7 @@ from bokeh.document import without_document_lock
 from bokeh.events import ConnectionLost
 from bokeh.io import curdoc
 from bokeh.models import Slider
+from bokeh.server.limits import DecompressionLimiter
 
 # Module under test
 import bokeh.server.contexts as bsc # isort:skip
@@ -695,12 +696,15 @@ curdoc().template_variables["thread_id"] = get_ident()
         session.document.on_change(document_callback)
 
         class Message:
-            def apply_to_document(self, doc, setter):
+            def apply_to_document(self, doc, setter, *, decompression_budget):
+                assert decompression_budget is not None
                 nonlocal apply_thread
                 apply_thread = get_ident()
                 slider.value = 1
 
         class Connection:
+            decompression_limiter = DecompressionLimiter(max_decompressed_bytes=1024)
+
             def ok(self, message):
                 assert get_ident() == loop_thread
                 return "ok"

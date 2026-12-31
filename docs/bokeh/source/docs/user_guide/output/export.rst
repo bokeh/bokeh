@@ -144,6 +144,13 @@ automatically. You can override the auto-detection in three ways:
 
     export_png(plot, filename="plot.png", backend="playwright")
 
+Pass ``browser=`` to reuse an open Playwright browser or context. Bokeh
+closes the page it creates and leaves the browser open for your next export.
+
+.. code-block:: python
+
+    export_png(plot, filename="plot.png", browser=browser)
+
 You can also pass a browser instance directly to any export function using the
 ``webdriver`` keyword argument. This accepts a Selenium ``WebDriver`` or a
 Playwright ``Browser`` / ``BrowserContext``. The appropriate backend is
@@ -227,9 +234,11 @@ To activate the SVG backend, set the ``Plot.output_backend`` attribute to
 
 .. code-block:: python
 
-    # option one
-    plot = Plot(output_backend="svg")
-    # option two
+    from bokeh.models import XYPlot
+
+    plot = XYPlot(output_backend="svg")
+
+    # Or set the backend on an existing plot
     plot.output_backend = "svg"
 
 To create an SVG with a transparent background, set the

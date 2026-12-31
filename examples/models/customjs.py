@@ -1,7 +1,7 @@
 from bokeh.document import Document
-from bokeh.embed import file_html
+from bokeh.embed import embed
 from bokeh.models import (Circle, ColumnDataSource, CustomJS, LinearAxis,
-                          PanTool, Plot, TapTool, WheelZoomTool)
+                          PanTool, TapTool, WheelZoomTool, XYPlot)
 from bokeh.util.browser import view
 
 source = ColumnDataSource(
@@ -12,7 +12,7 @@ source = ColumnDataSource(
     ),
 )
 
-plot = Plot()
+plot = XYPlot()
 plot.title.text = "Click a circle execute a JavaScript callback"
 
 circle = Circle(x="x", y="y", radius=0.2, fill_color="color", line_color="black")
@@ -36,6 +36,6 @@ if __name__ == "__main__":
     doc.validate()
     filename = "customjs.html"
     with open(filename, "w") as f:
-        f.write(file_html(doc, title="Demonstration of custom callback written in TypeScript"))
+        f.write(embed(doc).page(title="Demonstration of custom callback written in TypeScript"))
     print(f"Wrote {filename}")
     view(filename)

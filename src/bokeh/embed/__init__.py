@@ -22,6 +22,17 @@ log = logging.getLogger(__name__)
 #-----------------------------------------------------------------------------
 
 # Bokeh imports
+from .resources import ResourceRequirements
+from .result import (
+    EmbedBuildError,
+    EmbedFragment,
+    EmbedMount,
+    EmbedResult,
+    EmbedRoot,
+    EmbedValidationError,
+    embed,
+    embed_server,
+)
 from .server import server_document, server_session
 from .standalone import (
     autoload_static,
@@ -36,6 +47,15 @@ from .util import RenderRoot
 #-----------------------------------------------------------------------------
 
 __all__ = (
+    'EmbedBuildError',
+    'EmbedFragment',
+    'EmbedMount',
+    'EmbedResult',
+    'EmbedRoot',
+    'EmbedValidationError',
+    'embed',
+    'embed_server',
+    'ResourceRequirements',
     'autoload_static',
     'components',
     'file_html',

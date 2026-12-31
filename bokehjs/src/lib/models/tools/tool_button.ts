@@ -75,7 +75,15 @@ export abstract class ToolButtonView extends UIElementView {
     super.connect_signals()
     this._ui_gestures.connect_signals()
     this.connect(this.model.change, () => this.render())
-    this.connect(this.model.tool.change as Signal0<Tool>, () => this.render())
+    const {tool} = this.model
+    this.connect(tool.change as Signal0<Tool>, () => this.render())
+    if (tool instanceof ToolProxy) {
+      // A member's label or description can change without changing the proxy.
+      for (const member of tool.tools) {
+        const {label, description} = member.underlying.properties
+        this.on_change([label, description], () => this._update_tooltip())
+      }
+    }
   }
 
   override remove(): void {
@@ -115,10 +123,12 @@ export abstract class ToolButtonView extends UIElementView {
       this.shadow_el.append(count_el)
     }
 
-    const tooltip = this.model.tooltip ?? tool.tooltip
-    this.el.title = tooltip
-
+    this._update_tooltip()
     this.el.tabIndex = 0
+  }
+
+  private _update_tooltip(): void {
+    this.el.title = this.model.tooltip ?? this.model.tool.tooltip
   }
 
   abstract tap(): void

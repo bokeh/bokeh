@@ -3,6 +3,7 @@ import {expect} from "#framework/assertions"
 
 import type {Plot, Column, ColorMapper} from "@bokehjs/models"
 import {
+  ColumnDataSource, ContourColorBar, GlyphRenderer, MultiLine, MultiPolygons,
   ColorBar, LinearAxis, LinearColorMapper, LogColorMapper, EqHistColorMapper, CategoricalColorMapper,
 } from "@bokehjs/models"
 
@@ -15,6 +16,34 @@ import {np} from "@bokehjs/api/linalg"
 import {Spectral11} from "@bokehjs/api/palettes"
 
 const r = String.raw
+
+describe("ContourColorBar annotation", () => {
+  it.no_image("should change orientation after the first render", async () => {
+    const fill_renderer = new GlyphRenderer({
+      glyph: new MultiPolygons({fill_color: "red"}),
+      data_source: new ColumnDataSource({data: {xs: [[[[0, 1, 0, 0]]]], ys: [[[[0, 0, 1, 0]]]]}}),
+    })
+    const line_renderer = new GlyphRenderer({
+      glyph: new MultiLine(),
+      data_source: new ColumnDataSource({data: {xs: [[], []], ys: [[], []]}}),
+    })
+    const color_bar = new ContourColorBar({
+      fill_renderer, line_renderer, levels: [0, 1],
+      location: "top_right", orientation: "vertical", width: 12, height: 120,
+    })
+    const plot = fig([300, 250], {x_range: [0, 1], y_range: [0, 1]})
+    plot.add_layout(color_bar, "center")
+
+    const {view} = await display(plot)
+    const {layout} = view.owner.get_one(color_bar)
+    expect(layout.bbox.width < layout.bbox.height).to.be.equal(true)
+
+    color_bar.setv({orientation: "horizontal", width: 120, height: 12})
+    await view.ready
+
+    expect(layout.bbox.width > layout.bbox.height).to.be.equal(true)
+  })
+})
 
 describe("ColorBar annotation", () => {
   it("should support various combinations of locations and orientations", async () => {

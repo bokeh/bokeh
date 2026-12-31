@@ -19,7 +19,10 @@ import pytest ; pytest
 # Bokeh imports
 import bokeh.document as document
 from bokeh.core.properties import Instance, Int, Nullable
+from bokeh.core.serialization import DeserializationLimitError
 from bokeh.model import Model
+from bokeh.protocol.messages.push_doc import push_doc
+from bokeh.server.limits import DecompressionLimiter
 
 # Module under test
 from bokeh.protocol import Protocol # isort:skip
@@ -61,6 +64,17 @@ class TestPushDocument:
         msg.push_to_document(copy)
         assert len(sample.roots) == 2
         assert len(copy.roots) == 2
+
+    def test_replace_document_enforces_decompression_budget(self) -> None:
+        sample = document.Document()
+        sample.add_root(SomeModelInTestPushDoc(tags=[b"x"*17]))
+        msg = push_doc(push_doc.create_header(), {}, {"doc": sample.to_json(deferred=False)})
+        copy = document.Document()
+        limiter = DecompressionLimiter(max_decompressed_bytes=16)
+
+        with limiter.budget(sample) as budget, pytest.raises(DeserializationLimitError):
+            msg.push_to_document(copy, decompression_budget=budget)
+        assert not copy.roots
 
 #-----------------------------------------------------------------------------
 # Dev API

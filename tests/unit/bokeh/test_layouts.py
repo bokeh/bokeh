@@ -122,6 +122,46 @@ def test_gridplot_toolbar_options__issue_13369() -> None:
     assert gp3.toolbar.logo == "normal"
     assert gp3.toolbar.autohide is False
 
+@pytest.mark.parametrize("merge_tools", [True, False])
+def test_gridplot_toolbar_grouping(merge_tools: bool) -> None:
+    p = figure(tools=[PanTool()])
+    gp = gridplot([[p]], merge_tools=merge_tools, toolbar_options={"group": False, "group_types": ["pan", "hover"]})
+    assert gp.toolbar.group is False
+    assert gp.toolbar.group_types == ["pan", "hover"]
+    assert p.toolbar.group is True
+    assert p.toolbar.group_types == ["hover"]
+    assert (p.toolbar_location is None) == merge_tools
+
+def test_gridplot_toolbar_grouping_defaults() -> None:
+    p = figure()
+    p.toolbar.group = False
+    p.toolbar.group_types = ["pan"]
+    gp = gridplot([[p]])
+    assert gp.toolbar.group is True
+    assert gp.toolbar.group_types == ["hover"]
+
+    gp = gridplot([figure()], ncols=1, toolbar_options={"group_types": []})
+    assert gp.toolbar.group is True
+    assert gp.toolbar.group_types == []
+
+def test_gridplot_toolbar_ignores_unknown_options() -> None:
+    p = figure(tools=[PanTool()])
+    options = {"group": False, "tools": [], "visible": False, "lgo": "grey"}
+    gp = gridplot([[p]], toolbar_options=options)
+    assert gp.toolbar.group is False
+    assert gp.toolbar.group_types == ["hover"]
+    assert len(gp.toolbar.tools) == 1
+    assert gp.toolbar.visible is True
+    assert gp.toolbar.logo == "normal"
+
+def test_gridplot_toolbar_options_override_active_inspect() -> None:
+    hover = HoverTool()
+    p = figure(tools=[hover])
+    p.toolbar.active_inspect = [hover]
+    gp = gridplot([[p]], toolbar_options={"active_inspect": None, "group": False})
+    assert gp.toolbar.active_inspect is None
+    assert gp.toolbar.group is False
+
 def test_gridplot_None() -> None:
     def p():
         p = figure()
@@ -231,6 +271,14 @@ def test_grid() -> None:
         (s6, 3, 0, 1, 1),
     ]
 
+    g5 = grid([s0, s1, s2, s3], nrows=2)
+    assert g5.children == [
+        (s0, 0, 0, 1, 1),
+        (s1, 0, 1, 1, 1),
+        (s2, 1, 0, 1, 1),
+        (s3, 1, 1, 1, 1),
+    ]
+
     with pytest.raises(NotImplementedError):
         grid("""
         +----+----+----+----+
@@ -274,6 +322,37 @@ def test_grid_invalid_ncols(ncols) -> None:
 def test_gridplot_invalid_ncols(ncols) -> None:
     with pytest.raises(ValueError, match="ncols must be a positive integer"):
         gridplot([Spacer()], ncols=ncols)
+
+def test_grid_empty_children_with_nrows_or_ncols() -> None:
+    g0 = grid([], nrows=2)
+    assert isinstance(g0, GridBox)
+    assert g0.children == []
+
+    g1 = grid(nrows=2)
+    assert isinstance(g1, GridBox)
+    assert g1.children == []
+
+    g2 = grid([], ncols=2)
+    assert isinstance(g2, GridBox)
+    assert g2.children == []
+
+    g3 = grid([], nrows=2, ncols=2)
+    assert isinstance(g3, GridBox)
+    assert g3.children == []
+
+    with pytest.raises(ValueError, match="nrows must be a positive integer"):
+        grid([], nrows=0)
+
+    with pytest.raises(ValueError, match="ncols must be a positive integer"):
+        grid([], ncols=0)
+
+def test_group_tools_with_labels() -> None:
+    first = PanTool(label="Drag")
+    second = PanTool(label="Drag")
+    other = PanTool(label="Move")
+    drag, move = group_tools([first, second, other])
+    assert isinstance(drag, ToolProxy) and drag.tools == [first, second]
+    assert isinstance(move, ToolProxy) and move.tools == [other]
 
 def test_group_tools() -> None:
     pan0 = PanTool(dimensions="both")

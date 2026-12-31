@@ -75,6 +75,8 @@ class GroupFilter(Filter):
 
     group: Any = ...
 
+    field_name: str = ...
+
 @dataclass
 class CustomJSFilter(Filter):
 

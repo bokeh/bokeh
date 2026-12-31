@@ -4,10 +4,10 @@ import numpy as np
 import scipy.ndimage as im
 
 from bokeh.document import Document
-from bokeh.embed import file_html
+from bokeh.embed import embed
 from bokeh.models import (Column, ColumnDataSource, GMapOptions, GMapPlot,
                           Grid, Label, Line, LinearAxis, PanTool, Patches,
-                          Plot, Range1d, ResetTool, WheelZoomTool)
+                          Range1d, ResetTool, WheelZoomTool, XYPlot)
 from bokeh.sampledata.mtb import obiszow_mtb_xcm
 from bokeh.util.browser import view
 
@@ -88,7 +88,7 @@ def trail_map(data):
 
 
 def altitude_profile(data):
-    plot = Plot(width=800, height=400)
+    plot = XYPlot(width=800, height=400)
     plot.title.text = f"{name} - Altitude Profile"
     plot.y_range.range_padding = 0
 
@@ -135,6 +135,6 @@ if __name__ == "__main__":
     doc.validate()
     filename = "trail.html"
     with open(filename, "w") as f:
-        f.write(file_html(doc, title="Trail map and altitude profile"))
+        f.write(embed(doc).page(title="Trail map and altitude profile"))
     print(f"Wrote {filename}")
     view(filename)

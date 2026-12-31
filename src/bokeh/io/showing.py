@@ -33,12 +33,16 @@ from ..models.dom import DOMNode
 from ..models.ui import UIElement
 from ..util.browser import NEW_PARAM, get_browser_controller
 from .notebook import DEFAULT_JUPYTER_URL, run_notebook_hook
-from .saving import save
+from .saving import DEFAULT_TITLE, save
 from .state import curstate
 
 if TYPE_CHECKING:
+    from jinja2 import Template
+
     from ..application.application import Application
     from ..application.handlers.function import ModifyDoc
+    from ..core.types import PathLike
+    from ..resources import ResourcesLike
     from ..util.browser import BrowserLike, BrowserTarget
     from .notebook import CommsHandle, ProxyUrlFunc
     from .state import State
@@ -65,6 +69,11 @@ def show(
     new: BrowserTarget = "tab",
     notebook_handle: bool = False,
     notebook_url: str | ProxyUrlFunc = DEFAULT_JUPYTER_URL,
+    *,
+    filename: PathLike | None = None,
+    resources: ResourcesLike | None = None,
+    title: str | None = None,
+    template: Template | str | None = None,
     **kwargs: Any,
 ) -> CommsHandle | None:
     '''Immediately display a Bokeh object or application.
@@ -147,6 +156,12 @@ def show(
     * The ``notebook_url`` parameter only applies when showing Bokeh
       Applications in a Jupyter notebook.
 
+    * For a single HTML file, supply ``filename`` (path), ``resources``
+      (a resource mode or Resources object), ``title`` (page title) or
+      ``template`` (Jinja template or string). These override ``output_file()``
+      for this call only. In notebook mode, an explicit filename opens the
+      file instead of displaying inline.
+
     * Any additional keyword arguments are passed to :class:`~bokeh.server.Server` when
       showing a Bokeh app (added in version 1.1)
 
@@ -161,13 +176,28 @@ def show(
 
     state = curstate()
 
+    file_options = any(value is not None for value in (filename, resources, title, template))
     if isinstance(obj, UIElement) or isinstance(obj, DOMNode) or isinstance(obj, Sequence):
-        return _show_with_state(obj, state, browser, new, notebook_handle=notebook_handle)
+        options: dict[str, Any] = {}
+        if file_options:
+            if state.notebook and filename is None and state.file is None:
+                raise ValueError("filename is required for file output options in notebook mode")
+            if state.file is None:
+                from ..settings import settings
+                if resources is None:
+                    resources = settings.resources()
+                if title is None:
+                    root = obj[0] if isinstance(obj, Sequence) and obj else obj
+                    title = root.document.title if isinstance(root, (UIElement, DOMNode)) and root.document else DEFAULT_TITLE
+            options.update(filename=filename, resources=resources, title=title, template=template)
+        return _show_with_state(obj, state, browser, new, notebook_handle=notebook_handle, **options)
 
     def is_application(obj: Any) -> TypeGuard[Application]:
         return getattr(obj, '_is_a_bokeh_application_class', False)
 
     if is_application(obj) or callable(obj): # TODO (bev) check callable signature more thoroughly
+        if file_options:
+            raise ValueError("file output options are not supported for applications")
         # This ugliness is to prevent importing bokeh.application (which would bring
         # in Tornado) just in order to show a non-server object
         assert state.notebook_type is not None
@@ -191,15 +221,15 @@ _BAD_SHOW_MSG = """Invalid object to show. The object to passed to show must be 
 * a callable suitable to an application FunctionHandler
 """
 
-def _show_file_with_state(obj: Showable, state: State, new: BrowserTarget, controller: BrowserLike) -> None:
+def _show_file_with_state(obj: Showable, state: State, new: BrowserTarget, controller: BrowserLike, **options: Any) -> None:
     '''
 
     '''
-    filename = save(obj, state=state)
+    filename = save(obj, state=state, **options)
     controller.open("file://" + filename, new=NEW_PARAM[new])
 
 def _show_with_state(obj: Showable, state: State, browser: str | None,
-        new: BrowserTarget, notebook_handle: bool = False) -> CommsHandle | None:
+        new: BrowserTarget, notebook_handle: bool = False, **options: Any) -> CommsHandle | None:
     '''
 
     '''
@@ -208,13 +238,13 @@ def _show_with_state(obj: Showable, state: State, browser: str | None,
     comms_handle = None
     shown = False
 
-    if state.notebook:
+    if state.notebook and options.get("filename") is None:
         assert state.notebook_type is not None
         comms_handle = run_notebook_hook(state.notebook_type, 'doc', obj, state, notebook_handle)
         shown = True
 
     if state.file or not shown:
-        _show_file_with_state(obj, state, new, controller)
+        _show_file_with_state(obj, state, new, controller, **options)
 
     return comms_handle
 

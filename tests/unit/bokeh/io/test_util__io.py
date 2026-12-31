@@ -24,6 +24,7 @@ from unittest.mock import MagicMock, patch
 
 # Bokeh imports
 from bokeh.models import Plot
+from bokeh.util.warnings import BokehDeprecationWarning
 
 # Module under test
 import bokeh.io.util as biu # isort:skip
@@ -129,7 +130,8 @@ def test__shares_exec_prefix() -> None:
         sys.exec_prefix = old_ex
 
 def test__resized_restores_after_exception() -> None:
-    plot = Plot(width=100, height=200)
+    with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+        plot = Plot(width=100, height=200)
 
     with pytest.raises(RuntimeError):
         with biu._resized(plot, width=300, height=400):

@@ -18,6 +18,10 @@ import pytest ; pytest
 
 # Standard library imports
 import asyncio
+import gc
+import gzip
+import weakref
+from io import BytesIO
 from threading import Event, get_ident
 from unittest import mock
 
@@ -31,8 +35,12 @@ from bokeh.io import curdoc
 from bokeh.model import Model
 from bokeh.models import ColumnDataSource
 from bokeh.protocol import Protocol
+from bokeh.protocol.messages.patch_doc import patch_doc
+from bokeh.protocol.messages.push_doc import push_doc
 from bokeh.server.connection import ServerConnection
 from bokeh.server.executor import _ServerExecutor
+from bokeh.server.limits import DecompressionLimiter, DecompressionResourceError
+from bokeh.server.protocol_handler import ProtocolHandler
 
 # Module under test
 import bokeh.server.session as bss # isort:skip
@@ -90,6 +98,11 @@ def make_connection(document: Document, protocol: Protocol, executor: _ServerExe
     connection = ServerConnection(protocol, socket, mock.Mock(), session)
     return session, socket, connection
 
+def test_default_decompression_limiter_is_shared() -> None:
+    first = ServerConnection(Protocol(), RecordingSocket(), mock.Mock(), mock.Mock())
+    second = ServerConnection(Protocol(), RecordingSocket(), mock.Mock(), mock.Mock())
+    assert first.decompression_limiter is second.decompression_limiter
+
 def test_creation() -> None:
     d = Document()
     s = bss.ServerSession('some-id', d, 'ioloop')
@@ -98,6 +111,70 @@ def test_creation() -> None:
     assert s.destroyed is False
     assert s.expiration_requested is False
     assert s.expiration_blocked == 0
+
+@pytest.mark.parametrize("message_type", ["PATCH-DOC", "PUSH-DOC"])
+async def test_decompression_capacity_remains_reserved_until_cancelled_worker_finishes(message_type, monkeypatch) -> None:
+    limiter = DecompressionLimiter(max_decompressed_bytes=16)
+    limiter._max_inflight_decompressed_bytes = 8
+    session = bss.ServerSession("first", Document())
+    connection = ServerConnection(Protocol(), RecordingSocket(), mock.Mock(), session, decompression_limiter=limiter)
+    other_session = bss.ServerSession("second", Document())
+    started = Event()
+    release = Event()
+
+    def apply(message, document, *args, decompression_budget):
+        with gzip.GzipFile(fileobj=BytesIO(gzip.compress(b"abcdefgh"))) as stream:
+            assert decompression_budget.read(stream, 8) == b"abcdefgh"
+        started.set()
+        assert release.wait(timeout=5)
+
+    cls = patch_doc if message_type == "PATCH-DOC" else push_doc
+    monkeypatch.setattr(cls, "apply_to_document" if cls is patch_doc else "push_to_document", apply)
+    message = cls(cls.create_header(), {}, {})
+    task = asyncio.create_task(ProtocolHandler().handle(message, connection))
+    try:
+        async with asyncio.timeout(2):
+            while not started.is_set():
+                await asyncio.sleep(0)
+        task.cancel()
+        await asyncio.sleep(0)
+        assert not task.done()
+        with limiter.budget(other_session) as budget:
+            with gzip.GzipFile(fileobj=BytesIO(gzip.compress(b"x"))) as stream:
+                with pytest.raises(DecompressionResourceError):
+                    budget.read(stream, 1)
+    finally:
+        release.set()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    with limiter.budget(other_session) as budget:
+        with gzip.GzipFile(fileobj=BytesIO(gzip.compress(b"x"))) as stream:
+            assert budget.read(stream, 1) == b"x"
+
+def test_failed_decompression_clears_payloads_before_releasing_capacity() -> None:
+    limiter = DecompressionLimiter(max_decompressed_bytes=8)
+    session = bss.ServerSession("first", Document())
+    connection = ServerConnection(Protocol(), RecordingSocket(), mock.Mock(), session, decompression_limiter=limiter)
+    payload_ref = None
+
+    def apply(document, *, decompression_budget):
+        nonlocal payload_ref
+        with gzip.GzipFile(fileobj=BytesIO(gzip.compress(b"abcdefgh"))) as stream:
+            payload = np.frombuffer(decompression_budget.read(stream, 8), dtype="uint8")
+        payload_ref = weakref.ref(payload)
+        raise ValueError("invalid content after a decoded array")
+
+    was_enabled = gc.isenabled()
+    gc.disable()
+    try:
+        with pytest.raises(ValueError):
+            session._apply_document_message(apply, connection)
+        assert payload_ref is not None and payload_ref() is None
+        assert limiter._inflight == 0
+    finally:
+        if was_enabled:
+            gc.enable()
 
 def test_subscribe() -> None:
     d = Document()

@@ -28,6 +28,32 @@ Standalone documents
 This section describes different ways to publish and embed standalone Bokeh
 documents.
 
+Pages and fragments
+~~~~~~~~~~~~~~~~~~~
+
+Use ``embed()`` to take a snapshot of a plot or document. Call ``page()``
+to create a complete HTML file. With ``resources="inline"``, the page
+includes BokehJS and works offline.
+
+.. literalinclude:: /../../../examples/output/apis/embed_page.py
+    :language: python
+
+If your page already loads BokehJS, use a fragment instead:
+
+.. code-block:: python
+
+    fragment = result.fragment(resources="none")
+
+Place ``fragment.html`` in the host page, or place ``fragment.divs["chart"]``
+and then ``fragment.script`` separately. Each call creates fresh target IDs.
+
+To position plots in a template, pass a dictionary to ``embed()``. Its
+keys identify the plots in the template. Here the plots share ranges,
+so panning or zooming one also updates the other.
+
+.. literalinclude:: /../../../examples/output/apis/embed_page_template.py
+    :language: python
+
 .. _ug_output_embed_standalone_html:
 
 HTML files
@@ -455,9 +481,18 @@ document containing the plot can reach it.
 Bokeh applications
 ------------------
 
-This section describes how to embed entire Bokeh server applications. You can
-embed Bokeh apps so that every page load either creates and displays a new
-session and document or outputs a specific, existing session.
+To embed a running Bokeh application, pass its URL to ``embed_server()``.
+Use ``resources="server"`` to load BokehJS from the same server:
+
+.. code-block:: python
+
+    from bokeh.embed import embed_server
+
+    result = embed_server("http://localhost:5006/sliders")
+    fragment = result.fragment(resources="server")
+
+Insert ``fragment.html`` in your host page. To reuse an existing session,
+pass its ID as ``session_id`` to ``embed_server()``.
 
 App documents
 ~~~~~~~~~~~~~

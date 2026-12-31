@@ -38,6 +38,7 @@ from bokeh.models import (
     Tool,
     WheelZoomTool,
 )
+from bokeh.util.warnings import BokehDeprecationWarning
 
 # Module under test
 import bokeh.core.query as q # isort:skip
@@ -86,7 +87,8 @@ def large_plot():
     ydr.tags.append("foo")
     ydr.tags.append(11)
 
-    plot = Plot(x_range=xdr, y_range=ydr)
+    with pytest.warns(BokehDeprecationWarning, match="Direct Plot"):
+        plot = Plot(x_range=xdr, y_range=ydr)
 
     ydr2 = Range1d(start=0, end=100)
     plot.extra_y_ranges = {"liny": ydr2}

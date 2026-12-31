@@ -7,9 +7,10 @@
 
 # Standard library imports
 from dataclasses import dataclass
-from typing import Any, Sequence
+from typing import Any, Literal, Sequence
 
 # Bokeh imports
+from .._types import TextLike
 from ..core.enums import (
     AutoType as Auto,
     ContextWhichType as ContextWhich,
@@ -18,10 +19,11 @@ from ..core.enums import (
     NumeralLanguageType as NumeralLanguage,
     ResolutionTypeType as ResolutionType,
     RoundingFunctionType as RoundingFunction,
+    SIPrefixType as SIPrefix,
 )
 from ..core.has_props import abstract
 from ..model import Model
-from .tickers import Ticker
+from .tickers import ScaledTicker, Ticker
 
 @abstract
 @dataclass(init=False)
@@ -38,6 +40,28 @@ class BasicTickFormatter(TickFormatter):
     power_limit_high: int = ...
 
     power_limit_low: int = ...
+
+@dataclass
+class ScaledTickFormatter(TickFormatter):
+
+    ticker: ScaledTicker | None = ...
+    formatter: TickFormatter = ...
+    origin_label: TextLike = ...
+    prefix: TextLike = ...
+    unit: TextLike = ...
+    unit_style: Literal["always", "except_zero", "symbolic"] = ...
+    use_fractions: bool = ...
+    fraction_style: Literal["stacked", "inline"] = ...
+    max_denominator: int = ...
+
+@dataclass
+class SITickFormatter(TickFormatter):
+
+    formatter: TickFormatter = ...
+    input_scale: float = ...
+    unit: TextLike = ...
+    prefix: Auto | SIPrefix | None = ...
+    unit_style: Literal["always", "except_zero"] = ...
 
 @dataclass
 class MercatorTickFormatter(BasicTickFormatter):

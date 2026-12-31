@@ -60,6 +60,17 @@ def test_gridplot_typing_using_ncols() -> None:
         gridplot([1, p2, p3], ncols=2)
 
 
+def test_gridplot_toolbar_options_typing() -> None:
+    gridplot([[figure()]], toolbar_options={"group": False, "group_types": ["pan", "hover"]})
+    gridplot([figure()], ncols=1, toolbar_options={"group_types": [], "logo": None, "autohide": True})
+
+    with pytest.raises(ValueError, match="group"):
+        gridplot([[figure()]], toolbar_options={"group": "yes"})  # type: ignore[call-overload]
+
+    with pytest.raises(ValueError, match="group_types"):
+        gridplot([figure()], ncols=1, toolbar_options={"group_types": ["invalid"]})  # type: ignore[call-overload]
+
+
 #-----------------------------------------------------------------------------
 # Dev API
 #-----------------------------------------------------------------------------

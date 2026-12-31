@@ -25,7 +25,9 @@ log = logging.getLogger(__name__)
 from typing import Any, Callable
 
 # Bokeh imports
+from ..core.serialization import DeserializationLimitError
 from ..protocol.exceptions import ProtocolError
+from .limits import DecompressionResourceError
 from .session import ServerSession
 
 #-----------------------------------------------------------------------------
@@ -92,6 +94,12 @@ class ProtocolHandler:
 
         try:
             work = await handler(message, connection)
+        except DecompressionResourceError:
+            log.warning("Rejected %s message: decompression rate or capacity limit exceeded", message.msgtype)
+            return connection.error(message, "Decompression rate or capacity limit exceeded")
+        except DeserializationLimitError:
+            log.warning("Rejected %s message: maximum decompressed byte limit exceeded", message.msgtype)
+            return connection.error(message, "Maximum decompressed byte limit exceeded")
         except Exception as e:
             log.error("error handling message\n message: %r \n error: %r",
                       message, e, exc_info=True)
