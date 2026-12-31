@@ -295,8 +295,6 @@ def test_plot_payloads_are_only_copied_for_html(tmp_path: Path, builder_format: 
     assert (outdir / "docs" / payload.name).exists() == copied
 
 
-# the bokeh-tree role uses a deprecated Sphinx API
-@pytest.mark.filterwarnings("ignore:.*BuildEnvironment.app.*")
 def test_markdown_build_of_html_only_content(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     pytest.importorskip("sphinx_markdown_builder")
     # REPO_TOP is derived from the working directory of a documentation build
