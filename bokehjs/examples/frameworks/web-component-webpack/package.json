@@ -7,8 +7,8 @@
     "build": "webpack"
   },
   "dependencies": {
-    "@bokeh/bokehjs": "4.0.0-dev.11",
-    "@bokeh/web-component": "4.0.0-dev.11"
+    "@bokeh/bokehjs": "4.0.0-dev.12",
+    "@bokeh/web-component": "4.0.0-dev.12"
   },
   "devDependencies": {
     "ts-loader": "^9.6.2",

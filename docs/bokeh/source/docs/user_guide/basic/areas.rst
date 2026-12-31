@@ -218,6 +218,23 @@ and no geometry argument. On a ``GeometryDataSource``, the field name is
 With no arguments, ``p.geometry()`` creates a ``ColumnDataSource`` with an
 empty ``geometry`` column that you can populate later.
 
+.. _ug_basic_areas_meshes:
+
+Meshes with shared vertices
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Use |geometry| with a :class:`~bokeh.models.MeshDataSource` to draw cells
+that share vertices. Each cell supplies one polygon and can have its own
+fill color. To draw the vertices as well, add
+``p.scatter("x", "y", source=mesh.vertices)`` before ``show(p)``.
+
+.. bokeh-plot:: __REPO__/examples/topics/mesh/mesh.py
+    :source-position: above
+
+The :ref:`finite-element example <example_finite_element_mesh_topics/mesh>`
+colors a plate around a cutout by cell stress. See :ref:`ug_basic_data_mesh_source`
+for how to load, update, and query a mesh.
+
 Mixed geometry features
 ~~~~~~~~~~~~~~~~~~~~~~~
 

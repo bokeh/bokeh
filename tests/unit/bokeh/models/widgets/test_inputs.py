@@ -20,6 +20,7 @@ from bokeh.models import (
     CustomJS,
     DataSourceCompletions,
     StringEditor,
+    URLCompletions,
 )
 
 # Module under test
@@ -64,3 +65,10 @@ def test_completions_accepts_CompletionsProvider(model_type: type[mwi.Completion
     provider = DataSourceCompletions(source=ColumnDataSource(data=dict(city=["Kraków"])), column="city")
     model = model_type(completions=provider)
     assert model.completions is provider
+
+@pytest.mark.parametrize("model_type", [mwi.AutocompleteInput, StringEditor])
+def test_completions_accepts_URLCompletions(model_type: type[mwi.CompletionsCommon]) -> None:
+    provider = URLCompletions(url="/complete")
+    model = model_type(completions=provider)
+    assert model.completions is provider
+    assert "completions_url" not in model.properties()

@@ -51,6 +51,7 @@ from ..util.dependencies import import_optional
 from ..util.strings import format_docstring
 from ._defaults import (
     DEFAULT_CHECK_UNUSED_MS,
+    DEFAULT_MAX_DECOMPRESSED_BYTES,
     DEFAULT_SESSION_TOKEN_EXPIRATION,
     DEFAULT_STATS_LOG_FREQ_MS,
     DEFAULT_UNUSED_LIFETIME_MS,
@@ -62,6 +63,7 @@ from .connection import ServerConnection
 from .contexts import ApplicationContext
 from .core import StatsSnapshot, create_session as _create_session
 from .executor import _ServerExecutor
+from .limits import DecompressionLimiter
 from .urls import per_app_patterns, toplevel_patterns
 from .views.ico_handler import IcoHandler
 from .views.multi_root_static_handler import MultiRootStaticHandler
@@ -205,6 +207,10 @@ class BokehTornado(TornadoApplication):
             Set the Tornado ``websocket_max_message_size`` value.
             (default: {DEFAULT_WEBSOCKET_MAX_MESSAGE_SIZE_BYTES})
 
+        max_decompressed_bytes (int, optional):
+            Maximum expanded inline bytes per incoming document message.
+            (default: {DEFAULT_MAX_DECOMPRESSED_BYTES})
+
         websocket_compression_level (int, optional):
             Set the Tornado WebSocket ``compression_level`` documented in
             https://docs.python.org/3.7/library/zlib.html#zlib.compressobj.
@@ -275,6 +281,7 @@ class BokehTornado(TornadoApplication):
                  use_index: bool = True,
                  redirect_root: bool = True,
                  websocket_max_message_size_bytes: int = DEFAULT_WEBSOCKET_MAX_MESSAGE_SIZE_BYTES,
+                 max_decompressed_bytes: int = DEFAULT_MAX_DECOMPRESSED_BYTES,
                  websocket_compression_level: int | None = None,
                  websocket_compression_mem_level: int | None = None,
                  ico_path: str = settings.ico_path(),
@@ -368,6 +375,10 @@ class BokehTornado(TornadoApplication):
             log.info("Torndado websocket_max_message_size set to %d bytes (%0.2f MB)",
                      websocket_max_message_size_bytes,
                      websocket_max_message_size_bytes/1024.0**2)
+
+        self._decompression_limiter = DecompressionLimiter(
+            max_decompressed_bytes=max_decompressed_bytes,
+        )
 
         self.auth_provider = auth_provider
 
@@ -764,7 +775,7 @@ class BokehTornado(TornadoApplication):
 
     def new_connection(self, socket: WSHandler, session: ServerSession) -> ServerConnection:
         self._require_running()
-        connection = ServerConnection(socket, session)
+        connection = ServerConnection(socket, session, decompression_limiter=self._decompression_limiter)
         self._clients.add(connection)
         return connection
 
@@ -935,6 +946,7 @@ BokehTornado.__doc__ = format_docstring(
     BokehTornado.__doc__,
     DEFAULT_CHECK_UNUSED_MS=DEFAULT_CHECK_UNUSED_MS,
     DEFAULT_KEEP_ALIVE_MS=DEFAULT_KEEP_ALIVE_MS,
+    DEFAULT_MAX_DECOMPRESSED_BYTES=DEFAULT_MAX_DECOMPRESSED_BYTES,
     DEFAULT_MEM_LOG_FREQ_MS=DEFAULT_MEM_LOG_FREQ_MS,
     DEFAULT_STATS_LOG_FREQ_MS=DEFAULT_STATS_LOG_FREQ_MS,
     DEFAULT_UNUSED_LIFETIME_MS=DEFAULT_UNUSED_LIFETIME_MS,

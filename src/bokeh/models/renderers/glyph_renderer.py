@@ -46,28 +46,30 @@ from ...core.validation.errors import (
     INDEXEDSUBSET_FILTERS_WITH_CONNECTED,
 )
 from ..filters import AllIndices
-from ..glyph import ConnectedXYGlyph, Glyph, SupportsPathMarking, XYGlyph
+from ..glyph import ConnectedGlyph, Glyph, RThetaGlyph, SupportsPathMarking, XYGlyph
 from ..glyphs import (
     AnnularWedge,
+    BaseMultiLine,
     Bezier,
     Geometry,
     HBar,
     Line,
     LRTBGlyph,
     Marker,
-    MultiLine,
-    PolarMarker,
-    PolarScatter,
+    PolarMultiLine,
+    PolarSector,
     Segment,
     VBar,
     Wedge,
 )
 from ..graphics import Marking, PathPlacement
 from ..sources import (
+    MESH_VIRTUAL_FIELDS,
     ColumnDataSource,
     GeometryDataSource,
     IndexedDataSource,
     IndexedSubset,
+    MeshDataSource,
     WebDataSource,
 )
 from ._glyph_attachment import GlyphAttachment
@@ -134,6 +136,8 @@ class GlyphRenderer(DataRenderer):
     '''
 
     def coordinate_error(self, mapping: PlotMapping) -> str | None:
+        if not mapping.is_separable and any(isinstance(attachment, GlyphAxisLabel) for attachment in self.attachments):
+            return "GlyphAxisLabel requires Cartesian coordinates"
         for name in ("glyph", "selection_glyph", "nonselection_glyph", "hover_glyph", "muted_glyph"):
             glyph = getattr(self, name)
             if isinstance(glyph, Glyph) and (problem := glyph.coordinate_error(mapping)) is not None:
@@ -142,7 +146,7 @@ class GlyphRenderer(DataRenderer):
 
     @error(INDEXEDSUBSET_FILTERS_WITH_CONNECTED)
     def _check_indexed_subset_filters_with_connected(self):
-        if isinstance(self.glyph, ConnectedXYGlyph) and not isinstance(self.view.filter, AllIndices):
+        if isinstance(self.glyph, ConnectedGlyph) and not isinstance(self.view.filter, AllIndices):
             return str(self)
 
     @error(BAD_COLUMN_NAME)
@@ -155,6 +159,13 @@ class GlyphRenderer(DataRenderer):
                 return
             # BokehJS also derives coordinate fields from geometry values.
             colnames = [*source.column_names, "x", "y", "z", "xs", "ys", "zs"]
+        elif isinstance(source, MeshDataSource):
+            cells = source.cells
+            if not isinstance(cells, ColumnDataSource) or isinstance(cells, WebDataSource):
+                return
+            if len(cells.data.get(source.connectivity_field, ())) == 0:
+                return
+            colnames = [*cells.column_names, *MESH_VIRTUAL_FIELDS]
         elif isinstance(source, ColumnDataSource) and not isinstance(source, WebDataSource):
             colnames = source.column_names
         else:
@@ -162,18 +173,18 @@ class GlyphRenderer(DataRenderer):
 
         glyph = self.glyph
         props = glyph.properties_with_values(include_defaults=False)
-        coordinates = ("radius", "theta") if isinstance(glyph, PolarMarker) else (
+        specs = glyph.dataspecs().keys()
+        # Other glyphs may get their default coordinates from a graph layout.
+        defaults = glyph._args if isinstance(glyph, (RThetaGlyph, PolarMultiLine, PolarSector)) else (
             ("x", "y") if isinstance(glyph, Marker) else ()
         )
-        if coordinates and isinstance(source, ColumnDataSource) and any(len(column) > 0 for column in source.data.values()):
-            for name in coordinates:
-                if name not in props:
-                    props[name] = getattr(glyph, name)
-        specs = glyph.dataspecs().keys() & props.keys()
+        if defaults and isinstance(source, ColumnDataSource) and any(len(column) > 0 for column in source.data.values()):
+            for name in (specs & defaults) - props.keys():
+                props[name] = getattr(glyph, name)
 
         missing = []
 
-        for spec in sorted(specs):
+        for spec in sorted(specs & props.keys()):
             if isinstance(props[spec], Field) and (field := props[spec].field) not in colnames:
                 if close := get_close_matches(field, colnames, n=1):
                     missing.append(f"{spec}={field!r} [closest match: {close[0]!r}]")
@@ -326,6 +337,8 @@ class GlyphRenderer(DataRenderer):
         selects source rows. The returned model remains editable.
         """
         glyph = self.glyph
+        if isinstance(glyph, (RThetaGlyph, PolarMultiLine)):
+            raise ValueError("add_axis_labels() requires Cartesian coordinates")
         if isinstance(glyph, Line):
             kwargs.setdefault("at", "end")
         at = kwargs.get("at", "auto")
@@ -349,7 +362,7 @@ class GlyphRenderer(DataRenderer):
     def _validate_attachment_anchor(self, operation: str, at: Any) -> None:
         glyph = self.glyph
         glyph_name = type(glyph).__name__
-        if not isinstance(glyph, (LRTBGlyph, XYGlyph, PolarScatter, MultiLine, Segment, Bezier, Geometry)):
+        if not isinstance(glyph, (LRTBGlyph, XYGlyph, RThetaGlyph, BaseMultiLine, Segment, Bezier, Geometry)):
             raise ValueError(f"{operation}() does not support {glyph_name}.")
 
         allowed: tuple[str, ...] = ("auto", "middle", *Anchor) if isinstance(glyph, LRTBGlyph) else (

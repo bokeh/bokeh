@@ -677,22 +677,6 @@
               type: "map",
             },
             syncable: true,
-            xs: {
-              type: "value",
-              value: [
-                1,
-                2,
-                3,
-              ],
-            },
-            ys: {
-              type: "value",
-              value: [
-                1,
-                2,
-                3,
-              ],
-            },
             line_color: {
               type: "value",
               value: "black",
@@ -720,6 +704,22 @@
             line_dash_offset: {
               type: "value",
               value: 0,
+            },
+            xs: {
+              type: "value",
+              value: [
+                1,
+                2,
+                3,
+              ],
+            },
+            ys: {
+              type: "value",
+              value: [
+                1,
+                2,
+                3,
+              ],
             },
           },
           selection_glyph: "auto",

@@ -3,7 +3,7 @@ import {BaseGLGlyph} from "./base"
 import {Float32Buffer, NormalizedUint8Buffer, Uint8Buffer, expand_to_per_vertex} from "./buffer"
 import type {ReglWrapper} from "./regl_wrap"
 import type {GlyphView} from "../glyph"
-import type {PatchView} from "../patch"
+import type {BasePatchView} from "../base_patch"
 import type {CoordinateTransform} from "../../coordinates/coordinate_transform"
 import type {AccumulateProps, LineGlyphProps, LineDashGlyphProps} from "./types"
 import type {Elements, Texture2D} from "regl"
@@ -63,12 +63,12 @@ export class PatchGL extends BaseGLGlyph {
   private _topology?: PolygonTopology
   private _topology_scales?: CoordinateTransform["scales"]
 
-  constructor(regl_wrapper: ReglWrapper, override readonly glyph: PatchView) {
+  constructor(regl_wrapper: ReglWrapper, override readonly glyph: BasePatchView) {
     super(regl_wrapper, glyph)
   }
 
   draw(_indices: Int32Array, main_glyph: GlyphView, transform: Transform): void {
-    const main_patch = main_glyph as PatchView
+    const main_patch = main_glyph as BasePatchView
     const main_gl = main_patch.glglyph!
     const derived_data_changed = this !== main_gl && this.data_changed
 

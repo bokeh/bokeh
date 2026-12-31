@@ -1,18 +1,22 @@
+import {PolarLine} from "@bokehjs/models/glyphs/polar_line"
+import {PolarPatch} from "@bokehjs/models/glyphs/polar_patch"
+import {PolarMultiLine} from "@bokehjs/models/glyphs/polar_multi_line"
+import {PolarText} from "@bokehjs/models/glyphs/polar_text"
+import {PolarSector} from "@bokehjs/models/glyphs/polar_sector"
 import type {PlotView} from "@bokehjs/models/plots/plot"
 import {ColorBar} from "@bokehjs/models/annotations/color_bar"
+import {canvas} from "@bokehjs/core/dom"
+import {load_image} from "@bokehjs/core/util/image"
+import {SVGRenderingContext2D} from "@bokehjs/core/util/svg"
 import {LinearColorMapper} from "@bokehjs/models/mappers/linear_color_mapper"
 import {LinearAxis} from "@bokehjs/models/axes/linear_axis"
 import {Grid} from "@bokehjs/models/grids/grid"
 import {ScaleBar} from "@bokehjs/models/annotations/scale_bar"
 import {isFunction} from "@bokehjs/core/util/types"
 import {MenuItem} from "@bokehjs/models/ui/menus/menu_item"
-import {Label} from "@bokehjs/models/annotations/label"
 import {Span} from "@bokehjs/models/annotations/span"
 import {Band} from "@bokehjs/models/annotations/band"
 import {Slope} from "@bokehjs/models/annotations/slope"
-import {MultiLine} from "@bokehjs/models/glyphs/multi_line"
-import {Patch} from "@bokehjs/models/glyphs/patch"
-import {Line} from "@bokehjs/models/glyphs/line"
 import {RadialAxis} from "@bokehjs/models/axes/radial_axis"
 import {AngularAxis} from "@bokehjs/models/axes/angular_axis"
 import {logger} from "@bokehjs/core/logging"
@@ -114,7 +118,7 @@ function clipping_plot(attrs: Partial<PolarPlot.Attrs> = {}, glyph_attrs: Partia
   const renderer = GlyphRenderer.create({glyph, data_source: ColumnDataSource.create({data: {index: [0]}})})
   return PolarPlot.create({
     ...polar_options({padding: 20}), width: 200, height: 200, min_border: 0,
-    toolbar_location: null, outline_line_color: null, renderers: [renderer], ...attrs,
+    toolbar_location: null, border_fill_alpha: 0, outline_line_color: null, renderers: [renderer], ...attrs,
   })
 }
 
@@ -251,6 +255,39 @@ describe("PolarMapping", () => {
     expect(warn.callCount).to.be.equal(2)
   })
 
+  describe("clip_to_sector()", () => {
+    it("preserves interior segments and clips markings at the outer circle", async () => {
+      const t = await transform()
+      const [x, y] = t.center
+      const middle = {x, y}
+      const edge = {x: x + t.radius, y}
+      const outside = {x: x + 2*t.radius, y}
+      expect(t.clip_to_sector(middle, edge)).to.be.equal([[middle, edge]])
+      expect(t.clip_to_sector(middle, outside)).to.be.equal([[middle, edge]])
+      expect(t.clip_to_sector(outside, {x: outside.x, y: y + 1})).to.be.equal([])
+    })
+
+    it("splits screen segments at both visible angular boundaries", async () => {
+      const t = await transform({angular_range: Range1d.create({start: 0, end: 270})})
+      const [ax, ay] = t.compute(8, 10)
+      const [bx, by] = t.compute(8, 260)
+      const pieces = t.clip_to_sector({x: ax, y: ay}, {x: bx, y: by})
+      expect(pieces.length).to.be.equal(2)
+      expect([pieces[0][0].x, pieces[0][0].y]).to.be.similar([ax, ay])
+      expect([pieces[1][1].x, pieces[1][1].y]).to.be.similar([bx, by])
+      const [cx, cy] = t.center
+      expect(pieces[0][1].y).to.be.similar(cy)
+      expect(pieces[1][0].x).to.be.similar(cx)
+    })
+
+    it("excludes segments in the angular gap", async () => {
+      const t = await transform({angular_range: Range1d.create({start: 0, end: 270})})
+      const [ax, ay] = t.position(t.radius/2, 300)
+      const [bx, by] = t.position(t.radius/2, 330)
+      expect(t.clip_to_sector({x: ax, y: ay}, {x: bx, y: by})).to.be.equal([])
+    })
+  })
+
   it("handles sectors crossing the seam with unwrapped bounds", async () => {
     const t = await transform({angular_range: Range1d.create({start: 300, end: 420})})
     expect(t.compute(5, 30)).to.be.similar(t.compute(5, 390))
@@ -366,6 +403,8 @@ describe("PolarMapping", () => {
     const origin = hover.render_entries(renderer.model, {type: "point", sx: cx, sy: cy})
     expect(origin[0].vars.x).to.be.equal(0)
     expect(origin[0].vars.y).to.be.NaN
+    expect(origin[0].vars.radius).to.be.equal(0)
+    expect(origin[0].vars.theta).to.be.NaN
   })
 
   it("clears hover and tap selections outside the polar disk", async () => {
@@ -410,11 +449,11 @@ describe("PolarMapping", () => {
   })
 
   it("rejects Cartesian annotation data units at initialization and on changes", async () => {
-    const label = Label.create({x: 10, y: 10, x_units: "screen", y_units: "screen", text: "screen label"})
+    const annotation = Span.create({location: 5, location_units: "screen"})
     const {plot} = scatter_models()
-    plot.add_renderers(label)
+    plot.add_renderers(annotation)
     const {view} = await display(plot)
-    expect(() => label.x_units = "data").to.throw(Error, "not supported by PolarMapping")
+    expect(() => annotation.location_units = "data").to.throw(Error, "not supported by PolarMapping")
     view.remove()
     const {plot: invalid} = scatter_models()
     invalid.add_renderers(Span.create({location: 5}))
@@ -643,15 +682,6 @@ describe("PolarMapping", () => {
     expect(renderer.hit_test({type: "point", sx, sy})!.indices).to.be.equal([1])
   })
 
-  it("rejects deferred path glyphs in raw renderers", async () => {
-    const p = PolarPlot.create(polar_options())
-    const renderers = [Line.create(), Patch.create(), MultiLine.create()].map((glyph) => {
-      return GlyphRenderer.create({glyph, data_source: ColumnDataSource.create()})
-    })
-    p.add_renderers(...renderers)
-    await expect(async () => await display(p)).to.throw(Error, "not supported by PolarMapping")
-  })
-
   it("preserves custom renderer coordinates when the mapping changes", async () => {
     const {view, mapping, renderer} = await scatter_plot()
     const coordinates = new CoordinateTransform(view.frame.x_scale, view.frame.y_scale)
@@ -728,6 +758,13 @@ describe("PolarMapping", () => {
       view.model.renderers = [...view.model.renderers, bad]
       await view.ready
     }).to.throw(Error, "not supported by PolarMapping")
+  })
+
+  it("accepts native path, text and sector glyphs through Plot.add_glyph", () => {
+    const p = PolarPlot.create(polar_options())
+    for (const glyph of [PolarLine.create(), PolarPatch.create(), PolarMultiLine.create(), PolarText.create(), PolarSector.create()]) {
+      expect(() => p.add_glyph(glyph)).to.not.throw()
+    }
   })
 
   it("rejects unsupported glyphs added directly through Plot.add_glyph", () => {
@@ -955,5 +992,34 @@ describe("PolarMapping", () => {
       expect(view.owner.get_one(model).needs_clip).to.be.true
     }
   })
+
+  for (const output_backend of ["canvas", "svg"] as const) {
+    it(`paints a translucent polar border once after panning and zooming on ${output_backend}`, async () => {
+      const p = PolarPlot.create({
+        ...polar_options({padding: 20}), width: 300, height: 300,
+        min_border: 50, toolbar_location: null, outline_line_color: null, output_backend,
+        background_fill_color: "red", background_fill_alpha: 0.5,
+        border_fill_color: "blue", border_fill_alpha: 0.5,
+      })
+      const {view} = await display(p)
+      view.set_polar_viewport({x: 0, y: -100, scale: 2})
+      await view.ready
+      const {ctx, pixel_ratio} = view.canvas_view.primary
+      const [pixels, ratio] = await (async () => {
+        if (ctx instanceof SVGRenderingContext2D) {
+          const image = await load_image(`data:image/svg+xml,${encodeURIComponent(ctx.get_serialized_svg(true))}`)
+          const raster = canvas({width: 300, height: 300}).getContext("2d")!
+          raster.drawImage(image, 0, 0)
+          return [raster, 1] as const
+        } else {
+          return [ctx, pixel_ratio] as const
+        }
+      })()
+      const pixel = (x: number, y: number) => [...pixels.getImageData(x*ratio, y*ratio, 1, 1).data]
+      expect(pixel(150, 25)).to.be.equal([0, 0, 255, 128])
+      expect(pixel(60, 240)).to.be.equal([0, 0, 255, 128])
+      expect(pixel(150, 100)).to.be.equal([255, 0, 0, 128])
+    })
+  }
 
 })

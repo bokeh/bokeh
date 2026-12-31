@@ -201,11 +201,12 @@ Follow these rules:
 
 When testing views without ``display()``, for example with ``build_view()``,
 await the built view's ``ready`` before inspecting state that depends on
-asynchronous work:
+asynchronous work. Declare the view with ``using``, which removes it at the end
+of the test, also when the test fails:
 
 .. code-block:: TypeScript
 
-    const view = await build_view(model)
+    using view = await build_view(model)
     model.some_property = 10
     await view.ready
 

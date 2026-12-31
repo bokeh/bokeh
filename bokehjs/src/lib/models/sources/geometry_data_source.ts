@@ -476,8 +476,8 @@ export class GeometryDataSource extends IndexedDataSource {
   }
 
   override connect_signals(): void {
-    this.connect(this.change, () => this._derived.clear())
     this.connect(this.data_changed, () => this._derived.clear())
+    this._connect_explicit_data_changes()
     this.on_change([this.properties.geometries, this.properties.data], () => {
       if (!this._publishing_records) {
         this.data_changed.emit({structural: true})
@@ -485,6 +485,10 @@ export class GeometryDataSource extends IndexedDataSource {
     })
     // Invalidate derived fields before base selection-pruning callbacks run.
     super.connect_signals()
+  }
+
+  override get data_change_signals(): (typeof this.data_changed)[] {
+    return [this.data_changed]
   }
 
   get_length(): number {

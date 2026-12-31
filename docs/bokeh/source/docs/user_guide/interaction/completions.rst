@@ -138,6 +138,35 @@ so completions follow changes of the data source, e.g. edits of a table:
 In the example at the top, the text input suggests the cities in the table,
 while the cell editor suggests world cities.
 
+URLCompletions
+~~~~~~~~~~~~~~
+
+:class:`~bokeh.models.URLCompletions` fetches completions from an HTTP endpoint.
+It works with both |AutocompleteInput| and |StringEditor|, including a Bokeh
+application mounted in an ASGI app:
+
+.. code-block:: python
+
+    cities = URLCompletions(url="/complete")
+    city_input = AutocompleteInput(completions=cities, min_characters=1)
+    city_editor = StringEditor(completions=cities)
+
+The endpoint receives the typed text in ``term``, plus ``case_sensitive``,
+``ignore_diacritics`` and ``search_strategy`` query parameters. It also receives
+``max_completions`` when set. Return a JSON array of strings, filtered and
+ordered for those options. The widget limits the number displayed, but the
+endpoint should also limit its response, especially for an empty ``term`` when
+the table editor opens or the dropdown button is used.
+
+Requests for nonempty text are delayed by 200 milliseconds by default. Set
+``delay`` to change this. Empty text is requested immediately. Set
+``filtered=False`` on the provider if the endpoint returns unfiltered strings.
+The widget then filters them and does not send ``max_completions`` to the endpoint.
+
+Relative URLs are resolved against the page containing the widget. An endpoint
+on another origin must allow browser CORS requests. Requests for superseded
+text are cancelled with an ``AbortSignal``.
+
 CustomJS
 ~~~~~~~~
 

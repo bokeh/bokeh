@@ -3,6 +3,7 @@ import {AngularAxis} from "../models/axes/angular_axis"
 import {construct} from "../core/has_props"
 import type {HasProps, HasPropsClass, ModelAttrs} from "../core/has_props"
 import type {Attrs} from "../core/types"
+import {PolarGlyphAPI} from "./polar_glyph_api"
 import {extend} from "../core/class"
 import {isArray, isString} from "../core/util/types"
 import {PolarFigure as BasePolarFigure} from "../models/plots/polar_figure"
@@ -15,10 +16,6 @@ import {Range1d} from "../models/ranges/range1d"
 import {FactorRange} from "../models/ranges/factor_range"
 import {CategoricalTicker} from "../models/tickers/categorical_ticker"
 import {CategoricalTickFormatter} from "../models/formatters/categorical_tick_formatter"
-import type {GlyphArgs, AuxLine, AuxFill, AuxHatch, GlyphOptions, GlyphSource, SourceOf} from "./glyph_api"
-import type {GlyphRendererWithSource} from "../models/renderers/glyph_renderer"
-import {PolarScatter} from "../models/glyphs/polar_scatter"
-import type {ColumnDataSource, GlyphRenderer} from "./models"
 import type {Figure, ToolName} from "./figure"
 import type {GlyphBuilderAPI} from "./glyph_builder"
 import {GlyphBuilder} from "./glyph_builder"
@@ -27,7 +24,6 @@ import {many} from "../core/collections"
 import type {ModelSelector} from "../model"
 
 type ActiveTools = Pick<Figure.Attrs, "active_drag" | "active_inspect" | "active_scroll" | "active_tap" | "active_multi">
-type PolarScatterArgs = GlyphArgs<PolarScatter.Props> & AuxLine & AuxFill & AuxHatch
 
 /* oxlint-disable bokeh/model-structure */
 export namespace PolarFigure {
@@ -39,11 +35,7 @@ export namespace PolarFigure {
   }
 }
 
-export interface PolarFigure extends GlyphBuilderAPI {
-  scatter(): GlyphRendererWithSource<PolarScatter, ColumnDataSource>
-  scatter<Source extends GlyphSource = ColumnDataSource>(args: GlyphOptions<PolarScatterArgs, Source>): GlyphRendererWithSource<PolarScatter, SourceOf<Source>>
-  scatter<Source extends GlyphSource = ColumnDataSource>(radius: PolarScatterArgs["radius"], theta: PolarScatterArgs["theta"], args?: GlyphOptions<PolarScatterArgs, Source>): GlyphRendererWithSource<PolarScatter, SourceOf<Source>>
-}
+export interface PolarFigure extends GlyphBuilderAPI, PolarGlyphAPI {}
 
 export class PolarFigure extends BasePolarFigure {
 /* oxlint-enable bokeh/model-structure */
@@ -104,7 +96,7 @@ export class PolarFigure extends BasePolarFigure {
   }
 
   static {
-    extend(this, GlyphBuilder)
+    extend(this, GlyphBuilder, PolarGlyphAPI)
   }
 
   static override create<T extends PolarFigure>(this: HasPropsClass<T>, attrs?: Partial<PolarFigure.Attrs>): T
@@ -126,10 +118,6 @@ export class PolarFigure extends BasePolarFigure {
     this._tools = tools
     this._tooltips = tooltips
     this._active = {active_drag, active_inspect, active_scroll, active_tap, active_multi}
-  }
-
-  scatter(...args: unknown[]): GlyphRenderer<PolarScatter> {
-    return this._build_glyph(PolarScatter, "scatter", ["radius", "theta"], args)
   }
 
   override initialize(): void {
@@ -154,7 +142,7 @@ export class PolarFigure extends BasePolarFigure {
       const resolved = Tool.from_string(tool)
       tool_map.set(tool, resolved)
       if (resolved instanceof HoverTool) {
-        resolved.tooltips = this._tooltips ?? [["radius", "$x"], ["theta", "$y"]]
+        resolved.tooltips = this._tooltips ?? [["radius", "$radius"], ["theta", "$theta"]]
       }
       return resolved
     })

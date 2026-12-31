@@ -1,3 +1,4 @@
+import {logger} from "core/logging"
 import {TextAnnotation, TextAnnotationView} from "./text_annotation"
 import {compute_angle, invert_angle, atan2} from "core/util/math"
 import type {CoordinateMapper} from "core/util/bbox"
@@ -11,6 +12,7 @@ import {rotate_around} from "core/util/affine"
 import type {XY, SXY} from "core/util/bbox"
 import {TextAnchor} from "../common/kinds"
 import * as resolve from "../common/resolve"
+import {isNumber} from "core/util/types"
 import {Coordinate} from "../coordinates/coordinate"
 
 const {PI} = Math
@@ -33,6 +35,26 @@ function xy<T>(x: T, y: T): XY<T> {
 export class LabelView extends TextAnnotationView implements Pannable {
   declare model: Label
   declare visuals: Label.Visuals
+
+  private get data_error(): string | null {
+    if (this.coordinates.is_separable) {
+      return null
+    }
+    const {x, y, x_units, y_units} = this.model
+    if ((x_units == "data") != (y_units == "data")) {
+      return "Polar labels require both x_units and y_units to be data, or neither"
+    }
+    if (x_units == "data" && (x instanceof Coordinate || y instanceof Coordinate)) {
+      return "Polar data labels require numeric radius and angle positions"
+    }
+    return null
+  }
+
+  private _reported_data_error = false
+
+  override get uses_plot_coordinate_system(): boolean {
+    return true
+  }
 
   get mappers(): XY<CoordinateMapper> {
     function mapper(units: CoordinateUnits, scale: CoordinateMapper, view: CoordinateMapper, canvas: CoordinateMapper) {
@@ -68,8 +90,21 @@ export class LabelView extends TextAnnotationView implements Pannable {
   }
 
   get origin(): SXY {
+    const {x, y, x_offset, y_offset, x_units, y_units} = this.model
+    const problem = this.data_error
+    if (problem != null) {
+      if (!this._reported_data_error) {
+        logger.warn(`Skipping ${this.model.type}: ${problem}`)
+        this._reported_data_error = true
+      }
+      return {sx: NaN, sy: NaN}
+    }
+    this._reported_data_error = false
+    if (x_units == "data" && y_units == "data" && isNumber(x) && isNumber(y)) {
+      const [sx, sy] = this.coordinates.compute(x, y)
+      return {sx: sx + x_offset, sy: sy - y_offset}
+    }
     const {mappers} = this
-    const {x, y, x_offset, y_offset} = this.model
 
     const compute = (dim: "x" | "y", value: number | Coordinate, mapper: CoordinateMapper): number => {
       return value instanceof Coordinate ? this.resolve_as_scalar(value, dim) : mapper.compute(value)

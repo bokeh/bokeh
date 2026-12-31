@@ -16,6 +16,14 @@ import {max} from "../../core/util/arrayable"
 import type {AnnularWedgeGL} from "./webgl/annular_wedge"
 
 const {abs, atan2, cos, PI, sin} = Math
+export function trace_annular_wedge(ctx: Context2d, inner: number, outer: number, angle: number, anticlock: boolean): void {
+  ctx.moveTo(outer, 0)
+  ctx.arc(0, 0, outer, 0, angle, anticlock)
+  ctx.rotate(angle)
+  ctx.lineTo(inner, 0)
+  ctx.arc(0, 0, inner, 0, -angle, !anticlock)
+  ctx.closePath()
+}
 
 export interface AnnularWedgeView extends AnnularWedge.Data {}
 
@@ -92,12 +100,7 @@ export class AnnularWedgeView extends XYGlyphView {
       ctx.rotate(start_angle_i)
 
       ctx.beginPath()
-      ctx.moveTo(souter_radius_i, 0)
-      ctx.arc(0, 0, souter_radius_i, 0, angle_i, anticlock)
-      ctx.rotate(angle_i)
-      ctx.lineTo(sinner_radius_i, 0)
-      ctx.arc(0, 0, sinner_radius_i, 0, -angle_i, !anticlock)
-      ctx.closePath()
+      trace_annular_wedge(ctx, sinner_radius_i, souter_radius_i, angle_i, anticlock)
 
       this.visuals.fill.apply(ctx, i)
       this.visuals.hatch.apply(ctx, i)

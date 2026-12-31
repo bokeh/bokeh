@@ -132,6 +132,21 @@ describe("MarkerView subclasses", () => {
 
 describe("Scatter", () => {
 
+  it("calls custom-marker definitions with their Cartesian owner", async () => {
+    const contextual: Scatter[] = []
+    const annotated: Scatter[] = []
+    const glyph = Scatter.create({
+      marker: {field: "marker"},
+      defs: {
+        "@contextual": (obj) => { contextual.push(obj) },
+        "@annotated": (obj: Scatter) => { annotated.push(obj) },
+      },
+    })
+    await create_glyph_view(glyph, {x: [1, 2], y: [3, 4], marker: ["@contextual", "@annotated"]})
+    expect(contextual.includes(glyph)).to.be.true
+    expect(annotated.includes(glyph)).to.be.true
+  })
+
   describe("ScatterView", () => {
     let glyph: Scatter
 

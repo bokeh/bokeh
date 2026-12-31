@@ -9,7 +9,7 @@ This example shows the streaming efficiency of Bokeh with live audio.
 .. bokeh-example-metadata::
     :title: Spectrogram
     :keywords: spectrogram, bokeh server, app
-    :apis: bokeh.models.ColumnDataSource, bokeh.models.Div, bokeh.models.SITickFormatter, bokeh.models.Slider, bokeh.plotting.figure.annular_wedge
+    :apis: bokeh.models.ColumnDataSource, bokeh.models.Div, bokeh.models.SITickFormatter, bokeh.models.Slider, bokeh.plotting.polar_figure.polar_sector
 '''
 from math import ceil
 from os.path import dirname, join
@@ -18,8 +18,8 @@ import numpy as np
 
 from bokeh.io import curdoc
 from bokeh.layouts import column, grid, row
-from bokeh.models import ColumnDataSource, Div, SITickFormatter, Slider
-from bokeh.plotting import figure
+from bokeh.models import ColumnDataSource, Div, PolarMapping, SITickFormatter, Slider
+from bokeh.plotting import figure, polar_figure
 
 from . import audio
 from .audio import MAX_FREQ, NUM_BINS, TIMESLICE
@@ -70,13 +70,14 @@ eq_data = dict(
     alpha=np.tile(np.zeros_like(eq_range), NUM_BINS),
 )
 eq_source = ColumnDataSource(data=eq_data)
-eq = figure(width=400, height=400,
-            x_axis_type=None, y_axis_type=None,
-            x_range=[-20, 20], y_range=[-20, 20], **PLOTARGS)
+eq = polar_figure(width=400, height=400,
+                  radial_range=(0, EQ_CLAMP + 2), angular_range=(0, 2*np.pi),
+                  coordinate_system=PolarMapping(angle_units="rad", padding=1), **PLOTARGS)
+eq.axes.visible = False
+eq.grids.visible = False
 eq.background_fill_color = "#eaeaea"
-eq.annular_wedge(x=0, y=0, fill_color="#024768", fill_alpha="alpha", line_color=None,
-                 inner_radius="inner", outer_radius="outer", start_angle="start", end_angle="end",
-                 source=eq_source)
+eq.polar_sector(inner_radius="inner", outer_radius="outer", start_angle="start", end_angle="end",
+                fill_color="#024768", fill_alpha="alpha", line_color=None, source=eq_source)
 
 freq = Slider(start=1, end=MAX_FREQ, value=MAX_FREQ, step=1, title="Frequency")
 

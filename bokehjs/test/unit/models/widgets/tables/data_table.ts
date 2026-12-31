@@ -5,6 +5,7 @@ import {TableColumn} from "@bokehjs/models/widgets/tables/table_column"
 import {BooleanFormatter} from "@bokehjs/models/widgets/tables/cell_formatters"
 import {StringEditor} from "@bokehjs/models/widgets/tables/cell_editors"
 import {DataSourceCompletions} from "@bokehjs/models/widgets/data_source_completions"
+import {GroupFilter} from "@bokehjs/models/filters/group_filter"
 import {IndexFilter} from "@bokehjs/models/filters/index_filter"
 import {expect, expect_not_null} from "#framework/assertions"
 
@@ -24,6 +25,46 @@ describe("data_table module", () => {
 
   it("should define DTINDEX_NAME", () => {
     expect(DTINDEX_NAME).to.be.equal("__bkdt_internal_index__")
+  })
+
+  it("refreshes filtered rows edited inside a data callback", async () => {
+    const source = ColumnDataSource.create({data: {kind: ["b", "b"]}})
+    const table = DataTable.create({
+      source,
+      view: IndexedSubset.create({filter: GroupFilter.create({field_name: "kind", group: "a"})}),
+      columns: [TableColumn.create({field: "kind"})],
+    })
+    const {view} = await display(table)
+    source.properties.data.change.connect(() => {
+      source.get("kind")[1] = "a"
+      source.change.emit()
+    })
+    source.data = {kind: ["a", "b"]}
+    await view.ready
+    expect([...table.view.indices]).to.be.equal([0, 1])
+    const {data} = view as unknown as {data: TableDataProvider}
+    expect(data.index).to.be.equal([0, 1])
+  })
+
+  it("refreshes filtered rows once per in-place edit after replacing the view and source", async () => {
+    const table = DataTable.create({
+      source: ColumnDataSource.create({data: {x: [1, 2]}}),
+      view: IndexedSubset.create({filter: IndexFilter.create({indices: [0]})}),
+      columns: [TableColumn.create({field: "x"})],
+    })
+    const {view} = await display(table)
+    table.view = IndexedSubset.create({filter: IndexFilter.create({indices: [1]})})
+    await view.ready
+    const replacement = ColumnDataSource.create({data: {x: [10, 20]}})
+    table.source = replacement
+    await view.ready
+
+    using update = restorable(spy(view, "updateGrid"))
+    replacement.get("x")[1] = 26
+    replacement.change.emit()
+    const state = view as unknown as {data: TableDataProvider}
+    expect(update.callCount).to.be.equal(1)
+    expect(state.data.getField(0, "x")).to.be.equal(26)
   })
 
   it("reconnects replacement views, sources and selections and disposes obsolete views", async () => {
