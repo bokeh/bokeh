@@ -114,14 +114,14 @@ class Test_Either:
         assert not prop.matches(True, 1)
         assert prop.matches(True, True)
 
-    def test_matches_skips_unavailable_property(self) -> None:
-        class Unavailable(Property[Any]):
+    def test_matches_short_circuits_unequal_values(self) -> None:
+        class FailingProperty(Property[Any]):
             def validate(self, value: Any, detail: bool = True) -> None:
-                raise ModuleNotFoundError("optional dependency")
+                raise AssertionError("should not validate unequal values")
 
-        prop = bcpe.Either(Int, Unavailable)
-        assert prop.matches(1, 1)
+        prop = bcpe.Either(FailingProperty, Int)
         assert not prop.matches(1, "foo")
+        assert not prop.matches((0, 10), (0, 20))
 
     def test_preserves_value_type(self) -> None:
         class Model(HasProps):

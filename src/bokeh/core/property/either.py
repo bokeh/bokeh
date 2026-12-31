@@ -176,13 +176,12 @@ class Either[GetType, SetType = GetType](ParameterizedProperty[GetType, SetType]
         raise ValidationError(msg)
 
     def matches(self, new: Any, old: Any) -> bool:
+        if not super().matches(new, old):
+            return False
+        # Equal values can have different types, e.g. 1 == True
         for param in self.type_params:
-            try:
-                if param.is_valid(new) and param.is_valid(old):
-                    return param.matches(new, old)
-            except ImportError:
-                # Some property types validate against optional dependencies.
-                continue
+            if param.is_valid(new) and param.is_valid(old):
+                return param.matches(new, old)
         return False
 
     def wrap(self, value: GetType) -> GetType:
