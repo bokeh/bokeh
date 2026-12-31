@@ -17,6 +17,8 @@ import type {Context2d} from "core/util/canvas"
 import {Selection} from "../selections/selection"
 import type {LineGL} from "./webgl/line_gl"
 
+const {max, min} = Math
+
 /** A named surface preserves protected hooks in emitted declarations. */
 declare abstract class BaseLineViewSurface extends PositionedGlyphView {
   model: BaseLine
@@ -166,17 +168,36 @@ export function line_view<Base extends AbstractConstructor<PositionedGlyphView>>
         return result
       }
 
-      for (let i = 0, end = this.sx.length-1; i < end; i++) {
-        const p0 = {x: this.sx[i],     y: this.sy[i]}
-        const p1 = {x: this.sx[i + 1], y: this.sy[i + 1]}
-        const dist = hittest.dist_to_segment(point, p0, p1)
-
-        if (dist < threshold && dist < shortest) {
-          shortest = dist
-          result.add_to_selected_glyphs(this.model)
-          result.view = this
-          result.line_indices = [i]
+      const {sx: px, sy: py} = geometry
+      if (this.renderer.coordinates.is_separable) {
+        const {x0, y0, x1, y1} = this.index.bbox
+        const {x_scale, y_scale} = this.renderer.coordinates
+        const [sx0, sx1] = x_scale.r_compute(x0, x1)
+        const [sy0, sy1] = y_scale.r_compute(y0, y1)
+        if (!(px >= min(sx0, sx1) - threshold && px <= max(sx0, sx1) + threshold &&
+              py >= min(sy0, sy1) - threshold && py <= max(sy0, sy1) + threshold)) {
+          return result
         }
+      }
+
+      const {sx, sy} = this
+      const threshold2 = threshold*threshold
+      let shortest2 = shortest*shortest
+      let hit_index = -1
+
+      for (let i = 0, end = sx.length - 1; i < end; i++) {
+        const dist2 = hittest.dist_to_segment_squared_xy(px, py, sx[i], sy[i], sx[i + 1], sy[i + 1])
+
+        if (dist2 < threshold2 && dist2 < shortest2) {
+          shortest2 = dist2
+          hit_index = i
+        }
+      }
+
+      if (hit_index != -1) {
+        result.add_to_selected_glyphs(this.model)
+        result.view = this
+        result.line_indices = [hit_index]
       }
 
       return result
@@ -207,13 +228,20 @@ export function line_view<Base extends AbstractConstructor<PositionedGlyphView>>
       }
 
       const [x, y] = this.data_coordinates
+      const {x0, y0, x1, y1} = this.index.bbox
       let val: number
       let values: Arrayable<number>
       if (geometry.direction == "v") {
         val = this.renderer.yscale.invert(sy)
+        if (!(val >= y0 && val <= y1)) {
+          return Selection.create()
+        }
         values = y
       } else {
         val = this.renderer.xscale.invert(sx)
+        if (!(val >= x0 && val <= x1)) {
+          return Selection.create()
+        }
         values = x
       }
 
