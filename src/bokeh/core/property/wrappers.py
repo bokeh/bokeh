@@ -483,8 +483,8 @@ class PropertyValueColumnData(PropertyValueDict[Sequence[Any] | np.ndarray[Any, 
         if (
             old_arr.ndim != 1
             or new_arr.ndim != 1
-            or isinstance(old_arr, np.ma.MaskedArray)
-            or isinstance(new_arr, np.ma.MaskedArray)
+            or isinstance(old_seq, np.ma.MaskedArray)
+            or isinstance(new_seq, np.ma.MaskedArray)
         ):
             self._stream_buffers.pop(k, None)
             seq = np.append(old_seq, new_seq)

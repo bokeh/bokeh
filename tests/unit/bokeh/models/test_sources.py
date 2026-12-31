@@ -1179,6 +1179,29 @@ class TestColumnDataSourcePandas:
         ds.stream(dict(x=np.array([5.0])))
         assert np.array_equal(ds.data["x"], np.array([1.0, 20.0, 3.0, 4.0, 5.0]))
 
+    def test_stream_ndarray_empty_old_with_rollover(self) -> None:
+        ds = bms.ColumnDataSource(data=dict(x=np.array([], dtype=np.float64)))
+        ds.stream(dict(x=np.array([1.0, 2.0, 3.0, 4.0])), rollover=2)
+        assert np.array_equal(ds.data["x"], np.array([3.0, 4.0]))
+
+    def test_stream_ndarray_empty_new_trims_buffered_column(self) -> None:
+        ds = bms.ColumnDataSource(data=dict(x=np.array([1.0, 2.0])))
+        ds.stream(dict(x=np.array([3.0, 4.0, 5.0])))
+        ds.stream(dict(x=np.array([], dtype=np.float64)), rollover=2)
+        assert np.array_equal(ds.data["x"], np.array([4.0, 5.0]))
+        ds.stream(dict(x=np.array([6.0])), rollover=2)
+        assert np.array_equal(ds.data["x"], np.array([5.0, 6.0]))
+
+    def test_stream_ndarray_chunk_exceeds_rollover(self) -> None:
+        ds = bms.ColumnDataSource(data=dict(x=np.array([1.0, 2.0])))
+        ds.stream(dict(x=np.array([3.0, 4.0, 5.0, 6.0])), rollover=2)
+        assert np.array_equal(ds.data["x"], np.array([5.0, 6.0]))
+
+    def test_stream_ndarray_masked_fallback_with_rollover(self) -> None:
+        ds = bms.ColumnDataSource(data=dict(x=np.ma.array([1.0, 2.0], mask=[False, True])))
+        ds.stream(dict(x=np.array([3.0, 4.0])), rollover=3)
+        assert np.array_equal(ds.data["x"], np.array([2.0, 3.0, 4.0]))
+
     def test__df_index_name_with_named_index(self) -> None:
         df = pd.DataFrame(dict(a=[10], b=[20], c=[30])).set_index('c')
         assert bms.ColumnDataSource._df_index_name(df) == "c"
