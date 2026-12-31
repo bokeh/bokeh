@@ -110,12 +110,16 @@ class Metric(Dimensional):
 
     def is_known(self, unit: str) -> bool:
         prefixes = ["Q", "R", "Y", "Z", "E", "P", "T", "G", "M", "k", "h", "", "d", "c", "m", "µ", "n", "p", "f", "a", "z", "y", "r", "q"]
-        basis = {f"{prefix}{unit}" for prefix in prefixes}
+        basis = {f"{prefix}{self.base_unit}" for prefix in prefixes}
         return unit in basis
 
 class ReciprocalMetric(Metric):
     """ Model for defining reciprocal metric units of measurement, e.g. ``m^{-1}``.
     """
+
+    def is_known(self, unit: str) -> bool:
+        suffix = "⁻1"
+        return unit.endswith(suffix) and super().is_known(unit.removesuffix(suffix))
 
 class MetricLength(Metric):
     """ Metric units of length measurement.
