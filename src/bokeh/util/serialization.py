@@ -60,16 +60,15 @@ class _FilledMaskedArray(Protocol):
 #-----------------------------------------------------------------------------
 
 @lru_cache(None)
-def _compute_datetime_types(pandas_imported: bool) -> set[type]:
-
-    result = {dt.time, dt.datetime, np.datetime64}
+def _compute_datetime_types_tuple(pandas_imported: bool) -> tuple[type, ...]:
     if pandas_imported:
         import pandas as pd
-        result.add(pd.Timestamp)
-        result.add(pd.Timedelta)
-        result.add(pd.Period)
-        result.add(type(pd.NaT))
-    return result
+        return (dt.time, dt.datetime, np.datetime64, pd.Timestamp, pd.Timedelta, pd.Period, type(pd.NaT))
+    return (dt.time, dt.datetime, np.datetime64)
+
+@lru_cache(None)
+def _compute_datetime_types(pandas_imported: bool) -> set[type]:
+    return set(_compute_datetime_types_tuple(pandas_imported))
 
 def __getattr__(name: str) -> Any:
     if name == "DATETIME_TYPES":
@@ -127,9 +126,7 @@ def is_datetime_type(obj: Any) -> TypeGuard[dt.time | dt.datetime | np.datetime6
         bool : True if ``obj`` is a datetime type
 
     '''
-    _dt_tuple = tuple(_compute_datetime_types(is_installed("pandas") and "pandas" in sys.modules))
-
-    return isinstance(obj, _dt_tuple)
+    return isinstance(obj, _compute_datetime_types_tuple("pandas" in sys.modules and is_installed("pandas")))
 
 def is_timedelta_type(obj: Any) -> TypeGuard[dt.timedelta | np.timedelta64]:
     ''' Whether an object is any timedelta type recognized by Bokeh.
@@ -358,9 +355,11 @@ def transform_array(array: npt.NDArray[Any]) -> npt.NDArray[Any]:
     # to 32-bits. If not possible, let the serializer convert to a less
     # efficient representation and/or deal with any error messaging.
     def _cast_if_can(array: npt.NDArray[Any], dtype: type[Any]) -> npt.NDArray[Any]:
+        if array.size == 0 or (isinstance(array, np.ma.MaskedArray) and array.count() == 0):
+            return array.astype(dtype, casting="unsafe")
         info = np.iinfo(dtype)
 
-        if np.any((array < info.min) | (info.max < array)):
+        if array.min() < info.min or array.max() > info.max:
             return array
         else:
             return array.astype(dtype, casting="unsafe")

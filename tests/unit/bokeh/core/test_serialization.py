@@ -872,6 +872,23 @@ class TestSerializer:
         res = encoder.encode(np.array(2))
         assert res == 2
 
+    def test_list_homogeneous_primitives_fast_path(self) -> None:
+        encoder = Serializer()
+        for src in (["a", "b"], [1.0, 2.5], [1, 2, -3], [True, False]):
+            rep = encoder.encode(src)
+            assert rep == src
+            assert rep is not src
+
+    def test_list_non_finite_float_fallback(self) -> None:
+        encoder = Serializer()
+        rep = encoder.encode([1.0, float("nan"), float("inf"), float("-inf")])
+        assert rep == [
+            1.0,
+            NumberRep(type="number", value="nan"),
+            NumberRep(type="number", value="+inf"),
+            NumberRep(type="number", value="-inf"),
+        ]
+
     def test_HasProps(self) -> None:
         val = SomeProps(p0=2, p1="a", p2=[1, 2, 3])
         encoder = Serializer()
