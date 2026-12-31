@@ -29,9 +29,11 @@ from typing import (
     Any,
     Callable,
     Generator,
+    Iterable,
     Iterator,
 )
 
+from ..core.property.descriptors import PropertyDescriptor
 from ..model import Model
 from ..model.util import has_immediate_references, visit_immediate_value_references
 from ..util.datatypes import MultiValuedDict
@@ -458,14 +460,14 @@ class DocumentModelManager:
             hooked = hooked or _has_hooks(model, themed)
             # The references were read before the theme applied
             names = themed.keys() & model.properties_with_refs() if themed else ()
-            changed = any(has_immediate_references(getattr(model, name)) for name in names)
+            changed = _holds_references(model, names)
             try:
                 model._attach_document(document)
             finally:
                 if model.document is document:
                     self._index(model)
                     self._new_models.add(model)
-            if changed or any(has_immediate_references(getattr(model, name)) for name in names):
+            if changed or _holds_references(model, names):
                 self._dirty.add(model)
 
         if hooked:
@@ -510,6 +512,11 @@ def _has_hooks(model: Model, themed: dict[str, Any] | None) -> bool:
         cls._attach_document is not Model._attach_document or
         cls._detach_document is not Model._detach_document
     )
+
+def _holds_references(model: Model, names: Iterable[str]) -> bool:
+    # Unlike getattr, this allows required properties that are not set yet
+    descriptors = (model.lookup(name) for name in names)
+    return any(isinstance(descriptor, PropertyDescriptor) and has_immediate_references(descriptor._get(model)) for descriptor in descriptors)
 
 def _references(model: Model) -> list[Model]:
     ''' The models immediately referenced by a model, once per reference. '''

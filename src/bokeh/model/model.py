@@ -721,11 +721,8 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
             for name, policies in self._js_property_callback_policies.items()
         }
         event_policies = callback_policies.setdefault(event, {})
-        all_callbacks = list(self._js_property_callbacks.get(event, []))
         for callback in callbacks:
-            existing = callback in all_callbacks
-            if not existing:
-                all_callbacks.append(callback)
+            existing = callback in self._js_property_callbacks.get(event, [])
             policies = event_policies.get(callback.id, [_IMMEDIATE_POLICY] if existing else [])
             if policy not in policies:
                 policies.append(policy)
@@ -736,7 +733,8 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
         if not event_policies:
             callback_policies.pop(event, None)
         self._js_property_callback_policies = callback_policies
-        self._js_property_callbacks[event] = all_callbacks
+        # Publishing the policies can run code that adds other callbacks
+        self._js_property_callbacks[event] = list(dict.fromkeys([*self._js_property_callbacks.get(event, []), *callbacks]))
 
     def js_remove_on_change(self, event: str, *callbacks: JSChangeCallback) -> None:
         ''' Remove ``CustomJS`` callbacks from a BokehJS model event. '''
@@ -1045,7 +1043,8 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
 
     def _mark_references_changed(self, old_values: dict[str, Any]) -> None:
         document = self.document
-        if document is None:
+        # A temporary document only borrows models, it must not update them early
+        if document is None or self._temp_document is not None:
             return
         if "name" in old_values:
             document.models.update_name(self, old_values["name"], self.name)
@@ -1057,7 +1056,7 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
             document.models.mark_changed(self)
 
     def _reconcile_references(self) -> None:
-        if self.document is not None:
+        if self.document is not None and self._temp_document is None:
             self.document.models.update_changed()
 
     def _detach_document(self) -> None:

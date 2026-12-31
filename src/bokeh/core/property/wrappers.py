@@ -171,11 +171,8 @@ class PropertyValueContainer:
     def _notify_owners(self, old: Any, hint: DocumentPatchedEvent | None = None) -> None:
         if len(self._owners) > 1:
             # All owners changed at once, but are notified one after the other
-            owners = list(self._owners)
-            for (owner, descriptor) in owners:
+            for (owner, descriptor) in self._owners:
                 owner._mark_references_changed({descriptor.name: old})
-            for (owner, _) in owners:
-                owner._reconcile_references()
         for (owner, descriptor) in self._owners:
             descriptor._notify_mutated(owner, old, hint=hint)
 

@@ -19,6 +19,7 @@ import weakref
 from collections import Counter
 from collections.abc import Iterable, Iterator
 from contextlib import nullcontext
+from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -30,6 +31,7 @@ from bokeh.core.properties import (
     Instance,
     List,
     Nullable,
+    Required,
     Seq,
     String,
 )
@@ -38,19 +40,22 @@ from bokeh.core.types import ID
 from bokeh.document import Document
 from bokeh.embed import embed
 from bokeh.events import DocumentReady
-from bokeh.model import Model
+from bokeh.io.doc import patch_curdoc
+from bokeh.model import Model, Throttle
 from bokeh.model.util import visit_immediate_value_references
 from bokeh.models import (
     Column,
     ColumnDataSource,
     CustomJS,
     Div,
+    InlineStyleSheet,
     Menu,
     Row,
     TabPanel,
     Tabs,
     XYPlot,
 )
+from bokeh.protocol.messages import patch_doc
 from bokeh.themes import Theme
 
 # Module under test
@@ -73,6 +78,12 @@ def _counted_references(doc: Document) -> dict[ID, int]:
     for model in doc.models:
         visit_immediate_value_references(model, refs.append)
     return Counter(ref.id for ref in refs)
+
+class NodeWithOwnReferences(Model, Local):
+    required = Required(Instance(Model))
+
+    def references(self) -> set[Model]:
+        return {self}
 
 class _Graph:
     def __init__(self, rng: random.Random) -> None:
@@ -1234,6 +1245,65 @@ class TestIncrementalUpdates:
         d, div = Document(), Div()
         d.models.update_name(div, None, "div")
         assert d.models.get_one_by_name("div") is None
+
+    def test_embedding_a_plot_with_a_themed_title_keeps_other_models_attached(self) -> None:
+        d, target, plot = Document(), Div(), XYPlot()
+        d.add_root(target)
+        d.js_on_event(DocumentReady, CustomJS(args={"target": target}, code=""))
+        with patch_curdoc(d):
+            embed(plot, theme=Theme(json={"attrs": {"Plot": {"title": "demo"}}})).to_dict()
+        assert target.document is d
+        d.models.recompute()
+        assert target.document is d
+
+    def test_callbacks_of_every_themed_property_see_all_new_models(self) -> None:
+        d, row, x, y = Document(), Row(), Div(), InlineStyleSheet()
+        d.add_root(row)
+        found: list[bool] = []
+        for attr in ("tags", "stylesheets"):
+            row.on_change(attr, lambda attr, old, new: found.append(x.document is d and y.document is d))
+        d.theme = Theme(json={"attrs": {"Row": {"tags": [x], "stylesheets": [y]}}})
+        assert found == [True, True]
+
+    def test_recompute_indexes_names_of_models_set_by_id(self) -> None:
+        d, div = Document(), Div(name="div")
+        d.models[div.id] = div
+        d.add_root(div)
+        d.models.recompute()
+        assert d.models.get_one_by_name("div") is div
+
+    def test_theme_sets_required_model_of_a_custom_reference(self) -> None:
+        d = Document(theme=Theme(json={"attrs": {"NodeWithOwnReferences": {"required": Div()}}}))
+        node = NodeWithOwnReferences()
+        d.add_root(node)
+        assert node.document is d
+
+    def test_js_callback_added_while_another_one_is_added(self) -> None:
+        d, div, a, b = Document(), Div(), CustomJS(), CustomJS()
+        d.add_root(div)
+        added: list[bool] = []
+        def add(event: object) -> None:
+            if not added:
+                added.append(True)
+                div.js_on_change("text", b)
+        d.on_change(add)
+        div.js_on_change("text", a, policy=Throttle(100))
+        assert {a, b} <= div.references()
+        assert b.document is d
+        assert not d.models.seen(b.id)
+
+    def test_deleted_default_reaches_the_client(self) -> None:
+        d, plot = Document(), XYPlot()
+        d.add_root(plot)
+        client = Document.from_json(d.to_json())
+        events: list[Any] = []
+        d.on_change(events.append)
+        del plot.title
+        plot.title.text = "revised"
+        plot.width = 842
+        client.apply_json_patch(patch_doc(events).content)
+        assert client.roots[0].width == 842
+        assert client.roots[0].title.text == "revised"
 
     def test_deleted_default_is_detached(self) -> None:
         d, source = Document(), ColumnDataSource(data={"x": [1]})
