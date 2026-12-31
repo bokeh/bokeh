@@ -13,9 +13,13 @@ attribute vec2 a_point_prev;
 attribute vec2 a_point_start;
 attribute vec2 a_point_end;
 attribute vec2 a_point_next;
+#ifndef CLOSED_RING
 attribute float a_show_prev;
+#endif
 attribute float a_show_curr;
+#ifndef CLOSED_RING
 attribute float a_show_next;
+#endif
 attribute float a_linewidth;
 attribute vec4 a_line_color;
 attribute float a_line_cap;
@@ -30,6 +34,9 @@ attribute float a_dash_offset;
 uniform vec2 u_canvas_size;
 uniform float u_antialias;
 uniform float u_miter_limit;
+#ifdef CLOSED_RING
+uniform vec2 u_offset;
+#endif
 
 varying float v_linewidth;
 varying vec4 v_line_color;
@@ -133,8 +140,13 @@ void main()
     v_coords.y = a_position.y*halfwidth;  // Overwritten later for join points.
 
     // Start and end cap properties
+#ifdef CLOSED_RING
+    bool has_start_cap = false;
+    bool has_end_cap = false;
+#else
     bool has_start_cap = a_show_prev < 0.5;
     bool has_end_cap = a_show_next < 0.5;
+#endif
 
     // Start and end join properties
     vec2 point_right_start, point_right_end;
@@ -200,7 +212,11 @@ void main()
         xy = point - segment_right*(halfwidth*a_position.y);
     }
 
+#ifdef CLOSED_RING
+    vec2 pos = xy + u_offset + 0.5;  // Bokeh's offset.
+#else
     vec2 pos = xy + 0.5;  // Bokeh's offset.
+#endif
     pos /= u_canvas_size;  // in 0..1
     gl_Position = vec4(2.0*pos.x - 1.0, 1.0 - 2.0*pos.y, 0.0, 1.0);
 

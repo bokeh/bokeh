@@ -13,7 +13,7 @@ const LIMITS = new Map([
   ["js/bokeh-widgets.min.js",         600],
   ["js/bokeh-tables.min.js",          550],
   ["js/bokeh-api.min.js",             150],
-  ["js/bokeh-gl.min.js",              270],
+  ["js/bokeh-gl.min.js",              290],
   ["js/bokeh-mathjax.min.js",        1800],
   ["js/bokeh-embed-bootstrap.min.js",   5],
 ])

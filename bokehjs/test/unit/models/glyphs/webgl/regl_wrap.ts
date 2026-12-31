@@ -1,7 +1,7 @@
 import {expect} from "#framework/assertions"
 
 import {ReglWrapper} from "@bokehjs/models/glyphs/webgl/regl_wrap"
-import type {BoundingBox} from "regl"
+import type {BoundingBox, Regl} from "regl"
 
 const {min} = Math
 
@@ -194,5 +194,43 @@ describe("ReglWrapper", () => {
     expect(wrapper.scissor_for_points([10.25, 20.5, 30.75, 40.25], 1.5, 1.5)).to.be.equal({
       x: 9, y: 18, width: 28, height: 18,
     })
+  })
+
+  it("should compute scissor_for_bbox directly and handle non-finite bounds", () => {
+    const wrapper = make_wrapper()
+
+    expect(wrapper.scissor_for_bbox(10, 20, 50, 80, 2, 2)).to.be.equal({
+      x: 20, y: 136, width: 84, height: 94,
+    })
+    expect(wrapper.scissor_for_bbox(NaN, 20, 50, 80, 2, 2)).to.be.equal({
+      x: 20, y: 30, width: 0, height: 0,
+    })
+  })
+
+  it("should clear only the scissored region in clear_framebuffer when a scissor is provided", () => {
+    const canvas = document.createElement("canvas")
+    canvas.width = 16
+    canvas.height = 16
+    const gl = canvas.getContext("webgl")!
+    const wrapper = new ReglWrapper(gl)
+
+    wrapper.clear(16, 16)
+    const [framebuffer] = wrapper.framebuffer_and_texture
+    // Test-only access to the underlying regl instance for framebuffer setup/readback.
+    const regl = (wrapper as unknown as {_regl: Regl})._regl
+
+    // Fill the entire framebuffer with solid red.
+    regl.clear({color: [1, 0, 0, 1], framebuffer})
+
+    // Scissored clear should zero only [4..10, 4..10] and leave pixels outside untouched.
+    wrapper.clear_framebuffer(framebuffer, {x: 4, y: 4, width: 6, height: 6})
+
+    const read_fbo_pixel = (x: number, y: number): number[] => {
+      return [...regl.read({framebuffer, x, y, width: 1, height: 1})]
+    }
+
+    expect(read_fbo_pixel(5, 5)).to.be.equal([0, 0, 0, 0])
+    expect(read_fbo_pixel(2, 2)).to.be.equal([255, 0, 0, 255])
+    expect(read_fbo_pixel(12, 12)).to.be.equal([255, 0, 0, 255])
   })
 })
