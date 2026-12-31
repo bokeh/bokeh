@@ -63,6 +63,14 @@ Server and client
 Data and rendering fixes
 ------------------------
 
+* Assign a dataclass instance directly to ``ColumnDataSource.data``
+  (:bokeh-pull:`16081`). An empty ``grid()`` now accepts ``nrows``
+  (:bokeh-pull:`16088`).
+* Removing a ``RangeTool`` clears its overlay (:bokeh-pull:`16011`).
+  Hidden glyph renderers no longer trigger repaints on hover over a
+  shared data source (:bokeh-pull:`16120`).
+* Change the orientation of a ``ContourColorBar`` after it has been
+  rendered (:bokeh-pull:`15987`).
 * ``ColumnDataSource.patch()`` accepts NumPy integer indices and checks
   index bounds and replacement counts before modifying columns. Supply one
   value per selected element (:bokeh-pull:`15786`, :bokeh-pull:`15813`,
