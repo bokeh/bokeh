@@ -169,11 +169,13 @@ class PropertyValueContainer:
         self._owners.discard((owner, descriptor))
 
     def _notify_owners(self, old: Any, hint: DocumentPatchedEvent | None = None) -> None:
-        if len(self._owners) > 1:
+        # Callbacks can add owners, e.g. by cloning a model
+        owners = list(self._owners)
+        if len(owners) > 1:
             # All owners changed at once, but are notified one after the other
-            for (owner, descriptor) in self._owners:
+            for (owner, descriptor) in owners:
                 owner._mark_references_changed({descriptor.name: old})
-        for (owner, descriptor) in self._owners:
+        for (owner, descriptor) in owners:
             descriptor._notify_mutated(owner, old, hint=hint)
 
     def _saved_copy(self) -> Any:

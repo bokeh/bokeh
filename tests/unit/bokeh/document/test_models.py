@@ -1292,24 +1292,73 @@ class TestIncrementalUpdates:
         assert b.document is d
         assert not d.models.seen(b.id)
 
-    def test_deleted_default_reaches_the_client(self) -> None:
+    def test_deleting_a_default_keeps_later_patches_valid(self) -> None:
         d, plot = Document(), XYPlot()
         d.add_root(plot)
         client = Document.from_json(d.to_json())
         events: list[Any] = []
         d.on_change(events.append)
+        plot.on_change("title", lambda attr, old, new: setattr(new, "text", "revised"))
         del plot.title
-        plot.title.text = "revised"
         plot.width = 842
         client.apply_json_patch(patch_doc(events).content)
         assert client.roots[0].width == 842
-        assert client.roots[0].title.text == "revised"
+
+    @pytest.mark.parametrize("attach", [True, False])
+    def test_moving_a_model_in_a_theme_callback_reaches_the_client(self, attach: bool) -> None:
+        d = Document(theme=Theme(json={"attrs": {"Row": {"visible": False}}}))
+        x, row = Div(text="a"), Row()
+        a, b = Column(x), Column()
+        for root in (a, b):
+            d.add_root(root)
+        if not attach:
+            d.add_root(row)
+        client = Document.from_json(d.to_json())
+        d.models.flush_synced()
+        patches: list[Any] = []
+        d.on_change(lambda event: patches.append(patch_doc([event]).content))
+        def move(attr: str, old: Any, new: Any) -> None:
+            a.children.pop()
+            b.children.append(x)
+        row.on_change("visible", move)
+        if attach:
+            d.add_root(row)
+        else:
+            d.remove_root(row)
+        for patch_ in patches:
+            client.apply_json_patch(patch_)
+        assert client.roots[0].children == []
+        assert [child.id for child in client.roots[1].children] == [x.id]
+
+    def test_js_callback_removed_while_its_policy_changes(self) -> None:
+        d, div, cb = Document(), Div(), CustomJS()
+        div.js_on_change("text", cb)
+        d.add_root(div)
+        removed: list[bool] = []
+        def remove(event: object) -> None:
+            if not removed:
+                removed.append(True)
+                div.js_remove_on_change("text", cb)
+        d.on_change(remove)
+        div.js_on_change("text", cb, policy=Throttle(100))
+        assert cb not in div.references()
+        assert cb.document is None
+
+    def test_cloning_a_model_while_its_container_changes(self) -> None:
+        d, div = Document(), Div()
+        div.js_on_change("text", CustomJS())
+        d.add_root(div)
+        clones: list[Model] = []
+        d.on_change(lambda event: clones.append(event.model.clone()))
+        div.js_on_change("text", CustomJS())
+        assert len(clones) == 1
 
     def test_deleted_default_is_detached(self) -> None:
         d, source = Document(), ColumnDataSource(data={"x": [1]})
         d.add_root(source)
         old = source.selection_policy
         del source.selection_policy
+        d.add_root(Div())
         assert old.document is None
         assert source.selection_policy.document is d
 

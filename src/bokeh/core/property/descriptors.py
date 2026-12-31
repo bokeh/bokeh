@@ -442,8 +442,9 @@ class PropertyDescriptor[GetType, SetType = GetType]:
         if self.name not in obj._property_values:
             old_default = obj._materialized_themed_defaults.get(self.name, obj._materialized_defaults.get(self.name, Undefined))
             self._clear_materialized_defaults(obj)
-            if self.has_ref and old_default is not Undefined:
-                self.trigger_if_changed(obj, old_default)
+            if old_default is not Undefined:
+                # This isn't announced, so the next update takes in the new default
+                obj._mark_references_changed({self.name: old_default})
             return
 
         if self.default_is_unset(obj):

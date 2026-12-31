@@ -721,8 +721,11 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
             for name, policies in self._js_property_callback_policies.items()
         }
         event_policies = callback_policies.setdefault(event, {})
+        new_callbacks: list[JSChangeCallback] = []
         for callback in callbacks:
-            existing = callback in self._js_property_callbacks.get(event, [])
+            existing = callback in new_callbacks or callback in self._js_property_callbacks.get(event, [])
+            if not existing:
+                new_callbacks.append(callback)
             policies = event_policies.get(callback.id, [_IMMEDIATE_POLICY] if existing else [])
             if policy not in policies:
                 policies.append(policy)
@@ -733,8 +736,11 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
         if not event_policies:
             callback_policies.pop(event, None)
         self._js_property_callback_policies = callback_policies
-        # Publishing the policies can run code that adds other callbacks
-        self._js_property_callbacks[event] = list(dict.fromkeys([*self._js_property_callbacks.get(event, []), *callbacks]))
+        # Publishing the policies can run code that adds or removes callbacks
+        registered_callbacks = self._js_property_callbacks.get(event, [])
+        new_callbacks = [callback for callback in new_callbacks if callback not in registered_callbacks]
+        if new_callbacks:
+            self._js_property_callbacks[event] = [*registered_callbacks, *new_callbacks]
 
     def js_remove_on_change(self, event: str, *callbacks: JSChangeCallback) -> None:
         ''' Remove ``CustomJS`` callbacks from a BokehJS model event. '''

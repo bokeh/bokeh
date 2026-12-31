@@ -317,7 +317,10 @@ class DocumentModelManager:
 
     def _update(self) -> None:
         document = self._document()
-        if document is None or self._updating:
+        if document is None:
+            return
+        if self._updating:
+            self._forget_unreachable(document)
             return
 
         self._updating = True
@@ -343,6 +346,22 @@ class DocumentModelManager:
             if self._updating:
                 self._discard_refcounts()
                 self._updating = False
+
+    def _forget_unreachable(self, document: Document) -> None:
+        ''' Treat models that a callback made unreachable as not synced.
+
+        A change made during an update is only taken in afterwards, but clients
+        hear about it right away and drop these models. If a later change uses
+        them again, they have to be sent in full.
+
+        '''
+        reachable: set[Model] = set()
+        for root in document._all_roots:
+            reachable |= root.references()
+        for model in self._models.values():
+            if model not in reachable:
+                self._seen_model_ids.add(model.id)
+                self._new_models.add(model)
 
     def _recompute(self, roots: list[Model]) -> tuple[list[Model], list[Model]]:
         self._discard_refcounts()
@@ -454,6 +473,8 @@ class DocumentModelManager:
                 # the index in step so the next recompute can finish the job.
                 if model.document is document:
                     self._index(model)
+                else:
+                    self._new_models.discard(model)
 
         for model in added:
             themed = {**(model.themed_values() or {}), **document.theme._for_class(type(model))}
