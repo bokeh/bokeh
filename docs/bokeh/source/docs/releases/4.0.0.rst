@@ -126,6 +126,55 @@ New features
 * Reimplemented :class:`~bokeh.models.MultiChoice` without Choices.js
   (:bokeh-issue:`15738`). Use ``hide_selected=False`` to list selected options
   with a checkmark in the menu.
+* Redesigned date and time pickers as virtual DOM components, without
+  flatpickr (:bokeh-pull:`15934`). Pickers open their
+  calendar and time editors in a dropdown below or above the input (or show
+  them with ``inline=True``). Calendars of pickers:
+
+  - pick the month and the year in the header, which skips months without
+    selectable days, and are navigated with the keyboard,
+  - select ranges by dragging, also with touch, preview a range started by a
+    click, and cancel a started range with ``Escape``,
+  - draw ranges as continuous bands, so that adjacent ranges and one-day
+    ranges can be told apart from single days,
+  - start weeks on ``first_day_of_week`` (a name of a day or its ISO 8601
+    number, from 1 for Monday), and show ISO 8601 week numbers with
+    ``week_numbers=True``,
+  - mark dates, e.g. holidays, with :class:`~bokeh.models.DateMarker` models
+    given in ``markers``, shown with a dot of the marker's ``color`` and its
+    ``label`` in a tooltip.
+
+  :class:`~bokeh.models.DatetimeRangePicker` always shows the ``From`` and
+  ``To`` times. See ``examples/interaction/widgets/various_pickers.py``.
+* Added the :class:`~bokeh.models.Calendar` widget, a calendar without an
+  input. Its ``mode`` is ``"single"``, ``"multiple"``, ``"range"`` or
+  ``"ranges"``, and its ``selection`` is a list of days or ``(start, end)``
+  ranges, with times edited below the calendar when ``time=True``. The shown
+  month is synced with ``month``, a ``(year, month)`` pair, and clicks on any
+  days are reported with :class:`~bokeh.events.DayClick` events. See
+  ``examples/interaction/widgets/various_calendars.py`` and
+  ``examples/interaction/widgets/calendar_widget.py``.
+* Added date filters, which give days that can be selected in calendars and
+  date pickers with ``allowed_dates``. :class:`~bokeh.models.Dates`,
+  :class:`~bokeh.models.DaysOfWeek` and :class:`~bokeh.models.Months` give
+  days, days of the week and months (by names or numbers, from 1 for Monday
+  and January), and are combined with ``~``, ``&``, ``|`` and ``-``, i.e.
+  :class:`~bokeh.models.DateInversion`,
+  :class:`~bokeh.models.DateIntersection`, :class:`~bokeh.models.DateUnion`
+  and :class:`~bokeh.models.DateDifference`, e.g.
+  ``~DaysOfWeek(["saturday", "sunday"]) - Dates(holidays)``. In BokehJS,
+  filters are combined with ``not()``, ``and()``, ``or()`` and ``minus()``,
+  or written as expressions of the ``d`` template tag, e.g.
+  ``~(Saturday | Sunday) - ${holidays}``. ``allowed_dates``
+  is combined with ``min_date``, ``max_date``, ``disabled_dates`` and
+  ``enabled_dates``.
+
+  ``range_dates`` of :class:`~bokeh.models.DateRangePicker`,
+  :class:`~bokeh.models.DatetimeRangePicker` and
+  :class:`~bokeh.models.Calendar` tells which days a range can include: only
+  days that can be selected (``"allowed"``, the default), any days
+  (``"any"``, i.e. only the ends of a range must be selectable), or days of a
+  filter. See ``examples/interaction/widgets/date_constraints.py``.
 * Improved accessibility of input widgets. Inputs are described by their
   plain text ``description``, :class:`~bokeh.models.MultiChoice`,
   :class:`~bokeh.models.AutocompleteInput` and
@@ -607,6 +656,14 @@ API changes
   :class:`~bokeh.models.TextAreaInput` and
   :class:`~bokeh.models.MultiSelect`, changed. ``prefix`` and ``suffix`` are
   centered vertically.
+* BokehJS no longer depends on flatpickr, so its ``.flatpickr-*`` CSS
+  classes and stylesheet are gone. Calendars of date pickers are styled with
+  ``.bk-calendar`` and related classes. ``date_format`` and ``time_format``
+  still use flatpickr's formatting tokens.
+* Calendars of date pickers start weeks on Monday by default, instead of
+  Sunday. Use ``first_day_of_week="sunday"`` for the previous layout.
+* Closing a range picker after starting a range keeps the previous value,
+  instead of clearing it (:bokeh-issue:`13616`).
 * In BokehJS, input widgets render with virtual DOM (:bokeh-pull:`15025`).
   This only affects extensions and custom stylesheets:
 
@@ -636,6 +693,12 @@ API changes
     variables. ``FileInput`` is styled like other inputs.
   - The ``models/widgets/multiselect`` module was renamed to
     ``models/widgets/multi_select``.
+* In BokehJS, date and time pickers render with virtual DOM
+  (:bokeh-pull:`15934`). ``PickerBaseView`` no longer creates a flatpickr
+  instance, so its ``picker``, ``flatpickr_options`` and related methods were
+  removed. Dates are formatted and parsed with ``format_date()`` and
+  ``parse_date()`` from ``core/util/date_format``, ported from flatpickr. Calendars and time editors are the ``CalendarControl`` and
+  ``TimeControl`` components from ``ui/calendar`` and ``ui/time``.
 * In BokehJS, ``AutocompleteInputView`` renders its input and the list of
   completions with the ``Combobox`` component from
   ``models/widgets/completions``. ``compute_completions()`` was removed, use
@@ -723,6 +786,11 @@ Bug fixes
 * ``ColumnDataSource.patch()`` now rejects out-of-bounds sub-indices in a
   multi-index patch with a ``ValueError`` before mutating any column, instead of
   mutating the earlier columns and then raising ``IndexError`` (:bokeh-issue:`15854`, :bokeh-pull:`15857`).
+* Fixed date and time pickers showing values from Python shifted by the
+  browser's UTC offset, possibly on another day, and writing them back shifted
+  when edited. Timestamps are shown as wall-clock time in UTC
+  (:bokeh-issue:`15781`).
+* Fixed calendars of disabled inline date pickers allowing interaction.
 * Fixed ``PasswordInput``'s toggle icon being misaligned when ``title`` is
   set (:bokeh-issue:`14739`).
 * Fixed the text area of a resizable ``TextAreaInput`` not following the size

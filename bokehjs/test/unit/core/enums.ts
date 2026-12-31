@@ -57,6 +57,10 @@ describe("enums module", () => {
     expect([...enums.CorrectionPolicy]).to.be.equal(["auto", "always", "never"])
   })
 
+  it("should have DayOfWeek", () => {
+    expect([...enums.DayOfWeek]).to.be.equal(["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"])
+  })
+
   it("should have Dimension", () => {
     expect([...enums.Dimension]).to.be.equal(["width", "height"])
   })
@@ -150,6 +154,13 @@ describe("enums module", () => {
       "hex_dot", "inverted_triangle", "plus", "square", "square_cross", "square_dot",
       "square_pin", "square_x", "star", "star_dot", "triangle", "triangle_dot",
       "triangle_pin", "x", "y",
+    ])
+  })
+
+  it("should have Month", () => {
+    expect([...enums.Month]).to.be.equal([
+      "january", "february", "march", "april", "may", "june",
+      "july", "august", "september", "october", "november", "december",
     ])
   })
 

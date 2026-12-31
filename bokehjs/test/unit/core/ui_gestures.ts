@@ -110,6 +110,23 @@ describe("core/ui_gestures module", () => {
       })
     })
 
+    it("should cancel panning on Escape before other listeners see it", async () => {
+      // e.g. a pane, which listened since before panning, and which Escape would dismiss
+      const seen: boolean[] = []
+      const listener = (event: KeyboardEvent) => seen.push(event.defaultPrevented)
+      document.addEventListener("keydown", listener)
+      try {
+        await with_setup({cancellable: true}, {}, ({events, hit_area}) => {
+          pan_start(hit_area)
+          escape()
+          expect(events).to.be.equal(["pan_start", "pan", "pan_cancel"])
+          expect(seen).to.be.equal([true])
+        })
+      } finally {
+        document.removeEventListener("keydown", listener)
+      }
+    })
+
     it("should recognize new gestures after a cancelled one", async () => {
       await with_setup({cancellable: true}, {}, ({events, hit_area}) => {
         pan_start(hit_area)

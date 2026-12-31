@@ -1,237 +1,190 @@
-import flatpickr from "flatpickr"
-import type {FlatpickrInstance, FlatpickrOptions} from "../../external/flatpickr"
-
 import {InputWidget, InputWidgetView} from "./input_widget"
 import type {StyleSheetLike} from "core/dom"
-import {input, empty} from "core/dom"
 import type {VNode} from "core/vdom"
+import {cls} from "core/vdom"
 import {bind} from "core/class"
 import {CalendarPosition} from "core/enums"
-import {bounding_box} from "core/dom"
-import {assert} from "core/util/assert"
+import {DropPane} from "core/util/panes"
+import * as pickers_css from "styles/widgets/pickers.css"
+import * as calendar_css from "styles/ui/calendar.css"
+import * as time_css from "styles/ui/time.css"
 import type * as p from "core/properties"
 
-import flatpickr_css from "styles/widgets/flatpickr.css"
 import * as inputs_css from "styles/widgets/inputs.css"
+import * as panes_css from "styles/panes.css"
+import * as buttons_css from "styles/buttons.css"
+import * as select_css from "styles/ui/select.css"
+import * as number_css from "styles/ui/number.css"
 
+import type {TargetedEvent, TargetedKeyboardEvent} from "preact"
 import {createRef} from "preact"
+import {signal} from "@preact/signals"
 
-const {max} = Math
-
+/**
+ * Base view of date and time pickers: a text input showing the picked value,
+ * which can also be typed in, and a pane with the picker's controls (e.g. a
+ * calendar), which drops down from the input or is shown inline.
+ */
 export abstract class PickerBaseView extends InputWidgetView {
   declare readonly model: PickerBase
   declare readonly signals: p.SignalsOf<PickerBase.Props>
   declare readonly values: PickerBase.Attrs
 
-  protected _picker?: FlatpickrInstance
-
-  get picker(): FlatpickrInstance {
-    assert(this._picker != null)
-    return this._picker
-  }
+  protected readonly _input_ref = createRef<HTMLInputElement>()
+  protected readonly _pane_ref = createRef<HTMLDivElement>()
 
   /**
-   * The element hosting flatpickr's input. flatpickr manages its own DOM
-   * (e.g. it adds an alternative input), so this element has no vDOM children.
+   * Whether picker's pane is open (always shown when inline).
    */
-  protected _input_host: HTMLElement | null = null
-
-  /**
-   * The element hosting flatpickr's calendar, which is positioned relative to
-   * the widget (see `_position()`).
-   */
-  protected _calendar_host: HTMLElement | null = null
-
-  /**
-   * The element relative to which the calendar is positioned.
-   */
-  protected readonly _outer_ref = createRef<HTMLDivElement>()
-
-  override remove(): void {
-    this._destroy_picker()
-    super.remove()
-  }
+  readonly is_open = signal<boolean>(false)
 
   override stylesheets(): StyleSheetLike[] {
-    return [...super.stylesheets(), flatpickr_css]
+    // calendar's controls are buttons, selects and inputs (included by input widgets)
+    return [...super.stylesheets(), panes_css.default, buttons_css.default, select_css.default, number_css.default, calendar_css.default, time_css.default, pickers_css.default]
   }
 
   override connect_signals(): void {
     super.connect_signals()
+    this.effect(() => {
+      if (this.is_disabled.value) {
+        this.close()
+      }
+    })
+  }
 
-    const {inline} = this.model.properties
-    this.connect(inline.change, () => this.picker.set("inline", this.model.inline))
-    this.effect(() => this._update_disabled(this.is_disabled.value))
+  /**
+   * The picked value formatted for display, e.g. using `date_format`.
+   */
+  protected abstract _format_value(): string
+
+  /**
+   * Updates the value from text typed by the user. Returns `false` if the
+   * text isn't valid.
+   */
+  protected abstract _parse_value(text: string): boolean
+
+  /**
+   * Picker's controls, e.g. a calendar.
+   */
+  protected abstract _controls(): VNode
+
+  /**
+   * Called when the pane is closed, e.g. to discard an incomplete selection.
+   */
+  protected _on_close(): void {}
+
+  open(): void {
+    if (!this.model.inline && !this.is_disabled.peek() && !this.is_open.peek()) {
+      this.is_open.value = true
+    }
   }
 
   @bind
-  protected _input_host_ref(el: HTMLDivElement | null): void {
-    this._input_host = el
-    this._rebuild_picker()
+  close(): void {
+    if (this.is_open.peek()) {
+      this.is_open.value = false
+      this._on_close()
+    }
   }
 
+  /**
+   * Moves the focus to picker's controls, e.g. to the focused day of a calendar.
+   */
+  focus_controls(): void {
+    this.open()
+    // wait for the pane to be shown
+    requestAnimationFrame(() => {
+      this._pane_ref.current?.querySelector<HTMLElement>("[tabindex='0'], input")?.focus()
+    })
+  }
+
+  /**
+   * Controls are a separate component, so that interacting with them doesn't
+   * re-render the input, which would reset any text typed in it.
+   */
   @bind
-  protected _calendar_host_ref(el: HTMLDivElement | null): void {
-    this._calendar_host = el
-    this._rebuild_picker()
+  protected _controls_component(): VNode {
+    return this._controls()
   }
 
   override component(): VNode {
+    const {inline, position} = this.values
+    const disabled = this.is_disabled.value
+    const text = this._format_value()
+
+    const Controls = this._controls_component
+    const after = inline ? (
+      <div ref={this._pane_ref} class={pickers_css.inline}>
+        <Controls/>
+      </div>
+    ) : (
+      <DropPane
+        open={this.is_open.value}
+        on_dismiss={this.close}
+        ignore={this.el}
+        placement={position}
+        align="auto"
+        class={cls(panes_css.drop_pane, pickers_css.pane)}
+      >
+        <div ref={this._pane_ref}>
+          <Controls/>
+        </div>
+      </DropPane>
+    )
+
     const InputLayout = this._input_layout
     return (
-      <InputLayout
-        outer_ref={this._outer_ref}
-        inner_ref={this._input_host_ref}
-        after={<div ref={this._calendar_host_ref}/>}
-      />
+      <InputLayout after={after}>
+        <input
+          ref={this._input_ref}
+          type="text"
+          id={this.input_id}
+          class={inputs_css.input}
+          value={text}
+          disabled={disabled}
+          autocomplete="off"
+          aria-haspopup="dialog"
+          aria-expanded={inline ? undefined : this.is_open.value}
+          onClick={() => this.open()}
+          onFocus={() => this.open()}
+          onKeyDown={this._key_down}
+          onChange={this._change}
+        />
+      </InputLayout>
     )
   }
 
-  protected get flatpickr_options(): FlatpickrOptions {
-    return {
-      appendTo: this._calendar_host ?? undefined,
-      positionElement: this._outer_ref.current ?? undefined,
-      inline: this.model.inline,
-      position: this._position.bind(this),
-      onChange: (selected) => {
-        this._on_change(selected)
-        this.change_input()
-      },
-    }
-  }
-
-  protected abstract _on_change(selected: Date[]): void
-
-  protected _destroy_picker(): void {
-    this._picker?.destroy()
-    this._picker = undefined
-    if (this._input_host != null) {
-      empty(this._input_host)
-    }
-    if (this._calendar_host != null) {
-      empty(this._calendar_host)
-    }
-  }
-
-  protected _rebuild_picker(): void {
-    this._destroy_picker()
-    if (this._input_host != null && this._calendar_host != null) {
-      this._build_picker(this._input_host)
-    }
-  }
-
-  protected _build_picker(host: HTMLElement): void {
-    const input_el = input({
-      type: "text",
-      id: this.input_id,
-      class: inputs_css.input,
-      disabled: this.is_disabled.peek(),
-    })
-    host.append(input_el)
-    this._picker = flatpickr(input_el, this.flatpickr_options)
-  }
-
-  protected _update_disabled(disabled: boolean): void {
-    const picker = this._picker
-    if (picker != null) {
-      picker.input.disabled = disabled
-      if (picker.altInput != null) {
-        picker.altInput.disabled = disabled
+  @bind
+  protected _key_down(event: TargetedKeyboardEvent<HTMLInputElement>): void {
+    switch (event.key) {
+      case "ArrowDown": {
+        event.preventDefault()
+        this.focus_controls()
+        break
+      }
+      case "Enter": {
+        this._commit_text(event.currentTarget)
+        break
+      }
+      case "Tab": {
+        this.close()
+        break
       }
     }
   }
 
-  // https://github.com/flatpickr/flatpickr/pull/2362
-  protected _position(self: FlatpickrInstance, custom_el: HTMLElement | undefined): void {
-    const positionElement = custom_el ?? self._positionElement
+  @bind
+  protected _change(event: TargetedEvent<HTMLInputElement>): void {
+    this._commit_text(event.currentTarget)
+  }
 
-    const calendarHeight = [...self.calendarContainer.children].reduce((acc, child) => acc + bounding_box(child).height, 0)
-    const calendarWidth = self.calendarContainer.offsetWidth
-    const configPos = this.model.position.split(" ")
-    const configPosVertical = configPos[0]
-    const configPosHorizontal = configPos.length > 1 ? configPos[1] : null
-    // const inputBounds = positionElement.getBoundingClientRect()
-    const inputBounds = {
-      top: positionElement.offsetTop,
-      bottom: positionElement.offsetTop + positionElement.offsetHeight,
-      left: positionElement.offsetLeft,
-      right: positionElement.offsetLeft + positionElement.offsetWidth,
-      width: positionElement.offsetWidth,
-    }
-    const distanceFromBottom = window.innerHeight - inputBounds.bottom
-    const showOnTop =
-      configPosVertical === "above" ||
-      (configPosVertical !== "below" &&
-        distanceFromBottom < calendarHeight &&
-        inputBounds.top > calendarHeight)
-
-    // const top =
-    //   window.scrollY +
-    //   inputBounds.top +
-    //   (!showOnTop ? positionElement.offsetHeight + 2 : -calendarHeight - 2)
-    const top = self.config.appendTo != null
-      ? inputBounds.top +
-        (!showOnTop ? positionElement.offsetHeight + 2 : -calendarHeight - 2)
-      : window.scrollY +
-        inputBounds.top +
-        (!showOnTop ? positionElement.offsetHeight + 2 : -calendarHeight - 2)
-
-    self.calendarContainer.classList.toggle("arrowTop", !showOnTop)
-    self.calendarContainer.classList.toggle("arrowBottom", showOnTop)
-
-    if (self.config.inline) {
-      return
-    }
-
-    let left = window.scrollX + inputBounds.left
-    let isCenter = false
-    let isRight = false
-
-    if (configPosHorizontal === "center") {
-      left -= (calendarWidth - inputBounds.width) / 2
-      isCenter = true
-    } else if (configPosHorizontal === "right") {
-      left -= calendarWidth - inputBounds.width
-      isRight = true
-    }
-
-    self.calendarContainer.classList.toggle("arrowLeft", !isCenter && !isRight)
-    self.calendarContainer.classList.toggle("arrowCenter", isCenter)
-    self.calendarContainer.classList.toggle("arrowRight", isRight)
-
-    const right =
-      window.document.body.offsetWidth -
-      (window.scrollX + inputBounds.right)
-    const rightMost = left + calendarWidth > window.document.body.offsetWidth
-    const centerMost = right + calendarWidth > window.document.body.offsetWidth
-
-    self.calendarContainer.classList.toggle("rightMost", rightMost)
-
-    if (self.config.static) {
-      return
-    }
-
-    self.calendarContainer.style.top = `${top}px`
-
-    if (!rightMost) {
-      self.calendarContainer.style.left = `${left}px`
-      self.calendarContainer.style.right = "auto"
-    } else if (!centerMost) {
-      self.calendarContainer.style.left = "auto"
-      self.calendarContainer.style.right = `${right}px`
-    } else {
-      const css = this.shadow_el.styleSheets[0]
-      const bodyWidth = window.document.body.offsetWidth
-      const centerLeft = max(0, bodyWidth / 2 - calendarWidth / 2)
-      const centerBefore = ".flatpickr-calendar.centerMost:before"
-      const centerAfter = ".flatpickr-calendar.centerMost:after"
-      const centerIndex = css.cssRules.length
-      const centerStyle = `{left:${inputBounds.left}px;right:auto;}`
-      self.calendarContainer.classList.toggle("rightMost", false)
-      self.calendarContainer.classList.toggle("centerMost", true)
-      css.insertRule(`${centerBefore},${centerAfter}${centerStyle}`, centerIndex)
-      self.calendarContainer.style.left = `${centerLeft}px`
-      self.calendarContainer.style.right = "auto"
+  /**
+   * Applies typed text, or reverts it if it isn't valid.
+   */
+  protected _commit_text(input_el: HTMLInputElement): void {
+    const text = input_el.value.trim()
+    if (!this._parse_value(text)) {
+      input_el.value = this._format_value()
     }
   }
 }

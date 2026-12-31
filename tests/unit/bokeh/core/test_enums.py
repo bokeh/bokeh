@@ -45,6 +45,7 @@ ALL = (
     'DashPattern',
     'DateFormat',
     'DatetimeUnits',
+    'DayOfWeek',
     'Dimension',
     'Dimensions',
     'Direction',
@@ -72,6 +73,7 @@ ALL = (
     'Location',
     'MapType',
     'MarkerType',
+    'Month',
     'Movable',
     'NamedColor',
     'NumeralLanguage',
@@ -209,6 +211,9 @@ class Test_bce:
         assert tuple(bce.DatetimeUnits) == ("microseconds", "milliseconds", "seconds", "minsec",
                                             "minutes", "hourmin", "hours", "days", "months", "years")
 
+    def test_DayOfWeek(self) -> None:
+        assert tuple(bce.DayOfWeek) == ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+
     def test_Dimension(self) -> None:
         assert tuple(bce.Dimension) == ("width", "height")
 
@@ -304,6 +309,10 @@ class Test_bce:
                                          "dash", "diamond", "diamond_cross", "diamond_dot", "dot", "hex", "hex_dot", "inverted_triangle",
                                          "plus", "square", "square_cross", "square_dot", "square_pin", "square_x", "star", "star_dot",
                                          "triangle", "triangle_dot", "triangle_pin", "x", "y")
+
+    def test_Month(self) -> None:
+        assert tuple(bce.Month) == ("january", "february", "march", "april", "may", "june", "july", "august",
+                                    "september", "october", "november", "december")
 
     def test_Movable(self) -> None:
         assert tuple(bce.Movable) == ("none", "x", "y", "both")
