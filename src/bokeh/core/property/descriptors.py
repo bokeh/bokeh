@@ -553,6 +553,16 @@ class PropertyDescriptor[GetType, SetType = GetType]:
         new_value = self._get(obj)
         if not self.property.matches(old, new_value):
             self._trigger(obj, old, new_value)
+        else:
+            self._note_equal_value(obj, new_value)
+
+    def _note_equal_value(self, obj: HasProps, value: Any) -> None:
+        """ There is no event for equal values, but they can contain another
+        list or dict than before, which may get different models later on.
+
+        """
+        if isinstance(value, (list, tuple, dict)) and self.has_ref:
+            obj._mark_references_changed({self.name: Undefined})
 
     @property
     def has_ref(self) -> bool:
@@ -788,9 +798,7 @@ class PropertyDescriptor[GetType, SetType = GetType]:
         value = self.property.prepare_value(obj, self.name, value, hint=hint)
 
         if self.has_ref and hint is None and self.property.matches(value, old):
-            # There is no event for equal values, but they can contain another list
-            # or dict than before, which may get different models later on.
-            obj._mark_references_changed({self.name: Undefined})
+            self._note_equal_value(obj, value)
 
         self._set(obj, old, value, hint=hint)
 

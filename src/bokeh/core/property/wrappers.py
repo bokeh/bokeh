@@ -166,6 +166,10 @@ class PropertyValueContainer:
         self._owners = set()
         super().__init__(*args, **kwargs)
 
+    def __getstate__(self) -> dict[str, Any]:
+        # A copy is not used by the same models
+        return {name: value for name, value in self.__dict__.items() if name != "_holders"}
+
     def _register_owner(self, owner: HasProps, descriptor: PropertyDescriptor[Any]) -> None:
         self._owners.add((owner, descriptor))
 

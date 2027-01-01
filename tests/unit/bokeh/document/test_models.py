@@ -13,6 +13,7 @@ from __future__ import annotations
 #-----------------------------------------------------------------------------
 # Imports
 #-----------------------------------------------------------------------------
+import copy
 import gc
 import random
 import weakref
@@ -52,6 +53,7 @@ from bokeh.models import (
     InlineStyleSheet,
     Menu,
     Row,
+    Select,
     TabPanel,
     Tabs,
     XYPlot,
@@ -1472,6 +1474,26 @@ class TestIncrementalUpdates:
         row.children = []
         assert x.document is d
         assert not d.models.seen(x.id)
+
+    def test_theme_replaces_an_equal_list_by_that_of_another_model(self) -> None:
+        d, row, x, callback = Document(), Row(), Div(), CustomJS(code="")
+        d.add_root(row)
+        d.add_root(callback)
+        d.theme = Theme(json={"attrs": {"CustomJS": {"args": {"items": []}}}})
+        d.theme = Theme(json={"attrs": {"CustomJS": {"args": {"items": row.children}}}})
+        row.children.append(x)
+        assert d.models._refcounts == _counted_references(d)
+        row.children = []
+        assert x.document is d
+
+    def test_copying_data_with_a_list_used_by_another_model(self) -> None:
+        choices = Select(options=["red", "blue"]).options
+        source = ColumnDataSource(data={"color": choices})
+        source.js_on_change("data", CustomJS(args={"colors": choices}, code=""))
+        Document().add_root(source)
+        clone = ColumnDataSource(copy.deepcopy(source.data))
+        clone.data["color"][0] = "orange"
+        assert choices == ["red", "blue"]
 
     def test_lists_do_not_keep_the_models_that_use_them_alive(self) -> None:
         d, row = Document(), Row()
