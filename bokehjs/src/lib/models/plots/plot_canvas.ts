@@ -96,10 +96,11 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
 
   abstract get source_scales(): Scale[]
 
-  update_range(range_info: RangeInfo, options?: Partial<RangeOptions>): void {
+  update_range(range_info: RangeInfo, options?: Partial<RangeOptions>): boolean {
     this.pause()
-    RangeManager.update(range_info, this.source_scales, options)
+    const updated = RangeManager.update(range_info, this.source_scales, options)
     this.unpause()
+    return updated
   }
 
   abstract reset_range(): void
