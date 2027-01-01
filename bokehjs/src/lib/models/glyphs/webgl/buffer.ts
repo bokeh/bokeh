@@ -8,6 +8,8 @@ import {assert} from "core/util/assert"
 import {color2rgba, byte} from "core/util/color"
 import type {AttributeConfig, Buffer} from "regl"
 
+const {ceil, max} = Math
+
 type WrappedArrayType = Float32Array | Uint8Array
 
 // Arrays are sent to GPU using ReGL Buffer objects.  CPU-side arrays used to
@@ -48,11 +50,12 @@ abstract class WrappedBuffer<ArrayType extends WrappedArrayType> {
   }
 
   // Return a grow-only array of at least `length` elements, reusing the
-  // existing backing store when large enough. Must call update_subdata(length)
-  // when finished setting the array values.
+  // existing backing store when large enough and growing geometrically when
+  // exceeded. Must call update_subdata(length) when finished setting values.
   get_capacity_array(length: number): ArrayType {
     if (this.array == null || this.array.length < length) {
-      this.array = this.new_array(length)
+      const capacity = this.array == null ? length : max(length, ceil(this.array.length * 1.125))
+      this.array = this.new_array(capacity)
     }
 
     return this.array

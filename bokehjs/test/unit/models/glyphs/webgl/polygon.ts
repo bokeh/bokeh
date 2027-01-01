@@ -436,4 +436,62 @@ describe("PolygonTopology", () => {
     expect(combined).to.be.below(2*n)
     expect(geometry.nvertices).to.be.below(5*n)
   })
+
+  it("should write identical geometry via write_geometries and geometries with offsets and null elements", () => {
+    const cases: number[][][] = [
+      [square(0, 0, 20)],
+      [square(0, 0, 40), square(10, 10, 10)],
+      [[0, 0, 20, 20, 20, 0, 0, 20]],
+    ]
+
+    for (const rings of cases) {
+      const topology = new PolygonTopology(rings)
+      const expected_groups = topology.geometries(rings)
+
+      let expected_verts = 0
+      let expected_elems = 0
+      for (const geom of expected_groups) {
+        expected_verts += geom.nvertices
+        expected_elems += geom.indices.length
+      }
+      expect(topology.nvertices).to.be.equal(expected_verts)
+      expect(topology.nelements).to.be.equal(expected_elems)
+
+      const pos_offset = 6
+      const ed_offset = 3
+      const elem_offset = 4
+      const vertex_offset = 7
+      const pos = new Float32Array(pos_offset + expected_verts * 2).fill(-1)
+      const ed = new Float32Array(ed_offset + expected_verts).fill(-1)
+      const elem = new Uint32Array(elem_offset + expected_elems).fill(999)
+
+      topology.write_geometries(rings, pos, pos_offset, ed, ed_offset, elem, elem_offset, vertex_offset)
+
+      let p_off = pos_offset
+      let e_off = ed_offset
+      let i_off = elem_offset
+      let v_off = vertex_offset
+      for (const geom of expected_groups) {
+        expect([...pos.subarray(p_off, p_off + geom.positions.length)]).to.be.equal([...geom.positions])
+        expect([...ed.subarray(e_off, e_off + geom.edge_distance.length)]).to.be.equal([...geom.edge_distance])
+        const n = geom.indices.length
+        const shifted = new Uint32Array(n)
+        for (let k = 0; k < n; k++) {
+          shifted[k] = geom.indices[k] + v_off
+        }
+        expect([...elem.subarray(i_off, i_off + n)]).to.be.equal([...shifted])
+        p_off += geom.positions.length
+        e_off += geom.edge_distance.length
+        i_off += n
+        v_off += geom.nvertices
+      }
+
+      // Calling with elem_out = null writes positions and edge_distance without touching indices.
+      const pos2 = new Float32Array(pos_offset + expected_verts * 2).fill(-1)
+      const ed2 = new Float32Array(ed_offset + expected_verts).fill(-1)
+      topology.write_geometries(rings, pos2, pos_offset, ed2, ed_offset, null, elem_offset, vertex_offset)
+      expect(pos2).to.be.equal(pos)
+      expect(ed2).to.be.equal(ed)
+    }
+  })
 })

@@ -859,15 +859,17 @@ export class PatchesGL extends BaseGLGlyph {
       if (view == null) {
         continue
       }
-      const patches_view = view as PatchesView
-      const gl = patches_view.glglyph
-      if (gl != null && gl._has_visuals && !gl.visuals_changed) {
+      const gl = view.glglyph
+      if (!(gl instanceof PatchesGL)) {
+        continue
+      }
+      if (gl._has_visuals && !gl.visuals_changed) {
         if (gl._is_dashed) {
           return true
         }
         continue
       }
-      const line_visuals = patches_view.visuals.line
+      const line_visuals = gl.glyph.visuals.line
       if (line_visuals.doit) {
         const {line_dash} = line_visuals
         const n = line_dash.is_Scalar() ? 1 : line_dash.length

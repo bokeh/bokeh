@@ -175,26 +175,33 @@ describe("WrappedBuffer.update_subdata", () => {
     return {wrapper, alloc_lengths, subdata_lengths}
   }
 
-  it("should reuse CPU and GPU capacity when length fluctuates and grow when exceeded", () => {
+  it("should reuse CPU and GPU capacity when length fluctuates and grow geometrically when exceeded", () => {
     const {wrapper, alloc_lengths, subdata_lengths} = mock_regl_wrapper()
     const buf = new Float32Buffer(wrapper)
 
-    const a1 = buf.get_capacity_array(10)
-    buf.update_subdata(10)
-    expect(alloc_lengths).to.be.equal([10])
+    const a1 = buf.get_capacity_array(100)
+    buf.update_subdata(100)
+    expect(alloc_lengths).to.be.equal([100])
     expect(subdata_lengths).to.be.equal([])
 
-    const a2 = buf.get_capacity_array(6)
+    const a2 = buf.get_capacity_array(60)
     expect(a2).to.be.identical(a1)
-    buf.update_subdata(6)
-    expect(alloc_lengths).to.be.equal([10])
-    expect(subdata_lengths).to.be.equal([6])
+    buf.update_subdata(60)
+    expect(alloc_lengths).to.be.equal([100])
+    expect(subdata_lengths).to.be.equal([60])
 
-    const a3 = buf.get_capacity_array(16)
+    const a3 = buf.get_capacity_array(105)
     expect(a3).to.not.be.identical(a1)
-    buf.update_subdata(16)
-    expect(alloc_lengths).to.be.equal([10, 16])
-    expect(subdata_lengths).to.be.equal([6])
+    expect(a3.length).to.be.equal(113)
+    buf.update_subdata(105)
+    expect(alloc_lengths).to.be.equal([100, 113])
+    expect(subdata_lengths).to.be.equal([60])
+
+    const a4 = buf.get_capacity_array(112)
+    expect(a4).to.be.identical(a3)
+    buf.update_subdata(112)
+    expect(alloc_lengths).to.be.equal([100, 113])
+    expect(subdata_lengths).to.be.equal([60, 112])
   })
 
   it("should reject out-of-bounds subdata lengths", () => {
