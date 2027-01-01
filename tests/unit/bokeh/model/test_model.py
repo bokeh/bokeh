@@ -420,6 +420,12 @@ class Test_callback_policies:
             "entries": [("a", [["immediate", None], ["throttle", 100], ["debounce", 250]])],
         }
 
+    def test_removing_last_policy_sends_empty_subscriptions__issue_15951(self) -> None:
+        slider = Slider(start=0, end=10, value=1)
+        slider.on_change("value", self.callback, policy=Committed())
+        slider.remove_on_change("value", self.callback)
+        assert slider.properties_with_values(include_defaults=False)["_subscribed_changes"] == {}
+
     def test_remove_on_change_updates_subscriptions(self) -> None:
         def throttled(attr: str, old: object, new: object) -> None:
             pass

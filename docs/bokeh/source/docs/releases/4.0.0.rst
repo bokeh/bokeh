@@ -208,6 +208,11 @@ New features
 Removals
 --------
 
+* Deleting a Bokeh property with ``del model.property`` or ``delattr()``
+  now raises ``AttributeError``. Omit the property when constructing the
+  model to inherit its default. You can still delete items from lists
+  and dictionaries stored in properties.
+
 * ``Plot`` is now an abstract shared base. Replace direct ``Plot(...)``
   construction with :class:`~bokeh.models.XYPlot`. Custom Cartesian
   plot subclasses should inherit from ``XYPlot`` in Python and

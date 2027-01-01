@@ -850,10 +850,8 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
             changes.pop(attr, None)
         for key in [key for key in self._callback_policy_values if key[0] == attr and key[1] not in policies]:
             del self._callback_policy_values[key]
-        if changes:
+        if changes != self._subscribed_changes:
             self._subscribed_changes = changes
-        else:
-            del self._subscribed_changes
 
     def _callbacks_for_change(self, attr: str, old: Any) -> tuple[list[PropertyCallback], Any] | None:
         incoming = self._incoming_callback_policy

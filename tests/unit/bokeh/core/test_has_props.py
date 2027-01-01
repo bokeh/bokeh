@@ -50,6 +50,7 @@ from bokeh.core.property.singletons import Undefined
 from bokeh.core.property.vectorization import field, value
 from bokeh.core.serialization import Serializer
 from bokeh.model import Model
+from bokeh.models import ColumnDataSource, Div, Slider
 from bokeh.settings import settings
 
 # Module under test
@@ -420,17 +421,19 @@ def test_HasProps_property_metadata_does_not_retain_class() -> None:
 
     assert dynamic_ref() is None
 
-def test_HasProps_property_reset() -> None:
-    obj = Parent(int1=30, ds1=field("y"), lst1=["x", "y", "z"])
-
-    del obj.int1
-    del obj.ds1
-    del obj.lst1
-
-    assert obj.int1 == 10
-    assert obj.ds1 == field("x")
-    assert obj.lst1 == []
-    assert obj._property_values == {}
+@pytest.mark.parametrize(("obj", "name"), [
+    (Div(width=120), "width"),
+    (Div(), "tags"),
+    (Slider(value=1), "value"),
+    (ColumnDataSource(), "selected"),
+    (Parent(ds1=field("y")), "ds1"),
+    (AliasedChild(int1=30), "aliased_int1"),
+])
+def test_HasProps_rejects_property_deletion(obj: hp.HasProps, name: str) -> None:
+    original = getattr(obj, name)
+    with pytest.raises(AttributeError, match=rf"cannot delete property .*\.{name}"):
+        delattr(obj, name)
+    assert getattr(obj, name) is original
 
 def test_HasProps_rejects_Undefined_values() -> None:
     with pytest.raises(ValueError, match=r"can't set Parent.*\.int1 to Undefined"):
@@ -465,12 +468,6 @@ def test_HasProps_alias() -> None:
     assert obj0.int2 == 2
     assert obj0.aliased_int1 == 30
     assert obj0.aliased_int2 == 2
-    del obj0.aliased_int1
-    del obj0.aliased_int2
-    assert obj0.int1 == 10
-    assert obj0.int2 is None
-    assert obj0.aliased_int1 == 10
-    assert obj0.aliased_int2 is None
 
     obj1 = AliasedChild(int1=20)
     assert obj1.int1 == 20

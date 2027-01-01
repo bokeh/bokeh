@@ -232,9 +232,6 @@ class AliasPropertyDescriptor[GetType, SetType = GetType]:
     def __set__(self, obj: HasProps | None, value: SetType) -> None:
         setattr(obj, self.aliased_name, value)
 
-    def __delete__(self, obj: HasProps) -> None:
-        delattr(obj, self.aliased_name)
-
     def set_from_json(self, obj: HasProps, value: Any, *, setter: Setter | None = None) -> None:
         obj.lookup(self.aliased_name).set_from_json(obj, value, setter=setter)
 
@@ -302,10 +299,6 @@ This is a backwards compatibility alias for the {self.aliased_name!r} property.
     def __set__(self, obj: HasProps | None, value: SetType) -> None:
         self._warn()
         super().__set__(obj, value)
-
-    def __delete__(self, obj: HasProps) -> None:
-        self._warn()
-        super().__delete__(obj)
 
 class PropertyDescriptor[GetType, SetType = GetType]:
     """ A base class for Bokeh properties with simple get/set and serialization
@@ -426,40 +419,6 @@ class PropertyDescriptor[GetType, SetType = GetType]:
         prepared = self.property.prepare_value(obj, self.name, value)
         old = self._get(obj)
         self._set(obj, old, prepared, setter=setter)
-
-    def __delete__(self, obj: HasProps) -> None:
-        """ Implement the deleter for the Python `descriptor protocol`_.
-
-        Args:
-            obj (HasProps) : An instance to delete this property from
-
-        """
-
-        if self.property.readonly and obj._initialized:
-            class_name = obj.__class__.__name__
-            raise RuntimeError(f"{class_name}.{self.name} is a readonly property")
-
-        if self.name not in obj._property_values:
-            self._clear_materialized_defaults(obj)
-            return
-
-        if self.default_is_unset(obj):
-            raise UnsetValueError(f"can't reset {obj}.{self.name} because it doesn't have a default")
-
-        old_value = obj._property_values.pop(self.name, Undefined)
-        if isinstance(old_value, PropertyValueContainer):
-            old_value._unregister_owner(obj, self)
-
-        self._clear_materialized_defaults(obj)
-
-        if old_value is not Undefined:
-            self.trigger_if_changed(obj, old_value)
-
-    def _clear_materialized_defaults(self, obj: HasProps) -> None:
-        for materialized_defaults in (obj._materialized_defaults, obj._materialized_themed_defaults):
-            value = materialized_defaults.pop(self.name, Undefined)
-            if isinstance(value, PropertyValueContainer):
-                value._unregister_owner(obj, self)
 
     def class_default(self, cls: type[HasProps], *, no_eval: bool = False) -> Any:
         """ Get the default value for a specific subtype of ``HasProps``,
