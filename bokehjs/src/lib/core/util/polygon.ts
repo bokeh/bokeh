@@ -126,7 +126,7 @@ export function write_skirt_geometry(
   vertex_offset: number,
   preserve_vertices: boolean = false,
   canonical_orientation: boolean = false,
-): {nvertices: number, nelements: number} {
+): void {
   const n_fill_elems = tri_indices.length
   const n_fill_tris = n_fill_elems / 3
 
@@ -138,16 +138,8 @@ export function write_skirt_geometry(
         indices[elem_offset + i] = tri_indices[i] + vertex_offset
       }
     }
-    return {nvertices: n_original, nelements: n_fill_elems}
+    return
   }
-
-  let n_boundary = 0
-  for (let r = 0, nr = ring_lengths.length; r < nr; r++) {
-    n_boundary += ring_lengths[r] / 2
-  }
-
-  const n_total_verts = n_original + n_boundary
-  const n_total_elems = n_fill_elems + 6 * n_boundary
 
   // 1. Copy original vertices, set edge_distance = antialias_width
   for (let i = 0, n = n_original * 2; i < n; i++) {
@@ -319,8 +311,6 @@ export function write_skirt_geometry(
 
     ring_offset += npts
   }
-
-  return {nvertices: n_total_verts, nelements: n_total_elems}
 }
 
 /** Generate expanded geometry with an anti-aliasing skirt around polygon boundaries.

@@ -377,4 +377,34 @@ describe("PatchesGL", () => {
       clear_spy.restore()
     }
   })
+
+  it("should rebase when line_dash is enabled while a non-uniform affine scale is active", async () => {
+    const x_range = Range1d.create({start: 0, end: 10})
+    const y_range = Range1d.create({start: 0, end: 10})
+    const p = fig([300, 300], {
+      output_backend: "webgl", x_range, y_range,
+      x_axis_type: null, y_axis_type: null,
+      background_fill_color: "white", outline_line_color: null,
+    })
+    const renderer = p.patches({
+      xs: [[2, 8, 8, 2]],
+      ys: [[2, 2, 8, 8]],
+      fill_color: null,
+      line_color: "blue",
+      line_width: 4,
+    })
+    const {view} = await display(p)
+    const gl = require_glglyph(view.owner.get_one(renderer).glyph) as unknown as PatchesGLInternal
+
+    // Non-uniform zoom while solid uses the affine fast path.
+    x_range.setv({start: 1, end: 8})
+    await view.ready
+    expect(gl._pan_scale[0]).to.not.be.equal(gl._pan_scale[1])
+
+    // Enabling dashes while non-uniform scale is active must rebase to unity scale.
+    renderer.glyph.line_dash = [8, 8]
+    await view.ready
+    expect(gl._pan_scale).to.be.equal([1, 1])
+    expect(gl._pan_offset).to.be.equal([0, 0])
+  })
 })

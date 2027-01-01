@@ -167,6 +167,7 @@ export class PatchesGL extends BaseGLGlyph {
 
   _poly_data?: PolygonData
 
+  private _has_visuals = false
   private _pv_dirty = true
   private _pv_elements: Elements | null = null
   private _topology?: (PolygonTopology | null)[]
@@ -193,6 +194,10 @@ export class PatchesGL extends BaseGLGlyph {
       this._set_visuals()
       this.visuals_changed = false
       this._pv_dirty = true
+      const [sx, sy] = main_gl._pan_scale
+      if (this._is_dashed && abs(sx - sy) > 1e-4 * max(sx, sy)) {
+        main_gl.data_mapped = true
+      }
     }
 
     const data_changed = main_gl.data_changed
@@ -849,17 +854,14 @@ export class PatchesGL extends BaseGLGlyph {
   }
 
   private _has_any_dashed_stroke(): boolean {
-    if (this._is_dashed) {
-      return true
-    }
     const {selection_glyph, nonselection_glyph, hover_glyph, muted_glyph, decimated_glyph} = this.glyph.renderer
-    for (const view of [selection_glyph, nonselection_glyph, hover_glyph, muted_glyph, decimated_glyph]) {
+    for (const view of [this.glyph, selection_glyph, nonselection_glyph, hover_glyph, muted_glyph, decimated_glyph]) {
       if (view == null) {
         continue
       }
       const patches_view = view as PatchesView
       const gl = patches_view.glglyph
-      if (gl != null && !gl.visuals_changed) {
+      if (gl != null && gl._has_visuals && !gl.visuals_changed) {
         if (gl._is_dashed) {
           return true
         }
@@ -1191,6 +1193,7 @@ export class PatchesGL extends BaseGLGlyph {
       this._hatch_weights.set_from_prop(hatch_visuals.hatch_weight)
       this._hatch_rgba.set_from_color(hatch_visuals.hatch_color, hatch_visuals.hatch_alpha)
     }
+    this._has_visuals = true
   }
 
 }

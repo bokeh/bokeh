@@ -471,11 +471,15 @@ export class PolygonTopology {
       }
       preserve_vertices ||= vertices.length > boundary_vertices
 
-      const {nvertices, nelements} = write_skirt_geometry(
+      write_skirt_geometry(
         flat_coords, vertices.length, scratch_ring_bufs, scratch_ring_lens, tri_indices,
         antialias_width, pos_out, pos_offset, ed_out, ed_offset,
         elem_out, elem_offset, vertex_offset, preserve_vertices, canonical_orientation,
       )
+      const n_orig = vertices.length
+      const n_fill_elems = tri_indices.length
+      const nvertices = n_orig < 3 || n_fill_elems == 0 ? n_orig : n_orig + boundary_vertices
+      const nelements = n_orig < 3 || n_fill_elems == 0 ? n_fill_elems : n_fill_elems + 6 * boundary_vertices
       pos_offset += nvertices * 2
       ed_offset += nvertices
       elem_offset += nelements
