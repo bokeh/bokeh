@@ -1047,18 +1047,18 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
         self.document = doc
         self._update_event_callbacks()
 
-    def _mark_references_changed(self, old_values: dict[str, Any]) -> bool:
+    def _mark_references_changed(self, old_values: dict[str, Any]) -> set[str]:
         document = self.document
         # A temporary document only borrows models, it must not update them early
         if document is None or self._temp_document is not None:
-            return False
+            return set()
         if "name" in old_values:
             document.models.update_name(self, old_values["name"], self.name)
-        refs = self.properties_with_refs()
-        changed = any(
-            has_immediate_references(old) or has_immediate_references(getattr(self, name))
-            for name, old in old_values.items() if name in refs
-        )
+        changed: set[str] = set()
+        for name in old_values.keys() & self.properties_with_refs():
+            old, new = old_values[name], getattr(self, name)
+            if (has_immediate_references(old) or has_immediate_references(new)) and not self.lookup(name).property.matches(old, new):
+                changed.add(name)
         if changed:
             document.models.mark_changed(self)
         return changed

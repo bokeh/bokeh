@@ -1386,7 +1386,7 @@ class TestIncrementalUpdates:
             assert x.document is d
             assert x in d.models.synced_references
 
-    @pytest.mark.parametrize("attr", ["visible", "height", "name"])
+    @pytest.mark.parametrize("attr", ["visible", "height", "name", "styles", "tags"])
     def test_theme_callback_changes_a_new_model(self, attr: str) -> None:
         d, plot = Document(), XYPlot()
         d.add_root(plot)
@@ -1394,9 +1394,23 @@ class TestIncrementalUpdates:
         events: list[Any] = []
         d.on_change(events.append)
         plot.on_change(attr, lambda attr, old, new: setattr(plot.title, "text", "revised"))
-        d.theme = Theme(json={"attrs": {"Plot": {"visible": False, "height": 300, "name": "new", "title": "themed"}}})
+        d.theme = Theme(json={"attrs": {"Plot": {"visible": False, "height": 300, "name": "new", "title": "themed", "styles": {"color": "red"}, "tags": ["a"]}}})
         client.apply_json_patch(patch_doc(events).content)
         assert client.roots[0].title.text == "revised"
+
+    def test_ignored_theme_value_after_deleting_a_default(self) -> None:
+        d, plot = Document(), XYPlot(title="Sales")
+        d.add_root(plot)
+        client = Document.from_json(d.to_json())
+        events: list[Any] = []
+        client.on_change(events.append)
+        del plot.toolbar
+        d.theme = Theme(json={"attrs": {"Plot": {"height": 476, "title": "Revenue"}}})
+        client.roots[0].toolbar.logo = None
+        client.roots[0].width = 842
+        d.apply_json_patch(patch_doc(events).content)
+        assert plot.title.text == "Sales"
+        assert plot.width == 842
 
     def test_theme_after_deleting_a_default(self) -> None:
         d, plot = Document(), XYPlot()
