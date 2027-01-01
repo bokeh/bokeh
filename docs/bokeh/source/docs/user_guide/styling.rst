@@ -14,6 +14,8 @@ in a visualization.
 
 :ref:`ug_styling_themes`
 
+:ref:`ug_styling_accessibility`
+
 .. toctree::
     :hidden:
 
@@ -22,3 +24,4 @@ in a visualization.
     styling/mathtext
     styling/themes
     styling/dom
+    styling/accessibility
