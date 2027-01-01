@@ -305,6 +305,28 @@ def test_array_encoding_disabled_by_dtype() -> None:
         a = np.empty(shape=10, dtype=dt)
         assert bus.array_encoding_disabled(a)
 
+def test_transform_array_empty_int64() -> None:
+    arr = np.array([], dtype=np.int64)
+    out = bus.transform_array(arr)
+    assert out.dtype == np.dtype(np.int32)
+    assert out.size == 0
+
+def test_transform_array_uint64_bounds() -> None:
+    u32 = np.iinfo(np.uint32)
+    fits = np.array([0, u32.max], dtype=np.uint64)
+    assert bus.transform_array(fits).dtype == np.dtype(np.uint32)
+
+    overflow = np.array([0, u32.max + 1], dtype=np.uint64)
+    assert bus.transform_array(overflow).dtype == np.dtype(np.uint64)
+
+def test_transform_array_int64_bounds() -> None:
+    i32 = np.iinfo(np.int32)
+    fits = np.array([i32.min, 0, i32.max], dtype=np.int64)
+    assert bus.transform_array(fits).dtype == np.dtype(np.int32)
+
+    overflow = np.array([i32.min, i32.max + 1], dtype=np.int64)
+    assert bus.transform_array(overflow).dtype == np.dtype(np.int64)
+
 #-----------------------------------------------------------------------------
 # Dev API
 #-----------------------------------------------------------------------------

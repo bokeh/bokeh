@@ -25,7 +25,7 @@ import sys
 from array import array as TypedArray
 from dataclasses import dataclass, field
 from io import BytesIO
-from math import isinf, isnan
+from math import isfinite, isinf, isnan
 from types import SimpleNamespace
 from typing import (
     TYPE_CHECKING,
@@ -386,6 +386,18 @@ class Serializer:
         return self._encode_list(list(obj))
 
     def _encode_list(self, obj: list[Any]) -> ArrayRepLike:
+        if not obj:
+            return []
+        first_type = type(obj[0])
+        if first_type not in self._encoders:
+            if first_type is str and all(type(item) is str for item in obj):
+                return list(obj)
+            if first_type is float and all(type(item) is float and isfinite(item) for item in obj):
+                return list(obj)
+            if first_type is int and all(type(item) is int and -MAX_SAFE_INT <= item <= MAX_SAFE_INT for item in obj):
+                return list(obj)
+            if first_type is bool and all(type(item) is bool for item in obj):
+                return list(obj)
         return [self.encode(item) for item in obj]
 
     def _encode_set(self, obj: set[Any]) -> SetRep:
