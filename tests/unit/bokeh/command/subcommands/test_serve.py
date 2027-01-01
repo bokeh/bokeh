@@ -146,6 +146,7 @@ def test_args() -> None:
         )),
 
         ('--unix-socket', Argument(
+            complete = "files",
             metavar = 'UNIX-SOCKET',
             type    = str,
             help    = "Unix socket to bind. Network options such as port, address, ssl options are incompatible with unix socket",
@@ -168,6 +169,7 @@ def test_args() -> None:
         )),
 
         ('--log-file', Argument(
+            complete = "files",
             metavar ='LOG-FILE',
             action  = 'store',
             default = None,
@@ -175,6 +177,7 @@ def test_args() -> None:
         )),
 
         ('--use-config', Argument(
+            complete = "files",
             metavar = 'CONFIG',
             type    = str,
             help    = "Use a YAML config file for settings",
@@ -197,6 +200,7 @@ def test_args() -> None:
         )),
 
         ('--dev', Argument(
+            complete = "files",
             metavar ='FILES-TO-WATCH',
             action  ='store',
             default = None,
@@ -236,6 +240,7 @@ def test_args() -> None:
         )),
 
         ('--ico-path', Argument(
+            complete = "files",
             metavar = "ICO_PATH",
             type    = str,
             help    = "Path to a .ico file to use as the favicon.ico, or 'none' to "
@@ -285,6 +290,7 @@ def test_args() -> None:
         )),
 
         ('--ssl-certfile', Argument(
+            complete = "files",
             metavar = 'CERTFILE',
             action  = 'store',
             default = None,
@@ -292,6 +298,7 @@ def test_args() -> None:
         )),
 
         ('--ssl-keyfile', Argument(
+            complete = "files",
             metavar = 'KEYFILE',
             action  = 'store',
             default = None,
@@ -307,6 +314,7 @@ def test_args() -> None:
         )),
 
         ('--auth-module', Argument(
+            complete = "files",
             metavar = 'AUTH_MODULE',
             action  = 'store',
             default = None,
@@ -361,6 +369,7 @@ def test_args() -> None:
         )),
 
         ('--index', Argument(
+            complete = "files",
             metavar = 'INDEX',
             action  = 'store',
             default = None,

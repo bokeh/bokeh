@@ -16,7 +16,7 @@ from __future__ import annotations
 from bokeh.command.bootstrap import main
 from bokeh.command.subcommand import Argument
 from bokeh.settings import settings
-from bokeh.util.settings import get_all_settings
+from bokeh.util.settings import get_all_settings, get_setting_names
 from tests.support.util.types import Capture
 
 # Module under test
@@ -59,6 +59,7 @@ def test_args() -> None:
         )),
         ('setting_names', Argument(
             nargs='*',
+            complete=get_setting_names,
             help="One or more specific settings to show info for (use with -v for details)",
         )),
     )

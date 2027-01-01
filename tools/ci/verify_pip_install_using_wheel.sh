@@ -19,3 +19,5 @@ trap 'rm -rf "$SMOKE_ENV"' EXIT
 python -m venv --without-pip "$SMOKE_ENV"
 python -m pip --python "$SMOKE_ENV/bin/python" install "$WHEEL_PATH"
 "$SMOKE_ENV/bin/bokeh" info
+test -s "$SMOKE_ENV/share/bash-completion/completions/bokeh"
+test -s "$SMOKE_ENV/share/zsh/site-functions/_bokeh"

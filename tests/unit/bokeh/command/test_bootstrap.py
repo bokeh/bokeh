@@ -52,13 +52,14 @@ def test_no_subcommand(capsys: Capture) -> None:
     with pytest.raises(SystemExit):
         main(["bokeh"])
     out, err = capsys.readouterr()
-    assert err == "ERROR: Must specify subcommand, one of: build, info, init, json, secret, serve, settings or static\n"
+    assert err == "ERROR: Must specify subcommand, one of: build, completion, info, init, json, secret, serve, settings or static\n"
     assert out == ""
 
 def test_startup_does_not_import_heavy_modules() -> None:
     # Building the argument parser must stay fast, e.g. for shell completion.
     heavy = ["bokeh.application", "bokeh.document", "bokeh.models", "jinja2", "numpy", "tornado"]
-    proc = subprocess.run([sys.executable, "-c", verify_clean_imports(heavy, ["bokeh.command.bootstrap"])], capture_output=True, text=True)
+    code = verify_clean_imports(heavy, ["bokeh.command.bootstrap", "bokeh.command._complete"])
+    proc = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
     assert proc.returncode == 0, proc.stdout + proc.stderr
 
 def test_version(capsys: Capture) -> None:

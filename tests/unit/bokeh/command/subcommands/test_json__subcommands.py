@@ -73,6 +73,7 @@ def test_args() -> None:
         )),
 
         (('-o', '--output'), Argument(
+                complete='files',
                 metavar='FILENAME',
                 action='append',
                 type=str,

@@ -1,2 +1,3 @@
 docs/bokeh/source/docs/releases/*.rst merge=union
 *.svg text eol=lf
+src/bokeh/command/completions/** text eol=lf

@@ -11,6 +11,9 @@ The following subcommands are available:
 build
     Manage and build a bokeh extension
 
+completion
+    Print a shell completion script for the bokeh command
+
 info
     Print information about Bokeh and Bokeh server configuration
 

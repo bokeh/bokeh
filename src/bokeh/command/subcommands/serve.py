@@ -466,6 +466,7 @@ base_serve_args: Args = (
     )),
 
     ('--unix-socket', Argument(
+        complete = "files",
         metavar = 'UNIX-SOCKET',
         type    = str,
         help    = "Unix socket to bind. Network options such as port, address, ssl options are incompatible with unix socket",
@@ -488,6 +489,7 @@ base_serve_args: Args = (
     )),
 
     ('--log-file', Argument(
+        complete = "files",
         metavar ='LOG-FILE',
         action  = 'store',
         default = None,
@@ -495,6 +497,7 @@ base_serve_args: Args = (
     )),
 
     ('--use-config', Argument(
+        complete = "files",
         metavar = 'CONFIG',
         type    = str,
         help    = "Use a YAML config file for settings",
@@ -540,6 +543,7 @@ class Serve(Subcommand):
         )),
 
         ('--dev', Argument(
+            complete = "files",
             metavar ='FILES-TO-WATCH',
             action  ='store',
             default = None,
@@ -579,6 +583,7 @@ class Serve(Subcommand):
         )),
 
         ('--ico-path', Argument(
+            complete = "files",
             metavar = "ICO_PATH",
             type    = str,
             help    = "Path to a .ico file to use as the favicon.ico, or 'none' to "
@@ -628,6 +633,7 @@ class Serve(Subcommand):
         )),
 
         ('--ssl-certfile', Argument(
+            complete = "files",
             metavar = 'CERTFILE',
             action  = 'store',
             default = None,
@@ -635,6 +641,7 @@ class Serve(Subcommand):
         )),
 
         ('--ssl-keyfile', Argument(
+            complete = "files",
             metavar = 'KEYFILE',
             action  = 'store',
             default = None,
@@ -650,6 +657,7 @@ class Serve(Subcommand):
         )),
 
         ('--auth-module', Argument(
+            complete = "files",
             metavar = 'AUTH_MODULE',
             action  = 'store',
             default = None,
@@ -704,6 +712,7 @@ class Serve(Subcommand):
         )),
 
         ('--index', Argument(
+            complete = "files",
             metavar = 'INDEX',
             action  = 'store',
             default = None,
