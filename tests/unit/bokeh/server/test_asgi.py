@@ -56,11 +56,17 @@ from bokeh.protocol.receiver import Receiver
 from bokeh.server import _static, asgi
 from bokeh.server.asgi import BokehASGI, _ASGIWebSocketTransport
 from bokeh.server.auth import AuthPolicy
+from bokeh.server.core import SessionError
 from bokeh.server.request import ServerRequest
 from bokeh.server.views.static_handler import StaticHandler
 from bokeh.settings import settings
 from bokeh.util.compiler import JavaScript
-from bokeh.util.token import generate_jwt_token, get_token_payload
+from bokeh.util.token import (
+    generate_jwt_token,
+    generate_session_id,
+    get_session_id,
+    get_token_payload,
+)
 
 
 async def http_request(
@@ -656,6 +662,321 @@ async def test_embed_bootstrap_and_static_routes() -> None:
         assert b"mount_embed_declaration" in response_body(minified_embed_bootstrap)
         assert response_status(traversal) == 404
     finally:
+        await app.core.stop()
+
+
+async def test_embed_bootstrap_renews_expired_page_token(monkeypatch: pytest.MonkeyPatch) -> None:
+    issued_at = 1_000
+    monkeypatch.setattr("bokeh.util.token.calendar.timegm", lambda *_: issued_at)
+    expired_token = generate_jwt_token(
+        cast(ID, "session"), expiration=1,
+        extra_payload={"arguments": {"foo": [b"10"]}},
+    )
+    expiry = get_token_payload(expired_token)["session_expiry"]
+
+    app = BokehASGI(Application(), client_session_reconstruction=True, session_token_expiration=1)
+    try:
+        monkeypatch.setattr("bokeh.util.token.calendar.timegm", lambda *_: expiry)
+        response = await http_request(app, "/embed.json", headers=[
+            (b"bokeh-token", expired_token.encode()),
+        ])
+    finally:
+        await app.core.stop()
+
+    assert response_status(response) == 200
+    renewed_token = json.loads(response_body(response))["token"]
+    payload = get_token_payload(renewed_token)
+    assert get_session_id(renewed_token) == "session"
+    assert payload["session_expiry"] == expiry + 1
+    assert payload["arguments"] == {"foo": [b"10"]}
+
+
+async def test_expired_token_renewal_requires_original_authenticated_owner() -> None:
+    secret = b"shared-reconstruction-secret"
+    policy = AuthPolicy(lambda request: request.headers.get("X-User"))
+    app = BokehASGI(Application(), client_session_reconstruction=True,
+                    auth_policy=policy, sign_sessions=True, secret_key=secret)
+    try:
+        page = await http_request(app, "/", headers=[(b"x-user", b"alice")])
+        assert response_status(page) == 200
+        session = app.core.get_sessions("/")[0]
+        payload = get_token_payload(session.token)
+        assert payload["bokeh_asgi_owner"] == "alice"
+        with pytest.raises(SessionError, match="Session owner mismatch"):
+            app._bind_authenticated_token(
+                app.core.applications["/"], ServerRequest(method="GET", uri="/", path="/", user="bob"), session,
+            )
+        assert get_token_payload(session.token)["bokeh_asgi_owner"] == "alice"
+        expired = generate_jwt_token(session.id, signed=True, secret_key=secret,
+                                     expiration=-1, extra_payload=payload)
+        valid = await http_request(app, "/renew.json", method="POST", headers=[
+            (b"x-user", b"alice"), (b"bokeh-token", expired.encode()),
+        ])
+        wrong_owner = await http_request(app, "/renew.json", method="POST", headers=[
+            (b"x-user", b"bob"), (b"bokeh-token", expired.encode()),
+        ])
+        wrong_embed_owner = await http_request(app, "/embed.json", headers=[
+            (b"x-user", b"bob"), (b"bokeh-token", session.token.encode()),
+        ])
+        forged_session_id = await http_request(app, "/", headers=[
+            (b"x-user", b"bob"), (b"bokeh-session-id", session.id.encode()),
+        ])
+        forged_embed_session_id = await http_request(app, "/embed.json", headers=[
+            (b"x-user", b"bob"), (b"bokeh-session-id", session.id.encode()),
+        ])
+        missing_owner = await http_request(app, "/renew.json", method="POST", headers=[
+            (b"bokeh-token", expired.encode()),
+        ])
+        wrong_app_payload = {**payload, "bokeh_asgi_app": "/other"}
+        wrong_app_token = generate_jwt_token(session.id, signed=True, secret_key=secret,
+                                             expiration=-1, extra_payload=wrong_app_payload)
+        wrong_app = await http_request(app, "/renew.json", method="POST", headers=[
+            (b"x-user", b"alice"), (b"bokeh-token", wrong_app_token.encode()),
+        ])
+        malformed = await http_request(app, "/renew.json", method="POST", headers=[
+            (b"x-user", b"alice"), (b"bokeh-token", (expired + "é").encode()),
+        ])
+        invalid_session_id = await http_request(app, "/", headers=[
+            (b"x-user", b"alice"), (b"bokeh-session-id", (session.id + "invalid").encode()),
+        ])
+        malformed_session_id = await http_request(app, "/", headers=[
+            (b"x-user", b"alice"), (b"bokeh-session-id", (session.id + "é").encode()),
+        ])
+        malformed_page_token = await http_request(app, "/", headers=[
+            (b"x-user", b"alice"), (b"bokeh-token", b"not-a-token"),
+        ])
+        wrong_method = await http_request(app, "/renew.json", headers=[
+            (b"x-user", b"alice"), (b"bokeh-token", expired.encode()),
+        ])
+        no_token = await http_request(app, "/renew.json", method="POST", headers=[
+            (b"x-user", b"alice"),
+        ])
+        assert response_status(valid) == 200
+        assert get_session_id(json.loads(response_body(valid))["token"]) == session.id
+        assert response_status(wrong_owner) == 403
+        assert response_status(wrong_embed_owner) == 403
+        assert response_status(forged_session_id) == 403
+        assert response_status(forged_embed_session_id) == 403
+        assert response_status(missing_owner) == 403
+        assert response_status(wrong_app) == 403
+        assert response_status(malformed) == 403
+        assert response_status(invalid_session_id) == 403
+        assert response_status(malformed_session_id) == 403
+        assert response_status(malformed_page_token) == 403
+        assert response_status(wrong_method) == 405
+        assert response_status(no_token) == 403
+
+        async def websocket(user: str, token: str) -> list[dict[str, Any]]:
+            incoming = deque([{"type": "websocket.connect"}, {"type": "websocket.disconnect", "code": 1000}])
+            sent: list[dict[str, Any]] = []
+
+            async def receive() -> dict[str, Any]:
+                return incoming.popleft()
+
+            async def send(event: dict[str, Any]) -> None:
+                sent.append(event)
+
+            await app({
+                "type": "websocket", "asgi": {"version": "3.0", "spec_version": "2.3"},
+                "scheme": "ws", "path": "/ws", "root_path": "", "query_string": b"",
+                "headers": [(b"host", b"localhost"), (b"origin", b"http://localhost"),
+                            (b"x-user", user.encode())],
+                "client": ("127.0.0.1", 1234), "subprotocols": ["bokeh", token],
+            }, receive, send)
+            return sent
+
+        bob_token = generate_jwt_token(session.id, signed=True, secret_key=secret,
+                                       extra_payload={**payload, "bokeh_asgi_owner": "bob"})
+        valid_socket = await websocket("alice", session.token)
+        wrong_owner_socket = await websocket("bob", session.token)
+        forged_owner_socket = await websocket("bob", bob_token)
+        wrong_app_socket = await websocket("alice", generate_jwt_token(
+            session.id, signed=True, secret_key=secret, extra_payload=wrong_app_payload))
+        assert valid_socket[0]["type"] == "websocket.accept"
+        for rejected in (wrong_owner_socket, forged_owner_socket, wrong_app_socket):
+            assert rejected[0]["type"] == "websocket.close"
+            assert rejected[0]["code"] == 1008
+    finally:
+        await app.core.stop()
+
+
+@pytest.mark.parametrize("path", ["/", "/embed.json"])
+async def test_authenticated_http_rechecks_owner_after_session_creation(
+    path: str, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    secret = b"shared-reconstruction-secret"
+    session_id = generate_session_id(secret_key=secret, signed=True)
+    app = BokehASGI(Application(), client_session_reconstruction=True,
+                    auth_policy=AuthPolicy(lambda request: request.headers.get("X-User")),
+                    sign_sessions=True, secret_key=secret)
+    alice_token = generate_jwt_token(session_id, signed=True, secret_key=secret,
+                                     extra_payload={"bokeh_asgi_owner": "alice", "bokeh_asgi_app": "/"})
+    bob_token = generate_jwt_token(session_id, signed=True, secret_key=secret,
+                                   extra_payload={"bokeh_asgi_owner": "bob", "bokeh_asgi_app": "/"})
+    create_session = app.core.create_session
+
+    async def competing_creation(context: Any, request: Any) -> Any:
+        await context.create_session_if_needed(session_id, token=alice_token)
+        return await create_session(context, request)
+
+    monkeypatch.setattr(app.core, "create_session", competing_creation)
+    try:
+        response = await http_request(app, path, headers=[
+            (b"x-user", b"bob"), (b"bokeh-token", bob_token.encode()),
+        ])
+        assert response_status(response) == 403
+        assert get_token_payload(app.core.get_sessions("/")[0].token)["bokeh_asgi_owner"] == "alice"
+    finally:
+        await app.core.stop()
+
+
+@pytest.mark.parametrize("path", ["/", "/embed.json"])
+async def test_authenticated_http_rejects_missing_required_session_id(path: str) -> None:
+    app = BokehASGI(Application(), client_session_reconstruction=True,
+                    auth_policy=AuthPolicy(lambda request: "alice"),
+                    sign_sessions=True, secret_key=b"shared-reconstruction-secret", generate_session_ids=False)
+    try:
+        response = await http_request(app, path)
+        assert response_status(response) == 403
+    finally:
+        await app.core.stop()
+
+
+async def test_authenticated_reconstruction_accepts_new_signed_session_id_and_object_user() -> None:
+    secret = b"shared-reconstruction-secret"
+    identity = {"name": "alice"}
+    app = BokehASGI(Application(), client_session_reconstruction=True,
+                    auth_policy=AuthPolicy(lambda request: identity), sign_sessions=True,
+                    secret_key=secret, generate_session_ids=False)
+    session_id = generate_session_id(secret_key=secret, signed=True)
+    try:
+        page = await http_request(app, "/", headers=[(b"bokeh-session-id", session_id.encode())])
+        assert response_status(page) == 200
+        session = app.core.get_sessions("/")[0]
+        assert session.id == session_id
+        assert "bokeh_asgi_owner" not in get_token_payload(session.token)
+        remount = await http_request(app, "/embed.json", headers=[(b"bokeh-token", session.token.encode())])
+        assert response_status(remount) == 200
+        incoming = deque([{"type": "websocket.connect"}, {"type": "websocket.disconnect", "code": 1000}])
+        sent: list[dict[str, Any]] = []
+
+        async def receive() -> dict[str, Any]:
+            return incoming.popleft()
+
+        async def send(event: dict[str, Any]) -> None:
+            sent.append(event)
+
+        await app({
+            "type": "websocket", "asgi": {"version": "3.0", "spec_version": "2.3"},
+            "scheme": "ws", "path": "/ws", "root_path": "", "query_string": b"",
+            "headers": [(b"host", b"localhost"), (b"origin", b"http://localhost")],
+            "client": ("127.0.0.1", 1234), "subprotocols": ["bokeh", session.token],
+        }, receive, send)
+        assert sent[0]["type"] == "websocket.accept"
+    finally:
+        await app.core.stop()
+
+
+async def test_authenticated_pending_session_checks_owner_after_creation() -> None:
+    secret = b"shared-reconstruction-secret"
+    started = threading.Event()
+    release = threading.Event()
+
+    def modify(doc: Document) -> None:
+        started.set()
+        release.wait(5)
+
+    app = BokehASGI(modify, client_session_reconstruction=True,
+                    auth_policy=AuthPolicy(lambda request: request.headers.get("X-User")),
+                    sign_sessions=True, secret_key=secret)
+    session_id = generate_session_id(secret_key=secret, signed=True)
+    try:
+        alice = asyncio.create_task(http_request(app, "/", headers=[
+            (b"x-user", b"alice"), (b"bokeh-session-id", session_id.encode()),
+        ]))
+        await asyncio.wait_for(asyncio.to_thread(started.wait), 1)
+        bob = asyncio.create_task(http_request(app, "/", headers=[
+            (b"x-user", b"bob"), (b"bokeh-session-id", session_id.encode()),
+        ]))
+        await asyncio.sleep(0)
+        assert not bob.done()
+        release.set()
+        assert response_status(await alice) == 200
+        assert response_status(await bob) == 403
+    finally:
+        release.set()
+        await app.core.stop()
+
+
+async def test_websocket_rechecks_owner_after_accept() -> None:
+    secret = b"shared-reconstruction-secret"
+    app = BokehASGI(Application(), client_session_reconstruction=True,
+                    auth_policy=AuthPolicy(lambda request: request.headers.get("X-User")),
+                    sign_sessions=True, secret_key=secret)
+    session_id = generate_session_id(secret_key=secret, signed=True)
+    alice_token = generate_jwt_token(session_id, signed=True, secret_key=secret,
+                                     extra_payload={"bokeh_asgi_owner": "alice", "bokeh_asgi_app": "/"})
+    bob_token = generate_jwt_token(session_id, signed=True, secret_key=secret,
+                                   extra_payload={"bokeh_asgi_owner": "bob", "bokeh_asgi_app": "/"})
+    incoming = deque([{"type": "websocket.connect"}, {"type": "websocket.disconnect", "code": 1000}])
+    sent: list[dict[str, Any]] = []
+
+    async def receive() -> dict[str, Any]:
+        return incoming.popleft()
+
+    async def send(event: dict[str, Any]) -> None:
+        sent.append(event)
+        if event["type"] == "websocket.accept":
+            await app.core.applications["/"].create_session_if_needed(session_id, token=alice_token)
+
+    try:
+        await app({
+            "type": "websocket", "asgi": {"version": "3.0", "spec_version": "2.3"},
+            "scheme": "ws", "path": "/ws", "root_path": "", "query_string": b"",
+            "headers": [(b"host", b"localhost"), (b"origin", b"http://localhost"),
+                        (b"x-user", b"bob")],
+            "client": ("127.0.0.1", 1234), "subprotocols": ["bokeh", bob_token],
+        }, receive, send)
+        assert sent[-1] == {"type": "websocket.close", "code": 1008, "reason": "Session owner mismatch"}
+        assert get_token_payload(app.core.get_sessions("/")[0].token)["bokeh_asgi_owner"] == "alice"
+    finally:
+        await app.core.stop()
+
+
+async def test_websocket_periodically_rotates_reconstruction_token() -> None:
+    app = BokehASGI(Application(), client_session_reconstruction=True, session_token_expiration=1)
+    original = generate_jwt_token(cast(ID, "session"), expiration=1)
+    incoming: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
+    await incoming.put({"type": "websocket.connect"})
+    rotated = asyncio.Event()
+    sent: list[dict[str, Any]] = []
+
+    async def receive() -> dict[str, Any]:
+        return await incoming.get()
+
+    async def send(event: dict[str, Any]) -> None:
+        sent.append(event)
+        if event["type"] == "websocket.send" and json.loads(event["text"])["header"]["msgtype"] == "SESSION-TOKEN":
+            rotated.set()
+
+    task = asyncio.create_task(app({
+        "type": "websocket", "asgi": {"version": "3.0", "spec_version": "2.4"},
+        "scheme": "ws", "path": "/ws", "root_path": "", "query_string": b"",
+        "headers": [(b"host", b"localhost")], "subprotocols": ["bokeh", original],
+    }, receive, send))
+    try:
+        await asyncio.wait_for(rotated.wait(), 2)
+        tokens = [
+            envelope["content"]["token"]
+            for event in sent if event["type"] == "websocket.send"
+            if (envelope := json.loads(event["text"]))["header"]["msgtype"] == "SESSION-TOKEN"
+        ]
+        assert tokens
+        assert get_session_id(tokens[-1]) == "session"
+        assert app.core.get_sessions("/")[0].token == tokens[-1]
+    finally:
+        await incoming.put({"type": "websocket.disconnect", "code": 1000})
+        await asyncio.wait_for(task, 2)
         await app.core.stop()
 
 
@@ -2019,7 +2340,9 @@ async def test_websocket_reconnect_to_existing_session_does_not_reconstruct() ->
             for event in sent
             if event["type"] == "websocket.send"
         ]
-        assert ack_envelope["content"] == {"reconstruction_enabled": True}
+        assert set(ack_envelope["content"]) == {"session_token", "reconstruction_enabled"}
+        assert ack_envelope["content"]["reconstruction_enabled"] is True
+        assert get_session_id(ack_envelope["content"]["session_token"]) == "session"
     finally:
         await app.core.stop()
 
@@ -2049,7 +2372,10 @@ async def test_websocket_reconstruction_limit_falls_back_to_fresh_session() -> N
         assert sent[0] == {"type": "websocket.accept", "subprotocol": "bokeh"}
         [ack] = [json.loads(event["text"]) for event in sent if event["type"] == "websocket.send"]
         assert ack["header"]["msgtype"] == "ACK"
-        assert ack["content"] == {"reconstruction_enabled": True, "reconstruction_code": "resource_limit"}
+        assert set(ack["content"]) == {"session_token", "reconstruction_enabled", "reconstruction_code"}
+        assert ack["content"]["reconstruction_code"] == "resource_limit"
+        assert ack["content"]["reconstruction_enabled"] is True
+        assert get_session_id(ack["content"]["session_token"]) == "second"
         assert not context.get_session("second").reconstruction_in_progress
     finally:
         await app.core.stop()
@@ -2096,7 +2422,10 @@ async def test_websocket_reclaim_limit_falls_back_before_snapshot() -> None:
                 if (message := receiver.consume(event.get("bytes", event.get("text")))) is not None:
                     messages.append(message)
         assert [message.msgtype for message in messages] == ["ACK", "PULL-DOC-REPLY"]
-        assert messages[0].content == {"reconstruction_enabled": True, "reconstruction_code": "resource_limit"}
+        assert set(messages[0].content) == {"session_token", "reconstruction_enabled", "reconstruction_code"}
+        assert messages[0].content["reconstruction_code"] == "resource_limit"
+        assert messages[0].content["reconstruction_enabled"] is True
+        assert get_session_id(messages[0].content["session_token"]) == "first"
         assert not first.reconstruction_in_progress
         assert first._session_callbacks_started
         assert not first.document.session_context.reconstructing

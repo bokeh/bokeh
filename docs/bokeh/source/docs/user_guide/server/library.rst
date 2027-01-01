@@ -140,6 +140,17 @@ widgets can restore their values to the wrong widgets.
 Applications can check ``curdoc().session_context.reconstructing`` while
 building the new session. The browser's ``ClientReconnected`` event reports whether restoration
 was attempted and whether it succeeded.
+The ASGI frontend renews embed tokens when a page remounts and refreshes the
+token of an open connection before it expires. This lets a long-lived page
+reconnect with a valid session token after a process restart.
+For a tab that sleeps past token expiry, the browser requests a new token over
+HTTP before reconnecting. This recovery requires signed sessions, a shared
+signing secret across workers, and an ``auth_policy`` that returns the same
+string user identity for each request. The original signed token records that
+identity and the ASGI application path. Expired anonymous tokens cannot prove
+session ownership and cannot be renewed through this endpoint. The renewal
+request uses same-origin browser credentials, so the page and ASGI endpoint
+must share an origin for this recovery path.
 
 This is single-client recovery within an ASGI deployment. It does not restore
 server-side Python state or coordinate multiple clients across workers. Keep
@@ -150,12 +161,9 @@ the same application code and signing secret on each worker. The
 ASGI server's WebSocket message limit high enough for the configured snapshot
 size.
 
-Reconnection uses the page's original session token. Once that token expires,
-the server rejects the connection before reconstruction can begin. The default
-``session_token_expiration`` is 300 seconds. Raising it can extend the recovery
-window, but also extends the lifetime of a stolen token. Token renewal across
-long-lived pages is tracked in
-`issue #16039 <https://github.com/bokeh/bokeh/issues/16039>`_.
+The default ``session_token_expiration`` is 300 seconds. Raising it extends
+the lifetime of a stolen token. Authenticated renewal lets eligible ASGI
+sessions reconnect after that interval without increasing the expiration.
 
 Reverse proxy deployment
 ~~~~~~~~~~~~~~~~~~~~~~~~

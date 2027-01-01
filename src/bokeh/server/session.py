@@ -266,6 +266,14 @@ class ServerSession:
             return self._token
         return generate_jwt_token(self.id)
 
+    def update_token(self, token: str) -> None:
+        from .contexts import BokehSessionContext
+
+        self._token = token
+        session_context = self.document.session_context
+        if isinstance(session_context, BokehSessionContext):
+            session_context._token = token
+
     @property
     def destroyed(self) -> bool:
         return self._destroyed

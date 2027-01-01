@@ -16,6 +16,7 @@ import html
 import json
 import logging
 import mimetypes
+import random
 import re
 import zlib
 from dataclasses import replace
@@ -27,6 +28,7 @@ from typing import TYPE_CHECKING, Any
 from urllib.parse import parse_qs, urlparse
 
 from .. import __version__
+from ..core.types import ID
 from ..embed._util import server_page_for_session
 from ..embed.resources import (
     ResourceRequirements,
@@ -35,14 +37,16 @@ from ..embed.resources import (
     server_extension_model_types,
     server_extension_resources,
 )
-from ..protocol import ack
+from ..protocol import ack, session_token as session_token_message
 from ..protocol.exceptions import MessageSizeError, ProtocolError
 from ..protocol.message import Message
 from ..protocol.receiver import Receiver
 from ..settings import settings
 from ..util.token import (
     TokenDecodeError,
+    check_session_id_signature,
     check_token_signature,
+    generate_jwt_token,
     get_session_id,
     get_token_payload,
 )
@@ -61,6 +65,7 @@ if TYPE_CHECKING:
     from ..document import Document
     from .connection import ServerConnection
     from .contexts import ApplicationContext
+    from .session import ServerSession
 
     type Scope = dict[str, Any]
     type Event = dict[str, Any]
@@ -274,6 +279,8 @@ class BokehASGI:
             await self._metadata(context, request, send)
         elif suffix == "/embed.json":
             await self._embed_json(context, request, send)
+        elif suffix == "/renew.json" and self._core.client_session_reconstruction:
+            await self._renew_token(context, request, send)
         elif suffix.startswith("/static/"):
             await self._application_static(context, suffix, request, send)
         else:
@@ -322,8 +329,16 @@ class BokehASGI:
             return
         if not await self._authenticate_http(request, send, head=head):
             return
+        if not await self._request_owner_valid(context, request):
+            await self._response(send, 403, b"Session owner mismatch", "text/plain", head=head)
+            return
         try:
             session = await self._core.create_session(context, request)
+        except SessionError as error:
+            await self._response(send, error.status, error.reason.encode(), "text/plain", head=head)
+            return
+        try:
+            self._bind_authenticated_token(context, request, session)
         except SessionError as error:
             await self._response(send, error.status, error.reason.encode(), "text/plain", head=head)
             return
@@ -380,6 +395,10 @@ class BokehASGI:
             return
         if not await self._authenticate_http(request, send, head=head, extra_headers=response_headers):
             return
+        if not await self._request_owner_valid(context, request):
+            await self._response(send, 403, b"Session owner mismatch", "text/plain", head=head,
+                                 extra_headers=response_headers)
+            return
         resource_path = request.root_path.rstrip("/") + self._core.prefix
         try:
             policy = server_extension_resources(
@@ -403,6 +422,12 @@ class BokehASGI:
             )
             return
         try:
+            self._bind_authenticated_token(context, request, session)
+        except SessionError as error:
+            await self._response(send, error.status, error.reason.encode(), "text/plain", head=head,
+                                 extra_headers=response_headers)
+            return
+        try:
             if policy.mode in ("inline", "offline"):
                 model_types = await session.with_document_locked(
                     server_extension_model_types, policy, session.document,
@@ -422,10 +447,15 @@ class BokehASGI:
                 extra_headers=response_headers,
             )
             return
+        if self._core.client_session_reconstruction:
+            token = self._core.renew_session_token(session.token)
+            session.update_token(token)
+        else:
+            token = session.token
         body = json.dumps({
             "schema": "bokeh.embed-server/v1",
             "bokeh_version": __version__,
-            "token": session.token,
+            "token": token,
             "requires": extensions.requirements.to_dict(),
             "resources": {
                 "mode": "resolved",
@@ -556,6 +586,16 @@ class BokehASGI:
         if not await self._authenticate(request):
             await transport.close(1008, "Authentication required")
             return
+        payload = get_token_payload(token)
+        owned = self._owner_matches(payload, request.user, context.url)
+        if (owned and self._core.client_session_reconstruction and self._core.sign_sessions
+                and self._auth_policy is not None and context.has_session(get_session_id(token))):
+            session = await context.create_session_if_needed(get_session_id(token))
+            owned = self._owner_matches(get_token_payload(session.token), request.user, context.url)
+        if (self._core.client_session_reconstruction and self._core.sign_sessions
+                and self._auth_policy is not None and not owned):
+            await transport.close(1008, "Session owner mismatch")
+            return
 
         try:
             await send({"type": "websocket.accept", "subprotocol": "bokeh"})
@@ -563,11 +603,14 @@ class BokehASGI:
             transport.closed = True
             return
         connection: ServerConnection | None = None
+        token_refresh_task: asyncio.Task[None] | None = None
         try:
             session_id = get_session_id(token)
             reconnect = request.arguments.get("bokeh-reconnect", [b""])[-1] == b"true"
             reconstruct = self._core.client_session_reconstruction and reconnect
             missing = reconstruct and not context.has_session(session_id)
+            if self._core.client_session_reconstruction:
+                token = self._core.renew_session_token(token)
             session = await self._core.create_session_if_needed(
                 context,
                 session_id,
@@ -575,6 +618,13 @@ class BokehASGI:
                 token,
                 reconstruct=reconstruct,
             )
+            if (self._core.client_session_reconstruction and self._core.sign_sessions
+                    and self._auth_policy is not None and
+                    not self._owner_matches(get_token_payload(session.token), request.user, context.url)):
+                await transport.close(1008, "Session owner mismatch")
+                return
+            if self._core.client_session_reconstruction:
+                session.update_token(token)
             reconstructing = session.reconstruction_in_progress
             limited = missing and not reconstructing
             connection = self._core.new_connection(transport, session, subscribe_session=not reconstructing)
@@ -591,12 +641,15 @@ class BokehASGI:
                 expect_reconstruction=reconstructing,
             )
             await transport.send_message(ack(
+                session_token=token if self._core.client_session_reconstruction else None,
                 session_reconstruction=reconstructing,
                 reconstruction_enabled=self._core.client_session_reconstruction,
                 reconstruction_code="resource_limit" if limited else None,
                 reconstruction_max_bytes=self._core.session_reconstruction_max_bytes if reconstructing else None,
                 reconstruction_max_models=self._core.session_reconstruction_max_models if reconstructing else None,
             ))
+            if self._core.client_session_reconstruction:
+                token_refresh_task = asyncio.create_task(self._refresh_session_token(connection, transport, token))
             while True:
                 remaining = session.reconstruction_remaining_seconds
                 try:
@@ -628,11 +681,110 @@ class BokehASGI:
             log.exception("Bokeh websocket internal error")
             await transport.close(1011, "Bokeh server internal error")
         finally:
+            if token_refresh_task is not None:
+                token_refresh_task.cancel()
+                try:
+                    await token_refresh_task
+                except asyncio.CancelledError:
+                    pass
             transport.closed = True
             if connection is not None and getattr(connection, "_session", None) is not None:
                 if connection.subscribed:
                     connection.session.notify_connection_lost()
                 self._core.client_lost(connection)
+
+    async def _refresh_session_token(self, connection: ServerConnection,
+            transport: _ASGIWebSocketTransport, token: str) -> None:
+        while True:
+            delay = max(0.1, self._core.session_token_expiration * random.uniform(0.35, 0.45))
+            await asyncio.sleep(delay)
+            if not connection.attached:
+                return
+            token = self._core.renew_session_token(token)
+            connection.session.update_token(token)
+            await transport.send_message(session_token_message(token))
+
+    def _bind_authenticated_token(self, context: ApplicationContext,
+            request: ServerRequest, session: ServerSession) -> None:
+        if not (self._core.client_session_reconstruction and self._core.sign_sessions
+                and self._auth_policy is not None):
+            return
+        payload = get_token_payload(session.token)
+        if (owner := payload.get("bokeh_asgi_owner")) is not None and owner != request.user:
+            raise SessionError(403, "Session owner mismatch")
+        if not isinstance(request.user, str):
+            return
+        payload["bokeh_asgi_owner"] = request.user
+        payload["bokeh_asgi_app"] = context.url
+        payload.pop("session_expiry", None)
+        session.update_token(generate_jwt_token(
+            session.id, secret_key=self._core.secret_key, signed=True,
+            expiration=self._core.session_token_expiration, extra_payload=payload,
+        ))
+
+    @staticmethod
+    def _owner_matches(payload: dict[str, Any], user: Any, app_path: str | None) -> bool:
+        owner = payload.get("bokeh_asgi_owner")
+        if owner is None:
+            return not isinstance(user, str)
+        return (isinstance(owner, str) and owner == user and isinstance(app_path, str)
+                and payload.get("bokeh_asgi_app") == app_path)
+
+    async def _request_owner_valid(self, context: ApplicationContext, request: ServerRequest) -> bool:
+        if not (self._core.client_session_reconstruction and self._core.sign_sessions
+                and self._auth_policy is not None):
+            return True
+        session_id = request.headers.get("Bokeh-Session-Id")
+        if session_id is None:
+            values = request.arguments.get("bokeh-session-id")
+            session_id = values[-1].decode("latin-1") if values else None
+        if session_id is not None:
+            try:
+                if not check_session_id_signature(session_id, secret_key=self._core.secret_key, signed=True):
+                    return False
+            except (TypeError, ValueError):
+                return False
+            session_id = ID(session_id)
+            if context.has_session(session_id):
+                session = await context.create_session_if_needed(session_id)
+                payload = get_token_payload(session.token)
+                return self._owner_matches(payload, request.user, context.url)
+            return True
+        token = request.headers.get("Bokeh-Token")
+        if token is None:
+            return True
+        try:
+            payload = get_token_payload(token)
+            return (check_token_signature(token, signed=True, secret_key=self._core.secret_key)
+                    and self._owner_matches(payload, request.user, context.url))
+        except (TokenDecodeError, TypeError, ValueError):
+            return False
+
+    async def _renew_token(self, context: ApplicationContext,
+            request: ServerRequest, send: Send) -> None:
+        if request.method.upper() != "POST":
+            await self._method_not_allowed(send, ("POST",))
+            return
+        token = request.headers.get("Bokeh-Token")
+        if token is None or not self._core.sign_sessions or self._auth_policy is None:
+            await self._response(send, 403, b"Token renewal unavailable", "text/plain")
+            return
+        if not await self._authenticate(request):
+            await self._response(send, 403, b"Authentication required", "text/plain")
+            return
+        try:
+            valid = check_token_signature(token, signed=True, secret_key=self._core.secret_key)
+            payload = get_token_payload(token)
+            owner = payload.get("bokeh_asgi_owner")
+            allowed = (valid and isinstance(owner, str) and owner == request.user
+                       and payload.get("bokeh_asgi_app") == context.url)
+        except (TokenDecodeError, TypeError, ValueError):
+            allowed = False
+        if not allowed:
+            await self._response(send, 403, b"Session owner mismatch", "text/plain")
+            return
+        renewed = self._core.renew_session_token(token)
+        await self._response(send, 200, json.dumps({"token": renewed}).encode(), "application/json")
 
     def _request(self, scope: Scope) -> ServerRequest:
         header_values: dict[str, str] = {}

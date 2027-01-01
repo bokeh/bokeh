@@ -50,6 +50,10 @@ New features
   Bokeh server's WebSocket origin allowlist, including equivalent address
   spellings. ASGI origin entries use the same validation and default port as
   ``Server``.
+* Added session recovery across process restarts for ASGI applications with
+  client session reconstruction enabled. Active connections refresh their
+  tokens, and authenticated sessions can renew expired tokens after a tab
+  sleeps (:bokeh-issue:`16039`).
 * Added ``label`` property to :class:`~bokeh.models.Tool`, allowing to change
   the name of a tool displayed in the user interface, e.g. in a plot's context
   menu (:bokeh-issue:`15553`).
