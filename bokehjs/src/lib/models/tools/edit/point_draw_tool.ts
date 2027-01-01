@@ -3,6 +3,7 @@ import type * as p from "core/properties"
 import {isField} from "core/vectorization"
 import {GlyphRenderer} from "../../renderers/glyph_renderer"
 import type {XYGlyph} from "../../glyphs/xy_glyph"
+import type {EditableRenderer} from "./common"
 import {EditTool, EditToolView} from "./edit_tool"
 import {tool_icon_point_draw} from "styles/icons.css"
 
@@ -87,7 +88,7 @@ export namespace PointDrawTool {
     add: p.Property<boolean>
     drag: p.Property<boolean>
     num_objects: p.Property<number>
-    renderers: p.Property<GlyphRenderer<XYGlyph>[]>
+    renderers: p.Property<EditableRenderer<XYGlyph>[]>
   }
 }
 
@@ -104,7 +105,7 @@ export class PointDrawTool extends EditTool {
       add:         [ Bool, true ],
       drag:        [ Bool, true ],
       num_objects: [ Int, 0 ],
-      renderers:   [ List(Ref(GlyphRenderer<XYGlyph>)), [] ],
+      renderers:   [ List(Ref<EditableRenderer<XYGlyph>>(GlyphRenderer)), [] ],
     }))
   }
 

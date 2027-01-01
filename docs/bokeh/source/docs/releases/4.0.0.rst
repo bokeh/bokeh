@@ -367,6 +367,18 @@ Removals
 API changes
 -----------
 
+* ``GlyphRenderer.data_source`` is now read-only in Python and BokehJS.
+  To update a ``ColumnDataSource``, assign to ``renderer.data_source.data``
+  or call ``stream()`` or ``patch()`` on the source. To switch sources, create
+  a new renderer. Pass ``source`` to the glyph method or ``data_source`` to the
+  ``GlyphRenderer`` constructor (:bokeh-pull:`16035`).
+* Type checkers now require a ``ColumnarDataSource`` for edit tools,
+  including their vertex and intersection renderers.
+* Use ``InitOnly`` in custom models for properties that can only be set
+  during construction. In BokehJS, remove ``{once: true}`` and wrap the
+  property kind in ``InitOnly``, for example ``InitOnly(Ref(MyModel))``.
+  Use the ``define()`` callback to access both ``InitOnly`` and ``Ref``.
+
 * In BokehJS, calling ``source.change.emit()`` after an in-place edit to a
   ``ColumnDataSource`` also emits ``data_changed``, including inside synchronous
   change callbacks. Extensions that listen to both signals may process the

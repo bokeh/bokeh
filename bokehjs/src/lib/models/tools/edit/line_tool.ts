@@ -3,13 +3,9 @@ import {isField} from "core/vectorization"
 import {dict} from "core/util/object"
 import {isArray} from "core/util/types"
 import type {XYGlyph} from "../../glyphs/xy_glyph"
-import type {GlyphRendererWithSource} from "../../renderers/glyph_renderer"
 import {GlyphRenderer} from "../../renderers/glyph_renderer"
-import type {ColumnarDataSource} from "../../sources/columnar_data_source"
-
+import type {EditableRenderer} from "./common"
 import {EditTool, EditToolView} from "./edit_tool"
-
-type IntersectionRenderer = GlyphRendererWithSource<XYGlyph, ColumnarDataSource>
 
 export abstract class LineToolView extends EditToolView {
   declare model: LineTool
@@ -46,7 +42,7 @@ export namespace LineTool {
   export type Attrs = p.AttrsOf<Props>
 
   export type Props = EditTool.Props & {
-    intersection_renderer: p.Property<IntersectionRenderer>
+    intersection_renderer: p.Property<EditableRenderer<XYGlyph>>
   }
 }
 
@@ -58,7 +54,7 @@ export abstract class LineTool extends EditTool {
 
   static {
     this.define<LineTool.Props>(({Ref}) => ({
-      intersection_renderer: [ Ref<IntersectionRenderer>(GlyphRenderer) ],
+      intersection_renderer: [ Ref<EditableRenderer<XYGlyph>>(GlyphRenderer) ],
     }))
   }
 }

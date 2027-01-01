@@ -928,7 +928,7 @@ export class GlyphRenderer<
   declare properties: GlyphRenderer.Props<BaseGlyph, HoverGlyph, NonSelectionGlyph, SelectionGlyph, MutedGlyph, Source>
   declare __view_type__: GlyphRendererView
 
-  // Infer glyphs for the base factory while keeping concrete renderer subclasses intact.
+  // Infer glyphs and the source while keeping concrete renderer subclasses intact.
   declare static create: {
     <
       Base extends Glyph,
@@ -937,9 +937,10 @@ export class GlyphRenderer<
       Selection extends Glyph = Base,
       Muted extends Glyph = Base,
       Renderer extends GlyphRenderer = GlyphRenderer,
+      Source extends IndexedDataSource = IndexedDataSource,
     >(this: HasPropsClass<Renderer>,
-      attrs: ModelAttrs<Renderer> & Partial<GlyphRenderer.Attrs<Base, Hover, NonSelection, Selection, Muted>> & {glyph: Base},
-    ): GlyphRenderer extends Renderer ? GlyphRenderer<Base, Hover, NonSelection, Selection, Muted> : Renderer
+      attrs: ModelAttrs<Renderer> & Partial<GlyphRenderer.Attrs<Base, Hover, NonSelection, Selection, Muted, Source>> & {glyph: Base},
+    ): GlyphRenderer extends Renderer ? GlyphRenderer<Base, Hover, NonSelection, Selection, Muted, Source> : Renderer
   } & typeof DataRenderer.create
 
   static {

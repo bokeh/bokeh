@@ -12,9 +12,9 @@ import {VBar} from "../../glyphs/vbar"
 import {HStrip} from "../../glyphs/hstrip"
 import {VStrip} from "../../glyphs/vstrip"
 import {GlyphRenderer} from "../../renderers/glyph_renderer"
-import type {IndexedDataSource} from "../../sources/indexed_data_source"
 import type {Scale} from "../../scales/scale"
 import {LinearScale} from "../../scales/linear_scale"
+import type {EditableRenderer} from "./common"
 import type {Compute, Invert} from "./edit_tool"
 import {EditTool, EditToolView, shift_interval, shift_value} from "./edit_tool"
 import {tool_icon_box_edit} from "styles/icons.css"
@@ -23,10 +23,7 @@ import {entries, keys, dict} from "core/util/object"
 
 export type BoxLikeGlyph = LRTB | Rect | HStrip | VStrip
 
-export type BoxLikeGlyphRenderer = GlyphRenderer & {
-  glyph: BoxLikeGlyph
-  data_source: IndexedDataSource
-}
+export type BoxLikeGlyphRenderer = EditableRenderer & {glyph: BoxLikeGlyph}
 
 type SizeSpec = {field: string | null, units: string}
 
@@ -408,7 +405,7 @@ export class BoxEditTool extends EditTool {
     this.define<BoxEditTool.Props>(({Int, List, Ref}) => ({
       dimensions:  [ Dimensions, "both" ],
       num_objects: [ Int, 0 ],
-      renderers:   [ List(Ref<BoxLikeGlyphRenderer>(GlyphRenderer as any)), [] ],
+      renderers:   [ List(Ref<BoxLikeGlyphRenderer>(GlyphRenderer)), [] ],
     }))
   }
 

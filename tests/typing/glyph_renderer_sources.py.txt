@@ -13,6 +13,7 @@ from bokeh.models import (
     GeoJSONDataSource,
     GeometryDataSource,
     LineEditTool,
+    MeshDataSource,
     PointDrawTool,
     PolyDrawTool,
     PolyEditTool,
@@ -40,6 +41,7 @@ from bokeh.plotting import figure
 
 columns = ColumnDataSource()
 geometry = GeometryDataSource()
+mesh = MeshDataSource()
 records = RecordDataSource()
 plot = figure()
 
@@ -49,6 +51,7 @@ assert_type(constructed.data_source, GeometryDataSource)
 assert_type(plot.circle(source=geometry), GeometrySourceRenderer[Circle])
 assert_type(plot.geometry(source=geometry), GeometrySourceRenderer[Geometry])
 assert_type(plot.geometry(source=columns), ColumnSourceRenderer[Geometry])
+assert_type(plot.geometry(source=mesh), GlyphRenderer[Geometry, MeshDataSource])
 assert_type(plot.geometry(source=records), RecordSourceRenderer[Geometry])
 assert_type(plot.geometry([]).data_source, ColumnDataSource | GeometryDataSource)
 assert_type(plot.geometry().data_source, ColumnDataSource | GeometryDataSource)
@@ -140,6 +143,9 @@ draw.renderers.append(plot.quad())  # mypy: arg-type | pyright: reportArgumentTy
 boxes.renderers = scatters  # mypy: type-var | pyright: reportAttributeAccessIssue
 PolyEditTool(renderers=[plot.multi_line(), plot.scatter()])  # mypy: list-item | pyright: reportArgumentType
 poly.vertex_renderer = plot.quad()  # mypy: assignment | pyright: reportAttributeAccessIssue
+
+plot.multi_scatter(source=mesh)  # mypy: arg-type | pyright: reportArgumentType
+PointDrawTool(renderers=[plot.scatter(source=mesh)])  # mypy: type-var | pyright: reportArgumentType
 
 record_scatter = plot.scatter(source=records)
 PointDrawTool(renderers=[record_scatter])  # mypy: type-var | pyright: reportArgumentType
