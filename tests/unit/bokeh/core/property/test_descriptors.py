@@ -311,6 +311,16 @@ class Test_PropertyDescriptor:
         d2.trigger_if_changed(Foo, "junk")
         assert mock_trigger.called
 
+    def test__set_skips_matches_when_hint_is_set(self) -> None:
+        class Foo(Model):
+            a = Int(1)
+
+        obj = Foo()
+        desc = Foo.lookup("a")
+        with patch.object(desc.property, "matches", side_effect=AssertionError("matches should not be called")):
+            desc._set(obj, 1, 1, hint=MagicMock())
+        assert obj.a == 1
+
 
 class Test_AliasDescriptor:
     def test___init__(self) -> None:

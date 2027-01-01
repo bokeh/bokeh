@@ -314,6 +314,8 @@ class Property[GetType = Any, SetType = GetType]:
         import numpy as np
 
         if isinstance(new, np.ndarray) or isinstance(old, np.ndarray):
+            if new is old and isinstance(new, np.ndarray) and new.dtype.kind not in ("f", "c", "O", "M", "m"):
+                return True
             return np.array_equal(cast("npt.ArrayLike", new), cast("npt.ArrayLike", old))
 
         if uses_pandas(new) or uses_pandas(old):
@@ -328,7 +330,7 @@ class Property[GetType = Any, SetType = GetType]:
             # this handles the special but common case where there is a dict with array
             # or series as values (e.g. the .data property of a ColumnDataSource)
             if isinstance(new, dict) and isinstance(old, dict):
-                if set(new.keys()) != set(old.keys()):
+                if new.keys() != old.keys():
                     return False
                 return all(self.matches(new[k], old[k]) for k in new)
 

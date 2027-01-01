@@ -249,6 +249,14 @@ class TestProperty:
         assert bcpb.Property().matches({"name": nat}, {"name": nat}) is False
         assert bcpb.Property().matches(np.array([nat]), np.array([nat])) is False
 
+    def test_matches_identical_non_float_array(self) -> None:
+        arr = np.arange(10)
+        assert bcpb.Property().matches(arr, arr) is True
+
+    def test_matches_identical_nan_array(self) -> None:
+        arr = np.array([1.0, np.nan])
+        assert bcpb.Property().matches(arr, arr) is False
+
 #-----------------------------------------------------------------------------
 # Dev API
 #-----------------------------------------------------------------------------
