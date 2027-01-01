@@ -32,6 +32,8 @@
   ]
 
 - path: "examples/styling/**"
+  # These scripts generate complete custom pages under outputs/.
+  no_js: ["built_in_families.py", "caliber_host.py", "proto_theme.py"]
 
 - path: "examples/topics/**"
   slow: ["geo/choropleth.py"]

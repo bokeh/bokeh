@@ -33,23 +33,45 @@ blockquote {
 
 .bk-admonition {
   --admonition-color: var(--primary-text-color);
+  --admonition-surface: initial;
+  --admonition-text: initial;
   margin: 1em 0;
   padding: 0.5em 1em;
-  border-left: 4px solid var(--admonition-color);
-  background-color: color-mix(in srgb, var(--admonition-color) 8%, transparent);
+  border-left: 4px solid var(--admonition-text, var(--admonition-color));
+  background-color: var(--admonition-surface, color-mix(in srgb, var(--admonition-color) 8%, transparent));
+  color: var(--admonition-text, var(--color));
+
+  a {
+    color: var(--admonition-text, revert);
+  }
 
   .bk-admonition-title {
-    color: var(--admonition-color);
+    color: var(--admonition-text, var(--admonition-color));
     font-weight: bold;
     margin-top: 0;
   }
 }
 
-.bk-admonition-tip { --admonition-color: var(--success-text-color); }
+.bk-admonition-tip {
+  --admonition-color: var(--success-text-color);
+  --admonition-surface: var(--status-success);
+  --admonition-text: var(--status-success-text);
+}
 .bk-admonition-important { --admonition-color: var(--accent-text-color); }
-.bk-admonition-warning { --admonition-color: var(--warning-text-color); }
-.bk-admonition-caution { --admonition-color: var(--error-text-color); }
-.bk-admonition-note { --admonition-color: var(--primary-text-color); }
+.bk-admonition-warning {
+  --admonition-color: var(--warning-text-color);
+  --admonition-surface: var(--status-warning);
+  --admonition-text: var(--status-warning-text);
+}
+.bk-admonition-caution {
+  --admonition-color: var(--error-text-color);
+  --admonition-surface: var(--status-error);
+  --admonition-text: var(--status-error-text);
+}
+.bk-admonition-note {
+  --admonition-surface: var(--status-info);
+  --admonition-text: var(--status-info-text);
+}
 
 details {
   border: 1px solid var(--border-color);

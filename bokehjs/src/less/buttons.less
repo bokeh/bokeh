@@ -132,7 +132,7 @@
     outline: var(--outline);
   }
 
-  &:focus {
+  &:focus:not(.bk-active) {
     background-color: @hover-background;
     border-color: @hover-border;
   }
@@ -155,11 +155,15 @@
     var(--default-disabled);
     var(--default-disabled-border);
   );
+
+  &:is(.bk-active, :active):not([disabled]) {
+    color: var(--active-text, var(--color));
+  }
 }
 
 .bk-btn-primary {
   .button-variant(
-    var(--inverted-color);
+    var(--primary-foreground-color);
     var(--primary);
     var(--primary-border);
     var(--primary-hover);
@@ -173,7 +177,7 @@
 
 .bk-btn-success {
   .button-variant(
-    var(--inverted-color);
+    var(--status-success-text, var(--inverted-color));
     var(--success);
     var(--success-border);
     var(--success-hover);
@@ -187,7 +191,7 @@
 
 .bk-btn-warning {
   .button-variant(
-    var(--inverted-color);
+    var(--status-warning-text, var(--inverted-color));
     var(--warning);
     var(--warning-border);
     var(--warning-hover);
@@ -201,7 +205,7 @@
 
 .bk-btn-danger {
   .button-variant(
-    var(--inverted-color);
+    var(--status-error-text, var(--inverted-color));
     var(--danger);
     var(--danger-border);
     var(--danger-hover);
@@ -306,8 +310,15 @@
   &.bk-vertical > .bk-btn-default.bk-active,
   &.bk-horizontal > .bk-btn-default:active,
   &.bk-horizontal > .bk-btn-default.bk-active {
-    color: var(--inverted-color);
-    background-color: var(--primary-color);
+    color: var(--active-text, var(--inverted-color));
+    background-color: var(--active-surface, var(--primary-color));
     border-color: var(--default-border);
   }
+}
+
+.bk-btn:focus-visible {
+  outline: 2px solid var(--outline-color);
+  outline-offset: 2px;
+  position: relative;
+  z-index: 1;
 }

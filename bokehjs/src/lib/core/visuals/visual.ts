@@ -3,6 +3,37 @@ import type {CanvasLayer} from "../util/canvas"
 import type * as p from "../properties"
 
 const global_css_prefix = "--bk-"
+type HostThemeValue = {value: string, allow_dirty: boolean}
+const host_theme_values = new WeakMap<DOMComponentView, Map<string, HostThemeValue>>()
+const host_theme_sources = new WeakMap<DOMComponentView, {view: DOMComponentView, attrs: ReadonlyMap<string, string>}>()
+
+export function set_host_theme_value(view: DOMComponentView, attr: string, value: string, allow_dirty: boolean = false): void {
+  let values = host_theme_values.get(view)
+  if (values == null) {
+    values = new Map()
+    host_theme_values.set(view, values)
+  }
+  values.set(attr, {value, allow_dirty})
+}
+
+export function clear_host_theme_values(view: DOMComponentView): void {
+  host_theme_values.delete(view)
+}
+
+export function clear_host_theme_value(view: DOMComponentView, attr: string): void {
+  host_theme_values.get(view)?.delete(attr)
+}
+
+/** Link internal views that copy their visual properties from another model. */
+export function inherit_host_theme_values(
+    view: DOMComponentView, source: DOMComponentView, attrs: Record<string, string>): void {
+  host_theme_sources.set(view, {view: source, attrs: new Map(Object.entries(attrs))})
+}
+
+function host_theme_value(view: DOMComponentView, attr: string): string {
+  const themed = host_theme_values.get(view)?.get(attr)
+  return view.model.properties[attr]?.dirty && !(themed?.allow_dirty ?? false) ? "" : themed?.value ?? ""
+}
 
 export type VisualType = "fill" | "hatch" | "image" | "line" | "text"
 
@@ -53,19 +84,23 @@ export abstract class VisualProperties {
   protected _get_css_value(name: string): string {
     const css_name = `${this.css_prefix}${name}`
     const cached = this._css_cache?.get(css_name)
-    if (cached != null) {
-      return cached
+    const value = cached ?? getComputedStyle(this.obj.el).getPropertyValue(css_name)
+    if (cached == null) {
+      if (this._css_cache == null) {
+        this._css_cache = new Map()
+        // CSS can change independently of visual properties through stylesheets,
+        // classes, or inheritance. Cache only within a synchronous render pass.
+        queueMicrotask(() => this._css_cache = null)
+      }
+      this._css_cache.set(css_name, value)
     }
-
-    const value = getComputedStyle(this.obj.el).getPropertyValue(css_name)
-    if (this._css_cache == null) {
-      this._css_cache = new Map()
-      // CSS can change independently of visual properties through stylesheets,
-      // classes, or inheritance. Cache only within a synchronous render pass.
-      queueMicrotask(() => this._css_cache = null)
+    if (value != "") {
+      return value
     }
-    this._css_cache.set(css_name, value)
-    return value
+    const attr = `${this.prefix}${name.replaceAll("-", "_")}`
+    const source = host_theme_sources.get(this.obj)
+    const inherited_attr = source?.attrs.get(attr)
+    return source != null && inherited_attr != null ? host_theme_value(source.view, inherited_attr) : host_theme_value(this.obj, attr)
   }
 }
 

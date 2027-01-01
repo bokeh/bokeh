@@ -6,6 +6,7 @@ import {equals} from "core/util/eq"
 import type {Serializable, Serializer, ModelRep} from "core/serialization"
 import {serialize} from "core/serialization"
 import type {CallbackPolicy} from "model"
+import type {ThemeJson} from "./theme"
 
 export type ModelChanged = {
   kind: "ModelChanged"
@@ -13,6 +14,7 @@ export type ModelChanged = {
   attr: string
   new: unknown
   callback_policy?: CallbackPolicy
+  themed?: boolean
 }
 
 export type MessageSent = {
@@ -24,6 +26,11 @@ export type MessageSent = {
 export type TitleChanged = {
   kind: "TitleChanged"
   title: string
+}
+
+export type ThemeChanged = {
+  kind: "ThemeChanged"
+  theme: ThemeJson
 }
 
 export type RootAdded = {
@@ -60,7 +67,7 @@ export type ColumnsPatched = {
 }
 
 export type DocumentChanged =
-  ModelChanged | MessageSent | TitleChanged | RootAdded | RootRemoved | ColumnDataChanged | ColumnsStreamed | ColumnsPatched
+  ModelChanged | MessageSent | TitleChanged | ThemeChanged | RootAdded | RootRemoved | ColumnDataChanged | ColumnsStreamed | ColumnsPatched
 
 export namespace Decoded {
   export type ModelChanged = {
@@ -69,6 +76,7 @@ export namespace Decoded {
     attr: string
     new: unknown
     callback_policy?: CallbackPolicy
+    themed?: boolean
   }
 
   export type MessageSent = {
@@ -80,6 +88,11 @@ export namespace Decoded {
   export type TitleChanged = {
     kind: "TitleChanged"
     title: string
+  }
+
+  export type ThemeChanged = {
+    kind: "ThemeChanged"
+    theme: ThemeJson
   }
 
   export type RootAdded = {
@@ -117,7 +130,7 @@ export namespace Decoded {
   }
 
   export type DocumentChanged =
-    ModelChanged | MessageSent | TitleChanged | RootAdded | RootRemoved | ColumnDataChanged | ColumnsStreamed | ColumnsPatched
+    ModelChanged | MessageSent | TitleChanged | ThemeChanged | RootAdded | RootRemoved | ColumnDataChanged | ColumnsStreamed | ColumnsPatched
 }
 
 export abstract class DocumentEvent implements Equatable {
@@ -315,6 +328,22 @@ export class TitleChangedEvent extends DocumentChangedEvent {
       kind: this.kind,
       title: this.title,
     }
+  }
+}
+
+export class ThemeChangedEvent extends DocumentChangedEvent {
+  kind = "ThemeChanged" as const
+
+  constructor(document: Document, readonly theme: ThemeJson) {
+    super(document)
+  }
+
+  override [equals](that: this, cmp: Comparator): boolean {
+    return super[equals](that, cmp) && cmp.eq(this.theme, that.theme)
+  }
+
+  [serialize](_serializer: Serializer): ThemeChanged {
+    return {kind: this.kind, theme: this.theme}
   }
 }
 

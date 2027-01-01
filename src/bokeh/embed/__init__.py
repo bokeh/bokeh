@@ -34,6 +34,7 @@ from ._util import (
     embed,
     embed_server,
 )
+from .host_theme import HostTheme, HostTokens
 from .resources import (
     ExtensionRequirement,
     ResourceAssetRequirement,
@@ -67,6 +68,8 @@ __all__ = (
     'EmbedSpec',
     'ExtensionRequirement',
     'ExternalEmbed',
+    'HostTheme',
+    'HostTokens',
     'ResourceAssetRequirement',
     'ResourceRequirements',
     'SerializationPolicy',

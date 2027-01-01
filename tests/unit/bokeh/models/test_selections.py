@@ -405,7 +405,7 @@ def test_adaptive_full_document_and_captured_event(attr: str, binary: bool) -> N
 def test_adaptive_binary_representation(values: list[int]) -> None:
     selection = Selection(indices=values)
     serializer = Serializer()
-    rep = serializer.encode(selection._create_model_changed_event(None, "indices", selection.indices))["new"]
+    rep = serializer.encode(selection._create_model_changed_event(Document(), "indices", selection.indices))["new"]
     if not values:
         assert rep == []
         assert not serializer.buffers
@@ -438,7 +438,7 @@ def test_reject_invalid_selection_wire_values(meta, data) -> None:
 def test_reject_invalid_multiline_wire_values(mutation: str) -> None:
     selection = Selection(multiline_indices={0: list(range(100)), 1: [3]})
     serializer = Serializer()
-    rep = serializer.encode(selection._create_model_changed_event(None, "multiline_indices", selection.multiline_indices))["new"]
+    rep = serializer.encode(selection._create_model_changed_event(Document(), "multiline_indices", selection.multiline_indices))["new"]
     buffers = serializer.buffers
     rep["data"]["data"] = dict(id=buffers[0].id)
     if mutation == "overlap":
@@ -483,7 +483,7 @@ def test_equal_multiline_mutation_restores_canonical_values_without_notifying() 
 def test_numpy_scalar_lists_round_trip_without_integer_overflow(values) -> None:
     selection = Selection(indices=values)
     serializer = Serializer()
-    rep = serializer.encode(selection._create_model_changed_event(None, "indices", selection.indices))
+    rep = serializer.encode(selection._create_model_changed_event(Document(), "indices", selection.indices))
     actual = Deserializer([selection]).deserialize(Serialized(rep, serializer.buffers))["new"]
     assert actual == [int(value) for value in values]
 
@@ -510,7 +510,7 @@ def test_selection_encoding_revalidates_mutated_unowned_list(mutate) -> None:
     mutate(captured)
     expected = sorted(set(captured))
     serializer = Serializer()
-    rep = serializer.encode(selection._create_model_changed_event(None, "indices", captured))
+    rep = serializer.encode(selection._create_model_changed_event(Document(), "indices", captured))
     actual = Deserializer([selection]).deserialize(Serialized(rep, serializer.buffers))["new"]
     assert actual == expected
     assert isinstance(actual, list)
@@ -529,14 +529,14 @@ def test_selection_encoding_revalidates_after_partial_failed_mutation() -> None:
     with pytest.raises(RuntimeError, match="interrupted"):
         captured.extend(broken())
     with pytest.raises(ValueError):
-        Serializer().encode(selection._create_model_changed_event(None, "indices", captured))
+        Serializer().encode(selection._create_model_changed_event(Document(), "indices", captured))
 
 
 def test_multiline_encoding_revalidates_mutated_nested_lists() -> None:
     selection = Selection(multiline_indices={7: [1, 2, 3]})
     selection.multiline_indices[7].extend([4, 1])
     serializer = Serializer()
-    rep = serializer.encode(selection._create_model_changed_event(None, "multiline_indices", selection.multiline_indices))
+    rep = serializer.encode(selection._create_model_changed_event(Document(), "multiline_indices", selection.multiline_indices))
     actual = Deserializer([selection]).deserialize(Serialized(rep, serializer.buffers))["new"]
     assert actual == {7: [1, 2, 3, 4]}
 
@@ -573,7 +573,7 @@ def test_chunked_bitmap_packing_combines_multiple_bits_in_each_byte(origin: int)
     values = [origin + index for index in range(10000) if index % 11]
     selection = Selection(indices=values)
     serializer = Serializer()
-    rep = serializer.encode(selection._create_model_changed_event(None, "indices", selection.indices))
+    rep = serializer.encode(selection._create_model_changed_event(Document(), "indices", selection.indices))
     assert rep["new"]["mode"] == "bitmap"
     actual = Deserializer([selection]).deserialize(Serialized(rep, serializer.buffers))["new"]
     assert actual == values

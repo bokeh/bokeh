@@ -226,6 +226,7 @@ describe("document/defs module", () => {
         "user_data",
         "tags",
         "name",
+        "theme_role",
         "_js_property_callbacks",
         "_js_property_callback_policies",
         "_js_event_callbacks",

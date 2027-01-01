@@ -53,6 +53,7 @@ class ModelChanged(TypedDict):
     attr: str
     new: Any
     callback_policy: NotRequired[list[Any]]
+    themed: NotRequired[bool]
 
 class MessageSent(TypedDict):
     kind: Literal["MessageSent"]
@@ -62,6 +63,10 @@ class MessageSent(TypedDict):
 class TitleChanged(TypedDict):
     kind: Literal["TitleChanged"]
     title: str
+
+class ThemeChanged(TypedDict):
+    kind: Literal["ThemeChanged"]
+    theme: dict[str, Any]
 
 class RootAdded(TypedDict):
     kind: Literal["RootAdded"]
@@ -98,6 +103,7 @@ type DocumentPatched = (
     ColumnsStreamed |
     ColumnsPatched |
     TitleChanged |
+    ThemeChanged |
     RootAdded |
     RootRemoved
 )
@@ -109,6 +115,7 @@ class DocJson(TypedDict):
     title: NotRequired[str]
     defs: NotRequired[list[ModelDef]]
     config: NotRequired[ModelDef]
+    theme: NotRequired[dict[str, Any]]
     roots: list[ModelRep]
     callbacks: NotRequired[dict[str, list[ModelRep]]]
 

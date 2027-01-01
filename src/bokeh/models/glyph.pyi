@@ -8,7 +8,7 @@
 from abc import abstractmethod
 from typing import TypedDict, Unpack
 
-from .._types import NonNegative
+from .._types import Color, NonNegative
 from ..core.has_props import HasProps
 from ..model.model import Model, _ModelInit
 from .coordinates import PlotMapping
@@ -16,9 +16,13 @@ from .graphics import PathPlacement
 from .sources import IndexedDataSource
 
 class _GlyphInit(_ModelInit, total=False):
-    ...
+    generated_colors: dict[str, Color]
+    series_index: int | None
 
 class Glyph(Model):
+    generated_colors: dict[str, Color]
+    series_index: int | None
+
     @abstractmethod
     def __init__(self, **kwargs: Unpack[_GlyphInit]) -> None: ...
 

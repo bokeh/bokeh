@@ -24,6 +24,11 @@ const runtime_custom_properties = Object.fromEntries([
   "--item-background-inactive-hatch",
   "--item-background-inactive-hatch-scale",
   "--size",                                     // builtin_icon.ts
+  "--bk-theme-active-surface", "--bk-theme-active-text", // document.ts
+  "--bk-theme-success", "--bk-theme-success-text",
+  "--bk-theme-warning", "--bk-theme-warning-text",
+  "--bk-theme-error", "--bk-theme-error-text",
+  "--bk-theme-info", "--bk-theme-info-text",
 ].map((prop) => [prop, "initial"]))
 
 // `vars.css` is adopted by every shadow root; other sheets only where listed.

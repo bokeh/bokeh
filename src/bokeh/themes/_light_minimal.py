@@ -7,6 +7,7 @@
 
 json = {
     "attrs": {
+        "DocumentConfig": {"color_scheme": "light"},
         "Axis": {
             "major_tick_line_alpha": 0,
             "major_tick_line_color": "#5B5B5B",

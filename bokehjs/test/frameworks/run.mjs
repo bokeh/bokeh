@@ -319,8 +319,40 @@ async function test_local_development_example() {
       throw new Error(`Vite didn't publish a URL for ${name}`)
     }
     await run_smoke_page(url, name, "local development example")
+    await test_mui_theme(new URL("mui.html", url).href)
   } finally {
     await server.close()
+  }
+}
+
+async function test_mui_theme(url) {
+  const {client, exceptions, network_errors} = await open_page(url)
+  try {
+    await client.emulateMedia({colorScheme: "light"})
+    const check = async (scheme, surface, color) => {
+      await client.waitForFunction(({scheme, surface, color}) => {
+        const target = document.querySelector("#weekly-chart")
+        const mount = target?.bokehMount
+        if (mount?.state !== "ready" || mount.document.appearance.color_scheme !== scheme) {
+          return false
+        }
+        const {document: doc} = mount
+        const plot = mount.view_lookup.get_one(doc.get_model_by_name("weekly-throughput"))
+        const button = mount.view_lookup.get_one(doc.get_model_by_name("forecast-toggle"))
+        const shipped = mount.view_lookup.get_one(doc.get_model_by_name("shipped-series"))
+        return plot.visuals.background_fill.get_fill_color() === surface &&
+          getComputedStyle(target.closest("section")).backgroundColor === surface &&
+          shipped.glyph.host_theme_color === color &&
+          getComputedStyle(button.el).getPropertyValue("--bk-host-theme-accent").trim() === color
+      }, {scheme, surface, color})
+    }
+    await client.getByRole("button", {name: "Light", exact: true}).click()
+    await check("light", "rgb(251, 253, 255)", "rgb(33, 87, 187)")
+    await client.getByRole("button", {name: "Dark", exact: true}).click()
+    await check("dark", "rgb(24, 36, 56)", "rgb(155, 184, 255)")
+    assert_page_clean(exceptions, network_errors, "Material UI theme integration")
+  } finally {
+    await client.close()
   }
 }
 
