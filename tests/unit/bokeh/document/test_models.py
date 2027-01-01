@@ -104,7 +104,7 @@ class _Graph:
 
     def change(self, rng: random.Random) -> None:
         node, other = rng.choice(self.nodes), rng.choice(self.nodes)
-        op = rng.randrange(14)
+        op = rng.randrange(18)
         if op == 0:
             node.child = other
         elif op == 1:
@@ -142,6 +142,14 @@ class _Graph:
                 node.js_remove_on_change("name", self.callback)
             else:
                 node.js_on_change("name", self.callback)
+        elif op == 14:
+            node.tags = [rng.choice([other.children, other.mapping, list(other.children)])]
+        elif op == 15 and node.tags:
+            node.tags[0] = rng.choice([other.children, other.mapping, list(other.children)])
+        elif op == 16:
+            self.callback.args["items"] = rng.choice([other.children, value(other.mapping), []])
+        elif op == 17:
+            node.tags = []
         if rng.random() < 0.1:
             node.name = rng.choice([None, "a", "b"])
 
@@ -161,6 +169,8 @@ class _Graph:
 
     def state(self) -> dict[str, object]:
         dm = self.doc.models
+        # A list whose owner isn't in the document is only looked at with the next change
+        dm.update_changed()
         expected = {m for root in self.doc._all_roots for m in root.references()}
         assert set(dm) == expected
         assert all(dm.get_by_id(m.id) is m and m.document is self.doc for m in expected)
@@ -1445,6 +1455,23 @@ class TestIncrementalUpdates:
         assert not d.models.seen(x.id)
         d.remove_root(callback)
         assert x.document is None
+
+    @pytest.mark.parametrize("models", [[], [Div]])
+    def test_equal_list_replaced_by_that_of_another_model(self, models: list[type[Div]]) -> None:
+        items = [cls() for cls in models]
+        d, row, x = Document(), Row(*items), Div()
+        callback = CustomJS(args={"items": list(items)}, code="")
+        row.js_on_change("visible", callback)
+        d.add_root(row)
+        events: list[object] = []
+        d.on_change(events.append)
+        callback.args["items"] = row.children
+        assert events == []
+        row.children.append(x)
+        assert d.models._refcounts == _counted_references(d)
+        row.children = []
+        assert x.document is d
+        assert not d.models.seen(x.id)
 
     def test_lists_do_not_keep_the_models_that_use_them_alive(self) -> None:
         d, row = Document(), Row()

@@ -787,6 +787,11 @@ class PropertyDescriptor[GetType, SetType = GetType]:
         # in some cases this could give us a new object for the value
         value = self.property.prepare_value(obj, self.name, value, hint=hint)
 
+        if self.has_ref and hint is None and self.property.matches(value, old):
+            # There is no event for equal values, but they can contain another list
+            # or dict than before, which may get different models later on.
+            obj._mark_references_changed({self.name: Undefined})
+
         self._set(obj, old, value, hint=hint)
 
     def _trigger(self, obj: HasProps, old: Any, value: Any, *,
