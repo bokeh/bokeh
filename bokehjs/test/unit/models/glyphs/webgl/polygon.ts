@@ -92,6 +92,8 @@ describe("polygon topology helpers", () => {
     const source = [0, 0, 1, 2, 2, 4]
     expect(is_affine_remap(source, [10, 5, 13, 9, 16, 13])).to.be.equal(true)
     expect(is_affine_remap(source, [10, 5, 13, 9, 17, 13])).to.be.equal(false)
+    expect(is_affine_remap(source, [10, 5, 13, 9])).to.be.equal(false)
+    expect(is_affine_remap(source, [10, 5, 13, 9, 16, 13, 19, 17])).to.be.equal(false)
 
     const vertical = [2, 0, 2, 1, 2, 2]
     expect(is_affine_remap(vertical, [8, 10, 8, 7, 8, 4])).to.be.equal(true)

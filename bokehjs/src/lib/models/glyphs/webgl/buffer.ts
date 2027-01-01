@@ -168,6 +168,7 @@ abstract class WrappedBuffer<ArrayType extends WrappedArrayType> {
   // the backing GPU buffer when `length` fluctuates below the high-water mark.
   update_subdata(length: number, is_scalar: boolean = false): void {
     assert(this.array != null, "WrappedBuffer not yet initialised")
+    assert(length >= 0 && length <= this.array.length, "WrappedBuffer subdata length out of bounds")
     if (this.buffer == null) {
       this.buffer = this.regl_wrapper.buffer({
         usage: "dynamic",

@@ -6,7 +6,7 @@ import {expect_pixel, region_has_ink} from "#framework/pixels"
 import {require_glglyph, WebGLScenario} from "#framework/webgl"
 import {xy} from "#framework/interactive"
 
-import {ColumnDataSource, LinearScale, Range1d} from "@bokehjs/models"
+import {ColumnDataSource, LinearScale, Patches, Range1d} from "@bokehjs/models"
 import type {ReglWrapper} from "@bokehjs/models/glyphs/webgl/regl_wrap"
 
 const {cos, PI, sin} = Math
@@ -309,5 +309,72 @@ describe("PatchesGL", () => {
     expect(gl._pan_offset).to.be.equal([0, 0])
     expect_pixel(view, [4.2, 5], [255, 0, 0, 255])
     expect_pixel(view, [3.8, 5], [255, 255, 255, 255])
+  })
+
+  it("should rebase on non-uniform zoom when a derived glyph uses dashed strokes", async () => {
+    const x_range = Range1d.create({start: 0, end: 10})
+    const y_range = Range1d.create({start: 0, end: 10})
+    const p = fig([300, 300], {
+      output_backend: "webgl", x_range, y_range,
+      x_axis_type: null, y_axis_type: null,
+      background_fill_color: "white", outline_line_color: null,
+    })
+    const renderer = p.patches({
+      xs: [[2, 8, 8, 2]],
+      ys: [[2, 2, 8, 8]],
+      fill_color: null,
+      line_color: "blue",
+      line_width: 4,
+    })
+    renderer.selection_glyph = Patches.create({
+      xs: {field: "xs"},
+      ys: {field: "ys"},
+      fill_color: null,
+      line_color: "red",
+      line_width: 4,
+      line_dash: [8, 8],
+    })
+    const {view} = await display(p)
+    const gl = require_glglyph(view.owner.get_one(renderer).glyph) as unknown as PatchesGLInternal
+
+    // Non-uniform x-only zoom within [0.5, 2.0] must rebase because selection_glyph is dashed.
+    x_range.setv({start: 1, end: 8})
+    await view.ready
+    expect(gl._pan_scale).to.be.equal([1, 1])
+    expect(gl._pan_offset).to.be.equal([0, 0])
+    expect_pixel(view, [2, 5], [0, 0, 255, 255])
+  })
+
+  it("should skip polygons with NaN line_width without forcing extra stroke layers", async () => {
+    const p = fig([300, 300], {
+      output_backend: "webgl", x_range: [0, 10], y_range: [0, 10],
+      x_axis_type: null, y_axis_type: null,
+      background_fill_color: "white", outline_line_color: null,
+    })
+    const source = ColumnDataSource.create({
+      data: {
+        xs: [[1, 3, 3, 1], [4, 6, 6, 4], [7, 9, 9, 7]],
+        ys: [[2, 2, 8, 8], [2, 2, 8, 8], [2, 2, 8, 8]],
+        lw: [4, NaN, 4],
+      },
+    })
+    const renderer = p.patches({
+      source, xs: {field: "xs"}, ys: {field: "ys"},
+      fill_color: null, line_color: "blue", line_width: {field: "lw"},
+    })
+    const {view} = await display(p)
+    const gl = require_glglyph(view.owner.get_one(renderer).glyph) as unknown as PatchesGLInternal
+    const clear_spy = sinon.spy(gl.regl_wrapper, "clear_framebuffer")
+    try {
+      view.invalidate_painters()
+      view.paint()
+      // Only the two disjoint finite-width polygons should be batched into 1 stroke layer.
+      expect(clear_spy.callCount).to.be.equal(1)
+      expect_pixel(view, [1, 5], [0, 0, 255, 255])
+      expect_pixel(view, [4, 5], [255, 255, 255, 255])
+      expect_pixel(view, [7, 5], [0, 0, 255, 255])
+    } finally {
+      clear_spy.restore()
+    }
   })
 })

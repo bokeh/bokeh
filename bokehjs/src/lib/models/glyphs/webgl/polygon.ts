@@ -196,7 +196,7 @@ export function simple_ring_indices(ring: number[]): number[] | null {
   return indices
 }
 
-export function is_affine_remap(source: ArrayLike<number>, mapped: ArrayLike<number>, len: number = source.length): boolean {
+export function is_affine_remap(source: ArrayLike<number>, mapped: ArrayLike<number>, len: number = mapped.length): boolean {
   if (source.length != len) {
     return false
   }

@@ -436,6 +436,9 @@ export class PatchesGL extends BaseGLGlyph {
       const halfwidth = 0.5 * (max(lw, 1.0) + aa)
       const miter_factor = aspect_ratio == 1.0 ? poly_miter_factors[i] : min(LINE_MITER_LIMIT, poly_miter_factors[i] * aspect_ratio)
       const padding = halfwidth * (join == join_lookup.miter ? miter_factor : SQRT2) + 0.5
+      if (!isFinite(padding)) {
+        continue
+      }
 
       const left = floor((x0 - padding) * sx_scale)
       const right = ceil((x1 + padding) * sx_scale)
@@ -845,6 +848,37 @@ export class PatchesGL extends BaseGLGlyph {
     return {ax, bx, ay, by, x_start, x_end, y_start, y_end}
   }
 
+  private _has_any_dashed_stroke(): boolean {
+    if (this._is_dashed) {
+      return true
+    }
+    const {selection_glyph, nonselection_glyph, hover_glyph, muted_glyph, decimated_glyph} = this.glyph.renderer
+    for (const view of [selection_glyph, nonselection_glyph, hover_glyph, muted_glyph, decimated_glyph]) {
+      if (view == null) {
+        continue
+      }
+      const patches_view = view as PatchesView
+      const gl = patches_view.glglyph
+      if (gl != null && !gl.visuals_changed) {
+        if (gl._is_dashed) {
+          return true
+        }
+        continue
+      }
+      const line_visuals = patches_view.visuals.line
+      if (line_visuals.doit) {
+        const {line_dash} = line_visuals
+        const n = line_dash.is_Scalar() ? 1 : line_dash.length
+        for (let i = 0; i < n; i++) {
+          if (normalize_dash_pattern(resolve_line_dash(line_dash.get(i))).length != 0) {
+            return true
+          }
+        }
+      }
+    }
+    return false
+  }
+
   _set_data(data_changed: boolean = true): void {
     const npoly = this.glyph.data_size
     const {scales} = this.glyph.renderer.coordinates
@@ -863,7 +897,7 @@ export class PatchesGL extends BaseGLGlyph {
         const non_uniform = abs(sx - sy) > 1e-4 * max(sx, sy)
         if (sx >= MIN_AFFINE_SCALE && sx <= MAX_AFFINE_SCALE &&
             sy >= MIN_AFFINE_SCALE && sy <= MAX_AFFINE_SCALE &&
-            !(this._is_dashed && non_uniform)) {
+            !(non_uniform && this._has_any_dashed_stroke())) {
           const cx = 0.5 * (current.x_start + current.x_end)
           const cy = 0.5 * (current.y_start + current.y_end)
           const dx = (current.ax * cx + current.bx) - sx * (base.ax * cx + base.bx)
@@ -907,15 +941,17 @@ export class PatchesGL extends BaseGLGlyph {
     const {data: sy_data, offsets: sy_offsets} = this.glyph.sys
     const sx_total = sx_data.length
     const sy_total = sy_data.length
+    const sx_count = sx_offsets.length
+    const sy_count = sy_offsets.length
 
     let total_coords = 0
     let total_elements = 0
 
     for (let i = 0; i < npoly; i++) {
       const sx_start = sx_offsets[i]
-      const sx_end = i + 1 < npoly ? sx_offsets[i + 1] : sx_total
+      const sx_end = i + 1 < sx_count ? sx_offsets[i + 1] : sx_total
       const sy_start = sy_offsets[i]
-      const sy_end = i + 1 < npoly ? sy_offsets[i + 1] : sy_total
+      const sy_end = i + 1 < sy_count ? sy_offsets[i + 1] : sy_total
       const len = min(sx_end - sx_start, sy_end - sy_start)
       const rings = extract_rings_into_scratch(sx_data, sx_start, sy_data, sy_start, len)
 
@@ -970,9 +1006,9 @@ export class PatchesGL extends BaseGLGlyph {
 
     for (let i = 0; i < npoly; i++) {
       const sx_start = sx_offsets[i]
-      const sx_end = i + 1 < npoly ? sx_offsets[i + 1] : sx_total
+      const sx_end = i + 1 < sx_count ? sx_offsets[i + 1] : sx_total
       const sy_start = sy_offsets[i]
-      const sy_end = i + 1 < npoly ? sy_offsets[i + 1] : sy_total
+      const sy_end = i + 1 < sy_count ? sy_offsets[i + 1] : sy_total
       const len = min(sx_end - sx_start, sy_end - sy_start)
       const all_rings = extract_rings_into_scratch(sx_data, sx_start, sy_data, sy_start, len)
       if (all_rings.length == 0) {
