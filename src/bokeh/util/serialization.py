@@ -354,6 +354,9 @@ def transform_array(array: npt.NDArray[Any]) -> npt.NDArray[Any]:
     '''
     array = convert_datetime_array(array)
 
+    if not array.dtype.isnative:
+        array = array.astype(array.dtype.newbyteorder("="))
+
     # XXX: as long as we can't support 64-bit integers, try to convert
     # to 32-bits. If not possible, let the serializer convert to a less
     # efficient representation and/or deal with any error messaging.
