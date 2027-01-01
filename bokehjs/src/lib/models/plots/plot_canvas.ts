@@ -631,6 +631,8 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
           }
         }
         if (isArray(panel)) {
+          let toolbar_item: Layoutable | undefined
+          const other_items: Layoutable[] = []
           const items = panel.map((subpanel) => {
             const item = set_layout(side, subpanel)
             if (item == null) {
@@ -638,7 +640,10 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
             }
             if (subpanel instanceof ToolbarPanel) {
               const dim = horizontal ? "width_policy" : "height_policy"
-              item.set_sizing({...item.sizing, [dim]: "min"})
+              item.set_sizing({...item.sizing, [dim]: "fit"})
+              toolbar_item = item
+            } else {
+              other_items.push(item)
             }
             return item
           }).filter((item) => item != null)
@@ -650,6 +655,22 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
           } else {
             layout = new Column(items)
             layout.set_sizing({width_policy: "min", height_policy: "max"})
+          }
+
+          if (toolbar_item != null) {
+            const tb_item = toolbar_item
+            layout.fixup_geometry = (outer, inner) => {
+              const other_size = other_items.reduce((total, item) => {
+                const size = item.measure({width: 0, height: 0})
+                return total + (horizontal ? size.width : size.height)
+              }, 0)
+              const available = max(0, (horizontal ? outer.width : outer.height) - other_size)
+              tb_item.set_sizing({
+                ...tb_item.sizing,
+                ...(horizontal ? {max_width: available} : {max_height: available}),
+              })
+              return [outer, inner]
+            }
           }
 
           layout.absolute = true
