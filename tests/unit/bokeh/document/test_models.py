@@ -55,7 +55,9 @@ from bokeh.models import (
     IndexFilter,
     InlineStyleSheet,
     Jitter,
+    Line,
     Menu,
+    RecordDataSource,
     Row,
     Scatter,
     Select,
@@ -1583,6 +1585,45 @@ class TestIncrementalUpdates:
         d = app()
         reconstruct_document(reconstruct_doc(client), d)
         assert d.roots[-1].text == "edited"
+
+    def test_model_shared_by_a_filter_that_is_assigned_later(self) -> None:
+        d, shared = Document(), IndexFilter([1], name="shared")
+        first, second = IndexedSubset(filter=shared), IndexedSubset(filter=IndexFilter([0]))
+        d.add_root(first)
+        d.add_root(second)
+        client = Document.from_json(d.to_json())
+        events: list[Any] = []
+        d.on_change(events.append)
+        second.filter = UnionFilter(operands=[IndexFilter([0])])
+        second.filter.operands.append(shared)
+        client.apply_json_patch(patch_doc(events).content)
+        first.filter = IndexFilter([2])
+        assert shared.document is d
+        edits: list[Any] = []
+        client.on_change(edits.append)
+        client.get_model_by_name("shared").indices = [2]
+        d.apply_json_patch(patch_doc(edits).content)
+        assert shared.indices == [2]
+        second.filter = IndexFilter([3])
+        assert shared.document is None
+        assert not d.models._unobserved
+
+    def test_plain_lists_are_only_tracked_for_models(self) -> None:
+        d = Document()
+        d.add_root(Div(tags=[["a"], {"b": [1]}]))
+        d.add_root(RecordDataSource(records=[{"a": 1}]))
+        d.add_root(Line(line_dash=[4, 2]))
+        assert not d.models._unobserved
+
+    @pytest.mark.parametrize("theme", ["dark_minimal", Theme(json={"attrs": {"Plot": {"title": "export"}}})])
+    def test_exporting_with_a_theme_keeps_the_models_of_the_document(self, theme: Any) -> None:
+        d, plot = Document(theme=Theme(json={"attrs": {"Plot": {"title": "original"}}})), XYPlot()
+        d.add_root(plot)
+        title = plot.title
+        embed(d, theme=theme).to_dict()
+        assert plot.title is title
+        assert title.document is d
+        assert Document.from_json(d.to_json()).roots[0].title.text == "original"
 
     def test_metadata_does_not_take_in_a_deleted_default(self) -> None:
         d, plot = Document(), XYPlot()
