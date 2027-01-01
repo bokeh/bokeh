@@ -37,7 +37,7 @@ from ..core.property.descriptors import PropertyDescriptor
 from ..core.property.wrappers import PropertyValueContainer
 from ..model import Model
 from ..model.util import (
-    can_get_models,
+    ContainerContents,
     has_immediate_references,
     has_unobserved_containers,
     visit_immediate_value_references,
@@ -47,10 +47,6 @@ from ..util.datatypes import MultiValuedDict
 if TYPE_CHECKING:
     from ..core.types import ID
     from .document import Document
-
-    type _Container = list[Any] | dict[Any, Any]
-    # Lists and dicts together with the models that were in them
-    type _Watched = list[tuple[_Container, list[Model]]]
 
 #-----------------------------------------------------------------------------
 # Globals and constants
@@ -97,7 +93,7 @@ class DocumentModelManager:
     _outgoing: dict[ID, list[Model]]
     _dirty: set[Model]
     # Models with plain lists or dicts of models, which can change without a notification
-    _unobserved: dict[Model, _Watched]
+    _unobserved: dict[Model, list[ContainerContents]]
     # Models with new plain lists or dicts of data that clients didn't get yet
     _unsent: set[Model]
     _known_to_clients: bool
@@ -237,6 +233,8 @@ class DocumentModelManager:
         ''' Clean up transient state of the document's models. '''
         if is_still_new is None:
             self._new_models.clear()
+            for model in self._unsent:
+                self.mark_changed(model)
             self._unsent.clear()
         else:
             self._new_models = set(new_model for new_model in self._new_models if is_still_new(new_model))
@@ -372,6 +370,8 @@ class DocumentModelManager:
         self._outgoing.clear()
         self._unobserved.clear()
         self._dirty.clear()
+        # Not the models that could not be attached
+        self._unsent = {model for model in self._unsent if self._models.get(model.id) is model}
 
     def _update(self) -> None:
         document = self._document()
@@ -390,7 +390,8 @@ class DocumentModelManager:
         walks = 0
         try:
             self._dirty.update(self._unsent)
-            self._dirty.update(model for model, watched in self._unobserved.items() if _has_other_models(watched))
+            self._dirty.update(model for model, watched in self._unobserved.items()
+                if model not in self._dirty and _has_other_models(watched))
             while True:
                 roots = document._all_roots
                 dirty, self._dirty = self._dirty, set()
@@ -513,24 +514,23 @@ class DocumentModelManager:
     def _read_references(self, model: Model) -> list[Model]:
         ''' The models immediately referenced by a model, once per reference. '''
         refs: list[Model] = []
-        containers: list[_Container] = []
+        containers: list[ContainerContents] = []
         visit_immediate_value_references(model, refs.append, containers)
-        watched: _Watched = []
-        nested: set[int] = set()
+        watched: list[ContainerContents] = []
         is_plain = False
-        for container in containers:
+        for index, contents in enumerate(containers):
+            container = contents.container
             if isinstance(container, PropertyValueContainer):
                 # Only the owners hear about changes, but these affect this model as well.
                 if container._holders is None:
                     container._holders = weakref.WeakSet()
                 container._holders.add(model)
-            else:
-                is_plain = True
-                # Comparing the outer containers covers the ones inside of them
-                if id(container) not in nested and can_get_models(container):
-                    models, inner = _models_in(container)
-                    watched.append((container, models))
-                    nested.update(id(item) for item in inner)
+                continue
+            is_plain = True
+            # Those with other contents are data, which can be large. Comparing
+            # a container covers the ones inside of it.
+            if (not container or contents.models) and not (watched and index < watched[-1].end):
+                watched.append(contents)
         if watched:
             self._unobserved[model] = watched
         else:
@@ -638,17 +638,11 @@ def _holds_references(model: Model, names: Iterable[str], *, with_containers: bo
     values = [descriptor._get(model) for descriptor in descriptors if isinstance(descriptor, PropertyDescriptor)]
     return any(has_immediate_references(value) or (with_containers and has_unobserved_containers(value)) for value in values)
 
-def _models_in(container: _Container) -> tuple[list[Model], list[_Container]]:
-    models: list[Model] = []
-    inner: list[_Container] = []
-    visit_immediate_value_references(container, models.append, inner)
-    return models, inner
-
-def _has_other_models(watched: _Watched) -> bool:
-    for container, known in watched:
+def _has_other_models(watched: list[ContainerContents]) -> bool:
+    for contents in watched:
         models: list[Model] = []
-        visit_immediate_value_references(container, models.append)
-        if len(models) != len(known) or any(a is not b for a, b in zip(models, known)):
+        visit_immediate_value_references(contents.container, models.append)
+        if len(models) != len(contents.models) or any(a is not b for a, b in zip(models, contents.models)):
             return True
     return False
 

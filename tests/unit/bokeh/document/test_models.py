@@ -1778,6 +1778,45 @@ class TestIncrementalUpdates:
         host.children = [Div()]
         assert host.children[0].document is d
 
+    def test_snapshot_before_a_change_is_sent(self) -> None:
+        d, _, select, host, sales, send = self._report_picker()
+        select.options = {"Reports": [(sales, "Sales")]}
+        send()
+        select.options = {"Reports": ["Summary"]}
+        select.options["Reports"].append((sales, "Sales"))
+        d.to_json()
+        send()
+        host.children = [Div(text="Summary")]
+        send()
+        assert sales.document is d
+
+    def test_model_that_could_not_be_attached_is_released(self) -> None:
+        d, host = Document(theme=Theme(json={"attrs": {"Select": {"disabled": True}}})), Column()
+        d.add_root(host)
+        d.to_json()
+        def fail(attr: str, old: Any, new: Any) -> None:
+            raise ValueError("failed")
+        select = Select(options={"Reports": ["Summary"]})
+        select.on_change("disabled", fail)
+        ref = weakref.ref(select)
+        with pytest.raises(ValueError, match="failed"):
+            host.children = [select]
+        host.children = []
+        del select
+        gc.collect()
+        assert ref() is None
+
+    def test_plain_list_used_twice_by_a_model(self) -> None:
+        d, selected, shown = Document(), [], Div()
+        state = {"main": Div(), "selected": selected}
+        host = Column(shown)
+        d.add_root(CustomJS(args={"state": state, "selected": selected}))
+        d.add_root(host)
+        del state["selected"]
+        selected.append(shown)
+        host.children = []
+        assert shown.document is d
+
     def test_nested_plain_containers_are_checked_once(self) -> None:
         d, host, data = Document(), Column(), {"x": [1, 2, 3]}
         d.add_root(CustomJS(args={"groups": [{"source": Div(), "initial": data}]}))
