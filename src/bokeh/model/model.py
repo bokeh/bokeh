@@ -72,8 +72,7 @@ from .docs import html_repr, process_example
 from .util import (
     HasDocumentRef,
     collect_models,
-    has_immediate_references,
-    has_unobserved_containers,
+    has_references_or_containers,
 )
 
 if TYPE_CHECKING:
@@ -1024,15 +1023,15 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
         if descriptor.property.has_ref and self._document is not None:
             document = self.document
             assert document is not None
-            if old is OldValueUnavailable or has_immediate_references(new) or has_immediate_references(old):
-                if setter is None:
-                    document.models.mark_unsent(self)
-                document.models.references_changed(self)
-            elif has_unobserved_containers(new):
-                if setter is None:
-                    document.models.mark_unsent(self)
-                else:
-                    document.models.mark_changed(self)
+            new_references, new_containers = has_references_or_containers(new)
+            old_references, old_containers = has_references_or_containers(old)
+            references = old is OldValueUnavailable or new_references or old_references
+            if setter is None and (references or new_containers):
+                document.models.mark_unsent(self)
+            elif references or new_containers or old_containers:
+                document.models.mark_changed(self)
+            if references:
+                document.models.update_changed()
         # chain up to invoke callbacks
         super()._trigger(descriptor.name, old, new, hint=hint, setter=setter)
         self._update_callback_policy_values(descriptor.name, new)
@@ -1070,8 +1069,10 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
         borrowed = False
         for name in old_values.keys() & self.properties_with_refs():
             old, new = old_values[name], getattr(self, name)
-            borrowed = borrowed or has_unobserved_containers(new)
-            if (has_immediate_references(old) or has_immediate_references(new)) and not self.lookup(name).property.matches(old, new):
+            new_references, new_containers = has_references_or_containers(new)
+            old_references, old_containers = has_references_or_containers(old)
+            borrowed = borrowed or new_containers or old_containers
+            if (old_references or new_references) and not self.lookup(name).property.matches(old, new):
                 changed.add(name)
         if changed or borrowed:
             document.models.mark_changed(self)

@@ -34,12 +34,10 @@ from typing import (
 )
 
 from ..core.property.descriptors import PropertyDescriptor
-from ..core.property.wrappers import PropertyValueContainer
 from ..model import Model
 from ..model.util import (
-    ContainerContents,
-    has_immediate_references,
-    has_unobserved_containers,
+    Containers,
+    has_references_or_containers,
     visit_immediate_value_references,
 )
 from ..util.datatypes import MultiValuedDict
@@ -93,7 +91,7 @@ class DocumentModelManager:
     _outgoing: dict[ID, list[Model]]
     _dirty: set[Model]
     # Models with plain lists or dicts of models, which can change without a notification
-    _unobserved: dict[Model, list[ContainerContents]]
+    _unobserved: dict[Model, list[tuple[list[Any] | dict[Any, Any], list[Model]]]]
     # Models with new plain lists or dicts of data that clients didn't get yet
     _unsent: set[Model]
     _known_to_clients: bool
@@ -514,28 +512,18 @@ class DocumentModelManager:
     def _read_references(self, model: Model) -> list[Model]:
         ''' The models immediately referenced by a model, once per reference. '''
         refs: list[Model] = []
-        containers: list[ContainerContents] = []
+        containers = Containers()
         visit_immediate_value_references(model, refs.append, containers)
-        watched: list[ContainerContents] = []
-        is_plain = False
-        for index, contents in enumerate(containers):
-            container = contents.container
-            if isinstance(container, PropertyValueContainer):
-                # Only the owners hear about changes, but these affect this model as well.
-                if container._holders is None:
-                    container._holders = weakref.WeakSet()
-                container._holders.add(model)
-                continue
-            is_plain = True
-            # Those with other contents are data, which can be large. Comparing
-            # a container covers the ones inside of it.
-            if (not container or contents.models) and not (watched and index < watched[-1].end):
-                watched.append(contents)
-        if watched:
-            self._unobserved[model] = watched
+        for container in containers.borrowed:
+            # Only the owners hear about changes, but these affect this model as well.
+            if container._holders is None:
+                container._holders = weakref.WeakSet()
+            container._holders.add(model)
+        if containers.watched:
+            self._unobserved[model] = containers.watched
         else:
             self._unobserved.pop(model, None)
-        if not is_plain or len(containers) > _MAX_DATA_CONTAINERS:
+        if not 0 < containers.plain_count <= _MAX_DATA_CONTAINERS:
             self._unsent.discard(model)
         elif self._known_to_clients and (model.id not in self._models or model in self._new_models):
             self._unsent.add(model)
@@ -636,13 +624,14 @@ def _holds_references(model: Model, names: Iterable[str], *, with_containers: bo
     # Unlike getattr, this allows required properties that are not set yet
     descriptors = (model.lookup(name) for name in names)
     values = [descriptor._get(model) for descriptor in descriptors if isinstance(descriptor, PropertyDescriptor)]
-    return any(has_immediate_references(value) or (with_containers and has_unobserved_containers(value)) for value in values)
+    found = [has_references_or_containers(value) for value in values]
+    return any(references or (with_containers and containers) for references, containers in found)
 
-def _has_other_models(watched: list[ContainerContents]) -> bool:
-    for contents in watched:
+def _has_other_models(watched: list[tuple[list[Any] | dict[Any, Any], list[Model]]]) -> bool:
+    for container, known in watched:
         models: list[Model] = []
-        visit_immediate_value_references(contents.container, models.append)
-        if len(models) != len(contents.models) or any(a is not b for a, b in zip(models, contents.models)):
+        visit_immediate_value_references(container, models.append)
+        if len(models) != len(known) or any(a is not b for a, b in zip(models, known)):
             return True
     return False
 

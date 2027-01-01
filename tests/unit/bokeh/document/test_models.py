@@ -1817,6 +1817,16 @@ class TestIncrementalUpdates:
         host.children = []
         assert shown.document is d
 
+    def test_empty_lists_of_removed_data_are_released(self) -> None:
+        d, source, host = Document(), RecordDataSource(records=[{"labels": []} for _ in range(5)]), Column()
+        d.add_root(source)
+        d.add_root(host)
+        d.to_json()
+        assert len(d.models._unobserved[source]) == 5
+        source.records = []
+        host.children = [Div()]
+        assert source not in d.models._unobserved
+
     def test_nested_plain_containers_are_checked_once(self) -> None:
         d, host, data = Document(), Column(), {"x": [1, 2, 3]}
         d.add_root(CustomJS(args={"groups": [{"source": Div(), "initial": data}]}))
