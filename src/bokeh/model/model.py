@@ -69,7 +69,12 @@ from ..themes import default as default_theme
 from ..util.callback_manager import EventCallbackManager, PropertyCallbackManager
 from ..util.serialization import make_id, reserve_id
 from .docs import html_repr, process_example
-from .util import HasDocumentRef, collect_models, has_immediate_references
+from .util import (
+    HasDocumentRef,
+    borrows_containers,
+    collect_models,
+    has_immediate_references,
+)
 
 if TYPE_CHECKING:
     from ..core.has_props import Setter
@@ -1019,9 +1024,10 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
         if descriptor.property.has_ref and self._document is not None:
             document = self.document
             assert document is not None
-            # A plain list or dict can change later without a notification
-            if old is OldValueUnavailable or type(new) in {list, dict} or has_immediate_references(new) or has_immediate_references(old):
+            if old is OldValueUnavailable or has_immediate_references(new) or has_immediate_references(old):
                 document.models.references_changed(self)
+            elif borrows_containers(new):
+                document.models.mark_changed(self)
         # chain up to invoke callbacks
         super()._trigger(descriptor.name, old, new, hint=hint, setter=setter)
         self._update_callback_policy_values(descriptor.name, new)
@@ -1056,11 +1062,13 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
         if "name" in old_values:
             document.models.update_name(self, old_values["name"], self.name)
         changed: set[str] = set()
+        borrowed = False
         for name in old_values.keys() & self.properties_with_refs():
             old, new = old_values[name], getattr(self, name)
+            borrowed = borrowed or borrows_containers(new)
             if (has_immediate_references(old) or has_immediate_references(new)) and not self.lookup(name).property.matches(old, new):
                 changed.add(name)
-        if changed:
+        if changed or borrowed:
             document.models.mark_changed(self)
         return changed
 

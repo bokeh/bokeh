@@ -260,6 +260,11 @@ class Serializer:
         if self._collect_models:
             self._model_types[cls] = None
 
+    @property
+    def serialized_model_ids(self) -> set[ID]:
+        ''' The IDs of all models that have been serialized so far. '''
+        return {cast(ModelRef, ref)["$ref"] for ref in self._references.values() if "$ref" in ref}
+
     def has_ref(self, obj: Any) -> bool:
         return id(obj) in self._references
 

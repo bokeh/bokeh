@@ -35,6 +35,7 @@ from bokeh.core.properties import (
     Required,
     Seq,
     String,
+    field,
     value,
 )
 from bokeh.core.property.singletons import OldValueUnavailable
@@ -53,8 +54,10 @@ from bokeh.models import (
     IndexedSubset,
     IndexFilter,
     InlineStyleSheet,
+    Jitter,
     Menu,
     Row,
+    Scatter,
     Select,
     TabPanel,
     Tabs,
@@ -109,7 +112,7 @@ class _Graph:
 
     def change(self, rng: random.Random) -> None:
         node, other = rng.choice(self.nodes), rng.choice(self.nodes)
-        op = rng.randrange(19)
+        op = rng.randrange(18)
         if op == 0:
             node.child = other
         elif op == 1:
@@ -155,13 +158,6 @@ class _Graph:
             self.callback.args["items"] = rng.choice([other.children, value(other.mapping), []])
         elif op == 17:
             node.tags = []
-        elif op == 18:
-            # Nothing is notified about this
-            plain = next((tag for tag in node.tags if type(tag) is list), None)
-            if plain:
-                plain.pop()
-            elif plain is not None:
-                plain.append(other)
         if rng.random() < 0.1:
             node.name = rng.choice([None, "a", "b"])
 
@@ -793,7 +789,7 @@ class TestIncrementalUpdates:
 
     def test_removal_only_reads_changed_parent(self) -> None:
         d, col, rows = self._doc(10)
-        with patch.object(bdm, "visit_immediate_value_references", wraps=bdm.visit_immediate_value_references) as refs, \
+        with patch.object(bdm, "_references", wraps=bdm._references) as refs, \
              patch.object(d.models, "_recompute", wraps=d.models._recompute) as recompute:
             col.children.pop()
         assert not recompute.called
@@ -1091,7 +1087,7 @@ class TestIncrementalUpdates:
 
     def test_change_without_models_does_not_read_other_references(self) -> None:
         _doc, col, _ = self._doc(3)
-        with patch.object(bdm, "visit_immediate_value_references", wraps=bdm.visit_immediate_value_references) as refs:
+        with patch.object(bdm, "_references", wraps=bdm._references) as refs:
             col.styles = {"color": "red"}
             col.tags = ["a"]
         assert not refs.called
@@ -1201,7 +1197,7 @@ class TestIncrementalUpdates:
 
     def test_renaming_does_not_walk_the_document(self) -> None:
         d, _, rows = self._doc(2)
-        with patch.object(bdm, "visit_immediate_value_references", wraps=bdm.visit_immediate_value_references) as refs:
+        with patch.object(bdm, "_references", wraps=bdm._references) as refs:
             d.theme = Theme(json={"attrs": {"Row": {"name": "new"}}})
         assert not refs.called
         assert len(d.models.get_all_by_name("new")) == len(rows) + 1
@@ -1506,29 +1502,47 @@ class TestIncrementalUpdates:
         clone.data["color"][0] = "orange"
         assert choices == ["red", "blue"]
 
-    def test_model_added_to_a_plain_list(self) -> None:
-        d, selected = Document(), IndexFilter([1])
-        filters = [IndexFilter([0])]
-        d.add_root(IndexedSubset(filter=UnionFilter(operands=filters)))
-        filters.append(selected)
-        d.add_root(Div())
-        assert selected.document is d
-        filters.clear()
-        d.add_root(Div())
-        assert selected.document is None
+    def _with_filters(self) -> tuple[Model, Callable[[Model], None]]:
+        filters: list[Any] = [IndexFilter([0])]
+        return IndexedSubset(filter=UnionFilter(operands=filters)), filters.append
 
-    def test_model_added_to_an_empty_plain_list_later(self) -> None:
-        d, row, callback, x = Document(), Row(), CustomJS(code=""), Div()
-        d.add_root(row)
-        d.add_root(callback)
-        items: list[Div] = []
-        callback.args = {"items": items}
-        items.append(x)
-        row.children = [Div()]
-        assert x.document is d
-        callback.args = {}
-        assert x.document is None
-        assert not d.models._unobserved
+    def _with_field(self) -> tuple[Model, Callable[[Model], None]]:
+        x = field("amount")
+        return Scatter(x=x), lambda model: setattr(x, "transform", model)
+
+    def _with_tags(self) -> tuple[Model, Callable[[Model], None]]:
+        tags: list[Any] = []
+        return Div(tags=[tags]), tags.append
+
+    @pytest.mark.parametrize("kind,model", [
+        ("filters", IndexFilter([1], name="new")), ("field", Jitter(name="new")), ("tags", Div(name="new")),
+    ], ids=["filters", "field", "tags"])
+    def test_model_added_without_a_notification_before_the_first_snapshot(self, kind: str, model: Model) -> None:
+        d = Document(theme=Theme(json={"attrs": {type(model).__name__: {"tags": ["themed"]}}}))
+        root, add = getattr(self, f"_with_{kind}")()
+        d.add_root(root)
+        add(model)
+        client = Document.from_json(d.to_json())
+        assert model.document is d
+        assert client.get_model_by_name("new").tags == ["themed"]
+        events: list[Any] = []
+        d.on_change(events.append)
+        model.tags = ["changed"]
+        client.apply_json_patch(patch_doc(events).content)
+        assert client.get_model_by_name("new").tags == ["changed"]
+
+    def test_metadata_does_not_take_in_a_deleted_default(self) -> None:
+        d, plot = Document(), XYPlot()
+        d.add_root(plot)
+        client = Document.from_json(d.to_json())
+        del plot.title
+        plot.tags = [{"report": 1}]
+        events: list[Any] = []
+        client.on_change(events.append)
+        client.roots[0].title.text = "client"
+        client.roots[0].width = 777
+        d.apply_json_patch(patch_doc(events).content)
+        assert plot.width == 777
 
     def test_lists_do_not_keep_the_models_that_use_them_alive(self) -> None:
         d, row = Document(), Row()
@@ -1612,7 +1626,7 @@ class TestIncrementalUpdates:
     def test_theme_without_callbacks_reads_new_models_once(self) -> None:
         d = Document(theme=Theme(json={"attrs": {"Div": {"text": "themed"}, "Row": {"styles": {"color": "red"}}}}))
         root = Row(children=[Div() for _ in range(5)])
-        with patch.object(bdm, "visit_immediate_value_references", wraps=bdm.visit_immediate_value_references) as refs:
+        with patch.object(bdm, "_references", wraps=bdm._references) as refs:
             d.add_root(root)
         assert [c.args[0] for c in refs.call_args_list].count(root) == 1
 

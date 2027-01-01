@@ -171,7 +171,7 @@ def _build_result(spec: EmbedSpec) -> EmbedResult:
             document_json = (
                 document.to_static_json(deferred=False)
                 if spec.serialization == "static"
-                else document.to_json(deferred=False)
+                else document._to_json(deferred=False)
             )
         if captured.captured:
             from .resources import requirements_for_models
