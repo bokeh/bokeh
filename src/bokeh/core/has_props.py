@@ -796,37 +796,30 @@ class HasProps(Serializable):
         if old_dict is property_values:
             return
 
+        # Changing how this set is built can change the order of theme callbacks.
         removed: set[str] = set()
-        # we're doing a little song-and-dance to avoid storing __themed_values__ or
-        # an empty dict, if there's no theme that applies to this HasProps instance.
         if old_dict is not None:
             removed.update(set(old_dict.keys()))
-        added = set(property_values.keys())
-        old_values: dict[str, Any] = {}
-        for k in added.union(removed):
-            descriptor = self.lookup(k)
+
+        old_values = []
+        for name in set(property_values.keys()).union(removed):
+            descriptor = self.lookup(name)
             if not isinstance(descriptor, PropertyDescriptor):
                 continue
-            if k not in self._property_values and descriptor.default_is_unset(self, property_values):
-                raise UnsetValueError(f"applying this theme would unset {self}.{k}")
-            old_values[k] = descriptor._get(self)
+            if name not in self._property_values and descriptor.default_is_unset(self, property_values):
+                raise UnsetValueError(f"applying this theme would unset {self}.{name}")
+            old_values.append((descriptor, descriptor._get(self)))
 
         if len(property_values) > 0:
             setattr(self, '__themed_values__', property_values)
         elif hasattr(self, '__themed_values__'):
             delattr(self, '__themed_values__')
 
-        # Property container values might be cached even if unmodified. Invalidate
-        # any cached values that are not modified at this point.
-        for k, v in old_values.items():
-            if k in self._materialized_themed_defaults:
-                del self._materialized_themed_defaults[k]
-
-        # Emit any change notifications that result
-        for k, v in old_values.items():
-            descriptor = self.lookup(k)
-            if isinstance(descriptor, PropertyDescriptor):
-                descriptor.trigger_if_changed(self, v)
+        # Callbacks can read other properties, so invalidate all affected defaults first.
+        for descriptor, _ in old_values:
+            self._materialized_themed_defaults.pop(descriptor.name, None)
+        for descriptor, old in old_values:
+            descriptor.trigger_if_changed(self, old)
 
     def unapply_theme(self) -> None:
         ''' Remove any themed values and restore defaults.

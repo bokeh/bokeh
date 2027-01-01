@@ -88,26 +88,11 @@ export const documents: Document[] = []
 
 export const DEFAULT_TITLE = "Bokeh Application"
 
-function immediate_refs(value: unknown): HasProps[] {
-  const refs: HasProps[] = []
-  const collector = {
-    add(ref: HasProps): void {
-      refs.push(ref)
-    },
-
-    has(_ref: HasProps): boolean {
-      return false
-    },
-  }
-  HasProps._value_record_references(value, collector, {recursive: false})
-  return refs
-}
-
 function immediate_model_refs(model: HasProps): HasProps[] {
   const refs: HasProps[] = []
   for (const prop of model.syncable_properties()) {
     if (!prop.is_unset && prop.may_have_refs) {
-      refs.push(...immediate_refs(prop.get_value()))
+      HasProps.visit_immediate_refs(prop.get_value(), (ref) => refs.push(ref))
     }
   }
   return refs
@@ -128,9 +113,7 @@ function models_with_ids(values: unknown[]): Set<HasProps> {
   }
 
   for (const value of values) {
-    for (const ref of immediate_refs(value)) {
-      count(ref)
-    }
+    HasProps.visit_immediate_refs(value, count)
   }
 
   const queue = [...counts.keys()]
@@ -524,8 +507,7 @@ export class Document implements Equatable {
   }
 
   partially_update_all_models(value: unknown): void {
-    const refs = new Set<HasProps>()
-    HasProps._value_record_references(value, refs, {recursive: false})
+    const refs = HasProps.references(value, {recursive: false})
     for (const ref of refs) {
       if (!this._all_models.has(ref.id)) {
         ref.attach_document(this)
