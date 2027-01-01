@@ -19,7 +19,7 @@ import weakref
 from collections import Counter
 from collections.abc import Iterable, Iterator
 from contextlib import nullcontext
-from typing import Any
+from typing import Any, Callable
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -34,6 +34,7 @@ from bokeh.core.properties import (
     Required,
     Seq,
     String,
+    value,
 )
 from bokeh.core.property.singletons import OldValueUnavailable
 from bokeh.core.types import ID
@@ -1424,6 +1425,26 @@ class TestIncrementalUpdates:
         assert x.document is None
         other.add_root(x)
         assert x.document is other
+
+    @pytest.mark.parametrize("use", [
+        lambda callback, items: callback.args.update(items=items),
+        lambda callback, items: setattr(callback, "args", {"items": items}),
+        lambda callback, items: setattr(callback, "tags", [items]),
+        lambda callback, items: setattr(callback, "args", {"nested": {"items": items}}),
+        lambda callback, items: setattr(callback, "args", {"items": value(items)}),
+    ])
+    def test_empty_list_used_by_another_model_later(self, use: Callable[[CustomJS, Any], None]) -> None:
+        d, row, callback, x = Document(), Row(), CustomJS(code=""), Div()
+        d.add_root(row)
+        d.add_root(callback)
+        use(callback, row.children)
+        row.children.append(x)
+        assert d.models._refcounts == _counted_references(d)
+        row.children = []
+        assert x.document is d
+        assert not d.models.seen(x.id)
+        d.remove_root(callback)
+        assert x.document is None
 
     def test_lists_do_not_keep_the_models_that_use_them_alive(self) -> None:
         d, row = Document(), Row()

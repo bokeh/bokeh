@@ -219,14 +219,20 @@ class _FoundReference(Exception):
     pass
 
 def has_immediate_references(value: Any) -> bool:
-    ''' Whether a value is or contains a Model, without recursing into Models. '''
+    ''' Whether a value is or contains a Model, without recursing into Models.
+
+    This includes the lists and dicts of other properties, which can get
+    models later on.
+
+    '''
+    containers: list[PropertyValueContainer] = []
     def found(_: Model) -> None:
         raise _FoundReference
     try:
-        visit_value_and_its_immediate_references(value, found)
+        visit_value_and_its_immediate_references(value, found, containers)
     except _FoundReference:
         return True
-    return False
+    return bool(containers)
 
 def visit_value_and_its_immediate_references(
     obj: Any, visitor: Callable[[Model], None], containers: list[PropertyValueContainer] | None = None,
@@ -265,6 +271,8 @@ def visit_value_and_its_immediate_references(
             visit_immediate_value_references(obj, visitor, containers)
     elif is_dataclass(obj):
         for _, value in entries(obj):
+            if containers is not None and isinstance(value, PropertyValueContainer):
+                containers.append(value)
             visit_value_and_its_immediate_references(value, visitor, containers)
 
 #-----------------------------------------------------------------------------

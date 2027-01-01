@@ -175,15 +175,18 @@ class PropertyValueContainer:
     def _notify_owners(self, old: Any, hint: DocumentPatchedEvent | None = None) -> None:
         # Callbacks can add owners, e.g. by cloning a model
         owners = list(self._owners)
-        for holder in list(self._holders or ()):
-            if holder.document is not None:
-                holder.document.models.mark_changed(holder)
+        self._mark_holders()
         if len(owners) > 1:
             # All owners changed at once, but are notified one after the other
             for (owner, descriptor) in owners:
                 owner._mark_references_changed({descriptor.name: old})
         for (owner, descriptor) in owners:
             descriptor._notify_mutated(owner, old, hint=hint)
+
+    def _mark_holders(self) -> None:
+        for holder in list(self._holders or ()):
+            if holder.document is not None:
+                holder.document.models.mark_changed(holder)
 
     def _saved_copy(self) -> Any:
         raise RuntimeError("Subtypes must implement this to make a backup copy")
@@ -456,6 +459,8 @@ class PropertyValueColumnData(PropertyValueDict[Sequence[Any]]):
                 cols |= set(E.keys())
             else:
                 cols |= { x[0] for x in E }
+
+        self._mark_holders()
 
         # we must loop ourselves here instead of calling _notify_owners
         # because the hint is customized for each owner separately
