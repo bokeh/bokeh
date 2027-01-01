@@ -175,6 +175,15 @@ class Either[GetType, SetType = GetType](ParameterizedProperty[GetType, SetType]
         msg = "" if not detail else f"expected an element of either {nice_join([ str(param) for param in self.type_params ])}, got {value!r}"
         raise ValidationError(msg)
 
+    def matches(self, new: Any, old: Any) -> bool:
+        if not super().matches(new, old):
+            return False
+        # Equal values can have different types, e.g. 1 == True
+        for param in self.type_params:
+            if param.is_valid(new) and param.is_valid(old):
+                return param.matches(new, old)
+        return False
+
     def wrap(self, value: GetType) -> GetType:
         for tp in self.type_params:
             value = tp.wrap(value)
