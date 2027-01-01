@@ -9,7 +9,9 @@ import {HasProps} from "@bokehjs/core/has_props"
 import {DOMView} from "@bokehjs/core/dom_view"
 import {ModelResolver} from "@bokehjs/core/resolvers"
 import {is_equal} from "@bokehjs/core/util/eq"
-import {defer} from "@bokehjs/core/util/defer"
+import {defer, paint} from "@bokehjs/core/util/defer"
+import {Column} from "@bokehjs/models/layouts/column"
+import {Div} from "@bokehjs/models/widgets/div"
 import {register_standard_models} from "@bokehjs/models/register"
 import {version as js_version} from "@bokehjs/version"
 
@@ -78,6 +80,38 @@ describe("embed", () => {
       } finally {
         finish_deferred_view = undefined
         await mounted.dispose()
+      }
+    })
+
+    it("doesn't trigger ResizeObserver loop errors with notifications or multiple roots", async () => {
+      const errors: string[] = []
+      const on_error = (event: ErrorEvent) => {
+        if (event.message.includes("ResizeObserver")) {
+          errors.push(event.message)
+        }
+      }
+      window.addEventListener("error", on_error)
+      const target = document.createElement("div")
+      document.body.append(target)
+      try {
+        for (const roots of [
+          [Column.create({children: [Div.create({text: "one"}), Div.create({text: "two"})]})],
+          [
+            Column.create({children: [Div.create({text: "one"}), Div.create({text: "two"})]}),
+            Column.create({children: [Div.create({text: "three"}), Div.create({text: "four"})]}),
+          ],
+        ]) {
+          const doc = new Document({roots})
+          const mounted = mount(doc, target)
+          await mounted.ready
+          await paint()
+          await paint()
+          await mounted.dispose()
+        }
+        expect(errors).to.be.empty
+      } finally {
+        window.removeEventListener("error", on_error)
+        target.remove()
       }
     })
   })
