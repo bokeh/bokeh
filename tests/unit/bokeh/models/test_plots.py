@@ -48,6 +48,7 @@ from bokeh.models import (
     ZoomInTool,
     ZoomOutTool,
 )
+from bokeh.models.dom import HTML
 from bokeh.plotting import figure
 
 #-----------------------------------------------------------------------------
@@ -474,6 +475,22 @@ def test_Plot_hold_restores_after_exception() -> None:
             raise RuntimeError("boom")
 
     assert plot.hold_render is False
+
+def test_Plot_no_data_message_is_None_by_default() -> None:
+    # issue #9473: the message is opt-in, so existing plots don't change
+    assert XYPlot().no_data_message is None
+    assert figure().no_data_message is None
+
+@pytest.mark.parametrize("message", ["No data", HTML(html="<b>No</b> data")])
+def test_Plot_no_data_message_accepts_text_and_HTML(message: str | HTML) -> None:
+    # issue #9473
+    plot = figure(no_data_message=message)
+    assert plot.no_data_message is message
+
+def test_Plot_no_data_message_rejects_other_values() -> None:
+    # issue #9473
+    with pytest.raises(ValueError):
+        XYPlot(no_data_message=10)
 
 def test_remove_tools_single():
     pan = PanTool()

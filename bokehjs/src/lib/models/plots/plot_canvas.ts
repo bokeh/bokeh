@@ -9,6 +9,7 @@ import {Canvas} from "../canvas/canvas"
 import {RendererView} from "../renderers/renderer"
 import type {Renderer} from "../renderers/renderer"
 import {CompositeRendererView} from "../renderers/composite_renderer"
+import {DataRendererView} from "../renderers/data_renderer"
 import type {DataRenderer} from "../renderers/data_renderer"
 import type {Range} from "../ranges/range"
 import type {Tool} from "../tools/tool"
@@ -185,6 +186,8 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
   protected _toolbar?: ToolbarPanel
   protected _attribution: Panel
   protected _notifications: Panel
+  protected _no_data: Panel
+  protected _no_data_element: ElementLike | null = null
 
   get toolbar_panel(): ToolbarPanelView | null {
     return this._toolbar != null ? this.views.find_one(this._toolbar) : null
@@ -438,6 +441,25 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
         }
       `],
     })
+
+    this._no_data = Panel.create({
+      position: Node.create({target: "frame", symbol: "center"}),
+      anchor: "center",
+      elements: [],
+      css_variables: {
+        "--max-width": Node.create({target: "frame", symbol: "width"}),
+      },
+      stylesheets: [`
+        :host {
+          width: max-content;
+          max-width: var(--max-width);
+          text-align: center;
+          /* let pan, wheel zoom, etc. that start on the message reach the canvas */
+          pointer-events: none;
+        }
+      `],
+    })
+    this._update_no_data_element()
   }
 
   override get elements(): ElementLike[] {
@@ -454,6 +476,7 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
       this._inner_right_panel,
       this._attribution,
       this._notifications,
+      this._no_data,
       ...super.elements,
     ]
   }
@@ -990,6 +1013,38 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
     // TODO this._attribution.title = contents_el.textContent!.replace(/\s*\n\s*/g, " ")
   }
 
+  protected _update_no_data_element(): void {
+    const {no_data_message} = this.model
+    this._no_data_element = isString(no_data_message) ? Div.create({children: [no_data_message]}) : no_data_message
+  }
+
+  /**
+   * Whether any data renderer has data with finite coordinates. Annotations
+   * don't count, even when they take part in auto-ranging.
+   */
+  protected _has_data(): boolean {
+    for (const renderer of this.model.data_renderers) {
+      const renderer_view = this.renderer_views.get(renderer)
+      if (renderer_view instanceof DataRendererView) {
+        // an empty bbox has x0 > x1 and y0 > y1, and NaN fails both checks
+        const {x0, x1, y0, y1} = renderer_view.bounds()
+        if (x0 <= x1 || y0 <= y1) {
+          return true
+        }
+      }
+    }
+    return false
+  }
+
+  protected _update_no_data(): void {
+    const element = this._no_data_element
+    const displayed = element != null && !this._has_data() ? element : null
+    const [current = null] = this._no_data.elements
+    if (displayed != current) {
+      this._no_data.elements = displayed != null ? [displayed] : []
+    }
+  }
+
   protected async _build_renderers(): Promise<BuildResult<Renderer>> {
     this.computed_renderers = [...this._compute_renderers()]
     const result = await build_views(this.renderer_views, this.computed_renderers, {parent: this})
@@ -1095,6 +1150,9 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
       }
       this.invalidate_layout()
     })
+
+    const {no_data_message} = this.model.properties
+    this.on_change(no_data_message, () => this._update_no_data_element())
 
     const {hold_render} = this.model.properties
     this.on_change(hold_render, () => {
@@ -1322,6 +1380,8 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
     }
 
     this._capture_initial_ranges()
+
+    this._update_no_data()
 
     for (const element_view of this.element_views) {
       element_view.reposition()

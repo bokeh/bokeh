@@ -6390,6 +6390,7 @@
     reset_policy: "standard",
     hold_render: false,
     attribution: [],
+    no_data_message: null,
   },
   PolarPlot: {
     __extends__: "Plot",
