@@ -33,12 +33,14 @@ from typing import (
     Iterator,
 )
 
-from ..core.property.bases import Property
-from ..core.property.container import List, Seq
 from ..core.property.descriptors import PropertyDescriptor
 from ..core.property.wrappers import PropertyValueContainer
 from ..model import Model
-from ..model.util import has_immediate_references, visit_immediate_value_references
+from ..model.util import (
+    can_get_models,
+    has_immediate_references,
+    visit_immediate_value_references,
+)
 from ..util.datatypes import MultiValuedDict
 
 if TYPE_CHECKING:
@@ -86,7 +88,7 @@ class DocumentModelManager:
     _counted_models: dict[ID, Model]
     _outgoing: dict[ID, list[Model]]
     _dirty: set[Model]
-    # Models with a plain list in a property, which can change without a notification
+    # Models with plain lists or dicts of models, which can change without a notification
     _unobserved: set[Model]
     _known_to_clients: bool
     _updating: bool
@@ -473,11 +475,20 @@ class DocumentModelManager:
         return detached, list(discovered.values())
 
     def _read_references(self, model: Model) -> list[Model]:
-        if _has_plain_list(model):
-            self._unobserved.add(model)
-        else:
-            self._unobserved.discard(model)
-        return _references(model)
+        ''' The models immediately referenced by a model, once per reference. '''
+        refs: list[Model] = []
+        containers: list[list[Any] | dict[Any, Any]] = []
+        visit_immediate_value_references(model, refs.append, containers)
+        self._unobserved.discard(model)
+        for container in containers:
+            if isinstance(container, PropertyValueContainer):
+                # Only the owners hear about changes, but these affect this model as well.
+                if container._holders is None:
+                    container._holders = weakref.WeakSet()
+                container._holders.add(model)
+            elif can_get_models(container):
+                self._unobserved.add(model)
+        return refs
 
     def _sync(self, document: Document, removed: list[Model], added: list[Model]) -> None:
         nested_updates = self._nested_updates
@@ -573,37 +584,6 @@ def _holds_references(model: Model, names: Iterable[str]) -> bool:
     # Unlike getattr, this allows required properties that are not set yet
     descriptors = (model.lookup(name) for name in names)
     return any(isinstance(descriptor, PropertyDescriptor) and has_immediate_references(descriptor._get(model)) for descriptor in descriptors)
-
-_sequences_of_models: weakref.WeakKeyDictionary[type[Model], tuple[str, ...]] = weakref.WeakKeyDictionary()
-
-def _has_plain_list(model: Model) -> bool:
-    ''' Whether a property such as ``UnionFilter.operands`` has a list of models
-    that doesn't notify about changes, unlike those of ``List`` properties.
-
-    '''
-    cls = type(model)
-    names = _sequences_of_models.get(cls)
-    if names is None:
-        names = tuple(name for name, prop in cls.properties_with_refs().items() if _accepts_sequence_of_models(prop))
-        _sequences_of_models[cls] = names
-    return any(type(getattr(model, name)) is list for name in names)
-
-def _accepts_sequence_of_models(prop: Property[Any]) -> bool:
-    if isinstance(prop, Seq):
-        return not isinstance(prop, List) and prop.item_type.has_ref
-    return any(_accepts_sequence_of_models(param) for param in getattr(prop, "type_params", ()) if isinstance(param, Property))
-
-def _references(model: Model) -> list[Model]:
-    ''' The models immediately referenced by a model, once per reference. '''
-    refs: list[Model] = []
-    containers: list[PropertyValueContainer] = []
-    visit_immediate_value_references(model, refs.append, containers)
-    for container in containers:
-        # Only the owners hear about changes, but these affect this model as well.
-        if container._holders is None:
-            container._holders = weakref.WeakSet()
-        container._holders.add(model)
-    return refs
 
 def _difference(old: list[Model], new: list[Model]) -> tuple[list[Model], list[Model]]:
     ''' Return removed and added references, including repetitions. '''

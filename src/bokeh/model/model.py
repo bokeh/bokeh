@@ -71,9 +71,9 @@ from ..util.serialization import make_id, reserve_id
 from .docs import html_repr, process_example
 from .util import (
     HasDocumentRef,
-    borrows_containers,
     collect_models,
     has_immediate_references,
+    has_unobserved_containers,
 )
 
 if TYPE_CHECKING:
@@ -1026,7 +1026,7 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
             assert document is not None
             if old is OldValueUnavailable or has_immediate_references(new) or has_immediate_references(old):
                 document.models.references_changed(self)
-            elif borrows_containers(new):
+            elif has_unobserved_containers(new):
                 document.models.mark_changed(self)
         # chain up to invoke callbacks
         super()._trigger(descriptor.name, old, new, hint=hint, setter=setter)
@@ -1065,7 +1065,7 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
         borrowed = False
         for name in old_values.keys() & self.properties_with_refs():
             old, new = old_values[name], getattr(self, name)
-            borrowed = borrowed or borrows_containers(new)
+            borrowed = borrowed or has_unobserved_containers(new)
             if (has_immediate_references(old) or has_immediate_references(new)) and not self.lookup(name).property.matches(old, new):
                 changed.add(name)
         if changed or borrowed:

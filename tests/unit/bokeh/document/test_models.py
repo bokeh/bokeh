@@ -27,6 +27,7 @@ import pytest
 
 from bokeh.core.has_props import Local
 from bokeh.core.properties import (
+    AnyRef,
     ColumnData,
     Dict,
     Instance,
@@ -44,9 +45,10 @@ from bokeh.document import Document
 from bokeh.embed import embed
 from bokeh.events import DocumentReady
 from bokeh.io.doc import patch_curdoc
-from bokeh.model import Model, Throttle
+from bokeh.model import DataModel, Model, Throttle
 from bokeh.model.util import visit_immediate_value_references
 from bokeh.models import (
+    Button,
     Column,
     ColumnDataSource,
     CustomJS,
@@ -61,6 +63,7 @@ from bokeh.models import (
     Row,
     Scatter,
     Select,
+    Slider,
     TabPanel,
     Tabs,
     UnionFilter,
@@ -90,6 +93,9 @@ def _counted_references(doc: Document) -> dict[ID, int]:
         visit_immediate_value_references(model, refs.append)
     return Counter(ref.id for ref in refs)
 
+class AnyData(DataModel, Local):
+    items = AnyRef(default=None)
+
 class NodeWithOwnReferences(Model, Local):
     required = Required(Instance(Model))
 
@@ -114,7 +120,7 @@ class _Graph:
 
     def change(self, rng: random.Random) -> None:
         node, other = rng.choice(self.nodes), rng.choice(self.nodes)
-        op = rng.randrange(18)
+        op = rng.randrange(19)
         if op == 0:
             node.child = other
         elif op == 1:
@@ -160,6 +166,13 @@ class _Graph:
             self.callback.args["items"] = rng.choice([other.children, value(other.mapping), []])
         elif op == 17:
             node.tags = []
+        elif op == 18:
+            # Nothing is notified about this
+            plain = next((tag for tag in node.tags if type(tag) is list), None)
+            if plain:
+                plain.pop()
+            elif plain is not None:
+                plain.append(other)
         if rng.random() < 0.1:
             node.name = rng.choice([None, "a", "b"])
 
@@ -791,7 +804,7 @@ class TestIncrementalUpdates:
 
     def test_removal_only_reads_changed_parent(self) -> None:
         d, col, rows = self._doc(10)
-        with patch.object(bdm, "_references", wraps=bdm._references) as refs, \
+        with patch.object(bdm, "visit_immediate_value_references", wraps=bdm.visit_immediate_value_references) as refs, \
              patch.object(d.models, "_recompute", wraps=d.models._recompute) as recompute:
             col.children.pop()
         assert not recompute.called
@@ -1089,7 +1102,7 @@ class TestIncrementalUpdates:
 
     def test_change_without_models_does_not_read_other_references(self) -> None:
         _doc, col, _ = self._doc(3)
-        with patch.object(bdm, "_references", wraps=bdm._references) as refs:
+        with patch.object(bdm, "visit_immediate_value_references", wraps=bdm.visit_immediate_value_references) as refs:
             col.styles = {"color": "red"}
             col.tags = ["a"]
         assert not refs.called
@@ -1199,7 +1212,7 @@ class TestIncrementalUpdates:
 
     def test_renaming_does_not_walk_the_document(self) -> None:
         d, _, rows = self._doc(2)
-        with patch.object(bdm, "_references", wraps=bdm._references) as refs:
+        with patch.object(bdm, "visit_immediate_value_references", wraps=bdm.visit_immediate_value_references) as refs:
             d.theme = Theme(json={"attrs": {"Row": {"name": "new"}}})
         assert not refs.called
         assert len(d.models.get_all_by_name("new")) == len(rows) + 1
@@ -1608,6 +1621,40 @@ class TestIncrementalUpdates:
         assert shared.document is None
         assert not d.models._unobserved
 
+    def test_list_of_a_callback_that_is_filled_later(self) -> None:
+        d, button = Document(), Button(label="Reset all")
+        row = Row(button)
+        d.add_root(row)
+        client = Document.from_json(d.to_json())
+        events: list[Any] = []
+        d.on_change(events.append)
+        controls: list[Slider] = []
+        button.js_on_click(CustomJS(args={"controls": controls}, code=""))
+        for name in ("gain", "offset"):
+            slider = Slider(name=name, start=0, end=10, value=5)
+            controls.append(slider)
+            row.children.append(slider)
+        client.apply_json_patch(patch_doc(events).content)
+        row.children.pop(1)
+        assert controls[0].document is d
+        edits: list[Any] = []
+        client.on_change(edits.append)
+        for name in ("gain", "offset"):
+            client.get_model_by_name(name).value = 0
+        for edit in edits:
+            d.apply_json_patch(patch_doc([edit]).content)
+        assert [slider.value for slider in controls] == [0, 0]
+
+    def test_plain_list_assigned_to_a_property_that_had_none(self) -> None:
+        d, row, data, x = Document(), Row(), AnyData(), Div()
+        row.user_data = data
+        d.add_root(row)
+        items: list[Model] = []
+        data.items = items
+        items.append(x)
+        d.add_root(Div())
+        assert x.document is d
+
     def test_plain_lists_are_only_tracked_for_models(self) -> None:
         d = Document()
         d.add_root(Div(tags=[["a"], {"b": [1]}]))
@@ -1720,7 +1767,7 @@ class TestIncrementalUpdates:
     def test_theme_without_callbacks_reads_new_models_once(self) -> None:
         d = Document(theme=Theme(json={"attrs": {"Div": {"text": "themed"}, "Row": {"styles": {"color": "red"}}}}))
         root = Row(children=[Div() for _ in range(5)])
-        with patch.object(bdm, "_references", wraps=bdm._references) as refs:
+        with patch.object(bdm, "visit_immediate_value_references", wraps=bdm.visit_immediate_value_references) as refs:
             d.add_root(root)
         assert [c.args[0] for c in refs.call_args_list].count(root) == 1
 

@@ -197,19 +197,21 @@ def serialized_references(model: Model) -> Iterator[tuple[str, Any, list[Model]]
                 yield name, values[name], refs
 
 def visit_immediate_value_references(
-    value: Any, visitor: Callable[[Model], None], containers: list[PropertyValueContainer] | None = None,
+    value: Any, visitor: Callable[[Model], None], containers: list[list[Any] | dict[Any, Any]] | None = None,
 ) -> None:
     ''' Visit all references to another Model without recursing into any
     of the child Model; may visit the same Model more than once if
     it's referenced more than once. Does not visit the passed-in value.
 
-    Lists and dicts that belong to a property, but were found inside of
-    another value, are added to ``containers``, if given.
+    Lists and dicts that can change without a notification to this value are
+    added to ``containers``, if given: plain ones, and those of other properties.
 
     '''
     if isinstance(value, HasProps):
         for attr in value.properties_with_refs():
             child = getattr(value, attr)
+            if containers is not None and type(child) in {list, dict}:
+                containers.append(child)
             visit_value_and_its_immediate_references(child, visitor, containers)
     else:
         visit_value_and_its_immediate_references(value, visitor, containers)
@@ -228,17 +230,26 @@ def has_immediate_references(value: Any) -> bool:
         return True
     return False
 
-def borrows_containers(value: Any) -> bool:
-    ''' Whether a value contains the list or dict of another property, which
-    can get models later on.
+def can_get_models(container: list[Any] | dict[Any, Any]) -> bool:
+    ''' Whether a list or dict is likely to get models later on. Those with
+    other contents are data, which can be large.
 
     '''
-    containers: list[PropertyValueContainer] = []
+    if not container or isinstance(container, PropertyValueContainer):
+        return True
+    return any(isinstance(value, HasProps) for value in (container.values() if isinstance(container, dict) else container))
+
+def has_unobserved_containers(value: Any) -> bool:
+    ''' Whether a value contains a list or dict that can get models without a
+    notification, or is a plain one itself.
+
+    '''
+    containers: list[list[Any] | dict[Any, Any]] = [value] if type(value) in {list, dict} else []
     visit_value_and_its_immediate_references(value, lambda _: None, containers)
-    return bool(containers)
+    return any(can_get_models(container) for container in containers)
 
 def visit_value_and_its_immediate_references(
-    obj: Any, visitor: Callable[[Model], None], containers: list[PropertyValueContainer] | None = None,
+    obj: Any, visitor: Callable[[Model], None], containers: list[list[Any] | dict[Any, Any]] | None = None,
 ) -> None:
     ''' Visit Models, HasProps, and Python containers.
 
@@ -257,12 +268,12 @@ def visit_value_and_its_immediate_references(
         return
     if typ is list or issubclass(typ, (list, tuple)):  # check common containers
         for item in obj:
-            if containers is not None and isinstance(item, PropertyValueContainer):
+            if containers is not None and isinstance(item, (list, dict)):
                 containers.append(item)
             visit_value_and_its_immediate_references(item, visitor, containers)
     elif issubclass(typ, dict):
         for key, value in obj.items():
-            if containers is not None and isinstance(value, PropertyValueContainer):
+            if containers is not None and isinstance(value, (list, dict)):
                 containers.append(value)
             visit_value_and_its_immediate_references(key, visitor, containers)
             visit_value_and_its_immediate_references(value, visitor, containers)
@@ -274,7 +285,7 @@ def visit_value_and_its_immediate_references(
             visit_immediate_value_references(obj, visitor, containers)
     elif is_dataclass(obj):
         for _, value in entries(obj):
-            if containers is not None and isinstance(value, PropertyValueContainer):
+            if containers is not None and isinstance(value, (list, dict)):
                 containers.append(value)
             visit_value_and_its_immediate_references(value, visitor, containers)
 
