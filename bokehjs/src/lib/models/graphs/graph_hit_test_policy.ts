@@ -1,6 +1,6 @@
 import {Model} from "../../model"
 import {index_of, map} from "core/util/arrayable"
-import {contains, uniq} from "core/util/array"
+import type {Arrayable} from "core/types"
 import type {HitTestResult} from "core/hittest"
 import type {Geometry} from "core/geometry"
 import type {SelectionMode} from "core/enums"
@@ -11,6 +11,35 @@ import type {IndexedDataSource} from "../sources/indexed_data_source"
 import type {GlyphRendererView} from "../renderers/glyph_renderer"
 
 type IndicesType = "selection" | "inspection"
+
+function resolve_node_indices(index: Arrayable<unknown>, nodes: Set<unknown>): number[] {
+  if (nodes.size == 0) {
+    return []
+  }
+  const node_indices: number[] = []
+  if (nodes.size <= 64) {
+    for (const node of nodes) {
+      node_indices.push(index_of(index, node))
+    }
+  } else {
+    const index_map = new Map<unknown, number>()
+    for (let i = 0, n = index.length; i < n; i++) {
+      if (!index_map.has(index[i])) {
+        index_map.set(index[i], i)
+      }
+    }
+    for (const node of nodes) {
+      node_indices.push(index_map.get(node) ?? -1)
+    }
+  }
+  return node_indices
+}
+
+export type SelectionUpdate = {
+  source: IndexedDataSource
+  selection: Selection
+  emit?: boolean
+}
 
 export namespace GraphHitTestPolicy {
   export type Attrs = p.AttrsOf<Props>
@@ -25,7 +54,35 @@ export abstract class GraphHitTestPolicy extends Model {
 
   abstract hit_test(geometry: Geometry, graph_view: GraphRendererView): HitTestResult
 
-  abstract do_selection(hit_test_result: HitTestResult, graph: GraphRenderer, final: boolean, mode: SelectionMode): boolean
+  compute_selection(_hit_test_result: HitTestResult, _graph: GraphRenderer): SelectionUpdate[] | null {
+    return null
+  }
+
+  compute_linked_selection(_graph: GraphRenderer, _primary_selection?: Selection): SelectionUpdate[] {
+    return []
+  }
+
+  do_selection(hit_test_result: HitTestResult, graph: GraphRenderer, final: boolean, mode: SelectionMode): boolean {
+    const updates = this.compute_selection(hit_test_result, graph)
+    if (updates == null || updates.length == 0) {
+      return false
+    }
+
+    let did_hit = false
+    for (const {source, selection} of updates) {
+      source.selected.update(selection, final, mode)
+    }
+    for (const {source, selection} of this.compute_linked_selection(graph)) {
+      source.selected.update(selection, final, mode)
+    }
+    for (const {source, emit = false} of updates) {
+      if (emit) {
+        source._select.emit()
+        did_hit = !source.selected.is_empty()
+      }
+    }
+    return did_hit
+  }
 
   abstract do_inspection(hit_test_result: HitTestResult, geometry: Geometry, graph_view: GraphRendererView, final: boolean, mode: SelectionMode): boolean
 
@@ -59,16 +116,11 @@ export class EdgesOnly extends GraphHitTestPolicy {
     return this._hit_test(geometry, graph_view, graph_view.edge_view)
   }
 
-  do_selection(hit_test_result: HitTestResult, graph: GraphRenderer, final: boolean, mode: SelectionMode): boolean {
+  override compute_selection(hit_test_result: HitTestResult, graph: GraphRenderer): SelectionUpdate[] {
     if (hit_test_result == null) {
-      return false
+      return []
     }
-
-    const edge_selection = graph.edge_renderer.data_source.selected
-    edge_selection.update(hit_test_result, final, mode)
-    graph.edge_renderer.data_source._select.emit()
-
-    return !edge_selection.is_empty()
+    return [{source: graph.edge_renderer.data_source, selection: hit_test_result, emit: true}]
   }
 
   do_inspection(hit_test_result: HitTestResult, geometry: Geometry, graph_view: GraphRendererView, final: boolean, mode: SelectionMode): boolean {
@@ -103,16 +155,11 @@ export class NodesOnly extends GraphHitTestPolicy {
     return this._hit_test(geometry, graph_view, graph_view.node_view)
   }
 
-  do_selection(hit_test_result: HitTestResult, graph: GraphRenderer, final: boolean, mode: SelectionMode): boolean {
+  override compute_selection(hit_test_result: HitTestResult, graph: GraphRenderer): SelectionUpdate[] {
     if (hit_test_result == null) {
-      return false
+      return []
     }
-
-    const node_selection = graph.node_renderer.data_source.selected
-    node_selection.update(hit_test_result, final, mode)
-    graph.node_renderer.data_source._select.emit()
-
-    return !node_selection.is_empty()
+    return [{source: graph.node_renderer.data_source, selection: hit_test_result, emit: true}]
   }
 
   do_inspection(hit_test_result: HitTestResult, geometry: Geometry, graph_view: GraphRendererView, final: boolean, mode: SelectionMode): boolean {
@@ -147,15 +194,22 @@ export class NodesAndLinkedEdges extends GraphHitTestPolicy {
     return this._hit_test(geometry, graph_view, graph_view.node_view)
   }
 
-  get_linked_edges(node_source: IndexedDataSource, edge_source: IndexedDataSource, mode: IndicesType): Selection {
+  get_linked_edges(node_source: IndexedDataSource, edge_source: IndexedDataSource, mode: IndicesType, selection?: Selection): Selection {
     const index = node_source.get_field("index") ?? []
 
-    const node_indices = (() => {
+    const selected_indices = (() => {
+      if (selection != null) {
+        return selection.indices
+      }
       switch (mode) {
-        case "selection":  return map(node_source.selected.indices, (i) => index[i])
-        case "inspection": return map(node_source.inspected.indices, (i) => index[i])
+        case "selection":  return node_source.selected.indices
+        case "inspection": return node_source.inspected.indices
       }
     })()
+    if (selected_indices.length == 0) {
+      return Selection.create()
+    }
+    const node_indices = new Set(map(selected_indices, (i) => index[i]))
 
     const start = edge_source.get_field("start") ?? []
     const end = edge_source.get_field("end") ?? []
@@ -163,9 +217,12 @@ export class NodesAndLinkedEdges extends GraphHitTestPolicy {
     const edge_indices = []
     const n = start.length
     for (let i = 0; i < n; i++) {
-      if (contains(node_indices, start[i]) || contains(node_indices, end[i])) {
+      if (node_indices.has(start[i]) || node_indices.has(end[i])) {
         edge_indices.push(i)
       }
+    }
+    if (edge_indices.length == 0) {
+      return Selection.create()
     }
 
     const linked_edges = Selection.create()
@@ -177,21 +234,18 @@ export class NodesAndLinkedEdges extends GraphHitTestPolicy {
     return linked_edges
   }
 
-  do_selection(hit_test_result: HitTestResult, graph: GraphRenderer, final: boolean, mode: SelectionMode): boolean {
+  override compute_selection(hit_test_result: HitTestResult, graph: GraphRenderer): SelectionUpdate[] {
     if (hit_test_result == null) {
-      return false
+      return []
     }
+    return [{source: graph.node_renderer.data_source, selection: hit_test_result, emit: true}]
+  }
 
-    const node_selection = graph.node_renderer.data_source.selected
-    node_selection.update(hit_test_result, final, mode)
-
-    const edge_selection = graph.edge_renderer.data_source.selected
-    const linked_edges_selection = this.get_linked_edges(graph.node_renderer.data_source, graph.edge_renderer.data_source, "selection")
-    edge_selection.update(linked_edges_selection, final, mode)
-
-    graph.node_renderer.data_source._select.emit()
-
-    return !node_selection.is_empty()
+  override compute_linked_selection(graph: GraphRenderer, primary_selection?: Selection): SelectionUpdate[] {
+    const node_source = graph.node_renderer.data_source
+    const edge_source = graph.edge_renderer.data_source
+    const linked_edges_selection = this.get_linked_edges(node_source, edge_source, "selection", primary_selection)
+    return [{source: edge_source, selection: linked_edges_selection}]
   }
 
   do_inspection(hit_test_result: HitTestResult, geometry: Geometry, graph_view: GraphRendererView, final: boolean, mode: SelectionMode): boolean {
@@ -230,42 +284,45 @@ export class EdgesAndLinkedNodes extends GraphHitTestPolicy {
     return this._hit_test(geometry, graph_view, graph_view.edge_view)
   }
 
-  get_linked_nodes(node_source: IndexedDataSource, edge_source: IndexedDataSource, mode: IndicesType): Selection {
+  get_linked_nodes(node_source: IndexedDataSource, edge_source: IndexedDataSource, mode: IndicesType, selection?: Selection): Selection {
     const edge_indices = (() => {
+      if (selection != null) {
+        return selection.indices
+      }
       switch (mode) {
         case "selection":  return edge_source.selected.indices
         case "inspection": return edge_source.inspected.indices
       }
     })()
+    if (edge_indices.length == 0) {
+      return Selection.create()
+    }
 
     const start = edge_source.get_field("start") ?? []
     const end = edge_source.get_field("end") ?? []
 
-    const nodes = []
+    const nodes = new Set<unknown>()
     for (const i of edge_indices) {
-      nodes.push(start[i], end[i])
+      nodes.add(start[i])
+      nodes.add(end[i])
     }
 
     const index = node_source.get_field("index") ?? []
-    const node_indices = uniq(nodes).map((i) => index_of(index, i))
-    return Selection.create({indices: node_indices})
+    return Selection.create({indices: resolve_node_indices(index, nodes)})
   }
 
-  do_selection(hit_test_result: HitTestResult, graph: GraphRenderer, final: boolean, mode: SelectionMode): boolean {
+  override compute_selection(hit_test_result: HitTestResult, graph: GraphRenderer): SelectionUpdate[] {
     if (hit_test_result == null) {
-      return false
+      return []
     }
+    return [{source: graph.edge_renderer.data_source, selection: hit_test_result, emit: true}]
+  }
 
-    const edge_selection = graph.edge_renderer.data_source.selected
-    edge_selection.update(hit_test_result, final, mode)
-
-    const node_selection = graph.node_renderer.data_source.selected
-    const linked_nodes = this.get_linked_nodes(graph.node_renderer.data_source, graph.edge_renderer.data_source, "selection")
-    node_selection.update(linked_nodes, final, mode)
-
-    graph.edge_renderer.data_source._select.emit()
-
-    return !edge_selection.is_empty()
+  override compute_linked_selection(graph: GraphRenderer, primary_selection?: Selection): SelectionUpdate[] {
+    const node_source = graph.node_renderer.data_source
+    const edge_source = graph.edge_renderer.data_source
+    const linked_nodes = this.get_linked_nodes(node_source, edge_source, "selection", primary_selection)
+    return [{source: node_source, selection: linked_nodes}]
   }
 
   do_inspection(hit_test_result: HitTestResult, geometry: Geometry, graph_view: GraphRendererView, final: boolean, mode: SelectionMode): boolean {
@@ -304,57 +361,58 @@ export class NodesAndAdjacentNodes extends GraphHitTestPolicy {
     return this._hit_test(geometry, graph_view, graph_view.node_view)
   }
 
-  get_adjacent_nodes(node_source: IndexedDataSource, edge_source: IndexedDataSource, mode: IndicesType): Selection {
+  get_adjacent_nodes(node_source: IndexedDataSource, edge_source: IndexedDataSource, mode: IndicesType, selection?: Selection): Selection {
     const index = node_source.get_field("index") ?? []
 
-    const selected_node_indices = (() => {
+    const selected_indices = (() => {
+      if (selection != null) {
+        return selection.indices
+      }
       switch (mode) {
-        case "selection":  return map(node_source.selected.indices, (i) => index[i])
-        case "inspection": return map(node_source.inspected.indices, (i) => index[i])
+        case "selection":  return node_source.selected.indices
+        case "inspection": return node_source.inspected.indices
       }
     })()
+    if (selected_indices.length == 0) {
+      return Selection.create()
+    }
+    const selected_node_indices = new Set(map(selected_indices, (i) => index[i]))
 
     const start = edge_source.get_field("start") ?? []
     const end = edge_source.get_field("end") ?? []
 
-    const adjacent_nodes = []
-    const selected_nodes = []
+    const adjacent_nodes = new Set<unknown>()
     for (let i = 0, n = start.length; i < n; i++) {
       const start_i = start[i]
       const end_i = end[i]
-      if (contains(selected_node_indices, start_i)) {
-        adjacent_nodes.push(end_i)
-        selected_nodes.push(start_i)
+      if (selected_node_indices.has(start_i)) {
+        adjacent_nodes.add(end_i)
+        adjacent_nodes.add(start_i)
       }
-      if (contains(selected_node_indices, end_i)) {
-        adjacent_nodes.push(start_i)
-        selected_nodes.push(end_i)
+      if (selected_node_indices.has(end_i)) {
+        adjacent_nodes.add(start_i)
+        adjacent_nodes.add(end_i)
       }
-    }
-    for (let i = 0, n = selected_nodes.length; i < n; i++) {
-      adjacent_nodes.push(selected_nodes[i])
     }
 
-    const adjacent_node_indices = uniq(adjacent_nodes).map((i) => index_of(index, i))
-    return Selection.create({indices: adjacent_node_indices})
+    return Selection.create({indices: resolve_node_indices(index, adjacent_nodes)})
   }
 
-  do_selection(hit_test_result: HitTestResult, graph: GraphRenderer, final: boolean, mode: SelectionMode): boolean {
+  override compute_selection(hit_test_result: HitTestResult, graph: GraphRenderer): SelectionUpdate[] {
     if (hit_test_result == null) {
-      return false
+      return []
     }
+    return [{source: graph.node_renderer.data_source, selection: hit_test_result, emit: true}]
+  }
 
-    const node_selection = graph.node_renderer.data_source.selected
-    node_selection.update(hit_test_result, final, mode)
-
-    const adjacent_nodes_selection = this.get_adjacent_nodes(graph.node_renderer.data_source, graph.edge_renderer.data_source, "selection")
-    if (!adjacent_nodes_selection.is_empty()) {
-      node_selection.update(adjacent_nodes_selection, final, mode)
+  override compute_linked_selection(graph: GraphRenderer, primary_selection?: Selection): SelectionUpdate[] {
+    const node_source = graph.node_renderer.data_source
+    const edge_source = graph.edge_renderer.data_source
+    const adjacent_nodes_selection = this.get_adjacent_nodes(node_source, edge_source, "selection", primary_selection)
+    if (adjacent_nodes_selection.is_empty()) {
+      return []
     }
-
-    graph.node_renderer.data_source._select.emit()
-
-    return !node_selection.is_empty()
+    return [{source: node_source, selection: adjacent_nodes_selection}]
   }
 
   do_inspection(hit_test_result: HitTestResult, geometry: Geometry, graph_view: GraphRendererView, final: boolean, mode: SelectionMode): boolean {
