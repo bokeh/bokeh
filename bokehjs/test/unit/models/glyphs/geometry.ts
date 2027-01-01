@@ -8,6 +8,8 @@ import {GeometryDataSource} from "@bokehjs/models/sources/geometry_data_source"
 import {IndexFilter} from "@bokehjs/models/filters/index_filter"
 import {render_geometry} from "./_geometry"
 
+const {round} = Math
+
 describe("Geometry", () => {
   it("skips malformed point, line and collection rows without hiding valid features", async () => {
     const source = ColumnDataSource.create({
@@ -172,4 +174,66 @@ describe("Geometry mixed features", () => {
       expect(hit(8, 8)).to.be.equal([])
     })
   }
+
+  async function sample_pixel(geometry: object[], opts: {line_color: string, line_alpha?: number, line_dash?: number[], fill_color?: string, size?: number}, x: number, y: number): Promise<[number, number, number, number]> {
+    const source = ColumnDataSource.create({data: {geometry}})
+    const plot = fig([200, 200], {
+      x_range: [0, 6],
+      y_range: [0, 6],
+      toolbar_location: null,
+      output_backend: "webgl",
+    })
+    const renderer = plot.add_glyph(Geometry.create({
+      geometry: {field: "geometry"},
+      fill_color: opts.fill_color ?? "#1f77b4",
+      fill_alpha: 1.0,
+      line_color: opts.line_color,
+      line_alpha: opts.line_alpha ?? 1.0,
+      line_width: 12,
+      line_dash: opts.line_dash ?? [],
+      size: opts.size ?? 10,
+    }), source)
+    const {view} = await display(plot)
+    const glyph = view.owner.get_one(renderer).glyph as GeometryView
+    const {canvas} = view.canvas_view.primary
+    const ctx = canvas.getContext("2d")!
+    const {pixel_ratio} = view.canvas_view
+    const px = round(glyph.renderer.xscale.compute(x) * pixel_ratio)
+    const py = round(glyph.renderer.yscale.compute(y) * pixel_ratio)
+    const [r, g, b, a] = ctx.getImageData(px, py, 1, 1).data
+    return [r, g, b, a]
+  }
+
+  it("composites a single LineString over a Polygon with source-over blending on webgl", async () => {
+    const poly = {type: "Polygon", coordinates: [[[1, 1], [5, 1], [5, 5], [1, 5], [1, 1]]]}
+    const line = {type: "LineString", coordinates: [[0, 3], [6, 3]]}
+
+    // Black line over blue polygon must be black, not swallowed by max blending
+    const [br, bg, bb] = await sample_pixel([poly, line], {line_color: "#000000"}, 3, 3)
+    expect([br, bg, bb]).to.be.equal([0, 0, 0])
+
+    // Red line (#d62728) over blue polygon (#1f77b4) must stay red, not max-blend to #d677b4
+    const [rr, rg, rb] = await sample_pixel([poly, line], {line_color: "#d62728"}, 3, 3)
+    expect(rr).to.be.above(200)
+    expect(rg).to.be.below(60)
+    expect(rb).to.be.below(60)
+
+    // Semi-transparent black line over blue polygon must darken the polygon
+    const [sr, sg, sb] = await sample_pixel([poly, line], {line_color: "#000000", line_alpha: 0.5}, 3, 3)
+    expect(sr).to.be.below(25)
+    expect(sg).to.be.below(75)
+    expect(sb).to.be.below(110)
+
+    // Dashed black line over blue polygon must also paint dark dashes instead of max blending
+    const [dr, dg, db] = await sample_pixel([poly, line], {line_color: "#000000", line_dash: [40, 10]}, 3, 3)
+    expect([dr, dg, db]).to.be.equal([0, 0, 0])
+  })
+
+  it("composites a single LineString over a Point with source-over blending on webgl", async () => {
+    const point = {type: "Point", coordinates: [3, 3]}
+    const line = {type: "LineString", coordinates: [[0, 3], [6, 3]]}
+
+    const [r, g, b] = await sample_pixel([point, line], {line_color: "#000000", size: 60}, 3, 3)
+    expect([r, g, b]).to.be.equal([0, 0, 0])
+  })
 })
