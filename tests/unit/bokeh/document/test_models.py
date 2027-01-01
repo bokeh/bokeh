@@ -1722,6 +1722,68 @@ class TestIncrementalUpdates:
         d.apply_json_patch(patch_doc(edits).content)
         assert select.value is sales
 
+    @pytest.mark.parametrize("walk", ["recompute", "invalidate"])
+    def test_model_added_to_a_list_of_data_after_a_full_walk(self, walk: str) -> None:
+        d, _, select, host, sales, send = self._report_picker()
+        select.js_on_change("value", CustomJS(code=""))
+        select.options = {"Reports": ["Summary"]}
+        getattr(d.models, walk)()
+        select.options["Reports"].append((sales, "Sales"))
+        send()
+        host.children = [Div(text="Summary")]
+        send()
+        assert sales.document is d
+
+    def test_model_added_to_a_list_from_a_theme(self) -> None:
+        d = Document(theme=Theme(json={"attrs": {"Select": {"options": {"Reports": []}}}}))
+        sales, select = Div(), Select()
+        host = Column(sales)
+        d.add_root(host)
+        d.to_json()
+        d.add_root(select)
+        select.options["Reports"].append((sales, "Sales"))
+        host.children.pop()
+        assert sales.document is d
+
+    def test_model_replaced_in_a_plain_list(self) -> None:
+        d, callback, host = Document(), CustomJS(args={"models": [Div()]}), Column()
+        d.add_root(callback)
+        d.add_root(host)
+        old, new = callback.args["models"][0], Div()
+        callback.args["models"][0] = new
+        host.children = [Div()]
+        assert old.document is None
+        assert new.document is d
+
+    def test_model_added_to_an_empty_list_from_a_client(self) -> None:
+        d, client, select, host, sales, _ = self._report_picker()
+        edits: list[Any] = []
+        client.on_change(edits.append)
+        client.roots[0].children[0].options = {"Reports": []}
+        d._apply_json_patch(patch_doc(edits).content, setter=object())
+        select.options["Reports"].append((sales, "Sales"))
+        host.children = []
+        assert sales.document is d
+
+    def test_error_while_checking_a_plain_list(self) -> None:
+        d, callback, host = Document(), CustomJS(args={"models": []}), Column()
+        d.add_root(callback)
+        d.add_root(host)
+        models = callback.args["models"]
+        models.append(models)
+        with pytest.raises(RecursionError):
+            host.children = [Div()]
+        models.clear()
+        assert not d.models._updating
+        host.children = [Div()]
+        assert host.children[0].document is d
+
+    def test_nested_plain_containers_are_checked_once(self) -> None:
+        d, host, data = Document(), Column(), {"x": [1, 2, 3]}
+        d.add_root(CustomJS(args={"groups": [{"source": Div(), "initial": data}]}))
+        d.add_root(host)
+        assert [len(watched) for watched in d.models._unobserved.values()] == [1]
+
     def test_data_of_a_model_with_js_callbacks_is_read_once(self) -> None:
         d, source, host = Document(), RecordDataSource(), Column()
         d.add_root(source)

@@ -1028,8 +1028,11 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
                 if setter is None:
                     document.models.mark_unsent(self)
                 document.models.references_changed(self)
-            elif setter is None and has_unobserved_containers(new):
-                document.models.mark_unsent(self)
+            elif has_unobserved_containers(new):
+                if setter is None:
+                    document.models.mark_unsent(self)
+                else:
+                    document.models.mark_changed(self)
         # chain up to invoke callbacks
         super()._trigger(descriptor.name, old, new, hint=hint, setter=setter)
         self._update_callback_policy_values(descriptor.name, new)
