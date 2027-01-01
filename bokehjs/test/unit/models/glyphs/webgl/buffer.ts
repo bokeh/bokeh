@@ -1,6 +1,8 @@
 import {expect} from "#framework/assertions"
 
-import {expand_to_per_vertex} from "@bokehjs/models/glyphs/webgl/buffer"
+import {AssertionError} from "@bokehjs/core/util/assert"
+import {Float32Buffer, expand_to_per_vertex} from "@bokehjs/models/glyphs/webgl/buffer"
+import type {ReglWrapper} from "@bokehjs/models/glyphs/webgl/regl_wrap"
 
 // Lightweight mock objects that satisfy expand_to_per_vertex's duck-typed interfaces.
 function mock_src(data: number[], is_scalar: boolean) {
@@ -145,5 +147,68 @@ describe("expand_to_per_vertex", () => {
       5, 6, 7, 8,      // polygon 1, vertex 1
       9, 10, 11, 12,   // polygon 2, vertex 0
     ])
+  })
+})
+
+describe("WrappedBuffer.update_subdata", () => {
+  function mock_regl_wrapper() {
+    const alloc_lengths: number[] = []
+    const subdata_lengths: number[] = []
+    const regl_buffer = Object.assign(
+      (opts: {data: Float32Array}) => {
+        alloc_lengths.push(opts.data.length)
+        return regl_buffer
+      },
+      {
+        subdata(data: Float32Array) {
+          subdata_lengths.push(data.length)
+          return regl_buffer
+        },
+      },
+    )
+    const wrapper = {
+      buffer(opts: {data: Float32Array}) {
+        alloc_lengths.push(opts.data.length)
+        return regl_buffer
+      },
+    } as unknown as ReglWrapper
+    return {wrapper, alloc_lengths, subdata_lengths}
+  }
+
+  it("should reuse CPU and GPU capacity when length fluctuates and grow geometrically when exceeded", () => {
+    const {wrapper, alloc_lengths, subdata_lengths} = mock_regl_wrapper()
+    const buf = new Float32Buffer(wrapper)
+
+    const a1 = buf.get_capacity_array(100)
+    buf.update_subdata(100)
+    expect(alloc_lengths).to.be.equal([100])
+    expect(subdata_lengths).to.be.equal([])
+
+    const a2 = buf.get_capacity_array(60)
+    expect(a2).to.be.identical(a1)
+    buf.update_subdata(60)
+    expect(alloc_lengths).to.be.equal([100])
+    expect(subdata_lengths).to.be.equal([60])
+
+    const a3 = buf.get_capacity_array(105)
+    expect(a3).to.not.be.identical(a1)
+    expect(a3.length).to.be.equal(113)
+    buf.update_subdata(105)
+    expect(alloc_lengths).to.be.equal([100, 113])
+    expect(subdata_lengths).to.be.equal([60])
+
+    const a4 = buf.get_capacity_array(112)
+    expect(a4).to.be.identical(a3)
+    buf.update_subdata(112)
+    expect(alloc_lengths).to.be.equal([100, 113])
+    expect(subdata_lengths).to.be.equal([60, 112])
+  })
+
+  it("should reject out-of-bounds subdata lengths", () => {
+    const {wrapper} = mock_regl_wrapper()
+    const buf = new Float32Buffer(wrapper)
+    buf.get_capacity_array(4)
+    expect(() => buf.update_subdata(5)).to.throw(AssertionError)
+    expect(() => buf.update_subdata(-1)).to.throw(AssertionError)
   })
 })

@@ -6,7 +6,7 @@ import {expect_pixel, region_has_ink} from "#framework/pixels"
 import {require_glglyph, WebGLScenario} from "#framework/webgl"
 import {xy} from "#framework/interactive"
 
-import {ColumnDataSource, LinearScale, Range1d} from "@bokehjs/models"
+import {ColumnDataSource, LinearScale, Patches, Range1d} from "@bokehjs/models"
 import type {ReglWrapper} from "@bokehjs/models/glyphs/webgl/regl_wrap"
 
 const {cos, PI, sin} = Math
@@ -14,13 +14,14 @@ const {cos, PI, sin} = Math
 type PatchesGLInternal = {
   _poly_data: unknown
   _elements: unknown
+  _pan_scale: [number, number]
   _pan_offset: [number, number]
   _draw_elements: unknown
   regl_wrapper: ReglWrapper
 }
 
 describe("PatchesGL", () => {
-  it("should reuse cached geometry via pan offset on pure pans and reset on zoom", async () => {
+  it("should reuse cached geometry via affine transform on pan/moderate zoom and rebase on large zoom", async () => {
     const x_range = Range1d.create({start: 0, end: 10})
     const y_range = Range1d.create({start: 0, end: 10})
     const p = fig([300, 300], {
@@ -47,6 +48,7 @@ describe("PatchesGL", () => {
     const initial_elements = gl._elements
     const scenario = new WebGLScenario(view)
 
+    expect(gl._pan_scale).to.be.equal([1, 1])
     expect(gl._pan_offset).to.be.equal([0, 0])
     expect_pixel(view, [2, 3.5], [0, 0, 255, 255])
     expect_pixel(view, [7, 7], [255, 255, 255, 255])
@@ -55,6 +57,8 @@ describe("PatchesGL", () => {
     await scenario.pan(xy(5, 5), xy(6.5, 6))
     expect(gl._poly_data).to.be.identical(initial_poly_data)
     expect(gl._elements).to.be.identical(initial_elements)
+    expect(gl._pan_scale[0]).to.be.similar(1, 1e-4)
+    expect(gl._pan_scale[1]).to.be.similar(1, 1e-4)
     expect(gl._pan_offset[0] != 0 || gl._pan_offset[1] != 0).to.be.true
     // Verify stroke and interior follow the panned data coordinates.
     expect_pixel(view, [2, 3.5], [0, 0, 255, 255])
@@ -62,10 +66,24 @@ describe("PatchesGL", () => {
     expect_pixel(view, [1, 1], [255, 255, 255, 255])
     expect(region_has_ink(view, [2.5, 2.5], [4.5, 4.5])).to.be.true
 
-    await scenario.zoom(xy(3.5, 3.5), 2)
-    expect(gl._pan_offset).to.be.equal([0, 0])
+    // Moderate zoom stays within the affine scale band and reuses cached geometry.
+    await scenario.zoom(xy(3.5, 3.5), 1.5)
+    expect(gl._poly_data).to.be.identical(initial_poly_data)
+    expect(gl._elements).to.be.identical(initial_elements)
+    expect(gl._pan_scale[0]).to.not.be.equal(1)
+    expect(gl._pan_scale[1]).to.not.be.equal(1)
     expect_pixel(view, [2, 3.5], [0, 0, 255, 255])
     expect_pixel(view, [5, 3.5], [0, 0, 255, 255])
+    expect(region_has_ink(view, [2.5, 2.5], [4.5, 4.5])).to.be.true
+
+    // Large zoom beyond MAX_AFFINE_SCALE rebases geometry to unity scale.
+    x_range.setv({start: 1.5, end: 4.5})
+    y_range.setv({start: 1.5, end: 4.5})
+    await view.ready
+    expect(gl._pan_scale).to.be.equal([1, 1])
+    expect(gl._pan_offset).to.be.equal([0, 0])
+    expect_pixel(view, [2, 3.5], [0, 0, 255, 255])
+    expect_pixel(view, [3.5, 3.5], [255, 0, 0, 255])
   })
 
   it("should compact non-contiguous fill runs into a single dynamic element draw", async () => {
@@ -291,5 +309,102 @@ describe("PatchesGL", () => {
     expect(gl._pan_offset).to.be.equal([0, 0])
     expect_pixel(view, [4.2, 5], [255, 0, 0, 255])
     expect_pixel(view, [3.8, 5], [255, 255, 255, 255])
+  })
+
+  it("should rebase on non-uniform zoom when a derived glyph uses dashed strokes", async () => {
+    const x_range = Range1d.create({start: 0, end: 10})
+    const y_range = Range1d.create({start: 0, end: 10})
+    const p = fig([300, 300], {
+      output_backend: "webgl", x_range, y_range,
+      x_axis_type: null, y_axis_type: null,
+      background_fill_color: "white", outline_line_color: null,
+    })
+    const renderer = p.patches({
+      xs: [[2, 8, 8, 2]],
+      ys: [[2, 2, 8, 8]],
+      fill_color: null,
+      line_color: "blue",
+      line_width: 4,
+    })
+    renderer.selection_glyph = Patches.create({
+      xs: {field: "xs"},
+      ys: {field: "ys"},
+      fill_color: null,
+      line_color: "red",
+      line_width: 4,
+      line_dash: [8, 8],
+    })
+    const {view} = await display(p)
+    const gl = require_glglyph(view.owner.get_one(renderer).glyph) as unknown as PatchesGLInternal
+
+    // Non-uniform x-only zoom within [0.5, 2.0] must rebase because selection_glyph is dashed.
+    x_range.setv({start: 1, end: 8})
+    await view.ready
+    expect(gl._pan_scale).to.be.equal([1, 1])
+    expect(gl._pan_offset).to.be.equal([0, 0])
+    expect_pixel(view, [2, 5], [0, 0, 255, 255])
+  })
+
+  it("should skip polygons with NaN line_width without forcing extra stroke layers", async () => {
+    const p = fig([300, 300], {
+      output_backend: "webgl", x_range: [0, 10], y_range: [0, 10],
+      x_axis_type: null, y_axis_type: null,
+      background_fill_color: "white", outline_line_color: null,
+    })
+    const source = ColumnDataSource.create({
+      data: {
+        xs: [[1, 3, 3, 1], [4, 6, 6, 4], [7, 9, 9, 7]],
+        ys: [[2, 2, 8, 8], [2, 2, 8, 8], [2, 2, 8, 8]],
+        lw: [4, NaN, 4],
+      },
+    })
+    const renderer = p.patches({
+      source, xs: {field: "xs"}, ys: {field: "ys"},
+      fill_color: null, line_color: "blue", line_width: {field: "lw"},
+    })
+    const {view} = await display(p)
+    const gl = require_glglyph(view.owner.get_one(renderer).glyph) as unknown as PatchesGLInternal
+    const clear_spy = sinon.spy(gl.regl_wrapper, "clear_framebuffer")
+    try {
+      view.invalidate_painters()
+      view.paint()
+      // Only the two disjoint finite-width polygons should be batched into 1 stroke layer.
+      expect(clear_spy.callCount).to.be.equal(1)
+      expect_pixel(view, [1, 5], [0, 0, 255, 255])
+      expect_pixel(view, [4, 5], [255, 255, 255, 255])
+      expect_pixel(view, [7, 5], [0, 0, 255, 255])
+    } finally {
+      clear_spy.restore()
+    }
+  })
+
+  it("should rebase when line_dash is enabled while a non-uniform affine scale is active", async () => {
+    const x_range = Range1d.create({start: 0, end: 10})
+    const y_range = Range1d.create({start: 0, end: 10})
+    const p = fig([300, 300], {
+      output_backend: "webgl", x_range, y_range,
+      x_axis_type: null, y_axis_type: null,
+      background_fill_color: "white", outline_line_color: null,
+    })
+    const renderer = p.patches({
+      xs: [[2, 8, 8, 2]],
+      ys: [[2, 2, 8, 8]],
+      fill_color: null,
+      line_color: "blue",
+      line_width: 4,
+    })
+    const {view} = await display(p)
+    const gl = require_glglyph(view.owner.get_one(renderer).glyph) as unknown as PatchesGLInternal
+
+    // Non-uniform zoom while solid uses the affine fast path.
+    x_range.setv({start: 1, end: 8})
+    await view.ready
+    expect(gl._pan_scale[0]).to.not.be.equal(gl._pan_scale[1])
+
+    // Enabling dashes while non-uniform scale is active must rebase to unity scale.
+    renderer.glyph.line_dash = [8, 8]
+    await view.ready
+    expect(gl._pan_scale).to.be.equal([1, 1])
+    expect(gl._pan_offset).to.be.equal([0, 0])
   })
 })

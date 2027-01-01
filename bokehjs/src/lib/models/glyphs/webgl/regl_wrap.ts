@@ -17,6 +17,7 @@ import polygon_vertex_shader from "./polygon.vert"
 import polygon_fragment_shader from "./polygon.frag"
 
 const {ceil, floor, max, min} = Math
+const UNIT_SCALE: Vec2 = [1, 1]
 const ZERO_OFFSET: Vec2 = [0, 0]
 
 // All access to regl is performed via the get_regl() function that returns a
@@ -178,6 +179,14 @@ export class ReglWrapper {
 
   get scissor(): BoundingBox {
     return this._scissor
+  }
+
+  get scale_x(): number {
+    return this._scale_x
+  }
+
+  get scale_y(): number {
+    return this._scale_y
   }
 
   set_scissor(x: number, y: number, width: number, height: number): void {
@@ -665,6 +674,7 @@ function regl_rings(regl: Regl, line_geometry: Buffer, line_triangles: Elements,
     u_canvas_size: regl.prop<SolidProps, "canvas_size">("canvas_size"),
     u_antialias: regl.prop<SolidProps, "antialias">("antialias"),
     u_miter_limit: regl.prop<SolidProps, "miter_limit">("miter_limit"),
+    u_scale: regl.prop<SolidProps, "pan_scale">("pan_scale"),
     u_offset: regl.prop<SolidProps, "pan_offset">("pan_offset"),
   }
 
@@ -758,6 +768,7 @@ function regl_polygon(regl: Regl): ReglRenderFunction<t.PolygonGlyphProps> {
     uniforms: {
       u_canvas_size: regl.prop<Props, "canvas_size">("canvas_size"),
       u_antialias: regl.prop<Props, "antialias">("antialias"),
+      u_scale: (_, props) => props.pan_scale ?? UNIT_SCALE,
       u_offset: (_, props) => props.pan_offset ?? ZERO_OFFSET,
     },
 
@@ -827,6 +838,7 @@ ${polygon_fragment_shader}
     uniforms: {
       u_canvas_size: regl.prop<Props, "canvas_size">("canvas_size"),
       u_antialias: regl.prop<Props, "antialias">("antialias"),
+      u_scale: (_, props) => props.pan_scale ?? UNIT_SCALE,
       u_offset: (_, props) => props.pan_offset ?? ZERO_OFFSET,
     },
 

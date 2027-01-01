@@ -12,6 +12,7 @@ attribute vec4 a_hatch_color;
 #endif
 
 uniform vec2 u_canvas_size;
+uniform vec2 u_scale;
 uniform vec2 u_offset;
 
 varying vec4 v_fill_color;
@@ -30,15 +31,17 @@ void main()
   v_fill_color = a_fill_color;
   v_edge_distance = a_edge_distance;
 
+  vec2 screen_pos = a_position * u_scale + u_offset;
+
 #ifdef HATCH
   v_hatch_pattern = a_hatch_pattern;
   v_hatch_scale = a_hatch_scale;
   v_hatch_weight = a_hatch_weight;
   v_hatch_color = a_hatch_color;
-  v_hatch_coords = a_position + u_offset;
+  v_hatch_coords = screen_pos;
 #endif
 
-  vec2 pos = a_position + u_offset + 0.5;  // Bokeh's offset.
+  vec2 pos = screen_pos + 0.5;  // Bokeh's offset.
   pos /= u_canvas_size;  // in 0..1
   gl_Position = vec4(2.0*pos.x - 1.0, 1.0 - 2.0*pos.y, 0.0, 1.0);
 }

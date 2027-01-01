@@ -67,6 +67,7 @@ export type RingStrokeGlyphProps = CommonLineProps & LineProps & {
   framebuffer: Framebuffer2D | null
   point_offset: number
   segment_offset: number
+  pan_scale: Vec2
   pan_offset: Vec2
 }
 
@@ -116,10 +117,12 @@ export type LineGlyphUniforms = CommonLineUniforms & {
 export type LineDashGlyphUniforms = LineGlyphUniforms & DashUniforms
 
 export type RingStrokeGlyphUniforms = LineGlyphUniforms & {
+  u_scale: Vec2
   u_offset: Vec2
 }
 
 export type RingDashStrokeGlyphUniforms = LineDashGlyphUniforms & {
+  u_scale: Vec2
   u_offset: Vec2
 }
 
@@ -216,10 +219,11 @@ export type PolygonGlyphProps = CommonProps & {
   count: number
   offset: number
   antialias: number
+  pan_scale?: Vec2
   pan_offset?: Vec2
 }
 
-export type PolygonGlyphUniforms = CommonUniforms & {u_antialias: number, u_offset: Vec2}
+export type PolygonGlyphUniforms = CommonUniforms & {u_antialias: number, u_scale: Vec2, u_offset: Vec2}
 
 export type PolygonGlyphAttributes = {
   a_position: AttributeConfig
