@@ -839,21 +839,30 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
         self._update_subscribed_changes(descriptor.name)
 
     def _update_subscribed_changes(self, attr: str) -> None:
-        changes = {name: list(policies) for name, policies in self._subscribed_changes.items()}
         policies: list[tuple[str, None] | tuple[str, float]] = []
         for _, policy in self._callback_policies.get(attr, []):
             if policy not in policies:
                 policies.append(policy)
-        if policies and policies != [_IMMEDIATE_POLICY]:
-            changes[attr] = policies
-        else:
-            changes.pop(attr, None)
         for key in [key for key in self._callback_policy_values if key[0] == attr and key[1] not in policies]:
             del self._callback_policy_values[key]
-        if changes:
-            self._subscribed_changes = changes
+
+        # Reading the empty default creates a container that holds a reference
+        # back to the model. Immediate callbacks need no subscription by default.
+        subscription = policies if policies and policies != [_IMMEDIATE_POLICY] else None
+        name = "_subscribed_changes"
+        if (subscription is None and name not in self._property_values
+                and name not in (self.themed_values() or {}) and name not in self._overridden_defaults()):
+            return
+
+        current = self._subscribed_changes
+        if current.get(attr) == subscription:
+            return
+        changes = {key: list(values) for key, values in current.items()}
+        if subscription is None:
+            del changes[attr]
         else:
-            del self._subscribed_changes
+            changes[attr] = subscription
+        self._subscribed_changes = changes
 
     def _callbacks_for_change(self, attr: str, old: Any) -> tuple[list[PropertyCallback], Any] | None:
         incoming = self._incoming_callback_policy

@@ -13,14 +13,17 @@ from __future__ import annotations
 #-----------------------------------------------------------------------------
 # Imports
 #-----------------------------------------------------------------------------
+import gc
+import weakref
 from inspect import Parameter, Signature, signature
 
 import pytest
 
 from bokeh.core.has_props import Local, is_abstract
-from bokeh.core.properties import Int, List, String
+from bokeh.core.properties import Int, List, Override, String
 from bokeh.core.property.singletons import Undefined
 from bokeh.core.types import ID
+from bokeh.document.events import ModelChangedEvent
 from bokeh.models import *  # noqa: F403
 from bokeh.models import (
     CategoricalColorMapper,
@@ -363,6 +366,27 @@ class Test_callback_policies:
         assert m._subscribed_changes == {}
         assert "_subscribed_changes" not in m.properties_with_values(include_defaults=False)
 
+    def test_immediate_callback_leaves_no_cycle__issue_16174(self) -> None:
+        m = SomeModel()
+        m.on_change("a", self.callback)
+        ref = weakref.ref(m)
+        was_enabled = gc.isenabled()
+        gc.disable()
+        try:
+            del m
+            assert ref() is None
+        finally:
+            if was_enabled:
+                gc.enable()
+
+    def test_removing_immediate_callback_releases_last_value(self) -> None:
+        m = SomeModel()
+        m.on_change("a", self.callback)
+        m.a = 1
+        m.remove_on_change("a", self.callback)
+        assert m._callback_policy_values == {}
+        assert "_subscribed_changes" not in m._materialized_defaults
+
     def test_on_change_explicit_immediate_is_default(self) -> None:
         m = SomeModel()
         m.on_change("a", self.callback, policy=Immediate())
@@ -396,6 +420,32 @@ class Test_callback_policies:
         assert calls == [(1, 2)]
         assert m._subscribed_changes == {"a": [("throttle", 100)]}
 
+    def test_immediate_callback_clears_only_its_deserialized_subscription(self) -> None:
+        m = SomeModel()
+        m.on_change("a", self.callback, policy=Throttle(100))
+        m.on_change("b", self.callback, policy=Debounce(200))
+        doc = document.Document()
+        doc.add_root(m)
+        [copy] = document.Document.from_json(doc.to_json()).roots
+        remaining = copy._subscribed_changes["b"]
+
+        copy.on_change("a", self.callback)
+        assert copy._subscribed_changes == {"b": remaining}
+
+    def test_immediate_callback_clears_themed_subscription(self) -> None:
+        m = SomeModel()
+        m.apply_theme({"_subscribed_changes": {"a": [("throttle", 100)]}})
+        m.on_change("a", self.callback)
+        assert m._subscribed_changes == {}
+
+    def test_immediate_callback_clears_overridden_subscription(self) -> None:
+        class SubscribedModel(SomeModel, Local):
+            _subscribed_changes = Override(default={"a": [("throttle", 100)]})
+
+        m = SubscribedModel()
+        m.on_change("a", self.callback)
+        assert m._subscribed_changes == {}
+
     def test_on_change_records_distinct_policies(self) -> None:
         def throttled(attr: str, old: object, new: object) -> None:
             pass
@@ -419,6 +469,36 @@ class Test_callback_policies:
             "type": "map",
             "entries": [("a", [["immediate", None], ["throttle", 100], ["debounce", 250]])],
         }
+
+    def test_removing_one_callback_preserves_shared_subscription__issue_16174(self) -> None:
+        m = SomeModel()
+        m.on_change("a", self.callback, lambda attr, old, new: None, policy=Throttle(100))
+        doc = document.Document()
+        doc.add_root(m)
+        events: list[object] = []
+        doc.on_change(events.append)
+
+        m.remove_on_change("a", self.callback)
+
+        assert m._subscribed_changes == {"a": [("throttle", 100)]}
+        assert events == []
+
+    def test_removing_last_policy_sends_empty_subscriptions__issue_16174(self) -> None:
+        slider = Slider(start=0, end=10, value=1)
+        slider.on_change("value", self.callback, policy=Committed())
+        doc = document.Document()
+        doc.add_root(slider)
+        events: list[object] = []
+        doc.on_change(events.append)
+
+        slider.remove_on_change("value", self.callback)
+
+        [event] = events
+        assert isinstance(event, ModelChangedEvent)
+        assert event.model is slider
+        assert event.attr == "_subscribed_changes"
+        assert event.new == {}
+        assert slider.properties_with_values(include_defaults=False)["_subscribed_changes"] == {}
 
     def test_remove_on_change_updates_subscriptions(self) -> None:
         def throttled(attr: str, old: object, new: object) -> None:

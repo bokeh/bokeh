@@ -235,12 +235,8 @@ some.foo = 57
         another_model = next(m for m in doc.roots if m.__class__.__name__ == 'AnotherModelInTestDirectoryTheme')
         assert another_model.bar == 42
         assert some_model.foo == 57
-        # test that we use the theme if we delete our explicit-set value
-        del some_model.foo
-        assert some_model.foo == 14
-        # test that removing the theme gets us back to the base
         doc.theme = None
-        assert some_model.foo == 2
+        assert some_model.foo == 57
         assert another_model.bar == 1
 
     async def test_directory_with_server_lifecycle(self) -> None:

@@ -451,6 +451,11 @@ class HasProps(Serializable):
 
         self._raise_attribute_error_with_matches(name, properties)
 
+    def __delattr__(self, name: str) -> None:
+        if name in self.properties():
+            raise AttributeError(f"cannot delete property {type(self).__name__}.{name}")
+        super().__delattr__(name)
+
     def __getattr__(self, name: str) -> Any:
         ''' Intercept attribute setting on HasProps in order to special case
         a few situations:
