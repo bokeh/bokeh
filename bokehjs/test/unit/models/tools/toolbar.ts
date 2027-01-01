@@ -1122,6 +1122,62 @@ describe("ToolbarView's vDOM component", () => {
   })
 })
 
+describe("ToolbarPanel sticky layout", () => {
+  describe("with sticky toolbar and title (issue #13699)", () => {
+    it("should ignore hidden tools when sizing sticky toolbar above a titled plot (issue #13699)", async () => {
+      const tools = [
+        PanTool.create(),
+        ...Array.from({length: 15}, () => HoverTool.create({visible: false})),
+      ]
+      const p = fig([400, 300], {title: "Multiline graph", toolbar_location: "above", tools})
+      p.scatter([1, 2, 3], [1, 2, 3])
+      const {view} = await display(p)
+
+      const panel = view.toolbar_panel
+      expect_not_null(panel)
+      const toolbar_view = view.owner.get_one(p.toolbar)
+
+      expect(panel.layout.bbox.right).to.be.below(view.frame.bbox.right + 0.01)
+      expect(panel.layout.bbox.width).to.be.below(150)
+      expect(toolbar_view.el.classList.contains(toolbar_css.overflows)).to.be.false
+    })
+
+    it("should clamp sticky toolbar with many visible tools to frame and trigger overflow (issue #13699)", async () => {
+      const tools = [
+        PanTool.create(),
+        ...Array.from({length: 12}, () => HoverTool.create({visible: true, group: false})),
+      ]
+      const p = fig([300, 300], {title: "Multiline graph", toolbar_location: "above", tools})
+      p.scatter([1, 2, 3], [1, 2, 3])
+      const {view} = await display(p)
+
+      const panel = view.toolbar_panel
+      expect_not_null(panel)
+      const toolbar_view = view.owner.get_one(p.toolbar)
+
+      expect(panel.layout.bbox.right).to.be.below(view.frame.bbox.right + 0.01)
+      expect(toolbar_view.el.classList.contains(toolbar_css.overflows)).to.be.true
+    })
+
+    it("should clamp sticky vertical toolbar with many visible tools to frame and trigger overflow (issue #13699)", async () => {
+      const tools = [
+        PanTool.create(),
+        ...Array.from({length: 10}, () => HoverTool.create({visible: true, group: false})),
+      ]
+      const p = fig([300, 220], {title: "Title", title_location: "left", toolbar_location: "left", tools})
+      p.scatter([1, 2, 3], [1, 2, 3])
+      const {view} = await display(p)
+
+      const panel = view.toolbar_panel
+      expect_not_null(panel)
+      const toolbar_view = view.owner.get_one(p.toolbar)
+
+      expect(panel.layout.bbox.bottom).to.be.below(view.frame.bbox.bottom + 0.01)
+      expect(toolbar_view.el.classList.contains(toolbar_css.overflows)).to.be.true
+    })
+  })
+})
+
 describe("ToolButtonView", () => {
   async function button(tool: PanTool | ToolGroup<PanTool>) {
     const toolbar = Toolbar.create({tools: [tool], location: "above"})

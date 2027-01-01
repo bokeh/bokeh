@@ -103,7 +103,8 @@ export class ToolbarPanelView extends AnnotationView {
   }
 
   protected override _get_size(): Size {
-    const {tools, logo} = this.model.toolbar
+    const {logo} = this.model.toolbar
+    const n_buttons = this.toolbar_view.tool_buttons.filter((button) => button.tool.visible).length
 
     const {width: button_width, height: button_height} = this._button_size()
     const logo_size = this._logo_size()
@@ -121,7 +122,7 @@ export class ToolbarPanelView extends AnnotationView {
       : 0
 
     return {
-      width: tools.length*length + logo_length + 15, // TODO: approximate, use a proper layout instead.
+      width: n_buttons*length + logo_length + 15, // TODO: approximate, use a proper layout instead.
       height: max(button_thickness, logo_thickness),
     }
   }
