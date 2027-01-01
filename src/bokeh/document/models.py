@@ -90,6 +90,8 @@ class DocumentModelManager:
     _dirty: set[Model]
     # Models with plain lists or dicts of models, which can change without a notification
     _unobserved: set[Model]
+    # Models with other plain lists or dicts, until clients got their current state
+    _unsent: set[Model]
     _known_to_clients: bool
     _updating: bool
     _nested_updates: int
@@ -115,6 +117,7 @@ class DocumentModelManager:
         self._outgoing = {}
         self._dirty = set()
         self._unobserved = set()
+        self._unsent = set()
         self._known_to_clients = False
         self._updating = False
         self._nested_updates = 0
@@ -225,8 +228,32 @@ class DocumentModelManager:
         ''' Clean up transient state of the document's models. '''
         if is_still_new is None:
             self._new_models.clear()
+            self._unsent.clear()
         else:
             self._new_models = set(new_model for new_model in self._new_models if is_still_new(new_model))
+
+    def take_in_published(self, changed: Iterable[Model], is_published: Callable[[Model], bool]) -> None:
+        ''' Take in references that were sent to a client, but were added without
+        a notification after the manager had looked at the model.
+
+        Args:
+            changed (Iterable[Model]) : models whose changes were sent
+
+            is_published (Callable[[Model], bool]) : whether clients know a model
+
+        '''
+        if self._refcounts is None:
+            return
+        found = False
+        for model in {*changed, *(model for model in self._new_models if is_published(model))}:
+            if self._models.get(model.id) is model:
+                _, gained = _difference(self._outgoing[model.id], self._read_references(model))
+                self._unsent.discard(model)
+                if any(is_published(ref) for ref in gained):
+                    self._dirty.add(model)
+                    found = True
+        if found:
+            self.update_changed()
 
     def invalidate(self) -> None:
         ''' Recompute the set of all models, if not currently frozen
@@ -337,6 +364,7 @@ class DocumentModelManager:
         self._counted_models = {}
         self._outgoing.clear()
         self._unobserved.clear()
+        self._unsent.clear()
         self._dirty.clear()
 
     def _update(self) -> None:
@@ -353,7 +381,7 @@ class DocumentModelManager:
             return
 
         self._updating = True
-        self._dirty.update(self._unobserved)
+        self._dirty.update(self._unobserved, self._unsent)
         walks = 0
         try:
             while True:
@@ -469,6 +497,7 @@ class DocumentModelManager:
             if id in self._outgoing:
                 detached.append(model)
                 self._unobserved.discard(model)
+                self._unsent.discard(model)
                 counts.subtract(ref.id for ref in self._outgoing.pop(id))
         for id in candidates:
             del counts[id]
@@ -488,6 +517,8 @@ class DocumentModelManager:
                 container._holders.add(model)
             elif can_get_models(container):
                 self._unobserved.add(model)
+            elif self._known_to_clients:
+                self._unsent.add(model)
         return refs
 
     def _sync(self, document: Document, removed: list[Model], added: list[Model]) -> None:

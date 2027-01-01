@@ -238,13 +238,13 @@ def can_get_models(container: list[Any] | dict[Any, Any]) -> bool:
     return not container or isinstance(container, PropertyValueContainer) or has_immediate_references(container)
 
 def has_unobserved_containers(value: Any) -> bool:
-    ''' Whether a value contains a list or dict that can get models without a
+    ''' Whether a value contains a list or dict that can change without a
     notification, or is a plain one itself.
 
     '''
     containers: list[list[Any] | dict[Any, Any]] = [value] if type(value) in {list, dict} else []
     visit_value_and_its_immediate_references(value, lambda _: None, containers)
-    return any(can_get_models(container) for container in containers)
+    return bool(containers)
 
 def visit_value_and_its_immediate_references(
     obj: Any, visitor: Callable[[Model], None], containers: list[list[Any] | dict[Any, Any]] | None = None,

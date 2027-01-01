@@ -1654,6 +1654,33 @@ class TestIncrementalUpdates:
             d.apply_json_patch(patch_doc([edit]).content)
         assert [slider.value for slider in sliders] == [0, 0]
 
+    @pytest.mark.parametrize("publish_first", [True, False])
+    def test_model_added_to_a_list_of_data_before_it_is_sent(self, publish_first: bool) -> None:
+        d, select, sales = Document(), Select(), Div(name="sales")
+        host = Column(sales)
+        d.add_root(Column(select, host))
+        client = Document.from_json(d.to_json())
+        events: list[Any] = []
+        d.on_change(events.append)
+        def publish() -> None:
+            for event in events:
+                client.apply_json_patch(patch_doc([event]).content)
+            events.clear()
+        select.options = {"Reports": ["Summary"]}
+        select.options["Reports"].append((sales, "Sales"))
+        if publish_first:
+            publish()
+        host.children = [Div(text="Summary")]
+        publish()
+        assert sales.document is d
+        assert sales in d.models.synced_references
+        edits: list[Any] = []
+        client.on_change(edits.append)
+        client_select = client.roots[0].children[0]
+        client_select.value = client_select.options["Reports"][1][0]
+        d.apply_json_patch(patch_doc(edits).content)
+        assert select.value is sales
+
     def test_plain_list_assigned_to_a_property_that_had_none(self) -> None:
         d, row, data, x = Document(), Row(), AnyData(), Div()
         row.user_data = data
