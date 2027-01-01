@@ -1327,8 +1327,8 @@ class CustomJSHover(Model):
     * ``y`` data-space y-coordinate of the mouse
     * ``sx`` screen-space x-coordinate of the mouse
     * ``sy`` screen-space y-coordinate of the mouse
-    * ``data_x`` data-space x-coordinate of the hovered glyph
-    * ``data_y`` data-space y-coordinate of the hovered glyph
+    * ``snap_x`` data-space x-coordinate of the hovered glyph
+    * ``snap_y`` data-space y-coordinate of the hovered glyph
     * ``indices`` column indices of all currently hovered glyphs
     * ``name`` value of the ``name`` property of the hovered glyph renderer
 
@@ -1340,22 +1340,20 @@ class CustomJSHover(Model):
 
     Example:
 
-        As an example, the following code adds a custom formatter to format
-        WebMercator northing coordinates (in meters) as a latitude:
+        Display the latitude of the hovered point in degrees on a Web
+        Mercator map.
 
         .. code-block:: python
 
             lat_custom = CustomJSHover(code="""
-                const projections = Bokeh.require("core/util/projections");
-                const x = special_vars.x
-                const y = special_vars.y
-                const coords = projections.wgs84_mercator.invert(x, y)
-                return "" + coords[1]
+                const {snap_x, snap_y} = special_vars
+                const [, lat] = Bokeh.geo.from_mercator(snap_x, snap_y)
+                return lat.toFixed(2) + "°"
             """)
 
             p.add_tools(HoverTool(
-                tooltips=[( 'lat','@y{custom}' )],
-                formatters={'@y':lat_custom}
+                tooltips=[("Latitude", "$snap_y{custom}")],
+                formatters={"$snap_y": lat_custom},
             ))
 
     .. warning::
@@ -1383,8 +1381,8 @@ class CustomJSHover(Model):
     * ``y`` data-space y-coordinate of the mouse
     * ``sx`` screen-space x-coordinate of the mouse
     * ``sy`` screen-space y-coordinate of the mouse
-    * ``data_x`` data-space x-coordinate of the hovered glyph
-    * ``data_y`` data-space y-coordinate of the hovered glyph
+    * ``snap_x`` data-space x-coordinate of the hovered glyph
+    * ``snap_y`` data-space y-coordinate of the hovered glyph
     * ``indices`` column indices of all currently hovered glyphs
 
     If the hover is over a "multi" glyph such as ``Patches`` or ``MultiLine``

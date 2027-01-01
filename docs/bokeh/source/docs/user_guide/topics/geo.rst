@@ -63,6 +63,89 @@ Tile Source for Open Street Map Mapnik.
 
     <img src="https://c.tile.openstreetmap.org/14/2627/6331.png" />
 
+.. _ug_topics_geo_callbacks:
+
+Coordinates and distances in JavaScript
+---------------------------------------
+
+On a Web Mercator map, the axes can show degrees while the data and mouse
+coordinates are still in projected meters. Use ``Bokeh.geo`` in
+:class:`~bokeh.models.CustomJS` and :class:`~bokeh.models.CustomJSHover`
+to convert coordinates, measure distances, and find bearings and destinations.
+These functions are part of the core BokehJS bundle and work in standalone
+plots without imports.
+
+Converting coordinates
+~~~~~~~~~~~~~~~~~~~~~~
+
+* ``Bokeh.geo.to_mercator(lon, lat)`` takes longitude and latitude in degrees
+  and returns ``[x, y]`` in Web Mercator meters (EPSG:3857).
+* ``Bokeh.geo.from_mercator(x, y)`` returns ``[lon, lat]`` in degrees.
+
+Longitudes wrap to the range −180° to 180°, even if you pan across several
+copies of a map. Geographic latitudes must be between −90° and 90°.
+Web Mercator is undefined at the poles, so ``to_mercator()`` also rejects
+latitudes of ±90°.
+
+For invalid latitudes or non-finite inputs, functions that return a pair
+give ``[NaN, NaN]`` and functions that return a single number give ``NaN``.
+
+Measuring distances
+~~~~~~~~~~~~~~~~~~~
+
+* ``Bokeh.geo.haversine(lon0, lat0, lon1, lat1)`` takes two positions in
+  degrees and returns the great-circle distance in meters.
+* ``Bokeh.geo.mercator_distance(x0, y0, x1, y1)`` takes two Web Mercator
+  positions and returns the great-circle distance in meters.
+* ``Bokeh.geo.mercator_distances(xs, ys)`` takes two arrays of Web Mercator
+  coordinates and returns an array of cumulative distances in meters.
+
+Web Mercator uses the WGS 84 equatorial radius of 6,378,137 meters and
+stretches distances more as you move away from the equator. The great-circle
+calculations approximate Earth as a sphere with the IUGG mean radius of
+6,371,008.8 meters. For example, at 60° north, one degree of longitude
+spans about 111 km on the projected map but only 56 km on the ground.
+
+Use ``mercator_distances()`` to plot a profile against distance along a
+path. The first vertex is at zero and each subsequent value includes the
+distance from the preceding vertex. The last value gives the total length.
+Each segment follows the shortest great-circle arc between its endpoints.
+For long straight lines on a Web Mercator map, add intermediate vertices
+to follow the drawn path more closely.
+
+For arrays of different lengths, the shorter array determines the number
+of vertices. An empty path returns ``[]``. A non-finite coordinate makes the
+result ``NaN`` at that vertex and all subsequent vertices.
+
+Drag a point below to update the total, or hover over it to see its
+longitude and latitude.
+
+.. bokeh-plot:: __REPO__/examples/topics/geo/mercator_distance.py
+    :source-position: below
+
+Finding bearings and destinations
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+* ``Bokeh.geo.bearing(lon0, lat0, lon1, lat1)`` returns the initial bearing
+  along the shortest great-circle route in degrees clockwise from true north,
+  from 0° up to but excluding 360°. The result is ``NaN`` for points that
+  coincide or are antipodal within numerical tolerance.
+* ``Bokeh.geo.destination(lon, lat, bearing, meters)`` returns ``[lon, lat]``
+  in degrees after traveling the given distance along a great circle with
+  that initial bearing. At a pole, the starting longitude sets the reference
+  meridian for both functions.
+
+For example, find the point halfway along the great-circle route from
+New York to London in a JavaScript callback.
+
+.. code-block:: javascript
+
+    const start = [-74.006, 40.7128]
+    const end = [-0.1278, 51.5074]
+    const heading = Bokeh.geo.bearing(...start, ...end)
+    const meters = Bokeh.geo.haversine(...start, ...end)
+    const halfway = Bokeh.geo.destination(...start, heading, meters/2)
+
 .. _ug_topics_geo_google_maps:
 
 Google Maps

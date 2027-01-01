@@ -859,7 +859,9 @@ over the plot below:
     :source-position: none
 
 The |CustomJSHover| model allows you to use JavaScript to specify a custom
-formatter that can display derived quantities in the tooltip.
+formatter that can display derived quantities in the tooltip. For example,
+use ``Bokeh.geo.from_mercator()`` to display longitude and latitude on a tile
+map. See :ref:`ug_topics_geo_callbacks`.
 
 .. note::
 

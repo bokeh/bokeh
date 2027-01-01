@@ -1,8 +1,42 @@
 import {expect} from "#framework/assertions"
 
-import {clip_mercator, in_bounds, project_xy, project_xsys} from "@bokehjs/core/util/projections"
+import {clip_mercator, in_bounds, project_xy, project_xsys, wgs84_mercator} from "@bokehjs/core/util/projections"
 
 describe("core/util/projections module", () => {
+
+  describe("wgs84_mercator", () => {
+    const {compute, invert} = wgs84_mercator
+
+    it("preserves the sign of the antimeridian across repeated worlds", () => {
+      for (const sign of [-1, 1]) {
+        const edge = sign*20_037_508.342789244
+        const lon = sign*180
+        const lat = sign*85.0511287798066
+        for (const multiple of [1, 3, 5, 11, 351]) {
+          expect(compute(multiple*lon, lat)).to.be.similar([edge, edge], 1e-7)
+          expect(invert(multiple*edge, edge)).to.be.similar([lon, lat], 1e-10)
+        }
+      }
+    })
+
+    it("wraps longitudes across the antimeridian in either direction", () => {
+      for (const sign of [-1, 1]) {
+        for (const worlds of [0, 1, 4]) {
+          const lon = 181 + worlds*360
+          const x = 20_148_827.833583 + worlds*40_075_016.68557849
+          expect(compute(sign*lon, 0)).to.be.similar([-sign*19_926_188.851996, 0], 1e-6)
+          expect(invert(sign*x, 0)).to.be.similar([-sign*179, 0], 1e-10)
+        }
+      }
+    })
+
+    it("projects beyond the tile extent and rejects latitudes at or beyond the poles", () => {
+      expect(compute(0, 86)).to.be.similar([0, 21_396_567.252405], 1e-6)
+      for (const lat of [-405, -91, -90, 90, 91, 405]) {
+        expect(compute(12, lat)).to.be.equal([NaN, NaN])
+      }
+    })
+  })
 
   describe("mercator_bounds() function", () => {
 

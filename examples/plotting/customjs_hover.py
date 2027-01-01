@@ -42,13 +42,11 @@ formatter = CustomJSHover(code="""
         return `${dir} ${degrees}\\u00b0 ${minutes}\\u2032 ${seconds}\\u2033`
     }
 
-    const projections = Bokeh.require("core/util/projections")
     const {x, y} = special_vars
-    const coords = projections.wgs84_mercator.invert(x, y)
+    const [lon, lat] = Bokeh.geo.from_mercator(x, y)
 
     const [axis, type] = format.split("_")
-    const dim = axis == "lon" ? 0 : 1
-    const coord = coords[dim]
+    const coord = axis == "lon" ? lon : lat
 
     switch (type) {
         case "dd":  return decimal_degrees(coord)

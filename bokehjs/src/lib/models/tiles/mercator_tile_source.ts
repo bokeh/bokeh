@@ -4,6 +4,7 @@ import {logger} from "core/logging"
 import type {Extent, Bounds} from "./tile_utils"
 import {meters_extent_to_geographic} from "./tile_utils"
 import {range} from "core/util/array"
+import {mercator_radius} from "core/util/projections"
 
 const {abs, floor, log2, max, PI, sqrt} = Math
 
@@ -64,7 +65,7 @@ export class MercatorTileSource extends TileSource {
     } else {
       // TODO testing 2015-11-17, if this codepath is used it seems
       // to use 100% cpu and wedge Chrome
-      return (2 * PI * 6378137) / this.tile_size
+      return (2 * PI * mercator_radius) / this.tile_size
     }
   }
 
