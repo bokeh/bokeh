@@ -1702,6 +1702,42 @@ class TestIncrementalUpdates:
         host.children = []
         assert not d.models._unsent
 
+    def test_model_added_in_steps_to_the_options_of_a_new_select(self) -> None:
+        d, client, _, host, sales, send = self._report_picker()
+        controls = d.roots[0]
+        select = Select(options={"Reports": []})
+        controls.children.append(select)
+        select.options["Reports"].append("Summary")
+        select.tags = ["picker"]
+        controls.children.append(Div())
+        select.options["Reports"].append((sales, "Sales"))
+        send()
+        host.children = [Div(text="Summary")]
+        send()
+        assert sales.document is d
+        edits: list[Any] = []
+        client.on_change(edits.append)
+        client_select = client.roots[0].children[2]
+        client_select.value = client_select.options["Reports"][1][0]
+        d.apply_json_patch(patch_doc(edits).content)
+        assert select.value is sales
+
+    def test_data_of_a_model_with_js_callbacks_is_read_once(self) -> None:
+        d, source, host = Document(), RecordDataSource(), Column()
+        d.add_root(source)
+        d.add_root(host)
+        d.to_json()
+        source.records = [{"a": i} for i in range(2000)]
+        source.js_on_change("records", CustomJS())
+        host.children = [Div()]
+        with patch.object(bdm, "visit_immediate_value_references", wraps=bdm.visit_immediate_value_references) as visit:
+            host.children = [Div()]
+        assert source not in [call.args[0] for call in visit.call_args_list]
+        callback = CustomJS()
+        source._js_property_callbacks["change:records"].append(callback)
+        host.children = []
+        assert callback.document is d
+
     def test_large_data_is_read_once(self) -> None:
         d, source, host = Document(), RecordDataSource(), Column()
         d.add_root(source)

@@ -92,7 +92,7 @@ class DocumentModelManager:
     _outgoing: dict[ID, list[Model]]
     _dirty: set[Model]
     # Models with plain lists or dicts of models, which can change without a notification
-    _unobserved: set[Model]
+    _unobserved: dict[Model, list[tuple[list[Any] | dict[Any, Any], list[Model]]]]
     # Models with new plain lists or dicts of data that clients didn't get yet
     _unsent: set[Model]
     _known_to_clients: bool
@@ -119,7 +119,7 @@ class DocumentModelManager:
         self._counted_models = {}
         self._outgoing = {}
         self._dirty = set()
-        self._unobserved = set()
+        self._unobserved = {}
         self._unsent = set()
         self._known_to_clients = False
         self._updating = False
@@ -382,7 +382,8 @@ class DocumentModelManager:
             return
 
         self._updating = True
-        self._dirty.update(self._unobserved, self._unsent)
+        self._dirty.update(self._unsent)
+        self._dirty.update(model for model, watched in self._unobserved.items() if _has_other_models(watched))
         walks = 0
         try:
             while True:
@@ -497,7 +498,7 @@ class DocumentModelManager:
         for id, model in candidates.items():
             if id in self._outgoing:
                 detached.append(model)
-                self._unobserved.discard(model)
+                self._unobserved.pop(model, None)
                 self._unsent.discard(model)
                 counts.subtract(ref.id for ref in self._outgoing.pop(id))
         for id in candidates:
@@ -509,21 +510,25 @@ class DocumentModelManager:
         refs: list[Model] = []
         containers: list[list[Any] | dict[Any, Any]] = []
         visit_immediate_value_references(model, refs.append, containers)
-        self._unobserved.discard(model)
-        has_data = False
+        watched = []
+        is_plain = False
         for container in containers:
             if isinstance(container, PropertyValueContainer):
                 # Only the owners hear about changes, but these affect this model as well.
                 if container._holders is None:
                     container._holders = weakref.WeakSet()
                 container._holders.add(model)
-            elif can_get_models(container):
-                self._unobserved.add(model)
             else:
-                has_data = True
-        if not has_data or len(containers) > _MAX_DATA_CONTAINERS:
+                is_plain = True
+                if can_get_models(container):
+                    watched.append((container, _models_in(container)))
+        if watched:
+            self._unobserved[model] = watched
+        else:
+            self._unobserved.pop(model, None)
+        if not is_plain or len(containers) > _MAX_DATA_CONTAINERS:
             self._unsent.discard(model)
-        elif self._known_to_clients and model.id not in self._models:
+        elif self._known_to_clients and (model.id not in self._models or model in self._new_models):
             self._unsent.add(model)
         return refs
 
@@ -621,6 +626,18 @@ def _holds_references(model: Model, names: Iterable[str]) -> bool:
     # Unlike getattr, this allows required properties that are not set yet
     descriptors = (model.lookup(name) for name in names)
     return any(isinstance(descriptor, PropertyDescriptor) and has_immediate_references(descriptor._get(model)) for descriptor in descriptors)
+
+def _models_in(container: list[Any] | dict[Any, Any]) -> list[Model]:
+    models: list[Model] = []
+    visit_immediate_value_references(container, models.append)
+    return models
+
+def _has_other_models(watched: list[tuple[list[Any] | dict[Any, Any], list[Model]]]) -> bool:
+    for container, known in watched:
+        models = _models_in(container)
+        if len(models) != len(known) or any(a is not b for a, b in zip(models, known)):
+            return True
+    return False
 
 def _difference(old: list[Model], new: list[Model]) -> tuple[list[Model], list[Model]]:
     ''' Return removed and added references, including repetitions. '''
