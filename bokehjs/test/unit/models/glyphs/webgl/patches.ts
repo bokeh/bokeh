@@ -14,13 +14,14 @@ const {cos, PI, sin} = Math
 type PatchesGLInternal = {
   _poly_data: unknown
   _elements: unknown
+  _pan_scale: [number, number]
   _pan_offset: [number, number]
   _draw_elements: unknown
   regl_wrapper: ReglWrapper
 }
 
 describe("PatchesGL", () => {
-  it("should reuse cached geometry via pan offset on pure pans and reset on zoom", async () => {
+  it("should reuse cached geometry via affine transform on pan/moderate zoom and rebase on large zoom", async () => {
     const x_range = Range1d.create({start: 0, end: 10})
     const y_range = Range1d.create({start: 0, end: 10})
     const p = fig([300, 300], {
@@ -47,6 +48,7 @@ describe("PatchesGL", () => {
     const initial_elements = gl._elements
     const scenario = new WebGLScenario(view)
 
+    expect(gl._pan_scale).to.be.equal([1, 1])
     expect(gl._pan_offset).to.be.equal([0, 0])
     expect_pixel(view, [2, 3.5], [0, 0, 255, 255])
     expect_pixel(view, [7, 7], [255, 255, 255, 255])
@@ -55,6 +57,8 @@ describe("PatchesGL", () => {
     await scenario.pan(xy(5, 5), xy(6.5, 6))
     expect(gl._poly_data).to.be.identical(initial_poly_data)
     expect(gl._elements).to.be.identical(initial_elements)
+    expect(gl._pan_scale[0]).to.be.similar(1, 1e-4)
+    expect(gl._pan_scale[1]).to.be.similar(1, 1e-4)
     expect(gl._pan_offset[0] != 0 || gl._pan_offset[1] != 0).to.be.true
     // Verify stroke and interior follow the panned data coordinates.
     expect_pixel(view, [2, 3.5], [0, 0, 255, 255])
@@ -62,10 +66,24 @@ describe("PatchesGL", () => {
     expect_pixel(view, [1, 1], [255, 255, 255, 255])
     expect(region_has_ink(view, [2.5, 2.5], [4.5, 4.5])).to.be.true
 
-    await scenario.zoom(xy(3.5, 3.5), 2)
-    expect(gl._pan_offset).to.be.equal([0, 0])
+    // Moderate zoom stays within the affine scale band and reuses cached geometry.
+    await scenario.zoom(xy(3.5, 3.5), 1.5)
+    expect(gl._poly_data).to.be.identical(initial_poly_data)
+    expect(gl._elements).to.be.identical(initial_elements)
+    expect(gl._pan_scale[0]).to.not.be.equal(1)
+    expect(gl._pan_scale[1]).to.not.be.equal(1)
     expect_pixel(view, [2, 3.5], [0, 0, 255, 255])
     expect_pixel(view, [5, 3.5], [0, 0, 255, 255])
+    expect(region_has_ink(view, [2.5, 2.5], [4.5, 4.5])).to.be.true
+
+    // Large zoom beyond MAX_AFFINE_SCALE rebases geometry to unity scale.
+    x_range.setv({start: 1.5, end: 4.5})
+    y_range.setv({start: 1.5, end: 4.5})
+    await view.ready
+    expect(gl._pan_scale).to.be.equal([1, 1])
+    expect(gl._pan_offset).to.be.equal([0, 0])
+    expect_pixel(view, [2, 3.5], [0, 0, 255, 255])
+    expect_pixel(view, [3.5, 3.5], [255, 0, 0, 255])
   })
 
   it("should compact non-contiguous fill runs into a single dynamic element draw", async () => {

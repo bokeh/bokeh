@@ -35,6 +35,7 @@ uniform vec2 u_canvas_size;
 uniform float u_antialias;
 uniform float u_miter_limit;
 #ifdef CLOSED_RING
+uniform vec2 u_scale;
 uniform vec2 u_offset;
 #endif
 
@@ -126,16 +127,28 @@ void main()
 
     float halfwidth = 0.5*(v_linewidth + u_antialias);
 
-    vec2 segment_along = a_point_end - a_point_start;
-    v_segment_length = length(a_point_end - a_point_start);
+#ifdef CLOSED_RING
+    vec2 pt_prev = a_point_prev * u_scale + u_offset;
+    vec2 pt_start = a_point_start * u_scale + u_offset;
+    vec2 pt_end = a_point_end * u_scale + u_offset;
+    vec2 pt_next = a_point_next * u_scale + u_offset;
+#else
+    vec2 pt_prev = a_point_prev;
+    vec2 pt_start = a_point_start;
+    vec2 pt_end = a_point_end;
+    vec2 pt_next = a_point_next;
+#endif
+
+    vec2 segment_along = pt_end - pt_start;
+    v_segment_length = length(segment_along);
     segment_along = normalize_check_len(segment_along, v_segment_length); // unit vector.
     vec2 segment_right = right_vector(segment_along);  // unit vector.
     vec2 xy;
 
     // in screen coords
-    vec2 prev_along = normalize_check(a_point_start - a_point_prev);
+    vec2 prev_along = normalize_check(pt_start - pt_prev);
     vec2 prev_right = right_vector(prev_along);
-    vec2 next_right = right_vector(normalize_check(a_point_next - a_point_end));
+    vec2 next_right = right_vector(normalize_check(pt_next - pt_end));
 
     v_coords.y = a_position.y*halfwidth;  // Overwritten later for join points.
 
@@ -159,7 +172,7 @@ void main()
     bool miter_too_large_end = !has_end_cap && miter_too_large(join_type, v_cos_turn_angle_end);
 
     float sign_at_start = -sign(a_position.x);  // +ve at segment start, -ve end.
-    vec2 point = sign_at_start > 0.0 ? a_point_start : a_point_end;
+    vec2 point = sign_at_start > 0.0 ? pt_start : pt_end;
 
     if ( (has_start_cap && sign_at_start > 0.0) ||
          (has_end_cap && sign_at_start < 0.0) ) {
@@ -171,22 +184,22 @@ void main()
             xy -= sign_at_start*halfwidth*segment_along;
     }
     else if (sign_at_start > 0.0) {
-        vec2 inside_point = a_point_start + segment_right*(sign_turn_right_start*halfwidth);
-        vec2 prev_outside_point = a_point_start - prev_right*(sign_turn_right_start*halfwidth);
+        vec2 inside_point = pt_start + segment_right*(sign_turn_right_start*halfwidth);
+        vec2 prev_outside_point = pt_start - prev_right*(sign_turn_right_start*halfwidth);
 
         // join at start.
         if (join_type == round_join || join_type == bevel_join || miter_too_large_start) {
             if (v_cos_turn_angle_start <= 0.0) {  // |turn_angle| > 90 degrees
-                xy = a_point_start - segment_right*(halfwidth*a_position.y) - halfwidth*segment_along;
+                xy = pt_start - segment_right*(halfwidth*a_position.y) - halfwidth*segment_along;
             }
             else {
                 if (a_position.x < -1.5) {
                     xy = prev_outside_point;
-                    v_coords.y = -dot(xy - a_point_start, segment_right);
+                    v_coords.y = -dot(xy - pt_start, segment_right);
                 }
                 else if (a_position.y*sign_turn_right_start > 0.0) {  // outside corner of turn
                     float d = halfwidth*abs(sin_turn_angle_start);
-                    xy = a_point_start - segment_right*(halfwidth*a_position.y) - d*segment_along;
+                    xy = pt_start - segment_right*(halfwidth*a_position.y) - d*segment_along;
                 }
                 else {  // inside corner of turn
                     xy = inside_point;
@@ -196,12 +209,12 @@ void main()
         else {  // miter join
             if (a_position.x < -1.5) {
                 xy = prev_outside_point;
-                v_coords.y = -dot(xy - a_point_start, segment_right);
+                v_coords.y = -dot(xy - pt_start, segment_right);
             }
             else if (a_position.y*sign_turn_right_start > 0.0) {  // outside corner of turn
                 float tan_half_turn_angle = (1.0-v_cos_turn_angle_start) / sin_turn_angle_start;  // Trig identity
                 float d = sign_turn_right_start*halfwidth*tan_half_turn_angle;
-                xy = a_point_start - segment_right*(halfwidth*a_position.y) - d*segment_along;
+                xy = pt_start - segment_right*(halfwidth*a_position.y) - d*segment_along;
             }
             else {  // inside corner if turn
                 xy = inside_point;
@@ -212,18 +225,14 @@ void main()
         xy = point - segment_right*(halfwidth*a_position.y);
     }
 
-#ifdef CLOSED_RING
-    vec2 pos = xy + u_offset + 0.5;  // Bokeh's offset.
-#else
     vec2 pos = xy + 0.5;  // Bokeh's offset.
-#endif
     pos /= u_canvas_size;  // in 0..1
     gl_Position = vec4(2.0*pos.x - 1.0, 1.0 - 2.0*pos.y, 0.0, 1.0);
 
     bool turn_right_start = sin_turn_angle_start >= 0.0;
     bool turn_right_end = sin_turn_angle_end >= 0.0;
 
-    v_coords.x = dot(xy - a_point_start, segment_along);
+    v_coords.x = dot(xy - pt_start, segment_along);
     v_flags = float(int(has_start_cap) +
                     2*int(has_end_cap) +
                     4*int(miter_too_large_start) +
@@ -235,7 +244,11 @@ void main()
     v_line_join = a_line_join;
 
 #ifdef DASHED
+#ifdef CLOSED_RING
+    v_length_so_far = a_length_so_far * u_scale.x;
+#else
     v_length_so_far = a_length_so_far;
+#endif
     v_dash_tex_info = a_dash_tex_info;
     v_dash_scale = a_dash_scale;
     v_dash_offset = a_dash_offset;

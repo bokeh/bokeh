@@ -16,6 +16,7 @@ abstract class WrappedBuffer<ArrayType extends WrappedArrayType> {
   protected regl_wrapper: ReglWrapper
   protected buffer?: Buffer
   protected array?: ArrayType
+  protected _buffer_length: number = 0
   protected is_scalar: boolean
 
   // Number of buffer elements per rendered primitive, e.g. for RGBA buffers this is 4
@@ -40,6 +41,17 @@ abstract class WrappedBuffer<ArrayType extends WrappedArrayType> {
   // Must call update() when finished setting the array values.
   get_sized_array(length: number): ArrayType {
     if (this.array == null || this.array.length != length) {
+      this.array = this.new_array(length)
+    }
+
+    return this.array
+  }
+
+  // Return a grow-only array of at least `length` elements, reusing the
+  // existing backing store when large enough. Must call update_subdata(length)
+  // when finished setting the array values.
+  get_capacity_array(length: number): ArrayType {
+    if (this.array == null || this.array.length < length) {
       this.array = this.new_array(length)
     }
 
@@ -146,6 +158,27 @@ abstract class WrappedBuffer<ArrayType extends WrappedArrayType> {
     } else {
       // Reuse existing buffer.
       this.buffer({data: this.array})
+    }
+
+    this._buffer_length = this.array?.length ?? 0
+    this.is_scalar = is_scalar
+  }
+
+  // Upload the first `length` elements of `array` to the GPU without shrinking
+  // the backing GPU buffer when `length` fluctuates below the high-water mark.
+  update_subdata(length: number, is_scalar: boolean = false): void {
+    assert(this.array != null, "WrappedBuffer not yet initialised")
+    if (this.buffer == null) {
+      this.buffer = this.regl_wrapper.buffer({
+        usage: "dynamic",
+        data: this.array,
+      })
+      this._buffer_length = this.array.length
+    } else if (this._buffer_length < length) {
+      this.buffer({data: this.array})
+      this._buffer_length = this.array.length
+    } else if (length > 0) {
+      this.buffer.subdata(length == this.array.length ? this.array : this.array.subarray(0, length))
     }
 
     this.is_scalar = is_scalar

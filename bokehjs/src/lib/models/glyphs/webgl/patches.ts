@@ -14,12 +14,12 @@ import {normalize_dash_pattern} from "./dash_cache"
 import {LINE_AA_WIDTH, LINE_MITER_LIMIT} from "./base_line"
 import {join_lookup} from "./webgl_utils"
 import {LinearScale} from "../../scales/linear_scale"
-import {split_rings, build_line_from_ring, POLYGON_AA_WIDTH} from "core/util/polygon"
-import type {SkirtGeometry, RingLineData} from "core/util/polygon"
+import {update_line_from_ring, POLYGON_AA_WIDTH} from "core/util/polygon"
+import type {RingLineData} from "core/util/polygon"
 import type {PolygonTopology} from "./polygon"
 import {try_create_polygon_topology} from "./polygon"
 
-const {abs, floor, max, min, sqrt, SQRT2} = Math
+const {abs, ceil, floor, max, min, sqrt, SQRT2} = Math
 
 const MAX_FILL_RUNS = 8
 const STROKE_GRID_DIM = 256
@@ -27,8 +27,53 @@ const STROKE_GRID_SIZE = STROKE_GRID_DIM * STROKE_GRID_DIM
 const STROKE_GRID_LARGE_THRESHOLD = STROKE_GRID_SIZE >> 2
 const MITER_LIMIT_INV_SQR = 1 / (LINE_MITER_LIMIT * LINE_MITER_LIMIT)
 const MAX_PAN_OFFSET = 1e5
+const MIN_AFFINE_SCALE = 0.5
+const MAX_AFFINE_SCALE = 2.0
 
 let stroke_grid: Int32Array | null = null
+const stroke_layer_polys: number[][] = []
+let stroke_layer_bounds = new Int32Array(256)
+const scratch_rings_pool: number[][] = []
+const scratch_rings: number[][] = []
+
+function extract_rings_into_scratch(
+  sx_data: ArrayLike<number>,
+  sx_start: number,
+  sy_data: ArrayLike<number>,
+  sy_start: number,
+  len: number,
+): number[][] {
+  let nrings = 0
+  let i = 0
+  while (i < len) {
+    while (i < len && !isFinite(sx_data[sx_start + i] + sy_data[sy_start + i])) {
+      i++
+    }
+    const start = i
+    while (i < len && isFinite(sx_data[sx_start + i] + sy_data[sy_start + i])) {
+      i++
+    }
+    if (start < i) {
+      let ring: number[]
+      if (nrings < scratch_rings_pool.length) {
+        ring = scratch_rings_pool[nrings]
+        ring.length = (i - start) * 2
+      } else {
+        ring = new Array<number>((i - start) * 2)
+        scratch_rings_pool.push(ring)
+      }
+      let out = 0
+      for (let j = start; j < i; j++) {
+        ring[out++] = sx_data[sx_start + j]
+        ring[out++] = sy_data[sy_start + j]
+      }
+      scratch_rings[nrings++] = ring
+    }
+    i++
+  }
+  scratch_rings.length = nrings
+  return scratch_rings
+}
 
 type LinearTransform = {
   ax: number
@@ -126,8 +171,8 @@ export class PatchesGL extends BaseGLGlyph {
   private _pv_elements: Elements | null = null
   private _topology?: (PolygonTopology | null)[]
   private _topology_scales?: CoordinateTransform["scales"]
-  private _elements_signature: string = ""
   private _base_transform: LinearTransform | null = null
+  private _pan_scale: [number, number] = [1, 1]
   private _pan_offset: [number, number] = [0, 0]
 
   constructor(regl_wrapper: ReglWrapper, override readonly glyph: PatchesView) {
@@ -221,6 +266,7 @@ export class PatchesGL extends BaseGLGlyph {
       count,
       offset,
       antialias: POLYGON_AA_WIDTH / pixel_ratio,
+      pan_scale: main_gl._pan_scale,
       pan_offset: main_gl._pan_offset,
     }
     if (this._have_hatch) {
@@ -333,6 +379,21 @@ export class PatchesGL extends BaseGLGlyph {
     if (clip_w == 0 || clip_h == 0) {
       return
     }
+    const {viewport} = this.regl_wrapper
+    const vp_w = viewport.width ?? 0
+    const vp_h = viewport.height ?? 0
+    const clip_x0 = max(0, clip_x)
+    const clip_y0 = max(0, clip_y)
+    const clip_x1 = min(vp_w, clip_x + clip_w)
+    const clip_y1 = min(vp_h, clip_y + clip_h)
+    if (clip_x1 <= clip_x0 || clip_y1 <= clip_y0) {
+      return
+    }
+
+    const sx_scale = pixel_ratio * this.regl_wrapper.scale_x
+    const sy_scale = pixel_ratio * this.regl_wrapper.scale_y
+    const grid_x_scale = STROKE_GRID_DIM / clip_w
+    const grid_y_scale = STROKE_GRID_DIM / clip_h
 
     const {line_rings, poly_bboxes, poly_miter_factors} = poly_data
     const npoly = line_rings.length
@@ -340,17 +401,19 @@ export class PatchesGL extends BaseGLGlyph {
     const lw_arr = this._linewidth.get_array()
     const join_scalar = this._line_join.is_scalar_value
     const join_arr = this._line_join.get_array()
+    const [scale_x, scale_y] = main_gl._pan_scale
     const [pan_x, pan_y] = main_gl._pan_offset
+    const aspect_ratio = scale_x == scale_y ? 1.0 : max(scale_x / scale_y, scale_y / scale_x)
     const aa = LINE_AA_WIDTH / pixel_ratio
     const grid = stroke_grid ??= new Int32Array(STROKE_GRID_SIZE)
     grid.fill(-1)
 
     let global_layer = -1
     let max_layer = -1
-    const layer_polys: number[][] = []
-    const layer_bounds: number[] = [] // [x0, y0, x1, y1, ...]
+    let num_layers = 0
 
-    for (const i of indices) {
+    for (let idx = 0, len = indices.length; idx < len; idx++) {
+      const i = indices[idx]
       if (i >= npoly) {
         continue
       }
@@ -359,31 +422,38 @@ export class PatchesGL extends BaseGLGlyph {
         continue
       }
 
-      const lw = lw_scalar ? lw_arr[0] : lw_arr[i]
-      const join = join_scalar ? join_arr[0] : join_arr[i]
-      const halfwidth = 0.5 * (max(lw, 1.0) + aa)
-      const padding = halfwidth * (join == join_lookup.miter ? poly_miter_factors[i] : SQRT2) + 0.5
       const b_off = 4 * i
-      const scissor = this.regl_wrapper.scissor_for_bbox(
-        poly_bboxes[b_off] + pan_x, poly_bboxes[b_off + 1] + pan_y,
-        poly_bboxes[b_off + 2] + pan_x, poly_bboxes[b_off + 3] + pan_y,
-        padding, pixel_ratio,
-      )
-      const sw = scissor.width ?? 0
-      const sh = scissor.height ?? 0
-      if (sw == 0 || sh == 0) {
+      const x0 = poly_bboxes[b_off] * scale_x + pan_x
+      const y0 = poly_bboxes[b_off + 1] * scale_y + pan_y
+      const x1 = poly_bboxes[b_off + 2] * scale_x + pan_x
+      const y1 = poly_bboxes[b_off + 3] * scale_y + pan_y
+      if (!isFinite(x0 + y0 + x1 + y1)) {
         continue
       }
 
-      const sx0 = scissor.x!
-      const sy0 = scissor.y!
-      const sx1 = sx0 + sw
-      const sy1 = sy0 + sh
+      const lw = lw_scalar ? lw_arr[0] : lw_arr[i]
+      const join = join_scalar ? join_arr[0] : join_arr[i]
+      const halfwidth = 0.5 * (max(lw, 1.0) + aa)
+      const miter_factor = aspect_ratio == 1.0 ? poly_miter_factors[i] : min(LINE_MITER_LIMIT, poly_miter_factors[i] * aspect_ratio)
+      const padding = halfwidth * (join == join_lookup.miter ? miter_factor : SQRT2) + 0.5
 
-      const cx0 = min(STROKE_GRID_DIM - 1, max(0, floor(((sx0 - clip_x) * STROKE_GRID_DIM) / clip_w)))
-      const cx1 = min(STROKE_GRID_DIM - 1, max(0, floor(((sx1 - 1 - clip_x) * STROKE_GRID_DIM) / clip_w)))
-      const cy0 = min(STROKE_GRID_DIM - 1, max(0, floor(((sy0 - clip_y) * STROKE_GRID_DIM) / clip_h)))
-      const cy1 = min(STROKE_GRID_DIM - 1, max(0, floor(((sy1 - 1 - clip_y) * STROKE_GRID_DIM) / clip_h)))
+      const left = floor((x0 - padding) * sx_scale)
+      const right = ceil((x1 + padding) * sx_scale)
+      const bottom = floor(vp_h - (y1 + padding) * sy_scale)
+      const top = ceil(vp_h - (y0 - padding) * sy_scale)
+
+      const sx0 = left > clip_x0 ? left : clip_x0
+      const sy0 = bottom > clip_y0 ? bottom : clip_y0
+      const sx1 = right < clip_x1 ? right : clip_x1
+      const sy1 = top < clip_y1 ? top : clip_y1
+      if (sx1 <= sx0 || sy1 <= sy0) {
+        continue
+      }
+
+      const cx0 = min(STROKE_GRID_DIM - 1, max(0, floor((sx0 - clip_x) * grid_x_scale)))
+      const cx1 = min(STROKE_GRID_DIM - 1, max(0, floor((sx1 - 1 - clip_x) * grid_x_scale)))
+      const cy0 = min(STROKE_GRID_DIM - 1, max(0, floor((sy0 - clip_y) * grid_y_scale)))
+      const cy1 = min(STROKE_GRID_DIM - 1, max(0, floor((sy1 - 1 - clip_y) * grid_y_scale)))
       const cell_count = (cx1 - cx0 + 1) * (cy1 - cy0 + 1)
 
       let layer: number
@@ -413,23 +483,41 @@ export class PatchesGL extends BaseGLGlyph {
         }
       }
 
-      if (layer >= layer_polys.length) {
-        layer_polys.push([i])
-        layer_bounds.push(sx0, sy0, sx1, sy1)
-      } else {
-        layer_polys[layer].push(i)
+      if (layer >= num_layers) {
+        let poly_list: number[]
+        if (layer < stroke_layer_polys.length) {
+          poly_list = stroke_layer_polys[layer]
+          poly_list.length = 0
+        } else {
+          poly_list = []
+          stroke_layer_polys.push(poly_list)
+        }
+        poly_list.push(i)
         const lb_off = 4 * layer
-        if (sx0 < layer_bounds[lb_off]) {
-          layer_bounds[lb_off] = sx0
+        if (lb_off + 4 > stroke_layer_bounds.length) {
+          const grown = new Int32Array(max(lb_off + 4, stroke_layer_bounds.length * 2))
+          grown.set(stroke_layer_bounds)
+          stroke_layer_bounds = grown
         }
-        if (sy0 < layer_bounds[lb_off + 1]) {
-          layer_bounds[lb_off + 1] = sy0
+        stroke_layer_bounds[lb_off] = sx0
+        stroke_layer_bounds[lb_off + 1] = sy0
+        stroke_layer_bounds[lb_off + 2] = sx1
+        stroke_layer_bounds[lb_off + 3] = sy1
+        num_layers = layer + 1
+      } else {
+        stroke_layer_polys[layer].push(i)
+        const lb_off = 4 * layer
+        if (sx0 < stroke_layer_bounds[lb_off]) {
+          stroke_layer_bounds[lb_off] = sx0
         }
-        if (sx1 > layer_bounds[lb_off + 2]) {
-          layer_bounds[lb_off + 2] = sx1
+        if (sy0 < stroke_layer_bounds[lb_off + 1]) {
+          stroke_layer_bounds[lb_off + 1] = sy0
         }
-        if (sy1 > layer_bounds[lb_off + 3]) {
-          layer_bounds[lb_off + 3] = sy1
+        if (sx1 > stroke_layer_bounds[lb_off + 2]) {
+          stroke_layer_bounds[lb_off + 2] = sx1
+        }
+        if (sy1 > stroke_layer_bounds[lb_off + 3]) {
+          stroke_layer_bounds[lb_off + 3] = sy1
         }
       }
     }
@@ -447,13 +535,14 @@ export class PatchesGL extends BaseGLGlyph {
     let any_dashed = false
 
     for (let l = 0; l <= max_layer; l++) {
-      const polys = layer_polys[l]
+      const polys = stroke_layer_polys[l]
       let groups: PackedGroup[]
       if (!this._is_dashed) {
         groups = [{dash_tex: null, polys}]
       } else {
         const by_tex = new Map<Texture2D | null, number[]>()
-        for (const i of polys) {
+        for (let p = 0, plen = polys.length; p < plen; p++) {
+          const i = polys[p]
           const dash_i = min(i, this._dash_tex.length - 1)
           const tex = this._dash_tex[dash_i] ?? null
           let list = by_tex.get(tex)
@@ -473,11 +562,14 @@ export class PatchesGL extends BaseGLGlyph {
       }
       layer_groups[l] = groups
 
-      for (const group of groups) {
+      for (let g = 0, glen = groups.length; g < glen; g++) {
+        const gpolys = groups[g].polys
         let group_slots = 0
         let has_ring = false
-        for (const i of group.polys) {
-          for (const ring of line_rings[i]) {
+        for (let p = 0, plen = gpolys.length; p < plen; p++) {
+          const rings = line_rings[gpolys[p]]
+          for (let r = 0, rlen = rings.length; r < rlen; r++) {
+            const ring = rings[r]
             if (ring.nline < 2) {
               continue
             }
@@ -505,19 +597,19 @@ export class PatchesGL extends BaseGLGlyph {
     const do_scalar = !any_dashed || this._dash_offset!.is_scalar_value
 
     this._stroke_points_buf ??= new Float32Buffer(this.regl_wrapper, 2)
-    const pts_arr = this._stroke_points_buf.get_sized_array(total_point_floats)
+    const pts_arr = this._stroke_points_buf.get_capacity_array(total_point_floats)
 
     this._stroke_show_buf ??= new Uint8Buffer(this.regl_wrapper)
-    const show_arr = this._stroke_show_buf.get_sized_array(total_slots)
+    const show_arr = this._stroke_show_buf.get_capacity_array(total_slots)
 
-    const lsf_arr = any_dashed ? (this._stroke_length_buf ??= new Float32Buffer(this.regl_wrapper)).get_sized_array(total_slots) : null
-    const pv_lw = !lw_scalar ? (this._stroke_lw_buf ??= new Float32Buffer(this.regl_wrapper)).get_sized_array(total_slots) : null
-    const pv_lc = !lc_scalar ? (this._stroke_lc_buf ??= new NormalizedUint8Buffer(this.regl_wrapper, 4)).get_sized_array(total_slots * 4) : null
-    const pv_lcap = !lcap_scalar ? (this._stroke_lcap_buf ??= new Uint8Buffer(this.regl_wrapper)).get_sized_array(total_slots) : null
-    const pv_ljoin = !ljoin_scalar ? (this._stroke_ljoin_buf ??= new Uint8Buffer(this.regl_wrapper)).get_sized_array(total_slots) : null
-    const pv_dti = !dti_scalar ? (this._stroke_dti_buf ??= new Float32Buffer(this.regl_wrapper, 4)).get_sized_array(total_slots * 4) : null
-    const pv_ds = !ds_scalar ? (this._stroke_ds_buf ??= new Float32Buffer(this.regl_wrapper)).get_sized_array(total_slots) : null
-    const pv_do = !do_scalar ? (this._stroke_do_buf ??= new Float32Buffer(this.regl_wrapper)).get_sized_array(total_slots) : null
+    const lsf_arr = any_dashed ? (this._stroke_length_buf ??= new Float32Buffer(this.regl_wrapper)).get_capacity_array(total_slots) : null
+    const pv_lw = !lw_scalar ? (this._stroke_lw_buf ??= new Float32Buffer(this.regl_wrapper)).get_capacity_array(total_slots) : null
+    const pv_lc = !lc_scalar ? (this._stroke_lc_buf ??= new NormalizedUint8Buffer(this.regl_wrapper, 4)).get_capacity_array(total_slots * 4) : null
+    const pv_lcap = !lcap_scalar ? (this._stroke_lcap_buf ??= new Uint8Buffer(this.regl_wrapper)).get_capacity_array(total_slots) : null
+    const pv_ljoin = !ljoin_scalar ? (this._stroke_ljoin_buf ??= new Uint8Buffer(this.regl_wrapper)).get_capacity_array(total_slots) : null
+    const pv_dti = !dti_scalar ? (this._stroke_dti_buf ??= new Float32Buffer(this.regl_wrapper, 4)).get_capacity_array(total_slots * 4) : null
+    const pv_ds = !ds_scalar ? (this._stroke_ds_buf ??= new Float32Buffer(this.regl_wrapper)).get_capacity_array(total_slots) : null
+    const pv_do = !do_scalar ? (this._stroke_do_buf ??= new Float32Buffer(this.regl_wrapper)).get_capacity_array(total_slots) : null
 
     const src_lc = this._line_color.get_array()
     const src_lcap = this._line_cap.get_array()
@@ -629,41 +721,41 @@ export class PatchesGL extends BaseGLGlyph {
       if (batches.length > 0) {
         const lb_off = 4 * l
         layers.push({
-          x0: layer_bounds[lb_off],
-          y0: layer_bounds[lb_off + 1],
-          x1: layer_bounds[lb_off + 2],
-          y1: layer_bounds[lb_off + 3],
+          x0: stroke_layer_bounds[lb_off],
+          y0: stroke_layer_bounds[lb_off + 1],
+          x1: stroke_layer_bounds[lb_off + 2],
+          y1: stroke_layer_bounds[lb_off + 3],
           batches,
         })
       }
     }
 
     // Upload all packed stroke buffers once per frame
-    this._stroke_points_buf.update()
-    this._stroke_show_buf.update()
+    this._stroke_points_buf.update_subdata(total_point_floats)
+    this._stroke_show_buf.update_subdata(total_slots)
     if (lsf_arr != null) {
-      this._stroke_length_buf!.update()
+      this._stroke_length_buf!.update_subdata(total_slots)
     }
     if (pv_lw != null) {
-      this._stroke_lw_buf!.update()
+      this._stroke_lw_buf!.update_subdata(total_slots)
     }
     if (pv_lc != null) {
-      this._stroke_lc_buf!.update()
+      this._stroke_lc_buf!.update_subdata(total_slots * 4)
     }
     if (pv_lcap != null) {
-      this._stroke_lcap_buf!.update()
+      this._stroke_lcap_buf!.update_subdata(total_slots)
     }
     if (pv_ljoin != null) {
-      this._stroke_ljoin_buf!.update()
+      this._stroke_ljoin_buf!.update_subdata(total_slots)
     }
     if (pv_dti != null) {
-      this._stroke_dti_buf!.update()
+      this._stroke_dti_buf!.update_subdata(total_slots * 4)
     }
     if (pv_ds != null) {
-      this._stroke_ds_buf!.update()
+      this._stroke_ds_buf!.update_subdata(total_slots)
     }
     if (pv_do != null) {
-      this._stroke_do_buf!.update()
+      this._stroke_do_buf!.update_subdata(total_slots)
     }
 
     const linewidth_buf = pv_lw != null ? this._stroke_lw_buf! : this._linewidth
@@ -675,7 +767,6 @@ export class PatchesGL extends BaseGLGlyph {
     const do_buf = pv_do != null ? this._stroke_do_buf! : this._dash_offset
 
     const [framebuffer, tex] = this.regl_wrapper.framebuffer_and_texture
-    const {viewport} = this.regl_wrapper
     const antialias = LINE_AA_WIDTH / pixel_ratio
 
     for (const layer of layers) {
@@ -704,6 +795,7 @@ export class PatchesGL extends BaseGLGlyph {
           framebuffer,
           point_offset: batch.point_offset,
           segment_offset: batch.segment_offset,
+          pan_scale: main_gl._pan_scale,
           pan_offset: main_gl._pan_offset,
         }
 
@@ -759,23 +851,26 @@ export class PatchesGL extends BaseGLGlyph {
     // Changing scale types is not an affine remapping of cached intersections.
     const scales_changed = scales.some((scale, i) => scale !== this._topology_scales?.[i])
 
-    // Pure pans on linear scales only shift vertices by a constant screen-space
-    // offset; reuse all cached geometry and GPU buffers via u_offset.
+    // Pans, moderate zooms, and plot-frame resizes on linear scales remap
+    // cached screen-space vertices affinely via (u_scale, u_offset).
     if (!data_changed && !scales_changed && this._poly_data != null && this._base_transform != null &&
         this._poly_data.line_rings.length == npoly) {
       const current = this._linear_transform()
       const base = this._base_transform
-      if (current != null) {
-        const span_x = abs(current.x_end - current.x_start)
-        const span_y = abs(current.y_end - current.y_start)
-        if (span_x > 0 && span_y > 0 &&
-            abs(current.ax - base.ax) * span_x <= 1e-4 &&
-            abs(current.ay - base.ay) * span_y <= 1e-4) {
+      if (current != null && base.ax != 0 && base.ay != 0) {
+        const sx = current.ax / base.ax
+        const sy = current.ay / base.ay
+        const non_uniform = abs(sx - sy) > 1e-4 * max(sx, sy)
+        if (sx >= MIN_AFFINE_SCALE && sx <= MAX_AFFINE_SCALE &&
+            sy >= MIN_AFFINE_SCALE && sy <= MAX_AFFINE_SCALE &&
+            !(this._is_dashed && non_uniform)) {
           const cx = 0.5 * (current.x_start + current.x_end)
           const cy = 0.5 * (current.y_start + current.y_end)
-          const dx = (current.ax - base.ax) * cx + (current.bx - base.bx)
-          const dy = (current.ay - base.ay) * cy + (current.by - base.by)
-          if (abs(dx) < MAX_PAN_OFFSET && abs(dy) < MAX_PAN_OFFSET) {
+          const dx = (current.ax * cx + current.bx) - sx * (base.ax * cx + base.bx)
+          const dy = (current.ay * cy + current.by) - sy * (base.ay * cy + base.by)
+          if (isFinite(dx + dy) && abs(dx) < MAX_PAN_OFFSET && abs(dy) < MAX_PAN_OFFSET) {
+            this._pan_scale[0] = sx
+            this._pan_scale[1] = sy
             this._pan_offset[0] = dx
             this._pan_offset[1] = dy
             return
@@ -784,6 +879,8 @@ export class PatchesGL extends BaseGLGlyph {
       }
     }
 
+    this._pan_scale[0] = 1
+    this._pan_scale[1] = 1
     this._pan_offset[0] = 0
     this._pan_offset[1] = 0
     this._base_transform = this._linear_transform()
@@ -794,28 +891,33 @@ export class PatchesGL extends BaseGLGlyph {
       this._topology = new Array(npoly).fill(null)
     }
 
-    // Pass 1: triangulate each polygon, generate skirt geometry, and tally total sizes.
-    // Resolve crossings and overlaps within each polygon using the even-odd rule.
-    type PolyResult = {
-      groups: SkirtGeometry[]
-      all_rings: number[][]  // all original rings for line rendering
-    }
-    const per_poly: (PolyResult | null)[] = new Array(npoly)
-    const fill_nvertices = new Array<number>(npoly)
-    const fill_element_offsets = new Array<number>(npoly)
-    const fill_element_counts = new Array<number>(npoly)
-    const line_rings: RingLineData[][] = new Array(npoly)
-    const poly_bboxes = new Float64Array(4 * npoly)
-    const poly_miter_factors = new Float32Array(npoly)
-    const active_topology: string[] = []
+    // Pass 1: resolve polygon topology and tally total vertex/element counts.
+    // Reuse existing PolygonData arrays and read RaggedArray backing stores
+    // directly into a scratch ring pool to avoid per-polygon GC churn.
+    const prev_data = this._poly_data
+    const reuse_data = prev_data != null && prev_data.line_rings.length == npoly
+    const fill_nvertices = reuse_data ? prev_data.fill_nvertices : new Array<number>(npoly)
+    const fill_element_offsets = reuse_data ? prev_data.fill_element_offsets : new Array<number>(npoly)
+    const fill_element_counts = reuse_data ? prev_data.fill_element_counts : new Array<number>(npoly)
+    const line_rings: RingLineData[][] = reuse_data ? prev_data.line_rings : new Array(npoly)
+    const poly_bboxes = reuse_data ? prev_data.poly_bboxes : new Float64Array(4 * npoly)
+    const poly_miter_factors = reuse_data ? prev_data.poly_miter_factors : new Float32Array(npoly)
+
+    const {data: sx_data, offsets: sx_offsets} = this.glyph.sxs
+    const {data: sy_data, offsets: sy_offsets} = this.glyph.sys
+    const sx_total = sx_data.length
+    const sy_total = sy_data.length
 
     let total_coords = 0
     let total_elements = 0
 
     for (let i = 0; i < npoly; i++) {
-      const rings = split_rings(this.glyph.sxs.get(i), this.glyph.sys.get(i))
-
-      line_rings[i] = []
+      const sx_start = sx_offsets[i]
+      const sx_end = i + 1 < npoly ? sx_offsets[i + 1] : sx_total
+      const sy_start = sy_offsets[i]
+      const sy_end = i + 1 < npoly ? sy_offsets[i + 1] : sy_total
+      const len = min(sx_end - sx_start, sy_end - sy_start)
+      const rings = extract_rings_into_scratch(sx_data, sx_start, sy_data, sy_start, len)
 
       if (rings.length > 0) {
         let topology = this._topology![i]
@@ -824,36 +926,35 @@ export class PatchesGL extends BaseGLGlyph {
           topology = try_create_polygon_topology(rings)
           this._topology![i] = topology
         }
-        const group_results = topology?.geometries(rings) ?? []
-        active_topology.push(group_results.map((geom) => `${geom.nvertices}:${geom.indices.length}`).join(","))
-
-        let poly_nvertices = 0
-        let poly_elements = 0
-
-        for (const geom of group_results) {
-          poly_nvertices += geom.nvertices
-          poly_elements += geom.indices.length
+        const poly_nvertices = topology?.nvertices ?? 0
+        const poly_elements = topology?.nelements ?? 0
+        if (reuse_data && (fill_nvertices[i] != poly_nvertices || fill_element_counts[i] != poly_elements)) {
+          elements_changed = true
         }
 
-        per_poly[i] = {groups: group_results, all_rings: rings}
         fill_nvertices[i] = poly_nvertices
         fill_element_offsets[i] = total_elements
         fill_element_counts[i] = poly_elements
         total_coords += poly_nvertices * 2
         total_elements += poly_elements
       } else {
-        active_topology.push("")
+        if (reuse_data && (fill_nvertices[i] != 0 || fill_element_counts[i] != 0)) {
+          elements_changed = true
+        }
         if (data_changed) {
           this._topology![i] = null
         }
-        per_poly[i] = null
         fill_nvertices[i] = 0
         fill_element_offsets[i] = total_elements
         fill_element_counts[i] = 0
+        if (!reuse_data || line_rings[i].length != 0) {
+          line_rings[i] = []
+        }
       }
     }
 
-    // Pass 2: copy per-polygon results directly into destination buffers.
+    // Pass 2: write polygon fill geometry and stroke ring data directly into
+    // destination buffers without allocating intermediate per-polygon arrays.
     const total_vertices = total_coords / 2
     this._positions ??= new Float32Buffer(this.regl_wrapper, 2)
     const pos_array = this._positions.get_sized_array(total_coords)
@@ -861,8 +962,6 @@ export class PatchesGL extends BaseGLGlyph {
     this._edge_distance ??= new Float32Buffer(this.regl_wrapper)
     const ed_array = this._edge_distance.get_sized_array(total_vertices)
 
-    const elements_signature = active_topology.join(";")
-    elements_changed ||= elements_signature != this._elements_signature
     const elem_array = elements_changed || this._elements == null ? new Uint32Array(total_elements) : null
     let pos_offset = 0
     let ed_offset = 0
@@ -870,41 +969,42 @@ export class PatchesGL extends BaseGLGlyph {
     let vertex_offset = 0
 
     for (let i = 0; i < npoly; i++) {
-      const result = per_poly[i]
-      if (result == null) {
+      const sx_start = sx_offsets[i]
+      const sx_end = i + 1 < npoly ? sx_offsets[i + 1] : sx_total
+      const sy_start = sy_offsets[i]
+      const sy_end = i + 1 < npoly ? sy_offsets[i + 1] : sy_total
+      const len = min(sx_end - sx_start, sy_end - sy_start)
+      const all_rings = extract_rings_into_scratch(sx_data, sx_start, sy_data, sy_start, len)
+      if (all_rings.length == 0) {
         continue
       }
 
-      const {groups, all_rings} = result
-
-      for (const geom of groups) {
-        pos_array.set(geom.positions, pos_offset)
-        pos_offset += geom.positions.length
-
-        ed_array.set(geom.edge_distance, ed_offset)
-        ed_offset += geom.edge_distance.length
-
-        // Offset indices by vertex_offset for merged buffer
-        if (elem_array != null) {
-          for (let j = 0, n = geom.indices.length; j < n; j++) {
-            elem_array[elem_offset + j] = geom.indices[j] + vertex_offset
-          }
-        }
-        elem_offset += geom.indices.length
-        vertex_offset += geom.nvertices
+      const topology = this._topology![i]
+      if (topology != null && topology.nvertices > 0) {
+        topology.write_geometries(
+          all_rings, pos_array, pos_offset, ed_array, ed_offset,
+          elem_array, elem_offset, vertex_offset,
+        )
+        pos_offset += topology.nvertices * 2
+        ed_offset += topology.nvertices
+        elem_offset += topology.nelements
+        vertex_offset += topology.nvertices
       }
 
-      // Build line data, tight bbox, and max miter factor for all rings
-      const ring_line_data: RingLineData[] = []
+      // Update line data in-place, tight bbox, and max miter factor for all rings
+      const ring_line_data = reuse_data ? line_rings[i] : (line_rings[i] = [])
+      let out_ring_idx = 0
       let bx0 = Infinity
       let by0 = Infinity
       let bx1 = -Infinity
       let by1 = -Infinity
       let max_miter = 1.0
-      for (const ring of all_rings) {
-        const data = build_line_from_ring(ring)
+      for (let r = 0, nr = all_rings.length; r < nr; r++) {
+        const ring = all_rings[r]
+        const existing = out_ring_idx < ring_line_data.length ? ring_line_data[out_ring_idx] : undefined
+        const data = update_line_from_ring(ring, ring.length, existing, false)
         if (data.nline > 0) {
-          ring_line_data.push(data)
+          ring_line_data[out_ring_idx++] = data
           for (let j = 0, n = ring.length; j < n; j += 2) {
             const x = ring[j]
             const y = ring[j + 1]
@@ -950,7 +1050,7 @@ export class PatchesGL extends BaseGLGlyph {
           }
         }
       }
-      line_rings[i] = ring_line_data
+      ring_line_data.length = out_ring_idx
       const b_off = 4 * i
       poly_bboxes[b_off] = bx0
       poly_bboxes[b_off + 1] = by0
@@ -959,13 +1059,15 @@ export class PatchesGL extends BaseGLGlyph {
       poly_miter_factors[i] = max_miter
     }
 
-    this._poly_data = {
-      line_rings,
-      poly_bboxes,
-      poly_miter_factors,
-      fill_nvertices,
-      fill_element_offsets,
-      fill_element_counts,
+    if (!reuse_data) {
+      this._poly_data = {
+        line_rings,
+        poly_bboxes,
+        poly_miter_factors,
+        fill_nvertices,
+        fill_element_offsets,
+        fill_element_counts,
+      }
     }
 
     this._positions.update()
@@ -988,7 +1090,6 @@ export class PatchesGL extends BaseGLGlyph {
         this._elements = null
       }
     }
-    this._elements_signature = elements_signature
   }
 
   private _set_visuals(): void {

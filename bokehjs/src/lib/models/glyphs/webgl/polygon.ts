@@ -3,10 +3,42 @@ import type {Mesh, MeshHalfEdge} from "libtess/libtess.cat.js"
 import earcut from "earcut"
 
 import type {SkirtGeometry} from "core/util/polygon"
-import {generate_skirt_geometry, POLYGON_AA_WIDTH} from "core/util/polygon"
+import {generate_skirt_geometry, write_skirt_geometry, POLYGON_AA_WIDTH} from "core/util/polygon"
 import {logger} from "core/logging"
 
 const {abs, ceil, floor, max, min, sign, sqrt} = Math
+
+let scratch_coords = new Float64Array(256)
+let scratch_flat = new Float64Array(256)
+const scratch_ring_bufs: Float64Array[] = []
+const scratch_ring_lens: number[] = []
+
+function flatten_rings_into_scratch(rings: number[][], extra: number = 0): number {
+  let total = 0
+  for (let r = 0, nr = rings.length; r < nr; r++) {
+    total += rings[r].length
+  }
+  const needed = total + extra
+  if (scratch_coords.length < needed) {
+    scratch_coords = new Float64Array(needed)
+  }
+  let off = 0
+  for (let r = 0, nr = rings.length; r < nr; r++) {
+    const ring = rings[r]
+    for (let i = 0, n = ring.length; i < n; i++) {
+      scratch_coords[off++] = ring[i]
+    }
+  }
+  return total
+}
+
+function gather_coords_into(indices: number[], coords: ArrayLike<number>, dst: Float64Array): void {
+  for (let i = 0, n = indices.length; i < n; i++) {
+    const idx = indices[i]
+    dst[2*i] = coords[2*idx]
+    dst[2*i + 1] = coords[2*idx + 1]
+  }
+}
 
 type CombinedVertex = {
   sources: number[]
@@ -164,21 +196,21 @@ export function simple_ring_indices(ring: number[]): number[] | null {
   return indices
 }
 
-export function is_affine_remap(source: number[], mapped: number[]): boolean {
-  if (source.length != mapped.length) {
+export function is_affine_remap(source: ArrayLike<number>, mapped: ArrayLike<number>, len: number = source.length): boolean {
+  if (source.length != len) {
     return false
   }
   for (const offset of [0, 1]) {
-    if (source.length <= offset) {
+    if (len <= offset) {
       continue
     }
     const first = offset
     let second = offset + 2
-    while (second < source.length && source[second] == source[first]) {
+    while (second < len && source[second] == source[first]) {
       second += 2
     }
-    if (second >= source.length) {
-      for (let i = offset + 2, n = mapped.length; i < n; i += 2) {
+    if (second >= len) {
+      for (let i = offset + 2; i < len; i += 2) {
         if (mapped[i] != mapped[first]) {
           return false
         }
@@ -187,7 +219,7 @@ export function is_affine_remap(source: number[], mapped: number[]): boolean {
     }
     const scale = (mapped[second] - mapped[first])/(source[second] - source[first])
     const shift = mapped[first] - scale*source[first]
-    for (let i = offset, n = source.length; i < n; i += 2) {
+    for (let i = offset; i < len; i += 2) {
       const expected = scale*source[i] + shift
       // Screen coordinates are stored as float32, so an affine remap can pick
       // up rounding at both the source and destination mapping stages.
@@ -208,6 +240,8 @@ export class PolygonTopology {
   private readonly _source_coords: number[]
   private readonly _combined: CombinedVertex[] = []
   private readonly _groups: PolygonGroup[]
+  readonly nvertices: number
+  readonly nelements: number
 
   constructor(rings: number[][]) {
     this._ring_lengths = rings.map((ring) => ring.length)
@@ -253,6 +287,9 @@ export class PolygonTopology {
         this._groups = [{
           rings: [indices], vertices: indices, tri_indices, canonical_orientation: false, preserve_vertices: false,
         }]
+        const [nv, ne] = this._count_geometry()
+        this.nvertices = nv
+        this.nelements = ne
         return
       }
     }
@@ -331,13 +368,119 @@ export class PolygonTopology {
     tess.gluTessEndPolygon()
 
     this._groups = groups
+    const [nv, ne] = this._count_geometry()
+    this.nvertices = nv
+    this.nelements = ne
+  }
+
+  private _count_geometry(): [number, number] {
+    let total_verts = 0
+    let total_elems = 0
+    for (let g = 0, ng = this._groups.length; g < ng; g++) {
+      const {rings: boundaries, vertices, tri_indices} = this._groups[g]
+      const n_orig = vertices.length
+      const n_fill_elems = tri_indices.length
+      if (n_orig < 3 || n_fill_elems == 0) {
+        total_verts += n_orig
+        total_elems += n_fill_elems
+      } else {
+        let n_boundary = 0
+        for (let b = 0, nb = boundaries.length; b < nb; b++) {
+          n_boundary += boundaries[b].length
+        }
+        total_verts += n_orig + n_boundary
+        total_elems += n_fill_elems + 6 * n_boundary
+      }
+    }
+    return [total_verts, total_elems]
   }
 
   // Check mapped ring structure; callers invalidate separately on data changes.
   matches(rings: number[][]): boolean {
-    return rings.length == this._ring_lengths.length &&
-      rings.every((ring, i) => ring.length == this._ring_lengths[i]) &&
-      is_affine_remap(this._source_coords, rings.flat())
+    const nrings = rings.length
+    if (nrings != this._ring_lengths.length) {
+      return false
+    }
+    for (let i = 0; i < nrings; i++) {
+      if (rings[i].length != this._ring_lengths[i]) {
+        return false
+      }
+    }
+    const total = flatten_rings_into_scratch(rings)
+    return is_affine_remap(this._source_coords, scratch_coords, total)
+  }
+
+  write_geometries(
+    rings: number[][],
+    pos_out: Float32Array,
+    pos_offset: number,
+    ed_out: Float32Array,
+    ed_offset: number,
+    elem_out: Uint32Array | null,
+    elem_offset: number,
+    vertex_offset: number,
+    antialias_width: number = POLYGON_AA_WIDTH,
+  ): void {
+    const combined_len = this._combined.length
+    let coord_len = flatten_rings_into_scratch(rings, combined_len * 2)
+    for (let c = 0; c < combined_len; c++) {
+      const {sources, weights} = this._combined[c]
+      let x = 0
+      let y = 0
+      for (let i = 0, n = sources.length; i < n; i++) {
+        const source = sources[i]
+        x += weights[i] * scratch_coords[2*source]
+        y += weights[i] * scratch_coords[2*source + 1]
+      }
+      scratch_coords[coord_len++] = x
+      scratch_coords[coord_len++] = y
+    }
+
+    for (let g = 0, ng = this._groups.length; g < ng; g++) {
+      const group = this._groups[g]
+      const {rings: boundaries, vertices, tri_indices, canonical_orientation} = group
+      let {preserve_vertices} = group
+      const nb = boundaries.length
+      let boundary_vertices = 0
+      scratch_ring_lens.length = nb
+      for (let b = 0; b < nb; b++) {
+        const b_indices = boundaries[b]
+        const blen = b_indices.length * 2
+        boundary_vertices += b_indices.length
+        scratch_ring_lens[b] = blen
+        let rbuf: Float64Array
+        if (b >= scratch_ring_bufs.length || scratch_ring_bufs[b].length < blen) {
+          rbuf = new Float64Array(blen)
+          scratch_ring_bufs[b] = rbuf
+        } else {
+          rbuf = scratch_ring_bufs[b]
+        }
+        gather_coords_into(b_indices, scratch_coords, rbuf)
+      }
+
+      let flat_coords: Float64Array
+      if (nb == 1 && vertices === boundaries[0]) {
+        flat_coords = scratch_ring_bufs[0]
+      } else {
+        const flen = vertices.length * 2
+        if (scratch_flat.length < flen) {
+          scratch_flat = new Float64Array(flen)
+        }
+        gather_coords_into(vertices, scratch_coords, scratch_flat)
+        flat_coords = scratch_flat
+      }
+      preserve_vertices ||= vertices.length > boundary_vertices
+
+      const {nvertices, nelements} = write_skirt_geometry(
+        flat_coords, vertices.length, scratch_ring_bufs, scratch_ring_lens, tri_indices,
+        antialias_width, pos_out, pos_offset, ed_out, ed_offset,
+        elem_out, elem_offset, vertex_offset, preserve_vertices, canonical_orientation,
+      )
+      pos_offset += nvertices * 2
+      ed_offset += nvertices
+      elem_offset += nelements
+      vertex_offset += nvertices
+    }
   }
 
   geometries(rings: number[][], antialias_width: number = POLYGON_AA_WIDTH): SkirtGeometry[] {
