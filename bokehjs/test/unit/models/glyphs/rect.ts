@@ -3,6 +3,7 @@ import * as sinon from "sinon"
 
 import {create_glyph_view} from "./_util"
 import {Rect, RectView} from "@bokehjs/models/glyphs/rect"
+import {Scale} from "@bokehjs/models/scales/scale"
 //import {LinearScale} from "@bokehjs/models/scales/linear_scale"
 //import {Range1d} from "@bokehjs/models/ranges/range1d"
 import type {Geometry} from "@bokehjs/core/geometry"
@@ -182,6 +183,52 @@ describe("Rect", () => {
 
       expect(glyph_view.swidth).to.be.equal(ScreenArray.of(20))
       expect(glyph_view.sheight).to.be.equal(ScreenArray.of(0))
+    })
+
+    it("`_map_data` should dilate swidth and sheight when dilate is true", async () => {
+      const glyph = Rect.create({
+        x: {field: "x"},
+        y: {field: "y"},
+        width: {value: 0.3},
+        height: {value: 0.7},
+        dilate: true,
+      })
+      const data = {x: [5], y: [5]}
+      const glyph_view = await create_glyph_view(glyph, data, {axis_type: "linear"})
+      glyph_view.map_data()
+
+      expect(glyph_view.swidth).to.be.equal(ScreenArray.of(1))
+      expect(glyph_view.sheight).to.be.equal(ScreenArray.of(2))
+    })
+
+    it("`_map_data` should lazily compute max_x2_ddist/max_y2_ddist and invalidate on remap", async () => {
+      const data = {x: [10, 50], y: [20, 60]}
+      const glyph_view = await create_glyph_view(glyph, data, {axis_type: "linear"})
+      const x_invert_spy = sinon.spy(Scale.prototype, "v_invert")
+
+      try {
+        glyph_view.map_data()
+        expect(x_invert_spy.callCount).to.be.equal(0)
+
+        const ddist_before = glyph_view.max_x2_ddist
+        expect(x_invert_spy.callCount).to.be.above(0)
+
+        const count_after_first = x_invert_spy.callCount
+        expect(glyph_view.max_x2_ddist).to.be.equal(ddist_before)
+        expect(glyph_view.max_y2_ddist).to.be.above(0)
+        expect(x_invert_spy.callCount).to.be.equal(count_after_first)
+
+        // Remap with a wider source range and verify the cached value is invalidated lazily
+        glyph_view.renderer.xscale.source_range.setv({end: 200})
+        glyph_view.map_data()
+        expect(x_invert_spy.callCount).to.be.equal(count_after_first)
+
+        const ddist_after = glyph_view.max_x2_ddist
+        expect(x_invert_spy.callCount).to.be.above(count_after_first)
+        expect(ddist_after).to.be.above(ddist_before)
+      } finally {
+        x_invert_spy.restore()
+      }
     })
 
     describe("hit-testing", () => {
