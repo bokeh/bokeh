@@ -66,7 +66,7 @@ html: reference-check
 	; cp -pr ../../bokehjs/src/less/icons/* source/_images/icons/ \
 	&& sphinx-build -W -b html -d $(BUILDDIR)/doctrees $(MARKDOWNOPTS) $(SPHINXOPTS) source $(BUILDDIR)/html \
 	&& cp -r source/_images/examples $(BUILDDIR)/html/_images/ \
-	&& (cp -r ../../src/bokeh/server/static $(BUILDDIR)/html/ || true) \
+	&& if [ -d ../../src/bokeh/server/static ]; then cp -r ../../src/bokeh/server/static $(BUILDDIR)/html/; fi \
 	&& echo \
 	&& echo "Build finished in $$(($$(date +%s)-start)) seconds. The HTML pages are in $(BUILDDIR)/html."
 

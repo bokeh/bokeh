@@ -97,8 +97,11 @@ if "%1" == "html" (
 	if errorlevel 1 exit /b 1
 	xcopy ..\..\bokehjs\src\less\icons\* source\_images\icons\ /y
 	%SPHINXBUILD% -W -b html %MARKDOWNOPTS% %ALLSPHINXOPTS% %BUILDDIR%\html
-	xcopy ..\bokeh\server\static %BUILDDIR%\html\static\ /s /e /h /y
 	if errorlevel 1 exit /b 1
+	if exist ..\..\src\bokeh\server\static\ (
+		xcopy ..\..\src\bokeh\server\static %BUILDDIR%\html\static\ /s /e /h /y
+		if errorlevel 1 exit /b 1
+	)
 	echo.
 	echo.Build finished. The HTML pages are in %BUILDDIR%/html.
 	goto end
