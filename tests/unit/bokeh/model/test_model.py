@@ -470,6 +470,19 @@ class Test_callback_policies:
             "entries": [("a", [["immediate", None], ["throttle", 100], ["debounce", 250]])],
         }
 
+    def test_removing_one_callback_preserves_shared_subscription__issue_16174(self) -> None:
+        m = SomeModel()
+        m.on_change("a", self.callback, lambda attr, old, new: None, policy=Throttle(100))
+        doc = document.Document()
+        doc.add_root(m)
+        events: list[object] = []
+        doc.on_change(events.append)
+
+        m.remove_on_change("a", self.callback)
+
+        assert m._subscribed_changes == {"a": [("throttle", 100)]}
+        assert events == []
+
     def test_removing_last_policy_sends_empty_subscriptions__issue_16174(self) -> None:
         slider = Slider(start=0, end=10, value=1)
         slider.on_change("value", self.callback, policy=Committed())
