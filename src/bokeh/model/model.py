@@ -1005,7 +1005,27 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
     def _create_model_changed_event(self, document: Document, attr: str, new: Any,
             setter: Setter | None = None, callback_invoker: Invoker | None = None) -> ModelChangedEvent:
         from ..document.events import ModelChangedEvent
-        return ModelChangedEvent(document, self, attr, new, setter, callback_invoker, self._callback_policy_for_change(attr))
+        event = ModelChangedEvent(document, self, attr, new, setter, callback_invoker, self._callback_policy_for_change(attr))
+        spec = self._units_spec_name(attr)
+        if spec is not None:
+            # Units properties (e.g. ``width_units``) are not serialized, their value is sent as part
+            # of the dataspec (e.g. ``width``). Take the dataspec value now, as a held event can be
+            # sent after later changes.
+            event._serialized_attr = spec
+            event._representation = self.lookup(spec).get_value(self)
+        return event
+
+    def _units_spec_name(self, attr: str) -> str | None:
+        ''' Return the name of the dataspec that ``attr`` is the units property of, if any.
+
+        '''
+        if not attr.endswith("_units") or self.lookup(attr).serialized:
+            return None
+        name = attr.removesuffix("_units")
+        spec = self.dataspecs().get(name)
+        if spec is None or spec._units_enum is None:
+            return None
+        return name
 
     def trigger(self, attr: str, old: Any, new: Any,
             hint: DocumentPatchedEvent | None = None) -> None:
