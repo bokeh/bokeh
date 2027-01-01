@@ -944,7 +944,8 @@ side of a communications channel while it was being removed on the other end.\
             Serialized[DocJson] | DocJson
 
         '''
-        return self._to_json(deferred=deferred, update_models=True)
+        self.models.prepare_for_clients()
+        return self._to_json(deferred=deferred)
 
     @overload
     def to_static_json(self, *, deferred: Literal[True] = ...,
@@ -1026,16 +1027,16 @@ side of a communications channel while it was being removed on the other end.\
 
     @overload
     def _to_json(self, *, deferred: Literal[True] = ..., model_ids: ModelIDPolicy = ...,
-            extra_models_with_ids: Iterable[Model] = ..., update_models: bool = ...) -> Serialized[DocJson]: ...
+            extra_models_with_ids: Iterable[Model] = ...) -> Serialized[DocJson]: ...
     @overload
     def _to_json(self, *, deferred: Literal[False], model_ids: ModelIDPolicy = ...,
-            extra_models_with_ids: Iterable[Model] = ..., update_models: bool = ...) -> DocJson: ...
+            extra_models_with_ids: Iterable[Model] = ...) -> DocJson: ...
     @overload
     def _to_json(self, *, deferred: bool, model_ids: ModelIDPolicy = ...,
-            extra_models_with_ids: Iterable[Model] = ..., update_models: bool = ...) -> DocJson | Serialized[DocJson]: ...
+            extra_models_with_ids: Iterable[Model] = ...) -> DocJson | Serialized[DocJson]: ...
 
     def _to_json(self, *, deferred: bool = True, model_ids: ModelIDPolicy = "always",
-            extra_models_with_ids: Iterable[Model] = (), update_models: bool = False) -> DocJson | Serialized[DocJson]:
+            extra_models_with_ids: Iterable[Model] = ()) -> DocJson | Serialized[DocJson]:
         from .json import DocJson
 
         data_models, configuration, roots, callbacks = self._serialization_inputs()
@@ -1055,12 +1056,6 @@ side of a communications channel while it was being removed on the other end.\
         config = serializer.encode(configuration)
         encoded_roots = serializer.encode(roots)
         encoded_callbacks = serializer.encode(callbacks)
-
-        if update_models and not serializer.serialized_model_ids <= self.models.ids:
-            # Changes without a notification, e.g. to a plain list, added models that
-            # a client would know from now on, but this document would not.
-            self.models.recompute()
-            return self._to_json(deferred=deferred, model_ids=model_ids, extra_models_with_ids=extra_models_with_ids)
 
         doc_json = DocJson(
             version=__version__,

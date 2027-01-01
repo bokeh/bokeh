@@ -224,6 +224,7 @@ def reconstruct_document(
         raise SessionReconstructionError("invalid_snapshot", "The reconstruction snapshot has an invalid title")
 
     representations = _collect_models(doc_json, max_models)
+    document.models.prepare_for_clients()
     serializer = Serializer()
     models = _match_models(doc_json, representations, document, serializer)
     deserializer = Deserializer(tuple(models.values()), setter=setter)

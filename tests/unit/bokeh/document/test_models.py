@@ -64,7 +64,7 @@ from bokeh.models import (
     UnionFilter,
     XYPlot,
 )
-from bokeh.protocol.messages import patch_doc
+from bokeh.protocol.messages import patch_doc, reconstruct_doc, reconstruct_document
 from bokeh.themes import Theme
 
 # Module under test
@@ -1530,6 +1530,59 @@ class TestIncrementalUpdates:
         model.tags = ["changed"]
         client.apply_json_patch(patch_doc(events).content)
         assert client.get_model_by_name("new").tags == ["changed"]
+
+    def test_model_shared_without_a_notification_before_the_first_snapshot(self) -> None:
+        d, shared = Document(), IndexFilter([1], name="shared")
+        view, union = IndexedSubset(filter=shared), UnionFilter(operands=[IndexFilter([0])])
+        d.add_root(view)
+        d.add_root(union)
+        union.operands.append(shared)
+        client = Document.from_json(d.to_json())
+        view.filter = IndexFilter([2])
+        assert shared.document is d
+        events: list[Any] = []
+        client.on_change(events.append)
+        client.get_model_by_name("shared").indices = [2]
+        d.apply_json_patch(patch_doc(events).content)
+        assert shared.indices == [2]
+
+    def test_model_removed_without_a_notification_before_the_first_snapshot(self) -> None:
+        d, union = Document(), UnionFilter(operands=[IndexFilter([0]), IndexFilter([1])])
+        d.add_root(union)
+        removed = union.operands.pop()
+        client = Document.from_json(d.to_json())
+        assert removed.document is None
+        events: list[Any] = []
+        d.on_change(events.append)
+        union.operands = [*union.operands, removed]
+        client.apply_json_patch(patch_doc(events).content)
+        assert len(client.roots[0].operands) == 2
+
+    def test_later_snapshots_do_not_take_in_a_deleted_default(self) -> None:
+        d, plot = Document(), XYPlot()
+        d.add_root(plot)
+        client = Document.from_json(d.to_json())
+        del plot.title
+        d.to_json()
+        events: list[Any] = []
+        client.on_change(events.append)
+        client.roots[0].title.text = "client"
+        client.roots[0].width = 777
+        d.apply_json_patch(patch_doc(events).content)
+        assert plot.width == 777
+
+    def test_reconstruction_with_a_model_added_without_a_notification(self) -> None:
+        def app() -> Document:
+            d, union = Document(), UnionFilter(operands=[IndexFilter([0])])
+            d.add_root(union)
+            union.operands.append(IndexFilter([1]))
+            d.add_root(Div())
+            return d
+        client = Document.from_json(app().to_json())
+        client.roots[-1].text = "edited"
+        d = app()
+        reconstruct_document(reconstruct_doc(client), d)
+        assert d.roots[-1].text == "edited"
 
     def test_metadata_does_not_take_in_a_deleted_default(self) -> None:
         d, plot = Document(), XYPlot()

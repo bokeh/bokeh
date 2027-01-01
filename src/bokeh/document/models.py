@@ -31,7 +31,6 @@ from typing import (
     Generator,
     Iterable,
     Iterator,
-    KeysView,
 )
 
 from ..core.property.descriptors import PropertyDescriptor
@@ -85,6 +84,7 @@ class DocumentModelManager:
     _counted_models: dict[ID, Model]
     _outgoing: dict[ID, list[Model]]
     _dirty: set[Model]
+    _known_to_clients: bool
     _updating: bool
     _nested_updates: int
 
@@ -108,6 +108,7 @@ class DocumentModelManager:
         self._counted_models = {}
         self._outgoing = {}
         self._dirty = set()
+        self._known_to_clients = False
         self._updating = False
         self._nested_updates = 0
 
@@ -210,11 +211,6 @@ class DocumentModelManager:
         return self._models_by_name.get_one(name, f"Found more than one model named '{name}'")
 
     @property
-    def ids(self) -> KeysView[ID]:
-        ''' The IDs of all models of the document. '''
-        return self._models.keys()
-
-    @property
     def synced_references(self) -> set[Model]:
         return set(model for model in self._models.values() if model not in self._new_models)
 
@@ -250,6 +246,17 @@ class DocumentModelManager:
         ''' Reconcile a model's references now or when the manager thaws. '''
         self.mark_changed(model)
         self.update_changed()
+
+    def prepare_for_clients(self) -> None:
+        ''' Take in changes without a notification, for example to a plain
+        list, before the first client gets to know the document.
+
+        Later on, clients don't hear about such changes either.
+
+        '''
+        if not self._known_to_clients and self._freeze_count == 0:
+            self._known_to_clients = True
+            self.recompute()
 
     def recompute(self) -> None:
         ''' Recompute the set of all models based on references reachable from
