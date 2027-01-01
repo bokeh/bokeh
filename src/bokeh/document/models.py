@@ -84,6 +84,8 @@ class DocumentModelManager:
     _counted_models: dict[ID, Model]
     _outgoing: dict[ID, list[Model]]
     _dirty: set[Model]
+    # Models with plain lists or dicts, which can change without a notification
+    _unobserved: set[Model]
     _updating: bool
     _nested_updates: int
 
@@ -107,6 +109,7 @@ class DocumentModelManager:
         self._counted_models = {}
         self._outgoing = {}
         self._dirty = set()
+        self._unobserved = set()
         self._updating = False
         self._nested_updates = 0
 
@@ -316,6 +319,7 @@ class DocumentModelManager:
         self._counted_roots = []
         self._counted_models = {}
         self._outgoing.clear()
+        self._unobserved.clear()
         self._dirty.clear()
 
     def _update(self) -> None:
@@ -332,6 +336,7 @@ class DocumentModelManager:
             return
 
         self._updating = True
+        self._dirty.update(self._unobserved)
         walks = 0
         try:
             while True:
@@ -371,7 +376,7 @@ class DocumentModelManager:
                     model = queue.popleft()
                     if model.id not in models:
                         models[model.id] = model
-                        self._outgoing[model.id] = refs = _references(model)
+                        self._outgoing[model.id] = refs = self._read_references(model)
                         counts.update(ref.id for ref in refs)
                         queue.extend(refs)
                     elif models[model.id] is not model:
@@ -398,7 +403,7 @@ class DocumentModelManager:
             return None
         for model in dirty:
             if self._models.get(model.id) is model:
-                refs = _references(model)
+                refs = self._read_references(model)
                 lost, gained = _difference(self._outgoing[model.id], refs)
                 self._outgoing[model.id] = refs
                 removed.extend(lost)
@@ -432,7 +437,7 @@ class DocumentModelManager:
             known = self._models.get(model.id, discovered.get(model.id))
             if known is None:
                 discovered[model.id] = model
-                self._outgoing[model.id] = refs = _references(model)
+                self._outgoing[model.id] = refs = self._read_references(model)
                 counts.update(ref.id for ref in refs)
                 queue.extend(refs)
             elif known is not model:
@@ -446,10 +451,27 @@ class DocumentModelManager:
         for id, model in candidates.items():
             if id in self._outgoing:
                 detached.append(model)
+                self._unobserved.discard(model)
                 counts.subtract(ref.id for ref in self._outgoing.pop(id))
         for id in candidates:
             del counts[id]
         return detached, list(discovered.values())
+
+    def _read_references(self, model: Model) -> list[Model]:
+        ''' The models immediately referenced by a model, once per reference. '''
+        refs: list[Model] = []
+        containers: list[list[Any] | dict[Any, Any]] = []
+        visit_immediate_value_references(model, refs.append, containers)
+        self._unobserved.discard(model)
+        for container in containers:
+            if not isinstance(container, PropertyValueContainer):
+                self._unobserved.add(model)
+                continue
+            # Only the owners hear about changes, but these affect this model as well.
+            if container._holders is None:
+                container._holders = weakref.WeakSet()
+            container._holders.add(model)
+        return refs
 
     def _sync(self, document: Document, removed: list[Model], added: list[Model]) -> None:
         nested_updates = self._nested_updates
@@ -545,18 +567,6 @@ def _holds_references(model: Model, names: Iterable[str]) -> bool:
     # Unlike getattr, this allows required properties that are not set yet
     descriptors = (model.lookup(name) for name in names)
     return any(isinstance(descriptor, PropertyDescriptor) and has_immediate_references(descriptor._get(model)) for descriptor in descriptors)
-
-def _references(model: Model) -> list[Model]:
-    ''' The models immediately referenced by a model, once per reference. '''
-    refs: list[Model] = []
-    containers: list[PropertyValueContainer] = []
-    visit_immediate_value_references(model, refs.append, containers)
-    for container in containers:
-        # Only the owners hear about changes, but these affect this model as well.
-        if container._holders is None:
-            container._holders = weakref.WeakSet()
-        container._holders.add(model)
-    return refs
 
 def _difference(old: list[Model], new: list[Model]) -> tuple[list[Model], list[Model]]:
     ''' Return removed and added references, including repetitions. '''

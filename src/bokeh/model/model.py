@@ -1019,7 +1019,8 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
         if descriptor.property.has_ref and self._document is not None:
             document = self.document
             assert document is not None
-            if old is OldValueUnavailable or has_immediate_references(new) or has_immediate_references(old):
+            # A plain list or dict can change later without a notification
+            if old is OldValueUnavailable or type(new) in {list, dict} or has_immediate_references(new) or has_immediate_references(old):
                 document.models.references_changed(self)
         # chain up to invoke callbacks
         super()._trigger(descriptor.name, old, new, hint=hint, setter=setter)
