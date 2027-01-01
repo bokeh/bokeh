@@ -33,10 +33,10 @@ export abstract class BaseLineGL extends BaseGLGlyph {
   protected _show?: Uint8Buffer  // Applies to segments not points.
 
   // visual properties
-  protected readonly _linewidth = new Float32Buffer(this.regl_wrapper)
-  protected readonly _line_color = new NormalizedUint8Buffer(this.regl_wrapper, 4)
-  protected readonly _line_cap = new Uint8Buffer(this.regl_wrapper)
-  protected readonly _line_join = new Uint8Buffer(this.regl_wrapper)
+  protected readonly _linewidth = this._own(new Float32Buffer(this.regl_wrapper))
+  protected readonly _line_color = this._own(new NormalizedUint8Buffer(this.regl_wrapper, 4))
+  protected readonly _line_cap = this._own(new Uint8Buffer(this.regl_wrapper))
+  protected readonly _line_join = this._own(new Uint8Buffer(this.regl_wrapper))
 
   protected _is_dashed = false
 
@@ -185,15 +185,15 @@ export abstract class BaseLineGL extends BaseGLGlyph {
     this._dash_tex = []
 
     if (this._is_dashed) {
-      this._dash_offset ??= new Float32Buffer(this.regl_wrapper)
+      this._dash_offset ??= this._own(new Float32Buffer(this.regl_wrapper))
       this._dash_offset.set_from_prop(line_visuals.line_dash_offset)
 
       const n = dash_count
 
-      this._dash_tex_info ??= new Float32Buffer(this.regl_wrapper, 4)
+      this._dash_tex_info ??= this._own(new Float32Buffer(this.regl_wrapper, 4))
       const dash_tex_info = this._dash_tex_info.get_sized_array(4*n)
 
-      this._dash_scale ??= new Float32Buffer(this.regl_wrapper)
+      this._dash_scale ??= this._own(new Float32Buffer(this.regl_wrapper))
       const dash_scale = this._dash_scale.get_sized_array(n)
 
       for (let i = 0; i < n; i++) {

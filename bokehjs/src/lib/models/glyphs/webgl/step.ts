@@ -29,7 +29,7 @@ export class StepGL extends SingleLineGL {
     if (indices.length != expected_full_length) {
       const main_show_array = main_show.get_sized_array(n)   // equal to npoints+1
 
-      this._show ??= new Uint8Buffer(this.regl_wrapper)
+      this._show ??= this._own(new Uint8Buffer(this.regl_wrapper))
       const show_array = this._show.get_sized_array(n)
       show_array.fill(0)
 
@@ -74,7 +74,7 @@ export class StepGL extends SingleLineGL {
     const nstep_points = mode == "center" ? 3*npoints-2 : 2*npoints-1
     const total_points = nstep_points + (pad_before != 0 ? 1 : 0) + (pad_after != 0 ? 1 : 0)
 
-    this._points ??= new Float32Buffer(this.regl_wrapper)
+    this._points ??= this._own(new Float32Buffer(this.regl_wrapper))
     const points_array = this._points.get_sized_array((total_points+2)*2)
 
     // WebGL renderer needs just one of (x, y) coordinates of inserted step points

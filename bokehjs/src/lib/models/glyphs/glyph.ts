@@ -161,6 +161,8 @@ export abstract class GlyphView extends DOMComponentView {
   }
 
   override remove(): void {
+    this.glglyph?.destroy()
+    this.glglyph = undefined
     remove_views(this.path_markings)
     super.remove()
   }

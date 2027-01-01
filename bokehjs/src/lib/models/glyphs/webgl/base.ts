@@ -7,6 +7,8 @@ export type BaseGLGlyphConstructor = {
   new(regl: ReglWrapper, base_glyph: GlyphView): BaseGLGlyph
 }
 
+type GlyphResource = {destroy(): void}
+
 export abstract class BaseGLGlyph {
   protected nvertices: number = 0
   protected size_changed: boolean = false
@@ -14,7 +16,27 @@ export abstract class BaseGLGlyph {
   protected data_mapped: boolean = false
   protected visuals_changed: boolean = false
 
+  // The regl wrapper and its drawing resources are shared across plots.
+  private readonly _resources = new Set<GlyphResource>()
+
   constructor(protected readonly regl_wrapper: ReglWrapper, readonly glyph: GlyphView) {}
+
+  protected _own<T extends GlyphResource>(resource: T): T {
+    this._resources.add(resource)
+    return resource
+  }
+
+  protected _release(resource: GlyphResource | null | undefined): void {
+    if (resource != null && this._resources.delete(resource)) {
+      resource.destroy()
+    }
+  }
+
+  destroy(): void {
+    for (const resource of this._resources) {
+      this._release(resource)
+    }
+  }
 
   set_data_changed(): void {
     const {data_size} = this.glyph

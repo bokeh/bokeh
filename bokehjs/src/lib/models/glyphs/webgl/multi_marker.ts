@@ -80,7 +80,7 @@ export abstract class BaseMultiMarkerGL<G extends MultiMarkerView> extends BaseM
       if (is_single_marker_type) {
         const single_marker_type = marker_gl._unique_marker_types[0]
         if (single_marker_type != null) {
-          const buffer = this._show_by_type.has(single_marker_type) ? this._show_by_type.get(single_marker_type)! : new Uint8Buffer(this.regl_wrapper)
+          const buffer = this._show_by_type.has(single_marker_type) ? this._show_by_type.get(single_marker_type)! : this._own(new Uint8Buffer(this.regl_wrapper))
           const array = buffer.get_sized_array(nmarkers).fill(0)
           for (let i = 0, n = marker_indices.length; i < n; i++) {
             array[marker_indices[i]] = 255
@@ -94,7 +94,7 @@ export abstract class BaseMultiMarkerGL<G extends MultiMarkerView> extends BaseM
         }
         for (const marker_type of marker_gl._unique_marker_types) {
           if (marker_type != null && !this._show_by_type.has(marker_type)) {
-            const buffer = new Uint8Buffer(this.regl_wrapper)
+            const buffer = this._own(new Uint8Buffer(this.regl_wrapper))
             buffer.get_sized_array(nmarkers).fill(0)
             this._show_by_type.set(marker_type, buffer)
           }

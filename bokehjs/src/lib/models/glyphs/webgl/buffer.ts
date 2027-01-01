@@ -30,6 +30,12 @@ abstract class WrappedBuffer<ArrayType extends WrappedArrayType> {
 
   protected abstract bytes_per_element(): number
 
+  destroy(): void {
+    this.buffer?.destroy()
+    this.buffer = undefined
+    this.array = undefined
+  }
+
   // Return array if already know it exists and is the correct length.
   get_array(): ArrayType {
     assert(this.array != null, "WrappedBuffer not yet initialised")
