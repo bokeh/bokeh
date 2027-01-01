@@ -59,6 +59,9 @@ __all__ = (
 # walking the whole graph again may find new models forever.
 _MAX_WALKS = 10
 
+# Values with more lists and dicts than this are data, not options or arguments
+_MAX_DATA_CONTAINERS = 1000
+
 #-----------------------------------------------------------------------------
 # General API
 #-----------------------------------------------------------------------------
@@ -90,7 +93,7 @@ class DocumentModelManager:
     _dirty: set[Model]
     # Models with plain lists or dicts of models, which can change without a notification
     _unobserved: set[Model]
-    # Models with other plain lists or dicts, until clients got their current state
+    # Models with new plain lists or dicts of data that clients didn't get yet
     _unsent: set[Model]
     _known_to_clients: bool
     _updating: bool
@@ -232,28 +235,26 @@ class DocumentModelManager:
         else:
             self._new_models = set(new_model for new_model in self._new_models if is_still_new(new_model))
 
-    def take_in_published(self, changed: Iterable[Model], is_published: Callable[[Model], bool]) -> None:
-        ''' Take in references that were sent to a client, but were added without
-        a notification after the manager had looked at the model.
+    def mark_published(self, changed: set[Model], is_published: Callable[[Model], bool]) -> None:
+        ''' Look at models with plain lists or dicts of data one last time when the
+        next references change, because their current state was sent to a client.
 
         Args:
-            changed (Iterable[Model]) : models whose changes were sent
+            changed (set[Model]) : models whose changes were sent
 
             is_published (Callable[[Model], bool]) : whether clients know a model
 
         '''
-        if self._refcounts is None:
-            return
-        found = False
-        for model in {*changed, *(model for model in self._new_models if is_published(model))}:
-            if self._models.get(model.id) is model:
-                _, gained = _difference(self._outgoing[model.id], self._read_references(model))
+        for model in list(self._unsent):
+            if model in changed or (model in self._new_models and is_published(model)):
                 self._unsent.discard(model)
-                if any(is_published(ref) for ref in gained):
-                    self._dirty.add(model)
-                    found = True
-        if found:
-            self.update_changed()
+                self.mark_changed(model)
+
+    def mark_unsent(self, model: Model) -> None:
+        ''' Note that a property changed that clients don't know about yet. '''
+        self.mark_changed(model)
+        if self._known_to_clients:
+            self._unsent.add(model)
 
     def invalidate(self) -> None:
         ''' Recompute the set of all models, if not currently frozen
@@ -509,6 +510,7 @@ class DocumentModelManager:
         containers: list[list[Any] | dict[Any, Any]] = []
         visit_immediate_value_references(model, refs.append, containers)
         self._unobserved.discard(model)
+        has_data = False
         for container in containers:
             if isinstance(container, PropertyValueContainer):
                 # Only the owners hear about changes, but these affect this model as well.
@@ -517,8 +519,12 @@ class DocumentModelManager:
                 container._holders.add(model)
             elif can_get_models(container):
                 self._unobserved.add(model)
-            elif self._known_to_clients:
-                self._unsent.add(model)
+            else:
+                has_data = True
+        if not has_data or len(containers) > _MAX_DATA_CONTAINERS:
+            self._unsent.discard(model)
+        elif self._known_to_clients and model.id not in self._models:
+            self._unsent.add(model)
         return refs
 
     def _sync(self, document: Document, removed: list[Model], added: list[Model]) -> None:

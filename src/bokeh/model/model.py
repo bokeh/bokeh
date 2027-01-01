@@ -1025,9 +1025,11 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
             document = self.document
             assert document is not None
             if old is OldValueUnavailable or has_immediate_references(new) or has_immediate_references(old):
+                if setter is None:
+                    document.models.mark_unsent(self)
                 document.models.references_changed(self)
-            elif has_unobserved_containers(new):
-                document.models.mark_changed(self)
+            elif setter is None and has_unobserved_containers(new):
+                document.models.mark_unsent(self)
         # chain up to invoke callbacks
         super()._trigger(descriptor.name, old, new, hint=hint, setter=setter)
         self._update_callback_policy_values(descriptor.name, new)

@@ -117,7 +117,7 @@ def patch_doc(events: list[DocumentPatchedEvent]) -> Message[PatchJson]:
     [doc] = docs
     serializer = Serializer(references=doc.models.synced_references)
     content = PatchJson(events=serializer.encode(events))
-    doc.models.take_in_published((event.model for event in events if isinstance(event, ModelChangedEvent)), serializer.has_ref)
+    doc.models.mark_published({event.model for event in events if isinstance(event, ModelChangedEvent)}, serializer.has_ref)
     doc.models.flush_synced(lambda model: not serializer.has_ref(model))
     return Message(Message.create_header("PATCH-DOC"), content, serializer.buffers)
 

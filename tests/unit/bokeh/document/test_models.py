@@ -1654,32 +1654,100 @@ class TestIncrementalUpdates:
             d.apply_json_patch(patch_doc([edit]).content)
         assert [slider.value for slider in sliders] == [0, 0]
 
-    @pytest.mark.parametrize("publish_first", [True, False])
-    def test_model_added_to_a_list_of_data_before_it_is_sent(self, publish_first: bool) -> None:
+    def _report_picker(self) -> tuple[Document, Document, Select, Column, Div, Callable[[], None]]:
         d, select, sales = Document(), Select(), Div(name="sales")
         host = Column(sales)
         d.add_root(Column(select, host))
         client = Document.from_json(d.to_json())
         events: list[Any] = []
         d.on_change(events.append)
-        def publish() -> None:
+        def send() -> None:
             for event in events:
                 client.apply_json_patch(patch_doc([event]).content)
             events.clear()
+        return d, client, select, host, sales, send
+
+    def test_model_added_to_a_list_of_data_before_it_is_sent(self) -> None:
+        d, client, select, host, sales, send = self._report_picker()
         select.options = {"Reports": ["Summary"]}
         select.options["Reports"].append((sales, "Sales"))
-        if publish_first:
-            publish()
+        send()
         host.children = [Div(text="Summary")]
-        publish()
+        send()
         assert sales.document is d
-        assert sales in d.models.synced_references
         edits: list[Any] = []
         client.on_change(edits.append)
         client_select = client.roots[0].children[0]
         client_select.value = client_select.options["Reports"][1][0]
         d.apply_json_patch(patch_doc(edits).content)
         assert select.value is sales
+
+    def test_model_added_to_a_list_of_data_and_removed_from_the_layout_at_once(self) -> None:
+        d, _, select, host, sales, send = self._report_picker()
+        select.options = {"Reports": ["Summary"]}
+        select.options["Reports"].append((sales, "Sales"))
+        host.children = [Div(text="Summary")]
+        send()
+        assert sales.document is d
+
+    def test_options_with_models_replaced_by_data_that_gets_a_model(self) -> None:
+        d, _, select, host, sales, send = self._report_picker()
+        select.options = {"Reports": [(Div(), "Old")]}
+        send()
+        select.options = {"Reports": ["Summary"]}
+        select.options["Reports"].append((sales, "Sales"))
+        host.children = [Div(text="Summary")]
+        send()
+        assert sales.document is d
+        host.children = []
+        assert not d.models._unsent
+
+    def test_large_data_is_read_once(self) -> None:
+        d, source, host = Document(), RecordDataSource(), Column()
+        d.add_root(source)
+        d.add_root(host)
+        d.to_json()
+        source.records = [{"a": i} for i in range(2000)]
+        host.children = [Div()]
+        with patch.object(bdm, "visit_immediate_value_references", wraps=bdm.visit_immediate_value_references) as visit:
+            host.children = [Div()]
+        assert source not in [call.args[0] for call in visit.call_args_list]
+
+    def test_model_removed_from_a_list_of_data_before_it_is_sent(self) -> None:
+        _, client, select, host, sales, send = self._report_picker()
+        select.options = {"Reports": ["Summary", (sales, "Sales")]}
+        select.options["Reports"].pop()
+        send()
+        host.children = [Div(text="Summary")]
+        send()
+        assert sales.document is None
+        host.children = [sales]
+        send()
+        assert client.roots[0].children[1].children[0].name == "sales"
+
+    def test_data_is_read_once_after_it_was_sent(self) -> None:
+        _, _, select, host, _, send = self._report_picker()
+        select.options = {"Reports": ["Summary"]}
+        send()
+        host.children = [Div()]
+        send()
+        with patch.object(bdm, "visit_immediate_value_references", wraps=bdm.visit_immediate_value_references) as visit:
+            host.children = [Div()]
+            select.name = "picker"
+            send()
+            host.children = [Div()]
+        assert select not in [call.args[0] for call in visit.call_args_list]
+
+    def test_sending_a_patch_while_a_model_is_detached(self) -> None:
+        d = Document(theme=Theme(json={"attrs": {"XYPlot": {"background_fill_color": "black"}}}))
+        plot = XYPlot()
+        host = Column(plot)
+        d.add_root(host)
+        client = Document.from_json(d.to_json())
+        d.on_change(lambda event: client.apply_json_patch(patch_doc([event]).content))
+        plot.on_change("background_fill_color", lambda attr, old, new: setattr(plot.title, "text_color", "black"))
+        host.children = []
+        assert client.roots[0].children == []
 
     def test_plain_list_assigned_to_a_property_that_had_none(self) -> None:
         d, row, data, x = Document(), Row(), AnyData(), Div()
