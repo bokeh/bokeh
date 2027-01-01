@@ -578,8 +578,8 @@ class PropertyDescriptor[GetType, SetType = GetType]:
         """ Internal implementation of instance attribute access for the
         ``PropertyDescriptor`` getter.
 
-        If the value has not been explicitly set by a user, return that
-        value. Otherwise, return the default.
+        Return the explicitly set value if present. Otherwise, return the
+        effective default for this instance.
 
         Args:
             obj (HasProps) : the instance to get a value of this property for

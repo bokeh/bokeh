@@ -208,10 +208,27 @@ New features
 Removals
 --------
 
-* Deleting a Bokeh property with ``del model.property`` or ``delattr()``
-  now raises ``AttributeError``. Omit the property when constructing the
-  model to inherit its default. You can still delete items from lists
-  and dictionaries stored in properties.
+* Deleting a Bokeh property or alias with ``del model.property`` or
+  ``delattr()`` now raises ``AttributeError``. You can still delete items
+  from lists and dictionaries stored in properties.
+
+  In Python, Bokeh uses the first available value in this order of
+  precedence.
+
+  1. An explicit value stored on the model instance.
+  2. The value supplied by the active theme.
+  3. The most specific default set with ``Override`` in the model's class
+     hierarchy.
+  4. The default in the property declaration.
+
+  To let a property follow the theme, omit it when constructing the model.
+  You can change an explicit value, but you can no longer clear it to
+  restore inheritance.
+
+  For example, suppose the theme sets ``Div.width`` to ``320``. You create
+  ``div = Div(width=120)`` and then set ``div.width = 320``. When the theme
+  changes the width to ``480``, ``div.width`` stays at ``320`` because you set
+  it explicitly. A model created with ``Div()`` follows the theme to ``480``.
 
 * ``Plot`` is now an abstract shared base. Replace direct ``Plot(...)``
   construction with :class:`~bokeh.models.XYPlot`. Custom Cartesian

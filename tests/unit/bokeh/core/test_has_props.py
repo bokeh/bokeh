@@ -14,6 +14,7 @@ from __future__ import annotations
 # Imports
 #-----------------------------------------------------------------------------
 import gc
+from collections.abc import Callable
 from types import MethodType
 from weakref import ref
 
@@ -421,19 +422,27 @@ def test_HasProps_property_metadata_does_not_retain_class() -> None:
 
     assert dynamic_ref() is None
 
-@pytest.mark.parametrize(("obj", "name"), [
-    (Div(width=120), "width"),
-    (Div(), "tags"),
-    (Slider(value=1), "value"),
-    (ColumnDataSource(), "selected"),
-    (Parent(ds1=field("y")), "ds1"),
-    (AliasedChild(int1=30), "aliased_int1"),
+@pytest.mark.parametrize(("factory", "name"), [
+    (lambda: Div(width=120), "width"),
+    (Div, "tags"),
+    (Div, "_subscribed_changes"),
+    (lambda: Slider(value=1), "value"),
+    (ColumnDataSource, "selected"),
+    (lambda: Parent(ds1=field("y")), "ds1"),
+    (lambda: AliasedChild(int1=30), "aliased_int1"),
 ])
-def test_HasProps_rejects_property_deletion(obj: hp.HasProps, name: str) -> None:
+def test_HasProps_rejects_property_deletion(factory: Callable[[], hp.HasProps], name: str) -> None:
+    obj = factory()
     original = getattr(obj, name)
     with pytest.raises(AttributeError, match=rf"cannot delete property .*\.{name}"):
         delattr(obj, name)
     assert getattr(obj, name) is original
+
+def test_HasProps_allows_private_attribute_deletion() -> None:
+    obj = Parent()
+    obj._private = 1
+    del obj._private
+    assert not hasattr(obj, "_private")
 
 def test_HasProps_rejects_Undefined_values() -> None:
     with pytest.raises(ValueError, match=r"can't set Parent.*\.int1 to Undefined"):
