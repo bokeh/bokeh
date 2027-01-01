@@ -235,9 +235,7 @@ def can_get_models(container: list[Any] | dict[Any, Any]) -> bool:
     other contents are data, which can be large.
 
     '''
-    if not container or isinstance(container, PropertyValueContainer):
-        return True
-    return any(isinstance(value, HasProps) for value in (container.values() if isinstance(container, dict) else container))
+    return not container or isinstance(container, PropertyValueContainer) or has_immediate_references(container)
 
 def has_unobserved_containers(value: Any) -> bool:
     ''' Whether a value contains a list or dict that can get models without a

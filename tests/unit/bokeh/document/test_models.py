@@ -1621,29 +1621,38 @@ class TestIncrementalUpdates:
         assert shared.document is None
         assert not d.models._unobserved
 
-    def test_list_of_a_callback_that_is_filled_later(self) -> None:
+    @pytest.mark.parametrize("controls,add", [
+        ([], lambda controls, slider: controls.append(slider)),
+        ([], lambda controls, slider: controls.append((slider, 5))),
+        ([], lambda controls, slider: controls.append({"control": [slider]})),
+        ({}, lambda controls, slider: controls.update({slider: 5})),
+        ({}, lambda controls, slider: controls.update({slider.name: slider})),
+    ], ids=["list", "pairs", "nested", "keys", "values"])
+    def test_controls_of_a_callback_that_are_added_later(self, controls: Any, add: Callable[[Any, Slider], None]) -> None:
         d, button = Document(), Button(label="Reset all")
+        controls = type(controls)()
         row = Row(button)
         d.add_root(row)
         client = Document.from_json(d.to_json())
         events: list[Any] = []
         d.on_change(events.append)
-        controls: list[Slider] = []
         button.js_on_click(CustomJS(args={"controls": controls}, code=""))
-        for name in ("gain", "offset"):
-            slider = Slider(name=name, start=0, end=10, value=5)
-            controls.append(slider)
+        sliders = [Slider(name=name, start=0, end=10, value=5) for name in ("gain", "offset")]
+        for slider in sliders:
+            add(controls, slider)
             row.children.append(slider)
         client.apply_json_patch(patch_doc(events).content)
-        row.children.pop(1)
-        assert controls[0].document is d
+        events.clear()
+        row.children.pop()
+        client.apply_json_patch(patch_doc(events).content)
+        assert sliders[1].document is d
         edits: list[Any] = []
         client.on_change(edits.append)
-        for name in ("gain", "offset"):
-            client.get_model_by_name(name).value = 0
+        for slider in sliders:
+            client.get_model_by_name(slider.name).value = 0
         for edit in edits:
             d.apply_json_patch(patch_doc([edit]).content)
-        assert [slider.value for slider in controls] == [0, 0]
+        assert [slider.value for slider in sliders] == [0, 0]
 
     def test_plain_list_assigned_to_a_property_that_had_none(self) -> None:
         d, row, data, x = Document(), Row(), AnyData(), Div()
