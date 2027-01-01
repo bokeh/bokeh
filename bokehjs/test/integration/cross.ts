@@ -8,7 +8,7 @@ import {version} from "@bokehjs/version"
 import type {DocJson} from "@bokehjs/document"
 import {Document} from "@bokehjs/document"
 import {DataModel} from "@bokehjs/model"
-import {Column, GlyphRenderer, Selection} from "@bokehjs/models"
+import {Column, ColumnDataSource, GlyphRenderer, MultiLine, Rect, Selection, XYPlot} from "@bokehjs/models"
 import {XYPlotView} from "@bokehjs/models/plots/xy_plot_canvas"
 import {GridPlotView} from "@bokehjs/models/plots/grid_plot"
 import {DataTableView} from "@bokehjs/models/widgets/tables/data_table"
@@ -57,14 +57,19 @@ describe("Bug", () => {
 
     it.no_image("doesn't allow deserialization of an empty dict as an empty Map", async () => {
       const doc = await load_document("regressions/issue_13637_empty_map.json5")
-      try {
-        const [selection] = doc.roots()
-        expect_instanceof(selection, Selection)
-        expect(selection.properties.multiline_indices.dirty).to.be.true
-        expect(selection.multiline_indices).to.be.equal(new Map())
-      } finally {
-        doc.destroy()
-      }
+      const [selection] = doc.roots()
+      expect_instanceof(selection, Selection)
+      expect(selection.properties.multiline_indices.dirty).to.be.true
+      expect(selection.multiline_indices).to.be.equal(new Map())
+
+      // Keep the plot layout baseline without serializing all the plot defaults in the fixture.
+      const source = ColumnDataSource.create({selected: selection})
+      const plot = XYPlot.create()
+      plot.add_glyph(Rect.create({x: 0, y: 0, width: 1, height: 1}))
+      plot.add_glyph(MultiLine.create({xs: {value: [1, 2, 3]}, ys: {value: [1, 2, 3]}}), source)
+      doc.add_root(plot)
+      doc.remove_root(selection)
+      await display(doc, null)
     })
   })
 
