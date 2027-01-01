@@ -8,18 +8,21 @@ import {version} from "@bokehjs/version"
 import type {DocJson} from "@bokehjs/document"
 import {Document} from "@bokehjs/document"
 import {DataModel} from "@bokehjs/model"
-import {Column, GlyphRenderer} from "@bokehjs/models"
+import {Column, GlyphRenderer, Selection} from "@bokehjs/models"
 import {XYPlotView} from "@bokehjs/models/plots/xy_plot_canvas"
 import {GridPlotView} from "@bokehjs/models/plots/grid_plot"
 import {DataTableView} from "@bokehjs/models/widgets/tables/data_table"
 
-async function test(name: string) {
+async function load_document(name: string) {
   const response = await fetch(`/cases/${name}`)
   const text = await response.text()
   const doc_json = json5.parse<DocJson>(text)
   doc_json.version = version // can't include version field in test cases; prevent spurious warnings
-  const doc = Document.from_json(doc_json)
-  return await display(doc, null)
+  return Document.from_json(doc_json)
+}
+
+async function test(name: string) {
+  return await display(await load_document(name), null)
 }
 
 describe("Bug", () => {
@@ -53,7 +56,15 @@ describe("Bug", () => {
     })
 
     it.no_image("doesn't allow deserialization of an empty dict as an empty Map", async () => {
-      await test("regressions/issue_13637_empty_map.json5")
+      const doc = await load_document("regressions/issue_13637_empty_map.json5")
+      try {
+        const [selection] = doc.roots()
+        expect_instanceof(selection, Selection)
+        expect(selection.properties.multiline_indices.dirty).to.be.true
+        expect(selection.multiline_indices).to.be.equal(new Map())
+      } finally {
+        doc.destroy()
+      }
     })
   })
 

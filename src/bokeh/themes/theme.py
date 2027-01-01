@@ -168,21 +168,26 @@ class Theme:
         if 'attrs' not in self._json:
             self._json['attrs'] = {}
 
-        if not isinstance(self._json['attrs'], dict):
-            raise ValueError(f"theme problem: attrs field should be a dictionary of class names, not {self._json['attrs']!r}")
-
-        for key, value in self._json['attrs'].items():
-            if not isinstance(value, dict):
-                raise ValueError(f"theme problem: attrs.{key} should be a dictionary of properties, not {value!r}")
+        self._validate_attrs(self._json['attrs'])
 
         self._line_defaults = self._json.get('line_defaults', _empty_dict)
         self._fill_defaults = self._json.get('fill_defaults', _empty_dict)
         self._text_defaults = self._json.get('text_defaults', _empty_dict)
 
-        # mapping from class name to the full set of properties
-        # (including those merged in from base classes) for that
-        # class.
         self._by_class_cache = {}
+
+    @staticmethod
+    def _validate_attrs(attrs: object) -> None:
+        if not isinstance(attrs, dict):
+            raise ValueError(f"theme problem: attrs field should be a dictionary of class names, not {attrs!r}")
+        for key, value in attrs.items():
+            if not isinstance(value, dict):
+                raise ValueError(f"theme problem: attrs.{key} should be a dictionary of properties, not {value!r}")
+
+    @staticmethod
+    def _class_hierarchy(model_type: type[HasProps]) -> list[type[HasProps]]:
+        # Apply base rules first so a more specific class can override them.
+        return [base for base in reversed(model_type.__mro__) if issubclass(base, HasProps)]
 
     def _add_glyph_defaults(self, cls: type[HasProps], props: dict[str, Any]) -> None:
         from ..models.glyph import Glyph
@@ -198,15 +203,10 @@ class Theme:
         if cls.__name__ not in self._by_class_cache:
             attrs = self._json['attrs']
             combined: dict[str, Any] = {}
-            # we go in reverse order so that subclass props override base class
-            for base in cls.__mro__[-2::-1]:
-                if not issubclass(base, HasProps):
-                    continue
+            for base in self._class_hierarchy(cls):
                 self._add_glyph_defaults(base, combined)
                 combined.update(attrs.get(base.__name__, _empty_dict))
-            if len(combined) == 0:
-                combined = _empty_dict
-            self._by_class_cache[cls.__name__] = combined
+            self._by_class_cache[cls.__name__] = combined or _empty_dict
         return self._by_class_cache[cls.__name__]
 
     def apply_to_model(self, model: Model) -> None:

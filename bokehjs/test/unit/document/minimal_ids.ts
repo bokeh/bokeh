@@ -161,6 +161,19 @@ describe("minimal ID cross-language fixtures", () => {
     expect(with_external_id.includes("outside-document")).to.be.false
   })
 
+  it("counts repeated references in a single mapping", () => {
+    const shared = CustomJS.create({code: "shared"})
+    const root = CustomJS.create({args: {first: shared, second: shared}})
+    const doc = new Document({roots: [root]})
+    try {
+      const encoded = JSON.stringify(doc.to_static_json(false))
+      expect(encoded.includes(shared.id)).to.be.true
+      expect(encoded.includes(root.id)).to.be.false
+    } finally {
+      doc.destroy()
+    }
+  })
+
   it("traverses Any properties when determining retained identities", () => {
     const shared = CustomJS.create({code: "shared"})
     const first = AnyModel.create({child: shared})

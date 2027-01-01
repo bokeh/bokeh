@@ -455,16 +455,9 @@ export abstract class HasProps extends Signalable() implements Equatable, Printa
           return false
         }
         let retained = false
-        const collector = {
-          add(ref: HasProps): void {
-            retained ||= serializer.use_model_id(ref)
-          },
-
-          has(_ref: HasProps): boolean {
-            return false
-          },
-        }
-        HasProps._value_record_references(prop.get_value(), collector, {recursive: false})
+        HasProps.visit_immediate_refs(prop.get_value(), (ref) => {
+          retained ||= serializer.use_model_id(ref)
+        })
         return retained
       })()
       if (prop.syncable && (serializer.include_defaults || prop.once || prop.dirty || has_retained_ref) && !(prop.readonly && prop.is_unset)) {
@@ -856,6 +849,11 @@ export abstract class HasProps extends Signalable() implements Equatable, Printa
         HasProps._value_record_references(elem, refs, {recursive})
       }
     }
+  }
+
+  /** Visit every occurrence of a model so shared references retain their IDs. @internal */
+  static visit_immediate_refs(value: unknown, visit: (ref: HasProps) => void): void {
+    HasProps._value_record_references(value, {add: visit, has: () => false}, {recursive: false})
   }
 
   static references(value: unknown, options: {recursive: Recursive}): Set<HasProps> {

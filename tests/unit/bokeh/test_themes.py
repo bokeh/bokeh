@@ -54,6 +54,35 @@ attrs:
 
 
 class TestThemes:
+    @pytest.mark.parametrize(("selector", "expected"), [("LineGlyph", 2), ("Scatter", 3)])
+    def test_glyph_defaults_precedence(self, selector: str, expected: int) -> None:
+        from bokeh.models import Scatter
+
+        theme = Theme(json={"line_defaults": {"line_width": 2}, "attrs": {selector: {"line_width": 3}}})
+        glyph = Scatter()
+        theme.apply_to_model(glyph)
+        assert glyph.line_width == expected
+
+    def test_apply_theme_with_falsy_nonempty_dict(self) -> None:
+        class FalsyDict(dict[str, int]):
+            def __bool__(self) -> bool:
+                return False
+
+        model = ThemedModel()
+        model.apply_theme(FalsyDict(number=57))
+        assert model.number == 57
+
+    def test_theme_callbacks_see_all_updated_defaults(self) -> None:
+        from bokeh.models import Div
+
+        div = Div()
+        div.apply_theme({"tags": ["old"], "css_classes": ["old"]})
+        changes = []
+        div.on_change("tags", lambda attr, old, new: changes.append(div.css_classes))
+        div.on_change("css_classes", lambda attr, old, new: changes.append(div.tags))
+        div.apply_theme({"tags": ["new"], "css_classes": ["new"]})
+        assert changes == [["new"], ["new"]]
+
     @pytest.mark.parametrize("name", built_in_themes)
     def test_builtin_plot_styles_apply_through_shared_base(self, name: str) -> None:
         from bokeh.models import Plot
