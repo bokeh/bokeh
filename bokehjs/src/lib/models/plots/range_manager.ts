@@ -258,12 +258,24 @@ export class RangeManager {
   protected static _update_ranges_individually(range_state: RangeState, scales: Scale[], options: RangeOptions): void {
     const {panning, scrolling, maintain_focus} = options
 
+    const scales_by_range = new Map<Range, Scale[]>()
+    for (const scale of scales) {
+      const {source_range} = scale
+      let list = scales_by_range.get(source_range)
+      if (list == null) {
+        list = []
+        scales_by_range.set(source_range, list)
+      }
+      list.push(scale)
+    }
+
     let hit_bound = false
     for (const [rng, range_info] of range_state) {
       // Limit range interval first. Note that for scroll events,
       // the interval has already been limited for all ranges simultaneously
       if (!scrolling || maintain_focus) {
-        const is_log = scales.some((scale) => scale.source_range == rng && scale instanceof LogScale)
+        const rng_scales = scales_by_range.get(rng)
+        const is_log = rng_scales != null && rng_scales.some((scale) => scale instanceof LogScale)
         const weight = this._get_weight_to_constrain_interval(rng, range_info, panning && !is_log)
         if (weight < 1) {
           range_info.start = weight*range_info.start + (1 - weight)*rng.start
@@ -326,7 +338,7 @@ export class RangeManager {
     // Cancel the whole update if any range, after applying its constraints,
     // would still exceed floating-point limits. This preserves aspect and focus.
     for (const [rng, range_info] of range_state) {
-      if (this._exceeds_limits(rng, range_info, scales)) {
+      if (this._exceeds_limits(rng, range_info, scales_by_range.get(rng) ?? [])) {
         return
       }
     }

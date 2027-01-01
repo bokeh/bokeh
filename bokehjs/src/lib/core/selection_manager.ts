@@ -54,7 +54,11 @@ export class SelectionManager {
       const hit_test_result = renderer_view.hit_test(geometry)
       if (hit_test_result != null) {
         did_hit = !hit_test_result.is_empty()
-        const inspection = this.get_or_create_inspector(renderer_view.model)
+        const existing = this.inspectors.get(renderer_view.model)
+        if (!did_hit && hit_test_result.view == null && existing != null && existing.is_empty() && existing.view == null) {
+          return false
+        }
+        const inspection = existing ?? this.get_or_create_inspector(renderer_view.model)
         inspection.update(hit_test_result, true, "replace")
         this.source.setv({inspected: inspection}, {silent: true})
         this.source.inspect.emit([renderer_view.model, {geometry}])

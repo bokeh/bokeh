@@ -113,8 +113,23 @@ export function closest_point_on_segment(p: Point, v: Point, w: Point): Point {
   return {x: v.x + t*(w.x - v.x), y: v.y + t*(w.y - v.y)}
 }
 
+export function dist_to_segment_squared_xy(px: number, py: number, vx: number, vy: number, wx: number, wy: number): number {
+  const dx = wx - vx
+  const dy = wy - vy
+  const l2 = dx*dx + dy*dy
+  if (l2 == 0) {
+    const px0 = px - vx
+    const py0 = py - vy
+    return px0*px0 + py0*py0
+  }
+  const t = max(0, min(1, ((px - vx)*dx + (py - vy)*dy)/l2))
+  const cx = vx + t*dx - px
+  const cy = vy + t*dy - py
+  return cx*cx + cy*cy
+}
+
 export function dist_to_segment_squared(p: Point, v: Point, w: Point): number {
-  return dist_2_pts(p, closest_point_on_segment(p, v, w))
+  return dist_to_segment_squared_xy(p.x, p.y, v.x, v.y, w.x, w.y)
 }
 
 export function dist_to_segment(p: Point, v: Point, w: Point): number {

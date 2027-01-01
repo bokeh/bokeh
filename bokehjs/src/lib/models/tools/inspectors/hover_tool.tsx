@@ -37,8 +37,8 @@ import {StepView} from "../../glyphs/step"
 import {is_patch_view} from "../../glyphs/patch"
 import {VAreaView} from "../../glyphs/varea"
 import {VAreaStepView} from "../../glyphs/varea_step"
-import {DataRenderer} from "../../renderers/data_renderer"
-import {GlyphRenderer} from "../../renderers/glyph_renderer"
+import {DataRenderer, DataRendererView} from "../../renderers/data_renderer"
+import {GlyphRenderer, GlyphRendererView} from "../../renderers/glyph_renderer"
 import {GraphRenderer} from "../../renderers/graph_renderer"
 import type {Renderer} from "../../renderers/renderer"
 import type {ImageIndex, OpaqueMultiIndices, OpaqueIndices, Selection} from "../../selections/selection"
@@ -411,7 +411,8 @@ export class HoverToolView extends InspectToolView {
 
     for (const r of this.computed_renderers) {
       const sm = r.get_selection_manager()
-      const rview = this.plot_view.views.find_one(r)
+      const candidate = this.plot_view.renderer_views.get(r)
+      const rview = candidate instanceof DataRendererView ? candidate : this.plot_view.views.find_one(r)
       if (rview != null) {
         sm.inspect(rview, geometry)
       }
@@ -426,7 +427,8 @@ export class HoverToolView extends InspectToolView {
     assert(fullset_indices != null)
 
     const ds = selection_manager.source
-    const renderer_view = this.plot_view.views.find_one(renderer)
+    const candidate = this.plot_view.renderer_views.get(renderer)
+    const renderer_view = candidate instanceof GlyphRendererView ? candidate : this.plot_view.views.find_one(renderer)
     if (renderer_view == null) {
       return []
     }
