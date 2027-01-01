@@ -583,5 +583,37 @@ describe("DataRange1d", () => {
       expect(bounds.y0).to.be.equal(-0.5)
       expect(bounds.y1).to.be.equal(1.5)
     })
+
+    it("should maintain match_aspect after interactive zoom when frame aspect changes (issue #14400)", async () => {
+      const p = fig([400, 400], {match_aspect: true})
+      p.circle([0], [0], 1)
+      const {view} = await display(p)
+
+      const xr = p.x_range as DataRange1d
+      const yr = p.y_range as DataRange1d
+      const ratio0 = (xr.span / view.frame.bbox.width) / (yr.span / view.frame.bbox.height)
+      expect(ratio0).to.be.similar(1.0, 1e-2)
+
+      // Simulate interactive zoom around (0, -1) preserving aspect ratio
+      const x_center = 0
+      const y_center = -1
+      const half_y = 0.05
+      const half_x = half_y * (view.frame.bbox.width / view.frame.bbox.height)
+      view.update_range({
+        xrs: new Map([[xr, {start: x_center - half_x, end: x_center + half_x}]]),
+        yrs: new Map([[yr, {start: y_center - half_y, end: y_center + half_y}]]),
+      })
+      await view.ready
+      expect(xr.have_updated_interactively).to.be.true
+
+      // Simulate wider y-axis tick labels shrinking frame width while height stays constant
+      p.min_border_left = 100
+      await view.ready
+
+      const ratio1 = (xr.span / view.frame.bbox.width) / (yr.span / view.frame.bbox.height)
+      expect(ratio1).to.be.similar(1.0, 1e-2)
+      // Must stay zoomed near (0, -1), not reset to full data bounds
+      expect(yr.span).to.be.below(0.5)
+    })
   })
 })

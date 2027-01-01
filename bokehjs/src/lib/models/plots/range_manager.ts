@@ -37,6 +37,8 @@ export class RangeManager {
 
   invalidate_dataranges: boolean = true
 
+  protected readonly _aspect_frame_sizes = new WeakMap<CartesianFrameView | CoordinateMapping, {width: number, height: number}>()
+
   static update(range_info: RangeInfo, scales: Scale[], options: Partial<RangeOptions> = {}): void {
     const panning = options.panning ?? false
     const scrolling = options.scrolling ?? false
@@ -127,6 +129,13 @@ export class RangeManager {
       r = (1/this.parent.model.aspect_scale)*(width/height)
     }
 
+    const prev_size = this._aspect_frame_sizes.get(frame)
+    if (r != null) {
+      this._aspect_frame_sizes.set(frame, {width, height})
+    } else {
+      this._aspect_frame_sizes.delete(frame)
+    }
+
     for (const xr of x_ranges) {
       if (xr instanceof DataRange1d) {
         const bounds_to_use = xr.scale_hint == "log" ? log_bounds : bounds
@@ -150,6 +159,37 @@ export class RangeManager {
       }
       if (yr.bounds != null) {
         has_bounds = true
+      }
+    }
+
+    if (r != null && prev_size != null && (prev_size.width != width || prev_size.height != height)) {
+      const interactive_x = x_ranges.filter((rng): rng is DataRange1d =>
+        rng instanceof DataRange1d && rng.have_updated_interactively && rng.scale_hint != "log" && isFinite(rng.start) && isFinite(rng.end),
+      )
+      const interactive_y = y_ranges.filter((rng): rng is DataRange1d =>
+        rng instanceof DataRange1d && rng.have_updated_interactively && rng.scale_hint != "log" && isFinite(rng.start) && isFinite(rng.end),
+      )
+      if (interactive_x.length != 0 && interactive_y.length != 0) {
+        const scale_range_centered = (rng: DataRange1d, factor: number): void => {
+          if (factor == 1) {
+            return
+          }
+          const center = 0.5*(rng.start + rng.end)
+          const half = 0.5*(rng.end - rng.start)*factor
+          rng.setv({start: center - half, end: center + half})
+        }
+
+        if (prev_size.width == width) {
+          const factor = height / prev_size.height
+          for (const yr of interactive_y) {
+            scale_range_centered(yr, factor)
+          }
+        } else {
+          const factor = (width / height) / (prev_size.width / prev_size.height)
+          for (const xr of interactive_x) {
+            scale_range_centered(xr, factor)
+          }
+        }
       }
     }
 
