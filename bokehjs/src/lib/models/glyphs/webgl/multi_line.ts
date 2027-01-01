@@ -40,12 +40,8 @@ export class MultiLineGL extends BaseLineGL {
       main_gl_glyph.data_mapped = false
     }
 
-    const {data_size} = this.glyph  // Number of lines
     let framebuffer: Framebuffer2D | null = null
     let tex: Texture2D | null = null
-    if (data_size > 1) {
-      [framebuffer, tex] = this.regl_wrapper.framebuffer_and_texture
-    }
 
     for (const index of indices) {
       const npoints = main_glyph.sxs.get(index).length
@@ -53,26 +49,25 @@ export class MultiLineGL extends BaseLineGL {
       if (nsegments <= 0) {
         continue
       }
+      if (framebuffer == null) {
+        // Always composite via the offscreen framebuffer because solid/dashed line shaders use
+        // max blending, which corrupts output when drawing over existing pixels (e.g. GeometryGL).
+        [framebuffer, tex] = this.regl_wrapper.framebuffer_and_texture
+      }
       const point_offset = main_gl_glyph._point_offsets[index]
 
-      // Not necessary if just a single line
-      if (framebuffer != null) {
-        this.regl_wrapper.clear_framebuffer(framebuffer)
-      }
+      this.regl_wrapper.clear_framebuffer(framebuffer)
 
       const scissor = this._draw_single(main_gl_glyph, transform, index, point_offset, nsegments, framebuffer)
 
-      if (framebuffer != null) {
-        // Accumulate framebuffer to WebGL canvas
-        const accumulate_props: AccumulateProps = {
-          scissor,
-          viewport: this.regl_wrapper.viewport,
-          framebuffer_tex: tex!,
-        }
-
-        this.regl_wrapper.accumulate()(accumulate_props)
+      // Accumulate framebuffer to WebGL canvas using source-over alpha blending
+      const accumulate_props: AccumulateProps = {
+        scissor,
+        viewport: this.regl_wrapper.viewport,
+        framebuffer_tex: tex!,
       }
 
+      this.regl_wrapper.accumulate()(accumulate_props)
     }
   }
 
