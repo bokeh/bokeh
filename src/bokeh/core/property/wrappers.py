@@ -82,6 +82,8 @@ from ...util.warnings import warn
 from .singletons import Undefined
 
 if TYPE_CHECKING:
+    from weakref import WeakSet
+
     from ...document import Document
     from ...document.events import DocumentPatchedEvent
     from ...model import Model
@@ -157,6 +159,8 @@ class PropertyValueContainer:
 
     """
     _owners: set[tuple[HasProps, PropertyDescriptor[Any]]]
+    # Models that have this container inside of another value, e.g. in CustomJS.args
+    _holders: WeakSet[Model] | None = None
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         self._owners = set()
@@ -171,6 +175,9 @@ class PropertyValueContainer:
     def _notify_owners(self, old: Any, hint: DocumentPatchedEvent | None = None) -> None:
         # Callbacks can add owners, e.g. by cloning a model
         owners = list(self._owners)
+        for holder in list(self._holders or ()):
+            if holder.document is not None:
+                holder.document.models.mark_changed(holder)
         if len(owners) > 1:
             # All owners changed at once, but are notified one after the other
             for (owner, descriptor) in owners:

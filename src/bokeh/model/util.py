@@ -31,6 +31,7 @@ from typing import (
 )
 
 from ..core.has_props import HasProps
+from ..core.property.wrappers import PropertyValueContainer
 from ..util.dataclasses import entries, is_dataclass
 
 if TYPE_CHECKING:
@@ -195,18 +196,23 @@ def serialized_references(model: Model) -> Iterator[tuple[str, Any, list[Model]]
             if refs:
                 yield name, values[name], refs
 
-def visit_immediate_value_references(value: Any, visitor: Callable[[Model], None]) -> None:
+def visit_immediate_value_references(
+    value: Any, visitor: Callable[[Model], None], containers: list[PropertyValueContainer] | None = None,
+) -> None:
     ''' Visit all references to another Model without recursing into any
     of the child Model; may visit the same Model more than once if
     it's referenced more than once. Does not visit the passed-in value.
+
+    Lists and dicts that belong to a property, but were found inside of
+    another value, are added to ``containers``, if given.
 
     '''
     if isinstance(value, HasProps):
         for attr in value.properties_with_refs():
             child = getattr(value, attr)
-            visit_value_and_its_immediate_references(child, visitor)
+            visit_value_and_its_immediate_references(child, visitor, containers)
     else:
-        visit_value_and_its_immediate_references(value, visitor)
+        visit_value_and_its_immediate_references(value, visitor, containers)
 
 
 class _FoundReference(Exception):
@@ -222,7 +228,9 @@ def has_immediate_references(value: Any) -> bool:
         return True
     return False
 
-def visit_value_and_its_immediate_references(obj: Any, visitor: Callable[[Model], None]) -> None:
+def visit_value_and_its_immediate_references(
+    obj: Any, visitor: Callable[[Model], None], containers: list[PropertyValueContainer] | None = None,
+) -> None:
     ''' Visit Models, HasProps, and Python containers.
 
     Recurses down HasProps references and Python containers (does not recurse
@@ -240,20 +248,24 @@ def visit_value_and_its_immediate_references(obj: Any, visitor: Callable[[Model]
         return
     if typ is list or issubclass(typ, (list, tuple)):  # check common containers
         for item in obj:
-            visit_value_and_its_immediate_references(item, visitor)
+            if containers is not None and isinstance(item, PropertyValueContainer):
+                containers.append(item)
+            visit_value_and_its_immediate_references(item, visitor, containers)
     elif issubclass(typ, dict):
         for key, value in obj.items():
-            visit_value_and_its_immediate_references(key, visitor)
-            visit_value_and_its_immediate_references(value, visitor)
+            if containers is not None and isinstance(value, PropertyValueContainer):
+                containers.append(value)
+            visit_value_and_its_immediate_references(key, visitor, containers)
+            visit_value_and_its_immediate_references(value, visitor, containers)
     elif issubclass(typ, HasProps):
         if issubclass(typ, Model):
             visitor(obj)
         else:
             # this isn't a Model, so recurse into it
-            visit_immediate_value_references(obj, visitor)
+            visit_immediate_value_references(obj, visitor, containers)
     elif is_dataclass(obj):
         for _, value in entries(obj):
-            visit_value_and_its_immediate_references(value, visitor)
+            visit_value_and_its_immediate_references(value, visitor, containers)
 
 #-----------------------------------------------------------------------------
 # Private API

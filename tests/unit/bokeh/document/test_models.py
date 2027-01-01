@@ -1398,6 +1398,45 @@ class TestIncrementalUpdates:
         client.apply_json_patch(patch_doc(events).content)
         assert client.roots[0].title.text == "revised"
 
+    @pytest.mark.parametrize("initial", [[], [Div]])
+    def test_list_of_a_property_used_by_another_model(self, initial: list[type[Div]]) -> None:
+        d, row, x = Document(), Row(*(cls() for cls in initial)), Div()
+        row.js_on_change("visible", CustomJS(args={"items": row.children}, code=""))
+        d.add_root(row)
+        row.children.append(x)
+        client = Document.from_json(d.to_json())
+        row.children = row.children[:-1]
+        assert x in row.references()
+        assert x.document is d
+        events: list[Any] = []
+        client.on_change(events.append)
+        client.get_model_by_id(x.id).text = "edited"
+        client.roots[0].width = 421
+        d.apply_json_patch(patch_doc(events).content)
+        assert (x.text, row.width) == ("edited", 421)
+
+    def test_removal_from_a_list_used_by_another_model(self) -> None:
+        d, other, x = Document(), Document(), Div()
+        row = Row(x)
+        row.js_on_change("visible", CustomJS(args={"items": row.children}, code=""))
+        d.add_root(row)
+        row.children.pop()
+        assert x.document is None
+        other.add_root(x)
+        assert x.document is other
+
+    def test_lists_do_not_keep_the_models_that_use_them_alive(self) -> None:
+        d, row = Document(), Row()
+        d.add_root(row)
+        callback = CustomJS(args={"items": row.children}, code="")
+        d.add_root(callback)
+        ref = weakref.ref(callback)
+        d.remove_root(callback)
+        d.models.flush_synced()
+        del callback
+        gc.collect()
+        assert ref() is None
+
     def test_ignored_theme_value_after_deleting_a_default(self) -> None:
         d, plot = Document(), XYPlot(title="Sales")
         d.add_root(plot)

@@ -34,6 +34,7 @@ from typing import (
 )
 
 from ..core.property.descriptors import PropertyDescriptor
+from ..core.property.wrappers import PropertyValueContainer
 from ..model import Model
 from ..model.util import has_immediate_references, visit_immediate_value_references
 from ..util.datatypes import MultiValuedDict
@@ -548,7 +549,13 @@ def _holds_references(model: Model, names: Iterable[str]) -> bool:
 def _references(model: Model) -> list[Model]:
     ''' The models immediately referenced by a model, once per reference. '''
     refs: list[Model] = []
-    visit_immediate_value_references(model, refs.append)
+    containers: list[PropertyValueContainer] = []
+    visit_immediate_value_references(model, refs.append, containers)
+    for container in containers:
+        # Only the owners hear about changes, but these affect this model as well.
+        if container._holders is None:
+            container._holders = weakref.WeakSet()
+        container._holders.add(model)
     return refs
 
 def _difference(old: list[Model], new: list[Model]) -> tuple[list[Model], list[Model]]:
