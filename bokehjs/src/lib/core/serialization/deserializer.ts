@@ -11,7 +11,7 @@ import {entries} from "../util/object"
 import {map} from "../util/array"
 import {BYTE_ORDER} from "../util/platform"
 import {base64_to_buffer, swap} from "../util/buffer"
-import {isArray, isPlainObject, isString, isNumber} from "../util/types"
+import {isArray, isObject, isPlainObject, isString, isNumber} from "../util/types"
 import {Slice} from "../util/slice"
 import type {Value, Field, Expr} from "../vectorization"
 
@@ -235,7 +235,13 @@ export class Deserializer {
   }
 
   protected _decode_plain_array(obj: unknown[]): unknown[] {
-    return map(obj, (item) => this._decode(item))
+    const n = obj.length
+    const decoded = new Array<unknown>(n)
+    for (let i = 0; i < n; i++) {
+      const item = obj[i]
+      decoded[i] = isObject(item) ? this._decode(item) : item
+    }
+    return decoded
   }
 
   protected _decode_plain_object(obj: PlainObject): PlainObject {
@@ -252,9 +258,15 @@ export class Deserializer {
   }
 
   protected _decode_array(obj: ArrayRep): unknown[] {
-    const decoded = []
-    for (const entry of obj.entries ?? []) {
-      decoded.push(this._decode(entry))
+    const entries = obj.entries
+    if (entries == null) {
+      return []
+    }
+    const n = entries.length
+    const decoded = new Array<unknown>(n)
+    for (let i = 0; i < n; i++) {
+      const entry = entries[i]
+      decoded[i] = isObject(entry) ? this._decode(entry) : entry
     }
     return decoded
   }
@@ -445,7 +457,12 @@ export class Deserializer {
   private _prepare_references(value: unknown): void {
     const visit = (child: unknown): void => {
       if (isArray(child)) {
-        child.forEach(visit)
+        for (let i = 0, end = child.length; i < end; i++) {
+          const item = child[i]
+          if (isObject(item)) {
+            visit(item)
+          }
+        }
       } else if (isPlainObject(child)) {
         // Registered decoders own the representation nested under their value.
         // Model definitions, for example, can contain defaults which resemble
@@ -461,8 +478,13 @@ export class Deserializer {
           this._new_references.add(id)
           this._deferred_references.add(id)
         }
-        for (const item of Object.values(child)) {
-          visit(item)
+        for (const key in child) {
+          if (Object.hasOwn(child, key)) {
+            const item = child[key]
+            if (isObject(item)) {
+              visit(item)
+            }
+          }
         }
       }
     }

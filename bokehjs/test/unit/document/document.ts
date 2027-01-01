@@ -1477,4 +1477,22 @@ describe("Document", () => {
       child4_children: 0, // no change
     })
   })
+
+  it("should collect models across multiple roots sharing subgraphs", () => {
+    const shared = AnotherModel.create()
+    const root1 = SomeModel.create({child: shared})
+    const root2 = SomeModel.create({child: shared})
+    const doc = new Document({roots: [root1, root2]})
+
+    expect(doc.all_models).to.be.equal(new Set([root1, root2, shared, doc.config, doc.config.notifications!]))
+    expect(shared.document).to.be.equal(doc)
+
+    doc.remove_root(root1)
+    expect(doc.all_models).to.be.equal(new Set([root2, shared, doc.config, doc.config.notifications!]))
+    expect(shared.document).to.be.equal(doc)
+
+    doc.remove_root(root2)
+    expect(doc.all_models).to.be.equal(new Set([doc.config, doc.config.notifications!]))
+    expect(shared.document).to.be.null
+  })
 })

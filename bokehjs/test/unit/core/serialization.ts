@@ -460,5 +460,46 @@ describe("core/serialization module", () => {
         "rollback:third", "rollback:second", "rollback:first",
       ])
     })
+
+    it("decodes mixed primitive and object plain arrays with forward references", () => {
+      const resolver = new ModelResolver(null, [SomeModel])
+      const deserializer = new Deserializer(resolver)
+
+      const rep = [
+        null,
+        true,
+        42,
+        "text",
+        {type: "number", value: "nan"},
+        {$ref: "later"},
+        {$type: "SomeModel", $id: "later", value: 7},
+      ]
+      const decoded = deserializer.decode(rep) as unknown[]
+
+      expect(decoded[0]).to.be.null
+      expect(decoded[1]).to.be.true
+      expect(decoded[2]).to.be.equal(42)
+      expect(decoded[3]).to.be.equal("text")
+      expect(Number.isNaN(decoded[4])).to.be.true
+      expect(decoded[5]).to.be.identical(decoded[6])
+      expect((decoded[6] as SomeModel).value).to.be.equal(7)
+    })
+
+    it("decodes ArrayRep with mixed primitives and objects", () => {
+      const resolver = new ModelResolver(null, [SomeModel])
+      const deserializer = new Deserializer(resolver)
+
+      const rep = {
+        type: "array",
+        entries: [null, 1, "a", {type: "number", value: "+inf"}, {$type: "SomeModel", $id: "m1", value: 5}],
+      }
+      const decoded = deserializer.decode(rep) as unknown[]
+
+      expect(decoded[0]).to.be.null
+      expect(decoded[1]).to.be.equal(1)
+      expect(decoded[2]).to.be.equal("a")
+      expect(decoded[3]).to.be.equal(Infinity)
+      expect((decoded[4] as SomeModel).value).to.be.equal(5)
+    })
   })
 })
