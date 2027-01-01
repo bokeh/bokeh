@@ -24,6 +24,7 @@ from bokeh.core.types import ID
 from bokeh.models import *  # noqa: F403
 from bokeh.models import (
     CategoricalColorMapper,
+    ColorPicker,
     ColumnDataSource,
     CustomJS,
     Div,
@@ -383,6 +384,12 @@ class Test_callback_policies:
         slider.on_change("value", self.callback, policy=Committed())
 
         assert slider._subscribed_changes == {"value": [("committed", None)]}
+
+    def test_on_change_committed_color_picker(self) -> None:
+        picker = ColorPicker()
+        picker.on_change("color", self.callback, policy=Committed())
+
+        assert picker._subscribed_changes == {"color": [("committed", None)]}
 
     def test_callback_policy_state_is_initialized_for_deserialized_models(self) -> None:
         doc = document.Document()

@@ -1,0 +1,52 @@
+/* Positions text within the available space. All its properties are relative to
+  the direction of text, thus are the same regardless of the orientation. */
+.bk-text-block {
+  display: flex;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  direction: ltr;
+  /* Rotate all characters, the same as on canvas. */
+  text-orientation: sideways;
+}
+
+/* Don't use just `rotate`, because it doesn't affect layout. Half turns are fine,
+  because they preserve the size. `sideways-lr` would be a better choice, but
+  it's not widely supported yet. */
+.bk-text-block.bk-upward {
+  writing-mode: vertical-rl;
+  rotate: 180deg;
+}
+
+.bk-text-block.bk-downward {
+  writing-mode: vertical-rl;
+}
+
+.bk-text {
+  flex: none;
+  position: relative;
+  width: max-content;
+  height: max-content;
+  white-space: pre;
+}
+
+/* Unlike canvas, CSS also adds (half of) leading before the first line and after
+  the last one, so cancel it out. */
+.bk-text::before, .bk-text::after {
+  content: "";
+  display: block;
+}
+.bk-text::before {
+  margin-block-end: calc(-1*var(--half-leading, 0px));
+}
+.bk-text::after {
+  margin-block-start: calc(-1*var(--half-leading, 0px));
+}
+
+/* Math text is an image, so it's not subject to leading. These margins collapse
+  with the ones above. */
+.bk-text > mjx-container {
+  display: block;
+  line-height: normal;
+  margin-block: var(--half-leading, 0px);
+}

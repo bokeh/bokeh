@@ -22,10 +22,62 @@ import {default_provider} from "./providers"
 const {abs, cos, max, round, sin} = Math
 
 /**
+ * Convert the size of an SVG image to pixels. MathJax uses `ex` units, for which
+ * browsers may use a different value than measured for canvas, resulting in
+ * different sizes in DOM and on canvas.
+ */
+function resize_svg(svg: SVGSVGElement, ex: number): void {
+  for (const attr of ["width", "height"]) {
+    const value = svg.getAttribute(attr)
+    if (value != null && value.endsWith("ex")) {
+      svg.setAttribute(attr, `${parseFloat(value)*ex}px`)
+    }
+  }
+}
+
+/**
+ * Turn an SVG image clockwise, so that it's oriented like the text around it in
+ * vertical writing modes. They affect only text, but not replaced elements.
+ */
+function rotate_svg(svg: SVGSVGElement): void {
+  const width = svg.getAttribute("width")
+  const height = svg.getAttribute("height")
+  const {x, y, width: vb_width, height: vb_height} = svg.viewBox.baseVal
+  if (width == null || height == null || vb_width == 0 || vb_height == 0) {
+    return
+  }
+
+  const g = document.createElementNS("http://www.w3.org/2000/svg", "g")
+  g.setAttribute("transform", `translate(${vb_height} 0) rotate(90) translate(${-x} ${-y})`)
+  g.append(...svg.childNodes)
+  svg.append(g)
+
+  svg.setAttribute("width", height)
+  svg.setAttribute("height", width)
+  svg.setAttribute("viewBox", `0 0 ${vb_height} ${vb_width}`)
+}
+
+/**
  * Helper class for rendering MathText into Canvas
  */
 export abstract class MathTextView extends BaseTextView implements GraphicsBox {
   declare model: MathText
+
+  /**
+   * Renders the same SVG as painted on canvas, or the raw text, if the
+   * provider isn't ready yet (the parent is expected to re-render then).
+   */
+  override html({vertical = false}: {vertical?: boolean} = {}): Node {
+    const el = this.provider.MathJax != null ? this._process_text() : undefined
+    const svg = el?.querySelector("svg")
+    if (svg != null) {
+      resize_svg(svg, font_metrics(this.font).x_height)
+      if (vertical) {
+        rotate_svg(svg)
+      }
+    }
+    return el ?? document.createTextNode(this.text)
+  }
 
   graphics(): GraphicsBox {
     return this
@@ -379,6 +431,30 @@ export abstract class MathTextView extends BaseTextView implements GraphicsBox {
       if (this._image_request == request) {
         this._image_request = null
       }
+    }
+  }
+
+  async fetch_image(): Promise<void> {
+    await this.request_image()
+
+    if (!this._has_finished && (this.provider.status == "failed" || this.svg_image != null)) {
+      this.finish()
+    }
+  }
+
+  override async fetch_assets(): Promise<void> {
+    if (this.has_finished() && this.svg_image != null) {
+      return
+    }
+    if (this.provider.status == "not_started" || this.provider.status == "loading") {
+      this.provider.ready.connect(() => void this.fetch_image())
+    }
+    if (this.provider.status == "loaded") {
+      void this.fetch_image()
+    }
+    if (this.provider.status == "failed" && !this._has_finished) {
+      this._has_finished = true
+      this.parent.notify_finished_after_paint()
     }
   }
 

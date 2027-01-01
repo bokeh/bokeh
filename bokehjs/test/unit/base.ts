@@ -191,7 +191,6 @@ describe("default model resolver", () => {
       "HTMLLabel",
       "HTMLLabelSet",
       "HTMLTemplateFormatter",
-      "HTMLTitle",
       "HelpButton",
       "HelpTool",
       "HexTile",

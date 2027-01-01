@@ -25,16 +25,11 @@ log = logging.getLogger(__name__)
 from ....core.enums import (
     AngleUnits,
     CoordinateUnits,
-    FontStyle,
-    TextAlign,
-    VerticalAlign,
 )
 from ....core.property.aliases import CoordinateLike
-from ....core.property.color import Alpha, Color
 from ....core.property.dataspec import AngleSpec, NullStringSpec, NumberSpec
 from ....core.property.enum import Enum
 from ....core.property.include import Include
-from ....core.property.nullable import Nullable
 from ....core.property.numeric import Angle
 from ....core.property.override import Override
 from ....core.property.primitive import Num, String
@@ -64,7 +59,6 @@ from .html_annotation import HTMLAnnotation
 __all__ = (
     "HTMLLabel",
     "HTMLLabelSet",
-    "HTMLTitle",
 )
 
 #-----------------------------------------------------------------------------
@@ -256,80 +250,6 @@ class HTMLLabelSet(HTMLAnnotation, DataAnnotation):
     """)
 
     _border_line_color = Override(default=None)
-
-class HTMLTitle(HTMLTextAnnotation):
-    ''' Render a single title box as an annotation.
-
-    See :ref:`ug_basic_annotations_titles` for information on plotting titles.
-
-    '''
-
-    text = String(default="", help="""
-    The text value to render.
-    """)
-
-    vertical_align = Enum(VerticalAlign, default='bottom', help="""
-    Alignment of the text in its enclosing space, *across* the direction of the text.
-    """)
-
-    align = Enum(TextAlign, default='left', help="""
-    Alignment of the text in its enclosing space, *along* the direction of the text.
-    """)
-
-    text_line_height = Num(default=1.0, help="""
-    How much additional space should be allocated for the title. The value is provided
-    as a number, but should be treated as a percentage of font size. The default is
-    100%, which means no additional space will be used.
-    """)
-
-    offset = Num(default=0, help="""
-    Offset the text by a number of pixels (can be positive or negative). Shifts the text in
-    different directions based on the location of the title:
-
-    * above: shifts title right
-    * right: shifts title down
-    * below: shifts title right
-    * left: shifts title up
-
-    """)
-
-    standoff = Num(default=10, help="""
-    """)
-
-    text_font = String(default="helvetica", help="""
-    Name of a font to use for rendering text, e.g., ``'times'``,
-    ``'helvetica'``.
-
-    """)
-
-    text_font_size = String(default="13px")
-
-    text_font_style = Enum(FontStyle, default="bold", help="""
-    A style to use for rendering text.
-
-    Acceptable values are:
-
-    - ``'normal'`` normal text
-    - ``'italic'`` *italic text*
-    - ``'bold'`` **bold text**
-
-    """)
-
-    text_color = Color(default="#444444", help="""
-    A color to use to fill text with.
-    """)
-
-    text_outline_color = Nullable(Color, default=None, help="""
-    A color to use for an outline stroke.
-    """)
-
-    text_outline_width = Num(default=1, help="""
-    A width for the outline stroke in pixels when an outline color is defined for the text.
-    """)
-
-    text_alpha = Alpha(help="""
-    An alpha value to use to fill text with.
-    """)
 
 #-----------------------------------------------------------------------------
 # Dev API

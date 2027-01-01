@@ -311,9 +311,13 @@ class Title(TextAnnotation):
     * below: shifts title right
     * left: shifts title up
 
+    If ``align`` is set to ``"right"``, then the text is shifted in the opposite
+    direction, i.e. away from the edge it's aligned to.
     """)
 
     standoff = Num(default=10, help="""
+    The distance, in pixels, between the title and the plot (or other component
+    it's a title of).
     """)
 
     _text_font_size = Override(default="13px")

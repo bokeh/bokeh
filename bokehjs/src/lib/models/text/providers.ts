@@ -6,6 +6,7 @@ import {load_module} from "core/util/modules"
 type MathJaxStatus = "not_started" | "loaded" | "loading" | "failed"
 
 export abstract class MathJaxProvider {
+  /** Emitted when loading has finished, either successfully or not (see `status`). */
   readonly ready = new Signal0(this, "ready")
 
   status: MathJaxStatus = "not_started"
@@ -39,6 +40,7 @@ export class CDNProvider extends MathJaxProvider  {
     }
     script.onerror = () => {
       this.status = "failed"
+      this.ready.emit()
     }
     this.status = "loading"
     document.head.appendChild(script)
@@ -62,6 +64,7 @@ export class BundleProvider extends MathJaxProvider  {
       this.ready.emit()
     } catch (error) {
       this.status = "failed"
+      this.ready.emit()
     }
   }
 }

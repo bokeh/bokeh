@@ -25,9 +25,35 @@ export class ColorPickerView extends InputWidgetView {
           name={name ?? undefined}
           disabled={disabled}
           value={color2hexrgb(color)}
-          onChange={(event) => this.model.color = event.currentTarget.value}/>
+          onInput={(event) => this._input(event.currentTarget.value)}
+          onChange={(event) => this._change(event.currentTarget.value)}
+          onBlur={() => this._commit()}/>
       </InputLayout>
     )
+  }
+
+  override remove(): void {
+    this._commit()
+    super.remove()
+  }
+
+  /** Update the color while it's being picked. */
+  protected _input(color: string): void {
+    if (this.model.has_callback_policy("color", "committed")) {
+      this.model.document?.begin_sync_deferral(this.model, "color")
+    }
+    this.model.color = color
+  }
+
+  /** Finish picking a color, e.g. when browser's color picker was closed. */
+  protected _change(color: string): void {
+    this.model.color = color
+    this._commit()
+  }
+
+  /** Finish an interaction during which committed callbacks were deferred. */
+  protected _commit(): void {
+    this.model.document?.request_sync_flush(this.model, "color", "committed")
   }
 }
 

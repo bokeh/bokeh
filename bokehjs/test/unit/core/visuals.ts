@@ -36,9 +36,6 @@ class SomeModelView extends DOMComponentView implements visuals.Paintable {
       create_layer(): CanvasLayer {
         return new CanvasLayer("canvas")
       },
-      create_layer_svg(): CanvasLayer {
-        return new CanvasLayer("svg")
-      },
     }
   }
 }
