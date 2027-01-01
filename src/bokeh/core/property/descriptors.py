@@ -902,6 +902,13 @@ class DataSpecPropertyDescriptor(PropertyDescriptor[Any]):
         """
         return cast(_DataSpecProperty, self.property).to_serializable(obj, self.name, getattr(obj, self.name))
 
+    def value_must_be_serialized(self, obj: HasProps) -> bool:
+        if super().value_must_be_serialized(obj):
+            return True
+        if cast(_DataSpecProperty, self.property)._units_enum is None:
+            return False
+        return obj.lookup(f"{self.name}_units").value_must_be_serialized(obj)
+
     def __set__(self, obj: HasProps, value: Any, *, setter: Setter | None = None) -> None:
         value = self._extract_units(obj, value)
         super().__set__(obj, value, setter=setter)

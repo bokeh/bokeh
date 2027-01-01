@@ -36,8 +36,9 @@ from bokeh.core.properties import (
     Readonly,
     Required,
 )
+from bokeh.core.serialization import Serializer
 from bokeh.model import Model
-from bokeh.models import Div
+from bokeh.models import Annulus, Div
 from tests.support.util.api import verify_all
 
 # Module under test
@@ -384,6 +385,15 @@ This is a backwards compatibility alias for the 'bar' property.
             skip_file_prefixes=ANY,
         )
         mock_warn.reset_mock()
+
+class Test_DataSpecPropertyDescriptor:
+    @pytest.mark.parametrize("kwargs", [
+        {"outer_radius": {"field": "outer_radius", "units": "screen"}},
+        {"outer_radius_units": "screen"},
+    ])
+    def test_units_serialized_with_default_field(self, kwargs) -> None:
+        rep = Serializer(deferred=False).serialize(Annulus(**kwargs)).content
+        assert rep["outer_radius"]["units"] == "screen"
 
 #-----------------------------------------------------------------------------
 # Private API
