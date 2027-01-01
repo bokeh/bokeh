@@ -255,11 +255,26 @@ export class ConnectionLost extends ConnectionEvent {
 
 /**
  * Announce when a connection to the client has been reconnected.
+ * `reconstructed` reports whether client state was restored.
+ * `reconstruction_attempted` reports whether a snapshot was uploaded.
+ * `reconstruction_reason` is null on success or when reconstruction was not
+ * requested. Otherwise it gives the fresh-session fallback reason, such as
+ * `client_state_unavailable`, `resource_limit`, `incompatible_graph`,
+ * `invalid_snapshot`, `application_error`, or `timeout`.
  */
 export class ClientReconnected extends ConnectionEvent {
 
+  constructor(readonly reconstructed: boolean = false, readonly reconstruction_attempted: boolean = reconstructed,
+      readonly reconstruction_reason: string | null = null) {
+    super()
+  }
+
   protected get event_values(): Attrs {
-    return {}
+    return {
+      reconstructed: this.reconstructed,
+      reconstruction_attempted: this.reconstruction_attempted,
+      reconstruction_reason: this.reconstruction_reason,
+    }
   }
 
   static {

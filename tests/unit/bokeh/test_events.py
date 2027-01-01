@@ -59,6 +59,19 @@ def test_event_metaclass() -> None:
     # All events currently in the namespace should be in the EVENT_CLASSES set
     assert len(concrete_events - set(events._CONCRETE_EVENT_CLASSES.values())) == 0
 
+def test_client_reconnected_preserves_reconstruction_metadata() -> None:
+    event = events.ClientReconnected(
+        reconstructed=True,
+        reconstruction_attempted=True,
+        reconstruction_reason="restored",
+    )
+
+    assert event.event_values() == {
+        "reconstructed": True,
+        "reconstruction_attempted": True,
+        "reconstruction_reason": "restored",
+    }
+
 def test_common_decode_json() -> None:
     for event_name, event_cls in events._CONCRETE_EVENT_CLASSES.items():
         if event_name is None:
