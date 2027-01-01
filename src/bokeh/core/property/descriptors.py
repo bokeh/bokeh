@@ -605,15 +605,20 @@ class PropertyDescriptor[GetType, SetType = GetType]:
         return self.name not in obj._property_values and self.default_is_unset(obj)
 
     def value_must_be_serialized(self, obj: HasProps) -> bool:
-        if self.name in obj._property_values:
-            return True
-
         themed_values = obj.themed_values()
         if themed_values is not None and self.name in themed_values:
             return True
 
         default = self._effective_raw_default(obj, None)
-        return callable(default) or _value_has_ref(default)
+        if callable(default) or _value_has_ref(default):
+            return True
+
+        if self.name in obj._property_values:
+            if default is Undefined:
+                return True
+            return not self.property.matches(obj._property_values[self.name], default)
+
+        return False
 
     def _get(self, obj: HasProps) -> GetType:
         """ Internal implementation of instance attribute access for the
@@ -731,6 +736,10 @@ class PropertyDescriptor[GetType, SetType = GetType]:
         # but some hinted events are in-place. This check will allow those cases
         # to continue on to the notification machinery
         if self.property.matches(value, old) and (hint is None):
+            if obj._initialized and self.name not in obj._property_values:
+                if old is not value and isinstance(old, PropertyValueContainer):
+                    old._unregister_owner(obj, self)
+                self._set_value(obj, value)
             return
 
         was_set = self.name in obj._property_values
@@ -889,6 +898,11 @@ class ColumnDataPropertyDescriptor(PropertyDescriptor[Any]):
         value = self.property.prepare_value(obj, self.name, value)
         old = self._get(obj)
         self._set(obj, old, value, hint=hint, setter=setter)
+
+    def value_must_be_serialized(self, obj: HasProps) -> bool:
+        if self.name in obj._property_values:
+            return True
+        return super().value_must_be_serialized(obj)
 
 class DataSpecPropertyDescriptor(PropertyDescriptor[Any]):
     """ A ``PropertyDescriptor`` for Bokeh |DataSpec| properties that serialize to

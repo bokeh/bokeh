@@ -36,8 +36,10 @@ from bokeh.core.properties import (
     Readonly,
     Required,
 )
+from bokeh.document import Document
 from bokeh.model import Model
 from bokeh.models import Div
+from bokeh.plotting import figure
 from tests.support.util.api import verify_all
 
 # Module under test
@@ -251,6 +253,48 @@ class Test_PropertyDescriptor:
 
         assert f.value == 10
         assert f._property_values == {"value": 10}
+
+    def test_explicit_default_survives_theme_12658(self) -> None:
+        doc = Document()
+        doc.theme = "dark_minimal"
+
+        p = figure()
+        p.line([1, 2, 3], [1, 2, 3])
+        p.grid.grid_line_alpha = 1.0
+
+        doc.add_root(p)
+
+        assert p.xgrid.grid_line_alpha == 1.0
+        assert p.xgrid.properties_with_values(include_defaults=False)["grid_line_alpha"] == 1.0
+
+    def test_explicit_default_recorded_without_change_event_12658(self) -> None:
+        class Foo(Model):
+            value = Int(default=10)
+
+        f = Foo()
+        calls: list[tuple[str, tp.Any, tp.Any]] = []
+        f.on_change("value", lambda attr, old, new: calls.append((attr, old, new)))
+
+        f.value = 10
+
+        assert f._property_values == {"value": 10}
+        assert calls == []
+
+    def test_explicit_default_container_unregisters_previous_default_12658(self) -> None:
+        class Foo(Model):
+            values = List(Int, default=[1, 2])
+
+        f = Foo()
+        default_values = f.values
+        calls: list[str] = []
+        f.on_change("values", lambda attr, old, new: calls.append(attr))
+
+        f.values = [1, 2]
+        default_values.append(3)
+
+        assert f.values == [1, 2]
+        assert f._property_values == {"values": [1, 2]}
+        assert calls == []
 
     def test_class_default(self) -> None:
         result = {}
