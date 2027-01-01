@@ -440,7 +440,11 @@ class PropertyDescriptor[GetType, SetType = GetType]:
             raise RuntimeError(f"{class_name}.{self.name} is a readonly property")
 
         if self.name not in obj._property_values:
+            old_default = obj._materialized_themed_defaults.get(self.name, obj._materialized_defaults.get(self.name, Undefined))
             self._clear_materialized_defaults(obj)
+            if old_default is not Undefined:
+                # This isn't announced, so the next update takes in the new default
+                obj._mark_references_changed({self.name: old_default})
             return
 
         if self.default_is_unset(obj):
@@ -549,6 +553,16 @@ class PropertyDescriptor[GetType, SetType = GetType]:
         new_value = self._get(obj)
         if not self.property.matches(old, new_value):
             self._trigger(obj, old, new_value)
+        else:
+            self._note_equal_value(obj, new_value)
+
+    def _note_equal_value(self, obj: HasProps, value: Any) -> None:
+        """ There is no event for equal values, but they can contain another
+        list or dict than before, which may get different models later on.
+
+        """
+        if isinstance(value, (list, tuple, dict)) and self.has_ref:
+            obj._mark_references_changed({self.name: Undefined})
 
     @property
     def has_ref(self) -> bool:
@@ -782,6 +796,9 @@ class PropertyDescriptor[GetType, SetType = GetType]:
         # re-validate because the contents of 'old' have changed,
         # in some cases this could give us a new object for the value
         value = self.property.prepare_value(obj, self.name, value, hint=hint)
+
+        if self.has_ref and hint is None and self.property.matches(value, old):
+            self._note_equal_value(obj, value)
 
         self._set(obj, old, value, hint=hint)
 

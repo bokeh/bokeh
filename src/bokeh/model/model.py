@@ -72,7 +72,7 @@ from .docs import html_repr, process_example
 from .util import (
     HasDocumentRef,
     collect_models,
-    visit_value_and_its_immediate_references,
+    has_references_or_containers,
 )
 
 if TYPE_CHECKING:
@@ -720,18 +720,16 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
         else:
             policy = _callback_policy(self, descriptor.name, policy)
 
-        old = {k: [cb for cb in cbs] for k, cbs in self._js_property_callbacks.items()}
         callback_policies = {
             name: {callback_id: list(registered) for callback_id, registered in policies.items()}
             for name, policies in self._js_property_callback_policies.items()
         }
         event_policies = callback_policies.setdefault(event, {})
-        if event not in self._js_property_callbacks:
-            self._js_property_callbacks[event] = []
+        new_callbacks: list[JSChangeCallback] = []
         for callback in callbacks:
-            existing = callback in self._js_property_callbacks[event]
+            existing = callback in new_callbacks or callback in self._js_property_callbacks.get(event, [])
             if not existing:
-                self._js_property_callbacks[event].append(callback)
+                new_callbacks.append(callback)
             policies = event_policies.get(callback.id, [_IMMEDIATE_POLICY] if existing else [])
             if policy not in policies:
                 policies.append(policy)
@@ -742,7 +740,11 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
         if not event_policies:
             callback_policies.pop(event, None)
         self._js_property_callback_policies = callback_policies
-        self.trigger('_js_property_callbacks', old, self._js_property_callbacks)
+        # Publishing the policies can run code that adds or removes callbacks
+        registered_callbacks = self._js_property_callbacks.get(event, [])
+        new_callbacks = [callback for callback in new_callbacks if callback not in registered_callbacks]
+        if new_callbacks:
+            self._js_property_callbacks[event] = [*registered_callbacks, *new_callbacks]
 
     def js_remove_on_change(self, event: str, *callbacks: JSChangeCallback) -> None:
         ''' Remove ``CustomJS`` callbacks from a BokehJS model event. '''
@@ -1017,23 +1019,19 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
     def _trigger(self, attr: str, old: Any, new: Any,
             hint: DocumentPatchedEvent | None = None, *, setter: Setter | None = None) -> None:
 
-        # The explicit assumption here is that hinted events do not need to
-        # go through all the same invalidation steps. Currently this is the
-        # case for ColumnsStreamedEvent and ColumnsPatchedEvent. However,
-        # this may need to be further refined in the future, if the
-        # assumption does not hold for future hinted events (e.g. the hint
-        # could specify explicitly whether to do normal invalidation or not)
         descriptor = self.lookup(attr)
-        if hint is None and descriptor.property.has_ref:
-            dirty_count = 0
-            def mark_dirty(_: HasProps):
-                nonlocal dirty_count
-                dirty_count += 1
-            if self._document is not None:
-                visit_value_and_its_immediate_references(new, mark_dirty)
-                visit_value_and_its_immediate_references(old, mark_dirty)
-                if dirty_count > 0:
-                    self.document.models.invalidate()
+        if descriptor.property.has_ref and self._document is not None:
+            document = self.document
+            assert document is not None
+            new_references, new_containers = has_references_or_containers(new)
+            old_references, old_containers = has_references_or_containers(old)
+            references = old is OldValueUnavailable or new_references or old_references
+            if setter is None and (references or new_containers):
+                document.models.mark_unsent(self)
+            elif references or new_containers or old_containers:
+                document.models.mark_changed(self)
+            if references:
+                document.models.update_changed()
         # chain up to invoke callbacks
         super()._trigger(descriptor.name, old, new, hint=hint, setter=setter)
         self._update_callback_policy_values(descriptor.name, new)
@@ -1059,6 +1057,30 @@ class Model(HasProps, HasDocumentRef, PropertyCallbackManager, EventCallbackMana
         doc.theme.apply_to_model(self)
         self.document = doc
         self._update_event_callbacks()
+
+    def _mark_references_changed(self, old_values: dict[str, Any]) -> set[str]:
+        document = self.document
+        # A temporary document only borrows models, it must not update them early
+        if document is None or self._temp_document is not None:
+            return set()
+        if "name" in old_values:
+            document.models.update_name(self, old_values["name"], self.name)
+        changed: set[str] = set()
+        borrowed = False
+        for name in old_values.keys() & self.properties_with_refs():
+            old, new = old_values[name], getattr(self, name)
+            new_references, new_containers = has_references_or_containers(new)
+            old_references, old_containers = has_references_or_containers(old)
+            borrowed = borrowed or new_containers or old_containers
+            if (old_references or new_references) and not self.lookup(name).property.matches(old, new):
+                changed.add(name)
+        if changed or borrowed:
+            document.models.mark_changed(self)
+        return changed
+
+    def _reconcile_references(self) -> None:
+        if self.document is not None and self._temp_document is None:
+            self.document.models.update_changed()
 
     def _detach_document(self) -> None:
         ''' Detach a model from a Bokeh |Document|.

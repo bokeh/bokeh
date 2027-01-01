@@ -171,7 +171,7 @@ def _build_result(spec: EmbedSpec) -> EmbedResult:
             document_json = (
                 document.to_static_json(deferred=False)
                 if spec.serialization == "static"
-                else document.to_json(deferred=False)
+                else document._to_json(deferred=False)
             )
         if captured.captured:
             from .resources import requirements_for_models
@@ -390,7 +390,10 @@ def _staged_document_locked(models: Sequence[Model], theme: ThemeSource) -> Iter
     applied_theme = _resolve_theme(theme, source)
 
     staged = collect_models(document.config, models, document.callbacks.js_event_callbacks)
-    previous = [(model, model._temp_document, model.themed_values()) for model in staged]
+    previous = [
+        (model, model._temp_document, model._document, model.themed_values(), dict(model._materialized_themed_defaults))
+        for model in staged
+    ]
     try:
         for model in staged:
             document.models[model.id] = model
@@ -406,9 +409,15 @@ def _staged_document_locked(models: Sequence[Model], theme: ThemeSource) -> Iter
             document.validate()
         yield document
     finally:
-        for model, previous_document, previous_theme in previous:
+        for model, temp_document, _, previous_theme, _ in previous:
             model.apply_theme(previous_theme or {})
-            model._temp_document = previous_document
+            model._temp_document = temp_document
+        # Applying a theme creates new models for themed values, and lets the staged
+        # document detach others. Go back to the ones that the source document has.
+        for model, _, source_document, _, themed_defaults in previous:
+            model._materialized_themed_defaults.clear()
+            model._materialized_themed_defaults.update(themed_defaults)
+            model._document = source_document
 
 
 def _resolve_theme(theme: ThemeSource, source: Document | None) -> ThemeLike:

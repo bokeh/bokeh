@@ -944,6 +944,7 @@ side of a communications channel while it was being removed on the other end.\
             Serialized[DocJson] | DocJson
 
         '''
+        self.models.prepare_for_clients()
         return self._to_json(deferred=deferred)
 
     @overload

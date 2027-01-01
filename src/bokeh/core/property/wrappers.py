@@ -82,6 +82,8 @@ from ...util.warnings import warn
 from .singletons import Undefined
 
 if TYPE_CHECKING:
+    from weakref import WeakSet
+
     from ...document import Document
     from ...document.events import DocumentPatchedEvent
     from ...model import Model
@@ -157,10 +159,16 @@ class PropertyValueContainer:
 
     """
     _owners: set[tuple[HasProps, PropertyDescriptor[Any]]]
+    # Models that have this container inside of another value, e.g. in CustomJS.args
+    _holders: WeakSet[Model] | None = None
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         self._owners = set()
         super().__init__(*args, **kwargs)
+
+    def __getstate__(self) -> dict[str, Any]:
+        # A copy is not used by the same models
+        return {name: value for name, value in self.__dict__.items() if name != "_holders"}
 
     def _register_owner(self, owner: HasProps, descriptor: PropertyDescriptor[Any]) -> None:
         self._owners.add((owner, descriptor))
@@ -169,8 +177,20 @@ class PropertyValueContainer:
         self._owners.discard((owner, descriptor))
 
     def _notify_owners(self, old: Any, hint: DocumentPatchedEvent | None = None) -> None:
-        for (owner, descriptor) in self._owners:
+        # Callbacks can add owners, e.g. by cloning a model
+        owners = list(self._owners)
+        self._mark_holders()
+        if len(owners) > 1:
+            # All owners changed at once, but are notified one after the other
+            for (owner, descriptor) in owners:
+                owner._mark_references_changed({descriptor.name: old})
+        for (owner, descriptor) in owners:
             descriptor._notify_mutated(owner, old, hint=hint)
+
+    def _mark_holders(self) -> None:
+        for holder in list(self._holders or ()):
+            if holder.document is not None:
+                holder.document.models.mark_changed(holder)
 
     def _saved_copy(self) -> Any:
         raise RuntimeError("Subtypes must implement this to make a backup copy")
@@ -208,6 +228,7 @@ class PropertyValueList[T](PropertyValueContainer, list[T]):
         x[i] = y
         x[i:j] = y
         x.append
+        x.clear
         x.extend
         x.insert
         x.pop
@@ -254,6 +275,10 @@ class PropertyValueList[T](PropertyValueContainer, list[T]):
     @notify_owner
     def insert(self, index: SupportsIndex, obj: T) -> None:
         return super().insert(index, obj)
+
+    @notify_owner
+    def clear(self) -> None:
+        return super().clear()
 
     @notify_owner
     def pop(self, index: SupportsIndex = -1) -> T:
@@ -341,6 +366,7 @@ class PropertyValueDict[T_Val](PropertyValueContainer, dict[str, T_Val]):
     .. code-block:: python
 
         del x[y]
+        x |= y
         x[i] = y
         x.clear
         x.pop
@@ -364,6 +390,10 @@ class PropertyValueDict[T_Val](PropertyValueContainer, dict[str, T_Val]):
     @notify_owner
     def __setitem__(self, i: str, y: T_Val) -> None:
         return super().__setitem__(i, y)
+
+    @notify_owner
+    def __ior__(self, y: Any) -> PropertyValueDict[T_Val]: # type: ignore[override]
+        return super().__ior__(y)
 
     @notify_owner
     def clear(self) -> None:
@@ -433,6 +463,8 @@ class PropertyValueColumnData(PropertyValueDict[Sequence[Any]]):
                 cols |= set(E.keys())
             else:
                 cols |= { x[0] for x in E }
+
+        self._mark_holders()
 
         # we must loop ourselves here instead of calling _notify_owners
         # because the hint is customized for each owner separately

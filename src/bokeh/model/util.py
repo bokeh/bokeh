@@ -31,6 +31,7 @@ from typing import (
 )
 
 from ..core.has_props import HasProps
+from ..core.property.wrappers import PropertyValueContainer
 from ..util.dataclasses import entries, is_dataclass
 
 if TYPE_CHECKING:
@@ -195,21 +196,85 @@ def serialized_references(model: Model) -> Iterator[tuple[str, Any, list[Model]]
             if refs:
                 yield name, values[name], refs
 
-def visit_immediate_value_references(value: Any, visitor: Callable[[Model], None]) -> None:
+def visit_immediate_value_references(
+    value: Any, visitor: Callable[[Model], None], containers: Containers | None = None,
+) -> None:
     ''' Visit all references to another Model without recursing into any
     of the child Model; may visit the same Model more than once if
     it's referenced more than once. Does not visit the passed-in value.
+
+    Lists and dicts that can change without a notification to this value are
+    added to ``containers``, if given: plain ones, and those of other properties.
 
     '''
     if isinstance(value, HasProps):
         for attr in value.properties_with_refs():
             child = getattr(value, attr)
-            visit_value_and_its_immediate_references(child, visitor)
+            if containers is not None and type(child) in {list, dict}:
+                containers.visit(child, visitor)
+            else:
+                visit_value_and_its_immediate_references(child, visitor, containers)
     else:
-        visit_value_and_its_immediate_references(value, visitor)
+        visit_value_and_its_immediate_references(value, visitor, containers)
 
 
-def visit_value_and_its_immediate_references(obj: Any, visitor: Callable[[Model], None]) -> None:
+class Containers:
+    ''' Lists and dicts found while visiting a value, which can change without
+    a notification to this value.
+
+    '''
+    def __init__(self) -> None:
+        # Those that belong to other properties
+        self.borrowed: list[PropertyValueContainer] = []
+        # Plain ones that are likely to get other models, with the current ones.
+        # The ones inside of them are left out, because their models are included.
+        self.watched: list[tuple[list[Any] | dict[Any, Any], list[Model]]] = []
+        self.plain_count = 0
+
+    def visit(self, container: list[Any] | dict[Any, Any], visitor: Callable[[Model], None]) -> None:
+        models: list[Model] = []
+        start = len(self.watched)
+        visit_value_and_its_immediate_references(container, models.append, self)
+        if isinstance(container, PropertyValueContainer):
+            self.borrowed.append(container)
+        else:
+            self.plain_count += 1
+            # Those with other contents are data, which can be large
+            if models or not container:
+                self.watched[start:] = [(container, models)]
+        for model in models:
+            visitor(model)
+
+class _AnyContainer(Containers):
+    ''' Only notes whether there are any, which is faster. '''
+    found = False
+
+    def visit(self, container: list[Any] | dict[Any, Any], visitor: Callable[[Model], None]) -> None:
+        self.found = True
+        visit_value_and_its_immediate_references(container, visitor, self)
+
+class _FoundReference(Exception):
+    pass
+
+def has_references_or_containers(value: Any) -> tuple[bool, bool]:
+    ''' Whether a value is or contains a Model, and whether it is a plain list
+    or dict or contains one that can change without a notification. The second
+    is only complete if there are no Models.
+
+    '''
+    def found(_: Model) -> None:
+        raise _FoundReference
+    containers = _AnyContainer()
+    containers.found = type(value) in {list, dict}
+    try:
+        visit_value_and_its_immediate_references(value, found, containers)
+    except _FoundReference:
+        return True, containers.found
+    return False, containers.found
+
+def visit_value_and_its_immediate_references(
+    obj: Any, visitor: Callable[[Model], None], containers: Containers | None = None,
+) -> None:
     ''' Visit Models, HasProps, and Python containers.
 
     Recurses down HasProps references and Python containers (does not recurse
@@ -227,20 +292,29 @@ def visit_value_and_its_immediate_references(obj: Any, visitor: Callable[[Model]
         return
     if typ is list or issubclass(typ, (list, tuple)):  # check common containers
         for item in obj:
-            visit_value_and_its_immediate_references(item, visitor)
+            if containers is not None and isinstance(item, (list, dict)):
+                containers.visit(item, visitor)
+            else:
+                visit_value_and_its_immediate_references(item, visitor, containers)
     elif issubclass(typ, dict):
         for key, value in obj.items():
-            visit_value_and_its_immediate_references(key, visitor)
-            visit_value_and_its_immediate_references(value, visitor)
+            visit_value_and_its_immediate_references(key, visitor, containers)
+            if containers is not None and isinstance(value, (list, dict)):
+                containers.visit(value, visitor)
+            else:
+                visit_value_and_its_immediate_references(value, visitor, containers)
     elif issubclass(typ, HasProps):
         if issubclass(typ, Model):
             visitor(obj)
         else:
             # this isn't a Model, so recurse into it
-            visit_immediate_value_references(obj, visitor)
+            visit_immediate_value_references(obj, visitor, containers)
     elif is_dataclass(obj):
         for _, value in entries(obj):
-            visit_value_and_its_immediate_references(value, visitor)
+            if containers is not None and isinstance(value, (list, dict)):
+                containers.visit(value, visitor)
+            else:
+                visit_value_and_its_immediate_references(value, visitor, containers)
 
 #-----------------------------------------------------------------------------
 # Private API
