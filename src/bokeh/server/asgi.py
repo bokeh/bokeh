@@ -28,6 +28,7 @@ from typing import TYPE_CHECKING, Any
 from urllib.parse import parse_qs, urlparse
 
 from .. import __version__
+from ..core.types import ID
 from ..embed._util import server_page_for_session
 from ..embed.resources import (
     ResourceRequirements,
@@ -694,7 +695,7 @@ class BokehASGI:
 
     async def _refresh_session_token(self, connection: ServerConnection,
             transport: _ASGIWebSocketTransport, token: str) -> None:
-        while connection.attached:
+        while True:
             delay = max(0.1, self._core.session_token_expiration * random.uniform(0.35, 0.45))
             await asyncio.sleep(delay)
             if not connection.attached:
@@ -722,11 +723,12 @@ class BokehASGI:
         ))
 
     @staticmethod
-    def _owner_matches(payload: dict[str, Any], user: Any, app_path: str) -> bool:
+    def _owner_matches(payload: dict[str, Any], user: Any, app_path: str | None) -> bool:
         owner = payload.get("bokeh_asgi_owner")
         if owner is None:
             return not isinstance(user, str)
-        return isinstance(owner, str) and owner == user and payload.get("bokeh_asgi_app") == app_path
+        return (isinstance(owner, str) and owner == user and isinstance(app_path, str)
+                and payload.get("bokeh_asgi_app") == app_path)
 
     async def _request_owner_valid(self, context: ApplicationContext, request: ServerRequest) -> bool:
         if not (self._core.client_session_reconstruction and self._core.sign_sessions
@@ -742,6 +744,7 @@ class BokehASGI:
                     return False
             except (TypeError, ValueError):
                 return False
+            session_id = ID(session_id)
             if context.has_session(session_id):
                 session = await context.create_session_if_needed(session_id)
                 payload = get_token_payload(session.token)

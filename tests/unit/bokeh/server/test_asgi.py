@@ -56,6 +56,7 @@ from bokeh.protocol.receiver import Receiver
 from bokeh.server import _static, asgi
 from bokeh.server.asgi import BokehASGI, _ASGIWebSocketTransport
 from bokeh.server.auth import AuthPolicy
+from bokeh.server.core import SessionError
 from bokeh.server.request import ServerRequest
 from bokeh.server.views.static_handler import StaticHandler
 from bokeh.settings import settings
@@ -701,6 +702,11 @@ async def test_expired_token_renewal_requires_original_authenticated_owner() -> 
         session = app.core.get_sessions("/")[0]
         payload = get_token_payload(session.token)
         assert payload["bokeh_asgi_owner"] == "alice"
+        with pytest.raises(SessionError, match="Session owner mismatch"):
+            app._bind_authenticated_token(
+                app.core.applications["/"], ServerRequest(method="GET", uri="/", path="/", user="bob"), session,
+            )
+        assert get_token_payload(session.token)["bokeh_asgi_owner"] == "alice"
         expired = generate_jwt_token(session.id, signed=True, secret_key=secret,
                                      expiration=-1, extra_payload=payload)
         valid = await http_request(app, "/renew.json", method="POST", headers=[
@@ -730,6 +736,21 @@ async def test_expired_token_renewal_requires_original_authenticated_owner() -> 
         malformed = await http_request(app, "/renew.json", method="POST", headers=[
             (b"x-user", b"alice"), (b"bokeh-token", (expired + "é").encode()),
         ])
+        invalid_session_id = await http_request(app, "/", headers=[
+            (b"x-user", b"alice"), (b"bokeh-session-id", (session.id + "invalid").encode()),
+        ])
+        malformed_session_id = await http_request(app, "/", headers=[
+            (b"x-user", b"alice"), (b"bokeh-session-id", (session.id + "é").encode()),
+        ])
+        malformed_page_token = await http_request(app, "/", headers=[
+            (b"x-user", b"alice"), (b"bokeh-token", b"not-a-token"),
+        ])
+        wrong_method = await http_request(app, "/renew.json", headers=[
+            (b"x-user", b"alice"), (b"bokeh-token", expired.encode()),
+        ])
+        no_token = await http_request(app, "/renew.json", method="POST", headers=[
+            (b"x-user", b"alice"),
+        ])
         assert response_status(valid) == 200
         assert get_session_id(json.loads(response_body(valid))["token"]) == session.id
         assert response_status(wrong_owner) == 403
@@ -739,6 +760,11 @@ async def test_expired_token_renewal_requires_original_authenticated_owner() -> 
         assert response_status(missing_owner) == 403
         assert response_status(wrong_app) == 403
         assert response_status(malformed) == 403
+        assert response_status(invalid_session_id) == 403
+        assert response_status(malformed_session_id) == 403
+        assert response_status(malformed_page_token) == 403
+        assert response_status(wrong_method) == 405
+        assert response_status(no_token) == 403
 
         async def websocket(user: str, token: str) -> list[dict[str, Any]]:
             incoming = deque([{"type": "websocket.connect"}, {"type": "websocket.disconnect", "code": 1000}])
@@ -770,6 +796,48 @@ async def test_expired_token_renewal_requires_original_authenticated_owner() -> 
         for rejected in (wrong_owner_socket, forged_owner_socket, wrong_app_socket):
             assert rejected[0]["type"] == "websocket.close"
             assert rejected[0]["code"] == 1008
+    finally:
+        await app.core.stop()
+
+
+@pytest.mark.parametrize("path", ["/", "/embed.json"])
+async def test_authenticated_http_rechecks_owner_after_session_creation(
+    path: str, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    secret = b"shared-reconstruction-secret"
+    session_id = generate_session_id(secret_key=secret, signed=True)
+    app = BokehASGI(Application(), client_session_reconstruction=True,
+                    auth_policy=AuthPolicy(lambda request: request.headers.get("X-User")),
+                    sign_sessions=True, secret_key=secret)
+    alice_token = generate_jwt_token(session_id, signed=True, secret_key=secret,
+                                     extra_payload={"bokeh_asgi_owner": "alice", "bokeh_asgi_app": "/"})
+    bob_token = generate_jwt_token(session_id, signed=True, secret_key=secret,
+                                   extra_payload={"bokeh_asgi_owner": "bob", "bokeh_asgi_app": "/"})
+    create_session = app.core.create_session
+
+    async def competing_creation(context: Any, request: Any) -> Any:
+        await context.create_session_if_needed(session_id, token=alice_token)
+        return await create_session(context, request)
+
+    monkeypatch.setattr(app.core, "create_session", competing_creation)
+    try:
+        response = await http_request(app, path, headers=[
+            (b"x-user", b"bob"), (b"bokeh-token", bob_token.encode()),
+        ])
+        assert response_status(response) == 403
+        assert get_token_payload(app.core.get_sessions("/")[0].token)["bokeh_asgi_owner"] == "alice"
+    finally:
+        await app.core.stop()
+
+
+@pytest.mark.parametrize("path", ["/", "/embed.json"])
+async def test_authenticated_http_rejects_missing_required_session_id(path: str) -> None:
+    app = BokehASGI(Application(), client_session_reconstruction=True,
+                    auth_policy=AuthPolicy(lambda request: "alice"),
+                    sign_sessions=True, secret_key=b"shared-reconstruction-secret", generate_session_ids=False)
+    try:
+        response = await http_request(app, path)
+        assert response_status(response) == 403
     finally:
         await app.core.stop()
 
