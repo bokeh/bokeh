@@ -46,7 +46,7 @@ from typing import (
     cast,
     overload,
 )
-from weakref import WeakSet
+from weakref import WeakSet, WeakValueDictionary
 
 from ..settings import settings
 from ..util.strings import append_docstring
@@ -191,12 +191,14 @@ class _ModelResolver:
     """ A class responsible for tracking of models and how to resolve them. """
 
     _known_models: dict[str, type[HasProps]]
+    _released_models: WeakValueDictionary[str, type[HasProps]]
 
     def __init__(self) -> None:
         self._known_models = {}
+        self._released_models = WeakValueDictionary()
 
     def add(self, cls: type[HasProps]) -> None:
-        if not (issubclass(cls, Local) or cls.__name__.startswith("_")):
+        if _is_registrable(cls):
             # update the mapping of view model names to classes, checking for any duplicates
             previous = self._known_models.get(cls.__qualified_model__, None)
             if previous is not None and not hasattr(cls, "__implementation__"):
@@ -208,6 +210,14 @@ class _ModelResolver:
 
     def remove(self, cls: type[HasProps]) -> None:
         del self._known_models[cls.__qualified_model__]
+
+    def release(self, cls: type[HasProps]) -> None:
+        """ Remove a class from the registry, but resolve its name while anything still uses it. """
+        self.remove(cls)
+        self._released_models[cls.__qualified_model__] = cls
+
+    def resolve(self, name: str) -> type[HasProps] | None:
+        return self._known_models.get(name) or self._released_models.get(name)
 
     @property
     def known_models(self) -> dict[str, type[HasProps]]:
@@ -229,6 +239,9 @@ class _ModelClassReverseMap:
 
 class Local:
     """Don't register this class in model registry. """
+
+def _is_registrable(cls: type[HasProps]) -> bool:
+    return not (issubclass(cls, Local) or cls.__name__.startswith("_"))
 
 class Qualified:
     """Resolve this class by a fully qualified name. """
@@ -980,6 +993,9 @@ def _property_data_models(prop: Property[Any]) -> set[type[HasProps]]:
     for type_param in getattr(prop, "type_params", ()):
         dependencies.update(_property_data_models(type_param))
     return dependencies
+
+def _with_data_model_bases(data_models: Iterable[type[HasProps]]) -> set[type[HasProps]]:
+    return {base for cls in data_models for base in cls.__mro__ if issubclass(base, HasProps) and is_DataModel(base)}
 
 def _data_models_in_dependency_order(data_models: Iterable[type[HasProps]]) -> list[type[HasProps]]:
     remaining = list(dict.fromkeys(data_models))

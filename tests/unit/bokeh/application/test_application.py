@@ -14,6 +14,7 @@ from __future__ import annotations
 # Imports
 #-----------------------------------------------------------------------------
 import asyncio
+import gc
 import logging
 import weakref
 from threading import Event, get_ident
@@ -24,7 +25,7 @@ import pytest
 from bokeh.application.handlers import CodeHandler, FunctionHandler, Handler
 from bokeh.core.has_props import _default_resolver
 from bokeh.core.properties import Instance, Int, Nullable
-from bokeh.document import Document
+from bokeh.document import Document, document
 from bokeh.embed import embed
 from bokeh.model import Model
 from bokeh.plotting import figure
@@ -216,6 +217,96 @@ curdoc().add_root(Div(user_data=Params16128()))
         assert name in {d["name"] for d in doc_json["defs"]}
 
         doc.modules.destroy()
+
+    def test_copy_keeps_data_models_of_destroyed_document_issue_16128(self, model_registry: None) -> None:
+        source = """
+from bokeh.io import curdoc
+from bokeh.model import DataModel
+from bokeh.models import Div
+class Params16128(DataModel): pass
+curdoc().add_root(Div(user_data=Params16128()))
+"""
+        doc = baa.Application(CodeHandler(source=source, filename="path/to/test_filename")).create_document()
+        copy = Document.from_json(doc.to_json())
+        doc.modules.destroy()
+
+        for doc_json in (embed(copy).source["documents"][0], copy.to_json(deferred=False)):
+            name = doc_json["roots"][0]["user_data"]["$type"]
+            assert name in {d["name"] for d in doc_json["defs"]}
+
+        again = Document.from_json(copy.to_json())
+        assert type(again.roots[0].user_data) is type(copy.roots[0].user_data)
+
+    def test_destroyed_document_releases_its_data_models_issue_16128(self, model_registry: None) -> None:
+        source = "from bokeh.model import DataModel\nclass Params16128(DataModel): pass"
+        doc = baa.Application(CodeHandler(source=source, filename="path/to/test_filename")).create_document()
+        [params] = [weakref.ref(cls) for cls in doc.modules.data_models()]
+        name = params().__qualified_model__
+        assert _default_resolver.resolve(name) is params()
+
+        doc.modules.destroy()
+        gc.collect()
+
+        assert params() is None
+        assert _default_resolver.resolve(name) is None
+
+    @pytest.mark.filterwarnings("ignore:Duplicate qualified model definition")
+    def test_sessions_keep_own_data_models_with_shared_names_issue_16128(self, model_registry: None) -> None:
+        source = """
+from bokeh.core.has_props import NonQualified
+from bokeh.core.properties import Int
+from bokeh.io import curdoc
+from bokeh.model import DataModel
+from bokeh.models import Div
+class Params16128(DataModel, NonQualified): value = Int(default=%d)
+class Unused16128(Params16128): pass
+curdoc().add_root(Div(user_data=Params16128()))
+"""
+        docs = [
+            baa.Application(CodeHandler(source=source % i, filename="path/to/test_filename")).create_document() for i in range(2)
+        ]
+        contexts = [MagicMock() for _ in docs]
+        for doc, context in zip(docs, contexts):
+            doc._session_context = weakref.ref(context)
+
+        for i, doc in enumerate(docs):
+            defs = {d["name"].rsplit(".")[-1]: d for d in doc.to_json(deferred=False)["defs"] if d["name"].endswith("16128")}
+            assert set(defs) == {"Params16128", "Unused16128"}
+            assert defs["Params16128"]["properties"][0]["default"] == i
+
+        for doc in docs:
+            doc.modules.destroy()
+
+    @pytest.mark.parametrize("user_data", ["cache16128[0]()", "Holder16128(value=[cache16128[0]()])"])
+    def test_session_sends_used_data_models_of_others_issue_16128(self, model_registry: None, user_data: str) -> None:
+        source = f"""
+from bokeh.core.properties import Any
+from bokeh.io import curdoc
+from bokeh.model import DataModel
+from bokeh.models import Div
+class Base16128(DataModel): pass
+class Params16128(Base16128): pass
+class Holder16128(DataModel): value = Any(default=None)
+from bokeh.document import document
+cache16128 = document.__dict__.setdefault("cache16128", [Params16128])
+curdoc().add_root(Div(user_data={user_data}))
+"""
+        a = baa.Application(CodeHandler(source=source, filename="path/to/test_filename"))
+        try:
+            docs = [a.create_document() for _ in range(2)]
+        finally:
+            document.__dict__.pop("cache16128", None)
+        context = MagicMock()
+        docs[1]._session_context = weakref.ref(context)
+
+        names = [d["name"] for d in docs[1].to_json(deferred=False)["defs"]]
+        used = [cls.__qualified_model__ for cls in docs[0].modules.data_models() if "Holder" not in cls.__name__]
+        assert len(used) == 2
+        assert set(used) <= set(names)
+        assert names.index(used[0]) < names.index(used[1])
+
+        for doc in docs:
+            doc.modules.destroy()
 
     def test_destroyed_document_keeps_custom_models_of_others_issue_16128(self, model_registry: None) -> None:
         source = """

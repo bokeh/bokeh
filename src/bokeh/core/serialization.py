@@ -252,13 +252,12 @@ class Serializer:
         return tuple(self._model_types)
 
     def record_model(self, obj: HasProps) -> None:
+        self._model_types[type(obj)] = None
         if self._collect_models:
             self._model_objects[id(obj)] = obj
-            self._model_types[type(obj)] = None
 
     def record_model_type(self, cls: type[HasProps]) -> None:
-        if self._collect_models:
-            self._model_types[cls] = None
+        self._model_types[cls] = None
 
     def has_ref(self, obj: Any) -> bool:
         return id(obj) in self._references
@@ -968,7 +967,8 @@ class Deserializer:
 
     def _resolve_type(self, type: str) -> type[Model]:
         from ..model import Model
-        cls = Model.model_class_reverse_map.get(type)
+        from .has_props import _default_resolver
+        cls = _default_resolver.resolve(type)
         if cls is not None:
             if issubclass(cls, Model):
                 return cls

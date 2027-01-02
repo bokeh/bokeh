@@ -26,8 +26,10 @@ import weakref
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
     from types import ModuleType
 
+    from ..core.has_props import HasProps
     from .document import Document
 
 #-----------------------------------------------------------------------------
@@ -97,6 +99,19 @@ class DocumentModuleManager:
         name = cls.__module__
         return name in _document_modules and all(module.__name__ != name for module in self._modules)
 
+    def data_models(self) -> Iterator[type[HasProps]]:
+        ''' The data models defined by these modules, also if another Document
+        registered one with the same name in the meantime.
+
+        '''
+        from ..core.has_props import HasProps, _is_registrable, is_DataModel
+
+        for module in self._modules:
+            for value in list(vars(module).values()):
+                if isinstance(value, type) and issubclass(value, HasProps) and value.__module__ == module.__name__ and \
+                        is_DataModel(value) and _is_registrable(value):
+                    yield value
+
     def destroy(self) -> None:
         ''' Clean up any added modules and the data models they defined, and check
         that there are no unexpected referrers afterwards.
@@ -116,7 +131,7 @@ class DocumentModuleManager:
         for name, cls in _default_resolver.known_models.items():
             # Sessions share the names of models with an implementation, which don't include the module.
             if cls.__module__ in names and is_DataModel(cls) and name.startswith(f"{cls.__module__}."):
-                _default_resolver.remove(cls)
+                _default_resolver.release(cls)
         _document_modules.difference_update(names)
 
         for module in self._modules:
