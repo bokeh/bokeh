@@ -145,14 +145,15 @@ def test_triage_only_runs_on_new_issues_missing_triage() -> None:
     assert job["if"] == "github.repository == 'bokeh/bokeh' && !contains(github.event.issue.labels.*.name, 'TRIAGE')"
 
 
-def test_triage_uses_oidc_for_read_only_team_access() -> None:
+def test_triage_uses_app_private_key_for_read_only_team_access() -> None:
     workflow = _load_workflow("triage-issue.yml")
-    assert workflow["permissions"] == {"id-token": "write", "issues": "write"}
+    assert workflow["permissions"] == {"issues": "write"}
     team, label = workflow["jobs"]["triage"]["steps"]
     assert team["id"] == "team"
     assert team["uses"].startswith("actions/create-github-app-token@")
     assert team["with"] == {
         "client-id": "${{ vars.TRIAGE_APP_CLIENT_ID }}",
+        "private-key": "${{ secrets.TRIAGE_APP_PRIVATE_KEY }}",
         "owner": "bokeh",
         "permission-members": "read",
     }
