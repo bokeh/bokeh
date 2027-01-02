@@ -1,3 +1,8 @@
+codecov:
+  notify:
+    # Each CI workflow sends notifications once its coverage jobs have finished.
+    manual_trigger: true
+
 flag_management:
   default_rules:
     # Preserve coverage from suites skipped by CI path filters.
