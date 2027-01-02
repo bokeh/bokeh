@@ -18,6 +18,7 @@ import gc
 import logging
 import weakref
 from threading import Event, get_ident
+from types import ModuleType
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -295,6 +296,52 @@ curdoc().add_root(Div(user_data=Params16128()))
             defs = [d for d in doc.to_json(deferred=False)["defs"] if "16128" in d["name"]]
             assert [d["name"].rsplit(".")[-1] for d in defs] == ["Params16128", "Sub16128"]
             assert defs[1]["extends"] == {"id": defs[0]["name"]}
+
+    def test_shared_class_with_data_model_base_of_a_session_issue_16128(self, model_registry: None) -> None:
+        # Like a helper module that subclasses the models of an app
+        bases = []
+        class Labelled16128:
+            @staticmethod
+            def of(cls: type[DataModel]) -> type[DataModel]:
+                bases.append(cls.__qualified_model__)
+                return type("Labelled16128", (cls,), {"__module__": __name__})
+
+        def modify(doc: Document) -> None:
+            module = ModuleType(f"bokeh_app_16128_{len(bases)}")
+            doc.modules.add(module)
+            exec("from bokeh.model import DataModel\nclass Params16128(DataModel): pass", module.__dict__)
+            Labelled16128.of(module.Params16128)
+
+        app, other = Document(), Document()
+        modify(app)
+        context = MagicMock()
+        other._session_context = weakref.ref(context)
+
+        def check() -> None:
+            for doc_json in (other.to_json(deferred=False), embed(Div()).source["documents"][0]):
+                names = [d["name"] for d in doc_json["defs"]]
+                assert names.index(bases[0]) < names.index(f"{__name__}.Labelled16128")
+
+        check()
+        app.modules.destroy()
+        check()
+
+    @pytest.mark.filterwarnings("ignore:Duplicate qualified model definition")
+    def test_redefined_data_models_belong_together_issue_16128(self, model_registry: None) -> None:
+        # Like running the cells of a notebook again after an edit
+        def define(prop: str) -> tuple[type[DataModel], type[DataModel]]:
+            params = type("Params16128", (DataModel,), {"__module__": __name__, prop: Int(default=0)})
+            return params, type("Sub16128", (params,), {"__module__": __name__})
+
+        old, _ = define("old")
+        new, _ = define("new")
+        for models in ([old()], [old(), new()], [new(), old()]):
+            doc = Document()
+            for model in models:
+                doc.add_root(Div(user_data=model))
+            defs = {d["name"].rsplit(".")[-1]: d for d in doc.to_json(deferred=False)["defs"] if "16128" in d["name"]}
+            assert [p["name"] for p in defs["Params16128"]["properties"]] == ["new"]
+            assert set(defs) == {"Params16128", "Sub16128"}
 
     def test_default_that_defines_new_data_models_issue_16128(self, model_registry: None) -> None:
         def default() -> DataModel:

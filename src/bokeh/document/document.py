@@ -55,7 +55,7 @@ from jinja2 import Template
 from .. import __version__
 from ..core.enums import HoldPolicyType
 from ..core.has_props import (
-    HasProps,
+    _data_model_bases,
     _data_models_in_dependency_order,
     _is_registrable,
     is_DataModel,
@@ -1000,26 +1000,34 @@ side of a communications channel while it was being removed on the other end.\
 
     def _data_models(self, used: Iterable[type[HasProps]],
             registered_model_types: Iterable[type[HasProps]] | None = None) -> list[type[HasProps]]:
-        ''' The data models to define for clients, one for each name: the ones used, and the registered ones. '''
+        ''' The data models to define for clients: the registered ones, without those of other sessions that aren't used. '''
         from ..model import Model
 
         # The registry is shared by all sessions of a server, but each one defines its own copy of an app's models.
-        # It also holds only one class of each name, and none that a closed session defined. Other sessions can open
-        # and close meanwhile, so get the modules before the models that they register and remove.
-        in_session = self.session_context is not None
-        foreign = self.modules.foreign_modules() if in_session else frozenset()
-        registered = Model.model_class_reverse_map.values() if registered_model_types is None else registered_model_types
+        # Other sessions can open and close meanwhile, so get the modules before the models that they register and remove.
+        foreign = self.modules.foreign_modules() if self.session_context is not None else frozenset()
+        registered = [
+            model for model in (Model.model_class_reverse_map.values() if registered_model_types is None else registered_model_types)
+            if is_DataModel(model)
+        ]
+        own = list(self.modules.data_models())
+        # Several classes can have the same name, e.g. if a notebook cell runs again. Clients know only one of them, and
+        # the newest ones belong together. A class that isn't registered any more was defined by a session that closed.
+        by_name = {model.__qualified_model__: model for model in [*registered, *own]}
 
         data_models: dict[str, type[HasProps]] = {}
-        for model in [*used, *(self.modules.data_models() if in_session else ())]:
-            if is_DataModel(model) and _is_registrable(model):
-                for base in model.__mro__:
-                    if issubclass(base, HasProps) and is_DataModel(base):
-                        data_models.setdefault(base.__qualified_model__, base)
-        for model in registered:
-            if is_DataModel(model) and model.__module__ not in foreign:
-                data_models.setdefault(model.__qualified_model__, model)
-        return _data_models_in_dependency_order(data_models.values())
+        remaining = [
+            *(model for model in registered if model.__module__ not in foreign),
+            *own,
+            *(model for model in used if is_DataModel(model) and _is_registrable(model)),
+        ]
+        while remaining:
+            model = remaining.pop()
+            name = model.__qualified_model__
+            if name not in data_models:
+                data_models[name] = model = by_name.get(name, model)
+                remaining.extend(base for base in _data_model_bases(model) if is_DataModel(base))
+        return _data_models_in_dependency_order(reversed(data_models.values()))
 
     def _serialization_inputs(self, registered_model_types: Iterable[type[HasProps]] | None = None) -> tuple[
         list[type[HasProps]], DocumentConfig, list[Model], dict[str, list[JSEventCallback]],

@@ -213,8 +213,8 @@ class _ModelResolver:
 
     def release(self, cls: type[HasProps]) -> None:
         """ Remove a class from the registry, but resolve its name while anything still uses it. """
-        self.remove(cls)
         self._released_models[cls.__qualified_model__] = cls
+        self.remove(cls)
 
     def resolve(self, name: str) -> type[HasProps] | None:
         return self._known_models.get(name) or self._released_models.get(name)
