@@ -20,7 +20,8 @@ import type {LayoutDOM, DOMBoxSizing} from "../layouts/layout_dom"
 import type {Plot} from "./plot"
 import {Annotation, AnnotationView} from "../annotations/annotation"
 import {Title} from "../annotations/title"
-import {AxisView, Axis} from "../axes/axis"
+import type {Axis} from "../axes/axis"
+import {AxisView} from "../axes/axis"
 import {ToolbarPanel} from "../annotations/toolbar_panel"
 import type {ToolbarPanelView} from "../annotations/toolbar_panel"
 import {is_auto_ranged} from "../ranges/data_range1d"
@@ -593,13 +594,17 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
     }
 
     const set_layout = (side: Side, model: Annotation | Axis | StyledElement): Layoutable | undefined => {
-      if (model instanceof Annotation || model instanceof Axis) {
-        const view = this.views.get_one(model)
+      const view = this.views.find_one(model)
+      if (view == null) {
+        // An overlapping renderer update can still be building this panel's view.
+        // The update will invalidate the layout when the view is available.
+        return undefined
+      }
+      if (view instanceof AnnotationView || view instanceof AxisView) {
         view.panel = new SidePanel(side)
         view.update_layout?.()
         return view.layout
       } else {
-        const view = this.views.get_one(model)
         const layout = new ElementLayout(view.el)
         layout.set_sizing({width_policy: "fixed", height_policy: "fixed"})
         return layout
@@ -789,9 +794,9 @@ export abstract class PlotView extends LayoutDOMView implements Paintable {
             case "y": return wrapper("column", els)
           }
         } else {
-          return this.views.get_one(obj).el
+          return this.views.find_one(obj)?.el
         }
-      })
+      }).filter((el) => el != null)
     }
 
     const above_els = process(outer_above, "x")
