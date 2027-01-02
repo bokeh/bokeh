@@ -20,6 +20,8 @@ import pytest
 
 from bokeh.core.property.singletons import Undefined
 from bokeh.core.property.vectorization import Field
+from bokeh.core.validation import check_integrity
+from bokeh.geometry import point
 from bokeh.models import (
     ColumnarDataSource,
     ColumnDataSource,
@@ -462,3 +464,30 @@ def test_multi_scatter_rejects_geometry_source() -> None:
     with pytest.raises(ValueError, match="requires a ColumnarDataSource"):
         p.multi_scatter(source=source)
     assert p.renderers == []
+
+
+# Issue #16034
+def test_add_glyph_rejects_multi_scatter_geometry_source() -> None:
+    p = figure()
+    source = GeometryDataSource([point([1, 2])])
+    with pytest.raises(ValueError, match="MultiScatter requires a ColumnarDataSource"):
+        p.add_glyph(source, glyphs.MultiScatter())
+    assert p.renderers == []
+
+
+@pytest.mark.parametrize("coordinates, missing", [
+    (dict(xs=[[1, 2]]), "ys"),
+    (dict(ys=[[1, 2]]), "xs"),
+])
+def test_multi_scatter_reports_missing_default_coordinate(coordinates, missing) -> None:
+    p = figure()
+    p.multi_scatter(**coordinates)
+    issue, = check_integrity(p.references()).error
+    assert issue.name == "BAD_COLUMN_NAME"
+    assert f"{missing}='{missing}'" in issue.extra
+
+
+def test_multi_scatter_uses_explicit_coordinate_fields() -> None:
+    p = figure()
+    p.multi_scatter(xs="left", ys="top", source=dict(left=[[1, 2]], top=[[3, 4]]))
+    assert not check_integrity(p.references()).error

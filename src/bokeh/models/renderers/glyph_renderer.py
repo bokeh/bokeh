@@ -57,6 +57,7 @@ from ..glyphs import (
     Line,
     LRTBGlyph,
     Marker,
+    MultiScatter,
     PolarMultiLine,
     PolarSector,
     Segment,
@@ -80,6 +81,7 @@ from .renderer import DataRenderer
 
 if TYPE_CHECKING:
     from ...core.enums import AngleReferenceType
+    from ...core.has_props import HasProps
     from ..annotations import ArrowHead, ColorBar
     from ..coordinates import PlotMapping
 
@@ -90,6 +92,19 @@ if TYPE_CHECKING:
 __all__ = (
     "GlyphRenderer",
 )
+
+_GLYPH_NAMES = ("glyph", "selection_glyph", "nonselection_glyph", "hover_glyph", "muted_glyph")
+
+
+def _validate_glyph_source(renderer: HasProps, value: object) -> bool:
+    # Construction and deserialization can supply the source and glyphs in either order.
+    if isinstance(value, IndexedDataSource):
+        for name in _GLYPH_NAMES:
+            if isinstance(glyph := renderer._property_values.get(name), Glyph):
+                glyph.check_source(value)
+    elif isinstance(value, Glyph) and (source := renderer._property_values.get("data_source")) is not None:
+        value.check_source(source)
+    return True
 
 
 class _AtKind(Enum):
@@ -139,7 +154,7 @@ class GlyphRenderer(DataRenderer):
     def coordinate_error(self, mapping: PlotMapping) -> str | None:
         if not mapping.is_separable and any(isinstance(attachment, GlyphAxisLabel) for attachment in self.attachments):
             return "GlyphAxisLabel requires Cartesian coordinates"
-        for name in ("glyph", "selection_glyph", "nonselection_glyph", "hover_glyph", "muted_glyph"):
+        for name in _GLYPH_NAMES:
             glyph = getattr(self, name)
             if isinstance(glyph, Glyph) and (problem := glyph.coordinate_error(mapping)) is not None:
                 return f"{name}: {problem}"
@@ -176,9 +191,14 @@ class GlyphRenderer(DataRenderer):
         props = glyph.properties_with_values(include_defaults=False)
         specs = glyph.dataspecs().keys()
         # Other glyphs may get their default coordinates from a graph layout.
-        defaults = glyph._args if isinstance(glyph, (RThetaGlyph, PolarMultiLine, PolarSector)) else (
-            ("x", "y") if isinstance(glyph, Marker) else ()
-        )
+        if isinstance(glyph, (RThetaGlyph, PolarMultiLine, PolarSector)):
+            defaults = glyph._args
+        elif isinstance(glyph, MultiScatter):
+            defaults = ("xs", "ys")
+        elif isinstance(glyph, Marker):
+            defaults = ("x", "y")
+        else:
+            defaults = ()
         if defaults and isinstance(source, ColumnDataSource) and any(len(column) > 0 for column in source.data.values()):
             for name in (specs & defaults) - props.keys():
                 props[name] = getattr(glyph, name)
@@ -203,8 +223,9 @@ class GlyphRenderer(DataRenderer):
 
     data_source = InitOnly(Instance(IndexedDataSource), help="""
     Local data source to use when rendering glyphs on the plot. Set this
-    property when constructing the renderer.
-    """)
+    property when constructing the renderer. The source must be compatible
+    with the main glyph and any explicit interaction glyphs.
+    """).asserts(_validate_glyph_source, "incompatible glyph source")
 
     view = Instance(IndexedSubset, default=InstanceDefault(IndexedSubset), help="""
     A view into the data source to use when rendering glyphs. A default view
@@ -220,14 +241,14 @@ class GlyphRenderer(DataRenderer):
     glyph = Required(Instance(Glyph), help="""
     The glyph to render, in conjunction with the supplied data source
     and ranges.
-    """)
+    """).asserts(_validate_glyph_source, "incompatible glyph source")
 
     selection_glyph = Nullable(Either(Auto, Instance(Glyph)), default="auto", help="""
     An optional glyph used for selected points.
 
     If set to "auto" then the standard glyph will be used for selected
     points.
-    """)
+    """).asserts(_validate_glyph_source, "incompatible glyph source")
 
     nonselection_glyph = Nullable(Either(Auto, Instance(Glyph)), default="auto", help="""
     An optional glyph used for explicitly non-selected points
@@ -236,18 +257,18 @@ class GlyphRenderer(DataRenderer):
 
     If set to "auto" then a glyph with a low alpha value (0.1) will
     be used for non-selected points.
-    """)
+    """).asserts(_validate_glyph_source, "incompatible glyph source")
 
     hover_glyph = Nullable(Instance(Glyph), help="""
     An optional glyph used for inspected points, e.g., those that are
     being hovered over by a ``HoverTool``.
-    """)
+    """).asserts(_validate_glyph_source, "incompatible glyph source")
 
     muted_glyph = Nullable(Either(Auto, Instance(Glyph)), default="auto", help="""
     An optional glyph that replaces the primary glyph when ``muted`` is set. If
     set to ``"auto"``, it will create a new glyph based off the primary glyph
     with predefined visual properties.
-    """)
+    """).asserts(_validate_glyph_source, "incompatible glyph source")
 
     muted = Bool(default=False, help="""
     Defines whether this glyph renderer is muted or not. Muted renderer will use

@@ -946,14 +946,24 @@ export class GlyphRenderer<
   static {
     this.prototype.default_view = GlyphRendererView
 
-    this.define<GlyphRenderer.Props<Glyph>>(({Auto, Bool, InitOnly, List, Null, Nullable, Or, Ref}) => ({
+    // The InitOnly source is initialized before the glyphs and cannot change later.
+    const glyph_options = {
+      convert<T extends Glyph | "auto" | null>(glyph: T, renderer: GlyphRenderer): T {
+        const {data_source} = renderer.properties
+        if (glyph instanceof Glyph && !data_source.is_unset) {
+          glyph.check_source(data_source.get_value())
+        }
+        return glyph
+      },
+    }
+    this.define<GlyphRenderer.Props<Glyph>, GlyphRenderer>(({Auto, Bool, InitOnly, List, Null, Nullable, Or, Ref}) => ({
       data_source:        [ InitOnly(Ref(IndexedDataSource)) ],
       view:               [ Ref(IndexedSubset), () => IndexedSubset.create() ],
-      glyph:              [ Ref(Glyph) ],
-      hover_glyph:        [ Nullable(Ref(Glyph)), null ],
-      nonselection_glyph: [ Or(Ref(Glyph), Auto, Null), "auto" ],
-      selection_glyph:    [ Or(Ref(Glyph), Auto, Null), "auto" ],
-      muted_glyph:        [ Or(Ref(Glyph), Auto, Null), "auto" ],
+      glyph:              [ Ref(Glyph), undefined, glyph_options ],
+      hover_glyph:        [ Nullable(Ref(Glyph)), null, glyph_options ],
+      nonselection_glyph: [ Or(Ref(Glyph), Auto, Null), "auto", glyph_options ],
+      selection_glyph:    [ Or(Ref(Glyph), Auto, Null), "auto", glyph_options ],
+      muted_glyph:        [ Or(Ref(Glyph), Auto, Null), "auto", glyph_options ],
       muted:              [ Bool, false ],
       attachments:       [ List(Ref(GlyphAttachment)), [] ],
     }))
