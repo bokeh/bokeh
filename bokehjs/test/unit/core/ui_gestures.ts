@@ -253,5 +253,49 @@ describe("core/ui_gestures module", () => {
         expect(events).to.be.equal(["pan_start", "pan", "pan_cancel"])
       })
     })
+
+    describe("touch-action management", () => {
+      it("should set touch-action based on pan and pinch handlers and restore on disconnect", () => {
+        const cases: Array<[GestureHandlers, string, string]> = [
+          [{on_tap: () => {}}, "", "auto"],
+          [{on_pan: () => {}}, "pinch-zoom", "pinch-zoom"],
+          [{on_pinch: () => {}}, "pan-x pan-y", "pan-x pan-y"],
+          [{on_pan: () => {}, on_pinch: () => {}}, "none", "none"],
+          [{on_pan: () => {}, on_rotate: () => {}}, "none", "none"],
+        ]
+
+        for (const [handlers, inline_val, computed_val] of cases) {
+          const hit_area = div()
+          document.body.append(hit_area)
+          const gestures = new UIGestures(hit_area, handlers)
+          try {
+            gestures.connect_signals()
+            expect(hit_area.style.touchAction).to.be.equal(inline_val)
+            expect(getComputedStyle(hit_area).touchAction).to.be.equal(computed_val)
+
+            gestures.disconnect_signals()
+            expect(hit_area.style.touchAction).to.be.equal("")
+            expect(getComputedStyle(hit_area).touchAction).to.be.equal("auto")
+          } finally {
+            gestures.remove()
+            hit_area.remove()
+          }
+        }
+      })
+
+      it("should allow opting out with touch_action: false", () => {
+        const hit_area = div()
+        document.body.append(hit_area)
+        const gestures = new UIGestures(hit_area, {on_pan: () => {}, on_pinch: () => {}}, {touch_action: false})
+        try {
+          gestures.connect_signals()
+          expect(hit_area.style.touchAction).to.be.equal("")
+          expect(getComputedStyle(hit_area).touchAction).to.be.equal("auto")
+        } finally {
+          gestures.remove()
+          hit_area.remove()
+        }
+      })
+    })
   })
 })
