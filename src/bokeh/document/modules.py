@@ -124,8 +124,7 @@ class DocumentModuleManager:
             if module.__name__ in sys.modules:
                 del sys.modules[module.__name__]
 
-            # explicitly clear the module contents and the module here itself
-            module.__dict__.clear()
+            # Callbacks may still need the module globals after document destruction.
             del module
 
         # remove the references from self._modules
