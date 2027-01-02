@@ -1,9 +1,10 @@
 import {expect, expect_not_null} from "#framework/assertions"
-import {display} from "#framework/layouts"
+import {display, fig} from "#framework/layouts"
 
 import {Column} from "@bokehjs/models/layouts/column"
 import {Row} from "@bokehjs/models/layouts/row"
 import {GroupBox} from "@bokehjs/models/layouts/group_box"
+import {GridPlot} from "@bokehjs/models/plots/grid_plot"
 import {Button, ButtonView} from "@bokehjs/models/widgets/button"
 import {Dropdown} from "@bokehjs/models/widgets/dropdown"
 
@@ -111,5 +112,46 @@ describe("LayoutDOMView", () => {
       expect(button_view.queried_unrendered).to.be.false
       expect(button_view.button_el.disabled).to.be.false
     })
+  })
+
+  it("should recompute layout when a managed child plot resizes independently (issue #14214)", async () => {
+    const plot1 = fig([200, 200])
+    const plot2 = fig([200, 200])
+    const plot3 = fig([200, 200])
+    const plot4 = fig([200, 200])
+    const grid = GridPlot.create({
+      children: [
+        [plot1, 0, 0],
+        [plot2, 0, 1],
+        [plot3, 1, 0],
+        [plot4, 1, 1],
+      ],
+    })
+    const {view} = await display(grid, [500, 500])
+
+    const plot1_view = view.owner.get_one(plot1)
+    expect(plot1_view.bbox.width).to.be.equal(200)
+    expect(plot1_view.canvas_view.bbox.width).to.be.equal(200)
+
+    // Simulate top-layer fullscreen sizing on a single subplot while the parent GridPlot keeps its size
+    plot1_view.el.style.setProperty("position", "fixed", "important")
+    plot1_view.el.style.setProperty("inset", "0px", "important")
+    plot1_view.el.style.setProperty("width", "450px", "important")
+    plot1_view.el.style.setProperty("height", "400px", "important")
+    await plot1_view.resized
+
+    expect(plot1_view.bbox.width).to.be.equal(450)
+    expect(plot1_view.canvas_view.bbox.width).to.be.equal(450)
+    expect(plot1_view.canvas_view.bbox.height).to.be.equal(400)
+
+    plot1_view.el.style.removeProperty("position")
+    plot1_view.el.style.removeProperty("inset")
+    plot1_view.el.style.removeProperty("width")
+    plot1_view.el.style.removeProperty("height")
+    await plot1_view.resized
+
+    expect(plot1_view.bbox.width).to.be.equal(200)
+    expect(plot1_view.canvas_view.bbox.width).to.be.equal(200)
+    expect(plot1_view.canvas_view.bbox.height).to.be.equal(200)
   })
 })

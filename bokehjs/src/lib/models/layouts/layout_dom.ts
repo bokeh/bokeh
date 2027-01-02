@@ -452,11 +452,16 @@ export abstract class LayoutDOMView extends PaneView {
   }
 
   override update_bbox(): boolean {
+    let changed = false
     for (const child_view of this.layoutable_views) {
-      child_view.update_bbox()
+      if (child_view.update_bbox()) {
+        changed = true
+      }
     }
 
-    const changed = super.update_bbox()
+    if (super.update_bbox()) {
+      changed = true
+    }
 
     if (this.layout != null) {
       this.layout.visible = this.is_displayed
