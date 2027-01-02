@@ -23,12 +23,12 @@ export abstract class BaseMarkerGL extends BaseGLGlyph {
   private readonly _antialias: number = 1.5
 
   // data properties
-  protected readonly _centers = new Float32Buffer(this.regl_wrapper)
+  protected readonly _centers = this._own(new Float32Buffer(this.regl_wrapper))
 
-  protected readonly _widths = new Float32Buffer(this.regl_wrapper)
-  protected readonly _heights = new Float32Buffer(this.regl_wrapper)
-  protected readonly _angles = new Float32Buffer(this.regl_wrapper)
-  protected readonly _auxs = new Float32Buffer(this.regl_wrapper)
+  protected readonly _widths = this._own(new Float32Buffer(this.regl_wrapper))
+  protected readonly _heights = this._own(new Float32Buffer(this.regl_wrapper))
+  protected readonly _angles = this._own(new Float32Buffer(this.regl_wrapper))
+  protected readonly _auxs = this._own(new Float32Buffer(this.regl_wrapper))
 
   // used by RectGL
   protected _border_radius: Vec4 = [0.0, 0.0, 0.0, 0.0]
@@ -39,18 +39,18 @@ export abstract class BaseMarkerGL extends BaseGLGlyph {
   protected _show_nmarkers: number = -1
 
   // visual properties
-  protected readonly _linewidths = new Float32Buffer(this.regl_wrapper)
-  protected readonly _line_caps = new Uint8Buffer(this.regl_wrapper)
-  protected readonly _line_joins = new Uint8Buffer(this.regl_wrapper)
-  protected readonly _line_rgba = new NormalizedUint8Buffer(this.regl_wrapper, 4)
-  protected readonly _fill_rgba = new NormalizedUint8Buffer(this.regl_wrapper, 4)
+  protected readonly _linewidths = this._own(new Float32Buffer(this.regl_wrapper))
+  protected readonly _line_caps = this._own(new Uint8Buffer(this.regl_wrapper))
+  protected readonly _line_joins = this._own(new Uint8Buffer(this.regl_wrapper))
+  protected readonly _line_rgba = this._own(new NormalizedUint8Buffer(this.regl_wrapper, 4))
+  protected readonly _fill_rgba = this._own(new NormalizedUint8Buffer(this.regl_wrapper, 4))
 
   // Only needed if have hatch pattern, either all or none of the buffers are set.
   protected _have_hatch: boolean = false
-  protected readonly _hatch_patterns = new Uint8Buffer(this.regl_wrapper)
-  protected readonly _hatch_scales = new Float32Buffer(this.regl_wrapper)
-  protected readonly _hatch_weights = new Float32Buffer(this.regl_wrapper)
-  protected readonly _hatch_rgba = new NormalizedUint8Buffer(this.regl_wrapper, 4)
+  protected readonly _hatch_patterns = this._own(new Uint8Buffer(this.regl_wrapper))
+  protected readonly _hatch_scales = this._own(new Float32Buffer(this.regl_wrapper))
+  protected readonly _hatch_weights = this._own(new Float32Buffer(this.regl_wrapper))
+  protected readonly _hatch_rgba = this._own(new NormalizedUint8Buffer(this.regl_wrapper, 4))
 
   // Avoiding use of nan or inf to represent missing data in webgl as shaders may
   // have reduced floating point precision. So here using a large-ish negative

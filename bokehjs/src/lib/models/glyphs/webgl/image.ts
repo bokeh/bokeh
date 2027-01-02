@@ -71,6 +71,9 @@ export class ImageGL extends BaseGLGlyph {
     const nimage = image.length
 
     if (this._bounds.length != nimage) {
+      for (const bounds of this._bounds) {
+        this._release(bounds)
+      }
       this._bounds = Array(nimage).fill(null)
     }
 
@@ -82,11 +85,12 @@ export class ImageGL extends BaseGLGlyph {
       const sh_i = sh[i]
 
       if (!isFinite(sx_i + sy_i + sw_i + sh_i)) {
+        this._release(this._bounds[i])
         this._bounds[i] = null
         continue
       }
 
-      this._bounds[i] ??= new Float32Buffer(this.regl_wrapper)
+      this._bounds[i] ??= this._own(new Float32Buffer(this.regl_wrapper))
       const bounds_array = this._bounds[i]!.get_sized_array(4)
 
       bounds_array[0] = sx_i + sw_i*(0.5*(1 - xy_scale.x) - xy_anchor.x)*xy_sign.x
@@ -106,7 +110,7 @@ export class ImageGL extends BaseGLGlyph {
 
     if (this._tex.length != nimage) {
       for (const tex of this._tex) {
-        tex?.destroy()
+        this._release(tex)
       }
       this._tex = Array(nimage).fill(null)
     }
@@ -115,7 +119,7 @@ export class ImageGL extends BaseGLGlyph {
       const image_data_i = image_data[i]
 
       if (image_data_i == null) {
-        this._tex[i]?.destroy()
+        this._release(this._tex[i])
         this._tex[i] = null
         continue
       }
@@ -129,7 +133,7 @@ export class ImageGL extends BaseGLGlyph {
       }
 
       if (this._tex[i] == null) {
-        this._tex[i] = this.regl_wrapper.texture(tex_options)
+        this._tex[i] = this._own(this.regl_wrapper.texture(tex_options))
       } else {
         this._tex[i]!(tex_options) // Reuse existing WebGL texture
       }

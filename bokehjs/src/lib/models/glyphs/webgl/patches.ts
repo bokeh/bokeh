@@ -82,19 +82,19 @@ export class PatchesGL extends BaseGLGlyph {
   private _draw_elem_array: Uint32Array | null = null
 
   // Per-vertex visual buffers for polygon fill (divisor 0)
-  private _pv_fill_color = new NormalizedUint8Buffer(this.regl_wrapper, 4)
-  private _pv_hatch_patterns = new Uint8Buffer(this.regl_wrapper)
-  private _pv_hatch_scales = new Float32Buffer(this.regl_wrapper)
-  private _pv_hatch_weights = new Float32Buffer(this.regl_wrapper)
-  private _pv_hatch_rgba = new NormalizedUint8Buffer(this.regl_wrapper, 4)
+  private _pv_fill_color = this._own(new NormalizedUint8Buffer(this.regl_wrapper, 4))
+  private _pv_hatch_patterns = this._own(new Uint8Buffer(this.regl_wrapper))
+  private _pv_hatch_scales = this._own(new Float32Buffer(this.regl_wrapper))
+  private _pv_hatch_weights = this._own(new Float32Buffer(this.regl_wrapper))
+  private _pv_hatch_rgba = this._own(new NormalizedUint8Buffer(this.regl_wrapper, 4))
 
   // Source visual buffers (scalar or per-polygon, from _set_visuals)
-  private _fill_color = new NormalizedUint8Buffer(this.regl_wrapper, 4)
+  private _fill_color = this._own(new NormalizedUint8Buffer(this.regl_wrapper, 4))
   private _have_hatch: boolean = false
-  private readonly _hatch_patterns = new Uint8Buffer(this.regl_wrapper)
-  private readonly _hatch_scales = new Float32Buffer(this.regl_wrapper)
-  private readonly _hatch_weights = new Float32Buffer(this.regl_wrapper)
-  private readonly _hatch_rgba = new NormalizedUint8Buffer(this.regl_wrapper, 4)
+  private readonly _hatch_patterns = this._own(new Uint8Buffer(this.regl_wrapper))
+  private readonly _hatch_scales = this._own(new Float32Buffer(this.regl_wrapper))
+  private readonly _hatch_weights = this._own(new Float32Buffer(this.regl_wrapper))
+  private readonly _hatch_rgba = this._own(new NormalizedUint8Buffer(this.regl_wrapper, 4))
 
   // Batched stroke buffers (shared across all layers in a frame)
   private _stroke_points_buf?: Float32Buffer
@@ -108,10 +108,10 @@ export class PatchesGL extends BaseGLGlyph {
   private _stroke_ds_buf?: Float32Buffer
   private _stroke_do_buf?: Float32Buffer
 
-  private readonly _linewidth = new Float32Buffer(this.regl_wrapper)
-  private readonly _line_color = new NormalizedUint8Buffer(this.regl_wrapper, 4)
-  private readonly _line_cap = new Uint8Buffer(this.regl_wrapper)
-  private readonly _line_join = new Uint8Buffer(this.regl_wrapper)
+  private readonly _linewidth = this._own(new Float32Buffer(this.regl_wrapper))
+  private readonly _line_color = this._own(new NormalizedUint8Buffer(this.regl_wrapper, 4))
+  private readonly _line_cap = this._own(new Uint8Buffer(this.regl_wrapper))
+  private readonly _line_join = this._own(new Uint8Buffer(this.regl_wrapper))
 
   // Dash state
   private _is_dashed = false
@@ -302,12 +302,12 @@ export class PatchesGL extends BaseGLGlyph {
     }
     const data = this._draw_elem_array.subarray(0, total_count)
     if (this._draw_elements == null) {
-      this._draw_elements = this.regl_wrapper.elements({
+      this._draw_elements = this._own(this.regl_wrapper.elements({
         usage: "dynamic",
         primitive: "triangles",
         data,
         type: "uint32",
-      })
+      }))
     } else {
       this._draw_elements({
         primitive: "triangles",
@@ -504,20 +504,20 @@ export class PatchesGL extends BaseGLGlyph {
     const ds_scalar = !any_dashed || this._dash_scale!.is_scalar_value
     const do_scalar = !any_dashed || this._dash_offset!.is_scalar_value
 
-    this._stroke_points_buf ??= new Float32Buffer(this.regl_wrapper, 2)
+    this._stroke_points_buf ??= this._own(new Float32Buffer(this.regl_wrapper, 2))
     const pts_arr = this._stroke_points_buf.get_sized_array(total_point_floats)
 
-    this._stroke_show_buf ??= new Uint8Buffer(this.regl_wrapper)
+    this._stroke_show_buf ??= this._own(new Uint8Buffer(this.regl_wrapper))
     const show_arr = this._stroke_show_buf.get_sized_array(total_slots)
 
-    const lsf_arr = any_dashed ? (this._stroke_length_buf ??= new Float32Buffer(this.regl_wrapper)).get_sized_array(total_slots) : null
-    const pv_lw = !lw_scalar ? (this._stroke_lw_buf ??= new Float32Buffer(this.regl_wrapper)).get_sized_array(total_slots) : null
-    const pv_lc = !lc_scalar ? (this._stroke_lc_buf ??= new NormalizedUint8Buffer(this.regl_wrapper, 4)).get_sized_array(total_slots * 4) : null
-    const pv_lcap = !lcap_scalar ? (this._stroke_lcap_buf ??= new Uint8Buffer(this.regl_wrapper)).get_sized_array(total_slots) : null
-    const pv_ljoin = !ljoin_scalar ? (this._stroke_ljoin_buf ??= new Uint8Buffer(this.regl_wrapper)).get_sized_array(total_slots) : null
-    const pv_dti = !dti_scalar ? (this._stroke_dti_buf ??= new Float32Buffer(this.regl_wrapper, 4)).get_sized_array(total_slots * 4) : null
-    const pv_ds = !ds_scalar ? (this._stroke_ds_buf ??= new Float32Buffer(this.regl_wrapper)).get_sized_array(total_slots) : null
-    const pv_do = !do_scalar ? (this._stroke_do_buf ??= new Float32Buffer(this.regl_wrapper)).get_sized_array(total_slots) : null
+    const lsf_arr = any_dashed ? (this._stroke_length_buf ??= this._own(new Float32Buffer(this.regl_wrapper))).get_sized_array(total_slots) : null
+    const pv_lw = !lw_scalar ? (this._stroke_lw_buf ??= this._own(new Float32Buffer(this.regl_wrapper))).get_sized_array(total_slots) : null
+    const pv_lc = !lc_scalar ? (this._stroke_lc_buf ??= this._own(new NormalizedUint8Buffer(this.regl_wrapper, 4))).get_sized_array(total_slots * 4) : null
+    const pv_lcap = !lcap_scalar ? (this._stroke_lcap_buf ??= this._own(new Uint8Buffer(this.regl_wrapper))).get_sized_array(total_slots) : null
+    const pv_ljoin = !ljoin_scalar ? (this._stroke_ljoin_buf ??= this._own(new Uint8Buffer(this.regl_wrapper))).get_sized_array(total_slots) : null
+    const pv_dti = !dti_scalar ? (this._stroke_dti_buf ??= this._own(new Float32Buffer(this.regl_wrapper, 4))).get_sized_array(total_slots * 4) : null
+    const pv_ds = !ds_scalar ? (this._stroke_ds_buf ??= this._own(new Float32Buffer(this.regl_wrapper))).get_sized_array(total_slots) : null
+    const pv_do = !do_scalar ? (this._stroke_do_buf ??= this._own(new Float32Buffer(this.regl_wrapper))).get_sized_array(total_slots) : null
 
     const src_lc = this._line_color.get_array()
     const src_lcap = this._line_cap.get_array()
@@ -855,10 +855,10 @@ export class PatchesGL extends BaseGLGlyph {
 
     // Pass 2: copy per-polygon results directly into destination buffers.
     const total_vertices = total_coords / 2
-    this._positions ??= new Float32Buffer(this.regl_wrapper, 2)
+    this._positions ??= this._own(new Float32Buffer(this.regl_wrapper, 2))
     const pos_array = this._positions.get_sized_array(total_coords)
 
-    this._edge_distance ??= new Float32Buffer(this.regl_wrapper)
+    this._edge_distance ??= this._own(new Float32Buffer(this.regl_wrapper))
     const ed_array = this._edge_distance.get_sized_array(total_vertices)
 
     const elements_signature = active_topology.join(";")
@@ -974,15 +974,15 @@ export class PatchesGL extends BaseGLGlyph {
     // Upload merged element buffer
     this._total_element_count = total_elements
     if (elem_array != null) {
-      this._elements?.destroy()
+      this._release(this._elements)
       if (total_elements > 0) {
         this._element_data = elem_array
-        this._elements = this.regl_wrapper.elements({
+        this._elements = this._own(this.regl_wrapper.elements({
           usage: "static",
           primitive: "triangles",
           data: elem_array,
           type: "uint32",
-        })
+        }))
       } else {
         this._element_data = null
         this._elements = null
@@ -1014,13 +1014,13 @@ export class PatchesGL extends BaseGLGlyph {
     this._dash_tex = []
 
     if (this._is_dashed) {
-      this._dash_offset ??= new Float32Buffer(this.regl_wrapper)
+      this._dash_offset ??= this._own(new Float32Buffer(this.regl_wrapper))
       this._dash_offset.set_from_prop(line_visuals.line_dash_offset)
 
-      this._dash_tex_info ??= new Float32Buffer(this.regl_wrapper, 4)
+      this._dash_tex_info ??= this._own(new Float32Buffer(this.regl_wrapper, 4))
       const dash_tex_info = this._dash_tex_info.get_sized_array(4*n)
 
-      this._dash_scale ??= new Float32Buffer(this.regl_wrapper)
+      this._dash_scale ??= this._own(new Float32Buffer(this.regl_wrapper))
       const dash_scale = this._dash_scale.get_sized_array(n)
 
       for (let i = 0; i < n; i++) {

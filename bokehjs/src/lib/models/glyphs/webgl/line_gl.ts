@@ -26,7 +26,7 @@ export class LineGL extends SingleLineGL {
       const n = main_show.length
       const main_show_array = main_show.get_sized_array(n)
 
-      this._show ??= new Uint8Buffer(this.regl_wrapper)
+      this._show ??= this._own(new Uint8Buffer(this.regl_wrapper))
       const show_array = this._show.get_sized_array(n)   // equal to npoints+1
       show_array.fill(0)
 
@@ -70,7 +70,7 @@ export class LineGL extends SingleLineGL {
     const sy = this.glyph.sy
     const npoints = sx.length
 
-    this._points ??= new Float32Buffer(this.regl_wrapper)
+    this._points ??= this._own(new Float32Buffer(this.regl_wrapper))
     const points_array = this._points.get_sized_array((npoints+2)*2)
     this._set_points_single(points_array, sx, sy)
     this._points.update()

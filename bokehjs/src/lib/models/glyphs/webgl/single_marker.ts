@@ -12,7 +12,7 @@ export type SingleMarkerGlyphView = GlyphView & {
 }
 
 export abstract class SingleMarkerGL extends BaseMarkerGL {
-  protected readonly _show = new Uint8Buffer(this.regl_wrapper)
+  protected readonly _show = this._own(new Uint8Buffer(this.regl_wrapper))
 
   constructor(regl_wrapper: ReglWrapper, override readonly glyph: SingleMarkerGlyphView) {
     super(regl_wrapper, glyph)
