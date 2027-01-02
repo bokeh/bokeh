@@ -133,6 +133,36 @@ def test_codecov_notifies_after_coverage_jobs(filename: str, extra_jobs: set[str
     assert send["with"]["fail_ci_if_error"] == "true"
 
 
+def test_triage_only_runs_on_new_issues_missing_triage() -> None:
+    workflow = _load_workflow("triage-issue.yml")
+    assert workflow["on"] == {"issues": {"types": ["opened"]}}
+    assert workflow["concurrency"]["group"] == "triage-issue-${{ github.event.issue.number }}"
+    job = workflow["jobs"]["triage"]
+    assert job["if"] == "github.repository == 'bokeh/bokeh' && !contains(github.event.issue.labels.*.name, 'TRIAGE')"
+
+
+def test_triage_uses_app_private_key_for_read_only_team_access() -> None:
+    workflow = _load_workflow("triage-issue.yml")
+    assert workflow["permissions"] == {"contents": "read", "issues": "write"}
+    checkout, team, label = workflow["jobs"]["triage"]["steps"]
+    assert checkout["uses"].startswith("actions/checkout@")
+    assert checkout["with"] == {
+        "persist-credentials": "false",
+        "sparse-checkout": "tools/ci/triage_issue.py",
+        "sparse-checkout-cone-mode": "false",
+    }
+    assert team["id"] == "team"
+    assert team["uses"].startswith("actions/create-github-app-token@")
+    assert team["with"] == {
+        "client-id": "${{ vars.TRIAGE_APP_CLIENT_ID }}",
+        "private-key": "${{ secrets.TRIAGE_APP_PRIVATE_KEY }}",
+        "owner": "bokeh",
+        "permission-members": "read",
+    }
+    assert label["env"] == {"MEMBERS_TOKEN": "${{ steps.team.outputs.token }}", "GH_TOKEN": "${{ github.token }}"}
+    assert label["run"] == "python3 tools/ci/triage_issue.py"
+
+
 @pytest.mark.parametrize("path", sorted((TOP_PATH / ".github").rglob("*.yml")) + sorted((TOP_PATH / ".github").rglob("*.yaml")))
 def test_external_actions_are_pinned_to_commit_shas(path: Path) -> None:
     def check(value: Any) -> None:

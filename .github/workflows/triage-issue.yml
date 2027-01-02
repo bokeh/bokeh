@@ -1,0 +1,39 @@
+name: Triage new issues
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: triage-issue-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  triage:
+    if: github.repository == 'bokeh/bokeh' && !contains(github.event.issue.labels.*.name, 'TRIAGE')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/ci/triage_issue.py
+          sparse-checkout-cone-mode: false
+
+      - name: Get a read-only team token
+        id: team
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.TRIAGE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.TRIAGE_APP_PRIVATE_KEY }}
+          owner: bokeh
+          permission-members: read
+
+      - name: Label new issues from outside @bokeh/dev
+        env:
+          MEMBERS_TOKEN: ${{ steps.team.outputs.token }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/ci/triage_issue.py
