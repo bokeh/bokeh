@@ -960,6 +960,64 @@ describe("construction-only conversion", () => {
 })
 
 describe("construction-only property deserialization", () => {
+  for (const value of [{x: 1}, new Map([[1, 2]]), new Set([1]), new Uint8Array([1]), new ArrayBuffer(8)]) {
+    it(`retains an InitOnly ${value.constructor.name} when a known model is defined again`, () => {
+      class Fixed extends HasProps {
+        declare items: unknown
+        static {
+          this.define<{items: p.InitOnly<unknown>}>(({InitOnly, Unknown}) => ({
+            items: [InitOnly(Unknown), () => value],
+          }))
+        }
+      }
+      const model = Fixed.create()
+      const resolver = new ModelResolver(null, [Fixed])
+      const decoder = new Deserializer(resolver, new Map([[model.id, model]]))
+      const encoded = new Serializer().encode(model)
+      expect(decoder.decode(JSON.parse(JSON.stringify(encoded)))).to.be.identical(model)
+      expect(model.items).to.be.identical(value)
+    })
+  }
+
+  it("decodes nested models without reading the contents of the original InitOnly list", () => {
+    class Parent extends HasProps {
+      declare children: TestModel[]
+      static {
+        this.define<{children: p.InitOnly<TestModel[]>}>(({InitOnly, List, Ref}) => ({
+          children: [InitOnly(List(Ref(TestModel))), []],
+        }))
+      }
+    }
+
+    const child = TestModel.create()
+    const parent = Parent.create({children: [child]})
+    const {children} = parent
+    Object.defineProperty(children, 0, {get() { throw new Error("read original list") }})
+    const resolver = new ModelResolver(null, [Parent, TestModel])
+    const refs = new Map<string, HasProps>([[parent.id, parent], [child.id, child]])
+    const decoder = new Deserializer(resolver, refs)
+    decoder.decode({$type: parent.type, $id: parent.id, children: [{$type: child.type, $id: child.id, p0: 12}]})
+    expect(parent.children).to.be.identical(children)
+    expect(child.p0).to.be.equal(12)
+  })
+
+  it("still rejects a different InitOnly scalar or model reference in a redefinition", () => {
+    class FixedRef extends InitOnlyModel {
+      static {
+        this.define<{child: p.InitOnly<TestModel>}>(({InitOnly, Ref}) => ({
+          child: [InitOnly(Ref(TestModel)), () => TestModel.create()],
+        }))
+      }
+    }
+    const model = FixedRef.create()
+    const resolver = new ModelResolver(null, [FixedRef, TestModel])
+    const decoder = new Deserializer(resolver, new Map([[model.id, model]]))
+    const definition = {$type: model.type, $id: model.id, mutable: 9}
+    expect(() => decoder.decode({...definition, fixed: 4})).to.throw(Error, /initialization/)
+    expect(() => decoder.decode({...definition, child: new Serializer().encode(TestModel.create())})).to.throw(Error, /initialization/)
+    expect(model.mutable).to.be.equal(0)
+  })
+
   it("allows redefinition with the same value and restores other attributes after failure", () => {
     const model = InitOnlyModel.create()
     const resolver = new ModelResolver(default_resolver)

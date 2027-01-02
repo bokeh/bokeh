@@ -22,6 +22,16 @@ describe("core/kinds module", () => {
     expect(tp.may_have_refs()).to.be.equal(true)
   })
 
+  it("should support AnyVal kind", () => {
+    const tp = k.AnyVal
+    expect(`${tp}`).to.be.equal("AnyVal")
+    expect(tp.valid(undefined)).to.be.false
+    expect(tp.valid(null)).to.be.true
+    expect(tp.valid({values: [1, 2]})).to.be.true
+    expect(tp.may_have_refs()).to.be.false
+    expect(k.Dict(k.Arrayable(tp)).may_have_refs()).to.be.false
+  })
+
   it("should support Bool kind", () => {
     const tp = k.Bool
     expect(`${tp}`).to.be.equal("Bool")

@@ -17,6 +17,7 @@ import {ColumnDataSource} from "@bokehjs/models"
 import {DocumentReady} from "@bokehjs/core/bokeh_events"
 import {Slice} from "@bokehjs/core/util/slice"
 import {unique_id} from "@bokehjs/core/util/string"
+import {dict} from "@bokehjs/core/util/object"
 import {BYTE_ORDER} from "@bokehjs/core/util/platform"
 import {Float64NDArray} from "@bokehjs/core/util/ndarray"
 import {Message} from "@bokehjs/protocol/message"
@@ -250,26 +251,48 @@ describe("Document", () => {
     expect(d.all_models.size).to.be.equal(2)
   })
 
-  it("tracks shared models nested in column data across replacements", () => {
+  it("registers descendants of every reference changed together, including shared and cyclic references", () => {
+    const root = SomeModel.create()
+    const doc = new Document({roots: [root], recompute_timeout: Infinity})
+    const first = SomeModel.create()
+    const second = SomeModel.create()
+    const child = SomeModel.create({children: [first, second]})
+    second.child = child
+
+    root.setv({child: first, children: [first, second]})
+    for (const model of [first, second, child]) {
+      expect(model.document).to.be.identical(doc)
+      expect(doc.get_model_by_id(model.id)).to.be.identical(model)
+    }
+    doc.destroy()
+  })
+
+  it("tracks shared models in column defaults without scanning column data", () => {
     const source = ColumnDataSource.create({data: {values: [[1, 2, 3]]}})
     const model = AnotherModel.create()
     const doc = new Document({roots: [source]})
     let restored: Document | undefined
     try {
-      source.data = {values: [[1, model, model]]}
+      source.default_values = {values: [1, model, model]}
       expect(model.document).to.be.identical(doc)
       expect(doc.get_model_by_id(model.id)).to.be.identical(model)
 
       restored = Document.from_json(doc.to_static_json())
       const [copy] = restored.roots()
       expect_instanceof(copy, ColumnDataSource)
-      const [row] = copy.get_array<unknown[]>("values")
+      expect(copy.get_array("values")).to.be.equal([[1, 2, 3]])
+      const row = dict(copy.default_values).get("values")
+      expect_instanceof(row, Array)
       expect_instanceof(row[1], AnotherModel)
       expect(row[2]).to.be.identical(row[1])
 
+      const column = [1, 2, 3]
+      Object.defineProperty(column, 0, {get() { throw new Error("scanned column data") }})
+      source.data = {values: column}
       doc.freeze_all_models(() => {
-        source.data = {values: [[1, 2, 3]]}
+        source.default_values = {}
       })
+      expect(doc.get_model_by_id(source.selected.id)).to.be.identical(source.selected)
       expect(model.document).to.be.null
       expect(doc.get_model_by_id(model.id)).to.be.null
     } finally {
@@ -1365,6 +1388,33 @@ describe("Document", () => {
       expect(events.filter((e) => !e.sync).length).to.be.equal(1)
       expect(source.data).to.be.equal({col0: [1, 20, 30, 40, 50, 6]})
     })
+  })
+
+  // Issue #16034
+  it("keeps the original InitOnly list when a removed root is reattached", () => {
+    class Bound extends SomeModel {
+      declare items: number[]
+      static {
+        this.define<{items: p.InitOnly<number[]>}>(({InitOnly, List, Int}) => ({
+          items: [InitOnly(List(Int)), [1, 2]],
+        }))
+      }
+    }
+
+    const doc = new Document({recompute_timeout: Infinity})
+    const root = Bound.create()
+    doc.add_root(root)
+    const {items} = root
+    doc.apply_json_patch({events: [{kind: "RootRemoved", model: root.ref()}]})
+    const model = {$type: root.type, $id: root.id, items: [1, 2], foo: 7}
+    doc.apply_json_patch({events: [{kind: "RootAdded", model}]})
+    expect(doc.roots()[0]).to.be.identical(root)
+    expect(root.items).to.be.identical(items)
+    expect(root.foo).to.be.equal(7)
+
+    const patch: Patch = {events: [{kind: "ModelChanged", model: root.ref(), attr: "items", new: [1, 2]}]}
+    expect(() => doc.apply_json_patch(patch)).to.throw(Error, /initialization/)
+    expect(root.items).to.be.identical(items)
   })
 
   it("can patch already known references (issue #13611)", () => {

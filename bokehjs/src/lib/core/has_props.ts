@@ -783,17 +783,20 @@ export abstract class HasProps extends Signalable() implements Equatable, Printa
     const {document} = this
     if (document != null) {
       const changed: [Property, unknown, unknown][] = []
+      let ref_values: unknown[] | undefined
       for (const [prop, value] of previous) {
         if (updated.has(prop)) {
-          changed.push([prop, value, prop.get_value()])
+          const new_value = prop.get_value()
+          changed.push([prop, value, new_value])
+          if (prop.may_have_refs) {
+            ref_values ??= []
+            ref_values.push(new_value)
+          }
         }
       }
 
-      for (const [prop, _, new_value] of changed) {
-        if (prop.may_have_refs) {
-          document.partially_update_all_models(new_value)
-          break
-        }
+      if (ref_values != null) {
+        document.partially_update_all_models(ref_values.length == 1 ? ref_values[0] : ref_values)
       }
 
       const sync = options.sync ?? true

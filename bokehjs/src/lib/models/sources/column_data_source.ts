@@ -19,8 +19,8 @@ export class ColumnDataSource extends ColumnarDataSource {
   declare properties: ColumnDataSource.Props
 
   static {
-    this.define<ColumnDataSource.Props>(({Arrayable, Dict, Unknown}) => ({
-      data: [ Dict(Arrayable(Unknown)), {} ],
+    this.define<ColumnDataSource.Props>(({AnyVal, Arrayable, Dict}) => ({
+      data: [ Dict(Arrayable(AnyVal)), {} ],
     }))
   }
 }

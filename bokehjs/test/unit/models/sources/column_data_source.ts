@@ -1,5 +1,5 @@
 import {expect} from "#framework/assertions"
-import {trap} from "#framework/util"
+import {spy_instance, trap} from "#framework/util"
 
 import {Document} from "@bokehjs/document/document"
 import {with_log_level} from "@bokehjs/core/logging"
@@ -355,16 +355,21 @@ describe("column_data_source module", () => {
     ]))
   })
 
-  it("discovers nested references after streaming and patching", () => {
+  it("skips column data during reference discovery after streaming and patching", () => {
     const source = ColumnDataSource.create({data: {values: [[1, 2]]}})
-    const model = Selection.create()
-    expect(source.references().has(model)).to.be.false
-
-    source.stream({values: [[3, model]]})
-    expect(source.references().has(model)).to.be.true
-
-    source.patch({values: [[1, [3, 4]]]})
-    expect(source.references().has(model)).to.be.false
+    function check_references() {
+      using reads = spy_instance(source.properties.data, "get_value")
+      const refs = source.references()
+      expect(reads.called).to.be.false
+      expect(refs.has(source.selected)).to.be.true
+      expect(refs.has(source.selection_policy)).to.be.true
+    }
+    check_references()
+    source.stream({values: [[3, 4]]})
+    check_references()
+    source.patch({values: [[1, [5, 6]]]})
+    check_references()
+    expect(source.get_array("values")).to.be.equal([[1, 2], [5, 6]])
   })
 
   describe("selection pruning", () => {

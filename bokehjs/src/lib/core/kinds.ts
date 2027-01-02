@@ -75,6 +75,13 @@ export namespace Kinds {
     }
   }
 
+  /** Like Unknown, but the value contains no model references. */
+  export class AnyVal extends Unknown {
+    override may_have_refs(): boolean {
+      return false
+    }
+  }
+
   export class Bool extends Primitive<boolean> {
     valid(value: unknown): value is boolean {
       return tp.isBoolean(value)
@@ -686,6 +693,7 @@ export namespace Kinds {
 
 export const Any = new Kinds.Any()
 export const Unknown = new Kinds.Unknown()
+export const AnyVal = new Kinds.AnyVal()
 export const Bool = new Kinds.Bool()
 export const Float = new Kinds.Float()
 export const Num = new Kinds.Num()

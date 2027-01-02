@@ -1,6 +1,7 @@
 import {logger} from "../logging"
 import {construct, construct_deferred} from "../has_props"
 import type {HasProps} from "../has_props"
+import {InitOnly} from "../properties"
 import type {ModelResolver} from "../resolvers"
 import type {ID, Attrs, PlainObject, TypedArray} from "../types"
 import type {Ref} from "../util/refs"
@@ -11,7 +12,7 @@ import {entries} from "../util/object"
 import {map} from "../util/array"
 import {BYTE_ORDER} from "../util/platform"
 import {base64_to_buffer, swap} from "../util/buffer"
-import {isArray, isPlainObject, isString, isNumber} from "../util/types"
+import {isArray, isDict, isPlainObject, isString, isNumber, isTypedArray, is_ArrayBufferLike} from "../util/types"
 import {Slice} from "../util/slice"
 import type {Value, Field, Expr} from "../vectorization"
 
@@ -24,6 +25,10 @@ export type Decoder = (rep: any, deserializer: Deserializer) => unknown
 const _decoders: Map<string, Decoder> = new Map()
 
 export class DeserializationError extends Error {}
+
+function is_container(value: unknown): boolean {
+  return isArray(value) || isDict(value) || value instanceof Set || isTypedArray(value) || is_ArrayBufferLike(value)
+}
 
 export class Deserializer {
 
@@ -411,8 +416,15 @@ export class Deserializer {
           return created
         })()
         for (const attr of Object.keys(decoded_attributes)) {
-          if (!Object.hasOwn(previous, attr)) {
-            previous[attr] = ref.property(attr).get_value()
+          const prop = ref.property(attr)
+          const current = prop.get_value()
+          const incoming = decoded_attributes[attr]
+          // A reattached model can be defined again. Decode nested references, but
+          // keep its original InitOnly containers because the wire loses their identity.
+          if (prop instanceof InitOnly && current !== incoming && is_container(current) && is_container(incoming)) {
+            delete decoded_attributes[attr]
+          } else if (!Object.hasOwn(previous, attr)) {
+            previous[attr] = current
           }
         }
         ref.setv(decoded_attributes, {sync: false})
