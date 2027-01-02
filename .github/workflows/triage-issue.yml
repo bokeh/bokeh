@@ -5,6 +5,7 @@ on:
     types: [opened]
 
 permissions:
+  id-token: write
   issues: write
 
 concurrency:
@@ -16,11 +17,18 @@ jobs:
     if: github.repository == 'bokeh/bokeh' && !contains(github.event.issue.labels.*.name, 'TRIAGE')
     runs-on: ubuntu-latest
     steps:
+      - name: Get a read-only team token via OIDC
+        id: team
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.TRIAGE_APP_CLIENT_ID }}
+          owner: bokeh
+          permission-members: read
+
       - name: Label new issues from outside @bokeh/dev
         shell: python
         env:
-          # Fine-grained PAT for bokeh with read-only Members permission.
-          TRIAGE_TOKEN: ${{ secrets.TRIAGE_TOKEN }}
+          MEMBERS_TOKEN: ${{ steps.team.outputs.token }}
           GH_TOKEN: ${{ github.token }}
         run: |
           import json
@@ -46,7 +54,7 @@ jobs:
                   raise ValueError("Invalid issue author or number")
 
               # A per-user 404 can also mean the team is inaccessible. Require the full roster.
-              members = get_all(os.environ.pop("TRIAGE_TOKEN"), "orgs/bokeh/teams/dev/members")
+              members = get_all(os.environ.pop("MEMBERS_TOKEN"), "orgs/bokeh/teams/dev/members")
               if not members or not all(type(member["id"]) is int for member in members):
                   raise ValueError("Missing or invalid @bokeh/dev roster")
               if any(member["id"] == author for member in members):

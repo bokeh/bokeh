@@ -140,12 +140,23 @@ def test_codecov_notifies_after_coverage_jobs(filename: str, extra_jobs: set[str
 def test_triage_only_runs_on_new_issues_missing_triage() -> None:
     workflow = _load_workflow("triage-issue.yml")
     assert workflow["on"] == {"issues": {"types": ["opened"]}}
-    assert workflow["permissions"] == {"issues": "write"}
     assert workflow["concurrency"]["group"] == "triage-issue-${{ github.event.issue.number }}"
     job = workflow["jobs"]["triage"]
     assert job["if"] == "github.repository == 'bokeh/bokeh' && !contains(github.event.issue.labels.*.name, 'TRIAGE')"
-    [label] = job["steps"]
-    assert label["env"] == {"TRIAGE_TOKEN": "${{ secrets.TRIAGE_TOKEN }}", "GH_TOKEN": "${{ github.token }}"}
+
+
+def test_triage_uses_oidc_for_read_only_team_access() -> None:
+    workflow = _load_workflow("triage-issue.yml")
+    assert workflow["permissions"] == {"id-token": "write", "issues": "write"}
+    team, label = workflow["jobs"]["triage"]["steps"]
+    assert team["id"] == "team"
+    assert team["uses"].startswith("actions/create-github-app-token@")
+    assert team["with"] == {
+        "client-id": "${{ vars.TRIAGE_APP_CLIENT_ID }}",
+        "owner": "bokeh",
+        "permission-members": "read",
+    }
+    assert label["env"] == {"MEMBERS_TOKEN": "${{ steps.team.outputs.token }}", "GH_TOKEN": "${{ github.token }}"}
     assert label["shell"] == "python"
     assert "${{" not in label["run"]
 
@@ -160,7 +171,7 @@ def triage(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Triage:
     event = tmp_path / "event.json"
     monkeypatch.setenv("GITHUB_EVENT_PATH", str(event))
     monkeypatch.setenv("GITHUB_REPOSITORY", "bokeh/bokeh")
-    monkeypatch.setenv("TRIAGE_TOKEN", "team")
+    monkeypatch.setenv("MEMBERS_TOKEN", "team")
     monkeypatch.setenv("GH_TOKEN", "repo")
 
     def run(*, members: object, events: object = None, result_labels: tuple[str, ...] = ("TRIAGE",), **issue: object) -> list[list[str]]:
@@ -175,7 +186,7 @@ def triage(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Triage:
 
         def gh(cmd: list[str], *, env: dict[str, str]) -> str:
             assert cmd[:2] == ["gh", "api"]
-            assert "TRIAGE_TOKEN" not in env
+            assert "MEMBERS_TOKEN" not in env
             if cmd[2:] == ["--paginate", "--slurp", "orgs/bokeh/teams/dev/members?per_page=100"]:
                 assert env["GH_TOKEN"] == "team"
                 return response(members)
@@ -203,7 +214,7 @@ def test_triage_skips_member_on_later_page(triage: Triage) -> None:
 
 
 def test_triage_fails_without_membership_token(triage: Triage, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("TRIAGE_TOKEN", "")
+    monkeypatch.setenv("MEMBERS_TOKEN", "")
     with pytest.raises(ValueError, match="Missing GitHub token"):
         triage(members=[[{"id": 2}]], events=[[]])
 
