@@ -459,6 +459,27 @@ jobs:
         with:
           dep-type: 'core'
 
+  codecov:
+    needs: [unit-test, jupyter, minimal-deps, core-deps]
+    # Notebook-only runs don't upload. Failed tests can still produce coverage.
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'cancelled') &&
+      needs.unit-test.result != 'skipped'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Send Codecov notifications
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          use_oidc: true
+          run_command: send-notifications
+          fail_ci_if_error: true
+
   documentation:
     needs: [changes, build]
     if: needs.changes.outputs.documentation == 'true' && needs.build.result == 'success'
@@ -505,7 +526,7 @@ jobs:
   result:
     name: Bokeh-CI / result
     if: ${{ always() }}
-    needs: [formatting, changes, build, codebase, tools, typing, examples, unit-test, jupyter, minimal-deps, core-deps, documentation]
+    needs: [formatting, changes, build, codebase, tools, typing, examples, unit-test, jupyter, minimal-deps, core-deps, codecov, documentation]
     runs-on: ubuntu-24.04
 
     steps:
@@ -527,6 +548,7 @@ jobs:
                 ["jupyter", "jupyter"],
                 ["minimal-deps", "minimal_deps"],
                 ["core-deps", "core_deps"],
+                ["codecov", "unit_test"],
                 ["documentation", "documentation"]
               ] | all(.[]; . as [$job, $output]
                 | if $results.changes.outputs[$output] == "true"

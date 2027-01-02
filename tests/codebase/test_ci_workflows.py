@@ -44,6 +44,11 @@ def _load_workflow(filename: str) -> dict[str, Any]:
         return yaml.load(f, Loader=yaml.BaseLoader)
 
 
+def _codecov_step(job: dict[str, Any]) -> dict[str, Any]:
+    step, = [step for step in job["steps"] if step.get("uses", "").startswith("codecov/codecov-action@")]
+    return step
+
+
 @pytest.mark.parametrize("filename", WORKFLOWS)
 def test_standard_ci_uses_unambiguous_pr_and_merge_group_events(filename: str) -> None:
     workflow = _load_workflow(filename)
@@ -88,6 +93,44 @@ def test_codeql_runs_for_merge_groups() -> None:
     workflow = _load_workflow("codeql-analysis.yml")
 
     assert workflow["on"]["merge_group"]["types"] == ["checks_requested"]
+
+
+def test_codecov_waits_for_explicit_notification() -> None:
+    config = yaml.safe_load((TOP_PATH / ".github" / "codecov.yml").read_text(encoding="utf-8"))
+
+    assert "codecov" in config
+    assert config["codecov"]["notify"]["manual_trigger"] is True
+
+
+def test_codecov_selection_matches_python_coverage_jobs() -> None:
+    filters = yaml.safe_load((TOP_PATH / ".github" / "ci-path-filters.yml").read_text(encoding="utf-8"))
+    jobs = _load_workflow("bokeh-ci.yml")["jobs"]
+
+    assert filters["unit_test"] == filters["minimal_deps"] == filters["core_deps"]
+    assert "needs.changes.outputs.unit_test == 'true'" in _codecov_step(jobs["jupyter"])["if"]
+    assert any('["codecov", "unit_test"]' in step.get("run", "") for step in jobs["result"]["steps"])
+
+
+@pytest.mark.parametrize(("filename", "extra_jobs"), [
+    ("bokeh-ci.yml", set()),
+    ("bokeh-ci-full.yml", {"unit-test-free-threaded"}),
+])
+def test_codecov_notifies_after_coverage_jobs(filename: str, extra_jobs: set[str]) -> None:
+    jobs = _load_workflow(filename)["jobs"]
+    assert "codecov" in jobs
+    notify = jobs["codecov"]
+
+    assert set(notify["needs"]) == {"unit-test", "jupyter", "minimal-deps", "core-deps"} | extra_jobs
+    assert "!cancelled()" in notify["if"]
+    assert "!contains(needs.*.result, 'cancelled')" in notify["if"]
+    assert "needs.unit-test.result != 'skipped'" in notify["if"]
+    assert notify["permissions"]["id-token"] == "write"
+
+    send = _codecov_step(notify)
+    assert send["uses"] == _codecov_step(jobs["jupyter"])["uses"]
+    assert send["with"]["run_command"] == "send-notifications"
+    assert send["with"]["use_oidc"] == "true"
+    assert send["with"]["fail_ci_if_error"] == "true"
 
 
 @pytest.mark.parametrize("path", sorted((TOP_PATH / ".github").rglob("*.yml")) + sorted((TOP_PATH / ".github").rglob("*.yaml")))

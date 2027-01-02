@@ -544,6 +544,27 @@ jobs:
         with:
           dep-type: 'core'
 
+  codecov:
+    needs: [unit-test, unit-test-free-threaded, jupyter, minimal-deps, core-deps]
+    # Failed tests can still produce coverage, but a failed build skips all uploads.
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'cancelled') &&
+      needs.unit-test.result != 'skipped'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Send Codecov notifications
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          use_oidc: true
+          run_command: send-notifications
+          fail_ci_if_error: true
+
   documentation:
     needs: build
     runs-on: ${{ matrix.os }}
@@ -680,7 +701,7 @@ jobs:
           if-no-files-found: ignore
 
   notify-nightly-failure:
-    needs: [formatting, build, frameworks-minimum-node, jupyter, codebase, tools, typing, examples, unit-test, unit-test-optimized, unit-test-free-threaded, minimal-deps, core-deps, documentation, deployment-proxy, server-e2e]
+    needs: [formatting, build, frameworks-minimum-node, jupyter, codebase, tools, typing, examples, unit-test, unit-test-optimized, unit-test-free-threaded, minimal-deps, core-deps, codecov, documentation, deployment-proxy, server-e2e]
     if: failure() && github.event_name == 'schedule'
     runs-on: ubuntu-latest
 
@@ -693,7 +714,7 @@ jobs:
         run: python3 tools/ci/notify_full_ci.py nightly
 
   notify-pr:
-    needs: [formatting, build, frameworks-minimum-node, jupyter, codebase, tools, typing, examples, unit-test, unit-test-optimized, unit-test-free-threaded, minimal-deps, core-deps, documentation, deployment-proxy, server-e2e]
+    needs: [formatting, build, frameworks-minimum-node, jupyter, codebase, tools, typing, examples, unit-test, unit-test-optimized, unit-test-free-threaded, minimal-deps, core-deps, codecov, documentation, deployment-proxy, server-e2e]
     if: always() && github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
 
