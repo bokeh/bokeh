@@ -1081,7 +1081,9 @@ side of a communications channel while it was being removed on the other end.\
         ) if model_ids == "minimal" else set()
         capture = _SERIALIZATION_MODEL_CAPTURE.get()
         capture_models = capture is not None and capture.document is self
-        for _ in range(_MAX_DEFINITION_PASSES):
+        passes = 0
+        while True:
+            passes += 1
             serializer = Serializer(
                 deferred=deferred,
                 models_with_ids=models_with_ids if model_ids == "minimal" else None,
@@ -1098,7 +1100,7 @@ side of a communications channel while it was being removed on the other end.\
                 model for model in serializer.instance_types
                 if is_DataModel(model) and _is_registrable(model) and model.__qualified_model__ not in names
             ]
-            if not missing:
+            if not missing or passes == _MAX_DEFINITION_PASSES:
                 break
             data_models = self._data_models([*data_models, *missing])
 
